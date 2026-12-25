@@ -5,8 +5,8 @@
  * the relaunch by polling an HTTP route for a 200. That poll passes at once
  * when nothing died, and their other assertions are also satisfied by a
  * normal commit, so a death that never fired (a fault seam missing on a
- * commit path, a fault that was not armed) left them green. Under the
- * combat-journal arm, E2E-01/02's host death never fired, and they passed
+ * commit path, a fault that was not armed) left them green. When the
+ * journal first led a match, E2E-01/02's host death never fired, and they passed
  * "survives restart" without a restart.
  *
  * HOW: `/api/health` reports `timestamp` and `uptime`, where `uptime`
@@ -17,6 +17,7 @@
  */
 
 import { expect, type APIRequestContext, type Page } from '@playwright/test';
+import { readdirSync, readFileSync } from 'node:fs';
 
 /** When the process answering `/api/health` started (ms since epoch). */
 export async function readServerStartMs(
@@ -47,6 +48,67 @@ export async function expectServerRestarted(
       timeout: 30_000,
     })
     .toBeGreaterThan(1500);
+}
+
+/**
+ * Wait for a server that is dying or coming back: unlike
+ * `expectServerRestarted`, a refused connection counts as "not yet".
+ */
+export async function awaitServerRestart(
+  request: APIRequestContext,
+  startedBefore: number,
+): Promise<void> {
+  await expect
+    .poll(
+      () =>
+        readServerStartMs(request).then(
+          (started) => started - startedBefore,
+          () => 0,
+        ),
+      { message: 'the server process must be replaced', timeout: 90_000 },
+    )
+    .toBeGreaterThan(1500);
+}
+
+/** A /proc file of a process, or nothing when it is gone or not ours. */
+function procFile(pid: string, name: string): string {
+  try {
+    return readFileSync(`/proc/${pid}/${name}`, 'utf8');
+  } catch {
+    return '';
+  }
+}
+
+/**
+ * Kill this run's server at once (SIGKILL, as a crash or power cut would) and
+ * wait for scripts/e2e/relaunching-server.mjs to start a new one. Only the
+ * child of the wrapper carrying this run's id is killed, found through /proc
+ * (Linux); without such a wrapper the call fails.
+ */
+export async function killAndRelaunchServer(
+  request: APIRequestContext,
+): Promise<void> {
+  const run = `PLAYWRIGHT_E2E_RUN_ID=${process.env.PLAYWRIGHT_E2E_RUN_ID}`;
+  const pids = readdirSync('/proc').filter((entry) => /^\d+$/.test(entry));
+  const wrappers = new Set(
+    pids.filter(
+      (pid) =>
+        procFile(pid, 'cmdline')
+          .split('\0')[1]
+          ?.endsWith('relaunching-server.mjs') &&
+        procFile(pid, 'environ').split('\0').includes(run),
+    ),
+  );
+  const servers = pids.filter((pid) =>
+    wrappers.has(/^PPid:\s+(\d+)$/m.exec(procFile(pid, 'status'))?.[1] ?? ''),
+  );
+  expect(
+    servers,
+    'the server must run under scripts/e2e/relaunching-server.mjs',
+  ).toHaveLength(1);
+  const startedBefore = await readServerStartMs(request);
+  process.kill(Number(servers[0]), 'SIGKILL');
+  await awaitServerRestart(request, startedBefore);
 }
 
 /**

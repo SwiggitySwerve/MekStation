@@ -5,14 +5,10 @@
  * - Save versions with change tracking
  * - View version history
  * - Compare versions (diff)
- * - Rollback to previous versions
  * - Prune old versions
  */
 
-import {
-  VersionHistoryService,
-  type ApplyContentFn,
-} from '@/services/vault/VersionHistoryService';
+import { VersionHistoryService } from '@/services/vault/VersionHistoryService';
 
 import { MockVersionHistoryRepository } from './versionHistory.test-helpers';
 
@@ -55,19 +51,10 @@ const createMechContent = (overrides: Partial<TestMech> = {}): string => {
 describe('Version History Flow Integration', () => {
   let service: VersionHistoryService;
   let mockRepo: MockVersionHistoryRepository;
-  let appliedContent: string | null;
 
   beforeEach(() => {
     mockRepo = new MockVersionHistoryRepository();
     service = new VersionHistoryService(mockRepo as never);
-    appliedContent = null;
-
-    // Mock apply function that tracks what was applied
-    const applyFn: ApplyContentFn = async (_itemId, _contentType, content) => {
-      appliedContent = content;
-      return true;
-    };
-    service.setApplyContentFn(applyFn);
   });
 
   afterEach(() => {
@@ -251,198 +238,6 @@ describe('Version History Flow Integration', () => {
       const diff = await service.diffVersions(itemId, 'unit', 1, 2);
 
       expect(diff?.deletions).toHaveProperty('notes', 'To be removed');
-    });
-
-    it('should compare any version with latest', async () => {
-      const itemId = 'unit-compare-latest';
-
-      // Create multiple versions
-      for (let i = 1; i <= 5; i++) {
-        await service.saveVersion(
-          'unit',
-          itemId,
-          createMechContent({ model: `Model-${i}` }),
-          'local',
-        );
-      }
-
-      // Compare v2 with latest (v5)
-      const diff = await service.diffWithLatest(itemId, 'unit', 2);
-
-      expect(diff?.fromVersion).toBe(2);
-      expect(diff?.toVersion).toBe(5);
-      expect(diff?.modifications.model).toEqual({
-        from: 'Model-2',
-        to: 'Model-5',
-      });
-    });
-  });
-
-  // ===========================================================================
-  // Rollback Workflow
-  // ===========================================================================
-
-  describe('Rollback Workflow', () => {
-    it('should rollback to a previous version and create new version', async () => {
-      const itemId = 'unit-rollback';
-
-      // Create versions
-      await service.saveVersion(
-        'unit',
-        itemId,
-        createMechContent({ model: 'Original' }),
-        'local',
-        { message: 'Original version' },
-      );
-
-      await service.saveVersion(
-        'unit',
-        itemId,
-        createMechContent({ model: 'Bad Change' }),
-        'local',
-        { message: 'Mistake' },
-      );
-
-      // Rollback to v1
-      const result = await service.rollbackToVersion(
-        itemId,
-        'unit',
-        1,
-        'local',
-      );
-
-      expect(result.success).toBe(true);
-      expect(result.restoredVersion?.version).toBe(3); // New version created
-      expect(result.restoredVersion?.message).toBe('Rollback to version 1');
-
-      // Verify content was applied
-      expect(appliedContent).toBeDefined();
-      const applied = JSON.parse(appliedContent!) as TestMech;
-      expect(applied.model).toBe('Original');
-
-      // History should show rollback
-      const history = await service.getHistory(itemId, 'unit');
-      expect(history).toHaveLength(3);
-      expect(history[0].message).toBe('Rollback to version 1');
-    });
-
-    it('should preserve full history after rollback', async () => {
-      const itemId = 'unit-rollback-history';
-
-      // Create 3 versions
-      await service.saveVersion(
-        'unit',
-        itemId,
-        createMechContent({ model: 'V1' }),
-        'local',
-      );
-      await service.saveVersion(
-        'unit',
-        itemId,
-        createMechContent({ model: 'V2' }),
-        'local',
-      );
-      await service.saveVersion(
-        'unit',
-        itemId,
-        createMechContent({ model: 'V3' }),
-        'local',
-      );
-
-      // Rollback to v1
-      await service.rollbackToVersion(itemId, 'unit', 1, 'local');
-
-      // All versions should still exist
-      const history = await service.getHistory(itemId, 'unit');
-      expect(history).toHaveLength(4); // V1, V2, V3, V4(rollback)
-
-      // Can still access V3 content
-      const v3 = await service.getVersion(itemId, 'unit', 3);
-      expect(v3).toBeDefined();
-      const v3Content = JSON.parse(v3!.content) as TestMech;
-      expect(v3Content.model).toBe('V3');
-    });
-
-    it('should fail gracefully for non-existent version', async () => {
-      const itemId = 'unit-bad-rollback';
-
-      await service.saveVersion('unit', itemId, createMechContent(), 'local');
-
-      const result = await service.rollbackToVersion(
-        itemId,
-        'unit',
-        99,
-        'local',
-      );
-
-      expect(result.success).toBe(false);
-      expect(result.error).toContain('not found');
-    });
-  });
-
-  // ===========================================================================
-  // Version Pruning Workflow
-  // ===========================================================================
-
-  describe('Version Pruning Workflow', () => {
-    it('should keep only N most recent versions', async () => {
-      const itemId = 'unit-prune';
-
-      // Create 10 versions
-      for (let i = 1; i <= 10; i++) {
-        await service.saveVersion(
-          'unit',
-          itemId,
-          createMechContent({ model: `V${i}` }),
-          'local',
-        );
-      }
-
-      // Prune to keep only 3
-      const deleted = await service.pruneVersions(itemId, 'unit', 3);
-      expect(deleted).toBe(7);
-
-      // Should have versions 8, 9, 10
-      const history = await service.getHistory(itemId, 'unit');
-      expect(history).toHaveLength(3);
-      expect(history.map((v) => v.version)).toEqual([10, 9, 8]);
-    });
-
-    it('should not prune if fewer versions than keep count', async () => {
-      const itemId = 'unit-no-prune';
-
-      // Create 2 versions
-      await service.saveVersion('unit', itemId, createMechContent(), 'local');
-      await service.saveVersion('unit', itemId, createMechContent(), 'local');
-
-      // Try to prune with keepCount of 5
-      const deleted = await service.pruneVersions(itemId, 'unit', 5);
-      expect(deleted).toBe(0);
-
-      const history = await service.getHistory(itemId, 'unit');
-      expect(history).toHaveLength(2);
-    });
-
-    it('should delete all versions for an item', async () => {
-      const itemId = 'unit-delete-all';
-      const otherId = 'unit-keep';
-
-      // Create versions for both items
-      await service.saveVersion('unit', itemId, createMechContent(), 'local');
-      await service.saveVersion('unit', itemId, createMechContent(), 'local');
-      await service.saveVersion('unit', otherId, createMechContent(), 'local');
-
-      // Delete all for first item
-      const deleted = await service.deleteAllVersions(itemId, 'unit');
-      expect(deleted).toBe(2);
-
-      // First item should have no versions
-      const itemHistory = await service.getHistory(itemId, 'unit');
-      expect(itemHistory).toHaveLength(0);
-
-      // Other item should be unaffected
-      const otherHistory = await service.getHistory(otherId, 'unit');
-      expect(otherHistory).toHaveLength(1);
     });
   });
 

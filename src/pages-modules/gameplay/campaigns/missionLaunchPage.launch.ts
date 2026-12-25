@@ -6,7 +6,11 @@ import type { useCampaignStore } from '@/stores/campaign/useCampaignStore';
 import type { ICampaign } from '@/types/campaign/Campaign';
 import type { CoopParticipationChoice } from '@/types/campaign/CoopCampaign';
 
-import { battleToFight } from '@/lib/campaign/contracts/contractBattles';
+import {
+  ALREADY_FOUGHT,
+  battleToFight,
+  waitingResult,
+} from '@/lib/campaign/contracts/contractBattles';
 import {
   CoopMissionCheckpointConflict,
   CoopMissionLaunchRefusal,
@@ -24,6 +28,7 @@ import {
 import { readLaunchAssignedDesigns } from '@/lib/campaign/readiness/assignedDesignAdmission';
 import { fetchCanonicalCatalogSnapshot } from '@/lib/campaign/readiness/canonicalCatalogAdmission';
 import { selectedRosterUnitsForLaunch } from '@/lib/campaign/readiness/missionReadinessProjection';
+import { buildEncounterDetailHref } from '@/lib/encounters/encounterRouteIdentity';
 import { syncCampaignPilotRecords } from '@/stores/campaign/campaignPilotRecords';
 import {
   recordCoopMissionOutcome,
@@ -31,6 +36,7 @@ import {
 } from '@/stores/campaign/coopMissionOutcomes';
 import { useCampaignPersistenceStore } from '@/stores/campaign/useCampaignPersistenceStore';
 import { useCampaignRosterStore } from '@/stores/campaign/useCampaignRosterStore';
+import { lostBattleIds } from '@/types/campaign/BattleCorrection';
 import { hasContractLifecycleRule } from '@/types/campaign/ContractLifecycleRules';
 import {
   contractBattleIds,
@@ -45,7 +51,6 @@ import {
   joinRecordedCoopMission,
   prepareCoopMission,
 } from './missionLaunchPage.coop';
-import { campaignEncounterHref } from './missionLaunchPage.helpers';
 
 export { syncLaunchedMission };
 export type CampaignPageStore = ReturnType<typeof useCampaignStore>;
@@ -130,15 +135,6 @@ export function missionForCampaign(
   return campaign && missionKey ? campaign.missions.get(missionKey) : undefined;
 }
 
-export function nextRosterUnitSelection(
-  selected: readonly string[],
-  unitId: string,
-): readonly string[] {
-  return selected.includes(unitId)
-    ? selected.filter((candidate) => candidate !== unitId)
-    : [...selected, unitId];
-}
-
 /**
  * Surface a launch failure as the dashboard's typed conflict or a message.
  *
@@ -218,6 +214,7 @@ async function launchCoopMissionFromPage(
       matchId,
       missionKey,
       ...contractBattleIds(latest.campaign.missions.get(missionKey)),
+      ...lostBattleIds(latest.campaign),
       ...(battle ? [battle.id] : []),
     ],
     prepare: async () => {
@@ -314,8 +311,7 @@ async function launchSinglePlayerMissionFromPage({
       store,
     });
     await router.push(
-      campaignEncounterHref({
-        encounterId,
+      buildEncounterDetailHref(encounterId, {
         campaignId: campaignKey,
         missionId: missionKey,
       }),
@@ -356,6 +352,8 @@ export async function prepareSoloMissionEncounter({
     launchHead,
   });
   const battle = battleToFight(campaign.missions.get(missionKey), battleKey);
+  if (battle && waitingResult(battle, store.getState().pendingBattleOutcomes))
+    throw new Error(ALREADY_FOUGHT);
   const result = await materializeCampaignMissionEncounter({
     campaign,
     missionId: missionKey,

@@ -86,8 +86,12 @@ it.each(collisions)(
 
 it('resolves every ammunition record including IDs shared with weapons', () => {
   const entries = AMMUNITION_CATALOG_FILES.flatMap((file) => file.items ?? []);
+  // 30 semi-guided LRM, MML, Thunderbolt and anti-armor SRM records are
+  // hand-written, and so are the two bombs aircraft carry.
   expect(entries).toHaveLength(
     289 +
+      30 +
+      2 +
       javaCatalogAdditions.filter((row) => row.kind === 'ammunition').length,
   );
   for (const entry of entries) {
@@ -210,7 +214,6 @@ it('keeps the critical-slot validator fallback contextual', () => {
     lo: 'probe ammo',
     loc: 'RT',
     ml: null,
-    unitTechBase: 'CLAN',
   });
   expect(scan.ammo).toEqual([
     { id: 'Probe Ammo', bv: 13, weaponType: customAmmo.id, location: 'RT' },
@@ -223,7 +226,6 @@ it('keeps the critical-slot validator fallback contextual', () => {
     lo: 'probe ammo',
     loc: 'RT',
     ml: null,
-    unitTechBase: 'CLAN',
   });
   expect(withoutAmmo.ammo).toEqual([]);
 });

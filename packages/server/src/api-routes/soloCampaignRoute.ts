@@ -2,21 +2,24 @@
  * An HttpOnly cookie is issued before creation, so a lost creation reply
  * cannot strand a committed campaign. A subsequent Begin never takes over
  * an existing workspace. A successful request by the proven owner of one
- * sends the same credential again for another year. No browser bearer,
- * campaign body or action names its own authority.
+ * sends the same credential again for another year. The owner can also read
+ * it for a recovery file; `SignIn` with that file is the one request whose
+ * body holds it, and it must match the campaign's stored hash. No other body
+ * or action names its own authority.
  */
 import type { NextApiRequest, NextApiResponse } from 'next';
 
 import { z } from 'zod';
 
 import { rejectUnlessSameHost } from '@/lib/api/sameHostGuard';
+import { StaleHouseRulesError } from '@/lib/campaign/authority/campaignRulesCommand';
 import { SoloSeatRefused } from '@/lib/campaign/authority/soloAssignment';
 import { soloDatabase } from '@/lib/campaign/authority/soloAuthority';
-import { StaleHouseRulesError } from '@/lib/campaign/authority/soloCampaign';
 import { SoloEnrollmentError } from '@/lib/campaign/authority/soloEnrollment';
 import { SoloHiringRefused } from '@/lib/campaign/authority/soloHiring';
 import { SoloOperationConflict } from '@/lib/campaign/authority/soloOperationConflict';
 import { SoloRecoveryRefused } from '@/lib/campaign/authority/soloRecovery';
+import { SoloPurchaseRefused } from '@/lib/campaign/authority/soloUnitPurchase';
 import { assertSoloWorkspace } from '@/lib/campaign/authority/soloWorkspace';
 import { CampaignActionRefused } from '@/lib/campaign/battle/campaignAction';
 import { soloBattleView } from '@/lib/campaign/battle/soloBattleView';
@@ -24,6 +27,7 @@ import { soloCommandSchema } from '@/lib/campaign/battle/soloCommand';
 import { SoloDeploymentCapacityError } from '@/lib/campaign/battle/soloDeploymentCapacity';
 import { StaleBattleReviewError } from '@/lib/campaign/battle/soloEncounter';
 import { soloOperationDesk } from '@/lib/campaign/battle/soloOperations';
+import { loadCrewEquipment } from '@/lib/campaign/personnel/vehicleCrewSize';
 import { soloApiPath } from '@/lib/campaign/soloRoutes';
 import { loadStarMap } from '@/lib/starmap/starMap';
 import { readCampaign } from '@/services/campaignPersistence/CampaignPersistenceService';
@@ -96,6 +100,10 @@ function reportFailure(res: NextApiResponse, error: unknown) {
     return res
       .status(422)
       .json({ code: 'HIRING_REFUSED', error: error.message });
+  if (error instanceof SoloPurchaseRefused)
+    return res
+      .status(422)
+      .json({ code: 'PURCHASE_REFUSED', error: error.message });
   if (error instanceof CampaignActionRefused) {
     // Invalid engine events can contain the rejected command and private rolls.
     const message = /^[A-Za-z][A-Za-z .'-]{1,120}$/.test(error.message)
@@ -191,8 +199,9 @@ export default async function handler(
     return;
   try {
     const { id: campaignId, matchId } = query.data;
-    const credential = req.cookies[COOKIE];
     const command = post?.data;
+    const credential =
+      command?.kind === 'SignIn' ? command.signIn : req.cookies[COOKIE];
     const bound = hasSoloBinding(soloDatabase(), campaignId);
     if (command?.kind === 'Begin' && !bound) {
       if (readCampaign(campaignId).kind !== 'not_found') {
@@ -216,12 +225,17 @@ export default async function handler(
       if (proven) sendSignIn(req, res, campaignId, credential);
       res.status(200).json(data);
     };
-    if (command?.kind === 'Begin') {
+    if (command?.kind === 'Begin' || command?.kind === 'SignIn') {
       answer({ campaignId });
       return;
     }
-    // The desk and its commands draw contract offers, which need the map.
-    await loadStarMap();
+    if (command?.kind === 'ReadSignIn') {
+      answer({ campaignId, signIn: credential });
+      return;
+    }
+    // The desk and its commands draw contract offers, which need the map, and
+    // count the seats of vehicles.
+    await Promise.all([loadStarMap(), loadCrewEquipment()]);
     if (command) {
       answer(await executeSoloRequest(access, command));
       return;

@@ -50,7 +50,18 @@
     "walk": 2,
     "jump": 0
   },
-  "equipment": [],
+  "equipment": [
+    {
+      "id": "backhoe",
+      "location": "LEFT_TORSO",
+      "slots": [6, 7, 8, 9, 10, 11]
+    },
+    {
+      "id": "dual-saw",
+      "location": "RIGHT_TORSO",
+      "slots": [5, 6, 7, 8, 9, 10, 11]
+    }
+  ],
   "criticalSlots": {
     "FRONT_LEFT_LEG": [
       "Hip",

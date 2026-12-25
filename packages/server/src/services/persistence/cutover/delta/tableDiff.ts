@@ -7,7 +7,7 @@ import type Database from 'better-sqlite3';
 
 import type { ISqliteTableInventory } from '../sqlite';
 
-import { encodeSqliteTuple } from '../sqlite/sqliteCanonical';
+import { encodeSqliteTuple, quoteIdent } from '../sqlite/sqliteCanonical';
 
 const ROWID_ALIASES = new Set(['rowid', 'oid', '_rowid_']);
 
@@ -30,7 +30,7 @@ export interface ITableDiff {
 function quote(name: string, columns: readonly string[]): string {
   return ROWID_ALIASES.has(name) && !columns.includes(name)
     ? name
-    : `"${name.replace(/"/g, '""')}"`;
+    : quoteIdent(name);
 }
 
 function readKeyedRows(
@@ -105,4 +105,16 @@ export function integerCell(
   if (typeof value !== 'bigint') return undefined;
   const number = Number(value);
   return Number.isSafeInteger(number) ? number : undefined;
+}
+
+/** Keys of the added rows whose text cells hold these values. */
+export function addedWhere(
+  table: ITableDiff | undefined,
+  cells: Readonly<Record<string, string>>,
+): string[] {
+  return (table?.added ?? []).filter((key) =>
+    Object.entries(cells).every(
+      ([column, value]) => textCell(table?.after.get(key), column) === value,
+    ),
+  );
 }

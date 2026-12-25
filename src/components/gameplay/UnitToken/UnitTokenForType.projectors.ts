@@ -54,8 +54,9 @@ export interface IViewerVisibility {
  * without capturing the full closure.
  *
  * A unit the viewer can't see (`visibleToViewer: false`) projects only its
- * destruction — the fog filter still delivers a reduced `UnitDestroyed` for
- * it — and no damage number, hit location, crit or pilot state.
+ * destruction, and no damage number, hit location, crit or pilot state. The
+ * fog filter delivers `UnitDestroyed` only for a unit the viewer knew when it
+ * was destroyed, so an unseen destruction is not in `events`.
  */
 export function projectEvents(
   unitId: string,

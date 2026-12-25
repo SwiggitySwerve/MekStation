@@ -1,90 +1,48 @@
-/**
- * Aerospace fuel tests.
- */
+/** What a flight burns, by thrust, engine and quirk. */
+import type { IUnitGameState } from '@/types/gameplay';
 
-import { AerospaceEventType } from '../events';
-import { burnAerospaceFuel, mustLeaveBoard } from '../fuel';
+import { fuelFor } from '../fuel';
 import { createAerospaceCombatState } from '../state';
 
-function mkState(fuel = 20, depleted = false, offMap = false) {
-  return {
-    ...createAerospaceCombatState({
-      maxSI: 6,
-      armorByArc: { nose: 10, leftWing: 10, rightWing: 10, aft: 10 },
-      heatSinks: 10,
-      fuelPoints: fuel,
-      safeThrust: 6,
-      maxThrust: 9,
-    }),
-    fuelDepleted: depleted,
-    offMap,
-  };
-}
-
-describe('burnAerospaceFuel', () => {
-  it('subtracts thrust from fuel', () => {
-    const r = burnAerospaceFuel({
-      unitId: 'asf-1',
-      state: mkState(20),
-      thrustUsed: 5,
-    });
-    expect(r.state.fuelRemaining).toBe(15);
-    expect(r.fuelSpent).toBe(5);
-    expect(r.depletedThisTurn).toBe(false);
-    expect(r.events.length).toBe(0);
-  });
-
-  it('clamps fuel to 0 on overspend', () => {
-    const r = burnAerospaceFuel({
-      unitId: 'asf-1',
-      state: mkState(3),
-      thrustUsed: 10,
-    });
-    expect(r.state.fuelRemaining).toBe(0);
-  });
-
-  it('emits FUEL_DEPLETED the first time fuel hits 0', () => {
-    const r = burnAerospaceFuel({
-      unitId: 'asf-1',
-      state: mkState(3),
-      thrustUsed: 3,
-    });
-    expect(r.state.fuelDepleted).toBe(true);
-    expect(r.depletedThisTurn).toBe(true);
-    expect(
-      r.events.find((e) => e.type === AerospaceEventType.FUEL_DEPLETED),
-    ).toBeDefined();
-  });
-
-  it('does NOT re-emit FUEL_DEPLETED on already-depleted unit', () => {
-    const r = burnAerospaceFuel({
-      unitId: 'asf-1',
-      state: mkState(0, true),
-      thrustUsed: 5,
-    });
-    expect(r.events.length).toBe(0);
-    expect(r.depletedThisTurn).toBe(false);
-  });
-
-  it('negative thrust treated as 0', () => {
-    const r = burnAerospaceFuel({
-      unitId: 'asf-1',
-      state: mkState(10),
-      thrustUsed: -5,
-    });
-    expect(r.fuelSpent).toBe(0);
-    expect(r.state.fuelRemaining).toBe(10);
-  });
+/** An aircraft of safe thrust 5, 8 at most. */
+const aircraft = (
+  fuelRate: 1 | 0.5 | undefined,
+  fuelPoints = 40,
+  unitQuirks: string[] = [],
+): Pick<IUnitGameState, 'combatState' | 'unitQuirks'> => ({
+  unitQuirks,
+  combatState: {
+    kind: 'aero',
+    state: {
+      ...createAerospaceCombatState({
+        maxSI: 5,
+        armorByArc: { nose: 5, leftWing: 5, rightWing: 5, aft: 5 },
+        heatSinks: 10,
+        fuelPoints,
+        safeThrust: 5,
+        maxThrust: 8,
+      }),
+      ...(fuelRate && { fuelRate }),
+    },
+  },
 });
 
-describe('mustLeaveBoard', () => {
-  it('true for fuel-depleted on-map unit', () => {
-    expect(mustLeaveBoard(mkState(0, true, false))).toBe(true);
-  });
-  it('false for fuel-depleted off-map unit (already gone)', () => {
-    expect(mustLeaveBoard(mkState(0, true, true))).toBe(false);
-  });
-  it('false for fueled unit', () => {
-    expect(mustLeaveBoard(mkState(10, false, false))).toBe(false);
-  });
+it.each([
+  ['a fighter within safe thrust', 1, 5, [], 5],
+  ['a fighter 2 above it', 1, 7, [], 9],
+  ['a combustion engine within safe thrust', 0.5, 5, [], 2],
+  ['a combustion engine 2 above it', 0.5, 7, [], 4],
+  ['a Gas Hog within safe thrust', 1, 5, ['gas_hog'], 5],
+  ['a Gas Hog 2 above it', 1, 7, ['gas_hog'], 18],
+] as const)('burns for %s', (_, rate, thrust, quirks, fuel) => {
+  expect(fuelFor(aircraft(rate, 40, [...quirks]), thrust)).toEqual({ fuel });
+});
+
+it('refuses thrust the tank does not hold', () => {
+  expect(fuelFor(aircraft(1, 9), 7)?.refusal).toBeUndefined();
+  expect(fuelFor(aircraft(1, 8), 7)?.refusal).toBe('It needs 9 fuel and has 8');
+});
+
+it('is free without the rule', () => {
+  expect(fuelFor(aircraft(undefined, 0), 7)).toBeUndefined();
 });

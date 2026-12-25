@@ -7,6 +7,7 @@ import { useEffect, useMemo, useState } from 'react';
 import type { MultiplayerTokenState } from '@/lib/multiplayer/client/playerToken';
 import type { IMatchSeat } from '@/types/multiplayer/Lobby';
 
+import { DamagedMatch } from '@/components/multiplayer/DamagedMatch';
 import { HomeDoorControl } from '@/components/multiplayer/HomeDoorControl';
 import { LobbyMenu } from '@/components/multiplayer/LobbyMenu';
 import { LobbyPanel } from '@/components/multiplayer/LobbyPanel';
@@ -31,22 +32,33 @@ import {
   readMultiplayerToken,
   storeMultiplayerToken,
 } from '@/pages-modules/multiplayer/multiplayerAuthTokenStore';
-import { useGmCorrectionProducers } from '@/pages-modules/multiplayer/useGmCorrectionProducers';
 import { useGmRewindProducers } from '@/pages-modules/multiplayer/useGmRewindProducers';
 import { useLobbyBattleRoster } from '@/pages-modules/multiplayer/useLobbyMovementCapabilities';
 import { usePlayerSession } from '@/pages-modules/multiplayer/usePlayerSession';
+import { readJson, requestOk, sendRequest } from '@/utils/loadJson';
 
 interface IInviteResolution {
   readonly matchId: string;
   readonly status: 'lobby' | 'active' | 'completed';
 }
 
+interface IResolveError {
+  /** The server knows no such invite, so asking again changes nothing. */
+  readonly missing: boolean;
+  readonly message: string;
+}
+
+const INVITE_FAILED = 'The invite could not be opened';
+
 function useInviteResolution(roomCode: string | null): {
   readonly resolution: IInviteResolution | null;
-  readonly resolveError: string | null;
+  readonly resolveError: IResolveError | null;
+  /** Asks for the invite again; a page reload would forget the sign-in. */
+  readonly askAgain: () => void;
 } {
   const [resolution, setResolution] = useState<IInviteResolution | null>(null);
-  const [resolveError, setResolveError] = useState<string | null>(null);
+  const [resolveError, setResolveError] = useState<IResolveError | null>(null);
+  const [attempt, setAttempt] = useState(0);
 
   useEffect(() => {
     if (!roomCode) return;
@@ -54,7 +66,8 @@ function useInviteResolution(roomCode: string | null): {
     setResolveError(null);
     void (async () => {
       try {
-        const res = await fetch(
+        const res = await sendRequest(
+          INVITE_FAILED,
           `/api/multiplayer/invites/${encodeURIComponent(roomCode)}`,
         );
         if (cancelled) return;
@@ -69,29 +82,33 @@ function useInviteResolution(roomCode: string | null): {
             setResolution({ matchId: storedMatchId, status: 'active' });
             return;
           }
-          setResolveError('Invite code not found or expired');
+          setResolveError({
+            missing: true,
+            message: 'Invite code not found or expired',
+          });
           return;
         }
-        if (!res.ok) {
-          const data = (await res.json()) as { error?: string };
-          throw new Error(data.error ?? `HTTP ${res.status}`);
-        }
-        const data = (await res.json()) as IInviteResolution;
-        setResolution(data);
+        const data = await readJson<IInviteResolution>(INVITE_FAILED, res);
+        if (!cancelled) setResolution(data);
       } catch (e) {
         if (!cancelled) {
-          setResolveError(
-            e instanceof Error ? e.message : 'Failed to resolve invite',
-          );
+          setResolveError({
+            missing: false,
+            message: (e as Error).message,
+          });
         }
       }
     })();
     return () => {
       cancelled = true;
     };
-  }, [roomCode]);
+  }, [roomCode, attempt]);
 
-  return { resolution, resolveError };
+  return {
+    resolution,
+    resolveError,
+    askAgain: () => setAttempt(attempt + 1),
+  };
 }
 
 function useAutoOccupySeat(
@@ -100,6 +117,8 @@ function useAutoOccupySeat(
 ): void {
   useEffect(() => {
     if (!session.lobbyState || !tokenState) return;
+    // The host got a seat with the match. Without one they left it on purpose.
+    if (session.lobbyState.hostPlayerId === tokenState.token.playerId) return;
     const ownSeat = session.lobbyState.seats.find(
       (s) => s.occupant?.playerId === tokenState.token.playerId,
     );
@@ -115,24 +134,36 @@ function useAutoOccupySeat(
 
 /** Ends the lobby for everybody; only the server's host may. */
 async function endLobby(matchId: string, wireToken: string): Promise<void> {
-  const res = await fetch(
+  await requestOk(
+    'The lobby could not be ended',
     `/api/multiplayer/matches/${encodeURIComponent(matchId)}`,
     { method: 'DELETE', headers: { Authorization: `Bearer ${wireToken}` } },
   );
-  if (res.ok) return;
-  const data = (await res.json().catch(() => ({}))) as { error?: string };
-  throw new Error(data.error ?? `HTTP ${res.status}`);
 }
 
 function LobbyResolveError({
   error,
+  onRetry,
 }: {
-  readonly error: string;
+  readonly error: IResolveError;
+  readonly onRetry: () => void;
 }): React.ReactElement {
   return (
     <div className="text-text-theme-primary mx-auto max-w-2xl px-4 pt-4 pb-8 md:pt-8">
-      <MatchPageHeader title="Lobby Not Found" />
-      <Notice>{error}</Notice>
+      <MatchPageHeader
+        title={error.missing ? 'Lobby Not Found' : 'Could Not Open the Lobby'}
+      />
+      <Notice
+        action={
+          !error.missing && (
+            <Button variant="primary" onClick={onRetry}>
+              Try Again
+            </Button>
+          )
+        }
+      >
+        {error.message}
+      </Notice>
     </div>
   );
 }
@@ -356,7 +387,7 @@ export default function LobbyPage(): React.ReactElement {
   const roomCode =
     typeof router.query.roomCode === 'string' ? router.query.roomCode : null;
 
-  const { resolution, resolveError } = useInviteResolution(roomCode);
+  const { resolution, resolveError, askAgain } = useInviteResolution(roomCode);
   // Someone who signed in on the Multiplayer page is not asked again.
   const [signedIn, setSignedIn] = usePlayerSession();
   const [tokenState, setTokenState] = useState(signedIn);
@@ -415,26 +446,11 @@ export default function LobbyPage(): React.ReactElement {
     setTokenState(null);
   }, [roomCode, terminalStaleCredentialRejected]);
 
-  const { onPreviewRewind, onConfirmRewind } = useGmRewindProducers({
-    matchId: resolution?.matchId ?? null,
-    wireToken: tokenState?.wireToken ?? null,
-    mirrorEvents: session.mirrorEvents,
-  });
-  // WHY here and not in the surface: the correction producers need the
-  // match identity and the wire token, which only the page holds. Without
-  // this the host GM's correction controls never mounted in production -
-  // the surface renders them only when both handlers are passed, and the
-  // sole caller that passed them was the /e2e proof page.
-  const {
-    onPreviewHostGmCorrection,
-    setPrivateReason,
-    onApproveHostGmCorrection,
-    canApproveHostGmCorrection,
-  } = useGmCorrectionProducers({
-    matchId: resolution?.matchId ?? null,
-    wireToken: tokenState?.wireToken ?? null,
-    mirrorEvents: session.mirrorEvents,
-  });
+  const { rewindPoints, onPreviewRewind, onConfirmRewind } =
+    useGmRewindProducers({
+      matchId: resolution?.matchId ?? null,
+      wireToken: tokenState?.wireToken ?? null,
+    });
   const roster = useLobbyBattleRoster(
     session.mirrorSession,
     session.lobbyState?.seats,
@@ -446,7 +462,7 @@ export default function LobbyPage(): React.ReactElement {
   }
 
   if (resolveError) {
-    return <LobbyResolveError error={resolveError} />;
+    return <LobbyResolveError error={resolveError} onRetry={askAgain} />;
   }
 
   if (!tokenState) {
@@ -477,6 +493,14 @@ export default function LobbyPage(): React.ReactElement {
   }
 
   if (session.status === 'reload-required') return <ReplayReloadRequired />;
+
+  if (session.closedInfo?.code === 'MATCH_QUARANTINED' && resolution)
+    return (
+      <DamagedMatch
+        matchId={resolution.matchId}
+        wireToken={tokenState.wireToken}
+      />
+    );
 
   const failure = lobbyFailure(session);
   if (failure) {
@@ -541,16 +565,21 @@ export default function LobbyPage(): React.ReactElement {
           onMarkSeatAi={(slotId) =>
             session.sendIntent({ kind: 'MarkSeatAi', slotId })
           }
+          // A host without a side runs the battle and gives no unit orders.
+          spectator={lobbySeats.some(
+            (seat) =>
+              seat.kind === 'spectator' && seat.occupant?.playerId === playerId,
+          )}
+          onRevealUnit={(unitId, detail) =>
+            session.sendIntent({ kind: 'RevealUnit', unitId, detail })
+          }
           status={session.status}
           pausedInfo={session.pausedInfo}
           closedInfo={session.closedInfo}
           intentError={session.intentError}
           onClearIntentError={session.clearIntentError}
           onSendGameIntent={session.sendGameIntent}
-          onPreviewHostGmCorrection={onPreviewHostGmCorrection}
-          onApproveHostGmCorrection={onApproveHostGmCorrection}
-          canApproveHostGmCorrection={canApproveHostGmCorrection}
-          onPrivateReasonChange={setPrivateReason}
+          rewindPoints={rewindPoints}
           onPreviewRewind={onPreviewRewind}
           onConfirmRewind={onConfirmRewind}
           clientLifecycle={session.clientLifecycle}
@@ -607,11 +636,23 @@ export default function LobbyPage(): React.ReactElement {
           </div>
         )}
         <HomeDoorControl room={roomCode} auth={tokenState} session={session} />
+        {session.intentError?.reason && (
+          <Notice
+            className="mb-4"
+            tone={session.intentError.kind ? 'info' : 'warning'}
+          >
+            {session.intentError.reason}
+          </Notice>
+        )}
         <LobbyPanel
           lobbyState={session.lobbyState}
+          ownPicks={session.ownPicks}
           myPlayerId={playerId}
           offline={reconnecting}
-          onIntent={session.sendIntent}
+          onIntent={(intent) => {
+            session.clearIntentError();
+            session.sendIntent(intent);
+          }}
           onLeave={() => {
             const ownSeat = lobbySeats.find(
               (seat) => seat.occupant?.playerId === playerId,

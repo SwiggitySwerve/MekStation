@@ -8,8 +8,8 @@
  *
  * Env-aware IO: only the replay-library API route and Node tests import
  * this module. Both go through the same `node:fs/promises` +
- * `appendManifestEntry` pipeline the swarm runner uses. Outside Node, and in
- * tests that pass no `cwd`, nothing is written.
+ * `appendManifestEntry` pipeline the swarm runner uses. In tests
+ * that pass no `cwd`, nothing is written.
  *
  * Post-stamping `replaySource: ReplaySource.Quick` happens at the
  * boundary here (mirrors the SimulationRunner.run() pattern from PR 4):
@@ -34,6 +34,8 @@ import {
 import { GameSide, ReplaySource, type IGameEvent } from '@/types/gameplay';
 import { serializeEvent } from '@/utils/gameplay/gameEvents/serialization';
 
+import { replayLibraryRoot, shouldPersistToDisk } from './libraryRoot';
+
 /**
  * Inputs required to persist a completed quick game.
  *
@@ -51,50 +53,19 @@ export interface IPersistQuickGameInput {
   /**
    * Optional override for the working directory. Tests inject a
    * tmpdir; production callers omit and we fall back to
-   * `process.cwd()`. Browser callers SHOULD pass `undefined` so the
-   * `typeof window` branch fires before any `process` access.
+   * `replayLibraryRoot()`.
    */
   readonly cwd?: string;
 }
 
 /**
- * Result returned to the caller. `persisted` is `false` for browser
- * environments where the v1 persistence is a no-op — the React
- * component can surface a "saved to library" status from this signal
- * if the UX wants to differentiate.
+ * Result returned to the caller. `persisted` is `false` in a
+ * test that names no `cwd`.
  */
 export interface IPersistQuickGameResult {
   readonly persisted: boolean;
   readonly path: string | null;
   readonly manifestEntry: IQuickReplayManifestEntry | null;
-}
-
-/**
- * Detect whether we should perform a real filesystem write. Three gates:
- *
- *   1. Node runtime is available (`process.versions.node` set).
- *   2. EITHER an explicit `cwd` was passed (unit tests for this module
- *      opt in to the write path with a tmpdir) OR `NODE_ENV !== 'test'`
- *      (production code paths).
- *
- * Why both: jest's jsdom runtime is technically Node, so without the
- * NODE_ENV gate every `QuickGameResults.test.tsx` render that mounts
- * the persist effect would dump a real file under `simulation-reports/`
- * in the repo root. Component tests don't pass `cwd`; unit tests for
- * this module always do.
- *
- * Browser builds fail the Node check and short-circuit to the no-op
- * path immediately — no `process` access in the browser bundle.
- */
-function shouldPersistToDisk(cwdProvided: boolean): boolean {
-  const isNode =
-    typeof process !== 'undefined' &&
-    typeof (process as { versions?: { node?: string } }).versions?.node ===
-      'string';
-  if (!isNode) return false;
-  if (cwdProvided) return true;
-  // Production / dev — write. Tests without explicit cwd — no-op.
-  return process.env.NODE_ENV !== 'test';
 }
 
 /**
@@ -162,8 +133,6 @@ export function buildQuickManifestEntry(
 
 /**
  * Persist a completed quick game to disk + append a manifest entry.
- * Browser builds short-circuit to a no-op (v1 — IndexedDB follow-on
- * planned).
  *
  * Caller MUST guard against double-invocation — the React component
  * uses a ref+effect pattern so this is called exactly once per
@@ -173,10 +142,6 @@ export async function persistQuickGame(
   input: IPersistQuickGameInput,
 ): Promise<IPersistQuickGameResult> {
   if (!shouldPersistToDisk(input.cwd !== undefined)) {
-    // Browser build OR component test without explicit cwd — return a
-    // no-op result so the UI can render a "saved locally to session"
-    // message instead of "saved to library", and component tests don't
-    // dump real files under `simulation-reports/` in the repo root.
     return { persisted: false, path: null, manifestEntry: null };
   }
 
@@ -203,7 +168,7 @@ export async function persistQuickGame(
 
   const stampedEvents = stampQuickReplaySource(input.events, input.bvTotal);
   const partitionDir = path.resolve(
-    input.cwd ?? process.cwd(),
+    replayLibraryRoot(input.cwd),
     'simulation-reports',
     'quick',
   );

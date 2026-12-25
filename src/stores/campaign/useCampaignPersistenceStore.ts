@@ -56,6 +56,7 @@ import type {
   ICampaignSaveConflict,
   ICampaignSaveRefusal,
 } from './campaignSaveState';
+import type { IFailedLoadAnswer } from './campaignSaveState.types';
 
 import { ensureCampaignCombatStateMigration } from './campaignCombatStateMigration';
 import {
@@ -238,7 +239,6 @@ interface CampaignPersistenceActions {
    * are still unsaved.
    */
   resyncToServer: () => Promise<boolean>;
-  clearError: () => void;
   reportLaunchConflict: (conflict: ICampaignLaunchConflict) => void;
   clearLaunchConflict: () => void;
   reset: () => void;
@@ -793,7 +793,7 @@ async function putLiveCampaign(
   }
   if (!response.ok) {
     const { status } = response;
-    const message = `server responded ${status}`;
+    const message = `MekStation answered with error ${status}`;
     throw status >= 500 || status === 429 || status === 408
       ? new RetryableSaveError(message)
       : new Error(message);
@@ -1123,6 +1123,13 @@ function loadCampaignAction(
   };
 }
 
+/** The server answered a load, but not with the campaign. */
+class FailedLoad extends Error {
+  constructor(readonly answer: IFailedLoadAnswer) {
+    super(`MekStation answered with error ${answer.status}`);
+  }
+}
+
 /**
  * With a `guard` (a guarded refresh) a false check stops the load before any
  * further write, status and error included, and maxima are staged, not saved.
@@ -1175,7 +1182,11 @@ async function runLoad(
         }
       }
       if (!response.ok) {
-        throw new Error(`server responded ${response.status}`);
+        // The home door refuses with an HTML page, which has no code.
+        const body = (await response.json().catch(() => null)) as {
+          code?: string;
+        } | null;
+        throw new FailedLoad({ status: response.status, code: body?.code });
       }
       const migrated = migrateClientRecord(
         (await response.json()) as SerializedCampaign,
@@ -1349,6 +1360,7 @@ async function runLoad(
           type: 'operation-failed',
           operation: 'load',
           message,
+          failedLoad: error instanceof FailedLoad ? error.answer : undefined,
         });
       }
       return false;
@@ -1405,7 +1417,7 @@ async function runAdoptLegacyCampaign(
       }
     }
     if (!response.ok) {
-      throw new Error(`server responded ${response.status}`);
+      throw new Error(`MekStation answered with error ${response.status}`);
     }
     const record = (await response.json()) as SerializedCampaign;
     applySavedRecord(set, record);
@@ -1848,6 +1860,7 @@ function resolveConflictTakeServerAction(
       migrated.campaignId,
       migrated.body.rosterProjection,
     );
+    writeCachedCampaignKey(migrated);
     dispatchSaveEvent(set, {
       type: 'conflict-record-taken',
       record: migrated,
@@ -1922,9 +1935,6 @@ function createPersistenceActions(
     adoptLegacyCampaign: () => runAdoptLegacyCampaign(set, get),
     resolveConflictTakeServer: resolveConflictTakeServerAction(set, get),
     resyncToServer: resyncToServerAction(get),
-    clearError: () => {
-      dispatchSaveEvent(set, { type: 'error-cleared' });
-    },
     // A launch refusal is recorded, never thrown away into a message
     // string: the code and the active head are what let the surface offer
     // a resync instead of "something went wrong".

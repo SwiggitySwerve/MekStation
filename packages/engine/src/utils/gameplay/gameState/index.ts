@@ -6,9 +6,5 @@ export {
   createInitialUnitState,
   deriveFoldedState,
   deriveState,
-  deriveStateAtSequence,
-  deriveStateAtTurn,
-  getActiveUnits,
-  getUnitsAwaitingAction,
   isGameOver,
 } from './gameStateReducer';

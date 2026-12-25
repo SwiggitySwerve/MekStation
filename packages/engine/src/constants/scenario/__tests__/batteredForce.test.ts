@@ -1,3 +1,6 @@
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
+
 import type { IGameCreatedPayload, IGameUnit } from '@/types/gameplay';
 
 import {
@@ -7,9 +10,9 @@ import {
 } from '@/constants/scenario/modifiers';
 import {
   batteredCondition,
-  modifiersForForce,
   withBatteredForce,
 } from '@/constants/scenario/modifiers/batteredForce';
+import { adaptInfantryConstruction } from '@/engine/adapters/CompendiumAdapter.smallUnits';
 import { GameSide } from '@/types/gameplay';
 import { campaignConditionSchema } from '@/types/gameplay/CampaignCondition';
 import { UnitType } from '@/types/unit/BattleMechInterfaces';
@@ -18,6 +21,12 @@ import {
   readBattleOpening,
 } from '@/utils/gameplay/battleOpening';
 import { createGameSession } from '@/utils/gameplay/gameSessionCore';
+
+function platoonInit(file: string) {
+  const path = join(process.cwd(), 'public/data/units/infantry', file);
+  return adaptInfantryConstruction(JSON.parse(readFileSync(path, 'utf8')))
+    .infantryInit;
+}
 
 const SEED = 4242;
 const ARMOR = {
@@ -40,6 +49,13 @@ const unit = (id: string, side: GameSide): IGameUnit => ({
   armorByLocation: ARMOR,
   structureByLocation: STRUCTURE,
 });
+
+const infantryInit = platoonInit('foot-platoon-rifle.json');
+const battleArmorInit = {
+  squadSize: 3,
+  armorPointsPerTrooper: 10,
+  stealthKind: 'none',
+} as const;
 
 const sum = (values: Readonly<Record<string, number>>) =>
   Object.values(values).reduce((total, value) => total + value, 0);
@@ -97,28 +113,78 @@ describe('Battered Force', () => {
     expect(taken.size).toBeGreaterThan(5);
   });
 
-  it.each([UnitType.INFANTRY, UnitType.BATTLE_ARMOR, UnitType.PROTOMECH])(
-    'leaves %s whole',
-    (unitType) => {
-      expect(
-        batteredCondition({ ...unit('p1', GameSide.Player), unitType }, SEED),
-      ).toBeUndefined();
-    },
-  );
+  const platoon = (): IGameUnit => ({
+    ...unit('i1', GameSide.Player),
+    unitType: UnitType.INFANTRY,
+    armorByLocation: { platoon: 0 },
+    structureByLocation: { platoon: 28 },
+  });
+  const squad = (): IGameUnit => ({
+    ...unit('b1', GameSide.Player),
+    unitType: UnitType.BATTLE_ARMOR,
+    armorByLocation: { trooper_1: 10, trooper_2: 10, trooper_3: 10 },
+    structureByLocation: { trooper_1: 1, trooper_2: 1, trooper_3: 1 },
+  });
+
+  it('takes 10-30% of the troopers of a platoon, never all', () => {
+    for (let seed = 0; seed < 50; seed++) {
+      const condition = batteredCondition(platoon(), seed)!;
+      expect(condition.armor).toEqual({ platoon: 0 });
+      expect(condition.structure.platoon).toBeGreaterThanOrEqual(28 - 8);
+      expect(condition.structure.platoon).toBeLessThanOrEqual(28 - 3);
+    }
+  });
+
+  it('takes suit armor from battle armor and no trooper', () => {
+    for (let seed = 0; seed < 50; seed++) {
+      const condition = batteredCondition(squad(), seed)!;
+      expect(condition.structure).toEqual(squad().structureByLocation);
+      expect(30 - sum(condition.armor)).toBeGreaterThanOrEqual(3);
+      expect(30 - sum(condition.armor)).toBeLessThanOrEqual(9);
+    }
+  });
+
+  it('leaves a ProtoMech, which no launch fields, whole', () => {
+    expect(
+      batteredCondition(
+        { ...unit('p1', GameSide.Player), unitType: UnitType.PROTOMECH },
+        SEED,
+      ),
+    ).toBeUndefined();
+  });
+
+  it.each([
+    ['damaged', true],
+    // Battles recorded before platoons and squads could be damaged.
+    ['whole', false],
+  ])('publishes an opening with small units %s', (_name, damaged) => {
+    const units = [unit('p1', GameSide.Player), platoon(), squad()].map(
+      (entry) =>
+        damaged || !entry.unitType
+          ? { ...entry, campaignCondition: batteredCondition(entry, SEED) }
+          : entry,
+    );
+    const opening = createGameSession(
+      {
+        mapRadius: 6,
+        turnLimit: 30,
+        victoryConditions: ['destruction'],
+        optionalRules: [],
+        seed: SEED,
+      },
+      [...units, unit('o1', GameSide.Opponent)].map((entry) => ({
+        ...entry,
+        ...(entry.unitType === UnitType.INFANTRY && { infantryInit }),
+        ...(entry.unitType === UnitType.BATTLE_ARMOR && { battleArmorInit }),
+      })),
+    ).events;
+
+    expect(isPublishedBattleHistory(opening[0].gameId, opening)).toBe(true);
+  });
 
   it('hands back the very same units when the battle does not have it', () => {
     const units = [unit('p1', GameSide.Player)];
     expect(withBatteredForce([NIGHT_BATTLE], units, [], SEED)).toBe(units);
-  });
-
-  it('is not offered to a force of only infantry and battle armor', () => {
-    const drawn = [NIGHT_BATTLE, DAMAGED_UNITS];
-    expect(modifiersForForce(drawn, ['infantry:a', 'battlearmor:b'])).toEqual([
-      NIGHT_BATTLE,
-    ]);
-    expect(modifiersForForce(drawn, ['infantry:a', 'atlas-as7-d'])).toEqual(
-      drawn,
-    );
   });
 
   it('can be saved to the replay library', () => {
@@ -189,12 +255,6 @@ describe('Battered Force', () => {
             },
           ],
         };
-      },
-    ],
-    [
-      'damaged infantry',
-      (units) => {
-        units[0].unitType = UnitType.INFANTRY;
       },
     ],
   ])('refuses %s', (_name, forge) => {

@@ -7,11 +7,6 @@
  * push envelopes. Send failures are swallowed (the heartbeat / close
  * handler is responsible for reaping dead sockets — the broadcaster
  * never throws out of a send).
- *
- * Extracted from `ServerMatchHost` so the host facade can orchestrate
- * collaborators (lifecycle, pause controller, intent dispatchers) that
- * all need to push envelopes without each one knowing about the socket
- * registry.
  */
 
 import type { IMatchSocket } from '@/lib/multiplayer/server/ServerMatchSocketTypes';
@@ -42,9 +37,6 @@ export class ServerMatchBroadcaster {
   /** Connections whose outbound buffer passed `MAX_BUFFERED_BYTES`. */
   private readonly behind = new Set<IMatchSocket>();
 
-  /** Last event sequence each connection actually received. */
-  private readonly deliveredSeq = new Map<IMatchSocket, number>();
-
   /**
    * Register a socket so subsequent `broadcast` calls reach it.
    * Idempotent — re-registering the same socket is a no-op.
@@ -59,11 +51,10 @@ export class ServerMatchBroadcaster {
    */
   unregister = (socket: IMatchSocket): void => {
     this.sockets.delete(socket);
-    // Clear the side-tables too. They are keyed by socket identity,
+    // Clear the side-table too. It is keyed by socket identity,
     // and a detached socket never comes back - keeping its row would
     // leak one entry per connection for the life of the match.
     this.behind.delete(socket);
-    this.deliveredSeq.delete(socket);
   };
 
   /**
@@ -76,11 +67,6 @@ export class ServerMatchBroadcaster {
    */
   isBehind = (socket: IMatchSocket): boolean => {
     return this.behind.has(socket);
-  };
-
-  /** Sockets currently in the behind state. */
-  behindSockets = (): readonly IMatchSocket[] => {
-    return Array.from(this.behind);
   };
 
   /**
@@ -96,11 +82,8 @@ export class ServerMatchBroadcaster {
    * assigned, and the unfilled number is what tells the viewer's rejoin
    * where to resume (see the call site in `ServerMatchHostEvents`).
    *
-   * Extracted from `broadcast` when the per-viewer event fan-out was
-   * found to bypass the bound entirely (it reached `safeSend` directly,
-   * so a stalled viewer was handed authorized facts without limit).
-   * Duplicating the check at the second call site would have let the
-   * two drift; one method cannot.
+   * Both `broadcast` and the per-viewer event fan-out ask here, so a
+   * stalled viewer is bounded on either path.
    */
   admitForSend = (socket: IMatchSocket): boolean => {
     if (this.behind.has(socket)) return false;
@@ -109,15 +92,6 @@ export class ServerMatchBroadcaster {
       return false;
     }
     return true;
-  };
-
-  /**
-   * The last event sequence this connection actually received - the
-   * durable cursor a resynchronization resumes from. Undefined when
-   * no sequenced event has reached it yet.
-   */
-  deliveredCursor = (socket: IMatchSocket): number | undefined => {
-    return this.deliveredSeq.get(socket);
   };
 
   /**
@@ -141,7 +115,6 @@ export class ServerMatchBroadcaster {
    */
   broadcast = (message: IServerMessage): void => {
     const payload = JSON.stringify(message);
-    const sequence = sequenceOf(message);
     this.sockets.forEach((socket) => {
       // One slow consumer must not grow the server's memory, and must
       // not delay anyone else. The bound itself lives in `admitForSend`
@@ -149,9 +122,6 @@ export class ServerMatchBroadcaster {
       if (!this.admitForSend(socket)) return;
       try {
         socket.send(payload);
-        // Recorded AFTER a successful send: the cursor is what this
-        // connection actually received, not what we tried to give it.
-        if (sequence !== null) this.deliveredSeq.set(socket, sequence);
       } catch {
         // Socket is dead — let the heartbeat / close handler clean up.
       }
@@ -243,18 +213,4 @@ function traceSendResult(
 function isSaturated(socket: IMatchSocket): boolean {
   const buffered = socket.bufferedAmount;
   return typeof buffered === 'number' && buffered > MAX_BUFFERED_BYTES;
-}
-
-/**
- * The sequence an `Event` frame carries, or null for frames outside the
- * sequenced stream. Mirrors the client's own reading of
- * `event.sequence` - the cursor only means something if both ends
- * count the same thing.
- */
-function sequenceOf(message: IServerMessage): number | null {
-  if (message.kind !== 'Event') return null;
-  const event = message.event;
-  if (typeof event !== 'object' || event === null) return null;
-  const sequence = (event as { sequence?: unknown }).sequence;
-  return typeof sequence === 'number' ? sequence : null;
 }

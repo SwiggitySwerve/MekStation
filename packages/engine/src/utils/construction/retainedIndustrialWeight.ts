@@ -168,12 +168,3 @@ export function getRetainedIndustrialWeightBreakdown(
     ammo,
   };
 }
-
-/** Only unrepresented source cells reach this calculation. Each physical
- * installation contributes once. See retainedIndustrialWeight.RULES.md. */
-export function getRetainedIndustrialWeight(
-  input: RetainedEquipmentWeightInput,
-): number {
-  const { miscEquipment, ammo } = getRetainedIndustrialWeightBreakdown(input);
-  return miscEquipment + ammo;
-}

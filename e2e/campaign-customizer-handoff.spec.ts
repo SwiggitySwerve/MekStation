@@ -27,6 +27,38 @@ interface ServerSavedDesign {
 }
 
 /**
+ * Marks every part the campaign ordered as delivered and saves that: a real
+ * delivery takes weeks of campaign days. Ends on the campaign dashboard.
+ */
+async function deliverOrderedParts(
+  page: Page,
+  campaignId: string,
+): Promise<void> {
+  const delivered = await page.evaluate(() => {
+    type List = { items: { status: string }[] };
+    type Campaign = {
+      getCampaign: () => { shoppingList: List };
+      updateCampaign: (updates: { shoppingList: List }) => void;
+    };
+    const stores = (
+      window as unknown as {
+        __ZUSTAND_STORES__: { campaign: { getState: () => Campaign } };
+      }
+    ).__ZUSTAND_STORES__;
+    const state = stores.campaign.getState();
+    const { items } = state.getCampaign().shoppingList;
+    state.updateCampaign({
+      shoppingList: {
+        items: items.map((item) => ({ ...item, status: 'delivered' })),
+      },
+    });
+    return items.length;
+  });
+  expect(delivered).toBeGreaterThan(0);
+  await persistCampaignThroughDashboard(page, campaignId);
+}
+
+/**
  * Saves a disposable Warhammer through the custom-unit API and saves it once
  * more, so the revision a campaign pins (2) cannot pass as a default of 1.
  * The name carries the run, worker and retry so parallel runs never collide.
@@ -573,7 +605,9 @@ test.describe('campaign customizer handoff @campaign @customizer', () => {
     await page.getByTestId('wizard-next-btn').click();
     await page.getByTestId('wizard-submit-btn').click();
     await expect(
-      page.getByTestId('toast-container').getByText('server responded 500'),
+      page
+        .getByTestId('toast-container')
+        .getByText('MekStation answered with error 500'),
     ).toBeVisible();
     phase = 'conflict';
     await page.getByTestId('wizard-submit-btn').click();
@@ -644,7 +678,8 @@ test.describe('campaign customizer handoff @campaign @customizer', () => {
     await expect(heading).toHaveAttribute('data-unit-ref', savedId);
     await expect(heading).toHaveText(savedName);
     await expect(row).toHaveText(/70 tons/);
-    await expect(row).toHaveText(/BV: unavailable/);
+    // The value shows once the saved design has loaded; until then it says "unavailable".
+    await expect(row).toHaveText(/BV: [\d,]+ \(available\)/);
     const instanceId = (await row.getAttribute('data-testid'))?.replace(
       'mech-bay-row-',
       '',
@@ -760,6 +795,9 @@ test.describe('campaign customizer handoff @campaign @customizer', () => {
       .toBe('in-progress');
     const designRef = (await readOrder())?.targetDesign?.unitRef;
     expect(designRef).toMatch(/^custom-/);
+    const row = page.locator('[data-testid^="refit-order-"]');
+    await expect(row).toContainText('Waiting For Parts');
+    await expect(row).toContainText('Waiting for Heat Sink');
 
     // Seeded so one day is enough: the order is left one tech-hour of work, on
     // its second try, which needs no roll.
@@ -783,7 +821,7 @@ test.describe('campaign customizer handoff @campaign @customizer', () => {
         })),
       });
     });
-    await persistCampaignThroughDashboard(page, campaignId);
+    await deliverOrderedParts(page, campaignId);
     await page.getByTestId('advance-day-btn').click();
     await expect
       .poll(async () => (await readOrder())?.status)

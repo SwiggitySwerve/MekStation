@@ -18,7 +18,15 @@ import {
   resolveExplosionDamage,
 } from '@/utils/gameplay/ammoTracking';
 import { explosionPhaseDamageField } from '@/utils/gameplay/damage';
+import {
+  ejectsWhenExploding,
+  recordedBattlefield,
+  resolveEjection,
+} from '@/utils/gameplay/ejection';
+import { findExplodingAmmoBin } from '@/utils/gameplay/gameSessionAttackResolution.ammoExplosions';
 import { dumpingBinsHit } from '@/utils/gameplay/gameState/ammoDump';
+import { applyPilotHit } from '@/utils/gameplay/gameState/damageResolution';
+import { applyUnitEjected } from '@/utils/gameplay/gameState/unitExitState';
 import { isRiscPulseModuleName } from '@/utils/gameplay/riscPulseModule';
 import { entryAt } from '@/utils/indexed';
 
@@ -31,11 +39,7 @@ import {
 import { applyAmmoExplosionPilotDamage } from './ammoExplosionPilotDamage';
 import { emitNeuralFeedbackPilotEvent } from './neuralFeedbackEvents';
 import { createGameEvent } from './utils';
-import {
-  damagePerRoundForBin,
-  emitCritEvents,
-  findExplodingAmmoBin,
-} from './weaponAttackHelpers';
+import { damagePerRoundForBin, emitCritEvents } from './weaponAttackHelpers';
 import {
   applyEquipmentCriticalEventsToState,
   persistDamageManifest,
@@ -175,8 +179,8 @@ export function applyExplosion(
   const { d6Roller, events, gameId, manifestsByUnit, targetId, unitId } =
     context;
   const phase = context.phase ?? GamePhase.WeaponAttack;
-  const unit = entryAt(state.units, targetId);
-  const caseProtection = caseProtectionForLocation(unit, explosion.location);
+  const aboard = entryAt(state.units, targetId);
+  const caseProtection = caseProtectionForLocation(aboard, explosion.location);
   const emit = (type: GameEventType, payload: IGameEvent['payload']): void => {
     events.push(
       createGameEvent(
@@ -227,6 +231,42 @@ export function applyExplosion(
     });
   }
 
+  const hurtPilot = (current: IGameState): IGameState =>
+    applyAmmoExplosionPilotDamage({
+      currentState: current,
+      events,
+      gameId,
+      targetId,
+      sourceUnitId: unitId,
+      phase,
+      totalExplosionDamage: explosion.damage,
+      caseProtection,
+      optionalRules: context.optionalRules,
+      d6Roller,
+    }).currentState;
+  // An automatic seat: the pilot is hit first and leaves before the damage
+  // (TWGameManager.java:24690-24712, TWDamageManager.java:780-787).
+  const seatFires = ejectsWhenExploding(aboard, context.optionalRules);
+  let entering = state;
+  if (seatFires) {
+    entering = hurtPilot(state);
+    const ejection = resolveEjection(entryAt(entering.units, targetId), {
+      ...recordedBattlefield(events, entering),
+      reason: 'automatic',
+      turn: state.turn,
+      d6Roller,
+    });
+    if (ejection) {
+      emit(GameEventType.UnitEjected, ejection.ejected);
+      entering = applyUnitEjected(entering, ejection.ejected);
+      if (ejection.pilotHit) {
+        emit(GameEventType.PilotHit, ejection.pilotHit);
+        entering = applyPilotHit(entering, ejection.pilotHit);
+      }
+    }
+  }
+  const unit = entryAt(entering.units, targetId);
+
   const cascade = resolveExplosionDamage({
     unit,
     damageState: buildDamageState(unit),
@@ -244,7 +284,7 @@ export function applyExplosion(
     manifest: cascade.manifest,
   });
   let currentState = applyDamageResultToState(
-    state,
+    entering,
     targetId,
     cascade.state,
     { ...cascade.result, destructionCause: 'ammo_explosion' },
@@ -334,18 +374,7 @@ export function applyExplosion(
     phase,
   });
 
-  return applyAmmoExplosionPilotDamage({
-    currentState,
-    events,
-    gameId,
-    targetId,
-    sourceUnitId: unitId,
-    phase,
-    totalExplosionDamage: explosion.damage,
-    caseProtection,
-    optionalRules: context.optionalRules,
-    d6Roller,
-  }).currentState;
+  return seatFires ? currentState : hurtPilot(currentState);
 }
 
 function resolveCriticalExplosion(

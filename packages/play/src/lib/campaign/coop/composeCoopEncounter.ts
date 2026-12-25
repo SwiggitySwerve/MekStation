@@ -33,10 +33,6 @@ import type { CoopParticipationChoice } from '@/types/campaign/CoopCampaign';
 import type { IForce } from '@/types/campaign/Force';
 import type { IEncounter } from '@/types/encounter';
 
-// =============================================================================
-// Co-op force contribution
-// =============================================================================
-
 /**
  * One player's contribution to a co-op mission launch — the player, the
  * force they bring, and their per-mission participation choice.
@@ -51,10 +47,6 @@ export interface ICoopForceContribution {
   /** The player's per-mission `deploy` / `command-hq` choice (design D2). */
   readonly participation: CoopParticipationChoice;
 }
-
-// =============================================================================
-// Composed co-op force
-// =============================================================================
 
 /**
  * The deployed-side roster of one composed co-op encounter — every unit
@@ -90,15 +82,7 @@ export interface ICoopEncounterComposition {
    * player's units are absent (design D2).
    */
   readonly coopSeats: readonly ICoopUnitSeat[];
-  /** The player ids that chose `deploy` — they command map seats. */
-  readonly deployingPlayerIds: readonly string[];
-  /** The player ids that chose `command-hq` — they keep campaign access. */
-  readonly commandHqPlayerIds: readonly string[];
 }
-
-// =============================================================================
-// Composition result
-// =============================================================================
 
 /**
  * Stable rejection reasons a co-op composition can fail with. Surfaced
@@ -120,10 +104,6 @@ export type CoopCompositionResult =
   | { readonly ok: true; readonly composition: ICoopEncounterComposition }
   | { readonly ok: false; readonly reason: CoopCompositionRejection };
 
-// =============================================================================
-// Composition
-// =============================================================================
-
 /**
  * Compose a co-op encounter from a base encounter and both players'
  * force contributions.
@@ -135,9 +115,7 @@ export type CoopCompositionResult =
  *      both players in HQ is BLOCKED here (design D2);
  *   2. collects every `deploy` player's force units into the shared-side
  *      `coopSeats` roster, each tagged with its owner so `ServerMatchHost`
- *      can reject a cross-player intent (design D1);
- *   3. records the deploying vs command-HQ player split so the launch
- *      path can route each player to the map or the HQ surfaces.
+ *      can reject a cross-player intent (design D1).
  *
  * `command-hq` players' forces are deliberately NOT added to `coopSeats`
  * — they sit the mission out (design D2 default). The command-HQ
@@ -168,9 +146,6 @@ export function composeCoopEncounter(
 
   const deploying = contributions.filter(
     (entry) => entry.participation === 'deploy',
-  );
-  const commandHq = contributions.filter(
-    (entry) => entry.participation === 'command-hq',
   );
 
   // Design D2 — at least one player MUST deploy or the mission has no
@@ -216,46 +191,6 @@ export function composeCoopEncounter(
     composition: {
       encounter: baseEncounter,
       coopSeats,
-      deployingPlayerIds: deploying.map((entry) => entry.playerId),
-      commandHqPlayerIds: commandHq.map((entry) => entry.playerId),
     },
   };
-}
-
-// =============================================================================
-// Ownership validation
-// =============================================================================
-
-/**
- * Check whether `playerId` owns `unitId` in a composed co-op encounter.
- *
- * This helper expresses the co-op-specific ownership map so a co-op
- * combat-intent gate can reject an intent for a unit a player does not
- * own (design D1 / spec scenario "Cross-player unit intent is
- * rejected"). A unit absent from the composition is owned by no player,
- * so the helper returns `false` — an intent for it is rejected.
- *
- * This comment used to open by saying `ServerMatchHost` already
- * validated unit ownership for any seated match. It did not, and the
- * belief that it did is the likeliest reason nothing ever called this:
- * the co-op case looked like a refinement of a working base case rather
- * than the only guard there was. Measured 2026-08-26 on a properly
- * seated 1v1, a player holding the `bravo` seat moved a Player-side mech
- * and the host committed it.
- *
- * `ServerMatchHost` NOW refuses a command whose actor unit sits on a
- * side the caller does not hold. That is a coarser grain than this
- * helper: it separates opponents, not teammates. In a co-op match both
- * players share the `player` side, so the host cannot tell their mechs
- * apart, and this helper is still the only thing that can. It remains
- * uncalled — `coopSeats` never leaves this module, so the per-unit owner
- * map does not reach the host to be checked against.
- */
-export function ownsCoopUnit(
-  composition: ICoopEncounterComposition,
-  playerId: string,
-  unitId: string,
-): boolean {
-  const seat = composition.coopSeats.find((entry) => entry.unitId === unitId);
-  return seat !== undefined && seat.ownerPlayerId === playerId;
 }

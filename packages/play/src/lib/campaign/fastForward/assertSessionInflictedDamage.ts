@@ -76,10 +76,6 @@ import type {
 import { CombatEndReason } from '@/types/combat/CombatOutcome';
 import { GameEventType } from '@/types/gameplay';
 
-// =============================================================================
-// Event classification
-// =============================================================================
-
 /**
  * Event types that represent an actual combat effect (not just a
  * declaration/lock/reveal step) — the justifying-events set for
@@ -109,10 +105,6 @@ const WITHDRAWAL_EVENT_TYPES: ReadonlySet<GameEventType> = new Set([
   GameEventType.UnitRetreated,
   GameEventType.RetreatTriggered,
 ]);
-
-// =============================================================================
-// Diagnostics
-// =============================================================================
 
 /** Per-unit starting/remaining armor+structure facts attached to every thrown error. */
 export interface SessionDamageDiagnosticUnit {
@@ -213,10 +205,6 @@ function buildDiagnosticTable(
     };
   });
 }
-
-// =============================================================================
-// Guard
-// =============================================================================
 
 /**
  * Standing tripwire applied to every completed fast-forward battle

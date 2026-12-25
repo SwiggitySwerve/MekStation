@@ -1,13 +1,10 @@
 /**
  * Which log is authoritative for ONE campaign (task 5.7; design D10).
  *
- * Everything since 5.1 has landed behind a single process-wide boolean.
- * That is the wrong shape for a cutover: campaigns migrate one at a
- * time, and a global switch would move every campaign at once including
- * the ones whose parity has not been proven. Authority is therefore read
- * per campaign from the durable cutover marker, and the flag is demoted
- * to what it actually is - a master switch deciding whether NEW
- * campaigns are born journal-native.
+ * Campaigns migrate one at a time: a global switch would also move the ones
+ * whose parity has not been proven. Authority is therefore read per campaign
+ * from the durable cutover marker, and the process-wide flag only decides
+ * whether NEW campaigns are born journal-native.
  *
  * The one branch that matters is a campaign the marker says is on
  * journal authority whose journal has no stream. Two failures hide in
@@ -112,9 +109,4 @@ export function resolveCampaignAuthorityMode(
       return { kind: 'blocked', reason: String(exhaustive) };
     }
   }
-}
-
-/** Commands run only where a log is actually authoritative. */
-export function campaignAcceptsCommands(mode: CampaignAuthorityMode): boolean {
-  return mode.kind !== 'blocked';
 }

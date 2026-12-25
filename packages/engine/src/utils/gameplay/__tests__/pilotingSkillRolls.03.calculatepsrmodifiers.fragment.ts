@@ -3,71 +3,31 @@ import { describe, expect, it } from '@jest/globals';
 import type {
   IComponentDamageState,
   IPendingPSR,
-  IUnitGameState,
 } from './pilotingSkillRolls.test-helpers';
 
 import {
   ActuatorType,
   DEFAULT_COMP_DAMAGE,
-  Facing,
-  GameSide,
-  LockState,
-  MovementType,
   PSRTrigger,
   UNIT_QUIRK_IDS,
   calculatePSRModifiers,
-  checkPhaseDamagePSR,
-  createBuildingCollapsePSR,
-  createChargeMissPSR,
-  createChargedPSR,
-  createDFAAttackerPSR,
   createDFAMissPSR,
-  createDFATargetPSR,
-  createDamagePSR,
-  createEngineHitPSR,
-  createEnteringWaterPSR,
-  createExitingWaterPSR,
-  createFlankingAndTurningPSR,
-  createFootActuatorPSR,
-  createGyroPSR,
-  createHipActuatorPSR,
-  createIcePSR,
-  createKickMissPSR,
+  createPlainPSR,
   createKickedPSR,
-  createLegDamagePSR,
-  createLowerLegActuatorPSR,
-  createMASCFailurePSR,
-  createOutOfControlPSR,
   createPushedPSR,
-  createRubblePSR,
-  createRunningDamagedGyroPSR,
-  createRunningDamagedHipPSR,
-  createRunningRoughTerrainPSR,
-  createShutdownPSR,
   createSkiddingPSR,
-  createStandingUpPSR,
-  createStandUpAttempt,
-  createSuperchargerFailurePSR,
-  createSwampBogDownPSR,
-  createUpperLegActuatorPSR,
-  getMASCOrSuperchargerFailureTargetNumber,
-  isGyroDestroyed,
-  isLegLocation,
-  makeDiceSequence,
-  resolveAllPSRs,
-  resolvePSR,
 } from './pilotingSkillRolls.test-helpers';
 
 describe('Piloting Skill Rolls', () => {
   describe('calculatePSRModifiers', () => {
     it('should return empty for undamaged unit with no wounds', () => {
-      const psr: IPendingPSR = createDamagePSR('unit-1');
+      const psr: IPendingPSR = createPlainPSR('unit-1');
       const mods = calculatePSRModifiers(psr, DEFAULT_COMP_DAMAGE, 0);
       expect(mods).toHaveLength(0);
     });
 
     it('should include gyro +3 per hit', () => {
-      const psr: IPendingPSR = createDamagePSR('unit-1');
+      const psr: IPendingPSR = createPlainPSR('unit-1');
       const compDamage: IComponentDamageState = {
         ...DEFAULT_COMP_DAMAGE,
         gyroHits: 2,
@@ -79,12 +39,12 @@ describe('Piloting Skill Rolls', () => {
     });
 
     it('lets a wounded pilot roll as well as a healthy one', () => {
-      const psr: IPendingPSR = createDamagePSR('unit-1');
+      const psr: IPendingPSR = createPlainPSR('unit-1');
       expect(calculatePSRModifiers(psr, DEFAULT_COMP_DAMAGE, 3)).toEqual([]);
     });
 
     it('should include hip actuator +2', () => {
-      const psr: IPendingPSR = createDamagePSR('unit-1');
+      const psr: IPendingPSR = createPlainPSR('unit-1');
       const compDamage: IComponentDamageState = {
         ...DEFAULT_COMP_DAMAGE,
         actuatorsByLocation: { left_leg: { [ActuatorType.HIP]: true } },
@@ -98,7 +58,7 @@ describe('Piloting Skill Rolls', () => {
     });
 
     it('should include upper/lower leg and foot +1 each', () => {
-      const psr: IPendingPSR = createDamagePSR('unit-1');
+      const psr: IPendingPSR = createPlainPSR('unit-1');
       const compDamage: IComponentDamageState = {
         ...DEFAULT_COMP_DAMAGE,
         actuatorsByLocation: {
@@ -136,7 +96,7 @@ describe('Piloting Skill Rolls', () => {
     });
 
     it('should not include zero additional modifier', () => {
-      const psr: IPendingPSR = createDamagePSR('unit-1');
+      const psr: IPendingPSR = createPlainPSR('unit-1');
       const mods = calculatePSRModifiers(psr, DEFAULT_COMP_DAMAGE, 0);
       expect(mods).toHaveLength(0);
     });
@@ -145,7 +105,7 @@ describe('Piloting Skill Rolls', () => {
       [UNIT_QUIRK_IDS.HARD_TO_PILOT, 1],
       [UNIT_QUIRK_IDS.CRAMPED_COCKPIT, 1],
     ])('should apply %s to non-terrain PSRs', (quirkId, expectedValue) => {
-      const psr: IPendingPSR = createDamagePSR('unit-1');
+      const psr: IPendingPSR = createPlainPSR('unit-1');
       const mods = calculatePSRModifiers(psr, DEFAULT_COMP_DAMAGE, 0, [
         quirkId,
       ]);
@@ -160,7 +120,7 @@ describe('Piloting Skill Rolls', () => {
     });
 
     it('suppresses source-backed Cramped Cockpit PSR penalties for Small Pilot', () => {
-      const psr: IPendingPSR = createDamagePSR('unit-1');
+      const psr: IPendingPSR = createPlainPSR('unit-1');
       const crampedMods = calculatePSRModifiers(
         psr,
         DEFAULT_COMP_DAMAGE,
@@ -202,7 +162,7 @@ describe('Piloting Skill Rolls', () => {
         [UNIT_QUIRK_IDS.STABLE],
       );
       const damageMods = calculatePSRModifiers(
-        createDamagePSR('unit-1'),
+        createPlainPSR('unit-1'),
         DEFAULT_COMP_DAMAGE,
         0,
         [UNIT_QUIRK_IDS.STABLE],

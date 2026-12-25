@@ -7,6 +7,7 @@ import type { IPendingPSR } from '@/types/gameplay';
 
 import { itemAt } from '@/utils/indexed';
 
+import { hasOptionalRule } from '../optionalRuleKeys';
 import { PSRTrigger } from './types';
 
 const MASC_SUPERCHARGER_FAILURE_TARGET_NUMBERS = [
@@ -24,29 +25,13 @@ type MascSuperchargerFailureTargetNumbers =
   | typeof ALTERNATE_MASC_SUPERCHARGER_FAILURE_TARGET_NUMBERS
   | typeof ALTERNATE_ENHANCED_MASC_SUPERCHARGER_FAILURE_TARGET_NUMBERS;
 
-function normalizedOptionalRule(rule: string): string {
-  return rule
-    .trim()
-    .toLowerCase()
-    .replace(/[\s-]+/g, '_');
-}
-
-function hasOptionalRule(
-  optionalRules: readonly string[] | undefined,
-  expected: string,
-): boolean {
-  return (optionalRules ?? []).some(
-    (rule) => normalizedOptionalRule(rule) === expected,
-  );
-}
-
 function selectMASCOrSuperchargerFailureTargetNumbers(
   optionalRules: readonly string[] | undefined,
 ): MascSuperchargerFailureTargetNumbers {
-  if (hasOptionalRule(optionalRules, 'alternate_masc_enhanced')) {
+  if (hasOptionalRule(optionalRules, 'alternatemascenhanced')) {
     return ALTERNATE_ENHANCED_MASC_SUPERCHARGER_FAILURE_TARGET_NUMBERS;
   }
-  if (hasOptionalRule(optionalRules, 'alternate_masc')) {
+  if (hasOptionalRule(optionalRules, 'alternatemasc')) {
     return ALTERNATE_MASC_SUPERCHARGER_FAILURE_TARGET_NUMBERS;
   }
   return MASC_SUPERCHARGER_FAILURE_TARGET_NUMBERS;
@@ -120,19 +105,6 @@ export function createRunningDamagedGyroPSR(
     reasonCode: PSRTrigger.RunningDamagedGyro,
     additionalModifier: 0,
     triggerSource: movementStepSource ?? PSRTrigger.RunningDamagedGyro,
-  };
-}
-
-/**
- * Create a pending PSR/control roll for a represented out-of-control state.
- */
-export function createOutOfControlPSR(entityId: string): IPendingPSR {
-  return {
-    entityId,
-    reason: 'Out of control',
-    reasonCode: PSRTrigger.OutOfControl,
-    additionalModifier: 0,
-    triggerSource: PSRTrigger.OutOfControl,
   };
 }
 

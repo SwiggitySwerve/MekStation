@@ -8,10 +8,12 @@
 
 import type { IBlkDocument } from '@/types/formats/BlkFormat';
 
+import {
+  getVehicleMaxTonnage,
+  getVehicleMinTonnage,
+} from '@/services/construction/constructionConstants';
 import { BlkParserService } from '@/services/conversion/BlkParserService';
 import { blkVehicleArmorLengthError } from '@/services/conversion/blkVehicleArmorLayout';
-import { VehicleTonnageRange } from '@/services/validation/rules/vehicle/VehicleCategoryRules';
-import { UnitType } from '@/types/unit/BattleMechInterfaces';
 import { getSupportVehicleBarArmorPoints } from '@/utils/construction/vehicle/armor';
 import { computeSupportVehicleWeight } from '@/utils/construction/vehicle/supportWeight';
 
@@ -154,26 +156,17 @@ describe('armor tonnage (TestEntity.correctArmorOverAllocation)', () => {
 
 describe('sub-1 t support vehicles (TestSupportVehicle has no 1 t minimum)', () => {
   it.each(['Hoverpod', 'HTE Micro-Copter', 'Whitestreak Jetski'])(
-    '%s: Java accepts it; the handler and VAL-VEH-005 accept it',
+    '%s: Java accepts it; the handler and the tonnage range accept it',
     (name) => {
       const row = validity(name);
       expect(row.javaValid).toBe(true);
       const { unit, validation } = loadSupport(documentOf(row.content));
       expect(unit.tonnage).toBe(row.javaTonnage);
       expect(validation.errors).toEqual([]);
-      const result = VehicleTonnageRange.validate({
-        unit: {
-          id: 'x',
-          name,
-          unitType: UnitType.SUPPORT_VEHICLE,
-          weight: unit.tonnage,
-          motiveSystem: { type: unit.motionType },
-        },
-        unitType: UnitType.SUPPORT_VEHICLE,
-        options: {},
-        cache: new Map(),
-      } as never);
-      expect(result.errors).toEqual([]);
+      expect(unit.tonnage).toBeGreaterThanOrEqual(getVehicleMinTonnage(true));
+      expect(unit.tonnage).toBeLessThanOrEqual(
+        getVehicleMaxTonnage(unit.motionType, true),
+      );
     },
   );
 });

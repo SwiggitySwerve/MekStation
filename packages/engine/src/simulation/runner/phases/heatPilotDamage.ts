@@ -10,6 +10,7 @@ import {
   type IGameEvent,
   type IUnitGameState,
 } from '@/types/gameplay';
+import { crewRoster, withCrewSeats } from '@/utils/gameplay/crewSeats';
 import { resolvePilotConsciousnessCheck } from '@/utils/gameplay/damage';
 import { lifeSupportHeat } from '@/utils/gameplay/quirkModifiers';
 import { hasSPA } from '@/utils/gameplay/spaModifiers/canonicalize';
@@ -81,6 +82,7 @@ export function applyRunnerHeatPilotDamage(
       turn,
       unitId,
       pilotConscious: unit.pilotConscious,
+      crew: crewRoster(unit),
     },
   );
   const pilotConscious =
@@ -104,6 +106,7 @@ export function applyRunnerHeatPilotDamage(
           source: 'heat' as const,
           consciousnessCheckRequired: unit.pilotConscious,
           consciousnessCheckPassed: pilotConscious,
+          knockedOutRoles: consciousnessCheck.knockedOutRoles,
           edgeReroll: consciousnessCheck.edgeReroll,
           edgeSuperseded: consciousnessCheck.edgeSuperseded,
           edgeTrigger: consciousnessCheck.edgeTrigger,
@@ -126,7 +129,7 @@ export function applyRunnerHeatPilotDamage(
   }
 
   return {
-    ...unit,
+    ...withCrewSeats(unit, consciousnessCheck.knockedOutRoles, 'unconscious'),
     pilotWounds,
     pilotConscious,
     edgePointsRemaining:

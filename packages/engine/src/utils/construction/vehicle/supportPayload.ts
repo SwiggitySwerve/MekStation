@@ -286,7 +286,7 @@ export function computeSupportPayloadWeights(
     ? 0
     : sumVehicleHeatLoad(
         mounts.map((m, order) => ({
-          id: 'id' in m ? (m.id ?? '') : '',
+          id: m.id,
           location: m.location,
           order,
           laser: m.laser,

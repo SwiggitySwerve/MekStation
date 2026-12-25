@@ -52,14 +52,6 @@ type CombatCorrectionBuilder = <TState>(
 ) => GmCombatInterventionCorrection;
 type PublicSummaryBuilder = (unitName: string) => string;
 
-export interface IGmTacticalCommandIntent {
-  readonly commandId: GmTacticalCommandId;
-  readonly activeUnitId: string | null;
-  readonly selectedUnitId: string | null;
-  readonly targetUnitId: string | null;
-  readonly phase: GamePhase;
-}
-
 export interface ICreateGmTacticalCommandPreviewInput<TState> {
   readonly ledger: InterventionLedger<TState>;
   readonly state: TState;
@@ -69,15 +61,9 @@ export interface ICreateGmTacticalCommandPreviewInput<TState> {
   /** The live session identifies the physical window and eligible actors. */
   readonly session?: IGameSession;
   readonly reason?: string;
-  readonly defaultOutcome?: string;
-  readonly hiddenNotes?: string;
-  readonly manualTakeoverNotes?: string;
   readonly combatCorrection?: GmCombatInterventionCorrection;
-  readonly unitReloadPayload?: Partial<IGmUnitReloadInterventionCommandPayload>;
-  readonly publicSummary?: string;
   readonly visibleToPlayerIds?: readonly string[];
   readonly interventionId?: string;
-  readonly now?: () => string;
 }
 
 const NON_COMBAT_COMMAND_IDS = new Set<GmTacticalCommandId>([
@@ -191,7 +177,6 @@ export function createGmTacticalCommandPreview<TState>(
     state: input.state,
     authority: input.authority,
     interventionId: input.interventionId,
-    now: input.now,
   }) as IGmCascadePreview<IGmPrivateMetadata, IGmPublicEffect>;
   const plan =
     input.commandId === 'gm.advance-phase'
@@ -241,8 +226,7 @@ function buildCombatCommand<TState>(
     payload: {
       correction,
       privateMetadata: buildPrivateMetadata(input),
-      publicSummary:
-        input.publicSummary ?? defaultPublicSummary(input, correction),
+      publicSummary: defaultPublicSummary(input, correction),
       visibleToPlayerIds,
     },
   };
@@ -262,20 +246,14 @@ function advancePhaseTarget<TState>(
 function buildUnitReloadCommand<TState>(
   input: ICreateGmTacticalCommandPreviewInput<TState>,
 ): IInterventionLedgerCommand<IGmUnitReloadInterventionCommandPayload> {
-  const { authority, ctx, unitReloadPayload, visibleToPlayerIds } = input;
-  const unitId = unitReloadPayload?.unitId ?? selectedOrActiveUnitId(ctx);
+  const { authority, ctx, visibleToPlayerIds } = input;
+  const unitId = selectedOrActiveUnitId(ctx);
   const payload: IGmUnitReloadInterventionCommandPayload = {
     unitId,
     sourceUnitsByRef: {},
-    ...unitReloadPayload,
-    privateMetadata:
-      unitReloadPayload?.privateMetadata ?? buildPrivateMetadata(input),
-    publicSummary:
-      unitReloadPayload?.publicSummary ??
-      input.publicSummary ??
-      `GM preview requested for active-unit reload on ${unitNameForSummary(input.session, unitId)}.`,
-    visibleToPlayerIds:
-      unitReloadPayload?.visibleToPlayerIds ?? visibleToPlayerIds,
+    privateMetadata: buildPrivateMetadata(input),
+    publicSummary: `GM preview requested for active-unit reload on ${unitNameForSummary(input.session, unitId)}.`,
+    visibleToPlayerIds,
   };
 
   return {
@@ -303,9 +281,7 @@ function buildEconomyCommand<TState>(
     ],
     payload: {
       privateMetadata: buildPrivateMetadata(input),
-      publicSummary:
-        input.publicSummary ??
-        'GM preview requested for a resource correction.',
+      publicSummary: 'GM preview requested for a resource correction.',
       visibleToPlayerIds,
     },
   };
@@ -354,15 +330,8 @@ function buildPrivateMetadata<TState>(
   input: ICreateGmTacticalCommandPreviewInput<TState>,
 ): IGmPrivateMetadata {
   return {
-    reason: input.reason ?? defaultReason(input.commandId),
-    defaultOutcome: input.defaultOutcome,
-    hiddenNotes: input.hiddenNotes,
-    manualTakeoverNotes: input.manualTakeoverNotes,
+    reason: input.reason ?? DEFAULT_REASON_BY_COMMAND[input.commandId],
   };
-}
-
-function defaultReason(commandId: GmTacticalCommandId): string {
-  return DEFAULT_REASON_BY_COMMAND[commandId];
 }
 
 function defaultPublicSummary<TState>(

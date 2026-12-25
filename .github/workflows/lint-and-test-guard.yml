@@ -14,6 +14,8 @@ on:
   workflow_run:
     workflows: [PR Checks]
     types: [completed]
+    # Pushes to main and the daily run: nothing merges on their result.
+    branches-ignore: [main]
 
 permissions:
   actions: read
@@ -29,6 +31,9 @@ concurrency:
 jobs:
   guard:
     name: Require a Lint and Test conclusion
+    # Only a pull request's run can miss a required check, and a superseded run
+    # needs no guard. Neither takes a runner.
+    if: github.event.workflow_run.event == 'pull_request' && (github.event.workflow_run.conclusion == 'success' || github.event.workflow_run.conclusion == 'failure')
     runs-on: ubuntu-latest
     timeout-minutes: 3
     steps:

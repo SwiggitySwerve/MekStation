@@ -4,6 +4,7 @@ import {
   GamePhase,
   type IConvertModeStep,
   type IGameEvent,
+  type IFlownMove,
   type IGoProneStep,
   type IHexCoordinate,
   type IMovementDeclaredPayload,
@@ -46,6 +47,8 @@ export interface IMovementDeclaredEventOptions {
   readonly standUpAttempt?: boolean;
   readonly standUpSucceeded?: boolean;
   readonly standUpMode?: StandUpMode;
+  /** A prone unit turns in its hex and stays prone. */
+  readonly stayProne?: boolean;
   readonly hullDownExitAttempt?: boolean;
   readonly afterFall?: true;
   readonly hullDownEntryAttempt?: boolean;
@@ -56,6 +59,7 @@ export interface IMovementDeclaredEventOptions {
   readonly altitudeControlMpCost?: number;
   /** Hexes entered along the path (MegaMek `delta_distance`). */
   readonly hexesMoved?: number;
+  readonly flight?: IFlownMove;
 }
 
 interface ICreateMovementDeclaredEventInput extends MovementEventContext {
@@ -109,18 +113,16 @@ export function movementDeclaredPayload(
     unitId,
   } = input;
   const mode = movementAnimationModeForType(movementType);
-  const conversionStepCount = normalizedConversionStepCount(
+  const conversionStepCount = normalizedStepCount(
     options?.conversionStepCount,
     options?.conversionMpCost,
   );
-  const conversionMpCost = normalizedConversionMpCost(
-    options?.conversionMpCost,
-  );
-  const altitudeControlStepCount = normalizedAltitudeControlStepCount(
+  const conversionMpCost = normalizedMpCost(options?.conversionMpCost);
+  const altitudeControlStepCount = normalizedStepCount(
     options?.altitudeControlStepCount,
     options?.altitudeControlMpCost,
   );
-  const altitudeControlMpCost = normalizedAltitudeControlMpCost(
+  const altitudeControlMpCost = normalizedMpCost(
     options?.altitudeControlMpCost,
   );
   const conversionSteps = buildConversionSteps(
@@ -153,6 +155,7 @@ export function movementDeclaredPayload(
     ...(options?.hexesMoved !== undefined
       ? { hexesMoved: options.hexesMoved }
       : {}),
+    ...(options?.flight ? { flight: options.flight } : {}),
     ...(options?.standUpAttempt ? { standUpAttempt: true } : {}),
     ...(options?.standUpAttempt && options.standUpSucceeded !== undefined
       ? { standUpSucceeded: options.standUpSucceeded }
@@ -160,6 +163,7 @@ export function movementDeclaredPayload(
     ...(options?.standUpAttempt && options.standUpMode
       ? { standUpMode: options.standUpMode }
       : {}),
+    ...(options?.stayProne ? { stayProne: true as const } : {}),
     ...(options?.hullDownExitAttempt ? { hullDownExitAttempt: true } : {}),
     ...(options?.afterFall ? { afterFall: true as const } : {}),
     ...(options?.hullDownEntryAttempt
@@ -265,7 +269,7 @@ export function createGoProneMovementDeclaredEvent(
   };
 }
 
-function normalizedConversionStepCount(
+function normalizedStepCount(
   stepCount: number | undefined,
   mpCost: number | undefined,
 ): number {
@@ -275,22 +279,7 @@ function normalizedConversionStepCount(
   return mpCost !== undefined && mpCost > 0 ? 1 : 0;
 }
 
-function normalizedConversionMpCost(mpCost: number | undefined): number {
-  if (mpCost === undefined || !Number.isFinite(mpCost)) return 0;
-  return Math.max(0, Math.floor(mpCost));
-}
-
-function normalizedAltitudeControlStepCount(
-  stepCount: number | undefined,
-  mpCost: number | undefined,
-): number {
-  if (stepCount !== undefined && Number.isFinite(stepCount)) {
-    return Math.max(0, Math.floor(stepCount));
-  }
-  return mpCost !== undefined && mpCost > 0 ? 1 : 0;
-}
-
-function normalizedAltitudeControlMpCost(mpCost: number | undefined): number {
+function normalizedMpCost(mpCost: number | undefined): number {
   if (mpCost === undefined || !Number.isFinite(mpCost)) return 0;
   return Math.max(0, Math.floor(mpCost));
 }

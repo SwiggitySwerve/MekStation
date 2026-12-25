@@ -7,12 +7,13 @@
  * Based on MekHQ ShoppingList.java queue management patterns.
  */
 
-import type {
-  IAcquisitionRequest,
-  IShoppingList,
-} from '@/types/campaign/acquisition/acquisitionTypes';
 import type { IPartsInventoryItem } from '@/types/campaign/PartsInventory';
 
+import {
+  AvailabilityRating,
+  type IAcquisitionRequest,
+  type IShoppingList,
+} from '@/types/campaign/acquisition/acquisitionTypes';
 import { itemAt } from '@/utils/indexed';
 import { generateUUID } from '@/utils/uuid';
 
@@ -22,6 +23,12 @@ import { campaignDaysBetween } from '../campaignCalendar';
  * https://github.com/MegaMek/mekhq/blob/e7adc2c6f3b17ec8ad243d30843e22207fe935e4/MekHQ/src/mekhq/campaign/campaignOptions/CampaignOption.java#L224-L225
  */
 export const ACQUISITION_RETRY_WAIT_DAYS = 7;
+
+/**
+ * The rating of a part nothing rates: the order form's first choice, and what
+ * the restock and a refit order with.
+ */
+export const DEFAULT_PART_AVAILABILITY = AvailabilityRating.D;
 
 export function acquisitionInventoryId(requestId: string): string {
   return `acquisition-${requestId}`;
@@ -123,17 +130,7 @@ export function normalizeShoppingList(
     : { ...list, items };
 }
 
-/**
- * Create an empty shopping list
- */
-export function createShoppingList(): IShoppingList {
-  return { items: [] };
-}
-
-/**
- * Add a request to the shopping list
- * Returns a new list with the request appended
- */
+/** Throws when the list already holds an order with this id. */
 export function addRequest(
   list: IShoppingList,
   request: IAcquisitionRequest,
@@ -146,10 +143,6 @@ export function addRequest(
   };
 }
 
-/**
- * Remove a request from the shopping list by ID
- * Returns a new list without the matching request
- */
 export function removeRequest(
   list: IShoppingList,
   requestId: string,
@@ -159,10 +152,6 @@ export function removeRequest(
   };
 }
 
-/**
- * Update a request in the shopping list
- * Returns a new list with the updated request
- */
 export function updateRequest(
   list: IShoppingList,
   requestId: string,
@@ -251,14 +240,4 @@ export function getInTransitRequests(
   list: IShoppingList,
 ): readonly IAcquisitionRequest[] {
   return list.items.filter((item) => item.status === 'in_transit');
-}
-
-/**
- * Get all delivered requests
- * Returns a readonly array of requests with status='delivered'
- */
-export function getDeliveredRequests(
-  list: IShoppingList,
-): readonly IAcquisitionRequest[] {
-  return list.items.filter((item) => item.status === 'delivered');
 }

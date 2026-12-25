@@ -1,7 +1,7 @@
 /**
  * ProtoMech Construction Tests
  *
- * Covers all VAL-PROTO-* rules and the store action layer.
+ * Covers the ProtoMech construction rules and the store action layer.
  * Fixtures modelled after canonical ProtoMech designs:
  *   Minotaur  — Heavy biped (9 t)
  *   Sprite    — Light glider (2 t)
@@ -13,7 +13,6 @@
 import { describe, it, expect } from '@jest/globals';
 
 import { createProtoMechStore } from '@/stores/useProtoMechStore';
-import { TechBase } from '@/types/enums/TechBase';
 import {
   ProtoChassis,
   ProtoWeightClass,
@@ -21,18 +20,11 @@ import {
 import { ProtoLocation } from '@/types/unit/ProtoMechInterfaces';
 import { createDefaultProtoMechState } from '@/unit-editor/protoMechState';
 import {
+  getProtoPlacementErrors,
   getProtoWeightClass,
-  PROTO_VALIDATION_RULE_IDS,
-  RULE_PROTO_CHASSIS,
-  RULE_PROTO_MAIN_GUN,
   RULE_PROTO_MP,
-  RULE_PROTO_TECH_BASE,
   RULE_PROTO_TONNAGE,
-  validateProtoMech,
-  validateProtoChassis,
-  validateProtoMainGun,
   validateProtoMP,
-  validateProtoTechBase,
   validateProtoTonnage,
 } from '@/utils/construction/protomech';
 
@@ -46,13 +38,10 @@ const MINOTAUR_SNAPSHOT = {
   chassisType: ProtoChassis.BIPED,
   walkMP: 4,
   jumpMP: 0,
-  myomerBooster: false,
-  hasMainGun: false,
   equipmentPlacements: [] as Array<{
     equipmentId: string;
     location: ProtoLocation;
   }>,
-  techBase: 'Clan',
 };
 
 /** Sprite — Light glider, 2 tons */
@@ -61,13 +50,10 @@ const SPRITE_SNAPSHOT = {
   chassisType: ProtoChassis.GLIDER,
   walkMP: 6,
   jumpMP: 4,
-  myomerBooster: false,
-  hasMainGun: false,
   equipmentPlacements: [] as Array<{
     equipmentId: string;
     location: ProtoLocation;
   }>,
-  techBase: 'Clan',
 };
 
 /** Satyr — Light biped, 4 tons */
@@ -76,13 +62,10 @@ const SATYR_SNAPSHOT = {
   chassisType: ProtoChassis.BIPED,
   walkMP: 5,
   jumpMP: 5,
-  myomerBooster: false,
-  hasMainGun: false,
   equipmentPlacements: [] as Array<{
     equipmentId: string;
     location: ProtoLocation;
   }>,
-  techBase: 'Clan',
 };
 
 /** Nuthatch — Light biped with jump jets, 3 tons */
@@ -91,13 +74,10 @@ const NUTHATCH_SNAPSHOT = {
   chassisType: ProtoChassis.BIPED,
   walkMP: 8,
   jumpMP: 8,
-  myomerBooster: false,
-  hasMainGun: false,
   equipmentPlacements: [] as Array<{
     equipmentId: string;
     location: ProtoLocation;
   }>,
-  techBase: 'Clan',
 };
 
 /** Ares — Ultraheavy biped, 13 tons */
@@ -106,15 +86,12 @@ const ARES_SNAPSHOT = {
   chassisType: ProtoChassis.ULTRAHEAVY,
   walkMP: 2,
   jumpMP: 0,
-  myomerBooster: false,
-  hasMainGun: true,
   equipmentPlacements: [
     { equipmentId: 'CLAPGaussRifle', location: ProtoLocation.MAIN_GUN },
   ] as Array<{
     equipmentId: string;
     location: ProtoLocation;
   }>,
-  techBase: 'Clan',
 };
 
 // =============================================================================
@@ -243,21 +220,6 @@ describe('useProtoMechStore actions', () => {
     expect(store.getState().walkMP).toBe(6);
   });
 
-  // ---- setMainGunWeaponId ----
-
-  it('setMainGunWeaponId stores approved weapon ID', () => {
-    const store = makeStore(5);
-    store.getState().setMainGunWeaponId('clan-gauss-rifle');
-    expect(store.getState().mainGunWeaponId).toBe('clan-gauss-rifle');
-  });
-
-  it('setMainGunWeaponId(null) clears the weapon', () => {
-    const store = makeStore(5);
-    store.getState().setMainGunWeaponId('clan-ppc');
-    store.getState().setMainGunWeaponId(null);
-    expect(store.getState().mainGunWeaponId).toBeUndefined();
-  });
-
   // ---- setGlidingWings ----
 
   it('setGlidingWings(true) stores the flag', () => {
@@ -333,78 +295,6 @@ describe('VAL-PROTO-TONNAGE', () => {
     for (let t = 2; t <= 9; t++) {
       expect(validateProtoTonnage({ tonnage: t }).passed).toBe(true);
     }
-  });
-});
-
-// =============================================================================
-// VAL-PROTO-CHASSIS
-// =============================================================================
-
-describe('VAL-PROTO-CHASSIS (VAL-PROTO-CHASSIS)', () => {
-  it('Glider is only legal for Light class — Sprite (2 t) passes', () => {
-    const result = validateProtoChassis(SPRITE_SNAPSHOT);
-    expect(result.passed).toBe(true);
-  });
-
-  // TestProtoMek (MegaMek 48fcb2f64) has no glider weight rule; the three pinned
-  // Svartalfa gliders are 14 t. MML's tonnage spinner only moves a glider's minimum
-  // to 10 t when ultra and glider tech are legal (tech filtering, deferred).
-  it.each([5, 9, 14])(
-    'a Glider at %s t passes (no pinned weight rule)',
-    (t) => {
-      const result = validateProtoChassis({
-        tonnage: t,
-        chassisType: ProtoChassis.GLIDER,
-        jumpMP: 0,
-        myomerBooster: false,
-      });
-      expect(result.passed).toBe(true);
-    },
-  );
-
-  // Ultraheavy is a mass above 9 t, not a chassis (PMChassisView.java:205-207), so no
-  // motive and tonnage disagree: the deprecated Ultraheavy value, which the editor never
-  // produces, is no longer held to 10 t or more. The range is VAL-PROTO-TONNAGE.
-  it.each([ProtoChassis.BIPED, ProtoChassis.QUAD, ProtoChassis.ULTRAHEAVY])(
-    'a %s at 8 t has no chassis finding',
-    (chassisType) => {
-      const result = validateProtoChassis({
-        tonnage: 8,
-        chassisType,
-        jumpMP: 0,
-        myomerBooster: false,
-      });
-      expect(result.passed).toBe(true);
-      expect(result.findings).toEqual([]);
-    },
-  );
-
-  it('Ultraheavy 10–15 t passes (Ares fixture)', () => {
-    const result = validateProtoChassis(ARES_SNAPSHOT);
-    expect(result.passed).toBe(true);
-  });
-
-  // Pinned Sprite Ultraheavy ProtoMechs jump 3 to 5 and Java accepts them
-  // (fixtures/movement-java-verdicts.json); nothing in TestProtoMek forbids it.
-  it('Ultraheavy with jumpMP > 0 passes', () => {
-    const result = validateProtoChassis({
-      tonnage: 13,
-      chassisType: ProtoChassis.ULTRAHEAVY,
-      jumpMP: 2,
-      myomerBooster: false,
-    });
-    expect(result.passed).toBe(true);
-  });
-
-  // Pinned Gorgon 6 (8 t) mounts a Myomer Booster and Java accepts it.
-  it('Myomer Booster on Heavy class passes', () => {
-    const result = validateProtoChassis({
-      tonnage: 9,
-      chassisType: ProtoChassis.BIPED,
-      jumpMP: 0,
-      myomerBooster: true,
-    });
-    expect(result.passed).toBe(true);
   });
 });
 
@@ -499,159 +389,75 @@ describe('VAL-PROTO-MP', () => {
 });
 
 // =============================================================================
-// VAL-PROTO-MAIN-GUN
+// Main Gun and arm placement
 // =============================================================================
 
-describe('VAL-PROTO-MAIN-GUN', () => {
+describe('Main Gun and arm placement', () => {
   // Pinned rule: TestProtoMek.java:296-380, 606-678 (MegaMek 48fcb2f64).
   // The full corpus and boundary cases are in
   // src/utils/construction/protomech/__tests__/mainGun.*.test.ts.
+  const biped5t = (...mounts: Array<[string, ProtoLocation]>) =>
+    getProtoPlacementErrors(
+      5,
+      false,
+      mounts.map(([equipmentId, location]) => ({ equipmentId, location })),
+    );
+
   it('Ares (ultraheavy biped, Gauss in the Main Gun) passes', () => {
-    expect(validateProtoMainGun(ARES_SNAPSHOT).passed).toBe(true);
+    expect(
+      getProtoPlacementErrors(13, false, ARES_SNAPSHOT.equipmentPlacements),
+    ).toEqual([]);
   });
 
   it('an enabled Main Gun with nothing in it passes, as upstream allows', () => {
-    expect(
-      validateProtoMainGun({
-        tonnage: 5,
-        chassisType: ProtoChassis.BIPED,
-        equipmentPlacements: [],
-      }).passed,
-    ).toBe(true);
+    expect(biped5t()).toEqual([]);
   });
 
   it('a Main Gun weapon missing from the old hand-written list passes', () => {
-    const result = validateProtoMainGun({
-      tonnage: 5,
-      chassisType: ProtoChassis.BIPED,
-      equipmentPlacements: [
-        { equipmentId: 'CLMediumPulseLaser', location: ProtoLocation.MAIN_GUN },
-      ],
-    });
-    expect(result.passed).toBe(true);
+    expect(biped5t(['CLMediumPulseLaser', ProtoLocation.MAIN_GUN])).toEqual([]);
   });
 
   it('a second Main Gun weapon on a biped fails with the pinned wording', () => {
-    const result = validateProtoMainGun({
-      tonnage: 5,
-      chassisType: ProtoChassis.BIPED,
-      equipmentPlacements: [
-        { equipmentId: 'CLERMicroLaser', location: ProtoLocation.MAIN_GUN },
-        { equipmentId: 'CLERSmallLaser', location: ProtoLocation.MAIN_GUN },
-      ],
-    });
-    expect(result.passed).toBe(false);
-    expect(result.findings[0]?.ruleId).toBe(RULE_PROTO_MAIN_GUN);
-    expect(result.findings[0]?.message).toBe(
-      'Exceeds 1 slot limit in Main Gun (2 mounted).',
-    );
+    expect(
+      biped5t(
+        ['CLERMicroLaser', ProtoLocation.MAIN_GUN],
+        ['CLERSmallLaser', ProtoLocation.MAIN_GUN],
+      )[0],
+    ).toBe('Exceeds 1 slot limit in Main Gun (2 mounted).');
   });
 
   it('a Gauss rifle in an arm fails by weight, not by a heavy-weapon class', () => {
-    const result = validateProtoMainGun({
-      tonnage: 5,
-      chassisType: ProtoChassis.BIPED,
-      equipmentPlacements: [
-        { equipmentId: 'CLGaussRifle', location: ProtoLocation.LEFT_ARM },
-      ],
-    });
-    expect(result.passed).toBe(false);
-    expect(result.findings[0]?.ruleId).toBe(RULE_PROTO_MAIN_GUN);
-    expect(result.findings[0]?.message).toBe(
+    expect(biped5t(['CLGaussRifle', ProtoLocation.LEFT_ARM])[0]).toBe(
       'Exceeds 500 kg limit in Left Arm.',
     );
   });
 
   it('a light weapon (CLERSmallLaser, 0.5 t) in an arm passes', () => {
+    expect(biped5t(['CLERSmallLaser', ProtoLocation.LEFT_ARM])).toEqual([]);
+  });
+});
+
+// =============================================================================
+// Canonical fixtures
+// =============================================================================
+
+describe('canonical fixtures pass the tonnage, movement and placement checks', () => {
+  it.each([
+    ['Minotaur', MINOTAUR_SNAPSHOT],
+    ['Sprite', SPRITE_SNAPSHOT],
+    ['Satyr', SATYR_SNAPSHOT],
+    ['Nuthatch', NUTHATCH_SNAPSHOT],
+    ['Ares', ARES_SNAPSHOT],
+  ])('%s', (_name, snapshot) => {
+    expect(validateProtoTonnage(snapshot).findings).toEqual([]);
+    expect(validateProtoMP(snapshot).findings).toEqual([]);
     expect(
-      validateProtoMainGun({
-        tonnage: 5,
-        chassisType: ProtoChassis.BIPED,
-        equipmentPlacements: [
-          { equipmentId: 'CLERSmallLaser', location: ProtoLocation.LEFT_ARM },
-        ],
-      }).passed,
-    ).toBe(true);
-  });
-});
-
-// =============================================================================
-// VAL-PROTO-TECH-BASE
-// =============================================================================
-
-describe('VAL-PROTO-TECH-BASE', () => {
-  it('Clan tech base passes (no findings)', () => {
-    const result = validateProtoTechBase({ techBase: 'Clan' });
-    expect(result.passed).toBe(true);
-    expect(result.findings).toHaveLength(0);
-  });
-
-  it('Inner Sphere tech base produces warning (not error)', () => {
-    const result = validateProtoTechBase({ techBase: 'Inner Sphere' });
-    expect(result.passed).toBe(false);
-    expect(result.findings[0]?.severity).toBe('warning');
-    expect(result.findings[0]?.ruleId).toBe(RULE_PROTO_TECH_BASE);
-  });
-});
-
-// =============================================================================
-// PROTO_VALIDATION_RULE_IDS — all 5 rules registered
-// =============================================================================
-
-describe('PROTO_VALIDATION_RULE_IDS', () => {
-  it('contains all 5 VAL-PROTO-* rule IDs', () => {
-    expect(PROTO_VALIDATION_RULE_IDS).toHaveLength(5);
-    expect(PROTO_VALIDATION_RULE_IDS).toContain(RULE_PROTO_TONNAGE);
-    expect(PROTO_VALIDATION_RULE_IDS).toContain(RULE_PROTO_CHASSIS);
-    expect(PROTO_VALIDATION_RULE_IDS).toContain(RULE_PROTO_MP);
-    expect(PROTO_VALIDATION_RULE_IDS).toContain(RULE_PROTO_MAIN_GUN);
-    expect(PROTO_VALIDATION_RULE_IDS).toContain(RULE_PROTO_TECH_BASE);
-  });
-});
-
-// =============================================================================
-// Aggregate validateProtoMech — fixture round-trips
-// =============================================================================
-
-describe('validateProtoMech (aggregate)', () => {
-  it('Minotaur (Heavy biped, 9 t) is valid', () => {
-    const result = validateProtoMech(MINOTAUR_SNAPSHOT);
-    expect(result.isValid).toBe(true);
-  });
-
-  it('Sprite (Light glider, 2 t) is valid', () => {
-    const result = validateProtoMech(SPRITE_SNAPSHOT);
-    expect(result.isValid).toBe(true);
-  });
-
-  it('Satyr (Light biped, 4 t) is valid', () => {
-    const result = validateProtoMech(SATYR_SNAPSHOT);
-    expect(result.isValid).toBe(true);
-  });
-
-  it('Nuthatch (Light biped + jump, 3 t) is valid', () => {
-    const result = validateProtoMech(NUTHATCH_SNAPSHOT);
-    expect(result.isValid).toBe(true);
-  });
-
-  it('Ares (Ultraheavy biped, 13 t + Gauss) is valid', () => {
-    const result = validateProtoMech(ARES_SNAPSHOT);
-    expect(result.isValid).toBe(true);
-  });
-
-  it('returns one ValidationRuleResult per registered rule', () => {
-    const result = validateProtoMech(MINOTAUR_SNAPSHOT);
-    expect(result.ruleResults).toHaveLength(PROTO_VALIDATION_RULE_IDS.length);
-  });
-
-  it('IS tech base makes isValid false (warning = not valid in strict sense)', () => {
-    const result = validateProtoMech({
-      ...SATYR_SNAPSHOT,
-      techBase: TechBase.INNER_SPHERE,
-    });
-    // Warning does not make isValid false per spec — only errors do
-    expect(result.hasWarnings).toBe(true);
-    expect(result.isValid).toBe(true); // warnings don't block validity
+      getProtoPlacementErrors(
+        snapshot.tonnage,
+        snapshot.chassisType === ProtoChassis.QUAD,
+        snapshot.equipmentPlacements,
+      ),
+    ).toEqual([]);
   });
 });
 

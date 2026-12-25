@@ -1,5 +1,3 @@
-import type { ParsedUrlQuery } from 'querystring';
-
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 
 import type {
@@ -10,7 +8,6 @@ import type {
 import type { InteractiveSession } from '@/engine/InteractiveSession';
 import type { GmTacticalCommandId } from '@/lib/interventions';
 import type { IGameSession } from '@/types/gameplay';
-import type { ShellMode } from '@/types/gameplay/TacticalShellInterfaces';
 import type {
   IGmAuthorityContext,
   IGmCascadePreview,
@@ -23,7 +20,6 @@ import type {
 
 import {
   ActionLedger,
-  cancelGmCascadePreview,
   createGmTacticalCommandPreview,
   InterventionLedger,
   prepareGmCascadeApproval,
@@ -53,13 +49,6 @@ interface UseGmTacticalInterventionSurfaceParams {
 interface TacticalGmLedgers {
   readonly interventionLedger: InterventionLedger<IGmCombatInterventionState>;
   readonly actionLedger: ActionLedger;
-}
-
-export function resolveGameSessionShellMode(query: ParsedUrlQuery): ShellMode {
-  if (query.mode === 'gm' || query.gm === '1' || query.gm === 'true') {
-    return 'gm';
-  }
-  return 'combat';
 }
 
 export function useGmTacticalInterventionSurface({
@@ -250,17 +239,6 @@ export function useGmTacticalInterventionSurface({
     ],
   );
 
-  const cancel = useCallback(
-    (previewResult: IGmCascadePreview<IGmPrivateMetadata, IGmPublicEffect>) => {
-      if (!session) return;
-      cancelGmCascadePreview(
-        previewResult,
-        session.currentState as IGmCombatInterventionState,
-      );
-    },
-    [session],
-  );
-
   const manualTakeover = useCallback(
     (previewResult: IGmCascadePreview<IGmPrivateMetadata, IGmPublicEffect>) => {
       logger.warn('[gm-intervention:manual-takeover-requested]', {
@@ -278,11 +256,10 @@ export function useGmTacticalInterventionSurface({
     return {
       preview,
       approve,
-      cancel,
       manualTakeover,
       playerLog,
     };
-  }, [approve, cancel, enabled, manualTakeover, playerLog, preview, session]);
+  }, [approve, enabled, manualTakeover, playerLog, preview, session]);
 }
 
 function createTacticalGmLedgers(_sessionLedgerKey: string): TacticalGmLedgers {
@@ -299,7 +276,7 @@ function buildTacticalGmAuthority(
   campaignId?: string,
 ): IGmAuthorityContext {
   return {
-    actorId: tacticalGmActorId(session.id),
+    actorId: `gm:${session.id}`,
     role: 'gm',
     gameId: session.id,
     campaignId,
@@ -343,12 +320,8 @@ function buildUnavailablePreview(
   };
 }
 
-function tacticalGmActorId(sessionId: string): string {
-  return `gm:${sessionId}`;
-}
-
 function blockedApprovalResult(
-  reason = 'GM intervention approval was blocked.',
+  reason: string,
 ): IGmTacticalInterventionApprovalResult {
   return {
     status: 'blocked',
@@ -363,19 +336,11 @@ function nonReadyApprovalResult(
   const reason =
     previewResult.reason ??
     `Cannot approve GM cascade preview with status "${previewResult.status}".`;
-  if (previewResult.status === 'deferred') {
-    return {
-      status: 'deferred',
-      appended: false,
-      reason,
-    };
-  }
-  if (previewResult.status === 'unsupported') {
-    return {
-      status: 'unsupported',
-      appended: false,
-      reason,
-    };
+  if (
+    previewResult.status === 'deferred' ||
+    previewResult.status === 'unsupported'
+  ) {
+    return { status: previewResult.status, appended: false, reason };
   }
   return blockedApprovalResult(reason);
 }

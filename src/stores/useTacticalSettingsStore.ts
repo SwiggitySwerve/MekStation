@@ -13,11 +13,6 @@
  * Media-query auto-defaults:
  *   - `reducedMotion` initialises from `prefers-reduced-motion: reduce`
  *   - `highContrast`  initialises from `prefers-contrast: more`
- *
- * Wiring to `useTacticalViewport`:
- *   - `panelDensity` can be passed as the `densityOverride` arg so the
- *     viewport hook uses the user's explicit preference instead of the
- *     breakpoint default.
  */
 
 import { create } from 'zustand';
@@ -30,10 +25,10 @@ import { createZodPersistMerge } from '@/stores/utils/zodPersistMerge';
 // Setting value types
 // =============================================================================
 
-/** Minimap cluster size — maps to CSS size tokens in the minimap-cluster slot. */
+/** Minimap size. */
 export type MinimapSize = 'small' | 'medium' | 'large';
 
-/** Panel density — propagated to useTacticalViewport as densityOverride. */
+/** Panel density. */
 export type TacticalPanelDensity = 'compact' | 'standard' | 'comfortable';
 
 // =============================================================================
@@ -52,7 +47,6 @@ export interface TacticalSettingsState {
   tooltipDelay: number;
   /**
    * Panel density controlling padding and gap between shell regions.
-   * When set, overrides the breakpoint default in `useTacticalViewport`.
    * Defaults to 'standard'.
    */
   panelDensity: TacticalPanelDensity;
@@ -186,10 +180,6 @@ const STORE_KEY = 'tactical-settings:v1';
  *
  * Usage:
  *   const { minimapSize, setMinimapSize } = useTacticalSettingsStore();
- *
- * To wire density into the viewport hook:
- *   const { panelDensity } = useTacticalSettingsStore();
- *   const profile = useTacticalViewport(panelDensity);
  */
 export const useTacticalSettingsStore = create<TacticalSettingsState>()(
   persist(

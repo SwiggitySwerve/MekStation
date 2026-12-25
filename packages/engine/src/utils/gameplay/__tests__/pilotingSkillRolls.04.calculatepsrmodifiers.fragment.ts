@@ -1,61 +1,16 @@
 import { describe, expect, it } from '@jest/globals';
 
-import type {
-  IComponentDamageState,
-  IPendingPSR,
-  IUnitGameState,
-} from './pilotingSkillRolls.test-helpers';
-
 import {
-  ActuatorType,
   DEFAULT_COMP_DAMAGE,
-  Facing,
-  GameSide,
-  LockState,
-  MovementType,
-  PSRTrigger,
   UNIT_QUIRK_IDS,
   calculatePSRModifiers,
-  checkPhaseDamagePSR,
-  createBuildingCollapsePSR,
-  createChargeMissPSR,
-  createChargedPSR,
-  createDFAAttackerPSR,
-  createDFAMissPSR,
-  createDFATargetPSR,
-  createDamagePSR,
-  createEngineHitPSR,
-  createEnteringWaterPSR,
-  createExitingWaterPSR,
+  PSRTrigger,
+  createPlainPSR,
   createFlankingAndTurningPSR,
-  createFootActuatorPSR,
-  createGyroPSR,
-  createHipActuatorPSR,
-  createIcePSR,
-  createKickMissPSR,
-  createKickedPSR,
   createLegDamagePSR,
-  createLowerLegActuatorPSR,
-  createMASCFailurePSR,
-  createOutOfControlPSR,
-  createPushedPSR,
   createRubblePSR,
-  createRunningDamagedGyroPSR,
-  createRunningDamagedHipPSR,
-  createRunningRoughTerrainPSR,
-  createShutdownPSR,
   createSkiddingPSR,
   createStandingUpPSR,
-  createStandUpAttempt,
-  createSuperchargerFailurePSR,
-  createSwampBogDownPSR,
-  createUpperLegActuatorPSR,
-  getMASCOrSuperchargerFailureTargetNumber,
-  isGyroDestroyed,
-  isLegLocation,
-  makeDiceSequence,
-  resolveAllPSRs,
-  resolvePSR,
 } from './pilotingSkillRolls.test-helpers';
 
 describe('Piloting Skill Rolls', () => {
@@ -72,7 +27,7 @@ describe('Piloting Skill Rolls', () => {
         5,
       );
       const damageMods = calculatePSRModifiers(
-        createDamagePSR('unit-1'),
+        createPlainPSR('unit-1'),
         DEFAULT_COMP_DAMAGE,
         0,
         [UNIT_QUIRK_IDS.EASY_TO_PILOT],
@@ -128,7 +83,7 @@ describe('Piloting Skill Rolls', () => {
         [UNIT_QUIRK_IDS.UNBALANCED],
       );
       const damageMods = calculatePSRModifiers(
-        createDamagePSR('unit-1'),
+        createPlainPSR('unit-1'),
         DEFAULT_COMP_DAMAGE,
         0,
         [UNIT_QUIRK_IDS.UNBALANCED],
@@ -152,7 +107,7 @@ describe('Piloting Skill Rolls', () => {
         [UNIT_QUIRK_IDS.NO_ARMS],
       );
       const damageMods = calculatePSRModifiers(
-        createDamagePSR('unit-1'),
+        createPlainPSR('unit-1'),
         DEFAULT_COMP_DAMAGE,
         0,
         [UNIT_QUIRK_IDS.NO_ARMS],
@@ -184,14 +139,18 @@ describe('Piloting Skill Rolls', () => {
         ['maneuvering_ace'],
       );
       const outOfControlMods = calculatePSRModifiers(
-        createOutOfControlPSR('unit-1'),
+        {
+          ...createPlainPSR('unit-1'),
+          reasonCode: PSRTrigger.OutOfControl,
+          triggerSource: PSRTrigger.OutOfControl,
+        },
         DEFAULT_COMP_DAMAGE,
         0,
         [],
         ['maneuvering_ace'],
       );
       const damageMods = calculatePSRModifiers(
-        createDamagePSR('unit-1'),
+        createPlainPSR('unit-1'),
         DEFAULT_COMP_DAMAGE,
         0,
         [],
@@ -224,7 +183,7 @@ describe('Piloting Skill Rolls', () => {
 
     it('should apply Animal Mimicry only to quad Mek PSRs', () => {
       const quadMods = calculatePSRModifiers(
-        createDamagePSR('unit-1'),
+        createPlainPSR('unit-1'),
         DEFAULT_COMP_DAMAGE,
         0,
         [],
@@ -232,7 +191,7 @@ describe('Piloting Skill Rolls', () => {
         true,
       );
       const bipedMods = calculatePSRModifiers(
-        createDamagePSR('unit-1'),
+        createPlainPSR('unit-1'),
         DEFAULT_COMP_DAMAGE,
         0,
         [],

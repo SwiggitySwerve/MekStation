@@ -18,7 +18,7 @@ Pinned MegaMek (`config/reference-policy/derivation.json` `goalPins.megamek`):
   - Precomputed `directLosResult` providers are re-validated against the direct attacker-to-target LOS line, `targetDistance === 1`, `side === 'target'`, and live hex elevation/height/feature identity so stale or off-line LOS results never damage unrelated structures.
   - A fuel tank can share a building footprint and height. Match the feature kind before comparing its identifier. Removing a building leaves any tank on that footprint untouched.
 - **CF preservation & unknown-strength safety (`TWGameManager.java:29027-29075`):**
-  `computeDamageableCoverTerrainChange` reads the live hex feature's `constructionFactor`, preserves hex elevation, sibling terrain features, and feature metadata, and removes only the matched feature when CF reaches `0`. Buildings with missing (`undefined`) CF are never erased as zero-CF.
+  `computeDamageableCoverTerrainChange` reads the live hex feature's `constructionFactor`, preserves hex elevation, sibling terrain features, and feature metadata, and turns only the matched feature to rubble when CF reaches `0`. Buildings with missing (`undefined`) CF are never erased as zero-CF.
 - **Grounded DropShip cover.** A `grounded-dropship` provider takes a
   [native ship hit](aerospace/groundedDropshipHit.RULES.md). The hit cannot
   reduce a building's construction factor. See `LosEffects.java:1536–1548,1798–1801`

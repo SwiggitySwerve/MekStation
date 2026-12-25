@@ -34,13 +34,14 @@ import { hydrateHeatSinksFromFullUnit } from '@/simulation/runner/UnitHydrationM
 import { hydrateDNICockpitModFromFullUnit } from '@/simulation/runner/UnitHydrationNeuralInterface';
 import { GameSide, LockState } from '@/types/gameplay/GameSessionInterfaces';
 import { Facing, MovementType } from '@/types/gameplay/HexGridInterfaces';
+import { getMechCrewRoles } from '@/types/pilot/MechCrewType';
 import { MechConfiguration } from '@/types/unit/BattleMechInterfaces';
 import { assertCombatFamily } from '@/types/unit/CombatUnitFamily';
 import {
   formatUnitReference,
   parseUnitReference,
 } from '@/types/unit/UnitIndex';
-import { mekCrewSlots } from '@/utils/gameplay/crewFatigue';
+import { mekCrewType } from '@/utils/gameplay/crewFatigue';
 
 import type {
   CustomUnitDefinitionReader,
@@ -54,7 +55,7 @@ import {
   extractArmor,
   recordedArmorTypes,
 } from './CompendiumAdapter.armor';
-import { explicitQuadVeeConversionModeFromUnitData } from './CompendiumAdapter.conversionModes';
+import { quadVeeConversionModeFromUnitData } from './CompendiumAdapter.conversionModes';
 import {
   mekEquipment,
   unitEquipment,
@@ -68,6 +69,10 @@ import {
   calculateMovement,
 } from './CompendiumAdapter.movement';
 import {
+  adaptProtoMechConstruction,
+  isProtoMechDefinition,
+} from './CompendiumAdapter.protoMech';
+import {
   adaptSmallUnitConstruction,
   squadAmmoState,
 } from './CompendiumAdapter.smallUnits';
@@ -75,6 +80,7 @@ import {
   isRepresentedUnitType,
   mekChassisIdentityFromUnitData,
 } from './CompendiumAdapter.unitIdentity';
+import { vacuumDoom } from './CompendiumAdapter.vacuum';
 import {
   adaptVehicleConstruction,
   isVehicleDefinition,
@@ -102,6 +108,7 @@ function adaptedUnitOptionalState(
 ): Partial<IAdaptedUnit> {
   const {
     landMP,
+    landedMP,
     hardenedLegArmor,
     movementMode,
     movementHeatProfile,
@@ -117,6 +124,7 @@ function adaptedUnitOptionalState(
 
   return {
     ...(landMP !== undefined ? { landMP } : {}),
+    ...(landedMP !== undefined ? { landedMP } : {}),
     ...(hardenedLegArmor ? { hardenedLegArmor } : {}),
     ...(movementMode ? { movementMode } : {}),
     ...(movementHeatProfile ? { movementHeatProfile } : {}),
@@ -143,6 +151,15 @@ export function adaptUnitFromData(
   fullUnit: IFullUnit,
   options: IAdaptUnitOptions = {},
 ): IAdaptedUnit {
+  const adapted = adaptConstruction(fullUnit, options);
+  const doom = vacuumDoom(fullUnit);
+  return doom ? { ...adapted, vacuumDoom: doom } : adapted;
+}
+
+function adaptConstruction(
+  fullUnit: IFullUnit,
+  options: IAdaptUnitOptions,
+): IAdaptedUnit {
   assertCombatFamily(options.family);
   // A missing optional family selector is distinct from an unknown chassis.
   const armorAllocation = recordField(recordField(fullUnit.armor)?.allocation);
@@ -166,7 +183,11 @@ export function adaptUnitFromData(
   const facing =
     options.facing ?? (side === GameSide.Player ? Facing.North : Facing.South);
   const initialDamage = options.initialDamage ?? {};
-  const smallUnit = adaptSmallUnit(fullUnit, { side, position, facing });
+  const smallUnit = adaptSmallUnit(
+    fullUnit,
+    { side, position, facing },
+    initialDamage,
+  );
   if (smallUnit) return smallUnit;
   const isVehicle = isVehicleDefinition(fullUnit);
   if (options.family === 'vehicles' && !isVehicle)
@@ -180,15 +201,16 @@ export function adaptUnitFromData(
     ? mekChassisIdentityFromUnitData(unitData)
     : undefined;
   const cockpitType = hydratePilotingCockpitFromFullUnit(fullUnit);
-  const isQuad = chassisIdentity === 'quad';
+  // A QuadVee is a four-legged 'Mech in both modes (BTObject.isQuadMek).
+  const isQuad = chassisIdentity === 'quad' || chassisIdentity === 'quadvee';
   const isTripod = chassisIdentity === 'tripod';
-  const explicitConversionMode =
+  const conversionMode =
     chassisIdentity === 'quadvee'
-      ? explicitQuadVeeConversionModeFromUnitData(unitData)
+      ? quadVeeConversionModeFromUnitData(unitData)
       : undefined;
   const tonnage = (unitData.tonnage as number) ?? 50;
   const heatSinks = hydrateHeatSinksFromFullUnit(fullUnit);
-  const crewSlots = mekCrewSlots(chassisIdentity, tonnage, unitData.cockpit);
+  const crewType = mekCrewType(chassisIdentity, tonnage, unitData.cockpit);
   const armor =
     vehicle?.armor ?? extractArmor(mechArmorAllocation(fullUnit) ?? {});
   if (!vehicle) applyInitialDamageToArmor(armor, initialDamage);
@@ -254,13 +276,13 @@ export function adaptUnitFromData(
     ...(isQuad ? { isQuad: true } : {}),
     ...(isTripod ? { isTripod: true } : {}),
     ...(cockpitType ? { cockpitType } : {}),
-    ...(crewSlots > 1 ? { crewSlots } : {}),
+    ...(crewType
+      ? { crewType, crewSlots: getMechCrewRoles(crewType).length }
+      : {}),
     ...unitEquipment(fullUnit),
     ...(chassisIdentity ? mekEquipment(fullUnit, criticalSlotManifest) : {}),
     ...(vehicle ? vehicleOrFighterEquipment(fullUnit, weapons) : {}),
-    ...(explicitConversionMode !== undefined
-      ? { conversionMode: explicitConversionMode }
-      : {}),
+    ...(conversionMode !== undefined ? { conversionMode } : {}),
     ...(vehicle ? { vehicleInit: vehicle.vehicleInit, bv: vehicle.bv } : {}),
     ...(pods.length > 0 ? { vehiclePods: pods } : {}),
     side,
@@ -304,15 +326,30 @@ export function adaptUnitFromData(
   };
 }
 
-/** A platoon or a squad ready for battle; undefined for any other unit. */
+/**
+ * A platoon, a squad or a ProtoMech ready for battle; undefined for any other
+ * unit.
+ */
 function adaptSmallUnit(
   fullUnit: IFullUnit,
   placement: Pick<IAdaptedUnit, 'side' | 'position' | 'facing'>,
+  initialDamage: Readonly<Record<string, number>>,
 ): IAdaptedUnit | undefined {
-  const construction = adaptSmallUnitConstruction(fullUnit);
+  const protoMech = isProtoMechDefinition(fullUnit)
+    ? adaptProtoMechConstruction(fullUnit)
+    : undefined;
+  if (protoMech) applyInitialDamageToArmor(protoMech.armor, initialDamage);
+  const construction = protoMech ?? adaptSmallUnitConstruction(fullUnit);
   if (!construction) return undefined;
   const { weapons, ...facts } = construction;
-  const movement = calculateMovement({ ...fullUnit });
+  const movement = {
+    ...calculateMovement({ ...fullUnit }),
+    ...(protoMech && {
+      walkMP: protoMech.walkMP,
+      runMP: protoMech.runMP,
+      jumpMP: protoMech.jumpMP,
+    }),
+  };
   const ammoState = {
     ...hydrateAmmoStateFromFullUnit(fullUnit),
     ...('battleArmorInit' in facts ? squadAmmoState(fullUnit, weapons) : {}),

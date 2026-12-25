@@ -2,10 +2,8 @@
  * Warm reconnect across a GM rewind: the same client, with its applied
  * history and pending orders intact, rejoins a hosted match.
  *
- * Fifteen cases found by model checking. The client, host, GM rewind commit
- * and both SQLite files are real; only the socket is in-process. Each
- * case asserts the desired outcome, so the five fault reproductions fail
- * until the protocol fix lands and the ten controls pass throughout:
+ * The client, host, GM rewind commit and both SQLite files are real; only
+ * the socket is in-process. Each case asserts the desired outcome:
  *
  * - an order never commits twice or on a superseded branch;
  * - every order the client sent settles, including a verified duplicate
@@ -17,8 +15,9 @@
  *
  * Modes: `offline` drops the guest while the GM rewinds; `attached`
  * rewinds with the guest connected; `issued-after-push` rewinds first and
- * issues the order on the replacement; `no-rewind` and `default` keep
- * history, with journal authority enabled and at the process default.
+ * issues the order on the replacement; `no-rewind` and `unjournaled` keep
+ * history, with journal authority enabled and on the older host without a
+ * journal.
  * Commands: `Concede` and `AdvancePhase` lose the outgoing write;
  * `Delivered` commits AdvancePhase and loses every reply; `None` sends
  * nothing.
@@ -52,6 +51,7 @@ import {
   WARM_RECONNECT_GM,
   WARM_RECONNECT_GUEST,
   WARM_RECONNECT_MATCH_ID,
+  seatHost,
 } from './warmReconnectMatch.test-helpers';
 import {
   createWarmReconnectFiles,
@@ -75,7 +75,7 @@ type Mode =
   | 'attached'
   | 'issued-after-push'
   | 'no-rewind'
-  | 'default';
+  | 'unjournaled';
 
 interface IWarmReconnectCase {
   readonly command: Command;
@@ -87,7 +87,6 @@ interface IWarmReconnectCase {
 }
 
 const CASES: readonly IWarmReconnectCase[] = [
-  // Audit reproductions: red until the protocol fix lands.
   { command: 'Concede', mode: 'offline', appended: [], recovery: false },
   { command: 'AdvancePhase', mode: 'offline', appended: [], recovery: true },
   { command: 'Delivered', mode: 'offline', appended: [], recovery: true },
@@ -98,7 +97,6 @@ const CASES: readonly IWarmReconnectCase[] = [
     recovery: false,
   },
   { command: 'Delivered', mode: 'no-rewind', appended: [], recovery: true },
-  // Controls: green before and after the fix.
   { command: 'Concede', mode: 'attached', appended: [], recovery: false },
   { command: 'AdvancePhase', mode: 'attached', appended: [], recovery: true },
   {
@@ -133,17 +131,17 @@ const CASES: readonly IWarmReconnectCase[] = [
   },
   {
     command: 'Concede',
-    mode: 'default',
+    mode: 'unjournaled',
     appended: [GameEventType.GameEnded],
     recovery: false,
   },
   {
     command: 'AdvancePhase',
-    mode: 'default',
+    mode: 'unjournaled',
     appended: [GameEventType.PhaseChanged],
     recovery: false,
   },
-  { command: 'Delivered', mode: 'default', appended: [], recovery: false },
+  { command: 'Delivered', mode: 'unjournaled', appended: [], recovery: false },
 ];
 
 /** Orders issued on history the GM then superseded. */
@@ -269,6 +267,7 @@ async function reopenAndRecover(
   };
   const recovery = await recoverActiveMatches(store);
   const replacement = recovery.hosts.get(MATCH_ID);
+  if (replacement) seatHost(replacement);
   return {
     lastJournalRecovery,
     reopened,
@@ -288,10 +287,12 @@ jest.setTimeout(30000);
 describe('ServerMatchHost warm reconnect across a GM rewind', () => {
   it.each(CASES)('$command order, $mode guest', async (testCase) => {
     const { command, mode } = testCase;
-    const journalAuthority = mode !== 'default';
+    const journalAuthority = mode !== 'unjournaled';
     const stale = isStale(mode);
     const files = await createWarmReconnectFiles();
-    _setCombatJournalAuthorityModeForTests(journalAuthority ? 'enabled' : null);
+    _setCombatJournalAuthorityModeForTests(
+      journalAuthority ? 'enabled' : 'off',
+    );
     let wire: IWarmReconnectWire | undefined;
     try {
       const store = files.store();

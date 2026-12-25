@@ -44,13 +44,8 @@ export interface IAutoAwardInput {
    * monthly run. Absent = the whole roster.
    */
   readonly participantPilotIds?: readonly string[];
-}
-
-// Dead statuses for posthumous check — mirrors CampaignPilotStatus dead variants
-const DEAD_STATUSES = new Set<CampaignPilotStatus>([CampaignPilotStatus.KIA]);
-
-function isDead(status: CampaignPilotStatus): boolean {
-  return DEAD_STATUSES.has(status);
+  /** The battle the awards are for, if one. */
+  readonly matchId?: string;
 }
 
 /**
@@ -68,8 +63,7 @@ function pilotHasAward(pilot: IPilot | null, awardId: string): boolean {
   return pilot.awards?.some((a) => a.awardId === awardId) ?? false;
 }
 
-function getBestAward(awards: IAward[]): IAward | undefined {
-  if (awards.length === 0) return undefined;
+function getBestAward(awards: IAward[]): IAward {
   return awards.reduce((best, current) => {
     const bestThreshold = best.autoGrantCriteria?.threshold ?? 0;
     const currentThreshold = current.autoGrantCriteria?.threshold ?? 0;
@@ -99,7 +93,7 @@ export function getEligiblePersonnel(
 
   for (const entry of entries) {
     // Eligibility: active non-civilians + posthumous if enabled
-    if (isDead(entry.status)) {
+    if (entry.status === CampaignPilotStatus.KIA) {
       if (!config.enablePosthumous) continue;
     } else {
       if (
@@ -186,7 +180,7 @@ export function evaluateAutoAwards(input: IAutoAwardInput): IAwardGrantEvent[] {
 
       // Best award only: keep highest threshold per category
       const toGrant = config.bestAwardOnly
-        ? ([getBestAward(newAwards)].filter(Boolean) as IAward[])
+        ? [getBestAward(newAwards)]
         : newAwards;
 
       for (const award of toGrant) {
@@ -213,12 +207,14 @@ export function evaluateAutoAwards(input: IAutoAwardInput): IAwardGrantEvent[] {
  *
  * One entry per awardId: a repeat grant of a stackable award increments
  * `timesEarned` on the existing entry and keeps its first `earnedAt` and
- * context. The award UI keys awards by awardId.
+ * context. The award UI keys awards by awardId. `matchId` is the battle that
+ * earned the grants, kept so that a corrected battle can take them back.
  */
 export function stackAwardGrants(
   pilots: readonly IPilot[],
   campaignId: string,
   grantEvents: readonly IAwardGrantEvent[],
+  matchId?: string,
 ): ReadonlyMap<string, readonly IPilotAward[]> {
   const updated = new Map<string, readonly IPilotAward[]>();
   if (grantEvents.length === 0) return updated;
@@ -230,7 +226,7 @@ export function stackAwardGrants(
     const award: IPilotAward = {
       awardId: event.awardId,
       earnedAt: event.timestamp,
-      context: { campaignId },
+      context: { campaignId, ...(matchId && { matchIds: [matchId] }) },
       timesEarned: 1,
     };
     const existing = grantsByPilotId.get(event.personId);
@@ -251,7 +247,15 @@ export function stackAwardGrants(
       if (held === undefined) {
         awards.push(grant);
       } else {
-        awards[index] = { ...held, timesEarned: held.timesEarned + 1 };
+        const matchIds = [
+          ...(held.context.matchIds ?? []),
+          ...(grant.context.matchIds ?? []),
+        ];
+        awards[index] = {
+          ...held,
+          timesEarned: held.timesEarned + 1,
+          ...(matchIds.length && { context: { ...held.context, matchIds } }),
+        };
       }
     }
     updated.set(pilot.id, awards);
@@ -272,5 +276,6 @@ export function planAutoAwards(
     input.pilots,
     input.campaign.id,
     evaluateAutoAwards(input),
+    input.matchId,
   );
 }

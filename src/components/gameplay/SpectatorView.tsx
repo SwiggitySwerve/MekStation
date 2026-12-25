@@ -12,6 +12,8 @@ import { AppIcon } from '@/components/ui/AppIcon';
 import { LoadingState } from '@/components/ui/LoadingState';
 import { useGameplaySelector } from '@/stores/useGameplayStore';
 
+import { BattleSidesProvider } from './battleSidesContext';
+import { ElectedSpottersProvider } from './ElectedSpotters';
 import { HexMapDisplay } from './HexMapDisplay';
 import {
   buildSpectatorTokens,
@@ -23,7 +25,7 @@ import {
   UnitRoster,
   ResultsOverlay,
 } from './SpectatorViewPanels';
-import { ShellSlot, TacticalCommandShell } from './TacticalCommandShell';
+import { shownBattleGoal } from './turnSequence/shownBattleGoal';
 import { useSpectatorPlayback } from './useSpectatorPlayback';
 
 export function SpectatorView(): React.ReactElement {
@@ -66,32 +68,25 @@ export function SpectatorView(): React.ReactElement {
     return <LoadingState fullPage message="Preparing spectator mode..." />;
   }
 
+  const goal = shownBattleGoal(
+    session.currentState,
+    session.config.turnLimit,
+    null,
+  );
   return (
     <>
       <Head>
         <title>Spectator Mode - MekStation</title>
       </Head>
 
-      {/* Wave 7.1 PR-C: Spectator mode renders through the same shell
-          contract as combat/replay/gm, just with a `shellMode='spectator'`
-          flag that filters mode-restricted slot owners (per spec
-          `Shell Mode Ownership`). Note that no action-dock slot owner
-          is registered here — spectator gets no private commands by
-          construction. PlaybackControls
-          remain because they are public (observer-controlled) not
-          private (combat-actor-controlled). */}
-      <TacticalCommandShell
-        viewerPlayerId={session.id}
-        shellMode="spectator"
-        sessionId={session.id}
-      >
-        <div
-          className="bg-surface-deep relative flex h-screen flex-col"
-          data-testid="spectator-view"
-        >
-          {/* Header bar — top-band slot. */}
-          <ShellSlot id="top-band" ownerId="SpectatorHeader">
-            <div className="border-border-theme bg-surface-base/90 flex items-center justify-between border-b px-4 py-2 backdrop-blur-sm">
+      <BattleSidesProvider units={session.units}>
+        <ElectedSpottersProvider>
+          <div
+            className="bg-surface-deep relative flex h-screen flex-col"
+            data-testid="spectator-view"
+          >
+            {/* Header bar. */}
+            <div className="border-border-theme bg-surface-base/90 flex flex-wrap items-center justify-between gap-2 border-b px-4 py-2 backdrop-blur-sm">
               <div className="flex items-center gap-3">
                 <Link
                   href="/gameplay/games"
@@ -118,19 +113,33 @@ export function SpectatorView(): React.ReactElement {
                 onStepForward={handleStepForward}
               />
 
-              <div className="w-32" />
+              <div
+                className="text-text-theme-secondary flex min-w-32 flex-col text-xs md:text-right"
+                title={goal.detail}
+              >
+                <span data-testid="battle-goal">{goal.label}</span>
+                {goal.standing && (
+                  <span
+                    className="font-semibold text-white"
+                    data-testid="battle-standing"
+                  >
+                    {goal.standing}
+                  </span>
+                )}
+              </div>
             </div>
-          </ShellSlot>
 
-          {/* Main content: map + sidebar */}
-          <div className="flex flex-1 overflow-hidden">
-            {/* Map area — map-center slot. */}
-            <ShellSlot id="map-center" ownerId="SpectatorHexMap">
+            {/* Main content: map + sidebar */}
+            <div className="flex flex-1 flex-col overflow-hidden md:flex-row">
+              {/* Map area. */}
               <div className="relative flex-1" data-testid="spectator-map">
                 <HexMapDisplay
                   radius={session.config.mapRadius}
                   tokens={tokens}
                   hexTerrain={hexTerrain}
+                  objectives={session.currentState.objectives}
+                  mission={session.currentState.mission}
+                  spectator
                   optionalRules={session.config.optionalRules}
                   environmentalConditions={
                     session.config.environmentalConditions
@@ -147,17 +156,15 @@ export function SpectatorView(): React.ReactElement {
                   />
                 )}
               </div>
-            </ShellSlot>
 
-            {/* Side panel — right-tray slot. */}
-            <ShellSlot id="right-tray" ownerId="SpectatorUnitRoster">
-              <div className="border-border-theme bg-surface-base/50 w-60 overflow-y-auto border-l">
+              {/* Side panel. */}
+              <div className="border-border-theme bg-surface-base/50 max-h-40 overflow-y-auto border-t md:max-h-none md:w-60 md:border-t-0 md:border-l">
                 <UnitRoster session={session} />
               </div>
-            </ShellSlot>
+            </div>
           </div>
-        </div>
-      </TacticalCommandShell>
+        </ElectedSpottersProvider>
+      </BattleSidesProvider>
     </>
   );
 }

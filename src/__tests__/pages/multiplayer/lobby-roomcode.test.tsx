@@ -220,6 +220,7 @@ function baseSession(status: 'lobby' | 'active'): IUseMultiplayerSessionResult {
   return {
     status: status === 'active' ? 'ready' : 'connecting',
     lobbyState: lobbyState(status),
+    ownPicks: null,
     events: [],
     error: null,
     sendIntent: jest.fn(),
@@ -248,6 +249,9 @@ function mockFetch(headStatus = 200): void {
           revision: 5,
           effectiveGeneration: 1,
           digest: HEAD_DIGEST,
+          rewindPoints: [
+            { revision: 4, orderFirstRevision: 3, turn: 1, phase: 'movement' },
+          ],
         }),
       } as Response;
     }
@@ -312,6 +316,20 @@ describe('Multiplayer lobby page — surface swap on status', () => {
     mockCapabilityInputs.length = 0;
     mockSurfaceProps.length = 0;
     mockCapabilities = undefined;
+  });
+
+  it('shows why the server refused an order', async () => {
+    mockSession = {
+      ...baseSession('lobby'),
+      status: 'ready',
+      intentError: { reason: 'Choose your unit first.' },
+    };
+    mockFetch();
+    render(<LobbyPage />);
+    await unlockVault();
+    expect(
+      await screen.findByText('Choose your unit first.'),
+    ).toBeInTheDocument();
   });
 
   it.each([true, false])(
@@ -653,6 +671,46 @@ describe('Multiplayer lobby page — surface swap on status', () => {
     expect(mockSession.sendIntent).not.toHaveBeenCalled();
   });
 
+  it.each([
+    [404, 'Lobby Not Found', 0],
+    [500, 'Could Not Open the Lobby', 1],
+  ])('after a %s for the invite says "%s"', async (status, title, tryAgain) => {
+    global.fetch = jest.fn(async () => ({
+      ok: false,
+      status,
+      json: async () => ({}),
+    })) as unknown as typeof fetch;
+    render(<LobbyPage />);
+    expect(
+      await screen.findByRole('heading', { name: title }),
+    ).toBeInTheDocument();
+    expect(screen.queryAllByRole('button', { name: 'Try Again' })).toHaveLength(
+      tryAgain,
+    );
+  });
+
+  it('asks for the invite again on Try Again, without a page reload', async () => {
+    global.fetch = jest
+      .fn()
+      .mockRejectedValueOnce(new TypeError('Failed to fetch'))
+      .mockResolvedValue({
+        ok: true,
+        status: 200,
+        json: async () => ({ matchId: 'match-1', status: 'lobby' }),
+      });
+    render(<LobbyPage />);
+    expect(
+      await screen.findByText(
+        'The invite could not be opened. Check that MekStation is running, then try again.',
+      ),
+    ).toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole('button', { name: 'Try Again' }));
+
+    expect(await screen.findByLabelText('Vault Password')).toBeInTheDocument();
+    expect(global.fetch).toHaveBeenCalledTimes(2);
+  });
+
   it('keeps the active-invite 404 fallback on the preserved match route after credential clearing', async () => {
     window.sessionStorage.setItem(
       'mekstation.multiplayer.token.ROOM01',
@@ -825,9 +883,10 @@ describe('Multiplayer lobby page — surface swap on status', () => {
       expectedGeneration: 1,
     });
     expect(mockedCommitGmCombatRewind).toHaveBeenCalledTimes(1);
-    expect(mockedCommitGmCombatRewind.mock.calls[0]?.[0]).toStrictEqual(
-      mockedPreviewGmCombatRewind.mock.calls[0]?.[0],
-    );
+    expect(mockedCommitGmCombatRewind.mock.calls[0]?.[0]).toStrictEqual({
+      ...mockedPreviewGmCombatRewind.mock.calls[0]?.[0],
+      reason: '',
+    });
   });
 
   it('no longer references the single-player gameplay placeholder copy', () => {
@@ -874,7 +933,7 @@ describe('Multiplayer lobby page — going away', () => {
       { method: 'DELETE', headers: { Authorization: `Bearer ${wireToken()}` } },
     );
     // The fake server answers 404: the reason shows and nobody is moved.
-    expect(dialog).toHaveTextContent('HTTP 404');
+    expect(dialog).toHaveTextContent('The lobby could not be ended.');
     expect(mockPush).not.toHaveBeenCalled();
   });
 

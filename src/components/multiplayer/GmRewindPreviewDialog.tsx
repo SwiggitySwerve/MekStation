@@ -17,12 +17,16 @@
  * details panel so the backdrop covers the entire battlefield.
  */
 
-import React, { useEffect, useId, useRef, useState } from 'react';
+import React, { useEffect, useId, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 
-import type { GmCombatRewindCommitResult } from '@/lib/multiplayer/server/history/GmCombatRewindResult';
+import type {
+  GmCombatRewindCommitResult,
+  IGmRewindPoint,
+} from '@/lib/multiplayer/server/history/GmCombatRewindResult';
+import type { IGameEvent } from '@/types/gameplay/GameSessionInterfaces';
 
-import { Button } from '@/components/ui';
+import { Button, Input, Select } from '@/components/ui';
 import { trapFocus } from '@/utils/accessibility';
 
 import type {
@@ -30,6 +34,7 @@ import type {
   IGmRewindArm,
 } from './gmRewindPreviewPhrasing';
 
+import { rewindPointPlace, rewindPointTurns } from './gmRewindPointLabels';
 import { RewindPreviewBody } from './GmRewindPreviewDialog.body';
 import {
   describePreviewUnavailable,
@@ -41,16 +46,30 @@ import {
 
 export type { GmRewindPreviewOutcome };
 
+/** Applies the previewed rewind with the GM's private reason, if any. */
+export type ConfirmGmRewind = (
+  reason: string,
+) => Promise<GmCombatRewindCommitResult>;
+
+/** The commit route refuses a longer reason (`isRewindCommitBody`). */
+const PRIVATE_REASON_MAX_LENGTH = 2000;
+
 export interface GmRewindPreviewDialogProps {
   /** The producer's answer; `null` while the request is in flight. */
   readonly outcome: GmRewindPreviewOutcome | null;
+  /** Where the battle can go back to, oldest first. */
+  readonly points: readonly IGmRewindPoint[];
+  /** The battle's events, for the words of each point. */
+  readonly events: readonly IGameEvent[];
+  /** Asks for the effect of going back to another point. Commits nothing. */
+  readonly onChoosePoint: (revision: number) => void;
   /** Asks the server again. Commits nothing - the recovery after a refusal. */
   readonly onRetryPreview: () => void;
   /**
    * Applies the previewed rewind. Absent until a page binds the commit
    * producer; while absent the confirm renders disabled with the reason.
    */
-  readonly onConfirmRewind?: () => Promise<GmCombatRewindCommitResult>;
+  readonly onConfirmRewind?: ConfirmGmRewind;
   /** Backs out, applying nothing. */
   readonly onCancel: () => void;
   /**
@@ -88,6 +107,9 @@ const stopAtOverlay = (event: React.SyntheticEvent): void => {
 
 export function GmRewindPreviewDialog({
   outcome,
+  points,
+  events,
+  onChoosePoint,
   onRetryPreview,
   onConfirmRewind,
   onCancel,
@@ -113,13 +135,34 @@ export function GmRewindPreviewDialog({
   const [committing, setCommitting] = useState(false);
   const [commitUnavailable, setCommitUnavailable] = useState(false);
   const inFlightRef = useRef(false);
+  // A ref, so what only the GM may read is never state that could be shown.
+  const privateReasonRef = useRef('');
+
+  const [chosen, setChosen] = useState<number | null>(null);
+  const target =
+    points.find(({ revision }) => revision === chosen) ?? points.at(-1);
+  const previewed =
+    outcome?.kind === 'preview'
+      ? points.find(({ revision }) => revision === outcome.targetRevision)
+      : undefined;
+  const place = previewed ? rewindPointPlace(previewed) : 'an earlier point';
+  const turns = useMemo(
+    () => rewindPointTurns(points, events),
+    [points, events],
+  );
+  // The closed list names no turn, and a phone cuts its text off.
+  const inFull = turns
+    .flatMap(({ label, points: listed }) =>
+      listed.map((point) => ({ ...point, label: `${label}, ${point.label}` })),
+    )
+    .find(({ revision }) => revision === target?.revision)?.label;
 
   const confirmArm: IGmRewindArm = rewindConfirmArm(
     outcome,
     onConfirmRewind !== undefined,
   );
-  const confirmLocked =
-    committing || commitResult?.kind === 'committed' || commitUnavailable;
+  const committed = commitResult?.kind === 'committed';
+  const confirmLocked = committing || committed || commitUnavailable;
   const confirmEnabled = confirmArm.enabled && !confirmLocked;
   const commitRefused = commitResult?.kind === 'refused';
   const refused =
@@ -199,7 +242,7 @@ export function GmRewindPreviewDialog({
     inFlightRef.current = true;
     setCommitting(true);
     try {
-      const result = await onConfirmRewind();
+      const result = await onConfirmRewind(privateReasonRef.current);
       setCommitResult(result);
     } catch {
       setCommitUnavailable(true);
@@ -213,7 +256,7 @@ export function GmRewindPreviewDialog({
     ? { enabled: true, disabledReason: null }
     : {
         enabled: false,
-        disabledReason: confirmArm.disabledReason ?? 'Commit already sent.',
+        disabledReason: confirmArm.disabledReason ?? 'Taking the battle back.',
       };
 
   const overlay = (
@@ -258,8 +301,35 @@ export function GmRewindPreviewDialog({
           id={titleId}
           className="text-text-theme-primary text-sm font-semibold"
         >
-          Rewind this match?
+          Rewind This Battle?
         </h4>
+
+        {target !== undefined && !committed && (
+          <div className="mt-3">
+            <Select
+              label="Go Back To"
+              description={inFull}
+              data-testid="gm-rewind-point"
+              value={target.revision}
+              disabled={committing}
+              onChange={(event) => {
+                const revision = Number(event.target.value);
+                setChosen(revision);
+                onChoosePoint(revision);
+              }}
+            >
+              {turns.map((turn) => (
+                <optgroup key={turn.label} label={turn.label}>
+                  {turn.points.map((point) => (
+                    <option key={point.revision} value={point.revision}>
+                      {point.label}
+                    </option>
+                  ))}
+                </optgroup>
+              ))}
+            </Select>
+          </div>
+        )}
 
         {outcome === null && commitResult === null && !commitUnavailable && (
           <p
@@ -278,6 +348,7 @@ export function GmRewindPreviewDialog({
             <RewindPreviewBody
               descriptionId={descriptionId}
               outcome={outcome}
+              place={place}
             />
           )}
 
@@ -307,7 +378,7 @@ export function GmRewindPreviewDialog({
           </p>
         )}
 
-        {armedForClick.disabledReason !== null && !refused && (
+        {armedForClick.disabledReason !== null && !refused && !committed && (
           <p
             id={confirmReasonId}
             data-testid="gm-rewind-confirm-reason"
@@ -315,6 +386,20 @@ export function GmRewindPreviewDialog({
           >
             {armedForClick.disabledReason}
           </p>
+        )}
+
+        {target !== undefined && !committed && (
+          <div className="mt-3">
+            <Input
+              label="Private Reason (GM Only)"
+              data-testid="gm-rewind-private-reason"
+              maxLength={PRIVATE_REASON_MAX_LENGTH}
+              disabled={committing}
+              onChange={(event) => {
+                privateReasonRef.current = event.target.value;
+              }}
+            />
+          </div>
         )}
 
         <div
@@ -327,9 +412,7 @@ export function GmRewindPreviewDialog({
             data-testid="gm-rewind-cancel"
             onClick={onCancel}
           >
-            {refused || commitResult?.kind === 'committed'
-              ? 'Close'
-              : 'Leave history alone'}
+            {refused || committed ? 'Close' : 'Cancel'}
           </Button>
 
           {refused ? (
@@ -337,11 +420,14 @@ export function GmRewindPreviewDialog({
               type="button"
               variant="primary"
               data-testid="gm-rewind-recovery"
-              onClick={onRetryPreview}
+              onClick={() => {
+                if (chosen === null) onRetryPreview();
+                else onChoosePoint(chosen);
+              }}
             >
-              Ask the server again
+              Try Again
             </Button>
-          ) : (
+          ) : committed ? null : (
             <Button
               ref={confirmRef}
               type="button"
@@ -365,7 +451,7 @@ export function GmRewindPreviewDialog({
                 })
               }
             >
-              Rewind the match
+              Rewind Battle
             </Button>
           )}
         </div>

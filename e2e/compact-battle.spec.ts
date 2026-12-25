@@ -1239,6 +1239,119 @@ test('opening the other battle overlays leaves the same playable field and stage
   }
 });
 
+test('the battle menu opens the game master tools and they lead back @game', async ({
+  page,
+}, info) => {
+  await startMobile(page);
+  await page.getByTestId('compact-menu').tap();
+  await page.getByRole('link', { name: 'Game Master Tools' }).tap();
+  await expect(page).toHaveURL(/[?&]mode=gm/);
+  // In view at once, and no order of the unit among them.
+  for (const id of ['advance-phase', 'set-damage'])
+    await expect(page.getByTestId('command-btn-gm.' + id)).toBeInViewport({
+      ratio: 1,
+    });
+  await expect(page.getByTestId('movement-lock-in-btn')).toHaveCount(0);
+  // The map is clear at once, also of what the unit's own orders draw.
+  for (const id of ['movement-bands', 'firing-arc-overlay', 'map-paint-key'])
+    await expect(page.getByTestId(id)).toHaveCount(0);
+  await page.screenshot({ path: info.outputPath('tools-open.png') });
+  const close = page.getByRole('link', { name: 'Close Game Master Tools' });
+  await expect(close).toBeInViewport({ ratio: 1 });
+  // A tap picks the unit to correct; the tools stay open and name it.
+  const enemy = await page.evaluate(
+    () =>
+      window
+        .__ZUSTAND_STORES__!.gameplay.getState()
+        .session!.units.find((u) => u.side === 'opponent')!,
+  );
+  await page.getByTestId('unit-token-' + enemy.id).tap();
+  await expect(panel(page)).toBeVisible();
+  await expect(panel(page).getByRole('heading').locator('..')).toContainText(
+    enemy.name,
+  );
+  await page.getByTestId('command-btn-gm.set-damage').tap();
+  const confirm = page.getByTestId('gm-intervention-confirmation');
+  await confirm.scrollIntoViewIfNeeded();
+  await expect(confirm).toBeInViewport();
+  const damaged = () =>
+    page.evaluate((id) => {
+      const { session, ui } = window.__ZUSTAND_STORES__!.gameplay.getState();
+      const { armor } = session!.currentState.units[id];
+      return { left: armor.left_arm, picked: ui.selectedUnitId === id };
+    }, enemy.id);
+  await confirm.getByLabel('Location').selectOption({ label: 'Left Arm' });
+  await confirm.getByLabel('Armor').fill('3');
+  await page.getByTestId('gm-intervention-approve').tap();
+  await expect.poll(damaged).toEqual({ left: 3, picked: false });
+  // The position takes numbers and needs no tap on the map.
+  const placed = () =>
+    page.evaluate((id) => {
+      const { position, facing } =
+        window.__ZUSTAND_STORES__!.gameplay.getState().session!.currentState
+          .units[id];
+      return { ...position, facing };
+    }, enemy.id);
+  const from = await placed();
+  const to = { q: from.q, r: from.r + 1, facing: (from.facing + 1) % 6 };
+  await page.getByTestId('command-btn-gm.set-position-facing').tap();
+  await confirm.getByLabel('Hex r').fill(String(to.r));
+  await confirm.getByLabel('Facing').selectOption(String(to.facing));
+  await page.getByTestId('gm-intervention-approve').tap();
+  await expect.poll(placed).toEqual(to);
+  await close.tap();
+  await expect(page).not.toHaveURL(/mode=gm/);
+  // The unit whose turn it is has the player's orders again.
+  await expect(page.getByTestId('compact-orders')).toHaveAttribute(
+    'data-move-step',
+    /./,
+  );
+  await page.getByTestId('compact-menu').tap();
+  await expect(
+    page.getByRole('link', { name: 'Game Master Tools' }),
+  ).toBeVisible();
+});
+
+test('widening the window under the game master tools loses neither the selection nor the drafted move @game', async ({
+  page,
+}, info) => {
+  await startMobile(page);
+  await plotGroundRoute(page, 'touch');
+  const staged = await draft(page);
+  await page.getByTestId('compact-menu').tap();
+  await page.getByRole('link', { name: 'Game Master Tools' }).tap();
+  await expect(page.getByTestId('command-btn-gm.set-damage')).toBeVisible();
+  await page.screenshot({ path: info.outputPath('tools-over-draft.png') });
+  const selected = () =>
+    page.evaluate(
+      () => window.__ZUSTAND_STORES__!.gameplay.getState().ui.selectedUnitId,
+    );
+  const active = await selected();
+  const enemy = await page.evaluate(
+    () =>
+      window
+        .__ZUSTAND_STORES__!.gameplay.getState()
+        .session!.units.find((u) => u.side === 'opponent')!,
+  );
+  await page.getByTestId('unit-token-' + enemy.id).tap();
+  const title = panel(page).getByRole('heading').locator('..');
+  await expect(title).toContainText(enemy.name);
+  const close = page.getByRole('link', { name: 'Close Game Master Tools' });
+  // A turned phone goes on with the picked unit.
+  await page.setViewportSize({ width: 720, height: 320 });
+  await expect(title).toContainText(enemy.name);
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await expect(page.getByTestId('compact-battle')).toHaveCount(0);
+  await close.click();
+  await expect(page).not.toHaveURL(/mode=gm/);
+  await expect.poll(selected).toBe(active);
+  expect(await draft(page)).toEqual(staged);
+  await page.setViewportSize(viewport(320, 720));
+  await expect(page.getByTestId('movement-bands')).toBeVisible();
+  expect(await selected()).toBe(active);
+  expect(await draft(page)).toEqual(staged);
+});
+
 test('short viewports retain camera controls, guarded exit and navigation @game', async ({
   page,
 }, info) => {
@@ -1398,6 +1511,32 @@ async function checkTurnOrder(page: Page) {
   await expect(status).toBeFocused();
 }
 
+/**
+ * Resizes the page of a fullscreen window. `setViewportSize` also resizes the
+ * window, which Chromium refuses while it is fullscreen. This changes only the
+ * page's own size, as a rotated tablet or a moved screen edge does.
+ */
+async function resizeFullscreen(
+  page: Page,
+  size: { width: number; height: number },
+) {
+  const session = await page.context().newCDPSession(page);
+  await session.send('Emulation.setDeviceMetricsOverride', {
+    ...size,
+    screenWidth: size.width,
+    screenHeight: size.height,
+    deviceScaleFactor: 1,
+    mobile: false,
+  });
+  await expect
+    .poll(() =>
+      page.evaluate(() => ({ width: innerWidth, height: innerHeight })),
+    )
+    .toEqual(size);
+  // The layout checks read the size from here.
+  page.viewportSize = () => size;
+}
+
 test('browser fullscreen survives wide and narrow layout changes until the player exits @game', async ({
   page,
 }) => {
@@ -1418,7 +1557,8 @@ test('browser fullscreen survives wide and narrow layout changes until the playe
 
   // A windowed computer can cross the wide breakpoint as it fills the screen.
   const board = await page.getByTestId('hex-map-container').elementHandle();
-  await page.setViewportSize(viewport(1440, 900));
+  const windowSize = page.viewportSize;
+  await resizeFullscreen(page, viewport(1440, 900));
   await expect(page.getByTestId('desktop-battle')).toBeVisible();
   await expect(panel(page)).toHaveAttribute('data-battle-panel', 'menu');
   await expect(menu).toHaveAttribute('aria-expanded', 'true');
@@ -1470,7 +1610,7 @@ test('browser fullscreen survives wide and narrow layout changes until the playe
   expect(await board!.evaluate((n) => n.isConnected)).toBe(true);
 
   // Only a resize leaves the wide root; fullscreen and the draft carry across.
-  await page.setViewportSize(viewport(390, 844));
+  await resizeFullscreen(page, viewport(390, 844));
   await checkMap(page);
   await expect(page.getByTestId('desktop-battle')).toHaveCount(0);
   expect(await board!.evaluate((node) => node.isConnected)).toBe(true);
@@ -1488,6 +1628,7 @@ test('browser fullscreen survives wide and narrow layout changes until the playe
   await page.getByTestId('compact-menu').tap();
   await checkMap(page);
   expect(await draft(page)).toEqual(staged);
+  page.viewportSize = windowSize;
   await page.setViewportSize(viewport(1440, 900));
   await checkWide(page);
   expect(await fullscreen()).toBe(false);
@@ -2809,7 +2950,9 @@ test('empty hex taps and rotation preserve the melee target and a single confirm
   await target.tap();
   await expect(target).toBeChecked();
   const option = panel(page)
-    .locator('[data-testid^="physical-attack-preview-toggle-"]:enabled')
+    .locator(
+      '[data-testid^="physical-attack-preview-toggle-"]:enabled:not([data-testid$="-bothArms"])',
+    )
     .first();
   await option.tap();
   const preview = panel(page).getByTestId('physical-attack-preview');

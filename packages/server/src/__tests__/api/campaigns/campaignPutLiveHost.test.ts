@@ -35,7 +35,6 @@ import type { SerializedCampaign } from '@/types/campaign/SerializedCampaign';
 import type { IVaultIdentity } from '@/types/vault';
 
 import { authoritativeStateFromSerializedCampaign } from '@/lib/campaign/authority/campaignSourceGenesis';
-import { _resetActiveCoopHosts } from '@/lib/campaign/coop/coopHostRegistry';
 import { campaignEventWireFrame } from '@/lib/multiplayer/server/campaignEventWireFrame';
 import {
   _resetCampaignHostRegistry,
@@ -161,7 +160,6 @@ describe('U96 whole-campaign PUT while a live co-op host holds the campaign', ()
 
   afterEach(() => {
     _resetCampaignHostRegistry();
-    _resetActiveCoopHosts();
   });
 
   afterAll(async () => {

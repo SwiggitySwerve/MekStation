@@ -8,8 +8,8 @@ import type { ComposerNextStep } from '../MovementIntentComposer/movementDecisio
 import type { IBattleControlsProps } from './PlayableBattle';
 
 import { viewerSideOf } from '../GameplayLayout.types';
-import { ShellSlot } from '../TacticalCommandShell';
 import { PassActivation } from '../TacticalTurnRail/PassActivation';
+import { shownBattleGoal } from '../turnSequence/shownBattleGoal';
 import {
   EARLY_MELEE_GUIDANCE,
   turnInstruction,
@@ -58,7 +58,14 @@ export function BattlePanelContent({
   } = panels;
   const { panel, activeId: active, focusedId, focusUnit, inspect } = surface;
   const hasOrders = panel === 'orders';
+  const gmTools = view.shellMode === 'gm';
+  const named = gmTools ? (view.selectedUnitId ?? active) : active;
   const tools = panel === 'map' || panel === 'menu';
+  const goal = shownBattleGoal(
+    currentState,
+    session.config.turnLimit,
+    viewerSideOf(view),
+  );
   const slot =
     panel === 'map'
       ? COMPACT_MAP_GROUPS.findIndex((name) => name === surface.mapSection) + 1
@@ -69,7 +76,6 @@ export function BattlePanelContent({
   const quick = movement && !panels.movementTool;
   const detail = movement && !quick;
   const holding = moveStep === 'plot-or-stay';
-  const mapId = React.useId();
   const moreId = React.useId();
   const moreLabel = quick ? 'More movement options' : 'Back to movement';
   const recordId = focusedId ?? active ?? view.selectedUnitId;
@@ -82,7 +88,9 @@ export function BattlePanelContent({
     panel === 'details'
       ? view.serverBattle?.detailsLabel
       : hasOrders
-        ? turnStage(currentState)
+        ? gmTools
+          ? 'Game Master Tools'
+          : turnStage(currentState)
         : panel
           ? PANEL_TITLES[panel]
           : undefined;
@@ -134,8 +142,8 @@ export function BattlePanelContent({
           ) : (
             <>
               <h2>{title}</h2>
-              {hasOrders && active && (
-                <span>{view.eventActorLookup[active]}</span>
+              {hasOrders && named && (
+                <span>{view.eventActorLookup[named]}</span>
               )}
             </>
           )}
@@ -164,7 +172,6 @@ export function BattlePanelContent({
               view={view}
               allies={allies}
               focusedId={focusedId}
-              compact
               onFocus={controls.view3d.active ? inspect : focusUnit}
             />
             {view.phoneLayout &&
@@ -195,11 +202,14 @@ export function BattlePanelContent({
           hidden={!hasOrders || (movement && !quick)}
           className={styles.orderBody}
         >
-          {hasOrders && !passReason && isEarlyPhysical(currentState) && (
-            <p className="text-tactical-text-secondary px-3 py-2 text-xs">
-              {EARLY_MELEE_GUIDANCE}
-            </p>
-          )}
+          {hasOrders &&
+            !gmTools &&
+            !passReason &&
+            isEarlyPhysical(currentState) && (
+              <p className="text-tactical-text-secondary px-3 py-2 text-xs">
+                {EARLY_MELEE_GUIDANCE}
+              </p>
+            )}
           {view.planningPanel}
           {dock}
         </div>
@@ -258,6 +268,12 @@ export function BattlePanelContent({
           )}
         <div hidden={panel !== 'roster'} className={styles.roster}>
           {roster}
+          {/* The pill that opens this list cuts long text off. Below the list: on a
+              short screen the units and their morale fill the panel. */}
+          <p data-testid="battle-goal-full">
+            <strong>{goal.label}</strong>
+            {goal.standing && <span>{goal.standing}</span>}
+          </p>
           {!compact && panel === 'roster' && (
             <p>
               {passReason ?? turnInstruction(currentState, viewerSideOf(view))}
@@ -268,21 +284,16 @@ export function BattlePanelContent({
           )}
         </div>
         <div hidden={panel !== 'unit'}>
-          <ShellSlot
-            id={compact ? 'mobile-drawer' : 'right-tray'}
-            ownerId={compact ? 'RecordSheetDrawer' : 'RecordSheetPanel'}
-          >
-            {panel === 'unit' &&
-              (compact ? (
-                inspectSheet(selected)
-              ) : (
-                <div data-testid="record-sheet-panel">
-                  {inspectSheet(selected)}
-                </div>
-              ))}
-          </ShellSlot>
+          {panel === 'unit' &&
+            (compact ? (
+              inspectSheet(selected)
+            ) : (
+              <div data-testid="record-sheet-panel">
+                {inspectSheet(selected)}
+              </div>
+            ))}
         </div>
-        <div hidden={panel !== 'map'} id={mapId} className={mapStyles.tools}>
+        <div hidden={panel !== 'map'} className={mapStyles.tools}>
           <div ref={panels.setMap} />
           {surface.mapSection === 'View' && !controls.view3d.active && (
             <button
@@ -316,13 +327,11 @@ export function BattlePanelContent({
               )
             }
             fullscreen={fullscreen}
-            showFullscreen={false}
             open={panel === 'menu'}
             onHelp={openHelp}
-            iconOnly
           />
           {controls.battleLayout && (
-            <BattleLayoutToggle iconOnly control={controls.battleLayout} />
+            <BattleLayoutToggle control={controls.battleLayout} />
           )}
           <div className={mapStyles.danger} ref={panels.setMenu} />
         </div>

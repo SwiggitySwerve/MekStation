@@ -8,13 +8,16 @@ import type {
 
 import { getHeatMovementPenalty } from '@/constants/heat';
 import { MovementType, PSRTrigger } from '@/types/gameplay';
-import { isBattleMechLikeUnitType } from '@/utils/gameplay/minefields/mineEntry';
+import { TerrainType } from '@/types/gameplay/TerrainTypes';
+import { GroundMotionType } from '@/types/unit/BaseUnitInterfaces';
+import { isBattleMechLikeUnitType } from '@/utils/unit/mekUnitTypeTokens';
 
 import { getMaxMP } from './movementCapability';
 import {
   terrainAt,
   terrainFeaturesFromTag,
   terrainPilotingModifier,
+  vehicleTerrainModifier,
 } from './terrainFeatureQueries';
 import { isPavementSurfaceFeature } from './terrainRules';
 
@@ -65,12 +68,7 @@ export function planExtremeGravityCheck(
       type,
       heat,
     );
-  // A 'Mech's roll takes the ground of the hex it ends in (Entity.java:9423,
-  // TWGameManager.java:29936, MovePathHandler.java:4020-4022).
-  const end = move.path?.[move.path.length - 1] ?? unit.position;
-  const ground = mek
-    ? terrainPilotingModifier(terrainFeaturesFromTag(terrainAt(move.grid, end)))
-    : 0;
+  const ground = groundModifier(move);
   const check = (
     reason: string,
     damage: number,
@@ -120,6 +118,29 @@ export function planExtremeGravityCheck(
       : MovementType.Run,
   );
   return check('Moved faster than at 1 G', mpUsed - limit);
+}
+
+/**
+ * The roll takes the ground of the hex the move ends in, unless the unit is
+ * above it (MegaMek 48fcb2f64 Entity.java:9423, :13611-13616); a wheeled
+ * vehicle also takes 1 for thin snow (Tank.java:1494-1499).
+ */
+function groundModifier({ unit, path, grid }: IExtremeGravityMove): number {
+  const end = path?.[path.length - 1] ?? unit.position;
+  const features = terrainFeaturesFromTag(terrainAt(grid, end));
+  if (unit.combatState?.kind !== 'vehicle')
+    return terrainPilotingModifier(features);
+  const { motionType, altitude = 0 } = unit.combatState.state;
+  if (altitude > 0) return 0;
+  const thinSnow =
+    motionType === GroundMotionType.WHEELED &&
+    features.some(
+      ({ type, level }) => type === TerrainType.Snow && level === 1,
+    );
+  const floats =
+    motionType === GroundMotionType.HOVER ||
+    motionType === GroundMotionType.WIGE;
+  return vehicleTerrainModifier(features, floats) + (thinSnow ? 1 : 0);
 }
 
 /** Every hex of the path has a paved surface. */

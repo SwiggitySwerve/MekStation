@@ -1,58 +1,17 @@
 import { describe, expect, it } from '@jest/globals';
 
-import type {
-  IComponentDamageState,
-  IPendingPSR,
-  IUnitGameState,
-} from './pilotingSkillRolls.test-helpers';
+import type { IPendingPSR } from './pilotingSkillRolls.test-helpers';
 
 import {
-  ActuatorType,
   DEFAULT_COMP_DAMAGE,
-  Facing,
-  GameSide,
-  LockState,
-  MovementType,
   PSRTrigger,
   UNIT_QUIRK_IDS,
-  calculatePSRModifiers,
-  checkPhaseDamagePSR,
-  createBuildingCollapsePSR,
-  createChargeMissPSR,
-  createChargedPSR,
-  createDFAAttackerPSR,
-  createDFAMissPSR,
-  createDFATargetPSR,
-  createDamagePSR,
-  createEngineHitPSR,
-  createEnteringWaterPSR,
-  createExitingWaterPSR,
-  createFlankingAndTurningPSR,
-  createFootActuatorPSR,
-  createGyroPSR,
-  createHipActuatorPSR,
-  createIcePSR,
-  createKickMissPSR,
+  createPlainPSR,
+  createRunningDamagedGyroPSR,
   createKickedPSR,
   createLegDamagePSR,
-  createLowerLegActuatorPSR,
-  createMASCFailurePSR,
-  createOutOfControlPSR,
   createPushedPSR,
   createRubblePSR,
-  createRunningDamagedGyroPSR,
-  createRunningDamagedHipPSR,
-  createRunningRoughTerrainPSR,
-  createShutdownPSR,
-  createSkiddingPSR,
-  createStandingUpPSR,
-  createStandUpAttempt,
-  createSuperchargerFailurePSR,
-  createSwampBogDownPSR,
-  createUpperLegActuatorPSR,
-  getMASCOrSuperchargerFailureTargetNumber,
-  isGyroDestroyed,
-  isLegLocation,
   makeDiceSequence,
   resolveAllPSRs,
   resolvePSR,
@@ -101,7 +60,7 @@ describe('Piloting Skill Rolls', () => {
       );
       const damage = resolvePSR(
         5,
-        createDamagePSR('unit-1'),
+        createPlainPSR('unit-1'),
         DEFAULT_COMP_DAMAGE,
         0,
         roller,
@@ -142,7 +101,7 @@ describe('Piloting Skill Rolls', () => {
       const roller = makeDiceSequence([2, 2, 2, 2]);
       const cramped = resolvePSR(
         5,
-        createDamagePSR('unit-1'),
+        createPlainPSR('unit-1'),
         DEFAULT_COMP_DAMAGE,
         0,
         roller,
@@ -150,7 +109,7 @@ describe('Piloting Skill Rolls', () => {
       );
       const smallPilot = resolvePSR(
         5,
-        createDamagePSR('unit-1'),
+        createPlainPSR('unit-1'),
         DEFAULT_COMP_DAMAGE,
         0,
         roller,
@@ -177,7 +136,7 @@ describe('Piloting Skill Rolls', () => {
 
     it('should resolve all PSRs when all pass', () => {
       const psrs: IPendingPSR[] = [
-        createDamagePSR('unit-1'),
+        createPlainPSR('unit-1'),
         createLegDamagePSR('unit-1'),
       ];
       const roller = makeDiceSequence([4, 4, 5, 5]); // 8, 10 — both pass with skill 5
@@ -191,9 +150,9 @@ describe('Piloting Skill Rolls', () => {
 
     it('should stop on first failure and clear remaining', () => {
       const psrs: IPendingPSR[] = [
-        createDamagePSR('unit-1'),
+        createPlainPSR('unit-1'),
         createLegDamagePSR('unit-1'),
-        createGyroPSR('unit-1'),
+        createRunningDamagedGyroPSR('unit-1'),
       ];
       // First roll: 1+1=2 (fail), remaining cleared
       const roller = makeDiceSequence([1, 1]);
@@ -204,14 +163,16 @@ describe('Piloting Skill Rolls', () => {
       expect(result.unitFell).toBe(true);
       expect(result.clearedPSRs).toHaveLength(2);
       expect(result.clearedPSRs[0].triggerSource).toBe(PSRTrigger.LegDamage);
-      expect(result.clearedPSRs[1].triggerSource).toBe(PSRTrigger.GyroHit);
+      expect(result.clearedPSRs[1].triggerSource).toBe(
+        PSRTrigger.RunningDamagedGyro,
+      );
     });
 
     it('should stop on second failure, keeping first success', () => {
       const psrs: IPendingPSR[] = [
-        createDamagePSR('unit-1'),
+        createPlainPSR('unit-1'),
         createLegDamagePSR('unit-1'),
-        createGyroPSR('unit-1'),
+        createRunningDamagedGyroPSR('unit-1'),
       ];
       // First roll: 6+6=12 (pass), Second roll: 1+1=2 (fail), third cleared
       const roller = makeDiceSequence([6, 6, 1, 1]);

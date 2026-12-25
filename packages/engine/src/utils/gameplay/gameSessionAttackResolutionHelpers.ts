@@ -193,6 +193,8 @@ export function emitCriticalEvents<Log extends ICombatLog>(
 
     if (event.type === 'pilot_hit') {
       const payload = event.payload;
+      if (currentSession.currentState.units[payload.unitId]?.hasEjected)
+        continue;
       currentSession = appendEvent(
         currentSession,
         createPilotHitEvent(
@@ -266,12 +268,8 @@ const DEFAULT_REAR_ARMOR: Record<
   right_torso: 7,
 };
 
-/**
- * A unit's damage state. It carries the unit's critical slots, so callers that
- * roll their own criticals pass `rollCriticalHits: false` to `resolveDamage`
- * and record its `criticalEvents`, the engine slots a lost side torso took.
- */
-export function buildDamageStateFromUnit(
+/** What a hit on the unit reads, without its critical slots. */
+export function buildDamageStateWithoutCriticals(
   unit: IUnitGameState,
   attackerPosition?: IHexCoordinate,
 ): IUnitDamageState {
@@ -294,17 +292,34 @@ export function buildDamageStateFromUnit(
     pilotWounds: unit.pilotWounds,
     pilotToughness: unit.pilotToughness,
     pilotConscious: unit.pilotConscious,
+    crewType: unit.crewType,
+    crewSeats: unit.crewSeats,
     pilotAbilities: unit.abilities,
     neuralInterfaceActive: unit.neuralInterfaceActive,
     edgePointsRemaining: unit.edgePointsRemaining,
     unitId: unit.id,
     destroyed: unit.destroyed,
     ...shieldFacts(unit),
+  };
+}
+
+/**
+ * A unit's damage state. It carries the unit's critical slots, so callers that
+ * roll their own criticals pass `rollCriticalHits: false` to `resolveDamage`
+ * and record its `criticalEvents`, the engine slots a lost side torso took.
+ */
+export function buildDamageStateFromUnit(
+  unit: IUnitGameState,
+  attackerPosition?: IHexCoordinate,
+): IUnitDamageState {
+  return {
+    ...buildDamageStateWithoutCriticals(unit, attackerPosition),
     criticalContext: {
       unitId: unit.id,
       manifest: criticalSlotsNow(unit),
       componentDamage:
         unit.componentDamage ?? buildDefaultComponentDamageState(),
+      gyroType: unit.gyroType,
     },
   };
 }

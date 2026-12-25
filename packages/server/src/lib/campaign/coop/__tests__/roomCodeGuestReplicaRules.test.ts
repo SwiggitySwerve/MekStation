@@ -129,7 +129,6 @@ describe('foldRoomCodeGuestReplica', () => {
       CAMPAIGN_ID,
       [{ ...genesis, sequence: 0 }],
       [{ ...snapshotItem(1, ruled(rules(1))) }, dayItem(2)],
-      'epoch-a',
       TS,
       'pid_host',
       (state) => ({ ...state, houseRules: rules(4) }),

@@ -3,7 +3,7 @@ import type { IMovementCapability, IMovementRangeHex } from '@/types/gameplay';
 import type { IUnitGameState, MovementTravelMode } from '@/types/gameplay';
 import type { StandUpMode } from '@/types/gameplay';
 
-import { getHeatMovementPenalty, STAND_UP_HEAT } from '@/constants/heat';
+import { getHeatMovementPenalty } from '@/constants/heat';
 import { MovementType } from '@/types/gameplay';
 import { hexDistance, hexEquals } from '@/utils/gameplay/hexMath';
 
@@ -19,24 +19,19 @@ import type {
   StandUpProjection,
 } from './reachableProjectionTypes';
 
-import { movementAttemptsStandUp } from '../standUpRules';
-import {
-  pendingAltitudeControlMovementCost,
-  withPendingAltitudeControlProjection,
-} from './altitudeControlAccounting';
+import { withPendingAltitudeControlProjection } from './altitudeControlAccounting';
 import {
   getPavementRoadBonusMP,
   movementCostContextForCapability,
 } from './calculations';
-import {
-  pendingConversionMovementCost,
-  withPendingConversionProjection,
-} from './conversionAccounting';
+import { withPendingConversionProjection } from './conversionAccounting';
 import { pilotMovementFacts } from './costContext';
+import { getsUpForOrder, standUpHeatCost } from './declaredHeat';
 import { groundTurnRulesForUnit } from './groundTurnRules';
 import { movementModeForPath, movementModeForRange } from './mode';
 import { calculateMovementHeat } from './modifiers';
-import { mpSpentBeforeFall } from './movingOnAfterFall';
+import { movementReserve } from './movementReserve';
+import { cutShortMoveLabel, mpSpentBeforeFall } from './movingOnAfterFall';
 import { deriveGroundRangeHex } from './reachableGround';
 import { deriveJumpRangeHex } from './reachableJump';
 import { derivePrePathBlockedRangeHex } from './reachablePrePath';
@@ -99,16 +94,19 @@ export function deriveMovementRangeHexForDestination(
 }
 
 /**
- * A hex as a screen shows it: a prone unit first tries to stand, and that heat
- * is counted apart from the move's own.
+ * A hex as a screen shows it: a prone or hull-down unit first gets up, and
+ * that heat is counted apart from the move's own.
  */
 export function withStandUpHeat(
   unit: IUnitGameState,
   movementType: MovementType,
   projected: IMovementRangeHex,
 ): IMovementRangeHex {
-  return projected.heatGenerated && movementAttemptsStandUp(unit, movementType)
-    ? { ...projected, heatGenerated: projected.heatGenerated + STAND_UP_HEAT }
+  return projected.heatGenerated && getsUpForOrder(unit, movementType)
+    ? {
+        ...projected,
+        heatGenerated: projected.heatGenerated + standUpHeatCost(unit),
+      }
     : projected;
 }
 
@@ -190,13 +188,9 @@ function buildDestinationProjectionContext(input: {
       standUpMode: input.standUpMode,
       hasJustStood: input.ruleOptions.hasJustStood,
     });
-  const pendingConversion = pendingConversionMovementCost(input.unit);
-  const pendingAltitudeControl = pendingAltitudeControlMovementCost(input.unit);
-  const reservedCost =
-    standingCost +
-    pendingConversion.mpCost +
-    pendingAltitudeControl.mpCost +
-    mpSpentBeforeFall(input.unit);
+  const cutShortMove = cutShortMoveLabel(input.unit);
+  const { pendingConversion, pendingAltitudeControl, reservedCost } =
+    movementReserve(input.unit, standingCost);
   const pathBudget = mp - reservedCost;
   const maxPathCost =
     input.mpType === MovementType.Jump
@@ -219,18 +213,22 @@ function buildDestinationProjectionContext(input: {
     stoodEarlierInPhase,
     reservedCost,
     reservedCostReason: formatReservedMovementCostReason(
+      cutShortMove,
+      mpSpentBeforeFall(input.unit),
       standingCost,
       pendingConversion,
       pendingAltitudeControl,
       postureLabels.action,
     ),
     reservedAfterLabel: formatReservedMovementAfterLabel(
+      cutShortMove,
       standingCost,
       pendingConversion,
       pendingAltitudeControl,
       postureLabels.afterLabel,
     ),
     reservedNoun: formatReservedMovementNoun(
+      cutShortMove,
       standingCost,
       pendingConversion,
       pendingAltitudeControl,

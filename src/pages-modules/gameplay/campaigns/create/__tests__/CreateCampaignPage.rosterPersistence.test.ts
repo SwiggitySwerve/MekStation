@@ -15,6 +15,7 @@ import { usePilotStore } from '@/stores/usePilotStore';
 import { clientSafeStorage } from '@/stores/utils/clientSafeStorage';
 import { CampaignPreset } from '@/types/campaign/CampaignPreset';
 import { CampaignType } from '@/types/campaign/CampaignType';
+import { CampaignPersonnelRole } from '@/types/campaign/enums/CampaignPersonnelRole';
 import { PilotStatus, PilotType, type IPilot } from '@/types/pilot';
 import { UnitType } from '@/types/unit/BattleMechInterfaces';
 
@@ -116,8 +117,6 @@ function makeVaultPilot(id: string, name: string): IPilot {
       defeats: 0,
       draws: 0,
       totalKills: 0,
-      killRecords: [],
-      missionHistory: [],
       xp: 0,
       totalXpEarned: 0,
       rank: 'MechWarrior',
@@ -287,7 +286,7 @@ describe('CreateCampaignPage submit roster persistence', () => {
     );
   });
 
-  it('gives the crew of a tank its trade, and keeps a reserve a Mech pilot', async () => {
+  it('gives the crew of a tank its trade, and a reserve the one chosen for them', async () => {
     const design = jest
       .spyOn(getCanonicalUnitService(), 'getById')
       .mockResolvedValue(scorpion as never);
@@ -300,13 +299,21 @@ describe('CreateCampaignPage submit roster persistence', () => {
           unitRef: 'vehicles:scorpion-light-tank',
         },
       ],
-      selectedPilots: [pilotOne, { id: 'pilot-two', name: 'MechWarrior 2' }],
+      selectedPilots: [
+        pilotOne,
+        { id: 'pilot-two', name: 'MechWarrior 2' },
+        {
+          id: 'pilot-three',
+          name: 'MechWarrior 3',
+          trade: CampaignPersonnelRole.VEHICLE_CREW_VTOL,
+        },
+      ],
       pilotAssignments: { tank: 'pilot-two' },
     });
     design.mockRestore();
     expect(
       useCampaignRosterStore.getState().pilots.map((p) => p.primaryRole),
-    ).toEqual(['Pilot', 'Vehicle Driver']);
+    ).toEqual(['Pilot', 'Vehicle Driver', 'VTOL Pilot']);
   });
 
   it('leaves multi-unit assignment explicit and preserves the readiness blocker', async () => {
@@ -461,6 +468,7 @@ describe('CreateCampaignPage submit roster persistence', () => {
     const noop = jest.fn();
     render(
       createElement(RosterStep, {
+        startDate: '3025-01-01',
         selectedUnits: [customMech],
         selectedPilots: [],
         pilotAssignments: {},
@@ -469,6 +477,7 @@ describe('CreateCampaignPage submit roster persistence', () => {
         onAddPilot: noop,
         onRemovePilot: noop,
         onAssignPilot: noop,
+        onSelectTrade: noop,
         loadSavedDesignIndex: async () => [
           { id: savedId, name, tonnage: 70, unitType: UnitType.BATTLEMECH },
         ],

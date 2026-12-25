@@ -19,6 +19,7 @@ import type { IContractBattle } from '@/types/campaign/ContractBattle';
 import type { IMission } from '@/types/campaign/Mission';
 import type { IForce } from '@/types/force';
 
+import { loadStarMap } from '@/lib/starmap/starMap';
 import { encounterPath } from '@/services/encounter/encounterApiPath';
 import { TerrainPreset, VictoryConditionType } from '@/types/encounter';
 import { ForceType, getForceTypeName } from '@/types/force';
@@ -93,7 +94,7 @@ export async function createAssignedForceWithUnits({
     );
   }
 
-  for (let index = 0; index < units.length; index += 1) {
+  for (const [index, unit] of units.entries()) {
     const assignmentId = assignmentSlots[index]?.id;
     if (!assignmentId) {
       throw new Error(
@@ -101,10 +102,6 @@ export async function createAssignedForceWithUnits({
       );
     }
 
-    const unit = units[index];
-    if (!unit) {
-      throw new Error(`Missing unit payload for assignment slot ${index + 1}`);
-    }
     const assignResponse = await fetchImpl(
       `/api/forces/assignments/${encodeURIComponent(assignmentId)}`,
       {
@@ -190,7 +187,7 @@ export async function createConfiguredEncounter({
   return encounterId;
 }
 
-/** The enemy of a contract battle, measured against the force just created. */
+/** The enemy of a campaign battle, measured against the force just created. */
 export async function opponentsFor({
   playerForceId,
   fetchImpl,
@@ -211,6 +208,8 @@ export async function opponentsFor({
   const playerBV = force?.stats?.totalBV ?? 0;
   if (!(playerBV > 0))
     throw new Error('The deployed force has no Battle Value.');
+  // The tables of what a faction fields come with the map.
+  await loadStarMap();
   const units = selectBattleOpponents({ ...request, playerBV }).map(
     ({ unitRef }) => ({ unitRef }),
   );

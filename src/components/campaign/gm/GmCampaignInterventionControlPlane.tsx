@@ -31,6 +31,8 @@ import { useCampaignRosterStore } from '@/stores/campaign/useCampaignRosterStore
 import { useCampaignStore as getCampaignStore } from '@/stores/campaign/useCampaignStore';
 import { withBattleQueueAttached } from '@/stores/campaign/useCampaignStore.persistence';
 
+import { BattleCorrectionHistory } from './BattleCorrectionHistory';
+import { BattleCorrectionPanel } from './BattleCorrectionPanel';
 import {
   buildRepairCompletionCommand,
   buildSalvageProcessedCommand,
@@ -208,7 +210,8 @@ export function GmCampaignInterventionControlPlane({
           return campaignPreview(
             buildRepairCompletionCommand({
               ...base,
-              ticketId: request.targetId,
+              ticketId: request.target.id,
+              label: request.target.label,
             }),
             REPAIR_COMPLETION_ID,
           );
@@ -216,7 +219,8 @@ export function GmCampaignInterventionControlPlane({
           return campaignPreview(
             buildSalvageProcessedCommand({
               ...base,
-              matchId: request.targetId,
+              matchId: request.target.id,
+              label: request.target.label,
             }),
             SALVAGE_PROCESSED_ID,
           );
@@ -224,7 +228,8 @@ export function GmCampaignInterventionControlPlane({
           return campaignPreview(
             buildUnitReloadReconciliationCommand({
               ...base,
-              unitId: request.targetId,
+              unitId: request.target.id,
+              label: request.target.label,
               now,
             }),
             UNIT_RELOAD_RECONCILIATION_ID,
@@ -454,6 +459,11 @@ export function GmCampaignInterventionControlPlane({
 
       {view.manualTakeover ? (
         <ManualTakeoverPanel manualTakeover={view.manualTakeover} />
+      ) : null}
+
+      <BattleCorrectionPanel campaign={campaign} />
+      {campaign.battleCorrections?.length ? (
+        <BattleCorrectionHistory corrections={campaign.battleCorrections} />
       ) : null}
 
       <div className="grid grid-cols-1 gap-4 xl:grid-cols-2">

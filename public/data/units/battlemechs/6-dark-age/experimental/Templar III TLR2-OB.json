@@ -82,6 +82,18 @@
     {
       "id": "er-small-laser",
       "location": "CENTER_TORSO"
+    },
+    {
+      "id": "chain-whip",
+      "location": "LEFT_ARM",
+      "slots": [4, 5],
+      "isOmniPodMounted": true
+    },
+    {
+      "id": "hatchet",
+      "location": "RIGHT_ARM",
+      "slots": [4, 5, 6, 7, 8, 9],
+      "isOmniPodMounted": true
     }
   ],
   "criticalSlots": {
@@ -197,5 +209,7 @@
   },
   "mulId": 6355,
   "role": "Skirmisher",
-  "source": "TR:3145:FS,TR:3150"
+  "source": "TR:3145:FS,TR:3150",
+  "isOmni": true,
+  "baseChassisHeatSinks": 13
 }

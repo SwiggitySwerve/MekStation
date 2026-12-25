@@ -26,12 +26,13 @@
  * calling anything, and the rows call both directly.
  */
 
-import type { EventHistoryArtifactKind } from '@/lib/events/journal/EventHistoryArtifactTypes';
 import type {
   GmCombatRewindCommitRefusal,
   GmCombatRewindCommitResult,
 } from '@/lib/multiplayer/server/history/GmCombatRewindResult';
 import type { GmCombatRewindPreviewResult } from '@/lib/multiplayer/server/history/GmCombatRewindResult';
+
+import { plural } from '@/utils/formatting/plural';
 
 /**
  * A preview the surface could not get an answer to at all: the request
@@ -82,9 +83,11 @@ const GM_REWIND_REFUSAL_PHRASING: Readonly<
   STALE_GENERATION:
     'This match history has been corrected since your view was built. Catch up before rewinding.',
   'rewind-target-above-head':
-    'The revision you named is not behind the current head, so there is nothing to take back.',
+    'There is no earlier point this battle can go back to yet.',
   'rewind-target-below-branch-base':
-    'The revision you named comes before this branch begins, so a rewind cannot reach it.',
+    'This battle was already rewound, and it cannot go back further than that point.',
+  'rewind-target-inside-order':
+    'That point lies in the middle of an order. Choose a point between two orders.',
   // The two members below are answered by the preview ROUTE, not the
   // module: a match with no authoritative history yet, and a fogged match
   // the preview cannot honestly describe. They arrived with the route and
@@ -123,18 +126,14 @@ export function describeRewindRefusal(refusal: AnyRewindRefused): string {
 }
 
 /**
- * What a GM reads after a rewind actually lands. Generation is the
- * fencing number that advanced; the count is how many derived artifacts
- * the activation marked stale.
+ * What a GM reads after a rewind lands; the count is how many saved records
+ * the activation marked out of date.
  */
 export function describeRewindCommitted(result: CommitOk): string {
   const count = result.invalidations.length;
-  const artifactClause =
-    count === 1 ? '1 saved artifact' : `${count} saved artifacts`;
-  return (
-    `Rewind committed. History generation advanced to ` +
-    `${result.effectiveGeneration}. ${artifactClause} went stale.`
-  );
+  return count === 0
+    ? 'The battle was taken back.'
+    : `The battle was taken back. ${plural(count, 'saved record')} of it ${count === 1 ? 'is' : 'are'} now out of date.`;
 }
 
 /** What a GM reads when nothing came back at all. */
@@ -145,12 +144,6 @@ export function describePreviewUnavailable(): string {
 export interface IRewindBlastRadius {
   /** One sentence covering both halves of the radius. */
   readonly summary: string;
-  /** One line per affected artifact kind; empty when nothing is affected. */
-  readonly artifactLines: readonly string[];
-}
-
-function pluralize(count: number, noun: string): string {
-  return count === 1 ? `1 ${noun}` : `${count} ${noun}s`;
 }
 
 /**
@@ -162,50 +155,28 @@ function pluralize(count: number, noun: string): string {
  */
 export function describeRewindBlastRadius(
   preview: PreviewOk,
+  /** The turn and phase the battle goes back to, for example "Turn 2, Movement". */
+  place: string,
 ): IRewindBlastRadius {
   const artifactCount = preview.entries.length;
   const viewerCount = preview.changedViewerIds.length;
 
   const artifactClause =
     artifactCount === 0
-      ? 'would invalidate nothing that has been derived from this match'
-      : `would invalidate ${pluralize(artifactCount, 'saved artifact')}`;
+      ? 'No saved record of this battle is affected.'
+      : `${plural(artifactCount, 'saved record')} of this battle will be out of date.`;
   const viewerClause =
     viewerCount === 0
-      ? 'change no player view'
+      ? 'Nobody will see a difference.'
       : viewerCount === 1
-        ? 'change what 1 player sees'
-        : `change what ${viewerCount} players see`;
+        ? '1 person will see the battle change.'
+        : `${viewerCount} people will see the battle change.`;
 
   return Object.freeze({
     summary:
-      `Rewinding to revision ${preview.targetRevision}, from the head at ` +
-      `${preview.priorHead.revision}, ${artifactClause} and would ${viewerClause}.`,
-    artifactLines: Object.freeze(describeArtifactLines(preview.entries)),
+      `The battle goes back to ${place}, and every later order is taken ` +
+      `back. ${viewerClause} ${artifactClause}`,
   });
-}
-
-/**
- * One line per kind rather than per artifact: a GM approving a rewind
- * needs the shape of the loss, and an id list of forty checkpoints is a
- * wall rather than a fact. The earliest source revision is kept because it
- * says how far back the staleness reaches.
- */
-function describeArtifactLines(
-  entries: PreviewOk['entries'],
-): readonly string[] {
-  const byKind = new Map<EventHistoryArtifactKind, number[]>();
-  for (const entry of entries) {
-    const revisions = byKind.get(entry.artifactKind) ?? [];
-    revisions.push(entry.sourceRevision);
-    byKind.set(entry.artifactKind, revisions);
-  }
-  return Array.from(byKind.entries())
-    .sort(([left], [right]) => left.localeCompare(right))
-    .map(
-      ([kind, revisions]) =>
-        `${pluralize(revisions.length, kind)}, from revision ${Math.min(...revisions)}`,
-    );
 }
 
 export interface IGmRewindArm {
@@ -232,10 +203,15 @@ export const CONFIRM_NEEDS_PREVIEW_REASON =
  * 3b-iii and no caller passes a producer yet - stated as a disabled control
  * with a reason rather than a control that looks live and does nothing.
  */
-export function rewindPreviewArm(hasProducer: boolean): IGmRewindArm {
-  return hasProducer
-    ? ARMED
-    : Object.freeze({ enabled: false, disabledReason: PREVIEW_UNBUILT_REASON });
+export function rewindPreviewArm(
+  hasProducer: boolean,
+  paused: boolean,
+): IGmRewindArm {
+  if (hasProducer && !paused) return ARMED;
+  return Object.freeze({
+    enabled: false,
+    disabledReason: paused ? 'The battle is paused.' : PREVIEW_UNBUILT_REASON,
+  });
 }
 
 /**

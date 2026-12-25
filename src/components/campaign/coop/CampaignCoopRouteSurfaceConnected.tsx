@@ -25,7 +25,6 @@ import {
 import { readCoopCampaignToken } from '@/lib/campaign/coop/coopCampaignAuthTokenStore';
 import {
   decideGuestProposal,
-  getCoopLocalPlayerId,
   getCoopMatchId,
   openCoopRuntimeSession,
   submitGuestProposalToHost,
@@ -33,7 +32,7 @@ import {
 } from '@/lib/campaign/coop/coopRuntimeSession';
 import { useHostsCoopSession } from '@/lib/campaign/hooks/useHostsCoopSession';
 import { useCampaignMirrorStore } from '@/lib/p2p/campaignMirrorStore';
-import { applyBattleExperience } from '@/stores/campaign/guestBattleExperience';
+import { applyBattleResult } from '@/stores/campaign/guestBattleResult';
 import { useCampaignStore } from '@/stores/campaign/useCampaignStore';
 
 import {
@@ -348,7 +347,7 @@ export function CampaignCoopRouteSurfaceConnected({
         mirrorStore.applySnapshot(event, event.sequence < 0 ? 0 : undefined);
       } else {
         mirrorStore.applyEvent(event);
-        applyBattleExperience(event);
+        applyBattleResult(event);
       }
       projectMirrorToCampaign();
     });
@@ -413,9 +412,7 @@ export function CampaignCoopRouteSurfaceConnected({
     if (campaign?.coopSession?.mode === 'guest' && storedToken) {
       return storedToken.playerId;
     }
-    return campaign?.coopSession
-      ? getCoopLocalPlayerId(campaign.coopSession)
-      : 'co-op-guest';
+    return campaign?.coopSession ? campaign.coopSession.mode : 'co-op-guest';
   }, [campaign?.coopSession, matchId]);
 
   // Read on every render, like the controls that offer the sign-in. A

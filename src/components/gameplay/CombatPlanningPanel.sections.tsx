@@ -5,11 +5,7 @@ import type {
   IPlannedMovement,
 } from '@/lib/battle-session/planning/plannedOrders';
 import type { ISelectedUnitProjection } from '@/lib/battle-session/planning/selectedUnit';
-import type {
-  Facing,
-  MovementHeatProfile,
-  WeaponFireMode,
-} from '@/types/gameplay';
+import type { Facing, MovementHeatProfile } from '@/types/gameplay';
 import type { IWeapon } from '@/types/gameplay/CombatWeaponTypes';
 
 import { Disclosure } from '@/components/ui/Disclosure';
@@ -35,7 +31,6 @@ interface MovementPlanningSectionProps {
   readonly mpCost: number;
   readonly jumpHexes?: number;
   readonly movementHeatProfile?: MovementHeatProfile;
-  readonly onTypeChange: (type: MovementType) => void;
   readonly onFacingSelect: (facing: Facing) => void;
   readonly onCommit: () => void;
 }
@@ -135,22 +130,18 @@ function formatMovementMode(movementType: MovementType): string {
 }
 
 interface PhysicalAttackPlanningSectionProps {
-  readonly attackerTonnage?: number;
   readonly attackPlan: IAttackPlan;
   readonly className: string;
   readonly onIntentChange?: (intent: PhysicalAttackIntent | null) => void;
   readonly selected: ISelectedUnitProjection;
-  readonly selectedWeaponModes: Readonly<Record<string, WeaponFireMode>>;
   readonly weapons: readonly IWeapon[];
 }
 
 export function PhysicalAttackPlanningSection({
-  attackerTonnage,
   attackPlan,
   className,
   onIntentChange,
   selected,
-  selectedWeaponModes,
   weapons,
 }: PhysicalAttackPlanningSectionProps): React.ReactElement {
   const ammoMap = useAmmoMap(weapons, selected);
@@ -163,10 +154,7 @@ export function PhysicalAttackPlanningSection({
     >
       {/* Usable physical actions (targets, Declare, Skip) come first; the
           locked weapon list stays available below for reference. */}
-      <PhysicalAttackPanel
-        attackerTonnage={attackerTonnage}
-        onIntentChange={onIntentChange}
-      />
+      <PhysicalAttackPanel onIntentChange={onIntentChange} />
       {weapons.length > 0 && (
         <Disclosure
           title={'Weapons locked \u2014 Physical Attack phase'}
@@ -175,9 +163,7 @@ export function PhysicalAttackPlanningSection({
           <div aria-disabled="true" inert data-testid="weapon-list-locked">
             <WeaponSelector
               weapons={weapons}
-              rangeToTarget={0}
               selectedWeaponIds={attackPlan.selectedWeapons}
-              weaponModesByWeaponId={selectedWeaponModes}
               ammo={ammoMap}
               onToggle={() => undefined}
             />

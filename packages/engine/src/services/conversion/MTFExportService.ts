@@ -27,7 +27,7 @@ import {
   writeFluff,
   writeLicenseHeader,
 } from './MTFExportHelpers';
-import { normalizeLocation } from './MTFParser.mapping';
+import { normalizeLocation } from './MTFLocations';
 import { unlocatedEquipmentName } from './MTFVocabulary';
 
 export interface IMTFExportResult {

@@ -59,12 +59,17 @@ export interface IC3NetworkUnit {
   /**
    * Whether this unit's C3 is disrupted by ECM.
    * Set via {@link updateC3UnitECMStatus} after resolving ECM status with
-   * {@link resolveECMStatus} from electronicWarfare.ts, or use the convenience
+   * {@link isECMDisrupted}, or use the convenience
    * helper {@link resolveC3ECMDisruption} to batch-update all C3 members.
    */
   readonly ecmDisrupted: boolean;
   /** Members whose line to this one crosses enemy ECM; worked out per shot. */
   readonly cutFrom?: readonly string[];
+  /**
+   * The unit this one links up to. Named only in a company network, where
+   * there is more than one master; its head names none.
+   */
+  readonly masterId?: string;
 }
 
 /** A C3 network connecting multiple units */
@@ -124,6 +129,12 @@ export interface IC3TargetingOptions {
 
 /** Maximum units in a C3 Master/Slave network */
 export const C3_MASTER_SLAVE_MAX_UNITS = 4;
+
+/** Maximum units in a company network (MegaMek 48fcb2f64 Entity.java:257) */
+export const C3_COMPANY_MAX_UNITS = 12;
+
+/** Links one master computer runs (Entity.java:7699-7724) */
+export const C3_LINKS_PER_COMPUTER = 3;
 
 /** Maximum units in a C3i (Improved) network */
 export const C3I_MAX_UNITS = 6;

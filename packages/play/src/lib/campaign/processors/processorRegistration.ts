@@ -15,6 +15,7 @@ import { factionStandingProcessor } from './factionStandingProcessor';
 import { createFinancialProcessor } from './financialProcessor';
 import { createHealingProcessor } from './healingProcessor';
 import { createInventoryProjectionProcessor } from './inventoryProjectionProcessor';
+import { createLapsedCommanderProcessor } from './lapsedCommanderProcessor';
 import {
   createContractMarketProcessor,
   personnelMarketProcessor,
@@ -57,18 +58,7 @@ let registered = false;
  *   6. dailyCostsProcessor       (phase = FINANCES = 700)
  *   7. randomEventsProcessor / market processors (phase = EVENTS = 800)
  *
- * Repair-queue-builder was previously slotted at DayPhase.UNITS (= 500),
- * which violated the spec's ordering invariant (it must run before
- * contracts). Wave 5 promotes it into the battle-effects block via
- * `MISSIONS - 10`.
- *
- * Per audit finding D-2 (2026-06-09) this registry also wires the four
- * processors that were shipped but never registered in production:
- * turnover (PERSONNEL = 100, after healing/auto-awards), financial
- * (FINANCES = 700, role-based counterpart to dailyCosts), vocational
- * training (EVENTS = 800, independent roster bookkeeping), and faction
- * standing (EVENTS = 800, last EVENTS step per MekHQ's end-of-day
- * `performFactionStandingChecks`).
+ * The repair queue must be built before contracts are processed.
  *
  * `stores` is the roster and vault every day reads and writes.
  */
@@ -144,6 +134,8 @@ export function builtinProcessors(
     factionStandingProcessor,
     scenarioEncounterBridgeProcessor,
     createInventoryProjectionProcessor(stores),
+    // After every step that changes a person's status.
+    createLapsedCommanderProcessor(stores),
   ];
 }
 

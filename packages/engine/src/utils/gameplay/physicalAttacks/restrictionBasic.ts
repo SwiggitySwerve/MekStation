@@ -11,6 +11,14 @@ import { kickLegLocation } from './kickLeg';
 import {
   anyFrontLegDestroyed,
   anyKickLegDestroyed,
+  selectedArmActuatorDestroyed,
+  selectedArmCarryingCargo,
+  selectedArmLocation,
+  selectedArmShieldRaised,
+  selectedPunchArmDestroyed,
+  zweihanderDeclarationRestriction,
+} from './restrictionLimbValidationHelpers';
+import {
   meleeWeaponArcRestriction,
   meleeWeaponArmRestriction,
   meleeWeaponCarriedRestriction,
@@ -20,12 +28,7 @@ import {
   meleeWeaponIsArmMounted,
   meleeWeaponNeedsHand,
   meleeWeaponPriorActionRestriction,
-  selectedArmCarryingCargo,
-  selectedArmLocation,
-  selectedArmShieldRaised,
-  selectedPunchArmDestroyed,
-  zweihanderDeclarationRestriction,
-} from './restrictionActionValidationHelpers';
+} from './restrictionMeleeWeaponValidationHelpers';
 import {
   canonicalUnitType,
   explicitNonMekUnitType,
@@ -124,8 +127,6 @@ export function canPunch(
     };
   }
 
-  const actuators = input.componentDamage.actuators;
-
   if (selectedPunchArmDestroyed(input)) {
     return {
       allowed: false,
@@ -135,7 +136,7 @@ export function canPunch(
   }
 
   // Per task 3.1: shoulder destroyed disqualifies the arm entirely.
-  if (actuators[ActuatorType.SHOULDER]) {
+  if (selectedArmActuatorDestroyed(input, ActuatorType.SHOULDER)) {
     return {
       allowed: false,
       reason: 'Shoulder actuator destroyed',

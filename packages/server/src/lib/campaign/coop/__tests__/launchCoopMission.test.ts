@@ -265,8 +265,6 @@ describe('launchCoopMission — routes through the existing launch path', () => 
     );
     expect(result.ok).toBe(true);
     if (!result.ok) return;
-    expect(result.composition.deployingPlayerIds).toEqual(['host']);
-    expect(result.composition.commandHqPlayerIds).toEqual(['guest']);
     expect(result.composition.coopSeats.map((s) => s.unitId)).toEqual(['u-h1']);
   });
 });
@@ -604,7 +602,12 @@ describe('launchCoopMission — blocked launch', () => {
     const fetchImpl = jest.fn() as unknown as typeof fetch;
     await expect(
       materializeCampaignMissionEncounter({
-        campaign: { id: 'c1', name: 'Gray Dawn', missions: new Map() },
+        campaign: {
+          id: 'c1',
+          name: 'Gray Dawn',
+          currentDate: new Date('3025-01-03T00:00:00.000Z'),
+          missions: new Map(),
+        },
         missionId: 'm1',
         rosterUnits: [
           // oxfmt-ignore

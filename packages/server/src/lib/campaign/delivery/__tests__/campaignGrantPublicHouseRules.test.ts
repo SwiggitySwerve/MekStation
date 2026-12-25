@@ -20,7 +20,6 @@ import type { CampaignHouseRules } from '@/types/gameplay/HouseRules';
 import type { IErrorCode, IServerMessage } from '@/types/multiplayer/Protocol';
 
 import { foldCampaignGrantDeliveryItems } from '@/lib/campaign/delivery/foldCampaignGrantDelivery';
-import { getCampaignEvents } from '@/lib/campaign/sync/campaignEventLog';
 import {
   campaignViewerFactsDigest,
   campaignViewerProjectionDigest,
@@ -191,10 +190,9 @@ describe('committed battle rules on the grant arm', () => {
   }
 
   async function legacyView(admits = playerAdmits) {
-    const events = await getCampaignEvents(
-      new JournalCampaignEventStore(harness.journal),
-      CAMPAIGN_ID,
-    );
+    const events = await new JournalCampaignEventStore(
+      harness.journal,
+    ).getEvents(CAMPAIGN_ID, 0);
     return projectCampaignForViewer(CAMPAIGN_ID, events, admits);
   }
 

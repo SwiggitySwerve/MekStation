@@ -5,6 +5,7 @@ import {
   UNIT_ORDERS,
   type IGameEvent,
   type IGameSession,
+  type IGameState,
   type IHexGrid,
   type IUnitGameState,
   type UnitOrder,
@@ -13,9 +14,11 @@ import {
 import type { D6Roller } from './diceTypes';
 import type { IOrderLog } from './orderLog';
 
+import { isInFlight } from './aerospace/flightState';
 import { clearableRotaryJams, mayWorkOnJam } from './autocannonJam';
 import { deriveTargetIsAirborne } from './combatAirborne';
 import { crewFatigueStatus } from './crewFatigue';
+import { crewLosses } from './crewSeats';
 import { mayOrderDemolition } from './demolitionCharges';
 /**
  * The orders that change how a unit stands: an ECM suite's mode, the range its
@@ -34,6 +37,11 @@ import {
   intactECMSuites,
   type ECMMode,
 } from './electronicWarfare';
+import {
+  choosesGhostTarget,
+  ghostTargetSwitches,
+  isGhostTargetMode,
+} from './electronicWarfare/ghostTargets';
 import { createEventBase } from './gameEvents/base';
 import {
   getActivePhaseUnitId,
@@ -41,7 +49,13 @@ import {
   PHASE_LOCK_EVENTS,
 } from './gameSessionActivation';
 import { appendEvent, passPhaseActivation } from './gameSessionCore';
-import { carriesSuicideImplants, infantryKind } from './infantry/identity';
+import { GHOST_TARGET_GEAR_NAME } from './ghostTargetState';
+import {
+  carriesSuicideImplants,
+  infantryKind,
+  isDetonationOrder,
+} from './infantry/identity';
+import { livingTroopers } from './infantry/smallUnitLocations';
 import { hasPoorPerformance } from './movement/poorPerformance';
 import { physicalAttackDeclarationsForTurn } from './physicalAttacks';
 import { canDodge } from './physicalTiming';
@@ -55,6 +69,9 @@ const ECM_ORDER_MODES = {
   eccm: 'eccm',
   'ecm-eccm': 'ecm-eccm',
   'ecm-off': 'off',
+  'ghost-targets': 'ghost',
+  'ecm-ghost': 'ecm-ghost',
+  'eccm-ghost': 'eccm-ghost',
 } as const satisfies Partial<Record<UnitOrder, ECMMode>>;
 
 const ECM_MODE_NAMES: Readonly<Record<ECMMode, string>> = {
@@ -62,6 +79,9 @@ const ECM_MODE_NAMES: Readonly<Record<ECMMode, string>> = {
   eccm: 'ECCM',
   'ecm-eccm': 'ECM & ECCM',
   off: 'Off',
+  ghost: 'Ghost Targets',
+  'ecm-ghost': 'ECM & Ghost Targets',
+  'eccm-ghost': 'ECCM & Ghost Targets',
 };
 
 const RANGE_NAMES: Readonly<Record<VariableRangeMode, string>> = {
@@ -90,13 +110,26 @@ function isECMOrder(order: UnitOrder): order is keyof typeof ECM_ORDER_MODES {
  * here all the same, and so is "ECM & ECCM", which an Angel suite alone has
  * under that option (Entity.java:14738-14744). A Nova CEWS has no ECCM
  * (Entity.java:14726), and a suite is not switched off under stealth armor that
- * is on or going on (ServerHelper.java:444-453).
+ * is on or going on (ServerHelper.java:444-453). With the rule "Ghost Targets"
+ * an Angel suite makes them beside its field and another suite in place of it
+ * (Entity.java:14752-14762).
  */
-function mayOrderECMMode(unit: IUnitGameState, mode: ECMMode): boolean {
+function mayOrderECMMode(
+  { ghostTargets }: IGameState,
+  unit: IUnitGameState,
+  mode: ECMMode,
+): boolean {
   const [suite] = intactECMSuites(unit);
   if (!suite || unit.shutdown) return false;
   if (mode === (unit.pendingECMMode ?? ecmSuiteMode(unit, suite))) return false;
-  if (mode === 'eccm') return !/nova|ncews/i.test(suite.sourceEquipmentId);
+  const nova = /nova|ncews/i.test(suite.sourceEquipmentId);
+  if (mode === 'eccm') return !nova;
+  if (isGhostTargetMode(mode))
+    return (
+      ghostTargets === true &&
+      !nova &&
+      (suite.type === 'angel') === (mode !== 'ghost')
+    );
   if (mode === 'ecm-eccm') return suite.type === 'angel';
   return !(
     mode === 'off' &&
@@ -109,9 +142,9 @@ function mayOrderECMMode(unit: IUnitGameState, mode: ECMMode): boolean {
  * Whether the unit may be given `order` now: in its own activation.
  *
  * Shutting down and starting up are the unit's movement
- * (MovementDisplay.java:4172-4197); infantry has neither. In the air only a
- * VTOL or WiGE vehicle shuts down, and is forced to land: no other flyer's
- * crash is played. A dodge takes the place of the unit's physical attack, in
+ * (MovementDisplay.java:4172-4197); infantry has neither. In the air a VTOL
+ * or WiGE vehicle that shuts down is forced to land, and an aircraft is out of
+ * control; an AirMech cannot shut down there. A dodge takes the place of the unit's physical attack, in
  * either part of the physical phase.
  *
  * Clearing a jammed Rotary autocannon is ordered as the unit moves and takes
@@ -146,11 +179,13 @@ function mayOrderInActivation(
     !unit ||
     status !== GameStatus.Active ||
     PHASE_LOCK_EVENTS[phase] === undefined ||
-    isActivationComplete(unit)
+    isActivationComplete(unit) ||
+    choosesGhostTarget(log, unitId)
   ) {
     return false;
   }
-  if (isECMOrder(order)) return mayOrderECMMode(unit, ECM_ORDER_MODES[order]);
+  if (isECMOrder(order))
+    return mayOrderECMMode(log.currentState, unit, ECM_ORDER_MODES[order]);
   if (isRangeOrder(order))
     return (
       hasQuirk(
@@ -171,6 +206,7 @@ function mayOrderInActivation(
           combatStateKind: unit.combatState?.kind,
         }) &&
         (unit.combatState?.kind === 'vehicle' ||
+          isInFlight(unit) ||
           (deriveTargetIsAirborne(unit) !== true && unit.isAirborne !== true))
       );
     case 'start-up':
@@ -198,6 +234,11 @@ function mayOrderInActivation(
         !unit.destroyed &&
         !unit.shutdown &&
         carriesSuicideImplants(unit)
+      );
+    case 'detonate-half':
+      return (
+        mayOrderInActivation(log, unitId, 'detonate') &&
+        livingTroopers(unit.structure) > 1
       );
   }
 }
@@ -263,11 +304,23 @@ export function giveUnitOrder(
 ): IGameSession {
   if (!mayGiveUnitOrder(session, unitId, order)) return session;
   const unit = session.currentState.units[unitId];
+  // A shut-down aircraft drifts out of control (gameSessionControlRolls.ts).
   const flying =
     order === 'shut-down' &&
     unit !== undefined &&
+    !isInFlight(unit) &&
     deriveTargetIsAirborne(unit) === true;
   if (flying && !dice) return session;
+  // Ordered before the activation passes, as a shot is: the last unit to act
+  // reveals the attacks of the phase, and this is one of them.
+  if (isDetonationOrder(order))
+    return passPhaseActivation(
+      appendEvent(
+        session,
+        orderEvent(session, session.events.length, unitId, order),
+      ),
+      unitId,
+    );
   const acted =
     isECMOrder(order) ||
     isRangeOrder(order) ||
@@ -285,13 +338,19 @@ export function giveUnitOrder(
     : ordered;
 }
 
+const SEARCHLIGHT_NAMES = {
+  on: 'On',
+  off: 'Off',
+  destroyed: 'Destroyed',
+} as const;
+
 /**
- * What the unit's ECM suite, range targeting, crew fatigue, dodge and shields
- * read as, for a unit's details.
+ * What the unit's crew, ECM suite, range targeting, crew fatigue, searchlight,
+ * dodge and shields read as, for a unit's details.
  */
 export function unitSystemStatus(unit: IUnitGameState): readonly string[] {
   const [suite] = intactECMSuites(unit);
-  const lines: string[] = [];
+  const lines: string[] = [...crewLosses(unit)];
   if (suite) {
     const pending = unit.pendingECMMode;
     lines.push(
@@ -310,6 +369,24 @@ export function unitSystemStatus(unit: IUnitGameState): readonly string[] {
   }
   const fatigue = crewFatigueStatus(unit);
   if (fatigue) lines.push(fatigue);
+  if (unit.searchlight)
+    lines.push(`Searchlight: ${SEARCHLIGHT_NAMES[unit.searchlight]}`);
+  if (unit.isIlluminated) lines.push('Lit by a Searchlight');
+  for (const gear of ghostTargetSwitches(unit)) {
+    const on = unit.ghostTargetSwitches?.[gear] === true;
+    const next = unit.pendingGhostTargetSwitches?.[gear] ?? on;
+    if (on || next)
+      lines.push(
+        `${GHOST_TARGET_GEAR_NAME[gear]}: ${on ? 'Ghost Targets' : 'Command'}` +
+          (next === on
+            ? ''
+            : `, ${next ? 'Ghost Targets' : 'Command'} from next turn`),
+      );
+  }
+  if (unit.ghostTargetCover)
+    lines.push(`Ghost Targets: +${unit.ghostTargetCover} to hit it this turn`);
+  if (unit.ghostTargetJamming)
+    lines.push(`Jammed: +${unit.ghostTargetJamming} on its shots this turn`);
   if (unit.isDodging) lines.push('Dodging');
   if (unit.clearingJams) lines.push('Clearing a Jam');
   const demolition = demolitionStatus(unit);
@@ -357,6 +434,7 @@ export function unitAfterOrder(
       return { ...unit, clearingJams: true };
     // Its record is what the weapon phase reads.
     case 'detonate':
+    case 'detonate-half':
       return unit;
   }
 }

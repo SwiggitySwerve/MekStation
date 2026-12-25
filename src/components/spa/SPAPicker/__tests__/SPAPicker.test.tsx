@@ -23,9 +23,7 @@ describe('SPAPicker', () => {
     (mode) => {
       render(<SPAPicker onSelect={jest.fn()} mode={mode} availableXP={1000} />);
 
-      for (const id of ['golden_goose', 'cyber_imp_audio', 'cross_country']) {
-        expect(screen.queryByTestId(`spa-item-${id}`)).toBeNull();
-      }
+      expect(screen.queryByTestId('spa-item-hvy_lifter')).toBeNull();
       expect(screen.getByTestId('spa-item-sniper')).toBeInTheDocument();
     },
   );
@@ -153,7 +151,6 @@ describe('SPAPicker', () => {
       );
       expect(onSelect).toHaveBeenCalledWith(
         expect.objectContaining({ id: 'maneuvering_ace' }),
-        undefined,
       );
       expect(excludedIds).toEqual([alias, 'unknown-saved-option']);
     },
@@ -183,8 +180,7 @@ describe('SPAPicker', () => {
     fireEvent.click(within(row).getByRole('button', { name: /Select/i }));
 
     expect(onSelect).toHaveBeenCalledTimes(1);
-    // SPAItem -> picker forwarder calls (spa, undefined) for no-designation SPAs.
-    expect(onSelect).toHaveBeenCalledWith(noDesignation, undefined);
+    expect(onSelect).toHaveBeenCalledWith(noDesignation);
   });
 
   it('opens the designation prompt then emits the chosen designation on Confirm', () => {

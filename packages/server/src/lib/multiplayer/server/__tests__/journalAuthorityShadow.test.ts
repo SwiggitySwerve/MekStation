@@ -7,10 +7,7 @@ import type { IDecideCommandBatchDeps } from '@/lib/multiplayer/server/matchJour
 
 import { createMinimalGrid } from '@/engine/GameEngine.helpers';
 import * as matchJournalAuthority from '@/lib/multiplayer/server/matchJournalAuthority';
-import {
-  COMBAT_JOURNAL_AUTHORITY_ENABLED,
-  COMBAT_JOURNAL_AUTHORITY_MODE,
-} from '@/lib/multiplayer/server/matchJournalAuthority';
+import { COMBAT_JOURNAL_AUTHORITY_MODE } from '@/lib/multiplayer/server/matchJournalAuthority';
 import { dispatchToEngine } from '@/lib/multiplayer/server/ServerMatchHostEngineDispatch';
 import { SeededRandom } from '@/simulation/core/SeededRandom';
 import {
@@ -221,11 +218,9 @@ describe('combat journal-authority shadow', () => {
     _setShadowAudienceStateForTests(null);
   });
 
-  it('FLAG: process-wide mode is off and enabled is derived false', () => {
+  it('FLAG: process-wide mode is enabled', () => {
     // Falsification: expect(COMBAT_JOURNAL_AUTHORITY_MODE).toBe('shadow')
-    expect(COMBAT_JOURNAL_AUTHORITY_MODE).toBe('off');
-    // Falsification: expect(COMBAT_JOURNAL_AUTHORITY_ENABLED).toBe(true)
-    expect(COMBAT_JOURNAL_AUTHORITY_ENABLED).toBe(false);
+    expect(COMBAT_JOURNAL_AUTHORITY_MODE).toBe('enabled');
   });
 
   it('SANDBOX EQUAL: fog-on shadow comparison matches GM and both player projections', async () => {

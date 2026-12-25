@@ -24,17 +24,12 @@ import type {
   IAdaptUnitOptions,
 } from './types';
 
-import { adaptAssignedDesign } from './adapters/adaptAssignedDesign';
-import { adaptUnit } from './adapters/CompendiumAdapter';
-
 /**
  * Injected construction authority. Server callers pass
  * `readServerCustomCombatDefinition`; browser callers may omit it so
  * Core's adapter can use its API default.
  */
 export type ReadCustomCombatDefinition = CustomUnitDefinitionReader;
-
-export const isCustomCombatUnitRef = isCustomCombatReference;
 
 /**
  * Validate a PRESENT recorded snapshot with the strict schema. Unknown
@@ -45,7 +40,7 @@ export function requireRecordedCustomCombatSnapshot(
   payload: unknown,
   unitRef: string,
 ): CustomCombatSnapshot {
-  if (!isCustomCombatUnitRef(unitRef)) {
+  if (!isCustomCombatReference(unitRef)) {
     throw new Error(
       'Recorded custom construction requires a custom unit reference',
     );
@@ -130,7 +125,7 @@ async function attachRecordedCustomCombatSnapshot(
       ),
     };
   }
-  if (!isCustomCombatUnitRef(unit.unitRef)) {
+  if (!isCustomCombatReference(unit.unitRef)) {
     return unit;
   }
   if (readCustom === undefined) {
@@ -175,6 +170,9 @@ export async function adaptAssignedCatalogUnits(
   assignments: readonly IAssignedCatalogUnit[],
   readAssigned: ReadAssignedCatalogDesign = fetchAssignedDesign,
 ): Promise<ReadonlyMap<string, IAdaptedUnit>> {
+  // The adapter brings the equipment catalog, so pages fetch it to recover a battle.
+  const { adaptAssignedDesign } =
+    await import('./adapters/adaptAssignedDesign');
   const assigned = new Map<string, IAdaptedUnit>();
   const campaignId = session.config.campaignId;
   if (!campaignId || !Array.isArray(assignments) || assignments.length === 0)
@@ -185,7 +183,7 @@ export async function adaptAssignedCatalogUnits(
       !slot ||
       assigned.has(sessionUnitId) ||
       slot.unitRef !== unit.unitRef ||
-      isCustomCombatUnitRef(slot.unitRef) ||
+      isCustomCombatReference(slot.unitRef) ||
       slot.customUnitDefinition !== undefined
     )
       throw new Error(`Invalid assigned design for ${sessionUnitId}.`);
@@ -235,6 +233,7 @@ async function adaptRecoveredGameUnit(
   gameUnit: IGameUnit,
   readCustom?: ReadCustomCombatDefinition,
 ): Promise<IAdaptedUnit | null> {
+  const { adaptUnit } = await import('./adapters/CompendiumAdapter');
   const options: IAdaptUnitOptions = { side: gameUnit.side };
   if (gameUnit.customUnitDefinition !== undefined) {
     const snapshot = requireRecordedCustomCombatSnapshot(
@@ -258,7 +257,7 @@ async function adaptRecoveredGameUnit(
   if (adaptedUnit !== null) {
     return adaptedUnit;
   }
-  if (isCustomCombatUnitRef(gameUnit.unitRef)) {
+  if (isCustomCombatReference(gameUnit.unitRef)) {
     throw new Error(
       `Custom unit '${gameUnit.id}' (unitRef '${gameUnit.unitRef}') has no recorded snapshot and no authoritative definition`,
     );

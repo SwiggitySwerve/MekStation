@@ -38,7 +38,6 @@ import {
   checkValidControlOutcome,
   classifyOutcomeIntegrity,
   combineOwners,
-  probeCellsById,
   replaceBlkTag,
   withVariantPayload,
   type CatalogCheckFn,
@@ -992,16 +991,7 @@ export function probeCellYearSetting(
     javaPin,
     options.checkCatalog ?? defaultCheckCatalog,
   );
-  if (catalogFailure) {
-    return emptyYearCellResult(
-      key,
-      family,
-      verifierClass,
-      'unsupported-fallback',
-      javaPin,
-      catalogFailure.reason ?? 'equipment catalog unavailable',
-    );
-  }
+  if (catalogFailure) return catalogFailure;
 
   const evaluate =
     options.evaluate ??
@@ -1081,46 +1071,5 @@ export function yearBehaviorLocalSetting(
   }
   return {
     gap: `${result.status}: ${result.reason ?? `unable to observe ${key} for ${ctx.family}/${ctx.verifierClass}`}`,
-  };
-}
-
-/** Probe all 7 ordinary intro-year consumer cells across all 3 year settings. */
-export function probeAllYearBehaviorCells(
-  options: IYearBehaviorProbeOptions = {},
-): {
-  readonly showIncorrectIntroYear: Record<
-    YearIntroCellId,
-    IYearCellProbeResult<boolean>
-  >;
-  readonly getIntroYearMargin: Record<
-    YearIntroCellId,
-    IYearCellProbeResult<number>
-  >;
-  readonly gameYear: Record<YearIntroCellId, IYearCellProbeResult<number>>;
-} {
-  return {
-    showIncorrectIntroYear: probeCellsById(
-      YEAR_INTRO_CELL_IDS,
-      (family, verifierClass) =>
-        probeCellYearSetting(
-          'showIncorrectIntroYear',
-          family,
-          verifierClass,
-          options,
-        ),
-    ),
-    getIntroYearMargin: probeCellsById(
-      YEAR_INTRO_CELL_IDS,
-      (family, verifierClass) =>
-        probeCellYearSetting(
-          'getIntroYearMargin',
-          family,
-          verifierClass,
-          options,
-        ),
-    ),
-    gameYear: probeCellsById(YEAR_INTRO_CELL_IDS, (family, verifierClass) =>
-      probeCellYearSetting('gameYear', family, verifierClass, options),
-    ),
   };
 }

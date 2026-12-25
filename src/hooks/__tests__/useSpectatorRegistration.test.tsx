@@ -125,8 +125,27 @@ describe('useSpectatorRegistration', () => {
     act(() => result.current.reRegister());
 
     await waitFor(() =>
-      expect(result.current.registerError).toBe('network down'),
+      expect(result.current.registerError).toBe(
+        'You could not join as a spectator. Check that MekStation is running, then try again.',
+      ),
     );
     expect(fetchMock).toHaveBeenCalledTimes(2);
+  });
+
+  it('names the failure in plain words when the refusal is not JSON', async () => {
+    fetchMock.mockResolvedValueOnce({
+      ok: false,
+      status: 502,
+      json: async () => {
+        throw new SyntaxError('Unexpected token <');
+      },
+    });
+    const { result } = mount();
+
+    await waitFor(() =>
+      expect(result.current.registerError).toContain(
+        'You could not join as a spectator.',
+      ),
+    );
   });
 });

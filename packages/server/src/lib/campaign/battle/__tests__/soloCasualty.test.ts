@@ -96,7 +96,10 @@ async function launchPair(mode: SoloMode, rngSeed: number, turnLimit = 2) {
   return { access, first, opened: await launchSoloOperation(access, review) };
 }
 
-/** Bravo's head is destroyed and its pilot killed. Alpha can deploy again. */
+/**
+ * Bravo's head is destroyed and its pilot killed. Alpha can deploy again: it
+ * took no critical hit, not even one to an actuator.
+ */
 function onlyBravoLost({ final }: { readonly final: ICampaignBattle }) {
   const { roster } = campaignOutcome(final);
   const bravo = roster.find((row) => row.rosterUnitId === 'bravo')!;
@@ -108,6 +111,7 @@ function onlyBravoLost({ final }: { readonly final: ICampaignBattle }) {
     !alpha.destroyed &&
     alpha.destroyedLocations.length === 0 &&
     alpha.destroyedComponents.length === 0 &&
+    !alpha.criticalHits?.length &&
     alpha.pilotState.wounds === 0
   );
 }
@@ -118,7 +122,7 @@ it('plays the same casualty battle in both storage modes, credits it once and de
   await expectSameSoloPlay(async (mode) => {
     const { access, first, session, final } = await findSoloBattle({
       needs: casualty,
-      firstSeed: 16,
+      firstSeed: 30,
       play: async (seed) => {
         const { opened, ...launched } = await launchPair(mode, seed);
         const { session } = opened;
@@ -304,7 +308,7 @@ it('still reproduces a v3 head-destruction KIA casualty on sequencedTurns=false'
   await expectSameSoloPlay(async (mode) => {
     const { first, final } = await findSoloBattle({
       needs: casualty,
-      firstSeed: 9,
+      firstSeed: 13,
       play: async (seed) => {
         const { first, opened } = await launchPair(mode, seed, 3);
         return { first, final: playCampaignBattle(legacySoloOpening(opened)) };

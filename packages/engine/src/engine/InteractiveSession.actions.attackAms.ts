@@ -23,7 +23,10 @@ import {
 } from '@/utils/gameplay/amsEligibility';
 import { isMissileWeapon } from '@/utils/gameplay/specialWeaponMechanics';
 import { weaponMountCoversTargetArc } from '@/utils/gameplay/weaponMountArcs';
-import { incomingArcOnMount } from '@/utils/gameplay/weaponMountFiringArc';
+import {
+  incomingArcOnMount,
+  mountAsHeld,
+} from '@/utils/gameplay/weaponMountFiringArc';
 import { weaponTypeText } from '@/utils/gameplay/weaponTypeText';
 
 function isMissileAttackWeapon(weapon: IWeaponAttack): boolean {
@@ -153,7 +156,12 @@ export function buildSelectedAMSWeaponMounts(input: {
       input.attackerPosition,
       input.incomingAttackArc,
     );
-    if (!weaponMountCoversTargetArc(selectedWeapon, incomingArc)) {
+    const held = mountAsHeld(
+      input.targetState.armsFlipped,
+      input.targetState.weaponLocationById?.[selectedWeapon.id],
+      selectedWeapon,
+    );
+    if (!weaponMountCoversTargetArc(held, incomingArc)) {
       return {
         invalid: {
           incomingWeaponId,
@@ -206,7 +214,5 @@ export function buildSelectedAMSWeaponMounts(input: {
     };
   }
 
-  return {
-    mounts: Object.keys(snapshots).length > 0 ? snapshots : undefined,
-  };
+  return { mounts: snapshots };
 }

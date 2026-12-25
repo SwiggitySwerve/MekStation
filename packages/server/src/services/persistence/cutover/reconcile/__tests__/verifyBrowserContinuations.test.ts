@@ -104,6 +104,7 @@ const RECORDED: RecordedHouseRules = {
 };
 
 interface IBattleOptions {
+  readonly seed?: number;
   readonly matchId: string;
   readonly campaignId?: string;
   /** Phase advances after the opening (initiative rolls dice). */
@@ -145,7 +146,7 @@ function startBattle(options: IBattleOptions): InteractiveSession {
     };
   });
   const engine = new GameEngine({
-    seed: SEED,
+    seed: options.seed ?? SEED,
     mapRadius: 4,
     turnLimit: 8,
     houseRules: RECORDED,
@@ -360,7 +361,8 @@ describe('verifyBrowserContinuations', () => {
         session.advancePhase();
       }
     }
-    const live = startBattle({ matchId: ACTIVE });
+    // Seed 1 gives a battle that outlasts the 18 phases played here.
+    const live = startBattle({ matchId: ACTIVE, seed: 1 });
     const matchId = live.getSession().id;
     await persistInteractiveLaunchRecoveryLog(live.getSession());
     play(live, 12);

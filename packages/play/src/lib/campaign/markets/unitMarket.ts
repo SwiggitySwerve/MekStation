@@ -30,7 +30,10 @@ import type { PartQuality } from '@/types/campaign/quality/PartQuality';
 
 import { selectUnitFromRAT } from '@/constants/scenario/rats';
 import { ownUnitTable } from '@/lib/campaign/factionUnitTables';
-import { createKeyedRandom } from '@/lib/campaign/utils/campaignRng';
+import {
+  createKeyedRandom,
+  type RandomFn,
+} from '@/lib/campaign/utils/campaignRng';
 import { unitPriceTech } from '@/lib/finances/equipmentPrice';
 import { recordTransaction } from '@/lib/finances/FinanceService';
 import { groupMayBuy, statedMultiplier } from '@/lib/finances/priceSettings';
@@ -47,6 +50,7 @@ import { unitPriceGroup } from '@/types/campaign/options/priceGroups';
 import { NEW_UNIT_MAINTENANCE } from '@/types/campaign/quality/IUnitQuality';
 import { itemAt } from '@/utils/indexed';
 
+import { roll1d6, roll2d6 } from '../utils/campaignDice';
 import {
   boughtUnitId,
   marketFundsRefusal,
@@ -65,17 +69,6 @@ import {
 } from './unitMarketDesigns';
 import { unitMarketRolls } from './unitMarketSellers';
 import { offerQuality } from './unitQuality';
-
-// =============================================================================
-// Types
-// =============================================================================
-
-/** Random number generator function type. Returns a number in [0, 1). */
-export type RandomFn = () => number;
-
-// =============================================================================
-// Constants
-// =============================================================================
 
 /** Price modifier lookup table: 2d6 roll -> modifier value. */
 const PRICE_MODIFIER_TABLE: ReadonlyArray<{
@@ -103,10 +96,6 @@ const BASE_PRICE_PERCENT = 100;
  */
 export const BATTLE_OF_TUKAYYID = Date.UTC(3052, 4, 21);
 
-// =============================================================================
-// Core Functions
-// =============================================================================
-
 /**
  * Calculate the number of items available for a given rarity.
  *
@@ -119,7 +108,7 @@ export function calculateItemCount(
   random: RandomFn,
   modifier = 0,
 ): number {
-  const d6roll = Math.floor(random() * 6) + 1;
+  const d6roll = roll1d6(random);
   return Math.max(0, d6roll + RARITY_VALUES[rarity] + modifier - 3);
 }
 
@@ -133,9 +122,7 @@ export function calculatePricePercent(
   random: RandomFn,
   marketModifier = 0,
 ): number {
-  const d1 = Math.floor(random() * 6) + 1;
-  const d2 = Math.floor(random() * 6) + 1;
-  const roll = d1 + d2;
+  const roll = roll2d6(random);
 
   let modifier = 0;
   for (const entry of PRICE_MODIFIER_TABLE) {
@@ -309,7 +296,7 @@ export function unitOfferPrice(
  * for units (MekHQ e7adc2c6f ForceQuartermaster.java:703).
  */
 export function unitOfferCharge(
-  { options }: Pick<ICampaign, 'options'>,
+  { options }: { readonly options: Pick<ICampaign['options'], 'payForUnits'> },
   offer: Pick<IUnitMarketOffer, 'baseCost' | 'pricePercent'>,
 ): number {
   return options.payForUnits === false ? 0 : unitOfferPrice(offer);
@@ -328,7 +315,7 @@ function swindleLoss(
   price: number,
 ): number | undefined {
   const random = createKeyedRandom(campaign, `unit-swindle:${offerId}`);
-  const die = Math.floor(random() * 6) + 1;
+  const die = roll1d6(random);
   return die < 3 ? Math.round(price / die) : undefined;
 }
 

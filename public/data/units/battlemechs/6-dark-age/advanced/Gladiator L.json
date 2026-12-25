@@ -183,5 +183,8 @@
   },
   "mulId": 7713,
   "role": "Sniper",
-  "source": "RG09"
+  "source": "RG09",
+  "isOmni": true,
+  "baseChassisHeatSinks": 15,
+  "clanName": "Executioner"
 }

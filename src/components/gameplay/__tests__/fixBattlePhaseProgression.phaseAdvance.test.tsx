@@ -29,7 +29,6 @@ import type { InteractiveSession } from '@/engine/InteractiveSession';
 import { ConcedeButton } from '@/components/gameplay/ConcedeButton';
 import { GameplayLayout } from '@/components/gameplay/GameplayLayout';
 import { GameEngine } from '@/engine/GameEngine';
-import { MECH_LOCATIONS } from '@/lib/battle-session/DamageCalculator';
 import {
   flushMatchLogWrites,
   matchLogStorage,
@@ -52,6 +51,7 @@ import {
   type IGameSession,
   type IGameUnit,
 } from '@/types/gameplay';
+import { MEK_AIMED_LOCATIONS } from '@/types/gameplay/CombatLocationTypes';
 import { hydrateGameSessionFromEvents } from '@/utils/gameplay/gameSession';
 import { derivePostBattleReport } from '@/utils/gameplay/postBattleReport';
 
@@ -90,8 +90,9 @@ function makeWeapon(id: string): IWeapon {
 function makeAdaptedUnit(id: string, side: GameSide): IAdaptedUnit {
   // The seeded volley can hit any location. Supply a complete test unit
   // so the persisted damage event always has both remaining values.
+  const locations = MEK_AIMED_LOCATIONS.filter((l) => l !== 'center_leg');
   const points = (value: number) =>
-    Object.fromEntries(MECH_LOCATIONS.map((location) => [location, value]));
+    Object.fromEntries(locations.map((location) => [location, value]));
   return {
     id,
     side,
@@ -431,13 +432,7 @@ describe('fix-battle-phase-progression Task Group 2', () => {
   );
 
   it('adopts polled completion before navigation through the same store owner', () => {
-    const pendingFrames: FrameRequestCallback[] = [];
-    const frames = jest
-      .spyOn(window, 'requestAnimationFrame')
-      .mockImplementation((callback) => {
-        pendingFrames.push(callback);
-        return pendingFrames.length;
-      });
+    jest.useFakeTimers();
     const battle = makeInteractiveSession();
     useGameplayStore.getState().setInteractiveSession(battle);
     const navigationSnapshots: IGameSession[] = [];
@@ -455,7 +450,7 @@ describe('fix-battle-phase-progression Task Group 2', () => {
     const before = battle.getSession();
     act(() => {
       battle.concede(GameSide.Opponent);
-      for (const callback of [...pendingFrames]) callback(0);
+      jest.advanceTimersByTime(50);
     });
     expect(navigationSnapshots).toHaveLength(1);
     expect(navigationSnapshots[0]?.currentState.result).toEqual({
@@ -465,7 +460,7 @@ describe('fix-battle-phase-progression Task Group 2', () => {
     expect(
       navigationSnapshots[0]?.events.slice(0, before.events.length),
     ).toEqual(before.events);
-    frames.mockRestore();
+    jest.useRealTimers();
   });
 
   it('refuses a stale concession component after another match owns the store', () => {
@@ -617,6 +612,9 @@ describe('fix-battle-phase-progression Task Group 2', () => {
           expect(orders).toHaveTextContent(/Evading/);
         } else expect(screen.queryByTestId('compact-orders')).toBeNull();
         let pass: HTMLElement;
+        expect(
+          panel.closest('[data-battle-root]')!.hasAttribute('data-pass-beside'),
+        ).toBe(screen.queryByTestId('compact-pass') !== null);
         if (width === WIDE) {
           // A wide board keeps Pass beside the order and explains it from
           // the centred phase pill.

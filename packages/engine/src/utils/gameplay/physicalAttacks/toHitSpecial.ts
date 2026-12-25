@@ -13,13 +13,18 @@ import {
   WRECKING_BALL_TO_HIT_MODIFIER,
 } from './constants';
 import { getGrappleAttackToHitModifiers } from './grappleEligibility';
-import { selectedArmActuatorDown } from './restrictionLimbValidationHelpers';
+import {
+  armActuatorDown,
+  selectedArmActuatorDown,
+  selectedGrappleSide,
+} from './restrictionLimbValidationHelpers';
 import {
   canBrushOffPhysical,
   canBreakGrapplePhysical,
   canGrapplePhysical,
   canMeleeWeapon,
 } from './restrictions';
+import { modifiedToHit, refusedToHit } from './toHitResult';
 import {
   AUTOMATIC_SUCCESS_TO_HIT,
   appendCommonModifiers,
@@ -36,7 +41,6 @@ import {
   grappleUnitKind,
   gunEmplacementAutomaticSuccess,
   selectedBrushOffArmHasClaw,
-  selectedGrappleSide,
 } from './toHitValidationCommon';
 import {
   physicalAttackTypeLabel,
@@ -50,27 +54,19 @@ export function calculateBrushOffToHit(
 ): IPhysicalToHitResult {
   const restriction = canBrushOffPhysical(input);
   if (!restriction.allowed) {
-    return {
-      baseToHit: input.pilotingSkill,
-      finalToHit: Infinity,
-      modifiers: [],
-      allowed: false,
-      restrictionReason: restriction.reason,
-      restrictionReasonCode: restriction.reasonCode,
-    };
+    return refusedToHit(restriction, input.pilotingSkill);
   }
 
-  const actuators = input.componentDamage.actuators;
   const brushOffModifiers = getBrushOffAttackToHitModifiers({
-    upperArmWorking: !actuators[ActuatorType.UPPER_ARM],
+    upperArmWorking: !selectedArmActuatorDown(input, ActuatorType.UPPER_ARM),
     lowerArmWorking:
       input.lowerArmActuatorPresent === false
         ? false
-        : !actuators[ActuatorType.LOWER_ARM],
+        : !selectedArmActuatorDown(input, ActuatorType.LOWER_ARM),
     armAesFunctional: input.armAesFunctional,
     hasClaws: selectedBrushOffArmHasClaw(input),
     handActuatorPresent: input.handActuatorPresent,
-    handWorking: !actuators[ActuatorType.HAND],
+    handWorking: !selectedArmActuatorDown(input, ActuatorType.HAND),
     torsoMountedCockpit: input.torsoMountedCockpit,
     headSensorHits: input.headSensorHits,
     centerTorsoSensorHits: input.centerTorsoSensorHits,
@@ -100,14 +96,7 @@ export function calculateBrushOffToHit(
   appendDarknessPhysicalModifiers(modifiers, input);
   appendFrogmanPhysicalModifier(modifiers, input);
 
-  const totalMod = modifiers.reduce((sum, modifier) => sum + modifier.value, 0);
-
-  return {
-    baseToHit: input.pilotingSkill,
-    finalToHit: input.pilotingSkill + totalMod,
-    modifiers,
-    allowed: true,
-  };
+  return modifiedToHit(input.pilotingSkill, modifiers);
 }
 
 export function calculateGrappleToHit(
@@ -115,14 +104,7 @@ export function calculateGrappleToHit(
 ): IPhysicalToHitResult {
   const restriction = canGrapplePhysical(input);
   if (!restriction.allowed) {
-    return {
-      baseToHit: input.pilotingSkill,
-      finalToHit: Infinity,
-      modifiers: [],
-      allowed: false,
-      restrictionReason: restriction.reason,
-      restrictionReasonCode: restriction.reasonCode,
-    };
+    return refusedToHit(restriction, input.pilotingSkill);
   }
 
   return grappleToHitNumber(input);
@@ -172,14 +154,7 @@ export function grappleToHitNumber(
   appendDarknessPhysicalModifiers(modifiers, input);
   appendFrogmanPhysicalModifier(modifiers, input);
 
-  const totalMod = modifiers.reduce((sum, modifier) => sum + modifier.value, 0);
-
-  return {
-    baseToHit: input.pilotingSkill,
-    finalToHit: input.pilotingSkill + totalMod,
-    modifiers,
-    allowed: true,
-  };
+  return modifiedToHit(input.pilotingSkill, modifiers);
 }
 
 export function calculateBreakGrappleToHit(
@@ -187,28 +162,40 @@ export function calculateBreakGrappleToHit(
 ): IPhysicalToHitResult {
   const restriction = canBreakGrapplePhysical(input);
   if (!restriction.allowed) {
-    return {
-      baseToHit: input.pilotingSkill,
-      finalToHit: Infinity,
-      modifiers: [],
-      allowed: false,
-      restrictionReason: restriction.reason,
-      restrictionReasonCode: restriction.reasonCode,
-    };
+    return refusedToHit(restriction, input.pilotingSkill);
   }
 
-  const actuators = input.componentDamage.actuators;
   const breakGrappleModifiers = getBreakGrappleAttackToHitModifiers({
     originalGrappleAttacker: input.attackerIsGrappleAttacker,
     attackerIsMek: attackerIsMekForGrapple(input),
-    leftShoulderWorking: !actuators[ActuatorType.SHOULDER],
-    leftUpperArmWorking: !actuators[ActuatorType.UPPER_ARM],
-    leftLowerArmWorking: !actuators[ActuatorType.LOWER_ARM],
-    leftHandWorking: !actuators[ActuatorType.HAND],
-    rightShoulderWorking: !actuators[ActuatorType.SHOULDER],
-    rightUpperArmWorking: !actuators[ActuatorType.UPPER_ARM],
-    rightLowerArmWorking: !actuators[ActuatorType.LOWER_ARM],
-    rightHandWorking: !actuators[ActuatorType.HAND],
+    leftShoulderWorking: !armActuatorDown(input, 'left', ActuatorType.SHOULDER),
+    leftUpperArmWorking: !armActuatorDown(
+      input,
+      'left',
+      ActuatorType.UPPER_ARM,
+    ),
+    leftLowerArmWorking: !armActuatorDown(
+      input,
+      'left',
+      ActuatorType.LOWER_ARM,
+    ),
+    leftHandWorking: !armActuatorDown(input, 'left', ActuatorType.HAND),
+    rightShoulderWorking: !armActuatorDown(
+      input,
+      'right',
+      ActuatorType.SHOULDER,
+    ),
+    rightUpperArmWorking: !armActuatorDown(
+      input,
+      'right',
+      ActuatorType.UPPER_ARM,
+    ),
+    rightLowerArmWorking: !armActuatorDown(
+      input,
+      'right',
+      ActuatorType.LOWER_ARM,
+    ),
+    rightHandWorking: !armActuatorDown(input, 'right', ActuatorType.HAND),
     bothArmAesFunctional:
       input.leftArmAesFunctional === true &&
       input.rightArmAesFunctional === true,
@@ -242,14 +229,7 @@ export function calculateBreakGrappleToHit(
   appendDarknessPhysicalModifiers(modifiers, input);
   appendFrogmanPhysicalModifier(modifiers, input);
 
-  const totalMod = modifiers.reduce((sum, modifier) => sum + modifier.value, 0);
-
-  return {
-    baseToHit: input.pilotingSkill,
-    finalToHit: input.pilotingSkill + totalMod,
-    modifiers,
-    allowed: true,
-  };
+  return modifiedToHit(input.pilotingSkill, modifiers);
 }
 
 export function calculateMeleeWeaponToHit(
@@ -257,14 +237,7 @@ export function calculateMeleeWeaponToHit(
 ): IPhysicalToHitResult {
   const restriction = canMeleeWeapon(input);
   if (!restriction.allowed) {
-    return {
-      baseToHit: input.pilotingSkill,
-      finalToHit: Infinity,
-      modifiers: [],
-      allowed: false,
-      restrictionReason: restriction.reason,
-      restrictionReasonCode: restriction.reasonCode,
-    };
+    return refusedToHit(restriction, input.pilotingSkill);
   }
 
   let weaponMod = 0;
@@ -321,12 +294,5 @@ export function calculateMeleeWeaponToHit(
   appendFrogmanPhysicalModifier(modifiers, input);
   appendMeleeArmActuatorModifiers(modifiers, input);
   appendZweihanderOffArmActuatorModifiers(modifiers, input);
-  const totalMod = modifiers.reduce((sum, modifier) => sum + modifier.value, 0);
-
-  return {
-    baseToHit: input.pilotingSkill,
-    finalToHit: input.pilotingSkill + totalMod,
-    modifiers,
-    allowed: true,
-  };
+  return modifiedToHit(input.pilotingSkill, modifiers);
 }

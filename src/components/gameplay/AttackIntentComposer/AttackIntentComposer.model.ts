@@ -7,9 +7,7 @@
  * / resolver components stay dumb and the models are unit-testable
  * without React. Rules values are consumed verbatim:
  *   - toggle legality → `deriveWeaponLegalityForTarget` (phase 1, twist-aware);
- *   - forecast rows → `buildToHitForecast` with the composer's
- *     `ISecondaryTarget` context injected through
- *     `buildWeaponAttackAttackerToHitState`;
+ *   - forecast rows → `projectComposerAssignments`;
  *   - threshold chips → `getShutdownTN` / `getAmmoExplosionTN`
  *     (`packages/engine/src/constants/heat.ts`, the heat SSOT);
  *   - ledger totals → `deriveVolleyLedgerTotals` (phase 1).
@@ -28,11 +26,12 @@ import type {
 import { getAmmoExplosionTN, getShutdownTN } from '@/constants/heat';
 import {
   composedWeaponIds,
+  firedTargetsOf,
+  primaryTargetOf,
   projectComposerAssignments,
   projectFocusedTargetPreview,
 } from '@/lib/battle-session/planning/attackForecast';
 import {
-  selectPrimaryTargetId,
   assignmentAim,
   selectVolleyGroups,
 } from '@/lib/battle-session/planning/attackIntent';
@@ -49,9 +48,12 @@ import {
   type AimedLocation,
 } from '@/types/gameplay/CombatLocationTypes';
 import { aimableLocations, aimedLocationOf } from '@/utils/gameplay/aimedShots';
-import { isAMSMount } from '@/utils/gameplay/amsEligibility';
 import { fireModeHeat, shotsOfMode } from '@/utils/gameplay/autocannonModes';
 import { callableShots, calledShotCover } from '@/utils/gameplay/calledShots';
+import {
+  primaryTargetLimit,
+  techOfficerHeatModifier,
+} from '@/utils/gameplay/crewSeats';
 import { tracksHeat } from '@/utils/gameplay/damage/plasmaCannon';
 import { getTwistedFacing } from '@/utils/gameplay/firingArc';
 import { standingHeat } from '@/utils/gameplay/heat';
@@ -60,8 +62,8 @@ import {
   loadedStatus,
   mmlOutOfIndirectRounds,
 } from '@/utils/gameplay/mmlRounds';
-import { proneFireBlockedReason } from '@/utils/gameplay/proneFire';
 import { combatComputerCooling } from '@/utils/gameplay/quirkModifiers';
+import { getHotDogHeatTargetNumberModifier } from '@/utils/gameplay/spaModifiers';
 import { hasTwoTurrets } from '@/utils/gameplay/vehicleFiringArc';
 import {
   turretFacingOf,
@@ -69,11 +71,15 @@ import {
   type VehicleTurret,
 } from '@/utils/gameplay/vehicleTurretLifecycle';
 import { viewerKnownCombatState } from '@/utils/gameplay/viewerTokenVisibility';
+import { volleyFireBlockedReason } from '@/utils/gameplay/volleyFire';
 import {
   resolveWeaponFireMode,
   weaponFireModes,
 } from '@/utils/gameplay/weaponAttackBuilder';
-import { isVehicleTurretMount } from '@/utils/gameplay/weaponMountFiringArc';
+import {
+  isVehicleTurretMount,
+  type torsoTwistRange,
+} from '@/utils/gameplay/weaponMountFiringArc';
 
 import type {
   IAimControl,
@@ -84,6 +90,7 @@ import type {
 } from './composer.types';
 
 import { recordSheetWeaponLocationLabels } from '../recordSheetLiveFacts';
+import { unaimedMount } from '../unaimedMount';
 
 function unitName(
   context: IAttackComposerContext,
@@ -103,15 +110,6 @@ function viewerKnownState(
   return context.viewerTokens
     ? viewerKnownCombatState(session.currentState, context.viewerTokens)
     : session.currentState;
-}
-
-type SecondaryTargetContext = ReturnType<typeof deriveSecondaryTargetContext>;
-
-function secondaryPenalty(
-  secondaryContext: SecondaryTargetContext | undefined,
-): number | null {
-  if (!secondaryContext) return null;
-  return secondaryContext.inFrontArc ? 1 : 2;
 }
 
 function toggleDisabledReason({
@@ -187,18 +185,16 @@ function buildWeaponPaletteRow(
 ): IWeaponPaletteRow {
   const { intent, context, geometry, viewState, primaryTargetId } = rowContext;
   const assignment = rowContext.assignmentByWeaponId.get(weapon.id);
-  const isSecondary =
-    assignment !== undefined &&
-    primaryTargetId !== null &&
-    assignment.targetId !== primaryTargetId;
   const secondaryContext =
-    assignment && isSecondary
+    assignment && assignment.targetId !== primaryTargetId
       ? deriveSecondaryTargetContext(
           intent,
           assignment.targetId,
           geometry.attacker,
           viewState.units[assignment.targetId]?.position ??
             geometry.attacker.position,
+          primaryTargetLimit(context.unit!),
+          firedTargetsOf(intent, context),
         )
       : undefined;
   const legality = rowContext.legalityByWeaponId.get(weapon.id);
@@ -208,10 +204,9 @@ function buildWeaponPaletteRow(
   // illegal at source, never auto-deselect).
   const togglesOff =
     assignment !== undefined && assignment.targetId === intent.focusedTargetId;
-  // An anti-missile system answers missiles by itself; nobody aims it.
-  const automatic = isAMSMount(weapon.id, weapon.name);
+  const automatic = unaimedMount(weapon.id, weapon.name);
   const toggleDisabled =
-    automatic ||
+    automatic !== undefined ||
     (!togglesOff &&
       (intent.focusedTargetId === null || legality?.available !== true));
   const previewForecast =
@@ -243,8 +238,10 @@ function buildWeaponPaletteRow(
     location: weapon.location,
     assignedTargetId: assignment?.targetId ?? null,
     assignedTargetName: unitName(context, assignment?.targetId ?? null),
-    isSecondaryAssignment: isSecondary,
-    secondaryPenalty: secondaryPenalty(secondaryContext),
+    isSecondaryAssignment: secondaryContext !== undefined,
+    secondaryPenalty: secondaryContext
+      ? (forecast?.secondaryPenalty ?? null)
+      : null,
     finalToHit: forecast?.finalToHit ?? null,
     hitProbability: forecast?.hitProbability ?? null,
     preview: previewForecast
@@ -254,17 +251,17 @@ function buildWeaponPaletteRow(
         }
       : null,
     toggleDisabled,
-    toggleDisabledReason: automatic
-      ? 'Fires automatically'
-      : toggleDisabledReason({
-          toggleDisabled,
-          focusedTargetId: intent.focusedTargetId,
-          blockedReason: turretHint(
-            legality?.blockedReason,
-            weapon,
-            rowContext.turrets,
-          ),
-        }),
+    toggleDisabledReason:
+      automatic?.reason ??
+      toggleDisabledReason({
+        toggleDisabled,
+        focusedTargetId: intent.focusedTargetId,
+        blockedReason: turretHint(
+          legality?.blockedReason,
+          weapon,
+          rowContext.turrets,
+        ),
+      }),
     awaitingTarget:
       !automatic && toggleDisabled && intent.focusedTargetId === null,
     blockedDestinationName:
@@ -365,7 +362,7 @@ export function buildWeaponPaletteRows(
       ...inReach(context.weapons),
       ...inReach(lobbed).filter((option) => option.available),
     ].map((option) => {
-      const prone = proneFireBlockedReason(
+      const prone = volleyFireBlockedReason(
         unit,
         context.weapons.find(({ id }) => id === option.weaponId) ?? {},
         proneFire,
@@ -376,7 +373,7 @@ export function buildWeaponPaletteRows(
       ];
     }),
   );
-  const primaryTargetId = selectPrimaryTargetId(intent);
+  const primaryTargetId = primaryTargetOf(intent, context) ?? null;
   const turrets = buildTurretControls(unit, session, intent);
   const assignmentByWeaponId = new Map(
     intent.assignments.map((assignment) => [assignment.weaponId, assignment]),
@@ -507,8 +504,13 @@ export function buildLedgerModel(
       context.heatDissipation,
   );
 
-  const shutdownTN = getShutdownTN(projectedHeat);
-  const ammoTN = getAmmoExplosionTN(projectedHeat);
+  // The modifier the heat phase rolls both checks with.
+  const heatCheckModifier = context.unit
+    ? getHotDogHeatTargetNumberModifier(context.unit.abilities ?? []) +
+      techOfficerHeatModifier(context.unit)
+    : 0;
+  const shutdownTN = getShutdownTN(projectedHeat, heatCheckModifier);
+  const ammoTN = getAmmoExplosionTN(projectedHeat, heatCheckModifier);
   const chips: IThresholdChip[] = [
     {
       id: 'shutdown',
@@ -547,7 +549,7 @@ export function buildResolverGroupLines(
   intent: IAttackIntentState,
   context: IAttackComposerContext,
 ): readonly IResolverGroupLine[] {
-  const primary = selectPrimaryTargetId(intent);
+  const primary = primaryTargetOf(intent, context);
   return selectVolleyGroups(intent).map((group) => ({
     targetId: group.targetId,
     targetName: unitName(context, group.targetId) ?? group.targetId,
@@ -601,12 +603,16 @@ export interface ITwistOption {
 /**
  * The three twist states (D7). Facing values come from the canonical
  * `getTwistedFacing` so the composed intent matches what `torsoTwist`
- * will declare at Fire exactly; left is the unit's own left.
+ * will declare at Fire exactly; left is the unit's own left. A main gun that
+ * turns to any side (`range` 3) gets the turret's dial.
  */
 export function buildTwistOptions(
   baseFacing: Facing,
   composedTwist: Facing | null,
+  range: ReturnType<typeof torsoTwistRange> = 1,
 ): readonly ITwistOption[] {
+  if (range === 3)
+    return dialOptions(baseFacing, baseFacing, composedTwist ?? baseFacing);
   const left = getTwistedFacing(baseFacing, 'left');
   const right = getTwistedFacing(baseFacing, 'right');
   return [
@@ -649,6 +655,24 @@ const TURRET_DIAL = [
   ['right-rear', 'Right Rear', 2],
 ] as const;
 
+/** The six facings round `front`; the one it has now drafts no turn. */
+function dialOptions(
+  front: Facing,
+  current: Facing,
+  chosen: Facing,
+): readonly ITwistOption[] {
+  return TURRET_DIAL.map(([key, label, hexsides]) => {
+    const facing = ((front + hexsides) % 6) as Facing;
+    return {
+      key,
+      label,
+      facing: facing === current ? null : facing,
+      points: facing,
+      active: facing === chosen,
+    };
+  });
+}
+
 /**
  * The turret controls of a vehicle: none for a turret that cannot turn now.
  * Choosing the facing it already has drafts no turn.
@@ -674,16 +698,7 @@ export function buildTurretControls(
         label:
           turret === 'front' ? 'Front Turret' : dual ? 'Rear Turret' : 'Turret',
         testId: turret === 'front' ? 'front-turret' : 'turret',
-        options: TURRET_DIAL.map(([key, label, hexsides]) => {
-          const facing = ((unit.facing + hexsides) % 6) as Facing;
-          return {
-            key,
-            label,
-            facing: facing === current ? null : facing,
-            points: facing,
-            active: facing === chosen,
-          };
-        }),
+        options: dialOptions(unit.facing, current, chosen),
       };
     });
 }

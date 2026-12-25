@@ -1,16 +1,10 @@
 /**
  * Daily Costs Processing - Finance phase of day advancement
  *
- * Extracted from `dayAdvancement.ts` (decompose refactor). Contains the
- * standalone `processDailyCosts` phase used by the legacy `advanceDay`
- * path, by the registry `dailyCostsProcessor`, and by direct unit tests.
- *
- * As of CP2b (`add-campaign-command-ui`, design D4) the daily-costs phase
- * also services campaign loans: each active loan's `dailyRepayment` is
+ * Also services campaign loans: each active loan's `dailyRepayment` is
  * summed into the daily cost and debited, the loan's `remainingBalance`
  * is decremented, and a loan settles to `repaid` once its balance hits
- * zero. There is no separate loan-repayment engine — repayment reuses
- * this pipeline (design D4).
+ * zero.
  *
  * @module lib/campaign/dailyCostsProcessing
  */

@@ -384,6 +384,10 @@ describe('CampaignCoopRouteSurfaceConnected — host view folds its own stream',
       />,
     );
     await flush();
+    const persistence = useCampaignPersistenceStore.getState();
+    const loadCampaign = jest
+      .spyOn(persistence, 'loadCampaign')
+      .mockResolvedValue(true);
     const paid = {
       ...createEmptyCampaignState(CAMPAIGN_ID),
       balance: START_BALANCE + 60_000,
@@ -412,6 +416,9 @@ describe('CampaignCoopRouteSurfaceConnected — host view folds its own stream',
     expect(useCampaignRosterStore.getState().pilots).toEqual([
       { ...pilot, xp: 6, campaignXpEarned: 9 },
     ]);
+    // Wounds, damage and a correction are only in the saved record.
+    expect(loadCampaign).toHaveBeenCalledWith(CAMPAIGN_ID);
+    loadCampaign.mockRestore();
   });
 
   it('keeps standing metadata the ledger cannot carry when it folds', async () => {

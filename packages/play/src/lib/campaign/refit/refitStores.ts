@@ -1,8 +1,12 @@
 /**
  * Parts a refit takes from the campaign's stores before it buys any, as MekHQ
- * does (e7adc2c6f Refit.java:1373-1405, `isFoundInTheWarehouse`). A stored part
- * counts only when its name says it fits (`IRefitPart.stock`), so a gyro or an
- * actuator of an unknown unit is not used.
+ * does (e7adc2c6f Refit.java:1373-1405, `isFoundInTheWarehouse`, and 1215-1236
+ * for ammunition). A stored part counts only when what is recorded of it says it
+ * fits (`IRefitPart.stock`): an actuator needs the weight of the unit it came
+ * off (MekActuator.java:130-133), ammunition is the same kind from any bin
+ * (AmmoStorage.java:201-204). A gyro, cockpit or frame records nothing that
+ * says it fits (MekGyro.java:149-152, MekCockpit.java:129-131,
+ * MekLocation.java:273-300), so it is not used.
  */
 import type {
   IPartsInventory,
@@ -11,8 +15,12 @@ import type {
 
 import type { IRefitPart } from './refitParts';
 
-import { partIdFor } from '../partIdentity';
-import { consumeRequiredParts, countParts } from '../partsInventory';
+import { BIN_PART, partIdFor } from '../partIdentity';
+import {
+  consumeRequiredParts,
+  countParts,
+  takeFromCounts,
+} from '../partsInventory';
 
 export interface IRefitSupply {
   /** What is left to buy; a part that stores hold in full is not in it. */
@@ -22,27 +30,51 @@ export interface IRefitSupply {
     readonly partId: string;
     readonly name: string;
     readonly quantity: number;
+    readonly unitTonnage?: number;
   }[];
 }
+
+/** The lots that fit a unit of this weight; all lots when none is asked for. */
+const fitting = (
+  inventory: IPartsInventory | undefined,
+  unitTonnage: number | undefined,
+): IPartsInventory =>
+  (inventory ?? []).filter(
+    (lot) => unitTonnage === undefined || lot.unitTonnage === unitTonnage,
+  );
 
 /** Split a refit's new parts into those in stores and those to buy. */
 export function refitSupply(
   parts: readonly IRefitPart[],
   inventory: IPartsInventory | undefined,
 ): IRefitSupply {
-  const left = new Map(countParts(inventory));
-  const taken = new Map<string, { name: string; quantity: number }>();
+  const pools = new Map<number | undefined, Map<string, number>>();
+  const taken = new Map<string, IRefitSupply['fromStores'][number]>();
   const toBuy = parts.flatMap((part) => {
     const { stock, value } = part;
     if (!stock) return [part];
+    const { name, unitTonnage } = stock;
     const id = partIdFor(stock.partId);
-    const held = left.get(id) ?? 0;
-    const used = Math.min(held, stock.quantity);
+    const left =
+      pools.get(unitTonnage) ??
+      new Map(countParts(fitting(inventory, unitTonnage)));
+    pools.set(unitTonnage, left);
+    // Only ammunition has another name that fills it: the bin that held it.
+    // `takeFromCounts` would also give an engine of no recorded rating.
+    let used = 0;
+    if (BIN_PART.test(id))
+      used = stock.quantity - takeFromCounts(left, id, stock.quantity, 'same');
+    else {
+      const held = left.get(id) ?? 0;
+      used = Math.min(held, stock.quantity);
+      left.set(id, held - used);
+    }
     if (used === 0) return [part];
-    left.set(id, held - used);
     taken.set(id, {
-      name: stock.name,
+      partId: id,
+      name,
       quantity: (taken.get(id)?.quantity ?? 0) + used,
+      ...(unitTonnage !== undefined && { unitTonnage }),
     });
     const quantity = stock.quantity - used;
     return quantity > 0
@@ -55,10 +87,7 @@ export function refitSupply(
         ]
       : [];
   });
-  return {
-    toBuy,
-    fromStores: Array.from(taken, ([partId, part]) => ({ partId, ...part })),
-  };
+  return { toBuy, fromStores: Array.from(taken.values()) };
 }
 
 /** Take the parts out of stores. `lots` is what a cancelled order puts back. */
@@ -69,19 +98,28 @@ export function takeFromStores(
   readonly inventory: IPartsInventory;
   readonly lots: readonly IPartsInventoryItem[];
 } {
-  const next = consumeRequiredParts(
-    inventory,
-    fromStores.map(({ partId, quantity }) => ({
-      partId,
-      quantity,
-      matched: false,
-    })),
-  );
-  const kept = new Map(next.map((lot) => [lot.inventoryId, lot.quantity]));
+  let next: IPartsInventory = inventory ?? [];
+  for (const { partId, quantity, unitTonnage } of fromStores) {
+    const fits = fitting(next, unitTonnage);
+    const kept = new Map(
+      consumeRequiredParts(
+        fits,
+        [{ partId, quantity, matched: false }],
+        'same',
+      ).map((lot) => [lot.inventoryId, lot.quantity]),
+    );
+    const eligible = new Set(fits.map((lot) => lot.inventoryId));
+    next = next.flatMap((lot) => {
+      if (!eligible.has(lot.inventoryId)) return [lot];
+      const left = kept.get(lot.inventoryId) ?? 0;
+      return left > 0 ? [{ ...lot, quantity: left }] : [];
+    });
+  }
+  const after = new Map(next.map((lot) => [lot.inventoryId, lot.quantity]));
   return {
     inventory: next,
     lots: (inventory ?? []).flatMap((lot) => {
-      const quantity = lot.quantity - (kept.get(lot.inventoryId) ?? 0);
+      const quantity = lot.quantity - (after.get(lot.inventoryId) ?? 0);
       return quantity > 0 ? [{ ...lot, quantity }] : [];
     }),
   };

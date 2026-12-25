@@ -13,7 +13,6 @@ import {
   IPilotAward,
   IPilotStats,
   AwardRarity,
-  AwardCategory,
   CriteriaType,
   AWARD_CATALOG,
   getRarityColor,
@@ -31,12 +30,8 @@ import { usePilotVaultAwards } from './usePilotVaultAwards';
 interface AwardProgressProps {
   /** Pilot ID to show progress for */
   pilotId: string;
-  /** Filter to specific category */
-  filterCategory?: AwardCategory;
   /** Maximum number of awards to show */
   maxItems?: number;
-  /** Whether to show only close-to-completion awards (>50%) */
-  nearCompletionOnly?: boolean;
   /** Additional CSS classes */
   className?: string;
 }
@@ -51,12 +46,7 @@ interface ProgressInfo {
 interface BuildProgressOptions {
   stats?: IPilotStats;
   earnedAwardIds: Set<string>;
-  filterCategory?: AwardCategory;
-  nearCompletionOnly?: boolean;
-  minPercentage?: number;
-  excludeComplete?: boolean;
   maxItems: number;
-  sortByRarity?: boolean;
 }
 
 // =============================================================================
@@ -90,14 +80,10 @@ function buildEarnedAwardIds(vaultAwards: readonly IPilotAward[]): Set<string> {
   return new Set(vaultAwards.map((pilotAward) => pilotAward.awardId));
 }
 
-function shouldSkipAward(
-  award: IAward,
-  { earnedAwardIds, filterCategory }: BuildProgressOptions,
-): boolean {
+function shouldSkipAward(award: IAward, earnedAwardIds: Set<string>): boolean {
   return (
     (earnedAwardIds.has(award.id) && !award.repeatable) ||
     Boolean(award.secret) ||
-    Boolean(filterCategory && award.category !== filterCategory) ||
     !DISPLAY_CRITERIA_TYPES.has(award.criteria.type)
   );
 }
@@ -117,30 +103,11 @@ function getAwardProgressInfo(
   return { award, current, required, percentage };
 }
 
-function isVisibleProgress(
-  progressInfo: ProgressInfo,
-  { nearCompletionOnly, minPercentage, excludeComplete }: BuildProgressOptions,
-): boolean {
-  if (nearCompletionOnly && progressInfo.percentage < 50) return false;
-  if (minPercentage !== undefined && progressInfo.percentage < minPercentage) {
-    return false;
-  }
-  if (excludeComplete && progressInfo.percentage >= 100) return false;
-  return true;
-}
-
-function compareProgressByCompletion(
-  first: ProgressInfo,
-  second: ProgressInfo,
-): number {
-  return second.percentage - first.percentage;
-}
-
 function compareProgressForFullList(
   first: ProgressInfo,
   second: ProgressInfo,
 ): number {
-  const completionDifference = compareProgressByCompletion(first, second);
+  const completionDifference = second.percentage - first.percentage;
   if (Math.abs(completionDifference) > 0.1) {
     return completionDifference;
   }
@@ -151,22 +118,21 @@ function compareProgressForFullList(
   );
 }
 
-function buildAwardProgressList(options: BuildProgressOptions): ProgressInfo[] {
-  const { stats, maxItems, sortByRarity } = options;
+function buildAwardProgressList({
+  stats,
+  earnedAwardIds,
+  maxItems,
+}: BuildProgressOptions): ProgressInfo[] {
   if (!stats) return [];
 
   const progressList = AWARD_CATALOG.flatMap((award) => {
-    if (shouldSkipAward(award, options)) return [];
+    if (shouldSkipAward(award, earnedAwardIds)) return [];
 
     const progressInfo = getAwardProgressInfo(award, stats);
-    if (!progressInfo || !isVisibleProgress(progressInfo, options)) return [];
-
-    return [progressInfo];
+    return progressInfo ? [progressInfo] : [];
   });
 
-  progressList.sort(
-    sortByRarity ? compareProgressForFullList : compareProgressByCompletion,
-  );
+  progressList.sort(compareProgressForFullList);
 
   return progressList.slice(0, maxItems);
 }
@@ -183,7 +149,7 @@ function ProgressItem({
   const { award, current, required, percentage } = progressInfo;
   const rarityColor = getRarityColor(award.rarity);
   const progressBarColor = getProgressBarColor(award.rarity);
-  const IconComponent = getAwardIcon(award.icon);
+  const IconComponent = getAwardIcon(award);
   const strokeWidth = getRarityStrokeWidth(award.rarity);
 
   return (
@@ -231,9 +197,7 @@ function ProgressItem({
 
 export function AwardProgress({
   pilotId,
-  filterCategory,
   maxItems = 5,
-  nearCompletionOnly = false,
   className = '',
 }: AwardProgressProps): React.ReactElement {
   const vaultAwards = usePilotVaultAwards(pilotId);
@@ -251,12 +215,9 @@ export function AwardProgress({
       buildAwardProgressList({
         stats,
         earnedAwardIds,
-        filterCategory,
-        nearCompletionOnly,
         maxItems,
-        sortByRarity: true,
       }),
-    [stats, earnedAwardIds, filterCategory, nearCompletionOnly, maxItems],
+    [stats, earnedAwardIds, maxItems],
   );
 
   // Empty state

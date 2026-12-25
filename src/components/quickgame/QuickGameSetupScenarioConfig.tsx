@@ -19,6 +19,10 @@ import {
   type IBattleSetupRule,
 } from '@/constants/scenario/battleSetupRules';
 import { expectedOpponentBV } from '@/lib/quick-game/quickGameOpponent';
+import {
+  QUICK_GAME_SCENARIOS,
+  quickGameScenario,
+} from '@/lib/quick-game/quickGameScenarios';
 import { useQuickGameSelector } from '@/stores/useQuickGameStore';
 import { BiomeType } from '@/types/scenario';
 import { plural } from '@/utils/formatting/plural';
@@ -36,12 +40,9 @@ const BIOME_OPTIONS = Object.values(BiomeType).map((b) => ({
 // Per `polish-wave-6.2-gaps` (gaps #4 + #6): scenario archetype + AI tier
 // selectors. Both default to the pre-6.2 implicit value so users that
 // skip the controls get unchanged behavior.
-const SCENARIO_TYPE_OPTIONS = [
-  { value: 'Annihilation', label: 'Annihilation' },
-  { value: 'CTF', label: 'Capture the Flag' },
-  { value: 'Defend', label: 'Defend' },
-  { value: 'Breakthrough', label: 'Breakthrough' },
-];
+const SCENARIO_TYPE_OPTIONS = Object.entries(QUICK_GAME_SCENARIOS).map(
+  ([value, { label }]) => ({ value, label }),
+);
 
 const AI_TIER_OPTIONS = [
   { value: 'Green', label: 'Green — gunnery 5 / piloting 6' },
@@ -154,8 +155,7 @@ function ScenarioTypeControl({
         options={SCENARIO_TYPE_OPTIONS}
       />
       <p className="text-text-theme-muted mt-1 text-xs">
-        Sets the terrain, turn limit and enemy strength. Every type is won by
-        destroying the enemy force.
+        {quickGameScenario(config).summary}
       </p>
     </div>
   );
@@ -366,10 +366,6 @@ export function ScenarioConfigStep(): React.ReactElement {
 
   const config = game?.scenarioConfig;
 
-  const handleGenerate = () => {
-    generateScenario();
-  };
-
   // Per `polish-wave-6.2-gaps` (gaps #4 + #6): scenario archetype + AI tier
   // selectors. Both default to the pre-6.2 implicit value so users that
   // skip the controls get unchanged behavior.
@@ -398,7 +394,7 @@ export function ScenarioConfigStep(): React.ReactElement {
         </Button>
         <Button
           variant="primary"
-          onClick={handleGenerate}
+          onClick={generateScenario}
           disabled={isLoading}
           data-testid="generate-scenario-btn"
         >

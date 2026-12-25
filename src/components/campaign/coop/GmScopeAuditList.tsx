@@ -16,6 +16,7 @@ import type {
   ICampaignEvent,
 } from '@/types/campaign/CampaignSync';
 
+import { formatAuditEventType } from '@/components/audit/auditEventFormatters';
 import { CampaignPanel } from '@/components/campaign/CampaignPanel';
 import { campaignScopeLabel } from '@/components/campaign/campaignScopeLabels';
 import { Badge } from '@/components/ui';
@@ -25,10 +26,9 @@ import { guestName } from './useCoopParticipants';
 export interface GmScopeAuditListProps {
   /** Events in receipt order; the newest is rendered first. */
   readonly events: readonly ICampaignEvent[];
-  /** Cap on rendered rows so a long campaign cannot flood the panel. */
-  readonly limit?: number;
 }
 
+/** Cap on rendered rows so a long campaign cannot flood the panel. */
 const DEFAULT_LIMIT = 25;
 
 /** Distinct hues make a misfiled event stand out at a glance. */
@@ -36,8 +36,8 @@ const SCOPE_VARIANTS: Partial<Record<CampaignEventScope, 'amber' | 'emerald'>> =
   { gm: 'amber', campaign: 'emerald' };
 
 /**
- * One audit row: sequence, event type, and the scope it was stamped
- * with at emission.
+ * One audit row: sequence, the event type in words, and the scope it was
+ * stamped with at emission.
  */
 function auditRow(
   event: ICampaignEvent,
@@ -53,7 +53,7 @@ function auditRow(
         {event.sequence}
       </span>
       <span className="text-text-theme-primary flex-1 truncate text-xs">
-        {event.type}
+        {formatAuditEventType(event.type)}
       </span>
       <Badge
         data-testid={`gm-scope-audit-scope-${event.sequence}`}
@@ -73,9 +73,9 @@ function auditRow(
 export function GmScopeAuditList(
   props: GmScopeAuditListProps,
 ): React.ReactElement | null {
-  const { events, limit = DEFAULT_LIMIT } = props;
+  const { events } = props;
   if (events.length === 0) return null;
-  const rows = [...events].reverse().slice(0, limit);
+  const rows = [...events].reverse().slice(0, DEFAULT_LIMIT);
   // Players named in the stream, in the order it first names them.
   const guestIds = Array.from(
     new Set(

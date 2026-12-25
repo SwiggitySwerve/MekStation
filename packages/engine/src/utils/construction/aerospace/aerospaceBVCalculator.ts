@@ -241,7 +241,6 @@ export function calculateAerospaceOffensiveBV(input: IAerospaceBVInput): {
     ? calculateAerospaceAmmoBVPools(
         firingInput.equipment,
         input.ammo,
-        true,
         input.equipment,
       )
     : undefined;
@@ -375,13 +374,3 @@ export function calculateAerospaceBV(
     offensive.ammoPools,
   );
 }
-
-// ============================================================================
-// Pilot Multiplier (thin wrapper around shared table)
-// ============================================================================
-
-/**
- * Resolve pilot gunnery/piloting into the shared 9×9 BV multiplier table.
- * Defaults to 4/5 (baseline) when skills are undefined.
- */
-export { getAerospacePilotMultiplier } from './aerospaceBVCalculations';

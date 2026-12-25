@@ -8,10 +8,13 @@ import path from 'node:path';
 const LOCAL_WORKERS = '--workers=2';
 /** Options that choose the tests themselves, or run none. */
 const CHOOSES =
-  /^(?:-g|--(?:grep|project|list|ui|last-failed|only-changed|test-list|help)(?:=.*)?)$/;
-/** Options whose value is the next argument, so that is not a spec. */
+  /^(?:-g|--(?:grep|project|list|ui|ui-host|ui-port|last-failed|only-changed|test-list|help)(?:=.*)?)$/;
+/**
+ * Options that read the next argument as their value, when it does not start
+ * with a dash, so that argument is not a spec.
+ */
 const TAKES_VALUE =
-  /^(?:-[cj]|--(?:config|workers|reporter|output|retries|timeout|repeat-each|max-failures|global-timeout|shard|trace))$/;
+  /^(?:-[cjGu]|--(?:config|workers|reporter|add-reporter|output|retries|timeout|repeat-each|max-failures|global-timeout|shard|trace|grep-invert|test-list-invert|last-failed-file|browser|tsconfig|run-agents|update-source-method|update-snapshots|debug|shuffle))$/;
 
 const { flows } = JSON.parse(
   readFileSync(

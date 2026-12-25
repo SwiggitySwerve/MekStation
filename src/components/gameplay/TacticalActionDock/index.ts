@@ -6,14 +6,12 @@
  */
 
 export { TacticalActionDock } from './TacticalActionDock';
+export { ChoiceField } from './TacticalActionDock.gmFields';
+export { GmValueEntry } from './TacticalActionDock.gmValueEntry';
 export type {
   IGmTacticalCommandPreviewRequest,
   IGmTacticalInterventionApprovalResult,
   IGmTacticalInterventionSurface,
 } from './TacticalActionDock.gmIntervention';
 
-export { buildCommandRegistry } from './useCommandRegistry';
-
 export { type ICommandPreviewInputs } from './useCommandPreview';
-
-export { buildWeaponAttackCommands } from './commands/weaponAttackCommands';

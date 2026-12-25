@@ -54,6 +54,13 @@ import {
   type IRewoundStores,
 } from './rewoundHistoryStores';
 
+jest.mock('@/lib/multiplayer/server/history/gmRewindPoints', () => {
+  const actual = jest.requireActual<
+    typeof import('@/lib/multiplayer/server/history/gmRewindPoints')
+  >('@/lib/multiplayer/server/history/gmRewindPoints');
+  return { ...actual, splitsAnOrder: jest.fn(actual.splitsAnOrder) };
+});
+
 jest.mock('@/services/persistence/SQLiteService', () => {
   const actual = jest.requireActual<
     typeof import('@/services/persistence/SQLiteService')
@@ -108,9 +115,9 @@ beforeAll(async () => {
   // Cut between the choice and phase change, at the opening, and before the cut;
   // then the opening cut played on and rewound again at a boundary.
   for (const [name, scenario] of [
-    ['folded', { stage: 'folded', targetRevision: 4 }],
+    ['folded', { stage: 'folded', targetRevision: 4, insideOrder: true }],
     ['continued', { stage: 'continued', targetRevision: 2 }],
-    ['committed', { stage: 'committed', targetRevision: 4 }],
+    ['committed', { stage: 'committed', targetRevision: 4, insideOrder: true }],
     ['twiceFolded', { stage: 'continued', targetRevision: 2, again: 'folded' }],
     [
       'twiceContinued',

@@ -94,24 +94,10 @@ export class ContactService {
       };
     }
 
-    // Derive public key prefix from friend code
-    let publicKeyPrefix: string;
-    try {
-      const decoded = decodeFriendCode(friendCode);
-      // Store the decoded prefix as hex for now
-      // In a real P2P scenario, we'd fetch the full public key via discovery
-      publicKeyPrefix = Array.from(decoded)
-        .map((b) => b.toString(16).padStart(2, '0'))
-        .join('');
-    } catch (_err) {
-      return {
-        success: false,
-        error: {
-          message: 'Failed to decode friend code',
-          errorCode: 'INVALID_CODE' as const,
-        },
-      };
-    }
+    // The friend code holds a public key prefix, stored as hex. A full public key would have to come from the peer.
+    const publicKeyPrefix = Buffer.from(decodeFriendCode(friendCode)).toString(
+      'hex',
+    );
 
     // Create the contact
     // Note: displayName defaults to friend code until we get actual info from peer
@@ -147,29 +133,6 @@ export class ContactService {
   };
 
   /**
-   * Get contact by friend code
-   */
-  readonly getContactByFriendCode = async (
-    friendCode: string,
-  ): Promise<IContact | null> => {
-    return this.repository.getByFriendCode(friendCode.toUpperCase());
-  };
-
-  /**
-   * Search contacts by name or friend code
-   */
-  readonly searchContacts = async (query: string): Promise<IContact[]> => {
-    return this.repository.search(query);
-  };
-
-  /**
-   * Get trusted contacts only
-   */
-  readonly getTrustedContacts = async (): Promise<IContact[]> => {
-    return this.repository.getTrusted();
-  };
-
-  /**
    * Update contact nickname
    */
   readonly setNickname = async (
@@ -200,80 +163,10 @@ export class ContactService {
   };
 
   /**
-   * Update last seen timestamp
-   */
-  readonly updateLastSeen = async (id: string): Promise<boolean> => {
-    return this.repository.updateLastSeen(id, new Date().toISOString());
-  };
-
-  /**
-   * Update contact info from peer handshake
-   */
-  readonly updateFromPeer = async (
-    friendCode: string,
-    displayName: string,
-    publicKey: string,
-    avatar: string | null,
-  ): Promise<boolean> => {
-    const contact = await this.repository.getByFriendCode(friendCode);
-    if (!contact) return false;
-
-    // Update display info and public key from peer
-    const updated = await this.repository.updateFromIdentity(
-      contact.id,
-      displayName,
-      avatar,
-    );
-
-    // If we have a full public key, update it too
-    if (updated && publicKey && publicKey.length > contact.publicKey.length) {
-      // Need to update public key directly - add a method to repository
-      const { getSQLiteService } = await import('@/services/persistence');
-      const db = getSQLiteService().getDatabase();
-      db.prepare('UPDATE vault_contacts SET public_key = ? WHERE id = ?').run(
-        publicKey,
-        contact.id,
-      );
-    }
-
-    return updated;
-  };
-
-  /**
    * Remove a contact
    */
   readonly removeContact = async (id: string): Promise<boolean> => {
     return this.repository.delete(id);
-  };
-
-  /**
-   * Remove a contact by friend code
-   */
-  readonly removeContactByFriendCode = async (
-    friendCode: string,
-  ): Promise<boolean> => {
-    return this.repository.deleteByFriendCode(friendCode.toUpperCase());
-  };
-
-  /**
-   * Check if a friend code is already a contact
-   */
-  readonly isContact = async (friendCode: string): Promise<boolean> => {
-    return this.repository.exists(friendCode.toUpperCase());
-  };
-
-  /**
-   * Get contact count
-   */
-  readonly getContactCount = async (): Promise<number> => {
-    return this.repository.count();
-  };
-
-  /**
-   * Get display name for a contact (nickname > displayName > friend code)
-   */
-  readonly getDisplayName = (contact: IContact): string => {
-    return contact.nickname || contact.displayName || contact.friendCode;
   };
 }
 

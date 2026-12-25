@@ -4,8 +4,8 @@
  * if the match is quarantined or the meta is unknown, it returns null
  * and the handler closes with `MATCH_QUARANTINED` or `UNKNOWN_MATCH`.
  *
- * Wave 1 keeps the registry process-local. Production (multi-replica
- * server) needs sticky routing or a shared registry — out of scope here.
+ * The registry is process-local: a multi-replica server would need sticky
+ * routing or a shared registry.
  */
 
 import type { IMatchStore } from '@/lib/multiplayer/server/IMatchStore';
@@ -22,6 +22,7 @@ import type {
 } from './MatchRecovery';
 
 import { getDefaultMatchStore } from './getDefaultMatchStore';
+import { picksUnitsInLobby } from './lobby/sealedPicks';
 import { repairHostedEncounterCompletions } from './matchCompletion';
 import { recoverActiveMatches } from './MatchRecovery';
 import { buildMatchHostBootstrapFromMeta } from './matchUnitBootstrap';
@@ -41,21 +42,8 @@ function matchAuthorityScope(matchId: string): {
   return { authorityType: 'match', authorityId: matchId };
 }
 
-// =============================================================================
-// Unit-bootstrap creation lives in `matchUnitBootstrap`; the registry
-// only owns host lookup and lifecycle.
-// =============================================================================
-
-// =============================================================================
-// Registry
-// =============================================================================
-
 export interface IRegistryDeps {
-  /**
-   * Match store the registry hands to every host. Defaults to the
-   * module-level singleton `InMemoryMatchStore` so Wave 1 wiring is one
-   * line.
-   */
+  /** Match store the registry hands to every host. Defaults to `getDefaultMatchStore()`. */
   store?: IMatchStore;
 }
 
@@ -93,27 +81,6 @@ export class MatchHostRegistry {
   };
 
   /**
-   * WHAT: match ids recorded on the owned quarantine ledger at recovery.
-   * WHY: 19.x can show posture from this list; this layer does not render.
-   */
-  quarantinedMatchIds = (): readonly string[] => {
-    return Object.freeze(
-      this.blocked
-        .filter((entry) => this.isQuarantined(entry.matchId))
-        .map((entry) => entry.matchId),
-    );
-  };
-
-  /**
-   * WHAT: typed blocked verdicts from the last recovery sweep.
-   * WHY: the previous caller discarded `result.blocked`; the list must
-   * stay visible after boot.
-   */
-  blockedMatches = (): readonly IMatchRecoveryBlock[] => {
-    return this.blocked;
-  };
-
-  /**
    * Get or create a host for `matchId`. Returns null if the match is
    * quarantined (recovery refused its authority) or if the match meta
    * doesn't exist in the store — the caller MUST create the meta via
@@ -122,7 +89,7 @@ export class MatchHostRegistry {
    * The registry boots the host from durable unit metadata rather than
    * inventing placeholder units at socket-connection time.
    *
-   * Per `add-authoritative-roll-arbitration` (Wave 3a): an optional
+   * An optional
    * `diceSeed` lets the WebSocket upgrade handler propagate the
    * `?seed=N` debug query param. When set, the host's dice roller is
    * `SeededDiceRoller` (deterministic) instead of `CryptoDiceRoller`
@@ -191,7 +158,10 @@ export class MatchHostRegistry {
         diceSeed: options.diceSeed,
       });
       if (generation !== this.generation) return null;
-      host = ServerMatchHost.create(matchId, this.store, bootstrap);
+      host = ServerMatchHost.create(matchId, this.store, {
+        ...bootstrap,
+        opensAtLaunch: picksUnitsInLobby(meta),
+      });
       // A host whose opening events were refused has closed itself and
       // must never be registered or handed to a socket.
       await host.whenOpeningSaved();
@@ -277,6 +247,12 @@ export class MatchHostRegistry {
   repairHostedEncounters = (): ReturnType<
     typeof repairHostedEncounterCompletions
   > => repairHostedEncounterCompletions(this.store);
+
+  /** Writes the replays of finished matches the library does not have yet. */
+  retryUnsavedReplays = async (): Promise<void> => {
+    const { retryUnsavedReplays } = await import('./publishMatchReplay');
+    await retryUnsavedReplays(this.store);
+  };
 
   /** Number of currently-tracked hosts (open or otherwise). */
   size = (): number => {
@@ -418,6 +394,8 @@ export async function bootstrapMultiplayerServer(
   );
   // After recovery: it closes ended active matches; this finishes closed ones.
   await getMatchHostRegistry().repairHostedEncounters();
+  // After both: an ended match is closed and its encounter link settled.
+  await getMatchHostRegistry().retryUnsavedReplays();
   if (result.recovered > 0 || result.failed > 0) {
     logger.info(
       `[mp-boot] recovered ${result.recovered} active match(es)` +

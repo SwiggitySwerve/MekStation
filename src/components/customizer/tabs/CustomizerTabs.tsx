@@ -18,11 +18,7 @@ import { ValidationCountsByTab } from '@/utils/validation/validationNavigation';
 
 import workbenchStyles from '../CustomizerWorkbench.module.css';
 import { DismissUnitLoadConfirmation } from '../shared/useUnitLoadFeedback';
-import {
-  DirtyTabMarker,
-  ErrorTabMarker,
-  SectionValidationBadge,
-} from './CustomizerTabBadges';
+import { SectionValidationBadge } from './CustomizerTabBadges';
 import { customizerPanelId, customizerTabId } from './customizerTabPanel';
 import {
   hasKeyboardFocus,
@@ -58,24 +54,6 @@ interface CustomizerTabsProps {
    * keyboard-focusing a tab with a badge lists them ("1 warning: Runs Hot").
    */
   issueTitles?: TabIssueTitlesByTab;
-  /**
-   * Set of tab ids that have unsaved field changes.
-   * When a tab id is present here the label shows a yellow dirty marker (●).
-   * Satisfies Spec § Requirement: Tab Dirty Tracking.
-   */
-  dirtyTabs?: Set<string>;
-  /**
-   * Map of tab ids whose fields currently fail validation to the rule code of
-   * the failing constraint (e.g. `VAL-VEHICLE-ARMOR-MAX`).  When a tab id is
-   * present the label shows a red error dot (●) whose ARIA label is the rule
-   * code.  For backwards compatibility a plain Set is still accepted; when a
-   * Set is supplied the ARIA label falls back to the generic string
-   * "Validation error".
-   *
-   * Satisfies Spec § Requirement: Validation Error Markers — "an ARIA label
-   * naming the failing rule (`VAL-VEHICLE-ARMOR-MAX`)".
-   */
-  errorTabs?: Map<string, string> | Set<string>;
 }
 
 /**
@@ -109,8 +87,6 @@ export function CustomizerTabs({
   spread = false,
   validationCounts,
   issueTitles,
-  dirtyTabs,
-  errorTabs,
 }: CustomizerTabsProps): React.ReactElement {
   const handleKeyDown = useTabKeyboardNavigation(tabs, activeTab, onTabChange);
   const scrollContainerRef = useRef<HTMLDivElement>(null);
@@ -385,10 +361,6 @@ export function CustomizerTabs({
                     className={workbenchStyles.sectionSelected}
                   />
                 )}
-                {dirtyTabs?.has(tab.id) && <DirtyTabMarker />}
-                {errorTabs?.has(tab.id) && (
-                  <ErrorTabMarker errorTabs={errorTabs} tabId={tab.id} />
-                )}
                 {validationCounts && (
                   <SectionValidationBadge
                     tabId={tab.id}
@@ -424,28 +396,4 @@ export function CustomizerTabs({
       )}
     </div>
   );
-}
-
-/**
- * Hook for managing customizer tab state
- */
-export function useCustomizerTabs(
-  initialTab: string = 'overview',
-  tabs: CustomizerTabConfig[] = DEFAULT_CUSTOMIZER_TABS,
-): {
-  tabs: CustomizerTabConfig[];
-  activeTab: string;
-  currentTab: CustomizerTabConfig;
-  setActiveTab: (tabId: string) => void;
-} {
-  const [activeTab, setActiveTab] = useState(initialTab);
-
-  const currentTab = tabs.find((t) => t.id === activeTab) || tabs[0];
-
-  return {
-    tabs,
-    activeTab,
-    currentTab,
-    setActiveTab,
-  };
 }

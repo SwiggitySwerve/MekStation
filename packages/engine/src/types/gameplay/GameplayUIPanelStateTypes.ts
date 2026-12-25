@@ -20,35 +20,6 @@ import type { VehicleArmorLocation } from './VehicleCombatInterfaces';
 import { DEFAULT_LAYOUT_CONFIG } from './GameplayUIMapTokenTypes';
 import { GamePhase, type GameSide } from './GameSessionInterfaces';
 
-export interface IMovementPreview {
-  /** Unit being moved */
-  readonly unitId: string;
-  /** Starting position */
-  readonly from: IHexCoordinate;
-  /** Target position */
-  readonly to: IHexCoordinate;
-  /** Path of hexes traversed */
-  readonly path: readonly IHexCoordinate[];
-  /** Proposed facing */
-  readonly facing: Facing;
-  /** Movement type */
-  readonly movementType: MovementType;
-  /** MP cost */
-  readonly mpCost: number;
-  /** MP available */
-  readonly mpAvailable: number;
-  /** Heat that will be generated */
-  readonly heatGenerated: number;
-  /** Target movement modifier (TMM) */
-  readonly tmm: number;
-  /** To-hit penalty from movement */
-  readonly toHitPenalty: number;
-  /** Is this movement valid? */
-  readonly isValid: boolean;
-  /** Validation error message if invalid */
-  readonly errorMessage?: string;
-}
-
 /**
  * Hex highlight for movement range display.
  */
@@ -187,10 +158,6 @@ export interface IMovementRangeHex {
   readonly movementType: MovementType;
 }
 
-// =============================================================================
-// Attack Preview Types
-// =============================================================================
-
 /**
  * Preview data for a potential attack.
  */
@@ -245,34 +212,6 @@ export interface IWeaponAttackPreview {
   readonly unavailableReason?: string;
 }
 
-// =============================================================================
-// Record Sheet Display Types
-// =============================================================================
-
-/**
- * Location status for record sheet display.
- */
-export interface ILocationStatus {
-  /** Location name */
-  readonly location: string;
-  /** Display name */
-  readonly displayName: string;
-  /** Current armor */
-  readonly armor: number;
-  /** Maximum armor */
-  readonly maxArmor: number;
-  /** Current structure */
-  readonly structure: number;
-  /** Maximum structure */
-  readonly maxStructure: number;
-  /** Is location destroyed? */
-  readonly destroyed: boolean;
-  /** Rear armor (for torsos) */
-  readonly rearArmor?: number;
-  /** Maximum rear armor */
-  readonly maxRearArmor?: number;
-}
-
 /**
  * Weapon status for record sheet display.
  */
@@ -320,8 +259,7 @@ export interface IWeaponStatus {
    */
   readonly ammoMax?: number;
   /**
-   * Per `add-interactive-combat-core-ui` § 7.3: weapons may be jammed
-   * (UAC / RAC jam, or future weapon-specific jam mechanics). Jammed
+   * Weapons may be jammed (UAC / RAC jam). Jammed
    * weapons render disabled with a "JAMMED" badge and never resolve
    * hits this turn. Separate from `destroyed` so a later clear-jam
    * action can transition back.
@@ -355,8 +293,8 @@ export interface IWeaponStatus {
 }
 
 /**
- * Per `add-interactive-combat-core-ui` § 8: compact Special Pilot
- * Ability projection used by the action panel. Full-fat `ISPADesignation`
+ * Compact Special Pilot Ability projection used by the action panel.
+ * Full-fat `ISPADesignation`
  * metadata lives on the pilot record; this shape is the minimum the UI
  * needs to list the ability and surface a description tooltip. Projection
  * happens in the gameplay store so render code stays dumb.
@@ -369,10 +307,6 @@ export interface IPilotSpaSummary {
   /** Short human description rendered as a hover tooltip. */
   readonly description: string;
 }
-
-// =============================================================================
-// Event Log Types
-// =============================================================================
 
 /**
  * Filter options for event log.
@@ -418,10 +352,6 @@ export interface IFormattedEvent {
   /** Timestamp */
   readonly timestamp: string;
 }
-
-// =============================================================================
-// Phase Controls Types
-// =============================================================================
 
 /**
  * Action available in the current phase.
@@ -516,34 +446,6 @@ export function getPhaseActions(
     }
   }
 }
-
-// =============================================================================
-// Replay Types
-// =============================================================================
-
-/**
- * Replay mode state.
- */
-export interface IReplayState {
-  /** Is replay mode active? */
-  readonly active: boolean;
-  /** Is replay playing? */
-  readonly playing: boolean;
-  /** Playback speed multiplier */
-  readonly speed: number;
-  /** Current event index */
-  readonly currentEventIndex: number;
-  /** Total events */
-  readonly totalEvents: number;
-  /** Current turn being displayed */
-  readonly displayTurn: number;
-  /** Current phase being displayed */
-  readonly displayPhase: GamePhase;
-}
-
-// =============================================================================
-// Gameplay Store Types
-// =============================================================================
 
 /**
  * UI state for the gameplay view.

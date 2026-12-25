@@ -38,8 +38,7 @@ describe('Pinned undamaged ProtoMech running movement', () => {
 
   // The default walk is the motive's minimum (biped 1, quad 2, glider 3): MML's new unit
   // starts at walk 1 (PMMainUI.java:140-147) and a motive change raises walk to the
-  // minimum (MovementView.java:289). Run is ceil(1.5 x walk). The old expectations (walk
-  // 4, or 3 for an ultraheavy) came from a weight-class table MML does not have.
+  // minimum (MovementView.java:289). Run is ceil(1.5 x walk).
   it.each([
     [2, ProtoChassis.BIPED, 1, 2],
     [2, ProtoChassis.QUAD, 2, 3],

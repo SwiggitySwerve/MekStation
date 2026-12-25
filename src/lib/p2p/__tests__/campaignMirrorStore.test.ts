@@ -192,18 +192,6 @@ describe('useCampaignMirrorStore — host broadcast advances the mirror', () => 
     expect(useCampaignMirrorStore.getState().campaign?.day).toBe(1);
   });
 
-  it('applyEvents converges from an interleaved batch', () => {
-    const store = useCampaignMirrorStore.getState();
-    store.beginMirror(
-      { hostPeerId: HOST_PEER, guestPeerId: GUEST_PEER },
-      GUEST_PEER,
-    );
-    store.applySnapshot(snapshotEvent(-1, 0));
-    // Deliberately out of order — applyEvents sorts ascending.
-    store.applyEvents([dayEvent(2, 3), dayEvent(0, 1), dayEvent(1, 2)]);
-    expect(useCampaignMirrorStore.getState().campaign?.day).toBe(3);
-  });
-
   it('pause freezes the session (host disconnect)', () => {
     const store = useCampaignMirrorStore.getState();
     store.beginMirror(

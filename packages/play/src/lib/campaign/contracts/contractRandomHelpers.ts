@@ -11,11 +11,9 @@
 
 import { itemAt } from '@/utils/indexed';
 
-/**
- * Random number generator function type.
- * Returns a number in [0, 1) like Math.random().
- */
-export type RandomFn = () => number;
+import type { RandomFn } from '../utils/campaignRng';
+
+export type { RandomFn };
 
 /**
  * Default random function using Math.random().

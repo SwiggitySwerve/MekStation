@@ -1,8 +1,7 @@
 /**
  * Tactical Command type contract — UI adapter layer over engine actions.
  *
- * Wave 7.2 PR-D introduces the action menu system. A `ITacticalCommand`
- * is a single, dispatchable unit of UI intent that:
+ * An `ITacticalCommand` is a single, dispatchable unit of UI intent that:
  *
  *   1. Names a category (movement, facing, weapon attack, physical
  *      attack, heat/end, utility, GM/referee). The action dock groups
@@ -27,7 +26,7 @@
  * Menus Mirror Command Registry" requirement, no parallel dispatch
  * paths exist.
  *
- * Three-unit-reference decoupling rule (Wave 7.0 gate 4):
+ * Three-unit-reference decoupling rule:
  *   - `activeUnit`     — whose turn it is → drives command availability
  *   - `selectedUnit`   — map highlight cursor (NOT a command driver)
  *   - `inspectedUnit`  — right-tray record sheet (NOT a command driver)
@@ -37,10 +36,11 @@
  * bind to `activeUnit` only.
  */
 
+import type { CriticalSlotManifest } from '@/utils/gameplay/criticalHitResolution';
 import type {
   IPhysicalAttackOption,
   PhysicalAttackInvalidReason,
-  PhysicalAttackLimb,
+  PhysicalOrderLimb,
   PhysicalAttackType,
 } from '@/utils/gameplay/physicalAttacks/types';
 
@@ -112,7 +112,7 @@ export interface IEquipmentOrder {
 /**
  * Selection context passed into command availability/preview/commit.
  *
- * This is intentionally a NARROW projection of `ITacticalShellState`
+ * This is intentionally a NARROW projection of the selection
  * plus engine-derived facts the registry needs. The command adapter
  * functions do NOT pull from the store directly — that would defeat
  * unit-testability and make availability predicates non-pure.
@@ -139,8 +139,7 @@ export interface ITacticalCommandContext {
   readonly movementComposerActive?: boolean;
   /**
    * True while the Attack Intent Composer is the active weapon-attack
-   * surface (tactical-attack-intent 'Single Attack Authority',
-   * `attack-phase-intent-composer` design D9). Weapon builders drop the fire/clear verbs from the dock (the
+   * surface. Weapon builders drop the fire/clear verbs from the dock (the
    * composer's Volley Resolver is their only home) and the declare
    * command routes into composer state (target focus) instead of the
    * legacy attack plan.
@@ -232,6 +231,8 @@ export interface ITacticalCommandContext {
   readonly activeUnitLockState?: LockState;
   /** Current heat on the active unit, used for heat-reduced movement MP gates. */
   readonly activeUnitHeat?: number;
+  /** MP used before a fall the active unit is moving on from. */
+  readonly activeUnitMpSpentBeforeFall?: number;
   /** True when the active unit already has a movement preview/plan queued. */
   readonly activeUnitHasPlannedMovement?: boolean;
   /**
@@ -246,9 +247,8 @@ export interface ITacticalCommandContext {
   /**
    * Vibro-claw count on the active BA squad (0 when the squad mounts none
    * or the active unit is not a BA squad). Equipment-reality gate for the
-   * vibro-claw physical command — the spec's "UI MUST hide the vibroclaw
-   * action button when the squad's vibroClaws === 0" clause
-   * (battle-armor-combat, per `wire-vibroclaw-attack-dispatch`).
+   * vibro-claw physical command: the UI MUST hide the vibroclaw action
+   * button when the squad's vibroClaws === 0.
    */
   readonly activeUnitVibroClawCount?: number;
   /** Runtime conversion mode for LAM / QuadVee style movement controls. */
@@ -257,6 +257,12 @@ export interface ITacticalCommandContext {
   readonly activeUnitVehicleMotionType?: GroundMotionType;
   /** Represented VTOL/WiGE vehicle altitude, where 0 means landed/hovering. */
   readonly activeUnitVehicleAltitude?: number;
+  /** A squad or platoon that may land: 0 landed, 1 flying. */
+  readonly activeUnitInfantryAltitude?: number;
+  /** MP its altitude orders and a change of mode have cost this turn. */
+  readonly activeUnitAltitudeMpSpent?: number;
+  /** Too many units stand on the ground of the hex it is above. */
+  readonly activeUnitLandingHexFull?: boolean;
   /** True when the active ProtoMek combat state is a represented Glider chassis. */
   readonly activeUnitProtoGlider?: boolean;
   /** Represented ProtoMek Glider altitude, where 0 means grounded. */
@@ -267,14 +273,12 @@ export interface ITacticalCommandContext {
   readonly activeUnitTerrain?: string;
   /** Active unit elevation at its current hex, when represented by the map. */
   readonly activeUnitElevation?: number;
-  /** Runtime mounted state for represented conventional infantry controls. */
-  readonly activeUnitInfantryMounted?: boolean;
-  /** Runtime or imported mount height for represented conventional infantry. */
-  readonly activeUnitInfantryMountHeight?: number;
   /** Source-backed reason the active unit cannot complete a stand-up attempt. */
   readonly activeUnitStandUpImpossibleReason?: string;
   /** Active unit component damage used by posture commands with damage-scaled costs. */
   readonly activeUnitComponentDamage?: IComponentDamageState;
+  /** The active unit's critical slots, for what a QuadVee pays to convert. */
+  readonly activeUnitCriticalSlots?: CriticalSlotManifest;
   /** Active unit gyro type used by damage-sensitive runtime movement gates. */
   readonly activeUnitGyroType?: string;
   /** Active unit destroyed locations used by posture commands with limb gates. */
@@ -362,7 +366,7 @@ export interface IPhysicalAttackCommandPreview {
   readonly targetUnitId: string;
   readonly attackType: PhysicalAttackType;
   /** Selected limb for punch/kick rows and limb-specific restrictions. */
-  readonly limb?: PhysicalAttackLimb | null;
+  readonly limb?: PhysicalOrderLimb | null;
   /** True when the physical-attack projection says this row can commit. */
   readonly attackable: boolean;
   readonly toHit: number | null;
@@ -388,8 +392,7 @@ export type ICommandPreview =
 /**
  * Side-effect contract returned by `command.commit(state)`. Command
  * surfaces dispatch the underlying `actionId` through the existing
- * `onAction(actionId, payload?)` channel; the `engineMutation` is
- * reserved for the future direct-dispatch refactor.
+ * `onAction(actionId, payload?)` channel.
  */
 export interface ICommandCommitResult {
   /** Action id forwarded to `onAction` for the existing engine plumbing. */

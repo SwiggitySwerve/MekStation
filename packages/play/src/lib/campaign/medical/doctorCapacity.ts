@@ -47,11 +47,15 @@ export function workingDoctors(
   );
 }
 
-/** The doctor of every patient who has one today, by patient id. */
+/**
+ * The doctor of every patient who has one today, by patient id. `beds` is the
+ * most patients they can treat together, where theatres limit them.
+ */
 export function assignDoctors(
   entries: readonly ICampaignRosterEntry[],
   pilots: Pilots,
   options: ICampaignOptions,
+  beds = Infinity,
 ): ReadonlyMap<string, ICampaignRosterEntry> {
   const doctors = workingDoctors(entries)
     .map((entry) => ({
@@ -68,13 +72,15 @@ export function assignDoctors(
     const chosen = doctors.find(
       ({ entry }) => entry.pilotId === patient.assignedDoctorId,
     );
+    if (assigned.size >= beds) break;
     if (!chosen || chosen.patients >= chosen.beds) continue;
     chosen.patients += 1;
     assigned.set(patient.pilotId, chosen.entry);
   }
   for (const patient of patients) {
+    if (assigned.size >= beds) break;
     if (assigned.has(patient.pilotId)) continue;
-    const free = doctors.filter(({ patients: count, beds }) => count < beds);
+    const free = doctors.filter((doctor) => doctor.patients < doctor.beds);
     if (free.length === 0) break;
     // The sort above is by skill, so the better of two equally busy wins.
     const doctor = free.reduce((best, one) =>

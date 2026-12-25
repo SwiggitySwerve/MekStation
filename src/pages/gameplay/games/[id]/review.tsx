@@ -78,10 +78,10 @@ export interface PostBattleReviewScreenProps {
    * Per `wire-encounter-to-campaign-round-trip` Wave 5 §11.2: error
    * message recorded by the post-battle processor on its last try to
    * apply this outcome. When set, the screen renders an inline error
-   * panel + a "Retry" CTA.
+   * panel + a "Try Again" button.
    */
   readonly applyError?: string | null;
-  /** Click handler for the "Retry" CTA (Wave 5 §11.3). */
+  /** Click handler for the "Try Again" button (Wave 5 §11.3). */
   readonly onRetry?: () => void;
   /** True while the retry action is in flight. */
   readonly isRetrying?: boolean;
@@ -162,7 +162,7 @@ export function PostBattleReviewScreen({
                   disabled={isRetrying}
                   data-testid="retry-application-cta"
                 >
-                  {isRetrying ? 'Retrying…' : 'Retry'}
+                  {isRetrying ? 'Trying Again…' : 'Try Again'}
                 </Button>
               )
             }
@@ -346,7 +346,9 @@ export default function PostBattleReviewPage(): React.ReactElement {
         setRetryFailureMessage(error);
         return;
       }
-      state.updateCampaign(result.campaign);
+      // The roster change has already updated the forces; keep those.
+      const { forces: _before, ...settled } = result.campaign;
+      state.updateCampaign(settled);
       announceAwardGrants(result.events);
       emitBattleActivityEntries(
         state.appendActivityLogEntry,

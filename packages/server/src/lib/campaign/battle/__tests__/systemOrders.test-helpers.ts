@@ -29,6 +29,7 @@ const DEMOLISHER = 'vehicles/Demolisher Heavy Tank (Defensive)';
 const HANSE = 'vehicles/Hanse MBT';
 const MANTICORE = 'vehicles/Manticore Heavy Tank';
 const ATLAS = 'battlemechs/2-star-league/standard/Atlas AS7-D';
+const HARPAGOS = 'battlemechs/6-dark-age/experimental/Harpagos Unknown';
 const COLOSSUS = 'battlemechs/4-clan-invasion/standard/Colossus CLS-5S';
 
 export function battleOf(
@@ -133,9 +134,28 @@ export const blindTankBattle = (): ICampaignBattle => {
 export const boosterBattle = (): ICampaignBattle =>
   holdUntil(battleOf(HANSE, ATLAS), GamePhase.Movement, playerId);
 
+/** A QuadVee on its legs, about to move. */
+export const quadVeeBattle = (): ICampaignBattle =>
+  holdUntil(battleOf(HARPAGOS, ATLAS), GamePhase.Movement, playerId);
+
 /** A 'Mech with five ammunition bins, about to move. */
 export const ammunitionBattle = (): ICampaignBattle =>
   holdUntil(battleOf(ATLAS, ARCHER), GamePhase.Movement, playerId);
+
+/** Flying battle armor, or a VTOL, about to move. */
+export const flyingSquadBattle = (): ICampaignBattle =>
+  holdUntil(
+    battleOf('battlearmor/Sylph Battle Armor (Sqd4)', ATLAS),
+    GamePhase.Movement,
+    playerId,
+  );
+
+export const vtolBattle = (): ICampaignBattle =>
+  holdUntil(
+    battleOf('vehicles/Cobra VTOL Transport (Fusion)', ATLAS),
+    GamePhase.Movement,
+    playerId,
+  );
 
 /** The same 'Mech, about to shoot. */
 export const shootingAmmunitionBattle = (): ICampaignBattle =>
@@ -148,7 +168,7 @@ const jammed = ({ session }: ICampaignBattle): boolean =>
 export const jammedTankBattle = (): Promise<ICampaignBattle> =>
   findBattle({
     needs: 'a jammed turret on a tank that can still shoot',
-    firstSeed: 43,
+    firstSeed: 53,
     seeds: 400,
     play: (seed) => {
       let battle = battleOf(DEMOLISHER, ATLAS, seed);
@@ -171,7 +191,7 @@ export const jammedGunBattle = async (): Promise<
 > => {
   const found = await findBattle({
     needs: 'a jammed gun on a tank that can still shoot',
-    firstSeed: 1,
+    firstSeed: 20,
     seeds: 400,
     play: (seed) => {
       let battle = battleOf(MANTICORE, ATLAS, seed);

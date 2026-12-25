@@ -13,15 +13,12 @@
  *
  * These are PURE functions of an `ICampaign` — no store subscription, no
  * mutation. Bay pages call them against `getCampaign()`.
- *
- * @module stores/campaign/campaignBaySelectors
  */
 
 import type { IInventoryCampaignExtensions } from '@/lib/campaign/processors/inventoryProjectionProcessor';
 import type { ICampaign } from '@/types/campaign/Campaign';
 import type {
   ICampaignInventory,
-  IInventorySummary,
   IMedicalBayItem,
   IRepairBayItem,
   ISalvageBayItem,
@@ -31,33 +28,13 @@ import type { ICampaignRosterEntry } from '@/types/campaign/CampaignRosterEntry'
 import {
   projectCampaignInventory,
   projectRepairBay,
-  summarizeRepairBay,
 } from '@/lib/campaign/inventory/projectCampaignInventory';
 import { isActiveRepairTicket } from '@/lib/campaign/repair/repairTicketLifecycle';
-
-// =============================================================================
-// Empty Projection Constants
-// =============================================================================
-
-/**
- * The zeroed summary returned when a campaign has no inventory. Frozen so
- * every battle-free campaign shares one stable reference (selector-safe).
- */
-const EMPTY_SUMMARY: IInventorySummary = Object.freeze({
-  repairTicketCount: 0,
-  totalRepairHours: 0,
-  salvageValueTotal: 0,
-  pilotsInMedical: 0,
-});
 
 /** Frozen empty bay array — shared so selectors return a stable reference. */
 const EMPTY_REPAIR_BAY: readonly IRepairBayItem[] = Object.freeze([]);
 const EMPTY_SALVAGE_BAY: readonly ISalvageBayItem[] = Object.freeze([]);
 const EMPTY_MEDICAL_BAY: readonly IMedicalBayItem[] = Object.freeze([]);
-
-// =============================================================================
-// Inventory Access
-// =============================================================================
 
 /**
  * Read the frozen `ICampaignInventory` off a campaign, or `null` when the
@@ -87,10 +64,6 @@ function projectInventoryForDisplay(
     )
   );
 }
-
-// =============================================================================
-// Bay Selectors
-// =============================================================================
 
 /**
  * Project the repair-bay line items. Returns an empty array for a
@@ -137,43 +110,6 @@ export function selectMedicalBay(
     projectInventoryForDisplay(campaign, rosterPilots)?.medicalBay ??
     EMPTY_MEDICAL_BAY
   );
-}
-
-/**
- * Project the roll-up inventory summary. Returns a zeroed summary for a
- * battle-free campaign.
- */
-export function selectInventorySummary(
-  campaign: ICampaign | null,
-  rosterPilots: readonly ICampaignRosterEntry[] = [],
-): IInventorySummary {
-  const inventory = projectInventoryForDisplay(campaign, rosterPilots);
-  if (!inventory) return EMPTY_SUMMARY;
-  const repairBay = selectRepairBay(campaign);
-  return {
-    ...inventory.summary,
-    ...summarizeRepairBay(repairBay),
-  };
-}
-
-// =============================================================================
-// Derived Bay Helpers
-// =============================================================================
-
-/**
- * Count the repair-bay tickets targeting a given unit. Used by the Mech
- * Bay grid to show a per-unit ticket count without re-grouping the whole
- * queue at every row.
- *
- * @param campaign - the live campaign
- * @param unitId - the roster unit id
- */
-export function selectRepairTicketCountForUnit(
-  campaign: ICampaign | null,
-  unitId: string,
-): number {
-  return selectRepairBay(campaign).filter((item) => item.unitId === unitId)
-    .length;
 }
 
 /**

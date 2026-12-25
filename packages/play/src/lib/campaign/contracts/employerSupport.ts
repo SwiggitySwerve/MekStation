@@ -6,7 +6,6 @@
  * back what the company paid.
  */
 import type { ICampaign } from '@/types/campaign/Campaign';
-import type { IContract } from '@/types/campaign/Mission';
 
 import { starMap } from '@/lib/starmap/starMap';
 
@@ -18,24 +17,31 @@ import {
   supplyPrice,
   unitPartOrder,
 } from '../repair/supplyPrice';
-import { scaledShare } from './contractPayOptions';
+import { scaledShare, termsUnderOptions } from './contractPayOptions';
 import { termShare } from './contractTerms';
 
 function bestShare(
-  contracts: readonly IContract[],
+  options: ICampaign['options'],
+  contracts: ReturnType<typeof selectActiveContracts>,
   term: 'support' | 'transport',
 ): number {
   return Math.max(
     0,
     ...contracts.map(({ terms }) =>
-      terms ? scaledShare(terms, term, termShare(term, terms.agreed[term])) : 0,
+      terms
+        ? scaledShare(
+            termsUnderOptions(options, terms),
+            term,
+            termShare(term, terms.agreed[term]),
+          )
+        : 0,
     ),
   );
 }
 
 /** The share of repair parts an employer pays, 0 to 1. */
 export const repairSupportShare = (campaign: ICampaign): number =>
-  bestShare(selectActiveContracts(campaign), 'support');
+  bestShare(campaign.options, selectActiveContracts(campaign), 'support');
 
 /**
  * What the company pays for `quantity` of a part. The employer shares the cost
@@ -79,6 +85,7 @@ export function transportShareTo(
   systemId: string,
 ): number {
   return bestShare(
+    campaign.options,
     selectActiveContracts(campaign).filter(
       (contract) => starMap().resolveId(contract.systemId) === systemId,
     ),

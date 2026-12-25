@@ -7,8 +7,6 @@
 
 import type { StoreApi } from 'zustand';
 
-import { createStore } from 'zustand/vanilla';
-
 import type { ICampaign } from '@/types/campaign/Campaign';
 
 import { buildPopulatedCampaign } from '@/lib/campaign/persistence/__tests__/campaignFixture';
@@ -19,30 +17,18 @@ import {
   INITIAL_CAMPAIGN_SAVE_STATE,
   reduceCampaignSaveState,
 } from '../campaignSaveState';
-import { registerCampaignStoreAccessor } from '../campaignStoreAccessor';
 import {
   AUTO_SAVE_DEBOUNCE_MS,
   useCampaignPersistenceStore,
 } from '../useCampaignPersistenceStore';
 import { useCampaignRosterStore } from '../useCampaignRosterStore';
+import {
+  jsonResponse,
+  registerStubCampaignStore,
+  type StubCampaignStore,
+} from './stubCampaignStore.test-helpers';
 
 jest.mock('@/components/shared/Toast', () => ({ toast: jest.fn() }));
-
-interface MockCampaignStore {
-  campaign: ICampaign | null;
-  rehydratedCampaignId: string | null;
-  updateCampaign: (updates: Partial<ICampaign>) => void;
-  switchCampaign: (campaign: ICampaign) => void;
-}
-type MockAccessor = Parameters<typeof registerCampaignStoreAccessor>[0];
-
-function jsonResponse(status: number, body: unknown): Response {
-  return {
-    ok: status >= 200 && status < 300,
-    status,
-    json: async () => body,
-  } as Response;
-}
 
 const SENTENCE =
   'This campaign uses contract rules newer than this copy of MekStation reads (it needs rules 2; this copy reads rules 1). Reload this page to update, then try again. Nothing was changed.';
@@ -68,25 +54,10 @@ function headerOf(call: unknown[]): unknown {
 
 describe('campaign persistence store: reader gate (S1b)', () => {
   let campaign: ICampaign;
-  let mockStore: StoreApi<MockCampaignStore>;
+  let mockStore: StoreApi<StubCampaignStore>;
 
   function seedStore(rehydratedCampaignId: string | null = null): void {
-    mockStore = createStore<MockCampaignStore>((set, get) => ({
-      campaign,
-      rehydratedCampaignId,
-      updateCampaign: (updates) => {
-        const current = get().campaign;
-        set({
-          campaign: current
-            ? { ...current, ...updates }
-            : (updates as ICampaign),
-        });
-      },
-      switchCampaign: (next) => set({ campaign: next }),
-    }));
-    registerCampaignStoreAccessor(
-      () => mockStore as unknown as ReturnType<MockAccessor>,
-    );
+    mockStore = registerStubCampaignStore(campaign, { rehydratedCampaignId });
   }
 
   beforeEach(() => {
@@ -211,7 +182,7 @@ describe('campaign persistence store: reader gate (S1b)', () => {
       expect(useCampaignPersistenceStore.getState().dirty).toBe(true);
     });
 
-    it('on the load GET shows the server sentence, not "server responded 426", and leaves the live copy', async () => {
+    it('on the load GET shows the server sentence, not "MekStation answered with error 426", and leaves the live copy', async () => {
       jest.spyOn(global, 'fetch').mockResolvedValue(refusal426());
       const loaded = await useCampaignPersistenceStore
         .getState()
@@ -251,7 +222,7 @@ describe('campaign persistence store: reader gate (S1b)', () => {
         .mockResolvedValue(jsonResponse(426, { something: 'else' }));
       await useCampaignPersistenceStore.getState().loadCampaign(campaign.id);
       const state = useCampaignPersistenceStore.getState();
-      expect(state.errorMessage).toBe('server responded 426');
+      expect(state.errorMessage).toBe('MekStation answered with error 426');
       expect(state.saveRefusal).toBeNull();
     });
   });

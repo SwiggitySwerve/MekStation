@@ -20,6 +20,7 @@ import {
 import { appendEvent } from './gameSessionCore';
 import { roll2d6 as rollDice } from './hitLocation';
 import { standingMover } from './movement/sprint';
+import { canFall } from './movement/terrainPsrTriggers';
 import { hasPilotingAptitude, rollSkillCheck } from './naturalAptitude';
 import { checkPhaseDamagePSR, createStandingUpPSR } from './pilotingSkillRolls';
 import { projectRosterStandUpPsr } from './standUpRules';
@@ -34,10 +35,15 @@ export function checkAndQueueDamagePSRs<Log extends ICombatLog>(
 
   for (const unitId of unitIds) {
     const unitState = entryAt(currentSession.currentState.units, unitId);
-    if (unitState.destroyed) continue;
+    if (unitState.destroyed || unitState.hasEjected) continue;
 
+    const unit = currentSession.units?.find((entry) => entry.id === unitId);
     const damagePSR = checkPhaseDamagePSR(unitState);
-    if (damagePSR) {
+    // Only a standing Mek is asked (MegaMek 48fcb2f64 TWGameManager.java:17845).
+    if (
+      damagePSR &&
+      canFall({ ...unitState, unitType: unitState.unitType ?? unit?.unitType })
+    ) {
       const hasPendingDamagePSR = unitState.pendingPSRs?.some(
         (psr) => psr.reasonCode === PSRTrigger.PhaseDamage20Plus,
       );
@@ -67,7 +73,6 @@ export function checkAndQueueDamagePSRs<Log extends ICombatLog>(
       // skill onto the trigger event so consumers can render the full
       // PSR target-number arithmetic without joining to the unit
       // record. `IGameUnit.piloting` is the unmodified skill value.
-      const unit = currentSession.units?.find((entry) => entry.id === unitId);
       currentSession = appendEvent(
         currentSession,
         createPSRTriggeredEvent(

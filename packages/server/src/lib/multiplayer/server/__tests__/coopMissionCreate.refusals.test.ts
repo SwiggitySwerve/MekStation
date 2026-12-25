@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
 import { z } from 'zod';
 
-import * as selector from '@/lib/campaign/encounter/materializeCampaignMissionEncounter.forceUnits';
+import * as selector from '@/lib/campaign/encounter/battleOpponents';
 import {
   readCampaign,
   saveCampaign,
@@ -32,17 +32,12 @@ import {
   post,
 } from './coopMissionCreate.harness';
 
-jest.mock(
-  '@/lib/campaign/encounter/materializeCampaignMissionEncounter.forceUnits',
-  () => ({
-    __esModule: true,
-    ...jest.requireActual<
-      typeof import('@/lib/campaign/encounter/materializeCampaignMissionEncounter.forceUnits')
-    >(
-      '@/lib/campaign/encounter/materializeCampaignMissionEncounter.forceUnits',
-    ),
-  }),
-);
+jest.mock('@/lib/campaign/encounter/battleOpponents', () => ({
+  __esModule: true,
+  ...jest.requireActual<
+    typeof import('@/lib/campaign/encounter/battleOpponents')
+  >('@/lib/campaign/encounter/battleOpponents'),
+}));
 
 describe('co-op mission create refusals leave durable state unchanged', () => {
   let fixture: Awaited<ReturnType<typeof openRouteFixture>>;
@@ -92,6 +87,20 @@ describe('co-op mission create refusals leave durable state unchanged', () => {
     });
     expect(fixture.census()).toEqual(before);
     expect(getMatchHostRegistry().size()).toBe(0);
+  });
+
+  it('refuses hidden information, which a mission cannot keep', async () => {
+    const before = fixture.census();
+    const { config } = fixture.request;
+    const response = await post(
+      { ...fixture.request, config: { ...config, fogOfWar: true } },
+      fixture.host,
+    );
+    expect(response).toMatchObject({
+      status: 400,
+      body: { code: 'COOP_MISSION_FOG_UNSUPPORTED' },
+    });
+    expect(fixture.census()).toEqual(before);
   });
 
   it('refuses a solo-bound campaign even after participant review', async () => {
@@ -257,7 +266,6 @@ describe('co-op mission create refusals leave durable state unchanged', () => {
       const opponents = expectedOpponents(
         fixture.entry.campaignId,
         'mission-1',
-        2,
       );
       const first = opponents[0];
       assert.ok(first);
@@ -309,12 +317,10 @@ describe('co-op mission create refusals leave durable state unchanged', () => {
 
   it('refuses an unresolved server-selected canonical reference before the first match write', async () => {
     // Given: real catalog adaptation, only the policy output is fault-injected.
-    jest
-      .spyOn(selector, 'selectOpponentUnits')
-      .mockReturnValue([
-        { unitRef: 'unknown-canonical-opponent' },
-        { unitRef: 'atlas-as7-d' },
-      ]);
+    jest.spyOn(selector, 'selectBattleOpponents').mockReturnValue([
+      { unitRef: 'unknown-canonical-opponent', bv: 1 },
+      { unitRef: 'atlas-as7-d', bv: 1 },
+    ]);
     const before = fixture.census();
     // When
     const response = await post(fixture.request, fixture.host);
@@ -332,7 +338,7 @@ describe('co-op mission create refusals leave durable state unchanged', () => {
         counts: kind === '12+12' ? [6, 6] : kind === '13+13' ? [7, 6] : [1, 1],
         ...(kind === 'collision'
           ? {
-              firstUnitId: expectedOpponents(campaignId, 'mission-1', 2)[0]
+              firstUnitId: expectedOpponents(campaignId, 'mission-1')[0]
                 ?.unitId,
             }
           : {}),
@@ -407,7 +413,6 @@ describe('co-op mission create refusals leave durable state unchanged', () => {
                   ...expectedOpponents(
                     fixture.entry.campaignId,
                     'mission-1',
-                    2,
                   ).map((unit) => ({
                     ...unit,
                     unitRef: 'unknown-divergent-reference',

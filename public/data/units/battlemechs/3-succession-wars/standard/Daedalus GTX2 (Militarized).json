@@ -90,6 +90,16 @@
     {
       "id": "medium-laser",
       "location": "CENTER_TORSO"
+    },
+    {
+      "id": "chainsaw",
+      "location": "LEFT_TORSO",
+      "slots": [7, 8, 9, 10, 11]
+    },
+    {
+      "id": "backhoe",
+      "location": "RIGHT_TORSO",
+      "slots": [6, 7, 8, 9, 10, 11]
     }
   ],
   "criticalSlots": {

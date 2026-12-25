@@ -356,11 +356,6 @@ export abstract class AbstractUnitTypeHandler<T extends IBaseUnit = IBaseUnit> {
     };
   }
 
-  /**
-   * Deserialize from standard format to unit interface
-   */
-  abstract deserialize(serialized: ISerializedUnit): IUnitParseResult<T>;
-
   // ============================================================================
   // Validation
   // ============================================================================
@@ -551,19 +546,5 @@ export abstract class AbstractUnitTypeHandler<T extends IBaseUnit = IBaseUnit> {
     }
 
     return false;
-  };
-}
-
-// ============================================================================
-// Helper Functions
-// ============================================================================
-
-export function createFailureResult<T extends IBaseUnit>(
-  errors: string[],
-  warnings: string[] = [],
-): IUnitParseResult<T> {
-  return {
-    success: false,
-    error: { errors, warnings },
   };
 }

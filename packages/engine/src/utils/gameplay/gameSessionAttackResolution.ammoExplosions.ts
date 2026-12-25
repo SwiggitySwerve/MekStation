@@ -19,11 +19,13 @@ import {
   resolveExplosionDamage,
   type CASEProtectionLevel,
 } from './ammoTracking';
+import { crewRoster } from './crewSeats';
 import {
   explosionPhaseDamageField,
   PILOT_DEATH_WOUND_THRESHOLD,
   resolvePilotConsciousnessCheck,
 } from './damage';
+import { ejectionEvents, ejectsWhenExploding } from './ejection';
 import {
   createAmmoConsumedEvent,
   createAmmoExplosionEvent,
@@ -42,7 +44,11 @@ import { appendEvent } from './gameSessionCore';
 import { dumpingBinsHit } from './gameState/ammoDump';
 import { isRiscPulseModuleName } from './riscPulseModule';
 
-function findExplodingAmmoBin(
+/**
+ * The loaded explosive bin a critical slot names. A slot with no bin id takes
+ * the first such bin in its location.
+ */
+export function findExplodingAmmoBin(
   ammoState: Record<string, IAmmoSlotState>,
   location: string,
   ammoBinId?: string,
@@ -75,21 +81,16 @@ function criticalExplosionBin(
   );
 }
 
-function cascadedArmFor(
-  location: CombatLocation,
-  newlyDestroyed: readonly CombatLocation[],
-): CombatLocation | undefined {
-  if (
-    location === 'left_torso' &&
-    newlyDestroyed.includes('left_arm' as CombatLocation)
-  ) {
-    return 'left_arm' as CombatLocation;
+/** The arm that newly went with this destroyed side torso. */
+export function cascadedArmFor(
+  location: string,
+  newlyDestroyed: readonly string[],
+): 'left_arm' | 'right_arm' | undefined {
+  if (location === 'left_torso' && newlyDestroyed.includes('left_arm')) {
+    return 'left_arm';
   }
-  if (
-    location === 'right_torso' &&
-    newlyDestroyed.includes('right_arm' as CombatLocation)
-  ) {
-    return 'right_arm' as CombatLocation;
+  if (location === 'right_torso' && newlyDestroyed.includes('right_arm')) {
+    return 'right_arm';
   }
   return undefined;
 }
@@ -234,7 +235,8 @@ function appendExplosionPilotDamage<Log extends ICombatLog>(
   d6Roller: D6Roller,
 ): { readonly session: Log; readonly pilotDestroyed: boolean } {
   const unit = session.currentState.units[unitId];
-  if (!unit) {
+  // A crew that has left takes no more hits (TWGameManager.java:19004).
+  if (!unit || unit.hasEjected) {
     return { session, pilotDestroyed: false };
   }
 
@@ -260,6 +262,7 @@ function appendExplosionPilotDamage<Log extends ICombatLog>(
       turn: session.currentState.turn,
       unitId,
       pilotConscious: unit.pilotConscious,
+      crew: crewRoster(unit),
     },
   );
   const consciousnessPassed =
@@ -280,6 +283,7 @@ function appendExplosionPilotDamage<Log extends ICombatLog>(
       consciousnessCheck.consciousnessCheckRequired,
       consciousnessPassed,
       {
+        knockedOutRoles: consciousnessCheck.knockedOutRoles,
         edgeReroll: consciousnessCheck.edgeReroll,
         edgeSuperseded: consciousnessCheck.edgeSuperseded,
         edgeTrigger: consciousnessCheck.edgeTrigger,
@@ -394,7 +398,11 @@ export function appendDumpingAmmoExplosions<Log extends ICombatLog>(input: {
   );
 }
 
-/** What an explosion does from inside: damage, criticals, then pilot hits. */
+/**
+ * What an explosion does from inside: damage, criticals, then pilot hits. With
+ * an automatic seat the pilot is hit first and leaves before the damage
+ * (TWGameManager.java:24690-24712, TWDamageManager.java:780-787).
+ */
 function appendInternalExplosion<Log extends ICombatLog>(
   session: Log,
   unitId: string,
@@ -406,8 +414,27 @@ function appendInternalExplosion<Log extends ICombatLog>(
   rollCriticals = true,
 ): Log {
   const turn = session.currentState.turn;
+  const hurt = (log: Log) =>
+    appendExplosionPilotDamage(
+      log,
+      unitId,
+      totalDamage,
+      caseProtection,
+      phase,
+      d6Roller,
+    );
+  const seatFires = ejectsWhenExploding(
+    entryAt(session.currentState.units, unitId),
+    session.config.optionalRules,
+  );
+  const first = seatFires ? hurt(session) : { session, pilotDestroyed: false };
   const cascade = appendExplosionDamageCascade(
-    session,
+    seatFires
+      ? ejectionEvents(first.session, unitId, {
+          reason: 'automatic',
+          d6Roller,
+        }).reduce(appendEvent<Log>, first.session)
+      : session,
     unitId,
     location,
     totalDamage,
@@ -415,14 +442,9 @@ function appendInternalExplosion<Log extends ICombatLog>(
     d6Roller,
     rollCriticals,
   );
-  const pilot = appendExplosionPilotDamage(
-    cascade.session,
-    unitId,
-    totalDamage,
-    caseProtection,
-    phase,
-    d6Roller,
-  );
+  const pilot = seatFires
+    ? { session: cascade.session, pilotDestroyed: first.pilotDestroyed }
+    : hurt(cascade.session);
   if (!cascade.unitDestroyed && !pilot.pilotDestroyed) return pilot.session;
 
   return appendUnitDestroyedEvent(pilot.session, {

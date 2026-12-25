@@ -63,6 +63,8 @@ function seed(
     .addForce({ ...root, unitIds: [...unitIds] });
   store.getState().updateCampaign({
     currentDate: DAY,
+    // The same dice in every run.
+    rngSeed: 1,
     forces: new Map([[root.id, { ...root, unitIds: [...unitIds] }]]),
     options: {
       ...live().options,
@@ -567,48 +569,73 @@ describe('regular maintenance', () => {
       }
     });
 
-    it('takes a side torso only when losing it keeps the unit home', () => {
-      const xl: IUnitMaxState = {
-        ...limits,
-        mountedParts: [
-          ...limits.mountedParts!,
-          ...[0, 1, 2].map((slotIndex) => ({
-            location: 'left_torso',
+    /** A design with engine slots in both side torsos. */
+    const withSideEngines = (slots: number): IUnitMaxState => ({
+      ...limits,
+      mountedParts: [
+        ...limits.mountedParts!,
+        ...['left_torso', 'right_torso'].flatMap((location) =>
+          Array.from({ length: slots }, (_, slotIndex) => ({
+            location,
             slotIndex,
             slotCount: 1,
             componentType: 'engine' as const,
             componentName: 'Engine',
           })),
-        ],
-      };
+        ),
+      ],
+    });
+
+    it('takes a side torso whose engine slots keep the unit home', () => {
+      const xl = withSideEngines(3);
       const { state } = breakParts(xl, undefined, () => 4, '3025-01-02')!;
       expect(state.destroyedLocations).toContain('left_torso');
       expect(whyUnitStaysHome(state, xl)).toBeDefined();
       expect(isBeyondRepair(state, xl)).toBe(false);
     });
 
-    it('never takes a side torso with fewer than three engine slots', () => {
-      const light: IUnitMaxState = {
-        ...limits,
-        mountedParts: [
-          ...limits.mountedParts!,
-          ...['left_torso', 'right_torso'].map((location) => ({
-            location,
-            slotIndex: 0,
-            slotCount: 1,
-            componentType: 'engine' as const,
-            componentName: 'Engine',
-          })),
-        ],
-      };
-      const { state } = breakParts(light, undefined, () => 4, '3025-01-02')!;
+    it('takes side torsos the unit still goes out without, until repaired', () => {
+      const light = withSideEngines(1);
+      const broken = breakParts(light, undefined, () => 4, '3025-01-02')!;
+      const { state } = broken;
       expect([...state.destroyedLocations].sort()).toEqual([
         'head',
         'left_arm',
         'left_leg',
+        'left_torso',
         'right_arm',
         'right_leg',
+        'right_torso',
       ]);
+      const sideOnly: IUnitCombatState = {
+        ...state,
+        destroyedLocations: ['left_torso', 'right_torso'],
+        currentStructurePerLocation: {
+          ...light.maxStructurePerLocation,
+          left_torso: 0,
+          right_torso: 0,
+        },
+        destroyedComponents: [],
+      };
+      expect(whyUnitStaysHome(sideOnly, light)).toBeUndefined();
+      const condition = battleCondition(design, {
+        name: 'Galahad',
+        state: sideOnly,
+        pilotWounds: 0,
+      });
+      expect(condition.destroyedLocations).toEqual([
+        'left_torso',
+        'right_torso',
+      ]);
+      let repaired = state;
+      for (const order of broken.tickets.filter(
+        ({ kind }) => kind === 'structure',
+      )) {
+        const done = repairWithSpares(order, repaired);
+        if (done.kind !== 'completed') throw new Error(done.reason);
+        repaired = done.state!;
+      }
+      expect(repaired.destroyedLocations).toEqual([]);
     });
 
     it('takes a limb or the head, never the center torso, and repairs restore it', () => {
@@ -640,7 +667,7 @@ describe('regular maintenance', () => {
     const limits = unitMaxStateFromAdapted('unit-1', tank);
     const gunIds = tank.weapons.map(({ id }) => id).sort();
 
-    it('breaks each weapon once, takes no location, and a repair restores it', () => {
+    it('breaks each weapon once, takes only the turret, and repairs restore it', () => {
       expect(
         limits.mountedParts?.map(({ weaponId }) => weaponId).sort(),
       ).toEqual(gunIds);
@@ -706,7 +733,9 @@ describe('regular maintenance', () => {
         };
       }
       const state = campaign.unitCombatStates['unit-1'];
-      expect(state.destroyedLocations).toEqual([]);
+      expect(
+        state.destroyedLocations.filter((place) => place !== 'Turret'),
+      ).toEqual([]);
       expect(isBeyondRepair(state, limits)).toBe(false);
       const condition = battleCondition(tank, {
         name: 'Demolisher',
@@ -714,14 +743,16 @@ describe('regular maintenance', () => {
         pilotWounds: 0,
       });
       expect(campaignConditionSchema.parse(condition)).toBeTruthy();
-      const hits = condition.criticalHits ?? [];
+      const hits = (condition.criticalHits ?? []).filter(
+        ({ componentType }) => componentType === 'weapon',
+      );
       expect(hits.map(({ weaponId }) => weaponId).sort()).toEqual(gunIds);
       expect(new Set(hits.map(({ effect }) => effect))).toEqual(
         new Set(['weapon_destroyed']),
       );
       let repaired = state;
       for (const order of campaign.repairQueue!.filter(
-        ({ kind }) => kind === 'component',
+        ({ kind }) => kind === 'component' || kind === 'structure',
       )) {
         const done = completeRepairTicket(
           order,
@@ -741,6 +772,7 @@ describe('regular maintenance', () => {
         repaired = done.state!;
       }
       expect(repaired.destroyedComponents).toEqual([]);
+      expect(repaired.destroyedLocations).toEqual([]);
     });
   });
 

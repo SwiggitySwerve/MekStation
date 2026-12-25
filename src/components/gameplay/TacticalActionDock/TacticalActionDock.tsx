@@ -1,6 +1,6 @@
 /**
- * TacticalActionDock — the primary command surface inside the
- * `bottom-dock` ShellSlot.
+ * TacticalActionDock — the primary command surface at the
+ * bottom of the battle screen.
  *
  * Replaces ActionBar's flat action list with a category-grouped view
  * over the unified command registry. Same `onAction(actionId, payload?)`
@@ -117,6 +117,11 @@ export interface TacticalActionDockProps {
    */
   readonly attackComposer?: IAttackComposerContext;
   /**
+   * The orders of an aircraft in flight. It stands where the movement composer
+   * stands, which is inactive for such a unit.
+   */
+  readonly flightOrders?: React.ReactNode;
+  /**
    * A surface-level availability override (umbrella 19.2). When it refuses,
    * EVERY command is refused with its reason instead of being asked whether
    * it is individually available.
@@ -141,9 +146,7 @@ export interface TacticalActionDockProps {
 /**
  * The tactical action dock — primary command surface.
  *
- * Renders inside the `bottom-dock` ShellSlot of GameplayLayout.
- * Replaces the old ActionBar content; the slot wrapper itself is
- * unchanged, so the e2e gate test continues to pass.
+ * Renders at the bottom of GameplayLayout.
  */
 export function TacticalActionDock({
   ctx,
@@ -157,6 +160,7 @@ export function TacticalActionDock({
   gmIntervention,
   intentComposer,
   attackComposer,
+  flightOrders,
   commandGate,
   className = '',
 }: TacticalActionDockProps): React.ReactElement {
@@ -191,7 +195,10 @@ export function TacticalActionDock({
   // Single Attack Authority (D9): when the attack composer is active the
   // registry must know so weapon builders drop fire/clear and route the
   // declare command into composer state.
-  const onBoardShooter = useBattleSurface()?.shooting;
+  const surface = useBattleSurface();
+  const onBoardShooter = surface?.shooting;
+  // On a small screen the game master's tools stand alone.
+  const gmOnly = surface?.gmTools === true;
   const attackComposerIsActive = Boolean(attackComposer?.active);
   const canClearTurretJam = useGameplaySelector(
     ({ session }) =>
@@ -274,10 +281,11 @@ export function TacticalActionDock({
   ]);
   const commands = useCommandRegistry(effectiveCtx, shellMode);
   const visibleCommands = useMemo(() => {
+    if (gmOnly) return commands.filter(({ category }) => category === 'gm');
     if (!suppressCommandIds?.length) return commands;
     const suppressed = new Set(suppressCommandIds);
     return commands.filter((command) => !suppressed.has(command.id));
-  }, [commands, suppressCommandIds]);
+  }, [commands, gmOnly, suppressCommandIds]);
   const plan = planDockCommands(visibleCommands, effectiveCtx, commandGate, {
     hidePhaseAdvance,
   });
@@ -285,7 +293,7 @@ export function TacticalActionDock({
     plan.orders.length + plan.locked.length + plan.risky.length > 0;
   const instruction =
     plan.gateRefusal ??
-    (composerActive
+    (composerActive || flightOrders || gmOnly
       ? undefined
       : (infoText ??
         describeDockInstruction({
@@ -360,12 +368,13 @@ export function TacticalActionDock({
     setGmPreviewState(null);
   }, [gmIntervention, gmPreviewState]);
 
-  const anyComposer = composerActive || attackComposerIsActive;
+  const anyComposer =
+    composerActive || attackComposerIsActive || Boolean(flightOrders);
   return (
     <div
       className={`${DOCK_SURFACE} flex flex-shrink-0 flex-wrap items-center gap-x-3 gap-y-2 px-3 py-1.5 ${
         anyComposer
-          ? 'max-h-60 overflow-y-auto lg:max-h-none lg:overflow-visible'
+          ? `${shellMode === 'gm' ? 'max-h-68' : 'max-h-60'} overflow-y-auto lg:max-h-none lg:overflow-visible`
           : ''
       } ${className}`}
       role="toolbar"
@@ -379,6 +388,7 @@ export function TacticalActionDock({
         // keeps facing/phase/utility (and the Evade posture) as orders.
         <MovementIntentComposer context={intentComposer} />
       )}
+      {flightOrders}
       {attackComposer?.active && !onBoardShooter && (
         // Single Attack Authority (D9): the composer is the sole weapon-
         // attack declaration surface during the weapon-attack phase.
@@ -410,7 +420,13 @@ export function TacticalActionDock({
           No commands available in this phase.
         </span>
       )}
-      <div className="ml-auto flex min-w-0 flex-wrap items-center justify-end gap-x-3 gap-y-2">
+      {/* On a small screen the game master's tools stand above the composer,
+          which fills the scrolling dock on its own. */}
+      <div
+        className={`ml-auto flex min-w-0 flex-wrap items-center justify-end gap-x-3 gap-y-2 ${
+          shellMode === 'gm' ? 'max-lg:order-first max-lg:w-full' : ''
+        }`}
+      >
         <BattleOutlet into="actions">
           <CommandDeck
             plan={plan}
@@ -454,7 +470,11 @@ export function TacticalActionDock({
         )}
         {trailingActions && (
           <div
-            className="border-tactical-border flex items-center gap-1.5 border-l pl-3"
+            // Dissolved for the game master on a small screen, so that the way
+            // back can stand first in the row above.
+            className={`border-tactical-border flex items-center gap-1.5 border-l pl-3 ${
+              shellMode === 'gm' ? 'max-lg:contents' : ''
+            }`}
             data-testid="tactical-action-dock-trailing"
           >
             {trailingActions}

@@ -124,18 +124,6 @@ export function getRetainedEquipmentWeightBreakdown(
   readonly terms: RetainedEquipmentWeightBreakdown;
   readonly jets: { readonly count: number; readonly type: JumpJetType };
 } {
-  if (!input.sourceOnlySlots.length) {
-    const terms = getRetainedSystemWeightBreakdown(input);
-    return {
-      retainedEquipmentWeight:
-        terms.miscEquipment +
-        terms.ammo +
-        terms.powerAmplifiers +
-        terms.armoredComponents,
-      terms,
-      jets: { count: jumpMP, type: jumpJetType },
-    };
-  }
   const occupied = representedCriticalSlots(input.equipment);
   const retained = {
     ...input,
@@ -161,22 +149,6 @@ export function getRetainedEquipmentWeightBreakdown(
     terms,
     jets: installedJumpJets(retained, systems, jumpMP, jumpJetType),
   };
-}
-
-export function getRetainedEquipmentWeight(
-  input: RetainedEquipmentWeightInput,
-  jumpMP: number,
-  jumpJetType: JumpJetType,
-): {
-  readonly retainedEquipmentWeight: number;
-  readonly jets: { readonly count: number; readonly type: JumpJetType };
-} {
-  const { retainedEquipmentWeight, jets } = getRetainedEquipmentWeightBreakdown(
-    input,
-    jumpMP,
-    jumpJetType,
-  );
-  return { retainedEquipmentWeight, jets };
 }
 
 /** The location of each placed jump jet: mounted jets, then source-only cells

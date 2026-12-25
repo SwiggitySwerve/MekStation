@@ -186,5 +186,8 @@
   },
   "mulId": 2094,
   "role": "Sniper",
-  "source": "TR:3050,TR:CI"
+  "source": "TR:3050,TR:CI",
+  "isOmni": true,
+  "baseChassisHeatSinks": 13,
+  "clanName": "Warhawk"
 }

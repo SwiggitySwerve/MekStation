@@ -28,7 +28,7 @@ the handler's normalized facts. Infantry has no general handler equipment array;
 the importer uses the existing line-list parser on retained raw tags to project
 ordered equipment under `TROOPERS` and `FIELD_GUNS` contract locations, including
 repeated guns, ammunition and armor kits.
-It does not call the unimplemented handler deserializer or infer new native
+It does not infer new native
 movement, specialization or anti-Mek rules from the legacy editor enums.
 DropShips, JumpShips, WarShips and Space Stations use the four capital handlers
 and import as read-only capital records (owner ruling O2). Their definition has

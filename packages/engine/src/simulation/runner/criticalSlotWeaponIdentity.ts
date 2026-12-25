@@ -14,6 +14,7 @@
 
 import { getWeaponData } from '@/engine/adapters/CompendiumAdapter.weaponData';
 import { FiringArc } from '@/types/gameplay';
+import { normalizedWithoutTechPrefix } from '@/utils/equipment/equipmentNameKeys';
 import { isCriticalSlotRearMarked } from '@/utils/gameplay/criticalSlotMarkers';
 
 import type { IWeapon } from '../ai/types';
@@ -27,7 +28,6 @@ import { runnerCriticalLocationFromCatalogLocation } from './UnitHydrationLocati
 import {
   normalizeCriticalSlotText,
   normalizeEquipmentLocation,
-  normalizedWithoutTechPrefix,
   runtimeWeaponCatalogId,
 } from './UnitHydrationText';
 
@@ -53,8 +53,6 @@ export interface ICriticalSlotWeaponBinding extends ICriticalSlotWeaponResolutio
 interface IBindLocationCriticalSlotWeaponsOptions {
   /** True for SuperHeavy BattleMechs (half crits rounded up, `Mek.java:3490-3492`). */
   readonly isSuperHeavy?: boolean;
-  /** Optional explicit slot count overrides keyed by weapon id or catalog base id. */
-  readonly slotsPerInstallByWeaponId?: Readonly<Record<string, number>>;
   /** Optional predicate excluding non-weapon (ammo/system/special) slots from weapon binding. */
   readonly isExcludedSlot?: (slotText: string, slotIndex: number) => boolean;
 }
@@ -256,16 +254,6 @@ function effectiveCatalogSlotsForInstall(
   slotText: string | undefined,
   options?: IBindLocationCriticalSlotWeaponsOptions,
 ): number | undefined {
-  const override =
-    options?.slotsPerInstallByWeaponId?.[weapon.id] ??
-    options?.slotsPerInstallByWeaponId?.[runtimeWeaponCatalogId(weapon.id)];
-  if (
-    typeof override === 'number' &&
-    Number.isInteger(override) &&
-    override > 0
-  ) {
-    return override;
-  }
   const catalogSlots = catalogSlotsForMount(weapon, slotText);
   if (catalogSlots === undefined) return undefined;
   return options?.isSuperHeavy ? Math.ceil(catalogSlots / 2) : catalogSlots;
@@ -286,7 +274,6 @@ function resolveGroupSlotsPerInstall(
   );
   if (
     options?.isSuperHeavy === undefined &&
-    options?.slotsPerInstallByWeaponId === undefined &&
     rawCatalogSlots !== undefined &&
     totalSlots > 0 &&
     totalSlots % installCount === 0 &&
@@ -443,22 +430,4 @@ export function resolveSingularCriticalSlotWeaponBinding(
   const weapon =
     installIndex < candidates.length ? candidates[installIndex] : undefined;
   return { weapon, ambiguous: weapon === undefined, candidateIds };
-}
-
-/**
- * Pure, deterministic singular weapon lookup for
- * `UnitHydrationCriticalSlotSupport.weaponForCriticalSlot`.
- */
-export function resolveWeaponForCriticalSlot(
-  slotText: string,
-  sourceLocation: string,
-  aiWeapons: readonly IWeapon[],
-  options?: IWeaponCriticalSlotBindingOptions,
-): IWeapon | undefined {
-  return resolveSingularCriticalSlotWeaponBinding(
-    slotText,
-    sourceLocation,
-    aiWeapons,
-    options,
-  )?.weapon;
 }

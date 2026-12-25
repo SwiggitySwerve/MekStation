@@ -42,13 +42,11 @@ import {
   adaptUnitFromData,
 } from '@/engine/adapters/CompendiumAdapter';
 import { _resetCombatOutcomeBus } from '@/engine/combatOutcomeBus';
+import { OrdinaryRulesRefused } from '@/lib/campaign/authority/ordinaryCampaignRules';
 import { _resetContractFulfilledBus } from '@/lib/campaign/contractFulfillmentBus';
 import { _resetDayPipeline } from '@/lib/campaign/dayPipeline';
 import { deriveBattleSeed } from '@/lib/campaign/fastForward/deriveBattleSeed';
-import {
-  establishFastForwardCampaign,
-  FastForwardRulesRefused,
-} from '@/lib/campaign/fastForward/fastForwardBattleRules';
+import { establishFastForwardCampaign } from '@/lib/campaign/fastForward/fastForwardBattleRules';
 import { fastForwardCampaign } from '@/lib/campaign/fastForward/fastForwardCampaign';
 import {
   createFastForwardCombatRunner,
@@ -169,7 +167,12 @@ function createTestWeapon(id: string): IWeapon {
 }
 
 function makeAdaptedUnit(unitRef: string, side: GameSide): IAdaptedUnit | null {
-  const sheet = CANONICAL_COMBAT_SHEETS[unitRef];
+  // A drawn opponent can be any design; it fights with the Locust's sheet.
+  const sheet =
+    CANONICAL_COMBAT_SHEETS[unitRef] ??
+    (side === GameSide.Opponent
+      ? CANONICAL_COMBAT_SHEETS['locust-lct-1v']
+      : undefined);
   if (!sheet) return null;
   return {
     id: unitRef,
@@ -326,13 +329,6 @@ describe('runFastForwardBattle', () => {
     if (!rosterUnit?.pilotId) {
       throw new Error(`no roster unit/pilot resolves for force ${teamForceId}`);
     }
-    // `unitId` (the roster-projection identity) is stable across the
-    // battle; `pilotId` gets remapped from the fixture's placeholder
-    // vault-shaped id to a real SQLite `PilotRepository` id by
-    // `ensureRealPilotIds` during materialization (verified during
-    // authoring — the assignment API validates pilotId against a real
-    // pilot row). Re-resolve by `unitId` after the battle rather than by
-    // the pre-battle `pilotId` snapshot.
     const rosterUnitId = rosterUnit.unitId;
     const pilotIdBefore = rosterUnit.pilotId;
     // Vault-shaped, never session-unit-id-shaped (spec: XP invariants ban
@@ -533,7 +529,7 @@ describe('runFastForwardBattle', () => {
           },
           { fetchImpl },
         ),
-      ).rejects.toThrow(FastForwardRulesRefused);
+      ).rejects.toThrow(OrdinaryRulesRefused);
       expect(fetchImpl).not.toHaveBeenCalled();
       expect(getPilotRepository().list()).toEqual([]);
       expect(useCampaignStore().getState().getPendingOutcomeCount()).toBe(0);
@@ -932,18 +928,13 @@ describe('runFastForwardBattle', () => {
       handoff: Parameters<typeof runFastForwardBattle>[0],
       message: RegExp,
     ): Promise<void> {
-      const pilotIds = useCampaignRosterStore
-        .getState()
-        .units.map((unit) => unit.pilotId);
       const fetchImpl = jest.fn(createInProcessApiFetch());
       await expect(
         runFastForwardBattle(handoff, { fetchImpl }),
       ).rejects.toThrow(message);
       expect(fetchImpl).not.toHaveBeenCalled();
       // No SQLite pilot was bootstrapped either.
-      expect(
-        useCampaignRosterStore.getState().units.map((unit) => unit.pilotId),
-      ).toEqual(pilotIds);
+      expect(getPilotRepository().list()).toEqual([]);
       expect(useCampaignStore().getState().getPendingOutcomeCount()).toBe(0);
     }
 

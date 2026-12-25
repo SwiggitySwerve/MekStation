@@ -4,11 +4,7 @@ import { GroundMotionType } from '@/types/unit/BaseUnitInterfaces';
 import { UnitType } from '@/types/unit/BattleMechInterfaces';
 import { SupportVehicleSizeClass } from '@/types/unit/VehicleInterfaces';
 
-import {
-  computeCrewWeight,
-  computeVehicleCrewFigures,
-  type VehicleCrewState,
-} from '../crew';
+import { computeVehicleCrewFigures, type VehicleCrewState } from '../crew';
 import { getSupportVehicleSizeClass } from '../engine';
 
 const GROUND_CREW_MOTION_TYPES = [
@@ -86,10 +82,6 @@ describe('vehicle crew construction (derived, Compute.getFullCrewSize)', () => {
     expect(combatCrew(50, unknownMotionType)).toBe(4);
   });
 
-  it('keeps crew weight as a no-op construction value', () => {
-    expect(computeCrewWeight(6)).toBe(0);
-  });
-
   it('ignores a legacy configured crew: 50 t derives 4 whether 4 or 3 was stored', () => {
     expect(combatCrew(50, GroundMotionType.TRACKED, 4)).toBe(4);
     expect(combatCrew(50, GroundMotionType.TRACKED, 3)).toBe(4);
@@ -122,7 +114,7 @@ describe('vehicle crew construction (derived, Compute.getFullCrewSize)', () => {
   });
 
   // Compute.getDoctorCrew / getMedicCrew (:7696-7722) read Mounted.getSize(), 1 when
-  // the source names no size. One size reader (getMountSourceSize) serves mass and
+  // the source names no size. One size reader (parseMountSourceSize) serves mass and
   // crew: an editor-added MASH (no `:size:`) is size 1, 1 doctor + 4 medics.
   it.each([
     ['an editor-added MASH (no size qualifier)', undefined, 4 + 5],

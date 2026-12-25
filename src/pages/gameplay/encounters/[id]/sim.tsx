@@ -6,8 +6,6 @@ import Head from 'next/head';
 import { useRouter } from 'next/router';
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 
-import type { IQuickResolveBattleConfig } from '@/simulation/QuickResolveService';
-
 import { useToast } from '@/components/shared/Toast';
 import { PageLayout } from '@/components/ui';
 import { useQuickResolve } from '@/hooks/useQuickResolve';
@@ -17,8 +15,11 @@ import {
 } from '@/lib/encounters/encounterRouteIdentity';
 import { findForceById } from '@/pages-modules/gameplay/encounters/encounterDetailPage.helpers';
 import {
+  PilotsNotLoadedNotice,
+  usePilotsMissing,
+} from '@/pages-modules/gameplay/encounters/PilotsNotLoadedNotice';
+import {
   buildQuickSimBreadcrumbs,
-  DEFAULT_RUN_COUNT,
   getQuickSimInitialState,
   QuickSimControls,
   QuickSimError,
@@ -28,6 +29,10 @@ import {
   usePreparedQuickSimBattle,
   useQuickSimCancellationTracking,
 } from '@/pages-modules/gameplay/encounters/quickSimPage.helpers';
+import {
+  DEFAULT_RUN_COUNT,
+  type IQuickResolveBattleConfig,
+} from '@/simulation/QuickResolveService';
 import { useEncounterSelector } from '@/stores/useEncounterStore';
 import { useForceSelector } from '@/stores/useForceStore';
 import { usePilotSelector } from '@/stores/usePilotStore';
@@ -41,6 +46,7 @@ export default function QuickSimResultPage(): React.ReactElement {
   const getEncounter = useEncounterSelector((state) => state.getEncounter);
   const loadEncounters = useEncounterSelector((state) => state.loadEncounters);
   const encountersLoading = useEncounterSelector((state) => state.isLoading);
+  const encountersError = useEncounterSelector((state) => state.error);
   const forces = useForceSelector((state) => state.forces);
   const loadForces = useForceSelector((state) => state.loadForces);
   const pilots = usePilotSelector((state) => state.pilots);
@@ -59,9 +65,10 @@ export default function QuickSimResultPage(): React.ReactElement {
     return findForceById(forces, encounter?.opponentForce?.forceId);
   }, [encounter, forces]);
 
+  const pilotsMissing = usePilotsMissing(playerForce, opponentForce);
   const { battle, isPreparing } = usePreparedQuickSimBattle({
     encounter,
-    isInitialized,
+    isInitialized: isInitialized && !pilotsMissing,
     opponentForce,
     pilots,
     playerForce,
@@ -140,6 +147,8 @@ export default function QuickSimResultPage(): React.ReactElement {
     encounter,
     encountersLoading,
     isInitialized,
+    error: encountersError,
+    onRetry: () => void loadEncounters(),
   });
   if (initialState) return initialState;
   const loadedEncounter = encounter!;
@@ -157,6 +166,7 @@ export default function QuickSimResultPage(): React.ReactElement {
         backLabel="Back to Encounter"
         data-testid="quick-sim-page"
       >
+        {pilotsMissing && <PilotsNotLoadedNotice className="mb-6" />}
         <QuickSimControls
           battle={battle}
           hasDispatched={hasDispatched}

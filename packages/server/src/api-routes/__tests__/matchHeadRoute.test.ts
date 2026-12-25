@@ -211,6 +211,7 @@ describe('GET /api/matches/:id/head', () => {
       revision: 2,
       effectiveGeneration: 2,
       digest: journalHead.digest,
+      rewindPoints: [],
     });
     const body = result.body as {
       branchId: string;
@@ -243,6 +244,7 @@ describe('GET /api/matches/:id/head', () => {
       'digest',
       'effectiveGeneration',
       'revision',
+      'rewindPoints',
     ]);
   });
 
@@ -265,6 +267,7 @@ describe('GET /api/matches/:id/head', () => {
       revision: 3,
       effectiveGeneration: 2,
       digest: 'c'.repeat(64),
+      rewindPoints: [],
     });
     const body = result.body as {
       branchId: string;
@@ -278,7 +281,7 @@ describe('GET /api/matches/:id/head', () => {
       );
       expect(lineage.effectiveHead).toStrictEqual({
         branchId: body.branchId,
-        revision: body.revision,
+        ...(caller === host ? { revision: body.revision } : {}),
         generation: body.effectiveGeneration,
       });
     }
@@ -327,6 +330,15 @@ describe('GET /api/matches/:id/head', () => {
     const result = await getHead(unknown.wire, 'GET', { id: 'unknown-match' });
     expect(result.statusCode).toBe(404);
     expect(result.body).toStrictEqual({ error: 'unknown match' });
+  });
+
+  it('answers 500, not 404, when the match cannot be read', async () => {
+    jest
+      .spyOn(store, 'getMatchMeta')
+      .mockRejectedValueOnce(new Error('disk I/O error'));
+    const result = await getHead(host.wire);
+    expect(result.statusCode).toBe(500);
+    expect(result.body).toStrictEqual({ error: 'disk I/O error' });
   });
 
   it('answers no head without inventing a genesis digest', async () => {
@@ -387,7 +399,7 @@ describe('GET /api/matches/:id/head', () => {
       },
     );
 
-    it.each(['active', 'completed'] as const)(
+    it.each(['lobby', 'active'] as const)(
       'refuses a fog-on host with no head when the match is %s',
       async (status) => {
         fogConfig({ mapRadius: 4, turnLimit: 5, fogOfWar: true }, status);
@@ -398,6 +410,20 @@ describe('GET /api/matches/:id/head', () => {
         });
       },
     );
+
+    it('serves a fog-on host the head and digest once the match is completed', async () => {
+      seedActivatedHead();
+      fogConfig({ mapRadius: 4, turnLimit: 5, fogOfWar: true }, 'completed');
+      const result = await getHead(host.wire);
+      expect(result.statusCode).toBe(200);
+      expect(result.body).toStrictEqual({
+        branchId: 'candidate-1',
+        revision: 2,
+        effectiveGeneration: 2,
+        digest: ACTIVE_DIGEST,
+        rewindPoints: [],
+      });
+    });
 
     it('refuses a fog host before any head or journal read', async () => {
       seedActivatedHead();
@@ -443,6 +469,7 @@ describe('GET /api/matches/:id/head', () => {
         revision: 2,
         effectiveGeneration: 2,
         digest: ACTIVE_DIGEST,
+        rewindPoints: [],
       });
     });
   });

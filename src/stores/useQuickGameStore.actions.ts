@@ -1,82 +1,25 @@
-import type { GameEngine } from '@/engine/GameEngine';
-
-import { withBatteredForce } from '@/constants/scenario/modifiers/batteredForce';
-import { createLiveBattleEngine } from '@/engine/createLiveBattleEngine';
+import { loadEnemyForces } from '@/constants/scenario/rats';
 import {
-  createGridFromGeneratedMap,
-  createMinimalGrid,
-} from '@/engine/GameEngine.helpers';
-import { persistInteractiveLaunchRecoveryLog } from '@/engine/InteractiveSession.persistence';
-import {
-  quickGameConditions,
-  quickGameMinefields,
   quickGameOpponentForce,
   quickGameScenarioRequest,
 } from '@/lib/quick-game/quickGameOpponent';
+import { quickGameScenario } from '@/lib/quick-game/quickGameScenarios';
 import { scenarioGenerator } from '@/services/generators';
-import { useGameplayStore } from '@/stores/useGameplayStore';
+import { GameStatus, type IGameEvent } from '@/types/gameplay';
 import {
-  GameStatus,
-  GameSide,
-  type IGameEvent,
-  type IGameUnit,
-} from '@/types/gameplay';
-import {
-  IQuickGameForce,
-  IQuickGameInstance,
   QuickGameStep,
   QUICK_GAME_FORCE_READINESS_ERROR,
   hasReadyQuickGameForces,
+  type IQuickGameInstance,
 } from '@/types/quickgame';
-import { resolveBattleSeed } from '@/utils/gameplay/identitySeed';
 
 import type { QuickGameStore } from './useQuickGameStore.types';
 
 import {
-  adaptUnits,
   completeQuickGame,
   quickGameWinner,
 } from './useQuickGameStore.helpers';
-
-// Threads the quick-game page's `?seed=N` debug override (design D5) into
-// the engine's dice seed; `null`/`undefined` (absent/invalid query value)
-// falls back to `Date.now()`, matching pre-change behavior exactly. The same
-// seed lays the mines and damages a Battered Force, so the units to fight
-// with come back with the engine.
-function createEngineForQuickGame(
-  game: IQuickGameInstance,
-  { playerAdapted, gameUnits }: QuickGameBattleSetup,
-  seedOverride?: number | null,
-): { engine: GameEngine; gameUnits: readonly IGameUnit[] } {
-  const mapRadius = game.scenario?.mapPreset.radius ?? 7;
-  const grid = game.scenario?.generatedMap
-    ? createGridFromGeneratedMap(mapRadius, game.scenario.generatedMap)
-    : undefined;
-
-  const seed = seedOverride ?? Date.now();
-  const engine = createLiveBattleEngine({
-    seed,
-    mapRadius,
-    turnLimit: game.scenario?.turnLimit,
-    grid,
-    environmentalConditions: quickGameConditions(game),
-    optionalRules: game.scenarioConfig.optionalRules,
-    minefields: quickGameMinefields(
-      game,
-      grid ?? createMinimalGrid(mapRadius),
-      seed,
-    ),
-  });
-  return {
-    engine,
-    gameUnits: withBatteredForce(
-      game.scenario?.modifiers ?? [],
-      gameUnits,
-      playerAdapted,
-      resolveBattleSeed(seed),
-    ),
-  };
-}
+import { loadBattle } from './useQuickGameStore.loadBattle';
 
 type SetFn = (
   partial:
@@ -84,50 +27,6 @@ type SetFn = (
     | ((state: QuickGameStore) => Partial<QuickGameStore>),
 ) => void;
 type GetFn = () => QuickGameStore;
-type AdaptedQuickGameUnits = Awaited<ReturnType<typeof adaptUnits>>;
-
-interface QuickGameBattleSetup {
-  readonly playerAdapted: AdaptedQuickGameUnits;
-  readonly opponentAdapted: AdaptedQuickGameUnits;
-  readonly gameUnits: IGameUnit[];
-}
-
-async function prepareQuickGameBattle(
-  game: IQuickGameInstance,
-): Promise<QuickGameBattleSetup> {
-  const playerAdapted = await adaptUnits(
-    game.playerForce.units,
-    GameSide.Player,
-  );
-  const opponentAdapted = await adaptUnits(
-    game.opponentForce?.units ?? [],
-    GameSide.Opponent,
-  );
-
-  return {
-    playerAdapted,
-    opponentAdapted,
-    gameUnits: [
-      ...buildGameUnits(game.playerForce.units, GameSide.Player),
-      ...buildGameUnits(game.opponentForce?.units ?? [], GameSide.Opponent),
-    ],
-  };
-}
-
-function buildGameUnits(
-  units: IQuickGameForce['units'],
-  side: GameSide,
-): IGameUnit[] {
-  return units.map((unit) => ({
-    id: unit.instanceId,
-    name: unit.name,
-    side,
-    unitRef: unit.sourceUnitId,
-    pilotRef: unit.pilotName ?? 'Unknown',
-    gunnery: unit.gunnery,
-    piloting: unit.piloting,
-  }));
-}
 
 export function createScenarioActions(
   set: SetFn,
@@ -136,6 +35,38 @@ export function createScenarioActions(
   generateScenario: () => void;
   drawAnotherOpponent: () => void;
 } {
+  let latest = 0;
+
+  /**
+   * Waits for the enemy unit lists, then stores what `draw` makes of the game
+   * as it is by then, so edits made meanwhile are kept. A game that was closed
+   * or replaced is left alone.
+   */
+  const drawFor = async (
+    gameId: string,
+    draw: (game: IQuickGameInstance) => Partial<QuickGameStore>,
+    failure: string,
+  ): Promise<void> => {
+    const request = ++latest;
+    set({ isLoading: true, error: null });
+    let result: Partial<QuickGameStore>;
+    try {
+      // The loading state is shown before the draw holds the thread.
+      await new Promise((resolve) => setTimeout(resolve, 0));
+      await loadEnemyForces();
+      if (request !== latest) return;
+      const game = get().game;
+      result = game?.id === gameId ? draw(game) : {};
+    } catch (error) {
+      if (request !== latest) return;
+      result =
+        get().game?.id === gameId
+          ? { error: error instanceof Error ? error.message : failure }
+          : {};
+    }
+    set({ ...result, isLoading: false });
+  };
+
   return {
     generateScenario: (): void => {
       const { game } = get();
@@ -149,64 +80,52 @@ export function createScenarioActions(
         return;
       }
 
-      set({ isLoading: true, error: null });
-
-      setTimeout(() => {
-        try {
-          const scenario = scenarioGenerator.generate(
+      void drawFor(
+        game.id,
+        (game) => {
+          const drawn = scenarioGenerator.generate(
             quickGameScenarioRequest(game, Date.now()),
           );
+          // A mission is named as the setup names it (Convoy Raid shares the
+          // escort scenario).
+          const { label, mission } = quickGameScenario(game.scenarioConfig);
+          const scenario = mission
+            ? { ...drawn, template: { ...drawn.template, name: label } }
+            : drawn;
           const opponentForce = quickGameOpponentForce(scenario.opFor);
           const generatedGame = { ...game, scenario, opponentForce };
-          if (!hasReadyQuickGameForces(generatedGame)) {
-            set({ error: QUICK_GAME_FORCE_READINESS_ERROR, isLoading: false });
-            return;
-          }
-
-          set({
-            game: generatedGame,
-            isLoading: false,
-            isDirty: true,
-          });
-        } catch (error) {
-          set({
-            error:
-              error instanceof Error
-                ? error.message
-                : 'Failed to generate scenario',
-            isLoading: false,
-          });
-        }
-      }, 0);
+          return hasReadyQuickGameForces(generatedGame)
+            ? { game: generatedGame, isDirty: true }
+            : { error: QUICK_GAME_FORCE_READINESS_ERROR };
+        },
+        'Failed to generate scenario',
+      );
     },
 
     drawAnotherOpponent: (): void => {
       const { game, isLoading } = get();
       if (!game?.scenario || isLoading) return;
-      try {
-        const opFor = scenarioGenerator.generateOpponent(
-          quickGameScenarioRequest(game, Date.now()),
-          game.scenario.template,
-          game.scenario.opFor,
-        );
-        const redrawn = {
-          ...game,
-          scenario: { ...game.scenario, opFor },
-          opponentForce: quickGameOpponentForce(opFor),
-        };
-        set(
-          hasReadyQuickGameForces(redrawn)
-            ? { game: redrawn, isDirty: true, error: null }
-            : { error: QUICK_GAME_FORCE_READINESS_ERROR },
-        );
-      } catch (error) {
-        set({
-          error:
-            error instanceof Error
-              ? error.message
-              : 'Failed to draw another opponent',
-        });
-      }
+      void drawFor(
+        game.id,
+        (game) => {
+          const { scenario } = game;
+          if (!scenario) return {};
+          const opFor = scenarioGenerator.generateOpponent(
+            quickGameScenarioRequest(game, Date.now()),
+            scenario.template,
+            scenario.opFor,
+          );
+          const redrawn = {
+            ...game,
+            scenario: { ...scenario, opFor },
+            opponentForce: quickGameOpponentForce(opFor),
+          };
+          return hasReadyQuickGameForces(redrawn)
+            ? { game: redrawn, isDirty: true }
+            : { error: QUICK_GAME_FORCE_READINESS_ERROR };
+        },
+        'Failed to draw another opponent',
+      );
     },
   };
 }
@@ -234,10 +153,11 @@ export function createBattleActions(
       set({ isLoading: true, error: null });
 
       try {
-        const setup = await prepareQuickGameBattle(game);
+        const battle = await loadBattle();
+        const setup = await battle.prepareQuickGameBattle(game);
         const { playerAdapted, opponentAdapted } = setup;
-        const { engine, gameUnits } = createEngineForQuickGame(
-          game,
+        const { engine, gameUnits } = battle.createEngineForQuickGame(
+          setup.game,
           setup,
           seedOverride,
         );
@@ -247,12 +167,12 @@ export function createBattleActions(
           gameUnits,
         );
 
-        useGameplayStore.getState().setSession(session);
+        battle.useGameplayStore.getState().setSession(session);
 
         set({
           game: {
             ...completeQuickGame(
-              game,
+              setup.game,
               quickGameWinner(session.currentState.result?.winner),
               session.currentState.result?.reason ?? 'Battle concluded',
               new Date().toISOString(),
@@ -286,10 +206,11 @@ export function createBattleActions(
       set({ isLoading: true, error: null });
 
       try {
-        const setup = await prepareQuickGameBattle(game);
+        const battle = await loadBattle();
+        const setup = await battle.prepareQuickGameBattle(game);
         const { playerAdapted, opponentAdapted } = setup;
-        const { engine, gameUnits } = createEngineForQuickGame(
-          game,
+        const { engine, gameUnits } = battle.createEngineForQuickGame(
+          setup.game,
           setup,
           seedOverride,
         );
@@ -300,16 +221,18 @@ export function createBattleActions(
         );
         const session = interactiveSession.getSession();
 
-        await persistInteractiveLaunchRecoveryLog(session);
-        useGameplayStore.getState().setSpectatorMode(interactiveSession, {
-          enabled: true,
-          playing: true,
-          speed: 1,
-        });
+        await battle.persistInteractiveLaunchRecoveryLog(session);
+        battle.useGameplayStore
+          .getState()
+          .setSpectatorMode(interactiveSession, {
+            enabled: true,
+            playing: true,
+            speed: 1,
+          });
 
         set({
           game: {
-            ...game,
+            ...setup.game,
             status: GameStatus.Active,
             step: QuickGameStep.Playing,
             activeTacticalSession: {
@@ -345,10 +268,11 @@ export function createBattleActions(
       set({ isLoading: true, error: null });
 
       try {
-        const setup = await prepareQuickGameBattle(game);
+        const battle = await loadBattle();
+        const setup = await battle.prepareQuickGameBattle(game);
         const { playerAdapted, opponentAdapted } = setup;
-        const { engine, gameUnits } = createEngineForQuickGame(
-          game,
+        const { engine, gameUnits } = battle.createEngineForQuickGame(
+          setup.game,
           setup,
           seedOverride,
         );
@@ -359,12 +283,14 @@ export function createBattleActions(
         );
         const session = interactiveSession.getSession();
 
-        await persistInteractiveLaunchRecoveryLog(session);
-        useGameplayStore.getState().setInteractiveSession(interactiveSession);
+        await battle.persistInteractiveLaunchRecoveryLog(session);
+        battle.useGameplayStore
+          .getState()
+          .setInteractiveSession(interactiveSession);
 
         set({
           game: {
-            ...game,
+            ...setup.game,
             status: GameStatus.Active,
             step: QuickGameStep.Playing,
             turn: 1,

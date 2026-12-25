@@ -22,11 +22,15 @@ import {
 import { getBrowserPage } from '@/utils/browserPage';
 import { itemAt } from '@/utils/indexed';
 import { RecentCache } from '@/utils/recentCache';
-import { unitTechLabel } from '@/utils/unit/unitTechLabel';
 
 import type { IUnitIndexEntry, IUnitQueryCriteria } from '../core/types';
 
-import { mapRawIndexRows, type RawUnitIndexEntry } from './unitIndexMapper';
+import { matchesUnitCriteria } from './matchesUnitCriteria';
+import {
+  mapRawIndexRows,
+  type RawUnitIndexEntry,
+  withPublishedModel,
+} from './unitIndexMapper';
 import { assertUnitShape } from './unitShapeGuard';
 
 /**
@@ -64,7 +68,6 @@ export interface IFullUnit {
 export interface ICanonicalUnitService {
   getIndex(options?: UnitIndexOptions): Promise<readonly IUnitIndexEntry[]>;
   getById(id: string, options?: UnitLookupOptions): Promise<IFullUnit | null>;
-  getByIds(ids: string[], options?: UnitLookupOptions): Promise<IFullUnit[]>;
   query(criteria: IUnitQueryCriteria): Promise<readonly IUnitIndexEntry[]>;
 }
 
@@ -274,21 +277,22 @@ export class CanonicalUnitService implements ICanonicalUnitService {
       }
 
       try {
-        const unit = await this.loadJson<IFullUnit>(
+        const file = await this.loadJson<IFullUnit>(
           entry.filePath,
           options.strict,
         );
-        if (!unit) {
+        if (!file) {
           return null;
         }
         // Guard the shape before caching so no reader sees (or keeps) a
         // payload that is not a unit. Strict callers get the field issue;
         // lenient ones get null. Full contract validation runs in CI.
         assertUnitShape(
-          unit,
+          file,
           { id: entry.id, family: family ?? 'battlemechs' },
           entry.filePath,
         );
+        const unit = withPublishedModel(file);
         if (this.unitLoads.get(loadKey) === registered.load)
           this.unitCache.set(key, unit);
         return unit;
@@ -306,51 +310,13 @@ export class CanonicalUnitService implements ICanonicalUnitService {
   };
 
   /**
-   * Get multiple units by ID (parallel loading)
-   */
-  getByIds = async (
-    ids: string[],
-    options: UnitLookupOptions = {},
-  ): Promise<IFullUnit[]> => {
-    const results = await Promise.all(
-      ids.map((id) => this.getById(id, options)),
-    );
-    return results.filter((unit): unit is IFullUnit => unit !== null);
-  };
-
-  /**
    * Query units by criteria (filters index in memory)
    */
   query = async (
     criteria: IUnitQueryCriteria,
   ): Promise<readonly IUnitIndexEntry[]> => {
-    let results = await this.getIndex({ family: criteria.family });
-
-    if (criteria.techBase !== undefined) {
-      results = results.filter((e) => unitTechLabel(e) === criteria.techBase);
-    }
-
-    if (criteria.era !== undefined) {
-      results = results.filter((e) => e.era === criteria.era);
-    }
-
-    if (criteria.weightClass !== undefined) {
-      results = results.filter((e) => e.weightClass === criteria.weightClass);
-    }
-
-    if (criteria.unitType !== undefined) {
-      results = results.filter((e) => e.unitType === criteria.unitType);
-    }
-
-    if (criteria.minTonnage !== undefined) {
-      results = results.filter((e) => e.tonnage >= criteria.minTonnage!);
-    }
-
-    if (criteria.maxTonnage !== undefined) {
-      results = results.filter((e) => e.tonnage <= criteria.maxTonnage!);
-    }
-
-    return results;
+    const index = await this.getIndex({ family: criteria.family });
+    return index.filter((entry) => matchesUnitCriteria(entry, criteria));
   };
 
   invalidateUnit = (id: string, family?: UnitFamily): void => {

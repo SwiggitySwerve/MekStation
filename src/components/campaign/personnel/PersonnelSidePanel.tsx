@@ -101,7 +101,9 @@ export function PersonnelSidePanel({
     return (
       <>
         <PilotProgressionPanel pilot={pilot} campaignTerms={campaignTerms} />
-        <LeadershipSkill pilotId={pilotId} />
+        <div className="mt-4">
+          <LeadershipSkill pilotId={pilotId} />
+        </div>
       </>
     );
   };
@@ -139,7 +141,9 @@ export function PersonnelSidePanel({
         onChange={setActiveTab}
       />
 
+      {/* Keyed by person, so one's refusals and drafts stay with them. */}
       <TabPanel
+        key={pilotId}
         idBase={TABS_ID}
         active={activeTab}
         data-testid={`personnel-side-panel-tab-${activeTab}`}

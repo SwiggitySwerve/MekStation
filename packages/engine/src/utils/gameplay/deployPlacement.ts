@@ -9,7 +9,13 @@ import { battleRadiusSchema } from '@/types/gameplay/BattleLimits';
 import { itemAt } from '@/utils/indexed';
 
 import { battleRuleEnabled, readBattleOpening } from './battleOpening';
+import { battleSides, isFreeForAll } from './battleSides';
 import { OPPONENT_DEPLOY_ROW, PLAYER_DEPLOY_ROW } from './deployRows';
+import {
+  facingMiddle,
+  freeForAllPlacements,
+  nearestHex,
+} from './freeForAllPlacement';
 import { createInitialUnitState } from './gameState/initialization';
 import { coordToKey, hexDistance, hexesInRange } from './hexMath';
 import {
@@ -19,7 +25,7 @@ import {
 import { groundedDropShipFootprint, isDropShipUnit } from './unitFootprint';
 
 /** A unit's deploy hex and facing at GameCreated. */
-interface IDeployPlacement {
+export interface IDeployPlacement {
   readonly position: IHexCoordinate;
   readonly facing: Facing;
 }
@@ -29,7 +35,7 @@ interface IDeployPlacement {
  * its seven-hex footprint, another live ground unit its own hex, and any
  * other unit (airborne, carried, off the field) shares no ground hex.
  */
-type DeployOccupancy = 'footprint' | 'ground' | 'clear';
+export type DeployOccupancy = 'footprint' | 'ground' | 'clear';
 
 /** Every projection selects deployment semantics from the same verified producer. */
 export function readBattleDeployment(input: IGameCreatedPayload): {
@@ -41,8 +47,11 @@ export function readBattleDeployment(input: IGameCreatedPayload): {
   const campaignDeployment = battleRuleEnabled(payload, 'campaignDeployment');
   const placements = deployPlacementsFor(
     payload.units,
-    campaignDeployment ? payload.config.mapRadius : undefined,
+    campaignDeployment || isFreeForAll(battleSides(payload.units))
+      ? payload.config.mapRadius
+      : undefined,
     deployOccupancyFor(payload),
+    payload.config?.deployRow,
   );
   return { payload, placements, campaignDeployment };
 }
@@ -83,25 +92,58 @@ export function deployOccupancyFor(
  * OPPONENT_DEPLOY_ROW (-5) facing South, and q = the unit's index among
  * the units of its own side so far, minus 2. Development battles keep
  * every legal placement and fit overflow on the same half of the board.
- * The engine's GameCreated
+ * More than two sides stand on a ring instead (`freeForAllPlacements`).
+ * With `deployRow`
+ * (recorded when a match hides information, see `hiddenDeployRow`) the sides
+ * stand on rows +/-deployRow instead, in the middle of the row.
+ * A unit whose opening records a `startHex` stands there instead
+ * (`startHexes.ts`). The engine's GameCreated
  * reducer, the replay hex-map projection and the fog view model (for a
  * contact never observed) all place units with it.
  */
 export function deployPlacementsFor(
+  units: readonly Pick<IGameUnit, 'side' | 'startHex'>[],
+  fitRadius?: number,
+  occupancy?: readonly DeployOccupancy[],
+  deployRow?: number,
+): readonly IDeployPlacement[] {
+  const usual = usualPlacements(units, fitRadius, occupancy, deployRow);
+  if (units.every(({ startHex }) => startHex === undefined)) return usual;
+  const ring = isFreeForAll(battleSides(units));
+  return usual.map((placement, index) => {
+    const { startHex } = itemAt(units, index);
+    if (!startHex) return placement;
+    return {
+      position: startHex,
+      facing: ring ? facingMiddle(startHex) : placement.facing,
+    };
+  });
+}
+
+/** The start hexes by side and order alone, whatever the ground is. */
+function usualPlacements(
   units: readonly Pick<IGameUnit, 'side'>[],
   fitRadius?: number,
   occupancy?: readonly DeployOccupancy[],
+  deployRow?: number,
 ): readonly IDeployPlacement[] {
+  if (isFreeForAll(battleSides(units)))
+    return freeForAllPlacements(
+      units,
+      battleRadiusSchema.parse(fitRadius),
+      occupancy,
+    );
   let playerIndex = 0;
   let opponentIndex = 0;
   const preferred = units.map((unit) => {
     const isPlayer = unit.side === GameSide.Player;
     const col = isPlayer ? playerIndex++ : opponentIndex++;
+    const row = isPlayer ? PLAYER_DEPLOY_ROW : OPPONENT_DEPLOY_ROW;
+    const r = deployRow === undefined ? row : Math.sign(row) * deployRow;
+    // The middle column of row r is -r / 2.
+    const middle = deployRow === undefined ? 0 : Math.trunc(r / 2);
     return {
-      position: {
-        q: col - 2,
-        r: isPlayer ? PLAYER_DEPLOY_ROW : OPPONENT_DEPLOY_ROW,
-      },
+      position: { q: col - 2 - middle, r },
       facing: isPlayer ? Facing.North : Facing.South,
     };
   });
@@ -197,7 +239,7 @@ function placeFootprints(
           )
         );
       };
-      const best = nearest(candidates, wanted(index), fits);
+      const best = nearestHex(candidates, wanted(index), fits);
       if (!best) return undefined;
       centers.set(index, best);
       positions.add(coordToKey(best));
@@ -232,7 +274,7 @@ function placeFootprints(
   for (const index of singles) {
     if (placed.has(index)) continue;
     const side = sideOf(index);
-    const best = nearest(
+    const best = nearestHex(
       candidates,
       wanted(index),
       (hex) => hex.r * side > 0 && free(index, hex),
@@ -244,23 +286,4 @@ function placeFootprints(
     ...placement,
     position: placed.get(index)!,
   }));
-}
-
-/** hexesInRange has a stable axial order, including ties for nearest. */
-function nearest(
-  candidates: readonly IHexCoordinate[],
-  from: IHexCoordinate,
-  accept: (hex: IHexCoordinate) => boolean,
-): IHexCoordinate | undefined {
-  let best: IHexCoordinate | undefined;
-  let distance = Infinity;
-  for (const candidate of candidates) {
-    if (!accept(candidate)) continue;
-    const next = hexDistance(candidate, from);
-    if (next < distance) {
-      best = candidate;
-      distance = next;
-    }
-  }
-  return best;
 }

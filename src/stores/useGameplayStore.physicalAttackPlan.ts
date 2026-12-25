@@ -5,7 +5,7 @@ import type { IPhysicalAttackPlan } from '@/lib/battle-session/planning/plannedO
 import type { IWeaponLocationSource } from '@/utils/gameplay/gameSessionPhysicalWeaponUsage';
 import type {
   IPhysicalAttackInput,
-  PhysicalAttackLimb,
+  PhysicalOrderLimb,
   PhysicalAttackType,
 } from '@/utils/gameplay/physicalAttacks/types';
 
@@ -25,7 +25,7 @@ export interface IPhysicalAttackPlanState {
   setPhysicalAttackTarget: (unitId: string | null) => void;
   setPhysicalAttackType: (
     attackType: PhysicalAttackType | null,
-    limb?: PhysicalAttackLimb | null,
+    limb?: PhysicalOrderLimb | null,
   ) => void;
   /**
    * Stages a dock command or hotkey: target and attack in one step. The panel
@@ -35,7 +35,7 @@ export interface IPhysicalAttackPlanState {
   stagePhysicalAttackCommand: (
     targetUnitId: string | null,
     attackType: PhysicalAttackType,
-    limb?: PhysicalAttackLimb | null,
+    limb?: PhysicalOrderLimb | null,
   ) => void;
   setPhysicalAttackTwoHandedZweihander: (enabled: boolean) => void;
   setPhysicalAttackINarcPod: (
@@ -79,6 +79,27 @@ const EMPTY_PHYSICAL_PLAN: IPhysicalAttackPlan = {
   twoHandedZweihander: false,
 };
 
+/** The plan with another attack: only a brush-off keeps its iNarc pod. */
+function planWithAttack(
+  plan: IPhysicalAttackPlan,
+  attackType: PhysicalAttackType | null,
+  limb: PhysicalOrderLimb | null,
+): IPhysicalAttackPlan {
+  const { selectedINarcPod, ...basePlan } = plan;
+  return {
+    ...basePlan,
+    attackType,
+    limb,
+    twoHandedZweihander:
+      limb !== 'bothArms' &&
+      isZweihanderPhysicalAttackType(attackType) &&
+      plan.twoHandedZweihander,
+    ...(attackType === 'brush-off' && selectedINarcPod !== undefined
+      ? { selectedINarcPod }
+      : {}),
+  };
+}
+
 export const usePhysicalAttackPlanStore = create<IPhysicalAttackPlanState>(
   (set) => ({
     physicalAttackPlan: EMPTY_PHYSICAL_PLAN,
@@ -96,49 +117,21 @@ export const usePhysicalAttackPlanStore = create<IPhysicalAttackPlanState>(
       }),
 
     setPhysicalAttackType: (attackType, limb = null) =>
-      set((state) => {
-        const { selectedINarcPod, ...basePlan } = state.physicalAttackPlan;
-        const nextPlan: IPhysicalAttackPlan = {
-          ...basePlan,
+      set((state) => ({
+        physicalAttackPlan: planWithAttack(
+          state.physicalAttackPlan,
           attackType,
           limb,
-          twoHandedZweihander: isZweihanderPhysicalAttackType(attackType)
-            ? state.physicalAttackPlan.twoHandedZweihander
-            : false,
-        };
-        if (attackType === 'brush-off' && selectedINarcPod !== undefined) {
-          return {
-            physicalAttackPlan: {
-              ...nextPlan,
-              selectedINarcPod,
-            },
-          };
-        }
-        return { physicalAttackPlan: nextPlan };
-      }),
+        ),
+      })),
 
     stagePhysicalAttackCommand: (targetUnitId, attackType, limb = null) =>
-      set((state) => {
-        const { selectedINarcPod, ...basePlan } = state.physicalAttackPlan;
-        const nextPlan: IPhysicalAttackPlan = {
-          ...basePlan,
+      set((state) => ({
+        physicalAttackPlan: {
+          ...planWithAttack(state.physicalAttackPlan, attackType, limb),
           targetUnitId,
-          attackType,
-          limb,
-          twoHandedZweihander: isZweihanderPhysicalAttackType(attackType)
-            ? state.physicalAttackPlan.twoHandedZweihander
-            : false,
-        };
-        if (attackType === 'brush-off' && selectedINarcPod !== undefined) {
-          return {
-            physicalAttackPlan: {
-              ...nextPlan,
-              selectedINarcPod,
-            },
-          };
-        }
-        return { physicalAttackPlan: nextPlan };
-      }),
+        },
+      })),
 
     setPhysicalAttackTwoHandedZweihander: (enabled) =>
       set((state) => ({
@@ -288,7 +281,7 @@ export function classifyPhysicalCommit(
 
 function explicitWeaponsFiredFromArmForCommit(
   attackType: PhysicalAttackType,
-  limb: PhysicalAttackLimb | null,
+  limb: PhysicalOrderLimb | null,
   args: ICommitPhysicalAttackArgs,
 ): readonly string[] | undefined {
   if (

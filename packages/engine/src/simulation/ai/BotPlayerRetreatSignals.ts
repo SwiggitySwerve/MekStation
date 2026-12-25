@@ -64,25 +64,3 @@ export function computeRetreatSignals(
 
   return { ratio, hasVitalCrit };
 }
-
-export function computeMovementHeat(
-  movementType: MovementType,
-  hexesMoved: number,
-): number {
-  switch (movementType) {
-    case MovementType.Stationary:
-      return 0;
-    case MovementType.Walk:
-      return 1;
-    case MovementType.Run:
-      return 2;
-    case MovementType.Sprint:
-      return 3;
-    case MovementType.Evade:
-      return 4;
-    case MovementType.Jump:
-      return Math.max(hexesMoved, 3);
-    default:
-      return 0;
-  }
-}

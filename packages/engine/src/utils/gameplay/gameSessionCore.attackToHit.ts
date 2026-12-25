@@ -14,10 +14,10 @@ import type {
   IndirectFireResolutionInput,
 } from './gameSessionCore.attack.types';
 
-import { calculateGroundToAirAltitudeModifier } from './aerospace/groundToAir';
+import { flightAttackModifier } from './aerospace/flightAttack';
 import {
   buildSecondaryTargetState,
-  primaryFireTargetThisTurn,
+  fireTargetsThisTurn,
 } from './attackTargets';
 import { hydrateC3NetworkStateFromGameState } from './c3Network';
 import { airborneTerrainFeaturesFromSession } from './combatAirborneTerrain';
@@ -42,10 +42,8 @@ import {
 } from './toHit';
 import { modifiersEqual, rangedTargetNumber } from './toHit/aggregation';
 import { calculateVolleyToHit } from './toHit/c3';
-import {
-  calculateEnhancedImagingTerrainModifier,
-  filterTargetTerrainModifierForTarget,
-} from './toHit/environmentModifiers';
+import { calculateEnhancedImagingTerrainModifier } from './toHit/environmentModifiers';
+import { probeWoodsRelief } from './toHit/probeRelief';
 import { applySemiGuidedTag } from './toHit/semiGuidedTagModifiers';
 import { sessionCombatState } from './unitRosterTypes';
 
@@ -85,7 +83,7 @@ function buildBaseToHit(
   indirectFireResolution: IIndirectFireResolution | undefined,
 ) {
   const primaryWeapon = context.weapons[0];
-  const groundToAirAltitudeModifier = calculateGroundToAirAltitudeModifier(
+  const flightModifier = flightAttackModifier(
     participants.attackerUnit,
     participants.targetUnit,
   );
@@ -110,7 +108,7 @@ function buildBaseToHit(
           context.session.currentState,
           context.attackerId,
           context.targetId,
-          primaryFireTargetThisTurn(context.session, context.attackerId),
+          fireTargetsThisTurn(context.session, context.attackerId),
         ),
     {
       volley: context.weapons,
@@ -134,7 +132,7 @@ function buildBaseToHit(
     },
   );
   const shotModifiers = [
-    ...(groundToAirAltitudeModifier ? [groundToAirAltitudeModifier] : []),
+    ...(flightModifier ? [flightModifier] : []),
     ...(primaryWeapon
       ? boardNarcPodModifiers(
           context.session.currentState.units,
@@ -242,21 +240,25 @@ function addTerrainModifiers(
   context: IDeclareAttackContext,
   { attackerUnit, targetUnit }: IAttackParticipants,
 ): void {
+  const probeRelief = probeWoodsRelief({
+    state: context.session.currentState,
+    attackerId: context.attackerId,
+    targetId: context.targetId,
+    interveningEffects: context.interveningTerrainEffects,
+    targetTerrain: airborneTerrainFeaturesFromSession(
+      context.session,
+      targetUnit.position,
+    ),
+  });
+  if (probeRelief) modifiers.push(probeRelief);
+
   modifiers.push(
     ...interveningTerrainModifiers(context.interveningTerrainEffects),
   );
 
-  const effectiveTargetTerrainModifier = filterTargetTerrainModifierForTarget(
-    context.targetTerrainModifier,
-    targetUnit,
-  );
-  if (effectiveTargetTerrainModifier) {
-    modifiers.push({
-      name: effectiveTargetTerrainModifier.name,
-      value: effectiveTargetTerrainModifier.value,
-      source: effectiveTargetTerrainModifier.source,
-      description: effectiveTargetTerrainModifier.description,
-    });
+  if (context.targetTerrainModifier) {
+    const { name, value, source, description } = context.targetTerrainModifier;
+    modifiers.push({ name, value, source, description });
   }
 
   const imagingModifier = calculateEnhancedImagingTerrainModifier({

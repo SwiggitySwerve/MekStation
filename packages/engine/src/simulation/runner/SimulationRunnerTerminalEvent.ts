@@ -8,9 +8,9 @@ import {
 } from '@/types/gameplay';
 import { evaluateObjectiveOutcome } from '@/utils/gameplay/objectives/objectiveEngine';
 import { resolveTurnLimitWinner } from '@/utils/gameplay/turnLimitOutcome';
-import { getUnitOperability } from '@/utils/gameplay/unitOperability';
 
 import { createGameEvent } from './phases/utils';
+import { hasOperableUnit } from './SimulationRunnerState';
 
 type RunnerWinner = 'player' | 'opponent' | 'draw' | null;
 
@@ -18,12 +18,6 @@ function toGameEndedWinner(winner: RunnerWinner): GameSide | 'draw' {
   if (winner === 'player') return GameSide.Player;
   if (winner === 'opponent') return GameSide.Opponent;
   return 'draw';
-}
-
-function hasOperableUnit(state: IGameState, side: GameSide): boolean {
-  return Object.values(state.units).some(
-    (unit) => unit.side === side && getUnitOperability(unit).crewActive,
-  );
 }
 
 function determineGameEndedReason(options: {

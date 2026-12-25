@@ -2,7 +2,6 @@ import type { IHexGrid } from '@/types/gameplay';
 import type { FiringArc } from '@/types/gameplay';
 
 import { hasAmmoForAI } from '@/utils/gameplay/ammoTracking/weapons';
-import { determineArc } from '@/utils/gameplay/firingArcs';
 import {
   hullDownLegWeaponBlockedReason,
   hullDownVehicleFrontWeaponBlockedReason,
@@ -27,8 +26,8 @@ import { weaponMountCoversTargetArc } from '@/utils/gameplay/weaponMountArcs';
 import {
   type IAttackerArcContext,
   type IWeaponMountFacingProfile,
-  resolveAttackerTorsoFacing,
   weaponMountCanFireAtHex,
+  armsHeld,
 } from '@/utils/gameplay/weaponMountFiringArc';
 
 import type { IAIUnitState, IWeapon } from './types';
@@ -50,9 +49,12 @@ export function attackerArcContextFromAIUnit(
     secondaryFacing: attacker.secondaryFacing,
     frontTurretFacing: attacker.frontTurretFacing,
     torsoTwist: attacker.torsoTwist,
+    ...(attacker.mountFacings ? { mountFacings: attacker.mountFacings } : {}),
+    ...armsHeld(attacker),
     prone: attacker.prone === true,
     unitType: attacker.unitType,
     combatStateKind: attacker.combatStateKind,
+    onlyMainGunTurns: attacker.onlyMainGunTurns,
   };
 }
 
@@ -83,38 +85,6 @@ function effectiveAIMountArcProfile(
   }
 
   return weapon;
-}
-
-/**
- * Per `improve-bot-basic-combat-competence` task 3.2: the arc the
- * target hex lies in relative to the attacker's effective torso/primary facing
- * (delegated to `weaponMountFiringArc.resolveAttackerTorsoFacing` so prone
- * Mechs, vehicles/non-Mechs, and `secondaryFacing` are handled by the single
- * shared owner without double-stacking torso twist).
- *
- * NOTE: `calculateFiringArc` (in `firingArc.ts`) computes the arc
- * the ATTACKER is in relative to the TARGET's facing (used for hit
- * location). We need the dual — what arc the TARGET is in relative
- * to the ATTACKER — so we use `determineArc` with the attacker as
- * the "observer" directly.
- */
-export function targetArcFromAttacker(
-  attacker: IAIUnitState,
-  target: IAIUnitState,
-): FiringArc {
-  const attackerFacing = resolveAttackerTorsoFacing(
-    attackerArcContextFromAIUnit(attacker),
-  );
-
-  return determineArc(
-    {
-      unitId: attacker.unitId,
-      coord: attacker.position,
-      facing: attackerFacing,
-      prone: attacker.prone === true,
-    },
-    target.position,
-  ).arc;
 }
 
 /**
@@ -261,7 +231,7 @@ export function orderWeaponsByEfficiency(
   return ranked.map((r) => r.weapon);
 }
 
-export function bracketRankFor(weapon: IWeapon, distance: number): number {
+function bracketRankFor(weapon: IWeapon, distance: number): number {
   if (distance <= weapon.shortRange) return 0;
   if (distance <= weapon.mediumRange) return 1;
   if (distance <= weapon.longRange) return 2;
@@ -356,9 +326,9 @@ export function selectPlannableWeapons(
  * (`heatBudgetBeforeSinks`).
  *
  * While projected > threshold, drop the LOWEST damage-per-heat
- * weapon (tail of the sorted list — preserves ordering invariant
- * from `orderWeaponsByEfficiency`) and recompute. Returns the
- * trimmed list.
+ * weapon that makes heat (preserves ordering invariant from
+ * `orderWeaponsByEfficiency`) and recompute. A weapon without heat stays,
+ * since dropping it lowers nothing. Returns the trimmed list.
  */
 export function applyHeatBudget(
   weapons: readonly IWeapon[],
@@ -372,7 +342,7 @@ export function applyHeatBudget(
 
   const efficiency = (w: IWeapon) => w.damage / Math.max(1, w.heat);
 
-  while (projected() > safeHeatThreshold && result.length > 0) {
+  while (projected() > safeHeatThreshold && result.some((w) => w.heat > 0)) {
     // Find the weapon with lowest efficiency in the result list.
     // This drops from the TAIL of the sorted list — preserving the
     // descending-efficiency invariant from `orderWeaponsByEfficiency`
@@ -380,6 +350,7 @@ export function applyHeatBudget(
     let worstIdx = 0;
     let worst: IWeapon | undefined;
     for (const [i, weapon] of result.entries()) {
+      if (weapon.heat <= 0) continue;
       if (!worst || efficiency(weapon) < efficiency(worst)) {
         worstIdx = i;
         worst = weapon;

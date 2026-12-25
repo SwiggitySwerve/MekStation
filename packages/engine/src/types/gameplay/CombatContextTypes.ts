@@ -6,12 +6,8 @@ import type { VariableRangeMode } from '@/utils/gameplay/quirkModifiers/types';
 
 import type { MechLocation } from '../construction/CriticalSlotAllocation';
 import type { TurretType } from '../unit/VehicleInterfaces';
-import type {
-  IDiceRoll,
-  IToHitModifierDetail,
-  IWeaponAttack,
-} from './CombatAttackTypes';
-import type { AimedLocation, CombatLocation } from './CombatLocationTypes';
+import type { IToHitModifierDetail } from './CombatAttackTypes';
+import type { AimedLocation } from './CombatLocationTypes';
 import type { IToHitModifier } from './GameSessionAttackEvents';
 import type { IUnitGameState } from './GameSessionStateTypes';
 import type {
@@ -52,10 +48,6 @@ export interface IPilotMatchSummary {
   readonly wasConscious: boolean;
 }
 
-// =============================================================================
-// Cluster Weapons
-// =============================================================================
-
 /**
  * Cluster hit table row.
  */
@@ -65,40 +57,6 @@ export interface IClusterHitRow {
   /** Hits by cluster size (2, 3, 4, 5, 6, 7, 8, 9, 10, 12, 15, 20) */
   readonly hits: Record<number, number>;
 }
-
-/**
- * Cluster attack result.
- */
-export interface IClusterResult {
-  /** Weapon fired */
-  readonly weapon: IWeaponAttack;
-  /** Roll on cluster table */
-  readonly clusterRoll: IDiceRoll;
-  /** Number of missiles/projectiles that hit */
-  readonly hitsScored: number;
-  /** Damage per hit */
-  readonly damagePerHit: number;
-  /** Total damage */
-  readonly totalDamage: number;
-  /** Distribution of hits across locations */
-  readonly hitDistribution: readonly IClusterHitLocation[];
-}
-
-/**
- * Single cluster hit location.
- */
-export interface IClusterHitLocation {
-  /** Location hit */
-  readonly location: CombatLocation;
-  /** Hit location roll */
-  readonly roll: IDiceRoll;
-  /** Damage at this location */
-  readonly damage: number;
-}
-
-// =============================================================================
-// Combat Context
-// =============================================================================
 
 /**
  * Actuator damage state for an arm.
@@ -145,12 +103,18 @@ interface IRangedUnitIdentity {
 }
 
 export interface IAttackerState extends IRangedUnitIdentity {
+  /** Moving and lost sensors cost a dual cockpit's gunner half. */
+  readonly dualCockpitGunner?: boolean;
   readonly gunnery: number;
   /** In a chain whip grip, so shooting the other unit in it. */
   readonly chainWhipGripped?: boolean;
   readonly movementType: MovementType;
+  /** A failed skid roll this turn; it replaces the movement modifier. */
+  readonly skiddedThisTurn?: boolean;
   readonly isAirborne?: boolean;
   readonly outOfControl?: boolean;
+  /** An aircraft's sensor and fire control system hits. */
+  readonly aircraftHits?: { readonly sensor: number; readonly fcs: number };
   readonly heat: number;
   readonly damageModifiers: readonly IToHitModifierDetail[];
   readonly pilotWounds?: number;
@@ -160,6 +124,8 @@ export interface IAttackerState extends IRangedUnitIdentity {
   readonly hasIndustrialStructure?: boolean;
   /** Arm damage by weapon id, for the weapons in a damaged arm. */
   readonly armDamageByWeapon?: Readonly<Record<string, IActuatorDamage>>;
+  /** What a ProtoMech's arm criticals add, by weapon id. */
+  readonly protoArmCriticalsByWeapon?: Readonly<Record<string, number>>;
   /** What a shield on the arm adds, by weapon id. */
   readonly shieldToHitByWeapon?: Readonly<Record<string, number>>;
   readonly targetingComputer?: boolean;
@@ -227,6 +193,8 @@ export interface IAttackerState extends IRangedUnitIdentity {
  * Target combat state for to-hit calculation.
  */
 export interface ITargetState extends IRangedUnitIdentity {
+  /** Harder to hit while it moves on the ground. */
+  readonly dualCockpitPilot?: boolean;
   readonly motionType?: string;
   readonly chainWhipGripped?: boolean;
   readonly movementType: MovementType;
@@ -298,10 +266,6 @@ export {
   isTorsoLocation,
 } from './CombatLocationHelpers';
 
-// =============================================================================
-// Battle Armor Combat State
-// =============================================================================
-
 /**
  * Per-trooper state tracked throughout a match. Dead troopers are retained
  * with `alive: false` so index positions remain stable for mounted-trooper
@@ -321,7 +285,7 @@ export interface ITrooperState {
 
 /**
  * Squad-level combat slice for a BA unit. Carried alongside the immutable
- * `IBattleArmorUnit` construction record so the engine can track per-battle
+ * construction record so the engine can track per-battle
  * mutable state without mutating the unit definition.
  *
  * `swarmedByUnitIds` exists here so this interface can be embedded on ANY
@@ -342,10 +306,6 @@ export interface IBASquadCombatState {
   /** True when stealth armor was activated this turn. */
   stealthActiveThisTurn: boolean;
 }
-
-// =============================================================================
-// Battle Armor Combat Events
-// =============================================================================
 
 /**
  * Discriminated union of all BA-specific combat events emitted by the

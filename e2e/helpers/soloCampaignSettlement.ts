@@ -248,7 +248,18 @@ export async function checkSettledDesk(
     after.missions.filter((row) => row.gameSessionId === matchId),
   ).toHaveLength(1);
   expect(after.balance).toBe(before.balance + receipt.payment);
-  expect(after.transactions).toHaveLength(before.transactions.length + 1);
+  // The contract's payment, and the salvage share when the employer pays cash.
+  const cash = after.salvage[matchId].exchangePaid ?? 0;
+  expect(after.transactions).toEqual([
+    ...before.transactions,
+    expect.objectContaining({
+      type: 'income',
+      amount: receipt.payment - cash,
+    }),
+    ...(cash
+      ? [expect.objectContaining({ type: 'salvage', amount: cash })]
+      : []),
+  ]);
   expect(after.salvage[matchId].totalValueMercenary).toBe(receipt.salvageValue);
   expect(
     after.repairs.filter((ticket) => ticket.matchId === matchId),

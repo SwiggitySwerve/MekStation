@@ -38,26 +38,6 @@ export function roll2d6(random: RandomFn): number {
 }
 
 /**
- * Gets shorthanded modifier based on doctor's patient load.
- *
- * @stub Plan 7 - Replace with actual patient count lookup
- *
- * @param _doctorEntry - The doctor roster entry
- * @param _pilot - The doctor's vault pilot (null for NPC doctors)
- * @param _options - Campaign options
- * @returns Shorthanded modifier (0 if not overloaded)
- */
-function getShorthandedModifier(
-  doctorEntry: ICampaignRosterEntry,
-  _pilot: IPilot | null,
-  _options: ICampaignOptions,
-): number {
-  const patientCount = doctorEntry.assignedPatientIds?.length ?? 0;
-  const capacity = doctorEntry.patientCapacity ?? 6;
-  return Math.max(0, patientCount - capacity);
-}
-
-/**
  * Natural healing without a doctor.
  * Much slower than with medical care.
  *
@@ -98,20 +78,11 @@ export function naturalHealing(
  *
  * Modifiers:
  * - Tougher Healing: +1 per injury beyond 2 (if enabled)
- * - Shorthanded: +X if doctor overloaded (Plan 7)
  *
  * NPC behavior: NPCs heal too (medical domain = PROCESS). Pass
  * `doctorEntry = null` when no doctor is available (natural healing path).
  * NPC patients resolve injuries from `patientEntry.injuries ?? []`.
  * NPC doctors from `doctorEntry.pilotId` when `doctorPilot` is null.
- *
- * @param patientEntry - The injured person's roster entry
- * @param injury - The injury being treated
- * @param doctorEntry - The doctor's roster entry (null = natural healing)
- * @param doctorPilot - The doctor's vault pilot (null for NPCs or no doctor)
- * @param options - Campaign options
- * @param random - Injectable random function (0-1)
- * @returns Medical check result
  */
 export function standardMedicalCheck(
   patientEntry: ICampaignRosterEntry,
@@ -126,17 +97,14 @@ export function standardMedicalCheck(
     return naturalHealing(patientEntry, injury);
   }
 
-  // Get medicine skill
   const medicineSkill = medicineTarget(doctorEntry, doctorPilot);
 
-  // Calculate modifiers
   const modifiers: { name: string; value: number }[] = [
     { name: 'Medicine Skill', value: medicineSkill },
   ];
 
   // Tougher healing: +1 per injury beyond 2, unless switched off. Saves from
   // before the option have no value and keep it.
-  // Entry.injuries defaults to [] when unset
   const patientInjuries = patientEntry.injuries ?? [];
   const tougherHealingModifier =
     options.tougherHealing === false
@@ -146,26 +114,12 @@ export function standardMedicalCheck(
     modifiers.push({ name: 'Tougher Healing', value: tougherHealingModifier });
   }
 
-  // Shorthanded modifier (Plan 7)
-  const shorthandedModifier = getShorthandedModifier(
-    doctorEntry,
-    doctorPilot,
-    options,
-  );
-  if (shorthandedModifier > 0) {
-    modifiers.push({ name: 'Shorthanded', value: shorthandedModifier });
-  }
-
-  // Calculate target number
   const targetNumber = modifiers.reduce((sum, m) => sum + m.value, 0);
 
-  // Roll 2d6
   const roll = roll2d6(random);
 
-  // Calculate margin
   const margin = roll - targetNumber;
 
-  // Determine outcome
   const outcome = margin >= 0 ? 'healed' : 'no_change';
   const healingDaysReduced = margin >= 0 ? injury.daysToHeal : 0;
 

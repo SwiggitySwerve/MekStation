@@ -12,6 +12,8 @@ import type {
   IMovementCapability,
 } from '@/types/gameplay/HexGridInterfaces';
 
+import { missionGoalFor } from '@/simulation/ai/AIMissionGoal';
+import { openingOf } from '@/simulation/ai/AIUnitProjection';
 import { requestAIMovement, type IAIPlayer } from '@/simulation/ai/IAIPlayer';
 import { MovementType } from '@/types/gameplay/HexGridInterfaces';
 import { pendingAltitudeControlMovementCost } from '@/utils/gameplay/movement/altitudeControlAccounting';
@@ -76,6 +78,7 @@ export function visibleOpponents(
   known = viewerKnownSessionUnits(session, grid, side),
 ): IAIUnitState[] {
   const sides = new Map(session.units.map((unit) => [unit.id, unit.side]));
+  const opening = openingOf(session.units);
   return Object.values(known)
     .filter((unit) => {
       const unitSide = unit.side ?? sides.get(unit.id);
@@ -88,6 +91,7 @@ export function visibleOpponents(
         unit,
         weaponsByUnit.get(unit.id) ?? [],
         gunneryByUnit.get(unit.id) ?? 4,
+        { opening },
       ),
     );
 }
@@ -105,16 +109,25 @@ export function chooseAIMovement(
     botPlayer,
     capability,
   } = input;
-  const aiUnit = toAIUnitState(
-    unit,
-    weaponsByUnit.get(unitId) ?? [],
-    gunneryByUnit.get(unitId) ?? 4,
-    { hasJustStood: hasPendingStandaloneStandUp(session, unitId) },
-  );
   const side =
     unit.side ?? session.units.find((entry) => entry.id === unitId)?.side;
   if (side === undefined) return null;
   const known = viewerKnownSessionUnits(session, input.grid, side);
+  const missionGoal = missionGoalFor(
+    session.currentState,
+    known,
+    unit,
+    session.config.mapRadius,
+  );
+  const aiUnit = {
+    ...toAIUnitState(
+      unit,
+      weaponsByUnit.get(unitId) ?? [],
+      gunneryByUnit.get(unitId) ?? 4,
+      { hasJustStood: hasPendingStandaloneStandUp(session, unitId) },
+    ),
+    ...(missionGoal ? { missionGoal } : {}),
+  };
   // A hidden unit must not show itself by the hexes it blocks either. The
   // move is still checked against the real board before it is committed.
   const grid =

@@ -15,6 +15,7 @@ import type { IAppliedCombatOutcome } from '@/types/combat/CombatOutcome';
 import type { IPilot } from '@/types/pilot';
 
 import { settledRoster } from '@/lib/campaign/battle/settledRoster';
+import { withoutLapsedCommanders } from '@/lib/campaign/campaignForces';
 import { deserializeRosterEntry } from '@/lib/campaign/persistence/rosterEntry';
 import {
   deserializeCampaignBody,
@@ -67,17 +68,29 @@ export function planCoopBattle(
     campaign: deserializeCampaignBody(body),
     outcome: withRosterUnits(outcome),
     roster: before,
+    units: old.units,
     pilots,
     nowIso,
     writesVault: true,
   });
   if (plan.effects.quarantineRecords.length > 0)
     throw new Error('A unit of the battle is not on the campaign roster');
-  const next = serializeCampaign(plan.campaign);
   const roster = before.map((pilot) => ({
     ...pilot,
     ...plan.pilotPatches.get(pilot.pilotId),
   }));
+  const next = serializeCampaign({
+    ...plan.campaign,
+    forces: withoutLapsedCommanders(
+      plan.campaign.forces,
+      {
+        units: old.units,
+        pilots: roster,
+        vaultPilot: (id) => pilots.find((pilot) => pilot.id === id) ?? null,
+      },
+      nowIso,
+    ),
+  });
   return {
     body: {
       ...body,

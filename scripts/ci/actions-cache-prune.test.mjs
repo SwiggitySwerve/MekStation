@@ -483,6 +483,7 @@ function fakeGh(
   caches,
   {
     open = [],
+    branches = ['main'],
     failDelete = {},
     failList = {},
     onRequest = () => {},
@@ -505,14 +506,18 @@ function fakeGh(
     }
     const url = new URL(`https://x/${endpoint}`);
     const page = Number(url.searchParams.get('page'));
-    // failList keys: `caches:<page>` or `pulls:<page>`.
-    const kind = url.pathname.endsWith('/pulls') ? 'pulls' : 'caches';
+    // failList keys: `caches:<page>`, `pulls:<page>` or `branches:<page>`.
+    const kind = url.pathname.split('/').pop();
     const error = scripted(failList, `${kind}:${page}`);
     if (error) throw Object.assign(new Error(error.message), error);
     if (url.pathname.endsWith('/pulls'))
       return open
         .slice((page - 1) * 100, page * 100)
         .map((n) => ({ number: n }));
+    if (kind === 'branches')
+      return branches
+        .slice((page - 1) * 100, page * 100)
+        .map((name) => ({ name }));
     return { actions_caches: caches.slice((page - 1) * 100, page * 100) };
   };
   return { calls, request };
@@ -1052,6 +1057,63 @@ test('listing policy: a 401 or a 403 that is not a rate limit stops at once and 
     });
 });
 
+/** Caches of a deleted branch, a living one, a tag and main, each once. */
+function branchFixture() {
+  const on = (ref) =>
+    cache(nextjs('d'), { ref, created: NOW - HOUR, accessed: NOW - HOUR });
+  return {
+    main: on(MAIN),
+    gone: on('refs/heads/w8/landing'),
+    living: on('refs/heads/w8/landing-2'),
+    tag: on('refs/tags/w8/landing'),
+  };
+}
+
+test('deleted branches: every cache of a branch that no longer exists goes; main, living branches and tags keep theirs', async () => {
+  const { main, gone, living, tag } = branchFixture();
+  const names = Array.from({ length: 100 }, (_, i) => `a-${i}`);
+  const gh = fakeGh([main, gone, living, tag], {
+    branches: [...names, 'main', 'w8/landing-2'],
+  });
+  const run = await liveRun(gh);
+  assert.equal(run.code, 0);
+  assert.deepEqual(
+    gh.calls.filter((c) => c.startsWith('DELETE')),
+    [`DELETE repos/${REPO}/actions/caches/${gone.id}`],
+  );
+  assert.ok(run.lines.some((l) => l.endsWith('(deleted-branch)')));
+});
+
+test('deleted branches: main is never taken for a deleted branch, whatever the branch listing says', () => {
+  const { main, gone } = branchFixture();
+  const plan = (branches) =>
+    planPrune([main, gone], { now: NOW, openPrs: new Set(), branches }).map(
+      ({ cache: c }) => c.id,
+    );
+  assert.deepEqual(plan(new Set(['other'])), [gone.id]);
+  // No listing: no branch counts as deleted.
+  assert.deepEqual(plan(undefined), []);
+});
+
+test('deleted branches: a failed, empty or main-less branch listing deletes nothing at all', async (t) => {
+  const superseded = cache(nextjs('0'), { created: NOW - 300 * HOUR });
+  const notFound = { status: 404, message: 'gh: Not Found (HTTP 404)' };
+  for (const [name, options, code] of [
+    ['empty', { branches: [] }, 1],
+    ['without main', { branches: ['w8/landing-2'] }, 1],
+    ['404', { failList: { 'branches:1': notFound } }, 1],
+    ['persistent 5xx', { failList: { 'branches:1': serverError } }, 0],
+  ])
+    await t.test(name, async () => {
+      const { main, gone } = branchFixture();
+      const gh = fakeGh([superseded, main, gone], options);
+      const run = await liveRun(gh);
+      assert.equal(run.code, code);
+      assert.equal(run.deletes, 0);
+      assert.ok(gh.calls.some((c) => c.includes('/branches?')));
+    });
+});
+
 test('listing policy: any other listing failure (a 404 included) deletes nothing and exits 1', async () => {
   const message = 'gh: Not Found (HTTP 404)';
   const gh = fakeGh(listingPolicyFixture(), {
@@ -1134,12 +1196,12 @@ test('deadline: the deadline plus one slow request and job setup fits the job ti
   assert.ok(RUN_DEADLINE_MS + 60e3 + 60e3 <= timeout, `${timeout} ms`);
 });
 
-// Only a finished push or schedule run of PR Checks on main, in this
+// Only a finished daily run of PR Checks on main, in this
 // repository, may start a prune from workflow_run.
 const PRUNE_IF =
   "github.ref == 'refs/heads/main' && (github.event_name != 'workflow_run' ||" +
   " (github.event.workflow_run.head_branch == 'main' &&" +
-  " (github.event.workflow_run.event == 'push' || github.event.workflow_run.event == 'schedule') &&" +
+  " github.event.workflow_run.event == 'schedule' &&" +
   ' github.event.workflow_run.head_repository.full_name == github.repository &&' +
   " (github.event.workflow_run.conclusion == 'success' || github.event.workflow_run.conclusion == 'failure')))";
 
@@ -1309,7 +1371,7 @@ test('expression evaluator: literals, paths, comparisons, precedence and null pa
   assert.throws(() => evaluate('github.ref ==', context));
 });
 
-test("guard: workflow_run starts a prune only for main's finished push or schedule PR Checks in this repository", () => {
+test("guard: workflow_run starts a prune only for main's finished daily PR Checks in this repository", () => {
   const workflow = parse(
     fs.readFileSync(
       path.join(root, '.github/workflows/actions-cache-prune.yml'),
@@ -1320,7 +1382,7 @@ test("guard: workflow_run starts a prune only for main's finished push or schedu
   const run = (overrides) => ({
     head_branch: 'main',
     head_sha: 'f'.repeat(40),
-    event: 'push',
+    event: 'schedule',
     conclusion: 'success',
     head_repository: { full_name: REPO },
     ...overrides,
@@ -1342,17 +1404,13 @@ test("guard: workflow_run starts a prune only for main's finished push or schedu
       context('workflow_dispatch', null, 'refs/heads/feature'),
       false,
     ],
-    ['main push run, success', context('workflow_run', run()), true],
+    ['main daily run, success', context('workflow_run', run()), true],
     [
-      'main push run, failure',
+      'main daily run, failure',
       context('workflow_run', run({ conclusion: 'failure' })),
       true,
     ],
-    [
-      'main schedule run',
-      context('workflow_run', run({ event: 'schedule' })),
-      true,
-    ],
+    ['main push run', context('workflow_run', run({ event: 'push' })), false],
     [
       'pull_request run whose head branch is main',
       context('workflow_run', run({ event: 'pull_request' })),
@@ -1377,7 +1435,7 @@ test("guard: workflow_run starts a prune only for main's finished push or schedu
       false,
     ],
     [
-      'push run of another branch',
+      'daily run of another branch',
       context('workflow_run', run({ head_branch: 'feature' })),
       false,
     ],

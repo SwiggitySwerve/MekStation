@@ -251,8 +251,6 @@ export interface FwsArmorTabViewModel {
   readonly hasMaxPoints: boolean;
   readonly hasRawPoints: boolean;
   readonly hasAvailablePoints: boolean;
-  readonly hasMaxTonnage: boolean;
-  readonly hasInstalledTonnage: boolean;
   readonly maximumPoints: number | undefined;
   readonly rawPoints: number | undefined;
   readonly availablePoints: number | undefined;
@@ -356,8 +354,6 @@ export function buildFwsArmorTabViewModel(
     hasMaxPoints,
     hasRawPoints,
     hasAvailablePoints,
-    hasMaxTonnage,
-    hasInstalledTonnage,
     maximumPoints,
     rawPoints,
     availablePoints,

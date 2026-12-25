@@ -19,15 +19,14 @@ import type { UnitThermalVisualState } from './UnitTokenForType.projectors';
 
 export type IsometricVisibilityRule = 'hidden' | 'lastKnown';
 
-export function renderFogMarker(token: IUnitToken): React.ReactElement | null {
-  if (token.fogStatus !== 'hidden' && token.fogStatus !== 'lastKnown') {
-    return null;
-  }
+/** `upright` stands the sign up on the tabletop, whose camera turns. */
+export function renderFogMarker(
+  token: IUnitToken,
+  upright?: string,
+): React.ReactElement | null {
+  if (token.fogStatus !== 'lastKnown') return null;
 
-  const stroke = token.fogStatus === 'hidden' ? '#64748b' : '#f59e0b';
-  const fill = token.fogStatus === 'hidden' ? '#0f172a' : '#1f2937';
-  const title =
-    token.fogStatus === 'hidden' ? 'Hidden contact' : 'Last known contact';
+  const title = 'Last known contact';
 
   return (
     <g
@@ -35,9 +34,10 @@ export function renderFogMarker(token: IUnitToken): React.ReactElement | null {
       pointerEvents="none"
       role="img"
       aria-label={title}
+      transform={upright}
     >
       <title>{title}</title>
-      <circle r={14} fill={fill} stroke={stroke} strokeWidth={2} />
+      <circle r={14} fill="#1f2937" stroke="#f59e0b" strokeWidth={2} />
       <text
         x={0}
         y={5}

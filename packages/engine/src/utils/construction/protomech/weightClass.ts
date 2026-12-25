@@ -121,23 +121,6 @@ export function getProtoWeightClass(tonnage: number): ProtoWeightClass {
 }
 
 /**
- * Project a `ProtoWeightClass` to the shared public `WeightClass` enum.
- *
- * `ProtoWeightClass.ULTRAHEAVY` projects to `WeightClass.SUPERHEAVY`, matching
- * MegaMek `EntityWeightClass.WEIGHT_SUPER_HEAVY = 5` (`EntityWeightClass.java:54,106,397-402`,
- * `ProtoMek.java:416`).
- */
-export function toProtoUnitWeightClass(
-  weightClass: ProtoWeightClass,
-): WeightClass {
-  const band = BAND_BY_PROTO_WEIGHT_CLASS.get(weightClass);
-  if (!band) {
-    throw new Error(`Unknown ProtoWeightClass: ${String(weightClass)}`);
-  }
-  return band.unitWeightClass;
-}
-
-/**
  * Derive the public shared `WeightClass` for a ProtoMech from individual unit tonnage.
  *
  * Intended for shared unit boundaries (`ProtoMechUnitHandler`, `customUnitMetadata`,
@@ -159,7 +142,3 @@ export function toProtoCatalogWeightClassToken(
   }
   return band.catalogToken;
 }
-
-// =============================================================================
-// Chassis × tonnage legality
-// =============================================================================

@@ -19,20 +19,12 @@ export {
   phaseDamageField,
   phaseDamageOf,
 } from './specialArmor';
-export {
-  createDamageState,
-  getLocationDamageCapacity,
-  getLocationHealthPercent,
-} from './utilities';
+export { createDamageState } from './utilities';
 export { PILOT_DEATH_WOUND_THRESHOLD } from './constants';
 export {
   clusterHitStats,
-  clusterHitsVariance,
-  damageVariance,
   expectedClusterHits,
-  expectedDamage,
   TWO_D6_PROBABILITY_MASS,
-  type IExpectedDamageOptions,
 } from './expectedDamage';
 export type {
   IDamageWithTransferResult,

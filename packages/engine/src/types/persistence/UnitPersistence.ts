@@ -42,6 +42,8 @@ export interface ICustomUnitIndexEntry {
   /** Present when the design mixes both technologies. */
   readonly isMixedTech?: true;
   readonly era: Era;
+  /** The year the design is first built; absent when it names none. */
+  readonly year?: number;
   readonly rulesLevel: RulesLevel;
   readonly unitType: string;
   readonly weightClass: WeightClass;
@@ -96,14 +98,7 @@ export interface ICreateUnitRequest {
   readonly notes?: string;
 }
 
-/**
- * Update unit request
- *
- * Note: `data` is intentionally typed as Record<string, unknown> because:
- * - It represents a serialized unit from various sources
- * - The actual structure varies by unit type
- * - Runtime validation is performed before persisting
- */
+/** Update unit request */
 export interface IUpdateUnitRequest {
   /** Serialized unit data (ISerializedUnit) - validated at runtime */
   readonly data: Record<string, unknown>;
@@ -169,17 +164,13 @@ export interface ICloneNameSuggestion {
  * Serialized unit envelope for export/import.
  *
  * Specialised alias of the generic `ISerializedUnitEnvelope` from
- * `@/types/unit/UnitSerialization` (the single source-of-truth definition,
- * PR6 collapse). The persistence layer pins the inner `unit` payload to a
+ * `@/types/unit/UnitSerialization` (the single source-of-truth
+ * definition). The persistence layer pins the inner `unit` payload to a
  * loose `Record<string, unknown>` because:
  * - Import files come from external sources (user uploads, other apps, etc.)
  * - Format must remain flexible for backward/forward compatibility
  * - Strict validation happens during the import process
  * - Type safety is enforced at the service layer, not the file format layer
- *
- * Persistence keeps a dedicated alias because `src/types/index.ts`
- * namespaces the persistence barrel (`export * as persistence`) to avoid
- * collision with the typed `unit` re-exports at the top-level barrel.
  */
 export type ISerializedUnitEnvelope = ISerializedUnitEnvelopeGeneric<
   Record<string, unknown>

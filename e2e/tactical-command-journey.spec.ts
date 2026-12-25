@@ -257,7 +257,7 @@ async function selectActiveUnitAndDestination(
 
   // The active mover selects itself for its activation. Nothing here selects
   // it through the roster, its miniature or the store.
-  await waitForSelectedUnitWithReachableHexes(page, unitId, 20_000, true);
+  await waitForSelectedUnitWithReachableHexes(page, unitId);
 
   return page.evaluate((selectedUnitId) => {
     const gameplay = window.__ZUSTAND_STORES__?.gameplay as {
@@ -351,10 +351,8 @@ async function selectActiveUnitAndDestination(
 async function waitForSelectedUnitWithReachableHexes(
   page: Page,
   unitId: string,
-  timeout: number,
-  throwOnTimeout = false,
-): Promise<boolean> {
-  const wait = page.waitForFunction(
+): Promise<void> {
+  await page.waitForFunction(
     (selectedUnitId) => {
       const gameplay = window.__ZUSTAND_STORES__?.gameplay as
         | {
@@ -372,15 +370,7 @@ async function waitForSelectedUnitWithReachableHexes(
       );
     },
     unitId,
-    { timeout },
-  );
-  if (throwOnTimeout) {
-    await wait;
-    return true;
-  }
-  return wait.then(
-    () => true,
-    () => false,
+    { timeout: 20_000 },
   );
 }
 
@@ -1577,7 +1567,17 @@ async function readHistoryTurn(page: Page) {
       turn: session.currentState.turn,
       phase: session.currentState.phase,
       players: session.units.filter((u) => u.side === 'player').length,
-      events: session.events.length,
+      // The log keeps back where the enemy's artillery will land.
+      events: session.events.filter(
+        ({ type, payload }) =>
+          type !== 'hex_attack_declared' ||
+          !('weaponAttacks' in payload) ||
+          session.units.find(({ id }) => id === payload.attackerId)?.side ===
+            'player' ||
+          !payload.weaponAttacks?.some(
+            (shot) => 'landsTurn' in shot && shot.landsTurn !== undefined,
+          ),
+      ).length,
       initiativeTurns: session.events
         .filter((e) => e.type === 'initiative_rolled')
         .map((e) => e.turn),

@@ -12,6 +12,7 @@ import {
   getAgeModifier,
   getBaseTargetModifier,
   getClanOriginModifier,
+  getEnemyOriginModifier,
   getFactionLoyaltyModifier,
   getFatigueModifier,
   getFounderModifier,
@@ -59,32 +60,28 @@ export const TURNOVER_MODIFIER_REGISTRY: readonly TurnoverModifierDefinition[] =
     {
       id: 'founder',
       displayName: 'Founder',
-      evaluate: (entry, pilot) => getFounderModifier(entry, pilot),
+      evaluate: getFounderModifier,
     },
     {
       id: 'serviceContract',
       displayName: 'Service Contract',
-      evaluate: (entry, pilot, campaign) =>
-        getServiceContractModifier(entry, pilot, campaign),
+      evaluate: getServiceContractModifier,
     },
     {
       id: 'skillDesirability',
       displayName: 'Skill Desirability',
-      evaluate: (entry, pilot, campaign) =>
-        getSkillDesirabilityModifier(entry, pilot, campaign),
+      evaluate: getSkillDesirabilityModifier,
     },
     {
       id: 'recentPromotion',
       displayName: 'Recent Promotion',
-      evaluate: (entry, pilot, campaign) =>
-        getRecentPromotionModifier(entry, pilot, campaign),
+      evaluate: getRecentPromotionModifier,
     },
     {
       id: 'fatigue',
       displayName: 'Fatigue',
       appliesTo: (campaign) => fatigueOptions(campaign).useFatigue,
-      evaluate: (entry, pilot, campaign) =>
-        getFatigueModifier(entry, pilot, campaign),
+      evaluate: getFatigueModifier,
     },
     {
       id: 'hrStrain',
@@ -124,7 +121,7 @@ export const TURNOVER_MODIFIER_REGISTRY: readonly TurnoverModifierDefinition[] =
     {
       id: 'loyalty',
       displayName: 'Loyalty',
-      evaluate: (entry) => getLoyaltyModifier(entry),
+      evaluate: getLoyaltyModifier,
     },
     {
       id: 'factionCampaign',
@@ -156,21 +153,25 @@ export const TURNOVER_MODIFIER_REGISTRY: readonly TurnoverModifierDefinition[] =
         getClanOriginModifier(entry, campaign),
     },
     {
+      id: 'factionEnemy',
+      displayName: 'At War With Their Faction',
+      evaluate: (entry, _pilot, campaign) =>
+        getEnemyOriginModifier(entry, campaign),
+    },
+    {
       id: 'age',
       displayName: 'Age',
-      evaluate: (entry, pilot, campaign) =>
-        getAgeModifier(entry, pilot, campaign),
+      evaluate: getAgeModifier,
     },
     {
       id: 'injuries',
       displayName: 'Injuries',
-      evaluate: (entry, pilot) => getInjuryModifier(entry, pilot),
+      evaluate: getInjuryModifier,
     },
     {
       id: 'officer',
       displayName: 'Officer Status',
-      evaluate: (entry, pilot, campaign) =>
-        getOfficerModifier(entry, pilot, campaign),
+      evaluate: getOfficerModifier,
     },
     {
       id: 'tacticalGenius',

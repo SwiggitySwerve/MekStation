@@ -18,7 +18,7 @@ import type { IViolation } from '../../invariants/types';
 
 import { runStuckRecoveryRolls } from './movementStuckRecovery';
 import { runMovementUnitTurn } from './movementUnitTurn';
-import { applyRunnerJumpShakeOff } from './swarmTurn';
+import { applyRunnerSwarmsAfterMovement } from './swarmTurn';
 import { runnerTurnOrder } from './turnOrder';
 import { createD6Roller } from './utils';
 
@@ -66,6 +66,7 @@ export function runMovementPhase(options: {
     gameId,
     grid,
     d6Roller,
+    optionalRules,
   });
 
   for (const unitId of runnerTurnOrder(currentState)) {
@@ -85,7 +86,7 @@ export function runMovementPhase(options: {
     });
     currentState = followSwarmHosts(moved);
   }
-  currentState = applyRunnerJumpShakeOff(
+  currentState = applyRunnerSwarmsAfterMovement(
     currentState,
     {
       events,

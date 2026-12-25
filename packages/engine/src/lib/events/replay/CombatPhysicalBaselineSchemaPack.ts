@@ -69,6 +69,7 @@ const physicalAttackTypeSchema = z.enum([
   'pheromone-gas',
   'swarm',
   'stop-swarm',
+  'frenzy',
   'find-club',
   'club',
   'hatchet',
@@ -180,7 +181,7 @@ const physicalAttackResolvedBase = z
     chainWhipGrapple: z
       .object({
         attackerArm: z.enum(['left', 'right']),
-        targetArm: z.enum(['left', 'right']),
+        targetArm: z.enum(['left', 'right']).optional(),
         check: z.literal('hold').optional(),
       })
       .strict()
@@ -204,6 +205,7 @@ const psrResolvedDetails = {
   rolls: z.array(finiteNumber).optional(),
   reasonCode: psrTriggerSchema.optional(),
   outOfControl: z.boolean().optional(),
+  altitudeLost: finiteNumber.optional(),
 };
 
 const psrTriggeredDetails = {

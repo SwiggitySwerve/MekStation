@@ -14,6 +14,7 @@ import { AppIcon } from '@/components/ui/AppIcon';
 import { UnitEndSign } from '@/components/ui/LogKind';
 import { useQuickGameSelector } from '@/stores/useQuickGameStore';
 import { GamePhase } from '@/types/gameplay';
+import { plural } from '@/utils/formatting/plural';
 import { projectUnitPerformance } from '@/utils/gameplay/combatStatistics';
 
 import type { IQuickGameUnitCondition } from './quickGameResults.derived';
@@ -150,7 +151,7 @@ export function BattleSummary({
                 Your Losses
               </p>
               <p className="text-text-theme-primary">
-                {outcome?.playerUnitsDestroyed ?? 0} destroyed
+                {outcome ? `${outcome.playerUnitsDestroyed} destroyed` : '—'}
               </p>
             </div>
             <div>
@@ -158,7 +159,7 @@ export function BattleSummary({
                 Enemy Losses
               </p>
               <p className="text-text-theme-primary">
-                {outcome?.opponentUnitsDestroyed ?? 0} destroyed
+                {outcome ? `${outcome.opponentUnitsDestroyed} destroyed` : '—'}
               </p>
             </div>
             <div>
@@ -244,6 +245,9 @@ function unitStatusLabel(
         text: <UnitEndSign code="withdrawn" word="Withdrawn" />,
         color: 'text-amber-400',
       };
+    // The battle ended before its turn came.
+    if (unit.arrivesOnTurn !== undefined)
+      return { text: 'Never Arrived', color: 'text-text-theme-secondary' };
     return { text: 'Survived', color: 'text-emerald-400' };
   }
 
@@ -333,7 +337,7 @@ export function UnitStatusRow({
         <div className="ml-auto flex items-center gap-4">
           <div className="text-text-theme-muted text-right text-xs">
             <p>{performance.damageDealt} dmg dealt</p>
-            <p>{performance.kills} kills</p>
+            <p>{plural(performance.kills, 'kill')}</p>
           </div>
           <span className={`text-sm font-medium capitalize ${statusColor}`}>
             {statusText}

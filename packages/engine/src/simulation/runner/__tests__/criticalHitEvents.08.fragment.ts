@@ -13,57 +13,21 @@
  *     specific slot is destroyed.
  */
 
-import type { ICriticalHitPayload } from '@/types/gameplay/GameSessionInterfaces';
-import type {
-  CriticalHitEvent,
-  CriticalSlotManifest,
-} from '@/utils/gameplay/criticalHitResolution/types';
-import type {
-  IResolveDamageResult,
-  IUnitDamageState,
-} from '@/utils/gameplay/damage';
-import type { D6Roller } from '@/utils/gameplay/diceTypes';
+import type { CriticalSlotManifest } from '@/utils/gameplay/criticalHitResolution/types';
 
 import {
-  Facing,
   GameEventType,
-  GamePhase,
-  GameSide,
-  GameStatus,
   type IAmmoExplosionPayload,
-  IAmmoSlotState,
-  IComponentDestroyedPayload,
-  ICriticalHitResolvedPayload,
   type IDamageAppliedPayload,
   type IGameEvent,
   type IGameState,
-  IPilotHitPayload,
-  IPSRTriggeredPayload,
-  IUnitDestroyedPayload,
-  IUnitGameState,
-  LockState,
-  MovementType,
-  PSRTrigger,
 } from '@/types/gameplay';
-import {
-  buildCriticalSlotManifest,
-  buildDefaultCriticalSlotManifest,
-} from '@/utils/gameplay/criticalHitResolution';
-import { resolveDamage } from '@/utils/gameplay/damage';
-import { applyEvent } from '@/utils/gameplay/gameState/gameStateReducer';
+import { buildCriticalSlotManifest } from '@/utils/gameplay/criticalHitResolution';
+import { TORSO_LOSS_OPENING } from '@/utils/gameplay/torsoLoss';
 
 import type { IWeapon } from '../../ai/types';
 
-import { BotPlayer } from '../../ai/BotPlayer';
-import { SeededRandom } from '../../core/SeededRandom';
-import { InvariantRunner } from '../../invariants/InvariantRunner';
-import { IViolation } from '../../invariants/types';
-import { runAttackPhase } from '../phases/weaponAttack';
-import { applyCritAmmoExplosions } from '../phases/weaponAttackAmmoExplosions';
-import { emitCritEvents } from '../phases/weaponAttackHelpers';
 import { resolveWeaponHit } from '../phases/weaponAttackHitResolution';
-import { DEFAULT_COMPONENT_DAMAGE } from '../SimulationRunnerConstants';
-import { buildDamageState } from '../SimulationRunnerState';
 // =============================================================================
 // Scripted-roller helpers
 // =============================================================================
@@ -200,6 +164,7 @@ it('CASE-contained ammo critical cookoffs vent through remaining torso structure
   const target = scenario.state.units['opponent-1'];
   const state: IGameState = {
     ...scenario.state,
+    ...TORSO_LOSS_OPENING,
     units: {
       ...scenario.state.units,
       'opponent-1': {
@@ -280,7 +245,7 @@ it('CASE-contained ammo critical cookoffs vent through remaining torso structure
     events.some((event) => event.type === GameEventType.TransferDamage),
   ).toBe(false);
   expect(next.units['opponent-1'].armor.right_torso).toBe(0);
-  expect(next.units['opponent-1'].armor.right_torso_rear).toBe(6);
+  expect(next.units['opponent-1'].armor.right_torso_rear).toBe(0);
   expect(next.units['opponent-1'].structure.right_torso).toBe(0);
   expect(next.units['opponent-1'].structure.center_torso).toBe(10);
 });

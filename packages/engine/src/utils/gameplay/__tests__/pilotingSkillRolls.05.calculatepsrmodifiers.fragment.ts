@@ -1,61 +1,13 @@
 import { describe, expect, it } from '@jest/globals';
 
-import type {
-  IComponentDamageState,
-  IPendingPSR,
-  IUnitGameState,
-} from './pilotingSkillRolls.test-helpers';
-
 import {
-  ActuatorType,
   DEFAULT_COMP_DAMAGE,
-  Facing,
-  GameSide,
-  LockState,
-  MovementType,
   PSRTrigger,
-  UNIT_QUIRK_IDS,
   calculatePSRModifiers,
-  checkPhaseDamagePSR,
-  createBuildingCollapsePSR,
-  createChargeMissPSR,
-  createChargedPSR,
-  createDFAAttackerPSR,
-  createDFAMissPSR,
-  createDFATargetPSR,
-  createDamagePSR,
-  createEngineHitPSR,
+  createPlainPSR,
   createEnteringWaterPSR,
-  createExitingWaterPSR,
-  createFlankingAndTurningPSR,
-  createFootActuatorPSR,
-  createGyroPSR,
-  createHipActuatorPSR,
-  createIcePSR,
-  createKickMissPSR,
-  createKickedPSR,
-  createLegDamagePSR,
-  createLowerLegActuatorPSR,
-  createMASCFailurePSR,
-  createOutOfControlPSR,
-  createPushedPSR,
   createRubblePSR,
-  createRunningDamagedGyroPSR,
-  createRunningDamagedHipPSR,
-  createRunningRoughTerrainPSR,
-  createShutdownPSR,
-  createSkiddingPSR,
-  createStandingUpPSR,
-  createStandUpAttempt,
-  createSuperchargerFailurePSR,
   createSwampBogDownPSR,
-  createUpperLegActuatorPSR,
-  getMASCOrSuperchargerFailureTargetNumber,
-  isGyroDestroyed,
-  isLegLocation,
-  makeDiceSequence,
-  resolveAllPSRs,
-  resolvePSR,
 } from './pilotingSkillRolls.test-helpers';
 
 describe('Piloting Skill Rolls', () => {
@@ -116,7 +68,7 @@ describe('Piloting Skill Rolls', () => {
         ['terrain-master-mountaineer'],
       );
       const damageMods = calculatePSRModifiers(
-        createDamagePSR('unit-1'),
+        createPlainPSR('unit-1'),
         DEFAULT_COMP_DAMAGE,
         0,
         [],
@@ -142,7 +94,7 @@ describe('Piloting Skill Rolls', () => {
         ['terrain-master-swamp-beast'],
       );
       const damageMods = calculatePSRModifiers(
-        createDamagePSR('unit-1'),
+        createPlainPSR('unit-1'),
         DEFAULT_COMP_DAMAGE,
         0,
         [],

@@ -764,6 +764,20 @@ describe('a reloaded document that owes the server edits', () => {
       expect(puts()).toHaveLength(0);
     });
 
+    it('caches the identity of the server record the player takes', async () => {
+      editInOldDocument();
+      server.record = row(remote, BASE, OTHER_HOST);
+      reloadDocument();
+      await persistence().loadCampaign(local.id);
+
+      await persistence().resolveConflictTakeServer();
+
+      expect(store.getState().cachedCampaignKey).toEqual({
+        instanceId: OTHER_HOST,
+        revision: BASE,
+      });
+    });
+
     it('is left only by the player choosing the server version, which discards the local copy', async () => {
       editInOldDocument();
       server.record = row(remote, BASE + 1);

@@ -1,7 +1,7 @@
 /**
  * Import Service
  *
- * Handles importing bundles, conflict detection, and ID remapping.
+ * Handles importing bundles and conflict detection.
  */
 
 import type {
@@ -239,28 +239,6 @@ function getItemName(item: unknown): string {
     return String((item as { name: unknown }).name);
   }
   return 'Unknown';
-}
-
-// =============================================================================
-// ID Remapping
-// =============================================================================
-
-/**
- * Generate a new unique ID for an imported item
- */
-export function generateImportId(): string {
-  return `import-${Date.now()}-${Math.random().toString(36).slice(2, 9)}`;
-}
-
-/**
- * Remap IDs in an item, preserving references
- */
-export function remapItemIds<T extends { id: string }>(
-  item: T,
-  idMap: Map<string, string>,
-): T {
-  const newId = idMap.get(item.id) || generateImportId();
-  return { ...item, id: newId };
 }
 
 // =============================================================================

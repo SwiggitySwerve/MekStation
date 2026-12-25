@@ -4,6 +4,7 @@ import type {
   ICombatRangeHex,
   IGameSession,
   IGameState,
+  IToHitModifier,
   IUnitGameState,
   IUnitToken,
   IWeaponStatus,
@@ -12,7 +13,7 @@ import type {
 import {
   focusTargetReducer,
   toggleWeaponAssignmentReducer,
-  selectPrimaryTargetId,
+  selectTargetIds,
   selectVolleyGroups,
 } from '@/lib/battle-session/planning/attackIntent';
 import { unitStateToToken } from '@/lib/battle-session/unitStateToToken';
@@ -20,6 +21,7 @@ import { GameSide, type Facing } from '@/types/gameplay';
 import { aimedLocationOf, askedAimOf } from '@/utils/gameplay/aimedShots';
 import { declaredWeaponIdsForTurn } from '@/utils/gameplay/attackLegality';
 import { attackingUnitIdsForState } from '@/utils/gameplay/attackResolutionLifecycle';
+import { fireTargetsThisTurn } from '@/utils/gameplay/attackTargets';
 import { callableShots, calledShotCover } from '@/utils/gameplay/calledShots';
 import { deriveCombatRangeHexes } from '@/utils/gameplay/combatProjection';
 import { combatStateForProjection } from '@/utils/gameplay/combatProjection.state';
@@ -152,15 +154,14 @@ function draftedTurrets(
 
 type ForecastRows = Map<
   string,
-  { finalToHit: number; hitProbability: number; damage: number }
+  {
+    finalToHit: number;
+    hitProbability: number;
+    damage: number;
+    /** What being a secondary target adds to this shot's target number. */
+    secondaryPenalty: number;
+  }
 >;
-
-export function forecastByWeaponId(
-  intent: IAttackIntentState,
-  context: IAttackComposerContext,
-): ForecastRows {
-  return projectComposerAssignments(intent, context).forecasts;
-}
 
 /** The weapons declared earlier this turn, then the drafted volley's. */
 export function composedWeaponIds(
@@ -172,6 +173,24 @@ export function composedWeaponIds(
     ...declaredWeaponIdsForTurn(session, attackerId),
     ...selectVolleyGroups(intent).flatMap(({ weaponIds }) => weaponIds),
   ];
+}
+
+/** The turn's targets in order: a hex already shot at, then the draft's. */
+export function firedTargetsOf(
+  intent: IAttackIntentState,
+  { session, attackerId }: IAttackComposerContext,
+): readonly string[] {
+  const fired =
+    session && attackerId ? fireTargetsThisTurn(session, attackerId) : [];
+  return [...new Set([...fired, ...selectTargetIds(intent)])];
+}
+
+/** The first target of the turn. */
+export function primaryTargetOf(
+  intent: IAttackIntentState,
+  context: IAttackComposerContext,
+): string | undefined {
+  return firedTargetsOf(intent, context)[0];
 }
 
 type VolleyGroup = ReturnType<typeof selectVolleyGroups>[number];
@@ -190,7 +209,7 @@ export function projectComposerAssignments(
 ): IComposerProjection {
   return projectVolleyGroups(
     selectVolleyGroups(intent),
-    selectPrimaryTargetId(intent) ?? undefined,
+    firedTargetsOf(intent, context),
     intent,
     context,
   );
@@ -268,7 +287,7 @@ function projectCandidates(
   };
   const { forecasts, focusedCombat } = projectVolleyGroups(
     [previewGroup],
-    selectPrimaryTargetId(intent) ?? focusedTargetId,
+    [...firedTargetsOf(intent, context), focusedTargetId],
     intent,
     context,
   );
@@ -300,7 +319,7 @@ export function previewWeaponAtTarget(
   if (!group) return undefined;
   return projectVolleyGroups(
     [{ ...group, weaponIds: [weaponId] }],
-    selectPrimaryTargetId(draft) ?? undefined,
+    firedTargetsOf(draft, context),
     draft,
     context,
   ).focusedCombat;
@@ -308,7 +327,7 @@ export function previewWeaponAtTarget(
 
 function projectVolleyGroups(
   groups: readonly VolleyGroup[],
-  primaryTargetId: string | undefined,
+  firedTargetIds: readonly string[] | undefined,
   intent: IAttackIntentState,
   context: IAttackComposerContext,
 ): IComposerProjection {
@@ -388,7 +407,7 @@ function projectVolleyGroups(
     const common = {
       attacker,
       targetUnitId: targetId,
-      primaryTargetId,
+      firedTargetIds,
       declaredWeaponIds,
       combatState,
       optionalRules: session.config?.optionalRules,
@@ -422,6 +441,7 @@ function projectVolleyGroups(
               option.toHitNumber,
               option.damage,
               hasGunneryAptitude(unit.abilities),
+              option.toHitModifiers,
             ),
           );
           if (projection?.indirectFireAvailable) indirect.add(option.weaponId);
@@ -467,6 +487,7 @@ function projectVolleyGroups(
             shot.toHitNumber,
             weaponImpactForStatus(weapon, distance, combatTarget, unit).damage,
             hasGunneryAptitude(unit.abilities),
+            shot.toHitModifiers,
           ),
         );
     }
@@ -474,10 +495,25 @@ function projectVolleyGroups(
   return result;
 }
 
-function forecastRow(finalToHit: number, damage: number, aptitude: boolean) {
+/** The secondary-target penalty and what the shooter has against it. */
+const SECONDARY_TARGET_MODIFIERS: readonly string[] = [
+  'Secondary Target',
+  'Multi-Trac',
+  'Multi-Tasker',
+];
+
+function forecastRow(
+  finalToHit: number,
+  damage: number,
+  aptitude: boolean,
+  modifiers: readonly IToHitModifier[] = [],
+) {
   return {
     finalToHit,
     hitProbability: getTwoD6HitProbability(finalToHit, aptitude),
     damage,
+    secondaryPenalty: modifiers
+      .filter(({ name }) => SECONDARY_TARGET_MODIFIERS.includes(name))
+      .reduce((sum, { value }) => sum + value, 0),
   };
 }

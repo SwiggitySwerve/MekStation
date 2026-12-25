@@ -24,11 +24,7 @@ import {
 } from '../../equipmentBV/catalogLoader';
 import { getEquipmentEntry } from '../../equipmentBVResolver';
 import { classifyProtoCatalogMount } from '../mountWeightClass';
-import {
-  computeProtoWeight,
-  computeProtoWeightBreakdown,
-  getProtoMinimumWeight,
-} from '../weight';
+import { computeProtoWeight, computeProtoWeightBreakdown } from '../weight';
 import oracle from './fixtures/weight-java.json';
 
 const parser = new BlkParserService();
@@ -532,7 +528,6 @@ describe('ProtoMech mounted-equipment Java member masses', () => {
           total: breakdown.total,
           missingEquipment: [],
         });
-        expect(getProtoMinimumWeight(unit)).toBe(breakdown.minimum);
       },
     );
 

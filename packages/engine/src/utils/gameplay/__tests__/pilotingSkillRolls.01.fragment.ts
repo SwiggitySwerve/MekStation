@@ -3,65 +3,27 @@ import { describe, expect, it } from '@jest/globals';
 import type {
   IComponentDamageState,
   IPendingPSR,
-  IUnitGameState,
 } from './pilotingSkillRolls.test-helpers';
 
 import {
   ActuatorType,
   DEFAULT_COMP_DAMAGE,
-  Facing,
-  GameSide,
-  LockState,
-  MovementType,
   PSRTrigger,
   UNIT_QUIRK_IDS,
-  calculatePSRModifiers,
-  checkPhaseDamagePSR,
-  createBuildingCollapsePSR,
-  createChargeMissPSR,
-  createChargedPSR,
   createDFAAttackerPSR,
   createDFAMissPSR,
-  createDFATargetPSR,
-  createDamagePSR,
-  createEngineHitPSR,
-  createEnteringWaterPSR,
-  createExitingWaterPSR,
-  createFlankingAndTurningPSR,
-  createFootActuatorPSR,
-  createGyroPSR,
-  createHipActuatorPSR,
-  createIcePSR,
-  createKickMissPSR,
-  createKickedPSR,
-  createLegDamagePSR,
-  createLowerLegActuatorPSR,
+  createPlainPSR,
   createMASCFailurePSR,
-  createOutOfControlPSR,
-  createPushedPSR,
-  createRubblePSR,
-  createRunningDamagedGyroPSR,
-  createRunningDamagedHipPSR,
-  createRunningRoughTerrainPSR,
   createShutdownPSR,
-  createSkiddingPSR,
-  createStandingUpPSR,
-  createStandUpAttempt,
-  createSuperchargerFailurePSR,
-  createSwampBogDownPSR,
-  createUpperLegActuatorPSR,
   getMASCOrSuperchargerFailureTargetNumber,
-  isGyroDestroyed,
-  isLegLocation,
   makeDiceSequence,
-  resolveAllPSRs,
   resolvePSR,
 } from './pilotingSkillRolls.test-helpers';
 
 describe('Piloting Skill Rolls', () => {
   describe('resolvePSR', () => {
     it('should pass when 2d6 >= piloting skill (no modifiers)', () => {
-      const psr: IPendingPSR = createDamagePSR('unit-1');
+      const psr: IPendingPSR = createPlainPSR('unit-1');
       const roller = makeDiceSequence([4, 3]); // total = 7
       const result = resolvePSR(5, psr, DEFAULT_COMP_DAMAGE, 0, roller);
 
@@ -71,7 +33,7 @@ describe('Piloting Skill Rolls', () => {
     });
 
     it('should fail when 2d6 < piloting skill', () => {
-      const psr: IPendingPSR = createDamagePSR('unit-1');
+      const psr: IPendingPSR = createPlainPSR('unit-1');
       const roller = makeDiceSequence([1, 2]); // total = 3
       const result = resolvePSR(5, psr, DEFAULT_COMP_DAMAGE, 0, roller);
 
@@ -81,7 +43,7 @@ describe('Piloting Skill Rolls', () => {
     });
 
     it('should pass when roll exactly meets target number (meet-or-beat)', () => {
-      const psr: IPendingPSR = createDamagePSR('unit-1');
+      const psr: IPendingPSR = createPlainPSR('unit-1');
       const roller = makeDiceSequence([3, 2]); // total = 5
       const result = resolvePSR(5, psr, DEFAULT_COMP_DAMAGE, 0, roller);
 
@@ -91,7 +53,7 @@ describe('Piloting Skill Rolls', () => {
     });
 
     it('should add gyro damage modifier (+3 per hit)', () => {
-      const psr: IPendingPSR = createDamagePSR('unit-1');
+      const psr: IPendingPSR = createPlainPSR('unit-1');
       const compDamage: IComponentDamageState = {
         ...DEFAULT_COMP_DAMAGE,
         gyroHits: 1,
@@ -104,7 +66,7 @@ describe('Piloting Skill Rolls', () => {
     });
 
     it('should add actuator damage modifiers', () => {
-      const psr: IPendingPSR = createDamagePSR('unit-1');
+      const psr: IPendingPSR = createPlainPSR('unit-1');
       const compDamage: IComponentDamageState = {
         ...DEFAULT_COMP_DAMAGE,
         actuatorsByLocation: {
@@ -251,7 +213,7 @@ describe('Piloting Skill Rolls', () => {
     });
 
     it('does not apply Stable to non-kick/push PSR target numbers', () => {
-      const psr: IPendingPSR = createDamagePSR('unit-1');
+      const psr: IPendingPSR = createPlainPSR('unit-1');
       const roller = makeDiceSequence([2, 2]); // total = 4
       const result = resolvePSR(5, psr, DEFAULT_COMP_DAMAGE, 0, roller, [
         UNIT_QUIRK_IDS.STABLE,

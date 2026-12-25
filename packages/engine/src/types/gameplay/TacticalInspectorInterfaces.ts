@@ -18,10 +18,6 @@
 
 import type { Facing, IHexCoordinate } from './HexGridInterfaces';
 
-// =============================================================================
-// Intel confidence + staleness — §2.1
-// =============================================================================
-
 /**
  * Confidence level derived from the active `OpponentIntelTier`.
  *
@@ -66,10 +62,6 @@ export interface IIntelConfidence {
   readonly tier: import('./TacticalShellInterfaces').OpponentIntelTier;
 }
 
-// =============================================================================
-// Shared sub-shapes
-// =============================================================================
-
 /**
  * Approximate damage band used in 'rough' intel projections.
  * Intentionally opaque — no exact numbers leak through.
@@ -97,10 +89,6 @@ export interface IInspectorWeapon {
    */
   readonly hasAmmoWarning: boolean;
 }
-
-// =============================================================================
-// IFriendlyInspectorView — own-unit exact state
-// =============================================================================
 
 /**
  * Full exact state for a friendly unit.
@@ -149,10 +137,6 @@ export interface IFriendlyInspectorView {
   /** Number of hexes moved this turn. */
   readonly hexesMoved: number;
 }
-
-// =============================================================================
-// ITargetInspectorView — opponent at 'rough' or 'exact' intel tier
-// =============================================================================
 
 /**
  * Partial state for a visible opponent unit.
@@ -206,10 +190,6 @@ export interface ITargetInspectorView {
   readonly intelConfidence: IIntelConfidence;
 }
 
-// =============================================================================
-// IRedactedInspectorView — opponent at 'hidden' or 'unknown' intel tier
-// =============================================================================
-
 /**
  * Identity-safe stub for an opponent unit that cannot be observed.
  *
@@ -234,10 +214,6 @@ export interface IRedactedInspectorView {
    */
   readonly contactLabel: string;
 }
-
-// =============================================================================
-// IGmInspectorView — opponent at 'gm' tier (privileged full-reveal)
-// =============================================================================
 
 /**
  * Privileged GM view for an opponent unit.
@@ -295,10 +271,6 @@ export interface IGmInspectorView {
   readonly intelConfidence: IIntelConfidence;
 }
 
-// =============================================================================
-// ILastKnownInspectorView — opponent fog hides from the viewer right now
-// =============================================================================
-
 /**
  * An opponent that fog hides from the viewer at this moment. Carries no
  * live state at all: only the public identity the intel tier allows and
@@ -317,11 +289,19 @@ export interface ILastKnownInspectorView {
     readonly position: IHexCoordinate;
     readonly facing: Facing;
   } | null;
+  /** The turn it was last in sight, when the server says so. */
+  readonly seenOnTurn?: number;
+  /** Set while it is in sight and not fully known yet. */
+  readonly inSight?: IPartlyKnownContact;
 }
 
-// =============================================================================
-// Union — the projection returned by useUnitInspectorProjection
-// =============================================================================
+/** What a side knows of an enemy unit it sees but does not know fully. */
+export interface IPartlyKnownContact {
+  /** Whether its design is known; until then it is only a mark in a hex. */
+  readonly identified: boolean;
+  /** Armor left of the starting armor, in percent; null when not known. */
+  readonly armorPercent: number | null;
+}
 
 /** Discriminated union of all possible inspector projections. */
 export type IInspectorProjection =

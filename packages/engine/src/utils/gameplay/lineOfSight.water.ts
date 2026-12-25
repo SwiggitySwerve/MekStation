@@ -11,19 +11,10 @@ import type {
 } from './lineOfSight.types';
 
 import { coordToKey } from './hexMath';
-import { parseTerrainFeatures } from './lineOfSight.terrain';
 import { parseWaterDepth } from './waterDepth';
 
 export function terrainWaterDepth(terrainString: string): number {
-  const taggedDepth = parseWaterDepth(terrainString);
-  if (taggedDepth > 0 || terrainString.startsWith(TerrainType.Water)) {
-    return taggedDepth;
-  }
-
-  const waterFeature = parseTerrainFeatures(terrainString).find(
-    (feature) => feature.type === TerrainType.Water,
-  );
-  return Math.max(0, Math.trunc(waterFeature?.level ?? 0));
+  return Math.max(0, parseWaterDepth(terrainString));
 }
 
 export function endpointWaterStatus({
@@ -57,9 +48,11 @@ export function landToUnderwaterBlocked(
   fromWater: IEndpointWaterStatus,
   toWater: IEndpointWaterStatus,
 ): boolean {
+  const above = ({ hovers, state }: IEndpointWaterStatus) =>
+    state === 'land' || (state === 'in-water' && hovers === true);
   return (
-    (fromWater.state === 'land' && toWater.state === 'underwater') ||
-    (fromWater.state === 'underwater' && toWater.state === 'land')
+    (above(fromWater) && toWater.state === 'underwater') ||
+    (fromWater.state === 'underwater' && above(toWater))
   );
 }
 

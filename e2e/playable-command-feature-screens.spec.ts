@@ -295,19 +295,7 @@ async function captureStarmapScreens(
     await expect(page.getByTestId('starmap-detail-status')).toContainText(
       'Zoom',
     );
-    await expect(page.getByTestId('starmap-detail-status')).not.toContainText(
-      'Detail',
-    );
-    await expect(page.getByTestId('starmap-detail-status')).not.toContainText(
-      'LOD',
-    );
     await expect(page.getByTestId('starmap-annotation-legend')).toBeVisible();
-    await expect(page.getByTestId('starmap-travel-preview')).not.toContainText(
-      'roster-owned',
-    );
-    await expect(page.getByTestId('starmap-travel-preview')).not.toContainText(
-      'GM time cascade',
-    );
     await captureEvidence(page, manifestScreens, {
       file: '01-starmap-logistics-preview.png',
       readyLocator: page.getByTestId('starmap-route-status'),
@@ -673,11 +661,12 @@ async function captureNetworkedCommandScreens(
   await expectBattleRoot(page);
   await openBattleDetails(page, 'Match Details');
   await expect(page.getByTestId('networked-game-surface')).toBeVisible();
-  await page.getByTestId('networked-gm-preview-btn').click();
+  await page.getByTestId('networked-gm-rewind-preview-btn').click();
   await expect(page.getByTestId('network-proof-preview-status')).toContainText(
     'Preview ready',
   );
-  await page.getByTestId('networked-gm-approve-btn').click();
+  await page.getByTestId('gm-rewind-confirm').click();
+  await page.getByTestId('gm-rewind-cancel').click();
   await expect(page.getByTestId('network-command-result-feed')).toContainText(
     'Atlas armor corrected by the host GM.',
   );

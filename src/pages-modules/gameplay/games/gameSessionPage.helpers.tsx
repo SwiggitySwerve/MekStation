@@ -20,28 +20,19 @@ type UnitWeaponsById = Parameters<
   typeof planningWeaponsForSelectedUnit
 >[0]['unitWeapons'];
 
-interface InteractiveActionDispatchContext {
+interface InteractiveActionDispatchContext extends Omit<
+  GameSessionCallbacksOptions,
+  | 'routeId'
+  | 'isInteractive'
+  | 'selectUnit'
+  | 'handleInteractiveTokenClick'
+  | 'checkGameOver'
+  | 'clearError'
+  | 'loadSession'
+> {
   readonly actionId: string;
   readonly payload?: TacticalActionPayload;
   readonly storePayload?: IGameplayActionPayload;
-  readonly phase?: GamePhase;
-  readonly session: IGameSession | null;
-  readonly selectedUnitId: string | null | undefined;
-  readonly setPlannedMovement: (plan: MovementSeedPlan) => void;
-  readonly skipPhase: () => void;
-  readonly standActiveUnit: (mode?: 'careful') => void;
-  readonly enterHullDownActiveUnit: () => void;
-  readonly goProneActiveUnit: () => void;
-  readonly applyRuntimeMovementState: (
-    payload: Omit<IRuntimeMovementStateChangedPayload, 'unitId'>,
-  ) => void;
-  readonly runAITurn: (unitId?: string) => void;
-  readonly fireWeapons: () => void;
-  readonly advanceInteractivePhase: () => void;
-  readonly handleAction: (
-    actionId: string,
-    payload?: IGameplayActionPayload,
-  ) => void;
 }
 
 const SIMPLE_INTERACTIVE_ACTIONS: Record<
@@ -54,7 +45,6 @@ const SIMPLE_INTERACTIVE_ACTIONS: Record<
   'hull-down': ({ enterHullDownActiveUnit }) => enterHullDownActiveUnit(),
   'go-prone': ({ goProneActiveUnit }) => goProneActiveUnit(),
   'next-turn': ({ runAITurn }) => runAITurn(),
-  fire: ({ fireWeapons }) => fireWeapons(),
   advance: ({ advanceInteractivePhase }) => advanceInteractivePhase(),
   concede: ({ actionId, storePayload, handleAction }) =>
     handleAction(actionId, storePayload),
@@ -86,7 +76,6 @@ interface GameSessionCallbacksOptions {
     payload: Omit<IRuntimeMovementStateChangedPayload, 'unitId'>,
   ) => void;
   readonly runAITurn: (unitId?: string) => void;
-  readonly fireWeapons: () => void;
   readonly advanceInteractivePhase: () => void;
   readonly checkGameOver: () => void;
   readonly clearError: () => void;
@@ -142,7 +131,6 @@ export function useGameSessionCallbacks({
   goProneActiveUnit,
   applyRuntimeMovementState,
   runAITurn,
-  fireWeapons,
   advanceInteractivePhase,
   checkGameOver,
   clearError,
@@ -197,7 +185,6 @@ export function useGameSessionCallbacks({
         goProneActiveUnit,
         applyRuntimeMovementState,
         runAITurn,
-        fireWeapons,
         advanceInteractivePhase,
         handleAction,
       });
@@ -221,7 +208,6 @@ export function useGameSessionCallbacks({
       goProneActiveUnit,
       applyRuntimeMovementState,
       runAITurn,
-      fireWeapons,
       advanceInteractivePhase,
       checkGameOver,
     ],

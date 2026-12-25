@@ -1,6 +1,10 @@
 import { expect, test, type Page } from '@playwright/test';
 
-import { createTestCampaign, deleteCampaign } from './fixtures/campaign';
+import {
+  createTestCampaign,
+  deleteCampaign,
+  saveCampaignInContext,
+} from './fixtures/campaign';
 import { clearLiveCampaignClientState } from './helpers/campaignClientState';
 import { seedLedgerCharge } from './helpers/gmLedger';
 import { assertNoMekStationLoading } from './helpers/wait';
@@ -470,7 +474,208 @@ async function readCampaignBaseFixSnapshot(
   });
 }
 
+/** A lost battle counts, the campaign is saved, and four more days pass. */
+async function playALostBattle(page: Page, campaignId: string): Promise<void> {
+  await page.evaluate(async (id) => {
+    const created = await fetch('/api/pilots', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        mode: 'full',
+        options: {
+          identity: { name: 'Natasha Vale' },
+          type: 'persistent',
+          skills: { gunnery: 4, piloting: 5 },
+        },
+      }),
+    });
+    const { id: pilotId } = (await created.json()) as { id?: string };
+    if (!pilotId) throw new Error(`No pilot: ${created.status}`);
+    type Store = {
+      getState: () => {
+        updateCampaign: (updates: Record<string, unknown>) => void;
+        enqueueOutcome: (outcome: Record<string, unknown>) => void;
+      };
+      setState: (state: Record<string, unknown>) => void;
+    };
+    const stores = (
+      window as unknown as {
+        __ZUSTAND_STORES__: { campaign: Store; campaignRoster: Store };
+      }
+    ).__ZUSTAND_STORES__;
+    stores.campaignRoster.setState({
+      campaignId: id,
+      units: [
+        {
+          unitId: 'our-locust',
+          unitRef: 'locust-lct-1v',
+          unitSource: 'canonical',
+          unitName: 'Locust LCT-1V',
+          chassisVariant: 'LCT-1V',
+          readiness: 'Ready',
+          pilotId,
+        },
+      ],
+      pilots: [
+        {
+          pilotId,
+          pilotName: 'Natasha Vale',
+          status: 'active',
+          wounds: 0,
+          recoveryTime: 0,
+          xp: 0,
+          campaignXpEarned: 0,
+          campaignKills: 0,
+          campaignMissions: 0,
+          primaryRole: 'Pilot',
+          rankIndex: 0,
+          hireDate: new Date('3025-01-01T00:00:00.000Z'),
+        },
+      ],
+    });
+    const whole = { CT: 10, LT: 8 };
+    stores.campaign.getState().updateCampaign({
+      unitMaxStates: {
+        'our-locust': {
+          unitId: 'our-locust',
+          maxArmorPerLocation: whole,
+          maxStructurePerLocation: whole,
+          maxAmmoPerBin: {},
+        },
+      },
+    });
+    const unit = (unitId: string, designation: string, side: string) => ({
+      delta: {
+        unitId,
+        side,
+        destroyed: side === 'player',
+        finalStatus: side === 'player' ? 'destroyed' : 'damaged',
+        armorRemaining: side === 'player' ? { CT: 0, LT: 0 } : whole,
+        internalsRemaining: side === 'player' ? { CT: 0, LT: 0 } : whole,
+        destroyedLocations: side === 'player' ? ['CT', 'LT'] : [],
+        destroyedComponents: [],
+        heatEnd: 0,
+        ammoRemaining: {},
+        ...(side === 'player' && { pilotRef: pilotId }),
+        pilotState: {
+          conscious: side !== 'player',
+          wounds: side === 'player' ? 6 : 0,
+          killed: side === 'player',
+          finalStatus: side === 'player' ? 'kia' : 'active',
+        },
+      },
+      report: {
+        unitId,
+        side,
+        designation,
+        damageDealt: 0,
+        damageReceived: 0,
+        kills: 0,
+        heatProblems: 0,
+        physicalAttacks: 0,
+        xpPending: true,
+      },
+    });
+    const units = [
+      unit('our-locust', 'Locust LCT-1V', 'player'),
+      unit('their-atlas', 'Atlas AS7-D', 'opponent'),
+    ];
+    stores.campaign.getState().enqueueOutcome({
+      version: 1,
+      matchId: 'e2e-corrected',
+      contractId: null,
+      scenarioId: null,
+      endReason: 'destruction',
+      report: {
+        version: 1,
+        matchId: 'e2e-corrected',
+        winner: 'opponent',
+        reason: 'destruction',
+        turnCount: 5,
+        units: units.map(({ report }) => report),
+        mvpUnitId: null,
+        log: [],
+      },
+      unitDeltas: units.map(({ delta }) => delta),
+      unitManifest: { 'our-locust': { rosterUnitId: 'our-locust' } },
+      capturedAt: new Date().toISOString(),
+    });
+  }, campaignId);
+  await saveCampaignInContext(page);
+  for (let day = 0; day < 5; day += 1) {
+    await page.evaluate(async () => {
+      await (
+        window as unknown as {
+          __ZUSTAND_STORES__: {
+            campaign: { getState: () => { advanceDay: () => unknown } };
+          };
+        }
+      ).__ZUSTAND_STORES__.campaign
+        .getState()
+        .advanceDay();
+    });
+    await saveCampaignInContext(page);
+  }
+}
+
 test.describe('GM campaign ledger control plane @gm-ledger', () => {
+  test('corrects a counted battle from the save before it, after saying what is lost', async ({
+    page,
+  }) => {
+    await page.goto('/gameplay/campaigns', { waitUntil: 'domcontentloaded' });
+    const campaignId = await createTestCampaign(page, {
+      name: 'Corrected Battle Company',
+      cBills: 5_000_000,
+    });
+    try {
+      await playALostBattle(page, campaignId);
+      await page.goto(`/gameplay/campaigns/${campaignId}/gm-ledger`, {
+        waitUntil: 'domcontentloaded',
+      });
+      await assertNoMekStationLoading(page);
+      const panel = page.getByTestId('battle-correction');
+      await expect(panel).toContainText('Natasha Vale');
+      await panel.getByLabel('Result').selectOption('draw');
+      await panel.getByLabel('Locust LCT-1V: unit').selectOption('spared');
+      await panel.getByLabel('Natasha Vale: hits').selectOption('1');
+      await panel
+        .getByTestId('battle-correction-reason')
+        .fill('The Locust left the field a turn earlier.');
+      await panel.getByTestId('battle-correction-ask').click();
+
+      const loss = page.getByTestId('battle-correction-loss');
+      await expect(loss).toContainText('Campaign Day');
+      await page.getByTestId('battle-correction-confirm').click();
+      await expect(loss).toBeHidden();
+
+      const row = page.getByTestId('battle-correction-row');
+      await expect(row).toContainText('pilots killed 1 → 0');
+      await expect(row).toContainText('left the field a turn earlier');
+
+      // The corrected result has counted, once, and stays after a reload.
+      await saveCampaignInContext(page);
+      await page.reload({ waitUntil: 'domcontentloaded' });
+      await assertNoMekStationLoading(page);
+      await expect(row).toBeVisible();
+      const body = await page.evaluate(async (id) => {
+        const response = await fetch(`/api/campaigns/${id}`, {
+          cache: 'no-store',
+        });
+        return ((await response.json()) as { body: Record<string, unknown> })
+          .body as {
+          processedBattleIds: string[];
+          pendingBattleOutcomes: unknown[];
+          rosterProjection: { pilots: { status: string }[] };
+        };
+      }, campaignId);
+      expect(body.processedBattleIds).toEqual(['e2e-corrected']);
+      expect(body.pendingBattleOutcomes).toEqual([]);
+      expect(body.rosterProjection.pilots[0].status).not.toBe('kia');
+    } finally {
+      await deleteCampaign(page, campaignId);
+    }
+  });
+
   test('blocks every stale correction before save and keeps freshness out of saved history', async ({
     page,
   }) => {
@@ -865,10 +1070,10 @@ test.describe('GM campaign ledger control plane @gm-ledger', () => {
       );
       await expect(
         page.getByTestId('gm-ledger-preview-state-summary'),
-      ).toContainText('Repair ticket ticket-1: queued, 4h remaining');
+      ).toContainText('Repair queued, 4h remaining');
       await expect(
         page.getByTestId('gm-ledger-preview-state-summary'),
-      ).toContainText('Repair ticket ticket-1: completed, 0h remaining');
+      ).toContainText('Repair completed, 0h remaining');
       await page.getByTestId('gm-ledger-approve-btn').click();
       await expect
         .poll(async () => readCampaignBaseFixSnapshot(page))
@@ -880,10 +1085,10 @@ test.describe('GM campaign ledger control plane @gm-ledger', () => {
       await generateCorrection(page, 'salvage');
       await expect(
         page.getByTestId('gm-ledger-preview-state-summary'),
-      ).toContainText('Salvage allocation match-1: processed=false');
+      ).toContainText('Salvage not handled yet');
       await expect(
         page.getByTestId('gm-ledger-preview-state-summary'),
-      ).toContainText('Salvage allocation match-1: processed=true');
+      ).toContainText('Salvage handled');
       await page.getByTestId('gm-ledger-approve-btn').click();
       await expect
         .poll(async () => readCampaignBaseFixSnapshot(page))
@@ -894,10 +1099,10 @@ test.describe('GM campaign ledger control plane @gm-ledger', () => {
       await generateCorrection(page, 'unit-reload');
       await expect(
         page.getByTestId('gm-ledger-preview-state-summary'),
-      ).toContainText('Unit unit-1: combatReady=false');
+      ).toContainText('Unit not ready');
       await expect(
         page.getByTestId('gm-ledger-preview-state-summary'),
-      ).toContainText('Unit unit-1: combatReady=true');
+      ).toContainText('Unit ready');
       await page.getByTestId('gm-ledger-approve-btn').click();
       await expect
         .poll(async () => readCampaignBaseFixSnapshot(page))
@@ -914,22 +1119,16 @@ test.describe('GM campaign ledger control plane @gm-ledger', () => {
         });
 
       await expect(page.getByTestId('gm-ledger-player-log')).toContainText(
-        'Repair ticket ticket-1 corrected by the GM.',
+        /Repair of .+ completed by the GM\./,
       );
       await expect(page.getByTestId('gm-ledger-player-log')).toContainText(
-        'Salvage allocation match-1 corrected by the GM.',
+        'Battle - Medium Laser corrected by the GM.',
       );
       await expect(page.getByTestId('gm-ledger-player-log')).toContainText(
-        'Unit unit-1 reload reconciliation recorded by the GM.',
+        / set ready by the GM\./,
       );
       await expect(page.getByTestId('gm-ledger-player-log')).not.toContainText(
         /Table ruling|GM-only/i,
-      );
-      await expect(page.getByTestId('gm-ledger-private-log')).toContainText(
-        'Table ruling',
-      );
-      await expect(page.getByTestId('gm-ledger-private-log')).toContainText(
-        'Table ruling',
       );
       await expect(page.getByTestId('gm-ledger-private-log')).toContainText(
         'Table ruling',

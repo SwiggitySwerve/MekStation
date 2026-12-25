@@ -94,9 +94,13 @@ describe('data import', () => {
       path.join(userData, 'matches', 'multiplayer-matches.db'),
     );
     matches.exec(
-      `CREATE TABLE mp_matches (id TEXT); INSERT INTO mp_matches VALUES ('${unit}-match');
+      `CREATE TABLE mp_matches (match_id TEXT); INSERT INTO mp_matches VALUES ('${unit}-match');
       CREATE TABLE mp_device_signing_key (id INTEGER PRIMARY KEY, private_key TEXT);
-      INSERT INTO mp_device_signing_key VALUES (1, 'key of ${name}'); PRAGMA user_version = 1;`,
+      INSERT INTO mp_device_signing_key VALUES (1, 'key of ${name}');
+      CREATE TABLE mp_home_guests (match_id TEXT, player_id TEXT, private_key TEXT, PRIMARY KEY (match_id, player_id));
+      INSERT INTO mp_home_guests VALUES ('${unit}-match', 'pid_friend', 'guest of ${name}');
+      CREATE TABLE mp_away_games (match_id TEXT PRIMARY KEY, session TEXT);
+      INSERT INTO mp_away_games VALUES ('away-${name}', 'seat of ${name}'); PRAGMA user_version = 1;`,
     );
     matches.close();
     await fs.writeFile(path.join(data, 'units', `${unit}.mtf`), unit);
@@ -149,6 +153,18 @@ describe('data import', () => {
       'SELECT private_key AS key FROM mp_device_signing_key',
     );
 
+  const awaySeats = (userData: string) =>
+    query(
+      path.join(userData, 'matches', 'multiplayer-matches.db'),
+      'SELECT session FROM mp_away_games',
+    );
+
+  const guestKeys = (userData: string) =>
+    query(
+      path.join(userData, 'matches', 'multiplayer-matches.db'),
+      'SELECT private_key AS key FROM mp_home_guests',
+    );
+
   beforeEach(async () => {
     root = await fs.mkdtemp(path.join(os.tmpdir(), 'mekstation-import-'));
     zip = path.join(root, 'export.zip');
@@ -174,7 +190,7 @@ describe('data import', () => {
     expect(
       query(
         path.join(empty, 'matches', 'multiplayer-matches.db'),
-        'SELECT id FROM mp_matches',
+        'SELECT match_id AS id FROM mp_matches',
       ),
     ).toEqual([{ id: 'atlas-match' }]);
     expect(
@@ -183,6 +199,8 @@ describe('data import', () => {
     // Exports carry no sign-ins, so there is none to give.
     expect(signIn(empty)).toEqual([{ hash: null }]);
     expect(signingKey(empty)).toEqual([]);
+    expect(guestKeys(empty)).toEqual([]);
+    expect(awaySeats(empty)).toEqual([{ session: '' }]);
   });
 
   it('replaces existing data, keeps it aside and keeps its sign-ins', async () => {
@@ -199,6 +217,8 @@ describe('data import', () => {
     expect(units(mine)).toEqual([{ id: 'atlas' }]);
     expect(signIn(mine)).toEqual([{ hash: 'secret' }]);
     expect(signingKey(mine)).toEqual([{ key: 'key of mine' }]);
+    // The imported data does not hold the game that friend joined.
+    expect(guestKeys(mine)).toEqual([]);
     await expect(
       fs.access(path.join(mine, 'data', 'units', 'locust.mtf')),
     ).rejects.toThrow();
@@ -214,6 +234,111 @@ describe('data import', () => {
     await swapIn(mine, journal);
     expect(units(mine)).toEqual([{ id: 'atlas' }]);
     expect(units(path.join(mine, 'previous-data'))).toEqual([{ id: 'locust' }]);
+  });
+
+  /** A replay library holding these files, each with its owner's name. */
+  async function saveReplays(userData: string, names: readonly string[]) {
+    for (const name of names) {
+      const file = path.join(userData, 'simulation-reports', name);
+      await fs.mkdir(path.dirname(file), { recursive: true });
+      await fs.writeFile(file, path.basename(userData));
+    }
+  }
+
+  const COPIED_LIST = 'older-replays-copied.json';
+
+  it('replaces the replays, keeps the old ones aside and can go back', async () => {
+    const from = await profile('from', 'atlas', 's');
+    const exported = [
+      'replay-index.json',
+      path.join('quick', 'theirs.jsonl'),
+      path.join('games', '2026-05-01T10-00-00', 'swarm_1.jsonl'),
+    ];
+    await saveReplays(from, [
+      ...exported,
+      COPIED_LIST,
+      'replay-index.json.tmp',
+    ]);
+    await exportUserData(sourcesOf(from), zip);
+    const mine = await profile('mine', 'locust', 's');
+    await saveReplays(mine, [
+      'replay-index.json',
+      path.join('quick', 'mine.jsonl'),
+      COPIED_LIST,
+    ]);
+    const library = path.join(mine, 'simulation-reports');
+    const before = await snapshot(library);
+
+    const staged = await stageImport(zip, stagingOf(mine), {
+      versionRefusal: anyVersion,
+    });
+    expect(staged.counts.replays).toBe(2);
+    expect((await countStored(mine)).replays).toBe(1);
+    const journal = await journalFor(mine);
+    await swapIn(mine, journal);
+
+    const text = (name: string) => Buffer.from(name).toString('base64');
+    const after = {
+      ...Object.fromEntries(exported.map((name) => [name, text('from')])),
+      // What this computer already copied is not copied again.
+      [COPIED_LIST]: text('mine'),
+    };
+    expect(await snapshot(library)).toEqual(after);
+    expect(
+      await snapshot(path.join(mine, 'previous-data', 'simulation-reports')),
+    ).toEqual(before);
+    // A second run after a crash changes nothing.
+    await swapIn(mine, journal);
+    expect(await snapshot(library)).toEqual(after);
+
+    await swapBack(mine, journal);
+    expect(await snapshot(library)).toEqual(before);
+  });
+
+  it('leaves the replays alone when the file holds none', async () => {
+    const from = await profile('from', 'atlas', 's');
+    await exportUserData(sourcesOf(from), zip);
+    const mine = await profile('mine', 'locust', 's');
+    await saveReplays(mine, [path.join('quick', 'mine.jsonl')]);
+
+    await stageImport(zip, stagingOf(mine), { versionRefusal: anyVersion });
+    await swapIn(mine, await journalFor(mine));
+
+    expect(units(mine)).toEqual([{ id: 'atlas' }]);
+    expect((await countStored(mine)).replays).toBe(1);
+  });
+
+  it('keeps the keys of friends for a game both sides hold', async () => {
+    // The same game on both sides, as after playing on from an export.
+    const from = await profile('from', 'atlas', 's');
+    await exportUserData(sourcesOf(from), zip);
+    const mine = await profile('mine', 'atlas', 's');
+
+    await stageImport(zip, stagingOf(mine), { versionRefusal: anyVersion });
+    await swapIn(mine, await journalFor(mine));
+
+    expect(guestKeys(mine)).toEqual([{ key: 'guest of mine' }]);
+    expect(awaySeats(mine)).toEqual([
+      { session: '' },
+      { session: 'seat of mine' },
+    ]);
+  });
+
+  it('imports into data saved before friends were kept', async () => {
+    const from = await profile('from', 'atlas', 's');
+    await exportUserData(sourcesOf(from), zip);
+    const mine = await profile('mine', 'locust', 's');
+    const older = new DatabaseSync(
+      path.join(mine, 'matches', 'multiplayer-matches.db'),
+    );
+    older.exec('DROP TABLE mp_home_guests; DROP TABLE mp_away_games');
+    older.close();
+
+    await stageImport(zip, stagingOf(mine), { versionRefusal: anyVersion });
+    await swapIn(mine, await journalFor(mine));
+
+    expect(guestKeys(mine)).toEqual([]);
+    expect(signingKey(mine)).toEqual([{ key: 'key of mine' }]);
   });
 
   it.each([1, 2, 3, 4])(
@@ -239,7 +364,7 @@ describe('data import', () => {
       expect(
         query(
           path.join(mine, 'matches', 'multiplayer-matches.db'),
-          'SELECT id FROM mp_matches',
+          'SELECT match_id AS id FROM mp_matches',
         ),
       ).toEqual([{ id: 'locust-match' }]);
       expect((await fs.readdir(mine)).sort()).toEqual([
@@ -263,6 +388,11 @@ describe('data import', () => {
     `files/desktop-settings-${'a'.repeat(32)}.json`,
     'files/.metadata/index.json',
     'databases/other.db',
+    'replays/../escape.txt',
+    'replays/quick/../../escape.jsonl',
+    'replays/quick/nul.jsonl',
+    'replays/quick/notes.txt',
+    'replays/older-replays-copied.json',
     'surprise.txt',
   ])('refuses the entry %s and changes nothing', async (name) => {
     const mine = await profile('mine', 'locust', 's');

@@ -1,6 +1,5 @@
 /**
  * Game session movement event payloads
- * Extracted from GameSessionInterfaces.ts to keep focused type modules under the lint line cap.
  */
 
 import type {
@@ -8,6 +7,7 @@ import type {
   IPhysicalDisplacement,
 } from './GameSessionAttackEvents';
 import type { MovementAnimationMode } from './GameSessionCoreTypes';
+import type { IBombLoad } from './GameSessionHexAttackEvents';
 import type {
   Facing,
   IHexCoordinate,
@@ -16,6 +16,28 @@ import type {
 } from './HexGridInterfaces';
 
 export type StandUpMode = 'normal' | 'careful';
+
+/** The part of a move only an aircraft in flight has. */
+export interface IFlownMove {
+  /** Velocity and altitude at the end of the move. */
+  readonly velocity: number;
+  readonly altitude: number;
+  /** The facing with which each hex of the move's `path` was left. */
+  readonly facings: readonly Facing[];
+  /** Hexes flown straight since the last turn, over earlier rounds as well. */
+  readonly straightHexes: number;
+  /** The most thrust spent without entering a new hex. */
+  readonly thrustInOneHex: number;
+  readonly overThrust?: true;
+  /** Fuel burnt, in a battle where fuel counts. */
+  readonly fuel?: number;
+  /** It flew over the edge: to come back, or for good. */
+  readonly exit?: 'return' | 'for-good';
+  /** It came back onto the map at `from`. */
+  readonly entered?: true;
+  /** The bombs it was loaded with, on its first flight only. */
+  readonly bombs?: IBombLoad;
+}
 
 /**
  * Movement declared event payload.
@@ -32,7 +54,7 @@ export interface IMovementDeclaredPayload {
   /** Movement type used */
   readonly movementType: MovementType;
   /**
-   * Phase 7 animation mode. Optional so legacy event streams that only
+   * Animation mode. Optional so legacy event streams that only
    * serialized `movementType` continue to replay.
    */
   readonly mode?: MovementAnimationMode;
@@ -57,6 +79,8 @@ export interface IMovementDeclaredPayload {
   readonly standUpAttempt?: boolean;
   readonly standUpSucceeded?: boolean;
   readonly standUpMode?: StandUpMode;
+  /** A prone unit turned in its hex and stayed prone. */
+  readonly stayProne?: true;
   readonly hullDownExitAttempt?: boolean;
   /**
    * A later order of a turn whose move a fall ended: `mpUsed` and `hexesMoved`
@@ -70,39 +94,37 @@ export interface IMovementDeclaredPayload {
   readonly altitudeControlStepCount?: number;
   readonly altitudeControlMpCost?: number;
   /**
-   * Per `enrich-movement-declared-with-chain-and-displacement` (movement-system
-   * delta — Movement Decomposition Fields): total hex transitions in the
-   * move (`path.length - 1`; in a mixed move only those since the last change
-   * between forwards and backwards). Equals the count of forward + backward +
-   * lateral + jump steps that result in a hex-position change. Optional
-   * for legacy event-stream compat.
+   * Total hex transitions in the move (`path.length - 1`; in a mixed move only
+   * those since the last change between forwards and backwards). Equals the
+   * count of forward + backward + lateral + jump steps that result in a
+   * hex-position change. Optional for legacy event-stream compat.
    */
   readonly hexesMoved?: number;
   /**
-   * Per the same delta: hexes entered without a facing change in the
-   * same step (forward + backward + lateral, excluding turns and
-   * stand-up / go-prone steps). Used by the readable-companion formatter
-   * to render `mp=N(s<sh>+t<th>)` with the straight-vs-turning split.
+   * Hexes entered without a facing change in the same step (forward + backward
+   * + lateral, excluding turns and stand-up / go-prone steps). Used by the
+   * readable-companion formatter to render `mp=N(s<sh>+t<th>)` with the
+   * straight-vs-turning split.
    */
   readonly straightHexes?: number;
   /**
-   * Per the same delta: MP spent on facing changes only. Equals
-   * `mpUsed - straightHexes - sum(jumpMpCost) - sum(specialStepMpCost)`.
+   * MP spent on facing changes only. Equals `mpUsed - straightHexes -
+   * sum(jumpMpCost) - sum(specialStepMpCost)`.
    */
   readonly turningMpCost?: number;
   /**
-   * Per the same delta: `hexDistance(from, to)` — straight-line distance
-   * from start to end regardless of path. Already used for TMM elsewhere;
-   * just denormalized onto the event payload.
+   * `hexDistance(from, to)` — straight-line distance from start to end
+   * regardless of path. Already used for TMM elsewhere; just denormalized onto
+   * the event payload.
    */
   readonly netDisplacement?: number;
   /**
-   * Per `enrich-movement-declared-with-chain-and-displacement` (movement-system
-   * delta — Movement Phase Step Chain Emission). The chain of micro-moves
-   * the unit executed in commit order. Optional for legacy event-stream
-   * compat. Discriminated union keyed on `kind`.
+   * The chain of micro-moves the unit executed in commit order. Optional for
+   * legacy event-stream compat. Discriminated union keyed on `kind`.
    */
   readonly steps?: readonly IMovementStep[];
+  /** Set when an aircraft flew this move. */
+  readonly flight?: IFlownMove;
 }
 
 /**
@@ -111,7 +133,8 @@ export interface IMovementDeclaredPayload {
  */
 export interface IMovementInterruptedPayload {
   readonly unitId: string;
-  readonly cause: 'fall' | 'skid' | 'sideslip' | 'bog-down';
+  /** 'backing': a vehicle failed to back over a level and stayed put. */
+  readonly cause: 'fall' | 'skid' | 'sideslip' | 'bog-down' | 'backing';
   /** Where the unit is now. */
   readonly at: IHexCoordinate;
   readonly facing: Facing;
@@ -154,13 +177,10 @@ export interface IMovementInvalidPayload {
 }
 
 /**
- * Per `enrich-movement-declared-with-chain-and-displacement` (movement-system
- * delta — Movement Phase Step Chain Emission): a single micro-move
- * within a committed move. The `IMovementStep` union covers the
- * BattleMech ground-combat subset of MegaMek's `MoveStepType`
+ * A single micro-move within a committed move. The `IMovementStep` union covers
+ * the BattleMech ground-combat subset of MegaMek's `MoveStepType`
  * (`E:/Projects/megamek/megamek/src/megamek/common/enums/MoveStepType.java`).
- * Aerospace / infantry / battle-armor step types are out-of-scope
- * follow-ons named in `proposal.md`.
+ * Aerospace, infantry and battle-armor step types are not covered.
  */
 export interface IForwardStep {
   readonly kind: 'forward';
@@ -282,6 +302,9 @@ export const UNIT_ORDERS = [
   'eccm',
   'ecm-eccm',
   'ecm-off',
+  'ghost-targets',
+  'ecm-ghost',
+  'eccm-ghost',
   'shut-down',
   'start-up',
   'dodge',
@@ -289,6 +312,7 @@ export const UNIT_ORDERS = [
   'target-short',
   'clear-jam',
   'detonate',
+  'detonate-half',
   'lay-charges',
   'set-charges',
   'detonate-charges',
@@ -297,9 +321,25 @@ export const UNIT_ORDERS = [
 /**
  * An ECM suite's mode, the reactor's manual switch, a dodge, what Variable Range
  * Targeting is set to, clearing jammed Rotary autocannons, setting off
- * suicide implants, or laying, setting and exploding demolition charges.
+ * the suicide implants of a unit or of half its troopers, or laying, setting and exploding demolition charges.
  */
 export type UnitOrder = (typeof UNIT_ORDERS)[number];
+
+/** Orders recorded as a changed movement state, not as an order given. */
+export const MOVEMENT_STATE_ORDERS = [
+  'mek-mode',
+  'airmek-mode',
+  'fighter-mode',
+  'vehicle-mode',
+] as const;
+
+export type MovementStateOrder = (typeof MOVEMENT_STATE_ORDERS)[number];
+
+export function isMovementStateOrder(
+  order: string,
+): order is MovementStateOrder {
+  return MOVEMENT_STATE_ORDERS.some((each) => each === order);
+}
 
 export interface IUnitOrderGivenPayload {
   readonly unitId: string;
@@ -402,6 +442,7 @@ export interface IRuntimeMovementStateChangedPayload {
   readonly lamAirMekLandingControlModifier?: number;
   readonly lamAirMekLandingControlModifierDetails?: readonly string[];
   readonly lamAirMekLandingControlFallHeight?: number;
+  /** `infantryMounted` and its height: only in battles recorded while riders could dismount. */
   readonly infantryMounted?: boolean | null;
   readonly infantryMountHeight?: number | null;
 }

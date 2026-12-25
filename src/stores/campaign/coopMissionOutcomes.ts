@@ -11,6 +11,7 @@ import type { IAppliedCombatOutcome } from '@/types/combat/CombatOutcome';
 import { withRosterUnits } from '@/lib/campaign/coop/coopBattleResult';
 import { readCoopCampaignToken } from '@/lib/campaign/coop/coopCampaignAuthTokenStore';
 import { currentCoopMissionMatch } from '@/lib/campaign/coop/coopMissionMatchId';
+import { lostBattleIds } from '@/types/campaign/BattleCorrection';
 import { getCoopMatchId } from '@/types/campaign/CoopSession';
 import { isTerminalMissionStatus } from '@/types/campaign/enums/MissionStatus';
 import { contractBattleIds } from '@/types/campaign/Mission';
@@ -90,6 +91,7 @@ export async function recordCoopMissionOutcome(
       sessionId,
       missionId,
       battlesFought: contractBattleIds(campaign.missions.get(missionId)).length,
+      lostBattles: lostBattleIds(campaign),
     },
     async (matchId) => {
       if (isOutcomeApplied(store.getState(), campaign, matchId)) return applied;

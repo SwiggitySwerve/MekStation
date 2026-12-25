@@ -13,10 +13,9 @@ import type {
 } from './types';
 
 import {
-  addDestroyedLocation,
-  getArmForSideTorso,
   getRearArmorLocation,
   isLocationDestroyed,
+  withDestroyedLocation,
 } from './helpers';
 import { absorbWithArmor, type ArmorHitKind } from './specialArmor';
 
@@ -113,6 +112,47 @@ export function applyDamageToLocationCore(
       transferredDamage: structureApplication.transferredDamage,
       transferLocation:
         structureApplication.transferredDamage > 0
+          ? (getTransferCombatLocation(location) ?? undefined)
+          : undefined,
+    },
+  };
+}
+
+/** Damage straight to internal structure: armor is neither hit nor reduced. */
+export function applyInternalDamageToLocation(
+  state: IUnitDamageState,
+  location: CombatLocation,
+  damage: number,
+): ILocationDamageResult {
+  const destroyedResult = createDestroyedLocationResult(
+    state,
+    location,
+    damage,
+  );
+  if (destroyedResult) {
+    return destroyedResult;
+  }
+
+  const context = createDamageLocationContext(location);
+  const { workingState, structureDamage, destroyed, transferredDamage } =
+    applyStructureDamage(state, context, damage);
+
+  return {
+    state: createUpdatedDamageState(state, workingState),
+    result: {
+      location,
+      damage,
+      armorDamage: 0,
+      structureDamage,
+      // The armor before the hit, even if losing the location took it.
+      armorRemaining: getCurrentArmor(state, context),
+      structureRemaining: workingState.structure[
+        context.structureKey
+      ] as number,
+      destroyed,
+      transferredDamage,
+      transferLocation:
+        transferredDamage > 0
           ? (getTransferCombatLocation(location) ?? undefined)
           : undefined,
     },
@@ -216,35 +256,6 @@ function applyArmorDamage(
   };
 }
 
-function addDestroyedLocationSideEffects(
-  workingState: DamageWorkingState,
-  context: DamageLocationContext,
-): DamageWorkingState {
-  let destroyedLocations = addDestroyedLocation(
-    workingState.destroyedLocations,
-    context.location,
-  );
-
-  if (context.isRear) {
-    destroyedLocations = addDestroyedLocation(
-      destroyedLocations,
-      context.structureKey,
-    );
-  }
-
-  const cascadedArm = getArmForSideTorso(context.structureKey);
-  if (!cascadedArm || destroyedLocations.includes(cascadedArm)) {
-    return { ...workingState, destroyedLocations };
-  }
-
-  return {
-    ...workingState,
-    destroyedLocations: addDestroyedLocation(destroyedLocations, cascadedArm),
-    armor: { ...workingState.armor, [cascadedArm]: 0 },
-    structure: { ...workingState.structure, [cascadedArm]: 0 },
-  };
-}
-
 function getTransferredDamage(
   location: CombatLocation,
   remainingDamage: number,
@@ -294,7 +305,7 @@ function applyStructureDamage(
   }
 
   return {
-    workingState: addDestroyedLocationSideEffects(damagedState, context),
+    workingState: withDestroyedLocation(damagedState, context.location),
     structureDamage,
     remainingDamage: damageAfterStructure,
     destroyed: true,

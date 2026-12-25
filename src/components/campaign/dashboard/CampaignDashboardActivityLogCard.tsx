@@ -14,8 +14,10 @@ import type { CampaignActivityFeedState } from '@/lib/campaign/hooks/useCampaign
 import type { ActivityLogCategory } from '@/types/campaign/ActivityLog';
 
 import { KindSign } from '@/components/ui/LogKind';
-import { campaignActivityFeedNotice } from '@/lib/campaign/activity/campaignActivityDisplay';
-import { ACTIVITY_LOG_CATEGORIES } from '@/types/campaign/ActivityLog';
+import {
+  activityCategoriesFor,
+  campaignActivityFeedNotice,
+} from '@/lib/campaign/activity/campaignActivityDisplay';
 
 import { CATEGORY_LABELS } from '../campaignLogLine';
 import { CampaignLogRow } from '../CampaignLogRow';
@@ -71,7 +73,7 @@ export function ActivityLogCard({
             role="tablist"
             className="border-border-theme -mb-px flex flex-wrap gap-1 border-b"
           >
-            {ACTIVITY_LOG_CATEGORIES.map((cat) => (
+            {activityCategoriesFor(rows).map((cat) => (
               <button
                 key={cat}
                 type="button"

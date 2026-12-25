@@ -9,7 +9,10 @@ import path from 'node:path';
 
 import type { ICampaignGrantDeliveryItem } from '@/lib/campaign/delivery/campaignDeliveryTypes';
 
-import { CAMPAIGN_REPLICA_STREAM_TYPE } from '@/lib/campaign/replica/campaignReplicaTypes';
+import {
+  CAMPAIGN_REPLICA_STREAM_TYPE,
+  campaignReplicaStreamId,
+} from '@/lib/campaign/replica/campaignReplicaTypes';
 import { SQLiteCampaignReplicaStore } from '@/lib/campaign/replica/SQLiteCampaignReplicaStore';
 import {
   getSQLiteService,
@@ -24,19 +27,9 @@ export const CAMPAIGN_ID = 'campaign-replica-alpha';
 export const GRANT_ID = 'grant-replica-one';
 export const GRANT_ID_B = 'grant-replica-two';
 
-export class InjectedReplicaClock {
-  public iso: string = REPLICA_NOW;
-
-  /** Returns the injected ISO timestamp; never reads the system clock. */
-  public now(): string {
-    return this.iso;
-  }
-}
-
 export interface ICampaignReplicaHarness {
   readonly dir: string;
   readonly dbPath: string;
-  readonly clock: InjectedReplicaClock;
   store: SQLiteCampaignReplicaStore;
 }
 
@@ -49,14 +42,11 @@ export async function openCampaignReplicaHarness(): Promise<ICampaignReplicaHarn
   const dbPath = path.join(dir, 'campaign-replica.db');
   resetSQLiteService();
   getSQLiteService({ path: dbPath }).initialize();
-  const clock = new InjectedReplicaClock();
   const store = new SQLiteCampaignReplicaStore(
     getSQLiteService().getDatabase(),
-    function () {
-      return clock.now();
-    },
+    () => REPLICA_NOW,
   );
-  return { dir, dbPath, clock, store };
+  return { dir, dbPath, store };
 }
 
 /**
@@ -70,9 +60,7 @@ export async function restartCampaignReplicaHarness(
   getSQLiteService({ path: harness.dbPath }).initialize();
   harness.store = new SQLiteCampaignReplicaStore(
     getSQLiteService().getDatabase(),
-    function () {
-      return harness.clock.now();
-    },
+    () => REPLICA_NOW,
   );
 }
 
@@ -147,7 +135,10 @@ export function countJournalStream(
   return row.c;
 }
 
-/** Counts durable replica rows for the default stream id helper. */
-export function countReplicaRows(streamId: string): number {
-  return countJournalStream(CAMPAIGN_REPLICA_STREAM_TYPE, streamId);
+/** Counts the durable replica rows of one grant. */
+export function countReplicaRows(campaignId: string, grantId: string): number {
+  return countJournalStream(
+    CAMPAIGN_REPLICA_STREAM_TYPE,
+    campaignReplicaStreamId(campaignId, grantId),
+  );
 }

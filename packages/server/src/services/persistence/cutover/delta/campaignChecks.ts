@@ -44,7 +44,7 @@ import {
   type IJournalPin,
   type Report,
 } from './journalSuffix';
-import { integerCell, textCell } from './tableDiff';
+import { addedWhere, integerCell, textCell } from './tableDiff';
 
 const DECIDED = new Set<string>(['equivalent', 'different', 'unknown']);
 
@@ -86,17 +86,6 @@ function hydrate(row: ITableRow | undefined, host: string) {
   const hydrated = hydrateCampaignRecord(JSON.parse(payload), host);
   if (hydrated.kind !== 'ok') throw new Error('Campaign authority unresolved');
   return { payload, record: hydrated.record };
-}
-
-function addedWhere(
-  table: ITableDiff | undefined,
-  cells: Readonly<Record<string, string>>,
-): string[] {
-  return (table?.added ?? []).filter((key) =>
-    Object.entries(cells).every(
-      ([column, value]) => textCell(table?.after.get(key), column) === value,
-    ),
-  );
 }
 
 /**

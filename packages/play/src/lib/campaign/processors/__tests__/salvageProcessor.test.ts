@@ -2,7 +2,7 @@
  * Salvage Processor Tests
  *
  * Verifies the day-pipeline-facing processor contract:
- *   - reads outcomes off `pendingBattleOutcomes` / `salvagePendingOutcomes`
+ *   - reads outcomes off `pendingBattleOutcomes`
  *   - persists ISalvageAllocation + ISalvageReport keyed by matchId
  *   - is idempotent on matchId
  *   - emits a `salvage_allocated` event per outcome
@@ -32,6 +32,7 @@ import {
 import { GameSide } from '@/types/gameplay/GameSessionInterfaces';
 
 import locust from '../../../../../../../public/data/units/battlemechs/1-age-of-war/standard/Locust LCT-1V.json';
+import { contractFieldsFromTerms } from '../../contracts/contractTerms';
 import { unitNewPrice } from '../../maxState/unitNewPrice';
 import { loadWreckDesigns } from '../../salvage/wreckDesigns';
 import {
@@ -74,7 +75,10 @@ function makeOutcome(overrides?: Partial<ICombatOutcome>): ICombatOutcome {
     scenarioId: null,
     endReason: CombatEndReason.ObjectiveMet,
     // Every persisted outcome carries the session log; exits are read from it.
-    report: { log: [] } as unknown as ICombatOutcome['report'],
+    report: {
+      winner: GameSide.Player,
+      log: [],
+    } as unknown as ICombatOutcome['report'],
     unitDeltas: [
       makeDelta({ unitId: 'enemy-1', finalStatus: UnitFinalStatus.Damaged }),
       makeDelta({ unitId: 'enemy-2', finalStatus: UnitFinalStatus.Crippled }),
@@ -97,8 +101,7 @@ function makeCampaign(
     factionId: 'mercenary',
     forces: new Map(),
     rootForceId: 'root',
-    // oxlint-disable-next-line @typescript-eslint/no-explicit-any
-    missions: missions as any,
+    missions,
     finances: { transactions: [], balance: Money.ZERO },
     factionStandings: {},
     options: createDefaultCampaignOptions(),
@@ -202,6 +205,41 @@ describe('applySalvage', () => {
       (allocation?.mercenaryAward.candidates.length ?? 0) +
       (allocation?.employerAward.candidates.length ?? 0);
     expect(totalCandidates).toBe(2);
+  });
+
+  it('splits by the salvage option of today, not the one the contract was made under', () => {
+    const steps = { pay: 9, support: 9, transport: 9, salvage: 9, command: 9 };
+    const terms = {
+      offered: steps,
+      agreed: steps,
+      fullPay: 1_000_000,
+      multipliers: { salvage: 0.5 },
+    };
+    const contract = {
+      ...createContract({
+        id: 'contract-1',
+        name: 'Test Contract',
+        employerId: 'davion',
+        targetId: 'liao',
+      }),
+      ...contractFieldsFromTerms(terms),
+    };
+    const mercenaryShare = (multiplier: number): number => {
+      const { campaign } = applySalvage(
+        makeOutcome(),
+        makeCampaign(contract, {
+          options: {
+            ...createDefaultCampaignOptions(),
+            contractSalvageMultiplier: multiplier,
+          },
+        }),
+      );
+      return campaign.salvageAllocations!['match-1'].mercenaryAward.candidates
+        .length;
+    };
+    expect(contract.salvagePercent).toBeGreaterThan(0);
+    expect(mercenaryShare(0)).toBe(0);
+    expect(mercenaryShare(4)).toBe(2);
   });
 
   it('is idempotent on matchId', () => {

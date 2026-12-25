@@ -6,7 +6,6 @@ import {
   UnreadableStoredEventError,
   prepareEventForSerialization,
   serializeEvent,
-  serializeEvents,
 } from '../gameEvents/serialization';
 import { createShutdownCheckEvent } from '../gameEvents/statusChecksHeat';
 
@@ -46,7 +45,6 @@ describe('game event stored-image reader guard', () => {
   it('keeps valid event bytes and identity unchanged', () => {
     expect(prepareEventForSerialization(event)).toBe(event);
     expect(serializeEvent(event)).toBe(JSON.stringify(event));
-    expect(serializeEvents([event])).toBe(JSON.stringify([event]));
   });
 
   it('accepts the PR-18 automatic shutdown image without a numeric exception list', () => {
@@ -110,9 +108,6 @@ describe('game event stored-image reader guard', () => {
         payload: { ...event.payload, rolls: [2, value] },
       };
       expect(() => serializeEvent(invalid)).toThrow(UnreadableStoredEventError);
-      expect(() => serializeEvents([event, invalid])).toThrow(
-        UnreadableStoredEventError,
-      );
       expect(invalid).not.toHaveProperty('replayIntegrity');
     },
   );

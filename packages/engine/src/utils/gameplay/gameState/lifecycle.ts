@@ -9,18 +9,26 @@ import {
 } from '@/types/gameplay';
 import { itemAt } from '@/utils/indexed';
 
+import { withBattleFuel } from '../aerospace/fuel';
 import { battleRuleEnabled } from '../battleOpening';
 import { buildConservativeC3NetworkStateFromUnits } from '../c3Network';
 import { readBattleDeployment } from '../deployPlacement';
+import { seedGhostTargetsRule } from '../electronicWarfare/ghostTargets';
 import { seedEcmLineRule } from '../electronicWarfare/lineRule';
+import { seedProbeWoodsRule } from '../electronicWarfare/probeWoodsRule';
 import { withBattleCoreLegDamage } from '../movement/runtimeLegDamage';
+import { seedBattleMission } from '../objectives/battleMission';
 import { seedCrippleVictory } from '../objectives/crippleVictory';
-import { seedRetreatVictory } from '../objectives/retreatVictory';
+import { seedCustomVictory } from '../objectives/customCondition';
+import { seedRetreatVictory } from '../objectives/retreatCondition';
 import { withBattleConditions } from '../pilotingSkillRolls/weatherModifiers';
 import { withBattleQuirks } from '../quirkModifiers/battleQuirks';
+import { withSearchlights } from '../searchlights';
+import { seedTorsoLoss } from '../torsoLoss';
 import { seedTurnLimitByDamage } from '../turnLimitOutcome';
 import { applyCarriedDamage } from './carriedDamage';
 import { createInitialUnitState } from './initialization';
+import { holdReinforcements } from './reinforcementState';
 
 /**
  * Seeds every GameCreated unit at the placement deployPlacementsFor
@@ -39,27 +47,34 @@ export function applyGameCreated(
     const { position, facing } = itemAt(placements, index);
     const condition = campaignDeployment ? unit.campaignCondition : undefined;
     units[unit.id] = applyCarriedDamage(
-      createInitialUnitState(
-        withBattleQuirks(unit, payload.config?.optionalRules),
-        position,
-        facing,
-        payload.config?.neuralInterfaceMode,
-        condition,
+      withBattleFuel(
+        createInitialUnitState(
+          withBattleQuirks(unit, payload.config?.optionalRules),
+          position,
+          facing,
+          payload.config?.neuralInterfaceMode,
+          condition,
+        ),
+        unit,
+        payload.config?.optionalRules,
       ),
       condition,
+      payload.wholeTorsoLoss,
     );
   });
 
   const automaticC3Network = buildConservativeC3NetworkStateFromUnits(units);
 
   const weathered = withBattleConditions(
-    units,
+    withSearchlights(units, payload),
     payload.config?.environmentalConditions,
   );
 
   return {
     ...state,
     ...(payload.directResolution ? { directResolution: true as const } : {}),
+    ...seedTorsoLoss(payload),
+    ...(payload.meleeDamageOnce ? { meleeDamageOnce: true as const } : {}),
     ...(battleRuleEnabled(payload, 'sequencedTurns')
       ? { sequencedTurns: true as const }
       : {}),
@@ -68,10 +83,17 @@ export function applyGameCreated(
       : {}),
     ...seedCrippleVictory(payload.config?.victoryConditions, units),
     ...seedRetreatVictory(payload.config?.victoryConditions),
+    ...seedCustomVictory(payload.config?.victoryConditions),
+    ...seedBattleMission(payload.mission, units),
     ...seedTurnLimitByDamage(payload.config?.optionalRules, units),
     ...seedEcmLineRule(payload.config?.optionalRules),
+    ...seedProbeWoodsRule(payload.config?.optionalRules),
+    ...seedGhostTargetsRule(payload.config?.optionalRules),
     status: GameStatus.Setup,
-    units: withBattleCoreLegDamage(weathered, payload.config?.optionalRules),
+    ...holdReinforcements(
+      payload.units,
+      withBattleCoreLegDamage(weathered, payload.config?.optionalRules),
+    ),
     // Per `add-scenario-objective-engine`: seed the objective map from
     // the GameCreated payload so the derived state carries objectives
     // from sequence 0. Absent → markerless (destruction-only) scenario.

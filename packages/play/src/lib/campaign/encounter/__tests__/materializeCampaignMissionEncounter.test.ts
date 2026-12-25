@@ -1,5 +1,6 @@
 import type { OwnedForceMaterializationResult } from '@/lib/campaign/encounter/campaignOwnedForceMaterialization';
 import type { CampaignArtifactUseConsult } from '@/lib/interventions/GmCampaignArtifactUseGuard';
+import type { IBattleCorrectionRecord } from '@/types/campaign/BattleCorrection';
 import type { ICampaign } from '@/types/campaign/Campaign';
 import type { IRefitOrder } from '@/types/campaign/Refit';
 import type { IRosterUnitProjection } from '@/types/campaign/RosterUnitProjection';
@@ -10,6 +11,7 @@ import {
 } from '@/lib/campaign/encounter/materializeCampaignMissionEncounter';
 import { readyCanonicalCatalog } from '@/lib/campaign/readiness/canonicalCatalogAdmission';
 import { EXPECTED_HEAD_RESYNC_ACTION } from '@/lib/events/journal/EventHistoryExpectedHead';
+import { loadStarMap } from '@/lib/starmap/starMap';
 import { CampaignPilotStatus } from '@/types/campaign/CampaignPilotStatus';
 import { MissionStatus } from '@/types/campaign/enums/MissionStatus';
 import { createContract } from '@/types/campaign/Mission';
@@ -19,6 +21,9 @@ import {
   enableDiagnosticCapture,
   getCapturedDiagnostics,
 } from '@/utils/logger';
+
+// The enemy is drawn from the faction tables, loaded with the star map.
+beforeAll(loadStarMap);
 
 type FetchCall = {
   readonly url: string;
@@ -45,7 +50,7 @@ function requestBody(call: FetchCall): unknown {
 
 function makeCampaign(
   scenarioIds: readonly string[] = [],
-): Pick<ICampaign, 'id' | 'name' | 'missions'> {
+): Pick<ICampaign, 'id' | 'name' | 'currentDate' | 'missions'> {
   const mission = createContract({
     id: 'contract-1',
     name: 'Border Raid',
@@ -58,6 +63,7 @@ function makeCampaign(
   return {
     id: 'campaign-1',
     name: 'Gray Dawn',
+    currentDate: new Date('3025-06-15T00:00:00.000Z'),
     missions: new Map([[mission.id, mission]]),
   };
 }
@@ -108,7 +114,7 @@ function makeDestroyedRoster(): readonly IRosterUnitProjection[] {
 }
 
 function makeForceAssignments(forceCount: number): readonly { id: string }[] {
-  return Array.from({ length: 4 }, (_, index) => ({
+  return Array.from({ length: 12 }, (_, index) => ({
     id: `assignment-${forceCount}-${index + 1}`,
   }));
 }
@@ -116,6 +122,8 @@ function makeForceAssignments(forceCount: number): readonly { id: string }[] {
 function makeMaterializationFetch(
   calls: FetchCall[],
   encounterId = 'enc-organic',
+  // Too weak for any design, so the enemy is one unit whatever the draw.
+  totalBV = 1,
 ): typeof fetch {
   let forceCount = 0;
   return jest.fn(async (input, init) => {
@@ -138,6 +146,8 @@ function makeMaterializationFetch(
     if (call.url.startsWith('/api/forces/assignments/')) {
       return jsonResponse({ success: true });
     }
+    if (call.url === '/api/forces/force-1')
+      return jsonResponse({ force: { stats: { totalBV } } });
     if (call.url === '/api/encounters' && init?.method === 'POST') {
       return jsonResponse(
         {
@@ -286,6 +296,7 @@ describe('materializeCampaignMissionEncounter', () => {
         coreImmobileCharge: true,
         coreSeatbelt: true,
         coreWater: true,
+        coreArtillery: true,
         walkBackwardsLevels: true,
         tacopsSprint: true,
       },
@@ -295,6 +306,7 @@ describe('materializeCampaignMissionEncounter', () => {
         'core_immobile_charge',
         'core_seatbelt',
         'core_water',
+        'core_artillery',
         'tacops_walk_backwards',
         'tacops_sprint',
       ],
@@ -361,19 +373,27 @@ describe('materializeCampaignMissionEncounter', () => {
   );
 
   it('makes a new encounter against other units once the last one was fought', async () => {
-    const opponents = async (fought: readonly string[]) => {
+    const opponents = async (
+      fought: readonly string[],
+      lost: readonly string[] = [],
+    ) => {
       const calls: FetchCall[] = [];
-      const make = makeMaterializationFetch(calls, 'enc-next');
+      const make = makeMaterializationFetch(calls, 'enc-next', 5000);
       const fetchImpl = jest.fn(async (input, init) =>
         requestUrl(input) === '/api/encounters/enc-1'
           ? jsonResponse({ encounter: { id: 'enc-1', gameSessionId: 'm1' } })
           : make(input, init),
       ) as unknown as typeof fetch;
-      const campaign = makeCampaign(fought.length ? ['enc-1'] : []);
+      const campaign = makeCampaign(
+        fought.length + lost.length > 0 ? ['enc-1'] : [],
+      );
       const contract = campaign.missions.get('contract-1');
       const result = await materializeCampaignMissionEncounter({
         campaign: {
           ...campaign,
+          battleCorrections: [
+            { lost: { battleIds: lost } } as unknown as IBattleCorrectionRecord,
+          ],
           missions: new Map([
             [
               'contract-1',
@@ -402,8 +422,10 @@ describe('materializeCampaignMissionEncounter', () => {
       return assignmentBodies(calls).slice(4);
     };
     const first = await opponents([]);
-    expect(first).toHaveLength(4);
+    expect(first.length).toBeGreaterThan(1);
     expect(await opponents(['m1'])).not.toEqual(first);
+    // A battle that a correction took off the campaign is over as well.
+    await opponents([], ['m1']);
   });
 
   it('reuses an existing mission scenario encounter when it still exists', async () => {
@@ -628,11 +650,9 @@ describe('materializeCampaignMissionEncounter', () => {
       'PUT /api/forces/assignments/assignment-1-2',
       'PUT /api/forces/assignments/assignment-1-3',
       'PUT /api/forces/assignments/assignment-1-4',
+      'GET /api/forces/force-1',
       'POST /api/forces',
       'PUT /api/forces/assignments/assignment-2-1',
-      'PUT /api/forces/assignments/assignment-2-2',
-      'PUT /api/forces/assignments/assignment-2-3',
-      'PUT /api/forces/assignments/assignment-2-4',
       'POST /api/encounters',
       'PATCH /api/encounters/enc-organic',
       'PUT /api/encounters/enc-organic/player-force',
@@ -700,34 +720,29 @@ describe('materializeCampaignMissionEncounter', () => {
     );
   });
 
-  it.each([1, 2, 3, 4])(
-    'creates an opponent force with the same unit count as %i selected player units',
-    async (unitCount) => {
-      const calls: FetchCall[] = [];
-      const fetchImpl = makeMaterializationFetch(calls);
+  it('draws an opponent force without pilots, as strong as the player', async () => {
+    const calls: FetchCall[] = [];
 
-      await materializeCampaignMissionEncounter({
-        campaign: makeCampaign(),
-        missionId: 'contract-1',
-        rosterUnits: makeRoster(unitCount),
-        catalog: readyCatalog,
-        fetchImpl,
-      });
+    await materializeCampaignMissionEncounter({
+      campaign: makeCampaign(),
+      missionId: 'contract-1',
+      rosterUnits: makeRoster(4),
+      catalog: readyCatalog,
+      fetchImpl: makeMaterializationFetch(calls, 'enc-organic', 5000),
+    });
 
-      const bodies = assignmentBodies(calls);
-      const opponentBodies = bodies.slice(unitCount);
-      expect(opponentBodies).toHaveLength(unitCount);
-      expect(
-        opponentBodies.every(
-          (body) =>
-            typeof body === 'object' &&
-            body !== null &&
-            'unitId' in body &&
-            !('pilotId' in body),
-        ),
-      ).toBe(true);
-    },
-  );
+    const opponentBodies = assignmentBodies(calls).slice(4);
+    expect(opponentBodies.length).toBeGreaterThan(1);
+    expect(
+      opponentBodies.every(
+        (body) =>
+          typeof body === 'object' &&
+          body !== null &&
+          'unitId' in body &&
+          !('pilotId' in body),
+      ),
+    ).toBe(true);
+  });
 
   it('selects the same deterministic opponent units for the same campaign mission seed', async () => {
     const firstCalls: FetchCall[] = [];
@@ -738,14 +753,14 @@ describe('materializeCampaignMissionEncounter', () => {
       missionId: 'contract-1',
       rosterUnits: makeRoster(4),
       catalog: readyCatalog,
-      fetchImpl: makeMaterializationFetch(firstCalls, 'enc-first'),
+      fetchImpl: makeMaterializationFetch(firstCalls, 'enc-first', 5000),
     });
     await materializeCampaignMissionEncounter({
       campaign: makeCampaign(),
       missionId: 'contract-1',
       rosterUnits: makeRoster(4),
       catalog: readyCatalog,
-      fetchImpl: makeMaterializationFetch(secondCalls, 'enc-second'),
+      fetchImpl: makeMaterializationFetch(secondCalls, 'enc-second', 5000),
     });
 
     expect(assignmentBodies(firstCalls).slice(4)).toEqual(
@@ -1013,7 +1028,7 @@ describe('materializeCampaignMissionEncounter', () => {
       ]);
     });
 
-    it('sizes the OpFor against both slots rather than one', async () => {
+    it('measures the OpFor against the force both slots field', async () => {
       const calls: FetchCall[] = [];
       const fetchImpl = makeMaterializationFetch(calls);
 
@@ -1033,9 +1048,14 @@ describe('materializeCampaignMissionEncounter', () => {
         },
       });
 
-      // Three player units means three OpFor units. Sizing off the caller's
-      // `rosterUnits` (length 1 here) would field a lopsided battle.
-      expect(assignmentBodies(calls)).toHaveLength(6);
+      // The Battle Value is read once all three units are in the force; the
+      // caller's `rosterUnits` (length 1 here) would field a lopsided battle.
+      expect(calls.slice(1, 5).map((call) => call.url)).toEqual([
+        '/api/forces/assignments/assignment-1-1',
+        '/api/forces/assignments/assignment-1-2',
+        '/api/forces/assignments/assignment-1-3',
+        '/api/forces/force-1',
+      ]);
     });
   });
 

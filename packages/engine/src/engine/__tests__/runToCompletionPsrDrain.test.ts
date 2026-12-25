@@ -17,24 +17,36 @@ import {
   LockState,
   MovementType,
   PSRTrigger,
+  type ICoolingFlawCheckedPayload,
+  type IDamageAppliedPayload,
   type IGameEvent,
   type IGameSession,
   type IGameUnit,
+  type IPhaseChangedPayload,
 } from '@/types/gameplay';
 import { createDamageAppliedEvent } from '@/utils/gameplay/gameEvents';
+import { deriveState } from '@/utils/gameplay/gameState';
 
 import type { IAdaptedUnit } from '../types';
 
 import { GameEngine } from '../GameEngine';
 
-function weapon(id: string): IWeapon {
+/** What the two 'Mechs hit with; a gun without a location bars kicks. */
+interface IForce {
+  readonly damage?: number;
+  readonly tonnage?: number;
+  readonly location?: string;
+  readonly unitQuirks?: readonly string[];
+}
+
+function weapon(id: string, damage: number): IWeapon {
   return {
     id,
     name: id,
     shortRange: 1,
     mediumRange: 1,
     longRange: 1,
-    damage: 1,
+    damage,
     heat: 0,
     minRange: 0,
     ammoPerTon: -1,
@@ -42,7 +54,11 @@ function weapon(id: string): IWeapon {
   };
 }
 
-function adapted(id: string, side: GameSide): IAdaptedUnit {
+function adapted(
+  id: string,
+  side: GameSide,
+  { damage = 1, tonnage, location }: IForce = {},
+): IAdaptedUnit {
   return {
     id,
     side,
@@ -78,14 +94,19 @@ function adapted(id: string, side: GameSide): IAdaptedUnit {
     pilotConscious: true,
     destroyed: false,
     lockState: LockState.Pending,
-    weapons: [weapon(`${id}-laser`)],
+    weapons: [{ ...weapon(`${id}-laser`, damage), location }],
+    ...(tonnage !== undefined && { tonnage }),
     walkMP: 4,
     runMP: 6,
     jumpMP: 0,
   };
 }
 
-function gameUnit(id: string, side: GameSide): IGameUnit {
+function gameUnit(
+  id: string,
+  side: GameSide,
+  { tonnage, unitQuirks }: IForce = {},
+): IGameUnit {
   return {
     id,
     name: id,
@@ -94,17 +115,22 @@ function gameUnit(id: string, side: GameSide): IGameUnit {
     pilotRef: 'default',
     gunnery: 4,
     piloting: 5,
+    ...(tonnage !== undefined && { tonnage }),
+    ...(unitQuirks && { unitQuirks }),
   };
 }
 
 /** The C4 auto-resolve baseline setup: one Mek per side, 1-damage 1-hex lasers. */
-function play(seed: number, mapRadius = 7): IGameSession {
-  const player = adapted('player-1', GameSide.Player);
-  const opponent = adapted('opponent-1', GameSide.Opponent);
+function play(seed: number, mapRadius = 7, force: IForce = {}): IGameSession {
+  const player = adapted('player-1', GameSide.Player, force);
+  const opponent = adapted('opponent-1', GameSide.Opponent, force);
   return new GameEngine({ seed, turnLimit: 20, mapRadius }).runToCompletion(
     [player],
     [opponent],
-    [gameUnit(player.id, player.side), gameUnit(opponent.id, opponent.side)],
+    [
+      gameUnit(player.id, player.side, force),
+      gameUnit(opponent.id, opponent.side, force),
+    ],
   );
 }
 
@@ -216,6 +242,94 @@ describe('GameEngine.runToCompletion End-phase PSR drain', () => {
       }
     }
     expect(queued).toBeGreaterThan(0);
+  });
+
+  // TWGameManager.java:17837-17860 asks after weapons and after melee alike.
+  it.each([
+    ['weapon', GamePhase.WeaponAttack, { damage: 20 }],
+    [
+      'melee',
+      GamePhase.PhysicalAttack,
+      { tonnage: 100, location: 'center_torso' },
+    ],
+  ] as const)(
+    'asks for the roll after 20 %s damage in one phase',
+    (_cause, phase, force) => {
+      let owed = 0;
+      for (const seed of [1, 2, 3]) {
+        const { id, events } = play(seed, 1, force);
+        events.forEach((event, index) => {
+          if (event.type !== GameEventType.PhaseChanged) return;
+          const { fromPhase } = event.payload as IPhaseChangedPayload;
+          if (fromPhase !== phase) return;
+          const { units } = deriveState(id, events.slice(0, index));
+          for (const unit of Object.values(units)) {
+            // Only a standing 'Mech can fall.
+            if (unit.destroyed || unit.prone) continue;
+            if ((unit.damageThisPhase ?? 0) < 20) continue;
+            owed++;
+            expect(unit.pendingPSRs?.map((psr) => psr.reasonCode)).toContain(
+              PSRTrigger.PhaseDamage20Plus,
+            );
+          }
+        });
+      }
+      expect(owed).toBeGreaterThan(0);
+    },
+  );
+
+  it('counts a melee hit once in the damage of its phase', () => {
+    let hits = 0;
+    const force = { tonnage: 50, location: 'center_torso' };
+    for (const seed of [1, 2, 3]) {
+      const { id, events } = play(seed, 1, force);
+      let start = 0;
+      events.forEach((event, index) => {
+        if (event.type !== GameEventType.PhaseChanged) return;
+        const phase = events.slice(start, index);
+        start = index;
+        const { fromPhase } = event.payload as IPhaseChangedPayload;
+        if (fromPhase !== GamePhase.PhysicalAttack) return;
+        const { units } = deriveState(id, events.slice(0, index));
+        for (const unit of Object.values(units)) {
+          const taken = phase
+            .filter(({ type }) => type === GameEventType.DamageApplied)
+            .map(({ payload }) => payload as IDamageAppliedPayload)
+            .filter(({ unitId }) => unitId === unit.id)
+            .reduce((sum, hit) => sum + (hit.phaseDamage ?? hit.damage), 0);
+          if (taken > 0) hits++;
+          expect(unit.damageThisPhase ?? 0).toBe(taken);
+        }
+      });
+    }
+    expect(hits).toBeGreaterThan(0);
+  });
+
+  // TWPhaseEndManager.java:211: the weapon phase ends with the check.
+  it('checks a flawed cooling system after 20 damage in one phase', () => {
+    const force = { damage: 20, unitQuirks: ['flawed_cooling'] };
+    let owed = 0;
+    for (const seed of [1, 2, 3]) {
+      const { id, events } = play(seed, 1, force);
+      events.forEach((event, index) => {
+        if (event.type !== GameEventType.PhaseChanged) return;
+        const { fromPhase } = event.payload as IPhaseChangedPayload;
+        if (fromPhase !== GamePhase.WeaponAttack) return;
+        const before = events.slice(0, index);
+        for (const unit of Object.values(deriveState(id, before).units)) {
+          if (unit.destroyed || (unit.damageThisPhase ?? 0) < 20) continue;
+          owed++;
+          expect(
+            before.filter(
+              ({ type, payload }) =>
+                type === GameEventType.CoolingFlawChecked &&
+                (payload as ICoolingFlawCheckedPayload).unitId === unit.id,
+            ),
+          ).not.toHaveLength(0);
+        }
+      });
+    }
+    expect(owed).toBeGreaterThan(0);
   });
 
   it.each([7, 1])(

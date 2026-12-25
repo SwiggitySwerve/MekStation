@@ -1,8 +1,11 @@
+import { getHeatMovementPenalty } from '@/constants/heat';
 import {
   GamePhase,
   type IGameEvent,
   type IGameState,
-  type IPendingPSR,
+  type IHexCoordinate,
+  type IHexGrid,
+  type IMovementCapability,
   type MovementType,
 } from '@/types/gameplay';
 import { createPSRTriggeredEvent } from '@/utils/gameplay/gameEvents/statusChecks';
@@ -10,6 +13,7 @@ import {
   planRunningWithDamagePSR,
   type IRunningDamageContextOptions,
 } from '@/utils/gameplay/movement/runningDamagePsr';
+import { planSprintBoosterPSRs } from '@/utils/gameplay/movement/sprint';
 
 import { queuePendingPSR } from './physicalAttackPsr';
 
@@ -25,8 +29,16 @@ interface IQueueMovementDamagePSRsOptions extends IRunningDamageContextOptions {
   unitId: string;
   movementType: MovementType;
   steps: readonly MovementDamageStep[];
+  /** What a sprint's booster rolls read; left out when none can be owed. */
+  sprint?: {
+    readonly mpUsed: number;
+    readonly capability: IMovementCapability;
+    readonly grid: IHexGrid;
+    readonly destination: IHexCoordinate;
+  };
 }
 
+/** Queue the rolls owed once the move is over: damage, then sprint boosters. */
 export function queueMovementDamagePSRs(
   options: IQueueMovementDamagePSRsOptions,
 ): IGameState {
@@ -43,19 +55,32 @@ export function queueMovementDamagePSRs(
     unitId,
   } = options;
   let currentState = options.currentState;
-  const psrs = movementDamagePSRsForUnit(
-    currentState,
+  const lastStep = steps[steps.length - 1];
+  const unit = currentState.units[unitId];
+  const damagePsr = planRunningWithDamagePSR({
     unitId,
+    unit,
     movementType,
     steps,
-    {
-      movementMode,
-      unitHeightProfile,
-      mekLegProfile,
-      standUpLegProfile,
-      convertingNow,
-    },
-  );
+    movementMode,
+    unitHeightProfile,
+    mekLegProfile,
+    standUpLegProfile,
+    convertingNow,
+  });
+  const psrs = [
+    ...(damagePsr ? [damagePsr] : []),
+    ...(unit && lastStep && options.sprint
+      ? planSprintBoosterPSRs({
+          ...options.sprint,
+          unitId,
+          unit,
+          movementType,
+          heatPenalty: getHeatMovementPenalty(unit.heat),
+          stepIndex: lastStep.index,
+        })
+      : []),
+  ];
 
   for (const psr of psrs) {
     currentState = queuePendingPSR(currentState, unitId, psr);
@@ -76,25 +101,4 @@ export function queueMovementDamagePSRs(
   }
 
   return currentState;
-}
-
-function movementDamagePSRsForUnit(
-  state: IGameState,
-  unitId: string,
-  movementType: MovementType,
-  steps: readonly MovementDamageStep[],
-  context: IRunningDamageContextOptions,
-): readonly IPendingPSR[] {
-  const psr = planRunningWithDamagePSR({
-    unitId,
-    unit: state.units[unitId],
-    movementType,
-    steps,
-    movementMode: context.movementMode,
-    unitHeightProfile: context.unitHeightProfile,
-    mekLegProfile: context.mekLegProfile,
-    standUpLegProfile: context.standUpLegProfile,
-    convertingNow: context.convertingNow,
-  });
-  return psr ? [psr] : [];
 }

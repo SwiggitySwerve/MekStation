@@ -43,6 +43,7 @@ import type {
 } from '../dayPipeline';
 import type { ICampaignWithBattleState } from './postBattleProcessor';
 
+import { contractUnderOptions } from '../contracts/contractTerms';
 import { DayPhase } from '../dayPipeline';
 import { employerKeepsClanSalvage } from '../salvage/clanSalvageClause';
 import {
@@ -53,30 +54,18 @@ import {
 } from '../salvage/salvageEngine';
 import { wreckFacts } from '../salvage/wreckDesigns';
 
-// =============================================================================
-// Extended Campaign Surface
-// =============================================================================
-
 /**
  * Optional fields the salvage processor reads / writes on the campaign.
  * Extends the post-battle extension so day pipelines can carry both
  * shapes on the same campaign object without conflict.
  */
 export interface ISalvageCampaignExtensions {
-  /** Per-battle salvage allocations, keyed by matchId. */
-  readonly salvageAllocations?: Readonly<Record<string, ISalvageAllocation>>;
-  /** Per-battle salvage reports (UI-facing), keyed by matchId. */
-  readonly salvageReports?: Readonly<Record<string, ISalvageReport>>;
   /** Set of matchIds the salvage processor has already touched. */
   readonly salvageReportedBattleIds?: readonly string[];
 }
 
 export type ICampaignWithSalvageState = ICampaignWithBattleState &
   ISalvageCampaignExtensions;
-
-// =============================================================================
-// Per-Outcome Result Surface
-// =============================================================================
 
 /** Per-outcome summary so tests + UI can introspect what happened. */
 export interface ISalvageProcessed {
@@ -87,10 +76,6 @@ export interface ISalvageProcessed {
   readonly skippedDuplicate: boolean;
   readonly skippedReason: string | null;
 }
-
-// =============================================================================
-// Single-Outcome Application
-// =============================================================================
 
 /**
  * Process one outcome. Returns the updated campaign + a summary + the
@@ -159,7 +144,7 @@ function processOutcome(
           events: [],
         };
       }
-      contract = mission;
+      contract = contractUnderOptions(campaign.options, mission);
     }
   }
 
@@ -287,10 +272,6 @@ function toReport(allocation: ISalvageAllocation): ISalvageReport {
   };
 }
 
-// =============================================================================
-// Public Direct-Apply API
-// =============================================================================
-
 /**
  * Apply salvage for one outcome without going through the day pipeline.
  * Useful for tests, REPL, and direct UI-driven flows.
@@ -334,47 +315,10 @@ export function applySalvage(
   return { campaign: result.campaign, summary: result.summary };
 }
 
-// =============================================================================
-// Day Processor
-// =============================================================================
-
 /**
- * Day-pipeline processor. Runs AFTER `postBattleProcessor` so the
- * `processedBattleIds` set is populated. Walks the most-recently-applied
- * outcomes and computes salvage for each.
- *
- * Source of outcomes:
- *   1. `pendingBattleOutcomes` (still on the queue at start of day —
- *      handled here for the inverted case where salvage runs before
- *      post-battle drains the queue).
- *   2. The set difference between `processedBattleIds` and
- *      `salvageReportedBattleIds` — gives us anything post-battle has
- *      already drained but salvage hasn't seen yet.
- *
- * To compute (2) we need the *outcomes themselves*, which the campaign
- * doesn't keep after post-battle drains them. For Wave 3 MVP we rely on
- * source (1): salvageProcessor.phase puts us between post-battle and
- * the rest of MISSIONS, so post-battle's drain is already over by the
- * time we run, and we get the queue snapshot pre-drain via
- * `_getPendingBeforeDrainSnapshot`. The cleanest implementation uses a
- * shared transient: post-battle stamps a sibling field
- * `recentlyAppliedOutcomes` we can read.
- *
- * Wave 4 will tighten this when we add a real outcome archive on the
- * campaign. For now, salvage runs over `pendingBattleOutcomes` BEFORE
- * post-battle drains them by giving salvage a phase value just BELOW
- * post-battle, OR by reading the `recentlyAppliedOutcomes` snapshot.
- *
- * Pragmatic Wave 3 wiring: we run AFTER post-battle (per orchestrator
- * brief and per spec §8.2) and consume `pendingBattleOutcomes`
- * directly — `postBattleProcessor` already drains the queue, so
- * salvage's view is whatever post-battle didn't drain (e.g., re-queued
- * or freshly added during the same tick). On a normal advancement,
- * salvage receives an empty queue. The intended source is therefore
- * `recentlyAppliedOutcomes` — see Wave 4 follow-up.
- *
- * For the MVP path that *exercises* the wiring, callers stash the
- * outcomes onto an opt-in `salvagePendingOutcomes` field.
+ * Computes salvage for each battle the post-battle processor applied and for
+ * any still waiting, once per match id. Runs after post-battle, which fills
+ * `recentlyAppliedOutcomes`.
  */
 export const salvageProcessor: IDayProcessor = {
   id: 'salvage',
@@ -387,25 +331,14 @@ export const salvageProcessor: IDayProcessor = {
   process(campaign: ICampaign): IDayProcessorResult {
     const extended = campaign as ICampaignWithSalvageState;
 
-    // Three sources for outcomes the processor should consider:
+    // Two sources for outcomes the processor should consider:
     //   - `recentlyAppliedOutcomes` — populated by `postBattleProcessor`
     //     as it drains the queue (Wave 5 staging field, primary source).
     //   - any `pendingBattleOutcomes` still on the queue (defensive — if
     //     postBattle didn't run for some reason).
-    //   - any outcomes on the optional `salvagePendingOutcomes` field
-    //     (Wave 4-style direct injection).
     const queue: readonly ICombatOutcome[] = [
-      ...((
-        extended as ICampaignWithSalvageState & {
-          readonly recentlyAppliedOutcomes?: readonly ICombatOutcome[];
-        }
-      ).recentlyAppliedOutcomes ?? []),
+      ...(extended.recentlyAppliedOutcomes ?? []),
       ...(extended.pendingBattleOutcomes ?? []),
-      ...((
-        extended as ICampaignWithSalvageState & {
-          readonly salvagePendingOutcomes?: readonly ICombatOutcome[];
-        }
-      ).salvagePendingOutcomes ?? []),
     ];
 
     if (queue.length === 0) {

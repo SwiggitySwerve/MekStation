@@ -16,6 +16,7 @@ import {
   type IForceValidation,
   type ICreateForceRequest,
   type IUpdateForceRequest,
+  type ForceType,
   ForcePosition,
   canHaveSubForces,
 } from '@/types/force';
@@ -86,31 +87,32 @@ export class ForceService implements IForceService {
     this.repository = getForceRepository();
   }
 
+  /** Why a force may not be saved with this name, or null when it may. */
+  private refuseName = (name: string): IForceOperationResult | null =>
+    name.trim().length > 0
+      ? null
+      : { success: false, error: 'Force name is required' };
+
+  /** Why this force may not take sub-forces, or null when it may. */
+  private refuseParent = (parentId: string): IForceOperationResult | null => {
+    const parent = this.repository.getForceById(parentId);
+    if (!parent) {
+      return { success: false, error: 'Parent force not found' };
+    }
+    return this.refuseSubForces(parent.forceType);
+  };
+
+  /** The refusal for sub-forces under a force of this type, or null. */
+  private refuseSubForces = (type: ForceType): IForceOperationResult | null =>
+    canHaveSubForces(type)
+      ? null
+      : { success: false, error: `${type} cannot have sub-forces` };
+
   createForce = (request: ICreateForceRequest): IForceOperationResult => {
-    if (!request.name || request.name.trim().length === 0) {
-      return {
-        success: false,
-        error: 'Force name is required',
-      };
-    }
-
-    if (request.parentId) {
-      const parent = this.repository.getForceById(request.parentId);
-      if (!parent) {
-        return {
-          success: false,
-          error: 'Parent force not found',
-        };
-      }
-      if (!canHaveSubForces(parent.forceType)) {
-        return {
-          success: false,
-          error: `${parent.forceType} cannot have sub-forces`,
-        };
-      }
-    }
-
-    return this.repository.createForce(request);
+    const refused =
+      this.refuseName(request.name ?? '') ??
+      (request.parentId ? this.refuseParent(request.parentId) : null);
+    return refused ?? this.repository.createForce(request);
   };
 
   getForce = (id: string): IForce | null => {
@@ -133,7 +135,14 @@ export class ForceService implements IForceService {
       };
     }
 
-    return this.repository.updateForce(id, request);
+    // An update is checked for the fields it carries.
+    const refused =
+      (request.name !== undefined ? this.refuseName(request.name) : null) ??
+      (request.parentId ? this.refuseParent(request.parentId) : null) ??
+      (request.forceType && this.repository.getChildForces(id).length > 0
+        ? this.refuseSubForces(request.forceType)
+        : null);
+    return refused ?? this.repository.updateForce(id, request);
   };
 
   deleteForce = (id: string): IForceOperationResult => {

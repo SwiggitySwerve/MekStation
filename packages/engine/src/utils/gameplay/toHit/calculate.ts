@@ -1,7 +1,6 @@
 import type { RangeBracket } from '@/types/gameplay';
 import type {
   IAttackerState,
-  ICombatContext,
   ITargetState,
   IToHitCalculation,
   IToHitModifierDetail,
@@ -42,9 +41,11 @@ import {
   calculateSecondaryTargetModifier,
   calculateSensorDamageModifier,
   calculateActuatorDamageModifier,
+  calculateProtoArmModifier,
   calculateShieldModifier,
   calculateAttackerProneModifier,
   calculateOutOfControlModifier,
+  calculateAircraftSystemModifiers,
   calculateSpottingAttackerModifier,
   calculateIndirectFireModifier,
   calculateCalledShotModifier,
@@ -65,7 +66,6 @@ import {
 import {
   calculateMinimumRangeModifier,
   getRangeModifierForBracket,
-  getRangeBracket,
 } from './rangeModifiers';
 import {
   calculateSemiGuidedTagIndirectFireModifier,
@@ -413,6 +413,12 @@ function collectAttackerConditionModifiers({
   );
   appendModifier(
     modifiers,
+    calculateProtoArmModifier(
+      weaponId ? attacker.protoArmCriticalsByWeapon?.[weaponId] : undefined,
+    ),
+  );
+  appendModifier(
+    modifiers,
     calculateShieldModifier(
       weaponId ? attacker.shieldToHitByWeapon?.[weaponId] : undefined,
     ),
@@ -440,6 +446,7 @@ function collectAttackerConditionModifiers({
     modifiers,
     calculateOutOfControlModifier(attacker.outOfControl),
   );
+  modifiers.push(...calculateAircraftSystemModifiers(attacker.aircraftHits));
 
   return modifiers;
 }
@@ -559,18 +566,4 @@ export function calculateToHit(...args: CalculateToHitArgs): IToHitCalculation {
     ],
     hasGunneryAptitude(input.attacker.abilities),
   );
-}
-
-export function calculateToHitFromContext(
-  context: ICombatContext,
-  minRange: number = 0,
-): IToHitCalculation {
-  const rangeBracket = getRangeBracket(context.range, 3, 6, 15);
-  return calculateToHit({
-    attacker: context.attacker,
-    target: context.target,
-    rangeBracket,
-    range: context.range,
-    minRange,
-  });
 }

@@ -10,17 +10,18 @@ import {
   CampaignCoopRouteSurfaceConnected,
   CoopSessionControls,
 } from '@/components/campaign/coop';
+import { CampaignHomeDoor } from '@/components/campaign/coop/CampaignHomeDoor';
 import { CoopPlayersPanel } from '@/components/campaign/coop/CoopPlayersPanel';
 import { CampaignDashboard } from '@/components/campaign/dashboard/CampaignDashboard';
 import { ForceCounts } from '@/components/campaign/dashboard/CampaignDashboardCards';
 import { DayReportPanel } from '@/components/campaign/DayReportPanel';
-import { factionName } from '@/components/campaign/factionName';
 import { CampaignSharePanelConnected } from '@/components/campaign/share';
 import { Button, Notice, PageLayout } from '@/components/ui';
 import { ConfirmDialog } from '@/components/ui/ConfirmDialog';
 import { selectRepairBay } from '@/lib/campaign/bays/campaignBaySelectors';
 import { getCoopMatchId } from '@/lib/campaign/coop/coopRuntimeSession';
 import { materializeCampaignMissionEncounter } from '@/lib/campaign/encounter/materializeCampaignMissionEncounter';
+import { factionName } from '@/lib/campaign/factionName';
 import { extractForceSnapshot } from '@/lib/campaign/hooks/useCampaignDashboardSummary';
 import { useDayAdvanceInFlight } from '@/lib/campaign/hooks/useDayAdvanceInFlight';
 import { useHostsCoopSession } from '@/lib/campaign/hooks/useHostsCoopSession';
@@ -38,6 +39,7 @@ import {
 import { useAssignedDesignAdmissions } from '@/lib/campaign/readiness/useAssignedDesignAdmissions';
 import { useReadinessAuthority } from '@/lib/campaign/readiness/useReadinessAuthority';
 import { buildEncounterDetailHref } from '@/lib/encounters/encounterRouteIdentity';
+import { CampaignLoadFailurePage } from '@/pages-modules/gameplay/campaigns/CampaignLoadFailure';
 import {
   CampaignLoadingState,
   useCampaignRouteLoader,
@@ -60,11 +62,7 @@ import {
 } from '@/types/campaign/LegacyCombatStateMigration';
 import { createMission as createCampaignMission } from '@/types/campaign/Mission';
 
-import type {
-  CampaignDashboardCampaign,
-  CampaignMissionHistoryItem,
-  CampaignRosterUnit,
-} from './CampaignDashboardPage.types';
+import type { CampaignRosterUnit } from './CampaignDashboardPage.types';
 
 import { BattleLossOffers } from './BattleLossOffers';
 import {
@@ -96,17 +94,12 @@ export default function CampaignDashboardPage(): React.ReactElement {
   const store = useCampaignStore();
   const rosterStore = useCampaignRosterStore;
 
-  const liveCampaign = useStore(
-    store,
-    (state) => state.campaign as CampaignDashboardCampaign | null,
-  );
+  const liveCampaign = useStore(store, (state) => state.campaign);
   const rosterUnits = rosterStore(
     (state) => state.units as CampaignRosterUnit[],
   );
   const pilots = rosterStore((state) => state.pilots);
-  const missions = rosterStore(
-    (state) => state.getMissionHistory() as CampaignMissionHistoryItem[],
-  );
+  const missions = rosterStore((state) => state.getMissionHistory());
   const missionCount = rosterStore((state) => state.missionCount);
   const isAdvancing = useDayAdvanceInFlight();
 
@@ -118,12 +111,12 @@ export default function CampaignDashboardPage(): React.ReactElement {
     (state) => state.rehydratedCampaignId,
   );
   const routeLoader = useCampaignRouteLoader({
-    campaign: liveCampaign as ICampaign | null,
+    campaign: liveCampaign,
     isClient,
     router,
     rehydratedCampaignId,
   });
-  const campaign = routeLoader.campaign as CampaignDashboardCampaign | null;
+  const campaign = routeLoader.campaign;
   const hostsSession = useHostsCoopSession(campaign?.coopSession);
 
   const readinessAuthority = useReadinessAuthority(campaign?.id, campaign);
@@ -178,12 +171,11 @@ export default function CampaignDashboardPage(): React.ReactElement {
         mission: undefined,
         units: rosterUnits,
         pilots,
-        campaign: campaign as ICampaign | null,
+        campaign,
         authority: readinessAuthority,
-        repairBay: selectRepairBay(campaign as ICampaign | null),
+        repairBay: selectRepairBay(campaign),
         catalog,
         assignedDesigns,
-        maxUnits: 4,
         baseCampaignHref: campaign
           ? `/gameplay/campaigns/${encodeURIComponent(campaign.id)}`
           : undefined,
@@ -348,7 +340,8 @@ export default function CampaignDashboardPage(): React.ReactElement {
           await response.json().catch(() => null),
         );
         throw new Error(
-          refusal?.message ?? `server responded ${response.status}`,
+          refusal?.message ??
+            `MekStation answered with error ${response.status}`,
         );
       }
 
@@ -367,6 +360,10 @@ export default function CampaignDashboardPage(): React.ReactElement {
     return (
       <CampaignLoadingState title="Campaign" subtitle="Loading campaign..." />
     );
+  }
+
+  if (!campaign && routeLoader.loadFailure?.missing === false) {
+    return <CampaignLoadFailurePage failure={routeLoader.loadFailure} />;
   }
 
   if (!campaign) {
@@ -429,7 +426,7 @@ export default function CampaignDashboardPage(): React.ReactElement {
        * session so host-review proposals are visible from the dashboard.
        */}
       <CampaignCoopRouteSurfaceConnected
-        campaign={campaign as CampaignDashboardCampaign & ICampaign}
+        campaign={campaign}
         routeId="dashboard"
         dashboardMount
       />
@@ -437,6 +434,7 @@ export default function CampaignDashboardPage(): React.ReactElement {
         <CoopSessionControls coopSession={campaign.coopSession} />
       )}
       <CoopPlayersPanel coopSession={campaign.coopSession} />
+      <CampaignHomeDoor coopSession={campaign.coopSession} />
 
       {campaign.coopSession && sharePanel}
       {dayWarningDialog}
@@ -447,10 +445,7 @@ export default function CampaignDashboardPage(): React.ReactElement {
       />
 
       {liveCampaign && (
-        <BattleLossOffers
-          campaign={liveCampaign as CampaignDashboardCampaign & ICampaign}
-          isAdvancing={isAdvancing}
-        />
+        <BattleLossOffers campaign={liveCampaign} isAdvancing={isAdvancing} />
       )}
 
       <LegacyCombatStateFlagsBanner
@@ -505,11 +500,7 @@ export default function CampaignDashboardPage(): React.ReactElement {
         counts={
           <ForceCounts
             campaignId={campaign.id}
-            snapshot={extractForceSnapshot(
-              campaign as CampaignDashboardCampaign & ICampaign,
-              units,
-              pilots,
-            )}
+            snapshot={extractForceSnapshot(campaign, units, pilots)}
           />
         }
         units={units}

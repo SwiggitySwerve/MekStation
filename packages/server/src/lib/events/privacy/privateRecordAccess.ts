@@ -3,8 +3,7 @@
  *
  * Every human lookup/export/erase/redact rechecks authorizeHumanAction
  * kind 'private-audit', then requires server-derived role gm. Access
- * rows never receive a payload column. Not a live-path chokepoint;
- * later PRs own wiring.
+ * rows never receive a payload column.
  */
 
 import type Database from 'better-sqlite3';
@@ -23,7 +22,7 @@ import {
 } from '@/lib/multiplayer/server/authorization/AuthorizedViewer';
 import {
   authorizeHumanAction,
-  isHumanActionAuthorizationError,
+  HumanActionAuthorizationError,
 } from '@/lib/multiplayer/server/authorization/HumanActionAuthorizationGate';
 
 import { isNonempty, throwAccessDenied } from './privateRecordGuards';
@@ -59,7 +58,7 @@ export class PrivateRecordAccessLog {
         },
       );
     } catch (error) {
-      if (isHumanActionAuthorizationError(error)) {
+      if (error instanceof HumanActionAuthorizationError) {
         this.insertDenied(input, null, opaqueRef, purpose, error.code);
         throwAccessDenied();
       }

@@ -61,13 +61,13 @@
     align-items: flex-start;
     max-width: min(340px, 100%);
   }
-  .edge [aria-live] {
-    flex-basis: auto;
-  }
   .edge [aria-live] + div {
     position: absolute;
     right: 0;
-    top: -48px;
+    top: -34px;
+  }
+  .edge [aria-live] {
+    width: 100%;
   }
 }
 /* Page as a pair alongside the count, clear of the shot and camera buttons. */
@@ -85,13 +85,5 @@
     position: absolute;
     top: 10px;
     right: 96px;
-  }
-}
-@container battle (orientation: portrait) {
-  .edge [aria-live] + div {
-    top: -34px;
-  }
-  .edge [aria-live] {
-    width: 100%;
   }
 }

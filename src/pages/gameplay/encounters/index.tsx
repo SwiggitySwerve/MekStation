@@ -31,6 +31,9 @@ const GRID_COLUMNS = 'md:grid-cols-2 lg:grid-cols-3';
 export default function EncountersListPage(): React.ReactElement {
   const router = useRouter();
   const isLoading = useEncounterSelector((state) => state.isLoading);
+  const encounterCount = useEncounterSelector(
+    (state) => state.encounters.length,
+  );
   const error = useEncounterSelector((state) => state.error);
   const loadEncounters = useEncounterSelector((state) => state.loadEncounters);
   const seedSampleEncounters = useEncounterSelector(
@@ -87,6 +90,8 @@ export default function EncountersListPage(): React.ReactElement {
   }, [seedSampleEncounters]);
 
   const isReady = isInitialized && !isLoading;
+  // Nothing is known about the encounters then, so do not say "none yet".
+  const loadFailed = isReady && !!error && encounterCount === 0;
   // Truly-empty (no filter, no search) is the only state where seeding
   // makes sense. A filtered empty state still has encounters in the DB
   // and the user is just narrowing — adding 4 starter encounters there
@@ -100,7 +105,7 @@ export default function EncountersListPage(): React.ReactElement {
       maxWidth="wide"
       headerContent={
         <Button
-          variant="primary"
+          variant={loadFailed ? 'secondary' : 'primary'}
           onClick={handleCreateEncounter}
           data-testid="create-encounter-btn"
           leftIcon={<AppIcon name="add" size="inline" />}
@@ -144,19 +149,34 @@ export default function EncountersListPage(): React.ReactElement {
         </div>
       </div>
 
-      <Notice className="mb-4">{error}</Notice>
+      <Notice
+        className="mb-4"
+        action={
+          loadFailed && (
+            <Button variant="primary" onClick={() => void loadEncounters()}>
+              Try Again
+            </Button>
+          )
+        }
+      >
+        {error}
+      </Notice>
 
       {!isReady ? (
         <LoadingCards count={6} className={GRID_COLUMNS} />
       ) : (
         <>
-          <p className="text-text-theme-secondary mb-4 text-sm">
-            Showing {filteredEncounters.length} encounter
-            {filteredEncounters.length !== 1 ? 's' : ''}
-            {isFiltered && <span className="text-accent ml-1">(filtered)</span>}
-          </p>
+          {!loadFailed && (
+            <p className="text-text-theme-secondary mb-4 text-sm">
+              Showing {filteredEncounters.length} encounter
+              {filteredEncounters.length !== 1 ? 's' : ''}
+              {isFiltered && (
+                <span className="text-accent ml-1">(filtered)</span>
+              )}
+            </p>
+          )}
 
-          {filteredEncounters.length === 0 ? (
+          {loadFailed ? null : filteredEncounters.length === 0 ? (
             <EmptyState
               data-testid="encounters-empty-state"
               icon={<AppIcon name="encounter" size="feature" />}

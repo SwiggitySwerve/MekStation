@@ -40,7 +40,7 @@ import { createDefaultBattleArmorState } from '@/unit-editor/battleArmorState';
 import { serializeCustomSmallUnitState } from '@/utils/serialization/CustomUnitSerializer';
 
 import { BattleArmorStructureTab } from '../../battlearmor/BattleArmorStructureTab';
-import { InfantryBuildTab } from '../../infantry/InfantryBuildTab';
+import { InfantryPlatoonTab } from '../../infantry/InfantryPlatoonTab';
 import { ProtoMechStructureTab } from '../../protomech/ProtoMechStructureTab';
 
 // The browser fetches the equipment catalog; Jest reads it from disk.
@@ -221,7 +221,7 @@ const SHOWN_ONLY = [
         store,
         tab: (
           <InfantryStoreContext.Provider value={store}>
-            <InfantryBuildTab />
+            <InfantryPlatoonTab />
           </InfantryStoreContext.Provider>
         ),
       };
@@ -267,5 +267,33 @@ describe.each(SHOWN_ONLY)('$family quirks', ({ file, open }) => {
     render(open(bare).tab);
 
     expect(screen.queryByRole('heading', { name: 'Quirks' })).toBeNull();
+  });
+});
+
+describe('a battle armor weapon quirk follows its weapon', () => {
+  const mounted = (store: ReturnType<typeof battleArmor>, name: string) =>
+    store.getState().equipment.find((mount) => mount.name === name)!.id;
+
+  it('leaves with the weapon', () => {
+    const store = battleArmor();
+    expect(save(store.getState()).weaponQuirks).toEqual(carried.weaponQuirks);
+    store.getState().removeEquipment(mounted(store, 'CLBALightMG'));
+    expect(save(store.getState()).weaponQuirks ?? {}).toEqual({});
+  });
+
+  it('moves up when a weapon in front of it is removed', () => {
+    const store = battleArmor();
+    store.getState().removeEquipment(mounted(store, 'ISBAMagshotGaussRifle'));
+    const saved = save(store.getState());
+    expect(saved.weaponQuirks).toEqual({ 'Squad:0:CLBALightMG': ['accurate'] });
+    expect(save(load('battlearmor', saved)).weaponQuirks).toEqual(
+      saved.weaponQuirks,
+    );
+  });
+
+  it('leaves when the equipment is cleared', () => {
+    const store = battleArmor();
+    store.getState().clearAllEquipment();
+    expect(save(store.getState()).weaponQuirks ?? {}).toEqual({});
   });
 });

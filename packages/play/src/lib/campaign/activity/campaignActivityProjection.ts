@@ -23,7 +23,8 @@
  *    There is deliberately NO second role filter here: a feed that
  *    re-decided visibility would be a second audience policy, free to
  *    drift from the one the wire, replay, snapshot, and export surfaces
- *    already agree on.
+ *    already agree on. A private act of the game master leaves one row that
+ *    says only that there was one (`privateActKey`).
  *
  * 2. PRIVATE DETAIL ON AN ADMITTED FACT. `ParticipantRemoved` carries an
  *    optional `reason` documented as "audited GM rationale", and its
@@ -50,7 +51,12 @@ import type {
   ICampaignEvent,
 } from '@/types/campaign/CampaignSync';
 
+import { factionName } from '@/lib/campaign/factionName';
 import { applyCampaignEvent } from '@/lib/campaign/sync/applyCampaignEvent';
+import {
+  PRIVATE_ACT_MESSAGE,
+  privateActKey,
+} from '@/lib/campaign/sync/campaignPrivateActs';
 import { campaignViewerVisibleEvents } from '@/lib/campaign/sync/campaignViewerProjection';
 import { createEmptyCampaignState } from '@/types/campaign/CampaignSync';
 import { formatCBills } from '@/types/campaign/Money';
@@ -78,9 +84,9 @@ export interface ICampaignActivityEntry {
    * Deliberately NOT the journal sequence. A concealed fact leaves a
    * hole in the authority numbering, and handing a player numbers drawn
    * from it would let arithmetic on their own feed reveal how many facts
-   * were withheld and where they fell - the side channel
+   * were withheld - the side channel
    * `campaignViewerProjection` strips `sequence` from its digest
-   * material to avoid, and the one `viewerSequenceConcealmentLeak`
+   * material to avoid, and the one `fogStreams`
    * measures on the match side.
    */
   readonly ordinal: number;
@@ -122,6 +128,8 @@ interface ICampaignActivityDescription {
 function describeCampaignFact(
   event: ICampaignEvent,
   seesGmPrivateDetail: boolean,
+  contracts: ICampaignAuthoritativeState['contracts'],
+  recorded: ReadonlySet<string>,
 ): ICampaignActivityDescription | null {
   switch (event.type) {
     case 'CampaignDayAdvanced':
@@ -152,7 +160,7 @@ function describeCampaignFact(
       const { contract } = event.payload;
       return {
         category: 'finances',
-        message: `Accepted contract ${contract.name} for ${contract.employerFactionId}`,
+        message: `Accepted contract ${contract.name} for ${factionName(contract.employerFactionId)}`,
       };
     }
     case 'RosterUnitChanged': {
@@ -191,18 +199,24 @@ function describeCampaignFact(
         message: `Removed participant ${participantId}${rationale}`,
       };
     }
-    case 'CampaignMissionLaunched':
+    case 'CampaignMissionLaunched': {
+      // A mission carries the id of the contract it fulfils.
+      const name = contracts[event.payload.missionId]?.name;
       return {
         category: 'battle',
-        message: `Launched mission ${event.payload.missionId}`,
+        message: name ? `Launched mission ${name}` : 'Launched a mission',
       };
+    }
     case 'BattleResultRecorded': {
-      const { contractPay, pilots } = event.payload;
+      const { battleId, contractPay, pilots } = event.payload;
+      const what = recorded.has(battleId)
+        ? 'Battle corrected and recorded again'
+        : 'Battle recorded';
       const paid =
         contractPay > 0 ? `, contract paid ${formatCBills(contractPay)}` : '';
       return {
         category: 'battle',
-        message: `Battle recorded: ${pilots.length} ${pilots.length === 1 ? 'pilot' : 'pilots'} earned experience${paid}`,
+        message: `${what}: ${pilots.length} ${pilots.length === 1 ? 'pilot' : 'pilots'} earned experience${paid}`,
       };
     }
     default: {
@@ -220,19 +234,38 @@ function describeCampaignFact(
  * stamped on each row honest: a viewer whose day advance was withheld is
  * shown the day their own facts establish, not one borrowed from facts
  * they may not see. State is advanced BEFORE the row is built so a fact
- * is described alongside the campaign it produced.
+ * is described alongside the campaign it produced. A withheld private act
+ * never enters the fold; its first fact becomes the act's one row.
  */
 export function projectCampaignActivityForViewer(
   campaignId: string,
   events: readonly ICampaignEvent[],
   viewer: ICampaignActivityViewer,
 ): readonly ICampaignActivityEntry[] {
-  const visible = campaignViewerVisibleEvents(events, viewer.admits);
+  const visible = new Set(campaignViewerVisibleEvents(events, viewer.admits));
   let state: ICampaignAuthoritativeState = createEmptyCampaignState(campaignId);
   const entries: ICampaignActivityEntry[] = [];
-  for (const event of visible) {
-    state = applyCampaignEvent(state, event);
-    const described = describeCampaignFact(event, viewer.seesGmPrivateDetail);
+  const recorded = new Set<string>();
+  let lastAct: string | null = null;
+  for (const event of events) {
+    let described: ICampaignActivityDescription | null = null;
+    if (visible.has(event)) {
+      state = applyCampaignEvent(state, event);
+      described = describeCampaignFact(
+        event,
+        viewer.seesGmPrivateDetail,
+        state.contracts,
+        recorded,
+      );
+      if (event.type === 'BattleResultRecorded')
+        recorded.add(event.payload.battleId);
+    } else {
+      const act = privateActKey(event);
+      if (act !== null && act !== lastAct) {
+        lastAct = act;
+        described = { category: 'game-master', message: PRIVATE_ACT_MESSAGE };
+      }
+    }
     if (described === null) continue;
     entries.push({
       ordinal: entries.length,

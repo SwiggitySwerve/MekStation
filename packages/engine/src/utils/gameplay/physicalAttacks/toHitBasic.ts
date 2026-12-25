@@ -1,4 +1,5 @@
 import { ActuatorType } from '@/types/construction/MechConfigurationSystem';
+import { hasPlaytest3Rule } from '@/utils/gameplay/optionalRuleKeys';
 import { hasBarrelFist } from '@/utils/gameplay/quirkModifiers';
 
 import type {
@@ -15,11 +16,16 @@ import {
   LOWER_ARM_PUNCH_MODIFIER,
   LOWER_LEG_KICK_MODIFIER,
   PUSH_TO_HIT_BONUS,
+  SHOULDER_PUSH_MODIFIER,
   UPPER_ARM_PUNCH_MODIFIER,
   UPPER_LEG_KICK_MODIFIER,
 } from './constants';
 import { kickActuatorDestroyed } from './kickLeg';
-import { selectedArmActuatorDown } from './restrictionLimbValidationHelpers';
+import {
+  armActuatorDown,
+  selectedArm,
+  selectedArmActuatorDown,
+} from './restrictionLimbValidationHelpers';
 import {
   canCharge,
   canDFA,
@@ -29,11 +35,11 @@ import {
   canTripPhysical,
 } from './restrictions';
 import { stompsInfantry } from './restrictionValidationShared';
+import { modifiedToHit, refusedToHit } from './toHitResult';
 import {
   appendCommonModifiers,
   appendBattleFistModifier,
   appendOverheadArmsModifier,
-  selectedPunchArm,
   appendPilotingDifferentialModifier,
   appendDfaTargetClassModifier,
   appendDarknessPhysicalModifiers,
@@ -41,7 +47,6 @@ import {
   appendPilotAdvantageModifiers,
   appendZweihanderOffArmActuatorModifiers,
   gunEmplacementAutomaticSuccess,
-  hasPlaytest3Rule,
   selectedPunchArmHasClaw,
 } from './toHitValidationCommon';
 import { getTripAttackBaseToHitAdjustment } from './tripEligibility';
@@ -51,14 +56,7 @@ export function calculatePunchToHit(
 ): IPhysicalToHitResult {
   const restriction = canPunch(input);
   if (!restriction.allowed) {
-    return {
-      baseToHit: input.pilotingSkill,
-      finalToHit: Infinity,
-      modifiers: [],
-      allowed: false,
-      restrictionReason: restriction.reason,
-      restrictionReasonCode: restriction.reasonCode,
-    };
+    return refusedToHit(restriction, input.pilotingSkill);
   }
 
   const automaticSuccess = gunEmplacementAutomaticSuccess(input);
@@ -86,7 +84,7 @@ export function calculatePunchToHit(
   if (
     !usingClaws &&
     selectedArmActuatorDown(input, ActuatorType.HAND) &&
-    !hasBarrelFist(input.unitQuirks ?? [], selectedPunchArm(input))
+    !hasBarrelFist(input.unitQuirks ?? [], selectedArm(input))
   ) {
     modifiers.push({
       name: 'Hand actuator missing or destroyed',
@@ -119,14 +117,7 @@ export function calculatePunchToHit(
   appendDarknessPhysicalModifiers(modifiers, input);
   appendFrogmanPhysicalModifier(modifiers, input);
 
-  const totalMod = modifiers.reduce((sum, modifier) => sum + modifier.value, 0);
-
-  return {
-    baseToHit: input.pilotingSkill,
-    finalToHit: input.pilotingSkill + totalMod,
-    modifiers,
-    allowed: true,
-  };
+  return modifiedToHit(input.pilotingSkill, modifiers);
 }
 
 export function calculateKickToHit(
@@ -134,14 +125,7 @@ export function calculateKickToHit(
 ): IPhysicalToHitResult {
   const restriction = canKick(input);
   if (!restriction.allowed) {
-    return {
-      baseToHit: input.pilotingSkill - KICK_TO_HIT_BONUS,
-      finalToHit: Infinity,
-      modifiers: [],
-      allowed: false,
-      restrictionReason: restriction.reason,
-      restrictionReasonCode: restriction.reasonCode,
-    };
+    return refusedToHit(restriction, input.pilotingSkill - KICK_TO_HIT_BONUS);
   }
 
   const automaticSuccess = gunEmplacementAutomaticSuccess(input);
@@ -193,15 +177,8 @@ export function calculateKickToHit(
   appendDarknessPhysicalModifiers(modifiers, input);
   appendFrogmanPhysicalModifier(modifiers, input);
 
-  const totalMod = modifiers.reduce((sum, modifier) => sum + modifier.value, 0);
   const baseToHit = input.pilotingSkill - KICK_TO_HIT_BONUS;
-
-  return {
-    baseToHit,
-    finalToHit: baseToHit + totalMod,
-    modifiers,
-    allowed: true,
-  };
+  return modifiedToHit(baseToHit, modifiers);
 }
 
 export function calculateChargeToHit(
@@ -210,14 +187,7 @@ export function calculateChargeToHit(
   // Per task 3.7: charge requires the attacker ran this turn.
   const restriction = canCharge(input);
   if (!restriction.allowed) {
-    return {
-      baseToHit: input.pilotingSkill,
-      finalToHit: Infinity,
-      modifiers: [],
-      allowed: false,
-      restrictionReason: restriction.reason,
-      restrictionReasonCode: restriction.reasonCode,
-    };
+    return refusedToHit(restriction, input.pilotingSkill);
   }
 
   const modifiers: IPhysicalModifier[] = [];
@@ -228,14 +198,7 @@ export function calculateChargeToHit(
   appendDarknessPhysicalModifiers(modifiers, input);
   appendFrogmanPhysicalModifier(modifiers, input);
 
-  const totalMod = modifiers.reduce((sum, modifier) => sum + modifier.value, 0);
-
-  return {
-    baseToHit: input.pilotingSkill,
-    finalToHit: input.pilotingSkill + totalMod,
-    modifiers,
-    allowed: true,
-  };
+  return modifiedToHit(input.pilotingSkill, modifiers);
 }
 
 export function calculateDFAToHit(
@@ -244,14 +207,7 @@ export function calculateDFAToHit(
   // Per task 3.6: DFA requires the attacker jumped this turn.
   const restriction = canDFA(input);
   if (!restriction.allowed) {
-    return {
-      baseToHit: input.pilotingSkill,
-      finalToHit: Infinity,
-      modifiers: [],
-      allowed: false,
-      restrictionReason: restriction.reason,
-      restrictionReasonCode: restriction.reasonCode,
-    };
+    return refusedToHit(restriction, input.pilotingSkill);
   }
 
   const automaticSuccess = gunEmplacementAutomaticSuccess(input);
@@ -266,14 +222,7 @@ export function calculateDFAToHit(
   appendDarknessPhysicalModifiers(modifiers, input);
   appendFrogmanPhysicalModifier(modifiers, input);
 
-  const totalMod = modifiers.reduce((sum, modifier) => sum + modifier.value, 0);
-
-  return {
-    baseToHit: input.pilotingSkill,
-    finalToHit: input.pilotingSkill + totalMod,
-    modifiers,
-    allowed: true,
-  };
+  return modifiedToHit(input.pilotingSkill, modifiers);
 }
 
 export function calculatePushToHit(
@@ -281,31 +230,27 @@ export function calculatePushToHit(
 ): IPhysicalToHitResult {
   const restriction = canPush(input);
   if (!restriction.allowed) {
-    return {
-      baseToHit: input.pilotingSkill - PUSH_TO_HIT_BONUS,
-      finalToHit: Infinity,
-      modifiers: [],
-      allowed: false,
-      restrictionReason: restriction.reason,
-      restrictionReasonCode: restriction.reasonCode,
-    };
+    return refusedToHit(restriction, input.pilotingSkill - PUSH_TO_HIT_BONUS);
   }
 
   const baseToHit = input.pilotingSkill - PUSH_TO_HIT_BONUS;
   const modifiers: IPhysicalModifier[] = [];
 
+  // PushAttackAction.java:313-318.
+  for (const arm of ['left', 'right'] as const) {
+    if (armActuatorDown(input, arm, ActuatorType.SHOULDER)) {
+      modifiers.push({
+        name: `${arm === 'left' ? 'Left' : 'Right'} shoulder destroyed`,
+        value: SHOULDER_PUSH_MODIFIER,
+        source: 'actuator',
+      });
+    }
+  }
   appendCommonModifiers(modifiers, input);
   appendPilotAdvantageModifiers(modifiers, input);
   appendDarknessPhysicalModifiers(modifiers, input);
   appendFrogmanPhysicalModifier(modifiers, input);
-  const totalMod = modifiers.reduce((sum, modifier) => sum + modifier.value, 0);
-
-  return {
-    baseToHit,
-    finalToHit: baseToHit + totalMod,
-    modifiers,
-    allowed: true,
-  };
+  return modifiedToHit(baseToHit, modifiers);
 }
 
 export function calculateTripToHit(
@@ -314,14 +259,7 @@ export function calculateTripToHit(
   const baseToHit = input.pilotingSkill + getTripAttackBaseToHitAdjustment();
   const restriction = canTripPhysical(input);
   if (!restriction.allowed) {
-    return {
-      baseToHit,
-      finalToHit: Infinity,
-      modifiers: [],
-      allowed: false,
-      restrictionReason: restriction.reason,
-      restrictionReasonCode: restriction.reasonCode,
-    };
+    return refusedToHit(restriction, baseToHit);
   }
 
   const modifiers: IPhysicalModifier[] = [];
@@ -364,12 +302,5 @@ export function calculateTripToHit(
   appendDarknessPhysicalModifiers(modifiers, input);
   appendFrogmanPhysicalModifier(modifiers, input);
 
-  const totalMod = modifiers.reduce((sum, modifier) => sum + modifier.value, 0);
-
-  return {
-    baseToHit,
-    finalToHit: baseToHit + totalMod,
-    modifiers,
-    allowed: true,
-  };
+  return modifiedToHit(baseToHit, modifiers);
 }

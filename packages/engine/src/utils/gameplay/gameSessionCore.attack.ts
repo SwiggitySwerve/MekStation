@@ -4,6 +4,7 @@ import { GamePhase } from '@/types/gameplay';
 import { itemAt } from '@/utils/indexed';
 
 import { amsAsWeaponBlockedReason } from './amsEligibility';
+import { artilleryAsGunBlockedReason } from './artillery/artilleryWeapons';
 import {
   evaluateAttackDeclaration,
   declaredWeaponIdsForTurn,
@@ -38,7 +39,6 @@ import {
   normalizeIndirectFireResolution,
 } from './gameSessionCore.attackToHit';
 import { appendEvent } from './gameSessionEvents';
-import { proneFireBlockedReason } from './proneFire';
 import { isProtoMechSensorUnit } from './protomech/sensorRestrictions';
 import {
   bestRangeBracket,
@@ -48,6 +48,7 @@ import {
 import { recordedSessionGrid } from './sessionTerrain';
 import { isDropShipUnit } from './unitFootprint';
 import { sessionCombatState } from './unitRosterTypes';
+import { volleyFireBlockedReason } from './volleyFire';
 import { weaponAttackDistance } from './weaponAttackDistance';
 import { weaponsAtAttackRange } from './weaponAttackRange';
 
@@ -141,10 +142,9 @@ function getAttackParticipants(
     roster: context.attackerRoster ?? context.weapons,
   };
   for (const weapon of context.weapons) {
-    const amsReason = amsAsWeaponBlockedReason(
-      weapon.weaponId,
-      weapon.weaponName,
-    );
+    const amsReason =
+      amsAsWeaponBlockedReason(weapon.weaponId, weapon.weaponName) ??
+      artilleryAsGunBlockedReason(weapon.weaponId, weapon.weaponName);
     if (amsReason)
       return appendAttackInvalid(
         session,
@@ -154,7 +154,7 @@ function getAttackParticipants(
         amsReason,
         weapon.weaponId,
       );
-    const prone = proneFireBlockedReason(attackerUnit, weapon, proneFire);
+    const prone = volleyFireBlockedReason(attackerUnit, weapon, proneFire);
     if (prone)
       return appendAttackInvalid(
         session,

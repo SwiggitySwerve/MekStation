@@ -36,7 +36,7 @@ The first entry names the game's version, rules, catalog fingerprint, GM and pla
 - There is no second list. The proof stands in the same row as the event, in the match database, and is written in the same transaction. The first entry has its own small table, because putting it into the first event would change every replay. _Where:_ `DurableMatchStore.record.ts` and `matchRecord.ts` in `packages/server/src/lib/multiplayer/server/`.
 - The record starts when the match leaves its lobby, because the players can change until then.
 - A rewind moves the old entries and their proofs aside. The new ones continue from the last entry that stayed.
-- After a restart the server checks the record before it opens the match. A match with a missing, moved, changed or added entry stays closed. The server's log names the entry; the player reads only that the history is damaged. A finished battle with a damaged record stays stored, but gives no result to its campaign. Reaching another state than the recorded one is only logged, because a newer build may keep more about a unit.
+- After a restart the server checks the record before it opens the match. A match with a missing, moved, changed or added entry stays closed. The server's log and the host's page name the entry; the others read only that the record is damaged. A finished battle with a damaged record stays stored, but gives no result to its campaign. Reaching another state than the recorded one is only logged, because a newer build may keep more about a unit.
 - Every signature is checked, not only the last. The chain covers the events, but the fingerprint of a state is covered only by the signature of its own entry.
 - Keeping the record costs about half a millisecond for each event, next to the 0.1 to 0.2 ms of saving it. Checking takes about 0.13 ms for each event: 0.4 seconds for a battle of 24 units and 3,300 events. That happens at a restart for running battles, and when a finished co-op battle is read. Most of it is the signatures. Reading only the units that changed keeps the state fingerprint cheap; reading all of them took 6 ms. Measured on 23 December 2026 on a busy machine.
 - The rules fingerprint covers the source of `packages/engine`, the catalog fingerprint the files in `public/data`. Both are set when the app is built, so two builds of the same source agree.
@@ -69,12 +69,14 @@ A device says how far its list goes and the fingerprint at the end. Any other de
 
 ### How it is built so far
 
-Two copies of one match record can be compared, and a device can take the missing entries from another copy. Nothing calls this yet: no device sends or asks for anything. _Where:_ `compareMatchRecords` in `matchRecord.ts`, and `copyMatchRecord` and `receiveMatchRecord` of the match store, built in `DurableMatchStore.recordExchange.ts`.
+A friend who joins from their own MekStation keeps the record of every battle of that game. Their server asks the host's home connection for new entries every few seconds, checks each one, and puts the finished battle in their Replay Library. The battle itself is played in the browser, on the host's address. _Where:_ `packages/server/src/lib/server/awayGame/`, `homeDoorRecord.ts` beside it, and `DurableMatchStore.recordExchange.ts`.
+
+Entries go from the host to a friend only. A friend's device does not yet pass its copy on to anybody.
 
 - The entries are checked with the same code that checks a record at a restart, and written all together or not at all. An entry the device already has is compared and skipped.
-- A device trusts only the key that signed the newest entry it holds. So it must already hold the start of the record; giving it the first entry is part of joining. A game that went on under another key is refused until an entry can say so.
-- Two records that split are named with the first entry that differs. Neither is changed; going back to the last shared entry is not built.
-- Hidden parts cannot be locked yet, so a record that hides anything is neither sent nor taken, and the refusal says so: a match with fog of war, or with hidden minefields. An order that is not shown yet holds back everything from that order on until it is shown. This also keeps back the state fingerprints that cover it.
+- The host's home connection names the key it signs with when a friend joins. Their device keeps that key for the game and takes no entry signed by another one. A game that went on under another key is refused until an entry can say so.
+- When the host's record no longer continues a friend's copy, because the game master went back, the copy is deleted and taken again from the start. All of it must again be signed by the same key.
+- Hidden parts cannot be locked yet, so while the battle runs a record that hides anything is neither sent nor taken, and the refusal says so: a match with fog of war, or with hidden minefields. Once the battle has ended and is closed, the whole record is passed on. An order that is not shown yet holds back everything from that order on until it is shown. This also keeps back the state fingerprints that cover it.
 - It is for a copy nobody on this device is playing, because a running game keeps its own state.
 
 For a long campaign a device can start from a signed snapshot and fetch the older entries later. A replay is only offered for the part a device really holds.
@@ -99,18 +101,18 @@ A browser that opens the game from another computer's plain `http` address has n
 
 ## What exists and what is missing
 
-| Part                                         | Today                                                                  |
-| -------------------------------------------- | ---------------------------------------------------------------------- |
-| Numbered events with dice, exact replay      | Works                                                                  |
-| Sending the missing events after a reconnect | Works, only from the server; a peer version exists but is switched off |
-| Deciding what each viewer may see            | Partly built; fog of war is refused because it is not complete         |
-| A replay from an incomplete view             | Missing, and the hardest part                                          |
-| Fingerprint chain and signatures             | Works on the server; players' devices do not receive them yet          |
-| Comparing two records and catching up        | Works between two match databases; nothing sends the entries yet       |
-| Sealed parts                                 | Missing                                                                |
-| Comparing states between devices             | The server compares its live game with the record, no other device yet |
-| Joining from another computer                | Built for one battle at home, off by default; co-op is refused         |
-| GM as a role of its own                      | Works for campaigns; a co-op battle treats the GM as a player          |
+| Part                                         | Today                                                                              |
+| -------------------------------------------- | ---------------------------------------------------------------------------------- |
+| Numbered events with dice, exact replay      | Works                                                                              |
+| Sending the missing events after a reconnect | Works, only from the server; a peer version exists but is switched off             |
+| Deciding what each viewer may see            | Partly built; fog of war is refused because it is not complete                     |
+| A replay from an incomplete view             | Missing, and the hardest part                                                      |
+| Fingerprint chain and signatures             | Works between two computers with MekStation; a browser alone checks nothing        |
+| Comparing two records and catching up        | A friend's MekStation catches up from the host; friends do not help each other yet |
+| Sealed parts                                 | Missing                                                                            |
+| Comparing states between devices             | A friend's MekStation plays the record and says when its state differs             |
+| Joining from another computer                | Built for one battle or one co-op campaign at home, off by default                 |
+| GM as a role of its own                      | Works for campaigns; a co-op battle treats the GM as a player                      |
 
 ## Order of work
 
@@ -127,17 +129,17 @@ Battles from before step 1 stay readable as they are and are never signed afterw
 
 ### What step 2 needs
 
-- Built: the host can open a second listener for one battle, on one private address, for people with the code. It serves only that battle; the app itself still answers only its own computer (`packages/server/src/lib/server/homeDoor.ts`).
-- Let a friend join a co-op campaign the same way. Today the listener refuses it.
-- Keep a friend's seat when the host closes and opens the listener again. Today the friend comes back as somebody new.
-- Send the first entry, fingerprints and signatures to the players' devices and check them there. In a browser on plain `http` this needs the small library named above.
-- Decide which device's key leads a game, and show it when a player joins. Today an entry signed by another key is accepted if the signature is right.
-- Tell the players which entry is damaged, and offer them the intact part. Today only the server's log says it.
-- An entry that says "continued by another device or build", and one that says "rewound". Today only the signer changes, and a rewind is kept outside the record.
-- A state fingerprint without sealed choices, or one that is sent only after they are shown.
-- Refuse a device that does not name its rules. Today it is let in, because older clients do not send them.
-- Sign the players' orders.
-- Put into events what still lives beside them: a seat handed to the computer during a battle, and the names of players in a co-op mission.
+- Built: the host can open a second listener for one battle, on one private address, for people with the code. It serves only that battle and closes by itself ten minutes after the end; the app itself still answers only its own computer (`packages/server/src/lib/server/homeDoor.ts`).
+- Built: a friend joins a co-op campaign the same way and stays connected for its battles. They get the pages, the battles and the record of that campaign, without the seed of the host's dice (`packages/server/src/lib/server/homeDoorCampaign.ts`).
+- Built: a friend's own MekStation keeps the last copy of the campaign, to read while the host's computer is off. The copy is not signed and nothing can be changed in it (`packages/server/src/lib/server/awayGame/campaignCopy.ts`).
+- Built: the page of a saved design shares its file with a link, over the same connection and with or without a game. A link gives one file, needs no code, and ends when the host stops sharing, turns the connection off or closes MekStation (`packages/server/src/lib/server/homeDoorDesigns.ts`).
+- Built: a friend who comes back with the new code, from the same browser, is the same player with the same seat, also after a restart. Their key stays in the host's match database and is left out of Export Data.
+- Built: a friend's own MekStation receives the first entry, fingerprints and signatures, checks them and keeps the record. A friend who has only a browser plays, but keeps and checks nothing; that would need the small library named above.
+- Built: the host's key leads a game and is fixed when a friend's MekStation joins. No screen shows it.
+- Built: a battle that stays closed because its record is damaged says so on its page. Its host reads which entry is the first damaged one and can save what came before it as a replay.
+- An entry that says "continued by another device or build", and one that says "rewound". Today only the signer changes, and a rewind is kept outside the record. A friend's copy is taken again after a rewind, so this is needed only when a game can move to another device.
+- Built: a state fingerprint that covers a sealed choice is sent only after the choice is shown, together with every entry since.
+- Sign the players' orders. A browser on plain http needs a package for that, and the host's computer holds the key of a guest who has only a browser.
 
 ## Questions for the owner
 

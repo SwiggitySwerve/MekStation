@@ -140,6 +140,17 @@ function desk(
   };
 }
 
+it('marks the follow-up among the offered contracts', () => {
+  const [raid, garrison] = offers;
+  renderPanel(
+    desk(null, { offers: [raid!, { ...garrison!, followUp: true }] }),
+  );
+  expect(screen.getAllByText('Follow-Up')).toHaveLength(1);
+  expect(
+    screen.getByRole('radio', { name: /Garrison Duty\s*Follow-Up/ }),
+  ).toBeInTheDocument();
+});
+
 function renderPanel(deskValue: ISoloOperationDesk, busy = false) {
   const handlers = {
     onPrepare: jest.fn(),
@@ -243,9 +254,14 @@ describe('SoloDeploymentPanel — preparing an operation', () => {
       screen.getByRole('combobox', { name: 'Minefields' }),
       'Few (8)',
     );
+    await user.selectOptions(
+      screen.getByRole('combobox', { name: 'Objective' }),
+      'Base Defense',
+    );
     await user.click(screen.getByRole('button', { name: 'Review Deployment' }));
     expect(onPrepare).toHaveBeenCalledWith({
       minefields: { count: 8, density: 10 },
+      mission: { kind: 'base', attacker: 'opponent' },
       offerId: 'offer-garrison',
       forceId: 'force-alpha',
       rosterUnitIds: ['unit-hunch', 'unit-locust'],

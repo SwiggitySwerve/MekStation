@@ -16,6 +16,16 @@ export function StarmapPreviewDetails({
 }): React.ReactElement {
   return (
     <div className="space-y-3 text-sm">
+      {preview.commandCircuit && preview.routeLegs.length > 1 ? (
+        <p
+          className="text-text-theme-secondary"
+          data-testid="starmap-command-circuit"
+        >
+          This journey uses a command circuit, so the waits to recharge are much
+          shorter.
+        </p>
+      ) : null}
+
       {preview.employerShare ? (
         <p className="text-text-theme-secondary">
           Your employer there pays {Math.round(preview.employerShare * 100)}% of

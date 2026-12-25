@@ -8,7 +8,7 @@
  * `connectMultiplayerSession` (the lobby page's helpers), and the mirror is
  * `buildMirrorSessionGated` over that client's mirror log. Capabilities are
  * then derived exactly as `useLobbyMovementCapabilities` derives them
- * (`localSideFromSeats` + `deriveHostedMovementCapabilities` with the default
+ * (`localSideFromSeats` + `deriveHostedBattleRoster` with the default
  * ports and no assignments), and the planner context and legal ground range
  * are built from them. Nothing here hands the planner a capability map.
  *
@@ -33,10 +33,9 @@
 import type { InteractiveSession } from '@/engine/InteractiveSession';
 import type { IMatchMeta } from '@/lib/multiplayer/server/IMatchStore';
 import type { Facing, IGameSession, IUnitToken } from '@/types/gameplay';
-import type { IServerMessage } from '@/types/multiplayer/Protocol';
 
 import {
-  deriveHostedMovementCapabilities,
+  deriveHostedBattleRoster,
   NO_ASSIGNED_CATALOG_UNITS,
 } from '@/lib/multiplayer/hostedMovementCapabilities';
 import {
@@ -75,10 +74,10 @@ import {
 const MATCH_ID = 'v4-movement-capabilities-delivery';
 const HOST_PLAYER = 'pid_host';
 const GUEST_PLAYER = 'pid_guest';
-const SEAT_OF: Readonly<Record<GameSide, string>> = {
+const SEAT_OF = {
   [GameSide.Player]: HOST_PLAYER,
   [GameSide.Opponent]: GUEST_PLAYER,
-};
+} as Record<GameSide, string>;
 const ATLAS = 'player-1-atlas-as7-d';
 const MARAUDER = 'opponent-1-marauder-mad-3r';
 /** The viewer's tokens are not needed: the mover is always an occupant. */
@@ -131,13 +130,10 @@ async function joinedViewer(
   return viewer;
 }
 
-/** A guest socket that only records, so the match has both seats live. */
+/** A guest socket that discards frames, so the match has both seats live. */
 function quietSocket(): IMatchSocket {
-  const sent: IServerMessage[] = [];
   return {
-    send(data: string) {
-      sent.push(JSON.parse(data) as IServerMessage);
-    },
+    send() {},
     close() {},
     readyState: 1,
   } as unknown as IMatchSocket;
@@ -195,7 +191,7 @@ async function plannerFrom(mirror: IGameSession | null) {
   expect(mirror).not.toBeNull();
   const session = mirror!;
   const viewer = localSideFromSeats(matchMeta().seats!, HOST_PLAYER);
-  const capabilities = await deriveHostedMovementCapabilities(
+  const { capabilities } = await deriveHostedBattleRoster(
     session,
     viewer,
     NO_ASSIGNED_CATALOG_UNITS,
@@ -240,8 +236,8 @@ describe('hosted planner movement capability from the delivered session', () => 
     expect(serverCapability).toMatchObject({ walkMP: 3, runMP: 5, jumpMP: 0 });
 
     // Launch: the viewer's cold join delivers the opening roster.
-    const viewer = await joinedViewer(host, HOST_PLAYER);
     host.attachSocket(quietSocket(), GUEST_PLAYER);
+    const viewer = await joinedViewer(host, HOST_PLAYER);
     const opening = await plannerFrom(viewer.session());
     expect(opening.session.currentState.sequencedTurns).toBe(true);
     expect(opening.viewer).toBe(GameSide.Player);

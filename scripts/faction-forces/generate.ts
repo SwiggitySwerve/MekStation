@@ -1,0 +1,272 @@
+/**
+ * Writes which faction fields which 'Mech in which year, and which factions a
+ * player may fight, from MegaMek's data repository (mm-data) and our unit
+ * catalog:
+ *
+ *   node --import tsx scripts/faction-forces/generate.ts \
+ *     --source <mm-data checkout> [--check] [--unmatched]
+ *
+ * The checkout must be at the mm-data commit in `goalPins`. `--check` writes
+ * nothing and fails when a committed file differs. `--unmatched` lists every
+ * 'Mech of the source that our catalog does not hold.
+ */
+import { DOMParser, type Element } from '@xmldom/xmldom';
+import { execFileSync } from 'node:child_process';
+import { readdirSync, readFileSync, writeFileSync } from 'node:fs';
+import path from 'node:path';
+import { parseArgs } from 'node:util';
+import { parse } from 'yaml';
+
+import type {
+  FactionForcesDesignRow,
+  IFactionForcesFile,
+} from '../../packages/engine/src/constants/scenario/rats/factionForcesFile';
+import type { IEnemyFactionsFile } from '../../packages/engine/src/constants/scenario/rats/ratTypes';
+import type { IStarMapFile } from '../../packages/play/src/lib/starmap/starMapFile';
+
+import { calculateUnitBV } from '../../packages/engine/src/utils/construction/bvAdapter';
+import { buildFactionForces, type IForceFaction } from './build-faction-forces';
+import { createUnitMatcher, type ICatalogUnit } from './match-units';
+import { readEra, readFaction, type ISourceFaction } from './read-source';
+
+const REPO = path.resolve(__dirname, '../..');
+const SEED = path.join(
+  REPO,
+  'packages/engine/src/constants/scenario/rats/seed',
+);
+const OUTPUT = path.join(SEED, 'faction-forces.json');
+const ENEMIES_OUTPUT = path.join(SEED, 'enemy-factions.json');
+const CATALOG = path.join(REPO, 'public/data/units/battlemechs');
+const EQUIPMENT = path.join(REPO, 'public/data/equipment/official');
+const FIRST_YEAR = 2750;
+
+function readJson<T>(file: string): T {
+  return JSON.parse(readFileSync(file, 'utf8')) as T;
+}
+
+function readYaml<T>(file: string): T {
+  // MegaMek reads YAML 1.1.
+  return parse(readFileSync(file, 'utf8'), { schema: 'yaml-1.1' }) as T;
+}
+
+/** Ids of the equipment our catalog rates introductory. */
+function introductoryEquipment(): ReadonlySet<string> {
+  const ids = new Set<string>();
+  for (const folder of [
+    'ammunition',
+    'electronics',
+    'miscellaneous',
+    'weapons',
+  ]) {
+    for (const name of readdirSync(path.join(EQUIPMENT, folder))) {
+      const { items } = readJson<{
+        items?: readonly { id: string; rulesLevel?: string }[];
+      }>(path.join(EQUIPMENT, folder, name));
+      for (const item of items ?? []) {
+        if (item.rulesLevel === 'INTRODUCTORY') ids.add(item.id);
+      }
+    }
+  }
+  return ids;
+}
+
+/** One design and one weight row on each line, so a new version shows why. */
+function format(file: IFactionForcesFile): string {
+  const lines = (rows: readonly unknown[]): string =>
+    rows.map((row) => JSON.stringify(row)).join(',\n');
+  const factions = Object.entries(file.factions).map(
+    ([code, value]) =>
+      `${JSON.stringify(code)}: ${
+        typeof value === 'string'
+          ? JSON.stringify(value)
+          : `[\n${lines(value)}\n]`
+      }`,
+  );
+  return `{
+"notice": ${JSON.stringify(file.notice)},
+"source": ${JSON.stringify(file.source)},
+"years": ${JSON.stringify(file.years)},
+"designs": [
+${lines(file.designs)}
+],
+"factions": {
+${factions.join(',\n')}
+}
+}
+`;
+}
+
+/** A faction file of data/universe, with what names it. */
+type IFactionFile = ISourceFaction & {
+  readonly name: string;
+  readonly nameChanges?: Readonly<Record<string, string>>;
+};
+
+/** The playable factions that have a table, by code. */
+function enemyFactionsOf(
+  sources: readonly IFactionFile[],
+  tables: IFactionForcesFile['factions'],
+): IEnemyFactionsFile['factions'] {
+  return sources
+    .filter(
+      ({ key, tags }) =>
+        tags?.includes('PLAYABLE') && Object.hasOwn(tables, key),
+    )
+    .map(({ key, name, nameChanges, yearsActive }) => ({
+      code: key,
+      name,
+      nameChanges: Object.entries(nameChanges ?? {})
+        .map(([year, to]) => ({ year: Number(year), name: to }))
+        .sort((a, b) => a.year - b.year),
+      yearsActive: yearsActive ?? [],
+    }))
+    .sort((a, b) => (a.code < b.code ? -1 : 1));
+}
+
+function main(): void {
+  const { values } = parseArgs({
+    options: {
+      source: { type: 'string' },
+      check: { type: 'boolean' },
+      unmatched: { type: 'boolean' },
+    },
+  });
+  const checkout = values.source;
+  if (!checkout) throw new Error('Name the mm-data checkout: --source');
+  const pin = readYaml<{ goalPins: Record<string, string> }>(
+    path.join(REPO, 'config/reference-policy/derivation.json'),
+  ).goalPins['mm-data'];
+  const git = (...args: string[]): string =>
+    execFileSync('git', ['-C', checkout, ...args], {
+      encoding: 'utf8',
+      maxBuffer: 1 << 26,
+    });
+  const commit = git('rev-parse', 'HEAD').trim();
+  if (commit !== pin) {
+    throw new Error(`${checkout} is at ${commit}; the pin is ${pin}`);
+  }
+  const data = path.join(checkout, 'data');
+
+  // Factions2: factions and commands are both factions of the generator.
+  const sourcesIn = (folder: string): IFactionFile[] =>
+    (readdirSync(path.join(data, folder), { recursive: true }) as string[])
+      .filter((name) => name.endsWith('.yml'))
+      .sort()
+      .map((name) => readYaml<IFactionFile>(path.join(data, folder, name)));
+  const factionSources = sourcesIn('universe/factions');
+  const factions = [...factionSources, ...sourcesIn('universe/commands')].map(
+    readFaction,
+  );
+
+  const catalog = readJson<{ units: readonly ICatalogUnit[] }>(
+    path.join(CATALOG, 'index.json'),
+  ).units;
+  const matcher = createUnitMatcher({
+    catalog,
+    // Not in a sparse checkout, so it is read from the commit.
+    nameChanges: git('show', `${pin}:data/mekfiles/name_changes.txt`),
+    readUnit: (unit) => readJson(path.join(CATALOG, unit.path)),
+    introductory: introductoryEquipment(),
+  });
+
+  const generatorFolder = path.join(data, 'forcegenerator');
+  const eras = readdirSync(generatorFolder)
+    .filter((name) => /^\d+\.xml$/.test(name))
+    .sort()
+    .map((name) => {
+      const document = new DOMParser().parseFromString(
+        readFileSync(path.join(generatorFolder, name), 'utf8'),
+        'text/xml',
+      );
+      return readEra(
+        Number(name.slice(0, -4)),
+        document.documentElement as Element,
+        matcher.match,
+      );
+    });
+
+  const starMap = readJson<IStarMapFile>(
+    path.join(REPO, 'packages/play/src/lib/starmap/seed/star-map.json'),
+  );
+  const tags = new Map(factions.map((f) => [f.faction.key, f.tags]));
+  // Every holder of a system, pirates, mercenaries, the bandit caste, rebels,
+  // and the three general tables. Factions.getFactionRecordOrFallback names
+  // the general table of a faction with no record.
+  const codes = new Set([
+    ...starMap.factions.flatMap(([code, , , kind]) =>
+      kind === 'nobody' ? [] : [code],
+    ),
+    ...['PIR', 'MERC', 'BAN', 'REB', 'IS', 'CLAN', 'Periphery'],
+  ]);
+  const wanted: IForceFaction[] = Array.from(codes, (code) => ({
+    code,
+    fallback: tags.get(code)?.includes('PERIPHERY')
+      ? 'Periphery'
+      : tags.get(code)?.includes('CLAN')
+        ? 'CLAN'
+        : 'IS',
+  }));
+
+  const byId = new Map(catalog.map((unit) => [unit.id, unit]));
+  const design = (id: string): FactionForcesDesignRow => {
+    const unit = byId.get(id);
+    if (!unit) throw new Error(`No catalog unit ${id}`);
+    return [
+      id,
+      unit.chassis,
+      unit.model,
+      unit.tonnage,
+      calculateUnitBV(readJson(path.join(CATALOG, unit.path))),
+      unit.year,
+    ];
+  };
+
+  const notice = readFileSync(path.join(generatorFolder, '3049.xml'), 'utf8')
+    .split('<!--')[1]!
+    .split('-->')[0]!
+    .trim()
+    .split('\n')
+    .map((line) => line.replace(/^# ?/, '').trimEnd());
+
+  const forces = buildFactionForces({
+    commit,
+    notice,
+    source: { factions: factions.map((f) => f.faction), eras },
+    factions: wanted,
+    firstYear: FIRST_YEAR,
+    design,
+  });
+  const outputs: readonly (readonly [string, string])[] = [
+    [OUTPUT, format(forces)],
+    [
+      ENEMIES_OUTPUT,
+      // Indented as oxfmt would leave it.
+      `${JSON.stringify(
+        {
+          notice,
+          source: forces.source,
+          tableYears: { first: FIRST_YEAR, last: Math.max(...forces.years) },
+          factions: enemyFactionsOf(factionSources, forces.factions),
+        } satisfies IEnemyFactionsFile,
+        null,
+        2,
+      )}\n`,
+    ],
+  ];
+  matcher.report(values.unmatched ? Infinity : 25);
+  if (values.check) {
+    if (outputs.some(([file, text]) => readFileSync(file, 'utf8') !== text)) {
+      throw new Error(
+        'The faction forces differ from their source. Generate them.',
+      );
+    }
+    process.stdout.write('The faction forces match their source.\n');
+    return;
+  }
+  for (const [file, text] of outputs) {
+    writeFileSync(file, text);
+    process.stdout.write(`Wrote ${file} (${Buffer.byteLength(text)} bytes)\n`);
+  }
+}
+
+main();

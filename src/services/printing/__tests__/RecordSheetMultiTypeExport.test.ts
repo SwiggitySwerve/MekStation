@@ -6,7 +6,11 @@ import type { IVehicleRecordSheetUnitInput } from '@/services/printing/recordshe
 
 import { extractVehicleData } from '@/services/printing/recordsheet/dataExtractors.vehicle';
 import { RecordSheetService } from '@/services/printing/RecordSheetService';
-import { renderRecordSheetSVG } from '@/services/printing/svgRecordSheetRenderer/renderer';
+import { renderAerospaceSVG } from '@/services/printing/svgRecordSheetRenderer/aerospaceRenderer';
+import { renderBattleArmorSVG } from '@/services/printing/svgRecordSheetRenderer/battleArmorRenderer';
+import { renderInfantrySVG } from '@/services/printing/svgRecordSheetRenderer/infantryRenderer';
+import { renderProtoMechSVG } from '@/services/printing/svgRecordSheetRenderer/protoMechRenderer';
+import { renderVehicleSVG } from '@/services/printing/svgRecordSheetRenderer/vehicleRenderer';
 import {
   IMechRecordSheetData,
   RecordSheetDataSchema,
@@ -263,7 +267,7 @@ describe('multi-type record sheet export', () => {
     ]);
     expect(RecordSheetDataSchema.safeParse(data).success).toBe(true);
 
-    const svg = renderRecordSheetSVG(data);
+    const svg = renderVehicleSVG(data);
     expect(svg).toContain('Vedette');
     expect(svg).toContain('Turret Weapons: AC/5');
     expect(svg).toContain('Hull Weapons: Machine Gun');
@@ -400,7 +404,7 @@ describe('multi-type record sheet export', () => {
     expect(data.bombBaySlots).toBe(2);
     expect(RecordSheetDataSchema.safeParse(data).success).toBe(true);
 
-    const svg = renderRecordSheetSVG(data);
+    const svg = renderAerospaceSVG(data);
     expect(svg).toContain('Structural Integrity');
     expect(svg).toContain('Fuel');
     expect(svg).toContain('Bomb Bay Slots: 2');
@@ -419,7 +423,7 @@ describe('multi-type record sheet export', () => {
     expect(data.manipulators.left).toBe('Battle Claw');
     expect(RecordSheetDataSchema.safeParse(data).success).toBe(true);
 
-    const svg = renderRecordSheetSVG(data);
+    const svg = renderBattleArmorSVG(data);
     expect(svg).toContain('#1');
     expect(svg).toContain('#5');
     expect(svg).toContain('Small Laser');
@@ -441,7 +445,7 @@ describe('multi-type record sheet export', () => {
     expect(data.antiMechTraining).toBe(true);
     expect(RecordSheetDataSchema.safeParse(data).success).toBe(true);
 
-    const svg = renderRecordSheetSVG(data);
+    const svg = renderInfantrySVG(data);
     expect(svg).toContain('PLATOON (28 troopers)');
     expect(svg).toContain('Armor Kit: Flak');
     expect(svg).toContain('FIELD GUN');
@@ -460,7 +464,7 @@ describe('multi-type record sheet export', () => {
     expect(data.mainGun).toBe('ER Medium Laser');
     expect(RecordSheetDataSchema.safeParse(data).success).toBe(true);
 
-    const svg = renderRecordSheetSVG(data);
+    const svg = renderProtoMechSVG(data);
     expect(svg).toContain('#5');
     expect(svg).toContain('MAIN GUN: ER Medium Laser');
     expect(svg).toContain('UMU');

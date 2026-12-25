@@ -154,7 +154,7 @@ function EquipmentBrowserContent({
           title="Failed to load equipment"
           action={
             <Button type="button" onClick={browser.refresh}>
-              Retry
+              Try Again
             </Button>
           }
         >

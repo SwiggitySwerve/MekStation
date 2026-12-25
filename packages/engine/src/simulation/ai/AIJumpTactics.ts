@@ -36,6 +36,7 @@ import type {
 import { MovementType } from '@/types/gameplay';
 import { getHex } from '@/utils/gameplay/hexGrid';
 import { hexDistance } from '@/utils/gameplay/hexMath';
+import { calculateMovementHeat } from '@/utils/gameplay/movement';
 
 import type { IAIUnitState } from './types';
 
@@ -105,11 +106,6 @@ const CHARGE_ESCAPE_BONUS = 500;
  * grounds alone, a heat-unsafe jump cannot clear the selection threshold.
  */
 const HEAT_UNSAFE_PENALTY = 100000;
-
-/** Jump movement-heat model — `max(hexesJumped, 3)`, mirrors the engine. */
-function jumpHeat(hexesJumped: number): number {
-  return Math.max(hexesJumped, 3);
-}
 
 /** Elevation of a hex, defaulting to `0` for an off-grid coordinate. */
 function elevationAt(grid: IHexGrid, coord: IHexCoordinate): number {
@@ -253,7 +249,7 @@ export function evaluateJump(
     const projection = projectHeat(
       unit.heat,
       dissipation,
-      jumpHeat(projectedHops),
+      calculateMovementHeat(MovementType.Jump, projectedHops),
       lookahead,
     );
     heatUnsafe = projection.shutdownRiskTurn >= 0;
@@ -266,16 +262,3 @@ export function evaluateJump(
 
   return { bestJumpScore: netScore, heatUnsafe };
 }
-
-/**
- * Per-change test hook: re-export the scoring constants so unit tests can
- * pin the jump math against the documented magnitudes. Not part of the
- * public surface.
- */
-export const __testing__ = {
-  TERRAIN_CLEAR_PER_MP,
-  ELEVATION_GAIN_PER_LEVEL,
-  CHARGE_ESCAPE_BONUS,
-  HEAT_UNSAFE_PENALTY,
-  jumpHeat,
-};

@@ -1,7 +1,8 @@
 import React from 'react';
 
-import { useElectedSpotters } from '@/components/gameplay/TacticalCommandShell';
+import { useElectedSpotters } from '@/components/gameplay/ElectedSpotters';
 import { Badge } from '@/components/ui/Badge';
+import { PILOT_DEATH_WOUND_THRESHOLD } from '@/utils/gameplay/damage/constants';
 
 import type {
   FriendlyProjection,
@@ -72,7 +73,9 @@ function PilotWoundsRow({
       testId="inspector-pilot-wounds"
       valueClassName={statusColor}
     >
-      {projection.pilotConscious ? `${projection.pilotWounds}/5` : 'KIA'}
+      {projection.pilotWounds >= PILOT_DEATH_WOUND_THRESHOLD
+        ? 'KIA'
+        : `${projection.pilotWounds}/${PILOT_DEATH_WOUND_THRESHOLD}`}
     </InfoRow>
   );
 }

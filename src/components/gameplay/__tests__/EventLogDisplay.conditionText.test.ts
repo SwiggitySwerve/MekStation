@@ -24,6 +24,59 @@ const line = (type: GameEventType, payload: unknown) =>
 
 it.each<[GameEventType, Record<string, unknown>, string]>([
   [
+    GameEventType.EquipmentSwitched,
+    { unitId: 'a', weaponId: 'stalk:b', on: true },
+    'Atlas hunts Raven',
+  ],
+  [
+    GameEventType.EquipmentSwitched,
+    { unitId: 'a', weaponId: 'searchlight', on: false },
+    'Atlas switches its searchlight off',
+  ],
+  [
+    GameEventType.EquipmentSwitched,
+    { unitId: 'a', weaponId: 'light:b', on: true, litUnitIds: ['b'] },
+    'Atlas lights up Raven',
+  ],
+  [
+    GameEventType.EquipmentSwitched,
+    { unitId: 'a', on: true, weaponId: 'ghost:ecm:' },
+    'Atlas makes no ghost target',
+  ],
+  [
+    GameEventType.EquipmentSwitched,
+    { unitId: 'a', on: true, weaponId: 'ghost:ecm:?' },
+    'Atlas has chosen its ghost target',
+  ],
+  [
+    GameEventType.GhostTargetRolled,
+    {
+      unitId: 'a',
+      gear: 'ecm',
+      targetId: 'a',
+      protects: true,
+      targetNumber: 8,
+      roll: 9,
+      result: 'success',
+    },
+    'Atlas protects Atlas with a ghost target, +1 to hit, rolled 9 vs 8',
+  ],
+  [
+    GameEventType.GhostTargetRolled,
+    { targetId: 'a', protects: false, result: 'immune' },
+    'An unseen unit tries to jam Atlas with a ghost target: its probe sees through it',
+  ],
+  [
+    GameEventType.SearchlightChecked,
+    { unitId: 'a', location: 'left_torso', roll: 8, destroyed: true },
+    'Atlas: searchlight hit, rolled 8, and was destroyed',
+  ],
+  [
+    GameEventType.SearchlightChecked,
+    { unitId: 'a', location: 'left_torso', roll: 4, destroyed: false },
+    'Atlas: searchlight hit, rolled 4, and held',
+  ],
+  [
     GameEventType.GmCorrectionApplied,
     { family: 'heat', unitId: 'a', heat: 12 },
     'Heat: 12 (GM)',
@@ -49,6 +102,17 @@ it.each<[GameEventType, Record<string, unknown>, string]>([
       structure: 7,
     },
     'Left Torso: armor 3, structure 7 (GM)',
+  ],
+  [
+    GameEventType.GmCorrectionApplied,
+    {
+      family: 'damage',
+      unitId: 'a',
+      location: 'left_leg',
+      armor: 0,
+      structure: 0,
+    },
+    'Left Leg destroyed (GM)',
   ],
   [
     GameEventType.GmCorrectionApplied,
@@ -129,6 +193,17 @@ it.each<[GameEventType, Record<string, unknown>, string]>([
     GameEventType.UnitStood,
     { unitId: 'a', turn: 3, roll: 9, targetNumber: 5 },
     'Stood up (rolled 9, needed 5+)',
+  ],
+  [
+    GameEventType.UnitEjected,
+    {
+      unitId: 'a',
+      turn: 3,
+      reason: 'player_declared',
+      roll: 4,
+      targetNumber: 6,
+    },
+    'Pilot ejected (rolled 4, needed 6+)',
   ],
   [
     GameEventType.PilotWakeUpRolled,
@@ -226,4 +301,14 @@ it('does not say who laid or found a minefield', () => {
     expect(text).toBe('Minefield changed');
     expect(unitId).toBeUndefined();
   }
+});
+
+it('says where an active probe found a minefield', () => {
+  const { text } = line(GameEventType.MinefieldChanged, {
+    operation: 'set',
+    reason: 'detection',
+    hex: { q: 1, r: 2 },
+    minefield: { damagePerLeg: 0, hidden: false, revealed: true },
+  });
+  expect(text).toBe('Active probe found a minefield at 1,2');
 });

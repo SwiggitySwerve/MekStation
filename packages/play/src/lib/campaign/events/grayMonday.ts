@@ -17,10 +17,6 @@ function generateGrayMondayId(): string {
   return `gm-evt-${Date.now()}-${++grayMondayCounter}`;
 }
 
-export function _resetGrayMondayCounter(): void {
-  grayMondayCounter = 0;
-}
-
 function matchesDate(
   currentDate: string,
   target: { year: number; month: number; day: number },

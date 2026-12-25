@@ -11,15 +11,16 @@ import { parse } from 'yaml';
 import {
   CI_SUITES,
   NIGHTLY_DURATIONS,
-  NIGHTLY_GREP_INVERT,
   SNAPSHOT_ARGS,
   assertSameTests,
   assertShardNotEmpty,
   assertShardsCoverCensus,
   collectTests,
+  laneInvocation,
   nightlyCensusArgs,
   nightlySuites,
   nightlyTaskArgs,
+  planLanes,
   planShards,
   planSuiteShards,
   parseInvocation,
@@ -268,7 +269,8 @@ test('the slowest test is allocated first across suite boundaries', () => {
   // spill onto shard 1 however many PR specs the suites list.
   timing.milliseconds[slow.key] = 2_000_000;
   const plan = planShards(tests, timing);
-  assert.equal(plan.shards[0].milliseconds, 2_000_000);
+  const gates = CI_SUITES.find(({ name }) => name === 'gates');
+  assert.equal(plan.shards[0].milliseconds, 2_000_000 / gates.lanes);
   assert.equal(plan.shards[0].tasks.length, 1);
   assert.equal(plan.shards[0].tasks[0].suite, 'gates');
 });
@@ -455,7 +457,7 @@ test('committed ci-durations.json preserves file-level data weights', () => {
   );
 });
 
-for (const count of [4, 6, 8])
+for (const count of [2, 3, 4, 6, 8])
   test(`${count} PR shards partition the census and balance across per-test suites`, () => {
     for (const { tests, timing } of [
       seededPrCensus(),
@@ -521,7 +523,54 @@ test('suite fields pin gates and library-smoke per-test splitting, workers, and 
   const dataTask = plan.shards
     .flatMap(({ tasks }) => tasks)
     .find(({ suite }) => suite === 'data');
-  assert.equal(dataTask.milliseconds, 60_000);
+  assert.equal(data.workers, 1);
+  assert.equal(dataTask.milliseconds, 60_000 / data.lanes);
+});
+
+test('lanes run every planned test exactly once, keep data files whole and share no port or folder', () => {
+  const files = ['alpha', 'beta', 'delta', 'gamma'].map((f) => `${f}.spec.ts`);
+  const tests = [...census(), ...rows(files, 4)];
+  const timing = seed(tests);
+  const suites = suitesForDataSpecs(files.map((file) => `e2e/${file}`));
+  const plan = planShards(
+    tests,
+    timing,
+    2,
+    files.map((file) => `e2e/${file}`),
+  );
+  for (const task of plan.shards.flatMap(({ tasks }) => tasks)) {
+    const suite = suites.find(({ name }) => name === task.suite);
+    const lanes = planLanes(task, suite, timing);
+    assertShardsCoverCensus(lanes, task.tests);
+    assert.ok(lanes.length <= (suite.lanes ?? 1));
+    if (suite.name === 'data')
+      for (const file of files)
+        assert.ok(
+          lanes.filter((lane) => lane.some((row) => row.file === file))
+            .length <= 1,
+          file,
+        );
+    // Fewer tests than lanes: no lane may be empty, or it would pass vacuously.
+    const one = planLanes({ tests: task.tests.slice(0, 1) }, suite, timing);
+    assert.deepEqual(
+      one.map((lane) => lane.length),
+      [1],
+    );
+  }
+  const gates = CI_SUITES.find(({ name }) => name === 'gates');
+  const lanes = [1, 2, 3].map((lane) => laneInvocation(gates, lane, 3, 3600));
+  for (const field of ['name', 'output', 'html', 'port'])
+    assert.equal(new Set(lanes.map((lane) => lane[field])).size, 3, field);
+  assert.ok(lanes.every(({ port }) => port !== 3773));
+  // Inside the folders the workflow uploads on a failure.
+  assert.equal(lanes[1].output, 'test-results/gates/lane-2');
+  assert.equal(lanes[1].html, 'playwright-report-gates/lane-2');
+  assert.deepEqual(laneInvocation(gates, 1, 1, 3600), {
+    name: 'gates',
+    output: 'test-results/gates',
+    html: 'playwright-report-gates',
+    port: 3600,
+  });
 });
 
 test('a shard is weighed by all its suites, and only the split data file spreads over shards', () => {
@@ -581,13 +630,11 @@ test('PR invocations keep their exact Playwright argv and planner input', () => 
   const suites = suitesForDataSpecs(['e2e/zz-data.spec.ts']);
   // The expressions run-ci-e2e.mjs used inline before the suite-set planner.
   // Since the PR data path ran a screenshot spec against missing baselines (#3448),
-  // every PR listing and run also carries the snapshot rule Nightly uses, and
-  // leaves out the journal-armed privacy rows a PR shard cannot arm.
+  // every PR listing and run also carries the snapshot rule Nightly uses. No
+  // title filter is passed, so every row of a selected file runs.
   const legacyCensus = [
     ...suites.flatMap(({ files }) => files.map((f) => `e2e/${f}`)),
     '--ignore-snapshots',
-    '--grep-invert',
-    '@E2E-19|@E2E-25',
   ];
   const legacyTask = (suite, list) => [
     ...suite.files.map((f) => `e2e/${f}`),
@@ -596,8 +643,6 @@ test('PR invocations keep their exact Playwright argv and planner input', () => 
     `--workers=${suite.workers}`,
     ...suite.options,
     '--ignore-snapshots',
-    '--grep-invert',
-    '@E2E-19|@E2E-25',
     `--output=test-results/${suite.name}`,
   ];
   assert.deepEqual(prCensusArgs(suites), legacyCensus);
@@ -618,8 +663,6 @@ test('PR invocations keep their exact Playwright argv and planner input', () => 
       '--project=chromium',
       '--workers=4',
       '--ignore-snapshots',
-      '--grep-invert',
-      '@E2E-19|@E2E-25',
       '--output=test-results/library-smoke',
     ],
   );
@@ -634,8 +677,6 @@ test('PR invocations keep their exact Playwright argv and planner input', () => 
       '--project=chromium',
       '--workers=1',
       '--ignore-snapshots',
-      '--grep-invert',
-      '@E2E-19|@E2E-25',
       '--output=test-results/data',
     ],
   );
@@ -662,12 +703,12 @@ test('PR invocations keep their exact Playwright argv and planner input', () => 
       plans.push(wrapped);
     }
   }
-  // Pinned from the planner with gates at 1 worker, library-smoke at 4 workers,
+  // Pinned from the planner with gates in lanes of 1 worker, library-smoke at 4 workers,
   // per-test split on both, and worker-adjusted effective wall-clock weights.
   // Every test here is weighed, so each plan's unknownKeys is [].
   assert.equal(
     crypto.createHash('sha256').update(JSON.stringify(plans)).digest('hex'),
-    '653468a7dc80b4523e025c20d7926cf4610dd44a923132a8ceb3c4221bb0f5f5',
+    'e599fb8af24848e86f59f80ab0e0c469e25379bef07f9423a1343018ad34afaa',
   );
 });
 
@@ -682,19 +723,12 @@ test('the Nightly suite lists each census file once, sorted, on one worker', () 
       files: ['a.spec.ts', 'b.spec.ts', 'nested/c.spec.ts'],
     },
   ]);
-  assert.deepEqual(nightlyCensusArgs(), [
-    '--ignore-snapshots',
-    '--grep-invert',
-    '@E2E-19|@E2E-25',
-  ]);
-  assert.equal(NIGHTLY_GREP_INVERT, '@E2E-19|@E2E-25');
+  assert.deepEqual(nightlyCensusArgs(), ['--ignore-snapshots']);
   assert.deepEqual(nightlyTaskArgs(nightlySuites(tests)[0], 'n.txt'), [
     '--test-list=n.txt',
     '--project=chromium',
     '--workers=1',
     '--ignore-snapshots',
-    '--grep-invert',
-    '@E2E-19|@E2E-25',
     '--output=test-results/nightly',
   ]);
 });
@@ -914,7 +948,7 @@ test('test.fail() rows record their expected failure; census-skipped rows weigh 
     /No first-attempt/,
   );
   // A test the census lists as skipped and the seed cannot time weighs 0 and
-  // is not unknown; an unweighted runnable test still takes the largest.
+  // is not unknown; an unweighted runnable test takes the average.
   const tests = [
     ['a.spec.ts', 'passed'],
     ['b.spec.ts', 'skipped'],
@@ -933,6 +967,27 @@ test('test.fail() rows record their expected failure; census-skipped rows weigh 
   assert.deepEqual(
     plan.shards.map(({ milliseconds }) => milliseconds),
     [5000, 5000, 0],
+  );
+});
+
+test('one slow test does not make every new test heavy', () => {
+  const tests = ['new-1', 'new-2', 'new-3', 'quick', 'slow'].map((name) => {
+    const row = { file: `${name}.spec.ts`, titles: [], project: 'chromium' };
+    return { ...row, key: testDescription(row) };
+  });
+  const plan = planSuiteShards(
+    tests,
+    {
+      version: 1,
+      milliseconds: { [tests[3].key]: 2000, [tests[4].key]: 100_000 },
+    },
+    2,
+    nightlySuites(tests),
+  );
+  assert.equal(plan.unknown, 3);
+  assert.equal(
+    plan.shards.reduce((sum, { milliseconds }) => sum + milliseconds, 0),
+    102_000 + 3 * 51_000,
   );
 });
 
@@ -963,7 +1018,7 @@ test('the plan names its unweighted tests and warns about them, skipped rows exc
   assert.equal(plan.unknown, 2);
   assert.equal(
     unknownWeightWarning(plan, 'w.json'),
-    '::warning title=Unknown E2E weights::2 tests have no weight in w.json and weigh the largest recorded one:' +
+    '::warning title=Unknown E2E weights::2 tests have no weight in w.json and weigh the average recorded one:' +
       '%0A[chromium] › b.spec.ts › 100%25 case%0A[chromium] › d.spec.ts › 100%25 case',
   );
   // A long list names the first `limit` keys and counts the rest.
@@ -983,7 +1038,7 @@ test('the plan names its unweighted tests and warns about them, skipped rows exc
   );
   assert.equal(
     unknownWeightWarning(one, 'w.json'),
-    '::warning title=Unknown E2E weights::1 test has no weight in w.json and weighs the largest recorded one:' +
+    '::warning title=Unknown E2E weights::1 test has no weight in w.json and weighs the average recorded one:' +
       '%0A[chromium] › b.spec.ts › 100%25 case',
   );
   // Fully weighed (the skipped row needs no weight): no warning.
@@ -1055,28 +1110,27 @@ const nightlyJobs = () =>
       'utf8',
     ),
   ).jobs;
-const ARMED_STEP = 'Run journal-armed privacy rows (E2E-19, E2E-25)';
-
-test('NIGHTLY_GREP_INVERT is the armed step --grep, and the armed rows run once', () => {
-  const jobs = nightlyJobs();
-  const armed = jobs['e2e-full-shard'].steps.filter(
-    ({ name }) => name === ARMED_STEP,
+test('no Nightly step or suite argv filters by title, so every row runs in a shard', () => {
+  const steps = Object.values(nightlyJobs()).flatMap(({ steps = [] }) => steps);
+  assert.deepEqual(
+    steps.filter(({ run = '' }) => run.includes('--grep')),
+    [],
   );
-  assert.equal(armed.length, 1);
-  assert.equal(/--grep "([^"]+)"/.exec(armed[0].run)?.[1], NIGHTLY_GREP_INVERT);
-  assert.ok(armed[0].run.includes('e2e/gm-two-player-privacy.pack.spec.ts'));
-  assert.equal(
-    armed[0].env.MEKSTATION_E2E_COMBAT_JOURNAL_AUTHORITY_MODE,
-    'enabled',
+  // No step runs the privacy pack on its own beside the shards.
+  assert.deepEqual(
+    steps.filter(({ run = '' }) => run.includes('gm-two-player-privacy')),
+    [],
   );
-  // One matrix leg only, and no other step anywhere runs the armed rows.
-  assert.equal(armed[0].if, '${{ !cancelled() && matrix.shard == 1 }}');
-  const steps = Object.values(jobs).flatMap(({ steps = [] }) => steps);
-  assert.equal(
-    steps.filter(({ run = '' }) =>
-      run.includes(`--grep "${NIGHTLY_GREP_INVERT}"`),
-    ).length,
-    1,
+  const suites = suitesForDataSpecs([]);
+  const argv = [
+    nightlyCensusArgs(),
+    nightlyTaskArgs(nightlySuites(census())[0], 'n.txt'),
+    prCensusArgs(suites),
+    ...suites.map((suite) => prTaskArgs(suite, 'list.txt')),
+  ].flat();
+  assert.deepEqual(
+    argv.filter((arg) => arg.startsWith('--grep')),
+    [],
   );
 });
 

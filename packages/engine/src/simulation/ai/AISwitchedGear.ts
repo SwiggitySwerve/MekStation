@@ -2,12 +2,14 @@ import type { IGameState, IUnitGameState } from '@/types/gameplay';
 import type { PhysicalAttackType } from '@/utils/gameplay/physicalAttacks';
 
 import { HEAT_THRESHOLDS, STEALTH_ARMOR_HEAT } from '@/constants/heat';
+import { hasRepresentedActiveEI } from '@/lib/spa/neuralInterface';
 import {
   shieldOrderId,
   vibrobladeOrderId,
 } from '@/types/gameplay/GameSessionStatusEvents';
 import { findAvailableAmmoBin } from '@/utils/gameplay/ammoTracking';
 import { selectedAmmoWeaponType } from '@/utils/gameplay/ammoTracking/weapons';
+import { ARM_FLIP_ORDER_ID } from '@/utils/gameplay/armFlip';
 import { getLiveWeaponLegality } from '@/utils/gameplay/attackLegality';
 import { DEFAULT_COMPONENT_DAMAGE } from '@/utils/gameplay/componentDamage';
 import {
@@ -29,7 +31,9 @@ import {
   missileHitModifier,
   missileShotContext,
 } from '@/utils/gameplay/missileGuidance';
+import { calculateMovementHeat } from '@/utils/gameplay/movement';
 import { calculatePhysicalDamage } from '@/utils/gameplay/physicalAttacks';
+import { lightUpOrderId } from '@/utils/gameplay/searchlights';
 import { armShields } from '@/utils/gameplay/shields';
 import { orderedStealthArmorOn } from '@/utils/gameplay/stealthArmorSwitch';
 import { weaponAttackDistance } from '@/utils/gameplay/weaponAttackDistance';
@@ -43,8 +47,6 @@ import { entryAt } from '@/utils/indexed';
 
 import type { IAttackEvent } from './AIPlayerEvents';
 import type { IAIUnitState, IWeapon } from './types';
-
-import { computeMovementHeat } from './BotPlayerRetreatSignals';
 
 export type GearOrder =
   | {
@@ -80,7 +82,8 @@ function heatAtTurnEnd({ attack, shooter }: IGearSituation): number {
     }, 0);
   return (
     shooter.heat +
-    computeMovementHeat(shooter.movementType, shooter.hexesMoved) +
+    calculateMovementHeat(shooter.movementType, shooter.hexesMoved) +
+    (shooter.standUpHeatThisTurn ?? 0) +
     fired -
     (shooter.heatDissipation ?? 0)
   );
@@ -310,16 +313,44 @@ function ecmOrders({
   return order === mode ? [] : [{ kind: 'UnitOrder', order }];
 }
 
+/** The flip and the mounts' turns the chosen shots were planned with. */
+export function plannedTurnOrders(
+  attack: IAttackEvent | null,
+): readonly (GearOrder & { readonly kind: 'SwitchEquipment' })[] {
+  const { flipArms, turnMounts = [] } = attack?.payload ?? {};
+  return [
+    ...(flipArms ? [{ weaponId: ARM_FLIP_ORDER_ID, on: true }] : []),
+    ...turnMounts,
+  ].map((order) => ({ kind: 'SwitchEquipment', ...order }));
+}
+
+/**
+ * A light on the chosen target takes darkness off the shot; the order is
+ * refused when it would change nothing. Enhanced imaging needs none.
+ */
+function lightUpOrders({ attack, unit }: IGearSituation): readonly GearOrder[] {
+  if (
+    !attack ||
+    unit.searchlight !== 'on' ||
+    hasRepresentedActiveEI(unit.abilities ?? [], unit.neuralInterfaceActive)
+  )
+    return [];
+  const weaponId = lightUpOrderId(attack.payload.targetId);
+  return [{ kind: 'SwitchEquipment', on: true, weaponId }];
+}
+
 /** The orders to give, in this order; none for a unit without such gear. */
 export function chooseGearOrders(
   situation: IGearSituation,
 ): readonly GearOrder[] {
   return [
+    ...lightUpOrders(situation),
     ...capacitorOrders(situation),
     ...blueShieldOrders(situation),
     ...stealthOrders(situation),
     ...ecmOrders(situation),
     ...vibrobladeOrders(situation),
     ...shieldOrders(situation),
+    ...plannedTurnOrders(situation.attack),
   ];
 }

@@ -13,13 +13,14 @@ import type {
 import type { IC3NetworkUnit, IC3TargetingOptions } from './c3Network';
 
 import { isEnergyWeapon } from './ammoTracking';
-import { hasPlaytest3C3SpotterLineOfSightRule } from './c3Network/spotterRule';
 import {
   resolveCombatLineOfSightContext,
   type ICombatLineOfSightContext,
 } from './combatProjection.los';
 import { calculateEnvironmentalModifiers } from './environmentalModifiers';
 import { calculateOccupiedLOS } from './lineOfSight.occupied';
+import { hasPlaytest3Rule } from './optionalRuleKeys';
+import { isLit } from './searchlights';
 import { recordedSessionGrid } from './sessionTerrain';
 import { unitAbilityIds } from './spaModifiers/canonicalize';
 import {
@@ -55,7 +56,7 @@ export function buildEnvironmentalAttackModifiers({
   >;
   readonly targetUnit: Pick<
     IGameState['units'][string],
-    'heat' | 'isIlluminated'
+    'heat' | 'isIlluminated' | 'searchlight'
   >;
 }): readonly IToHitModifierDetail[] {
   if (!environmentalConditions) return [];
@@ -71,7 +72,7 @@ export function buildEnvironmentalAttackModifiers({
     targetHeat: targetUnit.heat,
     pilotAbilities: unitAbilityIds(attackerUnit),
     designatedEnvironment: attackerUnit.designatedEnvironment,
-    targetIlluminated: targetUnit.isIlluminated,
+    targetIlluminated: isLit(targetUnit),
     neuralInterfaceActive: attackerUnit.neuralInterfaceActive,
   });
 }
@@ -105,7 +106,8 @@ export function buildC3TargetingOptions({
   const endpoints = combatState
     ? { units: combatState.units, targetId }
     : undefined;
-  if (!hasPlaytest3C3SpotterLineOfSightRule(optionalRules)) {
+  // MegaMek 48fcb2f64, TWRulesC3.java:91 and CoreRulesC3.java:101.
+  if (!hasPlaytest3Rule(optionalRules)) {
     return endpoints;
   }
 

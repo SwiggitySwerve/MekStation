@@ -30,6 +30,10 @@ import {
 
 import { rangedTargetNumber } from './toHit/aggregation';
 import { calculateToHit } from './toHit/calculate';
+import { calculateHexTargetTerrainModifier } from './toHit/environmentModifiers';
+
+/** What a gun is aimed at; artillery has its own rules (artillery/RULES.md). */
+export type TerrainTargetKind = Exclude<HexTargetKind, 'artillery'>;
 
 /** Terrain factor of untouched woods (Terrains.java:591-598). */
 const LIGHT_WOODS_FACTOR = 50;
@@ -59,7 +63,7 @@ export function isTargetableBuilding(feature: ITerrainFeature): boolean {
 export function hexTargetKinds(
   hex: IHex | undefined,
   optionalRules: readonly string[] | undefined,
-): readonly HexTargetKind[] {
+): readonly TerrainTargetKind[] {
   if (!hex) return [];
   const features = terrainFeaturesFromString(hex.terrain);
   const building = features.some(isTargetableBuilding);
@@ -118,7 +122,7 @@ export function damagedWoodsTerrain(
 export function computeHexTargetTerrainChange(options: {
   readonly grid: IHexGrid;
   readonly hex: IHexCoordinate;
-  readonly kind: Exclude<HexTargetKind, 'ignite'>;
+  readonly kind: Exclude<TerrainTargetKind, 'ignite'>;
   readonly damage: number;
   readonly attackerId: string;
 }): ITerrainChangedPayload | undefined {
@@ -151,7 +155,7 @@ export function computeHexTargetTerrainChange(options: {
  * to light it (WeaponHandler.java:1933-1939).
  */
 export function hexTargetAllShotsHit(
-  kind: HexTargetKind,
+  kind: TerrainTargetKind,
   distance: number,
   hex: IHex | undefined,
 ): boolean {
@@ -175,12 +179,13 @@ function isAdjacentBuilding(
 
 /**
  * To-hit number of a hex. A hex is immobile (HexTarget.java:147-150) and its
- * own woods and smoke add nothing (Compute.java:3184-3260). An adjacent
+ * own woods and smoke add nothing, a heavy industrial zone adds 1
+ * (Compute.java:3184-3260, 3309-3311). An adjacent
  * building is hit without a roll (ComputeToHit.java:1100-1110): it gets the
  * target number 2, which every roll meets.
  */
 export function hexTargetToHit(input: {
-  readonly kind: HexTargetKind;
+  readonly kind: TerrainTargetKind;
   readonly hex: IHex | undefined;
   readonly attacker: IAttackerState;
   readonly rules?: RangedRules;
@@ -220,6 +225,7 @@ export function hexTargetToHit(input: {
     minRange: input.minRange,
     weaponId: input.weaponId,
   });
+  const ownTerrain = calculateHexTargetTerrainModifier(input.hex);
   const modifiers: IToHitModifier[] = [
     ...base.modifiers.map(({ name, value, source, description }) => ({
       name,
@@ -227,6 +233,7 @@ export function hexTargetToHit(input: {
       source,
       description,
     })),
+    ...(ownTerrain ? [ownTerrain] : []),
     ...input.interveningTerrain,
   ];
   return { toHitNumber: rangedTargetNumber(modifiers), modifiers };

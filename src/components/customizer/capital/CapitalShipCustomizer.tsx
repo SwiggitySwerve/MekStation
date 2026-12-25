@@ -32,8 +32,11 @@ import {
 import { useTabManagerStore } from '@/stores/useTabManagerStore';
 import { PaperSize } from '@/types/printing';
 
+import { CustomizerLoadingSkeleton } from '../CustomizerLoadingSkeleton';
 import { CustomizerCatalogBoundary } from '../shared/CustomizerCatalogBoundary';
+import { tabInFamily } from '../shared/tabInFamily';
 import { CapitalPreviewTab } from './CapitalPreviewTab';
+import { useCapitalShipView } from './useCapitalShipView';
 
 const CapitalShipViewContext = createContext<ICapitalShipView | null>(null);
 
@@ -338,12 +341,17 @@ function CapitalStatusBar({
   );
 }
 
-function CapitalShipCustomizer(): React.ReactElement {
+function CapitalShipCustomizer({
+  activeTab: unit,
+  activeTabId,
+  onTabChange,
+}: CustomizerShellProps): React.ReactElement {
   const view = useContext(CapitalShipViewContext);
   const { tabBarProps, activeTab, TabComponent } = useCustomizerTabShell({
     specs: CAPITAL_SHIP_TABS,
     state: {},
-    initialTab: 'overview',
+    initialTab: tabInFamily(CAPITAL_SHIP_TABS, unit.unitType, activeTabId),
+    onTabChange,
   });
   return (
     <div
@@ -362,26 +370,27 @@ function CapitalShipCustomizer(): React.ReactElement {
   );
 }
 
-/** Descriptor shell: looks up the frozen view for this tab; creates no store. */
-export function CapitalShipShell({
-  activeTab,
-}: CustomizerShellProps): React.ReactElement {
+/** Descriptor shell: shows the frozen view of this tab; creates no store. */
+export function CapitalShipShell(
+  props: CustomizerShellProps,
+): React.ReactElement {
+  const { activeTab } = props;
+  const view = useCapitalShipView(activeTab);
+  if (view === undefined) {
+    return (
+      <CustomizerLoadingSkeleton
+        label={`Loading ${activeTab.unitType}`}
+        family={activeTab.unitType}
+        tabs={CAPITAL_SHIP_TABS}
+        readOnly
+      />
+    );
+  }
   return (
     <ErrorBoundary key={activeTab.id} componentName="CapitalShipViewer">
-      <CapitalShipViewContext.Provider
-        value={getCapitalShipView(activeTab.id) ?? null}
-      >
-        <CustomizerCatalogBoundary
-          family={activeTab.unitType}
-          tabs={CAPITAL_SHIP_TABS}
-          readOnly
-          diagram={
-            <div data-testid="capital-loading-locations">
-              <CapitalArmorPanel />
-            </div>
-          }
-        >
-          <CapitalShipCustomizer />
+      <CapitalShipViewContext.Provider value={view}>
+        <CustomizerCatalogBoundary>
+          <CapitalShipCustomizer {...props} />
         </CustomizerCatalogBoundary>
       </CapitalShipViewContext.Provider>
     </ErrorBoundary>

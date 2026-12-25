@@ -19,8 +19,7 @@ import {
   LockState,
 } from '@/types/gameplay/GameSessionInterfaces';
 import { MovementType as MovementTypeEnum } from '@/types/gameplay/HexGridInterfaces';
-import { hasEjectionSystem } from '@/utils/gameplay/ejection';
-import { createUnitEjectedEvent } from '@/utils/gameplay/gameEvents';
+import { ejectionEvents } from '@/utils/gameplay/ejection';
 import {
   activateMovementEnhancement as activateMovementEnhancementAction,
   declarePhysicalAttack,
@@ -29,6 +28,7 @@ import {
   pivotVehicleTurret,
   torsoTwist as torsoTwistAction,
   type IPhysicalAttackContext,
+  type IPhysicalAttackOrderContext,
 } from '@/utils/gameplay/gameSession';
 import {
   canActInPhysicalAttack,
@@ -44,19 +44,19 @@ import {
 import {
   physicalAttackDeclarationsForTurn,
   physicalAttacksSpent,
-  type PhysicalAttackLimb,
+  type PhysicalOrderLimb,
   type PhysicalAttackType,
 } from '@/utils/gameplay/physicalAttacks';
+import { elevationDifferenceBetween } from '@/utils/gameplay/physicalAttacks/elevation';
 import { buildPhysicalTerrainContext } from '@/utils/gameplay/physicalAttacks/terrain';
 import {
   isAntiMekOrder,
   physicalAttackLimit,
 } from '@/utils/gameplay/physicalTiming';
 import { representedUnitMoveRefusal } from '@/utils/gameplay/unitImmobility';
-import { getUnitOperability } from '@/utils/gameplay/unitOperability';
 import { entryAt } from '@/utils/indexed';
 
-import type { IApplyMovementInput } from './InteractiveSession.actions.movement';
+import type { IApplyMovementOrder } from './InteractiveSession.actions.movement';
 import type { IInteractiveSessionRuntimeContext } from './InteractiveSession.runtime';
 
 import {
@@ -68,9 +68,7 @@ import {
 } from './InteractiveSession.actions';
 import { attemptOrderedStandUp } from './InteractiveSession.actions.failedStand';
 import {
-  d6RollerForInteractiveSessionResolvers,
   diceRollerForInteractiveSessionResolvers,
-  elevationDifferenceBetweenInteractiveSessionUnits,
   physicalContextByInteractiveSessionUnit,
   tryFinalizeAndPublishInteractiveSession,
 } from './InteractiveSession.lifecycle';
@@ -84,10 +82,7 @@ export type ApplyMovementArgs = [
   movementType: MovementType,
   path?: readonly IHexCoordinate[],
   standUpMode?: StandUpMode,
-  options?: {
-    readonly hullDownEntryAttempt?: boolean;
-    readonly goProneAttempt?: boolean;
-  } & Pick<IApplyMovementInput, 'backward' | 'backwardHexes' | 'shakeOffSwarm'>,
+  options?: IApplyMovementOrder,
 ];
 
 export type IInteractiveSessionPhysicalAttackOptions = Partial<
@@ -242,7 +237,7 @@ export function applyInteractiveSessionRuntimeMovementStateCommand(
       session: context.getSession(),
       unitId,
       patch,
-      diceRoller: d6RollerForInteractiveSessionResolvers(context),
+      diceRoller: context.d6Roller,
       tonnageByUnit: context.tonnageByUnit,
     }),
   );
@@ -305,7 +300,7 @@ export function applyInteractiveSessionPhysicalAttackCommand(
   attackerId: string,
   targetId: string,
   attackType: PhysicalAttackType,
-  limb?: PhysicalAttackLimb,
+  limb?: PhysicalOrderLimb,
   options: IInteractiveSessionPhysicalAttackOptions = {},
 ): void {
   const session = context.getSession();
@@ -315,19 +310,19 @@ export function applyInteractiveSessionPhysicalAttackCommand(
     physicalContextByInteractiveSessionUnit(context).get(attackerId);
   if (!baseContext) return;
 
-  const elevationDifference = elevationDifferenceBetweenInteractiveSessionUnits(
-    context,
-    attackerId,
-    targetId,
-  );
   const target = session.currentState.units[targetId];
   const attacker = entryAt(session.currentState.units, attackerId);
+  const elevationDifference = elevationDifferenceBetween(
+    context.grid,
+    attacker,
+    target,
+  );
   // A jump jet attack counts working jets, not the wing's MP.
   const movement = resolveRuntimeMovementCapability(
     attacker,
     context.movementByUnit.get(attackerId),
   );
-  const attackContext: IPhysicalAttackContext = {
+  const attackContext: IPhysicalAttackOrderContext = {
     ...baseContext,
     attackerJumpMP: movement?.jumpMP,
     ...buildJumpJetAttackSessionContext({
@@ -418,20 +413,12 @@ export function ejectInteractiveSessionUnit(
   const session = context.getSession();
   if (session.currentState.status !== GameStatus.Active) return;
 
-  const unit = session.currentState.units[unitId];
-  if (!unit || !getUnitOperability(unit).onField || !hasEjectionSystem(unit))
-    return;
-
-  appendAndPersistInteractiveSessionEvent(
-    context,
-    createUnitEjectedEvent(
-      session.id,
-      session.events.length,
-      session.currentState.turn,
-      session.currentState.phase,
-      unitId,
-      'player_declared',
-    ),
-  );
+  const events = ejectionEvents(session, unitId, {
+    reason: 'player_declared',
+    d6Roller: context.d6Roller,
+  });
+  if (events.length === 0) return;
+  for (const event of events)
+    appendAndPersistInteractiveSessionEvent(context, event);
   tryFinalizeAndPublishInteractiveSession(context);
 }

@@ -1,12 +1,5 @@
 /**
- * Injury types for campaign personnel.
- *
- * After the legacy person god-type was deleted in
- * `wire-iperson-hard-cutover` PR5, this module shrank to just the
- * injury value-type plus its factory. Both are consumed by the
- * medical helpers and the campaign roster entry
- * (`ICampaignRosterEntry.injuries`), neither of which needs anything
- * beyond IInjury / createInjury.
+ * Injury value type for campaign personnel.
  *
  * @module campaign/Person
  */
@@ -48,6 +41,13 @@ export interface IInjury {
 
   /** Days remaining until healed (0 = healed) */
   readonly daysToHeal: number;
+
+  /**
+   * The days it needed when it happened, under Advanced and Alternate Medical.
+   * Fighting can put an injury back to this, and a delay under Alternate is
+   * never longer. Absent on Standard and older injuries.
+   */
+  readonly originalDays?: number;
 
   /** Whether this injury is permanent (cannot heal naturally) */
   readonly permanent: boolean;

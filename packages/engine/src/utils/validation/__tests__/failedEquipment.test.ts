@@ -531,6 +531,19 @@ describe('Java loader-specific BLK resolution across all unit families', () => {
       'ISUnknownSHItem9999',
     ]);
 
+    // MegaMek reads Glider as WiGE, superheavy above 80 t (BLKTankFile.java:114-120)
+    const glider = (tonnage: number) =>
+      findFailedBlkEquipment(
+        makeBlk('Tank', {
+          motionType: 'Glider',
+          tonnage,
+          armor: [40, 30, 30, 25, 25, 20, 35],
+          blocks: { 'Front Right Equipment': ['ISUnknownSHItem9999'] },
+        }),
+      );
+    expect(glider(90)).toEqual(['ISUnknownSHItem9999']);
+    expect(glider(80)).toEqual([]);
+
     // Unknown item in slotless_equipment fails on Tank
     const badSlotlessTank = makeBlk('Tank', {
       motionType: 'Tracked',

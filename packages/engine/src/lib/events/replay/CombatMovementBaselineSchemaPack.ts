@@ -51,8 +51,11 @@ export type CombatMovementEventType =
   | GameEventType.C3NetworkChosen
   | GameEventType.EquipmentSwitched
   | GameEventType.BlueShieldChecked
+  | GameEventType.SearchlightChecked
+  | GameEventType.GhostTargetRolled
   | GameEventType.RadicalHeatSinksChecked
-  | GameEventType.CoolingFlawChecked;
+  | GameEventType.CoolingFlawChecked
+  | GameEventType.AircraftCrashed;
 
 const finiteNumber = z.number().finite();
 const finiteInt = z.number().int().finite();
@@ -64,6 +67,22 @@ const movementTypeSchema = z.nativeEnum(MovementType);
 const movementAnimationModeSchema = z.enum(['walk', 'run', 'jump']);
 
 const standUpModeSchema = z.enum(['normal', 'careful']);
+
+/** What an aircraft flew. Absent on every other move. */
+const flownSchema = z
+  .object({
+    velocity: finiteInt,
+    altitude: finiteInt,
+    facings: z.array(facingSchema),
+    straightHexes: finiteInt,
+    thrustInOneHex: finiteInt,
+    overThrust: z.literal(true).optional(),
+    fuel: finiteInt.optional(),
+    exit: z.enum(['return', 'for-good']).optional(),
+    entered: z.literal(true).optional(),
+    bombs: z.object({ he: finiteInt, cluster: finiteInt }).strict().optional(),
+  })
+  .strict();
 
 // =============================================================================
 // IMovementStep discriminated union (12 kinds)
@@ -235,6 +254,7 @@ const COMBAT_MOVEMENT_PAYLOAD_SCHEMAS = {
       standUpAttempt: z.boolean().optional(),
       standUpSucceeded: z.boolean().optional(),
       standUpMode: standUpModeSchema.optional(),
+      stayProne: z.literal(true).optional(),
       hullDownExitAttempt: z.boolean().optional(),
       afterFall: z.literal(true).optional(),
       hullDownEntryAttempt: z.boolean().optional(),
@@ -248,6 +268,7 @@ const COMBAT_MOVEMENT_PAYLOAD_SCHEMAS = {
       turningMpCost: finiteNumber.optional(),
       netDisplacement: finiteNumber.optional(),
       steps: z.array(movementStepSchema).optional(),
+      flight: flownSchema.optional(),
     })
     .strict(),
   [GameEventType.MovementInvalid]: z
@@ -279,7 +300,7 @@ const COMBAT_MOVEMENT_PAYLOAD_SCHEMAS = {
   [GameEventType.MovementInterrupted]: z
     .object({
       unitId: z.string(),
-      cause: z.enum(['fall', 'skid', 'sideslip', 'bog-down']),
+      cause: z.enum(['fall', 'skid', 'sideslip', 'bog-down', 'backing']),
       at: hexCoordinateSchema,
       facing: facingSchema,
       hexesMoved: finiteInt,
@@ -341,6 +362,34 @@ const COMBAT_MOVEMENT_PAYLOAD_SCHEMAS = {
       unitId: z.string(),
       on: z.boolean(),
       weaponId: z.string().optional(),
+      litUnitIds: z.array(z.string()).optional(),
+    })
+    .strict(),
+  [GameEventType.SearchlightChecked]: z
+    .object({
+      unitId: z.string(),
+      location: z.string(),
+      roll: finiteInt,
+      destroyed: z.boolean(),
+    })
+    .strict(),
+  [GameEventType.GhostTargetRolled]: z
+    .object({
+      unitId: z.string(),
+      gear: z.string(),
+      targetId: z.string(),
+      protects: z.boolean(),
+      targetNumber: finiteInt.optional(),
+      roll: finiteInt.optional(),
+      result: z.enum([
+        'success',
+        'failed',
+        'immune',
+        'capped',
+        'suppressed',
+        'lapsed',
+      ]),
+      jamsItself: z.literal(true).optional(),
     })
     .strict(),
   [GameEventType.BlueShieldChecked]: z
@@ -367,6 +416,23 @@ const COMBAT_MOVEMENT_PAYLOAD_SCHEMAS = {
       reason: z.enum(['damage', 'fall', 'struck']),
       roll: finiteInt,
       active: z.boolean(),
+    })
+    .strict(),
+  [GameEventType.AircraftCrashed]: z
+    .object({
+      unitId: z.string(),
+      position: hexCoordinateSchema,
+      landing: z
+        .object({
+          targetNumber: finiteInt,
+          roll: finiteInt,
+          passed: z.boolean(),
+        })
+        .strict()
+        .optional(),
+      damage: finiteInt,
+      displacements: z.array(physicalDisplacementSchema).optional(),
+      lost: z.enum(['water', 'off-map']).optional(),
     })
     .strict(),
   [GameEventType.FacingChanged]: z

@@ -28,16 +28,18 @@ import type {
   RangeBracket,
 } from '@/types/gameplay';
 
-import { calculateGroundToAirAltitudeModifier } from '@/utils/gameplay/aerospace/groundToAir';
+import { flightAttackModifier } from '@/utils/gameplay/aerospace/flightAttack';
 import { buildEnvironmentalAttackModifiers } from '@/utils/gameplay/combatProjection.conditions';
 import {
   iNarcHomingModifier,
+  isTagDesignatorWeapon,
   narcPodModifier,
 } from '@/utils/gameplay/designatorMarkers';
+import { ghostTargetModifiers } from '@/utils/gameplay/electronicWarfare/ghostTargets';
 import { isGroundToGroundGameAttack } from '@/utils/gameplay/groundToGround';
 import { loadedSemiGuided } from '@/utils/gameplay/indirectFireSemiGuided';
-import { calculateLOS } from '@/utils/gameplay/lineOfSight';
 import { hasGunneryAptitude } from '@/utils/gameplay/naturalAptitude';
+import { isArmLocation } from '@/utils/gameplay/overheadArms';
 import { strictestApplicableMinimumRange } from '@/utils/gameplay/range';
 import { getTargetCoverInfo } from '@/utils/gameplay/terrainCover';
 import {
@@ -55,6 +57,7 @@ import {
   canAttemptIndirectWithSight,
   canWeaponsEngageWithGridLOS,
 } from './AIAttackSight';
+import { plannedLineOfSight } from './AILineOfSight';
 import { weaponAsFiredAt } from './AILoadedWeapon';
 import {
   terrainUnit,
@@ -185,8 +188,32 @@ function evaluateShot(
       targetUnit: { ...target, heat: ctx.target.heat },
     }),
   ];
-  const altitude = calculateGroundToAirAltitudeModifier(shooter, target);
-  if (altitude) modifiers.push(altitude);
+  const probeRelief = ctx.usesIndirectFire
+    ? indirect?.probeRelief
+    : ctx.attacker.sightByTarget?.get(ctx.target.unitId)?.probeRelief;
+  if (probeRelief) modifiers.push(probeRelief);
+  const followsTag =
+    weapon !== undefined &&
+    ctx.target.tagDesignated === true &&
+    loadedSemiGuided(ctx.attacker.ammoState, weapon);
+  modifiers.push(
+    ...ghostTargetModifiers(
+      ctx.attacker.sightByTarget?.get(ctx.target.unitId)?.ghostTargets,
+      {
+        isTag: weapon !== undefined && isTagDesignatorWeapon(weapon),
+        followsTag,
+      },
+    ),
+  );
+  const flight = flightAttackModifier(
+    {
+      ...shooter,
+      position: ctx.attacker.position,
+      abilities: ctx.attacker.abilities ?? base?.abilities,
+    },
+    { ...target, position: ctx.target.position, facing: ctx.target.facing },
+  );
+  if (flight) modifiers.push(flight);
   if (weapon) {
     const { side, ammoState, narcHelpsToHit = false } = ctx.attacker;
     const { iNarcHomingTeams = [], narcPodTeams = [] } = ctx.target;
@@ -361,9 +388,10 @@ export function estimateAIAttackToHit(
   const grid = options?.grid;
   const sight = attacker.sightByTarget?.get(target.unitId);
   const los =
+    (isArmLocation(options?.weapon?.location) ? sight?.fromArms : undefined) ??
     sight?.direct ??
     (grid !== undefined
-      ? calculateLOS(attacker.position, target.position, grid)
+      ? plannedLineOfSight(attacker, target, grid)
       : undefined);
   const hasDirectLOS = los?.hasLOS ?? true;
   if (target.nativeDamageUnavailable) return impossibleEstimate(hasDirectLOS);

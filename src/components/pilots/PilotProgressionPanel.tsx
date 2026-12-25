@@ -12,8 +12,8 @@ import {
   campaignSkillUpgradeCost,
   type CampaignSkillTerms,
 } from '@/lib/campaign/progression/combatSkillUpgrade';
+import { SKILL_PRICE_RULE } from '@/lib/campaign/progression/skillCostTraits';
 import { skillTrainingPrice } from '@/lib/campaign/progression/skillTrainingCost';
-import { trainForMoney } from '@/stores/campaign/campaignTrainingActions';
 import { usePilotSelector } from '@/stores/usePilotStore';
 import {
   IPilot,
@@ -64,16 +64,22 @@ export function PilotProgressionPanel({
     const improve = skill === 'gunnery' ? improveGunnery : improvePiloting;
     setUpgrading(skill);
     setRefusal(undefined);
-    let success: boolean;
-    if (training[skill] > 0) {
-      const { applied, reason } = await trainForMoney(pilot, skill);
-      if (applied) await loadPilots();
-      else setRefusal(reason ?? 'The training could not be saved.');
-      success = applied;
-    } else success = await improve(pilot.id, campaignTerms);
-    setUpgrading(null);
-    if (success) {
-      onUpdate?.();
+    try {
+      let success: boolean;
+      if (training[skill] > 0) {
+        // Loaded on demand: the campaign store is large.
+        const { trainForMoney } =
+          await import('@/stores/campaign/campaignTrainingActions');
+        const { applied, reason } = await trainForMoney(pilot, skill);
+        if (applied) await loadPilots();
+        else setRefusal(reason ?? 'The training could not be saved.');
+        success = applied;
+      } else success = await improve(pilot.id, campaignTerms);
+      if (success) {
+        onUpdate?.();
+      }
+    } finally {
+      setUpgrading(null);
     }
   };
 
@@ -81,7 +87,6 @@ export function PilotProgressionPanel({
     <div className="space-y-6" data-testid="pilot-progression-panel">
       <Card
         variant="accent-left"
-        accentColor="amber"
         className="flex flex-wrap items-baseline justify-between gap-2"
       >
         <p className="text-text-theme-primary">
@@ -106,6 +111,10 @@ export function PilotProgressionPanel({
           onUpgrade: handleUpgrade,
         }}
       />
+
+      {campaignTerms && (
+        <p className="text-text-theme-secondary text-sm">{SKILL_PRICE_RULE}</p>
+      )}
 
       <Notice>{refusal ?? error}</Notice>
     </div>

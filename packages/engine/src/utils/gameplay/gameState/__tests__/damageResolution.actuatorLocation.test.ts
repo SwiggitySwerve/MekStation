@@ -8,7 +8,7 @@
  * (`movement/hullDownExit.ts`, MegaMek `HullDownStep.java:61-82` — 1 MP
  * plus non-hip leg actuator crits, one more for hip crits), QuadVee
  * conversion gates (`runtimeConversionRules.ts`), and AirMek landing
- * control (`runtimeAirMekLandingControl.ts`).
+ * control (`airMekLandingControl.ts`).
  */
 
 import { ActuatorType } from '@/types/construction/MechConfigurationSystem';

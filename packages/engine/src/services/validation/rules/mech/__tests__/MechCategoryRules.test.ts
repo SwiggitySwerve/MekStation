@@ -4,8 +4,7 @@ import {
   MechCockpitRequired,
   MechStructureRequired,
   MechMinimumHeatSinks,
-  MechExactWeightMatch,
-  MechCriticalSlotLimits,
+  MechUnusedTonnage,
 } from '@/services/validation/rules/mech/MechCategoryRules';
 import { TechBase, RulesLevel, Era } from '@/types/enums';
 import { UnitType } from '@/types/unit/BattleMechInterfaces';
@@ -76,12 +75,11 @@ describe('MechCategoryRules', () => {
     });
 
     it('should skip validation for ProtoMechs', () => {
-      const unit = createBaseUnit({
-        unitType: UnitType.PROTOMECH,
-        gyroType: undefined,
-      });
-      const context = createContext(unit);
-      expect(MechGyroRequired.canValidate?.(context)).toBe(false);
+      expect(MechGyroRequired.applicableUnitTypes).toEqual([
+        UnitType.BATTLEMECH,
+        UnitType.OMNIMECH,
+        UnitType.INDUSTRIALMECH,
+      ]);
     });
   });
 
@@ -167,17 +165,28 @@ describe('MechCategoryRules', () => {
     });
   });
 
-  describe('Placeholder rules', () => {
-    it('VAL-MECH-006 should pass', () => {
-      expect(
-        MechExactWeightMatch.validate(createContext(createBaseUnit())).passed,
-      ).toBe(true);
+  // MegaMek 48fcb2f64 TestEntity.java:1078-1094 has the check, switched off.
+  describe('VAL-MECH-006: Unused Tonnage', () => {
+    const validate = (overrides: Partial<IValidatableUnit>) =>
+      MechUnusedTonnage.validate(createContext(createBaseUnit(overrides)));
+
+    it('warns about half a ton without failing the unit', () => {
+      const result = validate({ allocatedWeight: 49.5, maxWeight: 50 });
+      expect(result.passed).toBe(true);
+      expect(result.errors).toEqual([]);
+      expect(result.warnings.map(({ message }) => message)).toEqual([
+        'Unit is under its tonnage by 0.5 tons (49.5/50 tons)',
+      ]);
     });
 
-    it('VAL-MECH-007 should pass', () => {
-      expect(
-        MechCriticalSlotLimits.validate(createContext(createBaseUnit())).passed,
-      ).toBe(true);
+    it.each([
+      ['uses all of its tonnage', 50],
+      ['only misses it by binary rounding', 50 - 1e-9],
+      ['is overweight', 50.5],
+      ['has no known weight', undefined],
+      ['has a broken weight', Number.NaN],
+    ])('stays quiet when the unit %s', (_case, allocatedWeight) => {
+      expect(validate({ allocatedWeight, maxWeight: 50 }).warnings).toEqual([]);
     });
   });
 });

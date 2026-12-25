@@ -94,14 +94,16 @@ const ARMOR_TEXT: Record<keyof AerospacePipCounts, string> = {
 export function computeAerospacePipCounts(
   data: IAerospaceRecordSheetData,
 ): AerospacePipCounts {
-  const counts: AerospacePipCounts = { NOS: 0, LWG: 0, RWG: 0, AFT: 0 };
-  const mutable = counts as {
-    -readonly [K in keyof AerospacePipCounts]: number;
+  const counts: Record<keyof AerospacePipCounts, number> = {
+    NOS: 0,
+    LWG: 0,
+    RWG: 0,
+    AFT: 0,
   };
   for (const arc of data.armorArcs) {
     const code = ARC_TO_CODE[arc.arc];
     if (code) {
-      mutable[code] = arc.current;
+      counts[code] = arc.current;
     }
   }
   return counts;

@@ -11,8 +11,6 @@
  *   - Smoothly animate facing changes over 150ms ease-out, snapping instantly
  *     when the player prefers reduced motion (system or app setting)
  *   - Render a selection ring when the unit is selected
- *   - Collapse to a tiny archetype glyph below zoom 0.6 so the hex stays
- *     legible (pip ring is hidden by `ArmorPipRing` at the same threshold)
  *   - Overlay a colorblind-safe shape marker (circle/triangle/square) keyed
  *     by side so adjacent opponents are distinguishable without color
  *
@@ -29,13 +27,9 @@ import type { IMechToken } from '@/types/gameplay';
 import { MECH_SPRITE_DIAMETER } from '@/constants/hexMap';
 import { usePrefersReducedMotion } from '@/hooks/useReducedMotion';
 import { Facing, GameSide } from '@/types/gameplay';
-import {
-  ARCHETYPE_GLYPHS,
-  SPRITE_ANCHOR_X,
-  SPRITE_ANCHOR_Y,
-} from '@/utils/sprites/spriteCatalog';
 import { selectSprite } from '@/utils/sprites/spriteSelector';
 
+import { freeForAllName, isExtraSide, sideColor } from '../sideLook';
 import { MechMiniature, miniatureLayout } from './MechMiniature';
 import {
   miniaturePalette,
@@ -58,13 +52,6 @@ import { MECH_SPRITE_VIEWBOX_SCALE } from './spriteGeometry';
 const SPRITE_DIAMETER = MECH_SPRITE_DIAMETER;
 
 /**
- * Threshold below which the full silhouette is replaced by the archetype
- * glyph. Matches the pip ring's simplification threshold, so both visual
- * layers transition together.
- */
-const LOW_ZOOM_GLYPH_THRESHOLD = 0.6;
-
-/**
  * Ring radius when the sprite is selected. A bit larger than the sprite
  * half-diameter so the ring sits clear of the silhouette's outline.
  */
@@ -79,16 +66,13 @@ const SHAPE_OVERLAY_SIZE = 10;
  * from the original flat-disc marker palette without forcing other callers
  * to re-theme.
  *
- * @why The game currently only models two sides (Player, Opponent) via the
- *      `GameSide` enum. The spec references a "Neutral" tint for future-
- *      neutral chassis, so we expose a grey fallback (`NEUTRAL_TINT`) that
- *      callers can pass via `tintOverride` when a unit is not on either
- *      side of the active engagement (e.g. eject pilots, turrets).
+ * @why Sides three to eight take their hue from `sideLook`. A unit on no side
+ *      of the engagement (eject pilots, turrets) gets a grey `tintOverride`
+ *      from the caller.
  */
-const SIDE_TINT: Record<GameSide, string> = {
-  [GameSide.Player]: '#3b82f6', // blue
-  [GameSide.Opponent]: '#ef4444', // red
-};
+function sideTint(side: GameSide): string {
+  return sideColor(side, '#3b82f6', '#ef4444'); // blue, red
+}
 
 // =============================================================================
 // Facing helpers
@@ -114,7 +98,8 @@ interface SideShapeProps {
 
 /**
  * Colorblind-safe shape overlay. Small marker drawn at the top of the
- * sprite — triangle for Player, square for Opponent, circle for Neutral.
+ * sprite: triangle for Player, square for Opponent, and for a third side or
+ * later a circle with the first letter of the side's name.
  * Combined with the facing notch this gives two independent shape cues.
  */
 function SideShape({ side, tint }: SideShapeProps): React.ReactElement | null {
@@ -149,9 +134,30 @@ function SideShape({ side, tint }: SideShapeProps): React.ReactElement | null {
         />
       );
     default:
-      // Any future side falls back to a neutral circle.
       return (
-        <circle cx={0} cy={cy} r={SHAPE_OVERLAY_SIZE / 2} {...commonProps} />
+        <>
+          <circle
+            cx={0}
+            cy={cy}
+            r={SHAPE_OVERLAY_SIZE * 0.65}
+            {...commonProps}
+          />
+          {isExtraSide(side) && (
+            <text
+              x={0}
+              y={cy}
+              textAnchor="middle"
+              dominantBaseline="central"
+              fontSize={SHAPE_OVERLAY_SIZE * 0.9}
+              fontWeight={700}
+              fill="#0f172a"
+              aria-hidden="true"
+              pointerEvents="none"
+            >
+              {freeForAllName(side).charAt(0)}
+            </text>
+          )}
+        </>
       );
   }
 }
@@ -177,8 +183,6 @@ export interface MechSpriteProps {
     | 'isDestroyed'
   > &
     Partial<Pick<IMechToken, 'name'>>;
-  /** Current map zoom level (1.0 = 100%). Drives low-zoom glyph collapse. */
-  readonly zoom?: number;
   /** Whether the unit is currently selected — drives the ring. */
   readonly isSelected?: boolean;
   /**
@@ -189,8 +193,8 @@ export interface MechSpriteProps {
 }
 
 /**
- * Render a mech silhouette token with facing rotation, side tint, selection
- * ring, and low-zoom glyph collapse.
+ * Render a mech silhouette token with facing rotation, side tint and selection
+ * ring.
  *
  * Layout contract: emits an SVG fragment assuming the parent has already
  * translated to the hex center. All internal coordinates are viewBox-local
@@ -198,7 +202,6 @@ export interface MechSpriteProps {
  */
 export const MechSprite = React.memo(function MechSprite({
   token,
-  zoom = 1,
   isSelected = false,
   tintOverride,
 }: MechSpriteProps): React.ReactElement {
@@ -224,10 +227,8 @@ export const MechSprite = React.memo(function MechSprite({
   };
 
   const tint =
-    tintOverride ?? (token.isDestroyed ? '#6b7280' : SIDE_TINT[token.side]);
+    tintOverride ?? (token.isDestroyed ? '#6b7280' : sideTint(token.side));
 
-  const lowZoom = zoom < LOW_ZOOM_GLYPH_THRESHOLD;
-  const glyphSvg = ARCHETYPE_GLYPHS[bundle.archetype];
   const profile = resolveMiniatureProfile({
     name: token.name,
     weight: bundle.weight,
@@ -240,46 +241,11 @@ export const MechSprite = React.memo(function MechSprite({
   });
   const { span } = miniatureLayout(bundle.archetype, bundle.weight, profile);
 
-  // Render either the full silhouette or the tiny archetype glyph. In both
-  // cases the outer transform handles position + facing rotation.
-  const spriteBody = lowZoom ? (
-    <g
-      data-testid="mech-sprite-glyph"
-      data-archetype={bundle.archetype}
-      // Glyph is 24×24; scale it to ~50% of sprite diameter and center.
-      transform={`translate(${-SPRITE_DIAMETER * 0.25}, ${-SPRITE_DIAMETER * 0.25}) scale(${SPRITE_DIAMETER * 0.5 * (1 / 24)})`}
-      style={{ color: tint }}
-      dangerouslySetInnerHTML={{ __html: stripOuterSvg(glyphSvg) }}
-    />
-  ) : (
-    <g
-      data-testid="mech-sprite-body"
-      data-archetype={bundle.archetype}
-      data-weight={bundle.weight}
-      data-mini-profile={profile}
-      data-mini-span={span}
-      // The miniature is drawn in the 200×200 sprite viewBox with center at
-      // (100,100). Translate so center is at (0,0), then scale to target
-      // diameter.
-      transform={`translate(${-SPRITE_DIAMETER / 2}, ${-SPRITE_DIAMETER / 2}) scale(${MECH_SPRITE_VIEWBOX_SCALE})`}
-      style={{ color: tint }}
-    >
-      <MechMiniature
-        archetype={bundle.archetype}
-        weight={bundle.weight}
-        profile={profile}
-        palette={palette}
-        rotationDeg={rotationDeg}
-      />
-    </g>
-  );
-
   return (
     <g
       data-testid="mech-sprite"
       data-sprite-id={bundle.spriteId}
       data-facing={token.facing}
-      data-zoom-mode={lowZoom ? 'glyph' : 'full'}
     >
       {/* Selection ring — painted BEHIND the silhouette so it reads as a halo. */}
       {isSelected && (
@@ -302,7 +268,26 @@ export const MechSprite = React.memo(function MechSprite({
         transform={rotateTransform}
         style={rotateStyle}
       >
-        {spriteBody}
+        <g
+          data-testid="mech-sprite-body"
+          data-archetype={bundle.archetype}
+          data-weight={bundle.weight}
+          data-mini-profile={profile}
+          data-mini-span={span}
+          // The miniature is drawn in the 200×200 sprite viewBox with center at
+          // (100,100). Translate so center is at (0,0), then scale to target
+          // diameter.
+          transform={`translate(${-SPRITE_DIAMETER / 2}, ${-SPRITE_DIAMETER / 2}) scale(${MECH_SPRITE_VIEWBOX_SCALE})`}
+          style={{ color: tint }}
+        >
+          <MechMiniature
+            archetype={bundle.archetype}
+            weight={bundle.weight}
+            profile={profile}
+            palette={palette}
+            rotationDeg={rotationDeg}
+          />
+        </g>
       </g>
 
       {/* Colorblind-safe shape overlay. Lives ABOVE the rotator so it does
@@ -311,28 +296,3 @@ export const MechSprite = React.memo(function MechSprite({
     </g>
   );
 });
-
-// =============================================================================
-// Helpers
-// =============================================================================
-
-/**
- * Extract the inner SVG markup from a top-level `<svg ...>...</svg>` string.
- *
- * @why We inject the silhouette geometry into an existing `<g>` inside a
- *      larger SVG scene. Keeping the outer `<svg>` tag would nest root
- *      namespaces; stripping it gives us just the children (polygons,
- *      rects, etc.) to embed cleanly.
- */
-function stripOuterSvg(svg: string): string {
-  const openEnd = svg.indexOf('>');
-  const closeStart = svg.lastIndexOf('</svg>');
-  if (openEnd < 0 || closeStart < 0) return svg;
-  return svg.slice(openEnd + 1, closeStart);
-}
-
-// Reference the anchor constants so callers that destructure this file
-// (e.g., snapshot generators) can verify the hex center alignment matches
-// the catalog. Re-exports are avoided to keep the public API tight.
-void SPRITE_ANCHOR_X;
-void SPRITE_ANCHOR_Y;

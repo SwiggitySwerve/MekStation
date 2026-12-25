@@ -2,9 +2,6 @@ import { MTFExportService } from '../MTFExportService';
 import { MTFParserService } from '../MTFParserService';
 import { withRequiredMtfLines } from './MTFParser.test-helpers';
 
-// Gyro identities now come from the shared MTF component vocabulary and are
-// covered by MTFParser.vocabulary.test.ts (replaces the XL-only precursor).
-
 const parse = (slots: string, weapons = '', mass = 80) =>
   new MTFParserService().parse(
     withRequiredMtfLines(

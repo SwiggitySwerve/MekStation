@@ -81,11 +81,6 @@ export function totalBombBayTons(bays: ReadonlyArray<IBombBay>): number {
   return bays.reduce((sum, bay) => sum + bayTons(bay), 0);
 }
 
-/** Sum bomb capacity (in 1-ton bombs) across all bays. */
-export function totalBombCapacity(bays: ReadonlyArray<IBombBay>): number {
-  return bays.reduce((sum, bay) => sum + Math.max(0, bay.capacityBombs), 0);
-}
-
 /**
  * Maximum tons a small craft may dedicate to bomb bays.
  * Returns 0 for non-small-craft sub-types.

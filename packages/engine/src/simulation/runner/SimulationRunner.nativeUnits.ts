@@ -9,12 +9,10 @@ import {
 } from '@/engine/adapters/CompendiumAdapter.smallUnits';
 import { isVehicleDefinition } from '@/engine/adapters/CompendiumAdapter.vehicle';
 import { toMovementCapability } from '@/engine/GameEngine.helpers';
-import {
-  deriveAdaptedUnitsFromSession,
-  isCustomCombatUnitRef,
-} from '@/engine/InteractiveSession.recovery';
+import { deriveAdaptedUnitsFromSession } from '@/engine/InteractiveSession.recovery';
 import { gameUnitsWithAdaptedCombatSeeds } from '@/engine/InteractiveSession.setup';
 import { getCanonicalUnitService } from '@/services/units/CanonicalUnitService';
+import { isCustomCombatReference } from '@/services/units/customCombatDefinition';
 import {
   GameEventType,
   GamePhase,
@@ -28,6 +26,8 @@ import {
 } from '@/types/gameplay';
 import { formatUnitReference } from '@/types/unit/UnitIndex';
 import { isAerospaceUnitType } from '@/utils/construction/aerospace/aerospaceBVUnitAdapter';
+import { withBattleFuel } from '@/utils/gameplay/aerospace/fuel';
+import { isAntiArmorBin } from '@/utils/gameplay/antiArmorMissiles';
 import { isArmorPiercingBin } from '@/utils/gameplay/armorPiercing';
 import { roll2d6 } from '@/utils/gameplay/diceTypes';
 import { applyEvent, createInitialUnitState } from '@/utils/gameplay/gameState';
@@ -103,10 +103,14 @@ export function runnerConstruction(
   return {
     unit,
     movement: toMovementCapability(adapted),
-    state: createInitialUnitState(
-      withBattleQuirks(unit, optionalRules),
-      data.position,
-      facingForPositionedUnit(side),
+    state: withBattleFuel(
+      createInitialUnitState(
+        withBattleQuirks(unit, optionalRules),
+        data.position,
+        facingForPositionedUnit(side),
+      ),
+      unit,
+      optionalRules,
     ),
     weapons: adapted.weapons.map(withCatalogFiringModes),
   };
@@ -117,13 +121,13 @@ export async function runnerHydrationFromSession(
   session: IGameSession,
 ): Promise<Map<string, IRunnerHydratedUnitData>> {
   for (const unit of session.units)
-    if (isCustomCombatUnitRef(unit.unitRef) && !unit.customUnitDefinition)
+    if (isCustomCombatReference(unit.unitRef) && !unit.customUnitDefinition)
       throw new Error(
         `Runner requires recorded custom construction: ${unit.unitRef}`,
       );
   const adapted = await deriveAdaptedUnitsFromSession(session);
   const hydration = new Map<string, IRunnerHydratedUnitData>();
-  const counts = { [GameSide.Player]: 0, [GameSide.Opponent]: 0 };
+  const counts = new Map<GameSide, number>();
   for (const sourceUnit of session.units) {
     const unit = adapted.find((candidate) => candidate.id === sourceUnit.id);
     const fullUnit = sourceUnit.customUnitDefinition
@@ -131,7 +135,9 @@ export async function runnerHydrationFromSession(
       : await getCanonicalUnitService().getById(sourceUnit.unitRef);
     if (!unit || !fullUnit)
       throw new Error(`Runner construction missing: ${sourceUnit.unitRef}`);
-    const id = runnerUnitId(sourceUnit.side, counts[sourceUnit.side]++);
+    const count = counts.get(sourceUnit.side) ?? 0;
+    counts.set(sourceUnit.side, count + 1);
+    const id = runnerUnitId(sourceUnit.side, count);
     hydration.set(id, {
       runnerUnitId: id,
       side: sourceUnit.side,
@@ -193,14 +199,17 @@ export function tryResolveNativeRunnerHit(
     targetId: options.targetId,
     weaponId: options.weaponId,
     weaponData,
-    // An armor-piercing round rolls its own critical, so the hit must know it.
-    ...(isArmorPiercingBin(options.roundBin) && {
+    // Armor-piercing and anti-armor rounds do their own thing to the target,
+    // so the hit must know which bin they came from.
+    ...((isArmorPiercingBin(options.roundBin) ||
+      isAntiArmorBin(options.roundBin)) && {
       ammoBinId: options.roundBin?.binId,
     }),
     targetState,
     attackerState: currentState.units[options.unitId],
     attackRollTotal: options.attackRoll,
     toHitNumber: options.toHitNumber,
+    laterHit: options.ammoSpent,
     attackDirection: options.firingArc,
     grid: options.grid,
     diceRoller,
@@ -273,7 +282,7 @@ export function appendNativeRunnerDeploymentEvents(
 }
 
 export function runnerUnitId(side: GameSide, index: number): string {
-  return `${side === GameSide.Player ? 'player' : 'opponent'}-${index + 1}`;
+  return `${side}-${index + 1}`;
 }
 
 function runnerPilotRef(id: string): string {

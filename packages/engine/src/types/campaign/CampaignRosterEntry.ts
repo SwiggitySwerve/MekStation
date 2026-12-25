@@ -3,10 +3,7 @@
  *
  * The single per-campaign roster entry type that holds the employment
  * relationship between a vault `IPilot` (or inline NPC statblock) and a
- * specific campaign. Replaces the legacy `ICampaignPilotState` (renamed,
- * extended) and is now the sole runtime storage for personnel. As of
- * `wire-iperson-hard-cutover` PR5, every helper takes `(entry, pilot)`
- * directly — the legacy god-type and its bridge are gone.
+ * specific campaign.
  */
 
 import type { IPilotStatblock } from '@/types/pilot/PilotInterfaces';
@@ -28,17 +25,10 @@ import type { IPersonTraits } from './progression/progressionTypes';
  * is resolved via `pilotId` join to vault `IPilot` (PC case) or via inline
  * `statblockData` (NPC case).
  *
- * **Discriminator (PR-1 scope, soft):** PC entries set `pilotId` to a vault
+ * **Discriminator (soft):** PC entries set `pilotId` to a vault
  * `IPilot.id`; NPC entries set both `pilotId` (a roster-local identifier)
- * AND `statblockData` (the source of truth for NPC identity). The strict
- * XOR enforced at type level is a future-state goal — see
- * `refactor-helper-signatures-to-roster-entry`.
- *
- * **Field provenance (employment):** `salary`, `hireDate` are the only new
- * employment fields wired in this PR cycle. Additional fields (`lifestyle`,
- * `contractTerms`, `prisonerStatus`, `campaignAwards`) are
- * documented in the ADR but deferred — none of the 12 features being
- * repointed in this change read those fields. They land in a follow-up.
+ * AND `statblockData` (the source of truth for NPC identity). The types do
+ * not enforce it.
  */
 export interface ICampaignRosterEntry {
   // ===========================================================================
@@ -74,7 +64,7 @@ export interface ICampaignRosterEntry {
   /** Current wounds (0-6 for MechWarriors) */
   readonly wounds: number;
 
-  /** Recovery time remaining in mission cycles (formerly `healingTime`) */
+  /** Recovery time remaining in mission cycles */
   readonly recoveryTime: number;
 
   // ===========================================================================
@@ -110,12 +100,12 @@ export interface ICampaignRosterEntry {
   readonly unitRef?: string;
 
   // ===========================================================================
-  // Employment (added in this change for the 12 repointed features)
+  // Employment
   // ===========================================================================
 
   /**
    * Date this character was hired into THIS campaign.
-   * Required per hard-cutover policy (PR2 cluster J). Every roster entry
+   * Required: every roster entry
    * must declare a hire date at construction time so downstream helpers
    * (turnover modifiers, salary tenure bonuses, audit feeds) can rely on
    * its presence without fallback chains.
@@ -138,12 +128,15 @@ export interface ICampaignRosterEntry {
   /**
    * Active injuries for advanced medical tracking.
    *
-   * Optional + readonly. Defaults to `[]` (no injuries) when unset.
-   * Wired in PR2 of `wire-iperson-hard-cutover` (Council #2 open
-   * question #1) so medical helpers can read injuries from the roster
-   * entry directly via the two-arg `(entry, pilot)` signature.
+   * Defaults to `[]` (no injuries) when unset.
    */
   readonly injuries?: readonly IInjury[];
+
+  /**
+   * ATOW Body score, 1 to 10, which Alternate Medical rolls on. Absent means
+   * MekHQ's default of 5 (`Attributes.java:94`).
+   */
+  readonly body?: number;
 
   /**
    * Standard medical-system Medicine skill target number. Lower is better,
@@ -152,26 +145,14 @@ export interface ICampaignRosterEntry {
    */
   readonly medicineSkill?: number;
 
-  /**
-   * Current doctor assignment load. Used to apply shorthanded modifiers
-   * when one doctor carries more active patients than their capacity.
-   */
-  readonly assignedPatientIds?: readonly string[];
-
-  /** Maximum active patients this doctor can cover before overload. */
-  readonly patientCapacity?: number;
-
   // ===========================================================================
-  // Personnel role + rank (PR1.5 — Tier 1 live bug fixes, Council #4)
+  // Personnel role + rank
   // ===========================================================================
 
   /**
    * Primary role in the unit. Required — every entry must declare its role
    * so downstream helpers (doctorCapacity, salaryService) can filter and
    * categorize without synthesizing defaults.
-   *
-   * Live bug: bridge previously hardcoded `PILOT`, making DOCTOR/TECH entries
-   * invisible to `getBestAvailableDoctor` and salary-role categorization.
    *
    * Backward compat: `useCampaignRosterStore` persist migration defaults
    * existing entries without this field to `CampaignPersonnelRole.PILOT`.
@@ -193,28 +174,22 @@ export interface ICampaignRosterEntry {
    *
    * Optional. `aging.ts` and `vocationalTrainingProcessor.ts` read AND write
    * `traits.glassJaw`, `traits.slowLearner`, `traits.vocationalXPTimer`.
-   * Without this field on the roster entry the bridge omitted traits entirely,
-   * causing every write to discard prior flags — a silent per-pass data loss.
-   *
-   * Bridge forwards as `traits: entry.traits ?? {}`.
    */
   readonly traits?: IPersonTraits;
 
   /**
-   * Date of last promotion. Optional.
-   *
-   * Live bug: bridge omitted this field, so `rankService.isRecentlyPromoted`
-   * always returned `false` and the promotion-recency turnover modifier never
-   * fired.
+   * Date of last promotion. Optional. Read by the turnover modifier for a
+   * recent promotion.
    */
   readonly lastPromotionDate?: Date;
 
   // ===========================================================================
-  // Unit flags (PR1.5 — Tier 2 additive, no production write path today)
+  // Unit flags
   // ===========================================================================
 
   /**
    * Whether this person is a founder of the unit (entitles +1 share).
+   * Nothing sets it yet.
    * Additive optional — no migration risk; existing entries without it
    * are treated as non-founders.
    */
@@ -248,11 +223,17 @@ export interface ICampaignRosterEntry {
   /** A second job, paid at half that job's base salary. */
   readonly secondaryRole?: CampaignPersonnelRole;
 
+  /** Crew trades learned here, which can be chosen as the second job. */
+  readonly trades?: readonly CampaignPersonnelRole[];
+
   /** Finished jobs since the last experience earned for them. */
   readonly tasksTowardXp?: number;
 
   /** Points of battle fatigue (`fatigue/fatigue.ts`); absent means none. */
   readonly fatigue?: number;
+
+  /** Became tired and has not yet recovered to 0; the recovery is reported. */
+  readonly recoveringFromFatigue?: boolean;
 
   /** A Clan warrior taken as a bondsman, who draws no pay and never leaves. */
   readonly isBondsman?: boolean;

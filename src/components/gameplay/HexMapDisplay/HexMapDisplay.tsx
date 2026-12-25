@@ -25,12 +25,11 @@ import {
 import { MapControls } from './HexMapDisplay.controls';
 import { IsometricSceneLayer } from './HexMapDisplay.isometricSceneLayer';
 import { TerrainOverlayLayers, UnitTokensLayer } from './HexMapDisplay.layers';
-import { MapMovementPointLegend } from './HexMapDisplay.mpLegend';
+import { MapLegends } from './HexMapDisplay.legends';
 import {
   OptionalLayers,
   useLayerAvailability,
 } from './HexMapDisplay.optionalLayers';
-import { MapPaintKey } from './HexMapDisplay.paintKey';
 import { isometricSvgCameraControlAttributes } from './HexMapDisplay.projectionControls';
 import {
   TabletopMovementPrices,
@@ -149,15 +148,10 @@ function HexMapBoard(props: HexMapDisplayProps): React.ReactElement {
     [tacticalMapProjectionLookup, props.waypoints?.legs],
   );
   usePausedSvgAnimations(interaction.svgRef, boardOverridden);
-  const layerAvailability = useLayerAvailability(objectives, orderedTokens);
-
-  const paintKey = !boardOverridden && (
-    <MapPaintKey
-      svgRef={interaction.svgRef}
-      viewportWidth={interaction.viewportSize?.width}
-      inMovementLegend={Boolean(mpLegend)}
-      startsFolded={mpLegend !== undefined && !mpLegend.keyOnly}
-    />
+  const layerAvailability = useLayerAvailability(
+    objectives,
+    orderedTokens,
+    props.mission,
   );
 
   return (
@@ -334,6 +328,9 @@ function HexMapBoard(props: HexMapDisplayProps): React.ReactElement {
                 orderedTokens={orderedTokens}
                 friendlySide={friendlySide}
                 minefields={props.combatState?.minefields}
+                mission={props.mission}
+                radius={props.radius}
+                spectator={props.spectator}
                 hexTerrain={props.hexTerrain}
               />
 
@@ -370,6 +367,7 @@ function HexMapBoard(props: HexMapDisplayProps): React.ReactElement {
                 viewerSide={props.spectator ? null : friendlySide}
                 controlInsets={interaction.controlInsets}
                 waypoints={props.waypoints}
+                traces={props.movementTraces}
                 tokens={tokens}
                 moving={movementAnimationsByUnit}
                 targetUnitId={props.targetUnitId}
@@ -396,17 +394,7 @@ function HexMapBoard(props: HexMapDisplayProps): React.ReactElement {
           {screenShake.liveMessage}
           {cursor.announcement}
         </div>
-        {compact ? (
-          mpLegend && (
-            <BattleOutlet into="legend">
-              <MapMovementPointLegend
-                {...mpLegend}
-                onMovementModeSelect={onMovementModeSelect}
-                paintKey={paintKey}
-              />
-            </BattleOutlet>
-          )
-        ) : (
+        {!compact && (
           <MapHtmlOverlays
             compactTabletop={compactTabletop}
             tokens={tokens}
@@ -419,10 +407,15 @@ function HexMapBoard(props: HexMapDisplayProps): React.ReactElement {
             hoverIsometricOccluderInfo={hoverIsometricOccluderInfo}
             mpLegend={mpLegend}
             onMovementModeSelect={onMovementModeSelect}
-            paintKey={paintKey}
           />
         )}
-        {!mpLegend && paintKey}
+        <MapLegends
+          boardOverridden={boardOverridden}
+          mpLegend={mpLegend}
+          onMovementModeSelect={onMovementModeSelect}
+          svgRef={interaction.svgRef}
+          viewportWidth={interaction.viewportSize?.width}
+        />
         <MapControls
           edgeControls={props.edgeControls}
           interaction={interaction}

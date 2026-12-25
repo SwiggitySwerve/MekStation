@@ -1,7 +1,8 @@
 /**
  * Compact control to seat a reserve pilot, or the survivor of a
- * destroyed unit, in a roster unit. The replaced pilot stays on the roster. The caller sends the proposal and
- * reloads the desk on any refusal.
+ * destroyed unit, in a roster unit, and to take one of a vehicle's crew out.
+ * Whoever leaves a seat stays on the roster. The caller sends the proposal
+ * and reloads the desk on any refusal.
  */
 import {
   useId,
@@ -14,6 +15,7 @@ import {
 import type { ISoloOperationDesk } from '@/types/campaign/SoloOperations';
 
 import { CampaignPanel } from '@/components/campaign/CampaignPanel';
+import { CampaignRow } from '@/components/campaign/CampaignRow';
 import { Button, Select } from '@/components/ui';
 
 import { buildAssignmentView } from './soloAssignmentModel';
@@ -22,12 +24,14 @@ export interface ISoloAssignmentPanelProps {
   readonly desk: ISoloOperationDesk;
   readonly busy: boolean;
   readonly onAssign: (unitId: string, pilotId: string) => void;
+  readonly onUnassign: (pilotId: string) => void;
 }
 
 export function SoloAssignmentPanel({
   desk,
   busy,
   onAssign,
+  onUnassign,
 }: ISoloAssignmentPanelProps): ReactElement {
   const noteId = useId();
   const [unitChoice, setUnitChoice] = useState('');
@@ -62,6 +66,11 @@ export function SoloAssignmentPanel({
       </CampaignPanel>
     );
   const incomplete = !unitId || !pilotId;
+  const full = view.seat === 'full';
+  let missing = '';
+  if (!unitId) missing = 'Choose a unit and a pilot. ';
+  else if (!pilotId)
+    missing = view.seats ? 'Choose a person. ' : 'Choose a pilot. ';
   return (
     <CampaignPanel title="Pilot Assignment" data-testid="solo-assignment-panel">
       <form
@@ -77,32 +86,69 @@ export function SoloAssignmentPanel({
           options={[...view.units]}
           placeholder="Choose a unit"
         />
-        <Select
-          label="Available Pilot"
-          value={pilotId}
-          disabled={busy}
-          onChange={(event) => setPilotChoice(event.target.value)}
-          options={[...view.pilots]}
-          placeholder={
-            view.pilots.length > 0
-              ? 'Choose an available pilot'
-              : 'Nobody of this trade is free'
-          }
-        />
-        <Button
-          type="submit"
-          variant="secondary"
-          disabled={busy || incomplete}
-          aria-describedby={incomplete ? noteId : undefined}
-          isLoading={busy}
-        >
-          Assign Pilot
-        </Button>
+        {!full && (
+          <>
+            <Select
+              label={view.seats ? 'Available Person' : 'Available Pilot'}
+              value={pilotId}
+              disabled={busy}
+              onChange={(event) => setPilotChoice(event.target.value)}
+              options={[...view.pilots]}
+              placeholder={
+                view.pilots.length > 0
+                  ? view.seats
+                    ? 'Choose a person'
+                    : 'Choose an available pilot'
+                  : 'Nobody of this trade is free'
+              }
+            />
+            <Button
+              type="submit"
+              variant="secondary"
+              disabled={busy || incomplete}
+              aria-describedby={incomplete ? noteId : undefined}
+              isLoading={busy}
+            >
+              {view.seats ? 'Assign' : 'Assign Pilot'}
+            </Button>
+          </>
+        )}
       </form>
       <p id={noteId} className="text-text-theme-secondary text-xs">
-        {incomplete ? 'Choose a unit and a pilot. ' : ''}
-        The replaced pilot stays on the roster as a reserve.
+        {full
+          ? 'Every seat is taken. Unassign someone to make room.'
+          : `${missing}${
+              view.seat === 'join'
+                ? 'The new person joins the crew.'
+                : 'The replaced pilot stays on the roster as a reserve.'
+            }`}
       </p>
+      {view.aboard.length > 0 && (
+        <>
+          <p className="text-text-theme-primary mt-3 mb-2 text-sm font-semibold">
+            Aboard: {view.seats}
+          </p>
+          <ul className="space-y-2">
+            {view.aboard.map(({ value, label }) => (
+              <CampaignRow
+                key={value}
+                inline
+                title={label}
+                actions={
+                  <Button
+                    variant="secondary"
+                    disabled={busy}
+                    aria-label={`Unassign ${label}`}
+                    onClick={() => onUnassign(value)}
+                  >
+                    Unassign
+                  </Button>
+                }
+              />
+            ))}
+          </ul>
+        </>
+      )}
       {view.otherTrades && (
         <p className="text-text-theme-secondary mt-1 text-xs">
           {view.otherTrades}

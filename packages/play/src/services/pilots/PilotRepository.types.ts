@@ -22,3 +22,11 @@ export interface IPilotOperationResult {
   readonly error?: string;
   readonly errorCode?: PilotErrorCode;
 }
+
+export function pilotNotFound(pilotId: string): IPilotOperationResult {
+  return {
+    success: false,
+    error: `Pilot ${pilotId} not found`,
+    errorCode: PilotErrorCode.NotFound,
+  };
+}

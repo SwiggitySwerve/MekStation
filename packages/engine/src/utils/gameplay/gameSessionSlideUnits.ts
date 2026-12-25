@@ -16,6 +16,7 @@ import type { ISlideObstacle } from './movement/skidSlide';
 
 import { determineArc } from './firingArcs';
 import { forecastPsrTargetNumber } from './movement/movementCheckForecast';
+import { squadAltitude } from './movement/squadFlight';
 import { physicalAttackCircumstances } from './physicalAttacks/circumstances';
 import { calculateTargetTerrainModifierFromHex } from './toHit/environmentModifiers';
 import { drivingTarget } from './vehicleAirborneCrash';
@@ -72,7 +73,7 @@ export function obstaclesFor(
         altitude:
           other.combatState?.kind === 'vehicle'
             ? other.combatState.state.altitude
-            : undefined,
+            : squadAltitude(other),
         canAvoid: !moved.has(other.id),
       },
     ];
@@ -99,7 +100,13 @@ export function avoidTarget(
     additionalModifier: 0,
     triggerSource: 'skid',
   };
-  return forecastPsrTargetNumber(psr, { state, unit }) ?? null;
+  return (
+    forecastPsrTargetNumber(psr, {
+      state,
+      unit,
+      optionalRules: session.config.optionalRules,
+    }) ?? null
+  );
 }
 
 /**

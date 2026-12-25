@@ -9,6 +9,7 @@ import type { IMovementCostContext } from './costContext';
 import type { UnitMovementType } from './types';
 
 import { usesCoreWater } from '../coreRules';
+import { hasOptionalRule, hasPlaytest2Rule } from '../optionalRuleKeys';
 import { isRunningMovementStep } from './mode';
 
 function hasAmphibiousWaterMovement(
@@ -41,7 +42,7 @@ function isMekRunWaterExempt(
 ): boolean {
   if (
     !usesCoreWater(context.optionalRules) &&
-    !hasOptionalRule(context.optionalRules ?? [], PLAYTEST_2_OPTIONAL_RULE_KEY)
+    !hasPlaytest2Rule(context.optionalRules)
   ) {
     return false;
   }
@@ -49,7 +50,10 @@ function isMekRunWaterExempt(
   return movementType === 'walk' || movementType === 'run';
 }
 
-function isWaterDepthCostExemptMotive(movementType: UnitMovementType): boolean {
+/** Moves on, over or under water at no extra cost, whatever its depth. */
+export function isWaterDepthCostExemptMotive(
+  movementType: UnitMovementType,
+): boolean {
   return (
     movementType === 'jump' ||
     movementType === 'hover' ||
@@ -88,7 +92,8 @@ export function blocksWaterMovement(
   if (movementType === 'tracked' || movementType === 'wheeled') {
     return !(
       context.waterCapability?.fullyAmphibious ||
-      context.waterCapability?.flotationHull
+      context.waterCapability?.flotationHull ||
+      context.waterCapability?.sealedDrive
     );
   }
   return false;
@@ -110,21 +115,11 @@ export function waterMovementCostModifier(
     return 2;
   }
   if (waterLevel === 1) return 1;
-  return hasOptionalRule(
-    context.optionalRules ?? [],
-    PLAYTEST_2_OPTIONAL_RULE_KEY,
-  )
-    ? 2
-    : 3;
+  return hasPlaytest2Rule(context.optionalRules) ? 2 : 3;
 }
 
 const ROAD_LEVEL_DIRT = 3;
 const ROAD_LEVEL_GRAVEL = 4;
-const TAC_OPS_INFANTRY_PAVEMENT_BONUS_OPTION_KEYS = new Set([
-  'tacopsinfpavebonus',
-  'advancedtacopsinfpavebonus',
-]);
-const PLAYTEST_2_OPTIONAL_RULE_KEY = 'playtest2';
 
 function isPavedRoadFeature(feature: ITerrainFeature): boolean {
   return (
@@ -278,22 +273,9 @@ export function formatMovementModeForReason(
 function hasTacOpsInfantryPavementBonus(
   optionalRules: readonly string[],
 ): boolean {
-  return optionalRules.some((rule) =>
-    TAC_OPS_INFANTRY_PAVEMENT_BONUS_OPTION_KEYS.has(
-      normalizedOptionalRuleKey(rule),
-    ),
+  return hasOptionalRule(
+    optionalRules,
+    'tacopsinfpavebonus',
+    'advancedtacopsinfpavebonus',
   );
-}
-
-function hasOptionalRule(
-  optionalRules: readonly string[],
-  expectedKey: string,
-): boolean {
-  return optionalRules.some(
-    (rule) => normalizedOptionalRuleKey(rule) === expectedKey,
-  );
-}
-
-function normalizedOptionalRuleKey(rule: string): string {
-  return rule.toLowerCase().replace(/[^a-z0-9]+/g, '');
 }

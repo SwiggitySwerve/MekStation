@@ -5,9 +5,11 @@ import {
   createSealedChoiceReveal,
   declarationActorId,
   isSealedChoiceRevealPoint,
+  isSecretOrder,
 } from '@/lib/battle-session/sealedChoices';
 import { type IGameEvent, type IGameState } from '@/types/gameplay';
 import { applyEvent, deriveState } from '@/utils/gameplay/gameState';
+import { isGhostTargetChoice } from '@/utils/gameplay/ghostTargetState';
 export {
   isMatchWireSealedDeclaration,
   sealedDeclarationsRevealedBy,
@@ -37,6 +39,7 @@ export function createMatchWireSealedChoiceAudienceContext(
   visibleThroughSequence: number,
   seats: readonly IMatchSeat[] = [],
   fog?: IFogOfWarConfig,
+  leadsMatch: (viewer: IAuthorizedViewer) => boolean = () => false,
 ): Required<IViewerAudienceRuntimeContext> {
   const reveal = createSealedChoiceReveal(events, visibleThroughSequence);
   const fogged = fog?.fogOfWar === true;
@@ -83,15 +86,22 @@ export function createMatchWireSealedChoiceAudienceContext(
       // A current spectator seat owns no side (fog-of-war D6), whatever
       // its brand or a stale side assignment says. Seats, not role:
       // spectators are branded player or gm.
-      if (isSpectatorPlayer(seats, viewer.principalId)) return false;
-      if (viewer.role === 'gm') return true;
+      const watching = isSpectatorPlayer(seats, viewer.principalId);
+      if (viewer.role === 'gm' && !watching) return true;
+      const side = watching
+        ? undefined
+        : sideOfPlayer(state.sideAssignments, viewer.principalId);
+      // An order that is never revealed still reaches a game master who
+      // plays no side.
+      if (!side) {
+        const order = event as IGameEvent;
+        return (
+          leadsMatch(viewer) &&
+          (isSecretOrder(order) || isGhostTargetChoice(order))
+        );
+      }
       const actorId = declarationActorId(event);
-      if (actorId === null) return false;
-      const unit = state.units[actorId];
-      if (unit === undefined) return false;
-      return (
-        sideOfPlayer(state.sideAssignments, viewer.principalId) === unit.side
-      );
+      return actorId !== null && state.units[actorId]?.side === side;
     },
   };
 }

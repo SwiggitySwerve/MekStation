@@ -157,6 +157,7 @@ describe('BV projection of split and spread mounts', () => {
     state.equipment = state.equipment.filter((item) => item !== talons);
 
     const fresh = raw(TURKINA);
+    fresh.equipment = fresh.equipment.filter((item) => item.id !== 'talons');
     clearCells(fresh, 'LEFT_LEG', [4, 5]);
     clearCells(fresh, 'RIGHT_LEG', [4, 5]);
 

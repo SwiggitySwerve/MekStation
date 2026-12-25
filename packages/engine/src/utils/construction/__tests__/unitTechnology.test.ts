@@ -16,7 +16,6 @@ import {
   readBlkUnitTechnology,
   readMtfUnitTechnology,
   readUnitTechnology,
-  toChassisTechBase,
   toCompoundTechLevel,
   toSimpleRulesLevel,
   toSimpleRulesOrdinal,
@@ -276,7 +275,9 @@ describe('unitTechnology core decoders (MegaMek 48fcb2f64)', () => {
         expect(toCompoundTechLevel(identity)).toBe(compound);
         expect(toSimpleRulesOrdinal(compound)).toBe(simple);
         expect(toSimpleRulesLevel(compound)).toBe(expectedRules);
-        expect(toChassisTechBase(compound)).toBe(chassisTechBase);
+        expect(isClanTechLevel(compound)).toBe(
+          chassisTechBase === TechBase.CLAN,
+        );
       },
     );
 
@@ -589,11 +590,10 @@ describe('unitTechnology core decoders (MegaMek 48fcb2f64)', () => {
 
       for (const compound of ALL_COMPOUND_TECH_LEVELS) {
         expect(isCompoundTechLevel(compound)).toBe(true);
-        const chassisTechBase = toChassisTechBase(compound);
+        const chassisTechBase = isClanTechLevel(compound)
+          ? TechBase.CLAN
+          : TechBase.INNER_SPHERE;
         const rulesLevel = toSimpleRulesLevel(compound);
-        expect(chassisTechBase).toBe(
-          isClanTechLevel(compound) ? TechBase.CLAN : TechBase.INNER_SPHERE,
-        );
         expect(toCompoundTechLevel({ chassisTechBase, rulesLevel })).toBe(
           compound,
         );
@@ -632,9 +632,6 @@ describe('unitTechnology core decoders (MegaMek 48fcb2f64)', () => {
           toSimpleRulesOrdinal(invalid as CompoundTechLevel),
         ).toThrow(UnitTechnologyDecodeError);
         expect(() => toSimpleRulesLevel(invalid as CompoundTechLevel)).toThrow(
-          UnitTechnologyDecodeError,
-        );
-        expect(() => toChassisTechBase(invalid as CompoundTechLevel)).toThrow(
           UnitTechnologyDecodeError,
         );
       },

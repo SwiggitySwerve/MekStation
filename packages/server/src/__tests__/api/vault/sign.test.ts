@@ -9,7 +9,7 @@ import type { NextApiRequest, NextApiResponse } from 'next';
 
 import { createMocks } from 'node-mocks-http';
 
-import { resetApiRateLimitersForTests } from '@/lib/api/security';
+import { _resetRateLimitBucketsForTests } from '@/lib/api/security';
 import handler from '@/pages/api/vault/sign';
 
 import { parseApiResponse, parseErrorResponse } from '../apiTestHelpers';
@@ -82,7 +82,7 @@ describe('/api/vault/sign', () => {
 
   beforeEach(() => {
     jest.clearAllMocks();
-    resetApiRateLimitersForTests();
+    _resetRateLimitBucketsForTests();
     previousE2EMode = process.env.NEXT_PUBLIC_E2E_MODE;
     process.env.NEXT_PUBLIC_E2E_MODE = 'false';
     mockGetPublicIdentity.mockReturnValue(mockPublicIdentity);
@@ -91,7 +91,7 @@ describe('/api/vault/sign', () => {
 
   afterEach(() => {
     jest.restoreAllMocks();
-    resetApiRateLimitersForTests();
+    _resetRateLimitBucketsForTests();
     if (previousE2EMode === undefined) {
       delete process.env.NEXT_PUBLIC_E2E_MODE;
     } else {
@@ -218,6 +218,11 @@ describe('/api/vault/sign', () => {
       expect(data.bundle.metadata.description).toBe('Test bundle');
       expect(data.bundle.metadata.tags).toEqual(['test']);
       expect(data.bundle.signature).toBe('mock-signature-base64');
+      // The importer verifies exactly this string.
+      expect(mockSignMessage).toHaveBeenCalledWith(
+        JSON.stringify(data.bundle.metadata) + data.bundle.payload,
+        mockUnlockedIdentity,
+      );
       expect(data.suggestedFilename).toBeDefined();
       expect(data.suggestedFilename).toContain('.mekbundle');
     });

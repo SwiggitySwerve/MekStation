@@ -24,7 +24,10 @@ import type {
 import type { IMovementCapability } from '@/types/gameplay/HexGridInterfaces';
 
 import { UnitType } from '@/types/unit/BattleMechInterfaces';
-import { assertPlatoonCanFight } from '@/types/unit/CombatUnitFamily';
+import {
+  assertPlatoonCanFight,
+  assertSurvivesVacuum,
+} from '@/types/unit/CombatUnitFamily';
 import { isAerospaceUnitType } from '@/utils/construction/aerospace/aerospaceBVUnitAdapter';
 import { getWeaponBV } from '@/utils/construction/battleValueWeapons';
 import { projectAdaptedUnits } from '@/utils/gameplay/adaptedUnitProjection';
@@ -104,6 +107,7 @@ export function gameUnitsWithAdaptedCombatSeeds(
   playerUnits: readonly IAdaptedUnit[],
   opponentUnits: readonly IAdaptedUnit[],
   temperature?: string,
+  atmosphere?: string,
 ): readonly IGameUnit[] {
   const adaptedByUnit = new Map(
     [...playerUnits, ...opponentUnits].map((unit) => [unit.id, unit]),
@@ -113,7 +117,12 @@ export function gameUnitsWithAdaptedCombatSeeds(
     const adapted = adaptedByUnit.get(unit.id);
     if (!adapted) return unit;
 
-    if (adapted.infantryInit) assertPlatoonCanFight(unit.name, temperature);
+    assertSurvivesVacuum(unit.name, adapted.vacuumDoom, atmosphere);
+    if (adapted.infantryInit) {
+      const { temperatureProtection } =
+        unit.infantryInit ?? adapted.infantryInit;
+      assertPlatoonCanFight(unit.name, temperature, temperatureProtection);
+    }
     const patch = adaptedCombatSeedPatch(unit, adapted);
     return patch ? { ...unit, ...patch } : unit;
   });
@@ -130,10 +139,10 @@ function adaptedCombatSeedPatch(
       ...adapted,
       weaponLocationById: weaponLocationByIdFromWeapons(adapted.weapons),
       apolloWeaponIds: apolloWeaponIdsFromWeapons(adapted.weapons),
-      weaponFirepowerById: weaponFirepowerFromWeapons(
-        adapted.weapons,
-        adapted.ammo,
-      ),
+      // An aircraft's adapter records its own, with each gun's name and arc.
+      weaponFirepowerById:
+        adapted.weaponFirepowerById ??
+        weaponFirepowerFromWeapons(adapted.weapons, adapted.ammo),
       smallUnitWeaponsById: smallUnitWeaponsFromWeapons(adapted.weapons),
     },
     unit,
@@ -159,12 +168,19 @@ function adaptedCombatSeedPatch(
     patch.unitType = unit.unitType ?? (adapted.unitType as UnitType);
     patch.aerospaceInit = unit.aerospaceInit ?? adapted.aerospaceInit;
   }
+  if (adapted.protoMechInit) {
+    patch.unitType = unit.unitType ?? UnitType.PROTOMECH;
+    patch.protoMechInit = unit.protoMechInit ?? adapted.protoMechInit;
+  }
   if (adapted.infantryInit || adapted.battleArmorInit) {
     patch.unitType = unit.unitType ?? (adapted.unitType as UnitType);
     if (adapted.infantryInit)
       patch.infantryInit = unit.infantryInit ?? adapted.infantryInit;
     if (adapted.battleArmorInit)
       patch.battleArmorInit = unit.battleArmorInit ?? adapted.battleArmorInit;
+    // One that may land starts in the air, and says so from the opening.
+    if (adapted.landedMP !== undefined)
+      patch.infantryAltitude = unit.infantryAltitude ?? 1;
     // What the troopers are built with joins what their pilot brought.
     const built = adapted.abilities?.filter(
       (id) => !unit.abilities?.includes(id),
@@ -181,7 +197,7 @@ function adaptedCombatSeedPatch(
     }));
   }
   appendVehicleCriticalAvailabilitySeed(patch, unit, adapted);
-  appendRecordedCustomCombatSnapshot(patch, unit, adapted);
+  Object.assign(patch, recordedCustomCombatSnapshotPatch(unit, adapted));
 
   return Object.keys(patch).length > 0 ? patch : null;
 }
@@ -204,18 +220,6 @@ function isMekUnitTypeValue(
     unitType === UnitType.OMNIMECH ||
     unitType === UnitType.INDUSTRIALMECH
   );
-}
-
-function appendRecordedCustomCombatSnapshot(
-  patch: MutableGameUnitPatch,
-  unit: IGameUnit,
-  adapted: IAdaptedUnit,
-): void {
-  const recorded = recordedCustomCombatSnapshotPatch(unit, adapted);
-  if (recorded === null) {
-    return;
-  }
-  patch.customUnitDefinition = recorded.customUnitDefinition;
 }
 
 function appendAdaptedArmorSeeds(
@@ -410,6 +414,7 @@ export function buildInteractiveSessionGameConfig(
   seed?: number,
   environmentalConditions?: IGameConfig['environmentalConditions'],
   houseRules?: IGameConfig['houseRules'],
+  hidden?: Pick<IGameConfig, 'fogOfWar' | 'fogDetail' | 'deployRow'>,
 ): IGameConfig {
   return {
     mapRadius,
@@ -417,6 +422,7 @@ export function buildInteractiveSessionGameConfig(
     victoryConditions: [...victoryConditions],
     optionalRules: [...optionalRules],
     ...(houseRules === undefined ? {} : { houseRules }),
+    ...hidden,
     ...(environmentalConditions !== undefined
       ? { environmentalConditions: { ...environmentalConditions } }
       : {}),

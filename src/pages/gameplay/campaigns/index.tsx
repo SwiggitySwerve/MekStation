@@ -13,7 +13,6 @@ import type {
 import type { ICampaignSummary } from '@/types/campaign/SerializedCampaign';
 
 import { CampaignFact } from '@/components/campaign/CampaignRow';
-import { factionName } from '@/components/campaign/factionName';
 import { plural } from '@/components/gameplay/soloDesk/roster/soloRosterModel';
 import {
   Badge,
@@ -26,6 +25,7 @@ import {
 } from '@/components/ui';
 import { AppIcon } from '@/components/ui/AppIcon';
 import { formatCampaignDate } from '@/lib/campaign/campaignCalendar';
+import { factionName } from '@/lib/campaign/factionName';
 import { readCampaignListOmissionsFromResponse } from '@/lib/campaign/persistence';
 import { soloOperationsPath } from '@/lib/campaign/soloRoutes';
 import { CampaignCoopEntryPanel } from '@/pages-modules/gameplay/campaigns/CampaignCoopEntryPanel';
@@ -34,6 +34,7 @@ import { useCampaignRosterStore } from '@/stores/campaign/useCampaignRosterStore
 import { useCampaignStore } from '@/stores/campaign/useCampaignStore';
 import { ICampaign } from '@/types/campaign/Campaign';
 import { formatCBills } from '@/types/campaign/Money';
+import { requestOk } from '@/utils/loadJson';
 
 interface CampaignListEntry {
   readonly solo?: ICampaignSummary['solo'];
@@ -253,10 +254,10 @@ export default function CampaignsListPage(): React.ReactElement {
     let cancelled = false;
     async function loadCampaignSummaries(): Promise<void> {
       try {
-        const response = await fetch('/api/campaigns');
-        if (!response.ok) {
-          throw new Error(`server responded ${response.status}`);
-        }
+        const response = await requestOk(
+          'The campaigns could not be loaded',
+          '/api/campaigns',
+        );
         const summaries = (await response.json()) as ICampaignSummary[];
         const omitted = readCampaignListOmissionsFromResponse(response);
         if (!cancelled) {
@@ -278,6 +279,8 @@ export default function CampaignsListPage(): React.ReactElement {
       cancelled = true;
     };
   }, [isClient, listRetryToken]);
+
+  const loadListAgain = () => setListRetryToken((token) => token + 1);
 
   const handleCreateCampaign = useCallback(() => {
     router.push('/gameplay/campaigns/create');
@@ -316,7 +319,9 @@ export default function CampaignsListPage(): React.ReactElement {
     !campaignListError;
   const newCampaign = (
     <Button
-      variant="primary"
+      variant={
+        campaignListError && campaigns.length === 0 ? 'secondary' : 'primary'
+      }
       onClick={handleCreateCampaign}
       data-testid="create-campaign-btn"
       leftIcon={<AppIcon name="add" size="inline" />}
@@ -336,8 +341,12 @@ export default function CampaignsListPage(): React.ReactElement {
       <div className="grid items-start gap-6 lg:grid-cols-[minmax(0,1fr)_22rem]">
         <div className="min-w-0">
           {campaignListError && campaigns.length > 0 && (
-            <Notice tone="warning" className="mb-4">
-              Stored campaign list could not refresh: {campaignListError}
+            <Notice
+              tone="warning"
+              className="mb-4"
+              action={<Button onClick={loadListAgain}>Try Again</Button>}
+            >
+              {campaignListError}
             </Notice>
           )}
 
@@ -350,13 +359,13 @@ export default function CampaignsListPage(): React.ReactElement {
             <Notice
               title="Campaign List Unavailable"
               action={
-                <Button onClick={() => setListRetryToken((token) => token + 1)}>
-                  Retry
+                <Button variant="primary" onClick={loadListAgain}>
+                  Try Again
                 </Button>
               }
               data-testid="campaigns-list-error"
             >
-              The server campaign list could not be loaded: {campaignListError}
+              {campaignListError}
             </Notice>
           ) : isEmpty ? (
             <EmptyState
@@ -388,7 +397,7 @@ export default function CampaignsListPage(): React.ReactElement {
                         await useCampaignPersistenceStore
                           .getState()
                           .adoptLegacyCampaign();
-                        setListRetryToken((token) => token + 1);
+                        loadListAgain();
                       })();
                     }}
                   />

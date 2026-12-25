@@ -1,7 +1,5 @@
 import type {
   ICommandCommitResult,
-  ICommandPreview,
-  ICommandReason,
   ICommandStateSummary,
   ICommandSubjectRef,
 } from '@/types/command-screen';
@@ -15,8 +13,7 @@ import {
 import {
   COMMAND_DIAGNOSTIC_SERVICE,
   logCommandCommitResult,
-  logCommandPreviewCreated,
-  logCommandPreviewRejected,
+  logCommandDiagnostic,
   logCommandReloadValidated,
   logInvalidCommandAction,
   logMalformedCommandPayload,
@@ -34,47 +31,6 @@ const stateSummary = (label: string): ICommandStateSummary => ({
   fields: {
     heat: 8,
   },
-});
-
-const reason = (
-  code: string,
-  kind: ICommandReason['kind'],
-): ICommandReason => ({
-  code,
-  kind,
-  severity: 'error',
-  message: code,
-  affectedRefs: [subject],
-});
-
-const makePreview = (
-  overrides: Partial<ICommandPreview> = {},
-): ICommandPreview => ({
-  previewId: 'preview-move-1',
-  commandId: 'combat.move.walk',
-  domain: 'combat',
-  authority: 'player',
-  subjectRefs: [subject],
-  status: 'ready',
-  isLegal: true,
-  reasons: [],
-  before: stateSummary('Atlas before move'),
-  after: stateSummary('Atlas after move'),
-  costs: [
-    {
-      category: 'movement',
-      label: 'MP',
-      amount: 3,
-      unit: 'MP',
-    },
-  ],
-  warnings: [],
-  redaction: {
-    visibility: 'public',
-    publicSummary: 'Atlas walks.',
-  },
-  createdAt: '2026-06-30T00:00:00.000Z',
-  ...overrides,
 });
 
 const makeCommitResult = (
@@ -106,14 +62,26 @@ describe('command diagnostics', () => {
   });
 
   it('logs preview creation and blocked preview rejection with shared metadata', () => {
-    logCommandPreviewCreated(makePreview());
-    logCommandPreviewRejected(
-      makePreview({
-        status: 'blocked',
-        isLegal: false,
-        reasons: [reason('destination-occupied', 'blocked')],
-      }),
-    );
+    const preview = {
+      commandId: 'combat.move.walk',
+      previewId: 'preview-move-1',
+      domain: 'combat',
+      authority: 'player',
+      subjectRefs: [subject],
+    } as const;
+    logCommandDiagnostic({
+      ...preview,
+      event: 'command_preview_created',
+      status: 'ready',
+      userVisibleStateChanged: false,
+    });
+    logCommandDiagnostic({
+      ...preview,
+      event: 'command_preview_rejected',
+      status: 'blocked',
+      reasonCodes: ['destination-occupied'],
+      userVisibleStateChanged: false,
+    });
 
     expect(getCapturedDiagnostics()).toEqual(
       expect.arrayContaining([
@@ -132,7 +100,6 @@ describe('command diagnostics', () => {
             subjectRefIds: ['unit-atlas-1'],
             reasonCodes: [],
             userVisibleStateChanged: false,
-            costCount: 1,
           }),
         }),
         expect.objectContaining({

@@ -1,7 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
 
-import type { IQuickGameUnitRequest } from '@/types/quickgame';
-
 import { AppearanceSelect } from '@/components/gameplay/miniatureAssets/AppearanceSelect';
 import { SmallUnitLine } from '@/components/gameplay/smallUnitLine';
 import {
@@ -107,10 +105,6 @@ export function UnitSelectionStep(): React.ReactElement {
         setPending(undefined);
       }
     }
-  };
-
-  const handleAddUnit = (unit: IQuickGameUnitRequest) => {
-    addUnit(unit);
   };
 
   const playerUnits = game?.playerForce.units ?? [];
@@ -234,7 +228,7 @@ export function UnitSelectionStep(): React.ReactElement {
             {DEMO_UNITS.map((unit) => (
               <button
                 key={unit.sourceUnitId}
-                onClick={() => handleAddUnit(unit)}
+                onClick={() => addUnit(unit)}
                 className="hover:bg-surface-raised border-border-theme bg-surface-base flex items-center justify-between rounded-lg border p-3 text-left transition-colors hover:border-cyan-500/50"
               >
                 <div>
@@ -275,7 +269,7 @@ export function UnitSelectionStep(): React.ReactElement {
                             <p className="text-text-theme-muted mt-1 text-xs">
                               <SmallUnitLine
                                 reference={unit.reference}
-                                fallback=""
+                                fallback={unit.line ?? ''}
                               />
                             </p>
                           </div>
@@ -297,8 +291,8 @@ export function UnitSelectionStep(): React.ReactElement {
 
       <Card className="mb-6 p-4">
         <p className="text-text-theme-muted mb-3 text-sm">
-          Saved BattleMechs, vehicles, aircraft, infantry and battle armor from
-          your library that can fight.
+          Saved BattleMechs, vehicles, aircraft, infantry, battle armor and
+          ProtoMechs from your library that can fight.
         </p>
         <SavedDesignPicker
           loadSavedDesignIndex={listQuickGameSavedDesigns}

@@ -3,11 +3,14 @@ import type { IRandomEvent } from '@/types/campaign/events/randomEventTypes';
 
 import { processGrayMonday } from '@/lib/campaign/events/grayMonday';
 import { processLifeEvents } from '@/lib/campaign/events/lifeEvents';
+import { theatreBeds } from '@/lib/campaign/facilities/theatres';
 import {
   homecoming,
   processCaptiveDay,
 } from '@/lib/campaign/prisoners/captives';
+import { treatPrisoners } from '@/lib/campaign/prisoners/patients';
 import { processPrisonerDay } from '@/lib/campaign/prisoners/prisonerDay';
+import { buildPilotLookup } from '@/lib/campaign/utils/pilotLookup';
 import { recordTransaction } from '@/lib/finances/FinanceService';
 import { TransactionType } from '@/types/campaign/enums/TransactionType';
 import { Money } from '@/types/campaign/Money';
@@ -144,7 +147,18 @@ export function createRandomEventsProcessor(
     process(before: ICampaign, date: Date): IDayProcessorResult {
       // Prisoners have their own option and stream (processPrisonerDay).
       const roster = stores.roster.getState();
-      const prisoners = processPrisonerDay(before, date, roster);
+      // A doctor's work comes first, so the day counts the wounds it leaves.
+      const care = before.prisoners?.length
+        ? treatPrisoners(
+            before,
+            date,
+            roster.pilots,
+            buildPilotLookup(stores.vault.getState().pilots),
+            theatreBeds(before, roster),
+          )
+        : { campaign: before, patches: new Map<string, never>() };
+      if (care.patches.size) roster.applyPilotPatches(care.patches);
+      const prisoners = processPrisonerDay(care.campaign, date, roster);
       const captives = processCaptiveDay(
         prisoners.campaign,
         date,

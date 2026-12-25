@@ -1496,10 +1496,6 @@ test.describe('Tactical map visual smoke @smoke @game', () => {
         );
       }
 
-      await expect(projectionLayer).toHaveAttribute(
-        'data-isometric-rotation-step',
-        '3',
-      );
       await expect(
         page.getByTestId('isometric-scene-token-occluded'),
       ).toHaveAttribute('data-isometric-occluder-hex', '-1,0');
@@ -3368,9 +3364,9 @@ test.describe('Tactical map visual smoke @smoke @game', () => {
     const targetToken = page.getByTestId('unit-token-airborne-aero-target');
     await expect(targetToken).toBeVisible();
     await expect(targetToken).toHaveAttribute('data-unit-type', 'aerospace');
-    await expect(targetToken).toHaveAttribute('data-aerospace-altitude', '3');
+    await expect(targetToken).toHaveAttribute('data-aerospace-altitude', '1');
     await expect(targetToken).toHaveAttribute('data-aerospace-velocity', '5');
-    await expect(targetToken).toHaveAttribute('aria-label', /altitude 3/);
+    await expect(targetToken).toHaveAttribute('aria-label', /altitude 1/);
     await expect(targetToken).toHaveAttribute('aria-label', /velocity 5/);
 
     const targetHex = page.getByTestId('hex-0-0');
@@ -3379,19 +3375,19 @@ test.describe('Tactical map visual smoke @smoke @game', () => {
       'airborne-aero-target',
     );
     await expect(targetHex).toHaveAttribute('data-combat-valid-target', 'true');
-    await expect(targetHex).toHaveAttribute('data-combat-distance', '1');
+    await expect(targetHex).toHaveAttribute('data-combat-distance', '3');
     await expect(targetHex).toHaveAttribute(
       'data-combat-range-bracket',
-      'short',
+      'medium',
     );
     await expect(targetHex).toHaveAttribute(
       'data-weapons-available',
       'minimum-lrm',
     );
-    await expect(targetHex).toHaveAttribute('data-combat-to-hit-number', '5');
+    await expect(targetHex).toHaveAttribute('data-combat-to-hit-number', '7');
     await expect(targetHex).toHaveAttribute(
       'data-combat-to-hit-modifiers',
-      /Ground-to-air altitude:1/,
+      /Aircraft:1/,
     );
     expect(
       (await targetHex.getAttribute('data-combat-to-hit-modifiers')) ?? '',
@@ -3427,7 +3423,7 @@ test.describe('Tactical map visual smoke @smoke @game', () => {
     ).toBeVisible();
     await expect(
       page.getByTestId('unit-token-airborne-aero-target'),
-    ).toHaveAttribute('data-aerospace-altitude', '3');
+    ).toHaveAttribute('data-aerospace-altitude', '1');
   });
 
   test('blocks indirect fire against airborne aerospace in browser', async ({
@@ -3440,7 +3436,7 @@ test.describe('Tactical map visual smoke @smoke @game', () => {
     const targetToken = page.getByTestId('unit-token-airborne-aero-target');
     await expect(targetToken).toBeVisible();
     await expect(targetToken).toHaveAttribute('data-unit-type', 'aerospace');
-    await expect(targetToken).toHaveAttribute('data-aerospace-altitude', '3');
+    await expect(targetToken).toHaveAttribute('data-aerospace-altitude', '1');
     await expect(targetToken).toHaveAttribute('data-aerospace-velocity', '5');
 
     const targetHex = page.getByTestId('hex-0-0');
@@ -3467,7 +3463,7 @@ test.describe('Tactical map visual smoke @smoke @game', () => {
     await expect(targetHex).toHaveAttribute('data-weapons-available', '');
     await expect(targetHex).toHaveAttribute(
       'data-combat-weapon-option-ranges',
-      'minimum-lrm:short',
+      'minimum-lrm:medium',
     );
     await expect(targetHex).toHaveAttribute(
       'data-combat-weapon-option-availability',

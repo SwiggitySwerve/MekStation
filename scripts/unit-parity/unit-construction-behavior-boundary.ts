@@ -19,11 +19,11 @@ import type {
   IRulePin,
   IValidationOutcome,
 } from './unit-construction-behavior-core';
-import type {
-  CELL_DESIGN_SPECS,
-  SubtypeDesignSpec,
-} from './unit-construction-behavior-designs';
 
+import {
+  defaultCheckCatalog,
+  evaluateProductionDesign,
+} from './unit-construction-behavior';
 import {
   aggregateCellObservations,
   checkCatalogForCell,
@@ -31,6 +31,10 @@ import {
   emptyCellResult,
   withVariantPayload,
 } from './unit-construction-behavior-core';
+import {
+  CELL_DESIGN_SPECS,
+  type SubtypeDesignSpec,
+} from './unit-construction-behavior-designs';
 
 export type BoundaryProbeVariant =
   | 'baseline'
@@ -95,17 +99,12 @@ export interface IBoundaryProbeConfig<
   readonly consumerCellIds: readonly DesignCellId[];
   readonly nonConsumerReasons: Partial<Readonly<Record<DesignCellId, string>>>;
   readonly rulePins: Readonly<Record<string, IRulePin>>;
-  readonly cellSpecs: typeof CELL_DESIGN_SPECS;
   readonly builders: Readonly<Record<string, ISubtypeBoundarySpecBuilder>>;
   readonly probeName: string;
   readonly errorLabel: string;
   readonly nonMatchStatus: TNonMatchStatus;
   readonly nonMatchLabel: string;
   readonly isSpecificError: (message: string) => boolean;
-  readonly defaultCheckCatalog: CatalogCheckFn;
-  readonly evaluateProductionDesign: (
-    req: IEvaluationRequest,
-  ) => IValidationOutcome;
   readonly toObservation: (
     base: IBoundaryObservationFields<TNonMatchStatus>,
     matchedErrors: readonly string[],
@@ -222,17 +221,17 @@ export function probeBoundaryCell<
     family,
     verifierClass,
     javaPin,
-    options.checkCatalog ?? config.defaultCheckCatalog,
+    options.checkCatalog ?? defaultCheckCatalog,
   );
   if (catalogFailure) return catalogFailure;
 
   const evaluate =
     options.evaluate ??
     ((req: IBoundaryEvaluationRequest) =>
-      config.evaluateProductionDesign(req.request));
+      evaluateProductionDesign(req.request));
   const designs = buildSubtypeBoundaryProbeDesigns(
     cellId as DesignCellId,
-    config.cellSpecs,
+    CELL_DESIGN_SPECS,
     config.builders,
     config.probeName,
   );

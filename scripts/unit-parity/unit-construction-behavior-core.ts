@@ -312,18 +312,6 @@ export function toBehaviorLocalSetting(
   };
 }
 
-export function probeCellsById<TCellId extends string, TResult>(
-  cellIds: readonly TCellId[],
-  probe: (family: string, verifierClass: string) => TResult,
-): Record<TCellId, TResult> {
-  const results = {} as Record<TCellId, TResult>;
-  for (const cellId of cellIds) {
-    const [family, verifierClass] = cellId.split('/');
-    results[cellId] = probe(family, verifierClass);
-  }
-  return results;
-}
-
 export function withVariantPayload(
   spec: SubtypeDesignSpec,
   slot: 'baseline' | 'underweight' | 'invalid',

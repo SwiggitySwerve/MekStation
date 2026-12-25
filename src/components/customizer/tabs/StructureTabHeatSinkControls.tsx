@@ -3,6 +3,7 @@ import React from 'react';
 import { Select } from '@/components/ui/Input';
 import { Stepper } from '@/components/ui/Stepper';
 import { formatTons } from '@/utils/formatting';
+import { plural } from '@/utils/formatting/plural';
 
 import type { StructureTabCalculations } from './StructureTabViewTypes';
 
@@ -68,9 +69,9 @@ export function HeatSinkSection({
         data-testid="structure-heat-sink-weight-help"
       >
         <p className="m-0">
-          {heatSinkCount} heat sinks {'\u00b7'} {calculations.integralHeatSinks}{' '}
-          fit inside the engine, {calculations.externalHeatSinks} mounted
-          outside
+          {plural(heatSinkCount, 'heat sink')} {'\u00b7'}{' '}
+          {calculations.integralHeatSinks} fit inside the engine,{' '}
+          {calculations.externalHeatSinks} mounted outside
         </p>
         {/* The extras clause only when some heat sinks carry weight, so a
             blank unit never reads "0 add 0.0 t". */}
@@ -241,7 +242,10 @@ function BaseChassisHeatSinkControl({
               baseChassisHeatSinks >= heatSinkCount
             }
             onChange={onChange}
-            onInput={(raw) => onChange(parseInt(raw, 10) || 10)}
+            onInput={(raw) => {
+              const parsed = parseInt(raw, 10);
+              if (parsed >= 1) onChange(parsed);
+            }}
           />
         </div>
         <span className={STRUCTURE_META_END}>

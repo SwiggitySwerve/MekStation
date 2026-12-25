@@ -23,11 +23,13 @@ import {
   type CampaignArtifactUseConsult,
   type InvalidatedCampaignArtifactRefusal,
 } from '@/lib/interventions/GmCampaignArtifactUseGuard';
+import { lostBattleIds } from '@/types/campaign/BattleCorrection';
 import { contractBattleIds } from '@/types/campaign/Mission';
 import { logger } from '@/utils/logger';
 
 import type { OwnedForceMaterializationResult } from './campaignOwnedForceMaterialization';
 
+import { missionBattleTerms } from './battleOpponents';
 import { ownedPlayerForceUnits } from './campaignOwnedForceMaterialization';
 import {
   encounterExists,
@@ -37,11 +39,7 @@ import {
   type FetchImpl,
   validateExistingEncounter,
 } from './materializeCampaignMissionEncounter.api';
-import {
-  rosterUnitsToForceUnits,
-  opponentCount,
-  selectOpponentUnits,
-} from './materializeCampaignMissionEncounter.forceUnits';
+import { rosterUnitsToForceUnits } from './materializeCampaignMissionEncounter.forceUnits';
 import {
   CampaignOwnedForceStaleError,
   assertOwnedForcesCurrent,
@@ -55,9 +53,9 @@ import {
 
 type CampaignMissionSource = Pick<
   ICampaign,
-  'id' | 'name' | 'missions' | 'refitOrders'
+  'id' | 'name' | 'currentDate' | 'missions' | 'refitOrders'
 > &
-  Partial<Pick<ICampaign, 'options'>>;
+  Partial<Pick<ICampaign, 'options' | 'battleCorrections'>>;
 
 export interface MaterializeCampaignMissionEncounterInput {
   readonly campaign: CampaignMissionSource;
@@ -223,7 +221,7 @@ export async function materializeCampaignMissionEncounter({
     logLaunchRosterPreflightDiagnostics(campaign, missionId, rosterUnits);
     assertLaunchRoster(rosterUnits);
     const mission = campaign.missions.get(missionId);
-    const fought = contractBattleIds(mission);
+    const fought = [...contractBattleIds(mission), ...lostBattleIds(campaign)];
     // Both tactical slots field onto ONE player side (co-op D1); slot
     // attribution stays on `ownedForces.slots` for seat validation.
     const playerUnits =
@@ -313,27 +311,22 @@ export async function materializeCampaignMissionEncounter({
       // REST flow must create forces before the encounter id exists. Campaign
       // plus mission is stable before force creation, and true repeat launches
       // short-circuit through the existing-scenario reuse branch above.
-      ...(battle
-        ? await opponentsFor({
-            battle,
-            playerForceId,
-            playerUnits: playerUnits.length,
-            seed: campaign.id,
-            fetchImpl,
-          })
-        : {
-            units: selectOpponentUnits({
-              // Sized off the units actually fielded, not the caller roster -
-              // two slots' union is what the OpFor has to answer.
-              count: opponentCount(playerUnits),
-              // A contract's later battles meet other units.
-              seed: [
-                campaign.id,
-                missionId,
-                ...(fought.length ? [fought.length] : []),
-              ].join(':'),
-            }),
-          }),
+      ...(await opponentsFor({
+        battle:
+          battle ??
+          missionBattleTerms(missionId, mission, campaign.currentDate),
+        playerForceId,
+        playerUnits: playerUnits.length,
+        // A contract's later engagements meet other units.
+        seed: battle
+          ? campaign.id
+          : [
+              campaign.id,
+              missionId,
+              ...(fought.length ? [fought.length] : []),
+            ].join(':'),
+        fetchImpl,
+      })),
       fetchImpl,
     });
     const encounterId = await createConfiguredEncounter({

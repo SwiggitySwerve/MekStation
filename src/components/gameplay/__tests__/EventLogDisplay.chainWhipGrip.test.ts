@@ -87,6 +87,39 @@ describe('chain whip grip in the logs', () => {
   });
 });
 
+it('says that the holder lets go by moving, once', () => {
+  const move = (id: number, unitId: string, mpUsed: number) =>
+    event(id, GameEventType.MovementDeclared, {
+      unitId,
+      from: { q: 0, r: 0 },
+      to: { q: 0, r: 0 },
+      facing: 0,
+      movementType: 'walk',
+      mpUsed,
+      heatGenerated: 1,
+    });
+  const rows = replayLog(
+    [
+      opening,
+      grip(true),
+      move(2, 'p1', 0),
+      move(3, 'o1', 1),
+      move(4, 'p1', 1),
+      move(5, 'p1', 1),
+    ],
+    {},
+  )
+    .flatMap((turn) => turn.rows)
+    .slice(-4);
+  expect(rows.map(({ text }) => text.includes('chain whip lets go'))).toEqual([
+    false,
+    false,
+    true,
+    false,
+  ]);
+  expect(rows[2].target?.name).toBe('Atlas');
+});
+
 it('does not show a weapon held back by the grip as destroyed', () => {
   const unit = {
     grappledUnitId: 'o1',

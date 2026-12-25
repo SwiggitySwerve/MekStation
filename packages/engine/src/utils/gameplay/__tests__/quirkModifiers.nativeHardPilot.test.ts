@@ -137,10 +137,17 @@ describe('explicit native Hard Pilot game effect', () => {
     }
   });
 
-  it.each([createDamagePSR, createRubblePSR, createStandingUpPSR])(
+  // The roll after 20 damage has 1 of its own.
+  it.each([
+    [createDamagePSR, 1],
+    [createRubblePSR, 0],
+    [createStandingUpPSR, 0],
+  ] as const)(
     'applies the native exception across supported PSR reasons: %p',
-    (make) => {
-      expect(resolve(['hard_pilot'], {}, make('unit')).targetNumber).toBe(6);
+    (make, own) => {
+      expect(resolve(['hard_pilot'], {}, make('unit')).targetNumber).toBe(
+        6 + own,
+      );
       expect(
         resolve(
           ['hard_pilot'],
@@ -150,14 +157,14 @@ describe('explicit native Hard Pilot game effect', () => {
           },
           make('unit'),
         ).targetNumber,
-      ).toBe(5);
+      ).toBe(5 + own);
     },
   );
 
   it('recognizes native/saved membership symmetrically without near matches', () => {
     expect(hasQuirk(['hard_pilot'], 'hard_to_pilot')).toBe(true);
     expect(hasQuirk(['hard_to_pilot'], 'hard_pilot')).toBe(true);
-    expect(resolve(['hard_pilot_extra']).targetNumber).toBe(5);
+    expect(resolve(['hard_pilot_extra']).targetNumber).toBe(6);
     expect(hasQuirk(['unknown_quirk'], 'unknown_quirk')).toBe(true);
   });
 
@@ -192,7 +199,6 @@ describe('explicit native Hard Pilot game effect', () => {
       expect(replay.currentState.units.unit.hasDNICockpitMod).toBe(
         options.hasDNICockpitMod,
       );
-      let rolls = 0;
       const next = resolvePendingPSRs(
         {
           ...replay,
@@ -209,7 +215,7 @@ describe('explicit native Hard Pilot game effect', () => {
           },
         },
         () => ({
-          dice: [rolls++ === 0 ? 2 : 3, 1],
+          dice: [3, 1],
           total: 2,
           isSnakeEyes: false,
           isBoxcars: false,
@@ -219,9 +225,9 @@ describe('explicit native Hard Pilot game effect', () => {
         next.events.find((event) => event.type === GameEventType.PSRResolved)
           ?.payload,
       ).toMatchObject({
-        targetNumber: 5 + hardPenalty,
-        modifiers: hardPenalty,
-        roll: 5,
+        targetNumber: 6 + hardPenalty,
+        modifiers: 1 + hardPenalty,
+        roll: 6,
         passed: hardPenalty === 0,
       });
       expect(next.currentState.units.unit.prone).toBe(hardPenalty === 1);

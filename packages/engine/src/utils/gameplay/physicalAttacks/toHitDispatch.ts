@@ -5,6 +5,7 @@ import type {
 } from './types';
 
 import { calculateClubToHit, calculateFindClubToHit } from './clubs';
+import { calculateFrenzyToHit } from './frenzy';
 import { calculateGasAttackToHit } from './gasAttack';
 import { calculateLegAttackToHit } from './legAttack';
 import {
@@ -50,6 +51,7 @@ const PHYSICAL_TO_HIT_RESOLVERS = {
   'toxin-gas': calculateGasAttackToHit,
   'pheromone-gas': calculateGasAttackToHit,
   swarm: calculateSwarmAttackToHit,
+  frenzy: calculateFrenzyToHit,
   'stop-swarm': calculateStopSwarmToHit,
   'find-club': calculateFindClubToHit,
   club: calculateClubToHit,

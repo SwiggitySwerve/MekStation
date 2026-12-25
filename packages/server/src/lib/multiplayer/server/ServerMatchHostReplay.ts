@@ -20,6 +20,7 @@ import {
   openingHidesMinefields,
   playerMinefieldEvents,
 } from '@/lib/battle-session/hiddenMinefields';
+import { isSecretOrder } from '@/lib/battle-session/sealedChoices';
 import {
   AuthorizedViewerError,
   AuthorizedViewerResolver,
@@ -27,12 +28,6 @@ import {
   type IAuthorizedViewer,
 } from '@/lib/multiplayer/server/authorization/AuthorizedViewer';
 import { MatchSeatMembershipSource } from '@/lib/multiplayer/server/authorization/MatchSeatMembershipSource';
-import {
-  filterEventForPlayer,
-  filterEventForSpectator,
-  FogOfWarVisibilityCache,
-} from '@/lib/multiplayer/server/fogOfWar';
-import { isSpectatorPlayer } from '@/lib/multiplayer/server/lobby/spectatorSeats';
 import {
   createMatchWireSealedChoiceAudienceContext,
   isMatchWireSealedDeclaration,
@@ -56,14 +51,21 @@ import {
   REPLAY_FIDELITY_RELOAD_REASON,
 } from '@/types/gameplay/ReplayFidelityVersion';
 import { nowIso } from '@/types/multiplayer/Protocol';
-import { applyEvent, createInitialGameState } from '@/utils/gameplay/gameState';
 import { buildVisibilityState } from '@/utils/gameplay/visibility';
 
 import {
-  matchLacksRevealProjection,
+  fogAccess,
+  fullRecordConfig,
+  leadsMatch,
+  type FogFrames,
+} from './fogFrames';
+import {
+  peerChannelRefusal,
   refuseFogSocket,
   FOG_REFUSAL,
+  socketRefusal,
 } from './fogMatchAdmission';
+import { ownPicks, picksUnitsInLobby } from './lobby/sealedPicks';
 import { lobbyUpdate } from './lobbyUpdate';
 
 /** Reads the peers a match was logged with. */
@@ -86,6 +88,7 @@ export interface IServerMatchHostReplayContext {
   readonly isConnected: (playerId: string) => boolean;
   readonly viewerResolver: AuthorizedViewerResolver;
   readonly deliveryCursors: ViewerDeliveryCursors;
+  readonly fogFrames: FogFrames;
   /** Only on a participant's cursor resume, scoped to this specific join. */
   readonly heldAuthorities?: ReadonlySet<number>;
   /** Scoped to the authorized join. Never included in the recorded events. */
@@ -121,7 +124,9 @@ export async function sendReplay(
     }
     viewer = resolution.viewer;
   }
-  const refusal = await matchLacksRevealProjection(ctx.store, ctx.matchId);
+  // Without a member there is no stream to send, only the full record.
+  const refusalOf = viewer ? socketRefusal : peerChannelRefusal;
+  const refusal = await refusalOf(ctx.store, ctx.matchId);
   if (refusal) {
     refuseFogSocket(socket, ctx.matchId, refusal);
     return false;
@@ -137,14 +142,14 @@ export async function sendReplay(
           .events.find(
             (event) =>
               event.sequence < fromSeq &&
-              isMatchWireSealedDeclaration(event) &&
+              (isMatchWireSealedDeclaration(event) || isSecretOrder(event)) &&
               !held.has(event.sequence),
           )
       : undefined;
   const readFrom = earlierChoice?.sequence ?? fromSeq;
   const history =
-    playerId != null
-      ? await getReplayEventsForPlayer(ctx, playerId, readFrom)
+    viewer !== null
+      ? await getReplayEventsForPlayer(ctx, viewer, readFrom)
       : await getEventsFromSeq(ctx, readFrom);
   const events = held
     ? history.filter((event) => !held.has(event.sequence))
@@ -316,7 +321,7 @@ export async function handleReconnectRequest(
     request.authorPeerId === metadata?.hostPeerId ||
     request.authorPeerId === metadata?.guestPeerId;
   const refusal = member
-    ? await matchLacksRevealProjection(ctx.store, ctx.matchId)
+    ? await peerChannelRefusal(ctx.store, ctx.matchId)
     : false;
   if (refusal) {
     // Membership precedes the fog refusal: stale peer metadata learns nothing.
@@ -362,8 +367,9 @@ export function bindReconnectChannel(
 }
 
 /**
- * Whether two builds are known to play by other rules. A client from before
- * the fingerprint sends none; its replay version is still checked.
+ * Whether two builds play by other rules. The host's own replays to a socket
+ * that already joined name none. A client that names none does not get here
+ * without an empty name (bindMultiplayerSocketConnection.ts).
  */
 function buildsDiffer(theirs?: string, ours?: string): boolean {
   return theirs !== undefined && ours !== undefined && theirs !== ours;
@@ -383,12 +389,8 @@ export async function handleSessionJoin(
    * The FIRST authority sequence to send, not the last one the client
    * already holds.
    *
-   * It used to mean the latter and this function added one. Two callers'
-   * conventions then met here without either being named: a delivery
-   * cursor resolves to the first frame a viewer LACKS, and adding one to
-   * that skipped exactly the frame a gap recovery had asked for. Naming
-   * the convention is the fix — the caller knows which number it has, and
-   * this function no longer guesses.
+   * A delivery cursor already resolves to the first frame a viewer LACKS;
+   * adding one to it would skip the frame a gap recovery asked for.
    */
   fromSeq?: number,
   requestedMatchId = ctx.matchId,
@@ -499,6 +501,8 @@ function sendLobbyBaseline(
     return false;
   }
   if (guarded.kind === 'send') ctx.safeSend(socket, guarded.value);
+  if (picksUnitsInLobby(meta))
+    ctx.safeSend(socket, ownPicks(meta, viewer.principalId));
   return true;
 }
 
@@ -579,62 +583,16 @@ export function closeUnprojectableSocket(
   socket.close(1011, 'viewer projection unavailable');
 }
 
+/** A member of a match with hidden information is replayed their stream. */
 async function getReplayEventsForPlayer(
   ctx: IServerMatchHostReplayContext,
-  playerId: string,
+  viewer: IAuthorizedViewer,
   fromSeq: number,
 ): Promise<readonly IGameEvent[]> {
-  const meta = await ctx.store.getMatchMeta(ctx.matchId);
-  if (!meta.config.fogOfWar) {
-    return getEventsFromSeq(ctx, fromSeq);
-  }
-
-  const allEvents = await getEventsFromSeq(ctx, 0);
-  const visible: IGameEvent[] = [];
-  const replayCache = new FogOfWarVisibilityCache();
-  const gameId = ctx.session.getSession().id;
-  // M3 design D6 — a spectator's replay is filtered through the
-  // spectator audience (most-redacted view), exactly like the live
-  // broadcast path, so a spectator joining mid-match never replays a
-  // hidden-unit event.
-  const spectator = isSpectatorPlayer(meta.seats ?? [], playerId);
-
-  // Each event is filtered against the state AFTER it. That state is
-  // `deriveState(gameId, prefix)`, which is this same fold run from the
-  // start, so carrying it forward gives the same state per event in one
-  // pass instead of one full re-derivation per event (P9: quadratic per
-  // join). Events before `fromSeq` still fold: they shape the state.
-  //
-  // Keep the filter synchronous inside this iteration: event k's state must
-  // be fully consumed before event k+1 is applied. Never make the filter
-  // async, and never keep a reference to `state` in the filtered event -
-  // either would let the running state leak into a later event's frame.
-  let derived = createInitialGameState(gameId);
-  for (const event of allEvents) {
-    derived = applyEvent(derived, event);
-    if (event.sequence < fromSeq) continue;
-    if (isMatchWireSealedDeclaration(event)) {
-      visible.push(event);
-      continue;
-    }
-    // A fresh wrapper per event, as before: the visibility cache keys on
-    // state identity, so its hits stay exactly what they were.
-    const state = withVisibilityAssignments(derived, meta, ctx.session);
-    const filtered = spectator
-      ? filterEventForSpectator(event, state, {
-          config: meta.config,
-          cache: replayCache,
-        })
-      : filterEventForPlayer(event, playerId, state, {
-          config: meta.config,
-          cache: replayCache,
-        });
-    if (filtered) {
-      visible.push(filtered);
-    }
-  }
-
-  return visible;
+  const access = fogAccess(await ctx.store.getMatchMeta(ctx.matchId), viewer);
+  return access === 'all'
+    ? getEventsFromSeq(ctx, fromSeq)
+    : ctx.fogFrames.since(access, fromSeq);
 }
 
 async function sealedChoiceAudienceContext(ctx: IServerMatchHostReplayContext) {
@@ -649,7 +607,8 @@ async function sealedChoiceAudienceContext(ctx: IServerMatchHostReplayContext) {
       ),
       Number.MAX_SAFE_INTEGER,
       meta.seats ?? [],
-      meta.config,
+      fullRecordConfig(meta.config),
+      (viewer) => leadsMatch(meta, viewer),
     );
   } catch {
     // Without seats nothing sealed is shown, and no dice of a mined battle.
@@ -659,6 +618,7 @@ async function sealedChoiceAudienceContext(ctx: IServerMatchHostReplayContext) {
   }
 }
 
+/** Copies match side assignments, grid, and optionalRules onto engine state for fog filtering. */
 export function withVisibilityAssignments(
   state: IGameState,
   meta: IMatchMeta,

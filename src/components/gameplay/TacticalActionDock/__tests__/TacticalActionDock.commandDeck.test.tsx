@@ -19,7 +19,6 @@ import { GamePhase, GameSide, type IUnitGameState } from '@/types/gameplay';
 import { BattleSurface } from '../../compactBattle/BattleSurface';
 import { GameplayActionDockSlot } from '../../GameplayLayout.actionDockSlot';
 import { WithdrawalTrailingActions } from '../../GameplayLayout.sections';
-import { TacticalCommandShell } from '../../TacticalCommandShell';
 import { TacticalActionDock } from '../TacticalActionDock';
 import { CommandDeck } from '../TacticalActionDock.deck';
 import {
@@ -93,6 +92,44 @@ describe('planDockCommands', () => {
 });
 
 describe('CommandDeck while the unit chooses its shots', () => {
+  it('marks the orders with an icon, which share one row on a small screen', () => {
+    const order = (weaponId: string, label: string) => ({
+      weaponId,
+      on: true,
+      label,
+      detail: '',
+    });
+    const ctx = makeCtx({
+      phase: GamePhase.WeaponAttack,
+      activeUnitEquipmentOrders: [
+        order('flip_arms', 'Flip Arms to the Rear'),
+        order('dump-ammo:bin', 'Dump Ammunition (AC/20)'),
+        order('blue-shield', 'Blue Shield On'),
+      ],
+    });
+    const plan = planDockCommands(
+      buildCommandRegistry(ctx, 'combat'),
+      ctx,
+      undefined,
+      { hidePhaseAdvance: true },
+    );
+    const systems = document.body.appendChild(document.createElement('div'));
+    const surface = { shooting: {}, movementActor: null, systems } as never;
+    render(
+      <BattleSurface.Provider value={surface}>
+        <CommandDeck plan={plan} onDispatch={jest.fn()} />
+      </BattleSurface.Provider>,
+    );
+    const marked = (text: string) =>
+      Array.from(systems.children)
+        .find((child) => child.textContent?.includes(text))
+        ?.hasAttribute('data-icon-order');
+    expect(marked('Flip Arms to the Rear')).toBe(true);
+    expect(marked('Dump Ammunition')).toBe(true);
+    expect(marked('Blue Shield On')).toBe(false);
+    systems.remove();
+  });
+
   it('holds the ammunition dumps at the unit, behind one button', () => {
     const ctx = makeCtx({
       phase: GamePhase.WeaponAttack,
@@ -422,7 +459,7 @@ describe('TacticalActionDock command deck', () => {
 function makeSession(): never {
   return {
     isGameOver: () => false,
-    getSession: () => ({ id: 's-1', events: [] }),
+    getSession: () => ({ id: 's-1', events: [], currentState: {} }),
     declareWithdrawal: jest.fn(),
     concede: jest.fn(),
   } as unknown as IGameplaySessionPort as never;
@@ -474,25 +511,23 @@ describe('GameplayActionDockSlot', () => {
     readonly interactive?: boolean;
   }) {
     return render(
-      <TacticalCommandShell viewerPlayerId="p1" shellMode="combat">
-        <GameplayActionDockSlot
-          actionContext={makeCtx({ phase: GamePhase.End, activeUnitId: null })}
-          shellMode="combat"
-          gmIntervention={undefined}
-          onAction={jest.fn()}
-          commandPreviewInputs={{}}
-          composerDockContext={undefined}
-          attackComposerContext={undefined}
-          interactivePhase={InteractivePhase.SelectUnit}
-          isPlayerTurn
-          canUndo={false}
-          interactiveSession={props.interactive ? makeSession() : undefined}
-          sessionId="s-1"
-          playerSide={GameSide.Player}
-          selectedUnit={null}
-          hasPhaseAdvanceControl={props.hasPhaseAdvanceControl}
-        />
-      </TacticalCommandShell>,
+      <GameplayActionDockSlot
+        actionContext={makeCtx({ phase: GamePhase.End, activeUnitId: null })}
+        shellMode="combat"
+        gmIntervention={undefined}
+        onAction={jest.fn()}
+        commandPreviewInputs={{}}
+        composerDockContext={undefined}
+        attackComposerContext={undefined}
+        interactivePhase={InteractivePhase.SelectUnit}
+        isPlayerTurn
+        canUndo={false}
+        interactiveSession={props.interactive ? makeSession() : undefined}
+        sessionId="s-1"
+        playerSide={GameSide.Player}
+        selectedUnit={null}
+        hasPhaseAdvanceControl={props.hasPhaseAdvanceControl}
+      />,
     );
   }
 

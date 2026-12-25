@@ -23,6 +23,8 @@ interface IBattlePresentation {
 export function useBattlePresentation(
   sessionId: string,
   enabled: boolean,
+  /** Only a small screen gets the battle layout; a wide one keeps the older. */
+  smallOnly = false,
 ): IBattlePresentation {
   const { breakpoint } = useTacticalViewport();
   const phoneLayout =
@@ -37,7 +39,7 @@ export function useBattlePresentation(
     compact: enabled && constrained,
     phoneLayout,
     battleLayout:
-      enabled && !constrained
+      enabled && !constrained && !smallOnly
         ? {
             showNavigation,
             toggle: () =>
@@ -49,10 +51,8 @@ export function useBattlePresentation(
 
 export function BattleLayoutToggle({
   control,
-  iconOnly = false,
 }: {
   readonly control: IBattleLayoutToggle;
-  readonly iconOnly?: boolean;
 }): React.ReactElement {
   const label = control.showNavigation
     ? 'Hide site navigation'
@@ -67,7 +67,7 @@ export function BattleLayoutToggle({
       title={label}
       aria-pressed={control.showNavigation}
     >
-      {iconOnly ? <AppIcon name="folder" className="size-5" /> : label}
+      <AppIcon name="folder" className="size-5" />
     </button>
   );
 }

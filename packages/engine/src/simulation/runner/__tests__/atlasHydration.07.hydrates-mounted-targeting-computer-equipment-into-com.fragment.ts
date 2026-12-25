@@ -8,46 +8,19 @@ import type {
 import {
   ATLAS_CANONICAL_HEAT_SINKS,
   ATLAS_CANONICAL_TOTAL_ARMOR,
-  ATLAS_TONNAGE,
-  AttackAI,
-  CriticalEffectType,
-  DEFAULT_COMPONENT_DAMAGE,
-  Facing,
-  FiringArc,
   GameSide,
   GroundMotionType,
   LOCUST_CANONICAL_TOTAL_ARMOR,
   LOCUST_TONNAGE,
-  WEAPON_CATALOG_FILES,
-  buildWeaponLookupFromCatalogFiles,
   calculateCommandConsoleInitiativeBonus,
   runnerConstruction,
-  createMinimalUnitState,
   catalogUnitById,
-  hydrateActiveProbesFromFullUnit,
   hydrateArmorFromFullUnit,
-  hydrateC3EquipmentFromFullUnit,
-  hydrateClawStateFromFullUnit,
-  hydrateCriticalSlotManifestFromFullUnit,
-  hydrateECMSuitesFromFullUnit,
-  hydrateEdgePointsFromFullUnit,
-  hydrateHasMASCFromFullUnit,
-  hydrateHasStealthArmorFromFullUnit,
-  hydrateHasSuperchargerFromFullUnit,
-  hydrateHasTSMFromFullUnit,
-  hydrateHeatSinksFromFullUnit,
   hydrateInitiativeEquipmentFromFullUnit,
   adaptUnitFromData,
-  toMovementCapability,
-  hydratePartialWingJumpBonusFromFullUnit,
-  hydratePilotAbilitiesFromFullUnit,
-  hydrateStructureFromFullUnit,
-  hydrateTalonStateFromFullUnit,
+  mechStructureByLocation,
   hydrateTargetingComputerEquipmentFromFullUnit,
   resolveCatalogDamage,
-  resolveCriticalHits,
-  toCatalogAIUnitState,
-  weaponLookup,
 } from './atlasHydration.test-helpers';
 
 it('hydrates mounted Targeting Computer equipment into combat state', () => {
@@ -311,7 +284,10 @@ describe('UnitHydration — Locust LCT-1V (P1, task 1.4)', () => {
     expect(fullUnit).not.toBeNull();
     if (!fullUnit) return;
 
-    const { structure } = hydrateStructureFromFullUnit(fullUnit);
+    const structure = mechStructureByLocation(
+      LOCUST_TONNAGE,
+      fullUnit.configuration,
+    );
     expect(structure.head).toBe(3);
     expect(structure.center_torso).toBe(6);
     expect(structure.left_torso).toBe(5);

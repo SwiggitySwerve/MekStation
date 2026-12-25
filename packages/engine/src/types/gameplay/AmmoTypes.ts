@@ -4,19 +4,11 @@
  * Single source-of-truth for the ammo-bin construction shape used by
  * `IGameUnit.ammoConstruction` (session-start bin seeding) and the
  * `ammoTracking` utility module (consumption / explosion logic).
- *
- * Prior to PR6 this shape lived in two parallel definitions —
- * `IAmmoConstructionInit` in `types/gameplay/GameSessionInterfaces.ts`
- * and `IAmmoConstructionData` in `utils/gameplay/ammoTracking/types.ts`
- * — explicitly to "avoid a circular import from the types package into
- * the gameplay utils." The cycle the comment guarded against doesn't
- * actually exist (the types package never imports from utils), so the
- * duplication is now collapsed into this leaf module which both sides
- * re-export.
  */
 
 /** What a bin's rounds are made to do, where that changes how they resolve. */
 export type AmmoMunition =
+  | 'anti-armor'
   | 'armor-piercing'
   | 'artemis-capable'
   | 'artemis-v-capable'

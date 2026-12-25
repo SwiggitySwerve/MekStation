@@ -6,15 +6,7 @@ import type {
 import {
   DEFAULT_ENVIRONMENTAL_CONDITIONS,
   createEnvironmentalConditions,
-  calculateLightModifier,
-  calculatePrecipitationModifier,
-  calculateFogModifier,
-  calculateBlowingSandModifier,
-  calculateWindMissileModifier,
-  scaleFallDamage,
-  getTemperatureHeatModifier,
   calculateEnvironmentalModifiers,
-  calculateEnvironmentalHeatModifier,
   calculateEnvironmentalSpecialistPhysicalToHitModifier,
   calculateEnvironmentalSpecialistRangedToHitModifier,
 } from '../environmentalModifiers';
@@ -356,7 +348,3 @@ describe('calculateEnvironmentalModifiers', () => {
     ).toBeNull();
   });
 });
-
-// =============================================================================
-// Combined Heat Dissipation Modifier
-// =============================================================================

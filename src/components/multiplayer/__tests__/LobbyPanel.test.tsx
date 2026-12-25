@@ -74,6 +74,41 @@ function renderLobby(
   return { onIntent, onLeave };
 }
 
+describe('a match with hidden information', () => {
+  const hidden = {
+    mapRadius: 8,
+    goal: 'Destroy All',
+    rules: [],
+    units: {},
+    hiddenInformation: true as const,
+  };
+  const ready = duel(
+    { kind: 'ai', occupant: null, ready: true },
+    { occupant: guest, ready: true },
+  );
+
+  it('tells a host with a seat how to run the battle instead', () => {
+    renderLobby('host', duel({}), hidden);
+    expect(screen.getByText(/leave your seat/)).toBeInTheDocument();
+  });
+
+  it('tells a host without a seat that they run the battle', () => {
+    renderLobby('host', ready, hidden);
+    expect(screen.getByText(/You have no seat/)).toBeInTheDocument();
+    expect(screen.getByRole('status')).toHaveTextContent(
+      'Everybody is ready. You run the battle as game master.',
+    );
+    expect(screen.getByRole('button', { name: 'Launch Match' })).toBeEnabled();
+  });
+
+  it('says nothing of it to a guest, or in an open match', () => {
+    renderLobby('guest', ready, hidden);
+    expect(screen.queryByText(/game master/)).not.toBeInTheDocument();
+    renderLobby('host', duel({}));
+    expect(screen.queryByText(/game master/)).not.toBeInTheDocument();
+  });
+});
+
 const openMenu = (seat: string): HTMLElement => {
   fireEvent.click(screen.getByRole('button', { name: `Manage ${seat}` }));
   return screen.getByRole('menu');
@@ -86,6 +121,25 @@ const labels = (menu: HTMLElement): (string | null)[] =>
 
 const ready = { ready: true };
 const status = (): HTMLElement => screen.getByRole('status');
+
+describe('a player who gave no name', () => {
+  const unnamed = { playerId: 'pid_7Qx', displayName: 'pid_7Qx' };
+
+  it('is called Player on the seat, never by the id', () => {
+    renderLobby('host', duel({ ready: true }, { occupant: unnamed }));
+    expect(screen.getByText('Player')).toBeInTheDocument();
+    expect(status()).toHaveTextContent(/^Waiting for Player to get ready\.$/);
+    expect(document.body).not.toHaveTextContent('pid_7Qx');
+  });
+
+  it('is called Player as the host a guest waits for', () => {
+    renderLobby(
+      'guest',
+      duel({ occupant: unnamed, ...ready }, { occupant: guest, ...ready }),
+    );
+    expect(document.body).not.toHaveTextContent('pid_7Qx');
+  });
+});
 
 describe('the one line beside the buttons', () => {
   it('tells the host what to do', () => {
@@ -152,9 +206,9 @@ describe('the match everybody is about to play', () => {
     expect(setup()).toBe('2 vs 2 · 3 of 4 Seats Filled');
   });
 
-  it('shows an old free-for-all as the battle it is', () => {
+  it('says that a free-for-all is everyone alone', () => {
     renderLobby('host', defaultSeats('ffa-4'));
-    expect(setup()).toMatch(/^1 vs 3 · /);
+    expect(setup()).toMatch(/^1 vs 1 vs 1 vs 1 · /);
   });
 });
 

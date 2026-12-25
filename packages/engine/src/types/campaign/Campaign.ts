@@ -8,6 +8,7 @@
  * @module campaign/Campaign
  */
 
+import type { IBattleCorrectionRecord } from '@/types/campaign/BattleCorrection';
 import type { MechBuildConfig } from '@/utils/construction/constructionRules/types';
 
 import type {
@@ -48,13 +49,7 @@ import { CampaignType } from './CampaignType';
 import { createDefaultCampaignOptions } from './createDefaultCampaignOptions';
 import { MissionStatus } from './enums';
 import { type IForce, getAllUnits as getForceUnits } from './Force';
-import {
-  type IMission,
-  type IContract,
-  isMission as isMissionGuard,
-  createMission as createMissionEntity,
-  createContract,
-} from './Mission';
+import { type IMission, type IContract, createContract } from './Mission';
 import { Money } from './Money';
 
 // Re-export Mission types for backwards compatibility
@@ -85,10 +80,7 @@ export interface IOwedJourney {
  * - Missions (Map<string, IMission>)
  * - Finances (IFinances)
  *
- * Personnel state is owned by `useCampaignRosterStore` (the canonical
- * source of truth as of `wire-iperson-hard-cutover` PR4). The legacy
- * `personnel` map was removed in PR4 — every read/write path now goes
- * through the roster store.
+ * Personnel state is owned by `useCampaignRosterStore`.
  *
  * Units are referenced by ID (string[]) in forces, not duplicated here.
  * Unit data lives in MekStation's unit stores.
@@ -248,15 +240,15 @@ export interface ICampaign {
   readonly recentlyAppliedOutcomes?: readonly IAppliedCombatOutcome[];
 
   /**
-   * Refit orders for owned campaign units (`add-campaign-refit-and-prestige`,
-   * design D2). Optional — absent on campaigns created before the change;
-   * defaults to an empty list. Refit processors narrow when they read.
+   * Refit orders for owned campaign units. Optional — absent on older
+   * campaigns; defaults to an empty list. Refit processors narrow when
+   * they read.
    */
   readonly refitOrders?: readonly IRefitOrder[];
 
   /**
-   * Per-unit campaign configuration, keyed by unitId
-   * (`add-campaign-refit-and-prestige`, design D5). The refit day
+   * Per-unit campaign configuration, keyed by unitId.
+   * The refit day
    * processor writes a unit's completed `targetConfiguration` here when a
    * refit finishes — this is the unit's current campaign loadout. Optional
    * and absent on pre-change campaigns.
@@ -264,7 +256,7 @@ export interface ICampaign {
   readonly unitConfigurations?: Readonly<Record<string, MechBuildConfig>>;
 
   /**
-   * Per-unit prestige scores (`add-campaign-refit-and-prestige`, design D7).
+   * Per-unit prestige scores.
    * Optional — absent on pre-change campaigns; defaults to an empty list.
    */
   readonly unitPrestige?: readonly IUnitPrestige[];
@@ -273,17 +265,19 @@ export interface ICampaign {
   readonly unitMaintenance?: Readonly<Record<string, IUnitMaintenance>>;
   /** Wrecks the employer offers money for, until the player chooses. */
   readonly battleLossOffers?: readonly IBattleLossOffer[];
+  /** Results the game master replaced after they had counted, oldest first. */
+  readonly battleCorrections?: readonly IBattleCorrectionRecord[];
 
   /**
-   * Company morale state (`add-campaign-refit-and-prestige`, design D8).
+   * Company morale state.
    * Optional — absent on pre-change campaigns; defaults to
    * `MoraleState.Steady`.
    */
   readonly moraleState?: MoraleState;
 
   /**
-   * Ordered company-morale transition history, oldest first
-   * (`add-campaign-refit-and-prestige`, design D9). Optional — defaults to
+   * Ordered company-morale transition history, oldest first.
+   * Optional — defaults to
    * an empty list.
    */
   readonly moraleTransitions?: readonly IMoraleTransition[];
@@ -299,7 +293,7 @@ export interface ICampaign {
   readonly moraleCountedMatchIds?: readonly string[];
 
   /**
-   * Co-op session metadata (`wire-coop-campaign-route`, Wave 6.1).
+   * Co-op session metadata.
    *
    * Absent (the `undefined` case) means single-player — every co-op
    * surface in the campaign page tree SHALL skip render in that case.
@@ -321,7 +315,7 @@ export interface ICampaign {
   readonly rngSeed?: number;
 
   /**
-   * Current star-system location (`wire-starmap-into-campaign`, Wave 6.4).
+   * Current star-system location.
    *
    * The player's "you are here" pin on the starmap. The field is OPTIONAL
    * for backward compatibility — a legacy campaign without the field is
@@ -356,44 +350,6 @@ export interface ICampaign {
 // =============================================================================
 
 /**
- * Gets the total number of personnel in the campaign.
- *
- * Personnel state is owned by `useCampaignRosterStore`; callers must pass
- * the live pilot count (typically via
- * `useCampaignRosterStore.getState().pilots.length`). Decoupled from the
- * store here to keep `Campaign.ts` free of the runtime store import.
- *
- * @param _campaign - The campaign (unused; kept for call-site signature continuity)
- * @param pilotsCount - Live pilot count from `useCampaignRosterStore`
- * @returns Total personnel count
- *
- * @example
- * const total = getTotalPersonnel(
- *   campaign,
- *   useCampaignRosterStore.getState().pilots.length,
- * ); // 42
- */
-export function getTotalPersonnel(
-  _campaign: ICampaign,
-  pilotsCount: number,
-): number {
-  return pilotsCount;
-}
-
-/**
- * Gets the total number of forces in the campaign.
- *
- * @param campaign - The campaign to query
- * @returns Total force count
- *
- * @example
- * const total = getTotalForces(campaign); // 12
- */
-export function getTotalForces(campaign: ICampaign): number {
-  return campaign.forces.size;
-}
-
-/**
  * Gets all unit IDs from all forces in the campaign.
  *
  * Traverses the entire force tree and collects all unit IDs.
@@ -423,33 +379,6 @@ export function getAllUnits(campaign: ICampaign): string[] {
 }
 
 /**
- * Gets the current balance from campaign finances.
- *
- * @param campaign - The campaign to query
- * @returns Current balance as Money
- *
- * @example
- * const balance = getBalance(campaign);
- * logger.debug(`Balance: ${balance.format()}`);
- */
-export function getBalance(campaign: ICampaign): Money {
-  return campaign.finances.balance;
-}
-
-/**
- * Gets the total number of missions in the campaign.
- *
- * @param campaign - The campaign to query
- * @returns Total mission count
- *
- * @example
- * const total = getTotalMissions(campaign); // 5
- */
-export function getTotalMissions(campaign: ICampaign): number {
-  return campaign.missions.size;
-}
-
-/**
  * Gets missions by status.
  *
  * @param campaign - The campaign to query
@@ -468,195 +397,9 @@ export function getMissionsByStatus(
   );
 }
 
-/**
- * Gets the active missions in the campaign.
- *
- * @param campaign - The campaign to query
- * @returns Array of active missions
- *
- * @example
- * const active = getActiveMissions(campaign);
- */
-export function getActiveMissions(campaign: ICampaign): IMission[] {
-  return getMissionsByStatus(campaign, MissionStatus.ACTIVE);
-}
-
-/**
- * Gets a force by ID.
- *
- * @param campaign - The campaign to query
- * @param forceId - The force ID to find
- * @returns The force or undefined if not found
- *
- * @example
- * const force = getForceById(campaign, 'force-001');
- */
-export function getForceById(
-  campaign: ICampaign,
-  forceId: string,
-): IForce | undefined {
-  return campaign.forces.get(forceId);
-}
-
-/**
- * Gets a mission by ID.
- *
- * @param campaign - The campaign to query
- * @param missionId - The mission ID to find
- * @returns The mission or undefined if not found
- *
- * @example
- * const mission = getMissionById(campaign, 'mission-001');
- */
-export function getMissionById(
-  campaign: ICampaign,
-  missionId: string,
-): IMission | undefined {
-  return campaign.missions.get(missionId);
-}
-
-/**
- * Gets the root force of the campaign.
- *
- * @param campaign - The campaign to query
- * @returns The root force or undefined if not found
- *
- * @example
- * const rootForce = getRootForce(campaign);
- */
-export function getRootForce(campaign: ICampaign): IForce | undefined {
-  return campaign.forces.get(campaign.rootForceId);
-}
-
-// =============================================================================
-// Type Guards
-// =============================================================================
-
-/**
- * Type guard to check if an object is an IMission.
- *
- * Delegates to Mission.ts isMission type guard.
- *
- * @param value - The value to check
- * @returns true if the value is an IMission
- *
- * @example
- * if (isMission(obj)) {
- *   logger.debug(obj.name);
- * }
- */
-export function isMission(value: unknown): value is IMission {
-  return isMissionGuard(value);
-}
-
-/**
- * Type guard to check if an object is an ICampaignOptions.
- *
- * @param value - The value to check
- * @returns true if the value is an ICampaignOptions
- *
- * @example
- * if (isCampaignOptions(obj)) {
- *   logger.debug(obj.salaryMultiplier);
- * }
- */
-export function isCampaignOptions(value: unknown): value is ICampaignOptions {
-  if (typeof value !== 'object' || value === null) return false;
-  const options = value as ICampaignOptions;
-  return (
-    typeof options.healingRateMultiplier === 'number' &&
-    typeof options.salaryMultiplier === 'number' &&
-    typeof options.startingFunds === 'number' &&
-    typeof options.maintenanceCostMultiplier === 'number' &&
-    typeof options.maxUnitsPerLance === 'number' &&
-    typeof options.dateFormat === 'string' &&
-    typeof options.doctorsUseAdministration === 'boolean'
-  );
-}
-
-/**
- * Type guard to check if an object is an ICampaign.
- *
- * @param value - The value to check
- * @returns true if the value is an ICampaign
- *
- * @example
- * if (isCampaign(obj)) {
- *   logger.debug(obj.name);
- * }
- */
-export function isCampaign(value: unknown): value is ICampaign {
-  if (typeof value !== 'object' || value === null) return false;
-  const campaign = value as ICampaign;
-  return (
-    typeof campaign.id === 'string' &&
-    typeof campaign.name === 'string' &&
-    campaign.currentDate instanceof Date &&
-    typeof campaign.factionId === 'string' &&
-    campaign.forces instanceof Map &&
-    typeof campaign.rootForceId === 'string' &&
-    campaign.missions instanceof Map &&
-    typeof campaign.finances === 'object' &&
-    campaign.finances !== null &&
-    typeof campaign.options === 'object' &&
-    campaign.options !== null &&
-    typeof campaign.campaignType === 'string' &&
-    typeof campaign.createdAt === 'string' &&
-    typeof campaign.updatedAt === 'string'
-  );
-}
-
 // =============================================================================
 // Factory Functions
 // =============================================================================
-
-/**
- * Creates a new mission with default values.
- *
- * Delegates to Mission.ts createMission factory.
- * Accepts Date objects for startDate/endDate for backwards compatibility
- * (converts to ISO strings internally).
- *
- * @param params - Mission parameters
- * @returns A new IMission instance
- *
- * @example
- * const mission = createMission({
- *   id: 'mission-001',
- *   name: 'Raid on Hesperus II',
- * });
- */
-export function createMission(params: {
-  id: string;
-  name: string;
-  status?: MissionStatus;
-  description?: string;
-  startDate?: Date | string;
-  endDate?: Date | string;
-  employerId?: string;
-  targetId?: string;
-  systemId?: string;
-  scenarioIds?: string[];
-  briefing?: string;
-}): IMission {
-  return createMissionEntity({
-    id: params.id,
-    name: params.name,
-    status: params.status,
-    description: params.description,
-    startDate:
-      params.startDate instanceof Date
-        ? params.startDate.toISOString()
-        : params.startDate,
-    endDate:
-      params.endDate instanceof Date
-        ? params.endDate.toISOString()
-        : params.endDate,
-    systemId: params.systemId,
-    scenarioIds: params.scenarioIds,
-    briefing: params.briefing,
-  });
-}
 
 /**
  * Creates a new campaign with default values.
@@ -723,86 +466,14 @@ export function createCampaign(
     campaignStartDate: startDate,
     createdAt: now,
     updatedAt: now,
-    // Per canonicalize-unit-combat-state PR-A: ICampaign owns the
-    // canonical post-deploy combat-state map. Fresh campaigns start
-    // empty; createInitialCombatState writes entries on first deploy.
+    // ICampaign owns the canonical post-deploy combat-state map. Fresh
+    // campaigns start empty; createInitialCombatState writes entries on
+    // first deploy.
     unitCombatStates: {},
     partsInventory: [],
     // Audit D-10 (2026-06-09, W3.4): the only intentionally random step —
     // every daily outcome roll after creation derives deterministically
     // from this persisted seed (see lib/campaign/utils/campaignRng).
     rngSeed: Math.floor(Math.random() * 0x100000000) >>> 0,
-  };
-}
-
-/**
- * Creates a campaign with pre-populated data.
- *
- * Useful for testing or loading saved campaigns. Personnel state lives on
- * `useCampaignRosterStore` (see `wire-iperson-hard-cutover` PR4) — seed
- * roster entries on the store directly rather than passing a personnel
- * map here.
- *
- * @param params - Full campaign parameters
- * @returns A new ICampaign instance
- *
- * @example
- * const campaign = createCampaignWithData({
- *   id: 'campaign-001',
- *   name: "Wolf's Dragoons",
- *   currentDate: new Date('3025-01-01'),
- *   factionId: 'mercenary',
- *   forces: forcesMap,
- *   rootForceId: 'force-root',
- *   missions: missionsMap,
- *   finances: { transactions: [], balance: new Money(1000000) },
- *   options: createDefaultCampaignOptions(),
- * });
- */
-export function createCampaignWithData(params: {
-  id: string;
-  name: string;
-  currentDate: Date;
-  factionId: string;
-  forces: Map<string, IForce>;
-  rootForceId: string;
-  missions: Map<string, IMission>;
-  finances: IFinances;
-  factionStandings?: Record<string, IFactionStanding>;
-  shoppingList?: IShoppingList;
-  options: ICampaignOptions;
-  campaignType?: CampaignType;
-  activePreset?: string;
-  campaignStartDate?: Date;
-  description?: string;
-  iconUrl?: string;
-}): ICampaign {
-  const now = new Date().toISOString();
-  return {
-    id: params.id,
-    name: params.name,
-    currentDate: params.currentDate,
-    factionId: params.factionId,
-    forces: params.forces,
-    rootForceId: params.rootForceId,
-    missions: params.missions,
-    finances: params.finances,
-    factionStandings: params.factionStandings ?? {},
-    shoppingList: params.shoppingList,
-    options: params.options,
-    campaignType: params.campaignType ?? CampaignType.MERCENARY,
-    activePreset: params.activePreset,
-    campaignStartDate: params.campaignStartDate,
-    description: params.description,
-    iconUrl: params.iconUrl,
-    createdAt: now,
-    updatedAt: now,
-    // Per canonicalize-unit-combat-state PR-A: ICampaign owns the
-    // canonical combat-state map. Loaded campaigns start empty here;
-    // callers that hold combat state pass it via the merge layer in
-    // useCampaignStore (deserializeCampaign) or as a post-construction
-    // spread.
-    unitCombatStates: {},
-    partsInventory: [],
   };
 }

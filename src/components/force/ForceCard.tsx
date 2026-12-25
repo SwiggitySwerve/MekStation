@@ -11,7 +11,6 @@ import React from 'react';
 import { Card, Badge } from '@/components/ui';
 import {
   IForce,
-  IForceSummary,
   ForceType,
   ForceStatus,
   getForceTypeName,
@@ -25,7 +24,7 @@ import { ForceStatsCompleteness } from './ForceStatsCompleteness';
 
 export interface ForceCardProps {
   /** Force data */
-  force: IForce | IForceSummary;
+  force: IForce;
   /** The force's page. With it the whole card is one link to that page. */
   href?: string;
   /** Runs when the link is activated; does nothing without `href`. */
@@ -93,9 +92,10 @@ export function ForceCard({
   'data-testid': testId,
 }: ForceCardProps): React.ReactElement {
   const stats = force.stats;
-  const readyCount = Math.min(stats.assignedPilots, stats.assignedUnits);
-  const totalSlots =
-    stats.assignedPilots + stats.assignedUnits + stats.emptySlots - readyCount; // Avoid double counting
+  const totalSlots = force.assignments.length;
+  const readyCount = force.assignments.filter(
+    (assignment) => assignment.pilotId && assignment.unitId,
+  ).length;
 
   const readinessPercent =
     totalSlots > 0 ? Math.round((readyCount / totalSlots) * 100) : 0;

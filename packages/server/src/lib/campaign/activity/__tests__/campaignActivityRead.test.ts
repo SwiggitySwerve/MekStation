@@ -182,15 +182,15 @@ describe('readCampaignActivityForViewer', () => {
     expect(result.kind).toBe('activity');
     if (result.kind !== 'activity') return;
     expect(result.viewerSeat).toBe('player');
-    // The gm-scoped spend is gone, and the removal's audited rationale
-    // is withheld while the removal itself stays.
-    expect(result.entries).toHaveLength(2);
-    expect(result.entries.map((entry) => entry.ordinal)).toEqual([0, 1]);
-    expect(
-      result.entries.some((entry) => entry.message.includes('Informant')),
-    ).toBe(false);
-    expect(result.entries[1].message).toContain('player-2');
-    expect(result.entries[1].message).not.toContain('Left the session');
+    // The gm-scoped spend leaves only the notice that there was one, and the
+    // removal's audited rationale is withheld while the removal itself stays.
+    expect(result.entries.map((entry) => entry.ordinal)).toEqual([0, 1, 2]);
+    expect(result.entries[1]).toMatchObject({
+      category: 'game-master',
+      message: 'The game master made a private change',
+    });
+    expect(result.entries[2].message).toContain('player-2');
+    expect(result.entries[2].message).not.toContain('Left the session');
     // Through the ONE scanner, over the bytes a player would actually be
     // handed: neither withheld text nor any journal-position key.
     expect(

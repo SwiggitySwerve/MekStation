@@ -223,9 +223,6 @@ export function createStoreRegistry<
           const state = parsed.state;
 
           if (state) {
-            // Validate the ID from localStorage as well
-            ensureValidId(state.id, 'localStorage state');
-
             // Create store with saved state merged with defaults
             const defaultState = createDefaultState(fallbackOptions, validId);
 

@@ -1,3 +1,5 @@
+import type { ICombatLog } from '@/types/gameplay/GameSessionStateTypes';
+
 /**
  * The orders that charge a PPC capacitor, switch a Blue Shield or vibroblade,
  * or turn a directional torso mount.
@@ -21,11 +23,15 @@ import {
   shieldOrderId,
   type ShieldMode,
 } from '@/types/gameplay/GameSessionStatusEvents';
+import { plural } from '@/utils/formatting/plural';
 
 import type { DiceRoller } from './diceTypes';
 import type { IOrderLog } from './orderLog';
 
+import { ammoFeedOrders } from './ammoFeedChoice';
+import { armFlipOrders } from './armFlip';
 import { getLiveWeaponLegality } from './attackLegality';
+import { bloodStalkerOrders } from './bloodStalker';
 import { mountOrders } from './directionalTorsoMounts';
 import { createEventBase } from './gameEvents/base';
 import { createCriticalHitResolvedEvent } from './gameEvents/statusCritical';
@@ -45,9 +51,15 @@ import {
   workingVibroblade,
 } from './gameState/switchedEquipmentState';
 import {
+  ghostTargetOrders,
+  ghostTargetSwitchOrders,
+} from './ghostTargetOrders';
+import { ghostTargetOrder } from './ghostTargetState';
+import {
   radicalHeatSinksDamaged,
   radicalHeatSinkTarget,
 } from './radicalHeatSinks';
+import { litByOrder, searchlightOrders } from './searchlights';
 import { armShields, shieldCapacity } from './shields';
 import { getUnitOperability } from './unitOperability';
 
@@ -208,7 +220,7 @@ function ammoDumpOrders(unit: IUnitGameState): readonly IEquipmentOrder[] {
       const on = bin.dump === undefined;
       const location = LOCATION_LABEL[bin.location.toLowerCase()];
       const type = getWeaponData(bin.weaponType)?.name ?? bin.weaponType;
-      const name = `${type}, ${location ?? bin.location}, ${bin.remainingRounds} rounds`;
+      const name = `${type}, ${location ?? bin.location}, ${plural(bin.remainingRounds, 'round')}`;
       return [
         {
           weaponId: ammoDumpOrderId(bin.binId),
@@ -242,6 +254,9 @@ function activationOrders(
     isActivationComplete(unit)
   )
     return [];
+  // Until that is settled nothing else is ordered.
+  const ghosts = ghostTargetOrders(log, unit);
+  if (ghosts.length > 0) return ghosts;
   const shield: IEquipmentOrder[] = [];
   if (
     unit.hasBlueShield &&
@@ -255,19 +270,28 @@ function activationOrders(
       detail: 'Takes effect next turn.',
     });
   }
-  // A mount turns when torsos twist: before the unit declares its fire.
-  const mounts =
+  // Mounts, arms and feeds are ordered in the weapon phase, before the fire
+  // they change.
+  const declared = declaredWeaponIds(log, unit.id);
+  const aiming =
     phase === GamePhase.WeaponAttack
-      ? mountOrders(unit, declaredWeaponIds(log, unit.id))
+      ? [
+          ...mountOrders(unit, declared),
+          ...armFlipOrders(unit, declared),
+          ...ammoFeedOrders(unit, declared),
+          ...bloodStalkerOrders(log, unit, declared),
+        ]
       : [];
   return [
+    ...searchlightOrders(log, unit),
+    ...ghostTargetSwitchOrders(log.currentState, unit),
     ...shield,
     ...radicalHeatSinkOrders(unit),
     ...ammoDumpOrders(unit),
     ...shieldOrders(unit),
     ...capacitorOrders(log, unit),
     ...vibrobladeOrders(unit),
-    ...mounts,
+    ...aiming,
   ];
 }
 
@@ -307,6 +331,7 @@ export function equipmentSwitchedEvent(
   );
   if (!allowed) return undefined;
   const { turn, phase } = log.currentState;
+  const litUnitIds = litByOrder(log, unitId, weaponId);
   return {
     ...createEventBase(
       log.id,
@@ -316,7 +341,16 @@ export function equipmentSwitchedEvent(
       phase,
       unitId,
     ),
-    payload: { unitId, on, ...(weaponId ? { weaponId } : {}) },
+    // Only the roll tells the other side of a ghost target.
+    ...(ghostTargetOrder(weaponId)
+      ? { visibility: 'actor-only' as const }
+      : {}),
+    payload: {
+      unitId,
+      on,
+      ...(weaponId ? { weaponId } : {}),
+      ...(litUnitIds ? { litUnitIds } : {}),
+    },
   };
 }
 
@@ -376,12 +410,12 @@ export function chargedPpcLossEvent(
 }
 
 /** The session with a charged PPC lost to an attack roll of 2. */
-export function loseChargedPpcOnTwo(
-  session: IGameSession,
+export function loseChargedPpcOnTwo<Log extends ICombatLog>(
+  session: Log,
   unitId: string,
   weaponId: string,
   attackRoll: number,
-): IGameSession {
+): Log {
   const event = chargedPpcLossEvent(session, unitId, weaponId, attackRoll);
   return event ? appendEvent(session, event) : session;
 }

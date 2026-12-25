@@ -234,38 +234,6 @@ export function hasRearArmor(location: MechLocation): boolean {
   ].includes(location);
 }
 
-export function getActuatorsForLocation(
-  location: MechLocation,
-  config: MechConfiguration,
-): readonly IActuatorSlot[] {
-  if (
-    [
-      MechLocation.HEAD,
-      MechLocation.CENTER_TORSO,
-      MechLocation.LEFT_TORSO,
-      MechLocation.RIGHT_TORSO,
-    ].includes(location)
-  ) {
-    return [];
-  }
-
-  if (isArmLocation(location)) {
-    if (
-      config === MechConfiguration.QUAD ||
-      config === MechConfiguration.QUADVEE
-    ) {
-      return [];
-    }
-    return ARM_ACTUATORS;
-  }
-
-  if (isLegLocation(location)) {
-    return LEG_ACTUATORS;
-  }
-
-  return [];
-}
-
 /**
  * Helper to create a location definition.
  * Used by all 5 configuration definitions.

@@ -19,8 +19,9 @@ import { appendEvent } from './gameSessionCore';
 import { appendPhysicalLocationDamage } from './gameSessionPhysicalLocationDamage';
 import { emitVehicleStructureDamage } from './gameSessionVehicleAttackResolution';
 import { DEFAULT_COMPONENT_DAMAGE } from './gameState/initialization';
+import { isGyroDestroyedForType } from './gyroRules';
 import { buildNativeDamageBatch } from './nativeAttackHitEvents';
-import { isGyroDestroyed, resolvePSR } from './pilotingSkillRolls';
+import { resolvePSR } from './pilotingSkillRolls';
 import { buildPsrUnitModifierInputs } from './pilotingSkillRolls/unitModifierInputs';
 import { drivingTarget } from './vehicleAirborneCrash';
 
@@ -65,7 +66,11 @@ export function extremeGravityEvents(
       basePilotingSkill: piloting,
     }),
   );
-  const result = rollCheck({ unit, roster, piloting }, check, d6Roller);
+  const result = rollCheck(
+    { unit, roster, piloting, optionalRules: log.config.optionalRules },
+    check,
+    d6Roller,
+  );
   current = appendEvent(
     current,
     createPSRResolvedEvent({
@@ -144,16 +149,19 @@ export function extremeGravityEvents(
   return current.events.slice(log.events.length);
 }
 
-/** The roll: driving skill for a vehicle, a piloting roll for a 'Mech. */
+/** The roll: driving skill and the ground for a vehicle, a piloting roll for a
+ * 'Mech. */
 function rollCheck(
   {
     unit,
     roster,
     piloting,
+    optionalRules,
   }: {
     readonly unit: IUnitGameState;
     readonly roster?: IGameUnit;
     readonly piloting: number;
+    readonly optionalRules: readonly string[] | undefined;
   },
   { psr }: IExtremeGravityCheck,
   d6Roller: D6Roller,
@@ -166,18 +174,24 @@ function rollCheck(
   const failed = { targetNumber: 0, roll: 0, modifiers: 0, passed: false };
   if (!unit.pilotConscious) return failed;
   if (unit.combatState?.kind === 'vehicle') {
-    const targetNumber = drivingTarget({
-      unit,
-      vehicle: unit.combatState.state,
-    });
+    const modifiers = psr.additionalModifier;
+    const targetNumber =
+      drivingTarget({ unit, vehicle: unit.combatState.state }) + modifiers;
     const roll = roll2d6(d6Roller).total;
-    return { targetNumber, roll, modifiers: 0, passed: roll >= targetNumber };
+    return { targetNumber, roll, modifiers, passed: roll >= targetNumber };
   }
   const componentDamage = unit.componentDamage;
-  if (componentDamage && isGyroDestroyed(componentDamage)) return failed;
+  if (
+    componentDamage &&
+    isGyroDestroyedForType(componentDamage, unit.gyroType ?? roster?.gyroType, {
+      optionalRules,
+    })
+  )
+    return failed;
   const result = resolvePSR({
     ...buildPsrUnitModifierInputs(unit, roster),
     pilotingSkill: piloting,
+    optionalRules,
     psr,
     componentDamage: componentDamage ?? DEFAULT_COMPONENT_DAMAGE,
     pilotWounds: unit.pilotWounds,

@@ -34,7 +34,8 @@ function movesOf(
   for (const event of turnEvents) {
     if (event.type === GameEventType.MovementDeclared) {
       const move = event.payload as IMovementDeclaredPayload;
-      if (move.unitId === unitId)
+      // An aircraft in flight passes over the fires.
+      if (move.unitId === unitId && !move.flight)
         moves.push({
           path: move.path ?? [],
           jumped: move.movementType === MovementType.Jump,

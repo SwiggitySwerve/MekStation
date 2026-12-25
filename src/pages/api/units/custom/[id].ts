@@ -17,6 +17,7 @@ import {
   sendCaughtApiError as sendCustomUnitError,
   type ApiErrorResponse,
 } from '@/api-routes/routeHelpers';
+import { getHomeDoor } from '@/lib/server/homeDoorRegistry';
 import { customUnitConflictBody } from '@/services/units/customUnitCas';
 import { getUnitRepository } from '@/services/units/UnitRepository';
 import {
@@ -148,6 +149,7 @@ async function handleDelete(
     const result = unitRepository.delete(id);
 
     if (result.success) {
+      await getHomeDoor()?.unshare(id);
       await removeDeletedFromFolders(id, 'unit');
       return res.status(200).json(result);
     } else {

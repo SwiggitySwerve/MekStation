@@ -15,10 +15,9 @@ import {
 
 import type { RandomFn } from '../utils/campaignRng';
 
-import {
-  CLAN_EMPLOYERS,
-  MERCENARY_EMPLOYERS,
-} from '../contracts/contractMarketConstants';
+import { isClanFaction } from '../../starmap/factionNames';
+import { MERCENARY_EMPLOYERS } from '../contracts/contractMarketConstants';
+import { roll1d6, roll2d6 } from '../utils/campaignDice';
 
 /** 1 in 100 to change sides (CapturePrisoners.java:99). */
 const DEFECTION_CHANCE = 100;
@@ -43,11 +42,6 @@ const INVASION_YEAR = 3053;
 /** The Draconis Combine, as contracts name it. */
 const COMBINE = 'Kurita';
 
-const die = (random: RandomFn): number => Math.floor(random() * 6) + 1;
-
-export const isClanFaction = (faction: string): boolean =>
-  CLAN_EMPLOYERS.includes(faction);
-
 export const isMercenaryFaction = (faction: string): boolean =>
   MERCENARY_EMPLOYERS.includes(faction) || /^merc/i.test(faction);
 
@@ -62,6 +56,15 @@ export function capturingForce(
     Object.values(CampaignType).find((type) => type === campaign.factionId) ??
     campaign.campaignType
   );
+}
+
+/** What kind of force a faction named by a contract or a person's origin is. */
+export function factionKind(faction: string): CampaignType {
+  if (isClanFaction(faction)) return CampaignType.CLAN;
+  if (isMercenaryFaction(faction)) return CampaignType.MERCENARY;
+  if (/pirate/i.test(faction)) return CampaignType.PIRATE;
+  if (/comstar|word of blake/i.test(faction)) return CampaignType.COMSTAR;
+  return CampaignType.HOUSE_COMMAND;
 }
 
 /** The sides of the die on which one face means this prisoner would change sides. */
@@ -91,22 +94,22 @@ export function rollFate(
   random: RandomFn,
 ): CaptureFate {
   if (isClanFaction(faction)) {
-    const first = die(random);
+    const first = roll1d6(random);
     if (captor !== CampaignType.CLAN)
       return first === 1 ? 'bondsref' : 'prisoner';
-    if (first + die(random) === 2) return 'bondsref';
+    if (first + roll1d6(random) === 2) return 'bondsref';
     const invaded = year >= INVASION_YEAR + Math.floor(random() * 2);
     const [before, after] = BONDSMAN_TARGETS[faction] ?? [0, 5];
-    return die(random) >= (invaded ? after : before) ? 'bondsman' : 'prisoner';
+    return roll1d6(random) >= (invaded ? after : before)
+      ? 'bondsman'
+      : 'prisoner';
   }
-  return faction === COMBINE && die(random) + die(random) === 2
-    ? 'seppuku'
-    : 'prisoner';
+  return faction === COMBINE && roll2d6(random) === 2 ? 'seppuku' : 'prisoner';
 }
 
 /** The day a new bondsman takes their place: one to six weeks on (CapturePrisoners.java:353). */
 export function bondsmanDate(captured: Date, random: RandomFn): string {
-  return new Date(captured.getTime() + die(random) * 7 * 86_400_000)
+  return new Date(captured.getTime() + roll1d6(random) * 7 * 86_400_000)
     .toISOString()
     .slice(0, 10);
 }

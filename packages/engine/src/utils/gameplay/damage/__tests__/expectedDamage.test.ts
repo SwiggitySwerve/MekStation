@@ -1,20 +1,12 @@
 /**
- * Unit tests for `expectedDamage`, `damageVariance`, `clusterHitStats`,
- * and the cached `expectedClusterHits` table.
- *
- * Every scenario asserts a specific spec requirement (single-shot,
- * cluster integration, Streak all-or-nothing, zero hit prob, one-shot
- * exhaustion, stddev clamping at extremes, cluster variance > Bernoulli).
+ * Unit tests for `clusterHitStats` and the cached `expectedClusterHits` table.
  */
 
 import type { IWeapon } from '@/simulation/ai/types';
 
 import {
-  clusterHitsVariance,
   clusterHitStats,
-  damageVariance,
   expectedClusterHits,
-  expectedDamage,
   TWO_D6_PROBABILITY_MASS,
 } from '../expectedDamage';
 
@@ -66,16 +58,6 @@ const streakSrm4: IWeapon = makeWeapon({
   ammoPerTon: 50,
   heat: 3,
 });
-const oneShotSrm2: IWeapon = makeWeapon({
-  id: 'os-srm-2',
-  name: 'SRM-2 (OS)',
-  damage: 4,
-  shortRange: 3,
-  mediumRange: 6,
-  longRange: 9,
-  ammoPerTon: 1,
-  heat: 2,
-});
 
 // ---------------------------------------------------------------------------
 // expectedClusterHits cached table
@@ -106,7 +88,12 @@ describe('expectedClusterHits cached table', () => {
 
   it('has positive variance for every cluster size (any rack with hit spread)', () => {
     for (const size of [2, 3, 4, 5, 6, 7, 8, 9, 10, 12, 15, 20]) {
-      expect(clusterHitsVariance[size]).toBeGreaterThan(0);
+      const rack = makeWeapon({
+        id: `lrm-${size}`,
+        name: `LRM ${size}`,
+        damage: size,
+      });
+      expect(clusterHitStats(rack).stddev).toBeGreaterThan(0);
     }
   });
 
@@ -124,106 +111,6 @@ describe('expectedClusterHits cached table', () => {
       total += TWO_D6_PROBABILITY_MASS[roll] ?? 0;
     }
     expect(total).toBeCloseTo(1.0, 10);
-  });
-});
-
-// ---------------------------------------------------------------------------
-// expectedDamage
-// ---------------------------------------------------------------------------
-
-describe('expectedDamage', () => {
-  it('returns p × damage for single-shot weapons (Medium Laser at 0.72)', () => {
-    // Spec scenario "Single-shot weapon expected damage"
-    expect(expectedDamage(mediumLaser, 0.72)).toBeCloseTo(3.6, 2);
-  });
-
-  it('integrates the cluster hit table for LRM-10 at p=0.5', () => {
-    // Spec scenario "Cluster weapon expected damage"
-    // hitProbability × expectedHits × damagePerMissile.
-    // Per the in-repo cluster table that means 0.5 × 6.305 × 1 ≈ 3.15
-    // (the TM-canonical 0.5 × 6.14 × 1 ≈ 3.07 differs only because
-    // the underlying CLUSTER_HIT_TABLE pre-dates this change — see the
-    // note on the cached-table test above).
-    expect(expectedDamage(lrm10, 0.5)).toBeCloseTo(3.15, 1);
-  });
-
-  it('treats Streak SRM-4 as all-or-nothing (4 missiles × 2 damage)', () => {
-    // Spec scenario "Streak weapon all-or-nothing"
-    // hitProbability × launcher total (4 missiles × 2) = 0.6 × 8
-    expect(expectedDamage(streakSrm4, 0.6)).toBeCloseTo(4.8, 2);
-  });
-
-  it('yields zero expected damage at hitProbability = 0', () => {
-    // Spec scenario "Zero hit probability yields zero damage"
-    expect(expectedDamage(mediumLaser, 0)).toBe(0);
-    expect(expectedDamage(lrm10, 0)).toBe(0);
-    expect(expectedDamage(streakSrm4, 0)).toBe(0);
-  });
-
-  it('yields zero expected damage for one-shot launchers with 0 remaining', () => {
-    // Spec scenario "One-shot weapon respects remaining shots"
-    expect(expectedDamage(oneShotSrm2, 0.5, { remainingShots: 0 })).toBe(0);
-  });
-
-  it('respects depleted ammo bins for non-energy weapons', () => {
-    // Reasoning: an LRM with 0 remaining shots can't fire even though
-    // it isn't tagged "one-shot" — preview should read 0.
-    expect(expectedDamage(lrm10, 0.5, { remainingShots: 0 })).toBe(0);
-  });
-
-  it('clamps hit probabilities outside [0, 1] before applying math', () => {
-    // Defensive: a buggy upstream that sends 1.5 should not push
-    // expected damage above the canonical mean.
-    expect(expectedDamage(mediumLaser, 1.5)).toBe(5);
-    expect(expectedDamage(mediumLaser, -0.2)).toBe(0);
-  });
-
-  it('returns identical results for 1000 consecutive identical calls', () => {
-    // Pure function — proves no hidden randomness.
-    const baseline = expectedDamage(lrm10, 0.5);
-    for (let i = 0; i < 1000; i++) {
-      expect(expectedDamage(lrm10, 0.5)).toBe(baseline);
-    }
-  });
-});
-
-// ---------------------------------------------------------------------------
-// damageVariance
-// ---------------------------------------------------------------------------
-
-describe('damageVariance', () => {
-  it('matches Bernoulli stddev for single-shot weapons (sqrt(p(1-p)) × dmg)', () => {
-    // Spec scenario "Single-shot weapon stddev"
-    // sqrt(0.5 × 0.5) × 5 = 0.5 × 5 = 2.5
-    expect(damageVariance(mediumLaser, 0.5)).toBeCloseTo(2.5, 4);
-  });
-
-  it('clamps stddev to 0 at hit probability 1.0', () => {
-    // Spec scenario "Stddev clamps to zero at extreme probabilities"
-    expect(damageVariance(mediumLaser, 1.0)).toBe(0);
-  });
-
-  it('clamps stddev to 0 at hit probability 0.0', () => {
-    expect(damageVariance(mediumLaser, 0.0)).toBe(0);
-  });
-
-  it('produces strictly higher stddev for cluster than equivalent Bernoulli', () => {
-    // Spec scenario "Cluster weapon stddev includes cluster distribution"
-    // For LRM-10 at p=0.5, cluster variance contributes on top of
-    // Bernoulli, so stddev > sqrt(p(1-p)) × E[damage].
-    const cluster = damageVariance(lrm10, 0.5);
-    const expectedMean = expectedDamage(lrm10, 0.5);
-    const bernoulliEquivalent = Math.sqrt(0.5 * 0.5) * expectedMean;
-    expect(cluster).toBeGreaterThan(bernoulliEquivalent);
-  });
-
-  it('returns Bernoulli stddev for Streak (no cluster table integration)', () => {
-    // Streak total damage = 4 × 2 = 8. stddev at p=0.5 = sqrt(0.25) × 8 = 4.
-    expect(damageVariance(streakSrm4, 0.5)).toBeCloseTo(4, 4);
-  });
-
-  it('returns 0 for one-shot launchers with no remaining shots', () => {
-    expect(damageVariance(oneShotSrm2, 0.5, { remainingShots: 0 })).toBe(0);
   });
 });
 
