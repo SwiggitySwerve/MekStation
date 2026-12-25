@@ -862,6 +862,9 @@ export function ammoDumpOrderBin(
 /** The order's `weaponId` that switches a Radical Heat Sink System. */
 export const RADICAL_HEAT_SINKS_ORDER_ID = 'radical-heat-sinks';
 
+/** The order's `weaponId` that has a command console's crew swap seats. */
+export const CREW_SWAP_ORDER_ID = 'crew-swap';
+
 /** A turn of an active Blue Shield, with the roll it made from the sixth on. */
 export interface IBlueShieldCheckedPayload {
   readonly unitId: string;

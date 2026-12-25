@@ -734,6 +734,9 @@ export interface IMatchStore
    */
   getLastCommandReceipt?(matchId: string): Promise<IMatchCommandReceipt | null>;
 
+  /** Everybody with a command in the match as it stands, the server included; not its creator. */
+  getCommandActors?(matchId: string): Promise<readonly string[]>;
+
   /**
    * True when a rewind archived a receipt with this command id. The host
    * rejects client reuse even for older rows lacking a request fingerprint.

@@ -8,7 +8,11 @@
  */
 
 import type { IMovementEvent } from '@/simulation/ai/AIPlayerEvents';
-import type { IGameSession, IHexCoordinate } from '@/types/gameplay';
+import type {
+  ICombatLog,
+  IGameSession,
+  IHexCoordinate,
+} from '@/types/gameplay';
 import type { DiceRoller } from '@/utils/gameplay/diceTypes';
 
 import { type Facing, LockState, MovementType } from '@/types/gameplay';
@@ -27,6 +31,12 @@ import {
 } from './aiMovementPlanning';
 import { applyInteractiveSessionMovement } from './InteractiveSession.actions.movement';
 
+/** The part of a computer's turn the choice reads; the simulator has no more. */
+type IShakeOffTurn = Pick<
+  IAIMovementTurn,
+  'capability' | 'grid' | 'unit' | 'unitId'
+> & { readonly session: ICombatLog };
+
 export interface IAIShakeOffOrder {
   readonly to: IHexCoordinate;
   readonly facing: Facing;
@@ -35,7 +45,7 @@ export interface IAIShakeOffOrder {
 
 /** Whether the drive would owe the driver a skid or sideslip roll. */
 function risksControl(
-  { session, grid, unit, unitId, capability }: IAIMovementTurn,
+  { session, grid, unit, unitId, capability }: IShakeOffTurn,
   { to, facing, path }: IAIShakeOffOrder,
   mpUsed: number,
 ): boolean {
@@ -67,7 +77,7 @@ function risksControl(
  * computer would make.
  */
 export function chooseAIShakeOffOrder(
-  turn: IAIMovementTurn,
+  turn: IShakeOffTurn,
   moveEvent: IMovementEvent | null,
 ): IAIShakeOffOrder | null {
   const { unit, capability } = turn;

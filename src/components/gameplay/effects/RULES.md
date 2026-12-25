@@ -35,4 +35,5 @@ same answer.
 
 Lasting marks come from the whole log and show at once.
 
-An attack is drawn only while it plays.
+An attack is drawn only while it plays. When one of its ends drops out of sight
+it is over, also if the end comes back before its time is up.

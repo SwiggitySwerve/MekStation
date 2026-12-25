@@ -35,13 +35,15 @@ export function isSmallUnit(
   );
 }
 
-/** Whether this is a platoon or squad whose troopers carry the implants. */
+/**
+ * Whether the troopers or the crew carry the implants. MegaMek does nothing
+ * for a ProtoMech (TWGameManager.java:14044-14056).
+ */
 export function carriesSuicideImplants(
   unit: Pick<IUnitGameState, 'combatState' | 'abilities'>,
 ): boolean {
-  const kind = unit.combatState?.kind;
   return (
-    (kind === 'platoon' || kind === 'squad') &&
+    unit.combatState?.kind !== 'proto' &&
     hasSPA(unit.abilities ?? [], 'suicide_implants')
   );
 }

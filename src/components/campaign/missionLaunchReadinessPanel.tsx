@@ -10,6 +10,7 @@ import type { RecordedHouseRules } from '@/types/gameplay/HouseRules';
 
 import { CampaignPanel } from '@/components/campaign/CampaignPanel';
 import { CampaignFact } from '@/components/campaign/CampaignRow';
+import { ReadinessReasonText } from '@/components/campaign/ReadinessReasonText';
 import { BattleRulesSummary } from '@/components/gameplay/campaignRules/BattleRulesSummary';
 import { Badge, buttonClasses, Checkbox, LoadingState } from '@/components/ui';
 import { AppIcon, type AppIconName } from '@/components/ui/AppIcon';
@@ -72,20 +73,9 @@ export function UnitReadinessReasons({
           // and both carry the severity glyph so the message
           // never reads through color alone.
           role={reason.severity === 'blocker' ? 'alert' : 'status'}
-          className={
-            reason.severity === 'blocker'
-              ? 'flex flex-wrap items-center gap-2 text-xs text-rose-300'
-              : 'flex flex-wrap items-center gap-2 text-xs text-amber-300'
-          }
+          className="flex flex-wrap items-center gap-2 text-xs"
         >
-          <span className="inline-flex items-center gap-1">
-            <AppIcon
-              name={reason.severity === 'blocker' ? 'close' : 'warning'}
-              size="inline"
-              aria-hidden="true"
-            />
-            {reason.message}
-          </span>
+          <ReadinessReasonText {...reason} />
           {reason.actionHref ? (
             <Link
               prefetch={false}
@@ -185,23 +175,25 @@ export function MissionReadinessPanel({
                         {unitProjection.repairTicketCount}
                       </CampaignFact>
                     </span>
-                    <UnitReadinessReasons
-                      unitId={unit.unitId}
-                      reasons={unitProjection.reasons}
-                    />
-                    {buildCustomizeHref &&
-                    isBattleMechReference(unit.unitRef) ? (
-                      <a
-                        href={buildCustomizeHref(unit.unitId)}
-                        className={`${buttonClasses('secondary')} mt-2`}
-                        data-testid={`mission-readiness-customize-${unit.unitId}`}
-                      >
-                        Open Refit Editor
-                      </a>
-                    ) : null}
                   </span>
                 }
               />
+              {/* Outside the label, which is dimmed for a blocked unit. */}
+              <div className="pl-6">
+                <UnitReadinessReasons
+                  unitId={unit.unitId}
+                  reasons={unitProjection.reasons}
+                />
+                {buildCustomizeHref && isBattleMechReference(unit.unitRef) ? (
+                  <a
+                    href={buildCustomizeHref(unit.unitId)}
+                    className={`${buttonClasses('secondary')} mt-2`}
+                    data-testid={`mission-readiness-customize-${unit.unitId}`}
+                  >
+                    Open Refit Editor
+                  </a>
+                ) : null}
+              </div>
             </div>
           );
         })}
