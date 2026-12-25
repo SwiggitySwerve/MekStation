@@ -1,6 +1,7 @@
 /**
- * The events for each thing a slide ran into (`planSlide`). A building and a
- * unit in a flyer's way only stop the unit in front of them.
+ * The events for each thing a slide ran into (`planSlide`). A fuel tank, a
+ * building without a construction factor and a unit in a flyer's way only stop
+ * the unit in front of them.
  */
 import { resolveEdge } from '@/simulation/ai/RetreatAI';
 import {
@@ -10,12 +11,12 @@ import {
   type IGameSession,
   type IHexCoordinate,
   type IPhysicalDisplacement,
-  type VehicleAttackDirection,
 } from '@/types/gameplay';
 import { itemAt } from '@/utils/indexed';
 
 import type { ISlideBattle } from './gameSessionSlideBattle';
 
+import { strikeInfantry } from './buildingCollapse';
 import {
   createPSRResolvedEvent,
   createPSRTriggeredEvent,
@@ -31,6 +32,7 @@ import {
 } from './gameSessionSlideCharge';
 import { appendVehicleEvents } from './gameSessionSlideDamage';
 import { arcToward, slideKindOf } from './gameSessionSlideUnits';
+import { strikeWall, vehicleSideToward } from './gameSessionSlideWall';
 import {
   emitMotiveDamage,
   emitVehicleForcedLanding,
@@ -41,15 +43,6 @@ import { fallDropBetween } from './movement/fallDrop';
 import { groupsOfFive, type SlideConsequence } from './movement/skidSlide';
 import { appendUnitFall, unitMass } from './unitFall';
 import { sideslipCrash } from './vehicleAirborneCrash';
-
-const CRASH_SIDES: readonly VehicleAttackDirection[] = [
-  'front',
-  'left',
-  'left',
-  'rear',
-  'right',
-  'right',
-];
 
 export interface ISlideContext {
   readonly shoves: ReadonlyMap<string, readonly IPhysicalDisplacement[]>;
@@ -101,7 +94,7 @@ export function applyConsequence(
     case 'fall': {
       // A 'Mech takes a second fall, down the drop (TWGameManager.java:5040).
       if (slideKindOf(self()) === 'mek') {
-        return appendSlideFall(session, battle, consequence.hex, context);
+        return appendSlideFall(session, battle, consequence, context);
       }
       // Tonnage/10 for each level fallen and one more, on a random side.
       const damage =
@@ -121,16 +114,26 @@ export function applyConsequence(
       return strike(session, unitId, groupsOfFive(damage), side);
     }
     case 'air_crash': {
-      const side = itemAt(
-        CRASH_SIDES,
-        (self().facing - context.direction + 6) % 6,
-      );
+      const side = vehicleSideToward(self(), context.direction);
       return appendVehicleEvents(session, battle, (params, vehicle, output) =>
         emitVehicleForcedLanding(params, vehicle, output, (flight, struck) =>
           sideslipCrash(flight, struck, context.crashHexes, side),
         ),
       );
     }
+    case 'run_over':
+      return strikeInfantry(
+        session,
+        {
+          targetId: consequence.unitId,
+          sourceId: unitId,
+          groups: [consequence.damage],
+        },
+        d6Roller,
+        battle.grid,
+      );
+    case 'wall':
+      return strikeWall(session, battle, consequence, context.direction);
     case 'bogged_down':
       return appendEvent(
         session,
@@ -161,7 +164,7 @@ export function applyConsequence(
       });
     }
     default:
-      // A building and a unit in a flyer's way only stop it.
+      // The other buildings and a unit in a flyer's way only stop it.
       return session;
   }
 }
@@ -195,7 +198,10 @@ function appendPushedOff(session: IGameSession, unitId: string): IGameSession {
 function appendSlideFall(
   session: IGameSession,
   { unitId, grid, d6Roller }: ISlideBattle,
-  into: IHexCoordinate,
+  {
+    hex: into,
+    levels,
+  }: { readonly hex: IHexCoordinate; readonly levels: number },
   { direction }: ISlideContext,
 ): IGameSession {
   const unit = session.currentState.units[unitId]!;
@@ -206,7 +212,11 @@ function appendSlideFall(
     unitId,
     pilotingTarget:
       session.units?.find((entry) => entry.id === unitId)?.piloting ?? 5,
-    drop: fallDropBetween(grid, from, into),
+    // Off or onto a roof, the hexes alone do not tell how far.
+    drop: {
+      waterDepth: fallDropBetween(grid, from, into)?.waterDepth ?? 0,
+      height: levels,
+    },
     d6Roller,
     grid,
     reason: 'skid',

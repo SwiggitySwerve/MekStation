@@ -51,6 +51,7 @@ import {
   describeMatchRecord,
   digestRecordedState,
   findBrokenEntry,
+  isWholeRecordIntact,
   matchEntrySigningBytes,
   matchRecordHeaderDigest,
 } from './matchRecord';
@@ -117,6 +118,28 @@ const entryOf = (row: IEntryRow): IMatchRecordEntry => ({
   signature: row.signature,
 });
 
+function recordOf(
+  row: IRecordRow | undefined,
+  entries: readonly IEntryRow[],
+): IStoredMatchRecord | null {
+  if (!row?.header_json) return null;
+  return {
+    header: JSON.parse(row.header_json) as IMatchRecordHeader,
+    lastSequence: row.last_sequence,
+    entries: entries.map(entryOf),
+  };
+}
+
+/** The first entry that is missing, moved, changed or badly signed, or null. */
+const damageIn = (
+  record: IStoredMatchRecord,
+): Extract<MatchRecordCheck, { kind: 'broken' }> | null =>
+  findBrokenEntry(record.entries, {
+    headerDigest: matchRecordHeaderDigest(record.header),
+    after: null,
+    lastSequence: record.lastSequence,
+  });
+
 function stateAfter(
   matchId: string,
   before: IGameState | null,
@@ -133,6 +156,8 @@ export class MatchRecordBook {
   private readonly held = new Map<string, IHeldState>();
   /** What `recheck` read of each match when it was last found intact. */
   private readonly intact = new Map<string, string>();
+  /** The checks `checkAhead` is running, for others who ask meanwhile. */
+  private readonly checking = new Map<string, Promise<void>>();
   private key: { readonly signer: string; readonly secret: KeyObject } | null =
     null;
 
@@ -387,42 +412,81 @@ export class MatchRecordBook {
   check = (matchId: string): MatchRecordCheck => {
     const record = this.read(matchId);
     if (record === null) return { kind: 'unsigned' };
-    const { header, lastSequence, entries } = record;
     return (
-      findBrokenEntry(entries, {
-        headerDigest: matchRecordHeaderDigest(header),
-        after: null,
-        lastSequence,
-      }) ?? {
+      damageIn(record) ?? {
         kind: 'intact',
-        header,
-        stateDiffersAt: this.firstOtherState(matchId, entries),
+        header: record.header,
+        stateDiffersAt: this.firstOtherState(matchId, record.entries),
       }
     );
   };
 
   /**
-   * What `check` finds wrong, or null. A record found intact is not checked
-   * again by this process while every value `check` reads is the same; their
-   * digest is compared on each call. Damage is never remembered.
+   * What `check` finds wrong, or null; the battle is not played. A record
+   * found intact is not checked again by this process while every value
+   * `check` reads is the same; their digest is compared on each call. Damage
+   * is never remembered.
    */
   recheck = (
     matchId: string,
-  ): Extract<MatchRecordCheck, { kind: 'broken' }> | null =>
-    // One transaction, so the digest and the check read the same rows.
-    this.db.transaction(() => {
-      const stored = createHash('sha256')
-        .update(
-          JSON.stringify([this.recordRow(matchId), this.entries(matchId, 0)]),
-        )
-        .digest('base64');
-      if (this.intact.get(matchId) === stored) return null;
-      const result = this.check(matchId);
-      if (result.kind === 'broken') return result;
-      if (this.intact.size >= REMEMBERED_CHECKS) this.intact.clear();
-      this.intact.set(matchId, stored);
-      return null;
-    })();
+  ): Extract<MatchRecordCheck, { kind: 'broken' }> | null => {
+    const { row, entries, digest } = this.rowsWithDigest(matchId);
+    if (this.intact.get(matchId) === digest) return null;
+    const record = recordOf(row, entries);
+    const damage = record && damageIn(record);
+    if (damage) return damage;
+    this.rememberIntact(matchId, digest);
+    return null;
+  };
+
+  /**
+   * Checks the record ahead of `recheck`, with the signatures on Node's
+   * thread pool. It gives no verdict: it only remembers the digest of the
+   * values it found intact, so `recheck` still judges a record that is
+   * damaged or that changed while this ran. A record found intact before is
+   * left to `recheck`, which only has to compare its digest.
+   */
+  checkAhead = (matchId: string): Promise<void> => {
+    if (this.intact.has(matchId)) return Promise.resolve();
+    const running = this.checking.get(matchId);
+    if (running) return running;
+    const check = this.checkInPool(matchId).finally(() =>
+      this.checking.delete(matchId),
+    );
+    this.checking.set(matchId, check);
+    return check;
+  };
+
+  private async checkInPool(matchId: string): Promise<void> {
+    const { row, entries, digest } = this.rowsWithDigest(matchId);
+    const record = recordOf(row, entries);
+    if (record === null) return;
+    const { header, lastSequence } = record;
+    const headerDigest = matchRecordHeaderDigest(header);
+    if (await isWholeRecordIntact(record.entries, headerDigest, lastSequence))
+      this.rememberIntact(matchId, digest);
+  }
+
+  private rememberIntact(matchId: string, digest: string): void {
+    if (this.intact.size >= REMEMBERED_CHECKS) this.intact.clear();
+    this.intact.set(matchId, digest);
+  }
+
+  /** The rows `read` makes a record of, and a digest of all their values. */
+  private rowsWithDigest(matchId: string): {
+    readonly row: IRecordRow | undefined;
+    readonly entries: readonly IEntryRow[];
+    readonly digest: string;
+  } {
+    // One transaction, so both tables are read at the same moment.
+    const [row, entries] = this.db.transaction(
+      () => [this.recordRow(matchId), this.entries(matchId, 0)] as const,
+    )();
+    const digest = createHash('sha256')
+      .update(JSON.stringify([row, entries]))
+      .digest('base64');
+    return { row, entries, digest };
+  }
 
   /** What comes before the entry `check` names; null when nothing is wrong. */
   intactPart = (matchId: string): IIntactMatchPart | null => {
@@ -442,13 +506,8 @@ export class MatchRecordBook {
 
   /** The whole record as it is stored, or null for a match without one. */
   read = (matchId: string): IStoredMatchRecord | null => {
-    const record = this.recordRow(matchId);
-    if (!record?.header_json) return null;
-    return {
-      header: JSON.parse(record.header_json) as IMatchRecordHeader,
-      lastSequence: record.last_sequence,
-      entries: this.entries(matchId, 0).map(entryOf),
-    };
+    const row = this.recordRow(matchId);
+    return recordOf(row, row?.header_json ? this.entries(matchId, 0) : []);
   };
 
   /** Writes entries that already carry their proof behind the newest one. */

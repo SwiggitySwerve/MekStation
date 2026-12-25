@@ -1,3 +1,7 @@
+/**
+ * A unit struck by a skid: the unintended charge, the push out of the final
+ * hex and the damage in groups.
+ */
 import {
   type Facing,
   FiringArc,
@@ -5,10 +9,12 @@ import {
   type IGameSession,
   type IPendingPSR,
   type IPhysicalDisplacement,
+  type IUnitGameState,
 } from '@/types/gameplay';
 
 import type { ISlideBattle } from './gameSessionSlideBattle';
 
+import { shelterSessionBlows } from './buildingShelter';
 import { buildDefaultComponentDamageState } from './componentDamage';
 import { struckInGroupsEvents } from './fallOnUnit';
 import {
@@ -16,12 +22,9 @@ import {
   createPSRTriggeredEvent,
 } from './gameEvents';
 import { appendEvent } from './gameSessionEvents';
+import { breakWallsOfShoves } from './gameSessionForcedWall';
 import { arcToward, slideKindOf } from './gameSessionSlideUnits';
 import { hexNeighbor } from './hexMath';
-/**
- * A unit struck by a skid: the unintended charge, the push out of the final
- * hex and the damage in groups.
- */
 import { planShovedTerrainPSRs } from './movement/shovedTerrainPsrs';
 import { groupsOfFive, type SlideConsequence } from './movement/skidSlide';
 import {
@@ -48,10 +51,10 @@ export function strikerFor({ unitId, grid, d6Roller }: ISlideBattle) {
     ).reduce(appendEvent, current);
 }
 
-/** The record of one unit charged or pushed, then its rolls. */
+/** The record of one unit charged or pushed, then its rolls and walls. */
 export function appendShove(
   session: IGameSession,
-  { unitId, grid }: ISlideBattle,
+  { unitId, grid, d6Roller }: ISlideBattle,
   targetId: string,
   outcome: {
     readonly roll: number;
@@ -98,7 +101,13 @@ export function appendShove(
       current = appendQueuedPsr(current, displacement.unitId, psr);
     }
   }
-  return current;
+  return breakWallsOfShoves(current, {
+    displacements: outcome.displacements,
+    moverId: unitId,
+    grid,
+    d6Roller,
+    phase: GamePhase.Movement,
+  });
 }
 
 /** A piloting roll the struck unit rolls at the end of the phase. */
@@ -125,9 +134,31 @@ function appendQueuedPsr(
   );
 }
 
+/** What a sliding unit deals when it hits `target`, and takes itself. */
+export function slideChargeDamage(
+  session: IGameSession,
+  slider: IUnitGameState,
+  target: IUnitGameState,
+  hexesMoved: number,
+): { readonly toTarget: number; readonly toSlider: number } {
+  const input = {
+    attackType: 'charge' as const,
+    attackerTonnage: unitMass(slider, session.units),
+    targetTonnage: unitMass(target, session.units),
+    hexesMoved,
+    pilotingSkill: slider.piloting ?? 5,
+    componentDamage: buildDefaultComponentDamageState(),
+  };
+  return {
+    toTarget: calculateChargeDamageToTarget(input),
+    toSlider: calculateChargeDamageToAttacker(input),
+  };
+}
+
 /**
  * The charge of a unit in the way: the record with its push, then on a hit
- * damage to both (TWGameManager.java:16037-16345).
+ * damage to both (TWGameManager.java:16037-16345). A building around the target
+ * takes its part of each blow.
  */
 export function appendCharge(
   session: IGameSession,
@@ -146,32 +177,33 @@ export function appendCharge(
     slideKindOf(target) === 'mek' && !target.prone ? 'kick' : 'normal';
   const targetArc = arcToward(target, from);
   const ownArc = arcToward({ ...attacker, position: from }, charge.hex);
-  let current = appendShove(session, battle, charge.unitId, {
+  const damage = slideChargeDamage(session, attacker, target, slid.hexesBefore);
+  // Worked out before the push takes the target out of the building.
+  const sheltered = charge.hit
+    ? shelterSessionBlows(session, battle.grid, GamePhase.Movement, {
+        targetId: charge.unitId,
+        physicalAttack: 'charge',
+        damages: groupsOfFive(damage.toTarget),
+      })
+    : { session, damages: [] };
+  let current = appendShove(sheltered.session, battle, charge.unitId, {
     roll: charge.roll,
     toHitNumber: charge.targetNumber ?? 0,
     hit: charge.hit,
     displacements: shove ?? [],
   });
   if (!charge.hit) return current;
-  const input = {
-    attackType: 'charge' as const,
-    attackerTonnage: unitMass(attacker, session.units),
-    targetTonnage: unitMass(target, session.units),
-    hexesMoved: slid.hexesBefore,
-    pilotingSkill: attacker.piloting ?? 5,
-    componentDamage: buildDefaultComponentDamageState(),
-  };
   current = strike(
     current,
     unitId,
-    groupsOfFive(calculateChargeDamageToAttacker(input)),
+    groupsOfFive(damage.toSlider),
     ownArc,
     charge.unitId,
   );
   current = strike(
     current,
     charge.unitId,
-    groupsOfFive(calculateChargeDamageToTarget(input)),
+    sheltered.damages.filter((left) => left > 0),
     targetArc,
     unitId,
     table,

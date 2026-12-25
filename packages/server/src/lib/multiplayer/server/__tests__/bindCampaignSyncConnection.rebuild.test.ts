@@ -173,7 +173,7 @@ describe('bindCampaignSyncConnection during a campaign history rebuild', () => {
       matchId: MATCH_ID,
       verifiedPlayerId: 'pid_host',
       logger: quietLogger,
-      replicaStore: null,
+      grantChannel: null,
     });
     socket.inbound({
       kind: 'CampaignJoin',

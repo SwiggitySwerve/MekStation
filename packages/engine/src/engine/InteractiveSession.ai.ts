@@ -399,7 +399,11 @@ function runInteractiveSessionWeaponAI(
       setSession(lockHeldFire(session, unitId));
       continue;
     }
-    const bombing = chooseAIBombing(session, unitId, context.grid);
+    const bombing = chooseAIBombing(
+      session,
+      unitId,
+      viewerKnownSessionUnits(session, context.grid, context.side),
+    );
     if (bombing) {
       setSession(declareBombing(session, bombing));
       continue;

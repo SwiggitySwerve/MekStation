@@ -94,7 +94,7 @@ it.each([
 it.each([
   ['ba-ammo-lrm-1', [BATTLE_ARMOR]],
   [
-    'lrm-ammo',
+    'ammo-lrm-5',
     [BATTLEMECH, PROTOMECH, VEHICLE, VTOL, SUPPORT_VEHICLE, ...AERO],
   ],
   ['clan-machine-gun-ammo-proto', [PROTOMECH]],
@@ -144,6 +144,20 @@ it.each([
     VTOL,
     SUPPORT_VEHICLE,
   ]);
+});
+
+// The catalog has each of these for every launcher size, as MegaMek does.
+it.each([
+  'atm-standard-ammo',
+  'atm-er-ammo',
+  'atm-he-ammo',
+  'lrm-ammo',
+  'mrm-ammo',
+  'srm-ammo',
+  'streak-srm-ammo',
+])('offers %s, which names no launcher size, to no unit', (id) => {
+  expect(offeredTo(id, true)).toEqual([]);
+  expect(getEquipmentLookupService().getById(id)?.id).toBe(id);
 });
 
 it('keeps Taser Ammo for battle armor, which carries it in official units', () => {

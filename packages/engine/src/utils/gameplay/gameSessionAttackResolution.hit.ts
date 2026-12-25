@@ -412,10 +412,21 @@ function applyHitGroup(
   let currentSession = input.session;
   const { isClusterRack, isIndirectFire } = prepared;
   let { weaponData: resolvedWeaponData } = prepared;
+  // Cluster racks resolve damage from a projectile count (cluster, Streak, AMS).
+  const glancing = resolveLowProfileGlancingHit({
+    targetQuirks: input.targetState.unitQuirks,
+    attackRoll: input.attackRollTotal,
+    toHitNumber: input.weaponToHitNumber,
+    damage: resolvedWeaponData.damage,
+    projectileResolved: isClusterRack,
+  });
+  const native = hasNativeHitTable(input.targetState);
+  if (native)
+    resolvedWeaponData = { ...resolvedWeaponData, damage: glancing.damage };
   // A building takes its part of a hit on a unit inside it, before that unit's
   // own damage. The 'Mech path does it once cover has had its say.
   const sheltered =
-    hasNativeHitTable(input.targetState) && resolvedWeaponData.mode !== 'Heat'
+    native && resolvedWeaponData.mode !== 'Heat'
       ? shelterWeaponHit(currentSession, input, resolvedWeaponData.damage)
       : undefined;
   if (sheltered) {
@@ -438,6 +449,7 @@ function applyHitGroup(
     weaponData: resolvedWeaponData,
     attackRollTotal: input.attackRollTotal,
     toHitNumber: input.weaponToHitNumber,
+    glancingModifier: glancing.criticalHitModifier,
     laterHit,
     attackDirection: input.arcString,
     ammoBinId: input.ammoBinIdForResolved,
@@ -471,14 +483,6 @@ function applyHitGroup(
       criticalD6Roller: input.criticalD6Roller,
     });
   const edgePayload = buildAttackResolvedEdgePayload(hitLocationResult);
-  // Cluster racks resolve damage from a projectile count (cluster, Streak, AMS).
-  const glancing = resolveLowProfileGlancingHit({
-    targetQuirks: input.targetState.unitQuirks,
-    attackRoll: input.attackRollTotal,
-    toHitNumber: input.weaponToHitNumber,
-    damage: resolvedWeaponData.damage,
-    projectileResolved: isClusterRack,
-  });
   if (absorbedByPartialCover) {
     const absorbed = appendEvent(
       currentSession,

@@ -118,6 +118,41 @@ describe('shooting at a hex in a battle', () => {
     }
   });
 
+  // WeaponHandler.java:1887-1899: 5 or less on 2d6, then the laser's 7 with 2
+  // for the accident and, for a light building, -2.
+  it.each([
+    ['lights', [2, 3, 3, 4], ['light_woods', 'building', 'fire'], undefined, 0],
+    ['misses', [2, 3, 3, 3], ['light_woods', 'building'], 45, 5],
+    ['stays calm at', [3, 3], ['light_woods', 'building'], 45, 5],
+  ] as const)(
+    'a shot at woods around a building %s it by accident',
+    (_, dice, left, terrainFactor, damage) => {
+      const tile: IHexTerrain = {
+        ...woods,
+        features: [
+          { type: TerrainType.LightWoods, level: 1 },
+          { type: TerrainType.Building, level: 1, constructionFactor: 15 },
+        ],
+      };
+      const { live, grid, roller } = battle(tile, [6, 6, ...dice], 1, [
+        START_FIRES,
+      ]);
+      live.applyHexAttack(order('woods'));
+      live.advancePhase();
+      expect(roller).toHaveBeenCalledTimes(6 + dice.length);
+      const after = features(grid, tile);
+      expect(after.map(({ type }) => type)).toEqual(left);
+      // The shot that lights the hex clears nothing.
+      expect(after[0]?.terrainFactor).toBe(terrainFactor);
+      expect(live.getSession().events).toContainEqual(
+        expect.objectContaining({
+          type: GameEventType.HexAttackResolved,
+          payload: expect.objectContaining({ damage }),
+        }),
+      );
+    },
+  );
+
   it('does not offer to light a hex without the rule', () => {
     const { live } = battle(woods, []);
     expect(() => live.applyHexAttack(order('ignite'))).toThrow(

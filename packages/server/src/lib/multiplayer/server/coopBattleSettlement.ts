@@ -112,7 +112,7 @@ async function settle(
     host,
     deriveCoopBattleConsequences({
       outcome,
-      campaignId,
+      campaign: { id: campaignId, rngSeed: record.body.rngSeed },
       playerSide: GameSide.Player,
       missionPayout: 0,
       designations: Object.fromEntries(

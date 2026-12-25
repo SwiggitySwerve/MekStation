@@ -50,7 +50,7 @@ Actual upstream differences in mechanics:
 
 ## Evade
 
-Evade is a movement type (`movement/declaredMovementState.ts`), so an evading unit never qualifies for a charge or Death From Above. Its activation rules are a local decision that keeps event streams reproducible. Its attack bars match upstream.
+Evade is a movement type (`movement/declaredMovementState.ts`), so an evading unit never qualifies for a charge or Death From Above. Its activation rules are a local decision that keeps event streams reproducible. Its attack bars match upstream. A landed aircraft cannot evade, but a landed Land-Air 'Mech in fighter mode can (`withTaxiLimit` in `movement/runtimeCapability.ts`).
 
 - Shooting: an evading unit keeps its activation. Any shot it declares is recorded as `AttackInvalid` with `AttackerEvading` and rolls no dice (`invalidateEvadingAttackerAttack` in `gameSessionAttackResolutionValidation.ts`, `invalidateAttackDeclaration` in `gameSessionCore.attack.ts`). Upstream bars fire from an evading unit other than a DropShip or JumpShip (`ComputeToHitIsImpossible.java:328-331`).
 - Early melee: an adjacent evading unit receives an activation only with Street Fighter (`participatesInPhysicalWindow`).

@@ -4,9 +4,12 @@ import type { Transaction } from '@/types/campaign/Transaction';
 
 import { CampaignPanel } from '@/components/campaign/CampaignPanel';
 import { Badge, Notice } from '@/components/ui';
+import { KindSign, type LogKind, LogMoney } from '@/components/ui/LogKind';
 
 import type { GmLedgerPreview } from './GmCampaignInterventionControlPlane.helpers';
 
+import { campaignLogLine } from '../campaignLogLine';
+import { CampaignLogWords } from '../CampaignLogRow';
 import {
   findFundsEffect,
   findTimeEffect,
@@ -25,15 +28,14 @@ export interface IGmPreviewBase {
 }
 
 /** Players read words for the engine's domain, kind and status names. */
-const DOMAIN_WORDS: Readonly<Record<string, string>> = {
-  economy: 'Funds',
-  repair: 'Repairs',
-  salvage: 'Salvage',
-  'post-combat': 'Post-Battle',
-  time: 'Campaign Time',
+const DOMAIN_SIGNS: Readonly<Record<string, readonly [LogKind, string]>> = {
+  economy: ['finances', 'Funds'],
+  repair: ['repair', 'Repairs'],
+  salvage: ['salvage', 'Salvage'],
+  'post-combat': ['battle', 'Post-Battle'],
+  time: ['date', 'Campaign Time'],
 };
 const KIND_WORDS: Readonly<Record<string, string>> = {
-  undo: 'Reversal',
   fix: 'Fix',
   reload: 'Reload',
 };
@@ -41,6 +43,11 @@ const STATUS_WORDS: Readonly<Record<string, string>> = {
   ready: 'Preview ready',
   blocked: 'Preview blocked',
 };
+
+/** A message of the preview, with icons for its standard words and money. */
+function words(text: string): React.ReactElement {
+  return <CampaignLogWords parts={campaignLogLine('technical', text).parts} />;
+}
 
 export function GmPreviewPanel({
   preview,
@@ -76,14 +83,28 @@ export function GmPreviewPanel({
   const beforeBalanceCents =
     fundsEffect?.before.balanceCents ?? base.balanceCents;
 
+  const domain = DOMAIN_SIGNS[preview.domain];
+
   return (
     <CampaignPanel
       title="Correction Preview"
       data-testid="gm-ledger-preview-panel"
       actions={
         <div className="flex flex-wrap items-center gap-2">
-          <Badge>{DOMAIN_WORDS[preview.domain] ?? preview.domain}</Badge>
-          <Badge>{KIND_WORDS[preview.kind] ?? preview.kind}</Badge>
+          <Badge>
+            {domain ? (
+              <KindSign kind={domain[0]} word={domain[1]} />
+            ) : (
+              preview.domain
+            )}
+          </Badge>
+          <Badge>
+            {preview.kind === 'undo' ? (
+              <KindSign kind="undone" word="Reversal" />
+            ) : (
+              (KIND_WORDS[preview.kind] ?? preview.kind)
+            )}
+          </Badge>
           {/* Preview status folded off the status-card bar into the live preview,
               where the GM reads it alongside the projected effect it describes. */}
           <span data-testid="gm-ledger-preview-status">
@@ -107,7 +128,7 @@ export function GmPreviewPanel({
         className="text-text-theme-primary mt-3 text-sm"
         data-testid="gm-ledger-preview-summary"
       >
-        {preview.publicEffect?.summary ?? preview.reason}
+        {words(preview.publicEffect?.summary ?? preview.reason ?? '')}
       </p>
       {preview.beforeSummary || preview.afterSummary ? (
         <div
@@ -116,15 +137,15 @@ export function GmPreviewPanel({
         >
           <p>
             <span className="text-text-theme-primary font-medium">Before:</span>{' '}
-            {preview.beforeSummary ?? 'No prior state summary'}
+            {words(preview.beforeSummary ?? 'No prior state summary')}
           </p>
           <p>
             <span className="text-text-theme-primary font-medium">After:</span>{' '}
-            {preview.afterSummary ?? 'No projected state summary'}
+            {words(preview.afterSummary ?? 'No projected state summary')}
           </p>
           <p>
             <span className="text-text-theme-primary font-medium">Result:</span>{' '}
-            {preview.resultingStateSummary ?? 'No public result summary'}
+            {words(preview.resultingStateSummary ?? 'No public result summary')}
           </p>
         </div>
       ) : null}
@@ -133,9 +154,9 @@ export function GmPreviewPanel({
           className="text-text-theme-secondary mt-2 font-mono text-sm"
           data-testid="gm-ledger-preview-net-effect"
         >
-          {formatCents(beforeBalanceCents)} -&gt;{' '}
-          {formatCents(afterBalanceCents)} (
-          {formatSignedCents(afterBalanceCents - beforeBalanceCents)})
+          <LogMoney
+            text={`${formatCents(beforeBalanceCents)} -> ${formatCents(afterBalanceCents)} (${formatSignedCents(afterBalanceCents - beforeBalanceCents)})`}
+          />
         </p>
       ) : null}
       {fundsEffect ? (
@@ -166,7 +187,7 @@ export function GmPreviewPanel({
                   key={label}
                   className={cents < 0 ? 'text-red-300' : 'text-emerald-300'}
                 >
-                  {label}: {formatSignedCents(cents)}
+                  {label}: <LogMoney text={formatSignedCents(cents)} />
                 </li>
               ))}
             </ul>
@@ -177,7 +198,7 @@ export function GmPreviewPanel({
               testId="gm-ledger-preview-external-effects"
             >
               {timeEffect.externalEffects.map((effect) => (
-                <li key={effect.ref}>{effect.summary}</li>
+                <li key={effect.ref}>{words(effect.summary)}</li>
               ))}
             </JumpList>
           ) : null}
@@ -190,7 +211,7 @@ export function GmPreviewPanel({
                       ? formatDate(from)
                       : `${formatDate(from)} to ${formatDate(to)}`}
                   </span>{' '}
-                  {text}
+                  {words(text)}
                 </li>
               ))}
             </JumpList>

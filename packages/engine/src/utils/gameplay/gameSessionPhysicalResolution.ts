@@ -22,6 +22,7 @@ import {
 } from './gameEvents';
 import { hasUnitDestroyedEvent } from './gameSessionAttackResolutionHelpers';
 import { appendEvent } from './gameSessionCore';
+import { breakWallsOfShoves } from './gameSessionForcedWall';
 import { appendPhysicalCriticalChecks } from './gameSessionPhysicalCriticals';
 import { appendPhysicalAttackDamageEvents } from './gameSessionPhysicalDamageEvents';
 import {
@@ -277,6 +278,13 @@ export function resolvePhysicalAttackDeclaration(options: {
     fallsOnUnits,
     d6Roller,
     grid,
+  });
+  currentSession = breakWallsOfShoves(currentSession, {
+    displacements,
+    moverId: payload.attackerId,
+    grid,
+    d6Roller,
+    phase: currentSession.currentState.phase,
   });
 
   if (dfaMissFallApplies) {

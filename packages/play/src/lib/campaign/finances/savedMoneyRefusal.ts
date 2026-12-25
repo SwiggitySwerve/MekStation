@@ -17,7 +17,10 @@ import type {
 import { signFor } from '@/lib/finances/transactionSign';
 import { Money } from '@/types/campaign/Money';
 
-import { orderOfBatch } from '../acquisition/shoppingList';
+import {
+  normalizeShoppingList,
+  orderOfBatch,
+} from '../acquisition/shoppingList';
 import { companyPartPrice } from '../contracts/employerSupport';
 import {
   boughtUnitId,
@@ -134,7 +137,7 @@ export function savedMoneyRefusal(
     unitSaleRefusal(start, stored, incoming, added, salePriceOf) ??
     partSaleRefusal(start, incoming, added) ??
     orderRefusal(start, stored, incoming, added) ??
-    refundRefusal(start, stored, incoming, added)
+    refundRefusal(start, incoming, added)
   );
 }
 
@@ -269,8 +272,12 @@ type SavedOrder = NonNullable<
   SerializedCampaignBody['shoppingList']
 >['items'][number];
 
-const ordersOf = ({ shoppingList }: SerializedCampaignBody) =>
-  shoppingList?.items ?? [];
+const ordersOf = ({
+  shoppingList,
+}: Pick<
+  SerializedCampaignBody | ICampaignWithCommand,
+  'shoppingList'
+>): readonly SavedOrder[] => shoppingList?.items ?? [];
 
 /** A quantity that is no amount of units counts as none. */
 const unitCount = (orders: readonly SavedOrder[]): number =>
@@ -283,33 +290,39 @@ const unitCount = (orders: readonly SavedOrder[]): number =>
 /**
  * The orders of both records without those the stored one had delivered. Their
  * units are in stores, so they neither cover a new order nor earn a refund.
+ * Both are read as the page reads them, with an old save's repeated ids told
+ * apart.
  */
 function openOrders(
-  stored: SerializedCampaignBody,
+  start: ICampaignWithCommand,
   incoming: SerializedCampaignBody,
 ): Record<'before' | 'now', readonly SavedOrder[]> {
   const isDelivered = ({ status }: SavedOrder) => status === 'delivered';
   const arrived = new Set(
-    ordersOf(stored)
+    ordersOf(start)
       .filter(isDelivered)
       .map(({ id }) => id),
   );
   return {
-    before: ordersOf(stored).filter((one) => !isDelivered(one)),
-    now: ordersOf(incoming).filter(
-      (one) => !isDelivered(one) || !arrived.has(one.id),
-    ),
+    before: ordersOf(start).filter((one) => !isDelivered(one)),
+    now: ordersOf({
+      shoppingList: normalizeShoppingList(
+        incoming.shoppingList,
+        incoming.currentDate,
+        incoming.partsInventory,
+      ),
+    }).filter((one) => !isDelivered(one) || !arrived.has(one.id)),
   };
 }
 
 /**
- * A part ordered today was paid at its price. The options and repairs may have
- * changed in the same save, so the lower of the two prices is enough. Orders
- * of a day that has passed since depend on that day and are not judged. Nor is
- * a refit's order, which the refit's price paid for; one that no longer names
- * its refit counts as new. A spare a refit took over was paid for by its own
- * order, so it is new only as far as what that order and its batches still
- * wait for grows.
+ * Units ordered today were paid at their price. The options and repairs may
+ * have changed in the same save, so the lower of the two prices is enough.
+ * Orders of a day that has passed since depend on that day and are not judged.
+ * Nor is a refit's order, which the refit's price paid for; one that no longer
+ * names its refit counts as new. An order and its batches are judged together:
+ * what they wait for of each part may be split, taken over by a refit or
+ * delivered, and whatever it grows by has to be paid.
  */
 function orderRefusal(
   start: ICampaignWithCommand,
@@ -320,39 +333,33 @@ function orderRefusal(
   if (stored.currentDate !== incoming.currentDate) return undefined;
   const paidAlone = ({ refitOrderId, takenOver }: SavedOrder) =>
     !refitOrderId || takenOver;
-  const open = openOrders(stored, incoming);
-  const before = open.before.filter(paidAlone);
+  const open = openOrders(start, incoming);
   const now = open.now.filter(paidAlone);
-  const known = new Set(
-    ordersOf(stored)
-      .filter(paidAlone)
-      .map(({ id }) => id),
-  );
-  const countOf = (items: typeof now, { id, partId }: SavedOrder) =>
-    unitCount(
-      items.filter(
-        (one) =>
-          orderOfBatch(one.id) === orderOfBatch(id) && one.partId === partId,
-      ),
-    );
-  const orders = now.filter(
-    (one) => !known.has(one.id) && countOf(now, one) > countOf(before, one),
-  );
-  if (orders.length === 0) return undefined;
+  if (now.length === 0) return undefined;
   const after = {
     ...deserializeCampaignBody(incoming),
     shoppingList: start.shoppingList,
   };
-  const underpaid = orders.some(({ id, partId, quantity }) => {
-    const paid = added.find((one) => one.id === ORDER + id)?.amount ?? 0;
-    return (
-      paid <
-      Math.min(
-        companyPartPrice(start, partId, quantity),
-        companyPartPrice(after, partId, quantity),
-      )
-    );
-  });
+  const underpaid = [...new Set(now.map(({ id }) => orderOfBatch(id)))].some(
+    (order) => {
+      const ofOrder = ({ id }: SavedOrder) => orderOfBatch(id) === order;
+      const waiting = now.filter(ofOrder);
+      const waited = open.before.filter(paidAlone).filter(ofOrder);
+      let due = 0;
+      for (const partId of new Set(waiting.map((one) => one.partId))) {
+        const ofPart = (one: SavedOrder) => one.partId === partId;
+        const more =
+          unitCount(waiting.filter(ofPart)) - unitCount(waited.filter(ofPart));
+        if (more > 0)
+          due += Math.min(
+            companyPartPrice(start, partId, more),
+            companyPartPrice(after, partId, more),
+          );
+      }
+      const paid = added.find(({ id }) => id === ORDER + order)?.amount ?? 0;
+      return paid < due;
+    },
+  );
   return underpaid ? 'An order was not paid for in full.' : undefined;
 }
 
@@ -365,13 +372,12 @@ function orderRefusal(
  */
 function refundRefusal(
   start: ICampaignWithCommand,
-  stored: SerializedCampaignBody,
   incoming: SerializedCampaignBody,
   added: readonly SerializedTransaction[],
 ): string | undefined {
   const ledger = incoming.finances.transactions;
   const refunds = added.filter(({ id }) => id.startsWith(REFUND));
-  const open = openOrders(stored, incoming);
+  const open = openOrders(start, incoming);
   for (const { id } of refunds) {
     const orderId = id.slice(REFUND.length);
     if (
@@ -392,7 +398,7 @@ function refundRefusal(
     const paid = ledger.find((one) => one.id === ORDER + order)?.amount ?? 0;
     const left = paid - total(ledger.filter(ofOrder)) + total(now);
     const ofFamily = (one: SavedOrder) => orderOfBatch(one.id) === order;
-    const listed = ordersOf(stored).filter(ofFamily);
+    const listed = ordersOf(start).filter(ofFamily);
     const gone =
       unitCount(open.before.filter(ofFamily)) -
       unitCount(open.now.filter(ofFamily));

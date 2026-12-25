@@ -19,6 +19,7 @@ import {
 
 export interface IRulesLevelSource {
   readonly rulesLevel?: RulesLevel;
+  readonly unofficial?: boolean;
   readonly librarySource?: { readonly rulesLevel?: string };
   readonly sourcePublication?: IUnitPublication;
   readonly bvContext?: {
@@ -53,19 +54,30 @@ export function isSourceUnofficial(unit: IRulesLevelSource): boolean {
   return loadedRulesLevel(unit).tag === 'UNOFFICIAL';
 }
 
-/** Whether the design was loaded as Unofficial and its stored level has not
- * been changed since. */
+/** The editor level that stands for Unofficial in this design. */
+function unofficialLevel(unit: IRulesLevelSource): RulesLevel | undefined {
+  return isSourceUnofficial(unit)
+    ? loadedRulesLevel(unit).level
+    : RulesLevel.STANDARD;
+}
+
+/** Whether the design is Unofficial now: loaded as such, or restored from a
+ * version that was, with no other level picked since. */
 export function isStillUnofficial(unit: IRulesLevelSource): boolean {
   return (
-    isSourceUnofficial(unit) && unit.rulesLevel === loadedRulesLevel(unit).level
+    (unit.unofficial ?? isSourceUnofficial(unit)) &&
+    unit.rulesLevel === unofficialLevel(unit)
   );
 }
 
-/** The levels the editor offers: Unofficial only for a design loaded as such. */
+/** The levels the editor offers: Unofficial only for a design that is or was
+ * loaded as such. */
 export function offeredRulesLevels(
   unit: IRulesLevelSource,
 ): readonly SourceRulesLevel[] {
-  return isSourceUnofficial(unit) ? ALL_SOURCE_RULES_LEVELS : ALL_RULES_LEVELS;
+  return isSourceUnofficial(unit) || isStillUnofficial(unit)
+    ? ALL_SOURCE_RULES_LEVELS
+    : ALL_RULES_LEVELS;
 }
 
 /** The level the editor shows. */
@@ -76,9 +88,32 @@ export function shownRulesLevel(
 }
 
 /**
- * The state change for the level the player picked. Unofficial is the loaded
- * level again. Picking the level that stands for Unofficial means that level
- * itself, so the loaded word is replaced; every other pick only sets the level.
+ * The state change that sets a BattleMech to a level. The loaded source stays
+ * as it is; `unofficial` says where the design differs from it, so undo and the
+ * save state see the change.
+ */
+export function mechRulesLevelPatch(
+  unit: IRulesLevelSource,
+  choice: SourceRulesLevel,
+): Pick<IRulesLevelSource, 'rulesLevel' | 'unofficial'> {
+  const loadedUnofficial = isSourceUnofficial(unit);
+  const level = unofficialLevel(unit);
+  if (choice === UNOFFICIAL_RULES_LEVEL)
+    return {
+      rulesLevel: level,
+      unofficial: loadedUnofficial ? undefined : true,
+    };
+  return {
+    rulesLevel: choice,
+    unofficial: loadedUnofficial && choice === level ? false : undefined,
+  };
+}
+
+/**
+ * The state change for the level the player picked in the other families.
+ * Unofficial is the loaded level again. Picking the level that stands for
+ * Unofficial means that level itself, so the loaded word is replaced; every
+ * other pick only sets the level.
  */
 export function pickedRulesLevelPatch(
   unit: IRulesLevelSource,
@@ -89,15 +124,7 @@ export function pickedRulesLevelPatch(
   if (!isSourceUnofficial(unit) || choice !== level)
     return { rulesLevel: choice };
   const tag = RULES_LEVEL_TAGS[choice];
-  const { bvContext, librarySource, sourcePublication } = unit;
-  if (bvContext)
-    return {
-      rulesLevel: choice,
-      bvContext: {
-        ...bvContext,
-        source: { ...bvContext.source, rulesLevel: tag },
-      },
-    };
+  const { librarySource, sourcePublication } = unit;
   if (librarySource)
     return {
       rulesLevel: choice,

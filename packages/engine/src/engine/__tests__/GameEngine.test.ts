@@ -681,6 +681,11 @@ describe('GameEngine', () => {
         // one hit in a vital part no longer makes a 'Mech leave, so it fights on
         // to the turn limit. Seed 108 took the place of 111, which now loses
         // a torso, and the two rule versions count its rear armor differently.
+        // Both again: an engine hit asks for no piloting roll
+        // (TWGameManager.java:21040-21063).
+        // Seed 108 again: in turn 3 a 'Mech falls as it tries to stand, and the
+        // computer moves it on with the MP it has left
+        // (MovePathHandler.java:1868-1900, :3037-3063).
         // Both again on 2026-12-25: initiative decides which side acts first.
         expect(actual).toEqual(
           {
