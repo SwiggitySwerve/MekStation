@@ -31,6 +31,7 @@ import {
 import { getAmmunitionEntry } from '@/utils/construction/equipmentBV/resolution';
 import { calculateUnitBV } from '@/utils/construction/mechBV/calculator';
 import { ammoTypeAndRack } from '@/utils/construction/nativeAmmoGroup';
+import { ROUNDS_WITHOUT_RULE } from '@/utils/equipment/roundsWithoutRule';
 import { serializeCustomUnitState } from '@/utils/serialization/CustomUnitSerializer';
 
 import { importMTFDefinition } from '../importMTFDefinition';
@@ -283,11 +284,13 @@ describe.each(ROUNDS)(
       expect(bv(opened)).toBe(bv(state));
     });
 
-    // Its rule is not built, so a gun must not fire it as a standard shell.
-    it('is not loaded in a battle', () => {
+    // Without its rule a gun would fire it as a standard shell.
+    it('is loaded in a battle only when its rule is built', () => {
+      const loads = !ROUNDS_WITHOUT_RULE.has(id);
       const lookupRound = defaultCatalogAmmoLookup();
-      expect(ammoStatsForCriticalSlot(nativeName, lookupRound)).toBeNull();
-      expect(lookupRound(id)).toBeNull();
+      const inBattle = ammoStatsForCriticalSlot(nativeName, lookupRound);
+      expect(inBattle !== null).toBe(loads);
+      expect(lookupRound(id) !== null).toBe(loads);
     });
   },
 );

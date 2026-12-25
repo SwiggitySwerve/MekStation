@@ -161,8 +161,18 @@ it.each([
   expect(getEquipmentLookupService().getById(id)?.id).toBe(id);
 });
 
+it.each(['long-tom', 'sniper', 'thumper'])(
+  'offers the Copperhead round of the %s to ground units only',
+  (gun) => {
+    const families = offeredTo(`copperhead-${gun}-ammo`, true);
+    expect(families).toContain(BATTLEMECH);
+    expect(families).toContain(VEHICLE);
+    expect(families).not.toContain(AEROSPACE);
+  },
+);
+
 it('offers no unit a round whose rule is not built', () => {
-  expect(ROUNDS_WITHOUT_RULE.size).toBe(21);
+  expect(ROUNDS_WITHOUT_RULE.size).toBe(18);
   for (const id of ROUNDS_WITHOUT_RULE) {
     expect(getEquipmentLookupService().getById(id)?.category).toBe(
       EquipmentCategory.AMMUNITION,

@@ -109,7 +109,8 @@ those of side 3 and up yet.
 
 ## Homing rounds
 
-- An Arrow IV fires homing rounds from their own bins; the order says which
+- An Arrow IV fires homing rounds, and a Long Tom, Sniper or Thumper Copperhead
+  rounds, from their own bins; the order says which
   rounds it takes. The number is always 4
   (`ArtilleryWeaponDistantHomingHandler.java`, `ComputeToHit.java`).
 - The round follows an enemy unit that TAG marked this turn within 8 hexes of
@@ -120,7 +121,8 @@ those of side 3 and up yet.
 - TAG has no phase of its own here and resolves first in the weapon phase, so
   homing rounds resolve in the weapon phase too, after TAG: the direct shot in
   the phase it is fired, the indirect one in the turn it lands.
-- A hit does the full damage in one group, on the side that faces the gun.
+- A hit does the full damage in one group, on the side that faces the gun; a
+  Copperhead does 10 less than the gun's shell (15, 10 and 5).
   Everyone else in the aimed hex takes 5, a missed target there too, and woods 10.
 - Homing rounds do not count for adjusted fire.
 - Cluster rounds of the Arrow IV have the damage and the blast of the standard
@@ -137,5 +139,5 @@ A shell that lands on a minefield clears it on 10 or more, after its damage
 the hex it lands in counts. Homing rounds clear nothing, and neither do our
 bombs: MegaMek's fuel-air bombs do, which do not exist here.
 
-Limits. The catalog's special rounds for the tubes, and the Arrow IV smoke round, have no rule yet and are not offered (`utils/equipment/roundsWithoutRule.ts`). Aircraft do not fire artillery. Nobody can aim at mines on purpose. Advanced scatter and
+Limits. The catalog's smoke, cluster, flechette and FASCAM rounds for the tubes, and the Arrow IV smoke round, have no rule yet and are not offered (`utils/equipment/roundsWithoutRule.ts`). Aircraft do not fire artillery. Nobody can aim at mines on purpose. Advanced scatter and
 special rounds other than the standard one do not exist here.

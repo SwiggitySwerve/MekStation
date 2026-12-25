@@ -11,6 +11,7 @@ import type {
 
 import { isMarkedFor } from '../designatorMarkers';
 import { hexDistance } from '../hexMath';
+import { weaponTypeText } from '../weaponTypeText';
 
 /** How far from the aimed hex a round still finds its mark (Compute.java:147). */
 export const HOMING_RADIUS = 8;
@@ -26,11 +27,28 @@ export const HOMING_TO_HIT = {
   ] as readonly IToHitModifier[],
 } as const;
 
+/** A tube's homing round, the Copperhead, has a smaller charge (ArtilleryWeaponDistantHomingHandler.java:242-246). */
+const COPPERHEAD_LOSS = 10;
+
+/** What a homing round of this weapon does to the unit it follows. */
+export function homingDamage(
+  weaponId: string,
+  weaponName: string,
+  shellDamage: number,
+): number {
+  return /arrow iv/i.test(weaponTypeText(weaponId, weaponName))
+    ? shellDamage
+    : shellDamage - COPPERHEAD_LOSS;
+}
+
 type Bins = Record<string, IAmmoSlotState>;
 
-/** By the bin's name: `isarrowivhomingammo-registry`, `clarrowivhomingammo-registry`. */
+/**
+ * By the bin's name: `isarrowivhomingammo-registry`,
+ * `clarrowivhomingammo-registry`, `copperhead-sniper-ammo`.
+ */
 function isHomingBin({ binId }: Pick<IAmmoSlotState, 'binId'>): boolean {
-  return /arrow-?iv-?homing/i.test(binId);
+  return /arrow-?iv-?homing|copperhead/i.test(binId);
 }
 
 /** Whether the unit has homing rounds left to choose. */

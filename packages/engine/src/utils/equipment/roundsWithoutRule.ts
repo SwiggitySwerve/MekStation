@@ -8,7 +8,7 @@ const of = (kind: string) =>
   ['long-tom', 'sniper', 'thumper'].map((gun) => `${kind}-${gun}-ammo`);
 
 export const ROUNDS_WITHOUT_RULE: ReadonlySet<string> = new Set([
-  ...['smoke', 'cluster', 'flechette', 'copperhead', 'fascam'].flatMap(of),
+  ...['smoke', 'cluster', 'flechette', 'fascam'].flatMap(of),
   'arrow-iv-smoke-ammo',
   'clan-arrow-iv-smoke-ammo',
   ...[1, 2, 4, 8].map((size) => `is-ammo-sg-mortar-${size}`),

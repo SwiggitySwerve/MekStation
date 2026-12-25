@@ -46,7 +46,7 @@ import {
   flakTargets,
   flakToHit,
 } from './artillery/flak';
-import { binsForShot, HOMING_TO_HIT } from './artillery/homing';
+import { binsForShot, HOMING_TO_HIT, homingDamage } from './artillery/homing';
 import {
   adjustedFire,
   artilleryIndirectToHit,
@@ -738,13 +738,16 @@ export function previewHexAttack(
     else if (artillery)
       toHit = artilleryDirectToHit({ ...aim, kind: artillery.kind });
     else return { ...named, blocked: NOT_ARTILLERY };
+    const shell = artillery ? shotDamage(artillery, unit) : weapon.damage;
     const lights = ignition(weapon);
     return {
       ...named,
       ...(lights === undefined ? {} : { ignition: lights }),
       shot: {
         ...named,
-        damage: artillery ? shotDamage(artillery, unit) : weapon.damage,
+        damage: homing
+          ? homingDamage(weapon.weaponId, weapon.weaponName, shell)
+          : shell,
         heat: weapon.heat,
         ...(weapon.guidance ? { guidance: weapon.guidance } : {}),
         ...(lob && { mode: weapon.mode }),
