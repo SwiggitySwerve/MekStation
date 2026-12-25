@@ -117,7 +117,7 @@ it('is loaded before its first flight and pays one thrust for five bombs', () =>
   ).toBe(0);
 });
 
-it('takes weapons under its wings only, and none out of the company stores', () => {
+it('takes weapons under its wings only', () => {
   const state = (extra: object) =>
     ({
       unitQuirks: ['internal_bomb'],
@@ -133,5 +133,5 @@ it('takes weapons under its wings only, and none out of the company stores', () 
     loadBlockedReason(state({ bombStock: { he: 5, cluster: 5 } }), {
       bombs: pods,
     }),
-  ).toMatch(/stores hold no weapons/);
+  ).toBe('The stores hold 0 of its Rocket Launcher 10 Pods');
 });

@@ -62,6 +62,26 @@ export const BOMBS = {
   },
 } as const satisfies Record<BombType, unknown>;
 
+/** A pod or missile as battles and stores name it. */
+export const POD_ITEMS = {
+  rocketPod: { weaponId: 'rocket-pod', weaponName: 'Rocket Launcher 10 Pod' },
+  tagPod: { weaponId: 'tag-pod', weaponName: 'TAG Pod' },
+  airToAirArrow: {
+    weaponId: 'air-to-air-arrow',
+    weaponName: 'Air-to-Air Arrow Missile',
+  },
+  lightAirToAir: {
+    weaponId: 'light-air-to-air',
+    weaponName: 'Light Air-to-Air Missile',
+  },
+} as const satisfies Record<PodType, unknown>;
+
+/** Everything that goes on a bomb point, as the stores hold it. */
+export const LOADS: Record<
+  LoadType,
+  { readonly weaponId: string; readonly weaponName: string }
+> = { ...BOMBS, ...POD_ITEMS };
+
 const BOMB_BATTLE_VALUES: Record<LoadType, number> = {
   he: 12,
   cluster: 13,
@@ -201,6 +221,10 @@ export function allBombs({
 export const isBomb = (type: LoadType): type is BombType =>
   BOMB_TYPES.some((bomb) => bomb === type);
 
+/** All it still has on its bomb points and in its bay, or undefined. */
+export const loadAboard = (unit: Carrier | undefined): IBombLoad | undefined =>
+  allBombs(stateOf(unit) ?? {});
+
 /** The bombs the aircraft can still drop, or undefined with none. */
 export function carriedBombs(unit: Carrier | undefined): IBombLoad | undefined {
   const { bombs, bayBombs } = stateOf(unit) ?? {};
@@ -296,16 +320,14 @@ export function loadBlockedReason(
   if (bayBombs && bombPoints(bayBombs) > inBay)
     return `Its bomb bay holds ${inBay} bomb points at most`;
   const stock = bombsInStores(unit);
-  if (stock && POD_TYPES.some((type) => bombsOf(bombs, type) > 0))
-    return 'The stores hold no weapons for its bomb points';
   const short =
     stock &&
-    BOMB_TYPES.find(
+    LOAD_TYPES.find(
       (type) =>
         bombsOf(bombs, type) + bombsOf(bayBombs, type) > bombsOf(stock, type),
     );
   return short
-    ? `The stores hold ${bombsOf(stock, short)} of its ${BOMBS[short].weaponName}s`
+    ? `The stores hold ${bombsOf(stock, short)} of its ${LOADS[short].weaponName}s`
     : undefined;
 }
 
