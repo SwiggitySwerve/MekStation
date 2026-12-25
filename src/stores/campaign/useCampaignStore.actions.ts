@@ -324,27 +324,27 @@ function appendActivityLogEntryAction(
   set: CampaignSet,
   get: CampaignGet,
 ): CampaignStore['appendActivityLogEntry'] {
-  return (entry: IActivityLogEntry) => {
-    const filtered = get().activityLog.filter((e) => e.id !== entry.id);
-    const { campaign } = get();
-    const isOpenCampaign =
-      campaign && (entry.campaignId ?? campaign.id) === campaign.id;
-    const next = [
-      ...filtered,
-      isOpenCampaign
-        ? {
-            campaignId: campaign.id,
-            campaignDate: campaign.currentDate.toISOString().slice(0, 10),
-            ...entry,
-          }
-        : entry,
-    ];
-    set({
-      activityLog:
-        next.length > ACTIVITY_LOG_MAX_ENTRIES
-          ? next.slice(next.length - ACTIVITY_LOG_MAX_ENTRIES)
-          : next,
-    });
+  return (...entries: readonly IActivityLogEntry[]) => {
+    if (entries.length === 0) return;
+    const { activityLog, campaign } = get();
+    // A Map keeps an id where it first stood; deleting it first moves it last.
+    const byId = new Map(activityLog.map((entry) => [entry.id, entry]));
+    for (const entry of entries) {
+      const isOpenCampaign =
+        campaign && (entry.campaignId ?? campaign.id) === campaign.id;
+      byId.delete(entry.id);
+      byId.set(
+        entry.id,
+        isOpenCampaign
+          ? {
+              campaignId: campaign.id,
+              campaignDate: campaign.currentDate.toISOString().slice(0, 10),
+              ...entry,
+            }
+          : entry,
+      );
+    }
+    set({ activityLog: [...byId.values()].slice(-ACTIVITY_LOG_MAX_ENTRIES) });
   };
 }
 

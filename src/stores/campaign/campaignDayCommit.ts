@@ -26,7 +26,7 @@ import type {
 } from './useCampaignStore.types';
 
 import { restoreBattleOutcomeState } from './campaignBattleOutcomeState';
-import { emitDailyActivityEntries } from './campaignDayActivity';
+import { dailyActivityEntries } from './campaignDayActivity';
 import {
   computeDays,
   ONE_DAY,
@@ -253,8 +253,10 @@ export function installDays(
   }
   installFinishedRefits(snapshot, campaign);
   addMissionsToStore(get().missionsStore, day.report.campaign.missions);
-  days.forEach((each) =>
-    emitDailyActivityEntries(get, each.report, each, each.events),
+  get().appendActivityLogEntry(
+    ...days.flatMap((each) =>
+      dailyActivityEntries(each.report, each, each.events),
+    ),
   );
   advance.arrive?.(days);
   return {

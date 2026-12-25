@@ -183,12 +183,12 @@ export interface CampaignActions {
   getOutcomeApplyErrors: () => Readonly<Record<string, string>>;
   retryOutcomeApplication: (matchId: string) => MaybePromise<boolean>;
   /**
-   * Append an activity log entry, evicting the oldest entry when the
+   * Append activity log entries, evicting the oldest ones when the
    * cap (`ACTIVITY_LOG_MAX_ENTRIES`) would be exceeded. FIFO,
-   * last-write-wins on id collisions
-   * (`add-campaign-command-center` Wave 6.1.B, task 1.2).
+   * last-write-wins on id collisions. Every call saves the whole campaign in
+   * the browser, so entries that belong together go in one call.
    */
-  appendActivityLogEntry: (entry: IActivityLogEntry) => void;
+  appendActivityLogEntry: (...entries: readonly IActivityLogEntry[]) => void;
   /**
    * Preview campaign travel to a different star system.
    *

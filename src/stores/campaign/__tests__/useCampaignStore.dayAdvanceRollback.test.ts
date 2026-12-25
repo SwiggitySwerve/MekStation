@@ -567,6 +567,19 @@ describe('K13 rollback of an unsaved day', () => {
     expect(usePilotStore.getState().pilots[0].awards).toHaveLength(1);
   });
 
+  it('stores all log entries of a day at once, as each change saves the whole campaign', async () => {
+    const world = await buildWorld(false);
+    let changes = 0;
+    world.store.subscribe((now, before) => {
+      if (now.activityLog !== before.activityLog) changes += 1;
+    });
+
+    expect(world.store.getState().advanceDay()).not.toBeNull();
+
+    expect(world.store.getState().activityLog.length).toBeGreaterThan(1);
+    expect(changes).toBe(1);
+  });
+
   it('(R3) an outcome applied in a failed day is queued again and applied once on the retry', async () => {
     const world = await buildWorld(true);
     world.server.putMode = 'fail';

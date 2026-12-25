@@ -3,11 +3,14 @@
  * travel day runs as a campaign day, and the jump is logged on arrival.
  */
 
+import type { IActivityLogEntry } from '@/types/campaign/ActivityLog';
+
 import { departForSystem } from '@/lib/starmap/starmapTravelPreview';
 import { type IStarmapTravelPreview } from '@/lib/starmap/starmapTravelTypes';
 import { plural } from '@/utils/formatting/plural';
 
 import type { ICampaignAdvance, IComputedDay } from './campaignDayCompute';
+import type { AppendEntry } from './contractPaymentActivity';
 import type { CampaignGet } from './useCampaignStore.types';
 
 import { campaignDayFor } from './campaignDayActivity';
@@ -41,7 +44,8 @@ function emitTravelActivityEntries(
   if (!campaign || !destination) return;
 
   const campaignDay = campaignDayFor(campaign);
-  const append = get().appendActivityLogEntry;
+  const entries: IActivityLogEntry[] = [];
+  const append: AppendEntry = (entry) => entries.push(entry);
   const jumpId = `travel-${campaign.id}-${preview.generatedAt}-${destination.id}`;
   append({
     id: jumpId,
@@ -93,4 +97,5 @@ function emitTravelActivityEntries(
         },
       });
     });
+  get().appendActivityLogEntry(...entries);
 }
