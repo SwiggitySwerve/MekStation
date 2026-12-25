@@ -55,6 +55,19 @@ export const battleNotFought = (reason: string): string =>
 export const battleNotStored = (reason: string): string =>
   `The battle is over, but its result is not stored yet: this browser's storage is full, and the server did not take it (${reason}). ${MAKE_ROOM} Then try again: the same result is stored, and no second battle is fought.`;
 
+/** Tell the player that the server alone has the applied outcome. */
+export function toastOutcomeOnServerOnly(): void {
+  toast({
+    message: `The outcome was applied and is kept on the server, because this browser's storage is full. To make room: ${HOW_TO_MAKE_ROOM}`,
+    variant: 'warning',
+    duration: 0,
+  });
+}
+
+/** Why an outcome was not applied: neither place could take it. */
+export const outcomeNotApplied = (reason: string): string =>
+  `The outcome was not applied: this browser's storage is full, and the server did not take the campaign (${reason}). Nothing was changed, and the result still waits. ${MAKE_ROOM} Then try again.`;
+
 /** Tell the player that the server alone has the result of the battle. */
 export function toastResultOnServerOnly(): void {
   toast({

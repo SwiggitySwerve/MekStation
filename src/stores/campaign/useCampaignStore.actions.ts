@@ -87,8 +87,8 @@ function initializeChildStoresFromCampaign(
   const forcesStore = createForcesStore(campaign.id);
   const missionsStore = createMissionsStore(campaign.id);
   if (pendingSource === 'server') {
-    forcesStore.getState().clear();
-    missionsStore.getState().clear();
+    writeIfRoom(() => forcesStore.getState().clear());
+    writeIfRoom(() => missionsStore.getState().clear());
   }
   campaign.forces.forEach((force) => {
     writeIfRoom(() => forcesStore.getState().addForce(force));

@@ -145,6 +145,9 @@ const matchIds = (results: readonly { matchId: string }[] = []): string[] =>
 const onServer = (): string[] =>
   matchIds(server.record?.body.pendingBattleOutcomes);
 
+const messages = (): string[] =>
+  toast.mock.calls.map(([config]) => (config as { message: string }).message);
+
 beforeEach(() => {
   localStorage.clear();
   toast.mockClear();
@@ -210,8 +213,6 @@ describe('saving and opening a campaign while the browser storage is full', () =
 describe('a battle result offered while the browser storage is full', () => {
   /** Lets the requests a publish started finish. */
   const settled = () => new Promise((resolve) => setTimeout(resolve, 20));
-  const messages = (): string[] =>
-    toast.mock.calls.map(([config]) => (config as { message: string }).message);
 
   it('reaches the server at once, and is taken when it is offered again', async () => {
     await openSavedCampaign();
@@ -312,4 +313,80 @@ describe('a battle result offered while the browser storage is full', () => {
     expect(onServer()).toEqual([MATCH]);
     expect(publish()).toBe(true);
   });
+});
+
+describe('applying a waiting result while the browser storage is full', () => {
+  const applied = () => ({
+    processed: server.record?.body.processedBattleIds ?? [],
+    recent: matchIds(server.record?.body.recentlyAppliedOutcomes),
+    waiting: onServer(),
+  });
+
+  /** A company with the result queued, stored in the browser and on the server. */
+  async function openWithResult(coop: boolean): Promise<string> {
+    const id = await openSavedCampaign();
+    if (coop)
+      getCampaignStore().setState(({ campaign }) => ({
+        campaign: {
+          ...campaign!,
+          coopSession: createHostCoopSession('ROOM13', 'match-room'),
+        },
+      }));
+    expect(publish()).toBe(true);
+    await persistence().saveCampaign();
+    expect(applied()).toEqual({ processed: [], recent: [], waiting: [MATCH] });
+    return id;
+  }
+
+  it.each([
+    ['single-player', false],
+    ['co-op host', true],
+  ])('%s: the server gets the applied battle', async (_name, coop) => {
+    await openWithResult(coop);
+    limitStorage(0);
+
+    expect(await campaignStore().retryOutcomeApplication(MATCH)).toBe(true);
+
+    expect(applied()).toEqual({
+      processed: [MATCH],
+      recent: [MATCH],
+      waiting: [],
+    });
+    expect(messages()).toContainEqual(
+      expect.stringMatching(/outcome was applied and is kept on the server/),
+    );
+  });
+
+  it.each([
+    ['single-player', false],
+    ['co-op host', true],
+  ])(
+    '%s: nothing is applied when no save gets through, also after a reload',
+    async (_name, coop) => {
+      const id = await openWithResult(coop);
+      limitStorage(0);
+      server.down = true;
+
+      expect(await campaignStore().retryOutcomeApplication(MATCH)).toBe(false);
+
+      const state = campaignStore();
+      expect(state.outcomeApplyErrors[MATCH]).toMatch(
+        /outcome was not applied.*storage is full.*network down.*Nothing was changed/,
+      );
+      expect(state.processedBattleIds).toEqual([]);
+      expect(state.campaign?.processedBattleIds ?? []).toEqual([]);
+      expect(state.reviewReady(MATCH)).toBe(true);
+
+      server.down = false;
+      reload();
+      expect(await persistence().loadCampaign(id)).toBe(true);
+      expect(campaignStore().reviewReady(MATCH)).toBe(true);
+      expect(await campaignStore().retryOutcomeApplication(MATCH)).toBe(true);
+      expect(applied()).toEqual({
+        processed: [MATCH],
+        recent: [MATCH],
+        waiting: [],
+      });
+    },
+  );
 });
