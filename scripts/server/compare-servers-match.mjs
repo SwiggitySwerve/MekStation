@@ -1,8 +1,10 @@
 // Two players host, join, launch and play one match over the WebSocket of one
 // server. Returns what each player saw, without ids, so servers compare.
 
+import { randomUUID } from 'node:crypto';
 import WebSocket from 'ws';
 
+import { viewerHeadFromFrames } from '../../e2e/helpers/gmTwoPlayerViewerHead.ts';
 import { REPLAY_READER_VERSION } from '../lib/replay-reader-version.mjs';
 import { rulesFingerprintOf } from '../next/build-identity.mjs';
 
@@ -122,8 +124,14 @@ export async function driveMatch({
 
   const a = await open(host);
   const b = await open(guest);
+  /** An order names itself and the last delivery its player was sent. */
   const intent = (player, value) =>
-    player.say({ kind: 'Intent', intent: value });
+    player.say({
+      kind: 'Intent',
+      intent: value,
+      intentId: randomUUID(),
+      expectedHead: viewerHeadFromFrames(player.frames),
+    });
   const seat = (id, test) => (frame) =>
     frame.kind === 'LobbyUpdated' &&
     test(frame.seats.find((entry) => entry.slotId === id));
