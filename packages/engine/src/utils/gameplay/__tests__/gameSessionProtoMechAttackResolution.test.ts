@@ -23,7 +23,6 @@ import type { IProtoMechCombatState } from '../protomech/state';
 
 import {
   buildProtoMechLiveState,
-  countProtoMechCriticalsHit,
   emitProtoMechAttackHit,
 } from '../gameSessionProtoMechAttackResolution';
 import {
@@ -106,7 +105,6 @@ function run(options: {
   readonly location: readonly [number, number];
   readonly damage: number;
   readonly d6?: readonly number[];
-  readonly history?: readonly IGameEvent[];
 }): IRun {
   const d6 = scriptedD6(options.d6 ?? []);
   const events: IGameEvent[] = [];
@@ -127,21 +125,16 @@ function run(options: {
     diceRoller: () => createDiceRoll(options.location[0], options.location[1]),
     d6Roller: d6.roller,
   };
-  const cause = emitProtoMechAttackHit(
-    input,
-    protoState(options.target),
-    {
-      gameId: 'game',
-      turn: 1,
-      get nextSequence() {
-        return events.length;
-      },
-      emit: (event) => {
-        events.push(event);
-      },
+  const cause = emitProtoMechAttackHit(input, protoState(options.target), {
+    gameId: 'game',
+    turn: 1,
+    get nextSequence() {
+      return events.length;
     },
-    options.history ?? [],
-  );
+    emit: (event) => {
+      events.push(event);
+    },
+  });
   return {
     events,
     cause,
@@ -306,7 +299,6 @@ describe('emitProtoMechAttackHit — hit table', () => {
             events.push(event);
           },
         },
-        [],
       ),
     ).toThrow(/isSupportedProtoMechDamageState/);
     expect(events).toEqual([]);
@@ -392,7 +384,7 @@ describe('emitProtoMechAttackHit — hit table', () => {
     expect(result.cause).toBe('damage');
   });
 
-  it('a glider near miss resolves the attack with no damage and no dice', () => {
+  it('a glider near miss costs it a wing hit, with no damage and no dice', () => {
     const glider = protoUnitState({
       ...BIPED_INIT,
       chassisType: ProtoChassis.GLIDER,
@@ -402,11 +394,13 @@ describe('emitProtoMechAttackHit — hit table', () => {
       [5, 6],
     ] as const) {
       const result = run({ target: glider, location: dice, damage: 5 });
-      // Pinned MegaMek adds a wing hit here (`TWDamageManager.java:322-325`);
-      // MekStation has no fold for wing hits, so only the attack is recorded.
+      // `TWDamageManager.java:322-325`.
       expect(result.events.map((e) => e.type)).toEqual([
         GameEventType.AttackResolved,
+        GameEventType.CriticalHitResolved,
       ]);
+      expect(protoState(result.state)).toMatchObject({ wingHits: 1 });
+      expect(result.state.structure).toEqual(glider.structure);
       expect(
         (result.events[0].payload as { location?: string }).location,
       ).toBeUndefined();
@@ -459,7 +453,6 @@ describe('emitProtoMechAttackHit — head sensors and pilot', () => {
       location: [6, 6],
       damage: 1,
       d6: [3, 3, 4, 5],
-      history: first.events,
     });
     // 1 damage takes structure 1 -> 0: head destroyed by damage, pilot hit
     // (consciousness 3+3 vs target 4 passes), then crit roll 4+5 = 9 -> 2nd
@@ -498,7 +491,6 @@ describe('emitProtoMechAttackHit — head sensors and pilot', () => {
       location: [6, 6],
       damage: 1,
       d6: [4, 4, 3, 3],
-      history: priorCrit.events,
     });
     const types = result.events.map((e) => e.type);
     expect(types).toEqual([
@@ -601,7 +593,6 @@ describe('emitProtoMechAttackHit — head sensors and pilot', () => {
       target: destroyed.state,
       location: [6, 6],
       damage: 3,
-      history: destroyed.events,
     });
     const damage = ofType<IDamageAppliedPayload>(
       result.events,
@@ -681,7 +672,6 @@ describe('emitProtoMechAttackHit — live state and other locations', () => {
   });
 
   it('the third torso critical destroys the ProtoMech', () => {
-    const history: IGameEvent[] = [];
     let target = protoUnitState();
     // Torso armor 6 gone, structure 5. Two prior torso criticals.
     target = {
@@ -692,11 +682,12 @@ describe('emitProtoMechAttackHit — live state and other locations', () => {
       target,
       location: [3, 4],
       damage: 1,
-      d6: [5, 5, 6, 6, 6, 6],
+      d6: [5, 5, 1, 6, 6, 1, 6, 6],
     });
-    history.push(...first.events);
     expect(
-      countProtoMechCriticalsHit(history, 'target')[ProtoLocation.TORSO],
+      buildProtoMechLiveState(first.state, protoState(first.state)).critsHit[
+        ProtoLocation.TORSO
+      ],
     ).toBe(2);
     expect(first.state.pilotWounds).toBe(2);
     const second = run({
@@ -704,24 +695,23 @@ describe('emitProtoMechAttackHit — live state and other locations', () => {
       location: [3, 4],
       damage: 1,
       d6: [4, 4, 6, 6],
-      history,
     });
     expect(second.cause).toBe('damage');
     expect(second.state.pilotWounds).toBe(3);
   });
 
-  it('counts head criticals from event history only, never from sensorHits', () => {
+  it('counts head criticals kept by the ProtoMech, never from sensorHits', () => {
     const base = protoUnitState();
     const target: IUnitGameState = {
       ...base,
       componentDamage: { ...DEFAULT_COMPONENT_DAMAGE, sensorHits: 1 },
     };
-    const live = buildProtoMechLiveState(target, protoState(target), []);
-    expect(live.critsHit[ProtoLocation.HEAD]).toBeUndefined();
+    const live = buildProtoMechLiveState(target, protoState(target));
+    expect(live.critsHit[ProtoLocation.HEAD]).toBe(0);
   });
 });
 
-describe('emitProtoMechAttackHit — criticals carried across hits by history', () => {
+describe('emitProtoMechAttackHit — criticals carried across hits', () => {
   it('a torso critical on one hit reduces the pilot damage of the later torso destruction', () => {
     // Hit 1: 7 damage = 6 armor + 1 structure (5 -> 4). Crit roll 4+4 = 8:
     // one torso critical, shaded, one wound (consciousness 3+3 passes).
@@ -729,7 +719,7 @@ describe('emitProtoMechAttackHit — criticals carried across hits by history', 
       target: protoUnitState(),
       location: [3, 4],
       damage: 7,
-      d6: [4, 4, 3, 3],
+      d6: [4, 4, 1, 3, 3],
     });
     expect(first.state.pilotWounds).toBe(1);
     // Hit 2: 4 damage takes torso structure 4 -> 0. Pilot damage is
@@ -740,7 +730,6 @@ describe('emitProtoMechAttackHit — criticals carried across hits by history', 
       location: [3, 4],
       damage: 4,
       d6: [4, 4, 4, 4],
-      history: first.events,
     });
     expect(
       ofType<IPilotHitPayload>(second.events, GameEventType.PilotHit),
@@ -770,7 +759,6 @@ describe('emitProtoMechAttackHit — criticals carried across hits by history', 
       location: [2, 2],
       damage: 1,
       d6: [4, 4, 3, 3],
-      history: first.events,
     });
     expect(
       ofType<ICriticalHitResolvedPayload>(
@@ -807,7 +795,7 @@ describe('emitProtoMechAttackHit — criticals carried across hits by history', 
       target,
       location: [3, 4],
       damage: 1,
-      d6: [5, 5, 6, 6, 6, 6],
+      d6: [5, 5, 1, 6, 6, 1, 6, 6],
     });
     const wounded: IUnitGameState = { ...first.state, pilotWounds: 5 };
     // Crit roll 4+4 = 8: the third torso critical destroys the ProtoMech
@@ -818,7 +806,6 @@ describe('emitProtoMechAttackHit — criticals carried across hits by history', 
       location: [3, 4],
       damage: 1,
       d6: [4, 4],
-      history: first.events,
     });
     expect(second.events.map((e) => e.type)).toEqual([
       GameEventType.AttackResolved,

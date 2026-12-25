@@ -18,29 +18,40 @@
  */
 
 import type { IVolleyGroup } from '@/engine/InteractiveSession.actions.attack';
+import type { IStrafeOrder } from '@/engine/InteractiveSession.strafing';
 import type { IHexCoordinate } from '@/types/gameplay/HexGridInterfaces';
+import type { IAircraftOrders } from '@/utils/gameplay/aerospace/flightState';
+import type { IBombOrder } from '@/utils/gameplay/bombAttack';
 import type { IHexAttackOrder } from '@/utils/gameplay/hexAttack';
 
-import { PHYSICAL_ATTACK_LIMBS } from '@/types/gameplay/GameSessionAttackEvents';
+import { PHYSICAL_ORDER_LIMBS } from '@/types/gameplay/GameSessionAttackEvents';
 import {
   GameSide,
   type GameIntentType,
   type IGameIntent,
+  type IGmCorrectionAppliedPayload,
   type MovementEnhancementActivationKind,
+  type MovementStateOrder,
   type UnitOrder,
 } from '@/types/gameplay/GameSessionInterfaces';
 import {
   AttackIntentSchema,
+  GmCorrectionIntentSchema,
   HexAttackIntentSchema,
+  BombIntentSchema,
+  StrafeIntentSchema,
   ClearWeaponJamIntentSchema,
   SwitchEquipmentIntentSchema,
   UnitOrderIntentSchema,
+  FlyIntentSchema,
   C3NetworkIntentSchema,
+  DeclareResultIntentSchema,
+  ChangeAltitudeIntentSchema,
   MoveIntentSchema,
   type IIntentPayload,
 } from '@/types/multiplayer/Protocol';
 import {
-  type PhysicalAttackLimb,
+  type PhysicalOrderLimb,
   type PhysicalAttackType,
 } from '@/utils/gameplay/physicalAttacks/types';
 import { isSupportedPhysicalAttackType } from '@/utils/gameplay/physicalAttacks/types';
@@ -63,6 +74,8 @@ export interface IDeclareMovementPayload {
   readonly backward?: boolean;
   readonly backwardHexes?: readonly number[];
   readonly shakeOffSwarm?: true;
+  /** A prone unit turns in its hex and does not get up. */
+  readonly stayProne?: true;
   readonly hullDownEntryAttempt?: boolean;
 }
 
@@ -76,6 +89,11 @@ export interface IStandPayload {
 
 export interface IGoPronePayload {
   readonly unitId: string;
+}
+
+export interface IChangeAltitudePayload {
+  readonly unitId: string;
+  readonly direction: 'up' | 'down';
 }
 
 export interface IActivateMovementEnhancementPayload {
@@ -105,7 +123,12 @@ export interface ISwitchEquipmentPayload {
 
 export interface IUnitOrderPayload {
   readonly unitId: string;
-  readonly order: UnitOrder;
+  readonly order: UnitOrder | MovementStateOrder;
+}
+
+export interface IFlyPayload {
+  readonly unitId: string;
+  readonly orders: IAircraftOrders;
 }
 
 export interface IChooseC3NetworkPayload {
@@ -144,7 +167,7 @@ export interface IDeclarePhysicalPayload {
   readonly attackerId: string;
   readonly targetId: string;
   readonly attackType: PhysicalAttackType;
-  readonly limb?: PhysicalAttackLimb;
+  readonly limb?: PhysicalOrderLimb;
   /** Swung with both hands (Zweihander). */
   readonly twoHandedZweihander?: boolean;
 }
@@ -161,6 +184,11 @@ export interface IRequestSpotPayload {
 export interface IConcedePayload {
   readonly side: GameSide;
 }
+
+export type IDeclareResultPayload = Extract<
+  IIntentPayload,
+  { kind: 'DeclareResult' }
+>;
 
 export interface IEjectPayload {
   readonly unitId: string;
@@ -202,6 +230,13 @@ export function goProneIntent(
   payload: IGoPronePayload,
 ): IGameIntent {
   return { type: 'goProne', payload, authorPeerId };
+}
+
+export function changeAltitudeIntent(
+  authorPeerId: string,
+  payload: IChangeAltitudePayload,
+): IGameIntent {
+  return { type: 'changeAltitude', payload, authorPeerId };
 }
 
 export function activateMovementEnhancementIntent(
@@ -253,6 +288,13 @@ export function unitOrderIntent(
   return { type: 'giveUnitOrder', payload, authorPeerId };
 }
 
+export function flyIntent(
+  authorPeerId: string,
+  payload: IFlyPayload,
+): IGameIntent {
+  return { type: 'fly', payload, authorPeerId };
+}
+
 export function chooseC3NetworkIntent(
   authorPeerId: string,
   payload: IChooseC3NetworkPayload,
@@ -273,6 +315,20 @@ export function declareHexAttackIntent(
 ): IGameIntent {
   const order = { ...payload, kind: 'HexAttack' as const };
   return { type: 'declareHexAttack', payload: order, authorPeerId };
+}
+
+export function strafeIntent(
+  authorPeerId: string,
+  payload: IStrafeOrder,
+): IGameIntent {
+  return { type: 'strafe', payload, authorPeerId };
+}
+
+export function bombIntent(
+  authorPeerId: string,
+  payload: IBombOrder,
+): IGameIntent {
+  return { type: 'bomb', payload, authorPeerId };
 }
 
 export function declarePhysicalIntent(
@@ -324,6 +380,13 @@ export function withdrawIntent(
   return { type: 'withdraw', payload, authorPeerId };
 }
 
+export function declareResultIntent(
+  authorPeerId: string,
+  payload: Omit<IDeclareResultPayload, 'kind'>,
+): IGameIntent {
+  return { type: 'declareResult', payload, authorPeerId };
+}
+
 export function concedeIntent(
   authorPeerId: string,
   payload: IConcedePayload,
@@ -331,18 +394,17 @@ export function concedeIntent(
   return { type: 'concede', payload, authorPeerId };
 }
 
+/** A value the game master sets; the server takes it from the host alone. */
+export function gmCorrectionIntent(
+  authorPeerId: string,
+  payload: IGmCorrectionAppliedPayload,
+): IGameIntent {
+  return { type: 'gmCorrection', payload, authorPeerId };
+}
+
 // =============================================================================
 // Server-wire translation
 // =============================================================================
-
-/**
- * The engine-side concede uses `'player' | 'opponent'` literals; the
- * `IGameIntent` payload carries a `GameSide`. They are value-equal — the
- * enum members ARE those literals — so this is a safe narrowing.
- */
-function sideToWire(side: GameSide): 'player' | 'opponent' {
-  return side === GameSide.Opponent ? 'opponent' : 'player';
-}
 
 /**
  * Translate an `IGameIntent` into the server's `IIntentPayload` wire
@@ -369,6 +431,8 @@ const SERVER_INTENT_MAPPERS: Partial<
   declareMovement: toMoveIntent,
   stand: (payload) => toUnitIntent(payload, 'Stand'),
   goProne: (payload) => toUnitIntent(payload, 'GoProne'),
+  changeAltitude: (payload) =>
+    parsedAs('ChangeAltitude', ChangeAltitudeIntentSchema)(payload),
   activateMovementEnhancement: toActivateMovementEnhancementIntent,
   torsoTwist: toTorsoTwistIntent,
   clearTurretJam: (payload) => toUnitIntent(payload, 'ClearTurretJam'),
@@ -378,11 +442,14 @@ const SERVER_INTENT_MAPPERS: Partial<
     parsedAs('SwitchEquipment', SwitchEquipmentIntentSchema)(payload),
   giveUnitOrder: (payload) =>
     parsedAs('UnitOrder', UnitOrderIntentSchema)(payload),
+  fly: (payload) => parsedAs('Fly', FlyIntentSchema)(payload),
   chooseC3Network: (payload) =>
     parsedAs('ChooseC3Network', C3NetworkIntentSchema)(payload),
   declareAttack: toAttackIntent,
   declareHexAttack: (payload) =>
     HexAttackIntentSchema.safeParse(payload).data ?? null,
+  strafe: (payload) => parsedAs('Strafe', StrafeIntentSchema)(payload),
+  bomb: (payload) => parsedAs('Bomb', BombIntentSchema)(payload),
   declarePhysical: toPhysicalIntent,
   requestSpot: toRequestSpotIntent,
   endPhase: (payload) => {
@@ -398,6 +465,13 @@ const SERVER_INTENT_MAPPERS: Partial<
   eject: (payload) => toUnitIntent(payload, 'Eject'),
   withdraw: toWithdrawIntent,
   concede: toConcedeIntent,
+  gmCorrection: (payload) =>
+    GmCorrectionIntentSchema.safeParse({
+      kind: 'GmCorrection',
+      correction: payload,
+    }).data ?? null,
+  declareResult: (payload) =>
+    parsedAs('DeclareResult', DeclareResultIntentSchema)(payload),
 };
 
 function isRecord(value: unknown): value is Record<string, unknown> {
@@ -435,6 +509,9 @@ function toMoveIntent(payload: unknown): IIntentPayload | null {
       : {}),
     ...(payload.shakeOffSwarm !== undefined
       ? { shakeOffSwarm: payload.shakeOffSwarm }
+      : {}),
+    ...(payload.stayProne !== undefined
+      ? { stayProne: payload.stayProne }
       : {}),
     ...(hullDownEntryAttempt !== undefined ? { hullDownEntryAttempt } : {}),
   });
@@ -515,7 +592,7 @@ function toPhysicalIntent(payload: unknown): IIntentPayload | null {
   if (!isSupportedPhysicalAttackType(attackType)) return null;
   if (
     limb !== undefined &&
-    !(PHYSICAL_ATTACK_LIMBS as readonly string[]).includes(String(limb))
+    !(PHYSICAL_ORDER_LIMBS as readonly string[]).includes(String(limb))
   ) {
     return null;
   }
@@ -524,7 +601,7 @@ function toPhysicalIntent(payload: unknown): IIntentPayload | null {
     attackerId,
     targetId,
     attackType,
-    ...(limb !== undefined ? { limb: limb as PhysicalAttackLimb } : {}),
+    ...(limb !== undefined ? { limb: limb as PhysicalOrderLimb } : {}),
     ...(twoHandedZweihander === true ? { twoHandedZweihander } : {}),
   };
 }
@@ -558,5 +635,5 @@ function toConcedeIntent(payload: unknown): IIntentPayload | null {
   if (!isRecord(payload)) return null;
   const { side } = payload;
   if (side !== GameSide.Player && side !== GameSide.Opponent) return null;
-  return { kind: 'Concede', side: sideToWire(side) };
+  return { kind: 'Concede', side };
 }

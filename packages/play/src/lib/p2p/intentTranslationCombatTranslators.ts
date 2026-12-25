@@ -93,6 +93,7 @@ function validateMovementOnGrid(ctx: IMovementContext, grid: IHexGrid) {
     ...(payload.path !== undefined ? { path: payload.path } : {}),
     backward: payload.backward,
     backwardHexes: payload.backwardHexes,
+    stayProne: payload.stayProne,
     hasJustStood,
     environmentalConditions: session.config.environmentalConditions,
     optionalRules: session.config.optionalRules,
@@ -183,7 +184,11 @@ export function translateDeclareMovement(
     movementByUnit: authority.movementByUnit,
     hasJustStood: hasPendingStandaloneStandUp(session, payload.unitId),
   };
-  const standUpAttempt = movementAttemptsStandUp(unit, payload.movementType);
+  const standUpAttempt = movementAttemptsStandUp(
+    unit,
+    payload.movementType,
+    payload.stayProne,
+  );
   const standUpPsr = standUpAttempt
     ? projectRosterStandUpPsr(
         unit,
@@ -247,6 +252,7 @@ export function translateDeclareMovement(
           ...(payload.backwardHexes
             ? { backwardHexes: payload.backwardHexes }
             : {}),
+          ...(payload.stayProne ? { stayProne: true } : {}),
         },
       };
     }
@@ -264,6 +270,7 @@ export function translateDeclareMovement(
     ...(payload.path !== undefined ? { path: payload.path } : {}),
     backward: payload.backward,
     backwardHexes: payload.backwardHexes,
+    stayProne: payload.stayProne,
     diceRoller: authority.diceRoller ?? FORBID_UNCONTROLLED_DICE_ROLL,
   });
   const emittedEvents = updatedSession.events.slice(eventCountBefore);

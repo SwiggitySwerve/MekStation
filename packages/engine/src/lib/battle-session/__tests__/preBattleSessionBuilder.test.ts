@@ -2,11 +2,13 @@ import type { IAdaptedUnit } from '@/engine/types';
 import type { IForce } from '@/types/force';
 import type { IInitiativeEquipmentProfile } from '@/types/gameplay';
 import type { IPilot } from '@/types/pilot';
+import type { IUnitIndexEntry } from '@/types/unit/UnitIndex';
 import type { IC3EquipmentMountState } from '@/utils/gameplay/c3Network';
 
 import { adaptUnit } from '@/engine/adapters/CompendiumAdapter';
 import { gameUnitsWithAdaptedCombatSeeds } from '@/engine/InteractiveSession.setup';
 import { buildPreparedBattleData } from '@/lib/battle-session/preBattleSessionBuilder';
+import { getCanonicalUnitService } from '@/services/units/CanonicalUnitService';
 import { ForcePosition, ForceStatus, ForceType } from '@/types/force';
 import { GameSide, LockState, MovementType } from '@/types/gameplay';
 import { Facing } from '@/types/gameplay/HexGridInterfaces';
@@ -59,7 +61,7 @@ function makeAdaptedUnit(
   };
 }
 
-function makeForce(unitId: string, pilotId: string): IForce {
+function makeForce(unitId: string, pilotId: string | null): IForce {
   return makeForceWithAssignments([{ unitId, pilotId }]);
 }
 
@@ -161,6 +163,30 @@ describe('buildPreparedBattleData', () => {
       unitRef: 'commando-com-2d',
     });
     expect(prepared.gameUnits[1].name).not.toContain('undefined');
+  });
+
+  it('records a unit without a pilot under the catalog name of its design', async () => {
+    adaptUnitMock.mockImplementation(async (unitId, options) =>
+      makeAdaptedUnit(unitId, options?.side ?? GameSide.Player, 20, 'single'),
+    );
+    const index = jest
+      .spyOn(getCanonicalUnitService(), 'getIndex')
+      .mockResolvedValue([
+        { id: 'locust-lct-1v', name: 'Locust LCT-1V' } as IUnitIndexEntry,
+      ]);
+
+    const prepared = await buildPreparedBattleData({
+      playerForce: makeForce('locust-lct-1v', 'pilot-gone'),
+      opponentForce: makeForce('locust-lct-1v', null),
+      pilots: [],
+    });
+    index.mockRestore();
+
+    expect(prepared.gameUnits.map((unit) => unit.name)).toEqual([
+      // A pilot who cannot be found leaves the reference, never a design.
+      'locust-lct-1v',
+      'Locust LCT-1V',
+    ]);
   });
 
   it('T1: returns a manifest keyed by the exact player session ids, outside the game units', async () => {

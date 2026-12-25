@@ -19,6 +19,7 @@ import type { IContractBattle } from '@/types/campaign/ContractBattle';
 import type { IMission } from '@/types/campaign/Mission';
 import type { IForce } from '@/types/force';
 
+import { loadStarMap } from '@/lib/starmap/starMap';
 import { encounterPath } from '@/services/encounter/encounterApiPath';
 import { TerrainPreset, VictoryConditionType } from '@/types/encounter';
 import { ForceType, getForceTypeName } from '@/types/force';
@@ -190,7 +191,7 @@ export async function createConfiguredEncounter({
   return encounterId;
 }
 
-/** The enemy of a contract battle, measured against the force just created. */
+/** The enemy of a campaign battle, measured against the force just created. */
 export async function opponentsFor({
   playerForceId,
   fetchImpl,
@@ -211,6 +212,8 @@ export async function opponentsFor({
   const playerBV = force?.stats?.totalBV ?? 0;
   if (!(playerBV > 0))
     throw new Error('The deployed force has no Battle Value.');
+  // The tables of what a faction fields come with the map.
+  await loadStarMap();
   const units = selectBattleOpponents({ ...request, playerBV }).map(
     ({ unitRef }) => ({ unitRef }),
   );

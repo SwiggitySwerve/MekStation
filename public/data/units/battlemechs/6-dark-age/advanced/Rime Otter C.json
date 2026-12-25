@@ -74,6 +74,12 @@
     {
       "id": "er-medium-laser",
       "location": "RIGHT_ARM"
+    },
+    {
+      "id": "hatchet",
+      "location": "LEFT_ARM",
+      "slots": [4, 5, 6, 7],
+      "isOmniPodMounted": true
     }
   ],
   "criticalSlots": {
@@ -194,5 +200,7 @@
   "componentTechBases": {
     "chassis": "CLAN",
     "engine": "CLAN"
-  }
+  },
+  "isOmni": true,
+  "baseChassisHeatSinks": 10
 }

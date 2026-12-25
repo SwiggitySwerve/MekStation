@@ -48,6 +48,7 @@ const INVENTORY_RANGED_DISCRIMINANTS = [
   'weapon_jam_changed',
   'hex_attack_declared',
   'hex_attack_resolved',
+  'artillery_fired',
 ] as const;
 
 type MutablePayload = Record<string, unknown>;
@@ -147,6 +148,11 @@ const MUTATIONS: Readonly<
     (p) => delete p['roll'],
     (p) => (p['targetId'] = 'locust-lct-1v'),
     (p) => (p['damage'] = 'five'),
+  ],
+  artillery_fired: [
+    (p) => delete p['landsTurn'],
+    (p) => (p['hex'] = { q: 2, r: -1 }),
+    (p) => (p['heat'] = 'ten'),
   ],
 };
 

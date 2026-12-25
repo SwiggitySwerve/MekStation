@@ -17,7 +17,6 @@ export {
 
 // Keyboard shortcuts handler
 export {
-  ReplayKeyboardHandler,
   useReplayKeyboardShortcuts,
   KeyboardShortcutsHelp,
   KEYBOARD_SHORTCUTS,

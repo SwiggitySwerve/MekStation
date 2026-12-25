@@ -101,7 +101,8 @@ it.each([
   ['cramped_cockpit', 1],
 ])('%s changes the control roll of an aircraft', (quirk, change) => {
   const target = (quirks: readonly string[]) => {
-    const battle = catalogBattle(find('Firestarter FS9-H'), 3, {
+    // Each altitude counts as two hexes for a shot from the ground.
+    const battle = catalogBattle(find('Firestarter FS9-H'), 1, {
       ...readCatalogUnit(find('Ahab AHB-443', 'aerospace')),
       quirks: [...quirks],
     });

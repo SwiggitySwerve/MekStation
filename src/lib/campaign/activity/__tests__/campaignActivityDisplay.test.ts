@@ -52,6 +52,15 @@ describe('toCampaignActivityDisplayRow', () => {
   });
 });
 
+describe('a removed player in the log', () => {
+  it('is never shown by their stored id', () => {
+    const removed = 'Removed participant pid_7Qx';
+    expect(
+      toCampaignActivityDisplayRow({ ...FIRST, message: removed }).message,
+    ).toBe('Removed participant Player');
+  });
+});
+
 describe('toCampaignActivityDisplayRows', () => {
   it('preserves caller order and does not sort by campaign day', () => {
     expect(

@@ -3,39 +3,44 @@
  */
 
 import type { IAdaptedUnit } from '@/engine/types';
-import type { IGameEvent } from '@/types/gameplay/GameSessionInterfaces';
+import type {
+  IGameEvent,
+  IGameSession,
+} from '@/types/gameplay/GameSessionInterfaces';
 import type { IServerMessage } from '@/types/multiplayer/Protocol';
 import type { D6Roller } from '@/utils/gameplay/diceTypes';
 
 import { InteractiveSession } from '@/engine/InteractiveSession';
 import { SeededRandom } from '@/simulation/core/SeededRandom';
-import { hydrateGameSessionFromEvents } from '@/utils/gameplay/gameSession';
-
-import { resolveCombatJournalAuthorityMode } from './combatJournalAuthorityEnabled';
+import {
+  appendEvent,
+  hydrateGameSessionFromEvents,
+} from '@/utils/gameplay/gameSession';
 
 /**
- * Process-wide mode: off, shadow (compare-only), enabled. The match event
- * store is the only state authority; the journal stream
+ * Process-wide mode: off, shadow (compare-only), enabled. Production runs
+ * 'enabled', so every new hosted battle is recorded in the journal; 'off'
+ * and 'shadow' are reachable only through
+ * `_setCombatJournalAuthorityModeForTests`. A battle begun before the switch
+ * may have no journal and is then played on from the match log.
+ *
+ * The match event store is the only state authority; the journal stream
  * (`event_journal_events` and the branch index) is a derived index
  * rebuildable from it. The mode governs that mirror (including its
  * catch-up, `recoverJournalBatches`, and the revision it appends at), the
  * shadow comparator, and whether a new host may admit player intents to the
  * commit path (`journalAuthorityAdmission.ts`). Restart recovery consults a
- * persisted journal head whatever the mode (`MatchRecoveryJournalHead.ts`);
- * at 'off' none is written, so new matches recover from match events alone.
- * The mode does not gate the commit path
- * itself: `commitJournalAuthorityCommand` is gated per host in
+ * persisted journal head whatever the mode (`MatchRecoveryJournalHead.ts`).
+ * The mode does not gate the commit path itself:
+ * `commitJournalAuthorityCommand` is gated per host in
  * `ServerMatchHostJournalAuthority.ts`, and internal commands (the co-op
  * opponent) commit through it at any mode, writing only the match event
  * store while the mode is 'off'.
- * Stays 'off' until the record contract is sealed (A6, R10, R11a, envelope
- * 1.0.7, legacy read rule 1.0.4 merged, goldens sealed) AND GM combat rewind
- * is scheduled out of Preview.
  */
 export type CombatJournalAuthorityMode = 'off' | 'shadow' | 'enabled';
 
 export const COMBAT_JOURNAL_AUTHORITY_MODE =
-  'off' as CombatJournalAuthorityMode;
+  'enabled' as CombatJournalAuthorityMode;
 
 /** Derived so existing callers stay source-compatible. */
 export const COMBAT_JOURNAL_AUTHORITY_ENABLED =
@@ -44,14 +49,9 @@ export const COMBAT_JOURNAL_AUTHORITY_ENABLED =
 let combatJournalAuthorityModeOverride: CombatJournalAuthorityMode | null =
   null;
 
-/**
- * Runtime mode. The jest override wins; otherwise the resolver reads the
- * production constant first and only then the two-key e2e arm (U15a).
- */
+/** Runtime mode: the test override when set, else the production constant. */
 export function getCombatJournalAuthorityMode(): CombatJournalAuthorityMode {
-  return (
-    combatJournalAuthorityModeOverride ?? resolveCombatJournalAuthorityMode()
-  );
+  return combatJournalAuthorityModeOverride ?? COMBAT_JOURNAL_AUTHORITY_MODE;
 }
 
 /** Test-only: drive shadow/enabled construction without flipping the const. */
@@ -180,14 +180,11 @@ export interface IDecideCommandBatchDeps {
   readonly d6Roller?: D6Roller;
 }
 
-/** Hydrate a journal-authority session with the host's RNG, dice roller, and adapted units. */
-export function hydrateJournalAuthoritySession(
-  matchId: string,
-  events: readonly IGameEvent[],
+function hostSession(
+  session: IGameSession,
   deps: IDecideCommandBatchDeps,
 ): InteractiveSession {
-  const hydrated = hydrateGameSessionFromEvents(matchId, [...events]);
-  return InteractiveSession.fromHydratedSession(hydrated, {
+  return InteractiveSession.fromHydratedSession(session, {
     random: new SeededRandom(deps.randomSeed),
     d6Roller: deps.d6Roller,
     playerUnits: deps.playerUnits,
@@ -195,18 +192,27 @@ export function hydrateJournalAuthoritySession(
   });
 }
 
-/** Fold the committed envelope. Does not re-dispatch the intent (L1). */
+/** Hydrate a journal-authority session with the host's RNG, dice roller, and adapted units. */
+export function hydrateJournalAuthoritySession(
+  matchId: string,
+  events: readonly IGameEvent[],
+  deps: IDecideCommandBatchDeps,
+): InteractiveSession {
+  return hostSession(hydrateGameSessionFromEvents(matchId, events), deps);
+}
+
+/**
+ * Fold the committed envelope onto the live battle, so an order costs the same
+ * late in a battle as early in it. Does not re-dispatch the intent (L1).
+ */
 export function foldCommittedEvents(
   live: InteractiveSession,
   committed: readonly IGameEvent[],
   deps: IDecideCommandBatchDeps,
 ): InteractiveSession {
-  const current = live.getSession();
-  return hydrateJournalAuthoritySession(
-    current.id,
-    [...current.events, ...committed],
-    deps,
-  );
+  const applied = committed.reduce(appendEvent, live.getSession());
+  const updatedAt = applied.events.at(-1)?.timestamp ?? applied.updatedAt;
+  return hostSession({ ...applied, updatedAt }, deps);
 }
 
 type ApplyCommitted = typeof foldCommittedEvents;

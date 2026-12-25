@@ -164,6 +164,7 @@ export function calculateSwarmAttackToHit(
     modifiers.push({ name, value, source });
   };
   if (facts.magneticClaws) add('Magnetic claws', -1, 'other');
+  if (facts.targetVehicle) add('Vehicle target', -2, 'target');
   if ((input.targetTonnage ?? 0) > 100) add('Superheavy target', -1, 'target');
   if (input.targetProne) add('Target prone', -2, 'target');
   if (input.targetImmobile) add('Target immobile', -4, 'target');

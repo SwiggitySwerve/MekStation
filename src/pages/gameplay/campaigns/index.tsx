@@ -13,7 +13,6 @@ import type {
 import type { ICampaignSummary } from '@/types/campaign/SerializedCampaign';
 
 import { CampaignFact } from '@/components/campaign/CampaignRow';
-import { factionName } from '@/components/campaign/factionName';
 import { plural } from '@/components/gameplay/soloDesk/roster/soloRosterModel';
 import {
   Badge,
@@ -26,6 +25,7 @@ import {
 } from '@/components/ui';
 import { AppIcon } from '@/components/ui/AppIcon';
 import { formatCampaignDate } from '@/lib/campaign/campaignCalendar';
+import { factionName } from '@/lib/campaign/factionName';
 import { readCampaignListOmissionsFromResponse } from '@/lib/campaign/persistence';
 import { soloOperationsPath } from '@/lib/campaign/soloRoutes';
 import { CampaignCoopEntryPanel } from '@/pages-modules/gameplay/campaigns/CampaignCoopEntryPanel';

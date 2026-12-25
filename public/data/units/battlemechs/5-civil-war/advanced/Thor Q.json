@@ -207,5 +207,8 @@
   },
   "mulId": 3184,
   "role": "Skirmisher",
-  "source": "RG03"
+  "source": "RG03",
+  "isOmni": true,
+  "baseChassisHeatSinks": 14,
+  "clanName": "Summoner"
 }

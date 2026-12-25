@@ -13,10 +13,6 @@ import {
 } from '@/api-routes/routeHelpers';
 import { importBLKDefinition } from '@/services/units/importBLKDefinition';
 import { importMTFDefinition } from '@/services/units/importMTFDefinition';
-import {
-  getUnitDesignExportFormat,
-  UnitDesignExportFormat,
-} from '@/services/units/unitDesignExportFormat';
 import { isLookUpOnlyDefinition } from '@/services/units/unitLoaderService/definitionTypes';
 import { loadUnitDefinition } from '@/services/units/unitLoaderService/loadUnitDefinition';
 import { getUnitRepository } from '@/services/units/UnitRepository';
@@ -25,6 +21,7 @@ import {
   IImportResult,
 } from '@/types/persistence/UnitPersistence';
 import { LOOK_UP_ONLY_REFUSAL, type UnitFamily } from '@/types/unit/UnitIndex';
+import { composeUnitName } from '@/utils/unit/composeUnitName';
 
 /**
  * Expected format version
@@ -195,14 +192,9 @@ export default async function handler(
 
     // Accept either 'variant' or 'model' for compatibility
     const variant = (unitData.variant || unitData.model) as string | undefined;
-    // BLK permits an explicit blank model. JSON backups retain that value
-    // without the sourceFormat wrapper used for the original file upload.
-    const blankBlkModel =
-      unitData.model === '' &&
-      typeof unitData.unitType === 'string' &&
-      getUnitDesignExportFormat({ unitType: unitData.unitType }) ===
-        UnitDesignExportFormat.BLK;
-    if (!variant && !blankBlkModel) {
+    // A published file may leave the model blank (133 'Mechs, 424 vehicles).
+    // JSON backups retain that explicit blank.
+    if (!variant && unitData.model !== '') {
       validationErrors.push('Missing field: variant or model');
     }
 
@@ -243,7 +235,7 @@ export default async function handler(
       return res.status(409).json({
         success: false,
         error: {
-          message: `Unit "${chassis} ${variant}" already exists`,
+          message: `Unit "${composeUnitName(chassis, variant ?? '')}" already exists`,
           suggestedName:
             'sourceFormat' in body
               ? suggestion.suggestedVariant

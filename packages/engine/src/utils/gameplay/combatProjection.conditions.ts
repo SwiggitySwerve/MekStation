@@ -20,6 +20,7 @@ import {
 } from './combatProjection.los';
 import { calculateEnvironmentalModifiers } from './environmentalModifiers';
 import { calculateOccupiedLOS } from './lineOfSight.occupied';
+import { isLit } from './searchlights';
 import { recordedSessionGrid } from './sessionTerrain';
 import { unitAbilityIds } from './spaModifiers/canonicalize';
 import {
@@ -55,7 +56,7 @@ export function buildEnvironmentalAttackModifiers({
   >;
   readonly targetUnit: Pick<
     IGameState['units'][string],
-    'heat' | 'isIlluminated'
+    'heat' | 'isIlluminated' | 'searchlight'
   >;
 }): readonly IToHitModifierDetail[] {
   if (!environmentalConditions) return [];
@@ -71,7 +72,7 @@ export function buildEnvironmentalAttackModifiers({
     targetHeat: targetUnit.heat,
     pilotAbilities: unitAbilityIds(attackerUnit),
     designatedEnvironment: attackerUnit.designatedEnvironment,
-    targetIlluminated: targetUnit.isIlluminated,
+    targetIlluminated: isLit(targetUnit),
     neuralInterfaceActive: attackerUnit.neuralInterfaceActive,
   });
 }

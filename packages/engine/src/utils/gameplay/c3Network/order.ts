@@ -16,7 +16,7 @@ import {
 import { createEventBase } from '../gameEvents/base';
 import { appendEvent } from '../gameSessionEvents';
 import { assignC3Network } from './assignment';
-import { getUnitNetwork } from './state';
+import { c3CompanyHead, getUnitNetwork } from './state';
 
 /** Whether the unit's side may still choose its links. */
 export function mayChooseC3Network(
@@ -41,7 +41,8 @@ export function mayChooseC3Network(
 
 /**
  * The links the unit may choose now, one for each network it could end up in.
- * `peerId` null leaves the current network; `members` are the other units.
+ * `peerId` null leaves the current network; `members` are the other units, and
+ * `headId` the unit heading it if it is a company.
  */
 export function c3NetworkChoices(
   session: IGameSession,
@@ -49,22 +50,28 @@ export function c3NetworkChoices(
 ): readonly {
   readonly peerId: string | null;
   readonly members: readonly string[];
+  readonly headId?: string;
 }[] {
   if (!mayChooseC3Network(session, unitId)) return [];
   const { units, c3Network } = session.currentState;
   const offered = new Map<
     string,
-    { peerId: string | null; members: readonly string[] }
+    { peerId: string | null; members: readonly string[]; headId?: string }
   >();
   for (const peerId of [...Object.keys(units).sort(), null]) {
     const result = assignC3Network(units, c3Network, unitId, peerId);
     if ('refusal' in result) continue;
-    const members = (
-      getUnitNetwork(result.state, unitId)?.members ?? []
-    ).flatMap((member) =>
+    const network = getUnitNetwork(result.state, unitId);
+    const members = (network?.members ?? []).flatMap((member) =>
       member.entityId === unitId ? [] : [member.entityId],
     );
-    offered.set([...members].sort().join(), { peerId, members });
+    // Who links under whom tells apart two places in one company.
+    const links = network?.members.map((m) => `${m.entityId}<${m.masterId}`);
+    offered.set(String(links?.sort()), {
+      peerId,
+      members,
+      headId: network ? c3CompanyHead(network) : undefined,
+    });
   }
   return Array.from(offered.values());
 }

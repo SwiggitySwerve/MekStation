@@ -46,24 +46,18 @@ export const EventToAppendSchema = z
     entityRefs: z.array(EntityEventRefSchema),
   })
   .strict() satisfies z.ZodType<JournalContract.IEventToAppend>;
-const AppendCommandShape = {
-  streamType: DurableIdSchema,
-  streamId: DurableIdSchema,
-  // Widened from `z.literal(ROOT_EVENT_BRANCH_ID)` with task 16.2: the
-  // same non-empty-id rule every other durable id carries. The pin
-  // narrowed to a shape check; the branch RULE above the journal is
-  // what refuses an id that is not the stream's effective branch.
-  expectedBranchId: DurableIdSchema,
-  expectedRevision: SafeNonnegativeIntegerSchema,
-  commandId: DurableIdSchema,
-  events: z.array(EventToAppendSchema).min(1),
-};
-export const AppendEventCommandSchema = z
-  .object(AppendCommandShape)
-  .strict() satisfies z.ZodType<JournalContract.IAppendEventCommand>;
 export const AppendEventBatchSchema = z
   .object({
-    ...AppendCommandShape,
+    streamType: DurableIdSchema,
+    streamId: DurableIdSchema,
+    // Widened from `z.literal(ROOT_EVENT_BRANCH_ID)` with task 16.2: the
+    // same non-empty-id rule every other durable id carries. The pin
+    // narrowed to a shape check; the branch RULE above the journal is
+    // what refuses an id that is not the stream's effective branch.
+    expectedBranchId: DurableIdSchema,
+    expectedRevision: SafeNonnegativeIntegerSchema,
+    commandId: DurableIdSchema,
+    events: z.array(EventToAppendSchema).min(1),
     principal: ResolvedJournalPrincipalSchema,
   })
   .strict() satisfies z.ZodType<JournalContract.IAppendEventBatch>;

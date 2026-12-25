@@ -7,7 +7,7 @@ import { z } from 'zod';
  * discriminants the frozen schema-pack-inventory row assigns to this
  * pack: `DamageApplied`, `HeatGenerated`, `HeatDissipated`,
  * `HeatEffectApplied`, `PilotHit`, `UnitDestroyed`, `AmmoExplosion`,
- * `CriticalHit`, `CriticalHitResolved`, `LocationDestroyed`,
+ * `CriticalHit`, `CriticalHitResolved`, `LocationDestroyed`, `LocationBreached`,
  * `TransferDamage`, `ComponentDestroyed` — registered at baseline v1
  * with no transitions, keyed by the RUNTIME `GameEventType` values.
  *
@@ -28,6 +28,7 @@ import type { IGameUnit } from '@/types/gameplay';
 
 import { GameEventType } from '@/types/gameplay/GameSessionCoreTypes';
 import { UNIT_DESTROYED_CAUSES } from '@/types/gameplay/UnitDestroyedCause';
+import { MECH_CREW_ROLES } from '@/types/pilot/MechCrewType';
 
 import type { IReplayEventSchemaRegistration } from './ReplaySchemaRegistry';
 
@@ -37,7 +38,7 @@ import {
   refineDamageAppliedAerospace,
 } from './CombatAerospaceDamageSchemas';
 
-/** The thirteen damage/heat/critical discriminants this pack owns. */
+/** The fourteen damage/heat/critical discriminants this pack owns. */
 export type CombatDamageEventType =
   | GameEventType.DamageApplied
   | GameEventType.HeatGenerated
@@ -50,6 +51,7 @@ export type CombatDamageEventType =
   | GameEventType.CriticalHit
   | GameEventType.CriticalHitResolved
   | GameEventType.LocationDestroyed
+  | GameEventType.LocationBreached
   | GameEventType.TransferDamage
   | GameEventType.ComponentDestroyed;
 
@@ -116,6 +118,7 @@ const COMBAT_DAMAGE_PAYLOAD_SCHEMAS = {
       damage: finiteNumber,
       phaseDamage: finiteNumber.optional(),
       cowlDamage: finiteNumber.optional(),
+      mountJamRoll: finiteNumber.optional(),
       shieldAbsorbed: z
         .array(
           z
@@ -165,13 +168,18 @@ const COMBAT_DAMAGE_PAYLOAD_SCHEMAS = {
       source: z.enum([
         'head_hit',
         'ammo_explosion',
+        'crew_critical',
         'mech_destruction',
         'fall',
         'heat',
         'neural_feedback',
+        'myomer_booster',
+        'suffocation',
+        'ejection',
       ]),
       consciousnessCheckRequired: z.boolean(),
       consciousnessCheckPassed: z.boolean().optional(),
+      knockedOutRoles: z.array(z.enum(MECH_CREW_ROLES)).optional(),
       edgeReroll: z.boolean().optional(),
       edgeSuperseded: z.boolean().optional(),
       edgeTrigger: z.string().optional(),
@@ -185,6 +193,7 @@ const COMBAT_DAMAGE_PAYLOAD_SCHEMAS = {
       targetNumber: finiteNumber,
       roll: finiteNumber,
       awake: z.boolean(),
+      crewRole: z.enum(MECH_CREW_ROLES).optional(),
     })
     .strict(),
   [GameEventType.UnitDestroyed]: z.union([
@@ -244,6 +253,14 @@ const COMBAT_DAMAGE_PAYLOAD_SCHEMAS = {
       cascadedTo: z.string().optional(),
       viaTransfer: z.boolean().optional(),
       blownOff: z.literal(true).optional(),
+    })
+    .strict(),
+  [GameEventType.LocationBreached]: z
+    .object({
+      unitId: z.string(),
+      location: z.string(),
+      roll: finiteNumber.optional(),
+      target: finiteNumber.optional(),
     })
     .strict(),
   [GameEventType.TransferDamage]: z

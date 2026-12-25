@@ -1,7 +1,5 @@
 import {
   canHaveSubForces,
-  createEmptyAssignments,
-  ForcePosition,
   ForceType,
   getDefaultSlotCount,
   getForceTypeName,
@@ -78,28 +76,5 @@ describe('force type helpers', () => {
 
     expect(getDefaultSlotCount(unknown)).toBe(4);
     expect(getForceTypeName(unknown)).toBe('Unknown');
-  });
-});
-
-describe('createEmptyAssignments', () => {
-  it('creates a lead slot followed by member slots', () => {
-    const assignments = createEmptyAssignments(ForceType.Star);
-
-    expect(assignments).toHaveLength(5);
-    expect(assignments[0]).toMatchObject({
-      id: 'slot-1',
-      pilotId: null,
-      unitId: null,
-      position: ForcePosition.Lead,
-      slot: 1,
-    });
-    expect(
-      assignments.slice(1).map((assignment) => assignment.position),
-    ).toEqual([
-      ForcePosition.Member,
-      ForcePosition.Member,
-      ForcePosition.Member,
-      ForcePosition.Member,
-    ]);
   });
 });

@@ -128,8 +128,14 @@ export function BattleConditionsControls({
       />
       <ConditionSelect
         label="Weather"
-        value={isOpen(weather.fog) ? '' : chosenWeather(weather)}
-        options={WEATHER_OPTIONS}
+        value={
+          isOpen(weather.fog) ? '' : chosenWeather(battleConditions(conditions))
+        }
+        // Only what the chosen air can hold.
+        options={WEATHER_OPTIONS.filter(
+          ({ value, sets }) =>
+            chosenWeather(battleConditions({ ...sets, atmosphere })) === value,
+        )}
         openLabel={openLabel}
         disabled={disabled}
         onChange={changeWeather}
@@ -141,7 +147,10 @@ export function BattleConditionsControls({
             ? ''
             : battleConditions(conditions).wind
         }
-        options={WIND_OPTIONS}
+        options={WIND_OPTIONS.filter(
+          ({ value }) =>
+            battleConditions({ wind: value, atmosphere }).wind === value,
+        )}
         openLabel={openLabel}
         disabled={disabled}
         onChange={(value) => change({ wind: value || undefined })}

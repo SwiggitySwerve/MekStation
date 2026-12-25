@@ -11,6 +11,7 @@ import type { NextApiRequest, NextApiResponse } from 'next';
 import type { IEncounterOperationResult } from '@/services/encounter/EncounterRepository';
 import type { IEncounter, IUpdateEncounterInput } from '@/types/encounter';
 
+import { readableEncounters } from '@/api-routes/doorGuest';
 import {
   initializeApiDatabase,
   rejectMissingQueryString,
@@ -59,7 +60,7 @@ export default async function handler(
 
   switch (req.method) {
     case 'GET':
-      return handleGet(encounterService, id, res);
+      return handleGet(encounterService, id, req, res);
     case 'PATCH':
       return handlePatch(encounterService, id, req, res);
     case 'DELETE':
@@ -78,11 +79,12 @@ export default async function handler(
 function handleGet(
   encounterService: ReturnType<typeof getEncounterService>,
   id: string,
+  req: NextApiRequest,
   res: NextApiResponse<GetResponse | ApiErrorResponse>,
 ) {
   try {
     const encounter = encounterService.getEncounter(id);
-    if (!encounter) {
+    if (!encounter || !readableEncounters(req)(id)) {
       return res.status(404).json({ error: 'Encounter not found' });
     }
     return res.status(200).json({ encounter });

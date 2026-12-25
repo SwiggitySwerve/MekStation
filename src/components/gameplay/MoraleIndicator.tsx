@@ -12,7 +12,12 @@
 
 import React from 'react';
 
-import { GameSide, MORALE_LEVELS, type MoraleLevel } from '@/types/gameplay';
+import {
+  GameSide,
+  MORALE_LEVELS,
+  type MoraleLevel,
+  type SideRecord,
+} from '@/types/gameplay';
 
 import { moraleLabel, turnSideLabel } from './turnSequence/turnPresentation';
 
@@ -22,7 +27,7 @@ import { moraleLabel, turnSideLabel } from './turnSequence/turnPresentation';
 
 export interface MoraleIndicatorProps {
   /** Per-side in-battle morale, from `IGameState.battleMorale`. */
-  readonly battleMorale: Record<GameSide, MoraleLevel>;
+  readonly battleMorale: SideRecord<MoraleLevel>;
   /** Optional className for layout overrides. */
   readonly className?: string;
   /**
@@ -31,8 +36,8 @@ export interface MoraleIndicatorProps {
    */
   readonly variant?: 'panel' | 'compact';
   /** Row labels per side (viewer-relative "Allied"/"Opposing" in combat). */
-  readonly sideLabels?: Readonly<Record<GameSide, string>>;
-  /** Row order; the battle header lists the viewer's force first. */
+  readonly sideLabels?: Readonly<Partial<Record<GameSide, string>>>;
+  /** One row per fighting side; the battle header lists the viewer's first. */
   readonly sideOrder?: readonly GameSide[];
 }
 
@@ -56,10 +61,6 @@ function moraleColorClass(level: MoraleLevel): string {
   return 'text-emerald-300';
 }
 
-const DEFAULT_SIDE_LABELS: Readonly<Record<GameSide, string>> = {
-  [GameSide.Player]: turnSideLabel(GameSide.Player),
-  [GameSide.Opponent]: turnSideLabel(GameSide.Opponent),
-};
 const DEFAULT_SIDE_ORDER: readonly GameSide[] = [
   GameSide.Player,
   GameSide.Opponent,
@@ -80,20 +81,26 @@ function CompactMoraleRows({
   sideLabels,
   sideOrder,
   className,
-}: Required<
-  Pick<MoraleIndicatorProps, 'battleMorale' | 'sideLabels' | 'sideOrder'>
-> & { readonly className: string }): React.ReactElement {
+}: Required<Pick<MoraleIndicatorProps, 'battleMorale' | 'sideOrder'>> &
+  Pick<MoraleIndicatorProps, 'sideLabels'> & {
+    readonly className: string;
+  }): React.ReactElement {
+  // More than two rows would outgrow the header as one column.
+  const columns =
+    sideOrder.length > 2
+      ? 'grid-cols-2 sm:grid-cols-4 lg:grid-cols-2'
+      : 'grid-cols-2 lg:grid-cols-1';
   return (
     <div
-      className={`grid min-w-0 grid-cols-2 gap-x-4 gap-y-1 lg:grid-cols-1 ${className}`}
+      className={`grid min-w-0 gap-x-4 gap-y-1 ${columns} ${className}`}
       data-testid="morale-indicator"
       data-variant="compact"
       aria-label="Per-side combat morale"
       role="group"
     >
       {sideOrder.map((side) => {
-        const level = battleMorale[side];
-        const label = sideLabels[side];
+        const level = battleMorale[side] ?? 'STEADY';
+        const label = sideLabels?.[side] ?? turnSideLabel(side, sideOrder);
         const ordinal = MORALE_LEVELS.indexOf(level) + 1;
         return (
           <div
@@ -149,7 +156,7 @@ export function MoraleIndicator({
   battleMorale,
   className = '',
   variant = 'panel',
-  sideLabels = DEFAULT_SIDE_LABELS,
+  sideLabels,
   sideOrder = DEFAULT_SIDE_ORDER,
 }: MoraleIndicatorProps): React.ReactElement {
   if (variant === 'compact') {
@@ -172,7 +179,7 @@ export function MoraleIndicator({
         Morale
       </span>
       {sideOrder.map((side) => {
-        const level = battleMorale[side];
+        const level = battleMorale[side] ?? 'STEADY';
         return (
           <div
             key={side}
@@ -180,7 +187,7 @@ export function MoraleIndicator({
             data-testid={`morale-row-${side}`}
           >
             <span className="text-text-theme-secondary">
-              {sideLabels[side]}
+              {sideLabels?.[side] ?? turnSideLabel(side, sideOrder)}
             </span>
             <span
               className={`font-semibold ${moraleColorClass(level)}`}

@@ -6,8 +6,8 @@
  *    airborne-aero altitude/min-range rules to VTOL/WiGE
  *    (MegaMek 48fcb2f64 Entity.java:14126-14146,15944-15948; IAero.java:945-979;
  *    Compute.java:1670-1674,7210-7216)
- * 3. Ground-to-air altitude modifier in raw declareAttack path
- *    (local rule, `aerospace/groundToAir.ts`)
+ * 3. The "Aircraft" line in the raw declareAttack path
+ *    (MegaMek 48fcb2f64 ComputeTargetToHitMods.java:348-369)
  * 4. Target woods/smoke suppression when target is airborne or above terrain
  *    (MegaMek 48fcb2f64 Compute.java:3214-3295; Board.java:589-595;
  *    Aero.java:2497-2505; Entity.java:3311-3322; VTOL.java:724-731)
@@ -49,8 +49,8 @@ import { TerrainType } from '@/types/gameplay/TerrainTypes';
 import { GroundMotionType } from '@/types/unit/BaseUnitInterfaces';
 import { UnitType } from '@/types/unit/BattleMechInterfaces';
 
+import { flightAttackModifier, flightRange } from '../aerospace/flightAttack';
 import {
-  calculateGroundToAirAltitudeModifier,
   groundToAirIndirectWeaponBlockedReason,
   INDIRECT_FIRE_AIRBORNE_TARGET_REJECTION,
   isGroundToAirAerospaceAttack,
@@ -557,15 +557,10 @@ describe('Phase 2 terrain, SPA Terrain Master, and airborne aerospace vs VTOL/Wi
       expect(isAirborneGameUnit(takeoffZeroAltAero)).toBe(true);
       expect(isAirborneGameUnit(destroyedGroundedHighAltAero)).toBe(false);
 
-      expect(
-        calculateGroundToAirAltitudeModifier(groundMech, flyingAeroStaleFalse),
-      ).toMatchObject({ name: 'Ground-to-air altitude', value: 1 });
-      expect(
-        calculateGroundToAirAltitudeModifier(groundMech, groundedAeroStaleTrue),
-      ).toBeNull();
-      expect(
-        calculateGroundToAirAltitudeModifier(groundMech, takeoffZeroAltAero),
-      ).toBeNull(); // altitude 0 has no altitude-tier penalty
+      // Ground fire: range = hexes + 2 x altitude (Compute.java:2018-2065).
+      expect(flightRange(groundMech, flyingAeroStaleFalse, 3)).toBe(9); // 3+2x3
+      expect(flightRange(groundMech, groundedAeroStaleTrue, 3)).toBe(3);
+      expect(flightRange(groundMech, takeoffZeroAltAero, 3)).toBe(3); // 3+2x0
       expect(isGroundToGroundGameAttack(groundMech, takeoffZeroAltAero)).toBe(
         false,
       ); // airborne in flight mode suppresses min-range
@@ -622,9 +617,8 @@ describe('Phase 2 terrain, SPA Terrain Master, and airborne aerospace vs VTOL/Wi
         expect(isAirborneGameUnit(nonAero)).toBe(false);
         expect(isGroundToGroundGameAttack(groundMech, nonAero)).toBe(true);
         expect(isGroundToAirAerospaceAttack(groundMech, nonAero)).toBe(false);
-        expect(
-          calculateGroundToAirAltitudeModifier(groundMech, nonAero),
-        ).toBeNull();
+        expect(flightRange(groundMech, nonAero, 3)).toBe(3);
+        expect(flightAttackModifier(groundMech, nonAero)).toBeNull();
         expect(
           groundToAirIndirectWeaponBlockedReason(groundMech, nonAero, {
             id: 'lrm-10',
@@ -637,12 +631,10 @@ describe('Phase 2 terrain, SPA Terrain Master, and airborne aerospace vs VTOL/Wi
       expect(isGroundToAirAerospaceAttack(representedVtol, airborneAero)).toBe(
         true,
       );
-      expect(
-        calculateGroundToAirAltitudeModifier(representedVtol, airborneAero),
-      ).toMatchObject({ name: 'Ground-to-air altitude', value: 2 });
+      expect(flightRange(representedVtol, airborneAero, 3)).toBe(13); // 3+2x5
     });
 
-    it('recognizes legacy airborne aerospace attackers without fabricating an altitude tier for legacy targets lacking combatState', () => {
+    it('recognizes legacy airborne aerospace attackers without fabricating an altitude for legacy targets lacking combatState', () => {
       const groundMech = { combatState: undefined };
       const legacyAirborneAttacker = {
         combatState: undefined,
@@ -665,33 +657,24 @@ describe('Phase 2 terrain, SPA Terrain Master, and airborne aerospace vs VTOL/Wi
           representedAeroTarget,
         ),
       ).toBe(false);
-      expect(
-        calculateGroundToAirAltitudeModifier(
-          legacyAirborneAttacker,
-          representedAeroTarget,
-        ),
-      ).toBeNull();
-      expect(
-        calculateGroundToAirAltitudeModifier(
-          legacyAeroAttacker,
-          representedAeroTarget,
-        ),
-      ).toBeNull();
-      // Legacy airborne target without combatState has no represented altitude band
-      expect(
-        calculateGroundToAirAltitudeModifier(groundMech, legacyAeroAttacker),
-      ).toBeNull();
+      // Air to air: ceil(3/16) = 1 hex of range; an attacker without a
+      // recorded altitude counts as level with its target (Compute.java:2036).
+      for (const attacker of [legacyAirborneAttacker, legacyAeroAttacker]) {
+        expect(flightRange(attacker, representedAeroTarget, 3)).toBe(1);
+        expect(
+          flightAttackModifier(attacker, representedAeroTarget),
+        ).toBeNull();
+      }
+      // A legacy target without combatState has no altitude to add.
+      expect(flightRange(groundMech, legacyAeroAttacker, 3)).toBe(3);
+      expect(flightAttackModifier(groundMech, legacyAeroAttacker)).toBeNull();
     });
   });
 
-  describe('3. Ground-to-air altitude modifier in raw declareAttack path', () => {
-    it.each([
-      { altitude: 1, tier: 'low', expectedMod: 1, expectedTn: 5 },
-      { altitude: 5, tier: 'medium', expectedMod: 2, expectedTn: 6 },
-      { altitude: 8, tier: 'high', expectedMod: 3, expectedTn: 7 },
-    ])(
-      'applies +$expectedMod ground-to-air altitude and suppresses LRM min-range in raw declareAttack at altitude $altitude ($tier)',
-      ({ altitude, expectedMod, expectedTn }) => {
+  describe('3. The "Aircraft" line in the raw declareAttack path', () => {
+    it.each([1, 5, 8])(
+      'adds the nose-on +1 and suppresses LRM min-range in raw declareAttack at altitude %i',
+      (altitude) => {
         const { session } = buildWeaponAttackSession({
           target: {
             unitType: UnitType.AEROSPACE,
@@ -707,11 +690,13 @@ describe('Phase 2 terrain, SPA Terrain Master, and airborne aerospace vs VTOL/Wi
           RangeBracket.Short,
         );
         const payload = latestDeclaredPayload(next, session.events.length);
-        expect(payload.toHitNumber).toBe(expectedTn);
+        // The caller gives the bracket here, so altitude changes nothing on
+        // the roll: 4 gunnery + 0 short + 1 nose-on.
+        expect(payload.toHitNumber).toBe(5);
         expect(payload.modifiers).toContainEqual(
           expect.objectContaining({
-            name: 'Ground-to-air altitude',
-            value: expectedMod,
+            name: 'Aircraft',
+            value: 1,
             source: 'other',
           }),
         );
@@ -721,7 +706,7 @@ describe('Phase 2 terrain, SPA Terrain Master, and airborne aerospace vs VTOL/Wi
       },
     );
 
-    it('keeps LRM minimum range and omits ground-to-air altitude for grounded aero and airborne VTOL in raw declareAttack', () => {
+    it('keeps LRM minimum range and omits the Aircraft line for grounded aero and airborne VTOL in raw declareAttack', () => {
       const grounded = buildWeaponAttackSession({
         target: {
           unitType: UnitType.AEROSPACE,
@@ -748,7 +733,7 @@ describe('Phase 2 terrain, SPA Terrain Master, and airborne aerospace vs VTOL/Wi
         expect.objectContaining({ name: 'Minimum Range', value: 4 }),
       );
       expect(groundedPayload.modifiers).not.toContainEqual(
-        expect.objectContaining({ name: 'Ground-to-air altitude' }),
+        expect.objectContaining({ name: 'Aircraft' }),
       );
 
       const vtol = buildWeaponAttackSession({
@@ -775,7 +760,7 @@ describe('Phase 2 terrain, SPA Terrain Master, and airborne aerospace vs VTOL/Wi
         vtol.session.events.length,
       );
       // MegaMek 48fcb2f64, Compute.java:3049-3053,3139-3145. Hover earns
-      // +1 TMM even at zero distance, separate from aerospace altitude.
+      // +1 TMM even at zero distance; a VTOL takes no aircraft line.
       expect(vtolPayload.toHitNumber).toBe(9); // 4 base + 4 min range + 1 TMM
       expect(vtolPayload.modifiers).toContainEqual(
         expect.objectContaining({ name: 'Target Movement (TMM)', value: 1 }),
@@ -784,7 +769,7 @@ describe('Phase 2 terrain, SPA Terrain Master, and airborne aerospace vs VTOL/Wi
         expect.objectContaining({ name: 'Minimum Range', value: 4 }),
       );
       expect(vtolPayload.modifiers).not.toContainEqual(
-        expect.objectContaining({ name: 'Ground-to-air altitude' }),
+        expect.objectContaining({ name: 'Aircraft' }),
       );
     });
   });
@@ -875,7 +860,8 @@ describe('Phase 2 terrain, SPA Terrain Master, and airborne aerospace vs VTOL/Wi
     });
 
     it('suppresses target woods/smoke for airborne aero and elev-2 VTOL in projection, raw declareAttack, and SimulationRunner while keeping elev-1 VTOL and ground Mech controls', () => {
-      // 4a. SimulationRunner: airborne aero over HeavyWoods gets +1 alt ONLY (no +2 Target Terrain)
+      // 4a. SimulationRunner: airborne aero over HeavyWoods gets the Aircraft
+      // line and the added range only (no +2 Target Terrain)
       const aeroState = createWeaponAttackState({
         target: {
           combatState: makeAeroCombatState(1, 'airborne'),
@@ -904,10 +890,11 @@ describe('Phase 2 terrain, SPA Terrain Master, and airborne aerospace vs VTOL/Wi
         selectedMode: undefined,
         ammoWeaponType: aeroWeapon.name,
       })!.declaredAttack;
-      expect(runnerAeroOverWoods.toHitNumber).toBe(5); // 4 base + 1 alt, NO +2 woods
+      // Range 3 + 2x1 = 5 is medium: 4 gunnery + 2 range + 1 nose-on, no woods.
+      expect(runnerAeroOverWoods.toHitNumber).toBe(7);
       expect(runnerAeroOverWoods.modifiers).toContainEqual(
         expect.objectContaining({
-          name: 'Ground-to-air altitude',
+          name: 'Aircraft',
           value: 1,
           source: 'other',
         }),
@@ -1015,7 +1002,8 @@ describe('Phase 2 terrain, SPA Terrain Master, and airborne aerospace vs VTOL/Wi
         combatState: aeroWoods.session.currentState,
       })[0];
       expect(projectedAeroWoods.attackable).toBe(true);
-      expect(projectedAeroWoods.toHitNumber).toBe(5); // 4 base + 1 alt, NO +2 Target Terrain
+      // Range 3 + 2x1 = 5 is medium: 4 + 2 + 1 nose-on, NO +2 Target Terrain.
+      expect(projectedAeroWoods.toHitNumber).toBe(7);
       expect(projectedAeroWoods.toHitModifiers).not.toContainEqual(
         expect.objectContaining({ name: 'Target Terrain' }),
       );
@@ -1041,13 +1029,14 @@ describe('Phase 2 terrain, SPA Terrain Master, and airborne aerospace vs VTOL/Wi
         ),
         aeroWoods.session.events.length,
       );
+      // The caller says short range here: 4 + 0 + 1 nose-on.
       expect(rawAeroWoods.toHitNumber).toBe(5);
       expect(rawAeroWoods.modifiers).not.toContainEqual(
         expect.objectContaining({ name: 'Target Terrain' }),
       );
     });
 
-    it('keeps LRM runner minimum-range parity for VTOL elev 2 over HeavyWoods (min range +4, no alt penalty, no woods)', () => {
+    it('keeps LRM runner minimum-range parity for VTOL elev 2 over HeavyWoods (min range +4, no aircraft line, no woods)', () => {
       const lrmWeapon = { ...createLrm(), minRange: 6 };
       const vtolLrmState = createWeaponAttackState({
         target: {
@@ -1089,7 +1078,7 @@ describe('Phase 2 terrain, SPA Terrain Master, and airborne aerospace vs VTOL/Wi
         }),
       );
       expect(payload.modifiers).not.toContainEqual(
-        expect.objectContaining({ name: 'Ground-to-air altitude' }),
+        expect.objectContaining({ name: 'Aircraft' }),
       );
       expect(payload.modifiers).not.toContainEqual(
         expect.objectContaining({ name: 'Target Terrain' }),
@@ -1115,7 +1104,7 @@ describe('Phase 2 terrain, SPA Terrain Master, and airborne aerospace vs VTOL/Wi
       const projectedSecondary = deriveToHitProjection({
         attacker: attackerToken,
         targetUnitId: 'target',
-        primaryTargetId: 'other',
+        firedTargetIds: ['other'],
         combatState: secondaryState,
         rangeBracket: RangeBracket.Short,
         distance: 3,

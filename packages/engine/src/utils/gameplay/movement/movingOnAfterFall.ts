@@ -1,9 +1,11 @@
 /**
- * Moving on after a fall. With `falls_end_movement` off (the default,
- * MegaMek GameOptions.java:292), a unit that fell during its own move acts
- * again at once while its MP used is below its run MP, unless it jumped or
+ * Moving on after a fall or a sideslip. With `falls_end_movement` off (the
+ * default, MegaMek GameOptions.java:292), a unit that fell during its own move
+ * acts again at once while its MP used is below its run MP, unless it jumped or
  * stood carefully (MovePathHandler.java:1868-1900). A failed stand-up is such
  * a fall too (MovePathHandler.java:3037-3063); a skid ends the turn (:3660).
+ * A vehicle whose sideslip leaves it MP acts again too, unless it is destroyed
+ * or is a VTOL or WiGE back on the ground (MovePathHandler.java:3769-3785).
  * The unit keeps the MP and hexes it used (MoveStep.java:1053-1054).
  */
 import { getHeatMovementPenalty } from '@/constants/heat';
@@ -19,14 +21,16 @@ import {
 } from '@/types/gameplay';
 
 import { isActivationComplete } from '../gameSessionActivation';
+import { isGyroDestroyedForType } from '../gyroRules';
 import { hexEquals } from '../hexMath';
 import { getMaxMP } from './calculations';
 import { declaredMovementHeatForUnit } from './declaredHeat';
 import { resolveMovementCapabilityWithUnitLegProfile } from './lateralShift';
 import { resolveRuntimeMovementCapability } from './runtimeCapability';
 import { getStandingCost } from './validation';
+import { drivenVehicle } from './vehicleControlChecks';
 
-/** MP the turn's move had used when a fall ended it; reserved from the next. */
+/** MP the turn's move had used when it was cut short; reserved from the next. */
 export function mpSpentBeforeFall(
   unit: Pick<IUnitGameState, 'movingOnAfterFall'>,
 ): number {
@@ -34,8 +38,9 @@ export function mpSpentBeforeFall(
 }
 
 /**
- * Why an order cannot follow a fall: only a walk, a run or ending the move
- * where the unit lies can.
+ * Why an order cannot follow a fall or sideslip: it cannot jump, nor change
+ * facing without moving. MegaMek refuses a jump while prone
+ * (MoveStep.java:2276) and gives no next turn after one (MovePathHandler.java:1882).
  */
 export function movingOnRefusal(
   unit: Pick<IUnitGameState, 'movingOnAfterFall' | 'position' | 'facing'>,
@@ -49,31 +54,56 @@ export function movingOnRefusal(
     ((order?.to && !hexEquals(order.to, unit.position)) ||
       (order?.facing !== undefined && order.facing !== unit.facing))
   ) {
-    return 'A unit moving on after a fall must move or end its move';
+    return 'A unit moving on after a fall or sideslip must move or end its move';
   }
-  if (
-    movementType === MovementType.Jump ||
-    movementType === MovementType.Sprint
-  ) {
-    return 'A unit moving on after a fall may only walk or run';
+  if (movementType === MovementType.Jump) {
+    return 'A unit moving on after a fall or sideslip cannot jump';
   }
-  // No careful stand after more than 1 MP (MoveStep.java:2688).
-  return standUpMode === 'careful' && mpSpentBeforeFall(unit) > 1
-    ? 'Too much MP used for a careful stand'
+  return standUpMode === 'careful'
+    ? carefulStandRefusal(mpSpentBeforeFall(unit))
     : null;
 }
 
+/** No careful stand after more than 1 MP (MoveStep.java:2688). */
+export function carefulStandRefusal(mpSpent: number): string | null {
+  return mpSpent > 1 ? 'Too much MP used for a careful stand' : null;
+}
+
+/** The unit's run MP now, after its damaged legs or motive system and heat. */
+function runMPNow(
+  unit: IUnitGameState,
+  capability: IMovementCapability,
+): { readonly runMP: number; readonly legs: IMovementCapability } {
+  const runtime =
+    resolveRuntimeMovementCapability(unit, capability) ?? capability;
+  const legs =
+    resolveMovementCapabilityWithUnitLegProfile(unit, runtime) ?? runtime;
+  const penalty = getHeatMovementPenalty(unit.heat);
+  return { runMP: getMaxMP(legs, MovementType.Run, penalty), legs };
+}
+
+/** Whether the MP left after what the turn used pays for standing up. */
+export function mayStandAfterFall(
+  unit: IUnitGameState,
+  capability: IMovementCapability,
+  standUpMode?: StandUpMode,
+): boolean {
+  const { runMP, legs } = runMPNow(unit, capability);
+  return runMP - mpSpentBeforeFall(unit) >= getStandingCost(legs, standUpMode);
+}
+
 /**
- * Whether the fallen unit still acts. The engine has no crawl or prone turn
- * order, so it goes on only while the MP left pays for standing up.
+ * Whether the unit still acts after its move was cut short: it has used less
+ * than its run MP. A prone 'Mech with a destroyed gyro can only turn one
+ * hexside, so it must have used none (MoveStep.java:2626-2638).
  */
 export function mayMoveOnAfterFall(
   unit: IUnitGameState | undefined,
   capability: IMovementCapability | null | undefined,
+  optionalRules?: readonly string[],
 ): boolean {
   if (!unit?.movingOnAfterFall || !capability) return false;
   if (
-    !unit.prone ||
     unit.destroyed ||
     unit.shutdown ||
     !unit.pilotConscious ||
@@ -84,16 +114,23 @@ export function mayMoveOnAfterFall(
   ) {
     return false;
   }
-  const runtime =
-    resolveRuntimeMovementCapability(unit, capability) ?? capability;
-  const legs =
-    resolveMovementCapabilityWithUnitLegProfile(unit, runtime) ?? runtime;
-  const runMP = getMaxMP(
-    legs,
-    MovementType.Run,
-    getHeatMovementPenalty(unit.heat),
+  const vehicle = drivenVehicle(unit);
+  if (
+    (vehicle?.mode === 'vtol' || vehicle?.mode === 'wige') &&
+    (vehicle.state.altitude ?? 0) === 0
+  ) {
+    return false;
+  }
+  const spent = mpSpentBeforeFall(unit);
+  if (runMPNow(unit, capability).runMP <= spent) return false;
+  return !(
+    unit.prone &&
+    spent > 0 &&
+    unit.componentDamage &&
+    isGyroDestroyedForType(unit.componentDamage, unit.gyroType, {
+      optionalRules,
+    })
   );
-  return runMP - mpSpentBeforeFall(unit) >= getStandingCost(legs);
 }
 
 /**
@@ -174,7 +211,9 @@ export function standInPlaceAfterFall(
   const mpUsed = carried + order.mpUsed;
   return {
     movementType:
-      carried > 0 && mpUsed > walkMP ? MovementType.Run : order.movementType,
+      carried > 0 && mpUsed > walkMP && order.movementType === MovementType.Walk
+        ? MovementType.Run
+        : order.movementType,
     mpUsed,
   };
 }

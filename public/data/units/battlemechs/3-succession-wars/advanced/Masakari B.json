@@ -198,5 +198,8 @@
   },
   "mulId": 2092,
   "role": "Brawler",
-  "source": "TR:3050,TR:CI"
+  "source": "TR:3050,TR:CI",
+  "isOmni": true,
+  "baseChassisHeatSinks": 13,
+  "clanName": "Warhawk"
 }

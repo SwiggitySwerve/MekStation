@@ -25,6 +25,8 @@ import type {
   IHexCoordinate,
 } from '@/types/gameplay/HexGridInterfaces';
 
+import type { IUnitSightLevel } from './lineOfSight.types';
+
 import { resolveDropshipIsSpheroid } from './aerospace/groundedDropshipHit';
 import { isAirborneGameUnit } from './groundToGround';
 import { coordToKey } from './hexMath';
@@ -35,6 +37,7 @@ import {
   type ILOSCalculationOptions,
   type ILOSUnitOccupantState,
 } from './lineOfSight';
+import { unitSightLevel } from './movement/stacking';
 import {
   groundedDropShipFootprint,
   groundedDropShipOccupant,
@@ -181,6 +184,16 @@ export function resolveOccupiedLineOfSightContext({
     return { grid, losOptions: baseLosOptions };
   }
 
+  const sightLevels = new Map<string, IUnitSightLevel | undefined>();
+  const unitSight = (unitId: string): IUnitSightLevel | undefined => {
+    const unit = units[unitId];
+    if (!unit) return undefined;
+    if (!sightLevels.has(unitId)) {
+      sightLevels.set(unitId, unitSightLevel(unit));
+    }
+    return sightLevels.get(unitId);
+  };
+
   let rosterUnitTypeById: ReadonlyMap<string, string> | undefined;
   let rosterLookupInitialized = false;
   let groundedDropShipOccupants:
@@ -229,7 +242,7 @@ export function resolveOccupiedLineOfSightContext({
   }
 
   if (!groundedDropShipOccupants || !dropShipIdsByCoordKey) {
-    return { grid, losOptions: baseLosOptions };
+    return { grid, losOptions: { ...baseLosOptions, unitSight } };
   }
 
   return {
@@ -239,6 +252,7 @@ export function resolveOccupiedLineOfSightContext({
     },
     losOptions: {
       ...baseLosOptions,
+      unitSight,
       occupants: groundedDropShipOccupants,
       occupantIdsByHex: dropShipIdsByCoordKey,
     },

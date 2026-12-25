@@ -1,19 +1,5 @@
 import { getTMMByUpperBound } from '@/constants/movement';
 
-export const SPEED_FACTORS: Record<number, number> = {
-  0: 1.0,
-  1: 1.1,
-  2: 1.2,
-  3: 1.3,
-  4: 1.4,
-  5: 1.5,
-  6: 1.6,
-  7: 1.7,
-  8: 1.8,
-  9: 1.9,
-  10: 2.0,
-};
-
 export function calculateTMM(
   runMP: number,
   jumpMP: number = 0,
@@ -26,22 +12,6 @@ export function calculateTMM(
   // MegaMek 48fcb2f64, BVCalculator.java:651-687. Only a jump gets +1.
   const jumpTMM = jumpMP > 0 ? getTMMByUpperBound(jumpMP) + 1 : 0;
   return Math.max(runTMM, jumpTMM, getTMMByUpperBound(umuMP));
-}
-
-export function calculateSpeedFactor(
-  walkMP: number,
-  runMP: number,
-  jumpMP: number = 0,
-): number {
-  const tmm = calculateTMM(runMP, jumpMP);
-  const baseFactor = SPEED_FACTORS[tmm] ?? 1.0;
-
-  if (jumpMP > walkMP) {
-    const jumpBonus = Math.min(0.5, (jumpMP - walkMP) * 0.1);
-    return Math.min(2.24, baseFactor + jumpBonus);
-  }
-
-  return baseFactor;
 }
 
 export function calculateOffensiveSpeedFactor(

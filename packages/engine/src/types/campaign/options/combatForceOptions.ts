@@ -2,6 +2,7 @@ import {
   ATM_GROUPS,
   BACKWARDS_BETWEEN_LEVELS,
   CALLED_SHOTS_OPTION,
+  FUEL_COUNTS,
   STARTING_FIRES,
   ECM_ENDS_ONLY,
   CAPPED_EXPLOSIONS,
@@ -12,6 +13,7 @@ import {
   SIMPLER_SEATBELT,
   SPRINTING,
   PRONE_ONE_ARM,
+  PROBES_THROUGH_WOODS,
 } from '@/constants/scenario/battleSetupRules';
 
 import type { ICampaignOptionMeta } from './campaignOptionMeta';
@@ -31,8 +33,9 @@ export const COMBAT_FORCE_OPTIONS: Record<string, ICampaignOptionMeta> = {
   autoEject: {
     key: 'autoEject',
     group: OptionGroupId.Combat,
-    label: 'Auto Eject',
-    description: 'Whether ejection is automatic on destruction',
+    label: 'Automatic Ejection',
+    description:
+      "In this campaign's battles the pilot of a 'Mech without CASE is thrown clear when ammunition or equipment explodes inside it.",
     type: 'boolean',
     defaultValue: defaults.autoEject,
   },
@@ -61,6 +64,14 @@ export const COMBAT_FORCE_OPTIONS: Record<string, ICampaignOptionMeta> = {
     description: STARTING_FIRES.description,
     type: 'boolean',
     defaultValue: defaults.startingFires ?? false,
+  },
+  fuelConsumption: {
+    key: 'fuelConsumption',
+    group: OptionGroupId.Combat,
+    label: FUEL_COUNTS.label,
+    description: FUEL_COUNTS.description,
+    type: 'boolean',
+    defaultValue: defaults.fuelConsumption ?? false,
   },
   cappedAmmoExplosions: {
     key: 'cappedAmmoExplosions',
@@ -149,6 +160,14 @@ export const COMBAT_FORCE_OPTIONS: Record<string, ICampaignOptionMeta> = {
     description: ECM_ENDS_ONLY.description,
     type: 'boolean',
     defaultValue: defaults.ecmLineEndsOnly ?? false,
+  },
+  probesSeeThroughWoods: {
+    key: 'probesSeeThroughWoods',
+    group: OptionGroupId.Combat,
+    label: PROBES_THROUGH_WOODS.label,
+    description: PROBES_THROUGH_WOODS.description,
+    type: 'boolean',
+    defaultValue: defaults.probesSeeThroughWoods ?? false,
   },
   useAtBScenarios: {
     key: 'useAtBScenarios',

@@ -9,6 +9,7 @@ import {
   type IScenarioTemplate,
   ScenarioObjectiveType,
 } from '../../types/scenario';
+import { CONTROL_POINTS_TEMPLATE } from './controlPointsTemplate';
 
 /**
  * Standup Fight scenario - classic head-to-head battle.
@@ -409,6 +410,7 @@ export const SCENARIO_TEMPLATES: readonly [
   CONVOY_ESCORT_TEMPLATE,
   RECON_TEMPLATE,
   BREAKTHROUGH_TEMPLATE,
+  CONTROL_POINTS_TEMPLATE,
 ];
 
 /**

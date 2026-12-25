@@ -35,6 +35,7 @@ import {
   WARM_RECONNECT_GM,
   WARM_RECONNECT_GUEST,
   WARM_RECONNECT_MATCH_ID,
+  seatHost,
 } from './warmReconnectMatch.test-helpers';
 import { journalRevision } from './warmReconnectStorage.test-helpers';
 
@@ -283,6 +284,7 @@ describe('ServerMatchHost terminal outcome staged during a journal outage', () =
             expect(recovered.failed).toEqual([]);
             const next = recovered.hosts.get(MATCH_ID);
             if (!next) throw new Error('Recovery built no host');
+            seatHost(next);
             expect(await counts(liveStore, next)).toEqual(
               agreeing(ctx.targetRevision),
             );

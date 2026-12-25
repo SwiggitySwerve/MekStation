@@ -9,6 +9,7 @@ import type {
   IPendingPSR,
 } from '@/types/gameplay';
 
+import { hasDualCockpitPilot } from '../crewSeats';
 import { createDamagePSR } from './damageFactories';
 import { createStandingUpPSR } from './environmentFactories';
 
@@ -25,20 +26,15 @@ const DUAL_COCKPIT_PHASE_DAMAGE_PSR_THRESHOLD = 30;
  * cockpit with a dedicated pilot). The threshold only; whether the unit can
  * fall is the caller's gate.
  *
- * `dualCockpitDedicatedPilot` has no unit-state source yet: MekStation has no
- * dual cockpit construction type and no multi-crew model, so no caller sets it.
- *
  * Should be called at the end of each damage-taking phase.
  */
 export function checkPhaseDamagePSR(
   unitState: IUnitGameState,
-  options: { readonly dualCockpitDedicatedPilot?: boolean } = {},
 ): IPendingPSR | null {
   const damageThisPhase = unitState.damageThisPhase ?? 0;
-  const threshold =
-    options.dualCockpitDedicatedPilot === true
-      ? DUAL_COCKPIT_PHASE_DAMAGE_PSR_THRESHOLD
-      : PHASE_DAMAGE_PSR_THRESHOLD;
+  const threshold = hasDualCockpitPilot(unitState)
+    ? DUAL_COCKPIT_PHASE_DAMAGE_PSR_THRESHOLD
+    : PHASE_DAMAGE_PSR_THRESHOLD;
   if (damageThisPhase >= threshold) {
     return createDamagePSR(unitState.id);
   }

@@ -141,12 +141,12 @@ describe('readSavedDesignEligibility', () => {
   });
 
   it('names the configuration combat refuses and keeps Solo closed', () => {
-    const id = save({ ...atlas, configuration: 'QuadVee' });
+    const id = save({ ...atlas, configuration: 'Hexapod' });
     const result = readSavedDesignEligibility(id)!;
     expect(result.combat).toEqual({
       eligible: false,
       reason: SavedDesignEligibilityReason.UNSUPPORTED_CONFIGURATION,
-      message: expect.stringContaining('QuadVee'),
+      message: expect.stringContaining('Hexapod'),
       nextStep: expect.stringContaining('Biped'),
     });
     expect(result.solo).toMatchObject({
@@ -157,12 +157,12 @@ describe('readSavedDesignEligibility', () => {
   });
 
   it('names a unit type combat does not support', () => {
-    const id = save({ ...atlas, unitType: 'ProtoMech' });
+    const id = save({ ...atlas, unitType: 'DropShip' });
     const result = readSavedDesignEligibility(id)!;
     expect(result.combat).toEqual({
       eligible: false,
       reason: SavedDesignEligibilityReason.UNSUPPORTED_UNIT_TYPE,
-      message: expect.stringContaining('ProtoMech'),
+      message: expect.stringContaining('DropShip'),
       nextStep: expect.any(String),
     });
     expect(result.solo).toMatchObject({

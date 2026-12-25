@@ -31,7 +31,12 @@ export const grid = createHexGrid({ radius: RADIUS });
 /** The computer's movement turn, with the mover facing away from its enemy. */
 export function battle(
   target: IHexCoordinate,
-  { fogOfWar = false, mover = { q: 0, r: 4 }, moverHeat = 1 } = {},
+  {
+    fogOfWar = false,
+    mover = { q: 0, r: 4 },
+    moverHeat = 1,
+    optionalRules = [] as readonly string[],
+  } = {},
 ): IGameSession {
   const units = [TARGET, MOVER].map((id) => ({
     id,
@@ -48,7 +53,7 @@ export function battle(
         mapRadius: RADIUS,
         turnLimit: 30,
         victoryConditions: ['elimination'],
-        optionalRules: [],
+        optionalRules: [...optionalRules],
         fogOfWar,
       },
       units,

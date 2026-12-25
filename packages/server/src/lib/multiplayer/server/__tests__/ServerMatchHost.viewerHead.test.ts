@@ -206,6 +206,22 @@ describe('ServerMatchHost viewer head: stale heads refused before mutation', () 
     await expectStaleBeforeMutation(guest, second);
   });
 
+  it('answers the second of two players who end the same phase at once', async () => {
+    const { guest, gm, host } = current();
+    const { turn, phase } = host.getSessionForTests().currentState;
+    const endPhase = { kind: 'AdvancePhase', from: { turn, phase } } as const;
+    const pressed = guest.envelope('second-press', endPhase, guest.head());
+    await gm.submit(gm.envelope('first-press', endPhase, gm.head()));
+    expect(host.getSessionForTests().currentState.phase).not.toBe(phase);
+
+    const before = await counts();
+    const { returned } = await guest.submit(pressed);
+    expect(returned).toEqual([
+      expect.objectContaining({ kind: 'IntentAck', intentId: 'second-press' }),
+    ]);
+    expect(await counts()).toEqual(before);
+  });
+
   it('refuses an order captured on the prior generation that lands after an attached rewind', async () => {
     const { guest, gm, store, host, targetRevision } = current();
     const prior = guest.head();

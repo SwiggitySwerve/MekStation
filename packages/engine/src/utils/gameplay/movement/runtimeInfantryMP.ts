@@ -9,8 +9,8 @@ type Platoon = Pick<IUnitGameState, 'abilities'>;
  * Powered flight: VTOL movement on 2 MP in place of the platoon's own, jump
  * jets included, 1 MP less with support weapons unless its implants carry them
  * (MegaMek 48fcb2f64, ConvInfantry.java:1117-1119 and 1744-1758). Thin air and
- * heat do not touch the figure; gravity does, as on any walking MP. As with
- * every VTOL platoon here, it does not land.
+ * heat do not touch the figure; gravity does, as on any walking MP. Unlike a
+ * VTOL platoon, it cannot land here: nothing records its altitude.
  */
 function poweredFlight(
   unit: Platoon,

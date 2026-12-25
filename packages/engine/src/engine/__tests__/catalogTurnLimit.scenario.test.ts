@@ -24,14 +24,15 @@ function playOut(
   optionalRules: readonly string[],
   shoot: boolean,
 ): ICatalogBattle {
-  const battle = catalogBattle(ATLAS, 3, target, optionalRules, {
+  // An aircraft passes at altitude 4, eight hexes farther.
+  const battle = catalogBattle(ATLAS, 1, target, optionalRules, {
     turnLimit: 3,
   });
   if (shoot) {
     const lasers = battle.attacker.weapons
       .filter((weapon) => /medium-laser/.test(weapon.id))
       .map((weapon) => weapon.id);
-    battle.fire(lasers, Array<number>(12).fill(4));
+    battle.fire(lasers, Array<number>(12).fill(5));
   }
   for (let step = 0; !battle.session.getSession().currentState.result; step++) {
     if (step > 30) throw new Error('The battle never reached its turn limit');

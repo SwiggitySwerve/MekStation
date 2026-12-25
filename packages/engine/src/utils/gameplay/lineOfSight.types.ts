@@ -74,7 +74,18 @@ export interface ILOSUnitOccupantState {
   readonly altitude?: number;
 }
 
+/** How high a unit's top is in the hex it is seen in. */
+export interface IUnitSightLevel {
+  /** Levels above the hex surface; undefined on the ground or the bottom. */
+  readonly heldLevel?: number;
+  /** `Entity.height()`: 0 for a vehicle, a trooper or a prone 'Mech. */
+  readonly height: number;
+  readonly hovers: boolean;
+}
+
 export interface ILOSCalculationOptions {
+  /** Sight level by unit id; an endpoint without one is a standing 'Mech. */
+  readonly unitSight?: (unitId: string) => IUnitSightLevel | undefined;
   /** Preserve current MekStation diagram-style terrain-effect checks by default. */
   readonly tacOpsLosDiagram?: boolean;
   /** Optional unit state keyed by hex occupantId for entity-aware LOS providers. */
@@ -112,6 +123,8 @@ export interface IEndpointWaterContext {
 }
 
 export interface IEndpointWaterStatus {
+  /** A hovercraft on the water is above it (TW p. 102, LosEffects.java:1226). */
+  readonly hovers?: boolean;
   readonly state: EndpointWaterState;
   readonly depth: number;
 }

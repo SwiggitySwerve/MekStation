@@ -20,7 +20,13 @@ import {
   buildMovementBands,
   resolveMovementBandMode,
 } from '@/lib/battle-session/planning/movementBands';
-import { movementLegPath } from '@/lib/battle-session/planning/movementIntent.composition';
+import {
+  movementLegPath,
+  isProneTurnItem,
+  selectSameHexTurn,
+  turnsWhileProne,
+} from '@/lib/battle-session/planning/movementIntent.composition';
+import { useGameplaySelector } from '@/stores/useGameplayStore';
 import { GamePhase } from '@/types/gameplay';
 import { hexEquals } from '@/utils/gameplay/hexMath';
 
@@ -48,6 +54,7 @@ import { HitChancePanel, MapOverlayChildren } from './GameplayLayout.sections';
 import { HexMapDisplay } from './HexMapDisplay';
 import { useSelectedToken } from './HexMapDisplay/HexMapDisplay.derivedStateHooks';
 import { buildEffectiveHexTerrainFromProjectionFrame } from './HexMapDisplay/HexMapDisplay.stateDefaults';
+import { IncomingArtilleryLayer } from './HexMapDisplay/IncomingArtilleryLayer';
 import { movementBudgets } from './MovementIntentComposer/movementDecision';
 import { FacingPickerOverlay } from './overlays/FacingPickerOverlay';
 import { PhysicalAttackIntentArrow } from './overlays/PhysicalAttackIntentArrow';
@@ -55,7 +62,10 @@ import { PhaseChangeAnnouncer } from './PhaseChangeAnnouncer';
 import { ShellSlot } from './TacticalCommandShell';
 import { MovementBands } from './turnSequence/MovementBandsLayer';
 import { MovementCheckMarkers } from './turnSequence/MovementCheckMarkers';
-import { visibleMovementTraces } from './turnSequence/movementTraceModel';
+import {
+  previewBackwardLegs,
+  visibleMovementTraces,
+} from './turnSequence/movementTraceModel';
 import { MovementTraces } from './turnSequence/MovementTraces';
 
 /**
@@ -131,6 +141,9 @@ export function GameplayMapPanel({
   readonly interactivePhase: InteractivePhase | undefined;
   readonly hitChance: number | null | undefined;
 }): React.ReactElement {
+  const stayingProne = useGameplaySelector((state) =>
+    turnsWhileProne(state.movementIntent),
+  );
   const surface = useBattleSurface();
   const openMapMenu = useMapMenu()?.open;
   // The compact melee composer owns the selected actor. An empty map tap
@@ -229,6 +242,7 @@ export function GameplayMapPanel({
                 mode: budget.mode,
                 mp: budget.ledgerMp,
                 facing: intentComposer?.finalFacing ?? undefined,
+                backward: composedLegs.every((leg) => leg.backward),
               }
             : undefined,
           zoom: controls.camera.zoom,
@@ -241,6 +255,32 @@ export function GameplayMapPanel({
     movementEvents,
     mapTokens,
     fogOfWar,
+  );
+  const removeIntentItem = useGameplaySelector(
+    (state) => state.removeIntentItem,
+  );
+  const proneTurnAt = useGameplaySelector((state) =>
+    state.movementIntent.items.findIndex(isProneTurnItem),
+  );
+  const dropProneTurn = () => removeIntentItem(proneTurnAt);
+  const proneTurnMp = useGameplaySelector(
+    (state) => selectSameHexTurn(state.movementIntent)?.finalFacingMpCost ?? 0,
+  );
+  // A drafted turn while prone shows on the unit itself.
+  const proneTurnFacing = stayingProne ? intentComposer?.finalFacing : null;
+  const shownTokens = useMemo(
+    () =>
+      proneTurnFacing == null
+        ? mapTokens
+        : mapTokens.map((token) =>
+            token.unitId === selectedUnit?.id
+              ? { ...token, facing: proneTurnFacing }
+              : token,
+          ),
+    [mapTokens, proneTurnFacing, selectedUnit?.id],
+  );
+  const hoverBackward = useGameplaySelector(
+    (state) => state.movementIntent.backward === true,
   );
   const traces = useMemo(() => {
     // The hover path begins at the last waypoint and includes that anchor.
@@ -255,8 +295,19 @@ export function GameplayMapPanel({
       preview,
       budget?.mode,
       isOriginWitnessed,
+      composerActive
+        ? previewBackwardLegs(
+            origin ? (composedLegs ?? []) : [],
+            preview,
+            hoverBackward,
+          )
+        : undefined,
     );
   }, [
+    composerActive,
+    composedLegs,
+    origin,
+    hoverBackward,
     session.currentState,
     movementEvents,
     mapTokens,
@@ -266,9 +317,13 @@ export function GameplayMapPanel({
     budget?.mode,
     isOriginWitnessed,
   ]);
-  const facingAnchor = intentComposer?.lastWaypointHex ?? selectedHex;
-  // After a fall a unit cannot turn where it lies: it stands and moves, or ends.
-  const liesAfterFall = selectedUnit?.movingOnAfterFall !== undefined;
+  // A turn while prone is picked at the unit's own hex.
+  const facingAnchor =
+    intentComposer?.lastWaypointHex ??
+    (stayingProne ? selectedUnit?.position : selectedHex);
+  // After a fall a prone unit turns where it lies only by Turn While Prone.
+  const liesAfterFall =
+    selectedUnit?.movingOnAfterFall !== undefined && selectedUnit.prone;
   const view3d = controls.view3d;
   const view3dToggleRef = useRef<HTMLButtonElement>(null);
   // Orbit unmounts on context loss. Its toggle may have moved back into
@@ -304,7 +359,7 @@ export function GameplayMapPanel({
         <HexMapDisplay
           projectionMode="tabletop"
           radius={session.config.mapRadius}
-          tokens={mapTokens}
+          tokens={shownTokens}
           mapId={session.id}
           events={visibleEvents}
           selectedHex={selectedHex}
@@ -320,11 +375,14 @@ export function GameplayMapPanel({
           unitWeapons={unitWeapons}
           selectedWeaponIds={selectedWeaponIds}
           combatState={session.currentState}
+          objectives={session.currentState.objectives}
+          mission={session.currentState.mission}
           optionalRules={session.config.optionalRules}
           environmentalConditions={session.config.environmentalConditions}
           friendlySide={playerSide}
           spectator={watching}
           highlightPath={highlightPath}
+          movementTraces={traces}
           hoverMpCost={hoverMpCost}
           hoverUnreachable={hoverUnreachable}
           mpLegend={composerMapLegendState(mpLegend, composerActive)}
@@ -351,7 +409,7 @@ export function GameplayMapPanel({
                   <BattleView3D
                     radius={session.config.mapRadius}
                     hexTerrain={boardTerrain}
-                    tokens={mapTokens}
+                    tokens={shownTokens}
                     movementBands={bands}
                     routeTotal={waypoints?.routeTotal}
                     traces={traces}
@@ -383,6 +441,7 @@ export function GameplayMapPanel({
           waypoints={waypoints}
           foregroundSvgChildren={
             <>
+              <IncomingArtilleryLayer events={visibleEvents} />
               <BattleShotMarkers mapId={session.id} tokens={mapTokens} />
               <MovementCheckMarkers
                 budget={budget}
@@ -412,12 +471,24 @@ export function GameplayMapPanel({
               />
               {intentComposer?.composerActive &&
                 facingAnchor &&
-                (intentComposer.lastWaypointHex || !liesAfterFall) && (
+                (intentComposer.lastWaypointHex ||
+                  stayingProne ||
+                  !liesAfterFall) && (
                   <BattleOutlet into="facing">
                     <FacingPickerOverlay
                       key={selectedUnit?.id}
                       anchorHex={facingAnchor}
                       inPlace={!intentComposer.lastWaypointHex}
+                      proneTurn={
+                        stayingProne
+                          ? {
+                              mp: proneTurnMp,
+                              speedChosen:
+                                intentComposer.previewMode !== undefined,
+                              onCancel: dropProneTurn,
+                            }
+                          : undefined
+                      }
                       selected={intentComposer.finalFacing}
                       onSelect={intentComposer.onFacingSelect}
                     />

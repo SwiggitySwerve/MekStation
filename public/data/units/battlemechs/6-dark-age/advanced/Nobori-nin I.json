@@ -183,5 +183,8 @@
   },
   "mulId": 7784,
   "role": "Sniper",
-  "source": "RG12"
+  "source": "RG12",
+  "isOmni": true,
+  "baseChassisHeatSinks": 10,
+  "clanName": "Huntsman"
 }

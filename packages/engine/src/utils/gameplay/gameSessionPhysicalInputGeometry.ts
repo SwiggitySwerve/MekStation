@@ -8,6 +8,7 @@ import {
 } from './gameSessionPhysicalSupport';
 import { isTargetDirectlyAhead, isTargetInFrontArc } from './physicalAttacks';
 import { buildPhysicalTerrainContext } from './physicalAttacks/terrain';
+import { hasMagneticClaws } from './physicalAttacks/unitState';
 
 export function buildTargetGeometryFields(
   options: IBuildPhysicalAttackInputOptions,
@@ -34,7 +35,8 @@ export function buildTargetGeometryFields(
     torsoMountedCockpit: context.torsoMountedCockpit,
     headSensorHits: context.headSensorHits,
     centerTorsoSensorHits: context.centerTorsoSensorHits,
-    defenderHasMagneticClaws: context.defenderHasMagneticClaws,
+    defenderHasMagneticClaws:
+      context.defenderHasMagneticClaws ?? hasMagneticClaws(targetState),
     pushDestinationValid: context.pushDestinationValid,
     pushTargetDirectlyAhead: targetState
       ? isTargetDirectlyAhead(

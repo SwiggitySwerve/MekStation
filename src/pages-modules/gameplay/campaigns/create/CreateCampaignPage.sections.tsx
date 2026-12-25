@@ -19,6 +19,8 @@ import type {
   ReviewStepProps,
 } from './CreateCampaignPage.types';
 
+import { HomeFactionField } from './HomeFactionField';
+
 const TYPE_ICONS: Record<CampaignType, AppIconName> = {
   [CampaignType.MERCENARY]: 'money',
   [CampaignType.HOUSE_COMMAND]: 'shield',
@@ -116,6 +118,9 @@ function ChoiceStep({
 export function CampaignTypeStep({
   campaignType,
   onSelectType,
+  startDate,
+  homeFaction,
+  onHomeFactionChange,
 }: CampaignTypeStepProps): React.ReactElement {
   return (
     <ChoiceStep
@@ -134,6 +139,12 @@ export function CampaignTypeStep({
           />
         ))}
       </div>
+      <HomeFactionField
+        campaignType={campaignType}
+        startDate={startDate}
+        homeFaction={homeFaction}
+        onHomeFactionChange={onHomeFactionChange}
+      />
     </ChoiceStep>
   );
 }
@@ -172,6 +183,7 @@ export function ReviewStep({
   name,
   description,
   campaignType,
+  homeFaction,
   selectedPresetName,
   selectedPresetDescription,
   unitCount,
@@ -189,6 +201,7 @@ export function ReviewStep({
             label: 'Campaign Type',
             value: CAMPAIGN_TYPE_DISPLAY[campaignType],
           },
+          ...(homeFaction ? [{ label: 'Faction', value: homeFaction }] : []),
           { label: 'Start Date', value: startDate },
           { label: 'Preset', value: selectedPresetName ?? 'Custom' },
           {

@@ -179,5 +179,8 @@
   },
   "mulId": 7559,
   "role": "Scout",
-  "source": "RG07"
+  "source": "RG07",
+  "isOmni": true,
+  "baseChassisHeatSinks": 7,
+  "clanName": "Mist Lynx"
 }

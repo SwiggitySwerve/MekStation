@@ -1,0 +1,52 @@
+/**
+ * What the home door tells a guest about the game behind it. A friend's own
+ * MekStation reads this before it joins (`GET /api/door/game`) and then keeps
+ * the record of the battle (`GET /api/door/record/<matchId>/<from>`).
+ */
+
+import type {
+  IMatchRecordEntry,
+  IMatchRecordHeader,
+  IMatchRecordRefusal,
+} from '@/lib/multiplayer/server/matchRecordTypes';
+
+/** The build the host runs. Null in a build that was not given a fingerprint. */
+export interface IDoorBuild {
+  readonly appVersion: string;
+  readonly rulesFingerprint: string | null;
+  readonly catalogFingerprint: string | null;
+}
+
+export interface IDoorGameInfo {
+  readonly kind: 'battle' | 'campaign';
+  /** The match, or the session a campaign's missions are launched from. */
+  readonly matchId: string;
+  readonly roomCode: string;
+  /** Null for a single battle. */
+  readonly campaignId: string | null;
+  readonly build: IDoorBuild;
+  /** The public key the host's computer signs records with; null without records. */
+  readonly recordKey: string | null;
+  /** The matches whose record may be asked for. */
+  readonly battles: readonly string[];
+}
+
+/** The most entries one answer holds; `more` says that there are others. */
+export const DOOR_RECORD_PAGE = 500;
+
+export type DoorRecordAnswer =
+  | {
+      readonly kind: 'copy';
+      readonly header: IMatchRecordHeader;
+      readonly headerDigest: string;
+      readonly entries: readonly IMatchRecordEntry[];
+      readonly more: boolean;
+      /**
+       * The last entry that may be had now. Less than what the asker holds means
+       * that the host has gone back and the later entries no longer count.
+       */
+      readonly lastSequence: number;
+      /** The battle is over: nothing is added after the last entry. */
+      readonly finished: boolean;
+    }
+  | IMatchRecordRefusal;

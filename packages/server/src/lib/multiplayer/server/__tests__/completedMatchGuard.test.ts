@@ -21,6 +21,10 @@ import {
   subscribeToCombatOutcome,
 } from '@/engine/combatOutcomeBus';
 import { createMinimalGrid } from '@/engine/GameEngine.helpers';
+import {
+  getSQLiteService,
+  resetSQLiteService,
+} from '@/services/persistence/SQLiteService';
 import { SeededRandom } from '@/simulation/core/SeededRandom';
 import { GameSide, type IGameUnit } from '@/types/gameplay';
 import { type IIntent, nowIso } from '@/types/multiplayer/Protocol';
@@ -92,10 +96,19 @@ function intent(intentId: string): IIntent {
 }
 
 describe('completed-match intent guard', () => {
+  /** An empty event journal; a command id is held once in each journal. */
+  const freshJournal = (): void => {
+    resetSQLiteService();
+    getSQLiteService({ path: ':memory:' }).initialize();
+  };
+  beforeEach(freshJournal);
+  afterEach(() => resetSQLiteService());
+
   it.each(['memory', 'sqlite'] as const)(
     '%s persists completion for a natural win, concede, and host forfeit without republishing',
     async (adapter) => {
       for (const ending of ['win', 'concede', 'forfeit'] as const) {
+        freshJournal();
         const store =
           adapter === 'sqlite'
             ? new DurableMatchStore({ path: ':memory:' })

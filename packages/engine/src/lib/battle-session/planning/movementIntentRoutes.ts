@@ -34,6 +34,10 @@ import {
   type IBudgetProjectionContext,
 } from '@/lib/battle-session/planning/movementIntent';
 import {
+  isProneTurnItem,
+  turnsWhileProne,
+} from '@/lib/battle-session/planning/movementIntent.composition';
+import {
   isGearedDraft,
   movementLegPath,
 } from '@/lib/battle-session/planning/movementIntent.composition';
@@ -357,7 +361,14 @@ export function selectIntentForNextWaypoint(
   intent: IMovementIntentState,
   unit: IUnitGameState,
 ): IMovementIntentState {
-  const withoutSameHexTurn = selectIntentWithoutSameHexTurn(intent);
+  const unturned = selectIntentWithoutSameHexTurn(intent);
+  // A destination also gets a prone unit up, replacing a drafted prone turn.
+  const withoutSameHexTurn = turnsWhileProne(unturned)
+    ? {
+        ...unturned,
+        items: unturned.items.filter((item) => !isProneTurnItem(item)),
+      }
+    : unturned;
   const index = withoutSameHexTurn.items.findIndex(
     (item) => item.kind === 'locomotion',
   );

@@ -32,10 +32,16 @@ the id of a unit the audience has never had a contact for.
   When that hex comes into sight and the unit is not there, the mark goes.
 - Nothing that happens to a unit out of sight is told: not its moves, its
   damage, nor its destruction. A wreck is learned of by seeing it.
+- An aircraft in sight shows its speed, its altitude and its turns. Its thrust,
+  fuel and bombs are on the record sheet. While it is off the map it sees
+  nothing and is out of sight.
 - An own unit that is hit by an unseen one is told of its own damage, not of
   the attacker.
 - Orders and plans are the owner's alone until the battle rules reveal them.
   A sealed order of the other side gives no frame until then.
+- Artillery that lands on a later turn is ordered in secret, and the turn it
+  lands is not told. Where the shell comes down is told to everyone, without
+  who fired it unless that unit is in sight.
 - Watchers are told what both sides found out.
 - Dice (`rolls`) are told to nobody: the first event of a command carries the
   dice of all its events. The results are told with each event.

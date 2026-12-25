@@ -18,6 +18,7 @@ import { appendAttackInvalid } from '@/utils/gameplay/gameSessionAttackResolutio
 import { coordToKey } from '@/utils/gameplay/hexMath';
 import { isRepresentedVehicleAttacker } from '@/utils/gameplay/hullDownRestrictions';
 import { recordedSessionGrid } from '@/utils/gameplay/sessionTerrain';
+import { sessionThroughFlight } from '@/utils/gameplay/sessionThroughFlight';
 import {
   getTargetCoverInfo,
   targetCoverOptionsForUnitState,
@@ -82,6 +83,21 @@ export interface IDeclareAttackGroupOptions {
  * wraps this with the lock, preserving its legacy byte-for-byte behavior.
  */
 export function declareInteractiveSessionAttackGroup(
+  request: IApplyAttackInput,
+  options?: IDeclareAttackGroupOptions,
+): IGameSession {
+  const { session, attackerId, targetId } = request;
+  return sessionThroughFlight(session, attackerId, targetId, (shown) =>
+    declareAttackGroup(
+      shown === session
+        ? request
+        : { ...request, session: shown, targetHex: undefined },
+      options,
+    ),
+  );
+}
+
+function declareAttackGroup(
   request: IApplyAttackInput,
   options?: IDeclareAttackGroupOptions,
 ): IGameSession {

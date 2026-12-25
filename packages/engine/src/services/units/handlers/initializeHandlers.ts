@@ -82,13 +82,3 @@ export function resetHandlerInitialization(): void {
 export function areHandlersInitialized(): boolean {
   return isInitialized;
 }
-
-/**
- * Get list of supported unit types
- */
-export function getSupportedUnitTypes(): string[] {
-  if (!isInitialized) {
-    initializeUnitTypeHandlers();
-  }
-  return getUnitTypeRegistry().getRegisteredTypes().map(String);
-}

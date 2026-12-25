@@ -15,7 +15,7 @@ import type { ChassisArchetype, SpriteWeightBucket } from '@/types/gameplay';
 
 import { WeightClass } from '@/types/enums/WeightClass';
 
-import { ALL_SPRITE_COMBOS, selectSprite } from '../spriteSelector';
+import { selectSprite } from '../spriteSelector';
 
 // =============================================================================
 // Helpers
@@ -27,6 +27,14 @@ const WEIGHT_BY_BUCKET: Record<SpriteWeightBucket, WeightClass> = {
   heavy: WeightClass.HEAVY,
   assault: WeightClass.ASSAULT,
 };
+
+const ALL_SPRITE_COMBOS = (['humanoid', 'quad', 'lam'] as const).flatMap(
+  (archetype) =>
+    (['light', 'medium', 'heavy', 'assault'] as const).map((weight) => ({
+      archetype,
+      weight,
+    })),
+);
 
 function inputFor(archetype: ChassisArchetype, bucket: SpriteWeightBucket) {
   return {

@@ -12,7 +12,7 @@ import {
 import {
   isZweihanderPhysicalAttackType,
   SUPPORTED_PHYSICAL_WEAPON_ATTACK_TYPES,
-  type PhysicalAttackLimb,
+  type PhysicalOrderLimb,
   type PhysicalAttackType,
 } from './physicalAttacks';
 import { isTorsoLimb } from './physicalAttacks/carriedWeapons';
@@ -50,7 +50,7 @@ export interface IRuntimePhysicalWeaponUsage {
 export interface IResolveWeaponsFiredForPhysicalAttackOptions {
   readonly attackType: PhysicalAttackType;
   readonly arm?: 'left' | 'right';
-  readonly limb?: PhysicalAttackLimb | null;
+  readonly limb?: PhysicalOrderLimb | null;
   readonly twoHandedZweihander?: boolean;
   readonly explicitWeaponsFiredFromArm?: readonly string[];
 }
@@ -65,7 +65,7 @@ export interface IPhysicalEligibilityWeaponUsage {
 }
 
 export function armSideForPhysicalLimb(
-  limb: PhysicalAttackLimb | null | undefined,
+  limb: PhysicalOrderLimb | null | undefined,
 ): 'left' | 'right' | undefined {
   if (limb === 'leftArm') return 'left';
   if (limb === 'rightArm') return 'right';
