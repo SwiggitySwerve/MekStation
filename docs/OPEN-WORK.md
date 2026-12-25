@@ -145,6 +145,9 @@ Take an item off when it is built. Add one when you leave something undone. "Dec
 
 ## Desktop app and data
 
+- **Exports over 4 GB.** Export Data fails with a message, and leaves an earlier file alone, when one part of the zip or the whole file passes 4 GB: by estimate about 1,300 stored battles. Larger files need the zip64 format, which earlier versions of MekStation cannot read. _Where:_ `ZIP_LIMIT` in `desktop/services/local/zipFile.ts`.
+- **Waiting for the old server at a restart.** An import restarts the app without waiting for its server to end. In 24 restarts on Linux the server was always gone in time. If one ever is not, the import stops with "database is locked" and the old data stays. _Where:_ `stop()` in `desktop/electron/main.server.ts`.
+- **Progress after reopening the settings.** While an export or import runs, a settings dialog that is closed and opened again shows usable buttons and no progress; a click is refused with a notice. To cure it, the main process must tell the page what runs and when it ends. _Where:_ `desktop/services/local/pageDataFile.ts`, `src/components/settings/DesktopSettingsDialog.data.tsx`.
 - **Switch live data to the new format.** The conversion is rehearsed on copies only; no player's data has been switched. _Where:_ [the cutover rules](../packages/server/src/services/persistence/cutover/RULES.md).
 - **Bringing old records into the new logs.** The code that imports an old battle's events, and the one that starts a campaign's log from its saved state, are called only by tests. Decided on 25 December 2026: an old campaign gets its log when it is next opened, after a backup of the save. The import of old battles moves stored data too and still waits for the owner. _Where:_ `importLegacyMatchEvents.ts` in `packages/server/src/lib/multiplayer/server/`, `importCampaignBaseline` in `packages/server/src/lib/campaign/authority/campaignAuthorityMigration.ts`.
 

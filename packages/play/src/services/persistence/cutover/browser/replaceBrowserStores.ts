@@ -8,104 +8,145 @@
 import { withPackedLogs } from '@/lib/campaign/persistence/waitingLogs';
 
 import {
+  holdOpen,
   openExistingDatabase,
   openFreshOrSameVersion,
+  transactionEnd,
 } from './browserIdbRequests';
-import { parseBrowserSnapshot } from './browserSnapshotBackup';
 import { decodeStructuredValue } from './browserSnapshotCodec';
-import { DEFAULT_BROWSER_DATABASES } from './browserStoreCatalog';
 import {
   type IBrowserStoreHandles,
-  type IBrowserStoreSnapshot,
   type ICapturedDatabase,
+  type ICapturedRecord,
+  type ICapturedStore,
 } from './browserStoreTypes';
+import {
+  type ISnapshotReader,
+  readBrowserSnapshot,
+  type SnapshotSource,
+} from './readBrowserSnapshot';
 import { createSchema } from './stageBrowserStores';
 
-/**
- * Reads snapshot text from outside. Throws, in words for the player, when it
- * is damaged or holds databases this build does not know.
- */
-export function readImportableSnapshot(text: string): IBrowserStoreSnapshot {
-  const parsed = parseBrowserSnapshot(text);
-  if (!parsed.ok) throw new Error('The page data in the file is damaged.');
-  for (const database of parsed.snapshot.databases) {
-    const known = DEFAULT_BROWSER_DATABASES.find(
-      (spec) => spec.name === database.name,
-    );
-    if (!known || (database.version ?? 0) > known.maxVersion) {
-      throw new Error(
-        'The page data in the file was saved by a newer version of MekStation. Update MekStation to import it.',
-      );
+/** Clears and refills one database in a single transaction. */
+class DatabaseReplacement {
+  private readonly stores = new Map<string, IDBObjectStore>();
+  private readonly transaction: IDBTransaction;
+  private readonly end: Promise<void>;
+
+  constructor(
+    private readonly db: IDBDatabase,
+    names: string[],
+  ) {
+    this.transaction = db.transaction(names, 'readwrite');
+    this.end = transactionEnd(this.transaction);
+    // Reported by `commit` or `undo`.
+    this.end.catch(() => undefined);
+    for (const name of names) {
+      const store = this.transaction.objectStore(name);
+      this.stores.set(name, store);
+      store.clear();
     }
   }
-  return parsed.snapshot;
+
+  put({ name }: ICapturedStore, record: ICapturedRecord): void {
+    const store = this.stores.get(name);
+    if (!store) throw new Error(`There is no place for ${name}.`);
+    const value = decodeStructuredValue(record.value);
+    if (store.keyPath === null) {
+      store.put(value, decodeStructuredValue(record.key) as IDBValidKey);
+    } else store.put(value);
+  }
+
+  /** Waits for `work`, which brings more records, in the transaction. */
+  during<T>(work: Promise<T>): Promise<T> {
+    const [store] = this.stores.values();
+    return store ? holdOpen(store, work) : work;
+  }
+
+  async commit(): Promise<void> {
+    await this.end;
+    this.db.close();
+  }
+
+  /** Leaves the database as it was. Returns why, when storage gave up. */
+  async undo(): Promise<DOMException | null> {
+    try {
+      this.transaction.abort();
+    } catch {
+      // It is over already.
+    }
+    await this.end.catch(() => undefined);
+    this.db.close();
+    return this.transaction.error;
+  }
 }
 
-/** Clears and refills one database in a single transaction. */
-async function replaceDatabase(
+/** The database a snapshot's records go to; null when there is none to fill. */
+async function openTarget(
   factory: IDBFactory,
   captured: ICapturedDatabase,
+): Promise<DatabaseReplacement | null> {
+  const db =
+    (await openExistingDatabase(factory, captured.name)) ??
+    (captured.present
+      ? await openFreshOrSameVersion(
+          factory,
+          captured.name,
+          captured.version ?? 1,
+          (created) => createSchema(created, captured),
+        )
+      : null);
+  const names = Array.from(db?.objectStoreNames ?? []);
+  if (db && names.length > 0) return new DatabaseReplacement(db, names);
+  db?.close();
+  return null;
+}
+
+async function replaceDatabases(
+  source: SnapshotSource,
+  factory: IDBFactory,
+  databases: readonly ICapturedDatabase[],
 ): Promise<void> {
-  let db = await openExistingDatabase(factory, captured.name);
-  if (!db) {
-    if (!captured.present) return;
-    db = await openFreshOrSameVersion(
-      factory,
-      captured.name,
-      captured.version ?? 1,
-      (created) => createSchema(created, captured),
-    );
-  }
-  try {
-    const names = Array.from(db.objectStoreNames);
-    const missing = captured.stores.find(
-      (store) => store.records.length > 0 && !names.includes(store.name),
-    );
-    if (missing) throw new Error(`There is no place for ${missing.name}.`);
-    if (names.length === 0) return;
-    const open = db;
-    await new Promise<void>((resolve, reject) => {
-      const transaction = open.transaction(names, 'readwrite');
-      const failed = () =>
-        reject(transaction.error ?? new Error('Writing page data failed.'));
-      transaction.oncomplete = () => resolve();
-      transaction.onabort = failed;
-      transaction.onerror = failed;
-      for (const name of names) {
-        const objectStore = transaction.objectStore(name);
-        objectStore.clear();
-        const store = captured.stores.find((item) => item.name === name);
-        for (const record of store?.records ?? []) {
-          const value = decodeStructuredValue(record.value);
-          if (objectStore.keyPath === null) {
-            objectStore.put(
-              value,
-              decodeStructuredValue(record.key) as IDBValidKey,
-            );
-          } else objectStore.put(value);
-        }
+  const open: { target: DatabaseReplacement | null } = { target: null };
+  const reader: ISnapshotReader = {
+    openDatabase: async ({ name }) => {
+      const captured = databases.find((database) => database.name === name);
+      open.target = captured ? await openTarget(factory, captured) : null;
+    },
+    record: (store, record) => {
+      if (!open.target) {
+        throw new Error(`There is no place for ${store.name}.`);
       }
-    });
-  } finally {
-    db.close();
+      open.target.put(store, record);
+    },
+    closeDatabase: async () => {
+      await open.target?.commit();
+      open.target = null;
+    },
+  };
+  try {
+    await readBrowserSnapshot((at) => {
+      const bytes = source(at);
+      return open.target?.during(bytes) ?? bytes;
+    }, reader);
+  } catch (error) {
+    throw (await open.target?.undo()) ?? error;
   }
 }
 
 /**
- * Makes browser storage hold what the snapshot holds. Running it again after
- * an interruption gives the same result. Entries that do not fit are written
- * with the logs of waiting battles packed, as the app stores them itself. A
- * localStorage too full for that is left as it was.
+ * Makes browser storage hold what the snapshot holds. All of it is read and
+ * checked once before anything changes, and again while it is written. Running
+ * it again after an interruption gives the same result. Entries that do not fit
+ * are written with the logs of waiting battles packed, as the app stores them
+ * itself. A localStorage too full for that is left as it was.
  */
 export async function replaceBrowserStores(
-  snapshot: IBrowserStoreSnapshot,
+  source: SnapshotSource,
   { indexedDB, localStorage }: IBrowserStoreHandles,
 ): Promise<void> {
-  if (indexedDB) {
-    for (const captured of snapshot.databases) {
-      await replaceDatabase(indexedDB, captured);
-    }
-  }
+  const { snapshot } = await readBrowserSnapshot(source);
+  if (indexedDB) await replaceDatabases(source, indexedDB, snapshot.databases);
   if (!localStorage) return;
   const before = Array.from({ length: localStorage.length }, (_, index) =>
     localStorage.key(index),
