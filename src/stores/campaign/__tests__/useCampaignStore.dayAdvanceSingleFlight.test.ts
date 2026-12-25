@@ -478,7 +478,7 @@ it('says so and stays usable when the browser storage is full', async () => {
   const full = jest
     .spyOn(Storage.prototype, 'setItem')
     .mockImplementation(() => {
-      throw new Error('exceeded the quota');
+      throw new DOMException('exceeded the quota', 'QuotaExceededError');
     });
 
   let report: unknown;
@@ -493,7 +493,7 @@ it('says so and stays usable when the browser storage is full', async () => {
   expect(store.getState().dayAdvanceInFlight).toBe(false);
   expect(toast).toHaveBeenCalledWith(
     expect.objectContaining({
-      message: expect.stringMatching(/not saved.*exceeded the quota/),
+      message: expect.stringMatching(/storage is full.*Nothing was lost/),
     }),
   );
   expect(await store.getState().advanceDay()).not.toBeNull();

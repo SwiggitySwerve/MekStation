@@ -9,6 +9,8 @@
  * the list again.
  */
 
+import type { PilotWriteCampaign } from '@/lib/campaign/personnel/campaignPilotRecords';
+
 import { PilotErrorCode } from '@/services/pilots/PilotRepository.types';
 import {
   IPilot,
@@ -30,6 +32,8 @@ import type {
   PilotSetFn,
 } from './usePilotStore.types';
 
+import { hearCampaignSave } from './campaign/campaignSaveAnnouncements';
+import { pilotWriteCampaign } from './campaign/campaignStoreAccessor';
 import {
   inListOrder,
   type IPilotChange,
@@ -106,6 +110,21 @@ export function loadPilotsLogic(
   return latestLoad;
 }
 
+/**
+ * Drop the pilots this page holds and load them again: a battle correction
+ * took battles and awards back from them. Until a list sent from now on
+ * arrives the vault is empty and not loaded, so no old records can be saved
+ * and a finished battle waits.
+ */
+export function loadPilotsAfresh(
+  set: PilotSetFn,
+  get: PilotGetFn,
+): Promise<void> {
+  lastApplied = loadsSent + 1;
+  set({ pilots: [], vaultLoaded: false });
+  return get().loadPilots();
+}
+
 async function applyPilotList(
   load: number,
   set: PilotSetFn,
@@ -141,7 +160,8 @@ async function applyPilotList(
       read.awardsChanging,
     );
     set({ pilots, vaultLoaded: true });
-    for (const id of restored) void savePilotAwardsLogic(id, set, get);
+    for (const [id, campaign] of restored)
+      void savePilotAwardsLogic(id, set, get, campaign);
     if (load !== loadsSent) return latestLoad;
     set({ isLoading: false });
   } catch (error) {
@@ -173,8 +193,8 @@ function showPilot(
     false,
   );
   set({ pilots });
-  for (const restoredId of restored)
-    void savePilotAwardsLogic(restoredId, set, get);
+  for (const [restoredId, campaign] of restored)
+    void savePilotAwardsLogic(restoredId, set, get, campaign);
 }
 
 /**
@@ -419,13 +439,18 @@ export function createStatblockLogic(statblock: IPilotStatblock): IPilot {
   };
 }
 
-/** PUT the pilot's awards and battle records. False, with the error set, unless the server stored them. */
+/**
+ * PUT the pilot's awards and battle records. 'failed', with the error set,
+ * when the server did not answer or could not store them; 'outdated' when the
+ * page is from before the campaign's last battle correction. The page then
+ * reads the campaign again.
+ */
 async function putPilot(
   id: string,
-  updates: Partial<IPilot>,
+  updates: Partial<IPilot> & { readonly campaign?: PilotWriteCampaign },
   set: PilotSetFn,
   signal?: AbortSignal,
-): Promise<boolean> {
+): Promise<'stored' | 'failed' | 'outdated'> {
   set({ error: null });
 
   try {
@@ -434,16 +459,23 @@ async function putPilot(
       signal,
     });
 
-    const data = (await response.json()) as PilotChangeResponse;
+    const data = (await response.json()) as PilotChangeResponse & {
+      readonly version?: number;
+    };
 
-    if (data.success) return true;
+    if (data.success) return 'stored';
+    if (response.status === 409 && updates.campaign) {
+      const { campaignId } = updates.campaign;
+      hearCampaignSave({ campaignId, version: data.version });
+      return 'outdated';
+    }
     set({ error: data.error || 'Failed to update pilot' });
-    return false;
+    return 'failed';
   } catch (error) {
     const message =
       error instanceof Error ? error.message : 'Failed to update pilot';
     set({ error: message });
-    return false;
+    return 'failed';
   }
 }
 
@@ -556,27 +588,34 @@ export function resetPilotRequestsForTests(): void {
  * does not hold that pilot's later saves. False, without a request, when the
  * pilot is not in the vault. What it sends is also kept in the browser until
  * the server has it (unsavedPilotRecords).
+ *
+ * `campaign` is the one the records were written for, as this page knows it.
+ * The server refuses a page from before its last battle correction; what the
+ * page held is then dropped and the pilots are read again.
  */
 export function savePilotAwardsLogic(
   id: string,
   set: PilotSetFn,
   get: PilotGetFn,
+  campaign: PilotWriteCampaign | null = pilotWriteCampaign(),
 ): Promise<boolean> {
   const pilot = get().pilots.find((p) => p.id === id);
   const { awards, battleRecords } = pilot ?? {};
-  const records = { awards, battleRecords };
+  const records = { awards, battleRecords, ...(campaign && { campaign }) };
+  let outdated = false;
   const saved =
     awards || battleRecords ? keepUnsavedRecords(id, records) : null;
   const send = async (): Promise<boolean> => {
     if (!saved) return false;
-    const stored = await putPilot(
+    const answer = await putPilot(
       id,
       records,
       set,
       AbortSignal.timeout(PILOT_REQUEST_TIMEOUT_MS),
     );
-    if (stored) saved();
-    return stored;
+    if (answer !== 'failed') saved();
+    outdated = answer === 'outdated';
+    return answer === 'stored';
   };
   const change = awardChange(id);
   // This save carries what was unsaved; the pilot stays until it settles.
@@ -588,6 +627,8 @@ export function savePilotAwardsLogic(
     if (change.save !== save) return;
     change.save = null;
     forgetIfSettled(id, change);
+    // Not before: a load keeps what the page holds while a save is out.
+    if (outdated) void get().loadPilots();
   };
   void save.then(forget, forget);
   return save;

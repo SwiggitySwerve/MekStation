@@ -17,11 +17,6 @@ import {
   newEntryTotals,
 } from './GmCampaignInterventionControlPlane.helpers';
 
-export interface ManualTakeoverState {
-  readonly reason: string;
-  readonly conflicts: readonly string[];
-}
-
 /** The campaign facts the preview was computed from. */
 export interface IGmPreviewBase {
   readonly balanceCents: number;
@@ -44,7 +39,6 @@ const KIND_WORDS: Readonly<Record<string, string>> = {
 };
 const STATUS_WORDS: Readonly<Record<string, string>> = {
   ready: 'Preview ready',
-  'requires-manual-takeover': 'Needs manual takeover',
   blocked: 'Preview blocked',
 };
 
@@ -257,25 +251,5 @@ function JumpList({
         {children}
       </ul>
     </div>
-  );
-}
-
-export function ManualTakeoverPanel({
-  manualTakeover,
-}: {
-  readonly manualTakeover: ManualTakeoverState;
-}): React.ReactElement {
-  return (
-    <Notice
-      tone="warning"
-      title={manualTakeover.reason}
-      data-testid="gm-ledger-manual-status"
-    >
-      <ul className="mt-1 list-disc space-y-1 pl-5">
-        {manualTakeover.conflicts.map((conflict) => (
-          <li key={conflict}>{conflict}</li>
-        ))}
-      </ul>
-    </Notice>
   );
 }

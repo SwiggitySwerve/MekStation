@@ -496,7 +496,6 @@ describe('Phase 2 F3 AIVisionAdvisor & caller visibility rules parity (item 5)',
       });
       const enemy = makeUnit({ unitId: 'e1', position: { q: 4, r: 0 } });
       const eliteBehavior = {
-        retreatThreshold: 0.3,
         retreatEdge: 'nearest' as const,
         safeHeatThreshold: 13,
         tier: 'Elite' as const,

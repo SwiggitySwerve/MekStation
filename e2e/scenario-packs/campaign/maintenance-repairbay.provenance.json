@@ -1,7 +1,7 @@
 {
   "genesisSource": "fast-forward:maintenance-repairbay",
-  "mintedAt": "2026-12-25T10:27:43.652Z",
-  "baseCommit": "123516a31de041ab3928eba18517c4519778380d",
+  "mintedAt": "2026-12-25T13:18:06.182Z",
+  "baseCommit": "6eb895e29fc2708f04694ef8a21be87a19041bff",
   "invariantSummary": {
     "battles": [
       {
@@ -211,12 +211,12 @@
             "unitId": "opponent-1-crosscut-ed-x4k-loggermech",
             "side": "opponent",
             "destroyed": false,
-            "finalStatus": "damaged",
+            "finalStatus": "intact",
             "armorRemaining": {
               "head": 9,
               "center_torso": 20,
               "left_torso": 5,
-              "right_torso": 5
+              "right_torso": 0
             },
             "internalsRemaining": {
               "head": 3,
@@ -234,27 +234,31 @@
             "finalStatus": "intact",
             "armorRemaining": {
               "head": 9,
-              "center_torso": 20,
-              "left_torso": 10,
-              "right_torso": 10
+              "center_torso": 10,
+              "left_torso": 0,
+              "right_torso": 10,
+              "center_torso_rear": 5
             },
             "internalsRemaining": {
               "head": 3,
               "center_torso": 10,
               "left_torso": 5,
-              "right_torso": 5
+              "right_torso": 5,
+              "center_torso_rear": 10,
+              "left_torso_rear": 5
             }
           },
           {
             "unitId": "opponent-3-locust-lct-1v",
             "side": "opponent",
             "destroyed": false,
-            "finalStatus": "damaged",
+            "finalStatus": "intact",
             "armorRemaining": {
               "head": 9,
-              "center_torso": 15,
+              "center_torso": 10,
               "left_torso": 5,
-              "right_torso": 5
+              "right_torso": 5,
+              "center_torso_rear": 5
             },
             "internalsRemaining": {
               "head": 3,
@@ -269,22 +273,23 @@
           {
             "unitId": "player-1-atlas-as7-d",
             "side": "player",
-            "destroyed": false,
-            "finalStatus": "intact",
+            "destroyed": true,
+            "finalStatus": "destroyed",
             "armorRemaining": {
               "head": 9,
-              "center_torso": 42,
-              "left_torso": 17,
-              "right_torso": 22,
-              "center_torso_rear": 5,
-              "right_torso_rear": 0
+              "center_torso": 25,
+              "left_torso": 7,
+              "right_torso": 0,
+              "center_torso_rear": 0,
+              "right_torso_rear": 0,
+              "left_torso_rear": 2
             },
             "internalsRemaining": {
               "head": 3,
               "center_torso": 31,
               "left_torso": 21,
-              "right_torso": 18,
-              "right_torso_rear": 18,
+              "right_torso": 10,
+              "right_torso_rear": 10,
               "left_torso_rear": 21,
               "center_torso_rear": 31
             }
@@ -425,15 +430,15 @@
     "repairTickets": [
       {
         "kind": "armor",
-        "count": 14
+        "count": 11
       },
       {
         "kind": "component",
-        "count": 3
+        "count": 2
       },
       {
         "kind": "structure",
-        "count": 3
+        "count": 2
       }
     ]
   }
