@@ -344,7 +344,15 @@ describe('amsEligibility sibling roster legality, manifest fallback, and missing
     });
 
     const usable = usableAmmo(defender);
-    expect(Object.keys(usable ?? {})).toEqual(['ams-bin-rt']);
+    expect(
+      Object.values(usable ?? {}).map(({ binId, remainingRounds }) => [
+        binId,
+        remainingRounds,
+      ]),
+    ).toEqual([
+      ['ams-bin-lt', 0],
+      ['ams-bin-rt', 6],
+    ]);
 
     // If ONLY the missing ammo bin exists, ballistic AMS is ineligible while Laser AMS stays eligible.
     const onlyMissingAmmoDefender = makeDefender({

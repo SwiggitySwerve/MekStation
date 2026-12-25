@@ -1,7 +1,8 @@
 /**
  * A breached location keeps its armor and structure but everything mounted
  * there stops working, as if each slot had taken a critical (MegaMek 48fcb2f64
- * TWGameManager.java:23843-23860). Its ammunition: `ammoTracking/usableBins.ts`. One that `held` only cost a point of Edge.
+ * TWGameManager.java:23843-23860). Its ammunition: `ammoTracking/usableBins.ts`.
+ * One that `held` only cost a point of Edge.
  */
 import type {
   IGameState,
