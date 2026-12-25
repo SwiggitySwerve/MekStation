@@ -57,10 +57,6 @@ describe('roomCodeAdmitsGuest', () => {
     } as unknown as Parameters<typeof roomCodeAdmitsGuest>[0];
   }
 
-  it('admits the live invite', () => {
-    expect(roomCodeAdmitsGuest(entry(ROOM_CODE), ROOM_CODE)).toBe(true);
-  });
-
   it('refuses the original code once the invite expired', () => {
     // Was admitted before: the predicate fell back to `entry.roomCode`,
     // which never changes, so an expired invite kept letting newcomers

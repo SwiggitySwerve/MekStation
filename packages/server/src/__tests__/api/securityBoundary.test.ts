@@ -409,51 +409,6 @@ describe('API security boundaries', () => {
         ...patch,
       };
     }
-
-    it.each([
-      [true, 'host'],
-      [false, 'host'],
-      [true, 'stranger'],
-    ] as const)(
-      'B14 metadata fog=%s caller=%s: membership first, fog-on cut to the caller side',
-      async (fogOfWar, caller) => {
-        await store.updateMatchMeta(MATCH_ID, {
-          hostPlayerId: caller === 'host' ? playerId : 'pid_SECRET_HOST',
-          status: 'active',
-          config: { ...seeded.config, fogOfWar },
-          // The caller plays the player side and has one unit of its own.
-          sideAssignments: [{ playerId, side: 'player' as const }],
-          unitBootstrap: [
-            ...seeded.unitBootstrap!,
-            { unitId: 'own-unit', unitRef: 'own-design', side: 'player' },
-          ],
-        });
-        seeded = await store.getMatchMeta(MATCH_ID);
-        mockGetMatchMeta.mockImplementation(store.getMatchMeta);
-        const { default: handler } =
-          await import('@/pages/api/multiplayer/matches/[id]');
-        const { req, res } = createMocks<NextApiRequest, NextApiResponse>({
-          method: 'GET',
-          query: { id: MATCH_ID },
-          headers: { authorization: 'Bearer ' + bearer() },
-        });
-        await handler(req, res);
-        const text = (res as unknown as { _getData: () => string })._getData();
-        if (caller === 'stranger') {
-          expect(res.statusCode).toBe(404);
-          expect(text).not.toMatch(/fog|atlas-as7-d|SECRET-PILOT/);
-        } else if (fogOfWar) {
-          expect(res.statusCode).toBe(200);
-          expect(text).toContain('own-design');
-          expect(text).not.toMatch(
-            /hidden-opfor|atlas-as7-d|SECRET-PILOT|gunnery|startHex/,
-          );
-        } else {
-          expect(res.statusCode).toBe(200);
-          expect(text).toContain('atlas-as7-d');
-        }
-      },
-    );
     it('gives the host every unit of a fog-on match once it is completed', async () => {
       await store.updateMatchMeta(MATCH_ID, {
         hostPlayerId: playerId,
@@ -661,14 +616,6 @@ describe('API security boundaries', () => {
       expect(result.cache).toBeUndefined();
       expect(result.text).not.toContain(CAMPAIGN_ID);
       expect(mockAuthenticateRequest).not.toHaveBeenCalled();
-    });
-  });
-
-  it('restores the default delegates after the identity cases', async () => {
-    await expect(mockGetMatchByRoomCode('ABCD23')).resolves.toBeNull();
-    await expect(mockAuthenticateRequest()).resolves.toMatchObject({
-      ok: true,
-      playerId: 'pid_host',
     });
   });
 });

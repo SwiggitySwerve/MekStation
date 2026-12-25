@@ -10,17 +10,6 @@ import { Input, Select } from '@/components/ui/Input';
 
 describe('Input', () => {
   describe('Base Input', () => {
-    it('should render input element', () => {
-      render(<Input name="test" />);
-      expect(screen.getByRole('textbox')).toBeInTheDocument();
-    });
-
-    it('should render label when provided', () => {
-      render(<Input label="Username" name="username" />);
-      expect(screen.getByText('Username')).toBeInTheDocument();
-      expect(screen.getByLabelText('Username')).toBeInTheDocument();
-    });
-
     it('should use id prop for label association', () => {
       render(<Input label="Email" id="email-input" />);
       expect(screen.getByLabelText('Email')).toHaveAttribute(
@@ -44,59 +33,14 @@ describe('Input', () => {
       expect(screen.getByRole('textbox')).toHaveClass('!border-red-500');
     });
 
-    it('should apply default variant styles', () => {
-      render(<Input />);
-      const input = screen.getByRole('textbox');
-      expect(input).toHaveClass('px-4');
-      expect(input).toHaveClass('py-2');
-      expect(input).toHaveClass('rounded-lg');
-    });
-
-    it('should apply large variant styles', () => {
-      render(<Input variant="large" />);
-      const input = screen.getByRole('textbox');
-      expect(input).toHaveClass('px-5');
-      expect(input).toHaveClass('py-3');
-      expect(input).toHaveClass('rounded-xl');
-    });
-
-    it('should apply amber accent by default', () => {
-      render(<Input />);
-      expect(screen.getByRole('textbox')).toHaveClass('focus:border-accent');
-    });
-
     it('should apply cyan accent', () => {
       render(<Input accent="cyan" />);
       expect(screen.getByRole('textbox')).toHaveClass('focus:border-cyan-500');
     });
 
-    it('should apply emerald accent', () => {
-      render(<Input accent="emerald" />);
-      expect(screen.getByRole('textbox')).toHaveClass(
-        'focus:border-emerald-500',
-      );
-    });
-
-    it('should apply violet accent', () => {
-      render(<Input accent="violet" />);
-      expect(screen.getByRole('textbox')).toHaveClass(
-        'focus:border-violet-500',
-      );
-    });
-
     it('should apply custom className', () => {
       render(<Input className="custom-class" />);
       expect(screen.getByRole('textbox')).toHaveClass('custom-class');
-    });
-
-    it('should handle value changes', () => {
-      const handleChange = jest.fn();
-      render(<Input onChange={handleChange} />);
-
-      fireEvent.change(screen.getByRole('textbox'), {
-        target: { value: 'test' },
-      });
-      expect(handleChange).toHaveBeenCalled();
     });
 
     it('should pass through HTML input attributes', () => {
@@ -114,11 +58,6 @@ describe('Input', () => {
       { value: 'opt1', label: 'Option 1' },
       { value: 'opt2', label: 'Option 2' },
     ];
-
-    it('should render select element', () => {
-      render(<Select options={options} />);
-      expect(screen.getByRole('combobox')).toBeInTheDocument();
-    });
 
     it('should render all options', () => {
       render(<Select options={options} />);

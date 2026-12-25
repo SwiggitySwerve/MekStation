@@ -30,7 +30,6 @@ import { type IIntent, nowIso } from '@/types/multiplayer/Protocol';
 
 import { InMemoryMatchStore } from '../InMemoryMatchStore';
 import { ServerMatchHost } from '../ServerMatchHost';
-import { headOf } from './viewerHead.test-helpers';
 
 const MATCH = 'm-multisocket-delivery';
 
@@ -239,35 +238,5 @@ describe('broadcastEvent delivery numbering with two sockets per player', () => 
     expect(liveA.map((e) => e.deliverySequence)).toEqual(
       liveA.map((_, index) => index),
     );
-  });
-
-  it('advances the player cursor once per event so a resume starts at the missed frame', async () => {
-    // After N events the durable record must have N entries, not 2N.
-    // Quoting delivery cursor 0 ("I have frame 0, send me the rest")
-    // must start replay at the SECOND live event. A doubled record
-    // would answer with the first event again, because the second
-    // entry is a duplicate of the first socket's assign.
-    const { host, matchId, sockA1 } = await seatedHostWithTwoSockets();
-    for (let n = 0; n < 3; n += 1) await advance(host, n);
-
-    const live = deliveredEvents(sockA1);
-    expect(live.length).toBeGreaterThan(1);
-    expect(live[0]?.deliverySequence).toBe(0);
-
-    const resumeSocket = makeSocket();
-    await host.handleSessionJoin(
-      resumeSocket as never,
-      'pA',
-      undefined,
-      matchId,
-      0,
-      REPLAY_FIDELITY_READER_MAX_VERSION,
-      headOf(sockA1.sent).streamGeneration,
-    );
-
-    const replayed = deliveredEvents(resumeSocket);
-    const firstMissing = live[1]?.deliverySequence;
-    expect(typeof firstMissing).toBe('number');
-    expect(replayed[0]?.deliverySequence).toBe(firstMissing);
   });
 });

@@ -109,7 +109,7 @@ function resultOf(entry: IReplayManifestEntry): {
   const { replaySource, winner } = entry;
   const named =
     entry.replaySource === ReplaySource.PvP && entry.winnerName !== undefined;
-  if (!winner && !named) return { kind: 'draw', word: 'No winner' };
+  if (!winner && !named) return { kind: 'draw', word: 'No Winner' };
   if (entry.replaySource === ReplaySource.PvP)
     return { kind: 'victory', word: `${matchWinner(entry)} wins` };
   const won = winner === GameSide.Player;
@@ -177,7 +177,7 @@ function ReplayDetails({
     case ReplaySource.PvP:
       return (
         <span data-testid="replay-meta-pvp">
-          {entry.winner ? `${matchWinner(entry)} wins` : 'No winner'}
+          {entry.winner ? `${matchWinner(entry)} wins` : 'No Winner'}
         </span>
       );
   }

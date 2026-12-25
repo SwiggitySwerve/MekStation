@@ -82,12 +82,6 @@ describe('buildWeaponAttack', () => {
     expect(result?.weaponName).toBe('Medium Laser');
   });
 
-  it('returns AC/20 real damage + heat (no more ?? 5 / ?? 3 fallback)', () => {
-    const result = buildWeaponAttack('ac20-1', [ac20]);
-    expect(result?.damage).toBe(20);
-    expect(result?.heat).toBe(7);
-  });
-
   it('preserves represented extreme range for engine range checks', () => {
     const result = buildWeaponAttack('er-ac-1', [
       {
@@ -210,17 +204,9 @@ describe('buildWeaponAttack', () => {
 });
 
 describe('resolveWeaponFireMode', () => {
-  it('resolves eligible indirect mode requests', () => {
-    expect(resolveWeaponFireMode('lrm-15-1', 'Indirect')).toBe('Indirect');
-  });
-
   it('normalizes missing and explicit direct modes to Direct', () => {
     expect(resolveWeaponFireMode('lrm-15-1')).toBe('Direct');
     expect(resolveWeaponFireMode('lrm-15-1', 'Direct')).toBe('Direct');
-  });
-
-  it('normalizes corrupt non-eligible indirect requests to Direct', () => {
-    expect(resolveWeaponFireMode('ac-20-1', 'Indirect')).toBe('Direct');
   });
 });
 

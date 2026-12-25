@@ -83,18 +83,6 @@ afterEach(() => {
 });
 
 describe('award UI reads IPilot.awards from the pilot vault', () => {
-  it('AwardGrid shows a vault award as earned and counts it', () => {
-    seedVault([FIRST_BLOOD]);
-
-    render(<AwardGrid pilotId={PILOT_ID} />);
-
-    expect(screen.getByText('First Blood')).toBeTruthy();
-    const visible = AWARD_CATALOG.filter(
-      (award) => !award.secret || award.id === 'first-blood',
-    ).length;
-    expect(screen.getByText(`1 of ${visible} earned`)).toBeTruthy();
-  });
-
   it('AwardGrid shows nothing earned for a pilot with no vault awards', () => {
     seedVault([]);
 

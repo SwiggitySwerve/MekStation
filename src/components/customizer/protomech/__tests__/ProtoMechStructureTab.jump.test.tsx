@@ -19,7 +19,6 @@ import {
   ProtoMechStoreContext,
 } from '@/stores/useProtoMechStore';
 import { Era } from '@/types/temporal/Era';
-import { ProtoChassis } from '@/types/unit/ProtoMechInterfaces';
 import { serializeCustomSmallUnitState } from '@/utils/serialization/CustomUnitSerializer.smallUnits';
 
 import { ProtoMechStructureTab } from '../ProtoMechStructureTab';
@@ -53,18 +52,6 @@ const jumpInput = () =>
     .querySelector('input')!;
 
 describe('glider jump (no bonus of its own)', () => {
-  it('shows no effective jump and no gliding wings control on a glider', () => {
-    const store = unit('Svartalfa.json');
-    expect(store.getState().chassisType).toBe(ProtoChassis.GLIDER);
-    expect(store.getState().jumpMP).toBe(0);
-    renderTab(store);
-    expect(screen.queryByText(/Effective Jump/)).toBeNull();
-    expect(screen.queryByText(/glider wings/i)).toBeNull();
-    expect(
-      screen.queryByRole('checkbox', { name: /Gliding Wings/ }),
-    ).toBeNull();
-  });
-
   it('pins the jump spinner at 0 for a glider (MovementView.java:265-268)', () => {
     renderTab(unit('Svartalfa.json'));
     expect(jumpInput()).toBeDisabled();
@@ -92,13 +79,6 @@ describe('glider jump (no bonus of its own)', () => {
     renderTab(store);
     expect(screen.queryByText(/Effective Jump/)).toBeNull();
     expect(jumpInput()).toHaveValue(4);
-  });
-
-  it('clears jump MP when a biped becomes a glider, as the spinner pin does', () => {
-    const store = unit('Centaur.json');
-    act(() => store.getState().setJumpMP(3));
-    act(() => store.getState().setChassisType(ProtoChassis.GLIDER));
-    expect(store.getState().jumpMP).toBe(0);
   });
 
   it('keeps jump editable on a biped', () => {

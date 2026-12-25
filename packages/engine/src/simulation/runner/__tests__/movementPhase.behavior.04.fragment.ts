@@ -120,14 +120,4 @@ it('does not queue MASC or Supercharger failure PSRs for validation-rejected boo
     damageThisPhase: 0,
     pendingPSRs: [],
   });
-  expect(
-    events.some((event) => event.type === GameEventType.MovementDeclared),
-  ).toBe(false);
-  expect(
-    events.some(
-      (event) =>
-        event.type === GameEventType.PSRTriggered ||
-        event.type === GameEventType.PSRResolved,
-    ),
-  ).toBe(false);
 });

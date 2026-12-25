@@ -49,10 +49,6 @@ export interface IPilotAbilitiesPanelProps {
    *  origin-only SPAs and per-row removal; the server decides whether the
    *  pilot may still use them (PilotRepository.isInCreation). */
   isCreationFlow?: boolean;
-  /** Optional callback fired after a successful add or remove. The
-   *  store refreshes pilots automatically; this hook lets parent
-   *  components run side-effects (e.g. analytics, focus). */
-  onPilotChange?: () => void;
   /** Inside the progression panel, which shows the XP and the error. */
   embedded?: boolean;
 }
@@ -177,7 +173,6 @@ function OwnedAbilityRow({
 export function PilotAbilitiesPanel({
   pilot,
   isCreationFlow = false,
-  onPilotChange,
   embedded = false,
 }: IPilotAbilitiesPanelProps): React.ReactElement {
   const lockedReasonId = useId();
@@ -240,7 +235,6 @@ export function PilotAbilitiesPanel({
             variant: 'success',
           });
         }
-        onPilotChange?.();
       } else {
         showToast({
           // The store's reason for this call; `error` here is from the last render.
@@ -251,7 +245,7 @@ export function PilotAbilitiesPanel({
         });
       }
     },
-    [availableXp, onPilotChange, pilot.id, purchaseSPA, showToast],
+    [availableXp, pilot.id, purchaseSPA, showToast],
   );
 
   const handleRemove = useCallback(
@@ -265,7 +259,6 @@ export function PilotAbilitiesPanel({
 
       if (success) {
         showToast({ message: `${label} removed`, variant: 'success' });
-        onPilotChange?.();
       } else {
         showToast({
           // The store's reason for this call; `error` here is from the last render.
@@ -275,7 +268,7 @@ export function PilotAbilitiesPanel({
         });
       }
     },
-    [onPilotChange, pilot.id, removeSPA, showToast],
+    [pilot.id, removeSPA, showToast],
   );
 
   return (

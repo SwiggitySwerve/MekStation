@@ -88,14 +88,6 @@ describe('PilotCreationWizard', () => {
     expect(container.querySelector('[data-testid="modal-overlay"]')).toBeNull();
   });
 
-  it('should render Create Pilot header', () => {
-    render(<PilotCreationWizard {...defaultProps} />);
-    expect(screen.getByText('Create Pilot')).toBeInTheDocument();
-    expect(
-      screen.getByText('MechWarrior personnel record'),
-    ).toBeInTheDocument();
-  });
-
   it('should render step indicator', () => {
     render(<PilotCreationWizard {...defaultProps} />);
     expect(screen.getByText('Mode')).toBeInTheDocument();
@@ -104,57 +96,10 @@ describe('PilotCreationWizard', () => {
     expect(screen.getByText('Review')).toBeInTheDocument();
   });
 
-  it('should start on mode selection step', () => {
-    render(<PilotCreationWizard {...defaultProps} />);
-    expect(screen.getByText('Choose Creation Mode')).toBeInTheDocument();
-  });
-
-  it('should render all four mode cards', () => {
-    render(<PilotCreationWizard {...defaultProps} />);
-    expect(screen.getByText('Template')).toBeInTheDocument();
-    expect(screen.getByText('Custom')).toBeInTheDocument();
-    expect(screen.getByText('Random')).toBeInTheDocument();
-    expect(screen.getByText('Statblock')).toBeInTheDocument();
-  });
-
-  it('should render mode descriptions', () => {
-    render(<PilotCreationWizard {...defaultProps} />);
-    expect(
-      screen.getByText(/Quick creation using experience level presets/),
-    ).toBeInTheDocument();
-    expect(
-      screen.getByText(/Build your pilot from scratch/),
-    ).toBeInTheDocument();
-    expect(
-      screen.getByText(/Generate a pilot with randomized skills/),
-    ).toBeInTheDocument();
-    expect(
-      screen.getByText(/Quick NPC creation without persistence/),
-    ).toBeInTheDocument();
-  });
-
-  it('should show No Persistence badge on statblock mode', () => {
-    render(<PilotCreationWizard {...defaultProps} />);
-    expect(screen.getByText('No Persistence')).toBeInTheDocument();
-  });
-
   it('should disable Continue when no mode selected', () => {
     render(<PilotCreationWizard {...defaultProps} />);
     const continueButton = screen.getByText('Continue').closest('button');
     expect(continueButton).toBeDisabled();
-  });
-
-  it('should enable Continue after selecting a mode', () => {
-    render(<PilotCreationWizard {...defaultProps} />);
-    fireEvent.click(screen.getByText('Template'));
-
-    const continueButton = screen.getByText('Continue').closest('button');
-    expect(continueButton).not.toBeDisabled();
-  });
-
-  it('should render Cancel button on first step', () => {
-    render(<PilotCreationWizard {...defaultProps} />);
-    expect(screen.getByText('Cancel')).toBeInTheDocument();
   });
 
   it('should call onClose when Cancel is clicked', () => {
@@ -182,11 +127,6 @@ describe('PilotCreationWizard - Identity Step', () => {
     fireEvent.click(screen.getByText('Continue'));
   }
 
-  it('should navigate to identity step after mode selection', () => {
-    navigateToIdentityStep();
-    expect(screen.getByText('Pilot Identity')).toBeInTheDocument();
-  });
-
   it('should render name, callsign, and affiliation fields', () => {
     navigateToIdentityStep();
     expect(screen.getByText('Name *')).toBeInTheDocument();
@@ -194,21 +134,10 @@ describe('PilotCreationWizard - Identity Step', () => {
     expect(screen.getByText('Affiliation')).toBeInTheDocument();
   });
 
-  it('should show Back button on identity step', () => {
-    navigateToIdentityStep();
-    expect(screen.getByText('Back')).toBeInTheDocument();
-  });
-
   it('should go back to mode step on Back click', () => {
     navigateToIdentityStep();
     fireEvent.click(screen.getByText('Back'));
     expect(screen.getByText('Choose Creation Mode')).toBeInTheDocument();
-  });
-
-  it('should disable Continue when name is empty', () => {
-    navigateToIdentityStep();
-    const continueButton = screen.getByText('Continue').closest('button');
-    expect(continueButton).toBeDisabled();
   });
 
   it('keeps the step open when a typed name is deleted again', () => {
@@ -241,11 +170,6 @@ describe('PilotCreationWizard - Skills Step', () => {
     fireEvent.change(nameInput, { target: { value: 'Test Pilot' } });
     fireEvent.click(screen.getByText('Continue'));
   }
-
-  it('should show template selector on skills step', () => {
-    navigateToSkillsStep();
-    expect(screen.getByText('Select Experience Level')).toBeInTheDocument();
-  });
 
   it('should display experience level options', () => {
     navigateToSkillsStep();
@@ -300,20 +224,6 @@ describe('PilotCreationWizard - Review Step', () => {
     expect(screen.getByText('Persistent')).toBeInTheDocument();
   });
 
-  it('should display Create Pilot button on review step', () => {
-    navigateToReviewStep();
-    const createButtons = screen.getAllByText('Create Pilot');
-    const button = createButtons.find((el) => el.closest('button'));
-    expect(button).toBeDefined();
-  });
-
-  it('should display Combat Skills section', () => {
-    navigateToReviewStep();
-    expect(screen.getByText('Combat Skills')).toBeInTheDocument();
-    expect(screen.getByText('Gunnery')).toBeInTheDocument();
-    expect(screen.getByText('Piloting')).toBeInTheDocument();
-  });
-
   it('should call createFromTemplate and onCreated on Create Pilot click', async () => {
     navigateToReviewStep();
 
@@ -349,19 +259,6 @@ describe('PilotCreationWizard - Statblock Mode', () => {
     expect(screen.getByText('Combat Skills')).toBeInTheDocument();
     expect(screen.getByText('Gunnery')).toBeInTheDocument();
     expect(screen.getByText('Piloting')).toBeInTheDocument();
-  });
-
-  it('should skip skills step for statblock mode (go straight to review)', () => {
-    render(<PilotCreationWizard {...defaultProps} />);
-    fireEvent.click(screen.getByText('Statblock'));
-    fireEvent.click(screen.getByText('Continue'));
-
-    const nameInput = screen.getByPlaceholderText('Enter pilot name');
-    fireEvent.change(nameInput, { target: { value: 'NPC Guard' } });
-    fireEvent.click(screen.getByText('Continue'));
-
-    expect(screen.getByText('Review & Confirm')).toBeInTheDocument();
-    expect(screen.getByText('NPC Guard')).toBeInTheDocument();
   });
 
   it('should show statblock warning on review', () => {

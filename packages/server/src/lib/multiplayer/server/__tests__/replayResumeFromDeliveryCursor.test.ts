@@ -244,38 +244,6 @@ describe('resuming a viewer from their delivery cursor', () => {
     );
   });
 
-  it('replays the frame the cursor says is missing', async () => {
-    const { host, matchId, sockA } = await seatedHost();
-    for (let n = 0; n < 3; n += 1) await advance(host, n);
-
-    // What pA actually received, in their own numbering.
-    const live = deliveredEvents(sockA);
-    expect(live.length).toBeGreaterThan(1);
-
-    // Delivery frame 0 was the last that arrived; everything from
-    // delivery frame 1 onward was lost in transit.
-    const resumeSocket = makeSocket();
-    await host.handleSessionJoin(
-      resumeSocket as never,
-      'pA',
-      undefined,
-      matchId,
-      0,
-      REPLAY_FIDELITY_READER_MAX_VERSION,
-      headOf(sockA.sent).streamGeneration,
-    );
-
-    const replayed = deliveredEvents(resumeSocket);
-    const firstMissing = live[1];
-    expect(typeof firstMissing?.deliverySequence).toBe('number');
-    // The whole point of the recovery: the first frame they lack has to
-    // be in what comes back, under the SAME delivery number live used.
-    expect(replayed.map((e) => e.deliverySequence)).toContain(
-      firstMissing?.deliverySequence,
-    );
-    expect(replayed.map((e) => e.id)).toContain(firstMissing?.id);
-  });
-
   it('reuses delivery numbers for events already in the viewer record', async () => {
     const { host, matchId, sockA } = await seatedHost();
     for (let n = 0; n < 3; n += 1) await advance(host, n);

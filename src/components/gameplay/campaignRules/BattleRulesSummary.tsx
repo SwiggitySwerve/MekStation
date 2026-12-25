@@ -93,7 +93,7 @@ function RecordedRules({
         {formatChangeCount(changes.length)}
       </p>
       {changes.length > 0 && (
-        <ul aria-label="Changed rules" className="mt-1 space-y-1">
+        <ul aria-label="Changed Rules" className="mt-1 space-y-1">
           {changes.map((change) => (
             <li
               key={change.key}

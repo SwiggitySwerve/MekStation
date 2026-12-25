@@ -261,35 +261,6 @@ function targetRefsForObjectiveState(
 }
 
 describe('GM combat intervention implementer', () => {
-  it('registers the combat domain and leaves unregistered domains unsupported', () => {
-    const ledger = makeLedger();
-    const state = makeState();
-
-    const preview = ledger.preview(
-      makeCommand(
-        payload({
-          family: 'reposition-facing',
-          unitId: 'atlas-1',
-          position: { q: 3, r: 2 },
-          facing: Facing.South,
-        }),
-      ),
-      state,
-    );
-    const unsupported = ledger.preview(
-      {
-        domain: 'economy',
-        kind: 'undo',
-        actorId: 'gm-1',
-        targetRefs: ['merchant-tx:1'],
-      },
-      state,
-    );
-
-    expect(preview.status).toBe('ready');
-    expect(unsupported.status).toBe('unsupported');
-  });
-
   it.each([
     [
       { family: 'reposition-facing', unitId: 'atlas-1' },

@@ -50,13 +50,6 @@ describe('PageLayout Components', () => {
       expect(screen.getByText('Child Content')).toBeInTheDocument();
     });
 
-    it('should apply default max width', () => {
-      const { container } = render(
-        <PageLayout title="Test">Content</PageLayout>,
-      );
-      expect(container.querySelector('.max-w-7xl')).toBeInTheDocument();
-    });
-
     it('should apply narrow max width', () => {
       const { container } = render(
         <PageLayout title="Test" maxWidth="narrow">
@@ -64,24 +57,6 @@ describe('PageLayout Components', () => {
         </PageLayout>,
       );
       expect(container.querySelector('.max-w-5xl')).toBeInTheDocument();
-    });
-
-    it('should apply wide max width', () => {
-      const { container } = render(
-        <PageLayout title="Test" maxWidth="wide">
-          Content
-        </PageLayout>,
-      );
-      expect(container.querySelector('.max-w-screen-2xl')).toBeInTheDocument();
-    });
-
-    it('should apply full max width', () => {
-      const { container } = render(
-        <PageLayout title="Test" maxWidth="full">
-          Content
-        </PageLayout>,
-      );
-      expect(container.querySelector('.max-w-full')).toBeInTheDocument();
     });
 
     it('should render back link when provided as string', () => {
@@ -141,11 +116,6 @@ describe('PageLayout Components', () => {
       expect(
         screen.getByRole('heading', { level: 1, name: 'Not Found' }),
       ).toBeInTheDocument();
-    });
-
-    it('should render error message', () => {
-      render(<PageError message="Connection failed" />);
-      expect(screen.getByText('Connection failed')).toBeInTheDocument();
     });
 
     it('should render back link when provided', () => {

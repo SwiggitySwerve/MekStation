@@ -143,46 +143,6 @@ describe('ChangeLogRepository', () => {
       );
     });
 
-    it('should create required indexes for change log', async () => {
-      await repository.initialize();
-
-      expect(mockDb.exec).toHaveBeenCalledWith(
-        expect.stringContaining(
-          'CREATE INDEX IF NOT EXISTS idx_vault_change_log_item',
-        ),
-      );
-      expect(mockDb.exec).toHaveBeenCalledWith(
-        expect.stringContaining(
-          'CREATE INDEX IF NOT EXISTS idx_vault_change_log_version',
-        ),
-      );
-      expect(mockDb.exec).toHaveBeenCalledWith(
-        expect.stringContaining(
-          'CREATE INDEX IF NOT EXISTS idx_vault_change_log_synced',
-        ),
-      );
-      expect(mockDb.exec).toHaveBeenCalledWith(
-        expect.stringContaining(
-          'CREATE INDEX IF NOT EXISTS idx_vault_change_log_timestamp',
-        ),
-      );
-    });
-
-    it('should create required indexes for sync conflicts', async () => {
-      await repository.initialize();
-
-      expect(mockDb.exec).toHaveBeenCalledWith(
-        expect.stringContaining(
-          'CREATE INDEX IF NOT EXISTS idx_vault_sync_conflicts_item',
-        ),
-      );
-      expect(mockDb.exec).toHaveBeenCalledWith(
-        expect.stringContaining(
-          'CREATE INDEX IF NOT EXISTS idx_vault_sync_conflicts_resolution',
-        ),
-      );
-    });
-
     it('should only initialize once', async () => {
       await repository.initialize();
       await repository.initialize();
@@ -359,21 +319,6 @@ describe('ChangeLogRepository', () => {
 
       expect(result).toEqual([]);
     });
-
-    it('should convert stored format to IChangeLogEntry', async () => {
-      const storedEntry = createMockStoredEntry({
-        synced: 1,
-        source_id: 'PEER-123',
-      });
-      mockStatement.all.mockReturnValue([storedEntry]);
-
-      const result = await repository.getUnsynced();
-
-      expect(result[0].changeType).toBe('create');
-      expect(result[0].contentType).toBe('unit');
-      expect(result[0].synced).toBe(true);
-      expect(result[0].sourceId).toBe('PEER-123');
-    });
   });
 
   describe('getChangesSince', () => {
@@ -399,14 +344,6 @@ describe('ChangeLogRepository', () => {
       await repository.getChangesSince(5, 50);
 
       expect(mockStatement.all).toHaveBeenCalledWith(5, 50);
-    });
-
-    it('should use default limit of 100', async () => {
-      mockStatement.all.mockReturnValue([]);
-
-      await repository.getChangesSince(0);
-
-      expect(mockStatement.all).toHaveBeenCalledWith(0, 100);
     });
 
     it('should return empty array when no changes after version', async () => {

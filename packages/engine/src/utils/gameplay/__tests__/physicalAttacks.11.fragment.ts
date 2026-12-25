@@ -8,12 +8,6 @@ import {
 
 describe('physicalAttacks', () => {
   describe('canMeleeWeapon', () => {
-    it('should allow melee with intact arm', () => {
-      expect(canMeleeWeapon(makeInput({ attackType: 'hatchet' })).allowed).toBe(
-        true,
-      );
-    });
-
     // ClubAttackAction.java:409-431 (48fcb2f64): only the shoulder and, for
     // these weapons, the hand can forbid the attack.
     it('allows melee with a destroyed upper or lower arm actuator', () => {

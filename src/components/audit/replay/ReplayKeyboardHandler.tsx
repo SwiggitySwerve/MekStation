@@ -212,12 +212,12 @@ export interface KeyboardShortcut {
  */
 export const KEYBOARD_SHORTCUTS: KeyboardShortcut[] = [
   { key: 'Space', description: 'Play / Pause' },
-  { key: '←', description: 'Step backward' },
-  { key: '→', description: 'Step forward' },
-  { key: 'Home', description: 'Go to start' },
-  { key: 'End', description: 'Go to end' },
-  { key: '+', description: 'Speed up' },
-  { key: '-', description: 'Slow down' },
+  { key: '←', description: 'Step Backward' },
+  { key: '→', description: 'Step Forward' },
+  { key: 'Home', description: 'Go to Start' },
+  { key: 'End', description: 'Go to End' },
+  { key: '+', description: 'Speed Up' },
+  { key: '-', description: 'Slow Down' },
 ];
 
 /**

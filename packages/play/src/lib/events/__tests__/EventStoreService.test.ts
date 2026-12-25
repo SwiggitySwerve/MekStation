@@ -270,12 +270,6 @@ describe('Singleton helpers', () => {
     resetEventStore();
   });
 
-  it('should return same instance', () => {
-    const store1 = getEventStore();
-    const store2 = getEventStore();
-    expect(store1).toBe(store2);
-  });
-
   it('should reset instance', () => {
     const store1 = getEventStore();
     resetEventStore();

@@ -67,7 +67,7 @@ export function QuickGameResults(): React.ReactElement {
           action={
             game.activeTacticalSession && (
               <Button variant="secondary" onClick={retry}>
-                Retry loading details
+                Retry Loading Details
               </Button>
             )
           }
@@ -87,7 +87,7 @@ export function QuickGameResults(): React.ReactElement {
       <Card className="mb-6">
         <Tabs
           idBase={RESULTS_TABS_ID}
-          label="Battle results tabs"
+          label="Battle Results Tabs"
           tabs={RESULTS_TABS}
           active={activeTab}
           onChange={setActiveTab}

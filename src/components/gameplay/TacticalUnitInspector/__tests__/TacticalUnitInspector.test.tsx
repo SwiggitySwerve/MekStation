@@ -275,10 +275,10 @@ describe('TacticalUnitInspector', () => {
       'Mechwarrior Smith',
     );
     expect(screen.getByTestId('inspector-pilot-skills').textContent).toContain(
-      '3',
+      'G3',
     );
     expect(screen.getByTestId('inspector-pilot-skills').textContent).toContain(
-      '4',
+      'P4',
     );
 
     // Heat
@@ -294,23 +294,6 @@ describe('TacticalUnitInspector', () => {
     // Weapons — mediumLaser is ready, lrm20 has ammo warning
     expect(screen.getByTestId(`inspector-weapon-ml-1`)).toBeTruthy();
     expect(screen.getByTestId(`inspector-weapon-lrm-1`)).toBeTruthy();
-  });
-
-  it('renders gunnery 3 / piloting 4 skills correctly in pilot-skills cell', () => {
-    render(
-      <TacticalUnitInspector
-        inspectedUnitId={FRIENDLY_ID}
-        session={session}
-        viewerPlayerId={VIEWER_PLAYER_ID}
-        viewerSide={GameSide.Player}
-        fogContact={null}
-        opponentVisibilityScopes={{}}
-        supplemental={{ pilotNames: { [FRIENDLY_ID]: 'Smith' } }}
-      />,
-    );
-    const skills = screen.getByTestId('inspector-pilot-skills');
-    expect(skills.textContent).toContain('G3');
-    expect(skills.textContent).toContain('P4');
   });
 
   // ---------------------------------------------------------------------------

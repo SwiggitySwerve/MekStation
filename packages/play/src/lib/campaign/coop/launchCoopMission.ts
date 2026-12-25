@@ -223,6 +223,8 @@ export async function launchCoopMission(
     const body: CreateCoopMissionMatchBody = {
       config: {
         mapRadius: matchConfig.mapRadius,
+        terrain: matchConfig.terrain,
+        board: matchConfig.board,
         turnLimit: matchConfig.turnLimit,
         fogOfWar: false,
         optionalRules: [...matchConfig.optionalRules],

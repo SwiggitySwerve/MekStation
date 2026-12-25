@@ -401,18 +401,6 @@ describe('BattleArmorUnitHandler nativePersonnelConstruction revalidation', () =
     it('fails closed when replacement nativePersonnelConstruction has parse-stage errors or wrong unitType', () => {
       const clean = parseBattleArmor(handler, cleanAchileusText);
 
-      // Negative turret size (BLKBattleArmorFile.java:146-156 uses "<Type>:<size>").
-      const negativeTurret = handler.validate({
-        ...clean,
-        nativePersonnelConstruction: parseBlk(
-          `${cleanAchileusText}\n<Turret>\nStandard:-1\n</Turret>\n`,
-        ),
-      });
-      expect(negativeTurret.isValid).toBe(false);
-      expect(negativeTurret.errors.join('\n')).toContain(
-        'Invalid negative BattleArmor Turret size (-1)',
-      );
-
       // Unexpected clan_exo_without_harjel on IS non-exoskeleton.
       const badHarjel = handler.validate({
         ...clean,

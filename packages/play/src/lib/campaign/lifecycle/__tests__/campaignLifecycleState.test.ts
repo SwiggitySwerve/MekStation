@@ -498,18 +498,6 @@ describe('a recovery label says what pressing it does', () => {
       expect(recovery.description).not.toMatch(MOVEMENT_PROMISE);
     }
   });
-
-  it("still carries the server's instruction where it can be read", () => {
-    // Truthful labelling must not become silence: the authority DID say
-    // what to do, and dropping it would lose the only real recovery
-    // instruction that exists.
-    const recovery = deriveGmLifecyclePosture({
-      refusal: refusal('STALE_BRANCH', EXPECTED_HEAD_RESYNC_ACTION),
-      pendingProposalCount: 0,
-    }).recovery;
-
-    expect(recovery?.serverAction).toBe(EXPECTED_HEAD_RESYNC_ACTION);
-  });
 });
 
 describe('rewound is still reachable from nothing', () => {

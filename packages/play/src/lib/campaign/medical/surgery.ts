@@ -15,7 +15,9 @@ import type { IPilot } from '@/types/pilot/PilotInterfaces';
 
 import { medicineTarget } from '@/lib/campaign/personnel/supportSkills';
 
-import { roll2d6, type RandomFn } from './standardMedical';
+import type { RandomFn } from './standardMedical';
+
+import { roll2d6 } from '../utils/campaignDice';
 
 /**
  * Perform surgery on a permanent injury.

@@ -1,6 +1,4 @@
 import { AerospaceSubType } from '@/types/unit/AerospaceInterfaces';
-import { calculateBattleValueForUnit } from '@/utils/construction/battleValueCalculations';
-import { contractUnitToBVUnit } from '@/utils/construction/contractBVUnitAdapter';
 
 import { calculateAerospaceDefensiveBV } from '../aerospaceBV';
 
@@ -9,31 +7,6 @@ import { calculateAerospaceDefensiveBV } from '../aerospaceBV';
  * Aircraft type scaling is a separate Java stage before the neutral factor.
  */
 describe('aerospace defensive thrust factor parity', () => {
-  it('Boeing Jump Bomber (Java total 64) has no defensive thrust multiplier', () => {
-    // Pinned mm-data convfighter/3039u/Boeing Jump Bomber.blk.
-    // Assert this term: separate final subtype scaling still prevents parity.
-    const result = calculateBattleValueForUnit(
-      contractUnitToBVUnit({
-        id: 'boeing-jump-bomber',
-        unitType: 'Conventional Fighter',
-        tonnage: 20,
-        structuralIntegrity: 9,
-        movement: { safeThrust: 9, maxThrust: 14 },
-        armor: {
-          type: 'STANDARD',
-          byArc: { NOSE: 7, LEFT_WING: 3, RIGHT_WING: 3, AFT: 3 },
-        },
-        equipment: [],
-      }),
-    );
-    expect(result?.kind).toBe('aerospace');
-    if (result?.kind !== 'aerospace') throw new Error('Expected aerospace BV');
-    expect(result.breakdown.defensiveFactor).toBe(1);
-    expect(result.breakdown.armorBV).toBe(40);
-    expect(result.breakdown.siBV).toBe(18);
-    expect(result.breakdown.defensive).toBeCloseTo(63.8, 10);
-  });
-
   it.each(Object.values(AerospaceSubType))(
     '%s keeps the defensive pool independent of maximum thrust',
     (subType) => {

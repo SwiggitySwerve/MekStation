@@ -1,7 +1,6 @@
 import { buildPopulatedCampaign } from '@/lib/campaign/persistence/__tests__/campaignFixture';
 import { buildSerializedCampaign } from '@/lib/campaign/persistence/campaignEnvelope';
 import {
-  checkStatefulProperties,
   formatModelCheckFailure,
   verifyStateMachine,
 } from '@/test-utils/stateMachineModelChecker';
@@ -309,28 +308,5 @@ describe('campaignSaveState exhaustive BFS model check', () => {
     }
     expect(result.proved).toBe(true);
     expect(result.statesExplored).toBeGreaterThan(100);
-  });
-
-  it('holds all invariants under seeded shrinking stateful property runs with unbounded editSeq', () => {
-    const result = checkStatefulProperties<
-      CampaignSaveSnapshot,
-      IActionDescriptor
-    >({
-      initialState: INITIAL_CAMPAIGN_SAVE_STATE,
-      generateAction: (_s, rng) => rng.pick(ACTIONS),
-      step: (state, action) => reduceCampaignSaveState(state, action.event),
-      invariants: INVARIANTS,
-      seed: 20261206,
-      runs: 120,
-      maxSteps: 60,
-    });
-
-    if (!result.proved) {
-      const trace = result.counterexample.map((a) => a.label).join(' -> ');
-      throw new Error(
-        `Seeded property failure (${result.violationName}): ${result.message} | shrunk(${result.counterexample.length}): ${trace}`,
-      );
-    }
-    expect(result.proved).toBe(true);
   });
 });

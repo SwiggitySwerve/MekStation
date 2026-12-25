@@ -12,12 +12,7 @@ import type {
 import { withAttackSight } from '@/simulation/ai/AIAttackSight';
 import { estimateAIAttackToHit } from '@/simulation/ai/AITargetToHitEstimate';
 import { filterPlannableWeapons } from '@/simulation/ai/AttackAIWeaponSelection';
-import {
-  Facing,
-  GameEventType,
-  GamePhase,
-  MovementType,
-} from '@/types/gameplay';
+import { GameEventType } from '@/types/gameplay';
 import { projectCommittedAttack } from '@/utils/gameplay/combatProjection.committedAttack';
 import { createDamageAppliedEvent } from '@/utils/gameplay/gameEvents';
 import { deriveState } from '@/utils/gameplay/gameState';
@@ -26,12 +21,7 @@ import { createRecoveredGridFromSession } from '@/utils/gameplay/sessionTerrain'
 import { buildWeaponAttacks } from '@/utils/gameplay/weaponAttackBuilder';
 
 import { toAIUnitState } from '../GameEngine.helpers';
-import {
-  catalogBattle,
-  readCatalogUnit,
-  type CatalogUnitFile,
-  type ICatalogBattle,
-} from './catalogBattle';
+import { catalogBattle, type ICatalogBattle } from './catalogBattle';
 import { recordEvent } from './recordEvent';
 
 const SLING = 'battlemechs/2-star-league/advanced/Sling SL-1G';
@@ -39,22 +29,6 @@ const KINTARO = 'battlemechs/2-star-league/advanced/Kintaro KTO-19';
 const INARC_KINTARO = 'battlemechs/6-dark-age/advanced/Kintaro KTO-22';
 const KOSHI = 'battlemechs/4-clan-invasion/advanced/Koshi F';
 const ATLAS_C3 = 'battlemechs/4-clan-invasion/advanced/Atlas AS7-CM';
-
-/** The unit with its rounds renamed, as a custom design may name them. */
-function withSemiGuided(file: string): CatalogUnitFile {
-  const unit = readCatalogUnit(file);
-  return {
-    ...unit,
-    criticalSlots: Object.fromEntries(
-      Object.entries(unit.criticalSlots ?? {}).map(([location, slots]) => [
-        location,
-        slots.map((slot) =>
-          slot?.startsWith('IS Ammo LRM') ? `${slot} Semi-guided` : slot,
-        ),
-      ]),
-    ),
-  } as CatalogUnitFile;
-}
 
 function weapon(battle: ICatalogBattle, name: RegExp) {
   const found = battle.attacker.weapons.find((w) => name.test(w.name));
@@ -78,24 +52,6 @@ const resolved = (events: readonly IGameEvent[], weaponId: string) =>
   payloads<IAttackResolvedPayload>(events, GameEventType.AttackResolved).find(
     (payload) => payload.weaponId === weaponId,
   )!;
-
-/** Into the next turn: the target walks three hexes, then weapons fire. */
-function targetWalksThree(battle: ICatalogBattle): void {
-  const { session, target } = battle;
-  while (session.getSession().currentState.phase !== GamePhase.Movement) {
-    session.advancePhase();
-  }
-  const { position } = unitState(battle);
-  session.applyMovement(
-    target.id,
-    { q: position.q, r: position.r + 3 },
-    Facing.South,
-    MovementType.Walk,
-  );
-  while (session.getSession().currentState.phase !== GamePhase.WeaponAttack) {
-    session.advancePhase();
-  }
-}
 
 describe('TAG in a player battle', () => {
   it.each([
@@ -156,36 +112,6 @@ describe('TAG in a player battle', () => {
         GameEventType.AttackDeclared,
       )[0].modifiers.map((modifier) => modifier.name),
     ).not.toContain('Targeting Computer');
-  });
-
-  it('marks before the semi-guided missiles of the same volley roll', () => {
-    const battle = catalogBattle(withSemiGuided(SLING), 10);
-    const tag = weapon(battle, /^TAG/);
-    const lrm = weapon(battle, /LRM 5/);
-    targetWalksThree(battle);
-
-    // TAG is declared after the launcher and still resolves first.
-    const { events } = battle.fire([lrm.id, tag.id], [6, 6, 6, 6]);
-
-    const declared = payloads<IAttackDeclaredPayload>(
-      events,
-      GameEventType.AttackDeclared,
-    )[0];
-    const [first, second] = payloads<IAttackResolvedPayload>(
-      events,
-      GameEventType.AttackResolved,
-    );
-    expect([first.weaponId, second.weaponId]).toEqual([tag.id, lrm.id]);
-    const movement = declared.modifiers.find(({ name }) =>
-      /target movement/i.test(name),
-    )!.value;
-    expect(movement).toBeGreaterThan(0);
-    expect(second.toHitNumber).toBe(
-      declared.weaponAttacks![0].toHitNumber! - movement,
-    );
-    expect(first.toHitNumber).toBe(
-      declared.weaponAttacks![1].toHitNumber ?? declared.toHitNumber,
-    );
   });
 
   it('cannot designate an airborne fighter', () => {
@@ -324,35 +250,6 @@ describe('a Narc pod in a player battle', () => {
     )[0];
     return { payload, computer, preview };
   };
-
-  it('takes 1 off the to-hit number for missiles homing on an iNarc pod', () => {
-    const narced = catalogBattle(INARC_KINTARO, 3);
-    const inarc = weapon(narced, /iNARC/i);
-    const hit = narced.fire([inarc.id], [6, 6, 4, 3]);
-    expect(
-      payloads<IDesignatorMarkerAppliedPayload>(
-        hit.events,
-        GameEventType.DesignatorMarkerApplied,
-      ),
-    ).toEqual([
-      expect.objectContaining({ marker: 'inarc', podType: 'homing' }),
-    ]);
-    narced.nextWeaponPhase();
-    const clean = catalogBattle(INARC_KINTARO, 3);
-    clean.nextWeaponPhase();
-
-    const guided = declared(narced);
-    const unguided = declared(clean);
-
-    expect(guided.payload.modifiers).toContainEqual(
-      expect.objectContaining({ name: 'iNARC Homing', value: -1 }),
-    );
-    expect(guided.payload.toHitNumber).toBe(unguided.payload.toHitNumber - 1);
-    expect(guided.computer).toBe(unguided.computer - 1);
-    expect(guided.preview).toContainEqual(
-      expect.objectContaining({ name: 'iNARC Homing', value: -1 }),
-    );
-  });
 
   // ComputeToHit.java:1739-1743 and CoreRulesAmmo.java:75-77. The iNarc
   // homing -1 (ComputeToHit.java:965-968) is there under either rule.

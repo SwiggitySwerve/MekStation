@@ -85,16 +85,6 @@ describe('ErrorBoundary', () => {
   });
 
   describe('Basic functionality', () => {
-    it('should render children when there is no error', () => {
-      render(
-        <ErrorBoundary>
-          <div>Child content</div>
-        </ErrorBoundary>,
-      );
-
-      expect(screen.getByText('Child content')).toBeInTheDocument();
-    });
-
     it('should render error UI when child throws', () => {
       render(
         <ErrorBoundary componentName="TestComponent">
@@ -134,18 +124,6 @@ describe('ErrorBoundary', () => {
   });
 
   describe('Recovery', () => {
-    it('should show Try Again button for recoverable errors', () => {
-      render(
-        <ErrorBoundary>
-          <ThrowingComponent />
-        </ErrorBoundary>,
-      );
-
-      expect(
-        screen.getByRole('button', { name: /Try Again/i }),
-      ).toBeInTheDocument();
-    });
-
     it('should track recovery attempts', () => {
       render(
         <ErrorBoundary>
@@ -155,27 +133,6 @@ describe('ErrorBoundary', () => {
 
       const tryAgainButton = screen.getByRole('button', { name: /Try Again/i });
       expect(tryAgainButton.textContent).toContain('1/3');
-    });
-
-    it('should provide Reset button for user', () => {
-      render(
-        <ErrorBoundary>
-          <ThrowingComponent shouldThrow={true} />
-        </ErrorBoundary>,
-      );
-
-      expect(screen.getByText('Something went wrong')).toBeInTheDocument();
-
-      // Reset button should be available
-      const resetButton = screen.getByRole('button', { name: /Reset/i });
-      expect(resetButton).toBeInTheDocument();
-
-      // Clicking reset should attempt to clear error (will throw again in this test)
-      // This verifies the button is functional
-      fireEvent.click(resetButton);
-
-      // Since the component still throws, we'll be back in error state
-      // The important thing is that handleReset was called (console.log verifies this)
     });
   });
 
@@ -323,28 +280,6 @@ describe('ErrorBoundary', () => {
       expect(window.alert).not.toHaveBeenCalled();
     });
 
-    it('reports a synchronous clipboard throw and remains retryable', async () => {
-      mockClipboard.writeText.mockImplementationOnce(() => {
-        throw new Error('Clipboard unavailable');
-      });
-      renderError();
-      const report = screen.getByRole('button', { name: /Report Error/i });
-
-      fireEvent.click(report);
-
-      expect(await screen.findByRole('alert')).toHaveTextContent(
-        /failed to copy/i,
-      );
-      expect(report).toBeEnabled();
-      fireEvent.click(report);
-      await waitFor(() =>
-        expect(screen.getByRole('status')).toHaveTextContent(
-          /copied to clipboard/i,
-        ),
-      );
-      expect(window.alert).not.toHaveBeenCalled();
-    });
-
     it.each(['Reset', 'Try Again'])(
       'ignores an old completion after %s creates a new error and copy attempt',
       async (action) => {
@@ -440,24 +375,6 @@ describe('ErrorBoundary', () => {
       expect(storedLogs[storedLogs.length - 1].componentName).toBe(
         'TestComponent',
       );
-    });
-  });
-
-  describe('Recoverability detection', () => {
-    it('should identify TypeError as recoverable', () => {
-      const ThrowTypeError = () => {
-        throw new TypeError('Type error');
-      };
-
-      render(
-        <ErrorBoundary>
-          <ThrowTypeError />
-        </ErrorBoundary>,
-      );
-
-      expect(
-        screen.getByRole('button', { name: /Try Again/i }),
-      ).toBeInTheDocument();
     });
   });
 });

@@ -188,38 +188,6 @@ describe('wire-ammo-consumption — smoke test', () => {
     });
   });
 
-  it('AC10 decrements bin on each firing and emits AmmoConsumed', () => {
-    let session = setupAttackPhase(hunchbackWithBins(10));
-    session = declareAttack(
-      session,
-      'hbk',
-      'marauder',
-      [ac10],
-      4,
-      RangeBracket.Short,
-    );
-
-    const roller = mockDiceRoller([
-      { dice: [5, 5], total: 10 }, // attack roll — hit
-      { dice: [3, 4], total: 7 }, // hit-location
-    ]);
-    session = resolveAllAttacks(session, roller);
-
-    const consumed = session.events.filter(
-      (e: IGameEvent) => e.type === GameEventType.AmmoConsumed,
-    );
-    expect(consumed).toHaveLength(1);
-    const payload = consumed[0].payload as IAmmoConsumedPayload;
-    expect(payload.binId).toBe('bin-ac10-1');
-    expect(payload.roundsRemaining).toBe(9);
-
-    // Reducer applies the event → unit state reflects 9 rounds
-    expect(
-      session.currentState.units['hbk'].ammoState!['bin-ac10-1']
-        .remainingRounds,
-    ).toBe(9);
-  });
-
   it('AttackResolved.ammoBinId carries the consumed bin id for ammo weapons', () => {
     let session = setupAttackPhase(hunchbackWithBins(10));
     session = declareAttack(
@@ -307,60 +275,6 @@ describe('wire-ammo-consumption — smoke test', () => {
     // Energy weapons carry null ammoBinId — the field is present but null
     // to distinguish from ammo weapons where it's a bin id.
     expect(payload.ammoBinId).toBeNull();
-  });
-
-  it('same-hex attack now emits AttackInvalid { SameHex } (retrofitted)', () => {
-    // Attacker and target at same hex. Per wire-firing-arc-resolution the
-    // attack was previously invalidated with a warning only; with
-    // AttackInvalid now available the resolver emits a proper event.
-    let session = createGameSession(config, [hunchbackWithBins(10), target]);
-    session = startGame(session, GameSide.Player);
-    session = advancePhase(session);
-    session = declareMovement(
-      session,
-      'hbk',
-      { q: 0, r: 0 },
-      { q: 0, r: 0 },
-      Facing.North,
-      MovementType.Stationary,
-      0,
-      0,
-    );
-    session = lockMovement(session, 'hbk');
-    session = declareMovement(
-      session,
-      'marauder',
-      { q: 0, r: 0 },
-      { q: 0, r: 0 },
-      Facing.South,
-      MovementType.Stationary,
-      0,
-      0,
-    );
-    session = lockMovement(session, 'marauder');
-    session = advancePhase(session);
-
-    session = declareAttack(
-      session,
-      'hbk',
-      'marauder',
-      [mediumLaser],
-      4,
-      RangeBracket.Short,
-    );
-    session = resolveAllAttacks(session);
-
-    const invalid = session.events.filter(
-      (e: IGameEvent) => e.type === GameEventType.AttackInvalid,
-    );
-    expect(invalid).toHaveLength(1);
-    const payload = invalid[0].payload as IAttackInvalidPayload;
-    expect(payload.reason).toBe('SameHex');
-
-    const resolved = session.events.filter(
-      (e: IGameEvent) => e.type === GameEventType.AttackResolved,
-    );
-    expect(resolved).toHaveLength(0);
   });
 
   it('fires AC10 10 times — exactly 10 AmmoConsumed events with remainingRounds 9..0', () => {

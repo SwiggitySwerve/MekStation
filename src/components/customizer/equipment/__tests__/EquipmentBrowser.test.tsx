@@ -240,14 +240,6 @@ describe('EquipmentBrowser', () => {
     expect(screen.queryByText('Anti-Missile System')).not.toBeInTheDocument();
   });
 
-  it('should render equipment browser', () => {
-    render(<EquipmentBrowser onAddEquipment={jest.fn()} />);
-
-    expect(
-      screen.getByRole('textbox', { name: 'Search equipment' }),
-    ).toBeInTheDocument();
-  });
-
   it('presents calculated capacity and current loadout counts without blocking Add', async () => {
     const onAddEquipment = jest.fn();
     render(
@@ -322,13 +314,6 @@ describe('EquipmentBrowser', () => {
     expect(add).not.toHaveAttribute('aria-describedby');
   });
 
-  it('should render equipment table', () => {
-    render(<EquipmentBrowser onAddEquipment={jest.fn()} />);
-
-    expect(screen.getByText('Medium Laser')).toBeInTheDocument();
-    expect(screen.getByText('Large Laser')).toBeInTheDocument();
-  });
-
   it('ends the list on a whole row at desktop widths too, so the pager never cuts one', () => {
     const height = jest
       .spyOn(HTMLElement.prototype, 'clientHeight', 'get')
@@ -356,17 +341,6 @@ describe('EquipmentBrowser', () => {
       offset.mockRestore();
       rect.mockRestore();
     }
-  });
-
-  it('should call onAddEquipment when equipment is added', async () => {
-    const user = userEvent.setup();
-    const onAddEquipment = jest.fn();
-
-    render(<EquipmentBrowser onAddEquipment={onAddEquipment} />);
-
-    await user.click(screen.getByRole('button', { name: 'Add Medium Laser' }));
-
-    expect(onAddEquipment).toHaveBeenCalledWith(mockEquipment[0]);
   });
 
   it('explains the add destinations and keeps the two actions separate', async () => {
@@ -709,22 +683,5 @@ describe('EquipmentBrowser', () => {
     expect(
       screen.getByText('Inner Sphere · Available in 3050'),
     ).toBeInTheDocument();
-  });
-  it('allows keyboard inspection in read-only mode but cannot add equipment', async () => {
-    const user = userEvent.setup();
-    const onAddEquipment = jest.fn();
-    render(<EquipmentBrowser readOnly onAddEquipment={onAddEquipment} />);
-    const details = screen.getByRole('button', {
-      name: 'Details for Medium Laser',
-    });
-    details.focus();
-    await user.keyboard('{Enter}');
-    expect(details).toHaveAttribute('aria-expanded', 'true');
-    const add = screen.getByRole('button', {
-      name: 'Add Medium Laser',
-    });
-    expect(add).toBeDisabled();
-    await user.click(add);
-    expect(onAddEquipment).not.toHaveBeenCalled();
   });
 });

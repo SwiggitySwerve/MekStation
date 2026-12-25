@@ -120,14 +120,6 @@ describe('BudgetResolver Lock In focus', () => {
     expect(screen.getByTestId('hex-grid')).not.toHaveFocus();
   });
 
-  it('preserves focus the player moved before the composer closed', () => {
-    render(<Harness outcome="decline" />);
-    keyboardLockIn();
-    act(() => screen.getByTestId('elsewhere').focus());
-    fireEvent.click(screen.getByTestId('unmount'));
-    expect(screen.getByTestId('elsewhere')).toHaveFocus();
-  });
-
   it('moves focus to the map when a pending order is accepted later', () => {
     render(<Harness outcome="pending" />);
     keyboardLockIn();

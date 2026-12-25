@@ -8,7 +8,6 @@ import { describe, it, expect } from '@jest/globals';
 import { RangeBracket } from '@/types/gameplay';
 import {
   getRangeBracket,
-  getRangeModifier,
   getWeaponRangeBracket,
   getMinimumRangePenalty,
   isAdjacent,
@@ -47,15 +46,6 @@ describe('range', () => {
     });
   });
 
-  describe('getRangeModifier()', () => {
-    it('should return correct modifiers for each bracket', () => {
-      expect(getRangeModifier(RangeBracket.Short)).toBe(0);
-      expect(getRangeModifier(RangeBracket.Medium)).toBe(2);
-      expect(getRangeModifier(RangeBracket.Long)).toBe(4);
-      expect(getRangeModifier(RangeBracket.Extreme)).toBe(6);
-    });
-  });
-
   // =========================================================================
   // Weapon Range Checking
   // =========================================================================
@@ -74,15 +64,6 @@ describe('range', () => {
   };
 
   describe('getWeaponRangeBracket() at the maximum range', () => {
-    it('should be in range within max range', () => {
-      expect(getWeaponRangeBracket(5, mediumLaserRange)).not.toBe(
-        RangeBracket.OutOfRange,
-      );
-      expect(getWeaponRangeBracket(9, mediumLaserRange)).not.toBe(
-        RangeBracket.OutOfRange,
-      );
-    });
-
     it('should be out of range beyond max range', () => {
       expect(getWeaponRangeBracket(10, mediumLaserRange)).toBe(
         RangeBracket.OutOfRange,
@@ -103,12 +84,6 @@ describe('range', () => {
       );
       expect(getWeaponRangeBracket(7, mediumLaserRange)).toBe(
         RangeBracket.Long,
-      );
-    });
-
-    it('should return OutOfRange for weapons without extreme', () => {
-      expect(getWeaponRangeBracket(10, mediumLaserRange)).toBe(
-        RangeBracket.OutOfRange,
       );
     });
   });

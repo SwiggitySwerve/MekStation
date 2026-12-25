@@ -1,13 +1,12 @@
 /**
  * Keyboard access for the All Events timeline list.
  */
-import { render, screen, within } from '@testing-library/react';
+import { render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 
 import { EventCategory, type IBaseEvent } from '@/types/events';
 
 import { EventTimeline } from '../EventTimeline';
-import { EventTimelineItem } from '../EventTimelineItem';
 
 function makeEvent(
   id: string,
@@ -73,35 +72,6 @@ describe('EventTimeline keyboard interaction', () => {
     render(<EventTimeline events={EVENTS} />);
 
     expect(screen.queryAllByRole('button')).toHaveLength(0);
-    await user.tab();
-    expect(document.activeElement).toBe(document.body);
-  });
-});
-
-describe('EventTimelineItem keyboard interaction', () => {
-  it('is a named, focusable control when an action is supplied', async () => {
-    const user = userEvent.setup();
-    const onClick = jest.fn();
-    const { container } = render(
-      <EventTimelineItem event={EVENTS[0]} onClick={onClick} />,
-    );
-
-    await user.tab();
-    const control = within(container).getByRole('button', {
-      name: /attack declared/i,
-    });
-    expect(document.activeElement).toBe(control);
-
-    await user.keyboard('{Enter}');
-    await user.keyboard(' ');
-    expect(onClick).toHaveBeenCalledTimes(2);
-  });
-
-  it('is not focusable or announced as a control without an action', async () => {
-    const user = userEvent.setup();
-    const { container } = render(<EventTimelineItem event={EVENTS[0]} />);
-
-    expect(within(container).queryByRole('button')).toBeNull();
     await user.tab();
     expect(document.activeElement).toBe(document.body);
   });

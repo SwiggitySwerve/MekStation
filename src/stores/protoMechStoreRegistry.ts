@@ -7,6 +7,7 @@
 
 import { StoreApi } from 'zustand';
 
+import { DRAFT_PREFIX } from '@/services/persistence/customizerDraftKeys';
 import {
   ProtoMechStore,
   ProtoMechState,
@@ -30,7 +31,7 @@ const protoMechRegistry = createStoreRegistry<
   ProtoMechState,
   CreateProtoMechOptions
 >({
-  storageKeyPrefix: 'megamek-protomech',
+  storageKeyPrefix: DRAFT_PREFIX.protoMech,
   registryName: 'ProtoMechStoreRegistry',
   createStore: createProtoMechStore,
   createNewStore: createNewProtoMechStore,

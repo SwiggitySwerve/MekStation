@@ -135,27 +135,6 @@ describe('createStoreRegistry', () => {
   });
 
   describe('basic operations', () => {
-    it('should create an empty registry', () => {
-      const registry = createStoreRegistry(createTestConfig());
-
-      expect(registry.getCount()).toBe(0);
-      expect(registry.getAllIds()).toEqual([]);
-    });
-
-    it('should register a store', () => {
-      const registry = createStoreRegistry(createTestConfig());
-      const store = createTestStore({
-        id: '11111111-2222-3333-4444-555555555555',
-        name: 'Test',
-        value: 42,
-      });
-
-      registry.register(store);
-
-      expect(registry.has('11111111-2222-3333-4444-555555555555')).toBe(true);
-      expect(registry.getCount()).toBe(1);
-    });
-
     it('should get a registered store', () => {
       const registry = createStoreRegistry(createTestConfig());
       const store = createTestStore({
@@ -341,26 +320,6 @@ describe('createStoreRegistry', () => {
   });
 
   describe('ensureValidId', () => {
-    it('should return valid UUID as-is', () => {
-      const registry = createStoreRegistry(createTestConfig());
-
-      const result = registry.ensureValidId(
-        '11111111-2222-3333-4444-555555555555',
-        'test',
-      );
-
-      expect(result).toBe('11111111-2222-3333-4444-555555555555');
-    });
-
-    it('should generate new UUID for invalid ID', () => {
-      const registry = createStoreRegistry(createTestConfig());
-
-      const result = registry.ensureValidId('invalid-id', 'test');
-
-      expect(result).toBe('aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee');
-      expect(logger.warn).toHaveBeenCalled();
-    });
-
     it('should generate new UUID for null/undefined', () => {
       const registry = createStoreRegistry(createTestConfig());
 

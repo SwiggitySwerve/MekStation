@@ -8,10 +8,7 @@
 
 import type { ICampaignEvent } from '@/types/campaign/CampaignSync';
 
-import {
-  applyCampaignEvent,
-  replayCampaignEvents,
-} from '@/lib/campaign/sync/applyCampaignEvent';
+import { applyCampaignEvent } from '@/lib/campaign/sync/applyCampaignEvent';
 import { CampaignEventLog } from '@/lib/campaign/sync/campaignEventLog';
 import { CampaignEventSequenceCollisionError } from '@/lib/campaign/sync/ICampaignEventStore';
 import { InMemoryCampaignEventStore } from '@/lib/campaign/sync/InMemoryCampaignEventStore';
@@ -167,10 +164,5 @@ describe('CampaignEventLog — replay reconstruction', () => {
       pilotId: 'p1',
       name: 'Pilot One',
     });
-  });
-
-  it('replayCampaignEvents on an empty log yields the empty state', () => {
-    const state = replayCampaignEvents(CAMPAIGN_ID, []);
-    expect(state).toEqual(createEmptyCampaignState(CAMPAIGN_ID));
   });
 });

@@ -60,17 +60,6 @@ function renderSurface(
 // =============================================================================
 
 describe('veto confirmation', () => {
-  it('does not decide on the first press', () => {
-    // The whole point: one press opens a question, it does not reject a
-    // player's proposal.
-    const { onDecide } = renderSurface();
-
-    fireEvent.click(screen.getByTestId('veto-p1'));
-
-    expect(onDecide).not.toHaveBeenCalled();
-    expect(screen.getByTestId('veto-confirmation')).toBeInTheDocument();
-  });
-
   it('decides only after the host confirms', () => {
     const { onDecide } = renderSurface();
 

@@ -7,6 +7,7 @@
 
 import { StoreApi } from 'zustand';
 
+import { DRAFT_PREFIX } from '@/services/persistence/customizerDraftKeys';
 import {
   InfantryStore,
   InfantryState,
@@ -26,7 +27,7 @@ const infantryRegistry = createStoreRegistry<
   InfantryState,
   CreateInfantryOptions
 >({
-  storageKeyPrefix: 'megamek-infantry',
+  storageKeyPrefix: DRAFT_PREFIX.infantry,
   registryName: 'InfantryStoreRegistry',
   createStore: createInfantryStore,
   createNewStore: createNewInfantryStore,

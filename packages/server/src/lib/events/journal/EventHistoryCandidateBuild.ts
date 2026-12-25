@@ -48,7 +48,6 @@ import {
   assertSegmentAnchor,
   resolveBranchPath,
 } from '@/lib/events/journal/EventHistoryBranchResolver';
-import { itemAt } from '@/utils/indexed';
 
 import type {
   IEventHistoryCorrectionLease,
@@ -93,12 +92,6 @@ export interface ICandidateBuildRequest
   readonly baseRevision?: number;
 }
 
-/** The lease a candidate's reason names. */
-export interface ICandidateLeaseRef {
-  readonly leaseId: string;
-  readonly fencingEpoch: number;
-}
-
 /** The journal event a candidate anchors to. */
 interface IBaseEvent {
   readonly eventId: string;
@@ -127,20 +120,6 @@ function mintCandidateBranchId(): string {
  */
 function formatCandidateReason(lease: IEventHistoryCorrectionLease): string {
   return `${CANDIDATE_REASON_TAG}:${lease.leaseId}:${lease.fencingEpoch}:${lease.reason}`;
-}
-
-/**
- * Read the lease a candidate names, or null when the branch was not built
- * by a correction (a genesis root, for instance).
- */
-export function readCandidateLeaseRef(
-  branch: IEventHistoryBranch,
-): ICandidateLeaseRef | null {
-  const parts = branch.reason.split(':');
-  if (parts.length < 4 || parts[0] !== CANDIDATE_REASON_TAG) return null;
-  const fencingEpoch = Number(parts[2]);
-  if (!Number.isSafeInteger(fencingEpoch) || fencingEpoch < 1) return null;
-  return Object.freeze({ leaseId: itemAt(parts, 1), fencingEpoch });
 }
 
 /**

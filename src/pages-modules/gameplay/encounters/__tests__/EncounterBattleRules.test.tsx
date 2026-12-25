@@ -52,7 +52,7 @@ it('displays the reviewed campaign choice and replaces it on a fresh review', as
   );
   expect(result.current.review).toEqual(data);
   const { rerender } = render(<EncounterBattleRules {...result.current} />);
-  expect(screen.getByRole('list', { name: 'Changed rules' })).toHaveTextContent(
+  expect(screen.getByRole('list', { name: 'Changed Rules' })).toHaveTextContent(
     /ranged penalty per pilot wound/i,
   );
   act(() => result.current.refresh());

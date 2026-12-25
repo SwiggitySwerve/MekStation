@@ -8,7 +8,6 @@ import { randomUUID } from 'node:crypto';
 
 import type { ICampaignLaunchHead } from '@/lib/campaign/encounter/readCampaignLaunchHead';
 import type { ICampaignSessionMembership } from '@/lib/events/storeCapabilityPorts';
-import type { ICampaignWireViewer } from '@/lib/multiplayer/server/campaignWireScopeBoundary';
 import type {
   BattleRulesRequest,
   SharedRulesView,
@@ -44,7 +43,6 @@ export function ensureRuleReviews(db: Database.Database): void {
  */
 function campaignViewerAuthorityFingerprint(
   membership: ICampaignSessionMembership,
-  viewer: ICampaignWireViewer,
 ): string {
   return JSON.stringify([
     1,
@@ -53,8 +51,8 @@ function campaignViewerAuthorityFingerprint(
     membership.participantId,
     membership.seat,
     membership.boundAt,
-    viewer.participantId,
-    viewer.isGm,
+    membership.participantId,
+    membership.seat === 'gm',
   ]);
 }
 
@@ -81,10 +79,7 @@ export function campaignRuleReviews(
   let offerId: string | null = null;
   for (const member of members) {
     const { participantId } = member;
-    const seat = campaignViewerAuthorityFingerprint(member, {
-      participantId,
-      isGm: member.seat === 'gm',
-    });
+    const seat = campaignViewerAuthorityFingerprint(member);
     // A reset back to earlier values starts a new review. A save that
     // leaves the selection alone has no effect on the receipt.
     const binding = hashState([

@@ -89,19 +89,6 @@ describe('local hiring first-open compatibility', () => {
     expect(store.getState().campaign).toBe(initialized);
   });
 
-  it('leaves an exhausted old-save pool empty on first open', () => {
-    const store = useCampaignStore();
-    const empty: ICampaignWithCommand = {
-      ...createCampaign('Exhausted', 'mercenary', {
-        personnelMarketStyle: PersonnelMarketStyle.MEKHQ,
-      }),
-      personnelMarket: [],
-    };
-    store.setState({ campaign: empty });
-    render(<HiringPage />);
-    expect(store.getState().campaign).toBe(empty);
-  });
-
   it('seeds on first open after a local campaign enables its initially disabled market', () => {
     const store = useCampaignStore();
     store.getState().createCampaign('Enable later', 'mercenary');

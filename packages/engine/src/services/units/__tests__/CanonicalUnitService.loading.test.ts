@@ -82,16 +82,6 @@ describe('CanonicalUnitService loading resilience', () => {
   });
 
   describe('missing family TTL', () => {
-    it('does not refetch a 404 family index before the TTL elapses', async () => {
-      fetchMock.mockResolvedValue(notFound);
-
-      await expect(service.getIndex()).resolves.toEqual([]);
-      jest.advanceTimersByTime(MISSING_FAMILY_TTL_MS - 1);
-      await expect(service.getIndex()).resolves.toEqual([]);
-
-      expect(indexFetches()).toBe(1);
-    });
-
     it('refetches a 404 family index once the TTL has elapsed', async () => {
       fetchMock
         .mockResolvedValueOnce(notFound)

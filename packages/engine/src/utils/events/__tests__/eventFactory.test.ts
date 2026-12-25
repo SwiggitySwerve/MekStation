@@ -40,10 +40,6 @@ describe('Sequence Management', () => {
     resetSequence();
   });
 
-  it('should start at 0', () => {
-    expect(getCurrentSequence()).toBe(0);
-  });
-
   it('should increment on each call to getNextSequence', () => {
     expect(getNextSequence()).toBe(1);
     expect(getNextSequence()).toBe(2);

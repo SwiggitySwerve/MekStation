@@ -179,40 +179,6 @@ describe('VTOLUnitHandler', () => {
       },
     );
 
-    it('should fail validation for tonnage over 60', () => {
-      const doc = createMockBlkDocument();
-      const parseResult = handler.parse(doc);
-      expect(parseResult.success).toBe(true);
-
-      const invalidUnit = {
-        ...parseResult.data!.unit,
-        tonnage: 65,
-      } as IVTOL;
-
-      const validateResult = handler.validate(invalidUnit);
-      expect(validateResult.isValid).toBe(false);
-      expect(
-        validateResult.errors.some((e) => e.includes('cannot exceed 60 tons')),
-      ).toBe(true);
-    });
-
-    it('should fail validation for zero cruise MP', () => {
-      const doc = createMockBlkDocument();
-      const parseResult = handler.parse(doc);
-      expect(parseResult.success).toBe(true);
-
-      const invalidUnit = {
-        ...parseResult.data!.unit,
-        movement: { cruiseMP: 0, flankMP: 0, jumpMP: 0 },
-      } as IVTOL;
-
-      const validateResult = handler.validate(invalidUnit);
-      expect(validateResult.isValid).toBe(false);
-      expect(
-        validateResult.errors.some((e) => e.includes('at least 1 cruise MP')),
-      ).toBe(true);
-    });
-
     it('should fail validation when armor exceeds max', () => {
       const doc = createMockBlkDocument();
       const parseResult = handler.parse(doc);

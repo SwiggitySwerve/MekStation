@@ -58,6 +58,13 @@ it.each<[Partial<IReplayLogRow>, string]>([
   ],
   [
     {
+      actor: { name: 'Atlas' },
+      text: 'Ammo: AC/20, Left Torso: 3 rounds (GM)',
+    },
+    '<ammo> Atlas AC/20, Left Torso: 3 rounds (GM)',
+  ],
+  [
+    {
       icon: 'miss',
       actor: { name: 'Atlas' },
       text: 'LRM 15',

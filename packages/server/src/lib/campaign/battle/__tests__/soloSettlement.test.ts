@@ -118,7 +118,6 @@ it.each(['snapshot', 'journal'] as const)(
       body.salvageReports![id].candidates.find((c) => c.source === 'unit')
         ?.originalValue,
     ).toBe(1_512_400);
-    expect(body).not.toHaveProperty('salvageNewPrices');
     const named = (candidates: readonly ISalvageCandidate[]) =>
       candidates.map((c) =>
         c.source === 'unit' ? { ...c, designation: 'Locust LCT-1V' } : c,

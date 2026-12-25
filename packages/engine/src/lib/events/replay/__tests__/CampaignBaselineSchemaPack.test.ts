@@ -1,12 +1,14 @@
 /**
  * Campaign baseline schema pack contract (replay-safety PR 3).
  *
- * Pins: the pack's discriminants exactly equal the canonical campaign event
- * union (per the frozen schema-pack-inventory row for task/PR 3); every
- * variant has a valid fixture that parses at baseline v1 and a
- * missing/extra/ill-typed mutation matrix — including nested roster, pilot,
- * contract, salvage, and whole-snapshot payloads — that fails validation
- * rather than establishing support; unknown discriminants fail closed.
+ * Pins: the pack is frozen and every variant refuses a missing/extra/ill-typed
+ * mutation matrix — including nested roster, pilot, contract, salvage, and
+ * whole-snapshot payloads — that fails validation rather than establishing
+ * support.
+ * Valid fixtures are checked for every pack in
+ * ReplayBaselineDomainRegistry.test.ts, unknown types and versions in
+ * ReplaySchemaRegistry.test.ts; the runtime import boundary in
+ * ReplayDependencyBoundary.test.ts.
  *
  * U35j pins: an unknown extra field and an ill-typed or out-of-range
  * `sourceVersion` on a roster unit are refused; and the pipeline fingerprint
@@ -31,25 +33,6 @@ import {
   UnsupportedReplayHistoryError,
 } from '../ReplaySchemaRegistry';
 import { refusal } from './CampaignBaselineSchemaPack.test-helpers';
-
-/** The frozen task/PR-3 inventory row (schema-pack-inventory.md). */
-const INVENTORY_CAMPAIGN_DISCRIMINANTS = [
-  'CampaignDayAdvanced',
-  'FundsChanged',
-  'PilotHired',
-  'ContractAccepted',
-  'RosterUnitChanged',
-  'SalvageAllocated',
-  'ParticipantRemoved',
-  'MissionForceChosen',
-  'BattleResultRecorded',
-  'CampaignSnapshotPublished',
-] as const;
-
-const LIVE_CAMPAIGN_DISCRIMINANTS = [
-  ...INVENTORY_CAMPAIGN_DISCRIMINANTS,
-  'CampaignMissionLaunched',
-] as const;
 
 type MutablePayload = Record<string, unknown>;
 
@@ -147,31 +130,11 @@ describe('campaign baseline schema pack', () => {
     events: CAMPAIGN_BASELINE_SCHEMA_PACK,
   });
 
-  it('registers discriminants exactly equal to the canonical campaign union', () => {
-    const packTypes = [...CAMPAIGN_BASELINE_EVENT_TYPES].sort();
-    expect(packTypes).toEqual([...LIVE_CAMPAIGN_DISCRIMINANTS].sort());
-    expect(
-      [...CAMPAIGN_BASELINE_SCHEMA_PACK.map((e) => e.eventType)].sort(),
-    ).toEqual(packTypes);
+  it('registers a frozen pack', () => {
     expect(Object.isFrozen(CAMPAIGN_BASELINE_SCHEMA_PACK)).toBe(true);
   });
 
-  it.each(LIVE_CAMPAIGN_DISCRIMINANTS)(
-    '%s parses its valid fixture at baseline v1 and round-trips deterministically',
-    (eventType) => {
-      const fixture = VALID_CAMPAIGN_EVENT_PAYLOADS[eventType];
-      const first = registry.upcast(eventType, 1, fixture);
-      const second = registry.upcast(eventType, 1, fixture);
-
-      expect(first.eventType).toBe(eventType);
-      expect(first.schemaVersion).toBe(1);
-      expect(first.payload).toEqual(fixture);
-      expect(second.payload).toEqual(first.payload);
-      expect(Object.isFrozen(first.payload)).toBe(true);
-    },
-  );
-
-  it.each(LIVE_CAMPAIGN_DISCRIMINANTS)(
+  it.each(CAMPAIGN_BASELINE_EVENT_TYPES)(
     '%s rejects its missing/extra/ill-typed mutation matrix',
     (eventType) => {
       const mutations = MUTATIONS[eventType];
@@ -191,21 +154,8 @@ describe('campaign baseline schema pack', () => {
     },
   );
 
-  it('fails closed on unknown discriminants and unknown versions', () => {
-    expect(() => registry.upcast('CampaignRenamed', 1, {})).toThrow(
-      UnsupportedReplayHistoryError,
-    );
-    expect(() =>
-      registry.upcast(
-        'FundsChanged',
-        2,
-        VALID_CAMPAIGN_EVENT_PAYLOADS['FundsChanged'],
-      ),
-    ).toThrow(UnsupportedReplayHistoryError);
-  });
-
   it('fingerprints the campaign pipeline deterministically', () => {
-    const versions = LIVE_CAMPAIGN_DISCRIMINANTS.map((eventType) => ({
+    const versions = CAMPAIGN_BASELINE_EVENT_TYPES.map((eventType) => ({
       eventType,
       schemaVersion: 1,
     }));

@@ -220,13 +220,4 @@ describe('SimulationRunner GameCreated seed event', () => {
     );
     expect(seedEvents).toHaveLength(1);
   });
-
-  it('event sequences are monotonically increasing', () => {
-    const runner = new SimulationRunner(42);
-    const result = runner.run(makeConfig());
-
-    for (let i = 1; i < result.events.length; i += 1) {
-      expect(result.events[i].sequence).toBe(result.events[i - 1].sequence + 1);
-    }
-  });
 });

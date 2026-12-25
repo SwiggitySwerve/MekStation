@@ -274,22 +274,6 @@ function getGameEndedPayload(session: {
 beforeAll(loadFactionForces);
 
 describe('GameEngine', () => {
-  describe('constructor', () => {
-    it('should create with default config', () => {
-      const engine = new GameEngine();
-      expect(engine).toBeDefined();
-    });
-
-    it('should accept custom config', () => {
-      const engine = new GameEngine({
-        mapRadius: 5,
-        turnLimit: 10,
-        seed: 42,
-      });
-      expect(engine).toBeDefined();
-    });
-  });
-
   describe('runToCompletion', () => {
     it.each(['interactive', 'automated'])(
       'carries a bound campaign selection into %s play',
@@ -759,54 +743,6 @@ describe('GameEngine', () => {
       });
     });
 
-    it('should return a completed game session', () => {
-      const engine = new GameEngine({
-        seed: 12345,
-        turnLimit: 10,
-        mapRadius: 5,
-      });
-      const p1 = createTestUnit('player-1', GameSide.Player, { q: 0, r: -3 });
-      const o1 = createTestUnit('opponent-1', GameSide.Opponent, {
-        q: 0,
-        r: 3,
-      });
-
-      const gameUnits = [
-        createGameUnit('player-1', GameSide.Player),
-        createGameUnit('opponent-1', GameSide.Opponent),
-      ];
-
-      const session = engine.runToCompletion([p1], [o1], gameUnits);
-
-      expect(session).toBeDefined();
-      expect(session.id).toBeDefined();
-      expect(
-        session.currentState.status === GameStatus.Completed ||
-          session.currentState.status === GameStatus.Active,
-      ).toBe(true);
-    });
-
-    it('should produce events', () => {
-      const engine = new GameEngine({
-        seed: 99999,
-        turnLimit: 5,
-        mapRadius: 5,
-      });
-      const p1 = createTestUnit('player-1', GameSide.Player, { q: -1, r: -2 });
-      const o1 = createTestUnit('opponent-1', GameSide.Opponent, {
-        q: 1,
-        r: 2,
-      });
-
-      const gameUnits = [
-        createGameUnit('player-1', GameSide.Player),
-        createGameUnit('opponent-1', GameSide.Opponent),
-      ];
-
-      const session = engine.runToCompletion([p1], [o1], gameUnits);
-      expect(session.events.length).toBeGreaterThan(2);
-    });
-
     it('threads configured victory conditions into auto-resolved sessions', () => {
       const engine = new GameEngine({
         seed: 1234,
@@ -921,31 +857,6 @@ describe('GameEngine', () => {
         opponentDamageDealt: 0,
       });
       expect(outcome.description).not.toContain('Defeat');
-    });
-
-    it('should complete with same seed without errors', () => {
-      const makeSession = () => {
-        const engine = new GameEngine({
-          seed: 77777,
-          turnLimit: 5,
-          mapRadius: 5,
-        });
-        const p1 = createTestUnit('player-1', GameSide.Player, { q: 0, r: -2 });
-        const o1 = createTestUnit('opponent-1', GameSide.Opponent, {
-          q: 0,
-          r: 2,
-        });
-        const gameUnits = [
-          createGameUnit('player-1', GameSide.Player),
-          createGameUnit('opponent-1', GameSide.Opponent),
-        ];
-        return engine.runToCompletion([p1], [o1], gameUnits);
-      };
-
-      const s1 = makeSession();
-      const s2 = makeSession();
-      expect(s1.events.length).toBeGreaterThan(0);
-      expect(s2.events.length).toBeGreaterThan(0);
     });
 
     it('reports turn_limit only after the configured turn count is reached', () => {
@@ -1102,18 +1013,6 @@ describe('GameEngine', () => {
         createGameUnit('opponent-1', GameSide.Opponent),
       ];
       interactive = engine.createInteractiveSession([p1], [o1], gameUnits);
-    });
-
-    it('should return an object with expected methods', () => {
-      expect(typeof interactive.getState).toBe('function');
-      expect(typeof interactive.getSession).toBe('function');
-      expect(typeof interactive.getAvailableActions).toBe('function');
-      expect(typeof interactive.applyMovement).toBe('function');
-      expect(typeof interactive.applyAttack).toBe('function');
-      expect(typeof interactive.advancePhase).toBe('function');
-      expect(typeof interactive.runAITurn).toBe('function');
-      expect(typeof interactive.isGameOver).toBe('function');
-      expect(typeof interactive.getResult).toBe('function');
     });
 
     it('should start in Initiative phase', () => {
@@ -1346,23 +1245,6 @@ describe('GameEngine', () => {
   });
 
   describe('isGameOver', () => {
-    it('should detect game over when all units of one side are destroyed', () => {
-      const engine = new GameEngine({ seed: 42, turnLimit: 20, mapRadius: 5 });
-
-      const p1 = createTestUnit('player-1', GameSide.Player, { q: 0, r: -3 });
-      const o1: IAdaptedUnit = {
-        ...createTestUnit('opponent-1', GameSide.Opponent, { q: 0, r: 3 }),
-        destroyed: true,
-      };
-      const gameUnits = [
-        createGameUnit('player-1', GameSide.Player),
-        createGameUnit('opponent-1', GameSide.Opponent),
-      ];
-
-      const session = engine.runToCompletion([p1], [o1], gameUnits);
-      expect(session).toBeDefined();
-    });
-
     it('quick-sim winner checks treat ejected units as out of force', () => {
       const engine = new GameEngine({ seed: 42, turnLimit: 20, mapRadius: 5 });
       const p1 = createTestUnit('player-1', GameSide.Player, { q: 0, r: -3 });

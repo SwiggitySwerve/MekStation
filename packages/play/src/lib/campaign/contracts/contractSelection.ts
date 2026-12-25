@@ -101,16 +101,6 @@ export function generateRandomSalvagePercent(
 }
 
 /**
- * Select a random contract type.
- *
- * @param random - Random function (default: Math.random)
- * @returns Random contract type string
- */
-export function randomContractType(random: RandomFn = defaultRandom): string {
-  return pickRandom(CONTRACT_TYPES, random);
-}
-
-/**
  * Select a random target faction different from the employer.
  *
  * The employer is filtered out first so a faction is never contracted to

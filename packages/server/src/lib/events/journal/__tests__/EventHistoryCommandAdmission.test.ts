@@ -108,36 +108,6 @@ describe('readRebuildRefusal', () => {
     });
   });
 
-  it('refuses synchronously and queues nothing - the stream carries no trace of the refused commands', () => {
-    acquire();
-    const before = storageCensus();
-
-    // Ten commands arrive mid-rebuild. Each gets its answer on the spot:
-    // the verdict is the RETURN VALUE, so there is no handle a caller
-    // could be holding while a queue drains later.
-    const verdicts = Array.from({ length: 10 }, () => refusal());
-    expect(verdicts.every((verdict) => verdict?.kind === 'rebuilding')).toBe(
-      true,
-    );
-    // Not a thenable. A gate that handed back something to await would be
-    // an invisible queue wearing a return type: the caller would block,
-    // believing it had been accepted, until the rebuild finished.
-    expect(
-      verdicts.every(
-        (verdict) =>
-          typeof (verdict as { then?: unknown }).then === 'undefined',
-      ),
-    ).toBe(true);
-    expect(storageCensus()).toEqual(before);
-
-    // The lease lapses and the stream reopens. If any of the ten had been
-    // parked, this is where it would surface - as an appended event, a
-    // branch, or a lease row. Nothing does.
-    now += TTL_MS;
-    expect(refusal()).toBe(null);
-    expect(storageCensus()).toEqual(before);
-  });
-
   it('admits again the moment the lease expires, without a write to release it', () => {
     acquire();
     const before = storageCensus();

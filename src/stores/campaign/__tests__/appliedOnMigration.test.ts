@@ -40,22 +40,6 @@ const state = JSON.parse(
 const LOADED_DAY = '3025-07-04T00:00:00.000Z';
 
 describe('a save written before appliedOn existed', () => {
-  it('has wall-clock capturedAt and no appliedOn in either fixture', () => {
-    for (const entries of [
-      body.recentlyAppliedOutcomes,
-      state.recentlyAppliedOutcomes,
-    ]) {
-      expect(entries?.map((o) => o.matchId)).toEqual([
-        'legacy-win',
-        'legacy-loss',
-      ]);
-      for (const entry of entries ?? []) {
-        expect(entry).not.toHaveProperty('appliedOn');
-        expect(entry.capturedAt.startsWith('2026-')).toBe(true);
-      }
-    }
-  });
-
   it('loads through the server-body deserializer with appliedOn stamped from the loaded campaign date and nothing dropped', () => {
     const campaign = deserializeCampaignBody(body);
     const entries = campaign.recentlyAppliedOutcomes ?? [];

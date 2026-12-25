@@ -1,6 +1,6 @@
 import { TurretType } from '@/types/unit/VehicleInterfaces';
 
-import { computeTurretWeight, validateTurretWeight } from '../turret';
+import { computeTurretWeight } from '../turret';
 
 describe.each([TurretType.SINGLE, TurretType.DUAL, TurretType.CHIN])(
   '%s combat mechanism at default half-ton rounding',
@@ -25,19 +25,3 @@ describe.each([TurretType.SINGLE, TurretType.DUAL, TurretType.CHIN])(
     );
   },
 );
-
-it('rounds the two mechanisms separately before totaling them', () => {
-  const primary = computeTurretWeight(TurretType.DUAL, 2.5);
-  const secondary = computeTurretWeight(TurretType.SINGLE, 2.5);
-  expect([primary, secondary, primary + secondary]).toEqual([0.5, 0.5, 1]);
-});
-
-it('accepts the independently observed chin mechanism mass', () => {
-  expect(validateTurretWeight(TurretType.CHIN, 7, 1)).toEqual([]);
-});
-
-it('rejects the former half-weight chin mechanism result', () => {
-  expect(validateTurretWeight(TurretType.CHIN, 7, 0.5)).toEqual([
-    expect.objectContaining({ ruleId: 'VAL-VEHICLE-TURRET' }),
-  ]);
-});

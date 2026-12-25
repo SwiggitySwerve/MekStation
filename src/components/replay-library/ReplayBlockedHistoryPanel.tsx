@@ -88,13 +88,13 @@ export function ReplayBlockedHistoryPanel({
           <dd className="font-mono">
             {blocked.formatId}@{blocked.formatVersion}
           </dd>
-          <dt className="text-text-theme-muted">Source digest</dt>
+          <dt className="text-text-theme-muted">Source Digest</dt>
           <dd className="font-mono break-all">{blocked.sourceDigest}</dd>
         </dl>
 
         <div className="rounded-lg border border-red-700 bg-red-950/40 px-3 py-2">
           <p className="mb-1 text-sm font-medium text-red-300">
-            Blocked events
+            Blocked Events
           </p>
           <ul
             data-testid="replay-blocked-reasons"
@@ -116,7 +116,7 @@ export function ReplayBlockedHistoryPanel({
 
         <div className="text-text-theme-secondary text-sm">
           <p className="text-text-theme-primary mb-1 font-medium">
-            What you can do
+            What You Can Do
           </p>
           <ul className="list-inside list-disc space-y-0.5">
             <li>
@@ -141,7 +141,7 @@ export function ReplayBlockedHistoryPanel({
               onClick={onBack}
               data-testid="blocked-back-to-library"
             >
-              Back to library
+              Back to Library
             </Button>
           </div>
         )}

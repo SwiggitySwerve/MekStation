@@ -235,7 +235,7 @@ function ReplayLibraryPage(): React.ReactElement {
   if (error) {
     return (
       <PageError
-        title="Replay library unavailable"
+        title="Replay Library Unavailable"
         message={error}
         backLink="/"
         backLabel="Home"
@@ -355,7 +355,7 @@ function ReplayLibraryListView({
       <div data-testid="source-filter">
         <Tabs
           idBase="replay-library"
-          label="Kind of battle"
+          label="Kind of Battle"
           tabs={sourceTabs(entries)}
           active={filter}
           onChange={onFilterChange}

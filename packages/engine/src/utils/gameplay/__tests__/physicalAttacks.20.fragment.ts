@@ -301,18 +301,5 @@ describe('physicalAttacks', () => {
       );
       expect(result.finalToHit).toBe(10); // 5 + 2 + 2 + 1
     });
-
-    it('should return not-allowed when shoulder destroyed', () => {
-      const result = calculatePunchToHit(
-        makeInput({
-          componentDamage: {
-            ...DEFAULT_COMPONENT_DAMAGE,
-            actuators: { [ActuatorType.SHOULDER]: true },
-          },
-        }),
-      );
-      expect(result.allowed).toBe(false);
-      expect(result.finalToHit).toBe(Infinity);
-    });
   });
 });

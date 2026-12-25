@@ -64,20 +64,6 @@ export type IViewerLineageTransition =
   | IGmLineageTransition
   | IPlayerLineageTransition;
 
-/**
- * Narrow a lineage transition to the GM member.
- *
- * The player alias is structurally the base, so TypeScript collapses the
- * union and `reason` is not a property of the shared type. This guard
- * restores the GM member without putting `reason` on the base (that
- * would leak the key into the player shape).
- */
-export function isGmLineageTransition(
-  transition: IViewerLineageTransition,
-): transition is IGmLineageTransition {
-  return 'reason' in transition;
-}
-
 export interface IViewerHistoryLineage {
   readonly effectiveHead:
     | IViewerLineageEffectiveHead

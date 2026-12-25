@@ -40,7 +40,11 @@ import {
   EVENT_HISTORY_GENESIS_DIGEST,
   EventHistoryBranchError,
   PRODUCTION_BRANCH_CREATION_SEAM,
+  assertBranchCreationPermitted,
+  assertBranchFound,
+  assertEffectiveHeadFound,
   assertLegalBranchStatusTransition,
+  assertResolvableParent,
   assertValidBranchRecord,
 } from '@/lib/events/journal/EventHistoryBranchContract';
 import {
@@ -161,12 +165,7 @@ export class SQLiteEventHistoryBranchStore {
     branchId: string,
   ): IEventHistoryBranch {
     const branch = this.readBranch(stream, branchId);
-    if (branch === null) {
-      throw new EventHistoryBranchError(
-        'unknown-branch',
-        `Branch '${branchId}' does not exist in stream ${stream.streamType}/${stream.streamId}`,
-      );
-    }
+    assertBranchFound(branch, stream, branchId);
     return branch;
   }
 
@@ -235,12 +234,7 @@ export class SQLiteEventHistoryBranchStore {
     stream: IEventHistoryStreamRef,
   ): IEventHistoryEffectiveHead {
     const head = this.readEffectiveHead(stream);
-    if (head === null) {
-      throw new EventHistoryBranchError(
-        'no-effective-branch',
-        `Stream ${stream.streamType}/${stream.streamId} has no effective branch`,
-      );
-    }
+    assertEffectiveHeadFound(head, stream);
     return head;
   }
 
@@ -262,14 +256,9 @@ export class SQLiteEventHistoryBranchStore {
    * one in production.
    */
   public createBranch(branch: IEventHistoryBranch): void {
-    if (!this.seam.allowsBranchCreation) {
-      throw new EventHistoryBranchError(
-        'branch-creation-disabled',
-        'Branch creation is disabled; production streams stay genesis-only',
-      );
-    }
+    assertBranchCreationPermitted(this.seam);
     assertValidBranchRecord(branch);
-    this.assertResolvableParent(branch);
+    assertResolvableParent(branch, (stream, id) => this.readBranch(stream, id));
     if (branch.status === 'effective') this.assertNoEffectiveBranch(branch);
     try {
       this.db
@@ -344,23 +333,6 @@ export class SQLiteEventHistoryBranchStore {
       );
     }
     return branch;
-  }
-
-  /**
-   * A child's parent must already exist in the SAME stream at exactly one
-   * less depth. That is what makes the ancestry acyclic: depth strictly
-   * increases along parentage, and lineage columns are immutable, so no
-   * later write can bend an edge backwards.
-   */
-  private assertResolvableParent(branch: IEventHistoryBranch): void {
-    if (branch.parentBranchId === null) return;
-    const parent = this.readBranch(branch, branch.parentBranchId);
-    if (parent === null || parent.ancestorDepth !== branch.ancestorDepth - 1) {
-      throw new EventHistoryBranchError(
-        'invalid-ancestry',
-        `Branch '${branch.branchId}' names a parent '${branch.parentBranchId}' that does not resolve in this stream one depth above it`,
-      );
-    }
   }
 
   /**

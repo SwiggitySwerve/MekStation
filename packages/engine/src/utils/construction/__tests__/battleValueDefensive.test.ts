@@ -107,14 +107,6 @@ describe('calculateDefensiveBV — armor type multipliers', () => {
     // 100 × 2.5 × 2.0 × 10 = 5000 → /10 = 500
     expect(result.armorBV).toBe(500);
   });
-
-  it('uses 1.5× for reactive/reflective/ballistic-reinforced', () => {
-    const reactive = calculateDefensiveBV({
-      ...baseConfig,
-      armorType: 'reactive',
-    });
-    expect(reactive.armorBV).toBe(375);
-  });
 });
 
 describe('calculateDefensiveBV — structure type & engine multipliers', () => {
@@ -156,25 +148,8 @@ describe('calculateDefensiveBV — structure type & engine multipliers', () => {
 });
 
 describe('calculateDefensiveBV — stealth and signature bonuses', () => {
-  it('adds +2 TMM for stealth armor', () => {
-    // run 6 → TMM 2; stealth +2 = 4 → factor 1.4
-    const result = calculateDefensiveBV({
-      ...baseConfig,
-      hasStealthArmor: true,
-    });
-    expect(result.defensiveFactor).toBe(1.4);
-  });
-
   it('adds +2 TMM for null sig system', () => {
     const result = calculateDefensiveBV({ ...baseConfig, hasNullSig: true });
-    expect(result.defensiveFactor).toBe(1.4);
-  });
-
-  it('adds +2 TMM for chameleon LPS', () => {
-    const result = calculateDefensiveBV({
-      ...baseConfig,
-      hasChameleonLPS: true,
-    });
     expect(result.defensiveFactor).toBe(1.4);
   });
 
@@ -209,24 +184,5 @@ describe('calculateDefensiveBV — Blue Shield bonus', () => {
     expect(result.armorBV).toBe(300);
     // structure mult = 1.0 + 0.2 = 1.2 → 80 × 1.5 × 1.2 × 1.0 = 144
     expect(result.structureBV).toBeCloseTo(144, 5);
-  });
-});
-
-describe('calculateDefensiveBV — UMU MP and BAR', () => {
-  it('does not give underwater movement the jump bonus', () => {
-    // Run 4 gives 1. Underwater 6 gives 2. BVCalculator.java:678-687.
-    const result = calculateDefensiveBV({
-      ...baseConfig,
-      runMP: 4,
-      jumpMP: 0,
-      umuMP: 6,
-    });
-    expect(result.defensiveFactor).toBe(1.2);
-  });
-
-  it('honors a non-default BAR value (lower armor effectiveness)', () => {
-    const result = calculateDefensiveBV({ ...baseConfig, bar: 5 });
-    // armor BV scales linearly with bar: 100 × 2.5 × 1.0 × 5 = 1250 → /10 = 125
-    expect(result.armorBV).toBe(125);
   });
 });

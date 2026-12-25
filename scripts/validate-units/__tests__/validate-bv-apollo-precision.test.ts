@@ -2,8 +2,6 @@ import type { UnitData } from '../../../packages/engine/src/utils/construction/v
 
 import { mechBVTerms } from '../../../packages/engine/src/utils/construction/mechBV/bvTrace';
 import { calculateUnitBV } from '../../../packages/engine/src/utils/construction/mechBV/calculator';
-import { buildMechBVWeapons } from '../../../packages/engine/src/utils/construction/mechBV/weaponInputs';
-import { scanCrits } from '../../../packages/engine/src/utils/construction/validate-bv-crit-scan';
 
 const unit: UnitData = {
   id: 'apollo-precision',
@@ -56,17 +54,6 @@ it('does not round separate linked mounts before adding them', () => {
     },
   }).breakdown;
   expect(b?.weaponBV).toBeCloseTo(193.2, 10);
-});
-
-it('captures raw cap inputs before Apollo changes the weapon-stage BV', () => {
-  const source = {
-    ...unit,
-    equipment: [{ id: 'mrm-20', location: 'RIGHT_TORSO' }],
-    criticalSlots: { RIGHT_TORSO: ['ISMRM20', 'ISApollo'] },
-  };
-  const built = buildMechBVWeapons(source, scanCrits(source), []);
-  expect(built.ammoCapWeapons).toEqual([{ id: 'mrm-20', bv: 112 }]);
-  expect(built.weapons[0].bv).toBeCloseTo(128.8, 10);
 });
 
 // BVCalculator.java:1189-1242 uses listed BV for caps; :845-847 and

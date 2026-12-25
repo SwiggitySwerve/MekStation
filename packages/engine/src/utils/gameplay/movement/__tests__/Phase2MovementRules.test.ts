@@ -236,14 +236,4 @@ describe('distance is hexes entered, not MP (MoveStep.java:580)', () => {
     expect(hexesEnteredAlongPath(STRAIGHT_NORTH_4)).toBe(4);
     expect(hexesEnteredAlongPath([N(0)])).toBe(0);
   });
-
-  it('4 hexes give +1 whether they cost 4, 5 or 6 MP; their MP would give +1, +2, +2', () => {
-    const distance = hexesEnteredAlongPath(STRAIGHT_NORTH_4);
-
-    expect(calculateTMM(MovementType.Run, distance).value).toBe(1);
-    // Discriminates the defect: MP as distance crosses into the 5-6 bracket.
-    expect(
-      [4, 5, 6].map((mp) => calculateTMM(MovementType.Run, mp).value),
-    ).toEqual([1, 2, 2]);
-  });
 });

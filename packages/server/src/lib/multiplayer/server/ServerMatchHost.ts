@@ -1732,7 +1732,15 @@ export class ServerMatchHost {
 
   private async bindCampaignPause(sessionId: string): Promise<void> {
     if (this.campaignPause || this.closed) return;
-    const entry = await getCampaignHostRegistry().getOrCreate(sessionId);
+    let entry;
+    try {
+      entry = await getCampaignHostRegistry().getOrCreate(sessionId);
+    } catch (error) {
+      // One failed read must not halt the battle: the next opponent turn
+      // binds again, because `campaignPause` is still unset.
+      logger.warn('[ServerMatchHost] campaign session not read', error);
+      return;
+    }
     if (!entry || this.closed) return;
     this.campaignPause = entry.syncSession;
     this.releaseCampaignPause = entry.syncSession.onPauseChanged(() => {

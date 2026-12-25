@@ -16,7 +16,8 @@ import { CombatEndReason } from '@/types/combat/CombatOutcome';
 
 import { newContractRules } from '../../contracts/contractCompletion';
 import { contractProcessor } from '../../processors/contractProcessor';
-import { splitByContract, splitForCash } from '../salvageEngine';
+import { splitByContract } from '../salvageEngine';
+import { splitForCash } from '../salvageEngine.allocation';
 import { declineIsFinal, salvageOverage } from '../salvageRepayment';
 
 const wreck = (unitId: string, recoveredValue: number): ISalvageCandidate => ({

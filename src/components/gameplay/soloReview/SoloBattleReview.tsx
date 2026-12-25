@@ -54,7 +54,7 @@ const OUTCOME_TONE = {
   draw: 'text-text-theme-secondary',
 } as const;
 
-const BATTLE_RULES_TITLE = 'Rules used in this battle';
+const BATTLE_RULES_TITLE = 'Rules Used in This Battle';
 
 /**
  * The battle can end while the page is scrolled down to the orders, so the
@@ -132,7 +132,7 @@ export function SoloBattleReview({
           tabIndex={-1}
           className="text-text-theme-primary focus-visible:ring-text-theme-primary rounded text-xl font-bold focus-visible:ring-2 focus-visible:outline-none"
         >
-          {complete ? 'Battle complete' : 'Battle not finished'}
+          {complete ? 'Battle Complete' : 'Battle Not Finished'}
         </h1>
         <p
           className={`mt-1 text-3xl font-black ${OUTCOME_TONE[outcome]}`}
@@ -156,7 +156,7 @@ export function SoloBattleReview({
           </div>
           <div>
             <dt className="text-text-theme-secondary text-xs">
-              {complete ? 'Ended on turn' : 'Current turn'}
+              {complete ? 'Ended on Turn' : 'Current Turn'}
             </dt>
             <dd
               className="text-text-theme-primary text-sm font-medium"
@@ -190,7 +190,7 @@ export function SoloBattleReview({
 
       <div
         role="group"
-        aria-label="Battle result actions"
+        aria-label="Battle Result Actions"
         className="flex flex-wrap items-center gap-3"
       >
         {canApply && (

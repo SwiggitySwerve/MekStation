@@ -230,19 +230,6 @@ describe('planMovementEnhancementChecks', () => {
         }),
       ).toEqual([]);
     });
-
-    it('a destroyed Supercharger is no longer planned', () => {
-      // After a Supercharger failure it is set Off, so only MASC is armed.
-      expect(
-        kinds(
-          plan({
-            mpUsed: 9,
-            masc: { armed: true },
-            supercharger: { armed: false, level: 4 },
-          }),
-        ),
-      ).toEqual(['MASC']);
-    });
   });
 
   describe('target numbers', () => {

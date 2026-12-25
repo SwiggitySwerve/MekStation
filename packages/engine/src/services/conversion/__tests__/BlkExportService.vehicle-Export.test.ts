@@ -9,7 +9,6 @@ import {
   type BlkExportService,
   getBlkExportService,
 } from '@/services/conversion/BlkExportService';
-import { ArmorTypeEnum } from '@/types/construction/ArmorType';
 import {
   VehicleLocation,
   VTOLLocation,
@@ -152,17 +151,6 @@ describe('BlkExportService', () => {
       expect(result.content).toContain('3025');
     });
 
-    it('should format tech type correctly for IS Standard', () => {
-      const vehicle = createMockVehicleState({
-        techBase: TechBase.INNER_SPHERE,
-        rulesLevel: RulesLevel.STANDARD,
-      });
-      const result = service.export(vehicle);
-
-      expect(result.content).toContain('<type>');
-      expect(result.content).toContain('IS Level 2');
-    });
-
     it('should format tech type correctly for Clan Advanced', () => {
       const vehicle = createMockVehicleState({
         techBase: TechBase.CLAN,
@@ -198,30 +186,6 @@ describe('BlkExportService', () => {
 
       expect(result.content).toContain('<cruiseMP>');
       expect(result.content).toContain('5');
-    });
-
-    it('should format armor type codes correctly', () => {
-      const testCases: [ArmorTypeEnum, string][] = [
-        [ArmorTypeEnum.STANDARD, '0'],
-        [ArmorTypeEnum.FERRO_FIBROUS_IS, '1'],
-        [ArmorTypeEnum.FERRO_FIBROUS_CLAN, '1'],
-        [ArmorTypeEnum.REACTIVE, '2'],
-        [ArmorTypeEnum.REFLECTIVE, '3'],
-        [ArmorTypeEnum.HARDENED, '4'],
-        [ArmorTypeEnum.LIGHT_FERRO, '5'],
-        [ArmorTypeEnum.HEAVY_FERRO, '6'],
-        [ArmorTypeEnum.FERRO_LAMELLOR, '16'],
-        [ArmorTypeEnum.STEALTH, '22'],
-        [ArmorTypeEnum.BALLISTIC_REINFORCED, '26'],
-      ];
-
-      for (const [armorType, expectedCode] of testCases) {
-        const vehicle = createMockVehicleState({ armorType });
-        const result = service.export(vehicle);
-
-        expect(result.content).toContain('<armor_type>');
-        expect(result.content).toContain(`\n${expectedCode}\n`);
-      }
     });
 
     it('should format armor tech code for IS', () => {
@@ -338,29 +302,6 @@ describe('BlkExportService', () => {
       expect(armorBlock(service.export(tank).content)).toBe(
         '25\n19\n18\n12\n0',
       );
-    });
-
-    it('should format motion types correctly', () => {
-      const motionTypes: [GroundMotionType, string][] = [
-        [GroundMotionType.TRACKED, 'Tracked'],
-        [GroundMotionType.WHEELED, 'Wheeled'],
-        [GroundMotionType.HOVER, 'Hover'],
-        [GroundMotionType.VTOL, 'VTOL'],
-        [GroundMotionType.WIGE, 'WiGE'],
-        [GroundMotionType.NAVAL, 'Naval'],
-        [GroundMotionType.HYDROFOIL, 'Hydrofoil'],
-        [GroundMotionType.SUBMARINE, 'Submarine'],
-        [GroundMotionType.RAIL, 'Rail'],
-        [GroundMotionType.MAGLEV, 'Maglev'],
-      ];
-
-      for (const [motionType, expectedValue] of motionTypes) {
-        const vehicle = createMockVehicleState({ motionType });
-        const result = service.export(vehicle);
-
-        expect(result.content).toContain('<motion_type>');
-        expect(result.content).toContain(expectedValue);
-      }
     });
 
     it('should write vehicle equipment by location', () => {

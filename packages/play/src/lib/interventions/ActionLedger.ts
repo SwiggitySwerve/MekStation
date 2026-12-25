@@ -150,11 +150,13 @@ export class ActionLedger {
   }
 }
 
-function freezeRefs(refs: readonly string[]): readonly string[] {
+/** A frozen copy of a ledger record's ref list. */
+export function freezeRefs(refs: readonly string[]): readonly string[] {
   return Object.freeze([...refs]);
 }
 
-function freezeOptionalRefs(
+/** freezeRefs, keeping an absent list absent. */
+export function freezeOptionalRefs(
   refs?: readonly string[],
 ): readonly string[] | undefined {
   return refs ? freezeRefs(refs) : undefined;

@@ -313,6 +313,7 @@ describe('getHeatMovementPenalty', () => {
     expect(getHeatMovementPenalty(15)).toBe(3);
     expect(getHeatMovementPenalty(20)).toBe(4);
     expect(getHeatMovementPenalty(25)).toBe(5);
+    expect(getHeatMovementPenalty(30)).toBe(6);
   });
 });
 
@@ -359,6 +360,7 @@ describe('getPilotHeatDamage', () => {
   it('should return 1 at heat 15-24 with damaged life support', () => {
     expect(getPilotHeatDamage(15, 1)).toBe(1);
     expect(getPilotHeatDamage(24, 1)).toBe(1);
+    expect(getPilotHeatDamage(24, 2)).toBe(1);
   });
 
   it('should return 2 at heat 25+ with damaged life support', () => {
