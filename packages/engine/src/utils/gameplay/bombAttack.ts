@@ -37,6 +37,7 @@ import {
 } from './aerospace/bombs';
 import { dropInferno } from './aerospace/infernoBomb';
 import { airborneTerrainFeaturesFromSession } from './combatAirborneTerrain';
+import { skillsInBattle } from './crewSeats';
 import { isMarkedFor } from './designatorMarkers';
 import { d6RollerFromDice, type DiceRoller } from './diceTypes';
 import { struckInGroupsEvents } from './fallOnUnit';
@@ -182,9 +183,7 @@ export function planBombing(
 ): BombingPlan {
   const refused = (reason: string): BombingPlan => ({ ok: false, reason });
   const attacker = session.currentState.units[attackerId];
-  const gunnery =
-    session.units?.find(({ id }) => id === attackerId)?.gunnery ??
-    attacker?.gunnery;
+  const { gunnery } = skillsInBattle(session, attackerId);
   const idle = cannotFireReason(session, attackerId);
   if (idle || !attacker || gunnery === undefined)
     return refused(idle ?? 'This unit cannot fire');

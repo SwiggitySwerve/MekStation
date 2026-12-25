@@ -174,6 +174,7 @@ const COMBAT_MISSION_PAYLOAD_SCHEMAS = {
         'battlefield_wreckage',
         'damageable_cover_hit',
         'weapons_fire',
+        'ice_broken',
         'fire',
         'smoke',
         'melted',

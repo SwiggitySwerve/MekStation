@@ -7,6 +7,16 @@ import { describe, expect, it } from '@jest/globals';
 import { readdirSync } from 'node:fs';
 import path from 'node:path';
 
+import { TechBase } from '@/types/enums/TechBase';
+import { InfantryMotive } from '@/types/unit/InfantryInterfaces';
+import {
+  createDefaultInfantryState,
+  type InfantryState,
+} from '@/unit-editor/infantryState';
+import { buildInfantryMotivePatch } from '@/unit-editor/infantryStatePatches';
+import { serializeCustomSmallUnitState } from '@/utils/serialization/CustomUnitSerializer.smallUnits';
+
+import { adaptUnit } from '../CompendiumAdapter';
 import { calculateMovement } from '../CompendiumAdapter.movement';
 import { catalogUnit, UNITS } from './catalogTurnUnit.test-support';
 
@@ -24,7 +34,7 @@ function movement(rel: string): readonly [number, number, number, string] {
 describe('platoon movement points', () => {
   it.each([
     ['clan-foot-infantry-ad-hoc-point', [1, 1, 0, 'walk']],
-    ['assault-commando-ebon-magistrate-shock-troops', [0, 0, 0, 'walk']],
+    ['ceremonial-platoon-mg-heavy', [0, 0, 0, 'walk']],
     ['anti-mech-jump-infantry-third-ueda-infantry', [1, 1, 3, 'walk']],
     ['bandit-motorized-point-rifle', [3, 3, 0, 'walk']],
     [
@@ -34,6 +44,11 @@ describe('platoon movement points', () => {
     ['clan-mechanized-wheeled-point-laser-advanced', [4, 4, 0, 'wheeled']],
     ['clan-mechanized-hover-point-er-laser-advanced', [5, 5, 0, 'hover']],
     ['clan-field-artillery-arrow-iv', [1, 1, 0, 'tracked']],
+    // Two support weapons a squad cost 1 MP, but not with a dermal armor or TSM
+    // implant, nor TAG troops (ConvInfantry.java:1134-1142,1749-1757).
+    ['foot-demi-i-domini-flamer', [1, 1, 0, 'walk']],
+    ['jump-level-i-domini-srm', [1, 1, 3, 'walk']],
+    ['motorized-platoon-ccaf-laser-tag-3051+', [3, 3, 0, 'walk']],
     // Flies on its jump MP; infantry in the air do not jump.
     [
       'vtol-infantry-hachiman-taro-enterprise-extraction-force',
@@ -59,6 +74,54 @@ describe('platoon movement points', () => {
       });
     expect(stuck).toEqual([]);
   });
+});
+
+describe('movement points of a platoon saved in the editor', () => {
+  it.each([
+    [InfantryMotive.FOOT, 0, [1, 0]],
+    [InfantryMotive.JUMP, 0, [1, 3]],
+    [InfantryMotive.MECHANIZED_VTOL, 0, [5, 0]],
+    // The second support weapon a squad costs 1 MP, ConvInfantry.java:1134.
+    [InfantryMotive.FOOT, 2, [0, 0]],
+    [InfantryMotive.JUMP, 2, [1, 2]],
+    [InfantryMotive.MOTORIZED, 2, [2, 0]],
+    [InfantryMotive.MECHANIZED_HOVER, 2, [4, 0]],
+    [InfantryMotive.MECHANIZED_TRACKED, 2, [3, 0]],
+  ] as const)(
+    '%s with %i support lasers a squad: %j',
+    async (motive, count, expected) => {
+      const fresh = createDefaultInfantryState({
+        name: 'Probe A',
+        techBase: TechBase.INNER_SPHERE,
+      });
+      const platoon: InfantryState = {
+        ...fresh,
+        ...buildInfantryMotivePatch(fresh, motive),
+        ...(count > 0 && {
+          secondaryWeapon: 'Support Laser',
+          secondaryWeaponId: 'inf-support-laser',
+          secondaryWeaponCount: count,
+        }),
+      };
+      const design = serializeCustomSmallUnitState(platoon, {
+        id: 'custom-probe',
+        chassis: 'Probe',
+        variant: 'A',
+        era: 'Dark Age',
+      });
+      const unit = await adaptUnit(
+        'custom-probe',
+        { family: 'infantry' },
+        async () => ({ ...design, currentVersion: 1 }),
+      );
+      expect([unit?.walkMP, unit?.jumpMP]).toEqual(expected);
+      // The editor's own record agrees while nothing slows the platoon.
+      const { groundMP, jumpMP } = platoon;
+      const flies = motive === InfantryMotive.MECHANIZED_VTOL;
+      if (count === 0)
+        expect(flies ? [jumpMP, 0] : [groundMP, jumpMP]).toEqual(expected);
+    },
+  );
 });
 
 describe('battle armor movement points', () => {

@@ -77,7 +77,7 @@ import { chainWhipTargetBlockedReason } from './chainWhipHold';
 import { roundsPerShot } from './clusterWeapons';
 import { airborneTerrainFeaturesFromSession } from './combatAirborneTerrain';
 import { resolveSessionCombatLineOfSightContext } from './combatProjection.los';
-import { primaryTargetLimit } from './crewSeats';
+import { primaryTargetLimit, skillsInBattle } from './crewSeats';
 import { isPlasmaCannon } from './damage/plasmaCannon';
 import { demolitionBlockedReason } from './demolitionState';
 import {
@@ -520,8 +520,7 @@ export function previewHexAttack(
   });
   const blocked = unitBlockedReason(context);
   if (blocked || !unit) return refused(blocked ?? 'This unit cannot fire');
-  const gunnery =
-    session.units?.find((u) => u.id === attackerId)?.gunnery ?? unit.gunnery;
+  const { gunnery } = skillsInBattle(session, attackerId);
   if (gunnery === undefined) return refused('This unit cannot fire');
   const flyer = flakTarget(context);
   const losContext = resolveSessionCombatLineOfSightContext(session, grid);

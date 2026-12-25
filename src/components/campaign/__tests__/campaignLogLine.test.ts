@@ -51,6 +51,12 @@ describe('campaignLogLine', () => {
     ],
     [
       'finances',
+      'Loan payment missed: 11,000 C-bills for the loan of 1,000,000 C-bills',
+      'loan',
+      '<loan>11,000 C-bills of loan 1,000,000 C-bills',
+    ],
+    [
+      'finances',
       'Contract "Garrison" final payment: 9 C-bills',
       'moneyIn',
       '<contract>"Garrison"<moneyIn final payment>9 C-bills',

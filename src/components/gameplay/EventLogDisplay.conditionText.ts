@@ -118,6 +118,7 @@ const TERRAIN_CHANGE_TEXT: Record<ITerrainChangedPayload['reason'], string> = {
   battlefield_wreckage: 'Wreckage left',
   damageable_cover_hit: 'Cover damaged',
   weapons_fire: 'Terrain damaged',
+  ice_broken: 'Ice broke',
   fire: 'Fire',
   smoke: 'Smoke changed',
   melted: 'Snow or ice melted',

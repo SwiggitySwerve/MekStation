@@ -308,13 +308,17 @@ describe('shared-side observation from side assignments', () => {
     }
   });
 
-  it("uses only a player's first assignment", () => {
+  it('shows a player who holds several sides what each of them sees', () => {
     const state = assignedState([
       ...coop,
       { playerId: 'rival', side: GameSide.Player },
     ]);
-    expect(canPlayerSeeUnit('rival', 'host-unit', state)).toBe(false);
-    expect(canPlayerSeeUnit('rival', 'guest-unit', state)).toBe(false);
+    expect(visibleUnitsForPlayer('rival', state)).toEqual([
+      'enemy-far',
+      'enemy-near',
+      'guest-unit',
+      'host-unit',
+    ]);
   });
 
   it('keeps an explicit side owner exclusive', () => {

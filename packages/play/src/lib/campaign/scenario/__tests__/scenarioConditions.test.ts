@@ -10,9 +10,11 @@ import { type IScenarioConditions } from '@/types/campaign/scenario/scenarioType
 
 import { type RandomFn } from '../battleChance';
 import {
-  contractGravity,
+  contractPlanetConditions,
   generateRandomConditions,
 } from '../scenarioConditions';
+
+const HOME = { gravity: 1, atmosphere: 'standard' } as const;
 
 describe('scenarioConditions', () => {
   // =========================================================================
@@ -22,7 +24,7 @@ describe('scenarioConditions', () => {
   describe('generateRandomConditions', () => {
     it('should generate conditions with all fields populated', () => {
       const mockRandom: RandomFn = () => 0.5;
-      const conditions = generateRandomConditions(mockRandom, 1);
+      const conditions = generateRandomConditions(mockRandom, HOME);
 
       expect(conditions).toBeDefined();
       expect(conditions.light).toBeDefined();
@@ -35,7 +37,7 @@ describe('scenarioConditions', () => {
     it('makes daylight and calm common, and pitch black rare', () => {
       const random = new SeededRandom(3025);
       const rolled = Array.from({ length: 2000 }, () =>
-        generateRandomConditions(() => random.next(), 1),
+        generateRandomConditions(() => random.next(), HOME),
       );
       const share = (test: (one: IScenarioConditions) => boolean) =>
         rolled.filter(test).length / rolled.length;
@@ -48,7 +50,7 @@ describe('scenarioConditions', () => {
 
     it('should handle edge case: random = 0', () => {
       const mockRandom: RandomFn = () => 0;
-      const conditions = generateRandomConditions(mockRandom, 1);
+      const conditions = generateRandomConditions(mockRandom, HOME);
 
       expect(conditions.light).toBeDefined();
       expect(conditions.weather).toBeDefined();
@@ -58,7 +60,7 @@ describe('scenarioConditions', () => {
 
     it('should handle edge case: random = 0.999', () => {
       const mockRandom: RandomFn = () => 0.999;
-      const conditions = generateRandomConditions(mockRandom, 1);
+      const conditions = generateRandomConditions(mockRandom, HOME);
 
       expect(conditions.light).toBeDefined();
       expect(conditions.weather).toBeDefined();
@@ -67,10 +69,13 @@ describe('scenarioConditions', () => {
     });
   });
 
-  describe('contractGravity', () => {
+  describe('contractPlanetConditions', () => {
     beforeAll(loadStarMap);
     const on = (systemId: string) =>
-      contractGravity({ systemId }, new Date('3025-01-01T00:00:00.000Z'));
+      contractPlanetConditions(
+        { systemId },
+        new Date('3025-01-01T00:00:00.000Z'),
+      );
 
     it.each([
       ['Tamar', 1.2],
@@ -79,7 +84,26 @@ describe('scenarioConditions', () => {
       ['Dark Nebula', 0.1],
       ['Unknown System', 1],
     ])('on %s is %d G', (systemId, gravity) => {
-      expect(on(systemId)).toBe(gravity);
+      expect(on(systemId).gravity).toBe(gravity);
+    });
+
+    it.each([
+      ['Tamar', { atmosphere: 'standard' }],
+      ['Unknown System', { atmosphere: 'standard' }],
+      ['Dark Nebula', { atmosphere: 'vacuum' }],
+      ['Aalzorg', { atmosphere: 'thin' }],
+      ['Bremen (HL)', { taint: 'toxic' }],
+      ['Altair', { taint: 'tainted' }],
+    ])('has the air of %s', (systemId, air) => {
+      const { gravity: _, ...found } = on(systemId);
+      expect(found).toMatchObject(air);
+      expect(found.taint).toBe('taint' in air ? air.taint : undefined);
+    });
+
+    it('puts the same air in the battle it offers', () => {
+      expect(
+        generateRandomConditions(() => 0.5, on('Bremen (HL)')),
+      ).toMatchObject(on('Bremen (HL)'));
     });
   });
 });

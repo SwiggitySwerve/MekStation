@@ -41,6 +41,7 @@ import {
 } from '@/pages-modules/gameplay/campaigns/missionContractDisplay';
 import { RentFacilitiesButton } from '@/pages-modules/gameplay/campaigns/RentFacilitiesButton';
 import { contractInertReason } from '@/types/campaign/ContractLifecycleRules';
+import { getCoopMatchId } from '@/types/campaign/CoopSession';
 import { MissionStatus } from '@/types/campaign/enums';
 import { IMission, IContract } from '@/types/campaign/Mission';
 import { isContract } from '@/types/campaign/Mission';
@@ -343,6 +344,7 @@ export default function MissionsPage(): React.ReactElement {
                         battle && (
                           <CoopBattleNotice
                             campaignId={campaign.id}
+                            sessionId={getCoopMatchId(session)}
                             battle={battle}
                             isHost={session?.mode === 'host'}
                             onRecorded={refresh}

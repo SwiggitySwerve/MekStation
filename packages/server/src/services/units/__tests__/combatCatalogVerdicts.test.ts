@@ -3,7 +3,7 @@
  * Every way a row can change must change the answer of the next request.
  */
 import Database from 'better-sqlite3';
-import { mkdtempSync, rmSync } from 'node:fs';
+import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
@@ -24,6 +24,7 @@ import {
   getVersionRepository,
   resetVersionRepository,
 } from '@/services/units/VersionRepository';
+import { logger } from '@/utils/logger';
 
 import atlas from '../../../../../../public/data/units/battlemechs/2-star-league/standard/Atlas AS7-D.json';
 
@@ -120,6 +121,55 @@ it('follows a row that another process rewrote without a new version or date', (
   expect(listServerCustomCombatRefs()).toEqual([id]);
   // The chassis comes from the row, and combat refuses an empty one.
   writeFromOutside('UPDATE custom_units SET chassis = ? WHERE id = ?', '', id);
+  expect(listServerCustomCombatRefs()).toEqual([]);
+});
+
+it('reads every design with one query, however many there are', () => {
+  save('A');
+  const prepare = jest.spyOn(getSQLiteService().getDatabase(), 'prepare');
+  listServerCustomCombatRefs();
+  const forOne = prepare.mock.calls.length;
+  save('B');
+  save('C');
+  prepare.mockClear();
+  expect(listServerCustomCombatRefs()).toHaveLength(3);
+  expect(prepare).toHaveBeenCalledTimes(forOne);
+  prepare.mockRestore();
+});
+
+it('leaves out a design that the library list refuses', () => {
+  const warn = jest.spyOn(logger, 'warn').mockImplementation(() => {});
+  const id = save('A');
+  expect(listServerCustomCombatRefs()).toEqual([id]);
+  // Combat would accept the design inside, but its row is not listed.
+  writeFromOutside(
+    "UPDATE custom_units SET unit_type = 'Support Vehicle' WHERE id = ?",
+    id,
+  );
+  expect(getUnitRepository().list()).toEqual([]);
+  expect(readServerCustomCombatDefinition(id)).not.toBeNull();
+  expect(listServerCustomCombatRefs()).toEqual([]);
+  warn.mockRestore();
+});
+
+it('follows a design that was deleted and made again', () => {
+  const first = save('A');
+  expect(listServerCustomCombatRefs()).toEqual([first]);
+  getUnitRepository().delete(first);
+  const second = save('A', refused);
+  expect(listServerCustomCombatRefs()).toEqual([]);
+  getUnitRepository().update(second, { data: atlas });
+  expect(listServerCustomCombatRefs()).toEqual([second]);
+});
+
+it('follows a database restored from an older copy', () => {
+  const id = save('A', refused);
+  const older = getSQLiteService().getDatabase().serialize();
+  getUnitRepository().update(id, { data: atlas });
+  expect(listServerCustomCombatRefs()).toEqual([id]);
+  resetSQLiteService();
+  writeFileSync(path, older);
+  getSQLiteService({ path }).initialize();
   expect(listServerCustomCombatRefs()).toEqual([]);
 });
 
