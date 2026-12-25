@@ -63,11 +63,9 @@ export type {
 export type {
   GmActionLedgerRecordFromIntervention,
   IActionLedgerAppendInput,
-  IActionLedgerNormalActionInput,
   IActionLedgerRecord,
   IGmVisibleActionLedgerRecord,
   IPlayerVisibleActionLedgerRecord,
-  NormalActionLedgerRecord,
 } from './ActionLedgerTypes';
 
 export type {

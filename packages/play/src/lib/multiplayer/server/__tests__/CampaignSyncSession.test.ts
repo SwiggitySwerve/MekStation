@@ -4,7 +4,7 @@
  *
  * Covers: host open issues a room code; join receives a snapshot + the
  * full log; resync streams only the missing tail; large-gap resync
- * receives a fresh snapshot; host disconnect pauses the session.
+ * receives a fresh snapshot; the GM leaving pauses the session.
  */
 
 import type {
@@ -77,13 +77,14 @@ describe('CampaignSyncSession — host opens a shared campaign', () => {
     joined.disconnect();
   });
 
-  it('refuses a member on a session paused by the host leaving', async () => {
+  it('refuses a member while the GM is away', async () => {
     // "No live campaign to hydrate from" is a different answer from
     // "you are not a member", and it must not be silently conflated
     // with the expired-invite case above, which stays joinable.
     const { session } = newSession();
     await session.open('ABC234');
-    session.hostDisconnected();
+    session.noteGmConnected();
+    session.noteGmDisconnected();
 
     const refused = await session.joinMember(() => {});
     expect(refused.ok).toBe(false);
@@ -251,26 +252,21 @@ describe('CampaignSyncSession — guest resync', () => {
   });
 });
 
-describe('CampaignSyncSession — host disconnect', () => {
-  it('pauses the session and closes the host', async () => {
+describe('CampaignSyncSession — GM connection', () => {
+  it('pauses when the last GM connection goes and resumes on return', async () => {
     const { host, session } = newSession();
     await session.open();
+    session.noteGmConnected();
+    session.noteGmConnected();
+
+    session.noteGmDisconnected();
     expect(session.isPaused()).toBe(false);
-
-    session.hostDisconnected();
-
+    session.noteGmDisconnected();
     expect(session.isPaused()).toBe(true);
-    expect(host.isClosed()).toBe(true);
-    expect(session.getRoomCode()).toBeNull();
+    expect(host.isClosed()).toBe(false);
 
-    // An intent after disconnect is rejected — the session is frozen.
-    const result = await host.handleIntent({
-      kind: 'AdvanceDay',
-      campaignId: CAMPAIGN_ID,
-      intentId: 'after-disconnect',
-      payload: {},
-    });
-    expect(result.ok).toBe(false);
+    session.noteGmConnected();
+    expect(session.isPaused()).toBe(false);
   });
 });
 
