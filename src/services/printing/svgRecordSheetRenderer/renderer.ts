@@ -7,7 +7,6 @@
 
 import {
   IMechRecordSheetData,
-  INonMechRecordSheetData,
   PaperSize,
   PREVIEW_DPI_MULTIPLIER,
 } from '@/types/printing';
@@ -15,44 +14,18 @@ import { composeUnitName } from '@/utils/unit/composeUnitName';
 
 import type { BipedPipMode } from './bipedPips';
 
-import { renderAerospaceSVG } from './aerospaceRenderer';
 import { fillArmorPips } from './armor';
-import { renderBattleArmorSVG } from './battleArmorRenderer';
 import { formatSheetBattleValue } from './battleValueText';
 import { ELEMENT_IDS } from './constants';
 import { renderCriticalSlots } from './criticals';
 import { renderEquipmentTable } from './equipment';
-import { renderInfantrySVG } from './infantryRenderer';
 import { renderNativeMechCrew } from './nativeMechCrew';
 import { renderNativeMechSPASection } from './nativeMechSPA';
-import { renderProtoMechSVG } from './protoMechRenderer';
 import { writeMechQuirks } from './quirks';
 import { renderSPASection } from './spaSection';
 import { fillStructurePips } from './structure';
 import { hideSecondCrewPanel, fixCopyrightYear } from './template';
 import { TemplateRecordSheetRenderer } from './templateRecordSheetRenderer';
-import { renderVehicleSVG } from './vehicleRenderer';
-
-export function renderRecordSheetSVG(data: INonMechRecordSheetData): string {
-  switch (data.unitType) {
-    case 'vehicle':
-      return renderVehicleSVG(data);
-    case 'aerospace':
-      return renderAerospaceSVG(data);
-    case 'battlearmor':
-      return renderBattleArmorSVG(data);
-    case 'infantry':
-      return renderInfantrySVG(data);
-    case 'protomech':
-      return renderProtoMechSVG(data);
-    default:
-      return assertNeverRecordSheetVariant(data);
-  }
-}
-
-function assertNeverRecordSheetVariant(data: never): never {
-  throw new Error(`Unhandled record sheet unit type: ${String(data)}`);
-}
 
 /**
  * Mech record-sheet renderer.
