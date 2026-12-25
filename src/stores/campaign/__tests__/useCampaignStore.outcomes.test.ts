@@ -12,6 +12,7 @@ import { applyPostBattle } from '@/lib/campaign/processors/postBattleProcessor';
 import * as battleHelpers from '@/lib/campaign/processors/postBattleProcessor.helpers';
 import { getEventStore, resetEventStore } from '@/lib/events/EventStoreService';
 import { campaignDayStores } from '@/stores/campaign/campaignDayStores';
+import { useCampaignPersistenceStore } from '@/stores/campaign/useCampaignPersistenceStore';
 import { createCampaignStore } from '@/stores/campaign/useCampaignStore';
 import {
   deserializeCampaign,
@@ -111,6 +112,8 @@ function makePlayerDelta(unitId: string): IUnitCombatDelta {
 
 beforeEach(() => {
   jest.mocked(toast).mockClear();
+  // An applied outcome is saved at once; that save must not reach the next test.
+  useCampaignPersistenceStore.getState().reset();
   localStorageMock.clear();
   resetEventStore();
   resetSequence(0);

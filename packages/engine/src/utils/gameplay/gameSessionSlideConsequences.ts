@@ -17,6 +17,7 @@ import { itemAt } from '@/utils/indexed';
 import type { ISlideBattle } from './gameSessionSlideBattle';
 
 import { strikeInfantry } from './buildingCollapse';
+import { skillsInBattle } from './crewSeats';
 import {
   createPSRResolvedEvent,
   createPSRTriggeredEvent,
@@ -210,8 +211,7 @@ function appendSlideFall(
   const from = hexNeighbor(into, ((direction + 3) % 6) as Facing);
   return appendUnitFall(session, {
     unitId,
-    pilotingTarget:
-      session.units?.find((entry) => entry.id === unitId)?.piloting ?? 5,
+    pilotingTarget: skillsInBattle(session, unitId).piloting ?? 5,
     // Off or onto a roof, the hexes alone do not tell how far.
     drop: {
       waterDepth: fallDropBetween(grid, from, into)?.waterDepth ?? 0,
@@ -271,8 +271,7 @@ function appendAvoidRoll(
 ): IGameSession {
   const { turn } = session.currentState;
   const phase = GamePhase.Movement;
-  const skill =
-    session.units?.find((entry) => entry.id === unitId)?.piloting ?? 5;
+  const skill = skillsInBattle(session, unitId).piloting ?? 5;
   const reason = 'Avoiding collision';
   const triggered = appendEvent(
     session,

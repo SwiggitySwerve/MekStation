@@ -47,7 +47,12 @@ it('starts a new match once the contract counts the last one', async () => {
     assert.ok(response.status < 300, JSON.stringify(response.body));
     return CreatedSchema.parse(response.body).matchId;
   };
+  const entry = getCampaignHostRegistry().get(request.coopCampaign.sessionId);
+  assert.ok(entry);
+  entry.setMissionGround('mission-1', 'Heavy Woods');
   const first = await launch(request);
+  // The next battle has its own ground; nobody may read the old one there.
+  expect(entry.getMissionGround('mission-1')).toBeUndefined();
   expect(await launch(request)).toBe(first);
 
   const stored = readCampaign(campaignId);
@@ -84,8 +89,6 @@ it('starts a new match once the contract counts the last one', async () => {
   );
   assert.equal(saved.kind, 'ok', JSON.stringify(saved));
 
-  const entry = getCampaignHostRegistry().get(request.coopCampaign.sessionId);
-  assert.ok(entry);
   const next = missionRequest(entry);
   const second = await launch(next);
   expect(second).not.toBe(first);

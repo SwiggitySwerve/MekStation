@@ -211,6 +211,7 @@ function withPilotHits(
           ? PilotFinalStatus.Wounded
           : PilotFinalStatus.Active,
     },
+    crewState: delta.crewState ?? delta.pilotState,
   };
 }
 
@@ -333,8 +334,8 @@ export function battleCorrectionLoss(
  * counts as complete. One that left out a unit nobody could identify goes back
  * to the campaign as an incomplete list, so it counts as it did before.
  */
-function withOpenManifests(
-  saved: SerializedCampaignBody,
+export function withOpenManifests(
+  saved: Pick<SerializedCampaignBody, 'battleUnitManifests' | 'currentDate'>,
   outcomes: readonly IAppliedCombatOutcome[],
 ): {
   readonly outcomes: readonly IAppliedCombatOutcome[];

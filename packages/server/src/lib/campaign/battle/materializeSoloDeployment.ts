@@ -128,7 +128,7 @@ function opponentUnits(
     playerUnits: player.length,
     unitLimit,
     seed: `${campaignId}:${missionId}`,
-    canFight: opponentCanFight(conditions?.atmosphere),
+    canFight: opponentCanFight(conditions),
   }).map(({ unitRef }) => ({ unitRef }));
 }
 

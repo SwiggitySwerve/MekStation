@@ -134,20 +134,23 @@ const CAMPAIGN_ID = 'campaign-bind-7';
 const ROOM_CODE = 'ABC234';
 const TS = '3025-01-01T00:00:00.000Z';
 
-function campaignFor(role: 'host' | 'guest'): ICampaign {
+function campaignFor(
+  role: 'host' | 'guest',
+  matchId: string = MATCH_ID,
+): ICampaign {
   return {
     ...createCampaign('Bound Campaign', 'mercenary'),
     id: CAMPAIGN_ID,
     coopSession:
       role === 'host'
-        ? createHostCoopSession(ROOM_CODE, MATCH_ID)
-        : createGuestCoopSession(MATCH_ID, ROOM_CODE),
+        ? createHostCoopSession(ROOM_CODE, matchId)
+        : createGuestCoopSession(matchId, ROOM_CODE),
   };
 }
 
-function storeToken(playerId: string): void {
+function storeToken(playerId: string, matchId: string = MATCH_ID): void {
   storeCoopCampaignToken({
-    matchId: MATCH_ID,
+    matchId,
     playerId,
     wireToken: 'wire-token',
     displayName: playerId,
@@ -157,9 +160,10 @@ function storeToken(playerId: string): void {
 function mount(
   role: 'host' | 'guest',
   dashboardMount = false,
+  matchId: string = MATCH_ID,
   routeId: 'dashboard' | 'finances' = 'dashboard',
 ) {
-  const campaign = campaignFor(role);
+  const campaign = campaignFor(role, matchId);
   campaignStoreApi().getState().switchCampaign(campaign);
   return render(
     <CampaignCoopRouteSurfaceConnected
@@ -375,7 +379,7 @@ describe('CampaignCoopRouteSurfaceConnected creator binding (P2CG1G2)', () => {
     );
 
     it('no longer promises that the host decides on proposals', async () => {
-      mount('guest', false, 'finances');
+      mount('guest', false, MATCH_ID, 'finances');
       await settled();
       say(legacyFrame(0, 'CampaignSnapshotPublished'));
       expect(screen.getByText('Host approves your proposals')).toBeVisible();
@@ -383,6 +387,33 @@ describe('CampaignCoopRouteSurfaceConnected creator binding (P2CG1G2)', () => {
       expect(status()).toHaveTextContent(ENDED);
       expect(screen.queryByText('Host approves your proposals')).toBeNull();
       expect(screen.queryByText('Guest proposal path')).toBeNull();
+    });
+
+    // The server never lets a removed player back into the same session, so
+    // being invited again means a new one.
+    it('follows the next session without the notice, and not the old one', async () => {
+      const page = mount('guest', true);
+      await settled();
+      say(legacyFrame(0, 'CampaignSnapshotPublished'));
+      say(refusal('membership-revoked'));
+      page.unmount();
+      const invitedAgain = mount('guest', true);
+      await settled();
+      say(refusal('membership-revoked'));
+      expect(status()).toHaveTextContent(ENDED);
+      invitedAgain.unmount();
+
+      const next = 'match-bind-next';
+      storeToken('guest-player', next);
+      mount('guest', true, next);
+      await settled();
+      say({
+        ...legacyFrame(0, 'CampaignSnapshotPublished'),
+        matchId: next,
+      });
+      say({ kind: 'MatchResumed', matchId: next, ts: TS });
+      expect(status()).toHaveTextContent('Up to date');
+      expect(screen.getByTestId('guest-mirror-sync-status')).toBeVisible();
     });
 
     it('stays so on a page loaded afterwards, without trying to connect again', async () => {

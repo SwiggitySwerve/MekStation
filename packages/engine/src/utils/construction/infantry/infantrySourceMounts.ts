@@ -18,6 +18,7 @@ import {
   resolveEquipmentBV,
 } from '../equipmentBVResolver';
 import {
+  fieldGunAmmoLines,
   resolveFieldGunAssignmentIdentity,
   resolveFieldGunIdentity,
 } from './fieldGuns';
@@ -45,6 +46,8 @@ export type InfantryFieldGunAssignmentInput = Pick<
   IInfantryFieldGun,
   'weaponId' | 'name'
 > & {
+  /** Rounds shown on the gun; 0 on a loaded one, whose bins are rows. */
+  readonly ammoRounds?: number;
   readonly assignmentId?: string;
   readonly sourceRow?: number | null;
 };
@@ -194,8 +197,8 @@ function normalizeBaseRows(
  * `sourceRow`) match exact rows and throw on duplicates or missing rows. Any
  * resolved field gun or artillery type the editor removed loses its gun rows
  * and the bins no remaining gun fires. An added gun (`sourceRow: null` or
- * excess count) appends a bare row with no ammunition, reusing the existing
- * spelling of its type when present. Unresolved rows, active ammo bins, and
+ * excess count) appends a bare row, reusing the existing spelling of its type
+ * when present, and the rounds the editor shows on a gun append their bins. Unresolved rows, active ammo bins, and
  * trooper installations stay untouched unless explicitly removed from
  * `mountedInstallations`.
  */
@@ -316,6 +319,8 @@ export function infantryEditedEquipment(
       location: FIELD_GUNS,
     });
   }
+  for (const line of fieldGunAmmoLines(fieldGuns))
+    kept.push({ id: line, name: line, location: FIELD_GUNS });
 
   return kept;
 }
