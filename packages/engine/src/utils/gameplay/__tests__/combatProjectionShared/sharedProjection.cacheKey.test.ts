@@ -322,6 +322,7 @@ describe('shared projection cache key (perf P5)', () => {
       unitId: 'enemy-renamed',
       name: 'Renamed',
       side: GameSide.Player,
+      playedBy: 'computer',
       position: { q: 1, r: -2 },
       lastKnownPosition: { q: 2, r: 1 },
       facing: Facing.North,
