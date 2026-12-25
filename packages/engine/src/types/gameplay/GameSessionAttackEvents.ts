@@ -133,6 +133,8 @@ export interface IWeaponAttackData {
   readonly homing?: true;
   /** The enemy it follows if several are marked; otherwise the nearest. */
   readonly homingTargetId?: string;
+  /** The enemy in the air an artillery shell bursts at. */
+  readonly flakTargetId?: string;
   /** Modifier details for a per-weapon target number. */
   readonly modifiers?: readonly IToHitModifier[];
   /** Friendly Nemesis-podded units these missiles go for first, in order. */

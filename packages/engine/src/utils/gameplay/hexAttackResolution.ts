@@ -23,6 +23,7 @@ import { isSupportShot } from './artillery/artillerySupport';
 import { artilleryWeapon, shellOfShot } from './artillery/artilleryWeapons';
 import { landingHex } from './artillery/blast';
 import { artilleryBlastEvents } from './artillery/blastDamage';
+import { flakAt } from './artillery/flak';
 import { HOMING_SPLASH } from './artillery/homing';
 import {
   landArtillery,
@@ -248,6 +249,9 @@ function resolveHexShot<Log extends ICombatLog>(
     );
   }
   if (session !== intact) hit = false;
+  const flyer = shot.flakTargetId
+    ? start.currentState.units[shot.flakTargetId]
+    : undefined;
 
   const spends = hit || missSpendsAmmoAndHeat(weaponId, weaponName);
   const shell =
@@ -344,6 +348,7 @@ function resolveHexShot<Log extends ICombatLog>(
       heat: spends ? shot.heat : 0,
       shotsFired: 1,
       ...(landed && { landed }),
+      ...(flyer && { flak: flakAt(flyer) }),
       ...(ignition?.roll === undefined ? {} : { ignitionRoll: ignition.roll }),
       ...(ignition ? { ignitionNumber: ignition.needed } : {}),
     },
@@ -418,6 +423,7 @@ export function resolveLandedShells<Log extends ICombatLog>(
         center: landed,
         sourceId: attackerId,
         ...(struck && { spares: struck }),
+        ...(payload.flak && { flak: payload.flak }),
       },
       { d6Roller, grid },
     ).reduce(appendEvent, direct);
