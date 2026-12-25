@@ -279,23 +279,16 @@ export function enrichScoreContext(
   moves: readonly IMove[],
 ): IScoreMoveContext {
   const tierParams = resolveTierParameters(behavior.tier);
-  const tierMovement = tierParams.movement;
-  const tierCoordination = tierParams.coordination;
-  const tierObjective = tierParams.objective;
-  const tierAdvanced = tierParams.advanced;
-
-  const shares = weaponBearingShares(ctx.attacker);
-  if (!tierMovement.pathfinderEnabled) {
-    return {
-      ...ctx,
-      bearingShares: shares,
-      rangeEstimates: new RangeEstimates(ctx.attacker),
-      tierMovement,
-      tierCoordination,
-      tierObjective,
-      tierAdvanced,
-    };
-  }
+  const scored: IScoreMoveContext = {
+    ...ctx,
+    bearingShares: weaponBearingShares(ctx.attacker),
+    rangeEstimates: new RangeEstimates(ctx.attacker),
+    tierMovement: tierParams.movement,
+    tierCoordination: tierParams.coordination,
+    tierObjective: tierParams.objective,
+    tierAdvanced: tierParams.advanced,
+  };
+  if (!tierParams.movement.pathfinderEnabled) return scored;
 
   const movementType = itemAt(moves, 0).movementType;
   const capability = ctx.capability ?? deriveCapability(moves, movementType);
@@ -306,16 +299,7 @@ export function enrichScoreContext(
     capability,
   );
 
-  return {
-    ...ctx,
-    bearingShares: shares,
-    rangeEstimates: new RangeEstimates(ctx.attacker),
-    tierMovement,
-    tierCoordination,
-    tierObjective,
-    tierAdvanced,
-    pathByDestination,
-  };
+  return { ...scored, pathByDestination };
 }
 
 function deriveCapability(

@@ -13,7 +13,8 @@ import { PilotStatus, PilotType } from '@/types/pilot/PilotInterfaces';
 
 import type { RandomFn } from '../turnoverCheck';
 
-import { roll2d6, checkTurnover, runTurnoverChecks } from '../turnoverCheck';
+import { roll2d6 } from '../../utils/campaignDice';
+import { checkTurnover, runTurnoverChecks } from '../turnoverCheck';
 
 function createTestEntry(
   overrides: Partial<ICampaignRosterEntry> = {},

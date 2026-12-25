@@ -1,6 +1,11 @@
 /** One saved spelling of playtest 3 turns on every rule that belongs to it. */
+import type { IUnitGameState } from '@/types/gameplay';
+
+import { UnitType } from '@/types/unit/BattleMechInterfaces';
+
 import { amsMaxShotsPerPhase } from '../amsEligibilityUsage';
 import { buildDefaultComponentDamageState } from '../componentDamage';
+import { hitEffect } from '../damage/targetHeat';
 import { isGyroDestroyedForType } from '../gyroRules';
 import { calculatePunchToHit } from '../physicalAttacks/toHitBasic';
 
@@ -40,5 +45,35 @@ describe.each(['playtest_3', 'playtest-3', 'tacops_playtest_3'])(
       expect(claws()).toBe(1);
       expect(claws(optionalRules)).toBe(0);
     });
+
+    // TWRulesArmor.java:112-120 against CoreRulesArmor.java:96-98.
+    it.each([
+      ['Heat-Dissipating', 2, 0],
+      ['Reflective', 2, 5],
+    ])(
+      'lets plasma heat through %s armor by its own rule',
+      (armor, off, on) => {
+        const target = {
+          unitType: UnitType.BATTLEMECH,
+          armor: { center_torso: 30 },
+          armorTypeByLocation: { center_torso: armor },
+        } as unknown as IUnitGameState;
+        const heat = (rules?: readonly string[]) =>
+          hitEffect(
+            {
+              weaponId: 'plasma-rifle',
+              weaponName: 'Plasma Rifle',
+              damage: 10,
+            },
+            target,
+            'center_torso',
+            () => 5,
+            rules,
+          ).targetHeat;
+
+        expect(heat()).toBe(off);
+        expect(heat(optionalRules)).toBe(on);
+      },
+    );
   },
 );

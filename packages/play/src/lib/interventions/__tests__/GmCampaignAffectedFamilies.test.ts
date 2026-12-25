@@ -32,10 +32,8 @@ import {
   UNDERIVABLE_AFFECTED_FAMILIES,
   declareAffectedFamilies,
 } from '../GmCampaignAffectedFamilies';
-import {
-  buildGmTimeCascadeProjectedEffect,
-  campaignFieldRef,
-} from '../GmTimeCascadePreview';
+import { campaignFieldRef } from '../gmInterventionHelpers';
+import { buildGmTimeCascadeProjectedEffect } from '../GmTimeCascadePreview';
 
 const CAMPAIGN_ID = 'campaign-families';
 

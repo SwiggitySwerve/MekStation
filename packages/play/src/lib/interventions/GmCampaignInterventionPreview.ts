@@ -16,6 +16,14 @@ import { formatCBills } from '@/types/campaign/Money';
 import { Money } from '@/types/campaign/Money';
 import { TransactionType } from '@/types/campaign/Transaction';
 
+import {
+  campaignRef,
+  campaignFieldRef,
+  definedObjectPatch,
+  failure,
+  isNonEmptyString,
+} from './gmInterventionHelpers';
+
 export interface IGmCampaignProjectedEffectResult {
   readonly effect: IGmCampaignProjectedEffect;
   readonly additionalEffects?: readonly IGmCampaignProjectedEffect[];
@@ -513,29 +521,6 @@ function correctionTouchesObject<T>(input: {
   return Boolean(input.remove || input.replacement || input.patch);
 }
 
-function failure(
-  code: string,
-  reason: string,
-  affectedRefs: readonly string[],
-): IGmCampaignProjectedEffectFailure {
-  return { code, reason, affectedRefs };
-}
-
-function definedObjectPatch<T extends object>(value: Partial<T>): Partial<T> {
-  const entries = Object.entries(value).filter(
-    ([, entryValue]) => entryValue !== undefined,
-  );
-  return Object.fromEntries(entries) as Partial<T>;
-}
-
-function campaignRef(campaignId: string): string {
-  return `campaign:${campaignId}`;
-}
-
-function campaignFieldRef(campaignId: string, field: string): string {
-  return `campaign:${campaignId}:${field}`;
-}
-
 function salvageAllocationRef(campaignId: string, matchId: string): string {
   return `campaign:${campaignId}:salvageAllocations:${matchId}`;
 }
@@ -562,10 +547,6 @@ function unitCombatStateRef(campaignId: string, unitId: string): string {
 
 function unitConfigurationRef(campaignId: string, unitId: string): string {
   return `campaign:${campaignId}:unitConfigurations:${unitId}`;
-}
-
-function isNonEmptyString(value: unknown): value is string {
-  return typeof value === 'string' && value.trim().length > 0;
 }
 
 function formatCents(amountCents: number): string {

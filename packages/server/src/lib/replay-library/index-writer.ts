@@ -97,11 +97,6 @@ async function runSerialized<T>(
     return await task();
   } finally {
     release?.();
-    // If we are the current tail, clear the slot so the map does not grow
-    // unbounded on long-running processes.
-    if (writeQueues.get(key) === previous.then(() => next)) {
-      writeQueues.delete(key);
-    }
   }
 }
 

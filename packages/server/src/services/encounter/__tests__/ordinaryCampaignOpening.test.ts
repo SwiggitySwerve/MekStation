@@ -212,7 +212,14 @@ it('refuses an ordinary exact retry once the campaign loses source authority', (
   const before = record();
   const next = {
     ...before,
-    authority: { ...before.authority, role: 'replica' },
+    // A complete replica record: an incomplete one is refused as unreadable
+    // and never reaches the source check.
+    authority: {
+      role: 'replica',
+      sourceInstanceId: 'another-host',
+      grantId: 'grant-1',
+      scopes: ['campaign'],
+    },
   };
   db.prepare('UPDATE campaigns SET payload=? WHERE id=?').run(
     JSON.stringify(next),
@@ -221,6 +228,7 @@ it('refuses an ordinary exact retry once the campaign loses source authority', (
   expect(service.linkGameSession(id, session.id, session.events).success).toBe(
     false,
   );
+  expect(readCampaign(campaignId).kind).toBe('ok');
 });
 
 it('refuses an intervening selection edit at commit without consuming the launch, then accepts the new choice', () => {

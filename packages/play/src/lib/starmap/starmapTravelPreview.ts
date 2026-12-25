@@ -30,6 +30,7 @@ import { starMap } from './starMap';
 import {
   buildStarmapRouteLegs,
   calculateTravelFee,
+  travelTransactionId,
 } from './starmapTravelRoute';
 import {
   DEFAULT_STARMAP_TRAVEL_RULES,
@@ -307,7 +308,11 @@ export function departForSystem(
     finances: travelFees.isZero()
       ? campaign.finances
       : recordTransaction(campaign.finances, {
-          id: `tx-travel-${campaign.id}-${generatedAt}-${destinationSystem.id}`,
+          id: travelTransactionId(
+            campaign.id,
+            generatedAt,
+            destinationSystem.id,
+          ),
           type: TransactionType.Overhead,
           amount: travelFees,
           date: campaign.currentDate,

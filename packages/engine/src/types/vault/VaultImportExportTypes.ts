@@ -71,8 +71,6 @@ export interface IImportConflict {
 export interface IImportOptions {
   conflictResolution: 'skip' | 'replace' | 'rename' | 'ask';
   resolvedConflicts?: IImportConflict[];
-  verifySignature?: boolean;
-  trackSource?: boolean;
 }
 
 export interface IImportData {

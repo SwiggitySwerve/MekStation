@@ -20,7 +20,7 @@ const ACTION_AUDIT_INSERT_STATES = [
   'timed-out',
 ] as const;
 
-const ACTION_AUDIT_LIFECYCLE_STATES = [
+export const ACTION_AUDIT_LIFECYCLE_STATES = [
   ...ACTION_AUDIT_INSERT_STATES,
   'published',
 ] as const;
@@ -48,12 +48,7 @@ const SAFE_REASON_SET: ReadonlySet<string> = new Set(
 );
 const ACTOR_ROLE_SET: ReadonlySet<string> = new Set(ACTION_AUDIT_ACTOR_ROLES);
 
-export type ActionAuditErrorCode =
-  | 'identity-conflict'
-  | 'invalid-record'
-  | 'not-accepted'
-  | 'not-found'
-  | 'receipt-conflict';
+export type ActionAuditErrorCode = 'identity-conflict' | 'invalid-record';
 
 export class ActionAuditError extends Error {
   public override readonly name = 'ActionAuditError';
@@ -63,13 +58,6 @@ export class ActionAuditError extends Error {
   ) {
     super(message);
   }
-}
-
-/** True only for ActionAuditError instances, not structural copies. */
-export function isActionAuditError(
-  candidate: unknown,
-): candidate is ActionAuditError {
-  return candidate instanceof ActionAuditError;
 }
 
 /** True when value is one of the closed safe reason codes. */
@@ -153,11 +141,6 @@ export type ActionAuditWriteResult =
  */
 export interface IActionAuditRepository {
   recordLifecycle(input: IActionAuditInsert): ActionAuditWriteResult;
-  linkPublishedReceipt(
-    commandId: string,
-    publishedReceiptId: string,
-    stampedAt: string,
-  ): ActionAuditWriteResult;
   readByCommandId(commandId: string): IActionAuditRecord | null;
   readBySession(campaignSessionId: string): readonly IActionAuditRecord[];
 }

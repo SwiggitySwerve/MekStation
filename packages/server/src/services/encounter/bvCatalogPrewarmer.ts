@@ -57,8 +57,6 @@ export interface PrewarmOptions {
   readonly cacheFilePath?: string;
   /** Explicit BV report path override; automatic prewarming never reads disk reports. */
   readonly bvReportPath?: string;
-  /** @deprecated Disk BV caching has been removed. */
-  readonly skipCache?: boolean;
   /** Progress callback fired every `progressEveryN` units processed. */
   readonly onProgress?: (processed: number, total: number) => void;
   /** Progress reporting cadence. Default 500. */

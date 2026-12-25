@@ -37,54 +37,15 @@ import {
   swapAssignmentsOperation,
 } from './ForceRepository.operations';
 
-// =============================================================================
-// Result Types
-// =============================================================================
-
-// Re-exported from ForceRepository.types so existing consumers that import
-// these from `@/services/forces/ForceRepository` keep working unchanged.
-export { ForceErrorCode };
-export type { IForceOperationResult };
-
 export interface ForceRepositoryOptions {
   readonly canonicalUnitStatsResolver?: CanonicalUnitStatsResolver;
-}
-
-// =============================================================================
-// Repository Interface
-// =============================================================================
-
-export interface IForceRepository {
-  initialize(): void;
-  createForce(
-    request: ICreateForceRequest,
-    slotCount?: number,
-  ): IForceOperationResult;
-  updateForce(id: string, request: IUpdateForceRequest): IForceOperationResult;
-  deleteForce(id: string): IForceOperationResult;
-  getForceById(id: string): ForceEntity | null;
-  getForcesByIds(ids: readonly string[]): ReadonlyMap<string, ForceEntity>;
-  getForceByAssignmentId(assignmentId: string): ForceEntity | null;
-  getAllForces(): readonly ForceEntity[];
-  getRootForces(): readonly ForceEntity[];
-  getChildForces(parentId: string): readonly ForceEntity[];
-  findDuplicatePilotSlot(assignmentId: string, pilotId: string): number | null;
-  updateAssignment(
-    assignmentId: string,
-    request: IUpdateAssignmentRequest,
-  ): IForceOperationResult;
-  swapAssignments(
-    assignmentId1: string,
-    assignmentId2: string,
-  ): IForceOperationResult;
-  clearAssignment(assignmentId: string): IForceOperationResult;
 }
 
 // =============================================================================
 // Repository Implementation
 // =============================================================================
 
-export class ForceRepository implements IForceRepository {
+export class ForceRepository {
   private initialized = false;
   private canonicalUnitStatsResolver: CanonicalUnitStatsResolver | undefined;
 
@@ -232,17 +193,6 @@ export class ForceRepository implements IForceRepository {
     const db = getSQLiteService().getDatabase();
     const rows = db
       .prepare('SELECT * FROM forces ORDER BY created_at DESC')
-      .all() as ForceRow[];
-
-    return this.hydrate(rows);
-  };
-
-  getRootForces = (): readonly ForceEntity[] => {
-    this.initialize();
-
-    const db = getSQLiteService().getDatabase();
-    const rows = db
-      .prepare('SELECT * FROM forces WHERE parent_id IS NULL ORDER BY name')
       .all() as ForceRow[];
 
     return this.hydrate(rows);
