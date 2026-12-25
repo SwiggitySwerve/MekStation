@@ -24,10 +24,6 @@ import {
 } from './infantryMounts';
 import { getInfantryBVWeapon } from './infantryWeaponResolver';
 
-// ============================================================================
-// Composition helpers
-// ============================================================================
-
 /**
  * Calculate total trooper count from a composition.
  */
@@ -83,10 +79,6 @@ export function secondaryWeaponCount(
   if (ratio <= 0) return 0;
   return Math.floor(troopersPerSquad / ratio);
 }
-
-// ============================================================================
-// Motive compatibility
-// ============================================================================
 
 /**
  * Motives that allow field guns (Foot and Motorized).

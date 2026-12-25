@@ -35,10 +35,6 @@ import {
   type VehicleValidationInput,
 } from '@/utils/construction/vehicle/vehicleValidation';
 
-// =============================================================================
-// Shared test-data builders
-// =============================================================================
-
 /** Minimal valid input for a 50t tracked Manticore */
 function manticoreInput(
   overrides: Partial<VehicleValidationInput> = {},
@@ -152,10 +148,6 @@ function withEditorSourceRules(
   };
 }
 
-// =============================================================================
-// §3  Engine calculations
-// =============================================================================
-
 describe('computeEngineRating', () => {
   it('Manticore 50t × cruiseMP 4 = 200', () => {
     expect(computeEngineRating(50, 4)).toBe(200);
@@ -180,10 +172,6 @@ describe('computeFlankMP', () => {
   });
 });
 
-// =============================================================================
-// §4  Internal structure
-// =============================================================================
-
 describe('computeVehicleStructureWeight', () => {
   it('20t standard → 2t', () => {
     expect(
@@ -204,29 +192,17 @@ describe('computeVehicleStructureWeight', () => {
   });
 });
 
-// =============================================================================
-// §6  Turret weight
-// =============================================================================
-
 describe('computeTurretWeight', () => {
   it('No turret → 0', () => {
     expect(computeTurretWeight(TurretType.NONE, 10)).toBe(0);
   });
 });
 
-// =============================================================================
-// §8  Power amplifier weight
-// =============================================================================
-
 describe('computePowerAmplifierWeight', () => {
   it('no energy weapons → 0', () => {
     expect(computePowerAmplifierWeight(0)).toBe(0);
   });
 });
-
-// =============================================================================
-// §9  Validation rules — VAL-VEHICLE-*
-// =============================================================================
 
 // Tonnage range: the shared source rule (validateVehicleSourceRules) through
 // the editor adapter, the one owner the handlers use (3.2-vd 4a-1). Combat
@@ -538,10 +514,6 @@ describe('VAL-VEHICLE-POWER-AMP', () => {
     expect(ampErrors).toHaveLength(0);
   });
 });
-
-// =============================================================================
-// §10.4  Integration: legal 40t tracked tank end-to-end
-// =============================================================================
 
 describe('Integration: legal 40t tracked tank', () => {
   it('passes all VAL-VEHICLE-* rules with a minimal-but-valid build', () => {

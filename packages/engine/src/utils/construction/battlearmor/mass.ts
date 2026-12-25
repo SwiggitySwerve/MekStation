@@ -2,8 +2,6 @@
  * Battle Armor Trooper Mass Cap
  *
  * Validates the per-trooper mass total against the weight class cap.
- *
- * Requirement: Trooper Mass Validation
  */
 
 import {

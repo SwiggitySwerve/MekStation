@@ -21,9 +21,6 @@ import {
 } from '../MTFParserHelpers';
 
 describe('MTFParserHelpers', () => {
-  // ============================================================================
-  // parseHeader() — pulls chassis/model/config/techbase/era/rules/role/source
-  // ============================================================================
   describe('parseHeader()', () => {
     it('extracts the standard header fields from a complete MTF top section', () => {
       const lines = [
@@ -67,9 +64,6 @@ describe('MTFParserHelpers', () => {
     });
   });
 
-  // ============================================================================
-  // parseWeapons() — line-list parser between "Weapons:N" and the next blank
-  // ============================================================================
   describe('parseWeapons()', () => {
     it('extracts weapons with normalized id and location', () => {
       const lines = [
@@ -117,9 +111,6 @@ describe('MTFParserHelpers', () => {
     });
   });
 
-  // ============================================================================
-  // parseCriticalSlots() — returns padded slot lists per location
-  // ============================================================================
   describe('parseCriticalSlots()', () => {
     it('reads a location header that has trailing whitespace', () => {
       const slots = parseCriticalSlots(['Left Arm: ', 'Shoulder', 'PPC', '']);
@@ -192,9 +183,6 @@ describe('MTFParserHelpers', () => {
     });
   });
 
-  // ============================================================================
-  // parseQuirks()
-  // ============================================================================
   describe('parseQuirks()', () => {
     it('extracts all quirk: lines as a list', () => {
       const lines = [
@@ -216,9 +204,6 @@ describe('MTFParserHelpers', () => {
     });
   });
 
-  // ============================================================================
-  // parseMtfWeaponQuirkLines()
-  // ============================================================================
   describe('parseMtfWeaponQuirkLines()', () => {
     it('groups weapon quirks by weapon name', () => {
       const lines = [
@@ -249,9 +234,6 @@ describe('MTFParserHelpers', () => {
     });
   });
 
-  // ============================================================================
-  // parseFluff()
-  // ============================================================================
   describe('parseFluff()', () => {
     it('extracts overview/capabilities/deployment/history/manufacturer/primaryfactory', () => {
       const lines = [
