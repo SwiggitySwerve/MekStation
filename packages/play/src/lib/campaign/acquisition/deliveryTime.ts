@@ -3,6 +3,7 @@ import type { ICampaignOptions } from '@/types/campaign/Campaign';
 import { AvailabilityRating } from '@/types/campaign/acquisition/acquisitionTypes';
 
 import { addCampaignDays, addCampaignMonths } from '../campaignCalendar';
+import { roll1d6 } from '../utils/campaignDice';
 
 export type RandomFn = () => number;
 export type TransitUnit = NonNullable<
@@ -19,9 +20,7 @@ const AVAILABILITY_INDEX: Record<AvailabilityRating, number> = {
   [AvailabilityRating.X]: 6,
 };
 
-export function roll1d6(random: RandomFn = Math.random): number {
-  return Math.floor(random() * 6) + 1;
-}
+export { roll1d6 };
 
 /**
  * Roll how many transit units a delivery of an availability number takes.
