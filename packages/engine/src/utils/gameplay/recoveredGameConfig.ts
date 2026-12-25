@@ -33,6 +33,8 @@ export function cloneRecoveredGameConfig(
       ? { neuralInterfaceMode: config.neuralInterfaceMode }
       : {}),
     ...(config.fogOfWar !== undefined ? { fogOfWar: config.fogOfWar } : {}),
+    ...(config.fogDetail !== undefined ? { fogDetail: config.fogDetail } : {}),
+    ...(config.deployRow !== undefined ? { deployRow: config.deployRow } : {}),
     ...(environmentalConditions !== undefined
       ? { environmentalConditions: { ...environmentalConditions } }
       : {}),

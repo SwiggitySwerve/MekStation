@@ -78,7 +78,7 @@ import {
 } from '@/lib/battle-session/hiddenMinefields';
 import { isAuthorizedViewer } from '@/lib/multiplayer/server/authorization/AuthorizedViewer';
 import {
-  noPerViewerRevealProjection,
+  recordIsClosed,
   FOG_REFUSAL,
 } from '@/lib/multiplayer/server/fogMatchAdmission';
 import {
@@ -337,7 +337,7 @@ export class FogAwareMatchProjectionService extends ViewerProjectionService {
     assertViewerScope(viewer, request.streamId);
     if (
       request.streamType === MATCH_STREAM_TYPE &&
-      noPerViewerRevealProjection(await this.matchConfig(request.streamId))
+      recordIsClosed(await this.matchMeta(request.streamId))
     ) {
       // Membership precedes fog policy: a non-member learns nothing of fog.
       await this.seatRole(viewer, request);
@@ -365,12 +365,12 @@ export class FogAwareMatchProjectionService extends ViewerProjectionService {
     }
   }
 
-  /** Authoritative config, or undefined (unknown) when unreadable. */
-  private async matchConfig(
+  /** The stored match, or undefined (unknown) when unreadable. */
+  private async matchMeta(
     matchId: string,
-  ): Promise<IMatchConfig | undefined> {
+  ): Promise<Pick<IMatchMeta, 'config' | 'status'> | undefined> {
     try {
-      return (await this.fogDeps.matchMeta.getMatchMeta(matchId)).config;
+      return await this.fogDeps.matchMeta.getMatchMeta(matchId);
     } catch {
       return undefined;
     }
