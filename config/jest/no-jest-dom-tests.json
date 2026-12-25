@@ -256,6 +256,7 @@
   "packages/engine/src/engine/__tests__/freeForAll.scenario.test.ts",
   "packages/engine/src/engine/__tests__/frenzyAttack.test.ts",
   "packages/engine/src/engine/__tests__/heavyDutyGyro.test.ts",
+  "packages/engine/src/engine/__tests__/heldAboveWater.scenario.test.ts",
   "packages/engine/src/engine/__tests__/hexAttack.integration.test.ts",
   "packages/engine/src/engine/__tests__/hexIndirect.scenario.test.ts",
   "packages/engine/src/engine/__tests__/holdFire.scenario.test.ts",
