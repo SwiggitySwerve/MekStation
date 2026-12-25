@@ -29,9 +29,9 @@ export interface IRepairBayItem {
   readonly unitId: string;
   /** Kind of repair work. */
   readonly kind: 'armor' | 'structure' | 'component' | 'ammo' | 'heat-recovery';
-  /** Mech location, or null for location-less tickets (e.g. ammo bins). */
+  /** Where the work is; null for a one-shot round and for cooling down. */
   readonly location: string | null;
-  /** The damaged part, on component work. */
+  /** The damaged part, or the ammunition a bin takes. */
   readonly componentName?: string;
   /** Troopers to replace, on the lost strength of a platoon or squad. */
   readonly replacements?: number;
