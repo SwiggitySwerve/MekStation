@@ -30,6 +30,7 @@ import {
   roundsInBin,
 } from './ammoTracking/state';
 import { isAMSMount } from './amsEligibility';
+import { isNamedRound } from './artillery/rounds';
 import { getLiveWeaponLegality } from './attackLegality';
 
 const ROUND_WORD: Readonly<Record<string, string>> = {
@@ -103,7 +104,11 @@ export function ammoFeedOrders(
     )
       return [];
     const bins = binsFor(ammo, ammoType, weaponId).filter(
-      (bin) => bin.weaponId === undefined && roundsInBin(bin, ammoType) > 0,
+      // An artillery order names its special round itself.
+      (bin) =>
+        !isNamedRound(bin) &&
+        bin.weaponId === undefined &&
+        roundsInBin(bin, ammoType) > 0,
     );
     // Two of one launcher in one place are told apart by a number.
     const twins = weapons.filter(

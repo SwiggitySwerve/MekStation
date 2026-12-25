@@ -5218,7 +5218,7 @@
     "file": "weapons/ballistic-other.json",
     "index": 60,
     "id": "mech-mortar-1",
-    "sha256": "0b351c2e1bf7cc874324b5e2d00fefd8efceb018622df5ab21fac2c6ea7864e4",
+    "sha256": "3cac6ae335f1bb95dfd29d3efd3165caf18893543527c3c01cb3bf2fb05bf054",
     "item": {
       "id": "mech-mortar-1",
       "name": "Mech Mortar 1",
@@ -5226,7 +5226,7 @@
       "subType": "Artillery",
       "techBase": "BOTH",
       "rulesLevel": "ADVANCED",
-      "damage": 1,
+      "damage": 2,
       "heat": 1,
       "ranges": {
         "minimum": 6,
@@ -5258,7 +5258,7 @@
     "file": "weapons/ballistic-other.json",
     "index": 61,
     "id": "mech-mortar-2",
-    "sha256": "4ae829c4c42d338a7b62ae85068901672bdff933cbb8e0469a5d22dcfbf2e73c",
+    "sha256": "4aa229ec3bd98dda2d2045f9450105f5ecb5391979fc42813f7f2a6068deca41",
     "item": {
       "id": "mech-mortar-2",
       "name": "Mech Mortar 2",
@@ -5266,7 +5266,7 @@
       "subType": "Artillery",
       "techBase": "BOTH",
       "rulesLevel": "ADVANCED",
-      "damage": 2,
+      "damage": 4,
       "heat": 2,
       "ranges": {
         "minimum": 6,
@@ -5298,7 +5298,7 @@
     "file": "weapons/ballistic-other.json",
     "index": 62,
     "id": "mech-mortar-4",
-    "sha256": "c93384e0a41f775b3abaccf9e75b2e170b2486ed113626c51f1310d9fd65eb8c",
+    "sha256": "a8db2aa06c567145f0f89c39c76bc0e93ea65615986d3d299b85353e0f495de2",
     "item": {
       "id": "mech-mortar-4",
       "name": "Mech Mortar 4",
@@ -5306,7 +5306,7 @@
       "subType": "Artillery",
       "techBase": "BOTH",
       "rulesLevel": "ADVANCED",
-      "damage": 4,
+      "damage": 8,
       "heat": 5,
       "ranges": {
         "minimum": 6,
@@ -5338,7 +5338,7 @@
     "file": "weapons/ballistic-other.json",
     "index": 63,
     "id": "mech-mortar-8",
-    "sha256": "ee822bca37dbe1ceb21281a3ea15b79bc3149273f405ca2ce11accfa34ea5533",
+    "sha256": "dc78732ccaa271d8673fcc7559298b98ad0d3258dfb4187f22620cd824a5b7d3",
     "item": {
       "id": "mech-mortar-8",
       "name": "Mech Mortar 8",
@@ -5346,7 +5346,7 @@
       "subType": "Artillery",
       "techBase": "BOTH",
       "rulesLevel": "ADVANCED",
-      "damage": 8,
+      "damage": 16,
       "heat": 10,
       "ranges": {
         "minimum": 6,
@@ -5378,7 +5378,7 @@
     "file": "weapons/ballistic-other.json",
     "index": 64,
     "id": "clan-mech-mortar-1",
-    "sha256": "3b6c4f5db34e2f5fd9f0cc17e217139745a1ef235c98ff07d75d25211422d05f",
+    "sha256": "0e1959e2a95aba8926abe31e13f85c1c07e8eaa1a8c29df94eeafe21bc78695e",
     "item": {
       "id": "clan-mech-mortar-1",
       "name": "Mech Mortar 1 (Clan)",
@@ -5386,7 +5386,7 @@
       "subType": "Artillery",
       "techBase": "CLAN",
       "rulesLevel": "ADVANCED",
-      "damage": 1,
+      "damage": 2,
       "heat": 1,
       "ranges": {
         "minimum": 6,
@@ -5415,7 +5415,7 @@
     "file": "weapons/ballistic-other.json",
     "index": 65,
     "id": "clan-mech-mortar-2",
-    "sha256": "ace012f48d9409439c8b95983069461b69e4d57ce6b49b907f6274c5334e4393",
+    "sha256": "c9e0f1414686fb6fedc007c85327bca72f8a4ff920091603afc913dd8bb9832c",
     "item": {
       "id": "clan-mech-mortar-2",
       "name": "Mech Mortar 2 (Clan)",
@@ -5423,7 +5423,7 @@
       "subType": "Artillery",
       "techBase": "CLAN",
       "rulesLevel": "ADVANCED",
-      "damage": 2,
+      "damage": 4,
       "heat": 2,
       "ranges": {
         "minimum": 6,
@@ -5452,7 +5452,7 @@
     "file": "weapons/ballistic-other.json",
     "index": 66,
     "id": "clan-mech-mortar-4",
-    "sha256": "4dca42192203e9ef48143a12c57e74f69c0a5250ccb64d20881de391eaa47d4b",
+    "sha256": "58575569827ed0126c3285caa752f241632f693e959ed629f74f859dc0abe96c",
     "item": {
       "id": "clan-mech-mortar-4",
       "name": "Mech Mortar 4 (Clan)",
@@ -5460,7 +5460,7 @@
       "subType": "Artillery",
       "techBase": "CLAN",
       "rulesLevel": "ADVANCED",
-      "damage": 4,
+      "damage": 8,
       "heat": 5,
       "ranges": {
         "minimum": 6,
@@ -5493,7 +5493,7 @@
     "file": "weapons/ballistic-other.json",
     "index": 67,
     "id": "clan-mech-mortar-8",
-    "sha256": "8dadd2bbd949610ca22cc175daa7cbd52c85bcf66d510bdc94f43035700d3677",
+    "sha256": "27044d0f01b2a8fc2d3596ed5bbb82783e34184a6ce2dfdbce43b990b60addaa",
     "item": {
       "id": "clan-mech-mortar-8",
       "name": "Mech Mortar 8 (Clan)",
@@ -5501,7 +5501,7 @@
       "subType": "Artillery",
       "techBase": "CLAN",
       "rulesLevel": "ADVANCED",
-      "damage": 8,
+      "damage": 16,
       "heat": 10,
       "ranges": {
         "minimum": 6,
@@ -6809,7 +6809,10 @@
       },
       "weight": 0.125,
       "criticalSlots": 3,
-      "vehicleSlots": { "tank": 1, "supportVehicle": 3 },
+      "vehicleSlots": {
+        "tank": 1,
+        "supportVehicle": 3
+      },
       "costCBills": 15000,
       "battleValue": 11,
       "introductionYear": 3053,
@@ -13623,7 +13626,10 @@
       },
       "weight": 1.5,
       "criticalSlots": 1,
-      "vehicleSlots": { "tank": 1, "supportVehicle": 1 },
+      "vehicleSlots": {
+        "tank": 1,
+        "supportVehicle": 1
+      },
       "costCBills": 100000,
       "battleValue": 6,
       "introductionYear": 3058,
@@ -13668,7 +13674,10 @@
       },
       "weight": 2.5,
       "criticalSlots": 1,
-      "vehicleSlots": { "tank": 1, "supportVehicle": 1 },
+      "vehicleSlots": {
+        "tank": 1,
+        "supportVehicle": 1
+      },
       "costCBills": 100000,
       "battleValue": 6,
       "introductionYear": 2815,
@@ -15500,7 +15509,10 @@
       },
       "weight": 0.04,
       "criticalSlots": 2,
-      "vehicleSlots": { "tank": 1, "supportVehicle": 2 },
+      "vehicleSlots": {
+        "tank": 1,
+        "supportVehicle": 2
+      },
       "costCBills": 5000,
       "battleValue": 4,
       "introductionYear": 2860,
@@ -15566,7 +15578,10 @@
       },
       "weight": 0.06,
       "criticalSlots": 2,
-      "vehicleSlots": { "tank": 1, "supportVehicle": 2 },
+      "vehicleSlots": {
+        "tank": 1,
+        "supportVehicle": 2
+      },
       "costCBills": 7500,
       "battleValue": 6,
       "introductionYear": 2860,
@@ -16137,7 +16152,10 @@
       },
       "weight": 0.25,
       "criticalSlots": 1,
-      "vehicleSlots": { "tank": 1, "supportVehicle": 1 },
+      "vehicleSlots": {
+        "tank": 1,
+        "supportVehicle": 1
+      },
       "costCBills": 8000,
       "battleValue": 4,
       "introductionYear": 3058,
@@ -16182,7 +16200,10 @@
       },
       "weight": 0.5,
       "criticalSlots": 1,
-      "vehicleSlots": { "tank": 1, "supportVehicle": 1 },
+      "vehicleSlots": {
+        "tank": 1,
+        "supportVehicle": 1
+      },
       "costCBills": 48000,
       "battleValue": 8,
       "introductionYear": 3058,
@@ -16227,7 +16248,10 @@
       },
       "weight": 1,
       "criticalSlots": 1,
-      "vehicleSlots": { "tank": 1, "supportVehicle": 1 },
+      "vehicleSlots": {
+        "tank": 1,
+        "supportVehicle": 1
+      },
       "costCBills": 64000,
       "battleValue": 12,
       "introductionYear": 3058,
@@ -16377,7 +16401,10 @@
       },
       "weight": 0.5,
       "criticalSlots": 1,
-      "vehicleSlots": { "tank": 1, "supportVehicle": 1 },
+      "vehicleSlots": {
+        "tank": 1,
+        "supportVehicle": 1
+      },
       "costCBills": 12000,
       "battleValue": 8,
       "introductionYear": 3058,
@@ -16470,7 +16497,10 @@
       },
       "weight": 1.5,
       "criticalSlots": 1,
-      "vehicleSlots": { "tank": 1, "supportVehicle": 1 },
+      "vehicleSlots": {
+        "tank": 1,
+        "supportVehicle": 1
+      },
       "costCBills": 72000,
       "battleValue": 16,
       "introductionYear": 3058,
@@ -16563,7 +16593,10 @@
       },
       "weight": 2.5,
       "criticalSlots": 2,
-      "vehicleSlots": { "tank": 1, "supportVehicle": 2 },
+      "vehicleSlots": {
+        "tank": 1,
+        "supportVehicle": 2
+      },
       "costCBills": 96000,
       "battleValue": 24,
       "introductionYear": 3058,
@@ -40863,17 +40896,17 @@
   },
   {
     "file": "miscellaneous/other.json",
-    "index": 295,
+    "index": 177,
     "id": "cargo",
-    "sha256": "8da371400e79a283de1f93bdcec51a2f3e7131c44bac56e3965ac3f94b6e617e",
+    "sha256": "6ed9dc988d38a76246df9ad28d59eb7809100dda3e91c3a2626687de56c3a259",
     "item": {
       "id": "cargo",
-      "name": "Cargo (1 ton)",
+      "name": "Cargo",
       "category": "Miscellaneous",
       "techBase": "BOTH",
       "rulesLevel": "STANDARD",
-      "weight": 1,
-      "criticalSlots": 1,
+      "weight": 0,
+      "criticalSlots": 0,
       "vehicleSlots": {
         "tank": 1,
         "supportVehicle": null
@@ -40881,17 +40914,7 @@
       "costCBills": 0,
       "battleValue": 0,
       "introductionYear": 1950,
-      "special": ["industrial"],
-      "allowedUnitTypes": [
-        "BattleMech",
-        "OmniMech",
-        "IndustrialMech",
-        "Vehicle",
-        "VTOL",
-        "Support Vehicle",
-        "Aerospace",
-        "Conventional Fighter"
-      ]
+      "special": ["Variable weight", "Variable critical slots"]
     }
   },
   {
@@ -42928,6 +42951,967 @@
       "allowedUnitTypes": [],
       "special": [
         "https://github.com/MegaMek/megamek/blob/48fcb2f64a1b3f2d575707ce5653dad64927b587/megamek/src/megamek/common/equipment/enums/BombType.java: Light Air-to-Air (LAA) Missiles Ammo"
+      ]
+    }
+  },
+  {
+    "file": "ammunition/artillery.json",
+    "index": 9,
+    "id": "smoke-long-tom-ammo",
+    "sha256": "2314a4a999a5ce68389f607e77d8a66cece085b5c2fd16f70ccd177130b49b88",
+    "item": {
+      "id": "smoke-long-tom-ammo",
+      "name": "Smoke Long Tom Ammo",
+      "category": "Artillery",
+      "variant": "Smoke",
+      "techBase": "BOTH",
+      "rulesLevel": "ADVANCED",
+      "compatibleWeaponIds": ["islongtom-registry"],
+      "shotsPerTon": 5,
+      "weight": 1,
+      "criticalSlots": 1,
+      "costPerTon": 10000,
+      "battleValue": 46,
+      "isExplosive": true,
+      "introductionYear": 1950,
+      "special": [
+        "https://github.com/MegaMek/megamek/blob/48fcb2f64a1b3f2d575707ce5653dad64927b587/megamek/src/megamek/common/equipment/AmmoType.java: Smoke Long Tom Ammo",
+        "Java ammoType:rackSize LONG_TOM:25",
+        "Java munitions: M_SMOKE"
+      ],
+      "allowedUnitTypes": [
+        "BattleMech",
+        "OmniMech",
+        "IndustrialMech",
+        "ProtoMech",
+        "Vehicle",
+        "VTOL",
+        "Support Vehicle"
+      ]
+    }
+  },
+  {
+    "file": "ammunition/artillery.json",
+    "index": 10,
+    "id": "smoke-sniper-ammo",
+    "sha256": "403f5bb91f1aecd30654f73ba6ec6deb0687fb36f473345751b75823920c4dcc",
+    "item": {
+      "id": "smoke-sniper-ammo",
+      "name": "Smoke Sniper Ammo",
+      "category": "Artillery",
+      "variant": "Smoke",
+      "techBase": "BOTH",
+      "rulesLevel": "ADVANCED",
+      "compatibleWeaponIds": ["issniper-registry"],
+      "shotsPerTon": 10,
+      "weight": 1,
+      "criticalSlots": 1,
+      "costPerTon": 6000,
+      "battleValue": 11,
+      "isExplosive": true,
+      "introductionYear": 1950,
+      "special": [
+        "https://github.com/MegaMek/megamek/blob/48fcb2f64a1b3f2d575707ce5653dad64927b587/megamek/src/megamek/common/equipment/AmmoType.java: Smoke Sniper Ammo",
+        "Java ammoType:rackSize SNIPER:20",
+        "Java munitions: M_SMOKE"
+      ],
+      "allowedUnitTypes": [
+        "BattleMech",
+        "OmniMech",
+        "IndustrialMech",
+        "ProtoMech",
+        "Vehicle",
+        "VTOL",
+        "Support Vehicle"
+      ]
+    }
+  },
+  {
+    "file": "ammunition/artillery.json",
+    "index": 11,
+    "id": "smoke-thumper-ammo",
+    "sha256": "69bbed2885eed2273935e6b3407927ddf6bafc04cd4790b5ead1907411c42970",
+    "item": {
+      "id": "smoke-thumper-ammo",
+      "name": "Smoke Thumper Ammo",
+      "category": "Artillery",
+      "variant": "Smoke",
+      "techBase": "BOTH",
+      "rulesLevel": "ADVANCED",
+      "compatibleWeaponIds": ["isthumper-registry"],
+      "shotsPerTon": 20,
+      "weight": 1,
+      "criticalSlots": 1,
+      "costPerTon": 4500,
+      "battleValue": 5,
+      "isExplosive": true,
+      "introductionYear": 1950,
+      "special": [
+        "https://github.com/MegaMek/megamek/blob/48fcb2f64a1b3f2d575707ce5653dad64927b587/megamek/src/megamek/common/equipment/AmmoType.java: Smoke Thumper Ammo",
+        "Java ammoType:rackSize THUMPER:15",
+        "Java munitions: M_SMOKE"
+      ],
+      "allowedUnitTypes": [
+        "BattleMech",
+        "OmniMech",
+        "IndustrialMech",
+        "ProtoMech",
+        "Vehicle",
+        "VTOL",
+        "Support Vehicle"
+      ]
+    }
+  },
+  {
+    "file": "ammunition/artillery.json",
+    "index": 12,
+    "id": "cluster-long-tom-ammo",
+    "sha256": "04e6f6a399e0f58998a14c094e62989d907b5acbbe5789654e76458b23b4268f",
+    "item": {
+      "id": "cluster-long-tom-ammo",
+      "name": "Cluster Long Tom Ammo",
+      "category": "Artillery",
+      "variant": "Cluster",
+      "techBase": "BOTH",
+      "rulesLevel": "ADVANCED",
+      "compatibleWeaponIds": ["islongtom-registry"],
+      "shotsPerTon": 5,
+      "weight": 1,
+      "criticalSlots": 1,
+      "costPerTon": 10000,
+      "battleValue": 46,
+      "isExplosive": true,
+      "introductionYear": 1950,
+      "special": [
+        "https://github.com/MegaMek/megamek/blob/48fcb2f64a1b3f2d575707ce5653dad64927b587/megamek/src/megamek/common/equipment/AmmoType.java: Cluster Long Tom Ammo",
+        "Java ammoType:rackSize LONG_TOM:25",
+        "Java munitions: M_CLUSTER"
+      ],
+      "allowedUnitTypes": [
+        "BattleMech",
+        "OmniMech",
+        "IndustrialMech",
+        "ProtoMech",
+        "Vehicle",
+        "VTOL",
+        "Support Vehicle"
+      ]
+    }
+  },
+  {
+    "file": "ammunition/artillery.json",
+    "index": 13,
+    "id": "cluster-sniper-ammo",
+    "sha256": "a8762395715ebc638a005c4c7ed87ff470e5f2e708959309614f416cbe8ea864",
+    "item": {
+      "id": "cluster-sniper-ammo",
+      "name": "Cluster Sniper Ammo",
+      "category": "Artillery",
+      "variant": "Cluster",
+      "techBase": "BOTH",
+      "rulesLevel": "ADVANCED",
+      "compatibleWeaponIds": ["issniper-registry"],
+      "shotsPerTon": 10,
+      "weight": 1,
+      "criticalSlots": 1,
+      "costPerTon": 6000,
+      "battleValue": 11,
+      "isExplosive": true,
+      "introductionYear": 1950,
+      "special": [
+        "https://github.com/MegaMek/megamek/blob/48fcb2f64a1b3f2d575707ce5653dad64927b587/megamek/src/megamek/common/equipment/AmmoType.java: Cluster Sniper Ammo",
+        "Java ammoType:rackSize SNIPER:20",
+        "Java munitions: M_CLUSTER"
+      ],
+      "allowedUnitTypes": [
+        "BattleMech",
+        "OmniMech",
+        "IndustrialMech",
+        "ProtoMech",
+        "Vehicle",
+        "VTOL",
+        "Support Vehicle"
+      ]
+    }
+  },
+  {
+    "file": "ammunition/artillery.json",
+    "index": 14,
+    "id": "cluster-thumper-ammo",
+    "sha256": "a4a25333a7c5c6b8a8a743ea8a88bcb91087dbe2a6943420e3d5c1a14b0eb87b",
+    "item": {
+      "id": "cluster-thumper-ammo",
+      "name": "Cluster Thumper Ammo",
+      "category": "Artillery",
+      "variant": "Cluster",
+      "techBase": "BOTH",
+      "rulesLevel": "ADVANCED",
+      "compatibleWeaponIds": ["isthumper-registry"],
+      "shotsPerTon": 20,
+      "weight": 1,
+      "criticalSlots": 1,
+      "costPerTon": 4500,
+      "battleValue": 5,
+      "isExplosive": true,
+      "introductionYear": 1950,
+      "special": [
+        "https://github.com/MegaMek/megamek/blob/48fcb2f64a1b3f2d575707ce5653dad64927b587/megamek/src/megamek/common/equipment/AmmoType.java: Cluster Thumper Ammo",
+        "Java ammoType:rackSize THUMPER:15",
+        "Java munitions: M_CLUSTER"
+      ],
+      "allowedUnitTypes": [
+        "BattleMech",
+        "OmniMech",
+        "IndustrialMech",
+        "ProtoMech",
+        "Vehicle",
+        "VTOL",
+        "Support Vehicle"
+      ]
+    }
+  },
+  {
+    "file": "ammunition/artillery.json",
+    "index": 15,
+    "id": "flechette-long-tom-ammo",
+    "sha256": "8d6e562ac2525478c4f5b55841489ebb24328df2df3fcdf8a28ee2aad3e8856b",
+    "item": {
+      "id": "flechette-long-tom-ammo",
+      "name": "Flechette Long Tom Ammo",
+      "category": "Artillery",
+      "variant": "Flechette",
+      "techBase": "BOTH",
+      "rulesLevel": "ADVANCED",
+      "compatibleWeaponIds": ["islongtom-registry"],
+      "shotsPerTon": 5,
+      "weight": 1,
+      "criticalSlots": 1,
+      "costPerTon": 10000,
+      "battleValue": 46,
+      "isExplosive": true,
+      "introductionYear": 2100,
+      "special": [
+        "https://github.com/MegaMek/megamek/blob/48fcb2f64a1b3f2d575707ce5653dad64927b587/megamek/src/megamek/common/equipment/AmmoType.java: Flechette Long Tom Ammo",
+        "Java ammoType:rackSize LONG_TOM:25",
+        "Java munitions: M_FLECHETTE"
+      ],
+      "allowedUnitTypes": [
+        "BattleMech",
+        "OmniMech",
+        "IndustrialMech",
+        "ProtoMech",
+        "Vehicle",
+        "VTOL",
+        "Support Vehicle"
+      ]
+    }
+  },
+  {
+    "file": "ammunition/artillery.json",
+    "index": 16,
+    "id": "flechette-sniper-ammo",
+    "sha256": "5db93bdfef1414814dc1ff39bce51500babe07296378797f13aa32bec77a0cc3",
+    "item": {
+      "id": "flechette-sniper-ammo",
+      "name": "Flechette Sniper Ammo",
+      "category": "Artillery",
+      "variant": "Flechette",
+      "techBase": "BOTH",
+      "rulesLevel": "ADVANCED",
+      "compatibleWeaponIds": ["issniper-registry"],
+      "shotsPerTon": 10,
+      "weight": 1,
+      "criticalSlots": 1,
+      "costPerTon": 6000,
+      "battleValue": 11,
+      "isExplosive": true,
+      "introductionYear": 2100,
+      "special": [
+        "https://github.com/MegaMek/megamek/blob/48fcb2f64a1b3f2d575707ce5653dad64927b587/megamek/src/megamek/common/equipment/AmmoType.java: Flechette Sniper Ammo",
+        "Java ammoType:rackSize SNIPER:20",
+        "Java munitions: M_FLECHETTE"
+      ],
+      "allowedUnitTypes": [
+        "BattleMech",
+        "OmniMech",
+        "IndustrialMech",
+        "ProtoMech",
+        "Vehicle",
+        "VTOL",
+        "Support Vehicle"
+      ]
+    }
+  },
+  {
+    "file": "ammunition/artillery.json",
+    "index": 17,
+    "id": "flechette-thumper-ammo",
+    "sha256": "0ef38aa56ed004822c15f63e440cf6482519eaa7d916202400969b5f6016f548",
+    "item": {
+      "id": "flechette-thumper-ammo",
+      "name": "Flechette Thumper Ammo",
+      "category": "Artillery",
+      "variant": "Flechette",
+      "techBase": "BOTH",
+      "rulesLevel": "ADVANCED",
+      "compatibleWeaponIds": ["isthumper-registry"],
+      "shotsPerTon": 20,
+      "weight": 1,
+      "criticalSlots": 1,
+      "costPerTon": 4500,
+      "battleValue": 5,
+      "isExplosive": true,
+      "introductionYear": 2100,
+      "special": [
+        "https://github.com/MegaMek/megamek/blob/48fcb2f64a1b3f2d575707ce5653dad64927b587/megamek/src/megamek/common/equipment/AmmoType.java: Flechette Thumper Ammo",
+        "Java ammoType:rackSize THUMPER:15",
+        "Java munitions: M_FLECHETTE"
+      ],
+      "allowedUnitTypes": [
+        "BattleMech",
+        "OmniMech",
+        "IndustrialMech",
+        "ProtoMech",
+        "Vehicle",
+        "VTOL",
+        "Support Vehicle"
+      ]
+    }
+  },
+  {
+    "file": "ammunition/artillery.json",
+    "index": 18,
+    "id": "copperhead-long-tom-ammo",
+    "sha256": "b916a845d91e2d4cc368ca0626a236bd5dff02844be71b04ab4a40e459522033",
+    "item": {
+      "id": "copperhead-long-tom-ammo",
+      "name": "Copperhead Long Tom Ammo",
+      "category": "Artillery",
+      "variant": "Other",
+      "techBase": "BOTH",
+      "rulesLevel": "ADVANCED",
+      "compatibleWeaponIds": ["islongtom-registry"],
+      "shotsPerTon": 5,
+      "weight": 1,
+      "criticalSlots": 1,
+      "costPerTon": 15000,
+      "battleValue": 46,
+      "isExplosive": true,
+      "introductionYear": 2640,
+      "reintroductionYear": 3051,
+      "special": [
+        "https://github.com/MegaMek/megamek/blob/48fcb2f64a1b3f2d575707ce5653dad64927b587/megamek/src/megamek/common/equipment/AmmoType.java: Copperhead Long Tom Ammo",
+        "Java ammoType:rackSize LONG_TOM:25",
+        "Java munitions: M_HOMING"
+      ],
+      "allowedUnitTypes": [
+        "BattleMech",
+        "OmniMech",
+        "IndustrialMech",
+        "ProtoMech",
+        "Vehicle",
+        "VTOL",
+        "Support Vehicle"
+      ]
+    }
+  },
+  {
+    "file": "ammunition/artillery.json",
+    "index": 19,
+    "id": "copperhead-sniper-ammo",
+    "sha256": "25b04c297675faaa3b3186fc27d2ff48e9ae2984b948e7dceb3c9382da4a0a1b",
+    "item": {
+      "id": "copperhead-sniper-ammo",
+      "name": "Copperhead Sniper Ammo",
+      "category": "Artillery",
+      "variant": "Other",
+      "techBase": "BOTH",
+      "rulesLevel": "ADVANCED",
+      "compatibleWeaponIds": ["issniper-registry"],
+      "shotsPerTon": 10,
+      "weight": 1,
+      "criticalSlots": 1,
+      "costPerTon": 15000,
+      "battleValue": 11,
+      "isExplosive": true,
+      "introductionYear": 2640,
+      "reintroductionYear": 3051,
+      "special": [
+        "https://github.com/MegaMek/megamek/blob/48fcb2f64a1b3f2d575707ce5653dad64927b587/megamek/src/megamek/common/equipment/AmmoType.java: Copperhead Sniper Ammo",
+        "Java ammoType:rackSize SNIPER:20",
+        "Java munitions: M_HOMING"
+      ],
+      "allowedUnitTypes": [
+        "BattleMech",
+        "OmniMech",
+        "IndustrialMech",
+        "ProtoMech",
+        "Vehicle",
+        "VTOL",
+        "Support Vehicle"
+      ]
+    }
+  },
+  {
+    "file": "ammunition/artillery.json",
+    "index": 20,
+    "id": "copperhead-thumper-ammo",
+    "sha256": "02d6c78934b240bbf4ac86678f8e18d2e73d215aa25c5d853693f020e38568b4",
+    "item": {
+      "id": "copperhead-thumper-ammo",
+      "name": "Copperhead Thumper Ammo",
+      "category": "Artillery",
+      "variant": "Other",
+      "techBase": "BOTH",
+      "rulesLevel": "ADVANCED",
+      "compatibleWeaponIds": ["isthumper-registry"],
+      "shotsPerTon": 20,
+      "weight": 1,
+      "criticalSlots": 1,
+      "costPerTon": 15000,
+      "battleValue": 5,
+      "isExplosive": true,
+      "introductionYear": 2640,
+      "reintroductionYear": 3051,
+      "special": [
+        "https://github.com/MegaMek/megamek/blob/48fcb2f64a1b3f2d575707ce5653dad64927b587/megamek/src/megamek/common/equipment/AmmoType.java: Copperhead Thumper Ammo",
+        "Java ammoType:rackSize THUMPER:15",
+        "Java munitions: M_HOMING"
+      ],
+      "allowedUnitTypes": [
+        "BattleMech",
+        "OmniMech",
+        "IndustrialMech",
+        "ProtoMech",
+        "Vehicle",
+        "VTOL",
+        "Support Vehicle"
+      ]
+    }
+  },
+  {
+    "file": "ammunition/artillery.json",
+    "index": 21,
+    "id": "fascam-long-tom-ammo",
+    "sha256": "8002af637daf7b63f7bfe9493e6d75b56f00d96a43c95359fa6c52ca22dfd044",
+    "item": {
+      "id": "fascam-long-tom-ammo",
+      "name": "FASCAM Long Tom Ammo",
+      "category": "Artillery",
+      "variant": "Thunder",
+      "techBase": "BOTH",
+      "rulesLevel": "ADVANCED",
+      "compatibleWeaponIds": ["islongtom-registry"],
+      "shotsPerTon": 5,
+      "weight": 1,
+      "criticalSlots": 1,
+      "costPerTon": 15000,
+      "battleValue": 100,
+      "isExplosive": true,
+      "introductionYear": 2621,
+      "reintroductionYear": 3051,
+      "special": [
+        "https://github.com/MegaMek/megamek/blob/48fcb2f64a1b3f2d575707ce5653dad64927b587/megamek/src/megamek/common/equipment/AmmoType.java: FASCAM Long Tom Ammo",
+        "Java ammoType:rackSize LONG_TOM:25",
+        "Java munitions: M_FASCAM"
+      ],
+      "allowedUnitTypes": [
+        "BattleMech",
+        "OmniMech",
+        "IndustrialMech",
+        "ProtoMech",
+        "Vehicle",
+        "VTOL",
+        "Support Vehicle"
+      ]
+    }
+  },
+  {
+    "file": "ammunition/artillery.json",
+    "index": 22,
+    "id": "fascam-sniper-ammo",
+    "sha256": "c50f8a4d7e3f351fc31373548c9c2b7bc3694c78ab91637fddec330de540b93d",
+    "item": {
+      "id": "fascam-sniper-ammo",
+      "name": "FASCAM Sniper Ammo",
+      "category": "Artillery",
+      "variant": "Thunder",
+      "techBase": "BOTH",
+      "rulesLevel": "ADVANCED",
+      "compatibleWeaponIds": ["issniper-registry"],
+      "shotsPerTon": 10,
+      "weight": 1,
+      "criticalSlots": 1,
+      "costPerTon": 9000,
+      "battleValue": 160,
+      "isExplosive": true,
+      "introductionYear": 2621,
+      "reintroductionYear": 3051,
+      "special": [
+        "https://github.com/MegaMek/megamek/blob/48fcb2f64a1b3f2d575707ce5653dad64927b587/megamek/src/megamek/common/equipment/AmmoType.java: FASCAM Sniper Ammo",
+        "Java ammoType:rackSize SNIPER:20",
+        "Java munitions: M_FASCAM"
+      ],
+      "allowedUnitTypes": [
+        "BattleMech",
+        "OmniMech",
+        "IndustrialMech",
+        "ProtoMech",
+        "Vehicle",
+        "VTOL",
+        "Support Vehicle"
+      ]
+    }
+  },
+  {
+    "file": "ammunition/artillery.json",
+    "index": 23,
+    "id": "fascam-thumper-ammo",
+    "sha256": "dd31af3cfd9c8aca8f8af7fa7f9981ec4f952cb61796d541de3816ab72cb8c28",
+    "item": {
+      "id": "fascam-thumper-ammo",
+      "name": "FASCAM Thumper Ammo",
+      "category": "Artillery",
+      "variant": "Thunder",
+      "techBase": "BOTH",
+      "rulesLevel": "ADVANCED",
+      "compatibleWeaponIds": ["isthumper-registry"],
+      "shotsPerTon": 20,
+      "weight": 1,
+      "criticalSlots": 1,
+      "costPerTon": 6750,
+      "battleValue": 240,
+      "isExplosive": true,
+      "introductionYear": 2621,
+      "reintroductionYear": 3051,
+      "special": [
+        "https://github.com/MegaMek/megamek/blob/48fcb2f64a1b3f2d575707ce5653dad64927b587/megamek/src/megamek/common/equipment/AmmoType.java: FASCAM Thumper Ammo",
+        "Java ammoType:rackSize THUMPER:15",
+        "Java munitions: M_FASCAM"
+      ],
+      "allowedUnitTypes": [
+        "BattleMech",
+        "OmniMech",
+        "IndustrialMech",
+        "ProtoMech",
+        "Vehicle",
+        "VTOL",
+        "Support Vehicle"
+      ]
+    }
+  },
+  {
+    "file": "ammunition/artillery.json",
+    "index": 24,
+    "id": "arrow-iv-smoke-ammo",
+    "sha256": "b43615400838968493865b19e1cfecee024c810098c27f1922fb07c05c22076d",
+    "item": {
+      "id": "arrow-iv-smoke-ammo",
+      "name": "Arrow IV Smoke Ammo",
+      "category": "Artillery",
+      "variant": "Smoke",
+      "techBase": "INNER_SPHERE",
+      "rulesLevel": "ADVANCED",
+      "compatibleWeaponIds": ["arrow-iv-launcher", "clan-arrow-iv-launcher"],
+      "shotsPerTon": 5,
+      "weight": 1,
+      "criticalSlots": 1,
+      "costPerTon": 10000,
+      "battleValue": 30,
+      "isExplosive": true,
+      "introductionYear": 2595,
+      "extinctionYear": 2840,
+      "reintroductionYear": 3044,
+      "special": [
+        "https://github.com/MegaMek/megamek/blob/48fcb2f64a1b3f2d575707ce5653dad64927b587/megamek/src/megamek/common/equipment/AmmoType.java: ISArrowIVSmokeAmmo",
+        "Java ammoType:rackSize ARROW_IV:20",
+        "Java munitions: M_SMOKE"
+      ],
+      "allowedUnitTypes": [
+        "BattleMech",
+        "OmniMech",
+        "IndustrialMech",
+        "ProtoMech",
+        "Vehicle",
+        "VTOL",
+        "Support Vehicle"
+      ]
+    }
+  },
+  {
+    "file": "ammunition/artillery.json",
+    "index": 25,
+    "id": "clan-arrow-iv-smoke-ammo",
+    "sha256": "79e56f3653f85410b5a09827164eee5ad34f4f0b36de51c3858c9c4fe6d41da0",
+    "item": {
+      "id": "clan-arrow-iv-smoke-ammo",
+      "name": "Arrow IV Smoke Ammo",
+      "category": "Artillery",
+      "variant": "Smoke",
+      "techBase": "CLAN",
+      "rulesLevel": "ADVANCED",
+      "compatibleWeaponIds": ["clan-arrow-iv-launcher", "arrow-iv-launcher"],
+      "shotsPerTon": 5,
+      "weight": 1,
+      "criticalSlots": 1,
+      "costPerTon": 10000,
+      "battleValue": 30,
+      "isExplosive": true,
+      "introductionYear": 2595,
+      "special": [
+        "https://github.com/MegaMek/megamek/blob/48fcb2f64a1b3f2d575707ce5653dad64927b587/megamek/src/megamek/common/equipment/AmmoType.java: CLArrowIVSmokeAmmo",
+        "Java ammoType:rackSize ARROW_IV:20",
+        "Java munitions: M_SMOKE"
+      ],
+      "allowedUnitTypes": [
+        "BattleMech",
+        "OmniMech",
+        "IndustrialMech",
+        "ProtoMech",
+        "Vehicle",
+        "VTOL",
+        "Support Vehicle"
+      ]
+    }
+  },
+  {
+    "file": "ammunition/artillery.json",
+    "index": 26,
+    "id": "is-ammo-sg-mortar-1",
+    "sha256": "aa4726ef93542d1447394a2ea45650071b2128c4077a7c721e8b8b58746ad71d",
+    "item": {
+      "id": "is-ammo-sg-mortar-1",
+      "name": "Semi-Guided Mortar 1 Ammo",
+      "category": "Artillery",
+      "variant": "Other",
+      "techBase": "INNER_SPHERE",
+      "rulesLevel": "ADVANCED",
+      "compatibleWeaponIds": [
+        "mech-mortar-1",
+        "clan-mech-mortar-1",
+        "is-mech-mortar-1-registry"
+      ],
+      "shotsPerTon": 24,
+      "weight": 1,
+      "criticalSlots": 1,
+      "costPerTon": 28000,
+      "battleValue": 1.2,
+      "isExplosive": true,
+      "introductionYear": 3050,
+      "special": [
+        "https://github.com/MegaMek/megamek/blob/48fcb2f64a1b3f2d575707ce5653dad64927b587/megamek/src/megamek/common/equipment/AmmoType.java: IS Ammo SG Mortar-1",
+        "Java ammoType:rackSize MEK_MORTAR:1",
+        "Java munitions: M_SEMIGUIDED"
+      ],
+      "allowedUnitTypes": [
+        "BattleMech",
+        "OmniMech",
+        "IndustrialMech",
+        "ProtoMech",
+        "Vehicle",
+        "VTOL",
+        "Support Vehicle"
+      ]
+    }
+  },
+  {
+    "file": "ammunition/artillery.json",
+    "index": 27,
+    "id": "is-ammo-sg-mortar-2",
+    "sha256": "9576272f8c6a97574b590740a892e8def6ecc65b3346bc68c937dadc046d6ca0",
+    "item": {
+      "id": "is-ammo-sg-mortar-2",
+      "name": "Semi-Guided Mortar 2 Ammo",
+      "category": "Artillery",
+      "variant": "Other",
+      "techBase": "INNER_SPHERE",
+      "rulesLevel": "ADVANCED",
+      "compatibleWeaponIds": [
+        "mech-mortar-2",
+        "clan-mech-mortar-2",
+        "is-mech-mortar-2-registry"
+      ],
+      "shotsPerTon": 12,
+      "weight": 1,
+      "criticalSlots": 1,
+      "costPerTon": 28000,
+      "battleValue": 2.4,
+      "isExplosive": true,
+      "introductionYear": 3050,
+      "special": [
+        "https://github.com/MegaMek/megamek/blob/48fcb2f64a1b3f2d575707ce5653dad64927b587/megamek/src/megamek/common/equipment/AmmoType.java: IS Ammo SG Mortar-2",
+        "Java ammoType:rackSize MEK_MORTAR:2",
+        "Java munitions: M_SEMIGUIDED"
+      ],
+      "allowedUnitTypes": [
+        "BattleMech",
+        "OmniMech",
+        "IndustrialMech",
+        "ProtoMech",
+        "Vehicle",
+        "VTOL",
+        "Support Vehicle"
+      ]
+    }
+  },
+  {
+    "file": "ammunition/artillery.json",
+    "index": 28,
+    "id": "is-ammo-sg-mortar-4",
+    "sha256": "777e0ee0b6df47614fda0b7ac80a87ce5f06ae7f80e76c072d017cc2a5ddce38",
+    "item": {
+      "id": "is-ammo-sg-mortar-4",
+      "name": "Semi-Guided Mortar 4 Ammo",
+      "category": "Artillery",
+      "variant": "Other",
+      "techBase": "INNER_SPHERE",
+      "rulesLevel": "ADVANCED",
+      "compatibleWeaponIds": ["mech-mortar-4", "clan-mech-mortar-4"],
+      "shotsPerTon": 6,
+      "weight": 1,
+      "criticalSlots": 1,
+      "costPerTon": 28000,
+      "battleValue": 3.6,
+      "isExplosive": true,
+      "introductionYear": 3050,
+      "special": [
+        "https://github.com/MegaMek/megamek/blob/48fcb2f64a1b3f2d575707ce5653dad64927b587/megamek/src/megamek/common/equipment/AmmoType.java: IS Ammo SG Mortar-4",
+        "Java ammoType:rackSize MEK_MORTAR:4",
+        "Java munitions: M_SEMIGUIDED"
+      ],
+      "allowedUnitTypes": [
+        "BattleMech",
+        "OmniMech",
+        "IndustrialMech",
+        "ProtoMech",
+        "Vehicle",
+        "VTOL",
+        "Support Vehicle"
+      ]
+    }
+  },
+  {
+    "file": "ammunition/artillery.json",
+    "index": 29,
+    "id": "is-ammo-sg-mortar-8",
+    "sha256": "16f02daa75356d6f74c719284cf87c943193d8d4aa16923cbd875957b3a827e2",
+    "item": {
+      "id": "is-ammo-sg-mortar-8",
+      "name": "Semi-Guided Mortar 8 Ammo",
+      "category": "Artillery",
+      "variant": "Other",
+      "techBase": "INNER_SPHERE",
+      "rulesLevel": "ADVANCED",
+      "compatibleWeaponIds": [
+        "mech-mortar-8",
+        "clan-mech-mortar-8",
+        "clan-mech-mortar-8-registry"
+      ],
+      "shotsPerTon": 4,
+      "weight": 1,
+      "criticalSlots": 1,
+      "costPerTon": 28000,
+      "battleValue": 7.2,
+      "isExplosive": true,
+      "introductionYear": 3050,
+      "special": [
+        "https://github.com/MegaMek/megamek/blob/48fcb2f64a1b3f2d575707ce5653dad64927b587/megamek/src/megamek/common/equipment/AmmoType.java: IS Ammo SG Mortar-8",
+        "Java ammoType:rackSize MEK_MORTAR:8",
+        "Java munitions: M_SEMIGUIDED"
+      ],
+      "allowedUnitTypes": [
+        "BattleMech",
+        "OmniMech",
+        "IndustrialMech",
+        "ProtoMech",
+        "Vehicle",
+        "VTOL",
+        "Support Vehicle"
+      ]
+    }
+  },
+  {
+    "file": "ammunition/java-registry.json",
+    "index": 122,
+    "id": "is-ammo-sc-mortar-4-registry",
+    "sha256": "07109400658ea66f4638e9492b0d38a754c8654bf2d9c8530bcd86f4293eea36",
+    "item": {
+      "id": "is-ammo-sc-mortar-4-registry",
+      "name": "Shaped Charge Mortar 4 Ammo",
+      "category": "Artillery",
+      "techBase": "BOTH",
+      "rulesLevel": "STANDARD",
+      "weight": 1,
+      "criticalSlots": 1,
+      "battleValue": 3.6,
+      "introductionYear": 2521,
+      "reintroductionYear": 3043,
+      "variant": "Standard",
+      "shotsPerTon": 6,
+      "kgPerShot": 166.66666666666666,
+      "compatibleWeaponIds": ["mech-mortar-4", "clan-mech-mortar-4"],
+      "costPerTon": 28000,
+      "isExplosive": true,
+      "special": [
+        "https://github.com/MegaMek/megamek/blob/48fcb2f64a1b3f2d575707ce5653dad64927b587/megamek/src/megamek/common/equipment/AmmoType.java: IS Ammo SC Mortar-4",
+        "Java ammoType:rackSize MEK_MORTAR:4",
+        "Java munitions: M_STANDARD"
+      ],
+      "allowedUnitTypes": [
+        "BattleMech",
+        "OmniMech",
+        "IndustrialMech",
+        "ProtoMech",
+        "Vehicle",
+        "VTOL",
+        "Support Vehicle",
+        "Aerospace",
+        "Conventional Fighter",
+        "Small Craft",
+        "DropShip",
+        "JumpShip",
+        "WarShip",
+        "Space Station"
+      ]
+    }
+  },
+  {
+    "file": "ammunition/java-registry.json",
+    "index": 123,
+    "id": "clan-ammo-sc-mortar-1-registry",
+    "sha256": "0b4dd5ee57b9ff2d4766f3d82de94eb46d177caace43b768da05f14758a3381e",
+    "item": {
+      "id": "clan-ammo-sc-mortar-1-registry",
+      "name": "Shaped Charge Mortar 1 Ammo",
+      "category": "Artillery",
+      "techBase": "CLAN",
+      "rulesLevel": "STANDARD",
+      "weight": 1,
+      "criticalSlots": 1,
+      "battleValue": 1.2,
+      "introductionYear": 2830,
+      "variant": "Standard",
+      "shotsPerTon": 24,
+      "kgPerShot": 41.666666666666664,
+      "compatibleWeaponIds": [
+        "clan-mech-mortar-1",
+        "mech-mortar-1",
+        "is-mech-mortar-1-registry"
+      ],
+      "costPerTon": 28000,
+      "isExplosive": true,
+      "special": [
+        "https://github.com/MegaMek/megamek/blob/48fcb2f64a1b3f2d575707ce5653dad64927b587/megamek/src/megamek/common/equipment/AmmoType.java: Clan Ammo SC Mortar-1",
+        "Java ammoType:rackSize MEK_MORTAR:1",
+        "Java munitions: M_STANDARD"
+      ],
+      "allowedUnitTypes": [
+        "BattleMech",
+        "OmniMech",
+        "IndustrialMech",
+        "ProtoMech",
+        "Vehicle",
+        "VTOL",
+        "Support Vehicle",
+        "Aerospace",
+        "Conventional Fighter",
+        "Small Craft",
+        "DropShip",
+        "JumpShip",
+        "WarShip",
+        "Space Station"
+      ]
+    }
+  },
+  {
+    "file": "ammunition/java-registry.json",
+    "index": 124,
+    "id": "clan-ammo-sc-mortar-2-registry",
+    "sha256": "3d3e8e4b43d2b946a8c53a59240a0a1070e17fe6f0c534d22c8b3dc95cc25cba",
+    "item": {
+      "id": "clan-ammo-sc-mortar-2-registry",
+      "name": "Shaped Charge Mortar 2 Ammo",
+      "category": "Artillery",
+      "techBase": "CLAN",
+      "rulesLevel": "STANDARD",
+      "weight": 1,
+      "criticalSlots": 1,
+      "battleValue": 2.4,
+      "introductionYear": 2830,
+      "variant": "Standard",
+      "shotsPerTon": 12,
+      "kgPerShot": 83.33333333333333,
+      "compatibleWeaponIds": [
+        "clan-mech-mortar-2",
+        "mech-mortar-2",
+        "is-mech-mortar-2-registry"
+      ],
+      "costPerTon": 28000,
+      "isExplosive": true,
+      "special": [
+        "https://github.com/MegaMek/megamek/blob/48fcb2f64a1b3f2d575707ce5653dad64927b587/megamek/src/megamek/common/equipment/AmmoType.java: Clan Ammo SC Mortar-2",
+        "Java ammoType:rackSize MEK_MORTAR:2",
+        "Java munitions: M_STANDARD"
+      ],
+      "allowedUnitTypes": [
+        "BattleMech",
+        "OmniMech",
+        "IndustrialMech",
+        "ProtoMech",
+        "Vehicle",
+        "VTOL",
+        "Support Vehicle",
+        "Aerospace",
+        "Conventional Fighter",
+        "Small Craft",
+        "DropShip",
+        "JumpShip",
+        "WarShip",
+        "Space Station"
+      ]
+    }
+  },
+  {
+    "file": "ammunition/java-registry.json",
+    "index": 125,
+    "id": "clan-ammo-sc-mortar-4-registry",
+    "sha256": "4bc2f93d13ac738779bdf168045caa77c93b511a340efef1229e6defa8e9f3e2",
+    "item": {
+      "id": "clan-ammo-sc-mortar-4-registry",
+      "name": "Shaped Charge Mortar 4 Ammo",
+      "category": "Artillery",
+      "techBase": "CLAN",
+      "rulesLevel": "STANDARD",
+      "weight": 1,
+      "criticalSlots": 1,
+      "battleValue": 3.6,
+      "introductionYear": 2830,
+      "variant": "Standard",
+      "shotsPerTon": 6,
+      "kgPerShot": 166.66666666666666,
+      "compatibleWeaponIds": ["clan-mech-mortar-4", "mech-mortar-4"],
+      "costPerTon": 28000,
+      "isExplosive": true,
+      "special": [
+        "https://github.com/MegaMek/megamek/blob/48fcb2f64a1b3f2d575707ce5653dad64927b587/megamek/src/megamek/common/equipment/AmmoType.java: Clan Ammo SC Mortar-4",
+        "Java ammoType:rackSize MEK_MORTAR:4",
+        "Java munitions: M_STANDARD"
+      ],
+      "allowedUnitTypes": [
+        "BattleMech",
+        "OmniMech",
+        "IndustrialMech",
+        "ProtoMech",
+        "Vehicle",
+        "VTOL",
+        "Support Vehicle",
+        "Aerospace",
+        "Conventional Fighter",
+        "Small Craft",
+        "DropShip",
+        "JumpShip",
+        "WarShip",
+        "Space Station"
       ]
     }
   }

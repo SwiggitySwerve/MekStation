@@ -207,6 +207,9 @@ const HEX_TARGET: Record<HexTargetKind | StructureKind, string> = {
 function hexShotEffect(p: IHexAttackResolvedPayload): string {
   if (p.homing && !p.homing.targetId) return ': no unit marked by TAG nearby';
   if (p.homing && !p.hit) return '';
+  if (p.hit && p.round === 'fascam') return ' and laid mines';
+  if (p.hit && p.round === 'smoke') return ' and laid smoke';
+  if (p.hit && p.round === 'flechette') return ' with flechettes';
   if (p.hit) return ` for ${p.damage}`;
   if (p.flak && p.landed) return ` and burst at ${p.landed.q},${p.landed.r}`;
   if (p.landed) return ` and landed at ${p.landed.q},${p.landed.r}`;
@@ -372,6 +375,8 @@ const UNIT_ORDER_LOG_TEXT: Readonly<Record<UnitOrder, string>> = {
   'lay-charges': 'Starts laying demolition charges',
   'set-charges': 'Demolition charges set',
   'detonate-charges': 'Demolition charges explode at the end of the turn',
+  'lay-mines': 'Laid mines, so it does not fire this turn',
+  'lay-mines-after-move': 'Mines after its move: order given or taken back',
 };
 
 const GHOST_TARGET_RESULT: Readonly<

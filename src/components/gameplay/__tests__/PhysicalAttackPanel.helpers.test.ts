@@ -118,6 +118,7 @@ const ALL_REASON_CODES = [
   'SquadJumpedOnBooster',
   'SquadSwarming',
   'LayingCharges',
+  'LaidMines',
   'SquadNotSwarming',
   'TargetNotInWater',
   'AttackerHasNoEffuser',
