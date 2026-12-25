@@ -6,6 +6,7 @@ import { fireEvent, render, screen, within } from '@testing-library/react';
 
 import type { ICampaign } from '@/types/campaign/Campaign';
 
+import { applyPreset, newCampaignOptions } from '@/lib/campaign/presetService';
 import CampaignOptionsPage from '@/pages/gameplay/campaigns/[id]/options';
 import {
   changeCampaignOption,
@@ -17,6 +18,8 @@ import {
   resetCampaignStore,
   useCampaignStore as campaignStore,
 } from '@/stores/campaign/useCampaignStore';
+import { CampaignPreset } from '@/types/campaign/CampaignPreset';
+import { CampaignType } from '@/types/campaign/CampaignType';
 import { createGuestCoopSession } from '@/types/campaign/CoopSession';
 import { CAMPAIGN_OPTION_SECTIONS } from '@/types/campaign/options/campaignOptionSectionList';
 import {
@@ -39,18 +42,30 @@ jest.mock('next/router', () => ({
 
 const live = (): ICampaign => campaignStore().getState().campaign!;
 const fields = () =>
-  allCampaignOptionSections(live().options).flatMap((s) => s.fields);
+  allCampaignOptionSections(live().options, newCampaignOptions(live())).flatMap(
+    (s) => s.fields,
+  );
 const changedIds = () =>
   fields()
     .filter((field) => !field.isDefault)
     .map((field) => field.id);
+
+const create = (preset: CampaignPreset) =>
+  campaignStore()
+    .getState()
+    .createCampaign(
+      'Options',
+      'mercenary',
+      applyPreset(preset, CampaignType.MERCENARY),
+      { preset },
+    );
 
 beforeEach(() => {
   window.localStorage.clear();
   useCampaignPersistenceStore.getState().reset();
   resetCampaignStore();
   useCampaignRosterStore.getState().reset();
-  campaignStore().getState().createCampaign('Options', 'mercenary');
+  create(CampaignPreset.CUSTOM);
 });
 
 afterEach(() => {
@@ -123,34 +138,47 @@ describe('the list of options', () => {
     expect(changedIds()).toEqual([]);
   });
 
-  it('does not call an option changed that an older campaign never had', () => {
+  it('marks what an older campaign has otherwise, and keeps it until reset', () => {
+    // Made before the preset and this option were stored.
     const { useRecentPromotionModifier: _, ...older } = live().options;
-    campaignStore().getState().updateCampaign({ options: older });
-    const bonus = () =>
-      fields().find(({ id }) => id === 'useRecentPromotionModifier');
-    expect(bonus()).toMatchObject({ value: true, defaultValue: false });
-    expect(changedIds()).toEqual([]);
+    campaignStore()
+      .getState()
+      .updateCampaign({ options: older, activePreset: undefined });
+    const id = 'useRecentPromotionModifier';
+    expect(fields().find((field) => field.id === id)).toMatchObject({
+      value: true,
+      defaultValue: false,
+    });
+    expect(changedIds()).toEqual([id]);
 
-    // Resetting leaves such a campaign as it was.
-    resetCampaignOptions(fields().map((field) => field.id));
-    expect(live().options).not.toHaveProperty('useRecentPromotionModifier');
+    // Another change writes nothing about it.
+    changeCampaignOption('scenarioXP', 7);
+    resetCampaignOptions(['scenarioXP']);
+    expect(live().options).not.toHaveProperty(id);
 
-    // Once the player sets it, it is like any other.
-    changeCampaignOption('useRecentPromotionModifier', false);
+    resetCampaignOptions([id]);
+    expect(live().options.useRecentPromotionModifier).toBe(false);
     expect(changedIds()).toEqual([]);
-    changeCampaignOption('useRecentPromotionModifier', true);
-    expect(changedIds()).toEqual(['useRecentPromotionModifier']);
   });
+
+  it.each([CampaignPreset.STANDARD, CampaignPreset.CASUAL])(
+    'finds nothing changed in a new %s campaign',
+    (preset) => {
+      create(preset);
+      expect(changedIds()).toEqual([]);
+      // The same options are changes for a campaign without a preset.
+      campaignStore().getState().updateCampaign({ activePreset: undefined });
+      expect(changedIds()).not.toEqual([]);
+    },
+  );
 });
 
 describe('resetting through the store', () => {
-  it('refuses an unavailable option with its sentence, and a guest', () => {
-    const refused = {
+  it('refuses to change an unavailable option, an unknown one and a guest', () => {
+    expect(changeCampaignOption('taxRate', 5)).toEqual({
       applied: false,
       reason: 'Turn on Salaries By Role first.',
-    };
-    expect(changeCampaignOption('taxRate', 5)).toEqual(refused);
-    expect(resetCampaignOptions(['taxRate'])).toEqual(refused);
+    });
     expect(resetCampaignOptions(['nonsense'])).toMatchObject({
       applied: false,
     });
@@ -191,6 +219,8 @@ describe('the page', () => {
     for (const { title } of CAMPAIGN_OPTION_SECTIONS)
       fireEvent.change(jump, { target: { value: title } });
   };
+  const filters = () =>
+    fireEvent.click(screen.getByRole('button', { name: /^Filters/ }));
   const confirm = () =>
     fireEvent.click(screen.getByTestId('confirm-reset-btn'));
 
@@ -259,6 +289,8 @@ describe('the page', () => {
 
   it('filters by technology and by units or equipment', () => {
     render(<CampaignOptionsPage />);
+    expect(screen.queryByLabelText('Technology')).toBeNull();
+    filters();
     choose('Technology', 'clan');
     expect(row('clanAcquisitionPenalty')).toBeInTheDocument();
     expect(row('innerSphereAcquisitionPenalty')).toBeNull();
@@ -278,6 +310,12 @@ describe('the page', () => {
     expect(row('sellUnits')).toBeInTheDocument();
     expect(row('sellParts')).toBeNull();
     choose('Applies To', 'equipment');
+    // Folded, the button still says that a filter is set.
+    filters();
+    expect(screen.queryByLabelText('Applies To')).toBeNull();
+    expect(screen.getByRole('button', { name: /^Filters/ })).toHaveTextContent(
+      '1',
+    );
     expect(prices('Equipment')).toBeInTheDocument();
     expect(prices('Units')).toBeNull();
     expect(row('sellParts')).toBeInTheDocument();
@@ -294,8 +332,9 @@ describe('the page', () => {
       within(section('experience')).getByText('1 changed'),
     ).toBeInTheDocument();
     expect(within(section('healing')).queryByText(/changed/)).toBeNull();
+    filters();
     choose('Show', 'changed');
-    expect(row('scenarioXP')).toHaveTextContent('Changed. Default:');
+    expect(row('scenarioXP')).toHaveTextContent('Changed. New campaign:');
     expect(row('salaryMultiplier')).toBeInTheDocument();
     expect(row('payForSalaries')).toBeNull();
     expect(screen.queryByTestId('option-section-healing')).toBeNull();
@@ -319,6 +358,7 @@ describe('the page', () => {
     fireEvent.change(search, { target: { value: 'wounded pilot' } });
     expect(table()).toBeNull();
     fireEvent.change(search, { target: { value: '' } });
+    filters();
     choose('Show', 'changed');
     expect(table()).toBeNull();
   });
@@ -371,10 +411,40 @@ describe('the page', () => {
       });
     render(<CampaignOptionsPage />);
     fireEvent.click(screen.getByRole('button', { name: 'Reset All' }));
+    const dialog = screen.getByRole('dialog');
+    expect(dialog).toHaveTextContent('Salary Multiplier2 → 1');
+    expect(dialog).toHaveTextContent('Group Prices1 set → None');
     confirm();
     expect(changedIds()).toEqual([]);
     expect(live().options.priceGroups).toBeUndefined();
-    expect(screen.getByRole('button', { name: 'Reset All' })).toBeDisabled();
+    expect(screen.queryByRole('button', { name: 'Reset All' })).toBeNull();
+    expect(
+      screen.getByText('Every setting is as in a new Custom campaign.'),
+    ).toBeInTheDocument();
+  });
+
+  it('keeps an unticked setting, and everything after Cancel', () => {
+    changeCampaignOption('salaryMultiplier', 2);
+    changeCampaignOption('scenarioXP', 7);
+    const before = live().options;
+    render(<CampaignOptionsPage />);
+    const ask = () => {
+      fireEvent.click(screen.getByRole('button', { name: 'Reset All' }));
+      return within(screen.getByRole('dialog'));
+    };
+    fireEvent.click(ask().getByRole('button', { name: 'Cancel' }));
+    expect(live().options).toBe(before);
+    const lines = ask().getAllByRole('checkbox');
+    expect(lines).toHaveLength(2);
+    for (const line of lines) fireEvent.click(line);
+    expect(screen.getByTestId('confirm-reset-btn')).toBeDisabled();
+    fireEvent.click(screen.getByRole('checkbox', { name: /^Salary/ }));
+    expect(screen.getByTestId('confirm-reset-btn')).toHaveTextContent(
+      'Reset 1 Setting',
+    );
+    confirm();
+    expect(live().options.salaryMultiplier).toBe(1);
+    expect(live().options.scenarioXP).toBe(7);
   });
 
   it('clears the group prices with the Prices section', () => {

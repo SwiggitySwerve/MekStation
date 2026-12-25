@@ -6,6 +6,7 @@ import type { IPendingWrite } from '@/lib/campaign/persistence/campaignPendingWr
 import type { IStarmapTravelPreview } from '@/lib/starmap/starmapTravelTypes';
 import type { IActivityLogEntry } from '@/types/campaign/ActivityLog';
 import type { ICampaign, ICampaignOptions } from '@/types/campaign/Campaign';
+import type { CampaignPreset } from '@/types/campaign/CampaignPreset';
 import type { ICampaignRosterEntry } from '@/types/campaign/CampaignRosterEntry';
 import type { ICampaignAuthoritativeState } from '@/types/campaign/CampaignSync';
 import type { CampaignType } from '@/types/campaign/CampaignType';
@@ -39,6 +40,8 @@ export interface CampaignCommitResult {
 
 /** What a new campaign is made with, apart from its in-game options. */
 export interface ICreateCampaignSetup {
+  /** The preset its options come from. */
+  readonly preset?: CampaignPreset;
   /** Stamped on `campaign.coopSession` at creation time. */
   readonly coopSession?: ICoopSession;
   /** A mercenary company when absent. */

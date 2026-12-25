@@ -18,13 +18,12 @@ export const NO_FILTERS: IOptionFilters = {
   kind: '',
 };
 
-export const isFiltering = ({
-  search,
-  show,
-  tech,
-  kind,
-}: IOptionFilters): boolean =>
-  search.trim() !== '' || show !== 'all' || tech !== '' || kind !== '';
+/** How many filters are set beside the search. */
+export const activeFilters = ({ show, tech, kind }: IOptionFilters): number =>
+  [show !== 'all', tech !== '', kind !== ''].filter(Boolean).length;
+
+export const isFiltering = (filters: IOptionFilters): boolean =>
+  filters.search.trim() !== '' || activeFilters(filters) > 0;
 
 /** Whether every word of the search stands somewhere in the text. */
 export function matchesSearch(search: string, text: string): boolean {

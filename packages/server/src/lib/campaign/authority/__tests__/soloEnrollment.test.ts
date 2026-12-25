@@ -282,6 +282,7 @@ describe('buildSoloEnrollment', () => {
       // Committed by the caller's transaction: rules bound and designs pinned.
       const read = readCampaign('solo-enrolled-1');
       if (read.kind !== 'ok') throw new Error(read.kind);
+      expect(read.record.body.activePreset).toBe(input.selectedPreset);
       expect(read.record.body.houseRules).toMatchObject({
         ...input.selection,
         revision: 1,

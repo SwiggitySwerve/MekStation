@@ -72,7 +72,7 @@ export default function CampaignOptionsPage(): React.ReactElement {
       )}
       {loaded && (
         <CampaignOptionsPanel
-          options={campaign.options}
+          campaign={campaign}
           lockedReason={optionChangeRefusal(campaign)}
           onChange={handleChange}
           onChangeCell={(group, tech, cell) =>

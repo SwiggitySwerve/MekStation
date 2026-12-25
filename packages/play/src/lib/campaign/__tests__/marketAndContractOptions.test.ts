@@ -308,9 +308,10 @@ it('changes nothing at the defaults, which the Options page shows', async () => 
     salvage(older()).mercenaryAward,
   );
 
-  const fields = allCampaignOptionSections(older().options).flatMap(
-    (section) => section.fields,
-  );
+  const fields = allCampaignOptionSections(
+    older().options,
+    older().options,
+  ).flatMap((section) => section.fields);
   expect(KEYS.map((key) => fields.find(({ id }) => id === key)?.value)).toEqual(
     [false, 1, true, 800, false],
   );
