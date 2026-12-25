@@ -279,6 +279,14 @@ test('the host has the server settle a co-op battle, and it counts for both', as
     await expect(guest.getByText(/^(1 \/ 0|0 \/ 1)$/)).toBeVisible({
       timeout: 30_000,
     });
+    // It also tells the guest how the battle ended and how their unit came back.
+    const result = guest.getByTestId(/^last-battle-/);
+    await expect(
+      result.getByRole('heading', {
+        name: /^Last Battle: (Victory|Defeat|Draw) in Turn \d+$/,
+      }),
+    ).toBeVisible();
+    await expect(result.getByTestId(/^casualty-status-/)).toHaveCount(1);
   } finally {
     await Promise.all([host.context().close(), guest.context().close()]);
   }
