@@ -10,6 +10,7 @@ import { isStandardTSMName } from '../equipment/equipmentNameKeys';
 import {
   calculateMechRunMP,
   calculateMaxRunMPWithModifiers,
+  isHardenedArmor,
   type MovementModifiers,
 } from './mechMovement';
 import { roundSupportComponentWeight } from './vehicle/supportRounding';
@@ -31,7 +32,7 @@ export function calculateRunMP(walkMP: number, mechArmorType?: string): number {
     return 0;
   }
   return calculateMechRunMP(walkMP, {
-    hardenedArmor: mechArmorType?.toLowerCase() === 'hardened',
+    hardenedArmor: isHardenedArmor(mechArmorType),
   });
 }
 
@@ -249,6 +250,7 @@ export function calculateEnhancedMaxRunMP(
   walkMP: number,
   enhancement: string | null | undefined,
   hasBoth: boolean = false,
+  armorType?: string,
 ): number | undefined {
   if (!enhancement && !hasBoth) return undefined;
 
@@ -259,5 +261,5 @@ export function calculateEnhancedMaxRunMP(
       : [];
 
   const modifiers = getMovementModifiersFromEquipment(equipmentNames);
-  return calculateMaxRunMPWithModifiers(walkMP, modifiers);
+  return calculateMaxRunMPWithModifiers(walkMP, modifiers, armorType);
 }
