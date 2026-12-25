@@ -6,7 +6,10 @@
 
 import type { CampaignHouseRules } from '@/types/gameplay/HouseRules';
 
-import { EVENT_TS } from '@/lib/campaign/delivery/__tests__/grantProjectionHarness';
+import {
+  EVENT_TS,
+  REVOKED_AT,
+} from '@/lib/campaign/delivery/__tests__/grantProjectionHarness';
 import { SQLiteCampaignReplicaStore } from '@/lib/campaign/replica/SQLiteCampaignReplicaStore';
 import { bindCampaignSyncConnection } from '@/lib/multiplayer/server/bindCampaignSyncConnection';
 import { getSQLiteService } from '@/services/persistence/SQLiteService';
@@ -124,6 +127,25 @@ describe('room-code guest rejoin', () => {
       expect(JSON.stringify(socket.sent)).not.toContain(GM_MARKER);
       expect(JSON.stringify(socket.sent)).not.toContain(SAVE_SECRET_PILOT);
     }
+  });
+
+  it('cuts the guest off at the next event once the grant is withdrawn', async () => {
+    const socket = await joinGuest();
+    harness.grantStore.revokeGrant(activeGuestGrantId(), REVOKED_AT);
+    await advanceDay('day-after-the-withdrawal');
+    await drain(() => socket.closes.length > 0);
+    await advanceDay('another-day');
+    await drain();
+
+    expect(dayFrames(socket)).toBe(0);
+    expect(socket.closes).toHaveLength(1);
+    expect(framesOf(socket, 'Close')).toEqual([
+      expect.objectContaining({
+        code: 'AUTH_REJECTED',
+        reason: 'no-active-membership',
+      }),
+    ]);
+    expect(entry().syncSession.isParticipantAttached(GUEST_ID)).toBe(false);
   });
 
   it('ignores a copy an earlier build stored and leaves it as it was', async () => {

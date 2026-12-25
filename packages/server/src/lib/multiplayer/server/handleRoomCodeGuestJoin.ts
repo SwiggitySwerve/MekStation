@@ -28,6 +28,7 @@ import {
   roomCodeGuestClientSnapshotEvent,
 } from '@/lib/campaign/coop/roomCodeGuestHydration';
 import { buildScopedCampaignSnapshot } from '@/lib/campaign/delivery/buildScopedCampaignSnapshot';
+import { isCampaignGrantActive } from '@/lib/campaign/delivery/CampaignGrantMembershipSource';
 import { campaignGrantPageView } from '@/lib/campaign/delivery/projectCampaignStreamForGrant';
 import { grantAllowsScope } from '@/lib/campaign/grants/campaignGrantGuards';
 import { createHostCampaignEventJournal } from '@/lib/campaign/sync/hostCampaignEventJournal';
@@ -206,6 +207,7 @@ export async function handleRoomCodeGuestJoin(
   const detachLive = deps.entry.syncSession.attachLiveParticipant(function (
     event,
   ) {
+    if (!grantStillActive(deps, channel, grant.grantId)) return;
     sendAfterSnapshot(
       campaignEventWireFrame(deps.matchId, event, channel.nowIso()),
     );
@@ -238,6 +240,29 @@ export async function handleRoomCodeGuestJoin(
   sendGuestSnapshot(deps, grant.campaignId, state, joinHead, nowIso);
   releaseSnapshot();
   return 'served';
+}
+
+/**
+ * False once the game master withdrew the guest's grant, or it cannot be
+ * read; the socket is then closed with the refusal the page does not retry.
+ */
+function grantStillActive(
+  deps: IHandleRoomCodeGuestJoinDeps,
+  channel: ICampaignGrantChannelDeps,
+  grantId: string,
+): boolean {
+  let grant;
+  try {
+    grant = channel.projectDeps.grantStore.getGrant(grantId);
+  } catch {
+    deps.closeTyped('INTERNAL_ERROR', 'grant-store-unavailable');
+    return false;
+  }
+  if (grant !== null && isCampaignGrantActive(grant, channel.nowIso())) {
+    return true;
+  }
+  deps.closeTyped('AUTH_REJECTED', 'no-active-membership');
+  return false;
 }
 
 /**
