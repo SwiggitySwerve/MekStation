@@ -8,7 +8,6 @@
  * - UnitRepository: Has versioning and snapshot logic (not standard CRUD)
  */
 
-import type { ICrudRepository } from '@/services/core/ICrudRepository';
 import type { IContact, IStoredContact } from '@/types/vault';
 
 import {
@@ -24,7 +23,7 @@ import { getSQLiteService } from '@/services/persistence';
 /**
  * Repository for vault contact persistence
  */
-export class ContactRepository implements ICrudRepository<IContact> {
+export class ContactRepository {
   private initialized = false;
 
   /**
@@ -140,22 +139,6 @@ export class ContactRepository implements ICrudRepository<IContact> {
   };
 
   /**
-   * Get contact by public key
-   */
-  readonly getByPublicKey = async (
-    publicKey: string,
-  ): Promise<IContact | null> => {
-    await this.initialize();
-    const sqlite = getSQLiteService().getDatabase();
-
-    const row = sqlite
-      .prepare('SELECT * FROM vault_contacts WHERE public_key = ?')
-      .get(publicKey) as IStoredContact | undefined;
-
-    return row ? this.rowToContact(row) : null;
-  };
-
-  /**
    * Get all contacts
    */
   readonly getAll = async (): Promise<IContact[]> => {
@@ -167,41 +150,6 @@ export class ContactRepository implements ICrudRepository<IContact> {
         'SELECT * FROM vault_contacts ORDER BY COALESCE(nickname, display_name)',
       )
       .all() as IStoredContact[];
-
-    return rows.map((row) => this.rowToContact(row));
-  };
-
-  /**
-   * Get all trusted contacts
-   */
-  readonly getTrusted = async (): Promise<IContact[]> => {
-    await this.initialize();
-    const sqlite = getSQLiteService().getDatabase();
-
-    const rows = sqlite
-      .prepare(
-        'SELECT * FROM vault_contacts WHERE is_trusted = 1 ORDER BY COALESCE(nickname, display_name)',
-      )
-      .all() as IStoredContact[];
-
-    return rows.map((row) => this.rowToContact(row));
-  };
-
-  /**
-   * Search contacts by name (nickname or display name)
-   */
-  readonly search = async (query: string): Promise<IContact[]> => {
-    await this.initialize();
-    const sqlite = getSQLiteService().getDatabase();
-
-    const searchPattern = `%${query}%`;
-    const rows = sqlite
-      .prepare(`
-        SELECT * FROM vault_contacts 
-        WHERE nickname LIKE ? OR display_name LIKE ? OR friend_code LIKE ?
-        ORDER BY COALESCE(nickname, display_name)
-      `)
-      .all(searchPattern, searchPattern, searchPattern) as IStoredContact[];
 
     return rows.map((row) => this.rowToContact(row));
   };
@@ -258,109 +206,6 @@ export class ContactRepository implements ICrudRepository<IContact> {
   };
 
   /**
-   * Update last seen timestamp
-   */
-  readonly updateLastSeen = async (
-    id: string,
-    lastSeenAt: string,
-  ): Promise<boolean> => {
-    await this.initialize();
-    const sqlite = getSQLiteService().getDatabase();
-
-    const result = sqlite
-      .prepare('UPDATE vault_contacts SET last_seen_at = ? WHERE id = ?')
-      .run(lastSeenAt, id);
-
-    return result.changes > 0;
-  };
-
-  /**
-   * Update contact's display info from their identity
-   */
-  readonly updateFromIdentity = async (
-    id: string,
-    displayName: string,
-    avatar: string | null,
-  ): Promise<boolean> => {
-    await this.initialize();
-    const sqlite = getSQLiteService().getDatabase();
-
-    const result = sqlite
-      .prepare(
-        'UPDATE vault_contacts SET display_name = ?, avatar = ? WHERE id = ?',
-      )
-      .run(displayName, avatar, id);
-
-    return result.changes > 0;
-  };
-
-  /**
-   * Update a contact (ICrudRepository interface method)
-   * Updates multiple fields of a contact at once
-   */
-  readonly update = async (
-    id: string,
-    data: Partial<IContact>,
-  ): Promise<IContact> => {
-    await this.initialize();
-    const sqlite = getSQLiteService().getDatabase();
-
-    // Get current contact
-    const current = await this.getById(id);
-    if (!current) {
-      throw new Error(`Contact with id ${id} not found`);
-    }
-
-    // Build update statement dynamically based on provided fields
-    const updates: string[] = [];
-    const values: unknown[] = [];
-
-    if (data.nickname !== undefined) {
-      updates.push('nickname = ?');
-      values.push(data.nickname);
-    }
-    if (data.displayName !== undefined) {
-      updates.push('display_name = ?');
-      values.push(data.displayName);
-    }
-    if (data.avatar !== undefined) {
-      updates.push('avatar = ?');
-      values.push(data.avatar);
-    }
-    if (data.isTrusted !== undefined) {
-      updates.push('is_trusted = ?');
-      values.push(data.isTrusted ? 1 : 0);
-    }
-    if (data.notes !== undefined) {
-      updates.push('notes = ?');
-      values.push(data.notes);
-    }
-    if (data.lastSeenAt !== undefined) {
-      updates.push('last_seen_at = ?');
-      values.push(data.lastSeenAt);
-    }
-
-    // If no fields to update, return current contact
-    if (updates.length === 0) {
-      return current;
-    }
-
-    // Execute update
-    values.push(id);
-    const stmt = sqlite.prepare(
-      `UPDATE vault_contacts SET ${updates.join(', ')} WHERE id = ?`,
-    );
-    stmt.run(...values);
-
-    // Return updated contact
-    const updated = await this.getById(id);
-    if (!updated) {
-      throw new Error(`Failed to retrieve updated contact with id ${id}`);
-    }
-    return updated;
-  };
-
-  /**
    * Delete a contact
    */
   readonly delete = async (id: string): Promise<boolean> => {
@@ -372,50 +217,6 @@ export class ContactRepository implements ICrudRepository<IContact> {
       .run(id);
 
     return result.changes > 0;
-  };
-
-  /**
-   * Delete a contact by friend code
-   */
-  readonly deleteByFriendCode = async (
-    friendCode: string,
-  ): Promise<boolean> => {
-    await this.initialize();
-    const sqlite = getSQLiteService().getDatabase();
-
-    const result = sqlite
-      .prepare('DELETE FROM vault_contacts WHERE friend_code = ?')
-      .run(friendCode);
-
-    return result.changes > 0;
-  };
-
-  /**
-   * Check if a friend code exists in contacts
-   */
-  readonly exists = async (friendCode: string): Promise<boolean> => {
-    await this.initialize();
-    const sqlite = getSQLiteService().getDatabase();
-
-    const row = sqlite
-      .prepare('SELECT 1 FROM vault_contacts WHERE friend_code = ?')
-      .get(friendCode);
-
-    return !!row;
-  };
-
-  /**
-   * Get contact count
-   */
-  readonly count = async (): Promise<number> => {
-    await this.initialize();
-    const sqlite = getSQLiteService().getDatabase();
-
-    const row = sqlite
-      .prepare('SELECT COUNT(*) as count FROM vault_contacts')
-      .get() as { count: number };
-
-    return row.count;
   };
 
   /**

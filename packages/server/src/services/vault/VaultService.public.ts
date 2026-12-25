@@ -4,7 +4,6 @@ import type {
   PermissionLevel,
   ShareableContentType,
   ContentCategory,
-  IPermissionGrant,
 } from '@/types/vault';
 
 export async function makePublic(
@@ -94,31 +93,4 @@ export async function removeFolderPublicAccess(
   }
 
   return true;
-}
-
-export async function isPublic(
-  permissionService: PermissionService,
-  itemId: string,
-  itemType: ShareableContentType,
-): Promise<PermissionLevel | null> {
-  const result = await permissionService.check(
-    'public',
-    'item',
-    `${itemType}:${itemId}`,
-  );
-  return result.level;
-}
-
-export async function isFolderPublic(
-  permissionService: PermissionService,
-  folderId: string,
-): Promise<PermissionLevel | null> {
-  const result = await permissionService.check('public', 'folder', folderId);
-  return result.level;
-}
-
-export async function getPublicItems(
-  permissionService: PermissionService,
-): Promise<IPermissionGrant[]> {
-  return permissionService.getGrantsForGrantee('public');
 }

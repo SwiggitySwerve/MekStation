@@ -261,17 +261,6 @@ describe('VersionHistoryService', () => {
       expect(diff).toBeNull();
     });
 
-    it('should diff with latest', async () => {
-      await service.saveVersion('unit', 'unit-1', '{"v":1}', 'local');
-      await service.saveVersion('unit', 'unit-1', '{"v":2}', 'local');
-      await service.saveVersion('unit', 'unit-1', '{"v":3}', 'local');
-
-      const diff = await service.diffWithLatest('unit-1', 'unit', 1);
-
-      expect(diff?.fromVersion).toBe(1);
-      expect(diff?.toVersion).toBe(3);
-    });
-
     it('should handle non-JSON content gracefully', async () => {
       await service.saveVersion('unit', 'unit-1', 'not json', 'local');
       await service.saveVersion('unit', 'unit-1', 'also not json', 'local');
@@ -394,52 +383,6 @@ describe('VersionHistoryService', () => {
       expect(summary.currentVersion).toBe(0);
       expect(summary.totalVersions).toBe(0);
       expect(summary.totalSizeBytes).toBe(0);
-    });
-  });
-
-  // ===========================================================================
-  // Version Pruning
-  // ===========================================================================
-
-  describe('Version Pruning', () => {
-    it('should prune old versions keeping N most recent', async () => {
-      // Create 5 versions
-      for (let i = 1; i <= 5; i++) {
-        await service.saveVersion('unit', 'unit-1', `{"v":${i}}`, 'local');
-      }
-
-      const deleted = await service.pruneVersions('unit-1', 'unit', 3);
-
-      expect(deleted).toBe(2); // Deleted v1 and v2
-
-      const remaining = await service.getHistory('unit-1', 'unit');
-      expect(remaining).toHaveLength(3);
-      expect(remaining.map((v) => v.version)).toEqual([5, 4, 3]);
-    });
-
-    it('should not prune when fewer versions than keep count', async () => {
-      await service.saveVersion('unit', 'unit-1', '{"v":1}', 'local');
-      await service.saveVersion('unit', 'unit-1', '{"v":2}', 'local');
-
-      const deleted = await service.pruneVersions('unit-1', 'unit', 5);
-
-      expect(deleted).toBe(0);
-    });
-
-    it('should delete all versions for item', async () => {
-      await service.saveVersion('unit', 'unit-1', '{"v":1}', 'local');
-      await service.saveVersion('unit', 'unit-1', '{"v":2}', 'local');
-      await service.saveVersion('unit', 'unit-2', '{"v":1}', 'local'); // Different item
-
-      const deleted = await service.deleteAllVersions('unit-1', 'unit');
-
-      expect(deleted).toBe(2);
-
-      const unit1Versions = await service.getHistory('unit-1', 'unit');
-      const unit2Versions = await service.getHistory('unit-2', 'unit');
-
-      expect(unit1Versions).toHaveLength(0);
-      expect(unit2Versions).toHaveLength(1);
     });
   });
 

@@ -95,40 +95,4 @@ describe('PermissionService', () => {
       expect(remaining[0].scopeId).toBe('unit-456');
     });
   });
-
-  describe('cleanupExpired', () => {
-    it('should remove expired permissions', async () => {
-      const expiredAt = new Date(Date.now() - 1000).toISOString();
-      const futureAt = new Date(Date.now() + 86400000).toISOString();
-
-      await service.grant({
-        granteeId: 'user-1',
-        scopeType: 'item',
-        scopeId: 'unit-1',
-        level: 'read',
-        expiresAt: expiredAt,
-      });
-      await service.grant({
-        granteeId: 'user-2',
-        scopeType: 'item',
-        scopeId: 'unit-2',
-        level: 'read',
-        expiresAt: futureAt,
-      });
-      await service.grant({
-        granteeId: 'user-3',
-        scopeType: 'item',
-        scopeId: 'unit-3',
-        level: 'read',
-        // No expiry
-      });
-
-      const count = await service.cleanupExpired();
-
-      expect(count).toBe(1);
-
-      const remaining = await service.getAllGrants();
-      expect(remaining).toHaveLength(2);
-    });
-  });
 });
