@@ -129,7 +129,7 @@ Take an item off when it is built. Add one when you leave something undone. "Dec
 
 ## Screens
 
-- **Game master tools on a wide screen or an older battle keep the older layout.** Small screens open them in the battle layout. A wide screen, and a battle saved before turns were taken one by one, keep the older one. _Where:_ `useBattlePresentation` in `src/components/gameplay/compactBattle/BattleLayoutToggle.tsx`.
+- **Game master tools in an older battle keep the older layout.** On purpose: only a battle saved before turns were taken one by one shows them that way. _Where:_ `useBattlePresentation` in `src/components/gameplay/GameplayLayout.tsx`.
 - **Backward leg on a phone.** On a move of one hex the facing arrow covers most of the dashed leg, so only the mark beside it says backwards. _Where:_ `src/components/gameplay/turnSequence/MovementTraces.tsx`.
 - **Orders on the shared battle board are bare icons.** The largest yellow button (Hold Position or Lock in Movement) shows its name only as a tooltip, which a phone does not have, and the posture and unit orders are icons with a number. _Where:_ `src/components/gameplay/MovementIntentComposer/BudgetResolver.tsx`, `PosturePalette.tsx` beside it.
 
