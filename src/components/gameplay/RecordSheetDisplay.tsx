@@ -264,6 +264,7 @@ export function RecordSheetDisplay({
                   heat={state.heat}
                   heatSinks={heatDissipation}
                   lifeSupportHits={state.componentDamage?.lifeSupport ?? 0}
+                  slowed={state.combatState?.kind !== 'aero'}
                 />
               </div>
             )}

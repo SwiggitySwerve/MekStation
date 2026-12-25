@@ -1,17 +1,10 @@
 import { CriticalEffectType, type ICriticalEffect } from '@/types/gameplay';
 
-import type {
-  CriticalHitEvent,
-  IComponentDamageState,
-  ICriticalSlotEntry,
-} from './types';
+import type { IComponentDamageState, ICriticalSlotEntry } from './types';
 
 export function applyWeaponHit(
   slot: ICriticalSlotEntry,
-  _unitId: string,
-  _location: string,
   componentDamage: IComponentDamageState,
-  _events: CriticalHitEvent[],
 ): { effect: ICriticalEffect; updatedDamage: IComponentDamageState } {
   const weaponName = slot.weaponId ?? slot.componentName;
   const updatedDamage = {
@@ -29,12 +22,10 @@ export function applyWeaponHit(
   };
 }
 
-export function applyHeatSinkHit(
-  _unitId: string,
-  _location: string,
-  componentDamage: IComponentDamageState,
-  _events: CriticalHitEvent[],
-): { effect: ICriticalEffect; updatedDamage: IComponentDamageState } {
+export function applyHeatSinkHit(componentDamage: IComponentDamageState): {
+  effect: ICriticalEffect;
+  updatedDamage: IComponentDamageState;
+} {
   const updatedDamage = {
     ...componentDamage,
     heatSinksDestroyed: componentDamage.heatSinksDestroyed + 1,
@@ -48,12 +39,10 @@ export function applyHeatSinkHit(
   };
 }
 
-export function applyJumpJetHit(
-  _unitId: string,
-  _location: string,
-  componentDamage: IComponentDamageState,
-  _events: CriticalHitEvent[],
-): { effect: ICriticalEffect; updatedDamage: IComponentDamageState } {
+export function applyJumpJetHit(componentDamage: IComponentDamageState): {
+  effect: ICriticalEffect;
+  updatedDamage: IComponentDamageState;
+} {
   const updatedDamage = {
     ...componentDamage,
     jumpJetsDestroyed: componentDamage.jumpJetsDestroyed + 1,
@@ -69,10 +58,7 @@ export function applyJumpJetHit(
 
 export function applyAmmoHit(
   slot: ICriticalSlotEntry,
-  _unitId: string,
-  _location: string,
   componentDamage: IComponentDamageState,
-  _events: CriticalHitEvent[],
 ): { effect: ICriticalEffect; updatedDamage: IComponentDamageState } {
   return {
     effect: {

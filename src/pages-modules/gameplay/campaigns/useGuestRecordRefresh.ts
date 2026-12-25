@@ -8,7 +8,7 @@ import { useEffect } from 'react';
 import type { ICampaign } from '@/types/campaign/Campaign';
 
 import { useCampaignMirrorStore } from '@/lib/p2p/campaignMirrorStore';
-import { useCampaignPersistenceStore } from '@/stores/campaign/useCampaignPersistenceStore';
+import { readGuestCampaignAgain } from '@/stores/campaign/coopCampaignProjection';
 
 /** Re-read a guest's campaign record whenever the host's state changes. */
 export function useGuestRecordRefresh(campaign: ICampaign | null): void {
@@ -18,6 +18,6 @@ export function useGuestRecordRefresh(campaign: ICampaign | null): void {
 
   useEffect(() => {
     if (!guestCampaignId || !hostState) return;
-    void useCampaignPersistenceStore.getState().loadCampaign(guestCampaignId);
+    void readGuestCampaignAgain(guestCampaignId);
   }, [guestCampaignId, hostState]);
 }

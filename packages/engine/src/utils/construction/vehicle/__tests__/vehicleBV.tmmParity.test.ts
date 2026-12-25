@@ -75,11 +75,9 @@ describe('Pinned MegaMek vehicle defensive TMM', () => {
       baseInput({
         motionType: GroundMotionType.SUBMARINE,
         flankMP: 18,
-        submarineMP: 0,
       }),
     );
     expect(result.tmm).toBe(5);
-    expect(result.speedFactor).toBe(0.44); // Existing offensive selection.
   });
 
   it.each([

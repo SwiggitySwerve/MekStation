@@ -335,7 +335,6 @@ describe('calculateBattleValueForUnit — AEROSPACE dispatch', () => {
     if (dispatched?.kind !== 'aerospace') {
       throw new Error('Expected aerospace dispatch result');
     }
-    // Conventional fighters get a 0.8 sub-type multiplier per spec.
     expect(dispatched.breakdown.subTypeMultiplier).toBeCloseTo(1.0, 4);
   });
 

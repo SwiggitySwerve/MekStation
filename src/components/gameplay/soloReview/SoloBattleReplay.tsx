@@ -10,6 +10,7 @@ import { useId, useMemo, type ReactElement } from 'react';
 import type { IGameSession, IGameState } from '@/types/gameplay';
 
 import { Button, Notice, Select } from '@/components/ui';
+import { DataTable, type DataColumn } from '@/components/ui/DataTable';
 import { UnitEndSign } from '@/components/ui/LogKind';
 import { useSharedReplayPlayer } from '@/hooks/replay';
 import { soloReplaySource } from '@/hooks/replay/soloReplayOpening';
@@ -17,12 +18,8 @@ import { soloReplaySource } from '@/hooks/replay/soloReplayOpening';
 import { BattleLogRow } from '../battleLog/BattleLogRow';
 import { replayLog } from '../battleLog/replayLogRows';
 import { getPhaseDisplayName } from '../EventLogDisplay.helpers';
-import { cellClass, panelClass, unitNames } from '../soloUnitDisplay';
-import {
-  NoValue,
-  pilotColumn,
-  ReviewTableViewport,
-} from './SoloBattleReview.sections';
+import { panelClass, unitNames } from '../soloUnitDisplay';
+import { NoValue, pilotColumn } from './SoloBattleReview.sections';
 import { reviewUnitRows, sideLabel } from './soloReviewModel';
 
 export interface ISoloBattleReplayProps {
@@ -97,6 +94,38 @@ function ReplayCursor({
   );
   const rows = reviewUnitRows(replay.currentState, session.units);
   const people = pilotColumn(rows.map((row) => row.pilotOrCrew));
+  const columns: readonly DataColumn<(typeof rows)[number]>[] = [
+    { key: 'unit', header: 'Unit', cell: (row) => row.name, rowHeader: true },
+    { key: 'side', header: 'Side', cell: (row) => sideLabel(row.side) },
+    { key: 'hex', header: 'Hex', cell: (row) => row.hex },
+    { key: 'facing', header: 'Facing', cell: (row) => row.facing },
+    {
+      key: 'heat',
+      header: 'Heat',
+      cell: (row) => row.heat ?? <NoValue label="No Heat Scale" />,
+      numeric: true,
+    },
+    { key: 'armor', header: 'Armor', cell: (row) => row.armor, numeric: true },
+    {
+      key: 'structure',
+      header: 'Structure',
+      cell: (row) => row.structure,
+      numeric: true,
+    },
+    {
+      key: 'people',
+      header: people.heading,
+      cell: (row) => people.cell(row.pilotOrCrew),
+      numeric: true,
+    },
+    {
+      key: 'status',
+      header: 'Status',
+      cell: (row) => (
+        <UnitEndSign code={row.status.toLowerCase()} word={row.status} />
+      ),
+    },
+  ];
   const event = replay.currentEvent;
   const position = `Event ${replay.currentIndex + 1} of ${replay.totalEvents}`;
   // The log row that tells this event.
@@ -113,7 +142,7 @@ function ReplayCursor({
       <div
         role="group"
         aria-label="Replay Controls"
-        className="mt-3 flex flex-wrap items-center gap-2"
+        className="mt-3 grid grid-cols-2 gap-2 sm:flex sm:flex-wrap sm:items-center"
       >
         <Button
           size="sm"
@@ -143,24 +172,26 @@ function ReplayCursor({
         >
           Last Event
         </Button>
-        <label
-          htmlFor={turnId}
-          className="text-text-theme-secondary ml-auto text-sm"
-        >
-          Jump to Turn
-        </label>
-        <div className="w-36">
-          <Select
-            id={turnId}
-            value={event?.turn ?? turns[0]}
-            onChange={(change) =>
-              replay.jumpToTurn(Number(change.target.value))
-            }
-            options={turns.map((turn) => ({
-              value: String(turn),
-              label: `Turn ${turn}`,
-            }))}
-          />
+        <div className="col-span-2 flex items-center gap-2 sm:ml-auto">
+          <label
+            htmlFor={turnId}
+            className="text-text-theme-secondary shrink-0 text-sm"
+          >
+            Jump to Turn
+          </label>
+          <div className="min-w-0 flex-1 sm:w-36 sm:flex-none">
+            <Select
+              id={turnId}
+              value={event?.turn ?? turns[0]}
+              onChange={(change) =>
+                replay.jumpToTurn(Number(change.target.value))
+              }
+              options={turns.map((turn) => ({
+                value: String(turn),
+                label: `Turn ${turn}`,
+              }))}
+            />
+          </div>
         </div>
       </div>
       <label
@@ -192,77 +223,19 @@ function ReplayCursor({
         <p className="text-text-theme-muted text-xs">{context}</p>
         {logRow && <BattleLogRow row={logRow} showRoll />}
       </div>
-      <ReviewTableViewport label="Recorded Unit State Table">
-        <table
-          className="w-full text-sm"
-          data-testid="solo-review-replay-state"
-        >
-          <caption className="text-text-theme-secondary mb-2 text-left text-xs">
-            {`Recorded state after event ${replay.currentIndex + 1}`}
-          </caption>
-          <thead className="text-text-theme-secondary text-xs">
-            <tr>
-              <th scope="col" className={`${cellClass} text-left`}>
-                Unit
-              </th>
-              <th scope="col" className={`${cellClass} text-left`}>
-                Side
-              </th>
-              <th scope="col" className={`${cellClass} text-left`}>
-                Hex
-              </th>
-              <th scope="col" className={`${cellClass} text-left`}>
-                Facing
-              </th>
-              <th scope="col" className={`${cellClass} text-right`}>
-                Heat
-              </th>
-              <th scope="col" className={`${cellClass} text-right`}>
-                Armor
-              </th>
-              <th scope="col" className={`${cellClass} text-right`}>
-                Structure
-              </th>
-              <th scope="col" className={`${cellClass} text-right`}>
-                {people.heading}
-              </th>
-              <th scope="col" className={`${cellClass} text-left`}>
-                Status
-              </th>
-            </tr>
-          </thead>
-          <tbody className="text-text-theme-primary">
-            {rows.map((row) => (
-              <tr
-                key={row.unitId}
-                className="border-border-theme-subtle border-t"
-                data-testid={`solo-review-replay-unit-${row.unitId}`}
-              >
-                <th scope="row" className={`${cellClass} text-left`}>
-                  {row.name}
-                </th>
-                <td className={cellClass}>{sideLabel(row.side)}</td>
-                <td className={cellClass}>{row.hex}</td>
-                <td className={cellClass}>{row.facing}</td>
-                <td className={`${cellClass} text-right`}>
-                  {row.heat ?? <NoValue label="No Heat Scale" />}
-                </td>
-                <td className={`${cellClass} text-right`}>{row.armor}</td>
-                <td className={`${cellClass} text-right`}>{row.structure}</td>
-                <td className={`${cellClass} text-right`}>
-                  {people.cell(row.pilotOrCrew)}
-                </td>
-                <td className={cellClass}>
-                  <UnitEndSign
-                    code={row.status.toLowerCase()}
-                    word={row.status}
-                  />
-                </td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
-      </ReviewTableViewport>
+      <p className="text-text-theme-secondary my-2 text-xs">
+        {`Recorded state after event ${replay.currentIndex + 1}`}
+      </p>
+      <DataTable
+        label="Recorded Unit State"
+        blocks
+        columns={columns}
+        rows={rows}
+        rowKey={(row) => row.unitId}
+        rowProps={(row) => ({
+          'data-testid': `solo-review-replay-unit-${row.unitId}`,
+        })}
+      />
     </>
   );
 }

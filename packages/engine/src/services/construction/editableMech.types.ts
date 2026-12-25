@@ -5,6 +5,7 @@
  */
 import type { ArmorTypeEnum } from '@/types/construction/ArmorType';
 import type { CockpitType } from '@/types/construction/CockpitType';
+import type { IArmorAllocation as IBipedArmorAllocation } from '@/types/construction/ComponentInterfaces';
 import type { EngineType } from '@/types/construction/EngineType';
 import type { GyroType } from '@/types/construction/GyroType';
 import type { HeatSinkType } from '@/types/construction/HeatSinkType';
@@ -67,18 +68,7 @@ export interface IEditableMech {
 /**
  * Armor allocation per location
  */
-export interface IArmorAllocation {
-  readonly head: number;
-  readonly centerTorso: number;
-  readonly centerTorsoRear: number;
-  readonly leftTorso: number;
-  readonly leftTorsoRear: number;
-  readonly rightTorso: number;
-  readonly rightTorsoRear: number;
-  readonly leftArm: number;
-  readonly rightArm: number;
-  readonly leftLeg: number;
-  readonly rightLeg: number;
+export interface IArmorAllocation extends IBipedArmorAllocation {
   // Quad-specific locations (optional)
   readonly frontLeftLeg?: number;
   readonly frontRightLeg?: number;

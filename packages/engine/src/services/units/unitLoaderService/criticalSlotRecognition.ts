@@ -10,6 +10,7 @@ import { representedCriticalSlots } from '@/utils/construction/slotOperations/pa
 import { getFixedSlotNames } from '@/utils/construction/slotOperations/topology';
 
 import type {
+  CriticalSlotSystemContext,
   ICriticalSlotRecognitionInput,
   ICriticalSlotRecognitionResult,
   IRecognizedCriticalEntry,
@@ -27,6 +28,22 @@ import {
 } from './criticalSlotResolution';
 import { isPreservableMobility } from './distributedEnhancementRecovery';
 import { isSourcePhysicalWeapon } from './sourceWeaponMounts';
+
+/** The system slots these systems fix in one location. */
+function fixedSlotsFor(
+  systems: CriticalSlotSystemContext,
+  location: MechLocation,
+): ReadonlyMap<number, string> {
+  return getFixedSlotNames(
+    location,
+    systems.engineType,
+    systems.engineRating,
+    systems.gyroType,
+    systems.armActuators,
+    systems.cockpitType,
+    systems.configuration,
+  );
+}
 
 /**
  * Keep each safe source cell independently. Each cell must lie in
@@ -46,15 +63,7 @@ export function sourceOnlyCriticalSlotsOf(
   const fixedAt = (location: MechLocation) => {
     let fixed = fixedByLocation.get(location);
     if (!fixed) {
-      fixed = getFixedSlotNames(
-        location,
-        systems.engineType,
-        systems.engineRating,
-        systems.gyroType,
-        systems.armActuators,
-        systems.cockpitType,
-        configuration,
-      );
+      fixed = fixedSlotsFor(systems, location);
       fixedByLocation.set(location, fixed);
     }
     return fixed;
@@ -132,17 +141,7 @@ export function recognizeResolvedCriticalSlotEntries(
   const cells: IRecognizedCriticalEntry[] = [];
   for (const [location, slots] of resolvedByLocation) {
     const systems = input.systems;
-    const fixed = systems
-      ? getFixedSlotNames(
-          location,
-          systems.engineType,
-          systems.engineRating,
-          systems.gyroType,
-          systems.armActuators,
-          systems.cockpitType,
-          systems.configuration,
-        )
-      : undefined;
+    const fixed = systems ? fixedSlotsFor(systems, location) : undefined;
     for (const slot of slots) {
       const { text, parsedToken, index } = slot;
       if (

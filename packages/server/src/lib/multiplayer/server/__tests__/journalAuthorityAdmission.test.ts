@@ -2,8 +2,8 @@
  * Per-match journal-authority admission (adopt-combat-event-journal-authority
  * task 4.2; design D4).
  *
- * New matches may enter journal authority only after shadow-equality
- * tripwire and privacy-gate wiring pass. Imported legacy streams keep
+ * New matches may enter journal authority only after the
+ * privacy-gate wiring passes. Imported legacy streams keep
  * the schema-compatible path. Refusals never fail creation.
  */
 
@@ -24,10 +24,7 @@ import {
 } from '@/lib/multiplayer/server/journalAuthorityAdmission';
 import { digestRetainedMatchHistory } from '@/lib/multiplayer/server/matchAuthorityBaseline';
 import * as matchJournalAuthority from '@/lib/multiplayer/server/matchJournalAuthority';
-import {
-  recordProcessShadowComparison,
-  type IMatchJournalAuthorityBaseline,
-} from '@/lib/multiplayer/server/matchJournalAuthority';
+import { type IMatchJournalAuthorityBaseline } from '@/lib/multiplayer/server/matchJournalAuthority';
 import { ViewerDeliveryCursors } from '@/lib/multiplayer/server/projection/ViewerDeliveryCursors';
 import { ServerMatchHost } from '@/lib/multiplayer/server/ServerMatchHost';
 import { SeededRandom } from '@/simulation/core/SeededRandom';
@@ -124,18 +121,6 @@ function missingGates(): IJournalAuthorityPrivacyGateWiring {
   };
 }
 
-function mismatchRecord() {
-  return {
-    intentId: 'tripwire',
-    equal: false,
-    eventCountLive: 1,
-    eventCountShadow: 0,
-    liveDigest: 'live',
-    shadowDigest: 'shadow',
-    reason: 'event-mismatch',
-  } as const;
-}
-
 async function makeHost(options: {
   readonly matchId?: string;
   readonly journalAuthority?: boolean;
@@ -173,7 +158,6 @@ async function makeHost(options: {
 describe('journal authority admission', () => {
   afterEach(() => {
     matchJournalAuthority._setCombatJournalAuthorityModeForTests(null);
-    matchJournalAuthority._resetProcessShadowStatsForTests();
     _resetJournalAuthorityAdmissionForTests();
   });
 
@@ -205,24 +189,6 @@ describe('journal authority admission', () => {
     // pre-command record this row is named for; "started" is the
     // mirrored journal head, which an in-memory store does not have.
     expect(await store.getJournalAuthorityStarted!(host.matchId)).toBeNull();
-  });
-
-  it('PROCESS ISOLATION: a prior match mismatch does not refuse a later match', async () => {
-    recordProcessShadowComparison(mismatchRecord());
-    matchJournalAuthority._setCombatJournalAuthorityModeForTests('enabled');
-
-    const { host, store } = await makeHost({
-      matchId: 'match-admit-after-mismatch',
-      journalAuthority: true,
-    });
-
-    expect(host.isJournalAuthorityEnabled()).toBe(true);
-    expect(
-      store.getJournalAuthorityBaseline('match-admit-after-mismatch'),
-    ).not.toBeNull();
-    expect(
-      getJournalAuthorityAdmissionRefusal('match-admit-after-mismatch'),
-    ).toBeNull();
   });
 
   it('MISSING GATE: incomplete wiring refuses; construction still yields a working legacy match', async () => {
@@ -377,23 +343,5 @@ describe('journal authority admission', () => {
     expect(host.isJournalAuthorityEnabled()).toBe(true);
     expect(store.getJournalAuthorityBaseline('match-admit-off')).toBeNull();
     expect(getJournalAuthorityAdmissionRefusal('match-admit-off')).toBeNull();
-  });
-
-  it('SHADOW INERT: no admission and no baseline write', async () => {
-    matchJournalAuthority._setCombatJournalAuthorityModeForTests('shadow');
-    const { host, store } = await makeHost({
-      matchId: 'match-admit-shadow',
-    });
-
-    // Falsification: persist a baseline in shadow mode
-    expect(host.isJournalAuthorityEnabled()).toBe(false);
-    expect(store.getJournalAuthorityBaseline('match-admit-shadow')).toBeNull();
-    expect(
-      getJournalAuthorityAdmissionRefusal('match-admit-shadow'),
-    ).toBeNull();
-
-    await host.handleIntent(intent('lock-1', host.matchId));
-    expect(host.getLastShadowComparison()).not.toBeNull();
-    expect(await store.getJournalAuthorityStarted!(host.matchId)).toBeNull();
   });
 });

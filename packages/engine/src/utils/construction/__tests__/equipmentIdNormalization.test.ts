@@ -86,10 +86,8 @@ describe('normalizeEquipmentId', () => {
     });
 
     it('should handle (R) rear-mount suffix in medium-laser-(r)', () => {
-      // (R) suffix is typically stripped by lowercase normalization
       const result = normalizeEquipmentId('medium-laser-(r)');
-      // Current behavior: (r) is part of the ID, not stripped by normalization
-      // This documents current behavior
+      // (r) is not stripped by normalization.
       expect(result).toBe('medium-laser-(r)');
     });
   });

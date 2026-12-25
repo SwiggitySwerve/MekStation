@@ -71,18 +71,18 @@ const STANDARD_COMPONENT_HANDLERS: Partial<
       events,
       options.secondSeatAlive,
     ),
-  sensor: (_slot, unitId, location, componentDamage, events) =>
-    applySensorHit(unitId, location, componentDamage, events),
+  sensor: (_slot, _unitId, _location, componentDamage) =>
+    applySensorHit(componentDamage),
   life_support: (_slot, unitId, location, componentDamage, events) =>
     applyLifeSupportHit(unitId, location, componentDamage, events),
   actuator: (slot, unitId, location, componentDamage, events) =>
     applyActuatorHit(slot, unitId, location, componentDamage, events),
-  heat_sink: (_slot, unitId, location, componentDamage, events) =>
-    applyHeatSinkHit(unitId, location, componentDamage, events),
-  jump_jet: (_slot, unitId, location, componentDamage, events) =>
-    applyJumpJetHit(unitId, location, componentDamage, events),
-  ammo: (slot, unitId, location, componentDamage, events) =>
-    applyAmmoHit(slot, unitId, location, componentDamage, events),
+  heat_sink: (_slot, _unitId, _location, componentDamage) =>
+    applyHeatSinkHit(componentDamage),
+  jump_jet: (_slot, _unitId, _location, componentDamage) =>
+    applyJumpJetHit(componentDamage),
+  ammo: (slot, _unitId, _location, componentDamage) =>
+    applyAmmoHit(slot, componentDamage),
 };
 
 export function resolveCriticalSlotEffect(options: {
@@ -113,9 +113,6 @@ export function resolveCriticalSlotEffect(options: {
     return resolveWeaponCriticalSlot(slot, {
       componentDamage,
       effectOptions,
-      events,
-      location,
-      unitId,
     });
   }
 
@@ -143,12 +140,9 @@ function resolveWeaponCriticalSlot(
   context: {
     readonly componentDamage: IComponentDamageState;
     readonly effectOptions: ICriticalEffectOptions;
-    readonly events: CriticalHitEvent[];
-    readonly location: string;
-    readonly unitId: string;
   },
 ): CriticalSlotEffectResolution {
-  const { componentDamage, effectOptions, events, location, unitId } = context;
+  const { componentDamage, effectOptions } = context;
   const hotLoadedExplosionDamage = representedHotLoadedWeaponExplosionDamage(
     slot,
     effectOptions,
@@ -186,9 +180,7 @@ function resolveWeaponCriticalSlot(
     );
   }
 
-  return toResolution(
-    applyWeaponHit(slot, unitId, location, componentDamage, events),
-  );
+  return toResolution(applyWeaponHit(slot, componentDamage));
 }
 
 function resolveEquipmentCriticalSlot(

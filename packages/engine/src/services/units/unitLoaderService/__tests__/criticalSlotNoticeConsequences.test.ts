@@ -53,11 +53,11 @@ beforeAll(async () => {
 const BATTLEMECHS = join(process.cwd(), 'public/data/units/battlemechs');
 const loader = new UnitLoaderService();
 
-function load(file: string) {
+function load(file: string, isCanonical = true) {
   const source = parseUnit(
     JSON.parse(readFileSync(join(BATTLEMECHS, `${file}.json`), 'utf8')),
   );
-  return { source, state: loader.mapToUnitState(source, true) };
+  return { source, state: loader.mapToUnitState(source, isCanonical) };
 }
 function saveAndReopen(state: UnitState) {
   const saved = serializeCustomUnitState(state, {
@@ -77,8 +77,8 @@ function roundTrip(file: string) {
   return { source, state, ...saveAndReopen(state) };
 }
 
-function unpreservableRoundTrip(file: string) {
-  const { source, state } = load(file);
+function unpreservableRoundTrip(file: string, isCanonical = true) {
+  const { source, state } = load(file, isCanonical);
   const legacy = legacyCriticalSlots(state);
   return { source, state, legacy, ...saveAndReopen(legacy) };
 }
@@ -367,6 +367,8 @@ it.each([
     'unestablished heat sinks: Jabberwocky JAW-65A EngineerMech',
     '1-age-of-war/advanced/Jabberwocky JAW-65A EngineerMech',
     'Heat Sink',
+    // The published unit mounts them; a saved design that lists none does not.
+    false,
   ],
   [
     'unestablished miscellaneous: Jabberwocky JAW-65A EngineerMech',
@@ -388,8 +390,8 @@ it.each([
     '2-star-league/advanced/Screamer LAM SCR-1X-LAM',
     'Avionics',
   ],
-] as const)('%s', (_name, file, text) => {
-  const { legacy, saved } = unpreservableRoundTrip(file);
+] as const)('%s', (_name, file, text, isCanonical: boolean = true) => {
+  const { legacy, saved } = unpreservableRoundTrip(file, isCanonical);
   const entries =
     legacy.unrecoveredCriticalSlots?.filter((e) => e.text === text) ?? [];
   expect(entries.length).toBeGreaterThan(0);
@@ -487,7 +489,7 @@ describe('1.2.3a: source placements the editor cannot edit survive an unedited s
     ],
     [
       '1-age-of-war/advanced/Jabberwocky JAW-65A EngineerMech',
-      ['Heat Sink', 'Environmental Sealing (Mech)'],
+      ['Environmental Sealing (Mech)'],
     ],
     ['5-civil-war/standard/Quickdraw QKD-8X', ['ISHeadTurret']],
     ['5-civil-war/experimental/UrbanMech LAM UM-A07', ['LAM Fuel Tank']],

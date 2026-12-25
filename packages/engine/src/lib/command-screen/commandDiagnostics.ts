@@ -5,21 +5,13 @@ import type {
   ICommandCommitResult,
   ICommandSubjectRef,
 } from '@/types/command-screen';
-import type {
-  IDiagnosticLogEntry,
-  IDiagnosticLogInput,
-  LogLevel,
-} from '@/utils/logger';
+import type { IDiagnosticLogEntry, LogLevel } from '@/utils/logger';
 
 import { logger } from '@/utils/logger';
 
 import { buildCommitDiagnosticMetadata } from './commandScreenProjection';
 
 export const COMMAND_DIAGNOSTIC_SERVICE = 'command-screen';
-
-export type CommandDiagnosticEmitter = (
-  input: IDiagnosticLogInput,
-) => IDiagnosticLogEntry;
 
 export interface ICommandDiagnosticInput {
   readonly level?: LogLevel;
@@ -59,10 +51,9 @@ export interface IMalformedCommandPayloadInput extends Omit<
 
 export function logCommandDiagnostic(
   input: ICommandDiagnosticInput,
-  emit: CommandDiagnosticEmitter = logger.diagnostic,
 ): IDiagnosticLogEntry {
   const subjectRefIds = normalizeSubjectRefIds(input);
-  const entry = emit({
+  const entry = logger.diagnostic({
     level: input.level ?? defaultLevelForEvent(input.event),
     service: input.service ?? COMMAND_DIAGNOSTIC_SERVICE,
     event: input.event,
@@ -127,42 +118,34 @@ export function logCommandCommitResult(
 
 export function logCommandReloadValidated(
   input: ICommandReloadValidationInput,
-  emit?: CommandDiagnosticEmitter,
 ): IDiagnosticLogEntry {
-  return logCommandDiagnostic(
-    {
-      event: 'command_reload_validated',
-      level: 'info',
-      message: 'Validated command result through persisted reload/replay path.',
-      ...input,
-      metadata: {
-        resultCount: input.resultCount,
-        ...(input.metadata ?? {}),
-      },
+  return logCommandDiagnostic({
+    event: 'command_reload_validated',
+    level: 'info',
+    message: 'Validated command result through persisted reload/replay path.',
+    ...input,
+    metadata: {
+      resultCount: input.resultCount,
+      ...(input.metadata ?? {}),
     },
-    emit,
-  );
+  });
 }
 
 export function logMalformedCommandPayload(
   input: IMalformedCommandPayloadInput,
-  emit?: CommandDiagnosticEmitter,
 ): IDiagnosticLogEntry {
-  return logCommandDiagnostic(
-    {
-      event: 'command_malformed_payload_rejected',
-      level: 'warn',
-      message: 'Rejected malformed command payload before state mutation.',
-      status: 'rejected',
-      userVisibleStateChanged: false,
-      ...input,
-      metadata: {
-        payloadKind: input.payloadKind,
-        ...(input.metadata ?? {}),
-      },
+  return logCommandDiagnostic({
+    event: 'command_malformed_payload_rejected',
+    level: 'warn',
+    message: 'Rejected malformed command payload before state mutation.',
+    status: 'rejected',
+    userVisibleStateChanged: false,
+    ...input,
+    metadata: {
+      payloadKind: input.payloadKind,
+      ...(input.metadata ?? {}),
     },
-    emit,
-  );
+  });
 }
 
 export function logInvalidCommandAction(
@@ -172,19 +155,15 @@ export function logInvalidCommandAction(
   > & {
     readonly status?: string;
   },
-  emit?: CommandDiagnosticEmitter,
 ): IDiagnosticLogEntry {
-  return logCommandDiagnostic(
-    {
-      event: 'command_invalid_action_rejected',
-      level: 'warn',
-      message: 'Rejected invalid command action before state mutation.',
-      status: input.status ?? 'rejected',
-      userVisibleStateChanged: false,
-      ...input,
-    },
-    emit,
-  );
+  return logCommandDiagnostic({
+    event: 'command_invalid_action_rejected',
+    level: 'warn',
+    message: 'Rejected invalid command action before state mutation.',
+    status: input.status ?? 'rejected',
+    userVisibleStateChanged: false,
+    ...input,
+  });
 }
 
 function normalizeSubjectRefIds(

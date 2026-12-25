@@ -2,20 +2,6 @@ import type { IGameTerrainOverride, IHexGrid } from '@/types/gameplay';
 
 import { coordToKey } from '@/utils/gameplay/hexMath';
 
-export function resolveTerrainOverrideElevation(
-  payloadElevation: number | undefined,
-  existingElevation: number | undefined,
-): number | undefined {
-  return payloadElevation ?? existingElevation;
-}
-
-function resolveHexElevationWithOverride(
-  baseElevation: number,
-  overrideElevation: number | undefined,
-): number {
-  return overrideElevation ?? baseElevation;
-}
-
 export function applyTerrainOverridesToGrid(
   grid: IHexGrid,
   terrainOverrides: Readonly<Record<string, IGameTerrainOverride>> = {},
@@ -27,10 +13,7 @@ export function applyTerrainOverridesToGrid(
     grid.hexes.set(key, {
       ...hex,
       terrain: override.terrain,
-      elevation: resolveHexElevationWithOverride(
-        hex.elevation,
-        override.elevation,
-      ),
+      elevation: override.elevation ?? hex.elevation,
     });
   }
   return grid;

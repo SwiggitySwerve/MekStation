@@ -23,27 +23,6 @@ import type { IAttributes } from './IAttributes';
  */
 export interface ISkillType extends IEntity {
   /**
-   * Unique identifier for this skill type.
-   *
-   * Used to reference the skill type from skill instances and skill definitions.
-   * Should be lowercase with hyphens (e.g., "gunnery", "piloting-mech", "first-aid").
-   *
-   * @example "gunnery"
-   * @example "piloting-mech"
-   */
-  readonly id: string;
-
-  /**
-   * Display name of the skill type.
-   *
-   * Human-readable name shown in UI and character sheets.
-   *
-   * @example "Gunnery"
-   * @example "Piloting (Mech)"
-   */
-  readonly name: string;
-
-  /**
    * Description of what this skill represents and what it's used for.
    *
    * Explains the mechanical purpose and narrative context of the skill.

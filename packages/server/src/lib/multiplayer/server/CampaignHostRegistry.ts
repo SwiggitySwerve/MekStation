@@ -536,6 +536,15 @@ export class CampaignHostRegistry {
     this.entries.delete(matchId);
   };
 
+  /** Resolves when no campaign has a commit under way. */
+  whenIdle = async (): Promise<void> => {
+    await Promise.all(
+      Array.from(this.entries.values(), ({ host }) =>
+        host.runBatchExclusive(async () => undefined),
+      ),
+    );
+  };
+
   size = (): number => this.entries.size;
 
   _reset = (): void => {

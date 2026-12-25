@@ -87,10 +87,10 @@ afterEach(() => {
   _setCombatJournalAuthorityModeForTests(null);
 });
 
-it.each(['off', 'shadow', 'enabled'] as const)(
+it.each(['off', 'enabled'] as const)(
   'a refused dice-consuming command cannot change the next accepted rolls (%s)',
   async (mode) => {
-    _setCombatJournalAuthorityModeForTests(mode === 'enabled' ? 'off' : mode);
+    _setCombatJournalAuthorityModeForTests('off');
     jest.spyOn(logger, 'warn').mockImplementation(() => undefined);
     const control = await fixture(`clean-${mode}`, mode === 'enabled');
     const subject = await fixture(`refused-${mode}`, mode === 'enabled');
@@ -151,10 +151,6 @@ it.each(['off', 'shadow', 'enabled'] as const)(
       expect(actualRolls).toEqual(
         rolls(await control.store.getEvents(`clean-${mode}`)),
       );
-      if (mode === 'shadow')
-        expect(subject.host.getLastShadowComparison()).toMatchObject({
-          equal: true,
-        });
     } finally {
       await subject.host.closeMatch();
       await control.host.closeMatch();

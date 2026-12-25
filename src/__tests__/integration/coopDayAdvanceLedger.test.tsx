@@ -30,7 +30,6 @@ import {
   replayed,
   useTempCampaignDatabase,
 } from '@/__tests__/api/campaigns/campaignJournalEffectsFixture';
-import { projectStateOntoCampaignStore } from '@/components/campaign/coop/campaignCoopSurfaceHelpers';
 import { authoritativeStateFromSerializedCampaign } from '@/lib/campaign/authority/campaignSourceGenesis';
 import { foldCampaignFrame } from '@/lib/campaign/coop/campaignAuthoritativeFold';
 import { projectAuthoritativeStateOntoCampaign } from '@/lib/campaign/coop/campaignMirrorProjection';
@@ -45,6 +44,7 @@ import {
 import { CampaignMatchHost } from '@/lib/multiplayer/server/CampaignMatchHost';
 import { useCampaignMirrorStore } from '@/lib/p2p/campaignMirrorStore';
 import { readCampaign } from '@/services/campaignPersistence/CampaignPersistenceService';
+import { projectStateOntoCampaignStore } from '@/stores/campaign/coopCampaignProjection';
 import {
   __resetCampaignPersistenceCoordinationForTests,
   useCampaignPersistenceStore,

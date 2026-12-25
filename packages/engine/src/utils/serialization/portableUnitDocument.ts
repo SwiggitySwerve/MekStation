@@ -113,11 +113,6 @@ function migrateLegacy(input: Document, family: UnitFamily): Document {
   return result;
 }
 
-const migrations: Readonly<Record<string, typeof migrateLegacy>> = {
-  unversioned: migrateLegacy,
-  [CURRENT_UNIT_SCHEMA_VERSION]: migrateLegacy,
-};
-
 /** Explicit migration boundary; ordinary loader reads remain backward compatible. */
 export function migratePortableUnitDocument(
   input: unknown,
@@ -137,9 +132,10 @@ export function migratePortableUnitDocument(
     throw new Error('Unit reference family conflicts with document family');
   if (source.id !== ref.id)
     throw new Error('Unit reference identity conflicts with document id');
-  const step =
-    migrations[source.schemaVersion === undefined ? 'unversioned' : version];
-  const migrated = step ? step(source, family) : source;
+  const migrated =
+    version === CURRENT_UNIT_SCHEMA_VERSION
+      ? migrateLegacy(source, family)
+      : source;
   const result = UnitContract.parse({
     ...migrated,
     schemaVersion: version,

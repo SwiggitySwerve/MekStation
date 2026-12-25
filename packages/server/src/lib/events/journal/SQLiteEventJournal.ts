@@ -5,12 +5,12 @@ import type * as Journal from '@/lib/events/journal/EventJournalContract';
 import * as Schemas from '@/lib/events/journal/EventJournalSchemas';
 import { itemAt } from '@/utils/indexed';
 
-import { scanSQLiteStreamPage } from './SQLiteEventJournalHydration';
 import {
+  scanSQLiteStreamPage,
   SQLITE_EVENT_JOURNAL_EVENT_COLUMNS,
-  SQLiteEventJournalWriter,
   type SQLiteEventRow,
-} from './SQLiteEventJournalWriter';
+} from './SQLiteEventJournalHydration';
+import { SQLiteEventJournalWriter } from './SQLiteEventJournalWriter';
 
 /** Complete borrowed-handle journal adapter. */
 export class SQLiteEventJournal<TPayload = unknown>

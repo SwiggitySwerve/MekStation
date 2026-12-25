@@ -9,14 +9,10 @@ import type {
 import { MovementType } from '@/types/gameplay';
 import { hexDistance, hexEquals, hexLine } from '@/utils/gameplay/hexMath';
 
+import type { IMovementCostContext } from './calculations';
 import type { IGroundTurnRules } from './groundTurnRules';
 
 import { oppositeFacing } from './backwardMove';
-import {
-  getSprintMPForCapability,
-  getUnboostedRunMP,
-  type IMovementCostContext,
-} from './calculations';
 import {
   facingForHexTransition,
   groundTurnMpCost,
@@ -25,6 +21,7 @@ import {
   turnsFreeIntoOnlyHex,
 } from './groundTurnPricing';
 import { movementModeForPath } from './mode';
+import { getRawMaxMP } from './movementCapability';
 import { findPath } from './pathfinding';
 
 export { groundTurnMpCost };
@@ -101,24 +98,7 @@ export function maxMovementCostForCapability(
   capability: IMovementCapability | null | undefined,
   movementType: MovementType,
 ): number {
-  if (!capability) {
-    return Infinity;
-  }
-
-  switch (movementType) {
-    case MovementType.Walk:
-      return capability.walkMP;
-    case MovementType.Run:
-      return capability.runMP;
-    case MovementType.Evade:
-      return getUnboostedRunMP(capability);
-    case MovementType.Sprint:
-      return getSprintMPForCapability(capability);
-    case MovementType.Jump:
-      return capability.jumpMP;
-    default:
-      return 0;
-  }
+  return capability ? getRawMaxMP(capability, movementType) : Infinity;
 }
 
 function copyHex(coord: IHexCoordinate): IHexCoordinate {

@@ -82,10 +82,6 @@ function computeSerializedUnitBV(
   heatSinks: Pick<IHeatSinkConfiguration, 'total'>,
   armorType: ArmorTypeEnum,
 ): number {
-  if (!hasRequiredMechBVStructure(data)) {
-    return Number.NaN;
-  }
-
   let prepared: ReturnType<typeof prepareSerializedMechFacts>;
   try {
     prepared = prepareSerializedMechFacts(
