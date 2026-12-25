@@ -13,6 +13,10 @@
 //   committed list of files server.js imports outside src/ and public/).
 // - compilers: the root package.json, package-lock.json or any tsconfig*.json.
 //   It follows these paths even when a global change turns every other gate on.
+// - mac: desktop/ and electron-builder.yml. Mac runners are few and slow to get,
+//   and 841 runs up to December 2026 found no fault that only the Mac build
+//   showed, so Desktop Packs checks everything else once a day. It follows
+//   these paths even when a global change turns every other gate on.
 // - equipment, combat, corpus, miniatures: a changed file triggers the gate
 //   when it is in the import closure of that check's entry files, or matches
 //   one of the check's data rules (files the check reads at runtime, not by
@@ -83,6 +87,7 @@ export const GATES = [
   'desktop',
   'e2e',
   'equipment',
+  'mac',
   'miniatures',
   'packaging',
   'simulation',
@@ -131,6 +136,8 @@ export const DESKTOP = [
   /^\.github\/workflows\/pr-checks\.yml$/,
   /^\.github\/actions\//,
 ];
+
+const MAC = [/^desktop\//, /^electron-builder\.yml$/];
 
 // Inputs of the Linux installer step that PR Checks runs only for them: the
 // tar.gz archive, its artifact name and the installer byte census. `src/` and
@@ -400,6 +407,7 @@ function readPackagingServerInputs(root) {
 /** Gate decisions for a list of changed repo-relative paths. */
 export function decide(root, changed) {
   const compilers = changed.some((file) => matchesAny(file, COMPILERS));
+  const mac = changed.some((file) => matchesAny(file, MAC));
   const global = changed.filter((file) => matchesAny(file, GLOBAL));
   if (global.length > 0) {
     const all = allGates(
@@ -407,6 +415,7 @@ export function decide(root, changed) {
       `global input changed: ${global.slice(0, 5).join(', ')}`,
     );
     all.gates.compilers = compilers;
+    all.gates.mac = mac;
     return all;
   }
   const code = changed.some((file) => matchesAny(file, CODE));
@@ -418,6 +427,7 @@ export function decide(root, changed) {
     ),
     code,
     compilers,
+    mac,
     desktop: code && changed.some((file) => matchesAny(file, DESKTOP)),
     e2e: changed.some((file) => matchesAny(file, E2E)),
     packaging: changed.some(
