@@ -121,6 +121,29 @@ export const IDENTITY_SCREEN_TRANSFORM: ScreenTransform = {
   scale: 1,
 };
 
+/** Screen px per world unit of `viewBox` in a box of `size` px (xMidYMid meet). */
+function fitScale(
+  viewBox: ViewBox,
+  size: { readonly width: number; readonly height: number },
+): number {
+  return Math.min(size.width / viewBox.width, size.height / viewBox.height);
+}
+
+/**
+ * A point of the screen in the units of the camera's pan, which are world
+ * units at zoom 1. A pan by the difference of two such points moves the board
+ * by the distance between them on the screen, at any zoom. Before the map is
+ * laid out a pixel counts as one unit.
+ */
+export function screenPointInPanUnits(
+  point: CameraPoint,
+  viewBox: ViewBox,
+  size: { readonly width: number; readonly height: number } | null,
+): CameraPoint {
+  const scale = size ? fitScale(viewBox, size) : 0;
+  return scale > 0 ? { x: point.x / scale, y: point.y / scale } : point;
+}
+
 export function formatViewBox({ x, y, width, height }: ViewBox): string {
   return `${x} ${y} ${width} ${height}`;
 }
@@ -136,7 +159,7 @@ export function overscanViewBox(
   size: { readonly width: number; readonly height: number },
   margin: number,
 ): ViewBox {
-  const k = Math.min(size.width / viewBox.width, size.height / viewBox.height);
+  const k = fitScale(viewBox, size);
   const visibleWidth = size.width / k;
   const visibleHeight = size.height / k;
   const pad = margin / k;
@@ -176,10 +199,8 @@ export function screenTransformBetweenViewBoxes(
   to: ViewBox,
   size: { readonly width: number; readonly height: number },
 ): ScreenTransform | null {
-  const fit = (v: ViewBox): number =>
-    Math.min(size.width / v.width, size.height / v.height);
-  const k0 = fit(from);
-  const k1 = fit(to);
+  const k0 = fitScale(from, size);
+  const k1 = fitScale(to, size);
   if (!(k0 > 0) || !(k1 > 0) || !Number.isFinite(k0 + k1)) return null;
   const scale = k1 / k0;
   const offset = (v: ViewBox, k: number) => ({
@@ -213,10 +234,7 @@ export function cursorAnchoredPan({
   // The cursor's fraction across the drawn viewBox. With the default
   // preserveAspectRatio (xMidYMid meet) the viewBox is letterboxed on one
   // axis, so that fraction is not the cursor's fraction of the svg box.
-  const fit = Math.min(
-    svgBounds.width / viewBox.width,
-    svgBounds.height / viewBox.height,
-  );
+  const fit = fitScale(viewBox, svgBounds);
   const cfx =
     0.5 + (cursorPoint.x - svgBounds.width / 2) / (viewBox.width * fit);
   const cfy =
