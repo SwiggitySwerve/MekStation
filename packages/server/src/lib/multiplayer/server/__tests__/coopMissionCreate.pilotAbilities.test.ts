@@ -158,3 +158,30 @@ it('sends every crew of a fatigue campaign out with its fatigue', async () => {
     expect(opponent.crewFatigue).toEqual({ points: 0 });
   }
 });
+
+it('sends the pilots of a campaign with Toughness out with their score', async () => {
+  fixture = await openRevisionFixture(() => ({
+    host: [{ unitId: 'unit-ace', unitRef: 'atlas-as7-d', toughness: 1 }],
+    guest: [
+      { unitId: 'unit-guest', unitRef: 'marauder-mad-3r', toughness: -1 },
+    ],
+  }));
+
+  const response = await post(fixture.request, fixture.host);
+  assert.equal(response.status, 201, JSON.stringify(response.body));
+  const { matchId } = CreatedSchema.parse(response.body);
+  const launched = Array.from(
+    (await launchedUnits(fixture.store, matchId)).values(),
+  );
+  expect(
+    launched.map(({ side, pilotToughness }) => [side, pilotToughness]).sort(),
+  ).toEqual(
+    [
+      ...launched
+        .filter(({ side }) => side === 'opponent')
+        .map(() => ['opponent', undefined]),
+      ['player', -1],
+      ['player', 1],
+    ].sort(),
+  );
+});

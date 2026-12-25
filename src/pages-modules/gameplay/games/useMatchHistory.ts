@@ -19,6 +19,10 @@ export interface GameSummary {
   readonly resultLabel: string;
   /** Why it ended, for example "Last side standing". */
   readonly reasonLabel: string;
+  /** The player's own result; null when no winner was recorded. */
+  readonly result: BattleResult | null;
+  /** The recorded reason code; empty for a log without one. */
+  readonly reason: string;
 }
 
 export type MatchHistory =
@@ -63,6 +67,10 @@ function mapMatchLogToGame(summary: MatchLogSummary): GameSummary {
     turn: summary.turnCount,
     resultLabel: winnerLabel(summary.winner),
     reasonLabel: endReasonLabel(summary),
+    result: ['player', 'opponent', 'draw'].includes(summary.winner)
+      ? playerResult(summary.winner)
+      : null,
+    reason: summary.reason ?? '',
   };
 }
 

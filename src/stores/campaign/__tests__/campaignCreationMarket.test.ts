@@ -19,6 +19,13 @@ import {
   serializeCampaign,
 } from '../useCampaignStore.persistence';
 
+/** Trades that apply now and then, each on dice of its own. */
+const RARE_ROLES: readonly CampaignPersonnelRole[] = [
+  CampaignPersonnelRole.VEHICLE_CREW_VTOL,
+  CampaignPersonnelRole.CONVENTIONAL_AIRCRAFT_PILOT,
+  CampaignPersonnelRole.VESSEL_PILOT,
+];
+
 describe('initial personnel market at campaign creation', () => {
   beforeEach(() => {
     jest.useFakeTimers();
@@ -50,13 +57,11 @@ describe('initial personnel market at campaign creation', () => {
       const campaign = store.getState().campaign as ICampaignWithCommand;
 
       const offers = campaign.personnelMarket ?? [];
-      const vtolCrews = offers.filter(
-        ({ role }) => role === CampaignPersonnelRole.VEHICLE_CREW_VTOL,
-      );
-      // On a few days a VTOL pilot comes on top of the 1 to 3 others.
-      expect(vtolCrews.length).toBeLessThanOrEqual(1);
-      expect(offers.length - vtolCrews.length).toBeGreaterThanOrEqual(1);
-      expect(offers.length - vtolCrews.length).toBeLessThanOrEqual(3);
+      const rare = offers.filter(({ role }) => RARE_ROLES.includes(role));
+      // On some days a rare trade comes on top of the 1 to 3 others, once each.
+      expect(new Set(rare.map(({ role }) => role)).size).toBe(rare.length);
+      expect(offers.length - rare.length).toBeGreaterThanOrEqual(1);
+      expect(offers.length - rare.length).toBeLessThanOrEqual(3);
       expect(campaign.currentDate).toEqual(campaign.campaignStartDate);
       expect(campaign.finances.transactions).toEqual([]);
       expect(useCampaignPersistenceStore.getState().baseVersion).toBe(0);

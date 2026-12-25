@@ -344,20 +344,3 @@ export function createEnteringBuildingPSR(
       movementStepTriggerSource(stepIndex) ?? PSRTrigger.EnteringBuilding,
   };
 }
-
-/**
- * Create a pending PSR for building collapse.
- */
-export function createBuildingCollapsePSR(
-  entityId: string,
-  stepIndex?: number,
-): IPendingPSR {
-  const movementStepSource = movementStepTriggerSource(stepIndex);
-  return {
-    entityId,
-    reason: 'Building collapse',
-    reasonCode: PSRTrigger.BuildingCollapse,
-    additionalModifier: 0,
-    triggerSource: movementStepSource ?? PSRTrigger.BuildingCollapse,
-  };
-}

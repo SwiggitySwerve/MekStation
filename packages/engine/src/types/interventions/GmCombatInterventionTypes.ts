@@ -26,6 +26,7 @@ export type GmCombatCorrectionFamily =
   | 'turn-order'
   | 'lifecycle'
   | 'attack-resolution'
+  | 'equipment-restore'
   | 'objective-state';
 
 export type GmCombatLifecycleState =
@@ -98,6 +99,12 @@ export type IGmCombatAttackResolutionCorrection = Omit<
   'family'
 > & { readonly family: 'attack-resolution' };
 
+/** One critical hit taken back. */
+export type IGmCombatEquipmentRestoreCorrection = Omit<
+  Extract<IGmCorrectionAppliedPayload, { readonly family: 'equipment' }>,
+  'family'
+> & { readonly family: 'equipment-restore' };
+
 export interface IGmCombatObjectiveStateCorrection {
   readonly family: 'objective-state';
   readonly objectiveId?: string;
@@ -123,6 +130,7 @@ export type GmCombatInterventionCorrection =
   | IGmCombatTurnOrderCorrection
   | IGmCombatLifecycleCorrection
   | IGmCombatAttackResolutionCorrection
+  | IGmCombatEquipmentRestoreCorrection
   | IGmCombatObjectiveStateCorrection;
 
 export interface IGmCombatInterventionCommandPayload {
@@ -252,6 +260,13 @@ export interface IGmCombatAttackResolutionEffect extends IGmCombatProjectedEffec
   readonly after: Pick<IGmCombatInterventionUnitState, 'armor' | 'structure'>;
 }
 
+export interface IGmCombatEquipmentRestoreEffect extends IGmCombatProjectedEffectBase<'gm.combat.equipment_restored'> {
+  readonly family: 'equipment-restore';
+  readonly unitId: string;
+  readonly hitSequence: number;
+  readonly after: IGmCombatInterventionUnitState;
+}
+
 export interface IGmCombatObjectiveStateEffect extends IGmCombatProjectedEffectBase<'gm.combat.objective_state_corrected'> {
   readonly family: 'objective-state';
   readonly objectiveId: string;
@@ -266,6 +281,7 @@ export type IGmCombatProjectedEffect =
   | IGmCombatTurnOrderEffect
   | IGmCombatLifecycleEffect
   | IGmCombatAttackResolutionEffect
+  | IGmCombatEquipmentRestoreEffect
   | IGmCombatObjectiveStateEffect;
 
 export interface IGmCombatInterventionDomainPayload {

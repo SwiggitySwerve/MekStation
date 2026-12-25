@@ -30,6 +30,7 @@ export const GM_TACTICAL_COMMAND_IDS = [
   'gm.set-initiative',
   'gm.set-lifecycle',
   'gm.correct-attack',
+  'gm.restore-equipment',
   'gm.set-objective',
 ] as const;
 
@@ -93,6 +94,16 @@ const DEFAULT_COMBAT_CORRECTION_BUILDERS: Record<
     attackSequence: 0,
     hit: false,
     changes: [],
+  }),
+  'gm.restore-equipment': (input) => ({
+    family: 'equipment-restore',
+    unitId: selectedOrActiveUnitId(input.ctx),
+    hitSequence: 0,
+    location: '',
+    componentName: '',
+    componentDamage: {},
+    gear: {},
+    slots: [],
   }),
   'gm.set-objective': () => ({
     family: 'objective-state',
@@ -202,6 +213,7 @@ function targetRefsForCombatCorrection(
     case 'heat-ammo':
     case 'lifecycle':
     case 'attack-resolution':
+    case 'equipment-restore':
       return [`unit:${correction.unitId}`];
     case 'turn-order':
       return [`game:${gameId}`, `game:${gameId}:turn-order`];

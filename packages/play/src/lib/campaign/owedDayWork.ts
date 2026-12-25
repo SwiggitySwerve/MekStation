@@ -1,9 +1,11 @@
 /**
  * Days whose clock has moved but whose work has not been done.
  *
- * A co-op host's AdvanceDay commits the date first; the day's work (costs,
- * healing, repairs, deliveries) is computed in the host's browser and saved
- * after it. Everything that moves the date from the campaign log, on the
+ * The co-op host's own day advance saves the date with the day's work. An
+ * AdvanceDay command (a guest's proposal the host approved, or an older
+ * version of this page) commits the date alone; the work (costs, healing,
+ * repairs, deliveries) is computed in the host's browser and saved after it.
+ * Everything that moves the date from the campaign log, on the
  * saved record or in the host's browser, records the day it left here, and
  * the save that carries the day's work leaves the list without it. So a lost
  * reply, a reload or a failed save cannot lose a day, and no day runs twice.

@@ -1729,7 +1729,7 @@ test.describe('battle history drawer @game @command-screen', () => {
     // Earlier turns stay readable: End reaches the oldest rows from turn 1.
     await list.focus();
     await page.keyboard.press('End');
-    await expect(drawer.getByText('Forces deployed').last()).toBeInViewport();
+    await expect(drawer.getByTitle('Forces deployed').last()).toBeInViewport();
     await expect(
       drawer.getByRole('heading', { name: 'Deployment', exact: true }).last(),
     ).toBeInViewport();
