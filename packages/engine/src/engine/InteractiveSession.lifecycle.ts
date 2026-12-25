@@ -22,11 +22,11 @@ import {
 import { endGame } from '@/utils/gameplay/gameSession';
 import { getGridTerrainHeatEffect } from '@/utils/gameplay/heat';
 import { withdrawSide } from '@/utils/gameplay/morale/withdrawalProcessing';
+import { depthUnderSurface } from '@/utils/gameplay/movement/fallDrop';
 import {
   declareCustomResult,
   type VictoryWinner,
 } from '@/utils/gameplay/objectives/customVictory';
-import { waterDepthAtPosition } from '@/utils/gameplay/waterDepth';
 
 import type { IInteractiveSessionRuntimeContext } from './InteractiveSession.runtime';
 
@@ -78,7 +78,7 @@ export function advanceInteractiveSession(
         physicalContextByInteractiveSessionUnit(context),
       grid: () => context.grid,
       weaponRosters: context.weaponsByUnit,
-      waterDepthAt: (position) => waterDepthAtPosition(context.grid, position),
+      waterDepthAt: (position) => depthUnderSurface(context.grid, position),
       environmentHeatEffectAt: (position) =>
         getGridTerrainHeatEffect(context.grid, position),
       isGameOver: () => isInteractiveSessionGameOver(context),

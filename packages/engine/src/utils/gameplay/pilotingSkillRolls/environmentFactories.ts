@@ -207,6 +207,24 @@ export function createIcePSR(
 }
 
 /**
+ * The roll of a jump that lands on ice over water which holds. The ice makes it
+ * harder, unlike a step onto it (Entity.java:9384-9397).
+ */
+export function createIceLandingPSR(
+  entityId: string,
+  stepIndex?: number,
+): IPendingPSR {
+  return {
+    entityId,
+    reason: 'Landing on ice',
+    reasonCode: PSRTrigger.LandingOnIce,
+    additionalModifier: 0,
+    triggerSource:
+      movementStepTriggerSource(stepIndex) ?? PSRTrigger.LandingOnIce,
+  };
+}
+
+/**
  * Create a pending PSR for entering water.
  */
 export function createEnteringWaterPSR(
@@ -342,22 +360,5 @@ export function createEnteringBuildingPSR(
     additionalModifier,
     triggerSource:
       movementStepTriggerSource(stepIndex) ?? PSRTrigger.EnteringBuilding,
-  };
-}
-
-/**
- * Create a pending PSR for building collapse.
- */
-export function createBuildingCollapsePSR(
-  entityId: string,
-  stepIndex?: number,
-): IPendingPSR {
-  const movementStepSource = movementStepTriggerSource(stepIndex);
-  return {
-    entityId,
-    reason: 'Building collapse',
-    reasonCode: PSRTrigger.BuildingCollapse,
-    additionalModifier: 0,
-    triggerSource: movementStepSource ?? PSRTrigger.BuildingCollapse,
   };
 }

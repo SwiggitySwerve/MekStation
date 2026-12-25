@@ -431,6 +431,20 @@ describe('CoopMissionTacticalPanel', () => {
     expect(p.fetchImpl).toHaveBeenCalledTimes(2);
   });
 
+  it('says that the server is settling the battle, and shows no map', async () => {
+    sessionStatus = 'closed';
+    sessionClosedInfo = { code: 'MATCH_SETTLING', reason: 'settling' };
+    renderPanel();
+    expect(
+      await screen.findByText('The Computer Is Fighting This Battle'),
+    ).toBeVisible();
+    expect(screen.getByRole('link', { name: 'Open missions' })).toHaveAttribute(
+      'href',
+      expect.stringMatching(/\/campaign-1\/missions$/),
+    );
+    expect(screen.queryByTestId('networked-game-surface')).toBeNull();
+  });
+
   it('puts the result on the campaign when the battle ends', async () => {
     sessionMirror = { currentState: { status: GameStatus.Completed } };
     const p = ports();

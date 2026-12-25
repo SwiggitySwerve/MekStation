@@ -325,7 +325,8 @@ describe('InteractiveSession.applyPhysicalAttack', () => {
 
     expect(context.get('unit-player')).toMatchObject({
       attackerTonnage: 100,
-      pilotingSkill: 4,
+      // The skill in the battle, not the one on the list of the opening.
+      pilotingSkill: 5,
       isUnderwater: true,
     });
     expect(context.get('unit-opponent')?.isUnderwater).toBe(false);

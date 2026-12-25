@@ -24,6 +24,7 @@ import type { ICombatLog } from '@/types/gameplay/GameSessionStateTypes';
 
 import { resolveEdge } from '@/simulation/ai/RetreatAI';
 import { isInFlight } from '@/utils/gameplay/aerospace/flightState';
+import { swarmHostId } from '@/utils/gameplay/battlearmor/swarm';
 import {
   createForcedWithdrawalTriggeredEvent,
   createUnitRetreatedEvent,
@@ -130,6 +131,19 @@ export function applyForcedWithdrawalCheck<Log extends ICombatLog>(
 }
 
 /**
+ * Whether the unit is in a state to walk off the board (Entity.java:11536-11543).
+ * MegaMek also asks for walking MP, which the state of a unit does not hold.
+ */
+function canLeaveByEdge(unit: IUnitGameState): boolean {
+  return (
+    getUnitOperability(unit).canAct &&
+    !unit.prone &&
+    !unit.isStuck &&
+    swarmHostId(unit) === undefined
+  );
+}
+
+/**
  * Emit `UnitRetreated` for any unit that is withdrawing or retreating
  * and has reached its locked target edge. Generalizes the bot-only
  * edge check: a unit flagged by `isWithdrawing` (player declaration or
@@ -144,12 +158,13 @@ export function applyForcedWithdrawalCheck<Log extends ICombatLog>(
  */
 export function applyWithdrawalEdgeExits<Log extends ICombatLog>(
   session: Log,
+  unitIds: readonly string[] = Object.keys(session.currentState.units),
 ): Log {
   let updated = session;
-  for (const unitId of Object.keys(updated.currentState.units)) {
+  for (const unitId of unitIds) {
     const unit = updated.currentState.units[unitId];
     if (!unit) continue;
-    if (!getUnitOperability(unit).onField) continue;
+    if (!canLeaveByEdge(unit)) continue;
     // An aircraft leaves by its flight (gameSessionControlRolls.ts).
     if (isInFlight(unit)) continue;
     if (!unit.isWithdrawing && !unit.isRetreating) continue;
@@ -223,7 +238,7 @@ export function applyMissionExits<Log extends ICombatLog>(session: Log): Log {
     if (
       !unit ||
       !edge ||
-      !getUnitOperability(unit).onField ||
+      !canLeaveByEdge(unit) ||
       unit.isWithdrawing ||
       unit.isRetreating ||
       !hasReachedEdge(unit.position, edge, updated.config.mapRadius)

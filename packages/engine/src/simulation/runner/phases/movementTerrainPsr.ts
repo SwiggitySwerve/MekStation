@@ -68,8 +68,13 @@ export function queueMovementTerrainPSRs(options: {
     });
 
   for (const effect of effects) {
-    // A wall is broken on the way (`walkMovementChecks`), never queued.
-    if (effect.kind === 'wall') continue;
+    // Walls, roofs and ice give way in `walkMovementChecks`, never queued.
+    if (
+      effect.kind === 'wall' ||
+      effect.kind === 'roof' ||
+      effect.kind === 'ice'
+    )
+      continue;
     if (effect.kind === 'stuck') {
       currentState = {
         ...currentState,

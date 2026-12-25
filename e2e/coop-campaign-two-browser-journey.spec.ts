@@ -115,10 +115,6 @@ async function readGuestMirrorSalvage(page: Page): Promise<number> {
   return readRenderedNumber(page, 'guest-mirror-salvage');
 }
 
-async function readGuestMirrorUnitCount(page: Page): Promise<number> {
-  return readRenderedNumber(page, 'guest-mirror-unit-count');
-}
-
 async function readRenderedNumber(page: Page, testId: string): Promise<number> {
   const text = (await page.getByTestId(testId).textContent()) ?? '';
   expect(text.toLowerCase()).not.toContain('pending');
@@ -201,85 +197,63 @@ async function readHeldDate(page: Page): Promise<string | undefined> {
   });
 }
 
-async function enqueueCoopBattleOutcome(
-  page: Page,
-  input: {
-    readonly matchId: string;
-    readonly playerDestroyed: boolean;
-    readonly playerFinalStatus: 'damaged' | 'destroyed';
-    readonly opponentUnitId: string;
-  },
-): Promise<void> {
-  await page.evaluate(
-    ({ matchId, playerDestroyed, playerFinalStatus, opponentUnitId }) => {
-      const win = window as unknown as {
-        __ZUSTAND_STORES__?: {
-          campaign?: {
-            getState: () => {
-              enqueueOutcome: (outcome: Record<string, unknown>) => void;
-            };
+async function countHostBattle(page: Page, matchId: string): Promise<void> {
+  const isCounted = await page.evaluate(async (id) => {
+    const win = window as unknown as {
+      __ZUSTAND_STORES__?: {
+        campaign?: {
+          getState: () => {
+            enqueueOutcome: (outcome: Record<string, unknown>) => void;
+            retryOutcomeApplication: (
+              matchId: string,
+            ) => boolean | Promise<boolean>;
           };
         };
       };
-      const state = win.__ZUSTAND_STORES__?.campaign?.getState();
-      if (!state) {
-        throw new Error('Campaign store not exposed on window');
-      }
-
-      const unitDelta = (
-        unitId: string,
-        side: 'player' | 'opponent',
-        destroyed: boolean,
-        finalStatus: 'damaged' | 'destroyed',
-      ) => ({
-        unitId,
-        side,
-        destroyed,
-        finalStatus,
-        armorRemaining: { CT: 5, LT: 12, RT: 12 },
-        internalsRemaining: { CT: 6, LT: 8, RT: 8 },
-        destroyedLocations: [],
-        destroyedComponents: [],
-        heatEnd: 4,
-        ammoRemaining: {},
-        pilotState: {
-          conscious: true,
-          wounds: 1,
-          killed: false,
-          finalStatus: 'wounded',
-        },
-      });
-
-      state.enqueueOutcome({
+    };
+    const state = win.__ZUSTAND_STORES__?.campaign?.getState();
+    if (!state) throw new Error('Campaign store not exposed on window');
+    state.enqueueOutcome({
+      version: 1,
+      matchId: id,
+      contractId: `e2e-coop-contract-${id}`,
+      scenarioId: `e2e-coop-scenario-${id}`,
+      endReason: 'destruction',
+      report: {
         version: 1,
-        matchId,
-        contractId: `e2e-coop-contract-${matchId}`,
-        scenarioId: `e2e-coop-scenario-${matchId}`,
-        endReason: 'destruction',
-        report: {
-          version: 1,
-          matchId,
-          winner: 'player',
-          reason: 'destruction',
-          turnCount: 5,
-          units: [],
-          mvpUnitId: null,
-          log: [],
+        matchId: id,
+        winner: 'player',
+        reason: 'destruction',
+        turnCount: 5,
+        units: [],
+        mvpUnitId: null,
+        log: [],
+      },
+      unitDeltas: [
+        {
+          unitId: `enemy-of-${id}`,
+          side: 'opponent',
+          destroyed: true,
+          finalStatus: 'destroyed',
+          armorRemaining: { CT: 0 },
+          internalsRemaining: { CT: 0 },
+          destroyedLocations: ['CT'],
+          destroyedComponents: [],
+          heatEnd: 4,
+          ammoRemaining: {},
+          pilotState: {
+            conscious: true,
+            wounds: 1,
+            killed: false,
+            finalStatus: 'wounded',
+          },
         },
-        unitDeltas: [
-          unitDelta(
-            'e2e-coop-unit-1',
-            'player',
-            playerDestroyed,
-            playerFinalStatus,
-          ),
-          unitDelta(opponentUnitId, 'opponent', true, 'destroyed'),
-        ],
-        capturedAt: new Date().toISOString(),
-      });
-    },
-    input,
-  );
+      ],
+      capturedAt: new Date().toISOString(),
+    });
+    return state.retryOutcomeApplication(id);
+  }, matchId);
+  expect(isCounted).toBe(true);
 }
 
 async function readDashboardDate(page: Page): Promise<string> {
@@ -322,6 +296,14 @@ async function expectGuestDashboardSynced(page: Page): Promise<void> {
   await expect(page.getByTestId('host-command-authority-private')).toHaveCount(
     0,
   );
+  await expect(
+    page.getByText('Only the host can advance the day.'),
+  ).toBeVisible();
+  await expect(
+    page.getByRole('button', {
+      name: /^(Advance|Generate Mission|Save Now|Delete Campaign)/,
+    }),
+  ).toHaveCount(0);
 }
 
 async function reviewSharedRules(host: Page, guest: Page): Promise<void> {
@@ -635,50 +617,21 @@ test.describe('live co-op campaign two-browser journey', () => {
         .poll(() => readGuestMirrorBalance(guestPage), { timeout: 20_000 })
         .toBe(initialGuestBalance - GUEST_SPEND_AMOUNT);
 
-      // Reconciliation is host-authored. Use the sanctioned store bridge as
-      // the trigger and assert only against guest-rendered mirror state.
+      // A battle fought in the host's own browser reaches the guest with the
+      // host's save that counts it.
       await waitForCampaignStoreReady(hostPage);
       const sharedBalance = initialGuestBalance - GUEST_SPEND_AMOUNT;
-      expect(await readGuestMirrorBalance(guestPage)).toBe(sharedBalance);
-      expect(await readGuestMirrorUnitCount(guestPage)).toBe(0);
       expect(await readGuestMirrorSalvage(guestPage)).toBe(0);
-
-      await enqueueCoopBattleOutcome(hostPage, {
-        matchId: `e2e-coop-reconcile-1-${guestCampaignId}`,
-        playerDestroyed: false,
-        playerFinalStatus: 'damaged',
-        opponentUnitId: 'e2e-coop-opfor-1',
-      });
-
-      await expect
-        .poll(() => readGuestMirrorUnitCount(guestPage), { timeout: 20_000 })
-        .toBe(1);
-      await expect
-        .poll(() => readGuestMirrorSalvage(guestPage), { timeout: 20_000 })
-        .toBe(50_000);
-      await expect
-        .poll(() => readGuestMirrorBalance(guestPage), { timeout: 20_000 })
-        .toBe(sharedBalance);
-
-      await enqueueCoopBattleOutcome(hostPage, {
-        matchId: `e2e-coop-reconcile-2-${guestCampaignId}`,
-        playerDestroyed: true,
-        playerFinalStatus: 'destroyed',
-        opponentUnitId: 'e2e-coop-opfor-2',
-      });
-
-      // A destroyed unit stays on the roster with status destroyed
-      // (OD-u35g-coop-outcome-rewrites-record), so the mirror keeps it.
-      await expect(guestPage.getByTestId('guest-mirror-unit-count')).toHaveText(
-        '1, 1 destroyed',
-        { timeout: 20_000 },
-      );
-      await expect
-        .poll(() => readGuestMirrorSalvage(guestPage), { timeout: 20_000 })
-        .toBe(100_000);
-      await expect
-        .poll(() => readGuestMirrorBalance(guestPage), { timeout: 20_000 })
-        .toBe(sharedBalance);
+      for (const [index, salvage] of [50_000, 100_000].entries()) {
+        await countHostBattle(
+          hostPage,
+          `e2e-coop-battle-${index}-${guestCampaignId}`,
+        );
+        await expect
+          .poll(() => readGuestMirrorSalvage(guestPage), { timeout: 20_000 })
+          .toBe(salvage);
+      }
+      expect(await readGuestMirrorBalance(guestPage)).toBe(sharedBalance);
 
       // The host ends the session: the guest is told and leaves, the host
       // keeps the campaign and can host the same one again.

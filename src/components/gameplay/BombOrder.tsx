@@ -36,6 +36,7 @@ import { planBombing } from '@/utils/gameplay/bombAttack';
 import { coordToKey, hexDistance } from '@/utils/gameplay/hexMath';
 import { hasGunneryAptitude } from '@/utils/gameplay/naturalAptitude';
 import { getTwoD6HitProbability } from '@/utils/gameplay/toHit/forecast';
+import { viewerKnownSessionUnits } from '@/utils/gameplay/viewerVisibility';
 
 import { BoardOrder } from './BoardOrder';
 
@@ -242,7 +243,9 @@ export function BombOrder({
   const carried = carriedBombs(own);
   const targets = useMemo(
     () =>
-      session && grid && own && carried ? bombTargets(session, grid, own) : [],
+      session && grid && own && carried
+        ? bombTargets(viewerKnownSessionUnits(session, grid, own.side), own)
+        : [],
     [session, grid, own, carried],
   );
   if (!session || !attackerId || !carried || targets.length === 0) return null;

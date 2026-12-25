@@ -746,8 +746,8 @@ function NetworkedBattle({
             session={mirrorSession}
             unitNames={unitNames}
             paused={paused || status !== 'ready'}
-            onCorrect={(correction) =>
-              onSendGameIntent(gmCorrectionIntent(playerId, correction))
+            onCorrect={(corrections) =>
+              onSendGameIntent(gmCorrectionIntent(playerId, corrections))
             }
           />
         </>

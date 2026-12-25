@@ -356,11 +356,13 @@ export function concedeIntent(
   return { type: 'concede', payload, authorPeerId };
 }
 
-/** A value the game master sets; the server takes it from the host alone. */
+/** What the game master sets; the server takes it from the host alone. */
 export function gmCorrectionIntent(
   authorPeerId: string,
-  payload: IGmCorrectionAppliedPayload,
+  corrections: readonly IGmCorrectionAppliedPayload[],
 ): IGameIntent {
+  // One value goes alone, as every server reads it.
+  const payload = corrections.length === 1 ? corrections[0] : corrections;
   return { type: 'gmCorrection', payload, authorPeerId };
 }
 

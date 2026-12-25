@@ -158,6 +158,18 @@ function processLoanPayments(
       continue;
     }
 
+    // As in `applyLoanRepayments`: it stays owed, and is tried again next month.
+    if (paid.finances.balance.amount < loan.monthlyPayment.amount) {
+      updatedLoans.push(loan);
+      events.push({
+        type: 'loan_missed',
+        description: `Loan payment missed: ${loan.monthlyPayment.format()} for the loan of ${loan.principal.format()}`,
+        severity: 'warning',
+        data: { loanId: loan.id, amount: loan.monthlyPayment.amount },
+      });
+      continue;
+    }
+
     const paymentResult = makePayment(loan);
     const step = charge(paid, {
       id: `tx-loan-${loan.id}-${date.toISOString()}`,

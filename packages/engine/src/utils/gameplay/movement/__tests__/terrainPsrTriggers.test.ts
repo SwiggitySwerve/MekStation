@@ -51,7 +51,7 @@ function forward(
 
 function codes(effects: readonly MovementTerrainEffect[]): readonly string[] {
   return effects.map((effect) =>
-    effect.kind === 'psr' ? (effect.psr.reasonCode ?? '') : `stuck`,
+    effect.kind === 'psr' ? (effect.psr.reasonCode ?? '') : effect.kind,
   );
 }
 
@@ -224,7 +224,7 @@ describe('planMovementTerrainEffects (shared movement terrain PSR producer)', ()
     ).toEqual([]);
   });
 
-  it('T-X4b ice-covered water is walked on: ice roll only, no water roll', () => {
+  it('T-X4b ice-covered water is walked on: it may break, with an ice roll and no water roll', () => {
     // The unit stands on the ice surface, so checkWaterMove's elevation < 0
     // condition (Entity.java:9622) fails.
     const iceWater = features(
@@ -238,7 +238,7 @@ describe('planMovementTerrainEffects (shared movement terrain PSR producer)', ()
           steps: [forward(0, A, B)],
         }),
       ),
-    ).toEqual([PSRTrigger.MovingOnIce]);
+    ).toEqual([PSRTrigger.MovingOnIce, 'ice']);
   });
 
   it('T-X5 skid: a running turn on pavement scales with hexes moved before it', () => {
@@ -346,7 +346,7 @@ describe('planMovementTerrainEffects (shared movement terrain PSR producer)', ()
     ).toHaveLength(1);
   });
 
-  it('T-X8 a jump onto a roof rolls when the tonnage is above the construction factor', () => {
+  it('T-X8 a roof gives way under a jump, without a roll, when the tonnage is above the construction factor', () => {
     const terrain = {
       [coordToKey(B)]: features({
         type: TerrainType.Building,
@@ -359,12 +359,13 @@ describe('planMovementTerrainEffects (shared movement terrain PSR producer)', ()
       movementType: MovementType.Jump,
       steps: [{ kind: 'jump', index: 0, from: A, to: B }],
     } as const;
-    expect(codes(plan({ ...jump, tonnage: 50 }))).toEqual([
-      PSRTrigger.BuildingCollapse,
-    ]);
+    expect(plan({ ...jump, tonnage: 50 })).toMatchObject([{ kind: 'roof' }]);
     expect(plan({ ...jump, tonnage: 40 })).toEqual([]);
     expect(plan(jump)).toEqual([]);
-    expect(plan({ ...jump, tonnage: 50, unitType: 'Tank' })).toEqual([]);
+    // A vehicle's weight brings it down as well.
+    expect(plan({ ...jump, tonnage: 50, unitType: 'Tank' })).toMatchObject([
+      { kind: 'roof' },
+    ]);
     // The ground floor carries anything (BuildingCollapseHandler.java:205-215);
     // walking in only breaks the wall.
     expect(

@@ -131,6 +131,17 @@ export function unitsPassing(
   return moved ? placed(units, ...moved) : units;
 }
 
+/** The units with the aircraft shown where it reaches a hex it strafes. */
+export function unitsOverHex(
+  units: Units,
+  attackerId: string,
+  hex: IHexCoordinate,
+): Units {
+  const attacker = units[attackerId];
+  const place = attacker && strikePlace(attacker, hex);
+  return place ? placed(units, attackerId, place) : units;
+}
+
 /** Run `act` with the two units shown where they pass, then put them back. */
 export function throughFlight(
   state: IGameState,
@@ -207,6 +218,18 @@ export function fireChoice(
   };
 }
 
+/** Why no fire from the ground reaches a target where it flies. */
+export function groundFireBlockedReason(
+  target: Pick<IUnitGameState, 'combatState'>,
+): string | undefined {
+  if (target.combatState?.kind !== 'aero') return undefined;
+  const { altitude, offMap } = target.combatState.state;
+  if (offMap) return 'The aircraft is off the map';
+  return altitude > GROUND_FIRE_ALTITUDE
+    ? `Fire from the ground reaches altitude ${GROUND_FIRE_ALTITUDE} at most`
+    : undefined;
+}
+
 /**
  * Why the attack cannot be made for the flight of either unit
  * (ComputeToHitIsImpossible.java:940-1110, 1620-1700).
@@ -227,17 +250,13 @@ export function flightAttackBlockedReason(
   const strikes = isAirborneGameUnit(attacker);
   const airTarget = isAirborneGameUnit(target);
   if (strikes === airTarget) return undefined;
-  if (airTarget) {
-    const altitude =
-      target.combatState?.kind === 'aero'
-        ? target.combatState.state.altitude
-        : 0;
-    if (altitude > GROUND_FIRE_ALTITUDE)
-      return `Fire from the ground reaches altitude ${GROUND_FIRE_ALTITUDE} at most`;
-    return isSmallUnit(attacker)
-      ? 'Infantry cannot shoot at aircraft in flight'
-      : undefined;
-  }
+  if (airTarget)
+    return (
+      groundFireBlockedReason(target) ??
+      (isSmallUnit(attacker)
+        ? 'Infantry cannot shoot at aircraft in flight'
+        : undefined)
+    );
   const flown = flightOf(attacker);
   // Battles recorded before aircraft flew hold no path.
   if (!flown)
@@ -429,7 +448,7 @@ export function afterStrike<T extends Pick<IUnitGameState, 'combatState'>>(
   };
 }
 
-/** The units after a whole weapon phase in which `shots` were declared. */
+/** The units after a weapon phase with these `shots` and any bombing. */
 export function afterStrikes(
   units: Units,
   shots: readonly { readonly attackerId: string; readonly targetId: string }[],
@@ -439,9 +458,7 @@ export function afterStrikes(
       withStrike(board, attackerId, targetId),
     units,
   );
-  return struck === units
-    ? units
-    : Object.fromEntries(
-        Object.entries(struck).map(([id, unit]) => [id, afterStrike(unit)]),
-      );
+  return Object.fromEntries(
+    Object.entries(struck).map(([id, unit]) => [id, afterStrike(unit)]),
+  );
 }
