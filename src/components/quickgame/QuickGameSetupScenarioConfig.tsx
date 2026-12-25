@@ -28,6 +28,7 @@ import { BiomeType } from '@/types/scenario';
 import { plural } from '@/utils/formatting/plural';
 
 import { EnemyControls } from './QuickGameEnemyControls';
+import { HiddenInformationControl } from './QuickGameHiddenInformation';
 
 type ScenarioConfigUpdate = Partial<IQuickGameScenarioConfig>;
 type SetScenarioConfig = (config: ScenarioConfigUpdate) => void;
@@ -290,6 +291,10 @@ function ScenarioControlsCard({
           setScenarioConfig={setScenarioConfig}
         />
         <AiTierControl config={config} setScenarioConfig={setScenarioConfig} />
+        <HiddenInformationControl
+          config={config}
+          setScenarioConfig={setScenarioConfig}
+        />
         <BattleModifiersControl
           config={config}
           setScenarioConfig={setScenarioConfig}

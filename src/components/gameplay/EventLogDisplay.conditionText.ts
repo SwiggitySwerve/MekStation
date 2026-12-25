@@ -80,6 +80,7 @@ import {
   type IUnitBoardedPayload,
   type IUnitGotOffPayload,
   type IUnitRetreatedPayload,
+  type IUnitShockedPayload,
   type IUnitStoodPayload,
   type IVehicleCrewStunnedPayload,
   type IVehicleImmobilizedPayload,
@@ -101,8 +102,13 @@ import {
   ammoFeedOrderText,
   isAmmoFeedOrder,
 } from '@/utils/gameplay/ammoFeedOrder';
+import { isCoolantPodBin } from '@/utils/gameplay/ammoTracking/state';
 import { ARM_FLIP_ORDER_ID, armFlipOrderText } from '@/utils/gameplay/armFlip';
 import { stalkedBy } from '@/utils/gameplay/bloodStalker';
+import {
+  coolantPodOrder,
+  type CoolantPodMode,
+} from '@/utils/gameplay/coolantPods';
 import {
   isMountOrder,
   mountOrderText,
@@ -336,6 +342,38 @@ export function gmCorrectionText(
   }
 }
 
+/** What shocked the unit. Fog keeps it from who does not know the shooter. */
+export const shockName = ({ source }: Partial<IUnitShockedPayload>): string =>
+  source === undefined
+    ? 'Shock'
+    : source === 'discharge-armor'
+      ? 'Discharge'
+      : 'Taser';
+
+/**
+ * What a taser or a discharge did, and for how many turns: `before` and `after`
+ * stand around the number.
+ */
+export const shockOutcome = (
+  { effect, turns, location }: IUnitShockedPayload,
+  before: string,
+  after: string,
+): string => {
+  const lasting = turns ? before + turns + after : '';
+  switch (effect) {
+    case 'none':
+      return 'no effect';
+    case 'interference':
+      return `systems disrupted${lasting}`;
+    case 'shutdown':
+      return `shut down${lasting}`;
+    case 'feedback':
+      return `feedback${lasting}`;
+    case 'trooper-lost':
+      return location ? `${humanLocation(location)} killed` : 'trooper killed';
+  }
+};
+
 function crashText({ damage, landing, lost }: IAircraftCrashedPayload): string {
   const roll = landing
     ? rollComparison(landing.roll, landing.targetNumber)
@@ -408,6 +446,13 @@ function ghostTargetText(
       : `${maker} tries to ${act} ${target} with a ghost target${rolled}${GHOST_TARGET_RESULT[p.result]}${own}`;
 }
 
+const COOLANT_POD_TEXT: Readonly<Record<CoolantPodMode, string>> = {
+  dump: 'uses a coolant pod this turn',
+  safe: 'uses its coolant pods when it runs too hot',
+  efficient: 'uses its coolant pods only in full',
+  off: 'keeps its coolant pods',
+};
+
 /** What an equipment order says in the log. */
 function equipmentOrderText(
   p: IEquipmentSwitchedPayload,
@@ -440,6 +485,8 @@ function equipmentOrderText(
     }[shield.mode];
     return `${name(p.unitId)} ${held} (${humanLocation(shield.arm)})`;
   }
+  const coolant = coolantPodOrder(p.weaponId);
+  if (coolant) return `${name(p.unitId)} ${COOLANT_POD_TEXT[coolant]}`;
   if (p.weaponId === CREW_SWAP_ORDER_ID)
     return `${name(p.unitId)} ${p.on ? 'has its crew swap seats at the end of the turn' : 'keeps its crew seats as they are'}`;
   return ammoDumpOrderBin(p.weaponId) !== undefined
@@ -564,7 +611,10 @@ const CONDITIONS: Partial<Record<GameEventType, IConditionText>> = {
   ),
   [GameEventType.AmmoConsumed]: condition<IAmmoConsumedPayload>(
     'Ammo used',
-    (p) => `Used ${plural(p.roundsConsumed, 'round')} of ${p.weaponType} ammo`,
+    (p) =>
+      isCoolantPodBin(p)
+        ? 'Used a coolant pod'
+        : `Used ${plural(p.roundsConsumed, 'round')} of ${p.weaponType} ammo`,
   ),
   [GameEventType.AMSInterception]: condition<
     IRedactedAMSInterceptionPayload & Partial<IAMSInterceptionPayload>
@@ -573,7 +623,9 @@ const CONDITIONS: Partial<Record<GameEventType, IConditionText>> = {
     (p) =>
       p.incomingProjectiles === undefined
         ? `Shot down ${plural(p.projectilesIntercepted, 'missile')}`
-        : `Shot down ${p.projectilesIntercepted} of ${plural(p.incomingProjectiles, 'missile')}`,
+        : p.resolution === 'attack-value'
+          ? `Took ${p.projectilesIntercepted} of ${plural(p.incomingProjectiles, 'point')} of damage off the missiles`
+          : `Shot down ${p.projectilesIntercepted} of ${plural(p.incomingProjectiles, 'missile')}`,
     'defenderId',
   ),
   [GameEventType.DesignatorMarkerApplied]:
@@ -658,6 +710,11 @@ const CONDITIONS: Partial<Record<GameEventType, IConditionText>> = {
       (p) =>
         `EMP mine: ${{ none: 'no effect', interference: 'systems disrupted', shutdown: 'shut down' }[p.effect]} (rolled ${p.modifiedRoll})`,
     ),
+  [GameEventType.UnitShocked]: condition<IUnitShockedPayload>(
+    'Shocked',
+    (p) =>
+      `${shockName(p)}: ${p.effect ? shockOutcome(p, ' for ', p.turns === 1 ? ' turn' : ' turns') : 'effect not known'}${rollComparison(p.roll + (p.modifier ?? 0))}`,
+  ),
   [GameEventType.UnitStuck]: condition('Stuck in the terrain'),
   [GameEventType.AircraftCrashed]: condition<IAircraftCrashedPayload>(
     'Came down',

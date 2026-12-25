@@ -192,7 +192,12 @@ test('two players launch a co-op mission, fight it and see it counted', async ({
       await pickForces(host, guest, launchPath);
       if (board) await chooseBoard(host, guest);
       if (waitsOn === 'missions') {
-        const list = guest.waitForResponse(/\/matches\/[^/]+\/battles$/);
+        // Not an answer to the page the guest is leaving: its body is gone.
+        const list = guest.waitForResponse(
+          (response) =>
+            /\/matches\/[^/]+\/battles$/.test(response.url()) &&
+            guest.url().endsWith(missionsPath),
+        );
         await guest.goto(missionsPath);
         expect(await (await list).json()).toEqual({ battles: [] });
       }

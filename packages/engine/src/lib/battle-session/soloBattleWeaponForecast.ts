@@ -11,6 +11,7 @@ import type {
 
 import { RangeBracket } from '@/types/gameplay';
 import { plural } from '@/utils/formatting/plural';
+import { weaponsNow } from '@/utils/gameplay/aerospace/podWeapons';
 import { getLiveWeaponLegality } from '@/utils/gameplay/attackLegality';
 import { projectCommittedAttack } from '@/utils/gameplay/combatProjection.committedAttack';
 import { weaponsWithArrays } from '@/utils/gameplay/machineGunArrays';
@@ -70,13 +71,17 @@ function readyNote(
 export function weaponOptions(
   session: IGameSession,
   grid: IHexGrid,
-  adapted: Pick<ISoloCombatProfile, 'id' | 'weapons'>,
+  built: Pick<ISoloCombatProfile, 'id' | 'weapons'>,
   targetId: string | null,
   /** What the player ticked, in order; every weapon when left out. */
-  chosenWeaponIds: readonly string[] = adapted.weapons.map(({ id }) => id),
+  chosenWeaponIds: readonly string[] = built.weapons.map(({ id }) => id),
 ): readonly IWeaponOption[] {
+  const attacker = session.currentState.units[built.id];
+  const adapted = {
+    id: built.id,
+    weapons: weaponsNow(built.weapons, attacker, grid),
+  };
   const options = unitWeaponOptions(session, grid, adapted, targetId);
-  const attacker = session.currentState.units[adapted.id];
   const available = new Set(
     options.filter((option) => option.available).map(({ id }) => id),
   );

@@ -52,9 +52,11 @@ import {
   type AimedLocation,
 } from '@/types/gameplay/CombatLocationTypes';
 import { aimableLocations, aimedLocationOf } from '@/utils/gameplay/aimedShots';
+import { usableAmmo } from '@/utils/gameplay/ammoTracking/usableBins';
 import { artilleryWeapon } from '@/utils/gameplay/artillery/artilleryWeapons';
 import { fireModeHeat, shotsOfMode } from '@/utils/gameplay/autocannonModes';
 import { callableShots, calledShotCover } from '@/utils/gameplay/calledShots';
+import { coolantPodUse } from '@/utils/gameplay/coolantPods';
 import {
   primaryTargetLimit,
   techOfficerHeatModifier,
@@ -94,7 +96,10 @@ import type {
   IWeaponPaletteRow,
 } from './composer.types';
 
-import { recordSheetWeaponLocationLabels } from '../recordSheetLiveFacts';
+import {
+  recordSheetWeaponLocationLabels,
+  recordSheetWorkingHeatSinks,
+} from '../recordSheetLiveFacts';
 import { unaimedMount } from '../unaimedMount';
 
 function unitName(
@@ -236,7 +241,7 @@ function buildWeaponPaletteRow(
     { ...weapon, mode },
     assignment && assignmentAim(intent, assignment),
   );
-  const { ammoState } = context.unit!;
+  const ammoState = usableAmmo(context.unit);
   return {
     weaponId: weapon.id,
     weaponName: weapon.name,
@@ -339,7 +344,7 @@ export function buildWeaponPaletteRows(
     focusedUnit && grid
       ? deriveWeaponLegalityForTarget({
           weapons: weapons.map((weapon) =>
-            loadedStatus(weapon, unit.ammoState),
+            loadedStatus(weapon, usableAmmo(unit)),
           ),
           ...geometry.forTarget(focusedUnit),
           composedTwist: intent.composedTwist,
@@ -353,7 +358,7 @@ export function buildWeaponPaletteRows(
     .filter(
       (weapon) =>
         isMultiMissileLauncher(weapon.id, weapon.name) &&
-        !mmlOutOfIndirectRounds(weapon.id, weapon.name, unit.ammoState),
+        !mmlOutOfIndirectRounds(weapon.id, weapon.name, usableAmmo(unit)),
     )
     .map((weapon) => ({ ...weapon, mode: 'Indirect' as const }));
   const proneFire = {
@@ -462,6 +467,8 @@ export interface ILedgerModel {
    * for a unit without a heat scale, such as a vehicle.
    */
   readonly projectedHeat: number | undefined;
+  /** What the coolant pod that the heat phase will spend cools, if it does. */
+  readonly coolantPod?: number;
   /** Threshold chips of a unit with a heat scale — state changes, never absence. */
   readonly chips: readonly IThresholdChip[];
 }
@@ -499,18 +506,28 @@ export function buildLedgerModel(
   if (context.unit && !tracksHeat(context.unit)) {
     return { totals, projectedHeat: undefined, chips: [] };
   }
-  const projectedHeat = Math.max(
-    0,
+  const heatLeft =
     (context.unit?.heat ?? 0) +
-      context.movementHeat +
-      standing +
-      totals.weaponHeat -
-      combatComputerCooling(
-        context.unit ?? {},
-        context.movementHeat + standing + totals.weaponHeat,
-      ) -
-      context.heatDissipation,
-  );
+    context.movementHeat +
+    standing +
+    totals.weaponHeat -
+    combatComputerCooling(
+      context.unit ?? {},
+      context.movementHeat + standing + totals.weaponHeat,
+    ) -
+    context.heatDissipation;
+  const coolantPod = context.unit
+    ? coolantPodUse(
+        context.unit,
+        heatLeft,
+        recordSheetWorkingHeatSinks(
+          context.session?.units.find(({ id }) => id === context.attackerId)
+            ?.heatSinks,
+          context.unit,
+        ),
+      )?.cooling
+    : undefined;
+  const projectedHeat = Math.max(0, heatLeft - (coolantPod ?? 0));
 
   // The modifier the heat phase rolls both checks with.
   const heatCheckModifier = context.unit
@@ -546,7 +563,12 @@ export function buildLedgerModel(
             : `Safe below heat ${HEAT_THRESHOLDS.AMMO_EXPLOSION_1} (at ${projectedHeat})`,
     },
   ];
-  return { totals, projectedHeat, chips };
+  return {
+    totals: { ...totals, netHeat: totals.netHeat - (coolantPod ?? 0) },
+    projectedHeat,
+    chips,
+    ...(coolantPod !== undefined && { coolantPod }),
+  };
 }
 
 /**

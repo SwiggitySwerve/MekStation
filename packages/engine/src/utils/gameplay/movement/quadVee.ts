@@ -42,12 +42,14 @@ export function isDrivingQuadVee(unit: ChassisState): boolean {
   );
 }
 
-function legSlots(unit: DriveState) {
+function legSlots(unit: Pick<DriveState, 'criticalSlotManifest'>) {
   return LEGS.map((leg) => ({ leg, slots: unit.criticalSlotManifest?.[leg] }));
 }
 
 /** Wheels instead of tracks. */
-export function hasQuadVeeWheels(unit: DriveState): boolean {
+export function hasQuadVeeWheels(
+  unit: Pick<DriveState, 'criticalSlotManifest'>,
+): boolean {
   return legSlots(unit).some(({ slots }) =>
     slots?.some(({ componentName }) => /wheel/i.test(componentName)),
   );

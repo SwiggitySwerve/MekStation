@@ -34,6 +34,7 @@ export interface IInteractiveMatchLog {
     readonly matchId: string;
     readonly status?: 'active' | 'completed';
     readonly assignedCatalogUnits?: readonly IAssignedCatalogUnit[];
+    readonly watched?: true;
   }): Promise<unknown>;
   markMatchCompleted(matchId: string, completedAt?: string): Promise<unknown>;
   getOutcomePublication(

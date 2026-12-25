@@ -24,6 +24,7 @@ import {
   WEAPON_FIRE_MODES,
   type WeaponFireMode,
 } from '@/types/gameplay/IndirectFireInterfaces';
+import { usableAmmo } from '@/utils/gameplay/ammoTracking/usableBins';
 import { isIndirectFireCapable } from '@/utils/gameplay/indirectFire';
 import { logger } from '@/utils/logger';
 
@@ -75,15 +76,19 @@ export function weaponFireModes(
 ): readonly WeaponFireMode[] {
   if (isFlamer(weaponId, weaponName)) return ['Direct', 'Heat'];
   if (workingRiscPulseModule(unit, weaponId)) return ['Direct', 'Pulse'];
-  const mines = popUpMineFireModes(weaponId, weaponName, unit?.ammoState);
+  const mines = popUpMineFireModes(weaponId, weaponName, usableAmmo(unit));
   if (mines) return mines;
-  const autocannon = autocannonFireModes(weaponId, weaponName, unit?.ammoState);
+  const autocannon = autocannonFireModes(
+    weaponId,
+    weaponName,
+    usableAmmo(unit),
+  );
   if (autocannon) return autocannon;
-  const mml = mmlFireModes(weaponId, weaponName, unit?.ammoState);
+  const mml = mmlFireModes(weaponId, weaponName, usableAmmo(unit));
   if (mml) return mml;
   const pods = iNarcFireModes(
     { id: weaponId, name: weaponName },
-    unit?.ammoState,
+    usableAmmo(unit),
   );
   if (pods) return pods;
   return isIndirectFireCapable(weaponId, weaponName)
@@ -201,7 +206,7 @@ export function buildWeaponAttack(
       loadedWeapon(
         workingMachineGunArray(mount, unitWeapons, options?.attackerUnit),
         mode,
-        options?.attackerUnit?.ammoState,
+        usableAmmo(options?.attackerUnit),
       ),
     ]),
     0,
@@ -231,7 +236,10 @@ export function buildWeaponAttack(
     mediumRange: wData.mediumRange,
     longRange: wData.longRange,
     extremeRange: wData.extremeRange,
-    ...(wData.inFlight ? { inFlight: true } : {}),
+    ...(wData.inFlight
+      ? { inFlight: true, attackValues: wData.attackValues }
+      : {}),
+    ...(wData.underWater ? { underWater: wData.underWater } : {}),
     isCluster: false,
     isTorpedo: wData.isTorpedo,
     ...calledShotOf(options?.calledShots?.[weaponId]),

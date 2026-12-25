@@ -123,7 +123,8 @@ it('falls back to the event type when an imported record is incomplete', () => {
     GamePhase.WeaponAttack,
     { attackerId: 'unit-player-1' },
   );
-  expect(line([opening, attack], 1).text).toBe('Attack Declared');
+  // Hidden information cuts an attack in the same way.
+  expect(line([opening, attack], 1).text).toBe('Fired');
   const roll = event(
     1,
     GameEventType.InitiativeRolled,

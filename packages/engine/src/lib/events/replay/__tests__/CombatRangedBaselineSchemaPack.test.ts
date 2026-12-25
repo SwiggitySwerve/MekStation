@@ -229,4 +229,35 @@ describe('combat ranged/indirect baseline schema pack', () => {
     const upcast = registry.upcast('attack_declared', 1, payload);
     expect(upcast.payload).toEqual(payload);
   });
+
+  it('accepts the attack values of an aircraft and what a missile defence took off them', () => {
+    const declared = {
+      attackerId: 'stuka',
+      targetId: 'atlas-as7-d',
+      weapons: ['lrm-20'],
+      toHitNumber: 8,
+      modifiers: [],
+      weaponAttacks: [
+        {
+          weaponId: 'lrm-20',
+          weaponName: 'LRM 20',
+          damage: 20,
+          attackValues: [12, 12, 12, 0],
+          heat: 6,
+          toHitNumber: 8,
+          modifiers: [],
+        },
+      ],
+    };
+    const interception = {
+      ...clone(VALID_COMBAT_RANGED_EVENT_PAYLOADS['ams_interception']),
+      resolution: 'attack-value',
+    };
+    expect(registry.upcast('attack_declared', 1, declared).payload).toEqual(
+      declared,
+    );
+    expect(
+      registry.upcast('ams_interception', 1, interception).payload,
+    ).toEqual(interception);
+  });
 });

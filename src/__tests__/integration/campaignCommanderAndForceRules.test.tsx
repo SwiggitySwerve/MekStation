@@ -447,7 +447,7 @@ describe('the options page', () => {
     const campaign = useStore(campaignStore(), (state) => state.campaign);
     return (
       <CampaignOptionsPanel
-        options={campaign!.options}
+        campaign={campaign!}
         onChange={(id, value) => changeCampaignOption(id, value)}
       />
     );

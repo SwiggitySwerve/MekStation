@@ -22,7 +22,6 @@ import type {
 
 import { getHeatMovementPenalty } from '@/constants/heat';
 import { GameEventType, GamePhase, MovementType } from '@/types/gameplay';
-import { GroundMotionType } from '@/types/unit/BaseUnitInterfaces';
 
 import { swarmHostId } from '../battlearmor/swarm';
 import { createEventBase } from '../gameEvents/base';
@@ -40,12 +39,9 @@ import { gridForForcedMovement } from '../movement/occupancy';
 import { resolveRuntimeMovementCapability } from '../movement/runtimeCapability';
 import { isLargeSupportTank, unitSightLevel } from '../movement/stacking';
 import { getUnitOperability } from '../unitOperability';
+import { carriesNobody } from './carrier';
 import { passengersOf } from './passengers';
 import { freeRoomFor } from './troopRoom';
-
-/** Campaigns do not know of passengers yet, so their battles have none. */
-const CAMPAIGN_REASON =
-  'Infantry cannot ride in vehicles in campaign battles yet';
 
 const NOT_ON_BOARD = 'That unit is not on the board';
 
@@ -64,18 +60,12 @@ function carrierRefusal(
   carrier: IUnitGameState,
   { config }: Pick<ICargoField, 'config'>,
 ): string | undefined {
-  const { combatState } = carrier;
-  if (
-    combatState?.kind !== 'vehicle' ||
-    !carrier.troopRooms?.length ||
-    combatState.state.motionType === GroundMotionType.VTOL ||
-    combatState.state.motionType === GroundMotionType.WIGE
-  )
-    return 'This unit carries no infantry';
-  if (config.campaignId != null || config.contractId != null)
-    return CAMPAIGN_REASON;
+  const refusal = carriesNobody(carrier, config);
+  if (refusal) return refusal;
   if (!getUnitOperability(carrier).canAct) return 'The vehicle cannot act';
-  return combatState.state.motive.crewStunnedPhases > 0
+  const { combatState } = carrier;
+  return combatState?.kind === 'vehicle' &&
+    combatState.state.motive.crewStunnedPhases > 0
     ? 'The crew is stunned'
     : undefined;
 }

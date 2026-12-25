@@ -166,7 +166,9 @@ export function mergeMatchMetadata(
 ): IMatchMetadataRecord {
   const assignedCatalogUnits =
     existing?.assignedCatalogUnits ?? patch.assignedCatalogUnits;
+  const watched = existing?.watched ?? patch.watched;
   return {
+    ...(watched && { watched }),
     ...(assignedCatalogUnits === undefined ? {} : { assignedCatalogUnits }),
     matchId: patch.matchId,
     hostPeerId:

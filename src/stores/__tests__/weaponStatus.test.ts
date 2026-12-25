@@ -1,8 +1,14 @@
 import type { IUnitGameState, IWeaponStatus } from '@/types/gameplay';
 
+import { catalogBattle } from '@/engine/__tests__/catalogBattle';
+import { flood } from '@/engine/__tests__/flood';
 import { withPodRounds } from '@/utils/gameplay/aerospace/podWeapons';
+import { weaponRangeProfile } from '@/utils/gameplay/range';
 
-import { withWeaponsAboard } from '../weaponStatus';
+import {
+  weaponStatusFromEngineWeapon,
+  withWeaponsAboard,
+} from '../weaponStatus';
 
 const aircraft = (id: string, bombs?: object, altitude = 0) =>
   withPodRounds({
@@ -47,4 +53,44 @@ it('lists the guns of an aircraft in flight over the ranges of the air', () => {
     { short: 6, medium: 6, long: 6 },
     { short: 6, medium: 12, long: 20 },
   ]);
+});
+
+describe('the guns of a unit in the water', () => {
+  it.each([
+    ['a sealed tank', 'vehicles/Manticore Heavy Tank', 1],
+    [
+      "a 'Mech in depth 1",
+      'battlemechs/3-succession-wars/standard/Wasp WSP-1Y',
+      1,
+    ],
+    [
+      "a 'Mech in depth 2",
+      'battlemechs/3-succession-wars/standard/Wasp WSP-1Y',
+      2,
+    ],
+    [
+      "torpedoes in a 'Mech's legs",
+      'battlemechs/5-civil-war/standard/Hatamoto-Kaeru HTM-35X',
+      1,
+    ],
+    ['a tank on land', 'vehicles/Manticore Heavy Tank', 0],
+  ])('are listed over the ranges the battle uses: %s', (_what, unit, depth) => {
+    const { session } = flood(catalogBattle(unit, 3), depth);
+    const list = session
+      .getBuiltWeapons('attacker')
+      .map((weapon) => weaponStatusFromEngineWeapon(weapon, 'unknown'));
+    const { attacker } = withWeaponsAboard(
+      { attacker: list },
+      session.getSession().currentState.units,
+      session.getGrid(),
+    );
+    const fired = session.getUnitWeapons('attacker');
+    expect(attacker.map(({ underWater }) => underWater)).toEqual(
+      fired.map(({ underWater }) => underWater),
+    );
+    fired.forEach((weapon, index) => {
+      if (weapon.underWater !== 'silent')
+        expect(attacker[index]!.ranges).toEqual(weaponRangeProfile(weapon));
+    });
+  });
 });

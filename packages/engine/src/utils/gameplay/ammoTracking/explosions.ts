@@ -7,10 +7,13 @@ import type { IAmmoSlotState } from '@/types/gameplay/GameSessionInterfaces';
 
 import type { CASEProtectionLevel, IAmmoExplosionResult } from './types';
 
+import { isCoolantPodBin } from './state';
+
 /**
  * The bin that heat sets off: the one whose single rack does the most damage,
  * and of equal racks the one with the most damage left (MegaMek 48fcb2f64
- * TWRulesHeat.java:110-150). The first bin wins a full tie.
+ * TWRulesHeat.java:110-150). The first bin wins a full tie. Heat does not set
+ * off a coolant pod (TWGameManager.java:24735).
  */
 export function selectHeatExplosionBin(
   bins: readonly IAmmoSlotState[],
@@ -18,7 +21,8 @@ export function selectHeatExplosionBin(
 ): IAmmoSlotState | undefined {
   let best: IAmmoSlotState | undefined;
   for (const bin of bins) {
-    if (bin.remainingRounds <= 0 || !bin.isExplosive) continue;
+    if (bin.remainingRounds <= 0 || !bin.isExplosive || isCoolantPodBin(bin))
+      continue;
     const lead = best ? damagePerRound(bin) - damagePerRound(best) : 1;
     if (
       !best ||

@@ -1,6 +1,10 @@
 /**
  * The road bonus: 1 MP for a move that keeps to pavement and road from the hex
  * it starts in (MegaMek 48fcb2f64 MoveStep.java:1121-1142, 2307-2328).
+ *
+ * A vehicle earns it for the turn with its first step. One that did not gets
+ * none when it moves on after a mine or a sideslip, on whatever road it stands
+ * (:1138-1142).
  */
 import type {
   IHexCoordinate,
@@ -31,6 +35,19 @@ export function keepsToPavementOrRoad(
   path: readonly IHexCoordinate[],
 ): boolean {
   return path.every((hex) => hexHasPavementRoadBonusSurface(grid, hex));
+}
+
+/**
+ * Whether the turn's first order earned the bonus: it began on the road and its
+ * first step, into a hex or a turn on the spot, left it there (:2291-2312). It
+ * stays earned when the vehicle leaves the road later.
+ */
+export function earnsRoadBonus(
+  grid: IHexGrid,
+  path: readonly IHexCoordinate[],
+  turnsFirst: boolean,
+): boolean {
+  return keepsToPavementOrRoad(grid, path.slice(0, turnsFirst ? 1 : 2));
 }
 
 /**

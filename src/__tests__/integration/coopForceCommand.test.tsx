@@ -46,6 +46,7 @@ import {
 } from '@/stores/campaign/useCampaignStore';
 import { deserializeCampaign } from '@/stores/campaign/useCampaignStore.persistence';
 import { CampaignPilotStatus } from '@/types/campaign/CampaignPilotStatus';
+import { CampaignPreset } from '@/types/campaign/CampaignPreset';
 import { createHostCoopSession } from '@/types/campaign/CoopSession';
 import { FormationLevel } from '@/types/campaign/enums';
 import { CampaignPersonnelRole } from '@/types/campaign/enums/CampaignPersonnelRole';
@@ -95,6 +96,7 @@ async function hostSession() {
     .getState()
     .createCampaign('Co-op Command', 'mercenary', undefined, {
       coopSession: createHostCoopSession(ROOM, MATCH),
+      preset: CampaignPreset.STANDARD,
     });
   roster().initRoster(id);
   useCampaignRosterStore.setState({
@@ -229,6 +231,8 @@ it('keeps a commander and a company from the host to a guest', async () => {
     true,
   );
   expect(live().forces.get(lance)).toMatchObject(held);
+  // The guest's options page compares with the same new campaign.
+  expect(live().activePreset).toBe(CampaignPreset.STANDARD);
   // What a battle leaves on a person reaches the guest in the same load.
   expect(roster().pilots).toEqual([
     expect.objectContaining({ pilotId: 'ari', wounds: 1, fatigue: 9 }),

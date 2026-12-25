@@ -21,11 +21,16 @@ import type {
   IGhostTargetRolledPayload,
   IStealthArmorSwitchedPayload,
   IUnitOrderGivenPayload,
+  IUnitShockedPayload,
   IWeaponJamChangedPayload,
   UnitOrder,
 } from '@/types/gameplay';
 
-import { isCompleteSentence } from '@/components/gameplay/EventLogDisplay.conditionText';
+import {
+  isCompleteSentence,
+  shockName,
+  shockOutcome,
+} from '@/components/gameplay/EventLogDisplay.conditionText';
 import { rollComparison } from '@/components/gameplay/rollReadout';
 import {
   clearedInTheOpen,
@@ -45,6 +50,10 @@ import { isAmmoFeedOrder } from '@/utils/gameplay/ammoFeedOrder';
 import { ARM_FLIP_ORDER_ID } from '@/utils/gameplay/armFlip';
 import { stalkedBy } from '@/utils/gameplay/bloodStalker';
 import { isStrikeId } from '@/utils/gameplay/buildingStrikeOrder';
+import {
+  coolantPodOrder,
+  type CoolantPodMode,
+} from '@/utils/gameplay/coolantPods';
 import { isMountOrder } from '@/utils/gameplay/directionalTorsoMounts';
 import {
   ghostTargetOrder,
@@ -199,6 +208,13 @@ function missText({
   return targetKind === 'artillery' ? 'Off the Map' : 'Miss';
 }
 
+const COOLANT_POD_RESULT: Readonly<Record<CoolantPodMode, string>> = {
+  dump: 'Now',
+  safe: 'When Too Hot',
+  efficient: 'Only in Full',
+  off: 'Kept',
+};
+
 /** An order that switches one device; the other equipment orders keep their sentence. */
 function switchedRow(
   order: IEquipmentSwitchedPayload,
@@ -261,6 +277,14 @@ function switchedRow(
     };
   if (weaponId === RADICAL_HEAT_SINKS_ORDER_ID)
     return row('Radical heat sinks');
+  const coolant = coolantPodOrder(weaponId);
+  if (coolant)
+    return {
+      icon: 'heat',
+      actor,
+      text: 'Coolant pod',
+      result: COOLANT_POD_RESULT[coolant],
+    };
   return vibrobladeOrderArm(weaponId) ? row('Vibroblade') : undefined;
 }
 
@@ -326,6 +350,17 @@ function buildRow(
         text: 'Minefield: EMP',
         roll: rolled(p.modifiedRoll),
         result: EMP_RESULT[p.effect],
+      };
+    }
+    case GameEventType.UnitShocked: {
+      const p = event.payload as IUnitShockedPayload;
+      return {
+        icon: 'status',
+        sign: 'shock',
+        actor,
+        text: shockName(p),
+        roll: rolled(p.roll + (p.modifier ?? 0)),
+        result: p.effect ? shockOutcome(p, ', turns: ', '') : undefined,
       };
     }
     case GameEventType.WeaponJamChanged: {
@@ -428,6 +463,9 @@ function buildRow(
         ? switchedRow(order, unit, actor)
         : undefined;
     }
+    // Only a coolant pod reaches this: a shot's row tells its own rounds.
+    case GameEventType.AmmoConsumed:
+      return { icon: 'heat', actor, text: 'Coolant pod', result: 'Used' };
     case GameEventType.DesignatorMarkerApplied: {
       const p = event.payload as IDesignatorMarkerAppliedPayload;
       if (!p.marker) return undefined;

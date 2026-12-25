@@ -187,6 +187,7 @@ export const MOVEMENT_RULES = {
     mpSpent: 'exact',
     movementType: 'contact',
     heatChange: 'exact',
+    roadBonusLost: 'exact',
     path: 'contact',
     displaced: displacements,
     fallOnUnit: one(FALL_ON_UNIT),

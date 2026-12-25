@@ -5,6 +5,7 @@ import {
   type IGameState,
   type IDesignatorMarkerAppliedPayload,
 } from '@/types/gameplay';
+import { usableAmmo } from '@/utils/gameplay/ammoTracking/usableBins';
 import { nemesisInterceptors } from '@/utils/gameplay/designatorMarkers';
 
 import type { IWeapon, IWeaponFiringMode } from '../../ai/types';
@@ -33,7 +34,7 @@ export function findINarcNemesisInterceptors(options: {
     {
       weapon,
       ammunition: options.ammoWeaponType,
-      ammoState: options.currentState.units[options.attackerId]?.ammoState,
+      ammoState: usableAmmo(options.currentState.units[options.attackerId]),
       indirect: /\bindirect\b/i.test(options.selectedMode?.id ?? ''),
       artemisLinked:
         weapon.hasArtemisIV === true ||

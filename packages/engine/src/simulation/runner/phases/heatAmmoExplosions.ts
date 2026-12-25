@@ -10,6 +10,7 @@ import {
   type IUnitGameState,
 } from '@/types/gameplay';
 import { selectHeatExplosionBin } from '@/utils/gameplay/ammoTracking/explosions';
+import { usableAmmo } from '@/utils/gameplay/ammoTracking/usableBins';
 import { techOfficerHeatModifier } from '@/utils/gameplay/crewSeats';
 import { entryAt } from '@/utils/indexed';
 
@@ -68,7 +69,7 @@ export function applyHeatInducedAmmoExplosions(
   }
 
   const bin = selectHeatExplosionBin(
-    Object.values(unit.ammoState ?? {}),
+    Object.values(usableAmmo(unit) ?? {}),
     (candidate) => damagePerRoundForBin(candidate, unitWeapons),
   );
   if (!bin) {

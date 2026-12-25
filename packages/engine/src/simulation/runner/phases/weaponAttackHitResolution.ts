@@ -127,6 +127,8 @@ export function resolveWeaponHit(options: {
    * p. 53) — the cover absorbs the shot.
    */
   partialCover: boolean;
+  /** The shot reaches the legs and nothing else. */
+  onlyLegs?: boolean;
   /** The location of the target the shot was aimed at. */
   aimedLocation?: AimedLocation;
   calledShotDirection?: CalledShot;
@@ -294,6 +296,7 @@ export function resolveWeaponHit(options: {
     firingArc,
     location,
     partialCover,
+    onlyLegs: options.onlyLegs,
     damageableCoverProvider,
     grid,
     d6Roller,

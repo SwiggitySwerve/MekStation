@@ -7,7 +7,7 @@ import {
   type IGameState,
 } from '@/types/gameplay';
 import { consumeAmmo } from '@/utils/gameplay/ammoTracking';
-import { usableAMSAmmoState } from '@/utils/gameplay/amsEligibility';
+import { usableBins } from '@/utils/gameplay/ammoTracking/usableBins';
 import { entryAt } from '@/utils/indexed';
 
 import type { IResolvedAMSInterception } from './weaponAttackAMS';
@@ -52,7 +52,7 @@ export function applyAMSInterceptionResult(options: {
       ? { ...defender, criticalSlotManifest: defenderManifest }
       : defender;
   const usableAmmo = requiresAmmoConsumption
-    ? usableAMSAmmoState(ammoStateBefore, defenderForAmmo)
+    ? usableBins(ammoStateBefore, defenderForAmmo)
     : undefined;
   const ammoResult =
     requiresAmmoConsumption && usableAmmo

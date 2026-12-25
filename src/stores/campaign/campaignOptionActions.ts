@@ -2,6 +2,7 @@
 import type { ICampaign } from '@/types/campaign/Campaign';
 
 import { homeFaction, homeFactionChoices } from '@/lib/campaign/homeFaction';
+import { newCampaignOptions } from '@/lib/campaign/presetService';
 import { loadStarMap } from '@/lib/starmap/starMap';
 import { servesFaction } from '@/types/campaign/CampaignType';
 import {
@@ -96,7 +97,11 @@ export function resetCampaignOptions(
     campaignOptionResetRefusal(campaign.options, ids);
   if (reason) return { applied: false, reason };
   store.getState().updateCampaign({
-    options: campaignOptionsReset(campaign.options, ids),
+    options: campaignOptionsReset(
+      campaign.options,
+      ids,
+      newCampaignOptions(campaign),
+    ),
   });
   useCampaignPersistenceStore.getState().markDirty();
   return { applied: true };

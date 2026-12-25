@@ -31,7 +31,12 @@ function stripDestroyedArtemisGuidance(
     next = rest;
   }
 
-  return next;
+  // The attack value counts the Artemis system only, not Apollo.
+  const guided =
+    next.hasArtemisIV || next.hasPrototypeArtemisIV || next.hasArtemisV;
+  return next.unguidedAttackValues && !guided
+    ? { ...next, attackValues: next.unguidedAttackValues }
+    : next;
 }
 
 /** The weapons as their fire control systems guide them now: a destroyed Artemis

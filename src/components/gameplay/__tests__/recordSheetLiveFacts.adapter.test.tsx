@@ -266,7 +266,7 @@ describe('record sheet lists a vehicle armor and structure', () => {
       '4/30',
     );
     expect(screen.getByTestId('location-structure-Front')).toHaveTextContent(
-      '5/5',
+      /^5$/,
     );
     // No vehicle has rear armor apart from its Rear location.
     expect(screen.queryByRole('columnheader', { name: 'Rear' })).toBeNull();

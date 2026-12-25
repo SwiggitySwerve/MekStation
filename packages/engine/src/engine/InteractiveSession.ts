@@ -376,8 +376,15 @@ export class InteractiveSession
   }
 
   private createRuntimeContext(): IInteractiveSessionRuntimeContext {
-    const armedNow = () =>
-      weaponsAboard(this.weaponsByUnit, this.session.currentState.units);
+    // Before the shooting the guns reach as on land, for a unit may move on.
+    const armedNow = () => {
+      const { phase, units } = this.session.currentState;
+      return weaponsAboard(
+        this.weaponsByUnit,
+        units,
+        phase === GamePhase.WeaponAttack ? this.grid : undefined,
+      );
+    };
     const adoptSession = (session: IGameSession): void => {
       const previousSession = this.session;
       this.session = this.localRandom
@@ -760,6 +767,10 @@ export class InteractiveSession
   getUnitWeapons = (unitId: string): readonly IWeapon[] => {
     return getInteractiveSessionUnitWeapons(this.runtimeContext, unitId);
   };
+
+  /** The same weapons as built, wherever the unit is now. */
+  getBuiltWeapons = (unitId: string): readonly IWeapon[] =>
+    this.weaponsByUnit.get(unitId) ?? [];
 
   /**
    * The existing accessor returns [] for both an unarmed unit and an

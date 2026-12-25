@@ -15,7 +15,10 @@ import {
   TerrainPreset,
   SCENARIO_TEMPLATES,
 } from '@/types/encounter';
-import { arrivalTurnsSchema } from '@/utils/gameplay/arrivalTurn';
+import {
+  arrivalTurnsSchema,
+  startAboardSchema,
+} from '@/utils/gameplay/arrivalTurn';
 import { importedBoardError } from '@/utils/gameplay/importedBoard';
 import { minefieldSettingSchema } from '@/utils/gameplay/minefields/minefieldSetting';
 import { logger } from '@/utils/logger';
@@ -148,7 +151,7 @@ export function buildEncounterUpdateParts(
   }
   if (input.mapConfig !== undefined) {
     updates.push('map_config_json = ?');
-    const { minefields, board, arrivals, ...mapConfig } = {
+    const { minefields, board, arrivals, aboard, ...mapConfig } = {
       ...existing.mapConfig,
       ...input.mapConfig,
     };
@@ -162,6 +165,10 @@ export function buildEncounterUpdateParts(
         ...(arrivals &&
           Object.keys(arrivals).length > 0 && {
             arrivals: arrivalTurnsSchema.parse(arrivals),
+          }),
+        ...(aboard &&
+          Object.keys(aboard).length > 0 && {
+            aboard: startAboardSchema.parse(aboard),
           }),
         // A board is cut to its own radius, so no other radius can apply.
         ...(board && { board, radius: board.radius }),

@@ -16,6 +16,7 @@ import {
   normalizedConversionMode,
 } from '../movement/runtimeConversionMode';
 import { destroyedSensorSlots } from '../sensorDamage';
+import { shockPilotingModifier } from '../tasers';
 import { groundUnder, type IRollGround } from './ground';
 import { weatherPilotingModifiers } from './weatherModifiers';
 
@@ -42,6 +43,7 @@ type IPsrUnitModifierInputs = Required<
     | 'weatherModifiers'
     | 'sprintedThisTurn'
     | 'fatigueModifier'
+    | 'shockModifier'
     | 'groundModifier'
   >;
 
@@ -108,6 +110,9 @@ export function buildPsrUnitModifierInputs(
     ...(state.sprintedThisTurn ? { sprintedThisTurn: true } : {}),
     ...(state.crewFatigue
       ? { fatigueModifier: pilotingFatigueModifier(state) }
+      : {}),
+    ...(shockPilotingModifier(state)
+      ? { shockModifier: shockPilotingModifier(state) }
       : {}),
     ...(state.cockpitType !== undefined
       ? { headSensorHits: destroyedSensorSlots(state, 'head') }

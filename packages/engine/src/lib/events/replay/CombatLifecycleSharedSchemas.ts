@@ -610,6 +610,7 @@ const protoMechInitSchema = z
     hasMyomerBooster: z.literal(true).optional(),
     hasPartialWing: z.literal(true).optional(),
     meleeSystem: z.enum(['standard', 'quad']).optional(),
+    dischargeArmor: z.literal(true).optional(),
   })
   .strict();
 
@@ -817,6 +818,7 @@ export const gameUnitSchema = z
             'trooper',
             'support',
           ]),
+          trooper: z.string().optional(),
           damagePerTrooper: finiteNumber.optional(),
           burst: z.boolean().optional(),
           prostheticDamage: finiteNumber.optional(),
