@@ -11,6 +11,7 @@ import Database from 'better-sqlite3';
 import { createMocks, type Body, type RequestMethod } from 'node-mocks-http';
 import {
   copyFileSync,
+  mkdirSync,
   mkdtempSync,
   readFileSync,
   rmSync,
@@ -42,6 +43,14 @@ import {
   type ICampaignEvent,
 } from '@/types/campaign/CampaignSync';
 
+import { exportUserData } from '../../../../../../desktop/services/local/dataExport';
+import { stageImport } from '../../../../../../desktop/services/local/dataImport';
+import {
+  planSwap,
+  STAGING_DIR,
+  swapIn,
+} from '../../../../../../desktop/services/local/dataSwap';
+import { DEFAULT_DESKTOP_SETTINGS } from '../../../../../../desktop/types/BaseTypes';
 import { useCampaignE2eEnvironment } from './campaignE2eEnvironment';
 
 const ID = 'campaign-journal-reads';
@@ -469,6 +478,89 @@ describe('campaign saves and the length of the journal', () => {
       saved,
       new RegExp(`^Step ${EVENT_JOURNAL_MAX_PAGE_SIZE + 1} of the .* missing`),
     );
+  });
+
+  it('accepts a campaign brought to another computer by export and import', async () => {
+    const record = await create();
+    await lengthen(8);
+    const saved = await save(record);
+    const elsewhere = mkdtempSync(path.join(tmpdir(), 'campaign-export-'));
+    const exported = path.join(elsewhere, 'export.zip');
+    mkdirSync(path.join(dir, 'data'));
+    await exportUserData(
+      {
+        appVersion: '1.0.0',
+        browserData: '{}',
+        databases: {
+          main: file(),
+          matches: path.join(dir, 'none.db'),
+          olderMatches: [],
+        },
+        settings: DEFAULT_DESKTOP_SETTINGS,
+        userDataPath: dir,
+      },
+      exported,
+    );
+    resetSQLiteService();
+    const computer = path.join(dir, 'new');
+    mkdirSync(path.join(computer, 'data'), { recursive: true });
+    await stageImport(exported, path.join(computer, STAGING_DIR), {
+      versionRefusal: async () => null,
+    });
+    await swapIn(computer, {
+      state: 'apply',
+      items: await planSwap(computer),
+      previous: 'previous',
+      backup: '',
+    });
+    rmSync(elsewhere, { recursive: true, force: true, maxRetries: 3 });
+    getSQLiteService({
+      path: path.join(computer, 'data', 'mekstation.db'),
+    }).initialize();
+
+    expect(head()).toBe(9);
+    await save(await save(saved));
+    expect(head()).toBe(11);
+  });
+
+  it('accepts a campaign that was deleted and created again under its id', async () => {
+    await save(await create());
+    const { req, res } = createMocks<NextApiRequest, NextApiResponse>({
+      method: 'DELETE',
+      query: { id: ID },
+    });
+    await idHandler(req, res);
+    expect(res._getStatusCode()).toBe(204);
+    await save(await save(await create()));
+  });
+
+  it('accepts a campaign whose log has a second branch of its own', async () => {
+    const record = await create();
+    await lengthen(3);
+    const state = readCampaignJournalState(db(), ID);
+    const batch = toJournalBatch({
+      campaignId: ID,
+      commandId: 'on-a-branch',
+      events: [
+        {
+          type: 'CampaignSnapshotPublished',
+          payload: { state },
+          sequence: 0,
+          campaignId: ID,
+          ts: NOW,
+          authorPlayerId: 'system',
+          scope: 'campaign',
+        } as ICampaignEvent,
+      ],
+      expectedPostStateDigest: null,
+      branchId: 'after-a-rewind',
+    });
+    expect(
+      await new SQLiteEventJournal<ICampaignJournalEnvelope>(db()).append(
+        batch,
+      ),
+    ).toMatchObject({ kind: 'committed' });
+    await save(await save(record));
   });
 
   it('refuses the first save over an old event that no longer matches its digest', async () => {

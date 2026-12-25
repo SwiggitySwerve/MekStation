@@ -140,7 +140,6 @@ Take an item off when it is built. Add one when you leave something undone. "Dec
 ## Desktop app and data
 
 - **Switch live data to the new format.** The conversion is rehearsed on copies only; no player's data has been switched. _Where:_ [the cutover rules](../packages/server/src/services/persistence/cutover/RULES.md).
-- **A deleted old campaign event is not noticed.** The check before each save finds an event that was changed, but not one that is missing or was moved out of the campaign's log (found while reviewing #3972). The check that does find it (`openVerifiedSQLiteEventJournal`) runs only in the switch to the new format. _Where:_ `packages/server/src/lib/campaign/authority/resolveCampaignAuthorityFromStores.ts`.
 - **Bringing old records into the new logs.** The code that imports an old battle's events, and the one that starts a campaign's log from its saved state, are called only by tests. They move stored data, so they wait for the owner. _Where:_ `importLegacyMatchEvents.ts` in `packages/server/src/lib/multiplayer/server/`, `importCampaignBaseline` in `packages/server/src/lib/campaign/authority/campaignAuthorityMigration.ts`.
 
 ## Miniatures
