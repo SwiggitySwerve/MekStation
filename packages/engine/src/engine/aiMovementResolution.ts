@@ -120,22 +120,23 @@ function executeProneAIMovement(
     );
   };
 
-  if (moveEvent) {
-    if (moveEvent.payload.movementType === MovementType.Stationary) {
-      return lockMovement(session, unitId);
-    }
-
-    const validation = planAuthoritativeAIMovement({
-      session,
-      grid,
-      unitId,
-      unit,
-      moveEvent,
-      capability,
-    });
-    if (!validation.valid) {
-      return lockMovement(session, unitId);
-    }
+  // An order the rules forbid is not obeyed. After a fall the unit at least
+  // stands, so a hidden unit in the way does not keep it down.
+  const validation =
+    moveEvent && moveEvent.payload.movementType !== MovementType.Stationary
+      ? planAuthoritativeAIMovement({
+          session,
+          grid,
+          unitId,
+          unit,
+          moveEvent,
+          capability,
+        })
+      : null;
+  if (moveEvent && !validation?.valid && !unit.movingOnAfterFall) {
+    return lockMovement(session, unitId);
+  }
+  if (moveEvent && validation?.valid) {
     const boosted = rollAIBoosterChecks(input, {
       movementType: moveEvent.payload.movementType,
       mpUsed: validation.mpCost,
@@ -195,7 +196,7 @@ function executeProneAIMovement(
     return endOrder({ ...input, session });
   }
 
-  // Stationary / 0-remaining-MP / boxed-in prone unit: attempt in-place GET_UP
+  // No move, or none the board allows: attempt in-place GET_UP
   // (MegaMek 48fcb2f64 `MoveStep.java:2680-2685,3104-3114`).
   const { movementType, standingCost } = inPlaceStandUpPlan(unit, capability);
   const beforeStandEventCount = session.events.length;
@@ -330,14 +331,11 @@ export function executeAuthoritativeAIMovement(
     // The unit still moves, at a walk at most.
     if (cleared !== input.session) return orderAgain(input, cleared);
   }
-  // After a fall the computer only tries to stand, through the same choice.
-  if (unit.movingOnAfterFall && unit.prone) {
-    return executeProneAIMovement({ ...input, moveEvent: null });
-  }
-  // Still up after a mine or a sideslip it picks a move like any other, with
+  // After a fall, a mine or a sideslip it picks a move like any other, with
   // the MP it has left (MegaMek BotClient.java:883-886, Princess.java:4005).
+  // A prone unit stands up first, and goes on (MovePath.java:1688-1701).
   const moveEvent = chooseAIMovement(input);
-  if (unit.movingOnAfterFall && !moveEvent) {
+  if (unit.movingOnAfterFall && !unit.prone && !moveEvent) {
     return lockMovement(input.session, unitId);
   }
   let session = input.session;

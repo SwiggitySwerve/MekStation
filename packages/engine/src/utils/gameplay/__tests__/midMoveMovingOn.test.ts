@@ -187,6 +187,9 @@ const declarations = (session: IGameSession) =>
 const heatOf = (session: IGameSession) =>
   declaredMovementHeatForUnit(session.events, 'm1');
 
+/** A computer that finds nowhere to go. */
+const idle = { playMovementPhase: () => null } as never;
+
 describe('moving on after a fall', () => {
   it('stands up and walks on with the MP left, counted once', () => {
     const { fell, order } = scene();
@@ -345,7 +348,7 @@ describe('moving on after a fall', () => {
       unitId: 'm1',
       unit: m1(fell),
       capability: movementByUnit.get('m1')!,
-      botPlayer: undefined as never,
+      botPlayer: idle,
       weaponsByUnit: new Map(),
       gunneryByUnit: new Map(),
       d6Roller: () => 6,
@@ -362,25 +365,31 @@ describe('moving on after a fall', () => {
     expect(declarations(acted).at(-1)?.mpUsed).toBe(4);
   });
 
-  /** A computer that orders the walk of `scene`, for both battle drivers. */
+  /**
+   * A computer that orders the walk of `scene`, for both battle drivers, and
+   * none after the fall.
+   */
   const walker = ({ route, facing }: ReturnType<typeof scene>) =>
     ({
-      playMovementPhase: () => ({
-        type: GameEventType.MovementDeclared,
-        payload: {
-          unitId: 'm1',
-          from: route[0],
-          to: route[2],
-          facing,
-          movementType: MovementType.Walk,
-          path: route.slice(0, 3),
-          mpUsed: 3,
-          heatGenerated: 1,
-        },
-      }),
+      playMovementPhase: ({ mpSpent }: { readonly mpSpent?: number }) =>
+        mpSpent
+          ? null
+          : {
+              type: GameEventType.MovementDeclared,
+              payload: {
+                unitId: 'm1',
+                from: route[0],
+                to: route[2],
+                facing,
+                movementType: MovementType.Walk,
+                path: route.slice(0, 3),
+                mpUsed: 3,
+                heatGenerated: 1,
+              },
+            },
     }) as never;
 
-  it('has the computer stand when its own move falls', () => {
+  it('has the computer only stand when it finds nowhere to go', () => {
     const made = scene();
     const queue = [1, 1, 1, 1];
 
@@ -404,7 +413,7 @@ describe('moving on after a fall', () => {
     });
   });
 
-  it('has the simulator stand a unit that fell on the way', () => {
+  it('has the simulator only stand such a unit too', () => {
     const made = scene();
     const queue = [1, 1];
     const events: IGameEvent[] = [];
@@ -618,7 +627,7 @@ describe('turning while prone', () => {
       unitId: 'm1',
       unit: m1(made.fell),
       capability: made.movementByUnit.get('m1')!,
-      botPlayer: undefined as never,
+      botPlayer: idle,
       weaponsByUnit: new Map(),
       gunneryByUnit: new Map(),
       d6Roller: () => 1,
