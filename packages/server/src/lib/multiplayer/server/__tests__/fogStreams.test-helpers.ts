@@ -1,5 +1,7 @@
 /** A recorded battle with hidden information, served by a real match host. */
 import type {
+  IMatchMeta,
+  IMatchStore,
   ISideAssignment,
   MatchStatus,
 } from '@/lib/multiplayer/server/IMatchStore';
@@ -101,18 +103,14 @@ export const TWO_SIDES: IFogSeating = {
   ],
 };
 
-export async function storeWith(
-  events: readonly IGameEvent[],
-  status: MatchStatus = 'active',
-  { layout, players }: IFogSeating = TWO_SIDES,
-): Promise<InMemoryMatchStore> {
-  const store = new InMemoryMatchStore({ quiet: true });
-  await store.createMatch({
+/** A running match with hidden information, hosted by the first player. */
+export function fogMeta({ layout, players }: IFogSeating): IMatchMeta {
+  return {
     matchId: MATCH,
     hostPlayerId: BLUE,
     playerIds: players.map(({ playerId }) => playerId),
     sideAssignments: players.map(({ playerId, side }) => ({ playerId, side })),
-    status,
+    status: 'active',
     createdAt: NOW,
     updatedAt: NOW,
     config: { mapRadius: 12, turnLimit: 12, fogOfWar: true },
@@ -128,7 +126,16 @@ export async function storeWith(
       }),
       { playerId: EYES, displayName: EYES },
     ),
-  });
+  };
+}
+
+export async function storeWith(
+  events: readonly IGameEvent[],
+  status: MatchStatus = 'active',
+  seating: IFogSeating = TWO_SIDES,
+): Promise<InMemoryMatchStore> {
+  const store = new InMemoryMatchStore({ quiet: true });
+  await store.createMatch({ ...fogMeta(seating), status });
   for (const event of events) await store.appendEvent(MATCH, event);
   return store;
 }
@@ -176,9 +183,7 @@ export async function ledByWatcher(store: InMemoryMatchStore): Promise<void> {
   });
 }
 
-export async function hostOf(
-  store: InMemoryMatchStore,
-): Promise<ServerMatchHost> {
+export async function hostOf(store: IMatchStore): Promise<ServerMatchHost> {
   const events = await store.getEvents(MATCH, 0);
   return ServerMatchHost.recover(
     MATCH,

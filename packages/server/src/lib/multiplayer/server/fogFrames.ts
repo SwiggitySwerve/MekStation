@@ -136,6 +136,8 @@ export class FogFrames {
   private readonly streams = new Map<FogAudience, IStream>();
   private ended: number | null = null;
   private reading: Promise<unknown> = Promise.resolve();
+  /** Which history the log is of: a read begun under another is dropped. */
+  private history = 0;
 
   public constructor(
     private readonly match: {
@@ -147,6 +149,7 @@ export class FogFrames {
 
   /** Another history is served, so every stream starts again. */
   public reset(): void {
+    this.history += 1;
     this.log.length = 0;
     this.streams.clear();
     this.ended = null;
@@ -161,7 +164,9 @@ export class FogFrames {
     audience: FogAudience,
     from: number,
   ): Promise<readonly IGameEvent[]> {
+    const { history } = this;
     await this.readOn();
+    if (history !== this.history) return this.since(audience, from);
     return this.stream(audience).filter(({ sequence }) => sequence >= from);
   }
 
@@ -170,16 +175,27 @@ export class FogFrames {
     audience: FogAudience,
     sequence: number,
   ): Promise<IGameEvent | null> {
-    if ((this.log.at(-1)?.sequence ?? -1) < sequence) await this.readOn();
+    if ((this.log.at(-1)?.sequence ?? -1) < sequence) {
+      const { history } = this;
+      await this.readOn();
+      if (history !== this.history) return this.at(audience, sequence);
+    }
     const frames = this.stream(audience);
     return frames.findLast((frame) => frame.sequence === sequence) ?? null;
   }
 
-  /** One read at a time: two at once would log the same events twice. */
+  /**
+   * One read at a time: two at once would log the same events twice. A read
+   * that was under way at a `reset` holds events that were taken back, so it
+   * adds nothing and whoever asked reads again.
+   */
   private async readOn(): Promise<void> {
     const read = this.reading.then(async () => {
+      const { history } = this;
       const next = (this.log.at(-1)?.sequence ?? -1) + 1;
-      for (const event of await this.match.read(next))
+      const events = await this.match.read(next);
+      if (history !== this.history) return;
+      for (const event of events)
         if (event.sequence >= next) this.log.push(event);
     });
     this.reading = read.catch(() => undefined);
