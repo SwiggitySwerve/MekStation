@@ -24,6 +24,7 @@ import {
 } from '@/types/gameplay';
 
 import { primaryTargetThisTurn } from './attackTargets';
+import { choosesGhostTarget } from './electronicWarfare/ghostTargets';
 import { createAttackLockedEvent } from './gameEvents/combat';
 import {
   getActivePhaseUnitId,
@@ -118,6 +119,7 @@ export function mayGiveUpFire(
     can(unit) &&
     !isActivationComplete(unit) &&
     getActivePhaseUnitId(session) === unit.id &&
+    !choosesGhostTarget(session, unit.id) &&
     primaryTargetThisTurn(session, unit.id) === undefined
   );
 }

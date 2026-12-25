@@ -122,6 +122,7 @@
   "packages/engine/src/engine/__tests__/catalogFighterMelee.scenario.test.ts",
   "packages/engine/src/engine/__tests__/catalogFire.scenario.test.ts",
   "packages/engine/src/engine/__tests__/catalogFlyingSquad.scenario.test.ts",
+  "packages/engine/src/engine/__tests__/catalogGhostTargets.scenario.test.ts",
   "packages/engine/src/engine/__tests__/catalogGunAmmo.scenario.test.ts",
   "packages/engine/src/engine/__tests__/catalogGunExplosion.scenario.test.ts",
   "packages/engine/src/engine/__tests__/catalogHeavyGaussRecoil.scenario.test.ts",

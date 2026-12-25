@@ -70,6 +70,24 @@ it.each<[GameEventType, unknown, string]>([
     '<eye> Atlas Searchlight → Locust',
   ],
   [
+    T.EquipmentSwitched,
+    { ...unit, on: true, weaponId: 'ghost:ecm:o1' },
+    '<sensors> Atlas Ghost target → Locust',
+  ],
+  [
+    T.GhostTargetRolled,
+    {
+      ...unit,
+      gear: 'ecm',
+      targetId: 'o1',
+      protects: false,
+      targetNumber: 8,
+      roll: 9,
+      result: 'success',
+    },
+    '<sensors> Atlas Ghost target jams → Locust <roll>9<to-hit>8+ <check>',
+  ],
+  [
     T.SearchlightChecked,
     { ...unit, location: 'left_torso', roll: 8, destroyed: true },
     '<eye> Atlas Searchlight <roll>8 <close>',
