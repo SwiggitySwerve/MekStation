@@ -189,9 +189,7 @@ describe('QuickGameReview play options', () => {
       scenarioConfig: { ...game.scenarioConfig, hiddenInformation: 'contact' },
     } as typeof game;
     render(<QuickGameReview />);
-    expect(
-      screen.getByText(/Hidden Information, Only the Position of Units/),
-    ).toBeVisible();
+    expect(screen.getByText(/Hidden Information, Position Only/)).toBeVisible();
     mockQuickGameState.game = game;
   });
 

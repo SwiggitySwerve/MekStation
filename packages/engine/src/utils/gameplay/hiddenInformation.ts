@@ -7,10 +7,11 @@ import type { IMatchSeat } from '@/types/multiplayer/Lobby';
 
 import { FOG_DETAILS, type FogDetail } from '@/types/gameplay/FogView';
 
+/** The most a side learns about an enemy unit it finds. */
 const LABELS: Readonly<Record<FogDetail, string>> = {
-  exact: 'On: Everything About Units You Find',
-  identified: 'On: Rough Condition of Units You Find',
-  contact: 'On: Only the Position of Units You Find',
+  exact: 'On: Everything',
+  identified: 'On: Rough Condition',
+  contact: 'On: Position Only',
 };
 
 /** Select options, from everything open to the least known. */
@@ -25,11 +26,11 @@ export const HIDDEN_INFORMATION_OPTIONS: readonly {
 ];
 
 export const HIDDEN_INFORMATION_HELP =
-  "Enemy units stay hidden until one of your side's units sees them. A unit first shows as a contact, and you learn more each phase it stays in sight. The sides start far apart at the map edge; on a small map they may still see each other at once. Each player chooses their own unit in the lobby, and nobody else sees it.";
+  "Enemy units stay hidden until one of your side's units sees them. A unit first shows as a contact, and you learn more each phase it stays in sight, up to the level chosen here. The sides start far apart at the map edge; on a small map they may still see each other at once. Each player chooses their own unit in the lobby, and nobody else sees it.";
 
 /** For a battle against the computer that the player fights. */
 export const HIDDEN_INFORMATION_SOLO_HELP =
-  'An enemy shows once one of your units sees it, and you learn more each phase it stays in sight. An order cannot be taken back. Battles you only watch or auto-resolve hide nothing.';
+  'An enemy shows once one of your units sees it, and you learn more each phase, up to the level chosen here. The review still lists the enemy units. An order cannot be taken back. Battles you only watch or auto-resolve hide nothing.';
 
 /**
  * Why these seats cannot stand, or null when they can. With hidden information
