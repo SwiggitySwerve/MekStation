@@ -487,17 +487,6 @@ export function drivesWithVdni(
 }
 
 /**
- * MegaMek uses Pain Resistance for consciousness/wake-up rolls and
- * ammunition-explosion pilot damage, not ranged to-hit wound relief.
- */
-export function getEffectiveWounds(
-  _abilities: readonly string[],
-  pilotWounds: number,
-): number {
-  return pilotWounds;
-}
-
-/**
  * Hot Dog: -1 to heat check target numbers.
  */
 export function getHotDogHeatTargetNumberModifier(

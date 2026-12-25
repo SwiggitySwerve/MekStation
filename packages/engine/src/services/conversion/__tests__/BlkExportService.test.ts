@@ -5,7 +5,7 @@
  * Covers vehicles, aerospace, battle armor, infantry, and protomechs.
  */
 
-import { getBlkExportService } from '@/services/conversion/BlkExportService';
+import { getBlkExportService } from '@/services/conversion/BlkExportServiceCore';
 
 describe('BlkExportService', () => {
   // ============================================================================

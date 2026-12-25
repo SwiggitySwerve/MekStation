@@ -2,12 +2,14 @@
  * Movement Point Calculations
  */
 
-import type { IHexCoordinate, IHexGrid } from '@/types/gameplay';
+import type {
+  IHexCoordinate,
+  IHexGrid,
+  MovementTravelMode,
+} from '@/types/gameplay';
 
 import { TerrainType } from '@/types/gameplay/TerrainTypes';
 import { terrainFeaturesFromString } from '@/utils/gameplay/terrainEncoding';
-
-import type { UnitMovementType } from './types';
 
 import { getHex } from '../hexGrid';
 import { hexLine } from '../hexMath';
@@ -50,7 +52,7 @@ const movementElevationStepCostResult: IMutableMovementElevationStepCost = {
 };
 
 const movementTerrainEntryInput = {
-  movementType: 'walk' as UnitMovementType,
+  movementType: 'walk' as MovementTravelMode,
   terrain: movementTerrainSummary,
   elevation: 0,
   context: {} as IMovementCostContext,
@@ -58,12 +60,12 @@ const movementTerrainEntryInput = {
 
 const terrainFeatureMovementCostInput = {
   terrainFeatures: movementTerrainSummary.terrainFeatures,
-  movementType: 'walk' as UnitMovementType,
+  movementType: 'walk' as MovementTravelMode,
   context: {} as IMovementCostContext,
 };
 
 const waterTerrainBlockedInput = {
-  movementType: 'walk' as UnitMovementType,
+  movementType: 'walk' as MovementTravelMode,
   terrain: movementTerrainSummary,
   context: {} as IMovementCostContext,
 };
@@ -97,7 +99,7 @@ interface IMovementStepCostBreakdown {
 }
 
 export function getPavementRoadBonusMP(
-  movementMode: UnitMovementType,
+  movementMode: MovementTravelMode,
   context: Pick<
     IMovementCostContext,
     'optionalRules' | 'pavementRoadBonusProfile'
@@ -115,7 +117,7 @@ export function getPavementRoadBonusMP(
 export function getHexMovementCost(
   grid: IHexGrid,
   coord: IHexCoordinate,
-  movementType: UnitMovementType = 'walk',
+  movementType: MovementTravelMode = 'walk',
   fromCoord?: IHexCoordinate,
   context: IMovementCostContext = {},
 ): number {
@@ -131,7 +133,7 @@ export function getHexMovementCost(
 export function getMovementStepCostBreakdown(
   grid: IHexGrid,
   coord: IHexCoordinate,
-  movementType: UnitMovementType = 'walk',
+  movementType: MovementTravelMode = 'walk',
   fromCoord?: IHexCoordinate,
   context: IMovementCostContext = {},
 ): IMovementStepCostBreakdown {
@@ -340,7 +342,7 @@ interface IPathMovementCostOptions {
 export function calculatePathMovementCost(
   grid: IHexGrid,
   path: readonly IHexCoordinate[],
-  movementType: UnitMovementType = 'walk',
+  movementType: MovementTravelMode = 'walk',
   context: IMovementCostContext = {},
   { startsMove = true }: IPathMovementCostOptions = {},
 ): number {

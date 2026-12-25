@@ -17,7 +17,7 @@ import type { IUnitContract } from '@/types/contracts';
 import {
   getBlkExportService,
   type ExportableBlkUnit,
-} from '@/services/conversion/BlkExportService';
+} from '@/services/conversion/BlkExportServiceCore';
 import { BlkParserService } from '@/services/conversion/BlkParserService';
 import { AerospaceUnitHandler } from '@/services/units/handlers/AerospaceUnitHandler';
 import { BattleArmorUnitHandler } from '@/services/units/handlers/BattleArmorUnitHandler';

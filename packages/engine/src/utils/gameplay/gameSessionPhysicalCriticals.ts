@@ -89,7 +89,6 @@ export function appendPhysicalCriticalChecks<Log extends ICombatLog>(
       unit.componentDamage ?? buildDefaultComponentDamageState(),
       options.d6Roller,
       options.hits,
-      undefined,
       {
         optionalRules: current.config.optionalRules,
         pilotAbilities: unit.abilities,

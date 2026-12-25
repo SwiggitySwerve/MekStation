@@ -24,7 +24,6 @@ import {
   coveringDropShip,
   maximumBuildingHeight,
   losDensityFamily,
-  parseTerrainFeatures,
   sameBuildingHexCount,
   terrainFeatureAffectsLOS,
 } from './lineOfSight.terrain';
@@ -34,6 +33,7 @@ import {
   type ITraceContext,
 } from './lineOfSight.traceState';
 import { terrainWaterDepth } from './lineOfSight.water';
+import { terrainFeaturesFromString } from './terrainEncoding';
 
 type PendingTerrainEffect = ILOSInterveningTerrainEffect & {
   readonly losDensity: number;
@@ -280,7 +280,7 @@ export function evaluateInterveningHex(options: {
   ) =>
     blockedResult({ ...blocker, interveningHexes, minimumWaterDepth, state });
 
-  const features = parseTerrainFeatures(context.hexData.terrain);
+  const features = terrainFeaturesFromString(context.hexData.terrain);
   const buildingHeight = maximumBuildingHeight(
     features,
     context.sameBuildingContext,

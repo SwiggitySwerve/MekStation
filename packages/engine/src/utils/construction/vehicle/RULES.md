@@ -401,8 +401,8 @@ superheavy flag. A support vehicle whose motion type has no row in
 `supportSizeClass.json` (empty or unknown) is refused with an error. The BLK handlers, the index mapper (support rows carry
 `motionType`), the custom-unit list and detail page, the skirmish picker's weight
 filter, the tactical inspector's chassis class and the save writer read it;
-the editor store holds no class and derives it with
-`selectVehicleWeightClass`. The saved `vehicleEditor.weightClass` is written
+the editor store holds no class and derives it from
+its tonnage, unit type and motion type with the same function. The saved `vehicleEditor.weightClass` is written
 for older builds and never read back. `__tests__/weightClass.test.ts` checks
 the pinned probe table; the `vehicle-weight-class-owner` (name) and
 `vehicle-weight-class-bands` (band and support-ceiling literals) ownership rules
@@ -593,7 +593,7 @@ Regular Gauss bins therefore cannot borrow a light/heavy launcher's cap.
 `ISHGaussRifle.java:76,87` supply types and listed BV 320/159/346.
 
 `vehicleBVOffensive.ts` selects matching catalog-derived weapon and bin groups
-before calling the shared `calculateAmmoBVWithExcessiveCap` owner. Its common
+before calling the shared `calculateAmmoBVPools` owner. Its common
 LB-X/Gauss/missile rules are shared with large craft in `battleValueAmmo.ts`;
 the large-craft supported subset is unchanged. The shared family normalizer pairs
 compact Arrow IV, rotary AC and Gauss ammo identities with their launchers,

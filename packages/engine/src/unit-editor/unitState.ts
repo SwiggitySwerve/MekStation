@@ -427,14 +427,6 @@ export interface CreateUnitOptions {
 }
 
 /**
- * Generate a unique unit ID using UUID v4
- * UUIDs enable multi-user support and shareable unit URLs
- */
-export function generateUnitId(): string {
-  return generateUUID();
-}
-
-/**
  * Default armor percentage for new units (70% of max)
  */
 const DEFAULT_ARMOR_PERCENTAGE = 0.7;
@@ -443,7 +435,7 @@ const DEFAULT_ARMOR_PERCENTAGE = 0.7;
  * Create default unit state
  */
 export function createDefaultUnitState(options: CreateUnitOptions): UnitState {
-  const id = options.id ?? generateUnitId();
+  const id = options.id ?? generateUUID();
   const now = Date.now();
   const walkMP = options.walkMP ?? 4;
   const engineRating = calculateEngineRating(options.tonnage, walkMP);

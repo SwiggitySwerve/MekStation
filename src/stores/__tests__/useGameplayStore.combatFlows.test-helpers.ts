@@ -150,7 +150,7 @@ function buildFakeSession(phase: GamePhase = GamePhase.Movement): {
     getResult: () => null,
     advancePhase: () => undefined,
     runAITurn: () => undefined,
-    getAvailableActions: () => ({ validMoves: [], validTargets: [] }),
+    getAvailableActions: () => ({ validTargets: [] }),
     concede: () => undefined,
   };
 
@@ -250,15 +250,11 @@ describe('C15 composer context lifecycle', () => {
     },
   );
 
-  it('clears drafts through movement selection and preserves the new movement overlay', () => {
+  it('clears drafts and the stored movement hexes through movement selection', () => {
     const session = prepareDraft(GamePhase.Movement);
-    const newMoves = [{ q: 3, r: 0 }];
-    session.getAvailableActions = jest
-      .fn()
-      .mockReturnValue({ validMoves: newMoves });
     useGameplayStore.getState().selectUnitForMovement('other');
     expectEmptyDraft();
-    expect(useGameplayStore.getState().validMovementHexes).toEqual(newMoves);
+    expect(useGameplayStore.getState().validMovementHexes).toEqual([]);
     expect(useGameplayStore.getState().interactivePhase).toBe(
       InteractivePhase.SelectMovement,
     );
@@ -1005,7 +1001,7 @@ function buildPhysicalFakeSession(
     getResult: () => null,
     advancePhase: () => undefined,
     runAITurn: () => undefined,
-    getAvailableActions: () => ({ validMoves: [], validTargets: [] }),
+    getAvailableActions: () => ({ validTargets: [] }),
     concede: () => undefined,
     applyMovement: () => undefined,
     applyAttack: () => undefined,

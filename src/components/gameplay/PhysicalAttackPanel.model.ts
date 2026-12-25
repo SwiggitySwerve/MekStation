@@ -187,7 +187,8 @@ interface BuildPhysicalAttackOptionsArgs {
   physicalAttackPlan: IPhysicalAttackPlan;
   selectedTargetIsINarcPod: boolean;
   attackerTonnage: number;
-  targetTonnage: number;
+  /** Absent in a server battle when the client has no weight for the target. */
+  targetTonnage?: number;
   physicalGrid: PhysicalGrid | null;
   attackerWeapons?: ICommitPhysicalAttackArgs['attackerWeapons'];
   /** The engine's jump MP, which limits a DFA on a flying target. */
