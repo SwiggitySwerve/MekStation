@@ -150,9 +150,12 @@ function awaitsGyroRoll(
   );
 }
 
+/** Ends the refusal of a hit that only going back in the battle can undo. */
+export const NOT_UNDONE = 'A correction does not undo that.';
+
 /**
  * Why this hit stays although it is of a kind that can be taken back, or
- * undefined. Not every battle can be rewound, so the text leaves that open.
+ * undefined.
  */
 function followedRefusal(
   session: IGameSession,
@@ -161,8 +164,7 @@ function followedRefusal(
   taken: ReadonlySet<number>,
 ): string | undefined {
   const followed = whatFollowed(session, hitSequence, hit);
-  if (followed)
-    return `${followed} A correction does not undo that. If this battle can be rewound, go back to before the hit instead.`;
+  if (followed) return `${followed} ${NOT_UNDONE}`;
   return awaitsGyroRoll(session, hitSequence, hit, taken)
     ? 'A later gyro hit still waits for its piloting roll. Take that one back first.'
     : undefined;

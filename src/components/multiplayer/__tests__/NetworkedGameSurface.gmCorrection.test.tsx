@@ -99,6 +99,7 @@ function surface(
     playerId?: string;
     status?: 'ready' | 'paused';
     spectator?: boolean;
+    onPreviewRewind?: () => Promise<{ kind: 'unavailable' }>;
   } = {},
 ) {
   return (
@@ -332,9 +333,19 @@ it('offers the critical hits, says why one stays, and sends the one chosen', asy
   const apply = screen.getByRole('button', { name: 'Correct' });
   expect(screen.getByText('What it destroyed works again.')).toBeVisible();
   await user.selectOptions(list, 'Cockpit, Left Arm, turn 1');
-  expect(screen.getByTestId('gm-correction-status')).toHaveTextContent(
-    'A cockpit hit kills whoever sits there. A correction does not undo that. If this battle can be rewound, go back to before the hit instead.',
+  const status = screen.getByTestId('gm-correction-status');
+  const stays =
+    'A cockpit hit kills whoever sits there. A correction does not undo that.';
+  const onPreviewRewind = async () => ({ kind: 'unavailable' }) as const;
+  expect(status.textContent).toBe(stays);
+  rerender(surface(session.events, { onPreviewRewind }));
+  expect(status.textContent).toBe(
+    `${stays} Use Rewind Battle to go back to before the hit.`,
   );
+  // A host who only watches has no Rewind Battle.
+  rerender(surface(session.events, { onPreviewRewind, spectator: true }));
+  expect(screen.getByTestId('gm-correction-status').textContent).toBe(stays);
+  rerender(surface(session.events));
   expect(screen.queryByText('What it destroyed works again.')).toBeNull();
   expect(apply).toBeDisabled();
   await user.selectOptions(list, 'Medium Laser, Left Arm, turn 1');

@@ -433,7 +433,9 @@ describe('GM correction of a critical hit', () => {
       expect(offered(session)).toEqual([hit]);
       recordPayload(session, follows, { ...payload, unitId: 'target' });
       expect(refusal(session, hit)).toMatch(reason);
-      expect(refusal(session, hit)).toMatch(/go back to before the hit/);
+      expect(refusal(session, hit)).toMatch(
+        /A correction does not undo that\.$/,
+      );
       expect(offeredHits(session.getSession())).toEqual([
         expect.objectContaining({
           hitSequence: hit,
