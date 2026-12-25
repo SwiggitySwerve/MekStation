@@ -139,10 +139,7 @@ export function campaignActivityFeedNotice(
   if (feed.source === 'needs-identity') {
     return {
       testid: 'activity-log-needs-identity',
-      message: nonBlank(
-        feed.message,
-        'Rejoin this co-op session to load the shared campaign log.',
-      ),
+      message: feed.message,
     };
   }
   if (feed.source !== 'authoritative') return null;

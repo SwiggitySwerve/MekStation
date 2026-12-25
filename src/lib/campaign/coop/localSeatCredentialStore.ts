@@ -11,6 +11,11 @@ import {
 
 /** Browser request adapter: credentials remain request-local, never persisted. */
 export type LocalSeatId = 'local-seat-1' | 'local-seat-2';
+
+/** The seat on this computer a choice other than the own vault stands for. */
+export const seatIdFor = (
+  choice: Exclude<CoopCredentialChoice, 'primary'>,
+): LocalSeatId => (choice === 'seat1' ? 'local-seat-1' : 'local-seat-2');
 export interface ILocalSeatPublic {
   seatId: LocalSeatId;
   status: 'unprovisioned' | 'active' | 'revoked';
@@ -273,7 +278,7 @@ export async function mintCoopCredential(
             ? { password }
             : {
                 action: 'mint',
-                seatId: choice === 'seat1' ? 'local-seat-1' : 'local-seat-2',
+                seatId: seatIdFor(choice),
                 password,
               },
         ),
