@@ -110,6 +110,10 @@ import {
 } from './toHit';
 import { representedWaterAttackInvalidStateForWeapon } from './underwaterAttacks';
 import { frontTurretFacingOf } from './vehicleFiringArc';
+import {
+  buildViewerVisibility,
+  isUnitHiddenFromViewer,
+} from './viewerVisibility';
 import { volleyFireBlockedReason } from './volleyFire';
 import { buildWeaponAttacks } from './weaponAttackBuilder';
 import {
@@ -118,7 +122,8 @@ import {
 } from './weaponMountFiringArc';
 
 /** The log hex fire reads: a player's battle or the simulator's copy. */
-export type IHexFireLog = ICombatLog & Partial<Pick<IGameSession, 'units'>>;
+export type IHexFireLog = ICombatLog &
+  Partial<Pick<IGameSession, 'units' | 'sideOwners'>>;
 
 export interface IHexAttackOrder {
   readonly attackerId: string;
@@ -688,8 +693,24 @@ export function appendHexAttack<Log extends IHexFireLog>(
     order;
   const { units } = session.currentState;
   if (homingTargetId !== undefined) {
+    const own = units[attackerId]?.side;
     const side = units[homingTargetId]?.side;
-    if (!homing || !side || side === units[attackerId]?.side)
+    // An enemy in the fog is refused like one that does not exist, so the
+    // answer cannot give it away.
+    if (
+      !homing ||
+      !own ||
+      !side ||
+      side === own ||
+      isUnitHiddenFromViewer(
+        buildViewerVisibility(
+          { ...session, units: session.units ?? [] },
+          grid,
+          own,
+        ),
+        homingTargetId,
+      )
+    )
       throw new GameplayActionRefused('Homing rounds follow an enemy unit');
   }
   const preview = previewHexAttack({
