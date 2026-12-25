@@ -118,6 +118,13 @@ export const GM_REWIND_REFUSAL_REASONS: readonly GmCombatRewindCommitRefusal[] =
 const PREVIEW_UNAVAILABLE_PHRASING =
   'The match server could not answer the preview request. Nothing was changed; you can ask again.';
 
+/**
+ * Shown when a rewind was sent and no readable answer came back. The server
+ * saves a rewind before it answers, so it may stand.
+ */
+const COMMIT_UNKNOWN_PHRASING =
+  'The match server did not answer the rewind, so it may or may not have happened. Close this and check the board and the battle log before rewinding again.';
+
 /** The refusal sentence for this reason. The server `detail` is dropped. */
 export function describeRewindRefusal(refusal: AnyRewindRefused): string {
   return GM_REWIND_REFUSAL_PHRASING[refusal.reason];
@@ -137,6 +144,11 @@ export function describeRewindCommitted(result: CommitOk): string {
 /** What a GM reads when nothing came back at all. */
 export function describePreviewUnavailable(): string {
   return PREVIEW_UNAVAILABLE_PHRASING;
+}
+
+/** What a GM reads when a sent rewind got no answer. */
+export function describeCommitUnknown(): string {
+  return COMMIT_UNKNOWN_PHRASING;
 }
 
 export interface IRewindBlastRadius {

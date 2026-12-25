@@ -16,6 +16,7 @@ import type { GmCombatRewindCommitResult } from '@/lib/multiplayer/server/histor
 import type { GmCombatRewindPreviewResult } from '@/lib/multiplayer/server/history/GmCombatRewindResult';
 import type { IGmRewindPoint } from '@/lib/multiplayer/server/history/GmCombatRewindResult';
 
+import { GmCombatRewindTransportError } from '@/lib/multiplayer/client/commitGmCombatRewind';
 import { GamePhase } from '@/types/gameplay/GameSessionInterfaces';
 
 import {
@@ -579,6 +580,17 @@ describe('GmRewindPreviewDialog — the confirm arm', () => {
     );
     expect(screen.getByRole('dialog')).toBeInTheDocument();
     expect(screen.queryByTestId('gm-rewind-committed')).not.toBeInTheDocument();
+  });
+
+  it('a commit whose answer was lost is reported as unknown, not as unchanged', async () => {
+    const onConfirmRewind = jest
+      .fn()
+      .mockRejectedValue(new GmCombatRewindTransportError(502));
+    render(<Harness outcome={PREVIEW} onConfirmRewind={onConfirmRewind} />);
+    fireEvent.click(screen.getByTestId('gm-rewind-confirm'));
+    const refusal = await screen.findByTestId('gm-rewind-refusal');
+    expect(refusal).toHaveTextContent(/may or may not have happened/i);
+    expect(refusal).not.toHaveTextContent(/nothing was changed/i);
   });
 
   it('confirm is disabled while in flight so a second click does not call the producer again', async () => {
