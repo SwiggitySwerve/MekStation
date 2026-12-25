@@ -30,28 +30,9 @@ export const STORES = {
 type StoreName = (typeof STORES)[keyof typeof STORES];
 
 /**
- * IndexedDB service interface
- */
-export interface IIndexedDBService {
-  initialize(): Promise<void>;
-  put<T>(store: StoreName, key: string, value: T): Promise<void>;
-  get<T>(store: StoreName, key: string): Promise<T | undefined>;
-  delete(store: StoreName, key: string): Promise<void>;
-  /** Read, transform and write one key in ONE readwrite transaction. */
-  update<T>(
-    store: StoreName,
-    key: string,
-    next: (current: T | undefined) => T,
-  ): Promise<void>;
-  getAll<T>(store: StoreName): Promise<T[]>;
-  clear(store: StoreName): Promise<void>;
-  close(): void;
-}
-
-/**
  * IndexedDB Service implementation
  */
-export class IndexedDBService implements IIndexedDBService {
+export class IndexedDBService {
   private db: IDBDatabase | null = null;
   private initPromise: Promise<void> | null = null;
 
@@ -266,31 +247,6 @@ export class IndexedDBService implements IIndexedDBService {
 
       request.onsuccess = () => {
         resolve(request.result as T[]);
-      };
-    });
-  };
-
-  /**
-   * Clear all items from a store
-   */
-  clear = async (store: StoreName): Promise<void> => {
-    const db = this.ensureDb();
-
-    return new Promise((resolve, reject) => {
-      const transaction = db.transaction(store, 'readwrite');
-      const objectStore = transaction.objectStore(store);
-      const request = objectStore.clear();
-
-      request.onerror = () => {
-        reject(
-          new StorageError(`Failed to clear ${store}`, {
-            error: request.error?.message,
-          }),
-        );
-      };
-
-      request.onsuccess = () => {
-        resolve();
       };
     });
   };

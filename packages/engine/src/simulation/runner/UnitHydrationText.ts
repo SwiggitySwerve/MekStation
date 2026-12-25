@@ -1,5 +1,3 @@
-import { normalizeEquipmentId as normalizeCatalogEquipmentId } from '@/utils/construction/equipmentBV/normalization';
-
 export function normalizeCriticalSlotText(text: string): string {
   return text.toLowerCase().replace(/[^a-z0-9]/g, '');
 }
@@ -19,10 +17,6 @@ export function normalizeEquipmentSignalKey(id: string): string {
     .toLowerCase()
     .replace(/\((omnipod|armored)\)|:omni$/g, '')
     .replace(/[^a-z0-9]/g, '');
-}
-
-export function normalizeHydrationEquipmentId(id: string): string {
-  return normalizeCatalogEquipmentId(id);
 }
 
 export function stripCriticalSlotRearMarker(text: string): string {

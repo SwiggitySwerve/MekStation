@@ -19,12 +19,8 @@ export {
 export {
   addC3Network,
   createEmptyC3State,
-  destroyC3Unit,
   getUnitNetwork,
-  removeC3Network,
   updateC3UnitECMStatus,
-  updateC3UnitOperationalStatus,
-  updateC3UnitPosition,
 } from './c3Network/state';
 export {
   buildConservativeC3NetworkStateFromUnits,

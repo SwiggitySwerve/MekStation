@@ -152,7 +152,7 @@ export interface ICampaignGmArbiterOptions {
 export class CampaignGmArbiter {
   private readonly host: CampaignMatchHost;
   /** The GM arbitration mode for this campaign (design D5). */
-  private mode: GmArbitrationMode;
+  private readonly mode: GmArbitrationMode;
 
   /**
    * The mode, readable so the socket layer can tell whether submitting
@@ -207,25 +207,6 @@ export class CampaignGmArbiter {
   get proposalTimeoutMs(): number {
     return this.timeoutMs;
   }
-
-  // ---------------------------------------------------------------------------
-  // Mode
-  // ---------------------------------------------------------------------------
-
-  /** The campaign's current GM arbitration mode. */
-  getMode = (): GmArbitrationMode => {
-    return this.mode;
-  };
-
-  /**
-   * Change the GM arbitration mode. Switching to `auto-approve` does NOT
-   * retroactively commit already-queued `host-review` proposals — they
-   * stay pending until the host decides, so a mode flip never bypasses a
-   * decision the host was about to make.
-   */
-  setMode = (mode: GmArbitrationMode): void => {
-    this.mode = mode;
-  };
 
   // ---------------------------------------------------------------------------
   // Pending-proposal queue (host GM review surface data source)

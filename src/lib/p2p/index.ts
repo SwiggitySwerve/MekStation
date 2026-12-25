@@ -38,7 +38,6 @@ export {
   normalizeRoomCode,
   isValidRoomCode,
   parseRoomCode,
-  getRoomCodeHint,
   getRoomCodePlaceholder,
 } from '@/lib/p2p/roomCodes';
 
@@ -177,12 +176,8 @@ export {
   MatchLogStorageUnavailableError,
   flushMatchLogWrites,
   getEventsForMatch,
-  getLastSequence,
-  getMatchMetadata,
-  markMatchCompleted,
   matchLogStorage,
   migrateMatchLogDatabase,
-  upsertMatchMetadata,
   type IMatchEventRecord,
   type IMatchLogFlushInfo,
   type IMatchLogStorageOptions,

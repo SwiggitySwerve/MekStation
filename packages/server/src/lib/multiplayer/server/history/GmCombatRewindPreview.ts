@@ -43,7 +43,6 @@ import type Database from 'better-sqlite3';
 import type { IEventHistoryStreamRef } from '@/lib/events/journal/EventHistoryBranchContract';
 import type { IBranchSegmentReader } from '@/lib/events/journal/EventHistoryBranchResolver';
 import type { IProjectableBranchEvent } from '@/lib/events/journal/EventHistoryCandidateVerification';
-import type { StreamRebuildRefusal } from '@/lib/events/journal/EventHistoryCommandAdmission';
 import type { IViewerProjectionProbe } from '@/lib/events/journal/EventHistoryImpactDerivation';
 import type { SQLiteEventHistoryBranchStore } from '@/lib/events/journal/SQLiteEventHistoryBranchStore';
 import type {
@@ -108,10 +107,6 @@ export interface IGmCombatRewindPreviewDeps extends IRewindMatchReaders {
   readonly priorHeadRevision: number;
   readonly viewerIds: readonly string[];
   readonly probe: IViewerProjectionProbe;
-  /** Seam for the rebuild consult; absent means the durable reader. */
-  readonly readRebuild?: (
-    stream: IEventHistoryStreamRef,
-  ) => StreamRebuildRefusal | null;
 }
 
 function refuse(
@@ -167,7 +162,7 @@ export async function previewGmCombatRewind(
 
   const stream = matchStreamRef(request.matchId);
 
-  const rebuilding = (deps.readRebuild ?? readDurableStreamRebuild)(stream);
+  const rebuilding = readDurableStreamRebuild(stream);
   if (rebuilding !== null) {
     return refuse(
       'PROJECTION_REBUILDING',

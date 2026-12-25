@@ -6,12 +6,7 @@
  * and predicates consumers use for random selection and UI filtering.
  */
 
-import type {
-  ISPADefinition,
-  SPACategory,
-  SPAPipeline,
-  SPASource,
-} from '@/types/spa/SPADefinition';
+import type { ISPADefinition } from '@/types/spa/SPADefinition';
 
 import { RETIRED_PILOT_ABILITIES } from '@/types/pilot/SpecialAbilities';
 import { SPA_MISSING_SYSTEM_LABELS } from '@/types/spa/SPADefinition';
@@ -119,20 +114,6 @@ export function spaOfferRefusal(rawId: string): string | null {
 /** All SPA definitions in catalog order. */
 export function getAllSPAs(): readonly ISPADefinition[] {
   return CANONICAL_SPA_LIST;
-}
-
-/** Filter the catalog by category. */
-export function getSPAsByCategory(
-  category: SPACategory,
-): readonly ISPADefinition[] {
-  return CANONICAL_SPA_LIST.filter((spa) => spa.category === category);
-}
-
-/** Filter the catalog by the combat pipeline an SPA affects. */
-export function getSPAsForPipeline(
-  pipeline: SPAPipeline,
-): readonly ISPADefinition[] {
-  return CANONICAL_SPA_LIST.filter((spa) => spa.pipelines.includes(pipeline));
 }
 
 /**

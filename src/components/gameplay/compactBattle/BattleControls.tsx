@@ -85,7 +85,8 @@ export function BattleControls({
   setSystems,
 }: IControls & {
   readonly history: React.ReactNode;
-  readonly passOnly: boolean;
+  /** Why the unit can only pass now, in a word or two. */
+  readonly passOnly: string | undefined;
   readonly passControl?: TacticalTurnRailProps['passControl'];
   readonly decision: MovementDecision;
   readonly facingHost: BattlePanelHost;
@@ -127,7 +128,7 @@ export function BattleControls({
     (wide ||
       (firingPhase &&
         local &&
-        (passOnly || !!view.serverBattle?.missingProfile)));
+        (!!passOnly || !!view.serverBattle?.missingProfile)));
   return (
     <div className={styles.controls} data-testid="compact-controls">
       <BattleTopControls
@@ -194,7 +195,7 @@ export function BattleControls({
             data-testid="compact-pass"
             className={styles.passTurn}
           >
-            {passOnly && <small>Evading</small>}
+            {passOnly && <small>{passOnly}</small>}
             <PassActivation control={passControl} />
           </div>
         )}
@@ -257,7 +258,7 @@ export function BattleControls({
                 >
                   {passOnly ? (
                     <>
-                      Pass<small>Evading</small>
+                      Pass<small>{passOnly}</small>
                     </>
                   ) : (
                     <OrderStep view={view} decision={decision} />

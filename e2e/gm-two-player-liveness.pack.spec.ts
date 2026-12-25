@@ -47,6 +47,7 @@ import {
   openContextPage,
   tapErrorFrames,
 } from './helpers/gmTwoPlayerMatchFlow';
+import { sendOrder } from './helpers/gmTwoPlayerOrders';
 
 /** The server's own limit (`Protocol.ts`): a client silent for this long is lost. */
 const HEARTBEAT_TIMEOUT_MS = 60_000;
@@ -330,14 +331,11 @@ test('E2E-35 a lost tactical player pauses the match until they are back @livene
       }
     };
     const goProne = (intentId: string): void =>
-      hostTap.inject({
-        kind: 'Intent',
-        matchId,
-        ts: new Date().toISOString(),
-        playerId: launched.hostToken.playerId,
+      sendOrder(
+        { tap: hostTap, matchId, playerId: launched.hostToken.playerId },
         intentId,
-        intent: { kind: 'GoProne', unitId },
-      });
+        { kind: 'GoProne', unitId },
+      );
 
     const paused = hostPage.getByTestId('match-pause-overlay');
     await expect(paused).toHaveCount(0);

@@ -3,11 +3,7 @@ import { isRiscPulseModuleName } from '@/utils/gameplay/riscPulseModule';
 import type { IWeapon } from '../ai/types';
 import type { IUnitEquipmentEntry } from './UnitHydrationTypes';
 
-import {
-  resolveWeaponForCriticalSlot,
-  weaponCriticalSlotAliases,
-  type IWeaponCriticalSlotBindingOptions,
-} from './criticalSlotWeaponIdentity';
+import { weaponCriticalSlotAliases } from './criticalSlotWeaponIdentity';
 import {
   normalizeCriticalSlotText,
   normalizeEquipmentSignalKey,
@@ -62,20 +58,6 @@ export function isRiscLaserPulseModuleCriticalSlot(
   normalized: string,
 ): boolean {
   return isRiscPulseModuleName(normalized);
-}
-
-export function weaponForCriticalSlot(
-  slotText: string,
-  sourceLocation: string,
-  aiWeapons: readonly IWeapon[],
-  options?: IWeaponCriticalSlotBindingOptions,
-): IWeapon | undefined {
-  return resolveWeaponForCriticalSlot(
-    slotText,
-    sourceLocation,
-    aiWeapons,
-    options,
-  );
 }
 
 export function blueShieldExplosionDamageForCriticalSlot(

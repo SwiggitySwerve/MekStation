@@ -21,26 +21,12 @@
  * wander into it in the meantime. Simulating it would be a lie about what
  * the product does.
  *
- * THERE ARE TWO DOORS, because there are two refusal
- * vocabularies and they do not overlap:
- *
- *   - the WIRE door (`campaignRefusalFromServerErrorCode`) takes a member
- *     of the socket's own `ErrorCodeSchema`. That 17-member enum
- *     contains `CAMPAIGN_NOT_CONVERGED`, `PROJECTION_REBUILDING`,
- *     `CAMPAIGN_STALE_HEAD`, and `STALE_BRANCH`. It does not contain
- *     `PROJECTION_REWOUND`. This door admits the first three; the
- *     tactical `STALE_BRANCH` member is turned away here;
- *   - the COMMAND door (`campaignRefusalFromCommandRefusal`) takes the
- *     refusal body `/api/campaigns/[id]/commands` answers with. That is
- *     where staleness lives: `ExpectedHeadRefusalCode` in
- *     `EventHistoryExpectedHead` is `STALE_BRANCH | STALE_REVISION |
- *     STALE_GENERATION`, and `readRebuildRefusal` in
- *     `EventHistoryCommandAdmission` is the rebuild arm.
- *
- * `PROJECTION_REWOUND` is admitted by NEITHER, because it is emitted by
- * nothing - it appears in no server vocabulary, only in this one. That is
- * what the unreachability sweep still asserts, and it is now a sweep over
- * both doors rather than one.
+ * ONE DOOR: `campaignRefusalFromServerErrorCode` takes a member of the
+ * socket's own `ErrorCodeSchema`. That enum contains
+ * `CAMPAIGN_NOT_CONVERGED`, `PROJECTION_REBUILDING`, `CAMPAIGN_STALE_HEAD`,
+ * and `STALE_BRANCH`; this door admits the first three, and the tactical
+ * `STALE_BRANCH` member is turned away. `PROJECTION_REWOUND` is not in it:
+ * it appears in no server vocabulary, only in this one.
  *
  * WHAT A REFUSAL SAYS TO DO IS THE SERVER'S TO SAY - BUT IT IS NOT WHAT
  * THE BUTTON DOES. Both admission arms ship a named action:
@@ -411,72 +397,6 @@ export function campaignRefusalFromServerErrorCode(
     recoveryAction:
       recoveryAction === null || recoveryAction === '' ? null : recoveryAction,
   };
-}
-
-/**
- * The staleness family, collapsed onto one posture because they share one
- * recovery. Kept as a set rather than a union so a code this module has
- * never heard of cannot be mistaken for one it has.
- */
-const STALE_COMMAND_CODES: ReadonlySet<string> = new Set([
-  'STALE_BRANCH',
-  'STALE_REVISION',
-  'STALE_GENERATION',
-]);
-
-function readStringField(body: object, key: string): string | null {
-  const value = Reflect.get(body, key);
-  return typeof value === 'string' && value.length > 0 ? value : null;
-}
-
-/**
- * The COMMAND door: the refusal body `/api/campaigns/[id]/commands`
- * answers with, to a refusal.
- *
- * Two arms are recognised, and they are the two the route actually
- * returns a 409 for:
- *
- *   - `blocked`, whose `reason` carries the admission code verbatim. A
- *     `blocked` for any OTHER reason - `campaign-not-on-journal-authority`
- *     among them - is deliberately NOT a lifecycle posture: it is a
- *     configuration fact about the campaign, and dressing it up as a
- *     rebuild would send the actor to wait for something that is never
- *     going to finish.
- *   - `conflict`, which means the base this command was written against
- *     is not the head. Since task 8.4 that arm is fully typed - a closed
- *     `reason`, the active `head`, a `recoveryAction` and the
- *     `conflictingFields` - and this door is deliberately blind to the
- *     reason. All five of them (`same-field-stale`,
- *     `undeclared-field-set`, `declared-field-set-mismatch`,
- *     `base-revision-unknown`, `lost-race`) mean the same thing to a
- *     SURFACE: your base is not the head. What differs is what to do
- *     about it, and the server already said that in `recoveryAction` -
- *     `resync-to-active-head` or `rebase-onto-active-head` - which is
- *     carried through verbatim rather than re-derived from the reason
- *     here. A client that mapped reasons to actions itself would be
- *     maintaining a second copy of a decision the authority already took.
- *
- * `PROJECTION_REWOUND` is admitted by neither arm, because no server
- * vocabulary contains it.
- */
-export function campaignRefusalFromCommandRefusal(
-  body: unknown,
-): ICampaignCommandRefusal | null {
-  if (typeof body !== 'object' || body === null) return null;
-  const recoveryAction = readStringField(body, 'recoveryAction');
-  const kind = Reflect.get(body, 'kind');
-  if (kind === 'conflict') {
-    return { code: 'STALE_BRANCH', recoveryAction };
-  }
-  if (kind !== 'blocked') return null;
-  const reason = readStringField(body, 'reason');
-  if (reason === 'PROJECTION_REBUILDING') {
-    return { code: 'PROJECTION_REBUILDING', recoveryAction };
-  }
-  if (reason !== null && STALE_COMMAND_CODES.has(reason)) {
-    return { code: 'STALE_BRANCH', recoveryAction };
-  }
-  return null;
 }
 
 /**

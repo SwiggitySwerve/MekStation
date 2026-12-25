@@ -3,7 +3,7 @@ import path from 'node:path';
 
 import {
   modeAvailability,
-  isModeLaunchDisabled,
+  isModeDisabled,
   type MultiplayerMode,
 } from '@/lib/multiplayer/modeAvailability';
 
@@ -22,9 +22,9 @@ describe('multiplayer availability owner and documentation contract', () => {
   });
 
   it('only disables peer-to-peer launch', () => {
-    expect(isModeLaunchDisabled('hosted')).toBe(false);
-    expect(isModeLaunchDisabled('coop')).toBe(false);
-    expect(isModeLaunchDisabled('p2p')).toBe(true);
+    expect(isModeDisabled('hosted')).toBe(false);
+    expect(isModeDisabled('coop')).toBe(false);
+    expect(isModeDisabled('p2p')).toBe(true);
   });
 
   it.each(documents)(

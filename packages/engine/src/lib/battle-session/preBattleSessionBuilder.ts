@@ -11,6 +11,7 @@ import type {
 import type { IForce } from '@/types/force';
 import type { IPilot } from '@/types/pilot';
 
+import { DEFAULT_PILOT_SKILLS } from '@/constants/PilotConstants';
 import { adaptAssignedDesign } from '@/engine/adapters/adaptAssignedDesign';
 import { adaptUnit } from '@/engine/adapters/CompendiumAdapter';
 import { detachCustomCombatSnapshot } from '@/engine/InteractiveSession.recovery';
@@ -26,6 +27,8 @@ import { sameNormalizedUnitIdentity } from '@/types/unit/UnitReference';
 import { projectAssignedPilotAbilities } from '@/utils/gameplay/pilotAbilityProjection';
 import { assertSkirmishUnitReference } from '@/utils/gameplay/preBattleSessionBuilder';
 import { composeUnitName } from '@/utils/unit/composeUnitName';
+
+import { assignedPilot } from './assignedPilot';
 
 type ForceAssignment = IForce['assignments'][number];
 type AssignedForceUnit = ForceAssignment & { unitId: string };
@@ -88,30 +91,16 @@ function getAssignedPilot(
   pilotId: string | null,
   pilots: readonly IPilot[],
 ): IPilot | undefined {
-  if (!pilotId) {
-    return undefined;
-  }
-
-  return pilots.find((item) => item.id === pilotId);
+  return assignedPilot(pilotId, (id) => pilots.find((item) => item.id === id));
 }
 
 function getPilotSkills(
   pilotId: string | null,
   pilots: readonly IPilot[],
 ): IPilotSkills {
-  if (!pilotId) {
-    return { gunnery: 4, piloting: 5 };
-  }
-
-  const pilot = getAssignedPilot(pilotId, pilots);
-  if (!pilot) {
-    return { gunnery: 4, piloting: 5 };
-  }
-
-  return {
-    gunnery: pilot.skills.gunnery,
-    piloting: pilot.skills.piloting,
-  };
+  const { gunnery, piloting } =
+    getAssignedPilot(pilotId, pilots)?.skills ?? DEFAULT_PILOT_SKILLS;
+  return { gunnery, piloting };
 }
 
 function getPilotToughness(
@@ -299,8 +288,7 @@ async function designName(
 
 /**
  * What the battle records each unit as: its pilot's name, or without a pilot
- * its design's name. A pilot who cannot be found leaves the unit reference, so
- * screens do not take the design for a pilot.
+ * its design's name.
  */
 function recordedNames(
   assignments: readonly AssignedForceUnit[],
@@ -311,7 +299,7 @@ function recordedNames(
     assignments.map(
       async ({ pilotId, unitId }, index) =>
         getAssignedPilotDisplayName(pilotId, pilots) ??
-        (pilotId ? undefined : await designName(unitId, adapted[index])) ??
+        (await designName(unitId, adapted[index])) ??
         unitId,
     ),
   );

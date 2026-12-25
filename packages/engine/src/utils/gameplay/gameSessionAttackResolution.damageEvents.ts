@@ -49,7 +49,7 @@ import {
 import { appendEvent } from './gameSessionCore';
 import { physicalCriticalLocationEvents } from './gameSessionPhysicalCriticals';
 import { isSmallUnit } from './infantry/identity';
-import { isLegLocation } from './pilotingSkillRolls';
+import { checkPhaseDamagePSR, isLegLocation } from './pilotingSkillRolls';
 import { criticalSlotsNow } from './weaponExplosion';
 
 export type AttackDamageResult = ReturnType<typeof resolveDamagePipeline>;
@@ -416,9 +416,15 @@ export function emitDamagePsrEvents(input: {
     }
   }
 
-  const postAttackDamageThisPhase =
-    currentSession.currentState.units[input.targetId]?.damageThisPhase ?? 0;
-  if (input.preAttackDamageThisPhase < 20 && postAttackDamageThisPhase >= 20) {
+  const target = currentSession.currentState.units[input.targetId];
+  if (
+    target &&
+    checkPhaseDamagePSR(target) &&
+    !checkPhaseDamagePSR({
+      ...target,
+      damageThisPhase: input.preAttackDamageThisPhase,
+    })
+  ) {
     currentSession = appendEvent(
       currentSession,
       createPSRTriggeredEvent(

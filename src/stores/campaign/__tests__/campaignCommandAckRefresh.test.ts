@@ -20,9 +20,6 @@
 
 import type { StoreApi } from 'zustand';
 
-import { createStore } from 'zustand/vanilla';
-
-import type { ICampaignCacheKey } from '@/lib/campaign/persistence/campaignCacheKey';
 import type { IFullUnit } from '@/services/units/CanonicalUnitService';
 import type { AssignedDesignResult } from '@/types/campaign/AssignedDesign';
 import type { ICampaign, IMission } from '@/types/campaign/Campaign';
@@ -34,13 +31,16 @@ import { buildSerializedCampaign } from '@/lib/campaign/persistence/campaignEnve
 import { MissionStatus } from '@/types/campaign/enums';
 import { UnitType } from '@/types/unit/BattleMechInterfaces';
 
-import { registerCampaignStoreAccessor } from '../campaignStoreAccessor';
 import {
   AUTO_SAVE_DEBOUNCE_MS,
   useCampaignPersistenceStore,
   __resetCampaignPersistenceCoordinationForTests,
 } from '../useCampaignPersistenceStore';
 import { useCampaignRosterStore } from '../useCampaignRosterStore';
+import {
+  registerStubCampaignStore,
+  type StubCampaignStore,
+} from './stubCampaignStore.test-helpers';
 
 jest.mock('@/components/shared/Toast', () => ({ toast: jest.fn() }));
 
@@ -88,36 +88,12 @@ const PUBLIC_HEAD = 9;
 
 // --- Live-campaign seam ---
 
-interface MockCampaignStore {
-  campaign: ICampaign | null;
-  rehydratedCampaignId: string | null;
-  cachedCampaignKey: ICampaignCacheKey | null;
-  setCachedCampaignKey: (key: ICampaignCacheKey | null) => void;
-  updateCampaign: (updates: Partial<ICampaign>) => void;
-  switchCampaign: (campaign: ICampaign) => void;
-}
-
-type MockAccessor = Parameters<typeof registerCampaignStoreAccessor>[0];
-
-let campaignStore: StoreApi<MockCampaignStore>;
+let campaignStore: StoreApi<StubCampaignStore>;
 
 function registerLiveCampaign(campaign: ICampaign): void {
-  campaignStore = createStore<MockCampaignStore>((set, get) => ({
-    campaign,
-    rehydratedCampaignId: null,
+  campaignStore = registerStubCampaignStore(campaign, {
     cachedCampaignKey: { instanceId: HOST_INSTANCE_ID, revision: BASE_VERSION },
-    setCachedCampaignKey: (key) => set({ cachedCampaignKey: key }),
-    updateCampaign: (updates) => {
-      const current = get().campaign;
-      set({
-        campaign: current ? { ...current, ...updates } : (updates as ICampaign),
-      });
-    },
-    switchCampaign: (next) => set({ campaign: next }),
-  }));
-  registerCampaignStoreAccessor(
-    () => campaignStore as unknown as ReturnType<MockAccessor>,
-  );
+  });
 }
 
 function liveCampaign(): ICampaign | null {

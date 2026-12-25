@@ -107,9 +107,9 @@ export const TEST_RESET_DEFINING_FILES = new Set([
 export const FORBIDDEN_SERVICE_SUFFIX_RE = /(ServiceImpl|V2|V3|Refactored)$/;
 
 // The only screens that may hold their own `<svg>`, `<SvgIcon>` or text sign: map
-// artwork, unit and armor diagrams, charts, badges and the brand. Every other
-// symbol is an AppIcon by name (src/components/ui/AppIcon.RULES.md). An entry
-// ending in `/` covers a folder.
+// artwork, unit and armor diagrams, charts, badges, picture codes and the brand.
+// Every other symbol is an AppIcon by name (src/components/ui/AppIcon.RULES.md).
+// An entry ending in `/` covers a folder.
 export const ICON_ARTWORK = [
   'src/components/armor/schematic/',
   'src/components/award/awardIconComponents.tsx',
@@ -138,6 +138,7 @@ export const ICON_ARTWORK = [
   'src/components/gameplay/overlays/',
   'src/components/gameplay/sprites/',
   'src/components/gameplay/terrain/',
+  'src/components/multiplayer/PictureCode.tsx',
   'src/components/ui/AppIcon.tsx',
   'src/components/ui/SvgIcon.tsx',
 ];

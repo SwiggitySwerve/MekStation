@@ -1,11 +1,10 @@
 import type {
-  ActionLedgerInterventionRecordInput,
-  ActionLedgerProjectionVisibility,
   GmActionLedgerRecordFromIntervention,
   IActionLedgerAppendInput,
   IActionLedgerNormalActionInput,
   IActionLedgerRecord,
   IGmVisibleActionLedgerRecord,
+  IInterventionLedgerRecord,
   IPlayerVisibleActionLedgerRecord,
   NormalActionLedgerRecord,
 } from '@/types/interventions';
@@ -43,11 +42,7 @@ export class ActionLedger {
   }
 
   appendGmInterventionRecord<TPrivate, TPublic, TDomainPayload>(
-    record: ActionLedgerInterventionRecordInput<
-      TPrivate,
-      TPublic,
-      TDomainPayload
-    >,
+    record: IInterventionLedgerRecord<TPrivate, TPublic, TDomainPayload>,
   ): GmActionLedgerRecordFromIntervention<TPrivate, TPublic, TDomainPayload> {
     const actionRecord = this.append({
       id: `action:${record.id}`,
@@ -95,16 +90,6 @@ export class ActionLedger {
     return this.records.map((record) => this.toGmProjection(record));
   }
 
-  project<TPublic = unknown, TPrivate = unknown, TDomainPayload = unknown>(
-    visibility: ActionLedgerProjectionVisibility,
-  ):
-    | IPlayerVisibleActionLedgerRecord<TPublic>[]
-    | IGmVisibleActionLedgerRecord<TPublic, TPrivate, TDomainPayload>[] {
-    return visibility === 'public'
-      ? this.projectForPlayer<TPublic>()
-      : this.projectForGm<TPublic, TPrivate, TDomainPayload>();
-  }
-
   getRecords(): readonly IActionLedgerRecord[] {
     return [...this.records];
   }
@@ -112,7 +97,7 @@ export class ActionLedger {
   private append<TPublic, TPrivate, TDomainPayload>(
     input: IActionLedgerAppendInput<TPublic, TPrivate, TDomainPayload>,
   ): IActionLedgerRecord<TPublic, TPrivate, TDomainPayload> {
-    const record = freezeRecord({
+    const record = Object.freeze({
       ...input,
       targetRefs: freezeRefs(input.targetRefs),
       causedBy: freezeOptionalRefs(input.causedBy),
@@ -129,7 +114,7 @@ export class ActionLedger {
   private toPlayerProjection<TPublic>(
     record: IActionLedgerRecord,
   ): IPlayerVisibleActionLedgerRecord<TPublic> {
-    return freezeRecord({
+    return Object.freeze({
       id: record.id,
       sequence: record.sequence,
       recordKind: record.recordKind,
@@ -157,7 +142,7 @@ export class ActionLedger {
   private toGmProjection<TPublic, TPrivate, TDomainPayload>(
     record: IActionLedgerRecord,
   ): IGmVisibleActionLedgerRecord<TPublic, TPrivate, TDomainPayload> {
-    return freezeRecord({
+    return Object.freeze({
       ...this.toPlayerProjection<TPublic>(record),
       privateMetadata: record.privateMetadata as TPrivate | undefined,
       domainPayload: record.domainPayload as TDomainPayload | undefined,
@@ -173,8 +158,4 @@ function freezeOptionalRefs(
   refs?: readonly string[],
 ): readonly string[] | undefined {
   return refs ? freezeRefs(refs) : undefined;
-}
-
-function freezeRecord<TRecord extends object>(record: TRecord): TRecord {
-  return Object.freeze(record);
 }

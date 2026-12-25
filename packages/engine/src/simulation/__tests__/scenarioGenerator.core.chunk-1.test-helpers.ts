@@ -1,8 +1,5 @@
-import { INDUSTRIAL_COMPLEX } from '@/constants/scenario/mapPresets';
 import {
   isGameSession,
-  GamePhase,
-  GameStatus,
   GameSide,
   type IUnitGameState,
   type IGameUnit,
@@ -13,7 +10,6 @@ import type { ISimulationConfig } from '../core/types';
 import { SeededRandom } from '../core/SeededRandom';
 import {
   ScenarioGenerator,
-  UNIT_TEMPLATES,
   createDefaultUnitWeights,
   createDefaultTerrainWeights,
 } from '../generator';

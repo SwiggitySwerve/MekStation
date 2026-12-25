@@ -1,14 +1,10 @@
 import React from 'react';
 
-import {
-  getArmorStatusColor,
-  getTorsoFrontStatusColor,
-  getTorsoRearStatusColor,
-  darkenColor,
-} from '@/utils/armor/armorColors';
+import { darkenColor } from '@/utils/armor/armorColors';
 
 import type { LocationContentProps } from './LocationTypes';
 
+import { getArmorFaceStatus } from './armorFaceStatus';
 import { LEDDigit, BarGauge, CornerBrackets } from './LocationRenderer';
 
 export function TacticalLocationContent({
@@ -22,21 +18,8 @@ export function TacticalLocationContent({
   const { current, maximum, rear = 0 } = data;
   const center = { x: pos.x + pos.width / 2, y: pos.y + pos.height / 2 };
 
-  const expectedFrontMax = showRear ? Math.round(maximum * 0.75) : maximum;
-  const expectedRearMax = showRear ? Math.round(maximum * 0.25) : 1;
-  const frontPercent =
-    expectedFrontMax > 0
-      ? Math.min(100, Math.max(0, (current / expectedFrontMax) * 100))
-      : 0;
-  const rearPercent =
-    expectedRearMax > 0
-      ? Math.min(100, Math.max(0, (rear / expectedRearMax) * 100))
-      : 0;
-
-  const frontColor = showRear
-    ? getTorsoFrontStatusColor(current, maximum)
-    : getArmorStatusColor(current, maximum);
-  const rearColor = getTorsoRearStatusColor(rear, maximum);
+  const { frontPercent, rearPercent, frontColor, rearColor } =
+    getArmorFaceStatus({ current, maximum, rear, showRear });
   const darkFrontFill = darkenColor(frontColor, 0.6);
   const darkRearFill = darkenColor(rearColor, 0.6);
 

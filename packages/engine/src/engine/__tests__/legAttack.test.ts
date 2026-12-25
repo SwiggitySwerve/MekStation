@@ -1,5 +1,5 @@
 /** Battle armor attacks the legs of a 'Mech in its own hex. */
-import type { IGameEvent } from '@/types/gameplay';
+import type { IGameEvent, IUnitGameState } from '@/types/gameplay';
 
 import { buildMovementGrid } from '@/lib/battle-session/planning/movementRange';
 import { acceptAttributedReplayEvent } from '@/lib/events/replay/ReplayEventAcceptance';
@@ -15,6 +15,7 @@ import {
 } from '@/types/gameplay';
 import { DEFAULT_COMPONENT_DAMAGE } from '@/utils/gameplay/componentDamage';
 import { prepareEventForSerialization } from '@/utils/gameplay/gameEvents/serialization';
+import { legAttackCriticalModifier } from '@/utils/gameplay/gameSessionPhysicalDamageEvents';
 import { deriveState } from '@/utils/gameplay/gameState';
 import { deriveReachableHexes } from '@/utils/gameplay/movement/reachable';
 import {
@@ -122,6 +123,14 @@ it('does 4 points, a point a claw, and 2 a trooper with boosters', () => {
 
 it('is named in the log', () => {
   expect(physicalAttackTypeLabel('leg-attack')).toBe('Leg Attack');
+});
+
+it('takes 2 off the critical roll against a hardened leg', () => {
+  // MegaMek 48fcb2f64 LegAttackHandler.java:152-155.
+  const target = {
+    armorTypeByLocation: { left_leg: 'Hardened' },
+  } as unknown as IUnitGameState;
+  expect(legAttackCriticalModifier(undefined, target, 'left_leg')).toBe(-2);
 });
 
 it('hits the other leg when one is gone', () => {

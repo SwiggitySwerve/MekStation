@@ -118,8 +118,6 @@ function createMockPilot(overrides?: Partial<IPilot>): IPilot {
       defeats: 0,
       draws: 0,
       totalKills: 0,
-      killRecords: [],
-      missionHistory: [],
       xp: 100,
       totalXpEarned: 100,
       rank: 'MechWarrior',

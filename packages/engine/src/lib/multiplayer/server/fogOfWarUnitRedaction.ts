@@ -152,6 +152,7 @@ const CONDITION_FIELDS = {
   destroyedLocations: 'public',
   ammo: 'owner',
   criticalHits: 'owner',
+  bombs: 'owner',
 } as const satisfies Record<keyof CampaignCondition, Audience>;
 
 /** `value` without its owner fields; the same object when it has none. */

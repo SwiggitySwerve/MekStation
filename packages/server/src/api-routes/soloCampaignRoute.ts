@@ -2,8 +2,10 @@
  * An HttpOnly cookie is issued before creation, so a lost creation reply
  * cannot strand a committed campaign. A subsequent Begin never takes over
  * an existing workspace. A successful request by the proven owner of one
- * sends the same credential again for another year. No browser bearer,
- * campaign body or action names its own authority.
+ * sends the same credential again for another year. The owner can also read
+ * it for a recovery file; `SignIn` with that file is the one request whose
+ * body holds it, and it must match the campaign's stored hash. No other body
+ * or action names its own authority.
  */
 import type { NextApiRequest, NextApiResponse } from 'next';
 
@@ -197,8 +199,9 @@ export default async function handler(
     return;
   try {
     const { id: campaignId, matchId } = query.data;
-    const credential = req.cookies[COOKIE];
     const command = post?.data;
+    const credential =
+      command?.kind === 'SignIn' ? command.signIn : req.cookies[COOKIE];
     const bound = hasSoloBinding(soloDatabase(), campaignId);
     if (command?.kind === 'Begin' && !bound) {
       if (readCampaign(campaignId).kind !== 'not_found') {
@@ -222,8 +225,12 @@ export default async function handler(
       if (proven) sendSignIn(req, res, campaignId, credential);
       res.status(200).json(data);
     };
-    if (command?.kind === 'Begin') {
+    if (command?.kind === 'Begin' || command?.kind === 'SignIn') {
       answer({ campaignId });
+      return;
+    }
+    if (command?.kind === 'ReadSignIn') {
+      answer({ campaignId, signIn: credential });
       return;
     }
     // The desk and its commands draw contract offers, which need the map, and

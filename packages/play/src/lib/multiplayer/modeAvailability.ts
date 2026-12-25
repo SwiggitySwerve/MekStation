@@ -39,10 +39,6 @@ export function isModeDisabled(mode: MultiplayerMode): boolean {
   return modeAvailability[mode].status === 'disabled';
 }
 
-export function isModeLaunchDisabled(mode: MultiplayerMode): boolean {
-  return isModeDisabled(mode);
-}
-
 export function getVaultSharingNotice(): IModeAvailability | null {
   const notice = getModeNotice('p2p');
   return notice

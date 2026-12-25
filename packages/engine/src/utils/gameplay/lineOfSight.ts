@@ -27,7 +27,6 @@ import {
   losSeverity,
 } from './lineOfSight.geometry';
 import {
-  getBlockingTerrain,
   occupantStateForHex,
   parseTerrainFeatures,
   sharedEndpointBuildingContext,
@@ -50,7 +49,7 @@ export type {
   LOSDamageableBuildingClass,
   LOSDamageableCoverSide,
 } from './lineOfSight.types';
-export { getBlockingTerrain, parseTerrainFeatures };
+export { parseTerrainFeatures };
 
 const TAC_OPS_LOS_DIAGRAM_OPTIONAL_RULES = new Set([
   'advanced_combat_tac_ops_los1',

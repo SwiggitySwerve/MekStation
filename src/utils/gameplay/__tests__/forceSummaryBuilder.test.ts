@@ -225,7 +225,7 @@ describe('buildForceSummaryInput', () => {
     expect(summary.heatDissipation).toBe(12);
   });
 
-  it('falls back to default skills (4/5) when assigned pilot is missing', async () => {
+  it('makes up no skills for an assigned pilot who is not loaded', async () => {
     const preloaded = new Map<string, IFullUnit>([
       ['locust', fullUnit('locust')],
     ]);
@@ -235,8 +235,11 @@ describe('buildForceSummaryInput', () => {
       pilots: [],
       preloadedUnits: preloaded,
     });
-    expect(summary.avgGunnery).toBe(4);
-    expect(summary.avgPiloting).toBe(5);
+    expect(summary.avgGunnery).toBeNull();
+    expect(summary.avgPiloting).toBeNull();
+    expect(summary.warnings).toEqual([
+      'Average skills leave out pilots who are not loaded',
+    ]);
   });
 });
 

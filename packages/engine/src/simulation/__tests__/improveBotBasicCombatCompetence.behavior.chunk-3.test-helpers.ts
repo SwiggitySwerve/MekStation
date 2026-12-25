@@ -14,26 +14,13 @@
 
 import { describe, it, expect } from '@jest/globals';
 
-import type {
-  IHex,
-  IHexCoordinate,
-  IHexGrid,
-  IMovementCapability,
-} from '@/types/gameplay';
+import type { IHex, IHexGrid, IMovementCapability } from '@/types/gameplay';
 
-import {
-  AttackAI,
-  applyHeatBudget,
-  orderWeaponsByEfficiency,
-  scoreTarget,
-} from '@/simulation/ai/AttackAI';
 import { BotPlayer } from '@/simulation/ai/BotPlayer';
-import { MoveAI, scoreMove } from '@/simulation/ai/MoveAI';
 import {
   DEFAULT_BEHAVIOR,
   type IAIUnitState,
   type IBotBehavior,
-  type IMove,
   type IWeapon,
 } from '@/simulation/ai/types';
 import { SeededRandom } from '@/simulation/core/SeededRandom';
@@ -93,17 +80,6 @@ function makeGrid(
     }
   }
   return { config: { radius }, hexes };
-}
-
-function makeMove(
-  overrides: Partial<IMove> & { destination: IHexCoordinate; facing: Facing },
-): IMove {
-  return {
-    movementType: MovementType.Walk,
-    mpCost: 1,
-    heatGenerated: 1,
-    ...overrides,
-  };
 }
 
 // =============================================================================

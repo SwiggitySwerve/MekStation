@@ -95,8 +95,6 @@ export type InterventionApplyResult<TState = unknown> =
   | IAppliedInterventionResult<TState>
   | IUnsupportedInterventionResult<TState>;
 
-export type InterventionProjectionVisibility = 'public' | 'private';
-
 export type InterventionRedactionPolicy =
   | 'public-effect-only'
   | 'gm-private-metadata';
@@ -126,10 +124,4 @@ export interface IInterventionLedgerImplementer<
     record: IInterventionLedgerRecord<TPrivate, TPublic, TDomainPayload>,
     state: TState,
   ): TState;
-  projectPublic(
-    record: IInterventionLedgerRecord<TPrivate, TPublic, TDomainPayload>,
-  ): TPublic;
-  projectPrivate(
-    record: IInterventionLedgerRecord<TPrivate, TPublic, TDomainPayload>,
-  ): TPrivate;
 }

@@ -159,9 +159,6 @@ export interface IAcquisitionResult {
   /** Margin of success/failure (roll - TN, negative if failed) */
   readonly margin: number;
 
-  /** Days until delivery (0 if failed) */
-  readonly transitDays: number;
-
   /** Applied modifiers (planetary, clan parts, reputation, etc.) */
   readonly modifiers: readonly { name: string; value: number }[];
 }

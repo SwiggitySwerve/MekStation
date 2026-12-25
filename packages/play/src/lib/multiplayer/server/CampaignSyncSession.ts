@@ -982,8 +982,8 @@ export class CampaignSyncSession {
    * (sequence 0+) — the guest's `applySnapshot` adopts the payload
    * wholesale regardless of sequence.
    *
-   * This used to serialize `host.buildSnapshotPayload()` — the FULL
-   * folded authoritative state — to every admitted viewer. The 11.1
+   * This used to serialize the FULL folded authoritative state to every
+   * admitted viewer. The 11.1
    * boundary filters EVENTS, so a gm-scoped fact was withheld from a
    * player's live stream and then handed to them anyway, folded into the
    * baseline they hydrate from: the withheld fact's EFFECT arrived even

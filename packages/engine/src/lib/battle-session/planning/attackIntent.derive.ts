@@ -31,7 +31,6 @@ import type {
   IWeaponStatus,
   TokenUnitType,
 } from '@/types/gameplay';
-import type { FiringArc } from '@/types/gameplay';
 import type { TorsoTwistDirection } from '@/utils/gameplay/firingArc';
 
 import { selectTargetIds } from '@/lib/battle-session/planning/attackIntent';
@@ -45,7 +44,6 @@ import {
   deriveCombatWeaponRangeOptions,
   weaponImpactForStatus,
 } from '@/utils/gameplay/combatProjection.weaponOptions';
-import { determineArc } from '@/utils/gameplay/firingArcs';
 import { hexDistance } from '@/utils/gameplay/hexMath';
 import {
   weaponAttackGeometry,
@@ -53,7 +51,6 @@ import {
 } from '@/utils/gameplay/weaponAttackDistance';
 import {
   attackerArcContextFromUnitState,
-  resolveAttackerTorsoFacing,
   type IAttackerArcContext,
 } from '@/utils/gameplay/weaponMountFiringArc';
 
@@ -89,57 +86,6 @@ function intentAttackerArcContext(
     tokenUnitType: attacker.tokenUnitType,
     combatStateKind: attacker.combatStateKind,
   };
-}
-
-/**
- * The torso/secondary facing arc math should use while composing: the
- * composed twist when one is set, the unit's committed torso facing or base
- * facing otherwise (D7), clamped to base facing when prone or non-Mech.
- */
-export function effectiveAttackerFacing(
-  facing: Facing,
-  composedTwist: Facing | null,
-  options?: Pick<
-    IIntentAttackerGeometry,
-    | 'secondaryFacing'
-    | 'torsoTwist'
-    | 'prone'
-    | 'unitType'
-    | 'tokenUnitType'
-    | 'combatStateKind'
-  >,
-): Facing {
-  return resolveAttackerTorsoFacing({
-    facing,
-    composedTwist,
-    secondaryFacing: options?.secondaryFacing,
-    torsoTwist: options?.torsoTwist,
-    prone: options?.prone,
-    unitType: options?.unitType,
-    tokenUnitType: options?.tokenUnitType,
-    combatStateKind: options?.combatStateKind,
-  });
-}
-
-/**
- * Which arc the target sits in relative to the attacker's effective torso
- * facing under the composed twist.
- */
-export function deriveTargetArcUnderIntent(
-  attacker: IIntentAttackerGeometry,
-  composedTwist: Facing | null,
-  targetPosition: IHexCoordinate,
-): FiringArc {
-  const context = intentAttackerArcContext(attacker, composedTwist);
-  return determineArc(
-    {
-      unitId: '_composer-attacker',
-      coord: attacker.position,
-      facing: resolveAttackerTorsoFacing(context),
-      prone: attacker.prone === true,
-    },
-    targetPosition,
-  ).arc;
 }
 
 /**

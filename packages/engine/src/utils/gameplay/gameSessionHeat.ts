@@ -8,10 +8,6 @@ import type {
 } from './gameSessionHeat.types';
 
 import { analyzeTurnAttackLifecycle } from './attackResolutionLifecycle';
-import {
-  buildDefaultCriticalSlotManifest,
-  type CriticalSlotManifest,
-} from './criticalHitResolution';
 import { checkBlueShield, checkRadicalHeatSinks } from './equipmentSwitch';
 import { resolveHeatForUnit } from './gameSessionHeat.effects';
 import {
@@ -38,21 +34,9 @@ export function resolveHeatPhase(
   const maxTechHeatScale =
     options?.maxTechHeatScale ??
     hasMaxTechHeatScaleRule(session.config.optionalRules);
-  const getOrSeedCriticalManifest = (unitId: string): CriticalSlotManifest => {
-    const existing = options?.criticalManifestsByUnit?.get(unitId);
-    if (existing) return existing;
-    // What the unit carries now, destroyed slots included
-    // (HeatResolver.java:937-960).
-    const seeded =
-      currentSession.currentState.units[unitId]?.criticalSlotManifest ??
-      buildDefaultCriticalSlotManifest();
-    options?.criticalManifestsByUnit?.set(unitId, seeded);
-    return seeded;
-  };
   const heatCriticalD6Roller = createD6RollerFromDiceRoller(diceRoller);
   const heatCriticalContext: HeatCriticalContext = {
     enabled: maxTechHeatScale,
-    getOrSeedCriticalManifest,
     heatCriticalD6Roller,
     maxTechCriticalLocationRoller:
       options?.maxTechCriticalLocationRoller ??

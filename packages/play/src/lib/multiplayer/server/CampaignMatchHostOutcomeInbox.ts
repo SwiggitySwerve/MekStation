@@ -25,46 +25,13 @@ export type CampaignOutcomeConsequenceResult =
   | ICampaignOutcomeVersionConflict
   | { readonly kind: 'rejected'; readonly reason: string };
 
-interface ICampaignOutcomeInboxHost {
-  readonly campaignId: string;
+type OutcomeInboxHost = ICampaignBatchCommitHost & {
   readonly hostPlayerId: string;
   readonly eventStore: ICampaignEventStore;
-  readonly getState: () => ICampaignAuthoritativeState;
-  readonly setState: (state: ICampaignAuthoritativeState) => void;
-  readonly nextSequence: () => Promise<number>;
-  readonly reconstructState: () => Promise<ICampaignAuthoritativeState>;
-  readonly markDivergence: () => void;
-  readonly publish: (event: ICampaignEvent) => void;
-}
-
-/**
- * Adapt the batch-commit context to this module's vocabulary.
- *
- * The two describe the same host with different field names; building
- * the second by hand duplicated seven closures over the same state, and
- * a divergence between them would be invisible until one path wrote
- * state the other could not see.
- */
-export function outcomeInboxHostFrom(
-  base: ICampaignBatchCommitHost,
-  hostPlayerId: string,
-  eventStore: ICampaignEventStore,
-): ICampaignOutcomeInboxHost {
-  return {
-    campaignId: base.campaignId,
-    hostPlayerId,
-    eventStore,
-    getState: base.readState,
-    setState: base.writeState,
-    nextSequence: base.nextSequence,
-    reconstructState: base.rebuildState,
-    markDivergence: base.markDivergence,
-    publish: base.publish,
-  };
-}
+};
 
 export async function commitCampaignOutcomeConsequences(
-  host: ICampaignOutcomeInboxHost,
+  host: OutcomeInboxHost,
   consequences: ICoopBattleConsequences,
 ): Promise<CampaignOutcomeConsequenceResult> {
   const appendCombatOutcomeBatch = host.eventStore.appendCombatOutcomeBatch;
@@ -98,7 +65,7 @@ export async function commitCampaignOutcomeConsequences(
       sequence: base + index,
     } as ICampaignEvent),
   );
-  const expected = applyAll(host.getState(), sequenced);
+  const expected = applyAll(host.readState(), sequenced);
   const expectedDigest = computeCampaignStateDigest(expected);
   const appended = await appendCombatOutcomeBatch(host.campaignId, {
     outcomeId: consequences.matchId,
@@ -113,18 +80,18 @@ export async function commitCampaignOutcomeConsequences(
     throw new CampaignEventSequenceCollisionError(host.campaignId, base);
   }
 
-  const applied = applyAll(host.getState(), sequenced);
+  const applied = applyAll(host.readState(), sequenced);
   const appliedDigest = computeCampaignStateDigest(applied);
   if (appliedDigest !== expectedDigest) {
     host.markDivergence();
-    host.setState(await host.reconstructState());
+    host.writeState(await host.rebuildState());
     throw new CampaignProjectionDivergenceError(
       host.campaignId,
       expectedDigest,
       appliedDigest,
     );
   }
-  host.setState(applied);
+  host.writeState(applied);
   sequenced.forEach(host.publish);
   return { kind: 'committed', events: sequenced };
 }
@@ -149,10 +116,7 @@ function applyAll(
  * the whole outcome.
  */
 function deriveCombatOutcomeConsequences(
-  host: Pick<
-    ICampaignOutcomeInboxHost,
-    'campaignId' | 'hostPlayerId' | 'getState'
-  >,
+  host: Pick<OutcomeInboxHost, 'campaignId' | 'hostPlayerId' | 'readState'>,
   consequences: ICoopBattleConsequences,
 ):
   | {
@@ -161,7 +125,7 @@ function deriveCombatOutcomeConsequences(
     }
   | { readonly kind: 'rejected'; readonly reason: string } {
   const events: UnsequencedCampaignEvent[] = [];
-  const state = host.getState();
+  const state = host.readState();
   const ts = nowIso();
   if (consequences.fundsDelta < 0) {
     const result = validateCampaignIntent(

@@ -224,7 +224,8 @@ describe('CampaignSyncSession — guest resync', () => {
     expect(result.delivered.map((e) => e.sequence)).toEqual([1, 2]);
     expect(received.map((e) => e.sequence)).toEqual([1, 2]);
     result.disconnect();
-    expect(host.subscriberCount()).toBe(0);
+    await advance('after');
+    expect(received).toHaveLength(2);
   });
 
   it('a large-gap resync receives a fresh snapshot', async () => {

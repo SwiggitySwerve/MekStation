@@ -32,6 +32,7 @@ import { RulesLevel } from '@/types/enums/RulesLevel';
 import { TechBase } from '@/types/enums/TechBase';
 import { EquipmentCategory } from '@/types/equipment';
 import { isOfTechBase } from '@/utils/equipment/equipmentTechSide';
+import { plural } from '@/utils/formatting/plural';
 
 interface FilterState {
   search: string;
@@ -260,7 +261,7 @@ export default function EquipmentListPage(): React.ReactElement {
   return (
     <CompendiumLayout
       title="Equipment Catalog"
-      subtitle={`${filteredEquipment.length} items`}
+      subtitle={plural(filteredEquipment.length, 'item')}
       breadcrumbs={[{ label: 'Equipment' }]}
       headerActions={headerActions}
       maxWidth="wide"

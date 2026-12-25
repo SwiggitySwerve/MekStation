@@ -120,15 +120,6 @@ function startFacing(
   return side === GameSide.Player ? Facing.North : Facing.South;
 }
 
-function gameUnitFromAdapted(
-  entry: IMatchUnitBootstrapEntry,
-  side: GameSide,
-  adapted: IAdaptedUnit,
-  optionalRules: readonly string[],
-): IGameUnit {
-  return buildHostGameUnitFromAdapted(entry, side, adapted, optionalRules);
-}
-
 export class MatchUnitReferenceError extends Error {
   constructor(readonly unitRef: string) {
     super(`Unit bootstrap failed: unknown unitRef ${unitRef}`);
@@ -176,7 +167,7 @@ async function adaptBootstrapUnit(
     position: entry.startHex ?? adapted.position,
     facing,
   };
-  const gameUnit = gameUnitFromAdapted(
+  const gameUnit = buildHostGameUnitFromAdapted(
     entry,
     side,
     adaptedWithRuntimeId,
