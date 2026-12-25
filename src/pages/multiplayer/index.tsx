@@ -4,7 +4,8 @@
  * match is created here.
  *
  * A player signs in with the vault password, which mints a short-lived token
- * through `/api/multiplayer/auth/token`. It stays in memory only.
+ * through `/api/multiplayer/auth/token`. It stays in memory until a lobby is
+ * opened, which keeps it for this tab.
  * With the password typed, Create and Join sign in by themselves.
  */
 import Link from 'next/link';
@@ -27,6 +28,11 @@ import {
 } from '@/lib/multiplayer/client/matchDraft';
 import { mintToken } from '@/lib/multiplayer/client/playerToken';
 import { createMatch } from '@/pages-modules/multiplayer/createMatch';
+import {
+  clearMultiplayerTokenCredential,
+  readMultiplayerMatchId,
+  storeMultiplayerToken,
+} from '@/pages-modules/multiplayer/multiplayerAuthTokenStore';
 import { usePlayerSession } from '@/pages-modules/multiplayer/usePlayerSession';
 import { hidesInformation } from '@/utils/gameplay/hiddenInformation';
 import { readJson, sendRequest } from '@/utils/loadJson';
@@ -88,6 +94,33 @@ export default function MultiplayerHubPage(): React.ReactElement {
   }
 
   /**
+   * Opens a lobby, with the sign-in kept for it first: Next.js loads the app
+   * again when the files of the page take too long, which empties the memory.
+   * The sign-in goes again when the player turns elsewhere meanwhile or the
+   * page fails.
+   */
+  async function openLobby(
+    roomCode: string,
+    auth: MultiplayerTokenState,
+  ): Promise<void> {
+    storeMultiplayerToken(roomCode, auth, readMultiplayerMatchId(roomCode));
+    // `push` answers false for both; only this tells a player who turned
+    // elsewhere from the app being loaded again at the lobby.
+    const onError = ({ cancelled }: { readonly cancelled?: boolean }): void => {
+      if (cancelled) clearMultiplayerTokenCredential(roomCode);
+    };
+    router.events.on('routeChangeError', onError);
+    try {
+      await router.push(`/multiplayer/lobby/${encodeURIComponent(roomCode)}`);
+    } catch (error) {
+      clearMultiplayerTokenCredential(roomCode);
+      throw error;
+    } finally {
+      router.events.off('routeChangeError', onError);
+    }
+  }
+
+  /**
    * Submit handler for Join. Resolves the code to a matchId via the
    * invite endpoint and routes to the lobby. Resolution failures
    * surface inline so the user can retype.
@@ -112,7 +145,7 @@ export default function MultiplayerHubPage(): React.ReactElement {
       // identifier; the lobby page resolves it again via the same
       // endpoint to fetch matchId).
       await readJson(failed, res);
-      void router.push(`/multiplayer/lobby/${encodeURIComponent(roomCode)}`);
+      void openLobby(roomCode, auth);
     });
   }
 
@@ -210,9 +243,7 @@ export default function MultiplayerHubPage(): React.ReactElement {
                 const result = await createMatch(draft, auth);
                 if ('refused' in result)
                   throw new Error('The server refused this match.');
-                await router.push(
-                  `/multiplayer/lobby/${encodeURIComponent(result.roomCode)}`,
-                );
+                await openLobby(result.roomCode, auth);
               })
             }
             busy={busy === 'create'}
@@ -232,9 +263,7 @@ export default function MultiplayerHubPage(): React.ReactElement {
             <MatchBrowser
               wireToken={tokenState?.wireToken ?? null}
               onJoinLobby={(roomCode) => {
-                void router.push(
-                  `/multiplayer/lobby/${encodeURIComponent(roomCode)}`,
-                );
+                if (tokenState) void openLobby(roomCode, tokenState);
               }}
             />
           </Card>

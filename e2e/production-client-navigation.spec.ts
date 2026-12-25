@@ -1,6 +1,13 @@
-import { expect, test, type Page } from '@playwright/test';
+import {
+  expect,
+  test,
+  type APIRequestContext,
+  type Page,
+  type Route,
+} from '@playwright/test';
 
 import { createTestCampaign } from './fixtures/campaign';
+import { deleteIdentities, seedIdentity } from './helpers/gmTwoPlayerMatchFlow';
 
 async function waitForHydration(page: Page): Promise<void> {
   await page.waitForFunction(
@@ -45,6 +52,94 @@ async function markLoadedPage(page: Page): Promise<void> {
 async function expectPageNotLoadedAgain(page: Page): Promise<void> {
   await expect(page.locator('html')).toHaveAttribute('data-loaded-once', 'yes');
 }
+
+const PASSWORD = 'SlowPagePassword123!';
+
+/** A match of somebody else, by its room code. */
+async function hostedRoomCode(request: APIRequestContext): Promise<string> {
+  const auth = await request.post('/api/multiplayer/auth/token', {
+    data: { password: PASSWORD },
+  });
+  const { token } = (await auth.json()) as { token: string };
+  const created = await request.post('/api/multiplayer/matches', {
+    headers: { Authorization: `Bearer ${token}` },
+    data: {
+      displayName: 'Dana',
+      layout: '1v1',
+      config: { mapRadius: 5, turnLimit: 5 },
+    },
+  });
+  expect(created.status(), await created.text()).toBe(201);
+  return ((await created.json()) as { roomCode: string }).roomCode;
+}
+
+/**
+ * Joins a lobby while `meet` handles the files its page needs, until the app
+ * is loaded again. Answers how many there were: no page links to a lobby, so
+ * none of its own was fetched before.
+ */
+async function joinLobbyMeeting(
+  page: Page,
+  roomCode: string,
+  meet: (route: Route) => Promise<void>,
+): Promise<number> {
+  await page.goto('/multiplayer');
+  await waitForHydration(page);
+  await page.waitForLoadState('networkidle');
+  await page.getByLabel('Vault Password').fill(PASSWORD);
+  await page.getByLabel('Room code').fill(roomCode);
+  await markLoadedPage(page);
+  let met = 0;
+  let loadsAgain = false;
+  page.on('request', (request) => {
+    loadsAgain ||= request.isNavigationRequest();
+  });
+  await page.context().route('**/_next/**', async (route) => {
+    if (loadsAgain) return route.continue();
+    met += 1;
+    return meet(route);
+  });
+  await page.getByRole('button', { name: 'Join match' }).click();
+  await page.waitForURL(`/multiplayer/lobby/${roomCode}`, { timeout: 30_000 });
+  return met;
+}
+
+test.describe('a lobby whose page files', () => {
+  const ids: string[] = [];
+  let roomCode: string;
+  test.beforeEach(async ({ request }) => {
+    ids.push((await seedIdentity(request, 'Dana', PASSWORD)).id);
+    roomCode = await hostedRoomCode(request);
+    ids.push((await seedIdentity(request, 'Robin', PASSWORD)).id);
+  });
+  test.afterEach(({ request }) => deleteIdentities(request, ids.splice(0)));
+
+  // Next.js gives up on them and loads the app again in both cases.
+  for (const [how, meet] of [
+    ['do not come', (route: Route) => route.abort()],
+    [
+      'come too late',
+      async (route: Route) => {
+        await new Promise((done) => setTimeout(done, 5_000));
+        await route.continue().catch(() => undefined);
+      },
+    ],
+  ] as const) {
+    test(`${how} opens without asking for the password again`, async ({
+      page,
+    }) => {
+      const met = await joinLobbyMeeting(page, roomCode, meet);
+      expect(met).toBeGreaterThan(0);
+      await expect(page.locator('html')).not.toHaveAttribute(
+        'data-loaded-once',
+        'yes',
+      );
+      await expect(
+        page.locator('[data-slot-id]').filter({ hasText: 'Robin' }),
+      ).toBeVisible({ timeout: 20_000 });
+    });
+  }
+});
 
 test.describe('production client route transitions', () => {
   test('dashboard Gameplay link renders the Gameplay route, not only its URL', async ({
