@@ -4826,6 +4826,7 @@
   "src/stores/utils/__tests__/zodPersistMerge.test.ts",
   "src/utils/__tests__/scrollParent.test.ts",
   "src/utils/gameplay/__tests__/forceSummaryBuilder.test.ts",
+  "src/utils/gameplay/__tests__/forceSummaryBuilder.tradeSkills.test.ts",
   "src/utils/validation/__tests__/validationNavigation.MissingAmmunitionRule.test.ts",
   "src/utils/validation/__tests__/validationNavigation.test.ts"
 ]

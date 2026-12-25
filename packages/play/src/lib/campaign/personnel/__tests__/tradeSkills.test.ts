@@ -104,6 +104,30 @@ it('prices each step of a later trade by the level it reaches', () => {
   expect(tradeSkillStep(driver, 'Gunnery/Mek', record, on)).toBeUndefined();
 });
 
+it.each([
+  ['a ’Mech Pilot', Role.PILOT, []],
+  ['a Vehicle Driver', Role.VEHICLE_DRIVER, ['Gunnery/Mek', 'Piloting/Mek']],
+])(
+  'trains %s who learns LAM only in skills a LAM fights with',
+  (_, primaryRole, names) => {
+    const person = { primaryRole, secondaryRole: Role.LAM_PILOT };
+    const tradeSkills = learnedSkills({ primaryRole }, Role.LAM_PILOT, on);
+    const [lam] = laterTrades({ ...person, ...tradeSkills }, record, on);
+    expect(lam).toMatchObject({ trade: Role.LAM_PILOT });
+    expect(lam!.steps.map(({ name }) => name)).toEqual(names);
+    // An aerospace pilot does fight with the others.
+    const [, aero] = laterTrades(
+      { ...person, ...tradeSkills, trades: [Role.AEROSPACE_PILOT] },
+      record,
+      on,
+    );
+    expect(aero!.steps.map(({ name }) => name)).toEqual([
+      'Gunnery/Aero',
+      'Piloting/Aero',
+    ]);
+  },
+);
+
 it('loses no value when the main job changes', () => {
   const person = { ...mekPilot, pilotId: 'a', tradeSkills: own };
   const [changed] = withSeatTrades(

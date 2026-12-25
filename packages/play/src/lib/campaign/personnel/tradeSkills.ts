@@ -33,6 +33,12 @@ const RATINGS = ['gunnery', 'piloting'] as const;
 const skillsOf = (trade: Role | undefined): readonly ITradeSkill[] =>
   (trade && TRADE_SKILLS.get(trade)) ?? [];
 
+/** The skills the trade fights with: the first of each rating, so not a LAM's Aero. */
+const foughtWith = (trade: Role | undefined): readonly ITradeSkill[] =>
+  RATINGS.flatMap(
+    (rating) => skillsOf(trade).find((one) => one.rating === rating) ?? [],
+  );
+
 /**
  * What the person fights with in a seat of this trade: the one place every
  * launch and screen asks. `record` are the skills of their pilot record. Where
@@ -52,7 +58,7 @@ export function skillsInTrade(
       (role) => role && trades.includes(role),
     ) ?? trades[0];
   const own = (rating: keyof IPilotSkills): number => {
-    const skill = skillsOf(held).find((one) => one.rating === rating);
+    const skill = foughtWith(held).find((one) => one.rating === rating);
     return (skill && tradeSkills[skill.name]) ?? record[rating];
   };
   return { gunnery: own('gunnery'), piloting: own('piloting') };
@@ -131,8 +137,9 @@ export interface ITradeProgress {
 }
 
 /**
- * The person's trades with skills apart from the pilot record. A skill two of
- * them share is listed with the first. Empty while the option is off.
+ * The person's trades with skills apart from the pilot record, each with the
+ * skills it fights with. One two trades share is listed with the first. Empty
+ * while the option is off.
  */
 export function laterTrades(
   person: Trained,
@@ -143,7 +150,7 @@ export function laterTrades(
   const listed = new Set(recordSkills(person));
   return Array.from(new Set(knownTrades(person))).flatMap((trade) => {
     if (!trade || !TRADE_SKILLS.has(trade)) return [];
-    const steps = skillsOf(trade).flatMap(({ name, rating, base }) => {
+    const steps = foughtWith(trade).flatMap(({ name, rating, base }) => {
       if (listed.has(name)) return [];
       listed.add(name);
       const value = person.tradeSkills?.[name] ?? record[rating];
@@ -151,7 +158,6 @@ export function laterTrades(
         { name, rating, value, cost: stepCost(rating, base, value, terms) },
       ];
     });
-    steps.sort((a, b) => a.rating.localeCompare(b.rating));
     return trade === person.primaryRole && steps.length === 0
       ? []
       : [{ trade, skills: skillsInTrade(person, trade, record, terms), steps }];
