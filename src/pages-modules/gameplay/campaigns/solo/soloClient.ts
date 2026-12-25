@@ -7,6 +7,7 @@ import type {
   SoloCommand,
   SoloReply,
   SoloScreen,
+  SoloSignInKind,
 } from '@/lib/campaign/battle/soloCommand';
 import type { SoloEnrollment } from '@/types/campaign/SoloEnrollment';
 import type { ISoloOperationDesk } from '@/types/campaign/SoloOperations';
@@ -19,7 +20,10 @@ import {
 } from '@/types/campaign/SoloSettlement';
 
 export type { SoloScreen } from '@/lib/campaign/battle/soloCommand';
-export type SoloChange = Exclude<SoloCommand, { kind: 'Begin' | 'Create' }>;
+export type SoloChange = Exclude<
+  SoloCommand,
+  { kind: SoloSignInKind | 'Create' }
+>;
 
 export class SoloRequestError extends Error {
   constructor(
@@ -31,6 +35,7 @@ export class SoloRequestError extends Error {
 }
 interface ISoloResponse {
   campaignId?: string;
+  signIn?: string;
   desk?: ISoloOperationDesk;
   battle?: ISoloBattleView;
   receipt?: SoloSettlementReceipt;
@@ -81,6 +86,24 @@ export async function createSoloWorkspace(
     command: { kind: 'Create', enrollment },
   });
   if (created.campaignId !== campaignId) throw unreadable();
+}
+
+/** The owner's sign-in, which the page's own scripts cannot read otherwise. */
+export async function readSoloSignIn(campaignId: string): Promise<string> {
+  const reply = await request(campaignId, { command: { kind: 'ReadSignIn' } });
+  if (reply.campaignId !== campaignId || !reply.signIn) throw unreadable();
+  return reply.signIn;
+}
+
+/** Makes this browser the owner's again. The server refuses a wrong sign-in. */
+export async function signInToSolo(
+  campaignId: string,
+  signIn: string,
+): Promise<void> {
+  const reply = await request(campaignId, {
+    command: { kind: 'SignIn', signIn },
+  });
+  if (reply.campaignId !== campaignId) throw unreadable();
 }
 
 function checkedDesk(campaignId: string, { desk }: ISoloResponse): SoloScreen {
