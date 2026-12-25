@@ -7,6 +7,7 @@ import type { CampaignPreset } from '@/types/campaign/CampaignPreset';
 import type { CampaignType } from '@/types/campaign/CampaignType';
 
 import { reviewDraft } from '@/components/gameplay/campaignRules/ruleDisplay';
+import { customEnrollmentRefusal } from '@/lib/campaign/wizard/customEnrollmentRefusal';
 import {
   checkWizardAssignments,
   wizardPilotName,
@@ -25,8 +26,6 @@ import type {
   SelectedPilot,
   SelectedUnit,
 } from './CreateCampaignPage.types';
-
-import { customEnrollmentRefusal } from './customEnrollmentVersion';
 
 /** Pinned defaults: a solo campaign needs no rule editing to be created. */
 export const DEFAULT_SOLO_BATTLE_RULES = DEFAULT_HOUSE_RULES_DRAFT;

@@ -22,10 +22,10 @@ import {
   takeFromCounts,
 } from '@/lib/campaign/partsInventory';
 import { repairProgressProcessor } from '@/lib/campaign/processors/repairProgressProcessor';
-import { isBeyondRepair } from '@/lib/campaign/repair/beyondRepair';
 import { isActiveRepairTicket } from '@/lib/campaign/repair/repairTicketLifecycle';
 import { supplyPrice } from '@/lib/campaign/repair/supplyPrice';
 import { formatTechHours } from '@/lib/campaign/repair/techHours';
+import { isBeyondRepair } from '@/lib/finances/beyondRepair';
 import { plural } from '@/utils/formatting/plural';
 import { isTrooperLocation } from '@/utils/gameplay/infantry/smallUnitLocations';
 

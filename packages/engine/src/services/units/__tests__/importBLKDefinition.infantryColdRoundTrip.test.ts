@@ -31,11 +31,11 @@ import {
   computeInfantryCarryingWeightFromContract,
   computeInfantryCarryingWeightFromState,
 } from '@/utils/construction/infantry/carryingWeight';
+import { resolveEffectiveInfantryFacts } from '@/utils/construction/infantry/infantryEffectiveFacts';
 import {
   AMBIGUOUS_INFANTRY_MECHANIZED_REASON,
-  resolveEffectiveInfantryFacts,
   resolveEffectiveInfantryMotion,
-} from '@/utils/construction/infantry/infantryEffectiveFacts';
+} from '@/utils/construction/infantry/infantryMotionFacts';
 import { mapSourceArmorKit } from '@/utils/construction/infantry/libraryMappingHelpers';
 import { computeInfantrySourceConstruction } from '@/utils/construction/infantry/sourceWeight';
 

@@ -164,18 +164,18 @@ export function emitCriticalEvents<Log extends ICombatLog>(
       );
       currentSession = appendEvent(
         currentSession,
-        createPSRTriggeredEvent(
-          currentSession.id,
-          currentSession.events.length,
+        createPSRTriggeredEvent({
+          gameId: currentSession.id,
+          sequence: currentSession.events.length,
           turn,
           phase,
-          payload.unitId,
-          payload.reason,
-          payload.additionalModifier,
-          payload.triggerSource,
-          psrUnit?.piloting,
-          payload.reasonCode,
-        ),
+          unitId: payload.unitId,
+          reason: payload.reason,
+          additionalModifier: payload.additionalModifier,
+          triggerSource: payload.triggerSource,
+          basePilotingSkill: psrUnit?.piloting,
+          reasonCode: payload.reasonCode,
+        }),
       );
       continue;
     }
@@ -323,8 +323,6 @@ export function buildDamageStateFromUnit(
     },
   };
 }
-
-export { buildDefaultComponentDamageState } from './componentDamage';
 
 export function buildWeaponAttackDataMap<
   T extends { readonly weaponId: string },

@@ -38,14 +38,6 @@ interface ArmorLocationSpec {
 }
 
 /**
- * Standard front/rear armor distribution ratio (75/25 split)
- * Must match ArmorFills.tsx for consistent UI/validation behavior
- * @deprecated Use ARMOR_RATIOS from @/utils/armor/armorRatios instead
- */
-export const FRONT_ARMOR_RATIO = ARMOR_RATIOS.FRONT;
-export const REAR_ARMOR_RATIO = ARMOR_RATIOS.REAR;
-
-/**
  * Add a non-torso location with full max armor
  */
 function addLocation(
@@ -83,7 +75,7 @@ function addFrontTorsoLocation(
     torsoLocationKey,
     limitOptions,
   );
-  const expectedFrontMax = Math.round(totalTorsoMax * FRONT_ARMOR_RATIO);
+  const expectedFrontMax = Math.round(totalTorsoMax * ARMOR_RATIOS.FRONT);
   armorByLocation[key] = { current, max: expectedFrontMax, displayName };
 }
 
@@ -105,7 +97,7 @@ function addRearTorsoLocation(
     torsoLocationKey,
     limitOptions,
   );
-  const expectedRearMax = Math.round(totalTorsoMax * REAR_ARMOR_RATIO);
+  const expectedRearMax = Math.round(totalTorsoMax * ARMOR_RATIOS.REAR);
   armorByLocation[key] = { current, max: expectedRearMax, displayName };
 }
 
@@ -335,8 +327,8 @@ export function getExpectedTorsoArmorMax(
 ): number {
   const totalTorsoMax = getMaxArmorForLocation(tonnage, torsoLocationKey);
   return isFront
-    ? Math.round(totalTorsoMax * FRONT_ARMOR_RATIO)
-    : Math.round(totalTorsoMax * REAR_ARMOR_RATIO);
+    ? Math.round(totalTorsoMax * ARMOR_RATIOS.FRONT)
+    : Math.round(totalTorsoMax * ARMOR_RATIOS.REAR);
 }
 
 /**

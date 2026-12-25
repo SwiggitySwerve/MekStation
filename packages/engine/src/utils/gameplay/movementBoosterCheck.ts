@@ -23,6 +23,7 @@ import { entryAt, itemAt } from '@/utils/indexed';
 
 import type { D6Roller } from './diceTypes';
 
+import { buildDefaultComponentDamageState } from './componentDamage';
 import {
   applyCriticalHitEffect,
   buildDefaultCriticalSlotManifest,
@@ -37,10 +38,7 @@ import {
   createPSRTriggeredEvent,
 } from './gameEvents';
 import { appendCritInducedAmmoExplosionEvents } from './gameSessionAttackResolution.ammoExplosions';
-import {
-  buildDefaultComponentDamageState,
-  emitCriticalEvents,
-} from './gameSessionAttackResolutionHelpers';
+import { emitCriticalEvents } from './gameSessionAttackResolutionHelpers';
 import { appendEvent } from './gameSessionCore';
 import { computeEffectiveMP, motiveMPPenalty } from './motiveDamage';
 import {

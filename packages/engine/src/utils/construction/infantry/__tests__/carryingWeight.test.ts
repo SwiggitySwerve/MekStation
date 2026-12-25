@@ -14,6 +14,8 @@
  *   - `PrintInfantry.java:128` (`String.format("%.1f tons", infantry.getWeight())`)
  */
 
+import type { InfantryCarryingWeightUnitInput } from '@/utils/construction/infantry/carryingWeightTypes';
+
 import { TechBase } from '@/types/enums/TechBase';
 import { SquadMotionType } from '@/types/unit/BaseUnitInterfaces';
 import { UnitType } from '@/types/unit/BattleMechInterfaces';
@@ -34,7 +36,6 @@ import {
   computeInfantryCarryingWeightFromContract,
   computeInfantryCarryingWeightFromState,
   computeInfantryCarryingWeightFromUnit,
-  type InfantryCarryingWeightUnitInput,
 } from '@/utils/construction/infantry/carryingWeight';
 import {
   buildFieldGun,

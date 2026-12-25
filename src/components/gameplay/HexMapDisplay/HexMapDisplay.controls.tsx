@@ -53,7 +53,6 @@ import {
   returnToTabletop,
 } from './HexMapDisplay.viewControls';
 import { isIsometricProjection } from './projection';
-export { desktopControlsLayout } from './HexMapDisplay.edgeControls';
 
 /**
  * A resize can replace, for example, the focused Cover button with the same

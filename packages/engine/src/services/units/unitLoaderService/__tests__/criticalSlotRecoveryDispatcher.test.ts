@@ -8,11 +8,9 @@ import { TechBaseMode } from '@/types/construction/TechBaseConfiguration';
 import { TechBase } from '@/types/enums/TechBase';
 import { EquipmentCategory } from '@/types/equipment';
 
-import {
-  recognizeCriticalSlotEntries,
-  recoverCriticalSlotEntries,
-  restoreCriticalSlotEquipmentWithDiagnostics,
-} from '../criticalSlotEquipment';
+import { restoreCriticalSlotEquipmentWithDiagnostics } from '../criticalSlotEquipment';
+import { recognizeCriticalSlotEntries } from '../criticalSlotRecognition';
+import { recoverCriticalSlotEntries } from '../criticalSlotRecovery';
 import { sourceCriticalWeapons } from '../sourceWeaponMounts';
 
 jest.mock('@/services/equipment/EquipmentFileReader', () => ({

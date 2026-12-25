@@ -28,7 +28,7 @@ import {
 } from '@/services/persistence/SQLiteService';
 import { getPilotRepository, getPilotService } from '@/services/pilots';
 import { applyCampaignPilotRecords } from '@/services/pilots/campaignPilotRecords';
-import { CampaignPilotStatus } from '@/types/campaign/CampaignInterfaces';
+import { CampaignPilotStatus } from '@/types/campaign/CampaignPilotStatus';
 import { CampaignPersonnelRole } from '@/types/campaign/enums/CampaignPersonnelRole';
 import {
   COMBAT_OUTCOME_VERSION,

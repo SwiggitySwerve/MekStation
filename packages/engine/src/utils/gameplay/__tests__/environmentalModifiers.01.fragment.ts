@@ -1,4 +1,4 @@
-import type { LightCondition } from '../environmentalModifiers';
+import type { LightCondition } from '@/types/gameplay/EnvironmentalConditions';
 
 import {
   DEFAULT_ENVIRONMENTAL_CONDITIONS,

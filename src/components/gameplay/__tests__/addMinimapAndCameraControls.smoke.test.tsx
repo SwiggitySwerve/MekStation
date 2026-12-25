@@ -457,11 +457,13 @@ describe('HotkeyHelpOverlay (task 10.7)', () => {
 // =============================================================================
 
 describe('minimapGeometry', () => {
+  const MINIMAP_FRAME = { width: MINIMAP_SIZE, height: MINIMAP_SIZE };
+
   it('round-trips world → pixel → world', () => {
     const bounds = worldBoundsForRadius(7);
     const world = { x: 50, y: -30 };
-    const pixel = worldToMinimapPixel(world, bounds, MINIMAP_SIZE);
-    const back = minimapPixelToWorld(pixel, bounds, MINIMAP_SIZE);
+    const pixel = worldToMinimapPixel(world, bounds, MINIMAP_FRAME);
+    const back = minimapPixelToWorld(pixel, bounds, MINIMAP_FRAME);
     expect(back.x).toBeCloseTo(world.x, 5);
     expect(back.y).toBeCloseTo(world.y, 5);
   });
@@ -471,12 +473,12 @@ describe('minimapGeometry', () => {
     const zoomed = viewportRectOnMinimap(
       { viewBox: bounds, zoom: 2, pan: { x: 0, y: 0 } },
       bounds,
-      MINIMAP_SIZE,
+      MINIMAP_FRAME,
     );
     const wide = viewportRectOnMinimap(
       { viewBox: bounds, zoom: 1, pan: { x: 0, y: 0 } },
       bounds,
-      MINIMAP_SIZE,
+      MINIMAP_FRAME,
     );
     expect(zoomed.width).toBeLessThan(wide.width);
   });

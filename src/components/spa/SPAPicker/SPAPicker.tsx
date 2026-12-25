@@ -4,6 +4,7 @@
 
 import React, { useCallback, useMemo, useState } from 'react';
 
+import type { ISPADesignation } from '@/types/pilot/SPADesignation';
 import type { ISPADefinition, SPASource } from '@/types/spa/SPADefinition';
 
 import { SearchField, TabPanel, Tabs } from '@/components/ui';
@@ -19,7 +20,6 @@ import { SPAItem } from './SPAItem';
 import {
   SPA_ALL_SOURCES,
   SPA_CATEGORY_LABELS,
-  type SPADesignation,
   type SPAPickerMode,
   type SPAPickerProps,
 } from './types';
@@ -188,7 +188,7 @@ function SPAList({
   readonly availableXP: number | undefined;
   readonly onSelect: (
     spa: ISPADefinition,
-    designation?: SPADesignation,
+    designation?: ISPADesignation,
   ) => void;
 }): React.ReactElement {
   return (

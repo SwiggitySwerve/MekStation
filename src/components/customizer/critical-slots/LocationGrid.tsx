@@ -10,13 +10,7 @@ import React from 'react';
 import { MechLocation, LOCATION_SLOT_COUNTS } from '@/types/construction';
 
 import styles from '../CustomizerWorkbench.module.css';
-import {
-  countOccupiedEntries,
-  type CritEntry,
-  type LocationData,
-  type SlotContent,
-  slotsToCritEntries,
-} from './criticalSlotTypes';
+import { countOccupiedEntries, type LocationData } from './criticalSlotTypes';
 import { DoubleSlotRow } from './DoubleSlotRow';
 import { SlotRow } from './SlotRow';
 
@@ -24,7 +18,7 @@ interface LocationGridProps {
   /** Location */
   location: MechLocation;
   /** Location data */
-  data?: LocationData;
+  data: LocationData;
   /** Currently selected equipment ID */
   selectedEquipmentId?: string;
   /** Slots that can accept selected equipment */
@@ -69,31 +63,7 @@ export function LocationGrid({
 }: LocationGridProps): React.ReactElement {
   const slotCount = LOCATION_SLOT_COUNTS[location];
   const label = location;
-  const isSuperheavy = data?.isSuperheavy ?? false;
-
-  // Build CritEntry[] from entries (preferred) or slots (backward compat)
-  const entries: CritEntry[] = (() => {
-    if (data?.entries && data.entries.length > 0) {
-      // Pad with empty entries if needed
-      const padded = Array.from({ length: slotCount }, (_, i) => {
-        const existing = data.entries.find((e) => e.index === i);
-        return (
-          existing || {
-            index: i,
-            primary: { index: i, type: 'empty' as const },
-            isDoubleSlot: isSuperheavy,
-          }
-        );
-      });
-      return padded;
-    }
-    // Fallback: build from slots array
-    const slots: SlotContent[] = Array.from({ length: slotCount }, (_, i) => {
-      const existing = data?.slots.find((s) => s.index === i);
-      return existing || { index: i, type: 'empty' as const };
-    });
-    return slotsToCritEntries(slots, isSuperheavy);
-  })();
+  const { entries, isSuperheavy } = data;
   const used = countOccupiedEntries(entries);
 
   return (

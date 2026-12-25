@@ -357,31 +357,8 @@ interface ICalledShotModifierInput {
  * the +3 for a called shot.
  */
 export function calculateCalledShotModifier(
-  input: ICalledShotModifierInput | boolean,
-  ...legacy:
-    | []
-    | [
-        teammateCalledShot?: boolean,
-        abilities?: readonly string[],
-        applyLocalAbilityReduction?: boolean,
-      ]
+  calledShotInput: ICalledShotModifierInput,
 ): IToHitModifierDetail | null {
-  const [teammateCalledShot, abilities, applyLocalAbilityReduction] =
-    legacy as [
-      boolean | undefined,
-      readonly string[] | undefined,
-      boolean | undefined,
-    ];
-  const calledShotInput =
-    typeof input !== 'boolean'
-      ? input
-      : {
-          calledShot: input,
-          teammateCalledShot,
-          abilities,
-          applyLocalAbilityReduction,
-        };
-
   if (!calledShotInput.calledShot) {
     return null;
   }

@@ -42,15 +42,12 @@ import {
 } from './chainWhipHold';
 import { primaryTargetLimit } from './crewSeats';
 import {
-  analyzeLegacyNameOnlyWeaponEntries,
   buildEffectiveRosterForWeapon,
   buildLegacyWeaponLegalityMatchSets,
   getManifestWeaponCriticalStatus,
   hasExactDestroyedEntry,
   resolveLiveWeaponLegalityRoster,
-  type ILegacyWeaponEntriesAnalysis,
   type ILegacyWeaponLegalityMatchSets,
-  type IManifestWeaponCriticalStatus,
   type IWeaponIdentityCandidate,
   type LegacyNameOnlyMatchPolicy,
 } from './criticalWeaponIdentity';
@@ -68,14 +65,6 @@ import { nativeDamageTargetBlockedReason } from './nativeDamageTarget';
 import { sensorsDestroyedReason } from './sensorDamage';
 import { isRearMountedWeapon, raisedShieldsCovering } from './shields';
 import { getUnitLifecycle, getUnitOperability } from './unitOperability';
-
-export {
-  analyzeLegacyNameOnlyWeaponEntries,
-  getManifestWeaponCriticalStatus,
-  type ILegacyWeaponEntriesAnalysis,
-  type IManifestWeaponCriticalStatus,
-  type LegacyNameOnlyMatchPolicy,
-};
 
 type AttackerInoperableReason =
   | 'destroyed'

@@ -5,7 +5,7 @@
  * whose work was not saved stays owed on the record (owedDayCommit).
  */
 
-import type { DayReport } from '@/lib/campaign/dayAdvancement';
+import type { DayReport } from '@/lib/campaign/dayReportTypes';
 
 import { toast } from '@/components/shared/Toast';
 import {

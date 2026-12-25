@@ -27,12 +27,12 @@ import {
   installCampaignPersistenceWiring,
   uninstallCampaignPersistenceWiring,
 } from '@/stores/campaign/campaignPersistenceWiring';
+import { COOP_ADVANCE_TIMEOUT_MS } from '@/stores/campaign/coopDayAdvance';
 import { useCampaignPersistenceStore } from '@/stores/campaign/useCampaignPersistenceStore';
 import {
   resetCampaignStore,
   useCampaignStore as getCampaignStore,
 } from '@/stores/campaign/useCampaignStore';
-import { COOP_ADVANCE_TIMEOUT_MS } from '@/stores/campaign/useCampaignStore.dayActions';
 import { clientSafeStorage } from '@/stores/utils/clientSafeStorage';
 import {
   createGuestCoopSession,

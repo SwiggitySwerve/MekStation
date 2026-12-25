@@ -8,8 +8,6 @@ import {
   buildArmorByLocation,
   getExpectedTorsoArmorMax,
   createArmorLocationEntry,
-  FRONT_ARMOR_RATIO,
-  REAR_ARMOR_RATIO,
   type IArmorAllocationInput,
 } from '@/utils/validation/armorValidationUtils';
 
@@ -38,14 +36,6 @@ function createEmptyArmorAllocation(): IArmorAllocationInput {
 }
 
 describe('Armor Validation Utilities', () => {
-  describe('Constants', () => {
-    it('should have correct front/rear armor ratios', () => {
-      expect(FRONT_ARMOR_RATIO).toBe(0.75);
-      expect(REAR_ARMOR_RATIO).toBe(0.25);
-      expect(FRONT_ARMOR_RATIO + REAR_ARMOR_RATIO).toBe(1);
-    });
-  });
-
   describe('buildArmorByLocation', () => {
     const emptyAllocation = createEmptyArmorAllocation();
 

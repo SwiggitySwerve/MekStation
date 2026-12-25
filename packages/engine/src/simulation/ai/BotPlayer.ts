@@ -37,9 +37,6 @@ import {
   type IAITierAdvancedParameters,
   type IAITierCoordinationParameters,
   type IAITierResourceParameters,
-  resolveAdvancedParameters,
-  resolveCoordinationParameters,
-  resolveResourceParameters,
   resolveTierParameters,
 } from './AITierRegistry';
 import { collectWeaponModes } from './AIWeaponModeSelector';
@@ -78,12 +75,7 @@ import { withBackwardWalks } from './MoveAI.movement';
 import { heatBudgetBeforeSinks, resolveEdge, shouldRetreat } from './RetreatAI';
 import { DEFAULT_BEHAVIOR } from './types';
 
-export type {
-  IAttackEvent,
-  IMovementEvent,
-  IPhysicalAttackEvent,
-  IRetreatEvent,
-} from './AIPlayerEvents';
+export type { IAttackEvent } from './AIPlayerEvents';
 
 // Per `add-ai-coordination-tactics` (A3a): the lance context type lives in
 // `AILancePlanner` (it pairs with `ILanceTurnPlan`); re-export it here so
@@ -135,9 +127,9 @@ export class BotPlayer implements IAIPlayer {
     this.moveAI = new MoveAI(behavior);
     this.attackAI = new AttackAI();
     const tierParams = resolveTierParameters(behavior.tier);
-    this.resource = resolveResourceParameters(tierParams);
-    this.coordination = resolveCoordinationParameters(tierParams);
-    this.advanced = resolveAdvancedParameters(tierParams);
+    this.resource = tierParams.resource;
+    this.coordination = tierParams.coordination;
+    this.advanced = tierParams.advanced;
   }
 
   /**

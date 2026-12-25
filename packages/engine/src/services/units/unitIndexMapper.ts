@@ -9,8 +9,8 @@
 import type { ICustomUnitIndexEntry } from '@/types/persistence/UnitPersistence';
 import type { UnitFamily } from '@/types/unit/UnitIndex';
 
-import { getUnitEra } from '@/types/enums/Era';
 import { BLK_UNIT_TYPE_MAP } from '@/types/formats/BlkFormat';
+import { getUnitEra } from '@/types/temporal/Era';
 import { UnitType } from '@/types/unit/BattleMechInterfaces';
 import {
   getAerospaceWeightClass,

@@ -149,31 +149,31 @@ describe('Damage Pipeline - damageThisPhase Tracking', () => {
       turnEvents: [],
     };
 
-    const event1 = createDamageAppliedEvent(
-      'test',
-      1,
-      1,
-      'unit-1',
-      'center_torso',
-      10,
-      10,
-      16,
-      false,
-    );
+    const event1 = createDamageAppliedEvent({
+      gameId: 'test',
+      sequence: 1,
+      turn: 1,
+      unitId: 'unit-1',
+      location: 'center_torso',
+      damage: 10,
+      armorRemaining: 10,
+      structureRemaining: 16,
+      locationDestroyed: false,
+    });
     state = applyEvent(state, event1);
     expect(state.units['unit-1'].damageThisPhase).toBe(10);
 
-    const event2 = createDamageAppliedEvent(
-      'test',
-      2,
-      1,
-      'unit-1',
-      'left_torso',
-      12,
-      3,
-      12,
-      false,
-    );
+    const event2 = createDamageAppliedEvent({
+      gameId: 'test',
+      sequence: 2,
+      turn: 1,
+      unitId: 'unit-1',
+      location: 'left_torso',
+      damage: 12,
+      armorRemaining: 3,
+      structureRemaining: 12,
+      locationDestroyed: false,
+    });
     state = applyEvent(state, event2);
     expect(state.units['unit-1'].damageThisPhase).toBe(22);
   });

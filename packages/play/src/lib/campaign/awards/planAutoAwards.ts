@@ -21,7 +21,7 @@ import {
   type IAutoAwardConfig,
   type IAwardGrantEvent,
 } from '@/types/campaign/awards/autoAwardTypes';
-import { CampaignPilotStatus } from '@/types/campaign/CampaignInterfaces.types';
+import { CampaignPilotStatus } from '@/types/campaign/CampaignPilotStatus';
 import { isCivilianRole } from '@/types/campaign/enums/CampaignPersonnelRole';
 
 import {

@@ -8,9 +8,9 @@ import {
   resolveQuickStartUnits,
 } from '@/components/customizer/tabs/QuickStartUnits';
 import { getCanonicalUnitService } from '@/services/units/CanonicalUnitService';
-import { Era } from '@/types/enums/Era';
 import { TechBase } from '@/types/enums/TechBase';
 import { WeightClass } from '@/types/enums/WeightClass';
+import { Era } from '@/types/temporal/Era';
 import { UnitType } from '@/types/unit/BattleMechInterfaces';
 import { IUnitIndexEntry } from '@/types/unit/UnitIndex';
 

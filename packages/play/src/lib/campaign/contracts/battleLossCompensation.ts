@@ -7,6 +7,7 @@ import type { IBattleLossOffer } from '@/types/campaign/BattleLossOffer';
 import type { ICampaign } from '@/types/campaign/Campaign';
 import type { ICombatOutcome } from '@/types/combat/CombatOutcome';
 
+import { isBeyondRepair } from '@/lib/finances/beyondRepair';
 import { unitPriceMultiplier } from '@/lib/finances/equipmentPrice';
 import { recordTransaction } from '@/lib/finances/FinanceService';
 import { unitSaleValue } from '@/lib/finances/unitSaleValue';
@@ -20,7 +21,7 @@ import type { IDayEvent } from '../dayPipeline';
 
 import { localMarketRefusal } from '../markets/offerLifecycle';
 import { campaignWithoutUnit } from '../markets/unitDeparture';
-import { isBeyondRepair, recoverWreck } from '../repair/beyondRepair';
+import { recoverWreck } from '../repair/beyondRepair';
 import { buildTicketsFromUnitState } from '../repair/repairQueueBuilder';
 import { isActiveRepairTicket } from '../repair/repairTicketLifecycle';
 import { scaledShare, termsUnderOptions } from './contractPayOptions';

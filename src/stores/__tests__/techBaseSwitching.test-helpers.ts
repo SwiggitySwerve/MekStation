@@ -20,10 +20,7 @@ import {
   createAndRegisterUnit,
   duplicateUnit,
 } from '@/stores/unitStoreRegistry';
-import {
-  useTabManagerStore,
-  UNIT_TEMPLATES,
-} from '@/stores/useTabManagerStore';
+import { useTabManagerStore } from '@/stores/useTabManagerStore';
 import { ArmorTypeEnum } from '@/types/construction/ArmorType';
 import { CockpitType } from '@/types/construction/CockpitType';
 import { EngineType } from '@/types/construction/EngineType';
@@ -36,6 +33,7 @@ import {
 } from '@/types/construction/TechBaseConfiguration';
 import { TechBase } from '@/types/enums/TechBase';
 import { IComponentSelections } from '@/unit-editor/multiUnitTabs';
+import { UNIT_TEMPLATES } from '@/unit-editor/unitTemplates';
 
 import {
   setupMockLocalStorage,

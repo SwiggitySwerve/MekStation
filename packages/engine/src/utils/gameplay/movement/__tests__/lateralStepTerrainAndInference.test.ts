@@ -606,37 +606,6 @@ describe('L3-L4: eventPathDecomposition authoritative lateral disambiguation, st
       'forward',
       'turn',
     ]);
-
-    // Historical fallback (movementContext omitted): preserves biped and quad MP-based lateral classification.
-    const legacyBiped = decomposeMovementSteps({
-      from: ORIGIN,
-      to: LATERAL_RIGHT,
-      fromFacing: Facing.North,
-      toFacing: Facing.North,
-      movementType: MovementType.Walk,
-      mpUsed: 2,
-      path: [ORIGIN, LATERAL_RIGHT],
-      grid: makeGrid(),
-    });
-    expect(legacyBiped.steps.map((s) => s.kind)).toEqual(['lateral']);
-
-    const legacyQuadWoods = decomposeMovementSteps({
-      from: ORIGIN,
-      to: LATERAL_RIGHT,
-      fromFacing: Facing.North,
-      toFacing: Facing.North,
-      movementType: MovementType.Walk,
-      mpUsed: 2,
-      path: [ORIGIN, LATERAL_RIGHT],
-      grid: makeGrid({ [coordToKey(LATERAL_RIGHT)]: TerrainType.LightWoods }),
-      movementCapability: {
-        walkMP: 4,
-        runMP: 6,
-        jumpMP: 0,
-        mekLegProfile: 'quad',
-      },
-    });
-    expect(legacyQuadWoods.steps.map((s) => s.kind)).toEqual(['lateral']);
   });
 });
 

@@ -17,6 +17,7 @@ import {
   isQuadMekStandUpUnitType,
   isQuadVeeUnitType,
   normalizedKey,
+  isBattleMechLikeUnitType,
 } from '@/utils/unit/mekUnitTypeTokens';
 
 import { isHeavyDutyGyro } from '../gyroRules';
@@ -24,11 +25,7 @@ import {
   isExplicitQuadVeeVehicleMode,
   isRuntimeConversionInProgress,
 } from './runtimeConversionMode';
-import {
-  canFall,
-  isBattleMechLikeUnitType,
-  type ITerrainPsrMover,
-} from './terrainPsrTriggers';
+import { canFall, type ITerrainPsrMover } from './terrainPsrTriggers';
 
 export type RunningDamageStep = {
   readonly kind: string;

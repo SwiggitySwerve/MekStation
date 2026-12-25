@@ -145,16 +145,16 @@ export function createDemoSession(): IGameSession {
     lockState: LockState.Pending,
   };
 
-  const opening = createGameCreatedEvent(
+  const opening = createGameCreatedEvent({
     gameId,
-    {
+    config: {
       mapRadius: 5,
       turnLimit: 0,
       victoryConditions: ['destroy_all'],
       optionalRules: [],
     },
-    [playerUnit, opponentUnit],
-  ).payload as IGameCreatedPayload;
+    units: [playerUnit, opponentUnit],
+  }).payload as IGameCreatedPayload;
   const config: IGameConfig = opening.config;
   // Create game state
   const gameState: IGameState = {

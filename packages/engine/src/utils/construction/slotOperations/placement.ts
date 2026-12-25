@@ -21,7 +21,6 @@ import { isSuperHeavy } from '../constructionRules/tonnage';
 import { canShareSuperheavySlot } from '../superheavyAmmoPairs';
 import { getSlotParts } from './parts';
 import { getFixedSlotIndices } from './queries';
-export { getSlotParts } from './parts';
 
 /** TestMek.java:462-477 counts a split weapon's slots in both locations. */
 export function hasAssignedCriticalSlots(

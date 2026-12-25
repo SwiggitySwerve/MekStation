@@ -8,7 +8,7 @@ import { MechLocation } from '@/types/construction/CriticalSlotAllocation';
 import { Era } from '@/types/temporal/Era';
 import { serializeCustomUnitState } from '@/utils/serialization/CustomUnitSerializer';
 
-import { getCriticalSlotsForLocation } from '../criticalSlotEquipment';
+import { getCriticalSlotsForLocation } from '../criticalSlotGrid';
 import { parseUnit } from '../unitContractAdapter';
 import { UnitLoaderService } from '../unitLoader';
 

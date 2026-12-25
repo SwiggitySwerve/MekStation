@@ -14,9 +14,9 @@ import type {
 } from '@/types/unit/UnitIndex';
 
 import { getNodeCanonicalUnitService } from '@/services/units/NodeCanonicalUnitService';
-import { Era } from '@/types/enums/Era';
 import { TechBase } from '@/types/enums/TechBase';
 import { WeightClass } from '@/types/enums/WeightClass';
+import { Era } from '@/types/temporal/Era';
 import { UnitType } from '@/types/unit/BattleMechInterfaces';
 import { calculateUnitBV } from '@/utils/construction/bvAdapter';
 
