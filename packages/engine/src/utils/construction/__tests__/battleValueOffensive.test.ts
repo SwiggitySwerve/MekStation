@@ -16,7 +16,6 @@ import { EngineType } from '@/types/construction/EngineType';
 
 import {
   calculateAmmoBVWithExcessiveCap,
-  calculateOffensiveBV,
   calculateOffensiveBVWithHeatTracking,
   type OffensiveBVConfig,
 } from '../battleValueOffensive';
@@ -255,20 +254,5 @@ describe('calculateAmmoBVWithExcessiveCap', () => {
       [{ id: 'ammo-lrtorpedo-10', bv: 11, weaponType: 'lrtorpedo-10' }],
     );
     expect(total).toBe(11);
-  });
-});
-
-describe('calculateOffensiveBV (legacy, no heat tracking)', () => {
-  it('returns 0 for empty weapons', () => {
-    expect(calculateOffensiveBV([])).toBe(0);
-  });
-
-  it('halves rear-mounted weapon BV in legacy path', () => {
-    const result = calculateOffensiveBV([
-      { id: 'medium-laser', rear: true },
-      { id: 'medium-laser' },
-    ]);
-    // Catalog lookup: medium-laser BV = 46 → 23 + 46 = 69
-    expect(result).toBe(69);
   });
 });

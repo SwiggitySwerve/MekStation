@@ -94,7 +94,8 @@ function formatFwsMaxArmorErrors(
     : [];
 }
 
-function sumValidatedArmorPoints(
+/** The total of whole, non-negative points; missing locations count as none. */
+export function sumValidatedArmorPoints(
   points: readonly (number | undefined)[],
 ): { readonly ok: true; readonly total: number } | { readonly ok: false } {
   let total = 0;

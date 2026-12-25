@@ -174,14 +174,13 @@ it('preserves source dates and excludes extinct PPCs in all live catalog filters
     reintroductionYear: 3080,
   });
   for (const year of [2860, 3028, 3036]) {
-    expect(lookup.getByEra(year).map((item) => item.id)).not.toContain(
-      'er-ppc',
-    );
     expect(lookup.query({ year }).map((item) => item.id)).not.toContain(
       'er-ppc',
     );
   }
-  expect(lookup.getByEra(3037).map((item) => item.id)).toContain('er-ppc');
+  expect(lookup.query({ year: 3037 }).map((item) => item.id)).toContain(
+    'er-ppc',
+  );
   const store = useEquipmentStore.getState();
   store.setEquipment(lookup.getAllEquipment());
   store.setUnitContext(3028, TechBase.INNER_SPHERE, []);

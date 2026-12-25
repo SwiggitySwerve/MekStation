@@ -5,6 +5,7 @@
 
 import { departForSystem } from '@/lib/starmap/starmapTravelPreview';
 import { type IStarmapTravelPreview } from '@/lib/starmap/starmapTravelTypes';
+import { plural } from '@/utils/formatting/plural';
 
 import type { ICampaignAdvance, IComputedDay } from './campaignDayCompute';
 import type { CampaignGet } from './useCampaignStore.types';
@@ -47,7 +48,7 @@ function emitTravelActivityEntries(
     timestamp: preview.generatedAt,
     campaignDay,
     category: 'travel',
-    message: `Jumped to ${destination.name} over ${preview.elapsedDays} days.`,
+    message: `Jumped to ${destination.name} over ${plural(preview.elapsedDays, 'day')}.`,
     payload: {
       event: 'jump',
       fromSystemId: preview.fromSystem.id,

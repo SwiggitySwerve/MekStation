@@ -35,33 +35,6 @@ import { CampaignPersonnelRole } from '@/types/campaign/enums/CampaignPersonnelR
 import { useCampaignRosterStore } from '../useCampaignRosterStore';
 
 // =============================================================================
-// localStorage mock — required because clientSafeStorage delegates to
-// `window.localStorage` and we need a deterministic store across hydrate
-// cycles within one Jest test process.
-// =============================================================================
-
-const localStorageMock = (() => {
-  let store: Record<string, string> = {};
-  return {
-    getItem: (key: string) => store[key] ?? null,
-    setItem: (key: string, value: string) => {
-      store[key] = value;
-    },
-    removeItem: (key: string) => {
-      delete store[key];
-    },
-    clear: () => {
-      store = {};
-    },
-  };
-})();
-
-Object.defineProperty(window, 'localStorage', {
-  value: localStorageMock,
-  configurable: true,
-});
-
-// =============================================================================
 // Fixture helper
 // =============================================================================
 
@@ -89,7 +62,7 @@ function makeCriticalPilot(): ICampaignRosterEntry {
 
 describe('PR4 — Critical→Wounded round-trip regression', () => {
   beforeEach(() => {
-    localStorageMock.clear();
+    localStorage.clear();
     useCampaignRosterStore.setState({
       campaignId: null,
       units: [],
@@ -115,7 +88,7 @@ describe('PR4 — Critical→Wounded round-trip regression', () => {
     // 2. Verify the persist envelope hit localStorage with status=critical
     //    (sanity check — proves the round-trip *substrate* preserves the
     //    enum value verbatim).
-    const persisted = localStorageMock.getItem('campaign-roster-store');
+    const persisted = localStorage.getItem('campaign-roster-store');
     expect(persisted).not.toBeNull();
     const parsed = JSON.parse(persisted!) as {
       state: { pilots: ICampaignRosterEntry[] };
@@ -135,7 +108,7 @@ describe('PR4 — Critical→Wounded round-trip regression', () => {
       activeMissionId: null,
       missionCount: 0,
     });
-    localStorageMock.setItem('campaign-roster-store', persistedSnapshot);
+    localStorage.setItem('campaign-roster-store', persistedSnapshot);
     await useCampaignRosterStore.persist.rehydrate();
 
     // 4. Critical MUST round-trip back as Critical. Pre-PR4 this asserted
@@ -162,7 +135,7 @@ describe('legacy departure roster hydration', () => {
         status: CampaignPilotStatus.Active,
         departureReason,
       };
-      localStorageMock.setItem(
+      localStorage.setItem(
         'campaign-roster-store',
         JSON.stringify({
           version: 3,
@@ -205,7 +178,7 @@ it.each([
       status,
       departureReason: 'unknown',
     };
-    localStorageMock.setItem(
+    localStorage.setItem(
       'campaign-roster-store',
       JSON.stringify({
         version: 3,

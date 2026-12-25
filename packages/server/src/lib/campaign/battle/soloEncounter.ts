@@ -278,8 +278,6 @@ export function readSoloBattleSnapshot(
   return { source, battle: recover(record), digest: record.save.digest };
 }
 
-export { readSoloBattleSnapshot as readSoloBattleForSettlement };
-
 export function loadSoloBattle(
   access: ISoloCampaignAccess,
   matchId: string,

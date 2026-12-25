@@ -853,9 +853,6 @@ export class ServerMatchHost {
     this.liveServedBranchId = branchId;
   };
 
-  viewerDeliveryIssuedForTests = (playerId: string): number =>
-    this.deliveryCursors.issued(playerId);
-
   d6ForTests = (): number => this.capture.d6();
 
   /**
@@ -2107,12 +2104,13 @@ export class ServerMatchHost {
         }),
       unattendedSlots: this.unitControl.unattendedSlots(),
       isConnected: this.lifecycle.hasPlayer,
-      installFreshCapture: () => this.installFreshCapture(),
+      installFreshCapture: () => this.capture.installFresh(),
       peekNewEvents: () =>
         drainNewEvents(this.session.getSession().events, this.lastBroadcastSeq)
           .events,
       drainNewEvents: () => this.drainNewEvents(),
-      stampRollsOnNewEvents: (events) => this.stampRollsOnNewEvents(events),
+      stampRollsOnNewEvents: (events) =>
+        this.capture.stampRollsOnNewEvents(events),
       tryPublishOutcome: () => this.tryPublishOutcome(),
       handleLobbyIntent: (envelope) =>
         this.handleLobbyIntent(envelope, connectionKey),
@@ -2183,22 +2181,6 @@ export class ServerMatchHost {
     this.lastBroadcastSeq = drained.lastBroadcastSeq;
     return drained.events;
   }
-
-  /**
-   * Per Wave 3a: swap the active `RollCapture` for a fresh empty one so
-   * the next engine call's consumed rolls land in a clean buffer.
-   * Delegates to the capture collaborator.
-   */
-  private installFreshCapture = (): (() => void) => this.capture.installFresh();
-
-  /**
-   * Per Wave 3a: stamp the captured d6 sequence onto every fresh event
-   * before persistence + broadcast. Delegates to the capture
-   * collaborator (first-event attribution strategy documented there).
-   */
-  private stampRollsOnNewEvents = (
-    events: readonly IGameEvent[],
-  ): readonly IGameEvent[] => this.capture.stampRollsOnNewEvents(events);
 
   /**
    * Persist whatever events the session emitted at construction time

@@ -39,6 +39,7 @@ import {
   getMaxTotalArmor,
   getArmorCriticalSlots,
 } from '@/utils/construction/armorCalculations';
+import { plural } from '@/utils/formatting/plural';
 
 import { LocationArmorEditor } from '../armor/LocationArmorEditor';
 import { MechBuildContext } from '../shared/MechBuildContext';
@@ -328,7 +329,7 @@ function ArmorContent({
                   <div className={cs.layout.rowBetween}>
                     <label className={cs.text.label}>Armor Type</label>
                     <span className={cs.text.secondary}>
-                      {armorSlots} slots
+                      {plural(armorSlots, 'slot')}
                     </span>
                   </div>
                   <Select

@@ -387,6 +387,7 @@ export function resolveWeaponHit(options: {
       componentDamage: targetComponentDamage,
       criticalHitModifier,
       optionalRules,
+      gyroType: targetBefore.gyroType,
     },
   };
   const damageResult = resolveDamage(
@@ -439,6 +440,7 @@ export function resolveWeaponHit(options: {
         unitId: targetId,
         criticalHitModifier: criticalHitModifier + modifier,
         optionalRules,
+        gyroType: targetBefore.gyroType,
       },
     );
     manifestAfterCriticals = tacResult.updatedManifest;

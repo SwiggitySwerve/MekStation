@@ -13,7 +13,6 @@
  *
  * The save predates battle rule selection: it has no `houseRules`.
  */
-import { createHash } from 'node:crypto';
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 
@@ -135,7 +134,6 @@ export const OLDER_CAMPAIGN = Object.freeze({
 
 export interface IOlderCampaignInput {
   readonly path: string;
-  readonly sha256: string;
   readonly campaignId: string;
   readonly pilotIds: readonly string[];
 }
@@ -335,9 +333,6 @@ function schema1Body(body: Record<string, unknown>): Record<string, unknown> {
   return kept;
 }
 
-const digest = (bytes: Buffer) =>
-  createHash('sha256').update(bytes).digest('hex');
-
 /**
  * Write the older save once per workspace. A repeat returns the same file and
  * registers no further pilots. The file is created exclusively and never
@@ -359,7 +354,7 @@ export function writeOlderCampaignInput(
     );
     if (!pilotIds.every((id) => getPilotRepository().exists(id)))
       throw new Error('The saved older input names pilots outside this vault');
-    return { path, sha256: digest(bytes), campaignId, pilotIds };
+    return { path, campaignId, pilotIds };
   }
   // A failed write rolls back the pilots, so a retry registers no duplicates.
   return getSQLiteService()
@@ -387,7 +382,7 @@ export function writeOlderCampaignInput(
       );
       mkdirSync(folder, { recursive: true });
       writeFileSync(path, bytes, { flag: 'wx' });
-      return { path, sha256: digest(bytes), campaignId, pilotIds };
+      return { path, campaignId, pilotIds };
     })
     .immediate();
 }

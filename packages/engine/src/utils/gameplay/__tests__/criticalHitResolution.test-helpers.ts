@@ -93,7 +93,6 @@ export {
   applyCriticalHitEffect,
   checkTACTrigger,
   processTAC,
-  getActuatorToHitModifier,
 } from '../criticalHitResolution';
 export type {
   ICriticalSlotEntry,

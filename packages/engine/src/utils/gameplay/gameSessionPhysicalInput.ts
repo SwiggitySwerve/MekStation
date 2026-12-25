@@ -150,17 +150,12 @@ function buildAttackerStateFields(
 ): Partial<IPhysicalAttackInput> {
   const { attackerState, attackType, context } = options;
   return {
-    weaponsFiredFromArm: weaponsFiredFromArmForAttack(
-      attackerState,
-      attackType,
-      context,
-      {
-        limb: options.limb ?? context.limb,
-        twoHandedZweihander:
-          options.twoHandedZweihander ?? context.twoHandedZweihander,
-        usage: attackerWeaponUsage,
-      },
-    ),
+    weaponsFiredFromArm: weaponsFiredFromArmForAttack(attackType, context, {
+      limb: options.limb ?? context.limb,
+      twoHandedZweihander:
+        options.twoHandedZweihander ?? context.twoHandedZweihander,
+      usage: attackerWeaponUsage,
+    }),
     attackerDestroyedLocations: attackerState.destroyedLocations,
     attackerUnitType:
       context.attackerUnitType ??
@@ -351,7 +346,7 @@ function buildTacOpsFields(
   options: IBuildPhysicalAttackInputOptions,
   attackerWeaponUsage: IRuntimePhysicalWeaponUsage,
 ): Partial<IPhysicalAttackInput> {
-  const { attackerState, context, grid } = options;
+  const { context, grid } = options;
   return {
     optionalRules:
       context.optionalRules ?? options.session.config.optionalRules,
@@ -375,13 +370,11 @@ function buildTacOpsFields(
     rightLegWet: context.rightLegWet,
     ...frontLegsFired(attackerWeaponUsage),
     leftLegWeaponFiredThisTurn: legWeaponFiredThisTurn(
-      attackerState,
       context,
       'left',
       attackerWeaponUsage,
     ),
     rightLegWeaponFiredThisTurn: legWeaponFiredThisTurn(
-      attackerState,
       context,
       'right',
       attackerWeaponUsage,

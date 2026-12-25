@@ -15,6 +15,7 @@
 import type Database from 'better-sqlite3';
 
 import {
+  createHash,
   createPrivateKey,
   generateKeyPairSync,
   sign,
@@ -60,6 +61,9 @@ export {
   ENTRY_PROOF_COLUMNS,
   migrateMatchRecords,
 };
+
+/** How many battles `recheck` remembers: a digest and an id each, about 200 KB. */
+const REMEMBERED_CHECKS = 1000;
 
 interface IRecordRow {
   readonly header_json: string | null;
@@ -127,6 +131,8 @@ export class MatchRecordBook {
   private readonly db: Database.Database;
   /** The newest state of each match written here, to add one event to. */
   private readonly held = new Map<string, IHeldState>();
+  /** What `recheck` read of each match when it was last found intact. */
+  private readonly intact = new Map<string, string>();
   private key: { readonly signer: string; readonly secret: KeyObject } | null =
     null;
 
@@ -394,6 +400,29 @@ export class MatchRecordBook {
       }
     );
   };
+
+  /**
+   * What `check` finds wrong, or null. A record found intact is not checked
+   * again by this process while every value `check` reads is the same; their
+   * digest is compared on each call. Damage is never remembered.
+   */
+  recheck = (
+    matchId: string,
+  ): Extract<MatchRecordCheck, { kind: 'broken' }> | null =>
+    // One transaction, so the digest and the check read the same rows.
+    this.db.transaction(() => {
+      const stored = createHash('sha256')
+        .update(
+          JSON.stringify([this.recordRow(matchId), this.entries(matchId, 0)]),
+        )
+        .digest('base64');
+      if (this.intact.get(matchId) === stored) return null;
+      const result = this.check(matchId);
+      if (result.kind === 'broken') return result;
+      if (this.intact.size >= REMEMBERED_CHECKS) this.intact.clear();
+      this.intact.set(matchId, stored);
+      return null;
+    })();
 
   /** What comes before the entry `check` names; null when nothing is wrong. */
   intactPart = (matchId: string): IIntactMatchPart | null => {

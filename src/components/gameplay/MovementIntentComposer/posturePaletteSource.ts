@@ -111,7 +111,7 @@ function commandAvailability(
 
 /**
  * Build the posture palette entries for the unit's current state. An entry is
- * `offered: false` (skipped) when its command is unavailable for a *state*
+ * skipped when its command is unavailable for a *state*
  * reason (not a transient budget reason). Offered entries are `disabled` when
  * Live Intersection finds their `mpCost` exceeds every remaining budget
  * (`bestRemainingMp`), OR when the command is unavailable for a reason that is
@@ -159,7 +159,6 @@ export function buildPosturePaletteEntries({
       label: shortcut.label,
       hotkey: shortcut.key,
       mpCost,
-      offered: true,
       disabled,
       disabledReason,
     });

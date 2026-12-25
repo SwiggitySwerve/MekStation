@@ -135,13 +135,14 @@ it('lists abilities and totals without histories, which a single pilot keeps', (
     add(ann, 'newest', '3025-03-01');
     add(ann, 'tie 2', '3025-02-01');
   }
-  repository.recordMission(ann, {
-    gameId: 'game',
-    missionName: 'latest',
-    outcome: 'victory',
-    xpEarned: 7,
-    kills: 1,
-  });
+  addMission(ann, 'latest', '3024-01-01');
+  getSQLiteService()
+    .getDatabase()
+    .prepare(
+      `UPDATE pilots SET missions_completed = 1, victories = 1, xp = 7,
+         total_xp_earned = 7 WHERE id = ?`,
+    )
+    .run(ann);
 
   const list = repository.list();
   expect(

@@ -17,13 +17,6 @@ export {
 // Weapon sizes
 export { CLUSTER_WEAPON_SIZES, getClusterSizeForWeapon } from './weaponSizes';
 
-// Resolution
-export {
-  rollClusterHits,
-  determineClusterHitLocations,
-  resolveClusterAttack,
-} from './resolution';
-
 // Total launcher damage to landed-projectile damage
 export {
   damageForProjectiles,
@@ -45,5 +38,4 @@ export {
   isStreakLauncher,
   isStreakWeapon,
   missSpendsAmmoAndHeat,
-  resolveStreakAttack,
 } from './streak';

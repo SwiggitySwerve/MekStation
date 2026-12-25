@@ -25,7 +25,6 @@ import {
   calculateBattleArmorBV,
   getBAArmorBVMultiplier,
   getBAManipulatorMeleeBV,
-  getBAMoveClassMultiplier,
 } from '../battleArmorBV';
 import { buildBattleArmorBVInputFromUnit } from '../battleArmorBVAdapter';
 import { deriveBattleArmorSuitMassFromBlkSource } from '../suitMass';
@@ -41,16 +40,6 @@ describe('getBAArmorBVMultiplier', () => {
     expect(getBAArmorBVMultiplier(BAArmorType.REACTIVE)).toBe(1.4);
     expect(getBAArmorBVMultiplier(BAArmorType.REFLECTIVE)).toBe(1.4);
     expect(getBAArmorBVMultiplier(BAArmorType.FIRE_RESISTANT)).toBe(1.4);
-  });
-});
-
-describe('getBAMoveClassMultiplier', () => {
-  it('maps BA weight classes to move BV multipliers', () => {
-    expect(getBAMoveClassMultiplier(BAWeightClass.PA_L)).toBe(0.5);
-    expect(getBAMoveClassMultiplier(BAWeightClass.LIGHT)).toBe(0.5);
-    expect(getBAMoveClassMultiplier(BAWeightClass.MEDIUM)).toBe(0.75);
-    expect(getBAMoveClassMultiplier(BAWeightClass.HEAVY)).toBe(1.0);
-    expect(getBAMoveClassMultiplier(BAWeightClass.ASSAULT)).toBe(1.5);
   });
 });
 

@@ -3,7 +3,7 @@
  * Pure functions that check game state invariants.
  */
 
-import { type IGameState, GamePhase } from '@/types/gameplay';
+import { type IGameState } from '@/types/gameplay';
 
 import type { IViolation } from './types';
 
@@ -99,44 +99,6 @@ export function checkArmorBounds(state: IGameState): readonly IViolation[] {
         });
       }
     }
-  }
-
-  return violations;
-}
-
-export function checkPhaseTransitions(
-  currentState: IGameState,
-  previousState: IGameState | undefined,
-): readonly IViolation[] {
-  if (!previousState) return [];
-
-  const violations: IViolation[] = [];
-  const fromPhase = previousState.phase;
-  const toPhase = currentState.phase;
-
-  if (fromPhase === toPhase) return [];
-
-  const validTransitions: Record<GamePhase, GamePhase[]> = {
-    [GamePhase.Initiative]: [GamePhase.Movement],
-    [GamePhase.Movement]: [GamePhase.WeaponAttack],
-    [GamePhase.WeaponAttack]: [GamePhase.PhysicalAttack, GamePhase.Heat],
-    [GamePhase.PhysicalAttack]: [GamePhase.Heat],
-    [GamePhase.Heat]: [GamePhase.End],
-    [GamePhase.End]: [GamePhase.Initiative],
-  };
-
-  const allowedNextPhases = validTransitions[fromPhase] || [];
-  if (!allowedNextPhases.includes(toPhase)) {
-    violations.push({
-      invariant: 'phase_transitions',
-      severity: 'critical',
-      message: `Invalid phase transition from ${fromPhase} to ${toPhase}`,
-      context: {
-        fromPhase,
-        toPhase,
-        allowedNextPhases,
-      },
-    });
   }
 
   return violations;

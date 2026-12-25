@@ -5,7 +5,6 @@
  * Uses JSON-based equipment loading as primary source with hardcoded
  * TypeScript constants as fallback during transition.
  */
-import type { TechBase } from '@/types/enums/TechBase';
 import type { UnitType } from '@/types/unit/BattleMechInterfaces';
 
 import {
@@ -46,12 +45,8 @@ export interface IEquipmentLookupService {
   initialize(): Promise<void>;
   isInitialized(): boolean;
 
-  // Single-criterion lookups
+  // Single-item lookup
   getById(id: string): IEquipmentItem | undefined;
-  getByCategory(category: EquipmentCategory): IEquipmentItem[];
-  getByTechBase(techBase: TechBase): IEquipmentItem[];
-  getByEra(year: number): IEquipmentItem[];
-  search(query: string): IEquipmentItem[];
 
   // Combined filter query
   query(criteria: IEquipmentQueryCriteria): IEquipmentItem[];
@@ -59,7 +54,7 @@ export interface IEquipmentLookupService {
   // Bulk accessors
   getAllWeapons(): IWeapon[];
   getAllAmmunition(): IAmmunition[];
-  /** Existing BattleMech browser inventory; lookup/search retain additional misc items. */
+  /** Existing BattleMech browser inventory; lookup and query retain additional misc items. */
   getAllEquipment(): IEquipmentItem[];
   /** Family picker inventory; unknown applicability retains legacy browser membership. */
   getBrowserEquipment(unitType: UnitType): IEquipmentItem[];
@@ -366,37 +361,6 @@ export class EquipmentLookupService implements IEquipmentLookupService {
     this.withId(id).find(
       (e) => (e.category === EquipmentCategory.AMMUNITION) === isAmmo,
     ) ?? this.getById(id);
-
-  /**
-   * Get all equipment in a given category
-   */
-  getByCategory = (category: EquipmentCategory): IEquipmentItem[] => {
-    return this.getEquipment().filter((e) => e.category === category);
-  };
-
-  /**
-   * Get equipment compatible with a tech base
-   */
-  getByTechBase = (techBase: TechBase): IEquipmentItem[] => {
-    return this.getEquipment().filter((e) => isOfTechBase(e, techBase));
-  };
-
-  /**
-   * Get equipment available in a given year
-   */
-  getByEra = (year: number): IEquipmentItem[] => {
-    return this.getEquipment().filter((e) => isAvailableInYear(e, year));
-  };
-
-  /**
-   * Search equipment by name substring (case-insensitive)
-   */
-  search = (queryStr: string): IEquipmentItem[] => {
-    const lowerQuery = queryStr.toLowerCase();
-    return this.getEquipment().filter((e) =>
-      e.name.toLowerCase().includes(lowerQuery),
-    );
-  };
 
   /**
    * Query equipment with multiple filter criteria

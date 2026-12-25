@@ -125,7 +125,6 @@ export function pilotingTargetFor(
     componentDamage: unit.componentDamage ?? buildDefaultComponentDamageState(),
     pilotWounds: unit.pilotWounds,
     ...buildPsrUnitModifierInputs(unit),
-    gyroType: unit.gyroType,
     optionalRules,
     pilotingSkill: piloting,
   }).reduce((target, modifier) => target + modifier.value, piloting);

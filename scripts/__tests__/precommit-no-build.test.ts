@@ -128,7 +128,9 @@ describe('pre-commit hook (OD-precommit-drop-full-build)', () => {
       /^ts_staged=\$\(node scripts\/lib\/staged-typescript\.mjs\) \|\| exit \$\?$/,
     );
     const gate = at(/^case "\$ts_staged" in$/);
-    const typecheck = at(/^yes\) npm run typecheck \|\| exit \$\? ;;$/);
+    const typecheck = at(
+      /^yes\) npm run typecheck -- --reuse-pass \|\| exit \$\? ;;$/,
+    );
     expect(
       [partial, lintStaged, parents, detect, gate, typecheck].every(
         (i) => i >= 0,

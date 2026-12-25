@@ -268,9 +268,7 @@ By family:
 `Math.ceil(walk * 1.5)`, and `AeroBVCalculator.java:184-186` reads
 `getRunMP(BV_CALCULATION)` for the offensive speed factor.
 
-Not covered: `BlkParserService.extractAerospace` (a parse result with no
-production consumer) reports `2 x safeThrust`. Gameplay `runtimeCapability`
-already rounds LAM fighter-mode run upward. Other aerospace BV terms that differ
+Gameplay `runtimeCapability` already rounds LAM fighter-mode run upward. Other aerospace BV terms that differ
 from `AeroBVCalculator` are not changed by this rule.
 
 ## Battle value
@@ -482,8 +480,7 @@ contract inputs both carry BAR to this owner.
 Source ammo classification survives catalog aliases. Ammo is excluded from the
 forward/rear weapon pool, accumulated by native ammo type/rack and capped by
 matching weapon BV before speed (`BVCalculator.java:1045-1091,1190-1247`). The
-existing exact-key ammo API remains the non-FWS compatibility path. The shared
-support fire-control owner in `vehicleBVOffensive.ts` supplies basic/advanced/no
+shared support fire-control owner in `vehicleBVOffensive.ts` supplies basic/advanced/no
 FCS factors to both weapons and capped ammo (`BVCalculator.java:966-976`).
 
 Unresolved prototype weapons remain unresolved. Catalog values and

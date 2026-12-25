@@ -68,15 +68,13 @@ import { mapInfantryDefinition } from '@/utils/construction/infantry/libraryMapp
 import { computeVehicleBVFromState } from '@/utils/construction/vehicle/vehicleBVAdapter';
 import { buildArmorByLocation } from '@/utils/validation/armorValidationUtils';
 
-export const families = [
-  'battlemechs',
-  'vehicles',
-  'aerospace',
-  'battlearmor',
-  'infantry',
-  'protomechs',
-] as const;
-export type Family = (typeof families)[number];
+export type Family =
+  | 'battlemechs'
+  | 'vehicles'
+  | 'aerospace'
+  | 'battlearmor'
+  | 'infantry'
+  | 'protomechs';
 export interface Difference {
   field: string;
   actual: unknown;

@@ -7,7 +7,6 @@
 
 import { StoreApi } from 'zustand';
 
-import { pickUnitTechBaseIdentity } from '@/types/construction/TechBaseConfiguration';
 import {
   InfantryStore,
   InfantryState,
@@ -15,7 +14,6 @@ import {
   CreateInfantryOptions,
 } from '@/unit-editor/infantryState';
 import { logger } from '@/utils/logger';
-import { smallUnitQuirks } from '@/utils/serialization/smallUnitQuirks';
 
 import {
   createInfantryStore,
@@ -66,55 +64,6 @@ export function unregisterInfantryStore(infantryId: string): boolean {
 
 export function clearAllInfantryStores(clearStorage = false): void {
   infantryRegistry.clearAll(clearStorage);
-}
-
-export function duplicateInfantry(
-  sourceInfantryId: string,
-  newName?: string,
-): StoreApi<InfantryStore> | null {
-  const sourceStore = infantryRegistry.get(sourceInfantryId);
-  if (!sourceStore) {
-    return null;
-  }
-
-  const sourceState = sourceStore.getState();
-  const newState = createDefaultInfantryState({
-    name: newName ?? `${sourceState.name} (Copy)`,
-    techBase: sourceState.techBase,
-    motionType: sourceState.motionType,
-    infantryMotive: sourceState.infantryMotive,
-    platoonComposition: sourceState.platoonComposition,
-    squadSize: sourceState.squadSize,
-    numberOfSquads: sourceState.numberOfSquads,
-  });
-
-  const mergedState: InfantryState = {
-    ...newState,
-    ...pickUnitTechBaseIdentity(sourceState),
-    ...smallUnitQuirks(sourceState),
-    primaryWeapon: sourceState.primaryWeapon,
-    primaryWeaponId: sourceState.primaryWeaponId,
-    secondaryWeapon: sourceState.secondaryWeapon,
-    secondaryWeaponId: sourceState.secondaryWeaponId,
-    secondaryWeaponCount: sourceState.secondaryWeaponCount,
-    armorKit: sourceState.armorKit,
-    damageDivisor: sourceState.damageDivisor,
-    specialization: sourceState.specialization,
-    hasAntiMechTraining: sourceState.hasAntiMechTraining,
-    isAugmented: sourceState.isAugmented,
-    augmentationType: sourceState.augmentationType,
-    fieldGuns: sourceState.fieldGuns,
-    groundMP: sourceState.groundMP,
-    jumpMP: sourceState.jumpMP,
-    ...(sourceState.umuMP !== undefined ? { umuMP: sourceState.umuMP } : {}),
-    ...(sourceState.beastMount !== undefined
-      ? { beastMount: sourceState.beastMount }
-      : {}),
-  };
-
-  const store = createInfantryStore(mergedState);
-  infantryRegistry.register(store);
-  return store;
 }
 
 export function createInfantryFromFullState(

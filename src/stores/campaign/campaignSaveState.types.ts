@@ -183,7 +183,6 @@ export type CampaignSaveEvent =
       localBaseVersion: number;
     }
   | { type: 'edited'; liveCampaignId: string | null }
-  | { type: 'error-cleared' }
   | { type: 'launch-conflict-reported'; conflict: ICampaignLaunchConflict }
   | { type: 'launch-conflict-cleared' }
   | { type: 'created-campaign-initialized'; campaignId: string }

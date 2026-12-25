@@ -21,8 +21,6 @@ import type Database from 'better-sqlite3';
 import type { IAuthorizedViewer } from '@/lib/multiplayer/server/authorization/AuthorizedViewer';
 
 import {
-  DELIVERY_EPOCH_MESSAGES,
-  DeliveryEpochError,
   type DeliveryCursorValidation,
   type DeliveryEpochClock,
   type IDeliveryCursor,
@@ -32,6 +30,7 @@ import {
   type IDeliveryMapping,
   type IDeliverySequenceAssignment,
 } from '@/lib/multiplayer/server/delivery/IDeliveryEpochStore';
+import { isSqliteUniqueConstraintError } from '@/services/persistence/sqliteConstraintErrors';
 
 import {
   assertAuthorizedViewer,
@@ -42,11 +41,11 @@ import {
   epochRowMatchesTuple,
   generateOpaqueEpochId,
   hydrateMappingRow,
+  invalidRequest,
   isIdentityUniqueViolation,
   isNonempty,
   isOpaqueEpochId,
   isSequenceUniqueViolation,
-  isUniqueViolation,
   staleEpochResult,
   MAX_EPOCH_ID_ATTEMPTS,
   MAX_SEQUENCE_ALLOC_ATTEMPTS,
@@ -144,12 +143,7 @@ export class SQLiteDeliveryEpochStore implements IDeliveryEpochStore {
     deliveryEpochId: string,
     projectedEventIdentities: readonly string[],
   ): readonly IDeliverySequenceAssignment[] {
-    if (!isNonempty(deliveryEpochId)) {
-      throw new DeliveryEpochError(
-        'invalid-request',
-        DELIVERY_EPOCH_MESSAGES.invalidRequest,
-      );
-    }
+    assertNonemptyIdentity(deliveryEpochId);
     const createdAt = this.requireTimestamp();
     const run = this.db.transaction(
       (): readonly IDeliverySequenceAssignment[] => {
@@ -174,23 +168,12 @@ export class SQLiteDeliveryEpochStore implements IDeliveryEpochStore {
     afterSequence: number,
     limit: number,
   ): readonly IDeliveryMapping[] {
-    if (!isNonempty(deliveryEpochId)) {
-      throw new DeliveryEpochError(
-        'invalid-request',
-        DELIVERY_EPOCH_MESSAGES.invalidRequest,
-      );
-    }
+    assertNonemptyIdentity(deliveryEpochId);
     if (!Number.isSafeInteger(afterSequence) || afterSequence < 0) {
-      throw new DeliveryEpochError(
-        'invalid-request',
-        DELIVERY_EPOCH_MESSAGES.invalidRequest,
-      );
+      throw invalidRequest();
     }
     if (!Number.isSafeInteger(limit) || limit < 1) {
-      throw new DeliveryEpochError(
-        'invalid-request',
-        DELIVERY_EPOCH_MESSAGES.invalidRequest,
-      );
+      throw invalidRequest();
     }
     const rows = this.db
       .prepare(
@@ -322,24 +305,18 @@ export class SQLiteDeliveryEpochStore implements IDeliveryEpochStore {
             createdAt,
           );
       } catch (error) {
-        if (!isUniqueViolation(error)) throw error;
+        if (!isSqliteUniqueConstraintError(error)) throw error;
         const raced = this.loadEpochByTuple(tuple);
         if (raced !== null) return this.toBaseline(raced);
         continue;
       }
       const created = this.loadEpochById(deliveryEpochId);
       if (created === null) {
-        throw new DeliveryEpochError(
-          'invalid-request',
-          DELIVERY_EPOCH_MESSAGES.invalidRequest,
-        );
+        throw invalidRequest();
       }
       return this.toBaseline(created);
     }
-    throw new DeliveryEpochError(
-      'invalid-request',
-      DELIVERY_EPOCH_MESSAGES.invalidRequest,
-    );
+    throw invalidRequest();
   }
 
   /**
@@ -387,10 +364,7 @@ export class SQLiteDeliveryEpochStore implements IDeliveryEpochStore {
         reused: false,
       });
     }
-    throw new DeliveryEpochError(
-      'invalid-request',
-      DELIVERY_EPOCH_MESSAGES.invalidRequest,
-    );
+    throw invalidRequest();
   }
 
   /** Next gapless sequence for the epoch: 1 when no rows exist. */
@@ -422,10 +396,7 @@ export class SQLiteDeliveryEpochStore implements IDeliveryEpochStore {
   /** Refuses assignment against an id that was never resolved. */
   private requireEpoch(deliveryEpochId: string): void {
     if (this.loadEpochById(deliveryEpochId) === null) {
-      throw new DeliveryEpochError(
-        'invalid-request',
-        DELIVERY_EPOCH_MESSAGES.invalidRequest,
-      );
+      throw invalidRequest();
     }
   }
 
@@ -441,10 +412,7 @@ export class SQLiteDeliveryEpochStore implements IDeliveryEpochStore {
   private requireTimestamp(): string {
     const createdAt = this.clock();
     if (!isNonempty(createdAt)) {
-      throw new DeliveryEpochError(
-        'invalid-request',
-        DELIVERY_EPOCH_MESSAGES.invalidRequest,
-      );
+      throw invalidRequest();
     }
     return createdAt;
   }

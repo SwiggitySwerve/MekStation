@@ -14,10 +14,10 @@ import type { ICombatLog } from '@/types/gameplay/GameSessionStateTypes';
 import { GamePhase, MovementType } from '@/types/gameplay';
 import { PSRTrigger } from '@/types/gameplay/PSRTriggerCodes';
 import { entryAt } from '@/utils/indexed';
+import { isBattleMechLikeUnitType } from '@/utils/unit/mekUnitTypeTokens';
 
 import { createPSRTriggeredEvent } from './gameEvents';
 import { appendEvent } from './gameSessionEvents';
-import { isBattleMechLikeUnitType } from './minefields/mineEntry';
 
 /**
  * The roll's modifier by weight class: +2 up to 35 tons, +1 up to 55, 0 up to

@@ -2,7 +2,6 @@ import React, { useState } from 'react';
 
 import type { LocationArmorData } from '@/types/construction/LocationArmorData';
 
-import { ArmorDiagramVariant } from '@/stores/useCustomizerSettingsStore';
 import { MechLocation } from '@/types/construction';
 import {
   LAMMode,
@@ -10,30 +9,16 @@ import {
   configurationRegistry,
 } from '@/types/construction/MechConfigurationSystem';
 
-import type { VariantArmorDiagramProps } from '../shared/ArmorVariantRenderHelpers';
-
-import { ArmorDiagramSvgFrame } from '../shared/ArmorDiagramSvgFrame';
 import {
   BIPED_ARMOR_LOCATIONS,
   FIGHTER_ARMOR_LOCATIONS,
-  findArmorData,
-  getArmorValues,
+  type VariantArmorDiagramProps,
 } from '../shared/ArmorVariantRenderHelpers';
 import {
   REALISTIC_SILHOUETTE,
   FIGHTER_SILHOUETTE,
-  LOCATION_LABELS,
-  FIGHTER_LOCATION_LABELS,
-  hasTorsoRear,
 } from '../shared/MechSilhouette';
-import * as VariantChrome from '../shared/VariantDiagramChrome';
-import { VariantDiagramSvgPrelude } from '../shared/VariantDiagramSvgPrelude';
-import { VariantLocation } from '../shared/VariantLocationRenderer';
-import { getVariantStyle, VariantLegend } from '../shared/VariantStyles';
-
-export interface LAMArmorDiagramProps extends VariantArmorDiagramProps {
-  variant?: ArmorDiagramVariant;
-}
+import { SilhouetteArmorDiagram } from '../shared/SilhouetteArmorDiagram';
 
 const LAM_MODES: readonly LAMMode[] = [
   LAMMode.MECH,
@@ -89,28 +74,6 @@ function calculateFighterArmor(
   return Array.from(fighterArmor.values());
 }
 
-function getLamDisplayState(
-  currentMode: LAMMode,
-  armorData: LocationArmorData[],
-  hoveredLocation: MechLocation | null,
-) {
-  const isFighterMode = currentMode === LAMMode.FIGHTER;
-  const silhouette = isFighterMode ? FIGHTER_SILHOUETTE : REALISTIC_SILHOUETTE;
-
-  return {
-    isFighterMode,
-    displayLocations: isFighterMode
-      ? FIGHTER_ARMOR_LOCATIONS
-      : BIPED_ARMOR_LOCATIONS,
-    displayArmorData: isFighterMode
-      ? calculateFighterArmor(armorData)
-      : armorData,
-    silhouette,
-    labels: isFighterMode ? FIGHTER_LOCATION_LABELS : LOCATION_LABELS,
-    hoveredPos: hoveredLocation ? silhouette.locations[hoveredLocation] : null,
-  };
-}
-
 interface LamModeSelectorProps {
   currentMode: LAMMode;
   onModeChange: (mode: LAMMode) => void;
@@ -141,159 +104,53 @@ function LamModeSelector({
   );
 }
 
-interface LamLocationLayerProps {
-  displayLocations: readonly MechLocation[];
-  displayArmorData: readonly LocationArmorData[];
-  labels: Partial<Record<MechLocation, string>>;
-  silhouette: typeof REALISTIC_SILHOUETTE;
-  isFighterMode: boolean;
-  selectedLocation: MechLocation | null;
-  hoveredLocation: MechLocation | null;
-  variant: ArmorDiagramVariant;
-  onLocationClick: (location: MechLocation) => void;
-  onHover: (location: MechLocation | null) => void;
-}
+const MECH_LOCATION_KEY = [
+  'HD = Head',
+  'CT = Center Torso',
+  'LT/RT = Left/Right Torso',
+  'LA/RA = Left/Right Arm',
+  'LL/RL = Left/Right Leg',
+];
 
-function LamLocationLayer({
-  displayLocations,
-  displayArmorData,
-  labels,
-  silhouette,
-  isFighterMode,
-  selectedLocation,
-  hoveredLocation,
-  variant,
-  onLocationClick,
-  onHover,
-}: LamLocationLayerProps): React.ReactElement {
-  return (
-    <>
-      {displayLocations.map((loc) => {
-        const pos = silhouette.locations[loc];
-        if (!pos) return null;
-
-        return (
-          <VariantLocation
-            key={loc}
-            location={loc}
-            label={labels[loc] ?? loc}
-            pos={pos}
-            data={getArmorValues(findArmorData(displayArmorData, loc))}
-            showRear={!isFighterMode && hasTorsoRear(loc)}
-            isSelected={selectedLocation === loc}
-            isHovered={hoveredLocation === loc}
-            variant={variant}
-            onClick={() => !isFighterMode && onLocationClick(loc)}
-            onHover={(hovered) => onHover(hovered ? loc : null)}
-          />
-        );
-      })}
-    </>
-  );
-}
-
-function LamModeKey({
-  isFighterMode,
-}: {
-  isFighterMode: boolean;
-}): React.ReactElement {
-  const rows = isFighterMode
-    ? [
-        'NOS = Nose',
-        'FUS = Fuselage',
-        'LW = Left Wing',
-        'RW = Right Wing',
-        'AFT = Aft',
-      ]
-    : [
-        'HD = Head',
-        'CT = Center Torso',
-        'LT/RT = Left/Right Torso',
-        'LA/RA = Left/Right Arm',
-        'LL/RL = Left/Right Leg',
-      ];
-
-  return (
-    <div className="text-text-theme-secondary grid grid-cols-2 gap-x-4 gap-y-1 text-xs">
-      {rows.map((row) => (
-        <div key={row}>{row}</div>
-      ))}
-    </div>
-  );
-}
+const FIGHTER_LOCATION_KEY = [
+  'NOS = Nose',
+  'FUS = Fuselage',
+  'LW = Left Wing',
+  'RW = Right Wing',
+  'AFT = Aft',
+];
 
 export function LAMArmorDiagram(
-  props: LAMArmorDiagramProps,
+  props: VariantArmorDiagramProps,
 ): React.ReactElement {
-  const { armorData, selectedLocation, unallocatedPoints } = props;
-  const { onLocationClick, className = '', variant = 'clean-tech' } = props;
-  const [hoveredLocation, setHoveredLocation] = useState<MechLocation | null>(
-    null,
-  );
   const [currentMode, setCurrentMode] = useState<LAMMode>(LAMMode.MECH);
-  const style = getVariantStyle(variant);
-  const {
-    isFighterMode,
-    displayLocations,
-    displayArmorData,
-    silhouette,
-    labels,
-    hoveredPos,
-  } = getLamDisplayState(currentMode, armorData, hoveredLocation);
+  const view =
+    currentMode === LAMMode.FIGHTER
+      ? {
+          armorData: calculateFighterArmor(props.armorData),
+          silhouette: FIGHTER_SILHOUETTE,
+          locations: FIGHTER_ARMOR_LOCATIONS,
+          locationKey: FIGHTER_LOCATION_KEY,
+          readOnlyText: 'Switch to Mech mode to edit armor values',
+        }
+      : {
+          silhouette: REALISTIC_SILHOUETTE,
+          locations: BIPED_ARMOR_LOCATIONS,
+          locationKey: MECH_LOCATION_KEY,
+        };
 
   return (
-    <VariantChrome.VariantDiagramContainer
-      style={style}
-      title="LAM Armor Allocation"
-      className={className}
-    >
+    <SilhouetteArmorDiagram {...props} {...view} title="LAM Armor Allocation">
       <LamModeSelector
         currentMode={currentMode}
         onModeChange={setCurrentMode}
       />
 
-      {isFighterMode && (
+      {currentMode === LAMMode.FIGHTER && (
         <div className="text-text-theme-secondary mb-3 text-center text-xs">
           Fighter mode armor is calculated from Mech mode allocation
         </div>
       )}
-
-      <ArmorDiagramSvgFrame
-        viewBox={silhouette.viewBox}
-        className="mx-auto w-full max-w-[300px]"
-      >
-        <VariantDiagramSvgPrelude variant={variant} />
-
-        <LamLocationLayer
-          displayLocations={displayLocations}
-          displayArmorData={displayArmorData}
-          labels={labels}
-          silhouette={silhouette}
-          isFighterMode={isFighterMode}
-          selectedLocation={selectedLocation}
-          hoveredLocation={hoveredLocation}
-          variant={variant}
-          onLocationClick={onLocationClick}
-          onHover={setHoveredLocation}
-        />
-
-        <VariantChrome.VariantTargetingReticle
-          position={hoveredPos}
-          visible={style.showTargetingReticle}
-        />
-      </ArmorDiagramSvgFrame>
-
-      <VariantLegend variant={variant} unallocatedPoints={unallocatedPoints} />
-
-      <div className="border-border-theme-subtle mt-3 border-t pt-3">
-        <LamModeKey isFighterMode={isFighterMode} />
-      </div>
-
-      <p className={style.instructionsClass}>
-        {isFighterMode
-          ? 'Switch to Mech mode to edit armor values'
-          : style.instructionsText}
-      </p>
-    </VariantChrome.VariantDiagramContainer>
+    </SilhouetteArmorDiagram>
   );
 }

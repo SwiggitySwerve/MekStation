@@ -17,8 +17,6 @@ export interface TerrainArtStack {
 }
 
 export interface TerrainSymbolState {
-  readonly baseId: string | null;
-  readonly secondaryId: string | null;
   readonly useBaseFallback: boolean;
   readonly useSecondaryFallback: boolean;
 }
@@ -148,8 +146,6 @@ export function terrainSymbolStateFor(
   if (secondaryMissing && secondaryId) warnMissingKey(secondaryId);
 
   return {
-    baseId,
-    secondaryId,
     useBaseFallback: baseMissing || (!stack.base && !!firstFeature),
     useSecondaryFallback: secondaryMissing,
   };

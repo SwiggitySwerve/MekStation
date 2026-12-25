@@ -1,10 +1,6 @@
 import type { ICampaign } from '@/types/campaign/Campaign';
-import type { IPartsInventory } from '@/types/campaign/PartsInventory';
 import type { IRepairTicket } from '@/types/campaign/RepairTicket';
-import type {
-  IUnitCombatState,
-  IUnitMaxState,
-} from '@/types/campaign/UnitCombatState';
+import type { IUnitCombatState } from '@/types/campaign/UnitCombatState';
 
 import { hasRequiredParts } from '@/lib/campaign/partsInventory';
 
@@ -36,28 +32,21 @@ function hoursLeft(hours: number, work: number, ticketCount: number): number {
     : remaining;
 }
 
-type ICampaignWithRepairProgress = ICampaign & {
-  readonly partsInventory?: IPartsInventory;
-  readonly repairQueue?: readonly IRepairTicket[];
-  readonly unitMaxStates?: Readonly<Record<string, IUnitMaxState>>;
-};
-
 export const repairProgressProcessor: IDayProcessor = {
   id: 'repair-progress',
   phase: DayPhase.UNITS,
   displayName: 'Repair Progress',
 
   process(campaign: ICampaign, date: Date): IDayProcessorResult {
-    const extended = campaign as ICampaignWithRepairProgress;
-    const originalQueue = extended.repairQueue ?? [];
-    const queue = pruneTerminalRepairTickets(extended);
+    const originalQueue = campaign.repairQueue ?? [];
+    const queue = pruneTerminalRepairTickets(campaign);
     if (originalQueue.length === 0) {
       return { events: [], campaign };
     }
 
     let remainingHours: number =
       DEFAULT_DAILY_REPAIR_HOURS - maintenanceShiftHours(campaign, date);
-    let inventory = extended.partsInventory ?? [];
+    let inventory = campaign.partsInventory ?? [];
     const compatibleAmmo = campaign.options?.compatibleAmmunition ?? false;
     const unitCombatStates: Record<string, IUnitCombatState> = {
       ...campaign.unitCombatStates,
@@ -114,7 +103,7 @@ export const repairProgressProcessor: IDayProcessor = {
         ticket,
         inventory,
         unitCombatStates[ticket.unitId],
-        extended.unitMaxStates?.[ticket.unitId],
+        campaign.unitMaxStates?.[ticket.unitId],
         date.toISOString(),
         compatibleAmmo,
       );

@@ -3,7 +3,7 @@ import { join } from 'node:path';
 
 import { getEquipmentLookupService } from '@/services/equipment/EquipmentLookupService';
 import { getEquipmentRegistry } from '@/services/equipment/EquipmentRegistry';
-import { mapEquipment } from '@/services/units/unitLoaderService/equipmentMapping';
+import { mapEquipmentWithDiagnostics } from '@/services/units/unitLoaderService/equipmentMapping';
 import { MechLocation } from '@/types/construction/CriticalSlotAllocation';
 import { TechBaseMode } from '@/types/construction/TechBaseConfiguration';
 import { TechBase } from '@/types/enums/TechBase';
@@ -48,12 +48,12 @@ describe('canonical equipment critical-slot restoration', () => {
         'utf8',
       ),
     ) as IAtlasFixture;
-    const mapped = mapEquipment(
+    const mapped = mapEquipmentWithDiagnostics(
       atlas.equipment,
       TechBase.INNER_SPHERE,
       TechBaseMode.INNER_SPHERE,
       atlas.criticalSlots,
-    );
+    ).equipment;
     const find = (id: string, location: MechLocation) =>
       mapped.filter(
         (item) => item.equipmentId === id && item.location === location,
@@ -122,7 +122,7 @@ describe('canonical equipment critical-slot restoration', () => {
     expect(weapons.map((item) => item.heat)).toEqual([3, 3, 6, 4, 7, 3, 3]);
   });
   it('keeps explicit custom placements authoritative without duplicate recovery', () => {
-    const mapped = mapEquipment(
+    const mapped = mapEquipmentWithDiagnostics(
       [
         {
           id: 'medium-laser',
@@ -149,7 +149,7 @@ describe('canonical equipment critical-slot restoration', () => {
         ),
         HEAD: [null, null, null, 'Heat Sink', null, null],
       },
-    );
+    ).equipment;
 
     expect(mapped).toHaveLength(3);
     expect(mapped[0]).toMatchObject({ slots: [10], isRearMounted: false });
@@ -168,7 +168,7 @@ describe('canonical equipment critical-slot restoration', () => {
   });
 
   it('restores placements from Quad and Tripod location keys without inventing slot equipment', () => {
-    const mapped = mapEquipment(
+    const mapped = mapEquipmentWithDiagnostics(
       [
         { id: 'medium-laser', location: 'CENTER_LEG' },
         { id: 'small-laser', location: 'FRONT_LEFT_LEG' },
@@ -186,7 +186,7 @@ describe('canonical equipment critical-slot restoration', () => {
           null,
         ],
       },
-    );
+    ).equipment;
 
     expect(mapped).toHaveLength(2);
     expect(mapped[0]).toMatchObject({

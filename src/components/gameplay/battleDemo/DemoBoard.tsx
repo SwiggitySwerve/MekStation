@@ -48,12 +48,12 @@ export function DemoBoard({
   const movingId = moving?.token.unitId ?? null;
   const tokens = useMemo(
     () =>
-      demoBoardTokens(scenario, step, {
+      demoBoardTokens(step, {
         resolved,
         selectedId,
         omitId: movingId,
       }),
-    [scenario, step, resolved, selectedId, movingId],
+    [step, resolved, selectedId, movingId],
   );
   // The ground arrows are the only route drawing: a highlightPath would
   // repeat the pending route as hex fills and step badges under it.

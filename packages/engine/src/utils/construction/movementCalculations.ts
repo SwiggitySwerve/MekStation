@@ -6,6 +6,7 @@
 
 import { RulesLevel } from '../../types/enums/RulesLevel';
 import { TechBase } from '../../types/enums/TechBase';
+import { isStandardTSMName } from '../equipment/equipmentNameKeys';
 import {
   calculateMechRunMP,
   calculateMaxRunMPWithModifiers,
@@ -15,10 +16,6 @@ import { roundSupportComponentWeight } from './vehicle/supportRounding';
 
 export { calculateMaxRunMPWithModifiers };
 export type { MovementModifiers };
-
-// calculateWalkMP is exported from engineCalculations.ts
-// Re-export it here for convenience
-export { calculateWalkMP } from './engineCalculations';
 
 /**
  * Calculate run MP from walk MP
@@ -42,31 +39,36 @@ export function calculateRunMP(walkMP: number, mechArmorType?: string): number {
 // Movement Enhancement System
 // =============================================================================
 
-export const MOVEMENT_ENHANCEMENT_MODIFIERS: Record<string, MovementModifiers> =
-  {
-    masc: { runMultiplierBonus: 0.5, flatMPBonus: 0 },
-    supercharger: { runMultiplierBonus: 0.5, flatMPBonus: 0 },
-    tsm: { runMultiplierBonus: 0, flatMPBonus: 1 },
-    'triple strength myomer': { runMultiplierBonus: 0, flatMPBonus: 1 },
-  };
+export const MOVEMENT_ENHANCEMENT_MODIFIERS: Record<
+  'masc' | 'supercharger' | 'tsm',
+  MovementModifiers
+> = {
+  masc: { runMultiplierBonus: 0.5, flatMPBonus: 0 },
+  supercharger: { runMultiplierBonus: 0.5, flatMPBonus: 0 },
+  tsm: { runMultiplierBonus: 0, flatMPBonus: 1 },
+};
 
+/** Whether an equipment name is a mount of each enhancement above. */
+const MOUNTS_ENHANCEMENT: Record<
+  keyof typeof MOVEMENT_ENHANCEMENT_MODIFIERS,
+  (name: string) => boolean
+> = {
+  masc: (name) => name.toLowerCase().includes('masc'),
+  supercharger: (name) => name.toLowerCase().includes('supercharger'),
+  tsm: isStandardTSMName,
+};
+
+/** Sums the bonus of each enhancement the names mount, once however often listed. */
 export function getMovementModifiersFromEquipment(
   equipmentNames: string[],
 ): MovementModifiers {
   const result: MovementModifiers = { runMultiplierBonus: 0, flatMPBonus: 0 };
-  const matched = new Set<string>();
 
-  for (const name of equipmentNames) {
-    const nameNormalized = name.toLowerCase().replace(/-/g, ' ');
-    for (const [key, modifiers] of Object.entries(
-      MOVEMENT_ENHANCEMENT_MODIFIERS,
-    )) {
-      if (nameNormalized.includes(key) && !matched.has(key)) {
-        matched.add(key);
-        result.runMultiplierBonus += modifiers.runMultiplierBonus;
-        result.flatMPBonus += modifiers.flatMPBonus;
-      }
-    }
+  for (const key of ['masc', 'supercharger', 'tsm'] as const) {
+    if (!equipmentNames.some(MOUNTS_ENHANCEMENT[key])) continue;
+    result.runMultiplierBonus +=
+      MOVEMENT_ENHANCEMENT_MODIFIERS[key].runMultiplierBonus;
+    result.flatMPBonus += MOVEMENT_ENHANCEMENT_MODIFIERS[key].flatMPBonus;
   }
 
   return result;

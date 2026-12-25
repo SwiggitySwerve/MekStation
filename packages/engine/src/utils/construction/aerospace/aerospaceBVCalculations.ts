@@ -74,8 +74,7 @@ function recordZeroBVBin(
 export function calculateAerospaceAmmoBVPools(
   equipment: readonly IAerospaceBVEquipment[],
   ammo: readonly IAerospaceBVAmmo[],
-  nativeGroups = false,
-  sourceEquipment: readonly IAerospaceBVEquipment[] = equipment,
+  sourceEquipment: readonly IAerospaceBVEquipment[],
 ): IAerospaceAmmoBVPools {
   // Bucket weapon BV by normalized equipment id so ammo entries can match.
 
@@ -86,35 +85,26 @@ export function calculateAerospaceAmmoBVPools(
 
   // The firing pool excludes physical bins. Read availability from the
   // source mounts without including them in the launcher caps or arithmetic.
-  if (nativeGroups) {
-    for (const item of sourceEquipment) {
-      recordZeroBVBin(
-        supplementalAvailable,
-        item.id,
-        getEquipmentEntry(item.id),
-      );
-    }
+  for (const item of sourceEquipment) {
+    recordZeroBVBin(supplementalAvailable, item.id, getEquipmentEntry(item.id));
   }
 
   for (const item of equipment) {
-    if (nativeGroups && (item.isAmmo ?? isAmmunitionEquipmentId(item.id)))
-      continue;
+    if (item.isAmmo ?? isAmmunitionEquipmentId(item.id)) continue;
     const resolved = resolveEquipmentBV(item.id);
 
     if (!resolved.resolved) continue;
 
     // BVCalculator.java:1190-1240: native ammo type/rack crosses tech bases.
-    const entry = nativeGroups ? getEquipmentEntry(item.id) : undefined;
-    // Reuse the shared diagnostic identities, including primitive AC and AMS;
-    // they must not expand the compatibility groups used by the numeric API.
-    const nativeGroup = nativeGroups
-      ? (getNativeAmmoBVGroup(item.id) ??
-        getNativeAmmoBVGroup(entry?.id ?? '') ??
-        getNativeAmmoBVGroup(entry?.name ?? ''))
-      : undefined;
-    const diagnosticGroup = nativeGroups
-      ? (getMechDiagnosticAmmoBVGroup(item.id) ?? nativeGroup)
-      : undefined;
+    const entry = getEquipmentEntry(item.id);
+    // The diagnostic groups also know primitive AC and AMS; they must not
+    // widen the groups that cap the ammo total.
+    const nativeGroup =
+      getNativeAmmoBVGroup(item.id) ??
+      getNativeAmmoBVGroup(entry?.id ?? '') ??
+      getNativeAmmoBVGroup(entry?.name ?? '');
+    const diagnosticGroup =
+      getMechDiagnosticAmmoBVGroup(item.id) ?? nativeGroup;
     if (
       diagnosticGroup &&
       ![item.id, entry?.id ?? '', entry?.name ?? ''].some(isOneShotBVWeapon) &&
@@ -138,15 +128,12 @@ export function calculateAerospaceAmmoBVPools(
       getAerospaceDefensiveEquipmentKind(entry.weaponType)
     )
       continue;
-    const nativeGroup = nativeGroups
-      ? (getNativeAmmoBVGroup(entry.weaponType) ??
-        getNativeAmmoBVGroup(entry.id))
-      : undefined;
-    const diagnosticGroup = nativeGroups
-      ? (getMechDiagnosticAmmoBVGroup(entry.id) ??
-        getMechDiagnosticAmmoBVGroup(entry.weaponType) ??
-        nativeGroup)
-      : undefined;
+    const nativeGroup =
+      getNativeAmmoBVGroup(entry.weaponType) ?? getNativeAmmoBVGroup(entry.id);
+    const diagnosticGroup =
+      getMechDiagnosticAmmoBVGroup(entry.id) ??
+      getMechDiagnosticAmmoBVGroup(entry.weaponType) ??
+      nativeGroup;
     if (diagnosticGroup)
       addBVToAmmoCapGroup(available, diagnosticGroup, entry.bv);
     const key = nativeGroup ?? entry.weaponType.toLowerCase();

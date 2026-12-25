@@ -336,9 +336,6 @@ const EXPECTED_TYPE: Record<string, 'number' | 'string' | 'boolean'> =
           : 'number',
     ]),
   );
-export const expectedSettingType = (
-  key: string,
-): 'number' | 'string' | 'boolean' | undefined => EXPECTED_TYPE[key];
 export const settingSpec = (key: string): ISettingSpec | undefined =>
   SETTING_SPECS.find((spec) => spec.key === key);
 
@@ -433,7 +430,6 @@ const CEILING_PROBES: Record<
 const GAP_NO_OWNER = 'no local owner located for this family';
 const GAPS: Record<string, string> = {
   getWeightCeilingTargComp: 'targeting-computer owner unavailable',
-  getTargetingComputerCrits: `${GAP_NO_OWNER}`,
 };
 
 /** Largest tested overweight the rule accepts, 'no-check' if it never complains. */

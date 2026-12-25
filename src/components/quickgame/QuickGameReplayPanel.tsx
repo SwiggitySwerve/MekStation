@@ -132,5 +132,3 @@ export function QuickGameReplayPanel({
     </div>
   );
 }
-
-export default QuickGameReplayPanel;

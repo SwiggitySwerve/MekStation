@@ -1,30 +1,17 @@
 import * as H from './useCommandPreview.test-helpers';
 
 const {
-  CoverLevel,
   GamePhase,
   MovementType,
   RangeBracket,
   buildCommandPreview,
-  buildMovementCommands,
-  buildPhysicalAttackCommands,
-  buildWeaponAttackCommands,
-  charge,
   fire,
   makeCombatInfo,
   makeCtx,
-  makePhysicalOption,
-  punch,
   walk,
 } = H;
 
-type ICombatRangeHex = H.ICombatRangeHex;
 type IMovementRangeHex = H.IMovementRangeHex;
-type IPhysicalAttackOption = H.IPhysicalAttackOption;
-type ITacticalCommandContext = H.ITacticalCommandContext;
-type IWeaponStatus = H.IWeaponStatus;
-type PhysicalAttackInvalidReason = H.PhysicalAttackInvalidReason;
-type PhysicalAttackType = H.PhysicalAttackType;
 describe('buildCommandPreview', () => {
   it('returns null when no command is selected (cancel state)', () => {
     expect(buildCommandPreview(null, makeCtx(), {})).toBeNull();

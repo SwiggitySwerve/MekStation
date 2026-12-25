@@ -14,7 +14,7 @@
  */
 import '@/lib/p2p/localBattleHost';
 import {
-  isModeLaunchDisabled,
+  isModeDisabled,
   modeAvailability,
 } from '@/lib/multiplayer/modeAvailability';
 import { createInitialLobbyState } from '@/types/gameplay/GameLobbyInterfaces';
@@ -24,7 +24,7 @@ import { launchLobbyMatch } from '../gameplayLobbyPage.helpers';
 describe('B1: P2P stays disabled until the B2 reconnect reader-max capability exists', () => {
   it('P2P launch is disabled', () => {
     expect(modeAvailability.p2p.status).toBe('disabled');
-    expect(isModeLaunchDisabled('p2p')).toBe(true);
+    expect(isModeDisabled('p2p')).toBe(true);
   });
 
   it('a P2P launch creates no channel launch and no session, so no stamped P2P history can exist', async () => {

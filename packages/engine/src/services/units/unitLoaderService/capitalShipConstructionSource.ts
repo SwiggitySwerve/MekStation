@@ -56,9 +56,7 @@ function buildCapitalArmorCodes(): Readonly<Record<string, number>> {
   const codeByAerospaceTag = new Map<string, number>();
   for (const [rawCode, tag] of Object.entries(blkArmorCodes)) {
     const code = Number(rawCode);
-    if (tag === 'STANDARD' && code === 0) {
-      codeByAerospaceTag.set(tag, code);
-    } else if (tag !== 'STANDARD' && !codeByAerospaceTag.has(tag)) {
+    if (tag !== 'STANDARD' && !codeByAerospaceTag.has(tag)) {
       codeByAerospaceTag.set(tag, code);
     }
   }

@@ -45,13 +45,6 @@ export function renderInSvg(props: VariantLocationProps) {
 // Test Data Fixtures
 // ===========================================================================
 
-export const ARMOR_DATA_FULL: LocationArmorValues = {
-  current: 47,
-  maximum: 47,
-  rear: 23,
-  rearMaximum: 23,
-};
-
 export const ARMOR_DATA_PARTIAL: LocationArmorValues = {
   current: 30,
   maximum: 47,
@@ -59,22 +52,9 @@ export const ARMOR_DATA_PARTIAL: LocationArmorValues = {
   rearMaximum: 23,
 };
 
-export const ARMOR_DATA_EMPTY: LocationArmorValues = {
-  current: 0,
-  maximum: 47,
-  rear: 0,
-  rearMaximum: 23,
-};
-
-export const ARMOR_DATA_NO_REAR: LocationArmorValues = {
-  current: 20,
-  maximum: 24,
-};
-
 export const ALL_VARIANTS: ArmorDiagramVariant[] = [
   'clean-tech',
   'neon-operator',
   'tactical-hud',
   'premium-material',
-  'megamek',
 ];

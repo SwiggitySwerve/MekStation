@@ -42,13 +42,11 @@ import {
   adaptUnitFromData,
 } from '@/engine/adapters/CompendiumAdapter';
 import { _resetCombatOutcomeBus } from '@/engine/combatOutcomeBus';
+import { OrdinaryRulesRefused } from '@/lib/campaign/authority/ordinaryCampaignRules';
 import { _resetContractFulfilledBus } from '@/lib/campaign/contractFulfillmentBus';
 import { _resetDayPipeline } from '@/lib/campaign/dayPipeline';
 import { deriveBattleSeed } from '@/lib/campaign/fastForward/deriveBattleSeed';
-import {
-  establishFastForwardCampaign,
-  FastForwardRulesRefused,
-} from '@/lib/campaign/fastForward/fastForwardBattleRules';
+import { establishFastForwardCampaign } from '@/lib/campaign/fastForward/fastForwardBattleRules';
 import { fastForwardCampaign } from '@/lib/campaign/fastForward/fastForwardCampaign';
 import {
   createFastForwardCombatRunner,
@@ -538,7 +536,7 @@ describe('runFastForwardBattle', () => {
           },
           { fetchImpl },
         ),
-      ).rejects.toThrow(FastForwardRulesRefused);
+      ).rejects.toThrow(OrdinaryRulesRefused);
       expect(fetchImpl).not.toHaveBeenCalled();
       expect(getPilotRepository().list()).toEqual([]);
       expect(useCampaignStore().getState().getPendingOutcomeCount()).toBe(0);

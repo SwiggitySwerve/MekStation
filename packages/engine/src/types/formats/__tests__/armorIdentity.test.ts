@@ -1,6 +1,4 @@
 import { encodeBlkArmorType } from '@/services/conversion/BlkArmorCodes';
-import { getMTFArmorIdentities } from '@/services/conversion/MTFVocabulary';
-import { parseArmorType as registryParse } from '@/services/units/EnumParserRegistry';
 import { ARMOR_CODES as CAPITAL_ARMOR_CODES } from '@/services/units/unitLoaderService/capitalShipConstructionSource';
 import {
   mapArmorType as loaderMap,
@@ -85,12 +83,6 @@ describe('owner rows against the MTF names', () => {
     expect(new Set(writes).size).toBe(writes.length);
     expect(new Set(parses).size).toBe(parses.length);
     expect(new Set(spellings).size).toBe(spellings.length);
-  });
-
-  it('exposes the same MTF identities through the derived module', () => {
-    expect([...getMTFArmorIdentities()]).toEqual(
-      mechRows.map((row) => row.tag),
-    );
   });
 });
 
@@ -196,41 +188,6 @@ describe('the loader mappers never map an owner tag to a different member', () =
       })
       .map((row) => row.tag);
     expect(wrong).toEqual([]);
-  });
-
-  // Pinned exactly: these tags already fall back to Standard in the legacy registry
-  // (EnumParserRegistry.ts armor map). That is an existing defect recorded OPEN in the
-  // fold's PR; the list is pinned so a further tag losing its member fails here.
-  const REGISTRY_STANDARD_FALLBACK_TAGS: readonly string[] = [
-    'BALLISTIC_REINFORCED',
-    'COMMERCIAL',
-    'FERRO_LAMELLOR',
-  ];
-
-  it('EnumParserRegistry.parseArmorType gives the owner member, except the pinned Standard fallbacks', () => {
-    const results = enumRows
-      .filter((row) => !isNativeOnlyArmor(memberFor(row)))
-      .map((row) => ({ tag: row.tag, result: registryParse(row.tag) }));
-    expect(
-      results
-        .filter(
-          ({ tag, result }) =>
-            result !== memberFor(enumRows.find((r) => r.tag === tag)!) &&
-            result !== ArmorTypeEnum.STANDARD,
-        )
-        .map(({ tag }) => tag),
-    ).toEqual([]);
-    expect(
-      results
-        .filter(
-          ({ tag, result }) =>
-            result === ArmorTypeEnum.STANDARD &&
-            memberFor(enumRows.find((r) => r.tag === tag)!) !==
-              ArmorTypeEnum.STANDARD,
-        )
-        .map(({ tag }) => tag)
-        .sort(),
-    ).toEqual([...REGISTRY_STANDARD_FALLBACK_TAGS]);
   });
 });
 

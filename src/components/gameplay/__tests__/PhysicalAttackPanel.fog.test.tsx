@@ -362,3 +362,39 @@ describe('PhysicalAttackPanel rejected-order notices', () => {
     ).not.toBeInTheDocument();
   });
 });
+
+describe('brushing off an iNARC pod', () => {
+  beforeEach(() => {
+    useGameplayStore.getState().reset();
+    usePhysicalAttackPlanStore.getState().clearPhysicalAttackPlan();
+  });
+
+  it('lets the player declare it from the row preview', () => {
+    const session = buildSession(false);
+    const units = session.currentState.units;
+    seed({
+      ...session,
+      currentState: {
+        ...session.currentState,
+        units: {
+          ...units,
+          [VISIBLE]: {
+            ...units[VISIBLE],
+            iNarcPods: [{ teamId: GameSide.Player, podType: 'homing' }],
+          },
+        },
+      },
+    });
+    render(<PhysicalAttackPanel />);
+    const pod = targetTestIds().find((id) => id.includes('inarc-pod'));
+
+    fireEvent.click(screen.getByTestId(String(pod)));
+    fireEvent.click(
+      screen.getAllByRole('button', { name: /^Show Brush.*preview$/i })[0],
+    );
+
+    expect(
+      screen.getByTestId('physical-forecast-confirm-button'),
+    ).toBeEnabled();
+  });
+});

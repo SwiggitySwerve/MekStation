@@ -17,10 +17,7 @@ import {
   isBetterBracket,
   createC3Unit,
 } from '../c3Network';
-import {
-  createEmptyEWState,
-  resolveC3ECMDisruption,
-} from '../electronicWarfare';
+import { resolveC3ECMDisruption } from '../electronicWarfare';
 import { calculateToHitWithC3 } from '../toHit';
 
 const MEDIUM_LASER: IWeaponRangeProfile = {
@@ -278,7 +275,7 @@ describe('calculateToHitWithC3', () => {
           iNarcPods: [{ teamId: 'team2', podType: 'haywire' }],
         },
       ],
-      createEmptyEWState(),
+      { ecmSuites: [], activeProbes: [] },
     );
     let c3State = addC3Network(createEmptyC3State(), network);
     c3State = updateC3UnitECMStatus(

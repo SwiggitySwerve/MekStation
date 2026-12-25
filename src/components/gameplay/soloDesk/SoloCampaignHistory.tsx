@@ -28,7 +28,7 @@ import {
   type LogKind,
   LogMoney,
 } from '@/components/ui/LogKind';
-import { TRANSACTION_TYPE_SIGN } from '@/lib/campaign/fastForward/invariants/ledger';
+import { TRANSACTION_TYPE_SIGN } from '@/lib/finances/transactionSign';
 import { formatCBills } from '@/types/campaign/Money';
 import { DamageLevel } from '@/types/campaign/Salvage';
 import { BATTLE_RESULT_LABEL } from '@/types/gameplay/BattleResult';

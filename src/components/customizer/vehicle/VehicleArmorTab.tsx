@@ -161,9 +161,9 @@ export function VehicleArmorTab({
   );
 
   const handleAutoAllocate = useCallback(() => {
-    if (readOnly || !view.canAutoAllocate || !layout.canAutoAllocate) return;
+    if (readOnly || !view.canAutoAllocate) return;
     autoAllocate();
-  }, [readOnly, view.canAutoAllocate, layout.canAutoAllocate, autoAllocate]);
+  }, [readOnly, view.canAutoAllocate, autoAllocate]);
 
   const handleMaximizeArmor = useCallback(() => {
     if (readOnly || !view.canMaximize || !isValidWeight(maxUsefulTonnage)) {
@@ -208,17 +208,13 @@ export function VehicleArmorTab({
             offReason={
               view.unavailableReason
                 ? { id: unavailableId }
-                : {
-                    text: layout.canAutoAllocate
-                      ? 'Raise the armor weight to get points to allocate.'
-                      : 'Automatic allocation is unavailable for this armor layout.',
-                  }
+                : { text: 'Raise the armor weight to get points to allocate.' }
             }
             readOnly={readOnly}
             onAutoAllocate={handleAutoAllocate}
             onMaximize={handleMaximizeArmor}
             onClear={clearAllArmor}
-            canAutoAllocate={view.canAutoAllocate && layout.canAutoAllocate}
+            canAutoAllocate={view.canAutoAllocate}
             canMaximize={view.canMaximize}
           />
         </section>

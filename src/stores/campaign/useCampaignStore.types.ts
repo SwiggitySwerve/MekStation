@@ -175,13 +175,11 @@ export interface CampaignActions {
   getForcesStore: () => StoreApi<ForcesStore> | null;
   getMissionsStore: () => StoreApi<MissionsStore> | null;
   enqueueOutcome: (outcome: ICombatOutcome) => void;
-  dequeueOutcome: (matchId: string) => boolean;
   getPendingOutcomes: () => readonly ICombatOutcome[];
   reviewReady: (matchId: string) => boolean;
   getPendingOutcomeCount: () => number;
   getProcessedBattleIds: () => readonly string[];
   markBattleReviewed: (matchId: string) => void;
-  getReviewedAt: (matchId: string) => number | null;
   getOutcomeApplyErrors: () => Readonly<Record<string, string>>;
   retryOutcomeApplication: (matchId: string) => MaybePromise<boolean>;
   /**
@@ -191,8 +189,6 @@ export interface CampaignActions {
    * (`add-campaign-command-center` Wave 6.1.B, task 1.2).
    */
   appendActivityLogEntry: (entry: IActivityLogEntry) => void;
-  /** Read the current activity log (newest last). */
-  getActivityLog: () => readonly IActivityLogEntry[];
   /**
    * Preview campaign travel to a different star system.
    *

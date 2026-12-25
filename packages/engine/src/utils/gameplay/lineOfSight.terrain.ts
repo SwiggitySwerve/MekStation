@@ -1,8 +1,4 @@
-import type {
-  IHex,
-  IHexCoordinate,
-  IHexGrid,
-} from '@/types/gameplay/HexGridInterfaces';
+import type { IHex, IHexCoordinate } from '@/types/gameplay/HexGridInterfaces';
 
 import {
   type ITerrainFeature,
@@ -381,26 +377,4 @@ export function sameBuildingHexCount(
   }
 
   return 1;
-}
-
-export function getBlockingTerrain(
-  hex: IHexCoordinate,
-  grid: IHexGrid,
-): TerrainType | undefined {
-  const hexData = grid.hexes.get(coordToKey(hex));
-  if (!hexData) {
-    return undefined;
-  }
-
-  for (const feature of parseTerrainFeatures(hexData.terrain)) {
-    const props = TERRAIN_PROPERTIES[feature.type];
-    if (interveningLosDensity(feature) > 0) {
-      continue;
-    }
-    if (props?.blocksLOS) {
-      return feature.type;
-    }
-  }
-
-  return undefined;
 }

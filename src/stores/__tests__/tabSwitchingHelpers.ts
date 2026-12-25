@@ -9,7 +9,7 @@ import { act } from '@testing-library/react';
 
 import { CustomizerTabId, VALID_TAB_IDS } from '@/hooks/useCustomizerRouter';
 import { clearAllStores } from '@/stores/unitStoreRegistry';
-import { useTabManagerStore, TabInfo } from '@/stores/useTabManagerStore';
+import { useTabManagerStore } from '@/stores/useTabManagerStore';
 import { TechBase } from '@/types/enums/TechBase';
 import { UNIT_TEMPLATES } from '@/unit-editor/unitTemplates';
 
@@ -25,8 +25,6 @@ import { setupMockLocalStorage } from './storeTestHelpers';
 export interface TestScenario {
   /** Array of created tab IDs */
   tabIds: string[];
-  /** Tab info for each unit */
-  tabs: TabInfo[];
   /** Cleanup function */
   cleanup: () => void;
 }
@@ -40,53 +38,6 @@ export interface UnitDataOptions {
   techBase?: TechBase;
   walkMP?: number;
   lastSubTab?: CustomizerTabId;
-}
-
-/**
- * Mock router state for testing URL synchronization
- */
-export interface MockRouterState {
-  pathname: string;
-  query: { slug?: string[] };
-  push: jest.Mock;
-  replace: jest.Mock;
-}
-
-// =============================================================================
-// Mock Router
-// =============================================================================
-
-/**
- * Create a mock Next.js router for testing
- */
-export function createMockRouter(
-  initialPath: string = '/customizer',
-): MockRouterState {
-  const parsePathToQuery = (path: string): { slug?: string[] } => {
-    const match = path.match(/^\/customizer(?:\/(.+))?$/);
-    if (!match || !match[1]) {
-      return {};
-    }
-    const slug = match[1].split('/');
-    return { slug };
-  };
-
-  const mockRouter: MockRouterState = {
-    pathname: initialPath,
-    query: parsePathToQuery(initialPath),
-    push: jest.fn((url: string) => {
-      mockRouter.pathname = url;
-      mockRouter.query = parsePathToQuery(url);
-      return Promise.resolve(true);
-    }),
-    replace: jest.fn((url: string) => {
-      mockRouter.pathname = url;
-      mockRouter.query = parsePathToQuery(url);
-      return Promise.resolve(true);
-    }),
-  };
-
-  return mockRouter;
 }
 
 // =============================================================================
@@ -121,11 +72,8 @@ export function createMultiUnitScenario(unitCount: number): TestScenario {
     }
   });
 
-  const tabs = useTabManagerStore.getState().tabs;
-
   return {
     tabIds,
-    tabs,
     cleanup: () => {
       clearAllStores(true);
       mockStorage.cleanup();

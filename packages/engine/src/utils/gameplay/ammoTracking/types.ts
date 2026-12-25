@@ -14,11 +14,6 @@ import type {
 export type CASEProtectionLevel = 'none' | 'case' | 'case_ii';
 
 /**
- * Unit CASE configuration: maps locations to their CASE protection level.
- */
-export type UnitCASEConfig = Partial<Record<string, CASEProtectionLevel>>;
-
-/**
  * Result of consuming ammo.
  */
 export interface IAmmoConsumeResult {

@@ -3,8 +3,8 @@
 `hitTable.ts` owns cluster counts and both lookup policies. `resolution.ts`
 preserves its public lookup export by forwarding to that owner, and
 `clusterWeapons/index.ts` is the one export list. The owner imports no types or
-consumers. `lookupClusterHitsFloor` has floor selection and invalid-roll zero,
-while gameplay keeps its ceiling fallback and integer-roll clamping.
+consumers. The gameplay lookup keeps a ceiling fallback and integer-roll
+clamping.
 
 ## What kind of weapon a mount is
 

@@ -20,7 +20,11 @@ import type { IEnvironmentalConditions } from './EnvironmentalConditions';
 import type { FogDetail } from './FogView';
 import type { GameSide } from './GameSessionCoreTypes';
 import type { IUnitGameState } from './GameSessionStateTypes';
-import type { MovementMotiveMode, RangeBracket } from './HexGridInterfaces';
+import type {
+  IHexCoordinate,
+  MovementMotiveMode,
+  RangeBracket,
+} from './HexGridInterfaces';
 import type { RecordedHouseRules } from './HouseRules';
 import type { ISmallUnitWeaponFacts } from './SmallUnitWeaponTypes';
 import type { VehicleArmorLocation } from './VehicleCombatInterfaces';
@@ -175,6 +179,12 @@ export interface IGameUnit {
    * Recorded openings only. Owner: `utils/gameplay/reinforcements.ts`.
    */
   readonly arrivesOnTurn?: number;
+  /**
+   * Where this unit starts when its usual start hex is impossible for it; absent
+   * when it is not, and in every battle recorded before this. Recorded openings
+   * only. Owner: `utils/gameplay/startHexes.ts`.
+   */
+  readonly startHex?: IHexCoordinate;
   /** Set only by a campaign with fatigue on (`CrewFatigue.ts`). */
   readonly crewFatigue?: ICrewFatigue;
   /** Unit ID */

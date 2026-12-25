@@ -1,6 +1,6 @@
 import React from 'react';
 
-import { Button, Checkbox, Input, Select } from '@/components/ui';
+import { Button, Checkbox, Select } from '@/components/ui';
 
 import type { IDesktopSettings, UpdateChannel } from './useElectron';
 import type { IElectronAPI } from './useElectron';
@@ -11,9 +11,6 @@ export interface TabContentProps {
     key: K,
     value: IDesktopSettings[K],
   ) => void;
-  handleSelectDirectory: (
-    key: 'defaultSaveDirectory' | 'dataDirectory',
-  ) => Promise<void>;
   handleReset: () => Promise<void>;
   api: IElectronAPI | null;
 }
@@ -21,7 +18,6 @@ export interface TabContentProps {
 export function GeneralTab({
   localSettings,
   updateLocalSetting,
-  handleSelectDirectory,
 }: TabContentProps): React.ReactElement {
   return (
     <div className="space-y-4">
@@ -63,26 +59,6 @@ export function GeneralTab({
             updateLocalSetting('rememberWindowState', checked)
           }
         />
-      </div>
-
-      <div className="border-border-theme-subtle flex items-end gap-2 border-t pt-4">
-        <Input
-          label="Default Save Directory"
-          description="Leave empty to use system default"
-          value={localSettings.defaultSaveDirectory}
-          onChange={(e) =>
-            updateLocalSetting('defaultSaveDirectory', e.target.value)
-          }
-          placeholder="Default save location"
-        />
-        <Button
-          variant="secondary"
-          size="sm"
-          className="shrink-0"
-          onClick={() => handleSelectDirectory('defaultSaveDirectory')}
-        >
-          Browse
-        </Button>
       </div>
     </div>
   );

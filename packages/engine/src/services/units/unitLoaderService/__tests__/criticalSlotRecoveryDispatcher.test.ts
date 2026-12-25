@@ -8,7 +8,7 @@ import { TechBaseMode } from '@/types/construction/TechBaseConfiguration';
 import { TechBase } from '@/types/enums/TechBase';
 import { EquipmentCategory } from '@/types/equipment';
 
-import { restoreCriticalSlotEquipment } from '../criticalSlotEquipment';
+import { restoreCriticalSlotEquipmentWithDiagnostics } from '../criticalSlotEquipment';
 import { recognizeCriticalSlotEntries } from '../criticalSlotRecognition';
 import { recoverCriticalSlotEntries } from '../criticalSlotRecovery';
 import { sourceCriticalWeapons } from '../sourceWeaponMounts';
@@ -217,14 +217,14 @@ it('keeps legacy recovery order and non-Omni suffix behavior without recovering 
       'IS Ferro-Fibrous',
     ],
   };
-  const recovered = restoreCriticalSlotEquipment(
+  const recovered = restoreCriticalSlotEquipmentWithDiagnostics(
     [],
     [],
     context.unitTechBase,
     context.unitTechBaseMode,
     critical,
     45,
-  );
+  ).equipment;
   expect(
     recovered.map((item) => [
       item.equipmentId,

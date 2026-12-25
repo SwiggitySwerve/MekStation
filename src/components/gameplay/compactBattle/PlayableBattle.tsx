@@ -17,8 +17,11 @@ import { AutomaticStepsStrip } from '../automaticSteps/AutomaticStepsStrip';
 import { GameplayTopBand } from '../GameplayLayout.topBand';
 import { HotkeyHelpOverlay } from '../help/HotkeyHelpOverlay';
 import { movementDecision } from '../MovementIntentComposer/movementDecision';
-import { attackPassReason } from '../turnSequence/turnPresentation';
-import { BattleControls } from './BattleControls';
+import {
+  attackPassLabel,
+  attackPassReason,
+} from '../turnSequence/turnPresentation';
+import { BattleControls, passStandsInRow } from './BattleControls';
 import { BattlePanelContent } from './BattlePanelContent';
 import { BattleSurface } from './BattleSurface';
 import styles from './CompactBattle.module.css';
@@ -52,6 +55,10 @@ function BattleRoster({
   const { canFocus, focusUnit, inspect } = panels.surface;
   const selectFromRoster = (id: string | null) => {
     if (!id) return;
+    if (view.shellMode === 'gm') {
+      view.onUnitSelect(id);
+      return;
+    }
     if (canFocus(id)) focusUnit(id);
     else if (
       session.currentState.status === GameStatus.Active &&
@@ -108,6 +115,7 @@ export function PlayableBattle(game: IPlayableBattleProps): React.ReactElement {
   }, [centerOnActive, centerOnUnit, activation, located, queue.activeUnitId]);
   const [feedback, setFeedback] = useState<HTMLDivElement | null>(null);
   const [systems, setSystems] = useState<HTMLDivElement | null>(null);
+  const [stepsFolded, setStepsFolded] = useState(false);
   const { surface, show, setCommit } = panels;
   const { panel, activeId: active, focusedId } = surface;
   const { currentState } = session;
@@ -141,6 +149,15 @@ export function PlayableBattle(game: IPlayableBattleProps): React.ReactElement {
     )
       dismiss();
   }, [panel, decision?.rollCount, loggedShot, dismiss]);
+  const passBeside =
+    !!game.passControl &&
+    passStandsInRow({
+      view,
+      desktop: !compact,
+      choosing,
+      shooting: !!shots.shooting,
+      passOnly: !!passReason,
+    });
   const roster = <BattleRoster game={game} panels={panels} />;
   const hud = (
     <BattleControls
@@ -150,7 +167,8 @@ export function PlayableBattle(game: IPlayableBattleProps): React.ReactElement {
       commitHost={direct ? setCommit : undefined}
       setFeedback={setFeedback}
       setSystems={setSystems}
-      passOnly={!!passReason}
+      stepsFolded={stepsFolded}
+      passOnly={passReason ? attackPassLabel(passReason) : undefined}
       passControl={game.passControl}
       view={view}
       choosing={choosing}
@@ -165,6 +183,7 @@ export function PlayableBattle(game: IPlayableBattleProps): React.ReactElement {
         ...shots,
         hud,
         desktop: !compact,
+        gmTools: view.shellMode === 'gm',
         serverMode: view.serverBattle?.mode,
         commandGate: view.commandGate,
         fullscreen: game.fullscreen,
@@ -185,6 +204,8 @@ export function PlayableBattle(game: IPlayableBattleProps): React.ReactElement {
         data-panel={panel ?? undefined}
         data-turning={surface.turning || undefined}
         data-compact-ready={direct || undefined}
+        data-pass-beside={passBeside || undefined}
+        data-asking={panels.asking || undefined}
         data-fullscreen-available={game.fullscreen.supported || undefined}
         data-shooting={shots.shooting ? true : undefined}
         data-orbit={controls.view3d.active || undefined}
@@ -197,6 +218,7 @@ export function PlayableBattle(game: IPlayableBattleProps): React.ReactElement {
                 {...view.automaticSteps}
                 names={view.eventActorLookup}
                 weaponNames={view.eventWeaponLookup}
+                onFolded={setStepsFolded}
               />
             </div>
             {(view.serverBattle?.notice ||

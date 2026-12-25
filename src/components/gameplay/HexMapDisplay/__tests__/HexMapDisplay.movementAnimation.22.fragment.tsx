@@ -2,18 +2,12 @@ import * as H from './HexMapDisplay.movementAnimation.test-helpers';
 
 const {
   Facing,
-  GameEventType,
-  GamePhase,
   GameSide,
   HexMapDisplay,
-  MovementType,
   TerrainType,
-  TokenUnitType,
-  VehicleMotionType,
   act,
   fireEvent,
   hexToPixel,
-  makeEvent,
   makeToken,
   makeWeapon,
   render,
@@ -21,9 +15,6 @@ const {
   useAnimationQueue,
 } = H;
 
-type IGameEvent = H.IGameEvent;
-type IUnitToken = H.IUnitToken;
-type IWeaponStatus = H.IWeaponStatus;
 describe('HexMapDisplay tactical visual layers', () => {
   beforeEach(() => {
     act(() => {

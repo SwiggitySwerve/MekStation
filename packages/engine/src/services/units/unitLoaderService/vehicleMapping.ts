@@ -88,8 +88,6 @@ const UNSUPPORTED_VEHICLE_COPY: Readonly<
 };
 
 export class UnsupportedVehicleConfigurationError extends UnsupportedUnitConfigurationError {
-  readonly code = 'unsupported-configuration';
-
   constructor(
     readonly field: UnsupportedVehicleField,
     readonly value: string,

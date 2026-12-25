@@ -36,7 +36,6 @@ import {
   type IRecordSheetUnitInput,
   type RecordSheetPrintableData,
   type ExtractRecordSheetData,
-  type ExtractRecordSheetDataByType,
 } from '@/services/printing/recordsheet/dispatchTarget';
 import { getMechType } from '@/services/printing/recordsheet/mechTypeUtils';
 import { buildSPASection } from '@/services/printing/recordsheet/spaSection';
@@ -295,17 +294,6 @@ export class RecordSheetService {
     }
   }
 
-  /**
-   * Backward-compatible alias retained for callers introduced during early
-   * Wave 2 scaffolding. Prefer `extractData`.
-   */
-  extractDataByType: ExtractRecordSheetDataByType = ((
-    targetOrUnit: IRecordSheetDispatchTarget | IRecordSheetUnitInput,
-    pilotAbilities?: readonly IPilotAbilityRef[],
-  ): IRecordSheetData => {
-    return this.extractData(targetOrUnit, pilotAbilities);
-  }) as ExtractRecordSheetDataByType;
-
   private assertUnsupportedTarget(target: never): never {
     throw new Error(`Unhandled record sheet target: ${String(target)}`);
   }
@@ -529,42 +517,6 @@ export class RecordSheetService {
       closeOwned();
       throw error;
     }
-  };
-
-  /**
-   * Print record sheet using browser print dialog from an existing canvas.
-   */
-  print = (canvas: HTMLCanvasElement): void => {
-    const dataUrl = canvas.toDataURL('image/png');
-
-    const printWindow = openBrowserPrintWindow();
-
-    const windowDoc = (printWindow as { document?: Document }).document;
-    if (!windowDoc) {
-      throw new Error('Print window does not have document access');
-    }
-
-    windowDoc.write(`
-      <!DOCTYPE html>
-      <html>
-        <head>
-          <title>Record Sheet</title>
-          <style>
-            @page { margin: 0; }
-            body { margin: 0; display: flex; justify-content: center; }
-            img { max-width: 100%; height: auto; }
-            @media print {
-              body { margin: 0; }
-              img { max-width: 100%; max-height: 100vh; }
-            }
-          </style>
-        </head>
-        <body>
-          <img src="${dataUrl}" onload="window.print(); window.close();" />
-        </body>
-      </html>
-    `);
-    windowDoc.close();
   };
 }
 

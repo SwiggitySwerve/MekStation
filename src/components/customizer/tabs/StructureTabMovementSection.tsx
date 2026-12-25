@@ -11,6 +11,7 @@ import {
   calculateRunMP,
 } from '@/utils/construction/movementCalculations';
 import { formatTons } from '@/utils/formatting';
+import { plural } from '@/utils/formatting/plural';
 import { getEffectiveWalkMP } from '@/utils/gameplay/movement/calculations';
 
 import type {
@@ -216,7 +217,7 @@ export function StructureTabMovementSection({
             {jumpJetType === JumpJetType.IMPROVED ? 'run speed' : 'walk speed'}
             ).
             {jumpMP > 0 &&
-              ` Jump jets: ${formatTons(calculations.jumpJetWeight)} / ${calculations.jumpJetSlots} slots.`}
+              ` Jump jets: ${formatTons(calculations.jumpJetWeight)} / ${plural(calculations.jumpJetSlots, 'slot')}.`}
           </p>
         </div>
 

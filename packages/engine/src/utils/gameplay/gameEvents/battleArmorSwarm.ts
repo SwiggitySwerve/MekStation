@@ -4,11 +4,7 @@ import type {
   ISwarmDismountedPayload,
 } from '@/types/gameplay';
 
-import {
-  GameEventType,
-  type GamePhase,
-  type IGameEvent,
-} from '@/types/gameplay';
+import { GameEventType, type IGameEvent } from '@/types/gameplay';
 
 import {
   createBattleArmorEventBase as createBattleArmorSwarmEventBase,
@@ -39,48 +35,17 @@ interface ICreateSwarmDamageEventInput extends IBattleArmorEventContext {
   readonly locationLabel: string;
 }
 
-type SwarmDamageLegacyArgs = [
-  sequence: number,
-  turn: number,
-  phase: GamePhase,
-  unitId: string,
-  targetUnitId: string,
-  damage: number,
-  locationLabel: string,
-];
-
-function swarmDamageInput(
-  input: ICreateSwarmDamageEventInput | string,
-  legacy: [] | SwarmDamageLegacyArgs,
-): ICreateSwarmDamageEventInput {
-  if (typeof input !== 'string') return input;
-  const [sequence, turn, phase, unitId, targetUnitId, damage, locationLabel] =
-    legacy as SwarmDamageLegacyArgs;
-  return {
-    gameId: input,
-    sequence,
-    turn,
-    phase,
-    unitId,
-    targetUnitId,
-    damage,
-    locationLabel,
-  };
-}
-
 export function createSwarmDamageEvent(
-  input: ICreateSwarmDamageEventInput | string,
-  ...legacy: [] | SwarmDamageLegacyArgs
+  input: ICreateSwarmDamageEventInput,
 ): IGameEvent {
-  const eventInput = swarmDamageInput(input, legacy);
   const payload: ISwarmDamagePayload = {
-    unitId: eventInput.unitId,
-    targetUnitId: eventInput.targetUnitId,
-    damage: eventInput.damage,
-    locationLabel: eventInput.locationLabel,
+    unitId: input.unitId,
+    targetUnitId: input.targetUnitId,
+    damage: input.damage,
+    locationLabel: input.locationLabel,
   };
   return {
-    ...createBattleArmorSwarmEventBase(eventInput, GameEventType.SwarmDamage),
+    ...createBattleArmorSwarmEventBase(input, GameEventType.SwarmDamage),
     payload,
   };
 }
@@ -95,19 +60,16 @@ interface ICreateSwarmDismountedEventInput extends IBattleArmorEventContext {
 }
 
 export function createSwarmDismountedEvent(
-  eventInput: ICreateSwarmDismountedEventInput,
+  input: ICreateSwarmDismountedEventInput,
 ): IGameEvent {
   const payload: ISwarmDismountedPayload = {
-    unitId: eventInput.unitId,
-    targetUnitId: eventInput.targetUnitId,
-    cause: eventInput.cause,
-    dismountDamage: eventInput.dismountDamage,
+    unitId: input.unitId,
+    targetUnitId: input.targetUnitId,
+    cause: input.cause,
+    dismountDamage: input.dismountDamage,
   };
   return {
-    ...createBattleArmorSwarmEventBase(
-      eventInput,
-      GameEventType.SwarmDismounted,
-    ),
+    ...createBattleArmorSwarmEventBase(input, GameEventType.SwarmDismounted),
     payload,
   };
 }

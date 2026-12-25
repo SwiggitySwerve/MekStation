@@ -7,7 +7,7 @@ import {
   PSRTrigger,
   UNIT_QUIRK_IDS,
   createDamagePSR,
-  createGyroPSR,
+  createRunningDamagedGyroPSR,
   createKickedPSR,
   createLegDamagePSR,
   createPushedPSR,
@@ -163,7 +163,7 @@ describe('Piloting Skill Rolls', () => {
       const psrs: IPendingPSR[] = [
         createDamagePSR('unit-1'),
         createLegDamagePSR('unit-1'),
-        createGyroPSR('unit-1'),
+        createRunningDamagedGyroPSR('unit-1'),
       ];
       // First roll: 1+1=2 (fail), remaining cleared
       const roller = makeDiceSequence([1, 1]);
@@ -180,14 +180,16 @@ describe('Piloting Skill Rolls', () => {
       expect(result.unitFell).toBe(true);
       expect(result.clearedPSRs).toHaveLength(2);
       expect(result.clearedPSRs[0].triggerSource).toBe(PSRTrigger.LegDamage);
-      expect(result.clearedPSRs[1].triggerSource).toBe(PSRTrigger.GyroHit);
+      expect(result.clearedPSRs[1].triggerSource).toBe(
+        PSRTrigger.RunningDamagedGyro,
+      );
     });
 
     it('should stop on second failure, keeping first success', () => {
       const psrs: IPendingPSR[] = [
         createDamagePSR('unit-1'),
         createLegDamagePSR('unit-1'),
-        createGyroPSR('unit-1'),
+        createRunningDamagedGyroPSR('unit-1'),
       ];
       // First roll: 6+6=12 (pass), Second roll: 1+1=2 (fail), third cleared
       const roller = makeDiceSequence([6, 6, 1, 1]);

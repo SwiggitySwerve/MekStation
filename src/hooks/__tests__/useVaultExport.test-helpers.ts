@@ -112,7 +112,6 @@ export const setupVaultExportTest = () => {
     createIdentity: jest.fn(),
     unlockIdentity: jest.fn(),
     lockIdentity: jest.fn(),
-    updateDisplayName: jest.fn(),
     clearError: jest.fn(),
   });
   mockUseIdentitySelector.mockImplementation((selector) =>

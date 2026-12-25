@@ -1,5 +1,4 @@
 import type { ISerializedUnit } from '@/types/unit/UnitSerialization';
-import type { IUnitParseResult } from '@/types/unit/UnitTypeHandler';
 import type {
   IVTOL,
   IVehicleMountedEquipment,
@@ -41,10 +40,7 @@ import { validateVehicleSourceRules } from '@/utils/construction/vehicle/sourceR
 import { getVehicleWeightClass } from '@/utils/construction/vehicle/weightClass';
 import { itemAt } from '@/utils/indexed';
 
-import {
-  AbstractUnitTypeHandler,
-  createFailureResult,
-} from './AbstractUnitTypeHandler';
+import { AbstractUnitTypeHandler } from './AbstractUnitTypeHandler';
 import {
   type UnitFieldParseMessages,
   type UnitValidationMessages,
@@ -322,13 +318,6 @@ export class VTOLUnitHandler extends AbstractUnitTypeHandler<IVTOL> {
       configuration: 'VTOL',
       rulesLevel: String(unit.rulesLevel),
     };
-  }
-
-  /**
-   * Deserialize from standard format
-   */
-  deserialize(_serialized: ISerializedUnit): IUnitParseResult<IVTOL> {
-    return createFailureResult(['VTOL deserialization not yet implemented']);
   }
 
   /**

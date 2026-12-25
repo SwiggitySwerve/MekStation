@@ -14,7 +14,7 @@ import type {
   SerializedTransaction,
 } from '@/types/campaign/SerializedCampaign';
 
-import { signFor } from '@/lib/campaign/fastForward/invariants/ledger';
+import { signFor } from '@/lib/finances/transactionSign';
 import { Money } from '@/types/campaign/Money';
 
 import { orderOfBatch } from '../acquisition/shoppingList';

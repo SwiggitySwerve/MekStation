@@ -12,7 +12,6 @@ import {
   buildAdvancedYearCellDesigns,
   isAdvancedTechArmorError,
   parseAdvancedTechArmorError,
-  probeAllAdvancedYearBehaviorCells,
   probeCellAdvancedGameYear,
   renderAdvancedYearBlk,
   type AdvancedYearCellId,
@@ -298,18 +297,6 @@ describe('real production assessAerospaceSource behavioral probes across all 3 c
       ).toEqual({ value: -1, owner: ADVANCED_YEAR_OWNER });
     },
   );
-
-  test('probeAllAdvancedYearBehaviorCells observes all 3 cells across all 5 concrete subtypes', () => {
-    const all = probeAllAdvancedYearBehaviorCells();
-    expect(Object.keys(all).sort()).toEqual([...ADVANCED_YEAR_CELL_IDS].sort());
-    for (const cellId of ADVANCED_YEAR_CELL_IDS) {
-      expect(all[cellId].status).toBe('observed');
-      expect(all[cellId].value).toBe(-1);
-    }
-    expect(
-      all['capital/TestAdvancedAerospace'].observations.map((o) => o.subtype),
-    ).toEqual(['JumpShip', 'WarShip', 'SpaceStation']);
-  });
 });
 
 describe('exact diagnostic attribution and isolated in-memory mutant kills', () => {

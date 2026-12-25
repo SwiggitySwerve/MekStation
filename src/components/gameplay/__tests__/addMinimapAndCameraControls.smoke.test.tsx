@@ -380,11 +380,15 @@ describe('Minimap click routes to onCenterAt (task 10.6)', () => {
     };
     (svg as SVGSVGElement).getBoundingClientRect = () => rect as DOMRect;
     // Click in a corner far from the viewport-rect center.
-    fireEvent.mouseDown(svg as Element, {
-      clientX: 5,
-      clientY: 5,
-      button: 0,
-    });
+    // jsdom has no PointerEvent; a MouseEvent carries the fields the map reads.
+    fireEvent(
+      svg as Element,
+      new MouseEvent('pointerdown', {
+        bubbles: true,
+        clientX: 5,
+        clientY: 5,
+      }),
+    );
     expect(onCenterAt).toHaveBeenCalled();
     const call = onCenterAt.mock.calls[0][0];
     expect(typeof call.x).toBe('number');

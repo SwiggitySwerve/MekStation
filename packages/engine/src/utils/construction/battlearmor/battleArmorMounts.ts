@@ -105,6 +105,9 @@ const ROCKET_LAUNCHERS = nameSet(
     `IS BA RLauncher-${n}`,
   ]),
 );
+
+const isOneShotMount = (id: string): boolean =>
+  /(?:OS|\(OS\))$/i.test(id) || ROCKET_LAUNCHERS.has(id.toLowerCase());
 // Java per-shot mass of BA ammo records (AmmoType.F_BATTLEARMOR).
 const KG_PER_SHOT = new Map(
   AMMUNITION_CATALOG_FILES.flatMap((file) => file.items ?? [])
@@ -244,9 +247,7 @@ export function canMakeBAAntiMekAttacks(
         (m.equipmentId.includes(':Body') ||
           m.location === BattleArmorLocation.BODY) &&
         getEquipmentEntry(nativeParts(m)[0])?.category === 'Missile' &&
-        (hasAmmo ||
-          /(?:OS|\(OS\))$/i.test(nativeParts(m)[0]) ||
-          ROCKET_LAUNCHERS.has(nativeParts(m)[0].toLowerCase())),
+        (hasAmmo || isOneShotMount(nativeParts(m)[0])),
     )
   );
 }
@@ -383,12 +384,7 @@ export function projectBAMounts(
     if ((personal || support) && infantry) continue;
     // Launchers cap their ammo pool; one-shots are not in it (BVCalculator.java:1225-1232).
     const pool = baAmmoPool(id);
-    if (
-      pool &&
-      !infantry &&
-      !/(?:OS|\(OS\))$/i.test(id) &&
-      !ROCKET_LAUNCHERS.has(id.toLowerCase())
-    )
+    if (pool && !infantry && !isOneShotMount(id))
       addBVToAmmoCapGroup(weaponPools, pool, entry.battleValue);
     const quantity = personal || support ? 1 / Math.max(1, squadSize) : 1;
     weapons.push({

@@ -14,6 +14,7 @@ import { Notice } from '@/components/ui/Notice';
 import { IVersionWithData } from '@/services/units/CustomUnitApiService';
 import { IVersionMetadata } from '@/types/persistence/UnitPersistence';
 import { getUnitEra } from '@/types/temporal/Era';
+import { plural } from '@/utils/formatting/plural';
 import {
   formatNativeUnitMass,
   getNativeMassLabel,
@@ -231,7 +232,7 @@ function PreviewDetails({ previewData }: { previewData: IVersionWithData }) {
 
       {summary.hasEquipment && (
         <DerivedValue label="Equipment">
-          {`${summary.equipmentCount} items`}
+          {plural(summary.equipmentCount, 'item')}
         </DerivedValue>
       )}
     </div>

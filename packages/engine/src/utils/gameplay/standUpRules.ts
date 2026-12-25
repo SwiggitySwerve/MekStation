@@ -115,7 +115,6 @@ export function projectStandUpPsr({
     componentDamage: unitState.componentDamage ?? DEFAULT_COMPONENT_DAMAGE,
     pilotWounds: unitState.pilotWounds,
     ...buildPsrUnitModifierInputs(unitState),
-    gyroType: unitState.gyroType,
     optionalRules,
     unitType: unitState.unitType ?? unitType,
     pilotingSkill: unitPiloting,

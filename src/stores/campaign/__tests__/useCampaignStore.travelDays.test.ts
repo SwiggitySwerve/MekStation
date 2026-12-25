@@ -9,7 +9,7 @@ import type { ICampaignRosterEntry } from '@/types/campaign/CampaignRosterEntry'
 
 import { getDayPipeline } from '@/lib/campaign/dayPipeline';
 import { registerBuiltinProcessors } from '@/lib/campaign/processors';
-import { DEFAULT_UNIT_CONFIGURATION } from '@/lib/campaign/refit/unitConfiguration';
+import { STANDARD_50_TON_CONFIGURATION } from '@/lib/campaign/refit/__tests__/standardConfiguration.test-helpers';
 import { createLoan } from '@/lib/finances/loanService';
 import { loadStarMap } from '@/lib/starmap/starMap';
 import { campaignDayStores } from '@/stores/campaign/campaignDayStores';
@@ -36,7 +36,7 @@ const CAMPAIGN_ID = 'campaign-travel-days';
 const REFIT: IRefitOrder = {
   id: 'refit-1',
   unitId: 'unit-1',
-  targetConfiguration: DEFAULT_UNIT_CONFIGURATION,
+  targetConfiguration: STANDARD_50_TON_CONFIGURATION,
   targetDesign: {
     unitRef: 'custom-atlas',
     sourceVersion: 1,

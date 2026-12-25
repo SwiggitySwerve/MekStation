@@ -6,7 +6,14 @@ import { MechConfiguration } from '@/types/unit/BattleMechInterfaces';
 
 import type { RetainedEquipmentWeightInput } from '../retainedEquipmentWeight';
 
-import { getRetainedSystemWeight } from '../retainedSystemWeight';
+import { getRetainedSystemWeightBreakdown } from '../retainedSystemWeight';
+
+/** All retained system mass of one input. */
+const systemWeight = (input: RetainedEquipmentWeightInput): number =>
+  Object.values(getRetainedSystemWeightBreakdown(input)).reduce(
+    (total, part) => total + part,
+    0,
+  );
 
 const laser = {
   instanceId: 'a',
@@ -56,16 +63,16 @@ it('charges an armored cockpit once, other armored cells individually and a turr
       },
     ],
   };
-  expect(getRetainedSystemWeight(original)).toBe(3);
+  expect(systemWeight(original)).toBe(3);
   expect(
-    getRetainedSystemWeight({
+    systemWeight({
       ...input,
       criticalSlots: { LEFT_TORSO: ['Large Laser (T)', 'Large Laser (T)'] },
     }),
   ).toBe(0);
   const headLaser = { ...laser, location: L.HEAD };
   expect(
-    getRetainedSystemWeight({
+    systemWeight({
       ...input,
       equipment: [headLaser],
       originalEquipment: [headLaser],
@@ -75,15 +82,15 @@ it('charges an armored cockpit once, other armored cells individually and a turr
       },
     }),
   ).toBe(0.5);
-  expect(getRetainedSystemWeight({ ...original, equipment: [] })).toBe(1.5);
+  expect(systemWeight({ ...original, equipment: [] })).toBe(1.5);
   expect(
-    getRetainedSystemWeight({
+    systemWeight({
       ...original,
       equipment: [{ ...laser, location: L.RIGHT_TORSO }],
     }),
   ).toBe(1.5);
   expect(
-    getRetainedSystemWeight({
+    systemWeight({
       ...original,
       equipment: [{ ...laser, equipmentId: 'ppc' }],
     }),
@@ -102,7 +109,5 @@ it.each([
     { ...laser, weight: 1, equipmentId: 'medium-laser' },
     { ...laser, equipmentId: 'vehicle-flamer' },
   ];
-  expect(getRetainedSystemWeight({ ...input, equipment, engineType })).toBe(
-    expected,
-  );
+  expect(systemWeight({ ...input, equipment, engineType })).toBe(expected);
 });

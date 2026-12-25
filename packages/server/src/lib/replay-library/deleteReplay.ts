@@ -9,6 +9,7 @@ import path from 'node:path';
 import { ReplaySource } from '@/types/gameplay';
 
 import { removeManifestEntry } from './index-writer';
+import { replayLibraryRoot } from './libraryRoot';
 
 /** A replay id is a plain file name: no dot, slash or backslash. */
 const REPLAY_ID_PATTERN = /^[A-Za-z0-9_-]+$/;
@@ -68,7 +69,7 @@ export async function deleteReplay(
   const sources = Object.values(ReplaySource);
   if (!isReplayId(gameId) || (source && !sources.includes(source)))
     return false;
-  const root = path.resolve(cwd ?? process.cwd(), 'simulation-reports');
+  const root = path.resolve(replayLibraryRoot(cwd), 'simulation-reports');
   return removeManifestEntry(
     (entry) =>
       entry.id === gameId && (!source || entry.replaySource === source),

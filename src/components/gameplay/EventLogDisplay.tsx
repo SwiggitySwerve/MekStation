@@ -333,5 +333,3 @@ export const EventLogDisplay = React.memo(function EventLogDisplay({
     </div>
   );
 });
-
-export default EventLogDisplay;

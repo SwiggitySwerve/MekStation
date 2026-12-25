@@ -31,6 +31,7 @@ import {
   type IBattleContinuation,
 } from './battleOpening';
 import { demolitionSitsOutPhase } from './demolitionState';
+import { choosesGhostTarget } from './electronicWarfare/ghostTargets';
 import {
   createAttackLockedEvent,
   createGameCreatedEvent,
@@ -70,6 +71,7 @@ export {
 import { appendEvent } from './gameSessionEvents';
 import { allUnitsLocked, deriveFoldedState } from './gameState';
 import { markNotFolded } from './gameState/foldRevision';
+import { passGhostTargets } from './ghostTargetOrders';
 import { isPhaseActivationEligible } from './unitOperability';
 export { declareAttack } from './gameSessionCore.attack';
 export {
@@ -500,7 +502,10 @@ export function passPhaseActivation(
   session: IGameSession,
   unitId: string,
 ): IGameSession {
-  assertActiveUnit(session, unitId);
+  assertActiveUnit(session, unitId, { namesGhostTarget: true });
+  // A pass before anyone fires only does without ghost targets.
+  if (choosesGhostTarget(session, unitId))
+    return passGhostTargets(session, unitId);
   switch (session.currentState.phase) {
     case GamePhase.Movement:
       return lockMovement(session, unitId);

@@ -177,17 +177,6 @@ describe('pinned MML vehicle armor limits (62bf193 UnitUtil.java:769-795,900-916
     });
   });
 
-  it('allows the pinned automatic allocation on BAR and six-side vehicles', () => {
-    expect(
-      getVehicleArmorEditorLayout({ ...combat, usesBarArmor: true })
-        .canAutoAllocate,
-    ).toBe(true);
-    expect(
-      getVehicleArmorEditorLayout({ ...combat, isSuperheavy: true })
-        .canAutoAllocate,
-    ).toBe(true);
-  });
-
   it('omits Body from combat and every support armor layout, as pinned MML', () => {
     for (const profile of [
       combat,

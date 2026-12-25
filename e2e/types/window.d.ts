@@ -76,6 +76,17 @@ declare global {
       pendingEnvelopes: number;
       pendingBytes: number;
     };
+    /** Counts one frame until it is painted; see helpers/pendingFrames.ts. */
+    __E2E_COUNT_PENDING_FRAME__?: (
+      depth: {
+        pendingEnvelopes: number;
+        pendingBytes: number;
+        peakPendingEnvelopes: number;
+        peakPendingBytes: number;
+      },
+      bytes: number,
+      painted: () => void,
+    ) => void;
     /** This context's post-warm-up JS heap reading for the tactical pack. */
     __TACTICAL_HEAP_BASELINE__?: number;
   }

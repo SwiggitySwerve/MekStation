@@ -408,8 +408,9 @@ describe('tsrs side-check', () => {
         'utf8',
       ),
     ]);
-    // The side-check runs as one late step of Simulation Checks and Linux
-    // Pack: a read-only, non-persisted token, blocking, with its own timeout.
+    // The side-check runs beside Linux packaging in Simulation Checks and
+    // Linux Pack: a read-only, non-persisted token, and a blocking step with
+    // its own timeout that reports it.
     const job = workflow.jobs['simulation-checks'];
     expect(job['runs-on']).toBe('ubuntu-latest');
     expect(job.permissions).toEqual({ contents: 'read' });
@@ -423,20 +424,23 @@ describe('tsrs side-check', () => {
         uses: './.github/actions/setup-node-and-install',
       }),
     );
-    const tsrsSteps = job.steps.filter(
-      (step: { run?: string }) => step.run?.includes('tsrs') ?? false,
+    const at = (name: string) =>
+      job.steps.findIndex((step: { name?: string }) => step.name === name);
+    const started = at('Start the compiler comparison');
+    const reported = at('Compare Microsoft TypeScript and tsrs diagnostics');
+    expect(started).toBeGreaterThan(at('Generate Next.js route types'));
+    expect(reported).toBeGreaterThan(started);
+    expect(job.steps[started].run).toBe(
+      'node scripts/ci/background-step.mjs start compilers -- "node scripts/qc/tsrs-side-check.mjs"',
     );
-    expect(tsrsSteps.map((step: { run: string }) => step.run)).toEqual([
-      'node scripts/qc/tsrs-side-check.mjs',
-    ]);
-    for (const step of tsrsSteps) {
-      expect(step['continue-on-error']).toBeUndefined();
-      expect(step['timeout-minutes']).toBe(10);
-      expect(step.name).not.toContain('advisory');
-      expect(step.if).toBe(
+    expect(job.steps[reported].run).toBe(
+      'node scripts/ci/background-step.mjs wait compilers',
+    );
+    expect(job.steps[reported]['timeout-minutes']).toBe(10);
+    for (const index of [started, reported])
+      expect(job.steps[index].if).toBe(
         "${{ !cancelled() && needs.detect-changes.outputs.compilers == 'true' }}",
       );
-    }
     // Every step, the compiler comparison included, blocks this job.
     for (const step of job.steps)
       expect(step['continue-on-error']).toBeUndefined();

@@ -327,7 +327,7 @@ describe('Phase 4 capstone — full campaign round-trip with audit ledger + fulf
       //    we exercise the store actions the CTA fires.
       // ---------------------------------------------------------------
       store.getState().markBattleReviewed(outcome.matchId);
-      expect(store.getState().getReviewedAt(outcome.matchId)).not.toBeNull();
+      expect(store.getState().reviewedBattleIds[outcome.matchId]).toBeDefined();
       // markBattleReviewed dequeues — re-enqueue per Slice 4.1.
       store.getState().enqueueOutcome(outcome);
       expect(store.getState().getPendingOutcomeCount()).toBe(1);
@@ -476,7 +476,6 @@ describe('Phase 4 capstone — full campaign round-trip with audit ledger + fulf
       expect(store.getState().getPendingOutcomeCount()).toBe(0);
       store.getState().advanceDay();
       const finalCampaign = store.getState().getCampaign();
-      void finalCampaign;
       const finalPilot = useCampaignRosterStore
         .getState()
         .pilots.find((p) => p.pilotId === 'unit-A');

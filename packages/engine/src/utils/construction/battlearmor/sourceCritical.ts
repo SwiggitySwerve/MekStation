@@ -21,6 +21,8 @@ import {
 } from '@/types/unit/PersonnelInterfaces';
 import { plural } from '@/utils/formatting/plural';
 
+import type { BAMountContext } from './sourceEquipmentMass';
+
 import { stripBattleArmorMountQualifiers } from './libraryMapping';
 import {
   buildBattleArmorCarrierLinks,
@@ -28,7 +30,6 @@ import {
 } from './sourceCriticalCarriers';
 import {
   resolveBattleArmorCriticalMount,
-  type BACriticalMountContext,
   type ResolvedBACriticalMount,
 } from './sourceCriticalCatalog';
 import {
@@ -153,7 +154,7 @@ export function validateBattleArmorSourceCriticals(
     equipByLocLower.set(key.trim().toLowerCase(), lines);
   }
 
-  const context: BACriticalMountContext = {
+  const context: BAMountContext = {
     weightClass: h.weightClass,
     isClanChassis: h.isClanChassis,
     isMixedTech: h.isMixedTech,
@@ -227,7 +228,7 @@ function unitCriticalShape(unit: {
 function resolveUnitMounts(
   equipment: readonly IBattleArmorMountedEquipment[],
   squadSize: number,
-  context: BACriticalMountContext,
+  context: BAMountContext,
 ): {
   readonly resolvedMounts: ResolvedBACriticalMount[];
   readonly unresolved: string[];
@@ -399,7 +400,7 @@ export function validateBattleArmorUnitCriticals(
     );
   }
 
-  const context: BACriticalMountContext = {
+  const context: BAMountContext = {
     weightClass,
     isClanChassis,
     isMixedTech: native?.ok === true && native.header.isMixedTech,

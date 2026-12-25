@@ -160,11 +160,6 @@ Sources: `CombatVehicleBVCalculator.java:56-80`,
 `Tank.java:1570-1575`; TMM consumes supplied assembled run rather than deriving
 it again.
 
-The public `calculateVehicleTMM` compatibility helper retains its existing
-effective-MP/submarine override, unconditional VTOL running bonus and shared
-positive-only jump guard (including NaN rejection). `battleValueMovement.test.ts`
-pins those contracts independently of defensive BV.
-
 ## Catalog combat adaptation
 
 `CompendiumAdapter.vehicle.ts` transports vehicle contracts through the shared

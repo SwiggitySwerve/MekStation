@@ -21,7 +21,7 @@ export function GableRoof(block: Block): React.ReactElement {
     ? [0.22, 0.38, 0.62, 0.78].map((t) => y + h * t)
     : [0.22, 0.38, 0.62, 0.78].map((t) => x + w * t);
   return (
-    <g key={`gable-${x}-${y}`}>
+    <g>
       {horizontal ? (
         <>
           <rect x={x} y={y} width={w} height={h / 2} fill="#c49c7b" />
@@ -89,7 +89,7 @@ function FlatRoof(
   const [x, y, w, h] = block;
   const p = tones.parapet;
   return (
-    <g key={`flat-${x}-${y}`}>
+    <g>
       <rect x={x} y={y} width={w} height={h} fill={tones.roof} />
       <path
         d={`M${x},${y + h} L${x},${y} L${x + w},${y} L${x + w - p},${y + p} L${x + p},${y + p} L${x + p},${y + h - p} Z`}
@@ -252,7 +252,7 @@ export function HardenedRoof(block: Block): React.ReactElement {
   const cx = x + w / 2;
   const cy = y + h / 2;
   return (
-    <g key={`hard-${x}-${y}`}>
+    <g>
       <rect x={x} y={y} width={w} height={h} fill="#6f6a5e" />
       <path
         d={`M${x},${y} L${x + w},${y} L${x + w - b},${y + b} L${x + b},${y + b} L${x + b},${y + h - b} L${x},${y + h} Z`}

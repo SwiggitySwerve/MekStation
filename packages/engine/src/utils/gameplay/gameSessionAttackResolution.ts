@@ -525,7 +525,7 @@ function resolveDeclaration(
             board.events.length,
             turn,
             attackerId,
-            targetId,
+            shotTargetId,
             weaponId,
             attackRoll.total,
             weaponToHitNumber,

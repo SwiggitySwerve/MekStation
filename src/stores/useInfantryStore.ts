@@ -319,13 +319,6 @@ export function createInfantryStore(
               };
             }),
 
-          clearFieldGuns: () =>
-            setWithBV({
-              fieldGuns: [],
-              isModified: true,
-              lastModifiedAt: Date.now(),
-            }),
-
           // =================================================================
           // Metadata Actions
           // =================================================================
@@ -381,19 +374,4 @@ export function useInfantryStore<T>(selector: (state: InfantryStore) => T): T {
   }
 
   return useStore(store, selector);
-}
-
-/**
- * Hook to get the entire Infantry store API
- */
-export function useInfantryStoreApi(): StoreApi<InfantryStore> {
-  const store = useContext(InfantryStoreContext);
-
-  if (!store) {
-    throw new Error(
-      'useInfantryStoreApi must be used within an InfantryStoreProvider.',
-    );
-  }
-
-  return store;
 }

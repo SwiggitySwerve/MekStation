@@ -56,7 +56,6 @@ export function applyAirMekLandingControlPSR(
     pilotWounds: unitState.pilotWounds,
     diceRoller,
     ...buildPsrUnitModifierInputs(unitState, unit),
-    gyroType: unitState.gyroType ?? unit?.gyroType,
     optionalRules: session.config.optionalRules,
   });
 

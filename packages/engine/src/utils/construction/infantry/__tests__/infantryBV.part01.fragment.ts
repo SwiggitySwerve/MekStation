@@ -3,7 +3,6 @@ import { InfantryArmorKit } from '@/types/unit/PersonnelInterfaces';
 
 import {
   calculateInfantryBV,
-  calculateInfantryPerTrooperBV,
   calculateInfantryPrimaryBV,
   calculateInfantrySecondaryBV,
   getInfantryMotiveMultiplier,
@@ -89,7 +88,7 @@ describe('Infantry Per-Trooper BV - Armor Kit Modifier', () => {
         damageDivisor: 1,
       },
     });
-    expect(calculateInfantryPerTrooperBV(input)).toBe(15);
+    expect(calculateInfantryBV(input).perTrooper).toBe(15);
   });
 
   it('Flak kit adds 2 BV per trooper', () => {
@@ -101,12 +100,12 @@ describe('Infantry Per-Trooper BV - Armor Kit Modifier', () => {
         damageDivisor: 10,
       },
     });
-    expect(calculateInfantryPerTrooperBV(input)).toBe(3);
+    expect(calculateInfantryBV(input).perTrooper).toBe(3);
   });
 
   it('NONE kit contributes 0 BV', () => {
     const input = baseInput({ armorKit: InfantryArmorKit.NONE });
-    expect(calculateInfantryPerTrooperBV(input)).toBe(12);
+    expect(calculateInfantryBV(input).perTrooper).toBe(12);
   });
 
   it('clamps per-trooper BV at 0 (never negative)', () => {
@@ -118,7 +117,7 @@ describe('Infantry Per-Trooper BV - Armor Kit Modifier', () => {
         damageDivisor: 1,
       },
     });
-    expect(calculateInfantryPerTrooperBV(input)).toBe(0);
+    expect(calculateInfantryBV(input).perTrooper).toBe(0);
   });
 });
 

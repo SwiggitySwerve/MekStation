@@ -234,23 +234,5 @@ describe('PhaseBanner', () => {
       expect(status).toHaveClass('truncate');
       expect(status).toHaveAttribute('title', longStatus);
     });
-
-    it('keeps the drawer toggle keyboard reachable', () => {
-      const onToggleDrawer = jest.fn();
-      render(
-        <PhaseBanner
-          {...defaultProps}
-          compact
-          drawer={{ isDrawerOpen: false, onToggleDrawer }}
-        />,
-      );
-      const toggle = screen.getByTestId('record-sheet-drawer-toggle');
-      toggle.focus();
-      expect(toggle).toHaveFocus();
-      expect(toggle).toHaveAttribute('aria-expanded', 'false');
-      expect(toggle).toHaveAttribute('aria-controls', 'record-sheet-drawer');
-      fireEvent.click(toggle);
-      expect(onToggleDrawer).toHaveBeenCalledTimes(1);
-    });
   });
 });

@@ -437,16 +437,4 @@ describe('RecordSheetService unified pipeline', () => {
     expect(printWindow?.close).toHaveBeenCalledTimes(1);
     expect(printWindow?.print).not.toHaveBeenCalled();
   });
-
-  it('keeps the legacy print(canvas) API working', () => {
-    const canvas = createMockCanvas();
-    const printWindow = createPrintWindow();
-    mockWindowOpen(printWindow);
-
-    service.print(canvas as unknown as HTMLCanvasElement);
-
-    expect(window.open).toHaveBeenCalled();
-    expect(printWindow?.document?.write).toHaveBeenCalled();
-    expect(printWindow?.document?.close).toHaveBeenCalled();
-  });
 });

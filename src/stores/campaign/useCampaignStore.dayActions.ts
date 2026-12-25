@@ -32,7 +32,7 @@ import type {
   MaybePromise,
 } from './useCampaignStore.types';
 
-import { advanceDayLocally, isPromiseLike } from './campaignDayCommit';
+import { advanceDayLocally } from './campaignDayCommit';
 import { ONE_DAY, type ICampaignAdvance } from './campaignDayCompute';
 import { campaignDayStores } from './campaignDayStores';
 import { journeyAdvance } from './campaignJourney';
@@ -43,6 +43,7 @@ import {
   warnCoopDayAdvanceWithoutHost,
 } from './coopDayAdvance';
 import { inHostClockTurn } from './hostClockTurn';
+import { isPromiseLike } from './maybePromise';
 import { finishOwedDay } from './owedDayCommit';
 import { withStarMap } from './withStarMap';
 

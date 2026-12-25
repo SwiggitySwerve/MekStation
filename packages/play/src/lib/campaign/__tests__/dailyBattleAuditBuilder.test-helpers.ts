@@ -205,6 +205,42 @@ describe('buildDailyBattleAuditEntry', () => {
     expect(entry?.pilotsMia).toBe(1);
   });
 
+  it('leaves the other side out of the pilot tallies', () => {
+    const killed = {
+      conscious: false,
+      wounds: 6,
+      killed: true,
+      finalStatus: PilotFinalStatus.KIA,
+    };
+    const entry = buildDailyBattleAuditEntry({
+      before: makeCampaign(),
+      after: makeCampaign(),
+      beforeRoster: [],
+      afterRoster: [],
+      appliedOutcomes: [
+        makeOutcome({
+          unitDeltas: [
+            makeDelta({ unitId: 'pilot-A' }),
+            makeDelta({
+              unitId: 'enemy-1',
+              side: GameSide.Opponent,
+              pilotState: killed,
+            }),
+            makeDelta({
+              unitId: 'enemy-2',
+              side: GameSide.Opponent,
+              pilotState: killed,
+            }),
+          ],
+        }),
+      ],
+      events: [],
+      date: new Date('3025-06-15'),
+    });
+
+    expect(entry?.pilotsKia).toBe(0);
+  });
+
   it('sums campaignXpEarned delta across before/after roster snapshots', () => {
     // Per PR4 of `wire-iperson-hard-cutover`: XP delta now diffs the
     // beforeRoster/afterRoster snapshots (the legacy personnel Map is

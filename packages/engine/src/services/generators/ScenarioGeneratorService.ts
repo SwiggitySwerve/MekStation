@@ -15,10 +15,7 @@ import {
   getModifiersForScenarioType,
   isModifierApplied,
 } from '../../constants/scenario/modifiers';
-import {
-  getScenarioTemplateById,
-  SCENARIO_TEMPLATES,
-} from '../../constants/scenario/templates';
+import { SCENARIO_TEMPLATES } from '../../constants/scenario/templates';
 import {
   BiomeType,
   type IBattleModifier,
@@ -47,15 +44,13 @@ const MAX_OPPONENT_DRAWS = 20;
  * Creates complete battle scenarios with OpFor, modifiers, and map configuration.
  */
 export class ScenarioGeneratorService {
-  private seed: number | null = null;
-  /** Current state of the PRNG (separate from original seed for reproducibility) */
+  /** Current state of the seeded PRNG; null means Math.random. */
   private prngState: number | null = null;
 
   /**
    * Set a seed for reproducible random generation.
    */
   setSeed = (seed: number): void => {
-    this.seed = seed;
     this.prngState = seed;
   };
 
@@ -63,13 +58,12 @@ export class ScenarioGeneratorService {
    * Clear the seed to use true random generation.
    */
   clearSeed = (): void => {
-    this.seed = null;
     this.prngState = null;
   };
 
   /**
    * Generate a random number (seeded or true random).
-   * Uses prngState to advance the sequence while preserving the original seed.
+   * A seeded run advances prngState.
    */
   private random(): number {
     if (this.prngState !== null) {
@@ -440,41 +434,6 @@ export class ScenarioGeneratorService {
     // Keep the five-turn floor when modifiers exhaust a finite limit.
     return Math.max(5, turnLimit);
   }
-
-  /**
-   * Get all available scenario templates.
-   */
-  getAvailableTemplates = (): readonly IScenarioTemplate[] => {
-    return SCENARIO_TEMPLATES;
-  };
-
-  /**
-   * Get a template by ID.
-   */
-  getTemplateById = (id: string): IScenarioTemplate | undefined => {
-    return getScenarioTemplateById(id);
-  };
-
-  /**
-   * Get all available biomes.
-   */
-  getAvailableBiomes = (): readonly BiomeType[] => {
-    return Object.values(BiomeType);
-  };
-
-  /**
-   * Get map presets for a biome.
-   */
-  getMapPresetsForBiome = (biome: BiomeType): readonly IMapPreset[] => {
-    return getMapPresetsByBiome(biome);
-  };
-
-  /**
-   * Get all available modifiers.
-   */
-  getAvailableModifiers = (): readonly IBattleModifier[] => {
-    return BATTLE_MODIFIERS;
-  };
 }
 
 // =============================================================================

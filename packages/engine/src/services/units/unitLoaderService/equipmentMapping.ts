@@ -195,9 +195,3 @@ function summaryReliesOnCells(
       item.slots === undefined && mapMechLocation(item.location) !== undefined,
   );
 }
-
-export function mapEquipment(
-  ...args: Parameters<typeof mapEquipmentWithDiagnostics>
-): IMountedEquipmentInstance[] {
-  return mapEquipmentWithDiagnostics(...args).equipment;
-}

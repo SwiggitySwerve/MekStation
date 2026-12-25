@@ -116,23 +116,10 @@ export const useCampaignRosterStore = create<CampaignRosterStore>()(
         return true;
       },
 
-      removeUnit: (unitId) => {
-        set((state) => ({
-          units: state.units.filter((u) => u.unitId !== unitId),
-        }));
-      },
-
       addPilot: (pilot) => {
         set((state) => ({
           pilots: [...state.pilots, pilot],
         }));
-      },
-
-      removePilot: (pilotId) => {
-        set((state) => ({
-          pilots: state.pilots.filter((p) => p.pilotId !== pilotId),
-        }));
-        forgetLapsedCommanders(get());
       },
 
       applyPilotPatches: (patches) => {
@@ -176,24 +163,6 @@ export const useCampaignRosterStore = create<CampaignRosterStore>()(
         const campaign = getCampaignStoreForRoster()?.getState().campaign;
         return selectUnitReadiness({ unit, campaign, pilots: get().pilots })
           .readiness;
-      },
-
-      getUnitsWithReadiness: () => {
-        const campaign = getCampaignStoreForRoster()?.getState().campaign;
-        return get().units.map(
-          (unit) =>
-            selectUnitReadiness({ unit, campaign, pilots: get().pilots }).unit,
-        );
-      },
-
-      getDeployableUnits: () => {
-        const campaign = getCampaignStoreForRoster()?.getState().campaign;
-        return get()
-          .units.map((unit) =>
-            selectUnitReadiness({ unit, campaign, pilots: get().pilots }),
-          )
-          .filter((entry) => entry.status !== 'blocked')
-          .map((entry) => entry.unit);
       },
 
       // ===================================================================
@@ -254,10 +223,6 @@ export const useCampaignRosterStore = create<CampaignRosterStore>()(
         const { missions, activeMissionId } = get();
         if (!activeMissionId) return null;
         return missions.find((m) => m.id === activeMissionId) ?? null;
-      },
-
-      setActiveMission: (missionId) => {
-        set({ activeMissionId: missionId });
       },
 
       reset: () => {

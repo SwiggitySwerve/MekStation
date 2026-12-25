@@ -578,6 +578,7 @@ function applyHitGroup(
           targetForCritical.unitType,
         ),
       optionalRules: currentSession.config.optionalRules,
+      gyroType: targetForCritical.gyroType,
     };
   };
   const damageState = {

@@ -81,7 +81,6 @@ function unusedCatalogService(): ICanonicalUnitService {
         _options?: UnitLookupOptions,
       ): Promise<IFullUnit | null> => null,
     ),
-    getByIds: async (_ids: string[]): Promise<IFullUnit[]> => [],
     query: async (
       _criteria: IUnitQueryCriteria,
     ): Promise<readonly IUnitIndexEntry[]> => [],

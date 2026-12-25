@@ -82,11 +82,6 @@ export interface AppearanceState {
   revertAppearance: () => void;
   initDraftAppearance: () => void;
 
-  // Getters for effective (draft or saved) appearance
-  getEffectiveAccentColor: () => AccentColor;
-  getEffectiveUITheme: () => UITheme;
-  getEffectiveFontSize: () => FontSize;
-
   // Reset
   resetToDefaults: () => void;
 }
@@ -105,9 +100,6 @@ type ActionKeys =
   | 'saveOtherAppearance'
   | 'revertAppearance'
   | 'initDraftAppearance'
-  | 'getEffectiveAccentColor'
-  | 'getEffectiveUITheme'
-  | 'getEffectiveFontSize'
   | 'resetToDefaults';
 
 const DEFAULT_APPEARANCE: Omit<AppearanceState, ActionKeys> = {
@@ -125,7 +117,7 @@ const DEFAULT_APPEARANCE: Omit<AppearanceState, ActionKeys> = {
  */
 export const useAppearanceStore = create<AppearanceState>()(
   persist(
-    (set, get) => ({
+    (set) => ({
       ...DEFAULT_APPEARANCE,
 
       // Direct setters (immediately persisted)
@@ -247,22 +239,6 @@ export const useAppearanceStore = create<AppearanceState>()(
           hasUnsavedUITheme: false,
           hasUnsavedOtherAppearance: false,
         }),
-
-      // Getters for effective appearance (draft if exists, otherwise saved)
-      getEffectiveAccentColor: () => {
-        const state = get();
-        return state.draftAppearance?.accentColor ?? state.accentColor;
-      },
-
-      getEffectiveUITheme: () => {
-        const state = get();
-        return state.draftAppearance?.uiTheme ?? state.uiTheme;
-      },
-
-      getEffectiveFontSize: () => {
-        const state = get();
-        return state.draftAppearance?.fontSize ?? state.fontSize;
-      },
 
       resetToDefaults: () =>
         set({

@@ -17,7 +17,6 @@
 import {
   ENGINE_DEFINITIONS,
   EngineType,
-  isFusionEngineType,
   VehicleOnlyEngineType,
   type VehicleEngineType,
 } from '@/types/construction/EngineType';
@@ -437,7 +436,7 @@ export function validateVehicleEngine(
   }
 
   // Warning: cruise MP of 1 is legal but very slow
-  if (cruiseMP < 2) {
+  if (cruiseMP === 1) {
     warnings.push('Cruise MP of 1 is legal but results in a very slow vehicle');
   }
 

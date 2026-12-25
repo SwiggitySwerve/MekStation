@@ -81,6 +81,21 @@ describe('weaponEffectMap', () => {
     },
   );
 
+  it.each([
+    ['rocket-launcher-10-1', 10],
+    ['rocket-launcher-20', 20],
+    ['rl15-2', 15],
+    ['rl-5-1', 5],
+  ])('draws %s as a salvo of %i rockets', (weaponId, tubes) => {
+    expect(resolveWeaponEffect(attackPayload({ weaponId }))).toMatchObject({
+      category: 'missile',
+      primitive: 'missile',
+      color: ATTACK_EFFECT_COLORS.missileYellow,
+      projectileCount: tubes,
+      staggerMs: 30,
+    });
+  });
+
   it('maps physical variants to ring and arc metadata', () => {
     expect(
       resolvePhysicalAttackEffect(physicalPayload({ attackType: 'kick' })),

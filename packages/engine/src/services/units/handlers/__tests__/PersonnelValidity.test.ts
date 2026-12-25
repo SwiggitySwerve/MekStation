@@ -1,5 +1,4 @@
 import { createHash } from 'node:crypto';
-import { readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 
 import type { IBlkDocument } from '@/types/formats/BlkFormat';
@@ -107,49 +106,4 @@ it('uses the armor introduction year margin and accepts an allocated NIU', () =>
     load(niu.content.replace('BABattleMechNIU', 'BABattleMechNIU:Body'))
       .validation.isValid,
   ).toBe(true);
-});
-
-// Optional full pinned corpus measurement; portable fixtures above always run in CI.
-const corpus = process.env.PERSONNEL_CORPUS;
-(corpus ? it : it.skip)('measures every BA and infantry source', () => {
-  const rows = readFileSync(join(corpus!, 'oracle.jsonl'), 'utf8')
-    .trim()
-    .split('\n')
-    .map(
-      (line) =>
-        JSON.parse(line) as {
-          path: string;
-          concreteFamily: string;
-          construction: { valid: boolean; diagnostics: string };
-        },
-    )
-    .filter((r) => ['BattleArmor', 'ConvInfantry'].includes(r.concreteFamily));
-  const results = rows.map((r) => {
-    const { validation, bv } = load(
-      readFileSync(join(corpus!, 'sources', r.path), 'utf8'),
-    );
-    return {
-      path: r.path,
-      family: r.concreteFamily,
-      java: r.construction.valid,
-      local: validation,
-      bv,
-      javaDiagnostics: r.construction.diagnostics,
-    };
-  });
-  writeFileSync(
-    join(corpus!, `${process.env.PERSONNEL_PHASE}.json`),
-    JSON.stringify(results, null, 2),
-  );
-  expect(results).toHaveLength(3008);
-  if (process.env.PERSONNEL_PHASE !== 'before') {
-    expect(results.filter((r) => r.java !== r.local.isValid)).toEqual([]);
-    expect(
-      results.filter(
-        (r) =>
-          !r.java &&
-          !r.local.errors.join('\n').includes(r.javaDiagnostics.trim()),
-      ),
-    ).toEqual([]);
-  }
 });

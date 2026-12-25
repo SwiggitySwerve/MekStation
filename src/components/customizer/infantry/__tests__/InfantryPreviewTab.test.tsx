@@ -190,9 +190,6 @@ describe('InfantryPreviewTab print reservation', () => {
     const renderPreview = jest
       .spyOn(service, 'renderPreview')
       .mockResolvedValue(undefined);
-    const print = jest.spyOn(service, 'print').mockImplementation(() => {
-      order.push('print');
-    });
 
     const store = makeInfantryStore();
     render(
@@ -204,7 +201,6 @@ describe('InfantryPreviewTab print reservation', () => {
     order.length = 0;
     extractedForPrint.length = 0;
     renderPreview.mockClear();
-    print.mockClear();
     printRecordSheet.mockClear();
 
     const createElement = jest.spyOn(document, 'createElement');
@@ -223,7 +219,6 @@ describe('InfantryPreviewTab print reservation', () => {
       }),
     );
     expect(renderPreview).not.toHaveBeenCalled();
-    expect(print).not.toHaveBeenCalled();
     expect(
       createElement.mock.calls.some((call) => String(call[0]) === 'canvas'),
     ).toBe(false);

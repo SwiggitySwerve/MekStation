@@ -4,26 +4,11 @@
  * Tests for VTOL BLK parsing, validation, and serialization
  */
 
-import { VTOLLocation } from '@/types/construction/UnitLocation';
-import { TechBase, WeightClass, RulesLevel } from '@/types/enums';
-import { IBlkDocument } from '@/types/formats/BlkFormat';
-import { GroundMotionType } from '@/types/unit/BaseUnitInterfaces';
 import { UnitType } from '@/types/unit/BattleMechInterfaces';
-import { TurretType, IVTOL } from '@/types/unit/VehicleInterfaces';
 
 import { VTOLUnitHandler, createVTOLHandler } from '../VTOLUnitHandler';
 // ============================================================================
-import {
-  createMockBlkDocument,
-  createChinTurretVTOLDocument,
-  createScoutVTOLDocument,
-  createHeavyVTOLDocument,
-  createClanVTOLDocument,
-  createOverweightVTOLDocument,
-  createNoMovementVTOLDocument,
-  createCustomRotorVTOLDocument,
-  createExcessiveRotorArmorDocument,
-} from './VTOLUnitHandler.test-helpers';
+import { createMockBlkDocument } from './VTOLUnitHandler.test-helpers';
 
 describe('VTOLUnitHandler', () => {
   let handler: VTOLUnitHandler;
@@ -105,51 +90,6 @@ describe('VTOLUnitHandler', () => {
 
       const serializeResult = handler.serialize(parseResult.data!.unit);
       expect(serializeResult.data?.serialized?.rulesLevel).toBeDefined();
-    });
-  });
-
-  // ==========================================================================
-  // deserialize
-  // ==========================================================================
-
-  describe('deserialize', () => {
-    it('should return not implemented error', () => {
-      const serialized = {
-        id: 'test-vtol',
-        chassis: 'Test',
-        model: 'V1',
-        unitType: 'VTOL',
-        configuration: 'VTOL',
-        techBase: 'Inner Sphere',
-        rulesLevel: 'Standard',
-        era: 'Succession Wars',
-        year: 3025,
-        tonnage: 20,
-        engine: { type: 'Standard', rating: 160 },
-        gyro: { type: 'Standard' },
-        cockpit: 'Standard',
-        structure: { type: 'Standard' },
-        armor: {
-          type: 'Standard',
-          allocation: {
-            Front: 16,
-            Left: 10,
-            Right: 10,
-            Rear: 8,
-            Rotor: 2,
-          },
-        },
-        heatSinks: { type: 'Single', count: 10 },
-        movement: { walk: 8, jump: 0 },
-        equipment: [],
-        criticalSlots: {},
-      };
-
-      const result = handler.deserialize(serialized);
-      expect(result.success).toBe(false);
-      expect(
-        result.error!.errors.some((e) => e.includes('not yet implemented')),
-      ).toBe(true);
     });
   });
 

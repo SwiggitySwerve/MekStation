@@ -378,30 +378,35 @@ export class UnitRepository implements IUnitRepository {
     Pick<IUnitIndexEntry, 'family'>)[] => {
     const db = getSQLiteService().getDatabase();
 
+    // json_extract fails the whole query on data it cannot parse, so it reads
+    // `doc`, which is NULL for such a row; the row is then skipped below.
     const rows = db
       .prepare(`
       SELECT id, chassis, variant, tonnage, tech_base, era, rules_level, 
              unit_type, current_version, created_at, updated_at,
-             json_extract(data, '$.family') AS family,
-             json_extract(data, '$.year') AS year,
-             json_extract(data, '$.motionType') AS motion_type,
-             json_extract(data, '$.weightClass') AS weight_class,
-             json_extract(data, '$.smallUnitEditor.weightClass') AS editor_weight_class,
-             json_extract(data, '$.subType') AS sub_type,
-             json_extract(data, '$.aerospaceSubType') AS aerospace_sub_type,
-             json_extract(data, '$.isFixedWingSupport') AS is_fixed_wing_support,
-             json_extract(data, '$.aerospaceEditor.aerospaceSubType') AS editor_aerospace_sub_type,
-             json_extract(data, '$.aerospaceEditor.isFixedWingSupport') AS editor_is_fixed_wing_support
-      FROM custom_units
+             doc IS NULL AS unreadable,
+             json_extract(doc, '$.family') AS family,
+             json_extract(doc, '$.year') AS year,
+             json_extract(doc, '$.motionType') AS motion_type,
+             json_extract(doc, '$.weightClass') AS weight_class,
+             json_extract(doc, '$.smallUnitEditor.weightClass') AS editor_weight_class,
+             json_extract(doc, '$.subType') AS sub_type,
+             json_extract(doc, '$.aerospaceSubType') AS aerospace_sub_type,
+             json_extract(doc, '$.isFixedWingSupport') AS is_fixed_wing_support,
+             json_extract(doc, '$.aerospaceEditor.aerospaceSubType') AS editor_aerospace_sub_type,
+             json_extract(doc, '$.aerospaceEditor.isFixedWingSupport') AS editor_is_fixed_wing_support
+      FROM (
+        SELECT *, CASE WHEN json_valid(data) THEN data END AS doc
+        FROM custom_units
+      )
       ORDER BY chassis, variant
     `)
-      .all() as CustomUnitRow[];
+      .all() as (CustomUnitRow & { unreadable: number })[];
 
-    return mapRowsSkippingFailures(
-      rows,
-      'custom unit row',
-      mapCustomUnitRowToIndexEntry,
-    );
+    return mapRowsSkippingFailures(rows, 'custom unit row', (row) => {
+      if (row.unreadable) throw new Error('stored data is not readable JSON');
+      return mapCustomUnitRowToIndexEntry(row);
+    });
   };
 
   /**

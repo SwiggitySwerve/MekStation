@@ -15,6 +15,7 @@ import {
   SPRINTING,
   PRONE_ONE_ARM,
   PROBES_THROUGH_WOODS,
+  GHOST_TARGETS_OPTION,
 } from '@/constants/scenario/battleSetupRules';
 
 import type { ICampaignOptionMeta } from './campaignOptionMeta';
@@ -177,6 +178,14 @@ export const COMBAT_FORCE_OPTIONS: Record<string, ICampaignOptionMeta> = {
     description: PROBES_THROUGH_WOODS.description,
     type: 'boolean',
     defaultValue: defaults.probesSeeThroughWoods ?? false,
+  },
+  ghostTargets: {
+    key: 'ghostTargets',
+    group: OptionGroupId.Combat,
+    label: GHOST_TARGETS_OPTION.label,
+    description: GHOST_TARGETS_OPTION.description,
+    type: 'boolean',
+    defaultValue: defaults.ghostTargets ?? false,
   },
   useAtBScenarios: {
     key: 'useAtBScenarios',

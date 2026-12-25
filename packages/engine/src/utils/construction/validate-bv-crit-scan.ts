@@ -33,6 +33,7 @@ export function scanCrits(unit: UnitData, unitId?: string): CritScan {
     const ml = toMechLoc(loc);
     if (!Array.isArray(slots)) continue;
     let prevSlotClean: string | null = null;
+    let hvacSlot = 0;
     for (const rawSlot of slots) {
       if (!rawSlot || typeof rawSlot !== 'string') {
         prevSlotClean = null;
@@ -83,46 +84,41 @@ export function scanCrits(unit: UnitData, unitId?: string): CritScan {
         // - If equipment BV > 0: add equipmentBV * 0.05 per crit slot
         // - If equipment BV == 0: add 5 per crit slot (flat fallback for system crits)
         // - PPC Capacitor is SKIPPED (its BV folds into the PPC weapon's armored calc)
-        if (lo.includes('(armored)') || lo.includes('armored')) {
-          const isArmoredComponent =
-            lo.includes('(armored)') ||
-            (lo.endsWith('armored') && !lo.includes('armor'));
-          if (isArmoredComponent) {
-            // Strip (Armored) suffix and resolve equipment BV
-            const armoredName = clean.replace(/\s*\(armored\)/gi, '').trim();
-            const armoredLo = armoredName.toLowerCase();
-            // PPC Capacitor (armored): skip per MegaMek — its BV is folded into
-            // the linked PPC weapon's armored BV calc (handled in post-scan correction)
-            if (
-              armoredLo.includes('ppc capacitor') ||
-              armoredLo.includes('ppccapacitor')
-            ) {
-              if (loc) r.armoredPPCCapLocs.push(loc);
-              // Do NOT add to armoredComponentBV here — handled below
-            }
-            // System crits (gyro, engine, actuators, sensors, etc.) have BV=0 → flat 5
-            else if (
-              // MtfFile.java:962-999, Mek.java:6582-6597 (48fcb2f64).
-              // Retain legacy engine and gyro spellings plus LAM systems.
-              isMTFCriticalSlotSystemName(armoredName) ||
-              /^(?:(?:xl|light|compact|xxl) engine|heavy.?duty gyro|landing gear|avionics)$/i.test(
-                armoredName,
-              )
-            ) {
-              r.armoredComponentBV += 5;
-              if (armoredLo.includes('gyro')) r.armoredGyroSlots++;
+        if (lo.includes('(armored)')) {
+          // Strip (Armored) suffix and resolve equipment BV
+          const armoredName = clean.replace(/\s*\(armored\)/gi, '').trim();
+          const armoredLo = armoredName.toLowerCase();
+          // PPC Capacitor (armored): skip per MegaMek — its BV is folded into
+          // the linked PPC weapon's armored BV calc (handled in post-scan correction)
+          if (
+            armoredLo.includes('ppc capacitor') ||
+            armoredLo.includes('ppccapacitor')
+          ) {
+            if (loc) r.armoredPPCCapLocs.push(loc);
+            // Do NOT add to armoredComponentBV here — handled below
+          }
+          // System crits (gyro, engine, actuators, sensors, etc.) have BV=0 → flat 5
+          else if (
+            // MtfFile.java:962-999, Mek.java:6582-6597 (48fcb2f64).
+            // Retain legacy engine and gyro spellings plus LAM systems.
+            isMTFCriticalSlotSystemName(armoredName) ||
+            /^(?:(?:xl|light|compact|xxl) engine|heavy.?duty gyro|landing gear|avionics)$/i.test(
+              armoredName,
+            )
+          ) {
+            r.armoredComponentBV += 5;
+            if (armoredLo.includes('gyro')) r.armoredGyroSlots++;
+          } else {
+            // Try to resolve equipment BV from catalog
+            const eqResult = resolveWeaponForUnit(
+              criticalWeaponId(armoredName),
+              unit.techBase || 'INNER_SPHERE',
+            );
+            if (eqResult.resolved && eqResult.battleValue > 0) {
+              r.armoredComponentBV += eqResult.battleValue * 0.05;
             } else {
-              // Try to resolve equipment BV from catalog
-              const eqResult = resolveWeaponForUnit(
-                criticalWeaponId(armoredName),
-                unit.techBase || 'INNER_SPHERE',
-              );
-              if (eqResult.resolved && eqResult.battleValue > 0) {
-                r.armoredComponentBV += eqResult.battleValue * 0.05;
-              } else {
-                // Fallback: flat 5 for unresolvable equipment
-                r.armoredComponentBV += 5;
-              }
+              // Fallback: flat 5 for unresolvable equipment
+              r.armoredComponentBV += 5;
             }
           }
         }
@@ -135,14 +131,9 @@ export function scanCrits(unit: UnitData, unitId?: string): CritScan {
           r.hasRamPlate = true;
 
         // CASE
-        if (
-          lo.includes('case ii') ||
-          lo.includes('caseii') ||
-          lo.includes('clcaseii') ||
-          lo.includes('iscaseii')
-        ) {
+        if (lo.includes('case ii') || lo.includes('caseii')) {
           if (ml && !r.caseIILocs.includes(ml)) r.caseIILocs.push(ml);
-        } else if (lo.includes('case') && !lo.includes('case ii')) {
+        } else if (lo.includes('case')) {
           if (ml && !r.caseLocs.includes(ml)) r.caseLocs.push(ml);
         }
 
@@ -174,24 +165,6 @@ export function scanCrits(unit: UnitData, unitId?: string): CritScan {
           lo === 'issupercooledmyomer'
         )
           r.hasSCM = true;
-        else if (lo.includes('novacews') || lo.includes('nova cews')) {
-          r.hasAngelECM = true;
-          r.hasActiveProbe = true;
-          r.hasWatchdog = true;
-        } else if (
-          (lo.includes('angel') && lo.includes('ecm')) ||
-          lo.includes('watchdog')
-        ) {
-          r.hasAngelECM = true;
-          r.hasWatchdog = true;
-        } else if (lo.includes('ecm') || lo.includes('guardian'))
-          r.hasECM = true;
-        else if (lo.includes('bloodhound')) r.hasBloodhound = true;
-        else if (
-          lo.includes('beagle') ||
-          (lo.includes('active') && lo.includes('probe'))
-        )
-          r.hasActiveProbe = true;
         else if (lo.includes('null') && lo.includes('sig')) r.hasNullSig = true;
         else if (
           /^chaindrape(?:cape|apron|poncho)$/.test(normalizeCritName(clean))
@@ -230,17 +203,6 @@ export function scanCrits(unit: UnitData, unitId?: string): CritScan {
             lo === 'aes')
         ) {
           if (ml && !r.aesLocs.includes(loc)) r.aesLocs.push(loc);
-        } else if (
-          lo.includes('machine gun array') ||
-          /^(?:is|cl)(?:l|h)?mga$/.test(lo)
-        ) {
-          const mgaType =
-            lo.includes('light') || /^(?:is|cl)lmga$/.test(lo)
-              ? 'light'
-              : lo.includes('heavy') || /^(?:is|cl)hmga$/.test(lo)
-                ? 'heavy'
-                : 'standard';
-          r.mgaLocs.push({ location: loc, type: mgaType });
         } else if (lo.includes('apollo')) r.apollo++;
         else if (lo.includes('ppc capacitor') || lo.includes('ppccapacitor')) {
           if (loc) r.ppcCapLocs.push(loc);
@@ -248,7 +210,6 @@ export function scanCrits(unit: UnitData, unitId?: string): CritScan {
           getAmsBVWeaponKind(normalizeMechBVSourceName(clean)) === 'apds'
         ) {
           if (clean !== prevSlotClean) {
-            r.riscAPDS++;
             r.defEquipIds.push(clean);
           }
         } else if (
@@ -542,14 +503,16 @@ export function scanCrits(unit: UnitData, unitId?: string): CritScan {
 
         // HVAC (Hyper-Velocity Autocannon) — explosive per MegaMek HVACWeapon.java
         // 1 BV per mounted weapon regardless of slot count
-        // (MekBVCalculator.java:252-253), so one entry per instance.
+        // (MekBVCalculator.java:250-253), so one entry per weapon: at the
+        // first slot of each weapon-sized group of identical slots.
         if (
           (lo.includes('hvac') ||
             lo.includes('hyper velocity') ||
             lo.includes('hypervelocity')) &&
           !lo.includes('ammo')
         ) {
-          if (ml && clean !== prevSlotClean)
+          hvacSlot = clean === prevSlotClean ? hvacSlot + 1 : 0;
+          if (ml && hvacSlot % criticalWeaponIdentity(clean).slots === 0)
             r.explosive.push({
               location: ml,
               slots: 1,

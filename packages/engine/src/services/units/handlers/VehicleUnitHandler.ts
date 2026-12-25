@@ -1,6 +1,5 @@
 import type { IBlkDocument } from '@/types/formats/BlkFormat';
 import type { ISerializedUnit } from '@/types/unit/UnitSerialization';
-import type { IUnitParseResult } from '@/types/unit/UnitTypeHandler';
 import type {
   IVehicle,
   IVehicleMountedEquipment,
@@ -46,10 +45,7 @@ import {
 import { validateVehicleSourceRules } from '@/utils/construction/vehicle/sourceRules';
 import { getVehicleWeightClass } from '@/utils/construction/vehicle/weightClass';
 
-import {
-  AbstractUnitTypeHandler,
-  createFailureResult,
-} from './AbstractUnitTypeHandler';
+import { AbstractUnitTypeHandler } from './AbstractUnitTypeHandler';
 import {
   type UnitFieldParseMessages,
   type UnitValidationMessages,
@@ -394,14 +390,6 @@ export class VehicleUnitHandler extends AbstractUnitTypeHandler<IVehicle> {
       configuration: unit.motionType,
       rulesLevel: String(unit.rulesLevel),
     };
-  }
-
-  /**
-   * Deserialize from standard format
-   */
-  deserialize(_serialized: ISerializedUnit): IUnitParseResult<IVehicle> {
-    // Full deserialization would require mapping all serialized fields back
-    return createFailureResult(['Vehicle deserialization not yet implemented']);
   }
 
   /**

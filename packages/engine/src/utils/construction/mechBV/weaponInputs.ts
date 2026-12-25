@@ -199,27 +199,25 @@ export function buildMechBVWeapons(
     const isRear = isExplicitlyRear(eq);
     const marker = { techBase: unit.techBase, clanDetected };
     const markerId = eq.mountedId ?? eq.id;
+    const locationKey = itemAt(eq.location.split(','), 0).toUpperCase();
 
     for (let i = 0; i < qty; i++) {
       let thisRear = isRear;
       if (!thisRear && unit.criticalSlots) {
-        const rawLoc = itemAt(eq.location.split(','), 0).toUpperCase();
-        const locRearMap = cs.rearWeaponCountByLoc.get(rawLoc);
+        const locRearMap = cs.rearWeaponCountByLoc.get(locationKey);
         thisRear = consumeCritWeaponMount(locRearMap, markerId, marker);
       }
       // Turret-mounted detection: (T) suffix in crits — excluded from determineFront
       let thisTurret = false;
       if (unit.criticalSlots) {
-        const rawLoc = itemAt(eq.location.split(','), 0).toUpperCase();
-        const locTurretMap = cs.turretWeaponCountByLoc.get(rawLoc);
+        const locTurretMap = cs.turretWeaponCountByLoc.get(locationKey);
         if (consumeCritWeaponMount(locTurretMap, markerId, marker)) {
           thisTurret = true;
           thisRear = false;
         }
       }
 
-      const weaponLocUpper = itemAt(eq.location.split(','), 0).toUpperCase();
-      const weaponHasAES = hasBVActuatorEnhancement(cs.aesLocs, weaponLocUpper);
+      const weaponHasAES = hasBVActuatorEnhancement(cs.aesLocs, locationKey);
       const weapon: WeaponEntry = {
         id: normalizeWeaponKey(eq.id),
         name: wid,

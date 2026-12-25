@@ -10,7 +10,7 @@ import {
   equipmentTechLabel,
   isOfTechBase,
 } from '@/utils/equipment/equipmentTechSide';
-import { roundTonnage, tonnageDifference } from '@/utils/physical/tonnage';
+import { roundTonnage } from '@/utils/physical/tonnage';
 
 import type {
   EquipmentFilters,
@@ -84,7 +84,6 @@ export function filterEquipment(
         item.category !== EquipmentCategory.AMMUNITION ||
         matchesMountedWeapon(item),
     )
-    .filter((item) => matchesNumericFilters(item, filters))
     .sort((first, second) => compareEquipment(first, second, sort));
 }
 
@@ -98,8 +97,7 @@ function matchesCatalogRestrictions(
     matchesTechBase(item, filters.techBase) &&
     matchesPrototypeFilter(item, filters.hidePrototype) &&
     matchesOneShotFilter(item, filters.hideOneShot) &&
-    matchesAvailability(item, filters, unitContext) &&
-    (filters.maxYear === null || isAvailableInYear(item, filters.maxYear))
+    matchesAvailability(item, filters, unitContext)
   );
 }
 
@@ -141,13 +139,8 @@ function matchesCategory(
   item: IEquipmentItem,
   filters: EquipmentFilters,
 ): boolean {
-  const categories = filters.category
-    ? exclusiveEquipmentCategories(filters.category)
-    : filters.activeCategories;
-  if (
-    !filters.category &&
-    (filters.showAllCategories || categories.size === 0)
-  ) {
+  const categories = filters.activeCategories;
+  if (filters.showAllCategories || categories.size === 0) {
     return true;
   }
   return (
@@ -190,18 +183,6 @@ function matchesAvailability(
   return (
     unitContext.unitTechBase === null ||
     isOfTechBase(item, unitContext.unitTechBase)
-  );
-}
-
-function matchesNumericFilters(
-  item: IEquipmentItem,
-  filters: EquipmentFilters,
-): boolean {
-  return (
-    (filters.maxWeight === null ||
-      tonnageDifference(item.weight, filters.maxWeight) <= 0) &&
-    (filters.maxCriticalSlots === null ||
-      item.criticalSlots <= filters.maxCriticalSlots)
   );
 }
 

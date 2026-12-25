@@ -8,11 +8,6 @@ import {
   type MTFExportService,
   getMTFExportService,
 } from '@/services/conversion/MTFExportService';
-import { getMTFParserService } from '@/services/conversion/MTFParserService';
-import {
-  ISerializedUnit,
-  ISerializedFluff,
-} from '@/types/unit/UnitSerialization';
 
 import { createMinimalUnit } from './MTFExportService.test-helpers';
 

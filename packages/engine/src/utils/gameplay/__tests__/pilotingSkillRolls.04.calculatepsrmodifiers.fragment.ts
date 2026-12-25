@@ -4,10 +4,10 @@ import {
   DEFAULT_COMP_DAMAGE,
   UNIT_QUIRK_IDS,
   calculatePSRModifiers,
+  PSRTrigger,
   createDamagePSR,
   createFlankingAndTurningPSR,
   createLegDamagePSR,
-  createOutOfControlPSR,
   createRubblePSR,
   createSkiddingPSR,
   createStandingUpPSR,
@@ -135,7 +135,11 @@ describe('Piloting Skill Rolls', () => {
         pilotAbilities: ['maneuvering_ace'],
       });
       const outOfControlMods = calculatePSRModifiers({
-        psr: createOutOfControlPSR('unit-1'),
+        psr: {
+          ...createDamagePSR('unit-1'),
+          reasonCode: PSRTrigger.OutOfControl,
+          triggerSource: PSRTrigger.OutOfControl,
+        },
         componentDamage: DEFAULT_COMP_DAMAGE,
         pilotWounds: 0,
         unitQuirks: [],

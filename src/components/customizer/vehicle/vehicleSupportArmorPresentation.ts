@@ -67,7 +67,6 @@ export interface VehicleArmorTabStateInput {
 export interface VehicleArmorTabViewModel {
   readonly isSupport: boolean;
   readonly isSmallSupport: boolean;
-  readonly isPatchwork: boolean;
   readonly isUniformBar: boolean;
   readonly hasListedArmorOption: boolean;
   readonly barLabel: string;
@@ -302,7 +301,6 @@ export function buildVehicleArmorTabViewModel(
   const base = {
     isSupport,
     isSmallSupport,
-    isPatchwork,
     isUniformBar,
     hasListedArmorOption,
     barLabel,

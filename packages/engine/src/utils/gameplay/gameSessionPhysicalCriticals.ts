@@ -1,22 +1,13 @@
-import type {
-  CombatLocation,
-  IGameEvent,
-  ICriticalHitResolvedPayload,
-} from '@/types/gameplay';
+import type { CombatLocation, IGameEvent } from '@/types/gameplay';
 import type { ICombatLog } from '@/types/gameplay/GameSessionStateTypes';
 
-import { GameEventType, GamePhase } from '@/types/gameplay';
-import { itemAt } from '@/utils/indexed';
+import { GamePhase } from '@/types/gameplay';
 
-import type {
-  CriticalHitEvent,
-  ICriticalResolutionResult,
-} from './criticalHitResolution';
+import type { ICriticalResolutionResult } from './criticalHitResolution';
 import type { D6Roller } from './diceTypes';
 
 import { buildDefaultComponentDamageState } from './componentDamage';
 import { resolveCriticalHits } from './criticalHitResolution';
-import { normalizeLocation } from './criticalHitResolution/manifest';
 import {
   createDamageAppliedEvent,
   createLocationDestroyedEvent,
@@ -25,33 +16,6 @@ import { appendCritInducedAmmoExplosionEvents } from './gameSessionAttackResolut
 import { emitCriticalEvents } from './gameSessionAttackResolutionHelpers';
 import { appendEvent } from './gameSessionCore';
 import { criticalSlotsNow } from './weaponExplosion';
-
-/** The normal-check adapter retains the critical owner's complete payload. */
-export function retainPhysicalCriticalPayloads(
-  events: readonly IGameEvent[],
-  criticalEvents: readonly CriticalHitEvent[],
-): IGameEvent[] {
-  const remaining = criticalEvents.filter(
-    (critical) => critical.type === 'critical_hit_resolved',
-  );
-  return events.map((event) => {
-    if (event.type !== GameEventType.CriticalHitResolved) return event;
-    const payload = event.payload as ICriticalHitResolvedPayload;
-    const index = remaining.findIndex(
-      (critical) =>
-        critical.payload.unitId === payload.unitId &&
-        normalizeLocation(critical.payload.location as CombatLocation) ===
-          normalizeLocation(payload.location as CombatLocation) &&
-        critical.payload.slotIndex === payload.slotIndex,
-    );
-    if (index < 0) return event;
-    const source = itemAt(remaining.splice(index, 1), 0);
-    return {
-      ...event,
-      payload: { ...source.payload, location: payload.location },
-    };
-  });
-}
 
 /** Translate the critical owner's limb/head flags to replayable location events. */
 export function physicalCriticalLocationEvents(input: {
@@ -107,6 +71,8 @@ export function appendPhysicalCriticalChecks<Log extends ICombatLog>(
     readonly locations: readonly CombatLocation[];
     readonly d6Roller: D6Roller;
     readonly criticalHitModifier?: number;
+    /** Critical hits done; rolled for when left out. */
+    readonly hits?: number;
     /** The physical phase when left out. */
     readonly phase?: GamePhase;
   },
@@ -122,7 +88,7 @@ export function appendPhysicalCriticalChecks<Log extends ICombatLog>(
       criticalSlotsNow(unit),
       unit.componentDamage ?? buildDefaultComponentDamageState(),
       options.d6Roller,
-      undefined,
+      options.hits,
       undefined,
       {
         optionalRules: current.config.optionalRules,
@@ -131,6 +97,7 @@ export function appendPhysicalCriticalChecks<Log extends ICombatLog>(
         turn: current.currentState.turn,
         unitId: options.unitId,
         criticalHitModifier: options.criticalHitModifier,
+        gyroType: unit.gyroType,
       },
     );
     current = emitCriticalEvents(

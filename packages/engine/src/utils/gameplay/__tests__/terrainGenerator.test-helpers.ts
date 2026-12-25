@@ -5,6 +5,7 @@ import type {
 } from '@/utils/gameplay/terrainGeneratorTypes';
 
 import { TerrainType, type IHexTerrain } from '@/types/gameplay/TerrainTypes';
+import { hexDistance } from '@/utils/gameplay/hexMath';
 import {
   presetFeaturesToDirectives,
   type IPresetFeature,
@@ -614,6 +615,34 @@ it('produces grouped Building footprints and an edge-reaching Road run', () => {
   const touchesLeftRight = Math.min(...qs) === 0 && Math.max(...qs) === 27;
   const touchesTopBottom = Math.min(...rs) === 0 && Math.max(...rs) === 27;
   expect(touchesLeftRight || touchesTopBottom).toBe(true);
+});
+
+it('lays a road without a gap', () => {
+  const size = 20;
+  for (let seed = 1; seed <= 20; seed++) {
+    const road = generateTerrain({
+      width: size,
+      height: size,
+      biome: 'temperate',
+      seed,
+      presetFeatures: [
+        { type: TerrainType.Road, density: 0.01, clusterSize: 1 },
+      ],
+    })
+      .filter((hex) => hex.features[0].type === TerrainType.Road)
+      .map((hex) => hex.coordinate);
+    const [start, ...rest] = road;
+    const reached = [start];
+    const left = new Set(rest);
+    for (const from of reached) {
+      for (const hex of left) {
+        if (hexDistance(from, hex) !== 1) continue;
+        left.delete(hex);
+        reached.push(hex);
+      }
+    }
+    expect({ seed, cutOff: left.size }).toEqual({ seed, cutOff: 0 });
+  }
 });
 
 // Scenario: Pavement surrounds buildings

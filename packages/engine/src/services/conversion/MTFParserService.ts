@@ -1,9 +1,5 @@
 import type { ISerializedUnit } from '@/types/unit/UnitSerialization';
 
-import {
-  createSingleton,
-  type SingletonFactory,
-} from '@/services/core/createSingleton';
 import { isClanSourceChassis } from '@/services/units/handlers/unitHandlerShared';
 import { parseMtfWeaponQuirkLines } from '@/utils/serialization/weaponQuirkParsing';
 import {
@@ -323,11 +319,4 @@ export class MTFParserService {
       return { success: false, errors, warnings };
     }
   }
-}
-
-const mtfParserServiceFactory: SingletonFactory<MTFParserService> =
-  createSingleton((): MTFParserService => new MTFParserService());
-
-export function getMTFParserService(): MTFParserService {
-  return mtfParserServiceFactory.get();
 }
