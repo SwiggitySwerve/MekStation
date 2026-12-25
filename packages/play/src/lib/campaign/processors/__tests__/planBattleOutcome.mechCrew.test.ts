@@ -9,7 +9,7 @@ import type { MechCrewType } from '@/types/pilot/MechCrewType';
 import { correctedOutcome } from '@/lib/campaign/battle/battleCorrection';
 import { settledRoster } from '@/lib/campaign/battle/settledRoster';
 import { serializeRosterEntry } from '@/lib/campaign/persistence/rosterEntry';
-import { rememberMechCrew } from '@/lib/campaign/personnel/knownMechCrews';
+import { rememberSeats } from '@/lib/campaign/personnel/knownSeats';
 import { CampaignPilotStatus } from '@/types/campaign/CampaignPilotStatus';
 import { CampaignPersonnelRole } from '@/types/campaign/enums/CampaignPersonnelRole';
 import {
@@ -142,7 +142,7 @@ it("does not roll for the crew of a wrecked 'Mech as for a vehicle's", () => {
     maxStructurePerLocation: {},
     maxAmmoPerBin: {},
   };
-  rememberMechCrew(limits, 'SUPERHEAVY_TRIPOD');
+  rememberSeats(limits, { mechCrew: 'SUPERHEAVY_TRIPOD' });
   expect(settle({}, { destroyed: true, limits }).ends).toEqual(whole);
 });
 

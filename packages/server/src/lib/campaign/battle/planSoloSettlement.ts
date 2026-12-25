@@ -36,7 +36,10 @@ import {
   deserializeCampaignBody,
   serializeCampaign,
 } from '@/lib/campaign/persistence/serializeCampaign';
-import { rememberMechCrew } from '@/lib/campaign/personnel/knownMechCrews';
+import {
+  rememberSeats,
+  vesselCrewOf,
+} from '@/lib/campaign/personnel/knownSeats';
 import { fightingCrew } from '@/lib/campaign/personnel/vehicleCrew';
 import {
   planBattleOutcome,
@@ -147,6 +150,7 @@ export function attributeSoloDeployment(
       ...(prior?.crewRole && { crewRole: prior.crewRole }),
       ...(prior?.crewSize && { crewSize: prior.crewSize }),
       ...(prior?.mechCrew !== undefined && { mechCrew: prior.mechCrew }),
+      ...(prior?.vesselCrew !== undefined && { vesselCrew: prior.vesselCrew }),
       ...(prior?.fieldKitchens !== undefined && {
         fieldKitchens: prior.fieldKitchens,
       }),
@@ -157,7 +161,10 @@ export function attributeSoloDeployment(
       assignedCopy: { ...identity, digest },
     });
     // Not written: the settlement below reads who sat where.
-    rememberMechCrew(unitMaxStates[id], fought.crewType);
+    rememberSeats(unitMaxStates[id], {
+      mechCrew: fought.crewType,
+      vesselCrew: vesselCrewOf(prior),
+    });
   }
   return { roster, unitMaxStates };
 }

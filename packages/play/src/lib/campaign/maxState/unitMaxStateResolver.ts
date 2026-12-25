@@ -27,14 +27,14 @@ import type { IUnitMaxState } from '@/types/campaign/UnitCombatState';
 import { adaptAssignedConstruction } from '@/engine/adapters/adaptAssignedDesign';
 import { adaptUnit } from '@/engine/adapters/CompendiumAdapter';
 import {
-  lacksMechCrew,
-  rememberMechCrew,
-  withMechCrewAsSaved,
-} from '@/lib/campaign/personnel/knownMechCrews';
+  lacksSeats,
+  rememberSeats,
+  withSeatsAsSaved,
+} from '@/lib/campaign/personnel/knownSeats';
 import { isVehicleTrade } from '@/lib/campaign/personnel/vehicleCrew';
 import {
   designCrewSize,
-  designMechCrew,
+  designSeats,
   loadCrewCatalog,
 } from '@/lib/campaign/personnel/vehicleCrewSize';
 import { refMatchesRecordedSource } from '@/lib/campaign/readiness/rosterDesignReference';
@@ -135,6 +135,7 @@ export function unitMaxStateFromAdapted(
     | 'crewRole'
     | 'crewSize'
     | 'mechCrew'
+    | 'vesselCrew'
     | 'fieldKitchens'
     | 'mashTheatres'
   > = {},
@@ -172,18 +173,20 @@ export function designFacts(
   | 'crewRole'
   | 'crewSize'
   | 'mechCrew'
+  | 'vesselCrew'
   | 'fieldKitchens'
   | 'mashTheatres'
 > {
   const newPrice = unitNewPrice(design);
   const crewRole = crewTradeOf(design);
   const crewSize = designCrewSize(design);
-  const mechCrew = designMechCrew(design);
+  const { mechCrew, vesselCrew } = designSeats(design);
   return {
     ...(newPrice && { newPrice }),
     ...(crewRole && { crewRole }),
     ...(crewSize && { crewSize }),
     ...(mechCrew !== undefined && { mechCrew }),
+    ...(vesselCrew !== undefined && { vesselCrew }),
     ...facilitiesOf(design, crewRole),
   };
 }
@@ -301,15 +304,21 @@ async function withMissingFacts(
   const unfed = lacksFacilities(limits);
   const whole = priced && limits.crewRole && !uncounted && !unfed && !still;
   // The server cannot read an unlinked custom design, so none is seated here.
-  const seatsUnread = unit.unitSource !== 'custom' && lacksMechCrew(limits);
+  const seatsUnread = unit.unitSource !== 'custom' && lacksSeats(limits);
   if (!unitRef || (whole && !seatsUnread)) return null;
   try {
     const design = await readUnitDesign({ unitRef, sourceVersion }, readCustom);
     await loadCrewCatalog(design);
-    const { newPrice, crewRole, crewSize, mechCrew, ...facilities } =
-      designFacts(design);
-    const seats = unit.unitSource === 'custom' ? undefined : mechCrew;
-    rememberMechCrew(limits, seats);
+    const {
+      newPrice,
+      crewRole,
+      crewSize,
+      mechCrew,
+      vesselCrew,
+      ...facilities
+    } = designFacts(design);
+    const seats = unit.unitSource === 'custom' ? {} : { mechCrew, vesselCrew };
+    rememberSeats(limits, seats);
     if (whole) return null;
     const { enginePart = saved?.enginePart, upkeep = saved?.upkeep } =
       newPrice ?? {};
@@ -347,7 +356,7 @@ async function withMissingFacts(
       ...(size && { crewSize: size }),
       ...(counted && facilities),
     };
-    rememberMechCrew(next, seats);
+    rememberSeats(next, seats);
     return next;
   } catch (error) {
     logger.warn('Could not read the price and trade of a campaign unit', {
@@ -479,8 +488,8 @@ async function nextAssignedLimits(
   if (answer.kind === 'bound') {
     const read = await limitsFromAssignedCopy(unit, answer);
     if (!read || !limits) return read;
-    const next = withMechCrewAsSaved(limits, read);
-    rememberMechCrew(limits, read.mechCrew);
+    const next = withSeatsAsSaved(limits, read);
+    rememberSeats(limits, read);
     // Equal values need no write: a write on load moves the campaign head.
     return limits.unitId === unit.unitId &&
       (!limits.assignedCopy ||
@@ -494,6 +503,7 @@ async function nextAssignedLimits(
       // A size the catalog cannot give now keeps the one already saved.
       (next.crewSize === undefined || next.crewSize === limits.crewSize) &&
       next.mechCrew === limits.mechCrew &&
+      JSON.stringify(next.vesselCrew) === JSON.stringify(limits.vesselCrew) &&
       next.fieldKitchens === limits.fieldKitchens &&
       next.mashTheatres === limits.mashTheatres &&
       // Limits saved with fewer mounted items, or none, take them on this load.

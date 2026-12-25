@@ -88,7 +88,7 @@ import { registerCampaignStoreAccessor } from '../campaignStoreAccessor';
 import {
   ensureCampaignUnitMaxStates,
   prepareCampaignUnitMaxStates,
-  readMechCrews,
+  readSeats,
 } from '../campaignUnitMaxStates';
 import {
   AUTO_SAVE_DEBOUNCE_MS,
@@ -1028,9 +1028,9 @@ describe('campaign unit max-state population', () => {
       });
       expect(crewSeats(old)).toBe(1);
 
-      await readMechCrews(['ares']);
+      await readSeats(['ares']);
       expect(crewSeats(old)).toBe(3);
-      await readMechCrews(['ares']);
+      await readSeats(['ares']);
 
       // Once, and only the unit asked for.
       expect(fetchAssignedDesign).toHaveBeenCalledTimes(1);

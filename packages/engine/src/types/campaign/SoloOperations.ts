@@ -127,6 +127,8 @@ export interface ISoloRosterUnit extends IUnitReadiness {
   readonly crewSize?: number;
   /** Whom a 'Mech's cockpit seats; null for one pilot. */
   readonly mechCrew?: IUnitMaxState['mechCrew'];
+  /** Whom a small craft seats. */
+  readonly vesselCrew?: IUnitMaxState['vesselCrew'];
 }
 export interface ISoloOperationDesk {
   readonly campaignId: string;

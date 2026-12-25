@@ -84,6 +84,18 @@ const RARE_TRADES = [
     innerSphere: 117 / 1888,
     clan: 117 / 943,
   },
+  {
+    key: 'vessel-gunner',
+    role: CampaignPersonnelRole.VESSEL_GUNNER,
+    innerSphere: 195 / 1888,
+    clan: 195 / 943,
+  },
+  {
+    key: 'vessel-crew',
+    role: CampaignPersonnelRole.VESSEL_CREW,
+    innerSphere: 74 / 1888,
+    clan: 74 / 943,
+  },
 ] as const;
 
 /** Support roles available on the personnel market. */

@@ -208,6 +208,14 @@ export interface IUnitMountedPart {
   readonly linkedCriticalWeaponName?: string;
 }
 
+/** How many people of each trade a small craft asks for. */
+export interface IVesselCrew {
+  readonly pilots: number;
+  readonly gunners: number;
+  /** For communications, medical and similar equipment. */
+  readonly crew: number;
+}
+
 /**
  * The "full health" reference state for a unit, used by the repair queue
  * builder to diff against current `IUnitCombatState` and emit one ticket
@@ -249,9 +257,14 @@ export interface IUnitMaxState {
   readonly crewSize?: number;
   /**
    * Whom a 'Mech's cockpit seats; null for one pilot. Absent for other units
-   * and in older saves, for which it is read again (`knownMechCrews.ts`).
+   * and in older saves, for which it is read again (`knownSeats.ts`).
    */
   readonly mechCrew?: MechCrewType | null;
+  /**
+   * Whom a small craft seats (`designVesselCrew`); null for a larger vessel.
+   * Absent likewise.
+   */
+  readonly vesselCrew?: IVesselCrew | null;
   /**
    * Field kitchens a vehicle or conventional aircraft mounts
    * (`facilitiesOf`). Absent on other units, and on older saves until a
