@@ -77,6 +77,8 @@ export interface RecordSheetDisplayProps {
    * to `heatSinks` for callers that only know the count.
    */
   heatDissipation?: number;
+  /** Heat made this turn that the Heat phase still has to add. */
+  heatToCome?: number;
   /**
    * Per `add-interactive-combat-core-ui` § 4.2: the side controlling
    * this unit, rendered as a colored badge in the header (blue =
@@ -162,6 +164,7 @@ export function RecordSheetDisplay({
   gunnery,
   piloting,
   heatSinks,
+  heatToCome,
   heatDissipation = heatSinks,
   side,
   spas,
@@ -263,6 +266,7 @@ export function RecordSheetDisplay({
                 </SheetHeading>
                 <SimpleHeatDisplay
                   heat={state.heat}
+                  toCome={heatToCome}
                   heatSinks={heatDissipation}
                   lifeSupportHits={state.componentDamage?.lifeSupport ?? 0}
                   slowed={state.combatState?.kind !== 'aero'}

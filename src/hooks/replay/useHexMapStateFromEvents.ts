@@ -29,6 +29,7 @@ import type {
   ITransferDamagePayload,
   ITrooperKilledPayload,
   IUnitDestroyedPayload,
+  IUnitEjectedPayload,
   IUnitArrivedPayload,
   IUnitRetreatedPayload,
   IUnitFellPayload,
@@ -120,7 +121,8 @@ const REPLAY_EVENT_HANDLERS: Readonly<
   [GameEventType.DamageApplied]: applyDamageAppliedEvent,
   [GameEventType.LocationDestroyed]: applyLocationDestroyedEvent,
   [GameEventType.TransferDamage]: applyTransferDamageEvent,
-  [GameEventType.UnitDestroyed]: applyUnitDestroyedEvent,
+  [GameEventType.UnitDestroyed]: applyUnitWreckedEvent,
+  [GameEventType.UnitEjected]: applyUnitWreckedEvent,
   [GameEventType.UnitArrived]: applyUnitArrivedEvent,
   [GameEventType.UnitRetreated]: applyUnitRetreatedEvent,
   [GameEventType.TrooperKilled]: applyTrooperKilledEvent,
@@ -389,11 +391,12 @@ function applyTransferDamageEvent(
   }
 }
 
-function applyUnitDestroyedEvent(
+/** A destroyed unit is a wreck, and so is one whose pilot ejected. */
+function applyUnitWreckedEvent(
   event: IGameEvent,
   context: ReplayProjectionContext,
 ): void {
-  const payload = event.payload as IUnitDestroyedPayload;
+  const payload = event.payload as IUnitDestroyedPayload | IUnitEjectedPayload;
   const acc = context.accumulators.get(payload.unitId);
   if (acc) acc.isDestroyed = true;
 }

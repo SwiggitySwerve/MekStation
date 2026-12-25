@@ -44,6 +44,7 @@ import {
 } from '../repair/supplyPrice';
 import { partOrderRefusal } from './orderableParts';
 import { partAvailability } from './partTechnology';
+import { asOrdered } from './searchPlaces';
 import {
   addRequest,
   createAcquisitionRequest,
@@ -322,19 +323,23 @@ export const restockProcessor: IDayProcessor = {
         },
       );
       shoppingList = addRequest(shoppingList, {
-        ...createAcquisitionRequest({
-          // Named one by one: a need from a stock level holds more than these.
-          partId: need.partId,
-          partName: need.partName,
-          quantity: need.quantity,
-          isConsumable: need.isConsumable,
-          // An unknown part takes the rating the order form starts with.
-          availability:
-            partAvailability(campaign, need.partId, date.getUTCFullYear()) ??
-            DEFAULT_PART_AVAILABILITY,
-          ...(price > 0 ? { price } : {}),
-          ...(unitTonnage !== undefined && { unitTonnage }),
-        }),
+        ...asOrdered(
+          campaign,
+          createAcquisitionRequest({
+            // Named one by one: a need from a stock level holds more than these.
+            partId: need.partId,
+            partName: need.partName,
+            quantity: need.quantity,
+            isConsumable: need.isConsumable,
+            // An unknown part takes the rating the order form starts with.
+            availability:
+              partAvailability(campaign, need.partId, date.getUTCFullYear()) ??
+              DEFAULT_PART_AVAILABILITY,
+            ...(price > 0 ? { price } : {}),
+            ...(unitTonnage !== undefined && { unitTonnage }),
+          }),
+          date,
+        ),
         id,
       });
       events.push({

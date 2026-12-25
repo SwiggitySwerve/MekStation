@@ -5,7 +5,10 @@ import type { IGameEvent } from '@/types/gameplay';
 import { replayLog } from '@/components/gameplay/battleLog/replayLogRows';
 import { GameEventType, GameSide } from '@/types/gameplay';
 
-import { useReplayDesignNames } from '../useReplayDesignNames';
+import {
+  useNamedReplayMap,
+  useReplayDesignNames,
+} from '../useReplayDesignNames';
 
 interface IRecordedUnit {
   readonly name: string;
@@ -70,6 +73,19 @@ describe("a campaign battle's replay names", () => {
     expect(actors).toEqual(['Hunchback', 'Locust']);
     expect(named.slice(1)).toEqual(recorded.slice(1));
     expect(JSON.stringify(recorded)).toBe(before);
+  });
+
+  it('tells the map the design apart from the pilot', () => {
+    const recorded = battle(ENEMY, OWN);
+    const { result } = renderHook(() =>
+      useNamedReplayMap(useReplayDesignNames(recorded), 0),
+    );
+    expect(
+      result.current.tokens.map(({ name, designName }) => [name, designName]),
+    ).toEqual([
+      ['Hunchback HBK-4G', 'Hunchback HBK-4G'],
+      ['Locust LCT-1V (MechWarrior 1)', 'Locust LCT-1V'],
+    ]);
   });
 
   it('returns the same events when every unit is already named', () => {
