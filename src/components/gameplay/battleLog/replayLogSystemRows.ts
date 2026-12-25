@@ -149,6 +149,7 @@ function hexShotResult(p: IHexAttackResolvedPayload): string {
 /** The ground a shot was aimed at, with its hex. */
 const GROUND_NAME = {
   woods: 'Woods',
+  ice: 'Ice',
   building: 'Building',
   ignite: 'Hex',
   artillery: 'Hex',

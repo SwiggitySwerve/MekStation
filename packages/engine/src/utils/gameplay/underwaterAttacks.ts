@@ -7,6 +7,7 @@ import type {
 import { itemAt } from '@/utils/indexed';
 
 import { hexLine } from './hexMath';
+import { fallWaterDepth } from './movement/fallDrop';
 import { waterDepthAtPosition } from './waterDepth';
 
 // Source-pinned subset of MegaMek underwater weapon checks:
@@ -74,7 +75,8 @@ function isRepresentedUnderwaterTarget(
   grid: IHexGrid,
   position: IHexCoordinate,
 ): boolean {
-  return waterDepthAtPosition(grid, position) > 1;
+  // What stands on ice is above the water under it.
+  return fallWaterDepth(grid, position) > 1;
 }
 
 function isRepresentedWaterTarget(

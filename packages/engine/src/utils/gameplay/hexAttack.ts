@@ -234,6 +234,7 @@ export function drawsInfernos(
 
 const NO_SUCH_TARGET: Record<TerrainTargetKind, string> = {
   woods: 'No woods in that hex',
+  ice: 'No ice in that hex',
   building: 'No building in that hex',
   ignite: 'That hex cannot be set on fire',
 };
@@ -283,8 +284,10 @@ function unitBlockedReason(context: IHexAttackContext): string | undefined {
     if (!grid.hexes.has(coordToKey(hex))) return 'That hex is off the map';
   } else {
     // ComputeToHitIsImpossible.java:439-445.
-    if ((kind === 'platoon' || kind === 'squad') && targetKind === 'woods')
-      return 'Infantry cannot clear woods';
+    if (kind === 'platoon' || kind === 'squad') {
+      if (targetKind === 'woods') return 'Infantry cannot clear woods';
+      if (targetKind === 'ice') return 'Infantry cannot clear ice';
+    }
     const { optionalRules, environmentalConditions } = session.config;
     const tile = grid.hexes.get(coordToKey(hex));
     if (

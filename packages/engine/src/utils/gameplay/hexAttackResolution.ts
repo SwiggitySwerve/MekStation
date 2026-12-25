@@ -70,6 +70,7 @@ import {
   hexTargetAllShotsHit,
   isTargetableBuilding,
 } from './hexTarget';
+import { dropThroughIce } from './iceBreak';
 import { clearMinesByBlast } from './minefields/blastClearing';
 import { missileHitModifier } from './missileGuidance';
 import { rollSkillCheck, hasGunneryAptitude } from './naturalAptitude';
@@ -299,6 +300,7 @@ function resolveHexShot<Log extends ICombatLog>(
   );
   const clears =
     targetKind === 'woods' ||
+    targetKind === 'ice' ||
     (targetKind === 'building' &&
       attacker.combatState?.kind === 'aero' &&
       !features.some(isFoliage));
@@ -319,7 +321,7 @@ function resolveHexShot<Log extends ICombatLog>(
         ? rollAccidentalIgnition(session, hex, number, 5, d6, grid)
         : rollIgnition(session, hex, number, d6, grid);
   // The shot that lights the hex by accident clears none of it.
-  if (accident && ignition?.lit && targetKind === 'woods') damage = 0;
+  if (accident && ignition?.lit && targetKind !== 'building') damage = 0;
   session = appendEvent(session, {
     ...createEventBase(
       session.id,
@@ -368,6 +370,8 @@ function resolveHexShot<Log extends ICombatLog>(
         ),
       )
     : session;
+  if (targetKind === 'ice' && change)
+    session = dropThroughIce(session, hex, { d6Roller: d6, grid });
   // An attack on the building, not one to light it, reaches the infantry inside
   // (WeaponHandler.java:1897-1922). Infernos burn them by their own rules,
   // which do not exist here.

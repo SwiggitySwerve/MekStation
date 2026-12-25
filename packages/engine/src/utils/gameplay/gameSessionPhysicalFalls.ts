@@ -1,6 +1,6 @@
 /**
- * Falls that a physical attack causes at once, with no piloting check: a
- * missed death from above, and a unit shoved off a ledge.
+ * Falls that happen at once, with no piloting check: a missed death from
+ * above, a unit shoved off a ledge, and one on ice that breaks.
  */
 import {
   type IFallOnUnit,
@@ -88,6 +88,20 @@ export function shovedUnitFall(
       triggerSource: reason,
     },
     { drop, fallRoll: onUnit?.hit ? DFA_MISS_FALL_ROLL : undefined },
+  );
+}
+
+/** A 'Mech goes down with the ice it stands on (TWGameManager.java:31488). */
+export function iceFall(fallen: IFallenUnit, waterDepth: number): PhysicalFall {
+  return immediateFall(
+    fallen,
+    {
+      entityId: fallen.unit.id,
+      reason: 'The ice broke',
+      additionalModifier: 0,
+      triggerSource: 'ice_broken',
+    },
+    { drop: { height: waterDepth, waterDepth } },
   );
 }
 
