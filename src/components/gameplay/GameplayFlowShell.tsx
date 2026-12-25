@@ -46,7 +46,7 @@ const flowColumns: DataColumn<(typeof GAMEPLAY_UI_FLOWS)[number]>[] = [
           ))}
         </div>
         <Link
-          className="inline-flex text-sm font-medium !text-cyan-300 hover:!text-cyan-200 hover:underline"
+          className="inline-flex items-center text-sm font-medium !text-cyan-300 hover:!text-cyan-200 hover:underline pointer-coarse:min-h-11"
           href={flow.primaryAction.href}
           data-testid={`gameplay-flow-action-${flow.journeyId}`}
         >
