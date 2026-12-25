@@ -13,16 +13,11 @@ import {
 
 import { addRuleDiagnostic, createRuleResult } from '../ruleResults';
 
-const WEIGHT_NON_NEGATIVE_WEIGHT_CATEGORY = ValidationCategory.WEIGHT;
-
-/**
- * VAL-UNIV-008: Weight Non-Negative
- */
 export const WeightNonNegative: IUnitValidationRuleDefinition = {
   id: 'VAL-UNIV-008',
   name: 'Weight Non-Negative',
   description: 'Unit weight must be finite and non-negative',
-  category: WEIGHT_NON_NEGATIVE_WEIGHT_CATEGORY,
+  category: ValidationCategory.WEIGHT,
   applicableUnitTypes: 'ALL',
   priority: 8,
 

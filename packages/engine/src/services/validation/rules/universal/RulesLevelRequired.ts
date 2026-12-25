@@ -14,17 +14,11 @@ import {
 
 import { addRuleDiagnostic, createRuleResult } from '../ruleResults';
 
-const RULES_LEVEL_REQUIRED_CONSTRUCTION_CATEGORY =
-  ValidationCategory.CONSTRUCTION;
-
-/**
- * VAL-UNIV-005: Rules Level Required
- */
 export const RulesLevelRequired: IUnitValidationRuleDefinition = {
   id: 'VAL-UNIV-005',
   name: 'Rules Level Required',
   description: 'All units must have valid rules level',
-  category: RULES_LEVEL_REQUIRED_CONSTRUCTION_CATEGORY,
+  category: ValidationCategory.CONSTRUCTION,
   applicableUnitTypes: 'ALL',
   priority: 5,
 

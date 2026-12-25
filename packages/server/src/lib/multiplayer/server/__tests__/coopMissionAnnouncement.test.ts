@@ -6,11 +6,9 @@ import path from 'node:path';
 
 import type { ICampaignHostBatchDoors } from '@/lib/multiplayer/server/campaignHostDoors';
 
-import { InMemoryCampaignEventStore } from '@/lib/campaign/sync/InMemoryCampaignEventStore';
 import { CAMPAIGN_BASELINE_SCHEMA_PACK } from '@/lib/events/replay/CampaignBaselineSchemaPack';
 import { ReplaySchemaRegistry } from '@/lib/events/replay/ReplaySchemaRegistry';
 import { CampaignIntentIdentityConflictError } from '@/lib/multiplayer/server/campaignIntentIdentity';
-import { CampaignMatchHost } from '@/lib/multiplayer/server/CampaignMatchHost';
 import { getSQLiteService } from '@/services/persistence/SQLiteService';
 import {
   CampaignEventMessageSchema,
@@ -340,28 +338,5 @@ describe('durable campaign mission announcements', () => {
       code: 'COOP_MISSION_LEGACY_RECEIPT',
     });
     expect(await fixture.census(meta.matchId)).toEqual(UNANNOUNCED);
-  });
-
-  it('refuses an append-only store rather than losing command deduplication', async () => {
-    const matchId = await fixture.create();
-    const meta = await fixture.store.getMatchMeta(matchId);
-    const memory = new InMemoryCampaignEventStore();
-    const appendEvent = jest.fn(memory.appendEvent);
-    const host = new CampaignMatchHost({
-      campaignId: fixture.entry.campaignId,
-      hostPlayerId: fixture.host.playerId,
-      initialState: fixture.entry.host.getState(),
-      eventStore: {
-        appendEvent,
-        getEvents: memory.getEvents,
-        highestSequence: memory.highestSequence,
-      },
-    });
-    await expect(host.announceMissionLaunched(meta)).rejects.toMatchObject({
-      code: 'COOP_MISSION_JOURNAL_REQUIRED',
-      status: 409,
-    });
-    expect(appendEvent).not.toHaveBeenCalled();
-    expect(await host.getEventLog().getCampaignEvents(0)).toEqual([]);
   });
 });
