@@ -192,7 +192,6 @@ export function buildPersistedCampaignEventRows(
   events: readonly IGmCampaignProjectedEffect[] | undefined,
   timeEvents: readonly IGmTimeCascadeProjectedEffect[] | undefined,
   createdAt: string,
-  actorId: string = GM_ACTOR_ID,
 ): {
   readonly playerRows: readonly PlayerLedgerRow[];
   readonly gmRows: readonly GmLedgerRow[];
@@ -202,7 +201,7 @@ export function buildPersistedCampaignEventRows(
       id: `persisted:${event.interventionId ?? event.type}:${index}`,
       sequence: index + 1,
       recordKind: 'gm-intervention',
-      actorId,
+      actorId: GM_ACTOR_ID,
       actorRole: 'gm',
       domain: event.domain,
       action: 'fix',
@@ -223,7 +222,7 @@ export function buildPersistedCampaignEventRows(
       id: `persisted:${event.interventionId ?? event.type}:time:${index}`,
       sequence: campaignRows.length + index + 1,
       recordKind: 'gm-intervention',
-      actorId,
+      actorId: GM_ACTOR_ID,
       actorRole: 'gm',
       domain: event.domain,
       action: 'fix',

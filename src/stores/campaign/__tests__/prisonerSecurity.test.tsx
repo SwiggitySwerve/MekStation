@@ -145,8 +145,6 @@ function sign(units: readonly IRosterUnitProjection[]): void {
 function bothSaves() {
   const local = deserializeCampaign(
     JSON.parse(JSON.stringify(serializeCampaign(campaign(), [], [], {}))),
-    new Map(),
-    campaign().missions,
   );
   const server = deserializeCampaignBody(
     JSON.parse(JSON.stringify(serializeBody(campaign()))),
