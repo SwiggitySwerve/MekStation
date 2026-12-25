@@ -3730,7 +3730,6 @@
   "src/__tests__/pages/gameplay/campaigns/gm-ledger.coop.test.tsx",
   "src/__tests__/pages/gameplay/campaigns/gm-ledger.inflight.test.tsx",
   "src/__tests__/pages/gameplay/campaigns/repair-bay.coop.test.tsx",
-  "src/__tests__/pages/gameplay/campaigns/starmap.coop.test.tsx",
   "src/__tests__/pages/gameplay/encounters/create.test.tsx",
   "src/__tests__/pages/gameplay/encounters/networkedEntryPolicy.test.tsx",
   "src/__tests__/pages/gameplay/forces/list.folders.test.tsx",
