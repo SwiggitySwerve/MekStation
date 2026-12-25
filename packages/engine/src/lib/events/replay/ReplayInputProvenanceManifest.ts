@@ -244,6 +244,7 @@ export const REPLAY_INPUT_PROVENANCE_MANIFEST = {
 
   // Combat co-op unit control.
   [GameEventType.UnitControlChanged]: NONE,
+  [GameEventType.UnitRevealed]: NONE,
 
   // A game master's values are choices, not rolls, rules or clocks.
   [GameEventType.GmCorrectionApplied]: NONE,

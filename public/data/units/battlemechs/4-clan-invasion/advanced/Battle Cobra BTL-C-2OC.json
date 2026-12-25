@@ -174,5 +174,7 @@
   },
   "mulId": 266,
   "role": "Scout",
-  "source": "TR:3058U,Shrap11"
+  "source": "TR:3058U,Shrap11",
+  "isOmni": true,
+  "baseChassisHeatSinks": 8
 }

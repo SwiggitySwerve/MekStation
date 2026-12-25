@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { useStore } from 'zustand';
 /**
  * Campaign Personnel Page
@@ -64,6 +64,7 @@ import { CampaignPilotStatus } from '@/types/campaign/CampaignPilotStatus';
 
 const STATUS_LABEL: Readonly<Record<CampaignPilotStatus, string>> = {
   ...PILOT_STATUS_LABEL,
+  [CampaignPilotStatus.OnLeave]: 'On Leave',
   [CampaignPilotStatus.MIA]: 'Missing',
   [CampaignPilotStatus.KIA]: 'Killed',
 };
@@ -76,6 +77,18 @@ const FATIGUE_BADGE: Readonly<
   exhausted: { label: 'Exhausted', variant: 'red' },
   critical: { label: 'Critical Fatigue', variant: 'red' },
 };
+
+function FatigueBadge({
+  level,
+}: {
+  readonly level?: FatigueLevel;
+}): React.ReactElement | null {
+  return level ? (
+    <Badge variant={FATIGUE_BADGE[level].variant}>
+      {FATIGUE_BADGE[level].label}
+    </Badge>
+  ) : null;
+}
 
 interface PilotRosterRowProps {
   pilot: ICampaignRosterEntry;
@@ -139,6 +152,7 @@ function PilotRosterRow({
           <CampaignFact icon="wound" word="Wounds">
             {pilot.wounds}/6
           </CampaignFact>
+          {pilot.departureReason && <span>Has {pilot.departureReason}</span>}
           {pilot.assignedUnitId && (
             <CampaignFact icon="mech" word="Unit">
               {unitName ?? pilot.assignedUnitId}
@@ -148,11 +162,7 @@ function PilotRosterRow({
       }
       actions={
         <>
-          {fatigue && (
-            <Badge variant={FATIGUE_BADGE[fatigue].variant}>
-              {FATIGUE_BADGE[fatigue].label}
-            </Badge>
-          )}
+          <FatigueBadge level={fatigue} />
           {pilot.isBondsman && <Badge variant="cyan">Bondsman</Badge>}
           <Badge variant={getPilotStatusStyles(pilot.status).badge}>
             {STATUS_LABEL[pilot.status]}
@@ -181,6 +191,7 @@ export default function PersonnelPage(): React.ReactElement {
     null,
   );
   const vaultPilots = usePilotStore((state) => state.pilots);
+  const panelRef = useRef<HTMLDivElement>(null);
   const openCampaignId = shell.campaign?.id;
 
   // Loads the pilots as well: this page reads their skills and experience.
@@ -191,6 +202,12 @@ export default function PersonnelPage(): React.ReactElement {
       return vault.vaultLoaded ? undefined : vault.loadPilots();
     });
   }, [openCampaignId, pilots]);
+
+  // The person's panel takes the place of the list, which may be scrolled down.
+  useEffect(() => {
+    if (selectedPilotId)
+      panelRef.current?.scrollIntoView?.({ block: 'nearest' });
+  }, [selectedPilotId]);
 
   const pending = renderPendingCampaignPage(shell, {
     title: 'Personnel',
@@ -267,7 +284,10 @@ export default function PersonnelPage(): React.ReactElement {
         routeId="personnel"
       />
       {intent === 'assign-pilot' && typeof intentUnitId === 'string' && (
-        <UnitPilotPicker unitId={intentUnitId} />
+        <UnitPilotPicker
+          unitId={intentUnitId}
+          badgeOf={(pilot) => <FatigueBadge level={fatigueOf(pilot)} />}
+        />
       )}
       <CapturedPeopleCard campaign={campaign} />
       <PrisonersCard campaign={campaign} />
@@ -278,8 +298,8 @@ export default function PersonnelPage(): React.ReactElement {
         />
       ) : (
         <div className="grid grid-cols-1 gap-4 lg:grid-cols-[2fr_3fr]">
-          {/* Left: pilot roster grid */}
-          <div>
+          {/* Left: pilot roster grid; on a phone the open person replaces it. */}
+          <div className={selected ? 'hidden lg:block' : undefined}>
             {statuses.length > 1 && (
               <Tabs
                 idBase={STATUS_TABS_ID}
@@ -308,7 +328,7 @@ export default function PersonnelPage(): React.ReactElement {
           </div>
 
           {/* Right: side panel column */}
-          <div className="lg:sticky lg:top-4 lg:self-start">
+          <div ref={panelRef} className="lg:sticky lg:top-4 lg:self-start">
             {selected ? (
               <PersonnelSidePanel
                 pilotId={selected.pilotId}

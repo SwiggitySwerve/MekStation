@@ -194,6 +194,7 @@
   "mulId": 3441,
   "role": "Striker",
   "source": "TR:3055U,RGv1",
+  "clanName": "Incubus",
   "weaponQuirks": {
     "RA:4:CLLargePulseLaser": ["jettison_capable", "mod_weapons"],
     "LT:2:CLERMediumLaser": ["mod_weapons"],

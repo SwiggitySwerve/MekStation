@@ -147,6 +147,8 @@ function nextStep(
   else if (unready.length > 0)
     text.push(`Waiting for ${NAMES.format(unready)} to get ready.`);
   if (text.length > 0) return text.join(' ');
+  if (isHost && !mine)
+    return 'Everybody is ready. You run the battle as game master.';
   if (isHost) return 'Everybody is ready.';
   const host = people.find((seat) => seat.occupant?.playerId === hostPlayerId);
   return `Waiting for ${host?.occupant?.displayName ?? 'the host'} to launch.`;
@@ -298,6 +300,13 @@ export function LobbyPanel(props: ILobbyPanelProps): React.ReactElement {
           </SidePanel>
         ))}
       </div>
+      {isHost && match?.hiddenInformation && (
+        <p className="text-text-theme-secondary text-sm">
+          {hasSeat
+            ? 'To run the battle as game master, leave your seat. You then see everything and can reveal units to either side.'
+            : 'You have no seat, so you run the battle as game master: you see everything and can reveal units to either side.'}
+        </p>
+      )}
       <ActionBar
         {...props}
         message={props.offline ? '' : nextStep(lobbyState, grouped, myPlayerId)}

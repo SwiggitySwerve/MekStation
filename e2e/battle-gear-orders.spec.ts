@@ -246,11 +246,10 @@ test('the words for a weapon without targets leave the map key free @game', asyn
     const words = page.getByText('No targets for AC/20');
     const box = (await words.boundingBox())!;
     const key = (await page.getByTestId('map-paint-key').boundingBox())!;
-    // Beside the key, or below it where a phone puts the key on top.
-    expect(
-      box.x + box.width <= key.x || key.y + key.height <= box.y,
-      `words ${JSON.stringify(box)} cover the key ${JSON.stringify(key)}`,
-    ).toBe(true);
+    // The key stands beside the words, or above them over a unit's own orders.
+    const beside = box.x + box.width <= key.x;
+    const above = key.y + key.height <= box.y;
+    expect(beside || above, 'The words cover the map key').toBe(true);
   });
 });
 

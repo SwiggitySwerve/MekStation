@@ -317,6 +317,18 @@ export interface ILastKnownInspectorView {
     readonly position: IHexCoordinate;
     readonly facing: Facing;
   } | null;
+  /** The turn it was last in sight, when the server says so. */
+  readonly seenOnTurn?: number;
+  /** Set while it is in sight and not fully known yet. */
+  readonly inSight?: IPartlyKnownContact;
+}
+
+/** What a side knows of an enemy unit it sees but does not know fully. */
+export interface IPartlyKnownContact {
+  /** Whether its design is known; until then it is only a mark in a hex. */
+  readonly identified: boolean;
+  /** Armor left of the starting armor, in percent; null when not known. */
+  readonly armorPercent: number | null;
 }
 
 // =============================================================================

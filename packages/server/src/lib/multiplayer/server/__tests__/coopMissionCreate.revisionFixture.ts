@@ -85,7 +85,11 @@ export interface IRosterSeed {
   readonly recruit?: IPilotSkills & {
     readonly abilityIds?: readonly string[];
   };
+  /** Offer data of a vehicle's further crew; their ids are `crew-<unit>-<n>`. */
+  readonly crew?: readonly IPilotSkills[];
 }
+
+const crewId = (unitId: string, index: number) => `crew-${unitId}-${index}`;
 
 export function libraryPayload(leftArm: number): Record<string, unknown> {
   return {
@@ -161,25 +165,38 @@ async function seedCampaign(
         : { sourceVersion: unit.sourceVersion }),
       unitName: unit.unitId.replace('unit-', 'Mech '),
       pilotId: `pilot-${unit.unitId}`,
+      ...(unit.crew && {
+        crewIds: unit.crew.map((_, index) => crewId(unit.unitId, index)),
+      }),
       chassisVariant: 'Fixture',
       readiness: 'Ready',
     })),
-    pilots: units.map(({ unitId, recruit, fatigue }) => ({
-      pilotId: `pilot-${unitId}`,
-      ...(fatigue === undefined ? {} : { fatigue }),
-      ...(recruit ? { statblockData: { name: unitId, ...recruit } } : {}),
-      pilotName: unitId,
-      status: CampaignPilotStatus.Active,
-      primaryRole: CampaignPersonnelRole.PILOT,
-      rankIndex: 0,
-      wounds: 0,
-      recoveryTime: 0,
-      xp: 0,
-      campaignXpEarned: 0,
-      campaignKills: 0,
-      campaignMissions: 0,
-      hireDate: '3025-01-01T00:00:00.000Z',
-    })),
+    pilots: units
+      .flatMap(({ crew = [], ...unit }) => [
+        { ...unit, pilotId: `pilot-${unit.unitId}` },
+        ...crew.map((recruit, index) => ({
+          unitId: unit.unitId,
+          fatigue: undefined,
+          recruit,
+          pilotId: crewId(unit.unitId, index),
+        })),
+      ])
+      .map(({ unitId, recruit, fatigue, pilotId }) => ({
+        pilotId,
+        ...(fatigue === undefined ? {} : { fatigue }),
+        ...(recruit ? { statblockData: { name: unitId, ...recruit } } : {}),
+        pilotName: unitId,
+        status: CampaignPilotStatus.Active,
+        primaryRole: CampaignPersonnelRole.PILOT,
+        rankIndex: 0,
+        wounds: 0,
+        recoveryTime: 0,
+        xp: 0,
+        campaignXpEarned: 0,
+        campaignKills: 0,
+        campaignMissions: 0,
+        hireDate: '3025-01-01T00:00:00.000Z',
+      })),
     missions: [],
     activeMissionId: null,
     missionCount: 0,

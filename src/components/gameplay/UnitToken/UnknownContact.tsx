@@ -38,8 +38,9 @@ export function formatUnknownContactAriaLabel({
 /**
  * Neutral body: no side colour, silhouette, live facing or status.
  *
- * `destroyed` must come from the reduced event projection (the fog filter
- * delivers `UnitDestroyed` for out-of-sight units), never `token.isDestroyed`.
+ * `destroyed` must come from the fog-filtered events (they hold a
+ * `UnitDestroyed` only if the viewer knew the unit when it was destroyed),
+ * never `token.isDestroyed`.
  * `observedFacing` is the last observed facing from `fogContactFromToken`;
  * null draws no heading wedge.
  */
@@ -47,10 +48,12 @@ export function UnknownContactSymbol({
   token,
   destroyed,
   observedFacing,
+  upright,
 }: {
   readonly token: IUnitToken;
   readonly destroyed: boolean;
   readonly observedFacing: Facing | null;
+  readonly upright?: string;
 }): React.ReactElement {
   return (
     <g data-testid={`unknown-contact-${token.unitId}`}>
@@ -65,7 +68,7 @@ export function UnknownContactSymbol({
       {observedFacing !== null && (
         <LastObservedWedge unitId={token.unitId} facing={observedFacing} />
       )}
-      {renderFogMarker(token)}
+      {renderFogMarker(token, upright)}
       {destroyed && <DestroyedCrossOverlay xRadius={14} strokeWidth={3} />}
     </g>
   );
