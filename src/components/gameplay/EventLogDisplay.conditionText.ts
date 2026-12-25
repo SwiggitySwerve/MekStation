@@ -81,6 +81,7 @@ import {
 } from '@/types/gameplay';
 import {
   ammoDumpOrderBin,
+  CREW_SWAP_ORDER_ID,
   RADICAL_HEAT_SINKS_ORDER_ID,
   shieldOrder,
   vibrobladeOrderArm,
@@ -118,8 +119,10 @@ const TERRAIN_CHANGE_TEXT: Record<ITerrainChangedPayload['reason'], string> = {
   battlefield_wreckage: 'Wreckage left',
   damageable_cover_hit: 'Cover damaged',
   weapons_fire: 'Terrain damaged',
+  ice_broken: 'Ice broke',
   fire: 'Fire',
   smoke: 'Smoke changed',
+  melted: 'Snow or ice melted',
 };
 
 /** Whether a hit meant to light the hex did, with its roll. */
@@ -188,6 +191,7 @@ function hexShotEffect(p: IHexAttackResolvedPayload): string {
   if (p.homing && !p.homing.targetId) return ': no unit marked by TAG nearby';
   if (p.homing && !p.hit) return '';
   if (p.hit) return ` for ${p.damage}`;
+  if (p.flak && p.landed) return ` and burst at ${p.landed.q},${p.landed.r}`;
   if (p.landed) return ` and landed at ${p.landed.q},${p.landed.r}`;
   return p.targetKind === 'artillery' ? ' and landed off the map' : '';
 }
@@ -397,6 +401,8 @@ function equipmentOrderText(
     }[shield.mode];
     return `${name(p.unitId)} ${held} (${humanLocation(shield.arm)})`;
   }
+  if (p.weaponId === CREW_SWAP_ORDER_ID)
+    return `${name(p.unitId)} ${p.on ? 'has its crew swap seats at the end of the turn' : 'keeps its crew seats as they are'}`;
   return ammoDumpOrderBin(p.weaponId) !== undefined
     ? `${name(p.unitId)} ${p.on ? 'orders ammunition dumped from next turn' : 'keeps the ammunition after all'}`
     : p.weaponId === RADICAL_HEAT_SINKS_ORDER_ID
@@ -468,7 +474,10 @@ const CONDITIONS: Partial<Record<GameEventType, IConditionText>> = {
   ),
   [GameEventType.UnitOrderGiven]: condition<IUnitOrderGivenPayload>(
     'Unit order',
-    (p) => UNIT_ORDER_LOG_TEXT[p.order],
+    (p) =>
+      p.order === 'detonate' && p.troopers
+        ? `Suicide implants of ${p.troopers} ${p.troopers === 1 ? 'trooper' : 'troopers'} set off; they go before this turn's fire`
+        : UNIT_ORDER_LOG_TEXT[p.order],
   ),
   [GameEventType.FacingChanged]: condition<IFacingChangedPayload>(
     'Turned',
@@ -500,7 +509,7 @@ const CONDITIONS: Partial<Record<GameEventType, IConditionText>> = {
         ? `${name(p.attackerId)}: ${bombText(p)}`
         : p.targetKind === 'ignite'
           ? `${name(p.attackerId)}: ${p.weaponName} ${p.hit ? 'hit' : 'missed'} ${p.hex.q},${p.hex.r}${rollComparison(p.roll, p.toHitNumber)}${lightingText(p)}`
-          : `${name(p.attackerId)}: ${p.weaponName} ${p.hit ? 'hit' : 'missed'} the ${HEX_TARGET[p.targetKind]} ${p.hex.q},${p.hex.r}${hexShotEffect(p)}${p.toHitNumber ? rollComparison(p.roll, p.toHitNumber) : ''}`,
+          : `${name(p.attackerId)}: ${p.weaponName} ${p.hit ? 'hit' : 'missed'} ${p.flak ? `${name(p.flak.targetId)} over` : `the ${HEX_TARGET[p.targetKind]}`} ${p.hex.q},${p.hex.r}${hexShotEffect(p)}${p.toHitNumber ? rollComparison(p.roll, p.toHitNumber) : ''}`,
     'attackerId',
   ),
   [GameEventType.SpottingDeclared]: condition<ISpottingDeclaredPayload>(

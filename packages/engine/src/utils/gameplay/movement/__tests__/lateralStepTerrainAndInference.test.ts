@@ -106,7 +106,7 @@ function effectCodes(
   effects: readonly MovementTerrainEffect[],
 ): readonly string[] {
   return effects.map((effect) =>
-    effect.kind === 'psr' ? (effect.psr.reasonCode ?? '') : 'stuck',
+    effect.kind === 'psr' ? (effect.psr.reasonCode ?? '') : effect.kind,
   );
 }
 
@@ -251,7 +251,7 @@ describe('L1-L2: planMovementTerrainEffects handles entered-hex terrain checks o
       ).toEqual([PSRTrigger.MovingOnIce]);
     }
 
-    // Ice-covered water triggers ice only, not water.
+    // Ice over water triggers ice only, not water, and may break.
     expect(
       effectCodes(
         planMovementTerrainEffects({
@@ -267,7 +267,7 @@ describe('L1-L2: planMovementTerrainEffects handles entered-hex terrain checks o
           steps: [lateralStep(0, ORIGIN, LATERAL_RIGHT)],
         }),
       ),
-    ).toEqual([PSRTrigger.MovingOnIce]);
+    ).toEqual([PSRTrigger.MovingOnIce, 'ice']);
 
     // Swamp depth 1 and quicksand depth 2; swamp-to-swamp and paved swamp exempt.
     expect(

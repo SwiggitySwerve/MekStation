@@ -19,6 +19,8 @@ import {
   getCampaignHostRegistry,
 } from '@/lib/multiplayer/server/CampaignHostRegistry';
 import { getSQLiteService } from '@/services/persistence/SQLiteService';
+import { getPilotRepository } from '@/services/pilots';
+import { PilotType } from '@/types/pilot';
 
 import {
   bearerOf,
@@ -68,11 +70,15 @@ function dayOf(record: SerializedCampaign, days = 1): SerializedCampaign {
   };
 }
 
-const put = (record: SerializedCampaign, envelope: SerializedCampaign) =>
+const put = (
+  record: SerializedCampaign,
+  envelope: SerializedCampaign,
+  pilotRecords?: readonly object[],
+) =>
   callId(
     'PUT',
     record.campaignId,
-    { envelope, baseVersion: record.version },
+    { envelope, baseVersion: record.version, pilotRecords },
     hostBearer.wire,
   );
 
@@ -227,6 +233,100 @@ describe('a co-op day advance is one save', () => {
     const edited = edit.json as unknown as SerializedCampaign;
     expect((await put(edited, dayOf(edited))).status).toBe(200);
     expect(entry.host.getState().day).toBe((await replayed(id)).day);
+  });
+
+  describe('with the awards and battles of its pilots', () => {
+    const award = (awardId: string) => ({
+      awardId,
+      earnedAt: '3025-07-04T00:00:00.000Z',
+      context: {},
+      timesEarned: 1,
+    });
+    const battle = (matchId: string) => ({ matchId, campaignId: 'c' });
+    let pilotId = '';
+
+    /** A day of a campaign whose roster holds Ace, who has 'old' already. */
+    async function withPilot(id: string) {
+      const world = await hosted(id);
+      pilotId = getPilotRepository().create({
+        type: PilotType.Persistent,
+        identity: { name: 'Ace' },
+        skills: { gunnery: 4, piloting: 5 },
+      }).id!;
+      getPilotRepository().update(pilotId, {
+        awards: [award('old')],
+        battleRecords: [battle('m-0')],
+      } as never);
+      const day = dayOf(world.record);
+      const pilots = [{ pilotId }];
+      const envelope = {
+        ...day,
+        body: {
+          ...day.body,
+          rosterProjection: { ...day.body.rosterProjection, pilots },
+        },
+      } as unknown as SerializedCampaign;
+      const records = [
+        {
+          pilotId,
+          awards: [award('new')],
+          battleRecords: [battle('m-1')],
+        },
+      ];
+      return { ...world, envelope, records };
+    }
+    const held = () => {
+      const pilot = getPilotRepository().getById(pilotId);
+      return [
+        pilot?.awards?.map((one) => [one.awardId, one.timesEarned]),
+        pilot?.battleRecords?.map((one) => one.matchId),
+      ];
+    };
+    const OLD = [[['old', 1]], ['m-0']];
+    const BOTH = [
+      [
+        ['old', 1],
+        ['new', 1],
+      ],
+      ['m-0', 'm-1'],
+    ];
+
+    it('gives them once, however often the save is sent', async () => {
+      const { record, envelope, records } = await withPilot('day-awards');
+
+      expect((await put(record, envelope, records)).status).toBe(200);
+      expect(held()).toEqual(BOTH);
+      expect((await put(record, envelope, records)).status).toBe(409);
+      expect(held()).toEqual(BOTH);
+    });
+
+    it('gives none with a day that is not saved', async () => {
+      const { record, envelope, records } = await withPilot('day-awards-stop');
+      db().exec(`CREATE TRIGGER stop_day BEFORE INSERT ON event_journal_events
+        WHEN NEW.event_type = 'CampaignDayAdvanced'
+        BEGIN SELECT RAISE(ABORT, 'stopped'); END`);
+
+      expect((await put(record, envelope, records)).status).toBe(500);
+      expect(held()).toEqual(OLD);
+    });
+
+    it('gives none to a pilot who is not on the roster', async () => {
+      const { record, records } = await withPilot('day-awards-other');
+
+      expect((await put(record, dayOf(record), records)).status).toBe(200);
+      expect(held()).toEqual(OLD);
+    });
+
+    it('refuses records it cannot read, and saves nothing', async () => {
+      const { record, envelope } = await withPilot('day-awards-bad');
+      const row = storedRow('day-awards-bad');
+
+      expect(
+        (await put(record, envelope, [{ pilotId, awards: 'all' }])).status,
+      ).toBe(400);
+      expect(storedRow('day-awards-bad')).toEqual(row);
+      expect(held()).toEqual(OLD);
+    });
   });
 
   it('still tells guests the date of a campaign without a shared log', async () => {

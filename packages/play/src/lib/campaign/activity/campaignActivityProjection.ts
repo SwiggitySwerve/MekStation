@@ -130,6 +130,8 @@ function describeCampaignFact(
   seesGmPrivateDetail: boolean,
   contracts: ICampaignAuthoritativeState['contracts'],
   recorded: ReadonlySet<string>,
+  /** The contract each launched battle was fought for, by match id. */
+  fought: ReadonlyMap<string, string>,
 ): ICampaignActivityDescription | null {
   switch (event.type) {
     case 'CampaignDayAdvanced':
@@ -212,11 +214,12 @@ function describeCampaignFact(
       const what = recorded.has(battleId)
         ? 'Battle corrected and recorded again'
         : 'Battle recorded';
+      const name = contracts[fought.get(battleId) ?? '']?.name;
       const paid =
         contractPay > 0 ? `, contract paid ${formatCBills(contractPay)}` : '';
       return {
         category: 'battle',
-        message: `${what}: ${result ? `${result}, ` : ''}${pilots.length} ${pilots.length === 1 ? 'pilot' : 'pilots'} earned experience${paid}`,
+        message: `${what}${name ? ` for "${name}"` : ''}: ${result ? `${result}, ` : ''}${pilots.length} ${pilots.length === 1 ? 'pilot' : 'pilots'} earned experience${paid}`,
       };
     }
     default: {
@@ -246,6 +249,7 @@ export function projectCampaignActivityForViewer(
   let state: ICampaignAuthoritativeState = createEmptyCampaignState(campaignId);
   const entries: ICampaignActivityEntry[] = [];
   const recorded = new Set<string>();
+  const fought = new Map<string, string>();
   let lastAct: string | null = null;
   for (const event of events) {
     let described: ICampaignActivityDescription | null = null;
@@ -256,9 +260,12 @@ export function projectCampaignActivityForViewer(
         viewer.seesGmPrivateDetail,
         state.contracts,
         recorded,
+        fought,
       );
       if (event.type === 'BattleResultRecorded')
         recorded.add(event.payload.battleId);
+      if (event.type === 'CampaignMissionLaunched')
+        fought.set(event.payload.missionMatchId, event.payload.missionId);
     } else {
       const act = privateActKey(event);
       if (act !== null && act !== lastAct) {

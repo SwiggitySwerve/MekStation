@@ -127,6 +127,7 @@ import { readServerCustomCombatDefinition } from '@/services/units/serverCustomC
 import { SeededRandom } from '@/simulation/core/SeededRandom';
 import { GameSide } from '@/types/gameplay/GameSessionInterfaces';
 import {
+  type IErrorCode,
   type IIntent,
   type IEventMessage,
   type IMatchPaused,
@@ -168,6 +169,7 @@ import { matchViewerHead } from './matchViewerHead';
 import {
   bindBootstrapMatchId,
   buildHostSession,
+  type IHandedOverBattle,
   type IMatchHostBootstrap,
 } from './ServerMatchHostBootstrap';
 import { ServerMatchHostCapture } from './ServerMatchHostCapture';
@@ -1064,12 +1066,15 @@ export class ServerMatchHost {
   });
 
   /**
-   * The reconnect time of `playerId` ran out. A teammate takes over inside
-   * the match queue; false when their side has nobody left and concedes.
+   * The reconnect time of `playerId` ran out. Teammates take over inside the
+   * match queue. Returns the sides with nobody left, which concede.
    */
-  private takeOverUnits = (playerId: string): boolean => {
-    if (!this.unitControl.noteLost(playerId, this.pendingPeers.isPending))
-      return false;
+  private takeOverUnits = (playerId: string): readonly GameSide[] | null => {
+    const lost = this.unitControl.noteLost(
+      playerId,
+      this.pendingPeers.isPending,
+    );
+    if (lost === null || lost.length > 0) return lost;
     void this.queueCommand(async () => {
       await this.settleUnitControl();
       // A rewind may have left nothing to hand over: then play on. While the
@@ -1080,7 +1085,7 @@ export class ServerMatchHost {
     }).catch((error) => {
       logger.error('[ServerMatchHost] unit takeover failed', error);
     });
-    return true;
+    return lost;
   };
 
   /** Commit a server-made end of the game like any other order. */
@@ -1105,14 +1110,14 @@ export class ServerMatchHost {
 
   /**
    * The reconnect time of a player ran out and nobody stands in: with two or
-   * more other sides left, theirs leaves and the battle goes on.
+   * more other sides left, theirs leave and the battle goes on.
    */
-  private leaveFreeForAll = (playerId: string): boolean => {
-    if (!this.unitControl.sideLeaving(playerId)) return false;
+  private leaveFreeForAll = (sides: readonly GameSide[]): boolean => {
+    if (!this.unitControl.fightsOnWithout(sides)) return false;
     void this.queueCommand(async () => {
       // Orders queued before this one may have thinned the field.
-      const side = this.unitControl.sideOf(playerId);
-      if (side) await this.unitControl.concede(side);
+      for (const side of sides) await this.unitControl.concede(side);
+      await this.settleUnitControl();
       if (!this.maybeResume() && this.isPaused && !this.closed)
         this.broadcastPauseState();
       await this.driveOpponent();
@@ -1884,22 +1889,47 @@ export class ServerMatchHost {
       `[ServerMatchHost ${this.matchId}] opening events not stored; host closed`,
       error,
     );
-    this.closed = true;
-    clearTimeout(this.unsentRetry);
-    // Same teardown as closeMatch minus the store write: a socket that
-    // dropped mid-save must not leave a grace timer behind.
-    this.releaseCampaignPause?.();
-    this.pendingPeers.clearAll();
-    this.dropAllSockets();
+    this.stopServing();
   };
 
-  private dropAllSockets(): void {
+  /** The teardown of `closeMatch` without its write: the match stays open. */
+  private stopServing(refusal?: { code: IErrorCode; reason: string }): void {
+    this.closed = true;
+    clearTimeout(this.unsentRetry);
+    // A socket that dropped must not leave a grace timer behind.
+    this.releaseCampaignPause?.();
+    this.pendingPeers.clearAll();
+    this.dropAllSockets(refusal);
+  }
+
+  /**
+   * Gives the battle to the server, which fights it itself: takes no more
+   * orders, sends everybody away with the reason, and answers what the battle
+   * is fought on once the order under way has finished.
+   */
+  handOver = async (refusal: {
+    code: IErrorCode;
+    reason: string;
+  }): Promise<IHandedOverBattle> => {
+    this.stopServing(refusal);
+    await this.whenIdle();
+    return {
+      session: this.session.getSession(),
+      playerUnits: this.journalPlayerUnits,
+      opponentUnits: this.journalOpponentUnits,
+      servedBranchId: this.servedBranchId() ?? undefined,
+    };
+  };
+
+  private dropAllSockets(
+    refusal: { code?: IErrorCode; reason: string } = { reason: 'Match closed' },
+  ): void {
     for (const socket of this.lifecycle.snapshot()) {
       this.safeSend(socket, {
         kind: 'Close',
         matchId: this.matchId,
         ts: nowIso(),
-        reason: 'Match closed',
+        ...refusal,
       });
       this.detachSocket(socket);
     }
@@ -1977,10 +2007,11 @@ export class ServerMatchHost {
 
   /** Test/observability: snapshot pending peers (slot+player). */
   getPendingPeersForTests = (): ReadonlyArray<PendingPeerSnapshot> =>
-    this.pendingPeers.getAllPending().map((p) => ({
-      playerId: p.playerId,
-      slotId: p.slotId,
-    }));
+    this.pendingPeers
+      .getAllPending()
+      .flatMap(({ playerId, slotIds }) =>
+        slotIds.map((slotId) => ({ playerId, slotId })),
+      );
 
   /**
    * Assemble the `IServerMatchHostInternals` port the context builders

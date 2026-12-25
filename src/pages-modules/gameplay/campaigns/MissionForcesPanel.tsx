@@ -27,7 +27,7 @@ interface IMissionForcesPanelProps {
   readonly localPick: MissionForcePick;
   readonly others: readonly IMissionPlayer[];
   readonly isGameMaster: boolean;
-  /** "Name: why" for a unit that damage keeps home. */
+  /** "Name: why" for a unit that damage or the battle's air keeps home. */
   readonly whyStaysHome: (unitId: string) => string | undefined;
   readonly onChoose: (playerId: string, pick: MissionForcePick) => void;
 }

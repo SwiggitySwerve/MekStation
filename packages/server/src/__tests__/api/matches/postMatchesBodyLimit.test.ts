@@ -15,15 +15,15 @@ import type { AddressInfo } from 'node:net';
 // Next internal (checked against next 16.2.11); its argument list has changed
 // between majors, so a Next upgrade may break this import or call loudly.
 import { apiResolver } from 'next/dist/server/api-utils/node/api-resolver';
-import { mkdtempSync, rmSync } from 'node:fs';
 import http from 'node:http';
-import { tmpdir } from 'node:os';
-import { join } from 'node:path';
 
 import * as matchesRoute from '@/pages/api/matches';
 import { ENCOUNTER_SESSION_BODY_LIMIT } from '@/services/encounter/encounterLifecycleClient';
 import { readMatchLog } from '@/services/matchLog/MatchLogService';
-import { getSQLiteService } from '@/services/persistence/SQLiteService';
+import {
+  getSQLiteService,
+  resetSQLiteService,
+} from '@/services/persistence/SQLiteService';
 import {
   GameEventType,
   GamePhase,
@@ -107,21 +107,12 @@ function post(
   });
 }
 
-let tempDir: string;
-let originalPath: string | undefined;
 let server: http.Server;
 let port: number;
 
 beforeAll(async () => {
-  tempDir = mkdtempSync(join(tmpdir(), 'matches-body-limit-'));
-  originalPath = process.env.DATABASE_PATH;
-  process.env.DATABASE_PATH = join(tempDir, 'test.db');
-  try {
-    getSQLiteService().close();
-  } catch {
-    // never initialized — fine.
-  }
-  getSQLiteService().initialize();
+  // Its own database: the default one is a file every test process shares.
+  getSQLiteService({ path: ':memory:' }).initialize();
 
   server = http.createServer((req, res) => {
     void apiResolver(
@@ -146,17 +137,7 @@ beforeAll(async () => {
 
 afterAll(async () => {
   await new Promise<void>((resolve) => server.close(() => resolve()));
-  try {
-    getSQLiteService().close();
-  } catch {
-    // ignore
-  }
-  rmSync(tempDir, { recursive: true, force: true });
-  if (originalPath !== undefined) {
-    process.env.DATABASE_PATH = originalPath;
-  } else {
-    delete process.env.DATABASE_PATH;
-  }
+  resetSQLiteService();
 });
 
 describe('POST /api/matches body limit', () => {

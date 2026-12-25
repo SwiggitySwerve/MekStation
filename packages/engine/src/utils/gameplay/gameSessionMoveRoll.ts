@@ -26,7 +26,7 @@ export function appendRoll(
 } {
   const state = session.currentState.units[unitId]!;
   const unit = session.units?.find((entry) => entry.id === unitId);
-  const piloting = unit?.piloting ?? state.piloting;
+  const piloting = state.piloting ?? unit?.piloting;
   const targetNumber = forecastPsrTargetNumber(psr, {
     state,
     unit,
