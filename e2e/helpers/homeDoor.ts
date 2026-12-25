@@ -2,6 +2,7 @@
 import {
   expect,
   test,
+  type APIRequestContext,
   type Locator,
   type Page,
   type TestInfo,
@@ -27,16 +28,34 @@ export async function picture(
   }
 }
 
+/**
+ * Shuts the door after each test of a spec, failed ones too. It outlives its
+ * game by ten minutes, and the next spec on the same server would find it open.
+ */
+export async function closeDoor(request: APIRequestContext): Promise<void> {
+  const closed = await request.delete('/api/multiplayer/home-door');
+  expect(closed.status(), await closed.text()).toBe(200);
+}
+
+/**
+ * Picks the first network when there are several. The test is skipped only
+ * when the page says that this computer has none.
+ */
+export async function pickNetwork(panel: Locator): Promise<void> {
+  const none = panel.getByText('This computer has no home network address.');
+  test.skip(await none.isVisible(), 'This computer has no home network.');
+  const network = panel.getByLabel('Network');
+  if (await network.isVisible()) await network.selectOption({ index: 1 });
+}
+
 /** Opens the door from the host's page; what it shows to read out. */
 export async function openDoor(
   host: Page,
 ): Promise<{ url: string; code: string }> {
   const door = host.getByTestId('home-door-control');
-  const network = door.getByLabel('Network');
   const open = door.getByRole('button', { name: 'Let a Friend Join' });
   await expect(open).toBeVisible({ timeout: 20_000 });
-  if (await network.isVisible()) await network.selectOption({ index: 1 });
-  test.skip(await open.isDisabled(), 'This computer has no home network.');
+  await pickNetwork(door);
   await open.click();
   const address = /http:\/\/[\d.]+:\d+/;
   await expect(door).toContainText(address);

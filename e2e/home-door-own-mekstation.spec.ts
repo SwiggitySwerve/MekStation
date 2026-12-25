@@ -18,7 +18,7 @@ import {
   openContextPage,
   seedIdentity,
 } from './helpers/gmTwoPlayerMatchFlow';
-import { openDoor, picture } from './helpers/homeDoor';
+import { closeDoor, openDoor, picture } from './helpers/homeDoor';
 import { openBattleDetails } from './helpers/sharedBattle';
 
 const PASSWORD = 'HomeDoorPassword123!';
@@ -68,6 +68,8 @@ async function startFriendsServer(
     .toBe(true);
   return { url, server };
 }
+
+test.afterEach(({ request }) => closeDoor(request));
 
 test('a friend joins from their own MekStation and keeps the battle', async ({
   browser,

@@ -6,7 +6,7 @@
 import { expect, test } from '@playwright/test';
 import { readFileSync } from 'node:fs';
 
-import { picture } from './helpers/homeDoor';
+import { closeDoor, pickNetwork, picture } from './helpers/homeDoor';
 
 const archer = JSON.parse(
   readFileSync(
@@ -14,6 +14,8 @@ const archer = JSON.parse(
     'utf8',
   ),
 ) as { chassis: string; model: string };
+
+test.afterEach(({ request }) => closeDoor(request));
 
 test('a friend downloads a design from a link', async ({
   page,
@@ -46,8 +48,7 @@ test('a friend downloads a design from a link', async ({
       (await none.isVisible());
     expect(known).toBe(true);
   }).toPass({ timeout: 10_000 });
-  if (await network.isVisible()) await network.selectOption({ index: 1 });
-  test.skip(await share.isDisabled(), 'This computer has no home network.');
+  await pickNetwork(dialog);
   await picture(page, info, 'design-share');
   await share.click();
   const link = dialog.getByTestId('shared-design-link');
