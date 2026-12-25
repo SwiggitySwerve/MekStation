@@ -140,7 +140,7 @@ export function AttackEntry({
           ? 'This attack hit several locations. A corrected hit puts all of its damage in one. '
           : ''}
         Critical hits, falls, wounds, heat and spent ammunition stay as they
-        are.
+        are. The battle statistics count the original roll.
       </p>
     </>
   );
