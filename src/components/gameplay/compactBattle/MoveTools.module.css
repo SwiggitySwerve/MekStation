@@ -148,6 +148,12 @@ section.details[data-battle-panel='orders'] {
   box-shadow: none;
   backdrop-filter: none;
 }
+/* A tall screen shows the named posture orders without scrolling. */
+@container battle (height >= 620px) {
+  section.details[data-battle-panel='orders'] {
+    max-height: min(230px, var(--panel-room));
+  }
+}
 /* The swarmed driver's order comes with a sentence and needs more room, and
    so do the orders of a prone unit. */
 section.details[data-battle-panel='orders']:has(
