@@ -4,6 +4,7 @@ import { act, fireEvent, render, screen } from '@testing-library/react';
 import React from 'react';
 
 import type { IRosterUnitProjection } from '@/types/campaign/RosterUnitProjection';
+import type { IPilot } from '@/types/pilot/PilotInterfaces';
 
 import { rememberMechCrew } from '@/lib/campaign/personnel/knownMechCrews';
 import { rosterWithoutUnit } from '@/lib/campaign/personnel/pilotSeats';
@@ -14,6 +15,7 @@ import {
   resetCampaignStore,
   useCampaignStore as campaignStore,
 } from '@/stores/campaign/useCampaignStore';
+import { usePilotStore } from '@/stores/usePilotStore';
 import { CampaignPilotStatus } from '@/types/campaign/CampaignPilotStatus';
 import { CampaignPersonnelRole } from '@/types/campaign/enums/CampaignPersonnelRole';
 
@@ -172,6 +174,16 @@ describe('trades', () => {
         'Atlas mech needs the trade Pilot. Free, but of another trade: bo (Vehicle Driver).',
       ),
     ).toBeInTheDocument();
+  });
+
+  it('shows how well a free pilot shoots and drives', () => {
+    usePilotStore.setState({
+      vaultLoaded: true,
+      pilots: [{ id: 'ann', skills: { gunnery: 3, piloting: 4 } } as IPilot],
+    });
+    render(<UnitPilotPicker unitId="mech" />);
+    expect(screen.getByText('Gunnery 3 · Piloting 4')).toBeVisible();
+    usePilotStore.setState({ vaultLoaded: false, pilots: [] });
   });
 
   it('refuses the wrong trade in the store, and keeps one already seated', () => {

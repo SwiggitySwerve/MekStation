@@ -12,6 +12,7 @@ import type { ICampaignRosterEntry } from '@/types/campaign/CampaignRosterEntry'
 import { CampaignPanel } from '@/components/campaign/CampaignPanel';
 import { CampaignFact, CampaignRow } from '@/components/campaign/CampaignRow';
 import { Button, buttonClasses, Notice } from '@/components/ui';
+import { useVaultPilots } from '@/lib/campaign/hooks/useVaultPilots';
 import {
   hasCrewTrade,
   otherTradesNote,
@@ -38,6 +39,8 @@ import {
 import { useCampaignRosterStore } from '@/stores/campaign/useCampaignRosterStore';
 import { useCampaignStore } from '@/stores/campaign/useCampaignStore';
 
+import { combatSkillsLine } from './combatSkills';
+
 const GroupHeading = ({ children }: { readonly children: string }) => (
   <p className="text-text-theme-primary pt-1 text-sm font-semibold">
     {children}
@@ -62,6 +65,7 @@ export function UnitPilotPicker({
     (state) => state.campaign?.id,
   );
   const trade = limits?.crewRole;
+  const vault = useVaultPilots();
   // Older 'Mechs show their seats once the load has read their designs.
   useSyncExternalStore(subscribeMechCrews, mechCrewsKnown, mechCrewsKnown);
   const [error, setError] = useState<string | null>(null);
@@ -193,11 +197,18 @@ export function UnitPilotPicker({
                     inline
                     title={pilot.pilotName}
                     facts={
-                      wreckOf(pilot.pilotId) && (
-                        <CampaignFact icon="mech" word="Unit">
-                          {wreckOf(pilot.pilotId)} Destroyed
-                        </CampaignFact>
-                      )
+                      <>
+                        <span>
+                          {combatSkillsLine(
+                            vault.get(pilot.pilotId)?.skills ?? {},
+                          )}
+                        </span>
+                        {wreckOf(pilot.pilotId) && (
+                          <CampaignFact icon="mech" word="Unit">
+                            {wreckOf(pilot.pilotId)} Destroyed
+                          </CampaignFact>
+                        )}
+                      </>
                     }
                     actions={
                       <>

@@ -20,6 +20,7 @@ import { normalizeArcLocation } from '@/utils/construction/aerospace/aerospaceBV
 import { isAerospaceUnitType } from '@/utils/construction/aerospace/aerospaceBVUnitAdapter';
 import { resolveAerospaceContractArc } from '@/utils/construction/contractBVUnitAdapter';
 import { isOneShotMissileBVWeapon } from '@/utils/construction/equipmentBV/weaponHeat';
+import { PHYSICAL_WEAPON_IDS } from '@/utils/construction/equipmentBVCatalogData';
 import { explosionDamagePerRound } from '@/utils/gameplay/ammoTracking/roundDamage';
 import { mountAmmoWeaponType } from '@/utils/gameplay/ammoTracking/state';
 import { isEnergyWeapon } from '@/utils/gameplay/ammoTracking/weapons';
@@ -195,8 +196,12 @@ export function battleWeapons(weapons: readonly IWeapon[]): readonly IWeapon[] {
 
 const NON_WEAPON_MOUNT_PATTERN = /(^|[-_\s])ammo($|[-_\s:])|heat[-_\s]?sink/i;
 
+/** Nothing to shoot with: ammunition, heat sinks and melee weapons. */
 function isNonWeaponMount(equipmentId: string): boolean {
-  return NON_WEAPON_MOUNT_PATTERN.test(equipmentId);
+  return (
+    NON_WEAPON_MOUNT_PATTERN.test(equipmentId) ||
+    PHYSICAL_WEAPON_IDS.has(equipmentId.toLowerCase())
+  );
 }
 
 function equipmentWeaponId(item: AdaptableEquipmentItem): string | undefined {
