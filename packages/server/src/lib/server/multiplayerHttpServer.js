@@ -19,6 +19,8 @@
  *     in the query string is refused rather than accepted.
  *   - The `?seed=N` debug dice seed is refused in production: it is
  *     client-supplied and would let the caller pick the server's dice.
+ *   - Stopping: SIGTERM and SIGINT finish what was begun, then exit 0. A
+ *     container's first process gets no default for either signal.
  *   - The home door (homeDoor.ts) is a second listener the host may open for
  *     one battle. It has its own, narrower rules; this listener's do not change.
  */
@@ -163,6 +165,9 @@ const WS_UPGRADE_PATH = '/api/multiplayer/socket';
 const WS_MAX_PAYLOAD_BYTES = 1024 * 1024;
 const E2E_READY_PATH = '/__playwright_e2e_ready__';
 const HOME_DOOR_PORT = 3816;
+// Shorter than the ten seconds a container has before it is killed.
+const STOP_LIMIT_MS = 5000;
+const CLOSE_SERVICE_RESTART = 1012;
 
 /**
  * The path and query of a request target, as sent and not normalized. A proxy
@@ -238,6 +243,7 @@ function prepareMultiplayerRuntime(runtimeModule) {
     campaignSessionMembership:
       runtimeModule.createCampaignSessionMembershipPort(),
     attachHomeDoor: runtimeModule.attachHomeDoor,
+    finishHostedWork: runtimeModule.finishHostedWork,
   };
 }
 
@@ -313,6 +319,26 @@ async function startMultiplayerHttpServer({
     process.exit(1);
   }
 
+  // Until there is a server, leaving is all there is to do.
+  let stop = () => process.exit(0);
+  const onSignal = () => stop();
+  process.on('SIGTERM', onSignal);
+  process.on('SIGINT', onSignal);
+  // From the first signal on: nothing new is taken in.
+  let stopping = false;
+  const unanswered = new Set();
+  /** Answer a request, unless the server is stopping. */
+  async function answer(req, res, parsedUrl) {
+    if (stopping) {
+      res.writeHead(503, { Connection: 'close' });
+      res.end();
+      return;
+    }
+    unanswered.add(res);
+    res.once('close', () => unanswered.delete(res));
+    await handleRequest(req, res, parsedUrl);
+  }
+
   let multiplayerRuntime = null;
   function loadMultiplayerRuntime() {
     if (!multiplayerRuntime) {
@@ -321,8 +347,7 @@ async function startMultiplayerHttpServer({
       // the same socket checks as this listener, after the door's own.
       multiplayerRuntime.attachHomeDoor?.({
         port: HOME_DOOR_PORT,
-        handleRequest: (req, res) =>
-          handleRequest(req, res, parseRequestUrl(req.url)),
+        handleRequest: (req, res) => answer(req, res, parseRequestUrl(req.url)),
         acceptSocket: (req, socket, head, matchId, token) => {
           configureMpUpgradeSocket(socket);
           const url = parseRequestUrl(req.url);
@@ -437,7 +462,7 @@ async function startMultiplayerHttpServer({
         sendWebSocketUpgradeRequired(res);
         return;
       }
-      await handleRequest(req, res, parsedUrl);
+      await answer(req, res, parsedUrl);
     } catch (err) {
       // eslint-disable-next-line no-console
       console.error('Error handling request', req.url, err);
@@ -573,6 +598,52 @@ async function startMultiplayerHttpServer({
   });
 
   /**
+   * Finish what was begun and exit: give up the port, take no more orders,
+   * wait for the requests and orders under way, and tell the players' clients
+   * that the service restarts, on which they connect again. Each owner of a
+   * database closes it on the process's exit event. After STOP_LIMIT_MS, or on
+   * a second signal, it leaves at once; that is no worse than a crash, which
+   * the next start repairs.
+   */
+  stop = async () => {
+    if (stopping) process.exit(1);
+    stopping = true;
+    console.log('[mp-boot] stopping');
+    const limit = setTimeout(() => {
+      console.warn('[mp-boot] stopped before everything had finished');
+      process.exit(0);
+    }, STOP_LIMIT_MS);
+    server.close();
+    for (const ws of wss.clients) ws.pause();
+    await Promise.all(
+      [...unanswered].map(
+        (res) => new Promise((done) => res.once('close', done)),
+      ),
+    );
+    await readyRuntime?.finishHostedWork().catch((err) => {
+      console.error('[mp-boot] a hosted game did not finish its work', err);
+    });
+    await Promise.all(
+      [...wss.clients].map((ws) => {
+        // A player who leaves pauses the battle; this is the server leaving.
+        ws.removeAllListeners('close');
+        // Orders sent since are dropped, but read: data left unread can cost
+        // the player the close code.
+        ws.removeAllListeners('message');
+        ws.resume();
+        ws.close(CLOSE_SERVICE_RESTART, 'server-restart');
+        return new Promise((done) => ws._socket.end(() => done()));
+      }),
+    );
+    clearTimeout(limit);
+    process.exit(0);
+  };
+  server.once('close', () => {
+    process.off('SIGTERM', onSignal);
+    process.off('SIGINT', onSignal);
+  });
+
+  /**
    * Apply the raw-socket settings required before a multiplayer upgrade.
    */
   function configureMpUpgradeSocket(socket) {
@@ -600,6 +671,10 @@ async function startMultiplayerHttpServer({
     matchId,
     token,
   ) {
+    if (stopping) {
+      rejectUpgrade(socket, '503 Service Unavailable');
+      return;
+    }
     if (!matchId || !token) {
       // Missing either parameter — 400 over the raw socket so a
       // browser sees a meaningful error instead of a hung handshake.
