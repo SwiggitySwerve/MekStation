@@ -32,6 +32,7 @@ import {
   resolveImportToSrcRelative,
   walkCodeFiles,
 } from './agent-invariant-helpers.mjs';
+import { stripComments } from './source-scanner.ts';
 import { checkWallClockBudgets } from './wall-clock-budget-gates.mjs';
 
 const KNOWN_PATH_EXT_RE =
@@ -241,7 +242,10 @@ function checkSrcFile(root, relFile, add) {
     );
   }
 
-  for (const { line, what } of ownIconLines(relFile, content)) {
+  // Comments are blanked by the parser, so comment marks inside a string or
+  // JSX text blank nothing.
+  const code = stripComments(content, relFile);
+  for (const { line, what } of ownIconLines(relFile, code)) {
     add(
       'one-icon-component',
       relFile,
