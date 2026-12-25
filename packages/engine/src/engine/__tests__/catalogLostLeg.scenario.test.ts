@@ -1,0 +1,105 @@
+/**
+ * A 'Mech that loses a leg falls at the end of the phase without a roll
+ * (MegaMek 48fcb2f64 Mek.destroyLocation, Mek.java:6279-6284).
+ */
+import type {
+  IGameEvent,
+  IPSRResolvedPayload,
+  IUnitFellPayload,
+} from '@/types/gameplay';
+
+import { GameEventType } from '@/types/gameplay';
+
+import { catalogBattle } from './catalogBattle';
+
+const ATLAS = 'battlemechs/2-star-league/standard/Atlas AS7-D';
+const LOCUST = 'battlemechs/1-age-of-war/standard/Locust LCT-1V';
+const SCORPION = 'battlemechs/1-age-of-war/standard/Scorpion SCP-1N';
+const CANNON = 'atlas-as7-d-ac-20-1';
+const LASERS = ['atlas-as7-d-medium-laser-1', 'atlas-as7-d-medium-laser-2'];
+const HIT = [6, 6];
+const LEFT_LEG = [4, 5];
+// Damage reads the first die of each pair.
+const NO_CRITICAL = [1, 1, 1, 1];
+const BLOWN_OFF = [6, 6, 6, 6];
+
+const of = <T>(events: readonly IGameEvent[], type: GameEventType) =>
+  events
+    .filter(
+      (event) =>
+        event.type === type &&
+        (event.payload as { unitId?: string }).unitId === 'target',
+    )
+    .map(({ payload }) => payload as T);
+
+/** Every piloting check and fall of the target, in the order of the log. */
+const checksAndFalls = (events: readonly IGameEvent[]) =>
+  events.flatMap(({ type, payload }) => {
+    const { unitId, reasonCode } = payload as IUnitFellPayload;
+    if (unitId !== 'target') return [];
+    if (type === GameEventType.UnitFell) return [`falls: ${reasonCode}`];
+    if (type !== GameEventType.PSRResolved) return [];
+    const { automaticFailure, roll } = payload as IPSRResolvedPayload;
+    return [`${automaticFailure ? 'fails' : `rolls ${roll}`}: ${reasonCode}`];
+  });
+
+describe('a lost leg', () => {
+  it('fells the unit once, though 20 damage asked for a roll too', () => {
+    const { events } = catalogBattle(ATLAS, 3, LOCUST).fire(
+      [CANNON],
+      [...HIT, ...LEFT_LEG, ...NO_CRITICAL, ...HIT, ...HIT, ...HIT],
+    );
+    expect(checksAndFalls(events)).toEqual([
+      'fails: leg_destroyed',
+      'rolls 0: leg_damage',
+      'rolls 0: 20+_damage',
+      'falls: leg_destroyed',
+    ]);
+    const [lost] = of<IPSRResolvedPayload>(events, GameEventType.PSRResolved);
+    expect(lost).toMatchObject({ roll: 0, reason: 'Leg destroyed' });
+  });
+
+  it('fells it when a critical hit blows the leg off', () => {
+    const { events } = catalogBattle(ATLAS, 3, LOCUST).fire(LASERS, [
+      ...HIT,
+      ...LEFT_LEG,
+      ...HIT,
+      ...LEFT_LEG,
+      ...BLOWN_OFF,
+    ]);
+    expect(checksAndFalls(events)[0]).toBe('fails: leg_destroyed');
+    expect(of(events, GameEventType.UnitFell)).toHaveLength(1);
+  });
+
+  it.each([
+    ['front', [1, 3]],
+    ['rear', [4, 5]],
+  ])('fells a quad when it is a %s one', (_, leg) => {
+    const { events } = catalogBattle(ATLAS, 3, SCORPION).fire(
+      [CANNON, ...LASERS],
+      [...HIT, ...leg, ...NO_CRITICAL, ...HIT, ...leg, ...HIT, ...leg],
+    );
+    expect(checksAndFalls(events)[0]).toBe('fails: leg_destroyed');
+    expect(of(events, GameEventType.UnitFell)).toHaveLength(1);
+  });
+
+  it('does not fell a two-legged one that loses an arm', () => {
+    const battle = catalogBattle(ATLAS, 3, LOCUST);
+    battle.fire([CANNON], [...HIT, 1, 3, ...NO_CRITICAL]);
+    battle.nextWeaponPhase();
+    // Every die that is not named is a 3.
+    expect(checksAndFalls(battle.session.getSession().events)).toEqual([
+      'rolls 6: 20+_damage',
+    ]);
+  });
+
+  it('causes no second fall in a later phase or turn', () => {
+    const battle = catalogBattle(ATLAS, 3, LOCUST);
+    battle.fire([CANNON], [...HIT, ...LEFT_LEG, ...NO_CRITICAL]);
+    battle.nextWeaponPhase();
+    battle.nextWeaponPhase();
+    expect(
+      of(battle.session.getSession().events, GameEventType.UnitFell),
+    ).toHaveLength(1);
+  });
+});

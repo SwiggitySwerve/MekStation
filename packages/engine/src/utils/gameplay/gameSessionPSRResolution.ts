@@ -10,7 +10,7 @@ import type {
   IUnitGameState,
 } from '@/types/gameplay';
 
-import { GamePhase } from '@/types/gameplay';
+import { GamePhase, PSRTrigger } from '@/types/gameplay';
 import { entryAt, itemAt } from '@/utils/indexed';
 
 import { buildDefaultComponentDamageState } from './componentDamage';
@@ -18,6 +18,7 @@ import { type D6Roller, type DiceRoller } from './diceTypes';
 import { createPSRResolvedEvent, createUnitStuckEvent } from './gameEvents';
 import { appendEvent } from './gameSessionCore';
 import { isGyroDestroyedForType } from './gyroRules';
+import { queueLostLegPSRs } from './lostLegFall';
 import { duringItsMove } from './movement/quadVee';
 import { failedBogDownGrantsJumpUnstick } from './movement/stuckState';
 import { canFall } from './movement/terrainPsrTriggers';
@@ -77,11 +78,37 @@ export function resolvePendingPSRs(
   diceRoller: DiceRoller,
   grid?: IHexGrid,
 ): IGameSession {
-  let currentSession = session;
+  return resolveOwedPSRs(session, diceRoller, grid, () => true);
+}
+
+/**
+ * Fell every standing 'Mech that lost a leg, at the end of the phase it lost it
+ * in. Its other checks go with the fall; those of other units stay queued.
+ */
+export function fallFromLostLegs(
+  session: IGameSession,
+  diceRoller: DiceRoller,
+  grid?: IHexGrid,
+): IGameSession {
+  return resolveOwedPSRs(session, diceRoller, grid, (pending) =>
+    pending.some(({ reasonCode }) => reasonCode === PSRTrigger.LegDestroyed),
+  );
+}
+
+/** Roll the checks of each unit whose queue is `due`, lost legs included. */
+function resolveOwedPSRs(
+  session: IGameSession,
+  diceRoller: DiceRoller,
+  grid: IHexGrid | undefined,
+  due: (pending: readonly IPendingPSR[]) => boolean,
+): IGameSession {
+  let currentSession = queueLostLegPSRs(session);
   const { turn, phase } = currentSession.currentState;
   const unitIds = Object.keys(currentSession.currentState.units);
 
   for (const unitId of unitIds) {
+    if (!due(currentSession.currentState.units[unitId]?.pendingPSRs ?? []))
+      continue;
     const context = createPsrUnitResolutionContext(
       currentSession,
       unitId,

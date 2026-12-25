@@ -44,6 +44,7 @@ import { resolveFall } from '@/utils/gameplay/fallMechanics';
 import {
   createDamageAppliedEvent,
   createPSRTriggeredEvent,
+  createUnitStoodEvent,
 } from '@/utils/gameplay/gameEvents';
 import {
   appendEvent,
@@ -645,20 +646,33 @@ describe('Round 2: the tripod PSR bonus reaches both PSR batches', () => {
     expect(resolvedTargetNumber(intact)).toEqual([3]);
 
     const base = tripodSession();
+    const oneLegShort = appendEvent(
+      base,
+      createDamageAppliedEvent({
+        gameId: base.id,
+        sequence: base.events.length,
+        turn: 1,
+        unitId: 'attacker',
+        location: 'center_leg',
+        damage: 84,
+        armorRemaining: 0,
+        structureRemaining: 0,
+        locationDestroyed: true,
+      }),
+    );
+    // It fell for the leg and is up again.
     const legless = withDamagePsr(
       appendEvent(
-        base,
-        createDamageAppliedEvent({
-          gameId: base.id,
-          sequence: base.events.length,
-          turn: 1,
-          unitId: 'attacker',
-          location: 'center_leg',
-          damage: 84,
-          armorRemaining: 0,
-          structureRemaining: 0,
-          locationDestroyed: true,
-        }),
+        oneLegShort,
+        createUnitStoodEvent(
+          base.id,
+          oneLegShort.events.length,
+          1,
+          base.currentState.phase,
+          'attacker',
+          12,
+          9,
+        ),
       ),
     );
     expect(legless.currentState.units.attacker.destroyedLocations).toContain(

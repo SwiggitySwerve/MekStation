@@ -106,7 +106,12 @@ export function calculatePSRModifiers(
   const { psr } = input;
   const modifiers: IPSRModifier[] = [];
 
-  if (psr.automaticFailure || psr.fixedTargetNumber !== undefined) {
+  // A lost leg fails without a roll, but the pilot still rolls against the whole
+  // total to avoid a wound (TWGameManager.java:25176).
+  if (
+    (psr.automaticFailure && psr.reasonCode !== PSRTrigger.LegDestroyed) ||
+    psr.fixedTargetNumber !== undefined
+  ) {
     appendAdditionalPSRModifier(psr, modifiers);
     return modifiers;
   }

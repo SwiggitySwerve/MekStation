@@ -19,6 +19,7 @@ export enum PSRTrigger {
   // Damage triggers
   PhaseDamage20Plus = '20+_damage',
   LegDamage = 'leg_damage',
+  LegDestroyed = 'leg_destroyed',
 
   // Component damage triggers
   HipActuatorDestroyed = 'hip_actuator_destroyed',
