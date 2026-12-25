@@ -3,8 +3,8 @@
  *
  * Orders the registry refuses stay reachable and explained, but they no
  * longer fill the row. A single toggle states how many are locked. It opens
- * a panel above the dock listing each order with its reason, grouped by
- * category. Escape closes the panel and returns focus to the toggle.
+ * a panel above the dock that says each reason once, over the orders it locks.
+ * Escape closes the panel and returns focus to the toggle.
  */
 
 import React, { useCallback, useEffect, useId, useRef, useState } from 'react';
@@ -22,9 +22,7 @@ import {
   HOTKEY_CHIP,
   POPOVER_PANEL,
   QUIET_BUTTON,
-  SECTION_LABEL,
 } from './TacticalActionDock.theme';
-import { groupCommandsByCategory } from './useCommandRegistry';
 
 export const DOCK_CATEGORY_LABELS: Record<
   ITacticalCommand['category'],
@@ -40,15 +38,15 @@ export const DOCK_CATEGORY_LABELS: Record<
 };
 
 function LockedOrderRow({
-  entry,
+  command,
+  reasonId,
 }: {
-  readonly entry: IDockCommandEntry;
+  readonly command: ITacticalCommand;
+  readonly reasonId: string;
 }): React.ReactElement {
-  const { command, availability } = entry;
-  const reasonId = `command-disabled-reason-${command.id}`;
   const danger = isDangerCommand(command);
   return (
-    <li className="flex flex-col gap-0.5 rounded-md px-1 py-1">
+    <li>
       <button
         type="button"
         disabled
@@ -71,13 +69,6 @@ function LockedOrderRow({
           </kbd>
         )}
       </button>
-      <span
-        id={reasonId}
-        data-testid={reasonId}
-        className="text-tactical-allied px-1 text-xs"
-      >
-        {availability.available ? '' : availability.reason}
-      </span>
     </li>
   );
 }
@@ -110,8 +101,12 @@ export function LockedOrdersDisclosure({
 
   if (entries.length === 0) return null;
   const label = describeLockedOrders(entries.length);
-  const groups = groupCommandsByCategory(entries.map((e) => e.command));
-  const byId = new Map(entries.map((e) => [e.command.id, e]));
+  const groups = new Map<string, readonly IDockCommandEntry[]>();
+  for (const entry of entries) {
+    const { availability } = entry;
+    const reason = availability.available ? '' : availability.reason;
+    groups.set(reason, [...(groups.get(reason) ?? []), entry]);
+  }
 
   return (
     <div className="relative" ref={wrapperRef}>
@@ -147,24 +142,29 @@ export function LockedOrdersDisclosure({
           close(true);
         }}
       >
-        {groups.map((group) => (
-          <section
-            key={group.category}
-            aria-label={`Locked ${DOCK_CATEGORY_LABELS[group.category]} orders`}
-          >
-            <h3 className={SECTION_LABEL}>
-              {DOCK_CATEGORY_LABELS[group.category]}
-            </h3>
-            <ul>
-              {group.commands.map((command) => {
-                const entry = byId.get(command.id);
-                return entry ? (
-                  <LockedOrderRow key={command.id} entry={entry} />
-                ) : null;
-              })}
-            </ul>
-          </section>
-        ))}
+        {[...groups].map(([reason, locked]) => {
+          const reasonId = `command-disabled-reason-${locked[0].command.id}`;
+          return (
+            <section key={reason} aria-labelledby={reasonId} className="pb-1">
+              <h3
+                id={reasonId}
+                data-testid={reasonId}
+                className="text-tactical-allied px-1 pt-1 text-xs font-semibold"
+              >
+                {reason}
+              </h3>
+              <ul className="flex flex-wrap gap-x-2">
+                {locked.map(({ command }) => (
+                  <LockedOrderRow
+                    key={command.id}
+                    command={command}
+                    reasonId={reasonId}
+                  />
+                ))}
+              </ul>
+            </section>
+          );
+        })}
       </div>
     </div>
   );

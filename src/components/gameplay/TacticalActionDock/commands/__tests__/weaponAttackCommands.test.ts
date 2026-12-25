@@ -4,7 +4,7 @@
  *
  * Verifies the spec's `Disabled command explains invalidity` scenario
  * for the no-target case (weapon commands disabled-with-reason
- * "Select an enemy target first.").
+ * "Choose a target first.").
  */
 
 import {
