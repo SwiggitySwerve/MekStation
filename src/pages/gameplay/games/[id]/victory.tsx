@@ -120,7 +120,7 @@ export function VictoryScreen({
           </span>
         );
       },
-      className: 'text-right font-medium',
+      className: '@min-[34rem]:text-right font-medium',
     },
   ];
 
