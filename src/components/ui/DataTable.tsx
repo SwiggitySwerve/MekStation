@@ -80,7 +80,7 @@ const BLOCK_CELL =
 const BLOCK_TITLE =
   '@min-[34rem]:px-1 @min-[34rem]:py-0.5 @2xl:px-2 @max-[34rem]:col-span-full @max-[34rem]:bg-transparent @max-[34rem]:wrap-anywhere @max-[34rem]:text-sm';
 const LINES_ROW =
-  "@min-[34rem]:h-7 @min-[34rem]:pointer-coarse:h-11 @max-[34rem]:relative @max-[34rem]:flex @max-[34rem]:flex-wrap @max-[34rem]:items-center @max-[34rem]:gap-x-3 @max-[34rem]:gap-y-0.5 @max-[34rem]:py-2 @max-[34rem]:before:order-1 @max-[34rem]:before:basis-full @max-[34rem]:before:content-[''] @max-[34rem]:[&_a]:min-h-0 @max-[34rem]:[&_a]:after:absolute @max-[34rem]:[&_a]:after:inset-0 @max-[34rem]:[&_a]:after:content-['']";
+  "@min-[34rem]:h-7 @min-[34rem]:pointer-coarse:h-11 @max-[34rem]:relative @max-[34rem]:flex @max-[34rem]:flex-wrap @max-[34rem]:items-center @max-[34rem]:gap-x-2 @max-[34rem]:gap-y-0.5 @max-[34rem]:py-2 @max-[34rem]:before:order-1 @max-[34rem]:before:basis-full @max-[34rem]:before:content-[''] @max-[34rem]:[&_a]:-my-3 @max-[34rem]:[&_a]:min-h-0 @max-[34rem]:[&_a]:py-3 @max-[34rem]:[&_a]:after:absolute @max-[34rem]:[&_a]:after:inset-0 @max-[34rem]:[&_a]:after:content-['']";
 const LINES_CELL =
   '@min-[34rem]:px-2 @min-[34rem]:py-0.5 @max-[34rem]:flex @max-[34rem]:w-auto @max-[34rem]:min-w-0 @max-[34rem]:items-center @max-[34rem]:gap-1 @max-[34rem]:data-mark:before:text-text-theme-secondary @max-[34rem]:data-mark:before:content-[attr(data-mark)]';
 

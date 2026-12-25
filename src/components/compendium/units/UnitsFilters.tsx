@@ -62,7 +62,7 @@ export function UnitsFilters({
   const advanced = ADVANCED_FILTERS.filter((key) => filters[key]).length;
   return (
     <Card className="mb-6 max-md:mb-3">
-      <div className="grid grid-cols-2 gap-3 md:grid-cols-4 xl:grid-cols-[minmax(0,2fr)_repeat(4,minmax(0,1fr))_auto]">
+      <div className="grid grid-cols-[minmax(0,3fr)_minmax(0,2fr)] gap-3 md:grid-cols-4 xl:grid-cols-[minmax(0,2fr)_repeat(4,minmax(0,1fr))_auto]">
         <div className="col-span-2 max-md:order-first md:col-span-4 xl:col-span-1">
           <SearchField
             label="Search units"
@@ -101,7 +101,7 @@ export function UnitsFilters({
           />
         </div>
 
-        <div className="flex flex-wrap items-center gap-2 max-md:order-first md:col-span-4 xl:col-span-1">
+        <div className="flex flex-wrap items-center gap-2 max-md:contents md:col-span-4 xl:col-span-1">
           <FiltersButton
             open={showAdvancedFilters}
             count={advanced}
@@ -114,7 +114,7 @@ export function UnitsFilters({
               ].filter(Boolean).length
             }
             onToggle={onToggleAdvancedFilters}
-            className="flex-1"
+            className="flex-1 max-md:order-first"
           />
           {Object.values(filters).some(Boolean) && (
             <Button onClick={onClearFilters}>Clear</Button>

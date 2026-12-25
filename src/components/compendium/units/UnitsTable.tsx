@@ -97,6 +97,8 @@ function unitColumns(
       key: 'unitType',
       header: 'Type',
       sortable: true,
+      // A class such as "Medium DropShip" says it already.
+      isBlank: (unit) => unit.weightClass.includes(unit.unitType),
       className: 'w-28 whitespace-nowrap',
       cell: (unit) => (
         <Badge variant="muted">
