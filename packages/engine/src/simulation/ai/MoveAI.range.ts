@@ -130,13 +130,13 @@ export class RangeEstimates {
   }
 
   /** The estimates for a move that ends there, with its guns under water. */
-  endingAt(destination: IHexCoordinate, jumped: boolean): RangeEstimates {
+  endingAt(destination: IHexCoordinate): RangeEstimates {
     const { grid } = this;
     const unit = this.unit.estimatedShotContext?.unit;
     if (!grid || !unit) return this;
     const over = waterOver(grid, destination, unit);
     if (over === 'dry') return this;
-    const below = mountsBelow(grid, unit, destination, jumped);
+    const below = mountsBelow(grid, unit, destination);
     const key = `${over}/${below}`;
     let estimates = this.inWater.get(key);
     if (!estimates) {

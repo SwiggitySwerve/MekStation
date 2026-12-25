@@ -10,8 +10,6 @@ import type {
 } from '@/types/gameplay';
 import type { IWeapon } from '@/types/gameplay/CombatWeaponTypes';
 
-import { MovementType } from '@/types/gameplay';
-
 import { isLegMountedWeaponLocation } from './hullDownRestrictions';
 import { underwaterRanges } from './underwaterRanges';
 import { isUnitUnderWater, unitWaterDepth } from './unitInWater';
@@ -22,16 +20,16 @@ export type MountsBelow = 'all' | 'legs';
 
 /**
  * What of the unit is under water: all of it once its top is, or else the legs
- * of a 'Mech, the only unit with guns in them. Undefined on land and for one
- * that jumped into the water this turn, which stays dry unless it fell.
+ * of a 'Mech, the only unit with guns in them. Undefined on land. A jump into
+ * the water wets them as a walk does (MovePathHandler.java:1866); only
+ * MegaMek's bot takes them for dry.
  */
 export function mountsBelow(
   grid: IHexGrid | undefined,
   unit: IUnitGameState | undefined,
   position?: IHexCoordinate,
-  jumped = unit?.movementThisTurn === MovementType.Jump,
 ): MountsBelow | undefined {
-  if (!grid || !unit || (jumped && !unit.prone)) return undefined;
+  if (!grid || !unit) return undefined;
   if (unitWaterDepth(grid, unit, position) <= 0) return undefined;
   return isUnitUnderWater(grid, unit, position) ? 'all' : 'legs';
 }

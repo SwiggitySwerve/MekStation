@@ -159,12 +159,7 @@ describe("the simulator's shot under water at a standing 'Mech", () => {
 
 describe('the computer weighs a move into the water', () => {
   /** What the hex is worth, wet or dry, three hexes from an enemy on land. */
-  function worth(
-    unit: string,
-    depth: number,
-    jumped = false,
-    enemyWet = false,
-  ) {
+  function worth(unit: string, depth: number, enemyWet = false) {
     const battle = flood(
       catalogBattle(unit, 3, ATLAS),
       depth,
@@ -175,7 +170,7 @@ describe('the computer weighs a move into the water', () => {
       toAIUnitState(units[id]!, battle[id].weapons, 4),
     );
     return new RangeEstimates(attacker!, battle.session.getGrid())
-      .endingAt(attacker!.position, jumped)
+      .endingAt(attacker!.position)
       .score(attacker!.position, [target!]);
   }
 
@@ -185,14 +180,13 @@ describe('the computer weighs a move into the water', () => {
   });
 
   it('by the guns that still fire at an enemy in the water', () => {
-    const wet = worth(TANK, 1, false, true);
+    const wet = worth(TANK, 1, true);
     expect(wet).toBeGreaterThan(0);
     expect(wet).toBeLessThan(worth(TANK, 0));
   });
 
-  it("by the guns of a 'Mech above the surface, or all after a jump", () => {
+  it("by the guns of a 'Mech above the surface", () => {
     expect(worth(WASP, 1)).toBeGreaterThan(0);
     expect(worth(WASP, 1)).toBeLessThan(worth(WASP, 0));
-    expect(worth(WASP, 1, true)).toBe(worth(WASP, 0));
   });
 });

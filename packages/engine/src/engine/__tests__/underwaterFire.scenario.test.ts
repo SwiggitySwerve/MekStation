@@ -151,10 +151,10 @@ describe("a 'Mech standing in depth 1", () => {
     expect(shoot(battle, /laser/i, /arm/i).refused).toBe(DRY_TARGET);
   });
 
-  it('keeps its guns dry on the turn it jumps in', () => {
+  it('wets the guns in its legs when it jumps in, too', () => {
     const battle = lake(WASP, 3, ATLAS, { dry: ['target'] });
     hasMoved(battle.session, 'attacker', MovementType.Jump, 3);
-    expect(shoot(battle, /laser/i, /leg/i)).toMatchObject(FIRES);
+    expect(shoot(battle, /laser/i, /leg/i)).toMatchObject(refusal(DRY_TARGET));
   });
 
   it('cannot reach a ship on the surface with its legs', () => {
