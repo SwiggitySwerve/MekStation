@@ -170,6 +170,19 @@ beforeEach(() => {
   jest.clearAllMocks();
 });
 
+// jsdom's selector engine keeps the page and the result of the last search for
+// every selector, so pages of earlier tests stay in memory: a battle board is
+// about 45 MB. Start each test with an empty engine cache.
+beforeEach(() => {
+  if (typeof document === 'undefined') return;
+  const impl = Object.getOwnPropertySymbols(document).find(
+    ({ description }) => description === 'impl',
+  );
+  const { _nwsapi, _nwsapiDontThrow } = document[impl];
+  _nwsapi?.configure({}, true);
+  _nwsapiDontThrow?.configure({}, true);
+});
+
 // Suppress console warnings during tests (optional)
 global.console = {
   ...console,
