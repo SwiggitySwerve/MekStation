@@ -332,11 +332,9 @@ test.describe('Solo recovery between missions @campaign', () => {
     expect(fresh).toEqual(paid);
     expect(transactions(fresh)).toHaveLength(transactions(before).length + 1);
     await expect(market.getByRole('status')).toContainText(name);
-    // A unit that takes days to come is on its way; one at hand is on the roster.
+    // Only its delivery counts: the company may own another unit of that name.
     await expect(
-      market
-        .getByTestId('unit-delivery-bought-' + offerId)
-        .or(summary(page, 'Roster and Readiness').getByText(name)),
+      market.getByTestId('unit-delivery-bought-' + offerId),
     ).toBeVisible();
     await expect(offer).toHaveCount(0);
   });
