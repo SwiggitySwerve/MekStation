@@ -7,7 +7,8 @@ import { structureLocationOf } from '@/utils/gameplay/gmDamageRules';
  * The battle events' payloads for a correction, one for each value it sets;
  * none when it has no event. Heat, the rounds of one ammunition bin, a hex with
  * a facing, armor and structure at one location, winner with first mover, a
- * rescue, an attack, and an objective's controller with its turns held have one.
+ * rescue, an attack, a critical hit taken back, and an objective's controller
+ * with its turns held have one.
  */
 export function toGmCorrectionPayloads(
   correction: GmCombatInterventionCorrection,
@@ -75,6 +76,8 @@ function onePayload(
   // One that changes nothing goes too, so that the engine says why.
   if (correction.family === 'attack-resolution')
     return { ...correction, family: 'attack' };
+  if (correction.family === 'equipment-restore')
+    return { ...correction, family: 'equipment' };
   if (correction.family === 'turn-order') {
     const { initiativeWinner, firstMover, ...rest } = correction;
     // An order that also sets a phase or an activation has no event.

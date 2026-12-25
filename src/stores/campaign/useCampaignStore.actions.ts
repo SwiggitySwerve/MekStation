@@ -32,6 +32,7 @@ import {
   mergeBattleOutcomeState,
 } from './campaignBattleOutcomeState';
 import {
+  CAMPAIGN_BLOCKED,
   hasUnsettledCampaignPersistence,
   useCampaignPersistenceStore,
   type CampaignPersistenceSaveResult,
@@ -51,10 +52,20 @@ function commitResultFromPersistence(
     return {
       committed: false,
       reason: result.errorMessage,
-      ...(result.refusal ? { recoverable: true } : {}),
+      ...(result.refusal
+        ? {
+            // The player can do nothing that lets a blocked campaign save.
+            recoverable: result.refusal.code !== CAMPAIGN_BLOCKED,
+            refusalCode: result.refusal.code,
+          }
+        : {}),
     };
   }
-  return { committed: false, reason: 'campaign save conflict' };
+  return {
+    committed: false,
+    reason: 'campaign save conflict',
+    isConflict: true,
+  };
 }
 
 function createRootForce(rootForceId: string, name: string): IForce {
@@ -261,7 +272,7 @@ function saveCampaignAction(
   set: CampaignSet,
   get: CampaignGet,
 ): CampaignStore['saveCampaign'] {
-  return () => {
+  return (options) => {
     const { campaign } = get();
     if (!campaign) {
       return { committed: false, reason: 'no campaign loaded' };
@@ -282,7 +293,7 @@ function saveCampaignAction(
     if (updatedCampaign.coopSession) {
       return useCampaignPersistenceStore
         .getState()
-        .saveCampaign()
+        .saveCampaign(options)
         .then(commitResultFromPersistence);
     }
     return { committed: true };

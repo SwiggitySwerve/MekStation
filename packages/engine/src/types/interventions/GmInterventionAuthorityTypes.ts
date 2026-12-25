@@ -24,7 +24,6 @@ export interface IGmPrivateMetadata {
   readonly reason: string;
   readonly defaultOutcome?: string;
   readonly hiddenNotes?: string;
-  readonly manualTakeoverNotes?: string;
   readonly [key: string]: unknown;
 }
 

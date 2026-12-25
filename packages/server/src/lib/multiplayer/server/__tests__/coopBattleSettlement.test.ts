@@ -23,6 +23,10 @@ import { saveCampaignRecordThroughJournal } from '@/lib/campaign/authority/campa
 import { readSharedRuleSource } from '@/lib/campaign/authority/sharedCampaignRules';
 import { newContractRules } from '@/lib/campaign/contracts/contractCompletion';
 import { MISSION_DEPLOY_LIMIT } from '@/lib/campaign/coop/missionPlaces';
+import {
+  deriveCoopBattleConsequences,
+  reconcileCoopBattle,
+} from '@/lib/campaign/coop/reconcileCoopBattle';
 import { SQLiteEventJournal } from '@/lib/events/journal/SQLiteEventJournal';
 import correctionHandler from '@/pages/api/campaigns/[id]/battle-corrections';
 import launchAuthority from '@/pages/api/campaigns/[id]/launch-authority';
@@ -278,6 +282,7 @@ it('counts the battle as soon as it ends, and tells everyone what it earned', as
   expect(more).toEqual([]);
   expect(result.payload).toEqual({
     battleId: missionMatch,
+    result: 'defeat',
     contractPay: pay,
     pilots: expect.arrayContaining([
       {
@@ -374,6 +379,37 @@ it("gives a unit's further crew the experience of the battle as well", async () 
       expect.objectContaining({ pilotId: 'gunner', xp: gunner?.xp }),
     ]),
   });
+});
+
+it('gives the experience to the crew who launched, though they were moved since', async () => {
+  await fixture.close();
+  await launch(false, true);
+  const roster = record().body.rosterProjection;
+  assert.ok(roster);
+  await saveBody({
+    rosterProjection: {
+      ...roster,
+      units: roster.units.map((unit) =>
+        unit.unitId === 'unit-guest' ? { ...unit, crewIds: ['late'] } : unit,
+      ),
+      pilots: roster.pilots.flatMap((pilot) =>
+        pilot.pilotId === 'gunner'
+          ? [
+              { ...pilot, assignedUnitId: undefined },
+              { ...pilot, pilotId: 'late' },
+            ]
+          : [pilot],
+      ),
+    },
+  });
+
+  await finish();
+
+  expect(rosterPilot('gunner')?.campaignMissions).toBe(
+    rosterPilot('pilot-unit-guest')?.campaignMissions,
+  );
+  expect(rosterPilot('gunner')?.campaignXpEarned).toBeGreaterThan(0);
+  expect(rosterPilot('late')?.campaignXpEarned).toBe(0);
 });
 
 it('counts a battle whose unit has left the roster, and does not bring the unit back', async () => {
@@ -559,6 +595,79 @@ describe('the game master corrects a counted battle', () => {
       body: { error: expect.stringContaining('still being fought') },
     });
     expect(record()).toEqual(fighting);
+  });
+
+  it('takes back the salvage of a lost battle that ended at the same moment', async () => {
+    const SECOND = 'coop-second';
+    const { readCoopMissionOutcome: read } = jest.requireActual<
+      typeof import('../coopMissionOutcome')
+    >('../coopMissionOutcome');
+    /** Won, with one enemy left on the field as salvage. */
+    jest
+      .mocked(readCoopMissionOutcome)
+      .mockImplementation(async (store, meta) => {
+        const fought = await read(store, { ...meta, matchId: missionMatch });
+        if (!fought) return fought;
+        const wreck = fought.unitDeltas.find(
+          ({ side }) => side === GameSide.Opponent,
+        );
+        return {
+          ...fought,
+          matchId: meta.matchId,
+          report: { ...fought.report, winner: GameSide.Player },
+          unitDeltas: fought.unitDeltas.map((delta) =>
+            delta === wreck
+              ? {
+                  ...delta,
+                  destroyed: true,
+                  finalStatus: UnitFinalStatus.Destroyed,
+                }
+              : delta,
+          ),
+        };
+      });
+    // The second battle's salvage is logged before the first battle counts.
+    const settled = jest.mocked(readCoopMissionOutcome);
+    const whole = settled.getMockImplementation()!;
+    let logged = false;
+    settled.mockImplementation(async (store, meta) => {
+      const outcome = await whole(store, meta);
+      if (outcome && !logged) {
+        logged = true;
+        await reconcileCoopBattle(
+          fixture.entry.host,
+          deriveCoopBattleConsequences({
+            outcome: { ...outcome, matchId: SECOND },
+            campaign: { id: fixture.entry.campaignId },
+            playerSide: GameSide.Player,
+            missionPayout: 0,
+            designations: {},
+          }),
+        );
+      }
+      return outcome;
+    });
+    await finish();
+    expect(record().body.processedBattleIds).toEqual([missionMatch]);
+    const meta = await fixture.store.getMatchMeta(missionMatch);
+    expect(
+      await settleCoopMission(fixture.store, { ...meta, matchId: SECOND }),
+    ).toBe(true);
+    expect(record().body.processedBattleIds).toEqual([missionMatch, SECOND]);
+    const both = salvagePool();
+    expect(both).toBeGreaterThan(0);
+
+    const { version } = await list();
+    expect(
+      await call(
+        'POST',
+        request(missionMatch, version, { pilotHits: { 'unit-guest': 1 } }),
+      ),
+    ).toMatchObject({ status: 200 });
+    expect(record().body.battleCorrections?.[0].lost.battleIds).toEqual([
+      SECOND,
+    ]);
+    expect(salvagePool()).toBe(both / 2);
   });
 
   it('gives the battle after a lost one a match of its own', async () => {

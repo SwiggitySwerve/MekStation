@@ -13,8 +13,9 @@
  *     window. Replay sequence: `ReplayStart` → 0+ `ReplayChunk` →
  *     `ReplayEnd`. Once `ReplayEnd` fires, the `ready` listener gets
  *     the buffered + flushed event stream and subsequent live events.
- *   - On disconnect, attempts exponential reconnect (capped at 30s)
- *     unless the caller invoked `close()`.
+ *   - On disconnect, keeps trying to reconnect (`reconnector.ts`) until
+ *     the caller invokes `close()`, the server gives an answer that
+ *     another try cannot change, or the sign-in has expired.
  *   - All inbound messages are zod-validated; `BAD_ENVELOPE` traffic is
  *     dropped silently with a console warn (not surfaced to the
  *     consumer to avoid drowning the UI in malformed-frame noise).
@@ -45,7 +46,8 @@ import {
 } from '@/types/multiplayer/Protocol';
 import { readClientBattleOpening } from '@/utils/gameplay/battleOpening';
 
-import { reconnectDelayMs } from './reconnectDelay';
+import { credentialExpired } from './credentialExpiry';
+import { createReconnector, type IReconnector } from './reconnector';
 import { startSilenceDeadline } from './silenceDeadline';
 import { credentialProtocols } from './socketCredentialProtocol';
 
@@ -70,6 +72,7 @@ export interface IClientLifecycleState {
   readonly blockedBySequenceCollision: boolean;
   readonly pendingIntentCount: number;
   readonly ready: boolean;
+  /** From a lost connection until a new one is open. */
   readonly reconnectScheduled: boolean;
   readonly recoveringFromGap: boolean;
 }
@@ -78,6 +81,8 @@ export interface IMultiplayerClient {
   send(intent: IIntentPayload): void;
   on(event: IClientEventName, handler: IClientEventHandler): () => void;
   close(): void;
+  /** Try now instead of waiting. Does nothing while connected. */
+  reconnectNow(): void;
   /**
    * Legacy display high-water, or `-1` before any event carrying
    * `sequence`. It is never used for admission or SessionJoin resume;
@@ -116,13 +121,14 @@ export type WebSocketFactory = (
   protocols?: string[],
 ) => IClientWebSocket;
 
+/** The `close` code when the drop finds the player's sign-in expired. */
+export const SIGN_IN_EXPIRED = 'SIGN_IN_EXPIRED';
+
 export interface IConnectOptions {
   /** Override the WebSocket factory (tests). */
   socketFactory?: WebSocketFactory;
   /** Disable auto-reconnect (tests, controlled shutdown). */
   reconnect?: boolean;
-  /** Optional cap for consecutive reconnect attempts before terminal close. */
-  maxReconnectAttempts?: number;
 }
 
 // Internal state
@@ -173,8 +179,7 @@ interface IClientState {
    * first numbered live frame.
    */
   lastAppliedDelivery: number;
-  reconnectAttempt: number;
-  reconnectTimer: ReturnType<typeof setTimeout> | null;
+  readonly reconnector: IReconnector;
   // The client's half of the bidirectional heartbeat. Kept on the
   // state rather than closed over, because it has to be cleared from
   // both the close paths and a reconnect starts a fresh one.
@@ -247,6 +252,19 @@ type ServerMessageHandlerContext = {
   readonly resendPending: (scope?: 'committed') => void;
 };
 type ServerMessageHandler = (context: ServerMessageHandlerContext) => void;
+
+/**
+ * Whether the server closed for a passing reason: it could not read or load
+ * something, or this client was slow to join. Every other answer (the match
+ * ended, no seat, unknown match) stays the same on the next try.
+ */
+function anotherTryMayHelp(
+  close: Extract<IServerMessage, { kind: 'Close' }>,
+): boolean {
+  return (
+    close.code === 'INTERNAL_ERROR' || close.reason === 'session-join-timeout'
+  );
+}
 
 /** Hands the frame to `event` listeners as it arrived. */
 const forwardFrame: ServerMessageHandler = ({ message, emit }) => {
@@ -360,6 +378,7 @@ const SERVER_MESSAGE_HANDLERS: Record<
       return;
     }
     state.ready = true;
+    state.reconnector.stop();
     emit('ready', { lastSeq: state.lastSeq });
     const pending = state.pendingLiveEvents;
     state.pendingLiveEvents = [];
@@ -498,7 +517,12 @@ const SERVER_MESSAGE_HANDLERS: Record<
   },
   Close: ({ message, state, emit }) => {
     const close = message as Extract<IServerMessage, { kind: 'Close' }>;
+    if (anotherTryMayHelp(close)) {
+      state.socket?.close();
+      return;
+    }
     state.closedByCaller = true;
+    state.reconnector.stop();
     state.suppressNextSocketCloseEvent = true;
     emit('close', { code: close.code, reason: close.reason });
     try {
@@ -750,8 +774,7 @@ export function connect(
     blockedBySequenceCollision: false,
     lastSeq: -1,
     lastAppliedDelivery: -1,
-    reconnectAttempt: 0,
-    reconnectTimer: null,
+    reconnector: createReconnector(() => replaceSocket(runtime)),
     heartbeatTimer: null,
     cancelLiveness: null,
     lastDeliverySequence: null,
@@ -783,6 +806,7 @@ export function connect(
     send: (intent) => sendClientIntent(runtime, intent),
     on: (event, handler) => addClientListener(runtime, event, handler),
     close: () => closeClient(runtime),
+    reconnectNow: () => state.reconnector.now(),
     lastSeq: () => state.lastSeq,
     isReady: () => state.ready,
     lifecycle: () => lifecycleState(state),
@@ -826,6 +850,15 @@ function buildSocketUrl(runtime: IClientRuntime): string {
   return `${runtime.url}${sep}${params.toString()}`;
 }
 
+/** Open a new socket, giving up one that is still connecting. */
+function replaceSocket(runtime: IClientRuntime): void {
+  const previous = runtime.state.socket;
+  // Open and catching up: that try has worked.
+  if (previous?.readyState === 1) return;
+  openSocket(runtime);
+  previous?.close();
+}
+
 function openSocket(runtime: IClientRuntime): void {
   const socket = runtime.factory(
     buildSocketUrl(runtime),
@@ -858,13 +891,11 @@ function openSocket(runtime: IClientRuntime): void {
     sendSessionJoin(runtime, socket);
     startHeartbeat(runtime, socket);
     armLiveness(runtime, socket);
+    emitLifecycle(runtime);
   };
   socket.onmessage = (ev: { data: unknown }) => {
     if (runtime.state.socket !== socket) return;
     handleSocketMessage(runtime, ev);
-  };
-  socket.onerror = (e: unknown) => {
-    if (runtime.state.socket === socket) emitClientEvent(runtime, 'error', e);
   };
   socket.onclose = () => {
     if (runtime.state.socket !== socket) return;
@@ -882,10 +913,9 @@ function terminateForReplayReload(
   state.ready = false;
   state.replayBuffer = [];
   state.pendingLiveEvents = [];
-  if (state.reconnectTimer !== null) clearTimeout(state.reconnectTimer);
+  state.reconnector.stop();
   if (state.heartbeatTimer !== null) clearInterval(state.heartbeatTimer);
   state.cancelLiveness?.();
-  state.reconnectTimer = null;
   state.heartbeatTimer = null;
   state.cancelLiveness = null;
   emit('error', {
@@ -906,7 +936,6 @@ function sendSessionJoin(
   runtime: IClientRuntime,
   socket: IClientWebSocket,
 ): void {
-  runtime.state.reconnectAttempt = 0;
   const join = {
     kind: 'SessionJoin' as const,
     matchId: runtime.matchId,
@@ -997,8 +1026,22 @@ function handleSocketClose(runtime: IClientRuntime): void {
     emitClientEvent(runtime, 'close', null);
   }
   if (!runtime.state.closedByCaller && (runtime.options.reconnect ?? true)) {
-    scheduleReconnect(runtime);
-    return;
+    if (credentialExpired(runtime.wireToken)) {
+      // The server would refuse it on every try.
+      runtime.state.closedByCaller = true;
+      runtime.state.reconnector.stop();
+      emitClientEvent(runtime, 'close', {
+        code: SIGN_IN_EXPIRED,
+        reason: 'Your sign-in has expired.',
+      });
+    } else {
+      const delayMs = runtime.state.reconnector.lost();
+      emitClientEvent(runtime, 'reconnect', {
+        attempt: runtime.state.reconnector.attempt(),
+        delayMs,
+        offersButton: runtime.state.reconnector.offersButton(),
+      });
+    }
   }
   emitLifecycle(runtime);
 }
@@ -1375,7 +1418,8 @@ function lifecycleState(state: IClientState): IClientLifecycleState {
     blockedBySequenceCollision: state.blockedBySequenceCollision,
     pendingIntentCount: state.pendingIntents.size,
     ready: state.ready,
-    reconnectScheduled: state.reconnectTimer !== null,
+    reconnectScheduled:
+      state.reconnector.attempt() > 0 && state.socket?.readyState !== 1,
     recoveringFromGap: state.recoveringFromGap,
   };
 }
@@ -1415,37 +1459,6 @@ function updateLastSeq(state: IClientState, event: unknown): void {
   // resume relies on `deliveryCursor` (slice B's remaining wire field).
   const seq = sequenceOf(event);
   if (seq !== null && seq > state.lastSeq) state.lastSeq = seq;
-}
-
-function scheduleReconnect(runtime: IClientRuntime): void {
-  if (runtime.state.reconnectTimer !== null) {
-    clearTimeout(runtime.state.reconnectTimer);
-    runtime.state.reconnectTimer = null;
-  }
-  const nextAttempt = runtime.state.reconnectAttempt + 1;
-  const maxAttempts = runtime.options.maxReconnectAttempts;
-  if (maxAttempts != null && nextAttempt > maxAttempts) {
-    runtime.state.closedByCaller = true;
-    emitClientEvent(runtime, 'close', {
-      code: 'RECONNECT_LIMIT',
-      reason: 'Unable to reconnect to multiplayer session',
-    });
-    return;
-  }
-
-  runtime.state.reconnectAttempt = nextAttempt;
-  const delay = reconnectDelayMs(runtime.state.reconnectAttempt);
-  emitClientEvent(runtime, 'reconnect', {
-    attempt: runtime.state.reconnectAttempt,
-    delayMs: delay,
-  });
-  runtime.state.reconnectTimer = setTimeout(() => {
-    runtime.state.reconnectTimer = null;
-    emitLifecycle(runtime);
-    if (runtime.state.closedByCaller) return;
-    openSocket(runtime);
-  }, delay);
-  emitLifecycle(runtime);
 }
 
 /**
@@ -1666,10 +1679,7 @@ function closeClient(runtime: IClientRuntime): void {
   runtime.state.closedByCaller = true;
   stopHeartbeat(runtime);
   stopLiveness(runtime);
-  if (runtime.state.reconnectTimer) {
-    clearTimeout(runtime.state.reconnectTimer);
-    runtime.state.reconnectTimer = null;
-  }
+  runtime.state.reconnector.stop();
   try {
     runtime.state.socket?.close();
   } catch {

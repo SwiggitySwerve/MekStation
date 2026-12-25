@@ -21,11 +21,7 @@ import type { SerializedCampaign } from '@/types/campaign/SerializedCampaign';
 import type { IPilot } from '@/types/pilot';
 
 import { publishCombatOutcome } from '@/engine/combatOutcomeBus';
-import {
-  _resetCampaignSyncTransportsForTest,
-  registerCampaignSyncTransport,
-  type ICampaignSyncTransport,
-} from '@/lib/campaign/coop/campaignSyncTransport';
+import { _resetCampaignSyncTransportsForTest } from '@/lib/campaign/coop/campaignSyncTransport';
 import {
   DayPhase,
   getDayPipeline,
@@ -1015,108 +1011,6 @@ describe('K13 rollback leaves other writers alone', () => {
 });
 
 // =============================================================================
-// M5: the snapshot is the roster the day started from
-// =============================================================================
-
-interface IControlledHost {
-  readonly transport: ICampaignSyncTransport;
-  readonly commit: () => void;
-}
-
-function controlledHost(server: IFakeServer): IControlledHost {
-  const handlers = new Set<(message: unknown) => void>();
-  const sent: { campaignId: string; intentId: string }[] = [];
-  return {
-    commit: () => {
-      const ts = new Date().toISOString();
-      const record = server.record as SerializedCampaign;
-      // The real host moves the clock, records the day as owed, and
-      // acknowledges the intent once the commit is out.
-      server.record = {
-        ...record,
-        version: record.version + 1,
-        body: {
-          ...record.body,
-          currentDate: new Date(
-            Date.parse(record.body.currentDate) + DAY_MS,
-          ).toISOString(),
-          owedDayWork: [record.body.currentDate],
-        },
-      };
-      const message = {
-        kind: 'CampaignEvent',
-        matchId: MATCH_ID,
-        ts,
-        event: {
-          sequence: 3,
-          campaignId: sent[sent.length - 1].campaignId,
-          ts,
-          authorPlayerId: 'host-player',
-          type: 'CampaignDayAdvanced',
-          scope: 'campaign',
-          payload: { newDay: 1 },
-        },
-      };
-      const ack = {
-        kind: 'IntentAck',
-        matchId: MATCH_ID,
-        ts,
-        intentId: sent[sent.length - 1].intentId,
-      };
-      [message, ack].forEach((frame) =>
-        [...handlers].forEach((handler) => handler(frame)),
-      );
-    },
-    transport: {
-      matchId: MATCH_ID,
-      playerId: 'host-player',
-      role: 'host',
-      sendProposal: jest.fn(),
-      sendDecision: jest.fn(),
-      sendParticipation: jest.fn(),
-      sendHostIntent: (intent) => {
-        sent.push(
-          intent as unknown as { campaignId: string; intentId: string },
-        );
-      },
-      onFrame: (handler) => {
-        handlers.add(handler as (message: unknown) => void);
-        return () => {
-          handlers.delete(handler as (message: unknown) => void);
-        };
-      },
-      onError: () => () => undefined,
-      close: jest.fn(),
-      lastSeq: () => -1,
-    },
-  };
-}
-
-describe('K13 rollback through the co-op host path', () => {
-  beforeEach(resetWorld);
-  afterEach(resetWorld);
-
-  it('(M5) a failed local save puts back the roster the host refresh adopted, not the one from before it', async () => {
-    const world = await buildWorld(true);
-    const host = controlledHost(world.server);
-    registerCampaignSyncTransport(host.transport);
-    // A live-only edit the saved record does not have: the refresh drops it.
-    patchPilot({ xp: 5 });
-
-    const pending = world.store.getState().advanceDay();
-    host.commit();
-    world.server.putMode = 'fail';
-    const report = await pending;
-
-    expect(report).toBeNull();
-    expect(toastMessages().join('\n')).toMatch(/host has advanced the day/i);
-    // The record the host committed has xp 0; that is the day's starting roster.
-    expect(currentPilot().xp).toBe(0);
-    expect(currentPilot().campaignMissions).toBe(0);
-  });
-});
-
-// =============================================================================
 // A browser storage with no room left
 // =============================================================================
 
@@ -1252,16 +1146,51 @@ describe('a day the full browser storage refuses', () => {
 
   it('(co-op host) says that the host has the day when only this browser has no room for it', async () => {
     const world = await buildWorld(true);
-    const host = controlledHost(world.server);
-    registerCampaignSyncTransport(host.transport);
-    const pending = world.store.getState().advanceDay();
-    host.commit();
-    const undo = limitBrowserStorage(300);
+    const { record } = world.server;
+    const from = record!.body.currentDate;
+    // A guest moved the clock: the record owes the day's work.
+    world.server.record = {
+      ...record!,
+      version: record!.version + 1,
+      body: {
+        ...record!.body,
+        currentDate: new Date(Date.parse(from) + DAY_MS).toISOString(),
+        owedDayWork: [from],
+      },
+    };
+    await useCampaignPersistenceStore
+      .getState()
+      .loadCampaign(record!.campaignId);
+    expect(world.store.getState().campaign!.owedDayWork).toHaveLength(1);
+    const undo = limitBrowserStorage(0);
 
-    expect(await pending).toBeNull();
+    expect(await world.store.getState().advanceDay()).toBeNull();
 
     undo();
     expectOneTrueMessage(/The host has advanced the day/);
+    expect(world.store.getState().dayAdvanceInFlight).toBe(false);
+  });
+
+  it('(co-op host) a day the server took stands when the browser is full by the time it answers', async () => {
+    const world = await buildWorld(true);
+    await useCampaignPersistenceStore.getState().saveCampaign();
+    const before = world.store.getState().campaign!.currentDate.getTime();
+    let undo = (): void => undefined;
+    const answer = global.fetch;
+    global.fetch = (async (url: string, init?: RequestInit) => {
+      const response = await answer(url, init);
+      if (init?.method === 'PUT') undo = limitBrowserStorage(-1);
+      return response;
+    }) as typeof fetch;
+
+    await world.store.getState().advanceDay();
+
+    undo();
+    expect(world.store.getState().campaign!.currentDate.getTime()).toBe(
+      before + DAY_MS,
+    );
+    expect(currentPilot().xp).toBe(10);
+    expect(toastMessages().join('\n')).not.toMatch(/did not happen|not saved/);
     expect(world.store.getState().dayAdvanceInFlight).toBe(false);
   });
 

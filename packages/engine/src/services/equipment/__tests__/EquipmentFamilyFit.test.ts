@@ -94,7 +94,7 @@ it.each([
 it.each([
   ['ba-ammo-lrm-1', [BATTLE_ARMOR]],
   [
-    'lrm-ammo',
+    'ammo-lrm-5',
     [BATTLEMECH, PROTOMECH, VEHICLE, VTOL, SUPPORT_VEHICLE, ...AERO],
   ],
   ['clan-machine-gun-ammo-proto', [PROTOMECH]],
@@ -144,6 +144,20 @@ it.each([
     VTOL,
     SUPPORT_VEHICLE,
   ]);
+});
+
+// The catalog has each of these for every launcher size, as MegaMek does.
+it.each([
+  'atm-standard-ammo',
+  'atm-er-ammo',
+  'atm-he-ammo',
+  'lrm-ammo',
+  'mrm-ammo',
+  'srm-ammo',
+  'streak-srm-ammo',
+])('offers %s, which names no launcher size, to no unit', (id) => {
+  expect(offeredTo(id, true)).toEqual([]);
+  expect(getEquipmentLookupService().getById(id)?.id).toBe(id);
 });
 
 it('keeps Taser Ammo for battle armor, which carries it in official units', () => {
@@ -241,4 +255,25 @@ describe('battle armor rounds', () => {
   ])('show the weight of a new bin of %s', (id, tons) => {
     expect(offered().find((i) => i.id === id)?.weight).toBeCloseTo(tons, 5);
   });
+});
+
+// UnitUtil.canUseAmmo and AmmoType.canAeroUse (48fcb2f64): a fighter takes no
+// inferno or magnetic pulse iATM round and no special Narc pod.
+it.each([
+  ['clan-ammo-iatm-6-iiw', false],
+  ['clan-ammo-iatm-6-he', true],
+  ['inarc-ecm-pods', false],
+])('offers %s to a BattleMech; to a fighter: %s', (id, toFighters) => {
+  expect(offeredTo(id, true)).toContain(BATTLEMECH);
+  expect(offeredTo(id, true).includes(AEROSPACE)).toBe(toFighters);
+});
+
+it('offers a coolant pod to Mechs and fighters, and one Narc pod record', () => {
+  expect(offeredTo('coolant-pod-registry', true)).toEqual([
+    BATTLEMECH,
+    AEROSPACE,
+    CONVENTIONAL_FIGHTER,
+  ]);
+  expect(offeredTo('narc-pods', true)).toEqual([]);
+  expect(offeredTo('narc-ammo', true)).toContain(BATTLEMECH);
 });

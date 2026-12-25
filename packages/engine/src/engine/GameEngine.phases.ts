@@ -36,8 +36,10 @@ import { resolveRuntimeMovementCapability } from '@/utils/gameplay/movement/runt
 import { sessionFireChoice } from '@/utils/gameplay/sessionThroughFlight';
 import { entryAt } from '@/utils/indexed';
 
+import { withAbandonedUnits } from './aiAbandon';
 import { withArtilleryOrder } from './aiArtillery';
 import { declareAuthoritativeAIAttack } from './aiAttackDeclaration';
+import { holdsFireToLeave } from './aiHoldFire';
 import { executeAuthoritativeAIMovement } from './aiMovementResolution';
 import {
   declareAIAntiMekOrder,
@@ -46,7 +48,7 @@ import {
 import { chooseShelterFire, declareShelterFire } from './aiShelterFire';
 import { toAIUnitState } from './GameEngine.helpers';
 import { canUnitAct, canUnitBeTargeted } from './GameEngine.phaseGuards';
-import { emitRetreatTriggers } from './GameEngine.retreat';
+import { withRetreats } from './GameEngine.retreat';
 import { physicalContextByUnit } from './InteractiveSession.resolvers';
 
 export function runMovementPhase(
@@ -58,15 +60,12 @@ export function runMovementPhase(
   gunneryByUnit: Map<string, number>,
   d6Roller?: D6Roller,
 ): IGameSession {
-  // Per `wire-bot-ai-helpers-and-capstone`: evaluate retreat BEFORE
-  // any movement so the move scorer sees `isRetreating: true` when
-  // picking destinations.
-  let updatedSession = emitRetreatTriggers(
-    session,
-    botPlayer,
-    weaponsByUnit,
-    gunneryByUnit,
-  );
+  // Before any movement, so a crippled unit already heads for its edge.
+  let updatedSession = withAbandonedUnits(withRetreats(session, botPlayer), {
+    grid,
+    movementByUnit,
+    d6Roller,
+  });
 
   for (const unitId of phaseAlternation(
     updatedSession.currentState,
@@ -179,16 +178,10 @@ export function runAttackPhase(
     readonly pilotingByUnit: ReadonlyMap<string, number>;
     readonly tonnageByUnit?: ReadonlyMap<string, number>;
   },
+  movementByUnit?: ReadonlyMap<string, IMovementCapability>,
 ): IGameSession {
-  // Per `wire-bot-ai-helpers-and-capstone`: re-evaluate retreat — a
-  // unit might have crossed the threshold from damage taken during
-  // movement (e.g., charge / DFA) or stale crits.
-  let updatedSession = emitRetreatTriggers(
-    session,
-    botPlayer,
-    weaponsByUnit,
-    gunneryByUnit,
-  );
+  // Again: falls, fires and mines may have crippled a unit since.
+  let updatedSession = withRetreats(session, botPlayer);
 
   const allAIUnits = toAIStates(updatedSession, weaponsByUnit, gunneryByUnit);
 
@@ -215,6 +208,10 @@ export function runAttackPhase(
       continue;
     }
     if (!canUnitAct(unit)) continue;
+    if (holdsFireToLeave({ ...updatedSession, grid, movementByUnit }, unitId)) {
+      updatedSession = lockHeldFire(updatedSession, unitId);
+      continue;
+    }
 
     const weapons = weaponsByUnit.get(unitId) ?? [];
     const gunnery = gunneryByUnit.get(unitId) ?? 4;
@@ -326,7 +323,7 @@ export function runPhysicalAttackPhase(input: {
     d6Roller = defaultD6Roller,
     grid,
   } = input;
-  let updatedSession = session;
+  let updatedSession = withRetreats(session, botPlayer);
 
   const allAIUnits = toAIStates(updatedSession, weaponsByUnit, gunneryByUnit);
 
@@ -334,6 +331,13 @@ export function runPhysicalAttackPhase(input: {
     const unit = entryAt(updatedSession.currentState.units, unitId);
     if (isActivationComplete(unit)) continue;
     if (!canUnitAct(unit)) continue;
+    if (
+      holdsFireToLeave(
+        { ...updatedSession, grid, movementByUnit: input.movementByUnit },
+        unitId,
+      )
+    )
+      continue;
 
     updatedSession = declareAIPhysicalAttack({
       session: updatedSession,

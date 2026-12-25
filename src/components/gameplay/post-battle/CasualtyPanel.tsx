@@ -18,6 +18,7 @@ import React from 'react';
 
 import { Badge } from '@/components/ui/Badge';
 import { Card, CardSection } from '@/components/ui/Card';
+import { LogSign } from '@/components/ui/Log';
 import { UnitEndSign } from '@/components/ui/LogKind';
 import { readDeltaExitReason } from '@/lib/battle-session/outcome/deltaExitReason';
 import {
@@ -123,11 +124,17 @@ function CasualtyRow({
         </div>
       </div>
       <div className="text-text-theme-secondary mt-1 text-xs">
-        Heat at End: {delta.heatEnd}
+        <LogSign icon="flame" word="Heat at End:" title="Heat at End" />{' '}
+        {delta.heatEnd}
         {delta.destroyedLocations.length > 0 ? (
           <>
             {' '}
-            &middot; Destroyed Locations:{' '}
+            &middot;{' '}
+            <LogSign
+              icon="destroyed"
+              word="Destroyed Locations:"
+              title="Destroyed Locations"
+            />{' '}
             <span className="text-red-400">
               {delta.destroyedLocations.map(humanLocation).join(', ')}
             </span>
@@ -139,7 +146,11 @@ function CasualtyRow({
           className="text-text-theme-secondary mt-1 text-xs"
           data-testid={`casualty-components-${delta.unitId}`}
         >
-          Components Destroyed:{' '}
+          <LogSign
+            icon="criticals"
+            word="Components Destroyed:"
+            title="Components Destroyed"
+          />{' '}
           <span className="text-amber-400">
             {delta.destroyedComponents.join(', ')}
           </span>
@@ -150,7 +161,7 @@ function CasualtyRow({
           className="text-text-theme-secondary mt-1 text-xs"
           data-testid={`casualty-ammo-${delta.unitId}`}
         >
-          Ammo Left:{' '}
+          <LogSign icon="ammo" word="Ammo Left:" title="Ammo Left" />{' '}
           <span className="text-cyan-400">{ammoLeft(delta.ammoRemaining)}</span>
         </div>
       ) : null}

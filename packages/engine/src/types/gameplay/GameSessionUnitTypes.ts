@@ -537,7 +537,7 @@ export interface IGameUnit {
     readonly heatSinks: number;
     readonly fuelPoints: number;
     /** A conventional fighter without a fusion engine burns half. */
-    readonly fuelRate?: 0.5;
+    readonly fuelRate?: 0 | 0.5;
     readonly safeThrust: number;
     readonly maxThrust: number;
     /** Initial altitude band; defaults to `1` (airborne) when omitted. */

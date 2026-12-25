@@ -2,6 +2,7 @@ import type { StoreApi } from 'zustand';
 
 import type { ICampaignCacheKey } from '@/lib/campaign/persistence/campaignCacheKey';
 import type { IPendingWrite } from '@/lib/campaign/persistence/campaignPendingWrite';
+import type { PilotWriteCampaign } from '@/lib/campaign/personnel/campaignPilotRecords';
 import type { ICampaign } from '@/types/campaign/Campaign';
 
 import { writeIfRoom } from '@/stores/utils/clientSafeStorage';
@@ -51,6 +52,17 @@ export function registerCampaignStoreAccessor(
 
 export function getCampaignStoreForRoster(): CampaignStoreForRoster | null {
   return getCampaignStore?.() ?? null;
+}
+
+/** What a write to a pilot tells the server about the open campaign. */
+export function pilotWriteCampaign(): PilotWriteCampaign | null {
+  const campaign = getCampaignStoreForRoster()?.getState().campaign;
+  return campaign
+    ? {
+        campaignId: campaign.id,
+        corrections: campaign.battleCorrections?.length ?? 0,
+      }
+    : null;
 }
 
 // Zustand subscriptions run synchronously inside switchCampaign. Keep the cause

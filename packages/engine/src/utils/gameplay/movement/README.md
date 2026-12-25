@@ -103,7 +103,7 @@ hex (`Entity.checkWaterMove`, no exit roll), `+1` for ultra-rubble (rubble
 level above 5), and ice as reckless movement (`Entity.checkRecklessMove`): one
 roll per non-jump step taken in an ice hex. There is no running-through-rough
 roll. `planDisplacementTerrainPSRs` is the single producer for a unit forced
-into a hex (domino today): building collapse, bog-down and water entry only
+into a hex (domino today): bog-down and water entry only
 (`TWGameManager.java:9694-9971`), with no movement-step stamp.
 
 The runner applies the effects in `queueMovementTerrainPSRs`. Interactive paths

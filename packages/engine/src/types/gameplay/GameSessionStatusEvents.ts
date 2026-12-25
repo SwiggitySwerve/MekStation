@@ -84,8 +84,10 @@ import type {
   IVictoryProposalChangedPayload,
 } from './GameSessionObjectiveEvents';
 import type {
+  IComponentDamageState,
   INarcPodType,
   IRepresentedMinefieldState,
+  IUnitGameState,
 } from './GameSessionStateTypes';
 import type { Facing } from './HexGridInterfaces';
 import type { IHexCoordinate } from './HexGridInterfaces';
@@ -383,7 +385,8 @@ export type MapEdge = 'north' | 'south' | 'east' | 'west';
 export interface IRetreatTriggeredPayload {
   readonly unitId: string;
   readonly edge: MapEdge;
-  readonly reason: 'structural_threshold' | 'vital_crit';
+  /** Battles before December 2026 name the two reasons used until then. */
+  readonly reason: 'crippled' | 'structural_threshold' | 'vital_crit';
 }
 
 /**
@@ -632,6 +635,53 @@ export type IGmCorrectionAppliedPayload =
         readonly location: string;
         readonly armor: number;
         readonly structure: number;
+      }[];
+    }
+  | {
+      /**
+       * One critical hit taken back, so that what it destroyed works again.
+       * The event of the hit stays as it was rolled; the rest holds the values
+       * the unit has from here on, where they change.
+       */
+      readonly family: 'equipment';
+      readonly unitId: string;
+      /** The sequence of the event that recorded the hit. */
+      readonly hitSequence: number;
+      readonly location: string;
+      readonly componentName: string;
+      readonly componentDamage: Partial<
+        Pick<
+          IComponentDamageState,
+          | 'weaponsDestroyed'
+          | 'heatSinksDestroyed'
+          | 'jumpJetsDestroyed'
+          | 'superCooledMyomerHits'
+          | 'emergencyCoolantSystemDamaged'
+          | 'playtestAutocannonFirstCrits'
+          | 'breachedLocations'
+          | 'vehicleCriticalsByLocation'
+        >
+      >;
+      readonly gear: Partial<
+        Pick<
+          IUnitGameState,
+          | 'destroyedEquipment'
+          | 'destroyedArtemisFcs'
+          | 'leftArmHasClaw'
+          | 'rightArmHasClaw'
+          | 'leftArmHasTalons'
+          | 'rightArmHasTalons'
+          | 'leftLegHasTalons'
+          | 'rightLegHasTalons'
+          | 'targetingComputerEquipment'
+          | 'partialWingJumpBonus'
+          | 'ppcCapacitors'
+        >
+      >;
+      /** The critical slots that work again. */
+      readonly slots: readonly {
+        readonly location: string;
+        readonly slotIndex: number;
       }[];
     };
 

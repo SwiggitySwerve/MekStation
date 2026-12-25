@@ -348,7 +348,18 @@ test('a host without a seat runs the battle and reveals a unit by hand', async (
     await expect(unit(guest.page, MINE)).toBeVisible({ timeout: 15_000 });
     expect(battle(guest)).toMatch(/warhammer/i);
     await guest.page.getByRole('button', { name: 'Reset map view' }).click();
+    // The map says whose word the place is.
+    const mark = guest.page.getByTestId(`told-contact-${MINE}`);
+    await expect(mark).toBeVisible();
+    await expect(unit(master.page, MINE)).toBeVisible();
+    await expect(master.page.getByTestId(`told-contact-${MINE}`)).toHaveCount(
+      0,
+    );
     await shot(guest.page, 'revealed-1440');
+    await guest.page.setViewportSize({ width: 390, height: 844 });
+    await expect(mark).toBeVisible();
+    await shot(guest.page, 'revealed-390');
+    await guest.page.setViewportSize({ width: 1440, height: 900 });
 
     // After a reload the game master still runs the battle and sees it all.
     await master.page.reload();
