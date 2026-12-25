@@ -116,8 +116,8 @@ async function readMissions(
 
 /**
  * The battles of this browser that wait for the player, the last played first.
- * Of each it reads the first and the last event, its stored match, and its encounter and campaign
- * where it has them. It writes nothing.
+ * Of each it reads the first and the last event, its stored match, and its
+ * encounter and campaign where it has them. It writes nothing.
  */
 export async function findUnfinishedBattles({
   limit = Infinity,
