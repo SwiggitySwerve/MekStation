@@ -296,6 +296,7 @@ export class GameEngine {
           grid,
         }),
       );
+      session = checkAndQueueDamagePSRs(session);
       session = checkSearchlights(session, diceRoller);
       session = advancePhase(session);
       // Per `wire-bot-ai-helpers-and-capstone`: PhysicalAttack phase
@@ -313,6 +314,7 @@ export class GameEngine {
           movementByUnit,
         }),
       );
+      session = checkAndQueueDamagePSRs(session);
       session = checkSearchlights(session, diceRoller);
       session = advancePhase(session);
       // The heat phase combines water depth with posture and working sinks.

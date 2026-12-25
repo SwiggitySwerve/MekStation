@@ -154,34 +154,6 @@ export class MockVaultFolderRepository {
     return this.folderItems.get(folderId) || [];
   };
 
-  getItemFolders = async (
-    itemId: string,
-    itemType: ShareableContentType,
-  ): Promise<IVaultFolder[]> => {
-    const result: IVaultFolder[] = [];
-    this.folderItems.forEach((items: IFolderItem[], folderId: string) => {
-      if (
-        items.some(
-          (i: IFolderItem) => i.itemId === itemId && i.itemType === itemType,
-        )
-      ) {
-        const folder = this.folders.get(folderId);
-        if (folder) result.push(folder);
-      }
-    });
-    return result;
-  };
-
-  moveItem = async (
-    itemId: string,
-    itemType: ShareableContentType,
-    fromFolderId: string,
-    toFolderId: string,
-  ): Promise<boolean> => {
-    await this.removeItemFromFolder(fromFolderId, itemId, itemType);
-    return this.addItemToFolder(toFolderId, itemId, itemType);
-  };
-
   removeItemFromAllFolders = async (
     itemId: string,
     itemType: ShareableContentType,

@@ -83,6 +83,24 @@ export function getConflictingRefitUnitIds(
   return conflicts;
 }
 
+/**
+ * Why a save cannot be taken: it opens a refit for a unit that already has
+ * one. Duplicates the stored campaign holds stay savable, so that an old save
+ * can be played on and its extra order cancelled.
+ */
+export function savedRefitRefusal(
+  stored: readonly IRefitOrder[],
+  incoming: readonly IRefitOrder[],
+): string | undefined {
+  const known = new Set(getOpenRefitOrders(stored).map(({ id }) => id));
+  const conflicts = getConflictingRefitUnitIds(incoming);
+  return getOpenRefitOrders(incoming).some(
+    ({ id, unitId }) => conflicts.has(unitId) && !known.has(id),
+  )
+    ? 'A unit can have only one open refit. Cancel the extra order in the Mech Bay'
+    : undefined;
+}
+
 /** Closes the order only; `campaignRefitActions.ts` returns its price. */
 export function cancelRefitOrder(order: IRefitOrder): IRefitOrder {
   return isOpenRefitOrder(order) ? { ...order, status: 'cancelled' } : order;

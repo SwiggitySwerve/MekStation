@@ -232,14 +232,6 @@ export function _setApplyCommittedForTests(fn: ApplyCommitted | null): void {
   applyCommittedHook = fn;
 }
 
-/** Compare applied vs committed expected digest. Isolated for falsification. */
-export function verifyAppliedDigest(
-  appliedDigest: string,
-  expectedDigest: string,
-): boolean {
-  return appliedDigest === expectedDigest;
-}
-
 let skipNextPublish = false;
 
 /** Test-only: die after commit (and apply) before the publish loop. */

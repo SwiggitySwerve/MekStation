@@ -51,52 +51,6 @@ describe('EquipmentCalculatorService', () => {
   });
 
   // ============================================================================
-  // getRequiredContext
-  // ============================================================================
-  describe('getRequiredContext', () => {
-    it('should return required context for targeting computer', () => {
-      const context = service.getRequiredContext('targeting-computer-is');
-      expect(context).toContain('directFireWeaponTonnage');
-    });
-
-    it('should return required context for MASC', () => {
-      const context = service.getRequiredContext('masc-is');
-      expect(context).toContain('tonnage');
-      // MASC now uses tonnage-based formula, not engine rating
-      expect(context).not.toContain('engineRating');
-    });
-
-    it('should return required context for physical weapons', () => {
-      const context = service.getRequiredContext('hatchet');
-      expect(context).toContain('tonnage');
-    });
-
-    it('should return empty array for unknown equipment', () => {
-      expect(service.getRequiredContext('unknown')).toEqual([]);
-    });
-  });
-
-  // ============================================================================
-  // getAllVariableEquipmentIds
-  // ============================================================================
-  describe('getAllVariableEquipmentIds', () => {
-    it('should return all variable equipment IDs', () => {
-      const ids = service.getAllVariableEquipmentIds();
-      expect(ids).toContain('targeting-computer-is');
-      expect(ids).toContain('targeting-computer-clan');
-      expect(ids).toContain('masc-is');
-      expect(ids).toContain('hatchet');
-      expect(ids).toContain('sword');
-    });
-
-    it('should return unique IDs', () => {
-      const ids = service.getAllVariableEquipmentIds();
-      const uniqueIds = new Set(ids);
-      expect(uniqueIds.size).toBe(ids.length);
-    });
-  });
-
-  // ============================================================================
   // calculateProperties - Targeting Computer
   // ============================================================================
   describe('calculateProperties - Targeting Computer', () => {

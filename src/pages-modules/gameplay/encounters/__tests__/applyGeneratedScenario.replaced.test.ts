@@ -182,13 +182,10 @@ it.each<[string, (old: Opponent) => unknown]>([
   [
     'a pilot mission',
     (o) =>
-      pilots().recordMission(o.pilotIds[0], {
-        gameId: 'game',
-        missionName: 'Raid',
-        outcome: 'victory',
-        xpEarned: 0,
-        kills: 0,
-      }),
+      getSQLiteService()
+        .getDatabase()
+        .prepare('UPDATE pilots SET missions_completed = 1 WHERE id = ?')
+        .run(o.pilotIds[0]),
   ],
 ])('keeps the old opponent after %s', async (_change, edit) => {
   await expect(regenerateAfter(edit)).resolves.toEqual(KEPT);

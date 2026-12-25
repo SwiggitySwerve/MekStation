@@ -39,7 +39,6 @@ function canTransitionEncounterStatus(
   from: EncounterStatus,
   to: EncounterStatus,
 ): boolean {
-  if (!Object.hasOwn(ENCOUNTER_STATUS_TRANSITIONS, from)) return false;
   return ENCOUNTER_STATUS_TRANSITIONS[from].includes(to);
 }
 

@@ -36,11 +36,9 @@ it.each(nativeProtoLRMs)(
       techBase: TechBase.CLAN,
       rulesLevel: RulesLevel.STANDARD,
     });
-    for (const unitType of Object.values(UnitType)) {
-      expect(
-        loader.searchWeapons({ unitType }).some((w) => w.id === expected.id),
-      ).toBe(unitType === UnitType.PROTOMECH);
-    }
+    expect(loader.getWeaponById(expected.id)?.allowedUnitTypes).toEqual([
+      UnitType.PROTOMECH,
+    ]);
   },
 );
 
@@ -49,10 +47,11 @@ it.each([5, 10, 15, 20])(
   async (rack) => {
     const loader = new EquipmentLoaderService();
     await loader.loadOfficialEquipment();
-    expect(
-      loader
-        .searchWeapons({ unitType: UnitType.BATTLEMECH })
-        .some((w) => w.id === `clan-lrm-${rack}`),
-    ).toBe(true);
+    const weapon = loader.getWeaponById(`clan-lrm-${rack}`);
+    expect(weapon).not.toBeNull();
+    // Without a list, a weapon is open to 'Mechs.
+    expect(weapon?.allowedUnitTypes ?? [UnitType.BATTLEMECH]).toContain(
+      UnitType.BATTLEMECH,
+    );
   },
 );

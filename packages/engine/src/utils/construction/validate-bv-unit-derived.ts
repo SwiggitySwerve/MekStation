@@ -15,13 +15,12 @@ export function mapEngineType(s: string, tb: string): EngineType {
   const u = s.toUpperCase().replace(/[_\s-]+/g, '');
   if (u === 'XL' || u === 'XLENGINE')
     return tb === 'CLAN' ? EngineType.XL_CLAN : EngineType.XL_IS;
-  if (u === 'CLANXL' || u === 'CLAN_XL' || u === 'XLCLAN')
-    return EngineType.XL_CLAN;
+  if (u === 'CLANXL' || u === 'XLCLAN') return EngineType.XL_CLAN;
   if (u === 'LIGHT' || u === 'LIGHTENGINE') return EngineType.LIGHT;
   if (u === 'XXL' || u === 'XXLENGINE') return EngineType.XXL;
   if (u === 'COMPACT' || u === 'COMPACTENGINE') return EngineType.COMPACT;
   if (u === 'ICE' || u === 'INTERNALCOMBUSTION') return EngineType.ICE;
-  if (u === 'FUELCELL' || u === 'FUEL_CELL') return EngineType.FUEL_CELL;
+  if (u === 'FUELCELL') return EngineType.FUEL_CELL;
   if (u === 'FISSION') return EngineType.FISSION;
   return EngineType.STANDARD;
 }
@@ -118,25 +117,12 @@ export function calcTotalStructure(
       .filter((x) => x <= ton)
       .pop();
     if (k) {
-      const t2 = STRUCTURE_POINTS_TABLE[k] as {
-        head: number;
-        centerTorso: number;
-        sideTorso: number;
-        arm: number;
-        leg: number;
-      };
+      const t2 = STRUCTURE_POINTS_TABLE[k]!;
       return t2.head + t2.centerTorso + t2.sideTorso * 2 + limbIS(t2);
     }
     return 0;
   }
-  const st = t as {
-    head: number;
-    centerTorso: number;
-    sideTorso: number;
-    arm: number;
-    leg: number;
-  };
-  return st.head + st.centerTorso + st.sideTorso * 2 + limbIS(st);
+  return t.head + t.centerTorso + t.sideTorso * 2 + limbIS(t);
 }
 
 export function calcTotalArmor(a: UnitData['armor']['allocation']): number {

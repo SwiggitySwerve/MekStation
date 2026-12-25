@@ -1,4 +1,3 @@
-export function expandPattern(pattern: string): string[];
 export function getExpectedAssets(config: {
   patterns: Record<string, string[]>;
 }): string[];

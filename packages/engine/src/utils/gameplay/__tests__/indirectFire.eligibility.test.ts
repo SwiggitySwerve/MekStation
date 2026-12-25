@@ -1,35 +1,14 @@
 /**
- * Tests for INDIRECT_ELIGIBLE_WEAPON_FAMILIES + isIndirectFireCapable.
+ * Tests for isIndirectFireCapable.
  *
  * Covers §4.1 + §4.5 of the add-indirect-fire-and-spotter-network change:
- *   - The SSoT constant enumerates all 5 eligible families
  *   - isIndirectFireCapable accepts LRM / Improved LRM / NLRM / MML-LRM /
  *     Mek Mortar weapons and rejects everything else
  *   - Streak variants are explicitly NOT eligible (lock-on requires LOS)
  *   - Direct-fire ballistics (AC/20, PPC, Gauss) are NOT eligible
  */
 
-import {
-  INDIRECT_ELIGIBLE_WEAPON_FAMILIES,
-  isIndirectFireCapable,
-} from '../indirectFire';
-
-describe('INDIRECT_ELIGIBLE_WEAPON_FAMILIES (SSoT constant)', () => {
-  it('enumerates the 5 indirect-eligible weapon families', () => {
-    expect(INDIRECT_ELIGIBLE_WEAPON_FAMILIES).toEqual([
-      'LRM',
-      'LRM_IMP',
-      'MML_LRM',
-      'MEK_MORTAR',
-      'NLRM',
-    ]);
-  });
-
-  it('contains no duplicates', () => {
-    const unique = new Set(INDIRECT_ELIGIBLE_WEAPON_FAMILIES);
-    expect(unique.size).toBe(INDIRECT_ELIGIBLE_WEAPON_FAMILIES.length);
-  });
-});
+import { isIndirectFireCapable } from '../indirectFire';
 
 describe('isIndirectFireCapable', () => {
   // Eligible families

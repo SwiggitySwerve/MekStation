@@ -1,8 +1,8 @@
 /**
  * Rank Pay Functions - Campaign salary and officer share calculations
  *
- * Provides functions for calculating salary multipliers based on rank,
- * monthly salary with rank adjustments, and profit shares.
+ * Provides functions for calculating salary multipliers based on rank and
+ * profit shares.
  *
  * @module campaign/ranks/rankPay
  */
@@ -44,30 +44,6 @@ export function getRankPayMultiplier(
   }
 
   return rank.payMultiplier;
-}
-
-/**
- * Calculates monthly salary with rank adjustment.
- *
- * Multiplies the base salary by the rank pay multiplier and rounds to nearest integer.
- * Note: This function takes baseSalary as a parameter. When Plan 4 salary calculation
- * is built, this will be integrated with role-based salary lookups.
- *
- * @param baseSalary - The base monthly salary before rank adjustment
- * @param entry - The roster entry whose salary to calculate
- * @param rankSystem - The rank system for rank pay multiplier lookup
- * @returns The monthly salary rounded to nearest integer
- *
- * @example
- * getPersonMonthlySalaryWithRank(1000, entry, rankSystem) // 1100 for Sergeant
- * getPersonMonthlySalaryWithRank(2000, entry, rankSystem) // 4000 for Colonel
- */
-export function getPersonMonthlySalaryWithRank(
-  baseSalary: number,
-  entry: ICampaignRosterEntry,
-  rankSystem: IRankSystem,
-): number {
-  return Math.round(baseSalary * getRankPayMultiplier(entry, rankSystem));
 }
 
 /**

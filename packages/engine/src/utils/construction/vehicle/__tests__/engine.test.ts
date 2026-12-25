@@ -237,3 +237,19 @@ it.each([
     );
   }
 });
+
+describe('the slow-vehicle warning', () => {
+  const warningsAt = (cruiseMP: number, engine: EngineType) =>
+    validateVehicleEngine(20, cruiseMP, engine, GroundMotionType.WHEELED)
+      .warnings;
+
+  it('is given to a vehicle that cruises at 1 MP', () => {
+    expect(warningsAt(1, EngineType.STANDARD)).toEqual([
+      'Cruise MP of 1 is legal but results in a very slow vehicle',
+    ]);
+  });
+
+  it('is not given to a trailer that does not move', () => {
+    expect(warningsAt(0, EngineType.STANDARD)).toEqual([]);
+  });
+});

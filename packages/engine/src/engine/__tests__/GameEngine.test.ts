@@ -1,7 +1,6 @@
 import type { IWeapon } from '@/simulation/ai/types';
 import type { IGameCreatedPayload } from '@/types/gameplay/GameSessionInterfaces';
 import type {
-  IGameSession,
   IGameState,
   IGameUnit,
 } from '@/types/gameplay/GameSessionInterfaces';
@@ -220,7 +219,16 @@ function runOriginalShortRangeGame(seed: number, mapRadius: number) {
       throw new Error('Expected a structured engine opening');
     expect(input.config).not.toHaveProperty('houseRules');
     expect(input.config.seed).toBe(seed);
-    return historicalBattleOpening(input.gameId, input.config, input.units);
+    const opening = historicalBattleOpening(
+      input.gameId,
+      input.config,
+      input.units,
+    );
+    // Both battles count melee damage alike, so both owe the same rolls.
+    return {
+      ...opening,
+      payload: { ...opening.payload, meleeDamageOnce: true },
+    } as typeof opening;
   });
   return runShortRangeGame(seed, mapRadius, 'center_torso');
 }
@@ -251,17 +259,6 @@ function stationaryTestCombatants() {
     weapons: [],
   };
   return { attacker, target };
-}
-
-/** The outcome computed from the session's events alone. */
-function outcomeFromEvents(session: IGameSession) {
-  return calculateGameOutcome({
-    state: deriveState(session.id, session.events),
-    events: session.events,
-    config: session.config,
-    startedAt: session.createdAt,
-    endedAt: session.updatedAt,
-  });
 }
 
 function getGameEndedPayload(session: {
@@ -594,6 +591,10 @@ describe('GameEngine', () => {
             payload,
           }),
         );
+        // The recordings are older than this field.
+        const { meleeDamageOnce: _, ...recordedOpening } = events[0]
+          .payload as IGameCreatedPayload;
+        events[0].payload = recordedOpening;
         expectNoMekStacking(session.events);
         const declarations = events.filter(
           ({ type }) =>
@@ -1153,10 +1154,15 @@ describe('GameEngine', () => {
           winner,
           reason: 'concede',
         });
-        expect(outcomeFromEvents(completed)).toMatchObject({
-          winner,
-          reason: 'concede',
-        });
+        expect(
+          calculateGameOutcome({
+            state: deriveState(completed.id, completed.events),
+            events: completed.events,
+            config: completed.config,
+            startedAt: completed.createdAt,
+            endedAt: completed.updatedAt,
+          }),
+        ).toMatchObject({ winner, reason: 'concede' });
       },
     );
 
@@ -1174,7 +1180,13 @@ describe('GameEngine', () => {
 
     it('preserves a public explicit draw by concession after event rehydration', () => {
       const completed = endGame(interactive.getSession(), 'draw', 'concede');
-      const result = outcomeFromEvents(completed);
+      const result = calculateGameOutcome({
+        state: deriveState(completed.id, completed.events),
+        events: completed.events,
+        config: completed.config,
+        startedAt: completed.createdAt,
+        endedAt: completed.updatedAt,
+      });
       expect(result).toMatchObject({
         winner: 'draw',
         reason: 'concede',

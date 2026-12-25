@@ -100,7 +100,7 @@ export function GameplayActionDockSlot({
   // An aircraft in flight takes flight orders where the composer stands.
   const board = serverBattle?.source ?? interactiveSession;
   const flier =
-    board && isPlayerTurn
+    board && isPlayerTurn && !(surface && shellMode === 'gm')
       ? unitToFly(board.getSession(), selectedUnit?.id, playerSide)
       : null;
   const flightOrders =
@@ -185,7 +185,7 @@ export function GameplayActionDockSlot({
         trailingActions={
           surface ? undefined : shellMode === 'gm' ? (
             <>
-              <div className="shrink-0 whitespace-nowrap">
+              <div className="shrink-0 whitespace-nowrap max-lg:order-first max-lg:w-full">
                 <GmToolsLink />
               </div>
               {trailing}
@@ -195,6 +195,7 @@ export function GameplayActionDockSlot({
           )
         }
       />
+      {surface && shellMode === 'gm' && <GmToolsLink />}
       {surface && <BattleOutlet into="menu">{trailing}</BattleOutlet>}
       <div className="hidden" data-testid="legacy-action-bar-mount">
         <ActionBar

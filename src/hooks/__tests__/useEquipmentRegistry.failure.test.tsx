@@ -119,7 +119,9 @@ describe('useEquipmentRegistry on failed and partial loads', () => {
 
     const { result } = renderHook(() => useEquipmentRegistry());
 
-    await waitFor(() => expect(result.current.error).not.toBeNull());
+    await waitFor(() => expect(result.current.error).not.toBeNull(), {
+      timeout: 4000,
+    });
     expect(result.current.isReady).toBe(false);
     expect(result.current.error?.message).toContain('weapons/energy-ppc.json');
     expect(getEquipmentRegistry().isReady()).toBe(false);

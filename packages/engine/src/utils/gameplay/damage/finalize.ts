@@ -245,6 +245,7 @@ function resolveCriticalHitOutcomeForLocation(options: {
       unitId: initialState.unitId,
       criticalHitModifier: ctx.criticalHitModifier,
       optionalRules: ctx.optionalRules,
+      gyroType: ctx.gyroType,
     },
   );
 }

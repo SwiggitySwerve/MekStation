@@ -12,7 +12,6 @@ import {
   type IUnitValidationOptions,
   type IUnitValidationResult,
   type IUnitValidationRuleResult,
-  type IUnitValidationOrchestrator,
   type IUnitValidationRegistry,
   UnitValidationSeverity,
 } from '../../types/validation/UnitValidationInterfaces';
@@ -36,7 +35,7 @@ const DEFAULT_OPTIONS: IUnitValidationOptions = {
  * - Result aggregation
  * - Options like maxErrors, skipRules
  */
-export class UnitValidationOrchestrator implements IUnitValidationOrchestrator {
+export class UnitValidationOrchestrator {
   private registry: IUnitValidationRegistry;
 
   constructor(registry?: IUnitValidationRegistry) {

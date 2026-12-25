@@ -1,4 +1,3 @@
-import { ActuatorType } from '@/types/construction/MechConfigurationSystem';
 import {
   GameEventType,
   GameSide,
@@ -11,13 +10,6 @@ import {
   RangeBracket,
 } from '@/types/gameplay';
 
-import {
-  addC3Network,
-  createC3MasterSlaveNetwork,
-  createC3Unit,
-  createEmptyC3State,
-} from '../c3Network';
-import { buildDefaultComponentDamageState } from '../gameSessionAttackResolutionHelpers';
 import {
   advancePhase,
   createGameSession,

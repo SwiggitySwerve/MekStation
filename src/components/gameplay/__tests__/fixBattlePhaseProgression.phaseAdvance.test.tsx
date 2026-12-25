@@ -51,6 +51,7 @@ import {
   type IGameSession,
   type IGameUnit,
 } from '@/types/gameplay';
+import { MEK_AIMED_LOCATIONS } from '@/types/gameplay/CombatLocationTypes';
 import { hydrateGameSessionFromEvents } from '@/utils/gameplay/gameSession';
 import { derivePostBattleReport } from '@/utils/gameplay/postBattleReport';
 
@@ -89,19 +90,9 @@ function makeWeapon(id: string): IWeapon {
 function makeAdaptedUnit(id: string, side: GameSide): IAdaptedUnit {
   // The seeded volley can hit any location. Supply a complete test unit
   // so the persisted damage event always has both remaining values.
+  const locations = MEK_AIMED_LOCATIONS.filter((l) => l !== 'center_leg');
   const points = (value: number) =>
-    Object.fromEntries(
-      [
-        'head',
-        'center_torso',
-        'left_torso',
-        'right_torso',
-        'left_arm',
-        'right_arm',
-        'left_leg',
-        'right_leg',
-      ].map((location) => [location, value]),
-    );
+    Object.fromEntries(locations.map((location) => [location, value]));
   return {
     id,
     side,
@@ -627,6 +618,9 @@ describe('fix-battle-phase-progression Task Group 2', () => {
           expect(orders).toHaveTextContent(/Evading/);
         } else expect(screen.queryByTestId('compact-orders')).toBeNull();
         let pass: HTMLElement;
+        expect(
+          panel.closest('[data-battle-root]')!.hasAttribute('data-pass-beside'),
+        ).toBe(screen.queryByTestId('compact-pass') !== null);
         if (width === WIDE) {
           // A wide board keeps Pass beside the order and explains it from
           // the centred phase pill.

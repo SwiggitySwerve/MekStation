@@ -61,8 +61,8 @@ const STANDARD_COMPONENT_HANDLERS: Partial<
 > = {
   engine: (_slot, unitId, location, componentDamage, events) =>
     applyEngineHit(unitId, location, componentDamage, events),
-  gyro: (_slot, unitId, location, componentDamage, events) =>
-    applyGyroHit(unitId, location, componentDamage, events),
+  gyro: (_slot, unitId, _location, componentDamage, events, options) =>
+    applyGyroHit(unitId, componentDamage, events, options),
   cockpit: (_slot, unitId, location, componentDamage, events, options) =>
     applyCockpitHit(
       unitId,

@@ -186,6 +186,24 @@ const ENEMY_PROFILES: Partial<Record<AtBContractType, EnemyProfile>> = {
 };
 
 /**
+ * Whom the work itself says it is against: riot duty rebels, a pirate hunt
+ * pirates and cadre duty either. Undefined for any other work.
+ */
+export function fixedEnemy(
+  type: AtBContractType | undefined,
+  employer: string,
+  roll: number,
+): string | undefined {
+  const profile = type && ENEMY_PROFILES[type];
+  const rebels = factionNameOf('REB');
+  const pirates = factionNameOf(isClanFaction(employer) ? 'BAN' : 'PIR');
+  if (profile === 'rebels') return rebels;
+  if (profile === 'pirates') return pirates;
+  if (profile === 'raiders') return roll < 0.5 ? rebels : pirates;
+  return undefined;
+}
+
+/**
  * Whom the contract is against, from one random number
  * (EnemySelectionProfile.java). Never a mercenary command: MekHQ swaps one in
  * for some enemies (ChaosContractDeterminationEnemy.java), which is left out.
@@ -200,11 +218,8 @@ export function contractTarget(
   const date = campaign.currentDate;
   const { employer, type } = work;
   const profile = (type && ENEMY_PROFILES[type]) || 'default';
-  const rebels = factionNameOf('REB');
-  const pirates = factionNameOf(isClanFaction(employer) ? 'BAN' : 'PIR');
-  if (profile === 'rebels') return rebels;
-  if (profile === 'pirates') return pirates;
-  if (profile === 'raiders') return roll < 0.5 ? rebels : pirates;
+  const fixed = fixedEnemy(type, employer, roll);
+  if (fixed) return fixed;
 
   const ours = factionCodesOf(employer).filter((code) => isSide(code, date));
   // A campaign without a date of its own has no wars or alliances.
@@ -281,5 +296,5 @@ export function contractTarget(
     if (ours.includes('CS') && map.factionHasTag(code, 'CLAN')) weight /= 12;
     weigh(weights, names, Math.round(weight));
   }
-  return drawn(weights, roll) ?? rebels;
+  return drawn(weights, roll) ?? factionNameOf('REB');
 }

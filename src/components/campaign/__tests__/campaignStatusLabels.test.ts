@@ -96,20 +96,20 @@ describe('campaignStatusLabels', () => {
     );
   });
 
-  it('keeps roster pilot badges on the shared labels with raw fallbacks', () => {
+  it('keeps the roster pilot badge colours, muted for retired and deserted', () => {
     expect(
       Object.values(CampaignPilotStatus).map((status) =>
         getPilotStatusStyles(status),
       ),
     ).toEqual([
-      { badge: 'success', label: 'Active' },
-      { badge: 'warning', label: 'Wounded' },
-      { badge: 'red', label: 'Critical' },
-      { badge: 'info', label: 'On Leave' },
-      { badge: 'info', label: 'MIA' },
-      { badge: 'red', label: 'KIA' },
-      { badge: 'muted', label: 'retired' },
-      { badge: 'muted', label: 'deserted' },
+      { badge: 'success' },
+      { badge: 'warning' },
+      { badge: 'red' },
+      { badge: 'info' },
+      { badge: 'info' },
+      { badge: 'red' },
+      { badge: 'muted' },
+      { badge: 'muted' },
     ]);
   });
 });

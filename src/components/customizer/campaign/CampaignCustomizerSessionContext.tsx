@@ -12,7 +12,6 @@ export interface CampaignCustomizerSession {
   readonly currentConfiguration: MechBuildConfig;
   /** The unit's own design as opened; null for a unit that has none. */
   readonly openedDesign: UnitState | null;
-  readonly returnHref: string;
 }
 
 const CampaignCustomizerSessionContext =

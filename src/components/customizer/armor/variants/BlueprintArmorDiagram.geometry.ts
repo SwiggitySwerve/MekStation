@@ -5,6 +5,7 @@
  */
 
 import { MechLocation } from '@/types/construction';
+import { LOCATION_ABBREVIATION_MAP } from '@/types/construction/MechConfigurationSystem';
 
 import {
   BLUEPRINT_AXIS as AXIS,
@@ -18,6 +19,7 @@ import {
   type Point,
   type Polygon,
 } from './BlueprintArmorDiagram.outlines';
+import { BIPED_PLATE_ORDER } from './CleanTechBipedDiagram.geometry';
 
 export type BlueprintView = 'front' | 'rear';
 
@@ -50,28 +52,6 @@ const PLATE_INSET = 0.83;
 /** Focus ring centre line, outside the plate edge: about a 2px clear gap. */
 const RING_OFFSET = 1.9;
 
-const BLUEPRINT_CODES: Readonly<Record<string, string>> = {
-  [MechLocation.HEAD]: 'HD',
-  [MechLocation.CENTER_TORSO]: 'CT',
-  [MechLocation.LEFT_TORSO]: 'LT',
-  [MechLocation.RIGHT_TORSO]: 'RT',
-  [MechLocation.LEFT_ARM]: 'LA',
-  [MechLocation.RIGHT_ARM]: 'RA',
-  [MechLocation.LEFT_LEG]: 'LL',
-  [MechLocation.RIGHT_LEG]: 'RL',
-};
-
-/** Reading order: the top row, then left to right as drawn. */
-const FRONT_ORDER: readonly MechLocation[] = [
-  MechLocation.HEAD,
-  MechLocation.LEFT_ARM,
-  MechLocation.LEFT_TORSO,
-  MechLocation.CENTER_TORSO,
-  MechLocation.RIGHT_TORSO,
-  MechLocation.RIGHT_ARM,
-  MechLocation.LEFT_LEG,
-  MechLocation.RIGHT_LEG,
-];
 const REAR_ORDER: readonly MechLocation[] = [
   MechLocation.LEFT_TORSO,
   MechLocation.CENTER_TORSO,
@@ -197,7 +177,7 @@ function buildPlate(
   const points = offsetPolygon(outline, PLATE_INSET);
   return {
     location,
-    code: BLUEPRINT_CODES[location],
+    code: LOCATION_ABBREVIATION_MAP[location],
     view,
     points,
     path: polygonPath(points),
@@ -208,7 +188,7 @@ function buildPlate(
 }
 
 export const BLUEPRINT_FRONT_PLATES: readonly BlueprintPlate[] =
-  FRONT_ORDER.map((location) =>
+  BIPED_PLATE_ORDER.map((location) =>
     buildPlate(
       location,
       'front',

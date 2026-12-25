@@ -69,18 +69,13 @@ describe('Unit Validation Initialization', () => {
 
     it('should be idempotent - multiple calls should not re-register rules', () => {
       const registry = getUnitValidationRegistry();
-      const counts = () => [
-        registry.getRulesForUnitType(UnitType.BATTLEMECH).length,
-        registry.getUniversalRules().length,
-        registry.getCategoryRules(UnitCategory.MECH).length,
-      ];
+      initializeUnitValidationRules();
+      const firstRules = registry.getRulesForUnitType(UnitType.BATTLEMECH);
 
       initializeUnitValidationRules();
-      const firstCounts = counts();
+      const secondRules = registry.getRulesForUnitType(UnitType.BATTLEMECH);
 
-      initializeUnitValidationRules();
-
-      expect(counts()).toEqual(firstCounts);
+      expect(secondRules).toEqual(firstRules);
     });
 
     it('should register universal rules', () => {

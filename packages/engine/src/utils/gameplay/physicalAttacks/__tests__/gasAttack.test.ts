@@ -14,7 +14,7 @@ import { BotPlayer } from '@/simulation/ai/BotPlayer';
 import { SeededRandom } from '@/simulation/core/SeededRandom';
 import { InvariantRunner } from '@/simulation/invariants/InvariantRunner';
 import { runPhysicalAttackPhase } from '@/simulation/runner/phases/physicalAttack';
-import { Facing, GameEventType, GamePhase, GameSide } from '@/types/gameplay';
+import { Facing, GameEventType, GameSide } from '@/types/gameplay';
 import { RangeBracket } from '@/types/gameplay';
 import { UnitType } from '@/types/unit/BattleMechInterfaces';
 import { calculateToHit } from '@/utils/gameplay/toHit';

@@ -41,7 +41,6 @@ const FIXTURES = [
   {
     file: 'physical.json',
     label: 'Physical (Hatchet/Sword/Claws/Mace/...)',
-    knownDriftIds: [],
   },
 ] as const;
 
@@ -55,31 +54,17 @@ describe('PhysicalWeaponContract round-trip', () => {
         expect(file.items.length).toBeGreaterThan(0);
       });
 
-      it('parses every non-drifting physical weapon through PhysicalWeaponContract', () => {
-        const knownDriftSet = new Set<string>(fixture.knownDriftIds);
+      it('parses every physical weapon through PhysicalWeaponContract', () => {
         const failures: { index: number; id: unknown; issues: unknown }[] = [];
-        const unexpectedlyPassedDrift: unknown[] = [];
 
         file.items.forEach((item, index) => {
           const id = (item as { id?: unknown })?.id;
-          const isKnownDrift = typeof id === 'string' && knownDriftSet.has(id);
           const result = PhysicalWeaponContract.safeParse(item);
-
-          if (isKnownDrift) {
-            if (result.success) unexpectedlyPassedDrift.push(id);
-            return;
-          }
           if (!result.success) {
             failures.push({ index, id, issues: result.error.issues });
           }
         });
 
-        if (unexpectedlyPassedDrift.length > 0) {
-          throw new Error(
-            `Items in \`knownDriftIds\` for ${fixture.file} now parse cleanly. ` +
-              `Remove them from \`knownDriftIds\`: ${unexpectedlyPassedDrift.join(', ')}`,
-          );
-        }
         if (failures.length > 0) {
           throw new Error(
             `PhysicalWeaponContract.safeParse failed for ${failures.length} item(s) in ${fixture.file}:\n` +

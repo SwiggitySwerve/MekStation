@@ -8,6 +8,10 @@
 
 import type { IBlkDocument } from '@/types/formats/BlkFormat';
 
+import {
+  getVehicleMaxTonnage,
+  getVehicleMinTonnage,
+} from '@/services/construction/constructionConstants';
 import { BlkParserService } from '@/services/conversion/BlkParserService';
 import { blkVehicleArmorLengthError } from '@/services/conversion/blkVehicleArmorLayout';
 import { getSupportVehicleBarArmorPoints } from '@/utils/construction/vehicle/armor';
@@ -152,13 +156,17 @@ describe('armor tonnage (TestEntity.correctArmorOverAllocation)', () => {
 
 describe('sub-1 t support vehicles (TestSupportVehicle has no 1 t minimum)', () => {
   it.each(['Hoverpod', 'HTE Micro-Copter', 'Whitestreak Jetski'])(
-    '%s: Java accepts it; the handler accepts it',
+    '%s: Java accepts it; the handler and the tonnage range accept it',
     (name) => {
       const row = validity(name);
       expect(row.javaValid).toBe(true);
       const { unit, validation } = loadSupport(documentOf(row.content));
       expect(unit.tonnage).toBe(row.javaTonnage);
       expect(validation.errors).toEqual([]);
+      expect(unit.tonnage).toBeGreaterThanOrEqual(getVehicleMinTonnage(true));
+      expect(unit.tonnage).toBeLessThanOrEqual(
+        getVehicleMaxTonnage(unit.motionType, true),
+      );
     },
   );
 });

@@ -571,11 +571,9 @@ describe('AttackIntentComposer', () => {
     // Find an enemy hex outside the front arc at base facing but inside it
     // under one of the two twist options — the arc module owns the exact
     // geometry; the composer must consume it live.
-    const arcFrom = (facing: Facing, target: { q: number; r: number }) =>
-      determineArc(
-        { unitId: 'attacker', coord: { q: 0, r: 0 }, facing, prone: false },
-        target,
-      ).arc;
+    const coord = { q: 0, r: 0 };
+    const arcTo = (facing: Facing, hex: { q: number; r: number }) =>
+      determineArc({ unitId: 'a', coord, facing, prone: false }, hex).arc;
     let candidate: { q: number; r: number } | null = null;
     let twistKey: 'left' | 'right' = 'right';
     for (const twist of [
@@ -587,8 +585,8 @@ describe('AttackIntentComposer', () => {
           if (q === 0 && r === 0) continue;
           const hex = { q, r };
           if (
-            arcFrom(Facing.North, hex) !== FiringArc.Front &&
-            arcFrom(twist.facing, hex) === FiringArc.Front
+            arcTo(Facing.North, hex) !== FiringArc.Front &&
+            arcTo(twist.facing, hex) === FiringArc.Front
           ) {
             candidate = hex;
             twistKey = twist.key;

@@ -599,6 +599,20 @@ test('a narrowed or short run fails closed instead of reading as removed units',
   assert.equal(short.failClosed[0].reason, 'RUN_INCOMPLETE');
 });
 
+test('a receipt that is not JSON fails closed with a report, not a crash', (t) => {
+  const runDir = fs.mkdtempSync(path.join(os.tmpdir(), 'gate-receipt-'));
+  t.after(() => fs.rmSync(runDir, { recursive: true, force: true }));
+  fs.writeFileSync(path.join(runDir, 'receipt.json'), '{"measure":"load"');
+  fs.writeFileSync(path.join(runDir, FACTS_FILE), '');
+  t.mock.method(console, 'log', () => {});
+  assert.equal(main(['--measure', 'load', '--run-dir', runDir]), 2);
+  const report = JSON.parse(
+    fs.readFileSync(path.join(runDir, 'gate', 'gate-report.json'), 'utf8'),
+  );
+  assert.equal(report.failClosed[0].reason, 'RUN_INCOMPLETE');
+  assert.match(report.failClosed[0].message, /receipt\.json is not JSON/);
+});
+
 // --- facts provenance -------------------------------------------------------------------------------------
 
 killed(

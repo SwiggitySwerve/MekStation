@@ -8,10 +8,7 @@ import type {
 
 import {
   VehicleLocation,
-  VTOLLocation,
   GameEventType,
-  GroundMotionType,
-  UnitType,
   TurretType,
   createGameSession,
   resolveAttack,
@@ -19,7 +16,6 @@ import {
   mechUnit,
   vehicleArmor,
   vehicleUnit,
-  frontWeaponCriticalAvailability,
   attackEvent,
   diceRollerFor,
   d6RollerFor,

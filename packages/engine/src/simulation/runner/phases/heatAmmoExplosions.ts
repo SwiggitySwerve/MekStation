@@ -9,6 +9,7 @@ import {
   type IGameState,
   type IUnitGameState,
 } from '@/types/gameplay';
+import { selectHeatExplosionBin } from '@/utils/gameplay/ammoTracking/explosions';
 import { techOfficerHeatModifier } from '@/utils/gameplay/crewSeats';
 import { entryAt } from '@/utils/indexed';
 
@@ -40,30 +41,6 @@ function explosionDamageForBin(
   return bin.remainingRounds * damagePerRoundForBin(bin, unitWeapons);
 }
 
-function selectHeatExplosionBin(
-  loadedBins: readonly IAmmoSlotState[],
-  unitWeapons: readonly IWeapon[] | undefined,
-): IAmmoSlotState {
-  return loadedBins.reduce((best, candidate) => {
-    const bestDamagePerRound = damagePerRoundForBin(best, unitWeapons);
-    const candidateDamagePerRound = damagePerRoundForBin(
-      candidate,
-      unitWeapons,
-    );
-    if (candidateDamagePerRound > bestDamagePerRound) {
-      return candidate;
-    }
-    if (
-      candidateDamagePerRound === bestDamagePerRound &&
-      explosionDamageForBin(candidate, unitWeapons) >
-        explosionDamageForBin(best, unitWeapons)
-    ) {
-      return candidate;
-    }
-    return best;
-  });
-}
-
 export function applyHeatInducedAmmoExplosions(
   options: IApplyHeatInducedAmmoExplosionsOptions,
 ): IGameState {
@@ -90,10 +67,11 @@ export function applyHeatInducedAmmoExplosions(
     return currentState;
   }
 
-  const loadedBins = Object.values(unit.ammoState ?? {}).filter(
-    (bin) => bin.remainingRounds > 0 && bin.isExplosive,
+  const bin = selectHeatExplosionBin(
+    Object.values(unit.ammoState ?? {}),
+    (candidate) => damagePerRoundForBin(candidate, unitWeapons),
   );
-  if (loadedBins.length === 0) {
+  if (!bin) {
     return currentState;
   }
 
@@ -110,7 +88,6 @@ export function applyHeatInducedAmmoExplosions(
   const triggered = ammoRoll < ammoTN;
 
   if (triggered) {
-    const bin = selectHeatExplosionBin(loadedBins, unitWeapons);
     const explosionDamage = explosionDamageForBin(bin, unitWeapons);
     currentState = applyExplosion(
       {

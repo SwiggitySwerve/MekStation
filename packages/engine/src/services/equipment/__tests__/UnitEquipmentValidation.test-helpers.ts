@@ -556,49 +556,9 @@ describe('Registry Initialization', () => {
   });
 
   it('should have equipment loaded', () => {
-    const stats = registry.getStats();
-    console.log('Equipment Registry Stats:', JSON.stringify(stats, null, 2));
-
-    // Debug: Check specific equipment IDs that should exist
-    const testIds = [
-      'medium-laser',
-      'lrm-20',
-      'er-large-laser',
-      'streak-srm-6',
-    ];
-    console.log('\nDirect equipment lookups:');
-    for (const id of testIds) {
-      const result = registry.lookup(id);
-      console.log(
-        `  ${id}: ${result.found ? 'FOUND' : 'NOT FOUND'}${result.found ? ` -> ${result.equipment?.name}` : ''}`,
-      );
-    }
-
-    // Check loader directly
-    console.log('\nLoader direct getById:');
-    for (const id of testIds) {
-      const eq = loader.getById(id);
-      console.log(
-        `  ${id}: ${eq ? 'FOUND' : 'NOT FOUND'}${eq ? ` -> ${eq.name}` : ''}`,
-      );
-    }
-
-    // Show sample weapons from loader
-    const weapons = loader.getAllWeapons();
-    console.log(`\nTotal weapons loaded: ${weapons.length}`);
-    if (weapons.length > 0) {
-      console.log(
-        'Sample weapon IDs:',
-        weapons
-          .slice(0, 5)
-          .map((w) => w.id)
-          .join(', '),
-      );
-    }
-
-    expect(stats.totalItems).toBeGreaterThan(0);
-    expect(stats.weapons).toBeGreaterThan(0);
-    expect(stats.ammunition).toBeGreaterThan(0);
+    expect(loader.getTotalCount()).toBeGreaterThan(0);
+    expect(loader.getAllWeapons().length).toBeGreaterThan(0);
+    expect(loader.getAllAmmunition().length).toBeGreaterThan(0);
   });
 
   it('should have unit index loaded', () => {
@@ -871,42 +831,6 @@ describe('Full Unit Equipment Validation', () => {
     });
 
     console.log('\n' + '='.repeat(60));
-
-    // Write detailed report to file
-    const reportPath = path.join(
-      __dirname,
-      '../../../../../../equipment-validation-report.json',
-    );
-    const report = {
-      generatedAt: new Date().toISOString(),
-      summary: {
-        unitsProcessed: processedCount,
-        unitsWithIssues,
-        totalEquipment,
-        resolvedEquipment,
-        failedEquipment,
-        resolutionRate:
-          ((resolvedEquipment / totalEquipment) * 100).toFixed(2) + '%',
-      },
-      unresolvedEquipmentIds: sortedUnresolved.map(([id, count]) => ({
-        id,
-        occurrences: count,
-        suggestions: registry.lookup(id).alternateIds || [],
-      })),
-      unitsWithMostIssues: allResults
-        .filter((r) => r.failedCount > 0)
-        .sort((a, b) => b.failedCount - a.failedCount)
-        .slice(0, 50)
-        .map((r) => ({
-          unit: r.unitName,
-          failed: r.failedCount,
-          total: r.equipmentCount,
-          issues: r.issues.map((i) => i.equipmentId),
-        })),
-    };
-
-    fs.writeFileSync(reportPath, JSON.stringify(report, null, 2));
-    console.log(`\nDetailed report written to: ${reportPath}`);
 
     // Assertions
     expect(processedCount).toBeGreaterThan(0);

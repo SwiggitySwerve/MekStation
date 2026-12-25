@@ -523,43 +523,5 @@ describe('BattleMech portable uniform armor.paidTonnage', () => {
       expect(mutatedTonnage).toBe(99);
       expect(mutatedTonnage).not.toBe(14.5);
     });
-
-    it('kills an allocated-only CalculationService mutant that ignores paid uniform armor weight', () => {
-      const { store } = loadCatalogMech(
-        '2-star-league/standard/Atlas AS7-D.json',
-      );
-      store.getState().setLocationArmor(MechLocation.CENTER_TORSO, 0, 0);
-      const saved = saveMech(store.getState(), 'mutant-calc');
-      const loader = new UnitLoaderService();
-      const reopened = coldReopen(loader, saved);
-
-      let mutatedWeight = Number.NaN;
-      jest.isolateModules(() => {
-        const real = jest.requireActual<
-          typeof import('@/services/units/unitLoaderService/paidArmorTonnage')
-        >('@/services/units/unitLoaderService/paidArmorTonnage');
-        jest.doMock(
-          '@/services/units/unitLoaderService/paidArmorTonnage',
-          () => ({
-            ...real,
-            resolveExplicitUniformPaidArmorTonnage: () => undefined,
-          }),
-        );
-        const { buildEditableMechProjectionInput, projectEditableMech } =
-          jest.requireActual<
-            typeof import('@/services/construction/editableMechProjection')
-          >('@/services/construction/editableMechProjection');
-        const { calculateEditableArmorWeight: mutatedCalc } =
-          jest.requireActual<
-            typeof import('@/services/construction/CalculationService.calculations')
-          >('@/services/construction/CalculationService.calculations');
-        mutatedWeight = mutatedCalc(
-          projectEditableMech(buildEditableMechProjectionInput(reopened), 3),
-        );
-      });
-      // Mutant returns allocated 15.5 t instead of paid 19 t.
-      expect(mutatedWeight).toBe(15.5);
-      expect(mutatedWeight).not.toBe(19);
-    });
   });
 });

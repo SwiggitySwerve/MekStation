@@ -203,11 +203,8 @@ export async function launchCoopMission(
         error: 'Co-op campaign authorization is unavailable',
       };
     }
-    const selectedUnits = new Map(
-      (admission.selectedUnits ?? []).map((unit) => [unit.unitId, unit]),
-    );
     const unitBootstrap = composed.composition.coopSeats.map((seat) => {
-      const selected = selectedUnits.get(seat.unitId);
+      const selected = selectedById.get(seat.unitId);
       if (!selected?.unitRef) {
         throw new Error(
           `Co-op mission unit ${seat.unitId} has no unit reference`,
@@ -656,24 +653,20 @@ export async function prepareCoopMissionLaunch({
     sessionId: matchId,
   });
   assertOwnedForcesCurrent(ownedForces);
-  for (const contribution of contributions.filter(
-    (entry) => entry.participation === 'deploy',
-  )) {
-    for (const unitId of contribution.force.unitIds) {
-      const unit = byId.get(unitId);
-      if (!unit)
-        throw new Error('Deploying unit is missing from the campaign roster.');
-      const readiness = selectUnitReadiness({
-        unit,
-        campaign,
-        pilots: roster.pilots,
-        authority: launchHead.readinessAuthority,
-      });
-      const blocker = readiness.reasons.find(
-        (reason) => reason.severity === 'blocker',
-      );
-      if (blocker) throw new Error(blocker.message);
-    }
+  for (const unitId of deployingIds) {
+    const unit = byId.get(unitId);
+    if (!unit)
+      throw new Error('Deploying unit is missing from the campaign roster.');
+    const readiness = selectUnitReadiness({
+      unit,
+      campaign,
+      pilots: roster.pilots,
+      authority: launchHead.readinessAuthority,
+    });
+    const blocker = readiness.reasons.find(
+      (reason) => reason.severity === 'blocker',
+    );
+    if (blocker) throw new Error(blocker.message);
   }
 
   const revision = launchHead.kind === 'head' ? launchHead.revision : undefined;

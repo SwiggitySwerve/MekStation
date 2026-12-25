@@ -23,7 +23,6 @@ import {
 } from '@/types/construction/SupportArmorCodes';
 import { TechBase } from '@/types/enums/TechBase';
 
-import type { SupportPatchworkLocationArmor } from '../vehicle/supportPatchworkArmor';
 import type { SupportPayloadMountInput } from '../vehicle/supportPayload';
 
 import { getSupportVehicleBarArmorWeight } from '../vehicle/armor';
@@ -69,7 +68,6 @@ export interface ParsedFixedWingSupportBlk {
   readonly armorTechLevel?: number;
   readonly barRating: number;
   readonly totalArmorPoints: number;
-  readonly patchworkArmors?: readonly SupportPatchworkLocationArmor[];
   readonly baseChassisFireConWeight?: number;
   readonly equipment: readonly SupportPayloadMountInput[];
   readonly transporters: readonly string[];

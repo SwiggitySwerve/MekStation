@@ -24,6 +24,8 @@ import { CryptoDiceRoller } from './CryptoDiceRoller';
 
 export interface IMatchHostBootstrap {
   readonly sequencedTurns?: boolean;
+  /** The players still choose their units: this is only their lobby. */
+  readonly opensAtLaunch?: boolean;
   readonly matchId?: string;
   readonly mapRadius: number;
   readonly turnLimit: number;

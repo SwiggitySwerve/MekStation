@@ -1,77 +1,28 @@
-import type { StateCreator } from 'zustand';
-
 import type {
   ICreateEncounterInput,
   IUpdateEncounterInput,
-  ScenarioTemplateType,
 } from '@/types/encounter';
 
 import { encounterPath } from '@/services/encounter/encounterApiPath';
-import {
-  linkEncounterSession,
-  completeEncounterSession,
-} from '@/services/encounter/encounterLifecycleClient';
+import { linkEncounterSession } from '@/services/encounter/encounterLifecycleClient';
 
 import type {
   EncounterResponse,
   EncounterStore,
   LaunchEncounterOptions,
   LaunchResponse,
-  ListEncountersResponse,
   SeedSamplesResponse,
   ValidationResponse,
 } from './useEncounterStoreTypes';
 
 import {
-  readJson,
-  runLoadingStoreAction,
-  type LoadingStorePatch,
-} from './utils/apiStoreActions';
-
-type EncounterSet = Parameters<StateCreator<EncounterStore>>[0];
-type EncounterGet = Parameters<StateCreator<EncounterStore>>[1];
-
-function loadingSetter(set: EncounterSet): (patch: LoadingStorePatch) => void {
-  return (patch) => set(patch);
-}
-
-function loadEncountersAction(
-  set: EncounterSet,
-): EncounterStore['loadEncounters'] {
-  return async () => {
-    await runLoadingStoreAction(
-      loadingSetter(set),
-      async () => {
-        const response = await fetch('/api/encounters');
-        if (!response.ok) {
-          throw new Error('Failed to load encounters');
-        }
-        const data = await readJson<ListEncountersResponse>(response);
-        set({
-          encounters: data.encounters,
-          rawForceIds: data.rawForceIds ?? {},
-          isLoading: false,
-        });
-      },
-      undefined,
-    );
-  };
-}
-
-/** A saved mutation cannot be retried safely just because its list reload failed. */
-async function reloadEncountersAfterMutation(
-  set: EncounterSet,
-  get: EncounterGet,
-): Promise<boolean> {
-  await get().loadEncounters();
-  const { error } = get();
-  if (error === null) return true;
-  set({
-    error: `Encounter saved, but the list could not be refreshed. Reload to see it. ${error}`,
-    isLoading: false,
-  });
-  return false;
-}
+  loadEncountersAction,
+  loadingSetter,
+  reloadEncountersAfterMutation,
+  type EncounterGet,
+  type EncounterSet,
+} from './useEncounterStore.loading';
+import { readJson, runLoadingStoreAction } from './utils/apiStoreActions';
 
 function createEncounterAction(
   set: EncounterSet,
@@ -271,24 +222,6 @@ function seedSampleEncountersAction(
     );
 }
 
-function applyTemplateAction(
-  set: EncounterSet,
-  get: EncounterGet,
-): EncounterStore['applyTemplate'] {
-  return (encounterId: string, template: ScenarioTemplateType) =>
-    forceLinkAction(
-      set,
-      get,
-      () =>
-        fetch(`${encounterPath(encounterId)}/template`, {
-          method: 'PUT',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ template }),
-        }),
-      'Failed to apply template',
-    );
-}
-
 function validateEncounterAction(
   set: EncounterSet,
   get: EncounterGet,
@@ -380,12 +313,10 @@ export function createEncounterApiActions(
   | 'setOpponentForce'
   | 'clearOpponentForce'
   | 'seedSampleEncounters'
-  | 'applyTemplate'
   | 'validateEncounter'
   | 'launchEncounter'
   | 'cloneEncounter'
   | 'linkSession'
-  | 'completeSession'
 > {
   return {
     linkSession: (session) =>
@@ -393,15 +324,6 @@ export function createEncounterApiActions(
         loadingSetter(set),
         async () => {
           await linkEncounterSession(session);
-          return reloadEncountersAfterMutation(set, get);
-        },
-        false,
-      ),
-    completeSession: (session) =>
-      runLoadingStoreAction(
-        loadingSetter(set),
-        async () => {
-          await completeEncounterSession(session);
           return reloadEncountersAfterMutation(set, get);
         },
         false,
@@ -415,7 +337,6 @@ export function createEncounterApiActions(
     setOpponentForce: setOpponentForceAction(set, get),
     clearOpponentForce: clearOpponentForceAction(set, get),
     seedSampleEncounters: seedSampleEncountersAction(set, get),
-    applyTemplate: applyTemplateAction(set, get),
     validateEncounter: validateEncounterAction(set, get),
     launchEncounter: launchEncounterAction(set, get),
     cloneEncounter: cloneEncounterAction(set, get),

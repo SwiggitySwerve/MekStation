@@ -42,7 +42,6 @@ import {
   type ICampaignSyncTransport,
 } from '@/lib/campaign/coop/campaignSyncTransport';
 import { storeCoopCampaignToken } from '@/lib/campaign/coop/coopCampaignAuthTokenStore';
-import { _resetActiveCoopHosts } from '@/lib/campaign/coop/coopHostRegistry';
 import { _resetCoopRuntimeSessions } from '@/lib/campaign/coop/coopRuntimeSession';
 import { fetchAssignedDesign } from '@/lib/campaign/fetchAssignedDesign';
 import { COOP_GUEST_TRADE_REFUSAL } from '@/lib/campaign/markets/offerLifecycle';
@@ -281,7 +280,6 @@ describe('co-op unit trade', () => {
 
   afterEach(() => {
     _resetCampaignHostRegistry();
-    _resetActiveCoopHosts();
   });
 
   it('commits a purchase: record, journal, host state and guest agree, paid once', async () => {

@@ -2,10 +2,7 @@
  * Tests for Variable Equipment Formulas
  */
 
-import {
-  VARIABLE_EQUIPMENT_FORMULAS,
-  getVariableEquipmentFormulas,
-} from '@/services/equipment/variableEquipmentFormulas';
+import { VARIABLE_EQUIPMENT_FORMULAS } from '@/services/equipment/variableEquipmentFormulas';
 
 describe('Variable Equipment Formulas', () => {
   // ============================================================================
@@ -66,22 +63,22 @@ describe('Variable Equipment Formulas', () => {
   });
 
   // ============================================================================
-  // getVariableEquipmentFormulas
+  // VARIABLE_EQUIPMENT_FORMULAS
   // ============================================================================
-  describe('getVariableEquipmentFormulas', () => {
+  describe('VARIABLE_EQUIPMENT_FORMULAS', () => {
     it('should return formula for known equipment', () => {
-      const formula = getVariableEquipmentFormulas('tsm');
+      const formula = VARIABLE_EQUIPMENT_FORMULAS['tsm'];
       expect(formula).toBeDefined();
       expect(formula?.weight).toBeDefined();
       expect(formula?.criticalSlots).toBeDefined();
     });
 
     it('should return undefined for unknown equipment', () => {
-      expect(getVariableEquipmentFormulas('unknown')).toBeUndefined();
+      expect(VARIABLE_EQUIPMENT_FORMULAS['unknown']).toBeUndefined();
     });
 
     it('should return formula matching VARIABLE_EQUIPMENT_FORMULAS', () => {
-      const formula = getVariableEquipmentFormulas('supercharger');
+      const formula = VARIABLE_EQUIPMENT_FORMULAS['supercharger'];
       expect(formula).toBe(VARIABLE_EQUIPMENT_FORMULAS['supercharger']);
     });
   });

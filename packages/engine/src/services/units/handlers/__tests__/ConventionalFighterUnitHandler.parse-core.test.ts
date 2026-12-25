@@ -6,30 +6,16 @@
  */
 
 import { BlkParserService } from '@/services/conversion/BlkParserService';
-import { AerospaceLocation } from '@/types/construction/UnitLocation';
-import { RulesLevel } from '@/types/enums/RulesLevel';
-import { TechBase } from '@/types/enums/TechBase';
-import { WeightClass } from '@/types/enums/WeightClass';
-import { IBlkDocument } from '@/types/formats/BlkFormat';
-import {
-  ConventionalFighterEngineType,
-  AerospaceCockpitType,
-} from '@/types/unit/AerospaceInterfaces';
+import { ConventionalFighterEngineType } from '@/types/unit/AerospaceInterfaces';
 import { AerospaceMotionType } from '@/types/unit/BaseUnitInterfaces';
 import { UnitType } from '@/types/unit/BattleMechInterfaces';
-import { ISerializedUnit } from '@/types/unit/UnitSerialization';
 
 import {
   ConventionalFighterUnitHandler,
   createConventionalFighterHandler,
 } from '../ConventionalFighterUnitHandler';
 // ============================================================================
-import {
-  createMockBlkDocument,
-  createLightFighterDocument,
-  createMediumFighterDocument,
-  createHeavyFighterDocument,
-} from './ConventionalFighterUnitHandler.test-helpers';
+import { createMockBlkDocument } from './ConventionalFighterUnitHandler.test-helpers';
 
 describe('ConventionalFighterUnitHandler', () => {
   let handler: ConventionalFighterUnitHandler;

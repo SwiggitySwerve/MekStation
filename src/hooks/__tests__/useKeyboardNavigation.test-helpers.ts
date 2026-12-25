@@ -10,60 +10,12 @@ function createMockReactKeyboardEvent(
   key: string,
   options?: { preventDefault?: jest.Mock },
 ): React.KeyboardEvent {
-  const nativeEvent = new KeyboardEvent('keydown', {
-    key,
-    bubbles: true,
-    cancelable: true,
-  });
-
-  // Create a mock object that satisfies React.KeyboardEvent interface
-  // Using a plain object avoids issues with read-only properties on native events
   const mockPreventDefault = options?.preventDefault ?? jest.fn();
 
-  // @ts-expect-error - Partial mock of KeyboardEvent for testing
-  const reactEvent: React.KeyboardEvent = {
-    // Native event properties
+  return {
     key,
-    code: nativeEvent.code,
-    keyCode: nativeEvent.keyCode,
-    charCode: nativeEvent.charCode,
-    which: nativeEvent.which,
-    altKey: nativeEvent.altKey,
-    ctrlKey: nativeEvent.ctrlKey,
-    metaKey: nativeEvent.metaKey,
-    shiftKey: nativeEvent.shiftKey,
-    repeat: nativeEvent.repeat,
-    location: nativeEvent.location,
-    locale: '',
-    getModifierState: (key: string) => nativeEvent.getModifierState(key),
-
-    // UIEvent properties
-    detail: 0,
-    view: null,
-
-    // Base event properties - using empty div as placeholder for event targets
-    nativeEvent,
-    currentTarget: document.createElement('div'),
-    target: document.createElement('div'),
-    bubbles: nativeEvent.bubbles,
-    cancelable: nativeEvent.cancelable,
-    defaultPrevented: nativeEvent.defaultPrevented,
-    eventPhase: nativeEvent.eventPhase,
-    isTrusted: nativeEvent.isTrusted,
-    timeStamp: nativeEvent.timeStamp,
-    type: nativeEvent.type,
-
-    // React synthetic event methods
     preventDefault: mockPreventDefault,
-    stopPropagation: jest.fn(),
-    isDefaultPrevented: () => false,
-    isPropagationStopped: () => false,
-    persist: () => {
-      /* no-op for synthetic events */
-    },
-  } as React.KeyboardEvent;
-
-  return reactEvent;
+  } as unknown as React.KeyboardEvent;
 }
 
 describe('useTabKeyboardNavigation', () => {

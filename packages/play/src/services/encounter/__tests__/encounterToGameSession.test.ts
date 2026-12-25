@@ -316,7 +316,7 @@ describe('buildGameUnitsFromEncounter', () => {
     expect(opp.piloting).toBe(6);
   });
 
-  it('uses default skills when a pilot id is unresolved', () => {
+  it('reports an assigned pilot who is not loaded instead of using default skills', () => {
     const encounter = makeEncounter({
       playerForce: {
         forceId: 'p',
@@ -337,7 +337,8 @@ describe('buildGameUnitsFromEncounter', () => {
       getPilotById: () => null,
     };
     const result = buildGameUnitsFromEncounter(encounter, noPilots);
-    expect(result.units[0].gunnery).toBe(4);
-    expect(result.units[0].piloting).toBe(5);
+    expect(result.errors).toEqual([
+      expect.stringContaining('The pilots could not be loaded'),
+    ]);
   });
 });

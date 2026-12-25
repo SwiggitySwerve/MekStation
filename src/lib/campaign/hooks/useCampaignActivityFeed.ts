@@ -146,10 +146,9 @@ async function parseActivityResponse(
 
 function isAbortError(error: unknown): boolean {
   return (
-    (error instanceof DOMException && error.name === 'AbortError') ||
-    (typeof error === 'object' &&
-      error !== null &&
-      Reflect.get(error, 'name') === 'AbortError')
+    typeof error === 'object' &&
+    error !== null &&
+    Reflect.get(error, 'name') === 'AbortError'
   );
 }
 
@@ -296,7 +295,11 @@ export function useCampaignActivityFeed(
 
     const transport = getActiveCampaignSyncTransport(sessionId);
     const unsubscribe = transport?.onFrame((message: IServerMessage) => {
-      if (message.kind === 'CampaignEvent') run();
+      if (
+        message.kind === 'CampaignEvent' ||
+        message.kind === 'GameMasterActed'
+      )
+        run();
     });
 
     return () => {

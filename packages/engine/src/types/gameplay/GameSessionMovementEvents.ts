@@ -310,6 +310,9 @@ export const UNIT_ORDERS = [
   'eccm',
   'ecm-eccm',
   'ecm-off',
+  'ghost-targets',
+  'ecm-ghost',
+  'eccm-ghost',
   'shut-down',
   'start-up',
   'dodge',
@@ -447,6 +450,7 @@ export interface IRuntimeMovementStateChangedPayload {
   readonly lamAirMekLandingControlModifier?: number;
   readonly lamAirMekLandingControlModifierDetails?: readonly string[];
   readonly lamAirMekLandingControlFallHeight?: number;
+  /** `infantryMounted` and its height: only in battles recorded while riders could dismount. */
   readonly infantryMounted?: boolean | null;
   readonly infantryMountHeight?: number | null;
 }

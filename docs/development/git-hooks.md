@@ -15,6 +15,7 @@ A failed step fails the commit. The hook runs no production build; PR Checks doe
 
 ## What to know
 
+- **No repeated type check.** The hook skips the type check when `npm run typecheck` already passed for exactly the same files, installed packages included (`scripts/qc/typecheck-pass.mjs`). Any difference runs it, and a plain `npm run typecheck` always checks.
 - **No stash.** Linked worktrees share one stash stack, so the hook runs `lint-staged --no-stash`. If a task fails, its edits stay in the working tree.
 - **Partially staged files.** `lint-staged` still hides the unstaged part while it runs, so only the staged part is committed. The type check runs after that part is back, so it checks the working tree. Static Checks in CI checks the commit itself.
 - **Worktree on another drive than its Git directory.** There the hiding step loses the unstaged edit, so the hook refuses a commit with a partially staged file: stage the whole file, or move the unstaged edit aside first. Plain `npx lint-staged` there loses the edit too.

@@ -223,23 +223,6 @@ export class ShareLinkService {
   };
 
   /**
-   * Get share link by token
-   */
-  readonly getByToken = async (token: string): Promise<IShareLink | null> => {
-    return this.repository.getByToken(token);
-  };
-
-  /**
-   * Get all share links for an item
-   */
-  readonly getLinksForItem = async (
-    scopeType: PermissionScopeType,
-    scopeId: string,
-  ): Promise<IShareLink[]> => {
-    return this.repository.getByItem(scopeType, scopeId);
-  };
-
-  /**
    * Get all active share links
    */
   readonly getActiveLinks = async (): Promise<IShareLink[]> => {
@@ -370,23 +353,6 @@ export class ShareLinkService {
     } catch (error) {
       return shareLinkOperationFailure(error, 'Failed to delete share link');
     }
-  };
-
-  /**
-   * Delete all share links for an item
-   */
-  readonly deleteAllForItem = async (
-    scopeType: PermissionScopeType,
-    scopeId: string,
-  ): Promise<number> => {
-    return this.repository.deleteByItem(scopeType, scopeId);
-  };
-
-  /**
-   * Clean up expired share links
-   */
-  readonly cleanupExpired = async (): Promise<number> => {
-    return this.repository.cleanupExpired();
   };
 
   /**

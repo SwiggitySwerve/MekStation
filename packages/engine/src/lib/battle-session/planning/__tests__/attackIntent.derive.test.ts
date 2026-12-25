@@ -20,6 +20,7 @@ import {
 } from '@/lib/battle-session/planning/attackIntent.derive';
 import { Facing, FiringArc, type IWeaponStatus } from '@/types/gameplay';
 import { determineArc } from '@/utils/gameplay/firingArcs';
+import { resolveAttackerTorsoFacing } from '@/utils/gameplay/weaponMountFiringArc';
 
 // =============================================================================
 // Fixtures
@@ -60,17 +61,29 @@ function weapon(
 
 const ATTACKER = { position: { q: 0, r: 0 }, facing: Facing.North };
 
-/** The arc of `target` seen from the attacker's hex when it faces `facing`. */
-function arcFrom(facing: Facing, target: { q: number; r: number }): FiringArc {
+/** The arc `hex` lies in for the attacker looking along `facing`. */
+function arcTo(facing: Facing, hex: { q: number; r: number }): FiringArc {
   return determineArc(
     { unitId: 'attacker', coord: ATTACKER.position, facing, prone: false },
-    target,
+    hex,
   ).arc;
 }
 
 // =============================================================================
 // Tests
 // =============================================================================
+
+describe('resolveAttackerTorsoFacing under a composed twist (D7)', () => {
+  it('uses the composed twist when set, base facing otherwise', () => {
+    const facing = Facing.North;
+    expect(resolveAttackerTorsoFacing({ facing, composedTwist: null })).toBe(
+      Facing.North,
+    );
+    expect(
+      resolveAttackerTorsoFacing({ facing, composedTwist: Facing.Northeast }),
+    ).toBe(Facing.Northeast);
+  });
+});
 
 describe('deriveWeaponLegalityForTarget — twist-aware legality at source', () => {
   it('TWIST UNLOCKS ARC LIVE: a front-arc-only weapon re-gates as the twist changes, and clearing restores exactly', () => {
@@ -89,8 +102,8 @@ describe('deriveWeaponLegalityForTarget — twist-aware legality at source', () 
         Math.abs(-hex.coord.q - hex.coord.r),
       );
       if (distance === 0 || distance > 3) continue;
-      const baseArc = arcFrom(ATTACKER.facing, hex.coord);
-      const twistedArc = arcFrom(twist, hex.coord);
+      const baseArc = arcTo(ATTACKER.facing, hex.coord);
+      const twistedArc = arcTo(twist, hex.coord);
       if (baseArc !== FiringArc.Front && twistedArc === FiringArc.Front) {
         candidate = hex.coord;
         break;
@@ -135,7 +148,7 @@ describe('deriveWeaponLegalityForTarget — twist-aware legality at source', () 
   it('blocks destroyed / empty-ammo / out-of-range weapons with rules-backed reasons', () => {
     const grid = makeGrid();
     const frontTarget = { q: 0, r: -2 }; // 2 hexes toward base facing North
-    expect(arcFrom(ATTACKER.facing, frontTarget)).toBe(FiringArc.Front);
+    expect(arcTo(ATTACKER.facing, frontTarget)).toBe(FiringArc.Front);
 
     const rows = deriveWeaponLegalityForTarget({
       weapons: [
@@ -301,7 +314,7 @@ describe('deriveSecondaryTargetContext (secondary-target-tracking, consumed as-i
 
     // Secondary behind the attacker → +2 context.
     const rearTarget = { q: 0, r: 2 };
-    expect(arcFrom(ATTACKER.facing, rearTarget)).not.toBe(FiringArc.Front);
+    expect(arcTo(ATTACKER.facing, rearTarget)).not.toBe(FiringArc.Front);
     expect(
       deriveSecondaryTargetContext(state, 't2', ATTACKER, rearTarget),
     ).toEqual({ isSecondary: true, inFrontArc: false, inRearArc: true });

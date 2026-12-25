@@ -48,8 +48,6 @@ import type {
   CampaignIntentResult,
   ICampaignAuthoritativeState,
   ICampaignEvent,
-  ICampaignIntentError,
-  ICampaignSnapshotPublishedPayload,
 } from '@/types/campaign/CampaignSync';
 import type { ICoopBattleConsequences } from '@/types/campaign/CoopBattleConsequences';
 
@@ -86,7 +84,6 @@ import {
 } from './CampaignMatchHost.doors';
 import {
   commitCampaignOutcomeConsequences,
-  outcomeInboxHostFrom,
   type CampaignOutcomeConsequenceResult,
 } from './CampaignMatchHostOutcomeInbox';
 
@@ -213,10 +210,9 @@ export class CampaignMatchHost {
     return {
       applyHostIntent: async (intent) =>
         resultOfDoor(await applyHostIntentLocked(ctx, intent)),
-      creditSalvagePool: (value, reason) =>
-        creditSalvagePoolLocked(ctx, value, reason),
-      applyRosterUnitChange: (campaignId, change, unit, intentTag) =>
-        applyRosterUnitChangeLocked(ctx, campaignId, change, unit, intentTag),
+      creditSalvagePool: (value) => creditSalvagePoolLocked(ctx, value),
+      applyRosterUnitChange: (campaignId, change, unit) =>
+        applyRosterUnitChangeLocked(ctx, campaignId, change, unit),
     };
   }
 
@@ -301,11 +297,6 @@ export class CampaignMatchHost {
     };
   };
 
-  /** Number of currently-subscribed clients. Test/observability. */
-  subscriberCount = (): number => {
-    return this.subscribers.size;
-  };
-
   // ---------------------------------------------------------------------------
   // Authoritative state access
   // ---------------------------------------------------------------------------
@@ -342,11 +333,11 @@ export class CampaignMatchHost {
     // written against a real journal store.
     this.runExclusive(() =>
       commitCampaignOutcomeConsequences(
-        outcomeInboxHostFrom(
-          this.batchHost(),
-          this.hostPlayerId,
-          this.eventStore,
-        ),
+        {
+          ...this.batchHost(),
+          hostPlayerId: this.hostPlayerId,
+          eventStore: this.eventStore,
+        },
         consequences,
       ),
     );
@@ -374,15 +365,6 @@ export class CampaignMatchHost {
   /** The campaign event log facade — for the sync-session replay path. */
   getEventLog = (): CampaignEventLog => {
     return this.log;
-  };
-
-  /**
-   * Build a fresh `CampaignSnapshotPublished` payload from the host's
-   * CURRENT authoritative state. The sync session sends this as the
-   * baseline a joining (or large-gap-resyncing) guest seeds from.
-   */
-  buildSnapshotPayload = (): ICampaignSnapshotPublishedPayload => {
-    return { state: this.state };
   };
 
   /**
@@ -492,13 +474,8 @@ export class CampaignMatchHost {
    * `value` must be positive; a non-positive credit is a no-op rejection
    * so reconciliation never emits an empty event.
    */
-  creditSalvagePool = async (
-    value: number,
-    reason: string,
-  ): Promise<CampaignIntentResult> =>
-    this.runExclusive(() =>
-      creditSalvagePoolLocked(this.doorContext(), value, reason),
-    );
+  creditSalvagePool = async (value: number): Promise<CampaignIntentResult> =>
+    this.runExclusive(() => creditSalvagePoolLocked(this.doorContext(), value));
 
   /**
    * Commit a `RosterUnitChanged` event under host authority — a
@@ -513,32 +490,10 @@ export class CampaignMatchHost {
     campaignId: string,
     change: CampaignRosterChangeKind,
     unit: ICampaignRosterUnitChange,
-    intentTag: string,
   ): Promise<CampaignIntentResult> =>
     this.runExclusive(() =>
-      applyRosterUnitChangeLocked(
-        this.doorContext(),
-        campaignId,
-        change,
-        unit,
-        intentTag,
-      ),
+      applyRosterUnitChangeLocked(this.doorContext(), campaignId, change, unit),
     );
-
-  /**
-   * Build the typed error envelope for a rejected intent, carrying the
-   * originating `intentId` for guest-side correlation. The transport
-   * layer (`CampaignSyncSession`) sends this to the originating client.
-   */
-  static toIntentError(
-    intentId: string,
-    rejection: Extract<CampaignIntentResult, { ok: false }>,
-  ): ICampaignIntentError {
-    // Spread rather than rebuild: the stale-head arm carries a head and
-    // a recovery action, and picking fields by hand is how they got
-    // dropped on the way to the wire in the first place.
-    return { ...rejection, intentId };
-  }
 
   // ---------------------------------------------------------------------------
   // Internals

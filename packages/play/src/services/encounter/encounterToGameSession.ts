@@ -14,6 +14,11 @@ import type { IEncounter, IVictoryCondition } from '@/types/encounter';
 import type { IForce } from '@/types/force';
 import type { IPilot } from '@/types/pilot';
 
+import {
+  assignedPilot,
+  PILOTS_NOT_LOADED,
+  pilotsLoaded,
+} from '@/lib/battle-session/assignedPilot';
 import { encounterForceSummaries } from '@/lib/replay-library/forceSummary';
 import { VictoryConditionType } from '@/types/encounter';
 import {
@@ -152,6 +157,11 @@ export function buildGameUnitsFromEncounter(
     return { units: [], errors };
   }
 
+  if (!pilotsLoaded(playerForce, resolvers.getPilotById)) {
+    errors.push(PILOTS_NOT_LOADED);
+    return { units: [], errors };
+  }
+
   const playerUnits = assignmentsToGameUnits(
     playerForce,
     GameSide.Player,
@@ -171,6 +181,8 @@ export function buildGameUnitsFromEncounter(
       errors.push(
         `Opponent force ${encounter.opponentForce.forceId} could not be resolved`,
       );
+    } else if (!pilotsLoaded(opponentForce, resolvers.getPilotById)) {
+      errors.push(PILOTS_NOT_LOADED);
     } else {
       opponentUnits = assignmentsToGameUnits(
         opponentForce,
@@ -203,7 +215,7 @@ function assignmentsToGameUnits(
   for (const assignment of force.assignments) {
     if (!assignment.unitId) continue;
 
-    const pilot = assignment.pilotId ? getPilotById(assignment.pilotId) : null;
+    const pilot = assignedPilot(assignment.pilotId, getPilotById);
     units.push({
       id: `${force.id}:${assignment.id}`,
       name: pilot?.callsign ?? pilot?.name ?? assignment.id,
@@ -213,7 +225,7 @@ function assignmentsToGameUnits(
       gunnery: pilot?.skills.gunnery ?? DEFAULT_GUNNERY,
       piloting: pilot?.skills.piloting ?? DEFAULT_PILOTING,
       ...projectAssignedPilotAbilities(
-        pilot ?? undefined,
+        pilot,
         optionalRules,
         assignment.position,
       ),

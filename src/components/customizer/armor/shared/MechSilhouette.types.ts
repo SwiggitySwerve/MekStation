@@ -11,5 +11,4 @@ export interface LocationPosition {
 export interface SilhouetteConfig {
   viewBox: string;
   locations: Partial<Record<MechLocation, LocationPosition>>;
-  outlinePath?: string;
 }

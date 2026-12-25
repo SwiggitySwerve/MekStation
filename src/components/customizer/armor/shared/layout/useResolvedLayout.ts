@@ -16,30 +16,22 @@ import { resolveLayout } from './LayoutEngine';
 import {
   GEOMETRIC_BIPED_LAYOUT,
   REALISTIC_BIPED_LAYOUT,
-  MEGAMEK_BIPED_LAYOUT,
   BATTLEMECH_BIPED_LAYOUT,
-  getBipedLayout,
   GEOMETRIC_QUAD_LAYOUT,
   BATTLEMECH_QUAD_LAYOUT,
-  getQuadLayout,
   GEOMETRIC_TRIPOD_LAYOUT,
   BATTLEMECH_TRIPOD_LAYOUT,
-  getTripodLayout,
   GEOMETRIC_LAM_LAYOUT,
   BATTLEMECH_LAM_LAYOUT,
-  getLAMLayout,
   GEOMETRIC_QUADVEE_LAYOUT,
   BATTLEMECH_QUADVEE_LAYOUT,
-  getQuadVeeLayout,
 } from './layouts';
 import {
   LayoutResolveOptions,
   MechLayoutConfig,
   ResolvedLayout,
   ResolvedPosition,
-  ValidationResult,
 } from './LayoutTypes';
-import { validateLayout } from './LayoutValidator';
 
 // ============================================================================
 // Layout Registry
@@ -52,7 +44,6 @@ const LAYOUT_REGISTRY: Map<string, MechLayoutConfig> = new Map([
   // Biped layouts
   ['geometric-biped', GEOMETRIC_BIPED_LAYOUT],
   ['realistic-biped', REALISTIC_BIPED_LAYOUT],
-  ['megamek-biped', MEGAMEK_BIPED_LAYOUT],
   ['battlemech-biped', BATTLEMECH_BIPED_LAYOUT],
   // Quad layouts
   ['geometric-quad', GEOMETRIC_QUAD_LAYOUT],
@@ -71,15 +62,8 @@ const LAYOUT_REGISTRY: Map<string, MechLayoutConfig> = new Map([
 /**
  * Get a layout configuration by ID
  */
-function getLayoutConfig(id: string): MechLayoutConfig | undefined {
-  return (
-    LAYOUT_REGISTRY.get(id) ??
-    getBipedLayout(id) ??
-    getQuadLayout(id) ??
-    getTripodLayout(id) ??
-    getLAMLayout(id) ??
-    getQuadVeeLayout(id)
-  );
+export function getLayoutConfig(id: string): MechLayoutConfig | undefined {
+  return LAYOUT_REGISTRY.get(id);
 }
 
 /**
@@ -94,19 +78,9 @@ export function getMechConfigTypes(): MechConfigType[] {
  */
 export function getLayoutIdForConfig(
   configType: MechConfigType,
-  style: 'geometric' | 'battlemech' | 'realistic' | 'megamek' = 'geometric',
+  style: 'geometric' | 'battlemech' | 'realistic' = 'geometric',
 ): string {
-  // Map style to prefix
-  const stylePrefix =
-    style === 'realistic'
-      ? 'realistic'
-      : style === 'megamek'
-        ? 'megamek'
-        : style === 'battlemech'
-          ? 'battlemech'
-          : 'geometric';
-
-  return `${stylePrefix}-${configType}`;
+  return `${style}-${configType}`;
 }
 
 // ============================================================================
@@ -114,20 +88,12 @@ export function getLayoutIdForConfig(
 // ============================================================================
 
 export interface UseResolvedLayoutResult {
-  /** The resolved layout with all positions calculated */
-  layout: ResolvedLayout;
   /** Get position for a specific location */
   getPosition: (location: MechLocation) => ResolvedPosition | undefined;
   /** The viewBox string for SVG */
   viewBox: string;
   /** Layout bounds */
   bounds: ResolvedLayout['bounds'];
-  /** Validation result */
-  validation: ValidationResult;
-  /** Whether the layout is valid */
-  isValid: boolean;
-  /** The original config */
-  config: MechLayoutConfig;
 }
 
 /**
@@ -139,15 +105,8 @@ export interface UseResolvedLayoutResult {
  *
  * @example
  * ```tsx
- * const { layout, getPosition, viewBox } = useResolvedLayout('geometric-biped');
- *
- * return (
- *   <svg viewBox={viewBox}>
- *     {Object.entries(layout.positions).map(([loc, pos]) => (
- *       <rect key={loc} x={pos.x} y={pos.y} width={pos.width} height={pos.height} />
- *     ))}
- *   </svg>
- * );
+ * const { getPosition, viewBox } = useResolvedLayout('geometric-biped');
+ * const head = getPosition(MechLocation.HEAD);
  * ```
  */
 export function useResolvedLayout(
@@ -169,10 +128,6 @@ export function useResolvedLayout(
     return resolveLayout(config, options);
   }, [config, options]);
 
-  const validation = useMemo(() => {
-    return validateLayout(layout, config);
-  }, [layout, config]);
-
   const getPosition = useMemo(() => {
     return (location: MechLocation): ResolvedPosition | undefined => {
       return layout.positions[location];
@@ -180,34 +135,8 @@ export function useResolvedLayout(
   }, [layout.positions]);
 
   return {
-    layout,
     getPosition,
     viewBox: layout.viewBox,
     bounds: layout.bounds,
-    validation,
-    isValid: validation.valid,
-    config,
   };
-}
-
-// ============================================================================
-// Utility Hooks
-// ============================================================================
-
-// ============================================================================
-// Direct Functions (for non-React contexts)
-// ============================================================================
-
-/**
- * Resolve a layout by ID (non-hook version)
- */
-export function resolveLayoutById(
-  layoutId: string,
-  options: LayoutResolveOptions = {},
-): ResolvedLayout | null {
-  const config = getLayoutConfig(layoutId);
-  if (!config) {
-    return null;
-  }
-  return resolveLayout(config, options);
 }

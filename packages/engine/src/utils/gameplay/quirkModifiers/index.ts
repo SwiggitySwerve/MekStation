@@ -4,9 +4,6 @@ export {
   QUIRK_CATALOG,
   findQuirk,
   nativeQuirkId,
-  getQuirkCatalogSize,
-  getQuirksForPipeline,
-  getQuirksByCategory,
 } from './catalog';
 export { QUIRKS_OFF, withBattleQuirks } from './battleQuirks';
 export {
@@ -45,7 +42,6 @@ export {
   getPrototypeCriticalHitModifier,
   getWeakLegsCriticalLocations,
   hasNoArms,
-  isLowArmsRestricted,
   calculateInitiativeQuirkModifier,
   calculateSensorGhostsModifier,
   calculateMultiTracModifier,

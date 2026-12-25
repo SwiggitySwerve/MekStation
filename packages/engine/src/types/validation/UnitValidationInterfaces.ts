@@ -381,17 +381,6 @@ export interface IUnitValidationRegistry {
 }
 
 /**
- * Unit validation orchestrator interface
- */
-export interface IUnitValidationOrchestrator {
-  /** Validate a unit with full rule set */
-  validate(
-    unit: IValidatableUnit,
-    options?: IUnitValidationOptions,
-  ): IUnitValidationResult;
-}
-
-/**
  * Helper to create a validation error
  */
 export function createUnitValidationError(

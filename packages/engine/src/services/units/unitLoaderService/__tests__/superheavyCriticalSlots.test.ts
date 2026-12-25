@@ -20,8 +20,8 @@ import type { IRawSerializedUnit } from '../types';
 
 import omega from '../../../../../../../public/data/units/battlemechs/6-dark-age/experimental/Omega SHP-5R.json';
 import { mapMechLocation } from '../componentMappers';
-import { restoreCriticalSlotEquipment } from '../criticalSlotEquipment';
-import { mapEquipment } from '../equipmentMapping';
+import { restoreCriticalSlotEquipmentWithDiagnostics } from '../criticalSlotEquipment';
+import { mapEquipmentWithDiagnostics } from '../equipmentMapping';
 import { UnitLoaderService } from '../unitLoader';
 
 jest.mock('@/services/equipment/EquipmentFileReader', () => ({
@@ -91,13 +91,13 @@ it.each([
   [105, 3],
 ])('uses native critical demand at %i tons', (tonnage, count) => {
   const slots = Array.from({ length: count }, (_, i) => i + 4);
-  const [item] = mapEquipment(
+  const [item] = mapEquipmentWithDiagnostics(
     [{ id: 'lb-10-x-ac', location: 'LEFT_ARM', slots, isRearMounted: true }],
     TechBase.INNER_SPHERE,
     TechBaseMode.INNER_SPHERE,
     undefined,
     tonnage,
-  );
+  ).equipment;
   expect(item.criticalSlots).toBe(count);
   expect(item.slots).toEqual(slots);
   expect(item.isRearMounted).toBe(true);
@@ -105,13 +105,13 @@ it.each([
 });
 
 it('rounds an odd seven-critical Gauss rifle up to four entries', () => {
-  const [item] = mapEquipment(
+  const [item] = mapEquipmentWithDiagnostics(
     [{ id: 'gauss-rifle', location: 'RIGHT_TORSO' }],
     TechBase.INNER_SPHERE,
     TechBaseMode.INNER_SPHERE,
     { RIGHT_TORSO: Array(4).fill('ISGaussRifle') },
     150,
-  );
+  ).equipment;
   expect(item.criticalSlots).toBe(4);
   expect(item.slots).toEqual([0, 1, 2, 3]);
   expect(item.weight).toBe(15);
@@ -119,14 +119,14 @@ it('rounds an odd seven-critical Gauss rifle up to four entries', () => {
 
 it('recovers a superheavy double heat sink in two entries', () => {
   const slots = { LEFT_TORSO: ['ISDoubleHeatSink', 'ISDoubleHeatSink'] };
-  const items = restoreCriticalSlotEquipment(
+  const items = restoreCriticalSlotEquipmentWithDiagnostics(
     [],
     [],
     TechBase.INNER_SPHERE,
     TechBaseMode.INNER_SPHERE,
     slots,
     105,
-  );
+  ).equipment;
   expect(items).toHaveLength(1);
   expect(items[0]).toMatchObject({
     criticalSlots: 2,
@@ -134,26 +134,26 @@ it('recovers a superheavy double heat sink in two entries', () => {
     weight: 1,
   });
   expect(
-    restoreCriticalSlotEquipment(
+    restoreCriticalSlotEquipmentWithDiagnostics(
       [],
       [],
       TechBase.INNER_SPHERE,
       TechBaseMode.INNER_SPHERE,
       slots,
       100,
-    ),
+    ).equipment,
   ).toEqual([]);
 });
 
 it('uses the same entries for recovered variable physical mounts', () => {
-  const items = restoreCriticalSlotEquipment(
+  const items = restoreCriticalSlotEquipmentWithDiagnostics(
     [],
     [],
     TechBase.INNER_SPHERE,
     TechBaseMode.INNER_SPHERE,
     { LEFT_ARM: Array(6).fill('Mace') },
     105,
-  );
+  ).equipment;
   expect(items).toHaveLength(1);
   expect(items[0]).toMatchObject({
     equipmentId: 'mace',

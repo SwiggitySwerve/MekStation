@@ -34,6 +34,9 @@ const position = {
 };
 export const soloCommandSchema = z.discriminatedUnion('kind', [
   z.strictObject({ kind: z.literal('Begin') }),
+  // The owner's sign-in, for the recovery file, and signing in with that file.
+  z.strictObject({ kind: z.literal('ReadSignIn') }),
+  z.strictObject({ kind: z.literal('SignIn'), signIn: z.string().max(64) }),
   z.strictObject({
     kind: z.literal('Create'),
     enrollment: soloEnrollmentSchema,
@@ -58,6 +61,8 @@ export const soloCommandSchema = z.discriminatedUnion('kind', [
   z.strictObject({ kind: z.literal('Apply'), matchId: soloRequestIdSchema }),
 ]);
 export type SoloCommand = z.infer<typeof soloCommandSchema>;
+/** The requests that find or prove the owner and leave the campaign alone. */
+export type SoloSignInKind = 'Begin' | 'ReadSignIn' | 'SignIn';
 export type SoloScreen =
   | { desk: ISoloOperationDesk }
   | { battle: ISoloBattleView };
