@@ -7,8 +7,11 @@ import type Database from 'better-sqlite3';
 import type { SerializedCampaignBody } from '@/types/campaign/SerializedCampaign';
 import type { ISoloCampaignAccess } from '@/types/campaign/SoloCampaign';
 
+import { withoutLapsedCommanders } from '@/lib/campaign/campaignForces';
+import { deserializeRosterEntry } from '@/lib/campaign/persistence/rosterEntry';
 import { SQLiteEventJournal } from '@/lib/events/journal/SQLiteEventJournal';
 import { campaignRecordRow } from '@/services/campaignPersistence/CampaignPersistenceService';
+import { getPilotRepository } from '@/services/pilots/PilotRepository';
 
 import {
   type ICampaignJournalEnvelope,
@@ -22,6 +25,26 @@ import {
   readSoloAuthority,
   soloDatabase,
 } from './soloAuthority';
+
+/** The body with no chosen force commander who can no longer command. */
+function withCurrentCommanders(
+  body: SerializedCampaignBody,
+): SerializedCampaignBody {
+  if (!body.rosterProjection) return body;
+  const forces = new Map(body.forces);
+  const current = withoutLapsedCommanders(
+    forces,
+    {
+      ...body.rosterProjection,
+      pilots: body.rosterProjection.pilots.map(deserializeRosterEntry),
+      vaultPilot: (id) => getPilotRepository().getById(id),
+    },
+    body.updatedAt,
+  );
+  return current === forces
+    ? body
+    : { ...body, forces: Array.from(current.entries()) };
+}
 
 export function saveSoloProgress(
   db: Database.Database,
@@ -39,7 +62,7 @@ export function saveSoloProgress(
     throw new Error('Progress needs the campaign transaction');
   const next = campaignRecordRow.plan(
     db,
-    { ...record, body, savedAt: body.updatedAt },
+    { ...record, body: withCurrentCommanders(body), savedAt: body.updatedAt },
     record.version,
     record.instanceId,
     source.ownerId,

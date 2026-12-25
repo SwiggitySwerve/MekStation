@@ -63,7 +63,10 @@ jest.mock('../coopMissionOutcome', () => {
   const actual = jest.requireActual<typeof import('../coopMissionOutcome')>(
     '../coopMissionOutcome',
   );
-  return { readCoopMissionOutcome: jest.fn(actual.readCoopMissionOutcome) };
+  return {
+    ...actual,
+    readCoopMissionOutcome: jest.fn(actual.readCoopMissionOutcome),
+  };
 });
 
 type Fixture = Awaited<ReturnType<typeof openRouteFixture>>;
@@ -85,8 +88,25 @@ const results = async () =>
 const rosterPilot = (pilotId: string) =>
   record().body.rosterProjection?.pilots.find((row) => row.pilotId === pilotId);
 
+/** The roster with one more person in the crew of the guest's unit. */
+function withCrewMember(
+  roster: SerializedCampaign['body']['rosterProjection'],
+): typeof roster {
+  const driver = roster?.pilots.find(
+    ({ pilotId }) => pilotId === 'pilot-unit-guest',
+  );
+  assert.ok(roster && driver);
+  return {
+    ...roster,
+    units: roster.units.map((unit) =>
+      unit.unitId === 'unit-guest' ? { ...unit, crewIds: ['gunner'] } : unit,
+    ),
+    pilots: [...roster.pilots, { ...driver, pilotId: 'gunner' }],
+  };
+}
+
 /** The host's saved campaign, with the contract the mission is fought for. */
-async function saveContract(): Promise<void> {
+async function saveContract(crewed: boolean): Promise<void> {
   const stored = record();
   const contract = createContract({
     id: 'mission-1',
@@ -115,6 +135,9 @@ async function saveContract(): Promise<void> {
             ...stored.body,
             coopSession: createHostCoopSession('ROOM', fixture.entry.matchId),
             missions: [['mission-1', contract]],
+            ...(crewed && {
+              rosterProjection: withCrewMember(stored.body.rosterProjection),
+            }),
           },
         },
         baseVersion: stored.version,
@@ -147,9 +170,9 @@ async function finish(): Promise<void> {
   );
 }
 
-async function launch(ally: boolean): Promise<void> {
+async function launch(ally: boolean, crewed = false): Promise<void> {
   fixture = await openRouteFixture({ ally });
-  await saveContract();
+  await saveContract(crewed);
   const request = missionRequest(fixture.entry);
   const response = await post(
     { ...request, config: { ...request.config, contractId: 'mission-1' } },
@@ -276,6 +299,23 @@ it('gives the pilot one record of the battle and its experience once', async () 
   const earned = rosterPilot('pilot-unit-guest')?.campaignXpEarned;
   expect(earned).toBeGreaterThan(0);
   expect(pilot?.career?.totalXpEarned).toBe(earned);
+});
+
+it("gives a unit's further crew the experience of the battle as well", async () => {
+  await fixture.close();
+  await launch(false, true);
+
+  await finish();
+
+  const [driver, gunner] = ['pilot-unit-guest', 'gunner'].map(rosterPilot);
+  expect(gunner?.campaignXpEarned).toBeGreaterThan(0);
+  expect(gunner?.campaignMissions).toBe(driver?.campaignMissions);
+  const [result] = await results();
+  expect(result.payload).toMatchObject({
+    pilots: expect.arrayContaining([
+      expect.objectContaining({ pilotId: 'gunner', xp: gunner?.xp }),
+    ]),
+  });
 });
 
 describe('three players deploy', () => {

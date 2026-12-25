@@ -11,6 +11,8 @@ export enum CampaignPilotStatus {
   Wounded = 'wounded',
   /** Critically wounded, unavailable */
   Critical = 'critical',
+  /** Off duty to recover from fatigue; still paid (`fatigue/fatigue.ts`) */
+  OnLeave = 'on-leave',
   /** Missing in action */
   MIA = 'mia',
   /** Killed in action */

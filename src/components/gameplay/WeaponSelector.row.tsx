@@ -1,37 +1,11 @@
-/**
- * WeaponSelector
- *
- * Per `add-combat-phase-ui-flows`: list of the attacker's weapons in
- * the Attack-phase action panel. Each row exposes a checkbox so the
- * player can multi-select which weapons to fire this round, plus
- * status badges for "Destroyed", "No ammo", and "Out of range".
- *
- * Selection is propagated up via `onToggle` so the parent (the action
- * panel wrapper) can call `useGameplayStore.togglePlannedWeapon`.
- *
- * Heat impact: the footer sums the heat cost of the currently
- * selected weapons so the player can sanity-check before opening the
- * forecast modal.
- *
- * Per `add-what-if-to-hit-preview` § 8: when the parent wires in the
- * `attacker` + `target` projections AND flips `previewEnabled = true`,
- * each row reveals three extra columns — Exp. Dmg, ± stddev, Crit % —
- * derived from `previewAttackOutcome`. Toggling the "Preview Damage"
- * header switch never fires events or mutates session state (zero-
- * commit guarantee — see preview.ts and the integration test).
- */
 import React from 'react';
 
-import type { WeaponFireMode } from '@/types/gameplay';
 import type { IWeapon } from '@/types/gameplay/CombatWeaponTypes';
 
 import { Badge } from '@/components/ui/Badge';
 import { isAMSMount } from '@/utils/gameplay/amsEligibility';
-import { type IAttackPreview } from '@/utils/gameplay/toHit/preview';
 
 import { HeatSign } from './HeatSign';
-import { WeaponModeControl } from './WeaponModeControl';
-import { PreviewColumns } from './WeaponSelector.preview';
 import {
   minimumRangePenaltyForWeapon,
   RangeBadge,
@@ -43,19 +17,8 @@ interface WeaponRowProps {
   selected: boolean;
   ammoRemaining: number;
   onToggle: () => void;
-  mode: WeaponFireMode;
-  onModeChange?: (mode: WeaponFireMode) => void;
-  /**
-   * Pre-computed preview for this weapon (null when preview disabled
-   * or out-of-range — § 7.3 / spec scenario "Preview null for
-   * out-of-range weapons"). Computed once at the parent so the
-   * memoization shape per § 7.4 lives in one place.
-   */
-  preview: IAttackPreview | null;
-  /** True if the parent has the toggle ON — controls column visibility. */
-  showPreview: boolean;
   outOfRange: boolean;
-  activeRangeBracket?: 'S' | 'M' | 'L' | 'E' | null;
+  activeRangeBracket: 'S' | 'M' | 'L' | 'E' | null;
 }
 
 /**
@@ -70,10 +33,6 @@ function WeaponRow({
   selected,
   ammoRemaining,
   onToggle,
-  mode,
-  onModeChange,
-  preview,
-  showPreview,
   outOfRange,
   activeRangeBracket: activeBracket,
 }: WeaponRowProps): React.ReactElement {
@@ -198,17 +157,6 @@ function WeaponRow({
           </Badge>
         )}
       </div>
-      {onModeChange && (
-        <WeaponModeControl
-          weaponId={weapon.id}
-          weaponName={weapon.name}
-          mode={mode}
-          onModeChange={onModeChange}
-        />
-      )}
-      {showPreview && !automatic && (
-        <PreviewColumns weaponId={weapon.id} preview={preview} />
-      )}
     </li>
   );
 }

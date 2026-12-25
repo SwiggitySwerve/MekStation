@@ -62,6 +62,11 @@
     {
       "id": "ac-10",
       "location": "RIGHT_TORSO"
+    },
+    {
+      "id": "hatchet",
+      "location": "RIGHT_ARM",
+      "slots": [4, 5, 6]
     }
   ],
   "criticalSlots": {

@@ -9,6 +9,7 @@ import type {
 import { withAttackSight } from '@/simulation/ai/AIAttackSight';
 import { hasReachedEdge } from '@/simulation/ai/RetreatAI';
 import { swarmHostId } from '@/utils/gameplay/battlearmor/swarm';
+import { isHeldByChainWhip } from '@/utils/gameplay/chainWhipHold';
 import {
   type D6Roller,
   defaultD6Roller,
@@ -23,13 +24,18 @@ import {
   resolveAllPhysicalAttacks,
 } from '@/utils/gameplay/gameSession';
 import { isActivationComplete } from '@/utils/gameplay/gameSessionActivation';
+import { declareHexAttack } from '@/utils/gameplay/hexAttack';
 import { gridWithUnitOccupants } from '@/utils/gameplay/movement/occupancy';
 import { resolveRuntimeMovementCapability } from '@/utils/gameplay/movement/runtimeCapability';
 import { entryAt } from '@/utils/indexed';
 
 import { declareAuthoritativeAIAttack } from './aiAttackDeclaration';
 import { executeAuthoritativeAIMovement } from './aiMovementResolution';
-import { declareAIPhysicalAttack } from './aiPhysicalAttack';
+import {
+  declareAIAntiMekOrder,
+  declareAIPhysicalAttack,
+} from './aiPhysicalAttack';
+import { chooseShelterFire } from './aiShelterFire';
 import { toAIUnitState } from './GameEngine.helpers';
 import { canUnitAct, canUnitBeTargeted } from './GameEngine.phaseGuards';
 import { emitRetreatTriggers } from './GameEngine.retreat';
@@ -60,7 +66,12 @@ export function runMovementPhase(
       updatedSession = lockMovement(updatedSession, unitId);
       continue;
     }
-    if (!canUnitAct(unit) || swarmHostId(unit) !== undefined) continue;
+    if (
+      !canUnitAct(unit) ||
+      swarmHostId(unit) !== undefined ||
+      isHeldByChainWhip(unit)
+    )
+      continue;
 
     const rawCap = movementByUnit.get(unitId) ?? {
       walkMP: 4,
@@ -136,6 +147,11 @@ export function runAttackPhase(
   // pre-K5 contract — no indirect-fire dispatch.
   grid?: IHexGrid,
   optionalRules?: readonly string[],
+  /** What the leg and swarm attacks of infantry roll on. */
+  skills?: {
+    readonly pilotingByUnit: ReadonlyMap<string, number>;
+    readonly tonnageByUnit?: ReadonlyMap<string, number>;
+  },
 ): IGameSession {
   // Per `wire-bot-ai-helpers-and-capstone`: re-evaluate retreat — a
   // unit might have crossed the threshold from damage taken during
@@ -158,9 +174,21 @@ export function runAttackPhase(
 
   for (const unitId of Object.keys(updatedSession.currentState.units)) {
     const unit = entryAt(updatedSession.currentState.units, unitId);
-    if (isActivationComplete(unit) || swarmHostId(unit) !== undefined) continue;
-    if (unit.destroyed) {
-      updatedSession = lockAttack(updatedSession, unitId);
+    if (isActivationComplete(unit)) continue;
+    const antiMekTurn = {
+      session: updatedSession,
+      unit,
+      weaponsByUnit,
+      gunneryByUnit,
+      pilotingByUnit: skills?.pilotingByUnit ?? new Map<string, number>(),
+      tonnageByUnit: skills?.tonnageByUnit,
+      grid,
+    };
+    if (unit.destroyed || swarmHostId(unit) !== undefined) {
+      const letGo = canUnitAct(unit)
+        ? declareAIAntiMekOrder(antiMekTurn, [], null)
+        : null;
+      updatedSession = lockAttack(letGo ?? updatedSession, unitId);
       continue;
     }
     if (!canUnitAct(unit)) continue;
@@ -184,6 +212,36 @@ export function runAttackPhase(
       grid === undefined
         ? botPlayer.playAttackPhase(shooter, enemies)
         : botPlayer.playAttackPhase(shooter, enemies, undefined, grid);
+    const antiMek = declareAIAntiMekOrder(
+      antiMekTurn,
+      Object.values(updatedSession.currentState.units).filter(
+        (target) => canUnitBeTargeted(target) && target.side !== unit.side,
+      ),
+      atkEvt,
+    );
+    if (antiMek) {
+      updatedSession = lockAttack(antiMek, unitId);
+      continue;
+    }
+    const shelling = chooseShelterFire({
+      session: updatedSession,
+      grid,
+      unit,
+      weapons,
+      shooter,
+      enemies,
+      botPlayer,
+      attack: atkEvt,
+    });
+    if (shelling && grid) {
+      updatedSession = declareHexAttack(
+        updatedSession,
+        shelling,
+        weapons,
+        grid,
+      );
+      continue;
+    }
     if (atkEvt) {
       updatedSession = declareAuthoritativeAIAttack({
         session: updatedSession,

@@ -865,10 +865,10 @@ test.describe('GM campaign ledger control plane @gm-ledger', () => {
       );
       await expect(
         page.getByTestId('gm-ledger-preview-state-summary'),
-      ).toContainText('Repair ticket ticket-1: queued, 4h remaining');
+      ).toContainText('Repair queued, 4h remaining');
       await expect(
         page.getByTestId('gm-ledger-preview-state-summary'),
-      ).toContainText('Repair ticket ticket-1: completed, 0h remaining');
+      ).toContainText('Repair completed, 0h remaining');
       await page.getByTestId('gm-ledger-approve-btn').click();
       await expect
         .poll(async () => readCampaignBaseFixSnapshot(page))
@@ -880,10 +880,10 @@ test.describe('GM campaign ledger control plane @gm-ledger', () => {
       await generateCorrection(page, 'salvage');
       await expect(
         page.getByTestId('gm-ledger-preview-state-summary'),
-      ).toContainText('Salvage allocation match-1: processed=false');
+      ).toContainText('Salvage not handled yet');
       await expect(
         page.getByTestId('gm-ledger-preview-state-summary'),
-      ).toContainText('Salvage allocation match-1: processed=true');
+      ).toContainText('Salvage handled');
       await page.getByTestId('gm-ledger-approve-btn').click();
       await expect
         .poll(async () => readCampaignBaseFixSnapshot(page))
@@ -894,10 +894,10 @@ test.describe('GM campaign ledger control plane @gm-ledger', () => {
       await generateCorrection(page, 'unit-reload');
       await expect(
         page.getByTestId('gm-ledger-preview-state-summary'),
-      ).toContainText('Unit unit-1: combatReady=false');
+      ).toContainText('Unit not ready');
       await expect(
         page.getByTestId('gm-ledger-preview-state-summary'),
-      ).toContainText('Unit unit-1: combatReady=true');
+      ).toContainText('Unit ready');
       await page.getByTestId('gm-ledger-approve-btn').click();
       await expect
         .poll(async () => readCampaignBaseFixSnapshot(page))
@@ -914,13 +914,13 @@ test.describe('GM campaign ledger control plane @gm-ledger', () => {
         });
 
       await expect(page.getByTestId('gm-ledger-player-log')).toContainText(
-        'Repair ticket ticket-1 corrected by the GM.',
+        /Repair of .+ completed by the GM\./,
       );
       await expect(page.getByTestId('gm-ledger-player-log')).toContainText(
-        'Salvage allocation match-1 corrected by the GM.',
+        'Battle - Medium Laser corrected by the GM.',
       );
       await expect(page.getByTestId('gm-ledger-player-log')).toContainText(
-        'Unit unit-1 reload reconciliation recorded by the GM.',
+        / set ready by the GM\./,
       );
       await expect(page.getByTestId('gm-ledger-player-log')).not.toContainText(
         /Table ruling|GM-only/i,

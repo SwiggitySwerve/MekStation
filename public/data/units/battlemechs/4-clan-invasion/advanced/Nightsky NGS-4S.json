@@ -66,6 +66,11 @@
     {
       "id": "small-pulse-laser",
       "location": "HEAD"
+    },
+    {
+      "id": "hatchet",
+      "location": "RIGHT_ARM",
+      "slots": [4, 5, 6, 7]
     }
   ],
   "criticalSlots": {

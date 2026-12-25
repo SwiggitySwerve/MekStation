@@ -15,11 +15,13 @@ import { processorAims } from '../aimedShots';
 import { isApolloGuided } from '../apolloGuidance';
 import { armDamageByWeapon } from '../armDamage';
 import { firesArmorPiercing } from '../armorPiercing';
+import { chainWhipPartnerId } from '../chainWhipHold';
 import { deriveTargetIsAirborne } from '../combatAirborne';
 import { isRepresentedTargetImmobile } from '../combatImmobility';
 import { impToHitModifiers } from '../damage/improvedMagneticPulse';
 import { paysForSpotting } from '../designatorMarkers';
 import { isStealthArmorActive } from '../electronicWarfare/fromUnits';
+import { empToHitModifiers } from '../empInterference';
 import { proneFireModifier } from '../proneFire';
 import { unitSensorHits } from '../sensorDamage';
 import { shieldToHitByWeapon } from '../shields';
@@ -107,6 +109,7 @@ export function buildWeaponAttackAttackerToHitState(
       calledShotOptions.firingFacts?.turretPivotedThisTurn,
     ),
     movementType: unit.movementThisTurn,
+    ...(chainWhipPartnerId(unit) !== undefined && { chainWhipGripped: true }),
     isAirborne: unit.combatState
       ? deriveTargetIsAirborne(unit, calledShotOptions.terrainFeatures)
       : unit.isAirborne,
@@ -118,6 +121,7 @@ export function buildWeaponAttackAttackerToHitState(
     damageModifiers: [
       ...rangedCrewHitModifiers(unit),
       ...impToHitModifiers(unit),
+      ...empToHitModifiers(unit),
     ],
     // CAMPAIGN-HOUSE-RULES.md:21 is a BattleMech ranged-only default.
     // MegaMek 48fcb2f64 ComputeAttackerToHitMods.java:423-451 treats crew roles separately.
@@ -200,6 +204,7 @@ export function buildWeaponAttackTargetToHitState(
     // isRepresentedTargetImmobile helper (instead of `unit.shutdown` alone)
     // so the engine commit path and the combat projection agree.
     immobile: isRepresentedTargetImmobile(unit),
+    ...(chainWhipPartnerId(unit) !== undefined && { chainWhipGripped: true }),
     partialCover,
     hullDown: unit.hullDown ?? false,
     ...(unit.isStuck && { stuck: true }),

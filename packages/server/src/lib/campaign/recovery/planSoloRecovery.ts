@@ -50,6 +50,7 @@ import { createDailyCostsProcessor } from '@/lib/campaign/processors/dailyCostsP
 import { createFinancialProcessor } from '@/lib/campaign/processors/financialProcessor';
 import { projectReadinessAuthority } from '@/lib/campaign/readiness/selectUnitReadiness';
 import {
+  fatigueNews,
   previewSoloDayChecks,
   runSoloDayChecks,
   soloDayStores,
@@ -209,6 +210,7 @@ function projectElapsedDays(
   source: ISoloAuthority,
   campaign: ICampaign,
   roster: SerializedCampaignRosterState,
+  vault: ReadonlyMap<string, IPilot>,
   work: ISoloRecoveryWork,
   endsOn: string,
 ) {
@@ -226,11 +228,11 @@ function projectElapsedDays(
           ? `${entry.pilotName} has ${restDaysNeeded(healed, { ...campaign, currentDate: new Date(endsOn) })} days of rest left.`
           : `${entry.pilotName} returns to duty.`,
       );
-    const rested = fatigueAfterDays(healed, campaign, work.days);
-    if (rested !== healed)
-      details.push(
-        `${entry.pilotName}'s fatigue drops from ${healed.fatigue} to ${rested.fatigue}.`,
-      );
+    const rested = fatigueAfterDays(healed, campaign, work.days, {
+      ...roster,
+      vaultPilot: (id) => vault.get(id) ?? null,
+    });
+    details.push(...fatigueNews(healed, rested));
     return rested;
   });
   const states = { ...(workshop ?? body).unitCombatStates };
@@ -340,6 +342,7 @@ function projectOrder(
     source,
     campaign,
     roster,
+    vault,
     work,
     endsOn,
   );

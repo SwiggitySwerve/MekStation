@@ -17,6 +17,7 @@
 
 /** What a bin's rounds are made to do, where that changes how they resolve. */
 export type AmmoMunition =
+  | 'anti-armor'
   | 'armor-piercing'
   | 'artemis-capable'
   | 'artemis-v-capable'

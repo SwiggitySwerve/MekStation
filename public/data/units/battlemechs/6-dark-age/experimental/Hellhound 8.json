@@ -187,5 +187,6 @@
   "componentTechBases": {
     "chassis": "CLAN",
     "engine": "INNER_SPHERE"
-  }
+  },
+  "clanName": "Conjurer"
 }

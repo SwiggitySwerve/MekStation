@@ -3,12 +3,13 @@ import { CapitalArc } from '@/types/unit/CapitalShipInterfaces';
 import { itemAt } from '@/utils/indexed';
 
 import type { BVWeaponLinkType } from '../equipmentBV/resolution';
-import type { CapitalShipBVType } from './aerospaceBVTypes';
-import type { IDropShipBVUnit } from './dropShipBV';
 import type {
-  ILargeAerospaceArcBV,
-  ILargeAerospaceWeaponGroup,
-} from './largeAerospaceFirePool';
+  CapitalShipBVType,
+  IDropShipMountBV,
+  ILargeAerospaceMountedWeapon,
+} from './aerospaceBVTypes';
+import type { IDropShipBVUnit } from './dropShipBV';
+import type { ILargeAerospaceWeaponGroup } from './largeAerospaceFirePool';
 
 import {
   addBVToAmmoCapGroup,
@@ -38,6 +39,8 @@ import {
   parseLargeAerospaceMount,
 } from './aerospaceMountFlags';
 import { getLargeAerospaceArcs } from './largeAerospaceFirePool';
+
+export type { IDropShipMountBV };
 
 const LOCATIONS: Readonly<Record<string, CapitalArc>> = {
   NOSE: CapitalArc.NOSE,
@@ -96,16 +99,6 @@ const ENERGY_SUBTYPES = new Set([
   'Heavy Laser',
 ]);
 
-export interface IDropShipMountBV {
-  /** Partial diagnostic facts when unresolved is nonempty; never a unit BV. */
-  readonly arcs: readonly ILargeAerospaceArcBV[];
-  readonly unresolved: readonly {
-    readonly mountIndex: number;
-    readonly equipmentId: string;
-    readonly reason: string;
-  }[];
-}
-
 /**
  * DropShip/LargeAero raw mount boundary, MegaMek 48fcb2f64.
  * (B) starts a bay with this weapon; it is not an extra weapon or a bay total.
@@ -134,7 +127,9 @@ export function resolveLargeAerospaceMountBV(
     equipmentId: string;
     reason: string;
   }[] = [];
+  const mounted = new Map<number, ILargeAerospaceMountedWeapon>();
   const weapons: {
+    mountIndex: number;
     id: string;
     arc: (typeof arcs)[number];
     location: CapitalArc;
@@ -180,6 +175,11 @@ export function resolveLargeAerospaceMountBV(
           !Number.isSafeInteger(Number(quantity)))
       )
         fail('Invalid defensive ammunition quantity');
+      if (quantity === undefined)
+        mounted.set(mountIndex, {
+          heat: getEquipmentEntry(id)?.heat ?? 0,
+          capacitor: false,
+        });
       // assembleAmmo still lists a screen launcher as an ammo-using weapon
       // (SCREEN_LAUNCHER:0). No ammo bin keys on it, so this is trace-only.
       const screenEntry =
@@ -279,6 +279,7 @@ export function resolveLargeAerospaceMountBV(
     }
     const value = resolveEquipmentBV(id);
     weapons.push({
+      mountIndex,
       id: entry.id,
       arc,
       location: physicalLocation,
@@ -346,7 +347,13 @@ export function resolveLargeAerospaceMountBV(
     }
   }
   unresolved.sort((a, b) => a.mountIndex - b.mountIndex);
-  return { arcs, unresolved };
+  for (const weapon of weapons)
+    mounted.set(weapon.mountIndex, {
+      heat: weapon.heat + (weapon.capacitorBV ? 5 : 0),
+      link: weapon.artemisType,
+      capacitor: Boolean(weapon.capacitorBV),
+    });
+  return { arcs, unresolved, weapons: mounted };
 }
 
 /** Compatibility entry retains the DropShip-only arc and exclusion contract. */

@@ -182,6 +182,30 @@ describe('BattleMech index', () => {
     expect(units[0]?.role).toBe('');
   });
 
+  it('lists the hatchets, claws and tools that the critical slots hold', () => {
+    const unit = (file: string): { equipment: readonly { id: string }[] } =>
+      JSON.parse(readFileSync(path.join(UNITS, file), 'utf8'));
+    const ids = (file: string) => unit(file).equipment.map(({ id }) => id);
+    expect(ids('3-succession-wars/standard/Hatchetman HCT-3F.json')).toContain(
+      'hatchet',
+    );
+    expect(
+      ids('1-age-of-war/advanced/DemolitionMech WI-DM.json'),
+    ).toStrictEqual(expect.arrayContaining(['wrecking-ball', 'rock-cutter']));
+  });
+
+  it('keeps the fixed heat sinks and the Clan name of an OmniMech', () => {
+    const file = path.join(
+      UNITS,
+      '3-succession-wars/advanced/Daishi Prime.json',
+    );
+    expect(JSON.parse(readFileSync(file, 'utf8'))).toMatchObject({
+      isOmni: true,
+      baseChassisHeatSinks: 12,
+      clanName: 'Dire Wolf',
+    });
+  });
+
   it('is fresh for the committed units', () => {
     const text = readFileSync(path.join(UNITS, 'index.json'), 'utf8');
     const { generatedAt }: { generatedAt: string } = JSON.parse(text);

@@ -36,7 +36,7 @@ import { getInstalledVehicleTurretType } from '@/utils/construction/vehicle/turr
 import { computeVehicleBVFromState } from '@/utils/construction/vehicle/vehicleBVAdapter';
 import { getEditorVehicleJumpMP } from '@/utils/construction/vehicle/vehicleBVMovement';
 import { getVehicleEquipmentLocationAbbr } from '@/utils/equipment/equipmentLocations';
-import { mountedSourceQuirks } from '@/utils/serialization/designQuirks';
+import { carriedDesignQuirks } from '@/utils/serialization/carriedWeaponQuirks';
 
 import {
   buildRecordSheetUnitIdentity,
@@ -176,7 +176,7 @@ export function buildVehicleUnitObject(
   );
   return {
     ...buildRecordSheetUnitIdentity(input),
-    ...mountedSourceQuirks(input, input.equipment),
+    ...carriedDesignQuirks(input),
     battleValue: computeVehicleBVFromState({
       ...input,
       armorAllocation: { ...input.armorAllocation },

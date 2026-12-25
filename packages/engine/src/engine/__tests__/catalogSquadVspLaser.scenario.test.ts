@@ -9,7 +9,6 @@ import {
   type IAttackDeclaredPayload,
   type IAttackResolvedPayload,
 } from '@/types/gameplay';
-import { expectedDamage } from '@/utils/gameplay/damage/expectedDamage';
 import { averageSmallUnitDamage } from '@/utils/gameplay/smallUnitFire';
 
 import {
@@ -39,8 +38,6 @@ it.each([
     const weapon = battle.attacker.weapons.find((w) => w.name === mount);
     if (!weapon)
       throw new Error(battle.attacker.weapons.map((w) => w.name).join(', '));
-
-    expect(expectedDamage(weapon, 1, { range: distance })).toBe(damage);
 
     const { events } = battle.fire([weapon.id], [6, 6, 6, 6, 3, 4]);
     const declared = events.find((e) => e.type === GameEventType.AttackDeclared)

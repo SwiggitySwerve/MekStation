@@ -73,8 +73,11 @@ it('treats real battle wounds and trains the same pilot before the next paid mis
         return { designId, access, first, final };
       },
       fits: ({ final }) => {
-        const [alpha] = campaignOutcome(final).roster;
+        const { roster, combat } = campaignOutcome(final);
+        const [alpha] = roster;
         return (
+          // A kill would earn a second point of experience.
+          combat.report.units.every(({ kills }) => kills === 0) &&
           alpha.pilotState.wounds === 2 &&
           !alpha.destroyed &&
           alpha.destroyedLocations.length === 0 &&

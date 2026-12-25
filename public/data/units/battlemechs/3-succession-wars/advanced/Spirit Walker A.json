@@ -201,5 +201,7 @@
   },
   "mulId": 9236,
   "role": "Brawler",
-  "source": "TP:Foster"
+  "source": "TP:Foster",
+  "isOmni": true,
+  "baseChassisHeatSinks": 12
 }

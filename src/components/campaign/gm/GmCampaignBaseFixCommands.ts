@@ -1,4 +1,5 @@
 import type { ICampaign } from '@/types/campaign/Campaign';
+import type { ISalvagePool } from '@/types/campaign/Salvage';
 import type {
   IGmCampaignInterventionCommandPayload,
   IInterventionLedgerCommand,
@@ -16,7 +17,23 @@ export type GmRecordFixType = 'repair' | 'salvage' | 'unit-reload';
 
 export interface IGmFixTarget {
   readonly id: string;
+  /** The record's name, as the campaign log then says it. */
   readonly label: string;
+  /** What the list of choices adds to the name. */
+  readonly note?: string;
+}
+
+/** A battle by its contract and by what lies on its field. */
+function battleLabel(campaign: ICampaign, pool: ISalvagePool): string {
+  const contract = pool.contractId && campaign.missions.get(pool.contractId);
+  const finds = Array.from(
+    new Set(pool.candidates.map(({ designation }) => designation)),
+  );
+  const shown = finds.slice(0, 2).join(', ');
+  const more = finds.length > 2 ? ` and ${finds.length - 2} more` : '';
+  return [contract ? contract.name : 'Battle', shown + more]
+    .filter(Boolean)
+    .join(' - ');
 }
 
 /** The records each fix can act on: open repairs, unhandled salvage, units. */
@@ -45,12 +62,13 @@ export function gmFixTargets(
       .filter(([, allocation]) => !allocation.processed)
       .map(([matchId, { pool }]) => ({
         id: matchId,
-        label: `Battle ${matchId} (${pool.candidates.length} ${pool.candidates.length === 1 ? 'item' : 'items'})`,
+        label: battleLabel(campaign, pool),
       })),
     'unit-reload': Object.values(campaign.unitCombatStates ?? {}).map(
       (state) => ({
         id: state.unitId,
-        label: `${unitName(state.unitId)} (${state.combatReady ? 'Ready' : 'Not Ready'})`,
+        label: unitName(state.unitId),
+        note: state.combatReady ? 'Ready' : 'Not Ready',
       }),
     ),
   };
@@ -65,11 +83,13 @@ export function buildRepairCompletionCommand({
   actorId,
   campaign,
   ticketId,
+  label,
   reason,
 }: {
   readonly actorId: string;
   readonly campaign: ICampaign;
   readonly ticketId: string;
+  readonly label: string;
   readonly reason: string;
 }): IInterventionLedgerCommand<IGmCampaignInterventionCommandPayload> {
   return {
@@ -90,7 +110,7 @@ export function buildRepairCompletionCommand({
         },
       },
       privateMetadata: { reason },
-      publicSummary: `Repair ticket ${ticketId} corrected by the GM.`,
+      publicSummary: `Repair of ${label} completed by the GM.`,
     },
   };
 }
@@ -99,11 +119,13 @@ export function buildSalvageProcessedCommand({
   actorId,
   campaign,
   matchId,
+  label,
   reason,
 }: {
   readonly actorId: string;
   readonly campaign: ICampaign;
   readonly matchId: string;
+  readonly label: string;
   readonly reason: string;
 }): IInterventionLedgerCommand<IGmCampaignInterventionCommandPayload> {
   return {
@@ -123,7 +145,7 @@ export function buildSalvageProcessedCommand({
         },
       },
       privateMetadata: { reason },
-      publicSummary: `Salvage allocation ${matchId} corrected by the GM.`,
+      publicSummary: `Salvage allocation ${label} corrected by the GM.`,
     },
   };
 }
@@ -132,12 +154,14 @@ export function buildUnitReloadReconciliationCommand({
   actorId,
   campaign,
   unitId,
+  label,
   reason,
   now,
 }: {
   readonly actorId: string;
   readonly campaign: ICampaign;
   readonly unitId: string;
+  readonly label: string;
   readonly reason: string;
   readonly now: () => string;
 }): IInterventionLedgerCommand<IGmCampaignInterventionCommandPayload> {
@@ -160,7 +184,7 @@ export function buildUnitReloadReconciliationCommand({
         },
       },
       privateMetadata: { reason },
-      publicSummary: `Unit ${unitId} reload reconciliation recorded by the GM.`,
+      publicSummary: `${label} set ready by the GM.`,
     },
   };
 }

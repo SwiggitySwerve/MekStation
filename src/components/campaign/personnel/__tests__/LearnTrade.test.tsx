@@ -1,0 +1,117 @@
+/**
+ * Learning a trade over the real campaign, roster and pilot stores, with the
+ * real pilot routes and SQLite behind them (campaignDayWorld).
+ */
+import { act, fireEvent, render, screen } from '@testing-library/react';
+
+import type { IUnitMaxState } from '@/types/campaign/UnitCombatState';
+
+import { getPilotRepository } from '@/services/pilots';
+import {
+  drain,
+  serverPilot,
+} from '@/stores/__tests__/heldPilotRequests.test-helpers';
+import {
+  buildBattleWorld,
+  resetDayWorld,
+} from '@/stores/campaign/__tests__/campaignDayWorld.test-helpers';
+import {
+  chooseSecondJob,
+  learnTrade,
+} from '@/stores/campaign/campaignPersonnelActions';
+import { useCampaignRosterStore } from '@/stores/campaign/useCampaignRosterStore';
+import { usePilotStore } from '@/stores/usePilotStore';
+import { CampaignPersonnelRole as Role } from '@/types/campaign/enums/CampaignPersonnelRole';
+
+import { ServicePanel } from '../ServicePanel';
+
+beforeEach(resetDayWorld);
+afterEach(resetDayWorld);
+
+const rosterEntry = (pilotId: string) =>
+  useCampaignRosterStore
+    .getState()
+    .pilots.find((entry) => entry.pilotId === pilotId)!;
+
+async function openWorld(xp: number) {
+  const world = await buildBattleWorld('single');
+  getPilotRepository().addXp(world.pilotId, xp);
+  await act(async () => {
+    const loading = usePilotStore.getState().loadPilots();
+    await drain(world.held);
+    await loading;
+  });
+  return world;
+}
+
+it('spends the record’s experience and makes the trade the second job', async () => {
+  const world = await openWorld(500);
+  const before = serverPilot(world.pilotId)!.career!.xp;
+  render(<ServicePanel pilotId={world.pilotId} />);
+  const list = screen.getByLabelText<HTMLSelectElement>('New Trade');
+  const option = Array.from(list.options).find(
+    ({ value }) => value === Role.VEHICLE_DRIVER,
+  )!;
+  const price = Number(/\((\d+) XP\)/.exec(option.text)![1]);
+  fireEvent.change(list, { target: { value: Role.VEHICLE_DRIVER } });
+  fireEvent.click(screen.getByRole('button', { name: 'Learn Trade' }));
+  await act(() => drain(world.held));
+
+  expect(rosterEntry(world.pilotId)).toMatchObject({
+    secondaryRole: Role.VEHICLE_DRIVER,
+    trades: [Role.VEHICLE_DRIVER],
+  });
+  expect(serverPilot(world.pilotId)!.career!.xp).toBe(before - price);
+  expect(screen.getByLabelText<HTMLSelectElement>('Second Job').value).toBe(
+    Role.VEHICLE_DRIVER,
+  );
+});
+
+it('changes nothing without the experience for it', async () => {
+  const world = await openWorld(0);
+  let answer: Awaited<ReturnType<typeof learnTrade>> | undefined;
+  await act(async () => {
+    const asked = learnTrade(world.pilotId, Role.VEHICLE_DRIVER);
+    await drain(world.held);
+    answer = await asked;
+  });
+  expect(answer).toMatchObject({ applied: false });
+  expect(rosterEntry(world.pilotId).trades).toBeUndefined();
+});
+
+it('keeps the second job somebody crews a unit by', async () => {
+  const world = await openWorld(0);
+  const roster = useCampaignRosterStore.getState();
+  const unit = { unitId: 'tank', unitName: 'Manticore' };
+  roster.addUnit({
+    ...unit,
+    unitRef: 'manticore-heavy-tank',
+    chassisVariant: 'Manticore',
+    readiness: 'Ready',
+  });
+  roster.assignPilot(unit.unitId, world.pilotId);
+  roster.applyPilotPatches(
+    new Map([
+      [
+        world.pilotId,
+        { trades: [Role.VEHICLE_DRIVER], secondaryRole: Role.VEHICLE_DRIVER },
+      ],
+    ]),
+  );
+  const { campaign } = world.store.getState();
+  world.store.getState().updateCampaign({
+    unitMaxStates: {
+      ...campaign!.unitMaxStates,
+      [unit.unitId]: {
+        unitId: unit.unitId,
+        crewRole: Role.VEHICLE_DRIVER,
+      } as IUnitMaxState,
+    },
+  });
+  expect(chooseSecondJob(world.pilotId, undefined)).toMatchObject({
+    applied: false,
+    reason: expect.stringContaining('Take them out of it first.'),
+  });
+  useCampaignRosterStore.getState().unassignPilot(world.pilotId);
+  expect(chooseSecondJob(world.pilotId, undefined).applied).toBe(true);
+});

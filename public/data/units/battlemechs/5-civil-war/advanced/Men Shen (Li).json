@@ -186,5 +186,7 @@
   },
   "mulId": 6981,
   "role": "Striker",
-  "source": "BD:YZ"
+  "source": "BD:YZ",
+  "isOmni": true,
+  "baseChassisHeatSinks": 10
 }

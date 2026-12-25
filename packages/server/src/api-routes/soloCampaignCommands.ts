@@ -6,7 +6,10 @@ import type { ICampaignBattle } from '@/lib/campaign/battle/campaignBattle';
 import type { SoloCommand, SoloReply } from '@/lib/campaign/battle/soloCommand';
 
 import { executeSoloCampaignCommand } from '@/lib/campaign/authority/campaignCommandPipeline';
-import { assignSoloPilot } from '@/lib/campaign/authority/soloAssignment';
+import {
+  assignSoloPilot,
+  unassignSoloPilot,
+} from '@/lib/campaign/authority/soloAssignment';
 import { hireSoloRecruit } from '@/lib/campaign/authority/soloHiring';
 import { setSoloOptions } from '@/lib/campaign/authority/soloOptions';
 import { recoverSoloCampaign } from '@/lib/campaign/authority/soloRecovery';
@@ -52,6 +55,9 @@ export async function executeSoloRequest(
       break;
     case 'AssignPilot':
       assignSoloPilot(access, command);
+      break;
+    case 'UnassignPilot':
+      unassignSoloPilot(access, command);
       break;
     case 'Hire':
       hireSoloRecruit(access, command);

@@ -12,6 +12,7 @@ import type { ICampaignWithCommand } from '@/types/campaign/CampaignCommandExten
 import type { ICampaignRosterEntry } from '@/types/campaign/CampaignRosterEntry';
 import type {
   SerializedCampaignBody,
+  SerializedCampaignRosterEntry,
   SerializedCampaignRosterState,
 } from '@/types/campaign/SerializedCampaign';
 import type { ISoloRecoveryQuote } from '@/types/campaign/SoloRecovery';
@@ -27,6 +28,7 @@ import {
   serializeRosterEntry,
 } from '@/lib/campaign/persistence/rosterEntry';
 import { isRosterPilotRecovering } from '@/lib/campaign/personnel/statusRules';
+import { settleCrews } from '@/lib/campaign/personnel/vehicleCrew';
 import {
   homecoming,
   processCaptiveDay,
@@ -45,6 +47,14 @@ import { CampaignPilotStatus } from '@/types/campaign/CampaignPilotStatus';
 import { formatCBills } from '@/types/campaign/Money';
 import { deriveRosterReadiness } from '@/types/campaign/RosterUnitProjection';
 import { isUnitCombatReady } from '@/types/campaign/UnitCombatState';
+
+/** The saved roster once those who left a vehicle's crew are out of it. */
+function withSettledCrews(
+  roster: SerializedCampaignRosterState,
+): SerializedCampaignRosterState {
+  const { units, pilots } = settleCrews(roster);
+  return { ...roster, units: [...units], pilots: [...pilots] };
+}
 
 /**
  * Day processor stores held in memory. Roster patches change the entries the
@@ -276,6 +286,12 @@ export function runSoloDayChecks({
     repairQueue: after.repairQueue,
   };
   const notes: string[] = [];
+  // Who eats from the field kitchens, and each character's own skills.
+  const company = {
+    units: roster.units,
+    pilots: roster.pilots,
+    vaultPilot: (id: string) => vault.get(id) ?? null,
+  };
   const unitName = new Map(
     [
       ...roster.units,
@@ -335,7 +351,7 @@ export function runSoloDayChecks({
             doctors.length || entry.pilotId === clinicPatient
               ? saved
               : restPilot(saved, today, 1);
-          const next = fatigueAfterDays(rested, today, 1);
+          const next = fatigueAfterDays(rested, today, 1, company);
           return [
             entry.pilotId,
             next === saved ? entry : deserializeRosterEntry(next),
@@ -427,7 +443,8 @@ export function runSoloDayChecks({
         // Without the offer a day may bring: the desk cannot answer one.
         capturedPeople: current.capturedPeople,
       }),
-      rosterProjection: {
+      // A vehicle's departed crew leave their seats.
+      rosterProjection: withSettledCrews({
         ...projection,
         units: projection.units.map((unit) => {
           const state = unitCombatStates[unit.unitId];
@@ -442,7 +459,22 @@ export function runSoloDayChecks({
               };
         }),
         pilots,
-      },
+      }),
     },
   };
+}
+
+/** What the elapsed days did to a person's fatigue, for the order's quote. */
+export function fatigueNews(
+  before: SerializedCampaignRosterEntry,
+  after: SerializedCampaignRosterEntry,
+): string[] {
+  const news: string[] = [];
+  if (after.fatigue !== before.fatigue)
+    news.push(
+      `${before.pilotName}'s fatigue drops from ${before.fatigue} to ${after.fatigue}.`,
+    );
+  if (before.recoveringFromFatigue && !after.recoveringFromFatigue)
+    news.push(`${before.pilotName} is no longer fatigued.`);
+  return news;
 }

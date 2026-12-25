@@ -78,6 +78,24 @@
     {
       "id": "er-small-laser",
       "location": "RIGHT_TORSO"
+    },
+    {
+      "id": "talons",
+      "location": "LEFT_LEG",
+      "slots": [4, 5],
+      "isOmniPodMounted": true
+    },
+    {
+      "id": "spot-welder",
+      "location": "LEFT_ARM",
+      "slots": [3],
+      "isOmniPodMounted": true
+    },
+    {
+      "id": "spot-welder",
+      "location": "RIGHT_ARM",
+      "slots": [3],
+      "isOmniPodMounted": true
     }
   ],
   "criticalSlots": {
@@ -194,5 +212,7 @@
   },
   "mulId": 5817,
   "role": "Skirmisher",
-  "source": "WoR,WoRS"
+  "source": "WoR,WoRS",
+  "isOmni": true,
+  "baseChassisHeatSinks": 11
 }

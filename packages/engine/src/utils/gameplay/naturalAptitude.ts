@@ -32,6 +32,7 @@ const PLAIN_DICE_ATTACKS: ReadonlySet<string> = new Set([
   'push',
   'thrash',
   'brush-off',
+  'find-club',
 ]);
 
 /** Physical attacks rolled on the piloting skill (TWGameManager.java:29572). */

@@ -15,6 +15,7 @@ import type { MechConfiguration } from '@/types/construction/MechConfigurationSy
 import type { MovementEnhancementType } from '@/types/construction/MovementEnhancement';
 import type { TechBase } from '@/types/enums/TechBase';
 import type { IMountedEquipmentInstance } from '@/types/equipment/MountedEquipment';
+import type { ISerializedStructure } from '@/types/unit/UnitSerialization';
 import type { JumpJetType } from '@/utils/construction/movementCalculations';
 
 import { getArmorDefinition } from '@/types/construction/ArmorType';
@@ -255,11 +256,16 @@ export function applyArmorTypeChange(
   configuration: MechConfiguration,
   currentArmorTonnage: number,
   newArmorType: ArmorTypeEnum,
+  frankenStructure?: ISerializedStructure,
 ): { equipment: readonly IMountedEquipmentInstance[]; armorTonnage: number } {
   const nonArmorEquipment = filterOutArmorSlots(equipment);
   const armorEquipment = createArmorEquipmentList(newArmorType);
 
-  const maxTotalArmor = getMaxTotalArmor(tonnage, configuration);
+  const maxTotalArmor = getMaxTotalArmor(
+    tonnage,
+    configuration,
+    frankenStructure,
+  );
   const newPointsPerTon = getArmorDefinition(newArmorType)?.pointsPerTon ?? 16;
   const maxUsefulTonnage = ceilToHalfTon(maxTotalArmor / newPointsPerTon);
   const cappedTonnage = Math.min(currentArmorTonnage, maxUsefulTonnage);

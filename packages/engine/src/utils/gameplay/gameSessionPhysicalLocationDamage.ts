@@ -6,10 +6,13 @@ import {
   GamePhase,
   type IGameSession,
   type IHexCoordinate,
+  type IHexGrid,
+  type IPhysicalAttackDeclaredPayload,
 } from '@/types/gameplay';
 
 import type { D6Roller } from './diceTypes';
 
+import { shelterSessionBlows } from './buildingShelter';
 import {
   phaseDamageField,
   resolveDamage as resolveDamagePipeline,
@@ -24,6 +27,7 @@ import {
 } from './gameSessionAttackResolutionHelpers';
 import { appendEvent } from './gameSessionCore';
 import { appendPhysicalCriticalChecks } from './gameSessionPhysicalCriticals';
+import { splitPhysicalDamageIntoClusters } from './physicalAttacks';
 
 type SessionUnitState = IGameSession['currentState']['units'][string];
 
@@ -180,4 +184,38 @@ export function appendPhysicalLocationDamage<Log extends ICombatLog>(
     criticalHitModifier: options.criticalHitModifier,
     phase,
   });
+}
+
+/**
+ * The blows of a physical attack as they reach the target, 5-point groups for a
+ * charge or death from above, on a session that has recorded what a building
+ * around the target took.
+ */
+export function shelteredPhysicalBlows(
+  session: IGameSession,
+  grid: IHexGrid | undefined,
+  attack: {
+    readonly targetId: string;
+    readonly attackType: IPhysicalAttackDeclaredPayload['attackType'];
+  },
+  damage: number,
+): { session: IGameSession; clusters: readonly number[] } {
+  const clusters =
+    attack.attackType === 'charge' || attack.attackType === 'dfa'
+      ? splitPhysicalDamageIntoClusters(damage)
+      : [damage];
+  const sheltered = shelterSessionBlows(
+    session,
+    grid,
+    GamePhase.PhysicalAttack,
+    {
+      targetId: attack.targetId,
+      physicalAttack: attack.attackType,
+      damages: clusters,
+    },
+  );
+  return {
+    session: sheltered.session,
+    clusters: sheltered.damages.filter((left) => left > 0),
+  };
 }
