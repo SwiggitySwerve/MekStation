@@ -1,4 +1,4 @@
-import { useCallback, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 
 import type { IUnitToken } from '@/types/gameplay';
 
@@ -135,6 +135,19 @@ export function useGameplayLayoutControls({
         bumpLowZoom: true,
       });
   }, []);
+  // The edge where a reinforcement arrives is often out of view or covered.
+  const picking = arrival?.picking;
+  const arrivalHexes = useRef(picking?.hexes);
+  arrivalHexes.current = picking?.hexes;
+  useEffect(() => {
+    const hexes = [...(arrivalHexes.current ?? [])].sort((a, b) => a.q - b.q);
+    const middle = hexes[Math.floor(hexes.length / 2)];
+    if (middle && canCenter)
+      board.current.mapInteraction?.centerOn(middle, {
+        animate: true,
+        bumpLowZoom: false,
+      });
+  }, [picking?.unitId, canCenter]);
   const handleTokenDoubleClick = useCallback(
     (unitId: string) => {
       if (!tokens.some((candidate) => candidate.unitId === unitId)) return;

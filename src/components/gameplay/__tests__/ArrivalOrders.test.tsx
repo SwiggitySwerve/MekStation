@@ -1,4 +1,4 @@
-import { fireEvent, render, screen } from '@testing-library/react';
+import { fireEvent, render, renderHook, screen } from '@testing-library/react';
 import React, { useState } from 'react';
 
 import {
@@ -16,6 +16,8 @@ import {
   ArrivalPickPrompt,
   useArrivalPick,
 } from '../ArrivalOrders';
+import { useGameplayLayoutControls } from '../GameplayLayout.controls';
+import { noopInteraction } from '../GameplayLayout.sections';
 import { ArrivalHexLayer } from '../HexMapDisplay/ArrivalHexLayer';
 
 const GRID = createHexGrid({ radius: 6 });
@@ -157,4 +159,36 @@ it('waits while orders are closed, and shows a watcher nothing', () => {
   expect(screen.getByRole('button', { name: /^Choose Hex/ })).toBeDisabled();
   rerender(<Battle side={null} />);
   expect(screen.queryByTestId('arrival-orders')).toBeNull();
+});
+
+it('brings the hexes to choose from into view, once for each unit', () => {
+  const centerOn = jest.fn();
+  const mapInteraction = { ...noopInteraction, centerOn };
+  const picking = (...columns: number[]) => ({
+    unitId: 'p2',
+    name: 'Locust',
+    hexes: columns.map((q) => ({ q, r: 5 })),
+  });
+  const { rerender } = renderHook((pick?: ReturnType<typeof picking>) =>
+    useGameplayLayoutControls({
+      tokens: [],
+      selectedUnitId: null,
+      mapInteraction,
+      onUnitSelect: jest.fn(),
+      arrival: {
+        orders: [],
+        open: true,
+        pick: jest.fn(),
+        clear: jest.fn(),
+        ...(pick && { picking: pick }),
+      },
+    }),
+  );
+  expect(centerOn).not.toHaveBeenCalled();
+  rerender(picking(1, -4, -2));
+  expect(centerOn).toHaveBeenCalledTimes(1);
+  expect(centerOn).toHaveBeenCalledWith({ q: -2, r: 5 }, expect.anything());
+  // Another player's move must not pull the map back.
+  rerender(picking(1, -4));
+  expect(centerOn).toHaveBeenCalledTimes(1);
 });
