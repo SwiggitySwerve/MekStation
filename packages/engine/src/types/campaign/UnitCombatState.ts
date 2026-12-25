@@ -132,7 +132,7 @@ export interface IUnitNewPrice {
    */
   readonly enginePart?: string;
   /**
-   * What stores call a 'Mech's own gyro, cockpit and frames. Absent in older
+   * What stores call a 'Mech's own gyro, cockpit, frames and armor. Absent in older
    * saves, for which each load reads them again (`knownSpares.ts`).
    */
   readonly spares?: IUnitSpares;
@@ -151,6 +151,8 @@ export interface IUnitSpares {
   readonly cockpit?: string;
   /** Without the location, which goes in front. */
   readonly frame?: string;
+  /** Its armor points. Read again on each load where a save lacks it. */
+  readonly armor?: string;
 }
 
 /** What a unit's design says about the cost of keeping it. */
