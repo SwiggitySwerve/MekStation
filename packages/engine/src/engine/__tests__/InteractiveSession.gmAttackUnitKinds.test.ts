@@ -200,6 +200,35 @@ describe('an aircraft', () => {
   });
 });
 
+describe('an attack on two arcs of an aircraft', () => {
+  it('takes and gives back the structure they share', () => {
+    const battle = shots(
+      FIGHTER,
+      [MISS],
+      [
+        ['nose', 2, 9],
+        ['leftWing', 3, 9],
+      ],
+    );
+    const [{ attackSequence }] = attacks(battle);
+    const before = points(battle);
+    const groups = [
+      { location: 'nose', damage: 4 },
+      { location: 'leftWing', damage: 6 },
+    ];
+    rule(battle, { attackSequence, hit: true, groups });
+    expect(points(battle)).toMatchObject({
+      armor: { nose: 0, leftWing: 0 },
+      structure: { si: 4 },
+    });
+    expect(refusal(battle, { attackSequence, hit: true, groups })).toMatch(
+      /how it stands/,
+    );
+    rule(battle, { attackSequence, hit: false });
+    expect(points(battle)).toEqual(before);
+  });
+});
+
 describe('a platoon', () => {
   it('loses as many troopers as the ruling says', () => {
     const battle = shots(PLATOON, [HIT]);
@@ -248,6 +277,24 @@ describe('a squad', () => {
       armor: { trooper_4: 10 },
       structure: { trooper_4: 1 },
       destroyedLocations: [],
+    });
+  });
+
+  it('keeps one trooper alive', () => {
+    const battle = shots(SQUAD, [[...HIT, 2, 1]]);
+    const [{ attackSequence }] = attacks(battle);
+    const groups = [1, 2, 3, 4, 5].map((trooper) => ({
+      location: `trooper_${trooper}`,
+      damage: 11,
+    }));
+    expect(refusal(battle, { attackSequence, hit: true, groups })).toMatch(
+      /^One trooper must live/,
+    );
+    rule(battle, { attackSequence, hit: true, groups: groups.slice(1) });
+    expect(target(battle).structure).toMatchObject({
+      trooper_1: 1,
+      trooper_2: 0,
+      trooper_5: 0,
     });
   });
 

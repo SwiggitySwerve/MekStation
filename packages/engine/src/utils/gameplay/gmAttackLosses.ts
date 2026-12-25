@@ -214,21 +214,16 @@ function ruledLosses(
     attack,
   );
   if ('refusal' in without) return without;
-  const landed = {
-    armor: { ...without.armor },
-    structure: { ...without.structure },
-  };
-  const hits = hitsOf(payload);
-  for (const hit of hits) {
-    const refused = landHit(landed, hit);
+  const { armor, structure } = without;
+  const losses: Losses = new Map();
+  for (const hit of hitsOf(payload)) {
+    // Locations can share their structure, so each hit is measured alone.
+    const held = { armor: { ...armor }, structure: { ...structure } };
+    const refused = landHit(without, hit);
     if (refused) return refused;
+    losses.set(hit.location, lostBetween(held, without, hit.location));
   }
-  return new Map(
-    hits.map(({ location }) => [
-      location,
-      lostBetween(without, landed, location),
-    ]),
-  );
+  return losses;
 }
 
 /**

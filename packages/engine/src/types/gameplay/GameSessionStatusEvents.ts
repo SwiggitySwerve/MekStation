@@ -640,8 +640,14 @@ export type IGmCorrectionAppliedPayload =
       /** The kind of a physical attack, which has no weapon. */
       readonly attackType?: string;
       readonly hit: boolean;
+      /** The first location hit, and all the points lost. */
       readonly location?: string;
       readonly damage?: number;
+      /** Each location's share, when there is more than one. */
+      readonly groups?: readonly {
+        readonly location: string;
+        readonly damage: number;
+      }[];
       /**
        * What the attack counted for until this ruling. Absent in battles
        * recorded before it was kept.

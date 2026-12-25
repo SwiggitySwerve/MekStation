@@ -41,6 +41,7 @@ export interface IRefused {
   readonly refusal: string;
 }
 
+/** The hits of an attack, one for each location. */
 export const hitsOf = ({
   hit,
   location,
@@ -69,3 +70,16 @@ export function landHit(
   structure[inside] = frame - Math.max(0, damage - plate);
   return undefined;
 }
+
+/** A hit as an event or a ruling holds it: one location, or a share for each. */
+export const resultOfHits = (hits: readonly IGmHit[]): IGmAttackResult => ({
+  hit: true,
+  ...(hits[0] && {
+    location: hits[0].location,
+    // Support weapons take hundredths of a point.
+    damage: Number(
+      hits.reduce((sum, { damage }) => sum + damage, 0).toFixed(2),
+    ),
+  }),
+  ...(hits.length > 1 && { groups: hits }),
+});

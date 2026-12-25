@@ -772,6 +772,10 @@ describe('facts of the whole battle', () => {
       hit: true,
       location: 'head',
       damage: 5,
+      groups: [
+        { location: 'head', damage: 3 },
+        { location: 'left_leg', damage: 2 },
+      ],
       was: { hit: true, location: 'left_arm', damage: 7 },
       changes: [{ location: 'head', armor: 4, structure: 3 }],
     };

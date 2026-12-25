@@ -3,6 +3,7 @@ import type {
   IGameEvent,
   IGameSession,
   IPhysicalAttackResolvedPayload,
+  IUnitGameState,
 } from '@/types/gameplay';
 
 import { GameEventType } from '@/types/gameplay';
@@ -17,7 +18,12 @@ import {
 import {
   type IAttackMade,
   type IGmAttackResult,
+  hitsOf,
+  type IGmHit,
+  type IRefused,
+  type IWorkedValues,
   landHit,
+  resultOfHits,
 } from './gmAttackResult';
 import {
   type Correction,
@@ -25,6 +31,7 @@ import {
   heldDamageValues,
   structureLocationOf,
 } from './gmDamageRules';
+import { livingTroopers } from './infantry/smallUnitLocations';
 import { getUnitOperability } from './unitOperability';
 
 /** One attack of this turn as it stands: as rolled, or as last corrected. */
@@ -35,12 +42,8 @@ export interface IGmAttack extends IAttackMade, IGmAttackResult {
 }
 
 /** What the game master rules the attack did instead. */
-export interface IGmAttackRuling {
+export interface IGmAttackRuling extends IGmAttackResult {
   readonly attackSequence: number;
-  readonly hit: boolean;
-  /** Where it hit and the points it takes there. Read only for a hit. */
-  readonly location?: string;
-  readonly damage?: number;
 }
 
 const STANDS = 'Change what the attack did. This is how it stands.';
@@ -51,23 +54,14 @@ function resultOf(
   { losses }: Pick<IOwnLosses, 'losses'> = { losses: new Map() },
 ): IGmAttackResult {
   if (!hit) return { hit };
-  const groups = [...losses]
-    .map(([location, { armor, structure }]) => ({
-      location,
-      // Support weapons take hundredths of a point.
-      damage: Number((armor + structure).toFixed(2)),
-    }))
-    .filter(({ damage }) => damage > 0);
-  const [first] = groups;
-  if (!first) return { hit };
-  return {
-    hit,
-    location: first.location,
-    damage: Number(
-      groups.reduce((sum, { damage }) => sum + damage, 0).toFixed(2),
-    ),
-    ...(groups.length > 1 && { groups }),
-  };
+  return resultOfHits(
+    [...losses]
+      .map(([location, { armor, structure }]) => ({
+        location,
+        damage: Number((armor + structure).toFixed(2)),
+      }))
+      .filter(({ damage }) => damage > 0),
+  );
 }
 
 type Made = IAttackMade & Pick<IGmAttack, 'weaponId' | 'attackType'>;
@@ -107,8 +101,10 @@ export function correctableAttacks(
         ...attack,
         ...resultOf(attack, rolled.get(attack.attackSequence)),
       };
-    const { hit, location, damage } = ruled;
-    return { ...attack, hit, ...(hit && { location, damage }) };
+    return {
+      ...attack,
+      ...(ruled.hit ? resultOfHits(hitsOf(ruled)) : { hit: false }),
+    };
   });
 }
 
@@ -121,6 +117,43 @@ export function attackStays(
   return 'refusal' in worked ? worked.refusal : undefined;
 }
 
+/** The refusal, with its location where the ruling names several. */
+function about(location: string, refusal: string, several: boolean): string {
+  if (!several) return refusal;
+  const words = location
+    .replace(/_/g, ' ')
+    .replace(/([a-z])([A-Z])/g, '$1 $2')
+    .toLowerCase();
+  return `${words.charAt(0).toUpperCase()}${words.slice(1)}: ${refusal}`;
+}
+
+/** Takes every hit of the ruling off the values. */
+function landAll(
+  unit: IUnitGameState,
+  values: IWorkedValues,
+  hits: readonly Partial<IGmHit>[],
+): readonly IGmHit[] | IRefused {
+  const landed = new Map<string, IGmHit>();
+  for (const { location, damage } of hits) {
+    if (!location || values.armor[location] === undefined)
+      return { refusal: 'Choose the location that was hit.' };
+    const refuse = (refusal: string): IRefused => ({
+      refusal: about(location, refusal, hits.length > 1),
+    });
+    if (landed.has(location)) return refuse('Name each location once.');
+    if (damage === undefined || !Number.isSafeInteger(damage) || damage < 1)
+      return refuse(
+        unit.combatState?.kind === 'platoon'
+          ? 'Troopers lost must be a whole number, 1 or more.'
+          : 'Points lost must be a whole number, 1 or more.',
+      );
+    const refused = landHit(values, { location, damage });
+    if (refused) return refuse(refused.refusal);
+    landed.set(location, { location, damage });
+  }
+  return [...landed.values()];
+}
+
 /**
  * The correction that makes this ruling true: takes back what the attack did
  * to the target's armor and structure, and puts the ruled damage in its place.
@@ -129,7 +162,7 @@ export function attackStays(
  */
 export function gmAttackCorrection(
   session: IGameSession,
-  { attackSequence, hit, location, damage }: IGmAttackRuling,
+  { attackSequence, hit, location, damage, groups }: IGmAttackRuling,
 ):
   | { readonly correction: Correction<'attack'> }
   | { readonly refusal: string } {
@@ -146,21 +179,13 @@ export function gmAttackCorrection(
   if ('refusal' in worked) return worked;
   const { armor, structure, touched } = worked;
 
-  if (hit) {
-    if (!location || armor[location] === undefined)
-      return { refusal: 'Choose the location that was hit.' };
-    if (damage === undefined || !Number.isSafeInteger(damage) || damage < 1)
-      return {
-        refusal:
-          unit.combatState?.kind === 'platoon'
-            ? 'Troopers lost must be a whole number, 1 or more.'
-            : 'Points lost must be a whole number, 1 or more.',
-      };
-    const refused = landHit(worked, { location, damage });
-    if (refused) return refused;
-  }
+  const hits = hit ? (groups ?? [{ location, damage }]) : [];
+  const landed = landAll(unit, worked, hits);
+  if ('refusal' in landed) return landed;
 
-  const changes = [...new Set([...touched, ...(hit ? [location!] : [])])]
+  const changes = [
+    ...new Set([...touched, ...landed.map((made) => made.location)]),
+  ]
     .map((at) => ({
       location: at,
       armor: armor[at] ?? 0,
@@ -179,8 +204,14 @@ export function gmAttackCorrection(
       { family: 'damage', unitId: unit.id, ...change },
       true,
     );
-    if (refusal) return { refusal };
+    if (refusal)
+      return { refusal: about(change.location, refusal, changes.length > 1) };
   }
+  // Each of these may go, but not all of them.
+  if (unit.combatState?.kind === 'squad' && livingTroopers(structure) === 0)
+    return {
+      refusal: 'One trooper must live: a correction does not destroy the unit.',
+    };
   return {
     correction: {
       family: 'attack',
@@ -189,8 +220,7 @@ export function gmAttackCorrection(
       attackSequence,
       ...(attack.weaponId !== undefined && { weaponId: attack.weaponId }),
       ...(attack.attackType !== undefined && { attackType: attack.attackType }),
-      hit,
-      ...(hit && { location, damage }),
+      ...(hit ? resultOfHits(landed) : { hit }),
       was: {
         hit: attack.hit,
         ...(attack.location !== undefined && { location: attack.location }),

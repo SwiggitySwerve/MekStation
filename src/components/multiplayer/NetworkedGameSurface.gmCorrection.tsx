@@ -220,41 +220,44 @@ function CorrectionForm({
               then sees everything that was hidden.
             </Notice>
           )}
-          <p
-            role="status"
-            className="text-text-theme-secondary min-h-4 text-xs"
-            data-testid="gm-correction-status"
-          >
-            {paused
-              ? 'The battle is paused.'
-              : refusal && sent && isRecorded(session, sent)
-                ? hidden && !toldToAll
-                  ? 'Corrected. Each side is told only what it may know.'
-                  : 'Corrected. Every player sees the new value.'
-                : refusal === UNCHANGED && !entered
-                  ? 'Change a value to correct it.'
-                  : refusal && sent && refusal !== UNCHANGED
-                    ? `Not corrected. ${refusal}`
-                    : canRewind && refusal?.endsWith(NOT_UNDONE)
-                      ? `${refusal} Use Rewind Battle to go back to before the hit.`
-                      : refusal}
-          </p>
-          <Button
-            type="button"
-            variant="primary"
-            className="self-start"
-            disabled={paused || payloads.length === 0}
-            onClick={() => {
-              setSent({
-                payloads,
-                after: session.events.at(-1)?.sequence ?? -1,
-              });
-              onCorrect(payloads);
-            }}
-            data-testid="gm-correction-apply"
-          >
-            Correct
-          </Button>
+          {/* In reach however long the form is. */}
+          <div className="bg-surface-base sticky bottom-0 flex flex-col gap-2 py-2">
+            <p
+              role="status"
+              className="text-text-theme-secondary min-h-4 text-xs"
+              data-testid="gm-correction-status"
+            >
+              {paused
+                ? 'The battle is paused.'
+                : refusal && sent && isRecorded(session, sent)
+                  ? hidden && !toldToAll
+                    ? 'Corrected. Each side is told only what it may know.'
+                    : 'Corrected. Every player sees the new value.'
+                  : refusal === UNCHANGED && !entered
+                    ? 'Change a value to correct it.'
+                    : refusal && sent && refusal !== UNCHANGED
+                      ? `Not corrected. ${refusal}`
+                      : canRewind && refusal?.endsWith(NOT_UNDONE)
+                        ? `${refusal} Use Rewind Battle to go back to before the hit.`
+                        : refusal}
+            </p>
+            <Button
+              type="button"
+              variant="primary"
+              className="self-start"
+              disabled={paused || payloads.length === 0}
+              onClick={() => {
+                setSent({
+                  payloads,
+                  after: session.events.at(-1)?.sequence ?? -1,
+                });
+                onCorrect(payloads);
+              }}
+              data-testid="gm-correction-apply"
+            >
+              Correct
+            </Button>
+          </div>
         </>
       )}
     </div>

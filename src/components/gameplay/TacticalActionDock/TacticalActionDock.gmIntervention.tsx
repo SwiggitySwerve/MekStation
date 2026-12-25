@@ -169,7 +169,8 @@ export function GmInterventionConfirmationPanel({
         )}
       </div>
 
-      <div className="mt-3 flex flex-wrap items-center gap-2">
+      {/* In reach however long the form is. */}
+      <div className="bg-surface-raised sticky bottom-0 mt-1 flex flex-wrap items-center gap-2 py-2">
         <Button
           variant="primary"
           type="button"

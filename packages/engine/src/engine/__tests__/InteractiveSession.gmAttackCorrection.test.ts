@@ -269,6 +269,69 @@ describe('GM correction of an attack', () => {
     expect(heldDamageValues(target(session))!.armor).toEqual(before.armor);
   });
 
+  it('corrects one location of a cluster and leaves the others', () => {
+    const battle = catalogBattle(ATLAS, 7);
+    const { session } = battle;
+    battle.fire([LRM], [6, 6, 5, 5, 5, 5, 4, 3, 4, 4, 5, 4, 3, 3]);
+    const [{ attackSequence, groups = [], damage, location }] =
+      attacks(session);
+    expect(groups.length).toBeGreaterThan(1);
+    expect(groups.reduce((sum, group) => sum + group.damage, 0)).toBe(damage);
+    // Unchanged, it changes nothing.
+    const hit = { attackSequence, hit: true, location } as const;
+    expect(refusal(session, { ...hit, groups })).toMatch(/how it stands/);
+
+    const [first, ...others] = groups;
+    const hurt = heldDamageValues(target(session))!.armor;
+    const moved = [{ location: 'head', damage: 2 }, ...others];
+    rule(session, { ...hit, groups: moved });
+    expect(heldDamageValues(target(session))!.armor).toEqual({
+      ...hurt,
+      head: hurt.head - 2,
+      [first.location]: hurt[first.location] + first.damage,
+    });
+    // It stands as ruled, and can be ruled again.
+    expect(attacks(session)[0]).toMatchObject({
+      location: 'head',
+      damage: damage! - first.damage + 2,
+      groups: moved,
+    });
+    expect(refusal(session, { ...hit, groups: moved })).toMatch(
+      /how it stands/,
+    );
+    rule(session, { ...hit, groups });
+    expect(heldDamageValues(target(session))!.armor).toEqual(hurt);
+    expectKept(session);
+  });
+
+  it('names the location that cannot take its share', () => {
+    const battle = catalogBattle(ATLAS, 3);
+    const { session } = battle;
+    battle.fire([LASER], LEFT_ARM);
+    const [{ attackSequence }] = attacks(session);
+    const share = (location: string, damage: number) => ({ location, damage });
+    for (const [other, reason] of [
+      [share('left_arm', 99), /^Left arm: .*can lose \d+ at most/],
+      [share('left_arm', 1.5), /^Left arm: Points lost must be a whole/],
+      [share('head', 1), /^Head: Name each location once/],
+      [share('turret', 1), /^Choose the location/],
+      [
+        share(
+          'center_torso',
+          at(session, 'center_torso').reduce((sum, points) => sum + points),
+        ),
+        /^Center torso: Structure .*only an arm or a leg/,
+      ],
+    ] as const)
+      expect(
+        refusal(session, {
+          attackSequence,
+          hit: true,
+          groups: [share('head', 1), other],
+        }),
+      ).toMatch(reason);
+  });
+
   it('takes the first of two hits back from the inside out', () => {
     const battle = catalogBattle(ATLAS, 3);
     const { session } = battle;

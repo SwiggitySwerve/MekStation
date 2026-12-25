@@ -4,8 +4,12 @@ import type { IGameSession, IUnitGameState } from '@/types/gameplay';
 import type { GmCombatInterventionCorrection } from '@/types/interventions';
 
 import { unitLocationDisplayLabel } from '@/components/campaign/campaignStatusLabels';
-import { Disclosure } from '@/components/ui';
-import { attackStays } from '@/utils/gameplay/gmAttackCorrection';
+import { Button, Disclosure, IconButton } from '@/components/ui';
+import {
+  attackStays,
+  type IGmAttack,
+} from '@/utils/gameplay/gmAttackCorrection';
+import { hitsOf, resultOfHits } from '@/utils/gameplay/gmAttackResult';
 import {
   heldDamageValues,
   structureLocationOf,
@@ -46,6 +50,113 @@ function changeText(
   return `${unitLocationDisplayLabel(location)}: ${parts.join(', ')}`;
 }
 
+interface IRow {
+  readonly location: string;
+  readonly damage: string;
+}
+
+/** The attack's own hits; one empty row for an attack that took nothing. */
+function rowsOf(attack: IGmAttack, locations: readonly string[]): IRow[] {
+  const rows = hitsOf(attack).map(({ location, damage }) => ({
+    location,
+    damage: String(damage),
+  }));
+  return rows.length > 0
+    ? rows
+    : [{ location: locations[0] ?? '', damage: '' }];
+}
+
+/** Each location the attack hit and what the unit lost there. */
+function HitRows({
+  kind,
+  locations,
+  rows,
+  onEdit,
+}: {
+  readonly kind: Kind;
+  readonly locations: readonly string[];
+  readonly rows: readonly IRow[];
+  readonly onEdit: (rows: readonly IRow[]) => void;
+}): React.ReactElement {
+  const place = kind === 'squad' ? 'Trooper' : 'Location';
+  const set = (at: number, change: Partial<IRow>): void =>
+    onEdit(
+      rows.map((row, index) => (index === at ? { ...row, ...change } : row)),
+    );
+  const free = locations.filter((location) =>
+    rows.every((row) => row.location !== location),
+  );
+  const [next] = free;
+  const several = rows.length > 1;
+  const name = (label: string, index: number): string =>
+    index > 0 ? `${label} ${index + 1}` : label;
+  if (kind === 'platoon')
+    return (
+      <NumberField
+        name="damage"
+        label="Troopers Lost"
+        min={1}
+        value={rows[0]?.damage ?? ''}
+        onEdit={(damage) => set(0, { damage })}
+      />
+    );
+  return (
+    <>
+      <ul className="flex w-full flex-col gap-1" data-testid="gm-attack-hits">
+        {rows.map((row, index) => (
+          <li key={index} className="flex items-end gap-2">
+            <div className="min-w-0 flex-1">
+              <ChoiceField
+                name="location"
+                label={name(place, index)}
+                hideLabel={index > 0}
+                wide
+                value={row.location}
+                options={locations
+                  .filter(
+                    (location) =>
+                      location === row.location || free.includes(location),
+                  )
+                  .map((location) => ({
+                    value: location,
+                    label: unitLocationDisplayLabel(location),
+                  }))}
+                onEdit={(location) => set(index, { location })}
+              />
+            </div>
+            <NumberField
+              name="damage"
+              label={name('Points Lost', index)}
+              hideLabel={index > 0}
+              min={1}
+              value={row.damage}
+              onEdit={(damage) => set(index, { damage })}
+            />
+            {several && (
+              <IconButton
+                icon="close"
+                label={`Remove ${unitLocationDisplayLabel(row.location)}`}
+                onClick={() =>
+                  onEdit(rows.filter((_row, other) => other !== index))
+                }
+              />
+            )}
+          </li>
+        ))}
+      </ul>
+      {next !== undefined && (
+        <Button
+          type="button"
+          variant="ghost"
+          onClick={() => onEdit([...rows, { location: next, damage: '' }])}
+        >
+          {kind === 'squad' ? 'Add a Trooper' : 'Add a Location'}
+        </Button>
+      )}
+    </>
+  );
+}
+
 const RESULTS = [
   { value: 'hit', label: 'Hit' },
   { value: 'miss', label: 'Miss' },
@@ -67,8 +178,7 @@ export function AttackEntry({
   const [chosen, setChosen] = useState(choices[0]?.value);
   const [edited, setEdited] = useState<{
     readonly hit: boolean;
-    readonly location: string;
-    readonly damage: string;
+    readonly rows: readonly IRow[];
   }>();
   const choice = choices.find(({ value }) => value === chosen) ?? choices[0];
   const stays = useMemo(
@@ -84,17 +194,19 @@ export function AttackEntry({
   const locations = Object.keys(held.armor);
   const fields = edited ?? {
     hit: attack.hit,
-    location:
-      attack.location && locations.includes(attack.location)
-        ? attack.location
-        : (locations[0] ?? ''),
-    damage: String(attack.damage ?? ''),
+    rows: rowsOf(attack, locations),
   };
-  const rule = ({ hit, location, damage }: typeof fields) =>
+  const rule = ({ hit, rows }: typeof fields) =>
     ruledAttack(session, attack, {
       attackSequence: attack.attackSequence,
-      hit,
-      ...(hit && { location, damage: whole(damage) }),
+      ...(hit
+        ? resultOfHits(
+            rows.map(({ location, damage }) => ({
+              location,
+              damage: whole(damage),
+            })),
+          )
+        : { hit }),
     });
   const edit = (change: Partial<typeof fields>): void => {
     const next = { ...fields, ...change };
@@ -130,27 +242,12 @@ export function AttackEntry({
         />
       )}
       {!stays && fields.hit && (
-        <>
-          {kind !== 'platoon' && (
-            <ChoiceField
-              name="location"
-              label={kind === 'squad' ? 'Trooper' : 'Location'}
-              value={fields.location}
-              options={locations.map((location) => ({
-                value: location,
-                label: unitLocationDisplayLabel(location),
-              }))}
-              onEdit={(location) => edit({ location })}
-            />
-          )}
-          <NumberField
-            name="damage"
-            label={kind === 'platoon' ? 'Troopers Lost' : 'Points Lost'}
-            min={1}
-            value={fields.damage}
-            onEdit={(damage) => edit({ damage })}
-          />
-        </>
+        <HitRows
+          kind={kind}
+          locations={locations}
+          rows={fields.rows}
+          onEdit={(rows) => edit({ rows })}
+        />
       )}
       {changes.length > 0 && (
         <ul
@@ -161,12 +258,6 @@ export function AttackEntry({
             <li key={change.location}>{changeText(kind, held, change)}</li>
           ))}
         </ul>
-      )}
-      {!stays && attack.groups && (
-        <p className="w-full">
-          This attack hit several locations. A corrected hit puts all of it in
-          one.
-        </p>
       )}
       <Disclosure
         title="What Stays?"

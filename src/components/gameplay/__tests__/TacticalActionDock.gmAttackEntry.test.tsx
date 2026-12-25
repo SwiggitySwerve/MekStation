@@ -1,6 +1,6 @@
 /** The form that corrects an attack, for each kind of unit. */
 import '@testing-library/jest-dom';
-import { render, screen } from '@testing-library/react';
+import { render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 
 import type { IGameEvent } from '@/types/gameplay';
@@ -67,10 +67,42 @@ it('asks for the trooper of a squad, and says who dies', async () => {
   expect(changes).toHaveTextContent('Trooper 4: armor 10 → 0, alive → dead');
 });
 
+it('corrects a hit on several locations, each with its own loss', async () => {
+  const user = userEvent.setup();
+  form(ATLAS);
+  await user.click(screen.getByRole('button', { name: 'Add a Location' }));
+  // A location is offered once.
+  const [first, second] = screen
+    .getAllByLabelText(/^Location/)
+    .map((list) => within(list).getAllByRole('option').length);
+  expect(first).toBe(second);
+  await user.selectOptions(screen.getByLabelText('Location 2'), 'Left Leg');
+  await user.type(screen.getByLabelText('Points Lost 2'), '3');
+  expect(screen.getByTestId('gm-attack-changes')).toHaveTextContent(
+    /^Left Leg: armor 41 → 38$/,
+  );
+  expect(onChange).toHaveBeenLastCalledWith(
+    expect.objectContaining({
+      hit: true,
+      damage: 8,
+      groups: [
+        { location: 'right_arm', damage: 5 },
+        { location: 'left_leg', damage: 3 },
+      ],
+    }),
+  );
+  // The hit moves to the leg.
+  await user.click(screen.getByRole('button', { name: 'Remove Right Arm' }));
+  expect(screen.getByLabelText('Location')).toHaveDisplayValue('Left Leg');
+  expect(screen.queryByLabelText('Location 2')).not.toBeInTheDocument();
+  expect(screen.queryByRole('button', { name: /^Remove/ })).toBeNull();
+});
+
 it('asks a platoon only for its troopers', async () => {
   const user = userEvent.setup();
   form('infantry/foot-platoon-rifle');
   expect(screen.queryByLabelText('Location')).not.toBeInTheDocument();
+  expect(screen.queryByRole('button', { name: /^Add/ })).toBeNull();
   expect(screen.getByLabelText('Troopers Lost')).toBeInTheDocument();
   await user.selectOptions(screen.getByLabelText('Result'), 'Miss');
   expect(screen.getByTestId('gm-attack-changes')).toHaveTextContent(

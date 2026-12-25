@@ -26,6 +26,7 @@ export function uncorrectedAttack({
   hit,
   location,
   damage,
+  groups,
 }: IGmAttack): GmCombatInterventionCorrection {
   return {
     family: 'attack-resolution',
@@ -35,6 +36,7 @@ export function uncorrectedAttack({
     hit,
     location,
     damage,
+    groups,
     changes: [],
   };
 }
