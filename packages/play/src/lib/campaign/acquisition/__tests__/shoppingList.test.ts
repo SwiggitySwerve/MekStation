@@ -20,6 +20,7 @@ import {
   getInTransitRequests,
   normalizeShoppingList,
   canAttemptAcquisition,
+  nextSearchDate,
   ACQUISITION_RETRY_WAIT_DAYS,
 } from '../shoppingList';
 
@@ -62,6 +63,22 @@ describe('Shopping List Queue Management', () => {
         ),
       ).toBe(false);
     });
+
+    it.each([undefined, 0, 1, 30])(
+      'tells the first day the search is allowed again, waiting %s days',
+      (wait) => {
+        const request = createTestRequest({
+          attempts: 1,
+          lastAttemptDate: '3025-02-20T00:00:00.000Z',
+        });
+        const next = nextSearchDate(request, wait);
+        if (!next) throw new Error('No next search.');
+        const dayBefore = new Date(next.getTime() - 86_400_000);
+        expect(canAttemptAcquisition(request, next, wait)).toBe(true);
+        expect(canAttemptAcquisition(request, dayBefore, wait)).toBe(false);
+        expect(nextSearchDate(createTestRequest(), wait)).toBeUndefined();
+      },
+    );
 
     it('normalizes legacy duplicates deterministically and idempotently without losing rows', () => {
       const date = new Date('3025-01-15T00:00:00.000Z');

@@ -104,6 +104,12 @@ async function seedAcquisitionCampaign(
   });
 }
 
+/** Deliveries pile up, so the page keeps both lists closed. */
+async function openDeliveries(page: Page): Promise<void> {
+  await page.getByText(/^Delivered Orders \(/).click();
+  await page.getByText(/^Delivery History \(/).click();
+}
+
 test.describe(
   'campaign acquisition browser proof',
   { tag: ['@subsystem:economy'] },
@@ -226,6 +232,7 @@ test.describe(
             { timeout: 30_000 },
           );
           await page.getByTestId('acquisitions-advance-day').click();
+          await openDeliveries(page);
           await expect(
             page.getByTestId(`acquisition-status-${seeded.dueRequestId}`),
           ).toContainText('delivered');
@@ -242,6 +249,7 @@ test.describe(
           await advanceSaved;
           await page.reload({ waitUntil: 'networkidle' });
           await waitForCampaignStoresReady(page);
+          await openDeliveries(page);
           await expect(
             page.getByTestId(`acquisition-status-${seeded.dueRequestId}`),
           ).toContainText('delivered');

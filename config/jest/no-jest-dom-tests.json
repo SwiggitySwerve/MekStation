@@ -2004,6 +2004,7 @@
   "packages/play/src/lib/campaign/__tests__/presetService.test.ts",
   "packages/play/src/lib/campaign/acquisition/__tests__/acquisitionRoll.test.ts",
   "packages/play/src/lib/campaign/acquisition/__tests__/catalogAmmunition.test.ts",
+  "packages/play/src/lib/campaign/acquisition/__tests__/deliveryEstimate.test.ts",
   "packages/play/src/lib/campaign/acquisition/__tests__/deliveryTime.test.ts",
   "packages/play/src/lib/campaign/acquisition/__tests__/heldDeliveries.test.ts",
   "packages/play/src/lib/campaign/acquisition/__tests__/orderableParts.test.ts",

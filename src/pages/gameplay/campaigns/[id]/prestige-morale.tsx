@@ -14,7 +14,7 @@ import { PrestigeMoralePanel } from '@/components/campaign/command/PrestigeMoral
 import {
   CampaignPageFrameFromShell,
   getLoadedCampaign,
-  renderCampaignCommandFeedback,
+  CampaignCommandBody,
   renderPendingCampaignPage,
   useCampaignLoadStatus,
   useCampaignPageShell,
@@ -41,15 +41,14 @@ export default function PrestigeMoralePage(): React.ReactElement {
     subtitle: 'How your company feels and how your units are regarded.',
     currentPage: 'prestige-morale',
   } as const;
-  const feedback = renderCampaignCommandFeedback({
-    campaignId: campaign.id,
-    loadStatus,
-    message: 'The campaign data failed to load.',
-  });
 
   return (
     <CampaignPageFrameFromShell shell={shell} frame={frame}>
-      {feedback ?? (
+      <CampaignCommandBody
+        campaignId={campaign.id}
+        loadStatus={loadStatus}
+        message="The campaign data failed to load."
+      >
         <PrestigeMoralePanel
           moraleState={campaign.moraleState ?? MORALE_DEFAULT}
           moraleTransitions={campaign.moraleTransitions ?? []}
@@ -59,7 +58,7 @@ export default function PrestigeMoralePage(): React.ReactElement {
           )}
           campaignHref={`/gameplay/campaigns/${campaign.id}`}
         />
-      )}
+      </CampaignCommandBody>
     </CampaignPageFrameFromShell>
   );
 }

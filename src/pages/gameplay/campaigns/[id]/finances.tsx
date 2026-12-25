@@ -23,7 +23,7 @@ import { useVaultPilots } from '@/lib/campaign/hooks/useVaultPilots';
 import {
   CampaignPageFrameFromShell,
   getLoadedCampaign,
-  renderCampaignCommandFeedback,
+  CampaignCommandBody,
   renderPendingCampaignPage,
   useCampaignLoadStatus,
   useCampaignPageShell,
@@ -72,16 +72,14 @@ export default function FinancesPage(): React.ReactElement {
     }
   };
 
-  const feedback = renderCampaignCommandFeedback({
-    actionError,
-    campaignId: campaign.id,
-    loadStatus,
-    onClearActionError: () => setActionError(null),
-  });
-
   return (
     <CampaignPageFrameFromShell shell={shell} frame={frame}>
-      {feedback ?? (
+      <CampaignCommandBody
+        actionError={actionError}
+        campaignId={campaign.id}
+        loadStatus={loadStatus}
+        onClearActionError={() => setActionError(null)}
+      >
         <FinancesPanel
           balance={balance}
           transactions={transactions}
@@ -95,7 +93,7 @@ export default function FinancesPage(): React.ReactElement {
           }
           onTakeLoan={handleTakeLoan}
         />
-      )}
+      </CampaignCommandBody>
     </CampaignPageFrameFromShell>
   );
 }

@@ -15,7 +15,6 @@ import { HostOnly } from '@/components/campaign/coop/HostOnly';
 import {
   Badge,
   Button,
-  Disclosure,
   EmptyState,
   Input,
   Notice,
@@ -25,7 +24,12 @@ import { AvailabilityRating } from '@/types/campaign/acquisition/acquisitionType
 import { formatCBills } from '@/types/campaign/Money';
 
 import { NameSearch } from '../NameSearch';
-import { AcquisitionRequestRow, InventoryRow } from './AcquisitionRows';
+import {
+  AcquisitionRequestRow,
+  InventoryRow,
+  OrderPrice,
+  RowsFold,
+} from './AcquisitionRows';
 
 interface AcquisitionFormValues {
   readonly partName: string;
@@ -63,7 +67,10 @@ interface AcquisitionsPanelProps {
   readonly onAdvanceDay: () => void;
   /** A day advance is in flight: the advance button is disabled. */
   readonly isAdvancing?: boolean;
-  readonly actionError?: string | null;
+  /** How long a part takes to arrive, as a sentence. */
+  readonly arrivalOf?: (availability: AvailabilityRating) => string;
+  /** The day a part that was not found is searched for again. */
+  readonly nextSearchOf?: (request: IAcquisitionRequest) => Date | undefined;
 }
 
 const availabilityOptions = Object.values(AvailabilityRating).map((value) => ({
@@ -71,34 +78,13 @@ const availabilityOptions = Object.values(AvailabilityRating).map((value) => ({
   label: value,
 }));
 
-/** The price of an order, and whether the campaign can pay it. */
-function OrderPrice({
-  price,
-  funds,
-  testId,
-}: {
-  readonly price: number;
-  readonly funds: number;
-  readonly testId: string;
-}): React.ReactElement {
-  return (
-    <p
-      id={testId}
-      className={`text-sm ${price > funds ? 'text-red-400' : 'text-text-theme-secondary'}`}
-      data-testid={testId}
-    >
-      {price === 0 ? 'No charge' : formatCBills(price)}
-      {price > funds ? ' (not enough funds)' : ''}
-    </p>
-  );
-}
-
 export function AcquisitionsPanel({
-  actionError,
+  arrivalOf,
   availabilityOf,
   currentDate,
   funds,
   isAdvancing = false,
+  nextSearchOf,
   onAddRequest,
   onAdvanceDay,
   onRemoveRequest,
@@ -111,7 +97,7 @@ export function AcquisitionsPanel({
   odds,
   shoppingList,
 }: AcquisitionsPanelProps): React.ReactElement {
-  const [partId, setPartId] = useState('medium-laser');
+  const [partId, setPartId] = useState('');
   const [quantity, setQuantity] = useState('1');
   const [availability, setAvailability] = useState<AvailabilityRating>(
     AvailabilityRating.D,
@@ -142,6 +128,16 @@ export function AcquisitionsPanel({
   );
   const delivered = shoppingList.items.filter(
     (item) => item.status === 'delivered',
+  );
+  const orderRow = (request: IAcquisitionRequest): React.ReactElement => (
+    <AcquisitionRequestRow
+      key={request.id}
+      request={request}
+      refundOf={refundOf}
+      odds={typeof odds === 'function' ? odds(request) : undefined}
+      nextSearch={nextSearchOf?.(request)}
+      onRemove={onRemoveRequest}
+    />
   );
   const acquisitionInventory = partsInventory.filter(
     (item) => item.source === 'acquisition',
@@ -191,6 +187,7 @@ export function AcquisitionsPanel({
               items={items}
               selected={items.find((one) => one.id === partId)}
               onSelect={setPartId}
+              onClear={() => setPartId('')}
               placeholder="Type a part's name"
               noMatch="No part you can order has that name."
               testId="acquisition-part-name"
@@ -208,10 +205,10 @@ export function AcquisitionsPanel({
               label="Availability"
               options={availabilityOptions}
               value={rated ?? availability}
-              disabled={!!rated}
+              disabled={!part || !!rated}
               variant="compact"
               description={
-                rated
+                !part || rated
                   ? 'Set by the part, year and faction.'
                   : 'Not known for this part. You choose.'
               }
@@ -241,17 +238,22 @@ export function AcquisitionsPanel({
                 Choose a part to order.
               </p>
             ) : formPrice !== null ? (
-              <OrderPrice
-                price={formPrice}
-                funds={funds}
-                testId="acquisition-price"
-              />
+              <div className="text-right">
+                <OrderPrice
+                  price={formPrice}
+                  funds={funds}
+                  testId="acquisition-price"
+                />
+                <p
+                  className="text-text-theme-secondary text-xs"
+                  data-testid="acquisition-arrival"
+                >
+                  {arrivalOf?.(rated ?? availability)}
+                </p>
+              </div>
             ) : null}
           </div>
         </HostOnly>
-        <Notice className="mt-3" data-testid="acquisition-error">
-          {actionError}
-        </Notice>
       </CampaignPanel>
 
       {repairNeeds.length > 0 ? (
@@ -304,6 +306,8 @@ export function AcquisitionsPanel({
                     {availabilityOf(need.partId)
                       ? `Availability ${availabilityOf(need.partId)}`
                       : `Availability ${availability}, your choice`}
+                    {arrivalOf &&
+                      `. ${arrivalOf(availabilityOf(need.partId) ?? availability)}`}
                   </p>
                   <OrderPrice price={price} funds={funds} testId={priceId} />
                 </CampaignRow>
@@ -382,32 +386,34 @@ export function AcquisitionsPanel({
               data-testid="command-empty"
             />
           ) : (
-            <ul className="space-y-2">
-              {shoppingList.items.map((request) => (
-                <AcquisitionRequestRow
-                  key={request.id}
-                  request={request}
-                  refundOf={refundOf}
-                  odds={typeof odds === 'function' ? odds(request) : undefined}
-                  onRemove={onRemoveRequest}
+            <div className="space-y-2">
+              <ul className="space-y-2 empty:hidden">
+                {shoppingList.items
+                  .filter((item) => item.status !== 'delivered')
+                  .map(orderRow)}
+              </ul>
+              {delivered.length > 0 && (
+                <RowsFold
+                  title={`Delivered Orders (${delivered.length})`}
+                  testId="acquisition-delivered-list"
+                  rows={() => delivered.map(orderRow)}
                 />
-              ))}
-            </ul>
+              )}
+            </div>
           )}
         </div>
       </section>
 
       {acquisitionInventory.length > 0 ? (
-        <Disclosure
+        <RowsFold
           title={`Delivery History (${acquisitionInventory.length})`}
-          data-testid="acquisition-inventory-list"
-        >
-          <ul className="space-y-2">
-            {acquisitionInventory.map((item) => (
+          testId="acquisition-inventory-list"
+          rows={() =>
+            acquisitionInventory.map((item) => (
               <InventoryRow key={item.inventoryId} item={item} />
-            ))}
-          </ul>
-        </Disclosure>
+            ))
+          }
+        />
       ) : null}
     </div>
   );

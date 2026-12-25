@@ -116,6 +116,15 @@ export const searchPlaces = (
 ): readonly (ISupplyPlanet | undefined)[] =>
   campaign.options.planetAffectsParts ? supplyPlanets(campaign) : [undefined];
 
+/**
+ * Whether a planet is named and sends by its own distance: once the campaign
+ * searches by jumps. An older save keeps its delivery rule and report.
+ */
+export const sendsByDistance = (
+  options: ICampaign['options'],
+  place: ISupplyPlanet,
+): boolean => place.jumps > 0 || options.partSearchJumps !== undefined;
+
 /** Everything that changes the roll for `request` at this place. */
 export const searchModifiers = (
   campaign: ICampaign,
