@@ -13,6 +13,7 @@ import {
   updateMountedEquipment,
 } from '@/unit-editor/equipmentStoreActions';
 import { BV_AFFECTING_KEYS } from '@/unit-editor/protoMechBvKeys';
+import { withMainGunLabel } from '@/unit-editor/protoMechMainGunLabel';
 import {
   ProtoMechState,
   ProtoMechStore,
@@ -415,19 +416,23 @@ export function createProtoMechStore(
 
           removeEquipment: (instanceId: string) =>
             set((state) =>
-              removeMountedEquipment(state, instanceId, (e) => e.id),
+              withMainGunLabel(
+                removeMountedEquipment(state, instanceId, (e) => e.id),
+              ),
             ),
 
           updateEquipmentLocation: (instanceId: string, location) =>
             set((state) =>
-              updateMountedEquipment(
-                state,
-                instanceId,
-                (e) => e.id,
-                (e) => ({
-                  ...e,
-                  location,
-                }),
+              withMainGunLabel(
+                updateMountedEquipment(
+                  state,
+                  instanceId,
+                  (e) => e.id,
+                  (e) => ({
+                    ...e,
+                    location,
+                  }),
+                ),
               ),
             ),
 
@@ -444,7 +449,8 @@ export function createProtoMechStore(
               ),
             ),
 
-          clearAllEquipment: () => set(clearMountedEquipment()),
+          clearAllEquipment: () =>
+            set(withMainGunLabel(clearMountedEquipment())),
 
           // =================================================================
           // Metadata Actions

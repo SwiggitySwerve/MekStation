@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useState } from 'react';
 
 import { Select } from '@/components/ui/Input';
 import { Stepper } from '@/components/ui/Stepper';
@@ -202,6 +202,13 @@ function BaseChassisHeatSinkControl({
 }): React.ReactElement {
   const displayedCount =
     baseChassisHeatSinks === -1 ? integralHeatSinks : baseChassisHeatSinks;
+  // Text that is not a count yet (an emptied field, or 0) stays in the field
+  // and changes nothing; leaving the field restores the stored count.
+  const [unfinished, setUnfinished] = useState<string | null>(null);
+  const change = (next: number) => {
+    setUnfinished(null);
+    onChange(next);
+  };
 
   return (
     <div className="border-border-theme-subtle border-t pt-3">
@@ -215,7 +222,7 @@ function BaseChassisHeatSinkControl({
         <div className={`flex items-center gap-2 ${STRUCTURE_CONTROL_WIDTH}`}>
           <button
             type="button"
-            onClick={() => onChange(-1)}
+            onClick={() => change(-1)}
             disabled={readOnly}
             className={`border-border-theme min-h-11 rounded border px-3 py-1 text-sm font-medium ${
               baseChassisHeatSinks === -1
@@ -240,8 +247,16 @@ function BaseChassisHeatSinkControl({
               baseChassisHeatSinks !== -1 &&
               baseChassisHeatSinks >= heatSinkCount
             }
-            onChange={onChange}
-            onInput={(raw) => onChange(parseInt(raw, 10) || 10)}
+            onChange={change}
+            onInput={(raw) => {
+              const parsed = parseInt(raw, 10);
+              if (parsed >= 1) change(parsed);
+              else setUnfinished(raw);
+            }}
+            inputProps={{
+              value: unfinished ?? displayedCount,
+              onBlur: () => setUnfinished(null),
+            }}
           />
         </div>
         <span className={STRUCTURE_META_END}>

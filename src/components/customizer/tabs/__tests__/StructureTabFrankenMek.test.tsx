@@ -92,3 +92,23 @@ it('shows armor limits by donor tonnage', () => {
     rows.find((row) => row.location === MechLocation.RIGHT_ARM)?.maximum,
   ).toBe(16);
 });
+
+it('takes a retyped base chassis heat sink count without inventing one', () => {
+  const store = renderTab({
+    isOmni: true,
+    heatSinkCount: 20,
+    baseChassisHeatSinks: 12,
+  });
+  const field = screen.getByRole('spinbutton', {
+    name: 'Base chassis heat sinks',
+  });
+
+  fireEvent.change(field, { target: { value: '' } });
+  expect(field).toHaveValue(null);
+  fireEvent.change(field, { target: { value: '0' } });
+  expect(store.getState().baseChassisHeatSinks).toBe(12);
+
+  fireEvent.change(field, { target: { value: '5' } });
+  expect(store.getState().baseChassisHeatSinks).toBe(5);
+  expect(field).toHaveValue(5);
+});
