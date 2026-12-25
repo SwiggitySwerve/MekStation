@@ -11,6 +11,7 @@ import type { SoloSettlementReceipt } from '@/types/campaign/SoloSettlement';
 import { campaignActionSchema } from '@/lib/campaign/battle/campaignAction';
 import {
   soloAssignmentSchema,
+  soloReseatingSchema,
   soloUnassignmentSchema,
 } from '@/types/campaign/SoloAssignment';
 import {
@@ -49,6 +50,7 @@ export const soloCommandSchema = z.discriminatedUnion('kind', [
   setHouseRulesSchema,
   soloAssignmentSchema,
   soloUnassignmentSchema,
+  soloReseatingSchema,
   soloHiringSchema,
   soloHeldPeopleSchema,
   soloUnitPurchaseSchema,
