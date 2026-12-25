@@ -64,8 +64,11 @@ describe.each([
 ])('reconnecting to a match on the %s', (_name, sequencedTurns) => {
   let played: string[];
   let unsubscribe: () => void;
+  // One battle keeps its events while the connection comes and goes.
+  let sessions: Record<string, ReturnType<typeof match>>;
 
   beforeEach(() => {
+    sessions = {};
     jest.useFakeTimers();
     act(() => useAnimationQueue.getState().reset());
     played = [];
@@ -83,7 +86,7 @@ describe.each([
   });
 
   function surface(shots: readonly string[], connected = true, id = 'match') {
-    const session = match(id, sequencedTurns);
+    const session = (sessions[id] ??= match(id, sequencedTurns));
     const last = session.events.at(-1)!;
     const events = [
       ...session.events,
@@ -93,6 +96,9 @@ describe.each([
             ...last,
             id: shot,
             sequence: last.sequence + 1 + index,
+            timestamp: new Date(
+              Date.parse(last.timestamp) + (1 + index) * 1000,
+            ).toISOString(),
             type: GameEventType.AttackResolved,
             payload: {
               attackerId: 'attacker',
@@ -139,6 +145,24 @@ describe.each([
     expect(screen.getByTestId('hex-grid')).toBeInTheDocument();
     settle();
     expect(played).toEqual(['seen', 'missed-1', 'missed-2']);
+  });
+
+  it('plays only the missed hits when the match comes back under other ids', () => {
+    const { rerender } = render(surface(['old']));
+    rerender(surface(['old', 'seen']));
+    settle();
+    rerender(surface(['old', 'seen'], false));
+    // A match with hidden information that ended meanwhile: its full record.
+    sessions.match = {
+      ...sessions.match,
+      events: sessions.match.events.map((event) => ({
+        ...event,
+        id: `recorded-${event.id}`,
+      })),
+    };
+    rerender(surface(['recorded-old', 'recorded-seen', 'missed']));
+    settle();
+    expect(played).toEqual(['seen', 'missed']);
   });
 
   it('opens another match after a drop without its past', () => {

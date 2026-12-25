@@ -17,12 +17,16 @@ export const DrawnLogContext = createContext<IDrawnLog>({ ids: new Set() });
 /** What a map had drawn when it left the page, and of which battle. */
 interface IKeptLog extends IDrawnLog {
   mapId: string | undefined;
+  /** When the last event drawn was recorded. */
+  until: string;
 }
 
 /**
  * A screen that takes its map away for a while, as a match does when the
  * connection drops, provides a ref here. The next map of the same battle
- * carries on from it, so it plays what was missed in between.
+ * carries on from it, so it plays what was missed in between. A match with
+ * hidden information that ended meanwhile comes back as its full record, in
+ * which every event has another id. That one is compared by time.
  */
 export const KeptLogContext = createContext<RefObject<IKeptLog | null> | null>(
   null,
@@ -47,9 +51,13 @@ export function useDrawnLog(
   const log = useMemo<IDrawnLog>(
     () => {
       const before = kept?.current;
-      return before?.mapId === mapId && before?.ids.size
-        ? { ids: before.ids }
-        : { ids: idsOf(events.filter(({ id }) => id !== playheadId)) };
+      if (before?.mapId !== mapId || !before?.ids.size)
+        return { ids: idsOf(events.filter(({ id }) => id !== playheadId)) };
+      if (events.some(({ id }) => before.ids.has(id)))
+        return { ids: before.ids };
+      return {
+        ids: idsOf(events.filter(({ timestamp }) => timestamp <= before.until)),
+      };
     },
     // Later events must not reopen the log.
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -58,7 +66,8 @@ export function useDrawnLog(
   // Runs after the effects of every child, which still see the earlier log.
   useEffect(() => {
     log.ids = idsOf(events);
-    if (kept) kept.current = { mapId, ids: log.ids };
+    const until = events.at(-1)?.timestamp ?? '';
+    if (kept) kept.current = { mapId, ids: log.ids, until };
   }, [log, events, kept, mapId]);
   return log;
 }
