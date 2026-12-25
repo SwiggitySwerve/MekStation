@@ -70,22 +70,29 @@ function isResolutionWeaponRejection(
 function createMutableDeclarationLifecycle(
   declarationEvent: IGameEvent,
 ): MutableDeclaration {
-  const payload = declarationEvent.payload as IAttackDeclaredPayload;
+  // Hidden information can cut which weapons they were: no slots then.
+  const payload = declarationEvent.payload as Omit<
+    IAttackDeclaredPayload,
+    'weapons'
+  > &
+    Partial<Pick<IAttackDeclaredPayload, 'weapons'>>;
   const dataIds = new Set(
     (payload.weaponAttacks ?? []).map((entry) => entry.weaponId),
   );
   const counts = new Map<string, number>();
-  const slots: MutableSlot[] = payload.weapons.map((weaponId, slotIndex) => {
-    const occurrenceIndex = counts.get(weaponId) ?? 0;
-    counts.set(weaponId, occurrenceIndex + 1);
-    return {
-      slotIndex,
-      weaponId,
-      occurrenceIndex,
-      hasWeaponData: dataIds.has(weaponId),
-      status: 'pending',
-    };
-  });
+  const slots: MutableSlot[] = (payload.weapons ?? []).map(
+    (weaponId, slotIndex) => {
+      const occurrenceIndex = counts.get(weaponId) ?? 0;
+      counts.set(weaponId, occurrenceIndex + 1);
+      return {
+        slotIndex,
+        weaponId,
+        occurrenceIndex,
+        hasWeaponData: dataIds.has(weaponId),
+        status: 'pending',
+      };
+    },
+  );
   return {
     declarationEvent,
     attackerId: payload.attackerId,
