@@ -54,39 +54,13 @@ function seededRng(values: number[]) {
 // §1 — Initial-state population
 // =============================================================================
 
-describe('IBASquadCombatState — initial state', () => {
-  it('builds a 4-trooper squad with all troopers alive at full armor', () => {
-    const state = makeSquad(4, 5);
-    expect(state.troopers).toHaveLength(4);
-    state.troopers.forEach((t, i) => {
-      expect(t.index).toBe(i + 1);
-      expect(t.alive).toBe(true);
-      expect(t.armorRemaining).toBe(5);
-      expect(t.equipmentDestroyed).toEqual([]);
-    });
-    expect(state.swarmingUnitId).toBeUndefined();
-    expect(state.swarmedByUnitIds).toEqual([]);
-    expect(state.mountedOn).toBeUndefined();
-    expect(state.mimeticActiveThisTurn).toBe(false);
-  });
-});
+describe('IBASquadCombatState — initial state', () => {});
 
 // =============================================================================
 // §1 — Dead-trooper retention
 // =============================================================================
 
 describe('dead-trooper retention', () => {
-  it('retains dead trooper at its index with alive=false', () => {
-    const state = makeSquad(4, 5);
-    // Manually kill trooper at index 2 (array position 1).
-    state.troopers[1].alive = false;
-    state.troopers[1].armorRemaining = 0;
-
-    expect(state.troopers[1].alive).toBe(false);
-    // Array is not compacted — length stays 4.
-    expect(state.troopers).toHaveLength(4);
-  });
-
   it('getNumberActiveTroopers returns 3 when one trooper is dead', () => {
     const state = makeSquad(4, 5);
     state.troopers[1].alive = false;

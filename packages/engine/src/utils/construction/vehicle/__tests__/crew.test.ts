@@ -85,6 +85,7 @@ describe('vehicle crew construction (derived, Compute.getFullCrewSize)', () => {
   it('ignores a legacy configured crew: 50 t derives 4 whether 4 or 3 was stored', () => {
     expect(combatCrew(50, GroundMotionType.TRACKED, 4)).toBe(4);
     expect(combatCrew(50, GroundMotionType.TRACKED, 3)).toBe(4);
+    expect(combatCrew(4, GroundMotionType.VTOL, 2)).toBe(1);
   });
 
   it('is unknown while a non-ammunition mount is unresolved (M16)', () => {

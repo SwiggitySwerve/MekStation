@@ -305,6 +305,7 @@ describe('getHeatMovementPenalty', () => {
     expect(getHeatMovementPenalty(15)).toBe(3);
     expect(getHeatMovementPenalty(20)).toBe(4);
     expect(getHeatMovementPenalty(25)).toBe(5);
+    expect(getHeatMovementPenalty(30)).toBe(6);
   });
 });
 

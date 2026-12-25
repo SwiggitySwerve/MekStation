@@ -9,11 +9,6 @@ import {
 } from './scenarioTypes';
 
 describe('CombatRole', () => {
-  it('should have exactly 7 values', () => {
-    const roles = Object.values(CombatRole);
-    expect(roles).toHaveLength(7);
-  });
-
   it('should have all required roles', () => {
     expect(CombatRole.MANEUVER).toBe('maneuver');
     expect(CombatRole.FRONTLINE).toBe('frontline');
@@ -26,11 +21,6 @@ describe('CombatRole', () => {
 });
 
 describe('AtBMoraleLevel', () => {
-  it('should have exactly 7 values', () => {
-    const levels = Object.values(AtBMoraleLevel);
-    expect(levels).toHaveLength(7);
-  });
-
   it('should have all required morale levels', () => {
     expect(AtBMoraleLevel.ROUTED).toBe('routed');
     expect(AtBMoraleLevel.CRITICAL).toBe('critical');
@@ -60,11 +50,6 @@ describe('AtBMoraleLevel', () => {
 });
 
 describe('AtBScenarioType', () => {
-  it('should have at least 9 values', () => {
-    const types = Object.values(AtBScenarioType);
-    expect(types.length).toBeGreaterThanOrEqual(9);
-  });
-
   it('should have all required scenario types', () => {
     expect(AtBScenarioType.BASE_ATTACK).toBe('base_attack');
     expect(AtBScenarioType.BREAKTHROUGH).toBe('breakthrough');

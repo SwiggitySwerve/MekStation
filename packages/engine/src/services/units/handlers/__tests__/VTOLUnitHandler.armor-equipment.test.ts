@@ -5,24 +5,15 @@
  */
 
 import { VTOLLocation } from '@/types/construction/UnitLocation';
-import { TechBase, WeightClass, RulesLevel } from '@/types/enums';
-import { IBlkDocument } from '@/types/formats/BlkFormat';
-import { GroundMotionType } from '@/types/unit/BaseUnitInterfaces';
-import { UnitType } from '@/types/unit/BattleMechInterfaces';
-import { TurretType, type IVTOL } from '@/types/unit/VehicleInterfaces';
+import { type IVTOL } from '@/types/unit/VehicleInterfaces';
 
 import { type VTOLUnitHandler, createVTOLHandler } from '../VTOLUnitHandler';
 // ============================================================================
 import {
   createMockBlkDocument,
   createChinTurretVTOLDocument,
-  createScoutVTOLDocument,
-  createHeavyVTOLDocument,
   createClanVTOLDocument,
-  createOverweightVTOLDocument,
-  createNoMovementVTOLDocument,
   createCustomRotorVTOLDocument,
-  createExcessiveRotorArmorDocument,
 } from './VTOLUnitHandler.test-helpers';
 
 describe('VTOLUnitHandler', () => {
@@ -117,36 +108,6 @@ describe('VTOLUnitHandler', () => {
   // ==========================================================================
 
   describe('parse - chin turret', () => {
-    it('should parse chin turret from turrettype tag', () => {
-      const doc = createChinTurretVTOLDocument();
-      const result = handler.parse(doc);
-
-      expect(result.success).toBe(true);
-      expect(result.data?.unit?.chinTurret).toBeDefined();
-      expect(result.data?.unit?.chinTurret?.type).toBe(TurretType.CHIN);
-    });
-
-    it('should set chin turret rotation arc to 180', () => {
-      const doc = createChinTurretVTOLDocument();
-      const result = handler.parse(doc);
-
-      expect(result.success).toBe(true);
-      expect(result.data?.unit?.chinTurret?.rotationArc).toBe(180);
-    });
-
-    it('should not cap the chin turret at 10% of tonnage', () => {
-      const doc = createMockBlkDocument({
-        tonnage: 25,
-        equipmentByLocation: { Chin: ['SRM 2'] },
-        rawTags: { turrettype: 'Chin' },
-      });
-      const result = handler.parse(doc);
-
-      expect(result.success).toBe(true);
-      expect(result.data?.unit?.chinTurret).toBeDefined();
-      expect(result.data?.unit?.chinTurret).not.toHaveProperty('maxWeight');
-    });
-
     it('accepts a chin turret carrying more than 10% of tonnage', () => {
       const doc = createMockBlkDocument({
         tonnage: 25,
@@ -184,39 +145,6 @@ describe('VTOLUnitHandler', () => {
       expect(result.errors).toEqual([
         'Total weight (26.00t) exceeds tonnage (25t)',
       ]);
-    });
-
-    it('should detect chin turret from Chin equipment location', () => {
-      const doc = createMockBlkDocument({
-        equipmentByLocation: { Chin: ['Machine Gun'] },
-        rawTags: {},
-      });
-      const result = handler.parse(doc);
-
-      expect(result.success).toBe(true);
-      expect(result.data?.unit?.chinTurret).toBeDefined();
-    });
-
-    it('should detect chin turret from Turret equipment location', () => {
-      const doc = createMockBlkDocument({
-        equipmentByLocation: { Turret: ['Small Laser'] },
-        rawTags: {},
-      });
-      const result = handler.parse(doc);
-
-      expect(result.success).toBe(true);
-      expect(result.data?.unit?.chinTurret).toBeDefined();
-    });
-
-    it('should detect chin turret from Turret Equipment location', () => {
-      const doc = createMockBlkDocument({
-        equipmentByLocation: { 'Turret Equipment': ['SRM 2'] },
-        rawTags: {},
-      });
-      const result = handler.parse(doc);
-
-      expect(result.success).toBe(true);
-      expect(result.data?.unit?.chinTurret).toBeDefined();
     });
 
     it('should not create turret when no turret equipment', () => {

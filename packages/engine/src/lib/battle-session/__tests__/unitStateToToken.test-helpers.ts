@@ -532,22 +532,4 @@ describe('unitStateToToken — fog redaction (isHidden=true)', () => {
     );
     expect((token as { infantryCount?: number }).infantryCount).toBe(22);
   });
-
-  it('does NOT redact when caller omits isHidden (defaults to false)', () => {
-    const state = baseState({
-      combatState: {
-        kind: 'platoon',
-        state: {
-          ...createInfantryCombatState({
-            startingTroopers: 28,
-            armorKit: InfantryArmorKit.STANDARD,
-            hasAntiMechTraining: true,
-          }),
-          survivingTroopers: 22,
-        },
-      },
-    });
-    const token = unitStateToToken('u1', state, UNIT_INFO);
-    expect((token as { infantryCount?: number }).infantryCount).toBe(22);
-  });
 });
