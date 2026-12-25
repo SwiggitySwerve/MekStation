@@ -79,6 +79,10 @@ export const VALID_COMBAT_MISSION_EVENT_PAYLOADS: Readonly<
     retreatEdge: 'north',
     turn: 6,
   },
+  arrival_hex_chosen: {
+    unitId: 'reinforcement-opponent-1',
+    hex: { q: 4, r: -8 },
+  },
   unit_arrived: {
     unitId: 'reinforcement-opponent-1',
     position: { q: 4, r: -8 },

@@ -3,11 +3,11 @@ import { describe, expect, it } from '@jest/globals';
 import type { IGameSession, IHexCoordinate } from '@/types/gameplay';
 
 import { runMovementUnitTurn } from '@/simulation/runner/phases/movementUnitTurn';
-import { FiringArc, MovementType } from '@/types/gameplay';
+import { FiringArc, GameSide, MovementType } from '@/types/gameplay';
 import { determineArc } from '@/utils/gameplay/firingArcs';
 import { hexDistance } from '@/utils/gameplay/hexMath';
 
-import { chooseAIMovement } from '../aiMovementPlanning';
+import { chooseAIMovement, visibleOpponents } from '../aiMovementPlanning';
 import { runMovementPhase } from '../GameEngine.phases';
 import { makeMediumLaser } from './attackSessionFixtures';
 import {
@@ -142,4 +142,41 @@ describe('computer movement under fog of war', () => {
       expect(to && hexDistance(to, { q: 0, r: 0 })).toBeLessThan(8);
     }
   });
+});
+
+it('sees an enemy anew once its state, guns, gunnery or opening changed', () => {
+  const session = battle({ q: 0, r: -8 });
+  const by = profiles(1);
+  const see = (
+    from: IGameSession = session,
+    { weaponsByUnit, gunneryByUnit } = by,
+  ) =>
+    visibleOpponents(
+      from,
+      grid,
+      GameSide.Opponent,
+      weaponsByUnit,
+      gunneryByUnit,
+    )[0];
+  const { units } = session.currentState;
+  const { gunnery: _, ...target } = units[TARGET];
+  const withTarget = (unit: object): IGameSession => ({
+    ...session,
+    currentState: {
+      ...session.currentState,
+      units: { ...units, [TARGET]: { ...target, ...unit } },
+    },
+  });
+  const plain = withTarget({});
+
+  expect(see(plain)).toBe(see(plain));
+  expect(see(withTarget({ prone: true }))).toMatchObject({ prone: true });
+  expect(see(plain)).toMatchObject({ prone: false, gunnery: 4 });
+  expect(
+    see(plain, { ...by, gunneryByUnit: new Map([[TARGET, 2]]) }),
+  ).toMatchObject({ gunnery: 2 });
+  expect(
+    see(plain, profiles(1, makeMediumLaser('other'))).weapons,
+  ).toMatchObject([{ id: 'other' }]);
+  expect(see({ ...plain, units: [...session.units] })).not.toBe(see(plain));
 });

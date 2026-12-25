@@ -140,7 +140,7 @@ it.each([
     'data-sync-state',
     'live',
   );
-  expect(screen.queryByText('Campaign Actions (Guest)')).toBeNull();
+  expect(screen.queryByText('Your Proposals')).toBeNull();
   expect(today()).toBe('3025-07-01');
   await send(hostDay(1, 1));
   expect(today()).toBe('3025-07-02');

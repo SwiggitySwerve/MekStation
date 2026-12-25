@@ -19,7 +19,7 @@ export function useAirRefusals(
   air: BattleAir | undefined,
 ): AirRefusals | null {
   // One string carries everything read, so an equal roster never rereads.
-  const { atmosphere, taint } = air ?? {};
+  const { atmosphere, taint, temperature } = air ?? {};
   const key = useMemo(() => {
     return atmosphere
       ? JSON.stringify([
@@ -28,10 +28,10 @@ export function useAirRefusals(
             unitRef,
             sourceVersion,
           })),
-          { atmosphere, taint },
+          { atmosphere, taint, temperature },
         ])
       : undefined;
-  }, [units, atmosphere, taint]);
+  }, [units, atmosphere, taint, temperature]);
   const [read, setRead] = useState<{
     readonly key: string;
     readonly refusals: AirRefusals;

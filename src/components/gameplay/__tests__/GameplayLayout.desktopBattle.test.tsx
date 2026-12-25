@@ -148,13 +148,15 @@ describe('Wide battle uses the shared edge controls', () => {
     expect(status).toHaveAttribute('aria-expanded', 'false');
     const roster = screen.getByTestId('tactical-turn-rail');
     expect(roster).not.toBeVisible();
+    const goal = screen.getByTestId('battle-goal').textContent!;
     fireEvent.click(status);
     expect(status).toHaveAttribute('aria-expanded', 'true');
     expect(openPanel()).toBe('roster');
-    // The pill cuts a long goal off, so the list it opens repeats it in full.
+    // The pill cuts a long goal off, so the list it opens has it in full instead.
     expect(within(panel()).getByTestId('battle-goal-full')).toHaveTextContent(
-      screen.getByTestId('battle-goal').textContent!,
+      goal,
     );
+    expect(screen.queryByTestId('battle-goal')).toBeNull();
     expect(screen.getAllByTestId('tactical-turn-rail')).toHaveLength(1);
     expect(panel()).toContainElement(roster);
     expect(roster).toBeVisible();

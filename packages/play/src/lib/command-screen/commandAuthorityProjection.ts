@@ -4,8 +4,6 @@ import type {
 } from '@/types/command-screen';
 import type { CommandAuthorityPath } from '@/types/command-screen/CommandScreenTypes';
 
-type CoopMode = 'single-player' | 'host' | 'guest';
-
 /** What each command path means to the viewer; screens never show the token. */
 export const COMMAND_PATH_LABELS: Readonly<
   Record<CommandAuthorityPath, string>
@@ -19,7 +17,6 @@ export const COMMAND_PATH_LABELS: Readonly<
 };
 
 export interface IBuildCoopCampaignAuthorityProjectionInput {
-  readonly mode: CoopMode;
   readonly routeId: string;
   readonly pendingProposalCount?: number;
 }
@@ -38,11 +35,6 @@ const HOST_GM_CONTROLS: readonly CommandAuthorityControl[] = [
   'approve',
   'veto',
   'gm-correction',
-  'view-public-result',
-];
-
-const GUEST_CAMPAIGN_CONTROLS: readonly CommandAuthorityControl[] = [
-  'submit-proposal',
   'view-public-result',
 ];
 
@@ -65,61 +57,26 @@ const GM_ONLY_CONTROLS: readonly CommandAuthorityControl[] = [
   'gm-correction',
 ];
 
+/** What the game master of a co-op campaign may do on a page. */
 export function buildCoopCampaignAuthorityProjection(
   input: IBuildCoopCampaignAuthorityProjectionInput,
 ): ICommandAuthorityProjection {
-  if (input.mode === 'host') {
-    return {
-      screenId: `campaign-coop-${input.routeId}`,
-      domain: 'campaign',
-      viewerRole: 'host-gm',
-      authority: 'host-gm',
-      commandPath: 'host-authoritative',
-      enabledControls: HOST_GM_CONTROLS,
-      hiddenControls: ['submit-proposal'],
-      canViewPrivateGmMetadata: true,
-      publicResultOnly: false,
-      summary: 'Host GM authority',
-      details: [
-        `${input.pendingProposalCount ?? 0} pending proposals`,
-        'Private rationale visible',
-        'Public result projection available',
-      ],
-    };
-  }
-
-  if (input.mode === 'guest') {
-    return {
-      screenId: `campaign-coop-${input.routeId}`,
-      domain: 'campaign',
-      viewerRole: 'guest-player',
-      authority: 'player',
-      commandPath: 'host-approved-proposal',
-      enabledControls: GUEST_CAMPAIGN_CONTROLS,
-      hiddenControls: GM_ONLY_CONTROLS,
-      canViewPrivateGmMetadata: false,
-      publicResultOnly: true,
-      summary: 'Guest proposal path',
-      details: [
-        'Mutations route to host review',
-        'Public results only',
-        'GM-private rationale hidden',
-      ],
-    };
-  }
-
   return {
-    screenId: `campaign-${input.routeId}`,
+    screenId: `campaign-coop-${input.routeId}`,
     domain: 'campaign',
-    viewerRole: 'solo-player',
-    authority: 'player',
-    commandPath: 'direct-commit',
-    enabledControls: ['preview', 'commit', 'view-public-result'],
-    hiddenControls: GM_ONLY_CONTROLS,
-    canViewPrivateGmMetadata: false,
-    publicResultOnly: true,
-    summary: 'Player command path',
-    details: ['Direct campaign command', 'Public result projection'],
+    viewerRole: 'host-gm',
+    authority: 'host-gm',
+    commandPath: 'host-authoritative',
+    enabledControls: HOST_GM_CONTROLS,
+    hiddenControls: ['submit-proposal'],
+    canViewPrivateGmMetadata: true,
+    publicResultOnly: false,
+    summary: 'Host GM authority',
+    details: [
+      `${input.pendingProposalCount ?? 0} pending proposals`,
+      'Private rationale visible',
+      'Public result projection available',
+    ],
   };
 }
 

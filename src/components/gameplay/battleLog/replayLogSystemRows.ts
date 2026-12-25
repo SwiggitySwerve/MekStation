@@ -1,6 +1,7 @@
 import type { AppIconName } from '@/components/ui/AppIcon';
 import type {
   IBlueShieldCheckedPayload,
+  IArrivalHexChosenPayload,
   IC3NetworkChosenPayload,
   ICoolingFlawCheckedPayload,
   IDesignatorMarkerAppliedPayload,
@@ -374,6 +375,17 @@ function buildRow(
         actor,
         text: 'C3',
         target: unit(peerId),
+      };
+    }
+    case GameEventType.ArrivalHexChosen: {
+      const { hex, taken } = event.payload as Partial<IArrivalHexChosenPayload>;
+      if (hex === undefined) return undefined;
+      return {
+        icon: 'status',
+        sign: 'location',
+        actor,
+        text: hex ? `Arrives at ${hex.q},${hex.r}` : 'Arrives at its edge',
+        ...(taken && { result: 'Chosen hex not free' }),
       };
     }
     case GameEventType.StealthArmorSwitched: {

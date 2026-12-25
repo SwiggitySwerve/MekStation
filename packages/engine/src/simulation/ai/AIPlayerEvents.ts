@@ -24,6 +24,8 @@ export interface IMovementEvent {
     backward?: true;
     /** It takes the way round the buildings (`withoutBuildings`). */
     avoidsBuildings?: true;
+    /** It is prone and stays so (`staysDown`). */
+    staysDown?: true;
     mpUsed: number;
     heatGenerated: number;
     steps?: readonly IMovementStep[];

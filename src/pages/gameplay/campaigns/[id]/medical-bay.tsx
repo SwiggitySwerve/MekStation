@@ -47,6 +47,7 @@ export default function MedicalBayPage(): React.ReactElement {
       ? `${campaign.name} — ${medicalBay.length} ${medicalBay.length === 1 ? 'pilot' : 'pilots'} in care`
       : campaign.name,
     currentPage: 'medical-bay',
+    coopRouteId: 'medical-bay',
   } as const;
   const saveError = CampaignShell.renderCampaignBaySaveError(
     campaign.id,

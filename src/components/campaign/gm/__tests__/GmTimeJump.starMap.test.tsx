@@ -117,7 +117,7 @@ describe('a time jump previewed before the star map is there', () => {
 
     await end('arrive');
     expect(screen.getByTestId(EFFECT)).toHaveTextContent(
-      '3025-01-20 -> 3025-01-23 (3 days)',
+      '3025-01-20 → 3025-01-23 (3 days)',
     );
     expect(screen.queryByTestId(MISSING)).toBeNull();
     expect(screen.getByTestId('gm-ledger-approve-btn')).toBeEnabled();
