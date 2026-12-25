@@ -15,6 +15,7 @@ import {
   expectCanonicalAtlasStoredConfiguration,
 } from './fixtures/campaignUnits';
 import { seedCampaignWithRoster } from './helpers/campaignSeeders';
+import { sentJson } from './helpers/sentBody';
 import { assertNoMekStationLoading } from './helpers/wait';
 
 const persistedCampaignIds = new Set<string>();
@@ -548,7 +549,7 @@ test.describe('campaign customizer handoff @campaign @customizer', () => {
       if (request.method() !== 'PUT') {
         return route.continue();
       }
-      const json = request.postDataJSON() as {
+      const json = sentJson(request) as {
         envelope: { campaignId: string; body: Record<string, unknown> };
         baseVersion: number;
       };

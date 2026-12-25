@@ -184,7 +184,7 @@ async function makeBoundHostSocket(): Promise<{
     matchId: MATCH_ID,
     verifiedPlayerId: HOST_ID,
     logger: quietLogger,
-    replicaStore: null,
+    grantChannel: null,
   });
   socket.inbound({
     kind: 'CampaignJoin',
@@ -300,7 +300,7 @@ describe('reconcile batch door — finding #78', () => {
       matchId: MATCH_ID,
       verifiedPlayerId: HOST_ID,
       logger: quietLogger,
-      replicaStore: null,
+      grantChannel: null,
     });
     retry.inbound({
       kind: 'CampaignJoin',

@@ -1,3 +1,5 @@
+import type { IMechBVContext } from '@/services/construction/editableMechProjection';
+
 import { getEquipmentLookupService } from '@/services/equipment/EquipmentLookupService';
 import { getEquipmentRegistry } from '@/services/equipment/EquipmentRegistry';
 import { customUnitApiService } from '@/services/units/CustomUnitApiService';
@@ -5,10 +7,18 @@ import {
   parseUnit,
   unitLoaderService,
 } from '@/services/units/unitLoaderService';
+import { getUnitEditHistory } from '@/stores/unit/unitEditHistory';
 import { getUnitStore } from '@/stores/unitStoreRegistry';
 import { createNewUnitStore } from '@/stores/useUnitStore';
+import { RulesLevel } from '@/types/enums/RulesLevel';
 import { TechBase } from '@/types/enums/TechBase';
+import { Era } from '@/types/temporal/Era';
 import { createLibrarySaveReceipt } from '@/unit-editor/unitEditSnapshot';
+import { serializeCustomUnitState } from '@/utils/serialization/CustomUnitSerializer';
+import {
+  offeredRulesLevels,
+  shownRulesLevel,
+} from '@/utils/serialization/unofficialRulesLevel';
 
 import {
   restoreLibraryVersionToDraft,
@@ -114,6 +124,63 @@ describe('restoreLibraryVersionToDraft', () => {
     expect(store.getState().librarySave).toEqual(librarySave);
     expect(store.getState().isModified).toBe(true);
   });
+
+  it.each([
+    ['STANDARD', 'UNOFFICIAL', RulesLevel.STANDARD],
+    ['UNOFFICIAL', 'UNOFFICIAL', 'Unofficial'],
+    ['UNOFFICIAL', 'STANDARD', 'Unofficial'],
+    ['UNOFFICIAL', undefined, 'Unofficial'],
+  ])(
+    'restores a version saved as %s into a draft loaded as %s at its level',
+    async (word, draftWord, shown) => {
+      const loadedAs = (rulesLevel: string) =>
+        ({
+          source: { rulesLevel },
+          equipment: [],
+          types: { rulesLevel: RulesLevel.STANDARD },
+        }) as unknown as IMechBVContext;
+      const store = makeStore();
+      store.setState({
+        rulesLevel: RulesLevel.STANDARD,
+        bvContext: draftWord ? loadedAs(draftWord) : undefined,
+      });
+      mockGetUnitStore.mockReturnValue(store);
+      mockGetVersion.mockResolvedValue({
+        version: 1,
+        data: { chassis: 'Atlas' },
+      } as Awaited<ReturnType<typeof customUnitApiService.getVersion>>);
+      mockMapToUnitState.mockReturnValue({
+        ...store.getState(),
+        bvContext: loadedAs(word),
+      });
+
+      await restoreLibraryVersionToDraft({
+        store,
+        draftId: 'draft-1',
+        libraryId: 'library-atlas',
+        version: 1,
+      });
+
+      expect(shownRulesLevel(store.getState())).toBe(shown);
+      expect(
+        serializeCustomUnitState(store.getState(), {
+          id: 'x',
+          chassis: 'Atlas',
+          variant: 'AS7-D',
+          era: Era.DARK_AGE,
+        }).rulesLevel,
+      ).toBe(word);
+
+      // Another pick, and undo of it, work as on any other design.
+      expect(offeredRulesLevels(store.getState())).toContain(shown);
+      store.getState().pickRulesLevel(RulesLevel.STANDARD);
+      expect(shownRulesLevel(store.getState())).toBe(RulesLevel.STANDARD);
+      if (shown === 'Unofficial') {
+        getUnitEditHistory(store).getState().undo();
+        expect(shownRulesLevel(store.getState())).toBe('Unofficial');
+      }
+    },
+  );
 
   it('ignores a late response after the draft was edited', async () => {
     const store = makeStore();

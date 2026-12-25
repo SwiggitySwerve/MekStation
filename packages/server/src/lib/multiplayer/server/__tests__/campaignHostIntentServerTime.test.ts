@@ -7,16 +7,16 @@
  * campaign, a co-op host registered in the shared registry (its store is
  * the production selector's journal store with the record rewrite), and the
  * socket binder bound the way server.js binds it: the production membership
- * port, the grant channel and replica left to their SQLite defaults, a GM
- * socket and a guest joined by room code. The log is grown to N events by
- * the host's own commit path before any socket joins.
+ * port, the grant channel left to its SQLite default, a GM socket, a guest
+ * joined by room code and a grantee joined by grant token. The log is grown
+ * to N events by the host's own commit path before any socket joins.
  *
  * Each measured GM command is one CampaignHostIntent frame (SpendFunds or
  * AdvanceDay); the guest acknowledges each head. Steps are timed by
  * wrapping the functions from the test only (no product instrumentation):
  * the heal read, the gate and commit highest-sequence reads, the gate,
  * appendCommandBatch, the record rewrite inside it, publish, the grant
- * wake's host-log reads and replica ingest after publish, and, for a host
+ * wake's journal reads after publish, and, for a host
  * PUT through the item route, the adoption's two reads.
  *
  * Sizes come from U89_LOG_SIZES (default 50,1000). Samples and per-step
@@ -50,6 +50,7 @@ import {
   hostPut,
   instrument,
   joined,
+  joinedByGrant,
   medians,
   seed,
   type Steps,
@@ -107,15 +108,16 @@ describe('U89 campaign host-intent server time by step and log size', () => {
       ).length;
       const gm = await joined(HOST, 'host');
       const guest = await joined(GUEST, 'guest');
+      const { socket: grantee } = await joinedByGrant(id);
       instrument(entry);
 
       let index = 0;
       for (const kind of WARM_UP)
-        await command(entry, gm, guest, kind, (index += 1));
+        await command(entry, gm, guest, grantee, kind, (index += 1));
       const samples: Steps[] = [];
       for (const kind of MEASURED) {
         samples.push({
-          ...(await command(entry, gm, guest, kind, (index += 1))),
+          ...(await command(entry, gm, guest, grantee, kind, (index += 1))),
           advanceDay: kind === 'AdvanceDay' ? 1 : 0,
         });
       }
@@ -205,24 +207,19 @@ describe('U89 campaign host-intent server time by step and log size', () => {
     },
   );
 
-  // U98: the grant wake after publish (the adapter's host-log reads, its
-  // readStream, the epoch's sequence assignment), the replica ingest, and
-  // the GM frame in to the last timed step net of the record rewrite.
-  perfIt(
-    'the grant wake and the replica ingest do not grow with the log',
-    () => {
-      const rows = growth([
-        ['commandMedians', 'grantHostLogRead'],
-        ['commandMedians', 'grantReadStream'],
-        ['commandMedians', 'grantAssignSequences'],
-        ['commandMedians', 'replicaIngest'],
-        ['commandMedians', 'serverTotalWithoutRecordRewrite'],
-      ]);
-      results.redRowU98 = { short, long, rows };
-      expect(short).toBeLessThan(long);
-      expect(rows.filter((row) => row.grows)).toEqual([]);
-    },
-  );
+  // U98: the grant wake after publish (its journal page reads and the
+  // epoch's sequence assignment), and the GM frame in to the last timed step
+  // net of the record rewrite.
+  perfIt('the grant wake does not grow with the log', () => {
+    const rows = growth([
+      ['commandMedians', 'journalReadStream'],
+      ['commandMedians', 'grantAssignSequences'],
+      ['commandMedians', 'serverTotalWithoutRecordRewrite'],
+    ]);
+    results.redRowU98 = { short, long, rows };
+    expect(short).toBeLessThan(long);
+    expect(rows.filter((row) => row.grows)).toEqual([]);
+  });
 
   perfIt('the record rewrite stays under the absolute 50 ms ceiling', () => {
     const at = (size: number): number | null =>

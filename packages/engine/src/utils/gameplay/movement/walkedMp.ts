@@ -6,14 +6,19 @@
  */
 import type {
   IEnvironmentalConditions,
+  IHexCoordinate,
   IHexGrid,
   IMovementCapability,
   IMovementDeclaredPayload,
   IMovementStep,
   IUnitGameState,
+  MovementType,
 } from '@/types/gameplay';
 
-import { calculatePathMovementCost } from './calculations';
+import {
+  calculatePathMovementCost,
+  getPavementRoadBonusMP,
+} from './calculations';
 import {
   movementCostContextForCapability,
   pilotMovementFacts,
@@ -23,6 +28,7 @@ import {
   resolveMovementCapabilityWithUnitLegProfile,
 } from './lateralShift';
 import { movementModeForPath } from './mode';
+import { entersOnlyPavementOrRoad } from './pathfinding';
 
 /** What the order was priced with. */
 export interface IMovePricing {
@@ -30,6 +36,45 @@ export interface IMovePricing {
   readonly capability?: IMovementCapability;
   readonly environmentalConditions?: IEnvironmentalConditions;
   readonly optionalRules?: readonly string[];
+}
+
+/** The travel mode and terrain rules a unit's order was priced with. */
+function pricedWith(
+  movementType: MovementType,
+  { unit, capability, environmentalConditions, optionalRules }: IMovePricing,
+) {
+  const effective = capability
+    ? (resolveMovementCapabilityWithUnitLegProfile(unit, capability) ??
+      capability)
+    : undefined;
+  const facts = {
+    environmentalConditions,
+    optionalRules,
+    ...pilotMovementFacts(unit),
+  };
+  const context = effective
+    ? movementCostContextForCapability(movementType, effective, {
+        ...facts,
+        lateralShiftUnit: lateralShiftUnitContextForUnit(unit, effective),
+      })
+    : { declaredMovementType: movementType, ...facts };
+  return { context, mode: movementModeForPath(movementType, effective) };
+}
+
+/**
+ * The MP a vehicle's walk and run gain while it has entered only pavement and
+ * road (MegaMek 48fcb2f64 MoveStep.java:2307-2328).
+ */
+export function roadBonusAlong(
+  path: readonly IHexCoordinate[],
+  movementType: MovementType,
+  grid: IHexGrid,
+  pricing: IMovePricing,
+): number {
+  const { context, mode } = pricedWith(movementType, pricing);
+  return entersOnlyPavementOrRoad(grid, path, mode)
+    ? getPavementRoadBonusMP(mode, context)
+    : 0;
 }
 
 /**
@@ -41,24 +86,9 @@ export function mpSpentBy(
   steps: readonly IMovementStep[],
   stopIndex: number,
   grid: IHexGrid,
-  { unit, capability, environmentalConditions, optionalRules }: IMovePricing,
+  pricing: IMovePricing,
 ): number {
-  const effective = capability
-    ? (resolveMovementCapabilityWithUnitLegProfile(unit, capability) ??
-      capability)
-    : undefined;
-  const facts = {
-    environmentalConditions,
-    optionalRules,
-    ...pilotMovementFacts(unit),
-  };
-  const context = effective
-    ? movementCostContextForCapability(declared.movementType, effective, {
-        ...facts,
-        lateralShiftUnit: lateralShiftUnitContextForUnit(unit, effective),
-      })
-    : { declaredMovementType: declared.movementType, ...facts };
-  const mode = movementModeForPath(declared.movementType, effective);
+  const { context, mode } = pricedWith(declared.movementType, pricing);
   let unspent = 0;
   for (const step of steps) {
     if (step.index <= stopIndex) continue;

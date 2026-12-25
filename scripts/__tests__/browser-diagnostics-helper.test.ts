@@ -340,6 +340,7 @@ describe('aborted PUT capture', () => {
     const request = (baseVersion: number, funds: number): Request =>
       ({
         method: () => 'PUT',
+        headers: () => ({}),
         url: () => 'http://localhost:3600/api/campaigns/campaign-1',
         postData: () =>
           JSON.stringify({ baseVersion, envelope: { body: { funds } } }),

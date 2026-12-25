@@ -499,6 +499,17 @@ function normalizeFindPathRequest(args: FindPathArgs): IFindPathRequest {
   return { grid, start, end, maxCost, movementType, context, options };
 }
 
+/** Every hex `path` enters, so not its first, has a surface for the road bonus. */
+export function entersOnlyPavementOrRoad(
+  grid: IHexGrid,
+  path: readonly IHexCoordinate[],
+  movementMode: MovementTravelMode,
+): boolean {
+  return path
+    .slice(1)
+    .every((hex) => hexHasPavementRoadBonusSurface(grid, hex, movementMode));
+}
+
 export function hexHasPavementRoadBonusSurface(
   grid: IHexGrid,
   coord: IHexCoordinate,

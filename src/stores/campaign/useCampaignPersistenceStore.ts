@@ -64,6 +64,11 @@ import {
   matchesFlushedCopy,
 } from './campaignFlushedCopy';
 import { snapshotCampaignRoster } from './campaignRosterStore.helpers';
+import {
+  putCampaignSave,
+  replaceWaitingSave,
+  sendWaitingSavesNow,
+} from './campaignSaveRequest';
 import { registerCampaignSaveSource } from './campaignSaveSource';
 import {
   INITIAL_CAMPAIGN_SAVE_STATE as INITIAL_STATE,
@@ -743,26 +748,23 @@ async function putLiveCampaign(
       },
     });
   }
-  const response = await fetch(
+  const response = await putCampaignSave(
     `/api/campaigns/${encodeURIComponent(campaignId)}`,
     {
-      method: 'PUT',
-      headers: {
-        'Content-Type': 'application/json',
-        ...lifecycleRulesRequestHeaders(),
-        ...coopRecordAuthHeaders(campaign),
-      },
-      // A co-op host names the log revision its campaign holds (2.3.61),
-      // which the live host records as what the saved row now includes.
-      body: JSON.stringify({
-        envelope,
-        baseVersion,
-        foldSequence:
-          campaign.coopSession?.mode === 'host'
-            ? heldCampaignHostFoldRevision(campaign.id)
-            : undefined,
-      }),
+      'Content-Type': 'application/json',
+      ...lifecycleRulesRequestHeaders(),
+      ...coopRecordAuthHeaders(campaign),
     },
+    // A co-op host names the log revision its campaign holds (2.3.61),
+    // which the live host records as what the saved row now includes.
+    JSON.stringify({
+      envelope,
+      baseVersion,
+      foldSequence:
+        campaign.coopSession?.mode === 'host'
+          ? heldCampaignHostFoldRevision(campaign.id)
+          : undefined,
+    }),
   ).catch((error: unknown) => {
     throw new RetryableSaveError(
       error instanceof Error ? error.message : 'save failed',
@@ -1458,14 +1460,16 @@ function measureRequestBodyBytes(body: string): number {
 }
 
 /**
- * Fire and forget. The response is deliberately never read: this write is
- * not an acknowledgement, so nothing downstream may treat it as one. The
- * rejection handler exists only to keep a failed request from surfacing as
- * an unhandled rejection while the document is going away.
+ * Fire and forget. Nothing here reads the response, so this write is not an
+ * acknowledgement and nothing downstream may treat it as one. Only an ordinary
+ * save it replaces, one that was still being packed, takes the response as its
+ * own answer. The rejection handler exists only to keep a failed request from
+ * surfacing as an unhandled rejection while the document is going away.
  */
 function fireKeepaliveFlush(campaignId: string, body: string): void {
   try {
-    const pending = fetch(`/api/campaigns/${encodeURIComponent(campaignId)}`, {
+    const url = `/api/campaigns/${encodeURIComponent(campaignId)}`;
+    const pending = fetch(url, {
       method: 'PUT',
       headers: {
         'Content-Type': 'application/json',
@@ -1474,6 +1478,7 @@ function fireKeepaliveFlush(campaignId: string, body: string): void {
       body,
       keepalive: true,
     });
+    replaceWaitingSave(url, pending);
     void Promise.resolve(pending).then(
       () => undefined,
       () => undefined,
@@ -1513,7 +1518,7 @@ function flushPendingMutationsAction(
   set: PersistenceSet,
   get: PersistenceGet,
 ): CampaignPersistenceStore['flushPendingMutations'] {
-  return () => {
+  const flush = (): void => {
     const state = get();
     // Nothing pending, already flushed for this pending set, or a copy the
     // server has never seen and must not acquire by accident (the same
@@ -1595,6 +1600,11 @@ function flushPendingMutationsAction(
       },
     });
     fireKeepaliveFlush(campaignId, body);
+  };
+  return () => {
+    flush();
+    // What the flush did not replace, and every save when it sent nothing.
+    sendWaitingSavesNow();
   };
 }
 
