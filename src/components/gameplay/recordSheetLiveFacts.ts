@@ -22,6 +22,7 @@ import { VEHICLE_AIMED_LOCATIONS } from '@/types/gameplay/CombatLocationTypes';
 import { GroundMotionType } from '@/types/unit/BaseUnitInterfaces';
 import { plural } from '@/utils/formatting/plural';
 import { getLiveWeaponLegality } from '@/utils/gameplay/attackLegality';
+import { shownHits } from '@/utils/gameplay/crewSeats';
 import { workingHeatSinkCapacity } from '@/utils/gameplay/heat';
 import {
   getAllLocations,
@@ -247,7 +248,7 @@ export function pilotOrCrewState(
   const crew = vehicleCrewState(unit);
   return crew
     ? { kind: 'crew', text: crew.join(' · ') || 'Unhurt' }
-    : { kind: 'pilot', wounds: unit.pilotWounds };
+    : { kind: 'pilot', wounds: shownHits(unit) };
 }
 
 /** The name of the place a vehicle was hit, or undefined for any other place. */

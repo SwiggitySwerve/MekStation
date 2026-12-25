@@ -473,6 +473,7 @@ export function emitPilotAndDestructionEvents<Log extends ICombatLog>(input: {
         pilotDamage.conscious,
         {
           knockedOutRoles: pilotDamage.knockedOutRoles,
+          pilotExtraHits: pilotDamage.pilotExtraHits,
           edgeReroll: pilotDamage.edgeReroll,
           edgeSuperseded: pilotDamage.edgeSuperseded,
           edgeTrigger: pilotDamage.edgeTrigger,

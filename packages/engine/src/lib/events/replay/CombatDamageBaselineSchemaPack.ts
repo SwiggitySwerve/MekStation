@@ -180,6 +180,7 @@ const COMBAT_DAMAGE_PAYLOAD_SCHEMAS = {
       consciousnessCheckRequired: z.boolean(),
       consciousnessCheckPassed: z.boolean().optional(),
       knockedOutRoles: z.array(z.enum(MECH_CREW_ROLES)).optional(),
+      pilotExtraHits: z.int().positive().optional(),
       edgeReroll: z.boolean().optional(),
       edgeSuperseded: z.boolean().optional(),
       edgeTrigger: z.string().optional(),
