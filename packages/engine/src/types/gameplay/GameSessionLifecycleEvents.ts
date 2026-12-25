@@ -1,6 +1,5 @@
 /**
  * Game session lifecycle event payloads
- * Extracted from GameSessionInterfaces.ts to keep focused type modules under the lint line cap.
  */
 
 import type { IBattleMission } from '@/types/scenario/BattleMission';
@@ -98,7 +97,7 @@ export interface IGameCreatedPayload {
    */
   readonly c3Network?: IC3NetworkState;
   /**
-   * Per `link-encounters-to-replays` PR 3: encounter snapshot stamped at
+   * Encounter snapshot stamped at
    * session creation when the session originated from
    * `EncounterService.launchEncounter` (or a pre-battle launch handler
    * carrying an encounter context). Optional so non-encounter sessions
@@ -239,10 +238,9 @@ export interface IInitiativeRolledPayload {
   /** Free-for-all battles only: every side's rolls, in seat order. */
   readonly sideRolls?: readonly ISideInitiativeRoll[];
   /**
-   * Per `add-authoritative-roll-arbitration` (Wave 3a): every individual
-   * d6 the server consumed to produce this event, in consumption order
-   * (typically 4: player d6 + d6, opponent d6 + d6). OPTIONAL so legacy
-   * single-player / hot-seat resolvers (which don't go through the
+   * Every individual d6 the server consumed to produce this event, in
+   * consumption order (typically 4: player d6 + d6, opponent d6 + d6). OPTIONAL
+   * so legacy single-player / hot-seat resolvers (which don't go through the
    * `RollCapture` wrapper) keep working without filling this in. The
    * multiplayer client renders dice straight from this array.
    */

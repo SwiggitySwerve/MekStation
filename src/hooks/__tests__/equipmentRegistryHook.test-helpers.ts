@@ -25,6 +25,5 @@ export function equipmentRegistryHookResult(
     isReady: status === 'ready',
     error,
     recheckReady: jest.fn(),
-    retry: jest.fn(),
   };
 }

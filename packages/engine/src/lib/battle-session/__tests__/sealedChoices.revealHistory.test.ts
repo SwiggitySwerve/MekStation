@@ -238,6 +238,47 @@ describe('sealed choice reveal history', () => {
     ]);
   });
 
+  it.each<UnitOrder>(['detonate', 'detonate-half'])(
+    'shows a %s order no reveal opened at the end, and to nobody before',
+    (order) => {
+      const detonation: IGameEvent = {
+        ...createEventBase(
+          GAME,
+          1,
+          GameEventType.UnitOrderGiven,
+          1,
+          GamePhase.WeaponAttack,
+          'red',
+        ),
+        payload: { unitId: 'red', order },
+      };
+      // The battle ends inside the weapon phase, so no close opens the order.
+      const end = createGameEndedEvent(
+        GAME,
+        2,
+        1,
+        GamePhase.WeaponAttack,
+        GameSide.Player,
+        'concede',
+      );
+      const over = [detonation, end];
+      const others = new Set(['blue']);
+      const seesEverything = () => true;
+
+      expect(filterSealedChoices({ events: [detonation] }, others)).toEqual([]);
+      expect(
+        createSealedChoiceReveal(over, detonation.sequence)(
+          detonation,
+          seesEverything,
+          seesEverything,
+        ),
+      ).toBe(false);
+
+      expect(filterSealedChoices({ events: over }, others)).toEqual(over);
+      expect(sealedDeclarationsRevealedBy(over, end)).toEqual([detonation]);
+    },
+  );
+
   it('names exactly the reveal points the fog state must be kept for', () => {
     expect(
       isSealedChoiceRevealPoint(createMovementLockedEvent(GAME, 1, 1, 'red')),

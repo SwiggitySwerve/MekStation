@@ -4,8 +4,8 @@ import type { IGameEvent } from '@/types/gameplay';
 
 import { usePrefersReducedMotion } from '@/hooks/useReducedMotion';
 
+import motion from './boardMotion.module.css';
 import {
-  DAMAGE_EFFECT_SMOKE_SYMBOL_ID,
   destroyedLocationsFromEvent,
   effectAnchorForLocation,
   effectLocationLabel,
@@ -16,6 +16,10 @@ import {
   type EffectLocation,
   type SmokeLocation,
 } from './damageEffectHelpers';
+import { MotionClip } from './MotionClip';
+
+/** Holds both circles of a puff while they rise. */
+const PUFF_BOX = { x: -12, y: -21, width: 26, height: 34 };
 
 export interface SmokePuffProps {
   readonly unitId: string;
@@ -105,7 +109,22 @@ function SmokePuffVisual({
           ? `Wreck smoke from ${unitId}`
           : `Smoke venting from ${label} on ${unitId}`}
       </title>
-      <use href={`#${DAMAGE_EFFECT_SMOKE_SYMBOL_ID}`} opacity={opacity} />
+      <g opacity={opacity}>
+        <MotionClip
+          {...PUFF_BOX}
+          motion={reducedMotion ? undefined : motion.smokeLow}
+          style={{ opacity: 0.58 }}
+        >
+          <circle cx={-5} cy={2} r={6} fill="#9ca3af" />
+        </MotionClip>
+        <MotionClip
+          {...PUFF_BOX}
+          motion={reducedMotion ? undefined : motion.smokeHigh}
+          style={{ opacity: 0.42 }}
+        >
+          <circle cx={5} cy={-2} r={8} fill="#6b7280" />
+        </MotionClip>
+      </g>
     </g>
   );
 }

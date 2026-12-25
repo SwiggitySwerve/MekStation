@@ -42,6 +42,9 @@ export interface ConcedeButtonProps {
   readonly onNavigate?: (path: string) => void;
 }
 
+/** How often the event log is read for the end of the match. */
+const GAME_END_POLL_MS = 50;
+
 // =============================================================================
 // Component
 // =============================================================================
@@ -49,8 +52,8 @@ export interface ConcedeButtonProps {
 /**
  * The match keeps running during confirmation. Watch the event log so we
  * can detect the `GameEnded` event regardless of how it was emitted
- * (concede vs. AI destruction). Polling is cheap (one read per
- * animation frame at most) and avoids coupling to a global pub/sub.
+ * (concede vs. AI destruction). Polling is cheap and avoids coupling to a
+ * global pub/sub.
  */
 export function ConcedeButton({
   interactiveSession,
@@ -127,33 +130,21 @@ export function ConcedeButton({
   }, [interactiveSession, playerSide, navigateToVictory, ownsCurrentSession]);
 
   // Watch for `GameEnded` events that originate from sources OTHER
-  // than this button (AI turn, destruction). The browser's
-  // requestAnimationFrame loop is cheap and avoids a second event
-  // bus dependency.
+  // than this button (AI turn, destruction). A timer, not an animation
+  // frame: an idle battle must not make the browser produce frames
+  // (effects/boardMotion.module.css).
   useEffect(() => {
     if (hasNavigated) return;
-    let frameId = 0;
-    let cancelled = false;
-
-    const tick = () => {
-      if (cancelled) return;
-      const session = interactiveSession.getSession();
-      const ended = session.events.some(
-        (e) => e.type === GameEventType.GameEnded,
-      );
-      if (ended) {
-        setHasNavigated(true);
-        navigateToVictory();
-        return;
-      }
-      frameId = requestAnimationFrame(tick);
-    };
-
-    frameId = requestAnimationFrame(tick);
-    return () => {
-      cancelled = true;
-      cancelAnimationFrame(frameId);
-    };
+    const id = setInterval(() => {
+      const ended = interactiveSession
+        .getSession()
+        .events.some((e) => e.type === GameEventType.GameEnded);
+      if (!ended) return;
+      clearInterval(id);
+      setHasNavigated(true);
+      navigateToVictory();
+    }, GAME_END_POLL_MS);
+    return () => clearInterval(id);
   }, [hasNavigated, interactiveSession, navigateToVictory]);
 
   return (

@@ -58,18 +58,12 @@ export function indirectInterveningTerrainEffects(input: {
   ).interveningTerrainEffects;
 }
 
-type UnitStateWithPilotSpas = IGameSession['currentState']['units'][string] & {
-  readonly abilities?: readonly string[];
-  readonly pilotSpas?: readonly string[];
-};
-
 function pilotSpasByUnitIdFromState(
   session: IGameSession,
 ): Readonly<Record<string, readonly string[]>> {
   const pilotSpasByUnitId: Record<string, readonly string[]> = {};
   for (const [unitId, unit] of Object.entries(session.currentState.units)) {
-    const state = unit as UnitStateWithPilotSpas;
-    const spas = state.pilotSpas ?? state.abilities;
+    const spas = unit.pilotSpas ?? unit.abilities;
     if (spas) pilotSpasByUnitId[unitId] = spas;
   }
   return pilotSpasByUnitId;
@@ -353,8 +347,7 @@ export function attackPreResolutionForInteractiveAttack(params: {
   if (committedAttackProjection !== undefined) return undefined;
   if (!input.grid || usableWeaponAttacks.length === 0) return undefined;
 
-  const pilotSpasByUnitId =
-    input.pilotSpasByUnitId ?? pilotSpasByUnitIdFromState(input.session);
+  const pilotSpasByUnitId = pilotSpasByUnitIdFromState(input.session);
   const losContext = resolveSessionCombatLineOfSightContext(
     input.session,
     input.grid,

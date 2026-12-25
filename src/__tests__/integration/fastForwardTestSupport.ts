@@ -74,6 +74,9 @@ export function resetWorld(): void {
   resetPilotRepository();
   resetSQLiteService();
   resetCampaignStore();
+  // The campaign store keeps the battles it has applied there, and a repeated
+  // run fights battles of the same ids.
+  localStorage.clear();
   _resetCombatOutcomeBus();
   _resetContractFulfilledBus();
   _resetDayPipeline();

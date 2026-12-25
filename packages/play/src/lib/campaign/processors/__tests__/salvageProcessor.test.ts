@@ -75,7 +75,10 @@ function makeOutcome(overrides?: Partial<ICombatOutcome>): ICombatOutcome {
     scenarioId: null,
     endReason: CombatEndReason.ObjectiveMet,
     // Every persisted outcome carries the session log; exits are read from it.
-    report: { log: [] } as unknown as ICombatOutcome['report'],
+    report: {
+      winner: GameSide.Player,
+      log: [],
+    } as unknown as ICombatOutcome['report'],
     unitDeltas: [
       makeDelta({ unitId: 'enemy-1', finalStatus: UnitFinalStatus.Damaged }),
       makeDelta({ unitId: 'enemy-2', finalStatus: UnitFinalStatus.Crippled }),

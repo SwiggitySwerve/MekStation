@@ -11,9 +11,6 @@ import { GameEventType } from '@/types/gameplay';
 
 import type { EffectPoint } from './primitives';
 
-export const DAMAGE_EFFECT_SMOKE_SYMBOL_ID = 'damage-effect-smoke-symbol';
-export const DAMAGE_EFFECT_FIRE_SYMBOL_ID = 'damage-effect-fire-symbol';
-
 const EFFECT_LOCATION_ORDER = [
   'head',
   'leftArm',

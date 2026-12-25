@@ -31,10 +31,6 @@ import {
 } from '@/utils/gameplay/turnLimitOutcome';
 import { getUnitOperability } from '@/utils/gameplay/unitOperability';
 
-// =============================================================================
-// Types
-// =============================================================================
-
 /**
  * Reason for game ending.
  */
@@ -44,8 +40,7 @@ export type VictoryReason =
   | 'turn_limit'
   | 'objective'
   | 'concede'
-  | 'aborted'
-  | 'timeout';
+  | 'aborted';
 
 /** The winning side, or nobody. */
 export type BattleWinner = `${GameSide}` | 'draw';
@@ -93,10 +88,6 @@ export interface IOutcomeCalculationInput {
   readonly startedAt: string;
   readonly endedAt: string;
 }
-
-// =============================================================================
-// Helper Functions
-// =============================================================================
 
 function countSurvivingUnits(state: IGameState, side: GameSide): number {
   return Object.values(state.units).filter(
@@ -214,14 +205,8 @@ function generateVictoryDescription(
         return 'Player conceded the battle.';
       }
 
-    case 'timeout':
-      return 'Game timed out. No winner determined.';
-
     case 'aborted':
       return 'Battle aborted. No winner determined.';
-
-    default:
-      return 'Game ended.';
   }
 }
 
@@ -303,10 +288,6 @@ function survivorComparisonOutcomeDecision(
     reason: 'objective',
   };
 }
-
-// =============================================================================
-// Main Calculator
-// =============================================================================
 
 /**
  * Calculate game outcome from state and events.
@@ -413,7 +394,7 @@ function countCriticalHits(events: readonly IGameEvent[]): number {
  * Check if a game has ended based on current state.
  */
 export function isGameEnded(state: IGameState, config: IGameConfig): boolean {
-  // Per `add-scenario-objective-engine` (task 5): an objective win
+  // An objective win
   // ends the game even with units alive on both sides.
   if (evaluateObjectiveOutcome(state, config.turnLimit) !== null) {
     return true;
@@ -423,29 +404,4 @@ export function isGameEnded(state: IGameState, config: IGameConfig): boolean {
     lastSideStanding(state) !== null ||
     hasReachedTurnLimit(state, config.turnLimit)
   );
-}
-
-/**
- * Determine the winning side (without full outcome calculation).
- */
-export function determineWinner(
-  state: IGameState,
-  config: IGameConfig,
-): BattleWinner | null {
-  // Per `add-scenario-objective-engine` (task 5): consult the objective
-  // evaluator first so an objective win is reported even while units
-  // survive on both sides.
-  const objectiveOutcome = evaluateObjectiveOutcome(state, config.turnLimit);
-  if (objectiveOutcome !== null) {
-    return `${objectiveOutcome.winningSide}`;
-  }
-
-  const survivor = lastSideStanding(state);
-  if (survivor !== null) return `${survivor}`;
-
-  if (hasReachedTurnLimit(state, config.turnLimit)) {
-    return `${resolveTurnLimitWinner(state)}`;
-  }
-
-  return null;
 }

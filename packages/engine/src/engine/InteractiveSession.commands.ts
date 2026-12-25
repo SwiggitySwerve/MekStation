@@ -47,13 +47,13 @@ import {
   type PhysicalOrderLimb,
   type PhysicalAttackType,
 } from '@/utils/gameplay/physicalAttacks';
+import { elevationDifferenceBetween } from '@/utils/gameplay/physicalAttacks/elevation';
 import { buildPhysicalTerrainContext } from '@/utils/gameplay/physicalAttacks/terrain';
 import {
   isAntiMekOrder,
   physicalAttackLimit,
 } from '@/utils/gameplay/physicalTiming';
 import { representedUnitMoveRefusal } from '@/utils/gameplay/unitImmobility';
-import { getUnitOperability } from '@/utils/gameplay/unitOperability';
 import { entryAt } from '@/utils/indexed';
 
 import type { IApplyMovementOrder } from './InteractiveSession.actions.movement';
@@ -68,9 +68,7 @@ import {
 } from './InteractiveSession.actions';
 import { attemptOrderedStandUp } from './InteractiveSession.actions.failedStand';
 import {
-  d6RollerForInteractiveSessionResolvers,
   diceRollerForInteractiveSessionResolvers,
-  elevationDifferenceBetweenInteractiveSessionUnits,
   physicalContextByInteractiveSessionUnit,
   tryFinalizeAndPublishInteractiveSession,
 } from './InteractiveSession.lifecycle';
@@ -239,7 +237,7 @@ export function applyInteractiveSessionRuntimeMovementStateCommand(
       session: context.getSession(),
       unitId,
       patch,
-      diceRoller: d6RollerForInteractiveSessionResolvers(context),
+      diceRoller: context.d6Roller,
       tonnageByUnit: context.tonnageByUnit,
     }),
   );
@@ -312,13 +310,13 @@ export function applyInteractiveSessionPhysicalAttackCommand(
     physicalContextByInteractiveSessionUnit(context).get(attackerId);
   if (!baseContext) return;
 
-  const elevationDifference = elevationDifferenceBetweenInteractiveSessionUnits(
-    context,
-    attackerId,
-    targetId,
-  );
   const target = session.currentState.units[targetId];
   const attacker = entryAt(session.currentState.units, attackerId);
+  const elevationDifference = elevationDifferenceBetween(
+    context.grid,
+    attacker,
+    target,
+  );
   // A jump jet attack counts working jets, not the wing's MP.
   const movement = resolveRuntimeMovementCapability(
     attacker,
@@ -417,7 +415,7 @@ export function ejectInteractiveSessionUnit(
 
   const events = ejectionEvents(session, unitId, {
     reason: 'player_declared',
-    d6Roller: d6RollerForInteractiveSessionResolvers(context),
+    d6Roller: context.d6Roller,
   });
   if (events.length === 0) return;
   for (const event of events)

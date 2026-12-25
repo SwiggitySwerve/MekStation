@@ -10,10 +10,6 @@
  * defines what it *currently has* after wear and tear. Repair flows
  * eventually return combat state toward construction state.
  *
- * Phase 3 Wave 2 — `add-post-battle-processor`. Wave 3 (salvage/repair)
- * will consume this. Wave 5 (engine wiring) will populate it via the
- * `pendingBattleOutcomes` queue + `postBattleProcessor`.
- *
  * @module types/campaign/UnitCombatState
  */
 

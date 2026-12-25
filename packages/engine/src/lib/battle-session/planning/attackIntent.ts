@@ -1,5 +1,5 @@
 /**
- * The composed volley before it is fired (design D2/D6/D7): pure reducers over
+ * The composed volley before it is fired: pure reducers over
  * the stored `IAttackIntentState` (`focusedTargetId` + `assignments` +
  * `composedTwist`), and the derived primary and secondary targets and
  * per-target groups. To-hit, heat and penalty values come from the rules
@@ -18,10 +18,6 @@ import type {
 } from '@/types/gameplay/CombatLocationTypes';
 import type { VehicleTurret } from '@/utils/gameplay/vehicleTurretLifecycle';
 
-// ---------------------------------------------------------------------------
-// Initial state
-// ---------------------------------------------------------------------------
-
 /** Empty composition: nothing focused, nothing assigned, no twist. */
 export const INITIAL_ATTACK_INTENT_STATE: IAttackIntentState = {
   focusedTargetId: null,
@@ -29,12 +25,8 @@ export const INITIAL_ATTACK_INTENT_STATE: IAttackIntentState = {
   composedTwist: null,
 };
 
-// ---------------------------------------------------------------------------
-// Reducers (pure)
-// ---------------------------------------------------------------------------
-
 /**
- * Focus an enemy as the working target (D6 target-first). Focusing never
+ * Focus an enemy as the working target (target first). Focusing never
  * changes assignments — it only routes subsequent weapon toggles.
  */
 export function focusTargetReducer(
@@ -138,7 +130,7 @@ export function setAssignmentModeReducer(
 }
 
 /**
- * Set or clear the torso-twist intent (D7). The reducer stores the value
+ * Set or clear the torso-twist intent. The reducer stores the value
  * only — arc-feasibility recomputation is a derived concern (selectors and
  * the map read `composedTwist` live), so clearing the twist restores prior
  * gating exactly by construction.
@@ -205,10 +197,6 @@ export function setAimedLocationReducer(
 export function clearAttackIntentReducer(): IAttackIntentState {
   return INITIAL_ATTACK_INTENT_STATE;
 }
-
-// ---------------------------------------------------------------------------
-// Selectors (pure derivations — never stored)
-// ---------------------------------------------------------------------------
 
 /**
  * The volley's primary target: the FIRST assignment's target (per

@@ -52,10 +52,6 @@ test('existing biped armor edits preserve caps, draft and unit isolation @custom
   // max ("61 / 62") with its front share under it ("F 47"); the rear inset
   // plate shows "R 14". Front and rear share the max, so no per-side maximum
   // is drawn.
-  // The inspector header no longer repeats the summary strip's "pts from" line.
-  await expect(
-    page.getByRole('heading', { name: 'Armor Inspector' }).locator('..'),
-  ).not.toContainText('pts from');
   await expect(
     page.locator('[data-armor-face-location="Center Torso"]'),
   ).toHaveText(['F 47', 'R 14']);

@@ -55,10 +55,9 @@ describe('HeatGlow', () => {
     expect(hotSvg.querySelector("[data-testid='heat-glow-pulse']")).toBeNull();
 
     const criticalSvg = renderInSvg(<HeatGlow heat={20} />);
-    expect(getByTestId(criticalSvg, 'heat-glow-pulse')).toHaveAttribute(
-      'dur',
-      '1.5s',
-    );
+    expect(getByTestId(criticalSvg, 'heat-glow-pulse')).toHaveStyle({
+      animationDuration: '1.5s',
+    });
     expect(
       getByTestId(criticalSvg, 'heat-glow-critical-core'),
     ).toBeInTheDocument();
@@ -215,10 +214,9 @@ describe('AmmoExplosionAura', () => {
     expect(root).toHaveAttribute('pointer-events', 'none');
     expect(root).toHaveAttribute('data-layer-order', 'ammo-explosion-aura');
     expect(root).toHaveAttribute('data-dismiss-transition-ms', '300');
-    expect(getByTestId(svg, 'ammo-explosion-aura-pulse')).toHaveAttribute(
-      'dur',
-      '1s',
-    );
+    expect(getByTestId(svg, 'ammo-explosion-aura-pulse')).toHaveStyle({
+      animationDuration: '1s',
+    });
     expect(getByTestId(svg, 'ammo-explosion-aura-halo')).toHaveAttribute(
       'filter',
       'url(#ammo-explosion-aura-risk-a)',
@@ -341,7 +339,7 @@ describe('heat and shutdown visual indicator lane', () => {
       </>,
     );
 
-    expect(svg.querySelector('animate')).toBeNull();
+    expect(svg.querySelector('animate, .pulse')).toBeNull();
     expect(
       getByTestId(svg, 'ammo-explosion-aura-red-ring'),
     ).toBeInTheDocument();

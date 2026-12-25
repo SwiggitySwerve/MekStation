@@ -14,6 +14,7 @@ import {
 } from '@/lib/campaign/personnel/statusRules';
 import { secondJobsFor } from '@/lib/campaign/personnel/supportSkills';
 import { staffTraining } from '@/lib/campaign/progression/serviceExperience';
+import { SKILL_PRICE_RULE } from '@/lib/campaign/progression/skillCostTraits';
 import { getNumShares } from '@/lib/campaign/ranks/rankPay';
 import {
   getRankNameByIndex,
@@ -272,6 +273,9 @@ export function ServicePanel({
             <p id="training-missing-xp" className="text-text-theme-secondary">
               Need {training.cost - entry.xp} more XP.
             </p>
+          )}
+          {training && (
+            <p className="text-text-theme-secondary">{SKILL_PRICE_RULE}</p>
           )}
         </Group>
       )}
