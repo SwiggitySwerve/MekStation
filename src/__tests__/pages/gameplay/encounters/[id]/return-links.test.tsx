@@ -252,6 +252,32 @@ describe('encounter detail launch link', () => {
       `${ENCOUNTER_PATH}/pre-battle${query}`,
     );
   });
+
+  it('waits until a typed turn limit is stored', async () => {
+    routeTo(null, '');
+    let store = (): void => undefined;
+    const updateEncounter = jest.fn(
+      () => new Promise<boolean>((resolve) => (store = () => resolve(true))),
+    );
+    await renderPage(EncounterDetailPage, makeEncounter(), {
+      loadEncounters: async () => undefined,
+      updateEncounter,
+    });
+    fireEvent.click(screen.getByText('Edit Victory Conditions and Rules'));
+    await act(async () => {
+      fireEvent.change(screen.getByLabelText('Max Turns'), {
+        target: { value: '18' },
+      });
+    });
+    await act(async () => {
+      fireEvent.click(screen.getByTestId('launch-encounter-btn'));
+    });
+    expect(updateEncounter).toHaveBeenCalledTimes(1);
+    expect(mockPush).not.toHaveBeenCalled();
+
+    await act(async () => store());
+    expect(mockPush).toHaveBeenCalledWith(`${ENCOUNTER_PATH}/pre-battle`);
+  });
 });
 
 describe.each(PAGES)('$name return links', ({ subpath, Page, testId }) => {
