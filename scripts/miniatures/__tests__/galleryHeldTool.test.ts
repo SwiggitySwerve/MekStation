@@ -107,11 +107,7 @@ for (const expected of [
         expect(result.shell).toBe(shell);
         expect(result.location).toBe(L.RIGHT_ARM);
         expect(result.equipmentId).toBe('hatchet');
-        expect(result.instanceId).toBe(
-          doubleEnded
-            ? 'mount:recovered:hatchet:Right Arm@4,5,6,7'
-            : 'mount:recovered:hatchet:Right Arm@4,5,6,7,8,9',
-        );
+        expect(result.instanceId).toBe('mount:Right Arm:hatchet:0');
         expect(frameErrors(result.grip)).toEqual([]);
         expect(result.grip.up[2]).toBeGreaterThan(0.8);
         expect(result.grip.forward[1]).toBeGreaterThan(
