@@ -254,6 +254,7 @@ test('one person fights three computers without waiting for anybody', async ({
     await page.getByRole('button', { name: 'Choose Units' }).click();
     for (const seat of ['Bravo 1', 'Charlie 1', 'Delta 1'])
       await expect(page.getByLabel(`${seat} Player`)).toHaveValue('computer');
+    await expect(page.getByText('Loading…')).toHaveCount(0);
     await picture('choose-units');
     await page.getByRole('button', { name: 'Create Match' }).click();
 
