@@ -81,8 +81,9 @@ import {
 
 export type { GameplayLayoutProps } from './GameplayLayout.types';
 
-/** One shared list: a new one on every hover rebuilds the tokens and ranges. */
+/** Shared lists: a new one on every render rebuilds the tokens and ranges. */
 const NO_TARGETS: readonly string[] = [];
+const NO_RANGE: NonNullable<GameplayLayoutProps['movementRange']> = [];
 
 /**
  * Main gameplay layout with split view.
@@ -108,7 +109,7 @@ export function GameplayLayout({
   interactivePhase,
   hitChance,
   validTargetIds = NO_TARGETS,
-  movementRange: movementRangeProp = [],
+  movementRange: movementRangeProp = NO_RANGE,
   hoveredHex: hoveredHexProp,
   hoverMovementInfo: hoverMovementInfoProp,
   highlightPath: highlightPathProp = [],

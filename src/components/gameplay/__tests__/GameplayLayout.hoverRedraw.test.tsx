@@ -208,4 +208,28 @@ describe('hexes redrawn by the play page in the movement phase', () => {
       `${Movement}:walk`,
     ]);
   });
+
+  it('redraws nothing in the weapon phase for a page that passes no range', () => {
+    const weaponSession = H.createWeaponPhaseSession(2);
+    const page = (className: string) => (
+      <H.GameplayLayout
+        {...shared}
+        session={weaponSession}
+        interactiveSession={weaponInteractiveSession}
+        unitWeapons={weapons}
+        selectedUnitId="unit-player-1"
+        className={className}
+      />
+    );
+    const weaponInteractiveSession =
+      H.createInteractiveSessionStub(weaponSession);
+    const weapons = {
+      ...H.createDemoWeapons(),
+      'unit-player-1': [H.createSmallLaser()],
+    };
+    const { rerender } = H.render(page('first'));
+    mockDrawn.length = 0;
+    rerender(page('second'));
+    expect(mockDrawn).toEqual([]);
+  });
 });
