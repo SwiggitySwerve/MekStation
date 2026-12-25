@@ -24,10 +24,7 @@ import { authenticateRequest } from '@/lib/multiplayer/server/auth';
 import { getCampaignHostRegistry } from '@/lib/multiplayer/server/CampaignHostRegistry';
 import { settleCoopMission } from '@/lib/multiplayer/server/coopBattleSettlement';
 import { readCoopMissionOutcome } from '@/lib/multiplayer/server/coopMissionOutcome';
-import {
-  noPerViewerRevealProjection,
-  FOG_REFUSAL,
-} from '@/lib/multiplayer/server/fogMatchAdmission';
+import { matchMetaFor } from '@/lib/multiplayer/server/fogMatchMeta';
 import { getDefaultMatchStore } from '@/lib/multiplayer/server/getDefaultMatchStore';
 import {
   isMatchNotFound,
@@ -110,17 +107,13 @@ async function handler(
       if (!participant) {
         throw new MatchNotFoundError(id);
       }
-      if (noPerViewerRevealProjection(meta.config)) {
-        res.status(403).json({ error: FOG_REFUSAL });
-        return;
-      }
       const outcome =
         meta.hostPlayerId === auth.playerId
           ? await readCoopMissionOutcome(store, meta)
           : undefined;
       const onCampaign = outcome && (await settleCoopMission(store, meta));
       res.status(200).json({
-        meta,
+        meta: matchMetaFor(meta, auth.playerId),
         ...(outcome ? { outcome, onCampaign } : {}),
       });
       return;
