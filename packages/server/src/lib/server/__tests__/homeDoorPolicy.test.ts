@@ -190,6 +190,7 @@ describe('home door routes of a co-op campaign', () => {
     ['GET', '/api/units?includeBV=true'],
     ['GET', '/api/encounters'],
     ['GET', `${own}/assigned-design?unitId=u1&unitRef=atlas-as7-d`],
+    ['GET', '/api/multiplayer/matches/session-1/participants'],
   ])('allows %s %s', (method, target) =>
     expect(route(method, target)).toBe('app'),
   );
@@ -231,6 +232,9 @@ describe('home door routes of a co-op campaign', () => {
     ['GET', '/api/pilots'],
     ['GET', '/api/units/custom'],
     ['GET', '/api/multiplayer/matches/session-1'],
+    ['GET', '/api/multiplayer/matches/session-2/participants'],
+    ['POST', '/api/multiplayer/matches/session-1/participants'],
+    ['GET', '/api/multiplayer/matches/session-1/participants?x=1'],
     ['GET', '/api/multiplayer/matches'],
     ['GET', '/api/multiplayer/invites/ABC234'],
     ['GET', '/api/multiplayer/invites/ZZZ999?campaignIdentity=1'],
