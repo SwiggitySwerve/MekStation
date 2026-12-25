@@ -367,7 +367,8 @@ export function unitStateToToken(
     isActiveTarget: flags.isActiveTarget ?? false,
     isSecondaryTarget: flags.isSecondaryTarget ?? false,
     attackInfeasibleReason: flags.attackInfeasibleReason,
-    isDestroyed: state.destroyed,
+    // An abandoned unit is a wreck; one out of sight does not give that away.
+    isDestroyed: state.destroyed || (state.hasEjected === true && !isHidden),
     ...(flags.isActiveUnit ? { isActiveUnit: true } : {}),
     // Posture is visible information; a hidden contact keeps none.
     ...(state.prone && !isHidden ? { isProne: true } : {}),
