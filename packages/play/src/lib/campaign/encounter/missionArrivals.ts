@@ -36,7 +36,7 @@ import {
   type ICommandRoster,
   isCompany,
 } from '../campaignForces';
-import { brokeThrough } from '../contracts/interception';
+import { brokeThrough, mayBreakThrough } from '../contracts/interception';
 import { createKeyedRandom } from '../utils/campaignRng';
 
 /** `REINFORCEMENT_TARGET_NUMBER`, CampaignOption.java:1133. */
@@ -258,11 +258,13 @@ export function reinforcementTerms(
       if (result === 'turnedBack')
         return 'Its force was turned back and cannot reach this battle.';
       const stored = kept?.[group];
-      return result === 'intercepted' ||
-        // Only those who fought their way out go on.
-        (stored?.result === 'intercepted' && !stored.unitIds.includes(unitId))
-        ? 'Its force was caught on the way and cannot reach this battle.'
-        : undefined;
+      if (stored?.result !== 'intercepted') return undefined;
+      if (!stored.unitIds.includes(unitId))
+        return 'Its force was caught on the way. Only the units sent then can still join.';
+      if (result !== 'intercepted') return undefined;
+      return mayBreakThrough(contract, battle, group)
+        ? 'Caught on the way. It can join after winning its own battle.'
+        : 'Caught on the way and did not get through.';
     },
     roll,
   };

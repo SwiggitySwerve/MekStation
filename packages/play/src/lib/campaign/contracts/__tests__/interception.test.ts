@@ -10,7 +10,7 @@ import { CombatRole } from '@/types/campaign/scenario/scenarioTypes';
 import { TerrainPreset, VictoryConditionType } from '@/types/encounter';
 
 import { battleSetup } from '../../encounter/buildEncounterFromScenario';
-import { openBattles } from '../contractBattles';
+import { battleToFight, openBattles } from '../contractBattles';
 import { enemyKeepsField, withInterceptions } from '../interception';
 
 const MAIN = {
@@ -70,6 +70,18 @@ it('comes once, and not at all when nobody was intercepted', () => {
   expect(
     withInterceptions(CONTRACT, { ...MAIN, reinforcements: {} }, CAMPAIGN),
   ).toBe(CONTRACT);
+});
+
+it('stays open on its own when the battle it was meant for is over', () => {
+  if (!isContract(after)) throw new Error('not a contract');
+  const over = {
+    ...after,
+    battles: after.battles!.map((battle) =>
+      battle.id === MAIN.id ? { ...battle, matchId: 'match-main' } : battle,
+    ),
+  };
+  expect(openBattles(over)).toEqual([own]);
+  expect(battleToFight(over)).toEqual(own);
 });
 
 it('is won by crippling a third of the enemy, on rough ground', () => {

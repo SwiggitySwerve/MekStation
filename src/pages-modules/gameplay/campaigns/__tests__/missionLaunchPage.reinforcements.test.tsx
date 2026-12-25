@@ -408,7 +408,7 @@ describe('what the player reads', () => {
   it('leads to the battle of a force that was caught', () => {
     show({ result: 'intercepted' });
     expect(screen.getByRole('dialog')).toHaveTextContent(
-      /Far Lance: Caught.*battle of its own today\. If it wins, its units can still join this one\./,
+      /Far Lance: Caught.*battle of its own today\. Fight that one first if you want its units here\./,
     );
     expect(
       screen.getByRole('link', { name: 'Go to Its Battle' }),

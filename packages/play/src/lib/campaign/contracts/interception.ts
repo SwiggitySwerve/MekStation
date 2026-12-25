@@ -56,14 +56,30 @@ export const interceptionId = (
   forceId: string,
 ): string => `${id}-intercepted-${forceId}`;
 
+const ownBattle = (
+  { battles }: IContract,
+  battle: IContractBattle,
+  forceId: string,
+): IContractBattle | undefined =>
+  battles?.find(({ id }) => id === interceptionId(battle, forceId));
+
+/** Whether the force can still fight the battle it was intercepted in. */
+export function mayBreakThrough(
+  contract: IContract,
+  battle: IContractBattle,
+  forceId: string,
+): boolean {
+  const own = ownBattle(contract, battle, forceId);
+  return !!own && own.matchId === undefined && own.refusedOn === undefined;
+}
+
 /** Whether the force won the battle it was intercepted in, and may go on. */
 export function brokeThrough(
   contract: IContract,
   battle: IContractBattle,
   forceId: string,
 ): boolean {
-  const id = interceptionId(battle, forceId);
-  const matchId = contract.battles?.find((one) => one.id === id)?.matchId;
+  const matchId = ownBattle(contract, battle, forceId)?.matchId;
   return (
     matchId !== undefined &&
     !!contract.lifecycle?.results.some(

@@ -307,12 +307,14 @@ describe('a force the enemy catches', () => {
         fire: { result: 'intercepted' as const, unitIds: ['fire-1'] },
       },
     };
-    const after = (result?: 'victory' | 'defeat') => {
+    const after = (end?: 'victory' | 'defeat' | 'refused') => {
+      const result = end === 'refused' ? undefined : end;
       const campaign = company();
       const contract = campaign.missions.get('contract-1') as IContract;
       const own = {
         id: 'scn-1-intercepted-fire',
         ...(result && { matchId: 'match-1' }),
+        ...(end === 'refused' && { refusedOn: '3025-01-01' }),
       } as IContractBattle;
       return termsOf(
         {
@@ -336,14 +338,19 @@ describe('a force the enemy catches', () => {
         caught,
       )!;
     };
-    const REFUSED =
-      'Its force was caught on the way and cannot reach this battle.';
-    expect(after().refusalOf('fire-1')).toBe(REFUSED);
-    expect(after('defeat').refusalOf('fire-1')).toBe(REFUSED);
+    expect(after().refusalOf('fire-1')).toBe(
+      'Caught on the way. It can join after winning its own battle.',
+    );
+    const LOST = 'Caught on the way and did not get through.';
+    expect(after('defeat').refusalOf('fire-1')).toBe(LOST);
+    // Declined, or its day passed.
+    expect(after('refused').refusalOf('fire-1')).toBe(LOST);
     const won = after('victory');
     expect(won.refusalOf('fire-1')).toBeUndefined();
     // Its lance mate was not sent, so it did not fight its way out.
-    expect(won.refusalOf('fire-2')).toBe(REFUSED);
+    expect(won.refusalOf('fire-2')).toBe(
+      'Its force was caught on the way. Only the units sent then can still join.',
+    );
     expect(forcesToRoll(won, ['fire-1'])).toEqual([]);
     expect(missionArrivals(won, ['alpha-1', 'fire-1'], SPEEDS)).toEqual(
       new Map([['fire-1', { turn: 8, delayed: false }]]),

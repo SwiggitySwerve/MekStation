@@ -57,7 +57,7 @@ function resultText(
   if (result === 'turnedBack')
     return 'It could not get through and is not in this battle.';
   if (result === 'intercepted')
-    return 'It fights a battle of its own today. If it wins, its units can still join this one.';
+    return 'It fights a battle of its own today. Fight that one first if you want its units here.';
   const arrives =
     arrival === 'start'
       ? 'It starts on the map.'
