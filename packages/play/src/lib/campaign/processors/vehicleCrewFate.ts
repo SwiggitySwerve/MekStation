@@ -20,10 +20,10 @@ import { PilotFinalStatus } from '@/types/combat/CombatOutcome';
 
 type PersonState = IUnitCombatDelta['pilotState'];
 
-/** The new hits of one person, 0 to 6, and what they come to. */
+/** A person after new hits; six with the old wounds kill (`:2615-2618`). */
 function stateAfter(hits: number, before = 0): PersonState {
   const wounds = Math.min(MAX_WOUNDS, before + hits);
-  const killed = hits >= MAX_WOUNDS;
+  const killed = wounds >= MAX_WOUNDS;
   return {
     conscious: !killed,
     wounds,

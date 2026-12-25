@@ -10,6 +10,7 @@ import type {
 
 import { correctedOutcome } from '@/lib/campaign/battle/battleCorrection';
 import { settledRoster } from '@/lib/campaign/battle/settledRoster';
+import { MedicalSystem } from '@/lib/campaign/medical/medicalTypes';
 import { serializeRosterEntry } from '@/lib/campaign/persistence/rosterEntry';
 import { captureOwnPeople } from '@/lib/campaign/prisoners/captives';
 import { CampaignPilotStatus } from '@/types/campaign/CampaignPilotStatus';
@@ -239,6 +240,27 @@ describe('the driver of a lost vehicle', () => {
     expect(
       new Set(crewIds.map((id) => plan.pilotPatches.get(id)!.wounds)),
     ).toEqual(new Set([3, 6]));
+  });
+
+  it('dies when old wounds and new hits together make six', () => {
+    const base = lostTanks({ destroyed: true }, 4);
+    const plan = planBattleOutcome({
+      ...base,
+      campaign: campaignFixture({
+        options: {
+          ...base.campaign.options,
+          medicalSystem: MedicalSystem.ADVANCED,
+        },
+      }),
+    });
+    const patches = crewIds.map((id) => plan.pilotPatches.get(id)!);
+    for (const { wounds, status } of patches) {
+      expect(status === CampaignPilotStatus.KIA).toBe(wounds === 6);
+    }
+    // Only one new hit leaves somebody with four wounds alive.
+    expect(new Set(patches.map(({ wounds }) => wounds))).toEqual(
+      new Set([5, 6]),
+    );
   });
 
   it('is unhurt when the vehicle came through', () => {
