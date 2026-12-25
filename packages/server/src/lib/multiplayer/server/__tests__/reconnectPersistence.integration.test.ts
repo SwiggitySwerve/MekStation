@@ -6,6 +6,10 @@ import { join } from 'node:path';
 
 import { createMinimalGrid } from '@/engine/GameEngine.helpers';
 import { addSpectatorSeat } from '@/lib/multiplayer/server/lobby/spectatorSeats';
+import {
+  getSQLiteService,
+  resetSQLiteService,
+} from '@/services/persistence/SQLiteService';
 import { SeededRandom } from '@/simulation/core/SeededRandom';
 import { REPLAY_FIDELITY_READER_MAX_VERSION } from '@/types/gameplay/ReplayFidelityVersion';
 import { defaultSeats } from '@/types/multiplayer/Lobby';
@@ -13,9 +17,13 @@ import { defaultSeats } from '@/types/multiplayer/Lobby';
 import { DurableMatchStore } from '../DurableMatchStore';
 import { recoverActiveMatches } from '../MatchRecovery';
 import { ServerMatchHost } from '../ServerMatchHost';
+import { headOf } from './viewerHead.test-helpers';
 
 it('persists spectator removal across SQLite reopen while retaining M-M12 viewer receipts', async () => {
   const path = join(tmpdir(), `m-h2-spectator-${randomUUID()}.sqlite`);
+  // The battle's event journal, beside the match file as a device holds it.
+  resetSQLiteService();
+  getSQLiteService({ path: `${path}.journal` }).initialize();
   let store = new DurableMatchStore({ path });
   const watcher = { playerId: 'watcher', displayName: 'Watcher' };
   const matchId = 'm-h2-durable';
@@ -56,7 +64,14 @@ it('persists spectator removal across SQLite reopen while retaining M-M12 viewer
     });
     await Promise.resolve();
     await Promise.resolve();
-    const socket = { send(_data: string) {}, close() {}, readyState: 1 };
+    const frames: unknown[] = [];
+    const socket = {
+      send(data: string) {
+        frames.push(JSON.parse(data));
+      },
+      close() {},
+      readyState: 1,
+    };
     expect(await host.admitSocket(socket, watcher.playerId)).not.toBeNull();
     await host.handleSessionJoin(
       socket,
@@ -68,7 +83,12 @@ it('persists spectator removal across SQLite reopen while retaining M-M12 viewer
     );
     const issued = host.viewerIssued(watcher.playerId);
     expect(issued).toBeGreaterThan(0);
-    await host.handleDeliveryAck(watcher.playerId, issued - 1);
+    // A client's ack names the stream it read.
+    await host.handleDeliveryAck(
+      watcher.playerId,
+      issued - 1,
+      headOf(frames).streamGeneration,
+    );
     const rows = await store.listViewerDeliveryRecords(matchId);
     const ack = await store.getViewerDeliveryAcknowledgement(
       matchId,
@@ -121,6 +141,8 @@ it('persists spectator removal across SQLite reopen while retaining M-M12 viewer
   } finally {
     await recovered?.closeMatch();
     store.close();
+    resetSQLiteService();
     unlinkSync(path);
+    unlinkSync(`${path}.journal`);
   }
 });

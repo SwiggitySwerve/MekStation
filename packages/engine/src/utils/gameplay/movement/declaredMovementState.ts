@@ -8,6 +8,7 @@ import {
   type IUnitGameState,
 } from '@/types/gameplay';
 
+import { flownCombatState } from '../aerospace/flightState';
 import { turretFacingAfterChassisTurn } from '../vehicleFiringArc';
 import { hasPoorPerformance } from './poorPerformance';
 import {
@@ -18,9 +19,12 @@ import {
 type Move = Pick<
   IMovementDeclaredPayload,
   | 'to'
+  | 'path'
+  | 'flight'
   | 'facing'
   | 'movementType'
   | 'mpUsed'
+  | 'conversionStepCount'
   | 'hexesMoved'
   | 'steps'
   | 'backward'
@@ -40,8 +44,10 @@ type DeclaredMovementState = Pick<
   | 'isEvading'
   | 'evasionBonus'
   | 'sprintedThisTurn'
+  | 'convertedThisTurn'
   | 'movementMpThisTurn'
->;
+> &
+  Partial<Pick<IUnitGameState, 'combatState'>>;
 
 export function declaredMovementState(
   payload: Move,
@@ -65,6 +71,8 @@ export function declaredMovementState(
     isEvading,
     evasionBonus: isEvading ? 1 : undefined,
     sprintedThisTurn: payload.movementType === MovementType.Sprint,
+    ...(payload.conversionStepCount ? { convertedThisTurn: true } : {}),
+    ...flownCombatState(payload, unit),
     ...(hasPoorPerformance(unit) ? { movementMpThisTurn: payload.mpUsed } : {}),
   };
 }

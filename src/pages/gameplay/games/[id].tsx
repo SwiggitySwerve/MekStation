@@ -8,6 +8,7 @@ import React, { useEffect, useMemo } from 'react';
 
 import { useGameMovementPlanning } from '@/components/gameplay/battleMovement/useGameMovementPlanning';
 import { GameplayLayout } from '@/components/gameplay/GameplayLayout';
+import { resolveGameSessionShellMode } from '@/components/gameplay/gameSessionShellMode';
 import { buildQuickGameTonnageFallback } from '@/components/gameplay/quickGameTokenTonnage';
 import { ModeAvailabilityNotice } from '@/components/multiplayer/ModeAvailabilityNotice';
 import { usePhaseQueueProjection } from '@/hooks/gameplay';
@@ -25,10 +26,7 @@ import { GameSessionPlanningPanel } from '@/pages-modules/gameplay/games/GameSes
 import { gameSessionRouteContext } from '@/pages-modules/gameplay/games/GameSessionPage.route';
 import { useRecoverSpectatorMode } from '@/pages-modules/gameplay/games/GameSessionPage.spectator';
 import { GameLoading } from '@/pages-modules/gameplay/games/GameSessionPage.states';
-import {
-  resolveGameSessionShellMode,
-  useGmTacticalInterventionSurface,
-} from '@/pages-modules/gameplay/games/gmTacticalInterventionSurface';
+import { useGmTacticalInterventionSurface } from '@/pages-modules/gameplay/games/gmTacticalInterventionSurface';
 import { useGameplaySelector } from '@/stores/useGameplayStore';
 import { useQuickGameStore } from '@/stores/useQuickGameStore';
 import { GamePhase, GameSide, GameStatus } from '@/types/gameplay';

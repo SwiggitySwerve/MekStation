@@ -78,6 +78,11 @@
     {
       "id": "snub-nose-ppc",
       "location": "RIGHT_TORSO"
+    },
+    {
+      "id": "sword",
+      "location": "RIGHT_ARM",
+      "slots": [4, 5, 6]
     }
   ],
   "criticalSlots": {

@@ -2,11 +2,10 @@ import { act, renderHook } from '@testing-library/react';
 
 import type { GmRewindPreviewOutcome } from '@/components/multiplayer/gmRewindPreviewPhrasing';
 import type { GmRewindHeadOutcome } from '@/lib/multiplayer/client/readGmRewindHead';
-import type { IGameEvent } from '@/types/gameplay/GameSessionInterfaces';
 
 import { readGmRewindHead } from '@/lib/multiplayer/client/readGmRewindHead';
 import { useGmRewindProducers } from '@/pages-modules/multiplayer/useGmRewindProducers';
-import { GameEventType } from '@/types/gameplay/GameSessionInterfaces';
+import { GamePhase } from '@/types/gameplay/GameSessionInterfaces';
 
 /**
  * WHY the adapter is wrapped rather than replaced: every other row here
@@ -27,17 +26,16 @@ jest.mock('@/lib/multiplayer/client/readGmRewindHead', () => {
 const HEAD = { branchId: 'main-after-rewind', revision: 17, generation: 4 };
 const HEAD_DIGEST =
   '0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef';
-const MIRROR_EVENTS: readonly IGameEvent[] = [
-  {
-    id: 'evt-1',
-    type: GameEventType.PhaseChanged,
-    timestamp: '2026-09-17T00:00:01.000Z',
-    sequence: 6,
-    data: {},
-  } as unknown as IGameEvent,
-];
+const point = (revision: number, orderFirstRevision: number) => ({
+  revision,
+  orderFirstRevision,
+  turn: 2,
+  phase: GamePhase.Movement,
+});
+/** The order after 14 is the newest: it ends at the head, 17. */
+const POINTS = [point(9, 5), point(14, 10)];
 const EXPECTED_BODY = {
-  targetRevision: 16,
+  targetRevision: 14,
   expectedBranchId: 'main-after-rewind',
   expectedRevision: 17,
   expectedDigest: HEAD_DIGEST,
@@ -46,7 +44,7 @@ const EXPECTED_BODY = {
 const PREVIEW_ANSWER: GmRewindPreviewOutcome = {
   kind: 'preview',
   matchId: 'match-1',
-  targetRevision: 16,
+  targetRevision: 14,
   priorHead: {
     branchId: 'main-after-rewind',
     revision: 17,
@@ -65,7 +63,11 @@ const COMMITTED = {
 } as const;
 const ORIGINAL_FETCH = global.fetch;
 
-function mockFetch(status = 200, head: typeof HEAD | null = HEAD) {
+function mockFetch(
+  status = 200,
+  head: typeof HEAD | null = HEAD,
+  rewindPoints = POINTS,
+) {
   const fetchMock = jest.fn(async (input: RequestInfo | URL) => {
     const url = String(input);
     if (url === '/api/matches/match-1/head') {
@@ -79,6 +81,7 @@ function mockFetch(status = 200, head: typeof HEAD | null = HEAD) {
                 revision: head.revision,
                 effectiveGeneration: head.generation,
                 digest: HEAD_DIGEST,
+                rewindPoints,
               },
       } as Response;
     }
@@ -103,16 +106,18 @@ function headOutcomeWithDigest(
   digest: string | undefined,
 ): GmRewindHeadOutcome {
   const head = digest === undefined ? { ...HEAD } : { ...HEAD, digest };
-  return { kind: 'head', head } as unknown as GmRewindHeadOutcome;
+  return {
+    kind: 'head',
+    head,
+    rewindPoints: POINTS,
+  } as unknown as GmRewindHeadOutcome;
 }
 
 function mountHook(
   matchId: string | null = 'match-1',
   wireToken: string | null = 'wire-token',
 ) {
-  return renderHook(() =>
-    useGmRewindProducers({ matchId, wireToken, mirrorEvents: MIRROR_EVENTS }),
-  );
+  return renderHook(() => useGmRewindProducers({ matchId, wireToken }));
 }
 
 afterEach(() => {
@@ -171,24 +176,56 @@ describe('useGmRewindProducers', () => {
     },
   );
 
-  it('floors the target at zero for a zero server revision', async () => {
-    const fetchMock = mockFetch(200, { ...HEAD, revision: 0 });
+  it('says there is nothing to take back when no whole order lies before the head', async () => {
+    const fetchMock = mockFetch(200, HEAD, []);
     const { result } = mountHook();
 
     await act(async () => {
-      await result.current.onPreviewRewind();
+      await expect(result.current.onPreviewRewind()).resolves.toMatchObject({
+        kind: 'refused',
+        reason: 'rewind-target-above-head',
+      });
     });
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+  });
 
-    expect(fetchMock).toHaveBeenLastCalledWith(
-      '/api/matches/match-1/rewind-preview',
-      expect.objectContaining({
-        body: JSON.stringify({
-          ...EXPECTED_BODY,
-          targetRevision: 0,
-          expectedRevision: 0,
-        }),
-      }),
-    );
+  it('lists the points and confirms the one the GM chose', async () => {
+    const fetchMock = mockFetch();
+    const { result } = mountHook();
+    await act(async () => {
+      await result.current.onPreviewRewind(9);
+    });
+    expect(result.current.rewindPoints).toEqual(POINTS);
+    await act(async () => {
+      await result.current.onConfirmRewind();
+    });
+    const chosen = JSON.stringify({ ...EXPECTED_BODY, targetRevision: 9 });
+    expect(fetchMock.mock.calls.slice(1)).toEqual([
+      [
+        '/api/matches/match-1/rewind-preview',
+        expect.objectContaining({ body: chosen }),
+      ],
+      [
+        '/api/matches/match-1/rewind-commit',
+        expect.objectContaining({ body: chosen }),
+      ],
+    ]);
+  });
+
+  it('sends the private reason with the commit alone', async () => {
+    const fetchMock = mockFetch();
+    const { result } = mountHook();
+    await act(async () => {
+      await result.current.onPreviewRewind();
+      await result.current.onConfirmRewind(' wrong hex ');
+    });
+    const bodies = fetchMock.mock.calls
+      .slice(1)
+      .map((call) => (call as unknown as [string, RequestInit])[1].body);
+    expect(bodies).toEqual([
+      JSON.stringify(EXPECTED_BODY),
+      JSON.stringify({ ...EXPECTED_BODY, reason: 'wrong hex' }),
+    ]);
   });
 
   it('confirms the saved head without reading the changed server head again', async () => {

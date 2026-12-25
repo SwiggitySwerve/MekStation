@@ -79,12 +79,7 @@ const expected = {
   },
 };
 
-it.each([
-  undefined,
-  'atlas-as7-d',
-  'vehicles:schrek-ppc-carrier',
-  'aerospace:stuka-stu-k5',
-])(
+it.each([undefined, 'atlas-as7-d', 'vehicles:schrek-ppc-carrier'])(
   'starts %s at the same hex and facing in the AI, live state, setup events and replay',
   (ref) => {
     const hydration = roster(ref);
@@ -269,4 +264,31 @@ it('rejects a force that cannot fit before running the AI', () => {
       createDefaultTerrainWeights(),
     ).generate(input, new SeededRandom(input.seed)),
   ).toThrow(/does not fit/);
+});
+
+it('flies aircraft from the hex and facing they deploy at', () => {
+  const hydration = roster('aerospace:stuka-stu-k5');
+  const { events } = new SimulationRunner(
+    config.seed,
+    undefined,
+    undefined,
+    () => new StandStillAIPlayer(),
+    undefined,
+    hydration,
+  ).run({ ...config, turnLimit: 1 });
+  expect(poses(createInitialState(config, hydration))).toEqual(expected);
+  const flown = events.filter(
+    ({ type }) => type === GameEventType.MovementDeclared,
+  );
+  expect(flown.map(({ payload }) => payload)).toEqual(
+    expect.arrayContaining(
+      Object.entries(expected).map(([unitId, { position }]) =>
+        expect.objectContaining({
+          unitId,
+          from: position,
+          flight: expect.anything(),
+        }),
+      ),
+    ),
+  );
 });

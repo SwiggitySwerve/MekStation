@@ -5,9 +5,7 @@
 
 import { sha256 as sha256Pure } from 'js-sha256';
 
-import type { IBaseEvent, IEventChunk } from '@/types/events';
-
-import { itemAt } from '@/utils/indexed';
+import type { IBaseEvent } from '@/types/events';
 
 // =============================================================================
 // Deterministic JSON Serialization
@@ -85,42 +83,9 @@ export function hashEvent(event: IBaseEvent): string {
   return sha256Sync(canonical);
 }
 
-/**
- * Hash an array of events (merkle-style).
- * Creates a combined hash of all event hashes.
- */
-export function hashEvents(events: readonly IBaseEvent[]): string {
-  if (events.length === 0) {
-    return sha256Sync('empty');
-  }
-
-  // Hash each event
-  const eventHashes = events.map(hashEvent);
-
-  // Combine all hashes into one
-  const combined = eventHashes.join('');
-  return sha256Sync(combined);
-}
-
 // =============================================================================
-// Chunk Hashing
+// State Hashing
 // =============================================================================
-
-/**
- * Hash a chunk (excluding the hash field itself).
- */
-export function hashChunk(chunk: Omit<IEventChunk, 'hash'>): string {
-  const canonical = toCanonicalJson({
-    chunkId: chunk.chunkId,
-    campaignId: chunk.campaignId,
-    sequenceRange: chunk.sequenceRange,
-    timeRange: chunk.timeRange,
-    eventsHash: hashEvents(chunk.events),
-    summary: chunk.summary,
-    previousHash: chunk.previousHash,
-  });
-  return sha256Sync(canonical);
-}
 
 /**
  * Hash a state object for checkpoints.
@@ -128,73 +93,4 @@ export function hashChunk(chunk: Omit<IEventChunk, 'hash'>): string {
 export function hashState<T>(state: T): string {
   const canonical = toCanonicalJson(state);
   return sha256Sync(canonical);
-}
-
-// =============================================================================
-// Chain Verification
-// =============================================================================
-
-/**
- * Result of chain verification.
- */
-export interface IChainVerificationResult {
-  /** Whether the chain is valid */
-  readonly valid: boolean;
-  /** Index of first broken link (if invalid) */
-  readonly brokenAtIndex?: number;
-  /** Details of the verification failure */
-  readonly error?: string;
-}
-
-/**
- * Verify the integrity of a chain of chunks.
- * Returns true if all previousHash links are valid.
- */
-export function verifyChainIntegrity(
-  chunks: readonly IEventChunk[],
-): IChainVerificationResult {
-  if (chunks.length === 0) {
-    return { valid: true };
-  }
-
-  // First chunk should have null previousHash
-  if (itemAt(chunks, 0).previousHash !== null) {
-    return {
-      valid: false,
-      brokenAtIndex: 0,
-      error: 'First chunk should have null previousHash',
-    };
-  }
-
-  // Verify chain links
-  for (let i = 1; i < chunks.length; i++) {
-    const previousChunk = itemAt(chunks, i - 1);
-    const currentChunk = itemAt(chunks, i);
-
-    if (currentChunk.previousHash !== previousChunk.hash) {
-      return {
-        valid: false,
-        brokenAtIndex: i,
-        error: `Chunk ${i} previousHash (${currentChunk.previousHash}) does not match chunk ${i - 1} hash (${previousChunk.hash})`,
-      };
-    }
-  }
-
-  return { valid: true };
-}
-
-/**
- * Verify a single chunk has not been tampered with.
- */
-export function verifyChunk(chunk: IEventChunk): boolean {
-  const expectedHash = hashChunk({
-    chunkId: chunk.chunkId,
-    campaignId: chunk.campaignId,
-    sequenceRange: chunk.sequenceRange,
-    timeRange: chunk.timeRange,
-    events: chunk.events,
-    summary: chunk.summary,
-    previousHash: chunk.previousHash,
-  });
-  return chunk.hash === expectedHash;
 }

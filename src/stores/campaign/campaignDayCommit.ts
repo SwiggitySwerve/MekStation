@@ -254,6 +254,12 @@ export function installDays(
     outcomeApplyErrors: day.outcomeApplyErrors,
   });
   recordStoredCampaign(snapshot, campaign);
+  // A save reads the forces from their own store: give it what the days left.
+  const forcesStore = get().forcesStore;
+  if (forcesStore && campaign.forces !== snapshot.campaign.forces) {
+    snapshot.appliedForces = new Map(campaign.forces);
+    forcesStore.setState({ forces: snapshot.appliedForces });
+  }
   installFinishedRefits(snapshot, campaign);
   syncReportMissions(get, day.report.campaign);
   days.forEach((each) =>

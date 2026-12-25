@@ -250,16 +250,6 @@ export function resolveXXLEngineSide(
     : EngineType.XXL;
 }
 
-/**
- * Get all engine definitions for a tech base
- */
-export function getEnginesForTechBase(techBase: TechBase): EngineDefinition[] {
-  return ENGINE_DEFINITIONS.filter(
-    (def) =>
-      def.techBase === techBase || def.techBase === TechBase.INNER_SPHERE,
-  );
-}
-
 interface JavaEngineDates {
   readonly is?: number;
   readonly clan?: number;

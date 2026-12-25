@@ -25,6 +25,7 @@ export const POSTURE_SHORTCUTS: readonly IPostureShortcut[] = [
   { action: 'HULL_DOWN', label: 'Hull Down', key: 'H' },
   { action: 'GO_PRONE', label: 'Go Prone', key: 'P' },
   { action: 'EVADE', label: 'Evade', key: 'V' },
+  { action: 'TURN_PRONE', label: 'Turn While Prone', key: 'T' },
 ];
 
 export function postureShortcutFor(

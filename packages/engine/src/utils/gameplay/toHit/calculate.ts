@@ -42,9 +42,11 @@ import {
   calculateSecondaryTargetModifier,
   calculateSensorDamageModifier,
   calculateActuatorDamageModifier,
+  calculateProtoArmModifier,
   calculateShieldModifier,
   calculateAttackerProneModifier,
   calculateOutOfControlModifier,
+  calculateAircraftSystemModifiers,
   calculateSpottingAttackerModifier,
   calculateIndirectFireModifier,
   calculateCalledShotModifier,
@@ -413,6 +415,12 @@ function collectAttackerConditionModifiers({
   );
   appendModifier(
     modifiers,
+    calculateProtoArmModifier(
+      weaponId ? attacker.protoArmCriticalsByWeapon?.[weaponId] : undefined,
+    ),
+  );
+  appendModifier(
+    modifiers,
     calculateShieldModifier(
       weaponId ? attacker.shieldToHitByWeapon?.[weaponId] : undefined,
     ),
@@ -440,6 +448,7 @@ function collectAttackerConditionModifiers({
     modifiers,
     calculateOutOfControlModifier(attacker.outOfControl),
   );
+  modifiers.push(...calculateAircraftSystemModifiers(attacker.aircraftHits));
 
   return modifiers;
 }

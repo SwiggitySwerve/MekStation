@@ -13,6 +13,7 @@ import type {
 import {
   SUPPORTED_PHYSICAL_WEAPON_ATTACK_TYPES,
   type PhysicalAttackLimb,
+  type PhysicalOrderLimb,
   type PhysicalAttackType,
 } from './types';
 
@@ -79,7 +80,7 @@ export function weaponLocationOfLimb(
 }
 
 export function isTorsoLimb(
-  limb: PhysicalAttackLimb | null | undefined,
+  limb: PhysicalOrderLimb | null | undefined,
 ): boolean {
   return (
     limb === 'leftTorso' || limb === 'rightTorso' || limb === 'centerTorso'

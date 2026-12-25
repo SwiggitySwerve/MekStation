@@ -8,6 +8,7 @@ import {
 import { createUnitEjectedEvent } from '@/utils/gameplay/gameEvents';
 
 import {
+  phaseAlternation,
   getActivePhaseUnitId,
   getPhaseActivationOrder,
 } from '../gameSessionActivation';
@@ -53,6 +54,42 @@ function phaseSession(
   while (session.currentState.phase !== phase) session = advancePhase(session);
   return session;
 }
+
+it('five ProtoMechs act in one activation, whoever of the Point is left', () => {
+  const session = phaseSession(GamePhase.Movement);
+  const { units } = session.currentState;
+  const proto = (id: string) => ({
+    ...units['player-1'],
+    id,
+    combatState: { kind: 'proto' },
+  });
+  const protos = [1, 2, 3, 4, 5, 6, 7].map((number) => `proto-${number}`);
+  const field = {
+    ...units,
+    ...Object.fromEntries(protos.map((id) => [id, proto(id)])),
+  } as unknown as typeof units;
+  const order = (own: readonly string[]) =>
+    phaseAlternation({ phase: GamePhase.WeaponAttack, units: field }, own, [
+      'opponent-1',
+      'opponent-2',
+    ]);
+  expect(order(['player-1', ...protos])).toEqual([
+    'player-1',
+    'opponent-1',
+    ...protos.slice(0, 5),
+    'opponent-2',
+    'proto-6',
+    'proto-7',
+  ]);
+  // The seventh stays in the second Point after losses in the first.
+  expect(order(['proto-2', 'proto-5', 'proto-7'])).toEqual([
+    'proto-2',
+    'proto-5',
+    'opponent-1',
+    'proto-7',
+    'opponent-2',
+  ]);
+});
 
 describe('phase activation history and unfinished declarations', () => {
   it.each(['missing', 'undefined'])(

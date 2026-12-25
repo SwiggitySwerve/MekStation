@@ -27,6 +27,7 @@ import {
   SEAT_OF,
   type IWireEvent,
 } from './sequencedHost.test-helpers';
+import { headOf } from './viewerHead.test-helpers';
 
 const MATCH_ID = 'slow-viewer-sealed';
 const VIEWER = 'pB';
@@ -131,7 +132,8 @@ async function acknowledge(
   const numbers = new Set(handed(frames).map((item) => item.number));
   let held = -1;
   while (numbers.has(held + 1)) held += 1;
-  if (held >= 0) await host.handleDeliveryAck(VIEWER, held);
+  if (held >= 0)
+    await host.handleDeliveryAck(VIEWER, held, headOf(frames).streamGeneration);
 }
 
 const join = (host: ServerMatchHost, socket: ReturnType<typeof connection>) =>

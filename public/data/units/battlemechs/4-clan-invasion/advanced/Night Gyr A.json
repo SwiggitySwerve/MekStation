@@ -195,5 +195,7 @@
   },
   "mulId": 2263,
   "role": "Skirmisher",
-  "source": "TR:3058U,TR:J"
+  "source": "TR:3058U,TR:J",
+  "isOmni": true,
+  "baseChassisHeatSinks": 12
 }

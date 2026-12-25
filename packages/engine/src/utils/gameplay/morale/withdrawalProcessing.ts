@@ -16,22 +16,25 @@
  *
  * Each function is pure with respect to the session: it returns the
  * next `IGameSession`. They reuse the existing `appendEvent` +
- * `RetreatAI.hasReachedEdge` machinery — no parallel retreat code path
+ * `hasReachedEdge` machinery — no parallel retreat code path
  * (design D6).
  */
 
+import type { GameSide, IGameSession, IUnitGameState } from '@/types/gameplay';
 import type { ICombatLog } from '@/types/gameplay/GameSessionStateTypes';
 
-import { hasReachedEdge, resolveEdge } from '@/simulation/ai/RetreatAI';
-import { type IGameSession } from '@/types/gameplay';
+import { resolveEdge } from '@/simulation/ai/RetreatAI';
+import { isInFlight } from '@/utils/gameplay/aerospace/flightState';
 import {
   createForcedWithdrawalTriggeredEvent,
   createUnitRetreatedEvent,
   createWithdrawalDeclaredEvent,
 } from '@/utils/gameplay/gameEvents';
 import { appendEvent } from '@/utils/gameplay/gameSession';
+import { hasReachedEdge } from '@/utils/gameplay/mapEdge';
 import { getUnitOperability } from '@/utils/gameplay/unitOperability';
 
+import { missionExitEdge } from '../objectives/battleMission';
 import {
   collectForcedWithdrawals,
   forcedWithdrawalApplies,
@@ -148,6 +151,8 @@ export function applyWithdrawalEdgeExits<Log extends ICombatLog>(
     const unit = updated.currentState.units[unitId];
     if (!unit) continue;
     if (!getUnitOperability(unit).onField) continue;
+    // An aircraft leaves by its flight (gameSessionControlRolls.ts).
+    if (isInFlight(unit)) continue;
     if (!unit.isWithdrawing && !unit.isRetreating) continue;
     if (!unit.retreatTargetEdge) continue;
     if (
@@ -175,6 +180,73 @@ export function applyWithdrawalEdgeExits<Log extends ICombatLog>(
   return updated;
 }
 
+/** Takes every unit a conceding side has left off the field, by its nearest edge. */
+export function withdrawSide<Log extends ICombatLog>(
+  session: Log,
+  side: GameSide,
+): Log {
+  let updated = session;
+  const { turn, phase, units } = session.currentState;
+  for (const [unitId, unit] of Object.entries(units)) {
+    if (unit.side !== side || !getUnitOperability(unit).onField) continue;
+    updated = appendEvent(
+      updated,
+      createUnitRetreatedEvent(
+        updated.id,
+        updated.events.length,
+        turn,
+        phase,
+        unitId,
+        nearestEdge(updated, unit) ?? 'south',
+      ),
+    );
+  }
+  return updated;
+}
+
+function nearestEdge(session: ICombatLog, unit: IUnitGameState) {
+  return resolveEdge(
+    { retreatEdge: 'nearest' } as Parameters<typeof resolveEdge>[0],
+    unit.position,
+    session.config.mapRadius,
+  );
+}
+
+/**
+ * A unit that a mission sends over an edge leaves when its move ends there.
+ * One that is withdrawing goes by its own edge instead.
+ */
+export function applyMissionExits<Log extends ICombatLog>(session: Log): Log {
+  let updated = session;
+  for (const unitId of session.currentState.mission?.exit?.unitIds ?? []) {
+    const unit = updated.currentState.units[unitId];
+    const edge = missionExitEdge(updated.currentState, unitId);
+    if (
+      !unit ||
+      !edge ||
+      !getUnitOperability(unit).onField ||
+      unit.isWithdrawing ||
+      unit.isRetreating ||
+      !hasReachedEdge(unit.position, edge, updated.config.mapRadius)
+    )
+      continue;
+    const { turn, phase } = updated.currentState;
+    updated = appendEvent(
+      updated,
+      createWithdrawalDeclaredEvent(
+        updated.id,
+        updated.events.length,
+        turn,
+        phase,
+        unitId,
+        edge,
+        'player',
+      ),
+    );
+  }
+  return applyWithdrawalEdgeExits(updated);
+}
+
 /**
  * Per `add-combat-morale-and-withdrawal`: run the in-battle morale pass
  * and the withdrawal-processing chain at the end of a phase. Order
@@ -200,10 +272,8 @@ export function runMoraleAndWithdrawalPass<Log extends ICombatLog>(
   next = applyForcedWithdrawalCheck(next, (unitId) => {
     const unit = next.currentState.units[unitId];
     if (!unit) return null;
-    return resolveEdge(
-      { retreatEdge: 'nearest' } as Parameters<typeof resolveEdge>[0],
-      unit.position,
-      next.config.mapRadius,
+    return (
+      missionExitEdge(next.currentState, unitId) ?? nearestEdge(next, unit)
     );
   });
   next = applyWithdrawalEdgeExits(next);

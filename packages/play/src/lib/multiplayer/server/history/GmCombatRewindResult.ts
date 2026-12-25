@@ -5,6 +5,18 @@
 
 import type { IAffectedArtifact } from '@/lib/events/journal/EventHistoryArtifactTypes';
 import type { IActiveBranchHead } from '@/lib/events/journal/EventHistoryExpectedHead';
+import type { GamePhase } from '@/types/gameplay/GameSessionInterfaces';
+
+/** One point a battle can go back to: the end of a whole order. */
+export interface IGmRewindPoint {
+  /** The last event the battle would keep. */
+  readonly revision: number;
+  /** Where the order that ends here began. */
+  readonly orderFirstRevision: number;
+  /** The turn and phase the battle resumes in. */
+  readonly turn: number;
+  readonly phase: GamePhase;
+}
 
 /**
  * Every way a preview can be refused. A closed set, so a caller can
@@ -38,7 +50,9 @@ export type GmCombatRewindPreviewRefusal =
   | 'STALE_GENERATION'
   /** The target sits outside the branch it would truncate. */
   | 'rewind-target-above-head'
-  | 'rewind-target-below-branch-base';
+  | 'rewind-target-below-branch-base'
+  /** The target would keep only part of an order. */
+  | 'rewind-target-inside-order';
 
 export type GmCombatRewindPreviewResult =
   | {
@@ -71,6 +85,7 @@ export const GM_COMBAT_REWIND_COMMIT_REFUSALS = [
   'STALE_GENERATION',
   'rewind-target-above-head',
   'rewind-target-below-branch-base',
+  'rewind-target-inside-order',
   'candidate-verification-failed',
   'generation-exhausted',
   'correction-lease-held',

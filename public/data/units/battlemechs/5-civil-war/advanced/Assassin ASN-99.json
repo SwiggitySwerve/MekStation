@@ -66,6 +66,11 @@
     {
       "id": "tag",
       "location": "HEAD"
+    },
+    {
+      "id": "sword",
+      "location": "LEFT_ARM",
+      "slots": [4, 5, 6]
     }
   ],
   "criticalSlots": {

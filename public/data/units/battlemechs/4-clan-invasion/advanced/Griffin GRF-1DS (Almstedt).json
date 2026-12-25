@@ -58,6 +58,11 @@
     {
       "id": "lrm-15",
       "location": "LEFT_TORSO"
+    },
+    {
+      "id": "hatchet",
+      "location": "LEFT_ARM",
+      "slots": [7, 8, 9, 10]
     }
   ],
   "criticalSlots": {

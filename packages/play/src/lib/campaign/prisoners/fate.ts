@@ -59,6 +59,15 @@ export function capturingForce(
   );
 }
 
+/** What kind of force a faction named by a contract or a person's origin is. */
+export function factionKind(faction: string): CampaignType {
+  if (isClanFaction(faction)) return CampaignType.CLAN;
+  if (isMercenaryFaction(faction)) return CampaignType.MERCENARY;
+  if (/pirate/i.test(faction)) return CampaignType.PIRATE;
+  if (/comstar|word of blake/i.test(faction)) return CampaignType.COMSTAR;
+  return CampaignType.HOUSE_COMMAND;
+}
+
 /** The sides of the die on which one face means this prisoner would change sides. */
 export function defectionChance(faction: string, captor: CampaignType): number {
   const chance = Math.round(

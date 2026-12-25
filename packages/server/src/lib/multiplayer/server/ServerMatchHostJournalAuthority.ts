@@ -26,6 +26,7 @@ import type {
   IServerMatchHostIntentContext,
 } from './ServerMatchHostIntent';
 
+import { exitForE2EFault } from './DurableMatchStore';
 import {
   CommittedMatchMirrorError,
   matchesReceiptEvents,
@@ -390,6 +391,10 @@ export async function commitJournalAuthorityCommand(
   if (result.kind !== 'committed') {
     return journalPersistenceFailure(ctx, journal, envelope, result.kind);
   }
+
+  // E2E-06's armed boundary, as on the legacy path: the batch is durable and
+  // nothing has been sent.
+  exitForE2EFault('process-exit-after-commit', ctx.matchId);
 
   const failure = await adoptCommittedBatch(ctx, journal, envelope, {
     receipt: result.receipt,

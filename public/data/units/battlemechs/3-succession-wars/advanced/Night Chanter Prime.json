@@ -185,5 +185,7 @@
   },
   "mulId": 9232,
   "role": "Skirmisher",
-  "source": "TP:Foster"
+  "source": "TP:Foster",
+  "isOmni": true,
+  "baseChassisHeatSinks": 9
 }

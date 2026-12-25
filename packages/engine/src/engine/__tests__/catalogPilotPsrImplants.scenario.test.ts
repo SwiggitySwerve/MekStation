@@ -16,6 +16,7 @@ import { runWeaponAttackForUnit } from '@/simulation/runner/__tests__/unitWeapon
 import { applyPhysicalDamage } from '@/simulation/runner/phases/physicalAttackDamageApplication';
 import { createWeaponAttackManifestResolver } from '@/simulation/runner/phases/weaponAttackManifest';
 import { GameEventType, GamePhase } from '@/types/gameplay';
+import { AUTO_EJECT_OFF } from '@/utils/gameplay/autoEjectOff';
 import { appendAmmoBinExplosionEvents } from '@/utils/gameplay/gameSessionAttackResolution.ammoExplosions';
 import { createRecoveredGridFromSession } from '@/utils/gameplay/sessionTerrain';
 
@@ -142,9 +143,14 @@ describe('Enhanced imaging feedback', () => {
   });
 
   it('rolls for an ammunition explosion too', () => {
-    const { session, target } = catalogBattle(ATLAS, 3, undefined, [], {
-      targetPilot: ei,
-    });
+    const { session, target } = catalogBattle(
+      ATLAS,
+      3,
+      undefined,
+      // An automatic seat takes the pilot out before the damage.
+      [AUTO_EJECT_OFF],
+      { targetPilot: ei },
+    );
     const game = session.getSession();
     const bin = Object.values(
       game.currentState.units[target.id].ammoState ?? {},

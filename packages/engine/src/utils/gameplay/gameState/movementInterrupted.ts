@@ -36,8 +36,9 @@ export function applyMovementInterrupted(
         ...(payload.cause === 'skid' ? { skiddedThisTurn: true } : {}),
         // A screen told of the order after the fall would otherwise stand it up.
         ...(payload.cause === 'fall' ? { prone: true } : {}),
-        // A jump ends the turn where it lands (MovePathHandler.java:1882).
-        ...(payload.cause === 'fall' &&
+        // A jump ends the turn where it lands (MovePathHandler.java:1882), a
+        // skid where it stops (:3660).
+        ...((payload.cause === 'fall' || payload.cause === 'sideslip') &&
         payload.mpSpent !== undefined &&
         unit.movementThisTurn !== MovementType.Jump
           ? {

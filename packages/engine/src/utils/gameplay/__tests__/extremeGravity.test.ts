@@ -105,14 +105,39 @@ function ran(
   );
 }
 
-function resolve(session: IGameSession) {
+function resolve(session: IGameSession, map: IHexGrid = grid()) {
   return appendInteractiveMovementTerrainEffects(session, {
-    grid: grid(),
+    grid: map,
     unitId: 'm1',
     fromFacing: session.currentState.units.m1.facing,
     capability: CAPABILITY,
     d6Roller: () => 1,
   });
+}
+
+function vehicleOf(motionType: GroundMotionType): Partial<IGameUnit> {
+  return {
+    unitType: UnitType.VEHICLE,
+    vehicleInit: {
+      motionType,
+      engineType: EngineType.STANDARD,
+      originalCruiseMP: 4,
+      armor: { [VehicleLocation.FRONT]: 30 },
+      structure: { [VehicleLocation.FRONT]: 5 },
+    },
+  } as unknown as Partial<IGameUnit>;
+}
+
+/** The clear map with `terrain` in the hex the session's move ends in. */
+function endingIn(session: IGameSession, terrain: string): IHexGrid {
+  const { to } = session.events[session.events.length - 1].payload as {
+    to: { q: number; r: number };
+  };
+  const map = grid();
+  const hexes = map.hexes as Map<string, IHex>;
+  const key = `${to.q},${to.r}`;
+  hexes.set(key, { ...hexes.get(key)!, terrain });
+  return map;
 }
 
 describe('extreme gravity', () => {
@@ -136,17 +161,7 @@ describe('extreme gravity', () => {
   });
 
   it('damages the front of a vehicle and rolls for its motive system', () => {
-    const vehicle = {
-      unitType: UnitType.VEHICLE,
-      vehicleInit: {
-        motionType: GroundMotionType.TRACKED,
-        engineType: EngineType.STANDARD,
-        originalCruiseMP: 4,
-        armor: { [VehicleLocation.FRONT]: 30 },
-        structure: { [VehicleLocation.FRONT]: 5 },
-      },
-    } as unknown as Partial<IGameUnit>;
-    const before = ran(0.5, 8, vehicle);
+    const before = ran(0.5, 8, vehicleOf(GroundMotionType.TRACKED));
     const added = resolve(before).events.slice(before.events.length);
 
     expect(
@@ -156,6 +171,25 @@ describe('extreme gravity', () => {
     ).toMatchObject([
       { location: VehicleLocation.FRONT, damage: 2, armorRemaining: 30 },
     ]);
+  });
+
+  // Terrain.java:342-387 by motion type; Tank.java:1494-1499 for thin snow.
+  it.each([
+    [GroundMotionType.TRACKED, TerrainType.Clear, 5],
+    [GroundMotionType.TRACKED, TerrainType.Sand, 6],
+    [GroundMotionType.TRACKED, TerrainType.Swamp, 7],
+    [GroundMotionType.TRACKED, TerrainType.Ice, 9],
+    [GroundMotionType.HOVER, TerrainType.Ice, 5],
+    [GroundMotionType.HOVER, TerrainType.Mud, 5],
+    [GroundMotionType.WHEELED, TerrainType.Snow, 6],
+  ])("adds the ground to a %s vehicle's roll on %s", (motion, ground, at) => {
+    const before = ran(0.5, 8, vehicleOf(motion));
+    const after = resolve(before, endingIn(before, ground));
+
+    expect(
+      after.events.find((event) => event.type === GameEventType.PSRResolved)
+        ?.payload,
+    ).toMatchObject({ targetNumber: at });
   });
 
   it('is rolled by the simulator too, whose log has no roster', () => {

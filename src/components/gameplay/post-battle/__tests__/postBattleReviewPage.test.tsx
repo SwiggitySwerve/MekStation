@@ -34,19 +34,13 @@ import {
 import { GameSide } from '@/types/gameplay/GameSessionInterfaces';
 import { type IPilot, PilotStatus, PilotType } from '@/types/pilot';
 
-jest.mock('@/lib/campaign/maxState/unitMaxStateResolver', () => {
-  const actual = jest.requireActual<
-    typeof import('@/lib/campaign/maxState/unitMaxStateResolver')
-  >('@/lib/campaign/maxState/unitMaxStateResolver');
-  return {
-    ...actual,
-    readUnitDesign: jest.fn(async () => ({
-      chassis: 'Locust',
-      variant: 'LCT-1V',
-      tonnage: 20,
-    })),
-  };
-});
+jest.mock('@/lib/campaign/maxState/readUnitDesign', () => ({
+  readUnitDesign: jest.fn(async () => ({
+    chassis: 'Locust',
+    variant: 'LCT-1V',
+    tonnage: 20,
+  })),
+}));
 
 jest.mock('@/lib/campaign/processors/postBattleProcessor.helpers', () => {
   const actual = jest.requireActual<

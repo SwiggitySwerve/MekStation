@@ -11,6 +11,10 @@ import type { IAdaptedUnit } from '@/engine/types';
 import type { IMatchStore } from '@/lib/multiplayer/server/IMatchStore';
 
 import { createMinimalGrid } from '@/engine/GameEngine.helpers';
+import {
+  getSQLiteService,
+  resetSQLiteService,
+} from '@/services/persistence/SQLiteService';
 import { SeededRandom } from '@/simulation/core/SeededRandom';
 import {
   Facing,
@@ -31,6 +35,7 @@ import {
 } from '../DurableMatchStore';
 import { InMemoryMatchStore } from '../InMemoryMatchStore';
 import { ServerMatchHost } from '../ServerMatchHost';
+import { headOf } from './viewerHead.test-helpers';
 
 const MATCH = 'm-post-commit-send-fault';
 
@@ -207,6 +212,22 @@ async function seatedHost(store: IMatchStore, matchId: string) {
   const sockB = makeSocket();
   expect(await host.admitSocket(sockA, 'pA')).not.toBeNull();
   expect(await host.admitSocket(sockB, 'pB')).not.toBeNull();
+  await host.handleSessionJoin(
+    sockA as never,
+    'pA',
+    undefined,
+    undefined,
+    undefined,
+    REPLAY_FIDELITY_READER_MAX_VERSION,
+  );
+  await host.handleSessionJoin(
+    sockB as never,
+    'pB',
+    undefined,
+    undefined,
+    undefined,
+    REPLAY_FIDELITY_READER_MAX_VERSION,
+  );
   return { host, sockA, sockB };
 }
 
@@ -234,8 +255,15 @@ async function advance(
 }
 
 describe('ServerMatchHostEvents post-commit send fault', () => {
+  // The durable store journals each battle beside its match file.
+  beforeEach(() => {
+    resetSQLiteService();
+    getSQLiteService({ path: ':memory:' }).initialize();
+  });
+
   afterEach(() => {
     _resetE2EFaultsForTests();
+    resetSQLiteService();
   });
 
   /**
@@ -287,6 +315,7 @@ describe('ServerMatchHostEvents post-commit send fault', () => {
         matchId,
         lastHeld,
         REPLAY_FIDELITY_READER_MAX_VERSION,
+        headOf((victimIsA ? sockA : sockB).sent).streamGeneration,
       );
       expect(deliveredSequences(rejoined)[0]).toBe(missed);
     });

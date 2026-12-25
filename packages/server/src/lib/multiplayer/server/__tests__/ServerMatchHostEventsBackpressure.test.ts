@@ -52,6 +52,7 @@ import { type IIntent, nowIso } from '@/types/multiplayer/Protocol';
 
 import { InMemoryMatchStore } from '../InMemoryMatchStore';
 import { ServerMatchHost } from '../ServerMatchHost';
+import { headOf } from './viewerHead.test-helpers';
 
 const MATCH = 'm-backpressure-facts';
 
@@ -213,6 +214,22 @@ async function seatedHost() {
   const sockB = makeSocket();
   expect(await host.admitSocket(sockA, 'pA')).not.toBeNull();
   expect(await host.admitSocket(sockB, 'pB')).not.toBeNull();
+  await host.handleSessionJoin(
+    sockA as never,
+    'pA',
+    undefined,
+    undefined,
+    undefined,
+    REPLAY_FIDELITY_READER_MAX_VERSION,
+  );
+  await host.handleSessionJoin(
+    sockB as never,
+    'pB',
+    undefined,
+    undefined,
+    undefined,
+    REPLAY_FIDELITY_READER_MAX_VERSION,
+  );
   return { host, store, sockA, sockB };
 }
 
@@ -324,6 +341,7 @@ describe('per-viewer fact fan-out honours the bounded queue', () => {
       MATCH,
       lastHeld as number,
       REPLAY_FIDELITY_READER_MAX_VERSION,
+      headOf(sockB.sent).streamGeneration,
     );
 
     const replayed = deliveredSequences(rejoined);
@@ -341,18 +359,13 @@ describe('per-viewer fact fan-out honours the bounded queue', () => {
     expect(viewerStream).toEqual(viewerStream.map((_, index) => index));
   });
 
+  /** The stream pB's client reads: it names it in receipts and requests. */
+  let generation: string;
   /** pB held everything up to `held`, then missed two phase advances. */
   async function stalledViewer() {
     const { host, store, sockA, sockB } = await seatedHost();
-    await host.handleSessionJoin(
-      sockB,
-      'pB',
-      undefined,
-      MATCH,
-      undefined,
-      REPLAY_FIDELITY_READER_MAX_VERSION,
-    );
     const held = Math.max(...deliveredSequences(sockB));
+    generation = headOf(sockB.sent).streamGeneration;
     sockB.buffered = MAX_BUFFERED_BYTES + 1;
     await advance(host, 0);
     await advance(host, 1);
@@ -360,7 +373,7 @@ describe('per-viewer fact fan-out honours the bounded queue', () => {
     return { host, store, sockA, sockB, held };
   }
   const ack = (host: ServerMatchHost, sequence: number) =>
-    host.handleDeliveryAck('pB', sequence);
+    host.handleDeliveryAck('pB', sequence, generation);
   const replays = (socket: { sent: unknown[] }) =>
     (socket.sent as { kind?: string }[]).filter(
       (frame) => frame.kind === 'ReplayStart',
@@ -515,6 +528,7 @@ describe('per-viewer fact fan-out honours the bounded queue', () => {
       MATCH,
       cursor,
       REPLAY_FIDELITY_READER_MAX_VERSION,
+      generation,
     );
 
   it('closes a client that asks again without reading, and sends it nothing more', async () => {

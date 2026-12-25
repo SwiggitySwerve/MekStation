@@ -22,8 +22,11 @@ const TITLE = 'Campaign Roster';
  * copy.
  */
 export function CatalogSection({
+  latestYear,
   onAdd,
 }: {
+  /** Units built after this year are not offered. */
+  latestYear: number;
   onAdd: RosterStepProps['onAddTemplateUnit'];
 }): React.ReactElement {
   const [family, setFamily] = useState<UnitFamily>('battlemechs');
@@ -33,12 +36,12 @@ export function CatalogSection({
   const filteredCatalog = useMemo(
     () =>
       filterCatalog({
-        catalog,
+        catalog: catalog.filter(({ year = 0 }) => year <= latestYear),
         selectedUnits: [],
         searchQuery,
         tonnageFilter,
       }),
-    [catalog, searchQuery, tonnageFilter],
+    [catalog, latestYear, searchQuery, tonnageFilter],
   );
 
   return (
@@ -73,6 +76,7 @@ export function CatalogSection({
             unitId,
             'canonical',
             CANONICAL_LIBRARY_SOURCE_VERSION,
+            entry.year,
           );
         }}
       />

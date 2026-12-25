@@ -11,6 +11,12 @@ import { AppIcon } from '@/components/ui/AppIcon';
 
 import type { IBattleFullscreen } from './useBattleFullscreen';
 
+import {
+  BATTLE_MENU_ITEM as ITEM,
+  GAMES_ROUTE,
+  GmToolsLink,
+} from './GmToolsLink';
+
 export interface IBattleMenuProps {
   readonly additionalActions?: React.ReactNode;
   readonly fullscreen: IBattleFullscreen;
@@ -20,11 +26,9 @@ export interface IBattleMenuProps {
   readonly showFullscreen?: boolean;
 }
 
-const GAMES_ROUTE = '/gameplay/games';
 const FULLSCREEN_REFUSED =
   'Fullscreen is not available here. The battle still fits this screen.';
 
-const ITEM = `border-tactical-border bg-tactical-surface-raised text-tactical-text hover:bg-tactical-surface-hover min-h-11 w-full cursor-pointer rounded-md border px-3 text-left text-sm font-medium transition-colors ${FOCUS_RING}`;
 const DANGER_ITEM = `border-tactical-danger bg-tactical-danger/15 text-tactical-text-strong hover:bg-tactical-danger/25 min-h-11 w-full cursor-pointer rounded-md border px-3 text-left text-sm font-semibold transition-colors ${FOCUS_RING}`;
 
 export function BattleFullscreenButton({
@@ -107,11 +111,14 @@ export function BattleMenu({
         <BattleFullscreenButton fullscreen={fullscreen} iconOnly={iconOnly} />
       )}
       {additionalActions ?? (
-        <LeaveLocalBattle
-          fullscreen={fullscreen}
-          iconOnly={iconOnly}
-          open={open}
-        />
+        <>
+          <GmToolsLink iconOnly={iconOnly} />
+          <LeaveLocalBattle
+            fullscreen={fullscreen}
+            iconOnly={iconOnly}
+            open={open}
+          />
+        </>
       )}
     </div>
   );

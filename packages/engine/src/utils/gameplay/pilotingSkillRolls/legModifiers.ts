@@ -12,6 +12,8 @@ interface ILegPilotingInput extends Partial<
 > {
   readonly isQuadMek?: boolean;
   readonly isTripodMek?: boolean;
+  /** Recorded only on a QuadVee on its tracks or wheels. */
+  readonly motiveDamage?: boolean;
 }
 
 const LOST_LEG = 5;
@@ -65,8 +67,10 @@ export function legPilotingModifiers(
  * a four-legged 'Mech's third (Entity.java:8887-8905).
  */
 export function legsCannotHold(input: ILegPilotingInput): boolean {
-  const lost = legDamage(input, input.isQuadMek === true).lost.length;
-  if (input.isQuadMek) return lost >= 3;
+  const fourLegged =
+    input.isQuadMek === true || input.motiveDamage !== undefined;
+  const lost = legDamage(input, fourLegged).lost.length;
+  if (fourLegged) return lost >= 3;
   return !input.isTripodMek && lost >= 2;
 }
 

@@ -186,5 +186,8 @@
   },
   "mulId": 5491,
   "role": "Sniper",
-  "source": "RG20"
+  "source": "RG20",
+  "isOmni": true,
+  "baseChassisHeatSinks": 13,
+  "clanName": "Warhawk"
 }
