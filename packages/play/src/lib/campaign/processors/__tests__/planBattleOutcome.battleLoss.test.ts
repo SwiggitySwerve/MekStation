@@ -3,6 +3,7 @@
  * the battle's contract offers part of the price of a unit the battle destroys.
  * Nothing is paid before the player chooses (battleLossCompensation.test.ts).
  */
+import type { IContractBattle } from '@/types/campaign/ContractBattle';
 import type { IContract } from '@/types/campaign/Mission';
 import type { IRepairTicket } from '@/types/campaign/RepairTicket';
 
@@ -374,6 +375,33 @@ it.each([
     else expect(refusal).toBeUndefined();
   },
 );
+
+it('leaves a wreck behind after a won battle against an interception', () => {
+  const input = setup({ terms: false });
+  const contract = input.campaign.missions.get('contract-1') as IContract;
+  const battle = {
+    id: 'own',
+    encounterId: 'encounter-own',
+    interceptedFrom: { battleId: 'main', unitIds: ['unit-1'] },
+  } as unknown as IContractBattle;
+  const { campaign } = planBattleOutcome({
+    ...input,
+    campaign: {
+      ...input.campaign,
+      missions: new Map(input.campaign.missions).set(contract.id, {
+        ...contract,
+        battles: [battle],
+      } as IContract),
+    },
+    outcome: {
+      ...wreckOutcome(GameSide.Player),
+      scenarioId: 'encounter-own',
+    },
+  });
+  expect(campaign.unitCombatStates['unit-1']).toMatchObject({
+    leftOnField: true,
+  });
+});
 
 it('sells a wreck kept instead of the money, also from a lost field', () => {
   const { campaign } = planBattleOutcome({

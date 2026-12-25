@@ -37,6 +37,8 @@ export interface IMissionReadinessUnitProjection {
   readonly unit: IRosterUnitProjection;
   readonly status: MissionReadinessUnitStatus;
   readonly selected: boolean;
+  /** Already sent to this battle, so it cannot be taken off. */
+  readonly committed?: boolean;
   readonly parsedSource: ParsedRosterUnitSource;
   readonly pilotName?: string;
   readonly pilotStatus?: ICampaignRosterEntry['status'];
@@ -73,6 +75,10 @@ export interface BuildMissionReadinessProjectionInput {
   readonly selectedRosterUnitIds?: readonly string[];
   /** Units at the battle from the start; only they are ticked beforehand. */
   readonly present?: ReadonlySet<string>;
+  /** Units that cannot reach this battle, and why. */
+  readonly unreachable?: ReadonlyMap<string, string>;
+  /** Units already sent to this battle; they cannot be taken off. */
+  readonly committed?: ReadonlySet<string>;
   readonly catalog?: CanonicalCombatCatalogSnapshot;
   /** Stored-copy verdicts for catalog misses (`useAssignedDesignAdmissions`). */
   readonly assignedDesigns?: IAssignedDesignAdmissions;
@@ -105,6 +111,7 @@ function buildUnitProjection({
   campaign,
   authority,
   airRefusal,
+  unreachable,
 }: {
   readonly unit: IRosterUnitProjection;
   readonly selected: boolean;
@@ -117,6 +124,7 @@ function buildUnitProjection({
   readonly campaign?: ReadinessCampaignFacts | null;
   readonly authority?: ReadinessAuthority;
   readonly airRefusal?: string;
+  readonly unreachable?: string;
 }): IMissionReadinessUnitProjection {
   const reasons: IMissionReadinessReason[] = [];
   const parsedSource = parseRosterUnitSource(unit.unitSource);
@@ -146,6 +154,14 @@ function buildUnitProjection({
       message: airRefusal,
     });
 
+  if (unreachable)
+    reasons.push({
+      code: 'cannot_reach_battle',
+      severity: 'blocker',
+      subjectId: unit.unitId,
+      message: unreachable,
+    });
+
   return {
     unit: readiness.unit,
     selected,
@@ -170,6 +186,8 @@ export function buildMissionReadinessProjection({
   authority,
   selectedRosterUnitIds,
   present,
+  unreachable,
+  committed,
   catalog,
   assignedDesigns,
   airRefusals,
@@ -199,20 +217,27 @@ export function buildMissionReadinessProjection({
       campaign,
       authority,
       airRefusal: airRefusals?.get(unit.unitId),
+      unreachable: unreachable?.get(unit.unitId),
     }),
   );
   const ready = projected.filter((unit) => unit.status !== 'blocked');
   const atBattle = ready.filter(({ unit }) => present?.has(unit.unitId));
-  const selectedIds =
-    selectedRosterUnitIds === undefined
-      ? (atBattle.length > 0 ? atBattle : ready)
-          .slice(0, PRESELECTED_UNITS)
-          .map((unit) => unit.unit.unitId)
-      : uniqueIds(selectedRosterUnitIds);
+  const chosenIds =
+    selectedRosterUnitIds ??
+    (atBattle.length > 0 ? atBattle : ready)
+      .slice(0, PRESELECTED_UNITS)
+      .map((unit) => unit.unit.unitId);
+  const committedIds = ready
+    .map(({ unit }) => unit.unitId)
+    .filter((unitId) => committed?.has(unitId));
+  const selectedIds = uniqueIds([...chosenIds, ...committedIds]).filter(
+    (unitId) => !unreachable?.has(unitId),
+  );
   const selectedIdSet = new Set(selectedIds);
   const unitProjections = projected.map((unit) => ({
     ...unit,
     selected: selectedIdSet.has(unit.unit.unitId),
+    ...(committedIds.includes(unit.unit.unitId) && { committed: true }),
   }));
   const unitById = new Map(
     unitProjections.map((projection) => [projection.unit.unitId, projection]),

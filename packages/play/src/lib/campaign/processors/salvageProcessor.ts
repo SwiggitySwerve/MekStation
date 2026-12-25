@@ -39,6 +39,7 @@ import type {
 import type { ICampaignWithBattleState } from './postBattleProcessor';
 
 import { contractUnderOptions } from '../contracts/contractTerms';
+import { enemyKeepsField } from '../contracts/interception';
 import { DayPhase } from '../dayPipeline';
 import { employerKeepsClanSalvage } from '../salvage/clanSalvageClause';
 import {
@@ -116,6 +117,7 @@ function processOutcome(
 
   // Resolve the contract for this outcome (if any).
   let contract = null;
+  let field = outcome;
   if (outcome.contractId) {
     const mission = campaign.missions.get(outcome.contractId);
     if (!mission) {
@@ -140,12 +142,14 @@ function processOutcome(
         };
       }
       contract = contractUnderOptions(campaign.options, mission);
+      if (enemyKeepsField(mission, outcome))
+        field = { ...outcome, unitDeltas: [] };
     }
   }
 
   let allocation: ISalvageAllocation;
   try {
-    allocation = computeSalvage(outcome, contract, {
+    allocation = computeSalvage(field, contract, {
       priceOptions: campaign.options,
       campaign,
       clanSalvageClause:
