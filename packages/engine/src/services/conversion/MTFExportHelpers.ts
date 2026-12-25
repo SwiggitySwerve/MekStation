@@ -389,9 +389,6 @@ export function writeArmorValues(
 
 export function formatEquipmentName(id: string): string {
   const nameMap: Record<string, string> = {
-    'medium-laser': 'Medium Laser',
-    'small-laser': 'Small Laser',
-    'large-laser': 'Large Laser',
     'er-medium-laser': 'ER Medium Laser',
     'er-small-laser': 'ER Small Laser',
     'er-large-laser': 'ER Large Laser',
@@ -408,11 +405,6 @@ export function formatEquipmentName(id: string): string {
     'ac-5': 'AC/5',
     'ac-10': 'AC/10',
     'ac-20': 'AC/20',
-    'machine-gun': 'Machine Gun',
-    flamer: 'Flamer',
-    'gauss-rifle': 'Gauss Rifle',
-    'landing-gear': 'Landing Gear',
-    avionics: 'Avionics',
   };
 
   if (nameMap[id]) {

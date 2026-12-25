@@ -46,6 +46,7 @@ import type { IHexCoordinate } from '@/types/gameplay/HexGridInterfaces';
 import type { RecordedHouseRules } from '@/types/gameplay/HouseRules';
 import type { IMatchSeat, TeamLayout } from '@/types/multiplayer/Lobby';
 import type { MatchStatus } from '@/types/multiplayer/MatchStatus';
+import type { IUnitPick } from '@/types/multiplayer/UnitPick';
 import type { EncounterMission } from '@/types/scenario/BattleMission';
 import type { IMinefieldSetting } from '@/utils/gameplay/minefields/minefieldSetting';
 import type { PilotAbilityProjection } from '@/utils/gameplay/pilotAbilityProjection';
@@ -129,6 +130,15 @@ export interface IMatchUnitBootstrapEntry extends Omit<
   readonly startHex?: IHexCoordinate;
 }
 
+/** A unit chosen in a lobby whose players choose their own. */
+export interface ISealedPick {
+  /** Who chose it, and the only one who may read it before the launch. */
+  readonly playerId: string;
+  /** The computer seat it is for; absent for the player's own seat. */
+  readonly slotId?: string;
+  readonly unit: IUnitPick;
+}
+
 /**
  * Durable snapshot needed to rebuild the server-resident campaign host from
  * the match store. The WebSocket server may run through a separate module
@@ -186,6 +196,11 @@ export interface IMatchMeta {
   readonly layout?: TeamLayout;
   readonly seats?: readonly IMatchSeat[];
   readonly unitBootstrap?: readonly IMatchUnitBootstrapEntry[];
+  /**
+   * With hidden information: what the players chose so far, until the launch
+   * turns it into `unitBootstrap`. No request or message may show it.
+   */
+  readonly sealedPicks?: readonly ISealedPick[];
   readonly coopCampaign?: IMatchCoopCampaignRegistration;
   readonly coopMission?: IMatchCoopMission;
   /**
@@ -228,6 +243,7 @@ export type IMatchMetaPatch = Partial<
     | 'seats'
     | 'layout'
     | 'unitBootstrap'
+    | 'sealedPicks'
     | 'coopSessionEndedAt'
   >
 > & {
@@ -274,7 +290,18 @@ export interface IMatchPublication {
 
 /**
  * The outbox half of a store, narrowed so a caller can hold exactly
- * the surface a drain needs and nothing else.
+ * the surface a drain needs and nothing else. Optional on `IMatchStore`
+ * for the same reason `appendCommandBatch` is.
+ *
+ * Implementations that offer these methods MUST write the publication rows
+ * inside the SAME transaction as `appendCommandBatch`. Writing them
+ * afterwards would reintroduce the dual-write hole the outbox exists
+ * to close: a commit with no publication record is an event nobody
+ * will ever be told about.
+ *
+ * Enforced by test, not by types — the contract suite makes a
+ * publication write fail on its own and asserts the events went down
+ * with it, which a dual-writing store fails.
  */
 export interface IPublicationOutboxStore {
   /**
@@ -322,7 +349,12 @@ export interface IMatchCombatOutcomeOutbox {
   readonly publishedAt: string | null;
 }
 
-/** Narrow store port used by post-verify and restart outcome publication. */
+/**
+ * Narrow store port used by post-verify and restart outcome publication
+ * (umbrella task 13.1). Optional on `IMatchStore` like `appendCommandBatch`;
+ * capable stores write `batch.combatOutcome` in that same transaction, then
+ * expose only read/mark operations to publication.
+ */
 export interface ICombatOutcomeOutboxStore {
   getCombatOutcomeOutbox(
     matchId: string,
@@ -386,7 +418,8 @@ export function hasMatchStreamRebuildReader(
  * broken, it simply has no publication record to resume from.
  *
  * It checks the two methods EXIST and nothing else — it cannot see
- * whether an implementation honours the same-transaction rule below.
+ * whether an implementation honours the same-transaction rule on
+ * `IPublicationOutboxStore`.
  * `matchPublicationOutbox.test.ts` is what enforces that.
  */
 export function hasPublicationOutbox(
@@ -417,8 +450,9 @@ export interface IViewerDeliveryRecord {
 }
 
 /**
- * Optional durable copy of `ViewerDeliveryCursors`. Absence is today's
- * in-memory behaviour — socket-binding tests have no DB.
+ * Optional durable copy of `ViewerDeliveryCursors` (leaf 3.1). A store
+ * without it keeps the process-local cursors only — socket-binding tests
+ * have no DB.
  */
 export interface IViewerDeliveryStore {
   appendViewerDeliveryRecord(record: IViewerDeliveryRecord): Promise<void>;
@@ -560,7 +594,10 @@ export interface IMatchStore
   extends
     Partial<IEventHistoryBranchPort>,
     Partial<ICampaignSessionParticipantPort>,
-    Partial<IParticipantDeliveryCursorPort> {
+    Partial<IParticipantDeliveryCursorPort>,
+    Partial<IPublicationOutboxStore>,
+    Partial<ICombatOutcomeOutboxStore>,
+    Partial<IViewerDeliveryStore> {
   /** Kept home door guests; a store without it forgets them. */
   readonly homeGuests?: IHomeGuestBook;
 
@@ -765,52 +802,8 @@ export interface IMatchStore
     matchId: string,
   ): Promise<IMatchJournalAuthorityStarted | null>;
 
-  /**
-   * Durable publication outbox (umbrella task 7.1). OPTIONAL for the
-   * same reason `appendCommandBatch` is.
-   *
-   * Implementations that offer these MUST write the publication rows
-   * inside the SAME transaction as `appendCommandBatch`. Writing them
-   * afterwards would reintroduce the dual-write hole the outbox exists
-   * to close: a commit with no publication record is an event nobody
-   * will ever be told about.
-   *
-   * Enforced by test, not by types — the contract suite makes a
-   * publication write fail on its own and asserts the events went down
-   * with it, which a dual-writing store fails.
-   */
-  listPendingPublications?(
-    matchId: string,
-  ): Promise<readonly IMatchPublication[]>;
-  markPublicationsPublished?(
-    matchId: string,
-    sequences: readonly number[],
-  ): Promise<void>;
-
-  /**
-   * Terminal combat outcome outbox (umbrella task 13.1). OPTIONAL like
-   * `appendCommandBatch`; capable stores write `batch.combatOutcome` in that
-   * same transaction, then expose only read/mark operations to publication.
-   */
-  getCombatOutcomeOutbox?(
-    matchId: string,
-  ): Promise<IMatchCombatOutcomeOutbox | null>;
-  markCombatOutcomePublished?(
-    matchId: string,
-    outcomeId: string,
-  ): Promise<void>;
   /** Pending completed-match outcomes can be retried without recovering hosts. */
   listPendingOutcomeMatchIds?(): Promise<readonly string[]>;
-
-  /**
-   * Per-viewer delivery mapping (leaf 3.1). OPTIONAL like the outbox
-   * and membership ports: a store without it keeps process-local
-   * `ViewerDeliveryCursors` only.
-   */
-  appendViewerDeliveryRecord?(record: IViewerDeliveryRecord): Promise<void>;
-  listViewerDeliveryRecords?(
-    matchId: string,
-  ): Promise<readonly IViewerDeliveryRecord[]>;
 }
 
 // =============================================================================

@@ -51,6 +51,11 @@ import {
   workingVibroblade,
 } from './gameState/switchedEquipmentState';
 import {
+  ghostTargetOrders,
+  ghostTargetSwitchOrders,
+} from './ghostTargetOrders';
+import { ghostTargetOrder } from './ghostTargetState';
+import {
   radicalHeatSinksDamaged,
   radicalHeatSinkTarget,
 } from './radicalHeatSinks';
@@ -249,6 +254,9 @@ function activationOrders(
     isActivationComplete(unit)
   )
     return [];
+  // Until that is settled nothing else is ordered.
+  const ghosts = ghostTargetOrders(log, unit);
+  if (ghosts.length > 0) return ghosts;
   const shield: IEquipmentOrder[] = [];
   if (
     unit.hasBlueShield &&
@@ -276,6 +284,7 @@ function activationOrders(
       : [];
   return [
     ...searchlightOrders(log, unit),
+    ...ghostTargetSwitchOrders(log.currentState, unit),
     ...shield,
     ...radicalHeatSinkOrders(unit),
     ...ammoDumpOrders(unit),
@@ -332,6 +341,10 @@ export function equipmentSwitchedEvent(
       phase,
       unitId,
     ),
+    // Only the roll tells the other side of a ghost target.
+    ...(ghostTargetOrder(weaponId)
+      ? { visibility: 'actor-only' as const }
+      : {}),
     payload: {
       unitId,
       on,

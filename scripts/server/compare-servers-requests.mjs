@@ -49,7 +49,6 @@ function gameEvents(gameId, encounterId, ended = false) {
  */
 export async function writes(call, { suffix, guest }) {
   const sides = [{}, {}];
-  const ids = sides;
   /** Sends `build(ids)` for each side, then keeps what `keep` picks. */
   const step = async (method, build, keep) => {
     const requests = sides.map((side) => ({ method, ...build(side) }));
@@ -609,7 +608,7 @@ export async function writes(call, { suffix, guest }) {
   }
   for (const side of sides)
     Object.assign(side, { campaignId, report, game, guest });
-  return ids;
+  return sides;
 }
 
 /** Every route's GET, on the seeded data. Both answers must be the same. */

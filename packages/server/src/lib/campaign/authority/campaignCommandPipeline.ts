@@ -466,6 +466,12 @@ export async function executeCampaignCommand(
   // supplying it could authorise its own command.
   const priorState = replayCampaignEvents(request.campaignId, priorEvents);
 
+  // A retry of a committed command is answered before anything judges it: the
+  // state it would be judged against already holds its own effect.
+  if ((await deps.journal.getCommandReceipt(request.commandId)) !== null) {
+    return { kind: 'duplicate', commandId: request.commandId };
+  }
+
   // The command-based conflict decision (task 8.4). A refusal returns
   // here, BEFORE anything is derived or appended - which is how "SHALL
   // append nothing" is structural rather than remembered. `current` and

@@ -14,6 +14,7 @@ import type { IMatchConfig } from '@/lib/multiplayer/server/IMatchStore';
 
 import { coopMissionMatchConfig } from '@/lib/campaign/coop/coopMissionMatchConfig';
 import { encounterTransitionError } from '@/services/encounter/EncounterLifecycle';
+import { tableExists } from '@/services/persistence/tableExists';
 import { EncounterStatus, type IEncounter } from '@/types/encounter';
 import { toCanonicalJson } from '@/utils/events/hashUtils';
 
@@ -22,7 +23,6 @@ import { writeEncounterStatus } from './encounterStatusWrite';
 import {
   HOSTED_ENCOUNTER_LINKS_TABLE,
   readHostedEncounterRow,
-  tableExists,
 } from './hostedEncounterCompletion';
 
 export {

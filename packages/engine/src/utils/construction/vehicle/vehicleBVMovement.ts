@@ -3,45 +3,13 @@ import { GroundMotionType } from '@/types/unit/BaseUnitInterfaces';
 
 import type { VehicleBVInput } from './vehicleBVTypes';
 
-import {
-  calculateOffensiveSpeedFactor,
-  calculateTMM,
-} from '../battleValueMovement';
+import { calculateOffensiveSpeedFactor } from '../battleValueMovement';
 import { normalizeEquipmentId } from '../equipmentBVResolver';
 import { computeFlankMP } from './engine';
 
 // =============================================================================
 // Movement Helpers
 // =============================================================================
-
-/**
- * Effective MP used for the existing offensive speed factor.
- *
- * Rules:
- *   - Tracked / wheeled / naval / rail / maglev: flank MP.
- *   - VTOL: flank MP.
- *   - Hover / hydrofoil / WiGE: flank MP.
- *   - Submarine: submarineMP override (defaults to flank MP).
- */
-export function getVehicleEffectiveMP(input: VehicleBVInput): number {
-  if (input.motionType === GroundMotionType.SUBMARINE) {
-    return input.submarineMP ?? input.flankMP;
-  }
-  return input.flankMP;
-}
-
-/**
- * Public compatibility helper: preserve effective MP, the unconditional VTOL
- * running bonus and the shared positive-only jump guard for existing callers.
- * Defensive BV uses calculateVehicleBVDefensiveTMM instead.
- */
-export function calculateVehicleTMM(input: VehicleBVInput): number {
-  return calculateTMM(
-    getVehicleEffectiveMP(input),
-    input.jumpMP ?? 0,
-    input.motionType === GroundMotionType.VTOL ? 1 : 0,
-  );
-}
 
 /**
  * Entity.hasStealth: uniform stealth armor only; patchwork is excluded.

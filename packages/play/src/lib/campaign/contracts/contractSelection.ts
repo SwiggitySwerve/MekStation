@@ -12,10 +12,9 @@
 import type { IContract } from '@/types/campaign/Mission';
 
 import {
-  type AtBContractType,
+  AtBContractType,
   CONTRACT_TYPE_DEFINITIONS,
   type ContractGroup,
-  getAvailableContractTypes,
   getContractTypesByGroup,
 } from '@/types/campaign/contracts/contractTypes';
 
@@ -210,7 +209,7 @@ export function selectFollowupContractType(
       atbType = pickRandom(otherTypes, random);
     } else {
       // Only one type in group, pick any different AtB type
-      const allTypes = getAvailableContractTypes().filter(
+      const allTypes = Object.values(AtBContractType).filter(
         (t) => t !== completedContract.atbContractType,
       );
       atbType = pickRandom(allTypes, random);

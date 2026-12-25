@@ -154,9 +154,3 @@ function spreadArmor(
     otherLimbs: otherLimbs.points,
   };
 }
-
-/**
- * Standard front/rear armor distribution ratio
- * Based on BattleTech conventions: 75% front, 25% rear
- * @deprecated Use ARMOR_RATIOS from @/utils/armor/armorRatios instead
- */

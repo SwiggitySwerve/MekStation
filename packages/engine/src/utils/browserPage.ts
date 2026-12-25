@@ -17,3 +17,14 @@ export function getBrowserPage(): IBrowserPage | undefined {
 export function hasIndexedDB(): boolean {
   return Reflect.get(globalThis, 'indexedDB') !== undefined;
 }
+
+/**
+ * Whether this page was opened through a home door. The door sets this cookie
+ * when it admits someone (homeDoorCookies.ts). It grants nothing.
+ */
+export function isAtHomeDoor(): boolean {
+  const cookie: unknown = Reflect.get(globalThis, 'document')?.cookie;
+  return (
+    typeof cookie === 'string' && /(^|; )mekstation_door=1(;|$)/.test(cookie)
+  );
+}

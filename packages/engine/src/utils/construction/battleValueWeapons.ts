@@ -37,35 +37,6 @@ export function getWeaponBV(weaponId: string): number {
   return resolveEquipmentBV(weaponId).battleValue;
 }
 
-export function calculateOffensiveBV(
-  weapons: Array<{ id: string; rear?: boolean }>,
-  hasTargetingComputer: boolean = false,
-): number {
-  let total = 0;
-
-  for (const weapon of weapons) {
-    const weaponId = weapon.id.toLowerCase();
-    let bv = resolveEquipmentBV(weapon.id).battleValue;
-
-    if (weapon.rear) {
-      bv *= 0.5;
-    }
-
-    if (
-      hasTargetingComputer &&
-      !weaponId.includes('lrm') &&
-      !weaponId.includes('srm') &&
-      !weaponId.includes('mrm')
-    ) {
-      bv = applyTargetingComputerBV(bv);
-    }
-
-    total += bv;
-  }
-
-  return total;
-}
-
 /** Direct-fire classification for normalized BV weapon identifiers. */
 export function isDirectFireBVWeapon(id: string): boolean {
   const native = hasNativeWeaponBVFlag(
@@ -81,7 +52,6 @@ export function isDirectFireBVWeapon(id: string): boolean {
     !id.includes('atm') &&
     !id.includes('mml') &&
     !id.includes('narc') &&
-    !id.includes('inarc') &&
     !id.includes('lrt') &&
     !id.includes('srt') &&
     !id.includes('thunderbolt') &&

@@ -23,7 +23,6 @@ import { coordToKey } from '@/utils/gameplay/hexMath';
 import { calculatePhysicalToHit } from '@/utils/gameplay/physicalAttacks/toHit';
 import { createRecoveredGridFromSession } from '@/utils/gameplay/sessionTerrain';
 
-import { EMPTY_DAMAGE } from '../PhysicalAttackPanel.helpers';
 import { buildPhysicalAttackForecastInput } from '../PhysicalAttackPanel.model';
 
 const ATLAS = 'battlemechs/2-star-league/standard/Atlas AS7-D';
@@ -106,7 +105,6 @@ it.each<[string, (session: InteractiveSession) => void]>([
       attackerTonnage: 100,
       targetTonnage: 100,
       physicalGrid: grid,
-      emptyDamage: EMPTY_DAMAGE,
     })!,
   ).finalToHit;
 

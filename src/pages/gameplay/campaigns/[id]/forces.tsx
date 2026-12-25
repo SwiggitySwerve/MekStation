@@ -7,16 +7,11 @@ import { useState } from 'react';
 import type { ICampaign } from '@/types/campaign/Campaign';
 
 import { CampaignPanel } from '@/components/campaign/CampaignPanel';
-import {
-  Badge,
-  EmptyState,
-  LoadingState,
-  PageError,
-  PageLayout,
-} from '@/components/ui';
+import { Badge, EmptyState } from '@/components/ui';
 import { AppIcon } from '@/components/ui/AppIcon';
 import {
   CampaignPageFrame,
+  renderCampaignPageGateForShell,
   useCampaignPageShell,
 } from '@/pages-modules/gameplay/campaigns/campaignPageShell';
 import { ForceAssignments } from '@/pages-modules/gameplay/campaigns/ForceAssignments';
@@ -129,28 +124,15 @@ function ForceNode({
 // =============================================================================
 
 export default function ForcesPage(): React.ReactElement {
-  const { campaign, isClient, breadcrumbs } = useCampaignPageShell('Forces');
+  const shell = useCampaignPageShell('Forces');
+  const { campaign, breadcrumbs } = shell;
   useGuestForces(campaign);
 
-  // Hydration fix — see PT-102 (`src/pages/gameplay/campaigns/index.tsx`).
-  // Show loading state during SSR/hydration
-  if (!isClient) {
-    return (
-      <PageLayout title="Forces" subtitle="Loading forces..." maxWidth="wide">
-        <LoadingState />
-      </PageLayout>
-    );
-  }
-
   if (!campaign) {
-    return (
-      <PageError
-        title="Campaign Not Found"
-        message="Return to campaigns list to select a campaign."
-        backLink="/gameplay/campaigns"
-        backLabel="Back to Campaigns"
-      />
-    );
+    return renderCampaignPageGateForShell(shell, {
+      title: 'Forces',
+      subtitle: 'Loading forces...',
+    });
   }
 
   // Get root force

@@ -9,7 +9,7 @@ import { TechBase } from '@/types/enums/TechBase';
 import { EquipmentCategory } from '@/types/equipment';
 import { createMountedEquipment } from '@/types/equipment/MountedEquipment';
 
-import { restoreCriticalSlotEquipment } from '../criticalSlotEquipment';
+import { restoreCriticalSlotEquipmentWithDiagnostics } from '../criticalSlotEquipment';
 
 jest.mock('@/services/equipment/EquipmentFileReader', () => ({
   readJsonFile: async (file: string) =>
@@ -45,7 +45,7 @@ it.each([false, true])(
     const mapped = ammoFirst
       ? [mount(true), mount(false)]
       : [mount(false), mount(true)];
-    const result = restoreCriticalSlotEquipment(
+    const result = restoreCriticalSlotEquipmentWithDiagnostics(
       mapped.map(() => ({ id: 'mrm-20' })),
       mapped,
       TechBase.INNER_SPHERE,
@@ -59,7 +59,7 @@ it.each([false, true])(
           'IS MRM 20 Ammo (OMNIPOD)',
         ],
       },
-    );
+    ).equipment;
 
     expect(
       result.filter((item) => item.category !== EquipmentCategory.AMMUNITION),
@@ -90,13 +90,13 @@ it.each([false, true])(
 
 it('keeps direct empty-summary ammo restoration and the caller physicalOnly boundary', () => {
   const cells = { LEFT_TORSO: ['IS MRM 20 Ammo (OMNIPOD)'] };
-  const result = restoreCriticalSlotEquipment(
+  const result = restoreCriticalSlotEquipmentWithDiagnostics(
     [],
     [],
     TechBase.INNER_SPHERE,
     TechBaseMode.INNER_SPHERE,
     cells,
-  );
+  ).equipment;
   expect(result).toEqual([
     expect.objectContaining({
       equipmentId: 'mrm-20',
@@ -107,7 +107,7 @@ it('keeps direct empty-summary ammo restoration and the caller physicalOnly boun
     }),
   ]);
   expect(
-    restoreCriticalSlotEquipment(
+    restoreCriticalSlotEquipmentWithDiagnostics(
       [],
       [],
       TechBase.INNER_SPHERE,
@@ -115,6 +115,6 @@ it('keeps direct empty-summary ammo restoration and the caller physicalOnly boun
       cells,
       55,
       true,
-    ),
+    ).equipment,
   ).toEqual([]);
 });

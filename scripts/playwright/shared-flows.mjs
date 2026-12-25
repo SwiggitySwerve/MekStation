@@ -264,10 +264,4 @@ export function checkSharedFlows(root) {
   }
   // A map change runs every affected flow's specs from both the base and head
   // maps (flowSpecsForChanges); a by-design-only change selects nothing.
-  return {
-    flows: ids.size,
-    mapped: mapped.size,
-    byDesign: byDesign.size,
-    pending: pending.size,
-  };
 }

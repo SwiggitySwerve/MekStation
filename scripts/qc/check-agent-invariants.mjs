@@ -23,8 +23,6 @@ import {
   FORBIDDEN_SERVICE_SUFFIX_RE,
   SERVER_DYNAMIC_NODE_FS_ALLOWLIST,
   TEST_RESET_DEFINING_FILES,
-  TEST_RESET_HOOKS,
-  collectAstSignals,
   isBrowserOnlySpecifier,
   isServerRuntimeSpecifier,
   isTestFile,
@@ -32,6 +30,9 @@ import {
   resolveImportToSrcRelative,
   walkCodeFiles,
 } from './agent-invariant-helpers.mjs';
+import { openSignalStore } from './signal-store.mjs';
+import { stripComments } from './source-scanner.ts';
+import { TEST_RESET_HOOKS } from './test-reset-hooks.mjs';
 import { checkWallClockBudgets } from './wall-clock-budget-gates.mjs';
 
 const KNOWN_PATH_EXT_RE =
@@ -137,7 +138,20 @@ function isBrowserSurface(relFile) {
   );
 }
 
-function checkSrcImport(relFile, imp, add) {
+/** Which import rules apply to a file; worked out once per file. */
+function surfacesOf(relFile) {
+  return {
+    browser: isBrowserSurface(relFile),
+    server:
+      isIn(relFile, 'src/lib/multiplayer/server/') ||
+      isIn(relFile, 'packages/server/src/api-routes/'),
+    validation:
+      isIn(relFile, 'packages/engine/src/types/validation/') ||
+      isIn(relFile, 'src/utils/validation/'),
+  };
+}
+
+function checkSrcImport(relFile, surfaces, imp, add) {
   if (APP_ROUTER_IMPORTS.has(imp.specifier)) {
     add(
       'no-app-router',
@@ -159,7 +173,7 @@ function checkSrcImport(relFile, imp, add) {
   }
 
   if (
-    isBrowserSurface(relFile) &&
+    surfaces.browser &&
     !imp.isTypeOnly &&
     isServerRuntimeSpecifier(relFile, imp.specifier)
   ) {
@@ -171,10 +185,7 @@ function checkSrcImport(relFile, imp, add) {
     );
   }
 
-  const isServerSurface =
-    isIn(relFile, 'src/lib/multiplayer/server/') ||
-    isIn(relFile, 'packages/server/src/api-routes/');
-  if (isServerSurface && isBrowserOnlySpecifier(relFile, imp.specifier)) {
+  if (surfaces.server && isBrowserOnlySpecifier(relFile, imp.specifier)) {
     add(
       'no-browser-imports-in-server',
       relFile,
@@ -183,7 +194,7 @@ function checkSrcImport(relFile, imp, add) {
     );
   }
 
-  checkValidationDirection(relFile, imp, add);
+  if (surfaces.validation) checkValidationDirection(relFile, imp, add);
   checkEngineAndResetImports(relFile, imp, add);
 }
 
@@ -228,9 +239,9 @@ function checkEngineAndResetImports(relFile, imp, add) {
   }
 }
 
-function checkSrcFile(root, relFile, add) {
-  const content = fs.readFileSync(path.join(root, relFile), 'utf8');
+function checkSrcFile(root, relFile, signalStore, add) {
   if (isTestFile(relFile)) return;
+  const content = fs.readFileSync(path.join(root, relFile), 'utf8');
 
   if (/\b(Open Brain|AstraBit)\b/i.test(content)) {
     add(
@@ -241,7 +252,10 @@ function checkSrcFile(root, relFile, add) {
     );
   }
 
-  for (const { line, what } of ownIconLines(relFile, content)) {
+  // Comments are blanked by the parser, so comment marks inside a string or
+  // JSX text blank nothing.
+  const code = stripComments(content, relFile);
+  for (const { line, what } of ownIconLines(relFile, code)) {
     add(
       'one-icon-component',
       relFile,
@@ -250,15 +264,13 @@ function checkSrcFile(root, relFile, add) {
     );
   }
 
-  const signals = collectAstSignals(relFile, content);
+  const signals = signalStore.of(relFile, content);
+  const surfaces = surfacesOf(relFile);
   for (const imp of signals.imports) {
-    checkSrcImport(relFile, imp, add);
+    checkSrcImport(relFile, surfaces, imp, add);
   }
 
-  if (
-    isBrowserSurface(relFile) &&
-    !SERVER_DYNAMIC_NODE_FS_ALLOWLIST.has(relFile)
-  ) {
+  if (surfaces.browser && !SERVER_DYNAMIC_NODE_FS_ALLOWLIST.has(relFile)) {
     for (const dyn of signals.dynamicImports) {
       if (isServerRuntimeSpecifier(relFile, dyn.specifier)) {
         add(
@@ -305,24 +317,28 @@ function checkSrcFile(root, relFile, add) {
   }
 
   if (!TEST_RESET_DEFINING_FILES.has(relFile)) {
-    for (const call of signals.identifierCalls) {
-      if (TEST_RESET_HOOKS.has(call.name)) {
-        add(
-          'no-legacy-paths-and-suffixes',
-          relFile,
-          call.line,
-          `Test-only reset hook '${call.name}' must not be called in production code.`,
-        );
-      }
+    for (const call of signals.resetHookCalls) {
+      add(
+        'no-legacy-paths-and-suffixes',
+        relFile,
+        call.line,
+        `Test-only reset hook '${call.name}' must not be called in production code.`,
+      );
     }
   }
 }
 
-function checkE2eAndDesktopFiles(root, e2eFiles, desktopFiles, add) {
+function checkE2eAndDesktopFiles(
+  root,
+  e2eFiles,
+  desktopFiles,
+  signalStore,
+  add,
+) {
   for (const relFile of e2eFiles) {
     if (E2E_APP_IMPORT_ALLOWLIST.has(relFile)) continue;
     const content = fs.readFileSync(path.join(root, relFile), 'utf8');
-    const { imports } = collectAstSignals(relFile, content);
+    const { imports } = signalStore.of(relFile, content);
     for (const imp of imports) {
       if (
         imp.specifier.startsWith('@/') ||
@@ -341,7 +357,7 @@ function checkE2eAndDesktopFiles(root, e2eFiles, desktopFiles, add) {
   for (const relFile of desktopFiles) {
     if (isTestFile(relFile)) continue;
     const content = fs.readFileSync(path.join(root, relFile), 'utf8');
-    const { imports } = collectAstSignals(relFile, content);
+    const { imports } = signalStore.of(relFile, content);
     for (const imp of imports) {
       if (
         BROWSER_ONLY_MODULES.has(imp.specifier) ||
@@ -391,8 +407,10 @@ export function auditAgentInvariants({
   );
   const scriptFiles = walkCodeFiles(path.join(root, 'scripts'), root);
 
-  for (const relFile of srcFiles) checkSrcFile(root, relFile, add);
-  checkE2eAndDesktopFiles(root, e2eFiles, desktopFiles, add);
+  const signalStore = openSignalStore();
+  for (const relFile of srcFiles) checkSrcFile(root, relFile, signalStore, add);
+  checkE2eAndDesktopFiles(root, e2eFiles, desktopFiles, signalStore, add);
+  signalStore.save();
   // Same roots as the Jest `unit` project.
   checkWallClockBudgets(root, [...srcFiles, ...scriptFiles], add);
 

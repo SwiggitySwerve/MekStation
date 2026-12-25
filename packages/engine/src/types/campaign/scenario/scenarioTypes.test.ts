@@ -3,9 +3,6 @@ import {
   AtBMoraleLevel,
   AtBScenarioType,
   MORALE_VALUES,
-  isCombatRole,
-  isMoraleLevel,
-  isScenarioType,
 } from './scenarioTypes';
 
 describe('CombatRole', () => {
@@ -75,52 +72,5 @@ describe('AtBScenarioType', () => {
     expect(AtBScenarioType.PROBE).toBe('probe');
     expect(AtBScenarioType.EXTRACTION).toBe('extraction');
     expect(AtBScenarioType.RECON_RAID).toBe('recon_raid');
-  });
-});
-
-describe('Type Guards', () => {
-  describe('isCombatRole', () => {
-    it('should return true for valid combat roles', () => {
-      expect(isCombatRole(CombatRole.MANEUVER)).toBe(true);
-      expect(isCombatRole(CombatRole.PATROL)).toBe(true);
-      expect(isCombatRole('maneuver')).toBe(true);
-    });
-
-    it('should return false for invalid values', () => {
-      expect(isCombatRole('invalid')).toBe(false);
-      expect(isCombatRole(null)).toBe(false);
-      expect(isCombatRole(undefined)).toBe(false);
-      expect(isCombatRole(123)).toBe(false);
-    });
-  });
-
-  describe('isMoraleLevel', () => {
-    it('should return true for valid morale levels', () => {
-      expect(isMoraleLevel(AtBMoraleLevel.STALEMATE)).toBe(true);
-      expect(isMoraleLevel(AtBMoraleLevel.ROUTED)).toBe(true);
-      expect(isMoraleLevel('stalemate')).toBe(true);
-    });
-
-    it('should return false for invalid values', () => {
-      expect(isMoraleLevel('invalid')).toBe(false);
-      expect(isMoraleLevel(null)).toBe(false);
-      expect(isMoraleLevel(undefined)).toBe(false);
-      expect(isMoraleLevel(0)).toBe(false);
-    });
-  });
-
-  describe('isScenarioType', () => {
-    it('should return true for valid scenario types', () => {
-      expect(isScenarioType(AtBScenarioType.STANDUP)).toBe(true);
-      expect(isScenarioType(AtBScenarioType.BASE_ATTACK)).toBe(true);
-      expect(isScenarioType('standup')).toBe(true);
-    });
-
-    it('should return false for invalid values', () => {
-      expect(isScenarioType('invalid')).toBe(false);
-      expect(isScenarioType(null)).toBe(false);
-      expect(isScenarioType(undefined)).toBe(false);
-      expect(isScenarioType({})).toBe(false);
-    });
   });
 });

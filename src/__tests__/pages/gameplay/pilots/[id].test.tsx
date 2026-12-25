@@ -37,8 +37,6 @@ const mockActivePilot: IPilot = {
     defeats: 5,
     draws: 2,
     totalKills: 42,
-    killRecords: [],
-    missionHistory: [],
     xp: 150,
     totalXpEarned: 500,
     rank: 'Star Captain',

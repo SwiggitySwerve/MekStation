@@ -38,21 +38,12 @@ interface IDisplacementTerrainFeature {
   readonly level: number;
 }
 
-export interface IDfaDisplacementOutcome {
+export interface IDisplacementOutcome {
   readonly displacements: readonly IPhysicalDisplacement[];
+}
+
+export interface IDfaDisplacementOutcome extends IDisplacementOutcome {
   readonly impossibleDisplacementDestroyedUnitId?: string;
-}
-
-export interface IChargeDisplacementOutcome {
-  readonly displacements: readonly IPhysicalDisplacement[];
-}
-
-export interface IPushDisplacementOutcome {
-  readonly displacements: readonly IPhysicalDisplacement[];
-}
-
-export interface IBreakGrappleDisplacementOutcome {
-  readonly displacements: readonly IPhysicalDisplacement[];
 }
 
 interface IDisplacementLegalityOptions {
@@ -82,15 +73,6 @@ interface IDisplacementSourceUnit {
   readonly isAirborne?: boolean;
   readonly boardId?: string;
   readonly position: IHexCoordinate;
-}
-
-function normalizeDisplacementLegalityOptions(
-  optionsOrExcludeUnitId?: string | IDisplacementLegalityOptions,
-): IDisplacementLegalityOptions {
-  if (typeof optionsOrExcludeUnitId === 'string') {
-    return { excludeUnitId: optionsOrExcludeUnitId };
-  }
-  return optionsOrExcludeUnitId ?? {};
 }
 
 function normalizeTerrainToken(type: string): string {
@@ -187,10 +169,6 @@ function isAdjacent(a: IHexCoordinate, b: IHexCoordinate): boolean {
   return directionFromAdjacent(a, b) !== undefined;
 }
 
-function coordMatches(a: IHexCoordinate, b: IHexCoordinate): boolean {
-  return a.q === b.q && a.r === b.r;
-}
-
 function sameBoard(
   a: Pick<IDisplacementSourceUnit, 'boardId'>,
   b: Pick<IDisplacementSourceUnit, 'boardId'>,
@@ -274,7 +252,7 @@ function isLegalBlockerStepOutDecision(
   if (!finalStep) return false;
   if (
     !decision.context.legalStepOptions.some((option) =>
-      coordMatches(option.to, finalStep),
+      sameCoord(option.to, finalStep),
     )
   ) {
     return false;
@@ -394,9 +372,8 @@ export function isTargetInFrontArc(
 export function isValidDisplacement(
   grid: IHexGrid,
   coord: IHexCoordinate,
-  optionsOrExcludeUnitId?: string | IDisplacementLegalityOptions,
+  options: IDisplacementLegalityOptions = {},
 ): boolean {
-  const options = normalizeDisplacementLegalityOptions(optionsOrExcludeUnitId);
   return isValidDisplacementInternal(grid, coord, options, new Set());
 }
 

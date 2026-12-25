@@ -16,6 +16,7 @@ import {
   GRANT_ID,
   closeCampaignReplicaHarness,
   countJournalStream,
+  countReplicaRows,
   openCampaignReplicaHarness,
   replicaFundsItem,
   replicaFundsPage,
@@ -33,7 +34,7 @@ describe('SQLiteCampaignReplicaStore ingest', () => {
       expect(first.kind).toBe('applied');
       if (first.kind !== 'applied') return;
       expect(first.appended).toBe(3);
-      const rows = await harness.store.storedEventCount(CAMPAIGN_ID, GRANT_ID);
+      const rows = countReplicaRows(CAMPAIGN_ID, GRANT_ID);
       const before = await harness.store.readReplicaState(
         CAMPAIGN_ID,
         GRANT_ID,
@@ -45,9 +46,7 @@ describe('SQLiteCampaignReplicaStore ingest', () => {
         items,
       });
       expect(second.kind).toBe('duplicate');
-      expect(await harness.store.storedEventCount(CAMPAIGN_ID, GRANT_ID)).toBe(
-        rows,
-      );
+      expect(countReplicaRows(CAMPAIGN_ID, GRANT_ID)).toBe(rows);
       const after = await harness.store.readReplicaState(CAMPAIGN_ID, GRANT_ID);
       expect(canonicalizeCampaignJson(after.state)).toBe(beforeBytes);
       expect(
@@ -73,7 +72,7 @@ describe('SQLiteCampaignReplicaStore ingest', () => {
         CAMPAIGN_ID,
         GRANT_ID,
       );
-      const rows = await harness.store.storedEventCount(CAMPAIGN_ID, GRANT_ID);
+      const rows = countReplicaRows(CAMPAIGN_ID, GRANT_ID);
       const gap = await harness.store.ingest(CAMPAIGN_ID, GRANT_ID, {
         deliveryEpochId: EPOCH_A,
         items: [replicaFundsItem(CAMPAIGN_ID, 3, 'THREE')],
@@ -85,9 +84,7 @@ describe('SQLiteCampaignReplicaStore ingest', () => {
         deliveryEpochId: EPOCH_A,
         afterSequence: 1,
       });
-      expect(await harness.store.storedEventCount(CAMPAIGN_ID, GRANT_ID)).toBe(
-        rows,
-      );
+      expect(countReplicaRows(CAMPAIGN_ID, GRANT_ID)).toBe(rows);
       expect(
         canonicalizeCampaignJson(
           (await harness.store.readReplicaState(CAMPAIGN_ID, GRANT_ID)).state,
@@ -113,9 +110,7 @@ describe('SQLiteCampaignReplicaStore ingest', () => {
       if (mixed.kind !== 'gap') return;
       expect(mixed.reason).toBe('delivery-gap');
       expect(mixed.lastVerifiedCursor.afterSequence).toBe(0);
-      expect(await harness.store.storedEventCount(CAMPAIGN_ID, GRANT_ID)).toBe(
-        0,
-      );
+      expect(countReplicaRows(CAMPAIGN_ID, GRANT_ID)).toBe(0);
     } finally {
       await closeCampaignReplicaHarness(harness);
     }
@@ -132,7 +127,7 @@ describe('SQLiteCampaignReplicaStore ingest', () => {
         CAMPAIGN_ID,
         GRANT_ID,
       );
-      const rows = await harness.store.storedEventCount(CAMPAIGN_ID, GRANT_ID);
+      const rows = countReplicaRows(CAMPAIGN_ID, GRANT_ID);
       const collision = await harness.store.ingest(CAMPAIGN_ID, GRANT_ID, {
         deliveryEpochId: EPOCH_A,
         items: [replicaFundsItem(CAMPAIGN_ID, 1, 'OTHER-IDENTITY')],
@@ -144,9 +139,7 @@ describe('SQLiteCampaignReplicaStore ingest', () => {
         deliveryEpochId: EPOCH_A,
         afterSequence: 1,
       });
-      expect(await harness.store.storedEventCount(CAMPAIGN_ID, GRANT_ID)).toBe(
-        rows,
-      );
+      expect(countReplicaRows(CAMPAIGN_ID, GRANT_ID)).toBe(rows);
       expect(
         (await harness.store.readReplicaState(CAMPAIGN_ID, GRANT_ID)).state
           .balance,
@@ -163,7 +156,7 @@ describe('SQLiteCampaignReplicaStore ingest', () => {
         deliveryEpochId: EPOCH_A,
         items: replicaFundsPage(CAMPAIGN_ID, 1, 3),
       });
-      const rows = await harness.store.storedEventCount(CAMPAIGN_ID, GRANT_ID);
+      const rows = countReplicaRows(CAMPAIGN_ID, GRANT_ID);
       const collision = await harness.store.ingest(CAMPAIGN_ID, GRANT_ID, {
         deliveryEpochId: EPOCH_A,
         items: [replicaFundsItem(CAMPAIGN_ID, 1, 'COLLIDE-EARLY', 99)],
@@ -171,9 +164,7 @@ describe('SQLiteCampaignReplicaStore ingest', () => {
       expect(collision.kind).toBe('collision');
       if (collision.kind !== 'collision') return;
       expect(collision.reason).toBe('delivery-collision');
-      expect(await harness.store.storedEventCount(CAMPAIGN_ID, GRANT_ID)).toBe(
-        rows,
-      );
+      expect(countReplicaRows(CAMPAIGN_ID, GRANT_ID)).toBe(rows);
       expect(
         (await harness.store.readReplicaState(CAMPAIGN_ID, GRANT_ID)).state
           .balance,
@@ -190,7 +181,7 @@ describe('SQLiteCampaignReplicaStore ingest', () => {
         deliveryEpochId: EPOCH_A,
         items: [replicaFundsItem(CAMPAIGN_ID, 1, 'ONE')],
       });
-      const rows = await harness.store.storedEventCount(CAMPAIGN_ID, GRANT_ID);
+      const rows = countReplicaRows(CAMPAIGN_ID, GRANT_ID);
       const foreign = await harness.store.ingest(CAMPAIGN_ID, GRANT_ID, {
         deliveryEpochId: EPOCH_B,
         items: [replicaFundsItem(CAMPAIGN_ID, 2, 'TWO')],
@@ -202,9 +193,7 @@ describe('SQLiteCampaignReplicaStore ingest', () => {
         deliveryEpochId: EPOCH_A,
         afterSequence: 1,
       });
-      expect(await harness.store.storedEventCount(CAMPAIGN_ID, GRANT_ID)).toBe(
-        rows,
-      );
+      expect(countReplicaRows(CAMPAIGN_ID, GRANT_ID)).toBe(rows);
     } finally {
       await closeCampaignReplicaHarness(harness);
     }

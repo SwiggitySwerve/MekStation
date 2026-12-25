@@ -1,4 +1,4 @@
-import type { IUnitGameState } from '@/types/gameplay';
+import type { IUnitGameState, UnitOrder } from '@/types/gameplay';
 
 import { normalizedKey } from '@/utils/unit/mekUnitTypeTokens';
 
@@ -44,4 +44,9 @@ export function carriesSuicideImplants(
     (kind === 'platoon' || kind === 'squad') &&
     hasSPA(unit.abilities ?? [], 'suicide_implants')
   );
+}
+
+/** An order to set the implants off, an attack of the weapon phase. */
+export function isDetonationOrder(order: UnitOrder): boolean {
+  return order === 'detonate' || order === 'detonate-half';
 }

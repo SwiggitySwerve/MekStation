@@ -292,6 +292,24 @@ describe('TemplateRecordSheetRenderer', () => {
       expect(seen).toEqual(['armorPipsFR:10']);
     });
 
+    it('falls back to the <id>grouped element when the primary is absent', async () => {
+      mockTemplateResponse(
+        '<svg xmlns="http://www.w3.org/2000/svg"><g id="armorPipsLSgrouped"/></svg>',
+      );
+      const renderer = new TemplateRecordSheetRenderer();
+      await renderer.loadTemplate('/x.svg');
+
+      const seen: (string | null)[] = [];
+      renderer.applyPips(
+        [{ groupId: 'armorPipsLS', count: 9 }],
+        (_doc, group) => {
+          seen.push(group.getAttribute('id'));
+        },
+      );
+
+      expect(seen).toEqual(['armorPipsLSgrouped']);
+    });
+
     it('skips fills with a zero or negative count', async () => {
       mockTemplateResponse(TEMPLATE_SVG);
       const renderer = new TemplateRecordSheetRenderer();

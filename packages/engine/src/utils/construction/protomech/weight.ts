@@ -38,8 +38,6 @@ import {
 } from './systemEquipment';
 import { PROTO_MAX_STANDARD_TONNAGE } from './weightClass';
 
-export type { ProtoMountedWeightTerms, ProtoMountWeightCategory };
-
 export type ProtoMinimumWeightInput = Pick<
   IProtoMech,
   | 'weightPerUnit'

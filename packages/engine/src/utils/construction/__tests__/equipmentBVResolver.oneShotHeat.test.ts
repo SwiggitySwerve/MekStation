@@ -158,3 +158,31 @@ it.each([
   const { weapons } = buildMechBVWeapons(unit, createEmptyCritScan(), []);
   expect(weapons.map((weapon) => weapon.bv)).toEqual([bv]);
 });
+
+// ISThunderbolt5OS.java:59-61 (bv 13, F_ONE_SHOT) and
+// HeatTrackingBVCalculator.java:174 (heat / 4) at 48fcb2f64.
+it.each([
+  ['thunderbolt-5-os', 13, 0.75],
+  ['thunderbolt-10-os', 25, 1.25],
+  ['thunderbolt-15-os', 46, 1.75],
+  ['thunderbolt-20-os', 61, 2],
+  ['thunderbolt-5-i-os', 13, 0.75],
+  ['thunderbolt-10-i-os', 25, 1.25],
+  ['thunderbolt-15-i-os', 46, 1.75],
+  ['thunderbolt-20-i-os', 61, 2],
+] as const)('%s: BV %s and its heat quartered once', (id, bv, heat) => {
+  expect(resolveWeaponForUnit(id, 'IS')).toMatchObject({
+    battleValue: bv,
+    heat,
+  });
+  const { weapons } = buildMechBVWeapons(
+    {
+      techBase: 'IS',
+      tonnage: 50,
+      equipment: [{ id, location: 'LEFT_TORSO' }],
+    } as UnitData,
+    createEmptyCritScan(),
+    [],
+  );
+  expect(weapons).toMatchObject([{ bv, heat }]);
+});

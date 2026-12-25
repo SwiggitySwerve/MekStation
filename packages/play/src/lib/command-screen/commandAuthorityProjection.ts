@@ -21,7 +21,6 @@ export const COMMAND_PATH_LABELS: Readonly<
 export interface IBuildCoopCampaignAuthorityProjectionInput {
   readonly mode: CoopMode;
   readonly routeId: string;
-  readonly screenId?: string;
   readonly pendingProposalCount?: number;
 }
 
@@ -32,7 +31,6 @@ export interface IBuildNetworkedTacticalAuthorityProjectionInput {
   readonly waitingForOpponent?: boolean;
   readonly paused?: boolean;
   readonly spectator?: boolean;
-  readonly screenId?: string;
 }
 
 const HOST_GM_CONTROLS: readonly CommandAuthorityControl[] = [
@@ -74,7 +72,7 @@ export function buildCoopCampaignAuthorityProjection(
 ): ICommandAuthorityProjection {
   if (input.mode === 'host') {
     return {
-      screenId: input.screenId ?? `campaign-coop-${input.routeId}`,
+      screenId: `campaign-coop-${input.routeId}`,
       domain: 'campaign',
       viewerRole: 'host-gm',
       authority: 'host-gm',
@@ -94,7 +92,7 @@ export function buildCoopCampaignAuthorityProjection(
 
   if (input.mode === 'guest') {
     return {
-      screenId: input.screenId ?? `campaign-coop-${input.routeId}`,
+      screenId: `campaign-coop-${input.routeId}`,
       domain: 'campaign',
       viewerRole: 'guest-player',
       authority: 'player',
@@ -113,7 +111,7 @@ export function buildCoopCampaignAuthorityProjection(
   }
 
   return {
-    screenId: input.screenId ?? `campaign-${input.routeId}`,
+    screenId: `campaign-${input.routeId}`,
     domain: 'campaign',
     viewerRole: 'solo-player',
     authority: 'player',
@@ -135,7 +133,7 @@ export function buildNetworkedTacticalAuthorityProjection(
 
   if (input.spectator) {
     return {
-      screenId: input.screenId ?? 'networked-tactical',
+      screenId: 'networked-tactical',
       domain: 'multiplayer',
       viewerRole: 'spectator',
       authority: 'player',
@@ -151,7 +149,7 @@ export function buildNetworkedTacticalAuthorityProjection(
 
   if (isHost) {
     return {
-      screenId: input.screenId ?? 'networked-tactical',
+      screenId: 'networked-tactical',
       domain: 'multiplayer',
       viewerRole: 'host-gm',
       authority: 'host-gm',
@@ -172,7 +170,7 @@ export function buildNetworkedTacticalAuthorityProjection(
   }
 
   return {
-    screenId: input.screenId ?? 'networked-tactical',
+    screenId: 'networked-tactical',
     domain: 'multiplayer',
     viewerRole: 'guest-player',
     authority: 'player',

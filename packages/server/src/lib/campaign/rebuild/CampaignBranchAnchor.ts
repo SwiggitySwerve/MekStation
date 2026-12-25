@@ -35,13 +35,9 @@
 
 import type Database from 'better-sqlite3';
 
-import type { IEventHistoryStreamRef } from '@/lib/events/journal/EventHistoryBranchContract';
-
+import { campaignStreamRef } from '@/lib/campaign/sync/campaignBranchRule';
 import { EventHistoryBranchError } from '@/lib/events/journal/EventHistoryBranchContract';
 import { SQLiteEventHistoryBranchStore } from '@/lib/events/journal/SQLiteEventHistoryBranchStore';
-
-/** The stream type every campaign journal record carries. */
-export const CAMPAIGN_STREAM_TYPE = 'campaign';
 
 /**
  * Where a branch is: the revision its next append is expected at, and the
@@ -74,10 +70,7 @@ export function readCampaignBranchAnchor(
   campaignId: string,
   branchId: string,
 ): ICampaignBranchAnchor {
-  const stream: IEventHistoryStreamRef = {
-    streamType: CAMPAIGN_STREAM_TYPE,
-    streamId: campaignId,
-  };
+  const stream = campaignStreamRef(campaignId);
   const branch = new SQLiteEventHistoryBranchStore(db).requireBranch(
     stream,
     branchId,

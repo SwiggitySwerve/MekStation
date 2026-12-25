@@ -45,9 +45,6 @@ import {
   resolveAerospaceChassisFamily,
 } from './sourceFamily';
 
-/** `TestXMLOption.java:76-77, 188-190`: default `showCorrectCritical = true`. */
-export const DEFAULT_SHOW_CORRECT_CRITICAL = true;
-
 export type AerospaceCriticalIssueCode =
   | 'unallocated'
   | 'arc-weapon-overflow'

@@ -6,8 +6,8 @@ import { getEquipmentRegistry } from '@/services/equipment/EquipmentRegistry';
 import { TechBaseMode } from '@/types/construction/TechBaseConfiguration';
 import { TechBase } from '@/types/enums/TechBase';
 
-import { restoreCriticalSlotEquipment } from '../criticalSlotEquipment';
-import { mapEquipment } from '../equipmentMapping';
+import { restoreCriticalSlotEquipmentWithDiagnostics } from '../criticalSlotEquipment';
+import { mapEquipmentWithDiagnostics } from '../equipmentMapping';
 import { takeSourceWeaponSlots } from '../sourceWeaponMounts';
 
 jest.mock('@/services/equipment/EquipmentFileReader', () => ({
@@ -24,13 +24,13 @@ beforeAll(async () => {
   await getEquipmentLookupService().initialize();
 });
 const load = (slots: Record<string, string[]>, tonnage?: number) =>
-  mapEquipment(
+  mapEquipmentWithDiagnostics(
     [],
     TechBase.INNER_SPHERE,
     TechBaseMode.INNER_SPHERE,
     slots,
     tonnage,
-  );
+  ).equipment;
 
 it('matches legacy aliases without mutating caller claims', () => {
   const slots = Array.from({ length: 6 }, (_, index) => ({
@@ -74,7 +74,7 @@ it('keeps repeated mounts and their source order', () => {
 });
 
 it('reserves an explicit later mount before recovering an earlier qualified mount', () => {
-  const items = mapEquipment(
+  const items = mapEquipmentWithDiagnostics(
     [
       {
         id: 'smallshield',
@@ -92,7 +92,7 @@ it('reserves an explicit later mount before recovering an earlier qualified moun
       ],
     },
     80,
-  );
+  ).equipment;
   expect(items).toHaveLength(2);
   expect(items[0]).toMatchObject({ slots: [3, 4, 5], isRearMounted: false });
   expect(items[1]).toMatchObject({ slots: [0, 1, 2], isRearMounted: true });
@@ -102,13 +102,13 @@ it.each([6, 10])(
   'reserves every explicit cell of a legacy superheavy allocation (%i)',
   (count) => {
     const slots = Array.from({ length: count }, (_, index) => index);
-    const items = mapEquipment(
+    const items = mapEquipmentWithDiagnostics(
       [{ id: 'ac-20', location: 'RIGHT_TORSO', slots, isRearMounted: true }],
       TechBase.INNER_SPHERE,
       TechBaseMode.INNER_SPHERE,
       { RIGHT_TORSO: Array(10).fill('ISAC20 (R)') },
       105,
-    );
+    ).equipment;
     expect(items).toHaveLength(1);
     expect(items[0]).toMatchObject({
       equipmentId: 'ac-20',
@@ -129,13 +129,13 @@ it('joins native and legacy Claw identities without merging their mounts', () =>
   ]);
 });
 it('sizes an explicit variable mount once and reserves its complete allocation', () => {
-  const items = mapEquipment(
+  const items = mapEquipmentWithDiagnostics(
     [{ id: 'mace', location: 'LEFT_ARM' }],
     TechBase.INNER_SPHERE,
     TechBaseMode.INNER_SPHERE,
     { LEFT_ARM: Array(8).fill('Mace') },
     80,
-  );
+  ).equipment;
   expect(items).toHaveLength(1);
   expect(items[0]).toMatchObject({
     equipmentId: 'mace',
@@ -170,14 +170,14 @@ it('preserves the empty-summary ammo guard independently of physical recovery', 
   const slots = { LEFT_TORSO: ['IS Ammo AC/5'] };
   expect(load(slots, 50)).toEqual([]);
   expect(
-    restoreCriticalSlotEquipment(
+    restoreCriticalSlotEquipmentWithDiagnostics(
       [],
       [],
       TechBase.INNER_SPHERE,
       TechBaseMode.INNER_SPHERE,
       slots,
       50,
-    ),
+    ).equipment,
   ).toHaveLength(1);
 });
 it('keeps one quad Talons mount with the native reverse-location anchor', () => {

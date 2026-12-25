@@ -5,10 +5,8 @@
  * sequence 0 with source digest metadata and no fabricated history (empty
  * stream required, retries hit the duplicate guard); shadow parity equality
  * cuts over while a mismatch blocks truthfully preserving BOTH evidence
- * digests; the first journal-authority command records exactly once; the
- * rollback law (only while head == baseline and no journal command); and
- * fingerprint-bound materializations go stale on a pipeline change even
- * with an unchanged projector version and digest.
+ * digests; the first journal-authority command records exactly once; and the
+ * rollback law (only while head == baseline and no journal command).
  */
 
 import type { ICampaignCutoverMarker } from '@/lib/campaign/authority/campaignCutoverMarker';
@@ -30,7 +28,6 @@ import {
   createLegacyMarker,
   evaluateShadowParity,
   importCampaignBaseline,
-  isMaterializedSnapshotCompatible,
   recordFirstJournalAuthorityCommand,
   rollbackToSnapshotAuthority,
 } from '../campaignAuthorityMigration';
@@ -239,37 +236,6 @@ describe('campaign authority migration', () => {
       kind: 'rollback-prohibited',
       reason: 'journal-authority-command-committed',
     });
-  });
-
-  it('invalidates a materialized snapshot on a fingerprint change even with matching projector and digest', () => {
-    const fingerprint = campaignSchemaPipelineFingerprint();
-    const meta = {
-      branchId: 'root' as const,
-      revision: 12,
-      projectorVersion: CAMPAIGN_PROJECTOR_VERSION,
-      schemaPipelineFingerprint: fingerprint,
-      stateDigest: computeCampaignStateDigest(state(1)),
-    };
-    expect(
-      isMaterializedSnapshotCompatible(meta, {
-        projectorVersion: CAMPAIGN_PROJECTOR_VERSION,
-        schemaPipelineFingerprint: fingerprint,
-      }),
-    ).toBe(true);
-    // The D10 fixture: pipeline changed, projector version and digest
-    // untouched - the materialization is stale anyway.
-    expect(
-      isMaterializedSnapshotCompatible(meta, {
-        projectorVersion: CAMPAIGN_PROJECTOR_VERSION,
-        schemaPipelineFingerprint: 'f'.repeat(64),
-      }),
-    ).toBe(false);
-    expect(
-      isMaterializedSnapshotCompatible(meta, {
-        projectorVersion: CAMPAIGN_PROJECTOR_VERSION + 1,
-        schemaPipelineFingerprint: fingerprint,
-      }),
-    ).toBe(false);
   });
 
   it('derives a stable non-trivial campaign pipeline fingerprint', () => {

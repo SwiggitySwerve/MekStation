@@ -13,13 +13,8 @@ jest.mock('@/stores/useEquipmentStore');
 jest.mock('@/services/equipment/EquipmentLookupService', () => {
   const _mock_equipmentLookupService = {
     getAllEquipment: jest.fn(),
-    getAllWeapons: jest.fn(),
-    getAllAmmunition: jest.fn(),
     initialize: jest.fn(),
     getLoadResult: jest.fn(),
-    getById: jest.fn(),
-    query: jest.fn(),
-    getDataSource: jest.fn(),
   };
   return { getEquipmentLookupService: () => _mock_equipmentLookupService };
 });
@@ -100,16 +95,12 @@ export const createMockStoreState = () => ({
   filters: {
     search: '',
     techBase: null,
-    category: null,
     activeCategories: new Set<EquipmentCategory>(),
     showAllCategories: true,
     hidePrototype: false,
     hideOneShot: false,
     hideUnavailable: false,
     hideAmmoWithoutWeapon: false,
-    maxWeight: null,
-    maxCriticalSlots: null,
-    maxYear: null,
   },
   pagination: {
     currentPage: 1,
@@ -126,22 +117,17 @@ export const createMockStoreState = () => ({
   setUnitContext: jest.fn(),
   setSearch: jest.fn(),
   setTechBaseFilter: jest.fn(),
-  setCategoryFilter: jest.fn(),
   selectCategory: jest.fn(),
   showAllCategories: jest.fn(),
   toggleHidePrototype: jest.fn(),
   toggleHideOneShot: jest.fn(),
   toggleHideUnavailable: jest.fn(),
   toggleHideAmmoWithoutWeapon: jest.fn(),
-  setMaxWeight: jest.fn(),
-  setMaxCriticalSlots: jest.fn(),
-  setMaxYear: jest.fn(),
   clearFilters: jest.fn(),
   setPage: jest.fn(),
   setPageSize: jest.fn(),
   setSort: jest.fn(),
   getFilteredEquipment: jest.fn(() => mockEquipmentList),
-  getPaginatedEquipment: jest.fn(() => mockEquipmentList),
   unitContext: {
     unitYear: null,
     unitTechBase: null,

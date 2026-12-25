@@ -7,9 +7,7 @@ import type { ICampaignRosterEntry } from '@/types/campaign/CampaignRosterEntry'
 import type { ICombatOutcome } from '@/types/combat/CombatOutcome';
 import type { IPilot, IPilotBattleRecord } from '@/types/pilot/PilotInterfaces';
 
-import { createCampaignWithData } from '@/types/campaign/Campaign';
-import { CampaignType } from '@/types/campaign/CampaignType';
-import { createDefaultCampaignOptions } from '@/types/campaign/createDefaultCampaignOptions';
+import { createCampaign } from '@/types/campaign/Campaign';
 import { Money } from '@/types/campaign/Money';
 import {
   COMBAT_OUTCOME_VERSION,
@@ -39,19 +37,17 @@ function campaign(
     automaticAwards: true,
   },
 ): ICampaign {
-  return createCampaignWithData({
+  return {
+    ...createCampaign('Awards', 'mercenary', { automaticAwards }),
     id: 'awards-days',
-    name: 'Awards',
     currentDate: new Date(FIRST),
-    factionId: 'mercenary',
-    forces: new Map(),
     rootForceId: 'root',
-    missions: new Map(),
     finances: { transactions: [], balance: new Money(10_000_000) },
-    factionStandings: {},
-    options: { ...createDefaultCampaignOptions(), automaticAwards },
-    campaignType: CampaignType.MERCENARY,
-  });
+    shoppingList: undefined,
+    campaignStartDate: undefined,
+    // As a loaded campaign with no stored seed: day rolls follow the id.
+    rngSeed: undefined,
+  };
 }
 
 function record(

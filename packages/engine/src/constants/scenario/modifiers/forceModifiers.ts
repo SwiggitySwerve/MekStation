@@ -32,50 +32,6 @@ export const AMBUSH = defineBattleModifier({
   tags: ['tactical', 'surprise', 'difficulty'],
 });
 
-export const SENSOR_GHOSTS = defineBattleModifier({
-  id: 'sensor_ghosts',
-  name: 'Sensor Ghosts',
-  descriptionParts: [
-    'Electronic interference creates false sensor contacts. Some blips on your sensors are decoys.',
-  ],
-  effect: ModifierEffect.Negative,
-  applicability: {
-    weight: 8,
-    scenarioTypes: [ScenarioObjectiveType.Recon, ScenarioObjectiveType.Destroy],
-  },
-  implementation: {
-    type: 'force_modifier',
-    parameters: {
-      decoyCount: 3,
-      revealRange: 3,
-    },
-  },
-  tags: ['electronic', 'deception', 'difficulty'],
-});
-
-export const INTEL_ADVANTAGE = defineBattleModifier({
-  id: 'intel_advantage',
-  name: 'Intel Advantage',
-  descriptionParts: [
-    'Your reconnaissance has paid off. Enemy units are revealed at the start of battle.',
-  ],
-  effect: ModifierEffect.Positive,
-  applicability: {
-    weight: 10,
-    scenarioTypes: [
-      ScenarioObjectiveType.Capture,
-      ScenarioObjectiveType.Destroy,
-    ],
-  },
-  implementation: {
-    type: 'force_modifier',
-    parameters: {
-      enemyRevealed: true,
-    },
-  },
-  tags: ['intel', 'reconnaissance', 'help'],
-});
-
 export const DAMAGED_UNITS = defineBattleModifier({
   id: 'damaged_units',
   name: 'Battered Force',

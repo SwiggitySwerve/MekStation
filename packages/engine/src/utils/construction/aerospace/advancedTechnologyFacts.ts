@@ -45,7 +45,6 @@ export interface ISystemTechComponentFact {
   readonly minRulesLevelIS: SimpleRulesOrdinal;
   readonly minRulesLevelClan: SimpleRulesOrdinal;
   readonly minRulesLevelAny: SimpleRulesOrdinal;
-  readonly staticTechLevel: SimpleRulesOrdinal;
 }
 
 interface ISystemProgressionSpec {
@@ -104,7 +103,6 @@ function buildSystemFact(
     // mixed-tech units: the lower level of the two sides.
     minRulesLevelAny:
       minRulesLevelIS < minRulesLevelClan ? minRulesLevelIS : minRulesLevelClan,
-    staticTechLevel: spec.staticTechLevel,
   };
 }
 
@@ -316,8 +314,6 @@ const TA_INDUSTRIAL_STRUCTURE_COLLISION = buildSystemFact({
 
 export interface IResolvedLargeAerospaceArmorFact {
   readonly armorCode: number;
-  readonly rawArmorClan: boolean;
-  readonly normalizedArmorClan: boolean;
   readonly compositeFact: ISystemTechComponentFact;
   /**
    * Result of `EquipmentType.get(EquipmentType.getArmorTypeName(code, clan))`
@@ -409,8 +405,6 @@ export function resolveLargeAerospaceArmorFact(params: {
     ok: true,
     armor: {
       armorCode,
-      rawArmorClan: params.rawArmorClan,
-      normalizedArmorClan,
       compositeFact,
       ...(stage2Fact ? { stage2Fact } : {}),
       stage2ArmorTypeName,

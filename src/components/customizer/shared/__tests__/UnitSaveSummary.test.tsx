@@ -14,7 +14,6 @@ import {
   UnitSaveDetails,
   UnitSaveLabel,
   UnitSaveSummary,
-  unitSaveLine,
   unitSaveLines,
 } from '../UnitSaveSummary';
 
@@ -113,21 +112,6 @@ describe('UnitSaveSummary', () => {
     } finally {
       jest.useRealTimers();
     }
-  });
-
-  it('reads the save state as one line, library words first', () => {
-    expect(unitSaveLine(unitSaveLines('pending', { state: 'none' }))).toBe(
-      'Not in Library',
-    );
-    expect(unitSaveLine(unitSaveLines('saved', { state: 'none' }))).toBe(
-      'Not in Library · Draft Saved',
-    );
-    expect(
-      unitSaveLine(unitSaveLines('saved', { state: 'changed', version: 3 })),
-    ).toBe('Changed Since v3 · Draft Saved');
-    expect(
-      unitSaveLine(unitSaveLines('saved', { state: 'matched', version: 3 })),
-    ).toBe('In Library v3');
   });
 
   it('labels an existing restored draft beside Save before any session write', () => {

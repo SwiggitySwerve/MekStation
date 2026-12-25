@@ -22,12 +22,11 @@ import {
 } from '@/types/gameplay';
 import { createUnitEjectedEvent } from '@/utils/gameplay/gameEvents';
 
+import { getUnitOperability } from '../../unitOperability';
 import {
   allUnitsLocked,
   applyEvent,
   checkVictoryConditions,
-  getActiveUnits,
-  getUnitsAwaitingAction,
 } from '../gameStateReducer';
 
 function makeUnit(
@@ -105,11 +104,10 @@ describe('turn rotation lifecycle removal predicates', () => {
     });
 
     expect(
-      getActiveUnits(state, GameSide.Player).map((unit) => unit.id),
+      Object.values(state.units)
+        .filter((unit) => getUnitOperability(unit).canAct)
+        .map((unit) => unit.id),
     ).toEqual(['active']);
-    expect(getUnitsAwaitingAction(state).map((unit) => unit.id)).toEqual([
-      'active',
-    ]);
   });
 
   it('treats shutdown, retreated, and ejected units as no longer blocking all-units-locked checks', () => {
@@ -209,8 +207,7 @@ describe('turn rotation lifecycle removal predicates', () => {
     expect(unit.armor).toEqual({ center_torso: 20 });
     expect(unit.structure).toEqual({ center_torso: 11 });
     expect(unit.lockState).toBe(LockState.Resolved);
-    expect(getActiveUnits(next, GameSide.Player)).toEqual([]);
-    expect(getUnitsAwaitingAction(next)).toEqual([next.units.opponent]);
+    expect(getUnitOperability(unit).canAct).toBe(false);
   });
 
   it('treats ejected units as non-survivors for terminal force checks', () => {

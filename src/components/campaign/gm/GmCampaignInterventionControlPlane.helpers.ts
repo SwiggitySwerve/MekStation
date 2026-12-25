@@ -18,7 +18,7 @@ import type {
   IPlayerVisibleActionLedgerRecord,
 } from '@/types/interventions';
 
-import { signFor } from '@/lib/campaign/fastForward/invariants/ledger';
+import { signFor } from '@/lib/finances/transactionSign';
 import { starMap } from '@/lib/starmap/starMap';
 import { Money } from '@/types/campaign/Money';
 import {

@@ -6,16 +6,7 @@ import {
   createMockSlot,
   createMockSvgDoc,
   getCreatedElements,
-  mockConsoleWarn,
 } from './criticals.test-helpers';
-
-beforeEach(() => {
-  mockConsoleWarn.mockClear();
-});
-
-afterAll(() => {
-  mockConsoleWarn.mockRestore();
-});
 
 describe('Multi-Slot Equipment Brackets', () => {
   it('should draw bracket for multi-slot user equipment', () => {

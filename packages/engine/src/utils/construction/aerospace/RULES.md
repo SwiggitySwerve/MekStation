@@ -268,9 +268,7 @@ By family:
 `Math.ceil(walk * 1.5)`, and `AeroBVCalculator.java:184-186` reads
 `getRunMP(BV_CALCULATION)` for the offensive speed factor.
 
-Not covered: `BlkParserService.extractAerospace` (a parse result with no
-production consumer) reports `2 x safeThrust`. Gameplay `runtimeCapability`
-already rounds LAM fighter-mode run upward. Other aerospace BV terms that differ
+Gameplay `runtimeCapability` already rounds LAM fighter-mode run upward. Other aerospace BV terms that differ
 from `AeroBVCalculator` are not changed by this rule.
 
 ## Battle value

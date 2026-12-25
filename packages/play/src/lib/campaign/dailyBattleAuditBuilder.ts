@@ -28,6 +28,7 @@ import {
   findClosedContractIds,
 } from '@/types/campaign/IDailyBattleAuditEntry';
 import { PilotFinalStatus } from '@/types/combat/CombatOutcome';
+import { GameSide } from '@/types/gameplay/GameSessionInterfaces';
 
 import type { IDayEvent } from './dayPipeline';
 import type { ICampaignWithBattleState } from './processors/postBattleProcessor';
@@ -118,11 +119,6 @@ export function buildDailyBattleAuditEntry(params: {
   // personnel-Map diff.
   // ---------------------------------------------------------------------
   const totalXpAwarded = computeXpDelta(beforeRoster, afterRoster);
-  // The campaign before/after parameters remain in the signature because
-  // future audit fields may diff campaign-level state; suppress the
-  // unused-binding lint until those fields land.
-  void before;
-  void after;
 
   // ---------------------------------------------------------------------
   // Salvage value — sum across `salvage_allocated` events emitted today.
@@ -210,7 +206,8 @@ function pilotsTouchedPerOutcome(
 }
 
 /**
- * Collapse pilot final-statuses across all applied outcomes. The last
+ * Collapse the player side's pilot final-statuses across all applied
+ * outcomes. The last
  * outcome that touches a pilot wins — multi-match days where the same
  * pilot fought twice end up with the more recent state.
  */
@@ -220,6 +217,7 @@ function collapsePilotStatuses(
   const out = new Map<string, PilotFinalStatus>();
   for (const outcome of outcomes) {
     for (const delta of outcome.unitDeltas) {
+      if (delta.side !== GameSide.Player) continue;
       out.set(delta.unitId, delta.pilotState.finalStatus);
     }
   }

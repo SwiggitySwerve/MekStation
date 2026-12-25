@@ -43,12 +43,6 @@ export class MockPermissionRepository {
     );
   };
 
-  getByCategory = async (category: string): Promise<IPermissionGrant[]> => {
-    return Array.from(this.permissions.values()).filter(
-      (p) => p.scopeCategory === category,
-    );
-  };
-
   getAll = async (): Promise<IPermissionGrant[]> => {
     return Array.from(this.permissions.values());
   };
@@ -112,16 +106,6 @@ export class MockPermissionRepository {
     return true;
   };
 
-  updateExpiry = async (
-    id: string,
-    expiresAt: string | null,
-  ): Promise<boolean> => {
-    const perm = this.permissions.get(id);
-    if (!perm) return false;
-    this.permissions.set(id, { ...perm, expiresAt });
-    return true;
-  };
-
   delete = async (id: string): Promise<boolean> => {
     return this.permissions.delete(id);
   };
@@ -146,19 +130,6 @@ export class MockPermissionRepository {
     const entries = Array.from(this.permissions.entries());
     for (const [id, perm] of entries) {
       if (perm.scopeType === scopeType && perm.scopeId === scopeId) {
-        this.permissions.delete(id);
-        count++;
-      }
-    }
-    return count;
-  };
-
-  cleanupExpired = async (): Promise<number> => {
-    const now = new Date().toISOString();
-    let count = 0;
-    const entries = Array.from(this.permissions.entries());
-    for (const [id, perm] of entries) {
-      if (perm.expiresAt && perm.expiresAt < now) {
         this.permissions.delete(id);
         count++;
       }

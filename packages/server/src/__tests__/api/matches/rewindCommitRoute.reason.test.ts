@@ -329,7 +329,6 @@ describe('POST /api/matches/[id]/rewind-commit private reason', () => {
     expect(json.lineage).toMatchObject({
       effectiveHead: {
         branchId: committed.json.activatedBranchId,
-        revision: 2,
         generation: 2,
       },
       transitions: [

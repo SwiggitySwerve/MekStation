@@ -51,11 +51,8 @@ it.each([
       ranges: { minimum: 0, short: 3, medium: 6, long: 9, extreme: 12 },
       allowedUnitTypes: [UnitType.PROTOMECH],
     });
-    for (const unitType of Object.values(UnitType)) {
-      const present = loader
-        .searchWeapons({ unitType })
-        .some((weapon) => weapon.id === id);
-      expect(present).toBe(unitType === UnitType.PROTOMECH);
-    }
+    expect(loader.getWeaponById(id)?.allowedUnitTypes).toEqual([
+      UnitType.PROTOMECH,
+    ]);
   },
 );

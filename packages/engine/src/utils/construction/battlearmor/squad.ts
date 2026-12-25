@@ -12,9 +12,6 @@ import {
   BA_SQUAD_SIZE_MAX,
   BA_SQUAD_SIZE_MIN,
   BA_VALIDATION_RULES,
-  type IBAEquipmentMount,
-  type IBAWeaponMount,
-  type IBattleArmorUnit,
   defaultSquadSize,
 } from '@/types/unit/BattleArmorInterfaces';
 
@@ -22,34 +19,6 @@ export interface SquadValidationResult {
   readonly isValid: boolean;
   readonly errors: readonly string[];
   readonly warnings: readonly string[];
-}
-
-/**
- * Squad-loadout-homogeneity assertion.
- *
- * Every trooper in a BA squad SHALL carry the identical loadout (the spec
- * calls this "homogeneous"). This invariant is enforced **structurally** by
- * `IBattleArmorUnit`: `weapons` and `equipment` are single arrays on the
- * unit, not per-trooper arrays. There is no legal way to represent a
- * heterogeneous squad in this shape — the type system prevents it.
- *
- * This helper exposes that invariant as a runtime assertion so tests and
- * downstream consumers can verify it explicitly and catch future refactors
- * that would break homogeneity (e.g., accidentally adding a per-trooper
- * array).
- */
-export function assertSquadHomogeneous(unit: IBattleArmorUnit): void {
-  const shared: readonly (
-    | readonly IBAWeaponMount[]
-    | readonly IBAEquipmentMount[]
-  )[] = [unit.weapons, unit.equipment];
-  for (const arr of shared) {
-    if (!Array.isArray(arr)) {
-      throw new Error(
-        `${BA_VALIDATION_RULES.VAL_BA_SQUAD}: Squad loadout must be a shared array (homogeneous invariant)`,
-      );
-    }
-  }
 }
 
 /** BLKBattleArmorFile.java:81-84, BattleArmor.java:1185-1197 (48fcb2f64). */

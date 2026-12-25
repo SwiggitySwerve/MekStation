@@ -70,3 +70,12 @@ it('keeps an unknown or repeated location visible', () => {
     { path: 'armor.allocation.TAIL', change: 'lost' },
   ]);
 });
+
+it('takes a blank model for the "Unknown" of the catalog, and names any other', () => {
+  const { source, saved } = openAndSave('amarok-unknown');
+  expect(source.model).toBe('Unknown');
+  expect(losses(source, { ...saved, model: '' })).toEqual([]);
+  expect(losses(source, { ...saved, model: 'Prime' })).toEqual([
+    { path: 'model', change: 'changed' },
+  ]);
+});

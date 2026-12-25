@@ -1,35 +1,7 @@
 import * as H from './HexMapDisplay.combatProjection.test-helpers';
 
-const {
-  Facing,
-  FiringArc,
-  GamePhase,
-  GameSide,
-  GameStatus,
-  HEX_COLORS,
-  HexMapDisplay,
-  MovementType,
-  TerrainType,
-  TokenUnitType,
-  addC3Network,
-  createAerospaceCombatState,
-  createC3MasterSlaveNetwork,
-  createC3Unit,
-  createEmptyC3State,
-  fireEvent,
-  getToHitModifierRow,
-  makeAerospaceCombatState,
-  makeC3CombatState,
-  makeCombatState,
-  makeToken,
-  makeWeapon,
-  render,
-  screen,
-} = H;
+const { GameSide, HexMapDisplay, makeToken, makeWeapon, render, screen } = H;
 
-type IGameState = H.IGameState;
-type IUnitToken = H.IUnitToken;
-type IWeaponStatus = H.IWeaponStatus;
 describe('HexMapDisplay combat projection', () => {
   it('withholds unobserved targets entirely instead of locating a blocked target', () => {
     const selected = makeToken({

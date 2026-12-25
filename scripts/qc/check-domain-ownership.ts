@@ -4,27 +4,19 @@
  * relying on a prose reminder. Comments are stripped before matching, so
  * explanatory references do not count as uses.
  *
- * usage: npx tsx scripts/qc/check-domain-ownership.ts [--root <dir>]
+ * usage: node --import tsx scripts/qc/check-domain-ownership.ts [--root <dir>]
  */
-
-import type * as ts from 'typescript';
 
 import * as fs from 'node:fs';
 import * as path from 'node:path';
 
 import { inEveryRoot, locate, srcPath } from '../lib/package-roots.cjs';
-import { auditBattleFacadeSurface } from './battle-facade-surface';
+import { listCodeFiles } from './code-files';
 import {
   GAMEPLAY_VIEW_BOUNDARY_EXCEPTIONS,
   type IImportBoundaryExceptionGroup,
 } from './gameplay-view-boundary.exceptions';
-import {
-  declaredSymbolNames,
-  importSpecifiers,
-  listCodeFiles,
-  parseSource,
-  stripParsedComments,
-} from './source-scanner';
+import { openParseStore } from './parse-store.cjs';
 
 interface IOwnershipRule {
   readonly id: string;
@@ -377,6 +369,73 @@ export function matchesRoot(target: string, root: string): boolean {
   return new RegExp(`^${glob}(\\.[cm]?[jt]sx?)?(/.*)?$`).test(srcPath(target));
 }
 
+interface IFileFacts {
+  /** Rule id to the lines its patterns match, for the rules that match. */
+  readonly hits: Readonly<Record<string, readonly number[]>>;
+  /** Definitions of a symbol that some single-owner rule names. */
+  readonly definitions: readonly { name: string; line: number }[];
+}
+
+/** Loads TypeScript, so it runs only when a file has to be parsed. */
+const scanner = (): typeof import('./source-scanner') =>
+  require('./source-scanner');
+
+const OWNED_SYMBOLS = new Set(
+  SINGLE_OWNER_DEFINITION_RULES.flatMap((rule) => rule.symbols),
+);
+const OWNED_SYMBOL_PATTERN = new RegExp(
+  `\\b(?:${[...OWNED_SYMBOLS].join('|')})\\b`,
+);
+
+/**
+ * What the rules find in one file's text. Where a rule applies and which files
+ * it allows is decided by the audit, on every run.
+ */
+function readFacts(file: string, raw: string): IFileFacts {
+  // Skip the parse when no pre-test hits. (A `{` or `}` inside a comment can
+  // still split a file-pattern match.)
+  const candidates = RULES.filter(
+    (rule) => rule.pattern?.test(raw) || rule.filePattern?.gate.test(raw),
+  );
+  const mayDefine = OWNED_SYMBOL_PATTERN.test(raw);
+  if (candidates.length === 0 && !mayDefine)
+    return { hits: {}, definitions: [] };
+  const { declaredSymbolNames, parseSource, stripParsedComments } = scanner();
+  const sf = parseSource(file, raw);
+  const stripped = candidates.length > 0 ? stripParsedComments(sf) : '';
+  const lines = stripped.split('\n');
+  const found: Record<string, number[]> = {};
+  for (const rule of candidates) {
+    const hits = new Set<number>();
+    lines.forEach((line, index) => {
+      if (rule.pattern?.test(line)) hits.add(index + 1);
+    });
+    if (rule.filePattern) {
+      const { pattern } = rule.filePattern;
+      const global = new RegExp(pattern, `${pattern.flags.replace('g', '')}g`);
+      for (const m of stripped.matchAll(global)) {
+        hits.add(stripped.slice(0, m.index).split('\n').length);
+      }
+    }
+    if (hits.size > 0) found[rule.id] = [...hits].sort((a, b) => a - b);
+  }
+  return {
+    hits: found,
+    definitions: mayDefine
+      ? declaredSymbolNames(sf).filter(({ name }) => OWNED_SYMBOLS.has(name))
+      : [],
+  };
+}
+
+/** The per-file results of earlier runs; this file and the scanner decide them. */
+function openStores() {
+  const sources = [__filename, path.join(__dirname, 'source-scanner.ts')];
+  return {
+    facts: openParseStore('ownership', sources),
+    imports: openParseStore('ownership-imports', sources),
+  };
+}
+
 export function auditDomainOwnership({
   root,
   importBoundaryRules = IMPORT_BOUNDARY_RULES,
@@ -386,7 +445,8 @@ export function auditDomainOwnership({
 }): IOwnershipViolation[] {
   const violations: IOwnershipViolation[] = [];
   const texts = new Map<string, string>();
-  const parsed = new Map<string, { sf: ts.SourceFile; lines: string[] }>();
+  const stores = openStores();
+  const facts = new Map<string, IFileFacts>();
   const text = (rel: string): string => {
     let t = texts.get(rel);
     if (t === undefined) {
@@ -395,12 +455,13 @@ export function auditDomainOwnership({
     }
     return t;
   };
-  const read = (rel: string) => {
-    let entry = parsed.get(rel);
+  const read = (rel: string): IFileFacts => {
+    let entry = facts.get(rel);
     if (!entry) {
-      const sf = parseSource(rel, text(rel));
-      entry = { sf, lines: stripParsedComments(sf).split('\n') };
-      parsed.set(rel, entry);
+      entry = stores.facts.get(rel, text(rel), (suffix, raw) =>
+        readFacts(`file${suffix}`, raw),
+      );
+      facts.set(rel, entry);
     }
     return entry;
   };
@@ -424,29 +485,7 @@ export function auditDomainOwnership({
     const files = scopeFiles(rule.scope);
     for (const rel of files) {
       if (allow.has(srcPath(rel)) || isTestFile(rel)) continue;
-      // Skip the parse when neither pre-test hits. (A `{` or `}` inside a
-      // comment can still split a file-pattern match.)
-      const raw = text(rel);
-      if (!rule.pattern?.test(raw) && !rule.filePattern?.gate.test(raw)) {
-        continue;
-      }
-      const { lines } = read(rel);
-      const hits = new Set<number>();
-      lines.forEach((line, index) => {
-        if (rule.pattern?.test(line)) hits.add(index + 1);
-      });
-      if (rule.filePattern) {
-        const stripped = lines.join('\n');
-        const { pattern } = rule.filePattern;
-        const global = new RegExp(
-          pattern,
-          `${pattern.flags.replace('g', '')}g`,
-        );
-        for (const m of stripped.matchAll(global)) {
-          hits.add(stripped.slice(0, m.index).split('\n').length);
-        }
-      }
-      for (const line of [...hits].sort((a, b) => a - b)) {
+      for (const line of read(rel).hits[rule.id] ?? []) {
         violations.push({ rule: rule.id, file: rel, line, why: rule.why });
       }
     }
@@ -454,12 +493,10 @@ export function auditDomainOwnership({
   for (const rule of SINGLE_OWNER_DEFINITION_RULES) {
     const allow = new Set(rule.allow.map(srcPath));
     const symbols = new Set(rule.symbols);
-    const quickPattern = new RegExp(`\\b(?:${rule.symbols.join('|')})\\b`);
     const files = scopeFiles(rule.scope);
     for (const rel of files) {
       if (allow.has(srcPath(rel)) || isTestFile(rel)) continue;
-      if (!quickPattern.test(text(rel))) continue;
-      for (const { name, line } of declaredSymbolNames(read(rel).sf)) {
+      for (const { name, line } of read(rel).definitions) {
         if (symbols.has(name)) {
           violations.push({
             rule: rule.id,
@@ -487,7 +524,11 @@ export function auditDomainOwnership({
     const files = scopeFiles(rule.scope);
     for (const rel of files) {
       if (isTestFile(rel)) continue;
-      for (const { specifier, line } of importSpecifiers(read(rel).sf)) {
+      const imports = stores.imports.get(rel, text(rel), (suffix, raw) => {
+        const { importSpecifiers, parseSource } = scanner();
+        return importSpecifiers(parseSource(`file${suffix}`, raw));
+      });
+      for (const { specifier, line } of imports) {
         const target = resolveImportTarget(rel, specifier);
         if (!target || !rule.forbidden.some((r) => matchesRoot(target, r))) {
           continue;
@@ -517,10 +558,15 @@ export function auditDomainOwnership({
       });
     }
   }
+  stores.facts.save();
+  stores.imports.save();
   const facadeFiles = [...scopeFiles([BATTLE_FACADE_RULE.scope])].filter(
     (rel) => !isTestFile(rel),
   );
   if (facadeFiles.length > 0) {
+    // Type-checks the facade against the files it imports, so it is not stored.
+    const { auditBattleFacadeSurface } =
+      require('./battle-facade-surface') as typeof import('./battle-facade-surface');
     const leaks = auditBattleFacadeSurface({
       root,
       files: facadeFiles,

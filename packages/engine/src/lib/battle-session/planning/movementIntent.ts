@@ -526,20 +526,6 @@ export function selectBudgetOptions(
   return options;
 }
 
-/**
- * The subset of `selectBudgetOptions` that affords the composed intent (Live
- * Intersection's affordable set). Drives the Budget Resolver and Forced-Mode
- * detection.
- */
-export function selectAffordableBudgets(
-  state: IMovementIntentState,
-  context: IBudgetProjectionContext,
-): readonly IBudgetOption[] {
-  return selectBudgetOptions(state, context).filter(
-    (budget) => budget.affordable,
-  );
-}
-
 /** Where the composed route is checked: the grid the map routes on. */
 export interface IComposedRouteCheckContext {
   readonly grid: IHexGrid;

@@ -48,7 +48,6 @@ class UnitValidationRule implements IUnitValidationRule {
   readonly applicableUnitTypes: readonly UnitType[] | 'ALL';
   readonly overrides?: string;
   readonly extends?: string;
-  isEnabled: boolean;
 
   private readonly validateFn: (
     context: IUnitValidationContext,
@@ -64,7 +63,6 @@ class UnitValidationRule implements IUnitValidationRule {
     this.applicableUnitTypes = definition.applicableUnitTypes ?? 'ALL';
     this.overrides = definition.overrides;
     this.extends = definition.extends;
-    this.isEnabled = true;
     this.validateFn = definition.validate;
     this.canValidateFn = definition.canValidate;
   }
@@ -74,11 +72,6 @@ class UnitValidationRule implements IUnitValidationRule {
   }
 
   canValidate(context: IUnitValidationContext): boolean {
-    // Check if rule is enabled
-    if (!this.isEnabled) {
-      return false;
-    }
-
     // Check if rule applies to this unit type
     if (this.applicableUnitTypes !== 'ALL') {
       if (!this.applicableUnitTypes.includes(context.unitType)) {
@@ -309,28 +302,6 @@ export class UnitValidationRegistry implements IUnitValidationRegistry {
   getUnitTypeRules = (unitType: UnitType): readonly IUnitValidationRule[] => {
     const unitTypeMap = this.unitTypeRules.get(unitType);
     return unitTypeMap ? Array.from(unitTypeMap.values()) : [];
-  };
-
-  /**
-   * Enable a rule
-   */
-  enableRule = (ruleId: string): void => {
-    const rule = this.allRulesById.get(ruleId);
-    if (rule && 'isEnabled' in rule) {
-      (rule as UnitValidationRule).isEnabled = true;
-      this.clearCache();
-    }
-  };
-
-  /**
-   * Disable a rule
-   */
-  disableRule = (ruleId: string): void => {
-    const rule = this.allRulesById.get(ruleId);
-    if (rule && 'isEnabled' in rule) {
-      (rule as UnitValidationRule).isEnabled = false;
-      this.clearCache();
-    }
   };
 
   /**

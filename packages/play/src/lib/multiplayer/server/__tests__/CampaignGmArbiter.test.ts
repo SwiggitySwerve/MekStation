@@ -16,11 +16,15 @@ import type {
 } from '@/types/campaign/CampaignSync';
 import type { IGuestProposal } from '@/types/campaign/CoopCampaign';
 
+import { campaignMarketIntentContext } from '@/lib/campaign/markets/authoritativeOffers';
 import { InMemoryCampaignEventStore } from '@/lib/campaign/sync/InMemoryCampaignEventStore';
 import { CampaignGmArbiter } from '@/lib/multiplayer/server/CampaignGmArbiter';
 import { CampaignMatchHost } from '@/lib/multiplayer/server/CampaignMatchHost';
+import { isStarMapLoaded } from '@/lib/starmap/starMap';
+import { createCampaign } from '@/types/campaign/Campaign';
 import { createEmptyCampaignState } from '@/types/campaign/CampaignSync';
 import { PROPOSAL_VETOED } from '@/types/campaign/CoopCampaign';
+import { getStandingLevel } from '@/types/campaign/factionStanding/IFactionStanding';
 
 const CAMPAIGN_ID = 'campaign-gm';
 const HOST_ID = 'host-player';
@@ -267,6 +271,54 @@ describe('CampaignGmArbiter — auto-approve mode', () => {
     if (result.status === 'mechanically-rejected') {
       expect(result.reason).toBe('malformed-intent');
     }
+  });
+});
+
+describe('CampaignGmArbiter - a journey before the star map is loaded', () => {
+  it('refuses a closed destination at submit instead of queueing it', async () => {
+    // Outlawed by the Draconis Combine, which holds Luthien.
+    const campaign = {
+      ...createCampaign('Access Company', 'Davion'),
+      id: CAMPAIGN_ID,
+      currentDate: new Date('3025-01-01T00:00:00.000Z'),
+      currentSystemId: 'terra',
+      factionStandings: {
+        Kurita: {
+          factionId: 'Kurita',
+          regard: -50,
+          level: getStandingLevel(-50),
+          accoladeLevel: 0,
+          censureLevel: 0,
+          history: [],
+        },
+      },
+    };
+    const { arbiter } = await makeArbiter(
+      'host-review',
+      stateWith({ balance: 600_000 }),
+      campaignMarketIntentContext(CAMPAIGN_ID, () => campaign),
+    );
+    expect(isStarMapLoaded()).toBe(false);
+
+    await expect(
+      arbiter.submitProposal({
+        proposalId: 'journey',
+        campaignId: CAMPAIGN_ID,
+        proposingPlayerId: GUEST_ID,
+        ts: '2026-05-19T10:00:00.000Z',
+        intent: {
+          kind: 'AdvanceDay',
+          campaignId: CAMPAIGN_ID,
+          intentId: 'intent-journey',
+          payload: { travelToSystemId: 'luthien' },
+        },
+      }),
+    ).resolves.toMatchObject({
+      status: 'mechanically-rejected',
+      reason: 'system-closed',
+    });
+    expect(arbiter.getPendingProposals()).toEqual([]);
+    arbiter.close();
   });
 });
 

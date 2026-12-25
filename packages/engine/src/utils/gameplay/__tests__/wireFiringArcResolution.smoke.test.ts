@@ -13,7 +13,6 @@ import {
   FiringArc,
   GameEventType,
   GameSide,
-  IAttackDeclaredPayload,
   type IAttackResolvedPayload,
   type IGameConfig,
   type IGameEvent,

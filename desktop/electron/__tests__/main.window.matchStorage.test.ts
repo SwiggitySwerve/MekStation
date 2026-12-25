@@ -135,6 +135,20 @@ describe('packaged multiplayer match storage', () => {
     expect(fs.readFileSync(`${target}-wal`, 'utf8')).toBe('latest turns');
   });
 
+  it('keeps replays in user data and adopts those saved in the install folder before the server starts', async () => {
+    const recording = path.join('simulation-reports', 'quick', 'one.jsonl');
+    const old = path.join(installedData, '..', recording);
+    fs.mkdirSync(path.dirname(old), { recursive: true });
+    fs.writeFileSync(old, 'replay');
+
+    const env = await launchedServerEnv();
+
+    expect(env.REPLAY_LIBRARY_ROOT).toBe(userDataPath);
+    expect(fs.readFileSync(path.join(userDataPath, recording), 'utf8')).toBe(
+      'replay',
+    );
+  });
+
   it('tells the player once where matches it did not adopt are kept', async () => {
     const rescued = path.join(userDataPath, 'pre-update-matches');
     for (const dir of [rescued, path.join(userDataPath, 'matches')]) {

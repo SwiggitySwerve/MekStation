@@ -1,6 +1,6 @@
 /**
  * HVAC explosive penalty: MegaMek 48fcb2f6 MekBVCalculator.java:205-215 gives an
- * HVAC weapon the reduced 1-point penalty, and :252-253 counts it once per
+ * HVAC weapon the reduced 1-point penalty, and :250-253 counts it once per
  * mounted weapon regardless of slot count (Temax Cat Ninjabolt TMC-NB: 31).
  */
 import type { UnitData } from '../../../packages/engine/src/utils/construction/validate-bv-types';
@@ -51,6 +51,27 @@ describe('HVAC explosive penalty counts mounted weapons, not slots', () => {
       ],
     });
     expect(hvacEntries(unit)).toHaveLength(2);
+  });
+
+  it.each([
+    ['Hyper Velocity Auto Cannon/2', 2],
+    ['Hyper Velocity Auto Cannon/5', 4],
+    ['HVAC/10', 6],
+  ])('records one entry for each of two adjacent %s', (name, slots) => {
+    const unit = unitWith({
+      RIGHT_TORSO: Array<string>(slots * 2).fill(name),
+    });
+    expect(hvacEntries(unit)).toHaveLength(2);
+  });
+
+  // MegaMek lookup names (ISHVAC2.java:60, ISHVAC5.java:60, ISHVAC10.java:61).
+  it.each([
+    ['ISHVAC2', 2],
+    ['ISHVAC5', 4],
+    ['ISHVAC10', 6],
+  ])('records one entry for a single %s', (name, slots) => {
+    const unit = unitWith({ RIGHT_TORSO: Array<string>(slots).fill(name) });
+    expect(hvacEntries(unit)).toHaveLength(1);
   });
 
   it('gives the Temax Cat layout Java 31: 2 ammo x 15 + HVAC 1', () => {

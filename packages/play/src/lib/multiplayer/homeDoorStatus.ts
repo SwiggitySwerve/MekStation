@@ -30,3 +30,13 @@ export type IHomeDoorStatus =
       readonly guests: readonly IHomeDoorGuestStatus[];
       readonly designs: readonly ISharedDesign[];
     };
+
+/** The address to scan: the entry page with the code filled in. */
+export function scanLink(url: string, code: string): string {
+  return `${url}/?code=${code}`;
+}
+
+/** The code in the query of a `scanLink`, or null for any other query. */
+export function scannedCode(query: string): string | null {
+  return /^\?code=([A-Z0-9]{8})$/.exec(query)?.[1] ?? null;
+}

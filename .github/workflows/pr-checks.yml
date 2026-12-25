@@ -4,17 +4,18 @@ on:
   pull_request:
     branches:
       - main
-    # Drafts run the cheap checks only (Detect Changes, Static Checks and the
-    # package tests); E2E, Simulation/Linux Pack, Web Build and win/mac Build
-    # Test wait until the PR is ready. A draft's last job is named "Draft
+    # Drafts run Detect Changes and Static Checks only; every test and build
+    # job waits until the PR is ready. A draft's last job is named "Draft
     # checks (...)", never "Lint and Test", so the required check stays
     # "Expected" and a partial run can never count as it. Marking the PR ready
     # runs the full set on the same head, and so does every later push. That
     # ready run is no repeat: the draft never ran those jobs.
     types: [opened, synchronize, reopened, ready_for_review]
-  # Pushes to main, the nightly schedule and manual runs check everything,
+  # Pushes to main, the daily schedule and manual runs check everything,
   # including the checks pull requests path-gate or leave to main
-  # (scripts/ci/ci-changes.mjs turns every gate on outside pull requests).
+  # (scripts/ci/ci-changes.mjs turns every gate on outside pull requests). A
+  # push whose code a pull request's complete run already tested runs Static
+  # Checks only (scripts/ci/tested-tree.mjs); the daily run never skips.
   push:
     branches:
       - main
@@ -51,11 +52,12 @@ jobs:
   # desktop tests always run. `pr-desktop` limits the win/mac packaging legs to PRs
   # that change desktop packaging inputs, and is 'false' outside pull
   # requests: Desktop Packs (desktop-packs.yml) packs win/mac there, outside
-  # this workflow's concurrency group. Linux packs on every code change.
+  # this workflow's concurrency group. Linux packs with the `simulation` gate.
   # `packaging` is narrower: the full Linux installer (tar.gz, artifact name,
   # byte census) is built on a pull request only when it is on, and always on
-  # main pushes, daily and manual runs. Every code change still builds the
-  # unpacked Linux app (`electron-builder --linux dir`).
+  # main pushes, daily and manual runs. The `simulation` job builds the
+  # unpacked Linux app (`electron-builder --linux dir`) in the runs that have
+  # the `simulation` gate on.
   # `ready` is 'false' only on a draft pull request's run. `compilers` (the
   # tsrs/TS7 comparison) is on only for package.json, package-lock.json,
   # tsconfig*.json and its own script.
@@ -65,14 +67,21 @@ jobs:
   detect-changes:
     name: Detect Changes
     runs-on: ubuntu-latest
-    timeout-minutes: 1
+    timeout-minutes: 2
+    permissions:
+      contents: read
+      actions: read
     outputs:
       code: ${{ steps.filter.outputs.code }}
       pr-desktop: ${{ github.event_name == 'pull_request' && steps.filter.outputs.desktop || 'false' }}
       ready: ${{ github.event_name != 'pull_request' || !github.event.pull_request.draft }}
       # Whether this run runs tests at all: TESTS_ON in ci-changes.mjs, which
-      # docs/ci/tests.md says how to turn on. A manual run always does.
-      tests: ${{ steps.filter.outputs.tests }}
+      # docs/ci/tests.md says how to turn on. A manual run always does. Off on
+      # a push to main that repeats a pull request's complete run.
+      tests: ${{ steps.repeat.outputs.repeat == 'true' && 'false' || steps.filter.outputs.tests }}
+      tested-name: ${{ steps.tested.outputs.name }}
+      browser: ${{ steps.filter.outputs.browser }}
+      simulation: ${{ steps.filter.outputs.simulation }}
       engine: ${{ steps.filter.outputs.engine }}
       play: ${{ steps.filter.outputs.play }}
       server: ${{ steps.filter.outputs.server }}
@@ -93,13 +102,25 @@ jobs:
           fetch-depth: 2
 
       - name: Setup Node
-        uses: actions/setup-node@v4
-        with:
-          node-version-file: .nvmrc
+        uses: ./.github/actions/node-from-image
 
       - name: Filter paths
         id: filter
         run: node scripts/ci/ci-changes.mjs
+
+      # What this run tests, for the last job to record.
+      - name: Name the tested code
+        if: github.event_name == 'pull_request'
+        id: tested
+        run: node scripts/ci/tested-tree.mjs name
+
+      - name: Look for a finished run of the same code
+        if: github.event_name == 'push'
+        id: repeat
+        env:
+          GH_TOKEN: ${{ github.token }}
+          BEFORE: ${{ github.event.before }}
+        run: node scripts/ci/tested-tree.mjs repeat
 
   # ---------------------------------------------------------------
   # static-checks runs every short check on one runner, four at a time.
@@ -158,14 +179,16 @@ jobs:
   # the untimed coverage lane beside it, and packs the Linux Electron app from
   # that build (folded in from Build and Linux Pack, CI-SPEED round 2; it
   # runs after the budgets, so they still measure an idle runner). The
-  # win/mac legs pack the `web-build` job's build instead. Code-only; the
-  # 100-game proof runs only outside pull requests. Last, the tsrs
+  # win/mac legs pack the `web-build` job's build instead. On a pull request
+  # it runs only for desktop, packaging and compiler inputs and the simulation
+  # code it times (`simulation` in ci-changes.mjs); main and the daily run
+  # check the rest. The 100-game proof runs only outside pull requests. Last, the tsrs
   # side-check runs here, off Static's path.
   # ---------------------------------------------------------------
   simulation-checks:
     name: Simulation Checks and Linux Pack
     needs: detect-changes
-    if: needs.detect-changes.outputs.code == 'true' && needs.detect-changes.outputs.ready == 'true' && needs.detect-changes.outputs.tests == 'true'
+    if: needs.detect-changes.outputs.simulation == 'true' && needs.detect-changes.outputs.ready == 'true' && needs.detect-changes.outputs.tests == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 14
     # Read-only token, not persisted: this job runs pinned third-party
@@ -267,7 +290,6 @@ jobs:
           --coverageReporters=text-summary
           --runInBand
           --runTestsByPath
-          packages/engine/src/simulation/__tests__/knownLimitations.test.ts
           packages/engine/src/simulation/__tests__/simulation.test.ts
           --collectCoverageFrom='src/simulation/**/*.{ts,tsx}'
           --collectCoverageFrom='src/utils/gameplay/**/*.{ts,tsx}'
@@ -314,7 +336,21 @@ jobs:
           path: ${{ env.electron_config_cache }}
           key: ${{ steps.electron-cache.outputs.cache-primary-key }}
 
-      # Every code change builds the unpacked app: the same config, asar,
+      # next-env.d.ts imports the generated route types, so both compilers
+      # need them, as they had after Static Checks generated them; typegen
+      # also writes them when the build did not.
+      - name: Generate Next.js route types
+        if: ${{ !cancelled() && needs.detect-changes.outputs.compilers == 'true' }}
+        run: npx next typegen
+
+      # Beside Linux packaging, which writes only under desktop/ and
+      # .next/standalone, where neither compiler looks. "Compare Microsoft
+      # TypeScript and tsrs diagnostics" below reports the result.
+      - name: Start the compiler comparison
+        if: ${{ !cancelled() && needs.detect-changes.outputs.compilers == 'true' }}
+        run: node scripts/ci/background-step.mjs start compilers -- "node scripts/qc/tsrs-side-check.mjs"
+
+      # Without a packaging change, build the unpacked app: the same config, asar,
       # afterPack copy, native modules and server closure, without the
       # archive step. The full installer below runs when packaging inputs
       # changed, and on main, nightly and manual runs.
@@ -400,13 +436,6 @@ jobs:
         if: ${{ !cancelled() && needs.detect-changes.outputs.packaging == 'true' }}
         run: node scripts/ci/package-contents.mjs installers
 
-      # next-env.d.ts imports the generated route types, so both compilers
-      # need them, as they had after Static Checks generated them; typegen
-      # also writes them when the build did not.
-      - name: Generate Next.js route types
-        if: ${{ !cancelled() && needs.detect-changes.outputs.compilers == 'true' }}
-        run: npx next typegen
-
       # `npm run typecheck` gates with tsrs; this compares it with Microsoft's
       # compiler and fails this job on a difference. A compiler that keeps
       # timing out or crashing only raises a warning
@@ -416,15 +445,16 @@ jobs:
       - name: Compare Microsoft TypeScript and tsrs diagnostics
         if: ${{ !cancelled() && needs.detect-changes.outputs.compilers == 'true' }}
         timeout-minutes: 10
-        run: node scripts/qc/tsrs-side-check.mjs
+        run: node scripts/ci/background-step.mjs wait compilers
 
-  # One job per package (config/jest/test-packages.js), and a change runs the
+  # One job per package (config/jest/test-packages.js), except the short play
+  # tests, which share the runner of the catalog suites below; a change runs the
   # packages it can break: its own and those that may import it
   # (testPackagesFor in scripts/ci/ci-changes.mjs). Every test file is in
   # exactly one of them; `npm run test:engine` runs the same files locally.
   # The shard counts follow the recorded durations
   # (config/jest/test-durations.json): about 5 minutes of tests a shard when no
-  # saved result holds. The four jobs share one list of steps.
+  # saved result holds. The three jobs share one list of steps.
   # Every timeout here is a safety stop, not a target: a run that finds no saved
   # result (new Jest config, the daily run) must be able to finish.
   # The Jest transform cache is restored from main's newest snapshot: its
@@ -436,7 +466,7 @@ jobs:
   engine-tests:
     name: Engine Tests (${{ matrix.shard }}/1)
     needs: detect-changes
-    if: needs.detect-changes.outputs.engine == 'true' && needs.detect-changes.outputs.tests == 'true'
+    if: needs.detect-changes.outputs.engine == 'true' && needs.detect-changes.outputs.ready == 'true' && needs.detect-changes.outputs.tests == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 20
     env:
@@ -570,25 +600,10 @@ jobs:
           if-no-files-found: warn
           retention-days: 7
 
-  play-tests:
-    name: Play Tests (${{ matrix.shard }}/1)
-    needs: detect-changes
-    if: needs.detect-changes.outputs.play == 'true' && needs.detect-changes.outputs.tests == 'true'
-    runs-on: ubuntu-latest
-    timeout-minutes: 20
-    env:
-      TEST_PACKAGE: play
-      SHARDS: 1
-    strategy:
-      fail-fast: false
-      matrix:
-        shard: [1]
-    steps: *package-test-steps
-
   server-tests:
     name: Server Tests (${{ matrix.shard }}/1)
     needs: detect-changes
-    if: needs.detect-changes.outputs.server == 'true' && needs.detect-changes.outputs.tests == 'true'
+    if: needs.detect-changes.outputs.server == 'true' && needs.detect-changes.outputs.ready == 'true' && needs.detect-changes.outputs.tests == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 20
     env:
@@ -603,7 +618,7 @@ jobs:
   web-tests:
     name: Web Tests (${{ matrix.shard }}/2)
     needs: detect-changes
-    if: needs.detect-changes.outputs.web == 'true' && needs.detect-changes.outputs.tests == 'true'
+    if: needs.detect-changes.outputs.web == 'true' && needs.detect-changes.outputs.ready == 'true' && needs.detect-changes.outputs.tests == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 20
     env:
@@ -615,14 +630,16 @@ jobs:
         shard: [1, 2]
     steps: *package-test-steps
 
-  # The suites that replay the whole catalog, play the full-size combat
-  # batches, or read miniature model bytes. They have their own job, not a
-  # package's, because each has its own trigger: a change in its import
+  # The play package's tests (under a minute, so they share this runner), and
+  # the suites that replay the whole catalog, play the full-size combat
+  # batches, or read miniature model bytes. Each has its own gate and reports
+  # its own failure: a failed step does not stop the next. The suites are not in
+  # a package's job because each has its own trigger: a change in its import
   # closure or in the data it reads (CLOSURE_GATES in ci-changes.mjs).
   catalog-and-model-tests:
-    name: Catalog, Combat and Model Tests
+    name: Play, Catalog, Combat and Model Tests
     needs: detect-changes
-    if: needs.detect-changes.outputs.suites == 'true' && needs.detect-changes.outputs.tests == 'true'
+    if: needs.detect-changes.outputs.suites == 'true' && needs.detect-changes.outputs.ready == 'true' && needs.detect-changes.outputs.tests == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 20
 
@@ -644,10 +661,57 @@ jobs:
           restore-keys: |
             ${{ runner.os }}-jest-transform-${{ hashFiles('package-lock.json', 'jest.config.js') }}-
 
+      # The same per-file result cache as the package jobs above.
+      - name: Restore play Jest result seed from main
+        if: ${{ needs.detect-changes.outputs.play == 'true' }}
+        uses: actions/cache/restore@v5
+        with:
+          path: .jest-result-cache
+          key: ${{ runner.os }}-jest-results-play-1-main-${{ github.run_id }}
+          restore-keys: |
+            ${{ runner.os }}-jest-results-play-1-main-
+
+      - name: Restore this PR's play Jest results
+        if: ${{ needs.detect-changes.outputs.play == 'true' && github.event_name == 'pull_request' }}
+        uses: actions/cache/restore@v5
+        with:
+          path: .jest-result-cache
+          key: ${{ runner.os }}-jest-results-play-1-pr-${{ github.run_id }}
+          restore-keys: |
+            ${{ runner.os }}-jest-results-play-1-pr-
+
+      - name: Run play tests
+        if: ${{ needs.detect-changes.outputs.play == 'true' }}
+        run: >-
+          node scripts/jest/cached-tests.js --project unit --verify-hits 3
+          ${{ (github.event_name == 'schedule' || github.event_name == 'workflow_dispatch') && '--uncached' || '' }}
+          --report jest-results-unit.json
+          -- --ci --cacheDirectory=.jest-cache --maxWorkers=4
+        env:
+          TEST_PACKAGE: play
+          JEST_EXCLUDE_PERF_SENSITIVE: 'true'
+          JEST_SPLIT_CORPUS: 'true'
+
+      - name: Save play Jest result cache
+        if: ${{ always() && needs.detect-changes.outputs.play == 'true' }}
+        uses: actions/cache/save@v5
+        with:
+          path: .jest-result-cache
+          key: ${{ runner.os }}-jest-results-play-1-${{ github.event_name == 'pull_request' && 'pr' || 'main' }}-${{ github.run_id }}
+
+      # The package tests leave this perf-sensitive file out, and Simulation
+      # Checks plays it with small batches; here it plays its full counts. It is
+      # one file on one core and holds no time budget (no perf env), so it runs
+      # beside the corpus tests, which leave a core free, and the pack download.
+      # "Finish full-size combat proofs" prints its log and fails when it failed.
+      - name: Run full-size combat proofs
+        if: ${{ !cancelled() && needs.detect-changes.outputs.combat == 'true' }}
+        run: node scripts/ci/background-step.mjs start combat-proofs -- npx jest --selectProjects unit --ci --cacheDirectory=.jest-cache --runTestsByPath packages/engine/src/simulation/__tests__/simulation-combat-integration.test.ts
+
       # The whole-catalog suites (config/jest/corpus-suites.js), with the same
       # per-file result cache as the package tests.
       - name: Restore corpus Jest result seed from main
-        if: ${{ needs.detect-changes.outputs.corpus == 'true' }}
+        if: ${{ !cancelled() && needs.detect-changes.outputs.corpus == 'true' }}
         uses: actions/cache/restore@v5
         with:
           path: .jest-result-cache-corpus
@@ -656,7 +720,7 @@ jobs:
             ${{ runner.os }}-jest-results-corpus-main-
 
       - name: Restore this PR's corpus Jest results
-        if: ${{ needs.detect-changes.outputs.corpus == 'true' && github.event_name == 'pull_request' }}
+        if: ${{ !cancelled() && needs.detect-changes.outputs.corpus == 'true' && github.event_name == 'pull_request' }}
         uses: actions/cache/restore@v5
         with:
           path: .jest-result-cache-corpus
@@ -665,7 +729,7 @@ jobs:
             ${{ runner.os }}-jest-results-corpus-pr-
 
       - name: Run corpus tests
-        if: ${{ needs.detect-changes.outputs.corpus == 'true' }}
+        if: ${{ !cancelled() && needs.detect-changes.outputs.corpus == 'true' }}
         run: >-
           node scripts/jest/cached-tests.js --project corpus
           --verify-hits 1
@@ -683,12 +747,6 @@ jobs:
           path: .jest-result-cache-corpus
           key: ${{ runner.os }}-jest-results-corpus-${{ github.event_name == 'pull_request' && 'pr' || 'main' }}-${{ github.run_id }}
 
-      # The package tests leave this perf-sensitive file out, and Simulation
-      # Checks plays it with small batches; here it plays its full counts.
-      - name: Run full-size combat proofs
-        if: ${{ !cancelled() && needs.detect-changes.outputs.combat == 'true' }}
-        run: npx jest --selectProjects unit --ci --cacheDirectory=.jest-cache --runTestsByPath packages/engine/src/simulation/__tests__/simulation-combat-integration.test.ts
-
       # The Jest files that read miniature model bytes. Git holds only the two
       # pack manifests, so the package tests run without the model files and
       # skip those tests. Here the pack is downloaded from the release pinned
@@ -698,11 +756,17 @@ jobs:
       # test was skipped. It runs the pr part only: the gallery tests under
       # scripts/miniatures rebuild model bodies for hours, so Nightly
       # Validation runs them (gallery-model-tests). No Actions cache: the pack
-      # is 1.7 GB and the cache holds 10 GB for the whole repository. Last, so
-      # nothing before it sees the pack.
+      # is 1.7 GB and the cache holds 10 GB for the whole repository. After
+      # the corpus tests, whose saved results must not depend on the pack.
       - name: Fetch the miniature model pack
         if: ${{ !cancelled() && needs.detect-changes.outputs.miniatures == 'true' }}
         run: npm run miniatures:fetch
+
+      # Before the model tests, which use every core.
+      - name: Finish full-size combat proofs
+        if: ${{ !cancelled() && needs.detect-changes.outputs.combat == 'true' }}
+        timeout-minutes: 10
+        run: node scripts/ci/background-step.mjs wait combat-proofs
 
       - name: Miniature model tests
         if: ${{ !cancelled() && needs.detect-changes.outputs.miniatures == 'true' }}
@@ -725,7 +789,7 @@ jobs:
           retention-days: 7
 
   # ---------------------------------------------------------------
-  # e2e runs every per-PR Playwright gate in 8 shards. Each shard
+  # e2e runs every per-PR Playwright gate in 2 shards. Each shard
   # fetches and strictly validates the record-sheet assets in its own
   # checkout (a missing template fails here instead of degrading to the
   # CDN fallback) and builds the E2E-mode production app itself: a shard
@@ -739,14 +803,16 @@ jobs:
   #     anchor can never retry to green, and with
   #     --trace=retain-on-failure, because the config's
   #     `trace: 'on-first-retry'` records nothing at zero retries. They
-  #     run on one worker against their own server: two workers on one
-  #     server timed out under --retries=0 (main runs 47783922390 and
+  #     run in lanes side by side: each lane has one worker, its own server
+  #     and its own database (`lanes` in ci-e2e-plan.mjs). Two workers on
+  #     one server failed under --retries=0 (main runs 47783922390 and
   #     47785466093).
   #   - the data suite runs only what change detection selected: specs that
   #     name a changed unit file, plus the PR-tier flows of
-  #     config/playwright/shared-flows.json whose paths the PR changed. One
-  #     worker, after the other suites: beside the gates or the smoke specs
-  #     tests passed their time limits (runs 51278328141 and 51282292819).
+  #     config/playwright/shared-flows.json whose paths the PR changed. They
+  #     run in lanes too, after the other suites: beside the gates or the
+  #     smoke specs tests passed their time limits (runs 51278328141 and
+  #     51282292819).
   #   - smoke specs keep the config's CI retries. The customizer library
   #     suite (each test saves under a unique per-worker/UUID chassis/model)
   #     and the tactical-map visual smoke run as one Playwright invocation on
@@ -757,19 +823,19 @@ jobs:
   # selection and executed reports must match the planned set.
   # The wrapper owns the HTML/JSON report paths and overrides step-level
   # PLAYWRIGHT_* report env vars; its listing timings upload in e2e-timings.
-  # Step gating keeps docs-only PRs green. A draft holds every
-  # shard at the job-level `if`, the same condition as detect-changes' `ready`.
+  # The `browser` gate keeps the shards off changes without code or e2e
+  # files, and a draft holds them too, both at the job-level `if`.
   # ---------------------------------------------------------------
   e2e:
-    name: E2E (${{ matrix.shard }}/3)
+    name: E2E (${{ matrix.shard }}/2)
     needs: detect-changes
-    if: needs.detect-changes.outputs.ready == 'true' && needs.detect-changes.outputs.tests == 'true'
+    if: needs.detect-changes.outputs.browser == 'true' && needs.detect-changes.outputs.ready == 'true' && needs.detect-changes.outputs.tests == 'true'
     runs-on: ubuntu-24.04
-    timeout-minutes: 15
+    timeout-minutes: 25
     strategy:
       fail-fast: false
       matrix:
-        shard: [1, 2, 3]
+        shard: [1, 2]
 
     steps:
       - name: Checkout code
@@ -848,7 +914,7 @@ jobs:
           # The library-smoke step writes its own report folder.
           PLAYWRIGHT_HTML_OUTPUT_DIR: playwright-report-gates
           PLAYWRIGHT_JSON_OUTPUT_FILE: e2e-timings/gates.json
-        run: node scripts/playwright/run-ci-e2e.mjs test e2e/active-session-recovery.spec.ts e2e/seam-roster-materialization-handoff.spec.ts e2e/seam-fresh-construction-no-instant-defeat.spec.ts e2e/customizer-equipment-catalog.spec.ts e2e/customizer-record-sheet-rendering.spec.ts e2e/customizer-edit-recovery.spec.ts e2e/customizer-mech-crew-roster.spec.ts e2e/gm-campaign-ledger-control-plane.spec.ts --project=chromium --retries=0 --trace=retain-on-failure --workers=1 --shard=${{ matrix.shard }}/3 --output=test-results/gates
+        run: node scripts/playwright/run-ci-e2e.mjs test e2e/active-session-recovery.spec.ts e2e/seam-roster-materialization-handoff.spec.ts e2e/seam-fresh-construction-no-instant-defeat.spec.ts e2e/customizer-equipment-catalog.spec.ts e2e/customizer-record-sheet-rendering.spec.ts e2e/customizer-edit-recovery.spec.ts e2e/customizer-mech-crew-roster.spec.ts e2e/gm-campaign-ledger-control-plane.spec.ts --project=chromium --retries=0 --trace=retain-on-failure --workers=1 --shard=${{ matrix.shard }}/2 --output=test-results/gates
 
       # Each library test saves under a unique per-worker/UUID chassis/model
       # and cleans up its own savedId, so all 4 workers run hermetically. The
@@ -862,7 +928,7 @@ jobs:
           HOSTNAME: '127.0.0.1'
           PLAYWRIGHT_HTML_OUTPUT_DIR: playwright-report-library-smoke
           PLAYWRIGHT_JSON_OUTPUT_FILE: e2e-timings/library-smoke.json
-        run: node scripts/playwright/run-ci-e2e.mjs test e2e/customizer-library-open.spec.ts e2e/tactical-map-visual-smoke.spec.ts --project=chromium --workers=4 --shard=${{ matrix.shard }}/3 --output=test-results/library-smoke
+        run: node scripts/playwright/run-ci-e2e.mjs test e2e/customizer-library-open.spec.ts e2e/tactical-map-visual-smoke.spec.ts --project=chromium --workers=4 --shard=${{ matrix.shard }}/2 --output=test-results/library-smoke
 
       - name: Run data- and flow-keyed regression specs
         if: ${{ !cancelled() && steps.changes.outputs.data-specs != '' && steps.changes.outputs.data-specs != '[]' }}
@@ -872,7 +938,7 @@ jobs:
           HOSTNAME: '127.0.0.1'
           PLAYWRIGHT_HTML_OUTPUT_DIR: playwright-report-data
           PLAYWRIGHT_JSON_OUTPUT_FILE: e2e-timings/data.json
-        run: node scripts/playwright/run-ci-e2e.mjs test --data-specs --project=chromium --workers=1 --shard=${{ matrix.shard }}/3 --output=test-results/data
+        run: node scripts/playwright/run-ci-e2e.mjs test --data-specs --project=chromium --workers=1 --shard=${{ matrix.shard }}/2 --output=test-results/data
 
       # Each test that passed only on retry becomes a warning annotation at
       # its spec line and a row in the job summary; Playwright's github
@@ -927,7 +993,8 @@ jobs:
   # run-29059132882 hole; W6 design D2.3/R10). A needed job passes when
   # its result is 'success'. It may be 'skipped' only when its job-level
   # `if:` is a conjunction of detect-changes gates, listed below, and one
-  # of them was 'false' for this run (a draft's `ready`, or a path gate);
+  # of them was 'false' for this run (a draft's `ready`, a path gate, or
+  # `tests` on a push that repeats a finished run);
   # any other skip, a failure or a cancellation fails this check. Add every
   # new job to `needs`, and a job-level-gated job to GATES too.
   lint-and-test:
@@ -938,7 +1005,6 @@ jobs:
         detect-changes,
         static-checks,
         engine-tests,
-        play-tests,
         server-tests,
         web-tests,
         catalog-and-model-tests,
@@ -949,7 +1015,7 @@ jobs:
         e2e,
       ]
     runs-on: ubuntu-latest
-    timeout-minutes: 1
+    timeout-minutes: 2
     permissions:
       contents: read
       actions: read
@@ -967,13 +1033,30 @@ jobs:
           NEEDS_JSON: ${{ toJSON(needs) }}
           # Job id -> the detect-changes gates its `if:` requires; any one
           # 'false' allows a skip.
-          GATES_JSON: '{"simulation-checks":["code","ready","tests"],"engine-tests":["engine","tests"],"play-tests":["play","tests"],"server-tests":["server","tests"],"web-tests":["web","tests"],"catalog-and-model-tests":["suites","tests"],"e2e":["ready","tests"],"web-build":["pr-desktop","ready"],"build-test":["pr-desktop","ready"],"build-test-mac-retry":["pr-desktop","ready"]}'
+          GATES_JSON: '{"simulation-checks":["simulation","ready","tests"],"engine-tests":["engine","ready","tests"],"server-tests":["server","ready","tests"],"web-tests":["web","ready","tests"],"catalog-and-model-tests":["suites","ready","tests"],"e2e":["browser","ready","tests"],"web-build":["pr-desktop","ready"],"build-test":["pr-desktop","ready"],"build-test-mac-retry":["pr-desktop","ready"]}'
           # Retry job id -> the job it retries. The pair passes when the job
           # succeeds and its retry skips, or when the job was cancelled and
           # the retry succeeds; nothing else.
           RETRIES_JSON: '{"build-test-mac-retry":"build-test"}'
           GH_TOKEN: ${{ github.token }}
         run: node scripts/ci/required-check.mjs
+
+      # Only a complete run that passed gets here: the push that merges this
+      # code need not test it again (scripts/ci/tested-tree.mjs).
+      - name: Record the tested code
+        if: github.event_name == 'pull_request' && !github.event.pull_request.draft
+        # Without the record the push is checked in full, so a failed upload
+        # must not fail the required check.
+        continue-on-error: true
+        uses: actions/upload-artifact@v7
+        with:
+          name: ${{ needs.detect-changes.outputs.tested-name }}
+          # The name says it all; the file is only there to have one.
+          path: scripts/ci/required-check.mjs
+          if-no-files-found: error
+          retention-days: 7
+          # A re-run of the last job replaces its earlier record.
+          overwrite: true
 
   # web-build builds the production app and the Electron TypeScript for the
   # win/mac Build Test legs, gated exactly like them, so they wait for this
@@ -1025,9 +1108,9 @@ jobs:
 
   # build-test packs Windows and macOS (the slowest
   # legs) on a pull request whose changes reach desktop packaging inputs;
-  # otherwise neither leg takes a runner. Linux packs in simulation-checks
-  # on every code change. Main pushes, nightly and manual runs pack win/mac in
-  # Desktop Packs (desktop-packs.yml) instead: a macOS leg waiting for a
+  # otherwise neither leg takes a runner. Linux packs in simulation-checks.
+  # The daily and manual runs of Desktop Packs (desktop-packs.yml) pack
+  # win/mac outside pull requests: a macOS leg waiting for a
   # runner held this workflow's main group, so every later main run queued
   # behind it and was replaced (run 41923023147, 2026-11-04).
   build-test:

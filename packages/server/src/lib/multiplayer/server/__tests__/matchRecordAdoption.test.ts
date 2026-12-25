@@ -14,10 +14,18 @@ import type {
   IMatchRecordHeader,
 } from '@/lib/multiplayer/server/matchRecordTypes';
 import type { IGameCreatedPayload } from '@/types/gameplay/GameSessionInterfaces';
+import type { IGameEvent } from '@/types/gameplay/GameSessionInterfaces';
 
 import { matchEventChainDigest } from '@/lib/multiplayer/server/history/matchStoreBranchSegmentReader';
 import { _setCombatJournalAuthorityModeForTests } from '@/lib/multiplayer/server/matchJournalAuthority';
-import { Facing, GamePhase, GameSide, MovementType } from '@/types/gameplay';
+import {
+  Facing,
+  GameEventType,
+  GamePhase,
+  GameSide,
+  MovementType,
+} from '@/types/gameplay';
+import { createEventBase } from '@/utils/gameplay/gameEvents/base';
 import { createGameEndedEvent } from '@/utils/gameplay/gameEvents/lifecycle';
 import { createMovementDeclaredEvent } from '@/utils/gameplay/gameEvents/movementDeclared';
 import { createMinefieldChangedEvent } from '@/utils/gameplay/gameEvents/status';
@@ -374,6 +382,60 @@ describe('keeping the record of a match another device leads', () => {
     expect(
       friend.getDatabase().prepare('SELECT * FROM mp_device_signing_key').all(),
     ).toEqual([]);
+  });
+
+  it('hands a long finished record out whole, a secret order in its first page', async () => {
+    const PAGE = 500;
+    const secret = next();
+    await leader.appendEvent(MATCH, {
+      ...createEventBase(
+        MATCH,
+        secret,
+        GameEventType.UnitOrderGiven,
+        2,
+        GamePhase.Movement,
+        ATLAS,
+      ),
+      payload: { unitId: ATLAS, order: 'lay-charges' },
+    } as IGameEvent);
+    while (next() < PAGE + 20)
+      await leader.appendEvent(
+        MATCH,
+        createMinefieldChangedEvent(MATCH, next(), 2, GamePhase.Movement, {
+          operation: 'set',
+          hex: { q: 0, r: 0 },
+          reason: 'scenario_setup',
+          minefield: { damagePerLeg: 6 },
+        }),
+      );
+    const running = pageOf(leader);
+    expect(running.entries).toHaveLength(secret);
+    expect(running).toMatchObject({ more: false, finished: false });
+
+    await end();
+    await leader.closeMatch(MATCH);
+    const first = pageOf(leader);
+    expect(first.entries).toHaveLength(PAGE);
+    expect(first).toMatchObject({ more: true, finished: true });
+    // Without the word that the battle is over the order is refused.
+    expect(friend.adoptMatchRecord(offer())).toMatchObject({
+      kind: 'refused',
+      reason: 'hidden-information',
+      sequence: secret,
+    });
+    expect(
+      friend.adoptMatchRecord({ ...offer(), finished: first.finished }),
+    ).toMatchObject({ kind: 'accepted', added: PAGE });
+
+    const rest = pageOf(leader, PAGE);
+    expect(rest).toMatchObject({ more: false, finished: true });
+    expect(
+      friend.adoptMatchRecord({
+        ...offer(rest.entries),
+        finished: rest.finished,
+      }),
+    ).toMatchObject({ kind: 'accepted' });
+    expect(rowsOf(friend)).toEqual(rowsOf(leader));
   });
 
   it('hands a long record out in pages that never cut before a reveal', async () => {

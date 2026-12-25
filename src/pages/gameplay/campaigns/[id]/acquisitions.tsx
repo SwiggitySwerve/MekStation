@@ -45,7 +45,6 @@ const ACQUISITIONS_LOADING = {
 export default function AcquisitionsPage(): React.ReactElement {
   const shell = useCampaignPageShell('Acquisitions');
   const loadStatus = useCampaignLoadStatus();
-  const [, setActionTick] = useState(0);
   const [actionError, setActionError] = useState<string | null>(null);
   const isAdvancing = useDayAdvanceInFlight();
   const dayWarnings = useDayWarningGate();
@@ -86,7 +85,6 @@ export default function AcquisitionsPage(): React.ReactElement {
       setActionError(result.reason ?? 'The acquisition request was rejected.');
       return;
     }
-    setActionTick((tick) => tick + 1);
   };
 
   const handleRemoveRequest = async (requestId: string): Promise<void> => {
@@ -98,7 +96,6 @@ export default function AcquisitionsPage(): React.ReactElement {
       );
       return;
     }
-    setActionTick((tick) => tick + 1);
   };
 
   const handleSell = async (
@@ -109,7 +106,6 @@ export default function AcquisitionsPage(): React.ReactElement {
     setActionError(
       result.applied ? null : (result.reason ?? 'The parts were not sold.'),
     );
-    setActionTick((tick) => tick + 1);
   };
 
   // A co-op advance answers with a Promise, which is truthy whether or not the
@@ -121,7 +117,6 @@ export default function AcquisitionsPage(): React.ReactElement {
       setActionError('The acquisition processor could not advance the day.');
       return;
     }
-    setActionTick((tick) => tick + 1);
   };
 
   const feedback = renderCampaignCommandFeedback({

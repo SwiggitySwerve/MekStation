@@ -20,6 +20,7 @@ import {
   openingHidesMinefields,
   playerMinefieldEvents,
 } from '@/lib/battle-session/hiddenMinefields';
+import { isSecretOrder } from '@/lib/battle-session/sealedChoices';
 import {
   AuthorizedViewerError,
   AuthorizedViewerResolver,
@@ -52,13 +53,19 @@ import {
 import { nowIso } from '@/types/multiplayer/Protocol';
 import { buildVisibilityState } from '@/utils/gameplay/visibility';
 
-import { fogAccess, fullRecordConfig, type FogFrames } from './fogFrames';
+import {
+  fogAccess,
+  fullRecordConfig,
+  leadsMatch,
+  type FogFrames,
+} from './fogFrames';
 import {
   peerChannelRefusal,
   refuseFogSocket,
   FOG_REFUSAL,
   socketRefusal,
 } from './fogMatchAdmission';
+import { ownPicks, picksUnitsInLobby } from './lobby/sealedPicks';
 import { lobbyUpdate } from './lobbyUpdate';
 
 /** Reads the peers a match was logged with. */
@@ -135,7 +142,7 @@ export async function sendReplay(
           .events.find(
             (event) =>
               event.sequence < fromSeq &&
-              isMatchWireSealedDeclaration(event) &&
+              (isMatchWireSealedDeclaration(event) || isSecretOrder(event)) &&
               !held.has(event.sequence),
           )
       : undefined;
@@ -498,6 +505,8 @@ function sendLobbyBaseline(
     return false;
   }
   if (guarded.kind === 'send') ctx.safeSend(socket, guarded.value);
+  if (picksUnitsInLobby(meta))
+    ctx.safeSend(socket, ownPicks(meta, viewer.principalId));
   return true;
 }
 
@@ -603,6 +612,7 @@ async function sealedChoiceAudienceContext(ctx: IServerMatchHostReplayContext) {
       Number.MAX_SAFE_INTEGER,
       meta.seats ?? [],
       fullRecordConfig(meta.config),
+      (viewer) => leadsMatch(meta, viewer),
     );
   } catch {
     // Without seats nothing sealed is shown, and no dice of a mined battle.
@@ -612,6 +622,7 @@ async function sealedChoiceAudienceContext(ctx: IServerMatchHostReplayContext) {
   }
 }
 
+/** Copies match side assignments, grid, and optionalRules onto engine state for fog filtering. */
 export function withVisibilityAssignments(
   state: IGameState,
   meta: IMatchMeta,

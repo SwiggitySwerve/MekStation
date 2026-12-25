@@ -8,7 +8,6 @@ import {
   ValidationError,
   StorageError,
   FileError,
-  ConfigurationError,
 } from '@/services/core/errors';
 
 describe('Service Errors', () => {
@@ -126,28 +125,6 @@ describe('Service Errors', () => {
 
     it('should extend ServiceError', () => {
       const error = new FileError('Failed');
-      expect(error instanceof ServiceError).toBe(true);
-    });
-  });
-
-  // ============================================================================
-  // ConfigurationError
-  // ============================================================================
-  describe('ConfigurationError', () => {
-    it('should create error with message', () => {
-      const error = new ConfigurationError('Missing config');
-      expect(error.message).toBe('Missing config');
-      expect(error.code).toBe('CONFIGURATION_ERROR');
-      expect(error.name).toBe('ConfigurationError');
-    });
-
-    it('should include details when provided', () => {
-      const error = new ConfigurationError('Invalid', { key: 'apiUrl' });
-      expect(error.details).toEqual({ key: 'apiUrl' });
-    });
-
-    it('should extend ServiceError', () => {
-      const error = new ConfigurationError('Failed');
       expect(error instanceof ServiceError).toBe(true);
     });
   });

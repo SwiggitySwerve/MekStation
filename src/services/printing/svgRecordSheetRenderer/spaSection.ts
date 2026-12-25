@@ -50,15 +50,12 @@ const APPROX_CHAR_WIDTH = 3.5;
 /**
  * Render the Special Abilities block into `svgDoc`. Skips entirely when
  * the block has no entries — no header, no empty container.
- *
- * Returns the number of lines drawn (including header) so callers can
- * measure overflow if they need to.
  */
 export function renderSPASection(
   svgDoc: Document,
   block: ISPASectionData,
-): number {
-  if (!block.hasContent) return 0;
+): void {
+  if (!block.hasContent) return;
 
   const root = svgDoc.documentElement;
 
@@ -115,7 +112,6 @@ export function renderSPASection(
   }
 
   root.appendChild(group);
-  return printable.length + (overflow > 0 ? 2 : 1);
 }
 
 // =============================================================================

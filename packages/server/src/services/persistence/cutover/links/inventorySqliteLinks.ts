@@ -16,7 +16,7 @@ import { linkCampaignMembers, scanCampaigns } from './campaignLinks';
 import { scanConstructions, scanDesigns } from './designLinks';
 import { scanInstances } from './instanceLinks';
 import { scanRules } from './ruleLinks';
-import { SqliteLinkCollector } from './sqliteLinkCollector';
+import { SqliteLinkCollector, tally } from './sqliteLinkCollector';
 import { SqliteLinkReader } from './sqliteLinkReader';
 import {
   type ISqliteLinkHandles,
@@ -31,18 +31,6 @@ import {
 const compare = (a: string, b: string) => (a < b ? -1 : a > b ? 1 : 0);
 const refOrder = (ref: ISqliteRecordRef) =>
   `${ref.store}\u0000${ref.table}\u0000${ref.key}`;
-
-function tally<K extends string>(
-  keys: readonly K[],
-  values: readonly K[],
-): Record<K, number> {
-  const counts = Object.fromEntries(keys.map((key) => [key, 0])) as Record<
-    K,
-    number
-  >;
-  for (const value of values) counts[value] += 1;
-  return counts;
-}
 
 export function inventorySqliteLinks(
   handles: ISqliteLinkHandles,
