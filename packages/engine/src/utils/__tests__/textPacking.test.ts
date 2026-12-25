@@ -51,4 +51,9 @@ describe('unpackText', () => {
     for (let end = 0; end < packed.length; end += 1)
       expect(unpackText(packed.slice(0, end))).toBeNull();
   });
+
+  it('answers null for a repeat from before the start', () => {
+    // Length 6: no characters as they are, then 6 from 5 back, then none.
+    expect(unpackText("packed-text-1:(!('!")).toBeNull();
+  });
 });
