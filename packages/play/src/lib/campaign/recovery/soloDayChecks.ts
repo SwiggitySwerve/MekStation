@@ -1,10 +1,9 @@
 /**
  * What happens during the days a Solo order takes besides rest and pay:
  * turnover, maintenance checks and calendar events, and with `soloDayCare` a
- * hired doctor's work and captured people coming home. A quote names them
- * without rolling. Accepting it runs them day by day with the steps any
- * campaign day runs, in the day's order. Prisoner events are left out: the Solo
- * desk cannot answer them.
+ * hired doctor's work and the day of captured people on either side. A quote
+ * names them without rolling. Accepting it runs them day by day with the steps
+ * any campaign day runs, in the day's order.
  */
 import type { ICampaignDayStores } from '@/lib/campaign/campaignDayStores';
 import type { ICampaign } from '@/types/campaign/Campaign';
@@ -30,11 +29,15 @@ import {
 import { isRosterPilotRecovering } from '@/lib/campaign/personnel/statusRules';
 import { settleCrews } from '@/lib/campaign/personnel/vehicleCrew';
 import {
-  homecoming,
+  isContractOver,
+  openCaptiveOffer,
   processCaptiveDay,
 } from '@/lib/campaign/prisoners/captives';
 import { createHealingProcessor } from '@/lib/campaign/processors/healingProcessor';
-import { processCalendarEvents } from '@/lib/campaign/processors/randomEventsProcessor';
+import {
+  processCalendarEvents,
+  processHeldPeople,
+} from '@/lib/campaign/processors/randomEventsProcessor';
 import {
   createTurnoverProcessor,
   shouldRunTurnover,
@@ -184,7 +187,35 @@ function previewDayCare(
     lines.push(
       `${freed.length} of your people ${freed.length === 1 ? 'comes' : 'come'} home from captivity on ${day(dates[0]!)}.`,
     );
-  return lines;
+  const prisonersNews = previewPrisoners(campaign, dates);
+  return prisonersNews ? [...lines, prisonersNews] : lines;
+}
+
+/** The first of these days that starts a month, when open offers lapse. */
+const monthStart = (dates: readonly Date[]): string | undefined =>
+  dates.map(day).find((date) => date.endsWith('-01'));
+
+/** What the days can bring for prisoners, and when open offers lapse. */
+function previewPrisoners(
+  campaign: ICampaign,
+  dates: readonly Date[],
+): string | undefined {
+  const { prisoners, prisonerCustody, capturedPeople } = campaign;
+  const first = monthStart(dates);
+  const offers = [campaign.prisonerRansomOffer, openCaptiveOffer(campaign)];
+  const lapses =
+    first !== undefined &&
+    offers.some((offer) => offer && offer.offeredOn < first);
+  // The enemy asks for our people only while their contract runs.
+  const mayAsk =
+    first !== undefined &&
+    capturedPeople?.some((one) => !isContractOver(campaign, one));
+  if (!prisoners?.length && !prisonerCustody?.fallen && !lapses && !mayAsk)
+    return undefined;
+  return (
+    'What these days bring for captured people is decided when you accept.' +
+    (lapses ? ` The open ransom offer lapses on ${first}.` : '')
+  );
 }
 
 /** What will be rolled or happen over the next `days` days, without doing it. */
@@ -234,6 +265,30 @@ export function previewSoloDayChecks(
   return { lines, balanceMayChange: turnover.length > 0 || seizure };
 }
 
+/**
+ * An offer that arrived during this order, whose player has not seen it yet:
+ * the enemy repeats it on the first of a month instead of letting it lapse.
+ */
+function withUnseenOffers(
+  campaign: ICampaign,
+  orderedOn: Date,
+  date: Date,
+): ICampaign {
+  const today = day(date);
+  const repeated = <T extends { readonly offeredOn: string }>(offer?: T) =>
+    offer && today.endsWith('-01') && offer.offeredOn >= day(orderedOn)
+      ? { ...offer, offeredOn: today }
+      : offer;
+  const { prisonerRansomOffer, capturedRansomOffer } = campaign;
+  return prisonerRansomOffer || capturedRansomOffer
+    ? {
+        ...campaign,
+        prisonerRansomOffer: repeated(prisonerRansomOffer),
+        capturedRansomOffer: repeated(capturedRansomOffer),
+      }
+    : campaign;
+}
+
 interface ISoloDayOutcome {
   /** The finances and loans once the days and their checks are paid. */
   readonly company: ICampaign;
@@ -245,6 +300,10 @@ interface ISoloDayOutcome {
     | 'repairQueue'
     | 'rosterProjection'
     | 'capturedPeople'
+    | 'capturedRansomOffer'
+    | 'prisoners'
+    | 'prisonerRansomOffer'
+    | 'prisonerCustody'
   >;
 }
 
@@ -314,6 +373,18 @@ export function runSoloDayChecks({
     roster.units,
   );
   const { getState } = stores.roster;
+  // The clinic's patient takes no doctor's bed.
+  const outsideClinic: ICampaignDayStores = {
+    ...stores,
+    roster: {
+      getState: () => ({
+        ...getState(),
+        pilots: getState().pilots.filter(
+          (entry) => entry.pilotId !== clinicPatient,
+        ),
+      }),
+    },
+  };
   const initial = getState().pilots;
   const treating = new Set<string>();
 
@@ -328,18 +399,10 @@ export function runSoloDayChecks({
       : [];
     if (doctors.length) {
       for (const doctor of doctors) treating.add(doctor.pilotName);
-      // The clinic's patient takes no doctor's bed.
-      const healing = createHealingProcessor({
-        ...stores,
-        roster: {
-          getState: () => ({
-            ...getState(),
-            pilots: getState().pilots.filter(
-              (entry) => entry.pilotId !== clinicPatient,
-            ),
-          }),
-        },
-      }).process(today, date);
+      const healing = createHealingProcessor(outsideClinic).process(
+        today,
+        date,
+      );
       for (const event of healing.events)
         notes.push(`${day(date)}: ${event.description}.`.replace(/\.\.$/, '.'));
     }
@@ -380,16 +443,19 @@ export function runSoloDayChecks({
     }
     current = payDay(maintenance.campaign, stores);
     if (campaign.options.soloDayCare) {
-      const captives = processCaptiveDay(current, date, getState().pilots);
-      current = captives.campaign;
-      getState().applyPilotPatches(
-        homecoming(captives.freed, getState().pilots),
+      const held = processHeldPeople(
+        withUnseenOffers(current, campaign.currentDate, date),
+        date,
+        outsideClinic,
       );
+      current = held.campaign;
       for (const entry of getState().pilots)
-        if (captives.freed.includes(entry.pilotId))
+        if (held.freed.includes(entry.pilotId))
           notes.push(
             `${day(date)}: ${entry.pilotName} came home from captivity.`,
           );
+      for (const { type, description } of held.events)
+        if (type !== 'people_freed') notes.push(`${day(date)}: ${description}`);
     }
     if (campaign.options.useRandomEvents !== false) {
       const calendar = processCalendarEvents(current, date);
@@ -414,7 +480,7 @@ export function runSoloDayChecks({
           };
     if (entry === before) return rested;
     const earned = (entry.xp ?? 0) - (before.xp ?? 0);
-    if (treating.size && earned > 0)
+    if (earned > 0)
       notes.push(
         `${entry.pilotName} earned ${earned} XP treating the wounded.`,
       );
@@ -440,8 +506,11 @@ export function runSoloDayChecks({
       unitMaintenance: current.unitMaintenance,
       repairQueue: current.repairQueue,
       ...(campaign.options.soloDayCare && {
-        // Without the offer a day may bring: the desk cannot answer one.
         capturedPeople: current.capturedPeople,
+        capturedRansomOffer: current.capturedRansomOffer,
+        prisoners: current.prisoners,
+        prisonerRansomOffer: current.prisonerRansomOffer,
+        prisonerCustody: current.prisonerCustody,
       }),
       // A vehicle's departed crew leave their seats.
       rosterProjection: withSettledCrews({

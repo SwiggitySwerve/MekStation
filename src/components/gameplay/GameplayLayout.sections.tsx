@@ -248,8 +248,8 @@ export function RecordSheetBody({
         selectedUnit,
       )}
       pilotName={pilotDisplayName(pilotNames, unitId)}
-      gunnery={selectedUnitFromSession.gunnery}
-      piloting={selectedUnitFromSession.piloting}
+      gunnery={selectedUnit.gunnery ?? selectedUnitFromSession.gunnery}
+      piloting={selectedUnit.piloting ?? selectedUnitFromSession.piloting}
       heatSinks={recordSheetHeatSinkCount(heatSinks[unitId])}
       heatDissipation={recordSheetHeatDissipation(
         heatSinks[unitId],

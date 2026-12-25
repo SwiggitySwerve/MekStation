@@ -187,6 +187,46 @@ describe('CustomizerWithRouter route and persisted-tab composition', () => {
     });
   });
 
+  it.each([
+    ['BattleMech', 'turret', 'structure'],
+    ['BattleMech', 'no-such-tab', 'preview'],
+    ['Vehicle', 'criticals', 'structure'],
+    ['Infantry', 'turret', 'platoon'],
+    ['DropShip', 'armor-x', 'preview'],
+  ])(
+    'corrects the address of a %s that names the tab %s',
+    async (unitType, word, shown) => {
+      mockTabManagerState.tabs = [{ id: UNIT_ID, unitType }];
+      const router = mockCustomizerRoute([UNIT_ID, word]);
+      render(<CustomizerWithRouter />);
+
+      await waitFor(() =>
+        expect(router.replace).toHaveBeenCalledWith(
+          `/customizer/${UNIT_ID}/${shown}`,
+          undefined,
+          { shallow: true },
+        ),
+      );
+      expect(screen.getByTestId('unit-type-router')).toHaveAttribute(
+        'data-active-tab',
+        shown,
+      );
+      // A step of its own would bring the Back button to the wrong word again.
+      expect(router.push).not.toHaveBeenCalled();
+    },
+  );
+
+  it.each([[[UNIT_ID, 'armor']], [[UNIT_ID]]])(
+    'leaves the address %s as it is',
+    async (slug) => {
+      const router = mockCustomizerRoute(slug);
+      render(<CustomizerWithRouter />);
+      await screen.findByTestId('unit-type-router');
+      expect(router.replace).not.toHaveBeenCalled();
+      expect(router.push).not.toHaveBeenCalled();
+    },
+  );
+
   it('uses rendered unit scope and remounts the editor subtree on a unit switch', async () => {
     const show = Object.getOwnPropertyDescriptor(
       HTMLDialogElement.prototype,

@@ -20,6 +20,7 @@ import { getTransferCombatLocation } from '@/types/gameplay/CombatLocationHelper
 
 import type { D6Roller } from '../diceTypes';
 
+import { skillsInBattle } from '../crewSeats';
 import { hardenedCriticalModifier } from '../damage';
 import {
   createPSRResolvedEvent,
@@ -267,10 +268,7 @@ export function resolveJumpShakeOff<Log extends ICombatLog>(
   let current = session;
   for (const { squad, host } of swarmers(session)) {
     const unit = current.currentState.units[host.id];
-    // The simulator's log has no roster; its units carry the skill.
-    const piloting =
-      current.units?.find(({ id }) => id === host.id)?.piloting ??
-      unit?.piloting;
+    const { piloting } = skillsInBattle(current, host.id);
     const combat = squad.combatState;
     if (
       !unit ||

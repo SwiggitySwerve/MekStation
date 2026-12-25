@@ -1,5 +1,6 @@
 import type { IWeapon } from '@/simulation/ai/types';
 import type { IGameSession, IHexCoordinate } from '@/types/gameplay';
+import type { D6Roller } from '@/utils/gameplay/diceTypes';
 
 import { BotPlayer } from '@/simulation/ai/BotPlayer';
 import { SeededRandom } from '@/simulation/core/SeededRandom';
@@ -114,7 +115,11 @@ export function advanceTo(
 }
 
 /** The computer's turn for the mover in a live battle. */
-export function playLiveTurn(start: IGameSession, by: Profiles): IGameSession {
+export function playLiveTurn(
+  start: IGameSession,
+  by: Profiles & { readonly d6Roller?: D6Roller },
+  board = grid,
+): IGameSession {
   let session = start;
   runInteractiveSessionAITurn(
     {
@@ -129,7 +134,7 @@ export function playLiveTurn(start: IGameSession, by: Profiles): IGameSession {
       },
       pilotingByUnit: new Map(),
       tonnageByUnit: new Map(),
-      grid,
+      grid: board,
     },
     MOVER,
   );

@@ -29,6 +29,7 @@ import type { IEnvironmentalConditions } from '@/types/gameplay';
 import type { EncounterMission } from '@/types/scenario/BattleMission';
 
 import {
+  ATMOSPHERE_OPTIONS,
   battleConditions,
   type BattleWeather,
   WEATHER_OPTIONS,
@@ -175,23 +176,27 @@ const WEATHER: Readonly<
 };
 
 /**
- * The scenario's light, weather, wind, gravity and thin air, as the battle uses
- * them. Its temperatures are never extreme enough to matter, and its other
- * atmospheres do nothing in battle.
+ * The scenario's light, weather, wind, gravity and air, as the battle uses
+ * them. Its temperatures are never extreme enough to matter. The old 'dense',
+ * 'toxic' and 'tainted' pressures of offers made earlier do nothing in battle.
  */
-function battleConditionsOf({
+export function battleConditionsOf({
   light,
   weather = 'clear',
   wind,
   gravity = 1,
   atmosphere,
+  taint,
 }: IScenarioConditions): IEnvironmentalConditions {
   return battleConditions({
     ...(light && { light }),
     ...(wind && { wind }),
     ...WEATHER_OPTIONS.find(({ value }) => value === WEATHER[weather])?.sets,
     gravity: Math.round(gravity * 100) / 100,
-    ...(atmosphere === 'thin' && { atmosphere }),
+    atmosphere:
+      ATMOSPHERE_OPTIONS.find(({ value }) => value === atmosphere)?.value ??
+      'standard',
+    ...(taint && { taint }),
   });
 }
 

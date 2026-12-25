@@ -268,6 +268,7 @@ const SIGNS: Readonly<Record<string, ISign>> = {
   Lit: { icon: 'flame', className: HEAT, when: '^Lit$' },
   Fire: { icon: 'flame', className: HEAT, when: 'Fire(?= at \\d)' },
   'Smoke changed': { icon: 'smoke' },
+  'Snow or ice melted': { icon: 'terrain' },
   'captured an objective': LOG_KINDS.objective,
   scored: { icon: 'trophy', when: 'scored(?= \\d)' },
 };

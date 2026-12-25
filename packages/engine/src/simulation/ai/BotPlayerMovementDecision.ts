@@ -7,6 +7,7 @@ import { STAND_UP_HEAT } from '@/constants/heat';
 import { MovementType } from '@/types/gameplay';
 import {
   calculateMovementHeat,
+  getStandingCost,
   resolveStandingPostureAccounting,
   jumpPostureBlockedReason,
   groundTurnRulesForUnit,
@@ -176,12 +177,18 @@ export function selectMovementType(
 ): MovementType {
   const { unit, capability, heatBudget } = input;
   const { mpSpent = 0 } = unit;
-  // It runs already, so its heat is paid.
+  // It runs already, so its heat is paid. In a live battle `unit.heat` holds
+  // the first order's heat too, so the check below then counts up to 2 points
+  // twice and errs on the cool side.
   if (mpSpent > capability.walkMP) return MovementType.Run;
   const first = rollMovementType(input);
-  // With its walk used up only a run goes on.
+  // With its walk used up, getting up included, only a run goes on. Princess
+  // looks at every path up to the run MP (PathEnumerator.java:318-325).
+  const used = mpSpent + (unit.prone ? getStandingCost(capability) : 0);
   const rolled =
-    mpSpent > 0 && mpSpent === capability.walkMP ? MovementType.Run : first;
+    first === MovementType.Walk && used > 0 && used >= capability.walkMP
+      ? MovementType.Run
+      : first;
   // A try to get up this turn, past or to come, builds its own heat.
   const standUpHeat = (type: MovementType): number =>
     getsUpForOrder(unit, type) ||

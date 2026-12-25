@@ -6,7 +6,10 @@
  */
 
 import type { IWeapon } from '@/simulation/ai/types';
-import type { IPhaseChangedPayload } from '@/types/gameplay';
+import type {
+  IInitiativeRolledPayload,
+  IPhaseChangedPayload,
+} from '@/types/gameplay';
 
 import {
   GAME_PHASE_ORDER,
@@ -130,4 +133,41 @@ describe('GameEngine.runToCompletion phase sequence', () => {
     expect(turns).toEqual([1, 1, 1, 1, 1, 2, 2, 2, 2, 2, 2]);
     expect(changes[5].toPhase).toBe(GamePhase.Initiative);
   });
+});
+
+it('lets the side the initiative put first act first in every phase', () => {
+  const engine = new GameEngine({ seed: 3, mapRadius: 5, turnLimit: 12 });
+  const { events } = engine.runToCompletion(
+    [
+      unit('p1', GameSide.Player, { q: 0, r: 2 }),
+      unit('p2', GameSide.Player, { q: 1, r: 2 }),
+    ],
+    [
+      unit('o1', GameSide.Opponent, { q: 0, r: -2 }),
+      unit('o2', GameSide.Opponent, { q: 1, r: -2 }),
+    ],
+    [
+      gameUnit('p1', GameSide.Player),
+      gameUnit('p2', GameSide.Player),
+      gameUnit('o1', GameSide.Opponent),
+      gameUnit('o2', GameSide.Opponent),
+    ],
+  );
+  const led = events.flatMap(({ type, turn, payload }) => {
+    if (type !== GameEventType.InitiativeRolled) return [];
+    const { movesFirst } = payload as IInitiativeRolledPayload;
+    return [GameEventType.MovementLocked, GameEventType.AttackLocked].flatMap(
+      (lock) => {
+        const first = events.find(
+          (event) => event.type === lock && event.turn === turn,
+        )?.actorId;
+        return first ? [{ movesFirst, first: first[0] }] : [];
+      },
+    );
+  });
+  // Both sides lead in some turn, and the one that leads acts first.
+  expect(new Set(led.map(({ movesFirst }) => movesFirst)).size).toBe(2);
+  expect(
+    led.filter(({ movesFirst, first }) => movesFirst[0] !== first),
+  ).toEqual([]);
 });

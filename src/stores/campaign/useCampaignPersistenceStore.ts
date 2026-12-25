@@ -47,6 +47,7 @@ import {
 import { deserializeRosterEntry } from '@/lib/campaign/persistence/rosterEntry';
 import { normalizeRosterPilotDeparture } from '@/lib/campaign/personnel/statusRules';
 import { backfillLegacyRosterUnitRefs } from '@/lib/campaign/wizard/legacyRosterUnitBackfill';
+import { writeIfRoom } from '@/stores/utils/clientSafeStorage';
 import { sha256Sync, toCanonicalJson } from '@/utils/events/hashUtils';
 
 import type { CampaignPendingOutcomeSource } from './campaignBattleOutcomeState';
@@ -64,6 +65,11 @@ import {
   matchesFlushedCopy,
 } from './campaignFlushedCopy';
 import { snapshotCampaignRoster } from './campaignRosterStore.helpers';
+import {
+  putCampaignSave,
+  replaceWaitingSave,
+  sendWaitingSavesNow,
+} from './campaignSaveRequest';
 import { registerCampaignSaveSource } from './campaignSaveSource';
 import {
   INITIAL_CAMPAIGN_SAVE_STATE as INITIAL_STATE,
@@ -85,6 +91,11 @@ import {
   restoreUnsavedCopy,
   startedWithForeignRoster,
 } from './campaignWindowCopies';
+import {
+  noteCampaignOnServer,
+  noteServerRoster,
+  rosterCopyLag,
+} from './storedRosterCopy';
 import { useCampaignRosterStore } from './useCampaignRosterStore';
 
 export const AUTO_SAVE_DEBOUNCE_MS = 2000;
@@ -436,6 +447,7 @@ function readCachedCampaignKey(): ReturnType<typeof campaignCacheKeyOf> | null {
  * is only ever set from a record the server actually returned.
  */
 function writeCachedCampaignKey(record: SerializedCampaign): void {
+  noteCampaignOnServer();
   const store = getCampaignStoreForRoster();
   store?.getState().setCachedCampaignKey?.(campaignCacheKeyOf(record));
 }
@@ -537,7 +549,9 @@ function rosterUnitsOf(
  * ordinary edits after the load, so autosave persists them.
  */
 async function updateLoadedCampaign(): Promise<void> {
-  if (updateSeatTrades()) useCampaignPersistenceStore.getState().markDirty();
+  let traded = false;
+  if (!writeIfRoom(() => (traded = updateSeatTrades())) || traded)
+    useCampaignPersistenceStore.getState().markDirty();
   await ensureCampaignCombatStateMigration();
 }
 
@@ -550,6 +564,7 @@ function ensureRosterOwner(
     restoreRosterProjection(campaignId, projection);
 }
 
+/** The server has this roster, so it is shown although its copy does not fit. */
 function restoreRosterProjection(
   campaignId: string,
   rosterProjection: SerializedCampaignRosterState | undefined,
@@ -558,12 +573,12 @@ function restoreRosterProjection(
   if (!rosterProjection) {
     const roster = useCampaignRosterStore.getState();
     if (roster.campaignId !== campaignId) {
-      roster.initRoster(campaignId);
+      writeIfRoom(() => roster.initRoster(campaignId));
     }
     return;
   }
 
-  useCampaignRosterStore.setState({
+  const roster = {
     campaignId,
     units: units ?? rosterUnitsOf(campaignId, rosterProjection),
     pilots: rosterProjection.pilots.map((entry) =>
@@ -575,7 +590,9 @@ function restoreRosterProjection(
     })),
     activeMissionId: rosterProjection.activeMissionId,
     missionCount: rosterProjection.missionCount,
-  });
+  };
+  noteServerRoster();
+  writeIfRoom(() => useCampaignRosterStore.setState(roster));
 }
 
 /**
@@ -743,26 +760,23 @@ async function putLiveCampaign(
       },
     });
   }
-  const response = await fetch(
+  const response = await putCampaignSave(
     `/api/campaigns/${encodeURIComponent(campaignId)}`,
     {
-      method: 'PUT',
-      headers: {
-        'Content-Type': 'application/json',
-        ...lifecycleRulesRequestHeaders(),
-        ...coopRecordAuthHeaders(campaign),
-      },
-      // A co-op host names the log revision its campaign holds (2.3.61),
-      // which the live host records as what the saved row now includes.
-      body: JSON.stringify({
-        envelope,
-        baseVersion,
-        foldSequence:
-          campaign.coopSession?.mode === 'host'
-            ? heldCampaignHostFoldRevision(campaign.id)
-            : undefined,
-      }),
+      'Content-Type': 'application/json',
+      ...lifecycleRulesRequestHeaders(),
+      ...coopRecordAuthHeaders(campaign),
     },
+    // A co-op host names the log revision its campaign holds (2.3.61),
+    // which the live host records as what the saved row now includes.
+    JSON.stringify({
+      envelope,
+      baseVersion,
+      foldSequence:
+        campaign.coopSession?.mode === 'host'
+          ? heldCampaignHostFoldRevision(campaign.id)
+          : undefined,
+    }),
   ).catch((error: unknown) => {
     throw new RetryableSaveError(
       error instanceof Error ? error.message : 'save failed',
@@ -1207,6 +1221,9 @@ async function runLoad(
           rehydrateStoredCampaign();
         });
       }
+      // The roster stored beside the campaign can be older than the server's.
+      if (!guard && rosterCopyLag() === 'server')
+        restoreRosterProjection(id, migrated.body.rosterProjection);
       // A copy that still owes the server edits is decided BEFORE the cache
       // verdict, which answers "is this the server's record?" and knows
       // nothing about "is this newer than it?". Either of its answers loses
@@ -1246,6 +1263,8 @@ async function runLoad(
         // The browser stores the roster separately. The verified base or
         // our landed flush can be its only surviving copy. A local roster
         // for this campaign takes precedence, even if deliberately empty.
+        if (pending.viaFlush && rosterCopyLag())
+          restoreRosterProjection(id, migrated.body.rosterProjection);
         ensureRosterOwner(id, migrated.body.rosterProjection);
         if (!current()) return false;
         writeCachedCampaignKey(migrated);
@@ -1458,14 +1477,16 @@ function measureRequestBodyBytes(body: string): number {
 }
 
 /**
- * Fire and forget. The response is deliberately never read: this write is
- * not an acknowledgement, so nothing downstream may treat it as one. The
- * rejection handler exists only to keep a failed request from surfacing as
- * an unhandled rejection while the document is going away.
+ * Fire and forget. Nothing here reads the response, so this write is not an
+ * acknowledgement and nothing downstream may treat it as one. Only an ordinary
+ * save it replaces, one that was still being packed, takes the response as its
+ * own answer. The rejection handler exists only to keep a failed request from
+ * surfacing as an unhandled rejection while the document is going away.
  */
 function fireKeepaliveFlush(campaignId: string, body: string): void {
   try {
-    const pending = fetch(`/api/campaigns/${encodeURIComponent(campaignId)}`, {
+    const url = `/api/campaigns/${encodeURIComponent(campaignId)}`;
+    const pending = fetch(url, {
       method: 'PUT',
       headers: {
         'Content-Type': 'application/json',
@@ -1474,6 +1495,7 @@ function fireKeepaliveFlush(campaignId: string, body: string): void {
       body,
       keepalive: true,
     });
+    replaceWaitingSave(url, pending);
     void Promise.resolve(pending).then(
       () => undefined,
       () => undefined,
@@ -1513,7 +1535,7 @@ function flushPendingMutationsAction(
   set: PersistenceSet,
   get: PersistenceGet,
 ): CampaignPersistenceStore['flushPendingMutations'] {
-  return () => {
+  const flush = (): void => {
     const state = get();
     // Nothing pending, already flushed for this pending set, or a copy the
     // server has never seen and must not acquire by accident (the same
@@ -1595,6 +1617,11 @@ function flushPendingMutationsAction(
       },
     });
     fireKeepaliveFlush(campaignId, body);
+  };
+  return () => {
+    flush();
+    // What the flush did not replace, and every save when it sent nothing.
+    sendWaitingSavesNow();
   };
 }
 

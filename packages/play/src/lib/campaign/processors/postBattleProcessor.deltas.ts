@@ -100,7 +100,7 @@ function crewState(
   delta: IUnitCombatDelta,
 ): IUnitCombatDelta['pilotState'] {
   const hits =
-    delta.destroyed || delta.pilotState.killed
+    delta.destroyed || (delta.crewState ?? delta.pilotState).killed
       ? rollWreckHits(
           createKeyedRandom(campaign, `wreck-crew:${matchId}:${pilotId}`),
           // Alternate counts as advanced here (`CampaignOptions.java:316`).

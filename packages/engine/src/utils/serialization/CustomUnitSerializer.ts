@@ -110,6 +110,7 @@ import { sourceOnlyFacts } from './CustomUnitSerializer.sourceFacts';
 import { ARMOR_TYPE, ENGINE_TYPE } from './CustomUnitSerializer.tags';
 import { designQuirkFacts } from './designQuirks';
 import { cloneSerializedStructure } from './structureMetadata';
+import { isSourceUnofficial, isStillUnofficial } from './unofficialRulesLevel';
 
 const GYRO_TYPE = {
   [GyroType.STANDARD]: 'STANDARD',
@@ -410,12 +411,16 @@ export function serializeCustomUnitState(
     configuration: state.configuration,
     lamType: state.lamType,
     techBase: serializeTechBaseMode(state.techBaseMode),
-    rulesLevel: keepSourceValue(
-      state.rulesLevel,
-      state.bvContext?.types.rulesLevel,
-      state.bvContext?.source.rulesLevel,
-      RULES_LEVEL[state.rulesLevel],
-    ),
+    rulesLevel: isStillUnofficial(state)
+      ? 'UNOFFICIAL'
+      : keepSourceValue(
+          state.rulesLevel,
+          state.bvContext?.types.rulesLevel,
+          isSourceUnofficial(state)
+            ? undefined
+            : state.bvContext?.source.rulesLevel,
+          RULES_LEVEL[state.rulesLevel],
+        ),
     era: identity.era,
     year: state.year,
     ...(state.originalBuildYear !== undefined && {
