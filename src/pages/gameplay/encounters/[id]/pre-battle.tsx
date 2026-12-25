@@ -312,7 +312,7 @@ export default function PreBattlePage(): React.ReactElement {
     seedOverride,
   });
 
-  // Not tied to the rules check, which starts again with every edit.
+  // Does not wait for the rules check: the engine loads while that runs.
   useBattleWorkerEarly(
     Boolean(playerForce && opponentForce) && !retry && !pilotsMissing,
   );
