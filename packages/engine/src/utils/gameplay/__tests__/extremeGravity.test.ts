@@ -236,6 +236,37 @@ describe('extreme gravity', () => {
     ).toMatchObject([{ reasonCode: 'extreme_gravity', targetNumber: 6 }]);
   });
 
+  it('adds 1 for thin snow under the wheels of a QuadVee only', () => {
+    // QuadVee.java:500-505.
+    const session = ran(0.5, 9, { isQuad: true, conversionMode: 'wheeled' });
+    const { payload } = session.events[session.events.length - 1];
+    const needed = (conversionMode: 'mek' | 'wheeled', level: number) =>
+      forecastMovementChecks(session, {
+        grid: endingIn(
+          session,
+          JSON.stringify([{ type: TerrainType.Snow, level }]),
+        ),
+        declared: payload as Parameters<
+          typeof forecastMovementChecks
+        >[1]['declared'],
+        fromFacing: session.currentState.units.m1.facing,
+        mover: {
+          ...session.currentState.units.m1,
+          conversionMode,
+          criticalSlotManifest: {
+            left_leg: [
+              { slotIndex: 5, componentName: 'Wheel', destroyed: false },
+            ],
+          } as never,
+        },
+        capability: CAPABILITY,
+      })?.[0]?.targetNumber;
+
+    expect([needed('wheeled', 1), needed('wheeled', 0)]).toEqual([6, 5]);
+    // On its legs: the bonus of four legs, and nothing for the snow.
+    expect([needed('mek', 1), needed('mek', 0)]).toEqual([3, 3]);
+  });
+
   it('previews the roll', () => {
     const session = ran(0.5, 9);
     const declared = session.events[session.events.length - 1].payload;

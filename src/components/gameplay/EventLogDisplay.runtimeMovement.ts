@@ -17,6 +17,11 @@ export function formatRuntimeMovementStateChangedEvent(event: IGameEvent): {
     };
   }
 
+  // A QuadVee that fell while it changed (`cancelConversion`).
+  if (payload.source === 'rules_correction') {
+    return { text: 'The fall stops its conversion', unitId: payload.unitId };
+  }
+
   if (payload.lamAirMekLandingControlRequired === undefined) {
     return { text: changeText(payload), unitId: payload.unitId };
   }

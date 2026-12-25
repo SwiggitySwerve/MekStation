@@ -80,7 +80,7 @@ export function forecastPsrTargetNumber(
   };
   // A QuadVee on its tracks or wheels needs no gyro (Entity.java:8874-8886).
   if (
-    input.motiveDamage === undefined &&
+    (input.motiveDamage === undefined || input.convertingNow === true) &&
     isGyroDestroyedForType(input.componentDamage, input.gyroType, {
       optionalRules,
     })

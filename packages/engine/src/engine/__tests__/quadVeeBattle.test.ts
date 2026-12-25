@@ -195,13 +195,20 @@ it('kicks on its four legs, and makes only a charge on its tracks', () => {
 
 it('has the piloting bonus of four legs on its legs only', () => {
   const battle = catalogBattle(HARPAGOS, 3);
-  const fourLegged = () =>
-    buildPsrUnitModifierInputs(quadVee(battle)).isQuadMek;
-  expect(fourLegged()).toBe(true);
+  const bonus = () => {
+    const unit = quadVee(battle);
+    return calculatePSRModifiers({
+      psr: createDamagePSR('attacker'),
+      componentDamage: unit.componentDamage!,
+      pilotWounds: 0,
+      ...buildPsrUnitModifierInputs(unit),
+    }).some(({ name }) => name === 'Quad bonus');
+  };
+  expect(bonus()).toBe(true);
   convert(battle, 'vehicle');
-  expect(fourLegged()).toBe(false);
+  expect(bonus()).toBe(false);
   standStill(battle);
-  expect(fourLegged()).toBe(false);
+  expect(bonus()).toBe(false);
 });
 
 it('counts any lost track or wheel once on a drive roll, and no gyro', () => {

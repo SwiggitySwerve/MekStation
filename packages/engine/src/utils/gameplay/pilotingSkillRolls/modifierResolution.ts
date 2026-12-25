@@ -52,6 +52,8 @@ export interface IPSRResolutionOptions extends Pick<
    * wheel in it, is lost.
    */
   readonly motiveDamage?: boolean;
+  /** A QuadVee that changes mode this turn. */
+  readonly convertingNow?: boolean;
   readonly destroyedLocations?: readonly string[];
   readonly unitType?: string;
   /** The unit sprinted this turn. */
@@ -317,12 +319,13 @@ function appendUniversalSpaModifiers(
 /**
  * A 'Mech with a destroyed gyro fails its piloting rolls. A QuadVee on tracks
  * or wheels, a landing AirMek and a MASC or supercharger check need no gyro
- * (MegaMek 48fcb2f64 Entity.java:8873-8884, 16472).
+ * (MegaMek 48fcb2f64 Entity.java:8873-8884, 16472); one that converts does
+ * (QuadVee.java:401-405).
  */
 export function gyroCannotHold(input: IPSRModifierCalculationInput): boolean {
   return (
     input.psr.fixedTargetNumber === undefined &&
-    input.motiveDamage === undefined &&
+    (input.motiveDamage === undefined || input.convertingNow === true) &&
     !usesAirMekLandingSpecificDamageModifiers(input.psr) &&
     isGyroDestroyedForType(input.componentDamage, input.gyroType, {
       optionalRules: input.optionalRules,

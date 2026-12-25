@@ -5,9 +5,9 @@ import type { IPSRResolutionOptions } from './modifierResolution';
 import { pilotingFatigueModifier } from '../crewFatigue';
 import { pilotSeatModifier } from '../crewSeats';
 import {
-  isDrivingQuadVee,
   isQuadVee,
   lostQuadVeeDrives,
+  rollsOnDrives,
 } from '../movement/quadVee';
 import { isRuntimeConversionInProgress } from '../movement/runtimeConversionMode';
 import { destroyedSensorSlots } from '../sensorDamage';
@@ -24,6 +24,7 @@ type IPsrUnitModifierInputs = Required<
     | 'hasDNICockpitMod'
     | 'isTripodMek'
     | 'motiveDamage'
+    | 'convertingNow'
     | 'destroyedLocations'
     | 'unitType'
     | 'pilotConscious'
@@ -46,21 +47,21 @@ export function buildPsrUnitModifierInputs(
   state: IUnitGameState,
   unit?: Partial<IGameUnit>,
 ): IPsrUnitModifierInputs {
+  const drives = rollsOnDrives(state);
+  const converting =
+    isQuadVee(state) &&
+    (state.convertedThisTurn === true || isRuntimeConversionInProgress(state));
   return {
     unitQuirks: state.unitQuirks ?? unit?.unitQuirks ?? [],
     pilotAbilities: state.abilities ?? unit?.abilities ?? [],
     neuralInterfaceActive: state.neuralInterfaceActive,
     neuralInterfaceMode: state.neuralInterfaceMode,
     hasDNICockpitMod: state.hasDNICockpitMod,
-    // On tracks or wheels, or while it converts, a QuadVee has no legs to
-    // steady it (QuadMek.java:328-331, QuadVee.java:488-497).
-    isQuadMek:
-      (state.isQuad ?? unit?.isQuad ?? false) &&
-      !isDrivingQuadVee(state) &&
-      !(isQuadVee(state) && isRuntimeConversionInProgress(state)),
-    ...(isDrivingQuadVee(state)
-      ? { motiveDamage: lostQuadVeeDrives(state) > 0 }
-      : {}),
+    // On its tracks or wheels a QuadVee has no legs to steady it
+    // (QuadVee.java:491-499).
+    isQuadMek: (state.isQuad ?? unit?.isQuad ?? false) && !drives,
+    ...(drives ? { motiveDamage: lostQuadVeeDrives(state) > 0 } : {}),
+    ...(converting ? { convertingNow: true } : {}),
     isTripodMek: state.isTripod ?? unit?.isTripod,
     destroyedLocations: state.destroyedLocations,
     pilotConscious: state.pilotConscious,

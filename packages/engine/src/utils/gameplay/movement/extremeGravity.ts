@@ -13,6 +13,7 @@ import { GroundMotionType } from '@/types/unit/BaseUnitInterfaces';
 import { isBattleMechLikeUnitType } from '@/utils/unit/mekUnitTypeTokens';
 
 import { getMaxMP } from './movementCapability';
+import { hasQuadVeeWheels, rollsOnDrives } from './quadVee';
 import {
   terrainAt,
   terrainFeaturesFromTag,
@@ -123,20 +124,23 @@ export function planExtremeGravityCheck(
 /**
  * The roll takes the ground of the hex the move ends in, unless the unit is
  * above it (MegaMek 48fcb2f64 Entity.java:9423, :13611-13616); a wheeled
- * vehicle also takes 1 for thin snow (Tank.java:1494-1499).
+ * vehicle also takes 1 for thin snow (Tank.java:1494-1499), and so does a
+ * QuadVee on its wheels (QuadVee.java:500-505).
  */
 function groundModifier({ unit, path, grid }: IExtremeGravityMove): number {
   const end = path?.[path.length - 1] ?? unit.position;
   const features = terrainFeaturesFromTag(terrainAt(grid, end));
+  const inThinSnow = features.some(
+    ({ type, level }) => type === TerrainType.Snow && level === 1,
+  );
   if (unit.combatState?.kind !== 'vehicle')
-    return terrainPilotingModifier(features, unit.abilities);
+    return (
+      terrainPilotingModifier(features, unit.abilities) +
+      (inThinSnow && rollsOnDrives(unit) && hasQuadVeeWheels(unit) ? 1 : 0)
+    );
   const { motionType, altitude = 0 } = unit.combatState.state;
   if (altitude > 0) return 0;
-  const thinSnow =
-    motionType === GroundMotionType.WHEELED &&
-    features.some(
-      ({ type, level }) => type === TerrainType.Snow && level === 1,
-    );
+  const thinSnow = motionType === GroundMotionType.WHEELED && inThinSnow;
   const floats =
     motionType === GroundMotionType.HOVER ||
     motionType === GroundMotionType.WIGE;
