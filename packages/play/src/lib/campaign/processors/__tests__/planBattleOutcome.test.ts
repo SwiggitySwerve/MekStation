@@ -103,6 +103,7 @@ describe('planBattleOutcome', () => {
       'contract_payment',
       'faction_standing_changed',
       'faction_standing_changed',
+      'contract_follow_up',
       'personnel_news',
     ]);
     expect(plan.events[0]?.data?.battleRecordPilotIds).toEqual(['pilot-1']);

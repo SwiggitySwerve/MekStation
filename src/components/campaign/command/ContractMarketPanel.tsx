@@ -122,7 +122,16 @@ export function OfferCard({
   const blockedBy = blockedReason ? MARKET_BLOCKED_ID : undefined;
   return (
     <CampaignRow
-      title={offer.name}
+      title={
+        <>
+          {offer.name}
+          {offer.followUpOf && (
+            <Badge variant="cyan" size="sm" className="ml-2">
+              Follow-Up
+            </Badge>
+          )}
+        </>
+      }
       data-testid={`offer-card-${offer.id}`}
       actions={
         <>

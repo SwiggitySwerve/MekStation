@@ -34,6 +34,7 @@ import type { ISkippedNonFiniteUnitLocation } from './postBattleProcessor.helper
 import { withAppliedOn, withoutStoredLog } from '../appliedOutcomes';
 import { planOutcomeUnitWrites } from '../battleUnitManifest';
 import { offerBattleLosses } from '../contracts/battleLossCompensation';
+import { offerFollowUp } from '../contracts/followUpContract';
 import { personnelNews } from '../dayPipeline';
 import {
   applyContractStanding,
@@ -309,6 +310,10 @@ export function planBattleOutcome({
         plan,
       })
     : { campaign: updatedCampaign, events: [] };
+  const followUp =
+    writesVault && terminalContract
+      ? offerFollowUp(losses.campaign, terminalContract)
+      : { campaign: losses.campaign, events: [] };
   const mission = missions.get(outcome.contractId ?? '');
   const events: IDayEvent[] = [
     {
@@ -386,7 +391,7 @@ export function planBattleOutcome({
       ),
     );
   }
-  events.push(...losses.events);
+  events.push(...followUp.events, ...losses.events);
   for (const entry of roster) {
     const patch = pilotPatches.get(entry.pilotId);
     const killed =
@@ -432,7 +437,7 @@ export function planBattleOutcome({
     );
   }
   return {
-    campaign: losses.campaign,
+    campaign: followUp.campaign,
     summary: {
       matchId: outcome.matchId,
       pilotsUpdated,
