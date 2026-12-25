@@ -71,6 +71,7 @@ import {
   applyPlatoonCount,
   seedAccumulator,
 } from './useHexMapStateFromEvents.tokens';
+import { createReplayStateReader } from './useSharedReplayPlayer.helpers';
 
 export interface ReplayHexMapState {
   readonly tokens: readonly IUnitToken[];
@@ -499,6 +500,7 @@ function applyTurretsAndTorsos(
   events: readonly IGameEvent[],
   currentSequence: number,
   { accumulators }: ReplayProjectionContext,
+  stateAt: ReplayStateReader,
 ): void {
   const units = Array.from(accumulators.values());
   const shown = events.filter((event) => event.sequence <= currentSequence);
@@ -508,7 +510,7 @@ function applyTurretsAndTorsos(
   ) {
     return;
   }
-  const state = deriveState(events[0].gameId, shown);
+  const state = stateAt(shown.length - 1);
   for (const acc of units) {
     const unit = state.units[acc.unitId];
     if (!unit) continue;
@@ -581,9 +583,15 @@ function withoutHitsTakenBack(
   });
 }
 
+type ReplayStateReader = ReturnType<typeof createReplayStateReader>;
+
+const readerOf = (events: readonly IGameEvent[]): ReplayStateReader =>
+  createReplayStateReader(events[0]?.gameId ?? '', events);
+
 function deriveTokens(
   events: readonly IGameEvent[],
   currentSequence: number,
+  stateAt: ReplayStateReader,
 ): Pick<ReplayHexMapState, 'tokens' | 'mapRadius'> {
   const context = createReplayProjectionContext();
 
@@ -592,7 +600,7 @@ function deriveTokens(
   const told = events.filter(({ sequence }) => sequence <= currentSequence);
   for (const event of withoutHitsTakenBack(told))
     applyReplayEvent(event, context);
-  applyTurretsAndTorsos(events, currentSequence, context);
+  applyTurretsAndTorsos(events, currentSequence, context, stateAt);
 
   return {
     tokens: Array.from(context.accumulators.values()).map(accumulatorToToken),
@@ -617,7 +625,7 @@ export function deriveHexMapStateFromEvents(
   currentSequence: number,
 ): ReplayHexMapState {
   return {
-    ...deriveTokens(events, currentSequence),
+    ...deriveTokens(events, currentSequence, readerOf(events)),
     hexTerrain: deriveHexTerrain(events, currentSequence),
     ...replayedMission(events, currentSequence),
   };
@@ -667,9 +675,11 @@ export function useHexMapStateFromEvents(
   currentSequence: number,
 ): ReplayHexMapState {
   const verified = useMemo(() => withVerifiedOpening(events), [events]);
+  // It holds what it folded, so a step applies one event, not the whole log.
+  const stateAt = useMemo(() => readerOf(verified), [verified]);
   const state = useMemo(
-    () => deriveTokens(verified, currentSequence),
-    [verified, currentSequence],
+    () => deriveTokens(verified, currentSequence, stateAt),
+    [verified, currentSequence, stateAt],
   );
   const terrainSequence = lastSequenceOf(
     verified,

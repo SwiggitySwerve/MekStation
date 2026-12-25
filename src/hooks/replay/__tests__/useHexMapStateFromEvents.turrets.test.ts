@@ -1,10 +1,14 @@
 /** The replayed and hosted board turns turrets and torsos as the battle does. */
 import { describe, expect, it } from '@jest/globals';
+import { renderHook } from '@testing-library/react';
 
 import { catalogBattle } from '@/engine/__tests__/catalogBattle';
 import { Facing } from '@/types/gameplay';
 
-import { deriveHexMapStateFromEvents } from '../useHexMapStateFromEvents';
+import {
+  deriveHexMapStateFromEvents,
+  useHexMapStateFromEvents,
+} from '../useHexMapStateFromEvents';
 
 describe('a Vedette on the replayed board', () => {
   it('has both turrets drawn where they were turned', () => {
@@ -48,5 +52,28 @@ describe("a 'Mech on the replayed board", () => {
       secondaryFacing: turned,
     });
     expect(tokenAt(before)).not.toHaveProperty('secondaryFacing');
+  });
+
+  it('is the same after steps forward and back as after a full replay', () => {
+    const { session } = catalogBattle(
+      'battlemechs/2-star-league/standard/Atlas AS7-D',
+      3,
+    );
+    const { facing } = session.getSession().currentState.units.attacker;
+    session.torsoTwist('attacker', ((facing + 1) % 6) as Facing);
+    session.torsoTwist('attacker', ((facing + 5) % 6) as Facing);
+    const { events } = session.getSession();
+    const forward = events.map(({ sequence }) => sequence);
+    const { result, rerender } = renderHook(
+      ({ at }) => useHexMapStateFromEvents(events, at),
+      { initialProps: { at: -1 } },
+    );
+
+    for (const at of [...forward, ...forward.toReversed(), Infinity]) {
+      rerender({ at });
+      expect(result.current.tokens).toEqual(
+        deriveHexMapStateFromEvents(events, at).tokens,
+      );
+    }
   });
 });
