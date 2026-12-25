@@ -7,7 +7,7 @@ import type {
   ValidationResult,
 } from '../../packages/engine/src/utils/construction/validate-bv-types';
 
-import { calculateUnitBV } from './validate-bv-calculator';
+import { calculateUnitBV } from '../../packages/engine/src/utils/construction/mechBV/calculator';
 import { parseValidateBvArgs, VALIDATE_BV_USAGE } from './validate-bv-cli';
 import { writeValidationReportArtifacts } from './validate-bv-reporting';
 

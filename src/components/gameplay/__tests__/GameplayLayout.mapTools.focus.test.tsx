@@ -5,7 +5,6 @@ import React from 'react';
 
 import { EventLogDisplay } from '@/components/gameplay/EventLogDisplay';
 import { GameplayMapTools } from '@/components/gameplay/GameplayLayout.mapTools';
-import { TacticalCommandShell } from '@/components/gameplay/TacticalCommandShell';
 
 import { ACTORS, makeLog } from './EventLogDisplay.windowing.test-helpers';
 
@@ -28,10 +27,10 @@ function Tools(): React.ReactElement {
 
 function renderTools() {
   render(
-    <TacticalCommandShell viewerPlayerId="player-1">
+    <>
       <button type="button">Outside</button>
       <Tools />
-    </TacticalCommandShell>,
+    </>,
   );
   return {
     log: () => screen.getByRole('button', { name: /^Event log$/i }),

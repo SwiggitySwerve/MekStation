@@ -219,7 +219,6 @@ function writeAll(targetDir) {
 }
 
 function formatFiles(paths) {
-  if (paths.length === 0) return;
   // Use the local oxfmt binary. On Windows the npm shim is `oxfmt.cmd`,
   // which `spawnSync` cannot launch directly without `shell: true`
   // (EINVAL on Node 20+). Pass the directory so oxfmt walks recursively.

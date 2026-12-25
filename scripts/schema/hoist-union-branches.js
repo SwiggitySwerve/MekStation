@@ -49,10 +49,9 @@ const ONCE_DECLARATION =
 
 /**
  * @param {string} body json-schema-to-zod output
- * @param {string} prefix name prefix for the generated declarations
  * @returns {{ body: string, declarations: string }}
  */
-function hoistUnionBranches(body, prefix = 'unionBranches') {
+function hoistUnionBranches(body) {
   const names = new Map(); // branch list text -> declaration name
   let out = '';
   let cursor = 0;
@@ -71,7 +70,7 @@ function hoistUnionBranches(body, prefix = 'unionBranches') {
       continue;
     }
     const list = body.slice(open, close + 1);
-    if (!names.has(list)) names.set(list, `${prefix}${names.size + 1}`);
+    if (!names.has(list)) names.set(list, `unionBranches${names.size + 1}`);
     out +=
       body.slice(cursor, afterMarker + head[0].indexOf('const schemas')) +
       `const schemas = ${names.get(list)}();`;

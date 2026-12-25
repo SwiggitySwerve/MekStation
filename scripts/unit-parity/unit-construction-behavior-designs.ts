@@ -149,7 +149,6 @@ function makeProtoBlk(opts: {
   torsoEquip?: readonly string[];
   leftArmEquip?: readonly string[];
   rightArmEquip?: readonly string[];
-  cruiseMP?: number;
 }): string {
   const tags: Array<readonly [string, string | readonly string[]]> = [
     ['BlockVersion', '1'],
@@ -161,7 +160,7 @@ function makeProtoBlk(opts: {
     ['type', 'Clan Level 2'],
     ['Tonnage', '5'],
     ['motion_type', 'Biped'],
-    ['cruiseMP', String(opts.cruiseMP ?? 4)],
+    ['cruiseMP', '4'],
     ['armor_type', '0'],
     ['armor', opts.armor.map(String)],
   ];
@@ -470,7 +469,6 @@ const ASF_DESIGN: IBlkDesignSpec = {
 // ConvFighter: 30 t Aerodyne ICE fighter, 28 pts armor [8, 7, 7, 6], 1x ISMediumLaser.
 // Baseline fuel 2000 => exact 30.0 t; underweight fuel 400 (-10 t); overweight fuel 3600 (+10 t).
 function makeConvFighterBlk(opts: {
-  year?: number;
   fuel?: number;
   noseEquip: readonly string[];
 }): string {
@@ -480,7 +478,7 @@ function makeConvFighterBlk(opts: {
     ['UnitType', 'ConvFighter'],
     ['Name', 'BehaviorConvFighter'],
     ['Model', 'BCF-1'],
-    ['year', String(opts.year ?? 3050)],
+    ['year', '3050'],
     ['type', 'IS Level 2'],
     ['Tonnage', '30'],
     ['motion_type', 'Aerodyne'],
@@ -509,7 +507,6 @@ const CONV_FIGHTER_DESIGN: IBlkDesignSpec = {
   overweightDeltaTons: 10,
   baseline: makeConvFighterBlk({ fuel: 2000, noseEquip: ['ISMediumLaser'] }),
   invalid: makeConvFighterBlk({
-    year: 3050,
     fuel: 2000,
     noseEquip: ['Large Re-engineered Laser'],
   }),
@@ -528,7 +525,7 @@ const CONV_FIGHTER_DESIGN: IBlkDesignSpec = {
 
 function makeFwsBlk(opts: {
   tonnage?: number;
-  cargoTons?: number;
+  cargoTons: number;
   noseEquip: readonly string[];
 }): string {
   const tags: Array<readonly [string, string | readonly string[]]> = [
@@ -554,13 +551,8 @@ function makeFwsBlk(opts: {
     ['engine_tech_rating', '3'],
     ['armor', ['10', '10', '10', '10']],
     ['Nose Equipment', opts.noseEquip],
+    ['transporters', [`cargobay:${opts.cargoTons.toFixed(1)}:1:1::-1:0`]],
   ];
-  if (opts.cargoTons !== undefined) {
-    tags.push([
-      'transporters',
-      [`cargobay:${opts.cargoTons.toFixed(1)}:1:1::-1:0`],
-    ]);
-  }
   return blk(tags);
 }
 

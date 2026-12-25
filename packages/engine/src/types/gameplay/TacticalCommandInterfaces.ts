@@ -113,7 +113,7 @@ export interface IEquipmentOrder {
 /**
  * Selection context passed into command availability/preview/commit.
  *
- * This is intentionally a NARROW projection of `ITacticalShellState`
+ * This is intentionally a NARROW projection of the selection
  * plus engine-derived facts the registry needs. The command adapter
  * functions do NOT pull from the store directly — that would defeat
  * unit-testability and make availability predicates non-pure.

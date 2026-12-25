@@ -64,15 +64,6 @@ export interface IInspectorSupplementalData {
   >;
   /** Heat-sink counts keyed by unit id. */
   readonly heatSinks?: Readonly<Record<string, number>>;
-  /**
-   * Turn on which each unit was last directly observed, keyed by unit id.
-   * Null / missing entry = unit has never been directly observed.
-   */
-  readonly lastSeenTurns?: Readonly<Record<string, number>>;
-  /** Match-level staleness threshold for last-known projections. */
-  readonly stalenessThresholdTurns?: number;
-  /** GM-only private notes attached to each unit, keyed by unit id. */
-  readonly secretNotes?: Readonly<Record<string, readonly string[]>>;
 }
 
 export interface UseUnitInspectorProjectionOptions {
@@ -85,7 +76,7 @@ export interface UseUnitInspectorProjectionOptions {
   /** The game side the viewer controls; null for a watcher. */
   readonly viewerSide: GameSide | null;
   /**
-   * Per-opponent intel tier map from `ITacticalShellState.opponentVisibilityScopes`.
+   * Per-opponent intel tier map of the viewer.
    * Key = opponent player id. Missing key defaults to 'rough'.
    */
   readonly opponentVisibilityScopes: Readonly<
@@ -237,23 +228,11 @@ function tierToConfidence(tier: OpponentIntelTier): IntelConfidence {
   }
 }
 
-function deriveIntelConfidence(
-  tier: OpponentIntelTier,
-  currentTurn: number,
-  lastSeenTurn: number | null,
-  stalenessThreshold: number | undefined,
-): IIntelConfidence {
-  const confidence = tierToConfidence(tier);
-  const isOutdated =
-    tier === 'last-known' &&
-    lastSeenTurn !== null &&
-    stalenessThreshold !== undefined &&
-    currentTurn - lastSeenTurn > stalenessThreshold;
-
+function deriveIntelConfidence(tier: OpponentIntelTier): IIntelConfidence {
   return {
-    confidence,
-    isOutdated,
-    lastSeenTurn,
+    confidence: tierToConfidence(tier),
+    isOutdated: false,
+    lastSeenTurn: null,
     tier,
   };
 }
@@ -384,25 +363,11 @@ function buildRedactedProjection(
   return redacted;
 }
 
-function intelConfidenceForUnit(
-  context: InspectorProjectionContext,
-  tier: OpponentIntelTier,
-): IIntelConfidence {
-  const lastSeenTurn =
-    context.supplemental.lastSeenTurns?.[context.unitId] ?? null;
-  return deriveIntelConfidence(
-    tier,
-    context.session.currentState.turn,
-    lastSeenTurn,
-    context.supplemental.stalenessThresholdTurns,
-  );
-}
-
 function buildGmProjection(
   context: InspectorProjectionContext,
   intelConfidence: IIntelConfidence,
 ): IGmInspectorView {
-  const { unitId, gameUnit, unitState, supplemental } = context;
+  const { unitId, gameUnit, unitState } = context;
   const gmView: IGmInspectorView = {
     kind: 'gm',
     unitId,
@@ -420,7 +385,7 @@ function buildGmProjection(
     shutdown: unitState.shutdown ?? false,
     destroyed: unitState.destroyed,
     damageBand: damageBandForUnit(context),
-    secretNotes: supplemental.secretNotes?.[unitId] ?? [],
+    secretNotes: [],
     intelConfidence,
   };
   assertNoLeakedSecrets(gmView, 'gm');
@@ -491,7 +456,7 @@ function buildOpponentProjection(
     return buildLastKnownProjection(context.gameUnit, tier, fogContact);
   }
 
-  const intelConfidence = intelConfidenceForUnit(context, tier);
+  const intelConfidence = deriveIntelConfidence(tier);
   if (tier === 'gm') return buildGmProjection(context, intelConfidence);
   if (tier === 'silhouette') {
     return buildSilhouetteProjection(context, intelConfidence);

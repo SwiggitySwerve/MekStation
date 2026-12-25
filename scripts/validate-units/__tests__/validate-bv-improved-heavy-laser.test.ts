@@ -1,8 +1,7 @@
 import type { UnitData } from '../../../packages/engine/src/utils/construction/validate-bv-types';
 
-import { calculateUnitBV as calculateConstructionBV } from '../../../packages/engine/src/utils/construction/mechBV/calculator';
+import { calculateUnitBV } from '../../../packages/engine/src/utils/construction/mechBV/calculator';
 import { scanCrits } from '../../../packages/engine/src/utils/construction/validate-bv-crit-scan';
-import { calculateUnitBV } from '../validate-bv-calculator';
 
 const unit: UnitData = {
   id: 'improved-heavy-laser',
@@ -47,9 +46,7 @@ it.each([
     })),
   );
   expect(calculateUnitBV(input).breakdown?.explosivePenalty).toBe(slots);
-  expect(calculateConstructionBV(input).breakdown?.totalExplosivePenalty).toBe(
-    slots,
-  );
+  expect(calculateUnitBV(input).breakdown?.totalExplosivePenalty).toBe(slots);
 });
 
 it('keeps ordinary heavy lasers nonexplosive and retains neighboring ammo', () => {

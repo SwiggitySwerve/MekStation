@@ -13,7 +13,7 @@ export type UnitFoldersState =
  * Loads the folders on mount and again on `reload`. A reload keeps the loaded
  * folders on screen until the new answer arrives; only the latest answer counts.
  */
-export function useUnitFolders(kind: FolderItemKind = 'unit'): {
+export function useUnitFolders(kind: FolderItemKind): {
   readonly state: UnitFoldersState;
   readonly reload: () => Promise<void>;
 } {
