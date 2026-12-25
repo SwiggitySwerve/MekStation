@@ -12,9 +12,12 @@ import { EquipmentCatalogCard } from '../EquipmentCatalogCard';
 jest.mock('@/services/equipment/EquipmentLoaderService', () => ({
   getEquipmentLoader: () => ({
     getAmmunitionById: (id: string) =>
-      ({ 'ac-2-ammo': { shotsPerTon: 45 }, 'ba-srm2': { shotsPerTon: 1 } })[
-        id
-      ] ?? null,
+      ({
+        'ac-2-ammo': { shotsPerTon: 45 },
+        'ammo-lrm-5-swarm': { shotsPerTon: 24, variant: 'Swarm' },
+        'ammo-srm-2-inferno': { shotsPerTon: 50, variant: 'Inferno' },
+        'ba-srm2': { shotsPerTon: 1 },
+      })[id] ?? null,
     getElectronicsById: (id: string) =>
       id === 'loaded-comms'
         ? { special: ['Variable weight', 'Variable critical slots'] }
@@ -370,4 +373,20 @@ it.each([
   expect(screen.getByTestId('equipment-catalog-stats')).toHaveTextContent(
     `${expected} t`,
   );
+});
+
+it.each([
+  ['ammo-lrm-5-swarm', 'LRM 5 Swarm Ammo', true],
+  ['ammo-srm-2-inferno', 'SRM 2 Inferno Ammo', false],
+])('says of %s whether it fires as the standard round', (id, name, plain) => {
+  setup({
+    expanded: true,
+    equipment: { ...laser, id, name, category: EquipmentCategory.AMMUNITION },
+  });
+  const text = screen.getByTestId('equipment-catalog-row').textContent ?? '';
+  // Phone stats and desktop subtitle, without opening the details.
+  expect(text.match(/Fires as standard round/g) ?? []).toHaveLength(
+    plain ? 2 : 0,
+  );
+  expect(text.includes('No effect in battle yet')).toBe(plain);
 });
