@@ -3,25 +3,9 @@
  * the shared physical-attack rules but historically skipped by the runner.
  */
 
-import {
-  Facing,
-  GameEventType,
-  GamePhase,
-  GameSide,
-  type IGameState,
-  type ICriticalHitResolvedPayload,
-  MovementType,
-  PSRTrigger,
-} from '@/types/gameplay';
-import {
-  buildCriticalSlotManifest,
-  type CriticalSlotManifest,
-} from '@/utils/gameplay/criticalHitResolution';
+import { MovementType, PSRTrigger } from '@/types/gameplay';
 
 import {
-  createUnit,
-  createState,
-  scriptedD6Random,
   createPhysicalGrid,
   createDominoChargeGrid,
   runPhase,
@@ -29,60 +13,8 @@ import {
   damageEventsFor,
   resolvedPayload,
   expectPendingPSR,
+  createDominoChargeState,
 } from './physicalAttackRunner.behavior.test-helpers';
-
-it('emits source-breached talon lifecycle events and removes the represented talon modifier', () => {
-  const manifestsByUnit = new Map<string, CriticalSlotManifest>([
-    [
-      'opponent-1',
-      buildCriticalSlotManifest({
-        right_leg: [
-          {
-            slotIndex: 0,
-            componentType: 'equipment',
-            componentName: 'Talons',
-            destroyed: false,
-            breached: true,
-          },
-        ],
-      }),
-    ],
-  ]);
-  const { events, result } = runPhase('kick', {
-    target: {
-      rightLegHasTalons: true,
-    },
-    manifestsByUnit,
-    random: scriptedD6Random([6, 6, 1]),
-  });
-
-  const critical = events.find(
-    (event) =>
-      event.type === GameEventType.CriticalHitResolved &&
-      (event.payload as ICriticalHitResolvedPayload).componentName === 'Talons',
-  );
-  const componentDestroyed = events.find(
-    (event) =>
-      event.type === GameEventType.ComponentDestroyed &&
-      (event.payload as ICriticalHitResolvedPayload).componentName === 'Talons',
-  );
-
-  expect(critical?.phase).toBe(GamePhase.PhysicalAttack);
-  expect(critical?.payload).toMatchObject({
-    unitId: 'opponent-1',
-    location: 'right_leg',
-    componentType: 'equipment',
-    componentName: 'Talons',
-    destroyed: false,
-    breached: true,
-  });
-  expect(componentDestroyed).toBeUndefined();
-  expect(result.units['opponent-1'].rightLegHasTalons).toBe(false);
-  expect(manifestsByUnit.get('opponent-1')?.right_leg?.[0]).toMatchObject({
-    destroyed: false,
-    breached: true,
-  });
-});
 
 it('applies charge target clusters, attacker self-damage, and both PSRs', () => {
   const { events, result } = runPhase('charge', {
@@ -138,32 +70,7 @@ it('applies source-backed charge displacement after a successful charge', () => 
 });
 
 it('cascades source-backed charge displacement through occupied destinations', () => {
-  const baseState = createState();
-  const state: IGameState = {
-    ...baseState,
-    units: {
-      ...baseState.units,
-      'player-1': {
-        ...baseState.units['player-1'],
-        facing: Facing.South,
-        movementThisTurn: MovementType.Run,
-        hexesMovedThisTurn: 5,
-        piloting: 0,
-      },
-      'domino-blocker': createUnit(
-        'domino-blocker',
-        GameSide.Opponent,
-        { q: 1, r: 1 },
-        { pilotConscious: false },
-      ),
-      'domino-tail': createUnit(
-        'domino-tail',
-        GameSide.Opponent,
-        { q: 1, r: 2 },
-        { pilotConscious: false },
-      ),
-    },
-  };
+  const state = createDominoChargeState();
   const { events, result } = runPhaseWithState(
     'charge',
     state,

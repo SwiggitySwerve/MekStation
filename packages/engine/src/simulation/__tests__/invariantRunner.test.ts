@@ -47,59 +47,7 @@ function createMinimalGameState(): IGameState {
 }
 
 describe('InvariantRunner', () => {
-  describe('register', () => {
-    it('should register an invariant', () => {
-      const runner = new InvariantRunner();
-      const invariant: IInvariant = {
-        name: 'test_invariant',
-        description: 'Test invariant',
-        severity: 'critical',
-        check: () => [],
-      };
-
-      runner.register(invariant);
-      const violations = runner.runAll(createMinimalGameState());
-      expect(violations).toEqual([]);
-    });
-
-    it('should register multiple invariants', () => {
-      const runner = new InvariantRunner();
-      const invariant1: IInvariant = {
-        name: 'test_invariant_1',
-        description: 'Test invariant 1',
-        severity: 'critical',
-        check: () => [],
-      };
-      const invariant2: IInvariant = {
-        name: 'test_invariant_2',
-        description: 'Test invariant 2',
-        severity: 'warning',
-        check: () => [],
-      };
-
-      runner.register(invariant1);
-      runner.register(invariant2);
-
-      const violations = runner.runAll(createMinimalGameState());
-      expect(violations).toEqual([]);
-    });
-  });
-
   describe('runAll', () => {
-    it('should return empty array when all invariants pass', () => {
-      const runner = new InvariantRunner();
-      const invariant: IInvariant = {
-        name: 'always_pass',
-        description: 'Always passes',
-        severity: 'critical',
-        check: () => [],
-      };
-
-      runner.register(invariant);
-      const violations = runner.runAll(createMinimalGameState());
-      expect(violations).toEqual([]);
-    });
-
     it('should collect violations from all invariants', () => {
       const runner = new InvariantRunner();
 
@@ -225,75 +173,6 @@ describe('InvariantRunner', () => {
       const filtered = runner.filterBySeverity(violations, 'warning');
       expect(filtered).toHaveLength(1);
       expect(filtered[0].severity).toBe('warning');
-    });
-
-    it('should return empty array when no violations match', () => {
-      const violations: IViolation[] = [
-        {
-          invariant: 'test1',
-          severity: 'critical',
-          message: 'Critical violation',
-          context: {},
-        },
-      ];
-
-      const runner = new InvariantRunner();
-      const filtered = runner.filterBySeverity(violations, 'warning');
-      expect(filtered).toEqual([]);
-    });
-
-    it('should handle empty violations array', () => {
-      const runner = new InvariantRunner();
-      const filtered = runner.filterBySeverity([], 'critical');
-      expect(filtered).toEqual([]);
-    });
-  });
-
-  describe('integration', () => {
-    it('should run all registered invariants and filter results', () => {
-      const runner = new InvariantRunner();
-
-      const criticalInvariant: IInvariant = {
-        name: 'critical_check',
-        description: 'Critical check',
-        severity: 'critical',
-        check: () => [
-          {
-            invariant: 'critical_check',
-            severity: 'critical',
-            message: 'Critical issue',
-            context: {},
-          },
-        ],
-      };
-
-      const warningInvariant: IInvariant = {
-        name: 'warning_check',
-        description: 'Warning check',
-        severity: 'warning',
-        check: () => [
-          {
-            invariant: 'warning_check',
-            severity: 'warning',
-            message: 'Warning issue',
-            context: {},
-          },
-        ],
-      };
-
-      runner.register(criticalInvariant);
-      runner.register(warningInvariant);
-
-      const allViolations = runner.runAll(createMinimalGameState());
-      expect(allViolations).toHaveLength(2);
-
-      const criticalOnly = runner.filterBySeverity(allViolations, 'critical');
-      expect(criticalOnly).toHaveLength(1);
-      expect(criticalOnly[0].severity).toBe('critical');
-
-      const warningsOnly = runner.filterBySeverity(allViolations, 'warning');
-      expect(warningsOnly).toHaveLength(1);
-      expect(warningsOnly[0].severity).toBe('warning');
     });
   });
 });

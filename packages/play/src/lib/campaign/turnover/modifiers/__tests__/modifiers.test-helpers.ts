@@ -396,7 +396,14 @@ describe('Turnover Campaign Modifiers', () => {
   describe('getBaseTargetModifier', () => {
     it('should return default value of 3 when turnoverFixedTargetNumber not set', () => {
       const campaign = createTestCampaign();
-      expect(getBaseTargetModifier(campaign)).toBe(3);
+      const unset = {
+        ...campaign,
+        options: {
+          ...campaign.options,
+          turnoverFixedTargetNumber: undefined as unknown as number,
+        },
+      };
+      expect(getBaseTargetModifier(unset)).toBe(3);
     });
 
     it('should return custom value when turnoverFixedTargetNumber is set', () => {

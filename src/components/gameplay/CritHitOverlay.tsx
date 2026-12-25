@@ -29,6 +29,8 @@ export interface CritHitOverlayProps {
    * re-trigger animations.
    */
   critCount: number;
+  /** How many of them the map had drawn before this mounted. */
+  pastCount?: number;
   /**
    * Optional ring radius in SVG units. Defaults to 30 (slightly
    * larger than the standard 24px token body so the burst frames the
@@ -54,6 +56,7 @@ const QUEUE_STAGGER_MS = 50;
  */
 export function CritHitOverlay({
   critCount,
+  pastCount = 0,
   radius = 30,
 }: CritHitOverlayProps): React.ReactElement | null {
   // SMIL ignores prefers-reduced-motion; gate the burst here.
@@ -82,6 +85,7 @@ export function CritHitOverlay({
   useEffect(() => {
     // Each new crit starts a stagger after the one before it and clears
     // itself after BURST_MS.
+    lastSeenRef.current = Math.max(lastSeenRef.current, pastCount);
     while (lastSeenRef.current < critCount) {
       lastSeenRef.current += 1;
       const id = lastSeenRef.current;
@@ -99,7 +103,7 @@ export function CritHitOverlay({
         }, delay),
       );
     }
-  }, [critCount]);
+  }, [critCount, pastCount]);
 
   if (activeBursts.length === 0) {
     return null;

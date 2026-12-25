@@ -4,12 +4,10 @@ import type { CriticalHitEvent, IComponentDamageState } from './types';
 
 import { LIFE_SUPPORT_DESTRUCTION_THRESHOLD } from './constants';
 
-export function applySensorHit(
-  _unitId: string,
-  _location: string,
-  componentDamage: IComponentDamageState,
-  _events: CriticalHitEvent[],
-): { effect: ICriticalEffect; updatedDamage: IComponentDamageState } {
+export function applySensorHit(componentDamage: IComponentDamageState): {
+  effect: ICriticalEffect;
+  updatedDamage: IComponentDamageState;
+} {
   const newHits = componentDamage.sensorHits + 1;
   const updatedDamage = { ...componentDamage, sensorHits: newHits };
 

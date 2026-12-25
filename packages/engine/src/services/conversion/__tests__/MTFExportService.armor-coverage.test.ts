@@ -8,18 +8,6 @@ import catapult from '../../../../../../public/data/units/battlemechs/6-dark-age
 import cerberus from '../../../../../../public/data/units/battlemechs/6-dark-age/experimental/Cerberus MR-7K.json';
 import { MTFExportService } from '../MTFExportService';
 import { MTFParserService } from '../MTFParserService';
-import { formatArmorType } from '../MTFVocabulary';
-
-// MegaMek 48fcb2f64 ArmorType.java:521,1051,1108,1139,2069;
-// Mek.java:5385-5403; MtfFile.java:414-466. Expectations are independent
-// of the production vocabulary. Native code 9 is verified by the Java probe.
-const addedArmorNames = [
-  ['FERRO_FIBROUS_PROTO', 'Ferro-Fibrous Prototype'],
-  ['BALLISTIC_REINFORCED', 'Ballistic-Reinforced'],
-  ['HEAT_DISSIPATING', 'Heat-Dissipating'],
-  ['ANTI_PENETRATIVE_ABLATION', 'Anti-Penetrative Ablation'],
-  ['PATCHWORK', 'Patchwork'],
-] as const;
 
 const exporter = new MTFExportService();
 
@@ -31,10 +19,6 @@ describe('MTF armor coverage of the loader contract', () => {
           .success,
       ).toBe(true);
     }
-  });
-
-  it.each(addedArmorNames)('uses the pinned name for %s', (type, name) => {
-    expect(formatArmorType(type)).toBe(name);
   });
 
   it.each([

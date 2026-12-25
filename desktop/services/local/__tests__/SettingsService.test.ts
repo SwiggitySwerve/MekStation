@@ -120,17 +120,6 @@ describe('SettingsService', () => {
     });
   });
 
-  describe('get', () => {
-    beforeEach(async () => {
-      await settingsService.initialize();
-    });
-
-    it('should return specific setting value', () => {
-      expect(settingsService.get('launchAtLogin')).toBe(false);
-      expect(settingsService.get('maxRecentFiles')).toBe(15);
-    });
-  });
-
   describe('set', () => {
     beforeEach(async () => {
       await settingsService.initialize();

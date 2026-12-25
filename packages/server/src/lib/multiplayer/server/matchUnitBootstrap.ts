@@ -15,12 +15,11 @@ import type {
 import type { TeamLayout } from '@/types/multiplayer/Lobby';
 import type { D6Roller } from '@/utils/gameplay/diceTypes';
 
-import { adaptAssignedDesign } from '@/engine/adapters/adaptAssignedDesign';
+import { adaptAssignedConstruction } from '@/engine/adapters/adaptAssignedDesign';
 import {
   adaptUnit,
   adaptUnitFromData,
 } from '@/engine/adapters/CompendiumAdapter';
-import { createMinimalGrid } from '@/engine/GameEngine.helpers';
 import { InteractiveSession } from '@/engine/InteractiveSession';
 import { deriveAdaptedUnitsFromSession } from '@/engine/InteractiveSession.recovery';
 import { battleCondition } from '@/lib/campaign/battle/battleCondition';
@@ -64,6 +63,7 @@ import { customVictoryToken } from '@/utils/gameplay/objectives/customCondition'
 import { missionVictoryToken } from '@/utils/gameplay/objectives/missionCondition';
 import { RETREAT_VICTORY_TOKEN } from '@/utils/gameplay/objectives/retreatCondition';
 import { withForceLeaders } from '@/utils/gameplay/pilotAbilityProjection';
+import { createEncounterGrid } from '@/utils/gameplay/sessionTerrain';
 import { logger } from '@/utils/logger';
 
 import type { CoopUnitRecord, CoopUnitRecords } from './coopMissionAdmission';
@@ -148,7 +148,7 @@ async function adaptBootstrapUnit(
     piloting: record?.skills?.piloting ?? entry.piloting,
   };
   const adapted = assigned
-    ? await adaptAssignedDesign(entry.unitRef, assigned, options)
+    ? adaptAssignedConstruction(entry.unitRef, assigned, options)
     : await adaptUnit(entry.unitRef, options, readCustom);
   if (!adapted) {
     throw new MatchUnitReferenceError(entry.unitRef);
@@ -291,7 +291,8 @@ export async function buildMatchHostBootstrapFromMeta(
     .filter((entry) => entry.gameUnit.side !== GameSide.Player)
     .map((entry) => entry.adapted);
 
-  const grid = createMinimalGrid(meta.config.mapRadius);
+  const { mapRadius, terrain, board } = meta.config;
+  const grid = createEncounterGrid({ radius: mapRadius, terrain, board });
   const deployRow = meta.config.fogOfWar
     ? hiddenDeployRow(meta.config.mapRadius)
     : undefined;
@@ -422,10 +423,9 @@ export async function deriveServerAdaptedUnits(
     }
     const copy = assigned.get(gameUnit.id);
     if (copy) {
-      const unit = await adaptAssignedDesign(gameUnit.unitRef, copy, {
+      const unit = adaptAssignedConstruction(gameUnit.unitRef, copy, {
         side: gameUnit.side,
       });
-      if (!unit) throw new MatchUnitReferenceError(gameUnit.unitRef);
       adapted.push({ ...unit, id: gameUnit.id });
       continue;
     }

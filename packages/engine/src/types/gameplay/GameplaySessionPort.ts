@@ -8,6 +8,7 @@ import type {
   IGameSession,
   IGameState,
 } from './GameSessionInterfaces';
+import type { MapEdge } from './GameSessionStatusEvents';
 import type { IHexGrid, IMovementCapability } from './HexGridInterfaces';
 
 /**
@@ -38,10 +39,7 @@ export interface IGameplaySessionIntents {
     by: GameSide | undefined,
     winner: DuelSide | 'draw' | null,
   ): void;
-  declareWithdrawal(
-    unitId: string,
-    edge: 'north' | 'south' | 'east' | 'west',
-  ): void;
+  declareWithdrawal(unitId: string, edge: MapEdge): void;
   completePhysicalAttack(unitId: string): void;
 }
 

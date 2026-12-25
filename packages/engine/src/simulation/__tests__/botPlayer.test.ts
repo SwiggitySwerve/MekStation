@@ -82,27 +82,6 @@ function createMovementCapability(
 }
 
 describe('BotPlayer', () => {
-  describe('constructor', () => {
-    it('should create with default behavior', () => {
-      const random = new SeededRandom(12345);
-      const bot = new BotPlayer(random);
-
-      expect(bot).toBeDefined();
-    });
-
-    it('should create with custom behavior', () => {
-      const random = new SeededRandom(12345);
-      const behavior = {
-        retreatThreshold: 0.5,
-        retreatEdge: 'north' as const,
-        safeHeatThreshold: 13,
-      };
-      const bot = new BotPlayer(random, behavior);
-
-      expect(bot).toBeDefined();
-    });
-  });
-
   describe('playMovementPhase', () => {
     it('should generate movement event when valid moves exist', () => {
       const random = new SeededRandom(12345);

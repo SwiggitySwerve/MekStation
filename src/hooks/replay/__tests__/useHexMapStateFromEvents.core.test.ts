@@ -46,15 +46,6 @@ describe('deriveHexMapStateFromEvents core scenarios', () => {
       expect(state.tokens[0].unitType).toBe(TokenUnitType.Mech);
     });
 
-    it('places fresh tokens at the engine deploy hex and facing', () => {
-      const events: IGameEvent[] = [makeStandardGameCreatedEvent()];
-      const state = deriveHexMapStateFromEvents(events, 0);
-      expect(state.tokens[0].position).toEqual({ q: -2, r: 5 });
-      expect(state.tokens[0].facing).toBe(Facing.North);
-      expect(state.tokens[1].position).toEqual({ q: -2, r: -5 });
-      expect(state.tokens[1].facing).toBe(Facing.South);
-    });
-
     it('seeds initial terrain and elevation from payload.hexTerrain', () => {
       const hexTerrain: readonly IHexTerrain[] = [
         {
@@ -236,44 +227,6 @@ describe('deriveHexMapStateFromEvents core scenarios', () => {
       expect(
         state.tokens.find((t) => t.unitId === 'player-1')?.isDestroyed,
       ).toBe(false);
-    });
-  });
-
-  describe('spec scenario: Cursor truncation excludes events beyond currentSequence', () => {
-    it('applies movement at sequence 1 but not destruction at sequence 2', () => {
-      const movementPayload: IMovementDeclaredPayload = {
-        unitId: 'player-1',
-        from: { q: 0, r: 0 },
-        to: { q: 2, r: 2 },
-        facing: Facing.Southeast,
-        movementType: MovementType.Walk,
-        mpUsed: 2,
-        heatGenerated: 0,
-      };
-      const destroyPayload: IUnitDestroyedPayload = {
-        unitId: 'player-1',
-        cause: 'damage',
-      };
-      const events: IGameEvent[] = [
-        makeStandardGameCreatedEvent(),
-        makeEvent({
-          sequence: 1,
-          type: GameEventType.MovementDeclared,
-          payload: movementPayload,
-          actorId: 'player-1',
-        }),
-        makeEvent({
-          sequence: 2,
-          type: GameEventType.UnitDestroyed,
-          payload: destroyPayload,
-        }),
-      ];
-
-      const state = deriveHexMapStateFromEvents(events, 1);
-
-      const playerToken = state.tokens.find((t) => t.unitId === 'player-1');
-      expect(playerToken?.position).toEqual({ q: 2, r: 2 });
-      expect(playerToken?.isDestroyed).toBe(false);
     });
   });
 

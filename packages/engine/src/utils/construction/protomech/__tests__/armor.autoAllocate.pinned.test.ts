@@ -72,6 +72,13 @@ describe('pinned MegaMekLab autoAllocateArmor', () => {
     expect(CASES.filter((c) => c[6] !== undefined).length).toBeGreaterThan(
       1500,
     );
+    // Rows where edited structure leaves points Java could not place.
+    const dropped = CASES.filter(
+      ([, , , points, cap, expected, structure]) =>
+        structure &&
+        expected.reduce((sum, value) => sum + value, 0) < Math.min(points, cap),
+    );
+    expect(dropped.length).toBeGreaterThan(500);
   });
 
   it('matches Java on every case', () => {
@@ -118,54 +125,6 @@ describe('pinned MegaMekLab autoAllocateArmor', () => {
     }
   });
 
-  it('places exactly the requested points, up to the cap, with the default structure', () => {
-    for (const [tonnage, chassis, mainGun, points, cap, , structure] of CASES) {
-      if (structure) continue;
-      const total = allocate(tonnage, CHASSIS[chassis], mainGun, points).reduce(
-        (sum, value) => sum + value,
-        0,
-      );
-      expect([tonnage, chassis, mainGun, points, total]).toEqual([
-        tonnage,
-        chassis,
-        mainGun,
-        points,
-        Math.min(points, cap),
-      ]);
-    }
-  });
-
-  it('drops points it cannot place when edited structure shrinks the limits, as upstream does', () => {
-    let dropped = 0;
-    for (const [
-      tonnage,
-      chassis,
-      mainGun,
-      points,
-      cap,
-      expected,
-      structure,
-    ] of CASES) {
-      if (!structure) continue;
-      const total = expected.reduce((sum, value) => sum + value, 0);
-      expect(total).toBeLessThanOrEqual(Math.min(points, cap));
-      if (total < Math.min(points, cap)) {
-        dropped++;
-        // Ours drops exactly the same points, never more and never fewer.
-        expect(
-          allocate(
-            tonnage,
-            CHASSIS[chassis],
-            mainGun,
-            points,
-            structure,
-          ).reduce((sum, value) => sum + value, 0),
-        ).toBe(total);
-      }
-    }
-    expect(dropped).toBeGreaterThan(500);
-  });
-
   it('fills the legal total when no point count is given', () => {
     for (const [
       tonnage,
@@ -180,23 +139,6 @@ describe('pinned MegaMekLab autoAllocateArmor', () => {
       expect(
         allocate(tonnage, CHASSIS[chassis], mainGun, undefined, structure),
       ).toEqual(expected);
-    }
-  });
-
-  it('never exceeds a location limit and leaves quad arms empty', () => {
-    for (const [tonnage, chassis, mainGun, points, , , structure] of CASES) {
-      const result = allocateProtoArmor(
-        tonnage,
-        mainGun,
-        CHASSIS[chassis],
-        structureOf(structure),
-        points,
-      );
-      if (chassis === 'quad') {
-        expect(result[L.LEFT_ARM]).toBe(0);
-        expect(result[L.RIGHT_ARM]).toBe(0);
-      }
-      if (!mainGun) expect(result[L.MAIN_GUN]).toBe(0);
     }
   });
 

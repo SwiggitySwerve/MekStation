@@ -13,7 +13,6 @@
 import { copyFileSync } from 'node:fs';
 import path from 'node:path';
 
-import type { IMatchMeta } from '@/lib/multiplayer/server/IMatchStore';
 import type { IGameEvent } from '@/types/gameplay';
 
 import {
@@ -43,34 +42,10 @@ import {
   pendingInitiativeWinner,
 } from '@/utils/gameplay/turnSequence';
 
-import { AT, type IHistoryStorePaths } from './historyStores';
+import { AT, type IHistoryStorePaths, meta, rekey } from './historyStores';
 
 export const HOSTED_REWOUND = 'hosted-rewound';
 const HOST = 'p1';
-
-function rekey(
-  events: readonly IGameEvent[],
-  from: string,
-  to: string,
-): IGameEvent[] {
-  return JSON.parse(JSON.stringify(events).split(from).join(to));
-}
-
-function meta(matchId: string): IMatchMeta {
-  return {
-    matchId,
-    hostPlayerId: HOST,
-    playerIds: [HOST, 'p2'],
-    sideAssignments: [
-      { playerId: HOST, side: 'player' },
-      { playerId: 'p2', side: 'opponent' },
-    ],
-    status: 'active',
-    createdAt: AT,
-    updatedAt: AT,
-    config: { mapRadius: 8, turnLimit: 20 },
-  } as IMatchMeta;
-}
 
 export interface IRewoundScenario {
   /**

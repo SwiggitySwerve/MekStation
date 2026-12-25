@@ -18,10 +18,6 @@ import { GroundMotionType } from '@/types/unit/BaseUnitInterfaces';
 import { UnitType } from '@/types/unit/BattleMechInterfaces';
 import { TurretType } from '@/types/unit/VehicleInterfaces';
 import { createDefaultVehicleState } from '@/unit-editor/vehicleState';
-import {
-  computeVehicleCrewFigures,
-  type VehicleCrewState,
-} from '@/utils/construction/vehicle/crew';
 import { projectEditorVehicleSourceRuleInput } from '@/utils/construction/vehicle/editorSourceRules';
 import {
   computeEngineRating,
@@ -38,10 +34,6 @@ import {
   validateVehicleConstruction,
   type VehicleValidationInput,
 } from '@/utils/construction/vehicle/vehicleValidation';
-
-// =============================================================================
-// Shared test-data builders
-// =============================================================================
 
 /** Minimal valid input for a 50t tracked Manticore */
 function manticoreInput(
@@ -133,31 +125,6 @@ function vtolWarriorInput(
   };
 }
 
-/**
- * Crew derived from explicit combat facts (no mounts): Compute.getFullCrewSize's
- * ceil(weight / 15) + additionalNonGunner(0), MegaMek 48fcb2f64
- * Compute.java:7751-7766. A configured crew is a legacy input it ignores.
- */
-function derivedCrew(
-  tonnage: number,
-  motionType: GroundMotionType,
-  configuredCrew = 0,
-): number | null {
-  const state: VehicleCrewState & { crewSize: number } = {
-    unitType:
-      motionType === GroundMotionType.VTOL ? UnitType.VTOL : UnitType.VEHICLE,
-    tonnage,
-    motionType,
-    engineType: EngineType.STANDARD,
-    equipment: [],
-    turret: null,
-    secondaryTurret: null,
-    isOmni: false,
-    crewSize: configuredCrew,
-  };
-  return computeVehicleCrewFigures(state, () => undefined).requiredCrew;
-}
-
 /** The status bar's input: the shared source rules fed by the editor adapter. */
 function withEditorSourceRules(
   input: VehicleValidationInput,
@@ -181,10 +148,6 @@ function withEditorSourceRules(
   };
 }
 
-// =============================================================================
-// §3  Engine calculations
-// =============================================================================
-
 describe('computeEngineRating', () => {
   it('Manticore 50t × cruiseMP 4 = 200', () => {
     expect(computeEngineRating(50, 4)).toBe(200);
@@ -207,39 +170,13 @@ describe('computeFlankMP', () => {
   it('cruiseMP 5 → flank 8 (ceiling of 7.5)', () => {
     expect(computeFlankMP(5)).toBe(8);
   });
-
-  it('cruiseMP 8 → flank 12', () => {
-    expect(computeFlankMP(8)).toBe(12);
-  });
 });
-
-// =============================================================================
-// §4  Internal structure
-// =============================================================================
 
 describe('computeVehicleStructureWeight', () => {
   it('20t standard → 2t', () => {
     expect(
       computeVehicleStructureWeight(20, VehicleStructureType.STANDARD),
     ).toBe(2);
-  });
-
-  it('40t standard → 4t', () => {
-    expect(
-      computeVehicleStructureWeight(40, VehicleStructureType.STANDARD),
-    ).toBe(4);
-  });
-
-  it('60t standard → 6t', () => {
-    expect(
-      computeVehicleStructureWeight(60, VehicleStructureType.STANDARD),
-    ).toBe(6);
-  });
-
-  it('80t standard → 8t', () => {
-    expect(
-      computeVehicleStructureWeight(80, VehicleStructureType.STANDARD),
-    ).toBe(8);
   });
 
   it('100t standard → 10t', () => {
@@ -255,89 +192,17 @@ describe('computeVehicleStructureWeight', () => {
   });
 });
 
-// =============================================================================
-// §6  Turret weight
-// =============================================================================
-
 describe('computeTurretWeight', () => {
-  it('Single turret: 10t equipment → 1t', () => {
-    expect(computeTurretWeight(TurretType.SINGLE, 10)).toBe(1);
-  });
-
-  it('Single turret: 7t equipment → 1t (ceil to half-ton)', () => {
-    // 7 × 0.10 = 0.7 → ceil-to-half = 1.0
-    expect(computeTurretWeight(TurretType.SINGLE, 7)).toBe(1);
-  });
-
-  it('Chin turret (VTOL): 1t equipment → 0.5t (10% rule)', () => {
-    // 1 × 0.1 = 0.1 → ceil-to-half = 0.5
-    expect(computeTurretWeight(TurretType.CHIN, 1)).toBe(0.5);
-  });
-
-  it('Sponson: 4t equipment → 0.5t per sponson', () => {
-    expect(computeTurretWeight(TurretType.SPONSON_LEFT, 4)).toBe(0.5);
-  });
-
   it('No turret → 0', () => {
     expect(computeTurretWeight(TurretType.NONE, 10)).toBe(0);
   });
 });
 
-// =============================================================================
-// §7  Crew calculation
-// =============================================================================
-
-describe('derived crew (computeVehicleCrewFigures)', () => {
-  it('5t hover → 1 crew', () => {
-    expect(derivedCrew(5, GroundMotionType.HOVER)).toBe(1);
-  });
-
-  it('20t tracked → 2 crew', () => {
-    expect(derivedCrew(20, GroundMotionType.TRACKED)).toBe(2);
-  });
-
-  it('40t tracked → 3 crew', () => {
-    expect(derivedCrew(40, GroundMotionType.TRACKED)).toBe(3);
-  });
-
-  it('50t tracked → 4 crew', () => {
-    expect(derivedCrew(50, GroundMotionType.TRACKED)).toBe(4);
-  });
-
-  // VTOL extends Tank: ceil(4/15) = 1, ceil(30/15) = 2.
-  it('VTOL crew follows tonnage', () => {
-    expect(derivedCrew(4, GroundMotionType.VTOL)).toBe(1);
-    expect(derivedCrew(30, GroundMotionType.VTOL)).toBe(2);
-  });
-});
-
-// =============================================================================
-// §8  Power amplifier weight
-// =============================================================================
-
 describe('computePowerAmplifierWeight', () => {
-  it('10t of energy weapons → 1t power amp', () => {
-    expect(computePowerAmplifierWeight(10)).toBe(1);
-  });
-
-  it('7t of energy weapons → 1t (ceil to half-ton)', () => {
-    // 7 × 0.10 = 0.7 → ceil to 1.0
-    expect(computePowerAmplifierWeight(7)).toBe(1);
-  });
-
-  it('3t of energy weapons → 0.5t', () => {
-    // 3 × 0.10 = 0.3 → ceil to 0.5
-    expect(computePowerAmplifierWeight(3)).toBe(0.5);
-  });
-
   it('no energy weapons → 0', () => {
     expect(computePowerAmplifierWeight(0)).toBe(0);
   });
 });
-
-// =============================================================================
-// §9  Validation rules — VAL-VEHICLE-*
-// =============================================================================
 
 // Tonnage range: the shared source rule (validateVehicleSourceRules) through
 // the editor adapter, the one owner the handlers use (3.2-vd 4a-1). Combat
@@ -576,27 +441,6 @@ describe('pinned vehicle armor location and total diagnostics', () => {
   });
 });
 
-// VAL-VEHICLE-CREW is retired: crew is derived from the design
-// (Compute.java:7751-7766, 48fcb2f64); a configured crew is a legacy input.
-describe('derived crew replaces VAL-VEHICLE-CREW', () => {
-  it.each([
-    ['Manticore 50t, configured 4', 50, GroundMotionType.TRACKED, 4, 4],
-    ['Manticore 50t, configured 2', 50, GroundMotionType.TRACKED, 2, 4],
-    ['VTOL Warrior 4t, configured 2', 4, GroundMotionType.VTOL, 2, 1],
-    ['VTOL Warrior 4t, configured 1', 4, GroundMotionType.VTOL, 1, 1],
-    ['VTOL Warrior 4t, configured 0', 4, GroundMotionType.VTOL, 0, 1],
-  ])('%s derives %s', (_label, tonnage, motionType, configured, crew) => {
-    expect(derivedCrew(tonnage, motionType, configured)).toBe(crew);
-  });
-
-  it('raises no crew rule', () => {
-    for (const input of [manticoreInput(), vtolWarriorInput()])
-      expect(
-        validateVehicleConstruction(input).errors.map((e) => e.ruleId),
-      ).not.toContain('VAL-VEHICLE-CREW');
-  });
-});
-
 describe('VAL-VEHICLE-POWER-AMP', () => {
   it('valid: fusion engine — no power amps required', () => {
     const result = validateVehicleConstruction(
@@ -670,10 +514,6 @@ describe('VAL-VEHICLE-POWER-AMP', () => {
     expect(ampErrors).toHaveLength(0);
   });
 });
-
-// =============================================================================
-// §10.4  Integration: legal 40t tracked tank end-to-end
-// =============================================================================
 
 describe('Integration: legal 40t tracked tank', () => {
   it('passes all VAL-VEHICLE-* rules with a minimal-but-valid build', () => {

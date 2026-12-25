@@ -216,12 +216,6 @@ export interface IUnitValidationOptions extends IValidationOptions {
   readonly campaignPartLimits?: readonly string[];
   /** Maximum rules level allowed */
   readonly rulesLevelFilter?: RulesLevel;
-  /** Skip specific rule IDs */
-  readonly skipRules?: string[];
-  /** Maximum errors before stopping */
-  readonly maxErrors?: number;
-  /** Include only specific categories */
-  readonly categories?: ValidationCategory[];
 }
 
 /**

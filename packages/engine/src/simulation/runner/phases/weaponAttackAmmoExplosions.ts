@@ -46,8 +46,6 @@ import {
 } from './weaponAttackHitResolutionState';
 import { applyCriticalPSRTriggers } from './weaponAttackPsrTriggers';
 
-type DestructionCause = UnitDestroyedCause | undefined;
-
 interface ICriticalExplosion {
   readonly location: string;
   readonly damage: number;
@@ -77,13 +75,13 @@ export interface IApplyCritAmmoExplosionsOptions extends IExplosionContext {
   readonly currentState: IGameState;
   readonly damageResult: Pick<IResolveDamageResult, 'criticalEvents'>;
   readonly critUnitDestroyed: boolean;
-  readonly critDestructionCause: DestructionCause;
+  readonly critDestructionCause: UnitDestroyedCause | undefined;
 }
 
 export interface IApplyCritAmmoExplosionsResult {
   readonly currentState: IGameState;
   readonly critUnitDestroyed: boolean;
-  readonly critDestructionCause: DestructionCause;
+  readonly critDestructionCause: UnitDestroyedCause | undefined;
 }
 
 export function applyCritAmmoExplosions(

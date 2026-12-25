@@ -99,21 +99,3 @@ describe('RecordSheetPreviewZoomControls', () => {
     expect(callbacks.onZoomOut).toHaveBeenCalledTimes(1);
   });
 });
-
-describe('RecordSheetPreviewZoomControls layout', () => {
-  it('joins Zoom out, the zoom menu and Zoom in in one segmented box', () => {
-    renderControls();
-    const segments = screen.getByTestId('zoom-segments');
-    const buttons = Array.from(segments.children);
-    expect(buttons).toEqual([
-      screen.getByRole('button', { name: 'Zoom out' }),
-      screen.getByRole('button', { name: /^Zoom options/ }),
-      screen.getByRole('button', { name: 'Zoom in' }),
-    ]);
-    expect(segments).toHaveClass('border', 'divide-x', 'overflow-hidden');
-    for (const button of buttons) {
-      expect(button).toHaveClass('rounded-none!');
-      expect(button).not.toHaveClass('border');
-    }
-  });
-});

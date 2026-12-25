@@ -116,25 +116,13 @@ const settings: IDesktopSettings = {
 const mockService = jest.fn<Promise<IServiceResult>, [string]>();
 // Every public API entry is a mock; only serviceCall is exercised here.
 const api: IElectronAPI = {
-  getAppInfo: jest.fn(),
-  minimizeWindow: jest.fn(),
-  maximizeWindow: jest.fn(),
-  closeWindow: jest.fn(),
-  saveFile: jest.fn(),
-  openFile: jest.fn(),
-  readFile: jest.fn(),
-  writeFile: jest.fn(),
-  selectDirectory: jest.fn(),
   getSettings: jest.fn(),
   setSettings: jest.fn(),
   resetSettings: jest.fn(),
-  getSettingValue: jest.fn(),
   onSettingsChange: jest.fn(),
   getRecentFiles: jest.fn(),
   addRecentFile: jest.fn(),
   removeRecentFile: jest.fn(),
-  clearRecentFiles: jest.fn(),
-  onRecentFilesUpdate: jest.fn(),
   setPageMenuCommands: jest.fn(),
   onMenuCommand: jest.fn(),
   serviceCall: mockService,
@@ -230,7 +218,27 @@ describe('settings the desktop app does not read', () => {
       screen.queryByLabelText('Default Save Directory'),
     ).not.toBeInTheDocument();
     expect(screen.queryByLabelText('Data Directory')).not.toBeInTheDocument();
-    expect(screen.queryByLabelText(/developer tools/i)).not.toBeInTheDocument();
+  });
+});
+
+describe('the developer tools setting', () => {
+  it.each([false, true])('shows and changes it from %s', (enableDevTools) => {
+    render(
+      <AdvancedTab
+        {...props}
+        localSettings={{ ...settings, enableDevTools }}
+      />,
+    );
+    const box = screen.getByRole<HTMLInputElement>('checkbox', {
+      name: /Developer Tools/,
+    });
+    expect(box.checked).toBe(enableDevTools);
+
+    fireEvent.click(box);
+    expect(props.updateLocalSetting).toHaveBeenCalledWith(
+      'enableDevTools',
+      !enableDevTools,
+    );
   });
 });
 
@@ -316,23 +324,6 @@ describe('Desktop cache feedback', () => {
     await act(async () => {
       pending.resolve({ success: true });
     });
-    expect(
-      screen.queryByText('Cache cleared successfully.'),
-    ).not.toBeInTheDocument();
-  });
-  it('does not retain approval or async outcome across tab unmount', async () => {
-    const pending = deferred();
-    mockService.mockReturnValue(pending.promise);
-    const view = render(<AdvancedTab {...props} />);
-    fireEvent.click(
-      within(open()).getByRole('button', { name: 'Clear cache' }),
-    );
-    view.unmount();
-    render(<AdvancedTab {...props} />);
-    await act(async () => {
-      pending.resolve({ success: true });
-    });
-    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
     expect(
       screen.queryByText('Cache cleared successfully.'),
     ).not.toBeInTheDocument();

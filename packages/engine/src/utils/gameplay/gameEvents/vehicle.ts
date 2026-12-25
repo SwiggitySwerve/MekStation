@@ -88,62 +88,30 @@ export function createMotiveDamagedEvent(
  * Emitted after motive damage mutates a vehicle's effective MP — useful
  * for pathfinder invalidation and UI gauges.
  */
-interface ICreateMotivePenaltyAppliedEventInput extends IGameplayEventContext {
-  readonly previousCruiseMP: number;
-  readonly newCruiseMP: number;
-  readonly newFlankMP: number;
-}
-
 export function createMotivePenaltyAppliedEvent(
-  input: ICreateMotivePenaltyAppliedEventInput | string,
-  ...legacy:
-    | []
-    | [
-        sequence: number,
-        turn: number,
-        phase: GamePhase,
-        unitId: string,
-        previousCruiseMP: number,
-        newCruiseMP: number,
-        newFlankMP: number,
-      ]
+  gameId: string,
+  sequence: number,
+  turn: number,
+  phase: GamePhase,
+  unitId: string,
+  previousCruiseMP: number,
+  newCruiseMP: number,
+  newFlankMP: number,
 ): IGameEvent {
-  const [
-    sequence,
-    turn,
-    phase,
+  const payload: IMotivePenaltyAppliedPayload = {
     unitId,
     previousCruiseMP,
     newCruiseMP,
     newFlankMP,
-  ] = legacy as [number, number, GamePhase, string, number, number, number];
-  const eventInput =
-    typeof input !== 'string'
-      ? input
-      : {
-          gameId: input,
-          sequence,
-          turn,
-          phase,
-          unitId,
-          previousCruiseMP,
-          newCruiseMP,
-          newFlankMP,
-        };
-  const payload: IMotivePenaltyAppliedPayload = {
-    unitId: eventInput.unitId,
-    previousCruiseMP: eventInput.previousCruiseMP,
-    newCruiseMP: eventInput.newCruiseMP,
-    newFlankMP: eventInput.newFlankMP,
   };
   return {
     ...createEventBase(
-      eventInput.gameId,
-      eventInput.sequence,
+      gameId,
+      sequence,
       GameEventType.MotivePenaltyApplied,
-      eventInput.turn,
-      eventInput.phase,
-      eventInput.unitId,
+      turn,
+      phase,
+      unitId,
     ),
     payload,
   };
@@ -154,44 +122,25 @@ export function createMotivePenaltyAppliedEvent(
  * pick the `cause` matching the trigger.
  */
 export function createVehicleImmobilizedEvent(
-  input:
-    | (IGameplayEventContext & {
-        readonly cause: IVehicleImmobilizedPayload['cause'];
-      })
-    | string,
-  ...legacy:
-    | []
-    | [
-        sequence: number,
-        turn: number,
-        phase: GamePhase,
-        unitId: string,
-        cause: IVehicleImmobilizedPayload['cause'],
-      ]
+  gameId: string,
+  sequence: number,
+  turn: number,
+  phase: GamePhase,
+  unitId: string,
+  cause: IVehicleImmobilizedPayload['cause'],
 ): IGameEvent {
-  const [sequence, turn, phase, unitId, cause] = legacy as [
-    number,
-    number,
-    GamePhase,
-    string,
-    IVehicleImmobilizedPayload['cause'],
-  ];
-  const eventInput =
-    typeof input !== 'string'
-      ? input
-      : { gameId: input, sequence, turn, phase, unitId, cause };
   const payload: IVehicleImmobilizedPayload = {
-    unitId: eventInput.unitId,
-    cause: eventInput.cause,
+    unitId,
+    cause,
   };
   return {
     ...createEventBase(
-      eventInput.gameId,
-      eventInput.sequence,
+      gameId,
+      sequence,
       GameEventType.VehicleImmobilized,
-      eventInput.turn,
-      eventInput.phase,
-      eventInput.unitId,
+      turn,
+      phase,
+      unitId,
     ),
     payload,
   };
@@ -201,40 +150,25 @@ export function createVehicleImmobilizedEvent(
  * Emitted when a vehicle turret is locked (primary or secondary).
  */
 export function createTurretLockedEvent(
-  input: (IGameplayEventContext & { readonly secondary: boolean }) | string,
-  ...legacy:
-    | []
-    | [
-        sequence: number,
-        turn: number,
-        phase: GamePhase,
-        unitId: string,
-        secondary: boolean,
-      ]
+  gameId: string,
+  sequence: number,
+  turn: number,
+  phase: GamePhase,
+  unitId: string,
+  secondary: boolean,
 ): IGameEvent {
-  const [sequence, turn, phase, unitId, secondary] = legacy as [
-    number,
-    number,
-    GamePhase,
-    string,
-    boolean,
-  ];
-  const eventInput =
-    typeof input !== 'string'
-      ? input
-      : { gameId: input, sequence, turn, phase, unitId, secondary };
   const payload: ITurretLockedPayload = {
-    unitId: eventInput.unitId,
-    secondary: eventInput.secondary,
+    unitId,
+    secondary,
   };
   return {
     ...createEventBase(
-      eventInput.gameId,
-      eventInput.sequence,
+      gameId,
+      sequence,
       GameEventType.TurretLocked,
-      eventInput.turn,
-      eventInput.phase,
-      eventInput.unitId,
+      turn,
+      phase,
+      unitId,
     ),
     payload,
   };
@@ -245,40 +179,25 @@ export function createTurretLockedEvent(
  * of upcoming phases skipped (typically 2 — next movement + weapon).
  */
 export function createVehicleCrewStunnedEvent(
-  input: (IGameplayEventContext & { readonly phasesStunned: number }) | string,
-  ...legacy:
-    | []
-    | [
-        sequence: number,
-        turn: number,
-        phase: GamePhase,
-        unitId: string,
-        phasesStunned: number,
-      ]
+  gameId: string,
+  sequence: number,
+  turn: number,
+  phase: GamePhase,
+  unitId: string,
+  phasesStunned: number,
 ): IGameEvent {
-  const [sequence, turn, phase, unitId, phasesStunned] = legacy as [
-    number,
-    number,
-    GamePhase,
-    string,
-    number,
-  ];
-  const eventInput =
-    typeof input !== 'string'
-      ? input
-      : { gameId: input, sequence, turn, phase, unitId, phasesStunned };
   const payload: IVehicleCrewStunnedPayload = {
-    unitId: eventInput.unitId,
-    phasesStunned: eventInput.phasesStunned,
+    unitId,
+    phasesStunned,
   };
   return {
     ...createEventBase(
-      eventInput.gameId,
-      eventInput.sequence,
+      gameId,
+      sequence,
       GameEventType.VehicleCrewStunned,
-      eventInput.turn,
-      eventInput.phase,
-      eventInput.unitId,
+      turn,
+      phase,
+      unitId,
     ),
     payload,
   };

@@ -20,9 +20,7 @@ import {
   projectMechValidation,
 } from '../../../packages/engine/src/utils/validation/mechValidationProjection';
 import {
-  BEHAVIOR_CELL_IDS,
   BEHAVIOR_GOAL_PINS,
-  BEHAVIOR_RULE_PINS,
   behaviorLocalSetting,
   evaluateProductionDesign,
   probeCellShowUnderweight,
@@ -134,40 +132,6 @@ describe('pinned Java citations and independent design hygiene', () => {
     expect(BEHAVIOR_GOAL_PINS.megameklab).toBe(parsed.goalPins.megameklab);
     expect(BEHAVIOR_GOAL_PINS.mmData).toBe(parsed.goalPins['mm-data']);
     expect(BEHAVIOR_GOAL_PINS.mekhq).toBe(parsed.goalPins.mekhq);
-  });
-
-  test('pins every verifier class skip and showUnderweightEntity rule to exact Java file:line', () => {
-    expect([...BEHAVIOR_CELL_IDS].sort()).toEqual(
-      FULL_SKIP_CELLS.map(([, , id]) => id).sort(),
-    );
-    for (const [, verifierClass] of FULL_SKIP_CELLS) {
-      const skipPin = BEHAVIOR_RULE_PINS.skip[verifierClass];
-      expect(skipPin).toBeDefined();
-      expect(skipPin.megamekCommit).toBe(BEHAVIOR_GOAL_PINS.megamek);
-      expect(skipPin.site).toMatch(/Test\w+\.java:\d+/);
-      expect(skipPin.xmlSite).toMatch(
-        /TestXMLOption\.java:\d+|UnitVerifierOptions\.xml:\d+/,
-      );
-      if (verifierClass !== 'TestInfantry') {
-        const underPin =
-          BEHAVIOR_RULE_PINS.showUnderweightEntity[verifierClass];
-        expect(underPin).toBeDefined();
-        expect(underPin.megamekCommit).toBe(BEHAVIOR_GOAL_PINS.megamek);
-        expect(underPin.site).toMatch(/Test\w+\.java:\d+/);
-      }
-    }
-  });
-
-  test('behavior modules do not import test fixtures or committed unit catalogs', () => {
-    for (const file of [
-      'scripts/unit-parity/unit-construction-behavior.ts',
-      'scripts/unit-parity/unit-construction-behavior-designs.ts',
-    ]) {
-      const source = fs.readFileSync(path.join(process.cwd(), file), 'utf8');
-      expect(source).not.toMatch(/__tests__\/fixtures/);
-      expect(source).not.toMatch(/public\/data\/units/);
-      expect(source).not.toMatch(/unit-construction-settings-acceptance\.json/);
-    }
   });
 });
 

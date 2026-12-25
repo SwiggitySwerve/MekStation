@@ -21,21 +21,12 @@ import {
 } from '@/lib/campaign/medical/medicalTypes';
 import { medicineTarget } from '@/lib/campaign/personnel/supportSkills';
 
+import { roll2d6 } from '../utils/campaignDice';
+
 /**
  * Random function type for injectable randomness (0-1)
  */
 export type RandomFn = () => number;
-
-/**
- * Rolls 2d6 using injectable random function
- * @param random - Random function returning 0-1
- * @returns Roll result (2-12)
- */
-export function roll2d6(random: RandomFn): number {
-  const die1 = Math.floor(random() * 6) + 1;
-  const die2 = Math.floor(random() * 6) + 1;
-  return die1 + die2;
-}
 
 /**
  * Natural healing without a doctor.

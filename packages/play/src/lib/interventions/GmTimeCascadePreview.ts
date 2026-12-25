@@ -2,8 +2,8 @@ import type { ICampaignDayStores } from '@/lib/campaign/campaignDayStores';
 import type { ICampaign } from '@/types/campaign/Campaign';
 import type { ICampaignWithCommand } from '@/types/campaign/CampaignCommandExtensions';
 import type {
+  IInterventionConflict,
   IGmTimeCascadeInterventionCommandPayload,
-  IGmTimeCascadeInterventionConflictInput,
   IGmTimeCascadeInterventionState,
   IGmTimeCascadeProjectedEffect,
 } from '@/types/interventions';
@@ -16,13 +16,19 @@ import {
 } from '@/lib/starmap/starmapTravelPreview';
 
 import { CAMPAIGN_ROOT_FIELDS } from './GmCampaignAffectedFamilies';
+import {
+  campaignFieldRef,
+  campaignRef,
+  failure,
+  isNonEmptyString,
+} from './gmInterventionHelpers';
 import { rosterChanges } from './GmTimeJumpEffects';
 
 export interface IGmTimeCascadeProjectedEffectResult {
   readonly effect: IGmTimeCascadeProjectedEffect;
   readonly changedStateRefs: readonly string[];
   readonly summary: string;
-  readonly conflicts: readonly IGmTimeCascadeInterventionConflictInput[];
+  readonly conflicts: readonly IInterventionConflict[];
 }
 
 export interface IGmTimeCascadeProjectedEffectFailure {
@@ -151,14 +157,6 @@ export function buildGmTimeCascadeProjectedEffect(
   };
 }
 
-function campaignRef(campaignId: string): string {
-  return `campaign:${campaignId}`;
-}
-
-export function campaignFieldRef(campaignId: string, field: string): string {
-  return `campaign:${campaignId}:${field}`;
-}
-
 /** `state` as it leaves for the jump's destination, or why it cannot. */
 function depart(
   state: IGmTimeCascadeInterventionState,
@@ -190,7 +188,7 @@ function depart(
 
 function normalizeConflicts(
   conflicts: IGmTimeCascadeInterventionCommandPayload['conflicts'] | undefined,
-): readonly IGmTimeCascadeInterventionConflictInput[] {
+): readonly IInterventionConflict[] {
   return (conflicts ?? []).filter(
     (conflict) =>
       isNonEmptyString(conflict.code) && isNonEmptyString(conflict.message),
@@ -252,18 +250,6 @@ function buildPublicSummary(input: {
   return `${dateSummary} Campaign location changed from ${input.fromSystemId ?? 'terra'} to ${input.toSystemId}.`;
 }
 
-function failure(
-  code: string,
-  reason: string,
-  affectedRefs: readonly string[],
-): IGmTimeCascadeProjectedEffectFailure {
-  return { code, reason, affectedRefs };
-}
-
 function uniqueRefs(refs: readonly string[]): readonly string[] {
   return Array.from(new Set(refs));
-}
-
-function isNonEmptyString(value: unknown): value is string {
-  return typeof value === 'string' && value.trim().length > 0;
 }

@@ -11,16 +11,12 @@
  *   VAL-AERO-FUEL        — fuel tonnage ≥ minimum for sub-type
  *   VAL-AERO-ARC-MAX     — per-arc armor ≤ arc maximum
  *   VAL-AERO-CREW        — small craft has crew quarters
- *   VAL-AERO-WING-HEAVY  — wing heavy-weapon tons ≤ floor(tonnage/10) per wing
- *   VAL-AERO-BOMB-BAY    — small-craft bomb-bay tonnage ≤ floor(tonnage/2)
  *
  * Requirement: Aerospace Construction Validation Rules
  */
 
 import type { ArmorTypeEnum } from '@/types/construction/ArmorType';
 
-// AerospaceValidationError lives in `./validationRules.types` to break the
-// 3-way cycle with bombBays.ts and wingHeavyWeapons.ts. Re-exported below.
 import {
   AEROSPACE_TONNAGE,
   CONVENTIONAL_FIGHTER_TONNAGE,
@@ -48,7 +44,6 @@ import {
   maxArcArmorPoints,
   maxTotalArmorPoints,
 } from './armorArcCalculations';
-import { validateBombBays, type IBombBay } from './bombBays';
 import { validateFixedWingSupportTonnage } from './fixedWingSupport';
 import {
   resolveFwsEditorEngineCode,
@@ -65,13 +60,6 @@ import {
   getMaxSafeThrust,
   isEngineLegalForSubType,
 } from './thrustCalculations';
-// ============================================================================
-// Validation Error Shape
-// ============================================================================
-import {
-  validateWingHeavyWeapons,
-  type WingMountInput,
-} from './wingHeavyWeapons';
 export type { AerospaceValidationError };
 
 // ============================================================================
@@ -364,22 +352,11 @@ export interface AerospaceValidationInput {
   readonly arcArmor: Partial<Record<AerospaceArc, number>>;
   readonly quartersTons: number;
   readonly crewCount: number;
-  /**
-   * Optional wing-mounted equipment list (ASF / CF only).
-   * When omitted, the wing-heavy rule contributes no errors.
-   */
-  readonly wingMounts?: ReadonlyArray<WingMountInput>;
-  /**
-   * Optional small-craft bomb bay list. When omitted, the bay rule
-   * contributes no errors. Non-empty for ASF/CF triggers a sub-type error.
-   */
-  readonly bombBays?: ReadonlyArray<IBombBay>;
 }
 
 /**
  * Run all VAL-AERO-* rules against a unit configuration.
- * Returns a flat array of all violations. Wing-mount and bomb-bay rules
- * are evaluated only when the corresponding optional inputs are provided.
+ * Returns a flat array of all violations.
  */
 export function validateAerospaceUnit(
   input: AerospaceValidationInput,
@@ -487,19 +464,5 @@ export function validateAerospaceUnit(
     }
   }
 
-  if (input.wingMounts) {
-    errors.push(
-      ...validateWingHeavyWeapons(
-        input.wingMounts,
-        input.tonnage,
-        input.subType,
-      ),
-    );
-  }
-  if (input.bombBays) {
-    errors.push(
-      ...validateBombBays(input.bombBays, input.tonnage, input.subType),
-    );
-  }
   return errors;
 }

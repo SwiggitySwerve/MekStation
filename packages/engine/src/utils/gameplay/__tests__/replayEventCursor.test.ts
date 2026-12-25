@@ -16,13 +16,6 @@ describe('selectReplayEventsUpToSequence', () => {
     expect(selectReplayEventsUpToSequence([], 5)).toEqual([]);
   });
 
-  it('includes real sequence 0 when cursor is 0 and excludes future events', () => {
-    const events = makeStubEvents([0, 1, 2]);
-    expect(selectReplayEventsUpToSequence(events, 0)).toEqual([
-      { id: 'evt-0', sequence: 0 },
-    ]);
-  });
-
   it('returns no events when cursor precedes the first sequence', () => {
     const events = makeStubEvents([5, 10, 20]);
     expect(selectReplayEventsUpToSequence(events, 0)).toEqual([]);

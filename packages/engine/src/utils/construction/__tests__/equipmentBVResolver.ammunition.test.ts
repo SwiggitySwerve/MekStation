@@ -3,7 +3,6 @@ import {
   javaCatalogAdditions,
   javaCatalogAdditionById,
 } from '@/__tests__/helpers/equipmentJavaAdditions.test-helpers';
-import { normalizeEquipmentId as normalizeMTFId } from '@/services/conversion/MTFParser.mapping';
 
 import { baseInput } from '../battlearmor/__tests__/battleArmorBV.test.helpers';
 import { calculateBAOffensiveBV } from '../battlearmor/battleArmorBV';
@@ -66,7 +65,6 @@ it.each(collisions)(
       expect(resolveEquipmentBV(name).battleValue).toBe(weaponBV);
       expect(getEquipmentEntry(name)?.battleValue).toBe(weaponBV);
       expect(normalizeEquipmentId(name)).toBe(id);
-      expect(normalizeMTFId(name)).toBe(id);
     }
     // Isolate identity contexts with a pre-valued bin, not invented native mass.
     const input = baseInput({

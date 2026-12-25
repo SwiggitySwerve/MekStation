@@ -32,10 +32,7 @@ import {
   PostBattleResultLinks,
   useIsActiveQuickGameMatch,
 } from '@/components/gameplay/post-battle/PostBattleResultLinks';
-import {
-  UNIT_RESULT_COLUMNS,
-  UNIT_RESULT_TABLE_CLASS,
-} from '@/components/gameplay/post-battle/unitResultColumns';
+import { UNIT_RESULT_COLUMNS } from '@/components/gameplay/post-battle/unitResultColumns';
 import { useNamedReport } from '@/components/gameplay/post-battle/useNamedReport';
 import {
   unitStatusKind,
@@ -123,7 +120,7 @@ export function VictoryScreen({
           </span>
         );
       },
-      className: 'text-right font-medium',
+      className: '@min-[34rem]:text-right font-medium',
     },
   ];
 
@@ -172,8 +169,8 @@ export function VictoryScreen({
             data-testid="victory-unit-summary"
           >
             <DataTable
-              label="Unit results"
-              className={UNIT_RESULT_TABLE_CLASS}
+              label="Unit Results"
+              blocks
               columns={unitColumns}
               rows={report.units}
               rowKey={(unit) => unit.unitId}

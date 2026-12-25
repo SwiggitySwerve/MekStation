@@ -182,22 +182,16 @@ export function buildEffectiveRosterForWeapon(
   weapon: IWeaponIdentityCandidate,
   manifest: CriticalSlotManifest | undefined,
   explicitRoster?: readonly IWeaponIdentityCandidate[],
-): {
-  readonly roster: readonly IWeaponIdentityCandidate[];
-  readonly rosterKnownComplete: boolean;
-} {
+): readonly IWeaponIdentityCandidate[] {
   const baseRoster = resolveLiveWeaponLegalityRoster(explicitRoster, manifest);
   if (baseRoster) {
     const id = candidateWeaponId(weapon);
     const present =
       id.length > 0 &&
       baseRoster.some((entry) => candidateWeaponId(entry) === id);
-    return {
-      roster: present ? baseRoster : [...baseRoster, weapon],
-      rosterKnownComplete: true,
-    };
+    return present ? baseRoster : [...baseRoster, weapon];
   }
-  return { roster: [weapon], rosterKnownComplete: false };
+  return [weapon];
 }
 
 export function collectDestroyedManifestWeaponNames(

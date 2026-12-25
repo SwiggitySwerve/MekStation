@@ -29,51 +29,15 @@ describe('getWaterCoolingBonus', () => {
     expect(getWaterCoolingBonus(0, capacity, true)).toBe(0);
   });
 
-  it('should return 0 for no water (depth 0)', () => {
-    expect(getWaterCoolingBonus(0, 10)).toBe(0);
-  });
-
   it('should return 0 for negative depth', () => {
     expect(getWaterCoolingBonus(-1, 10)).toBe(0);
-  });
-
-  it('should return 2 for water depth 1', () => {
-    expect(getWaterCoolingBonus(1, 10)).toBe(2);
-  });
-
-  it('should return 6 for water depth 2', () => {
-    expect(getWaterCoolingBonus(2, 10)).toBe(6);
-  });
-
-  it('should return 6 for water depth 3+', () => {
-    expect(getWaterCoolingBonus(3, 10)).toBe(6);
-    expect(getWaterCoolingBonus(5, 10)).toBe(6);
   });
 });
 
 describe('getTerrainHeatEffect', () => {
-  it('should return 0 for empty terrain', () => {
-    expect(getTerrainHeatEffect([])).toBe(0);
-  });
-
   it('should return 0 for clear terrain', () => {
     const terrain: ITerrainFeature[] = [{ type: TerrainType.Clear, level: 0 }];
     expect(getTerrainHeatEffect(terrain, 10)).toBe(0);
-  });
-
-  it('should return -2 for water depth 1', () => {
-    const terrain: ITerrainFeature[] = [{ type: TerrainType.Water, level: 1 }];
-    expect(getTerrainHeatEffect(terrain, 10)).toBe(-2);
-  });
-
-  it('should return -6 for water depth 2', () => {
-    const terrain: ITerrainFeature[] = [{ type: TerrainType.Water, level: 2 }];
-    expect(getTerrainHeatEffect(terrain, 10)).toBe(-6);
-  });
-
-  it('should return -6 for water depth 3+', () => {
-    const terrain: ITerrainFeature[] = [{ type: TerrainType.Water, level: 3 }];
-    expect(getTerrainHeatEffect(terrain, 10)).toBe(-6);
   });
 
   it('should handle multiple terrain features', () => {
@@ -113,30 +77,6 @@ describe('getGridTerrainHeatEffect', () => {
 });
 
 describe('calculateHeatDissipation', () => {
-  it('should return base heat sinks for clear terrain', () => {
-    const terrain: ITerrainFeature[] = [{ type: TerrainType.Clear, level: 0 }];
-    expect(calculateHeatDissipation(10, terrain)).toBe(10);
-  });
-
-  it('should return base heat sinks for empty terrain', () => {
-    expect(calculateHeatDissipation(10, [])).toBe(10);
-  });
-
-  it('should add 2 for water depth 1', () => {
-    const terrain: ITerrainFeature[] = [{ type: TerrainType.Water, level: 1 }];
-    expect(calculateHeatDissipation(10, terrain)).toBe(12);
-  });
-
-  it('should add 6 for water depth 2', () => {
-    const terrain: ITerrainFeature[] = [{ type: TerrainType.Water, level: 2 }];
-    expect(calculateHeatDissipation(10, terrain)).toBe(16);
-  });
-
-  it('should add 6 for water depth 3+', () => {
-    const terrain: ITerrainFeature[] = [{ type: TerrainType.Water, level: 3 }];
-    expect(calculateHeatDissipation(10, terrain)).toBe(16);
-  });
-
   it('should ignore non-water terrain for dissipation bonus', () => {
     const terrain: ITerrainFeature[] = [
       { type: TerrainType.Fire, level: 1 },

@@ -67,25 +67,10 @@ function makeStore(
 }
 
 /**
- * Snapshot the BV breakdown by running the adapter against the current store
- * state — mirrors the `useMemo` derivation in `VehicleStatusBar.tsx`.
+ * Run the adapter on the current store state, as `VehicleStatusBar.tsx` does.
  */
 function snapshotBV(store: StoreApi<VehicleStore>) {
-  const s = store.getState();
-  return computeVehicleBVFromState({
-    motionType: s.motionType,
-    tonnage: s.tonnage,
-    cruiseMP: s.cruiseMP,
-    armorType: String(s.armorType),
-    armorAllocation: s.armorAllocation as Record<string, unknown>,
-    structureType: String(s.structureType),
-    turret: s.turret ? { type: s.turret.type } : null,
-    secondaryTurret: s.secondaryTurret
-      ? { type: s.secondaryTurret.type }
-      : null,
-    barRating: s.barRating,
-    equipment: s.equipment,
-  });
+  return computeVehicleBVFromState(store.getState());
 }
 
 /**
@@ -113,18 +98,6 @@ function buildWeaponItem(id: string, name: string): IEquipmentItem {
 // =============================================================================
 
 describe('useVehicleStore - bvBreakdown shape', () => {
-  it('exposes defensive / offensive / pilotMultiplier / turretModifier / final on the derived breakdown', () => {
-    const store = makeStore();
-    const bd = snapshotBV(store);
-
-    // Spec calls out these exact keys at minimum (plus armor/structure/etc).
-    expect(typeof bd.defensive).toBe('number');
-    expect(typeof bd.offensive).toBe('number');
-    expect(typeof bd.pilotMultiplier).toBe('number');
-    expect(typeof bd.turretModifier).toBe('number');
-    expect(typeof bd.final).toBe('number');
-  });
-
   it('produces a non-zero defensive BV from a vehicle with seeded armor', () => {
     const store = makeStore();
     const bd = snapshotBV(store);

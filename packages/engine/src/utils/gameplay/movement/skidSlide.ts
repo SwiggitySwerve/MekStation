@@ -6,7 +6,7 @@
 import type { Facing, IHex, IHexCoordinate, IHexGrid } from '@/types/gameplay';
 
 import { TerrainType } from '@/types/gameplay/TerrainTypes';
-import { coordToKey, hexNeighbor } from '@/utils/gameplay/hexMath';
+import { coordToKey, hexEquals, hexNeighbor } from '@/utils/gameplay/hexMath';
 
 import type { pilotMovementFacts } from './costContext';
 import type { UnitMovementType } from './types';
@@ -273,10 +273,6 @@ export function planSlide(input: ISlideInput): ISlidePlan {
   return { entered, end, consequences };
 }
 
-function isAt(other: ISlideObstacle, hex: IHexCoordinate): boolean {
-  return other.position.q === hex.q && other.position.r === hex.r;
-}
-
 /** What stops a flying vehicle before the next hex (processSkid :4825-4900). */
 function airBlocker(
   input: ISlideInput,
@@ -294,7 +290,7 @@ function airBlocker(
   }
   const unit = input.obstacles.find(
     (other) =>
-      isAt(other, hex) &&
+      hexEquals(other.position, hex) &&
       (other.kind === 'mek' ? 2 : 1) + (other.altitude ?? 0) >= above,
   );
   return unit ? { type: 'air_blocked', hex, unitId: unit.unitId } : undefined;
@@ -311,7 +307,7 @@ function meetUnits(
 ): boolean {
   let stopped = false;
   for (const other of input.obstacles) {
-    if (!isAt(other, hex) || (other.altitude ?? 0) > 1) continue;
+    if (!hexEquals(other.position, hex) || (other.altitude ?? 0) > 1) continue;
     const { unitId } = other;
     if (other.canAvoid) {
       if (other.kind === 'infantry' || other.kind === 'protomek') {

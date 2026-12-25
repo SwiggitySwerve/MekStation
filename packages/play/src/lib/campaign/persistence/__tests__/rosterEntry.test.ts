@@ -149,13 +149,6 @@ describe('reviving an entry that needs nothing', () => {
   });
 });
 
-describe('the salary scalar', () => {
-  it.each([5000, 0])('is %p from Money and from a stored number', (amount) => {
-    expect(rosterSalaryAmount(new Money(amount))).toBe(amount);
-    expect(rosterSalaryAmount(amount)).toBe(amount);
-  });
-});
-
 it('gives injuries their date back in both copies', () => {
   const live: ICampaignRosterEntry = {
     ...entry(),

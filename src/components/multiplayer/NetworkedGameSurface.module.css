@@ -201,7 +201,7 @@
   display: none;
 }
 .readout [data-testid='networked-move-forecast'],
-.readout [aria-label='Shooting results'] {
+.readout [aria-label='Shooting Results'] {
   color: inherit;
   background: transparent;
   border: 0;
@@ -227,26 +227,26 @@
 .readout > div {
   gap: 3px;
 }
-.readout [aria-label='Shooting results'] button {
+.readout [aria-label='Shooting Results'] button {
   min-width: 44px;
   min-height: 44px;
   padding: 0;
 }
-.readout [aria-label='Shooting results'] {
+.readout [aria-label='Shooting Results'] {
   line-height: 1.25;
 }
-.readout:has(> [aria-label='Shooting results'][data-collapsed]:only-child) {
+.readout:has(> [aria-label='Shooting Results'][data-collapsed]:only-child) {
   padding: 0 4px;
 }
 @media (min-width: 640px) {
-  .dock:has([aria-label='Shooting results']):has(
+  .dock:has([aria-label='Shooting Results']):has(
       [data-testid='advance-phase-button']
     ) {
     flex-direction: row;
     align-items: center;
     justify-content: space-between;
   }
-  .dock:has([aria-label='Shooting results'])
+  .dock:has([aria-label='Shooting Results'])
     .orders:has([data-testid='advance-phase-button']) {
     flex: 0 0 auto;
     width: auto;
@@ -481,11 +481,11 @@
   .orders [data-testid='networked-action-bar'] > span:not(:has(select)) {
     grid-column: 1/-1;
   }
-  .readout [aria-label='Shooting results'] {
+  .readout [aria-label='Shooting Results'] {
     flex-wrap: nowrap;
     gap: 5px;
   }
-  .readout [aria-label='Shooting results'] > div:last-child:not(:first-child) {
+  .readout [aria-label='Shooting Results'] > div:last-child:not(:first-child) {
     flex-wrap: nowrap;
   }
   .phase [data-testid='phase-banner'] {

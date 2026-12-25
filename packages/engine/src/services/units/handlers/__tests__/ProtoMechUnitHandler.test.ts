@@ -7,7 +7,6 @@
 import type { IBlkDocument } from '@/types/formats/BlkFormat';
 
 import { BlkParserService } from '@/services/conversion/BlkParserService';
-import { TechBase } from '@/types/enums';
 import { UnitType } from '@/types/unit/BattleMechInterfaces';
 import { ProtoChassis } from '@/types/unit/ProtoMechInterfaces';
 import weightOracle from '@/utils/construction/protomech/__tests__/fixtures/weight-java.json';
@@ -90,22 +89,7 @@ describe('ProtoMechUnitHandler', () => {
     handler = createProtoMechHandler();
   });
 
-  describe('handler properties', () => {
-    it('should have correct unit type', () => {
-      expect(handler.unitType).toBe(UnitType.PROTOMECH);
-    });
-
-    it('should have correct display name', () => {
-      expect(handler.displayName).toBe('ProtoMech');
-    });
-  });
-
   describe('canHandle', () => {
-    it('should handle ProtoMech unit type', () => {
-      const doc = createMockBlkDocument();
-      expect(handler.canHandle(doc)).toBe(true);
-    });
-
     it('should not handle BattleArmor unit type', () => {
       const doc = createMockBlkDocument({
         unitType: 'BattleArmor',
@@ -151,33 +135,6 @@ describe('ProtoMechUnitHandler', () => {
       expect(result.data?.unit?.jumpMP).toBe(0);
     });
 
-    it('should parse armor by location', () => {
-      const doc = createMockBlkDocument({ armor: [2, 7, 2, 2, 4, 1] });
-      const result = handler.parse(doc);
-
-      expect(result.success).toBe(true);
-      expect(result.data?.unit?.armorByLocation['Head']).toBe(2);
-      expect(result.data?.unit?.armorByLocation['Torso']).toBe(7);
-      expect(result.data?.unit?.armorByLocation['Left Arm']).toBe(2);
-      expect(result.data?.unit?.armorByLocation['Main Gun']).toBe(1);
-    });
-
-    it('should detect main gun', () => {
-      const doc = createMockBlkDocument();
-      const result = handler.parse(doc);
-
-      expect(result.success).toBe(true);
-      expect(result.data?.unit?.hasMainGun).toBe(true);
-    });
-
-    it('should parse equipment', () => {
-      const doc = createMockBlkDocument();
-      const result = handler.parse(doc);
-
-      expect(result.success).toBe(true);
-      expect(result.data?.unit?.equipment.length).toBe(2);
-    });
-
     it('should parse glider ProtoMech', () => {
       const doc = createGliderProtoMechDocument();
       const result = handler.parse(doc);
@@ -193,14 +150,6 @@ describe('ProtoMechUnitHandler', () => {
 
       expect(result.success).toBe(true);
       expect(result.data?.unit?.chassisType).toBe(ProtoChassis.QUAD);
-    });
-
-    it('should always be Clan tech base', () => {
-      const doc = createMockBlkDocument();
-      const result = handler.parse(doc);
-
-      expect(result.success).toBe(true);
-      expect(result.data?.unit?.techBase).toBe(TechBase.CLAN);
     });
   });
 

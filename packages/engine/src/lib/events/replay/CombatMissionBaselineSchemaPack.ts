@@ -33,6 +33,7 @@ import { Facing } from '@/types/gameplay/HexGridInterfaces';
 
 import type { IReplayEventSchemaRegistration } from './ReplaySchemaRegistry';
 
+import { baselinePack, combatBaselineSchemaId } from './baselinePack';
 import {
   hexCoordinateSchema,
   representedMinefieldStateSchema,
@@ -345,24 +346,4 @@ export const COMBAT_MISSION_EVENT_TYPES: readonly GameEventType[] =
  * v1, ready for composition into a `ReplaySchemaRegistry`.
  */
 export const COMBAT_MISSION_BASELINE_SCHEMA_PACK: readonly IReplayEventSchemaRegistration[] =
-  Object.freeze(
-    (
-      Object.entries(COMBAT_MISSION_PAYLOAD_SCHEMAS) as readonly [
-        GameEventType,
-        z.ZodType,
-      ][]
-    ).map(([eventType, schema]) =>
-      Object.freeze({
-        eventType,
-        targetSchemaVersion: 1,
-        schemas: [
-          {
-            schemaVersion: 1,
-            schemaId: `combat.${eventType}.v1`,
-            parse: (payload: unknown) => schema.parse(payload),
-          },
-        ],
-        transitions: [],
-      }),
-    ),
-  );
+  baselinePack(COMBAT_MISSION_PAYLOAD_SCHEMAS, combatBaselineSchemaId);

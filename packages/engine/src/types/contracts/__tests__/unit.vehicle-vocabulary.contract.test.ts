@@ -55,24 +55,6 @@ describe('converter vehicle vocabulary against UnitContract', () => {
         }
         expect(result.success).toBe(true);
       });
-
-      it('emits a UnitType the BV dispatcher recognises', () => {
-        const unit = readFixture(fixture.file);
-        expect(unit.unitType).toBe(fixture.unitType);
-        expect(Object.values(UnitType)).toContain(unit.unitType);
-      });
-
-      it('keeps the split vocabulary', () => {
-        const unit = readFixture(fixture.file) as {
-          engine: { type: string };
-          armor: { type: string; barRating?: number };
-          motionType: string;
-        };
-        if ('engine' in fixture) expect(unit.engine.type).toBe(fixture.engine);
-        if ('armor' in fixture) expect(unit.armor).toMatchObject(fixture.armor);
-        if ('motionType' in fixture)
-          expect(unit.motionType).toBe(fixture.motionType);
-      });
     });
   }
 

@@ -97,14 +97,9 @@ export enum AerospaceCockpitType {
 }
 
 /**
- * Interface for aerospace fighters (ASF)
+ * Fields aerospace and conventional fighters share
  */
-export interface IAerospace extends IAerospaceUnit {
-  readonly unitType: UnitType.AEROSPACE;
-
-  /** Always aerodyne for ASF */
-  readonly motionType: AerospaceMotionType.AERODYNE;
-
+interface IFighterFields {
   /** Cockpit type */
   readonly cockpitType: AerospaceCockpitType;
 
@@ -119,13 +114,23 @@ export interface IAerospace extends IAerospaceUnit {
   /** Equipment mounted by firing arc */
   readonly equipment: readonly IAerospaceMountedEquipment[];
 
-  // ===== ASF-Specific Options =====
-
   /** Has bomb bay */
   readonly hasBombBay: boolean;
 
   /** Bomb capacity: a unit file gives the number of bays; the editor labels it tons */
   readonly bombCapacity: number;
+}
+
+/**
+ * Interface for aerospace fighters (ASF)
+ */
+export interface IAerospace extends IAerospaceUnit, IFighterFields {
+  readonly unitType: UnitType.AEROSPACE;
+
+  /** Always aerodyne for ASF */
+  readonly motionType: AerospaceMotionType.AERODYNE;
+
+  // ===== ASF-Specific Options =====
 
   /** Current bomb load */
   readonly bombs: readonly string[];
@@ -157,7 +162,7 @@ export enum ConventionalFighterEngineType {
 /**
  * Interface for conventional fighters (non-fusion aerospace)
  */
-export interface IConventionalFighter extends IAerospaceUnit {
+export interface IConventionalFighter extends IAerospaceUnit, IFighterFields {
   readonly unitType: UnitType.CONVENTIONAL_FIGHTER;
 
   /** Always aerodyne */
@@ -174,26 +179,6 @@ export interface IConventionalFighter extends IAerospaceUnit {
 
   /** Support BV dispatch for large fixed-wing support craft. Use isFixedWingSupport for construction. */
   readonly isSupportVehicle?: boolean;
-
-  /** Cockpit type */
-  readonly cockpitType: AerospaceCockpitType;
-
-  /** Armor per arc */
-  readonly armorByArc: {
-    readonly nose: number;
-    readonly leftWing: number;
-    readonly rightWing: number;
-    readonly aft: number;
-  };
-
-  /** Equipment mounted by firing arc */
-  readonly equipment: readonly IAerospaceMountedEquipment[];
-
-  /** Has bomb bay */
-  readonly hasBombBay: boolean;
-
-  /** Bomb capacity: a unit file gives the number of bays; the editor labels it tons */
-  readonly bombCapacity: number;
 }
 
 // ============================================================================

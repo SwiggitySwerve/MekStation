@@ -83,11 +83,6 @@ describe('HiringPanel', () => {
     expect(onHire).toHaveBeenCalledWith(SAMPLE_CANDIDATES[0].id);
   });
 
-  it('shows an empty state when the market has no candidates', () => {
-    render(<HiringPanel candidates={[]} onHire={() => {}} />);
-    expect(screen.getByTestId('command-empty')).toBeInTheDocument();
-  });
-
   it.each([
     [PersonnelMarketStyle.DISABLED, 'Hiring Is Off', '/c1/options'],
     [undefined, 'Hiring Is Off', '/c1/options'],

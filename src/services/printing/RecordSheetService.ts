@@ -226,9 +226,7 @@ function withQuirks<T extends { readonly header: object }>(
  * Record Sheet Service class
  *
  * All public methods accept the discriminated-union `IRecordSheetData` so
- * callers work with the narrowed type they already have. Methods that
- * previously accepted `IMechRecordSheetData` retain that overload for
- * backward compatibility.
+ * callers work with the narrowed type they already have.
  */
 export class RecordSheetService {
   constructor(private readonly bipedPipMode: BipedPipMode = 'published') {}
@@ -240,7 +238,6 @@ export class RecordSheetService {
       extractCapitalData(definition),
       definition as IRecordSheetQuirkSource,
     );
-  // ── Data extraction ──────────────────────────────────────────────────────
 
   /**
    * Extract record sheet data for any supported unit type.
@@ -333,8 +330,6 @@ export class RecordSheetService {
     };
   }
 
-  // ── Rendering ────────────────────────────────────────────────────────────
-
   /**
    * Render a preview of any unit type to a canvas from the shared SVG.
    */
@@ -416,8 +411,6 @@ export class RecordSheetService {
     downloadBlob(pdf, pdfFilename);
   };
 
-  // ── Internal SVG builders ────────────────────────────────────────────────
-
   private async getMechSVGString(
     data: IMechRecordSheetData,
     paperSize: PaperSize,
@@ -441,8 +434,6 @@ export class RecordSheetService {
     );
     return renderer.getSVGString();
   }
-
-  // ── Print helpers ────────────────────────────────────────────────────────
 
   /**
    * Print a record sheet from the shared SVG at the selected paper size.

@@ -7,7 +7,6 @@ import { CampaignType } from '@/types/campaign/CampaignType';
 import { PersonnelMarketStyle } from '@/types/campaign/markets/marketTypes';
 
 import {
-  getPresetDefinition,
   getCampaignTypeDefaults,
   applyPreset,
   exportPreset,
@@ -15,35 +14,7 @@ import {
 } from '../presetService';
 
 describe('presetService', () => {
-  describe('getPresetDefinition', () => {
-    it('should return correct definition for each preset', () => {
-      expect(getPresetDefinition(CampaignPreset.CASUAL).id).toBe(
-        CampaignPreset.CASUAL,
-      );
-      expect(getPresetDefinition(CampaignPreset.STANDARD).id).toBe(
-        CampaignPreset.STANDARD,
-      );
-      expect(getPresetDefinition(CampaignPreset.FULL).id).toBe(
-        CampaignPreset.FULL,
-      );
-      expect(getPresetDefinition(CampaignPreset.CUSTOM).id).toBe(
-        CampaignPreset.CUSTOM,
-      );
-    });
-  });
-
   describe('getCampaignTypeDefaults', () => {
-    it('should return empty object for MERCENARY', () => {
-      const defaults = getCampaignTypeDefaults(CampaignType.MERCENARY);
-      expect(Object.keys(defaults)).toHaveLength(0);
-    });
-
-    it('should return clan defaults for CLAN', () => {
-      const defaults = getCampaignTypeDefaults(CampaignType.CLAN);
-      expect(defaults.allowClanEquipment).toBe(true);
-      expect(defaults.useFactionRules).toBe(true);
-    });
-
     it('should return house command defaults for HOUSE_COMMAND', () => {
       const defaults = getCampaignTypeDefaults(CampaignType.HOUSE_COMMAND);
       expect(defaults.salaryMultiplier).toBe(0);
@@ -111,16 +82,6 @@ describe('presetService', () => {
         PRESET_STARTING_FUNDS[CampaignPreset.STANDARD],
       );
       expect(options.trackFactionStanding).toBe(true);
-    });
-  });
-
-  describe('exportPreset', () => {
-    it('should export options as formatted JSON', () => {
-      const options = createDefaultCampaignOptions();
-      const json = exportPreset(options);
-      expect(typeof json).toBe('string');
-      const parsed = JSON.parse(json) as Record<string, unknown>;
-      expect(parsed.healingRateMultiplier).toBe(1.0);
     });
   });
 

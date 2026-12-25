@@ -150,8 +150,7 @@ mechanical jump boosters, remain upstream input-fidelity limits.
 
 `vehicleBVDefensive.ts` applies `1 + max(run TMM, jump TMM, 0) / 10` to the
 type-modified defensive pool without rounding. Only the existing final BV
-rounding follows the sum with offense. Submarine depth MP still feeds the
-existing offensive speed rule.
+rounding follows the sum with offense.
 
 Sources: `CombatVehicleBVCalculator.java:56-80`,
 `BVCalculator.java:324-334,650-687`, `Compute.java:3099-3147` and
@@ -635,7 +634,7 @@ use twice cruise; hydrofoil rounds cruise x1.25, dune buggy subtracts one,
 and installed vehicle jump jets contribute one MP each. Modular armor is
 ignored by BV settings. Trains use adjusted cruise for offensive speed;
 original zero-run trailers use one. Jump/2 retains shared Java-style rounding.
-Legacy public TMM/effective-MP helpers and submarine override are preserved.
+Legacy public TMM/effective-MP helpers are preserved.
 Tank.java:387-418,1570-1575,2034-2042; Entity.java:4004-4016;
 CombatVehicleBVCalculator.java:147-163; MPCalculationSetting.java:123-136.
 

@@ -32,13 +32,7 @@ afterEach(() => {
   resetSQLiteService();
   localStorage.clear();
 });
-describe.each([390, 1440])('FixedWingSupport panel at %ipx', (width) => {
-  beforeEach(() =>
-    Object.defineProperty(window, 'innerWidth', {
-      configurable: true,
-      value: width,
-    }),
-  );
+describe('FixedWingSupport panel', () => {
   it('uses native limits and preserves edited BAR and explicit tech ratings through SQLite', () => {
     const store = createAerospaceStore(mapAerospaceDefinitionToState(source));
     render(

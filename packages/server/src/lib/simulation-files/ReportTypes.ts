@@ -31,7 +31,6 @@ export interface ISimulationReport {
     readonly totalDurationMs: number;
     readonly avgGameMs: number;
     readonly avgTurnMs: number;
-    readonly peakMemoryMB?: number;
   };
 
   readonly failedSeeds: readonly number[];

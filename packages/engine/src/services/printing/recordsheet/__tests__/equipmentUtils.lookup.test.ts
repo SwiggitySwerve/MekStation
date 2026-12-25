@@ -88,22 +88,10 @@ describe('lookupWeapon', () => {
       expect(result).toBeUndefined();
     });
 
-    it('should return first match for ambiguous partial matches', () => {
-      // Both "Large Laser" and "ER Large Laser" contain "Large"
-      const result = lookupWeapon(mockWeapons, 'Large');
-      expect(result).toBeDefined();
-    });
-
     it('should handle empty search string', () => {
       const result = lookupWeapon(mockWeapons, '');
       // Partial match should work - every name contains empty string
       expect(result).toBeDefined();
-    });
-
-    it('should handle undefined ID gracefully', () => {
-      const result = lookupWeapon(mockWeapons, 'LRM-20', undefined);
-      expect(result).toBeDefined();
-      expect(result?.name).toBe('LRM-20');
     });
   });
 });

@@ -148,7 +148,7 @@ const routeProofs: readonly RouteProof[] = [
       {
         label: 'network room code input',
         role: 'textbox',
-        name: /Networked 1v1 room code/i,
+        name: /Networked 1v1 Room Code/i,
       },
     ],
     stateAffordances: [

@@ -12,13 +12,10 @@ import {
   type IGameState,
   type IUnitGameState,
 } from '@/types/gameplay';
+import { classifyGameEventVisibility } from '@/utils/gameplay/gameEventVisibility';
 import { canPlayerSeeUnit } from '@/utils/gameplay/visibility';
 
-import {
-  filterEventForPlayer,
-  FogOfWarVisibilityCache,
-  classifyEventVisibility,
-} from '../fogOfWar';
+import { filterEventForPlayer, FogOfWarVisibilityCache } from '../fogOfWar';
 
 const PLAYER_A = 'pid_a';
 const PLAYER_B = 'pid_b';
@@ -189,29 +186,29 @@ function assertDelivered(
 
 describe('fog-of-war event filtering', () => {
   it('classifies representative existing event types', () => {
-    expect(classifyEventVisibility({ type: GameEventType.PhaseChanged })).toBe(
-      'public',
-    );
     expect(
-      classifyEventVisibility({ type: GameEventType.MovementDeclared }),
+      classifyGameEventVisibility({ type: GameEventType.PhaseChanged }),
+    ).toBe('public');
+    expect(
+      classifyGameEventVisibility({ type: GameEventType.MovementDeclared }),
     ).toBe('actor-only');
     expect(
-      classifyEventVisibility({
+      classifyGameEventVisibility({
         type: GameEventType.MovementEnhancementActivated,
       }),
     ).toBe('actor-only');
     // Like the links of the opening, which fog leaves to their owner.
     expect(
-      classifyEventVisibility({ type: GameEventType.C3NetworkChosen }),
+      classifyGameEventVisibility({ type: GameEventType.C3NetworkChosen }),
     ).toBe('actor-only');
     expect(
-      classifyEventVisibility({ type: GameEventType.MovementLocked }),
+      classifyGameEventVisibility({ type: GameEventType.MovementLocked }),
     ).toBe('observer-visible');
     expect(
-      classifyEventVisibility({ type: GameEventType.AttacksRevealed }),
+      classifyGameEventVisibility({ type: GameEventType.AttacksRevealed }),
     ).toBe('public');
     expect(
-      classifyEventVisibility({ type: GameEventType.AttackResolved }),
+      classifyGameEventVisibility({ type: GameEventType.AttackResolved }),
     ).toBe('target-visible');
   });
 

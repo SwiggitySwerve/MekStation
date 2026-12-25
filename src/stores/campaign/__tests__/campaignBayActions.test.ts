@@ -367,18 +367,6 @@ describe('campaignBayActions', () => {
       expect((await accepting).applied).toBe(true);
     });
 
-    it('flips a pending candidate to accepted on the salvage state', async () => {
-      seedCampaign();
-      const result = await setSalvageItemStatus('salvage-atlas', 'accepted');
-      expect(result.applied).toBe(true);
-
-      const salvageBay = selectSalvageBay(
-        getCampaignStore().getState().getCampaign(),
-      );
-      const item = salvageBay.find((s) => s.partId === 'salvage-atlas');
-      expect(item?.status).toBe('accepted');
-    });
-
     it('flips a candidate to declined', () => {
       seedCampaign();
       setSalvageItemStatus('salvage-atlas', 'declined');

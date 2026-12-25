@@ -8,6 +8,7 @@ import type { SoloSettlementReceipt } from '@/types/campaign/SoloSettlement';
 import type { IGameState } from '@/types/gameplay';
 import type { IPostBattleReport } from '@/utils/gameplay/postBattleReport';
 
+import { DataTable, type DataColumn } from '@/components/ui/DataTable';
 import { UnitEndSign } from '@/components/ui/LogKind';
 import { formatCBills } from '@/types/campaign/Money';
 import { BATTLE_RESULT_LABEL } from '@/types/gameplay/BattleResult';
@@ -17,31 +18,11 @@ import {
   pilotOrCrewState,
   type PilotOrCrewState,
 } from '../recordSheetLiveFacts';
-import { cellClass, panelClass } from '../soloUnitDisplay';
+import { panelClass } from '../soloUnitDisplay';
 import { sideLabel, unitStatusLabel } from './soloReviewModel';
-
-export function ReviewTableViewport({
-  label,
-  children,
-}: {
-  label: string;
-  children: ReactElement;
-}): ReactElement {
-  return (
-    <div
-      role="group"
-      aria-label={label}
-      tabIndex={0}
-      className="focus-visible:ring-text-theme-primary mt-3 overflow-x-auto rounded-sm focus-visible:ring-2 focus-visible:outline-none"
-    >
-      {children}
-    </div>
-  );
-}
 
 /** A dash for a value the unit does not have, said in words to screen readers. */
 export function NoValue({ label }: { label: string }): ReactElement {
-  // `relative` keeps the hidden words inside the table's scroll box.
   return (
     <span className="relative">
       <span aria-hidden="true">—</span>
@@ -59,7 +40,7 @@ export function pilotColumn(units: readonly (PilotOrCrewState | undefined)[]): {
   return {
     heading: pilotsOnly ? 'Pilot Wounds' : 'Pilot or Crew',
     cell: (people) => {
-      if (!people) return <NoValue label="No pilot" />;
+      if (!people) return <NoValue label="No Pilot" />;
       if (people.kind === 'crew') return people.text;
       if (pilotsOnly) return people.wounds;
       return people.wounds === 0 ? 'Unhurt' : plural(people.wounds, 'Wound');
@@ -75,13 +56,68 @@ export function UnitReportTable({
   readonly finalState: IGameState;
 }): ReactElement {
   const headingId = useId();
-  const numeric = `${cellClass} text-right`;
   const people = pilotColumn(
     report.units.flatMap(({ unitId }) => {
       const state = finalState.units[unitId];
       return state ? [pilotOrCrewState(state)] : [];
     }),
   );
+  const columns: readonly DataColumn<IPostBattleReport['units'][number]>[] = [
+    {
+      key: 'unit',
+      header: 'Unit',
+      cell: (unit) => unit.designation,
+      rowHeader: true,
+    },
+    { key: 'side', header: 'Side', cell: (unit) => sideLabel(unit.side) },
+    {
+      key: 'dealt',
+      header: 'Damage Dealt',
+      cell: (unit) => unit.damageDealt,
+      numeric: true,
+    },
+    {
+      key: 'taken',
+      header: 'Damage Taken',
+      cell: (unit) => unit.damageReceived,
+      numeric: true,
+    },
+    {
+      key: 'kills',
+      header: 'Kills',
+      cell: (unit) => unit.kills,
+      numeric: true,
+    },
+    {
+      key: 'heat',
+      header: 'Heat Problems',
+      cell: (unit) => unit.heatProblems,
+      numeric: true,
+    },
+    {
+      key: 'physical',
+      header: 'Physical Attacks',
+      cell: (unit) => unit.physicalAttacks,
+      numeric: true,
+    },
+    {
+      key: 'people',
+      header: people.heading,
+      cell: ({ unitId }) => {
+        const state = finalState.units[unitId];
+        return state ? people.cell(pilotOrCrewState(state)) : 'Not Recorded';
+      },
+      numeric: true,
+    },
+    {
+      key: 'status',
+      header: 'Final Status',
+      cell: ({ unitId }) => {
+        const status = unitStatusLabel(finalState.units[unitId]);
+        return <UnitEndSign code={status.toLowerCase()} word={status} />;
+      },
+    },
+  ];
   return (
     <section
       aria-labelledby={headingId}
@@ -89,76 +125,19 @@ export function UnitReportTable({
       data-testid="solo-review-units"
     >
       <h2 id={headingId} className="text-text-theme-primary font-semibold">
-        Unit results
+        Unit Results
       </h2>
-      <ReviewTableViewport label="Unit results table">
-        <table className="w-full text-sm">
-          <thead className="text-text-theme-secondary text-xs">
-            <tr>
-              <th scope="col" className={`${cellClass} text-left`}>
-                Unit
-              </th>
-              <th scope="col" className={`${cellClass} text-left`}>
-                Side
-              </th>
-              <th scope="col" className={numeric}>
-                Damage Dealt
-              </th>
-              <th scope="col" className={numeric}>
-                Damage Taken
-              </th>
-              <th scope="col" className={numeric}>
-                Kills
-              </th>
-              <th scope="col" className={numeric}>
-                Heat Problems
-              </th>
-              <th scope="col" className={numeric}>
-                Physical Attacks
-              </th>
-              <th scope="col" className={numeric}>
-                {people.heading}
-              </th>
-              <th scope="col" className={`${cellClass} text-left`}>
-                Final Status
-              </th>
-            </tr>
-          </thead>
-          <tbody className="text-text-theme-primary">
-            {report.units.map((unit) => {
-              const state = finalState.units[unit.unitId];
-              return (
-                <tr
-                  key={unit.unitId}
-                  className="border-border-theme-subtle border-t"
-                  data-testid={`solo-review-unit-${unit.unitId}`}
-                >
-                  <th scope="row" className={`${cellClass} text-left`}>
-                    {unit.designation}
-                  </th>
-                  <td className={cellClass}>{sideLabel(unit.side)}</td>
-                  <td className={numeric}>{unit.damageDealt}</td>
-                  <td className={numeric}>{unit.damageReceived}</td>
-                  <td className={numeric}>{unit.kills}</td>
-                  <td className={numeric}>{unit.heatProblems}</td>
-                  <td className={numeric}>{unit.physicalAttacks}</td>
-                  <td className={numeric}>
-                    {state
-                      ? people.cell(pilotOrCrewState(state))
-                      : 'Not recorded'}
-                  </td>
-                  <td className={cellClass}>
-                    <UnitEndSign
-                      code={unitStatusLabel(state).toLowerCase()}
-                      word={unitStatusLabel(state)}
-                    />
-                  </td>
-                </tr>
-              );
-            })}
-          </tbody>
-        </table>
-      </ReviewTableViewport>
+      <DataTable
+        className="mt-3"
+        label="Unit Results"
+        blocks
+        columns={columns}
+        rows={report.units}
+        rowKey={(unit) => unit.unitId}
+        rowProps={(unit) => ({
+          'data-testid': `solo-review-unit-${unit.unitId}`,
+        })}
+      />
     </section>
   );
 }
@@ -192,7 +171,7 @@ export function SettlementReceiptPanel({
       data-testid="solo-review-receipt"
     >
       <h2 id={headingId} className="text-text-theme-primary font-semibold">
-        Battle result applied
+        Battle Result Applied
       </h2>
       <dl className="mt-3 grid gap-x-6 gap-y-2 sm:grid-cols-3">
         {entries.map(([label, value]) => (

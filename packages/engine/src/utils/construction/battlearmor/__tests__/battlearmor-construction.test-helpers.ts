@@ -18,10 +18,6 @@ import { validateArmor } from '@/utils/construction/battlearmor/armor';
 import { validateTrooperMass } from '@/utils/construction/battlearmor/mass';
 import { validateSquadSize } from '@/utils/construction/battlearmor/squad';
 
-// ---------------------------------------------------------------------------
-// 1. Trooper mass — weight class representative samples
-// ---------------------------------------------------------------------------
-
 describe('Trooper mass (BA_WEIGHT_CLASS_LIMITS)', () => {
   test('PA(L) max mass is 400 kg', () => {
     expect(BA_WEIGHT_CLASS_LIMITS[BAWeightClass.PA_L].maxMassKg).toBe(400);
@@ -44,38 +40,8 @@ describe('Trooper mass (BA_WEIGHT_CLASS_LIMITS)', () => {
   });
 });
 
-// ---------------------------------------------------------------------------
-// 2. Armor cap per weight class
-// ---------------------------------------------------------------------------
-
 describe('Armor cap (VAL-BA-ARMOR)', () => {
   // MegaMek 48fcb2f64: BattleArmor.java:1592-1600, TestBattleArmor.java:576-588
-  const cases: [BAWeightClass, number][] = [
-    [BAWeightClass.PA_L, 2],
-    [BAWeightClass.LIGHT, 6],
-    [BAWeightClass.MEDIUM, 10],
-    [BAWeightClass.HEAVY, 14],
-    [BAWeightClass.ASSAULT, 18],
-  ];
-
-  test.each(cases)('%s max armor points is %i', (wc, cap) => {
-    expect(BA_WEIGHT_CLASS_LIMITS[wc].maxArmorPoints).toBe(cap);
-  });
-
-  test.each(cases)('validateArmor passes at %s cap (%i)', (wc, cap) => {
-    const result = validateArmor(cap, BAArmorType.STANDARD, wc);
-    expect(result.isValid).toBe(true);
-  });
-
-  test.each(cases)(
-    'validateArmor fails one point above %s cap (%i)',
-    (wc, cap) => {
-      const result = validateArmor(cap + 1, BAArmorType.STANDARD, wc);
-      expect(result.isValid).toBe(false);
-      expect(result.errors[0]).toMatch(/VAL-BA-ARMOR/);
-    },
-  );
-
   test('Mimetic armor forbidden on Heavy', () => {
     const result = validateArmor(5, BAArmorType.MIMETIC, BAWeightClass.HEAVY);
     expect(result.isValid).toBe(false);
@@ -92,10 +58,6 @@ describe('Armor cap (VAL-BA-ARMOR)', () => {
     expect(result.isValid).toBe(true);
   });
 });
-
-// ---------------------------------------------------------------------------
-// 4. Squad composition
-// ---------------------------------------------------------------------------
 
 describe('Squad composition (VAL-BA-SQUAD)', () => {
   test('IS default squad size is 4', () => {

@@ -8,7 +8,6 @@ import path from 'node:path';
 import test from 'node:test';
 import { fileURLToPath } from 'node:url';
 
-import { factsMeta, factsProvenance } from './facts-provenance.mjs';
 import * as provenance from './facts-provenance.mjs';
 import { FACT_FAMILIES } from './facts.mjs';
 import {
@@ -30,20 +29,6 @@ const specifiers = (file) => {
     ...text.matchAll(/^\s*import\s+['"]([^'"]+)['"]/gm),
   ].map((m) => m[1]);
 };
-
-test('fingerprints.mjs and everything it imports use only Node built-ins (no package, so no npm ci needed)', () => {
-  const seen = new Set();
-  const visit = (name) => {
-    if (seen.has(name)) return;
-    seen.add(name);
-    for (const spec of specifiers(path.join(here, name))) {
-      if (spec.startsWith('./')) visit(spec.slice(2));
-      else assert.match(spec, /^node:/, `${name} imports the package ${spec}`);
-    }
-  };
-  visit('fingerprints.mjs');
-  assert.deepEqual([...seen].sort(), ['family-names.mjs', 'fingerprints.mjs']);
-});
 
 /**
  * What a family deriver (facts-<family>.mjs) may import besides the shared core and Node built-ins. Each entry is a file
@@ -141,24 +126,6 @@ test("changing one family's deriver moves only that family's fingerprint", () =>
       assert.equal(after[family], before[family], `core edit left ${family}`);
   } finally {
     fs.rmSync(dir, { recursive: true, force: true });
-  }
-});
-
-test('the fingerprints are the census values: what facts-meta.json and the baseline header carry', () => {
-  // facts-provenance re-exports the owner's functions: one hash path.
-  assert.equal(provenance.coreDeriverSha, coreDeriverSha);
-  assert.equal(provenance.familyDeriverSha, familyDeriverSha);
-  for (const family of FACT_FAMILIES) {
-    const meta = factsMeta({
-      measure: 'load',
-      family,
-      referenceSha256: 'a'.repeat(64),
-    });
-    assert.equal(meta.coreDeriverSha, coreDeriverSha(), family);
-    assert.equal(meta.familyDeriverSha, familyDeriverSha(family), family);
-    const header = factsProvenance({ family, referenceSha256: 'a'.repeat(64) });
-    assert.equal(header.coreDeriverSha, coreDeriverSha(), family);
-    assert.equal(header.familyDeriverSha, familyDeriverSha(family), family);
   }
 });
 

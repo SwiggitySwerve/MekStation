@@ -31,6 +31,8 @@ import {
 
 import type { InfantryState } from './infantryState';
 
+import { modifiedPatch } from './unitStoreIdentityActions';
+
 const ARMOR_KIT_DAMAGE_DIVISORS: Readonly<
   Partial<Record<InfantryArmorKit, number>>
 > = {
@@ -84,7 +86,7 @@ export function buildInfantryMotionTypePatch(
   const tuple = mount ? getInfantryMountMovementTuple(mount) : undefined;
   const nextMotionDecl =
     beastMount ?? blkMotionTypeForEditor(infantryMotive, motionType);
-  const patch: Partial<InfantryState> = {
+  const patch: Partial<InfantryState> = modifiedPatch<Partial<InfantryState>>({
     motionType,
     infantryMotive,
     beastMount,
@@ -100,9 +102,7 @@ export function buildInfantryMotionTypePatch(
     jumpMP: tuple ? tuple[1] : isUmu ? 0 : MOTIVE_MP[infantryMotive].jumpMP,
     umuMP: tuple ? tuple[2] : isUmu ? 1 : 0,
     ...(state.manualMPOverride ? { manualMPOverride: undefined } : {}),
-    isModified: true,
-    lastModifiedAt: Date.now(),
-  };
+  });
   return state.beastMount !== beastMount
     ? {
         ...patch,
@@ -126,28 +126,28 @@ export function buildInfantryBeastMountPatch(
       );
     }
     const [groundMP, jumpMP, umuMP] = getInfantryMountMovementTuple(mount);
-    const patch: Partial<InfantryState> = {
-      motionType: SquadMotionType.BEAST,
-      infantryMotive: InfantryMotive.FOOT,
-      beastMount: trimmed,
-      ...(state.motiveDeclaration !== undefined ||
-      hasExplicitInfantryCatalogFacts(state)
-        ? { motiveDeclaration: undefined }
-        : {}),
-      ...updatedSpecializationMaskForMotion(state, trimmed),
-      groundMP,
-      jumpMP,
-      umuMP,
-      ...(state.manualMPOverride ? { manualMPOverride: undefined } : {}),
-      isModified: true,
-      lastModifiedAt: Date.now(),
-    };
+    const patch: Partial<InfantryState> = modifiedPatch<Partial<InfantryState>>(
+      {
+        motionType: SquadMotionType.BEAST,
+        infantryMotive: InfantryMotive.FOOT,
+        beastMount: trimmed,
+        ...(state.motiveDeclaration !== undefined ||
+        hasExplicitInfantryCatalogFacts(state)
+          ? { motiveDeclaration: undefined }
+          : {}),
+        ...updatedSpecializationMaskForMotion(state, trimmed),
+        groundMP,
+        jumpMP,
+        umuMP,
+        ...(state.manualMPOverride ? { manualMPOverride: undefined } : {}),
+      },
+    );
     return {
       ...patch,
       damageDivisor: deriveBeastAwareDivisor({ ...state, ...patch }),
     };
   }
-  const patch: Partial<InfantryState> = {
+  const patch: Partial<InfantryState> = modifiedPatch<Partial<InfantryState>>({
     motionType: SquadMotionType.FOOT,
     infantryMotive: InfantryMotive.FOOT,
     beastMount: undefined,
@@ -160,9 +160,7 @@ export function buildInfantryBeastMountPatch(
     jumpMP: MOTIVE_MP[InfantryMotive.FOOT].jumpMP,
     umuMP: 0,
     ...(state.manualMPOverride ? { manualMPOverride: undefined } : {}),
-    isModified: true,
-    lastModifiedAt: Date.now(),
-  };
+  });
   return state.beastMount !== undefined
     ? {
         ...patch,
@@ -177,7 +175,7 @@ export function buildInfantryMotivePatch(
 ): Partial<InfantryState> {
   const nextMotionType = squadMotionTypeForMotive(motive);
   const nextMotionDecl = blkMotionTypeForEditor(motive, nextMotionType);
-  const patch: Partial<InfantryState> = {
+  const patch: Partial<InfantryState> = modifiedPatch<Partial<InfantryState>>({
     infantryMotive: motive,
     motionType: nextMotionType,
     beastMount: undefined,
@@ -193,9 +191,7 @@ export function buildInfantryMotivePatch(
     jumpMP: MOTIVE_MP[motive].jumpMP,
     umuMP: 0,
     ...(state.manualMPOverride ? { manualMPOverride: undefined } : {}),
-    isModified: true,
-    lastModifiedAt: Date.now(),
-  };
+  });
   return state.beastMount !== undefined
     ? {
         ...patch,
@@ -214,7 +210,9 @@ export function buildInfantryArmorKitPatch(
     state.mountedInstallations,
     nextKitName,
   );
-  const basePatch: Partial<InfantryState> = {
+  const basePatch: Partial<InfantryState> = modifiedPatch<
+    Partial<InfantryState>
+  >({
     armorKit,
     ...(hasExplicit
       ? {
@@ -228,9 +226,7 @@ export function buildInfantryArmorKitPatch(
         }
       : {}),
     damageDivisor: getArmorKitDivisor(armorKit),
-    isModified: true,
-    lastModifiedAt: Date.now(),
-  };
+  });
   if (hasExplicit) {
     const nextFacts = resolveEffectiveInfantryFacts(
       { ...state, ...basePatch },
@@ -269,7 +265,7 @@ export function buildInfantrySpecializationPatch(
           );
         })()
       : undefined;
-  return {
+  return modifiedPatch<Partial<InfantryState>>({
     specialization,
     ...(nextMask !== undefined ? { specializationMask: nextMask } : {}),
     ...(specialization === InfantrySpecialization.ANTI_MECH
@@ -285,16 +281,14 @@ export function buildInfantrySpecializationPatch(
             : {}),
         }
       : {}),
-    isModified: true,
-    lastModifiedAt: Date.now(),
-  };
+  });
 }
 
 export function buildInfantryAntiMechPatch(
   state: InfantryState,
   hasAntiMechTraining: boolean,
 ): Partial<InfantryState> {
-  return {
+  return modifiedPatch<Partial<InfantryState>>({
     hasAntiMechTraining,
     ...(state.mountedInstallations !== undefined
       ? {
@@ -304,9 +298,7 @@ export function buildInfantryAntiMechPatch(
           ),
         }
       : {}),
-    isModified: true,
-    lastModifiedAt: Date.now(),
-  };
+  });
 }
 
 export function buildInfantryAugmentedPatch(
@@ -314,7 +306,9 @@ export function buildInfantryAugmentedPatch(
   isAugmented: boolean,
   augmentationType?: string,
 ): Partial<InfantryState> {
-  const basePatch: Partial<InfantryState> = {
+  const basePatch: Partial<InfantryState> = modifiedPatch<
+    Partial<InfantryState>
+  >({
     isAugmented,
     augmentationType: isAugmented ? augmentationType : undefined,
     ...(!isAugmented
@@ -323,9 +317,7 @@ export function buildInfantryAugmentedPatch(
           prostheticEnhancementCounts: undefined,
         }
       : {}),
-    isModified: true,
-    lastModifiedAt: Date.now(),
-  };
+  });
   if (hasExplicitInfantryCatalogFacts(state)) {
     const nextFacts = resolveEffectiveInfantryFacts(
       { ...state, ...basePatch },
@@ -344,11 +336,11 @@ export function buildInfantryDamageDivisorPatch(
   damageDivisor: number,
 ): Partial<InfantryState> {
   const clamped = Math.max(1, damageDivisor);
-  const basePatch: Partial<InfantryState> = {
+  const basePatch: Partial<InfantryState> = modifiedPatch<
+    Partial<InfantryState>
+  >({
     damageDivisor: clamped,
-    isModified: true,
-    lastModifiedAt: Date.now(),
-  };
+  });
   if (!hasExplicitInfantryCatalogFacts(state)) return basePatch;
   const effective = resolveEffectiveInfantryFacts(
     { ...state, ...basePatch },

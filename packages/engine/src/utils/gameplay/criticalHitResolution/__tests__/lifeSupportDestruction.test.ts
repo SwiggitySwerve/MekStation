@@ -14,7 +14,6 @@ import { CriticalEffectType } from '@/types/gameplay';
 
 import type { IComponentDamageState } from '../types';
 
-import { LIFE_SUPPORT_DESTRUCTION_THRESHOLD } from '../constants';
 import { applyLifeSupportHit } from '../sensorEffects';
 
 function emptyDamage(): IComponentDamageState {
@@ -32,10 +31,6 @@ function emptyDamage(): IComponentDamageState {
 }
 
 describe('applyLifeSupportHit — 2-hit destruction (task 10.5)', () => {
-  it('exports destruction threshold = 2', () => {
-    expect(LIFE_SUPPORT_DESTRUCTION_THRESHOLD).toBe(2);
-  });
-
   it('first hit increments counter but does NOT flag disabled', () => {
     const damage = emptyDamage();
     const { effect, updatedDamage } = applyLifeSupportHit(

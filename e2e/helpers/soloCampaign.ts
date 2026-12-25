@@ -464,15 +464,15 @@ export async function playManually(
 export async function reviewReplay(page: Page, battle: IBattle): Promise<void> {
   const cursor = page.getByTestId('solo-review-event-cursor');
   await expect(
-    page.getByRole('heading', { name: 'Battle complete' }),
+    page.getByRole('heading', { name: 'Battle Complete' }),
   ).toBeVisible();
   const length = battle.session.events.length;
   await expect(cursor).toContainText('Event 1 of ' + length);
-  await button(page, 'Next event').click();
+  await button(page, 'Next Event').click();
   await expect(cursor).toContainText('Event 2 of ' + length);
-  await button(page, 'Last event').click();
+  await button(page, 'Last Event').click();
   await expect(cursor).toContainText('Event ' + length + ' of ' + length);
-  await expect(button(page, 'Last event')).toBeDisabled();
+  await expect(button(page, 'Last Event')).toBeDisabled();
   await expect(page.getByTestId('solo-review-rules')).toContainText(
     battle.session.config.houseRules.values.hullDownCover === 'stack'
       ? 'Stack'
@@ -495,20 +495,15 @@ export async function checkNarrowReview(page: Page): Promise<void> {
     await expect
       .poll(() => page.evaluate(() => document.documentElement.scrollWidth))
       .toBe(390);
-    for (const name of ['Unit results table', 'Recorded unit state table']) {
-      const region = page.getByRole('group', { name, exact: true });
-      await expect(region).toHaveAttribute('tabindex', '0');
-      await region.focus();
-      await expect(region).toBeFocused();
+    // Every figure is in sight: nothing has to scroll sideways.
+    for (const name of ['Unit Results', 'Recorded Unit State']) {
+      const table = page.getByRole('table', { name, exact: true });
+      await expect(table).toBeVisible();
       expect(
-        await region.evaluate(
-          (element) => element.scrollWidth > element.clientWidth,
+        await table.evaluate(
+          ({ parentElement: box }) => box!.scrollWidth - box!.clientWidth,
         ),
-      ).toBe(true);
-      await page.keyboard.press('ArrowRight');
-      await expect
-        .poll(() => region.evaluate((element) => element.scrollLeft))
-        .toBeGreaterThan(0);
+      ).toBe(0);
     }
   } finally {
     await page.setViewportSize(size);

@@ -13,10 +13,7 @@ import type { EventHistoryCorrectionLeaseErrorCode } from '../EventHistoryCorrec
 
 import { activateCandidateBranch } from '../EventHistoryActivation';
 import { SQLiteEventHistoryArtifactManifestStore } from '../EventHistoryArtifactManifest';
-import {
-  createCorrectionCandidateBranch,
-  readCandidateLeaseRef,
-} from '../EventHistoryCandidateBuild';
+import { createCorrectionCandidateBranch } from '../EventHistoryCandidateBuild';
 import { EventHistoryCorrectionLeaseError } from '../EventHistoryCorrectionLeaseContract';
 import { SQLiteEventHistoryBranchStore } from '../SQLiteEventHistoryBranchStore';
 import { SQLiteEventHistoryCorrectionLeaseStore } from '../SQLiteEventHistoryCorrectionLeaseStore';
@@ -257,30 +254,6 @@ describe('createCorrectionCandidateBranch', () => {
     },
   );
 
-  it('keeps production genesis-only - the default branch store still refuses to create', async () => {
-    await seedStream();
-    // The capability is not weakened by an authorized path existing. A
-    // caller that does not come through it holds the refusing seam.
-    expect(
-      codeOf(() =>
-        branches().createBranch({
-          ...STREAM,
-          branchId: 'candidate-1',
-          parentBranchId: 'root',
-          ancestorDepth: 1,
-          baseRevision: head.revision,
-          baseEventId: 'command-1-event-4',
-          baseDigest: head.digest,
-          status: 'building',
-          createdBy: 'host-1',
-          reason: 'hand-rolled',
-          createdAt: CREATED_AT,
-        }),
-      ),
-    ).toBe('branch-creation-disabled');
-    expect(branches().listBranches(STREAM)).toHaveLength(1);
-  });
-
   it('refuses to build without a live lease', async () => {
     await seedStream();
     expect(
@@ -381,15 +354,9 @@ describe('createCorrectionCandidateBranch', () => {
     // The reason is not prose. An abandoned candidate has to answer which
     // lease stranded it, and a sentence somebody wrote would not survive
     // that question.
-    expect(readCandidateLeaseRef(candidate)).toEqual({
-      leaseId: held.leaseId,
-      fencingEpoch: held.fencingEpoch,
-    });
-    expect(candidate.reason).toContain('authorized rewind to turn 3');
-    // A branch nobody built by correction names no lease.
-    expect(
-      readCandidateLeaseRef(branches().requireBranch(STREAM, 'root')),
-    ).toBe(null);
+    expect(candidate.reason).toBe(
+      `correction-rebuild:${held.leaseId}:${held.fencingEpoch}:authorized rewind to turn 3`,
+    );
   });
 
   it('leaves an abandoned candidate building and never effective when the lease expires', async () => {
@@ -412,6 +379,6 @@ describe('createCorrectionCandidateBranch', () => {
     });
     expect(branches().readSupersessions(STREAM)).toEqual([]);
     expect(leases().readLiveLease(STREAM)).toBeNull();
-    expect(readCandidateLeaseRef(candidate)?.leaseId).toBe(held.leaseId);
+    expect(candidate.reason).toContain(`:${held.leaseId}:`);
   });
 });

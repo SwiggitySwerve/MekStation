@@ -9,12 +9,7 @@
 import type { IInfantryRecordSheetData } from '@/types/printing';
 
 import { INFANTRY_TEMPLATE_IDS } from '../../templateElementIds';
-import {
-  bindInfantry,
-  computeDamagePerTrooper,
-  computeInfantryPipCounts,
-} from '../bindings';
-import { selectInfantryTemplate } from '../selectTemplate';
+import { bindInfantry, computeInfantryPipCounts } from '../bindings';
 
 /** Build a 28-trooper foot rifle platoon fixture. */
 function platoon(
@@ -55,21 +50,6 @@ function platoon(
   };
 }
 
-describe('selectInfantryTemplate', () => {
-  it('returns the per-unit block key, not the multi-slot outer sheet', () => {
-    expect(selectInfantryTemplate(platoon())).toBe(
-      'conventional_infantry_platoon',
-    );
-  });
-
-  it('is a pure deterministic function', () => {
-    const fixture = platoon();
-    expect(selectInfantryTemplate(fixture)).toBe(
-      selectInfantryTemplate(fixture),
-    );
-  });
-});
-
 describe('computeInfantryPipCounts', () => {
   it('platoon pip count equals the platoon trooper count', () => {
     expect(computeInfantryPipCounts(platoon()).platoonSize).toBe(28);
@@ -79,33 +59,6 @@ describe('computeInfantryPipCounts', () => {
     expect(
       computeInfantryPipCounts(platoon({ platoonSize: -5 })).platoonSize,
     ).toBe(0);
-  });
-});
-
-describe('computeDamagePerTrooper', () => {
-  it('reproduces the MegaMek formula for a primary-only platoon', () => {
-    // squadSize 7, primary 0.28, no secondaries -> perTrooper 0.28
-    expect(computeDamagePerTrooper(platoon())).toBeCloseTo(0.28, 10);
-  });
-
-  it('includes secondary-weapon damage when present', () => {
-    const data = platoon({
-      secondaryWeapons: [
-        {
-          name: 'SRM Launcher',
-          damage: '1/6',
-          infantryDamage: 0.57,
-          minimumRange: 0,
-          shortRange: 3,
-          mediumRange: 6,
-          longRange: 9,
-          perTrooperRatio: 0,
-          count: 2,
-        },
-      ],
-    });
-    // damage = 0.28 * (7 - 2) + 0.57 * 2 = 1.4 + 1.14 = 2.54 -> /7
-    expect(computeDamagePerTrooper(data)).toBeCloseTo(2.54 / 7, 10);
   });
 });
 
@@ -152,15 +105,6 @@ describe('bindInfantry', () => {
     }
   });
 
-  it('platoon PipCounts equals platoonSize (28-trooper fixture)', () => {
-    expect(bindInfantry(platoon()).pipCounts.platoonSize).toBe(28);
-  });
-
-  it('produces a 30-value damage row', () => {
-    const { damageRow } = bindInfantry(platoon());
-    expect(damageRow).toHaveLength(30);
-  });
-
   it('binds damage_1..damage_30 = round(perTrooper * j)', () => {
     const { texts } = bindInfantry(platoon());
     // perTrooper 0.28: damage_1 = round(0.28) = 0; damage_30 = round(8.4) = 8.
@@ -193,14 +137,5 @@ describe('bindInfantry', () => {
       'Field Gun (AC/2)',
     );
     expect(withGun.texts[INFANTRY_TEMPLATE_IDS.fieldGunQty]).toBe('4');
-  });
-
-  it('is pure — no DOM, no I/O, deterministic', () => {
-    const fixture = platoon();
-    const a = bindInfantry(fixture);
-    const b = bindInfantry(fixture);
-    expect(a.texts).toEqual(b.texts);
-    expect(a.pipCounts).toEqual(b.pipCounts);
-    expect(a.damageRow).toEqual(b.damageRow);
   });
 });

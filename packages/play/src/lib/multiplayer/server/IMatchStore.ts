@@ -38,6 +38,7 @@ import type { IAssignedCatalogUnit } from '@/types/campaign/AssignedDesign';
 import type { ICampaignAuthoritativeState } from '@/types/campaign/CampaignSync';
 import type { GmArbitrationMode } from '@/types/campaign/CoopCampaign';
 import type { ICombatOutcome } from '@/types/combat/CombatOutcome';
+import type { IImportedBoard, TerrainPreset } from '@/types/encounter';
 import type { IEnvironmentalConditions } from '@/types/gameplay/EnvironmentalConditions';
 import type { FogDetail } from '@/types/gameplay/FogView';
 import type { GameSide } from '@/types/gameplay/GameSessionCoreTypes';
@@ -82,6 +83,13 @@ export interface ISideAssignment {
  */
 export interface IMatchConfig {
   readonly mapRadius: number;
+  /**
+   * The ground the host chose. Absent: open ground. The battle's own opening
+   * event records the hexes, and only that is read once it is stored.
+   */
+  readonly terrain?: TerrainPreset;
+  /** A loaded board; it replaces `terrain`. */
+  readonly board?: IImportedBoard;
   readonly turnLimit: number;
   /** The Cripple victory condition, in percent of a force. Absent: none. */
   readonly crippleThreshold?: number;
@@ -723,7 +731,7 @@ export interface IMatchStore
    * OPTIONAL as a structural flag, exactly as `appendCommandBatch` is.
    * A store without a journal simply does not offer it. Implementations
    * may throw when the stored opening identity conflicts with the seed;
-   * mirror refusals remain recorded on the standard shadow tripwire.
+   * other mirror refusals are only counted.
    */
   seedJournalFromInitialEvents?(
     matchId: string,

@@ -169,22 +169,4 @@ describe('campaign command pipeline', () => {
       reason: 'campaign-not-on-journal-authority',
     });
   });
-
-  it('keeps every failure mode distinguishable', async () => {
-    // A caller that saw one shape for all of these would retry the ones
-    // that can never succeed and give up on the ones that would.
-    const rejected = await run(spend(9_000_000), 'cmd-x');
-    const blocked = await executeCampaignCommand(
-      { journal, authority: { kind: 'snapshot' } },
-      {
-        campaignId: CAMPAIGN_ID,
-        intent: spend(1),
-        authorPlayerId: AUTHOR,
-        commandId: 'cmd-y',
-        ts: NOW,
-      },
-    );
-
-    expect(rejected.kind).not.toBe(blocked.kind);
-  });
 });

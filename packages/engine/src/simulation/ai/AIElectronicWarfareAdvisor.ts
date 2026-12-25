@@ -68,19 +68,6 @@ export interface IElectronicWarfareContext {
 }
 
 /**
- * The hostile-bubble penalty awarded per uncountered hostile ECM bubble the
- * destination sits inside. A hex inside two enemy bubbles is twice as bad as
- * one. The caller scales this raw count by `ecmAvoidanceWeight`.
- */
-const HOSTILE_BUBBLE_UNIT_PENALTY = 1;
-
-/**
- * The coverage bonus per friendly lancemate an ECM carrier's bubble would
- * cover from the destination. The caller scales this raw count by `ecmCoverageWeight`.
- */
-const COVERAGE_UNIT_BONUS = 1;
-
-/**
  * The moving unit's own working suite set to ECM, or null. The suites come
  * from `electronicWarfareFromUnits`, which names each one
  * `unitId:equipment:index`.
@@ -105,11 +92,12 @@ function carriedECMSuite(
  *   - `hostileBubblePenalty` counts how many hostile ECM bubbles cover the
  *     destination. `getEnemyECMSources` returns exactly the operational
  *     enemy `ecm`-mode suites whose `ECM_RADIUS` bubble contains the hex, so each
- *     returned source adds `HOSTILE_BUBBLE_UNIT_PENALTY`.
+ *     returned source adds 1; the caller scales it by `ecmAvoidanceWeight`.
  *   - `coverageBonus` is non-zero only when the moving unit carries an ECM
  *     suite: it counts lancemates whose position would fall inside the
  *     carrier's bubble centered on the destination. An active probe earns
- *     nothing, as it cancels no ECM.
+ *     nothing, as it cancels no ECM. The caller scales this count by
+ *     `ecmCoverageWeight`.
  *
  * The carrier's *own* ECM suite is repositioned to the destination for the
  * coverage computation by cloning it with the new position — the advisor
@@ -130,8 +118,7 @@ export function adviseDestination(
     movingUnitTeamId,
     ewState,
   );
-  const hostileBubblePenalty =
-    hostileSources.length * HOSTILE_BUBBLE_UNIT_PENALTY;
+  const hostileBubblePenalty = hostileSources.length;
 
   // Coverage — only an ECM carrier earns coverage. A non-carrier ends here
   // with the avoidance penalty only.
@@ -153,7 +140,7 @@ export function adviseDestination(
       ecmSuites: [repositioned],
       activeProbes: [],
     });
-    if (covering.length > 0) coverageBonus += COVERAGE_UNIT_BONUS;
+    if (covering.length > 0) coverageBonus += 1;
   }
 
   return { hostileBubblePenalty, coverageBonus };

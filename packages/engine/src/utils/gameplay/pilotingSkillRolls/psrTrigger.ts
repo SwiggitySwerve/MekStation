@@ -13,6 +13,7 @@ const TERRAIN_PSR_TRIGGERS = new Set<PSRTrigger>([
   PSRTrigger.SwampBogDown,
   PSRTrigger.BuildingCollapse,
   PSRTrigger.BackwardLevelChange,
+  PSRTrigger.EnteringBuilding,
 ]);
 
 export function getPSRTrigger(psr: IPendingPSR): PSRTrigger {

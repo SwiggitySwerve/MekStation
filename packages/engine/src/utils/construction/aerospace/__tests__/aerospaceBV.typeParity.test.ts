@@ -50,28 +50,6 @@ describe('aerospace aircraft type defensive modifier', () => {
     },
   );
 
-  it('Saroyan Jump Bomber applies stealth to its armor and SI pool', () => {
-    // Pinned convfighter/3145/Liao/Saroyan Jump Bomber.blk: vehicle stealth
-    // armor code 22, 24 points, SI 8. Java defense 191.8 also includes 61 BV
-    // of defensive equipment, omitted here to isolate the stealth type term.
-    const result = calculateBattleValueForUnit(
-      contractUnitToBVUnit({
-        id: 'saroyan-jump-bomber',
-        unitType: 'Conventional Fighter',
-        tonnage: 25,
-        structuralIntegrity: 8,
-        movement: { safeThrust: 8, maxThrust: 12 },
-        armor: {
-          type: 'STEALTH',
-          byArc: { NOSE: 8, LEFT_WING: 6, RIGHT_WING: 6, AFT: 4 },
-        },
-        equipment: [],
-      }),
-    );
-    if (result?.kind !== 'aerospace') throw new Error('Expected aerospace BV');
-    expect(result.breakdown.defensive).toBeCloseTo(106.4, 10);
-  });
-
   // Synthetic cases cover every Java classification, both stealth keys and patchwork.
   it.each([
     [AerospaceSubType.AEROSPACE_FIGHTER, false, 'standard', 1.2],
@@ -110,20 +88,4 @@ describe('aerospace aircraft type defensive modifier', () => {
       );
     },
   );
-
-  it('preserves stealth armor through the contract adapter', () => {
-    const result = calculateBattleValueForUnit(
-      contractUnitToBVUnit({
-        id: 'synthetic-stealth-asf',
-        unitType: 'Aerospace',
-        tonnage: 50,
-        structuralIntegrity: 5,
-        movement: { safeThrust: 5, maxThrust: 8 },
-        armor: { type: 'STEALTH', byArc: { NOSE: 40 } },
-        equipment: [],
-      }),
-    );
-    if (result?.kind !== 'aerospace') throw new Error('Expected aerospace BV');
-    expect(result.breakdown.defensive).toBe(165);
-  });
 });

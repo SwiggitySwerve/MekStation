@@ -24,12 +24,6 @@ describe('getPhaseActions', () => {
     expect(ids(phase)).toEqual(expected);
   });
 
-  it('answers for every GamePhase', () => {
-    for (const phase of Object.values(GamePhase)) {
-      expect(Array.isArray(getPhaseActions(phase, false))).toBe(true);
-    }
-  });
-
   it('disables Undo when there is nothing to undo', () => {
     const undo = getPhaseActions(GamePhase.Movement, false).find(
       (action) => action.id === 'undo',

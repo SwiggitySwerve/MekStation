@@ -51,8 +51,8 @@ export interface ICoopBattlePlan {
 /**
  * The record's body with `outcome` applied by the planner every battle uses.
  * Salvage and repairs follow with the next campaign day, as they do when the
- * host's browser applies the battle. Throws when the battle cannot be put on
- * the record as a whole.
+ * host's browser applies the battle. A unit sold since the launch is not
+ * brought back. Throws when the battle cannot be put on the record as a whole.
  */
 export function planCoopBattle(
   record: SerializedCampaign,
@@ -73,8 +73,6 @@ export function planCoopBattle(
     nowIso,
     writesVault: true,
   });
-  if (plan.effects.quarantineRecords.length > 0)
-    throw new Error('A unit of the battle is not on the campaign roster');
   const roster = before.map((pilot) => ({
     ...pilot,
     ...plan.pilotPatches.get(pilot.pilotId),

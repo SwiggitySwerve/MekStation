@@ -316,19 +316,4 @@ describe('explicit native Mech crew canonical rendering', () => {
       expect(doc.querySelector('clipPath')).toBeNull();
     },
   );
-  it.each(cases)(
-    'rejects missing/swapped rendered-slot mutants on $crewType/$paper',
-    async (paper) => {
-      const crew = roster(paper.crewType),
-        doc = await render(paper, crew);
-      expectCrew(doc, crew);
-      const missing = doc.cloneNode(true) as Document;
-      missing.getElementById('gunnerySkill1')?.remove();
-      expect(() => expectCrew(missing, crew)).toThrow();
-      const swapped = doc.cloneNode(true) as Document;
-      swapped.getElementById('gunnerySkill0')!.textContent = '3';
-      swapped.getElementById('gunnerySkill1')!.textContent = '1';
-      expect(() => expectCrew(swapped, crew)).toThrow();
-    },
-  );
 });

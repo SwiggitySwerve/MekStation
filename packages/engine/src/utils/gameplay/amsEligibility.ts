@@ -33,8 +33,6 @@ import {
   canonicalWeaponMountLocation,
   getLiveWeaponLegality,
   type ILiveWeaponCandidate,
-  type ILiveWeaponLegalityOptions,
-  type LiveWeaponLegalityResult,
   type LiveWeaponLegalityUnitState,
 } from './attackLegality';
 import { isAMS } from './specialWeaponMechanics/defensiveSystems';
@@ -126,21 +124,6 @@ export function checkReactiveAMSDefenderEligibility(
   }
 
   return { eligible: true };
-}
-
-/**
- * Live mount legality for reactive AMS, delegating directly to the single
- * shared owner `getLiveWeaponLegality` (`attackLegality.ts`), which enforces
- * static destroyed state, exact/counted legacy destroyed lists, critical-slot
- * manifest `destroyed`/`missing` status, canonicalized destroyed locations,
- * and jammed mounts.
- */
-export function checkReactiveAMSMountLegality(
-  mount: ILiveWeaponCandidate,
-  defender?: LiveWeaponLegalityUnitState,
-  options?: ILiveWeaponLegalityOptions,
-): LiveWeaponLegalityResult {
-  return getLiveWeaponLegality(mount, defender, options);
 }
 
 function collectDestroyedAmmoBinIds(
@@ -306,9 +289,7 @@ export function getEligibleReactiveAMSMounts<
     if (!isAMSMount(weaponId, weaponName)) {
       return false;
     }
-    if (
-      !checkReactiveAMSMountLegality(mount, targetState, legalityOptions).legal
-    ) {
+    if (!getLiveWeaponLegality(mount, targetState, legalityOptions).legal) {
       return false;
     }
     const priorUsesThisTurn = countPriorAMSUsesThisTurn({

@@ -49,7 +49,6 @@ import {
   resolveLiveWeaponLegalityRoster,
   type ILegacyWeaponLegalityMatchSets,
   type IWeaponIdentityCandidate,
-  type LegacyNameOnlyMatchPolicy,
 } from './criticalWeaponIdentity';
 import { demolitionBlockedReason } from './demolitionState';
 import { tagTargetBlockedReason } from './designatorMarkers';
@@ -114,10 +113,6 @@ export interface ILiveWeaponLegalityOptions {
    * `unit.criticalSlotManifest`.
    */
   readonly roster?: readonly ILiveWeaponCandidate[];
-  /**
-   * Explicit policy for legacy name-only entries (`'counted-budget'` default).
-   */
-  readonly legacyNameOnlyPolicy?: LegacyNameOnlyMatchPolicy;
 }
 
 export interface ILiveWeaponCandidate extends IWeaponIdentityCandidate {
@@ -291,8 +286,6 @@ function weaponFailure(
 function legacyMatchSetsForUnit(
   unit: LiveWeaponLegalityUnitState,
   roster: readonly ILiveWeaponCandidate[],
-  rosterKnownComplete: boolean,
-  policy: LegacyNameOnlyMatchPolicy,
 ): ILegacyWeaponLegalityMatchSets {
   return buildLegacyWeaponLegalityMatchSets({
     weaponsDestroyed: unit.componentDamage?.weaponsDestroyed,
@@ -301,8 +294,6 @@ function legacyMatchSetsForUnit(
     destroyedLocations: unit.destroyedLocations,
     weaponLocationById: unit.weaponLocationById,
     roster,
-    rosterKnownComplete,
-    policy,
     canonicalizeLocation: canonicalWeaponMountLocation,
   });
 }
@@ -448,10 +439,6 @@ export function getLiveWeaponLegality(
   unit?: LiveWeaponLegalityUnitState,
   options?: ILiveWeaponLegalityOptions,
 ): LiveWeaponLegalityResult {
-  if (weapon.destroyed === true) {
-    const id = weapon.weaponId ?? weapon.id ?? '';
-    return weaponFailure('static_destroyed', id, `Weapon '${id}' is destroyed`);
-  }
   if (!unit)
     return evaluateWeaponInRoster(
       weapon,
@@ -460,8 +447,7 @@ export function getLiveWeaponLegality(
       options?.roster ?? [],
     );
 
-  const policy = options?.legacyNameOnlyPolicy ?? 'counted-budget';
-  const { roster, rosterKnownComplete } = buildEffectiveRosterForWeapon(
+  const roster = buildEffectiveRosterForWeapon(
     weapon,
     unit.criticalSlotManifest,
     options?.roster,
@@ -469,7 +455,7 @@ export function getLiveWeaponLegality(
   return evaluateWeaponInRoster(
     weapon,
     unit,
-    legacyMatchSetsForUnit(unit, roster, rosterKnownComplete, policy),
+    legacyMatchSetsForUnit(unit, roster),
     options?.roster ?? [],
   );
 }
@@ -484,8 +470,6 @@ function batchLegacyMatchSets(
     unit,
     resolveLiveWeaponLegalityRoster(roster, unit.criticalSlotManifest) ??
       candidates,
-    true,
-    options?.legacyNameOnlyPolicy ?? 'counted-budget',
   );
 }
 
@@ -716,12 +700,7 @@ export function evaluateInitialAttackLiveLegality(input: {
       input.unitWeapons,
       input.attackerUnit.criticalSlotManifest,
     ) ?? candidates;
-  const legacyContext = legacyMatchSetsForUnit(
-    input.attackerUnit,
-    roster,
-    true,
-    'counted-budget',
-  );
+  const legacyContext = legacyMatchSetsForUnit(input.attackerUnit, roster);
   let firstBlocked: IAttackLiveLegalityFailure | undefined;
   for (const candidate of candidates) {
     const legality = evaluateWeaponInRoster(

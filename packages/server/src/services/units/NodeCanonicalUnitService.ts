@@ -36,7 +36,6 @@ import {
   type UnitLookupOptions,
 } from '@/types/unit/UnitIndex';
 import { itemAt } from '@/utils/indexed';
-import { logger } from '@/utils/logger';
 import { RecentCache } from '@/utils/recentCache';
 import { unitTechLabel } from '@/utils/unit/unitTechLabel';
 
@@ -60,16 +59,11 @@ if (typeof window !== 'undefined' && !isJestRuntime) {
 // Raw index shapes (matches the on-disk index.json format)
 // =============================================================================
 
-type RawIndexUnit = RawUnitIndexEntry;
-
 /**
  * Top-level shape of `public/data/units/battlemechs/index.json`.
  */
 interface RawIndexFile {
-  version: string;
-  generatedAt: string;
-  totalUnits: number;
-  units: RawIndexUnit[];
+  units: RawUnitIndexEntry[];
 }
 
 export interface NodeCanonicalUnitServiceOptions {
@@ -130,9 +124,6 @@ export class NodeCanonicalUnitService implements ICanonicalUnitService {
 
   /** Families whose index file is absent (ENOENT), with the absence's expiry. */
   private readonly missingFamilies = new Map<UnitFamily, number>();
-
-  /** Cached version stamp from the index file (populated when index loads). */
-  private indexVersionCache: string | null = null;
 
   /** The full units last used, so repeated getById calls do not read the disk. */
   private readonly unitCache = new RecentCache<IFullUnit>(UNIT_CACHE_LIMIT);
@@ -202,8 +193,6 @@ export class NodeCanonicalUnitService implements ICanonicalUnitService {
       if (!byId.has(entry.id)) byId.set(entry.id, entry);
     }
     this.entryIndex.set(family, byId);
-    if (family === 'battlemechs')
-      this.indexVersionCache = rawFile.version ?? 'unknown';
     return entries;
   }
 
@@ -333,25 +322,6 @@ export class NodeCanonicalUnitService implements ICanonicalUnitService {
   };
 
   /**
-   * Return the version stamp from the catalog index file.
-   * Used as a cache key by `bvCatalogPrewarmer` so the BV cache invalidates
-   * automatically when the catalog regenerates with a new version.
-   */
-  getCatalogVersion = (): string => {
-    if (this.indexVersionCache === null) {
-      try {
-        this.loadRawIndex('battlemechs');
-      } catch (error) {
-        logger.warn(
-          'Canonical mech index is unreadable; version unknown',
-          error,
-        );
-      }
-    }
-    return this.indexVersionCache ?? 'unknown';
-  };
-
-  /**
    * Load a single unit by id.
    * Resolves the file path from the raw index entry, reads + parses the JSON,
    * and caches the result in `unitCache` for subsequent calls.
@@ -460,7 +430,6 @@ export class NodeCanonicalUnitService implements ICanonicalUnitService {
     this.indexCache.clear();
     this.entryIndex.clear();
     this.missingFamilies.clear();
-    this.indexVersionCache = null;
     this.bvEnricher.clear();
     this.unitCache.clear();
   };

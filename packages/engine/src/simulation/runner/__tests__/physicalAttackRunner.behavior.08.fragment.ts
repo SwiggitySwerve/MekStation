@@ -4,11 +4,7 @@
  */
 
 import { ActuatorType } from '@/types/construction/MechConfigurationSystem';
-import {
-  GameEventType,
-  type IPhysicalAttackDeclaredPayload,
-  MovementType,
-} from '@/types/gameplay';
+import { MovementType } from '@/types/gameplay';
 import { UnitType } from '@/types/unit/BattleMechInterfaces';
 
 import { DEFAULT_COMPONENT_DAMAGE } from '../SimulationRunnerConstants';
@@ -17,6 +13,8 @@ import {
   runPhase,
   runAutomaticPhase,
   resolvedPayload,
+  declaredByPlayer1,
+  meleeEventsOfPlayer1,
 } from './physicalAttackRunner.behavior.test-helpers';
 
 it('does not apply Frogman from shallow or target-only water', () => {
@@ -123,12 +121,7 @@ it('automatically selects charge after a running approach', () => {
     },
   });
 
-  const declared = events.find(
-    (event) =>
-      event.type === GameEventType.PhysicalAttackDeclared &&
-      (event.payload as IPhysicalAttackDeclaredPayload).attackerId ===
-        'player-1',
-  )?.payload as IPhysicalAttackDeclaredPayload | undefined;
+  const declared = declaredByPlayer1(events);
 
   expect(declared).toMatchObject({
     attackerId: 'player-1',
@@ -146,12 +139,7 @@ it('does not automatically select charge after a backward running approach', () 
     },
   });
 
-  const declared = events.find(
-    (event) =>
-      event.type === GameEventType.PhysicalAttackDeclared &&
-      (event.payload as IPhysicalAttackDeclaredPayload).attackerId ===
-        'player-1',
-  )?.payload as IPhysicalAttackDeclaredPayload | undefined;
+  const declared = declaredByPlayer1(events);
 
   expect(declared).toMatchObject({
     attackerId: 'player-1',
@@ -178,12 +166,7 @@ it('automatically selects death from above after a jumping approach', () => {
     },
   });
 
-  const declared = events.find(
-    (event) =>
-      event.type === GameEventType.PhysicalAttackDeclared &&
-      (event.payload as IPhysicalAttackDeclaredPayload).attackerId ===
-        'player-1',
-  )?.payload as IPhysicalAttackDeclaredPayload | undefined;
+  const declared = declaredByPlayer1(events);
 
   expect(declared).toMatchObject({
     attackerId: 'player-1',
@@ -205,14 +188,7 @@ it('does not automatically select DFA when hydrated jump MP cannot reach an airb
     ]),
   });
 
-  expect(
-    events.filter(
-      (event) =>
-        event.actorId === 'player-1' &&
-        (event.type === GameEventType.PhysicalAttackDeclared ||
-          event.type === GameEventType.PhysicalAttackResolved),
-    ),
-  ).toEqual([]);
+  expect(meleeEventsOfPlayer1(events)).toEqual([]);
 });
 
 it('does not automatically select death from above after mechanical jump booster movement', () => {
@@ -224,12 +200,7 @@ it('does not automatically select death from above after mechanical jump booster
     },
   });
 
-  const declared = events.find(
-    (event) =>
-      event.type === GameEventType.PhysicalAttackDeclared &&
-      (event.payload as IPhysicalAttackDeclaredPayload).attackerId ===
-        'player-1',
-  )?.payload as IPhysicalAttackDeclaredPayload | undefined;
+  const declared = declaredByPlayer1(events);
 
   expect(declared).toMatchObject({
     attackerId: 'player-1',
@@ -247,14 +218,7 @@ it('does not automatically select physical attacks for evading units', () => {
     },
   });
 
-  expect(
-    events.filter(
-      (event) =>
-        event.actorId === 'player-1' &&
-        (event.type === GameEventType.PhysicalAttackDeclared ||
-          event.type === GameEventType.PhysicalAttackResolved),
-    ),
-  ).toEqual([]);
+  expect(meleeEventsOfPlayer1(events)).toEqual([]);
 });
 
 it('does not automatically select physical attacks for cargo-interacting units', () => {
@@ -266,12 +230,5 @@ it('does not automatically select physical attacks for cargo-interacting units',
     },
   });
 
-  expect(
-    events.filter(
-      (event) =>
-        event.actorId === 'player-1' &&
-        (event.type === GameEventType.PhysicalAttackDeclared ||
-          event.type === GameEventType.PhysicalAttackResolved),
-    ),
-  ).toEqual([]);
+  expect(meleeEventsOfPlayer1(events)).toEqual([]);
 });

@@ -290,6 +290,28 @@ describe('announceForceDetails', () => {
     expect(notify).toHaveBeenCalledTimes(2);
   });
 
+  it('tells of a House named later, and not of one that stays', async () => {
+    const { log, owner, notify } = watched();
+    await log.seed([forces(0, 'ari')]);
+    const serving = { ...plain, factionId: 'Draconis Combine' };
+    announceForceDetails(owner, plain, serving);
+    expect(notify.mock.calls).toEqual([['CampaignForcesChanged']]);
+    announceForceDetails(owner, serving, serving);
+    expect(notify).toHaveBeenCalledTimes(1);
+  });
+
+  it('tells a guest whom another copy of the module admitted', async () => {
+    const { log, owner, notify } = watched();
+    await log.seed([forces(0, 'ari')]);
+    await jest.isolateModulesAsync(async () => {
+      const route = await import('../campaignNotices');
+      expect(route.announceForceDetails).not.toBe(announceForceDetails);
+      const serving = { ...plain, factionId: 'Draconis Combine' };
+      route.announceForceDetails(owner, plain, serving);
+    });
+    expect(notify.mock.calls).toEqual([['CampaignForcesChanged']]);
+  });
+
   it('is silent for a force the log has not made public', async () => {
     const { log, owner, notify } = watched();
     await log.seed([forces(0, 'ari')]);

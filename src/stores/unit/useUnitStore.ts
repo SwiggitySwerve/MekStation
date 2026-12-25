@@ -11,6 +11,7 @@ import { createContext, useContext } from 'react';
 import { create, StoreApi, useStore } from 'zustand';
 import { persist, createJSONStorage } from 'zustand/middleware';
 
+import { DRAFT_PREFIX } from '@/services/persistence/customizerDraftKeys';
 import { clientSafeStorage } from '@/stores/utils/clientSafeStorage';
 import { withUnitLibraryReceipt } from '@/unit-editor/unitDraftPersistence';
 import { getEditableUnitSnapshot } from '@/unit-editor/unitEditSnapshot';
@@ -20,7 +21,7 @@ import {
   CreateUnitOptions,
   createDefaultUnitState,
 } from '@/unit-editor/unitState';
-import { pickPersistedUnitIdentityWithClanName } from '@/unit-editor/unitStoreIdentityActions';
+import { pickPersistedUnitIdentity } from '@/unit-editor/unitStoreIdentityActions';
 import { cloneSerializedStructure } from '@/utils/serialization/structureMetadata';
 
 import { mergeUnitDraftState } from './mergeUnitDraftState';
@@ -35,7 +36,8 @@ import { createTechBaseSlice } from './useUnitTechBaseStore';
 function pickPersistedUnitState(state: UnitStore): UnitState {
   return {
     ...getEditableUnitSnapshot(state),
-    ...pickPersistedUnitIdentityWithClanName(state),
+    ...pickPersistedUnitIdentity(state),
+    clanName: state.clanName,
     sourceDefinition: state.sourceDefinition,
     bvContext: state.bvContext,
     unrecoveredCriticalSlots: state.unrecoveredCriticalSlots,
@@ -52,7 +54,7 @@ function pickPersistedUnitState(state: UnitStore): UnitState {
 
 function unitStorePersistOptions(initialState: UnitState) {
   return {
-    name: `megamek-unit-${initialState.id}`,
+    name: `${DRAFT_PREFIX.unit}-${initialState.id}`,
     storage: createJSONStorage(() => clientSafeStorage),
     skipHydration: true,
     partialize: withUnitLibraryReceipt(pickPersistedUnitState),

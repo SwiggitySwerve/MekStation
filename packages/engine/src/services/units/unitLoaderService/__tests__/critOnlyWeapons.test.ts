@@ -6,7 +6,6 @@ import { getEquipmentRegistry } from '@/services/equipment/EquipmentRegistry';
 import { MechLocation } from '@/types/construction/CriticalSlotAllocation';
 import { EquipmentCategory } from '@/types/equipment';
 
-import crab from '../../../../../../../public/data/units/battlemechs/3-succession-wars/standard/King Crab KGC-0000.json';
 import cudgel from '../../../../../../../public/data/units/battlemechs/4-clan-invasion/experimental/Cudgel CDG-1B.json';
 import { UnitLoaderService } from '../unitLoader';
 
@@ -109,18 +108,6 @@ it.each(['PPC'])(
     expect(state.equipment).toEqual([]);
   },
 );
-
-it('preserves the already listed split AC/20s', () => {
-  const state = load(crab);
-  const cannons = state.equipment.filter((x) => x.equipmentId === 'ac-20');
-  expect(cannons).toHaveLength(2);
-  for (const cannon of cannons) {
-    expect(
-      (cannon.slots?.length ?? 0) + (cannon.splitSlots?.slots.length ?? 0),
-    ).toBe(10);
-    expect(cannon.splitSlots).toBeDefined();
-  }
-});
 
 // MiscType.java:512-517,1075-1083; MtfFile.java:1133-1175 (48fcb2f64).
 it.each([

@@ -1,14 +1,16 @@
+import type Database from 'better-sqlite3';
+
 import type * as Journal from '@/lib/events/journal/EventJournalContract';
 
 import * as Schemas from '@/lib/events/journal/EventJournalSchemas';
 import { itemAt } from '@/utils/indexed';
 
-import { scanSQLiteStreamPage } from './SQLiteEventJournalHydration';
 import {
+  scanSQLiteStreamPage,
   SQLITE_EVENT_JOURNAL_EVENT_COLUMNS,
-  SQLiteEventJournalWriter,
   type SQLiteEventRow,
-} from './SQLiteEventJournalWriter';
+} from './SQLiteEventJournalHydration';
+import { SQLiteEventJournalWriter } from './SQLiteEventJournalWriter';
 
 /** Complete borrowed-handle journal adapter. */
 export class SQLiteEventJournal<TPayload = unknown>
@@ -19,6 +21,13 @@ export class SQLiteEventJournal<TPayload = unknown>
     input: Journal.IReadStreamQuery,
   ): Promise<readonly Journal.IStoredEvent<TPayload>[]> {
     return this.readStreamPage(input);
+  }
+
+  /** Runs a synchronous read of this journal's own connection. */
+  public withConnection<TResult>(
+    read: (db: Database.Database) => TResult,
+  ): TResult {
+    return read(this.db);
   }
 
   /** Same validation and digest checks inside a synchronous SQLite transaction. */

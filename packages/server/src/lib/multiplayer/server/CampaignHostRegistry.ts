@@ -37,6 +37,7 @@ import {
   savedCampaignStaysHome,
 } from '@/lib/multiplayer/server/campaignParticipationFreshness';
 import { CampaignSyncSession } from '@/lib/multiplayer/server/CampaignSyncSession';
+import { isMatchNotFound } from '@/lib/multiplayer/server/IMatchStore';
 
 import type { CampaignEventStoreDurability } from './getCampaignEventStore';
 
@@ -434,8 +435,9 @@ export class CampaignHostRegistry {
     let meta;
     try {
       meta = await this.matches().getMatchMeta(matchId);
-    } catch {
-      return null;
+    } catch (error) {
+      if (isMatchNotFound(error)) return null;
+      throw error;
     }
     if (!meta.coopCampaign || meta.coopSessionEndedAt) {
       return null;
@@ -493,8 +495,9 @@ export class CampaignHostRegistry {
     try {
       const meta = await this.matches().getMatchMeta(matchId);
       return meta.coopSessionEndedAt !== undefined;
-    } catch {
-      return false;
+    } catch (error) {
+      if (isMatchNotFound(error)) return false;
+      throw error;
     }
   };
 
@@ -531,6 +534,15 @@ export class CampaignHostRegistry {
     if (!entry) return;
     entry.close();
     this.entries.delete(matchId);
+  };
+
+  /** Resolves when no campaign has a commit under way. */
+  whenIdle = async (): Promise<void> => {
+    await Promise.all(
+      Array.from(this.entries.values(), ({ host }) =>
+        host.runBatchExclusive(async () => undefined),
+      ),
+    );
   };
 
   size = (): number => this.entries.size;

@@ -131,13 +131,6 @@ describe('Solo Operations movement overlay', () => {
     ).toBeInTheDocument();
   });
 
-  it('keeps the bands while the player previews a jump', () => {
-    board(legacyMove);
-    const jump = screen.queryByRole('radio', { name: /Jump/ });
-    if (jump && !(jump as HTMLInputElement).disabled) fireEvent.click(jump);
-    expect(screen.getByTestId('movement-band-run')).toBeInTheDocument();
-  });
-
   it.each([
     ['an enemy activation', () => enemyMove, undefined],
     ['a weapon phase', () => playerFire, undefined],

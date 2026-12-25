@@ -205,7 +205,6 @@ must become pending again. With no independent additions, original snapshot
 ledger references and existing synchronous rollback behavior are preserved.
 
 `rollbackDayAdvance` installs that result in both store and embedded campaign,
-writes those same ledgers to the per-campaign browser record, and retains dirty
-when an independent result still needs saving. No persisted fields or locks are
-added. Ordinary single-player failures stay
-synchronous and restore references.
+and retains dirty when an independent result still needs saving. No persisted
+fields or locks are added. Ordinary single-player failures stay synchronous and
+restore references.

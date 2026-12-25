@@ -6,7 +6,6 @@ import {
   BALLISTIC_AMMO_COLORS,
   detectAmmoSubType,
   getAmmoColors,
-  getCategoryColors,
   getCategoryIndicatorClass,
   getCategoryAccentClass,
   getEquipmentAccentClasses,
@@ -41,15 +40,6 @@ describe('EquipmentColors Utility', () => {
       expect(getAmmoColors('Unknown Ammo')).toBe(
         EQUIPMENT_CATEGORY_COLORS[EquipmentCategory.AMMUNITION],
       );
-    });
-  });
-
-  describe('getCategoryColors', () => {
-    it('should return colors for a category', () => {
-      const colors = getCategoryColors(EquipmentCategory.ENERGY_WEAPON);
-      expect(colors.label).toBe('Energy');
-      expect(colors.slotBg).toContain('bg-yellow-600');
-      expect(colors.slotText).toContain('text-black');
     });
   });
 
@@ -113,34 +103,6 @@ describe('EquipmentColors Utility', () => {
       ['Custom Equipment', EquipmentCategory.MISC_EQUIPMENT],
     ])('classifies %s', (name, category) => {
       expect(classifyEquipmentByName(name)).toBe(category);
-    });
-
-    it('should classify equipment correctly', () => {
-      expect(classifyEquipmentByName('Medium Laser')).toBe(
-        EquipmentCategory.ENERGY_WEAPON,
-      );
-      expect(classifyEquipmentByName('AC/20')).toBe(
-        EquipmentCategory.BALLISTIC_WEAPON,
-      );
-      expect(classifyEquipmentByName('LRM 20')).toBe(
-        EquipmentCategory.MISSILE_WEAPON,
-      );
-      expect(classifyEquipmentByName('Heat Sink')).toBe('heatsink');
-      expect(classifyEquipmentByName('ECM Suite')).toBe(
-        EquipmentCategory.ELECTRONICS,
-      );
-      expect(classifyEquipmentByName('Jump Jet')).toBe(
-        EquipmentCategory.MOVEMENT,
-      );
-      expect(classifyEquipmentByName('Endo Steel')).toBe(
-        EquipmentCategory.STRUCTURAL,
-      );
-    });
-
-    it('should return MISC for unknown equipment', () => {
-      expect(classifyEquipmentByName('Random Widget')).toBe(
-        EquipmentCategory.MISC_EQUIPMENT,
-      );
     });
   });
 

@@ -492,8 +492,6 @@ function presetFeatureTypeToTerrain(
       return TerrainType.Road;
     case 'elevation':
       return null;
-    default:
-      return null;
   }
 }
 

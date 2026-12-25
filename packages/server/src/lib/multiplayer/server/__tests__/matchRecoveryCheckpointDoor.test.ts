@@ -27,10 +27,7 @@ import { BranchCheckpointCache } from '@/lib/events/checkpoints/BranchCheckpoint
 import { readEffectiveStreamHead } from '@/lib/events/journal/EventHistoryEffectiveStreamHead';
 import { SQLiteEventHistoryBranchStore } from '@/lib/events/journal/SQLiteEventHistoryBranchStore';
 import { digestReplayCheckpointState } from '@/lib/events/replay/ReplayCheckpointCompatibility';
-import {
-  nextMatchSequenceAfter,
-  revisionForMatchSequence,
-} from '@/lib/multiplayer/server/history/matchStoreBranchSegmentReader';
+import { revisionForMatchSequence } from '@/lib/multiplayer/server/history/matchStoreBranchSegmentReader';
 import { MATCH_BASELINE_BRANCH_ID } from '@/lib/multiplayer/server/matchAuthorityBaseline';
 import { matchStoreHistoryReader } from '@/lib/multiplayer/server/MatchCheckpointHistory';
 import { _setCombatJournalAuthorityModeForTests } from '@/lib/multiplayer/server/matchJournalAuthority';
@@ -146,18 +143,6 @@ async function recordBase(source: IMatchEventSource): Promise<void> {
 }
 
 describe('match recovery checkpoint door', () => {
-  /**
-   * The head revision this fixture pins IS the store's next sequence -
-   * the number `DurableMatchStore`'s commit-time check derives. S5
-   * (task 1.5) named that derivation; this row fails if the two sides
-   * of the offset are ever moved apart.
-   */
-  it('pins the head revision as the named next match sequence', () => {
-    expect(HEAD_REVISION).toBe(
-      nextMatchSequenceAfter(EVENTS[EVENTS.length - 1]!.sequence),
-    );
-  });
-
   let dir: string;
 
   beforeEach(async () => {
@@ -242,7 +227,7 @@ describe('match recovery checkpoint door', () => {
      */
     describe('and the stream is on the journal arm', () => {
       beforeEach(async () => {
-        _setCombatJournalAuthorityModeForTests('shadow');
+        _setCombatJournalAuthorityModeForTests('enabled');
         await store.seedJournalFromInitialEvents!(MATCH_ID, EVENTS);
         // The head is persisted state; recovery must not need the flag.
         _setCombatJournalAuthorityModeForTests('off');

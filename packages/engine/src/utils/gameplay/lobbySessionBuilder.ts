@@ -127,29 +127,18 @@ function toGameUnits(
   gameSide: GameSide,
 ): IGameUnit[] {
   return loadout.units.map((unit, index) =>
-    toGameUnit(
-      unit,
-      findPilot(loadout, unit, index),
-      lobbySide,
-      gameSide,
-      index,
-    ),
+    toGameUnit(unit, findPilot(loadout, unit), lobbySide, gameSide, index),
   );
 }
 
-function findPilot(
-  loadout: ILoadout,
-  unit: ISelectedUnit,
-  index: number,
-): ISelectedPilot {
+function findPilot(loadout: ILoadout, unit: ISelectedUnit): ISelectedPilot {
   const pilot = loadout.pilots.find((candidate) => {
     return candidate.unitId === unit.unitId;
   });
-  const fallback = loadout.pilots[index];
-  if (!fallback) {
+  if (!pilot) {
     throw new Error(`Pilot required for unit ${unit.designation}`);
   }
-  return pilot ?? fallback;
+  return pilot;
 }
 
 function toGameUnit(

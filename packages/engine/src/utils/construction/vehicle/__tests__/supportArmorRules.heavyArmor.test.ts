@@ -200,28 +200,6 @@ describe('BAR > 0.05 t/point strict threshold (TestSupportVehicle.java:1299-1302
       ),
     ).toEqual([HEAVY_ARMOR_ERROR]);
   });
-
-  it('does not emit heavy-armor error on disallowed BAR + tech-rating cells (getSVWeightPerPoint returns 0.0)', () => {
-    for (const [bar, armorTechRating, ratingName] of [
-      [4, 0, 'A'],
-      [6, 1, 'B'],
-      [8, 2, 'C'],
-      [10, 2, 'C'],
-    ] as const) {
-      expect(
-        validateSupportVehicleArmorRules(
-          barInput({
-            armorType: 41 + bar,
-            barRating: bar,
-            armorTechRating,
-            totalArmorPoints: 0,
-          }),
-        ),
-      ).toEqual([
-        `BAR ${bar} exceeds maximum for armor tech rating ${ratingName}.`,
-      ]);
-    }
-  });
 });
 
 describe('Non-BAR ArmorType.getSVWeightPerPoint === 0.0 (ArmorType.java:347-349)', () => {

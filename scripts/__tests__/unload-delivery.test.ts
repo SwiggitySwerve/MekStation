@@ -101,11 +101,6 @@ test('historical chain without poll/context is classified but never eligible', (
     eligible: false,
   });
 });
-test('stale row is undelivered', () => {
-  expect(
-    classifyUnloadDelivery({ ...input(), after: before, valuesPresent: false }),
-  ).toMatchObject({ class: 'undelivered' });
-});
 test('values missing after later writes remain undelivered despite transient observation', () => {
   expect(
     classifyUnloadDelivery({ ...input(), valuesPresent: false }),

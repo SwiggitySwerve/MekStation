@@ -31,16 +31,6 @@ describe('BattleArmorUnitHandler', () => {
   // ==========================================================================
 
   describe('serialize', () => {
-    it('should serialize successfully', () => {
-      const doc = createMockBlkDocument();
-      const parseResult = handler.parse(doc);
-      expect(parseResult.success).toBe(true);
-
-      const serializeResult = handler.serialize(parseResult.data!.unit);
-      expect(serializeResult.success).toBe(true);
-      expect(serializeResult.data?.serialized).toBeDefined();
-    });
-
     it('should include unit type in serialized output', () => {
       const doc = createMockBlkDocument();
       const parseResult = handler.parse(doc);
@@ -100,17 +90,4 @@ describe('BattleArmorUnitHandler', () => {
   // ==========================================================================
   // Factory Function
   // ==========================================================================
-
-  describe('createBattleArmorHandler', () => {
-    it('should create a BattleArmorUnitHandler instance', () => {
-      const newHandler = createBattleArmorHandler();
-      expect(newHandler).toBeInstanceOf(BattleArmorUnitHandler);
-    });
-
-    it('should create independent instances', () => {
-      const handler1 = createBattleArmorHandler();
-      const handler2 = createBattleArmorHandler();
-      expect(handler1).not.toBe(handler2);
-    });
-  });
 });

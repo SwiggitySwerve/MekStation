@@ -31,8 +31,7 @@
  *   folded.
  * - **The reader never hands out state.** `offer` returns an OFFER - the
  *   stored metadata, the stored bytes, and the expectation the CURRENT
- *   pipeline holds - which only `recoverState` (or, on the activation
- *   path, `verifyCandidatePath`, whose offer type this is) may turn into
+ *   pipeline holds - which only `recoverState` may turn into
  *   state. The source-tail expectation is read from LIVE history and
  *   never defaulted from the row's own claim, which would forge the
  *   `digestsVerified` flag the whole contract rests on.
@@ -436,8 +435,7 @@ export class BranchCheckpointCache {
    *
    * Discovery only - it decides WHICH row to prove, never WHETHER it may
    * be trusted. Every admission decision stays in the repository's
-   * `selectRecoveryBaseAtRevision` (which shares one implementation of
-   * the digest law with `selectRecoveryBase`). The key columns are
+   * `selectRecoveryBaseAtRevision`. The key columns are
    * therefore REDUNDANT here on purpose,
    * and no behavioural test can kill them: dropping one only makes this
    * walk offer the verifier rows it is certain to reject. They stay so

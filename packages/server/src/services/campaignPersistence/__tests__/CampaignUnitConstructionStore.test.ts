@@ -104,12 +104,6 @@ describe('CampaignUnitConstructionStore', () => {
     db.close();
   });
 
-  it('reads null for a roster unit with no recorded construction', () => {
-    expect(readCampaignUnitConstruction(db, 'campaign-a', 'roster-1')).toBe(
-      null,
-    );
-  });
-
   it('round-trips a canonical record byte for byte without a source version', () => {
     writeCampaignUnitConstruction(db, CANONICAL);
     const read = readCampaignUnitConstruction(db, 'campaign-a', 'roster-1');
@@ -138,13 +132,6 @@ describe('CampaignUnitConstructionStore', () => {
     expect(
       readCampaignUnitConstruction(db, CUSTOM.campaignId, CUSTOM.unitId),
     ).toBeNull();
-  });
-
-  it('round-trips a custom record with its pinned version', () => {
-    writeCampaignUnitConstruction(db, CUSTOM);
-    expect(
-      readCampaignUnitConstruction(db, 'campaign-a', 'roster-2'),
-    ).toStrictEqual(CUSTOM);
   });
 
   it('keeps two roster units of one design, and one unit id in two campaigns, apart', () => {

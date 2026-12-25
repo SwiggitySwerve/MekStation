@@ -2,6 +2,8 @@ import { useEffect, useRef } from 'react';
 
 import type { IGameEvent } from '@/types/gameplay';
 
+import { usePastEvents } from './pastEvents';
+
 export type ScheduleEffect = (run: () => void, delayMs: number) => void;
 type CancelEffect = () => void;
 type StartEffect = (
@@ -12,6 +14,7 @@ type StartEffect = (
 /**
  * Keep deadlines across appends. A completed event stays in the map as null
  * until a rewind removes its ID. Dropping visibility alone is not a rewind.
+ * Events the map had drawn before this effect mounted never start.
  */
 export function useEventEffects(
   scope: string,
@@ -19,6 +22,7 @@ export function useEventEffects(
   start: StartEffect,
 ): void {
   const effects = useRef(new Map<string, CancelEffect | null>());
+  const isPast = usePastEvents();
 
   useEffect(() => {
     const current = effects.current;
@@ -40,11 +44,11 @@ export function useEventEffects(
     }
 
     for (const event of events ?? []) {
-      if (current.has(event.id)) continue;
+      if (current.has(event.id) || isPast(event.id)) continue;
       const cancel = startTimedEffect(event, start, current);
       if (cancel) current.set(event.id, cancel);
     }
-  }, [events, scope, start]);
+  }, [events, isPast, scope, start]);
 }
 
 function startTimedEffect(

@@ -28,6 +28,7 @@ import { Facing, MovementType } from '@/types/gameplay/HexGridInterfaces';
 
 import type { IReplayEventSchemaRegistration } from './ReplaySchemaRegistry';
 
+import { baselinePack, combatBaselineSchemaId } from './baselinePack';
 import {
   hexCoordinateSchema,
   movementConversionModeSchema,
@@ -300,7 +301,14 @@ const COMBAT_MOVEMENT_PAYLOAD_SCHEMAS = {
   [GameEventType.MovementInterrupted]: z
     .object({
       unitId: z.string(),
-      cause: z.enum(['fall', 'skid', 'sideslip', 'bog-down', 'backing']),
+      cause: z.enum([
+        'fall',
+        'skid',
+        'sideslip',
+        'bog-down',
+        'backing',
+        'destroyed',
+      ]),
       at: hexCoordinateSchema,
       facing: facingSchema,
       hexesMoved: finiteInt,
@@ -458,24 +466,4 @@ export const COMBAT_MOVEMENT_EVENT_TYPES: readonly GameEventType[] =
  * into a `ReplaySchemaRegistry`.
  */
 export const COMBAT_MOVEMENT_BASELINE_SCHEMA_PACK: readonly IReplayEventSchemaRegistration[] =
-  Object.freeze(
-    (
-      Object.entries(COMBAT_MOVEMENT_PAYLOAD_SCHEMAS) as readonly [
-        GameEventType,
-        z.ZodType,
-      ][]
-    ).map(([eventType, schema]) =>
-      Object.freeze({
-        eventType,
-        targetSchemaVersion: 1,
-        schemas: [
-          {
-            schemaVersion: 1,
-            schemaId: `combat.${eventType}.v1`,
-            parse: (payload: unknown) => schema.parse(payload),
-          },
-        ],
-        transitions: [],
-      }),
-    ),
-  );
+  baselinePack(COMBAT_MOVEMENT_PAYLOAD_SCHEMAS, combatBaselineSchemaId);

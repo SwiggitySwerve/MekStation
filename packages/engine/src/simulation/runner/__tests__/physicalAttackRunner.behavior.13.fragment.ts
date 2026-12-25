@@ -7,8 +7,6 @@ import {
   Facing,
   GameEventType,
   GamePhase,
-  GameSide,
-  type IGameState,
   type IDamageAppliedPayload,
   MovementType,
   PSRTrigger,
@@ -16,46 +14,18 @@ import {
 import { TerrainType } from '@/types/gameplay/TerrainTypes';
 
 import {
-  createUnit,
-  createState,
   scriptedD6Random,
   createDominoChargeGrid,
   runPhaseWithState,
   resolvedPayload,
   expectPendingPSR,
+  createDominoChargeState,
 } from './physicalAttackRunner.behavior.test-helpers';
 
 it('applies represented domino step-out CFR decisions before forced fallback in runner physical displacement', () => {
-  const baseState = createState();
-  const state: IGameState = {
-    ...baseState,
-    units: {
-      ...baseState.units,
-      'player-1': {
-        ...baseState.units['player-1'],
-        facing: Facing.South,
-        movementThisTurn: MovementType.Run,
-        hexesMovedThisTurn: 5,
-        piloting: 0,
-      },
-      'domino-blocker': createUnit(
-        'domino-blocker',
-        GameSide.Opponent,
-        { q: 1, r: 1 },
-        {
-          facing: Facing.Northeast,
-          movementThisTurn: MovementType.Walk,
-          pilotConscious: false,
-        },
-      ),
-      'domino-tail': createUnit(
-        'domino-tail',
-        GameSide.Opponent,
-        { q: 1, r: 2 },
-        { pilotConscious: false },
-      ),
-    },
-  };
+  const state = createDominoChargeState({
+    blocker: { facing: Facing.Northeast, movementThisTurn: MovementType.Walk },
+  });
   const { events, result } = runPhaseWithState(
     'charge',
     state,
@@ -110,32 +80,7 @@ it('applies represented domino step-out CFR decisions before forced fallback in 
 });
 
 it('applies represented minefield fallout when domino displacement enters mined terrain', () => {
-  const baseState = createState();
-  const state: IGameState = {
-    ...baseState,
-    units: {
-      ...baseState.units,
-      'player-1': {
-        ...baseState.units['player-1'],
-        facing: Facing.South,
-        movementThisTurn: MovementType.Run,
-        hexesMovedThisTurn: 5,
-        piloting: 0,
-      },
-      'domino-blocker': createUnit(
-        'domino-blocker',
-        GameSide.Opponent,
-        { q: 1, r: 1 },
-        { pilotConscious: false },
-      ),
-      'domino-tail': createUnit(
-        'domino-tail',
-        GameSide.Opponent,
-        { q: 1, r: 2 },
-        { pilotConscious: false },
-      ),
-    },
-  };
+  const state = createDominoChargeState();
   const grid = createDominoChargeGrid();
   const minedHex = grid.hexes.get('1,3');
   const minedHexes = new Map(grid.hexes);

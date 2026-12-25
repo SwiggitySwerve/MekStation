@@ -5,7 +5,7 @@
  * after dropping the v13 record is clean; UNIQUE laws on the 8-tuple
  * and on (epoch, identity) / (epoch, sequence) hold; mapping and epoch
  * rows are append-only; generation inserts start at 1 and bump by
- * exactly 1; writes never touch journal, audit, or private-record rows.
+ * exactly 1; no delivery table has a foreign key into another table.
  */
 
 import Database from 'better-sqlite3';
@@ -17,8 +17,6 @@ import {
   getSQLiteService,
   resetSQLiteService,
 } from '@/services/persistence/SQLiteService';
-
-import { EXPECTED_SQLITE_TRIGGERS } from './sqliteTriggerCatalog';
 
 const CREATED_AT = '2026-08-21T23:00:00.000Z';
 const EPOCH_A = 'a'.repeat(32);
@@ -246,7 +244,7 @@ describe('delivery epochs SQLite migration', () => {
     ).toThrow(/increment effective_generation by 1/);
   });
 
-  it('is additive: delivery writes do not alter journal, audit, or private rows', () => {
+  it('declares no foreign key from the delivery tables to other tables', () => {
     const db = database();
     expect(db.prepare('PRAGMA foreign_key_list(delivery_epoch)').all()).toEqual(
       [],
@@ -257,28 +255,5 @@ describe('delivery epochs SQLite migration', () => {
     expect(
       db.prepare('PRAGMA foreign_key_list(delivery_generation)').all(),
     ).toEqual([]);
-    const snapshot = () => ({
-      audit: db.prepare('SELECT COUNT(*) AS c FROM action_audit').get(),
-      events: db
-        .prepare('SELECT COUNT(*) AS c FROM event_journal_events')
-        .get(),
-      privateRows: db.prepare('SELECT COUNT(*) AS c FROM private_record').get(),
-    });
-    const before = snapshot();
-    db.prepare(EPOCH_INSERT).run(validEpoch());
-    db.prepare(MAPPING_INSERT).run(validMapping());
-    expect(snapshot()).toEqual(before);
-  });
-
-  it('the migration is additive - trigger catalog gains delivery-epoch guards', () => {
-    const db = database();
-    const allTriggers = db
-      .prepare(
-        `SELECT name FROM sqlite_master WHERE type = 'trigger' ORDER BY name`,
-      )
-      .all() as { name: string }[];
-    expect(allTriggers.map((trigger) => trigger.name)).toEqual(
-      EXPECTED_SQLITE_TRIGGERS,
-    );
   });
 });

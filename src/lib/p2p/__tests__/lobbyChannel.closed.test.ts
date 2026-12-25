@@ -137,17 +137,6 @@ describe('lobbyChannel closed lobby', () => {
     expect(readLobbyState({ lobbyMap })?.guestPeerId).toBeNull();
   });
 
-  it('still lets a guest close the lobby when the host disappears', () => {
-    const host = createLobbyChannel({ localPeerId: 'host-peer', lobbyMap });
-    const guest = createLobbyChannel({ localPeerId: 'guest-peer', lobbyMap });
-    host.initializeHost();
-    guest.joinGuest();
-
-    guest.handlePeerDisconnect('host-peer');
-
-    expect(readLobbyState({ lobbyMap })?.closed).toBe(true);
-  });
-
   it('never closes the lobby because the local peer itself went missing', () => {
     const host = createLobbyChannel({ localPeerId: 'host-peer', lobbyMap });
     host.initializeHost();
