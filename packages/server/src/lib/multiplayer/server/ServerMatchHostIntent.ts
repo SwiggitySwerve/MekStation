@@ -292,8 +292,8 @@ export async function handleIntent(
   }
 
   // A rebuild in progress refuses first; only a live stream consults the
-  // branch port (inert without one). The admission projects its own view,
-  // servedBranchId included, so a rebuilt host is admitted on its branch.
+  // branch port (inert without one). The admission reads servedBranchId, so a
+  // rebuilt host is admitted on its branch.
   const refusal =
     refuseDuringHistoryRebuild(ctx, envelope) ??
     (await refuseLiveBranchFromIntent(ctx, envelope, verifiedPrincipalId));

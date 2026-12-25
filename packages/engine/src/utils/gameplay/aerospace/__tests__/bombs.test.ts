@@ -2,7 +2,7 @@
 import { adapted } from '@/engine/__tests__/catalogBattle';
 import { GameSide } from '@/types/gameplay';
 import { createInitialUnitState } from '@/utils/gameplay/gameState/initialization';
-import { createRectangularGrid } from '@/utils/gameplay/hexGrid';
+import { createHexGrid } from '@/utils/gameplay/hexGrid';
 
 import { bombBlast, scatteredHex } from '../bombBlast';
 import { bombsToLoad } from '../bombs';
@@ -17,7 +17,7 @@ it('takes one bomb for each 5 tons, or for each hardpoint', () => {
 });
 
 describe('bombBlast', () => {
-  const grid = createRectangularGrid(5, 5);
+  const grid = createHexGrid({ radius: 5 });
   const [middle] = Array.from(grid.hexes.values()).filter(
     ({ coord }) => coord.q === 2 && coord.r === 1,
   );
@@ -80,7 +80,7 @@ it('is loaded before its first flight and pays one thrust for five bombs', () =>
     } as unknown as Parameters<typeof createInitialUnitState>[0],
     { q: 0, r: 0 },
   );
-  const grid = createRectangularGrid(30, 30);
+  const grid = createHexGrid({ radius: 30 });
   const fly = (he: number, velocity: number) =>
     planFlight(
       unit,

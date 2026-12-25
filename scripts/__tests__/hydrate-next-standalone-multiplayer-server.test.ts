@@ -488,12 +488,18 @@ describe('hydrate-next-standalone-multiplayer-server', () => {
     const imageDir = fs.realpathSync(path.join(root, '.next/standalone'));
     for (const output of ['same-host-guard.cjs', 'multiplayer-runtime.cjs']) {
       const bundle = path.join(imageDir, 'server-runtime', output);
-      const inlineMap = fs
+      const url = fs
         .readFileSync(bundle, 'utf8')
-        .match(/sourceMappingURL=data:application\/json;base64,(\S+)\s*$/);
-      expect(inlineMap).not.toBeNull();
+        .match(/sourceMappingURL=(\S+)\s*$/)?.[1];
+      // Inline, the match server's map stays in memory while the server runs.
+      if (output === 'multiplayer-runtime.cjs') {
+        expect(url).toBe('multiplayer-runtime.cjs.map');
+      }
+      const inlineMap = url?.match(/^data:application\/json;base64,(.+)$/)?.[1];
       const { sources } = JSON.parse(
-        Buffer.from(inlineMap?.[1] ?? '', 'base64').toString('utf8'),
+        inlineMap
+          ? Buffer.from(inlineMap, 'base64').toString('utf8')
+          : fs.readFileSync(path.join(path.dirname(bundle), url ?? ''), 'utf8'),
       ) as { sources: string[] };
       expect(sources.length).toBeGreaterThan(0);
       for (const source of sources) {

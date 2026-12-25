@@ -100,7 +100,7 @@ function pilotFinalToRosterStatus(
  * Per PR4 of `wire-iperson-hard-cutover`: returns a per-pilot patch the
  * caller commits via `applyPilotPatches`. The personnel Map is gone.
  *
- * XP: awardScenarioXP / awardKillXP ignore the vault pilot, so a roster
+ * XP: awardScenarioXP / awardKillXP take no vault pilot, so a roster
  * entry earns the same XP with or without one. The XP goes on the roster
  * patch (`xp`, `campaignXpEarned`); nothing is written to the vault pilot.
  *
@@ -141,22 +141,16 @@ export function applyPilotDelta(context: {
   }
 
   // 1. XP — scenario participation always, kill bonus when present.
-  // Neither award reads `pilot`: an entry without a vault pilot earns XP too.
-  let xpDelta = 0;
-  let campaignXpDelta = 0;
-
-  const scenarioEvent = awardScenarioXP(entry, pilot, campaign.options);
-  if (scenarioEvent) {
-    xpDelta += scenarioEvent.amount;
-    campaignXpDelta += scenarioEvent.amount;
-  }
+  // Neither award needs `pilot`: an entry without a vault pilot earns XP too.
+  const scenarioEvent = awardScenarioXP(entry, campaign.options);
+  let xpDelta = scenarioEvent.amount;
+  let campaignXpDelta = scenarioEvent.amount;
 
   // Kill XP only awarded to player-side survivors who fought (basic
   // heuristic; richer kill attribution will land in Wave 5 wiring).
   if (delta.side === GameSide.Player && outcomeWonByPlayer) {
     const killEvent = awardKillXP(
       entry,
-      pilot,
       Math.max(0, killCount),
       campaign.options,
     );

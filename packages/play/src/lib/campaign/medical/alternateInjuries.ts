@@ -11,6 +11,7 @@ import { entryAt } from '@/utils/indexed';
 
 import type { RandomFn } from './standardMedical';
 
+import { roll1d6, roll2d6 } from '../utils/campaignDice';
 import { healingDays } from './advancedMedical';
 
 /** Days at multiplier 1 (`AlternateInjuries.java`, the `_HEALING_DAYS`). */
@@ -211,8 +212,6 @@ export function alternateInjury(
   };
 }
 
-const d6 = (random: RandomFn) => Math.floor(random() * 6) + 1;
-
 /**
  * One hit: a place, then a d6. A 6 doubles the healing time and rolls again,
  * a second 6 triples it, and a limb hit that hard is gone
@@ -222,17 +221,17 @@ function oneHit(missing: ReadonlySet<string>, make: INewInjury): IInjury {
   const { random } = make;
   const first = (places: readonly string[]) =>
     places.find((at) => !missing.has(at)) ?? 'Chest';
-  const roll = d6(random) + d6(random);
+  const roll = roll2d6(random);
   const place = first(
     roll === 7
       ? [random() < 0.5 ? 'Left Leg' : 'Right Leg', 'Abdomen']
       : (PRIMARY[roll] ?? ['Chest']),
   );
   let multiplier = 1;
-  let second = d6(random);
+  let second = roll1d6(random);
   while (second === 6 && multiplier < 3) {
     multiplier += 1;
-    second = d6(random);
+    second = roll1d6(random);
   }
   if (second === 6) second = Math.floor(random() * 5) + 1;
   if (multiplier === 3 && isLimb(place))

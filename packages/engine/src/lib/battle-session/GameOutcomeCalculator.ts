@@ -23,7 +23,6 @@ import {
 } from '@/utils/gameplay/battleSides';
 import { damageCreditsByEvent } from '@/utils/gameplay/combatStatistics';
 import { criticalHitEventCount } from '@/utils/gameplay/criticalHitEventCount';
-import { deriveState } from '@/utils/gameplay/gameState';
 import { missionResult } from '@/utils/gameplay/objectives/missionResult';
 import { evaluateObjectiveOutcome } from '@/utils/gameplay/objectives/objectiveEngine';
 import {
@@ -367,26 +366,6 @@ export function calculateGameOutcome(
     turnsPlayed: state.turn,
     durationMs,
   };
-}
-
-/**
- * Calculate outcome directly from events (derives state internally).
- */
-export function calculateOutcomeFromEvents(
-  gameId: string,
-  events: readonly IGameEvent[],
-  config: IGameConfig,
-  startedAt: string,
-  endedAt: string,
-): IGameOutcome {
-  const state = deriveState(gameId, events);
-  return calculateGameOutcome({
-    state,
-    events,
-    config,
-    startedAt,
-    endedAt,
-  });
 }
 
 /**

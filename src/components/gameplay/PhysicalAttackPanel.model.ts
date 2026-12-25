@@ -154,14 +154,13 @@ export interface IPhysicalAttackTonnages {
 /**
  * The panel's one tonnage owner. Weights come from the engine's tonnage map
  * (`InteractiveSession.getUnitTonnage`, the entries the physical command
- * resolves with), so row, forecast and commit agree. An explicit attacker
- * override (panel prop) wins; a missing entry uses the stand-in.
+ * resolves with), so row, forecast and commit agree. A missing entry
+ * uses the stand-in.
  */
 export function resolvePhysicalAttackTonnages({
   interactiveSession,
   attackerId,
   targetId,
-  attackerTonnageOverride,
 }: {
   readonly interactiveSession: Pick<
     ICommitPhysicalAttackArgs['interactiveSession'],
@@ -169,15 +168,12 @@ export function resolvePhysicalAttackTonnages({
   > | null;
   readonly attackerId: string | undefined;
   readonly targetId: string | null;
-  readonly attackerTonnageOverride?: number;
 }): IPhysicalAttackTonnages {
   const engineTonnage = (unitId: string | null | undefined) =>
     unitId ? interactiveSession?.getUnitTonnage?.(unitId) : undefined;
   return {
     attackerTonnage:
-      attackerTonnageOverride ??
-      engineTonnage(attackerId) ??
-      PHYSICAL_ATTACK_STAND_IN_TONNAGE,
+      engineTonnage(attackerId) ?? PHYSICAL_ATTACK_STAND_IN_TONNAGE,
     targetTonnage: engineTonnage(targetId) ?? PHYSICAL_ATTACK_STAND_IN_TONNAGE,
   };
 }
@@ -246,10 +242,6 @@ export function buildPhysicalAttackOptions({
     : projected;
 }
 
-interface BuildForecastInputArgs extends BuildPhysicalAttackOptionsArgs {
-  emptyDamage: IPhysicalAttackInput['componentDamage'];
-}
-
 export function buildPhysicalAttackForecastInput({
   selected,
   targetState,
@@ -260,8 +252,7 @@ export function buildPhysicalAttackForecastInput({
   physicalGrid,
   attackerWeapons,
   attackerJumpMP,
-  emptyDamage,
-}: BuildForecastInputArgs): IPhysicalAttackInput | null {
+}: BuildPhysicalAttackOptionsArgs): IPhysicalAttackInput | null {
   if (!selected || !physicalAttackPlan.attackType) return null;
   // A planned target the viewer cannot see gets no forecast.
   if (physicalAttackPlan.targetUnitId !== null && !targetState) return null;
@@ -281,7 +272,7 @@ export function buildPhysicalAttackForecastInput({
     targetTonnage,
     pilotingSkill: selected.unit.piloting,
     pilotAbilities: selected.state.abilities,
-    componentDamage: selected.state.componentDamage ?? emptyDamage,
+    componentDamage: selected.state.componentDamage ?? EMPTY_DAMAGE,
     attackType: physicalAttackPlan.attackType,
     // The first arm's punch stands for both; the preview adds the other.
     limb:
@@ -502,8 +493,6 @@ export function forecastTargetName(
 ): string | undefined {
   return meleeTargets.find((t) => t.id === targetUnitId)?.name;
 }
-
-export { EMPTY_DAMAGE };
 
 export function findSessionUnit(
   session: IGameSession | null,

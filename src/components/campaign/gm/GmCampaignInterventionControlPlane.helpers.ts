@@ -18,13 +18,14 @@ import type {
   IPlayerVisibleActionLedgerRecord,
 } from '@/types/interventions';
 
-import { signFor } from '@/lib/campaign/fastForward/invariants/ledger';
+import { signFor } from '@/lib/finances/transactionSign';
 import { starMap } from '@/lib/starmap/starMap';
 import { Money } from '@/types/campaign/Money';
 import {
   type Transaction,
   TransactionType,
 } from '@/types/campaign/Transaction';
+import { titleWords } from '@/utils/formatting/titleWords';
 
 export const FUNDS_REVERSAL_ID = 'gm-ledger-funds-reversal';
 export const TIME_CASCADE_ID = 'gm-ledger-time-cascade';
@@ -85,10 +86,7 @@ export function newEntryTotals(
     );
   }
   return Array.from(totals, ([type, cents]) => ({
-    label: type
-      .split('_')
-      .map((word) => word.charAt(0).toUpperCase() + word.slice(1))
-      .join(' '),
+    label: titleWords(type),
     cents,
   })).filter(({ cents }) => cents !== 0);
 }

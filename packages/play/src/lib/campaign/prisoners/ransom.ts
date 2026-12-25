@@ -13,13 +13,14 @@ import { PilotExperienceLevel } from '@/types/pilot';
 
 import type { RandomFn } from '../utils/campaignRng';
 
+import { roll2d6 } from '../utils/campaignDice';
+
 /** A monthly offer needs this on 2d6 (PrisonerEventManager.java:74,654-661). */
 const RANSOM_TARGET = 10;
 
 /** Whether this month brings an offer, for either side's prisoners. */
 export function isMonthlyOfferMade(random: RandomFn): boolean {
-  const die = () => Math.floor(random() * 6) + 1;
-  return die() + die() >= RANSOM_TARGET;
+  return roll2d6(random) >= RANSOM_TARGET;
 }
 
 /** Monthly offers come only during a contract. */

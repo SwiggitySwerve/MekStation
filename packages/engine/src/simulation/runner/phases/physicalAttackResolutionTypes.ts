@@ -6,6 +6,7 @@ import type {
   IPhysicalDominoStepOutDecisionPayload,
 } from '@/types/gameplay';
 import type { CriticalSlotManifest } from '@/utils/gameplay/criticalHitResolution';
+import type { D6Roller } from '@/utils/gameplay/diceTypes';
 import type { computeResolvedPhysicalDisplacementOutcome } from '@/utils/gameplay/gameSessionPhysicalDisplacement';
 import type {
   IPhysicalAttackInput,
@@ -22,7 +23,6 @@ export type PhysicalDisplacementOutcome = ReturnType<
 >;
 export type PhysicalDisplacement =
   PhysicalDisplacementOutcome['displacements'][number];
-export type D6Roller = () => number;
 
 interface PhysicalAttackResolutionBaseOptions {
   readonly grid?: IHexGrid;

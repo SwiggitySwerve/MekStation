@@ -6,6 +6,7 @@ import type {
 
 import { getJumpJetAttackToHitModifiers } from './jumpJetAttackEligibility';
 import { canJumpJetAttackPhysical, canThrashPhysical } from './restrictions';
+import { modifiedToHit, refusedToHit } from './toHitResult';
 import {
   AUTOMATIC_SUCCESS_TO_HIT,
   THRASH_AUTOMATIC_HIT_REASON,
@@ -21,14 +22,7 @@ export function calculateThrashToHit(
 ): IPhysicalToHitResult {
   const restriction = canThrashPhysical(input);
   if (!restriction.allowed) {
-    return {
-      baseToHit: AUTOMATIC_SUCCESS_TO_HIT,
-      finalToHit: Infinity,
-      modifiers: [],
-      allowed: false,
-      restrictionReason: restriction.reason,
-      restrictionReasonCode: restriction.reasonCode,
-    };
+    return refusedToHit(restriction, AUTOMATIC_SUCCESS_TO_HIT);
   }
 
   return {
@@ -52,14 +46,7 @@ export function calculateJumpJetAttackToHit(
 ): IPhysicalToHitResult {
   const restriction = canJumpJetAttackPhysical(input);
   if (!restriction.allowed) {
-    return {
-      baseToHit: input.pilotingSkill,
-      finalToHit: Infinity,
-      modifiers: [],
-      allowed: false,
-      restrictionReason: restriction.reason,
-      restrictionReasonCode: restriction.reasonCode,
-    };
+    return refusedToHit(restriction, input.pilotingSkill);
   }
 
   const jumpJetModifiers = getJumpJetAttackToHitModifiers({
@@ -96,12 +83,5 @@ export function calculateJumpJetAttackToHit(
   appendDarknessPhysicalModifiers(modifiers, input);
   appendFrogmanPhysicalModifier(modifiers, input);
 
-  const totalMod = modifiers.reduce((sum, modifier) => sum + modifier.value, 0);
-
-  return {
-    baseToHit: input.pilotingSkill,
-    finalToHit: input.pilotingSkill + totalMod,
-    modifiers,
-    allowed: true,
-  };
+  return modifiedToHit(input.pilotingSkill, modifiers);
 }

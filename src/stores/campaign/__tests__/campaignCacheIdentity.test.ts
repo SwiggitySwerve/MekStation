@@ -9,17 +9,19 @@
 
 import type { StoreApi } from 'zustand';
 
-import { createStore } from 'zustand/vanilla';
-
 import type { ICampaignCacheKey } from '@/lib/campaign/persistence/campaignCacheKey';
 import type { ICampaign } from '@/types/campaign/Campaign';
 
 import { buildPopulatedCampaign } from '@/lib/campaign/persistence/__tests__/campaignFixture';
 import { buildSerializedCampaign } from '@/lib/campaign/persistence/campaignEnvelope';
 
-import { registerCampaignStoreAccessor } from '../campaignStoreAccessor';
 import { useCampaignPersistenceStore } from '../useCampaignPersistenceStore';
 import { useCampaignRosterStore } from '../useCampaignRosterStore';
+import {
+  jsonResponse,
+  registerStubCampaignStore,
+  type StubCampaignStore,
+} from './stubCampaignStore.test-helpers';
 
 jest.mock('@/components/shared/Toast', () => ({ toast: jest.fn() }));
 
@@ -28,51 +30,18 @@ const HOST_B = 'instance-host-b';
 /** Mirrors the marker the guest-direct-route e2e stamps on its stale copy. */
 const STALE_NAME = '__guest-client-stale__';
 
-interface MockCampaignStore {
-  campaign: ICampaign | null;
-  rehydratedCampaignId: string | null;
-  cachedCampaignKey: ICampaignCacheKey | null;
-  setCachedCampaignKey: (key: ICampaignCacheKey | null) => void;
-  updateCampaign: (updates: Partial<ICampaign>) => void;
-  switchCampaign: (campaign: ICampaign) => void;
-}
-
-type MockAccessor = Parameters<typeof registerCampaignStoreAccessor>[0];
-
-function jsonResponse(status: number, body: unknown): Response {
-  return {
-    ok: status >= 200 && status < 300,
-    status,
-    json: async () => body,
-  } as Response;
-}
-
 describe('campaign cache identity at load', () => {
   let campaign: ICampaign;
-  let store: StoreApi<MockCampaignStore>;
+  let store: StoreApi<StubCampaignStore>;
 
   function seed(
     cachedCampaignKey: ICampaignCacheKey | null,
     held: ICampaign = campaign,
   ): void {
-    store = createStore<MockCampaignStore>((set, get) => ({
-      campaign: held,
+    store = registerStubCampaignStore(held, {
       rehydratedCampaignId: campaign.id,
       cachedCampaignKey,
-      setCachedCampaignKey: (key) => set({ cachedCampaignKey: key }),
-      updateCampaign: (updates) => {
-        const current = get().campaign;
-        set({
-          campaign: current
-            ? { ...current, ...updates }
-            : (updates as ICampaign),
-        });
-      },
-      switchCampaign: (next) => set({ campaign: next }),
-    }));
-    registerCampaignStoreAccessor(
-      () => store as unknown as ReturnType<MockAccessor>,
-    );
+    });
   }
 
   /** A server record for this campaign at a given instance + version. */

@@ -292,8 +292,6 @@ export function getRarityColor(rarity: AwardRarity): string {
       return 'text-blue-400';
     case AwardRarity.Legendary:
       return 'text-amber-400';
-    default:
-      return 'text-slate-400';
   }
 }
 
@@ -310,7 +308,5 @@ export function getRarityBackground(rarity: AwardRarity): string {
       return 'bg-blue-500/20';
     case AwardRarity.Legendary:
       return 'bg-amber-500/20';
-    default:
-      return 'bg-slate-500/20';
   }
 }

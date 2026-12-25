@@ -7,10 +7,8 @@
  * @module campaign/progression/skillCostTraits
  */
 
-import type { ICampaignOptions } from '@/types/campaign/Campaign';
 import type { ICampaignRosterEntry } from '@/types/campaign/CampaignRosterEntry';
 import type { ISkillType } from '@/types/campaign/skills/ISkillType';
-import type { IPilot } from '@/types/pilot/PilotInterfaces';
 
 import { SKILL_CATALOG } from '@/constants/campaign/skillCatalog';
 import { itemAt } from '@/utils/indexed';
@@ -61,35 +59,28 @@ export function isTechSkill(skillType: ISkillType): boolean {
  *
  * The final multiplier is floored at 0.1 (10% minimum cost).
  *
- * NPC rule: if pilot === null, return 1.0 (no trait modifiers apply).
- *
  * @param entry - The roster entry whose traits to evaluate
- * @param pilot - The vault pilot (null for NPCs — returns 1.0)
  * @param skillId - The skill ID to check (used to determine if tech skill)
  * @returns The trait multiplier (1.0 = no modifier, >1.0 = increased cost, <1.0 = decreased cost)
  *
  * @example
- * // NPC (null pilot)
- * calculateTraitMultiplier(entry, null, 'gunnery'); // 1.0
- *
  * // Entry with no traits
- * calculateTraitMultiplier(entry, pilot, 'gunnery'); // 1.0
+ * calculateTraitMultiplier(entry, 'gunnery'); // 1.0
  *
  * // Entry with Slow Learner trait
- * calculateTraitMultiplier(entry, pilot, 'gunnery'); // 1.2
+ * calculateTraitMultiplier(entry, 'gunnery'); // 1.2
  *
  * // Entry with Fast Learner trait
- * calculateTraitMultiplier(entry, pilot, 'gunnery'); // 0.8
+ * calculateTraitMultiplier(entry, 'gunnery'); // 0.8
  *
  * // Entry with Slow Learner + Gremlins on tech skill
- * calculateTraitMultiplier(entry, pilot, 'tech-mech'); // 1.32 (1.2 * 1.1)
+ * calculateTraitMultiplier(entry, 'tech-mech'); // 1.3 (1 + 0.2 + 0.1)
  *
  * // Entry with Gremlins on non-tech skill (ignored)
- * calculateTraitMultiplier(entry, pilot, 'gunnery'); // 1.0
+ * calculateTraitMultiplier(entry, 'gunnery'); // 1.0
  */
 export function calculateTraitMultiplier(
   entry: Pick<ICampaignRosterEntry, 'traits'>,
-  _pilot: IPilot | null,
   skillId: string,
 ): number {
   let multiplier = 1.0;
@@ -130,15 +121,11 @@ export function calculateTraitMultiplier(
  *
  * @param skillId - The skill ID
  * @param currentLevel - The current skill level (0-10)
- * @param _entry - The roster entry (unused, reserved for future use)
- * @param _options - Campaign options (unused, reserved for future use)
  * @returns The base XP cost before trait modifiers
  */
 function getSkillImprovementCost(
   skillId: string,
   currentLevel: number,
-  _entry: Pick<ICampaignRosterEntry, 'traits'>,
-  _options: Pick<ICampaignOptions, 'xpCostMultiplier'>,
 ): number {
   const skillType = SKILL_CATALOG[skillId];
   if (!skillType) {
@@ -167,41 +154,30 @@ function getSkillImprovementCost(
  * finalCost = Math.max(1, Math.round(baseCost * traitMultiplier))
  * ```
  *
- * NPC rule: if pilot === null, returns base cost with no trait modifiers.
- *
  * @param skillId - The skill ID to improve
  * @param currentLevel - The current skill level (0-10)
  * @param entry - The roster entry
- * @param pilot - The vault pilot (null for NPCs — no trait modifiers applied)
- * @param options - Campaign options
  * @returns The XP cost to improve the skill (minimum 1)
  *
  * @example
  * // Base cost is 20 XP, entry has Slow Learner (+20%)
- * getSkillImprovementCostWithTraits('gunnery', 1, entry, pilot, options);
+ * getSkillImprovementCostWithTraits('gunnery', 1, entry);
  * // Returns: Math.round(20 * 1.2) = 24
  *
  * // Base cost is 5 XP, entry has Fast Learner (-20%)
- * getSkillImprovementCostWithTraits('gunnery', 0, entry, pilot, options);
+ * getSkillImprovementCostWithTraits('gunnery', 0, entry);
  * // Returns: Math.max(1, Math.round(5 * 0.8)) = 4
  */
 export function getSkillImprovementCostWithTraits(
   skillId: string,
   currentLevel: number,
   entry: Pick<ICampaignRosterEntry, 'traits'>,
-  pilot: IPilot | null,
-  options: Pick<ICampaignOptions, 'xpCostMultiplier'>,
 ): number {
   // Get base cost from skill catalog
-  const baseCost = getSkillImprovementCost(
-    skillId,
-    currentLevel,
-    entry,
-    options,
-  );
+  const baseCost = getSkillImprovementCost(skillId, currentLevel);
 
   // Calculate trait multiplier
-  const traitMultiplier = calculateTraitMultiplier(entry, pilot, skillId);
+  const traitMultiplier = calculateTraitMultiplier(entry, skillId);
 
   // Apply multiplier and round to nearest integer, minimum 1 XP
   return Math.max(1, Math.round(baseCost * traitMultiplier));

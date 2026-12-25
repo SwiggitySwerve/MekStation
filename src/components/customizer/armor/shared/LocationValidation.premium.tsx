@@ -1,60 +1,13 @@
 import React from 'react';
 
-import {
-  getArmorStatusColor,
-  getTorsoFrontStatusColor,
-  getTorsoRearStatusColor,
-  darkenColor,
-} from '@/utils/armor/armorColors';
+import { darkenColor } from '@/utils/armor/armorColors';
 
 import type { LocationContentProps } from './LocationTypes';
 
+import { getArmorFaceStatus } from './armorFaceStatus';
 import { NumberBadge, DotIndicator } from './LocationRenderer';
 
 type ArmorPosition = LocationContentProps['pos'];
-
-function getFillPercent(value: number, maximum: number): number {
-  return maximum > 0 ? Math.min(100, Math.max(0, (value / maximum) * 100)) : 0;
-}
-
-function getPremiumSplitPercents({
-  current,
-  maximum,
-  rear,
-  showRear,
-}: {
-  current: number;
-  maximum: number;
-  rear: number;
-  showRear: boolean;
-}): { frontPercent: number; rearPercent: number } {
-  const expectedFrontMax = showRear ? Math.round(maximum * 0.75) : maximum;
-  const expectedRearMax = showRear ? Math.round(maximum * 0.25) : 1;
-
-  return {
-    frontPercent: getFillPercent(current, expectedFrontMax),
-    rearPercent: getFillPercent(rear, expectedRearMax),
-  };
-}
-
-function getPremiumLocationColors({
-  current,
-  maximum,
-  rear,
-  showRear,
-}: {
-  current: number;
-  maximum: number;
-  rear: number;
-  showRear: boolean;
-}): { frontColor: string; rearColor: string } {
-  return {
-    frontColor: showRear
-      ? getTorsoFrontStatusColor(current, maximum)
-      : getArmorStatusColor(current, maximum),
-    rearColor: getTorsoRearStatusColor(rear, maximum),
-  };
-}
 
 function getPremiumSections(
   pos: ArmorPosition,
@@ -89,18 +42,8 @@ export function PremiumLocationContent({
 }: LocationContentProps): React.ReactElement {
   const { current, maximum, rear = 0 } = data;
   const center = { x: pos.x + pos.width / 2, y: pos.y + pos.height / 2 };
-  const { frontPercent, rearPercent } = getPremiumSplitPercents({
-    current,
-    maximum,
-    rear,
-    showRear,
-  });
-  const { frontColor, rearColor } = getPremiumLocationColors({
-    current,
-    maximum,
-    rear,
-    showRear,
-  });
+  const { frontPercent, rearPercent, frontColor, rearColor } =
+    getArmorFaceStatus({ current, maximum, rear, showRear });
   const liftOffset = isHovered ? -2 : 0;
   const {
     frontSectionHeight,

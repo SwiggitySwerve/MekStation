@@ -13,6 +13,7 @@ import type {
 } from '@/types/gameplay';
 import type { IBuildingStrike } from '@/utils/gameplay/buildingStrike';
 
+import { AppIcon } from '@/components/ui/AppIcon';
 import { Button } from '@/components/ui/Button';
 import { Checkbox } from '@/components/ui/Checkbox';
 import { Dialog } from '@/components/ui/Dialog';
@@ -50,6 +51,11 @@ const KIND_LABEL: Record<HexTargetKind, string> = {
   ignite: 'Set on Fire',
 };
 
+const ROUND_OPTIONS = [
+  ['standard', 'Standard'],
+  ['homing', 'Homing'],
+] as const;
+
 /** What the title and the button say. */
 const ORDER_LABEL: Record<HexTargetKind, { title: string; fire: string }> = {
   woods: { title: 'Shoot at Woods', fire: 'Fire at Woods' },
@@ -71,6 +77,38 @@ function targetKinds(
     ...(artillery ? ['artillery' as const] : []),
     ...hexTargetKinds(tile, optionalRules),
   ];
+}
+
+/**
+ * One of a few answers. The chosen one has an outline and a tick, never the
+ * fill: only the button that fires is filled.
+ */
+function Choices<T extends string>({
+  label,
+  options,
+  chosen,
+  onChoose,
+}: {
+  readonly label: string;
+  readonly options: readonly (readonly [value: T, text: string])[];
+  readonly chosen: T;
+  readonly onChoose: (value: T) => void;
+}): React.ReactElement {
+  return (
+    <div role="group" aria-label={label} className="flex flex-wrap gap-2">
+      {options.map(([value, text]) => (
+        <Button
+          key={value}
+          aria-pressed={value === chosen}
+          className="aria-pressed:border-accent aria-pressed:bg-accent/15 aria-pressed:text-accent"
+          leftIcon={value === chosen && <AppIcon name="check" size="inline" />}
+          onClick={() => onChoose(value)}
+        >
+          {text}
+        </Button>
+      ))}
+    </div>
+  );
 }
 
 /** What a strike does, or why the 'Mech cannot make it. */
@@ -204,32 +242,20 @@ export function HexAttackDialog({
     >
       <div className="flex max-h-[55dvh] flex-col gap-2 overflow-y-auto">
         {kinds.length > 1 && (
-          <div className="flex gap-2">
-            {kinds.map((each) => (
-              <Button
-                key={each}
-                aria-pressed={each === kind}
-                variant={each === kind ? 'primary' : 'secondary'}
-                onClick={() => setChosenKind(each)}
-              >
-                {KIND_LABEL[each]}
-              </Button>
-            ))}
-          </div>
+          <Choices
+            label="Target"
+            options={kinds.map((each) => [each, KIND_LABEL[each]] as const)}
+            chosen={kind}
+            onChoose={setChosenKind}
+          />
         )}
         {choosesRounds && (
-          <div role="group" aria-label="Rounds" className="flex gap-2">
-            {[false, true].map((each) => (
-              <Button
-                key={String(each)}
-                aria-pressed={each === homing}
-                variant={each === homing ? 'primary' : 'secondary'}
-                onClick={() => setWantsHoming(each)}
-              >
-                {each ? 'Homing' : 'Standard'}
-              </Button>
-            ))}
-          </div>
+          <Choices
+            label="Rounds"
+            options={ROUND_OPTIONS}
+            chosen={homing ? 'homing' : 'standard'}
+            onChoose={(each) => setWantsHoming(each === 'homing')}
+          />
         )}
         {preview.blocked ? (
           <p role="status" className="text-text-theme-primary text-sm">

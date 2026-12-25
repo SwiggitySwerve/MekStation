@@ -96,3 +96,25 @@ it('offers Make Lead on filled slots that are not the lead', async () => {
     expect(forceState.promoteToLead).toHaveBeenCalledWith('a-2'),
   );
 });
+
+it('says a force could not be loaded, not that it is missing', async () => {
+  const { getForce } = forceState;
+  Object.assign(forceState, {
+    getForce: () => undefined,
+    error: 'Failed to load forces',
+  });
+  try {
+    render(<ForceDetailPage />);
+    expect(await screen.findByText('Could Not Load Force')).toBeTruthy();
+    expect(screen.queryByText('Force Not Found')).toBeNull();
+
+    // The next load succeeds: the page shows the force without a reload.
+    Object.assign(forceState, { getForce, error: null });
+    fireEvent.click(screen.getByRole('button', { name: 'Try Again' }));
+    expect(
+      await screen.findByRole('heading', { level: 1, name: 'Alpha Lance' }),
+    ).toBeTruthy();
+  } finally {
+    Object.assign(forceState, { getForce, error: null });
+  }
+});

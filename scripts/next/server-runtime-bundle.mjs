@@ -24,7 +24,7 @@ const {
  * @param {string} sourceDir directory holding the entries and tsconfig.json
  * @param {string} imageDir directory that receives server-runtime/
  * @param {{
- *   bundles?: Record<string, { entry: string, output: string }>,
+ *   bundles?: Record<string, { entry: string, output: string, map?: string }>,
  *   allowlist?: { file: string, construct: string, reason: string }[],
  *   mapsNameImage?: boolean,
  * }} [options] other entries, a fixture allowlist (tests only), and whether the
@@ -47,7 +47,7 @@ export async function bundleServerRuntime(
   const files = [];
   const externals = new Set();
   const inputs = new Set();
-  for (const { entry, output } of Object.values(bundles)) {
+  for (const { entry, output, map } of Object.values(bundles)) {
     const outfile = path.join(outDir, output);
     const { metafile, outputFiles, warnings } = await build({
       absWorkingDir: sourceDir,
@@ -65,7 +65,8 @@ export async function bundleServerRuntime(
       target: 'node24',
       packages: 'external',
       tsconfig: path.join(sourceDir, 'tsconfig.json'),
-      sourcemap: 'inline',
+      // esbuild names a linked map `<output>.map`.
+      sourcemap: map ? 'linked' : 'inline',
       sourcesContent: false,
       logLevel: 'silent',
       metafile: true,
@@ -89,7 +90,9 @@ export async function bundleServerRuntime(
       }
     }
     fs.mkdirSync(outDir, { recursive: true });
-    fs.writeFileSync(outfile, outputFiles[0].contents);
+    // The bundle, and its map when that is a file of its own.
+    for (const { path: built, contents } of outputFiles)
+      fs.writeFileSync(path.join(outDir, path.basename(built)), contents);
     files.push(outfile);
   }
   // esbuild bundles these without a warning, but they change meaning once bundled.

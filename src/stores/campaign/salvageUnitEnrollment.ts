@@ -15,13 +15,12 @@ import { customUnitApiService } from '@/services/units/CustomUnitApiService';
 import { deriveRosterReadiness } from '@/types/campaign/RosterUnitProjection';
 import { parseUnitReference } from '@/types/unit/UnitIndex';
 
+import type { ICommandActionResult } from './campaignCommandActions';
+
 import { useCampaignRosterStore } from './useCampaignRosterStore';
 import { useCampaignStore as getCampaignStore } from './useCampaignStore';
 
-export interface ISalvageEnrollmentResult {
-  readonly applied: boolean;
-  readonly reason?: string;
-}
+export type ISalvageEnrollmentResult = ICommandActionResult;
 
 export async function enrollSalvageUnit(
   campaign: ICampaign,

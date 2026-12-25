@@ -266,16 +266,3 @@ export function evaluateJump(
 
   return { bestJumpScore: netScore, heatUnsafe };
 }
-
-/**
- * Per-change test hook: re-export the scoring constants so unit tests can
- * pin the jump math against the documented magnitudes. Not part of the
- * public surface.
- */
-export const __testing__ = {
-  TERRAIN_CLEAR_PER_MP,
-  ELEVATION_GAIN_PER_LEVEL,
-  CHARGE_ESCAPE_BONUS,
-  HEAT_UNSAFE_PENALTY,
-  jumpHeat,
-};

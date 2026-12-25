@@ -8,7 +8,6 @@ export interface ICampaignSavedDesign {
   readonly tonnage: number;
   readonly unitType?: string;
   readonly currentVersion?: number;
-  readonly bv?: number;
   readonly year?: number;
 }
 

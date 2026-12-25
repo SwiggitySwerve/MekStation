@@ -3,8 +3,6 @@ import type { IWeapon } from '@/simulation/ai/types';
 import { resolveSpecialProjectileHit } from '@/simulation/runner/phases/weaponAttackFiringModeProjectiles';
 
 import { getNearestClusterSize, lookupClusterHits } from '../clusterWeapons';
-import { lookupClusterHitsFloor as getClusterHits } from '../clusterWeapons/hitTable';
-import { lookupClusterHits as resolutionLookup } from '../clusterWeapons/resolution';
 import { expectedClusterHits } from '../damage/expectedDamage';
 
 // Actual Compute.calculateClusterHitTableAmount output, not local calculations.
@@ -49,10 +47,6 @@ function launcher(rack: number): IWeapon {
 }
 
 describe('native cluster counts for integer racks 1-20', () => {
-  it('shares the pure table and lookup through existing public exports', () => {
-    expect(resolutionLookup).toBe(lookupClusterHits);
-  });
-
   describe.each(NATIVE_ROWS.map((hits, index) => ({ rack: index + 1, hits })))(
     'rack $rack',
     ({ rack, hits }) => {
@@ -60,8 +54,6 @@ describe('native cluster counts for integer racks 1-20', () => {
         'roll $roll yields $count native hits through the shared consumers',
         ({ roll, count }) => {
           expect(lookupClusterHits(roll, rack)).toBe(count);
-          expect(resolutionLookup(roll, rack)).toBe(count);
-          expect(getClusterHits(roll, rack)).toBe(count);
           const weapon = launcher(rack);
           const firstDie = Math.min(6, roll - 1);
           const d6Roller = jest
@@ -89,15 +81,12 @@ describe('native cluster counts for integer racks 1-20', () => {
         expect(getNearestClusterSize(rack)).toBe(rack);
         expect(lookupClusterHits(-5, rack)).toBe(hits[0]);
         expect(lookupClusterHits(25, rack)).toBe(hits[10]);
-        expect(getClusterHits(1, rack)).toBe(0);
-        expect(getClusterHits(13, rack)).toBe(0);
       });
     },
   );
 
   it.each([NaN, 6.5])('returns no hits for invalid dice total %s', (roll) => {
     expect(lookupClusterHits(roll, 30)).toBe(0);
-    expect(getClusterHits(roll, 30)).toBe(0);
   });
 
   it.each([
@@ -122,17 +111,5 @@ describe('native cluster counts for integer racks 1-20', () => {
     [NaN, 20],
   ])('preserves gameplay fallback selection for %s', (size, selected) => {
     expect(getNearestClusterSize(size)).toBe(selected);
-  });
-
-  it('retains validation floor selection, capped at 20 for untabulated sizes', () => {
-    expect(getClusterHits(12, 13.5)).toBe(13);
-    expect(getClusterHits(12, 0)).toBe(1);
-    expect(getClusterHits(12, NaN)).toBe(1);
-    expect(getClusterHits(12, 30)).toBe(30);
-    expect(getClusterHits(12, 40)).toBe(40);
-    expect(getClusterHits(12, 25.5)).toBe(20);
-    expect(getClusterHits(12, 35)).toBe(20);
-    expect(getClusterHits(12, 45)).toBe(20);
-    expect(getClusterHits(1.5, 10)).toBe(0);
   });
 });

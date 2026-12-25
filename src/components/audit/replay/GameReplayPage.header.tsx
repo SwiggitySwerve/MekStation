@@ -4,6 +4,7 @@ import { ReplaySpeedSelector } from '@/components/audit/replay';
 import { BattleRulesSummary } from '@/components/gameplay/campaignRules/BattleRulesSummary';
 import { Notice } from '@/components/ui';
 import { AppIcon } from '@/components/ui/AppIcon';
+import { plural } from '@/utils/formatting/plural';
 
 import type { ReplayProjection } from './GameReplayPage.types';
 import type { IReplayBattleRules } from './replayBattleRules';
@@ -90,7 +91,7 @@ export function ReplayHeader({
             className="text-text-theme-muted truncate text-xs whitespace-nowrap sm:text-sm"
             data-testid="replay-event-count"
           >
-            {replay.totalEvents} events
+            {plural(replay.totalEvents, 'event')}
           </span>
         </div>
       </div>

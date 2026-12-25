@@ -17,6 +17,7 @@ import {
 import { AppIcon } from '@/components/ui/AppIcon';
 import { useForceSelector } from '@/stores/useForceStore';
 import { ForceType } from '@/types/force';
+import { plural } from '@/utils/formatting/plural';
 
 // =============================================================================
 // Force Type Options
@@ -98,7 +99,7 @@ function ForceTypeCard({
       <div className="mb-2 flex items-start justify-between gap-2">
         <h3 className="text-text-theme-primary font-bold">{option.name}</h3>
         <Badge variant={isSelected ? 'amber' : 'slate'} size="sm">
-          {option.slots} slots
+          {plural(option.slots, 'slot')}
         </Badge>
       </div>
       <p className="text-text-theme-secondary text-sm">{option.description}</p>

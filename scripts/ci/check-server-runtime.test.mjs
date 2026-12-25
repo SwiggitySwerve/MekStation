@@ -12,8 +12,8 @@ import {
 } from '../../packages/server/src/lib/server/serverRuntimeBundles.js';
 
 const script = path.resolve('scripts/ci/check-server-runtime.mjs');
-const outputs = Object.values(SERVER_RUNTIME_BUNDLES).map(
-  ({ output }) => output,
+const outputs = Object.values(SERVER_RUNTIME_BUNDLES).flatMap(
+  ({ output, map }) => (map ? [output, map] : [output]),
 );
 
 function writeRuntime(image) {
@@ -60,9 +60,10 @@ function run(...args) {
   return { status: result.status, out: result.stdout + result.stderr };
 }
 
-test('the server runtime has two bundles, so each check below covers both', () => {
+test('the server runtime has two bundles and one source map, so each check below covers all three', () => {
   assert.deepEqual(outputs.sort(), [
     'multiplayer-runtime.cjs',
+    'multiplayer-runtime.cjs.map',
     'same-host-guard.cjs',
   ]);
 });
