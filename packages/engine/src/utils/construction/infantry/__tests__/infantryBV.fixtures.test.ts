@@ -42,4 +42,20 @@ describe('Tasks.md 8.2 fixtures end-to-end', () => {
     expect(result.motiveMultiplier).toBe(1.1);
     expect(result.perTrooper).toBeCloseTo(0.2 + (25 / 6) * (1 / 4), 5);
   });
+
+  it('Mechanized MG Platoon applies motive 1.15', () => {
+    const input = baseInput({
+      motive: InfantryMotive.MECHANIZED_TRACKED,
+      totalTroopers: 20,
+      primaryWeapon: {
+        id: 'inf-mg',
+        bvOverride: 5,
+        damageDivisor: 10,
+      },
+      armorKit: InfantryArmorKit.FLAK,
+    });
+    const result = calculateInfantryBV(input);
+    expect(result.motiveMultiplier).toBe(1.15);
+    expect(result.perTrooper).toBeCloseTo(2.5, 5);
+  });
 });

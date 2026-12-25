@@ -45,6 +45,10 @@ describe('CampaignPreset', () => {
   });
 
   describe('PRESET_CASUAL', () => {
+    it('should turn faction standing off, unlike the default', () => {
+      expect(PRESET_CASUAL.overrides.trackFactionStanding).toBe(false);
+    });
+
     it('should provide a positive starting bankroll', () => {
       expect(PRESET_CASUAL.overrides.startingFunds).toBe(
         PRESET_STARTING_FUNDS[CampaignPreset.CASUAL],
@@ -54,6 +58,10 @@ describe('CampaignPreset', () => {
   });
 
   describe('PRESET_STANDARD', () => {
+    it('should turn random events on, unlike the default', () => {
+      expect(PRESET_STANDARD.overrides.useRandomEvents).toBe(true);
+    });
+
     it('should provide a positive starting bankroll', () => {
       expect(PRESET_STANDARD.overrides.startingFunds).toBe(
         PRESET_STARTING_FUNDS[CampaignPreset.STANDARD],
