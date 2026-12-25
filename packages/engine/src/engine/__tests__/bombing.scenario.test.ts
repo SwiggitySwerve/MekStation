@@ -259,6 +259,36 @@ it('harms every trooper of a squad and twice as many of a platoon', () => {
   expect(harmTo(platoon.events, 'foe')).toBeGreaterThan(20);
 });
 
+// TWGameManager.java:32114-32131, :12153-12163: 40 points of ice, 20 a bomb.
+it.each([
+  [1, false],
+  [2, true],
+])('%i HE bombs on ice: a unit on it falls in, %s', (count, breaks) => {
+  const battle = armed(4);
+  const grid = battle.getGrid();
+  const hexes = new Map(grid.hexes);
+  const terrain = terrainStringFromFeatures(
+    [TerrainType.Ice, TerrainType.Water].map((type) => ({ type, level: 1 })),
+  );
+  hexes.set('0,0', { ...hexes.get('0,0')!, terrain });
+  const board = { ...grid, hexes };
+  const session = resolveHexAttacks(
+    declareBombing(
+      battle.getSession(),
+      order('dive-bomb', { hex: FOE, he: count }),
+    ),
+    dice(),
+    board,
+  );
+  const ice = terrainFeaturesFromString(
+    effectiveSessionGrid(session, board)?.hexes.get('0,0')?.terrain ?? '',
+  ).find(({ type }) => type === TerrainType.Ice);
+  expect(ice?.terrainFactor).toBe(breaks ? undefined : 20);
+  expect(ice === undefined).toBe(breaks);
+  const { foe } = session.currentState.units;
+  expect(foe?.prone ?? false).toBe(breaks);
+});
+
 describe('a laser-guided bomb', () => {
   /**
    * The number each bomb needed, with TAG on `marked` before they fall and

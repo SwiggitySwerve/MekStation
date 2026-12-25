@@ -52,6 +52,7 @@ import { isAirborneGameUnit } from './groundToGround';
 import { cannotFireReason, type IHexFireLog } from './hexAttack';
 import { coordToKey, hexEquals } from './hexMath';
 import { computeHexTargetTerrainChange } from './hexTarget';
+import { dropThroughIce } from './iceBreak';
 import { isFuelTankFeature } from './lineOfSight.terrain';
 import { layThunderMines } from './minefields/thunderMines';
 import { hasGunneryAptitude, rollSkillCheck } from './naturalAptitude';
@@ -339,18 +340,18 @@ function explode<Log extends ICombatLog>(
     const features = terrainAt(board(), hex);
     const building = features.find((it) => it.type === TerrainType.Building);
     const step = level - ground.elevation;
-    for (const kind of ['woods', 'building'] as const) {
+    for (const kind of ['woods', 'ice', 'building'] as const) {
       const reached =
-        kind === 'woods'
-          ? step === 0
-          : building && step >= 0 && step < building.level;
+        kind === 'building'
+          ? building && step >= 0 && step < building.level
+          : step === 0;
       const change =
         reached &&
         computeHexTargetTerrainChange({
           grid: board(),
           hex,
           kind,
-          damage: damage * (kind === 'woods' ? 2 : toBuilding),
+          damage: damage * (kind === 'building' ? toBuilding : 2),
           attackerId: sourceId,
         });
       if (change)
@@ -364,6 +365,8 @@ function explode<Log extends ICombatLog>(
             change,
           ),
         );
+      if (change && kind === 'ice')
+        session = dropThroughIce(session, hex, { d6Roller, grid });
     }
     for (const unit of reachedUnits(session, place, board(), struck)) {
       struck.add(unit.id);
