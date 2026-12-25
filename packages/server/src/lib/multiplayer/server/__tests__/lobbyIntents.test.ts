@@ -171,6 +171,47 @@ describe('ServerMatchHost lobby intents', () => {
     },
   );
 
+  it.each([
+    ['2v2', 'alpha-2', true],
+    ['2v2', 'alpha-2', false],
+    ['ffa-3', 'charlie-1', true],
+    ['ffa-3', 'charlie-1', false],
+    ['ffa-4', 'delta-1', true],
+  ] as const)(
+    'keeps a player of a %s on one side when %s moves, only while information is hidden (%s)',
+    async (layout, slotId, fogOfWar) => {
+      const { host, store, matchId } = await makeLobbyHost();
+      const { config } = await store.getMatchMeta(matchId);
+      const occupant = { playerId: 'pid_host', displayName: 'Host' };
+      await store.updateMatchMeta(matchId, {
+        layout,
+        config: { ...config, fogOfWar },
+        seats: defaultSeats(layout).map((seat) =>
+          seat.slotId === 'alpha-1' || seat.slotId === slotId
+            ? { ...seat, occupant }
+            : seat,
+        ),
+      });
+      const move = {
+        kind: 'ReassignSeat',
+        slotId,
+        toSide: 'Bravo',
+        toSeat: 1,
+      } as const;
+      const [frame] = await host.handleIntent(
+        intent(matchId, 'pid_host', move),
+      );
+      expect(frame).toMatchObject(
+        fogOfWar
+          ? {
+              kind: 'Error',
+              reason: 'With hidden information each player holds one side.',
+            }
+          : { kind: 'LobbyUpdated' },
+      );
+    },
+  );
+
   it('rejects ForfeitMatch on completed metadata without engine events', async () => {
     const { host, store, matchId } = await makeLobbyHost();
     await store.updateMatchMeta(matchId, { status: 'completed' });

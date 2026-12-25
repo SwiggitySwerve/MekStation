@@ -32,9 +32,6 @@ interface IHealthResponse {
   };
 }
 
-// Track server start time
-const startTime = Date.now();
-
 // Advisory telemetry only; heap magnitude does not determine container health.
 const MEMORY_WARNING_THRESHOLD = 500 * 1024 * 1024; // 500MB
 
@@ -62,7 +59,7 @@ export default function handler(
     const response: IHealthResponse = {
       status: 'healthy',
       timestamp: new Date().toISOString(),
-      uptime: Math.floor((Date.now() - startTime) / 1000),
+      uptime: Math.floor(process.uptime()),
       version: BUILD_VERSION,
       environment: process.env.NODE_ENV || 'development',
       checks: {
@@ -87,7 +84,7 @@ export default function handler(
     const errorResponse: IHealthResponse = {
       status: 'unhealthy',
       timestamp: new Date().toISOString(),
-      uptime: Math.floor((Date.now() - startTime) / 1000),
+      uptime: Math.floor(process.uptime()),
       version: BUILD_VERSION,
       environment: process.env.NODE_ENV || 'development',
       checks: {

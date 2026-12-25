@@ -97,12 +97,16 @@ it('refuses a platoon whose gear cannot stand the temperature', async () => {
     unit('c', 'griffin-grf-1n'),
   ];
 
-  await expect(admitMatchUnits(units, 'extreme_heat')).rejects.toMatchObject({
+  await expect(
+    admitMatchUnits(units, { temperature: 'extreme_heat' }),
+  ).rejects.toMatchObject({
     units: [
       { unitId: 'a', error: expect.stringMatching(/cannot fight in extreme/) },
     ],
   });
-  await expect(admitMatchUnits(units, 'normal')).resolves.toHaveLength(3);
+  await expect(
+    admitMatchUnits(units, { temperature: 'normal' }),
+  ).resolves.toHaveLength(3);
 });
 
 it('refuses a capital ship', async () => {

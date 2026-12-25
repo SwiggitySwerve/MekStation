@@ -17,6 +17,7 @@ import {
   updateMatchDraft,
 } from '@/lib/multiplayer/client/matchDraft';
 import { buildHostGameUnitFromAdapted } from '@/lib/multiplayer/server/matchHostBootstrapSeeds';
+import { readMultiplayerMatchId } from '@/pages-modules/multiplayer/multiplayerAuthTokenStore';
 import ChooseUnitsPage from '@/pages/multiplayer/create';
 import { usePilotStore } from '@/stores/usePilotStore';
 import { TerrainPreset } from '@/types/encounter';
@@ -51,11 +52,13 @@ const TANK = 'vehicles:demolisher';
 const OWN_MECH = 'custom-mech';
 const OWN_TANK = 'vehicles:custom-tank';
 
+/** Set to a pending promise, the page goes on reading its catalog. */
+let mockCatalogRead: Promise<void> | undefined;
 jest.mock('@/services/units/CanonicalUnitService', () => ({
   // The list in the browser has no Battle Value; the server adds it.
   getCanonicalUnitService: () => ({
     getIndex: async (options?: { family: string }) =>
-      options?.family === 'vehicles'
+      (await mockCatalogRead, options?.family === 'vehicles')
         ? [
             {
               family: 'vehicles',
@@ -216,6 +219,21 @@ afterEach(() => {
 });
 
 describe('Choose Units', () => {
+  it('sends every unit even while it still reads their names', async () => {
+    mockCatalogRead = new Promise(() => undefined);
+    try {
+      await open();
+      expect(screen.getAllByText('Loading…')).toHaveLength(2);
+      const { unitBootstrap } = await create();
+      expect(unitBootstrap?.map(({ unitRef }) => unitRef)).toEqual([
+        'atlas-as7-d',
+        'marauder-mad-3r',
+      ]);
+    } finally {
+      mockCatalogRead = undefined;
+    }
+  });
+
   it('creates the match with the offered units and opens its lobby', async () => {
     await open({ mapRadius: 6 });
     expect(screen.getByTestId('match-setup')).toHaveTextContent(
@@ -242,9 +260,40 @@ describe('Choose Units', () => {
         },
       ],
     });
+    expect(body.hostSlots).toBeUndefined();
+    expect(body.aiSlots).toBeUndefined();
     expect(body.config.optionalRules).toBeUndefined();
     expect(body.config.environmentalConditions).toBeUndefined();
     expect(router.push).toHaveBeenCalledWith('/multiplayer/lobby/ROOM01');
+  });
+
+  it('seats friends at this computer and lets the computer play a side', async () => {
+    await open({ layout: 'ffa-3' });
+    expect(
+      ['Alpha 1', 'Bravo 1', 'Charlie 1'].map(
+        (seat) => select(`${seat} Player`).selectedOptions[0]?.textContent,
+      ),
+    ).toEqual(['This Computer', 'Invite', 'Invite']);
+    pick('Bravo 1 Player', 'here');
+    pick('Charlie 1 Player', 'computer');
+    expect(await create()).toMatchObject({
+      hostSlots: ['alpha-1', 'bravo-1'],
+      aiSlots: ['charlie-1'],
+    });
+    // The match has begun, so its page finds it by the stored id.
+    expect(readMultiplayerMatchId('ROOM01')).toBe('m');
+  });
+
+  it('needs a person in at least one seat', async () => {
+    await open();
+    pick('Alpha 1 Player', 'computer');
+    pick('Bravo 1 Player', 'computer');
+    expect(screen.getByRole('button', { name: 'Create Match' })).toBeDisabled();
+    pick('Bravo 1 Player', 'invite');
+    expect(await create()).toMatchObject({
+      hostSlots: [],
+      aiSlots: ['alpha-1'],
+    });
   });
 
   it('sends the chosen terrain with the match, and says so', async () => {

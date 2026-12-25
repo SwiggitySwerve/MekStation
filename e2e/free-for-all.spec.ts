@@ -1,8 +1,9 @@
 /**
  * Three people, everyone against everyone. The battle outlives the first
- * concession and ends with the last side standing.
+ * concession and ends with the last side standing: once with a computer each,
+ * once with all three at the same one.
  */
-import { expect, test, type Page } from '@playwright/test';
+import { expect, test, type Locator, type Page } from '@playwright/test';
 
 import {
   connectLobby,
@@ -13,6 +14,7 @@ import {
   seedIdentity,
 } from './helpers/gmTwoPlayerMatchFlow';
 import {
+  aimWheelIfTarget,
   battleAdvance,
   battlePhase,
   openBattleDetails,
@@ -105,7 +107,9 @@ test('three people fight until one side is left', async ({
       await pass(page).click();
     }
 
-    // One leaves; two sides still stand.
+    // One leaves; two sides still stand. The last pass closes an open menu,
+    // so it has to have reached this screen first.
+    await expect(battleAdvance(bea)).toBeEnabled({ timeout: 20_000 });
     await concede(bea);
     await expect(cal.getByTestId('unit-token-bea-atlas')).toHaveCount(0, {
       timeout: 20_000,
@@ -122,6 +126,113 @@ test('three people fight until one side is left', async ({
     await bea.screenshot({ path: info.outputPath('first-out.png') });
   } finally {
     await Promise.all(people.map((page) => page.context().close()));
+    await deleteIdentities(request, ids);
+  }
+});
+
+test('three friends at one computer fight until one side is left', async ({
+  browser,
+  request,
+}, info) => {
+  test.setTimeout(180_000);
+  let page = await openContextPage(browser);
+  const ids: string[] = [];
+  const turn = page.getByTestId('shared-turn');
+  const cover = page.getByTestId('pass-screen');
+  /** One picture for a desktop and one for a phone. */
+  const picture = async (name: string, of?: Locator) => {
+    for (const [width, height] of [
+      [390, 844],
+      [1440, 900],
+    ]) {
+      await page.setViewportSize({ width, height });
+      await of?.scrollIntoViewIfNeeded();
+      await page.screenshot({
+        path: info.outputPath(`${name}-${width}.png`),
+      });
+    }
+  };
+  /** Gives each side its turn in the order the roll fixed. */
+  const everySide = async (act: (side: string) => Promise<void>) => {
+    const seen: string[] = [];
+    while (seen.length < 3) {
+      await expect
+        .poll(() => turn.textContent(), { timeout: 20_000 })
+        .not.toBe(seen.length ? `${seen.at(-1)}'s Turn` : null);
+      const side = (await turn.textContent())!.replace("'s Turn", '');
+      await act(side);
+      seen.push(side);
+    }
+    expect([...seen].sort()).toEqual(['Alpha', 'Bravo', 'Charlie']);
+  };
+  try {
+    ids.push((await seedIdentity(request, 'Dana', PASSWORD)).id);
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await page.goto('/multiplayer');
+    await page.getByLabel('Vault Password').fill(PASSWORD);
+    await page.getByLabel('Display name').fill('Dana');
+    await page.getByLabel('Team Size').selectOption('ffa-3');
+    await page.getByLabel('Map radius').fill('4');
+    await page.getByRole('button', { name: 'Choose Units' }).click();
+    for (const seat of ['Bravo 1', 'Charlie 1'])
+      await page
+        .getByLabel(`${seat} Player`)
+        .selectOption({ label: 'This Computer' });
+    await picture('choose-units');
+    await page.getByRole('button', { name: 'Create Match' }).click();
+
+    // Nobody is to be waited for, so the battle opens without a lobby.
+    await battleAdvance(page).click({ timeout: 60_000 });
+    await everySide(async (side) => {
+      await expect(cover).toHaveCount(0);
+      if (side === 'Charlie') await picture('turn');
+      await pass(page).click();
+    });
+    await battleAdvance(page).click();
+
+    // Shots are given in secret: the screen is covered between two sides.
+    let shots = 0;
+    await everySide(async (side) => {
+      await expect(cover).toContainText(`Pass to ${side}`);
+      if (side === 'Bravo') await picture('pass');
+      await page.getByRole('button', { name: `Continue as ${side}` }).click();
+      const aim = await aimWheelIfTarget(page);
+      if (aim) shots += 1;
+      await (aim ? aim.fire : pass(page)).click();
+    });
+    expect(shots).toBeGreaterThan(0);
+    await expect(battleAdvance(page)).toBeEnabled({ timeout: 20_000 });
+    await expect(cover).toHaveCount(0);
+    await picture('shots-given');
+    await battleAdvance(page).click();
+
+    await expect(battlePhase(page)).toContainText('Melee');
+
+    // The browser is closed. The battle waits, and Running Matches in a new
+    // one leads back to it.
+    await page.context().close();
+    page = await openContextPage(browser);
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await page.goto('/multiplayer');
+    await page.getByLabel('Vault Password').fill(PASSWORD);
+    await page.getByRole('button', { name: 'Sign In' }).click();
+    const back = page.getByRole('link', { name: /^Return to Dana vs Dana/ });
+    await expect(back).toBeVisible();
+    await picture('return', back);
+    await back.click();
+    await expect(battlePhase(page)).toContainText('Melee', { timeout: 30_000 });
+
+    // Two concede, each for the side whose board it is.
+    await concede(page);
+    await expect(page.locator('[data-testid^="unit-token-"]')).toHaveCount(2, {
+      timeout: 20_000,
+    });
+    await expect(battlePhase(page)).not.toContainText('wins');
+    await concede(page);
+    await expect(battlePhase(page)).toContainText('wins', { timeout: 20_000 });
+    await picture('winner');
+  } finally {
+    await page.context().close();
     await deleteIdentities(request, ids);
   }
 });

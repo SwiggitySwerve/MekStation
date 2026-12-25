@@ -141,7 +141,16 @@ export function hasRequiredParts(
   requirements: readonly IRepairPartRequirement[],
   compatibleAmmo = false,
 ): boolean {
-  const counts = new Map(countParts(inventory));
+  return stockCovers(countParts(inventory), requirements, compatibleAmmo);
+}
+
+/** `hasRequiredParts` over stock counted once (`countParts`) for many repairs. */
+export function stockCovers(
+  stock: ReadonlyMap<string, number>,
+  requirements: readonly IRepairPartRequirement[],
+  compatibleAmmo: boolean,
+): boolean {
+  const counts = new Map(stock);
   return requirements.every(
     (requirement) =>
       requirement.matched ||

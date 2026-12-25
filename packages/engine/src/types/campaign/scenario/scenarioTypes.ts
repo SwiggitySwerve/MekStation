@@ -7,6 +7,11 @@
  * @module campaign/scenario/scenarioTypes
  */
 
+import type {
+  AirTaint,
+  AtmosphereCondition,
+} from '@/types/gameplay/EnvironmentalConditions';
+
 /**
  * Combat roles for force organization in AtB scenarios.
  *
@@ -196,6 +201,12 @@ export interface IScenarioConditions {
   /** Temperature in Celsius (-30 to +50) */
   readonly temperature?: number;
 
-  /** Atmospheric composition */
-  readonly atmosphere?: 'standard' | 'thin' | 'dense' | 'toxic' | 'tainted';
+  /**
+   * Air pressure. Battles offered before the planet's own air was read may say
+   * 'dense', 'toxic' or 'tainted', drawn by chance; those bar nobody.
+   */
+  readonly atmosphere?: AtmosphereCondition | 'dense' | 'toxic' | 'tainted';
+
+  /** Unbreathable air of the planet. */
+  readonly taint?: AirTaint;
 }

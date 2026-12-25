@@ -33,6 +33,7 @@ import {
   declaredAttacksForTurn,
   declaredWeaponIdsForTurn,
 } from '@/utils/gameplay/attackLegality';
+import { skillsInBattle } from '@/utils/gameplay/crewSeats';
 import { choosesGhostTarget } from '@/utils/gameplay/electronicWarfare/ghostTargets';
 import { hasPendingStandaloneStandUp } from '@/utils/gameplay/movement';
 import { standUpTryHeat } from '@/utils/gameplay/movement/declaredHeat';
@@ -383,11 +384,15 @@ export function GameplayLayout({
         selectedWeaponIds,
         hasInteractiveSession: Boolean(source),
         activeUnitId: phaseQueueProjection.activeUnitId,
+        composingUnitId: attackComposerActive ? actingUnitId : null,
+        composedTwist: attackIntent.composedTwist,
         tonnageFallbackByUnitId: unitTonnageFallback,
       }),
     [
       activeTargetId,
+      actingUnitId,
       attackComposerActive,
+      attackIntent.composedTwist,
       attackInfeasibleReasonByUnitId,
       combatGrid,
       composerPrimaryTargetId,
@@ -706,8 +711,7 @@ export function GameplayLayout({
       weapons: attackerId ? (firingWeapons[attackerId] ?? []) : [],
       session,
       grid: combatGrid,
-      gunnery:
-        units.find((candidate) => candidate.id === attackerId)?.gunnery ?? 4,
+      gunnery: skillsInBattle(session, attackerId ?? '').gunnery ?? 4,
       // Same working dissipation the record sheet and heat phase use.
       heatDissipation:
         attackerId && unit && sessionUnit
@@ -738,7 +742,6 @@ export function GameplayLayout({
     firingWeapons,
     session,
     combatGrid,
-    units,
     heatSinks,
     tokens,
   ]);

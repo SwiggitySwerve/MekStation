@@ -196,6 +196,28 @@ function CoopMissionTacticalSession({
   if (session.status === 'reload-required') return <ReplayReloadRequired />;
   if (session.closedInfo?.code === 'MATCH_QUARANTINED')
     return <DamagedMatch matchId={matchId} wireToken={credential.wireToken} />;
+  if (session.closedInfo?.code === 'MATCH_SETTLING')
+    return (
+      <Notice
+        tone="info"
+        title="The Computer Is Fighting This Battle"
+        className="mb-6"
+        data-testid="coop-mission-settling"
+      >
+        <p>
+          The host had it settled without playing. The result goes on the
+          campaign by itself.
+        </p>
+        {campaignId && (
+          <Link
+            className={linkClass}
+            href={`${campaignHref(campaignId)}/missions`}
+          >
+            Open missions
+          </Link>
+        )}
+      </Notice>
+    );
   const signInExpired = session.closedInfo?.code === SIGN_IN_EXPIRED;
   if (session.status === 'error' || signInExpired) {
     return (
@@ -249,6 +271,9 @@ function CoopMissionTacticalSession({
         movementCapabilities={roster?.capabilities}
         playerAdapted={roster?.playerAdapted}
       />
+      {session.clientLifecycle?.loadFailed && (
+        <RejoinLinks campaignId={campaignId} missionId={null} />
+      )}
     </section>
   );
 }

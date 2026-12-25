@@ -5,7 +5,8 @@
  * whose id differs from the match id. A stored transport bound to another
  * campaign on the same match is never adopted (CF-H16), and a bound host
  * against a legacy server keeps one healthy socket across a remount
- * (CF-H6). Connections are real transports over in-file sockets.
+ * (CF-H6). A guest whose access the host ended reads that until the server
+ * serves them again. Connections are real transports over in-file sockets.
  */
 
 import { act, cleanup, render, screen } from '@testing-library/react';
@@ -30,6 +31,7 @@ import {
   storeCoopCampaignToken,
 } from '@/lib/campaign/coop/coopCampaignAuthTokenStore';
 import { openCoopRuntimeSession } from '@/lib/campaign/coop/coopRuntimeSession';
+import { _resetEndedCoopSessionsForTest } from '@/lib/campaign/coop/coopSessionEnded';
 import { useCampaignMirrorStore } from '@/lib/p2p/campaignMirrorStore';
 import {
   resetCampaignStore,
@@ -132,33 +134,41 @@ const CAMPAIGN_ID = 'campaign-bind-7';
 const ROOM_CODE = 'ABC234';
 const TS = '3025-01-01T00:00:00.000Z';
 
-function campaignFor(role: 'host' | 'guest'): ICampaign {
+function campaignFor(
+  role: 'host' | 'guest',
+  matchId: string = MATCH_ID,
+): ICampaign {
   return {
     ...createCampaign('Bound Campaign', 'mercenary'),
     id: CAMPAIGN_ID,
     coopSession:
       role === 'host'
-        ? createHostCoopSession(ROOM_CODE, MATCH_ID)
-        : createGuestCoopSession(MATCH_ID, ROOM_CODE),
+        ? createHostCoopSession(ROOM_CODE, matchId)
+        : createGuestCoopSession(matchId, ROOM_CODE),
   };
 }
 
-function storeToken(playerId: string): void {
+function storeToken(playerId: string, matchId: string = MATCH_ID): void {
   storeCoopCampaignToken({
-    matchId: MATCH_ID,
+    matchId,
     playerId,
     wireToken: 'wire-token',
     displayName: playerId,
   });
 }
 
-function mount(role: 'host' | 'guest', dashboardMount = false) {
-  const campaign = campaignFor(role);
+function mount(
+  role: 'host' | 'guest',
+  dashboardMount = false,
+  matchId: string = MATCH_ID,
+  routeId: 'dashboard' | 'finances' = 'dashboard',
+) {
+  const campaign = campaignFor(role, matchId);
   campaignStoreApi().getState().switchCampaign(campaign);
   return render(
     <CampaignCoopRouteSurfaceConnected
       campaign={campaign}
-      routeId="dashboard"
+      routeId={routeId}
       dashboardMount={dashboardMount}
     />,
   );
@@ -322,5 +332,105 @@ describe('CampaignCoopRouteSurfaceConnected creator binding (P2CG1G2)', () => {
 
     expect(mockSockets).toHaveLength(1);
     expect(socket.readyState).toBe(1);
+  });
+
+  describe('a guest whose access the host ended', () => {
+    beforeEach(() => {
+      _resetEndedCoopSessionsForTest();
+      storeToken('guest-player');
+    });
+
+    const refusal = (reason: string): unknown => ({
+      kind: 'Error',
+      matchId: MATCH_ID,
+      ts: TS,
+      code: 'AUTH_REJECTED',
+      reason,
+    });
+    const say = (frame: unknown): void =>
+      act(() => mockSockets.at(-1)?.inject(frame));
+    const status = (): HTMLElement => screen.getByTestId('campaign-sync-state');
+    const ENDED = /host ended your access.*ask the host to invite you again/i;
+
+    it.each(['membership-revoked', 'no-active-membership'])(
+      'reads so after %s, also on the next page, until they are let in again',
+      async (reason) => {
+        const page = mount('guest', true);
+        await settled();
+        say(legacyFrame(0, 'CampaignSnapshotPublished'));
+        expect(status()).toHaveTextContent('Up to date');
+        expect(screen.getByTestId('guest-mirror-sync-status')).toBeVisible();
+
+        say(refusal(reason));
+        act(() => mockSockets.at(-1)?.close());
+        expect(status()).toHaveTextContent(ENDED);
+        expect(status()).toHaveAttribute('data-state', 'blocked');
+        expect(screen.queryByTestId('guest-mirror-sync-status')).toBeNull();
+        expect(mockSockets).toHaveLength(1);
+
+        page.unmount();
+        mount('guest', true);
+        expect(status()).toHaveTextContent(ENDED);
+        await settled();
+        expect(mockSockets).toHaveLength(2);
+        say(legacyFrame(1, 'CampaignDayAdvanced'));
+        expect(status()).toHaveTextContent('Up to date');
+      },
+    );
+
+    it('no longer promises that the host decides on proposals', async () => {
+      mount('guest', false, MATCH_ID, 'finances');
+      await settled();
+      say(legacyFrame(0, 'CampaignSnapshotPublished'));
+      expect(screen.getByText('Host approves your proposals')).toBeVisible();
+      say(refusal('no-active-membership'));
+      expect(status()).toHaveTextContent(ENDED);
+      expect(screen.queryByText('Host approves your proposals')).toBeNull();
+      expect(screen.queryByText('Guest proposal path')).toBeNull();
+    });
+
+    // The server never lets a removed player back into the same session, so
+    // being invited again means a new one.
+    it('follows the next session without the notice, and not the old one', async () => {
+      const page = mount('guest', true);
+      await settled();
+      say(legacyFrame(0, 'CampaignSnapshotPublished'));
+      say(refusal('membership-revoked'));
+      page.unmount();
+      const invitedAgain = mount('guest', true);
+      await settled();
+      say(refusal('membership-revoked'));
+      expect(status()).toHaveTextContent(ENDED);
+      invitedAgain.unmount();
+
+      const next = 'match-bind-next';
+      storeToken('guest-player', next);
+      mount('guest', true, next);
+      await settled();
+      say({
+        ...legacyFrame(0, 'CampaignSnapshotPublished'),
+        matchId: next,
+      });
+      say({ kind: 'MatchResumed', matchId: next, ts: TS });
+      expect(status()).toHaveTextContent('Up to date');
+      expect(screen.getByTestId('guest-mirror-sync-status')).toBeVisible();
+    });
+
+    it('stays so on a page loaded afterwards, without trying to connect again', async () => {
+      jest.useFakeTimers();
+      mount('guest', true);
+      await settled();
+      say(refusal('membership-revoked'));
+      expect(status()).toHaveTextContent(ENDED);
+      for (let round = 0; round < 4; round += 1) {
+        act(() => {
+          jest.advanceTimersByTime(QUIET_WINDOW_MS + 1);
+        });
+        await settled();
+      }
+      expect(mockSockets).toHaveLength(1);
+      expect(screen.queryByText(/could not connect/i)).toBeNull();
+      expect(status()).toHaveTextContent(ENDED);
+    });
   });
 });

@@ -224,9 +224,13 @@ export async function createCoopMissionMatch(
     ) {
       throw new CoopMissionRefusal(409, 'COOP_MISSION_IDENTITY_CONFLICT');
     }
+    // A battle the server is settling is launched already. Nobody opens it.
     if (
       meta.status === 'active' &&
-      !(await getMatchHostRegistry().getOrCreate(matchId))
+      !(await getMatchHostRegistry()
+        .getOrCreate(matchId)
+        .catch(() => null)) &&
+      !getMatchHostRegistry().isSettling(matchId)
     ) {
       throw new CoopMissionRefusal(409, 'COOP_MISSION_RECOVERY_REFUSED');
     }
@@ -246,5 +250,7 @@ export async function createCoopMissionMatch(
     }
     throw error;
   }
+  // The mission's next battle has its own ground.
+  entry.setMissionGround(mission.missionId);
   return created;
 }

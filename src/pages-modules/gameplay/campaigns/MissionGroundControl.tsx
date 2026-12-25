@@ -7,9 +7,8 @@ import { boardWords } from '@/utils/gameplay/terrainSummary';
 
 import type { MissionGround } from './missionLaunchPage.helpers';
 
-/** The host's ground in words; `own` is what the mission has by itself. */
-export function groundWords(ground: MissionGround | null, own: string): string {
-  if (!ground) return own;
+/** The ground the host chose, in words. */
+export function groundWords(ground: MissionGround): string {
   return 'board' in ground
     ? boardWords(ground.board)
     : titleWords(ground.terrain);
@@ -33,7 +32,7 @@ export function MissionGroundControl({
   const terrain = ground && 'terrain' in ground ? ground.terrain : '';
   return (
     <Disclosure
-      title={`Ground · ${groundWords(ground, own)}`}
+      title={`Ground · ${ground ? groundWords(ground) : own}`}
       className="border-border-theme-subtle max-w-xl rounded border"
       data-testid="coop-mission-ground"
     >

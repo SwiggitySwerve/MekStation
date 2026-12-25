@@ -94,6 +94,7 @@ const weaponAttackDataSchema = z
     landsTurn: finiteNumber.optional(),
     homing: z.literal(true).optional(),
     homingTargetId: z.string().optional(),
+    flakTargetId: z.string().optional(),
     modifiers: z.array(toHitModifierSchema).optional(),
     nemesisShots: z
       .array(
@@ -294,6 +295,7 @@ const COMBAT_RANGED_PAYLOAD_SCHEMAS = {
         'building',
         'ignite',
         'artillery',
+        'micro-bomb',
         'dive-bomb',
         'altitude-bomb',
       ]),
@@ -321,6 +323,7 @@ const COMBAT_RANGED_PAYLOAD_SCHEMAS = {
         'building',
         'ignite',
         'artillery',
+        'micro-bomb',
         'dive-bomb',
         'altitude-bomb',
       ]),
@@ -335,6 +338,14 @@ const COMBAT_RANGED_PAYLOAD_SCHEMAS = {
       landed: hexCoordinateSchema.optional(),
       firedTurn: finiteNumber.optional(),
       homing: z.object({ targetId: z.string().optional() }).strict().optional(),
+      flak: z
+        .object({
+          targetId: z.string(),
+          aircraft: z.literal(true).optional(),
+          altitude: finiteNumber,
+        })
+        .strict()
+        .optional(),
       spotter: z
         .object({
           forwardObserver: z.literal(true).optional(),

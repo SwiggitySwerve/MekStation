@@ -23,6 +23,7 @@ import { IntentNoticeKind } from '@/hooks/useMultiplayerSession';
 import { SIGN_IN_EXPIRED } from '@/lib/multiplayer/client';
 import { MATCH_PAUSE_MESSAGES } from '@/lib/multiplayer/matchPauseCopy';
 import { playerLabel } from '@/lib/multiplayer/playerLabel';
+import { MATCH_LOAD_FAILED_TEXT } from '@/lib/multiplayer/tacticalLifecycleState';
 import {
   fieldCommands,
   mayTakeOverSeat,
@@ -40,8 +41,11 @@ import {
  * committed in one render once the mirror is ready.
  */
 export function MatchLoadingState({
+  loadFailed = false,
   onReconnect,
 }: {
+  /** The server answered that it could not load the match. */
+  readonly loadFailed?: boolean;
   /** Set while the server does not answer. */
   readonly onReconnect?: (() => void) | null;
 }): React.ReactElement {
@@ -59,9 +63,11 @@ export function MatchLoadingState({
         Loading match…
       </h2>
       <p className="text-text-theme-secondary mt-1 text-xs">
-        {onReconnect
-          ? 'The server does not answer. Trying again...'
-          : 'Rebuilding the board from the match event stream.'}
+        {loadFailed
+          ? MATCH_LOAD_FAILED_TEXT
+          : onReconnect
+            ? 'The server does not answer. Trying again...'
+            : 'Rebuilding the board from the match event stream.'}
       </p>
       {onReconnect && (
         <Button variant="secondary" className="mt-4" onClick={onReconnect}>
@@ -162,6 +168,20 @@ function useGraceCountdown(info: IMatchPausedInfo): number {
 const isPlayer = (seat: IMatchSeat): boolean =>
   seat.kind === 'human' && seat.occupant !== null;
 
+/** The awaited seats, grouped by the player who holds them. */
+function awaitedPlayers(
+  seats: readonly IMatchSeat[],
+  pendingSlots: readonly string[],
+): readonly (readonly IMatchSeat[])[] {
+  const held = new Map<string, IMatchSeat[]>();
+  for (const seat of seats) {
+    if (!isPlayer(seat) || !pendingSlots.includes(seat.slotId)) continue;
+    const { playerId } = seat.occupant!;
+    held.set(playerId, [...(held.get(playerId) ?? []), seat]);
+  }
+  return Array.from(held.values());
+}
+
 /** What happens to the awaited seats when their reconnect time runs out. */
 function graceOutcomes(
   seats: readonly IMatchSeat[],
@@ -216,12 +236,15 @@ export function MatchPauseOverlay({
   const slotLabel = !seatsPending
     ? 'an opponent'
     : teammates === 0
-      ? info.pendingSlots
-          .map((slot) => {
-            const seat = seats.find(({ slotId }) => slotId === slot);
-            return seat?.occupant ? playerLabel(seat.occupant) : slot;
-          })
-          .join(', ')
+      ? [
+          ...awaitedPlayers(seats, info.pendingSlots).map(([seat]) =>
+            playerLabel(seat.occupant),
+          ),
+          ...info.pendingSlots.filter(
+            (slot) =>
+              !seats.some((seat) => isPlayer(seat) && seat.slotId === slot),
+          ),
+        ].join(', ')
       : teammates === 1
         ? 'a teammate'
         : `${teammates} teammates`;
@@ -332,18 +355,19 @@ export function AwaitedSeatActions({
           },
         ];
       })
-    : seats
-        .filter((seat) => isPlayer(seat) && pendingSlots.includes(seat.slotId))
-        .map((seat) => ({
-          slotId: seat.slotId,
-          name: playerLabel(seat.occupant),
-          label: `Take Over For ${playerLabel(seat.occupant)}`,
+    : awaitedPlayers(seats, pendingSlots).map((held) => {
+        const [{ slotId, occupant }] = held;
+        const mine = held.find((seat) =>
+          mayTakeOverSeat(seats, pendingSlots, seat.slotId, hostPlayerId),
+        );
+        return {
+          slotId,
+          name: playerLabel(occupant),
+          label: `Take Over For ${playerLabel(occupant)}`,
           takeOver:
-            onTakeOver &&
-            mayTakeOverSeat(seats, pendingSlots, seat.slotId, hostPlayerId)
-              ? onTakeOver
-              : undefined,
-        }));
+            onTakeOver && mine ? () => onTakeOver(mine.slotId) : undefined,
+        };
+      });
   if (awaited.length === 0 || !(onTakeOver || onMarkSeatAi)) return null;
   return (
     <div className="my-3 flex max-w-sm flex-col items-center gap-2">
@@ -404,9 +428,11 @@ function closedText(info: IMatchClosedInfo): {
         text: 'The server refused the connection, because you have no seat in this match.',
       };
     case 'UNKNOWN_MATCH':
+      // The server says the same of a battle that ended while this page was
+      // cut off and of one that was deleted.
       return {
-        title: 'Match Not Found',
-        text: 'This match is no longer on the server.',
+        title: 'Match Closed',
+        text: 'The server no longer runs this match. If the battle ended while you were disconnected, Match History shows the result.',
       };
     default:
       return {

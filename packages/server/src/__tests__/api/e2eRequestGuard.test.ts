@@ -1,5 +1,5 @@
 /**
- * Who the four Playwright-only routes let in: only a request that names the
+ * Who the five Playwright-only routes let in: only a request that names the
  * run id the server was started with, on a server in E2E mode. Everyone else
  * gets the 404 of a route that does not exist.
  */
@@ -10,6 +10,7 @@ import { createMocks } from 'node-mocks-http';
 
 import faultRoute from '@/api-routes/e2eFaultRoute';
 import probeRoute from '@/api-routes/e2ePerformanceProbeRoute';
+import releaseMatchRoute from '@/api-routes/e2eReleaseMatchRoute';
 import tokenTtlRoute from '@/api-routes/e2eTokenTtlRoute';
 import vaultIdentityRoute from '@/pages/api/e2e/vault-identity';
 
@@ -41,6 +42,7 @@ async function statusOf(route: NextApiHandler, ask: IAsk): Promise<number> {
 const routes: [string, NextApiHandler][] = [
   ['fault', faultRoute],
   ['performance probe', probeRoute],
+  ['release match', releaseMatchRoute],
   ['token lifetime', tokenTtlRoute],
   ['vault identity', vaultIdentityRoute],
 ];

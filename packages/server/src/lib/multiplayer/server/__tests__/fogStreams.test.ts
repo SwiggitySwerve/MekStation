@@ -1,17 +1,16 @@
+import type { InteractiveSession } from '@/engine/InteractiveSession';
 import type { IAuthorizedViewer } from '@/lib/multiplayer/server/authorization/AuthorizedViewer';
 /**
  * What leaves the server in a match with hidden information, for a whole
  * recorded battle: live, after a reconnect, after a restart and at the end.
  */
 import type {
+  IMatchMeta,
   ISideAssignment,
   MatchStatus,
 } from '@/lib/multiplayer/server/IMatchStore';
 import type { IGameEvent, IGameUnit } from '@/types/gameplay';
-import type { IFogFramePayload } from '@/types/gameplay/FogView';
-import type { IServerMessage } from '@/types/multiplayer/Protocol';
 
-import { InteractiveSession } from '@/engine/InteractiveSession';
 import {
   deviceView,
   framesFor,
@@ -27,19 +26,29 @@ import {
 } from '@/types/gameplay';
 import { FOG_FRAME_TYPE, type FogAudience } from '@/types/gameplay/FogView';
 import { REPLAY_FIDELITY_READER_MAX_VERSION } from '@/types/gameplay/ReplayFidelityVersion';
-import { defaultSeats } from '@/types/multiplayer/Lobby';
-import { hydrateGameSessionFromEvents } from '@/utils/gameplay/gameSessionCore';
+
+import type { InMemoryMatchStore } from '../InMemoryMatchStore';
 
 import { fogAccess } from '../fogFrames';
-import { InMemoryMatchStore } from '../InMemoryMatchStore';
+import { matchMetaFor } from '../fogMatchMeta';
 import { MAX_BUFFERED_BYTES } from '../ServerMatchBroadcaster';
-import { ServerMatchHost, type IMatchSocket } from '../ServerMatchHost';
-
-const MATCH = 'fog-match';
-const BLUE = 'blue-player';
-const RED = 'red-player';
-const EYES = 'watching-player';
-const NOW = '2026-12-24T00:00:00.000Z';
+import {
+  BLUE,
+  delivered,
+  EYES,
+  frameOf,
+  heldBy,
+  hostOf,
+  join,
+  MATCH,
+  NOW,
+  publish,
+  RED,
+  socket,
+  storeWith,
+  type IDelivered,
+  type IRecordedSocket,
+} from './fogStreams.test-helpers';
 
 const AUDIENCE_OF: Readonly<Record<string, FogAudience>> = {
   [BLUE]: GameSide.Player,
@@ -52,123 +61,6 @@ const RECORD = hostedFogBattle(MATCH);
 const END = RECORD.findIndex(({ type }) => type === GameEventType.GameEnded);
 /** The host starts from the opening; the rest arrives while it runs. */
 const OPENING = 2;
-
-interface IRecordedSocket extends IMatchSocket {
-  readonly sent: string[];
-}
-
-function socket(): IRecordedSocket {
-  const sent: string[] = [];
-  return {
-    sent,
-    readyState: 1,
-    send: (data: string) => void sent.push(data),
-    close: () => undefined,
-  } as unknown as IRecordedSocket;
-}
-
-interface IDelivered {
-  readonly deliverySequence: number;
-  readonly event: IGameEvent;
-}
-
-/** Every event a socket got, live or replayed, with its delivery number. */
-function delivered({ sent }: IRecordedSocket): readonly IDelivered[] {
-  return sent.flatMap((text) => {
-    const message = JSON.parse(text) as IServerMessage;
-    if (message.kind === 'Event')
-      return [
-        {
-          deliverySequence: message.deliverySequence ?? -1,
-          event: message.event as IGameEvent,
-        },
-      ];
-    if (message.kind !== 'ReplayChunk') return [];
-    return message.events.map((event, index) => ({
-      deliverySequence: message.deliverySequences?.[index] ?? -1,
-      event: event as IGameEvent,
-    }));
-  });
-}
-
-async function storeWith(
-  events: readonly IGameEvent[],
-  status: MatchStatus = 'active',
-): Promise<InMemoryMatchStore> {
-  const store = new InMemoryMatchStore({ quiet: true });
-  const occupants: Readonly<Record<string, string>> = {
-    'alpha-1': BLUE,
-    'bravo-1': RED,
-  };
-  await store.createMatch({
-    matchId: MATCH,
-    hostPlayerId: BLUE,
-    playerIds: [BLUE, RED],
-    sideAssignments: [
-      { playerId: BLUE, side: 'player' },
-      { playerId: RED, side: 'opponent' },
-    ],
-    status,
-    createdAt: NOW,
-    updatedAt: NOW,
-    config: { mapRadius: 12, turnLimit: 12, fogOfWar: true },
-    layout: '1v1',
-    seats: addSpectatorSeat(
-      defaultSeats('1v1').map((seat) => {
-        const playerId = occupants[seat.slotId];
-        return playerId
-          ? { ...seat, occupant: { playerId, displayName: playerId } }
-          : seat;
-      }),
-      { playerId: EYES, displayName: EYES },
-    ),
-  });
-  for (const event of events) await store.appendEvent(MATCH, event);
-  return store;
-}
-
-async function hostOf(store: InMemoryMatchStore): Promise<ServerMatchHost> {
-  const events = await store.getEvents(MATCH, 0);
-  return ServerMatchHost.recover(
-    MATCH,
-    store,
-    InteractiveSession.fromSession(
-      hydrateGameSessionFromEvents(MATCH, events),
-      () => 1,
-    ),
-  );
-}
-
-async function join(
-  host: ServerMatchHost,
-  playerId: string,
-): Promise<IRecordedSocket> {
-  const joining = socket();
-  host.attachSocket(joining, playerId);
-  await host.handleSessionJoin(
-    joining,
-    playerId,
-    undefined,
-    MATCH,
-    undefined,
-    REPLAY_FIDELITY_READER_MAX_VERSION,
-  );
-  return joining;
-}
-
-/** Records `event` and publishes it as the running match does. */
-async function publish(
-  host: ServerMatchHost,
-  store: InMemoryMatchStore,
-  event: IGameEvent,
-): Promise<void> {
-  await store.appendEvent(MATCH, event);
-  await (
-    host as unknown as {
-      broadcastEvent(message: IServerMessage): Promise<void>;
-    }
-  ).broadcastEvent({ kind: 'Event', matchId: MATCH, ts: NOW, event });
-}
 
 /** Everybody joins at the opening and stays until `until` was published. */
 async function playedLive(until = RECORD.length) {
@@ -191,13 +83,10 @@ async function playedLive(until = RECORD.length) {
     mark();
     // A device confirms what it got, or the host stops sending.
     for (const id of MEMBERS)
-      await host.handleDeliveryAck(id, delivered(sockets[id]!).length - 1);
+      await host.handleDeliveryAck(id, heldBy(sockets[id]!) - 1);
   }
   return { store, host, sockets, marks };
 }
-
-const frameOf = ({ event }: IDelivered): IFogFramePayload =>
-  event.payload as unknown as IFogFramePayload;
 
 /** After each event: what `playerId` may not read of units not yet found. */
 function secretsOf(playerId: string): readonly (readonly string[])[] {
@@ -303,7 +192,7 @@ describe('a match with hidden information', () => {
         await host.handleDeliveryAck(id, held - 1);
         for (const event of RECORD.slice(falls + 40, END)) {
           await publish(host, store, event);
-          await host.handleDeliveryAck(id, delivered(slow).length - 1);
+          await host.handleDeliveryAck(id, heldBy(slow) - 1);
         }
         expect(delivered(slow)).toEqual(expected);
       }
@@ -580,11 +469,8 @@ describe('a host who runs the battle without a side', () => {
     for (const event of RECORD.slice(OPENING, END)) {
       session.appendEvent(event);
       await publish(host, store, event);
-      for (const [id, { sent }] of Object.entries(sockets))
-        await host.handleDeliveryAck(
-          id,
-          delivered({ sent } as never).length - 1,
-        );
+      for (const [id, each] of Object.entries(sockets))
+        await host.handleDeliveryAck(id, heldBy(each) - 1);
     }
     const ids = (from: IRecordedSocket) =>
       new Set(delivered(from).map(({ event }) => event.id));
@@ -692,6 +578,7 @@ describe('who gets which stream', () => {
   it.each([
     ['a player: their side', [plays('player')], 'player', GameSide.Player],
     ['the other side', [plays('opponent')], 'player', GameSide.Opponent],
+    ['a third side', [plays('side-3')], 'player', GameSide.Third],
     [
       'a game master who plays: their side',
       [plays('player')],
@@ -709,6 +596,23 @@ describe('who gets which stream', () => {
   ] as const)('%s', (_name, sides, role, expected) => {
     expect(access(sides, role)).toBe(expected);
     expect(access(sides, role, false)).toBe('all');
+  });
+
+  it('never shows a third side to somebody who holds two', () => {
+    const seen = fogAccess(
+      {
+        config: { mapRadius: 12, turnLimit: 12, fogOfWar: true },
+        hostPlayerId: 'somebody',
+        status: 'active',
+        seats: [],
+        sideAssignments: [plays('player'), plays('opponent')],
+        unitBootstrap: (['player', 'opponent', 'side-3'] as const).map(
+          (side) => ({ unitId: side, unitRef: side, side }),
+        ),
+      },
+      { principalId: BLUE, role: 'player' },
+    );
+    expect(seen).toBe('watcher');
   });
 
   it('shows no side to anybody in the lobby, where seats change hands', () => {
@@ -730,4 +634,23 @@ describe('who gets which stream', () => {
       GameSide.Player,
     );
   });
+});
+
+it('lists for each of three players the units of their own side', () => {
+  const players = { player: BLUE, opponent: RED, 'side-3': EYES } as const;
+  const sides = ['player', 'opponent', 'side-3'] as const;
+  const meta = {
+    matchId: MATCH,
+    hostPlayerId: 'somebody',
+    status: 'active',
+    config: { mapRadius: 12, turnLimit: 12, fogOfWar: true },
+    seats: [],
+    sideAssignments: sides.map((side) => ({ playerId: players[side], side })),
+    unitBootstrap: sides.map((side) => ({ unitId: `unit of ${side}`, side })),
+  } as unknown as IMatchMeta;
+  const listed = (playerId: string) =>
+    matchMetaFor(meta, playerId).unitBootstrap?.map(({ unitId }) => unitId);
+  for (const side of sides)
+    expect(listed(players[side])).toEqual([`unit of ${side}`]);
+  expect(listed('a stranger')).toEqual([]);
 });

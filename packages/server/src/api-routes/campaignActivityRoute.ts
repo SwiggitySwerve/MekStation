@@ -81,7 +81,10 @@ export default async function handler(
       { campaignId: id, sessionId, participantId },
     );
     if (result.kind === 'not-a-participant') {
-      res.status(403).json({ error: 'not a participant in this session' });
+      res.status(403).json({
+        error:
+          'Only the players of this campaign can read its shared log, and you are not one of them now.',
+      });
       return;
     }
     res.status(200).json(result);

@@ -11,6 +11,7 @@ import {
   campaignEventFromMessage,
   type ICampaignSyncTransport,
 } from '@/lib/campaign/coop/campaignSyncTransport';
+import { hasCoopAccessEnded } from '@/lib/campaign/coop/coopSessionEnded';
 import {
   HEARTBEAT_TIMEOUT_MS,
   type IServerMessage,
@@ -62,10 +63,13 @@ function bindCampaignQuietWatch(
 
   return {
     consume: (message) => {
-      // A server waiting for its game master may send no campaign yet.
+      // A server waiting for its game master may send no campaign yet, and one
+      // that ended this player's access sends none any more.
       if (
         !active ||
-        (message.kind !== 'MatchPaused' && !campaignEventFromMessage(message))
+        (message.kind !== 'MatchPaused' &&
+          !hasCoopAccessEnded(transport.matchId) &&
+          !campaignEventFromMessage(message))
       )
         return;
       heardAt.set(transport, transport.lastSeq());

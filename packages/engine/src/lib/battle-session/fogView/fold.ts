@@ -17,8 +17,9 @@ import type {
 } from '@/types/gameplay/FogView';
 import type { VisibilityState } from '@/utils/gameplay/visibility';
 
-import { GameEventType, GameSide } from '@/types/gameplay';
+import { GameEventType } from '@/types/gameplay';
 import { readBattleOpening } from '@/utils/gameplay/battleOpening';
+import { battleSides } from '@/utils/gameplay/battleSides';
 import { applyEvent, createInitialGameState } from '@/utils/gameplay/gameState';
 import { buildVisibilityState } from '@/utils/gameplay/visibility';
 
@@ -41,10 +42,10 @@ import {
   buildFogView,
   ownsUnit,
   unknownUnits,
-  withoutUnknownUnits,
   type IFogEventAudience,
   type IFogViewSource,
 } from './stateView';
+import { ViewCopy, withoutUnknownUnits } from './viewCopy';
 import { viewChanges } from './viewPatch';
 
 /** What one recorded event brings an audience. Nothing at all: no frame. */
@@ -63,8 +64,6 @@ interface IHeldEvent {
   readonly held: boolean;
 }
 
-const SIDES = [GameSide.Player, GameSide.Opponent] as const;
-
 export class FogViewFold {
   private readonly log: IGameEvent[] = [];
   private readonly grid = new FoldedGrid();
@@ -75,6 +74,7 @@ export class FogViewFold {
   private tail: readonly IHeldEvent[] = [];
   private state: IGameState;
   private knowledge: FogKnowledge = NO_KNOWLEDGE;
+  private readonly copy = new ViewCopy();
   private view: IFogView | null = null;
   private shown = 0;
 
@@ -106,7 +106,7 @@ export class FogViewFold {
       this.options.audience !== 'watcher',
     );
     const source = this.source(this.opening);
-    const view = buildFogView(source);
+    const view = buildFogView(source, this.copy);
     const changes = viewChanges(this.view ?? {}, view);
     this.view = view;
     const unknown = unknownUnits(source);
@@ -230,6 +230,7 @@ export class FogViewFold {
     const opening = this.opening;
     return {
       audience,
+      sides: battleSides(units),
       owns,
       detail,
       sees: (id) => owns(id) || contacts[id]?.seen === true,
@@ -240,9 +241,11 @@ export class FogViewFold {
         if (!unit || !opening) return false;
         const state = this.visibility(opening);
         // Watchers see a unit where every other side does.
-        return SIDES.filter((side) =>
-          audience === 'watcher' ? side !== unit.side : side === audience,
-        ).every((side) => sideSeesHex(side, id, hex, state));
+        return battleSides(units)
+          .filter((side) =>
+            audience === 'watcher' ? side !== unit.side : side === audience,
+          )
+          .every((side) => sideSeesHex(side, id, hex, state));
       },
     };
   }

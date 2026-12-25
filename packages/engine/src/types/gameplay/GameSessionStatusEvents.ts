@@ -695,6 +695,8 @@ export const COMPUTER_CONTROLLER = 'computer';
 export interface IUnitRevealedPayload {
   readonly unitId: string;
   readonly detail: FogDetail;
+  /** In a battle of more than two sides: the one that was told. */
+  readonly toSide?: GameSide;
 }
 
 /**
@@ -736,8 +738,10 @@ export interface ITerrainChangedPayload {
     | 'battlefield_wreckage'
     | 'damageable_cover_hit'
     | 'weapons_fire'
+    | 'ice_broken'
     | 'fire'
-    | 'smoke';
+    | 'smoke'
+    | 'melted';
   readonly sourceEventId?: string;
   readonly sourceUnitId?: string;
   readonly optionalRule?: string;
@@ -859,6 +863,9 @@ export function ammoDumpOrderBin(
 
 /** The order's `weaponId` that switches a Radical Heat Sink System. */
 export const RADICAL_HEAT_SINKS_ORDER_ID = 'radical-heat-sinks';
+
+/** The order's `weaponId` that has a command console's crew swap seats. */
+export const CREW_SWAP_ORDER_ID = 'crew-swap';
 
 /** A turn of an active Blue Shield, with the roll it made from the sixth on. */
 export interface IBlueShieldCheckedPayload {

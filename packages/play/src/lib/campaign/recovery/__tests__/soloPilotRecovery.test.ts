@@ -642,3 +642,22 @@ describe('resting at the campaign healing speed', () => {
     expect(restDaysNeeded({ ...switched, recoveryTime: 14 }, advanced)).toBe(7);
   });
 });
+
+it('heals somebody on leave and leaves them on leave', () => {
+  const hurt = wounded({ status: CampaignPilotStatus.OnLeave });
+  expect(recoverPilotOverTime(hurt, 13)).toMatchObject({
+    status: CampaignPilotStatus.OnLeave,
+    recoveryTime: 1,
+  });
+  expect(recoverPilotOverTime(hurt, 14)).toMatchObject({
+    status: CampaignPilotStatus.OnLeave,
+    wounds: 0,
+    recoveryTime: 0,
+  });
+  expect(
+    restDaysNeeded(hurt, { options, currentDate: new Date('3025-06-01') }),
+  ).toBe(14);
+  // Nothing to heal, nothing to do.
+  const fit = { ...entry, status: CampaignPilotStatus.OnLeave };
+  expect(recoverPilotOverTime(fit, 5)).toBe(fit);
+});

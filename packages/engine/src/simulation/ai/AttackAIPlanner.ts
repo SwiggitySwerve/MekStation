@@ -49,7 +49,8 @@ export class AttackAI {
         .map((weapon) => maximumWeaponRange(attacker, weapon)),
     );
 
-    if (maxWeaponRange === 0 || maxWeaponRange === -Infinity) {
+    // A reach of 0 counts: pop-up mines work in the own hex.
+    if (maxWeaponRange === -Infinity) {
       return [];
     }
 

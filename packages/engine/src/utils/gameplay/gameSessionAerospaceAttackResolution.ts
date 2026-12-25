@@ -31,6 +31,7 @@ import {
   type IAerospaceCombatState,
 } from './aerospace/state';
 import { resolveAircraftExplosionPilotDamage } from './ammoTracking/pilotDamage';
+import { isPopUpMineLauncher } from './battlearmor/popUpMines';
 import { PILOT_DEATH_WOUND_THRESHOLD } from './damage/constants';
 import { resolvePilotConsciousnessCheck } from './damage/pilot';
 import { tracksHeat } from './damage/plasmaCannon';
@@ -56,7 +57,8 @@ import { isDropShipUnit } from './unitFootprint';
  * Inferno missiles on a conventional fighter: every third one of the turn takes
  * a point of structure, past the armor and without a critical
  * (TWGameManager.java:7651-7689). No location is rolled there; the damage is
- * recorded on the nose, whose armor stays as it is.
+ * recorded on the nose, whose armor stays as it is. With the last point the
+ * pilot ejects, if the seat fires by itself.
  */
 function burnFighter(
   input: INativeAttackHit,
@@ -72,6 +74,15 @@ function burnFighter(
   const newSI = Math.max(0, state.currentSI - triples);
   const destroyed = newSI === 0;
   const unitId = input.targetId;
+  if (
+    destroyed &&
+    hasAutomaticSeat(input.targetState, recordedRules(output.history))
+  )
+    emitEjection(
+      input.targetState,
+      { diceRoller: input.d6Roller, grid: input.grid },
+      output,
+    );
   output.emit(
     createDamageAppliedEvent({
       gameId: output.gameId,
@@ -167,13 +178,17 @@ export function emitAerospaceAttackHit(
     left: AerospaceAttackDirection.SIDE_LEFT,
     right: AerospaceAttackDirection.SIDE_RIGHT,
   }[input.attackDirection];
-  const hit =
-    groundedHit ??
-    dispatchHitLocation({
-      target,
-      direction,
-      options: { diceRoller },
-    });
+  // A mine strikes the nose. The critical MegaMek adds there strikes what an
+  // earlier hit left it, which no battle here records, so none is rolled.
+  const mine = isPopUpMineLauncher(input.weaponId, input.weaponData.weaponName);
+  const hit = mine
+    ? { arc: AerospaceArc.NOSE }
+    : (groundedHit ??
+      dispatchHitLocation({
+        target,
+        direction,
+        options: { diceRoller },
+      }));
   if (!hit) throw new TypeError('Aerospace dispatch returned no hit location');
   // The unit keeps its armor and armor types by arc key, `leftWing`.
   const arcKey = arcArmorKey(hit.arc as Parameters<typeof arcArmorKey>[0]);
@@ -203,7 +218,9 @@ export function emitAerospaceAttackHit(
             input.attackerState?.ammoState?.[input.ammoBinId ?? ''],
           ),
       luckyHit: input.attackRollTotal === 12 && !input.laterHit,
-      location: { direction: hit.direction, total: hit.roll.total },
+      ...('roll' in hit && {
+        location: { direction: hit.direction, total: hit.roll.total },
+      }),
       criticalModifier: input.glancingModifier,
       unit: input.targetState,
       grid: input.grid,

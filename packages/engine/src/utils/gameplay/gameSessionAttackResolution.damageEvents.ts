@@ -17,6 +17,7 @@ import type { D6Roller } from './diceTypes';
 
 import { armorPiercingCriticalModifier } from './armorPiercing';
 import { buildDefaultComponentDamageState } from './componentDamage';
+import { skillsInBattle } from './crewSeats';
 import {
   checkTACTrigger,
   processTAC,
@@ -222,6 +223,8 @@ export function emitDamageCriticalEvents(input: {
   readonly buildTargetCriticalEdgeOptions: CriticalEdgeOptionsFactory;
   /** The bin the hit's round came from. */
   readonly roundBin?: IAmmoSlotState;
+  /** Of the critical roll a pop-up mine adds; undefined for other weapons. */
+  readonly mineModifier?: number;
 }): { session: IGameSession; damageResult: AttackDamageResult } {
   let currentSession = input.session;
   const slotHits: CriticalHitEvent[] = [];
@@ -304,7 +307,7 @@ export function emitDamageCriticalEvents(input: {
     }
   }
 
-  // One more critical roll on a location the damage did not open.
+  // One more critical roll, whether or not the damage opened the location.
   const rollUnopened = (location: CombatLocation, modifier: number): void => {
     const edgeOptions = criticalEdgeOptions();
     const result = processTAC(
@@ -354,13 +357,15 @@ export function emitDamageCriticalEvents(input: {
         ),
       );
   }
-  const armorPiercing = armorPiercingCriticalModifier(
-    input.roundBin,
-    firstHit,
-    input.targetStateForDamage.armorTypeByLocation,
-  );
-  if (firstHit && armorPiercing !== undefined)
-    rollUnopened(firstHit.location as CombatLocation, armorPiercing);
+  const extraRoll =
+    input.mineModifier ??
+    armorPiercingCriticalModifier(
+      input.roundBin,
+      firstHit,
+      input.targetStateForDamage.armorTypeByLocation,
+    );
+  if (firstHit && !firstHit.destroyed && extraRoll !== undefined)
+    rollUnopened(firstHit.location as CombatLocation, extraRoll);
 
   return {
     session: currentSession,
@@ -382,10 +387,6 @@ export function emitDamagePsrEvents(input: {
   readonly targetId: string;
 }): IGameSession {
   let currentSession = input.session;
-  const targetUnit = currentSession.units.find(
-    (unit) => unit.id === input.targetId,
-  );
-
   // Platoons and squads have nothing to fall over (Entity.java:17088-17100).
   if (isSmallUnit(currentSession.currentState.units[input.targetId]))
     return currentSession;
@@ -406,7 +407,8 @@ export function emitDamagePsrEvents(input: {
           reason: 'Leg damage (internal structure exposed)',
           additionalModifier: 0,
           triggerSource: 'leg_damage',
-          basePilotingSkill: targetUnit?.piloting,
+          basePilotingSkill: skillsInBattle(currentSession, input.targetId)
+            .piloting,
           reasonCode: PSRTrigger.LegDamage,
         }),
       );
@@ -434,7 +436,8 @@ export function emitDamagePsrEvents(input: {
         reason: '20+ damage this phase',
         additionalModifier: 0,
         triggerSource: 'phase_damage_20_plus',
-        basePilotingSkill: targetUnit?.piloting,
+        basePilotingSkill: skillsInBattle(currentSession, input.targetId)
+          .piloting,
         reasonCode: PSRTrigger.PhaseDamage20Plus,
       }),
     );

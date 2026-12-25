@@ -17,7 +17,6 @@ import {
   thrashBlockingTerrainsForHexTerrain,
   type IPhysicalAttackInput,
   type PhysicalAttackLimb,
-  type PhysicalAttackType,
 } from '@/utils/gameplay/physicalAttacks';
 import { carriedWeaponLimb } from '@/utils/gameplay/physicalAttacks/carriedWeapons';
 import { physicalAttackCircumstances } from '@/utils/gameplay/physicalAttacks/circumstances';
@@ -31,7 +30,7 @@ import { physicalFlightFacts } from '@/utils/gameplay/physicalAttacks/targetFlig
 import { buildPhysicalTerrainContext } from '@/utils/gameplay/physicalAttacks/terrain';
 import { hasMagneticClaws } from '@/utils/gameplay/physicalAttacks/unitState';
 import { raisedShieldArms } from '@/utils/gameplay/shields';
-import { waterDepthAtPosition } from '@/utils/gameplay/waterDepth';
+import { unitWaterDepth } from '@/utils/gameplay/unitInWater';
 
 import type { PhysicalAttackUnit } from './physicalAttackResolutionTypes';
 import type { PhysicalAttackSelection } from './physicalAttackSelection';
@@ -163,9 +162,8 @@ export function buildPhysicalAttackInput(options: {
         target.position,
       ),
       targetDirectlyBehindFeet: isTargetDirectlyBehindFeet(unit, target),
-      isUnderwater: isPhysicalAttackUnderwater(grid, unit, target),
-      attackerWaterDepth: physicalAttackWaterDepth(grid, unit),
-      targetWaterDepth: physicalAttackWaterDepth(grid, target),
+      attackerWaterDepth: unitWaterDepth(grid, unit),
+      targetWaterDepth: unitWaterDepth(grid, target),
       targetTonnage: target.tonnage ?? DEFAULT_TONNAGE,
       defenderHasMagneticClaws: hasMagneticClaws(target),
       targetEvading: target.isEvading,
@@ -222,25 +220,4 @@ export function buildPhysicalAttackInput(options: {
     effectiveLimb,
     targetHasINarcPods,
   };
-}
-
-function isPhysicalAttackUnderwater(
-  grid: IHexGrid | undefined,
-  attacker: PhysicalAttackUnit,
-  target: PhysicalAttackUnit,
-): boolean {
-  return (
-    grid !== undefined &&
-    (waterDepthAtPosition(grid, attacker.position) > 0 ||
-      waterDepthAtPosition(grid, target.position) > 0)
-  );
-}
-
-function physicalAttackWaterDepth(
-  grid: IHexGrid | undefined,
-  unit: PhysicalAttackUnit,
-): number | undefined {
-  return grid === undefined
-    ? undefined
-    : waterDepthAtPosition(grid, unit.position);
 }

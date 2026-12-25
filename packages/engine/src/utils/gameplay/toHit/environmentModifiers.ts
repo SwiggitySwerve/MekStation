@@ -145,7 +145,12 @@ function targetRelativeElevation(target: TargetTerrainUnitContext): number {
     return 0;
   }
 
-  if (combat?.kind === 'proto') {
+  // Infantry records an altitude only when it can fly.
+  if (
+    combat?.kind === 'proto' ||
+    combat?.kind === 'squad' ||
+    combat?.kind === 'platoon'
+  ) {
     const altitude = combat.state.altitude;
     if (altitude !== undefined && Number.isFinite(altitude) && altitude > 0) {
       return Math.floor(altitude);
