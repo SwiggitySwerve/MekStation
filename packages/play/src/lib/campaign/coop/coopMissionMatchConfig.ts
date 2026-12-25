@@ -80,3 +80,48 @@ export function coopMissionMatchConfig(
     }),
   };
 }
+
+/**
+ * The inverse of `coopMissionMatchConfig`: `encounter` with the settings a
+ * stored match was created from, so `coopMissionMatchConfig` of the result
+ * equals that config. Terrain and deployment zones are not part of a match and
+ * stay as `encounter` has them.
+ */
+export function coopMissionEncounterSettings(
+  config: Omit<ICoopMissionMatchConfig, 'optionalRules'> & {
+    readonly optionalRules?: readonly string[];
+  },
+  encounter: IEncounter,
+): IEncounter {
+  const defaultLimit = config.turnLimit === COOP_MISSION_DEFAULT_TURN_LIMIT;
+  return {
+    ...encounter,
+    mapConfig: {
+      ...encounter.mapConfig,
+      radius: config.mapRadius,
+      conditions: config.environmentalConditions,
+      minefields: config.minefields,
+    },
+    victoryConditions: [
+      ...(config.crippleThreshold === undefined
+        ? []
+        : [
+            {
+              type: VictoryConditionType.Cripple,
+              threshold: config.crippleThreshold,
+            },
+          ]),
+      ...(config.forceRetreat ? [{ type: VictoryConditionType.Retreat }] : []),
+      // No condition reads back as the default turn limit.
+      ...(defaultLimit
+        ? []
+        : [
+            {
+              type: VictoryConditionType.TurnLimit,
+              turnLimit: config.turnLimit,
+            },
+          ]),
+    ],
+    optionalRules: [...(config.optionalRules ?? [])],
+  };
+}

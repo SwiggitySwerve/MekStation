@@ -26,6 +26,7 @@ import {
   type IGameSession,
 } from '@/types/gameplay/GameSessionInterfaces';
 import { resolveJumpShakeOff } from '@/utils/gameplay/battlearmor/swarmSession';
+import { collapseBuildings } from '@/utils/gameplay/buildingCollapse';
 import { resolveDemolition } from '@/utils/gameplay/demolitionCharges';
 import { checkFlawedCooling } from '@/utils/gameplay/flawedCooling';
 import {
@@ -242,7 +243,6 @@ export function advanceInteractiveSessionPhase(
       context.diceRollerForResolvers(),
       grid,
     );
-    applyChangedSessionTerrain(grid, session, struck);
     session = settle(struck);
     // Per `wire-piloting-skill-rolls` § 5: physical-attack damage can
     // also breach the 20+ threshold. Queue any new damage PSRs before
@@ -296,6 +296,7 @@ export function advanceInteractiveSessionPhase(
 
   if (session.currentState.phase === GamePhase.End) {
     const grid = context.grid?.();
+    const sinceEnd = session.events.length;
     const blown = resolveDemolition(session, grid);
     applyChangedSessionTerrain(grid, session, blown);
     session = blown;
@@ -335,9 +336,12 @@ export function advanceInteractiveSessionPhase(
     // committed before the guard runs — matching the pre-extraction
     // behaviour where `this.session` was reassigned in place.
     const board = context.grid?.();
-    const burned = endTurnFires(
-      session,
-      context.d6RollerForResolvers() ?? missingDiceRoller,
+    const d6 = context.d6RollerForResolvers() ?? missingDiceRoller;
+    // A building that was blown up or burned down falls on whoever is in it.
+    const burned = collapseBuildings(
+      endTurnFires(session, d6, board),
+      sinceEnd,
+      d6,
       board,
     );
     applyChangedSessionTerrain(board, session, burned);

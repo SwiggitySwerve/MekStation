@@ -2,6 +2,8 @@ import type {
   AerospaceArc,
   AerospaceSubType,
 } from '../../../types/unit/AerospaceInterfaces';
+import type { BVWeaponLinkType } from '../equipmentBV/resolution';
+import type { ILargeAerospaceArcBV } from './largeAerospaceFirePool';
 
 import { UnitType } from '../../../types/unit/BattleMechInterfaces';
 
@@ -111,3 +113,22 @@ export type {
   IAerospaceArcContribution,
   IAerospaceBVBreakdown,
 } from '@/types/unit/BVBreakdownTypes';
+
+export interface IDropShipMountBV {
+  /** Partial diagnostic facts when unresolved is nonempty; never a unit BV. */
+  readonly arcs: readonly ILargeAerospaceArcBV[];
+  readonly unresolved: readonly {
+    readonly mountIndex: number;
+    readonly equipmentId: string;
+    readonly reason: string;
+  }[];
+  /** Facts per resolved weapon mount, keyed by mount index. */
+  readonly weapons: ReadonlyMap<number, ILargeAerospaceMountedWeapon>;
+}
+
+/** One weapon mount's heat (with its capacitor) and its linked equipment. */
+export interface ILargeAerospaceMountedWeapon {
+  readonly heat: number;
+  readonly link?: BVWeaponLinkType;
+  readonly capacitor: boolean;
+}

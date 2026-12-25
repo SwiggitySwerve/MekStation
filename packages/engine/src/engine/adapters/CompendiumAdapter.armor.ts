@@ -1,6 +1,7 @@
 import type { IUnitGameState } from '@/types/gameplay/GameSessionInterfaces';
 
 import { CATALOG_TO_RUNNER_LOC } from '@/simulation/runner/UnitHydrationLocations';
+import { antiArmorRaisesDamage } from '@/utils/gameplay/antiArmorMissiles';
 import {
   hitKindArmorFor,
   specialArmorFor,
@@ -46,7 +47,10 @@ export function recordedArmorTypes(
   return types &&
     Object.values(types).some(
       (type) =>
-        specialArmorFor(type) || hitKindArmorFor(type) || heatArmorFor(type),
+        specialArmorFor(type) ||
+        hitKindArmorFor(type) ||
+        heatArmorFor(type) ||
+        antiArmorRaisesDamage(type),
     )
     ? { armorTypeByLocation: types }
     : {};

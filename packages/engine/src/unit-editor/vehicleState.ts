@@ -2,7 +2,7 @@ import type { IUnitTechBaseIdentity } from '@/types/construction/TechBaseConfigu
 import type { TechBase } from '@/types/enums/TechBase';
 import type {
   ICarriedQuirks,
-  IUnitQuirkActions,
+  ICarriedQuirkActions,
 } from '@/types/unit/CarriedQuirks';
 import type { IUnitPublicationSource } from '@/types/unit/UnitPublication';
 import type {
@@ -352,7 +352,7 @@ export interface VehicleState
 export interface VehicleActions
   extends
     UnitIdentityActions<VehicleState>,
-    IUnitQuirkActions,
+    ICarriedQuirkActions,
     StoreEquipmentActions<
       VehicleLocation | VTOLLocation,
       [isTurretMounted?: boolean],

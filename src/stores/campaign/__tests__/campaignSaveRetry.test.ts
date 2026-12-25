@@ -173,7 +173,7 @@ describe('retry of a failed campaign save', () => {
 
   it('does not try again after a version conflict', async () => {
     const current: SerializedCampaign = buildSerializedCampaign(
-      campaign,
+      { ...campaign, description: 'Saved elsewhere' },
       'device-b',
       4,
     );

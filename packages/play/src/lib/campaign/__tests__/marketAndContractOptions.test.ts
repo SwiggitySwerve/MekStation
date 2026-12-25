@@ -21,7 +21,7 @@ import {
   generateAtBContracts,
   generateFollowupContract,
 } from '../contractMarket';
-import { contractEmployer } from '../contracts/contractLocation';
+import { contractEmployer } from '../contracts/contractSides';
 import { createSeededRandom } from '../events/eventProbability';
 import { generatePersonnelForDay } from '../markets/personnelMarket';
 import { applySalvage } from '../processors/salvageProcessor';

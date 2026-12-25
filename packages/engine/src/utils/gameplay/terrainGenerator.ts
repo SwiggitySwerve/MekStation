@@ -263,12 +263,14 @@ export function generateTerrain(config: TerrainGeneratorConfig): IHexTerrain[] {
   // Feature-application pass (D1): an additive overlay run after base biome
   // generation. The `rng` is reused as-is — already advanced past the base
   // pass — so the whole map is one deterministic function of the seed (D3).
-  // Omitting `presetFeatures` leaves the base grid untouched.
-  if (config.presetFeatures && config.presetFeatures.length > 0) {
-    return applyPresetFeatures(grid, config.presetFeatures, rng, width, height);
-  }
-
-  return grid;
+  // Without `presetFeatures` it only finishes the biome's own buildings.
+  return applyPresetFeatures(
+    grid,
+    config.presetFeatures ?? [],
+    rng,
+    width,
+    height,
+  );
 }
 
 // =============================================================================

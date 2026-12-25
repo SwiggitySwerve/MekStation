@@ -29,6 +29,12 @@ Declared types use their declared tonnages or the initialized host default. Miss
 
 `syncFrankenStructureToChassis` (called by the store's `setTonnage`) follows `Mek.java:712-723` and the centre-torso clamp of `Mek.java:742-775`. Donors equal to the old centre torso move to the new default tonnage, and other donors keep theirs. Legs follow `Mek`, `QuadMek.java:265-268` and `TripodMek.java:101-103`.
 
+## Building a FrankenMek
+
+`frankenMek.ts` owns who may be a FrankenMek and which donor tonnage a location may state: Experimental or Unofficial rules level and never an OmniMek (`Mek.java:565-590`, `TestMek.java:617`); every configuration and structure type. Turning it on states every location at the 'Mech's tonnage and current structure type. A location takes 10 to 100 tons (200 when the center torso is over 100), a leg at least the center torso (`Mek.java:684-706`). The center torso is the 'Mech's own tonnage and follows the tonnage control. An edit brings armor down to the new limits (`BMStructureTab.java:1004-1052`). The editor states no per-location structure type, so the structure type control is off while a design is a FrankenMek (`BMChassisView.java:937`).
+
+A FrankenMek's jump jet weighs by the tonnage of its location, never more than the center torso's; an unplaced jet weighs by the 'Mech's (`MiscType.java:856-865`).
+
 ## Compatibility and admission
 
 Absence of the entire map never enables donor weighting, even if `locationTonnage` exists. Contextless calls use the same full-mass rule with Biped configuration. There is no second compatibility formula or multiplier table.
