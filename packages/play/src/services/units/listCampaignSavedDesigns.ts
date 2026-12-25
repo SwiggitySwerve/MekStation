@@ -9,6 +9,7 @@ export interface ICampaignSavedDesign {
   readonly unitType?: string;
   readonly currentVersion?: number;
   readonly bv?: number;
+  readonly year?: number;
 }
 
 /**
@@ -34,6 +35,7 @@ export async function listCampaignSavedDesigns(): Promise<
         tonnage: row.tonnage,
         unitType: row.unitType,
         currentVersion: row.currentVersion,
+        year: row.year,
       });
     }
   }

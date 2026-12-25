@@ -48,6 +48,7 @@ import {
   type IRecordedSocket,
   type IWireEvent,
 } from './sequencedHost.test-helpers';
+import { heldGeneration } from './viewerHead.test-helpers';
 
 const MATCH_ID = 'v4-sequenced-rejoin';
 
@@ -565,6 +566,7 @@ async function dropAndResumeFromCursor(
     MATCH_ID,
     cursor,
     REPLAY_FIDELITY_READER_MAX_VERSION,
+    await heldGeneration(host, playerId),
   );
   await flushDrop();
   expect(host.isPausedForReconnect()).toBe(false);

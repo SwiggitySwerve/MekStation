@@ -86,6 +86,11 @@
     {
       "id": "er-medium-laser",
       "location": "RIGHT_TORSO"
+    },
+    {
+      "id": "lance",
+      "location": "RIGHT_ARM",
+      "slots": [4, 5, 6]
     }
   ],
   "criticalSlots": {

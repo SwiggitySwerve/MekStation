@@ -82,6 +82,25 @@ it('retains a declared XL gyro through real API persistence and loading', async 
   ).toBe(GyroType.XL);
 });
 
+it('imports a design whose file leaves the model blank, as MegaMek publishes 133', async () => {
+  const response = await post({
+    sourceFormat: 'mtf',
+    sourceText: text.replace(/^model:.*$/im, 'model:'),
+  });
+  expect(response._getStatusCode()).toBe(201);
+  const id = parseImportResponse(response).data?.unitId;
+  if (!id) throw new Error('Expected persisted unit');
+  const { req, res } = createMocks<NextApiRequest, NextApiResponse>({
+    method: 'GET',
+    query: { id },
+  });
+  await customHandler(req, res);
+  const definition = parseUnit(JSON.parse(res._getData()).parsedData);
+  expect(
+    new UnitLoaderService().mapToUnitState(definition, false),
+  ).toMatchObject({ name: 'Annihilator', model: '' });
+});
+
 it('saves the raw gyro, cockpit and heat sink tokens and the import diagnostics with the unit', async () => {
   // Java loads an unrecognised gyro, cockpit and heat sink with a default
   // (MtfFile.java:252-269, :566-598). The

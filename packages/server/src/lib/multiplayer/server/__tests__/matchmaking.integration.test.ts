@@ -49,6 +49,7 @@ import {
 
 import { InMemoryMatchStore } from '../InMemoryMatchStore';
 import { ServerMatchHost, type IMatchSocket } from '../ServerMatchHost';
+import { recordOnHost } from './viewerHead.test-helpers';
 
 interface IRecordedSend {
   parsed: IServerMessage;
@@ -281,6 +282,7 @@ describe('M3 integration — spectate a fog-on match (task 8.2)', () => {
     };
     // A frame is folded from the store, so the order must be recorded.
     await store.appendEvent('mm-spec', sealed);
+    recordOnHost(host, sealed);
     const broadcastEvent = (
       host as unknown as {
         broadcastEvent(message: IEventMessage): Promise<void>;

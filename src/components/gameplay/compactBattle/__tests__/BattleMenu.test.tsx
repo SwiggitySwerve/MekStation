@@ -12,8 +12,9 @@ function BattleMenu(props: Omit<IBattleMenuProps, 'fullscreen'>) {
 
 const mockPush = jest.fn();
 jest.mock('next/router', () => ({
-  useRouter: () => ({ push: mockPush }),
+  useRouter: () => ({ push: mockPush, ...mockRoute }),
 }));
+let mockRoute: { pathname?: string; query?: Record<string, string> } = {};
 
 type RequestFullscreen = (options?: FullscreenOptions) => Promise<void>;
 
@@ -96,6 +97,7 @@ function removeFullscreen(): void {
 
 afterEach(() => {
   mockPush.mockReset();
+  mockRoute = {};
   Object.defineProperty(document.documentElement, 'requestFullscreen', {
     configurable: true,
     value: originalRequest,
@@ -316,6 +318,38 @@ describe('BattleMenu', () => {
       expect(document.fullscreenElement).toBe(video);
       video.remove();
     });
+    it('links to the game master tools of the same local battle, and back', () => {
+      mockRoute = {
+        pathname: '/gameplay/games/[id]',
+        query: { id: 'battle-1', campaignId: 'c-1' },
+      };
+      const view = render(<BattleMenu onHelp={jest.fn()} />);
+      expect(
+        screen.getByRole('link', { name: 'Game Master Tools' }),
+      ).toHaveAttribute(
+        'href',
+        '/gameplay/games/battle-1?campaignId=c-1&mode=gm',
+      );
+
+      mockRoute = {
+        pathname: '/gameplay/games/[id]',
+        query: { id: 'battle-1', campaignId: 'c-1', gm: '1' },
+      };
+      view.rerender(<BattleMenu onHelp={jest.fn()} />);
+      expect(
+        screen.getByRole('link', { name: 'Close Game Master Tools' }),
+      ).toHaveAttribute('href', '/gameplay/games/battle-1?campaignId=c-1');
+    });
+
+    it.each([
+      ['a spectated battle', { id: 'battle-1', spectator: 'true' }],
+      ['a battle shared with a peer', { id: 'p2p-ABC234-1' }],
+    ])('offers no game master tools in %s', (_name, query) => {
+      mockRoute = { pathname: '/gameplay/games/[id]', query };
+      render(<BattleMenu onHelp={jest.fn()} />);
+      expect(screen.queryByRole('link')).not.toBeInTheDocument();
+    });
+
     it('asks for confirmation before leaving and promises nothing is saved', () => {
       render(<BattleMenu onHelp={jest.fn()} />);
 

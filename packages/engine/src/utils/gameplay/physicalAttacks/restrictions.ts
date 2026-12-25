@@ -32,6 +32,7 @@ export const canGrapplePhysical = unlessGripped(grappleRestriction);
 
 export { physicalTargetObjectInvalidReason } from './restrictionValidationShared';
 export { canKick } from './restrictionBasic';
+export { canFrenzy } from './frenzy';
 export { canLegAttack } from './legAttack';
 export { canStopSwarm, canSwarmAttack } from './swarmAttack';
 export { canDFA, canCharge } from './restrictionChargePush';

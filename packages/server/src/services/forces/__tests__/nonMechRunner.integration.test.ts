@@ -2,6 +2,7 @@ import crypto from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
 
+import type { IAdaptedUnit } from '@/engine/types';
 import type { IAIPlayer, IAIUnitState } from '@/simulation/ai/IAIPlayer';
 
 import { adaptUnit } from '@/engine/adapters/CompendiumAdapter';
@@ -163,6 +164,12 @@ class StationaryShooter implements IAIPlayer {
   }
 }
 
+/** An aircraft that has not taken off stands and fires like a ground unit. */
+const onTheGround = (unit: IAdaptedUnit): IAdaptedUnit =>
+  unit.aerospaceInit
+    ? { ...unit, aerospaceInit: { ...unit.aerospaceInit, altitude: 0 } }
+    : unit;
+
 async function duelSession(ref: string, definition?: unknown) {
   const units = [GameSide.Player, GameSide.Opponent].map((side) => ({
     id: `${side}-proof`,
@@ -181,7 +188,7 @@ async function duelSession(ref: string, definition?: unknown) {
         definition === undefined ? undefined : () => definition,
       );
       if (!value) throw new Error('Missing transport fixture');
-      return { ...value, id: unit.id };
+      return { ...onTheGround(value), id: unit.id };
     }),
   );
   return new GameEngine({ seed: 123, mapRadius: 3, turnLimit: 1 })
@@ -495,8 +502,8 @@ it.each(['catalog', 'saved'] as const)(
     }
     const session = new GameEngine({ seed: 123, mapRadius: 3, turnLimit: 4 })
       .createInteractiveSession(
-        prepared.playerAdapted,
-        prepared.opponentAdapted,
+        prepared.playerAdapted.map(onTheGround),
+        prepared.opponentAdapted.map(onTheGround),
         prepared.gameUnits,
       )
       .getSession();

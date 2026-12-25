@@ -76,6 +76,8 @@ const COMBAT_BATTLE_ARMOR_PAYLOAD_SCHEMAS = {
         'let_go',
         'host_jumped',
         'host_fell',
+        'host_in_fire',
+        'host_in_deep_water',
       ]),
       dismountDamage: finiteNumber,
     })

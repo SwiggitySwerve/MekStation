@@ -130,7 +130,7 @@ async function makeActiveHost() {
  * reads — a couple of `Promise.resolve()` ticks no longer suffice.
  */
 async function flushDrop(): Promise<void> {
-  for (let i = 0; i < 32; i++) {
+  for (let i = 0; i < 128; i++) {
     await Promise.resolve();
   }
 }

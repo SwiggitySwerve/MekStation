@@ -139,3 +139,48 @@ describe('buildPosturePaletteEntries', () => {
     expect(entries).toHaveLength(0);
   });
 });
+
+describe('Turn While Prone', () => {
+  const entryFor = (
+    action: 'TURN_PRONE' | 'STAND_UP' | 'CAREFUL_STAND',
+    overrides: Partial<ITacticalCommandContext>,
+  ) =>
+    buildPosturePaletteEntries({
+      capability,
+      commandContext: makeContext(overrides),
+      bestRemainingMp: 6,
+    }).find((entry) => entry.action === action);
+
+  it('is offered to a prone unit only', () => {
+    expect(entryFor('TURN_PRONE', { activeUnitProne: true })).toMatchObject({
+      label: 'Turn While Prone',
+      disabled: false,
+    });
+    expect(entryFor('TURN_PRONE', {})).toBeUndefined();
+  });
+
+  it('is refused with a sentence after MP use with a destroyed gyro', () => {
+    const fallen = {
+      activeUnitProne: true,
+      activeUnitMpSpentBeforeFall: 5,
+      activeUnitComponentDamage: { gyroHits: 2 } as never,
+    };
+    expect(entryFor('TURN_PRONE', fallen)).toMatchObject({
+      disabled: true,
+      disabledReason:
+        'With a destroyed gyro a prone unit turns one hexside only, before using other MP.',
+    });
+  });
+
+  it('leaves standing only what the MP left after a fall pays for', () => {
+    const fallen = { activeUnitProne: true, activeUnitMpSpentBeforeFall: 5 };
+    expect(entryFor('TURN_PRONE', fallen)?.disabled).toBe(false);
+    expect(entryFor('STAND_UP', fallen)?.disabled).toBe(true);
+    expect(
+      entryFor('CAREFUL_STAND', {
+        activeUnitProne: true,
+        activeUnitMpSpentBeforeFall: 2,
+      })?.disabledReason,
+    ).toBe('Too much MP used for a careful stand.');
+  });
+});

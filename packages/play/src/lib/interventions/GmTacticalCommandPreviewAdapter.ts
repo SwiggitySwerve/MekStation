@@ -52,14 +52,6 @@ type CombatCorrectionBuilder = <TState>(
 ) => GmCombatInterventionCorrection;
 type PublicSummaryBuilder = (unitName: string) => string;
 
-export interface IGmTacticalCommandIntent {
-  readonly commandId: GmTacticalCommandId;
-  readonly activeUnitId: string | null;
-  readonly selectedUnitId: string | null;
-  readonly targetUnitId: string | null;
-  readonly phase: GamePhase;
-}
-
 export interface ICreateGmTacticalCommandPreviewInput<TState> {
   readonly ledger: InterventionLedger<TState>;
   readonly state: TState;

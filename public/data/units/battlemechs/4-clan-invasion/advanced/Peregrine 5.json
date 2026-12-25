@@ -179,6 +179,7 @@
   "mulId": 2476,
   "role": "Sniper",
   "source": "TR:3055U",
+  "clanName": "Horned Owl",
   "weaponQuirks": {
     "CT:10:CLHeavyMediumLaser": ["stable_weapon"]
   }

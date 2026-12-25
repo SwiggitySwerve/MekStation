@@ -15,6 +15,7 @@ import type {
 import { IconButton } from '@/components/ui/IconButton';
 import { useGameplayStore } from '@/stores/useGameplayStore';
 import { DEFAULT_MAP_LAYER_STATE } from '@/types/gameplay';
+import { isInFlight } from '@/utils/gameplay/aerospace/flightState';
 import { holdStatusLines } from '@/utils/gameplay/battlearmor/swarm';
 import { isPhaseActivationEligible } from '@/utils/gameplay/unitOperability';
 
@@ -23,6 +24,7 @@ import type { MapInteractionState } from './HexMapDisplay/useMapInteraction';
 
 import { useBattleSurface } from './compactBattle/BattleSurface';
 import { ConcedeButton } from './ConcedeButton';
+import { DeclareResultControl } from './DeclareResultControl';
 import { FoggedContactPanel } from './FoggedContactPanel';
 import { HotkeyHelpOverlay, HotkeyHintBadge } from './help/HotkeyHelpOverlay';
 import { Minimap } from './minimap/Minimap';
@@ -389,17 +391,33 @@ export function WithdrawalTrailingActions({
           onDeclareWithdrawal={() => {}}
         />
       )}
-      {ownedInPlay && !selectedUnit.isWithdrawing && isPlayerTurn && (
-        <WithdrawDisclosure
-          unitId={selectedUnit.id}
-          onDeclareWithdrawal={(unitId, edge) => {
-            interactiveSession.declareWithdrawal(unitId, edge);
-            const state = useGameplayStore.getState();
-            if (state.interactiveSession === interactiveSession)
-              state.setSession(interactiveSession.getSession());
-          }}
-        />
-      )}
+      {/* An aircraft in flight leaves by its flight orders. */}
+      {ownedInPlay &&
+        !selectedUnit.isWithdrawing &&
+        !isInFlight(selectedUnit) &&
+        isPlayerTurn && (
+          <WithdrawDisclosure
+            unitId={selectedUnit.id}
+            onDeclareWithdrawal={(unitId, edge) => {
+              interactiveSession.declareWithdrawal(unitId, edge);
+              const state = useGameplayStore.getState();
+              if (state.interactiveSession === interactiveSession)
+                state.setSession(interactiveSession.getSession());
+            }}
+          />
+        )}
+      <DeclareResultControl
+        session={interactiveSession.getSession()}
+        side={playerSide}
+        authority="alone"
+        onDeclare={(winner) => {
+          // Concede's watcher below opens the victory screen.
+          interactiveSession.declareResult(undefined, winner);
+          const state = useGameplayStore.getState();
+          if (state.interactiveSession === interactiveSession)
+            state.setSession(interactiveSession.getSession());
+        }}
+      />
       <ConcedeButton
         interactiveSession={interactiveSession}
         sessionId={sessionId}

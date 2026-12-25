@@ -22,6 +22,7 @@ export const PILOT_STATUS_LABEL: Readonly<Record<CampaignPilotStatus, string>> =
     [CampaignPilotStatus.Active]: 'Active',
     [CampaignPilotStatus.Wounded]: 'Wounded',
     [CampaignPilotStatus.Critical]: 'Critical',
+    [CampaignPilotStatus.OnLeave]: 'On Leave',
     [CampaignPilotStatus.MIA]: 'MIA',
     [CampaignPilotStatus.KIA]: 'KIA',
     [CampaignPilotStatus.Retired]: 'Retired',

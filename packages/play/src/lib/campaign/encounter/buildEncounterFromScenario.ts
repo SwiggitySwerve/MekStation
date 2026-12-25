@@ -26,6 +26,7 @@ import type {
   IVictoryCondition,
 } from '@/types/encounter';
 import type { IEnvironmentalConditions } from '@/types/gameplay';
+import type { EncounterMission } from '@/types/scenario/BattleMission';
 
 import {
   battleConditions,
@@ -76,21 +77,44 @@ export interface IScenarioGeneratedPayload {
 /**
  * Derive victory conditions from the AtB scenario type.
  *
- * Mirrors the intent of each AtB scenario: standup / breakthrough are
- * destruction fights, hold-the-line / base-attack are turn-limited
- * objective holds, chase / extraction are cripple-and-disengage. The
- * mapping is deterministic so re-running a day yields identical
- * conditions.
+ * A base attack is fought for the base and a breakthrough for the far edge,
+ * once it is known who attacks. Standup is a destruction fight; hold-the-line,
+ * chase and extraction are cripple-and-disengage. The mapping is deterministic
+ * so re-running a day yields identical conditions.
  */
 function deriveVictoryConditions(
   scenarioType: string,
+  isAttacker?: boolean,
 ): readonly IVictoryCondition[] {
+  const mission = MISSION_BY_SCENARIO[scenarioType];
+  if (mission && isAttacker !== undefined)
+    return [
+      {
+        type: VictoryConditionType.Mission,
+        mission: {
+          kind: mission.kind,
+          attacker: isAttacker ? 'player' : 'opponent',
+        },
+      },
+      { type: VictoryConditionType.TurnLimit, turnLimit: mission.turnLimit },
+    ];
   return (
     VICTORY_CONDITIONS_BY_SCENARIO[scenarioType] ?? [
       { type: VictoryConditionType.DestroyAll },
     ]
   );
 }
+
+/** The scenario types whose objective a battle can judge. */
+const MISSION_BY_SCENARIO: Readonly<
+  Record<
+    string,
+    { readonly kind: EncounterMission['kind']; readonly turnLimit: number }
+  >
+> = {
+  base_attack: { kind: 'base', turnLimit: 15 },
+  breakthrough: { kind: 'breakthrough', turnLimit: 12 },
+};
 
 const VICTORY_CONDITIONS_BY_SCENARIO: Record<
   string,
@@ -246,7 +270,10 @@ export function buildEncounterFromScenario(
   createdAt: string,
 ): IEncounter {
   const opForConfig = deriveOpForConfig(payload.opForBV);
-  const victoryConditions = deriveVictoryConditions(payload.scenarioType);
+  const victoryConditions = deriveVictoryConditions(
+    payload.scenarioType,
+    payload.isAttacker,
+  );
   const mapConfig = deriveMapConfiguration(payload.conditions, payload.opForBV);
 
   // Resolve the player force from the contract's assigned combat team.
@@ -299,14 +326,15 @@ export function formatScenarioType(scenarioType: string): string {
 /** The map and the goal of a contract battle. */
 export function battleSetup({
   scenarioType,
+  isAttacker,
   conditions,
-}: Pick<IContractBattle, 'scenarioType' | 'conditions'>): Pick<
+}: Pick<IContractBattle, 'scenarioType' | 'isAttacker' | 'conditions'>): Pick<
   IEncounter,
   'mapConfig' | 'victoryConditions'
 > {
   return {
     // Four to six units a side play on the middle board size.
     mapConfig: { ...deriveMapConfiguration(conditions, 0), radius: 8 },
-    victoryConditions: deriveVictoryConditions(scenarioType),
+    victoryConditions: deriveVictoryConditions(scenarioType, isAttacker),
   };
 }

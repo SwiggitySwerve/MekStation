@@ -52,6 +52,7 @@ import { type IIntent, nowIso } from '@/types/multiplayer/Protocol';
 
 import { InMemoryMatchStore } from '../InMemoryMatchStore';
 import { ServerMatchHost } from '../ServerMatchHost';
+import { headOf } from './viewerHead.test-helpers';
 
 const MATCH = 'm-backpressure-facts';
 
@@ -213,6 +214,22 @@ async function seatedHost() {
   const sockB = makeSocket();
   expect(await host.admitSocket(sockA, 'pA')).not.toBeNull();
   expect(await host.admitSocket(sockB, 'pB')).not.toBeNull();
+  await host.handleSessionJoin(
+    sockA as never,
+    'pA',
+    undefined,
+    undefined,
+    undefined,
+    REPLAY_FIDELITY_READER_MAX_VERSION,
+  );
+  await host.handleSessionJoin(
+    sockB as never,
+    'pB',
+    undefined,
+    undefined,
+    undefined,
+    REPLAY_FIDELITY_READER_MAX_VERSION,
+  );
   return { host, sockA, sockB };
 }
 
@@ -324,6 +341,7 @@ describe('per-viewer fact fan-out honours the bounded queue', () => {
       MATCH,
       lastHeld as number,
       REPLAY_FIDELITY_READER_MAX_VERSION,
+      headOf(sockB.sent).streamGeneration,
     );
 
     const replayed = deliveredSequences(rejoined);

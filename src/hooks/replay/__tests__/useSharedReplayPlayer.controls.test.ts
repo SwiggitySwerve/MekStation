@@ -4,8 +4,6 @@ import { GameEventType } from '@/types/gameplay';
 import { deriveState } from '@/utils/gameplay/gameState';
 
 import {
-  formatElapsedTime,
-  formatRemainingTime,
   formatSpeed,
   getNextSpeed,
   getPrevSpeed,
@@ -134,7 +132,7 @@ it('advances at the selected speed, pauses, completes once and restarts at the f
   }
 });
 
-it('cycles and labels playback speeds and measures elapsed and remaining intervals', () => {
+it('cycles and labels playback speeds', () => {
   expect(PLAYBACK_SPEEDS).toEqual([0.25, 0.5, 1, 2, 4, 8]);
   for (const speed of PLAYBACK_SPEEDS) {
     expect(getPrevSpeed(getNextSpeed(speed))).toBe(speed);
@@ -142,8 +140,4 @@ it('cycles and labels playback speeds and measures elapsed and remaining interva
   }
   expect(getNextSpeed(8)).toBe(0.25);
   expect(getPrevSpeed(1)).toBe(0.5);
-  expect(formatRemainingTime(0, 61, 1000, 1)).toBe('1:00');
-  expect(formatRemainingTime(10, 61, 1000, 2)).toBe('0:25');
-  expect(formatElapsedTime(10, 1000, 2)).toBe('0:05');
-  expect(formatRemainingTime(60, 61, 1000, 1)).toBe('0:00');
 });

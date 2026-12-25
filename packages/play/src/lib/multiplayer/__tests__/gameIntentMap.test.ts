@@ -18,6 +18,7 @@ import {
   ejectIntent,
   endPhaseIntent,
   goProneIntent,
+  changeAltitudeIntent,
   passActivationIntent,
   requestSpotIntent,
   standIntent,
@@ -249,6 +250,24 @@ describe('toServerIntent go-prone', () => {
 
   it('returns null for go-prone without a unit id', () => {
     expect(toServerIntent(goProneIntent(PEER, { unitId: '' }))).toBeNull();
+  });
+});
+
+describe('toServerIntent change altitude', () => {
+  it('maps an altitude order to a ChangeAltitude wire payload', () => {
+    const order = {
+      kind: 'ChangeAltitude',
+      unitId: 'player-1',
+      direction: 'up',
+    } as const;
+    const wire = toServerIntent(hostedBattleIntent(PEER, order));
+    expect(wire).toEqual(order);
+    expect(IntentPayloadSchema.safeParse(wire).success).toBe(true);
+    expect(
+      toServerIntent(
+        changeAltitudeIntent(PEER, { unitId: '', direction: 'up' }),
+      ),
+    ).toBeNull();
   });
 });
 

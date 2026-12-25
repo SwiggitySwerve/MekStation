@@ -7,11 +7,17 @@
 import { rm } from 'node:fs/promises';
 import path from 'node:path';
 
+import type { InteractiveSession } from '@/engine/InteractiveSession';
 import type { IMatchMeta } from '@/lib/multiplayer/server/IMatchStore';
-import type { IGameEvent } from '@/types/gameplay/GameSessionInterfaces';
+import type { IHexGrid } from '@/types/gameplay';
+import type {
+  IGameEvent,
+  IGameSession,
+} from '@/types/gameplay/GameSessionInterfaces';
 import type { IIntent, IServerMessage } from '@/types/multiplayer/Protocol';
 
 import { buildGmCombatRewindCommitDeps } from '@/api-routes/rewindCommitDeps';
+import { recordEvent } from '@/engine/__tests__/recordEvent';
 import { readEffectiveStreamHead } from '@/lib/events/journal/EventHistoryEffectiveStreamHead';
 import { SQLiteEventHistoryBranchStore } from '@/lib/events/journal/SQLiteEventHistoryBranchStore';
 import { revisionForMatchSequence } from '@/lib/multiplayer/server/history/matchStoreBranchSegmentReader';
@@ -52,6 +58,7 @@ import {
   recoverStoredMatchSession,
 } from '../matchUnitBootstrap';
 import { ServerMatchHost } from '../ServerMatchHost';
+import { digestCommandPostState } from '../ServerMatchHostDecision';
 
 export const CREW_MATCH = 'coop-unit-control';
 export const CAMPAIGN_SESSION = 'campaign-crew';
@@ -148,6 +155,11 @@ export interface ICrewOptions {
   readonly units?: IMatchMeta['unitBootstrap'];
   /** Older turn order: a declaration stays sealed until its phase closes. */
   readonly sealedUntilPhaseClose?: boolean;
+  /**
+   * Changes to the board before the battle opens, so that the opening event
+   * records them and every host and rebuild reads the same terrain.
+   */
+  readonly terrain?: (grid: IHexGrid) => void;
 }
 
 export class CrewBattle {
@@ -181,7 +193,7 @@ export class CrewBattle {
 
   private async launch(options: ICrewOptions): Promise<void> {
     _setCombatJournalAuthorityModeForTests(
-      options.authority === false ? null : 'enabled',
+      options.authority === false ? 'off' : 'enabled',
     );
     const created = getUnitRepository().create({
       chassis: 'Atlas',
@@ -289,6 +301,7 @@ export class CrewBattle {
     const bootstrap = await buildMatchHostBootstrapFromMeta(meta, {
       diceSeed: 1,
     });
+    options.terrain?.(bootstrap.grid);
     this.host = ServerMatchHost.create(CREW_MATCH, this.store, {
       ...bootstrap,
       ...(options.sealedUntilPhaseClose ? { sequencedTurns: false } : {}),
@@ -354,6 +367,29 @@ export class CrewBattle {
       `${playerId}-connection`,
       playerId,
     );
+  }
+
+  /**
+   * Add one event a rule would have written, to the live battle and, on a
+   * journaled host, to the stored battle the next order is decided from.
+   */
+  async record(
+    write: (game: IGameSession, sequence: number) => IGameEvent,
+  ): Promise<void> {
+    const session = Reflect.get(this.host, 'session') as InteractiveSession;
+    recordEvent(session, write);
+    if (!this.host.isJournalAuthorityEnabled()) return;
+    const game = session.getSession();
+    const event = game.events[game.events.length - 1];
+    const result = await this.store.appendCommandBatch(CREW_MATCH, {
+      commandId: `recorded-${event.sequence}`,
+      actorId: 'server:test',
+      expectedRevision: event.sequence,
+      events: [event],
+      expectedPostStateDigest: digestCommandPostState(game),
+      journalAuthorityCommand: true,
+    });
+    expect(result.kind).toBe('committed');
   }
 
   pass = (playerId: string, unitId: string) =>

@@ -59,14 +59,16 @@ export const TeamLayoutSchema = z.enum([
 ]);
 
 /**
- * The layouts a host can choose. A battle has two sides, so the free-for-all
- * ones are only read, for matches stored before they left the form.
+ * The layouts a host can choose. The larger free-for-all ones are only read,
+ * for matches stored before they left the form.
  */
 export const HOSTED_LAYOUTS = [
   '1v1',
   '2v2',
   '3v3',
   '4v4',
+  'ffa-3',
+  'ffa-4',
 ] as const satisfies readonly TeamLayout[];
 
 // =============================================================================
@@ -114,6 +116,11 @@ const LAYOUT_SPECS: Readonly<
   'ffa-7': { sides: 7, seatsPerSide: 1 },
   'ffa-8': { sides: 8, seatsPerSide: 1 },
 };
+
+/** Whether the layout sets one side against one other. */
+export function hasTwoSides(layout: TeamLayout): boolean {
+  return seatLayoutSpec(layout).sides.length === 2;
+}
 
 /**
  * Resolve a layout to its side roster + per-side seat count. Throws on

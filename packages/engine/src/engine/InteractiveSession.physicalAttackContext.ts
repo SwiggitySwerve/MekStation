@@ -2,7 +2,7 @@ import type { IUnitGameState, IHexGrid } from '@/types/gameplay';
 import type { IPhysicalAttackContext } from '@/utils/gameplay/gameSession';
 import type { IWeaponLocationSource } from '@/utils/gameplay/gameSessionPhysicalWeaponUsage';
 import type {
-  PhysicalAttackLimb,
+  PhysicalOrderLimb,
   PhysicalAttackType,
 } from '@/utils/gameplay/physicalAttacks';
 
@@ -72,7 +72,7 @@ export function withRuntimePhysicalWeaponLocationById(
 
 export function buildJumpJetAttackSessionContext(input: {
   readonly attackType: PhysicalAttackType;
-  readonly limb: PhysicalAttackLimb | undefined;
+  readonly limb: PhysicalOrderLimb | undefined;
   readonly baseContext: IPhysicalAttackContext;
   readonly elevationDifference: number;
   readonly jumpMP: number;

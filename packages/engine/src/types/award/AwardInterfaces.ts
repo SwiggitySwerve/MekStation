@@ -232,53 +232,6 @@ export interface IAwardCheckResult {
 }
 
 // =============================================================================
-// Type Guards
-// =============================================================================
-
-/**
- * Type guard for IAward.
- */
-export function isAward(obj: unknown): obj is IAward {
-  if (typeof obj !== 'object' || obj === null) return false;
-  const award = obj as IAward;
-  return (
-    typeof award.id === 'string' &&
-    typeof award.name === 'string' &&
-    typeof award.description === 'string' &&
-    typeof award.category === 'string' &&
-    typeof award.rarity === 'string' &&
-    typeof award.criteria === 'object'
-  );
-}
-
-/**
- * Type guard for IPilotAward.
- */
-export function isPilotAward(obj: unknown): obj is IPilotAward {
-  if (typeof obj !== 'object' || obj === null) return false;
-  const pilotAward = obj as IPilotAward;
-  return (
-    typeof pilotAward.awardId === 'string' &&
-    typeof pilotAward.earnedAt === 'string' &&
-    typeof pilotAward.context === 'object' &&
-    typeof pilotAward.timesEarned === 'number'
-  );
-}
-
-/**
- * Type guard for IPilotStats.
- */
-export function isPilotStats(obj: unknown): obj is IPilotStats {
-  if (typeof obj !== 'object' || obj === null) return false;
-  const stats = obj as IPilotStats;
-  return (
-    typeof stats.combat === 'object' &&
-    typeof stats.career === 'object' &&
-    typeof stats.updatedAt === 'string'
-  );
-}
-
-// =============================================================================
 // Utility Functions
 // =============================================================================
 
@@ -312,17 +265,6 @@ export function createEmptyCareerStats(): IPilotCareerStats {
     victories: 0,
     defeats: 0,
     draws: 0,
-  };
-}
-
-/**
- * Create empty pilot stats.
- */
-export function createEmptyPilotStats(): IPilotStats {
-  return {
-    combat: createEmptyCombatStats(),
-    career: createEmptyCareerStats(),
-    updatedAt: new Date().toISOString(),
   };
 }
 

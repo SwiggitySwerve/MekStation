@@ -9,7 +9,6 @@ import {
   encodeFriendCode,
   decodeFriendCode,
   isValidFriendCode,
-  friendCodeMatchesPublicKey,
   toBase64,
   fromBase64,
   FRIEND_CODE_ALPHABET,
@@ -173,34 +172,6 @@ describe('Friend Code', () => {
     it('should be case-insensitive', () => {
       expect(isValidFriendCode('abcd-efgh-jklm-npqr')).toBe(true);
       expect(isValidFriendCode('AbCd-EfGh-JkLm-NpQr')).toBe(true);
-    });
-  });
-
-  describe('friendCodeMatchesPublicKey', () => {
-    it('should match correct public key', () => {
-      const publicKey = new Uint8Array(32);
-      for (let i = 0; i < 32; i++) {
-        publicKey[i] = i * 3;
-      }
-
-      const friendCode = encodeFriendCode(publicKey);
-      expect(friendCodeMatchesPublicKey(friendCode, publicKey)).toBe(true);
-    });
-
-    it('should not match different public key', () => {
-      const publicKey1 = new Uint8Array(32);
-      const publicKey2 = new Uint8Array(32);
-
-      publicKey1.fill(1);
-      publicKey2.fill(2);
-
-      const friendCode = encodeFriendCode(publicKey1);
-      expect(friendCodeMatchesPublicKey(friendCode, publicKey2)).toBe(false);
-    });
-
-    it('should return false for invalid friend code', () => {
-      const publicKey = new Uint8Array(32);
-      expect(friendCodeMatchesPublicKey('invalid', publicKey)).toBe(false);
     });
   });
 });

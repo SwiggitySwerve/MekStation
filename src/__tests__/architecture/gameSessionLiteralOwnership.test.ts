@@ -39,6 +39,9 @@ const OWNER = new Set(
     'src/utils/gameplay/gameSessionCore.ts#hydrateGameSessionFromEvents',
     'src/utils/gameplay/gameSessionEvents.ts#appendEvent',
     'src/utils/gameplay/gameSessionEvents.ts#adoptLocalBatch',
+    // A view refuses appends, or keeps only the events made through it.
+    'src/utils/gameplay/gameSessionEvents.ts#viewSession',
+    'src/utils/gameplay/gameSessionEvents.ts#appendThroughView',
   ].map(srcPath),
 );
 

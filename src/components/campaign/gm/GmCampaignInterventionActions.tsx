@@ -39,7 +39,7 @@ export type GmCorrectionRequest =
   | {
       readonly type: GmRecordFixType;
       /** The repair ticket, salvage battle or unit the GM picked. */
-      readonly targetId: string;
+      readonly target: IGmFixTarget;
       readonly reason: string;
     };
 
@@ -208,7 +208,7 @@ export function GmCampaignInterventionActions({
         reason: why,
       });
     } else if (target) {
-      onPreview({ type: correctionType, targetId: target.id, reason: why });
+      onPreview({ type: correctionType, target, reason: why });
     }
   };
 
@@ -280,7 +280,10 @@ export function GmCampaignInterventionActions({
           <div className="min-w-[16rem] flex-1">
             <Select
               label={FIX_EFFECTS[fixType].field}
-              options={targets.map(({ id, label }) => ({ value: id, label }))}
+              options={targets.map(({ id, label, note }) => ({
+                value: id,
+                label: note ? `${label} (${note})` : label,
+              }))}
               value={target.id}
               onChange={(event) => edit(() => setTargetId(event.target.value))}
               data-testid="gm-ledger-target"

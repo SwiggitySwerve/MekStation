@@ -12,10 +12,10 @@ import {
 } from '@/types/gameplay';
 import { TerrainType } from '@/types/gameplay/TerrainTypes';
 import {
-  swarmDamage,
   swarmHitLocation,
   holdStatusLines,
 } from '@/utils/gameplay/battlearmor/swarm';
+import { swarmDamage } from '@/utils/gameplay/battlearmor/swarmDamage';
 import { dislodgeByFall } from '@/utils/gameplay/battlearmor/swarmDislodge';
 import { resolveJumpShakeOff } from '@/utils/gameplay/battlearmor/swarmSession';
 import { DEFAULT_COMPONENT_DAMAGE } from '@/utils/gameplay/componentDamage';

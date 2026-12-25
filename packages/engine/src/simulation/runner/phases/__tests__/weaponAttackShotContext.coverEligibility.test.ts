@@ -96,7 +96,7 @@ function makeAdaptedMech(
   };
 }
 
-function makeAdaptedTrackedVehicle(
+function makeAdaptedHovercraft(
   id: string,
   side: GameSide,
   position: { q: number; r: number },
@@ -130,7 +130,7 @@ function makeAdaptedTrackedVehicle(
     structure: { front: 6, left: 6, right: 6, rear: 6, turret: 6 },
     unitType: UnitType.VEHICLE,
     vehicleInit: {
-      motionType: GroundMotionType.TRACKED,
+      motionType: GroundMotionType.HOVER,
       originalCruiseMP: 4,
       armor: vehicleArmor,
       structure: vehicleStructure,
@@ -141,6 +141,7 @@ function makeAdaptedTrackedVehicle(
 function makeCoverGrid(
   midOverrides: Partial<Pick<IHex, 'elevation' | 'terrain'>>,
   targetTerrain = 'clear',
+  targetElevation = 0,
 ): IHexGrid {
   const grid = createMinimalGrid(4);
   const mid = grid.hexes.get('1,0')!;
@@ -150,7 +151,11 @@ function makeCoverGrid(
     terrain: midOverrides.terrain ?? 'clear',
   });
   const target = grid.hexes.get('2,0')!;
-  grid.hexes.set('2,0', { ...target, elevation: 0, terrain: targetTerrain });
+  grid.hexes.set('2,0', {
+    ...target,
+    elevation: targetElevation,
+    terrain: targetTerrain,
+  });
   return grid;
 }
 
@@ -341,7 +346,7 @@ describe('buildWeaponAttackShotContext — family-specific cover eligibility (R2
     { q: 0, r: 0 },
     Facing.Northeast,
   );
-  const targetVehicle = makeAdaptedTrackedVehicle(
+  const targetVehicle = makeAdaptedHovercraft(
     'o-veh',
     GameSide.Opponent,
     { q: 2, r: 0 },
@@ -355,9 +360,9 @@ describe('buildWeaponAttackShotContext — family-specific cover eligibility (R2
   );
 
   it.each([false, true])(
-    'denies elevation partial cover and hull-down bonus to tracked vehicle (hullDown=%s), matching InteractiveSession',
+    'denies elevation partial cover and hull-down bonus to a hovercraft (hullDown=%s), matching InteractiveSession',
     (targetHullDown) => {
-      const grid = makeCoverGrid({ elevation: 1 });
+      const grid = makeCoverGrid({ elevation: 1 }, 'clear', 1);
       const session = buildWeaponPhaseSession({
         grid,
         playerAdapted: attackerMech,
@@ -393,7 +398,7 @@ describe('buildWeaponAttackShotContext — family-specific cover eligibility (R2
   );
 
   it.each([false, true])(
-    'denies depth-1 water partial cover and hull-down bonus to tracked vehicle (hullDown=%s), matching live cover eligibility',
+    'denies depth-1 water partial cover and hull-down bonus to a hovercraft (hullDown=%s), matching live cover eligibility',
     (targetHullDown) => {
       const grid = makeCoverGrid({ elevation: 0 }, TerrainType.Water);
       const session = buildWeaponPhaseSession({
@@ -432,7 +437,7 @@ describe('buildWeaponAttackShotContext — family-specific cover eligibility (R2
     },
   );
 
-  it('denies adjacent building cover and damageableCoverProvider to tracked vehicle while preserving it for BattleMech', () => {
+  it('denies adjacent building cover and damageableCoverProvider to a hovercraft while preserving it for BattleMech', () => {
     const buildingTerrain = terrainStringFromFeatures([
       {
         type: TerrainType.Building,
@@ -441,10 +446,12 @@ describe('buildWeaponAttackShotContext — family-specific cover eligibility (R2
         constructionFactor: 15,
       },
     ]);
+    // The building reaches exactly the top of the unit behind it.
     const grid = makeCoverGrid({ elevation: 0, terrain: buildingTerrain });
+    const vehicleGrid = makeCoverGrid({ terrain: buildingTerrain }, 'clear', 1);
 
     const vehicleSession = buildWeaponPhaseSession({
-      grid,
+      grid: vehicleGrid,
       playerAdapted: attackerMech,
       opponentAdapted: targetVehicle,
       gameUnits: makeGameUnits(
@@ -457,7 +464,12 @@ describe('buildWeaponAttackShotContext — family-specific cover eligibility (R2
       ),
       targetHullDown: false,
     });
-    const vehicleShot = runShotContext(vehicleSession, grid, 'p-mech', 'o-veh');
+    const vehicleShot = runShotContext(
+      vehicleSession,
+      vehicleGrid,
+      'p-mech',
+      'o-veh',
+    );
     expect(vehicleShot?.targetPartialCover).toBe(false);
     expect(vehicleShot?.damageableCoverProvider).toBeUndefined();
 
@@ -582,8 +594,9 @@ describe('buildWeaponAttackShotContext — family-specific cover eligibility (R2
 
   it('handles non-Mech combatState without unitType, other non-Mech unitTypes, and legacy untyped BattleMechs', () => {
     const grid = makeCoverGrid({ elevation: 1 });
+    const lowGrid = makeCoverGrid({ elevation: 1 }, 'clear', 1);
     const vehSession = buildWeaponPhaseSession({
-      grid,
+      grid: lowGrid,
       playerAdapted: attackerMech,
       opponentAdapted: targetVehicle,
       gameUnits: makeGameUnits(
@@ -600,7 +613,7 @@ describe('buildWeaponAttackShotContext — family-specific cover eligibility (R2
     // Vehicle combatState with missing unitType must still be denied Mek cover.
     const combatStateOnlyShot = runShotContext(
       vehSession,
-      grid,
+      lowGrid,
       'p-mech',
       'o-veh',
       { unitType: undefined },
@@ -626,7 +639,7 @@ describe('buildWeaponAttackShotContext — family-specific cover eligibility (R2
       UnitType.VTOL,
       UnitType.SUPPORT_VEHICLE,
     ]) {
-      const shot = runShotContext(mechSession, grid, 'p-mech', 'o-mech', {
+      const shot = runShotContext(mechSession, lowGrid, 'p-mech', 'o-mech', {
         unitType: nonMechType,
       });
       expect(shot?.targetPartialCover).toBe(false);

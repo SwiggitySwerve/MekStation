@@ -8,6 +8,7 @@ import type {
   ICriticalSlotEntry,
 } from '@/utils/gameplay/criticalHitResolution/types';
 
+import { withCockpitSeatKilled } from '../crewSeats';
 import { markCriticalSlotManifestEntryDestroyed } from '../criticalHitResolution/manifest';
 import { afterSwitchedGearCritical } from '../gameState/switchedEquipmentState';
 
@@ -303,7 +304,10 @@ export function applyPhysicalEquipmentCriticalEvents(
       continue;
     }
     const { payload } = event;
-    const damaged = applyDamagedPhysicalEquipmentCritical(nextUnit, payload);
+    const damaged = applyDamagedPhysicalEquipmentCritical(
+      withCockpitSeatKilled(nextUnit, payload),
+      payload,
+    );
     // The slot is marked on the unit and a lost capacitor's charge ends, as the
     // battle's CriticalHitResolved fold does.
     const criticalSlotManifest = markCriticalSlotManifestEntryDestroyed(

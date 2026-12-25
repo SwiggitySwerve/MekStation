@@ -180,10 +180,8 @@ it('adds quirks to a new design and offers only quirks that do something', () =>
   expect(offered).toContain('good_rep_1');
   expect(offered).toContain('rugged_1');
   expect(offered).toContain('obsolete');
-  // Searchlight does nothing; MegaMek keeps the rest from a 50-ton 'Mech with
-  // both hands and no arm weapon.
+  // MegaMek keeps these from a 50-ton 'Mech with both hands and no arm weapon.
   for (const id of [
-    'searchlight',
     'atmo_flyer',
     'oversized',
     'barrel_fists_la',

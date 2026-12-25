@@ -32,7 +32,6 @@ import {
   buildFieldGun,
   deriveFieldGunCrewCount,
   findFieldGunById,
-  getDeployedFieldGunTonnage,
   getFieldGunConstructionTonnage,
 } from '@/utils/construction/infantry/fieldGuns';
 import {
@@ -54,11 +53,6 @@ import {
   INF_VALIDATION_RULE_IDS,
 } from '@/utils/construction/infantry/validation';
 import { getInfantryWeaponTable } from '@/utils/construction/infantry/weaponTable';
-
-import {
-  INFANTRY_CONSTRUCTION_FIXTURES,
-  FIELD_GUN_AC5_PLATOON,
-} from './infantry-construction-fixtures';
 
 // =============================================================================
 // Scenario helpers
@@ -366,7 +360,7 @@ describe('VAL-INF-FIELD-GUN: Field gun crew accounting', () => {
   it('field-gun deployed tonnage is tracked but construction tonnage is zero', () => {
     const ac5 = buildFieldGun(requiredFieldGunEntry('ac5'));
     const specShape: IFieldGun = ac5;
-    expect(getDeployedFieldGunTonnage('ac5')).toBe(8);
+    expect(findFieldGunById('ac5')?.tonnage).toBe(8);
     expect(getFieldGunConstructionTonnage(specShape)).toBe(0);
   });
 
@@ -605,36 +599,12 @@ describe('validateInfantryConstruction (composite)', () => {
   });
 });
 
-describe('IInfantryUnit construction fixtures', () => {
-  it('defines the four named fixtures requested by task 10.2', () => {
-    expect(
-      INFANTRY_CONSTRUCTION_FIXTURES.map((fixture) => fixture.name),
-    ).toEqual([
-      'Foot Rifle Platoon',
-      'Jump SRM Platoon',
-      'Mechanized MG Platoon',
-      'Field Gun (AC/5) Platoon',
-    ]);
-  });
-
-  it('fixtures use the spec-name motiveType and antiMechTraining fields', () => {
-    for (const fixture of INFANTRY_CONSTRUCTION_FIXTURES) {
-      expect(Object.values(InfantryMotive)).toContain(fixture.motiveType);
-      expect(typeof fixture.antiMechTraining).toBe('boolean');
-      expect(totalTroopers(fixture.platoonComposition)).toBe(
-        fixture.expectedTroopers,
-      );
-    }
-  });
-
-  it('Field Gun (AC/5) fixture uses the IFieldGun shape', () => {
-    const fieldGun = FIELD_GUN_AC5_PLATOON.fieldGun;
-    expect(fieldGun).toBeDefined();
-    if (fieldGun) {
-      expect(fieldGun.weaponId).toBe('ac5');
-      expect(fieldGun.crewCount).toBe(3);
-      expect(fieldGun.ammoRounds).toBe(20);
-    }
+describe('buildFieldGun', () => {
+  it('builds the AC/5 field gun with its crew and ammo', () => {
+    const fieldGun = buildFieldGun(requiredFieldGunEntry('ac5'));
+    expect(fieldGun.weaponId).toBe('ac5');
+    expect(fieldGun.crewCount).toBe(3);
+    expect(fieldGun.ammoRounds).toBe(20);
   });
 });
 

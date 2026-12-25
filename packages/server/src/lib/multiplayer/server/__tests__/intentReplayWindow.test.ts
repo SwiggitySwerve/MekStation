@@ -1,7 +1,8 @@
 /**
- * A replayed intent stays refused across a restart (umbrella task 1.3
- * `Stable Intent Identity Survives Retries`; harden-multiplayer-transport
- * design D7).
+ * A replayed intent never runs twice, also across a restart (umbrella task
+ * 1.3 `Stable Intent Identity Survives Retries`; harden-multiplayer-transport
+ * design D7). A journaled host acknowledges an exact resend; the older host,
+ * without a journal, refuses it as a duplicate.
  *
  * `AcceptedIntentTracker` has its own unit tests, but the DEFENCE it
  * exists for had none: `DUPLICATE_INTENT` appeared nowhere outside
@@ -15,21 +16,33 @@
  * regardless of whether anything wires them up.
  */
 
+import type { IMatchStore } from '@/lib/multiplayer/server/IMatchStore';
 import type { IServerMessage } from '@/types/multiplayer/Protocol';
 
 import { createMinimalGrid } from '@/engine/GameEngine.helpers';
+import { _setCombatJournalAuthorityModeForTests } from '@/lib/multiplayer/server/matchJournalAuthority';
+import {
+  getSQLiteService,
+  resetSQLiteService,
+} from '@/services/persistence/SQLiteService';
 import { SeededRandom } from '@/simulation/core/SeededRandom';
 import { GameSide, type IGameUnit } from '@/types/gameplay';
+import { REPLAY_FIDELITY_READER_MAX_VERSION } from '@/types/gameplay/ReplayFidelityVersion';
 import { type IIntent, nowIso } from '@/types/multiplayer/Protocol';
 
+import { DurableMatchStore } from '../DurableMatchStore';
 import { InMemoryMatchStore } from '../InMemoryMatchStore';
 import { rebuildSessionFromEvents } from '../MatchRecovery';
 import { ServerMatchHost } from '../ServerMatchHost';
+import { quotingHead } from './viewerHead.test-helpers';
 
 const MATCH_ID = 'match-intent-replay';
 
-async function makeStore(): Promise<InMemoryMatchStore> {
-  const store = new InMemoryMatchStore({ quiet: true });
+async function makeStore(journaled: boolean): Promise<IMatchStore> {
+  // Only a durable store keeps a journal that a restart can read.
+  const store = journaled
+    ? new DurableMatchStore({ path: ':memory:' })
+    : new InMemoryMatchStore({ quiet: true });
   const now = '2026-06-30T12:00:00.000Z';
   await store.createMatch({
     matchId: MATCH_ID,
@@ -74,7 +87,7 @@ function twoSidedRoster(): IGameUnit[] {
   ] as IGameUnit[];
 }
 
-function makeHost(store: InMemoryMatchStore): ServerMatchHost {
+function makeHost(store: IMatchStore): ServerMatchHost {
   return ServerMatchHost.create(MATCH_ID, store, {
     mapRadius: 4,
     turnLimit: 5,
@@ -110,15 +123,71 @@ function duplicateRefusals(
  * Rebuilds the host the way a server restart does: the stored log through
  * the server's recovery owner, then the host on its own dice.
  */
-async function restart(store: InMemoryMatchStore): Promise<ServerMatchHost> {
+async function restart(store: IMatchStore): Promise<ServerMatchHost> {
   const events = await store.getEvents(MATCH_ID, 0);
   const session = await rebuildSessionFromEvents(MATCH_ID, events);
   return await ServerMatchHost.recover(MATCH_ID, store, session);
 }
 
-describe('intent replay window', () => {
+/**
+ * The same order sent again by a client that joined this host: what the call
+ * returned, and what its own socket was sent for it.
+ */
+async function resend(host: ServerMatchHost) {
+  const frames: IServerMessage[] = [];
+  const socket = {
+    send: (data: string) => {
+      frames.push(JSON.parse(data) as IServerMessage);
+    },
+    close: () => {},
+    readyState: 1,
+  };
+  await host.admitSocket(socket, 'host-player', 'resend');
+  await host.handleSessionJoin(
+    socket,
+    'host-player',
+    undefined,
+    MATCH_ID,
+    undefined,
+    REPLAY_FIDELITY_READER_MAX_VERSION,
+  );
+  const mark = frames.length;
+  const returned = await host.handleIntent(
+    quotingHead(intent('intent-1'), frames),
+    'resend',
+    'host-player',
+  );
+  return { returned, sent: frames.slice(mark) };
+}
+
+/** How the host answers an exact resend: an error, or an acknowledgement. */
+function expectResendSettled(
+  { returned, sent }: Awaited<ReturnType<typeof resend>>,
+  journaled: boolean,
+): void {
+  expect(duplicateRefusals(returned)).toHaveLength(journaled ? 0 : 1);
+  if (journaled)
+    expect(sent).toEqual([
+      expect.objectContaining({ kind: 'IntentAck', intentId: 'intent-1' }),
+    ]);
+}
+
+describe.each([
+  ['journaled host', true],
+  ['host without a journal', false],
+])('intent replay window, %s', (_label, journaled) => {
+  beforeEach(() => {
+    _setCombatJournalAuthorityModeForTests(journaled ? 'enabled' : 'off');
+    resetSQLiteService();
+    getSQLiteService({ path: ':memory:' }).initialize();
+  });
+  afterEach(() => {
+    _setCombatJournalAuthorityModeForTests(null);
+    resetSQLiteService();
+  });
+
   it('refuses a replayed intent id and appends no event', async () => {
-    const store = await makeStore();
+    const store = await makeStore(journaled);
     const host = makeHost(store);
     await Promise.resolve();
     await Promise.resolve();
@@ -126,9 +195,9 @@ describe('intent replay window', () => {
     await host.handleIntent(intent('intent-1'));
     const afterFirst = (await store.getEvents(MATCH_ID, 0)).length;
 
-    const replayed = await host.handleIntent(intent('intent-1'));
+    const replayed = await resend(host);
 
-    expect(duplicateRefusals(replayed)).toHaveLength(1);
+    expectResendSettled(replayed, journaled);
     expect((await store.getEvents(MATCH_ID, 0)).length).toBe(afterFirst);
   });
 
@@ -136,7 +205,7 @@ describe('intent replay window', () => {
     // The property D7 actually needs. A window that lives only in
     // memory reopens every time the process does, and an attacker who
     // can wait out a restart is not meaningfully blocked at all.
-    const store = await makeStore();
+    const store = await makeStore(journaled);
     const first = makeHost(store);
     await Promise.resolve();
     await Promise.resolve();
@@ -144,9 +213,9 @@ describe('intent replay window', () => {
     const beforeRestart = (await store.getEvents(MATCH_ID, 0)).length;
 
     const recovered = await restart(store);
-    const replayed = await recovered.handleIntent(intent('intent-1'));
+    const replayed = await resend(recovered);
 
-    expect(duplicateRefusals(replayed)).toHaveLength(1);
+    expectResendSettled(replayed, journaled);
     expect((await store.getEvents(MATCH_ID, 0)).length).toBe(beforeRestart);
   });
 
@@ -154,7 +223,7 @@ describe('intent replay window', () => {
     // The control. Without it the row above would pass equally against
     // a recovered host that had stopped accepting anything — which is
     // a different bug wearing the same green tick.
-    const store = await makeStore();
+    const store = await makeStore(journaled);
     const first = makeHost(store);
     await Promise.resolve();
     await Promise.resolve();

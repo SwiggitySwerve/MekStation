@@ -17,6 +17,7 @@ import { BattleRulesSummary } from '@/components/gameplay/campaignRules/BattleRu
 import { Button } from '@/components/ui';
 
 import {
+  objectiveLabel,
   opponentLabel,
   pilotNameFor,
   TERRAIN_LABEL,
@@ -86,6 +87,7 @@ export function SoloDeploymentReview({
     settings.forceId;
   const rows: ComponentProps<typeof CampaignFactList>['facts'] = [
     { label: 'Force', value: forceName },
+    { label: 'Objective', value: objectiveLabel(settings.mission) },
     { label: 'Terrain', value: TERRAIN_LABEL[settings.terrain] },
     { label: 'Map Radius', value: `${settings.radius} hexes` },
     {

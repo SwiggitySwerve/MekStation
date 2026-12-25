@@ -1,3 +1,4 @@
+import { declareBombing, type IBombOrder } from '@/utils/gameplay/bombAttack';
 import {
   declareHexAttack,
   type IHexAttackOrder,
@@ -21,5 +22,14 @@ export function applyInteractiveSessionHexAttackCommand(
       context.tonnageByUnit.get(order.attackerId),
     ),
   );
+  tryFinalizeAndPublishInteractiveSession(context);
+}
+
+/** Commit an aircraft's bombing run to the battle. */
+export function applyInteractiveSessionBombing(
+  context: IInteractiveSessionRuntimeContext,
+  order: IBombOrder,
+): void {
+  context.setSession(declareBombing(context.getSession(), order));
   tryFinalizeAndPublishInteractiveSession(context);
 }

@@ -293,26 +293,6 @@ export function canHaveSubForces(forceType: ForceType): boolean {
 }
 
 /**
- * Create empty assignments for a force type.
- */
-export function createEmptyAssignments(forceType: ForceType): IAssignment[] {
-  const slotCount = getDefaultSlotCount(forceType);
-  const assignments: IAssignment[] = [];
-
-  for (let i = 1; i <= slotCount; i++) {
-    assignments.push({
-      id: `slot-${i}`,
-      pilotId: null,
-      unitId: null,
-      position: i === 1 ? ForcePosition.Lead : ForcePosition.Member,
-      slot: i,
-    });
-  }
-
-  return assignments;
-}
-
-/**
  * Calculate empty stats for a new force.
  */
 export function createEmptyStats(): IForceStats {

@@ -13,6 +13,7 @@ import {
   type IAttackResolvedPayload,
   type IAttacksRevealedPayload,
   type IDamageAppliedPayload,
+  type IEquipmentSwitchedPayload,
   type IGameEvent,
   type IPhaseChangedPayload,
   type IRedactedAMSInterceptionPayload,
@@ -159,6 +160,21 @@ export function withoutHiddenSweptUnits(
   return {
     ...event,
     payload: known.length ? { ...rest, sweptINarcPods: known } : rest,
+  };
+}
+
+/** Leaves hidden units out of the list of those a searchlight lit. */
+export function withoutHiddenLitUnits(
+  event: IGameEvent,
+  isKnown: UnitKnownToViewer,
+): IGameEvent {
+  if (event.type !== GameEventType.EquipmentSwitched) return event;
+  const { litUnitIds, ...rest } = event.payload as IEquipmentSwitchedPayload;
+  if (!litUnitIds || litUnitIds.every(isKnown)) return event;
+  const known = litUnitIds.filter(isKnown);
+  return {
+    ...event,
+    payload: known.length ? { ...rest, litUnitIds: known } : rest,
   };
 }
 

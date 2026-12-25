@@ -208,7 +208,8 @@ export function GmCampaignInterventionControlPlane({
           return campaignPreview(
             buildRepairCompletionCommand({
               ...base,
-              ticketId: request.targetId,
+              ticketId: request.target.id,
+              label: request.target.label,
             }),
             REPAIR_COMPLETION_ID,
           );
@@ -216,7 +217,8 @@ export function GmCampaignInterventionControlPlane({
           return campaignPreview(
             buildSalvageProcessedCommand({
               ...base,
-              matchId: request.targetId,
+              matchId: request.target.id,
+              label: request.target.label,
             }),
             SALVAGE_PROCESSED_ID,
           );
@@ -224,7 +226,8 @@ export function GmCampaignInterventionControlPlane({
           return campaignPreview(
             buildUnitReloadReconciliationCommand({
               ...base,
-              unitId: request.targetId,
+              unitId: request.target.id,
+              label: request.target.label,
               now,
             }),
             UNIT_RELOAD_RECONCILIATION_ID,

@@ -14,6 +14,7 @@ import type { IMovementCostContext } from './costContext';
 import type { UnitMovementType } from './types';
 
 import { hasDirectionalCliffTopTowards } from './cliffTerrain';
+import { motiveBars } from './vehicleTerrain';
 
 /** Whether the mover is infantry that walks or jumps on its own terms. */
 function isFootBound(
@@ -41,31 +42,10 @@ function isMechanized(
   );
 }
 
-/** Whether a mechanized motive cannot cross this feature. */
-function stopsVehicleInfantry(
-  { type, level }: ITerrainFeature,
-  movementType: UnitMovementType,
-): boolean {
-  const wheeled = movementType === 'wheeled';
-  switch (type) {
-    case TerrainType.LightWoods:
-      return movementType !== 'tracked';
-    case TerrainType.HeavyWoods:
-      return true;
-    case TerrainType.Rough:
-      return wheeled || level >= 2;
-    case TerrainType.Rubble:
-      return wheeled || level >= 6;
-    case TerrainType.Snow:
-      return wheeled && level >= 2;
-    default:
-      return false;
-  }
-}
-
 /**
  * Why infantry may not enter a hex: water for those on foot (a beast wades as
- * deep as it can, ConvInfantry.java:1953), and each mechanized motive's terrain unless a road or bridge crosses it (MegaMek
+ * deep as it can, ConvInfantry.java:1953) or landed from flight, and each
+ * mechanized motive's terrain unless a road or bridge crosses it (MegaMek
  * 48fcb2f64, ConvInfantry.java:1861-1958, BattleArmor.java:1972).
  */
 export function infantryEntryBlockedReason(input: {
@@ -81,7 +61,7 @@ export function infantryEntryBlockedReason(input: {
   const { movementType, terrain, context } = input;
   if (terrain.hasPavementSurfaceFeature) return undefined;
   if (
-    isFootBound(movementType, context) &&
+    (isFootBound(movementType, context) || context.landedInfantry) &&
     terrain.waterLevel > (context.infantryTraits?.mount?.maxWaterDepth ?? 0) &&
     !terrain.hasSurfaceIce &&
     !context.waterCapability?.fullyAmphibious
@@ -90,9 +70,7 @@ export function infantryEntryBlockedReason(input: {
   }
   if (
     isMechanized(movementType, context) &&
-    terrain.terrainFeatures.some((feature) =>
-      stopsVehicleInfantry(feature, movementType),
-    )
+    terrain.terrainFeatures.some((feature) => motiveBars(feature, movementType))
   ) {
     return 'Terrain blocks mechanized infantry';
   }

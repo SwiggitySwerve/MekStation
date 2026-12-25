@@ -11,7 +11,7 @@ import {
   MINEFIELD,
   NIGHT_BATTLE,
 } from '@/constants/scenario/modifiers';
-import { Faction } from '@/constants/scenario/rats';
+import { loadFactionForces } from '@/constants/scenario/rats/factionForces';
 import { finishSpectatorBattle } from '@/engine/spectatorTurn';
 import { scenarioGenerator } from '@/services/generators';
 import { useGameplayStore } from '@/stores/useGameplayStore';
@@ -132,7 +132,7 @@ function reviewedGame() {
     difficulty: 1,
     maxModifiers: 0,
     allowNegativeModifiers: true,
-    faction: Faction.PIRATES,
+    faction: 'PIR',
     era: Era.LATE_SUCCESSION_WARS,
   });
   game.scenario = {
@@ -168,6 +168,8 @@ const applied = {
   light: 2,
   environmentalCooling: -2,
 };
+
+beforeAll(loadFactionForces);
 
 describe('Quick Game battle modifiers reach the battle', () => {
   beforeEach(() => {

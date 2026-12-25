@@ -7,7 +7,6 @@ import type {
   IHexTerrain,
   IUnitToken,
 } from '@/types/gameplay';
-import type { IObjectiveMarker } from '@/types/scenario/ScenarioInterfaces';
 import type { ITacticalMapHexProjection } from '@/utils/gameplay/tacticalMapProjection';
 
 import {
@@ -16,11 +15,9 @@ import {
 } from '@/components/gameplay/fogVisibility';
 import { UnitTokenForType } from '@/components/gameplay/UnitToken/UnitTokenForType';
 import { HEX_SIZE } from '@/constants/hexMap';
-import { MAP_OBJECTIVE_PAINT, MAP_SENSOR_EDGE } from '@/constants/mapOverlays';
-import { GameSide } from '@/types/gameplay';
+import { MAP_SENSOR_EDGE } from '@/constants/mapOverlays';
 import { plural } from '@/utils/formatting/plural';
-import { coordToKey, keyToCoord } from '@/utils/gameplay/hexMath';
-import { gameSideToObjectiveSide } from '@/utils/gameplay/objectives';
+import { coordToKey } from '@/utils/gameplay/hexMath';
 
 import type { MapInteractionState } from './useMapInteraction';
 
@@ -31,7 +28,6 @@ import {
 import { HexStackBadges } from './HexStackBadges';
 import { MovementCostOverlay, CoverOverlay } from './Overlays';
 import {
-  OverlayUpright,
   overlayHexCenter,
   useOverlayTabletopProjection,
 } from './Overlays.tabletopAnchor';
@@ -144,129 +140,6 @@ export function SensorRingsLayer({
             opacity={0.45}
             pointerEvents="none"
           />
-        );
-      })}
-    </g>
-  );
-}
-
-/**
- * Per `add-scenario-objective-engine` (D6 / task 6): control-state
- * styling for objective markers. `contested` is the visually-distinct
- * style for a hex occupied by both sides; it is derived per-render
- * from token positions, never stored on the marker.
- */
-interface ObjectiveMarkersLayerProps {
-  /** Objective markers keyed by canonical `"q,r"` hex key. */
-  readonly objectives: Readonly<Record<string, IObjectiveMarker>>;
-  /** Unit tokens — used to derive the per-render contested state. */
-  readonly tokens: readonly IUnitToken[];
-  /** The viewer's side; drives friendly vs. enemy styling. */
-  readonly friendlySide: GameSide;
-}
-
-/**
- * Read-only SVG layer that renders every scenario objective marker.
- * Rendered above the terrain overlay and below unit tokens (D6). Each
- * marker is styled by `controlSide` (neutral / friendly / enemy) or by
- * the contested state when both sides occupy the hex. Capture markers
- * show `holdProgress` toward `holdTurnsRequired`.
- *
- * The layer NEVER mutates game state — it only reads markers + token
- * positions.
- */
-export function ObjectiveMarkersLayer({
-  objectives,
-  tokens,
-  friendlySide,
-}: ObjectiveMarkersLayerProps): React.ReactElement {
-  const friendlyObjectiveSide = gameSideToObjectiveSide(friendlySide);
-  const projection = useOverlayTabletopProjection();
-
-  return (
-    <g data-testid="objective-markers-layer">
-      {Object.values(objectives).map((marker) => {
-        const coord = keyToCoord(marker.hexKey);
-        const center = overlayHexCenter(projection, coord);
-
-        // Contested = both sides have at least one token on the hex.
-        let hasFriendly = false;
-        let hasEnemy = false;
-        for (const token of tokens) {
-          if (
-            !isTokenVisibleToViewer(token) ||
-            coordToKey(token.position) !== marker.hexKey
-          )
-            continue;
-          if (token.side === friendlySide) hasFriendly = true;
-          else hasEnemy = true;
-        }
-        const contested = hasFriendly && hasEnemy;
-
-        const styleKey: 'neutral' | 'friendly' | 'enemy' | 'contested' =
-          contested
-            ? 'contested'
-            : marker.controlSide === 'neutral'
-              ? 'neutral'
-              : marker.controlSide === friendlyObjectiveSide
-                ? 'friendly'
-                : 'enemy';
-        const style = MAP_OBJECTIVE_PAINT[styleKey];
-
-        return (
-          <g
-            key={`objective-${marker.id}`}
-            data-testid={`objective-marker-${marker.id}`}
-            data-objective-type={marker.objectiveType}
-            data-control-state={styleKey}
-            data-map-key={`objective-${styleKey}`}
-            pointerEvents="none"
-          >
-            <circle
-              cx={center.x}
-              cy={center.y}
-              r={HEX_SIZE * 0.55}
-              fill={style.fill}
-              fillOpacity={0.35}
-              stroke={style.edge}
-              strokeWidth={3}
-            />
-            <OverlayUpright projection={projection} anchor={center}>
-              {({ x, y }) => (
-                <>
-                  <text
-                    x={x}
-                    y={y - HEX_SIZE * 0.1}
-                    textAnchor="middle"
-                    dominantBaseline="middle"
-                    fontSize={HEX_SIZE * 0.4}
-                    fontWeight="bold"
-                    fill={style.edge}
-                  >
-                    {marker.objectiveType === 'breakthrough'
-                      ? '⮞'
-                      : marker.objectiveType === 'defend'
-                        ? '⛨'
-                        : '◎'}
-                  </text>
-                  {marker.objectiveType === 'capture' && (
-                    <text
-                      x={x}
-                      y={y + HEX_SIZE * 0.32}
-                      textAnchor="middle"
-                      dominantBaseline="middle"
-                      fontSize={HEX_SIZE * 0.28}
-                      fontWeight="bold"
-                      fill={style.edge}
-                      data-testid={`objective-progress-${marker.id}`}
-                    >
-                      {marker.holdProgress}/{marker.holdTurnsRequired}
-                    </text>
-                  )}
-                </>
-              )}
-            </OverlayUpright>
-          </g>
         );
       })}
     </g>

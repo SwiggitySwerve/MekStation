@@ -104,6 +104,47 @@ describe('the C3 choice given in the battle', () => {
     ).toEqual(['m2', null]);
   });
 
+  it('forms a company that the fold of the log gives again', () => {
+    const lance = chooseC3Network(battle(), 's1', 'm2');
+    expect(
+      c3NetworkChoices(lance, 'm2').map(({ peerId, headId }) => [
+        peerId,
+        headId,
+      ]),
+    ).toEqual([
+      ['m1', 'm1'],
+      [null, undefined],
+    ]);
+    const company = chooseC3Network(lance, 'm2', 'm1');
+    expect(links(company)).toEqual([['m1', 'm2', 's1']]);
+    expect(deriveState(company.id, company.events).c3Network).toEqual(
+      company.currentState.c3Network,
+    );
+    // A master that leaves releases its slaves (C3Util.java:293-355).
+    expect(links(chooseC3Network(company, 'm2', null))).toEqual([]);
+  });
+
+  it('replays an order recorded before companies as it did', () => {
+    const chosen = chooseC3Network(battle(), 's1', 'm2');
+    expect(
+      chosen.currentState.c3Network?.networks.find(
+        (network) => network.teamId === GameSide.Player,
+      ),
+    ).toEqual({
+      networkId: 'player-c3-master-slave-1',
+      type: 'master-slave',
+      teamId: GameSide.Player,
+      members: ['m2', 's1'].map((entityId) => ({
+        entityId,
+        teamId: GameSide.Player,
+        role: entityId === 's1' ? 'slave' : 'master',
+        position: expect.anything(),
+        operational: true,
+        ecmDisrupted: false,
+      })),
+    });
+  });
+
   it('refuses another side, and closes once that side has moved', () => {
     const session = battle();
     expect(chooseC3Network(session, 's1', 'foe-m')).toBe(session);
