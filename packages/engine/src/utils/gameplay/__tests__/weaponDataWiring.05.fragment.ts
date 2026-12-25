@@ -6,7 +6,6 @@
  */
 
 import {
-  GamePhase,
   GameSide,
   Facing,
   MovementType,
@@ -14,15 +13,8 @@ import {
   type IGameUnit,
   type IGameSession,
   type IHexCoordinate,
-  RangeBracket,
   FiringArc,
-  IWeaponAttack,
   GameEventType,
-  IAMSInterceptionPayload,
-  IAmmoConsumedPayload,
-  IAttackResolvedPayload,
-  IAttackDeclaredPayload,
-  IHeatPayload,
 } from '@/types/gameplay';
 
 import {
@@ -32,13 +24,7 @@ import {
   advancePhase,
   declareMovement,
   lockMovement,
-  declareAttack,
-  lockAttack,
-  resolveAllAttacks,
-  resolveHeatPhase,
-  type DiceRoller,
 } from '../gameSession';
-import { createDiceRoll } from '../hitLocation';
 
 // =============================================================================
 // Fixtures
@@ -153,21 +139,6 @@ function advanceToWeaponAttack(session: IGameSession): IGameSession {
   s = advancePhase(s); // → WeaponAttack
 
   return s;
-}
-
-/**
- * Creates a roller that alternates: odd calls hit (12), even calls target CT (7).
- * Avoids head location (roll 12) so catalog damage assertions stay focused on weapon data rather than fatal head-destruction side effects.
- */
-function createAlwaysHitRoller(): DiceRoller {
-  let callCount = 0;
-  return () => {
-    callCount++;
-    if (callCount % 2 === 1) {
-      return { dice: [6, 6], total: 12, isSnakeEyes: false, isBoxcars: true };
-    }
-    return { dice: [4, 3], total: 7, isSnakeEyes: false, isBoxcars: false };
-  };
 }
 
 function alwaysHitRoller(): {

@@ -5,26 +5,13 @@
  * Tests all exported functions with high coverage.
  */
 
-import type {
-  CombatLocation,
-  CombatLocationValues,
-  IHexTerrain,
-} from '@/types/gameplay';
-
-import { TerrainType } from '@/types/gameplay';
+import type { CombatLocationValues } from '@/types/gameplay';
 
 import {
-  applyDamageToLocation,
-  applyDamageWithTransfer,
-  applyPilotDamage,
-  checkUnitDestruction,
-  resolveDamage,
-  createDamageState,
   getLocationDamageCapacity,
   getLocationHealthPercent,
   type IUnitDamageState,
 } from '../damage';
-import * as hitLocation from '../hitLocation';
 
 // =============================================================================
 // Mock Setup
@@ -39,23 +26,6 @@ jest.mock('../hitLocation', () => {
     roll2d6: jest.fn(),
   };
 });
-
-const mockRoll2d6 = hitLocation.roll2d6 as jest.MockedFunction<
-  typeof hitLocation.roll2d6
->;
-
-/**
- * Helper to create a mock dice roll result.
- */
-function createMockRoll(die1: number, die2: number) {
-  const total = die1 + die2;
-  return {
-    dice: [die1, die2],
-    total,
-    isSnakeEyes: total === 2,
-    isBoxcars: total === 12,
-  };
-}
 
 // =============================================================================
 // Test Fixtures
@@ -125,25 +95,6 @@ function createZeroArmor(): CombatLocationValues {
     center_torso_rear: 0,
     left_torso_rear: 0,
     right_torso_rear: 0,
-  };
-}
-
-/**
- * Create minimal structure values for testing.
- */
-function createMinimalStructure(): CombatLocationValues {
-  return {
-    head: 1,
-    center_torso: 1,
-    left_torso: 1,
-    right_torso: 1,
-    left_arm: 1,
-    right_arm: 1,
-    left_leg: 1,
-    right_leg: 1,
-    center_torso_rear: 1,
-    left_torso_rear: 1,
-    right_torso_rear: 1,
   };
 }
 
@@ -315,7 +266,3 @@ describe('getLocationHealthPercent', () => {
     expect(percent).toBeCloseTo(44.44, 1);
   });
 });
-
-// =============================================================================
-// Integration Tests
-// =============================================================================
