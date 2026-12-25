@@ -1408,8 +1408,7 @@
       "costCBills": 0,
       "battleValue": 0,
       "introductionYear": 1950,
-      "special": [],
-      "allowedUnitTypes": ["BattleMech", "OmniMech", "IndustrialMech"]
+      "special": []
     },
     {
       "id": "girder-club",
@@ -1423,8 +1422,7 @@
       "costCBills": 0,
       "battleValue": 0,
       "introductionYear": 1950,
-      "special": [],
-      "allowedUnitTypes": ["BattleMech", "OmniMech", "IndustrialMech"]
+      "special": []
     },
     {
       "id": "limb-club",

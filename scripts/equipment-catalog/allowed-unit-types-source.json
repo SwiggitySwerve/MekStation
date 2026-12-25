@@ -1630,8 +1630,6 @@
       "smallvibroblade": 22,
       "mediumvibroblade": 22,
       "largevibroblade": 22,
-      "tree-club": 22,
-      "girder-club": 22,
       "mass": 22,
       "ejection-seat-industrialmech": 22,
       "sprayer-mech": 22,
@@ -1807,6 +1805,9 @@
     }
   },
   "withoutList": {
+    "Picked up on the battlefield, never built in (MegaMekLab UnitUtil.java:489-492 at 62bf193)": {
+      "miscellaneous/other.json": ["tree-club", "girder-club"]
+    },
     "Another record of an item that has a list": {
       "miscellaneous/defensive.json": [
         "ams",
