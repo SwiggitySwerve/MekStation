@@ -74,6 +74,11 @@
     {
       "id": "er-medium-laser",
       "location": "RIGHT_ARM"
+    },
+    {
+      "id": "spikes",
+      "location": "HEAD",
+      "slots": [3]
     }
   ],
   "criticalSlots": {

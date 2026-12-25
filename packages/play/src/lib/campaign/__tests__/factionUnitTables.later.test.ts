@@ -68,7 +68,7 @@ it.each(ENEMIES)(
             design.year <= year &&
             design.clan === (techBase === 'CLAN') &&
             !design.tableOnly &&
-            !design.vehicle,
+            design.kind === 'mech',
         ).map(({ id }) => id),
       );
       for (const entry of added) {

@@ -50,7 +50,18 @@
     "walk": 3,
     "jump": 0
   },
-  "equipment": [],
+  "equipment": [
+    {
+      "id": "mining-drill",
+      "location": "LEFT_ARM",
+      "slots": [3, 4, 5, 6]
+    },
+    {
+      "id": "heavy-duty-pile-driver",
+      "location": "RIGHT_ARM",
+      "slots": [2, 3, 4, 5, 6, 7, 8, 9]
+    }
+  ],
   "criticalSlots": {
     "LEFT_ARM": [
       "Shoulder",

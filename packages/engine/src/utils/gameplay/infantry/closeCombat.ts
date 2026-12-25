@@ -40,7 +40,29 @@ type CloseCombatFacts = Pick<
   | 'prostheticToHit'
   | 'mountDamage'
   | 'mountBurstDice'
+  | 'prostheticAntiMek'
 >;
+
+/**
+ * ProstheticEnhancementType.java:62-63: what these take off a leg or swarm
+ * attack's target number.
+ */
+const ANTI_MEK_PROSTHETICS: Readonly<Record<string, number>> = {
+  GRAPPLER: -2,
+  CLIMBING_CLAWS: -1,
+};
+
+/** The small arms line of a platoon, which carries what it was built with. */
+export function platoonLine(unit: {
+  readonly smallUnitWeaponsById?: Readonly<
+    Record<string, ISmallUnitWeaponFacts>
+  >;
+}): ISmallUnitWeaponFacts | undefined {
+  return Object.values(unit.smallUnitWeaponsById ?? {}).find(
+    (facts) =>
+      facts.carriedBy === 'platoon' && facts.damagePerTrooper !== undefined,
+  );
+}
 
 /** What a platoon's line records of its prosthetics and its beast. */
 export function closeCombatFacts({
@@ -57,6 +79,10 @@ export function closeCombatFacts({
   const enhanced = { any: 0, antiInfantry: 0 };
   const extra = { any: 0, antiInfantry: 0 };
   let melee = false;
+  // The best one bonus counts, and only with an enhanced limb among the
+  // regular slots (Compute.java:5977-5989, ConvInfantry.java:2334-2351).
+  let antiMek = 0;
+  let enhancedLimb = false;
   for (const [slot, name] of Object.entries(prosthetics)) {
     const count = prostheticCounts[slot] ?? 0;
     if (count <= 0) continue;
@@ -65,8 +91,11 @@ export function closeCombatFacts({
     if (ANTI_INFANTRY_PROSTHETICS.has(name)) limbs.antiInfantry += damage;
     else limbs.any += damage;
     melee ||= MELEE_PROSTHETICS.has(name);
+    antiMek = Math.min(antiMek, ANTI_MEK_PROSTHETICS[name] ?? 0);
+    enhancedLimb ||= !slot.startsWith('extraneous');
   }
   return {
+    ...(enhancedLimb && antiMek < 0 && { prostheticAntiMek: antiMek }),
     ...(enhanced.any > 0 && { prostheticDamage: enhanced.any }),
     ...(enhanced.antiInfantry > 0 && {
       prostheticAntiInfantryDamage: enhanced.antiInfantry,

@@ -30,6 +30,7 @@ import {
   type IUnitIndexEntry,
   type UnitFamily,
 } from '@/types/unit/UnitIndex';
+import { unitNameIncludes } from '@/utils/unit/composeUnitName';
 
 export type CatalogApiResponse = ApiDataResponse;
 
@@ -99,25 +100,13 @@ export function parseCatalogQuery(
   };
 }
 
-function matchesCatalogSearch(
-  unit: Pick<IUnitIndexEntry, 'name' | 'chassis' | 'variant'>,
-  searchLower: string,
-): boolean {
-  return (
-    unit.name.toLowerCase().includes(searchLower) ||
-    unit.chassis.toLowerCase().includes(searchLower) ||
-    unit.variant.toLowerCase().includes(searchLower)
-  );
-}
-
 function selectCatalogEntries<
-  T extends Pick<IUnitIndexEntry, 'name' | 'chassis' | 'variant'>,
+  T extends Pick<IUnitIndexEntry, 'name' | 'chassis' | 'variant' | 'clanName'>,
 >(entries: readonly T[], search?: string): readonly T[] {
   if (!search) {
     return entries;
   }
-  const searchLower = search.toLowerCase();
-  return entries.filter((unit) => matchesCatalogSearch(unit, searchLower));
+  return entries.filter((unit) => unitNameIncludes(unit, search));
 }
 
 export async function readCatalogResponse(

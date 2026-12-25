@@ -1,0 +1,158 @@
+/**
+ * What a unit and the battle hold of demolition charges. The orders and the
+ * explosions are in `demolitionCharges.ts`. MegaMek 48fcb2f64a1b.
+ */
+import type {
+  IDemolitionCharge,
+  IGameState,
+  IUnitGameState,
+  UnitOrder,
+} from '@/types/gameplay';
+
+import { GamePhase } from '@/types/gameplay';
+
+import { hexEquals } from './hexMath';
+
+/** Further turns add nothing (LayExplosivesAttackAction.java:57). */
+export const DEMOLITION_TURNS = 6;
+
+/** Damage a trooper adds each turn: a standard SRM launcher's (:93-100). */
+const DAMAGE_PER_TROOPER = 1.14;
+
+/** What a detonation is called in the log, where weapons have their id. */
+export const DEMOLITION_CHARGE_ID = 'demolition-charge';
+
+const DEMOLITION_ORDERS = [
+  'lay-charges',
+  'set-charges',
+  'detonate-charges',
+] as const satisfies readonly UnitOrder[];
+
+export type DemolitionOrder = (typeof DEMOLITION_ORDERS)[number];
+
+export function isDemolitionOrder(order: UnitOrder): order is DemolitionOrder {
+  return (DEMOLITION_ORDERS as readonly UnitOrder[]).includes(order);
+}
+
+export function carriesCharges({ combatState }: IUnitGameState): boolean {
+  return (
+    combatState?.kind === 'platoon' &&
+    combatState.state.demolitionCharges === true
+  );
+}
+
+function damagePerTurn({ combatState }: IUnitGameState): number {
+  const troopers =
+    combatState?.kind === 'platoon' ? combatState.state.survivingTroopers : 0;
+  return Math.round(DAMAGE_PER_TROOPER * troopers);
+}
+
+/** What the charge a unit works on would do if it were set now. */
+export function chargeDamage(unit: IUnitGameState): number {
+  return (
+    damagePerTurn(unit) *
+    Math.min(unit.layingCharges?.turns ?? 0, DEMOLITION_TURNS)
+  );
+}
+
+/** A unit at work on a charge neither moves nor fights (Infantry.java:460). */
+export function demolitionSitsOutPhase(
+  unit: Pick<IUnitGameState, 'layingCharges'>,
+  phase: GamePhase | undefined,
+): boolean {
+  return (
+    unit.layingCharges !== undefined &&
+    (phase === GamePhase.Movement || phase === GamePhase.PhysicalAttack)
+  );
+}
+
+export function demolitionBlockedReason(
+  unit: Pick<IUnitGameState, 'layingCharges'>,
+): string | undefined {
+  return unit.layingCharges
+    ? 'This unit is laying demolition charges'
+    : undefined;
+}
+
+/** The battle after a demolition order, as the order's event records it. */
+export function stateAfterDemolitionOrder(
+  state: IGameState,
+  unitId: string,
+  order: DemolitionOrder,
+): IGameState {
+  const unit = state.units[unitId];
+  if (!unit) return state;
+  const withWork = (
+    layingCharges: IUnitGameState['layingCharges'],
+  ): IGameState['units'] => ({
+    ...state.units,
+    [unitId]: { ...unit, layingCharges },
+  });
+  const charges = state.demolitionCharges ?? [];
+  switch (order) {
+    case 'lay-charges':
+      return {
+        ...state,
+        units: withWork({ hex: unit.position, turns: 0 }),
+      };
+    case 'set-charges':
+      return {
+        ...state,
+        units: withWork(undefined),
+        demolitionCharges: [
+          ...charges,
+          { hex: unit.position, side: unit.side, damage: chargeDamage(unit) },
+        ],
+      };
+    case 'detonate-charges':
+      return {
+        ...state,
+        demolitionCharges: charges.map((charge) =>
+          charge.side === unit.side && !charge.setOffBy
+            ? { ...charge, setOffBy: unitId }
+            : charge,
+        ),
+      };
+  }
+}
+
+/**
+ * One more turn of work, or none once the unit is out of the hex
+ * (Infantry.java:502-512).
+ */
+export function advanceDemolition(unit: IUnitGameState): IUnitGameState {
+  const work = unit.layingCharges;
+  if (!work) return unit;
+  return {
+    ...unit,
+    layingCharges: hexEquals(work.hex, unit.position)
+      ? { ...work, turns: work.turns + 1 }
+      : undefined,
+  };
+}
+
+/** The charges still in place after a detonation in `hex` is recorded. */
+export function chargesAfterBlast(
+  state: IGameState,
+  weaponId: string,
+  hex: IDemolitionCharge['hex'],
+): IGameState {
+  if (weaponId !== DEMOLITION_CHARGE_ID) return state;
+  const charges = state.demolitionCharges ?? [];
+  const spent = charges.findIndex(
+    (charge) => charge.setOffBy && hexEquals(charge.hex, hex),
+  );
+  return {
+    ...state,
+    demolitionCharges: charges.filter((_, index) => index !== spent),
+  };
+}
+
+/** How the work stands, for the unit's details. */
+export function demolitionStatus(unit: IUnitGameState): string | undefined {
+  const work = unit.layingCharges;
+  return (
+    work &&
+    `Laying Charges: turn ${Math.min(work.turns, DEMOLITION_TURNS)} of ${DEMOLITION_TURNS}, ${chargeDamage(unit)} damage so far`
+  );
+}

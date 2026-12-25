@@ -143,7 +143,12 @@ function expectStoresUntouched(): void {
   expect(useCampaignStore().getState().campaign).toBeNull();
   expect(usePilotStore.getState().pilots).toEqual([]);
   expect(useCampaignRosterStore.getState().units).toEqual([]);
-  expect(global.fetch).not.toHaveBeenCalled();
+  // The roster step reads the published unit catalog; nothing else is asked.
+  expect(
+    jest
+      .mocked(global.fetch)
+      .mock.calls.filter(([url]) => !String(url).startsWith('/data/units/')),
+  ).toEqual([]);
 }
 
 describe('solo campaign battles choice', () => {

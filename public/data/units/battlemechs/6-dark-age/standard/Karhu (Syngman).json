@@ -62,6 +62,12 @@
     {
       "id": "plasma-rifle",
       "location": "RIGHT_ARM"
+    },
+    {
+      "id": "retractable-blade",
+      "location": "RIGHT_ARM",
+      "slots": [6, 7, 8, 9, 10],
+      "isOmniPodMounted": true
     }
   ],
   "criticalSlots": {
@@ -182,5 +188,7 @@
   "componentTechBases": {
     "chassis": "CLAN",
     "engine": "CLAN"
-  }
+  },
+  "isOmni": true,
+  "baseChassisHeatSinks": 12
 }

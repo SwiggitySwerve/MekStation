@@ -91,16 +91,16 @@ test('E2E-30 concurrent proposals stay attributable and independently resolvable
     ).toBeVisible({ timeout: 20_000 });
 
     // (a) TWO review items, each ATTRIBUTED to its own actor. The
-    // filter is on the rendered proposing-player id, so a surface that
+    // filter is on the rendered proposing player's name, so a surface that
     // showed two items without attribution - or attributed both to one
     // player - fails here rather than passing on the count alone.
     const reviewItems = gm.page.locator('[data-testid^="pending-proposal-"]');
     await expect(reviewItems).toHaveCount(2, { timeout: 30_000 });
     const itemOne = reviewItems.filter({
-      hasText: playerOne.identity.playerId,
+      hasText: playerName(playerOne, fixture.seed),
     });
     const itemTwo = reviewItems.filter({
-      hasText: playerTwo.identity.playerId,
+      hasText: playerName(playerTwo, fixture.seed),
     });
     await expect(itemOne).toHaveCount(1);
     await expect(itemTwo).toHaveCount(1);
@@ -224,10 +224,10 @@ test('E2E-29 veto and timeout commit nothing and clear only own pending UI @prop
     const reviewItems = gm.page.locator('[data-testid^="pending-proposal-"]');
     await expect(reviewItems).toHaveCount(2, { timeout: 30_000 });
     const proposalOne = await proposalIdOf(
-      reviewItems.filter({ hasText: playerOne.identity.playerId }),
+      reviewItems.filter({ hasText: playerName(playerOne, fixture.seed) }),
     );
     const proposalTwo = await proposalIdOf(
-      reviewItems.filter({ hasText: playerTwo.identity.playerId }),
+      reviewItems.filter({ hasText: playerName(playerTwo, fixture.seed) }),
     );
 
     // Finding #101: veto-<id> only opens VetoConfirmationDialog.
@@ -274,6 +274,11 @@ test('E2E-29 veto and timeout commit nothing and clear only own pending UI @prop
 /** The fixture's per-role vault password, derived from its run seed. */
 function fixturePassword(role: Role, seed: string): string {
   return `GM2P-${role}-${seed.slice(0, 16)}!`;
+}
+
+/** The name the fixture gives a client; each role's is different. */
+function playerName({ role }: Client, seed: string): string {
+  return `GM2P ${role} ${seed.slice(0, 8)}`;
 }
 
 function clientByRole(fixture: Fixture, role: Role): Client {

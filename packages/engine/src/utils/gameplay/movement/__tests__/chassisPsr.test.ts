@@ -317,8 +317,8 @@ describe('G9(a): shared Mek chassis tokens and fall/skid eligibility in terrainP
           grid: buildingGrid,
           unitId: 'u1',
           unit,
-          movementType: MovementType.Walk,
-          steps: forwardStep,
+          movementType: MovementType.Jump,
+          steps: [{ kind: 'jump', index: 0, from: ORIGIN, to: NORTH_1 }],
         }),
       ).toMatchObject([
         { kind: 'psr', psr: { reasonCode: PSRTrigger.BuildingCollapse } },

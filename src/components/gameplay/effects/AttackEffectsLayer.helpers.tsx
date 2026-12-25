@@ -7,6 +7,7 @@ import {
   attackImpactDelayMs,
   type WeaponEffectDescriptor,
 } from '@/utils/effects/weaponEffectMap';
+import { strikesNobody } from '@/utils/gameplay/chainWhipHold';
 
 import {
   projectileBreakdown,
@@ -56,7 +57,11 @@ export function toSupportedAttackEvent(
       physical: false,
     };
   }
-  if (event.type === GameEventType.PhysicalAttackResolved) {
+  // What strikes nobody draws nothing.
+  if (
+    event.type === GameEventType.PhysicalAttackResolved &&
+    !strikesNobody(event.payload as PhysicalLayerPayload)
+  ) {
     return {
       event,
       payload: event.payload as PhysicalLayerPayload,

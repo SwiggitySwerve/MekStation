@@ -1,11 +1,14 @@
-import type { HexTargetKind, IHexTerrain } from '@/types/gameplay';
+import type { IAdaptedUnit } from '@/engine/types';
+import type { Facing, HexTargetKind, IHexTerrain } from '@/types/gameplay';
 
 import { COMBAT_MISSION_BASELINE_SCHEMA_PACK } from '@/lib/events/replay/CombatMissionBaselineSchemaPack';
 import { COMBAT_RANGED_BASELINE_SCHEMA_PACK } from '@/lib/events/replay/CombatRangedBaselineSchemaPack';
 import { SeededRandom } from '@/simulation/core/SeededRandom';
 import { GameEventType, GamePhase, TerrainType } from '@/types/gameplay';
+import { deriveTurnWeaponUsage } from '@/utils/gameplay/attackResolutionLifecycle';
 import { deriveState } from '@/utils/gameplay/gameState/gameStateReducer';
 import { START_FIRES } from '@/utils/gameplay/hexFireId';
+import { coordToKey, hexNeighbor } from '@/utils/gameplay/hexMath';
 import {
   createGridFromHexTerrain,
   createRecoveredGridFromSession,
@@ -34,9 +37,11 @@ function battle(
   dice: number[],
   weaponCount = 1,
   rules: readonly string[] = [],
+  dressed: Partial<IAdaptedUnit> = {},
 ) {
   const grid = createGridFromHexTerrain(7, [tile]);
-  const [attacker, defender] = units(weaponCount);
+  const [plain, defender] = units(weaponCount);
+  const attacker = { ...plain, ...dressed };
   const queue = [6, 6, 1, 1, ...dice];
   const roller = jest.fn(() => {
     const die = queue.shift();
@@ -167,7 +172,7 @@ describe('shooting at a hex in a battle', () => {
     // CF 12 takes 5 and 5, then the rest. Gunnery 2 against an immobile
     // target needs no more than a 2.
     expect(changes(live.getSession())).toHaveLength(3);
-    expect(features(grid)).toEqual([{ type: TerrainType.Clear, level: 0 }]);
+    expect(features(grid)).toEqual([{ type: TerrainType.Rubble, level: 1 }]);
   });
 
   it('hits a building next door without regard to the range modifiers', () => {
@@ -202,6 +207,218 @@ describe('shooting at a hex in a battle', () => {
     expect(() => live.applyHexAttack(order('woods'))).toThrow(
       'already declared',
     );
+  });
+
+  it('leaves the other weapons free when the unit keeps firing', () => {
+    // Each shot hits on 12; the laser at the unit then rolls a leg location.
+    const { live } = battle(woods, [6, 6, 2, 3, 6, 6], 2);
+    live.applyHexAttack({ ...order('woods'), keepsFiring: true });
+    expect(types(live)).not.toContain(GameEventType.AttackLocked);
+
+    // The hex was the first target: the torso stays put and its weapon is used.
+    const { facing } = live.getSession().currentState.units.attacker;
+    live.torsoTwist('attacker', ((facing + 1) % 6) as Facing);
+    expect(types(live)).not.toContain(GameEventType.FacingChanged);
+    expect(() => live.applyHexAttack(order('woods'))).toThrow(
+      'Invalid weapon selection',
+    );
+    const volley = (weaponId: string) =>
+      live.applyVolley('attacker', [
+        { targetId: 'target', weaponIds: [weaponId], modesByWeaponId: {} },
+      ]);
+    volley('ml-0');
+    expect(types(live)).not.toContain(GameEventType.AttackDeclared);
+    volley('ml-1');
+
+    const shot = live
+      .getSession()
+      .events.find(({ type }) => type === GameEventType.AttackDeclared);
+    expect(shot?.payload).toMatchObject({
+      weapons: ['ml-1'],
+      modifiers: expect.arrayContaining([
+        expect.objectContaining({ name: 'Secondary Target', value: 1 }),
+      ]),
+    });
+    expect(types(live)).toContain(GameEventType.AttackLocked);
+    live.advancePhase();
+    expect(types(live)).toContain(GameEventType.HexAttackResolved);
+    expect(types(live)).toContain(GameEventType.AttackResolved);
+    const { id, events, currentState } = live.getSession();
+    expect(
+      deriveTurnWeaponUsage(
+        events,
+        currentState.turn,
+        'attacker',
+        currentState.units.attacker,
+      ).effectiveWeaponsFiredThisTurn,
+    ).toEqual(['ml-1', 'ml-0']);
+    expect(deriveState(id, events)).toEqual(currentState);
+  });
+
+  it('counts a second hex as a secondary target', () => {
+    const { live, grid } = battle(woods, [], 2);
+    const far = { q: adjacent.q, r: adjacent.r + 1 };
+    const key = coordToKey(far);
+    grid.hexes.set(key, {
+      ...grid.hexes.get(key)!,
+      terrain: grid.hexes.get(coordToKey(adjacent))!.terrain,
+    });
+    live.applyHexAttack({ ...order('woods'), hex: far, keepsFiring: true });
+    live.applyHexAttack(order('woods', ['ml-1']));
+    const second = live
+      .getSession()
+      .events.filter(({ type }) => type === GameEventType.HexAttackDeclared)[1];
+    expect(second.payload).toMatchObject({
+      weaponAttacks: [
+        {
+          modifiers: expect.arrayContaining([
+            expect.objectContaining({ name: 'Secondary Target', value: 1 }),
+          ]),
+        },
+      ],
+    });
+  });
+
+  // Two stories: a standing 'Mech's arms are above a lower one.
+  const tower = { ...depot, features: [{ ...depot.features[0], level: 2 }] };
+
+  /** Weapon phase beside a building of CF 12, in front of the 50-ton 'Mech. */
+  function besideDepot(dice: number[], dressed: Partial<IAdaptedUnit> = {}) {
+    const { position, facing } = placements[0];
+    const hex = hexNeighbor(position, facing);
+    return {
+      ...battle({ ...tower, coordinate: hex }, dice, 1, [], dressed),
+      hex,
+    };
+  }
+
+  it('punches a building in the melee phase, after the weapons', () => {
+    const { live, grid, hex } = besideDepot([1, 1, 1, 1]);
+    live.applyHexAttack({
+      ...order('building', ['ml-0', 'strike:punch:leftArm']),
+      hex,
+    });
+    live.advancePhase();
+    // The laser takes 5 of the 12; the fist waits.
+    expect(changes(live.getSession())).toHaveLength(1);
+    expect(live.getSession().currentState.phase).toBe(GamePhase.PhysicalAttack);
+    live.advancePhase();
+    const [, blow] = live
+      .getSession()
+      .events.filter(({ type }) => type === GameEventType.HexAttackResolved);
+    expect(blow).toMatchObject({
+      phase: GamePhase.PhysicalAttack,
+      payload: {
+        weaponName: 'Punch (Left Arm)',
+        damage: 5,
+        hit: true,
+        heat: 0,
+      },
+    });
+    expect(features(grid, { ...depot, coordinate: hex })).toEqual([
+      expect.objectContaining({ constructionFactor: 2 }),
+    ]);
+    const { id, events, currentState } = live.getSession();
+    expect(deriveState(id, events)).toEqual(currentState);
+    expect(currentState.units.attacker.weaponsFiredThisTurn).toEqual(['ml-0']);
+  });
+
+  it('adds the dice of a tool to its damage', () => {
+    // Damage 5 of a chainsaw and 1D6 (TWGameManager.java:29626-29645).
+    const { live, hex } = besideDepot([1, 1, 4], {
+      criticalSlotManifest: {
+        right_arm: [
+          {
+            slotIndex: 2,
+            componentType: 'equipment',
+            componentName: 'Chainsaw',
+            destroyed: false,
+          },
+        ],
+      },
+    });
+    live.applyHexAttack({
+      ...order('building', ['strike:chainsaw:rightArm']),
+      hex,
+    });
+    live.advancePhase();
+    expect(changes(live.getSession())).toEqual([]);
+    live.advancePhase();
+    expect(live.getSession().events).toContainEqual(
+      expect.objectContaining({
+        type: GameEventType.HexAttackResolved,
+        payload: expect.objectContaining({
+          weaponName: 'Chainsaw (Right Arm)',
+          damage: 9,
+        }),
+      }),
+    );
+  });
+
+  it('strikes only as the last of its fire', () => {
+    const { live, hex } = besideDepot([]);
+    expect(() =>
+      live.applyHexAttack({
+        ...order('building', ['ml-0', 'strike:punch:leftArm']),
+        hex,
+        keepsFiring: true,
+      }),
+    ).toThrow('Invalid weapon selection');
+
+    // An arm that fired in an earlier order of the turn does not punch.
+    const armed = besideDepot([], {
+      weapons: units(1)[0].weapons.map((weapon) => ({
+        ...weapon,
+        location: 'left_arm',
+      })),
+    });
+    armed.live.applyHexAttack({
+      ...order('building'),
+      hex: armed.hex,
+      keepsFiring: true,
+    });
+    const strike = (id: string) =>
+      armed.live.applyHexAttack({
+        ...order('building', [id]),
+        hex: armed.hex,
+      });
+    expect(() => strike('strike:punch:leftArm')).toThrow(
+      'Invalid weapon selection',
+    );
+    strike('strike:punch:rightArm');
+    expect(types(armed.live)).toContain(GameEventType.AttackLocked);
+  });
+
+  it('refuses two strikes, one with a firing arm and one from afar', () => {
+    const { live, hex } = besideDepot([]);
+    const refuse = (weaponIds: string[], at = hex) =>
+      expect(() =>
+        live.applyHexAttack({ ...order('building', weaponIds), hex: at }),
+      ).toThrow('Invalid weapon selection');
+    refuse(['strike:punch:leftArm', 'strike:kick:rightLeg']);
+    const low = battle({ ...depot, coordinate: hex }, []);
+    expect(() =>
+      low.live.applyHexAttack({
+        ...order('building', ['strike:punch:leftArm']),
+        hex,
+      }),
+    ).toThrow('Invalid weapon selection');
+    const far = battle(depot, []);
+    expect(() =>
+      far.live.applyHexAttack(order('building', ['strike:kick:rightLeg'])),
+    ).toThrow('Invalid weapon selection');
+    const armed = besideDepot([], {
+      weapons: units(1)[0].weapons.map((weapon) => ({
+        ...weapon,
+        location: 'left_arm',
+      })),
+    });
+    expect(() =>
+      armed.live.applyHexAttack({
+        ...order('building', ['ml-0', 'strike:punch:leftArm']),
+        hex: armed.hex,
+      }),
+    ).toThrow('Invalid weapon selection');
   });
 
   it('rolls nothing extra in a battle without such an order', () => {

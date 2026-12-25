@@ -22,6 +22,7 @@ import type { IDailyBattleAuditExtensions } from '@/types/campaign/IDailyBattleA
 import type { IRosterUnitProjection } from '@/types/campaign/RosterUnitProjection';
 import type { ICombatOutcome } from '@/types/combat/CombatOutcome';
 
+import { useStarMap } from '@/components/campaign/useStarMap';
 import { canUseCampaignGmControls } from '@/lib/campaign/campaignAuthority';
 import {
   selectActiveContract,
@@ -475,8 +476,14 @@ export function useCampaignDashboardSummary(): IDashboardSummary | null {
   const rosterUnits = useCampaignRosterStore((state) => state.units);
   const rosterPilots = useCampaignRosterStore((state) => state.pilots);
   const hostsSession = useHostsCoopSession(campaign?.coopSession);
+  // A planet's cost reduction in the daily costs is read from the star map.
+  const { map } = useStarMap(
+    campaign?.options.usePlanetaryCostReductions === true,
+  );
 
   return useMemo<IDashboardSummary | null>(() => {
+    // The maintenance forecast reads the star map, so a loaded map redoes it.
+    void map;
     if (!campaign) return null;
     const forceSnapshot = extractForceSnapshot(
       campaign,
@@ -508,6 +515,7 @@ export function useCampaignDashboardSummary(): IDashboardSummary | null {
     // is no longer a summary dependency — the feed hook owns that slice.
   }, [
     campaign,
+    map,
     hostsSession,
     pendingBattleOutcomes,
     rosterPilots,

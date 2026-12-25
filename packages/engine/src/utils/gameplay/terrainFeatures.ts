@@ -211,16 +211,30 @@ function placeBuildingFootprints(
 }
 
 /**
- * Assign deterministic IDs to the final connected building components. This
- * runs after roads because road tracing can split or erase generated
- * footprints.
+ * The construction factor of a generated building is anything from 10 to 100
+ * (MegaMek 48fcb2f64 CityBuilder.java:169-175, MapSettings.java:395-397).
  */
-function assignBuildingComponentIds(
+const MIN_CONSTRUCTION_FACTOR = 10;
+const MAX_CONSTRUCTION_FACTOR = 100;
+
+/**
+ * Give each of the final connected building components an ID, a level of
+ * height and one construction factor for all its hexes, whether a preset or
+ * the biome's base terrain put the building there. This runs after roads because road
+ * tracing can split or erase generated footprints, and it is the last to roll,
+ * so the factors move nothing else on a seed's map.
+ */
+function assignBuildingComponents(
   out: IHexTerrain[],
-  buildingHexes: ReadonlySet<number>,
   width: number,
   height: number,
+  rng: SeededRandom,
 ): void {
+  const buildingHexes = new Set(
+    out.flatMap((hex, idx) =>
+      hex.features[0]?.type === TerrainType.Building ? [idx] : [],
+    ),
+  );
   const visited = new Set<number>();
   const sortedBuildingHexes = Array.from(buildingHexes).sort((a, b) => a - b);
 
@@ -254,10 +268,14 @@ function assignBuildingComponentIds(
     const anchorQ = anchorIdx % width;
     const anchorR = Math.floor(anchorIdx / width);
     const buildingId = `building-${anchorQ}-${anchorR}`;
+    const constructionFactor =
+      MIN_CONSTRUCTION_FACTOR +
+      rng.nextInt(MAX_CONSTRUCTION_FACTOR - MIN_CONSTRUCTION_FACTOR + 1);
 
     for (const idx of component) {
       out[idx] = stampHex(itemAt(out, idx), TerrainType.Building, {
         buildingId,
+        constructionFactor,
       });
     }
   }
@@ -371,10 +389,10 @@ export function applyPresetFeatures(
     }
   }
 
+  assignBuildingComponents(out, width, height, rng);
+
   // Phase 4: pavement auto-fill — every still-natural hex orthogonally
   // adjacent to a building becomes pavement (D4).
-  assignBuildingComponentIds(out, buildingHexes, width, height);
-
   if (buildingHexes.size > 0) {
     const pavementHexes = new Set<number>();
     buildingHexes.forEach((bIdx) => {

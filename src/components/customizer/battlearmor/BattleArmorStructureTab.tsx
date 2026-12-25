@@ -24,6 +24,7 @@ import {
 import { deriveBattleArmorSuitMassFromState } from '@/utils/construction/battlearmor/suitMass';
 import { roundWeightToNearestKg } from '@/utils/physical/weightUtils';
 
+import { BattleArmorQuirksCard } from '../quirks/SmallUnitQuirksCards';
 import {
   DerivedValue,
   EditorCard,
@@ -230,6 +231,8 @@ export function BattleArmorStructureTab({
           </DerivedValue>
         </FieldGrid>
       </EditorCard>
+
+      <BattleArmorQuirksCard readOnly={readOnly} />
     </div>
   );
 }

@@ -33,6 +33,8 @@ export function hasFeatureMetadata(feature: ITerrainFeature): boolean {
 function canUseSimpleTerrainString(feature: ITerrainFeature): boolean {
   if (hasFeatureMetadata(feature)) return false;
   if (feature.type === TerrainType.Clear) return feature.level <= 0;
+  // A bare `water` reads back as depth 1, so only that depth goes without JSON.
+  if (feature.type === TerrainType.Water) return feature.level === 1;
   return feature.level <= 1;
 }
 

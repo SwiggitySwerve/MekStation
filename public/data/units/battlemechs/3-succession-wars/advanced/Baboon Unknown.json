@@ -178,5 +178,6 @@
   },
   "mulId": 189,
   "role": "Missile Boat",
-  "source": "TR:3055U,RGv1"
+  "source": "TR:3055U,RGv1",
+  "clanName": "Howler"
 }

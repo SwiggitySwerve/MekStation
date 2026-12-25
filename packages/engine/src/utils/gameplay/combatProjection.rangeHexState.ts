@@ -11,12 +11,14 @@ import type {
 } from '@/types/gameplay';
 
 import { indirectTrajectoryBlockedReason } from './attackLegality';
+import { chainWhipTargetBlockedReason } from './chainWhipHold';
 import {
   formatMinimumRangeReason,
   minimumRangePenaltyForWeapon,
   type targetIdsAtHex,
 } from './combatProjection.targeting';
 import { weaponImpactForStatus } from './combatProjection.weaponOptions';
+import { demolitionBlockedReason } from './demolitionState';
 import { stealthSecondaryTargetBlockedReason } from './electronicWarfare/fromUnits';
 import { coordToKey } from './hexMath';
 import {
@@ -150,14 +152,16 @@ function obscuredTargetIds(
     .map((contact) => contact.unitId);
 }
 
-/** What stops every weapon: the shooter is blind or the target takes no hit. */
+/** What stops every weapon: the shooter is busy or blind, or the target takes no hit. */
 function shotBlockedReason(
   attacker: IGameState['units'][string] | undefined,
   target: IGameState['units'][string] | undefined,
   primaryTargetId: string | undefined,
 ): string | undefined {
   return (
+    (attacker && demolitionBlockedReason(attacker)) ??
     (attacker && sensorsDestroyedReason(attacker)) ??
+    (attacker && target && chainWhipTargetBlockedReason(attacker, target.id)) ??
     nativeDamageTargetBlockedReason(target) ??
     (target &&
       stealthSecondaryTargetBlockedReason(target, target.id, primaryTargetId))
@@ -353,8 +357,11 @@ export function deriveAvailableWeaponState({
   targetPosition,
   weapons,
   weaponRuleBlockedReason,
+  shelter,
 }: {
   readonly distance?: number;
+  /** What the building around the target takes of each hit. */
+  readonly shelter?: number;
   readonly target?: IUnitGameState;
   readonly grid: IHexGrid;
   readonly attackerPosition: IHexCoordinate;
@@ -373,16 +380,17 @@ export function deriveAvailableWeaponState({
         weapon,
       }) && !weaponRuleBlockedReason(weapon),
   );
-  return availableWeaponStateFor(availableWeapons, distance, target);
+  return availableWeaponStateFor(availableWeapons, distance, target, shelter);
 }
 
 export function availableWeaponStateFor(
   availableWeapons: readonly IWeaponStatus[],
   distance?: number,
   target?: IUnitGameState,
+  shelter?: number,
 ): AvailableWeaponState {
   const availableWeaponImpacts = availableWeapons.map((weapon) =>
-    weaponImpactForStatus(weapon, distance, target),
+    weaponImpactForStatus(weapon, distance, target, undefined, shelter),
   );
 
   return {
