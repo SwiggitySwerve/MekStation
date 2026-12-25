@@ -67,8 +67,12 @@ describe('applyWithdrawalEdgeExits skip guards (C1 PR2 site 4)', () => {
         .slice(session.events.length)
         .filter((event) => event.type === GameEventType.UnitRetreated).length;
 
+      // One shut down or out cold stays (Entity.java:11536-11543).
       const expected =
-        !beforeLeftPlay(flags) && (flags.isWithdrawing || flags.isRetreating)
+        !beforeLeftPlay(flags) &&
+        !flags.shutdown &&
+        flags.pilotConscious !== false &&
+        (flags.isWithdrawing || flags.isRetreating)
           ? 1
           : 0;
       expect({ at: flagLabel(flags), appended }).toEqual({
@@ -81,4 +85,26 @@ describe('applyWithdrawalEdgeExits skip guards (C1 PR2 site 4)', () => {
     expect(retreated).toBeGreaterThan(0);
     expect(retreated).toBeLessThan(FLAG_DOMAIN.length);
   });
+});
+
+it.each([
+  ['stands', {}, 1],
+  ['lies prone', { prone: true }, 0],
+  ['is stuck', { isStuck: true }, 0],
+] as const)('one that %s at its edge', (_name, state, leaves) => {
+  const unit = {
+    ...base.currentState.units['player-1'],
+    isRetreating: true,
+    retreatTargetEdge: 'south' as const,
+    position: { q: 0, r: config.mapRadius },
+    ...state,
+  };
+  const session = {
+    ...base,
+    currentState: { ...base.currentState, units: { 'player-1': unit } },
+  };
+  const { events } = applyWithdrawalEdgeExits(session);
+  expect(
+    events.filter(({ type }) => type === GameEventType.UnitRetreated),
+  ).toHaveLength(leaves);
 });
