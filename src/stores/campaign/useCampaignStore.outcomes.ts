@@ -184,9 +184,6 @@ function retryLoadedOutcome(
     for (const [key, value] of Object.entries(outcomeApplyErrors)) {
       if (key !== matchId) nextErrors[key] = value;
     }
-    if (result.summary.errors.length > 0) {
-      nextErrors[matchId] = result.summary.errors.join('; ');
-    }
     set({
       campaign: result.campaign,
       pendingBattleOutcomes: remaining,
@@ -202,7 +199,7 @@ function retryLoadedOutcome(
     get().saveCampaign();
     void syncCampaignPilotRecords();
     announceAwardGrants(result.events);
-    return result.summary.errors.length === 0;
+    return true;
   } catch (err) {
     set({
       outcomeApplyErrors: {
