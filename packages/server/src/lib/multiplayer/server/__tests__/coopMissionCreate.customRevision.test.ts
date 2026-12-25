@@ -30,6 +30,10 @@ import {
   type IRevisionFixture as IFixture,
 } from './coopMissionCreate.revisionFixture';
 
+/** What the player reads, with the unit's name in the campaign. */
+const LOST =
+  'Mech v2 cannot deploy: its design no longer exists or cannot be read. Deploy another unit.';
+
 describe('co-op mission launch of pinned custom revisions', () => {
   let fixture: IFixture | undefined;
 
@@ -157,7 +161,8 @@ describe('co-op mission launch of pinned custom revisions', () => {
     const response = await post(fixture.request, fixture.host);
     expect(response.status).toBe(409);
     expect(response.body).toMatchObject({
-      code: 'COOP_MISSION_UNIT_NOT_READY',
+      code: 'COOP_MISSION_DESIGN_UNAVAILABLE',
+      error: LOST.replace('v2', 'latest'),
     });
     expect(fixture.census()).toEqual(before);
   });
@@ -181,7 +186,8 @@ describe('co-op mission launch of pinned custom revisions', () => {
     const response = await post(fixture.request, fixture.host);
     expect(response.status).toBe(409);
     expect(response.body).toMatchObject({
-      code: 'COOP_MISSION_UNIT_NOT_READY',
+      code: 'COOP_MISSION_DESIGN_UNAVAILABLE',
+      error: LOST,
     });
     expect(fixture.census()).toEqual(before);
   });
@@ -202,7 +208,8 @@ describe('co-op mission launch of pinned custom revisions', () => {
     const response = await post(fixture.request, fixture.host);
     expect(response.status).toBe(409);
     expect(response.body).toMatchObject({
-      code: 'COOP_MISSION_UNIT_NOT_READY',
+      code: 'COOP_MISSION_DESIGN_UNAVAILABLE',
+      error: LOST,
     });
     expect(fixture.census()).toEqual(before);
   });
@@ -297,6 +304,29 @@ describe('co-op mission launch of pinned custom revisions', () => {
     // The two Atlases alone, about 1,900 each, outweigh what the guest sends.
     expect(met).toBeGreaterThan(3600);
     expect(Math.abs(met - sent)).toBeLessThan(sent * 0.15);
+  });
+
+  it('refuses a design without a Battle Value and names the unit', async () => {
+    fixture = await openFixture((designId) => ({
+      host: [{ unitId: 'unit-v2', unitRef: designId, sourceVersion: 2 }],
+      guest: [{ unitId: 'unit-guest', unitRef: 'marauder-mad-3r' }],
+    }));
+    unbindAssignment(fixture.campaignId, 'unit-v2');
+    getSQLiteService()
+      .getDatabase()
+      .prepare('UPDATE custom_units SET tonnage = -1 WHERE id = ?')
+      .run(fixture.designId);
+    const before = fixture.census();
+    const response = await post(fixture.request, fixture.host);
+    expect(response).toMatchObject({
+      status: 409,
+      body: {
+        code: 'COOP_MISSION_DESIGN_UNAVAILABLE',
+        error:
+          'Mech v2 cannot deploy: its Battle Value cannot be worked out. Deploy another unit.',
+      },
+    });
+    expect(fixture.census()).toEqual(before);
   });
 
   it('refuses a version supplied in the client bootstrap', async () => {
