@@ -10,13 +10,16 @@ import {
   CORE_ANTI_MISSILE,
   CORE_ARTILLERY,
   CORE_AUTOCANNON_HITS,
+  CORE_C3_UNDER_ECM,
   CORE_FLAMERS,
   CORE_IMMOBILE_CHARGE,
   CORE_JAM_CLEARING,
   CORE_LARGE_IN_MELEE,
+  CORE_LEGLESS_IMMOBILE,
   CORE_LEG_DAMAGE,
   CORE_LEG_ROLLS,
-  CORE_LEGLESS_IMMOBILE,
+  CORE_PROBE_ECM,
+  CORE_PROBE_SMOKE,
   CORE_SEATBELT,
   CORE_SHIELD_BLOWS,
   CORE_STANDING_UP,
@@ -178,6 +181,27 @@ export const TWO_SALVO_AMS: IBattleSetupRule = {
     'An anti-missile system stops up to two missile salvos a turn, not one. Each costs ammunition and heat.',
 };
 
+export const HALF_C3_UNDER_ECM: IBattleSetupRule = {
+  id: CORE_C3_UNDER_ECM,
+  label: 'C3 Works at Half Under ECM',
+  description:
+    'Enemy ECM no longer cuts a C3 network. A shot whose C3 link is jammed keeps half the range bonus, if the spotter sees the target.',
+};
+
+export const PROBES_THROUGH_SMOKE: IBattleSetupRule = {
+  id: CORE_PROBE_SMOKE,
+  label: 'Active Probes See Through Smoke',
+  description:
+    "Smoke between a unit and its target does not make the shot harder where the unit's active probe reaches. Enemy ECM on the unit stops this.",
+};
+
+export const BLOODHOUND_BEATS_ECM: IBattleSetupRule = {
+  id: CORE_PROBE_ECM,
+  label: 'Bloodhound Probes Resist ECM',
+  description:
+    'A Bloodhound probe works under any ECM but an Angel suite. A Beagle probe loses that and any enemy ECM stops it.',
+};
+
 export const BACKWARDS_BETWEEN_LEVELS: IBattleSetupRule = {
   id: WALK_BACKWARDS_LEVELS,
   label: 'Walk Backwards Between Levels',
@@ -223,6 +247,9 @@ export const CORE_RULES: readonly IBattleSetupRule[] = [
   TOUGHER_AUTOCANNONS,
   HOTTER_FLAMERS,
   TWO_SALVO_AMS,
+  HALF_C3_UNDER_ECM,
+  PROBES_THROUGH_SMOKE,
+  BLOODHOUND_BEATS_ECM,
   BACKWARDS_BETWEEN_LEVELS,
   PRONE_ONE_ARM,
   ECM_ENDS_ONLY,

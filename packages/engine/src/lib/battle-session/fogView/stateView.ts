@@ -42,6 +42,9 @@ const STATE_KEYS = {
   sideOrder: 'open',
   rangedRules: 'open',
   ecmLineEndsOnly: 'open',
+  coreC3UnderEcm: 'open',
+  coreProbeSmoke: 'open',
+  coreProbeEcm: 'open',
   probesSeeThroughWoods: 'open',
   ghostTargets: 'open',
   gameId: 'open',
@@ -162,7 +165,6 @@ function ownNetworks(
 ): IGameState['c3Network'] {
   return (
     networks && {
-      ...networks,
       networks: networks.networks.filter((network) =>
         network.members.every((member) => own.has(member.entityId)),
       ),

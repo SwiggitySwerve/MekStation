@@ -1111,6 +1111,10 @@ export interface IGameState {
   readonly rangedRules?: RangedRules;
   /** The house rule of the opening. Owner: `electronicWarfare/lineRule.ts`. */
   readonly ecmLineEndsOnly?: true;
+  /** House rules of the opening. Owner: `electronicWarfare/coreElectronics.ts`. */
+  readonly coreC3UnderEcm?: true;
+  readonly coreProbeSmoke?: true;
+  readonly coreProbeEcm?: true;
   /** An optional rule of the opening. Owner: `electronicWarfare/probeWoodsRule.ts`. */
   readonly probesSeeThroughWoods?: true;
   /** An optional rule of the opening. Owner: `electronicWarfare/ghostTargets.ts`. */

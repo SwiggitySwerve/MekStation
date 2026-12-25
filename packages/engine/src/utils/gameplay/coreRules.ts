@@ -18,6 +18,9 @@ export const CORE_JAM_CLEARING = 'core_jam_clearing';
 export const CORE_AUTOCANNON_HITS = 'core_autocannon_hits';
 export const CORE_FLAMERS = 'core_flamers';
 export const CORE_ANTI_MISSILE = 'core_anti_missile';
+export const CORE_C3_UNDER_ECM = 'core_c3_under_ecm';
+export const CORE_PROBE_SMOKE = 'core_probe_smoke';
+export const CORE_PROBE_ECM = 'core_probe_ecm';
 
 /** Whether a destroyed hip costs 1 MP and a 'Mech short a leg can still run. */
 export function usesCoreLegDamage(
@@ -115,6 +118,13 @@ export function usesCoreAntiMissile(
   optionalRules: readonly string[] | undefined,
 ): boolean {
   return optionalRules?.includes(CORE_ANTI_MISSILE) ?? false;
+}
+
+/** Whether C3 under enemy ECM still gives half its help. */
+export function usesCoreC3UnderEcm(
+  optionalRules: readonly string[] | undefined,
+): boolean {
+  return optionalRules?.includes(CORE_C3_UNDER_ECM) ?? false;
 }
 
 /** Whether the Core water rules apply. */

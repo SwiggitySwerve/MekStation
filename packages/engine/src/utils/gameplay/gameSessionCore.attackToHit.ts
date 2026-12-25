@@ -42,7 +42,7 @@ import {
 import { modifiersEqual, rangedTargetNumber } from './toHit/aggregation';
 import { calculateVolleyToHit } from './toHit/c3';
 import { calculateEnhancedImagingTerrainModifier } from './toHit/environmentModifiers';
-import { probeWoodsRelief } from './toHit/probeRelief';
+import { probeRelief } from './toHit/probeRelief';
 import { applySemiGuidedTag } from './toHit/semiGuidedTagModifiers';
 import { sessionCombatState } from './unitRosterTypes';
 
@@ -236,17 +236,22 @@ function addTerrainModifiers(
   context: IDeclareAttackContext,
   { attackerUnit, targetUnit }: IAttackParticipants,
 ): void {
-  const probeRelief = probeWoodsRelief({
+  const { indirectFireResolution } = context;
+  const relief = probeRelief({
     state: context.session.currentState,
     attackerId: context.attackerId,
     targetId: context.targetId,
     interveningEffects: context.interveningTerrainEffects,
+    ...(indirectFireResolution?.permitted &&
+      indirectFireResolution.isIndirect && {
+        lineFrom: indirectFireResolution.spotterId,
+      }),
     targetTerrain: airborneTerrainFeaturesFromSession(
       context.session,
       targetUnit.position,
     ),
   });
-  if (probeRelief) modifiers.push(probeRelief);
+  modifiers.push(...relief);
 
   modifiers.push(
     ...interveningTerrainModifiers(context.interveningTerrainEffects),

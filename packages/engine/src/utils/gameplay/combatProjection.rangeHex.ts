@@ -407,6 +407,7 @@ function buildCombatRangeHex(
     c3BenefitApplied: toHitProjection?.c3BenefitApplied,
     c3SpotterId: toHitProjection?.c3SpotterId,
     c3SpotterRange: toHitProjection?.c3SpotterRange,
+    ...(toHitProjection?.c3UnderEcm && { c3UnderEcm: true }),
     firingArc: rangeArc.firingArc,
     hasTarget:
       targetState.shouldProjectSelectedTarget ||

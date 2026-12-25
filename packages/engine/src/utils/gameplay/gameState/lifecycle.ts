@@ -14,6 +14,7 @@ import { battleRuleEnabled } from '../battleOpening';
 import { buildConservativeC3NetworkStateFromUnits } from '../c3Network';
 import { withBattleCoreUnitRules } from '../coreUnitRules';
 import { readBattleDeployment } from '../deployPlacement';
+import { seedCoreElectronics } from '../electronicWarfare/coreElectronics';
 import { seedGhostTargetsRule } from '../electronicWarfare/ghostTargets';
 import { seedEcmLineRule } from '../electronicWarfare/lineRule';
 import { seedProbeWoodsRule } from '../electronicWarfare/probeWoodsRule';
@@ -89,6 +90,7 @@ export function applyGameCreated(
     ...seedBattleMission(payload.mission, units),
     ...seedTurnLimitByDamage(payload.config?.optionalRules, units),
     ...seedEcmLineRule(payload.config?.optionalRules),
+    ...seedCoreElectronics(payload.config?.optionalRules),
     ...seedProbeWoodsRule(payload.config?.optionalRules),
     ...seedGhostTargetsRule(payload.config?.optionalRules),
     status: GameStatus.Setup,
