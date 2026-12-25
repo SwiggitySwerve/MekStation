@@ -20,6 +20,8 @@ export interface LoadoutEquipmentItem {
   };
   isAllocated: boolean;
   location?: string;
+  /** The other locations of an item that fills slots in several. */
+  otherLocations?: readonly string[];
   isRemovable: boolean;
   isOmniPodMounted?: boolean;
   targetingComputerCompatible?: boolean;

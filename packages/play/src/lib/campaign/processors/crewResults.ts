@@ -11,7 +11,7 @@ import type {
   IUnitCombatDelta,
 } from '@/types/combat/CombatOutcome';
 
-import { mechCrewOf } from '@/lib/campaign/personnel/knownMechCrews';
+import { mechCrewOf, vesselCrewOf } from '@/lib/campaign/personnel/knownSeats';
 import {
   fightingCrew,
   seatName,
@@ -21,7 +21,7 @@ import { CampaignPersonnelRole } from '@/types/campaign/enums/CampaignPersonnelR
 import { PilotFinalStatus } from '@/types/combat/CombatOutcome';
 
 import { planOutcomeUnitWrites } from '../battleUnitManifest';
-import { crewMemberState } from './vehicleCrewFate';
+import { crewMemberState, vesselCrewStates } from './vehicleCrewFate';
 
 type PersonState = IUnitCombatDelta['pilotState'];
 
@@ -92,6 +92,7 @@ export function crewResults({
   const isMech =
     limits?.crewRole === CampaignPersonnelRole.PILOT ||
     mechCrewOf(limits) !== undefined;
+  const vesselStates = vesselCrewStates(campaign, matchId, delta, launched);
   return aboard.flatMap((id, index) => {
     const person = roster.find(({ pilotId }) => pilotId === id);
     if (!person || tracked.has(id)) return [];
@@ -101,7 +102,8 @@ export function crewResults({
           withNewHits(delta, delta.crewState ?? delta.pilotState),
           place,
         )
-      : crewMemberState(campaign, matchId, id, delta);
+      : (vesselStates?.get(id) ??
+        crewMemberState(campaign, matchId, id, delta));
     return [{ person, place, state }];
   });
 }
@@ -168,7 +170,7 @@ export function reviewedCrews({
     const kills =
       outcome.report.units.find(({ unitId }) => unitId === delta.unitId)
         ?.kills ?? 0;
-    const others = crewResults({
+    const crew = crewResults({
       campaign,
       matchId: outcome.matchId,
       delta,
@@ -177,18 +179,22 @@ export function reviewedCrews({
       tracked,
       roster,
       units: applied ? [] : units,
-    }).map(({ person, place, state }) => ({
+    });
+    if (crew.length === 0) continue;
+    const pilot = roster.find(({ pilotId }) => pilotId === delta.pilotRef);
+    const people = [pilot ?? {}, ...crew.map(({ person }) => person)];
+    const others = crew.map(({ person, place, state }, index) => ({
       name: person.pilotName,
-      seat: seatName(limits, place),
+      // A 'Mech's seats go by place, a small craft's by who sits there.
+      seat: seatName(limits, vesselCrewOf(limits) ? index + 1 : place, people),
       state,
       careerKills: person.campaignKills - (applied ? kills : 0),
     }));
-    if (others.length === 0) continue;
     const unitName = unitNames[delta.unitId];
     crews[delta.unitId] = {
       rosterUnitId,
       ...(unitName && { unitName }),
-      pilotSeat: seatName(limits, 0),
+      pilotSeat: seatName(limits, 0, people),
       others,
     };
   }

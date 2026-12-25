@@ -12,13 +12,13 @@ import {
   crewTradeOf,
   withSeatTrades,
 } from '@/lib/campaign/personnel/crewTrade';
+import { lacksSeats } from '@/lib/campaign/personnel/knownSeats';
 import { isVehicleTrade } from '@/lib/campaign/personnel/vehicleCrew';
 import {
   designCrewSize,
-  designMechCrew,
+  designSeats,
 } from '@/lib/campaign/personnel/vehicleCrewSize';
 import { readAssignedDesign } from '@/services/campaignPersistence/readAssignedDesign';
-import { CampaignPersonnelRole } from '@/types/campaign/enums/CampaignPersonnelRole';
 
 /** From the unit's limits, or its assigned design. */
 export function soloSeats(
@@ -26,20 +26,21 @@ export function soloSeats(
   campaignId: string,
   body: SerializedCampaignBody,
   unit: IRosterUnitProjection,
-): Pick<IUnitMaxState, 'crewRole' | 'crewSize' | 'mechCrew'> {
-  const { crewRole, crewSize, mechCrew } =
+): Pick<IUnitMaxState, 'crewRole' | 'crewSize' | 'mechCrew' | 'vesselCrew'> {
+  const { crewRole, crewSize, mechCrew, vesselCrew } =
     body.unitMaxStates?.[unit.unitId] ?? {};
   const seatsKnown = isVehicleTrade(crewRole)
     ? crewSize
-    : crewRole !== CampaignPersonnelRole.PILOT || mechCrew !== undefined;
-  if (crewRole && seatsKnown) return { crewRole, crewSize, mechCrew };
+    : !lacksSeats({ crewRole, mechCrew, vesselCrew });
+  if (crewRole && seatsKnown)
+    return { crewRole, crewSize, mechCrew, vesselCrew };
   // Saves made before these were kept with the limits.
   const assigned = readAssignedDesign(campaignId, unit, db);
   return assigned.kind === 'bound'
     ? {
         crewRole: crewRole ?? crewTradeOf(assigned.design),
         crewSize: designCrewSize(assigned.design),
-        mechCrew: designMechCrew(assigned.design),
+        ...designSeats(assigned.design),
       }
     : { crewRole };
 }

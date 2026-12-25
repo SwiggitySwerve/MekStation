@@ -62,7 +62,9 @@ it('places the editor mounts of every stock design on its workshop body', () => 
       });
       const state = loader.mapToUnitState(parseUnit(unit, id), true);
       const equipment = stockStateMounts(state);
-      for (const mount of equipment.slice(state.equipment.length)) {
+      for (const mount of equipment.filter(({ instanceId }) =>
+        instanceId.startsWith('source:'),
+      )) {
         const { style } = describeMountStyle(mount);
         if (style.family === 'jump' && !style.internal) summary.sourceJets++;
         else if (style.internal) summary.sourceAddOns++;
