@@ -7,6 +7,7 @@ import { isEarlyPhysical } from '@/utils/gameplay/physicalTiming';
 import type { ComposerNextStep } from '../MovementIntentComposer/movementDecision';
 import type { IBattleControlsProps } from './PlayableBattle';
 
+import { ArrivalOrders } from '../ArrivalOrders';
 import { viewerSideOf } from '../GameplayLayout.types';
 import { PassActivation } from '../TacticalTurnRail/PassActivation';
 import { shownBattleGoal } from '../turnSequence/shownBattleGoal';
@@ -274,6 +275,9 @@ export function BattlePanelContent({
             <strong>{goal.label}</strong>
             {goal.standing && <span>{goal.standing}</span>}
           </p>
+          {controls.arrival && (
+            <ArrivalOrders arrival={controls.arrival} onPick={dismiss} />
+          )}
           {!compact && panel === 'roster' && (
             <p>
               {passReason ?? turnInstruction(currentState, viewerSideOf(view))}

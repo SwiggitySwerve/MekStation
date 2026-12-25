@@ -59,8 +59,15 @@ export type StarMapWorldRow = readonly [
   star: StarMapStar,
   /** 1 while a recharge station stands at either jump point, else 0. */
   stations: StarMapTimeline,
-  /** Left out where the main planet's air is standard and breathable. */
-  air?: readonly [pressure: PlanetPressure | 'standard', taint?: PlanetTaint],
+  /**
+   * Left out where the main planet's air is standard and breathable. The
+   * temperature, in °C, is there only when it is extreme (extremeTemperature).
+   */
+  air?: readonly [
+    pressure: PlanetPressure | 'standard',
+    taint?: PlanetTaint | 0,
+    temperature?: number,
+  ],
 ];
 
 /** What the rules of who fights whom read of a faction (universe/factions). */
