@@ -15,17 +15,22 @@ export function HomeNetworkSelect({
   addresses,
   picked,
   onPick,
+  inRow = false,
 }: {
   readonly addresses: IDoorState['addresses'];
   readonly picked: string;
   readonly onPick: (address: string) => void;
+  /** Low and without a visible label, to stand in a line of text. */
+  readonly inRow?: boolean;
 }): React.ReactElement | null {
   if (addresses.length === 0)
     return <span>This computer has no home network address.</span>;
   if (addresses.length === 1) return null;
-  return (
+  const select = (
     <Select
-      label="Network"
+      {...(inRow
+        ? { 'aria-label': 'Network', variant: 'compact' }
+        : { label: 'Network' })}
       value={picked}
       onChange={(event) => onPick(event.target.value)}
       placeholder="Choose Your Home Network"
@@ -35,4 +40,5 @@ export function HomeNetworkSelect({
       }))}
     />
   );
+  return inRow ? <div className="w-72 max-w-full">{select}</div> : select;
 }

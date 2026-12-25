@@ -1,6 +1,7 @@
 import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 
 import { HomeDoorControl } from '../HomeDoorControl';
+import { HomeNetworkSelect } from '../HomeNetworkSelect';
 
 const addresses = [
   { name: 'eno1', address: '192.168.1.20' },
@@ -12,7 +13,7 @@ const openState = {
     open: true,
     url: 'http://192.168.1.20:3816',
     code: 'ABCDEFGH',
-    roomCode: 'ABC234',
+    matchId: 'match-1',
     guests: [{ displayName: 'Robin', connected: true }],
     designs: [],
   },
@@ -31,14 +32,23 @@ beforeEach(() => {
   global.fetch = fetchMock as unknown as typeof fetch;
 });
 
-const control = (props: { host?: string; status?: string } = {}) => (
+const control = (
+  props: {
+    host?: string;
+    status?: string;
+    friendAway?: boolean;
+    firstHost?: string;
+  } = {},
+) => (
   <HomeDoorControl
-    room="ABC234"
+    matchId="match-1"
     auth={{ wireToken: 'wire', token: { playerId: 'pid_host' } }}
+    friendAway={props.friendAway}
     session={{
       lobbyState: {
         hostPlayerId: props.host ?? 'pid_host',
         status: props.status ?? 'lobby',
+        firstHostPlayerId: props.firstHost,
       },
     }}
   />
@@ -48,6 +58,50 @@ it('draws nothing for a player who is not the host', () => {
   const { container } = render(control({ host: 'pid_other' }));
   expect(container).toBeEmptyDOMElement();
   expect(fetchMock).not.toHaveBeenCalled();
+});
+
+describe('in a battle somebody else has become the host of', () => {
+  afterEach(() => {
+    document.cookie = 'mekstation_door=; max-age=0';
+  });
+  const battle = (firstHost?: string, host = 'pid_other') =>
+    control({ host, firstHost, status: 'active', friendAway: true });
+
+  it('stays with whoever hosted first', async () => {
+    render(battle('pid_host'));
+    expect(
+      await screen.findByRole('button', { name: 'Let Friends Back In' }),
+    ).toBeVisible();
+  });
+
+  it('is not shown to anybody else at this computer', () => {
+    for (const firstHost of ['pid_third', undefined]) {
+      const { container } = render(battle(firstHost));
+      expect(container).toBeEmptyDOMElement();
+    }
+    expect(fetchMock).not.toHaveBeenCalled();
+  });
+
+  it('is never shown to a friend from the home network, host or not', () => {
+    document.cookie = 'mekstation_door=1';
+    for (const host of ['pid_other', 'pid_host']) {
+      const { container } = render(battle('pid_host', host));
+      expect(container).toBeEmptyDOMElement();
+    }
+    expect(fetchMock).not.toHaveBeenCalled();
+  });
+});
+
+it('leaves no gap for the choice of network when there is only one', () => {
+  render(
+    <HomeNetworkSelect
+      addresses={addresses.slice(0, 1)}
+      picked=""
+      onPick={jest.fn()}
+      inRow
+    />,
+  );
+  expect(document.body.firstElementChild).toBeEmptyDOMElement();
 });
 
 it('asks which network when there are several, then shows the code', async () => {
@@ -70,7 +124,7 @@ it('asks which network when there are several, then shows the code', async () =>
     expect.objectContaining({
       method: 'POST',
       headers: expect.objectContaining({ Authorization: 'Bearer wire' }),
-      body: JSON.stringify({ address: '192.168.1.20', roomCode: 'ABC234' }),
+      body: JSON.stringify({ address: '192.168.1.20', matchId: 'match-1' }),
     }),
   );
   fireEvent.click(screen.getByRole('button', { name: 'Turn Off' }));
@@ -101,7 +155,7 @@ it('offers this game while the connection is open for another one', async () => 
   current = {
     ...openState,
     addresses: addresses.slice(0, 1),
-    status: { ...openState.status, roomCode: 'XYZ789' },
+    status: { ...openState.status, matchId: 'match-2' },
   };
   render(control());
   const start = await screen.findByRole('button', {
@@ -113,21 +167,26 @@ it('offers this game while the connection is open for another one', async () => 
   expect(await screen.findByText('ABCD EFGH')).toBeInTheDocument();
 });
 
-// A host who came back by the match itself has no room code to compare.
-it('during the battle can turn off a connection open for another room', async () => {
+it('during the battle lets friends back in only while a player is away', async () => {
+  // Open for another game: this battle's friends still need a way in.
   current = {
     ...openState,
-    status: { ...openState.status, roomCode: 'XYZ789' },
+    status: { ...openState.status, matchId: 'match-2' },
   };
-  render(control({ status: 'active' }));
-  expect(
-    await screen.findByText('Your home network connection is open.'),
-  ).toBeVisible();
-  expect(screen.queryByText('ABCD EFGH')).not.toBeInTheDocument();
-  fireEvent.click(screen.getByRole('button', { name: 'Turn Off' }));
-  await waitFor(() =>
-    expect(screen.queryByRole('button')).not.toBeInTheDocument(),
-  );
+  const { container, rerender } = render(control({ status: 'active' }));
+  await waitFor(() => expect(fetchMock).toHaveBeenCalled());
+  expect(container).toBeEmptyDOMElement();
+  rerender(control({ status: 'completed', friendAway: true }));
+  expect(container).toBeEmptyDOMElement();
+
+  rerender(control({ status: 'active', friendAway: true }));
+  expect(screen.getByText(/A player is away/)).toBeVisible();
+  fireEvent.change(screen.getByLabelText('Network'), {
+    target: { value: '192.168.1.20' },
+  });
+  fireEvent.click(screen.getByRole('button', { name: 'Let Friends Back In' }));
+  expect(await screen.findByText('ABCD EFGH')).toBeInTheDocument();
+  expect(screen.getByRole('button', { name: 'Turn Off' })).toBeEnabled();
 });
 
 it('during the battle says why the door closed itself', async () => {
@@ -148,7 +207,7 @@ it('while only designs are shared still offers to let a friend join', async () =
     addresses,
     status: {
       ...openState.status,
-      roomCode: '',
+      matchId: '',
       code: '',
       guests: [],
       designs,
