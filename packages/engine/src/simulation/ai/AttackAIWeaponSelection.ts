@@ -168,6 +168,7 @@ export function createWeaponPlanningLegalityCheck(
         grid,
         attackerPosition: attacker.position,
         targetPosition: target.position,
+        attacker: attacker.estimatedShotContext?.unit,
         target: target.estimatedShotContext?.unit,
         weapon,
       })

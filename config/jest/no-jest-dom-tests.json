@@ -313,6 +313,7 @@
   "packages/engine/src/engine/__tests__/targetHexTerrain.test.ts",
   "packages/engine/src/engine/__tests__/thinAir.scenario.test.ts",
   "packages/engine/src/engine/__tests__/torsoLoss.scenario.test.ts",
+  "packages/engine/src/engine/__tests__/unitInWater.scenario.test.ts",
   "packages/engine/src/engine/__tests__/vehicleCrewStun.test.ts",
   "packages/engine/src/lib/battle-session/__tests__/foundMinefields.test.ts",
   "packages/engine/src/engine/adapters/__tests__/CompendiumAdapter.smallUnits.test.ts",

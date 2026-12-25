@@ -116,8 +116,7 @@ function strengthenedWeaponDamage(
  */
 function limbWet(input: IPhysicalAttackInput, limb: 'arm' | 'leg'): boolean {
   const depth =
-    input.attackerWaterDepth ?? input.terrainContext?.attackerWaterDepth;
-  if (depth === undefined) return input.isUnderwater === true;
+    input.attackerWaterDepth ?? input.terrainContext?.attackerWaterDepth ?? 0;
   return depth > (limb === 'leg' || input.attackerProne ? 0 : 1);
 }
 
@@ -328,11 +327,8 @@ export function calculateDFADamageToTarget(
   damage = againstPlatoon(input, damage);
   // TWGameManager.java:16942-16945 checks the target after DFA rounding.
   const depth =
-    input.targetWaterDepth ?? input.terrainContext?.targetWaterDepth;
-  const submerged =
-    depth === undefined
-      ? input.isUnderwater
-      : depth > (input.targetProne ? 0 : (input.targetHeight ?? 1));
+    input.targetWaterDepth ?? input.terrainContext?.targetWaterDepth ?? 0;
+  const submerged = depth > (input.targetProne ? 0 : (input.targetHeight ?? 1));
   return submerged ? Math.ceil(damage / 2) : damage;
 }
 
