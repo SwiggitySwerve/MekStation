@@ -12,7 +12,7 @@ import { logger } from '@/utils/logger';
 
 /**
  * Catalog state for readers: `failed` means a load finished with an error and
- * waits for retry(); `loading` covers idle, in-flight and interrupted loads.
+ * waits for retry(); `loading` covers idle and in-flight loads.
  */
 export type EquipmentRegistryStatus = 'loading' | 'ready' | 'failed';
 
@@ -69,13 +69,6 @@ export function useEquipmentRegistry(): UseEquipmentRegistryResult {
       .initialize()
       .then((outcome) => {
         if (!mounted) return;
-        // An interrupted document load is incomplete; a surviving mount retries.
-        if (outcome === 'interrupted') {
-          setIsReady(false);
-          setError(null);
-          setAttempt((value) => value + 1);
-          return;
-        }
         if (outcome === 'ready' && registry.isReady()) {
           setIsReady(true);
           setError(null);

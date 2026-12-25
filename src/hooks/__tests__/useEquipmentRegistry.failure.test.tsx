@@ -23,6 +23,12 @@ import { disableTestMode, enableTestMode } from '@/utils/logger';
 
 import { useEquipmentRegistry } from '../useEquipmentRegistry';
 
+jest.mock('@/services/equipment/EquipmentFileReader', () => ({
+  readJsonFile: jest.requireActual(
+    '@/__tests__/helpers/equipmentFetchReader.test-helpers',
+  ).fetchEquipmentJson,
+}));
+
 interface ControlledResponse {
   ok: boolean;
   status: number;

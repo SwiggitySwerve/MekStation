@@ -166,8 +166,8 @@ export class EquipmentLookupService implements IEquipmentLookupService {
     const loaded = getEquipmentLoader().getIsLoaded();
     this.initialized = loaded;
     if (!loaded) {
-      // Allow subsequent initialize() calls to retry after a failed or
-      // interrupted load rather than latching the failed promise forever.
+      // Allow subsequent initialize() calls to retry after a failed
+      // load rather than latching the failed promise forever.
       this.initPromise = null;
     }
     // Clear caches so next access rebuilds with the live source.
