@@ -6,6 +6,7 @@ import type { IGameCreatedPayload, IHexCoordinate } from '@/types/gameplay';
 import { CreateMultiplayerMatchBodySchema } from '@/lib/api/securitySchemas';
 import { TerrainPreset, type IImportedBoard } from '@/types/encounter';
 import { TerrainType } from '@/types/gameplay/TerrainTypes';
+import { stripedGround } from '@/utils/gameplay/__tests__/stripedGround.test-helpers';
 import { coordToKey } from '@/utils/gameplay/hexMath';
 import { presetGround } from '@/utils/gameplay/presetGround';
 import {
@@ -133,22 +134,7 @@ it.each<[string, ICrewOptions, Pick<IMatchConfig, 'terrain' | 'board'>]>([
 );
 
 it('keeps the map a battle opened with when the ready-made terrain is drawn anew', async () => {
-  // The straight stripes of heavy woods up to December 2026.
-  jest.mocked(presetGround).mockImplementation(
-    (hexes) =>
-      new Map(
-        hexes.map(({ coord }) => [
-          coordToKey(coord),
-          {
-            terrain:
-              (coord.q * 13 + coord.r * 19 + RADIUS) % 3 === 0
-                ? TerrainType.HeavyWoods
-                : TerrainType.Clear,
-            elevation: 0,
-          },
-        ]),
-      ),
-  );
+  jest.mocked(presetGround).mockImplementation(stripedGround);
   const ground = { terrain: TerrainPreset.HeavyWoods };
   await open({ versus: true }, ground);
   const old = initialSessionTerrain(battle.host.getSessionForTests());
