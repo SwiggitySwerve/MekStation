@@ -17,10 +17,11 @@ import { isAirless } from '@/types/unit/CombatUnitFamily';
 
 import type { RandomFn } from '../utils/campaignRng';
 
+import { EMPLOYER_UNIT_LIMIT } from '../coop/missionPlaces';
 import { fieldedUnitTable } from '../factionUnitTables';
 
 const SENT: Readonly<Record<CommandRights, number>> = {
-  Integrated: 2,
+  Integrated: EMPLOYER_UNIT_LIMIT,
   House: 1,
   // A Liaison's one unit is the player's to lead, which nothing here does yet.
   Liaison: 0,

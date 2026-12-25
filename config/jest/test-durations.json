@@ -1650,6 +1650,7 @@
   "packages/server/src/lib/multiplayer/server/__tests__/completedMatchGuard.test.ts": 1310,
   "packages/server/src/lib/multiplayer/server/__tests__/composedBattleOrders.test.ts": 980,
   "packages/server/src/lib/multiplayer/server/__tests__/coopBattleSettlement.test.ts": 4000,
+  "packages/server/src/lib/multiplayer/server/__tests__/coopMissionAllies.test.ts": 8600,
   "packages/server/src/lib/multiplayer/server/__tests__/coopMissionAnnouncement.reconnect.test.ts": 13470,
   "packages/server/src/lib/multiplayer/server/__tests__/coopMissionAnnouncement.test.ts": 3650,
   "packages/server/src/lib/multiplayer/server/__tests__/coopMissionCreate.assignedDesign.test.ts": 10910,

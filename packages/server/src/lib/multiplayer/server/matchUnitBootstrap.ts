@@ -174,7 +174,7 @@ async function adaptBootstrapUnit(
     adaptedWithRuntimeId,
     optionalRules,
   );
-  // With campaign fatigue on, an opponent is a rested crew that tires too.
+  // With campaign fatigue on, an opponent or ally is a rested crew that tires too.
   const tired: IGameUnit = fatigue
     ? {
         ...gameUnit,
@@ -198,12 +198,16 @@ async function adaptBootstrapUnit(
           }),
           campaignCondition: battleCondition(adaptedWithRuntimeId, record),
         }
-      : { ...tired, name: entry.name ?? opponentName(entry, gameUnit) },
+      : {
+          ...tired,
+          name: entry.name ?? designName(entry, gameUnit),
+          ...(entry.playedBy && { playedBy: entry.playedBy }),
+        },
   };
 }
 
-/** A co-op mission's opponents are stored without a name. */
-function opponentName(
+/** A co-op mission's opponents and allies are stored without a name. */
+function designName(
   entry: IMatchUnitBootstrapEntry,
   { name }: IGameUnit,
 ): string {

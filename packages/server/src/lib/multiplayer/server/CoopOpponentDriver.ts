@@ -23,6 +23,7 @@ import {
   type IGameSession,
 } from '@/types/gameplay/GameSessionInterfaces';
 import { isPlayingSeat } from '@/types/multiplayer/Lobby';
+import { isComputerPlayed } from '@/utils/gameplay/computerPlayed';
 import { getActivePhaseUnitId } from '@/utils/gameplay/gameSessionCore';
 import { pendingInitiativeWinner } from '@/utils/gameplay/turnSequence';
 import { logger } from '@/utils/logger';
@@ -42,7 +43,8 @@ interface IServerPlayedForces {
 }
 
 /**
- * A co-op mission gives the server the whole opponent side. A hosted lobby
+ * A co-op mission gives the server the whole opponent side and the employer's
+ * units beside the players. A hosted lobby
  * gives it the units of the computer seats.
  */
 function serverPlayedForces(
@@ -54,7 +56,8 @@ function serverPlayedForces(
       participants:
         meta.coopMission.deployingPlayerIds ??
         meta.sideAssignments.map((assignment) => assignment.playerId),
-      plays: (side) => side === GameSide.Opponent,
+      plays: (side, unitId) =>
+        side === GameSide.Opponent || isComputerPlayed(session, unitId),
       sides: new Set([GameSide.Opponent]),
     };
   }

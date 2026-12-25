@@ -352,9 +352,7 @@ function runScenarioGeneration(
       });
 
       // MekHQ e7adc2c AtBScenario.setStandardScenarioForces: mercenaries only.
-      const alliesCome =
-        campaign.campaignType === CampaignType.MERCENARY &&
-        !campaign.coopSession;
+      const alliesCome = campaign.campaignType === CampaignType.MERCENARY;
       const allies = !alliesCome
         ? []
         : drawEmployerAllies(

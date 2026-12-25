@@ -125,6 +125,8 @@ export interface IMatchUnitBootstrapEntry extends Omit<
 > {
   readonly unitId: string;
   readonly ownerPlayerId?: string;
+  /** The employer's unit in a co-op mission, which the server plays. */
+  readonly playedBy?: 'computer';
   readonly unitRef: string;
   readonly side: ISideAssignment['side'];
   readonly name?: string;

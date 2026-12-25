@@ -10,7 +10,7 @@ import {
   type IScenarioConditions,
 } from '@/types/campaign/scenario/scenarioTypes';
 
-import { battleAllies, encounterAllies } from '../contractBattles';
+import { encounterAllies } from '../contractBattles';
 import { drawEmployerAllies } from '../employerAllies';
 
 const DAY = new Date('3025-01-06T12:00:00.000Z');
@@ -84,7 +84,4 @@ it('finds the allies of the battle an encounter was opened for', () => {
   ]);
   expect(encounterAllies({ missions }, 'e')).toEqual(allies);
   expect(encounterAllies({ missions }, 'other')).toEqual([]);
-  const coopSession = { mode: 'host' } as never;
-  expect(encounterAllies({ missions, coopSession }, 'e')).toEqual([]);
-  expect(battleAllies({ coopSession }, battle)).toEqual([]);
 });
