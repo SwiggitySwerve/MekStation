@@ -71,17 +71,23 @@ async function changeForceBeforeGuest(
     'data-sync-state',
     'live',
   );
-  const role = (page: Page) => page.getByLabel('Contract Role').last();
-  const type = (page: Page) => page.getByLabel('Force Type').last();
-  await expect(role(guest)).toBeDisabled();
-  await expect(role(guest)).not.toHaveValue('training');
-  await role(host).selectOption('training');
-  await expect(role(guest)).toHaveValue('training');
-  const standard = await type(guest).inputValue();
-  await type(host).selectOption('Security');
-  await expect(type(guest)).toHaveValue('Security');
-  await type(host).selectOption(standard);
-  await expect(type(guest)).toHaveValue(standard);
+  const settings = host
+    .locator('[data-testid^="force-settings-"]')
+    .filter({ hasText: 'Type:' })
+    .last();
+  await settings.locator('summary').click();
+  // A guest reads the settings and has nothing to change them with.
+  const read = (text: string) => guest.getByText(text, { exact: true });
+  await expect(read('Role: Front Line').last()).toBeVisible();
+  await expect(guest.getByLabel('Contract Role')).toHaveCount(0);
+  await expect(read('Role: Training')).toHaveCount(0);
+  await settings.getByLabel('Contract Role').selectOption('training');
+  await expect(read('Role: Training')).toBeVisible();
+  const type = settings.getByLabel('Force Type');
+  await type.selectOption('Security');
+  await expect(read('Type: Security')).toBeVisible();
+  await type.selectOption('Standard');
+  await expect(read('Type: Security')).toHaveCount(0);
   await renameForce(host, 'Second Lance', 'Second Lance Alpha');
   await expect(guest.getByText('Second Lance Alpha').first()).toBeVisible();
 }
