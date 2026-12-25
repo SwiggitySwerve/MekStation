@@ -15,6 +15,9 @@ import {
   cargoOffers,
 } from '@/utils/gameplay/transport/cargoOrder';
 
+import { BattleOutlet, useBattleSurface } from './compactBattle/BattleSurface';
+import { MapMenuOrders } from './compactBattle/MapMenu';
+
 interface ICargoOrdersProps {
   readonly session: IGameSession;
   readonly unitId: string;
@@ -30,8 +33,10 @@ interface ICargoOrdersProps {
 }
 
 /**
- * Who gets on or off a vehicle at the end of its move. Renders nothing for a
- * unit that carries nobody or has nobody near.
+ * Who gets on or off a vehicle at the end of its move. The orders stand with
+ * those of the unit's own gear, in view on the board; who is aboard and why
+ * others stay behind is told with the move. Renders nothing for a unit that
+ * carries nobody or has nobody near.
  */
 export function CargoOrders(
   props: ICargoOrdersProps,
@@ -66,39 +71,58 @@ function Offers({
   const name = (id: string) =>
     session.units.find((unit) => unit.id === id)?.name ?? id;
   const aboard = passengersOf(session.currentState, unitId);
+  const surface = useBattleSurface();
   if (offers.length === 0) return null;
-  return (
-    <div
-      className="flex flex-wrap items-center gap-2"
-      data-testid="cargo-orders"
-    >
-      {offers.map(({ order, refusal }) =>
-        refusal ? null : (
+  const open = offers.flatMap(({ order, refusal }) =>
+    refusal
+      ? []
+      : [
+          {
+            id: `cargo.${order.kind}.${order.unitIds.join()}`,
+            label: cargoLabel(order, name),
+            run: () => onOrder(order),
+          },
+        ],
+  );
+  const shown = (
+    <>
+      <BattleOutlet into="systems">
+        {open.map(({ id, label, run }) => (
           <Button
-            key={`${order.kind}:${order.unitIds.join()}`}
+            key={id}
             type="button"
-            size="sm"
+            data-command-id={id}
             className="min-h-11 sm:min-h-0"
             disabled={disabled}
-            onClick={() => onOrder(order)}
+            onClick={run}
           >
-            {cargoLabel(order, name)}
+            {label}
           </Button>
-        ),
-      )}
-      <div className="text-text-theme-secondary flex basis-full flex-col text-xs">
-        {aboard.length > 0 && (
-          <p>{`Aboard: ${aboard.map(({ unit }) => name(unit.id)).join(', ')}.`}</p>
-        )}
-        {offers.map(({ order, refusal }) =>
-          refusal ? (
-            <p key={order.unitIds.join()}>
-              {`${order.unitIds.map(name).join(', ')}: ${refusal}.`}
-            </p>
-          ) : null,
-        )}
-      </div>
-    </div>
+        ))}
+      </BattleOutlet>
+      <BattleOutlet into="posture">
+        <div className="text-text-theme-secondary flex basis-full flex-col text-xs">
+          {aboard.length > 0 && (
+            <p>{`Aboard: ${aboard.map(({ unit }) => name(unit.id)).join(', ')}.`}</p>
+          )}
+          {offers.map(({ order, refusal }) =>
+            refusal ? (
+              <p key={order.unitIds.join()}>
+                {`${order.unitIds.map(name).join(', ')}: ${refusal}.`}
+              </p>
+            ) : null,
+          )}
+        </div>
+      </BattleOutlet>
+    </>
+  );
+  return surface ? (
+    <>
+      <MapMenuOrders items={disabled ? [] : open} />
+      {shown}
+    </>
+  ) : (
+    <div className="flex flex-wrap items-center gap-2">{shown}</div>
   );
 }
 

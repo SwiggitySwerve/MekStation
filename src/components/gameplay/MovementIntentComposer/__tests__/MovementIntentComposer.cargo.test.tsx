@@ -1,5 +1,11 @@
 /** The movement bar loads and unloads the infantry of a vehicle. */
-import { cleanup, fireEvent, render, screen } from '@testing-library/react';
+import {
+  cleanup,
+  fireEvent,
+  render,
+  screen,
+  within,
+} from '@testing-library/react';
 import React from 'react';
 
 import type { InteractiveSession } from '@/engine/InteractiveSession';
@@ -9,6 +15,7 @@ import { catalogBattle } from '@/engine/__tests__/catalogBattle';
 import { useGameplayStore } from '@/stores/useGameplayStore';
 import { GamePhase } from '@/types/gameplay';
 
+import { BattleSurface } from '../../compactBattle/BattleSurface';
 import { MovementIntentComposer } from '../MovementIntentComposer';
 
 const state = (session: InteractiveSession) =>
@@ -23,6 +30,7 @@ function toMovement(session: InteractiveSession): void {
 function showBar(
   session: InteractiveSession,
   live: IGameSession = session.getSession(),
+  board: React.ContextType<typeof BattleSurface> = null,
 ): void {
   cleanup();
   const unit = live.currentState.units.attacker;
@@ -34,27 +42,29 @@ function showBar(
   }));
   const capability = session.getMovementCapability('attacker');
   render(
-    <MovementIntentComposer
-      context={{
-        active: true,
-        capability,
-        capabilityOf: (id) => session.getMovementCapability(id),
-        unit,
-        commandContext: {
-          activeUnitId: 'attacker',
-          selectedUnitId: 'attacker',
-          targetUnitId: null,
-          hoveredHex: null,
-          phase: GamePhase.Movement,
-          canAct: true,
-          movementCapability: capability,
-        },
-        startHex: unit.position,
-        startFacing: unit.facing,
-        movementHeatProfile: undefined,
-        session: live,
-      }}
-    />,
+    <BattleSurface.Provider value={board}>
+      <MovementIntentComposer
+        context={{
+          active: true,
+          capability,
+          capabilityOf: (id) => session.getMovementCapability(id),
+          unit,
+          commandContext: {
+            activeUnitId: 'attacker',
+            selectedUnitId: 'attacker',
+            targetUnitId: null,
+            hoveredHex: null,
+            phase: GamePhase.Movement,
+            canAct: true,
+            movementCapability: capability,
+          },
+          startHex: unit.position,
+          startFacing: unit.facing,
+          movementHeatProfile: undefined,
+          session: live,
+        }}
+      />
+    </BattleSurface.Provider>,
   );
 }
 
@@ -104,4 +114,14 @@ it('says why nobody gets on in a campaign battle', () => {
   expect(
     screen.getByText(/cannot ride in vehicles in campaign battles yet/),
   ).toBeInTheDocument();
+});
+
+it('keeps the order in view on the board while the order sheet is closed', () => {
+  const session = besideItsPlatoon();
+  const systems = document.body.appendChild(document.createElement('div'));
+  showBar(session, undefined, { systems, posture: null } as never);
+  const load = within(systems).getByRole('button', { name: /^Load friend/ });
+  fireEvent.click(load);
+  expect(state(session).passengers?.friend?.carrierId).toBe('attacker');
+  systems.remove();
 });

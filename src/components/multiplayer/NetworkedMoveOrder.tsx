@@ -307,7 +307,12 @@ function GroundMoveOrder({
         to={selectedHex ?? unit.position}
         driveMp={draft?.mpCost ?? 0}
         capabilityOf={(unitId) => draft?.capabilities?.get(unitId)}
-        disabled={!enabled || draft?.blocked}
+        // Until the drive is priced nobody knows whether its MP are enough.
+        disabled={
+          !enabled ||
+          draft?.blocked ||
+          (selectedHex !== null && draft?.mpCost === undefined)
+        }
         onOrder={({ kind, unitIds }) =>
           onSendIntent(
             declareMovementIntent(authorPeerId, {
@@ -315,6 +320,7 @@ function GroundMoveOrder({
               to: selectedHex ?? unit.position,
               facing: selectedHex ? facing : unit.facing,
               movementType,
+              ...(backward && selectedHex ? { backward } : {}),
               cargo: { kind, unitIds: [...unitIds] },
             }),
           )
