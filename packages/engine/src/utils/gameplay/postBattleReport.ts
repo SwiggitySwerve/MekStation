@@ -21,7 +21,7 @@ import type { BattleResult } from '@/types/gameplay/BattleResult';
 import { GameEventType } from '@/types/gameplay';
 import { battleSides, isFreeForAll } from '@/utils/gameplay/battleSides';
 import { crippleThreshold } from '@/utils/gameplay/objectives/crippleCondition';
-import { isRetreatVictory } from '@/utils/gameplay/objectives/retreatVictory';
+import { isRetreatVictory } from '@/utils/gameplay/objectives/retreatCondition';
 
 import { strikesNobody } from './chainWhipHold';
 import { projectUnitPerformances } from './combatStatistics';

@@ -22,7 +22,10 @@ import {
   runMovementPhase,
   runPhysicalAttackPhase,
 } from '../phases';
-import { applyRunnerJumpShakeOff, dropRunnerRiders } from '../phases/swarmTurn';
+import {
+  applyRunnerSwarmsAfterMovement,
+  dropRunnerRiders,
+} from '../phases/swarmTurn';
 import { runnerConstruction } from '../SimulationRunner.nativeUnits';
 
 /** Every die shows the same face. */
@@ -172,7 +175,7 @@ it('is thrown off by a jump the host controls, and not by one it does not', () =
   const jumped = (face: number) => {
     const { context, of, random, state } = attached(SWARMER);
     random.face = face;
-    const after = applyRunnerJumpShakeOff(
+    const after = applyRunnerSwarmsAfterMovement(
       change({ ...state, turn: 2, phase: GamePhase.Movement }, HOST, {
         shutdown: false,
         movementThisTurn: MovementType.Jump,

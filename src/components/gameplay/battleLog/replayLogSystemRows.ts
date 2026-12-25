@@ -76,6 +76,10 @@ const ORDER_ROWS: Readonly<
   dodge: { sign: 'shield', text: 'Dodging', result: 'TN +2' },
   'clear-jam': { text: 'Jam: clearing' },
   detonate: { sign: 'ammo-explosion', text: 'Implants detonate' },
+  'detonate-half': {
+    sign: 'ammo-explosion',
+    text: 'Half the implants detonate',
+  },
   'lay-charges': { text: 'Laying charges' },
   'set-charges': { text: 'Charges set' },
   'detonate-charges': {

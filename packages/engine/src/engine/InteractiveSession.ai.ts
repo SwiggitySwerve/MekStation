@@ -41,7 +41,10 @@ import { declareHexAttack } from '@/utils/gameplay/hexAttack';
 import { isSmallUnit } from '@/utils/gameplay/infantry/identity';
 import { gridWithUnitOccupants } from '@/utils/gameplay/movement/occupancy';
 import { resolveRuntimeMovementCapability } from '@/utils/gameplay/movement/runtimeCapability';
-import { physicalAttackDeclarationsForTurn } from '@/utils/gameplay/physicalAttacks';
+import {
+  physicalAttackDeclarationsForTurn,
+  physicalAttacksSpent,
+} from '@/utils/gameplay/physicalAttacks';
 import { physicalAttackLimit } from '@/utils/gameplay/physicalTiming';
 import { sessionFireChoice } from '@/utils/gameplay/sessionThroughFlight';
 import { viewerKnownSessionUnits } from '@/utils/gameplay/viewerVisibility';
@@ -430,7 +433,7 @@ function runInteractiveSessionPhysicalAI(
       unitId,
     );
     const attackLimit = physicalAttackLimit(session.currentState, unit);
-    while (declared.length < attackLimit) {
+    while (!physicalAttacksSpent(declared, attackLimit)) {
       const next = declareAIPhysicalAttack({
         ...context,
         session,

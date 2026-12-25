@@ -16,9 +16,7 @@ import {
 import { flyByComputer } from '@/utils/gameplay/aerospace/flightAction';
 import { isInFlight } from '@/utils/gameplay/aerospace/flightState';
 import { swarmHostId } from '@/utils/gameplay/battlearmor/swarm';
-import { releaseSwarm } from '@/utils/gameplay/battlearmor/swarmState';
 import { isHeldByChainWhip } from '@/utils/gameplay/chainWhipHold';
-import { createSwarmDismountedEvent } from '@/utils/gameplay/gameEvents/battleArmor';
 import { createMovementInvalidEvent } from '@/utils/gameplay/gameEvents/movement';
 import {
   canUnitGoProne,
@@ -328,7 +326,7 @@ function resolveGoProneMovement(options: {
   if (!canUnitGoProne(unit)) return currentState;
 
   const payload = createGoPronePayload(unitId, unit);
-  let nextState = applyMovementEvent(currentState, unitId, {
+  const nextState = applyMovementEvent(currentState, unitId, {
     to: payload.to,
     facing: payload.facing,
     movementType: payload.movementType,
@@ -347,13 +345,6 @@ function resolveGoProneMovement(options: {
       unitId,
     ),
   );
-  nextState = clearGoProneSwarmers({
-    currentState: nextState,
-    events,
-    gameId,
-    hostId: unitId,
-  });
-
   return nextState;
 }
 
@@ -385,44 +376,6 @@ function createGoPronePayload(
       },
     ],
   };
-}
-
-function clearGoProneSwarmers(options: {
-  currentState: IGameState;
-  events: IGameEvent[];
-  gameId: string;
-  hostId: string;
-}): IGameState {
-  const { currentState, events, gameId, hostId } = options;
-  const host = currentState.units[hostId];
-  if (host?.unitType !== 'BattleMech') return currentState;
-
-  let units = currentState.units;
-  let changed = false;
-
-  for (const [swarmerId, swarmer] of Object.entries(currentState.units)) {
-    if (swarmHostId(swarmer) !== hostId) {
-      continue;
-    }
-
-    units = releaseSwarm(units, swarmerId);
-    changed = true;
-
-    events.push(
-      createSwarmDismountedEvent(
-        gameId,
-        events.length,
-        currentState.turn,
-        GamePhase.Movement,
-        swarmerId,
-        hostId,
-        'go_prone_dislodgement',
-        0,
-      ),
-    );
-  }
-
-  return changed ? { ...currentState, units } : currentState;
 }
 
 function emitInvalidMovementEvent(options: {

@@ -322,7 +322,9 @@ export interface ISwarmDismountedPayload {
     | 'target_destroyed'
     | 'let_go'
     | 'host_jumped'
-    | 'host_fell';
+    | 'host_fell'
+    | 'host_in_fire'
+    | 'host_in_deep_water';
   readonly dismountDamage: number;
 }
 
