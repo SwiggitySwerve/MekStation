@@ -8,8 +8,9 @@
  *        result there. 409 when the campaign was saved since, 422 with a
  *        sentence for the game master when the correction cannot be made.
  *
- * A campaign saved as a co-op session is refused (409): its battles are on the
- * shared log as well, which this does not correct yet.
+ * While a co-op session is open, both are for its game master only (401 without
+ * a usable sign-in, 403 for another player), and the players get the campaign
+ * as it was with the corrected battle counted on it.
  */
 import type { NextApiRequest, NextApiResponse } from 'next';
 
@@ -17,6 +18,7 @@ import { z } from 'zod';
 
 import type { ICorrectableBattlesResponse } from '@/types/campaign/BattleCorrection';
 
+import { judgeLiveWrite } from '@/api-routes/liveCampaignWriter';
 import {
   initializeApiDatabase,
   rejectMissingQueryString,
@@ -29,9 +31,14 @@ import {
   correctCountedBattle,
 } from '@/lib/campaign/battle/campaignBattleCorrection';
 import { getCampaignHostRegistry } from '@/lib/multiplayer/server/CampaignHostRegistry';
+import { correctCoopBattle } from '@/lib/multiplayer/server/coopBattleCorrection';
+import { settleSessionMissions } from '@/lib/multiplayer/server/coopBattleSettlement';
+import { getDefaultMatchStore } from '@/lib/multiplayer/server/getDefaultMatchStore';
+import { readCampaignMigrationMarker } from '@/services/campaignPersistence/CampaignMigrationMarkerStore';
 import { readCampaign } from '@/services/campaignPersistence/CampaignPersistenceService';
 import { findSoloWorkspace } from '@/services/campaignPersistence/SoloWorkspaceStore';
 import { getSQLiteService } from '@/services/persistence/SQLiteService';
+import { getCoopMatchId } from '@/types/campaign/CoopSession';
 import { GameSide } from '@/types/gameplay';
 
 const requestSchema = z.strictObject({
@@ -79,19 +86,46 @@ export default async function handler(
       res.status(404).json({ error: 'not found' });
       return;
     }
-    const { record } = stored;
-    if (
-      record.body.coopSession ||
-      record.authority.role !== 'source' ||
-      getCampaignHostRegistry().liveEntryFor(id)
-    ) {
+    if (stored.record.authority.role !== 'source') {
       res.status(409).json({
-        error:
-          'A battle of a co-op campaign cannot be corrected once it has counted.',
+        error: "Only the game master's campaign can correct a battle.",
       });
       return;
     }
+    const registry = getCampaignHostRegistry();
+    const live =
+      registry.liveEntryFor(id) ??
+      (await registry.getOrCreate(
+        getCoopMatchId(stored.record.body.coopSession),
+      ));
+    if (live) {
+      const writer = await judgeLiveWrite(req, live);
+      if (writer.kind === 'unverified') {
+        res.status(401).json({
+          error: 'Your co-op sign-in is missing or has expired. Renew it.',
+        });
+        return;
+      }
+      if (writer.kind === 'member') {
+        res.status(403).json({
+          error: 'Only the game master can correct a battle.',
+        });
+        return;
+      }
+      const marker = readCampaignMigrationMarker(id);
+      if (marker.kind !== 'ok' || marker.marker.state !== 'journal') {
+        res.status(409).json({
+          error:
+            'This co-op campaign has no shared log, so its battles cannot be corrected.',
+        });
+        return;
+      }
+      // What going back loses includes a battle that ended just now.
+      await settleSessionMissions(getDefaultMatchStore(), live.matchId);
+    }
     if (req.method === 'GET') {
+      const now = readCampaign(id);
+      const record = now.kind === 'ok' ? now.record : stored.record;
       res.status(200).json({
         version: record.version,
         battles: correctableBattles(record),
@@ -103,7 +137,10 @@ export default async function handler(
       res.status(400).json({ error: 'missing or invalid request body' });
       return;
     }
-    const result = await correctCountedBattle({ campaignId: id, ...body.data });
+    const request = { campaignId: id, ...body.data };
+    const result = live
+      ? await correctCoopBattle(getDefaultMatchStore(), live, request)
+      : await correctCountedBattle(request);
     if (result.kind === 'ok') {
       res.status(200).json({ version: result.record.version });
       return;

@@ -10,7 +10,6 @@ import {
   loadCorrectableBattles,
 } from '@/stores/campaign/correctCountedBattle';
 import { createCampaign } from '@/types/campaign/Campaign';
-import { createHostCoopSession } from '@/types/campaign/CoopSession';
 import { GameSide } from '@/types/gameplay';
 
 import { BattleCorrectionPanel } from '../BattleCorrectionPanel';
@@ -148,16 +147,13 @@ it('keeps the question open with the reason when the server refuses', async () =
   expect(screen.getByTestId('battle-correction-loss')).toBeInTheDocument();
 });
 
-it('asks for no list where a battle cannot be corrected', () => {
+it('asks for no list before a battle has counted', () => {
   render(
     <BattleCorrectionPanel
-      campaign={{
-        ...campaign,
-        coopSession: createHostCoopSession('ROOM', 'match-1'),
-      }}
+      campaign={{ ...campaign, processedBattleIds: [] }}
     />,
   );
-  expect(screen.getByText(/co-op campaign cannot/)).toBeInTheDocument();
+  expect(screen.getByText(/No battle can be corrected/)).toBeInTheDocument();
   expect(loadCorrectableBattles).not.toHaveBeenCalled();
 });
 

@@ -127,11 +127,13 @@ export async function saveCampaignRecordThroughJournal(
     /**
      * The envelope is an earlier save: the snapshot takes what only the
      * journal holds from this revision, except the house rules, and
-     * `before` runs ahead of the row write.
+     * `before` runs ahead of the row write. `salvageChange` is added to the
+     * salvage pool of that revision.
      */
     readonly goingBack?: {
       readonly journalRevision: number;
       readonly before: () => void;
+      readonly salvageChange: number;
     };
   },
 ): Promise<CampaignRecordJournalSaveResult> {
@@ -159,14 +161,18 @@ export async function saveCampaignRecordThroughJournal(
       // which the record does not represent. A genesis can only commit on
       // an empty stream, so it carries nothing.
       const latest = readCampaignJournalState(db, campaignId);
-      const journalState = input.goingBack
+      const { goingBack } = input;
+      const earlier =
+        goingBack &&
+        readCampaignJournalState(db, campaignId, goingBack.journalRevision);
+      const journalState = earlier
         ? {
-            ...readCampaignJournalState(
-              db,
-              campaignId,
-              input.goingBack.journalRevision,
-            ),
+            ...earlier,
             houseRules: latest.houseRules,
+            salvagePool: Math.max(
+              0,
+              earlier.salvagePool + goingBack.salvageChange,
+            ),
           }
         : latest;
       const record = pin

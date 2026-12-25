@@ -7,6 +7,7 @@ import type { NextApiHandler, NextApiRequest, NextApiResponse } from 'next';
 
 import { createMocks, type RequestMethod } from 'node-mocks-http';
 
+import { storeCoopCampaignToken } from '@/lib/campaign/coop/coopCampaignAuthTokenStore';
 import campaignHandler from '@/pages/api/campaigns/[id]';
 import correctionHandler from '@/pages/api/campaigns/[id]/battle-corrections';
 import {
@@ -18,6 +19,7 @@ import {
 } from '@/stores/__tests__/heldPilotRequests.test-helpers';
 import { useCampaignPersistenceStore } from '@/stores/campaign/useCampaignPersistenceStore';
 import { useCampaignRosterStore } from '@/stores/campaign/useCampaignRosterStore';
+import { createHostCoopSession } from '@/types/campaign/CoopSession';
 import { GameSide } from '@/types/gameplay';
 
 import {
@@ -74,6 +76,30 @@ async function countedBattle() {
 
 const pilotEntry = (pilotId: string) =>
   useCampaignRosterStore.getState().pilots.find((p) => p.pilotId === pilotId)!;
+
+it('shows the server who hosts an open co-op session', async () => {
+  const { store, id } = await countedBattle();
+  const campaign = store.getState().campaign!;
+  store.setState({
+    campaign: {
+      ...campaign,
+      coopSession: createHostCoopSession('ROOM', 'session-1'),
+    },
+  });
+  storeCoopCampaignToken({
+    matchId: 'session-1',
+    playerId: 'gm',
+    wireToken: 'the-wire-token',
+    displayName: 'Game Master',
+  });
+  await loadCorrectableBattles(id);
+  expect(global.fetch).toHaveBeenCalledWith(
+    `/api/campaigns/${id}/battle-corrections`,
+    expect.objectContaining({
+      headers: { Authorization: 'Bearer the-wire-token' },
+    }),
+  );
+});
 
 // Kills earn experience only in a battle that was won.
 it.each([

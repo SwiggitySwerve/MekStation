@@ -7,6 +7,10 @@ import { createMocks } from 'node-mocks-http';
  */
 import assert from 'node:assert/strict';
 
+import type {
+  IBattleCorrection,
+  ICorrectableBattlesResponse,
+} from '@/types/campaign/BattleCorrection';
 import type { SerializedCampaign } from '@/types/campaign/SerializedCampaign';
 import type { IIntent } from '@/types/multiplayer/Protocol';
 
@@ -17,8 +21,10 @@ import {
 } from '@/lib/campaign/authority/campaignLaunchHead';
 import { saveCampaignRecordThroughJournal } from '@/lib/campaign/authority/campaignRecordJournalSave';
 import { readSharedRuleSource } from '@/lib/campaign/authority/sharedCampaignRules';
+import { newContractRules } from '@/lib/campaign/contracts/contractCompletion';
 import { MISSION_DEPLOY_LIMIT } from '@/lib/campaign/coop/missionPlaces';
 import { SQLiteEventJournal } from '@/lib/events/journal/SQLiteEventJournal';
+import correctionHandler from '@/pages/api/campaigns/[id]/battle-corrections';
 import launchAuthority from '@/pages/api/campaigns/[id]/launch-authority';
 import { readCampaign } from '@/services/campaignPersistence/CampaignPersistenceService';
 import {
@@ -32,6 +38,7 @@ import { MissionStatus } from '@/types/campaign/enums/MissionStatus';
 import { createContract } from '@/types/campaign/Mission';
 import { Money } from '@/types/campaign/Money';
 import { createPaymentTerms } from '@/types/campaign/PaymentTerms';
+import { UnitFinalStatus } from '@/types/combat/CombatOutcome';
 import {
   GameEventType,
   GameSide,
@@ -105,10 +112,18 @@ function withCrewMember(
   };
 }
 
+const CONTRACT_DATES = {
+  startDate: '3025-01-01T00:00:00.000Z',
+  endDate: '3025-07-01T00:00:00.000Z',
+};
+
 /** The host's saved campaign, with the contract the mission is fought for. */
-async function saveContract(crewed: boolean): Promise<void> {
+async function saveContract(
+  crewed: boolean,
+  severalBattles: boolean,
+): Promise<void> {
   const stored = record();
-  const contract = createContract({
+  const terms = createContract({
     id: 'mission-1',
     name: 'Raid on Hesperus II',
     employerId: 'davion',
@@ -124,6 +139,13 @@ async function saveContract(crewed: boolean): Promise<void> {
       supportPayment: new Money(0),
     }),
   });
+  const contract = severalBattles
+    ? {
+        ...terms,
+        ...CONTRACT_DATES,
+        ...newContractRules(CONTRACT_DATES),
+      }
+    : terms;
   const saved = await fixture.entry.host.adoptSavedCheckpoint(() =>
     saveCampaignRecordThroughJournal(
       new SQLiteEventJournal(getSQLiteService().getDatabase(), nowIso),
@@ -159,7 +181,7 @@ async function finish(): Promise<void> {
       matchId: missionMatch,
       ts: nowIso(),
       playerId: fixture.host.playerId,
-      intentId: 'finish',
+      intentId: `finish-${missionMatch}`,
       intent: { kind: 'Concede', side: GameSide.Player },
     },
     'host-connection',
@@ -170,9 +192,17 @@ async function finish(): Promise<void> {
   );
 }
 
-async function launch(ally: boolean, crewed = false): Promise<void> {
+async function launch(
+  ally: boolean,
+  crewed = false,
+  severalBattles = false,
+): Promise<void> {
   fixture = await openRouteFixture({ ally });
-  await saveContract(crewed);
+  await saveContract(crewed, severalBattles);
+  await launchNext();
+}
+
+async function launchNext(): Promise<void> {
   const request = missionRequest(fixture.entry);
   const response = await post(
     { ...request, config: { ...request.config, contractId: 'mission-1' } },
@@ -315,6 +345,213 @@ it("gives a unit's further crew the experience of the battle as well", async () 
     pilots: expect.arrayContaining([
       expect.objectContaining({ pilotId: 'gunner', xp: gunner?.xp }),
     ]),
+  });
+});
+
+describe('the game master corrects a counted battle', () => {
+  const salvagePool = () => fixture.entry.host.getState().salvagePool;
+
+  async function call<T>(
+    method: 'GET' | 'POST',
+    body?: object,
+    identity: typeof fixture.host | null = fixture.host,
+  ): Promise<{ readonly status: number; readonly body: T }> {
+    const { req, res } = createMocks<NextApiRequest, NextApiResponse>({
+      method,
+      query: { id: fixture.entry.campaignId },
+      headers: identity
+        ? { authorization: `Bearer ${identity.wireToken}` }
+        : {},
+    });
+    req.body = body;
+    await correctionHandler(req, res);
+    return { status: res.statusCode, body: res._getJSONData() as T };
+  }
+  const list = async () =>
+    (await call<ICorrectableBattlesResponse>('GET')).body;
+  const request = (
+    matchId: string,
+    baseVersion: number,
+    correction: IBattleCorrection,
+  ) => ({ matchId, baseVersion, correction, reason: 'The volley missed.' });
+
+  /** The battle destroys these units on its last volley. */
+  function destroying(isHit: (unitId: string) => boolean): void {
+    const { readCoopMissionOutcome: read } = jest.requireActual<
+      typeof import('../coopMissionOutcome')
+    >('../coopMissionOutcome');
+    jest.mocked(readCoopMissionOutcome).mockImplementation(async (...args) => {
+      const outcome = await read(...args);
+      return (
+        outcome && {
+          ...outcome,
+          unitDeltas: outcome.unitDeltas.map((delta) =>
+            isHit(delta.unitId)
+              ? {
+                  ...delta,
+                  destroyed: true,
+                  finalStatus: UnitFinalStatus.Destroyed,
+                }
+              : delta,
+          ),
+        }
+      );
+    });
+  }
+  afterEach(() => {
+    jest
+      .mocked(readCoopMissionOutcome)
+      .mockImplementation(
+        jest.requireActual<typeof import('../coopMissionOutcome')>(
+          '../coopMissionOutcome',
+        ).readCoopMissionOutcome,
+      );
+  });
+
+  it('goes back and counts the corrected result once, for everyone', async () => {
+    destroying((id) => id === 'unit-guest' || id.startsWith('coop-opponent:'));
+    const before = record().body;
+    await finish();
+    const wrong = record().body;
+    const pool = salvagePool();
+    expect(pool).toBeGreaterThan(0);
+    const readiness = (unitId: string) =>
+      record().body.rosterProjection?.units.find(
+        (unit) => unit.unitId === unitId,
+      )?.readiness;
+    expect(readiness('unit-guest')).toBe('Destroyed');
+
+    const listed = await list();
+    const [battle] = listed.battles;
+    const enemies = battle.units.filter(({ company }) => !company);
+    const heard: string[] = [];
+    fixture.entry.host.subscribe((event) => heard.push(event.type));
+    const answer = await call(
+      'POST',
+      request(missionMatch, listed.version, {
+        winner: GameSide.Player,
+        units: { 'unit-guest': 'spared', [enemies[0].unitId]: 'spared' },
+      }),
+    );
+    expect(answer).toMatchObject({ status: 200 });
+
+    const after = record().body;
+    expect(after.processedBattleIds).toEqual([missionMatch]);
+    expect(after.pendingBattleOutcomes ?? []).toEqual([]);
+    expect(after.recentlyAppliedOutcomes).toHaveLength(1);
+    expect(after.recentlyAppliedOutcomes?.[0].report.winner).toBe(
+      GameSide.Player,
+    );
+    expect(readiness('unit-guest')).toBe('Ready');
+    // Paid once, as a victory and not as the defeat before it.
+    const paid = (body: typeof after) =>
+      body.finances.balance - before.finances.balance;
+    expect(paid(after)).toBeGreaterThan(paid(wrong));
+    expect(after.battleCorrections).toMatchObject([
+      { matchId: missionMatch, reason: 'The volley missed.' },
+    ]);
+    // Only the wreck that is none leaves the shared pool.
+    expect(salvagePool()).toBe(pool - 50_000);
+    expect(fixture.entry.host.getState().balance).toBe(after.finances.balance);
+    expect(fixture.entry.host.getState().rosterUnits['unit-guest'].status).toBe(
+      'operational',
+    );
+    // The players hear of the going back, then of the battle.
+    expect(heard).toEqual([
+      'CampaignSnapshotPublished',
+      'BattleResultRecorded',
+      'CampaignSnapshotPublished',
+    ]);
+
+    // Nothing puts the first result back, not even a new server.
+    _resetCampaignHostRegistry();
+    await getCampaignHostRegistry().getOrCreate(fixture.entry.matchId);
+    await settleCoopMission(
+      fixture.store,
+      await fixture.store.getMatchMeta(missionMatch),
+    );
+    expect(record().body).toEqual(after);
+  });
+
+  it('counts the waiting correction, not the first result, after a failure', async () => {
+    jest.spyOn(logger, 'error').mockImplementation(() => undefined);
+    await finish();
+    const { version } = await list();
+    jest.spyOn(getPilotRepository(), 'getById').mockImplementationOnce(() => {
+      throw new Error('the server stopped here');
+    });
+    await call(
+      'POST',
+      request(missionMatch, version, { winner: GameSide.Player }),
+    );
+    expect(record().body.processedBattleIds ?? []).toEqual([]);
+
+    await settleCoopMission(
+      fixture.store,
+      await fixture.store.getMatchMeta(missionMatch),
+    );
+    expect(record().body.processedBattleIds).toEqual([missionMatch]);
+    expect(record().body.recentlyAppliedOutcomes?.[0].report.winner).toBe(
+      GameSide.Player,
+    );
+  });
+
+  it('is for the game master alone, and not while a battle is fought', async () => {
+    await fixture.close();
+    await launch(false, false, true);
+    await finish();
+    const first = missionMatch;
+    const { version } = await list();
+    const correct = request(first, version, { winner: GameSide.Player });
+    const counted = record();
+    expect(await call('POST', correct, null)).toMatchObject({ status: 401 });
+    expect(await call('POST', correct, fixture.guest)).toMatchObject({
+      status: 403,
+    });
+    expect(await call('GET', undefined, fixture.guest)).toMatchObject({
+      status: 403,
+    });
+    expect(record()).toEqual(counted);
+
+    await launchNext();
+    const fighting = record();
+    expect(await call('POST', correct)).toMatchObject({
+      status: 422,
+      body: { error: expect.stringContaining('still being fought') },
+    });
+    expect(record()).toEqual(fighting);
+  });
+
+  it('gives the battle after a lost one a match of its own', async () => {
+    await fixture.close();
+    await launch(false, false, true);
+    await finish();
+    const first = missionMatch;
+    await launchNext();
+    await finish();
+    const lost = missionMatch;
+    expect(record().body.processedBattleIds).toEqual([first, lost]);
+
+    const listed = await list();
+    expect(
+      await call(
+        'POST',
+        request(first, listed.version, { winner: GameSide.Player }),
+      ),
+    ).toMatchObject({ status: 200 });
+    expect(record().body.battleCorrections?.[0].lost.battleIds).toEqual([lost]);
+
+    await launchNext();
+    expect([first, lost]).not.toContain(missionMatch);
+    expect((await fixture.store.getMatchMeta(missionMatch)).status).toBe(
+      'active',
+    );
+    await finish();
+    expect(record().body.processedBattleIds).toEqual([
+      lost,
+      first,
+      missionMatch,
+    ]);
   });
 });
 

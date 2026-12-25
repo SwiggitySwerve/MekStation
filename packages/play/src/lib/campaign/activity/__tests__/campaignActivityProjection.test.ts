@@ -183,6 +183,26 @@ describe('projectCampaignActivityForViewer', () => {
     expect(playerEntries[0].message).not.toContain('stalled the turn timer');
   });
 
+  it('says when a battle it already told of was corrected', () => {
+    const result = (sequence: number, battleId: string) =>
+      event(sequence, 'BattleResultRecorded', {
+        battleId,
+        contractPay: 0,
+        pilots: [],
+      });
+    expect(
+      projectCampaignActivityForViewer(
+        CAMPAIGN_ID,
+        [result(0, 'battle-1'), result(1, 'battle-2'), result(2, 'battle-1')],
+        playerViewer('player-1'),
+      ).map(({ message }) => message),
+    ).toEqual([
+      'Battle recorded: 0 pilots earned experience',
+      'Battle recorded: 0 pilots earned experience',
+      'Battle corrected and recorded again: 0 pilots earned experience',
+    ]);
+  });
+
   it('keeps one player-scoped fact out of the other player feed', () => {
     const events = [
       event(

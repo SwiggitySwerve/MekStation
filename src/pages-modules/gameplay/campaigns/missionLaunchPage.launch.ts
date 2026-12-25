@@ -35,6 +35,7 @@ import {
 } from '@/stores/campaign/coopMissionOutcomes';
 import { useCampaignPersistenceStore } from '@/stores/campaign/useCampaignPersistenceStore';
 import { useCampaignRosterStore } from '@/stores/campaign/useCampaignRosterStore';
+import { lostBattleIds } from '@/types/campaign/BattleCorrection';
 import { hasContractLifecycleRule } from '@/types/campaign/ContractLifecycleRules';
 import {
   contractBattleIds,
@@ -213,6 +214,7 @@ async function launchCoopMissionFromPage(
       matchId,
       missionKey,
       ...contractBattleIds(latest.campaign.missions.get(missionKey)),
+      ...lostBattleIds(latest.campaign),
       ...(battle ? [battle.id] : []),
     ],
     prepare: async () => {

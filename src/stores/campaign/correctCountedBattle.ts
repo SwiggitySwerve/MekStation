@@ -15,18 +15,26 @@ import { pilotAwardsSaved } from '@/stores/usePilotStore.api';
 import { syncCampaignPilotRecords } from './campaignPilotRecords';
 import { saveBeforeTrade } from './saveBeforeTrade';
 import { settleQueuedBattles } from './settleQueuedBattles';
-import { useCampaignPersistenceStore } from './useCampaignPersistenceStore';
+import {
+  coopRecordAuthHeaders,
+  useCampaignPersistenceStore,
+} from './useCampaignPersistenceStore';
 import { useCampaignStore as getCampaignStore } from './useCampaignStore';
 
 const REQUEST_TIMEOUT_MS = 30_000;
 
 async function request<T>(campaignId: string, body?: unknown): Promise<T> {
+  const { campaign } = getCampaignStore().getState();
   const response = await fetch(
     `/api/campaigns/${encodeURIComponent(campaignId)}/battle-corrections`,
     {
+      headers: {
+        // While a co-op session is open the server knows its host by this.
+        ...(campaign?.id === campaignId && coopRecordAuthHeaders(campaign)),
+        ...(body !== undefined && { 'Content-Type': 'application/json' }),
+      },
       ...(body !== undefined && {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify(body),
       }),
       signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS),

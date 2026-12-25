@@ -33,7 +33,7 @@ import {
 } from '@/lib/campaign/coop/coopRuntimeSession';
 import { useHostsCoopSession } from '@/lib/campaign/hooks/useHostsCoopSession';
 import { useCampaignMirrorStore } from '@/lib/p2p/campaignMirrorStore';
-import { applyBattleExperience } from '@/stores/campaign/guestBattleExperience';
+import { applyBattleResult } from '@/stores/campaign/guestBattleResult';
 import { useCampaignStore } from '@/stores/campaign/useCampaignStore';
 
 import {
@@ -348,7 +348,7 @@ export function CampaignCoopRouteSurfaceConnected({
         mirrorStore.applySnapshot(event, event.sequence < 0 ? 0 : undefined);
       } else {
         mirrorStore.applyEvent(event);
-        applyBattleExperience(event);
+        applyBattleResult(event);
       }
       projectMirrorToCampaign();
     });

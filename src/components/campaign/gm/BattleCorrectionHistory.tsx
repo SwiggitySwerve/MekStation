@@ -57,7 +57,9 @@ export function BattleCorrectionHistory({
       {corrections.toReversed().map((correction) => {
         const { correctedAt, before, after, lost, reason } = correction;
         const [was, is] = [winnerOf(before.winner), winnerOf(after.winner)];
-        const backTo = lost.backTo.slice(0, 10);
+        const [from, backTo] = [lost.from, lost.backTo].map((iso) =>
+          iso.slice(0, 10),
+        );
         return (
           <KindLogRow
             key={correctedAt}
@@ -79,7 +81,9 @@ export function BattleCorrectionHistory({
               <span className="text-text-theme-secondary block text-xs">
                 {reason}
                 <br />
-                The campaign went back from {lost.from.slice(0, 10)} to {backTo}
+                {from === backTo
+                  ? 'The campaign went back to before the battle'
+                  : `The campaign went back from ${from} to ${backTo}`}
                 {lost.battleIds.length > 0 &&
                   `; ${plural(lost.battleIds.length, 'later battle')} no longer ${lost.battleIds.length === 1 ? 'counts' : 'count'}`}
                 .

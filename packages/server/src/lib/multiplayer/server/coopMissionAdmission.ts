@@ -1,6 +1,7 @@
 import { createHash } from 'node:crypto';
 
 import type { CreateCoopMissionMatchBody } from '@/lib/api/securitySchemas';
+import type { ICoopMissionBattle } from '@/lib/campaign/coop/coopMissionMatchId';
 import type { CoopPinnedCustomVersions } from '@/lib/multiplayer/server/coopMissionCustomRevision';
 import type {
   IMatchCoopMission,
@@ -51,6 +52,7 @@ import { hasSoloBinding } from '@/services/campaignPersistence/SoloCampaignStore
 import { fieldedBattleValue } from '@/services/forces/ForceRepository.helpers.server';
 import { getSQLiteService } from '@/services/persistence/SQLiteService';
 import { getPilotRepository } from '@/services/pilots';
+import { lostBattleIds } from '@/types/campaign/BattleCorrection';
 import { contractBattleIds } from '@/types/campaign/Mission';
 import { battlePatchError } from '@/utils/gameplay/houseRules';
 import {
@@ -134,17 +136,19 @@ function pilotAbilities(
       );
 }
 
-/** How many battles the saved contract already counts. */
+/** How many battles the saved contract counts, and which were lost again. */
 export function coopBattlesFought(mission: {
   readonly campaignId: string;
   readonly missionId: string;
-}): number {
+}): Required<Pick<ICoopMissionBattle, 'battlesFought' | 'lostBattles'>> {
   const stored = readCampaign(mission.campaignId);
-  if (stored.kind !== 'ok') return 0;
-  const entry = stored.record.body.missions.find(
-    ([id]) => id === mission.missionId,
-  );
-  return contractBattleIds(entry?.[1]).length;
+  if (stored.kind !== 'ok') return { battlesFought: 0, lostBattles: [] };
+  const { body } = stored.record;
+  const entry = body.missions.find(([id]) => id === mission.missionId);
+  return {
+    battlesFought: contractBattleIds(entry?.[1]).length,
+    lostBattles: lostBattleIds(body),
+  };
 }
 
 export function admitCoopMission(
@@ -162,7 +166,7 @@ export function admitCoopMission(
 } {
   const mission = body.coopCampaign;
   requireCoopMissionMember(mission, actorId);
-  const battlesFought = coopBattlesFought(mission);
+  const { battlesFought } = coopBattlesFought(mission);
   const current = resolveCampaignLaunchHead(
     campaignLaunchHeadPorts(),
     mission.campaignId,

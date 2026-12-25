@@ -230,7 +230,6 @@ export function BattleCorrectionPanel({
   readonly campaign: ICampaign;
 }): React.ReactElement {
   const { id } = campaign;
-  const coop = Boolean(campaign.coopSession);
   const counted = campaign.processedBattleIds?.length ?? 0;
   const [listed, setListed] = useState<ICorrectableBattlesResponse | null>(
     null,
@@ -244,7 +243,7 @@ export function BattleCorrectionPanel({
 
   // A battle that counts, or a correction, changes the list.
   useEffect(() => {
-    if (coop || counted === 0) return;
+    if (counted === 0) return;
     let current = true;
     loadCorrectableBattles(id).then(
       (next) => {
@@ -257,7 +256,7 @@ export function BattleCorrectionPanel({
     return () => {
       current = false;
     };
-  }, [id, coop, counted]);
+  }, [id, counted]);
 
   const battles = listed?.battles ?? [];
   const battle =
@@ -320,11 +319,7 @@ export function BattleCorrectionPanel({
       <h2 className="text-text-theme-primary text-base font-semibold">
         Correct A Counted Battle
       </h2>
-      {coop ? (
-        <p className="text-text-theme-secondary text-sm">
-          A battle of a co-op campaign cannot be corrected once it has counted.
-        </p>
-      ) : counted === 0 || (listed && !battle) ? (
+      {counted === 0 || (listed && !battle) ? (
         <p className="text-text-theme-secondary text-sm">
           No battle can be corrected. The campaign keeps a save from before each
           of its last ten battles.

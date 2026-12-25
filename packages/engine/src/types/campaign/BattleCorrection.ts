@@ -59,6 +59,18 @@ export interface IBattleCorrectionRecord {
   readonly lost: IBattleCorrectionLoss;
 }
 
+/**
+ * The battles that corrections took off the campaign. They are over and count
+ * for nothing, so neither their match nor their encounter is opened again.
+ */
+export function lostBattleIds(campaign: {
+  readonly battleCorrections?: readonly IBattleCorrectionRecord[];
+}): readonly string[] {
+  return (campaign.battleCorrections ?? []).flatMap(
+    ({ lost }) => lost.battleIds,
+  );
+}
+
 /** A unit of the battle, as the game master corrects it. */
 export interface ICorrectableUnit {
   readonly unitId: string;

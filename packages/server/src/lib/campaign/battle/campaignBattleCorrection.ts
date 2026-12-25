@@ -4,6 +4,8 @@
  * pilots' records and the units' designs back with it. The rules are in
  * `battleCorrection.ts`; the kept saves in `CampaignBattleSaves.ts`.
  */
+import type Database from 'better-sqlite3';
+
 import type {
   IBattleCorrection,
   ICorrectableBattle,
@@ -13,7 +15,10 @@ import type {
   SerializedCampaign,
   SerializedCampaignBody,
 } from '@/types/campaign/SerializedCampaign';
-import type { IAppliedCombatOutcome } from '@/types/combat/CombatOutcome';
+import type {
+  IAppliedCombatOutcome,
+  ICombatOutcome,
+} from '@/types/combat/CombatOutcome';
 
 import { hydrateCampaignRecord } from '@/lib/campaign/authority/campaignAuthorityHydrate';
 import {
@@ -23,6 +28,7 @@ import {
   campaignBeforeBattle,
   canSpare,
 } from '@/lib/campaign/battle/battleCorrection';
+import { deriveCoopBattleConsequences } from '@/lib/campaign/coop/reconcileCoopBattle';
 import { SQLiteEventJournal } from '@/lib/events/journal/SQLiteEventJournal';
 import {
   dropBattleSaves,
@@ -109,6 +115,33 @@ export function correctableBattles(
   });
 }
 
+/**
+ * What the correction changes in the salvage pool the players share. A hosted
+ * battle's salvage is logged once, just before the battle counts, so the state
+ * the campaign goes back to already holds what the first result brought.
+ */
+function salvageChange(
+  db: Database.Database,
+  campaignId: string,
+  matchId: string,
+  before: ICombatOutcome | undefined,
+  after: ICombatOutcome | undefined,
+): number {
+  const logged = db
+    .prepare('SELECT 1 FROM campaign_combat_outcome_inbox WHERE outcome_id = ?')
+    .get(matchId);
+  if (!logged || !before || !after) return 0;
+  const salvageOf = (outcome: ICombatOutcome) =>
+    deriveCoopBattleConsequences({
+      outcome,
+      campaignId,
+      playerSide: GameSide.Player,
+      missionPayout: 0,
+      designations: {},
+    }).salvageValue;
+  return salvageOf(after) - salvageOf(before);
+}
+
 export interface ICorrectBattleRequest {
   readonly campaignId: string;
   readonly matchId: string;
@@ -178,7 +211,17 @@ export async function correctCountedBattle({
         baseVersion,
         hostInstanceId,
         occurredAt: nowIso,
-        goingBack: { journalRevision: save.journalRevision, before },
+        goingBack: {
+          journalRevision: save.journalRevision,
+          before,
+          salvageChange: salvageChange(
+            db,
+            campaignId,
+            matchId,
+            save.outcomes.find((one) => one.matchId === matchId),
+            body.pendingBattleOutcomes?.find((one) => one.matchId === matchId),
+          ),
+        },
         alongside: after,
       },
     );
