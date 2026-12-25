@@ -62,6 +62,8 @@ export interface IStarmapTravelPreview {
   readonly dailyCosts: Money;
   readonly projectedFunds: Money;
   readonly deadlineWarnings: readonly IStarmapDeadlineWarning[];
+  /** Running contracts here that start over once the company is back. */
+  readonly contractsLeft?: readonly string[];
   readonly progressSummary: IStarmapProgressSummary;
   readonly generatedEvents: readonly IDayEvent[];
   readonly generatedAt: string;

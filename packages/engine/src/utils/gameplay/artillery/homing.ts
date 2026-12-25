@@ -48,7 +48,7 @@ export function binsForShot(bins: Bins, homing: boolean | undefined): Bins {
 }
 
 /**
- * The enemy unit the round follows: one that TAG marked this turn within 8
+ * The enemy unit the round follows: one its own side marked this turn within 8
  * hexes of the aimed hex. Between several it is the one the order names, else
  * the one nearest to the aimed hex.
  */

@@ -369,11 +369,26 @@ export function isMovementStateOrder(
   return MOVEMENT_STATE_ORDERS.some((each) => each === order);
 }
 
-export interface IUnitOrderGivenPayload {
-  readonly unitId: string;
-  readonly order: UnitOrder;
+/** What the player picks with an order that leaves a choice. */
+export interface IUnitOrderChoice {
   /** How many of a platoon or squad set their implants off; all if absent. */
   readonly troopers?: number;
+  /** The one charge `detonate-charges` sets off; all of the side if absent. */
+  readonly charge?: IChargeChoice;
+}
+
+export interface IUnitOrderGivenPayload extends IUnitOrderChoice {
+  readonly unitId: string;
+  readonly order: UnitOrder;
+}
+
+/**
+ * Which demolition charge is meant. Two of one size in a hex do the same, so
+ * either will do.
+ */
+export interface IChargeChoice {
+  readonly hex: IHexCoordinate;
+  readonly damage: number;
 }
 
 /** The unit links with `peerId`'s network, or leaves its own when null. */

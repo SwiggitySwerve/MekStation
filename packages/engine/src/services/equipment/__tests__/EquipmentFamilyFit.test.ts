@@ -81,6 +81,10 @@ it.each([
   ['targeting-computer', [...GROUND, AEROSPACE, CONVENTIONAL_FIGHTER]],
   ['tsm', [BATTLEMECH]],
   ['supercharger', [BATTLEMECH, VEHICLE, SUPPORT_VEHICLE]],
+  // One Claw for both technologies (MiscType.java:3982-4010); `claws` is an
+  // older second record that only saved designs still have.
+  ['claw', [BATTLEMECH]],
+  ['claws', []],
   // Weapons: capital weapons and racks that only smaller or larger units carry.
   ['naval-ppc-light-registry', []],
   ['naval-autocannon-nac-10-registry', []],
@@ -183,6 +187,10 @@ it.each([
   ['modulararmor', [...GROUND, AEROSPACE, CONVENTIONAL_FIGHTER]],
   ['artemisiv', [...GROUND, ...AERO]],
   ['harjel', GROUND],
+  [
+    'blue-shield-particle-field-damper',
+    [...GROUND, AEROSPACE, CONVENTIONAL_FIGHTER],
+  ],
   ['droneoperatingsystem', [...GROUND, AEROSPACE, CONVENTIONAL_FIGHTER]],
   ['bulldozer', [VEHICLE, SUPPORT_VEHICLE]],
   ['mast-mount', [VTOL, SUPPORT_VEHICLE]],
@@ -214,8 +222,7 @@ it.each([
 });
 
 it.each([
-  // The customizer cannot spread or size these on a 'Mech yet.
-  ['blue-shield-particle-field-damper', BATTLEMECH],
+  // The customizer cannot size these yet.
   ['liquid-storage', BATTLEMECH],
   ['extended-fuel-tank', VEHICLE],
   // The suit weight would find another record by the name of these.

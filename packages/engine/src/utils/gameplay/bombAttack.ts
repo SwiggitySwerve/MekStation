@@ -59,6 +59,7 @@ import { isAirborneGameUnit } from './groundToGround';
 import { cannotFireReason, type IHexFireLog } from './hexAttack';
 import { coordToKey, hexEquals } from './hexMath';
 import { computeHexTargetTerrainChange } from './hexTarget';
+import { dropThroughIce } from './iceBreak';
 import { isFuelTankFeature } from './lineOfSight.terrain';
 import { layThunderMines } from './minefields/thunderMines';
 import { hasGunneryAptitude, rollSkillCheck } from './naturalAptitude';
@@ -91,7 +92,7 @@ export const bombNeeds = (
     : toHitNumber;
 
 /**
- * Whether TAG marked an enemy in the hex; it has fired by the time bombs fall
+ * Whether a friend's TAG marked an enemy in the hex; it fires before bombs fall
  * (BombAttackHandler.java:158-181).
  */
 const isMarked = (
@@ -375,11 +376,11 @@ function explode<Log extends ICombatLog>(
     const builtLight =
       factor !== undefined && builtClass(session.events, hex, factor) === 1;
     const againstBuilding = fuelAir && builtLight ? 1.5 : 1;
-    for (const kind of ['woods', 'building'] as const) {
+    for (const kind of ['woods', 'ice', 'building'] as const) {
       const reached =
-        kind === 'woods'
-          ? step === 0
-          : building && step >= 0 && step < building.level;
+        kind === 'building'
+          ? building && step >= 0 && step < building.level
+          : step === 0;
       const change =
         reached &&
         computeHexTargetTerrainChange({
@@ -387,7 +388,7 @@ function explode<Log extends ICombatLog>(
           hex,
           kind,
           damage: Math.ceil(
-            damage * (kind === 'woods' ? 2 : toBuilding * againstBuilding),
+            damage * (kind === 'building' ? toBuilding * againstBuilding : 2),
           ),
           attackerId: sourceId,
         });
@@ -402,6 +403,8 @@ function explode<Log extends ICombatLog>(
             change,
           ),
         );
+      if (change && kind === 'ice')
+        session = dropThroughIce(session, hex, { d6Roller, grid });
     }
     for (const unit of reachedUnits(
       session.currentState.units,

@@ -72,3 +72,39 @@ describe('EncounterCard force pills', () => {
     expect(screen.queryByText('No Opponent')).not.toBeInTheDocument();
   });
 });
+
+describe('EncounterCard text on a phone', () => {
+  it('wraps a long force name instead of leaving the card', () => {
+    render(<EncounterCard encounter={encounter} />);
+
+    expect(screen.getByText('Player: Alpha Lance')).toHaveClass(
+      '!whitespace-normal',
+      'max-w-full',
+    );
+  });
+
+  it.each([
+    'contract-1798224273879-3y4qiy1',
+    'mission-0b8f7a52-5f0e-4c55-9f3a-2f4d8f1c7e11',
+  ])('leaves the internal id %s out of a campaign mission', (id) => {
+    render(
+      <EncounterCard
+        encounter={{
+          ...encounter,
+          description: `Campaign mission ${id} for The Long Way Home.`,
+        }}
+      />,
+    );
+
+    expect(
+      screen.getByText('Campaign mission for The Long Way Home.'),
+    ).toBeInTheDocument();
+  });
+
+  it('shows a description somebody wrote as it is', () => {
+    const description = 'Campaign mission 3 for the contract-holders.';
+    render(<EncounterCard encounter={{ ...encounter, description }} />);
+
+    expect(screen.getByText(description)).toBeInTheDocument();
+  });
+});

@@ -1,9 +1,10 @@
 import { soloDatabase } from '@/lib/campaign/authority/soloAuthority';
+import { LIFECYCLE_RULES_READER_MAX } from '@/types/campaign/ContractLifecycleRules';
 
 import { previewSoloEncounter, launchSoloEncounter } from '../soloEncounter';
 import { setupSolo, withSoloDatabase } from './soloFixture';
 withSoloDatabase();
-it.each([3, 'invalid'])(
+it.each([LIFECYCLE_RULES_READER_MAX + 1, 'invalid'])(
   'refuses a contract with unsupported lifecycle rules %s when creating, reviewing or launching',
   async (version) => {
     const { access, selection, newEncounter } = setupSolo('snapshot');

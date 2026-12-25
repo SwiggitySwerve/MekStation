@@ -80,15 +80,16 @@ describe('personnel offer identity and rolls', () => {
 });
 
 describe('initial personnel market', () => {
-  it('uses the existing seeded daily personnel stream and preserves campaign state', () => {
+  it('holds the day before, so the first day adds other applicants', () => {
     const source = campaign();
     const initialized = initializePersonnelMarket(source);
-    expect(initialized.personnelMarket).toEqual(
-      generatePersonnelForDay(
-        source,
-        createDailyRandom(source, source.currentDate, 'personnel-market'),
-      ),
-    );
+    const today = generatePersonnelForDay(
+      source,
+      createDailyRandom(source, source.currentDate, 'personnel-market'),
+    ).map(({ id }) => id);
+    const initial = initialized.personnelMarket?.map(({ id }) => id) ?? [];
+    expect(initial.length).toBeGreaterThan(0);
+    expect(initial.filter((id) => today.includes(id))).toEqual([]);
     expect(initialized.currentDate).toBe(source.currentDate);
     expect(initialized.finances).toBe(source.finances);
     expect((source as ICampaignWithCommand).personnelMarket).toBeUndefined();

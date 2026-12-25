@@ -94,7 +94,6 @@ function projection(unit: IRosterUnitProjection): IMissionReadinessProjection {
     unresolvedBlockers: [],
     warnings: [],
     canLaunch: true,
-    launchConsequences: [],
   };
 }
 

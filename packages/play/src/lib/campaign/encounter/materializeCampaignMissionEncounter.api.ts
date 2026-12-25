@@ -110,8 +110,8 @@ export async function encounterWasFought(
 
 /**
  * Whether the encounter's player force is these roster units in their current
- * designs. The player may have chosen others since it was made, and a refit
- * leaves the old design in its force. A force with no roster unit in it was
+ * designs, arriving when they would now. The player may have chosen others
+ * since it was made, and a refit leaves the old design in its force. A force with no roster unit in it was
  * put together by hand and is kept.
  */
 export async function encounterFieldsUnits(
@@ -120,7 +120,7 @@ export async function encounterFieldsUnits(
   fetchImpl: FetchImpl,
 ): Promise<boolean> {
   const { encounter } = await readApiJson<{
-    readonly encounter?: Pick<IEncounter, 'playerForce'>;
+    readonly encounter?: Pick<IEncounter, 'playerForce' | 'mapConfig'>;
   }>(
     await fetchImpl(encounterPath(encounterId)),
     'Failed to read existing encounter',
@@ -133,12 +133,18 @@ export async function encounterFieldsUnits(
     await fetchImpl(`/api/forces/${encodeURIComponent(forceId)}`),
     'Failed to read existing encounter force',
   );
-  const refs = new Map(units.map((unit) => [unit.rosterUnitId, unit.unitRef]));
+  const wanted = new Map(units.map((unit) => [unit.rosterUnitId, unit]));
   const held = (force?.assignments ?? []).filter((slot) => slot.rosterUnitId);
   return (
     held.length === 0 ||
-    (held.length === refs.size &&
-      held.every((slot) => refs.get(slot.rosterUnitId) === slot.unitId))
+    (held.length === wanted.size &&
+      held.every(({ id, rosterUnitId, unitId }) => {
+        const unit = wanted.get(rosterUnitId);
+        return (
+          unit?.unitRef === unitId &&
+          unit?.arrivesOnTurn === encounter.mapConfig?.arrivals?.[id]
+        );
+      }))
   );
 }
 

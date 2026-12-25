@@ -1,8 +1,11 @@
 import React from 'react';
 
 import { C3NetworkOrder } from '@/components/gameplay/C3NetworkOrder';
+import { ChargeList } from '@/components/gameplay/TacticalActionDock/ChargeList';
 import {
   boosterOrdersFor,
+  CHARGE_QUESTION,
+  chargeOrdersFor,
   CLEAR_TURRET_JAM_ORDER,
   clearWeaponJamOrder,
   detonationAmountFor,
@@ -139,6 +142,28 @@ export function UnitSystemOrders({
           }
         />
       ))}
+      <ChargeList>
+        {chargeOrdersFor(session, id).map(({ charge, label, detail }) => (
+          <ConfirmedOrder
+            key={label}
+            {...shared}
+            testId={`explode-charge-button-${charge.hex.q},${charge.hex.r}-${charge.damage}`}
+            label={label}
+            title={CHARGE_QUESTION.title}
+            body={detail}
+            confirmLabel={CHARGE_QUESTION.confirm}
+            onConfirm={() =>
+              onSendIntent(
+                unitOrderIntent(authorPeerId, {
+                  unitId: id,
+                  order: 'detonate-charges',
+                  charge,
+                }),
+              )
+            }
+          />
+        ))}
+      </ChargeList>
       {availableUnitOrders(session, id).map((order) => {
         const { label, detail } = UNIT_ORDER_TEXT[order];
         return (

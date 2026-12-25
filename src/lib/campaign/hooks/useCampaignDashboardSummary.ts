@@ -24,6 +24,7 @@ import type { ICombatOutcome } from '@/types/combat/CombatOutcome';
 
 import { useStarMap } from '@/components/campaign/useStarMap';
 import { canUseCampaignGmControls } from '@/lib/campaign/campaignAuthority';
+import { campaignDaysBetween } from '@/lib/campaign/campaignCalendar';
 import {
   selectActiveContract,
   selectBillablePilotCount,
@@ -36,6 +37,7 @@ import { isRosterPilotRecovering } from '@/lib/campaign/personnel/statusRules';
 import { isActiveRepairTicket } from '@/lib/campaign/repair/repairTicketLifecycle';
 import { useCampaignRosterStore } from '@/stores/campaign/useCampaignRosterStore';
 import { useCampaignStore } from '@/stores/campaign/useCampaignStore';
+import { hasContractStarted } from '@/types/campaign/ContractLifecycleRules';
 import { getAllUnits } from '@/types/campaign/Force';
 import { plural } from '@/utils/formatting/plural';
 
@@ -70,6 +72,8 @@ export interface IActiveContractSummary {
     readonly name: string;
     readonly employer: string;
     readonly daysRemaining: number;
+    /** Days until it starts; absent once it runs. */
+    readonly startsInDays?: number;
     readonly battlesFought: number;
     readonly battlesTotal: number;
   } | null;
@@ -192,6 +196,13 @@ function extractActiveContractSummary(
       name: contract.name,
       employer: contract.employerId,
       daysRemaining,
+      ...(contract.startDate &&
+        !hasContractStarted(contract, campaign.currentDate) && {
+          startsInDays: campaignDaysBetween(
+            campaign.currentDate,
+            new Date(contract.startDate),
+          ),
+        }),
       battlesFought,
       battlesTotal: Math.max(contract.scenarioIds.length, battlesFought),
     },
@@ -307,9 +318,10 @@ function buildCampaignOperationsSummary(
       title: 'Battle Outcome Waiting',
       ...(canUseGmControls
         ? {
-            detail: `${pendingBattleCount} result${
-              pendingBattleCount === 1 ? '' : 's'
-            } need campaign application before the next clean day advance.`,
+            detail:
+              pendingBattleCount === 1
+                ? '1 battle result is applied when the day advances.'
+                : `${pendingBattleCount} battle results are applied when the day advances.`,
             href: `${campaignHref}/gm-ledger`,
             ctaLabel: 'Open GM Ledger',
           }

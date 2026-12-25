@@ -176,9 +176,17 @@ describe('the page of a co-op mission with hidden information', () => {
     expect(reveal).toHaveBeenCalledWith('red-1', 'identified', GameSide.Player);
   });
 
-  it('offers it to nobody who holds only a view', () => {
+  it('lets the game master correct a value', () => {
+    const open = buildMirrorSessionGated(RECORD.slice(0, 3));
+    if (open.kind !== 'session') throw new Error(open.kind);
+    showMission(open.session);
+    expect(screen.getByText('Correct a Value')).toBeInTheDocument();
+  });
+
+  it('offers neither to anybody who holds only a view', () => {
     showMission(mirror('watcher', 3));
     expect(screen.queryByTestId('game-master-reveal')).toBeNull();
+    expect(screen.queryByText('Correct a Value')).toBeNull();
   });
 });
 

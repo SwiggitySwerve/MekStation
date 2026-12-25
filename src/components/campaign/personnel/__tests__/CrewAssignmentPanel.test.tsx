@@ -5,7 +5,7 @@ import React from 'react';
 
 import type { IRosterUnitProjection } from '@/types/campaign/RosterUnitProjection';
 
-import { rememberMechCrew } from '@/lib/campaign/personnel/knownMechCrews';
+import { rememberSeats } from '@/lib/campaign/personnel/knownSeats';
 import { rosterWithoutUnit } from '@/lib/campaign/personnel/pilotSeats';
 import { assignCampaignPilot } from '@/stores/campaign/campaignPilotAssignment';
 import { useCampaignPersistenceStore } from '@/stores/campaign/useCampaignPersistenceStore';
@@ -270,7 +270,7 @@ it("offers an older 'Mech's seats as soon as its design is read", () => {
   render(<CrewAssignmentPanel pilotId="bo" />);
   expect(screen.queryByTestId('assign-button-console')).not.toBeInTheDocument();
 
-  act(() => rememberMechCrew(limits, 'COMMAND_CONSOLE'));
+  act(() => rememberSeats(limits, { mechCrew: 'COMMAND_CONSOLE' }));
   expect(screen.getByText('1 of 2 Seats Taken')).toBeInTheDocument();
   fireEvent.click(screen.getByTestId('assign-button-console'));
   expect(roster().units[0].crewIds).toEqual(['bo']);
@@ -316,8 +316,69 @@ it('names the free seats of an older ’Mech once its design has been read', () 
   roster().assignPilot('tripod', 'ann');
   render(<UnitPilotPicker unitId="tripod" />);
   expect(screen.getByText('ann is assigned to Atlas tripod.')).toBeVisible();
-  act(() => rememberMechCrew(limits, 'TRIPOD'));
+  act(() => rememberSeats(limits, { mechCrew: 'TRIPOD' }));
   expect(screen.getByTestId('unit-crew')).toHaveTextContent(
     /Gunner\s*Empty: uses the pilot's skills/,
   );
+});
+
+it('takes pilots and gunners into a small craft one person flies', () => {
+  const { VESSEL_PILOT, VESSEL_GUNNER } = CampaignPersonnelRole;
+  addUnit('escort');
+  const limits = {
+    unitId: 'escort',
+    maxArmorPerLocation: { NOSE: 5 },
+    maxStructurePerLocation: {},
+    maxAmmoPerBin: {},
+    crewRole: VESSEL_PILOT,
+  };
+  campaignStore()
+    .getState()
+    .updateCampaign({ unitMaxStates: { escort: limits } });
+  roster().applyPilotPatches(
+    new Map([
+      ['ann', { primaryRole: VESSEL_PILOT }],
+      ['bo', { primaryRole: VESSEL_GUNNER }],
+    ]),
+  );
+  // Nobody guns a craft that nobody flies.
+  expect(assignCampaignPilot('escort', 'bo').reason).toBe(
+    "bo's trade is Vessel Gunner. Atlas escort needs the trade Vessel Pilot.",
+  );
+  expect(assignCampaignPilot('escort', 'ann').applied).toBe(true);
+  render(<UnitPilotPicker unitId="escort" />);
+  // An older save, until the load has read the design.
+  expect(screen.getByText('ann is assigned to Atlas escort.')).toBeVisible();
+  act(() =>
+    rememberSeats(limits, {
+      vesselCrew: { pilots: 3, gunners: 1, crew: 0 },
+    }),
+  );
+  expect(screen.getByText('1 of 4 Seats Taken')).toBeVisible();
+  expect(screen.getByTestId('unit-crew')).toHaveTextContent(
+    /ann\s*Pilot.*2 Pilot Seats\s*Empty: .*1 Gunner Seat\s*Empty: /,
+  );
+  fireEvent.click(screen.getByTestId('assign-pilot-bo'));
+  expect(roster().units[0]).toMatchObject({ pilotId: 'ann', crewIds: ['bo'] });
+  expect(screen.getByTestId('unit-crew')).toHaveTextContent(/bo\s*Gunner/);
+  expect(screen.queryByText('1 Gunner Seat')).not.toBeInTheDocument();
+  expect(
+    screen.queryByRole('button', { name: /^Swap/ }),
+  ).not.toBeInTheDocument();
+  // One sentence says it, though a MechWarrior is free.
+  act(() =>
+    roster().addPilot({
+      ...roster().pilots[0]!,
+      pilotId: 'cy',
+      pilotName: 'cy',
+      assignedUnitId: undefined,
+      primaryRole: CampaignPersonnelRole.PILOT,
+    }),
+  );
+  expect(screen.getByText(/No other Vessel Pilot is free/)).toBeVisible();
+  expect(screen.queryByText(/of another trade/)).not.toBeInTheDocument();
+  // The save's own limits stay as they were.
+  expect(
+    campaignStore().getState().campaign?.unitMaxStates?.escort,
+  ).not.toHaveProperty('vesselCrew');
 });

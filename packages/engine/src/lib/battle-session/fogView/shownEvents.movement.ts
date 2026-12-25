@@ -250,7 +250,7 @@ export const MOVEMENT_RULES = {
       retreatEdge: 'contact',
       turn: 'contact',
     } satisfies Record<keyof IUnitRetreatedPayload, Field>),
-    leaves: true,
+    leaves: () => true,
   } as IRule,
   [GameEventType.StealthArmorSwitched]: orderRule({
     unitId: 'owner',
@@ -261,6 +261,7 @@ export const MOVEMENT_RULES = {
     unitId: 'owner',
     order: 'owner',
     troopers: 'owner',
+    charge: 'owner',
   } satisfies Record<keyof IUnitOrderGivenPayload, Field>),
   [GameEventType.C3NetworkChosen]: orderRule({
     unitId: 'owner',

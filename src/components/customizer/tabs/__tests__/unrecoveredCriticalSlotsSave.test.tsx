@@ -14,7 +14,11 @@ import { useDialogHandlers } from '@/components/customizer/tabs/useMultiUnitTabs
 import { getEquipmentLookupService } from '@/services/equipment/EquipmentLookupService';
 import { getEquipmentRegistry } from '@/services/equipment/EquipmentRegistry';
 import { customUnitApiService } from '@/services/units/CustomUnitApiService';
-import { legacyCriticalSlots } from '@/services/units/unitLoaderService/__tests__/criticalSlotSave.test-support';
+import {
+  draftBeforeFrameSlots,
+  legacyCriticalSlots,
+  sourceOnly,
+} from '@/services/units/unitLoaderService/__tests__/criticalSlotSave.test-support';
 import { parseUnit } from '@/services/units/unitLoaderService/unitContractAdapter';
 import { UnitLoaderService } from '@/services/units/unitLoaderService/unitLoader';
 import { unitNameValidator } from '@/services/units/UnitNameValidator';
@@ -282,7 +286,7 @@ it.each<Mode>(['create', 'overwrite', 'save-on-close'])(
 
 it('writes a fresh marker-only design without a loss confirmation', async () => {
   const store = open(markerOnly, 'create');
-  const kept = store.getState().bvContext?.sourceOnlySlots;
+  const kept = sourceOnly(draftBeforeFrameSlots(store.getState()));
   expect(kept).toHaveLength(14);
   expect(store.getState().unrecoveredCriticalSlots).toEqual([]);
   const button = await screen.findByRole('button', { name: 'Save' });
@@ -294,7 +298,7 @@ it('writes a fresh marker-only design without a loss confirmation', async () => 
   expect(screen.queryByRole('button', { name: 'Save anyway' })).toBeNull();
   const [written] = jest.mocked(customUnitApiService.create).mock.calls[0];
   const grid = parseUnit(written).criticalSlots;
-  for (const cell of kept ?? []) {
+  for (const cell of kept) {
     expect(grid?.[cell.location]?.[cell.slot]).toBe(cell.text);
   }
 });

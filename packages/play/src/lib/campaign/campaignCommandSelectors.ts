@@ -35,7 +35,10 @@ import {
   type IPeacetimeCosts,
 } from '@/lib/finances/peacetimeCost';
 import { loanInstalment } from '@/types/campaign/CampaignLoan';
-import { isContractInert } from '@/types/campaign/ContractLifecycleRules';
+import {
+  hasContractStarted,
+  isContractInert,
+} from '@/types/campaign/ContractLifecycleRules';
 import { MissionStatus } from '@/types/campaign/enums/MissionStatus';
 import { getAllUnits } from '@/types/campaign/Force';
 import { isContract } from '@/types/campaign/Mission';
@@ -241,10 +244,12 @@ function getActiveContracts(campaign: ICampaign): readonly IContract[] {
 }
 
 /**
- * Get active-status contracts that are still eligible by the shared
- * scenario-generation end-date predicate.
+ * The contracts the company has signed and that are not over, those it has not
+ * reached yet included (MekHQ e7adc2c6f Campaign.java:1016, with future
+ * contracts). For the journey there and for plans; everything a contract does
+ * asks `selectActiveContracts`.
  */
-export function selectActiveContracts(
+export function selectSignedContracts(
   campaign: ICampaign | null,
 ): readonly IContract[] {
   if (!campaign) return EMPTY_CONTRACT_OFFERS;
@@ -255,13 +260,26 @@ export function selectActiveContracts(
   );
 }
 
+/** The signed contracts whose time is running today. */
+export function selectActiveContracts(
+  campaign: ICampaign | null,
+): readonly IContract[] {
+  return selectSignedContracts(campaign).filter((contract) =>
+    hasContractStarted(contract, campaign!.currentDate),
+  );
+}
+
 /**
- * Get the dashboard/Missions-tab active contract, if one exists.
+ * The contract the dashboard shows: a running one, else one still to start.
  */
 export function selectActiveContract(
   campaign: ICampaign | null,
 ): IContract | null {
-  return selectActiveContracts(campaign)[0] ?? null;
+  return (
+    selectActiveContracts(campaign)[0] ??
+    selectSignedContracts(campaign)[0] ??
+    null
+  );
 }
 
 /**

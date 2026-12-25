@@ -49,7 +49,10 @@ import type { ICombatRangeHex } from './CombatProjectionInterfaces';
 import type { IMovementRangeHex } from './GameplayUIInterfaces';
 import type { IAttackInvalidPayload } from './GameSessionAttackEvents';
 import type { GamePhase, LockState } from './GameSessionCoreTypes';
-import type { OfferedUnitOrder } from './GameSessionMovementEvents';
+import type {
+  IChargeChoice,
+  OfferedUnitOrder,
+} from './GameSessionMovementEvents';
 import type { IComponentDamageState } from './GameSessionStateTypes';
 import type {
   IHexCoordinate,
@@ -100,6 +103,13 @@ export type TacticalCommandCategory =
 export type CommandAvailability =
   | { readonly available: true }
   | { readonly available: false; readonly reason: string };
+
+/** The order to set off one of several demolition charges. */
+export interface IChargeOrder {
+  readonly charge: IChargeChoice;
+  readonly label: string;
+  readonly detail: string;
+}
 
 export interface IEquipmentOrder {
   /** The PPC whose capacitor is ordered; absent for the Blue Shield. */
@@ -161,6 +171,8 @@ export interface ITacticalCommandContext {
   readonly activeUnitSpotTargetRefused?: boolean;
   /** The orders for its own systems that the active unit may give. */
   readonly activeUnitOrders?: readonly OfferedUnitOrder[];
+  /** The charges the active unit may set off one by one. */
+  readonly activeUnitCharges?: readonly IChargeOrder[];
   /** How many may set off their suicide implants, and what each number does. */
   readonly activeUnitDetonation?: ICommandAmount;
   /** Map cursor selection — used only by preview, never by availability. */
@@ -471,6 +483,11 @@ export interface ITacticalCommand {
    * the command commits (for example, that it ends the unit's movement).
    */
   readonly confirmationDetail?: string;
+  /** The heading and the button of that step, where the label is too long. */
+  readonly confirmationWords?: {
+    readonly title: string;
+    readonly confirm: string;
+  };
   /** Asks for a number in the confirmation step, and says what each one does. */
   readonly confirmationAmount?: ICommandAmount;
   /** True if the command can be undone after commit. */

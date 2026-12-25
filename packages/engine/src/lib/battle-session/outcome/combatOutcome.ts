@@ -55,6 +55,7 @@ import { arcArmorKey } from '@/utils/gameplay/aerospace/state';
 import { pilotHits } from '@/utils/gameplay/crewSeats';
 import { isUnitCrippled } from '@/utils/gameplay/crippledUnit';
 import { PILOT_DEATH_WOUND_THRESHOLD } from '@/utils/gameplay/damage/constants';
+import { battleUnit } from '@/utils/gameplay/gameState/reinforcementState';
 import { hitsTakenBack } from '@/utils/gameplay/gmEquipmentCorrection';
 import { derivePostBattleReport } from '@/utils/gameplay/postBattleReport';
 import { lostLocationsByName } from '@/utils/gameplay/torsoLoss';
@@ -346,6 +347,7 @@ function unitToDelta(
   state: IUnitGameState | undefined,
   criticalHits: readonly CarriedCriticalHit[] | undefined,
   loaded: IBombLoad | undefined,
+  neverArrived: boolean,
 ): IUnitCombatDelta {
   const used = bombsUsed(loaded, state);
   // Defensive default when a unit is in `IGameSession.units` but has no
@@ -385,6 +387,7 @@ function unitToDelta(
     // Omitted for a unit that stayed so outcomes without exits keep
     // their persisted bytes.
     ...(exitReason !== null ? { exitReason } : {}),
+    ...(neverArrived && { neverArrived }),
     finalStatus: state
       ? computeUnitFinalStatus(state, unit)
       : UnitFinalStatus.Intact,
@@ -428,9 +431,10 @@ export function deriveUnitCombatDeltas(
   return session.units.map((unit) =>
     unitToDelta(
       unit,
-      session.currentState.units[unit.id],
+      battleUnit(session.currentState, unit.id),
       criticalHits.get(unit.id),
       loaded.get(unit.id),
+      unit.id in (session.currentState.reinforcements ?? {}),
     ),
   );
 }

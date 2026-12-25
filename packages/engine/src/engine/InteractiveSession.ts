@@ -59,6 +59,7 @@ import {
   type MovementEnhancementActivationKind,
   type MovementStateOrder,
   type StandUpMode,
+  type IUnitOrderChoice,
   type UnitOrder,
 } from '@/types/gameplay/GameSessionInterfaces';
 import { weaponsAboard } from '@/utils/gameplay/aerospace/podWeapons';
@@ -883,7 +884,7 @@ export class InteractiveSession
   giveUnitOrder = (
     unitId: string,
     order: UnitOrder | MovementStateOrder,
-    troopers?: number,
+    choice?: IUnitOrderChoice,
   ): void => {
     assertActiveUnit(this.session, unitId);
     this.assertActiveForAction();
@@ -900,7 +901,7 @@ export class InteractiveSession
           d6Roller: this.d6Roller ?? (() => this.random.nextInt(6) + 1),
           grid: this.grid,
         },
-        troopers,
+        choice,
       ),
     );
   };

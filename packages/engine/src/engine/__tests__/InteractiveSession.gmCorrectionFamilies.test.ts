@@ -28,6 +28,7 @@ import { hydrateGameSessionFromEvents } from '@/utils/gameplay/gameSessionCore';
 import { deriveState } from '@/utils/gameplay/gameState';
 import {
   correctableAmmoBins,
+  closedToGmCorrections,
   getGmCorrectionRefusal,
 } from '@/utils/gameplay/gmCorrectionRules';
 
@@ -681,7 +682,7 @@ it.each([
     },
   ],
 ] as const)(
-  'refuses an %s correction only for hidden information',
+  'takes an %s correction in a battle with hidden information, closed to its players',
   async (_name, start, correction) => {
     const session = (await start()).getSession();
     const grid = battle().getGrid();
@@ -689,8 +690,9 @@ it.each([
       ...session,
       config: { ...session.config, fogOfWar: true },
     };
-    expect(getGmCorrectionRefusal(session, grid, correction)).toBeUndefined();
-    expect(getGmCorrectionRefusal(hidden, grid, correction)).toBe(
+    expect(getGmCorrectionRefusal(hidden, grid, correction)).toBeUndefined();
+    expect(closedToGmCorrections(session)).toBeUndefined();
+    expect(closedToGmCorrections(hidden)).toBe(
       'A battle with hidden information takes no corrections.',
     );
   },

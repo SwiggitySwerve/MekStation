@@ -107,7 +107,7 @@ export async function applyGeneratedScenario(
       units.push({ unitRef: sourceUnitId, pilotRef });
     }
 
-    opponentForceId = await createAssignedForceWithUnits({
+    ({ forceId: opponentForceId } = await createAssignedForceWithUnits({
       name: `${factionName} - ${encounter.name}`,
       forceType: FORCE_SIZES.find(
         (type) => getDefaultSlotCount(type) >= units.length,
@@ -115,7 +115,7 @@ export async function applyGeneratedScenario(
       units,
       fetchImpl: fetch,
       onCreated: (forceId) => created.unshift(`/api/forces/${forceId}`),
-    });
+    }));
     await send(
       'PATCH',
       encounterPath(encounter.id),

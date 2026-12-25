@@ -39,7 +39,10 @@ import { keyToCoord } from '@/utils/gameplay/hexMath';
 import { enterMinedHex } from '@/utils/gameplay/minefields/mineEntry';
 import { appendMineEffects } from '@/utils/gameplay/minefields/sessionMines';
 import { effectiveSessionGrid } from '@/utils/gameplay/sessionTerrain';
-import { terrainFeaturesFromString } from '@/utils/gameplay/terrainEncoding';
+import {
+  terrainFeaturesFromString,
+  terrainStringFromFeatures,
+} from '@/utils/gameplay/terrainEncoding';
 
 import type { InteractiveSession } from '../InteractiveSession';
 
@@ -260,6 +263,36 @@ it('harms every trooper of a squad and twice as many of a platoon', () => {
   expect(harmTo(platoon.events, 'foe')).toBeGreaterThan(20);
 });
 
+// TWGameManager.java:32114-32131, :12153-12163: 40 points of ice, 20 a bomb.
+it.each([
+  [1, false],
+  [2, true],
+])('%i HE bombs on ice: a unit on it falls in, %s', (count, breaks) => {
+  const battle = armed(4);
+  const grid = battle.getGrid();
+  const hexes = new Map(grid.hexes);
+  const terrain = terrainStringFromFeatures(
+    [TerrainType.Ice, TerrainType.Water].map((type) => ({ type, level: 1 })),
+  );
+  hexes.set('0,0', { ...hexes.get('0,0')!, terrain });
+  const board = { ...grid, hexes };
+  const session = resolveHexAttacks(
+    declareBombing(
+      battle.getSession(),
+      order('dive-bomb', { hex: FOE, he: count }),
+    ),
+    dice(),
+    board,
+  );
+  const ice = terrainFeaturesFromString(
+    effectiveSessionGrid(session, board)?.hexes.get('0,0')?.terrain ?? '',
+  ).find(({ type }) => type === TerrainType.Ice);
+  expect(ice?.terrainFactor).toBe(breaks ? undefined : 20);
+  expect(ice === undefined).toBe(breaks);
+  const { foe } = session.currentState.units;
+  expect(foe?.prone ?? false).toBe(breaks);
+});
+
 describe('a laser-guided bomb', () => {
   /**
    * The number each bomb needed, with TAG on `marked` before they fall and
@@ -269,13 +302,14 @@ describe('a laser-guided bomb', () => {
     marked: string | undefined,
     given: IBombOrder,
     left?: (session: IGameSession) => IGameEvent,
+    tagger = marked === 'foe' ? 'friend' : 'far',
   ) => {
     const battle = armed(4, undefined, { ...PLACES, friend: { q: 0, r: 2 } });
     let session = declareBombing(battle.getSession(), given);
     const mark =
       marked &&
       designatorMarkerPayload({
-        attackerId: marked === 'foe' ? 'friend' : 'far',
+        attackerId: tagger,
         targetId: marked,
         weapon: { id: 'tag', name: 'TAG' },
         teamId: undefined,
@@ -332,6 +366,11 @@ describe('a laser-guided bomb', () => {
     ],
   ])('gains nothing from a marked unit that %s', (_, left) => {
     expect(needed('foe', guided, left)).toEqual([6]);
+  });
+
+  // BombAttackHandler.java:161-164: only a friend's TAG helps.
+  it('gains nothing from the mark of another side', () => {
+    expect(needed('foe', guided, undefined, 'far')).toEqual([6]);
   });
 
   it('deals its 10 points to its hex', () => {
@@ -410,6 +449,54 @@ describe('an inferno bomb', () => {
     expect(
       events.filter(({ type }) => type === GameEventType.AttackResolved),
     ).toHaveLength(missiles);
+  });
+
+  // TWGameManager.java:32439-32442 asks for no roll, fuel or Starting Fires.
+  const { Ice, Mud, Snow, Water } = TerrainType;
+  it.each([
+    ['snow to mud', undefined, [Snow], [Mud], false],
+    ["ice, and a 'Mech falls in", undefined, [Ice, Water], [Water], true],
+    [
+      'ice under a tank',
+      'vehicles/Vedette Medium Tank',
+      [Ice, Water],
+      [Water],
+      false,
+    ],
+  ] as const)('melts %s', (_, foe, frozen, left, prone) => {
+    const battle = armed(4, foe);
+    const grid = battle.getGrid();
+    const terrain = terrainStringFromFeatures(
+      frozen.map((type) => ({ type, level: 1 })),
+    );
+    const hexes = new Map(grid.hexes);
+    hexes.set('0,0', { ...hexes.get('0,0')!, terrain });
+    const session = resolveHexAttacks(
+      declareBombing(battle.getSession(), inferno),
+      dice(),
+      { ...grid, hexes },
+    );
+    expect(
+      session.events
+        .filter(({ type }) => type === GameEventType.TerrainChanged)
+        .map(({ payload }) => payload),
+    ).toEqual([
+      expect.objectContaining({
+        reason: 'melted',
+        terrain: terrainStringFromFeatures(
+          left.map((type) => ({ type, level: 1 })),
+        ),
+      }),
+    ]);
+    const { units } = session.currentState;
+    expect(units.foe?.prone ?? false).toBe(prone);
+    // A tank is lost in the water before the missiles reach it.
+    expect(units.foe?.destroyed ?? false).toBe(foe !== undefined);
+    expect(
+      session.events.filter(
+        ({ type }) => type === GameEventType.AttackResolved,
+      ),
+    ).toHaveLength(foe ? 0 : 1);
   });
 
   it('burns on bare ground from turn to turn, with Starting Fires only', () => {

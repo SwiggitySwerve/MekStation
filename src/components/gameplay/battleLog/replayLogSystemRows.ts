@@ -364,7 +364,8 @@ function buildRow(
       };
     }
     case GameEventType.UnitOrderGiven: {
-      const { order, troopers } = event.payload as IUnitOrderGivenPayload;
+      const { order, troopers, charge } =
+        event.payload as IUnitOrderGivenPayload;
       const row = ORDER_ROWS[order];
       return (
         row && {
@@ -372,6 +373,11 @@ function buildRow(
           actor,
           ...row,
           ...(troopers && { result: trooperCount(troopers) }),
+          ...(charge && {
+            target: {
+              name: `Hex ${charge.hex.q},${charge.hex.r}, ${charge.damage} damage`,
+            },
+          }),
         }
       );
     }

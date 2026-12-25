@@ -1,6 +1,7 @@
 /**
  * An inferno bomb: everyone on the ground in its hex is hit as by five inferno
- * missiles, and the hex burns. MegaMek 48fcb2f64 TWGameManager.java:32430-32468.
+ * missiles, the hex burns, and its snow and ice melt. MegaMek 48fcb2f64
+ * TWGameManager.java:32430-32468.
  */
 import type {
   IHexCoordinate,
@@ -19,6 +20,7 @@ import { createAttackResolvedEvent } from '../gameEvents';
 import { appendEvent } from '../gameSessionCore';
 import { lightInfernoBomb } from '../hexFire';
 import { coordToKey } from '../hexMath';
+import { meltHex } from '../hexMelting';
 import { resolveNativeAttackHitEvents } from '../nativeAttackHitEvents';
 import { determinePhysicalHitLocation } from '../physicalAttacks';
 import { isAirborneVTOLOrWiGEForPhysicalAttack } from '../physicalAttacks/unitState';
@@ -142,7 +144,13 @@ export function dropInferno<Log extends ICombatLog>(
         !isAirborneVTOLOrWiGEForPhysicalAttack(unit, undefined, features),
     )
     .reduce(
-      (next, { id }) => burnUnit(next, sourceId, id, grid, diceRoller),
-      lightInfernoBomb(log, hex, sourceId, grid),
+      (next, { id }) =>
+        entryAt(next.currentState.units, id).destroyed
+          ? next
+          : burnUnit(next, sourceId, id, grid, diceRoller),
+      meltHex(lightInfernoBomb(log, hex, sourceId, grid), hex, sourceId, {
+        d6Roller: d6RollerFromDice(diceRoller),
+        grid,
+      }),
     );
 }

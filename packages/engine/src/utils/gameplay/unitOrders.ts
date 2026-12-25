@@ -8,6 +8,7 @@ import {
   type IGameState,
   type IHexGrid,
   type IUnitGameState,
+  type IUnitOrderChoice,
   type OfferedUnitOrder,
   type UnitOrder,
 } from '@/types/gameplay';
@@ -20,7 +21,7 @@ import { clearableRotaryJams, mayWorkOnJam } from './autocannonJam';
 import { deriveTargetIsAirborne } from './combatAirborne';
 import { crewFatigueStatus } from './crewFatigue';
 import { crewLosses } from './crewSeats';
-import { mayOrderDemolition } from './demolitionOrders';
+import { chargesToSetOff, mayOrderDemolition } from './demolitionOrders';
 /**
  * The orders that change how a unit stands: an ECM suite's mode, the range its
  * Variable Range Targeting is set to, shutting down or starting up, dodging,
@@ -29,6 +30,7 @@ import { mayOrderDemolition } from './demolitionOrders';
  */
 import {
   demolitionStatus,
+  isCharge,
   isDemolitionOrder,
   type DemolitionOrder,
 } from './demolitionState';
@@ -162,7 +164,7 @@ export function mayGiveUnitOrder(
   session: IGameSession,
   unitId: string | null | undefined,
   order: UnitOrder,
-  troopers?: number,
+  { troopers, charge }: IUnitOrderChoice = {},
 ): boolean {
   return (
     !!unitId &&
@@ -172,7 +174,12 @@ export function mayGiveUnitOrder(
       (order === 'detonate' &&
         Number.isInteger(troopers) &&
         troopers > 0 &&
-        troopers <= mostDetonating(session.currentState.units[unitId])))
+        troopers <= mostDetonating(session.currentState.units[unitId]))) &&
+    (charge === undefined ||
+      (order === 'detonate-charges' &&
+        chargesToSetOff(session, session.currentState.units[unitId]).some(
+          (each) => isCharge(each, charge),
+        )))
   );
 }
 
@@ -275,7 +282,7 @@ function orderEvent(
   sequence: number,
   unitId: string,
   order: UnitOrder,
-  troopers?: number,
+  { troopers, charge }: IUnitOrderChoice = {},
 ): IGameEvent {
   const { turn, phase } = currentState;
   return {
@@ -287,7 +294,12 @@ function orderEvent(
       phase,
       unitId,
     ),
-    payload: { unitId, order, ...(troopers !== undefined && { troopers }) },
+    payload: {
+      unitId,
+      order,
+      ...(troopers !== undefined && { troopers }),
+      ...(charge && { charge }),
+    },
   };
 }
 
@@ -316,9 +328,9 @@ export function giveUnitOrder(
   unitId: string,
   order: UnitOrder,
   dice?: { readonly d6Roller: D6Roller; readonly grid?: IHexGrid },
-  troopers?: number,
+  choice?: IUnitOrderChoice,
 ): IGameSession {
-  if (!mayGiveUnitOrder(session, unitId, order, troopers)) return session;
+  if (!mayGiveUnitOrder(session, unitId, order, choice)) return session;
   const unit = session.currentState.units[unitId];
   // A shut-down aircraft drifts out of control (gameSessionControlRolls.ts).
   const flying =
@@ -333,7 +345,7 @@ export function giveUnitOrder(
     return passPhaseActivation(
       appendEvent(
         session,
-        orderEvent(session, session.events.length, unitId, order, troopers),
+        orderEvent(session, session.events.length, unitId, order, choice),
       ),
       unitId,
     );
@@ -347,7 +359,7 @@ export function giveUnitOrder(
   // The activation passed above; the order keeps the phase it was given in.
   const ordered = appendEvent(
     acted,
-    orderEvent(session, acted.events.length, unitId, order),
+    orderEvent(session, acted.events.length, unitId, order, choice),
   );
   return flying && dice
     ? shutdownLandingEvents(ordered, unitId, dice).reduce(appendEvent, ordered)

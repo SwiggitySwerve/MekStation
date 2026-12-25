@@ -48,7 +48,7 @@ function detonate(
   order: 'detonate' | 'detonate-half' = 'detonate',
 ): readonly IGameEvent[] {
   const from = battle.session.getSession().events.length;
-  battle.session.giveUnitOrder('attacker', order, troopers);
+  battle.session.giveUnitOrder('attacker', order, { troopers });
   battle.session.advancePhase();
   return battle.session.getSession().events.slice(from);
 }
@@ -246,6 +246,8 @@ describe('suicide implants of a crew', () => {
   ])('of a %s take a point of structure and its life', (_kind, file, where) => {
     const battle = crewed(file);
     const before = units(battle).attacker;
+    // Every die is a 2, so no critical roll takes anything.
+    battle.load(Array<number>(60).fill(2));
     const events = detonate(battle);
     const after = units(battle).attacker;
     expect(damageTo(events, 'target')).toEqual([]);
@@ -257,7 +259,6 @@ describe('suicide implants of a crew', () => {
     expect(hurt.sort()).toEqual(where);
     for (const at of hurt)
       expect(after.structure[at]).toBe(before.structure[at] - 1);
-    // Every die is a 3, so no critical roll of 6 takes anything.
     const [delta] = deriveUnitCombatDeltas(battle.session.getSession());
     expect(delta.pilotState).toMatchObject({ killed: true, wounds: 6 });
     expectReloads(battle.session.getSession());
