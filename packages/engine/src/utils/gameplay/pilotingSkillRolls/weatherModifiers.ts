@@ -83,16 +83,22 @@ export function withBattleConditions(
   if (!conditions) return units;
   const { gravity, precipitation, wind } = conditions;
   const { atmosphere = 'standard', temperature = 'normal' } = conditions;
+  const { taintKind } = conditions;
+  const harsh = {
+    atmosphere,
+    temperature,
+    ...(taintKind && { taintKind }),
+  };
   const facts = {
     ...(penalizes(conditions)
       ? { pilotingWeather: { precipitation, wind } }
       : {}),
     ...(gravity !== 1 ? { gravity } : {}),
-    ...(atmosphere !== 'standard' || temperature !== 'normal'
-      ? { airConditions: { atmosphere, temperature } }
+    ...(atmosphere !== 'standard' || temperature !== 'normal' || taintKind
+      ? { airConditions: harsh }
       : {}),
     ...(wind !== 'none'
-      ? { airConditions: { atmosphere, temperature, wind, precipitation } }
+      ? { airConditions: { ...harsh, wind, precipitation } }
       : {}),
   };
   if (Object.keys(facts).length === 0) return units;

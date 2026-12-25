@@ -118,6 +118,7 @@ export const environmentalConditionsSchema = z
     gravity: finiteNumber,
     atmosphere: z.enum(['standard', 'high', 'thin', 'trace', 'vacuum']),
     taint: z.enum(['tainted', 'toxic']).optional(),
+    taintKind: z.enum(['caustic', 'poison']).optional(),
     temperature: z.enum(['extreme_cold', 'normal', 'extreme_heat']),
   })
   .strict();

@@ -279,6 +279,7 @@
   "packages/engine/src/engine/__tests__/noHeatScale.scenario.test.ts",
   "packages/engine/src/engine/__tests__/orderPersistence.scenario.test.ts",
   "packages/engine/src/engine/__tests__/phase1Capstone.test.ts",
+  "packages/engine/src/engine/__tests__/platoonAir.scenario.test.ts",
   "packages/engine/src/engine/__tests__/platoonImplants.test.ts",
   "packages/engine/src/engine/__tests__/platoonLegAttack.test.ts",
   "packages/engine/src/engine/__tests__/platoonSwarmAttack.test.ts",
