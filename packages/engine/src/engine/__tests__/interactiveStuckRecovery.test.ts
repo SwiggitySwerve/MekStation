@@ -127,7 +127,6 @@ function advanceFromInitiative(
     diceRollerForResolvers: () => undefined,
     physicalContextByUnit: () => new Map(),
     grid: () => grid,
-    waterDepthOf: () => 0,
     environmentHeatEffectAt: () => 0,
     isGameOver: () => false,
   };

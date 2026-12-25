@@ -81,11 +81,11 @@ describe('heat environment runner/interactive parity boundaries', () => {
             createPpc('ppc-2'),
           ]),
           'player-1',
-          { prone },
+          { prone, position: { q: 0, r: 0 } },
         ),
         fixedRoller,
         {
-          getWaterDepth: (unitId) => (unitId === 'player-1' ? depth : 0),
+          board: createRunnerTerrainGrid(`${TerrainType.Water}:${depth}`),
         },
       );
       const interactiveDissipation = heatPayloads(

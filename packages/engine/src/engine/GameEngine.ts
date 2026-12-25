@@ -61,7 +61,6 @@ import {
   seedHexTerrainFromGrid,
 } from '@/utils/gameplay/sessionTerrain';
 import { resolveTurnLimitWinner } from '@/utils/gameplay/turnLimitOutcome';
-import { unitWaterDepth } from '@/utils/gameplay/unitInWater';
 import { burnUnitsInFire } from '@/utils/gameplay/unitsInFire';
 
 import type { IGameEngineConfig, IAdaptedUnit } from './types';
@@ -320,8 +319,6 @@ export class GameEngine {
       session = advancePhase(session);
       // The heat phase combines water depth with posture and working sinks.
       session = resolveHeatPhase(session, diceRoller, {
-        getWaterDepth: (unitId) =>
-          unitWaterDepth(grid, session.currentState.units[unitId]),
         getEnvironmentHeatEffect: (_unitId, position) =>
           getGridTerrainHeatEffect(grid, position),
         board: grid,

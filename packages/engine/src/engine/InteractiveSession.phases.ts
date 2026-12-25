@@ -87,8 +87,6 @@ export interface IInteractiveSessionPhaseContext {
   readonly weaponRosters?: WeaponRostersByUnit;
   /** Encounter grid for cover damage and physical displacement validation. */
   readonly grid?: () => IHexGrid | undefined;
-  /** Water-depth provider for the Heat-phase cooling bonus. */
-  readonly waterDepthOf: (unitId: string) => number;
   /** Terrain heat provider for fire and other environmental heat sources. */
   readonly environmentHeatEffectAt: (position: IHexCoordinate) => number;
   /** Win-condition predicate — gates the End-phase advance. */
@@ -282,7 +280,6 @@ export function advanceInteractiveSessionPhase(
     // drive phases through this same call.
     const heatD6Roller = context.d6RollerForResolvers();
     session = resolveHeatPhase(session, context.diceRollerForResolvers(), {
-      getWaterDepth: context.waterDepthOf,
       getEnvironmentHeatEffect: (_unitId, position) =>
         context.environmentHeatEffectAt(position),
       board: context.grid?.(),
