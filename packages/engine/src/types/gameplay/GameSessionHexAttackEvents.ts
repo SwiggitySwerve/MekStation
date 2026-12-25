@@ -1,3 +1,5 @@
+import type { z } from 'zod';
+
 import type { IWeaponAttackData } from './GameSessionAttackEvents';
 import type { IHexCoordinate } from './HexGridInterfaces';
 
@@ -10,11 +12,21 @@ export type HexTargetKind = 'woods' | 'building' | 'ignite' | 'artillery';
 /** How an aircraft drops bombs on a hex: out of a dive or in level flight. */
 export type BombingKind = 'dive-bomb' | 'altitude-bomb';
 
-/** High-explosive and cluster bombs. */
+/** Bombs by type. Battles recorded before the later types hold the first two. */
 export interface IBombLoad {
   readonly he: number;
   readonly cluster: number;
+  readonly laserGuided?: number;
 }
+
+/** The shape of a stored or sent bomb load, with the check its counts take. */
+export const bombLoadShape = <Count extends z.ZodType<number>>(
+  count: Count,
+) => ({
+  he: count,
+  cluster: count,
+  laserGuided: count.optional(),
+});
 
 /**
  * A unit's declared fire at a hex, with each weapon's target number. Of a

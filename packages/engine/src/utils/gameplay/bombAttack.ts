@@ -31,6 +31,7 @@ import {
   BOMB_TYPES,
   BOMBS,
   bombingBlockedReason,
+  bombsOf,
   type IBombDrop,
 } from './aerospace/bombs';
 import { airborneTerrainFeaturesFromSession } from './combatAirborneTerrain';
@@ -62,6 +63,26 @@ import { parseWaterDepth } from './waterDepth';
 
 /** Hexes a Golden Goose takes off the drift (Scatter.java, CamOps p. 75). */
 const GOLDEN_GOOSE_DRIFT = 2;
+
+/** Off the number of a laser-guided bomb dropped on a marked unit. */
+export const LASER_GUIDED_BONUS = 2;
+
+/**
+ * Whether the other side has a unit in the hex that TAG marked this turn; TAG
+ * has fired by the time bombs fall (BombAttackHandler.java:158-181).
+ */
+const isMarked = (
+  { currentState: { units } }: ICombatLog,
+  hex: IHexCoordinate,
+  side: IUnitGameState['side'],
+): boolean =>
+  Object.values(units).some(
+    (unit) =>
+      unit.tagDesignated === true &&
+      unit.side !== side &&
+      !unit.destroyed &&
+      hexEquals(unit.position, hex),
+  );
 
 export interface IBombOrder {
   readonly attackerId: string;
@@ -159,7 +180,7 @@ export function planBombing(
   const toHit = bombingToHit(session, attacker, gunnery, bombing);
   const shots = (load: IBombLoad): readonly IWeaponAttackData[] =>
     BOMB_TYPES.flatMap((type) =>
-      Array.from({ length: load[type] }, () => ({
+      Array.from({ length: bombsOf(load, type) }, () => ({
         ...BOMBS[type],
         heat: 0,
         ...toHit,
@@ -340,7 +361,9 @@ export function resolveBomb<Log extends ICombatLog>(
     diceRoller,
     hasGunneryAptitude(attacker.abilities),
   ).total;
-  const toHitNumber = shot.toHitNumber ?? 0;
+  const guided = type === 'laserGuided' && isMarked(start, hex, attacker.side);
+  const toHitNumber =
+    (shot.toHitNumber ?? 0) - (guided ? LASER_GUIDED_BONUS : 0);
   const hit = roll >= toHitNumber;
   const flight =
     attacker.combatState?.kind === 'aero'

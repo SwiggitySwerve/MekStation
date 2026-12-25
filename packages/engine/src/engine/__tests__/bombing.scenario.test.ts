@@ -16,7 +16,12 @@ import {
   planBombing,
   type IBombOrder,
 } from '@/utils/gameplay/bombAttack';
-import { hydrateGameSessionFromEvents } from '@/utils/gameplay/gameSessionCore';
+import { designatorMarkerPayload } from '@/utils/gameplay/designatorMarkers';
+import { createEventBase } from '@/utils/gameplay/gameEvents/base';
+import {
+  appendEvent,
+  hydrateGameSessionFromEvents,
+} from '@/utils/gameplay/gameSessionCore';
 import { resolveHexAttacks } from '@/utils/gameplay/hexAttackResolution';
 
 import type { InteractiveSession } from '../InteractiveSession';
@@ -25,10 +30,13 @@ import { overflown } from './strafing.test-helpers';
 
 const FOE = { q: 0, r: 0 };
 const PLACES = { foe: FOE, friend: { q: 1, r: 0 }, far: { q: 0, r: -7 } };
-const LOAD = { he: 3, cluster: 2 };
+const LOAD = { he: 3, cluster: 2, laserGuided: 2 };
 
-const armed = (altitude: number, foe?: string) =>
-  overflown(altitude, PLACES, { bombs: LOAD, foe });
+const armed = (
+  altitude: number,
+  foe?: string,
+  places: Parameters<typeof overflown>[1] = PLACES,
+) => overflown(altitude, places, { bombs: LOAD, foe });
 
 const order = (
   bombing: IBombOrder['bombing'],
@@ -186,14 +194,20 @@ it('loses a bomb that drifts off the map', () => {
 
 it('rolls for each bomb, spends it and takes two altitude for a dive', () => {
   const battle = armed(4);
-  battle.bomb(order('dive-bomb', { hex: FOE, he: 2, cluster: 1 }));
+  battle.bomb(
+    order('dive-bomb', { hex: FOE, he: 2, cluster: 1, laserGuided: 1 }),
+  );
   for (let step = 0; battle.getState().phase !== GamePhase.Heat; step++) {
     if (step > 10) throw new Error('Never reached heat');
     battle.advancePhase();
   }
   const session = battle.getSession();
-  expect(drops(session)).toHaveLength(3);
-  expect(aircraft(session).bombs).toEqual({ he: 1, cluster: 1 });
+  expect(drops(session)).toHaveLength(4);
+  expect(aircraft(session).bombs).toEqual({
+    he: 1,
+    cluster: 1,
+    laserGuided: 1,
+  });
   expect(aircraft(session).altitude).toBe(2);
   const stored = session.events.map((event) => JSON.stringify(event));
   expect(loadReplayLibraryNdjson(stored.join('\n'), 'bombs').kind).toBe(
@@ -221,4 +235,60 @@ it('harms every trooper of a squad and twice as many of a platoon', () => {
   );
   // 10 points, doubled for the blast and again on open ground.
   expect(harmTo(platoon.events, 'foe')).toBeGreaterThan(20);
+});
+
+describe('a laser-guided bomb', () => {
+  /** The number each bomb needed, with TAG on `marked` before they fall. */
+  const needed = (marked: string | undefined, given: IBombOrder) => {
+    const battle = armed(4, undefined, { ...PLACES, friend: { q: 0, r: 2 } });
+    let session = declareBombing(battle.getSession(), given);
+    const mark =
+      marked &&
+      designatorMarkerPayload({
+        attackerId: marked === 'foe' ? 'friend' : 'far',
+        targetId: marked,
+        weapon: { id: 'tag', name: 'TAG' },
+        teamId: undefined,
+        turn: session.currentState.turn,
+      });
+    if (mark)
+      session = appendEvent(session, {
+        ...createEventBase(
+          session.id,
+          session.events.length,
+          GameEventType.DesignatorMarkerApplied,
+          session.currentState.turn,
+          GamePhase.WeaponAttack,
+          mark.attackerId,
+        ),
+        payload: mark,
+      });
+    return drops(resolveHexAttacks(session, dice(), battle.getGrid())).map(
+      ({ toHitNumber }) => toHitNumber,
+    );
+  };
+  const guided = order('dive-bomb', { hex: FOE, laserGuided: 1 });
+
+  it('needs 2 less where TAG marks an enemy, and other bombs do not', () => {
+    expect(needed('foe', guided)).toEqual([4]);
+    expect(
+      needed('foe', order('dive-bomb', { hex: FOE, he: 1, laserGuided: 1 })),
+    ).toEqual([6, 4]);
+  });
+
+  it.each([
+    ['nobody is marked', undefined, FOE],
+    ['the marked unit is a friend', 'friend', { q: 0, r: 2 }],
+    ['the mark is in another hex', 'foe', { q: 0, r: 1 }],
+  ])('needs as much as any bomb when %s', (_, marked, hex) => {
+    expect(needed(marked, order('dive-bomb', { hex, laserGuided: 1 }))).toEqual(
+      [6],
+    );
+  });
+
+  it('deals its 10 points to its hex', () => {
+    const { events } = resolved(armed(4), guided);
+    expect(harmTo(events, 'foe')).toBe(10);
+    expect(harmTo(events, 'friend')).toBe(0);
+  });
 });

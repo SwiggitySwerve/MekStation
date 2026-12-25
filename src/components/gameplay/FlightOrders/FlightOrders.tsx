@@ -21,6 +21,7 @@ import { plural } from '@/utils/formatting/plural';
 import {
   BOMB_TYPES,
   bombCount,
+  bombsOf,
   bombsInStores,
   bombsToLoad,
 } from '@/utils/gameplay/aerospace/bombs';
@@ -29,6 +30,7 @@ import {
   SPHEROID_HEXES,
 } from '@/utils/gameplay/aerospace/flight';
 
+import { BOMB_LABELS } from '../bombTexts';
 import { FACING_LABELS } from '../FacingPicker.model';
 import {
   clampOrders,
@@ -55,8 +57,6 @@ export interface IFlightOrdersProps {
    */
   readonly onCommit?: (orders: IAircraftOrders | null) => void;
 }
-
-const BOMB_LABELS = { he: 'HE Bombs', cluster: 'Cluster Bombs' } as const;
 
 /** A control under its drawn caption; the control names itself for readers. */
 function Field({
@@ -181,6 +181,8 @@ export function FlightOrders({
   const bombPlaces = bombsToLoad(unit);
   const stores = bombsInStores(unit);
   const bombs = orders.bombs ?? { he: 0, cluster: 0 };
+  // Stores name a later type only when they hold some.
+  const bombTypes = BOMB_TYPES.filter((type) => !stores || type in stores);
 
   return frame(
     <>
@@ -329,16 +331,16 @@ export function FlightOrders({
 
       {bombPlaces > 0 && (
         <div className="flex flex-wrap items-end gap-x-4 gap-y-2">
-          {BOMB_TYPES.map((type) => (
+          {bombTypes.map((type) => (
             <Field key={type} caption={BOMB_LABELS[type]}>
               <Stepper
                 label={BOMB_LABELS[type]}
                 className="w-36"
-                value={bombs[type]}
+                value={bombsOf(bombs, type)}
                 min={0}
                 max={Math.min(
                   bombsToLoad(unit, type),
-                  bombPlaces - bombCount(bombs) + bombs[type],
+                  bombPlaces - bombCount(bombs) + bombsOf(bombs, type),
                 )}
                 disabled={disabled}
                 onChange={(count) =>
@@ -351,7 +353,7 @@ export function FlightOrders({
             {bombCount(bombs)} of {bombPlaces} bombs aboard, loaded before this
             first flight only. Each 5 of them, or part of 5, cost 1 safe thrust.
             {stores &&
-              ` The company's stores hold ${stores.he} HE and ${stores.cluster} cluster bombs.`}
+              ` The company's stores hold ${bombTypes.map((type) => `${bombsOf(stores, type)} ${BOMB_LABELS[type]}`).join(', ')}.`}
           </p>
         </div>
       )}

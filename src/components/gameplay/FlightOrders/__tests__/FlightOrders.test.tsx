@@ -104,7 +104,7 @@ describe('FlightOrders', () => {
         screen.getByRole('button', { name: `Increase ${type} Bombs` }),
       ).toBeDisabled();
     expect(
-      screen.getByText(/stores hold 1 HE and 0 cluster bombs/),
+      screen.getByText(/stores hold 1 HE Bombs, 0 Cluster Bombs\./),
     ).toBeInTheDocument();
   });
 

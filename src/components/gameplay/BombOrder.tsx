@@ -27,8 +27,11 @@ import {
 } from '@/lib/battle-session/planning/bombRuns';
 import { useGameplaySelector } from '@/stores/useGameplayStore';
 import {
-  BOMBS,
+  BOMB_TYPES,
+  bombCount,
   bombingBlockedReason,
+  bombLoad,
+  bombsOf,
   carriedBombs,
   type IBombDrop,
 } from '@/utils/gameplay/aerospace/bombs';
@@ -38,18 +41,13 @@ import { hasGunneryAptitude } from '@/utils/gameplay/naturalAptitude';
 import { getTwoD6HitProbability } from '@/utils/gameplay/toHit/forecast';
 
 import { BoardOrder } from './BoardOrder';
+import { BOMB_EFFECTS, BOMB_LABELS } from './bombTexts';
 
-const LABELS = {
-  he: 'HE Bombs',
-  cluster: 'Cluster Bombs',
-} as const satisfies Record<keyof IBombLoad, string>;
-
-/** One bomb for the hex, of a kind that is still aboard. */
-const oneBomb = (hex: IHexCoordinate, left: IBombLoad): IBombDrop => ({
-  hex,
-  he: left.he > 0 ? 1 : 0,
-  cluster: left.he > 0 ? 0 : 1,
-});
+/** One bomb for the hex, of the first type that is still aboard. */
+function oneBomb(hex: IHexCoordinate, left: IBombLoad): IBombDrop {
+  const first = BOMB_TYPES.find((type) => bombsOf(left, type) > 0);
+  return { hex, ...bombLoad((type) => (type === first ? 1 : 0)) };
+}
 
 function BombDialog({
   session,
@@ -77,10 +75,13 @@ function BombDialog({
 
   const order = { attackerId, bombing, drops };
   const plan = planBombing(session, order);
-  const left: IBombLoad = {
-    he: drops.reduce((sum, { he }) => sum - he, carried.he),
-    cluster: drops.reduce((sum, { cluster }) => sum - cluster, carried.cluster),
-  };
+  const aboard = BOMB_TYPES.filter((type) => bombsOf(carried, type) > 0);
+  const left = bombLoad((type) =>
+    drops.reduce(
+      (sum, drop) => sum - bombsOf(drop, type),
+      bombsOf(carried, type),
+    ),
+  );
   const nextHex = targets.find(
     ({ hex }) =>
       drops.some((drop) => hexDistance(drop.hex, hex) === 1) &&
@@ -159,27 +160,24 @@ function BombDialog({
                       if (hex) change(at, { hex });
                     }}
                   />
-                  {(['he', 'cluster'] as const).map(
-                    (type) =>
-                      carried[type] > 0 && (
-                        <div key={type} className="flex flex-col gap-1">
-                          <span
-                            aria-hidden="true"
-                            className="text-text-theme-secondary text-sm"
-                          >
-                            {LABELS[type]}
-                          </span>
-                          <Stepper
-                            label={LABELS[type]}
-                            className="w-36"
-                            value={drop[type]}
-                            min={0}
-                            max={drop[type] + left[type]}
-                            onChange={(count) => change(at, { [type]: count })}
-                          />
-                        </div>
-                      ),
-                  )}
+                  {aboard.map((type) => (
+                    <div key={type} className="flex flex-col gap-1">
+                      <span
+                        aria-hidden="true"
+                        className="text-text-theme-secondary text-sm"
+                      >
+                        {BOMB_LABELS[type]}
+                      </span>
+                      <Stepper
+                        label={BOMB_LABELS[type]}
+                        className="w-36"
+                        value={bombsOf(drop, type)}
+                        min={0}
+                        max={bombsOf(drop, type) + bombsOf(left, type)}
+                        onChange={(count) => change(at, { [type]: count })}
+                      />
+                    </div>
+                  ))}
                   {drops.length > 1 && (
                     <IconButton
                       icon="close"
@@ -203,7 +201,7 @@ function BombDialog({
         {bombing === 'altitude-bomb' && nextHex && (
           <Button
             variant="secondary"
-            disabled={left.he + left.cluster <= 0}
+            disabled={bombCount(left) <= 0}
             onClick={() => setDrops([...drops, oneBomb(nextHex, left)])}
           >
             Add Hex
@@ -221,9 +219,8 @@ function BombDialog({
           <Notice>{plan.reason}.</Notice>
         )}
         <p className="text-text-theme-secondary text-xs">
-          An HE bomb deals {BOMBS.he.damage} damage to everyone in its hex, a
-          cluster bomb {BOMBS.cluster.damage} there and in the six hexes around
-          it, friends too. The aircraft fires at nothing else this turn.
+          {aboard.map((type) => BOMB_EFFECTS[type]).join(' ')} Friends are
+          harmed too. The aircraft fires at nothing else this turn.
         </p>
       </div>
     </Dialog>
