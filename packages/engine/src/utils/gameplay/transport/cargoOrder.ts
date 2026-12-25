@@ -53,12 +53,15 @@ const CAMPAIGN_REASON =
 /** What the rules of an order read beside the state. */
 export interface ICargoField {
   readonly grid: IHexGrid;
-  readonly movementByUnit: ReadonlyMap<string, IMovementCapability>;
+  readonly movementByUnit: Pick<
+    ReadonlyMap<string, IMovementCapability>,
+    'get'
+  >;
   readonly config: Pick<IGameConfig, 'campaignId' | 'contractId'>;
 }
 
 /** Why no unit gets on or off this carrier now, whoever it is. */
-export function carrierRefusal(
+function carrierRefusal(
   carrier: IUnitGameState,
   { config }: Pick<ICargoField, 'config'>,
 ): string | undefined {
@@ -83,7 +86,7 @@ export function carrierRefusal(
  * or got off this turn (Entity.java:2398-2404); a large support vehicle takes
  * units from the hexes around it (Compute.java:8279-8306).
  */
-export function getOnRefusal(
+function getOnRefusal(
   state: IGameState,
   carrier: IUnitGameState,
   unit: IUnitGameState,
@@ -194,15 +197,11 @@ export function cargoMpCost(order: ICargoOrder | undefined): number {
   return order?.kind === 'load' ? order.unitIds.length : 0;
 }
 
-/** A move with an order, as the engine is given it. */
-interface ICargoMove {
+/** The end of a move with an order. */
+interface ICargoMove extends Pick<ICargoField, 'grid' | 'movementByUnit'> {
   readonly session: IGameSession;
   readonly unitId: string;
   readonly to: IHexCoordinate;
-  readonly facing: Facing;
-  readonly movementType: MovementType;
-  readonly grid: IHexGrid;
-  readonly movementByUnit: ReadonlyMap<string, IMovementCapability>;
 }
 
 const fieldOf = ({ session, grid, movementByUnit }: ICargoMove) => ({
@@ -227,7 +226,10 @@ function mpOf(
 
 /** A vehicle that gives the order where it stands needs no working drive. */
 export const standsForCargo = (
-  move: Pick<ICargoMove, 'to' | 'facing'> & { readonly cargo?: ICargoOrder },
+  move: Pick<ICargoMove, 'to'> & {
+    readonly facing: Facing;
+    readonly cargo?: ICargoOrder;
+  },
   unit: Pick<IUnitGameState, 'position' | 'facing'>,
 ): boolean =>
   move.cargo !== undefined &&
@@ -240,7 +242,11 @@ export const standsForCargo = (
  * drive the speed stays that of the drive.
  */
 export function cargoMovementType(
-  move: ICargoMove & { readonly cargo?: ICargoOrder },
+  move: ICargoMove & {
+    readonly facing: Facing;
+    readonly movementType: MovementType;
+    readonly cargo?: ICargoOrder;
+  },
   unit: IUnitGameState,
 ): MovementType {
   if (!standsForCargo(move, unit)) return move.movementType;
@@ -271,7 +277,7 @@ export function cargoMoveRefusal(
 }
 
 /** Why the carrier could not give the order once it stands at `to`. */
-export function cargoOrderRefusal(
+function cargoOrderRefusal(
   state: IGameState,
   carrierId: string,
   to: IHexCoordinate,
@@ -324,43 +330,49 @@ export function appendCargoOrder(
   );
 }
 
-/** The units that could get on once the carrier stands at `to`, one at least. */
-export function unitsThatCouldGetOn(
-  state: IGameState,
-  carrierId: string,
-  to: IHexCoordinate,
-  field: ICargoField,
-): readonly string[] {
-  return Object.keys(state.units).filter(
-    (unitId) =>
-      unitId !== carrierId &&
-      !cargoOrderRefusal(
-        state,
-        carrierId,
-        to,
-        { kind: 'load', unitIds: [unitId] },
-        field,
-      ),
-  );
+/** An order the screen shows: as a button, or with the reason it cannot be. */
+export interface ICargoOffer {
+  readonly order: ICargoOrder;
+  readonly refusal?: string;
 }
 
-/** The passengers that could get off once the carrier stands at `to`. */
-export function unitsThatCouldGetOff(
-  state: IGameState,
-  carrierId: string,
-  to: IHexCoordinate,
-  field: ICargoField,
-): readonly string[] {
-  return passengersOf(state, carrierId)
-    .map(({ unit }) => unit.id)
-    .filter(
-      (unitId) =>
-        !cargoOrderRefusal(
-          state,
-          carrierId,
-          to,
-          { kind: 'unload', unitIds: [unitId] },
-          field,
-        ),
+/**
+ * The orders to think of after a move that takes `driveMp`: each unit aboard
+ * getting off, each of its side's infantry where the move ends getting on, and
+ * everyone at once where that is possible.
+ */
+export function cargoOffers(
+  move: ICargoMove,
+  driveMp: number,
+): readonly ICargoOffer[] {
+  const { currentState } = move.session;
+  const carrier = currentState.units[move.unitId];
+  if (!carrier) return [];
+  const reach = isLargeSupportTank(carrier) ? 1 : 0;
+  const near = Object.values(currentState.units).filter(
+    (unit) =>
+      unit.side === carrier.side &&
+      unit.transportMass !== undefined &&
+      getUnitOperability(unit).onField &&
+      hexDistance(unit.position, move.to) === reach,
+  );
+  const aboard = passengersOf(currentState, carrier.id);
+  const offer = (
+    kind: ICargoOrder['kind'],
+    unitIds: readonly string[],
+  ): ICargoOffer => {
+    const order = { kind, unitIds };
+    return { order, refusal: cargoMoveRefusal(move, order, driveMp) };
+  };
+  return [
+    ['unload', aboard.map(({ unit }) => unit.id)] as const,
+    ['load', near.map(({ id }) => id)] as const,
+  ].flatMap(([kind, unitIds]) => {
+    const each = unitIds.map((id) => offer(kind, [id]));
+    const able = each.flatMap(({ order, refusal }) =>
+      refusal ? [] : order.unitIds,
     );
+    const all = able.length > 1 ? offer(kind, able) : undefined;
+    return all && !all.refusal ? [...each, all] : each;
+  });
 }

@@ -1,5 +1,6 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 
+import { CargoOrders } from '@/components/gameplay/CargoOrders';
 import {
   BareFacingDial,
   useFacingHeading,
@@ -59,6 +60,10 @@ export interface IMoveDraftControl {
    * server decides.
    */
   readonly capability?: IMovementCapability;
+  /** What the move costs, once it is known. */
+  readonly mpCost?: number;
+  /** The capability of every unit the seat commands. */
+  readonly capabilities?: ReadonlyMap<string, IMovementCapability>;
   /** The battle's optional rules; Sprint is offered only under its rule. */
   readonly optionalRules?: readonly string[];
   /** The known MP allowance or an impossible stand rules this draft out. */
@@ -292,6 +297,25 @@ function GroundMoveOrder({
               facing: selectedHex ? facing : unit.facing,
               movementType: MovementType.Run,
               shakeOffSwarm: true,
+            }),
+          )
+        }
+      />
+      <CargoOrders
+        session={session}
+        unitId={id}
+        to={selectedHex ?? unit.position}
+        driveMp={draft?.mpCost ?? 0}
+        capabilityOf={(unitId) => draft?.capabilities?.get(unitId)}
+        disabled={!enabled || draft?.blocked}
+        onOrder={({ kind, unitIds }) =>
+          onSendIntent(
+            declareMovementIntent(authorPeerId, {
+              unitId: id,
+              to: selectedHex ?? unit.position,
+              facing: selectedHex ? facing : unit.facing,
+              movementType,
+              cargo: { kind, unitIds: [...unitIds] },
             }),
           )
         }

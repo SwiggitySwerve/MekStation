@@ -1,0 +1,107 @@
+/** The movement bar loads and unloads the infantry of a vehicle. */
+import { cleanup, fireEvent, render, screen } from '@testing-library/react';
+import React from 'react';
+
+import type { InteractiveSession } from '@/engine/InteractiveSession';
+import type { IGameSession } from '@/types/gameplay';
+
+import { catalogBattle } from '@/engine/__tests__/catalogBattle';
+import { useGameplayStore } from '@/stores/useGameplayStore';
+import { GamePhase } from '@/types/gameplay';
+
+import { MovementIntentComposer } from '../MovementIntentComposer';
+
+const state = (session: InteractiveSession) =>
+  session.getSession().currentState;
+
+function toMovement(session: InteractiveSession): void {
+  do session.advancePhase();
+  while (state(session).phase !== GamePhase.Movement);
+}
+
+/** Shows the movement bar of the APC. */
+function showBar(
+  session: InteractiveSession,
+  live: IGameSession = session.getSession(),
+): void {
+  cleanup();
+  const unit = live.currentState.units.attacker;
+  useGameplayStore.getState().resetComposition();
+  useGameplayStore.setState((store) => ({
+    interactiveSession: session,
+    session: live,
+    ui: { ...store.ui, selectedUnitId: 'attacker' },
+  }));
+  const capability = session.getMovementCapability('attacker');
+  render(
+    <MovementIntentComposer
+      context={{
+        active: true,
+        capability,
+        capabilityOf: (id) => session.getMovementCapability(id),
+        unit,
+        commandContext: {
+          activeUnitId: 'attacker',
+          selectedUnitId: 'attacker',
+          targetUnitId: null,
+          hoveredHex: null,
+          phase: GamePhase.Movement,
+          canAct: true,
+          movementCapability: capability,
+        },
+        startHex: unit.position,
+        startFacing: unit.facing,
+        movementHeatProfile: undefined,
+        session: live,
+      }}
+    />,
+  );
+}
+
+/** An APC that stands with a platoon in its hex. */
+function besideItsPlatoon(): InteractiveSession {
+  const { session } = catalogBattle(
+    'vehicles/Heavy Tracked APC',
+    10,
+    undefined,
+    [],
+    { friend: 'infantry/clan-foot-point-rifle' },
+  );
+  toMovement(session);
+  const { position, facing } = state(session).units.friend;
+  session.applyMovement('attacker', position, facing, 'walk' as never);
+  toMovement(session);
+  expect(state(session).units.attacker.position).toEqual(position);
+  return session;
+}
+
+it('loads the platoon in its hex, then lets it off', () => {
+  const session = besideItsPlatoon();
+  showBar(session);
+  expect(screen.queryByRole('button', { name: /Unload/ })).toBeNull();
+  fireEvent.click(screen.getByRole('button', { name: 'Load friend (1 MP)' }));
+  expect(state(session).passengers?.friend?.carrierId).toBe('attacker');
+
+  toMovement(session);
+  showBar(session);
+  expect(screen.getByText('Aboard: friend.')).toBeInTheDocument();
+  expect(screen.queryByRole('button', { name: /^Load/ })).toBeNull();
+  fireEvent.click(screen.getByRole('button', { name: 'Unload friend' }));
+  expect(state(session).passengers).toBeUndefined();
+  expect(state(session).units.friend.position).toEqual(
+    state(session).units.attacker.position,
+  );
+});
+
+it('says why nobody gets on in a campaign battle', () => {
+  const session = besideItsPlatoon();
+  const live = session.getSession();
+  showBar(session, {
+    ...live,
+    config: { ...live.config, campaignId: 'campaign' },
+  });
+  expect(screen.queryByRole('button', { name: /oad friend/ })).toBeNull();
+  expect(
+    screen.getByText(/cannot ride in vehicles in campaign battles yet/),
+  ).toBeInTheDocument();
+});
