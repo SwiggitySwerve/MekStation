@@ -174,6 +174,7 @@ describe('CampaignRefitCommandBar', () => {
     jest.mocked(quoteRefit).mockReset().mockReturnValue({
       price: 85_000,
       fromStores: [],
+      barred: [],
       onTheWay: [],
       toBuy: [],
       limits: [],
@@ -310,6 +311,7 @@ describe('CampaignRefitCommandBar', () => {
     const quote = {
       price: 0,
       fromStores: [],
+      barred: [],
       onTheWay: [],
       toBuy: [],
       limits: [],
@@ -324,6 +326,7 @@ describe('CampaignRefitCommandBar', () => {
     jest.mocked(quoteRefit).mockReturnValue({
       price: 85_000,
       fromStores: [],
+      barred: [],
       onTheWay: [],
       toBuy: [{ partId: 'ppc', value: 85_000 }],
       limits: [],
@@ -334,10 +337,28 @@ describe('CampaignRefitCommandBar', () => {
     );
   });
 
+  it('says which part it would wait for without end', () => {
+    jest.mocked(quoteRefit).mockReturnValue({
+      price: 85_000,
+      fromStores: [],
+      barred: ['ER PPC', 'LB 10-X AC'],
+      onTheWay: [],
+      toBuy: [{ partId: 'er-ppc', value: 85_000 }],
+      limits: [],
+    });
+    renderCommandBar({ changed: true });
+    expect(screen.getByTestId('campaign-refit-barred')).toHaveTextContent(
+      'This campaign finds no extinct parts, and nobody makes ER PPC, LB 10-X AC now. Work would wait until you cancel the refit.',
+    );
+    // As in MekHQ, it can still be ordered.
+    expect(screen.getByTestId('campaign-refit-save')).toBeEnabled();
+  });
+
   it('names the ordered spares it takes, and waits for them too', () => {
     jest.mocked(quoteRefit).mockReturnValue({
       price: 0,
       fromStores: [],
+      barred: [],
       onTheWay: [{ partId: 'ppc', name: 'PPC', quantity: 2 }],
       toBuy: [],
       limits: [],
@@ -361,6 +382,7 @@ describe('CampaignRefitCommandBar', () => {
     jest.mocked(quoteRefit).mockReturnValue({
       price: 85_000,
       fromStores: [],
+      barred: [],
       onTheWay: [],
       toBuy: [],
       limits: [],
@@ -379,6 +401,7 @@ describe('CampaignRefitCommandBar', () => {
     jest.mocked(quoteRefit).mockReturnValue({
       price: 85_000,
       fromStores: [],
+      barred: [],
       onTheWay: [],
       toBuy: [],
       limits: [limit],
@@ -409,6 +432,7 @@ describe('CampaignRefitCommandBar', () => {
     cleanup();
     jest.mocked(quoteRefit).mockReturnValue({
       price: 0,
+      barred: [],
       onTheWay: [],
       toBuy: [],
       fromStores: [
@@ -601,6 +625,7 @@ describe('CampaignRefitCommandBar loadout changes', () => {
       .mockImplementation((work) => ({
         price: refitPartsCost(createDefaultCampaignOptions(), work),
         fromStores: [],
+        barred: [],
         onTheWay: [],
         toBuy: [],
         limits: [],

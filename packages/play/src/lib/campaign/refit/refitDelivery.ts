@@ -18,6 +18,7 @@ import type { IRefitPart } from './refitParts';
 
 import { shownArrival } from '../acquisition/heldDeliveries';
 import { partAvailability } from '../acquisition/partTechnology';
+import { isBarredAsExtinct } from '../acquisition/searchPlaces';
 import {
   batchId,
   createAcquisitionRequest,
@@ -59,6 +60,21 @@ export function refitRequests(
     refitOrderId: orderId,
   }));
 }
+
+/**
+ * The parts to buy that the campaign never finds, because it bars extinct
+ * parts. A refit that orders one waits until it is cancelled, as in MekHQ.
+ * Without the acquisition system nothing is searched for and all orders ship.
+ */
+export const barredParts = (
+  campaign: ICampaign,
+  toBuy: readonly IRefitPart[],
+): readonly string[] =>
+  campaign.options.useAcquisitionSystem
+    ? refitRequests(campaign, '', toBuy)
+        .filter((one) => isBarredAsExtinct(campaign, one, campaign.currentDate))
+        .map(({ partName }) => displayPartNames(partName))
+    : [];
 
 export interface IRefitWait {
   /** What has not arrived, one entry for each kind of part. */

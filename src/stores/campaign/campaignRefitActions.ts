@@ -27,6 +27,7 @@ import { refitDifficulty, refitTarget } from '@/lib/campaign/refit/refitCheck';
 import { refitCostsQuality } from '@/lib/campaign/refit/refitClass';
 import { refitDesignParts } from '@/lib/campaign/refit/refitDamagedParts';
 import {
+  barredParts,
   refitRequests,
   releaseRefitRequests,
   setAsideForRefit,
@@ -172,6 +173,8 @@ export function quoteRefit(
   readonly onTheWay: IRefitSupply['onTheWay'];
   /** What it orders; work waits until all of it has arrived. */
   readonly toBuy: IRefitSupply['toBuy'];
+  /** Those of them that are never found, by name. */
+  readonly barred: readonly string[];
   /** What it may not buy, one sentence a part; part of `refusal`. */
   readonly limits: readonly string[];
   readonly refusal?: string;
@@ -181,8 +184,10 @@ export function quoteRefit(
   const campaign = getCampaignStoreForRoster()?.getState().campaign;
   if (!campaign) return null;
   const difficulty = work.refitClass && refitDifficulty(work.refitClass);
+  const supply = supplyRefit(campaign, work);
   return {
-    ...supplyRefit(campaign, work),
+    ...supply,
+    barred: barredParts(campaign, supply.toBuy),
     ...(unitId !== undefined &&
       difficulty !== undefined && {
         target: refitTarget(

@@ -8,6 +8,8 @@ import type { NextApiRequest, NextApiResponse } from 'next';
 import { createMocks } from 'node-mocks-http';
 
 import type { IRefitWork } from '@/lib/campaign/refit/refitWork';
+import type { ICampaignOptions } from '@/types/campaign/CampaignOptions';
+import type { IPartsInventoryItem } from '@/types/campaign/PartsInventory';
 import type { IRefitOrder } from '@/types/campaign/Refit';
 import type { IRosterUnitProjection } from '@/types/campaign/RosterUnitProjection';
 import type { IAppliedCombatOutcome } from '@/types/combat/CombatOutcome';
@@ -520,6 +522,48 @@ describe('with a PPC in stores', () => {
     await cancelCampaignRefitOrder(live().id, placed!.id);
     expect(live().partsInventory).toEqual([ppcs(3)]);
   });
+});
+
+it('names the extinct parts a campaign that bars them would wait for', () => {
+  const need: IRefitWork = {
+    ...WORK,
+    parts: ['er-ppc', 'ppc'].map((partId) => ({
+      partId,
+      name: partId,
+      value: 1,
+      stock: { partId, name: partId, quantity: 1 },
+    })),
+  };
+  const barred = (
+    year: number,
+    options: Partial<ICampaignOptions>,
+    partsInventory: IPartsInventoryItem[] = [],
+  ) => {
+    campaignStore()
+      .getState()
+      .updateCampaign({
+        currentDate: new Date(`${year}-01-01T00:00:00.000Z`),
+        options: { ...live().options, ...options },
+        partsInventory,
+      });
+    return quoteRefit(need)?.barred;
+  };
+  const strict = { useAcquisitionSystem: true, noExtinctParts: true };
+  expect(barred(3000, strict)).toEqual(['er-ppc']);
+  expect(barred(3060, strict)).toEqual([]);
+  expect(barred(3000, { ...strict, noExtinctParts: false })).toEqual([]);
+  // Nothing is looked for then: every order ships.
+  expect(barred(3000, { ...strict, useAcquisitionSystem: false })).toEqual([]);
+  // One in stores need not be found.
+  const lot: IPartsInventoryItem = {
+    inventoryId: 'lot',
+    partId: 'er-ppc',
+    partName: 'ER PPC',
+    quantity: 1,
+    source: 'salvage',
+    acquiredAt: '3000-01-01T00:00:00.000Z',
+  };
+  expect(barred(3000, strict, [lot])).toEqual([]);
 });
 
 describe('with PPCs on their way to stores', () => {

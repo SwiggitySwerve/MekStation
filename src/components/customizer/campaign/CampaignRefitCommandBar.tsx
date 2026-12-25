@@ -299,6 +299,16 @@ export function CampaignRefitCommandBar({
                 : 'Work starts when these and the parts you buy have arrived.'}
           </p>
         ) : null}
+        {quote && !quote.refusal && quote.barred.length > 0 ? (
+          <p
+            className="mt-0.5 text-xs text-amber-200"
+            data-testid="campaign-refit-barred"
+          >
+            This campaign finds no extinct parts, and nobody makes{' '}
+            {quote.barred.join(', ')} now. Work would wait until you cancel the
+            refit.
+          </p>
+        ) : null}
         {quote?.target !== undefined ? (
           <p
             className="text-text-theme-primary mt-0.5 text-xs"
