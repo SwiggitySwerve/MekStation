@@ -43943,7 +43943,7 @@
     "file": "ammunition/machinegun.json",
     "index": 13,
     "id": "clan-light-machine-gun-ammo-full",
-    "sha256": "33c82824bb9c7eed9bbe43cd4643eabb21033842ef0e8c252d15b29687b198eb",
+    "sha256": "8265809a6478e0d0ebcdebf442360f1fb3a10cdfd2fb82ad7445315e61e8af5b",
     "item": {
       "id": "clan-light-machine-gun-ammo-full",
       "name": "Light Machine Gun Ammo (Clan) [Full]",
@@ -43986,7 +43986,7 @@
     "file": "ammunition/machinegun.json",
     "index": 14,
     "id": "clan-light-machine-gun-ammo-half",
-    "sha256": "8d47ca40dcce75d27eced2028dc8b63b17eb81d443befffd589a529ff5497019",
+    "sha256": "d60e1a8fd0d827853de7619f313ba7573f4398e7a9632778a0a6f753353f80ee",
     "item": {
       "id": "clan-light-machine-gun-ammo-half",
       "name": "Light Machine Gun Ammo (Clan) [Half]",
