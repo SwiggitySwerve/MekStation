@@ -14,9 +14,9 @@ import type {
 } from '@/types/unit/UnitIndex';
 
 import { getNodeCanonicalUnitService } from '@/services/units/NodeCanonicalUnitService';
-import { Era } from '@/types/enums/Era';
 import { TechBase } from '@/types/enums/TechBase';
 import { WeightClass } from '@/types/enums/WeightClass';
+import { Era } from '@/types/temporal/Era';
 import { UnitType } from '@/types/unit/BattleMechInterfaces';
 import { calculateUnitBV } from '@/utils/construction/bvAdapter';
 
@@ -115,7 +115,6 @@ describe('prewarmCatalogBV public report and cache boundaries', () => {
     await expect(
       prewarmCatalogBV([fixtureEntry('invalid-design')], service, 'test', {
         bvReportPath: 'does-not-exist.json',
-        skipCache: true,
       }),
     ).rejects.toThrow(/movement/);
   });

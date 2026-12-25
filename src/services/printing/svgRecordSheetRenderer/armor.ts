@@ -56,9 +56,9 @@ export async function fillArmorPips(
   });
 
   // Check if this mech type uses pre-made pip files
-  const usePremadePips = PREMADE_PIP_TYPES.includes(mechType || 'biped');
+  const pipType = mechType || 'biped';
 
-  if (usePremadePips) {
+  if (PREMADE_PIP_TYPES.includes(pipType)) {
     const superheavy = tonnage !== undefined && isSuperHeavy(tonnage);
     let armorPipsGroup = svgDoc.getElementById(ELEMENT_IDS.CANON_ARMOR_PIPS);
 
@@ -83,7 +83,7 @@ export async function fillArmorPips(
     await fillBipedArmor(svgDoc, armorPipsGroup, armor, superheavy, mode);
   } else {
     // Non-biped (quad, tripod, etc.): Generate pips dynamically using template rects
-    await generateDynamicArmorPips(svgDoc, armor, mechType || 'quad');
+    await generateDynamicArmorPips(svgDoc, armor, pipType);
   }
 }
 

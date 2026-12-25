@@ -20,7 +20,6 @@
 
 import type { ICampaign } from '@/types/campaign/Campaign';
 import type { IRepairTicket } from '@/types/campaign/RepairTicket';
-import type { IUnitMaxState } from '@/types/campaign/UnitCombatState';
 import type { ICombatOutcome } from '@/types/combat/CombatOutcome';
 
 import { plural } from '@/utils/formatting/plural';
@@ -42,37 +41,13 @@ import {
 } from '../repair/repairQueueBuilder.reconcile';
 
 // =============================================================================
-// Campaign Extension (Wave 2 / 3a / 3b shared)
-// =============================================================================
-
-/**
- * Campaign extension fields written by Wave 2 (post-battle processor),
- * Sub-Branch 3a (salvage), and Sub-Branch 3b (this branch).
- *
- * All fields are optional so existing ICampaign consumers are
- * unaffected. The processor narrows when it reads.
- *
- * Per canonicalize-unit-combat-state PR-A: `unitCombatStates` has been
- * promoted to ICampaign and is no longer declared on this extension.
- * Consumers read it via the canonical `campaign.unitCombatStates` slot.
- */
-export interface ICampaignWithBattleState extends ICampaign {
-  readonly pendingBattleOutcomes?: readonly ICombatOutcome[];
-  readonly processedBattleIds?: readonly string[];
-  readonly unitMaxStates?: Record<string, IUnitMaxState>;
-  readonly repairQueue?: readonly IRepairTicket[];
-}
-
-// =============================================================================
 // Processor Implementation
 // =============================================================================
 
 /**
  * Build a Set of existing ticket IDs for fast idempotency lookup.
  */
-function existingTicketIds(
-  campaign: ICampaignWithBattleState,
-): ReadonlySet<string> {
+function existingTicketIds(campaign: ICampaign): ReadonlySet<string> {
   const queue = campaign.repairQueue ?? [];
   return new Set(queue.map((t) => t.ticketId));
 }
@@ -84,7 +59,7 @@ function existingTicketIds(
  * share of the deficit, so only uncommitted work is built.
  */
 function processOutcomeUnit(
-  campaign: ICampaignWithBattleState,
+  campaign: ICampaign,
   outcome: ICombatOutcome,
   unitId: string,
   alreadyQueued: ReadonlySet<string>,
@@ -167,17 +142,13 @@ export function processSettlementRepairQueue(
   campaign: ICampaign,
   date: Date,
 ): IDayProcessorResult {
-  // Narrow to extended campaign (all extension fields are optional).
-  const extended = campaign as ICampaignWithBattleState & {
-    readonly recentlyAppliedOutcomes?: readonly ICombatOutcome[];
-  };
   // Per `wire-encounter-to-campaign-round-trip`: the canonical source
   // is `recentlyAppliedOutcomes` (postBattleProcessor stages outcomes
   // here as it drains the pending queue). Fall back to the raw queue
   // for defensive cases where postBattle didn't run first.
   const outcomes = [
-    ...(extended.recentlyAppliedOutcomes ?? []),
-    ...(extended.pendingBattleOutcomes ?? []),
+    ...(campaign.recentlyAppliedOutcomes ?? []),
+    ...(campaign.pendingBattleOutcomes ?? []),
   ];
 
   // Fast exit when there's nothing to do.
@@ -185,7 +156,7 @@ export function processSettlementRepairQueue(
     return { events: [], campaign };
   }
 
-  const alreadyQueued = existingTicketIds(extended);
+  const alreadyQueued = existingTicketIds(campaign);
   const createdAt = date.toISOString();
 
   const newTickets: IRepairTicket[] = [];
@@ -196,19 +167,19 @@ export function processSettlementRepairQueue(
     // Derive the ROSTER unit ids from the unit deltas through the launch
     // manifest (T1); opponent, not-on-roster and unmapped deltas have no
     // roster unit to repair.
-    const manifest = battleUnitManifestFor(extended, outcome)?.units;
+    const manifest = battleUnitManifestFor(campaign, outcome)?.units;
     const unitIds = outcome.unitDeltas.flatMap((delta) => {
       const resolution = resolveDeltaRosterUnit(delta, manifest);
       return resolution.kind === 'roster' ? [resolution.rosterUnitId] : [];
     });
     for (const unitId of unitIds) {
       const ticketsForUnit = processOutcomeUnit(
-        extended,
+        campaign,
         outcome,
         unitId,
         alreadyQueued,
         createdAt,
-        [...(extended.repairQueue ?? []), ...newTickets],
+        [...(campaign.repairQueue ?? []), ...newTickets],
       );
       perOutcomeCount += ticketsForUnit.length;
       for (const ticket of ticketsForUnit) {
@@ -235,9 +206,9 @@ export function processSettlementRepairQueue(
     return { events, campaign };
   }
 
-  const existingQueue = extended.repairQueue ?? [];
-  const updatedCampaign: ICampaignWithBattleState = {
-    ...extended,
+  const existingQueue = campaign.repairQueue ?? [];
+  const updatedCampaign: ICampaign = {
+    ...campaign,
     repairQueue: [...existingQueue, ...newTickets],
   };
 

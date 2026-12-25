@@ -1,3 +1,5 @@
+import type { IEncounterWithRawForceIds } from '@/services/encounter/EncounterRepository.types';
+
 import { recalculateEncounterLifecycleStatus } from '@/services/encounter/EncounterLifecycle';
 import {
   type IEncounter,
@@ -19,7 +21,7 @@ import { logger } from '@/utils/logger';
 
 import { getSQLiteService } from '../persistence/SQLiteService';
 
-interface EncounterRow {
+export interface EncounterRow {
   id: string;
   name: string;
   description: string | null;
@@ -89,28 +91,13 @@ export function rowToEncounter(row: EncounterRow): IEncounter {
 }
 
 /**
- * Encounter paired with raw stored force ids.
- *
- * Defined inline (rather than imported from EncounterRepository.ts) to avoid
- * a helpers→repository circular import while still keeping the row-shaped
- * extractor co-located with `rowToEncounter`.
- */
-export interface IEncounterWithRawForceIdsHelper {
-  readonly encounter: IEncounter;
-  readonly rawForceIds: {
-    readonly playerForceId: string | null;
-    readonly opponentForceId: string | null;
-  };
-}
-
-/**
  * Pull the raw `forceId` strings out of the JSON columns BEFORE hydration.
  * Returns null when the column is null OR the JSON does not contain a
  * `forceId` key (defensive — a malformed row should not crash the read).
  */
 export function extractRawForceIds(
   row: EncounterRow,
-): IEncounterWithRawForceIdsHelper {
+): IEncounterWithRawForceIds {
   const encounter = rowToEncounter(row);
   const playerForceId = readForceIdFromJson(row.player_force_json);
   const opponentForceId = readForceIdFromJson(row.opponent_force_json);
@@ -298,18 +285,4 @@ export function insertEncounterRow(
     now,
     now,
   );
-}
-
-export function recalculateEncounterStatus(
-  id: string,
-  getEncounterById: (id: string) => IEncounter | null,
-  updateStatus: (id: string, status: EncounterStatus) => void,
-): void {
-  const encounter = getEncounterById(id);
-  if (!encounter) return;
-  const newStatus = recalculateEncounterLifecycleStatus(encounter);
-
-  if (newStatus !== encounter.status) {
-    updateStatus(id, newStatus);
-  }
 }

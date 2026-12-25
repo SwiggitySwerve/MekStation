@@ -1,6 +1,7 @@
 import type { CriticalSlotManifest } from '@/utils/gameplay/criticalHitResolution';
 import type { D6Roller } from '@/utils/gameplay/hitLocation';
 
+import { BASE_HEAT_SINKS } from '@/constants/heat';
 import {
   GameEventType,
   GamePhase,
@@ -42,10 +43,7 @@ import { getHotDogHeatTargetNumberModifier } from '@/utils/gameplay/spaModifiers
 import type { IWeapon } from '../../ai/types';
 import type { SeededRandom } from '../../core/SeededRandom';
 
-import {
-  BASE_HEAT_SINKS,
-  DEFAULT_COMPONENT_DAMAGE,
-} from '../SimulationRunnerConstants';
+import { DEFAULT_COMPONENT_DAMAGE } from '../SimulationRunnerConstants';
 import {
   computeMovementHeat,
   computeWeaponHeat,

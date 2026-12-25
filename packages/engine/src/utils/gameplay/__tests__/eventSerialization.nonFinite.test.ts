@@ -48,17 +48,17 @@ describe('game event stored-image reader guard', () => {
   });
 
   it('accepts the PR-18 automatic shutdown image without a numeric exception list', () => {
-    const shutdown = createShutdownCheckEvent(
-      'game',
-      2,
-      1,
-      GamePhase.Heat,
-      'mek',
-      35,
-      Infinity,
-      0,
-      true,
-    );
+    const shutdown = createShutdownCheckEvent({
+      gameId: 'game',
+      sequence: 2,
+      turn: 1,
+      phase: GamePhase.Heat,
+      unitId: 'mek',
+      heatLevel: 35,
+      targetNumber: Infinity,
+      roll: 0,
+      shutdownOccurred: true,
+    });
     expect(() => serializeEvent(shutdown)).not.toThrow();
     const stored = JSON.parse(serializeEvent(shutdown)) as IGameEvent;
     expect(stored.payload).toMatchObject({

@@ -13,16 +13,14 @@ import {
 import { SavedDesignPicker } from '@/components/units/SavedDesignPicker';
 import { CREW_TRADES } from '@/lib/campaign/personnel/tradeTraining';
 import { WIZARD_REPRESENTATIVE_UNITS } from '@/lib/campaign/wizard/representativeUnits';
+import { getAssignedUnitIdForPilot } from '@/lib/campaign/wizard/wizardEnrollment';
 import { CANONICAL_LIBRARY_SOURCE_VERSION } from '@/lib/game-plugin/mekstationGamePlugin';
 import { listCampaignRosterDesigns } from '@/services/units/listCampaignRosterDesigns';
 import { CampaignPersonnelRole } from '@/types/campaign/enums/CampaignPersonnelRole';
 
 import type { RosterStepProps } from './CreateCampaignPage.types';
 
-import {
-  getAssignedUnitIdForPilot,
-  unitYearProblem,
-} from './CreateCampaignPage.utils';
+import { unitYearProblem } from './CreateCampaignPage.utils';
 
 /** Apart from the page: its pictures need the list of every miniature. */
 const CatalogSection = dynamic(

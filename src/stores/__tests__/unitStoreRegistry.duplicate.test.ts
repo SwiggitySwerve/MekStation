@@ -37,6 +37,7 @@ import {
   unregisterStore,
 } from '@/stores/unitStoreRegistry';
 import { useTabManagerStore } from '@/stores/useTabManagerStore';
+import { getTotalAllocatedArmor } from '@/types/construction/ArmorAllocation';
 import { MechLocation } from '@/types/construction/CriticalSlotAllocation';
 import { EngineType } from '@/types/construction/EngineType';
 import {
@@ -58,10 +59,7 @@ import {
   recordUnitLibrarySave,
 } from '@/unit-editor/unitEditSnapshot';
 import { getUnitSaveState } from '@/unit-editor/unitSaveState';
-import {
-  getTotalAllocatedArmor,
-  type UnitState,
-} from '@/unit-editor/unitState';
+import { type UnitState } from '@/unit-editor/unitState';
 import { getEditorMechWeight } from '@/utils/construction/editorMechWeight';
 import { calculateWalkMP } from '@/utils/construction/engineCalculations';
 import { JumpJetType } from '@/utils/construction/movementCalculations';

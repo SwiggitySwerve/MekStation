@@ -91,9 +91,6 @@ export type { GameplayLayoutProps } from './GameplayLayout.types';
 
 /** Shared lists: a new one on every render rebuilds the tokens and ranges. */
 const NO_TARGETS: readonly string[] = [];
-const NO_RANGE: NonNullable<GameplayLayoutProps['movementRange']> = [];
-/** What the map draws of a move under the game master's tools on a phone. */
-const NOTHING_PLOTTED: readonly never[] = [];
 
 /**
  * Main gameplay layout with split view.
@@ -106,8 +103,6 @@ export function GameplayLayout({
   onUnitSelect,
   onAction,
   onHexClick,
-  onHexHover: onHexHoverProp,
-  canUndo = false,
   isPlayerTurn = true,
   unitWeapons = {},
   unitTonnageFallback,
@@ -119,12 +114,6 @@ export function GameplayLayout({
   interactivePhase,
   hitChance,
   validTargetIds = NO_TARGETS,
-  movementRange: movementRangeProp = NO_RANGE,
-  hoveredHex: hoveredHexProp,
-  hoverMovementInfo: hoverMovementInfoProp,
-  highlightPath: highlightPathProp = [],
-  hoverMpCost: hoverMpCostProp,
-  hoverUnreachable: hoverUnreachableProp = false,
   resolveMovementHover,
   mpLegend,
   onMovementModeSelect,
@@ -165,16 +154,7 @@ export function GameplayLayout({
     highlightPath,
     hoverMpCost,
     hoverUnreachable,
-  } = useGameplayLayoutHover({
-    resolveMovementHover: gmTools ? undefined : resolveMovementHover,
-    hoveredHex: hoveredHexProp,
-    onHexHover: onHexHoverProp,
-    movementRange: gmTools ? NOTHING_PLOTTED : movementRangeProp,
-    hoverMovementInfo: hoverMovementInfoProp,
-    highlightPath: gmTools ? NOTHING_PLOTTED : highlightPathProp,
-    hoverMpCost: hoverMpCostProp,
-    hoverUnreachable: hoverUnreachableProp,
-  });
+  } = useGameplayLayoutHover(gmTools ? undefined : resolveMovementHover);
   const activeAnimations = useAnimationQueue((state) => state.active);
   const queuedAnimations = useAnimationQueue((state) => state.queue);
   const activeTargetId = useGameplaySelector(
@@ -456,22 +436,14 @@ export function GameplayLayout({
     () =>
       buildCommandPreviewInputs({
         currentState,
-        events: session.events,
         physicalAttackOptionsByTargetId,
         selectedUnitId: actingUnitId,
         activeTargetId,
         tokens,
-        unitBindings: units,
-        mapRadius: config.mapRadius,
-        grid: combatGrid,
-        unitWeapons: firingWeapons,
-        selectedWeaponIds,
         hitChance,
         physicalAttackTargetId: physicalTargetId,
         physicalAttackType: physicalAttackPlan.attackType,
         physicalAttackLimb: physicalAttackPlan.limb,
-        optionalRules: config.optionalRules,
-        environmentalConditions: config.environmentalConditions,
         hoveredHex,
         movementInfo: hoverMovementInfo,
         highlightPath,
@@ -482,10 +454,6 @@ export function GameplayLayout({
     [
       actingUnitId,
       activeTargetId,
-      combatGrid,
-      config.environmentalConditions,
-      config.mapRadius,
-      config.optionalRules,
       currentState,
       highlightPath,
       hitChance,
@@ -494,15 +462,11 @@ export function GameplayLayout({
       hoverMpCost,
       hoverUnreachable,
       physicalAttackOptionsByTargetId,
-      session.events,
       physicalAttackPlan.attackType,
       physicalAttackPlan.limb,
       physicalTargetId,
-      selectedWeaponIds,
       tacticalProjectionFrame,
       tokens,
-      firingWeapons,
-      units,
     ],
   );
   const fogContactFor = useCallback(
@@ -865,7 +829,6 @@ export function GameplayLayout({
       heatSinks={heatSinks}
       unitSpas={unitSpas}
       actionContext={actionContext}
-      canUndo={canUndo}
       isPlayerTurn={isPlayerTurn}
       onAction={onAction}
       commandPreviewInputs={commandPreviewInputs}

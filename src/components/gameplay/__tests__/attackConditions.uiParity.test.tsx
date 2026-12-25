@@ -43,7 +43,6 @@ import type {
   IWeaponStatus,
 } from '@/types/gameplay';
 
-import { hexTerrainFromGrid } from '@/engine/GameEngine.helpers';
 import { declareInteractiveSessionAttackGroup } from '@/engine/InteractiveSession.actions.attack';
 import { projectComposerAssignments } from '@/lib/battle-session/planning/attackForecast';
 import { unitStateToToken } from '@/lib/battle-session/unitStateToToken';
@@ -69,18 +68,19 @@ import {
   startGame,
 } from '@/utils/gameplay/gameSession';
 import { appendEvent } from '@/utils/gameplay/gameSessionEvents';
-import { buildUnitInfoLookup } from '@/utils/gameplay/viewerVisibility';
+import { hexTerrainFromGrid } from '@/utils/gameplay/sessionTerrain';
+import {
+  buildUnitInfoLookup,
+  buildGameplayVisibilityState,
+} from '@/utils/gameplay/viewerVisibility';
 import { inferWeaponCategory } from '@/utils/gameplay/weaponAttackBuilder';
 
 import { buildWeaponPaletteRows } from '../AttackIntentComposer/AttackIntentComposer.model';
 import { GameplayLayout } from '../GameplayLayout';
 import { buildCommandPreviewInputs } from '../GameplayLayout.commandPreview';
 import { buildGameplayTacticalProjectionFrame } from '../GameplayLayout.tacticalProjection';
-import {
-  buildGameplayTokenProjection,
-  buildGameplayVisibilityState,
-} from '../GameplayLayout.tokens';
-import { HexMapDisplay } from '../HexMapDisplay';
+import { buildGameplayTokenProjection } from '../GameplayLayout.tokens';
+import { HexMapDisplay } from '../HexMapDisplay/HexMapDisplay';
 import {
   areLineOfSightOverlayPropsEqual,
   LineOfSightOverlay,
@@ -718,19 +718,15 @@ describe('Phase 2 UI consumer wiring: optionalRules & environmentalConditions pa
           expectC3,
         );
 
-        // 2. GameplayLayout.commandPreview (fallback without frame)
+        // 2. GameplayLayout.commandPreview (reads the frame)
         const preview = buildCommandPreviewInputs({
+          tacticalProjectionFrame: frame,
+          physicalAttackOptionsByTargetId: {},
           currentState: session.currentState,
           selectedUnitId: 'a1',
           activeTargetId: 't1',
           tokens,
-          unitBindings: session.units,
-          mapRadius: session.config.mapRadius,
-          grid: c3Grid,
-          unitWeapons,
           hitChance: null,
-          optionalRules: session.config.optionalRules,
-          environmentalConditions: session.config.environmentalConditions,
         });
         expect(preview.combatInfo?.toHitNumber).toBe(committed.toHitNumber);
 
@@ -827,19 +823,15 @@ describe('Phase 2 UI consumer wiring: optionalRules & environmentalConditions pa
       expect(envFrameByWeapon.get(AC_5.id)).toBe(6);
       expect(envFrameByWeapon.get(LRM_10.id)).toBe(7);
 
-      // 2. GameplayLayout.commandPreview (fallback without frame)
+      // 2. GameplayLayout.commandPreview (reads the frame)
       const preview = buildCommandPreviewInputs({
+        tacticalProjectionFrame: envFrame,
+        physicalAttackOptionsByTargetId: {},
         currentState: session.currentState,
         selectedUnitId: 'a1',
         activeTargetId: 't1',
         tokens,
-        unitBindings: session.units,
-        mapRadius: session.config.mapRadius,
-        grid,
-        unitWeapons,
         hitChance: null,
-        optionalRules: [],
-        environmentalConditions: MIXED_ENV,
       });
       const previewByWeapon = new Map(
         (preview.combatInfo?.weaponRangeOptions ?? []).map((o) => [

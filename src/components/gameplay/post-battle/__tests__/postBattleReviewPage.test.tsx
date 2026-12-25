@@ -19,7 +19,7 @@ import {
   useCampaignStore,
 } from '@/stores/campaign/useCampaignStore';
 import { usePilotStore } from '@/stores/usePilotStore';
-import { CampaignPilotStatus } from '@/types/campaign/CampaignInterfaces.types';
+import { CampaignPilotStatus } from '@/types/campaign/CampaignPilotStatus';
 import { createGuestCoopSession } from '@/types/campaign/CoopSession';
 import { CampaignPersonnelRole } from '@/types/campaign/enums/CampaignPersonnelRole';
 import { MissionStatus } from '@/types/campaign/enums/MissionStatus';
@@ -250,6 +250,43 @@ describe('PostBattleReviewPage — Apply before the pilot vault loaded (review F
     );
   });
 
+  it('previews kill XP from the kills on the campaign roster', () => {
+    const store = seedUnloadedVault(200);
+    const { campaign } = store.getState();
+    store.getState().updateCampaign({
+      options: {
+        ...campaign!.options,
+        scenarioXP: 0,
+        killsForXP: 4,
+        killXPAward: 7,
+      },
+    });
+    const outcome = makeOutcome();
+    const unit = {
+      unitId: 'unit-1',
+      side: GameSide.Player,
+      designation: 'Unit 1',
+      damageDealt: 0,
+      damageReceived: 0,
+      kills: 1,
+      heatProblems: 0,
+      physicalAttacks: 0,
+      xpPending: true as const,
+    };
+    store.setState({
+      pendingBattleOutcomes: [
+        { ...outcome, report: { ...outcome.report, units: [unit] } },
+      ],
+    });
+    useCampaignRosterStore
+      .getState()
+      .applyPilotPatches(new Map([[PILOT, { campaignKills: 3 }]]));
+    render(<PostBattleReviewPage />);
+    expect(screen.getByTestId('pilot-row-unit-1')).toHaveTextContent(
+      'XP Gain: +7',
+    );
+  });
+
   it('loads the vault, then applies: the roster and the record each move by one, and the record is saved', async () => {
     seedUnloadedVault(200);
     render(<PostBattleReviewPage />);
@@ -376,6 +413,37 @@ describe('PostBattleReviewPage — salvage and repairs before the day advances',
     );
     expect(store.getState().campaign).toBe(before);
     expect(store.getState().reviewReady('match-001')).toBe(true);
+  });
+
+  // The badge shows what applying leaves the contract at.
+  it.each([
+    ['a turn-limit end', 1, CombatEndReason.TurnLimit, 'Partial Success'],
+    ['a staged contract', 2, CombatEndReason.Destruction, 'In Progress'],
+  ])('shows the contract status after %s', (_, rules, endReason, label) => {
+    const store = seedBattle();
+    const contract = store.getState().campaign!.missions.get('contract-1')!;
+    store.getState().updateCampaign({
+      missions: new Map([
+        [
+          contract.id,
+          {
+            ...contract,
+            lifecycleRulesVersion: rules,
+            lifecycle: {
+              termDays: 90,
+              results: [],
+              installments: { paidThrough: 0, creditedCents: 0 },
+            },
+          },
+        ],
+      ]),
+    });
+    const queued = store.getState().pendingBattleOutcomes[0];
+    store.setState({ pendingBattleOutcomes: [{ ...queued, endReason }] });
+
+    render(<PostBattleReviewPage />);
+
+    expect(screen.getByTestId('contract-status')).toHaveTextContent(label);
   });
 
   it('shows the recorded report instead of a preview', () => {

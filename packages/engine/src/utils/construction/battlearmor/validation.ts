@@ -6,6 +6,8 @@
  * Requirement: Construction Validation Rule Set
  */
 
+import { c3NetworkErrors } from '@/utils/equipment/c3Equipment';
+
 import { validateBattleArmorUnitCriticals } from './sourceCritical';
 import {
   battleArmorIntroductionErrors,
@@ -34,5 +36,8 @@ export function validateBattleArmorSource(
     );
   errors.push(...battleArmorIntroductionErrors(unit, validationYear));
   errors.push(...validateBattleArmorUnitCriticals(unit).errors);
+  errors.push(
+    ...c3NetworkErrors(unit.equipment.map((mount) => mount.equipmentId)),
+  );
   return errors;
 }

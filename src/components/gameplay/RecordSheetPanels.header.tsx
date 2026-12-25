@@ -1,6 +1,6 @@
 /**
  * Identity header of the friendly gameplay record sheet: unit name, side
- * badge, destroyed state and the designation · chassis · tonnage line.
+ * badge, destroyed state and the designation line.
  */
 import React from 'react';
 
@@ -14,7 +14,7 @@ import {
 } from './RecordSheetPanels.styles';
 import { EXTRA_SIDE_LOOKS, isExtraSide, sideName } from './sideLook';
 
-// Kebab-slug form used to detect when a designation/chassis field is just
+// Kebab-slug form used to detect when the designation is just
 // the unit name again in slug or verbatim form (re-audit VD-08: the rail
 // header printed the unit's identity three times, once as a raw catalog
 // slug). Real designations ('AS7-D' next to 'Atlas AS7-D') still render.
@@ -30,51 +30,14 @@ export function RecordSheetHeader({
   designation,
   destroyed,
   side,
-  tonnage,
-  chassis,
 }: {
   readonly unitName: string;
   readonly designation: string;
   readonly destroyed: boolean;
   readonly side: GameSide | undefined;
-  readonly tonnage: number | undefined;
-  readonly chassis: string | undefined;
 }): React.ReactElement {
   const designationDuplicatesName =
     toIdentitySlug(designation) === toIdentitySlug(unitName);
-  const chassisDuplicatesName =
-    chassis !== undefined &&
-    toIdentitySlug(chassis) === toIdentitySlug(unitName);
-  const metaItems: React.ReactElement[] = [];
-  if (!designationDuplicatesName) {
-    metaItems.push(
-      <span
-        key="designation"
-        className={SHEET_NUMBER}
-        data-testid="record-sheet-designation"
-      >
-        {designation}
-      </span>,
-    );
-  }
-  if (chassis && !chassisDuplicatesName) {
-    metaItems.push(
-      <span key="chassis" data-testid="record-sheet-chassis">
-        {chassis}
-      </span>,
-    );
-  }
-  if (tonnage !== undefined) {
-    metaItems.push(
-      <span
-        key="tonnage"
-        className={SHEET_NUMBER}
-        data-testid="record-sheet-tonnage"
-      >
-        {tonnage} tons
-      </span>,
-    );
-  }
   return (
     <header className={`border-b pb-2.5 ${SHEET_TONE.border}`}>
       <div className="flex items-start gap-2">
@@ -98,20 +61,13 @@ export function RecordSheetHeader({
           </div>
         )}
       </div>
-      {metaItems.length > 0 && (
+      {!designationDuplicatesName && (
         <div
           className={`mt-1 flex flex-wrap items-center gap-x-1.5 gap-y-0.5 text-xs ${SHEET_TONE.muted}`}
         >
-          {metaItems.map((item, index) => (
-            <React.Fragment key={item.key}>
-              {index > 0 && (
-                <span aria-hidden="true" className="opacity-50">
-                  ·
-                </span>
-              )}
-              {item}
-            </React.Fragment>
-          ))}
+          <span className={SHEET_NUMBER} data-testid="record-sheet-designation">
+            {designation}
+          </span>
         </div>
       )}
     </header>

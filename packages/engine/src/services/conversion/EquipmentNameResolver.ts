@@ -92,7 +92,7 @@ export class EquipmentNameResolver {
 
     if (directId) {
       const equipment = this.equipmentById.get(directId);
-      if (equipment && isLegacyEquipmentId(equipment.id)) {
+      if (equipment) {
         return {
           found: true,
           equipmentId: directId,

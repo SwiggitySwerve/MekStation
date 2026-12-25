@@ -1,6 +1,7 @@
 import {
   MovementType,
   PSRTrigger,
+  type IGameEvent,
   type IHexCoordinate,
   type IHexGrid,
   type IPendingPSR,
@@ -28,6 +29,7 @@ import {
 } from '@/utils/unit/mekUnitTypeTokens';
 
 import { levelsBetween } from './backwardMove';
+import { wallOf, type IWallMover } from './buildingWalls';
 import { fallDropBetween } from './fallDrop';
 import {
   isQuadVeeVehicleFallBlocked,
@@ -57,9 +59,7 @@ export type TerrainBearingMovementStep = {
 };
 
 /** The unit facts the terrain triggers read, captured before the move. */
-export interface ITerrainPsrMover {
-  readonly unitType?: string;
-  readonly tonnage?: number;
+export interface ITerrainPsrMover extends IWallMover {
   readonly isStuck?: boolean;
   readonly prone?: boolean;
   readonly conversionMode?: MovementConversionMode | number;
@@ -67,8 +67,6 @@ export interface ITerrainPsrMover {
   readonly pendingConversionMpCost?: number;
   /** How the unit moved this turn; a forced move into water reads it. */
   readonly movementThisTurn?: MovementType;
-  /** Tells a vehicle, which rolls to drive backwards over a level. */
-  readonly combatState?: IUnitGameState['combatState'];
 }
 
 type ICanFallOptions = IQuadVeeFallBlockOptions;
@@ -76,10 +74,12 @@ type ICanFallOptions = IQuadVeeFallBlockOptions;
 /**
  * One effect of moving through terrain, in step order. A `psr` is queued for
  * later resolution; `stuck` marks a BattleMech that jumped into bog-down
- * terrain, which sticks without a roll.
+ * terrain, which sticks without a roll; `wall` a building's wall that a
+ * ProtoMech breaks through without a roll.
  */
 export type MovementTerrainEffect =
   | { readonly kind: 'psr'; readonly psr: IPendingPSR }
+  | { readonly kind: 'wall' }
   | {
       readonly kind: 'stuck';
       readonly reason: string;
@@ -114,6 +114,9 @@ export interface IMovementTerrainPlanOptions {
   readonly startsAfterStanding?: boolean;
   readonly steps: readonly TerrainBearingMovementStep[];
   readonly optionalRules?: readonly string[];
+  /** The battle's log and the hexes of earlier orders, for building walls. */
+  readonly events?: readonly IGameEvent[];
+  readonly hexesBefore?: number;
 }
 
 type TerrainPsrContext = {
@@ -212,6 +215,12 @@ export function planMovementTerrainEffectSteps(
       freeWaterEntry: isFreeWaterEntry(options.optionalRules, movementType),
     })) {
       effects.push({ effect: { kind: 'psr', psr }, step });
+    }
+    const wall = wallOf({ ...options, step });
+    if (wall) {
+      const effect: MovementTerrainEffect =
+        wall === 'brush' ? { kind: 'wall' } : { kind: 'psr', psr: wall };
+      effects.push({ effect, step });
     }
   }
 
@@ -509,5 +518,3 @@ function isLamFighterFallBlocked(
       : undefined);
   return normalizedConversionMode(unit.conversionMode, profile) === 'fighter';
 }
-
-export { isBattleMechLikeUnitType };

@@ -19,9 +19,7 @@ import { create } from 'zustand';
  * Decomposition note: the type surface lives in
  * `campaignRosterStore.types.ts` and the pure helper functions in
  * `campaignRosterStore.helpers.ts` — this module keeps only the Zustand
- * store definition. Public names (`useCampaignRosterStore`,
- * `UnitReadiness`, `ICampaignMissionRecord`, `CampaignRosterStore`)
- * are re-exported here so importers are unaffected.
+ * store definition.
  *
  * @see packages/engine/src/types/campaign/RosterUnitProjection.ts
  * @see ./campaignRosterStore.types.ts
@@ -61,12 +59,6 @@ import { forgetLapsedCommanders } from './campaignLapsedCommanders';
 import { generateId } from './campaignRosterStore.helpers';
 import { getCampaignStoreForRoster } from './campaignStoreAccessor';
 import { rosterWindowStorage } from './campaignWindowCopies';
-
-// Re-export the public type surface so existing importers
-// (`GameSessionPage.states.tsx`, `CampaignDashboardPage.utils.ts`, etc.)
-// keep resolving `UnitReadiness` / `ICampaignMissionRecord` /
-// `CampaignRosterStore` from this module.
-export type { UnitReadiness } from './campaignRosterStore.types';
 
 // =============================================================================
 // Store

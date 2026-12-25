@@ -14,18 +14,23 @@ import {
 } from '@/__fixtures__/gameplay';
 import { MAX_HEAT } from '@/constants/heat';
 import { GameEventType, GameSide, type IGameEvent } from '@/types/gameplay';
+import { DEFAULT_COMPONENT_DAMAGE } from '@/utils/gameplay/componentDamage';
 
 import { RecordSheetBody } from '../GameplayLayout.sections';
 import { RecordSheetDisplay } from '../RecordSheetDisplay';
 
 const OWN = 'unit-player-1';
 
-function renderSheet() {
+function renderSheet(overrides: { heat?: number; lifeSupport?: number } = {}) {
   const session = createDemoSession();
   const base = session.currentState.units[OWN];
   const state = {
     ...base,
-    heat: 9,
+    heat: overrides.heat ?? 9,
+    componentDamage: {
+      ...DEFAULT_COMPONENT_DAMAGE,
+      lifeSupport: overrides.lifeSupport ?? 0,
+    },
     pilotWounds: 2,
     armor: { ...base.armor, center_torso: 11, center_torso_rear: 4 },
     structure: { ...base.structure, center_torso: 7 },
@@ -45,7 +50,6 @@ function renderSheet() {
       piloting={5}
       heatSinks={20}
       side={GameSide.Player}
-      tonnage={100}
     />,
   );
   return { maxArmor, maxStructure };
@@ -105,6 +109,13 @@ describe('friendly record sheet instrument', () => {
     const wounds = screen.getByRole('group', { name: 'Wounds: 2 of 6' });
     expect(wounds).toHaveAttribute('data-testid', 'pilot-wounds');
     expect(wounds).toHaveTextContent('2/6');
+  });
+
+  it('warns of pilot heat damage only with damaged life support', () => {
+    renderSheet({ heat: 16, lifeSupport: 1 });
+    expect(screen.getByTestId('heat-effects')).toHaveTextContent(
+      'Pilot heat damage (1 pt)',
+    );
   });
 });
 

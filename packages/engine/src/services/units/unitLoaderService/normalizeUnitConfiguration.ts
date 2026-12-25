@@ -54,7 +54,7 @@ import {
   mapArmorAllocation,
   resolveMechEngineTechBase,
 } from './componentMappers';
-import { getCriticalSlotsForLocation } from './criticalSlotEquipment';
+import { getCriticalSlotsForLocation } from './criticalSlotGrid';
 import { isOmniDefinition } from './criticalSlotToken';
 import { parseCriticalSlotToken } from './equipmentResolution';
 import { mapMovementConfiguration } from './movementConfiguration';

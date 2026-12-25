@@ -248,18 +248,18 @@ describe('BattleMech to-hit support matrix modifiers', () => {
       RangeBracket.Long,
       8,
     );
-    const result = calculateToHitWithC3(
-      makeAttacker(),
-      makeTarget(),
-      RangeBracket.Long,
-      8,
-      {
+    const result = calculateToHitWithC3({
+      attacker: makeAttacker(),
+      target: makeTarget(),
+      rangeBracket: RangeBracket.Long,
+      range: 8,
+      c3Input: {
         attackerEntityId: 'attacker',
         targetPosition: { q: 0, r: 0 },
         weaponRangeProfile: mediumLaser,
         c3State,
       },
-    );
+    });
 
     expect(result.c3Result.benefitApplied).toBe(true);
     expect(result.c3Result.bestBracket).toBe(RangeBracket.Short);

@@ -5,7 +5,7 @@
  * 28 x weapon BV x 2 (the anti-Mek repeat) x 0.54 (speed factor for 1 MP).
  */
 import { UnitContract } from '@/types/contracts';
-import { Era } from '@/types/enums/Era';
+import { Era } from '@/types/temporal/Era';
 import { InfantryMotive } from '@/types/unit/InfantryInterfaces';
 import {
   computeInfantryStateBV,

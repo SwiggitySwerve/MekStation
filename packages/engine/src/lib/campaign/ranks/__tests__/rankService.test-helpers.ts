@@ -2,7 +2,7 @@ import { describe, it, expect } from '@jest/globals';
 
 import type { ICampaignRosterEntry } from '@/types/campaign/CampaignRosterEntry';
 
-import { CampaignPilotStatus } from '@/types/campaign/CampaignInterfaces.types';
+import { CampaignPilotStatus } from '@/types/campaign/CampaignPilotStatus';
 import { CampaignPersonnelRole } from '@/types/campaign/enums/CampaignPersonnelRole';
 import {
   Profession,
@@ -544,5 +544,20 @@ describe('getTimeInRank', () => {
     const result = getTimeInRank(entry, '3025-01-11');
 
     expect(result.days).toBe(10);
+  });
+});
+
+// A month shorter than the start day is counted from its last day.
+describe('getTimeInRank across month ends', () => {
+  it.each([
+    ['3025-01-31', '3025-03-01', '1 month, 1 day'],
+    ['3025-01-29', '3025-03-01', '1 month, 1 day'],
+    ['3025-01-31', '3025-03-30', '1 month, 30 days'],
+    // 3024 is a leap year, so its February has a 29th.
+    ['3024-01-31', '3024-03-01', '1 month, 1 day'],
+    ['3024-01-30', '3024-03-30', '2 months, 0 days'],
+  ])('%s to %s is %s', (from, to, display) => {
+    const entry = makeEntry({ lastPromotionDate: new Date(from) });
+    expect(getTimeInRank(entry, to).display).toBe(display);
   });
 });

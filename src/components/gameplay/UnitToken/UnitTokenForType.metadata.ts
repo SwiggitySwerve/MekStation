@@ -37,13 +37,6 @@ export function createAnimationDoneHandler(
   return () => completeAnimation(movementAnimationId);
 }
 
-export function createAnimationCleanup(
-  movementAnimationId: string | undefined,
-): (() => void) | undefined {
-  if (!movementAnimationId) return undefined;
-  return () => completeAnimation(movementAnimationId);
-}
-
 export function createTokenClickHandler(
   onClick: (unitId: string) => void,
   unitId: string,

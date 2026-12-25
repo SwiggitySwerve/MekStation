@@ -7,12 +7,17 @@
 
 const SERVER_RUNTIME_BUNDLE_DIR = 'server-runtime';
 
-// Two bundles, not one: the same-host guard must load even when the
-// multiplayer runtime cannot (server.js treats only the guard as fatal).
+// The same-host guard must load even when the multiplayer runtime cannot
+// (server.js treats only the guard as fatal). The solo start is apart so that
+// the server can start without the multiplayer runtime, about 11 MB of code.
 const SERVER_RUNTIME_BUNDLES = Object.freeze({
   sameHostGuard: Object.freeze({
     entry: 'packages/server/src/lib/api/sameHostGuard.ts',
     output: 'same-host-guard.cjs',
+  }),
+  soloStart: Object.freeze({
+    entry: 'packages/server/src/lib/server/soloStart.ts',
+    output: 'solo-start.cjs',
   }),
   multiplayerRuntime: Object.freeze({
     entry: 'packages/server/src/lib/server/customServerRuntime.ts',

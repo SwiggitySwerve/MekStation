@@ -1,16 +1,10 @@
-import type { ICampaign, IMission } from '@/types/campaign/Campaign';
+import type { ICampaign } from '@/types/campaign/Campaign';
 import type { ICampaignRosterEntry } from '@/types/campaign/CampaignRosterEntry';
-import type { IForce } from '@/types/campaign/Force';
 import type { IDailyBattleAuditEntry } from '@/types/campaign/IDailyBattleAuditEntry';
 import type { SerializedCampaignBody } from '@/types/campaign/SerializedCampaign';
 import type { ICombatOutcome } from '@/types/combat/CombatOutcome';
 
 import { emitPendingOutcomeAdded } from '@/lib/campaign/campaignOutcomeEvents';
-import { reconcileMissionCopy } from '@/lib/campaign/missionStatusMachine';
-import {
-  rehydrateCampaignMission,
-  rehydrateMissionMap,
-} from '@/lib/campaign/persistence/missionSerialization';
 import {
   deserializeCampaignBody,
   serializeCampaign as serializeCampaignBody,
@@ -52,31 +46,6 @@ export function withBattleQueueAttached(
     readonly processedBattleIds: readonly string[];
   };
 }
-function mergeSerializedMap<K, V>(
-  serializedEntries: ReadonlyArray<readonly [K, V]> | undefined,
-  liveEntries: Map<K, V>,
-): Map<K, V> {
-  const merged = new Map<K, V>(serializedEntries ?? []);
-  liveEntries.forEach((value, key) => {
-    merged.set(key, value);
-  });
-  return merged;
-}
-function mergeSerializedMissionMap(
-  serializedEntries: ReadonlyArray<readonly [string, IMission]> | undefined,
-  liveEntries: Map<string, IMission>,
-): Map<string, IMission> {
-  const merged = rehydrateMissionMap(serializedEntries);
-  liveEntries.forEach((value, key) => {
-    // The live (missions-store) copy wins unless the saved campaign has the
-    // mission further along; it must never reopen a settled contract.
-    merged.set(
-      key,
-      reconcileMissionCopy(rehydrateCampaignMission(value), merged.get(key)),
-    );
-  });
-  return merged;
-}
 export function snapshotRosterPilots(): readonly ICampaignRosterEntry[] {
   return [...useCampaignRosterStore.getState().pilots];
 }
@@ -101,19 +70,13 @@ export function serializeCampaign(
 }
 export function deserializeCampaign(
   serialized: SerializedCampaignState,
-  forces: Map<string, IForce>,
-  missions: Map<string, IMission>,
 ): ICampaign {
   const { reviewedBattleIds, ...battleState } = mergeBattleOutcomeState(
     null,
     serialized,
   );
-  // The live maps go in first: which market offers stay depends on the
-  // missions the campaign really has.
   const campaign = deserializeCampaignBody({
     ...serialized,
-    forces: [...mergeSerializedMap(serialized.forces, forces)],
-    missions: [...mergeSerializedMissionMap(serialized.missions, missions)],
     ...battleState,
     unitCombatStates: serialized.unitCombatStates ?? {},
   });

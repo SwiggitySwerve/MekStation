@@ -146,7 +146,8 @@ function normalizeEquipmentMountLine(raw: string): string {
   return `${head.trim()}${raw.slice(colonIdx)}`;
 }
 
-function collectSourceEquipmentLines(source: Source): string[] {
+/** Every equipment line of a source file, without gun facings. */
+export function collectSourceEquipmentLines(source: Source): string[] {
   const fromTags = Object.entries(source.rawTags)
     .filter(([key]) => /equipment$/i.test(key))
     .flatMap(([, value]) =>

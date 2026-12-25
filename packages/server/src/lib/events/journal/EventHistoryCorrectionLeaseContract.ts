@@ -76,13 +76,6 @@ export interface ICorrectionLeaseRequest extends IExpectedHeadBinding {
   readonly ttlMs: number;
 }
 
-/** A renewal names the lease it holds and how much longer it wants. */
-export interface ICorrectionLeaseRenewal {
-  readonly leaseId: string;
-  readonly owner: string;
-  readonly ttlMs: number;
-}
-
 /** A release names the lease it holds. */
 export interface ICorrectionLeaseHandle {
   readonly leaseId: string;
@@ -213,7 +206,7 @@ export function assertValidCorrectionLeaseRequest(
  * A zero or negative TTL would mint a lease that was never live, which the
  * `expires_at_ms > acquired_at_ms` CHECK also refuses.
  */
-export function assertPositiveTtl(ttlMs: number): void {
+function assertPositiveTtl(ttlMs: number): void {
   if (Number.isSafeInteger(ttlMs) && ttlMs > 0) return;
   throw new EventHistoryCorrectionLeaseError(
     'invalid-correction-lease-request',

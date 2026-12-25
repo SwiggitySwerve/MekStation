@@ -35,12 +35,10 @@ import { gridWithUnitOccupants } from '@/utils/gameplay/movement/occupancy';
 import { deriveReachableHexes } from '@/utils/gameplay/movement/reachableEnvelope';
 import { resolveRuntimeMovementCapability } from '@/utils/gameplay/movement/runtimeCapability';
 import { hasPendingStandaloneStandUp } from '@/utils/gameplay/movement/standaloneStandUp';
-import { createRecoveredGridFromSession } from '@/utils/gameplay/sessionTerrain';
 import { getUnitOperability } from '@/utils/gameplay/unitOperability';
 
 import { MOVEMENT_TYPE_LABEL } from '../movementTypeLabels';
 import { soloUnitPresentation, unitNames } from '../soloUnitDisplay';
-export { unitNames } from '../soloUnitDisplay';
 
 export type SoloActivationOwner = 'player' | 'opponent' | 'none';
 
@@ -58,11 +56,6 @@ export function activationOwner(
 ): SoloActivationOwner {
   if (!activeUnitId || !session.currentState.units[activeUnitId]) return 'none';
   return playerIds.has(activeUnitId) ? 'player' : 'opponent';
-}
-
-/** The board the server recorded, including terrain changes so far. */
-export function soloBattleGrid(session: IGameSession): IHexGrid {
-  return createRecoveredGridFromSession(session);
 }
 
 export interface ITokenFlagsInput {
@@ -282,13 +275,6 @@ export function enemyTargets(
         order(a.unitId).localeCompare(order(b.unitId)),
     );
 }
-
-export {
-  legalPhysicalOptions,
-  physicalOptionsByTarget,
-} from '@/lib/battle-session/planning/physicalAttackOptions';
-
-export { filterSealedChoices as publicEvents } from '@/lib/battle-session/sealedChoices';
 
 // Action proposals. The parent sends these; nothing here resolves them.
 

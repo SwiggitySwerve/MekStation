@@ -1,9 +1,9 @@
+import type { IDayEvent } from '@/lib/campaign/dayPipeline';
 /**
  * Which activity entries name the entry that brought them: a battle's lines,
  * an ended contract's payment and standing change, a jump's fee.
  */
-import type { DayReport } from '@/lib/campaign/dayAdvancement';
-import type { IDayEvent } from '@/lib/campaign/dayPipeline';
+import type { DayReport } from '@/lib/campaign/dayReportTypes';
 import type { IActivityLogEntry } from '@/types/campaign/ActivityLog';
 import type { ICampaign } from '@/types/campaign/Campaign';
 
@@ -34,11 +34,8 @@ function logDay(
   report: Partial<DayReport> = {},
 ): IActivityLogEntry[] {
   const entries: IActivityLogEntry[] = [];
-  const get = (() => ({
-    appendActivityLogEntry: (entry: IActivityLogEntry) => entries.push(entry),
-  })) as unknown as CampaignGet;
   emitDailyActivityEntries(
-    get,
+    (entry) => entries.push(entry),
     {
       campaign,
       date: DATE,

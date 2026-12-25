@@ -26,7 +26,6 @@ import {
   DEFAULT_DESKTOP_SETTINGS,
   IDesktopSettings,
   MenuCommand,
-  RECENT_FILES_IPC_CHANNELS,
 } from '../types/BaseTypes';
 import {
   notifyUpdateAvailable as notifyUpdateAvailableAction,
@@ -250,6 +249,7 @@ class MekStationApp {
     });
 
     this.menuManager.initialize();
+    this.menuManager.setDeveloperTools(this.getSettings().enableDevTools);
 
     // Update recent files in menu
     if (this.recentFilesService) {
@@ -295,6 +295,7 @@ class MekStationApp {
   }): void {
     handleSettingsChange({
       event,
+      menuManager: this.menuManager,
       recentFilesService: this.recentFilesService,
       sendToRenderer: (channel, ...args) => {
         this.windows.broadcast(channel, ...args);
@@ -314,14 +315,6 @@ class MekStationApp {
     // Update tray menu if enabled
     if (this.config.enableSystemTray && this.tray) {
       this.updateTrayMenu();
-    }
-
-    // Notify every window
-    if (this.recentFilesService) {
-      this.windows.broadcast(
-        RECENT_FILES_IPC_CHANNELS.ON_UPDATE,
-        this.recentFilesService.list(),
-      );
     }
   }
 
@@ -419,7 +412,6 @@ class MekStationApp {
   private setupIpcHandlers(): void {
     setupIpcHandlers({
       checkForUpdates: () => this.checkForUpdates(),
-      developmentMode: this.config.developmentMode,
       exportData: async (browserData, ownerWindow) =>
         exportData({
           appVersion: app.getVersion(),
@@ -451,7 +443,6 @@ class MekStationApp {
       getSettingsService: () => this.settingsService,
       setPageCommands: (window, commands) =>
         this.windows.setPageCommands(window, commands),
-      userDataPath: this.userDataPath,
     });
   }
 

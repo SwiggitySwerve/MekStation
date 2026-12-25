@@ -61,13 +61,6 @@ import {
   UnitLoaderService,
 } from './unitLoaderService/unitLoader';
 
-export {
-  getUnitDesignExportFilename,
-  getUnitDesignExportFormat,
-  UnitDesignExportFormat,
-  type IUnitDesignExportSource,
-} from './unitDesignExportFormat';
-
 export enum UnitDesignExportRefusal {
   /** Capital ships are imported and viewed, never written. */
   READ_ONLY_FAMILY = 'read-only-family',

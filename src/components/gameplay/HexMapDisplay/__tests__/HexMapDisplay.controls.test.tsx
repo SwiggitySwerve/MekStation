@@ -12,7 +12,7 @@ import type { MapInteractionState } from '../useMapInteraction';
 import { HexMapDisplay } from '../HexMapDisplay';
 import { controlButtonClass } from '../HexMapDisplay.controlParts';
 import { OverriddenBoardControls } from '../HexMapDisplay.view3dControls';
-import { ZOOM_MAX, ZOOM_MIN } from '../useMapInteraction';
+import { ZOOM_MAX, ZOOM_MIN } from '../useMapInteraction.constants';
 import { stubMapViewport } from './mapViewport.test-helpers';
 
 const LAYER_TOGGLE_IDS = [

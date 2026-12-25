@@ -25,7 +25,9 @@ export function projectMovementCheckForecast(
   planned: readonly IPlannedMovementTerrainEffect[],
   forecastUnit: IMovementCheckForecastUnit,
 ): readonly IMovementCheckForecast[] {
-  return planned.map(({ effect, step }) => {
+  return planned.flatMap(({ effect, step }) => {
+    // No roll, so nothing to forecast.
+    if (effect.kind === 'wall') return [];
     const hex = step.to ?? step.at ?? step.from;
     if (!hex) {
       throw new Error(`Movement step ${step.index} has no hex`);

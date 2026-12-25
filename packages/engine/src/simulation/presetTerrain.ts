@@ -9,8 +9,6 @@ import {
 } from '@/utils/gameplay/scenarioTerrain';
 import { createGridFromHexTerrain } from '@/utils/gameplay/sessionTerrain';
 
-export { scenarioBiomeToTerrainBiome } from '@/utils/gameplay/scenarioTerrain';
-
 export function generatePresetTerrainTiles(
   radius: number,
   preset: IMapPreset,

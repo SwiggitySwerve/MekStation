@@ -28,7 +28,7 @@ const LEGACY_ID_MAP: ReadonlyMap<string, string> = new Map(
  * the id is unknown in either form.
  */
 export function resolveSPAId(rawId: string): string | null {
-  if (CANONICAL_SPA_CATALOG[rawId]) return rawId;
+  if (Object.hasOwn(CANONICAL_SPA_CATALOG, rawId)) return rawId;
   return LEGACY_ID_MAP.get(rawId) ?? null;
 }
 

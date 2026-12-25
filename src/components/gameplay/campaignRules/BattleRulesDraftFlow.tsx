@@ -24,11 +24,11 @@ export interface IBattleRulesDraftFlowProps {
   readonly busy: boolean;
   readonly onSave: (command: SetHouseRules) => Promise<boolean>;
   /** Lets the owner confirm a draft identical to `saved`. */
-  readonly allowUnchanged?: boolean;
-  readonly editLabel?: string;
-  readonly changesTitle?: string;
-  readonly saveLabel?: string;
-  readonly savedMessage?: string;
+  readonly allowUnchanged: boolean;
+  readonly editLabel: string;
+  readonly changesTitle: string;
+  readonly saveLabel: string;
+  readonly savedMessage: string;
   /** Shown while a review waits on a head that has since moved. */
   readonly staleNotice?: string;
   /** Extra controls beside the edit button while no draft is open. */
@@ -40,11 +40,11 @@ export function BattleRulesDraftFlow({
   head,
   busy,
   onSave,
-  allowUnchanged = false,
-  editLabel = 'Edit Battle Rules',
-  changesTitle = 'Changes from the saved rules',
-  saveLabel = 'Save Battle Rules',
-  savedMessage = 'Battle rules saved for future battles.',
+  allowUnchanged,
+  editLabel,
+  changesTitle,
+  saveLabel,
+  savedMessage,
   staleNotice,
   idleActions,
 }: IBattleRulesDraftFlowProps): ReactElement {

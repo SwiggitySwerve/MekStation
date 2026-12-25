@@ -6,30 +6,18 @@ import {
   PHASE_PRODUCTION_BUILD,
   PHASE_TEST,
 } from 'next/constants';
-import { execSync } from 'node:child_process';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 
 import { buildSecurityHeaders } from './desktop/electron/securityPolicy';
-import { buildIdentity } from './scripts/next/build-identity.mjs';
+import {
+  buildIdentity,
+  buildNumberOf,
+  runCommand,
+} from './scripts/next/build-identity.mjs';
 import { deploymentTraceExcludes } from './scripts/next/deployment-files.mjs';
 
 const FALLBACK_APP_VERSION = '0.0.0';
-const FALLBACK_BUILD_NUMBER = '0';
-
-function runCommand(command: string): string | undefined {
-  try {
-    const output = execSync(command, {
-      stdio: ['ignore', 'pipe', 'ignore'],
-    })
-      .toString()
-      .trim();
-
-    return output.length > 0 ? output : undefined;
-  } catch {
-    return undefined;
-  }
-}
 
 function readPackageVersion(): string {
   try {
@@ -53,11 +41,7 @@ function readPackageVersion(): string {
 
 const appVersion =
   process.env.npm_package_version?.trim() || readPackageVersion();
-const buildNumber =
-  process.env.BUILD_NUMBER?.trim() ||
-  process.env.GITHUB_RUN_NUMBER?.trim() ||
-  runCommand('git rev-list --count HEAD') ||
-  FALLBACK_BUILD_NUMBER;
+const buildNumber = buildNumberOf();
 const gitSha = runCommand('git rev-parse --short HEAD') || 'unknown';
 const buildVersion = `${appVersion}+${buildNumber}`;
 

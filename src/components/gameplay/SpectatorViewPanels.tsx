@@ -15,19 +15,6 @@ import { EXTRA_SIDE_LOOKS, isExtraSide, sideName } from './sideLook';
 // Helpers
 // =============================================================================
 
-/**
- * Re-export of the unified `unitStateToToken` adapter (lives in
- * `packages/engine/src/lib/battle-session/unitStateToToken.ts`). Kept as a re-export so existing
- * callers (`SpectatorView`) keep their `import { unitStateToToken } from
- * './SpectatorViewPanels'` line working without churn.
- *
- * Per `wire-combat-behavior-dispatch` (Council #1 PR7), there's only one
- * adapter implementation now — the prior local copy diverged from the
- * GameplayLayout copy and was the immediate cause of per-type token fields
- * never reaching the renderer in spectator view.
- */
-export { unitStateToToken } from '@/lib/battle-session/unitStateToToken';
-
 export function speedToInterval(speed: 1 | 2 | 4): number {
   return 1200 / speed;
 }

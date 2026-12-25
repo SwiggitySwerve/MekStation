@@ -20,25 +20,24 @@ describe('BattleMech movement, terrain, and modifier behavior', () => {
     const lateralRight = { q: 1, r: -1 };
     const maneuveringAce = { pilotAbilities: ['maneuvering_ace'] };
 
-    const withoutAbility = validateMovement(
+    const withoutAbility = validateMovement({
       grid,
-      positionAtOrigin(),
-      lateralRight,
-      Facing.North,
-      MovementType.Walk,
-      { walkMP: 2, runMP: 3, jumpMP: 0 },
-    );
-    const withAbility = validateMovement(
+      position: positionAtOrigin(),
+      destination: lateralRight,
+      newFacing: Facing.North,
+      movementType: MovementType.Walk,
+      capability: { walkMP: 2, runMP: 3, jumpMP: 0 },
+    });
+    const withAbility = validateMovement({
       grid,
-      positionAtOrigin(),
-      lateralRight,
-      Facing.North,
-      MovementType.Walk,
-      { walkMP: 2, runMP: 3, jumpMP: 0 },
-      0,
-      undefined,
-      maneuveringAce,
-    );
+      position: positionAtOrigin(),
+      destination: lateralRight,
+      newFacing: Facing.North,
+      movementType: MovementType.Walk,
+      capability: { walkMP: 2, runMP: 3, jumpMP: 0 },
+      currentHeat: 0,
+      movementContext: maneuveringAce,
+    });
     const decomposition = decomposeMovementSteps({
       from: { q: 0, r: 0 },
       to: lateralRight,
@@ -48,6 +47,7 @@ describe('BattleMech movement, terrain, and modifier behavior', () => {
       mpUsed: 2,
       path: [{ q: 0, r: 0 }, lateralRight],
       grid,
+      movementContext: maneuveringAce,
     });
 
     expect(
@@ -127,34 +127,32 @@ describe('BattleMech movement, terrain, and modifier behavior', () => {
       ),
     ).toBe(2);
 
-    const bipedValidation = validateMovement(
+    const bipedValidation = validateMovement({
       grid,
-      positionAtOrigin(),
-      lateralRight,
-      Facing.North,
-      MovementType.Walk,
-      { walkMP: 2, runMP: 3, jumpMP: 0 },
-      0,
-      undefined,
-      maneuveringAce,
-    );
+      position: positionAtOrigin(),
+      destination: lateralRight,
+      newFacing: Facing.North,
+      movementType: MovementType.Walk,
+      capability: { walkMP: 2, runMP: 3, jumpMP: 0 },
+      currentHeat: 0,
+      movementContext: maneuveringAce,
+    });
     expect(bipedValidation).toMatchObject({
       valid: false,
       mpCost: 3,
     });
     expect(bipedValidation.error).toContain('costs 3 MP');
 
-    const quadValidation = validateMovement(
+    const quadValidation = validateMovement({
       grid,
-      positionAtOrigin(),
-      lateralRight,
-      Facing.North,
-      MovementType.Walk,
-      { walkMP: 2, runMP: 3, jumpMP: 0, mekLegProfile: 'quad' },
-      0,
-      undefined,
-      maneuveringAce,
-    );
+      position: positionAtOrigin(),
+      destination: lateralRight,
+      newFacing: Facing.North,
+      movementType: MovementType.Walk,
+      capability: { walkMP: 2, runMP: 3, jumpMP: 0, mekLegProfile: 'quad' },
+      currentHeat: 0,
+      movementContext: maneuveringAce,
+    });
     const quadDecomposition = decomposeMovementSteps({
       from: { q: 0, r: 0 },
       to: lateralRight,
@@ -170,6 +168,7 @@ describe('BattleMech movement, terrain, and modifier behavior', () => {
         jumpMP: 0,
         mekLegProfile: 'quad',
       },
+      movementContext: maneuveringAce,
     });
     expect(quadValidation).toMatchObject({
       valid: true,
@@ -235,17 +234,16 @@ describe('BattleMech movement, terrain, and modifier behavior', () => {
       ),
     ).toBe(1);
     expect(
-      validateMovement(
+      validateMovement({
         grid,
-        positionAtOrigin(),
-        lateralRight,
-        Facing.North,
-        MovementType.Walk,
-        { walkMP: 2, runMP: 3, jumpMP: 0 },
-        0,
-        undefined,
-        maneuveringAce,
-      ),
+        position: positionAtOrigin(),
+        destination: lateralRight,
+        newFacing: Facing.North,
+        movementType: MovementType.Walk,
+        capability: { walkMP: 2, runMP: 3, jumpMP: 0 },
+        currentHeat: 0,
+        movementContext: maneuveringAce,
+      }),
     ).toMatchObject({
       valid: false,
       error: 'Destination hex is occupied',

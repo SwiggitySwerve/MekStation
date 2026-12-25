@@ -7,9 +7,9 @@ import { getEquipmentLookupService } from '@/services/equipment/EquipmentLookupS
 import { getEquipmentRegistry } from '@/services/equipment/EquipmentRegistry';
 import { useEquipmentStore } from '@/stores/useEquipmentStore';
 import { filterEquipment } from '@/stores/useEquipmentStore.filters';
+import { isAvailableInYear } from '@/types/core/ITemporalEntity';
 import { TechBase } from '@/types/enums';
 import { EquipmentCategory } from '@/types/equipment';
-import { isAvailableInYear } from '@/utils/temporal/availabilityUtils';
 
 jest.mock('@/services/equipment/EquipmentFileReader', () => ({
   readJsonFile: async (file: string) =>

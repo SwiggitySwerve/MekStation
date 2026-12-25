@@ -7,8 +7,9 @@
  * is an ICampaignAdvance of several days in one commit.
  */
 
-import type { DayReport } from '@/lib/campaign/dayAdvancement';
 import type { IDayEvent } from '@/lib/campaign/dayPipeline';
+import type { DayReport } from '@/lib/campaign/dayReportTypes';
+import type { IActivityLogEntry } from '@/types/campaign/ActivityLog';
 import type { ICombatOutcome } from '@/types/combat/CombatOutcome';
 
 import { toast } from '@/components/shared/Toast';
@@ -253,9 +254,17 @@ export function installDays(
   }
   installFinishedRefits(snapshot, campaign);
   addMissionsToStore(get().missionsStore, day.report.campaign.missions);
+  // Every store write puts the whole campaign into browser storage: one write.
+  const entries: IActivityLogEntry[] = [];
   days.forEach((each) =>
-    emitDailyActivityEntries(get, each.report, each, each.events),
+    emitDailyActivityEntries(
+      (...lines) => entries.push(...lines),
+      each.report,
+      each,
+      each.events,
+    ),
   );
+  get().appendActivityLogEntry(...entries);
   advance.arrive?.(days);
   return {
     committedReport: { ...day.report, campaign },

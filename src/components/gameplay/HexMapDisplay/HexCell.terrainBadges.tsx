@@ -12,24 +12,24 @@ import type {
 } from '@/utils/gameplay/tacticalMapProjection';
 
 import { terrainCodeNeedsInscription } from '@/components/gameplay/terrain/TerrainCartography.model';
-import { TERRAIN_LAYER_ORDER } from '@/constants/terrain';
-import {
-  formatTacticalProjectionRuleReferences,
-  formatTacticalProjectionSourceReferences,
-} from '@/utils/gameplay/tacticalMapProjection';
 
 import {
   formatElevationLabel,
   formatTerrainFeatureReferenceLabel,
+  sortTerrainFeaturesForDisplay,
   terrainFeatureLevelsAttribute,
 } from './HexCell.labels';
+import {
+  tacticalProjectionDataAttributes,
+  tacticalProjectionSourceMetadata,
+  tacticalProjectionSourceReferencesFor,
+} from './HexMapDisplay.tacticalProjectionAttributes';
 import {
   terrainCliffExitDirectionsAttributeForFeatures,
   terrainCliffExitLabelsAttributeForFeatures,
 } from './HexMapDisplay.terrainMetadata';
 
 const TERRAIN_ELEVATION_PROJECTION_CHANNEL = 'terrain-elevation';
-const SHARED_TACTICAL_PROJECTION_SOURCE = 'shared-tactical-map-projection';
 /** Dark map-legend tab shared by the elevation tab and terrain inscription. */
 const LEGEND_TAB_FILL = '#1e241c';
 const LEGEND_TAB_OPACITY = 0.74;
@@ -91,18 +91,6 @@ function formatTerrainBadge(terrainType: string | null): string {
   return terrainType ? (TERRAIN_BADGES_BY_TYPE[terrainType] ?? 'CLR') : 'CLR';
 }
 
-function sortTerrainFeaturesForDisplay(
-  terrainFeatures: readonly ITerrainFeature[],
-): readonly ITerrainFeature[] {
-  return [...terrainFeatures].sort((a, b) => {
-    const aOrder =
-      TERRAIN_LAYER_ORDER[a.type as keyof typeof TERRAIN_LAYER_ORDER];
-    const bOrder =
-      TERRAIN_LAYER_ORDER[b.type as keyof typeof TERRAIN_LAYER_ORDER];
-    return (bOrder ?? 0) - (aOrder ?? 0);
-  });
-}
-
 function formatTerrainBadgeFeature(feature: ITerrainFeature): string {
   const badge = formatTerrainBadge(feature.type);
   return feature.level > 1 ? `${badge}${feature.level}` : badge;
@@ -121,44 +109,20 @@ function formatTerrainBadgeLabel(
   return `${visibleBadges.join('/')}${hiddenCount > 0 ? `+${hiddenCount}` : ''}`;
 }
 
-function terrainElevationSourceReferencesAttribute(
-  sourceReferences:
-    | readonly ITacticalMapProjectionSourceReference[]
-    | undefined,
-): string | undefined {
-  const terrainElevationReferences =
-    sourceReferences?.filter(
-      (reference) => reference.channel === TERRAIN_ELEVATION_PROJECTION_CHANNEL,
-    ) ?? [];
-  return terrainElevationReferences.length > 0
-    ? formatTacticalProjectionSourceReferences(terrainElevationReferences)
-    : undefined;
-}
-
-function terrainElevationRuleReferencesAttribute(
-  sourceReferences:
-    | readonly ITacticalMapProjectionSourceReference[]
-    | undefined,
-): string | undefined {
-  const terrainElevationReferences =
-    sourceReferences?.filter(
-      (reference) => reference.channel === TERRAIN_ELEVATION_PROJECTION_CHANNEL,
-    ) ?? [];
-  const formatted = formatTacticalProjectionRuleReferences(
-    terrainElevationReferences,
-  );
-  return formatted || undefined;
-}
-
-function formatTerrainElevationProjectionContext({
+/** A badge's title text and data-tactical-* attributes for terrain elevation. */
+function describeTerrainElevationProjection({
   projectionIntent,
   projectionStatus,
   sourceReferences,
-}: TerrainElevationProjectionMetadata): string {
-  const terrainSources =
-    sourceReferences?.filter(
-      (reference) => reference.channel === TERRAIN_ELEVATION_PROJECTION_CHANNEL,
-    ) ?? [];
+}: TerrainElevationProjectionMetadata) {
+  const terrainSources = tacticalProjectionSourceReferencesFor(
+    sourceReferences,
+    TERRAIN_ELEVATION_PROJECTION_CHANNEL,
+  );
+  const metadata = tacticalProjectionSourceMetadata(
+    terrainSources,
+    TERRAIN_ELEVATION_PROJECTION_CHANNEL,
+  );
   const parts = [
     `projection channel ${TERRAIN_ELEVATION_PROJECTION_CHANNEL}`,
     `rules surface ${TERRAIN_ELEVATION_PROJECTION_CHANNEL}`,
@@ -166,7 +130,19 @@ function formatTerrainElevationProjectionContext({
     projectionStatus ? `status ${projectionStatus}` : '',
     ...terrainSources.map((reference) => reference.detail ?? reference.label),
   ].filter(Boolean);
-  return parts.join('; ');
+  return {
+    context: parts.join('; '),
+    // Source and channel are stamped even on a tile with no references.
+    attributes: {
+      ...tacticalProjectionDataAttributes({
+        channel: TERRAIN_ELEVATION_PROJECTION_CHANNEL,
+      }),
+      'data-tactical-projection-intent': projectionIntent,
+      'data-tactical-projection-status': projectionStatus,
+      'data-tactical-projection-sources': metadata.sourceRefs,
+      'data-tactical-projection-rule-refs': metadata.ruleRefs,
+    },
+  };
 }
 
 export function ElevationBadge({
@@ -191,11 +167,7 @@ export function ElevationBadge({
   readonly belowBlocker?: boolean;
   readonly projectionMode: MapProjectionMode;
 } & TerrainElevationProjectionMetadata): React.ReactElement {
-  const sourceReferencesAttribute =
-    terrainElevationSourceReferencesAttribute(sourceReferences);
-  const ruleReferencesAttribute =
-    terrainElevationRuleReferencesAttribute(sourceReferences);
-  const projectionContext = formatTerrainElevationProjectionContext({
+  const projection = describeTerrainElevationProjection({
     projectionIntent,
     projectionStatus,
     sourceReferences,
@@ -204,7 +176,7 @@ export function ElevationBadge({
   const label = formatElevationLabel(delta);
   const reference =
     origin === undefined ? '' : `change ${label} from level ${origin}; `;
-  const title = `Elevation ${absoluteLabel} (level ${elevation}); ${reference}${projectionContext}`;
+  const title = `Elevation ${absoluteLabel} (level ${elevation}); ${reference}${projection.context}`;
   const elevationSign =
     delta > 0 ? 'positive' : delta < 0 ? 'negative' : 'zero';
   const tabWidth = ELEVATION_TAB.pad + label.length * ELEVATION_TAB.charWidth;
@@ -224,13 +196,7 @@ export function ElevationBadge({
       data-elevation-delta={origin === undefined ? undefined : delta}
       data-elevation-sign={elevationSign}
       data-projection-mode={projectionMode}
-      data-tactical-projection-source={SHARED_TACTICAL_PROJECTION_SOURCE}
-      data-tactical-projection-channel={TERRAIN_ELEVATION_PROJECTION_CHANNEL}
-      data-tactical-rules-surface={TERRAIN_ELEVATION_PROJECTION_CHANNEL}
-      data-tactical-projection-intent={projectionIntent}
-      data-tactical-projection-status={projectionStatus}
-      data-tactical-projection-sources={sourceReferencesAttribute}
-      data-tactical-projection-rule-refs={ruleReferencesAttribute}
+      {...projection.attributes}
     >
       <title>{title}</title>
       <rect
@@ -284,18 +250,14 @@ export function TerrainBadge({
   const displayFeatures = sortTerrainFeaturesForDisplay(terrainFeatures);
   const displayTypes = displayFeatures.map((feature) => feature.type);
   const label = formatTerrainBadgeLabel(displayFeatures);
-  const sourceReferencesAttribute =
-    terrainElevationSourceReferencesAttribute(sourceReferences);
-  const ruleReferencesAttribute =
-    terrainElevationRuleReferencesAttribute(sourceReferences);
-  const projectionContext = formatTerrainElevationProjectionContext({
+  const projection = describeTerrainElevationProjection({
     projectionIntent,
     projectionStatus,
     sourceReferences,
   });
   const title = `Terrain ${formatTerrainFeatureReferenceLabel(
     displayFeatures,
-  )}; ${projectionContext}`;
+  )}; ${projection.context}`;
   const inscribed = terrainCodeNeedsInscription(displayFeatures);
   const width =
     label.length * TERRAIN_INSCRIPTION.charWidth + TERRAIN_INSCRIPTION.pad;
@@ -326,13 +288,7 @@ export function TerrainBadge({
       )}
       data-terrain-feature-count={displayTypes.length}
       data-projection-mode={projectionMode}
-      data-tactical-projection-source={SHARED_TACTICAL_PROJECTION_SOURCE}
-      data-tactical-projection-channel={TERRAIN_ELEVATION_PROJECTION_CHANNEL}
-      data-tactical-rules-surface={TERRAIN_ELEVATION_PROJECTION_CHANNEL}
-      data-tactical-projection-intent={projectionIntent}
-      data-tactical-projection-status={projectionStatus}
-      data-tactical-projection-sources={sourceReferencesAttribute}
-      data-tactical-projection-rule-refs={ruleReferencesAttribute}
+      {...projection.attributes}
     >
       <title>{title}</title>
       {/* Retain the code for inspection. Hidden SVG text would still incur

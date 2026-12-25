@@ -14,12 +14,6 @@ import { getEquipmentLoader } from '@/services/equipment/EquipmentLoaderService'
 import { type IWeapon } from '@/types/equipment/weapons/interfaces';
 
 /**
- * All standard weapons combined (legacy export)
- * @deprecated Empty; runtime weapon data comes from EquipmentLoaderService
- */
-export const ALL_STANDARD_WEAPONS: readonly IWeapon[] = [] as const;
-
-/**
  * Get weapon by ID
  * Uses JSON-loaded data from EquipmentLoaderService
  */

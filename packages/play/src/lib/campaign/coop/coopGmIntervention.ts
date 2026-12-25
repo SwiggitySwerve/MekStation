@@ -14,13 +14,7 @@ import type {
   IGmCampaignProjectedEffect,
 } from '@/types/interventions';
 
-import {
-  campaignEventFromMessage,
-  getActiveCampaignSyncTransport,
-} from '@/lib/campaign/coop/campaignSyncTransport';
-
-/** The answer when the campaign's co-op match has no active host transport. */
-export const NO_LIVE_HOST = 'no live host connection';
+import { sendCoopHostIntent } from './coopHostIntent';
 
 /**
  * The ApplyGmIntervention intent for a GM ledger approval of `campaign`, or
@@ -66,57 +60,19 @@ export function gmFundsInterventionIntent(
 }
 
 /**
- * Send `intent` on the active host-role transport of `campaign`'s co-op match
- * and resolve with the host's answer: null when a FundsChanged event of the
- * intent's campaign with the intent's delta and summary arrives (the event
- * carries no intent id), the reason (or, without one, the code) of the Error
- * frame carrying the intent's id, the message of a transport error or of a
- * send that threw, or NO_LIVE_HOST when no host-role transport is active.
- * There is no timeout: an unanswered intent leaves it pending, as the co-op
- * day advance's AdvanceDay does.
+ * Send `intent` to the live host. It settles on the FundsChanged with the
+ * intent's delta and summary, because that event carries no intent id.
  */
 export function sendCoopGmIntervention(
   campaign: ICampaign,
   intent: ICampaignApplyGmInterventionIntent,
 ): Promise<string | null> {
-  const session = campaign.coopSession;
-  const transport = getActiveCampaignSyncTransport(
-    session?.matchId ?? session?.hostMatchId,
+  return sendCoopHostIntent(
+    campaign,
+    intent,
+    (event) =>
+      event.type === 'FundsChanged' &&
+      event.payload.delta === intent.payload.deltaCBills &&
+      event.payload.reason === intent.payload.summary,
   );
-  if (transport?.role !== 'host') return Promise.resolve(NO_LIVE_HOST);
-  return new Promise((resolve) => {
-    const stops: (() => void)[] = [];
-    const answer = (refusal: string | null): void => {
-      stops.forEach((stop) => stop());
-      resolve(refusal);
-    };
-    stops.push(
-      transport.onFrame((message) => {
-        if (message.kind === 'Error' && message.intentId === intent.intentId) {
-          answer(message.reason ?? message.code);
-          return;
-        }
-        const event =
-          message.kind === 'CampaignEvent'
-            ? campaignEventFromMessage(message)
-            : null;
-        if (
-          event?.type === 'FundsChanged' &&
-          event.campaignId === intent.campaignId &&
-          event.payload.delta === intent.payload.deltaCBills &&
-          event.payload.reason === intent.payload.summary
-        ) {
-          answer(null);
-        }
-      }),
-      transport.onError((error) =>
-        answer(error instanceof Error ? error.message : 'campaign sync error'),
-      ),
-    );
-    try {
-      transport.sendHostIntent(intent);
-    } catch (error) {
-      answer(error instanceof Error ? error.message : 'co-op push failed');
-    }
-  });
 }

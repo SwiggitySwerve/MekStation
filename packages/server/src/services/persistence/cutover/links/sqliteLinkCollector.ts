@@ -90,16 +90,3 @@ export function indexBy<T>(
   }
   return index;
 }
-
-/** How often each key occurs among the values; every key is listed. */
-export function tally<K extends string>(
-  keys: readonly K[],
-  values: readonly K[],
-): Record<K, number> {
-  const counts = Object.fromEntries(keys.map((key) => [key, 0])) as Record<
-    K,
-    number
-  >;
-  for (const value of values) counts[value] += 1;
-  return counts;
-}

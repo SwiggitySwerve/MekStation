@@ -16,6 +16,7 @@ import type {
   PrivateRecordActorRole,
 } from '@/lib/events/privacy/IPrivateRecordRepository';
 
+import { isNonempty } from '@/lib/events/audit/actionAuditGuards';
 import {
   isAuthorizedViewer,
   type IAuthorizedViewer,
@@ -25,7 +26,7 @@ import {
   HumanActionAuthorizationError,
 } from '@/lib/multiplayer/server/authorization/HumanActionAuthorizationGate';
 
-import { isNonempty, throwAccessDenied } from './privateRecordGuards';
+import { throwAccessDenied } from './privateRecordGuards';
 
 const INSERT_ACCESS_SQL = `INSERT INTO private_access_audit (
   opaque_ref, actor_principal_id, actor_role, purpose, result,

@@ -9,7 +9,7 @@ import { GroupingMode } from './GlobalLoadoutTray.helpers';
  * from `data-tip`, in addition to their accessible name.
  */
 const ICON_BUTTON_CLASS =
-  'text-text-theme-primary focus-visible:ring-text-theme-primary hover:bg-surface-raised relative flex h-11 w-11 shrink-0 items-center justify-center rounded !p-0 transition-colors focus-visible:ring-2 focus-visible:outline-none focus-visible:ring-inset ' +
+  'text-text-theme-primary focus-visible:ring-text-theme-primary hover:bg-surface-raised relative flex h-[44px] w-[44px] shrink-0 items-center justify-center rounded !p-0 transition-colors focus-visible:ring-2 focus-visible:outline-none focus-visible:ring-inset ' +
   'after:bg-surface-deep after:border-border-theme after:text-text-theme-primary after:pointer-events-none after:absolute after:top-full after:right-0 after:z-50 after:mt-1 after:hidden after:rounded after:border after:px-2 after:py-1 after:text-xs after:font-medium after:whitespace-nowrap after:shadow-lg after:content-[attr(data-tip)] ' +
   'hover:after:block focus-visible:after:block aria-expanded:after:!hidden';
 
@@ -51,20 +51,21 @@ export function GlobalLoadoutTrayHeader({
       <div className="flex h-full items-center justify-between px-2">
         <div className="flex min-w-0 items-baseline gap-1.5">
           <div>
-            <h3 className="text-text-theme-primary text-xs font-semibold tracking-[0.12em] uppercase">
+            <h3 className="text-text-theme-primary text-[12px] font-semibold tracking-[0.12em] uppercase">
               Loadout
             </h3>
-            <p className="text-text-theme-secondary text-xs">
+            <p className="text-text-theme-secondary text-[12px]">
               By {GROUPING_LABEL[grouping]}
             </p>
           </div>
           {/* "22 items" names what the number counts, so it reads as the sum
               of the Unassigned, Mounted and Fixed Systems counts below. Its
-              4px side padding keeps it clear of the 44px actions button.
+              4px side padding keeps it clear of the 44px actions button. The
+              tray is 240px at every font size, so this row is in px too.
               An empty loadout has no chip: "No equipment" below says it. */}
           {equipmentCount > 0 && (
             <span
-              className="border-border-theme bg-surface-raised text-text-theme-secondary rounded-full border px-1 py-0.5 text-xs whitespace-nowrap tabular-nums"
+              className="border-border-theme bg-surface-raised text-text-theme-secondary rounded-full border px-1 py-0.5 text-[12px] whitespace-nowrap tabular-nums"
               title={`${loadoutItemsLabel(equipmentCount)} in loadout`}
             >
               {loadoutItemsLabel(equipmentCount)}

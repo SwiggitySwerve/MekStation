@@ -37,9 +37,9 @@ import { HostAsGmMembershipSource } from '@/api-routes/hostAsGmMembershipSource'
 import {
   buildGmCombatRewindCommitDeps,
   isRewindCommitBody,
-  readEffectiveRevision,
   REWIND_COMMIT_REASON,
 } from '@/api-routes/rewindCommitDeps';
+import { readEffectiveRevision } from '@/api-routes/rewindPreviewRouteSupport';
 import {
   refused,
   refuseReplacementEvents,

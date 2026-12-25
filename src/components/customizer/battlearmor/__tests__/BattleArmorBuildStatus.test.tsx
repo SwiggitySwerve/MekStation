@@ -22,6 +22,7 @@ import {
 } from '@/stores/useBattleArmorStore';
 import { BattleArmorLocation } from '@/types/construction/UnitLocation';
 import { TechBase } from '@/types/enums/TechBase';
+import { SquadMotionType } from '@/types/unit/BaseUnitInterfaces';
 import {
   BattleArmorChassisType,
   BattleArmorWeightClass,
@@ -144,6 +145,28 @@ describe('Battle Armor build guidance', () => {
     ]);
   });
 
+  // MegaMek 48fcb2f64 TestBattleArmor.java:366-372: no VTOL above Medium.
+  it.each([
+    [BattleArmorWeightClass.PA_L, false],
+    [BattleArmorWeightClass.MEDIUM, false],
+    [BattleArmorWeightClass.HEAVY, true],
+    [BattleArmorWeightClass.ASSAULT, true],
+  ])('judges VTOL movement for %s', (weightClass, refused) => {
+    const guidance = getBattleArmorBuildGuidance({
+      ...lightStore().getState(),
+      catalogReady: true,
+      weightClass,
+      motionType: SquadMotionType.VTOL,
+    });
+    expect(
+      guidance.some(
+        (issue) =>
+          issue.ruleId === 'VAL-BA-MOVE-TYPE' &&
+          issue.field?.selector === '#ba-motion-type',
+      ),
+    ).toBe(refused);
+  });
+
   it('waits for the catalog before it judges weapon limits', () => {
     const store = lightStore();
     for (let i = 0; i < 2; i += 1)
@@ -179,6 +202,38 @@ describe('Battle Armor build guidance', () => {
       fireEvent.click(within(row).getByRole('button', { name: /Go to Squad/ }));
       await waitFor(() =>
         expect(screen.getAllByLabelText(/^Location of /)[0]).toHaveFocus(),
+      );
+    });
+
+    // TestBattleArmor.java:1447 asks TestEntity.java:1703-1709,1828-1831.
+    it('refuses Battle Armor C3 beside the improved C3, and leads to the mounts', async () => {
+      const store = lightStore();
+      renderEditor(store);
+      fireEvent.click(screen.getByRole('tab', { name: /Chassis/ }));
+      // The mass stays legal, so the network is the only error.
+      const add = (id: string) =>
+        act(() => {
+          store.getState().addEquipment(item(id), BattleArmorLocation.SQUAD);
+          store.setState({ weightPerTrooper: 700 });
+        });
+      add('ISBASmallLaser');
+      add('battlearmorc3');
+      expect(
+        screen.getByRole('button', { name: /Battle Armor checks, Ready/ }),
+      ).toBeInTheDocument();
+      add('bc3i');
+
+      fireEvent.click(
+        screen.getByRole('button', { name: /Battle Armor checks, 1 error/ }),
+      );
+      const row = within(screen.getByRole('dialog', { name: /Not Legal/ }))
+        .getByText('Only one C3 network can be mounted, not C3 slave and C3i')
+        .closest('li') as HTMLElement;
+      fireEvent.click(within(row).getByRole('button', { name: /Go to Squad/ }));
+      await waitFor(() =>
+        expect(
+          screen.getByRole('button', { name: 'Remove Battle Armor C3' }),
+        ).toHaveFocus(),
       );
     });
 

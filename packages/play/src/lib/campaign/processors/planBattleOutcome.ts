@@ -24,7 +24,7 @@ import type {
 import type { IPilotBattleRecord } from '@/types/pilot';
 import type { IPilot } from '@/types/pilot/PilotInterfaces';
 
-import { CampaignPilotStatus } from '@/types/campaign/CampaignInterfaces';
+import { CampaignPilotStatus } from '@/types/campaign/CampaignPilotStatus';
 import { plural } from '@/utils/formatting/plural';
 
 import type { IContractFulfilledEvent } from '../contractFulfillmentBus';
@@ -130,9 +130,6 @@ export function isBattleOutcomeApplied(
 ): boolean {
   return (campaign.processedBattleIds ?? []).includes(matchId);
 }
-
-const counted = (count: number, word: string): string =>
-  `${count} ${word}${count === 1 ? '' : 's'}`;
 
 const NO_EFFECTS: IBattleOutcomeEffects = {
   contractFulfilled: null,
@@ -327,7 +324,7 @@ export function planBattleOutcome({
       description: [
         'Battle recorded',
         mission && ` for "${mission.name}"`,
-        `: ${counted(pilotsUpdated.length, 'pilot')}, ${counted(unitsUpdated.length, 'unit')}`,
+        `: ${plural(pilotsUpdated.length, 'pilot')}, ${plural(unitsUpdated.length, 'unit')}`,
       ]
         .filter(Boolean)
         .join(''),

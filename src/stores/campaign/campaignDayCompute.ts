@@ -14,15 +14,13 @@ import {
   appendDailyBattleAuditEntry,
   buildDailyBattleAuditEntry,
 } from '@/lib/campaign/dailyBattleAuditBuilder';
-import {
-  convertToLegacyDayReport,
-  DayReport,
-} from '@/lib/campaign/dayAdvancement';
+import { convertToLegacyDayReport } from '@/lib/campaign/dayAdvancement';
 import {
   describeDayProcessorFailure,
   getDayPipeline,
   type IDayEvent,
 } from '@/lib/campaign/dayPipeline';
+import { DayReport } from '@/lib/campaign/dayReportTypes';
 import { registerBuiltinProcessors } from '@/lib/campaign/processors';
 import { ICampaign } from '@/types/campaign/Campaign';
 

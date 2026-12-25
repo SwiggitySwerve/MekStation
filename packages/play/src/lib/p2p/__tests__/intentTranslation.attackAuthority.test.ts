@@ -828,7 +828,7 @@ describe('P2P translateDeclareAttack authoritative combat derivation (F5)', () =
     ).toBe(RangeBracket.Medium);
   });
 
-  it('explicitly rejects when host grid authority is absent and accepts legacy movementGrid compatibility', () => {
+  it('explicitly rejects when host grid authority is absent', () => {
     const weaponsByUnit = new Map<string, readonly IWeapon[]>([
       ['guest-0', [mediumLaser()]],
     ]);
@@ -861,22 +861,6 @@ describe('P2P translateDeclareAttack authoritative combat derivation (F5)', () =
         detail: 'Host grid authority is unavailable',
       },
     );
-
-    // Legacy `movementGrid` field continues to provide host grid authority.
-    const legacyAuthority: IIntentTranslationAuthorityContext = {
-      movementGrid: makeGrid(12),
-      weaponsByUnit,
-    };
-    const legacyResult = translateIntentToEvents(
-      intent,
-      session,
-      legacyAuthority,
-    );
-    expect(legacyResult.ok).toBe(true);
-    if (!legacyResult.ok) return;
-    expect(
-      (legacyResult.events[0].payload as IAttackDeclaredPayload).range,
-    ).toBe(RangeBracket.Medium);
   });
 
   it('routes valid and rejected attack intents cleanly through createHostIntentRouter', () => {

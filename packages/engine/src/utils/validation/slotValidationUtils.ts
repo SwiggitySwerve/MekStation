@@ -18,9 +18,6 @@ import {
   BIPED_LOCATIONS,
 } from '@/utils/mech/mechLocationRegistry';
 
-/** Minimal allocation contract shared with placement and serialization. */
-export type IEquipmentSlotInfo = IEquipmentSlotAllocation;
-
 /**
  * Location display names for slot validation
  */
@@ -71,7 +68,7 @@ export function getLocationsForConfiguration(
  * @returns Per-location slot usage data for validation
  */
 export function buildSlotsByLocation(
-  equipment: readonly IEquipmentSlotInfo[],
+  equipment: readonly IEquipmentSlotAllocation[],
   configuration?: MechConfiguration,
 ): ISlotsByLocation {
   const slotsByLocation: ISlotsByLocation = {};

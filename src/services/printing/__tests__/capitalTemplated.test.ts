@@ -13,8 +13,8 @@ import {
   installSvgImageMock,
   restoreSvgImageMock,
 } from '@/services/printing/svgRecordSheetRenderer/__tests__/canvas.test-helpers';
+import { bindCapital } from '@/services/printing/svgRecordSheetRenderer/capital/bindings';
 import {
-  bindCapital,
   capitalInventory,
   renderCapitalSheetPages,
 } from '@/services/printing/svgRecordSheetRenderer/capitalRenderer';

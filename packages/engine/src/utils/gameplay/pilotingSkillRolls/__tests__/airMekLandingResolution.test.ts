@@ -24,13 +24,13 @@ function damagedLandingState(): IComponentDamageState {
 describe('AirMek landing PSR resolution', () => {
   it('uses the landing-specific modifier instead of generic gyro and actuator modifiers', () => {
     const rolls = [3, 3];
-    const result = resolvePSR(
-      5,
-      createAirMekLandingPSR('lam-1', 1),
-      damagedLandingState(),
-      0,
-      () => rolls.shift() ?? 1,
-    );
+    const result = resolvePSR({
+      pilotingSkill: 5,
+      psr: createAirMekLandingPSR('lam-1', 1),
+      componentDamage: damagedLandingState(),
+      pilotWounds: 0,
+      diceRoller: () => rolls.shift() ?? 1,
+    });
 
     expect(result.targetNumber).toBe(6);
     expect(result.roll).toBe(6);

@@ -62,8 +62,6 @@ import {
 } from './componentMappers';
 import { UnsupportedUnitConfigurationError } from './movementConfiguration';
 
-export { PROTO_ARMOR_CODES } from '@/utils/construction/protomech/armorType';
-
 function enumValue<T extends string>(
   values: Record<string, T>,
   key: string,

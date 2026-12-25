@@ -10,6 +10,7 @@
 
 import { randomBytes } from 'node:crypto';
 
+import { isNonempty } from '@/lib/events/audit/actionAuditGuards';
 import {
   isPrivateAccessPurpose,
   isPrivateAccessReasonCode,
@@ -55,11 +56,6 @@ export interface IPrivateAccessAuditRow {
   readonly result: string;
   readonly safe_reason_code: string | null;
   readonly occurred_at: string;
-}
-
-/** True when a string has non-whitespace content. */
-export function isNonempty(value: string): boolean {
-  return value.trim().length > 0;
 }
 
 /** True for SQLite UNIQUE failures on this table's primary key. */

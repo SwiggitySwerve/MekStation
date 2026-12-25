@@ -19,13 +19,12 @@ import { SHEET_NUMBER, SHEET_TONE } from './RecordSheetPanels.styles';
  */
 const HEAT_TICK_THRESHOLDS: ReadonlyArray<{
   readonly value: number;
-  readonly label: string;
   readonly modifier: string;
 }> = [
-  { value: HEAT_THRESHOLDS.TO_HIT_1, label: '8', modifier: '+1' },
-  { value: HEAT_THRESHOLDS.TO_HIT_2, label: '13', modifier: '+2' },
-  { value: HEAT_THRESHOLDS.TO_HIT_3, label: '17', modifier: '+3' },
-  { value: HEAT_THRESHOLDS.TO_HIT_4, label: '24', modifier: '+4' },
+  { value: HEAT_THRESHOLDS.TO_HIT_1, modifier: '+1' },
+  { value: HEAT_THRESHOLDS.TO_HIT_2, modifier: '+2' },
+  { value: HEAT_THRESHOLDS.TO_HIT_3, modifier: '+3' },
+  { value: HEAT_THRESHOLDS.TO_HIT_4, modifier: '+4' },
 ];
 
 // =============================================================================
@@ -35,12 +34,14 @@ const HEAT_TICK_THRESHOLDS: ReadonlyArray<{
 export function SimpleHeatDisplay({
   heat,
   heatSinks,
+  lifeSupportHits,
 }: {
   heat: number;
   heatSinks: number;
+  lifeSupportHits: number;
 }): React.ReactElement {
   const heatPercent = Math.min((heat / MAX_HEAT) * 100, 100);
-  const effects = getActiveHeatEffects(heat);
+  const effects = getActiveHeatEffects(heat, lifeSupportHits);
 
   return (
     <div className="px-3 pt-1 pb-2.5" data-testid="heat-display">
@@ -101,7 +102,7 @@ export function SimpleHeatDisplay({
                     data-testid={`heat-tick-label-${tick.value}`}
                     data-threshold={tick.value}
                   >
-                    <span className="font-semibold">{tick.label}</span>
+                    <span className="font-semibold">{tick.value}</span>
                     <span className="ml-0.5 opacity-70">{tick.modifier}</span>
                   </span>
                 );

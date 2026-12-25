@@ -6,8 +6,8 @@
  * and DFA rows, the inline preview and the commit all agree with the shared damage
  * owners in `physicalAttacks/damage.ts`.
  *
- * The panel is rendered without an `attackerTonnage` prop, as
- * `GameSessionPage` mounts it through `CombatPlanningPanel`.
+ * The panel is rendered with no weight of its own, as `GameSessionPage`
+ * mounts it through `CombatPlanningPanel`.
  */
 import '@testing-library/jest-dom';
 import { fireEvent, render, screen, within } from '@testing-library/react';

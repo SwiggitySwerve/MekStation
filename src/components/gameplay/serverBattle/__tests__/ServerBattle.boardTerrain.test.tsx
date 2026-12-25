@@ -5,10 +5,12 @@
  */
 import { render } from '@testing-library/react';
 
-import { hexTerrainFromGrid } from '@/engine/GameEngine.helpers';
 import { open } from '@/lib/campaign/battle/__tests__/campaignBattleFixture';
 import { GameSide, type IGameSession } from '@/types/gameplay';
-import { createRecoveredGridFromSession } from '@/utils/gameplay/sessionTerrain';
+import {
+  createRecoveredGridFromSession,
+  hexTerrainFromGrid,
+} from '@/utils/gameplay/sessionTerrain';
 
 import { GameplayMapPanel } from '../../GameplayLayout.mapPanel';
 import { ServerBattle } from '../ServerBattle';
