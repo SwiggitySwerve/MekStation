@@ -16,6 +16,7 @@ import {
   soloDatabase,
   type ISoloSource,
 } from '@/lib/campaign/authority/soloAuthority';
+import { SoloOperationConflict } from '@/lib/campaign/authority/soloOperationConflict';
 import { deriveBattleSeed } from '@/lib/campaign/fastForward/deriveBattleSeed';
 import { resolveCampaignSeed } from '@/lib/campaign/utils/campaignRng';
 import { readStrictCampaignLaunchPrecedence } from '@/lib/multiplayer/server/campaignProgressionReaders.durable';
@@ -107,11 +108,11 @@ export function planSoloEncounter(
     encounter,
   });
   if (submitted && submitted.scenarioDigest !== scenarioDigest)
-    throw new Error('Scenario changed. Review the encounter.');
+    throw new SoloOperationConflict('scenario');
   const { rosterDigest, prepare, rosterIds, pilotIds, staging } =
     readSoloDeployment(source, resolved, forceId, selection.rosterUnitIds);
   if (submitted && submitted.rosterDigest !== rosterDigest)
-    throw new Error('Roster changed. Review the deployment.');
+    throw new SoloOperationConflict('roster');
   assertSoloDeploymentAvailable(
     db,
     campaignId,
