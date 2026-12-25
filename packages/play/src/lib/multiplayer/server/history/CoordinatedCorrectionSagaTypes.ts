@@ -1,6 +1,6 @@
 /**
  * The saved state of one coordinated outcome correction, as the campaign
- * progression gate reads it. The server owns the table and every write.
+ * progression gate reads it. Nothing writes these rows any more.
  */
 
 const COORDINATED_CORRECTION_SAGA_STATES = [

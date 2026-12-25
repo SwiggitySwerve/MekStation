@@ -51,7 +51,7 @@ export interface ICoopReconciliationResult {
   readonly events: readonly ICampaignEvent[];
   /** The first failure reason, when `ok` is false. */
   readonly error?: string;
-  /** A later outcome version requires the coordinated-correction boundary. */
+  /** A later outcome version never replaces the accepted one here. */
   readonly conflict?: {
     readonly kind: 'outcome-version-conflict';
     readonly outcomeId: string;
