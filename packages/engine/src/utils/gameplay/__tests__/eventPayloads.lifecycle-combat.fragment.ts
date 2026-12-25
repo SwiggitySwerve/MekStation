@@ -1,5 +1,3 @@
-import type { IGameEvent } from './eventPayloads.test-helpers';
-
 import {
   GameEventType,
   GamePhase,
@@ -17,15 +15,6 @@ import {
   getAttackDeclaredPayload,
   getAttacksRevealedPayload,
   getAttackResolvedPayload,
-  getDamageAppliedPayload,
-  getHeatGeneratedPayload,
-  getHeatDissipatedPayload,
-  getPilotHitPayload,
-  getUnitDestroyedPayload,
-  filterEventsByType,
-  getLastEventOfType,
-  getEventsForUnit,
-  createBaseEvent,
   createGameCreatedEvent,
   createGameStartedEvent,
   createGameEndedEvent,

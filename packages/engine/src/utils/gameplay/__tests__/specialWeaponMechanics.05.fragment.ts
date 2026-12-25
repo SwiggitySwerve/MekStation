@@ -1,63 +1,9 @@
-import type { WeaponCategory } from '@/types/gameplay';
-
-import { FiringArc, GameSide } from '@/types/gameplay';
-import { type IWeaponAttack, IDiceRoll } from '@/types/gameplay';
+import { FiringArc } from '@/types/gameplay';
 
 import {
-  resolveLBXSlug,
-  resolveLBXCluster,
-  resolveAMS,
-  applyAMSReduction,
-  getArtemisIVBonus,
-  getPrototypeArtemisIVBonus,
-  getArtemisVBonus,
-  getNarcBonus,
-  isTargetTAGDesignated,
-  getMRMClusterModifier,
-  getLowProfileClusterModifier,
-  getSandblasterClusterModifier,
-  calculateClusterModifiers,
-  verifyStreakBehavior,
   resolveModifiedClusterHits,
-  isUltraAC,
-  isRotaryAC,
-  isLBXAC,
-  isMissileWeapon,
-  isMRM,
-  isNarcCompatibleMissileWeapon,
-  isStreakSRM,
-  isAMS,
-  isTAG,
-  isNarc,
-  isSemiGuidedLRM,
-  getLBXClusterToHitModifier,
-  buildINarcPodBrushOffTargetOptions,
-  iNarcPodDisplayName,
-  iNarcPodBrushOffTargetId,
-  iNarcPodTargetKey,
-  isEquivalentINarcPod,
-  removeEquivalentINarcPod,
-  uniqueINarcPodTargets,
   type DiceRoller,
-  ITargetStatusFlags,
-  IWeaponEquipmentFlags,
 } from '../specialWeaponMechanics';
-
-function createWeapon(overrides: Partial<IWeaponAttack> = {}): IWeaponAttack {
-  return {
-    weaponId: 'uac-5',
-    weaponName: 'Ultra AC/5',
-    damage: 5,
-    heat: 1,
-    category: 'ballistic' as WeaponCategory,
-    minRange: 0,
-    shortRange: 6,
-    mediumRange: 13,
-    longRange: 20,
-    isCluster: false,
-    ...overrides,
-  };
-}
 
 function createDiceRoller(rolls: number[][]): DiceRoller {
   let index = 0;

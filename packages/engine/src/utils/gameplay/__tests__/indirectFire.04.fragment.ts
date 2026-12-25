@@ -4,17 +4,9 @@ import { MovementType } from '@/types/gameplay';
 import { TerrainType } from '@/types/gameplay/TerrainTypes';
 
 import {
-  isEligibleSpotter,
-  calculateSpotterMovementPenalty,
-  spotterHasLOS,
-  findBestSpotter,
-  isIndirectFireCapable,
   resolveIndirectFire,
-  resolveSemiGuidedLRM,
-  resolveIndirectFireWithSemiGuided,
   type ISpotterCandidate,
   type IIndirectFireRequest,
-  ISemiGuidedContext,
 } from '../indirectFire';
 
 // =============================================================================
