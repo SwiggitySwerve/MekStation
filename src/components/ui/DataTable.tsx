@@ -79,10 +79,14 @@ const BLOCK_CELL =
   '@min-[34rem]:px-1 @min-[34rem]:py-0.5 @2xl:px-2 @max-[34rem]:min-w-0 @max-[34rem]:bg-transparent @max-[34rem]:text-sm @max-[34rem]:wrap-anywhere @max-[34rem]:before:block @max-[34rem]:before:text-xs @max-[34rem]:before:font-normal @max-[34rem]:before:text-text-theme-secondary @max-[34rem]:before:content-[attr(data-label)]';
 const BLOCK_TITLE =
   '@min-[34rem]:px-1 @min-[34rem]:py-0.5 @2xl:px-2 @max-[34rem]:col-span-full @max-[34rem]:bg-transparent @max-[34rem]:wrap-anywhere @max-[34rem]:text-sm';
+// The link reaches from the row's top edge into its second line, never past the row.
 const LINES_ROW =
-  "@min-[34rem]:h-7 @min-[34rem]:pointer-coarse:h-11 @max-[34rem]:relative @max-[34rem]:flex @max-[34rem]:flex-wrap @max-[34rem]:items-center @max-[34rem]:gap-x-2 @max-[34rem]:gap-y-0.5 @max-[34rem]:py-2 @max-[34rem]:before:order-1 @max-[34rem]:before:basis-full @max-[34rem]:before:content-[''] @max-[34rem]:[&_a]:-my-3 @max-[34rem]:[&_a]:min-h-0 @max-[34rem]:[&_a]:py-3 @max-[34rem]:[&_a]:after:absolute @max-[34rem]:[&_a]:after:inset-0 @max-[34rem]:[&_a]:after:content-['']";
+  "@min-[34rem]:h-7 @min-[34rem]:pointer-coarse:h-11 @max-[34rem]:relative @max-[34rem]:flex @max-[34rem]:flex-wrap @max-[34rem]:items-center @max-[34rem]:gap-x-2 @max-[34rem]:gap-y-0.5 @max-[34rem]:py-2 @max-[34rem]:before:order-1 @max-[34rem]:before:basis-full @max-[34rem]:before:content-[''] @max-[34rem]:[&_a]:-mt-2 @max-[34rem]:[&_a]:-mb-4 @max-[34rem]:[&_a]:min-h-0 @max-[34rem]:[&_a]:pt-2 @max-[34rem]:[&_a]:pb-4 @max-[34rem]:[&_a]:after:absolute @max-[34rem]:[&_a]:after:inset-0 @max-[34rem]:[&_a]:after:content-[''] @max-[34rem]:[&_a:focus-visible]:ring-0 @max-[34rem]:[&_a:focus-visible]:outline-none @max-[34rem]:[&_a:focus-visible]:after:ring-2 @max-[34rem]:[&_a:focus-visible]:after:ring-inset @max-[34rem]:[&_a:focus-visible]:after:ring-accent";
 const LINES_CELL =
   '@min-[34rem]:px-2 @min-[34rem]:py-0.5 @max-[34rem]:flex @max-[34rem]:w-auto @max-[34rem]:min-w-0 @max-[34rem]:items-center @max-[34rem]:gap-1 @max-[34rem]:data-mark:before:text-text-theme-secondary @max-[34rem]:data-mark:before:content-[attr(data-mark)]';
+// Out of sight, but still under its heading for a screen reader.
+const LINES_BLANK =
+  '@min-[34rem]:px-2 @min-[34rem]:py-0.5 @max-[34rem]:sr-only';
 
 /** Rows and columns that read across; the headings can sort. */
 export function DataTable<Row, Key extends string>({
@@ -131,11 +135,14 @@ export function DataTable<Row, Key extends string>({
           className={`divide-border-theme-subtle/50 divide-y ${restyled ? '@max-[34rem]:block' : ''}`}
         >
           {rows.length === 0 && (
-            <tr role={role(restyled, 'row')}>
+            <tr
+              role={role(restyled, 'row')}
+              className={restyled ? '@max-[34rem]:block' : undefined}
+            >
               <td
                 role={role(restyled, 'cell')}
                 colSpan={columns.length}
-                className="text-text-theme-secondary px-2 py-6 text-center"
+                className={`text-text-theme-secondary px-2 py-6 text-center ${restyled ? '@max-[34rem]:block' : ''}`}
               >
                 {empty}
               </td>
@@ -183,7 +190,9 @@ function BodyCell<Row, Key extends string>({
   const { className: ownClass = '', ...own } = column.cellProps?.(row) ?? {};
   const Cell = column.rowHeader ? 'th' : 'td';
   const space = lines
-    ? `${LINES_CELL} ${column.lead ? '' : '@max-[34rem]:order-2'} ${column.isBlank?.(row) ? '@max-[34rem]:hidden' : ''}`
+    ? column.isBlank?.(row)
+      ? LINES_BLANK
+      : `${LINES_CELL} ${column.lead ? '' : '@max-[34rem]:order-2'}`
     : !blocks
       ? 'px-2 py-0.5'
       : column.rowHeader

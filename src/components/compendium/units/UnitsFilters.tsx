@@ -58,7 +58,9 @@ export function UnitsFilters({
   children,
 }: UnitsFiltersProps): React.ReactElement {
   // A phone keeps these behind the Filters button too, so the list starts higher.
-  const folded = showAdvancedFilters ? '' : 'max-md:hidden';
+  const folded = showAdvancedFilters
+    ? 'max-[22rem]:col-span-2'
+    : 'max-md:hidden';
   const advanced = ADVANCED_FILTERS.filter((key) => filters[key]).length;
   return (
     <Card className="mb-6 max-md:mb-3">

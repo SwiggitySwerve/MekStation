@@ -216,8 +216,10 @@ describe('DataTable', () => {
     expect(screen.getByRole('cell', { name: 'Atlas' })).not.toHaveClass(
       '@max-[34rem]:order-2',
     );
+    // A cell without a value stays in the row, or the next ones would stand
+    // under the wrong headings for a screen reader.
     expect(screen.getByRole('cell', { name: '-' })).toHaveClass(
-      '@max-[34rem]:hidden',
+      '@max-[34rem]:sr-only',
     );
   });
 
