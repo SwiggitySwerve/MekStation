@@ -220,7 +220,7 @@ export function fireChoice(
 
 /**
  * Why the attack cannot be made for the flight of either unit
- * (ComputeToHitIsImpossible.java:940-1110, 1620-1700).
+ * (ComputeToHitIsImpossible.java:940-1110, 1620-1700, Compute.java:1551).
  */
 export function flightAttackBlockedReason(
   attacker: IUnitGameState,
@@ -237,7 +237,16 @@ export function flightAttackBlockedReason(
     return 'Its fire control is destroyed';
   const strikes = isAirborneGameUnit(attacker);
   const airTarget = isAirborneGameUnit(target);
-  if (strikes === airTarget) return undefined;
+  if (strikes && airTarget) {
+    // A spheroid's nose and aft guns bear there (spheroidGuns.ts).
+    const spheroid =
+      attacker.combatState?.kind === 'aero' &&
+      attacker.combatState.state.spheroid;
+    return !spheroid && isInDeadZone(attacker, target)
+      ? 'The target is too steeply above or below'
+      : undefined;
+  }
+  if (!strikes && !airTarget) return undefined;
   if (airTarget) {
     const altitude =
       target.combatState?.kind === 'aero'
