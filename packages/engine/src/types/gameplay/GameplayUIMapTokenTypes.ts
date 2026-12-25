@@ -271,7 +271,7 @@ export interface IUnitTokenBase {
    * value is the rules-backed reason, surfaced on inspection.
    */
   readonly attackInfeasibleReason?: string;
-  /** Is this unit destroyed? */
+  /** Is this unit a wreck: destroyed, or left by its pilot? */
   readonly isDestroyed: boolean;
   /**
    * Is this unit prone? Projected by the replay reducer

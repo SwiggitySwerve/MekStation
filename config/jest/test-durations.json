@@ -1,4 +1,5 @@
 {
+  "packages/server/src/lib/multiplayer/server/__tests__/computersFightOn.test.ts": 9000,
   "packages/server/src/lib/campaign/authority/__tests__/soloHeldPeople.test.ts": 6000,
   "packages/server/src/lib/campaign/authority/__tests__/soloUnitSale.test.ts": 14000,
   "packages/server/src/lib/campaign/recovery/__tests__/soloDayHeldPeople.test.ts": 4500,
