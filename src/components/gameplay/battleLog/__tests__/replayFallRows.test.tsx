@@ -233,6 +233,34 @@ it.each<[GameEventType, object, string]>([
     '<bogged> 2 hexes',
   ],
   [T.UnitStuck, {}, '<bogged>'],
+  [
+    T.MovementDeclared,
+    {
+      movementType: 'walk',
+      mpUsed: 3,
+      flight: { velocity: 2, altitude: 5 },
+    },
+    '<aircraft> <speed> 2 <elevation> 5',
+  ],
+  [
+    T.PSRResolved,
+    {
+      reasonCode: PSRTrigger.OutOfControl,
+      reason: 'stall',
+      roll: 4,
+      targetNumber: 6,
+      passed: false,
+      altitudeLost: 3,
+    },
+    '<pilot> <roll>4<to-hit>6+ <close> <elevation> -3',
+  ],
+  [T.AircraftCrashed, { damage: 120 }, '<crash> <impact> 120'],
+  [
+    T.AircraftCrashed,
+    { damage: 0, landing: { targetNumber: 6, roll: 8, passed: true } },
+    '<landed> <roll>8<to-hit>6+',
+  ],
+  [T.AircraftCrashed, { damage: 0, lost: 'water' }, '<crash> <destroyed>'],
   [T.FacingChanged, { facing: 2 }, '<turn>'],
   [T.FacingChanged, { twist: 'left' }, '<rotate-left>'],
   [

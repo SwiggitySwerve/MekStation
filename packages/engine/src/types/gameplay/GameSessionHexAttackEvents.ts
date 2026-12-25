@@ -4,11 +4,23 @@ import type { IHexCoordinate } from './HexGridInterfaces';
 /** What of a hex is shot at: its woods, its building, or either to set it alight. */
 export type HexTargetKind = 'woods' | 'building' | 'ignite';
 
-/** A unit's declared fire at a hex, with each weapon's target number. */
+/** How an aircraft drops bombs on a hex: out of a dive or in level flight. */
+export type BombingKind = 'dive-bomb' | 'altitude-bomb';
+
+/** High-explosive and cluster bombs. */
+export interface IBombLoad {
+  readonly he: number;
+  readonly cluster: number;
+}
+
+/**
+ * A unit's declared fire at a hex, with each weapon's target number. Of a
+ * bombing run there is one for each hex, with one shot for each bomb.
+ */
 export interface IHexAttackDeclaredPayload {
   readonly attackerId: string;
   readonly hex: IHexCoordinate;
-  readonly targetKind: HexTargetKind;
+  readonly targetKind: HexTargetKind | BombingKind;
   readonly range: number;
   readonly weaponAttacks: readonly IWeaponAttackData[];
 }
@@ -17,7 +29,7 @@ export interface IHexAttackDeclaredPayload {
 export interface IHexAttackResolvedPayload {
   readonly attackerId: string;
   readonly hex: IHexCoordinate;
-  readonly targetKind: HexTargetKind;
+  readonly targetKind: HexTargetKind | BombingKind;
   readonly weaponId: string;
   readonly weaponName: string;
   readonly roll: number;
@@ -29,4 +41,6 @@ export interface IHexAttackResolvedPayload {
   /** The 2d6 to light the hex, and the number it needed; 0 always lights. */
   readonly ignitionRoll?: number;
   readonly ignitionNumber?: number;
+  /** Where a bomb that missed came down; none when it left the map. */
+  readonly landed?: IHexCoordinate;
 }

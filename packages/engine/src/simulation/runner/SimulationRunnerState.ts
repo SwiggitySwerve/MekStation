@@ -2,6 +2,7 @@ import type { ILocationDamage } from '@/types/gameplay/CombatDamageTypes';
 import type {
   IComponentDamageState,
   IGameUnit,
+  IMovementDeclaredPayload,
 } from '@/types/gameplay/GameSessionInterfaces';
 import type { IUnitDamageState } from '@/utils/gameplay/damage';
 
@@ -17,6 +18,7 @@ import {
   type IUnitGameState,
   MovementType,
 } from '@/types/gameplay';
+import { aircraftNewRound } from '@/utils/gameplay/aerospace/flightState';
 import {
   clearAttackLinks,
   releaseChainWhipOnMove,
@@ -149,10 +151,11 @@ export function resetTurnState(
   for (const [id, unit] of Object.entries(swept)) {
     // damageThisPhase stays here: the runner zeroes it per turn, the reducer per
     // phase (C7 D1). 'sparse' keeps the runner's serialized shape unchanged.
-    // advanceVehicleCrewStun (C14) is its own once-per-round step.
+    // advanceVehicleCrewStun (C14) and aircraftNewRound are once-per-round
+    // steps of their own.
     updatedUnits[id] = advanceVehicleCrewStun(
       resetPerTurnUnitFields(
-        { ...unit, damageThisPhase: 0 },
+        { ...aircraftNewRound(unit, state.turn), damageThisPhase: 0 },
         { presence: 'sparse' },
       ),
     );
@@ -172,7 +175,7 @@ export function applyMovementEvent(
     hexesMoved?: number;
     steps?: readonly IMovementStep[];
     hullDownExitAttempt?: boolean;
-  },
+  } & Pick<IMovementDeclaredPayload, 'path' | 'flight'>,
 ): IGameState {
   const unit = state.units[unitId];
   if (!unit) return state;

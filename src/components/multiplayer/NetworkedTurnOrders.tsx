@@ -28,6 +28,7 @@ import {
   type GameSide,
   type IUnitToken,
 } from '@/types/gameplay';
+import { isInFlight } from '@/utils/gameplay/aerospace/flightState';
 import { hasEjectionSystem } from '@/utils/gameplay/ejection';
 import { nativeDamageTargetBlockedReason } from '@/utils/gameplay/nativeDamageTarget';
 import { isEarlyPhysical } from '@/utils/gameplay/physicalTiming';
@@ -141,16 +142,19 @@ export function NetworkedTurnOrders({
       )}
       {!passReason && earlyMelee}
       <UnitSystemOrders context={context} id={id} />
-      <Button
-        type="button"
-        size="sm"
-        aria-label="Pass activation"
-        aria-describedby={describedBy}
-        disabled={!enabled}
-        onClick={() => onSendIntent(passActivationIntent(authorPeerId, id))}
-      >
-        <PhoneLabel short="Pass" full="Pass activation" />
-      </Button>
+      {/* The flight orders carry their own pass, "Fly Straight On". */}
+      {!(state.phase === GamePhase.Movement && isInFlight(actor)) && (
+        <Button
+          type="button"
+          size="sm"
+          aria-label="Pass activation"
+          aria-describedby={describedBy}
+          disabled={!enabled}
+          onClick={() => onSendIntent(passActivationIntent(authorPeerId, id))}
+        >
+          <PhoneLabel short="Pass" full="Pass activation" />
+        </Button>
+      )}
       {!immersive && <EjectOrder context={context} id={id} />}
     </>
   );

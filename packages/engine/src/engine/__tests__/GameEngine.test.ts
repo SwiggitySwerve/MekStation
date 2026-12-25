@@ -7,7 +7,7 @@ import type {
 
 import { expectNoMekStacking } from '@/__tests__/helpers/mekMovementAssertions';
 import { replaceInteractiveState } from '@/__tests__/helpers/sessionState';
-import { Faction } from '@/constants/scenario/rats';
+import { loadFactionForces } from '@/constants/scenario/rats/factionForces';
 import {
   calculateGameOutcome,
   calculateCombatStats,
@@ -261,6 +261,8 @@ function getGameEndedPayload(session: {
   if (!ended) throw new Error('Expected GameEnded event');
   return ended.payload as IGameEndedPayload;
 }
+
+beforeAll(loadFactionForces);
 
 describe('GameEngine', () => {
   describe('constructor', () => {
@@ -819,7 +821,7 @@ describe('GameEngine', () => {
         playerUnitCount: 1,
         scenarioType: ScenarioObjectiveType.Destroy,
         biome: BiomeType.Desert,
-        faction: Faction.PIRATES,
+        faction: 'PIR',
         era: Era.LATE_SUCCESSION_WARS,
         difficulty: 1,
         maxModifiers: 0,

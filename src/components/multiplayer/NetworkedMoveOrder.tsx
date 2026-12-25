@@ -1,9 +1,10 @@
-import React, { useCallback, useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useState } from 'react';
 
 import {
   BareFacingDial,
   useFacingHeading,
 } from '@/components/gameplay/FacingPicker.dial';
+import { FlightOrders } from '@/components/gameplay/FlightOrders/FlightOrders';
 import {
   MOVEMENT_TYPE_LABEL,
   backwardLabel,
@@ -12,6 +13,8 @@ import { ShakeOffSwarmOrder } from '@/components/gameplay/ShakeOffSwarmOrder';
 import { Button } from '@/components/ui/Button';
 import {
   declareMovementIntent,
+  flyIntent,
+  passActivationIntent,
   standIntent,
 } from '@/lib/multiplayer/gameIntentMap';
 import {
@@ -19,15 +22,18 @@ import {
   isJumpRefused,
   offeredMoves,
 } from '@/lib/multiplayer/hostedMovementModes';
+import { useGameplaySelector } from '@/stores/useGameplayStore';
 import {
   MovementType,
   type Facing,
   type IMovementCapability,
 } from '@/types/gameplay';
+import { isInFlight } from '@/utils/gameplay/aerospace/flightState';
 import { shakeOffSwarmOffer } from '@/utils/gameplay/battlearmor/swarmShakeOff';
 import { validateCommitReadiness } from '@/utils/gameplay/movement/commitValidationContext';
 import { validateProneTurn } from '@/utils/gameplay/movement/proneTurn';
 import { hasPendingStandaloneStandUp } from '@/utils/gameplay/movement/standaloneStandUp';
+import { createRecoveredGridFromSession } from '@/utils/gameplay/sessionTerrain';
 
 import type { IActionControlContext } from './NetworkedGameSurface.actionContext';
 
@@ -75,15 +81,58 @@ export function PhoneLabel({
   );
 }
 
-export function MoveOrder({
-  id,
-  context,
-  draft,
-}: {
+interface IMoveOrderProps {
   readonly id: string;
   readonly context: IActionControlContext;
   readonly draft?: IMoveDraftControl;
-}): React.ReactElement {
+}
+
+/** Flight orders for an aircraft in flight, movement buttons for the rest. */
+export function MoveOrder(props: IMoveOrderProps): React.ReactElement {
+  return isInFlight(props.context.session.currentState.units[props.id]) ? (
+    <FlightOrder {...props} />
+  ) : (
+    <GroundMoveOrder {...props} />
+  );
+}
+
+/** The flight panel, sending its orders to the server. */
+function FlightOrder({ id, context }: IMoveOrderProps): React.ReactElement {
+  const { session, authorPeerId, onSendIntent, enabled, describedBy } = context;
+  const setFlightOrders = useGameplaySelector((state) => state.setFlightOrders);
+  const grid = useMemo(
+    () => createRecoveredGridFromSession(session),
+    [session],
+  );
+  // This surface installs no session in the store, so the draft is dropped
+  // here when the turn or the unit changes.
+  useEffect(
+    () => () => setFlightOrders(null),
+    [session.id, session.currentState.turn, id, setFlightOrders],
+  );
+  return (
+    <FlightOrders
+      session={session}
+      grid={grid}
+      unitId={id}
+      disabled={!enabled}
+      describedBy={describedBy}
+      onCommit={(orders) =>
+        onSendIntent(
+          orders
+            ? flyIntent(authorPeerId, { unitId: id, orders })
+            : passActivationIntent(authorPeerId, id),
+        )
+      }
+    />
+  );
+}
+
+function GroundMoveOrder({
+  id,
+  context,
+  draft,
+}: IMoveOrderProps): React.ReactElement {
   const {
     session,
     authorPeerId,

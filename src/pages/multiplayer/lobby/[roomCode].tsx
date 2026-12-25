@@ -7,6 +7,7 @@ import { useEffect, useMemo, useState } from 'react';
 import type { MultiplayerTokenState } from '@/lib/multiplayer/client/playerToken';
 import type { IMatchSeat } from '@/types/multiplayer/Lobby';
 
+import { DamagedMatch } from '@/components/multiplayer/DamagedMatch';
 import { HomeDoorControl } from '@/components/multiplayer/HomeDoorControl';
 import { LobbyMenu } from '@/components/multiplayer/LobbyMenu';
 import { LobbyPanel } from '@/components/multiplayer/LobbyPanel';
@@ -479,6 +480,14 @@ export default function LobbyPage(): React.ReactElement {
   }
 
   if (session.status === 'reload-required') return <ReplayReloadRequired />;
+
+  if (session.closedInfo?.code === 'MATCH_QUARANTINED' && resolution)
+    return (
+      <DamagedMatch
+        matchId={resolution.matchId}
+        wireToken={tokenState.wireToken}
+      />
+    );
 
   const failure = lobbyFailure(session);
   if (failure) {

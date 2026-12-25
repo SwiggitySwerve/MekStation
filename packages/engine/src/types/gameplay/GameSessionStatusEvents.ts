@@ -27,6 +27,7 @@ import type {
   IAttacksRevealedPayload,
   IPhysicalAttackDeclaredPayload,
   IPhysicalAttackResolvedPayload,
+  IPhysicalDisplacement,
   IPilotHitPayload,
   IPSRResolvedPayload,
   IPSRTriggeredPayload,
@@ -599,6 +600,9 @@ export type IGmCorrectionAppliedPayload =
       readonly holdProgress: number;
     };
 
+/** `controllerPlayerId` of a unit whose seat was given to the computer. */
+export const COMPUTER_CONTROLLER = 'computer';
+
 /**
  * What the game master told the other side about `unitId`: where it is, and
  * how much they know of it from now on.
@@ -622,11 +626,14 @@ export interface IUnitControlChangedPayload {
    * took over before that.
    * `controller-disconnected`: the teammate standing in dropped as well.
    * `owner-returned`: the owner is back and commands the unit again.
+   * `given-to-computer`: the computer plays the seat for the rest of the
+   * battle.
    */
   readonly reason:
     | 'owner-disconnected'
     | 'controller-disconnected'
-    | 'owner-returned';
+    | 'owner-returned'
+    | 'given-to-computer';
 }
 
 /**
@@ -793,6 +800,24 @@ export interface ICoolingFlawCheckedPayload {
   readonly active: boolean;
 }
 
+/** An aircraft came down at altitude 0. Its damage follows as events. */
+export interface IAircraftCrashedPayload {
+  readonly unitId: string;
+  /** Where it comes to rest. */
+  readonly position: IHexCoordinate;
+  /** The last try to land it. Absent when nobody could try. */
+  readonly landing?: {
+    readonly targetNumber: number;
+    readonly roll: number;
+    readonly passed: boolean;
+  };
+  readonly damage: number;
+  /** Units pushed out of the hex it came down in. */
+  readonly displacements?: readonly IPhysicalDisplacement[];
+  /** It is lost whatever the damage: in water or off the map. */
+  readonly lost?: 'water' | 'off-map';
+}
+
 /**
  * Union type for all event payloads.
  */
@@ -816,6 +841,7 @@ export type GameEventPayload =
   | IBlueShieldCheckedPayload
   | IRadicalHeatSinksCheckedPayload
   | ICoolingFlawCheckedPayload
+  | IAircraftCrashedPayload
   | IUnitOrderGivenPayload
   | IC3NetworkChosenPayload
   | IAttackDeclaredPayload

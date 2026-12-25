@@ -32,7 +32,10 @@ import {
   VTOLLocation,
 } from '@/types/construction/UnitLocation';
 import { MOTIVE_SYSTEM } from '@/types/gameplay/CampaignCondition';
-import { MAX_ENGINE_HITS } from '@/utils/gameplay/aerospace/state';
+import {
+  MAX_ENGINE_HITS,
+  SMALL_CRAFT_MAX_ENGINE_HITS,
+} from '@/utils/gameplay/aerospace/state';
 import { ENGINE_DESTRUCTION_THRESHOLD } from '@/utils/gameplay/criticalHitResolution/constants';
 
 import {
@@ -130,7 +133,10 @@ function whyAircraftStaysHome(
     safeThrust !== undefined &&
     engineHits > 0 &&
     engineHits * thrustPerEngineHit >= safeThrust;
-  return engineHits >= MAX_ENGINE_HITS || thrustGone
+  // A small craft loses 1 thrust for each hit where a fighter loses 2.
+  const lastHit =
+    thrustPerEngineHit === 1 ? SMALL_CRAFT_MAX_ENGINE_HITS : MAX_ENGINE_HITS;
+  return engineHits >= lastHit || thrustGone
     ? 'The engine of this aircraft is wrecked. Repair it before it goes out.'
     : undefined;
 }
