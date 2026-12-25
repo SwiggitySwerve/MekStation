@@ -130,15 +130,22 @@ keep their old class, price and time.
 - In a campaign that bars extinct parts a refit can still order one and then
   waits until it is cancelled, as in MekHQ. The refit bar names such parts before
   the order (`barredParts`).
-- When the hours are done the best technician on duty rolls
+- Each new order gets a technician of its own ([refitTechnicians](refitTechnicians.ts)):
+  the most skilled one on duty who has no refit yet, as maintenance hands out
+  its checks. With nobody free the workshop does the work. Who leaves duty is
+  replaced by the best one free, and is back on the refit when back on duty.
+  MekHQ pauses the refit until the player picks someone; nobody is picked by
+  hand here. An older order records none and is finished by the best on duty.
+- Refits still take no hours from repairs or maintenance, so their technicians
+  go on doing both.
+- When the hours are done that technician rolls
   ([refitCheck](refitCheck.ts)): skill, the class's difficulty, the
   [repair site](../maintenance/repairSite.ts) of the active contract and the
   unit's upkeep quirks. A failed roll starts the hours over, once; the second
   end needs no roll. The order records the difficulty, so older orders finish without a
   roll. Work done before a failed roll still counts as started: nothing is paid
   back.
-- Not taken over: renting a better repair site, and a technician of the unit's
-  own.
+- Not taken over: renting a better repair site.
 
 ## Pinned MekHQ
 

@@ -48,6 +48,7 @@ import {
   takeFromStores,
   type IRefitSupply,
 } from '@/lib/campaign/refit/refitStores';
+import { freeRefitTechnician } from '@/lib/campaign/refit/refitTechnicians';
 import { NO_REFIT_WORK, type IRefitWork } from '@/lib/campaign/refit/refitWork';
 import {
   orderPriceRefusal,
@@ -193,7 +194,10 @@ export function quoteRefit(
       difficulty !== undefined && {
         target: refitTarget(
           campaign,
-          useCampaignRosterStore.getState().pilots,
+          freeRefitTechnician(
+            campaign.refitOrders ?? [],
+            useCampaignRosterStore.getState().pilots,
+          ),
           unitId,
           difficulty,
         ),
@@ -359,6 +363,11 @@ export async function commitRefitOrder(
           : {}),
         ...(refitCostsQuality(refitClass) && { costsQuality: true }),
         difficulty: refitDifficulty(refitClass),
+        technicianId:
+          freeRefitTechnician(
+            latest.refitOrders ?? [],
+            useCampaignRosterStore.getState().pilots,
+          )?.pilotId ?? null,
         targetDesign,
       };
       const ordered = refitRequests(latest, finalOrder.id, toBuy);
