@@ -67,14 +67,15 @@ it('salvages beaten tanks and takes their crews prisoner', async () => {
       needs: 'a victory over tanks with a prisoner',
       firstSeed: 1,
       play: fight,
+      // Pirates bring a 'Mech now and then even to this campaign.
       fits: (battle) =>
+        battle.enemies.every(({ unitRef }) =>
+          unitRef.startsWith('vehicles:'),
+        ) &&
         battle.receipt.result === 'victory' &&
         (battle.desk.prisoners?.prisoners.length ?? 0) > 0,
     });
     expect(enemies.length).toBeGreaterThan(0);
-    expect(
-      enemies.filter(({ unitRef }) => !unitRef.startsWith('vehicles:')),
-    ).toEqual([]);
     const wrecks = Object.values(desk.salvage)[0]!.candidates.filter(
       ({ source }) => source === 'unit',
     );
