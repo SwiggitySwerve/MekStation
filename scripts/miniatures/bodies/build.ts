@@ -22,7 +22,6 @@ import { griffin } from './griffin';
 import { javelin, JAVELIN_PRINT } from './javelin';
 import { bounds, isSolid, shells } from './measure';
 import { weldKey, type IPart, type Mesh } from './mesh';
-import { phoenixHawk } from './phoenixhawk';
 import { rifleman } from './rifleman';
 import { splitParts } from './sculpted';
 import { SCULPTED } from './sculptedBodies';
@@ -93,7 +92,6 @@ export const BODIES: Readonly<Record<string, IBodyEntry>> = {
   spider: { make: spider },
   commando: { make: commando },
   griffin: { make: griffin },
-  phoenixhawk: { make: phoenixHawk },
   rifleman: { make: rifleman },
   stinger: fromPrint(STINGER_PRINT, stinger),
   cyclops: fromPrint(CYCLOPS_PRINT, cyclops),

@@ -1,10 +1,7 @@
 /**
- * The shadow-parity runner (task 5.7; 5.2's explicit non-claim, D10).
- *
- * 5.2 built the state machine and left the thing that DRIVES it unbuilt:
- * something has to replay the journal beside the live snapshot, compare
- * them, and either cut the campaign over or block it. Without that, a
- * campaign entering `shadowing` stayed there forever.
+ * The shadow-parity runner (D10): replays the journal beside the live
+ * snapshot, compares the two, and cuts a `shadowing` campaign over or
+ * blocks it.
  *
  * The comparison is the whole safety story of the cutover, so it is done
  * on the projections rather than on anything cheaper. Comparing event

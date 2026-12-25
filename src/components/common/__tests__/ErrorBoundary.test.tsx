@@ -11,10 +11,7 @@ import {
 } from '@testing-library/react';
 import React from 'react';
 
-import {
-  ErrorBoundary,
-  useErrorBoundary,
-} from '@/components/common/ErrorBoundary';
+import { ErrorBoundary } from '@/components/common/ErrorBoundary';
 
 // Mock navigator.clipboard
 const mockClipboard = {
@@ -88,16 +85,6 @@ describe('ErrorBoundary', () => {
   });
 
   describe('Basic functionality', () => {
-    it('should render children when there is no error', () => {
-      render(
-        <ErrorBoundary>
-          <div>Child content</div>
-        </ErrorBoundary>,
-      );
-
-      expect(screen.getByText('Child content')).toBeInTheDocument();
-    });
-
     it('should render error UI when child throws', () => {
       render(
         <ErrorBoundary componentName="TestComponent">
@@ -134,70 +121,18 @@ describe('ErrorBoundary', () => {
         screen.queryByText('Something went wrong'),
       ).not.toBeInTheDocument();
     });
-
-    it('should call onError callback when error occurs', () => {
-      const onError = jest.fn();
-
-      render(
-        <ErrorBoundary onError={onError}>
-          <ThrowingComponent />
-        </ErrorBoundary>,
-      );
-
-      expect(onError).toHaveBeenCalled();
-      const mockCall = onError.mock as MockCall;
-      const errorArg = mockCall.calls[0][0];
-      if (!(errorArg instanceof Error)) {
-        throw new Error('Expected Error instance');
-      }
-      expect(errorArg).toBeInstanceOf(Error);
-      expect(errorArg.message).toBe('Test error');
-    });
   });
 
   describe('Recovery', () => {
-    it('should show Try Again button for recoverable errors', () => {
-      render(
-        <ErrorBoundary>
-          <ThrowingComponent />
-        </ErrorBoundary>,
-      );
-
-      expect(
-        screen.getByRole('button', { name: /Try Again/i }),
-      ).toBeInTheDocument();
-    });
-
     it('should track recovery attempts', () => {
       render(
-        <ErrorBoundary maxRecoveryAttempts={3}>
+        <ErrorBoundary>
           <ThrowingComponent />
         </ErrorBoundary>,
       );
 
       const tryAgainButton = screen.getByRole('button', { name: /Try Again/i });
       expect(tryAgainButton.textContent).toContain('1/3');
-    });
-
-    it('should provide Reset button for user', () => {
-      render(
-        <ErrorBoundary>
-          <ThrowingComponent shouldThrow={true} />
-        </ErrorBoundary>,
-      );
-
-      expect(screen.getByText('Something went wrong')).toBeInTheDocument();
-
-      // Reset button should be available
-      const resetButton = screen.getByRole('button', { name: /Reset/i });
-      expect(resetButton).toBeInTheDocument();
-
-      // Clicking reset should attempt to clear error (will throw again in this test)
-      // This verifies the button is functional
-      fireEvent.click(resetButton);
-
-      // Since the component still throws, we'll be back in error state
-      // The important thing is that handleReset was called (console.log verifies this)
     });
   });
 
@@ -345,28 +280,6 @@ describe('ErrorBoundary', () => {
       expect(window.alert).not.toHaveBeenCalled();
     });
 
-    it('reports a synchronous clipboard throw and remains retryable', async () => {
-      mockClipboard.writeText.mockImplementationOnce(() => {
-        throw new Error('Clipboard unavailable');
-      });
-      renderError();
-      const report = screen.getByRole('button', { name: /Report Error/i });
-
-      fireEvent.click(report);
-
-      expect(await screen.findByRole('alert')).toHaveTextContent(
-        /failed to copy/i,
-      );
-      expect(report).toBeEnabled();
-      fireEvent.click(report);
-      await waitFor(() =>
-        expect(screen.getByRole('status')).toHaveTextContent(
-          /copied to clipboard/i,
-        ),
-      );
-      expect(window.alert).not.toHaveBeenCalled();
-    });
-
     it.each(['Reset', 'Try Again'])(
       'ignores an old completion after %s creates a new error and copy attempt',
       async (action) => {
@@ -464,69 +377,29 @@ describe('ErrorBoundary', () => {
       );
     });
   });
-
-  describe('Recoverability detection', () => {
-    it('should identify TypeError as recoverable', () => {
-      const ThrowTypeError = () => {
-        throw new TypeError('Type error');
-      };
-
-      render(
-        <ErrorBoundary>
-          <ThrowTypeError />
-        </ErrorBoundary>,
-      );
-
-      expect(
-        screen.getByRole('button', { name: /Try Again/i }),
-      ).toBeInTheDocument();
-    });
-  });
 });
 
-describe('useErrorBoundary hook', () => {
-  const TestHookComponent = () => {
-    const { error, handleError, clearError, hasError } = useErrorBoundary();
-
-    return (
-      <div>
-        <span data-testid="has-error">{hasError.toString()}</span>
-        <span data-testid="error-message">{error?.message || 'No error'}</span>
-        <button
-          onClick={() =>
-            handleError(new Error('Hook error'), { componentStack: '' })
-          }
-        >
-          Trigger Error
-        </button>
-        <button onClick={clearError}>Clear Error</button>
-      </div>
-    );
+it('stops offering Try Again after the last attempt of a child that keeps failing', () => {
+  jest.spyOn(console, 'error').mockImplementation(() => {});
+  const Failing = (): React.ReactElement => {
+    throw new Error('Still broken');
   };
+  render(
+    <ErrorBoundary>
+      <Failing />
+    </ErrorBoundary>,
+  );
+  const tryAgain = (label: string) =>
+    fireEvent.click(screen.getByRole('button', { name: label }));
 
-  it('should initialize with no error', () => {
-    render(<TestHookComponent />);
+  tryAgain('Try Again (1/3)');
+  tryAgain('Try Again (2/3)');
+  tryAgain('Try Again (3/3)');
+  expect(screen.queryByRole('button', { name: /Try Again/ })).toBeNull();
 
-    expect(screen.getByTestId('has-error').textContent).toBe('false');
-    expect(screen.getByTestId('error-message').textContent).toBe('No error');
-  });
-
-  it('should set error when handleError is called', () => {
-    render(<TestHookComponent />);
-
-    fireEvent.click(screen.getByRole('button', { name: 'Trigger Error' }));
-
-    expect(screen.getByTestId('has-error').textContent).toBe('true');
-    expect(screen.getByTestId('error-message').textContent).toBe('Hook error');
-  });
-
-  it('should clear error when clearError is called', () => {
-    render(<TestHookComponent />);
-
-    fireEvent.click(screen.getByRole('button', { name: 'Trigger Error' }));
-    expect(screen.getByTestId('has-error').textContent).toBe('true');
-
-    fireEvent.click(screen.getByRole('button', { name: 'Clear Error' }));
-    expect(screen.getByTestId('has-error').textContent).toBe('false');
-  });
+  fireEvent.click(screen.getByRole('button', { name: 'Reset' }));
+  expect(
+    screen.getByRole('button', { name: 'Try Again (1/3)' }),
+  ).toBeInTheDocument();
+  jest.restoreAllMocks();
 });

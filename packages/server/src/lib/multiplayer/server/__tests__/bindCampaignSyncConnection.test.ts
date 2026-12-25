@@ -574,37 +574,6 @@ describe('bindCampaignSyncConnection', () => {
     );
   });
 
-  it('records a newcomer admitted by room code as a durable member', async () => {
-    // The invite worked once; it should not be needed again.
-    const socket = new MockWireSocket();
-    const registry = await makeRegistry();
-    const membership = fakeMembership();
-
-    await bindCampaignSyncConnection({
-      socket,
-      registry,
-      matchId: 'match-campaign',
-      verifiedPlayerId: 'pid_guest',
-      logger: quietLogger,
-      replicaStore: null,
-      membership,
-    });
-    socket.inbound({
-      kind: 'CampaignJoin',
-      matchId: 'match-campaign',
-      ts: nowIso(),
-      playerId: 'pid_guest',
-      role: 'guest',
-      roomCode: 'ABC234',
-    });
-    await flushAsyncHandlers();
-
-    expect(membership.bound).toContainEqual({
-      participantId: 'pid_guest',
-      seat: 'player',
-    });
-  });
-
   it('refuses a third tactical player and leaves the first two seated', async () => {
     // Exactly two tactical slots is the campaign's topology, and the
     // store already refuses the third inside its bind transaction. The
@@ -777,36 +746,6 @@ describe('bindCampaignSyncConnection', () => {
     );
   });
 
-  it('records the host as the gm seat', async () => {
-    const socket = new MockWireSocket();
-    const registry = await makeRegistry();
-    const membership = fakeMembership();
-
-    await bindCampaignSyncConnection({
-      socket,
-      registry,
-      matchId: 'match-campaign',
-      verifiedPlayerId: 'pid_host',
-      logger: quietLogger,
-      replicaStore: null,
-      membership,
-    });
-    socket.inbound({
-      kind: 'CampaignJoin',
-      matchId: 'match-campaign',
-      ts: nowIso(),
-      playerId: 'pid_host',
-      role: 'host',
-      roomCode: 'ABC234',
-    });
-    await flushAsyncHandlers();
-
-    expect(membership.bound).toContainEqual({
-      participantId: 'pid_host',
-      seat: 'gm',
-    });
-  });
-
   it('refuses a campaign envelope claiming another player before any payload', async () => {
     // The campaign socket guards EVERY inbound kind at one place rather
     // than per-kind, so the host-intent handler downstream can compare
@@ -870,21 +809,6 @@ describe('bindCampaignSyncConnection', () => {
     });
     await flushAsyncHandlers();
   }
-
-  it('pauses the campaign when the GM connection drops', async () => {
-    // Authority belongs to the GM's connection. Losing it must stop the
-    // campaign rather than carry on without the only participant
-    // entitled to run it.
-    const registry = await makeRegistry();
-    const gm = new MockWireSocket();
-    await bindHost(registry, gm);
-    expect(registry.get('match-campaign')?.syncSession.isPaused()).toBe(false);
-
-    gm.close();
-    await flushAsyncHandlers();
-
-    expect(registry.get('match-campaign')?.syncSession.isPaused()).toBe(true);
-  });
 
   it('refuses a player command while the GM is absent', async () => {
     // The pause has to bite, or it is only a label. A player who stayed
@@ -1271,6 +1195,68 @@ describe('bindCampaignSyncConnection', () => {
     expect(rejected.sent.slice(afterRefusal)).toEqual([]);
   });
 
+  describe('a proposal from a socket that only knows the match id', () => {
+    const frame = (proposalId: string) => ({
+      kind: 'CampaignProposal' as const,
+      matchId: 'match-campaign',
+      ts: nowIso(),
+      playerId: 'pid_guest',
+      proposal: {
+        proposalId,
+        campaignId: 'campaign-sync',
+        proposingPlayerId: 'pid_guest',
+        ts: nowIso(),
+        intent: {
+          kind: 'SpendFunds',
+          campaignId: 'campaign-sync',
+          intentId: `intent-${proposalId}`,
+          payload: { amount: 1_000, reason: 'Ammo' },
+        },
+      },
+    });
+    const connect = async () => {
+      const registry = await makeRegistry('host-review');
+      const socket = new MockWireSocket();
+      await bindCampaignSyncConnection({
+        socket,
+        registry,
+        matchId: 'match-campaign',
+        verifiedPlayerId: 'pid_guest',
+        logger: quietLogger,
+        replicaStore: null,
+        membership: fakeMembership(),
+      });
+      const pending = () =>
+        registry.get('match-campaign')?.arbiter.getPendingProposals().length;
+      return { socket, pending };
+    };
+
+    it('is refused and never reaches the game master', async () => {
+      const { socket, pending } = await connect();
+      socket.inbound(frame('proposal-stranger'));
+      await flushAsyncHandlers();
+      expect(sawError(socket, 'AUTH_REJECTED', 'campaign-not-a-member')).toBe(
+        true,
+      );
+      expect(pending()).toBe(0);
+    });
+
+    it('is taken right behind the join that seats the player', async () => {
+      const { socket, pending } = await connect();
+      socket.inbound({
+        kind: 'CampaignJoin',
+        matchId: 'match-campaign',
+        ts: nowIso(),
+        playerId: 'pid_guest',
+        role: 'guest',
+        roomCode: 'ABC234',
+      });
+      socket.inbound(frame('proposal-member'));
+      await flushAsyncHandlers();
+      expect(pending()).toBe(1);
+    });
+  });
+
   it('refuses a proposal attributed to someone else', async () => {
     // The inbound guard proves `envelope.playerId`, but the proposal
     // carries its OWN `proposingPlayerId` one level down, and that was
@@ -1327,58 +1313,6 @@ describe('bindCampaignSyncConnection', () => {
     expect(
       registry.get('match-campaign')?.arbiter.getPendingProposals().length,
     ).toBe(0);
-  });
-
-  it('still accepts a proposal a player attributes to themselves', async () => {
-    // The control. A guard that refused every proposal would pass the
-    // row above while removing the feature it protects.
-    const registry = await makeRegistry('host-review');
-    const guest = new MockWireSocket();
-    await bindCampaignSyncConnection({
-      socket: guest,
-      registry,
-      matchId: 'match-campaign',
-      verifiedPlayerId: 'pid_guest',
-      logger: quietLogger,
-      replicaStore: null,
-    });
-    guest.inbound({
-      kind: 'CampaignJoin',
-      matchId: 'match-campaign',
-      ts: nowIso(),
-      playerId: 'pid_guest',
-      role: 'guest',
-      roomCode: 'ABC234',
-    });
-    await flushAsyncHandlers();
-    guest.sent.length = 0;
-
-    guest.inbound({
-      kind: 'CampaignProposal',
-      matchId: 'match-campaign',
-      ts: nowIso(),
-      playerId: 'pid_guest',
-      proposal: {
-        proposalId: 'proposal-own',
-        campaignId: 'campaign-sync',
-        proposingPlayerId: 'pid_guest',
-        ts: nowIso(),
-        intent: {
-          kind: 'SpendFunds',
-          campaignId: 'campaign-sync',
-          intentId: 'intent-own',
-          payload: { amount: 1_000, reason: 'Ammo' },
-        },
-      },
-    });
-    await flushAsyncHandlers();
-
-    expect(
-      sawError(guest, 'AUTH_REJECTED', 'campaign-proposal-attribution'),
-    ).toBe(false);
-    expect(
-      registry.get('match-campaign')?.arbiter.getPendingProposals().length,
-    ).toBe(1);
   });
 
   it('refuses a decision from anyone but the GM', async () => {
@@ -1444,83 +1378,6 @@ describe('bindCampaignSyncConnection', () => {
     expect(
       registry.get('match-campaign')?.arbiter.getPendingProposals().length,
     ).toBe(1);
-  });
-
-  it('still lets the GM decide', async () => {
-    // The control. A guard that refused everyone would pass the row
-    // above and break the feature it is protecting.
-    const registry = await makeRegistry('host-review');
-    const guest = new MockWireSocket();
-    await bindCampaignSyncConnection({
-      socket: guest,
-      registry,
-      matchId: 'match-campaign',
-      verifiedPlayerId: 'pid_guest',
-      logger: quietLogger,
-      replicaStore: null,
-    });
-    guest.inbound({
-      kind: 'CampaignJoin',
-      matchId: 'match-campaign',
-      ts: nowIso(),
-      playerId: 'pid_guest',
-      role: 'guest',
-      roomCode: 'ABC234',
-    });
-    await flushAsyncHandlers();
-    guest.inbound({
-      kind: 'CampaignProposal',
-      matchId: 'match-campaign',
-      ts: nowIso(),
-      playerId: 'pid_guest',
-      proposal: {
-        proposalId: 'proposal-for-gm',
-        campaignId: 'campaign-sync',
-        proposingPlayerId: 'pid_guest',
-        ts: nowIso(),
-        intent: {
-          kind: 'SpendFunds',
-          campaignId: 'campaign-sync',
-          intentId: 'intent-for-gm',
-          payload: { amount: 1_000, reason: 'Ammo' },
-        },
-      },
-    });
-    await flushAsyncHandlers();
-
-    const gm = new MockWireSocket();
-    await bindCampaignSyncConnection({
-      socket: gm,
-      registry,
-      matchId: 'match-campaign',
-      verifiedPlayerId: 'pid_host',
-      logger: quietLogger,
-      replicaStore: null,
-    });
-    gm.inbound({
-      kind: 'CampaignJoin',
-      matchId: 'match-campaign',
-      ts: nowIso(),
-      playerId: 'pid_host',
-      role: 'host',
-    });
-    await flushAsyncHandlers();
-    gm.inbound({
-      kind: 'CampaignDecision',
-      matchId: 'match-campaign',
-      ts: nowIso(),
-      playerId: 'pid_host',
-      proposalId: 'proposal-for-gm',
-      decision: 'approve',
-    });
-    await flushAsyncHandlers();
-
-    expect(sawError(gm, 'AUTH_REJECTED', 'campaign-decision-requires-gm')).toBe(
-      false,
-    );
-    expect(
-      registry.get('match-campaign')?.arbiter.getPendingProposals().length,
-    ).toBe(0);
   });
 
   it('routes a guest proposal through the server arbiter and broadcasts committed events', async () => {

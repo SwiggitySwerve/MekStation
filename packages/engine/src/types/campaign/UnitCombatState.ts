@@ -10,10 +10,6 @@
  * defines what it *currently has* after wear and tear. Repair flows
  * eventually return combat state toward construction state.
  *
- * Phase 3 Wave 2 — `add-post-battle-processor`. Wave 3 (salvage/repair)
- * will consume this. Wave 5 (engine wiring) will populate it via the
- * `pendingBattleOutcomes` queue + `postBattleProcessor`.
- *
  * @module types/campaign/UnitCombatState
  */
 
@@ -212,10 +208,9 @@ export interface IUnitMountedPart {
 }
 
 /**
- * Per Wave 3b (`add-repair-queue-integration`): the "full health"
- * reference state for a unit, used by the repair queue builder to
- * diff against current `IUnitCombatState` and emit one ticket per
- * damaged location, destroyed component, and depleted ammo bin.
+ * The "full health" reference state for a unit, used by the repair queue
+ * builder to diff against current `IUnitCombatState` and emit one ticket
+ * per damaged location, destroyed component, and depleted ammo bin.
  *
  * Source of truth: the unit's construction state at deploy time. The
  * builder treats absent locations as "unknown max" (skip diffing) so

@@ -7,6 +7,7 @@ import type {
   IGameCreatedPayload,
   IGameEndedPayload,
   IGameEvent,
+  IGmCorrectionAppliedPayload,
   IIndirectFireSpotterSelectedPayload,
   IInitiativeOrderSetPayload,
   IInitiativeRolledPayload,
@@ -20,13 +21,16 @@ import { criticalOutcome } from '@/components/gameplay/damageFeedback';
 import { isCompleteSentence } from '@/components/gameplay/EventLogDisplay.conditionText';
 import { rollComparison } from '@/components/gameplay/rollReadout';
 import { deriveLabelNames } from '@/components/gameplay/tabletop/labelNames';
-import { revealedWeaponNames } from '@/components/gameplay/turnSequence/shotSummary';
 import {
   battleOutcomeLabel,
   initiativeRerolls,
   initiativeScores,
   turnSideLabel,
 } from '@/components/gameplay/turnSequence/turnPresentation';
+import {
+  mountKey,
+  revealedWeaponNames,
+} from '@/lib/battle-session/battleWeaponNames';
 import {
   GameEventType,
   type GameSide,
@@ -168,6 +172,33 @@ function textAfterActor(line: string, actor?: string): string {
     : line;
 }
 
+/** An attack as the game master ruled it: the row of a shot, marked GM. */
+function gmAttackRow(
+  events: readonly IGameEvent[],
+  index: number,
+  unit: (id: unknown) => IReplayLogUnit | undefined,
+  known?: Readonly<Record<string, string>>,
+): RowParts | undefined {
+  const ruled = events[index].payload as IGmCorrectionAppliedPayload;
+  // Hidden information can cut what the attack did.
+  if (ruled.family !== 'attack' || typeof ruled.hit !== 'boolean')
+    return undefined;
+  const { attackerId, weaponId, attackType, hit } = ruled;
+  const weapons = known ?? revealedWeaponNames(events.slice(0, index));
+  const by = attackType
+    ? physicalAttackTypeLabel(attackType).replace(/[-_]/g, ' ')
+    : attackerId && weaponId && weapons[mountKey(attackerId, weaponId)];
+  const name = by || 'Unidentified shot';
+  return {
+    icon: hit ? 'attack' : 'miss',
+    actor: unit(attackerId),
+    text: `${name.charAt(0).toUpperCase()}${name.slice(1)} (GM)`,
+    target: unit(ruled.unitId),
+    result: hit ? (damageAt(ruled.damage, ruled.location) ?? 'Hit') : 'Miss',
+    muted: !hit,
+  };
+}
+
 function rowParts(
   events: readonly IGameEvent[],
   index: number,
@@ -216,6 +247,8 @@ function rowParts(
         muted: !shot.hit,
       };
     }
+    case GameEventType.GmCorrectionApplied:
+      return gmAttackRow(events, index, unit, weapons);
     case GameEventType.SpottingDeclared: {
       const spotting = event.payload as ISpottingDeclaredPayload;
       return {

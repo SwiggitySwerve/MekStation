@@ -1,19 +1,16 @@
 import { EngineType } from '@/types/construction/EngineType';
+import { calculateAmmoBVPools } from '@/utils/construction/battleValueAmmo';
 import {
   calculateTMM,
   calculateDefensiveBV,
-  calculateOffensiveBV,
-  calculateTotalBV,
   calculateOffensiveBVWithHeatTracking,
   calculateOffensiveSpeedFactor,
   calculateExplosivePenalties,
-  calculateAmmoBVWithExcessiveCap,
   getCockpitModifier,
   type DefensiveBVConfig,
   type ExplosiveEquipmentEntry,
   type ExplosivePenaltyConfig,
   type MechLocation,
-  type CockpitType,
 } from '@/utils/construction/battleValueCalculations';
 import { resetCatalogCache } from '@/utils/construction/equipmentBVResolver';
 
@@ -53,217 +50,183 @@ describe('battleValueCalculations', () => {
     });
   });
 
-  describe('calculateOffensiveBV()', () => {
-    it('should apply rear and targeting computer modifiers', () => {
-      const offensive = calculateOffensiveBV(
-        [{ id: 'medium-laser' }, { id: 'ac-10', rear: true }],
-        true,
-      );
+  // ============================================================================
+  // OFFENSIVE BV CALCULATION - TDD TESTS (MegaMek-accurate with Heat Tracking)
+  // ============================================================================
 
-      // medium-laser: 46 * 1.25 = 57.5
-      // ac-10 rear: 123 * 0.5 = 61.5, then *1.25 = 76.875
-      // No intermediate rounding — accumulate as float
-      expect(offensive).toBeCloseTo(134.375, 2);
-    });
-  });
+  describe('calculateOffensiveBVWithHeatTracking() - MegaMek-accurate', () => {
+    /**
+     * Helper: Build offensive BV config from a canonical unit fixture
+     */
+    function buildOffensiveBVConfig(unit: CanonicalBVUnit) {
+      return {
+        weapons: unit.weapons,
+        tonnage: unit.tonnage,
+        walkMP: unit.walkMP,
+        runMP: unit.runMP,
+        jumpMP: unit.jumpMP,
+        heatDissipation: unit.heatSinks.count, // Single heat sinks = count dissipation
+      };
+    }
 
-  describe('calculateTotalBV()', () => {
-    const config = {
-      totalArmorPoints: 120,
-      totalStructurePoints: 60,
-      tonnage: 50,
-      heatSinkCapacity: 16,
-      walkMP: 5,
-      runMP: 8,
-      jumpMP: 4,
-      weapons: [{ id: 'medium-laser' }, { id: 'lrm-10' }],
-      hasTargetingComputer: true,
-      hasDefensiveEquipment: true,
-    };
+    describe('heat tracking algorithm', () => {
+      it('should apply 50% penalty to weapons when cumulative heat exceeds heat efficiency', () => {
+        // Awesome AWS-8Q: 3×PPC (10 heat each) + 1×ML (3 heat)
+        // Heat sinks: 28 (single) = 28 dissipation
+        // Heat efficiency = 6 + 28 - 2 = 32
+        //
+        // Sorted by BV descending: PPC (176), PPC (176), PPC (176), ML (46)
+        // Weapon 1 (PPC): heatSum = 10, exceeded=false → full BV = 176, 10 < 32
+        // Weapon 2 (PPC): heatSum = 20, exceeded=false → full BV = 176, 20 < 32
+        // Weapon 3 (PPC): heatSum = 30, exceeded=false → full BV = 176, 30 < 32
+        // Weapon 4 (ML):  heatSum = 33, exceeded=false → full BV = 46, 33 >= 32 → exceeded
+        // All weapons fit within heat efficiency threshold
+        const awesome = CANONICAL_BV_UNITS.find(
+          (u) => u.id === 'awesome-aws-8q',
+        )!;
+        const config = buildOffensiveBVConfig(awesome);
 
-    it('should calculate total BV from defensive and offensive values', () => {
-      const total = calculateTotalBV(config);
-      expect(total).toBeGreaterThan(0);
-    });
+        const result = calculateOffensiveBVWithHeatTracking(config);
 
-    // ============================================================================
-    // OFFENSIVE BV CALCULATION - TDD TESTS (MegaMek-accurate with Heat Tracking)
-    // ============================================================================
-
-    describe('calculateOffensiveBV() - MegaMek-accurate with Heat Tracking', () => {
-      /**
-       * Helper: Build offensive BV config from a canonical unit fixture
-       */
-      function buildOffensiveBVConfig(unit: CanonicalBVUnit) {
-        return {
-          weapons: unit.weapons,
-          tonnage: unit.tonnage,
-          walkMP: unit.walkMP,
-          runMP: unit.runMP,
-          jumpMP: unit.jumpMP,
-          heatDissipation: unit.heatSinks.count, // Single heat sinks = count dissipation
-        };
-      }
-
-      describe('heat tracking algorithm', () => {
-        it('should apply 50% penalty to weapons when cumulative heat exceeds heat efficiency', () => {
-          // Awesome AWS-8Q: 3×PPC (10 heat each) + 1×ML (3 heat)
-          // Heat sinks: 28 (single) = 28 dissipation
-          // Heat efficiency = 6 + 28 - 2 = 32
-          //
-          // Sorted by BV descending: PPC (176), PPC (176), PPC (176), ML (46)
-          // Weapon 1 (PPC): heatSum = 10, exceeded=false → full BV = 176, 10 < 32
-          // Weapon 2 (PPC): heatSum = 20, exceeded=false → full BV = 176, 20 < 32
-          // Weapon 3 (PPC): heatSum = 30, exceeded=false → full BV = 176, 30 < 32
-          // Weapon 4 (ML):  heatSum = 33, exceeded=false → full BV = 46, 33 >= 32 → exceeded
-          // All weapons fit within heat efficiency threshold
-          const awesome = CANONICAL_BV_UNITS.find(
-            (u) => u.id === 'awesome-aws-8q',
-          )!;
-          const config = buildOffensiveBVConfig(awesome);
-
-          const result = calculateOffensiveBVWithHeatTracking(config);
-
-          // All 3 PPCs + ML at full BV (weapon that crosses threshold gets full BV)
-          // 176 + 176 + 176 + 46 = 574
-          expect(result.weaponBV).toBeCloseTo(574, 0);
-        });
-
-        it('should NOT apply penalty when heat is within dissipation', () => {
-          // Locust LCT-1V: 1×ML (3 heat) + 2×MG (0 heat)
-          // Heat sinks: 10 = 10 dissipation
-          // Running heat: 2
-          //
-          // Sorted by BV: ML (46), MG (5), MG (5)
-          // Weapon 1 (ML): cumulative = 2 + 3 = 5 <= 10 → no penalty → 46
-          // Weapon 2 (MG): cumulative = 5 + 0 = 5 <= 10 → no penalty → 5
-          // Weapon 3 (MG): cumulative = 5 + 0 = 5 <= 10 → no penalty → 5
-          const locust = CANONICAL_BV_UNITS.find(
-            (u) => u.id === 'locust-lct-1v',
-          )!;
-          const config = buildOffensiveBVConfig(locust);
-
-          const result = calculateOffensiveBVWithHeatTracking(config);
-
-          // No penalty: 46 + 5 + 5 = 56
-          expect(result.weaponBV).toBe(56);
-        });
-
-        it('should apply partial penalties based on incremental heat', () => {
-          // Hunchback HBK-4G: 1×AC/20 (7 heat) + 2×ML (3 heat each) + 1×SL (1 heat)
-          // Heat sinks: 10 = 10 dissipation
-          // Heat efficiency = 6 + 10 - 2 = 14
-          //
-          // Sorted by BV: AC/20 (303), ML (46), ML (46), SL (9)
-          // Weapon 1 (AC/20): heatSum=7, exceeded=false → 303, 7 < 14
-          // Weapon 2 (ML): heatSum=10, exceeded=false → 46, 10 < 14
-          // Weapon 3 (ML): heatSum=13, exceeded=false → 46, 13 < 14
-          // Weapon 4 (SL): heatSum=14, exceeded=false → 9, 14 >= 14 → exceeded
-          // All weapons within heat efficiency (weapon at threshold gets full BV)
-          const hunchback = CANONICAL_BV_UNITS.find(
-            (u) => u.id === 'hunchback-hbk-4g',
-          )!;
-          const config = buildOffensiveBVConfig(hunchback);
-
-          const result = calculateOffensiveBVWithHeatTracking(config);
-
-          // 303 + 46 + 46 + 9 = 404
-          expect(result.weaponBV).toBeCloseTo(404, 0);
-        });
+        // All 3 PPCs + ML at full BV (weapon that crosses threshold gets full BV)
+        // 176 + 176 + 176 + 46 = 574
+        expect(result.weaponBV).toBeCloseTo(574, 0);
       });
 
-      describe('offensive speed factor calculation', () => {
-        it('should calculate speed factor using MegaMek formula', () => {
-          // Locust: runMP 12, jumpMP 0 → mp = 12
-          // pow(1.7, 1.2) ≈ 1.8886 → round(188.86) / 100 = 1.89
-          const locust = CANONICAL_BV_UNITS.find(
-            (u) => u.id === 'locust-lct-1v',
-          )!;
+      it('should NOT apply penalty when heat is within dissipation', () => {
+        // Locust LCT-1V: 1×ML (3 heat) + 2×MG (0 heat)
+        // Heat sinks: 10 = 10 dissipation
+        // Running heat: 2
+        //
+        // Sorted by BV: ML (46), MG (5), MG (5)
+        // Weapon 1 (ML): cumulative = 2 + 3 = 5 <= 10 → no penalty → 46
+        // Weapon 2 (MG): cumulative = 5 + 0 = 5 <= 10 → no penalty → 5
+        // Weapon 3 (MG): cumulative = 5 + 0 = 5 <= 10 → no penalty → 5
+        const locust = CANONICAL_BV_UNITS.find(
+          (u) => u.id === 'locust-lct-1v',
+        )!;
+        const config = buildOffensiveBVConfig(locust);
 
-          const speedFactor = calculateOffensiveSpeedFactor(
-            locust.runMP,
-            locust.jumpMP,
-          );
+        const result = calculateOffensiveBVWithHeatTracking(config);
 
-          expect(speedFactor).toBeCloseTo(1.89, 2);
-        });
-
-        it('should include half of jump MP in speed calculation', () => {
-          // Stinger: runMP 9, jumpMP 6 → mp = 9 + 3 = 12 → 1.89
-          const stinger = CANONICAL_BV_UNITS.find(
-            (u) => u.id === 'stinger-stg-3r',
-          )!;
-
-          const speedFactor = calculateOffensiveSpeedFactor(
-            stinger.runMP,
-            stinger.jumpMP,
-          );
-
-          expect(speedFactor).toBeCloseTo(1.89, 2);
-        });
-
-        it('should handle slow mechs correctly', () => {
-          // Atlas: runMP 5, jumpMP 0
-          // mp = 5 + 0 = 5
-          // speedFactor = round(pow(1 + (5-5)/10, 1.2) * 100) / 100
-          //             = round(pow(1.0, 1.2) * 100) / 100
-          //             = round(100) / 100
-          //             = 1.0
-          const atlas = CANONICAL_BV_UNITS.find((u) => u.id === 'atlas-as7-d')!;
-
-          const speedFactor = calculateOffensiveSpeedFactor(
-            atlas.runMP,
-            atlas.jumpMP,
-          );
-
-          expect(speedFactor).toBe(1.0);
-        });
+        // No penalty: 46 + 5 + 5 = 56
+        expect(result.weaponBV).toBe(56);
       });
 
-      describe('total offensive BV calculation', () => {
-        it('should calculate total offensive BV for Locust LCT-1V', () => {
-          const locust = CANONICAL_BV_UNITS.find(
-            (u) => u.id === 'locust-lct-1v',
-          )!;
-          const config = buildOffensiveBVConfig(locust);
+      it('should apply partial penalties based on incremental heat', () => {
+        // Hunchback HBK-4G: 1×AC/20 (7 heat) + 2×ML (3 heat each) + 1×SL (1 heat)
+        // Heat sinks: 10 = 10 dissipation
+        // Heat efficiency = 6 + 10 - 2 = 14
+        //
+        // Sorted by BV: AC/20 (303), ML (46), ML (46), SL (9)
+        // Weapon 1 (AC/20): heatSum=7, exceeded=false → 303, 7 < 14
+        // Weapon 2 (ML): heatSum=10, exceeded=false → 46, 10 < 14
+        // Weapon 3 (ML): heatSum=13, exceeded=false → 46, 13 < 14
+        // Weapon 4 (SL): heatSum=14, exceeded=false → 9, 14 >= 14 → exceeded
+        // All weapons within heat efficiency (weapon at threshold gets full BV)
+        const hunchback = CANONICAL_BV_UNITS.find(
+          (u) => u.id === 'hunchback-hbk-4g',
+        )!;
+        const config = buildOffensiveBVConfig(hunchback);
 
-          const result = calculateOffensiveBVWithHeatTracking(config);
+        const result = calculateOffensiveBVWithHeatTracking(config);
 
-          // Weapon BV: 56, Weight: 20, Base: 76, Factor: 1.89 → round(143.64) = 144
-          expect(result.totalOffensiveBV).toBeCloseTo(144, 0);
-        });
+        // 303 + 46 + 46 + 9 = 404
+        expect(result.weaponBV).toBeCloseTo(404, 0);
+      });
+    });
 
-        it('should calculate total offensive BV for Awesome AWS-8Q (heat-heavy)', () => {
-          const awesome = CANONICAL_BV_UNITS.find(
-            (u) => u.id === 'awesome-aws-8q',
-          )!;
-          const config = buildOffensiveBVConfig(awesome);
+    describe('offensive speed factor calculation', () => {
+      it('should calculate speed factor using MegaMek formula', () => {
+        // Locust: runMP 12, jumpMP 0 → mp = 12
+        // pow(1.7, 1.2) ≈ 1.8886 → round(188.86) / 100 = 1.89
+        const locust = CANONICAL_BV_UNITS.find(
+          (u) => u.id === 'locust-lct-1v',
+        )!;
 
-          const result = calculateOffensiveBVWithHeatTracking(config);
+        const speedFactor = calculateOffensiveSpeedFactor(
+          locust.runMP,
+          locust.jumpMP,
+        );
 
-          // Weapon BV: 574 (all weapons within heat efficiency = 6+28-2 = 32)
-          // Weight bonus: 80
-          // Base offensive: 654
-          // Speed factor: 1.0
-          // Total: 654 * 1.0 = 654 (no intermediate rounding)
-          expect(result.totalOffensiveBV).toBeCloseTo(654, 0);
-        });
+        expect(speedFactor).toBeCloseTo(1.89, 2);
+      });
 
-        it('should calculate total offensive BV for Hunchback HBK-4G', () => {
-          const hunchback = CANONICAL_BV_UNITS.find(
-            (u) => u.id === 'hunchback-hbk-4g',
-          )!;
-          const config = buildOffensiveBVConfig(hunchback);
+      it('should include half of jump MP in speed calculation', () => {
+        // Stinger: runMP 9, jumpMP 6 → mp = 9 + 3 = 12 → 1.89
+        const stinger = CANONICAL_BV_UNITS.find(
+          (u) => u.id === 'stinger-stg-3r',
+        )!;
 
-          const result = calculateOffensiveBVWithHeatTracking(config);
+        const speedFactor = calculateOffensiveSpeedFactor(
+          stinger.runMP,
+          stinger.jumpMP,
+        );
 
-          // Weapon BV: 404 (all within heat efficiency = 6+10-2 = 14)
-          // Weight bonus: 50
-          // Base offensive: 454
-          // Speed factor: 1.37 (runMP 8)
-          // Total: 454 * 1.37 = 621.98 (no intermediate rounding)
-          expect(result.totalOffensiveBV).toBeCloseTo(621.98, 0);
-        });
+        expect(speedFactor).toBeCloseTo(1.89, 2);
+      });
+
+      it('should handle slow mechs correctly', () => {
+        // Atlas: runMP 5, jumpMP 0
+        // mp = 5 + 0 = 5
+        // speedFactor = round(pow(1 + (5-5)/10, 1.2) * 100) / 100
+        //             = round(pow(1.0, 1.2) * 100) / 100
+        //             = round(100) / 100
+        //             = 1.0
+        const atlas = CANONICAL_BV_UNITS.find((u) => u.id === 'atlas-as7-d')!;
+
+        const speedFactor = calculateOffensiveSpeedFactor(
+          atlas.runMP,
+          atlas.jumpMP,
+        );
+
+        expect(speedFactor).toBe(1.0);
+      });
+    });
+
+    describe('total offensive BV calculation', () => {
+      it('should calculate total offensive BV for Locust LCT-1V', () => {
+        const locust = CANONICAL_BV_UNITS.find(
+          (u) => u.id === 'locust-lct-1v',
+        )!;
+        const config = buildOffensiveBVConfig(locust);
+
+        const result = calculateOffensiveBVWithHeatTracking(config);
+
+        // Weapon BV: 56, Weight: 20, Base: 76, Factor: 1.89 → round(143.64) = 144
+        expect(result.totalOffensiveBV).toBeCloseTo(144, 0);
+      });
+
+      it('should calculate total offensive BV for Awesome AWS-8Q (heat-heavy)', () => {
+        const awesome = CANONICAL_BV_UNITS.find(
+          (u) => u.id === 'awesome-aws-8q',
+        )!;
+        const config = buildOffensiveBVConfig(awesome);
+
+        const result = calculateOffensiveBVWithHeatTracking(config);
+
+        // Weapon BV: 574 (all weapons within heat efficiency = 6+28-2 = 32)
+        // Weight bonus: 80
+        // Base offensive: 654
+        // Speed factor: 1.0
+        // Total: 654 * 1.0 = 654 (no intermediate rounding)
+        expect(result.totalOffensiveBV).toBeCloseTo(654, 0);
+      });
+
+      it('should calculate total offensive BV for Hunchback HBK-4G', () => {
+        const hunchback = CANONICAL_BV_UNITS.find(
+          (u) => u.id === 'hunchback-hbk-4g',
+        )!;
+        const config = buildOffensiveBVConfig(hunchback);
+
+        const result = calculateOffensiveBVWithHeatTracking(config);
+
+        // Weapon BV: 404 (all within heat efficiency = 6+10-2 = 14)
+        // Weight bonus: 50
+        // Base offensive: 454
+        // Speed factor: 1.37 (runMP 8)
+        // Total: 454 * 1.37 = 621.98 (no intermediate rounding)
+        expect(result.totalOffensiveBV).toBeCloseTo(621.98, 0);
       });
     });
   });
@@ -272,7 +235,7 @@ describe('battleValueCalculations', () => {
   // INTEGRATION TESTS - CANONICAL UNIT VALIDATION
   // ============================================================================
 
-  describe('calculateTotalBV() - Canonical Unit Integration', () => {
+  describe('Canonical Unit Integration', () => {
     /**
      * Helper: Sum armor points from all locations
      */
@@ -1001,6 +964,18 @@ describe('battleValueCalculations', () => {
         expect(result.totalPenalty).toBe(0);
       });
 
+      it('should protect a side torso with CASE II even with an IS XL engine', () => {
+        const result = calculateExplosivePenalties({
+          equipment: [
+            { location: 'LT', slots: 1, penaltyCategory: 'standard' },
+          ],
+          caseLocations: [],
+          caseIILocations: ['LT'],
+          engineType: EngineType.XL_IS,
+        });
+        expect(result.totalPenalty).toBe(0);
+      });
+
       it('should protect arms with CASE II independently of torso', () => {
         const result = calculateExplosivePenalties({
           equipment: [
@@ -1289,7 +1264,7 @@ describe('battleValueCalculations', () => {
     });
 
     describe('defensive equipment BV contributions', () => {
-      it('should add AMS BV to defensive total', () => {
+      it('adds the defensive equipment BV before the defensive factor', () => {
         const config: DefensiveBVConfig = {
           totalArmorPoints: 100,
           totalStructurePoints: 50,
@@ -1299,126 +1274,10 @@ describe('battleValueCalculations', () => {
           armorType: 'standard',
           structureType: 'standard',
           gyroType: 'standard',
-          defensiveEquipment: ['ams'],
+          defensiveEquipmentBV: 82,
         };
         const result = calculateDefensiveBV(config);
 
-        // AMS BV is 32 (from catalog)
-        // baseDef = 100*2.5 + 50*1.5 + 50*0.5 + 32 = 250 + 75 + 25 + 32 = 382
-        // defensiveFactor = 1 + 2/10 = 1.2 (TMM for 6 MP)
-        // totalDefensiveBV = 382 * 1.2 = 458.4
-        expect(result.totalDefensiveBV).toBeCloseTo(458.4, 1);
-      });
-
-      it('should add ECM BV to defensive total', () => {
-        const config: DefensiveBVConfig = {
-          totalArmorPoints: 100,
-          totalStructurePoints: 50,
-          tonnage: 50,
-          runMP: 6,
-          jumpMP: 0,
-          armorType: 'standard',
-          structureType: 'standard',
-          gyroType: 'standard',
-          defensiveEquipment: ['guardian-ecm'],
-        };
-        const result = calculateDefensiveBV(config);
-
-        // Guardian ECM BV is 61 (from catalog)
-        // baseDef = 100*2.5 + 50*1.5 + 50*0.5 + 61 = 250 + 75 + 25 + 61 = 411
-        // defensiveFactor = 1 + 2/10 = 1.2 (TMM for 6 MP)
-        // totalDefensiveBV = 411 * 1.2 = 493.2
-        expect(result.totalDefensiveBV).toBeCloseTo(493.2, 1);
-      });
-
-      it('should add BAP BV to defensive total', () => {
-        const config: DefensiveBVConfig = {
-          totalArmorPoints: 100,
-          totalStructurePoints: 50,
-          tonnage: 50,
-          runMP: 6,
-          jumpMP: 0,
-          armorType: 'standard',
-          structureType: 'standard',
-          gyroType: 'standard',
-          defensiveEquipment: ['beagle-active-probe'],
-        };
-        const result = calculateDefensiveBV(config);
-
-        // Beagle Active Probe BV is 10 (from catalog)
-        // baseDef = 100*2.5 + 50*1.5 + 50*0.5 + 10 = 250 + 75 + 25 + 10 = 360
-        // defensiveFactor = 1 + 2/10 = 1.2 (TMM for 6 MP)
-        // totalDefensiveBV = 360 * 1.2 = 432
-        expect(result.totalDefensiveBV).toBeCloseTo(432, 1);
-      });
-
-      it('should sum multiple defensive equipment BV contributions', () => {
-        const config: DefensiveBVConfig = {
-          totalArmorPoints: 100,
-          totalStructurePoints: 50,
-          tonnage: 50,
-          runMP: 6,
-          jumpMP: 0,
-          armorType: 'standard',
-          structureType: 'standard',
-          gyroType: 'standard',
-          defensiveEquipment: ['ams', 'guardian-ecm', 'beagle-active-probe'],
-        };
-        const result = calculateDefensiveBV(config);
-
-        // AMS (32) + Guardian ECM (61) + Beagle Active Probe (10) = 103
-        // baseDef = 100*2.5 + 50*1.5 + 50*0.5 + 103 = 250 + 75 + 25 + 103 = 453
-        // defensiveFactor = 1 + 2/10 = 1.2 (TMM for 6 MP)
-        // totalDefensiveBV = 453 * 1.2 = 543.6
-        expect(result.totalDefensiveBV).toBeCloseTo(543.6, 1);
-      });
-
-      it('should handle empty defensive equipment list', () => {
-        const config: DefensiveBVConfig = {
-          totalArmorPoints: 100,
-          totalStructurePoints: 50,
-          tonnage: 50,
-          runMP: 6,
-          jumpMP: 0,
-          armorType: 'standard',
-          structureType: 'standard',
-          gyroType: 'standard',
-          defensiveEquipment: [],
-        };
-        const result = calculateDefensiveBV(config);
-
-        // Should be same as without defensive equipment
-        const baseConfig: DefensiveBVConfig = {
-          totalArmorPoints: 100,
-          totalStructurePoints: 50,
-          tonnage: 50,
-          runMP: 6,
-          jumpMP: 0,
-          armorType: 'standard',
-          structureType: 'standard',
-          gyroType: 'standard',
-        };
-        const baseResult = calculateDefensiveBV(baseConfig);
-
-        expect(result.totalDefensiveBV).toBe(baseResult.totalDefensiveBV);
-      });
-
-      it('should combine defensiveEquipmentBV and defensiveEquipment array', () => {
-        const config: DefensiveBVConfig = {
-          totalArmorPoints: 100,
-          totalStructurePoints: 50,
-          tonnage: 50,
-          runMP: 6,
-          jumpMP: 0,
-          armorType: 'standard',
-          structureType: 'standard',
-          gyroType: 'standard',
-          defensiveEquipmentBV: 50,
-          defensiveEquipment: ['ams'],
-        };
-        const result = calculateDefensiveBV(config);
-
-        // defensiveEquipmentBV (50) + AMS (32) = 82
         // baseDef = 100*2.5 + 50*1.5 + 50*0.5 + 82 = 250 + 75 + 25 + 82 = 432
         // defensiveFactor = 1 + 2/10 = 1.2 (TMM for 6 MP)
         // totalDefensiveBV = 432 * 1.2 = 518.4
@@ -1431,11 +1290,11 @@ describe('battleValueCalculations', () => {
   // AMMO BV WITH EXCESSIVE AMMO CAP
   // ============================================================================
 
-  describe('calculateAmmoBVWithExcessiveCap()', () => {
+  describe('calculateAmmoBVPools total', () => {
     describe('basic ammo BV summation', () => {
       it('should return 0 when no ammo is provided', () => {
         const weapons = [{ id: 'ac-20', bv: 178 }];
-        expect(calculateAmmoBVWithExcessiveCap(weapons, [])).toBe(0);
+        expect(calculateAmmoBVPools(weapons, []).total).toBe(0);
       });
 
       it('should sum multiple ammo tons of same type', () => {
@@ -1444,7 +1303,7 @@ describe('battleValueCalculations', () => {
           { id: 'ac20-ammo-1', bv: 22, weaponType: 'ac-20' },
           { id: 'ac20-ammo-2', bv: 22, weaponType: 'ac-20' },
         ];
-        expect(calculateAmmoBVWithExcessiveCap(weapons, ammo)).toBe(44);
+        expect(calculateAmmoBVPools(weapons, ammo).total).toBe(44);
       });
     });
 
@@ -1456,7 +1315,7 @@ describe('battleValueCalculations', () => {
           { id: 'ac20-ammo-2', bv: 100, weaponType: 'ac-20' },
         ];
         // Total ammo 200 > weapon 178 → capped at 178
-        expect(calculateAmmoBVWithExcessiveCap(weapons, ammo)).toBe(178);
+        expect(calculateAmmoBVPools(weapons, ammo).total).toBe(178);
       });
 
       it('should cap per weapon type independently', () => {
@@ -1470,7 +1329,7 @@ describe('battleValueCalculations', () => {
         ];
         // AC/20 ammo 200 > 178 → capped at 178
         // LRM-20 ammo 23 < 181 → full 23
-        expect(calculateAmmoBVWithExcessiveCap(weapons, ammo)).toBe(178 + 23);
+        expect(calculateAmmoBVPools(weapons, ammo).total).toBe(178 + 23);
       });
 
       it('should sum weapon BV across multiple weapons of same type for cap', () => {
@@ -1481,7 +1340,7 @@ describe('battleValueCalculations', () => {
         ];
         const ammo = [{ id: 'mg-ammo-1', bv: 8, weaponType: 'machine-gun' }];
         // Two MGs → weapon cap = 5 + 5 = 10; ammo 8 < 10 → full 8
-        expect(calculateAmmoBVWithExcessiveCap(weapons, ammo)).toBe(8);
+        expect(calculateAmmoBVPools(weapons, ammo).total).toBe(8);
       });
 
       it('should cap ammo when exceeding combined weapon BV of same type', () => {
@@ -1494,7 +1353,7 @@ describe('battleValueCalculations', () => {
           { id: 'mg-ammo-2', bv: 7, weaponType: 'machine-gun' },
         ];
         // Total ammo 14 > weapon 10 → capped at 10
-        expect(calculateAmmoBVWithExcessiveCap(weapons, ammo)).toBe(10);
+        expect(calculateAmmoBVPools(weapons, ammo).total).toBe(10);
       });
     });
 
@@ -1502,7 +1361,7 @@ describe('battleValueCalculations', () => {
       it('should return 0 BV for ammo with no matching weapon', () => {
         const weapons = [{ id: 'medium-laser-1', bv: 46 }];
         const ammo = [{ id: 'ac20-ammo-1', bv: 22, weaponType: 'ac-20' }];
-        expect(calculateAmmoBVWithExcessiveCap(weapons, ammo)).toBe(0);
+        expect(calculateAmmoBVPools(weapons, ammo).total).toBe(0);
       });
 
       it('should return 0 when no weapons are present', () => {
@@ -1510,7 +1369,7 @@ describe('battleValueCalculations', () => {
           { id: 'ac20-ammo-1', bv: 22, weaponType: 'ac-20' },
           { id: 'lrm20-ammo-1', bv: 23, weaponType: 'lrm-20' },
         ];
-        expect(calculateAmmoBVWithExcessiveCap([], ammo)).toBe(0);
+        expect(calculateAmmoBVPools([], ammo).total).toBe(0);
       });
 
       it('should only count ammo with matching weapons, ignore orphaned', () => {
@@ -1520,7 +1379,7 @@ describe('battleValueCalculations', () => {
           { id: 'lrm20-ammo-1', bv: 23, weaponType: 'lrm-20' },
         ];
         // AC/20 ammo matches → 22; LRM-20 ammo orphaned → 0
-        expect(calculateAmmoBVWithExcessiveCap(weapons, ammo)).toBe(22);
+        expect(calculateAmmoBVPools(weapons, ammo).total).toBe(22);
       });
     });
 
@@ -1528,19 +1387,19 @@ describe('battleValueCalculations', () => {
       it('should normalize instance-suffixed weapon IDs (ac20-1 → ac-20)', () => {
         const weapons = [{ id: 'ac20-1', bv: 178 }];
         const ammo = [{ id: 'ac20-ammo-1', bv: 22, weaponType: 'ac-20' }];
-        expect(calculateAmmoBVWithExcessiveCap(weapons, ammo)).toBe(22);
+        expect(calculateAmmoBVPools(weapons, ammo).total).toBe(22);
       });
 
       it('should normalize LRM weapon IDs (lrm20-1 → lrm-20)', () => {
         const weapons = [{ id: 'lrm20-1', bv: 181 }];
         const ammo = [{ id: 'lrm20-ammo-1', bv: 23, weaponType: 'lrm-20' }];
-        expect(calculateAmmoBVWithExcessiveCap(weapons, ammo)).toBe(23);
+        expect(calculateAmmoBVPools(weapons, ammo).total).toBe(23);
       });
 
       it('should normalize SRM weapon IDs (srm6-1 → srm-6)', () => {
         const weapons = [{ id: 'srm6-1', bv: 59 }];
         const ammo = [{ id: 'srm6-ammo-1', bv: 7, weaponType: 'srm-6' }];
-        expect(calculateAmmoBVWithExcessiveCap(weapons, ammo)).toBe(7);
+        expect(calculateAmmoBVPools(weapons, ammo).total).toBe(7);
       });
     });
 
@@ -1999,76 +1858,6 @@ describe('battleValueCalculations', () => {
     });
   });
 
-  describe('cockpit modifier applied to total BV', () => {
-    it('should reduce final BV by ×0.95 for small cockpit', () => {
-      const baseConfig = {
-        totalArmorPoints: 100,
-        totalStructurePoints: 50,
-        tonnage: 50,
-        heatSinkCapacity: 10,
-        walkMP: 5,
-        runMP: 8,
-        jumpMP: 0,
-        weapons: [{ id: 'medium-laser' }],
-      };
-
-      const baseBV = calculateTotalBV(baseConfig);
-      const smallCockpitBV = calculateTotalBV({
-        ...baseConfig,
-        cockpitType: 'small' as CockpitType,
-      });
-
-      // Small cockpit: final BV × 0.95
-      // Due to rounding, check the relationship holds
-      expect(smallCockpitBV).toBeLessThan(baseBV);
-      // The ratio should be approximately 0.95
-      expect(smallCockpitBV / baseBV).toBeCloseTo(0.95, 1);
-    });
-
-    it('should increase final BV by ×1.3 for interface cockpit', () => {
-      const baseConfig = {
-        totalArmorPoints: 100,
-        totalStructurePoints: 50,
-        tonnage: 50,
-        heatSinkCapacity: 10,
-        walkMP: 5,
-        runMP: 8,
-        jumpMP: 0,
-        weapons: [{ id: 'medium-laser' }],
-      };
-
-      const baseBV = calculateTotalBV(baseConfig);
-      const interfaceBV = calculateTotalBV({
-        ...baseConfig,
-        cockpitType: 'interface' as CockpitType,
-      });
-
-      expect(interfaceBV).toBeGreaterThan(baseBV);
-      expect(interfaceBV / baseBV).toBeCloseTo(1.3, 1);
-    });
-
-    it('should not change BV for standard cockpit', () => {
-      const config = {
-        totalArmorPoints: 100,
-        totalStructurePoints: 50,
-        tonnage: 50,
-        heatSinkCapacity: 10,
-        walkMP: 5,
-        runMP: 8,
-        jumpMP: 0,
-        weapons: [{ id: 'medium-laser' }],
-      };
-
-      const baseBV = calculateTotalBV(config);
-      const standardBV = calculateTotalBV({
-        ...config,
-        cockpitType: 'standard' as CockpitType,
-      });
-
-      expect(standardBV).toBe(baseBV);
-    });
-  });
-
   // ============================================================================
   // WEIGHT MODIFIERS (TSM, AES)
   // ============================================================================
@@ -2297,24 +2086,6 @@ describe('battleValueCalculations', () => {
       expect(
         stealthResult.totalDefensiveBV / baseResult.totalDefensiveBV,
       ).toBeCloseTo(1.4 / 1.2, 2);
-    });
-
-    it('should propagate stealth armor through calculateTotalBV', () => {
-      const config = {
-        totalArmorPoints: 100,
-        totalStructurePoints: 50,
-        tonnage: 50,
-        heatSinkCapacity: 10,
-        walkMP: 4,
-        runMP: 6,
-        jumpMP: 0,
-        weapons: [{ id: 'medium-laser' }],
-      };
-
-      const baseBV = calculateTotalBV(config);
-      const stealthBV = calculateTotalBV({ ...config, hasStealthArmor: true });
-
-      expect(stealthBV).toBeGreaterThan(baseBV);
     });
   });
 });

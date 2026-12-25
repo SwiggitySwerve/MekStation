@@ -2,18 +2,9 @@
  * ServerMatchHostContexts — pure context-object factories for one
  * `ServerMatchHost`.
  *
- * Why a separate collaborator: each sibling concern (reconnect
- * lifecycle, replay, intent dispatch, lobby intents) consumes its own
- * plain context object. Assembling those four objects is mechanical
- * wiring with zero state of its own — keeping it inline bloated the
- * host with ~110 lines of boilerplate. These builders take a single
- * `IServerMatchHostInternals` port (the bits of the host the contexts
- * need) and produce the exact same context shapes the host built
- * inline.
- *
- * Behavior is identical to the inline `*Context()` methods + the
- * inline literal objects passed to `handleIntent` / `handleLobbyIntent`
- * — pure structural extraction.
+ * Each builder takes the `IServerMatchHostInternals` port and returns the
+ * context object one sibling concern (reconnect lifecycle, replay, intent
+ * dispatch, lobby intents) consumes.
  */
 
 import type { InteractiveSession } from '@/engine/InteractiveSession';
@@ -26,7 +17,6 @@ import type { AcceptedIntentTracker } from '@/lib/multiplayer/server/reconnectio
 import type { IntentRateLimiter } from '@/lib/multiplayer/server/reconnection/IntentRateLimiter';
 import type { PendingPeerTracker } from '@/lib/multiplayer/server/reconnection/PendingPeerTracker';
 import type { IServerMatchHostCaptureContext } from '@/lib/multiplayer/server/ServerMatchHostCaptureContext';
-import type { IPublishNetworkedCommandResultContext } from '@/lib/multiplayer/server/ServerMatchHostCommandResults';
 import type {
   IJournalAuthorityHostHandle,
   IServerMatchHostIntentContext,
@@ -78,6 +68,7 @@ export interface IServerMatchHostInternals extends IServerMatchHostCaptureContex
   readonly takeOverSeat: IServerMatchHostLobbyContext['takeOverSeat'];
   readonly noteSeatReplaced: IServerMatchHostLobbyContext['noteSeatReplaced'];
   readonly commitConcession: IServerMatchHostLobbyContext['commitConcession'];
+  readonly prepareBattle: IServerMatchHostLobbyContext['prepareBattle'];
   readonly queueTimeout: IServerMatchHostReconnectContext['queueTimeout'];
   readonly unattendedSlots: readonly string[];
   readonly isConnected: IServerMatchHostLobbyContext['isConnected'];
@@ -163,7 +154,7 @@ export function buildReplayContext(
     // Only applied events may receive viewer delivery numbers.
     rewindReplayCeiling:
       host.rewindReplayCeiling ??
-      (host.journalAuthority?.enabled
+      (host.journalAuthority
         ? (host.session.getSession().events.at(-1)?.sequence ?? -1)
         : null),
   };
@@ -204,17 +195,6 @@ export function buildIntentContext(
   };
 }
 
-export function buildCommandResultContext(
-  host: IServerMatchHostInternals,
-): IPublishNetworkedCommandResultContext {
-  return {
-    matchId: host.matchId,
-    store: host.store,
-    session: host.session,
-    broadcastEvent: host.broadcastEvent,
-  };
-}
-
 /**
  * Build the lobby-intent context: lobby intents need the player-ref
  * cache + pending-peer tracker on top of the engine-dispatch bits, but
@@ -237,6 +217,7 @@ export function buildLobbyContext(
     takeOverSeat: host.takeOverSeat,
     noteSeatReplaced: host.noteSeatReplaced,
     commitConcession: host.commitConcession,
+    prepareBattle: host.prepareBattle,
     unattendedSlots: host.unattendedSlots,
     isConnected: host.isConnected,
     installFreshCapture: host.installFreshCapture,

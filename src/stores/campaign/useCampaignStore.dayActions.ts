@@ -2,9 +2,8 @@ import type { ICombatOutcome } from '@/types/combat/CombatOutcome';
 import type { IGmTimeCascadeProjectedEffect } from '@/types/interventions';
 
 import { toast } from '@/components/shared/Toast';
-import { campaignDay } from '@/lib/campaign/contracts/contractBattles';
-import { DayReport } from '@/lib/campaign/dayAdvancement';
-import { battlesLostUnseen, openBattleIds } from '@/lib/campaign/dayWarnings';
+import { addCampaignDays } from '@/lib/campaign/campaignCalendar';
+import { DayReport } from '@/lib/campaign/dayReportTypes';
 import { standingChangesHousingCost } from '@/lib/campaign/factionStanding/housingStanding';
 import { turnoverNeedsStarMap } from '@/lib/campaign/homeFaction';
 import {
@@ -32,8 +31,13 @@ import type {
   MaybePromise,
 } from './useCampaignStore.types';
 
-import { advanceDayLocally, isPromiseLike } from './campaignDayCommit';
+import {
+  advanceDayLocally,
+  errorMessage,
+  toastNotSaved,
+} from './campaignDayCommit';
 import { ONE_DAY, type ICampaignAdvance } from './campaignDayCompute';
+import { daysOfRun, startDayRun } from './campaignDayRun';
 import { campaignDayStores } from './campaignDayStores';
 import { journeyAdvance } from './campaignJourney';
 import { timeJumpAdvance } from './campaignTimeJump';
@@ -43,7 +47,8 @@ import {
   warnCoopDayAdvanceWithoutHost,
 } from './coopDayAdvance';
 import { inHostClockTurn } from './hostClockTurn';
-import { finishOwedDay } from './owedDayCommit';
+import { isPromiseLike } from './maybePromise';
+import { finishOwedDays } from './owedDayCommit';
 import { withStarMap } from './withStarMap';
 
 type LoadPilotVault = (
@@ -55,13 +60,12 @@ type LoadPilotVault = (
 const loadPilotVault: LoadPilotVault = (campaign, outcomes) =>
   loadPilotVaultFor(campaign, outcomes, campaignDayStores);
 
-export { COOP_ADVANCE_TIMEOUT_MS } from './coopDayAdvance';
-
 /**
  * Run `run` as the only clock-moving action (day advance, multi-day advance,
  * travel) in flight on this store, holding `dayAdvanceInFlight` until its
  * result settles. A call made meanwhile changes nothing, toasts once and
- * returns `busy`. Releases on a throw as well as on a result. A co-op host's
+ * returns `busy`, and so does one that the browser's full storage refuses.
+ * Releases on a throw as well as on a result. A co-op host's
  * other windows take turns (inHostClockTurn).
  */
 function runExclusive<T>(
@@ -78,8 +82,20 @@ function runExclusive<T>(
     });
     return busy;
   }
-  set({ dayAdvanceInFlight: true });
   const release = (): void => set({ dayAdvanceInFlight: false });
+  try {
+    set({ dayAdvanceInFlight: true });
+  } catch (error) {
+    // Each write also goes to the browser's storage, after the store has it:
+    // a full one throws with the flag already set, and again on taking it back.
+    try {
+      release();
+    } catch {
+      // The store has it.
+    }
+    toastNotSaved(ONE_DAY.name, errorMessage(error), null);
+    return busy;
+  }
   let result: MaybePromise<T>;
   try {
     result = inHostClockTurn(get, busy, run);
@@ -148,8 +164,13 @@ function advanceOneDay(
       standingChangesHousingCost(campaign) ||
       mayOfferContractBattle(campaign) ||
       turnoverNeedsStarMap(campaign) ||
-      refreshesContractMarket(campaign, campaign.currentDate) ||
-      refreshesUnitMarket(campaign, campaign.currentDate)) &&
+      Array.from({ length: advance.days }, (_, index) =>
+        addCampaignDays(campaign.currentDate, index),
+      ).some(
+        (day) =>
+          refreshesContractMarket(campaign, day) ||
+          refreshesUnitMarket(campaign, day),
+      )) &&
     !isStarMapLoaded()
   ) {
     return withStarMap(null, () =>
@@ -174,8 +195,8 @@ function advanceOneDay(
 }
 
 /**
- * One advance for a campaign that may move its clock: a day or a journey it
- * still owes first (finishOwedDay, which leaves the date alone), otherwise
+ * One advance for a campaign that may move its clock: the days or the journey
+ * it still owes first (finishOwedDays, which leaves the date alone), otherwise
  * `advance`.
  */
 function advanceHostOrLocalDay(
@@ -184,7 +205,7 @@ function advanceHostOrLocalDay(
   campaign: ICampaign,
   advance: ICampaignAdvance,
 ): MaybePromise<DayReport | null> {
-  const finished = finishOwedDay(set, get, campaign);
+  const finished = finishOwedDays(set, get, campaign, advance.run);
   if (finished !== undefined) return finished;
   const transport = coopHostTransport(campaign);
   if (transport) {
@@ -218,34 +239,11 @@ function loadVaultOncePerRun(): LoadPilotVault {
 }
 
 /**
- * For one multi-day run: whether the next day would lose a battle offered
- * since the run began. The player is told, and asked again on the next
- * advance, when the battle is no longer new.
- */
-function stopForUnseenBattle(get: CampaignGet): () => boolean {
-  const { campaign: before, pendingBattleOutcomes: queued } = get();
-  const askedAbout = before ? openBattleIds(before, queued) : new Set<string>();
-  return () => {
-    const { campaign, pendingBattleOutcomes } = get();
-    if (!campaign) return false;
-    const lost = battlesLostUnseen(campaign, pendingBattleOutcomes, askedAbout);
-    if (lost.length === 0) return false;
-    toast({
-      message: `Stopped on ${campaignDay(campaign.currentDate)}. ${lost.map(({ text }) => text).join(' ')}`,
-      variant: 'warning',
-      // Stays until it is closed: the player may have looked away.
-      duration: 0,
-    });
-    return true;
-  };
-}
-
-/**
  * Advance `count` days holding the clock lock for the whole run, so nothing
- * moves the clock between two of its days. Each day is advanced by
- * advanceOneDay, not the public action, which would find the lock taken. The
- * run loads the pilot vault at most once (loadVaultOncePerRun) and ends early
- * rather than lose a battle the player has not seen (stopForUnseenBattle).
+ * moves the clock between two of its days. They are computed and saved in one
+ * step, or in a few where a day must be saved before the next (startDayRun).
+ * Each step is an advanceOneDay, not the public action, which would find the
+ * lock taken. The run loads the pilot vault at most once (loadVaultOncePerRun).
  */
 function advanceDaysAction(
   set: CampaignSet,
@@ -257,55 +255,28 @@ function advanceDaysAction(
         return null;
       }
       const loadVault = loadVaultOncePerRun();
-      const mustStop = stopForUnseenBattle(get);
-      const reports: DayReport[] = [];
-      for (let i = 0; i < count; i++) {
-        if (i > 0 && mustStop()) break;
-        const report = advanceOneDay(set, get, loadVault);
-        if (isPromiseLike(report)) {
-          return finishAsyncAdvanceDays(
-            set,
-            get,
-            loadVault,
-            mustStop,
-            report,
-            reports,
-            i + 1,
-            count,
-          );
+      const run = startDayRun(get);
+      const left = (): number => count - run.reports.length;
+      const step = (): MaybePromise<DayReport | null> =>
+        advanceOneDay(set, get, loadVault, daysOfRun(run, left()));
+      // A step that did not save - refused, unconfirmed, or committed by the
+      // co-op host but not saved here - ends the run: going on would advance
+      // the host again with no processor run here.
+      const after = (
+        report: DayReport | null,
+      ): MaybePromise<DayReport[] | null> => {
+        let saved = report;
+        while (saved && left() > 0 && run.mayGoOn()) {
+          const next = step();
+          if (isPromiseLike(next)) return next.then(after);
+          saved = next;
         }
-        if (!report) break;
-        reports.push(report);
-      }
-      return reports.length > 0 ? reports : null;
+        return run.reports.length > 0 ? [...run.reports] : null;
+      };
+      if (count < 1) return null;
+      const first = step();
+      return isPromiseLike(first) ? first.then(after) : after(first);
     });
-}
-
-async function finishAsyncAdvanceDays(
-  set: CampaignSet,
-  get: CampaignGet,
-  loadVault: LoadPilotVault,
-  mustStop: () => boolean,
-  firstPending: Promise<DayReport | null>,
-  reports: DayReport[],
-  nextIndex: number,
-  count: number,
-): Promise<DayReport[] | null> {
-  const firstReport = await firstPending;
-  // A day that did not save - refused, unconfirmed, or committed by the
-  // co-op host but not saved here - ends the run, as in the synchronous
-  // loop: going on would advance the host again with no processor run here.
-  if (!firstReport) {
-    return reports.length > 0 ? reports : null;
-  }
-  reports.push(firstReport);
-  for (let i = nextIndex; i < count; i++) {
-    if (mustStop()) break;
-    const report = await advanceOneDay(set, get, loadVault);
-    if (!report) break;
-    reports.push(report);
-  }
-  return reports.length > 0 ? reports : null;
 }
 
 /**
@@ -315,7 +286,7 @@ async function finishAsyncAdvanceDays(
  * host in co-op. It does not stop for a battle, a deadline or an
  * empty balance; no battle is offered on the way. It is saved once: if any of its days fails
  * or the save is refused, the company is back where it left. A journey the
- * co-op host already made is finished first (finishOwedDay).
+ * co-op host already made is finished first (finishOwedDays).
  */
 function travelToSystemAction(
   set: CampaignSet,

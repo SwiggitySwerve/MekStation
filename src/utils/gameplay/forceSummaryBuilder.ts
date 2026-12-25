@@ -24,9 +24,9 @@ import { fetchAssignedDesign } from '@/lib/campaign/fetchAssignedDesign';
 import { getOwnedSPADefinition, spaNoEffect } from '@/lib/spa';
 import {
   type CampaignDesignReader,
-  resolveBrowserDesignFamily,
   resolveBrowserForceUnit,
 } from '@/services/units/assignedUnitLookup';
+import { resolveDesignFamily } from '@/services/units/designFamily';
 import { hydrateHeatSinksFromFullUnit } from '@/simulation/runner/UnitHydrationMovement';
 import { installCampaignPersistenceWiring } from '@/stores/campaign/campaignPersistenceWiring';
 import {
@@ -40,8 +40,6 @@ import { isSkirmishFamily } from '@/types/unit/CombatUnitFamily';
 import { toKnownNonNegativeStat } from '@/types/unit/UnitReference';
 import { calculateUnitBV } from '@/utils/construction/bvAdapter';
 import {
-  DEFAULT_GUNNERY,
-  DEFAULT_PILOTING,
   type IForcePilotSpa,
   type IForceSummary,
   type IForceSummaryInput,
@@ -149,7 +147,7 @@ function toUnitInput(
   try {
     // Every catalog/custom family has a BV projection. Only playable families
     // have the combat adapter used to estimate a turn's damage.
-    const family = resolveBrowserDesignFamily(unit);
+    const family = resolveDesignFamily(unit);
     if (!family) {
       return invalidUnitInput(unitId);
     }
@@ -185,11 +183,9 @@ function toUnitInput(
       tonnage,
       heatSinks: heat.count,
       heatSinkType: heat.kind,
-      gunnery:
-        pilot?.skills.gunnery ?? (assignment.pilotId ? DEFAULT_GUNNERY : null),
-      piloting:
-        pilot?.skills.piloting ??
-        (assignment.pilotId ? DEFAULT_PILOTING : null),
+      gunnery: pilot?.skills.gunnery ?? null,
+      piloting: pilot?.skills.piloting ?? null,
+      ...(assignment.pilotId && !pilot && { pilotNotLoaded: true }),
       weapons: weaponsWithArrays(adapted?.weapons ?? []).map((w) => ({
         damage: w.damage,
       })),

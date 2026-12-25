@@ -209,15 +209,6 @@ describe('BattleMech to-hit support matrix modifiers', () => {
     },
   );
 
-  it('keeps ECM integrated as guidance suppression instead of additive calculateToHit math', () => {
-    const result = shortRangeBaseline();
-
-    expect(result.finalToHit).toBe(4);
-    expect(modifierNames(result)).not.toEqual(
-      expect.arrayContaining([expect.stringContaining('ECM')]),
-    );
-  });
-
   it('applies C3 by replacing the attacker range bracket with the best network bracket', () => {
     const mediumLaser: IWeaponRangeProfile = {
       short: 3,
@@ -248,18 +239,18 @@ describe('BattleMech to-hit support matrix modifiers', () => {
       RangeBracket.Long,
       8,
     );
-    const result = calculateToHitWithC3(
-      makeAttacker(),
-      makeTarget(),
-      RangeBracket.Long,
-      8,
-      {
+    const result = calculateToHitWithC3({
+      attacker: makeAttacker(),
+      target: makeTarget(),
+      rangeBracket: RangeBracket.Long,
+      range: 8,
+      c3Input: {
         attackerEntityId: 'attacker',
         targetPosition: { q: 0, r: 0 },
         weaponRangeProfile: mediumLaser,
         c3State,
       },
-    );
+    });
 
     expect(result.c3Result.benefitApplied).toBe(true);
     expect(result.c3Result.bestBracket).toBe(RangeBracket.Short);

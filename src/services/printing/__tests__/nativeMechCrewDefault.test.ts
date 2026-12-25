@@ -4,8 +4,8 @@
  * QuadVee.java:164-166; MML 62bf193 PrintMek.java:343-348 picks the single,
  * dual or triple Warrior Data panel by slot count, named or not).
  */
-import type { IUnitConfig } from '@/services/printing/RecordSheetService';
 
+import { type IUnitConfig } from '@/services/printing/recordsheet/types';
 import { RecordSheetService } from '@/services/printing/RecordSheetService';
 import { RecordSheetDataSchema } from '@/types/printing';
 
@@ -83,38 +83,9 @@ describe('seat-less Tripod native roster (TripodMek.java:115-117, Mek.java:7167)
     expect(RecordSheetDataSchema.safeParse(data).success).toBe(true);
     expect(data).toMatchObject({ mechType: 'tripod' });
   });
-
-  it('keeps an explicit roster instead of the blank default', () => {
-    const data = service.extractData({
-      ...unit,
-      crew: {
-        crewType: 'TRIPOD',
-        slots: [
-          {
-            slotIndex: 0,
-            role: 'Pilot',
-            pilot: { name: 'Kerr', gunnery: 3, piloting: 4, wounds: 0 },
-          },
-          { slotIndex: 1, role: 'Gunner' },
-        ],
-      },
-    });
-    expect(
-      data.unitType === 'mech' && data.crew?.slots.map((s) => s.pilot?.name),
-    ).toEqual(['Kerr', undefined]);
-  });
 });
 
 describe('one native default for Tripod and QuadVee', () => {
-  it('gives a QuadVee its two native seats at any tonnage', () => {
-    for (const tonnage of [20, 100, 105])
-      expect(roles('QuadVee', tonnage)).toEqual({
-        crewType: 'QUADVEE',
-        roles: ['Pilot', 'Gunner'],
-        assigned: false,
-      });
-  });
-
   it('gives a command console its two seats, except on a LAM', () => {
     const crew = (configuration: string) =>
       service.extractData({

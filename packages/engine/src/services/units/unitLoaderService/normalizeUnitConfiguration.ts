@@ -11,7 +11,10 @@ import {
 } from '@/types/construction/EngineType';
 import { GyroType } from '@/types/construction/GyroType';
 import { HeatSinkType } from '@/types/construction/HeatSinkType';
-import { InternalStructureType } from '@/types/construction/InternalStructureType';
+import {
+  InternalStructureType,
+  mapSerializedStructureType,
+} from '@/types/construction/InternalStructureType';
 import {
   LAMMode,
   QuadVeeMode,
@@ -44,7 +47,6 @@ import { calculateArmorTonnage } from './armorCalculations';
 import {
   mapEngineType,
   mapGyroType,
-  mapStructureType,
   mapCockpitType,
   mapHeatSinkType,
   mapArmorType,
@@ -54,10 +56,22 @@ import {
   mapArmorAllocation,
   resolveMechEngineTechBase,
 } from './componentMappers';
-import { getCriticalSlotsForLocation } from './criticalSlotEquipment';
+import { getCriticalSlotsForLocation } from './criticalSlotGrid';
 import { isOmniDefinition } from './criticalSlotToken';
 import { parseCriticalSlotToken } from './equipmentResolution';
 import { mapMovementConfiguration } from './movementConfiguration';
+
+/** Lower-cased lookup tokens of one location's critical slots. */
+function systemTokens(
+  serialized: IRawSerializedUnit,
+  location: MechLocation,
+): string[] {
+  return (
+    getCriticalSlotsForLocation(serialized.criticalSlots, location) ?? []
+  ).map((token) =>
+    parseCriticalSlotToken(token ?? '').lookupToken.toLowerCase(),
+  );
+}
 
 function deriveArmActuators(
   serialized: IRawSerializedUnit,
@@ -69,14 +83,9 @@ function deriveArmActuators(
     MechLocation.LEFT_ARM,
     MechLocation.RIGHT_ARM,
   ] as const) {
-    const slots = getCriticalSlotsForLocation(
-      serialized.criticalSlots,
-      location,
-    )?.map((token) =>
-      parseCriticalSlotToken(token ?? '').lookupToken.toLowerCase(),
-    );
+    const slots = systemTokens(serialized, location);
     // Equipment-only older saves have no actuator evidence; retain their defaults.
-    if (!slots?.includes('shoulder')) continue;
+    if (!slots.includes('shoulder')) continue;
     result[location] = {
       lowerArm: slots.some((token) => token.startsWith('lower arm')),
       hand: slots.some((token) => token.startsWith('hand')),
@@ -164,7 +173,7 @@ function deriveStructureType(
   techBase: TechBase,
 ): InternalStructureType {
   return serialized.structure?.type
-    ? mapStructureType(serialized.structure.type, techBase)
+    ? mapSerializedStructureType(serialized.structure.type, techBase)
     : InternalStructureType.STANDARD;
 }
 
@@ -173,16 +182,12 @@ function deriveCockpitType(serialized: IRawSerializedUnit): CockpitType {
     ? mapCockpitType(serialized.cockpit)
     : CockpitType.STANDARD;
   if (declared !== CockpitType.STANDARD) return declared;
-  const systems = (location: MechLocation): string[] =>
-    (getCriticalSlotsForLocation(serialized.criticalSlots, location) ?? []).map(
-      (token) => parseCriticalSlotToken(token ?? '').lookupToken.toLowerCase(),
-    );
   return (
     getCockpitTypeFromSystems(
-      systems(MechLocation.HEAD),
-      systems(MechLocation.CENTER_TORSO),
-      systems(MechLocation.LEFT_TORSO),
-      systems(MechLocation.RIGHT_TORSO),
+      systemTokens(serialized, MechLocation.HEAD),
+      systemTokens(serialized, MechLocation.CENTER_TORSO),
+      systemTokens(serialized, MechLocation.LEFT_TORSO),
+      systemTokens(serialized, MechLocation.RIGHT_TORSO),
     ) ?? declared
   );
 }
@@ -328,7 +333,7 @@ function deriveCrewSeats(
 export function normalizeUnitConfiguration(
   serialized: IRawSerializedUnit,
   equipment: UnitState['equipment'],
-): NormalizedUnitConfiguration {
+): NormalizedUnitConfiguration & Required<Pick<UnitState, 'bvContext'>> {
   const { techBaseMode, techBase } = deriveTechBaseContext(serialized);
   const model = deriveModel(serialized);
   const rulesLevel = deriveRulesLevel(serialized);

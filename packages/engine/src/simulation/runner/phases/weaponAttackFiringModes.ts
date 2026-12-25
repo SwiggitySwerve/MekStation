@@ -7,7 +7,6 @@ import {
   platoonAmmunition,
   selectedAmmoWeaponType,
 } from '@/utils/gameplay/ammoTracking/weapons';
-import { isLiveWeaponJammed } from '@/utils/gameplay/attackLegality';
 import { missSpendsAmmoAndHeat } from '@/utils/gameplay/clusterWeapons';
 import { loadedSemiGuided } from '@/utils/gameplay/indirectFireSemiGuided';
 import { entryAt } from '@/utils/indexed';
@@ -106,13 +105,6 @@ export function isSemiGuidedAmmoSelectedForWeapon(
     weapon,
     selectedAmmoWeaponType(weapon, mode),
   );
-}
-
-export function isWeaponJammed(
-  unit: IGameState['units'][string],
-  weaponId: string,
-): boolean {
-  return isLiveWeaponJammed(unit, weaponId);
 }
 
 export function markWeaponFiredForHeat(

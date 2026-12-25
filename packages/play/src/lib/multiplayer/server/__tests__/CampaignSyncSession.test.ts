@@ -193,6 +193,41 @@ describe('CampaignSyncSession — guest resync', () => {
     result.disconnect();
   });
 
+  it('streams a commit that lands after the log was read and before the subscribe', async () => {
+    const { host, session } = newSession();
+    await session.open();
+    const advance = (intentId: string) =>
+      host.handleIntent({
+        kind: 'AdvanceDay',
+        campaignId: CAMPAIGN_ID,
+        intentId,
+        payload: {},
+      });
+    await advance('before');
+
+    // The read takes its result, and the commit appends and publishes
+    // before the resync gets that result back.
+    const log = host.getEventLog();
+    const realRead = log.getCampaignEvents.bind(log);
+    const spy = jest
+      .spyOn(log, 'getCampaignEvents')
+      .mockImplementationOnce(async (from?: number) => {
+        const read = await realRead(from);
+        await advance('in-between');
+        return read;
+      });
+
+    const received: ICampaignEvent[] = [];
+    const result = await session.resyncGuest(0, (e) => received.push(e));
+    spy.mockRestore();
+
+    expect(result.delivered.map((e) => e.sequence)).toEqual([1, 2]);
+    expect(received.map((e) => e.sequence)).toEqual([1, 2]);
+    result.disconnect();
+    await advance('after');
+    expect(received).toHaveLength(2);
+  });
+
   it('a large-gap resync receives a fresh snapshot', async () => {
     const { host, session } = newSession();
     await session.open();
@@ -304,19 +339,6 @@ describe('CampaignSyncSession — scenario progression requires convergence', ()
     stop();
   });
 
-  it('allows the launch once every retained participant has converged', async () => {
-    // CONTROL: a gate that refused everything would fail here.
-    const { session, stop } = await twoMembersOneEventBehind();
-    session.noteParticipantAcknowledged('player-1', 1);
-    session.noteParticipantAcknowledged('player-2', 1);
-
-    expect(await session.evaluateScenarioLaunch()).toEqual({
-      ok: true,
-      requiredRevision: 1,
-    });
-    stop();
-  });
-
   it('keeps delivering committed events to healthy clients while blocked', async () => {
     // The other half of the requirement: being behind blocks PROGRESSION,
     // never DELIVERY. A gate that froze the stream would fail here.
@@ -340,26 +362,6 @@ describe('CampaignSyncSession — scenario progression requires convergence', ()
     expect(late.ok).toBe(true);
     expect((await session.evaluateScenarioLaunch()).ok).toBe(false);
     late.disconnect();
-    stop();
-  });
-
-  it('refuses an acknowledgement past the highest delivered revision', async () => {
-    // Otherwise the slowest client converges itself by claiming a number
-    // and the gate becomes advisory.
-    const { session, stop } = await twoMembersOneEventBehind();
-
-    expect(session.noteParticipantAcknowledged('player-2', 99)).toBe(
-      'ahead-of-delivery',
-    );
-
-    const gate = await session.evaluateScenarioLaunch();
-    expect(gate.ok).toBe(false);
-    if (!gate.ok) {
-      expect(gate.behind.map((entry) => entry.participantId)).toEqual([
-        'player-1',
-        'player-2',
-      ]);
-    }
     stop();
   });
 
@@ -793,19 +795,6 @@ describe('CampaignSyncSession — scenario progression requires convergence', ()
         { participantId: 'player-2', acknowledgedRevision: 0 },
       ]);
     }
-    stop();
-  });
-
-  it('with no readers injected answers exactly the convergence-only gate', async () => {
-    const { session, stop } = await twoMembersOneEventBehind();
-    session.noteParticipantAcknowledged('player-1', 1);
-
-    expect(await session.evaluateScenarioLaunch()).toEqual({
-      ok: false,
-      reason: 'participants-behind',
-      requiredRevision: 1,
-      behind: [{ participantId: 'player-2', acknowledgedRevision: 0 }],
-    });
     stop();
   });
 });

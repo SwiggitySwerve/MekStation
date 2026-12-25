@@ -2,7 +2,7 @@ import { describe, it, expect } from '@jest/globals';
 
 import type { ICampaignRosterEntry } from '@/types/campaign/CampaignRosterEntry';
 
-import { CampaignPilotStatus } from '@/types/campaign/CampaignInterfaces.types';
+import { CampaignPilotStatus } from '@/types/campaign/CampaignPilotStatus';
 import { CampaignPersonnelRole } from '@/types/campaign/enums/CampaignPersonnelRole';
 import {
   Profession,
@@ -19,7 +19,6 @@ import {
   namedRankIndexes,
   rankChange,
   getTimeInRank,
-  isRecentlyPromoted,
 } from '../rankService';
 
 // =============================================================================
@@ -548,38 +547,17 @@ describe('getTimeInRank', () => {
   });
 });
 
-// =============================================================================
-// isRecentlyPromoted
-// =============================================================================
-
-describe('isRecentlyPromoted', () => {
-  it('returns true when promoted within default 6-month threshold', () => {
-    const entry = makeEntry({ lastPromotionDate: new Date('3025-04-01') });
-    expect(isRecentlyPromoted(entry, '3025-06-15')).toBe(true);
-  });
-
-  it('returns false when promoted more than 6 months ago', () => {
-    const entry = makeEntry({ lastPromotionDate: new Date('3024-01-01') });
-    expect(isRecentlyPromoted(entry, '3025-06-15')).toBe(false);
-  });
-
-  it('returns false when lastPromotionDate is undefined', () => {
-    const entry = makeEntry({ lastPromotionDate: undefined });
-    expect(isRecentlyPromoted(entry, '3025-06-15')).toBe(false);
-  });
-
-  it('respects custom monthsThreshold', () => {
-    const entry = makeEntry({ lastPromotionDate: new Date('3025-04-01') });
-    expect(isRecentlyPromoted(entry, '3025-06-15', 3)).toBe(true);
-  });
-
-  it('returns false when outside custom threshold', () => {
-    const entry = makeEntry({ lastPromotionDate: new Date('3025-01-01') });
-    expect(isRecentlyPromoted(entry, '3025-06-15', 3)).toBe(false);
-  });
-
-  it('returns true at exactly the threshold boundary', () => {
-    const entry = makeEntry({ lastPromotionDate: new Date('3025-01-15') });
-    expect(isRecentlyPromoted(entry, '3025-07-15', 6)).toBe(true);
+// A month shorter than the start day is counted from its last day.
+describe('getTimeInRank across month ends', () => {
+  it.each([
+    ['3025-01-31', '3025-03-01', '1 month, 1 day'],
+    ['3025-01-29', '3025-03-01', '1 month, 1 day'],
+    ['3025-01-31', '3025-03-30', '1 month, 30 days'],
+    // 3024 is a leap year, so its February has a 29th.
+    ['3024-01-31', '3024-03-01', '1 month, 1 day'],
+    ['3024-01-30', '3024-03-30', '2 months, 0 days'],
+  ])('%s to %s is %s', (from, to, display) => {
+    const entry = makeEntry({ lastPromotionDate: new Date(from) });
+    expect(getTimeInRank(entry, to).display).toBe(display);
   });
 });

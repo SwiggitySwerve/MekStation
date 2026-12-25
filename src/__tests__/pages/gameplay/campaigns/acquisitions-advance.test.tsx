@@ -9,7 +9,7 @@ import { act, render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import React from 'react';
 
-import type { DayReport } from '@/lib/campaign/dayAdvancement';
+import type { DayReport } from '@/lib/campaign/dayReportTypes';
 import type { AvailabilityRating } from '@/types/campaign/acquisition/acquisitionTypes';
 import type { ICampaignWithCommand } from '@/types/campaign/CampaignCommandExtensions';
 
@@ -87,19 +87,6 @@ describe('local hiring first-open compatibility', () => {
     const initialized = store.getState().campaign;
     render(<HiringPage />);
     expect(store.getState().campaign).toBe(initialized);
-  });
-
-  it('leaves an exhausted old-save pool empty on first open', () => {
-    const store = useCampaignStore();
-    const empty: ICampaignWithCommand = {
-      ...createCampaign('Exhausted', 'mercenary', {
-        personnelMarketStyle: PersonnelMarketStyle.MEKHQ,
-      }),
-      personnelMarket: [],
-    };
-    store.setState({ campaign: empty });
-    render(<HiringPage />);
-    expect(store.getState().campaign).toBe(empty);
   });
 
   it('seeds on first open after a local campaign enables its initially disabled market', () => {

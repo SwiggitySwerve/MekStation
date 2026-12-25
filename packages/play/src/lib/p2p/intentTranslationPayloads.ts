@@ -17,21 +17,7 @@ import {
   type PhysicalAttackType,
 } from '@/utils/gameplay/physicalAttacks/types';
 
-export {
-  buildActivateMovementEnhancementIntent,
-  buildConcedeIntent,
-  buildDeclareAttackIntent,
-  buildDeclareMovementIntent,
-  buildDeclarePhysicalIntent,
-  buildEjectIntent,
-  buildEndPhaseIntent,
-  buildGoProneIntent,
-  buildChangeAltitudeIntent,
-  buildRequestSpotIntent,
-  buildStandIntent,
-  buildTorsoTwistIntent,
-  buildWithdrawIntent,
-} from './intentTranslationBuilders';
+import { isRecord } from './gameSessionEnvelope';
 
 /**
  * Payload the guest UI sends with a `declareMovement` intent. Mirrors
@@ -162,17 +148,10 @@ export function asMovementPayload(
   };
 }
 
-export function asStandPayload(payload: unknown): IStandIntentPayload | null {
-  if (!isRecord(payload)) return null;
-  if (typeof payload.unitId !== 'string' || payload.unitId.length === 0) {
-    return null;
-  }
-  return { unitId: payload.unitId };
-}
-
-export function asGoPronePayload(
+/** An order that names only its unit: stand, go prone, eject, pass. */
+export function asUnitIdPayload(
   payload: unknown,
-): IGoProneIntentPayload | null {
+): { readonly unitId: string } | null {
   if (!isRecord(payload)) return null;
   if (typeof payload.unitId !== 'string' || payload.unitId.length === 0) {
     return null;
@@ -304,14 +283,6 @@ export function asEndPhasePayload(
   return { phase: payload.phase };
 }
 
-export function asEjectPayload(payload: unknown): IEjectIntentPayload | null {
-  if (!isRecord(payload)) return null;
-  if (typeof payload.unitId !== 'string' || payload.unitId.length === 0) {
-    return null;
-  }
-  return { unitId: payload.unitId };
-}
-
 export function asWithdrawPayload(
   payload: unknown,
 ): IWithdrawIntentPayload | null {
@@ -362,10 +333,6 @@ function isWeaponAttackData(value: unknown): value is IWeaponAttackData {
     isFiniteNumber(value.damage) &&
     isFiniteNumber(value.heat)
   );
-}
-
-function isRecord(value: unknown): value is Record<string, unknown> {
-  return typeof value === 'object' && value !== null && !Array.isArray(value);
 }
 
 function isPhysicalAttackLimb(value: unknown): value is PhysicalAttackLimb {

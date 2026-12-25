@@ -24,7 +24,7 @@ import { matchJournalBranchSegmentReader } from '@/lib/multiplayer/server/histor
 import { type IMatchMeta } from '@/lib/multiplayer/server/IMatchStore';
 import {
   _setCombatJournalAuthorityModeForTests,
-  _resetProcessShadowStatsForTests,
+  _resetJournalMirrorFailuresForTests,
 } from '@/lib/multiplayer/server/matchJournalAuthority';
 import { type IMatchJournalEnvelope } from '@/lib/multiplayer/server/MatchStreamJournalMirror';
 import {
@@ -279,24 +279,12 @@ function assertAccepted(
   expect(gate.kind === 'blocked' ? gate.blockedEvents : []).toEqual([]);
   expect(gate.kind).toBe('accepted');
   if (gate.kind === 'accepted') expect(gate.events).toHaveLength(events.length);
-  const sourceCounts = expectLibraryRecordingSourceAtEveryBoundary(
+  expectLibraryRecordingSourceAtEveryBoundary(
     session.id,
     events,
     loaded.events,
     session.currentState,
     source,
-  );
-  console.info(
-    'LAUNCH_PATH_CONTRACT',
-    JSON.stringify({
-      path: label,
-      events: events.length,
-      accepted: loaded.events.length,
-      marked: 0,
-      result: loaded.kind,
-      source,
-      sourceCounts,
-    }),
   );
 }
 
@@ -540,7 +528,7 @@ describe('real launch-path production writer/read contract', () => {
     resetSQLiteService();
     getSQLiteService({ path: path.join(cwd, 'journal.db') }).initialize();
     _setCombatJournalAuthorityModeForTests('enabled');
-    _resetProcessShadowStatsForTests();
+    _resetJournalMirrorFailuresForTests();
     const store = new DurableMatchStore({
       path: path.join(cwd, 'matches.db'),
       capabilityDb: () => getSQLiteService().getDatabase(),
@@ -639,21 +627,11 @@ describe('real launch-path production writer/read contract', () => {
       expect(
         events.filter((event) => event.replayIntegrity !== undefined),
       ).toEqual([]);
-      console.info(
-        'LAUNCH_PATH_CONTRACT',
-        JSON.stringify({
-          path: 'hosted-bootstrap',
-          events: events.length,
-          accepted: rows.length,
-          marked: 0,
-          result: accepted.kind,
-        }),
-      );
     } finally {
       await host?.closeMatch();
       store.close();
       _setCombatJournalAuthorityModeForTests(null);
-      _resetProcessShadowStatsForTests();
+      _resetJournalMirrorFailuresForTests();
       resetSQLiteService();
     }
   }, 120_000);

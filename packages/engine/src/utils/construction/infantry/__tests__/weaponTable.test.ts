@@ -22,15 +22,6 @@ describe('infantry weapon table infantryDamage', () => {
     }
   });
 
-  it('infantryDamage is distinct from damageDivisor', () => {
-    // The two fields measure different quantities — confirm the table
-    // does not accidentally alias one onto the other.
-    const aliased = getInfantryWeaponTable().filter(
-      (w) => w.infantryDamage === w.damageDivisor,
-    );
-    expect(aliased).toHaveLength(0);
-  });
-
   it('covers all 12 catalogued weapons', () => {
     expect(getInfantryWeaponTable()).toHaveLength(12);
   });

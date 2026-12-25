@@ -2,8 +2,7 @@ import type { IGameSession, IWeaponStatus } from '@/types/gameplay';
 
 import { declareInteractiveSessionAttackGroup } from '@/engine/InteractiveSession.actions.attack';
 import { createRecoveredGridFromSession } from '@/engine/InteractiveSession.recovery';
-import { forecastByWeaponId } from '@/lib/battle-session/planning/attackForecast';
-import { combatProjectionForAttackTarget } from '@/lib/battle-session/planning/combatPlan';
+import { projectComposerAssignments } from '@/lib/battle-session/planning/attackForecast';
 import { unitStateToToken } from '@/lib/battle-session/unitStateToToken';
 import {
   Facing,
@@ -136,8 +135,22 @@ function encounter(): IGameSession {
   return advancePhase(session);
 }
 
+function composerContext(session: IGameSession, grid = true) {
+  return {
+    active: true,
+    unit: session.currentState.units.attacker,
+    attackerId: 'attacker',
+    weapons: [weapon, { ...weapon, id: 'second' }],
+    session,
+    grid: grid ? createRecoveredGridFromSession(session) : null,
+    gunnery: 4,
+    heatDissipation: 10,
+    movementHeat: 0,
+  };
+}
+
 function rows(session: IGameSession, grid = true) {
-  return forecastByWeaponId(
+  return projectComposerAssignments(
     {
       focusedTargetId: 'b',
       composedTwist: null,
@@ -146,18 +159,8 @@ function rows(session: IGameSession, grid = true) {
         { weaponId: 'second', targetId: 'b' },
       ],
     },
-    {
-      active: true,
-      unit: session.currentState.units.attacker,
-      attackerId: 'attacker',
-      weapons: [weapon, { ...weapon, id: 'second' }],
-      session,
-      grid: grid ? createRecoveredGridFromSession(session) : null,
-      gunnery: 4,
-      heatDissipation: 10,
-      movementHeat: 0,
-    },
-  );
+    composerContext(session, grid),
+  ).forecasts;
 }
 
 it('charges Forest Ranger alongside woods on the secondary target only', () => {
@@ -197,18 +200,14 @@ it('uses recorded terrain without an attached grid, including the current overri
 
 it('rebuilds the same planning projection while the map is detached', () => {
   const session = encounter();
-  const selected = {
-    id: 'attacker',
-    state: session.currentState.units.attacker,
-    unit: session.units[0],
-  };
-  const projection = combatProjectionForAttackTarget({
-    selected,
-    targetUnitId: 'a',
-    session,
-    grid: null,
-    unitWeaponStatuses: [weapon],
-  });
+  const projection = projectComposerAssignments(
+    {
+      focusedTargetId: 'a',
+      composedTwist: null,
+      assignments: [{ weaponId: 'first', targetId: 'a' }],
+    },
+    composerContext(session, false),
+  ).focusedCombat;
   expect(projection?.toHitNumber).toBe(8);
   expect(projection?.targetHullDownModifier).toBe(2);
 });

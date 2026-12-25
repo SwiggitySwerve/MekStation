@@ -11,7 +11,11 @@ import { itemAt } from '@/utils/indexed';
 import { battleRuleEnabled, readBattleOpening } from './battleOpening';
 import { battleSides, isFreeForAll } from './battleSides';
 import { OPPONENT_DEPLOY_ROW, PLAYER_DEPLOY_ROW } from './deployRows';
-import { freeForAllPlacements, nearestHex } from './freeForAllPlacement';
+import {
+  facingMiddle,
+  freeForAllPlacements,
+  nearestHex,
+} from './freeForAllPlacement';
 import { createInitialUnitState } from './gameState/initialization';
 import { coordToKey, hexDistance, hexesInRange } from './hexMath';
 import {
@@ -92,11 +96,32 @@ export function deployOccupancyFor(
  * With `deployRow`
  * (recorded when a match hides information, see `hiddenDeployRow`) the sides
  * stand on rows +/-deployRow instead, in the middle of the row.
- * The engine's GameCreated
+ * A unit whose opening records a `startHex` stands there instead
+ * (`startHexes.ts`). The engine's GameCreated
  * reducer, the replay hex-map projection and the fog view model (for a
  * contact never observed) all place units with it.
  */
 export function deployPlacementsFor(
+  units: readonly Pick<IGameUnit, 'side' | 'startHex'>[],
+  fitRadius?: number,
+  occupancy?: readonly DeployOccupancy[],
+  deployRow?: number,
+): readonly IDeployPlacement[] {
+  const usual = usualPlacements(units, fitRadius, occupancy, deployRow);
+  if (units.every(({ startHex }) => startHex === undefined)) return usual;
+  const ring = isFreeForAll(battleSides(units));
+  return usual.map((placement, index) => {
+    const { startHex } = itemAt(units, index);
+    if (!startHex) return placement;
+    return {
+      position: startHex,
+      facing: ring ? facingMiddle(startHex) : placement.facing,
+    };
+  });
+}
+
+/** The start hexes by side and order alone, whatever the ground is. */
+function usualPlacements(
   units: readonly Pick<IGameUnit, 'side'>[],
   fitRadius?: number,
   occupancy?: readonly DeployOccupancy[],
@@ -136,22 +161,14 @@ export function deployPlacementsFor(
   const candidates = hexesInRange(center, radius);
   return preferred.map((placement) => {
     if (onBoard(placement)) return placement;
-    // hexesInRange has a stable axial order, including ties for nearest.
-    let best: IHexCoordinate | undefined;
-    let distance = Infinity;
-    for (const candidate of candidates) {
-      if (
-        candidate.r * placement.position.r <= 0 ||
-        occupied.has(coordToKey(candidate))
-      )
-        continue;
-      const next = hexDistance(candidate, placement.position);
-      if (next < distance) {
-        best = candidate;
-        distance = next;
-      }
-    }
-    if (!best) throw new Error('Force does not fit its deployment zone');
+    const best = nearestHex(
+      candidates,
+      placement.position,
+      (candidate) =>
+        candidate.r * placement.position.r > 0 &&
+        !occupied.has(coordToKey(candidate)),
+    );
+    if (!best) throw new Error(NO_ROOM);
     occupied.add(coordToKey(best));
     return { ...placement, position: best };
   });

@@ -5,6 +5,7 @@ import {
   campaignActivityFeedNotice,
   displayRowsFromCampaignActivityFeed,
   SHARED_ACTIVITY_LOG_EMPTY_MESSAGE,
+  activityCategoriesFor,
   toCampaignActivityDisplayRow,
   toCampaignActivityDisplayRows,
 } from '../campaignActivityDisplay';
@@ -39,6 +40,16 @@ const LOCAL: IActivityLogEntry = {
     result: 'victory',
   },
 };
+
+describe('activityCategoriesFor', () => {
+  it('offers the game master category only when a row has it', () => {
+    const row = toCampaignActivityDisplayRow(FIRST);
+    expect(activityCategoriesFor([row])).not.toContain('game-master');
+    expect(
+      activityCategoriesFor([row, { ...row, category: 'game-master' }]),
+    ).toContain('game-master');
+  });
+});
 
 describe('toCampaignActivityDisplayRow', () => {
   it('maps ordinal to id and copies day, category, and message', () => {

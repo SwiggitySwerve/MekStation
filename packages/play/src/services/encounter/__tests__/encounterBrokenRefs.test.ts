@@ -124,7 +124,7 @@ describe('encounterBrokenRefs', () => {
     // only".
     const encounter = makeEncounter({ playerForce: undefined });
     const result = encounterBrokenRefs(encounter, {
-      playerForceId: null,
+      playerForceId: 'force-1',
       opponentForceId: null,
     });
     expect(result.playerForceMissing).toBe(false);

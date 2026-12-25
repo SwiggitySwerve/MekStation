@@ -25,10 +25,6 @@ type AircraftEdgeTriggerType =
   | 'edge_when_aero_explosion'
   | 'edge_when_aero_lucky_crit';
 
-type OutOfScopeAerospaceEdgeTriggerType =
-  | 'edge_when_aero_nuke_crit'
-  | 'edge_when_aero_unit_cargo_lost';
-
 interface IResolveEdgeBattleMechTriggerOptions {
   readonly trigger: EdgeBattleMechTriggerType;
   readonly edgeState: IEdgeState | undefined;
@@ -132,11 +128,6 @@ export const REPRESENTED_BATTLEMECH_EDGE_TRIGGERS = [
   'edge_when_eject_fails',
 ] as const satisfies readonly RepresentedBattleMechEdgeTriggerType[];
 
-export const OUT_OF_SCOPE_AEROSPACE_EDGE_TRIGGERS = [
-  'edge_when_aero_nuke_crit',
-  'edge_when_aero_unit_cargo_lost',
-] as const satisfies readonly OutOfScopeAerospaceEdgeTriggerType[];
-
 /**
  * The triggers whose roll a battle makes. Any crew's knock-out roll takes
  * `edge_when_aero_ko` too (RulesPilot.java:108-109). The two aerospace
@@ -202,7 +193,7 @@ export function canUseEdge(
 /**
  * Use an Edge point. Returns the new Edge state.
  */
-function spendEdgePoint(
+export function spendEdgePoint(
   edgeState: IEdgeState,
   trigger: EdgeTriggerType,
   turn: number,
@@ -222,8 +213,6 @@ function spendEdgePoint(
     ],
   };
 }
-
-export const useEdge = spendEdgePoint;
 
 /**
  * Resolve the shared "does this BattleMech Edge trigger spend a point now?"

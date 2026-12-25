@@ -6,8 +6,8 @@
  * and DFA rows, the inline preview and the commit all agree with the shared damage
  * owners in `physicalAttacks/damage.ts`.
  *
- * The panel is rendered without an `attackerTonnage` prop, as
- * `GameSessionPage` mounts it through `CombatPlanningPanel`.
+ * The panel is rendered with no weight of its own, as `GameSessionPage`
+ * mounts it through `CombatPlanningPanel`.
  */
 import '@testing-library/jest-dom';
 import { fireEvent, render, screen, within } from '@testing-library/react';
@@ -233,25 +233,6 @@ describe('PhysicalAttackPanel weights from the engine tonnage source', () => {
       }
     }
   });
-
-  it.each(CASES)(
-    'shows the $attackType row damage and self-risk from the real weights',
-    ({ attackType, movement }) => {
-      seed(movement);
-      render(<PhysicalAttackPanel />);
-
-      const row = screen.getByTestId(
-        `physical-attack-option-${attackType}-body`,
-      );
-      const { toTarget, toAttacker } = expectedFor(
-        attackType,
-        ATTACKER_TONS,
-        TARGET_TONS,
-      );
-      expect(row).toHaveTextContent(`— ${toTarget} dmg`);
-      expect(row).toHaveTextContent(`self ${toAttacker}`);
-    },
-  );
 
   it.each(CASES)(
     'forecasts the $attackType with the same damage and self-risk as the row',

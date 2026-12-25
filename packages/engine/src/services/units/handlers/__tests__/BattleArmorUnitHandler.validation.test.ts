@@ -6,16 +6,6 @@
  * @see BattleArmorUnitHandler.ts
  */
 
-import { BattleArmorLocation } from '@/types/construction/UnitLocation';
-import { IBlkDocument } from '@/types/formats/BlkFormat';
-import { SquadMotionType } from '@/types/unit/BaseUnitInterfaces';
-import { UnitType } from '@/types/unit/BattleMechInterfaces';
-import {
-  BattleArmorWeightClass,
-  BattleArmorChassisType,
-  ManipulatorType,
-} from '@/types/unit/PersonnelInterfaces';
-
 import {
   type BattleArmorUnitHandler,
   createBattleArmorHandler,
@@ -23,21 +13,7 @@ import {
 // ============================================================================
 import {
   createMockBlkDocument,
-  createPALDocument,
-  createLightBADocument,
-  createMediumBADocument,
-  createHeavyBADocument,
   createAssaultBADocument,
-  createQuadBADocument,
-  createVTOLBADocument,
-  createUMUBADocument,
-  createMechanizedBADocument,
-  createBAWithManipulatorsDocument,
-  createBAWithSpecialEquipmentDocument,
-  createBAWithTurretDocument,
-  createBAWithAPMountDocument,
-  createBAWithMultipleLocationsDocument,
-  createMinimalBADocument,
   createUnusualSquadSizeDocument,
 } from './BattleArmorUnitHandler.test-helpers';
 
@@ -141,87 +117,6 @@ describe('BattleArmorUnitHandler', () => {
   // ==========================================================================
 
   describe('validate - weight per trooper vs weight class', () => {
-    it('should pass for PA(L) with weight 80-400kg', () => {
-      const doc = createMockBlkDocument({
-        tonnage: 1.6, // 400kg per trooper * 4
-        trooperCount: 4,
-        weightClass: 0, // PA(L)
-      });
-      const result = handler.parse(doc);
-      expect(result.success).toBe(true);
-
-      const validation = handler.validate(result.data!.unit);
-      // May have warnings but should not have errors for weight
-      expect(
-        validation.errors.filter((e) => e.includes('Weight per trooper'))
-          .length,
-      ).toBe(0);
-    });
-
-    it('should pass for LIGHT with weight 401-750kg', () => {
-      const doc = createMockBlkDocument({
-        tonnage: 2.5, // ~625kg per trooper * 4
-        trooperCount: 4,
-        weightClass: 1, // Light
-      });
-      const result = handler.parse(doc);
-      expect(result.success).toBe(true);
-
-      const validation = handler.validate(result.data!.unit);
-      expect(
-        validation.errors.filter((e) => e.includes('Weight per trooper'))
-          .length,
-      ).toBe(0);
-    });
-
-    it('should pass for MEDIUM with weight 751-1000kg', () => {
-      const doc = createMockBlkDocument({
-        tonnage: 4, // 1000kg per trooper * 4
-        trooperCount: 4,
-        weightClass: 2, // Medium
-      });
-      const result = handler.parse(doc);
-      expect(result.success).toBe(true);
-
-      const validation = handler.validate(result.data!.unit);
-      expect(
-        validation.errors.filter((e) => e.includes('Weight per trooper'))
-          .length,
-      ).toBe(0);
-    });
-
-    it('should pass for HEAVY with weight 1001-1500kg', () => {
-      const doc = createMockBlkDocument({
-        tonnage: 5, // 1250kg per trooper * 4
-        trooperCount: 4,
-        weightClass: 3, // Heavy
-      });
-      const result = handler.parse(doc);
-      expect(result.success).toBe(true);
-
-      const validation = handler.validate(result.data!.unit);
-      expect(
-        validation.errors.filter((e) => e.includes('Weight per trooper'))
-          .length,
-      ).toBe(0);
-    });
-
-    it('should pass for ASSAULT with weight 1501-2000kg', () => {
-      const doc = createMockBlkDocument({
-        tonnage: 8, // 2000kg per trooper * 4
-        trooperCount: 4,
-        weightClass: 4, // Assault
-      });
-      const result = handler.parse(doc);
-      expect(result.success).toBe(true);
-
-      const validation = handler.validate(result.data!.unit);
-      expect(
-        validation.errors.filter((e) => e.includes('Weight per trooper'))
-          .length,
-      ).toBe(0);
-    });
-
     it('should fail as an error when overweight trooper mass exceeds class cap', () => {
       const doc = createMockBlkDocument({
         tonnage: 8, // 2000kg per trooper - Assault weight

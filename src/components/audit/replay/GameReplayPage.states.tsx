@@ -22,7 +22,7 @@ export function ReplayError({
       className="m-2 shrink-0"
       action={
         <Button onClick={onRetry} isLoading={isRetrying} aria-busy={isRetrying}>
-          {isRetrying ? 'Retrying...' : 'Retry'}
+          {isRetrying ? 'Trying Again...' : 'Try Again'}
         </Button>
       }
     >
@@ -48,7 +48,7 @@ export function ReplayKeyboardHelpModal({
       <KeyboardShortcutsHelp className="min-w-0 flex-1" />
       <IconButton
         icon="close"
-        label="Close keyboard shortcuts"
+        label="Close Keyboard Shortcuts"
         onClick={onClose}
       />
     </ModalOverlay>

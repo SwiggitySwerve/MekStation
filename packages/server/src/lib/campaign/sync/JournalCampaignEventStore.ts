@@ -36,7 +36,10 @@ import type {
 } from '@/lib/events/storeCapabilityPorts';
 import type { ICampaignEvent } from '@/types/campaign/CampaignSync';
 
-import { resolveCampaignBranchId } from '@/lib/campaign/sync/campaignBranchRule';
+import {
+  CAMPAIGN_STREAM_TYPE,
+  resolveCampaignBranchId,
+} from '@/lib/campaign/sync/campaignBranchRule';
 import { campaignEventEntityRefs } from '@/lib/campaign/sync/campaignEventEntityRefs';
 import {
   CAMPAIGN_APPEND_CONTROLS_UNSUPPORTED,
@@ -73,9 +76,6 @@ import {
   readCampaignJournalHead,
   type ICampaignJournalHead,
 } from './campaignJournalReads';
-
-/** The journal stream type every campaign stream lives under (design D1). */
-export const CAMPAIGN_STREAM_TYPE = 'campaign' as const;
 
 /**
  * Cutover flag, on in production with no override (U35d): the campaign
@@ -432,18 +432,16 @@ async function appendControlledCampaignBatch(
   return { kind: 'integrity-conflict' };
 }
 
-export {
-  appendCampaignCombatOutcomeBatch,
-  _setFailReceiptInsertForTests,
-} from './campaignCombatOutcomeInbox';
-
 /**
  * `ICampaignEventStore` over the shared journal. Single-event appends are
  * one-event command batches (commandId = the deterministic event id), so
  * the existing `CampaignEventLog` facade and host keep working unchanged
  * with the cutover flag on.
  */
-export { CampaignStaleBranchError } from '@/lib/campaign/sync/campaignBranchRule';
+export {
+  CAMPAIGN_STREAM_TYPE,
+  CampaignStaleBranchError,
+} from '@/lib/campaign/sync/campaignBranchRule';
 
 export class JournalCampaignEventStore implements ICampaignEventStore {
   // Port members are assigned only when a server site passes capabilityPorts; declare keeps them on the type with no runtime emit and no class/interface merge.
@@ -496,12 +494,11 @@ export class JournalCampaignEventStore implements ICampaignEventStore {
   }
 
   /**
-   * The D10 batch capability the host's command->append pipeline detects
-   * (task 1.2): one command's whole contiguous event batch plus its
-   * expected post-state digest, committed atomically at the expected head.
-   * Absent on the in-memory store, so a host over it (a caller that passed
-   * no journal) keeps the legacy per-event path. A store a server binder
-   * gave `rewriteRecordAfterCommand` runs it in the append's transaction.
+   * The D10 batch commit the host's command->append pipeline calls (task
+   * 1.2): one command's whole contiguous event batch plus its expected
+   * post-state digest, committed atomically at the expected head. A store a
+   * server binder gave `rewriteRecordAfterCommand` runs it in the append's
+   * transaction.
    */
   appendCommandBatch = async (
     campaignId: string,

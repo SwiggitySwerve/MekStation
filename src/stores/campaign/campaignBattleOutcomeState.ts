@@ -65,14 +65,22 @@ export function mergeBattleOutcomeState(
 
 export type CampaignPendingOutcomeSource = 'merge' | 'server';
 
-/** Server installs replace pending entries; processed/reviewed evidence still merges. */
+/**
+ * Server installs replace pending entries; processed/reviewed evidence still
+ * merges. Not when `campaign` went back to correct a counted battle
+ * (`battleCorrection.ts`): what this browser counted before that is undone.
+ */
 export function hydrateCampaignBattleState(
   campaign: ICampaign,
   previous?: BattleOutcomeState & { readonly campaign: ICampaign | null },
   pendingSource: CampaignPendingOutcomeSource = 'merge',
 ): BattleOutcomeState & Pick<CampaignStore, 'campaign' | 'outcomeApplyErrors'> {
+  const corrections = (of: ICampaign) => of.battleCorrections?.length ?? 0;
   const sameCampaign =
-    previous?.campaign?.id === campaign.id ? previous : undefined;
+    previous?.campaign?.id === campaign.id &&
+    corrections(campaign) <= corrections(previous.campaign)
+      ? previous
+      : undefined;
   const ledgers = mergeBattleOutcomeState(
     campaign,
     pendingSource === 'server' && sameCampaign

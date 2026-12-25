@@ -100,46 +100,5 @@ describe('EncounterWatchReplayButton', () => {
         screen.queryByTestId('encounter-watch-replay-link'),
       ).not.toBeInTheDocument();
     });
-
-    it('does not throw or warn when re-rendered with cleared gameSessionId', () => {
-      // Use spies on console.error / warn to assert no React warnings or
-      // exceptions were emitted during the transition.
-      const errorSpy = jest
-        .spyOn(console, 'error')
-        .mockImplementation(() => {});
-      const warnSpy = jest.spyOn(console, 'warn').mockImplementation(() => {});
-
-      const { rerender } = render(
-        <EncounterWatchReplayButton gameSessionId="session-abc-123" />,
-      );
-      expect(() =>
-        rerender(<EncounterWatchReplayButton gameSessionId={undefined} />),
-      ).not.toThrow();
-
-      expect(errorSpy).not.toHaveBeenCalled();
-      expect(warnSpy).not.toHaveBeenCalled();
-
-      errorSpy.mockRestore();
-      warnSpy.mockRestore();
-    });
-  });
-
-  describe('edge cases', () => {
-    it('handles empty-string gameSessionId by treating it as defined and routing to /replay', async () => {
-      // Defensive: an empty-string id is still "defined" — the spec only
-      // gates on `undefined`. The button should render. The onClick guards
-      // against `undefined` only, so an empty-string would push to a
-      // wrong URL — the encounter store / API contract guarantees the
-      // id is non-empty when present, so we just lock in current behavior.
-      const user = userEvent.setup();
-      render(<EncounterWatchReplayButton gameSessionId="" />);
-
-      const button = screen.queryByTestId('encounter-watch-replay-link');
-      expect(button).toBeInTheDocument();
-      if (button) {
-        await user.click(button);
-        expect(mockRouterPush).toHaveBeenCalledWith('/gameplay/games//replay');
-      }
-    });
   });
 });

@@ -11,38 +11,18 @@
  *   - Objective-Aware Target Discipline
  */
 
-import type {
-  IGameSession,
-  IGameState,
-  IHexCoordinate,
-  IHexGrid,
-} from '@/types/gameplay';
-import type { IObjectiveMarker } from '@/types/scenario/ScenarioInterfaces';
+import type { IHexCoordinate, IHexGrid } from '@/types/gameplay';
 
-import {
-  Facing,
-  GamePhase,
-  GameSide,
-  GameStatus,
-  MovementType,
-} from '@/types/gameplay';
+import { Facing, MovementType } from '@/types/gameplay';
 
 import type { IObjectiveLancePlan } from '../ai/AIObjectivePlanner';
 import type { IAILanceContext } from '../ai/BotPlayer';
 import type { IScoreMoveContext } from '../ai/MoveAI';
 import type { IAIUnitState, IBotBehavior, IMove, IWeapon } from '../ai/types';
 
-import { planTurn } from '../ai/AILancePlanner';
-import {
-  assignObjectiveRoles,
-  classifyObjectives,
-  planObjectives,
-} from '../ai/AIObjectivePlanner';
 import {
   AI_TIER_REGISTRY,
   INERT_OBJECTIVE_PARAMETERS,
-  getTierParameters,
-  resolveObjectiveParameters,
 } from '../ai/AITierRegistry';
 import { BotPlayer } from '../ai/BotPlayer';
 import { scoreMove } from '../ai/MoveAI';
@@ -85,51 +65,6 @@ function unit(
   };
 }
 
-function marker(overrides: Partial<IObjectiveMarker> = {}): IObjectiveMarker {
-  return {
-    id: 'objective-1',
-    hexKey: '0,0',
-    objectiveType: 'capture',
-    owningSide: 'neutral',
-    controlSide: 'neutral',
-    controlRule: 'sole-occupancy',
-    holdTurnsRequired: 1,
-    holdProgress: 0,
-    ...overrides,
-  };
-}
-
-/**
- * A minimal `IGameSession` carrying just the objective map — the only field
- * `classifyObjectives` reads. The rest is filled with inert defaults.
- */
-function session(objectives?: Record<string, IObjectiveMarker>): IGameSession {
-  const currentState: IGameState = {
-    gameId: 'test-game',
-    status: GameStatus.Active,
-    turn: 1,
-    phase: GamePhase.Movement,
-    activationIndex: 0,
-    units: {},
-    turnEvents: [],
-    ...(objectives !== undefined ? { objectives } : {}),
-  };
-  return {
-    id: 'session-1',
-    createdAt: '2026-01-01T00:00:00.000Z',
-    updatedAt: '2026-01-01T00:00:00.000Z',
-    config: {
-      mapRadius: 10,
-      turnLimit: 0,
-      victoryConditions: [],
-      optionalRules: [],
-    },
-    units: [],
-    events: [],
-    currentState,
-  };
-}
-
 /** A flat clear-terrain hex grid of the given radius. */
 function makeGrid(radius: number): IHexGrid {
   const hexes = new Map();
@@ -145,14 +80,6 @@ function makeGrid(radius: number): IHexGrid {
     }
   }
   return { config: { radius }, hexes };
-}
-
-/** Straight hex-distance cost function for role assignment in tests. */
-function hexCost(u: IAIUnitState, hex: IHexCoordinate): number {
-  const dq = hex.q - u.position.q;
-  const dr = hex.r - u.position.r;
-  const ds = -dq - dr;
-  return (Math.abs(dq) + Math.abs(dr) + Math.abs(ds)) / 2;
 }
 
 const ELITE: IBotBehavior = {
@@ -217,22 +144,6 @@ describe('scoreMove — objective-seeking movement', () => {
     expect(closer).toBeGreaterThan(further);
   });
 
-  // Scenario: Hold unit stays on its objective
-  it('a hold unit scores staying on the marker above leaving it', () => {
-    const attacker = unit({ unitId: 'hold', position: { q: 0, r: 0 } });
-    const ctx: IScoreMoveContext = {
-      attacker,
-      allUnits: [attacker],
-      grid,
-      tierObjective: AI_TIER_REGISTRY.Elite.objective,
-      objectiveRole: 'hold',
-      objectiveHex: { q: 0, r: 0 },
-    };
-    const stay = scoreMove(moveTo({ q: 0, r: 0 }), ctx);
-    const chase = scoreMove(moveTo({ q: 3, r: 0 }), ctx);
-    expect(stay).toBeGreaterThan(chase);
-  });
-
   it('a hold unit scores an adjacent hex above abandoning but below the marker', () => {
     const attacker = unit({ unitId: 'hold', position: { q: 0, r: 0 } });
     const ctx: IScoreMoveContext = {
@@ -279,16 +190,6 @@ describe('scoreMove — objective-seeking movement', () => {
     };
     const move = moveTo({ q: 0, r: 0 });
     expect(scoreMove(move, inert)).toBe(scoreMove(move, base));
-  });
-
-  it('the objective term is absent entirely for a Veteran-style context', () => {
-    // No `tierObjective` / `objectiveRole` — the legacy / non-objective
-    // caller path. Scoring must equal the no-objective baseline.
-    const attacker = unit({ unitId: 'u', position: { q: 3, r: 0 } });
-    const ctx: IScoreMoveContext = { attacker, allUnits: [attacker], grid };
-    const move = moveTo({ q: 0, r: 0 });
-    // Re-scoring with the same ctx is stable, and no objective term applies.
-    expect(scoreMove(move, ctx)).toBe(scoreMove(move, ctx));
   });
 });
 

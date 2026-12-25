@@ -439,7 +439,7 @@ describe('BattleMech critical slots', () => {
         'ISHeavyGauss Ammo',
         'ISHeavyGauss Ammo',
       ],
-      LEFT_ARM: ['Shoulder', ...repeat(11).concat(Array(11).fill(null))],
+      LEFT_ARM: ['Shoulder', ...Array(11).fill(null)],
     });
   });
 

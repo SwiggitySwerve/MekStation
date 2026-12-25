@@ -14,6 +14,7 @@ import { GameEventType } from '@/types/gameplay';
 import { TerrainType } from '@/types/gameplay/TerrainTypes';
 import { BiomeType } from '@/types/scenario/ScenarioInterfaces';
 import { hydrateGameSessionFromEvents } from '@/utils/gameplay/gameSessionCore';
+import { scenarioBiomeToTerrainBiome } from '@/utils/gameplay/scenarioTerrain';
 import {
   createGridFromHexTerrain,
   createMinimalGrid as createSessionMinimalGrid,
@@ -30,10 +31,7 @@ import {
   createDefaultTerrainWeights,
   createDefaultUnitWeights,
 } from '../../generator/ScenarioGenerator';
-import {
-  createGridFromMapPreset,
-  scenarioBiomeToTerrainBiome,
-} from '../../presetTerrain';
+import { createGridFromMapPreset } from '../../presetTerrain';
 import { SimulationRunner } from '../SimulationRunner';
 import {
   createMinimalGrid,
@@ -141,17 +139,6 @@ function runWithGridObserver(config: ISimulationConfig): {
 }
 
 describe('SimulationRunner opt-in mapPreset terrain and GameCreated.hexTerrain', () => {
-  it('reuses sessionTerrain.createMinimalGrid with identical hexes and insertion order', () => {
-    for (const radius of [0, 1, 4]) {
-      const runnerGrid = createMinimalGrid(radius);
-      const sessionGrid = createSessionMinimalGrid(radius);
-      expect(runnerGrid.config).toEqual(sessionGrid.config);
-      expect(Array.from(runnerGrid.hexes.entries())).toEqual(
-        Array.from(sessionGrid.hexes.entries()),
-      );
-    }
-  });
-
   it('keeps omitted mapPreset flat without GameCreated.hexTerrain', () => {
     const config = makeConfig({ seed: 42, mapRadius: 4 });
     const { result, initialMoveGrid } = runWithGridObserver(config);

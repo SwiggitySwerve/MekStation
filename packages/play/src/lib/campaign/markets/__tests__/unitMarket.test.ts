@@ -34,11 +34,12 @@ import {
 import {
   UnitMarketRarity,
   UnitMarketType,
-  MARKET_TYPE_QUALITY,
   type IUnitMarketOffer,
 } from '@/types/campaign/markets/marketTypes';
 import { createContract } from '@/types/campaign/Mission';
 import { Money } from '@/types/campaign/Money';
+
+import type { RandomFn } from '../../utils/campaignRng';
 
 import {
   calculateItemCount,
@@ -48,7 +49,6 @@ import {
   generateUnitOffers,
   purchaseUnit,
   unitOfferPrice,
-  type RandomFn,
 } from '../unitMarket';
 import { UNIT_MARKET_DESIGNS } from '../unitMarketDesigns';
 
@@ -303,18 +303,6 @@ describe('Unit Market', () => {
         getMarketTypeQuality(UnitMarketType.BLACK_MARKET, highRandom),
       ).toBe('F');
     });
-
-    it('should match MARKET_TYPE_QUALITY for non-BLACK_MARKET types', () => {
-      const nonBlackMarketTypes = Object.values(UnitMarketType).filter(
-        (t) => t !== UnitMarketType.BLACK_MARKET,
-      );
-      for (const marketType of nonBlackMarketTypes) {
-        const random = createSeededRandom(42);
-        expect(getMarketTypeQuality(marketType, random)).toBe(
-          MARKET_TYPE_QUALITY[marketType],
-        );
-      }
-    });
   });
 
   // ===========================================================================
@@ -393,17 +381,11 @@ describe('Unit Market', () => {
       ).toBe(false);
     });
 
-    it('should produce an array of IUnitMarketOffer objects', () => {
-      const campaign = createTestCampaign();
-      const offers = generateUnitOffers(campaign, createSeededRandom(42));
-      expect(Array.isArray(offers)).toBe(true);
-      expect(offers.length).toBeGreaterThan(0);
-    });
-
     it('should generate offers with valid structure', () => {
       const campaign = createTestCampaign();
       const offers = generateUnitOffers(campaign, createSeededRandom(42));
 
+      expect(offers.length).toBeGreaterThan(0);
       for (const offer of offers) {
         expect(typeof offer.id).toBe('string');
         expect(offer.id.startsWith('umo-')).toBe(true);
@@ -1019,6 +1001,7 @@ describe('Unit Market', () => {
         offers,
       );
       expect(first.success).toBe(true);
+      expect(first.reason).toBeUndefined();
       if (!first.campaign) throw new Error('Expected purchase');
       expect(first.campaign.finances.transactions).toEqual([
         expect.objectContaining({
@@ -1075,13 +1058,6 @@ describe('Unit Market', () => {
           .success,
       ).toBe(false);
       expect(campaign.finances.transactions).toEqual([]);
-    });
-    it('should return success when offer exists', () => {
-      const campaign = createTestCampaign();
-      const offers = generateUnitOffers(campaign, createSeededRandom(42));
-      const result = purchaseUnit(campaign, offers[0].id, offers);
-      expect(result.success).toBe(true);
-      expect(result.reason).toBeUndefined();
     });
 
     it('should return failure when offer not found', () => {

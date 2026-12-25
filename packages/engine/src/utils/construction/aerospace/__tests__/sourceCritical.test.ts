@@ -26,7 +26,6 @@ import type { Source } from '../sourceWeight';
 
 import { computeAerospacePayload } from '../aerospacePayload';
 import {
-  DEFAULT_SHOW_CORRECT_CRITICAL,
   aerospaceSourceCriticalErrors,
   evaluateAerospaceSourceCriticals,
 } from '../sourceCritical';
@@ -551,10 +550,6 @@ Small Laser
 </tonnage>`;
 
 describe('TestAero.showCorrectCritical — pinned native BLK validation (MegaMek 48fcb2f64)', () => {
-  it('defaults showCorrectCritical to true (TestXMLOption.java:76-77,188-190)', () => {
-    expect(DEFAULT_SHOW_CORRECT_CRITICAL).toBe(true);
-  });
-
   describe('baseline genuine pinned fixtures pass with zero issues and zero gaps', () => {
     it.each([
       ['Stuka STU-K10 (ASF standard armor, 5 Nose weapons)', STUKA_STU_K10_BLK],

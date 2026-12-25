@@ -206,10 +206,10 @@ export default function GamesListPage(): React.ReactElement {
             <div className="flex items-center gap-2">
               <div className="w-48 min-w-0">
                 <Input
-                  aria-label="Networked 1v1 room code"
+                  aria-label="Networked 1v1 Room Code"
                   value={joinCode}
                   onChange={(event) => setJoinCode(event.target.value)}
-                  placeholder="Room code"
+                  placeholder="Room Code"
                   className="uppercase"
                 />
               </div>
@@ -240,7 +240,7 @@ export default function GamesListPage(): React.ReactElement {
         <EmptyState
           data-testid="games-empty-state"
           icon={<AppIcon name="play" size="feature" />}
-          title="No games yet"
+          title="No Games Yet"
           message="Start a new game or complete a match to build your history"
         />
       ) : (

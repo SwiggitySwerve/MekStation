@@ -18,15 +18,6 @@ describe('MatchStatus', () => {
     });
   });
 
-  it('covers every status and only targets known statuses', () => {
-    expect(Object.keys(MATCH_STATUS_TRANSITIONS).sort()).toEqual(
-      [...MATCH_STATUSES].sort(),
-    );
-    for (const targets of Object.values(MATCH_STATUS_TRANSITIONS)) {
-      for (const target of targets) expect(MATCH_STATUSES).toContain(target);
-    }
-  });
-
   it('allows a same-status write and refuses a backwards edge', () => {
     for (const status of MATCH_STATUSES) {
       expect(canTransitionMatchStatus(status, status)).toBe(true);

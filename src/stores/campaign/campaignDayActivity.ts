@@ -1,13 +1,14 @@
 /** The activity log entries a campaign day leaves. */
 
-import type { DayReport } from '@/lib/campaign/dayAdvancement';
 import type { IDayEvent } from '@/lib/campaign/dayPipeline';
+import type { DayReport } from '@/lib/campaign/dayReportTypes';
+import type { IActivityLogEntry } from '@/types/campaign/ActivityLog';
 import type { ICampaign } from '@/types/campaign/Campaign';
 
 import { campaignDaysBetween } from '@/lib/campaign/campaignCalendar';
 import { formatCBills } from '@/types/campaign/Money';
 
-import type { CampaignGet, CampaignStore } from './useCampaignStore.types';
+import type { CampaignStore } from './useCampaignStore.types';
 
 import {
   appendContractPaymentActivityEntries,
@@ -25,7 +26,7 @@ export function campaignDayFor(campaign: ICampaign): number {
 }
 
 export function emitDailyActivityEntries(
-  get: CampaignGet,
+  write: CampaignStore['appendActivityLogEntry'],
   report: DayReport,
   postPipeline: { readonly dayNumber?: number },
   events: readonly IDayEvent[],
@@ -35,8 +36,8 @@ export function emitDailyActivityEntries(
     postPipeline.dayNumber?.toString() ??
     report.date.toISOString().slice(0, 10);
   const campaignId = report.campaign.id;
-  const append: CampaignStore['appendActivityLogEntry'] = (entry) =>
-    get().appendActivityLogEntry({
+  const append = (entry: IActivityLogEntry) =>
+    write({
       ...entry,
       campaignId,
       campaignDate: report.date.toISOString().slice(0, 10),
@@ -114,8 +115,9 @@ export function emitBattleActivityEntries(
   campaign: ICampaign,
   events: readonly IDayEvent[],
 ): void {
-  const append: typeof write = (entry) =>
-    write({
+  const entries: IActivityLogEntry[] = [];
+  const append = (entry: IActivityLogEntry) =>
+    entries.push({
       ...entry,
       campaignId: campaign.id,
       campaignDate: campaign.currentDate.toISOString().slice(0, 10),
@@ -138,10 +140,11 @@ export function emitBattleActivityEntries(
     useCampaignRosterStore.getState().units,
     causeOf,
   );
+  write(...entries);
 }
 
 function emitDailyCostEntry(
-  append: CampaignStore['appendActivityLogEntry'],
+  append: (entry: IActivityLogEntry) => void,
   report: DayReport,
   dayNumber: number,
   dayId: string,

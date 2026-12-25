@@ -21,23 +21,16 @@
  * single-factory backward compat.
  */
 
-import type {
-  IGameSession,
-  IHexGrid,
-  IMovementCapability,
-} from '@/types/gameplay';
+import type { IGameSession } from '@/types/gameplay';
 
 import type {
-  IAIAdvancedContext,
-  IAILanceContext,
   IAIPlayer,
   IAttackEvent,
-  IMovementCostContext,
   IMovementEvent,
   IPhysicalAttackEvent,
   IRetreatEvent,
 } from './IAIPlayer';
-import type { IAIUnitState } from './types';
+import type { IAIUnitState, IWeapon } from './types';
 
 /**
  * Dispatch incoming unit decisions to playerA (for "player-*" units) or
@@ -65,55 +58,11 @@ export class SideKeyedAIPlayer implements IAIPlayer {
     return this.pick(unit).evaluateRetreat(unit, session);
   }
 
-  /**
-   * Route movement decision to the correct side-specific AI player, forwarding
-   * optional positional context parameters without adding trailing `undefined`
-   * arguments when absent.
-   */
+  /** Route movement decision to the correct side-specific AI player. */
   playMovementPhase(
-    unit: IAIUnitState,
-    grid: IHexGrid,
-    capability: IMovementCapability,
-    allUnits?: readonly IAIUnitState[],
-    lanceContext?: IAILanceContext,
-    advancedContext?: IAIAdvancedContext,
-    movementContext?: IMovementCostContext,
+    ...args: Parameters<IAIPlayer['playMovementPhase']>
   ): IMovementEvent | null {
-    const delegate = this.pick(unit);
-    if (movementContext !== undefined) {
-      return delegate.playMovementPhase(
-        unit,
-        grid,
-        capability,
-        allUnits,
-        lanceContext,
-        advancedContext,
-        movementContext,
-      );
-    }
-    if (advancedContext !== undefined) {
-      return delegate.playMovementPhase(
-        unit,
-        grid,
-        capability,
-        allUnits,
-        lanceContext,
-        advancedContext,
-      );
-    }
-    if (lanceContext !== undefined) {
-      return delegate.playMovementPhase(
-        unit,
-        grid,
-        capability,
-        allUnits,
-        lanceContext,
-      );
-    }
-    if (allUnits !== undefined) {
-      return delegate.playMovementPhase(unit, grid, capability, allUnits);
-    }
-    return delegate.playMovementPhase(unit, grid, capability);
+    return this.pick(args[0]).playMovementPhase(...args);
   }
 
   /**
@@ -132,6 +81,18 @@ export class SideKeyedAIPlayer implements IAIPlayer {
     ...args: Parameters<IAIPlayer['playPhysicalAttackPhase']>
   ): IPhysicalAttackEvent | null {
     return this.pick(args[0]).playPhysicalAttackPhase(...args);
+  }
+
+  volleyWorth(
+    ...args: Parameters<NonNullable<IAIPlayer['volleyWorth']>>
+  ): number {
+    return this.pick(args[0]).volleyWorth?.(...args) ?? 0;
+  }
+
+  withinHeat(
+    ...args: Parameters<NonNullable<IAIPlayer['withinHeat']>>
+  ): readonly IWeapon[] {
+    return this.pick(args[0]).withinHeat?.(...args) ?? [];
   }
 
   /**

@@ -7,8 +7,6 @@ import {
   canonicalizeSPAIds,
   getAllSPAs,
   getSPADefinition,
-  getSPAsByCategory,
-  getSPAsForPipeline,
   resolveSPAId,
 } from '../';
 
@@ -95,6 +93,14 @@ describe('getSPADefinition', () => {
     expect(getSPADefinition('does_not_exist')).toBeNull();
   });
 
+  it.each(['constructor', 'toString', '__proto__'])(
+    'treats the object property name %s as unknown',
+    (id) => {
+      expect(resolveSPAId(id)).toBeNull();
+      expect(getSPADefinition(id)).toBeNull();
+    },
+  );
+
   it('resolves legacy System A id (natural_aptitude → aptitude_gunnery)', () => {
     const def = getSPADefinition('natural_aptitude');
     expect(def?.id).toBe('aptitude_gunnery');
@@ -113,10 +119,6 @@ describe('getSPADefinition', () => {
 });
 
 describe('resolveSPAId', () => {
-  it('returns the canonical id unchanged when input is canonical', () => {
-    expect(resolveSPAId('iron_man')).toBe('iron_man');
-  });
-
   it('maps System A legacy ids', () => {
     expect(resolveSPAId('fast_learner')).toBe('aptitude_gunnery');
   });
@@ -129,18 +131,6 @@ describe('resolveSPAId', () => {
 describe('filters', () => {
   it('getAllSPAs returns the full list', () => {
     expect(getAllSPAs().length).toBe(CANONICAL_SPA_LIST.length);
-  });
-
-  it('getSPAsByCategory returns only the requested category', () => {
-    const gunnery = getSPAsByCategory('gunnery');
-    expect(gunnery.length).toBeGreaterThan(0);
-    expect(gunnery.every((s) => s.category === 'gunnery')).toBe(true);
-  });
-
-  it('getSPAsForPipeline returns only SPAs touching that pipeline', () => {
-    const toHit = getSPAsForPipeline('to-hit');
-    expect(toHit.length).toBeGreaterThan(0);
-    expect(toHit.every((s) => s.pipelines.includes('to-hit'))).toBe(true);
   });
 });
 

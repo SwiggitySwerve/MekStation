@@ -24,7 +24,6 @@ import {
   worldToMinimapPixel,
 } from '@/components/gameplay/minimap/minimapGeometry';
 import { buildTabletopMinimapBoard } from '@/components/gameplay/minimap/minimapTabletop';
-import { TacticalCommandShell } from '@/components/gameplay/TacticalCommandShell';
 import { useAnimationQueue } from '@/stores/useAnimationQueue';
 import {
   Facing,
@@ -91,6 +90,17 @@ function panelControls(view3dActive: boolean): GameplayLayoutControls {
   } as unknown as GameplayLayoutControls;
 }
 
+const battleStart = {
+  id: 'battle-start',
+  gameId: 'game',
+  sequence: 0,
+  timestamp: '2026-12-09T00:00:00.000Z',
+  type: GameEventType.GameStarted,
+  turn: 1,
+  phase: GamePhase.Movement,
+  payload: { firstSide: GameSide.Player },
+} as IGameEvent;
+
 function renderPanel(
   fogOfWar: boolean,
   tokens: readonly IUnitToken[],
@@ -118,7 +128,7 @@ function renderPanel(
     },
   } as unknown as IGameSession;
   const controls = panelControls(view3dActive);
-  render(
+  const panel = (events: readonly IGameEvent[]) => (
     <BattleSurface.Provider
       value={
         compactMelee
@@ -139,42 +149,43 @@ function renderPanel(
           : null
       }
     >
-      <TacticalCommandShell viewerPlayerId="p1" shellMode="combat">
-        <GameplayMapPanel
-          isNarrow={false}
-          mapPanelWidth={100}
-          session={session}
-          tokens={tokens}
-          visibleEvents={visibleEvents}
-          movementEvents={visibleEvents}
-          selectedUnit={selectedUnit}
-          hexTerrain={[]}
-          tacticalProjectionFrame={
-            { lookup: new Map() } as unknown as React.ComponentProps<
-              typeof GameplayMapPanel
-            >['tacticalProjectionFrame']
-          }
-          movementRange={[]}
-          activeTargetId={null}
-          unitWeapons={{}}
-          miniatureRoster={null}
-          playerSide={GameSide.Player}
-          highlightPath={[]}
-          hoverMpCost={undefined}
-          hoverUnreachable={false}
-          mpLegend={undefined}
-          onMovementModeSelect={undefined}
-          onHexHover={undefined}
-          intentComposer={undefined}
-          onInteractionReady={jest.fn()}
-          controls={controls}
-          physicalAttackIntent={undefined}
-          interactivePhase={undefined}
-          hitChance={undefined}
-        />
-      </TacticalCommandShell>
-    </BattleSurface.Provider>,
+      <GameplayMapPanel
+        isNarrow={false}
+        mapPanelWidth={100}
+        session={session}
+        tokens={tokens}
+        visibleEvents={events}
+        movementEvents={events}
+        selectedUnit={selectedUnit}
+        hexTerrain={[]}
+        tacticalProjectionFrame={
+          { lookup: new Map() } as unknown as React.ComponentProps<
+            typeof GameplayMapPanel
+          >['tacticalProjectionFrame']
+        }
+        movementRange={[]}
+        activeTargetId={null}
+        unitWeapons={{}}
+        miniatureRoster={null}
+        playerSide={GameSide.Player}
+        highlightPath={[]}
+        hoverMpCost={undefined}
+        hoverUnreachable={false}
+        mpLegend={undefined}
+        onMovementModeSelect={undefined}
+        onHexHover={undefined}
+        intentComposer={undefined}
+        onInteractionReady={jest.fn()}
+        controls={controls}
+        physicalAttackIntent={undefined}
+        interactivePhase={undefined}
+        hitChance={undefined}
+      />
+    </BattleSurface.Provider>
   );
+  // Events arrive after the battle opens: a log it opens with plays nothing.
+  const { rerender } = render(panel([battleStart]));
+  rerender(panel([battleStart, ...visibleEvents]));
   return controls;
 }
 

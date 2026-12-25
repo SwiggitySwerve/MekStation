@@ -109,28 +109,3 @@ export function createMockFormulaRegistry(): jest.Mocked<IFormulaRegistry> {
     }),
   };
 }
-
-/**
- * Create a formula registry that throws errors for testing error handling
- */
-export function createFailingFormulaRegistry(): jest.Mocked<IFormulaRegistry> {
-  return {
-    initialize: jest.fn().mockRejectedValue(new Error('Storage unavailable')),
-    getFormulas: jest.fn().mockReturnValue(undefined),
-    isVariable: jest.fn().mockReturnValue(false),
-    getRequiredContext: jest.fn().mockReturnValue([]),
-    getAllVariableEquipmentIds: jest.fn().mockReturnValue([]),
-    registerCustomFormulas: jest
-      .fn()
-      .mockRejectedValue(new Error('Cannot save')),
-    unregisterCustomFormulas: jest
-      .fn()
-      .mockRejectedValue(new Error('Cannot delete')),
-    getCustomFormulaIds: jest.fn().mockReturnValue([]),
-  };
-}
-
-/**
- * Export test formulas for direct access in tests
- */
-export { TEST_FORMULAS };

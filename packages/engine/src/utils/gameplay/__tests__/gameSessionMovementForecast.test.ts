@@ -219,25 +219,14 @@ describe('forecastMovementChecks', () => {
     ]);
   });
 
-  it('forecasts the producer-4 road skid for the final-facing turn too', () => {
+  it('forecasts and commits no skid for a turn that ends the move', () => {
     const session = sessionAtMovement(true);
     const route = runThenFinalTurn(session.currentState.units.m1);
     const grid = makeGrid({ [coordToKey(route.turnHex)]: ROAD });
 
-    const forecast = forecastMovementChecks(
-      session,
-      input(session, route, grid),
-    );
-
-    expect(
-      forecast.map(({ reasonCode, hex, step: n }) => ({
-        reasonCode,
-        hex,
-        step: n,
-      })),
-    ).toEqual([
-      { reasonCode: PSRTrigger.Skidding, hex: route.turnHex, step: 1 },
-    ]);
+    const move = input(session, route, grid);
+    expect(forecastMovementChecks(session, move)).toEqual([]);
+    expect(committedChecks(session, move)).toEqual([]);
   });
 
   it('keeps producers 1-3 unchanged: no road skid, pavement still skids', () => {

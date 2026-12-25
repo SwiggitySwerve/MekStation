@@ -33,7 +33,7 @@ import {
   _resetCoopRuntimeSessions,
   publishCoopParticipation,
 } from '@/lib/campaign/coop/coopRuntimeSession';
-import { createCampaign, createMission } from '@/types/campaign/Campaign';
+import { createCampaign } from '@/types/campaign/Campaign';
 import { CampaignPilotStatus } from '@/types/campaign/CampaignPilotStatus';
 import { createEmptyCampaignState } from '@/types/campaign/CampaignSync';
 import {
@@ -41,6 +41,7 @@ import {
   createHostCoopSession,
 } from '@/types/campaign/CoopSession';
 import { ForceRole, FormationLevel } from '@/types/campaign/enums';
+import { createMission } from '@/types/campaign/Mission';
 
 const mockRouterPush = jest.fn();
 const mockLaunchCoopMission = jest.fn();
@@ -159,8 +160,6 @@ const mockRosterState = {
         status: CampaignPilotStatus.Active,
       }));
   },
-  getUnitsWithReadiness: () => mockRosterUnits,
-  getDeployableUnits: () => mockRosterUnits,
 };
 jest.mock('@/stores/campaign/useCampaignRosterStore', () => ({
   useCampaignRosterStore: Object.assign(
@@ -257,8 +256,6 @@ describe('CoopMissionLaunchPage - staged participation sync', () => {
       composition: {
         encounter: {},
         coopSeats: [],
-        deployingPlayerIds: ['host', 'guest'],
-        commandHqPlayerIds: [],
       },
     });
     mockRosterUnits = [
@@ -982,22 +979,6 @@ describe('CoopMissionLaunchPage - custom-source authority revalidation', () => {
     mockCanonicalUnitRefs = ['atlas-as7-d'];
     mockCustomCombatRefs = [];
     _resetCoopRuntimeSessions();
-  });
-
-  it('rejects a co-op launch whose custom-source reference is missing from the custom combat catalog', async () => {
-    const spy = spyLauncherService();
-    useRealCoopLaunch(spy.service);
-    mockCustomCombatRefs = [];
-    customRoster(CUSTOM_REF);
-
-    await renderAndLaunchCoop();
-
-    expect(await screen.findByTestId('coop-launch-error')).toHaveTextContent(
-      'cannot launch yet',
-    );
-    expect(spy.created).toEqual([]);
-    expect(spy.launched).toEqual([]);
-    expect(mockRouterPush).not.toHaveBeenCalled();
   });
 
   // Same membership branch as the row above (roster_source_custom); the

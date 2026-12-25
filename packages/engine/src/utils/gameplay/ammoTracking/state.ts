@@ -3,6 +3,7 @@
  * Initialization, consumption, availability checks, bin selection, totals, and queries.
  */
 
+import type { IAmmoConstructionData } from '@/types/gameplay/AmmoTypes';
 import type {
   IAmmoSlotState,
   IAmmoConsumedPayload,
@@ -15,9 +16,44 @@ import {
 } from '@/utils/construction/battleValueAmmo';
 import { currentEquipmentId } from '@/utils/construction/equipmentBV/sourceLookupAliases';
 import { torpedoMount } from '@/utils/gameplay/underwaterAttacks';
-import { itemAt } from '@/utils/indexed';
+import { RecentCache } from '@/utils/recentCache';
 
-import type { IAmmoConstructionData, IAmmoConsumeResult } from './types';
+import type { IAmmoConsumeResult } from './types';
+
+const WEAPON_TYPE_SPELLINGS: ReadonlyArray<readonly [RegExp, string]> = [
+  [/^(?:auto-cannon|autocannon|ac)-?(\d+)$/, 'ac-$1'],
+  [/^semi-guided-lrm-?(\d+)$/, 'lrm-$1'],
+  [/^lrm-?(\d+)-semi-guided$/, 'lrm-$1'],
+  [/^sg-lrm-?(\d+)$/, 'lrm-$1'],
+  [/^lrm-?(\d+)$/, 'lrm-$1'],
+  [/^srm-?(\d+)$/, 'srm-$1'],
+  [/^mrm-?(\d+)$/, 'mrm-$1'],
+  [/^atm-?(\d+)$/, 'atm-$1'],
+  [/^mml-?(\d+)$/, 'mml-$1'],
+  [/^(?:ultra-ac|uac)-?(\d+)$/, 'uac-$1'],
+  [/^(?:rotary-ac|rac)-?(\d+)$/, 'rac-$1'],
+  [/^lb-?(\d+)-?x-?ac$/, 'lb-$1-x-ac'],
+  [/^lb-x-ac-?(\d+)$/, 'lb-$1-x-ac'],
+  [/^streak-srm-?(\d+)$/, 'streak-srm-$1'],
+  [/^streak-lrm-?(\d+)$/, 'streak-lrm-$1'],
+  [/^improved-atm-?(\d+)$/, 'iatm-$1'],
+  [/^primitive-prototype-autocannon-?(\d+)$/, 'ac-$1-primitive'],
+  [/^prototype-ultra-autocannon-?(\d+)$/, 'uac-$1'],
+  // A linked array's name ends in its number of guns.
+  [/^((?:light-|heavy-)?machine-gun)-array(?:-\d)?$/, '$1'],
+  [/^machine-gun$/, 'machine-gun'],
+  [/^mg$/, 'machine-gun'],
+  [/^gauss-rifle$/, 'gauss-rifle'],
+  [/^clams(?:-ammo)?$/, 'ams'],
+  [/^(?:ams|isams)(?:-ammo)?$/, 'ams'],
+  [/^anti-missile-system(?:-ammo)?$/, 'ams'],
+  [/^narc(?:-missile)?-beacon$/, 'narc'],
+  [/^i-narc(?:-launcher)?$/, 'inarc'],
+  [/^inarc(?:-launcher)?$/, 'inarc'],
+];
+
+/** Imported designs bring their own names, so only the names in use are kept. */
+const normalizedWeaponTypes = new RecentCache<string>(2_000);
 
 /**
  * Normalize weapon/ammo keys that arrive as catalog ids (`ac-20`),
@@ -26,6 +62,14 @@ import type { IAmmoConstructionData, IAmmoConsumeResult } from './types';
  * bins feed a weapon.
  */
 export function normalizeAmmoWeaponType(weaponType: string): string {
+  const known = normalizedWeaponTypes.get(weaponType);
+  if (known !== undefined) return known;
+  const normalized = readAmmoWeaponType(weaponType);
+  normalizedWeaponTypes.set(weaponType, normalized);
+  return normalized;
+}
+
+function readAmmoWeaponType(weaponType: string): string {
   const raw = currentEquipmentId(weaponType).toLowerCase().trim();
   const compact = raw.replace(/[^a-z0-9]+/g, '');
   if (
@@ -52,39 +96,7 @@ export function normalizeAmmoWeaponType(weaponType: string): string {
     .replace(/-+/g, '-')
     .replace(/^-|-$/g, '');
 
-  const patterns: ReadonlyArray<readonly [RegExp, string]> = [
-    [/^(?:auto-cannon|autocannon|ac)-?(\d+)$/, 'ac-$1'],
-    [/^semi-guided-lrm-?(\d+)$/, 'lrm-$1'],
-    [/^lrm-?(\d+)-semi-guided$/, 'lrm-$1'],
-    [/^sg-lrm-?(\d+)$/, 'lrm-$1'],
-    [/^lrm-?(\d+)$/, 'lrm-$1'],
-    [/^srm-?(\d+)$/, 'srm-$1'],
-    [/^mrm-?(\d+)$/, 'mrm-$1'],
-    [/^atm-?(\d+)$/, 'atm-$1'],
-    [/^mml-?(\d+)$/, 'mml-$1'],
-    [/^(?:ultra-ac|uac)-?(\d+)$/, 'uac-$1'],
-    [/^(?:rotary-ac|rac)-?(\d+)$/, 'rac-$1'],
-    [/^lb-?(\d+)-?x-?ac$/, 'lb-$1-x-ac'],
-    [/^lb-x-ac-?(\d+)$/, 'lb-$1-x-ac'],
-    [/^streak-srm-?(\d+)$/, 'streak-srm-$1'],
-    [/^streak-lrm-?(\d+)$/, 'streak-lrm-$1'],
-    [/^improved-atm-?(\d+)$/, 'iatm-$1'],
-    [/^primitive-prototype-autocannon-?(\d+)$/, 'ac-$1-primitive'],
-    [/^prototype-ultra-autocannon-?(\d+)$/, 'uac-$1'],
-    // A linked array's name ends in its number of guns.
-    [/^((?:light-|heavy-)?machine-gun)-array(?:-\d)?$/, '$1'],
-    [/^machine-gun$/, 'machine-gun'],
-    [/^mg$/, 'machine-gun'],
-    [/^gauss-rifle$/, 'gauss-rifle'],
-    [/^clams(?:-ammo)?$/, 'ams'],
-    [/^(?:ams|isams)(?:-ammo)?$/, 'ams'],
-    [/^anti-missile-system(?:-ammo)?$/, 'ams'],
-    [/^narc(?:-missile)?-beacon$/, 'narc'],
-    [/^i-narc(?:-launcher)?$/, 'inarc'],
-    [/^inarc(?:-launcher)?$/, 'inarc'],
-  ];
-
-  for (const [pattern, replacement] of patterns) {
+  for (const [pattern, replacement] of WEAPON_TYPE_SPELLINGS) {
     if (pattern.test(normalized)) {
       normalized = normalized.replace(pattern, replacement);
       break;
@@ -435,33 +447,6 @@ export function getTotalAmmo(
     ),
   );
   return [...rounds.values()].reduce((total, count) => total + count, 0);
-}
-
-/**
- * Get all ammo bins at a specific location.
- */
-export function getAmmoBinsAtLocation(
-  ammoState: Record<string, IAmmoSlotState>,
-  location: string,
-): readonly IAmmoSlotState[] {
-  return Object.values(ammoState).filter((bin) => bin.location === location);
-}
-
-/**
- * Select a random non-empty ammo bin for heat-induced explosion.
- */
-export function selectRandomAmmoBin(
-  ammoState: Record<string, IAmmoSlotState>,
-  diceRoller: () => number,
-): string | null {
-  const nonEmptyBins = Object.values(ammoState).filter(
-    (bin) => bin.remainingRounds > 0,
-  );
-  if (nonEmptyBins.length === 0) return null;
-
-  const roll = diceRoller();
-  const index = (roll - 1) % nonEmptyBins.length;
-  return itemAt(nonEmptyBins, index).binId;
 }
 
 /**

@@ -72,7 +72,10 @@ import { bindMultiplayerSocketConnection } from '../bindMultiplayerSocketConnect
 import { DurableMatchStore } from '../DurableMatchStore';
 import { InMemoryMatchStore } from '../InMemoryMatchStore';
 import { MatchHostRegistry } from '../MatchHostRegistry';
-import { buildDefaultMatchUnitBootstrap } from '../matchUnitBootstrap';
+import {
+  buildDefaultMatchUnitBootstrap,
+  buildMatchHostBootstrapFromMeta,
+} from '../matchUnitBootstrap';
 import { ServerMatchHost } from '../ServerMatchHost';
 import { quotingHead } from './viewerHead.test-helpers';
 
@@ -127,18 +130,6 @@ describe('MatchHostRegistry unit bootstrap', () => {
     }
   });
 
-  it('1v1 bootstrap seeds two playing units and none for a spectator host', () => {
-    const bootstrap = buildDefaultMatchUnitBootstrap('1v1', 6);
-    expect(bootstrap).toHaveLength(2);
-    expect(bootstrap.map((entry) => entry.side)).toEqual([
-      GameSide.Player,
-      GameSide.Opponent,
-    ]);
-    expect(
-      bootstrap.every((entry) => !entry.unitId.includes('spectator')),
-    ).toBe(true);
-  });
-
   it('keeps default start hexes inside the generated map radius', () => {
     const bootstrap = buildDefaultMatchUnitBootstrap('4v4', 1);
 
@@ -182,6 +173,33 @@ describe('MatchHostRegistry unit bootstrap', () => {
       ]),
     );
     expect(payload.units).toHaveLength(2);
+  });
+
+  it('keeps the victory conditions a battle opened with after a restart', async () => {
+    const store = new InMemoryMatchStore({ quiet: true });
+    const meta = matchMeta({ status: 'active' });
+    const { config } = meta;
+    await store.createMatch({
+      ...meta,
+      config: { ...config, crippleThreshold: 40, forceRetreat: true },
+    });
+    // An older server opened the battle with the last of its conditions only.
+    const opened = ServerMatchHost.create(
+      meta.matchId,
+      store,
+      await buildMatchHostBootstrapFromMeta({
+        ...meta,
+        config: { ...config, forceRetreat: true },
+      }),
+    );
+    await opened.whenOpeningSaved();
+
+    const restarted = new MatchHostRegistry({ store });
+    const host = await restarted.getOrCreate(meta.matchId);
+
+    const { currentState } = host!.getSessionForTests();
+    expect(currentState.retreatVictory).toBe(true);
+    expect(currentState.crippleVictory).toBeUndefined();
   });
 
   it('honors explicit stored unit bootstrap entries', async () => {

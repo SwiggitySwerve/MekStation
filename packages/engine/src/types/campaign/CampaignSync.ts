@@ -1,10 +1,9 @@
 /**
- * Shared Campaign State — sync types (CO1).
+ * Shared Campaign State — sync types.
  *
- * Co-op campaign state is a transactional ledger, not a CRDT. Per the
- * `add-shared-campaign-state` design (D1) it rides the same
- * server-authoritative `intent → validate → commit → broadcast` loop
- * the combat `ServerMatchHost` uses, NOT a Yjs document.
+ * Co-op campaign state is a transactional ledger, not a CRDT. It rides
+ * the same server-authoritative `intent → validate → commit → broadcast`
+ * loop the combat `ServerMatchHost` uses, NOT a Yjs document.
  *
  * This module defines the wire contracts:
  *   - `ICampaignEvent` — one ordered, typed, replayable committed
@@ -86,7 +85,7 @@ export interface ICampaignForceCommand {
  * guest mirror is reconstructed into by replaying the event log.
  *
  * It is deliberately a flat, JSON-safe projection — NOT the full
- * `ICampaign` aggregate. CO1 syncs the ledger-mutating facts; the rest
+ * `ICampaign` aggregate. It holds the ledger-mutating facts; the rest
  * of the campaign content stays in `useCampaignStore` / the vault.
  */
 export interface ICampaignAuthoritativeState {
@@ -149,7 +148,7 @@ export function createEmptyCampaignState(
 
 /**
  * The set of ledger-mutating campaign event types. Each carries a
- * committed result, never a request. Per design D3.
+ * committed result, never a request.
  */
 export type CampaignEventType =
   | 'CampaignDayAdvanced'
@@ -197,7 +196,7 @@ const CAMPAIGN_EVENT_TYPE_SET: ReadonlySet<string> = new Set(
 
 /**
  * Closed access-scope vocabulary stamped on every campaign event at
- * emission (design D3). Team and player forms carry a non-empty id;
+ * emission. Team and player forms carry a non-empty id;
  * empty ids (`team:` / `player:` alone) are rejected by
  * `isCampaignEventScope` even though the template-literal type cannot
  * express that constraint.
@@ -217,7 +216,7 @@ export interface ICampaignDayAdvancedPayload {
 /**
  * `FundsChanged` — the C-bill balance changed. Carries the resulting
  * balance (not just the delta) so a guest that missed an event can
- * detect a gap. Per design D3.
+ * detect a gap.
  */
 export interface IFundsChangedPayload {
   /** Signed C-bill delta applied (negative = spend). */
@@ -316,7 +315,7 @@ export interface IMissionForceChosenPayload {
 /**
  * `CampaignSnapshotPublished` — a full-state baseline for a joining or
  * resyncing guest. The only event whose payload is a whole-campaign
- * state object. Per design D3.
+ * state object.
  */
 export interface ICampaignSnapshotPublishedPayload {
   /** The whole authoritative campaign state at snapshot time. */
@@ -372,12 +371,11 @@ interface ICampaignEventBase {
   /** Player id that committed the event (host id for host-driven events). */
   readonly authorPlayerId: string;
   /**
-   * Access scope chosen by the emitting domain action (design D3).
-   * REQUIRED so an unstamped emission is a compile error: an optional
-   * field would let a constructor omit the classification, which task
-   * 3.1 forbids. Immutable after emission; reclassification is a new
-   * revelation event referencing the original, never an edit of this
-   * field.
+   * Access scope chosen by the emitting domain action. REQUIRED so an
+   * unstamped emission is a compile error: an optional field would let a
+   * constructor omit the classification. Immutable after emission;
+   * reclassification is a new revelation event referencing the original,
+   * never an edit of this field.
    */
   readonly scope: CampaignEventScope;
 }
@@ -399,7 +397,7 @@ export type ICampaignEventOf<T extends CampaignEventType> =
 
 /**
  * One committed campaign mutation. The campaign-tier analogue of
- * `IGameEvent` — ordered, typed, replayable. Per design D3.
+ * `IGameEvent` — ordered, typed, replayable.
  *
  * This is a discriminated union over `CampaignEventType`, so a
  * `switch (event.type)` narrows `payload` to the exact per-type shape.
@@ -597,7 +595,7 @@ export type ICampaignIntentOf<K extends CampaignIntentKind> =
 
 /**
  * A campaign intent — what a guest sends. The host validates it against
- * authoritative state and may reject it. Per design D8.
+ * authoritative state and may reject it.
  *
  * A discriminated union over `CampaignIntentKind`, so a
  * `switch (intent.kind)` narrows `payload` to the exact per-kind shape.
@@ -652,7 +650,7 @@ export type CampaignHostCommand =
 
 /**
  * The error code returned for a rejected campaign intent. A single
- * stable code; the specific cause is in `reason`. Per design D4.
+ * stable code; the specific cause is in `reason`.
  */
 export const INVALID_CAMPAIGN_INTENT = 'INVALID_CAMPAIGN_INTENT' as const;
 
@@ -687,10 +685,6 @@ export type CampaignIntentRejectionReason =
   /** A journey to a system closed to the company (starmap/systemAccess). */
   | 'system-closed';
 
-/**
- * The result of validating one campaign intent against authoritative
- * state. Per design D8.
- */
 export const CAMPAIGN_STALE_HEAD = 'CAMPAIGN_STALE_HEAD' as const;
 
 /**
@@ -759,11 +753,7 @@ export function campaignStaleHeadRefusal(
 
 export type CampaignIntentResult =
   | { readonly ok: true; readonly events: readonly ICampaignEvent[] }
-  | {
-      readonly ok: false;
-      readonly code: typeof INVALID_CAMPAIGN_INTENT;
-      readonly reason: CampaignIntentRejectionReason;
-    }
+  | ICampaignMechanicalRejection
   // ADDITIVE: every pre-existing refusal still carries
   // `INVALID_CAMPAIGN_INTENT`, so no existing construction site changes
   // shape. Only a lost race builds this one.
@@ -775,12 +765,7 @@ export type CampaignIntentResult =
  * `intentId` so the guest can correlate the rejection.
  */
 export type ICampaignIntentError =
-  | {
-      readonly ok: false;
-      readonly code: typeof INVALID_CAMPAIGN_INTENT;
-      readonly reason: CampaignIntentRejectionReason;
-      readonly intentId: string;
-    }
+  | (ICampaignMechanicalRejection & { readonly intentId: string })
   /**
    * The stale-head refusal, correlated to its intent.
    *

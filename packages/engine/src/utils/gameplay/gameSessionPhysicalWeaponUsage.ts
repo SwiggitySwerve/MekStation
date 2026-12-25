@@ -183,13 +183,6 @@ function resolveEffectivePhysicalWeaponUsage(
   };
 }
 
-/** The effective fired weapon IDs alone, anti-missile systems included. */
-export function resolveEffectivePhysicalWeaponsFiredThisTurn(
-  input: IRuntimePhysicalWeaponUsageInput,
-): readonly string[] {
-  return resolveEffectivePhysicalWeaponUsage(input).weaponsFiredThisTurn;
-}
-
 /**
  * Single pure runtime weapon/limb-use owner for physical attack validation,
  * UI eligibility projection, forecast modal inputs, and store/engine commits.
@@ -238,7 +231,13 @@ export function resolveRuntimePhysicalWeaponUsage(
  * forecast modals, and store commits.
  */
 export function resolveWeaponsFiredForPhysicalAttack(
-  usage: IRuntimePhysicalWeaponUsage,
+  usage: Pick<
+    IRuntimePhysicalWeaponUsage,
+    | 'weaponsFiredThisTurn'
+    | 'weaponsFiredFromLeftArm'
+    | 'weaponsFiredFromRightArm'
+    | 'weaponsFiredFromEitherArm'
+  >,
   options: IResolveWeaponsFiredForPhysicalAttackOptions,
 ): readonly string[] | undefined {
   const {

@@ -21,8 +21,8 @@ import {
 } from '@/types/gameplay';
 import { GroundMotionType } from '@/types/unit/BaseUnitInterfaces';
 import { UnitType } from '@/types/unit/BattleMechInterfaces';
-import { TurretType } from '@/types/unit/VehicleInterfaces';
 import { INDIRECT_FIRE_AIRBORNE_TARGET_REJECTION } from '@/utils/gameplay/aerospace/groundToAir';
+import { projectCommittedAttack } from '@/utils/gameplay/combatProjection.committedAttack';
 import { roll2d6 } from '@/utils/gameplay/diceTypes';
 import { createEnvironmentalConditions } from '@/utils/gameplay/environmentalModifiers';
 import {
@@ -37,7 +37,6 @@ import {
   lockMovement,
   resolveAttack,
 } from '@/utils/gameplay/gameSession';
-import { buildDeclaredAttackToHit } from '@/utils/gameplay/gameSessionCore.attackToHit';
 import {
   makeInfantryUnit,
   SAMPLE_AERO_INIT,
@@ -52,12 +51,10 @@ import {
   buildWeaponAttackAttackerToHitState,
   buildWeaponAttackTargetToHitState,
 } from '@/utils/gameplay/toHit/stateHydration';
-import { markTurretPivoted } from '@/utils/gameplay/vehicleTurretLifecycle';
 import { buildWeaponAttacks } from '@/utils/gameplay/weaponAttackBuilder';
 
 import { declareAuthoritativeAIAttack } from '../aiAttackDeclaration';
 import { applyInteractiveSessionAttack } from '../InteractiveSession.actions.attack';
-import { deriveCommittedAttackProjection } from '../InteractiveSession.actions.attackProjection';
 import {
   buildWeaponAttackSession,
   makeGrid,
@@ -254,90 +251,6 @@ describe('grounded Small Craft identification', () => {
       expect(result.modifiers.map((m) => m.name)).not.toContain(
         'Grounded Small Craft',
       );
-    },
-  );
-});
-
-describe('represented chin turret', () => {
-  it.each([true, false])(
-    'accounts for a represented chin pivot only on a turret mount (%s)',
-    (turret) => {
-      const session = battle({
-        unitType: UnitType.VEHICLE,
-        vehicleInit: {
-          motionType: GroundMotionType.TRACKED,
-          turretType: TurretType.CHIN,
-          originalCruiseMP: 4,
-          armor: {},
-          structure: {},
-        },
-      });
-      const combat = session.currentState.units.p1.combatState;
-      if (combat?.kind !== 'vehicle')
-        throw new Error('Missing vehicle fixture');
-      // No rotation command exists yet. Provide its represented result.
-      const currentState = session.currentState;
-      const units = currentState.units;
-      const p1 = {
-        ...units.p1,
-        combatState: { ...combat, state: markTurretPivoted(combat.state) },
-      };
-      const pivoted = {
-        ...session,
-        currentState: { ...currentState, units: { ...units, p1 } },
-      };
-      const location = turret ? VehicleLocation.TURRET : VehicleLocation.FRONT;
-      const weapon = makeMediumLaser('v1', {
-        location,
-        vehicleMountLocation: location,
-        vehicleIsTurretMounted: turret,
-      });
-      const weapons = buildWeaponAttacks([weapon.id], [weapon], 'p1');
-      const input = {
-        session: pivoted,
-        attackerId: 'p1',
-        targetId: 'e1',
-        weaponIds: [weapon.id],
-        weaponsByUnit: new Map([['p1', [weapon]]]),
-        grid,
-      };
-      const projected = deriveCommittedAttackProjection({
-        input,
-        weaponAttacks: weapons,
-        targetHex: units.e1.position,
-      });
-      const raw = buildDeclaredAttackToHit(
-        {
-          ...input,
-          weapons,
-          range: 2,
-          rangeBracket: RangeBracket.Short,
-          indirectFireResolutionInput: undefined,
-          targetPartialCover: false,
-          interveningTerrainEffects: [],
-          targetTerrainModifier: null,
-        },
-        { attacker: session.units[0], attackerUnit: p1, targetUnit: units.e1 },
-      );
-      const shot = declaration(simulate(pivoted, weapon).events);
-      const tn = turret ? 5 : 4;
-      expect([
-        projected?.toHitNumber,
-        raw.finalToHit,
-        shot.toHitNumber,
-      ]).toEqual([tn, tn, tn]);
-      expect(forecast(pivoted, weapon)).toBe(tn);
-      for (const mods of [
-        projected?.toHitModifiers,
-        raw.modifiers,
-        shot.modifiers,
-      ]) {
-        expect(
-          mods
-            ?.filter((m) => m.name === 'Chin Turret Pivot')
-            .map((m) => m.value),
-        ).toEqual(turret ? [1] : []);
-      }
     },
   );
 });
@@ -842,7 +755,7 @@ it.each(['taking-off', 'landing', 'grounded'] as const)(
       weaponsByUnit: new Map([['p1', [weapon]]]),
       grid,
     };
-    const projected = deriveCommittedAttackProjection({
+    const projected = projectCommittedAttack({
       input,
       weaponAttacks: buildWeaponAttacks([weapon.id], [weapon]),
       targetHex: session.currentState.units.e1.position,

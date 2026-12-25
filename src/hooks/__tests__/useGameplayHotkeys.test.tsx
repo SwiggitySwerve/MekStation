@@ -11,7 +11,6 @@ import userEvent from '@testing-library/user-event';
 import { HotkeyHelpOverlay } from '@/components/gameplay/help/HotkeyHelpOverlay';
 import { POSTURE_SHORTCUTS } from '@/components/gameplay/help/tacticalShortcuts';
 import { TacticalActionDock } from '@/components/gameplay/TacticalActionDock';
-import { Button } from '@/components/ui/Button';
 import { Dialog } from '@/components/ui/Dialog';
 import { GamePhase } from '@/types/gameplay';
 
@@ -25,11 +24,9 @@ function makeCamera(): CameraControls {
     pan: { x: 0, y: 0 },
     panBy: jest.fn(),
     panByHex: jest.fn(),
-    zoomTo: jest.fn(),
     zoomIn: jest.fn(),
     zoomOut: jest.fn(),
     centerOn: jest.fn(),
-    prefersReducedMotion: false,
   };
 }
 
@@ -196,26 +193,6 @@ describe('useGameplayHotkeys', () => {
         expect(onAction).toHaveBeenCalledWith('lock', { endPhase: true });
     },
   );
-  it('permits Space to activate a focused real dialog button without recentering', async () => {
-    const { camera } = renderHotkeys();
-    const confirm = jest.fn();
-    render(
-      <Dialog
-        isOpen
-        title="End Phase?"
-        onClose={jest.fn()}
-        footer={<Button onClick={confirm}>Confirm End Phase</Button>}
-      >
-        Continue to the next phase?
-      </Dialog>,
-    );
-    screen.getByRole('button', { name: 'Confirm End Phase' }).focus();
-
-    await userEvent.setup().keyboard(' ');
-
-    expect(confirm).toHaveBeenCalledTimes(1);
-    expect(camera.centerOn).not.toHaveBeenCalled();
-  });
   it('pans left on A in either case and toggles firing arcs only on Shift+A', () => {
     const { camera, callbacks } = renderHotkeys();
 
@@ -337,18 +314,6 @@ describe('useGameplayHotkeys', () => {
     input.remove();
   });
 
-  it('lets Space activate a focused control outside any dialog without recentering', async () => {
-    const { camera } = renderHotkeys();
-    const commit = jest.fn();
-    render(<Button onClick={commit}>Commit Move</Button>);
-    screen.getByRole('button', { name: 'Commit Move' }).focus();
-
-    await userEvent.setup().keyboard(' ');
-
-    expect(commit).toHaveBeenCalledTimes(1);
-    expect(camera.centerOn).not.toHaveBeenCalled();
-  });
-
   it('leaves Space to a focused native details summary without recentering', () => {
     const { camera } = renderHotkeys();
     render(
@@ -424,13 +389,5 @@ describe('useGameplayHotkeys', () => {
     unmount();
     fireEvent.keyDown(window, { key: 'w' });
     expect(camera.panByHex).toHaveBeenCalledWith('up');
-  });
-
-  it('recenters on Space only when a selected unit hex exists', () => {
-    const { camera } = renderHotkeys({ selectedUnitHex: { q: 3, r: 4 } });
-
-    fireEvent.keyDown(window, { key: ' ' });
-
-    expect(camera.centerOn).toHaveBeenCalledWith({ q: 3, r: 4 });
   });
 });

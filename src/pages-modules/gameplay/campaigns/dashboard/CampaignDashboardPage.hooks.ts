@@ -2,7 +2,7 @@ import type React from 'react';
 
 import { useCallback, useEffect, useState } from 'react';
 
-import type { DayReport } from '@/lib/campaign/dayAdvancement';
+import type { DayReport } from '@/lib/campaign/dayReportTypes';
 import type { CampaignLaunchHeadRead } from '@/lib/campaign/encounter/readCampaignLaunchHead';
 import type { MaybePromise } from '@/stores/campaign/useCampaignStore.types';
 import type { IDailyBattleAuditEntry } from '@/types/campaign/IDailyBattleAuditEntry';
@@ -10,6 +10,7 @@ import type { ICombatOutcome } from '@/types/combat/CombatOutcome';
 
 import { useDayWarningGate } from '@/components/campaign/useDayWarningGate';
 import { readCampaignLaunchHead } from '@/lib/campaign/encounter/readCampaignLaunchHead';
+import { isPromiseLike } from '@/stores/campaign/maybePromise';
 import { useCampaignStore } from '@/stores/campaign/useCampaignStore';
 
 interface UseCampaignDayReportsOptions {
@@ -91,15 +92,6 @@ export function useCampaignDayReports({
     handleAdvanceMonth: () => guard(30, advanceMonth),
     dayWarningDialog: dialog,
   };
-}
-
-function isPromiseLike<T>(value: MaybePromise<T>): value is Promise<T> {
-  return (
-    typeof value === 'object' &&
-    value !== null &&
-    'then' in value &&
-    typeof (value as { then?: unknown }).then === 'function'
-  );
 }
 
 /**

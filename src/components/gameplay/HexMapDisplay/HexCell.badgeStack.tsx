@@ -7,16 +7,9 @@ import type {
   IMovementRangeHex,
   MapProjectionMode,
 } from '@/types/gameplay';
-import type {
-  ITacticalMapCombatLosBlockerReference,
-  ITacticalMapProjectionSourceReference,
-  TacticalMapCombatProjectionStatus,
-  TacticalMapHexProjectionIntent,
-  TacticalMapHexProjectionStatus,
-  TacticalMapMovementCostProjectionStatus,
-  TacticalMapMovementHazardProjectionStatus,
-  TacticalMapMovementProjectionStatus,
-} from '@/utils/gameplay/tacticalMapProjection';
+import type { ITacticalMapCombatLosBlockerReference } from '@/utils/gameplay/tacticalMapProjection';
+
+import type { HexTacticalProjectionProps } from './HexCell.overlayAttributes';
 
 import {
   CombatLineOfSightBlockerBadge,
@@ -31,7 +24,6 @@ import {
 import {
   MovementAutomaticLandingBadge,
   MovementPathStepBadge,
-  MovementReachBadge,
   MovementStandUpBadge,
   MovementStepCostBadge,
 } from './HexCell.movementBadges';
@@ -40,6 +32,7 @@ import {
   movementOptionHeatGeneratedAttribute,
   movementOptionMaxReachableHeatGenerated,
 } from './HexCell.movementOptionSummaries';
+import { MovementReachBadge } from './HexCell.movementReachBadge';
 import { ProjectionStatusBadge } from './HexCell.projectionBadges';
 import {
   ElevationBadge,
@@ -75,7 +68,7 @@ export function HexCellBadgeStack({
   terrainFeatures,
   x,
   y,
-}: {
+}: HexTacticalProjectionProps & {
   readonly combatInfo?: ICombatRangeHex;
   readonly combatLosBlockerFor?: readonly ITacticalMapCombatLosBlockerReference[];
   readonly elevation: number;
@@ -90,17 +83,6 @@ export function HexCellBadgeStack({
   readonly pathIndex?: number;
   readonly projectionMode: MapProjectionMode;
   readonly showElevationBadge?: boolean;
-  readonly tacticalProjectionBlockedReasons?: readonly string[];
-  readonly tacticalProjectionCombatStatus?: TacticalMapCombatProjectionStatus;
-  readonly tacticalProjectionExplanation?: string;
-  readonly tacticalProjectionIntent?: TacticalMapHexProjectionIntent;
-  readonly tacticalProjectionMovementCostReasons?: readonly string[];
-  readonly tacticalProjectionMovementCostStatus?: TacticalMapMovementCostProjectionStatus;
-  readonly tacticalProjectionMovementHazardReasons?: readonly string[];
-  readonly tacticalProjectionMovementHazardStatus?: TacticalMapMovementHazardProjectionStatus;
-  readonly tacticalProjectionMovementStatus?: TacticalMapMovementProjectionStatus;
-  readonly tacticalProjectionSourceReferences?: readonly ITacticalMapProjectionSourceReference[];
-  readonly tacticalProjectionStatus?: TacticalMapHexProjectionStatus;
   readonly terrainFeatures: NonNullable<IHexTerrain['features']>;
   readonly x: number;
   readonly y: number;

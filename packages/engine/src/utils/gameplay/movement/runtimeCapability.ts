@@ -8,10 +8,15 @@ import type {
 
 import { GroundMotionType } from '@/types/unit/BaseUnitInterfaces';
 import { ProtoChassis } from '@/types/unit/ProtoMechInterfaces';
+import { isInFlight } from '@/utils/gameplay/aerospace/flightState';
 import { isGyroDestroyedForType } from '@/utils/gameplay/gyroRules';
 
 import { withAmmoDumpLimits } from '../gameState/ammoDump';
 import { withShields } from '../shields';
+import {
+  isLamAirMekConversionMode,
+  normalizeNonNegativeInteger,
+} from './altitudeControlAccounting';
 import { withPowerReverse } from './backwardMove';
 import { withBattleMovement } from './conditionsMovement';
 import { withJamClearingLimits } from './jamClearingMove';
@@ -126,21 +131,6 @@ function altitudePositiveProtoControlMode(
   return (unit.combatState.state.altitude ?? 0) > 0 ? 'wige' : undefined;
 }
 
-function normalizedLamAirMekAltitude(unit: IUnitGameState): number {
-  const altitude = unit.lamAirMekAltitude;
-  return altitude === undefined || !Number.isFinite(altitude)
-    ? 0
-    : Math.max(0, Math.floor(altitude));
-}
-
-function isLamAirMekAltitudeState(unit: IUnitGameState): boolean {
-  return (
-    unit.conversionMode === 1 ||
-    unit.conversionMode === 'airmek' ||
-    unit.conversionMode === 'airmech'
-  );
-}
-
 function altitudeControlBlockedReason(mode: 'vtol' | 'wige'): string {
   return mode === 'vtol'
     ? AIRBORNE_VTOL_GROUND_MOVEMENT_BLOCKED_REASON
@@ -174,8 +164,8 @@ export function runtimeMovementAltitudeControlContext(
     };
   }
 
-  const lamAirMekAltitude = normalizedLamAirMekAltitude(unit);
-  if (lamAirMekAltitude <= 0 || !isLamAirMekAltitudeState(unit)) {
+  const lamAirMekAltitude = normalizeNonNegativeInteger(unit.lamAirMekAltitude);
+  if (lamAirMekAltitude <= 0 || !isLamAirMekConversionMode(unit)) {
     return undefined;
   }
   return {
@@ -260,7 +250,7 @@ export function runtimeMovementProjectionBlockedReason(
   if (
     profile &&
     isLamAirMekMode(unit, profile) &&
-    normalizedLamAirMekAltitude(unit) > 0 &&
+    normalizeNonNegativeInteger(unit.lamAirMekAltitude) > 0 &&
     movementMode !== 'wige'
   ) {
     return AIRBORNE_LAM_AIRMEK_GROUND_MOVEMENT_BLOCKED_REASON;
@@ -325,6 +315,8 @@ function conversionModeMovementPoints(
     Math.floor(capability.conversionThrustMP ?? capability.jumpMP),
   );
   if (mode === 'airmek') {
+    // Cruising and flanking above the ground. Walking and running on it, at a
+    // third of the 'Mech's MP (LandAirMek.java:388-406), is not in the app.
     const walkMP = thrust * 3;
     return { walkMP, runMP: Math.ceil(walkMP * 1.5) };
   }
@@ -348,6 +340,28 @@ function conversionModeMovementHeatProfile(
   const mode = normalizedConversionMode(unit.conversionMode, profile);
   if (profile.kind === 'lam' && mode === 'airmek') return 'airmek';
   return quadVeeRuntimeMovementHeatProfile(unit, capability, profile);
+}
+
+export const TAXIING_AIRCRAFT_CANNOT_RUN_REASON =
+  'An aircraft on the ground taxis: it cannot run';
+
+/**
+ * An aircraft on the ground, or a Land-Air 'Mech there in fighter mode, moves
+ * at one speed and does not run (MegaMek 48fcb2f64 Aero.java:1656-1665,
+ * LandAirMek.java:416-423).
+ */
+function withTaxiLimit(
+  unit: IUnitGameState,
+  capability: IMovementCapability,
+): IMovementCapability {
+  const profile = capability.unitHeightProfile;
+  const taxis =
+    profile?.kind === 'lam'
+      ? isLamFighterMode(unit, profile) && !isAirborneAeroState(unit)
+      : unit.combatState?.kind === 'aero' && !isInFlight(unit);
+  return taxis && !capability.runBarred
+    ? { ...capability, runBarred: TAXIING_AIRCRAFT_CANNOT_RUN_REASON }
+    : capability;
 }
 
 function infantryMountHeight(
@@ -442,7 +456,10 @@ export function resolveRuntimeMovementCapability(
       unit,
       withPowerReverse(
         unit,
-        withPoorPerformance(unit, withAmmoDumpLimits(unit, after)),
+        withPoorPerformance(
+          unit,
+          withAmmoDumpLimits(unit, withTaxiLimit(unit, after)),
+        ),
       ),
     );
   if (converted) return limited(adjusted);

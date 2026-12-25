@@ -10,7 +10,6 @@ import {
 } from '@/types/gameplay';
 import {
   applyCriticalHitEffect,
-  buildDefaultCriticalSlotManifest,
   type ICriticalSlotEntry,
 } from '@/utils/gameplay/criticalHitResolution';
 import { resolveDamage } from '@/utils/gameplay/damage';
@@ -201,24 +200,7 @@ describe('BattleMech damage lifecycle validation anchors', () => {
     expect(afterLegDestroyed.units.target.rightLegHasTalons).toBe(false);
   });
 
-  it('documents default critical slots and mounted critical-effect boundaries', () => {
-    const defaultComponentTypes = Array.from(
-      new Set(
-        Object.values(buildDefaultCriticalSlotManifest())
-          .flat()
-          .map((slot) => slot.componentType),
-      ),
-    ).sort();
-
-    expect(defaultComponentTypes).toEqual([
-      'actuator',
-      'cockpit',
-      'engine',
-      'gyro',
-      'life_support',
-      'sensor',
-    ]);
-
+  it('documents mounted critical-effect boundaries', () => {
     const weaponSlot = {
       slotIndex: 0,
       componentType: 'weapon',

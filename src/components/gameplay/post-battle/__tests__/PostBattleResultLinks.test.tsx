@@ -9,7 +9,6 @@ import '@testing-library/jest-dom';
 import { act, render, screen } from '@testing-library/react';
 import React from 'react';
 
-import { matchReplayHref } from '@/components/gameplay/post-battle/PostBattleResultLinks';
 import VictoryPage, {
   VictoryScreen,
 } from '@/pages/gameplay/games/[id]/victory';
@@ -158,15 +157,6 @@ beforeEach(() => {
   useGameplayStore.setState({ session: null });
 });
 
-describe('matchReplayHref', () => {
-  it('builds the canonical replay route with an encoded id', () => {
-    expect(matchReplayHref('match-q1')).toBe('/gameplay/games/match-q1/replay');
-    expect(matchReplayHref('a/b c?d')).toBe(
-      '/gameplay/games/a%2Fb%20c%3Fd/replay',
-    );
-  });
-});
-
 describe('victory page result links', () => {
   it('offers Watch Replay and Quick Game Results for the active quick match', async () => {
     useGameplayStore.setState({ session: completedSession('match-q1') });
@@ -226,19 +216,6 @@ describe('victory page result links', () => {
     expect(screen.queryByTestId('mvp-pilot-name')).not.toBeInTheDocument();
   });
 
-  it('names the MVP by its unit when no pilot name is known', async () => {
-    useGameplayStore.setState({ session: sessionWithMvp('match-q1') });
-    setActiveQuickGameMatch('match-other');
-
-    render(<VictoryPage />);
-
-    const mvp = await screen.findByTestId('mvp-display');
-    expect(screen.getByTestId('mvp-unit-name')).toHaveTextContent(
-      'Atlas AS7-D',
-    );
-    expect(mvp).not.toHaveTextContent('Unknown Pilot');
-  });
-
   it('keeps Continue to Review for campaign-bound matches', async () => {
     useGameplayStore.setState({
       session: completedSession('match-q1', 'contract-1'),
@@ -252,11 +229,8 @@ describe('victory page result links', () => {
     expect(screen.getByTestId('victory-watch-replay')).toBeInTheDocument();
   });
 
-  it('renders the presentational screen without quick-game state and keeps onBack', () => {
-    const onBack = jest.fn();
-    render(
-      <VictoryScreen session={completedSession('match-q1')} onBack={onBack} />,
-    );
+  it('renders the presentational screen without quick-game state', () => {
+    render(<VictoryScreen session={completedSession('match-q1')} />);
 
     expect(screen.getByTestId('victory-watch-replay')).toHaveAttribute(
       'href',
@@ -265,8 +239,6 @@ describe('victory page result links', () => {
     expect(
       screen.queryByTestId('victory-quick-game-results'),
     ).not.toBeInTheDocument();
-    screen.getByTestId('victory-back').click();
-    expect(onBack).toHaveBeenCalledTimes(1);
   });
 });
 
@@ -316,22 +288,6 @@ describe('match report result links', () => {
       'Unknown Pilot',
     );
     expect(screen.queryByTestId('mvp-pilot-name')).not.toBeInTheDocument();
-    expect(
-      screen.queryByRole('columnheader', { name: 'XP' }),
-    ).not.toBeInTheDocument();
-  });
-
-  it('names the MVP by its unit and has no XP column for a match without XP on record', async () => {
-    mockReportFetch('match-q1');
-    setActiveQuickGameMatch('match-other');
-
-    render(<MatchReportPage />);
-
-    await screen.findByTestId('match-report-units');
-    expect(screen.getByTestId('mvp-unit-name')).toHaveTextContent(/\S/);
-    expect(screen.getByTestId('mvp-display')).not.toHaveTextContent(
-      'Unknown Pilot',
-    );
     expect(
       screen.queryByRole('columnheader', { name: 'XP' }),
     ).not.toBeInTheDocument();

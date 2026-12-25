@@ -3,22 +3,26 @@ import {
   ClientMessageSchema,
   HEARTBEAT_TIMEOUT_MS,
   intentHasForbiddenDiceField,
-  nowIso,
   type IClientMessage,
   type IErrorCode,
-  type IServerMessage,
 } from '@/types/multiplayer/Protocol';
 
 import type { ServerMatchHost } from './ServerMatchHost';
 import type { IMatchSocket } from './ServerMatchSocketTypes';
 
 import {
+  closeFrame,
+  parseJsonPayload,
+  send,
+  typedCloser,
+} from './campaignSocketFrames';
+import {
   getMatchHostRegistry,
   type MatchHostRegistry,
 } from './MatchHostRegistry';
 
 export interface IWireMatchSocket extends IMatchSocket {
-  on(event: 'message', listener: (data: unknown) => void): this;
+  on(event: 'message' | 'pong', listener: (data: unknown) => void): this;
   on(event: 'close' | 'error', listener: () => void): this;
 }
 
@@ -31,6 +35,7 @@ type HostLike = Pick<
   | 'handleDeliveryAck'
   | 'handleIntent'
   | 'noteInbound'
+  | 'notePong'
   | 'releaseConnection'
 >;
 
@@ -72,6 +77,9 @@ interface IBoundSocketContext {
 
 let connectionCounter = 0;
 
+// This binder's Error frames carry the public refusal text, not the reason.
+const closeWithTypedError = typedCloser(intentRefusalMessage);
+
 /**
  * Bind one authenticated WebSocket to the authoritative match host.
  *
@@ -110,10 +118,17 @@ export async function bindMultiplayerSocketConnection({
           logger,
         }),
       )
-      .catch(() => {
-        // Binding already failed and the socket has been closed.
+      .catch((error: unknown) => {
+        // `ready` never rejects (a failed bind leaves it pending), so this
+        // is a throw while handling the message. Caught here so it does not
+        // go unhandled.
+        logger.error(
+          `[mp-socket] inbound handling failed matchId=${matchId}`,
+          error,
+        );
       });
   });
+  socket.on('pong', (data) => boundContext?.host.notePong(socket, data));
   const cleanupBoundSocket = (): void => {
     boundContext?.cleanup();
   };
@@ -124,7 +139,7 @@ export async function bindMultiplayerSocketConnection({
   const host = await registry.getOrCreate(matchId, options);
   if (!host) {
     const refusal = refusalForMissingHost(registry, matchId);
-    send(socket, errorFrame(matchId, refusal.code, refusal.reason));
+    send(socket, intentRefusalMessage(matchId, refusal.code, refusal.reason));
     send(socket, closeFrame(matchId, refusal.code, refusal.reason));
     socket.close(1008, refusal.reason);
     return null;
@@ -206,7 +221,10 @@ async function handleInbound({
     logger.warn(
       `[mp-socket] bad envelope matchId=${matchId} reason=${parsedJson.reason}`,
     );
-    send(socket, errorFrame(matchId, 'BAD_ENVELOPE', parsedJson.reason));
+    send(
+      socket,
+      intentRefusalMessage(matchId, 'BAD_ENVELOPE', parsedJson.reason),
+    );
     return;
   }
 
@@ -230,7 +248,10 @@ async function handleInbound({
   const parsedEnvelope = ClientMessageSchema.safeParse(parsedJson.value);
   if (!parsedEnvelope.success) {
     logger.warn(`[mp-socket] malformed envelope matchId=${matchId}`);
-    send(socket, errorFrame(matchId, 'BAD_ENVELOPE', 'malformed-envelope'));
+    send(
+      socket,
+      intentRefusalMessage(matchId, 'BAD_ENVELOPE', 'malformed-envelope'),
+    );
     return;
   }
 
@@ -271,17 +292,9 @@ async function handleInbound({
   }
 }
 
-interface IDispatchEnvelopeDeps {
+type IDispatchEnvelopeDeps = Omit<IHandleInboundDeps, 'data'> & {
   envelope: IClientMessage;
-  socket: IWireMatchSocket;
-  host: HostLike;
-  matchId: string;
-  verifiedPlayerId: string;
-  connectionKey: string;
-  cleanup: () => void;
-  finishJoin: () => void;
-  logger: Pick<Console, 'error' | 'warn' | 'log'>;
-}
+};
 
 async function dispatchEnvelope({
   envelope,
@@ -380,20 +393,6 @@ function nextConnectionKey(matchId: string, playerId: string): string {
   return `${matchId}:${playerId}:${connectionCounter}`;
 }
 
-function parseJsonPayload(
-  data: unknown,
-): { ok: true; value: unknown } | { ok: false; reason: string } {
-  const text = payloadToString(data);
-  if (text == null) {
-    return { ok: false, reason: 'unsupported-payload' };
-  }
-  try {
-    return { ok: true, value: JSON.parse(text) };
-  } catch {
-    return { ok: false, reason: 'malformed-json' };
-  }
-}
-
 /**
  * WHAT: a client-rolls refusal payload from the RAW envelope, or null.
  * WHY: schema parse strips unknown keys, so the wire defence must read
@@ -418,66 +417,4 @@ function rawClientRollsRefusal(
     return { intentId: view.intentId };
   }
   return {};
-}
-
-function payloadToString(data: unknown): string | null {
-  if (typeof data === 'string') return data;
-  if (data instanceof Buffer) return data.toString('utf8');
-  if (data instanceof ArrayBuffer) return Buffer.from(data).toString('utf8');
-  if (Array.isArray(data) && data.every((item) => item instanceof Buffer)) {
-    return Buffer.concat(data).toString('utf8');
-  }
-  return null;
-}
-
-function closeWithTypedError({
-  socket,
-  matchId,
-  cleanup,
-  code,
-  reason,
-}: {
-  socket: IWireMatchSocket;
-  matchId: string;
-  cleanup: () => void;
-  code: IErrorCode;
-  reason: string;
-}): void {
-  send(socket, errorFrame(matchId, code, reason));
-  send(socket, closeFrame(matchId, code, reason));
-  socket.close(1008, reason);
-  cleanup();
-}
-
-function errorFrame(
-  matchId: string,
-  code: IErrorCode,
-  reason: string,
-  intentId?: string,
-): Extract<IServerMessage, { kind: 'Error' }> {
-  return intentRefusalMessage(
-    matchId,
-    code,
-    reason,
-    intentId != null && intentId.length > 0 ? intentId : undefined,
-  );
-}
-
-function closeFrame(
-  matchId: string,
-  code: IErrorCode,
-  reason: string,
-): Extract<IServerMessage, { kind: 'Close' }> {
-  return {
-    kind: 'Close',
-    matchId,
-    ts: nowIso(),
-    code,
-    reason,
-  };
-}
-
-function send(socket: IMatchSocket, message: IServerMessage): void {
-  if (socket.readyState !== 1) return;
-  socket.send(JSON.stringify(message));
 }

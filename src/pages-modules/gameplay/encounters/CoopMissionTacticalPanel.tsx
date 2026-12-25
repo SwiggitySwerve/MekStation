@@ -106,7 +106,7 @@ function CoopMissionRefusal({
       action={
         onRetry && (
           <Button variant="secondary" onClick={onRetry}>
-            Try again
+            Try Again
           </Button>
         )
       }
@@ -203,7 +203,7 @@ function CoopMissionTacticalSession({
       )}
       {rules && rules.kind !== 'unreadable' && (
         <BattleRulesSummary
-          title="Rules used in this battle"
+          title="Rules Used in This Battle"
           rules={rules.kind === 'recorded' ? rules.rules : undefined}
         />
       )}

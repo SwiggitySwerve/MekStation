@@ -47,6 +47,7 @@ import {
   openContextPage,
   tapErrorFrames,
 } from './helpers/gmTwoPlayerMatchFlow';
+import { sendOrder } from './helpers/gmTwoPlayerOrders';
 
 /** The server's own limit (`Protocol.ts`): a client silent for this long is lost. */
 const HEARTBEAT_TIMEOUT_MS = 60_000;
@@ -329,22 +330,20 @@ test('E2E-35 a lost tactical player pauses the match until they are back @livene
         reader.close();
       }
     };
-    const goProne = (intentId: string): void =>
-      hostTap.inject({
-        kind: 'Intent',
-        matchId,
-        ts: new Date().toISOString(),
-        playerId: launched.hostToken.playerId,
-        intentId,
-        intent: { kind: 'GoProne', unitId },
-      });
+    // The server keeps every order id for good, also those of an earlier try.
+    const goProne = (): void =>
+      sendOrder(
+        { tap: hostTap, matchId, playerId: launched.hostToken.playerId },
+        `liveness-${crypto.randomUUID()}`,
+        { kind: 'GoProne', unitId },
+      );
 
     const paused = hostPage.getByTestId('match-pause-overlay');
     await expect(paused).toHaveCount(0);
     const before = events();
     await guestTap.withReconnectHeld(async () => {
       await expect(paused).toBeVisible({ timeout: 20_000 });
-      goProne('liveness-while-away');
+      goProne();
       await expect
         .poll(() => hostTap.frames.map((frame) => frame.code))
         .toContain('MATCH_PAUSED');
@@ -353,7 +352,7 @@ test('E2E-35 a lost tactical player pauses the match until they are back @livene
 
     await expect(paused).toHaveCount(0, { timeout: 30_000 });
     const guestHeld = guestTap.received.length;
-    goProne('liveness-after-return');
+    goProne();
     await expect.poll(events).toBeGreaterThan(before);
     await expect
       .poll(() =>

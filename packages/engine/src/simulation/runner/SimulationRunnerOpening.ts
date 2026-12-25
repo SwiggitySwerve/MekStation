@@ -10,6 +10,7 @@ import type {
 
 import { RECORDED_BATTLE_RELEASE } from '@/types/gameplay/ReplayFidelityVersion';
 import { readBattleOpening } from '@/utils/gameplay/battleOpening';
+import { seedGhostTargetsRule } from '@/utils/gameplay/electronicWarfare/ghostTargets';
 import { seedEcmLineRule } from '@/utils/gameplay/electronicWarfare/lineRule';
 import { seedProbeWoodsRule } from '@/utils/gameplay/electronicWarfare/probeWoodsRule';
 import { withBattleCoreLegDamage } from '@/utils/gameplay/movement/runtimeLegDamage';
@@ -52,6 +53,7 @@ export function createRunnerOpening({
     units,
     ...searchlightOpening(config),
     ...TORSO_LOSS_OPENING,
+    minesMetOnTheWay: true,
     replayFidelityVersion: RECORDED_BATTLE_RELEASE.writer,
     // This log has no PhaseChanged or lock events; the fold must be told.
     directResolution: true,
@@ -72,6 +74,7 @@ export function createRunnerOpening({
   const state = {
     ...initialState,
     ...seedTorsoLoss(opening),
+    minesMetOnTheWay: true as const,
     units: withBattleCoreLegDamage(
       withBattleConditions(
         withSearchlights(initialState.units, opening),
@@ -85,6 +88,7 @@ export function createRunnerOpening({
     ...seedTurnLimitByDamage(opening.config.optionalRules, initialState.units),
     ...seedEcmLineRule(opening.config.optionalRules),
     ...seedProbeWoodsRule(opening.config.optionalRules),
+    ...seedGhostTargetsRule(opening.config.optionalRules),
   };
   return { opening, state };
 }

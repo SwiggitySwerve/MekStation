@@ -1,14 +1,13 @@
 /**
  * useCustomizerTabs hook
  *
- * Per-type tab state management for the customizer.  Wraps activeTab,
- * dirtyTabs, and validationError tracking so every per-type customizer stays
- * thin: it delegates all tab-state logic here.
+ * Per-type tab state management for the customizer.  Every
+ * per-type customizer delegates its tab-state logic here. Changing tabs loses no
+ * edits, since they live in the unit's store, so it asks nothing.
  */
 
 import { useState, useCallback, useLayoutEffect, useRef } from 'react';
 
-import { useCustomizerConfirmation } from '@/components/customizer/dialogs/CustomizerConfirmationProvider';
 import {
   TabSpec,
   filterVisibleTabs,
@@ -25,7 +24,7 @@ export interface UseCustomizerTabsOptions<TState> {
   /** Current store state snapshot, evaluated against each spec.visibleWhen */
   state: TState;
 
-  /** Tab id to activate initially */
+  /** Tab id to activate; a new value activates that tab */
   initialTabId?: string;
 
   /** Called only when a visible tab change is accepted. */
@@ -41,37 +40,6 @@ export interface UseCustomizerTabsResult<TState> {
 
   /** Change the active tab */
   setActiveTab: (tabId: string) => void;
-
-  /**
-   * Set of tab ids that have un-saved field changes.
-   * The tab bar renders a dirty marker (• or *) on each dirty tab.
-   */
-  dirtyTabs: Set<string>;
-
-  /** Mark a tab as dirty (call from field onChange handlers) */
-  markDirty: (tabId: string) => void;
-
-  /** Clear dirty state for a tab (call after successful save) */
-  clearDirty: (tabId: string) => void;
-
-  /** Clear all dirty state (call after unit-wide save) */
-  clearAllDirty: () => void;
-
-  /**
-   * Map of tab ids whose fields currently fail validation to the rule code of
-   * the first failing constraint.  The tab bar renders an error dot on each
-   * errored tab with an ARIA label naming the rule code, satisfying Spec
-   * § Requirement: Validation Error Markers — "an ARIA label naming the
-   * failing rule (`VAL-VEHICLE-ARMOR-MAX`)".
-   */
-  errorTabs: Map<string, string>;
-
-  /**
-   * Replace the full map of tabs with validation errors.
-   * Call with a Map of tab ids → rule codes after each validation pass.
-   * Tabs not present in the map are considered error-free.
-   */
-  setErrorTabs: (tabErrors: Map<string, string>) => void;
 
   /**
    * True when the active tab id is not present in visibleSpecs (e.g. the
@@ -90,8 +58,7 @@ export interface UseCustomizerTabsResult<TState> {
  *
  * Usage:
  * ```tsx
- * const { visibleSpecs, activeTab, setActiveTab, dirtyTabs, markDirty } =
- *   useCustomizerTabs({ specs: AEROSPACE_TABS, state: aerospaceSnapshot });
+ * const { visibleSpecs, activeTab, setActiveTab } = useCustomizerTabs({ specs: AEROSPACE_TABS, state: aerospaceSnapshot });
  * ```
  */
 export function useCustomizerTabs<TState>({
@@ -111,88 +78,35 @@ export function useCustomizerTabs<TState>({
       : (visibleSpecs[0]?.id ?? '');
 
   const [activeTab, setActiveTabRaw] = useState<string>(defaultTabId);
-  const [dirtyTabs, setDirtyTabs] = useState<Set<string>>(new Set());
-  const [errorTabs, setErrorTabsState] = useState<Map<string, string>>(
-    new Map(),
-  );
+  // The address can name another tab later: a link, or the Back button.
+  const [requestedTabId, setRequestedTabId] = useState(initialTabId);
+  if (requestedTabId !== initialTabId) {
+    setRequestedTabId(initialTabId);
+    setActiveTabRaw(defaultTabId);
+  }
 
-  const { requestConfirmation } = useCustomizerConfirmation();
   const committed = useRef({
     activeTab,
-    dirtyTabs,
     visibleIds: visibleSpecs.map((spec) => spec.id),
     onTabChange,
   });
   useLayoutEffect(() => {
     committed.current = {
       activeTab,
-      dirtyTabs,
       visibleIds: visibleSpecs.map((spec) => spec.id),
       onTabChange,
     };
   });
 
-  // Approval uses committed UI state, so a delayed dialog cannot route a
-  // target that disappeared or replace a different active source tab.
-  const setActiveTab = useCallback(
-    (tabId: string) => {
-      const source = committed.current;
-      if (!source.visibleIds.includes(tabId) || tabId === source.activeTab)
-        return;
-      const commit = () => {
-        // Linearize accepted navigation before a reentrant callback/click.
-        committed.current = { ...committed.current, activeTab: tabId };
-        setActiveTabRaw(tabId);
-        committed.current.onTabChange?.(tabId);
-      };
-      if (!source.dirtyTabs.has(source.activeTab)) {
-        commit();
-        return;
-      }
-      requestConfirmation({
-        title: 'Leave this tab?',
-        message: 'You have unsaved changes on this tab. Leave anyway?',
-        confirmLabel: 'Leave tab',
-        isCurrent: () => {
-          const current = committed.current;
-          return (
-            current.activeTab === source.activeTab &&
-            current.dirtyTabs.has(source.activeTab) &&
-            current.visibleIds.includes(source.activeTab) &&
-            current.visibleIds.length === source.visibleIds.length &&
-            current.visibleIds.every(
-              (id, index) => id === source.visibleIds[index],
-            )
-          );
-        },
-        onConfirm: commit,
-      });
-    },
-    [requestConfirmation],
-  );
-
-  const markDirty = useCallback((tabId: string) => {
-    setDirtyTabs((prev) => {
-      if (prev.has(tabId)) return prev;
-      return new Set(prev).add(tabId);
-    });
-  }, []);
-
-  const clearDirty = useCallback((tabId: string) => {
-    setDirtyTabs((prev) => {
-      if (!prev.has(tabId)) return prev;
-      const next = new Set(prev);
-      next.delete(tabId);
-      return next;
-    });
-  }, []);
-
-  const clearAllDirty = useCallback(() => {
-    setDirtyTabs(new Set());
-  }, []);
-
-  const setErrorTabs = useCallback((tabErrors: Map<string, string>) => {
-    setErrorTabsState(tabErrors);
+  // It reads committed UI state, so it cannot route a tab that disappeared.
+  const setActiveTab = useCallback((tabId: string) => {
+    const source = committed.current;
+    if (!source.visibleIds.includes(tabId) || tabId === source.activeTab)
+      return;
+    // Linearize accepted navigation before a reentrant callback/click.
+    committed.current = { ...source, activeTab: tabId };
+    setActiveTabRaw(tabId);
+    source.onTabChange?.(tabId);
   }, []);
 
   const activeTabIsHidden = !visibleSpecs.some((s) => s.id === activeTab);
@@ -201,12 +115,6 @@ export function useCustomizerTabs<TState>({
     visibleSpecs,
     activeTab,
     setActiveTab,
-    dirtyTabs,
-    markDirty,
-    clearDirty,
-    clearAllDirty,
-    errorTabs,
-    setErrorTabs,
     activeTabIsHidden,
   };
 }

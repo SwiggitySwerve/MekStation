@@ -136,10 +136,6 @@ export function turnStartedEvent(
   };
 }
 
-// ---------------------------------------------------------------------------
-// Spec scenarios
-// ---------------------------------------------------------------------------
-
 export { fs, path, GameSide, ReplaySource, scanReplayDirectory };
 export type { IReplayManifestEntry };
 

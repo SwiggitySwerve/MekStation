@@ -37,6 +37,7 @@ import { requestAIMovement, type IAIPlayer } from '../../ai/IAIPlayer';
 import { applyMovementEvent } from '../SimulationRunnerState';
 import {
   createMovementCapability,
+  recordedOpening,
   toAIUnitState,
 } from '../SimulationRunnerSupport';
 import {
@@ -132,6 +133,7 @@ export function runMovementUnitTurn(
   );
   if (shaken) return shaken;
   const aiUnit = toAIUnitState(unit, weaponsByUnit?.get(unitId));
+  const opening = recordedOpening(events);
   const moveEvent = requestAIMovement(
     botPlayer,
     aiUnit,
@@ -139,7 +141,9 @@ export function runMovementUnitTurn(
     capabilityContext.capability,
     Object.values(currentState.units)
       .filter((other) => other.side !== unit.side)
-      .map((other) => toAIUnitState(other, weaponsByUnit?.get(other.id)))
+      .map((other) =>
+        toAIUnitState(other, weaponsByUnit?.get(other.id), opening),
+      )
       .filter((other) => !other.destroyed),
     {
       environmentalConditions,
@@ -390,19 +394,19 @@ function emitInvalidMovementEvent(options: {
   heatGenerated: number;
 }): void {
   options.events.push(
-    createMovementInvalidEvent(
-      options.gameId,
-      options.events.length,
-      options.currentState.turn,
-      options.unitId,
-      options.unit.position,
-      options.payload.to,
-      options.payload.facing as Facing,
-      options.payload.movementType,
-      movementInvalidReasonFromValidation(options.error),
-      options.error,
-      options.mpCost,
-      options.heatGenerated,
-    ),
+    createMovementInvalidEvent({
+      gameId: options.gameId,
+      sequence: options.events.length,
+      turn: options.currentState.turn,
+      unitId: options.unitId,
+      from: options.unit.position,
+      to: options.payload.to,
+      facing: options.payload.facing as Facing,
+      movementType: options.payload.movementType,
+      reason: movementInvalidReasonFromValidation(options.error),
+      details: options.error,
+      mpCost: options.mpCost,
+      heatGenerated: options.heatGenerated,
+    }),
   );
 }

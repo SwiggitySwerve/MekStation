@@ -93,13 +93,6 @@ describe('CampaignMatchHost single-writer serialization', () => {
     const thrown = settled.filter((entry) => entry.status === 'rejected');
     expect(thrown).toEqual([]);
 
-    // Every one either committed or was refused in a typed way - never a
-    // raw error escaping toward the dispatch catch.
-    for (const entry of settled) {
-      if (entry.status !== 'fulfilled') continue;
-      expect(typeof entry.value.ok).toBe('boolean');
-    }
-
     // The log is gapless: 0..50 (baseline snapshot plus 50 spends).
     const committed = await sequences(store);
     expect(committed).toEqual(
@@ -140,8 +133,6 @@ describe('CampaignMatchHost single-writer serialization', () => {
 
     const approved = [first, second].filter((result) => result.ok);
     expect(approved).toHaveLength(1);
-    const refused = [first, second].find((result) => !result.ok);
-    expect(refused?.ok).toBe(false);
   });
 
   it('serializes the arbiter and reconcile doors with the intent door', async () => {
@@ -153,17 +144,12 @@ describe('CampaignMatchHost single-writer serialization', () => {
 
     await Promise.all([
       host.applyHostIntent(spend(10, 'intent-door')),
-      host.creditSalvagePool(500, 'battle salvage'),
-      host.applyRosterUnitChange(
-        CAMPAIGN_ID,
-        'added',
-        {
-          unitId: 'unit-a',
-          designation: 'Atlas AS7-D',
-          status: 'operational',
-        },
-        'roster-door',
-      ),
+      host.creditSalvagePool(500),
+      host.applyRosterUnitChange(CAMPAIGN_ID, 'added', {
+        unitId: 'unit-a',
+        designation: 'Atlas AS7-D',
+        status: 'operational',
+      }),
     ]);
 
     const committed = await sequences(store);

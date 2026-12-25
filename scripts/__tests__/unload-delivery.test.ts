@@ -1,6 +1,3 @@
-import { readFileSync } from 'node:fs';
-
-import { isJsonRecord } from '../../e2e/helpers/browserWriteComparison';
 import {
   classifyUnloadDelivery,
   type CampaignPollTrace,
@@ -8,7 +5,6 @@ import {
 } from '../../e2e/helpers/unloadDelivery';
 import {
   assessFlushAcceptance,
-  readCampaignRecord,
   type CampaignRecord,
   type CapturedCampaignPut,
 } from '../../e2e/helpers/unloadFlushEvidence';
@@ -104,11 +100,6 @@ test('historical chain without poll/context is classified but never eligible', (
     class: 'delivered-by-chain',
     eligible: false,
   });
-});
-test('stale row is undelivered', () => {
-  expect(
-    classifyUnloadDelivery({ ...input(), after: before, valuesPresent: false }),
-  ).toMatchObject({ class: 'undelivered' });
 });
 test('values missing after later writes remain undelivered despite transient observation', () => {
   expect(
@@ -223,58 +214,6 @@ test('one delivered flush needs no later PUT', () => {
     }).class,
   ).toBe('delivered-observed');
 });
-
-// Optional fixture-free audit: read C4's external report, never copy it into git.
-const historyPath = process.env.MEKSTATION_UNLOAD_HISTORY_FILE;
-if (historyPath) {
-  test('C4 historical control: 83 undelivered, 17 structural chains, zero observed', () => {
-    const history: unknown = JSON.parse(readFileSync(historyPath, 'utf8'));
-    if (!isJsonRecord(history) || !Array.isArray(history.trials))
-      throw new Error('Invalid history');
-    const counts: Record<string, number> = {};
-    let measured = 0;
-    for (const trial of history.trials) {
-      if (!isJsonRecord(trial) || trial.measured !== true) continue;
-      const app = trial.app;
-      if (
-        !isJsonRecord(app) ||
-        !Array.isArray(app.puts) ||
-        typeof app.valuesPresent !== 'boolean'
-      )
-        throw new Error('Invalid app trial');
-      const puts: CapturedCampaignPut[] = app.puts.map((p: unknown) => {
-        if (
-          !isJsonRecord(p) ||
-          typeof p.url !== 'string' ||
-          typeof p.keepalive !== 'boolean' ||
-          typeof p.documentTimeMs !== 'number' ||
-          (p.postData !== null && typeof p.postData !== 'string')
-        )
-          throw new Error('Invalid captured PUT');
-        return {
-          url: p.url,
-          keepalive: p.keepalive,
-          documentTimeMs: p.documentTimeMs,
-          postData: p.postData,
-        };
-      });
-      const result = classifyUnloadDelivery({
-        puts,
-        before: readCampaignRecord(app.before),
-        after: readCampaignRecord(app.after),
-        valuesPresent: app.valuesPresent,
-      });
-      expect(result.eligible).toBe(false);
-      counts[result.class] = (counts[result.class] ?? 0) + 1;
-      measured++;
-    }
-    expect(measured).toBe(100);
-    expect(counts).toEqual({ undelivered: 83, 'delivered-by-chain': 17 });
-    process.stdout.write(
-      `Historical control classes (all ineligible without poll/context): ${JSON.stringify(counts)}\n`,
-    );
-  });
-}
 
 test('retained strict-final-row diagnostic still rejects later overwrites', () => {
   const trial = input();

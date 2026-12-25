@@ -11,14 +11,15 @@ import { parse } from 'yaml';
 import {
   CI_SUITES,
   NIGHTLY_DURATIONS,
-  SNAPSHOT_ARGS,
   assertSameTests,
   assertShardNotEmpty,
   assertShardsCoverCensus,
   collectTests,
+  laneInvocation,
   nightlyCensusArgs,
   nightlySuites,
   nightlyTaskArgs,
+  planLanes,
   planShards,
   planSuiteShards,
   parseInvocation,
@@ -267,7 +268,8 @@ test('the slowest test is allocated first across suite boundaries', () => {
   // spill onto shard 1 however many PR specs the suites list.
   timing.milliseconds[slow.key] = 2_000_000;
   const plan = planShards(tests, timing);
-  assert.equal(plan.shards[0].milliseconds, 2_000_000);
+  const gates = CI_SUITES.find(({ name }) => name === 'gates');
+  assert.equal(plan.shards[0].milliseconds, 2_000_000 / gates.lanes);
   assert.equal(plan.shards[0].tasks.length, 1);
   assert.equal(plan.shards[0].tasks[0].suite, 'gates');
 });
@@ -352,17 +354,6 @@ test('malformed or ambiguous reporter identities never silently change selection
   );
 });
 
-test('retry and trace contracts are unchanged', () => {
-  assert.deepEqual(CI_SUITES.find(({ name }) => name === 'gates').options, [
-    '--retries=0',
-    '--trace=retain-on-failure',
-  ]);
-  assert.deepEqual(
-    CI_SUITES.find(({ name }) => name === 'library-smoke').options,
-    [],
-  );
-});
-
 test('the workflow command cannot drop a spec, shard, retry contract or worker limit', () => {
   for (const suite of CI_SUITES) {
     const args = [
@@ -440,21 +431,7 @@ function seededPrCensus() {
   return { tests, timing };
 }
 
-test('committed ci-durations.json preserves file-level data weights', () => {
-  const { timing } = seededPrCensus();
-  assert.ok(
-    Array.isArray(timing.fileDurationSourceRunIds) &&
-      timing.fileDurationSourceRunIds.length > 0,
-    'fileDurationSourceRunIds must be non-empty',
-  );
-  assert.ok(
-    typeof timing.fileMilliseconds?.['battle-view-3d.spec.ts'] === 'number' &&
-      timing.fileMilliseconds['battle-view-3d.spec.ts'] > 0,
-    'battle-view-3d.spec.ts file weight must be positive',
-  );
-});
-
-for (const count of [3, 4, 6, 8])
+for (const count of [2, 3, 4, 6, 8])
   test(`${count} PR shards partition the census and balance across per-test suites`, () => {
     for (const { tests, timing } of [
       seededPrCensus(),
@@ -520,7 +497,54 @@ test('suite fields pin gates and library-smoke per-test splitting, workers, and 
   const dataTask = plan.shards
     .flatMap(({ tasks }) => tasks)
     .find(({ suite }) => suite === 'data');
-  assert.equal(dataTask.milliseconds, 60_000);
+  assert.equal(data.workers, 1);
+  assert.equal(dataTask.milliseconds, 60_000 / data.lanes);
+});
+
+test('lanes run every planned test exactly once, keep data files whole and share no port or folder', () => {
+  const files = ['alpha', 'beta', 'delta', 'gamma'].map((f) => `${f}.spec.ts`);
+  const tests = [...census(), ...rows(files, 4)];
+  const timing = seed(tests);
+  const suites = suitesForDataSpecs(files.map((file) => `e2e/${file}`));
+  const plan = planShards(
+    tests,
+    timing,
+    2,
+    files.map((file) => `e2e/${file}`),
+  );
+  for (const task of plan.shards.flatMap(({ tasks }) => tasks)) {
+    const suite = suites.find(({ name }) => name === task.suite);
+    const lanes = planLanes(task, suite, timing);
+    assertShardsCoverCensus(lanes, task.tests);
+    assert.ok(lanes.length <= (suite.lanes ?? 1));
+    if (suite.name === 'data')
+      for (const file of files)
+        assert.ok(
+          lanes.filter((lane) => lane.some((row) => row.file === file))
+            .length <= 1,
+          file,
+        );
+    // Fewer tests than lanes: no lane may be empty, or it would pass vacuously.
+    const one = planLanes({ tests: task.tests.slice(0, 1) }, suite, timing);
+    assert.deepEqual(
+      one.map((lane) => lane.length),
+      [1],
+    );
+  }
+  const gates = CI_SUITES.find(({ name }) => name === 'gates');
+  const lanes = [1, 2, 3].map((lane) => laneInvocation(gates, lane, 3, 3600));
+  for (const field of ['name', 'output', 'html', 'port'])
+    assert.equal(new Set(lanes.map((lane) => lane[field])).size, 3, field);
+  assert.ok(lanes.every(({ port }) => port !== 3773));
+  // Inside the folders the workflow uploads on a failure.
+  assert.equal(lanes[1].output, 'test-results/gates/lane-2');
+  assert.equal(lanes[1].html, 'playwright-report-gates/lane-2');
+  assert.deepEqual(laneInvocation(gates, 1, 1, 3600), {
+    name: 'gates',
+    output: 'test-results/gates',
+    html: 'playwright-report-gates',
+    port: 3600,
+  });
 });
 
 test('a shard is weighed by all its suites, and only the split data file spreads over shards', () => {
@@ -544,36 +568,6 @@ test('a shard is weighed by all its suites, and only the split data file spreads
       milliseconds,
       tasks.reduce((sum, task) => sum + task.milliseconds, 0),
     );
-});
-
-// #3448: unit-spec-refs named a spec of 84 toHaveScreenshot tests for a
-// changed unit, and the PR data step ran it against baselines CI does not
-// hold (only win32 PNGs are committed). Nightly runs the same tests with
-// --ignore-snapshots; every PR suite now takes that rule from the same owner.
-test('every PR listing and run ignores snapshot baselines, through the Nightly owner', () => {
-  assert.deepEqual(SNAPSHOT_ARGS, ['--ignore-snapshots']);
-  // One owner: Nightly's census flags start with the same rule.
-  assert.deepEqual(
-    nightlyCensusArgs().slice(0, SNAPSHOT_ARGS.length),
-    SNAPSHOT_ARGS,
-  );
-  const dataOnly = suitesForDataSpecs(['e2e/battle-view-3d.spec.ts']);
-  const data = dataOnly.find(({ name }) => name === 'data');
-  assert.deepEqual(data.files, ['battle-view-3d.spec.ts']);
-  for (const suites of [CI_SUITES, dataOnly]) {
-    const census = prCensusArgs(suites);
-    assert.ok(census.includes('--ignore-snapshots'), 'census');
-    for (const suite of suites) {
-      const args = prTaskArgs(suite, 'list.txt');
-      assert.ok(args.includes('--ignore-snapshots'), suite.name);
-      // The flag precedes --output, so no positional file argument follows it.
-      assert.ok(
-        args.indexOf('--ignore-snapshots') <
-          args.indexOf(`--output=test-results/${suite.name}`),
-        suite.name,
-      );
-    }
-  }
 });
 
 test('PR invocations keep their exact Playwright argv and planner input', () => {
@@ -653,12 +647,12 @@ test('PR invocations keep their exact Playwright argv and planner input', () => 
       plans.push(wrapped);
     }
   }
-  // Pinned from the planner with gates at 1 worker, library-smoke at 4 workers,
+  // Pinned from the planner with gates in lanes of 1 worker, library-smoke at 4 workers,
   // per-test split on both, and worker-adjusted effective wall-clock weights.
   // Every test here is weighed, so each plan's unknownKeys is [].
   assert.equal(
     crypto.createHash('sha256').update(JSON.stringify(plans)).digest('hex'),
-    '653468a7dc80b4523e025c20d7926cf4610dd44a923132a8ceb3c4221bb0f5f5',
+    'e599fb8af24848e86f59f80ab0e0c469e25379bef07f9423a1343018ad34afaa',
   );
 });
 

@@ -118,6 +118,12 @@ describe('CreateCampaignPage RosterStep', () => {
       'custom-whm-6r-saved',
     );
     expect(listSavedDesignsMock).toHaveBeenCalledWith();
+    expect(screen.getByText('Saved Designs')).toBeInTheDocument();
+    expect(
+      screen.getByRole('button', {
+        name: 'Remove Existing Roster Mech from roster',
+      }),
+    ).toBeInTheDocument();
   });
 
   it('offers saved vehicles, aircraft and troopers by family, and no ProtoMechs', async () => {
@@ -324,7 +330,7 @@ describe('CreateCampaignPage RosterStep', () => {
     fireEvent.click(screen.getByTestId('add-unit-light-mech'));
     fail = false;
     fireEvent.click(
-      screen.getByRole('button', { name: 'Retry saved designs' }),
+      screen.getByRole('button', { name: 'Try Again: Saved Designs' }),
     );
     fireEvent.click(
       await screen.findByRole('button', {

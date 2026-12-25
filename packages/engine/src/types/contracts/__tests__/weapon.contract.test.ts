@@ -137,25 +137,6 @@ describe('WeaponContract round-trip', () => {
         }
         expect(failures).toHaveLength(0);
       });
-
-      it('first item parses as a typed contract instance', () => {
-        // Sampling the first item gives a deterministic single failure
-        // message when an entire file regresses.
-        const result = WeaponContract.safeParse(file.items[0]);
-        expect(result.success).toBe(true);
-        if (result.success) {
-          expect(typeof result.data.id).toBe('string');
-          expect(typeof result.data.name).toBe('string');
-          // Category is one of the enum values from the JSON Schema.
-          expect([
-            'Energy',
-            'Ballistic',
-            'Missile',
-            'Physical',
-            'Artillery',
-          ]).toContain(result.data.category);
-        }
-      });
     });
   }
 

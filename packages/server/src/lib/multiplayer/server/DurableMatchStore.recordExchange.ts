@@ -24,7 +24,7 @@ import { GameEventType } from '@/types/gameplay/GameSessionCoreTypes';
 
 import type { MatchRecordBook } from './DurableMatchStore.record';
 
-import { hidesInformation } from './fogMatchAdmission';
+import { hidesInformation, recordIsClosed } from './fogMatchAdmission';
 import { findBrokenEntry, matchRecordHeaderDigest } from './matchRecord';
 import {
   asRows,
@@ -49,6 +49,11 @@ export interface IAdoptedMatchRecord {
   readonly expectedSigner: string;
   /** Where the record was taken from. */
   readonly keptFrom: string;
+  /**
+   * The device that leads the match says the battle is over, so nothing in
+   * `entries` is hidden although the entry that ends it is still to come.
+   */
+  readonly finished?: boolean;
 }
 
 /** What of this device's record may leave it. */
@@ -81,7 +86,7 @@ export class MatchRecordExchange {
   /**
    * At most `DOOR_RECORD_PAGE` entries of `copy` from `from` on. A page ends
    * before an order whose reveal would only be in the next one, because the
-   * receiver refuses a sealed order.
+   * receiver refuses a sealed order; a finished battle has none.
    */
   page = (matchId: string, from: number): DoorRecordAnswer => {
     from = Math.max(from, 0);
@@ -90,10 +95,11 @@ export class MatchRecordExchange {
     const own = this.handOut(matchId);
     if ('reason' in own) return own;
     const { header, headerDigest, entries, proven } = own;
-    const limit = from + DOOR_RECORD_PAGE;
+    const finished = this.finished(matchId, proven);
+    const limit = Math.min(from + DOOR_RECORD_PAGE, entries.length);
     const end =
-      limit >= entries.length
-        ? entries.length
+      finished || limit === entries.length
+        ? limit
         : openEntries(entries.slice(0, limit)).length;
     return {
       kind: 'copy',
@@ -102,7 +108,7 @@ export class MatchRecordExchange {
       entries: entries.slice(from, end),
       more: end < entries.length,
       lastSequence: entries.length - 1,
-      finished: this.finished(matchId, proven),
+      finished,
     };
   };
 
@@ -119,7 +125,7 @@ export class MatchRecordExchange {
       head.newest?.sequence !== proven.sequence ||
       head.newest.digest !== proven.digest ||
       matchRecordHeaderDigest(head.header) !== proven.headerDigest ||
-      hidesInformation(this.meta(matchId).config)
+      recordIsClosed(this.meta(matchId))
     )
       return null;
     return {
@@ -141,18 +147,19 @@ export class MatchRecordExchange {
     const own = this.ownRecord(matchId);
     if ('reason' in own) return own;
     const { entries, proven } = own;
+    proven.ended ??= hasCommittedGameEnded(entries.map(({ event }) => event));
+    if (hidesInformation(this.meta(matchId).config) && !proven.ended)
+      return fogRefused();
     if (proven.open === undefined) {
       const open = openEntries(entries);
       const last = open.at(-1);
       const hidden = hiddenInformation(
         open,
         last && this.book.stateAt(matchId, last.sequence, last.digest),
+        this.finished(matchId, proven),
       );
       if (hidden) return hidden;
       proven.open = open.length;
-      proven.ended =
-        open.length === entries.length &&
-        hasCommittedGameEnded(open.map(({ event }) => event));
     }
     return { ...own, entries: entries.slice(0, proven.open) };
   }
@@ -169,6 +176,7 @@ export class MatchRecordExchange {
     receive: (
       matchId: string,
       stretch: IMatchRecordStretch,
+      finished?: boolean,
     ) => MatchRecordCatchUp,
   ): MatchRecordCatchUp => {
     const header = readRecordHeader(input.header);
@@ -189,7 +197,11 @@ export class MatchRecordExchange {
       // computer signed and a rewind has since moved aside.
       return newest?.signer === input.expectedSigner &&
         !this.book.signsWith(input.expectedSigner)
-        ? receive(matchId, { headerDigest, entries: input.entries })
+        ? receive(
+            matchId,
+            { headerDigest, entries: input.entries },
+            input.finished,
+          )
         : refused(
             newest ? 'foreign-key' : 'not-held',
             null,
@@ -212,7 +224,7 @@ export class MatchRecordExchange {
     if (first.event.gameId !== matchId)
       return refused('other-record', 0, 'Entry 0 creates another game.');
     const { state, stateDiffersAt } = playOn(this.book, matchId, null, added);
-    const hidden = hiddenInformation(added, state);
+    const hidden = hiddenInformation(added, state, input.finished);
     if (hidden) return hidden;
 
     const now = new Date().toISOString();
@@ -245,6 +257,7 @@ export class MatchRecordExchange {
   receive = (
     matchId: string,
     stretch: IMatchRecordStretch,
+    finished = false,
   ): MatchRecordCatchUp => {
     const own = this.ownRecord(matchId);
     if ('reason' in own) return own;
@@ -288,7 +301,11 @@ export class MatchRecordExchange {
       this.book.stateAt(matchId, newest.sequence, newest.digest),
       added,
     );
-    const hidden = hiddenInformation([...own.entries, ...added], state);
+    const hidden = hiddenInformation(
+      [...own.entries, ...added],
+      state,
+      finished,
+    );
     if (hidden) return hidden;
 
     this.book.add(matchId, added);
@@ -313,7 +330,7 @@ export class MatchRecordExchange {
   }
 
   /**
-   * This device's whole record, checked, unless the match hides anything. The
+   * This device's whole record, checked, unless it is still closed. The
    * chain is worked out over every event each time, so an earlier one that was
    * changed or removed is noticed; only signatures not yet checked by this
    * process are checked.
@@ -326,7 +343,7 @@ export class MatchRecordExchange {
         null,
         'This device holds no signed record of the match.',
       );
-    if (hidesInformation(this.meta(matchId).config)) return fogRefused();
+    if (recordIsClosed(this.meta(matchId))) return fogRefused();
     const { header, entries, lastSequence } = record;
     const headerDigest = matchRecordHeaderDigest(header);
     const known = provenRecords(this.db);

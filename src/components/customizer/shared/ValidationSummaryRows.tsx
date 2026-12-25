@@ -10,7 +10,6 @@ import {
   UnitValidationSeverity,
 } from '@/types/validation/UnitValidationInterfaces';
 import { formatTons } from '@/utils/formatting';
-import { plural } from '@/utils/formatting/plural';
 import { getTabLabel } from '@/utils/validation/validationNavigation';
 
 import {
@@ -53,8 +52,6 @@ const ITEM_LABEL = Object.fromEntries(
 
 export type { ValidationNote };
 
-export { plural };
-
 const SEVERITY_ORDER: Record<ValidationIconSeverity, number> = {
   error: 0,
   warning: 1,
@@ -86,11 +83,15 @@ export function flattenErrors(
 }
 
 const OVERWEIGHT_MESSAGE = /exceeds maximum tonnage by ([\d.]+) t\b/i;
+const UNDERWEIGHT_MESSAGE = /under its tonnage by ([\d.]+) t\b/i;
 /**
  * The one fix sentence for an overweight unit, used by the status panel (in
  * place of the rule's own suggestion) and the Overview readiness row.
  */
 export const OVERWEIGHT_FIX = 'Remove equipment or armor.';
+/** The same for a unit with tonnage left, which stays legal. */
+export const UNDERWEIGHT_FIX =
+  'Legal, but there is room for equipment or armor.';
 /** Messages this short read well as the heading itself. */
 const HEADING_MESSAGE_LENGTH = 64;
 
@@ -98,8 +99,8 @@ const HEADING_MESSAGE_LENGTH = 64;
  * Plain heading for a rule result plus the explanation shown beneath it.
  * Wording only: the amount comes from the rule's own message, never
  * recomputed here. Short single-sentence messages are their own heading.
- * Overweight states its amount once, in the heading (no full stop, like the
- * other headings), so its body is only the fix (`OVERWEIGHT_FIX`, the same
+ * Overweight and underweight state their amount once, in the heading (no full
+ * stop, like the other headings), so the body is only the fix (the same
  * sentence the readiness row ends with) instead of repeating the amount.
  */
 export function describeIssue(error: IUnitValidationError): {
@@ -114,6 +115,12 @@ export function describeIssue(error: IUnitValidationError): {
     return {
       heading: overweightHeading(formatTons(Number(overweight[1]))),
       fix: OVERWEIGHT_FIX,
+    };
+  const underweight = UNDERWEIGHT_MESSAGE.exec(message);
+  if (underweight)
+    return {
+      heading: `Underweight by ${formatTons(Number(underweight[1]))}`,
+      fix: UNDERWEIGHT_FIX,
     };
   if (
     message.length <= HEADING_MESSAGE_LENGTH &&
@@ -173,15 +180,7 @@ export function ValidationPanelHeader({
   return (
     <div className="border-border-theme flex min-h-[44px] shrink-0 items-center justify-between gap-[6px] border-b pl-[16px]">
       <h3 id={titleId} className="sr-only">
-        <span
-          title={unitName}
-          className="text-text-theme-muted block truncate text-xs leading-4"
-        >
-          {unitName}
-        </span>{' '}
-        <span className="text-text-theme-primary block text-sm leading-5 font-semibold">
-          Build Status
-        </span>
+        {unitName} Build Status
       </h3>
       {children}
       <IconButton
@@ -250,8 +249,8 @@ export function ValidationSummaryLine({
   );
 }
 /**
- * Label above each severity group in the panel: the group name in its
- * severity color, then the one-line meaning of the group.
+ * Screen-reader heading of each severity group in the panel: the group name,
+ * then the one-line meaning of the group.
  */
 export function ValidationGroupHeading({
   kind,
@@ -261,14 +260,7 @@ export function ValidationGroupHeading({
   const group = BUILD_STATUS_GROUPS.find((entry) => entry.kind === kind)!;
   return (
     <h4 data-severity-group={kind} className="sr-only">
-      <span
-        className={`text-xs font-semibold tracking-wider uppercase ${BUILD_STATUS_KIND_TEXT_CLASS[kind]}`}
-      >
-        {group.title}
-      </span>{' '}
-      <span className="text-text-theme-secondary">
-        {'\u2014'} {group.definition}
-      </span>
+      {group.title} {'\u2014'} {group.definition}
     </h4>
   );
 }

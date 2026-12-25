@@ -2,28 +2,15 @@ import * as H from './addPhysicalAttackPhaseUI.smoke.test-helpers';
 
 const {
   ActuatorType,
-  EMPTY_DAMAGE,
-  GameEventType,
-  GamePhase,
-  GameSide,
-  MovementType,
   PhysicalAttackPreview,
-  React,
   buildAttackInput,
   fireEvent,
   render,
   screen,
-  usePhysicalAttackPlanStore,
   withActuator,
 } = H;
 
-type IComponentDamageState = H.IComponentDamageState;
-type IGameSession = H.IGameSession;
-type IINarcPodState = H.IINarcPodState;
-type IPhysicalAttackDeclaredPayload = H.IPhysicalAttackDeclaredPayload;
 type IPhysicalAttackInput = H.IPhysicalAttackInput;
-type InteractiveSession = H.InteractiveSession;
-type PhysicalAttackType = H.PhysicalAttackType;
 describe('PhysicalAttackPreview', () => {
   function renderPreview(
     attackInput: IPhysicalAttackInput,
@@ -101,7 +88,6 @@ describe('PhysicalAttackPreview', () => {
     expect(
       screen.getByTestId('physical-forecast-self-damage'),
     ).toHaveTextContent(/7 damage to attacker/);
-    expect(screen.queryByTestId('physical-forecast-leg-damage')).toBeNull();
   });
 
   it('shows the restriction reason and blocks Declare when the attack is blocked', () => {
@@ -151,21 +137,5 @@ describe('PhysicalAttackPreview', () => {
     expect(
       screen.queryByTestId('physical-forecast-zweihander-toggle'),
     ).not.toBeInTheDocument();
-  });
-
-  it('surfaces the two-handed Zweihander declaration toggle when enabled', () => {
-    const onChange = jest.fn();
-    const { onDeclare } = renderPreview(buildAttackInput('punch'), {
-      showZweihanderToggle: true,
-      zweihanderTwoHanded: false,
-      onZweihanderTwoHandedChange: onChange,
-    });
-    const toggle = screen.getByTestId('physical-forecast-zweihander-toggle');
-    expect(toggle).not.toBeChecked();
-
-    fireEvent.click(toggle);
-
-    expect(onChange).toHaveBeenCalledWith(true);
-    expect(onDeclare).not.toHaveBeenCalled();
   });
 });

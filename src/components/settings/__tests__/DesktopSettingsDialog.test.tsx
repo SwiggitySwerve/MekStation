@@ -813,19 +813,37 @@ describe('Desktop settings in-app decisions', () => {
     ).not.toBeInTheDocument();
     expect(onClose).not.toHaveBeenCalled();
   });
-  it('does not publish a completion after unmount', async () => {
-    const pending = deferred();
-    mockReset.mockReturnValue(pending.promise);
-    const onClose = jest.fn();
-    const view = render(<DesktopSettingsDialog isOpen onClose={onClose} />);
-    fireEvent.click(
-      within(resetDialog()).getByRole('button', { name: 'Reset settings' }),
-    );
-    view.unmount();
-    await act(async () => {
-      pending.resolve({ success: true });
+});
+describe('a refused desktop settings write', () => {
+  it.each(['Save', 'Apply'])('says why %s did nothing', async (button) => {
+    mockUpdate.mockResolvedValue({
+      success: false,
+      error: 'Max recent files must be between 5 and 50',
     });
+    const onClose = jest.fn();
+    render(<DesktopSettingsDialog isOpen onClose={onClose} />);
+    fireEvent.click(screen.getByLabelText('Launch at login'));
+    await act(async () => {
+      fireEvent.click(screen.getByRole('button', { name: button }));
+    });
+    expect(
+      screen.getByText('Max recent files must be between 5 and 50'),
+    ).toBeInTheDocument();
     expect(onClose).not.toHaveBeenCalled();
-    expect(screen.queryByRole('status')).not.toBeInTheDocument();
+  });
+});
+
+describe('maximum recent files field', () => {
+  it('can be emptied and typed again', () => {
+    mockSettings = settings;
+    render(<DesktopSettingsDialog isOpen onClose={jest.fn()} />);
+    fireEvent.click(screen.getByRole('tab', { name: /Advanced/ }));
+    const field = () => screen.getByLabelText('Maximum recent files');
+
+    fireEvent.change(field(), { target: { value: '' } });
+    expect(field()).toHaveValue(null);
+    fireEvent.change(field(), { target: { value: '2' } });
+    fireEvent.change(field(), { target: { value: '25' } });
+    expect(field()).toHaveValue(25);
   });
 });

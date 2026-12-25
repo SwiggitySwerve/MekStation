@@ -15,12 +15,10 @@ import {
   mapRawIndexRows,
   type RawUnitIndexEntry,
 } from '@/services/units/unitIndexMapper';
-import { UNIT_DEFINITION_FAMILIES } from '@/services/units/unitLoaderService/definitionTypes';
 import { loadUnitDefinition } from '@/services/units/unitLoaderService/loadUnitDefinition';
 import { UnitLoaderService } from '@/services/units/unitLoaderService/unitLoader';
 import { UnitSearchService } from '@/services/units/UnitSearchService';
 import { UnitContract } from '@/types/contracts';
-import { Era } from '@/types/enums/Era';
 import { UNIT_FAMILIES } from '@/types/unit/UnitIndex';
 import { logger } from '@/utils/logger';
 
@@ -116,14 +114,6 @@ afterEach(() => {
   resetCanonicalUnitService();
 });
 
-it('admits the ProtoMech family for catalog reads', () => {
-  expect(UNIT_FAMILIES).toContain('protomechs');
-  expect(UNIT_DEFINITION_FAMILIES.protomechs).toEqual({
-    unitTypes: ['ProtoMech'],
-    store: 'protomech',
-  });
-});
-
 it('lists identical entries for three families, tolerating absent families', async () => {
   const entries = await browser.getIndex({ family: 'all', strict: true });
   expect(entries).toEqual(await node.getIndex({ family: 'all', strict: true }));
@@ -142,9 +132,9 @@ it('loads both Tomahawks independently and defaults family-less ids to the mech'
     expect(mech?.unitType).toBe('BattleMech');
     expect(fighter?.unitType).toBe('Aerospace');
     expect(await service.getById('tomahawk-c')).toBe(mech);
-    expect(
-      await service.getByIds(['tomahawk-c'], { family: 'aerospace' }),
-    ).toEqual([fighter]);
+    expect(await service.getById('tomahawk-c', { family: 'aerospace' })).toBe(
+      fighter,
+    );
   }
 });
 
@@ -158,7 +148,7 @@ it('captures unchanged BattleMech editor bytes', async () => {
 });
 
 it('UL-10 resolves the family-less mech and explicit aerospace Tomahawks independently', async () => {
-  const mech = await loadUnitDefinition('tomahawk-c');
+  const mech = await loadUnitDefinition('battlemechs', 'tomahawk-c');
   const fighter = await loadUnitDefinition('aerospace', 'tomahawk-c');
   expect(mech).toMatchObject({
     success: true,
@@ -336,7 +326,7 @@ it('loads a family-qualified custom definition without requiring a canonical cat
   expect(fetchMock).not.toHaveBeenCalled();
 });
 
-it('lists, updates and removes by family without hiding the other Tomahawk', async () => {
+it('lists and looks up by family without hiding the other Tomahawk', async () => {
   const search = new UnitSearchService();
   await search.initialize();
   const named = (name: string, family?: UnitFamily | 'all') =>
@@ -347,25 +337,13 @@ it('lists, updates and removes by family without hiding the other Tomahawk', asy
   const fighter = search.getUnitById('tomahawk-c', 'aerospace')!;
   expect(fighter.unitType).toBe('Aerospace');
   expect(search.getUnitById('tomahawk-c')?.unitType).toBe('BattleMech');
-  search.addToIndex({ ...fighter, name: 'Renamed Tomahawk' });
-  expect(named('Renamed', 'aerospace')[0].family).toBe('aerospace');
-  search.removeFromIndex('tomahawk-c', 'aerospace');
-  expect(named('Tomahawk', 'all')).toHaveLength(1);
 });
 
-it('derives converted-family eras from year', async () => {
-  writeIndex('capital', [
-    { ...shipped.units[0], id: 'era-test', year: 3069, path: 'flat.json' },
+it('shares a cold in-flight index across concurrent getById calls', async () => {
+  await Promise.all([
+    browser.getById('tomahawk-c'),
+    browser.getById('tomahawk-c'),
   ]);
-  for (const service of [browser, node]) {
-    expect((await service.getIndex({ family: 'capital' }))[0].era).toBe(
-      Era.JIHAD,
-    );
-  }
-});
-
-it('shares a cold in-flight index across getByIds', async () => {
-  await browser.getByIds(['tomahawk-c', 'tomahawk-c']);
   expect(
     fetchMock.mock.calls.filter(([url]: [string]) =>
       url.endsWith('/index.json'),
@@ -555,28 +533,6 @@ describe('follow-up 43: unit service lows from the #2454 review', () => {
 
     node.clearCache();
     expect(node.getIndexSync({ family: 'capital' })).toHaveLength(1);
-  });
-
-  it.each([
-    ['malformed JSON', '{not json'],
-    ['a non-array units field', JSON.stringify({ version: 'v', units: {} })],
-  ])(
-    'getCatalogVersion falls back to unknown and logs for %s',
-    (_label, contents) => {
-      const warn = jest.spyOn(logger, 'warn').mockImplementation(() => {});
-      fs.writeFileSync(
-        path.join(root, 'public/data/units/battlemechs/index.json'),
-        contents,
-      );
-      expect(new NodeCanonicalUnitService(root).getCatalogVersion()).toBe(
-        'unknown',
-      );
-      expect(warn).toHaveBeenCalledTimes(1);
-    },
-  );
-
-  it('getCatalogVersion still returns the index version', () => {
-    expect(node.getCatalogVersion()).toBe('fixture');
   });
 });
 

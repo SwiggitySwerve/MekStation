@@ -90,12 +90,6 @@ describe('VersionHistoryDialog', () => {
     defaultProps.onRestoreDraft.mockResolvedValue(undefined);
   });
 
-  it('should render when open', () => {
-    render(<VersionHistoryDialog {...defaultProps} />);
-
-    expect(screen.getByTestId('modal-overlay')).toBeInTheDocument();
-  });
-
   it('should not render when closed', () => {
     render(<VersionHistoryDialog {...defaultProps} isOpen={false} />);
 

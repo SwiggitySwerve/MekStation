@@ -2,13 +2,9 @@
  * DurableMatchStore — production `IMatchStore` backed by an embedded
  * transactional SQLite database (better-sqlite3).
  *
- * Per `harden-multiplayer-transport` design D1/D2: this implements the
- * existing `IMatchStore` interface UNCHANGED, so `ServerMatchHost`, the
- * REST routes, and the WebSocket upgrade handler depend only on
- * `IMatchStore` and are agnostic to which implementation is wired.
- * `InMemoryMatchStore` is kept verbatim as the dev-only fallback.
+ * `InMemoryMatchStore` is the other implementation of the same interface.
  *
- * File layout (frozen by design D2):
+ * File layout:
  *   - `mp_matches`  — one row per match holding the serialized
  *     `IMatchMeta` JSON blob, plus a denormalized `status` /
  *     `room_code` column for cheap server-side filtering and invite
@@ -98,8 +94,7 @@ import {
 import { isLivePathBranchId } from '@/lib/multiplayer/server/matchAuthorityBaseline';
 import {
   getCombatJournalAuthorityMode,
-  recordProcessShadowComparison,
-  verifyAppliedDigest,
+  recordJournalMirrorFailure,
 } from '@/lib/multiplayer/server/matchJournalAuthority';
 import { foldMatchSession } from '@/lib/multiplayer/server/MatchSessionProjector';
 import { normalizeRoomCode } from '@/lib/p2p/roomCodes';
@@ -154,13 +149,13 @@ import {
 import { MatchReplayMarks } from './DurableMatchStore.replays';
 import {
   COMBAT_OUTCOME_COLUMNS,
-  EVENTS_SUPERSEDED_TABLE,
   deleteSupersededRowsForMatches,
   migrateMatchStoreSupersession,
   supersedeMatchStoreFrom,
 } from './DurableMatchStore.supersede';
 import {
   insertViewerDeliveryRecord,
+  insertViewerDeliveryRecords,
   selectViewerDeliveryRecords,
   VIEWER_DELIVERY_ACK_SCHEMA_SQL,
   VIEWER_DELIVERY_SCHEMA_SQL,
@@ -183,6 +178,8 @@ import {
   CommittedMatchMirrorError,
   firstNonContiguousSequence,
   matchCommandFingerprint,
+  rejectMalformedBatch,
+  buildCommandReceipt,
   matchesCommandFingerprint,
   commandRequestFields,
   matchesCommandRequest,
@@ -192,23 +189,18 @@ import {
   resolveMatchCommitExpectedRevision,
   storeExpectedRevision,
 } from './matchCommitJournalHead';
+import {
+  defaultDbPath,
+  EVENTS_SUPERSEDED_TABLE,
+  STALE_LOBBY_AGE_MS,
+  STALE_LOBBY_SQL,
+} from './matchDatabaseFile';
 import { lobbyMatchMeta, metaRevision, patchMatchMeta } from './matchRoomCodes';
 import {
   mirrorMatchBatchToJournal,
   withoutUndefinedProperties,
 } from './MatchStreamJournalMirror';
 import { digestCommandPostState } from './ServerMatchHostDecision';
-
-// =============================================================================
-// Constants
-// =============================================================================
-
-/**
- * How long a lobby that never started stays after its last change before
- * `removeStaleLobbies` removes it. Finished and running matches have no age
- * limit.
- */
-export const STALE_LOBBY_AGE_MS = 7 * 24 * 60 * 60 * 1000;
 
 /**
  * Removes matches with all their rows. The foreign keys cascade from
@@ -223,19 +215,6 @@ function removeMatchRows(
   const remove = db.prepare('DELETE FROM mp_matches WHERE match_id = ?');
   for (const matchId of matchIds) remove.run(matchId);
 }
-
-/**
- * Default on-disk location for the multiplayer match database.
- * Resolved lazily (not at module-eval time) so a test or deploy can
- * set `MULTIPLAYER_DB_PATH` before the first store is constructed.
- */
-export function defaultDbPath(): string {
-  return process.env.MULTIPLAYER_DB_PATH || './data/multiplayer-matches.db';
-}
-
-// =============================================================================
-// Schema
-// =============================================================================
 
 const SCHEMA_SQL = `
   CREATE TABLE IF NOT EXISTS mp_matches (
@@ -304,30 +283,6 @@ const SCHEMA_SQL = `
     ON mp_combat_outcome_outbox(match_id, published_at);
 `;
 
-/** The lobbies `removeStaleLobbies` may remove; `?` is the age cutoff. */
-const STALE_LOBBY_SQL = `
-  SELECT match_id FROM mp_matches AS m
-  WHERE status = 'lobby' AND updated_at < ?
-    AND json_extract(meta_json, '$.coopCampaign') IS NULL
-    AND json_extract(meta_json, '$.coopMission') IS NULL
-    AND NOT EXISTS (
-      SELECT 1 FROM mp_match_events AS e
-      WHERE e.match_id = m.match_id
-        AND COALESCE(json_extract(e.event_json, '$.type'), '')
-          NOT IN ('${GameEventType.GameCreated}', '${GameEventType.GameStarted}')
-    )
-    AND NOT EXISTS (
-      SELECT 1 FROM ${EVENTS_SUPERSEDED_TABLE} AS s WHERE s.match_id = m.match_id
-    )
-    AND NOT EXISTS (
-      SELECT 1 FROM mp_combat_outcome_outbox AS o WHERE o.match_id = m.match_id
-    )
-`;
-
-// =============================================================================
-// Row shapes
-// =============================================================================
-
 interface IJournalAuthorityStartedRow {
   readonly match_id: string;
   readonly command_id: string;
@@ -390,28 +345,19 @@ interface ICombatOutcomeOutboxRow {
   readonly published_at: string | null;
 }
 
-// =============================================================================
-// Store
-// =============================================================================
-
 let failAtHeadUpdateForTests = false;
-let failAtHeadUpdateOnce = false;
 export type E2EFaultKind =
   | 'append-event-insert'
   | 'append-outbox-insert'
   | 'append-head-update'
   | 'process-exit-before-commit'
   | 'process-exit-after-commit'
-  | 'correction-exit-after-source'
-  | 'correction-exit-after-target-mint'
   | 'post-commit-send';
 
 /**
  * Every fault kind the lever can arm. Append kinds follow batch
- * lifecycle; process-exit kinds kill the e2e process; correction-exit
- * kinds are the 17.4 crash windows (unit form throws, e2e form would
- * exit — `throwForE2EFault` does not call `process.exit`);
- * post-commit-send throws once at one per-viewer live send.
+ * lifecycle; process-exit kinds kill the e2e process; post-commit-send
+ * throws once at one per-viewer live send.
  * LAW-40: a new union member without a list entry is a length drift.
  */
 export const E2E_FAULT_KINDS: readonly E2EFaultKind[] = [
@@ -420,31 +366,21 @@ export const E2E_FAULT_KINDS: readonly E2EFaultKind[] = [
   'append-head-update',
   'process-exit-before-commit',
   'process-exit-after-commit',
-  'correction-exit-after-source',
-  'correction-exit-after-target-mint',
   'post-commit-send',
 ];
 
 /**
- * The session an arm belongs to (umbrella finding #72).
- *
- * The catalog header governing E2E-61..70 and design D9 both require every
- * fault seam to carry "explicit session scope"; this lever carried none,
- * so an arm was process-wide and the next batch append on ANY match
- * consumed it. A fault that cannot say which session it belongs to cannot
- * be used by a pack that arms several faults across several tests.
+ * The session an arm belongs to. Without it an arm would be process-wide and
+ * the next batch append on ANY match would consume it.
  */
 export interface IE2EFaultScope {
   readonly matchId: string;
 }
 
 /**
- * Run-scoped sentinel root. The paths under it used to be fixed and
- * repo-relative (`data/.e2e-fault-append-head-update`), which made an
- * aborted run's leftover sentinel indistinguishable from this run's - a
- * live landmine for whoever ran next. Keying on the Playwright run id
- * makes a foreign run's sentinel visibly foreign, and makes the
- * start-up sweep below able to tell the difference.
+ * Run-scoped sentinel root. Keying the paths under it on the Playwright run
+ * id lets the start-up sweep below tell an aborted run's leftover sentinel
+ * from this run's.
  */
 export const E2E_FAULT_SENTINEL_ROOT = 'data/.e2e-fault';
 
@@ -468,20 +404,16 @@ const armedE2EFaults: Record<E2EFaultKind, IE2EFaultScope | null> = {
   'append-head-update': null,
   'process-exit-before-commit': null,
   'process-exit-after-commit': null,
-  'correction-exit-after-source': null,
-  'correction-exit-after-target-mint': null,
   'post-commit-send': null,
 };
 let exitProcessForE2EFault: (code: number) => void = process.exit;
 
 /**
- * Cross-module-graph one-shot arm. The e2e fault route runs in Next's
- * bundle while the socket host's store lives in the tsx graph - two
- * module graphs, two copies of the flags above (the same split that
- * once left the socket path's SQLite singleton uninitialized). A
- * sentinel file is graph-agnostic; it carries its scope as its contents,
- * is consumed (unlinked) at the failure point, and the stat only ever
- * runs in e2e mode.
+ * Cross-module-graph one-shot arm. The e2e fault route runs in Next's bundle
+ * while the socket host's store lives in the tsx graph: two module graphs,
+ * two copies of the flags above. A sentinel file is graph-agnostic; it
+ * carries its scope as its contents, is consumed (unlinked) at the failure
+ * point, and the stat only ever runs in e2e mode.
  */
 function readSentinelScope(sentinel: string): IE2EFaultScope | null {
   try {
@@ -532,9 +464,9 @@ function consumeSentinelFault(kind: E2EFaultKind, matchId: string): boolean {
 }
 
 function consumeE2EFault(kind: E2EFaultKind, matchId: string): boolean {
-  // Evaluate EVERY arm - the route arms both the module map and the
-  // cross-graph sentinel, and one fault must consume them together or
-  // the survivor fires a second time (the short-circuit bug, twice).
+  // Evaluate EVERY arm: the route arms both the module map and the
+  // cross-graph sentinel, and one fault must consume them together or the
+  // survivor fires a second time.
   const armedInGraph = armedE2EFaults[kind];
   const graphFired = armedInGraph?.matchId === matchId;
   if (graphFired) armedE2EFaults[kind] = null;
@@ -600,7 +532,6 @@ export function _resetE2EFaultsForTests(): void {
       // A missing sentinel is already reset.
     }
   }
-  failAtHeadUpdateOnce = false;
   exitProcessForE2EFault = process.exit;
 }
 
@@ -612,25 +543,14 @@ export function exitForE2EFault(kind: E2EFaultKind, matchId: string): void {
 }
 
 /**
- * Unit form of a correction-exit kind: consume both arms (in-graph +
- * sentinel) at the firing point, then throw. The e2e form of these
- * kinds would `process.exit` the way `process-exit-*` does via
- * `exitForE2EFault`. That is not wired here so a jest worker can
- * observe the crash window and retry.
- */
-export function throwForE2EFault(kind: E2EFaultKind, matchId: string): void {
-  if (!consumeE2EFault(kind, matchId)) return;
-  throw new Error(`test-${kind}`);
-}
-
-/**
  * WHAT: consume the one-shot post-commit send arm and throw.
  * WHY: ServerMatchHostEvents must fail exactly one per-viewer live
  * send when armed, without adding a participant field to the
  * match-scoped lever.
  */
 export function throwForPostCommitSendFault(matchId: string): void {
-  throwForE2EFault('post-commit-send', matchId);
+  if (!consumeE2EFault('post-commit-send', matchId)) return;
+  throw new Error('test-post-commit-send');
 }
 
 /** Test-only: crash the batch transaction at the head-update statement. */
@@ -638,20 +558,9 @@ export function _setFailAtHeadUpdateForTests(fail: boolean): void {
   failAtHeadUpdateForTests = fail;
 }
 
-/**
- * Whether a head-update fault is currently armed (introspection).
- *
- * `_armFailAtHeadUpdateOnce` used to sit here as an UNSCOPED arm with no
- * callers left. It is deleted rather than updated: leaving a
- * scope-free way to arm the lever would reopen finding #72 from inside
- * the module that just closed it.
- */
+/** Whether a head-update fault is currently armed (introspection). */
 export function _isFailAtHeadUpdateArmed(): boolean {
-  return (
-    failAtHeadUpdateOnce ||
-    failAtHeadUpdateForTests ||
-    _isE2EFaultArmed('append-head-update')
-  );
+  return failAtHeadUpdateForTests || _isE2EFaultArmed('append-head-update');
 }
 
 export interface IDurableMatchStoreOptions {
@@ -837,7 +746,7 @@ export class DurableMatchStore
   };
 
   /**
-   * Append one command's events atomically (PR 1, tasks 1.1-1.2).
+   * Append one command's events atomically.
    *
    * Everything happens inside ONE SQLite transaction: the identity
    * lookup, the revision check, every event INSERT, the receipt, and the
@@ -856,22 +765,9 @@ export class DurableMatchStore
   ): Promise<MatchBatchAppendResult> => {
     const match = this.getMatchRow(matchId);
     if (!match) throw new MatchNotFoundError(matchId);
-    if (batch.events.length === 0) {
-      // An empty batch would commit a receipt for a command that did
-      // nothing, and a later retry would then "succeed" having still
-      // done nothing.
-      return { kind: 'empty-batch' };
-    }
-    const offending = firstNonContiguousSequence(batch);
-    if (offending !== null) {
-      return {
-        kind: 'non-contiguous',
-        expectedRevision: batch.expectedRevision,
-        offendingSequence: offending,
-      };
-    }
+    const malformed = rejectMalformedBatch(batch);
+    if (malformed !== null) return malformed;
 
-    const fingerprint = matchCommandFingerprint(batch);
     const committedAt = new Date().toISOString();
     let duplicateEvents: readonly IGameEvent[] | null = null;
 
@@ -945,12 +841,9 @@ export class DurableMatchStore
         };
       }
 
-      // Live head only. The superseded tail lives in the sibling
-      // table, so MAX here is the prefix (or the new extension). The
-      // "+ 1" that used to live in this SQL is the SAME off-by-one the
-      // journal side carries (revision = sequence + 1), so it is read
-      // as a raw MAX here and named by `nextMatchSequenceAfter` - a
-      // reader of this file alone used to have no way to learn that.
+      // Live head only. The superseded tail lives in the sibling table, so MAX
+      // here is the prefix (or the new extension). `nextMatchSequenceAfter`
+      // names the "+ 1".
       const head = this.db
         .prepare(
           `SELECT MAX(sequence) AS lastLiveSequence
@@ -971,26 +864,19 @@ export class DurableMatchStore
         `INSERT INTO mp_match_events (match_id, sequence, event_json)
          VALUES (?, ?, ?)`,
       );
-      // The publication row goes down beside its event, inside this
-      // same transaction (umbrella task 7.1). Writing it afterwards
-      // would leave a window where the event is committed and nothing
-      // durable says anyone still has to be told about it - the hole
-      // `Commit Precedes Recipient Publication` names. The contract
-      // suite fails this INSERT on its own and asserts the events came
-      // down with it, so a later move out of here is noticed.
+      // The publication row goes down beside its event, inside this same
+      // transaction. Writing it afterwards would leave a window where the event
+      // is committed and nothing durable says anyone still has to be told.
       const insertOutbox = this.db.prepare(
         `INSERT INTO mp_match_outbox
            (match_id, sequence, command_id, event_json, created_at, published_at)
          VALUES (?, ?, ?, ?, ?, NULL)`,
       );
-      // E2E-63's letter names three failure points - "a middle event, head
-      // update, or outbox insert" - and only the head update existed
-      // (finding #75). The two below are the other two, fired at the
-      // MIDDLE of the batch so a partial write is genuinely attempted:
-      // failing the first event would prove only that an empty
-      // transaction rolls back, which is not what the scenario claims.
-      // An index loop rather than `.entries()`: this tsconfig's target
-      // rejects iterating an array iterator without `downlevelIteration`.
+      // Fired at the MIDDLE of the batch so a partial write is genuinely
+      // attempted: failing the first event would prove only that an empty
+      // transaction rolls back. An index loop rather than `.entries()`: this
+      // tsconfig's target rejects iterating an array iterator without
+      // `downlevelIteration`.
       const middleIndex = Math.floor(batch.events.length / 2);
       for (let index = 0; index < batch.events.length; index += 1) {
         const event = itemAt(batch.events, index);
@@ -1020,8 +906,7 @@ export class DurableMatchStore
         );
       }
       this.record.seal(matchId);
-      const first = itemAt(batch.events, 0).sequence;
-      const last = itemAt(batch.events, batch.events.length - 1).sequence;
+      const committed = buildCommandReceipt(matchId, batch, committedAt);
       this.db
         .prepare(
           `INSERT INTO mp_command_receipts
@@ -1034,26 +919,22 @@ export class DurableMatchStore
           matchId,
           batch.commandId,
           batch.actorId,
-          first,
-          last,
-          batch.events.length,
-          fingerprint,
+          committed.firstRevision,
+          committed.lastRevision,
+          committed.eventCount,
+          committed.fingerprint,
           batch.expectedPostStateDigest ?? null,
           committedAt,
           batch.intentFingerprint ?? null,
           batch.servedBranchId ?? null,
         );
-      // Umbrella 3.2's named crash seam: die between the receipt insert
-      // and the head update, proving the transaction takes everything
-      // above down with it. Test-only, same pattern as the other seams.
-      // Evaluate EVERY arm before deciding - the route arms both the
-      // module flag and the cross-graph sentinel, and one fault must
-      // consume them together or the survivor fires a second time.
+      // Crash seam: die between the receipt insert and the head update, proving
+      // the transaction takes everything above down with it. Test-only.
+      // Consume the one-shot arm before deciding: when the module flag is set
+      // too, one fault must spend both or the survivor fires a second time.
       exitForE2EFault('process-exit-before-commit', matchId);
-      const armedOnce = failAtHeadUpdateOnce;
       const armedFault = consumeE2EFault('append-head-update', matchId);
-      if (failAtHeadUpdateForTests || armedOnce || armedFault) {
-        failAtHeadUpdateOnce = false;
+      if (failAtHeadUpdateForTests || armedFault) {
         throw new Error('test-crash-at-head-update');
       }
       this.db
@@ -1113,33 +994,19 @@ export class DurableMatchStore
             committedAt,
           );
       }
-      return {
-        kind: 'committed',
-        receipt: {
-          commandId: batch.commandId,
-          actorId: batch.actorId,
-          matchId,
-          firstRevision: first,
-          lastRevision: last,
-          eventCount: batch.events.length,
-          fingerprint,
-          expectedPostStateDigest: batch.expectedPostStateDigest ?? null,
-          committedAt,
-          ...commandRequestFields(batch),
-        },
-      };
+      return { kind: 'committed', receipt: committed };
     });
 
     const result = tx();
     if (result.kind === 'integrity-conflict') {
       // A superseded reuse wrote nothing and left store and journal in
-      // agreement, so it is a stale request, not a mirror tripwire.
+      // agreement, so it is a stale request, not a mirror failure.
       if (
         !result.superseded &&
         !result.journalIdTaken &&
         getCombatJournalAuthorityMode() !== 'off'
       ) {
-        this.recordMirrorFailure(batch, 'command-identity-conflict');
+        recordJournalMirrorFailure();
       }
       return result;
     }
@@ -1177,37 +1044,22 @@ export class DurableMatchStore
     return result;
   };
 
-  private recordMirrorFailure = (
-    batch: IMatchCommandBatch,
-    reason: string,
-  ): string => {
-    const failure = `journal-mirror:${reason}`;
-    recordProcessShadowComparison({
-      intentId: batch.commandId,
-      equal: false,
-      eventCountLive: batch.events.length,
-      eventCountShadow: 0,
-      liveDigest: batch.expectedPostStateDigest ?? '',
-      shadowDigest: '',
-      reason: failure,
-    });
-    return failure;
-  };
+  /** Match and reason of every journal failure already in the log. */
+  private readonly loggedMirrorFailures = new Set<string>();
 
   /**
-   * Mirror a committed batch into the journal (S1 of the combat
-   * cutover). Deliberately AFTER `tx()`: the journal lives in the
-   * campaign file and cannot join this transaction. Shadow mode records
-   * failures diagnostically; enabled mode throws so the host fails the
-   * already-durable command closed and can heal it on an exact retry.
+   * Mirror a committed batch into the journal. Deliberately AFTER `tx()`: the journal lives in the
+   * campaign file and cannot join this transaction. A failed
+   * journal command throws, so the host fails the already-durable command
+   * closed and can heal it on an exact retry. Every failure is counted, and
+   * logged once per match and reason so a lasting fault cannot flood the log.
    */
   private mirrorCommittedBatch = async (
     matchId: string,
     batch: IMatchCommandBatch,
     retry = false,
   ): Promise<void> => {
-    const mode = getCombatJournalAuthorityMode();
-    if (mode === 'off') return;
+    if (getCombatJournalAuthorityMode() === 'off') return;
     let reason: string;
     let retryable = true;
     try {
@@ -1220,7 +1072,6 @@ export class DurableMatchStore
         // The journal has no head, yet this order is not the first of the
         // battle: mirroring it would start a history in the middle.
         if (
-          mode === 'enabled' &&
           batch.expectedRevision > 0 &&
           readEffectiveStreamHead(
             db,
@@ -1271,35 +1122,34 @@ export class DurableMatchStore
     } catch (error) {
       reason = error instanceof Error ? error.message : 'mirror failed';
     }
-    const failure = this.recordMirrorFailure(batch, reason);
-    if (mode === 'enabled' && batch.journalAuthorityCommand) {
-      throw new CommittedMatchMirrorError(failure, retryable);
+    recordJournalMirrorFailure();
+    const failure = JSON.stringify([matchId, reason]);
+    if (!this.loggedMirrorFailures.has(failure)) {
+      this.loggedMirrorFailures.add(failure);
+      logger.warn(
+        `[DurableMatchStore] match ${matchId} was saved but not copied to the journal: ${reason}`,
+      );
+    }
+    if (batch.journalAuthorityCommand) {
+      throw new CommittedMatchMirrorError(
+        `journal-mirror:${reason}`,
+        retryable,
+      );
     }
   };
 
   /**
-   * Seed a freshly created match's journal stream from its opening
-   * events (task 1.7 preparation, S7-a).
+   * Seed a freshly created match's journal stream from its opening events.
    *
-   * WHY THE CREATE PATH NEEDED ITS OWN CALL. `ServerMatchHost.create`
-   * persists `GameCreated` + `GameStarted` through `appendEvent`, one
-   * at a time, which is not the batch boundary `mirrorCommittedBatch`
-   * hooks. The journal therefore stayed empty until the first COMMAND
-   * batch — and at mode 'enabled' that batch's expected revision comes
-   * from the head, so it would have landed at revision 1 with the
-   * opening prefix silently absent. S6's receipt names this as the
-   * ordering constraint on any cutover: seeding precedes the flip.
+   * `ServerMatchHost.create` persists `GameCreated` + `GameStarted` through
+   * `appendEvent`, one at a time, which is not the batch boundary
+   * `mirrorCommittedBatch` hooks. Without this call the first command batch
+   * would meet an empty journal, with the opening missing from it.
    *
-   * NO NEW EVENT TYPE AND NO INVENTED PREFIX. What is mirrored is the
-   * engine's own opening events, at the revision an empty journal
-   * expects, under one deterministic command id. A match that already
-   * exists is NOT retro-seeded by this or any other call: it has no
-   * journal row, and `deriveMatchJournalAuthorityStartedHead` reports
-   * that rather than inventing the history it never saw.
-   *
-   * Reuses the commit path's mirror wholesale so the mode gate, the
-   * capability check, the expected-revision consult and the shadow
-   * tripwire are one implementation rather than two that can drift.
+   * What is mirrored is the engine's own opening events, at the revision an
+   * empty journal expects, under one deterministic command id. An existing
+   * match is never seeded afterwards: it has no journal row, and
+   * `deriveMatchJournalAuthorityStartedHead` reports that.
    */
   seedJournalFromInitialEvents = async (
     matchId: string,
@@ -1465,7 +1315,7 @@ export class DurableMatchStore
       }
     }
     // A complete journal needs no historical match-store receipts. This
-    // preserves pre-U43 streams whose opening batch predates create receipts.
+    // preserves older streams whose opening batch has no receipt.
     if (head.revision === events.length) return { kind: 'unchanged' };
 
     // A battle begun before battles were recorded here has no journal and was
@@ -1530,7 +1380,7 @@ export class DurableMatchStore
       }
       const postState = foldMatchSession(matchId, batchEvents, reconstructed);
       const postDigest = digestCommandPostState(postState);
-      if (!verifyAppliedDigest(postDigest, receipt.expectedPostStateDigest)) {
+      if (postDigest !== receipt.expectedPostStateDigest) {
         return cannotCatchUp(
           `stored receipt '${receipt.commandId}' has a corrupt post-state digest`,
         );
@@ -1661,7 +1511,7 @@ export class DurableMatchStore
         // Backstop: a concurrent writer won the race between the
         // SELECT above and this INSERT — the unique constraint catches
         // it. Map it to the same collision error.
-        if (isUniqueConstraintError(e)) {
+        if (isSqliteUniqueConstraintError(e)) {
           throw new MatchStoreSequenceCollisionError(mId, evt.sequence);
         }
         throw e;
@@ -1793,6 +1643,12 @@ export class DurableMatchStore
     insertViewerDeliveryRecord(this.db, record);
   };
 
+  appendViewerDeliveryRecords = async (
+    records: readonly IViewerDeliveryRecord[],
+  ): Promise<void> => {
+    insertViewerDeliveryRecords(this.db, records);
+  };
+
   listViewerDeliveryRecords = async (
     matchId: string,
   ): Promise<readonly IViewerDeliveryRecord[]> => {
@@ -1837,6 +1693,12 @@ export class DurableMatchStore
   checkMatchRecord = (matchId: string): MatchRecordCheck =>
     this.record.check(matchId);
 
+  /** Damage to the record, or null; for a list, where most were checked before. */
+  recheckMatchRecord = (
+    matchId: string,
+  ): Extract<MatchRecordCheck, { kind: 'broken' }> | null =>
+    this.record.recheck(matchId);
+
   /** This device's record from entry `from` on, for another device. */
   copyMatchRecord = (matchId: string, from = 0): MatchRecordCopy =>
     this.exchange.copy(matchId, from);
@@ -1848,11 +1710,12 @@ export class DurableMatchStore
   receiveMatchRecord = (
     matchId: string,
     stretch: IMatchRecordStretch,
+    finished?: boolean,
   ): MatchRecordCatchUp =>
     // Immediate: nobody else may add an entry between the check and the write.
     this.db
       .transaction(() => {
-        const result = this.exchange.receive(matchId, stretch);
+        const result = this.exchange.receive(matchId, stretch, finished);
         const match = this.getMatchRow(matchId);
         if (match && result.kind === 'accepted' && result.added > 0) {
           this.touchMatch(matchId, match.meta_json);
@@ -1904,7 +1767,7 @@ export class DurableMatchStore
   };
 
   /**
-   * Compare-and-swap (M-H2). Read, revision check and write share one
+   * Compare-and-swap. Read, revision check and write share one
    * synchronous span, so a competing writer in this process cannot slip in;
    * `AND meta_json = ?` makes the UPDATE itself the guard, so a writer on
    * another connection that changed the row since it was read is a conflict
@@ -1981,15 +1844,10 @@ export class DurableMatchStore
     this.writeMetaRow(matchId, nextMeta);
   };
 
-  // ---------------------------------------------------------------------------
-  // Recovery + retention surface (not part of the IMatchStore contract)
-  // ---------------------------------------------------------------------------
-
   /**
-   * Enumerate the metadata of every match in `status: 'active'`. Used
-   * by the server-startup recovery routine (design D3) to re-instantiate
-   * a `ServerMatchHost` per surviving match. Synchronous-class read
-   * exposed async to match the rest of the store's surface.
+   * Enumerate the metadata of every match in `status: 'active'`, for the
+   * server-startup recovery to re-instantiate a `ServerMatchHost` per
+   * surviving match.
    */
   listActiveMatches = async (): Promise<readonly IMatchMeta[]> => {
     const rows = this.db
@@ -1999,11 +1857,9 @@ export class DurableMatchStore
   };
 
   /**
-   * Enumerate every tracked match, optionally filtered by `status`.
-   * `add-matchmaking-and-spectator` (M3, design D2): the joinable-lobby
-   * and spectatable-match queries both read through this method. The
-   * `status` filter hits the `idx_mp_matches_status` index so a scan is
-   * never needed for a single-status query.
+   * Enumerate every tracked match, optionally filtered by `status`. The
+   * joinable-lobby and spectatable-match queries both read through this. The
+   * filter hits the `idx_mp_matches_status` index.
    */
   listMatches = async (
     filter: { readonly status?: IMatchMeta['status'] } = {},
@@ -2101,32 +1957,11 @@ export class DurableMatchStore
     this.db.close();
   };
 
-  // ---------------------------------------------------------------------------
-  // Internals
-  // ---------------------------------------------------------------------------
-
   private getMatchRow(matchId: string): IMatchRow | undefined {
     return this.db
       .prepare('SELECT * FROM mp_matches WHERE match_id = ?')
       .get(matchId) as IMatchRow | undefined;
   }
-}
-
-/**
- * True iff the error is a SQLite UNIQUE/PRIMARY-KEY constraint
- * violation. better-sqlite3 throws a `SqliteError` carrying a `.code`
- * (e.g. `SQLITE_CONSTRAINT_PRIMARYKEY`, `SQLITE_CONSTRAINT_UNIQUE`, or
- * the broader `SQLITE_CONSTRAINT`); the human message is
- * "UNIQUE constraint failed: ...". We match on EITHER so the detection
- * is robust across better-sqlite3 versions and platform builds — a CI
- * runner's prebuilt binary can phrase the message differently from a
- * locally-compiled one.
- */
-function isUniqueConstraintError(e: unknown): boolean {
-  // Delegates to the shared predicate, which duck-types rather than
-  // gating on `instanceof Error` - a cross-realm error object carries a
-  // usable message and code but fails the identity check.
-  return isSqliteUniqueConstraintError(e);
 }
 
 /** Translate only this index; sequence, match-id and other failures retain their meaning. */

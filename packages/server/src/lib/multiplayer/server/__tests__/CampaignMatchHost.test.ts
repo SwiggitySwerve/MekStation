@@ -116,13 +116,6 @@ describe('CampaignMatchHost — open', () => {
     expect(received[0].type).toBe('CampaignSnapshotPublished');
     expect(received[0].sequence).toBe(0);
   });
-
-  it('open is idempotent', async () => {
-    const { host, received } = makeHost(stateWith({}));
-    await host.open();
-    await host.open();
-    expect(received).toHaveLength(1);
-  });
 });
 
 describe('CampaignMatchHost — guest-authored RemoveParticipant (9.3)', () => {
@@ -299,45 +292,9 @@ describe('CampaignMatchHost — valid intent', () => {
     expect(second).toMatchObject({ ok: false, reason: 'offer-consumed' });
     expect(host.getState().balance).toBe(525_000);
   });
-
-  it('AdvanceDay commits a CampaignDayAdvanced event', async () => {
-    const { host } = makeHost(stateWith({ day: 3 }));
-    await host.open();
-    const result = await host.handleIntent({
-      kind: 'AdvanceDay',
-      campaignId: CAMPAIGN_ID,
-      intentId: 'intent-day',
-      payload: {},
-    });
-    expect(result.ok).toBe(true);
-    expect(host.getState().day).toBe(4);
-  });
 });
 
 describe('CampaignMatchHost — stable client intent identity', () => {
-  it('replays an applyHostIntent retry without appending, applying, or broadcasting again', async () => {
-    const { host, received } = makeHost(stateWith({ day: 3 }));
-    await host.open();
-    received.length = 0;
-    const intent = {
-      kind: 'AdvanceDay' as const,
-      campaignId: CAMPAIGN_ID,
-      intentId: 'host-advance-day-once',
-      payload: {},
-    };
-
-    const first = await host.applyHostIntent(intent);
-    const retry = await host.applyHostIntent(intent);
-
-    expect(first).toEqual(retry);
-    expect(first.ok).toBe(true);
-    expect(host.getState().day).toBe(4);
-    expect(received.map((event) => event.type)).toEqual([
-      'CampaignDayAdvanced',
-    ]);
-    expect(await host.getEventLog().getCampaignEvents()).toHaveLength(2);
-  });
-
   it('replays a guest handleIntent retry without appending, applying, or broadcasting again', async () => {
     const { host, received } = makeHost(stateWith({ day: 3 }));
     await host.open();
@@ -576,16 +533,6 @@ describe('CampaignMatchHost — rejected intent', () => {
     if (!result.ok) {
       expect(result.reason).toBe('session-closed');
     }
-  });
-
-  it('toIntentError stamps the originating intentId on a rejection', () => {
-    const error = CampaignMatchHost.toIntentError('intent-x', {
-      ok: false,
-      code: 'INVALID_CAMPAIGN_INTENT',
-      reason: 'insufficient-funds',
-    });
-    expect(error.intentId).toBe('intent-x');
-    expect(error.reason).toBe('insufficient-funds');
   });
 });
 

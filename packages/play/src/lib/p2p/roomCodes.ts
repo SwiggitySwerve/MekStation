@@ -29,25 +29,10 @@ const ROOM_CODE_CHARS = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
  * @returns A 6-character uppercase room code
  */
 export function generateRoomCode(): string {
-  let code = '';
-  const length = ROOM_CODE_LENGTH;
-
-  // Use crypto.getRandomValues if available for better randomness
-  if (typeof crypto !== 'undefined' && crypto.getRandomValues) {
-    const array = new Uint8Array(length);
-    crypto.getRandomValues(array);
-    for (const byte of Array.from(array)) {
-      code += ROOM_CODE_CHARS.charAt(byte % ROOM_CODE_CHARS.length);
-    }
-  } else {
-    // Fallback to Math.random
-    for (let i = 0; i < length; i++) {
-      code +=
-        ROOM_CODE_CHARS[Math.floor(Math.random() * ROOM_CODE_CHARS.length)];
-    }
-  }
-
-  return code;
+  const bytes = crypto.getRandomValues(new Uint8Array(ROOM_CODE_LENGTH));
+  return Array.from(bytes, (byte) =>
+    ROOM_CODE_CHARS.charAt(byte % ROOM_CODE_CHARS.length),
+  ).join('');
 }
 
 // =============================================================================
@@ -121,13 +106,6 @@ export function parseRoomCode(input: string): string | null {
 // =============================================================================
 // Display Helpers
 // =============================================================================
-
-/**
- * Get a description of the room code format for UI hints.
- */
-export function getRoomCodeHint(): string {
-  return `${ROOM_CODE_LENGTH} characters (letters and numbers)`;
-}
 
 /**
  * Get the placeholder pattern for room code input.

@@ -29,12 +29,13 @@ import type { ICommandAuthorityProjection } from '@/types/command-screen';
 
 import { CampaignPanel } from '@/components/campaign/CampaignPanel';
 import { CampaignRow } from '@/components/campaign/CampaignRow';
-import { Badge, Button, Notice } from '@/components/ui';
+import { Badge, Button } from '@/components/ui';
 import { COMMAND_PATH_LABELS } from '@/lib/command-screen/commandAuthorityProjection';
 
 import type { IGuestProposalsApi } from './useGuestProposals';
 
 import { CampaignSyncStateBanner } from './CampaignSyncStateBanner';
+import { LifecycleRecoveryNotice } from './LifecycleRecoveryNotice';
 
 // =============================================================================
 // Props
@@ -83,8 +84,6 @@ export interface GuestProposalSurfaceProps {
    * and re-refuses if the condition holds.
    */
   readonly onClearLifecycleRefusal?: () => void;
-  /** Optional class override for the surface container. */
-  readonly className?: string;
 }
 
 // =============================================================================
@@ -128,7 +127,8 @@ const GUEST_BLOCKED_REASON_ID = 'guest-command-blocked-reason';
 
 /**
  * The guest's campaign-action surface — proposal controls plus a live
- * proposal feed.
+ * proposal feed. On a page with nothing to propose, only whether the guest is
+ * in step with the host.
  */
 export function GuestProposalSurface({
   api,
@@ -136,7 +136,6 @@ export function GuestProposalSurface({
   authorityProjection,
   syncPosture,
   onClearLifecycleRefusal = () => {},
-  className = '',
 }: GuestProposalSurfaceProps): React.ReactElement {
   // The newest RESOLVED proposal, which is what the announcement speaks.
   // Newest rather than first: `useGuestProposals` appends, so the last
@@ -146,12 +145,26 @@ export function GuestProposalSurface({
     .reverse()
     .find((entry) => entry.status !== 'pending');
 
+  if (actions.length === 0) {
+    return (
+      <div data-testid="guest-proposal-surface">
+        {syncPosture && <CampaignSyncStateBanner posture={syncPosture} />}
+        {syncPosture?.recovery && (
+          <LifecycleRecoveryNotice
+            recovery={syncPosture.recovery}
+            side="guest"
+            onClear={onClearLifecycleRefusal}
+          />
+        )}
+      </div>
+    );
+  }
+
   return (
     <CampaignPanel
       title="Campaign Actions (Guest)"
       level={3}
       data-testid="guest-proposal-surface"
-      className={className}
     >
       {/* Always rendered when a replica is behind this surface, including
           while everything is fine: a banner that only appears on trouble
@@ -179,55 +192,12 @@ export function GuestProposalSurface({
         </p>
       )}
 
-      {/* The recovery the refusal names, in the same vocabulary the host
-          reads. Nothing here commits anything - it clears a local hint so
-          the server answers again - which is what makes it safe to offer
-          to an actor whose last command was refused. */}
       {syncPosture?.recovery && (
-        <Notice
-          tone="info"
-          className="mb-3"
-          action={
-            syncPosture.recovery.actionable && (
-              <Button
-                variant="primary"
-                data-testid="guest-lifecycle-recovery"
-                data-recovery-code={syncPosture.recovery.code}
-                onClick={onClearLifecycleRefusal}
-              >
-                {syncPosture.recovery.label}
-              </Button>
-            )
-          }
-        >
-          <p data-testid="guest-lifecycle-recovery-description">
-            {syncPosture.recovery.description}
-          </p>
-          {/* The server's instruction, verbatim, as information rather
-              than as the control's promise - see the GM surface's note
-              and finding #93. */}
-          {syncPosture.recovery.serverAction && (
-            <p
-              data-testid="guest-lifecycle-recovery-server-action"
-              data-server-action={syncPosture.recovery.serverAction}
-              className="text-text-theme-secondary mt-1"
-            >
-              Server instruction: {syncPosture.recovery.serverAction}
-            </p>
-          )}
-          {/* A rebuild has nothing to press - see the GM surface's note.
-              The recovery is stated either way; only the affordance
-              differs. */}
-          {!syncPosture.recovery.actionable && (
-            <p
-              data-testid="guest-lifecycle-recovery-wait"
-              data-recovery-code={syncPosture.recovery.code}
-              className="mt-2 font-medium"
-            >
-              {syncPosture.recovery.label}
-            </p>
-          )}
-        </Notice>
+        <LifecycleRecoveryNotice
+          recovery={syncPosture.recovery}
+          side="guest"
+          onClear={onClearLifecycleRefusal}
+        />
       )}
 
       {authorityProjection && (

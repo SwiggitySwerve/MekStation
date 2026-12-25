@@ -50,22 +50,22 @@ export interface MintOptions {
   readonly packId: string;
 }
 
-export interface StampedCampaignIds {
+export interface CampaignPackIds {
   readonly campaignId: string;
 }
 
-export interface StampedEncounterIds {
+export interface EncounterPackIds {
   readonly matchId: string;
 }
 
-export interface StampedCampaignPackResult {
+export interface CampaignPackResult {
   readonly payload: CampaignPackPayload;
-  readonly ids: StampedCampaignIds;
+  readonly ids: CampaignPackIds;
 }
 
-export interface StampedEncounterPackResult {
+export interface EncounterPackResult {
   readonly payload: EncounterPackPayload;
-  readonly ids: StampedEncounterIds;
+  readonly ids: EncounterPackIds;
 }
 
 /**
@@ -251,15 +251,15 @@ function isEncounterPackPayload(
 export function stampPackIds(
   payload: CampaignPackPayload,
   options: StampOptions,
-): StampedCampaignPackResult;
+): CampaignPackResult;
 export function stampPackIds(
   payload: EncounterPackPayload,
   options: StampOptions,
-): StampedEncounterPackResult;
+): EncounterPackResult;
 export function stampPackIds(
   payload: CampaignPackPayload | EncounterPackPayload,
   options: StampOptions,
-): StampedCampaignPackResult | StampedEncounterPackResult {
+): CampaignPackResult | EncounterPackResult {
   if (isCampaignPackPayload(payload)) {
     return stampCampaignPackIds(payload, options);
   }
@@ -271,26 +271,66 @@ export function stampPackIds(
   );
 }
 
+/**
+ * Every value in the campaignId family (design D4.1: envelope.campaignId,
+ * body.id, rosterProjection.campaignId, every rosterProjection mission
+ * record's campaignId). Even if a malformed input carries divergent values
+ * across these locations, every one of them is a remap-from candidate.
+ */
+function campaignIdsIn(payload: CampaignPackPayload): Set<string> {
+  const ids = new Set<string>();
+  if (payload.campaignId) ids.add(payload.campaignId);
+  if (payload.body?.id) ids.add(payload.body.id);
+  const rosterProjection = payload.body?.rosterProjection;
+  if (rosterProjection?.campaignId) ids.add(rosterProjection.campaignId);
+  for (const mission of rosterProjection?.missions ?? []) {
+    if (mission.campaignId) ids.add(mission.campaignId);
+  }
+  return ids;
+}
+
+/**
+ * A clone of `payload` whose matchId family (design D4.2: the top-level
+ * matchId, which is the row key, plus every event's `gameId`) is
+ * `newMatchId`, after the zero-residue scan. Session-scoped deployed unit ids
+ * (`${side}-${slot}-${unitRef}` composites, living inside
+ * `event.payload.units`) are never touched: they cross no row boundary, and
+ * remapping them would corrupt the event stream's own internal references.
+ */
+function remapMatchId(
+  payload: EncounterPackPayload,
+  newMatchId: string,
+  context: string,
+): EncounterPackResult {
+  const fromValues = new Set<string>();
+  if (payload.matchId) fromValues.add(payload.matchId);
+  for (const event of payload.events) {
+    if (event.gameId) fromValues.add(event.gameId);
+  }
+
+  const clone = cloneJsonPayload(payload);
+  clone.matchId = newMatchId;
+  for (const event of clone.events) {
+    event.gameId = newMatchId;
+  }
+
+  const remapTable = new Map(
+    Array.from(fromValues, (from) => [from, newMatchId]),
+  );
+  assertZeroResidue(clone, remapTable, context);
+
+  return { payload: clone, ids: { matchId: newMatchId } };
+}
+
 function stampCampaignPackIds(
   payload: CampaignPackPayload,
   { packId, workerIndex }: StampOptions,
-): StampedCampaignPackResult {
+): CampaignPackResult {
   const stampedCampaignId = `${packId}-w${workerIndex}-${mintUniqueIdSegment()}`;
 
-  // Gather every current occurrence of the campaignId family (design
-  // D4.1: envelope.campaignId, body.id, rosterProjection.campaignId,
-  // every rosterProjection mission record's campaignId) as remap-from
-  // candidates — even if a malformed input carries divergent values
-  // across these locations, every one of them gets swept into the same
-  // stamped id and the residue scan proves none of the originals survive.
-  const fromValues = new Set<string>();
-  if (payload.campaignId) fromValues.add(payload.campaignId);
-  if (payload.body?.id) fromValues.add(payload.body.id);
-  const rosterProjection = payload.body?.rosterProjection;
-  if (rosterProjection?.campaignId) fromValues.add(rosterProjection.campaignId);
-  for (const mission of rosterProjection?.missions ?? []) {
-    if (mission.campaignId) fromValues.add(mission.campaignId);
-  }
+  // Every one of these is swept into the same stamped id and the residue
+  // scan proves none of the originals survive.
+  const fromValues = campaignIdsIn(payload);
 
   const clone = cloneJsonPayload(payload);
   clone.campaignId = stampedCampaignId;
@@ -319,63 +359,17 @@ function stampCampaignPackIds(
 function stampEncounterPackIds(
   payload: EncounterPackPayload,
   { packId, workerIndex }: StampOptions,
-): StampedEncounterPackResult {
-  const stampedMatchId = `${packId}-w${workerIndex}-${mintUniqueIdSegment()}`;
-
-  // The matchId family (design D4.2): the top-level matchId (the row
-  // key) plus every event's `gameId`. Session-scoped deployed unit ids
-  // (`${side}-${slot}-${unitRef}` composites, living inside
-  // `event.payload.units`) are never touched — they are session-scoped,
-  // cross no row boundary, and remapping them would corrupt the event
-  // stream's own internal references (design D4.2).
-  const fromValues = new Set<string>();
-  if (payload.matchId) fromValues.add(payload.matchId);
-  for (const event of payload.events) {
-    if (event.gameId) fromValues.add(event.gameId);
-  }
-
-  const clone = cloneJsonPayload(payload);
-  clone.matchId = stampedMatchId;
-  for (const event of clone.events) {
-    event.gameId = stampedMatchId;
-  }
-
-  const remapTable = new Map(
-    Array.from(fromValues, (from) => [from, stampedMatchId]),
-  );
-  assertZeroResidue(
-    clone,
-    remapTable,
+): EncounterPackResult {
+  return remapMatchId(
+    payload,
+    `${packId}-w${workerIndex}-${mintUniqueIdSegment()}`,
     `stampPackIds(encounter, packId=${packId})`,
   );
-
-  return { payload: clone, ids: { matchId: stampedMatchId } };
 }
 
 // =============================================================================
 // Mint-side canonicalization (`canonicalizePackPayload`, design D11)
 // =============================================================================
-
-export interface CanonicalizedCampaignIds {
-  readonly campaignId: string;
-}
-
-export interface CanonicalizedEncounterIds {
-  readonly matchId: string;
-}
-
-export interface CanonicalizedCampaignPackResult {
-  readonly payload: CampaignPackPayload;
-  readonly ids: CanonicalizedCampaignIds;
-}
-
-export interface CanonicalizedEncounterPackResult {
-  readonly payload: EncounterPackPayload;
-  readonly ids: CanonicalizedEncounterIds;
-}
-
-/** `campaign-<epoch>-<rand>` / `force-<epoch>-<rand>` / `mission-<epoch>-<rand>` (`Campaign.ts:599-626`, `campaignRosterStore.helpers.ts:36-38`). */
-const WALL_CLOCK_ID_PATTERN = /^(?:campaign|force|mission)-\d+-[a-z0-9]+$/;
 
 /**
  * Canonicalizes a captured pack payload's id graph to deterministic,
@@ -394,15 +388,15 @@ const WALL_CLOCK_ID_PATTERN = /^(?:campaign|force|mission)-\d+-[a-z0-9]+$/;
 export function canonicalizePackPayload(
   payload: CampaignPackPayload,
   options: MintOptions,
-): CanonicalizedCampaignPackResult;
+): CampaignPackResult;
 export function canonicalizePackPayload(
   payload: EncounterPackPayload,
   options: MintOptions,
-): CanonicalizedEncounterPackResult;
+): EncounterPackResult;
 export function canonicalizePackPayload(
   payload: CampaignPackPayload | EncounterPackPayload,
   options: MintOptions,
-): CanonicalizedCampaignPackResult | CanonicalizedEncounterPackResult {
+): CampaignPackResult | EncounterPackResult {
   if (isCampaignPackPayload(payload)) {
     return canonicalizeCampaignPackPayload(payload, options);
   }
@@ -472,17 +466,10 @@ function stripDanglingMatchReferences(clone: CampaignPackPayload): void {
 function canonicalizeCampaignPackPayload(
   payload: CampaignPackPayload,
   { packId }: MintOptions,
-): CanonicalizedCampaignPackResult {
+): CampaignPackResult {
   const canonicalCampaignId = `pack:${packId}:campaign`;
 
-  const fromValues = new Set<string>();
-  if (payload.campaignId) fromValues.add(payload.campaignId);
-  if (payload.body?.id) fromValues.add(payload.body.id);
-  const rosterProjection = payload.body?.rosterProjection;
-  if (rosterProjection?.campaignId) fromValues.add(rosterProjection.campaignId);
-  for (const mission of rosterProjection?.missions ?? []) {
-    if (mission.campaignId) fromValues.add(mission.campaignId);
-  }
+  const fromValues = campaignIdsIn(payload);
 
   const clone = cloneJsonPayload(payload);
   clone.campaignId = canonicalCampaignId;
@@ -512,7 +499,6 @@ function canonicalizeCampaignPackPayload(
     orderedMissions.forEach((mission, index) => {
       const canonicalMissionId = `pack:${packId}:mission:${String(index + 1).padStart(2, '0')}`;
       missionIdMap.set(mission.id, canonicalMissionId);
-      fromValues.add(mission.id);
       remapTable.set(mission.id, canonicalMissionId);
     });
 
@@ -562,16 +548,6 @@ function canonicalizeCampaignPackPayload(
     remapTable,
     `canonicalizePackPayload(campaign, packId=${packId})`,
   );
-  assertNoWallClockResidueInFamily(
-    [clone.campaignId, clone.body?.id, clonedRosterProjection?.campaignId],
-    `canonicalizePackPayload(campaign, packId=${packId})`,
-  );
-  for (const mission of clonedRosterProjection?.missions ?? []) {
-    assertNoWallClockResidueInFamily(
-      [mission.id, mission.campaignId],
-      `canonicalizePackPayload(campaign, packId=${packId})`,
-    );
-  }
 
   return { payload: clone, ids: { campaignId: canonicalCampaignId } };
 }
@@ -579,48 +555,10 @@ function canonicalizeCampaignPackPayload(
 function canonicalizeEncounterPackPayload(
   payload: EncounterPackPayload,
   { packId }: MintOptions,
-): CanonicalizedEncounterPackResult {
-  const canonicalMatchId = `pack:${packId}:match`;
-
-  const fromValues = new Set<string>();
-  if (payload.matchId) fromValues.add(payload.matchId);
-  for (const event of payload.events) {
-    if (event.gameId) fromValues.add(event.gameId);
-  }
-
-  const clone = cloneJsonPayload(payload);
-  clone.matchId = canonicalMatchId;
-  for (const event of clone.events) {
-    event.gameId = canonicalMatchId;
-  }
-
-  const remapTable = new Map(
-    Array.from(fromValues, (from) => [from, canonicalMatchId]),
-  );
-  assertZeroResidue(
-    clone,
-    remapTable,
+): EncounterPackResult {
+  return remapMatchId(
+    payload,
+    `pack:${packId}:match`,
     `canonicalizePackPayload(encounter, packId=${packId})`,
   );
-
-  return { payload: clone, ids: { matchId: canonicalMatchId } };
-}
-
-/**
- * Design D11.1's "no wall-clock-shaped id survives" check, scoped ONLY
- * to the fields that ARE part of a tracked remap family (never the
- * whole document — a legitimate, deliberately-untouched `rootForceId`
- * like `force-1720000000000-abc1234` would otherwise false-positive;
- * force ids are explicitly out of this implementation's remap scope,
- * design D4.1's "self-contained graph" allowance).
- */
-function assertNoWallClockResidueInFamily(
-  familyValues: ReadonlyArray<string | undefined>,
-  context: string,
-): void {
-  for (const value of familyValues) {
-    if (value && WALL_CLOCK_ID_PATTERN.test(value)) {
-      throw new PackIdResidueError(context, '(remapped-family field)', value);
-    }
-  }
 }

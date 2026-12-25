@@ -23,6 +23,7 @@ import { GameEventType, GameSide } from '@/types/gameplay';
 
 import { isClanFaction } from '../../starmap/factionNames';
 import { generateRandomName } from '../markets/personnelMarket';
+import { roll2d6 } from '../utils/campaignDice';
 import { createKeyedRandom, type RandomFn } from '../utils/campaignRng';
 import {
   bondsmanDate,
@@ -39,13 +40,11 @@ const CAPTURE_TARGET = 10;
 /** Two tries at an ejected pilot (CapturePrisoners.java:81). */
 const CAPTURE_ATTEMPTS = 2;
 
-const die = (random: RandomFn): number => Math.floor(random() * 6) + 1;
-
 /** Whether a search finds someone who went to ground. */
 export function isFound(random: RandomFn): boolean {
   return Array.from(
     { length: CAPTURE_ATTEMPTS },
-    () => die(random) + die(random) >= CAPTURE_TARGET,
+    () => roll2d6(random) >= CAPTURE_TARGET,
   ).includes(true);
 }
 

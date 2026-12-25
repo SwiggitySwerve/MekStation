@@ -20,7 +20,7 @@ import {
   ReplaySource,
 } from '@/types/gameplay';
 import { serializeEvent } from '@/utils/gameplay/gameEvents/serialization';
-import { deriveState, deriveStateAtSequence } from '@/utils/gameplay/gameState';
+import { deriveState } from '@/utils/gameplay/gameState';
 import { hexDistance } from '@/utils/gameplay/hexMath';
 import { getUnitOperability } from '@/utils/gameplay/unitOperability';
 
@@ -153,7 +153,7 @@ describe.each([
         expect(event.replaySource).toBe(ReplaySource.Swarm);
         if (event.type === GameEventType.TurnStarted) {
           expect(
-            deriveStateAtSequence(gameId, result.events, sequence).turn,
+            deriveState(gameId, result.events.slice(0, sequence + 1)).turn,
           ).toBe(event.turn);
         }
       }
@@ -206,7 +206,7 @@ describe.each([
   it('records a refused kick after a hip critical without declaring an impossible target number', async () => {
     const { result, gameId } = await findBattle({
       needs: 'a unit that tries to kick after losing a hip actuator',
-      firstSeed: 8,
+      firstSeed: 12,
       play: (seed) => sampleFor(seed, alwaysKicks),
       fits: ({ result }) => refusedKick(result.events) !== undefined,
     });

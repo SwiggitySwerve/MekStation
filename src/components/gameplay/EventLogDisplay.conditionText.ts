@@ -29,6 +29,7 @@ import {
   type IBlueShieldCheckedPayload,
   type IRadicalHeatSinksCheckedPayload,
   type ISearchlightCheckedPayload,
+  type IGhostTargetRolledPayload,
   type ICoolingFlawCheckedPayload,
   type IForcedWithdrawalTriggeredPayload,
   type IGameEvent,
@@ -95,6 +96,12 @@ import {
   isMountOrder,
   mountOrderText,
 } from '@/utils/gameplay/directionalTorsoMounts';
+import {
+  GHOST_TARGET_GEAR_NAME,
+  ghostTargetOrder,
+  ghostTargetSwitch,
+  ghostTargetOrderText,
+} from '@/utils/gameplay/ghostTargetState';
 import {
   isSearchlightOrder,
   searchlightOrderText,
@@ -243,6 +250,7 @@ const COMMAND_CHANGED_BY: Record<IUnitControlChangedPayload['reason'], string> =
 /** What a game master set, without saying who or why. */
 function gmCorrectionText(
   p: IGmCorrectionAppliedPayload,
+  unitName: UnitName,
   sides: readonly GameSide[],
 ): string {
   switch (p.family) {
@@ -255,13 +263,28 @@ function gmCorrectionText(
         ? `${humanLocation(p.location)} destroyed`
         : `${humanLocation(p.location)}: armor ${p.armor}, structure ${p.structure}`;
     case 'ammo':
-      return `${ammoBinTitle(p.binId) ?? 'Ammunition'}: ${plural(p.remainingRounds, 'round')}`;
+      return [
+        'Ammo',
+        // The icon in front of the row says "Ammo" already.
+        ammoBinTitle(p.binId)?.replace(/ Ammo(?=,|$)/, ''),
+        plural(p.remainingRounds, 'round'),
+      ]
+        .filter(Boolean)
+        .join(': ');
     case 'initiative':
       return `Initiative: ${turnSideLabel(p.winner, sides)} won, ${turnSideLabel(p.firstMover, sides)} moves first`;
     case 'rescue':
       return 'Rescued from the battlefield';
     case 'objective':
       return `Objective: ${objectiveSide(p.controlSide)} holds it, ${plural(p.holdProgress, 'turn')} held`;
+    case 'attack': {
+      const by = p.attackerId ? ` by ${unitName(p.attackerId)}` : '';
+      // Hidden information can cut what the attack did.
+      if (p.hit === false) return `Attack${by}: Miss`;
+      return p.location && p.damage !== undefined
+        ? `Attack${by}: ${p.damage} damage to ${humanLocation(p.location)}`
+        : `Attack${by} corrected`;
+    }
   }
 }
 
@@ -289,6 +312,9 @@ const UNIT_ORDER_LOG_TEXT: Readonly<Record<UnitOrder, string>> = {
   eccm: 'ECM suite on ECCM from next turn',
   'ecm-eccm': 'ECM suite on ECM & ECCM from next turn',
   'ecm-off': 'ECM suite off from next turn',
+  'ghost-targets': 'ECM suite to Ghost Targets from next turn',
+  'ecm-ghost': 'ECM suite to ECM & Ghost Targets from next turn',
+  'eccm-ghost': 'ECM suite to ECCM & Ghost Targets from next turn',
   'target-long': 'Targeting set to long range from next turn',
   'target-short': 'Targeting set to short range from next turn',
   'shut-down': 'Shut down',
@@ -303,6 +329,35 @@ const UNIT_ORDER_LOG_TEXT: Readonly<Record<UnitOrder, string>> = {
   'detonate-charges': 'Demolition charges explode at the end of the turn',
 };
 
+const GHOST_TARGET_RESULT: Readonly<
+  Record<IGhostTargetRolledPayload['result'], string>
+> = {
+  success: '',
+  failed: ': it fails',
+  immune: ': its probe sees through it',
+  capped: ': it has three already',
+  suppressed: ': suppressed by enemy ECM',
+  lapsed: ': no longer in reach',
+};
+
+/** What a ghost target did. Under fog its maker, or its target, may be missing. */
+function ghostTargetText(
+  p: Partial<IGhostTargetRolledPayload>,
+  name: (unitId: string) => string,
+): string {
+  const maker = p.unitId ? name(p.unitId) : 'An unseen unit';
+  const target = p.targetId ? name(p.targetId) : 'an unseen unit';
+  const act = p.protects ? 'protect' : 'jam';
+  const rolled =
+    p.roll === undefined ? '' : `, rolled ${p.roll} vs ${p.targetNumber}`;
+  const own = p.jamsItself ? '. Its stealth armor jams it as well' : '';
+  return p.result === undefined
+    ? `${maker} makes a ghost target${rolled}`
+    : p.result === 'success'
+      ? `${maker} ${act}s ${target} with a ghost target, +1 to hit${rolled}${own}`
+      : `${maker} tries to ${act} ${target} with a ghost target${rolled}${GHOST_TARGET_RESULT[p.result]}${own}`;
+}
+
 /** What an equipment order says in the log. */
 function equipmentOrderText(
   p: IEquipmentSwitchedPayload,
@@ -310,6 +365,11 @@ function equipmentOrderText(
 ): string {
   if (p.weaponId && isSearchlightOrder(p.weaponId))
     return `${name(p.unitId)} ${searchlightOrderText(p.weaponId, p.on, name)}`;
+  const ghost = ghostTargetOrder(p.weaponId);
+  if (ghost) return `${name(p.unitId)} ${ghostTargetOrderText(ghost, name)}`;
+  const gear = ghostTargetSwitch(p.weaponId);
+  if (gear !== undefined)
+    return `${name(p.unitId)} switches ghost targets ${p.on ? 'on' : 'off'} from next turn (${GHOST_TARGET_GEAR_NAME[gear] ?? gear})`;
   if (p.weaponId === ARM_FLIP_ORDER_ID)
     return `${name(p.unitId)} ${armFlipOrderText(p.on)}`;
   if (p.weaponId && isAmmoFeedOrder(p.weaponId))
@@ -366,6 +426,10 @@ const CONDITIONS: Partial<Record<GameEventType, IConditionText>> = {
     'Searchlight',
     (p, name) =>
       `${name(p.unitId)}: searchlight hit, rolled ${p.roll}, ${p.destroyed ? 'and was destroyed' : 'and held'}`,
+  ),
+  [GameEventType.GhostTargetRolled]: condition<IGhostTargetRolledPayload>(
+    'Ghost target',
+    ghostTargetText,
   ),
   [GameEventType.RadicalHeatSinksChecked]:
     condition<IRadicalHeatSinksCheckedPayload>(
@@ -557,7 +621,7 @@ const CONDITIONS: Partial<Record<GameEventType, IConditionText>> = {
     ),
   [GameEventType.GmCorrectionApplied]: condition<IGmCorrectionAppliedPayload>(
     'GM correction',
-    (p, _unitName, sides) => `${gmCorrectionText(p, sides)} (GM)`,
+    (p, unitName, sides) => `${gmCorrectionText(p, unitName, sides)} (GM)`,
   ),
   [GameEventType.UnitControlChanged]: condition<IUnitControlChangedPayload>(
     'Command changed',

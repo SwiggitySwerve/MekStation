@@ -1,3 +1,4 @@
+import { getFrontCombatLocation } from '@/types/gameplay/CombatLocationHelpers';
 import { itemAt } from '@/utils/indexed';
 
 import type {
@@ -10,7 +11,7 @@ import type {
 
 import { type D6Roller, roll2d6 } from '../hitLocation';
 import { createEdgeState, resolveEdgeBattleMechTrigger } from '../spaModifiers';
-import { normalizeLocation } from './manifest';
+import { isSlotCriticalEffectCandidate } from './resolverState';
 
 const CRITICAL_EXPLOSION_EDGE_TRIGGER = 'edge_when_explosion' as const;
 
@@ -102,22 +103,22 @@ export function selectCriticalSlotWithEdge(
   diceRoller: D6Roller,
   edgeOptions: ICriticalEdgeOptions = {},
 ): ICriticalSlotSelectionResult {
-  const normalizedLocation = normalizeLocation(location);
+  const normalizedLocation = getFrontCombatLocation(location);
   const slots = manifest[normalizedLocation];
   if (!slots || slots.length === 0) return { slot: null };
 
-  if (!slots.some(isCriticalSlotAvailable)) return { slot: null };
+  if (!slots.some(isSlotCriticalEffectCandidate)) return { slot: null };
 
   const firstSlot = selectSlotFromLocation(
     slots,
     diceRoller,
-    isCriticalSlotAvailable,
+    isSlotCriticalEffectCandidate,
   );
   if (!firstSlot) return { slot: null };
   // TWGameManager.java:23522-23536: only with another slot the roll could find.
   if (
     !isExplosiveCriticalSlot(firstSlot) ||
-    slots.filter(isCriticalSlotAvailable).length < 2
+    slots.filter(isSlotCriticalEffectCandidate).length < 2
   ) {
     return { slot: firstSlot };
   }
@@ -142,7 +143,11 @@ export function selectCriticalSlotWithEdge(
 
   // The new roll is among all the slots, so it can find the same one again.
   return {
-    slot: selectSlotFromLocation(slots, diceRoller, isCriticalSlotAvailable),
+    slot: selectSlotFromLocation(
+      slots,
+      diceRoller,
+      isSlotCriticalEffectCandidate,
+    ),
     edgePointsRemaining: edgeResolution.edgePointsRemaining,
   };
 }
@@ -189,8 +194,4 @@ function isExplosiveCriticalSlot(slot: ICriticalSlotEntry): boolean {
     slot.componentType === 'ammo' ||
     (slot.explosionDamage !== undefined && slot.explosionDamage > 0)
   );
-}
-
-function isCriticalSlotAvailable(slot: ICriticalSlotEntry): boolean {
-  return !slot.destroyed && slot.missing !== true && slot.breached !== true;
 }

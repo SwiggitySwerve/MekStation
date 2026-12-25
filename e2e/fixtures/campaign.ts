@@ -218,29 +218,6 @@ export async function persistCampaignThroughDashboard(
 }
 
 /**
- * Creates a test campaign with a full roster of pilots and units.
- *
- * @param page - Playwright page object
- * @param name - Campaign name
- * @param pilotIds - Array of pilot IDs to include
- * @param unitIds - Array of unit IDs to include
- * @returns The created campaign ID
- */
-export async function createCampaignWithRoster(
-  page: Page,
-  name: string,
-  pilotIds: string[],
-  unitIds: string[],
-): Promise<string> {
-  return createTestCampaign(page, {
-    name,
-    pilotIds,
-    unitIds,
-    description: `Campaign with ${pilotIds.length} pilots and ${unitIds.length} units`,
-  });
-}
-
-/**
  * Creates a minimal test campaign with default values.
  * Useful for tests that just need a campaign to exist.
  *
@@ -251,68 +228,6 @@ export async function createMinimalCampaign(page: Page): Promise<string> {
   return createTestCampaign(page, {
     name: `Minimal Campaign ${Date.now()}`,
   });
-}
-
-/**
- * Retrieves a campaign by ID from the store.
- *
- * @param page - Playwright page object
- * @param campaignId - The campaign ID to retrieve
- * @returns The campaign object or null if not found
- */
-export async function getCampaign(
-  page: Page,
-  campaignId: string,
-): Promise<{
-  id: string;
-  name: string;
-  status: string;
-  description?: string;
-} | null> {
-  // Exposure is post-hydration — poll before evaluating (CI race fix).
-  await waitForCampaignStoreExposure(page);
-
-  return page.evaluate((id) => {
-    type CampaignStoreApi = {
-      getState: () => {
-        getCampaign: () => {
-          id: string;
-          name: string;
-          status?: string;
-          campaignType?: string;
-          description?: string;
-        } | null;
-      };
-    };
-    type ExposedCampaignStore = CampaignStoreApi | (() => CampaignStoreApi);
-
-    const stores = (
-      window as unknown as {
-        __ZUSTAND_STORES__?: {
-          campaign?: ExposedCampaignStore;
-        };
-      }
-    ).__ZUSTAND_STORES__;
-
-    if (!stores?.campaign) {
-      throw new Error('Campaign store not exposed');
-    }
-
-    const exposed = stores.campaign;
-    const store = 'getState' in exposed ? exposed : exposed();
-    const campaign = store.getState().getCampaign();
-
-    if (!campaign || campaign.id !== id) {
-      return null;
-    }
-
-    return {
-      id: campaign.id,
-      name: campaign.name,
-      status: campaign.status ?? campaign.campaignType ?? 'active',
-      description: campaign.description,
-    };
-  }, campaignId);
 }
 
 /**

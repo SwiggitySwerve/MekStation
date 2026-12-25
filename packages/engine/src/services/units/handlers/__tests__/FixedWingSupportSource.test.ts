@@ -19,12 +19,9 @@ import {
 import { getAerospaceWeightClass } from '@/utils/construction/aerospace/weightClass';
 import { calculateBattleValueForUnit } from '@/utils/construction/battleValueCalculations';
 import { contractUnitToBVUnit } from '@/utils/construction/contractBVUnitAdapter';
-import {
-  getAmmunitionEntry,
-  resolveEquipmentBV,
-} from '@/utils/construction/equipmentBVResolver';
+import { getAmmunitionEntry } from '@/utils/construction/equipmentBVResolver';
 
-import { createConventionalFighterHandler } from '../ConventionalFighterUnitHandler';
+import { ConventionalFighterUnitHandler } from '../ConventionalFighterUnitHandler';
 import { initializeUnitTypeHandlers } from '../initializeHandlers';
 import fixtures from './fixtures/fixed-wing-support.json';
 
@@ -538,14 +535,15 @@ it('keeps explicit FWS ammo identity when a catalog id is shared with a weapon',
   });
   expect(result.weaponFirePoolBV).toBe(112);
   expect(result.ammoBV).toBe(112);
+  const mounts = [
+    { id: 'mrm-20', location: 'Nose' },
+    { id: 'mrm-20', location: 'Aft', isAmmo: true },
+  ];
   expect(
     calculateAerospaceAmmoBVPools(
-      [
-        { id: 'mrm-20', location: 'Nose' },
-        { id: 'mrm-20', location: 'Aft', isAmmo: true },
-      ],
+      mounts,
       [{ id: 'mrm-20', weaponType: 'MRM 20 Ammo', bv: 200 }],
-      true,
+      mounts,
     ).total,
   ).toBe(112);
 });
@@ -815,7 +813,7 @@ it.each([0, -1, 200.001, Infinity, NaN])(
   },
 );
 it('retains conventional fighter admission and its five-ton floor', () => {
-  const cf = createConventionalFighterHandler();
+  const cf = new ConventionalFighterUnitHandler();
   expect(
     cf.parse({ ...nativeDocument(), unitType: 'ConvFighter', tonnage: 101 })
       .success,
@@ -886,7 +884,7 @@ it('applies BAR 10 armor technology slots and the floor at the capacity boundary
 it('routes FWS only while the aerospace handler family is registered', () => {
   const registry = new UnitTypeRegistry();
   expect(registry.getHandlerForDocument(nativeDocument())).toBeUndefined();
-  registry.register(createConventionalFighterHandler());
+  registry.register(new ConventionalFighterUnitHandler());
   expect(registry.getHandlerForDocument(nativeDocument())?.displayName).toBe(
     'Fixed-Wing Support',
   );
@@ -921,25 +919,9 @@ it.each(fixtures.legacyRows)(
     const parsed = handler.parse(parsedDocument.data.document);
     if (!parsed.success) throw new Error(JSON.stringify(parsed.error));
     expect(handler.validate(parsed.data.unit).isValid).toBe(row.valid);
-    const prototype = row.path.includes('Hurricane Conventional Fighter')
-      ? 'CLRocketLauncher15Prototype'
-      : row.path.includes('Mustang Fighter')
-        ? 'Autocannon/10 Primitive'
-        : undefined;
-    // CAT-Q1 #2577 moves the old Hurricane source pin 84 -> 85. Correct BAR
-    // exposes the missing prototype until CAT-Q2 supplies its native identity.
-    if (!prototype || resolveEquipmentBV(prototype).battleValue > 0)
-      expect(handler.calculateBV(parsed.data.unit)).toBe(
-        fwsJava[row.path].javaBV,
-      );
-    else {
-      expect(handler.calculateBV(parsed.data.unit)).toBeGreaterThan(0);
-      const result = calculateBattleValueForUnit(parsed.data.unit);
-      if (result?.kind !== 'aerospace') throw new Error('Wrong dispatcher');
-      expect(handler.calculateBV(parsed.data.unit)).toBe(
-        result.breakdown.final,
-      );
-    }
+    expect(handler.calculateBV(parsed.data.unit)).toBe(
+      fwsJava[row.path].javaBV,
+    );
   },
 );
 it('starts distinct-ammo slots at five tons', () => {

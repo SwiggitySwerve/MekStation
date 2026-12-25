@@ -8,8 +8,6 @@
  *  - `after-combat-report` "Tie broken by alphabetical designation"
  *  - `after-combat-report` "Unit report contains damage and kill accounting"
  *  - `after-combat-report` "Derivation counts kills from unit_destroyed events"
- *  - `game-session-management` "Selector true after GameEnded"
- *  - `game-session-management` "Selector false while game active"
  *
  * Pure unit tests — no fetch, no DB, no rendering. The persistence
  * surface (POST/GET /api/matches) is exercised by the integration
@@ -18,11 +16,9 @@
 
 import { describe, it, expect } from '@jest/globals';
 
-import { selectIsGameCompleted } from '@/stores/useGameplayStore';
 import {
   GameEventType,
   GameSide,
-  GameStatus,
   type IGameEndedPayload,
   type IGameEvent,
   type IGameSession,
@@ -359,36 +355,5 @@ describe('IPostBattleReport schema', () => {
 });
 
 // =============================================================================
-// useGameplayStore.isGameCompleted selector
-// (game-session-management — Game Completed Store Projection)
+// Post-battle schema versioning
 // =============================================================================
-
-describe('selectIsGameCompleted', () => {
-  it('returns true when session.currentState.status === Completed', () => {
-    const session = {
-      id: 'm-ok',
-      currentState: { status: GameStatus.Completed },
-    } as unknown as IGameSession;
-    expect(selectIsGameCompleted({ session })).toBe(true);
-  });
-
-  it('returns false when session is Active', () => {
-    const session = {
-      id: 'm-active',
-      currentState: { status: GameStatus.Active },
-    } as unknown as IGameSession;
-    expect(selectIsGameCompleted({ session })).toBe(false);
-  });
-
-  it('returns false when session is Setup', () => {
-    const session = {
-      id: 'm-setup',
-      currentState: { status: GameStatus.Setup },
-    } as unknown as IGameSession;
-    expect(selectIsGameCompleted({ session })).toBe(false);
-  });
-
-  it('returns false when session is null', () => {
-    expect(selectIsGameCompleted({ session: null })).toBe(false);
-  });
-});

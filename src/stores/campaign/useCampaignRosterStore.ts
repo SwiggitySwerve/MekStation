@@ -19,9 +19,7 @@ import { create } from 'zustand';
  * Decomposition note: the type surface lives in
  * `campaignRosterStore.types.ts` and the pure helper functions in
  * `campaignRosterStore.helpers.ts` — this module keeps only the Zustand
- * store definition. Public names (`useCampaignRosterStore`,
- * `UnitReadiness`, `ICampaignMissionRecord`, `CampaignRosterStore`)
- * are re-exported here so importers are unaffected.
+ * store definition.
  *
  * @see packages/engine/src/types/campaign/RosterUnitProjection.ts
  * @see ./campaignRosterStore.types.ts
@@ -61,12 +59,6 @@ import { forgetLapsedCommanders } from './campaignLapsedCommanders';
 import { generateId } from './campaignRosterStore.helpers';
 import { getCampaignStoreForRoster } from './campaignStoreAccessor';
 import { rosterWindowStorage } from './campaignWindowCopies';
-
-// Re-export the public type surface so existing importers
-// (`GameSessionPage.states.tsx`, `CampaignDashboardPage.utils.ts`, etc.)
-// keep resolving `UnitReadiness` / `ICampaignMissionRecord` /
-// `CampaignRosterStore` from this module.
-export type { UnitReadiness } from './campaignRosterStore.types';
 
 // =============================================================================
 // Store
@@ -124,23 +116,10 @@ export const useCampaignRosterStore = create<CampaignRosterStore>()(
         return true;
       },
 
-      removeUnit: (unitId) => {
-        set((state) => ({
-          units: state.units.filter((u) => u.unitId !== unitId),
-        }));
-      },
-
       addPilot: (pilot) => {
         set((state) => ({
           pilots: [...state.pilots, pilot],
         }));
-      },
-
-      removePilot: (pilotId) => {
-        set((state) => ({
-          pilots: state.pilots.filter((p) => p.pilotId !== pilotId),
-        }));
-        forgetLapsedCommanders(get());
       },
 
       applyPilotPatches: (patches) => {
@@ -184,24 +163,6 @@ export const useCampaignRosterStore = create<CampaignRosterStore>()(
         const campaign = getCampaignStoreForRoster()?.getState().campaign;
         return selectUnitReadiness({ unit, campaign, pilots: get().pilots })
           .readiness;
-      },
-
-      getUnitsWithReadiness: () => {
-        const campaign = getCampaignStoreForRoster()?.getState().campaign;
-        return get().units.map(
-          (unit) =>
-            selectUnitReadiness({ unit, campaign, pilots: get().pilots }).unit,
-        );
-      },
-
-      getDeployableUnits: () => {
-        const campaign = getCampaignStoreForRoster()?.getState().campaign;
-        return get()
-          .units.map((unit) =>
-            selectUnitReadiness({ unit, campaign, pilots: get().pilots }),
-          )
-          .filter((entry) => entry.status !== 'blocked')
-          .map((entry) => entry.unit);
       },
 
       // ===================================================================
@@ -262,10 +223,6 @@ export const useCampaignRosterStore = create<CampaignRosterStore>()(
         const { missions, activeMissionId } = get();
         if (!activeMissionId) return null;
         return missions.find((m) => m.id === activeMissionId) ?? null;
-      },
-
-      setActiveMission: (missionId) => {
-        set({ activeMissionId: missionId });
       },
 
       reset: () => {

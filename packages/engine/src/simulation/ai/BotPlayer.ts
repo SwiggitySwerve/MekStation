@@ -6,9 +6,13 @@ import type {
 } from '@/types/gameplay';
 import type { IMovementCostContext } from '@/utils/gameplay/movement/costContext';
 
-import { GameEventType, GamePhase, MovementType } from '@/types/gameplay';
+import { GameEventType, MovementType } from '@/types/gameplay';
+import { DEFAULT_COMPONENT_DAMAGE } from '@/utils/gameplay/componentDamage';
+import { hexDistance } from '@/utils/gameplay/hexMath';
+import { calculateMovementHeat } from '@/utils/gameplay/movement';
 import { missionExitEdge } from '@/utils/gameplay/objectives/battleMission';
 import { chooseBestPhysicalAttack } from '@/utils/gameplay/physicalAttacks';
+import { weaponAttackDistance } from '@/utils/gameplay/weaponAttackDistance';
 
 import type { IAILanceContext } from './AILancePlanner';
 import type {
@@ -27,6 +31,7 @@ import type { IBotBehavior, IAIUnitState, IMove, IWeapon } from './types';
 import { SeededRandom } from '../core/SeededRandom';
 import { chooseAim } from './AIAimedShot';
 import { chooseCalledShots } from './AICalledShot';
+import { ammoFeedsAt } from './AILoadedWeapon';
 import { goalDistance } from './AIMissionGoal';
 import { sprintWhenItCostsNothing } from './AISprint';
 import { tagShotAt } from './AITagMarks';
@@ -34,14 +39,17 @@ import {
   type IAITierAdvancedParameters,
   type IAITierCoordinationParameters,
   type IAITierResourceParameters,
-  resolveAdvancedParameters,
-  resolveCoordinationParameters,
-  resolveResourceParameters,
   resolveTierParameters,
 } from './AITierRegistry';
+import { priceWalls } from './AIWalls';
 import { collectWeaponModes } from './AIWeaponModeSelector';
 import { applyHeatBudget, AttackAI } from './AttackAI';
-import { turnToBestVolley } from './AttackAI.twist';
+import {
+  holdsTorso,
+  turnedAsPlanned,
+  turnPlanOf,
+  turnToBestVolley,
+} from './AttackAI.twist';
 import { selectCoordinatedTarget } from './BotPlayerAttackDecision';
 import {
   buildMoveScoreContext,
@@ -61,10 +69,8 @@ import {
   weighedAgainstShooting,
 } from './BotPlayerPhysical';
 import {
-  computeMovementHeat,
   computeRetreatSignals,
   createVoluntaryGoProneEvent,
-  VITAL_COMPONENT_TYPES,
 } from './BotPlayerRetreatSignals';
 import {
   expectedVolleyDamage,
@@ -77,12 +83,7 @@ import { withBackwardWalks } from './MoveAI.movement';
 import { heatBudgetBeforeSinks, resolveEdge, shouldRetreat } from './RetreatAI';
 import { DEFAULT_BEHAVIOR } from './types';
 
-export type {
-  IAttackEvent,
-  IMovementEvent,
-  IPhysicalAttackEvent,
-  IRetreatEvent,
-} from './AIPlayerEvents';
+export type { IAttackEvent } from './AIPlayerEvents';
 
 // Per `add-ai-coordination-tactics` (A3a): the lance context type lives in
 // `AILancePlanner` (it pairs with `ILanceTurnPlan`); re-export it here so
@@ -134,9 +135,9 @@ export class BotPlayer implements IAIPlayer {
     this.moveAI = new MoveAI(behavior);
     this.attackAI = new AttackAI();
     const tierParams = resolveTierParameters(behavior.tier);
-    this.resource = resolveResourceParameters(tierParams);
-    this.coordination = resolveCoordinationParameters(tierParams);
-    this.advanced = resolveAdvancedParameters(tierParams);
+    this.resource = tierParams.resource;
+    this.coordination = tierParams.coordination;
+    this.advanced = tierParams.advanced;
   }
 
   /**
@@ -301,10 +302,14 @@ export class BotPlayer implements IAIPlayer {
       ...moveInputs,
     );
 
-    const nonStationaryMoves = moves.filter(
-      (m: IMove) =>
-        m.destination.q !== unit.position.q ||
-        m.destination.r !== unit.position.r,
+    const nonStationaryMoves = priceWalls(
+      moves.filter(
+        (m: IMove) =>
+          m.destination.q !== unit.position.q ||
+          m.destination.r !== unit.position.r,
+      ),
+      unit,
+      grid,
     );
 
     if (nonStationaryMoves.length === 0) {
@@ -456,15 +461,14 @@ export class BotPlayer implements IAIPlayer {
     // shots are excluded automatically, while rear-mounted weapons still fire
     // to cover the escape vector. Non-retreating units pass through unchanged,
     // and so does a retreating vehicle: its turret still covers the rear.
-    const holdsTorso =
-      attacker.isRetreating === true && attacker.combatStateKind !== 'vehicle';
-    const arcAttacker: IAIUnitState = holdsTorso
+    const held = holdsTorso(attacker);
+    const arcAttacker: IAIUnitState = held
       ? { ...attacker, torsoTwist: undefined, secondaryFacing: undefined }
       : attacker;
 
     // Turn the torso to where the volley is worth the most. Looking at the
     // other facings must not use up a draw, so each look gets its own dice.
-    const aimed = holdsTorso
+    const aimed = held
       ? arcAttacker
       : turnToBestVolley(arcAttacker, (turned) => {
           const target = this.chooseTarget(
@@ -517,6 +521,12 @@ export class BotPlayer implements IAIPlayer {
     const indirectWeaponIds = indirect?.size
       ? weapons.filter((id) => indirect.has(id))
       : undefined;
+    const ammoFeeds = ammoFeedsAt(
+      aimed,
+      target,
+      volley,
+      weaponAttackDistance(aimed, target),
+    );
     const shot = { attacker: aimed, target, volley, weaponModes, grid };
     const aim = chooseAim(shot);
     // A volley with a point to aim at calls no shot (Princess.java:1933-1936).
@@ -534,23 +544,8 @@ export class BotPlayer implements IAIPlayer {
           ? { aimedLocations: { [target.unitId]: aim.location } }
           : {}),
         ...(calledShots ? { calledShots } : {}),
-        ...(aimed.secondaryFacing !== arcAttacker.secondaryFacing
-          ? { secondaryFacing: aimed.secondaryFacing }
-          : {}),
-        ...(aimed.frontTurretFacing !== arcAttacker.frontTurretFacing
-          ? { frontTurretFacing: aimed.frontTurretFacing }
-          : {}),
-        ...(aimed.armsFlipped && !arcAttacker.armsFlipped
-          ? { flipArms: true }
-          : {}),
-        ...(aimed.turnedMounts
-          ? {
-              turnMounts: aimed.turnedMounts.map(({ weaponId, on }) => ({
-                weaponId,
-                on,
-              })),
-            }
-          : {}),
+        ...(ammoFeeds.length ? { ammoFeeds } : {}),
+        ...turnPlanOf(arcAttacker, aimed),
       },
     };
   }
@@ -562,15 +557,10 @@ export class BotPlayer implements IAIPlayer {
     attack: IAttackEvent,
     grid?: IHexGrid,
   ): number {
-    const { frontTurretFacing, secondaryFacing, targetId, weapons } =
-      attack.payload;
+    const { targetId, weapons } = attack.payload;
     const target = targets.find(({ unitId }) => unitId === targetId);
     if (!target) return 0;
-    const aimed = {
-      ...attacker,
-      ...(secondaryFacing === undefined ? {} : { secondaryFacing }),
-      ...(frontTurretFacing === undefined ? {} : { frontTurretFacing }),
-    };
+    const aimed = turnedAsPlanned(attacker, attack.payload);
     return expectedVolleyDamage(
       aimed,
       target,
@@ -587,7 +577,7 @@ export class BotPlayer implements IAIPlayer {
     return applyHeatBudget(
       weapons,
       attacker.heat,
-      computeMovementHeat(attacker.movementType, attacker.hexesMoved),
+      calculateMovementHeat(attacker.movementType, attacker.hexesMoved),
       heatBudgetBeforeSinks(attacker, this.behavior),
     );
   }
@@ -652,11 +642,9 @@ export class BotPlayer implements IAIPlayer {
     const meleeTargets = targets.filter((target) => {
       if (target.destroyed) return false;
       if (target.unitId === attacker.unitId) return false;
-      const dq = target.position.q - attacker.position.q;
-      const dr = target.position.r - attacker.position.r;
-      const ds = -dq - dr;
-      const distance = (Math.abs(dq) + Math.abs(dr) + Math.abs(ds)) / 2;
-      return distance <= MELEE_RANGE_HEXES;
+      return (
+        hexDistance(attacker.position, target.position) <= MELEE_RANGE_HEXES
+      );
     });
 
     if (meleeTargets.length === 0) return null;
@@ -676,17 +664,7 @@ export class BotPlayer implements IAIPlayer {
     const bestAttack = chooseBestPhysicalAttack(
       tonnage,
       piloting,
-      {
-        engineHits: 0,
-        gyroHits: 0,
-        sensorHits: 0,
-        lifeSupport: 0,
-        cockpitHit: false,
-        actuators: {},
-        weaponsDestroyed: [],
-        heatSinksDestroyed: 0,
-        jumpJetsDestroyed: 0,
-      },
+      DEFAULT_COMPONENT_DAMAGE,
       {
         attackerProne: false,
         heat: attacker.heat,
@@ -913,14 +891,3 @@ export class BotPlayer implements IAIPlayer {
  * than importing it to keep the BotPlayer module free of grid /
  * hex utility deps. Behavior must stay in sync with that helper.
  */
-
-/**
- * Per `wire-bot-ai-helpers-and-capstone`: re-export the phase enum and
- * vital-component constants so test suites can assert on them without
- * reaching into the private internals.
- */
-export const __testing__ = {
-  computeRetreatSignals,
-  VITAL_COMPONENT_TYPES,
-  GamePhase,
-};

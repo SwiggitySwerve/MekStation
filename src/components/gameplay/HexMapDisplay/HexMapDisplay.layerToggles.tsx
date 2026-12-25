@@ -192,11 +192,8 @@ const NO_OPTIONAL_LAYERS: IOverlayLayerAvailability = {
 /**
  * The toggles to show: the five rules overlays always, then Objectives and
  * Sensors only when `availability` says the board has that content.
- * `interaction` is part of the signature so callers pass one source of
- * truth; the specs read it when rendered and toggled.
  */
 export function availableLayerToggles(
-  _interaction: MapInteractionState,
   availability: IOverlayLayerAvailability = NO_OPTIONAL_LAYERS,
 ): readonly ILayerToggleSpec[] {
   if (!availability.objectives && !availability.sensors) return LAYER_TOGGLES;

@@ -1,7 +1,7 @@
 /**
  * Custom Unit Service
  *
- * CRUD operations for user-created unit variants stored in IndexedDB.
+ * Saves and lists user-created unit variants stored in IndexedDB.
  */
 
 import type { IUnitIndexEntry } from '@/services/core/types';
@@ -11,45 +11,20 @@ import {
   createSingleton,
   type SingletonFactory,
 } from '@/services/core/createSingleton';
-import { NotFoundError } from '@/services/core/errors';
 import {
   getIndexedDBService,
   STORES,
 } from '@/services/persistence/IndexedDBService';
 import { getSavedUnitWeightClassFromData } from '@/services/units/customUnitMetadata';
 import { mapRowsSkippingFailures } from '@/services/units/unitIndexMapper';
-import { Era, getUnitEra } from '@/types/enums/Era';
 import { TechBase } from '@/types/enums/TechBase';
+import { Era, getUnitEra } from '@/types/temporal/Era';
 import { generateUUID } from '@/utils/uuid';
-
-/**
- * Unit name entry for quick lookups
- */
-export interface IUnitNameEntry {
-  readonly id: string;
-  readonly chassis: string;
-  readonly variant: string;
-  readonly fullName: string;
-}
-
-/**
- * Custom unit service interface
- */
-export interface ICustomUnitService {
-  create(unit: IFullUnit, overwriteId?: string): Promise<string>;
-  update(id: string, unit: IFullUnit): Promise<void>;
-  delete(id: string): Promise<void>;
-  getById(id: string): Promise<IFullUnit | null>;
-  list(): Promise<readonly IUnitIndexEntry[]>;
-  exists(id: string): Promise<boolean>;
-  findByName(chassis: string, variant: string): Promise<IFullUnit | null>;
-  listNames(): Promise<readonly IUnitNameEntry[]>;
-}
 
 /**
  * Custom Unit Service implementation
  */
-export class CustomUnitService implements ICustomUnitService {
+export class CustomUnitService {
   private initialized = false;
 
   /**
@@ -81,41 +56,6 @@ export class CustomUnitService implements ICustomUnitService {
   };
 
   /**
-   * Update an existing custom unit
-   */
-  update = async (id: string, unit: IFullUnit): Promise<void> => {
-    await this.ensureInitialized();
-
-    const existing = await this.getById(id);
-    if (!existing) {
-      throw new NotFoundError('Custom Unit', id);
-    }
-
-    const unitWithId = { ...unit, id };
-    await getIndexedDBService().put(STORES.CUSTOM_UNITS, id, unitWithId);
-  };
-
-  /**
-   * Delete a custom unit
-   */
-  delete = async (id: string): Promise<void> => {
-    await this.ensureInitialized();
-    await getIndexedDBService().delete(STORES.CUSTOM_UNITS, id);
-  };
-
-  /**
-   * Get a custom unit by ID
-   */
-  getById = async (id: string): Promise<IFullUnit | null> => {
-    await this.ensureInitialized();
-    const unit = await getIndexedDBService().get<IFullUnit>(
-      STORES.CUSTOM_UNITS,
-      id,
-    );
-    return unit || null;
-  };
-
-  /**
    * List all custom units as index entries
    */
   list = async (): Promise<readonly IUnitIndexEntry[]> => {
@@ -127,61 +67,6 @@ export class CustomUnitService implements ICustomUnitService {
     return mapRowsSkippingFailures(units, 'custom unit', (unit) =>
       this.toIndexEntry(unit),
     );
-  };
-
-  /**
-   * Check if a custom unit exists
-   */
-  exists = async (id: string): Promise<boolean> => {
-    const unit = await this.getById(id);
-    return unit !== null;
-  };
-
-  /**
-   * Find a custom unit by chassis and variant name
-   * Uses case-insensitive comparison
-   */
-  findByName = async (
-    chassis: string,
-    variant: string,
-  ): Promise<IFullUnit | null> => {
-    await this.ensureInitialized();
-
-    const normalizedChassis = chassis.trim().toLowerCase();
-    const normalizedVariant = variant.trim().toLowerCase();
-
-    const units = await getIndexedDBService().getAll<IFullUnit>(
-      STORES.CUSTOM_UNITS,
-    );
-
-    const match = units.find((unit) => {
-      const unitChassis = (unit.chassis || '').trim().toLowerCase();
-      const unitVariant = (unit.variant || '').trim().toLowerCase();
-      return (
-        unitChassis === normalizedChassis && unitVariant === normalizedVariant
-      );
-    });
-
-    return match || null;
-  };
-
-  /**
-   * List all custom unit names for quick lookup
-   * More efficient than loading full unit data
-   */
-  listNames = async (): Promise<readonly IUnitNameEntry[]> => {
-    await this.ensureInitialized();
-
-    const units = await getIndexedDBService().getAll<IFullUnit>(
-      STORES.CUSTOM_UNITS,
-    );
-
-    return units.map((unit) => ({
-      id: unit.id,
-      chassis: unit.chassis || '',
-      variant: unit.variant || '',
-      fullName: `${unit.chassis || ''} ${unit.variant || ''}`.trim(),
-    }));
   };
 
   /**

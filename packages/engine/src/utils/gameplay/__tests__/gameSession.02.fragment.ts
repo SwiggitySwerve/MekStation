@@ -10,14 +10,10 @@ import {
   GameStatus,
   GameSide,
   GameEventType,
-  LockState,
-  Facing,
-  MovementType,
   type IGameConfig,
   type IGameUnit,
   type IGameSession,
   type IGameEvent,
-  IHexCoordinate,
 } from '@/types/gameplay';
 
 import {
@@ -25,19 +21,6 @@ import {
   startGame,
   endGame,
   appendEvent,
-  getEventsForTurn,
-  getEventsForPhase,
-  getNextPhase,
-  advancePhase,
-  canAdvancePhase,
-  roll2d6,
-  rollInitiative,
-  declareMovement,
-  lockMovement,
-  lockAttack,
-  replayToSequence,
-  replayToTurn,
-  generateGameLog,
 } from '../gameSession';
 
 // =============================================================================
@@ -94,19 +77,6 @@ function createActiveSession(): IGameSession {
   let session = createGameSession(config, units);
   session = startGame(session, GameSide.Player);
   return session;
-}
-
-function createMovementPhaseSession(): IGameSession {
-  let session = createActiveSession();
-  // Roll initiative first
-  session = rollInitiative(session);
-  // Advance to movement phase
-  session = advancePhase(session);
-  return session;
-}
-
-function createWeaponAttackPhaseSession(): IGameSession {
-  return advancePhase(createMovementPhaseSession());
 }
 
 // =============================================================================
@@ -228,10 +198,11 @@ describe('appendEvent', () => {
   });
 
   it('should update updatedAt timestamp', () => {
+    jest.useFakeTimers({ now: new Date('3025-01-01T00:00:00Z') });
     const session = createActiveSession();
     const originalUpdatedAt = session.updatedAt;
 
-    // Small delay to ensure timestamp changes
+    jest.advanceTimersByTime(1000);
     const newEvent: IGameEvent = {
       id: 'test-event',
       gameId: session.id,
@@ -245,7 +216,8 @@ describe('appendEvent', () => {
 
     const updated = appendEvent(session, newEvent);
 
-    expect(updated.updatedAt >= originalUpdatedAt).toBe(true);
+    expect(updated.updatedAt > originalUpdatedAt).toBe(true);
+    jest.useRealTimers();
   });
 
   it('should not mutate original session', () => {
@@ -288,51 +260,3 @@ describe('appendEvent', () => {
     expect(updated.events).not.toBe(session.events);
   });
 });
-
-// =============================================================================
-// getEventsForTurn Tests
-// =============================================================================
-
-describe('getEventsForTurn', () => {
-  it('should return events for specified turn', () => {
-    let session = createActiveSession();
-    // Add more events to have multiple turns
-    session = advancePhase(session);
-    session = advancePhase(session);
-
-    const turn1Events = getEventsForTurn(session, 1);
-
-    expect(turn1Events.length).toBeGreaterThan(0);
-    expect(turn1Events.every((e) => e.turn === 1)).toBe(true);
-  });
-
-  it('should return empty array for non-existent turn', () => {
-    const session = createActiveSession();
-
-    const events = getEventsForTurn(session, 999);
-
-    expect(events).toHaveLength(0);
-  });
-
-  it('should return turn 0 events (game_created)', () => {
-    const session = createActiveSession();
-
-    const events = getEventsForTurn(session, 0);
-
-    expect(events).toHaveLength(1);
-    expect(events[0].type).toBe('game_created');
-  });
-
-  it('should return readonly array', () => {
-    const session = createActiveSession();
-
-    const events = getEventsForTurn(session, 1);
-
-    // TypeScript should enforce readonly, but we verify it's an array
-    expect(Array.isArray(events)).toBe(true);
-  });
-});
-
-// =============================================================================
-// getEventsForPhase Tests
-// =============================================================================

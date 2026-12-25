@@ -462,7 +462,7 @@ it.each(['solo', 'host', 'guest'])(
     expect(own.onAction).not.toHaveBeenCalled();
     expect(peer.onSendGameIntent).not.toHaveBeenCalled();
     fireEvent.click(
-      screen.getByRole('button', { name: /Lock In|Stay here|Hold position/i }),
+      screen.getByRole('button', { name: /Lock In|Stay here|Hold Position/i }),
     );
     const order =
       mode === 'solo'
@@ -600,7 +600,7 @@ it('shows the same firing wheel, edge tools and roster on the full desktop in bo
     expect(screen.getByTestId('compact-targeting')).toBeVisible();
     expect(screen.getByRole('button', { name: 'Hold Fire' })).toBeEnabled();
     expect(
-      screen.queryByRole('button', { name: 'Pass activation' }),
+      screen.queryByRole('button', { name: 'Pass Activation' }),
     ).toBeNull();
     fireEvent.click(screen.getByTestId('compact-focus'));
     expect(screen.getByTestId('compact-panel')).toHaveAttribute(
@@ -694,7 +694,7 @@ it('does not substitute a wildcard attack when the hosted design is unavailable'
   render(<NetworkedGameSurface {...props} playerAdapted={[]} />);
   expect(screen.getByText(/Unit data unavailable/)).toBeVisible();
   expect(screen.queryByTestId('weapon-wheel-grip')).toBeNull();
-  fireEvent.click(screen.getByRole('button', { name: 'Pass activation' }));
+  fireEvent.click(screen.getByRole('button', { name: 'Pass Activation' }));
   expect(props.onSendGameIntent).toHaveBeenCalledTimes(1);
   expect(
     toServerIntent(
@@ -722,3 +722,28 @@ it('centers the map on the unit whose turn it is only when that setting is on', 
   const framed = await settled(false);
   expect(await settled(true)).not.toBe(framed);
 });
+
+it.each([GamePhase.Movement, GamePhase.WeaponAttack])(
+  'says the hosted designs are loading, not unavailable, until they are known (%s)',
+  (phase) => {
+    size(1440, 900);
+    const props = hosted(reach(phase));
+    const missing = {
+      playerAdapted: undefined,
+      movementCapabilities: undefined,
+    };
+    const view = render(<NetworkedGameSurface {...props} {...missing} />);
+    expect(screen.getByText('Loading unit data')).toBeVisible();
+    expect(screen.queryByText(/Unit data unavailable/)).toBeNull();
+    // Slow loading must not hold the player's turn.
+    expect(
+      screen.getByRole('button', { name: 'Pass Activation' }),
+    ).toBeEnabled();
+
+    view.rerender(
+      <NetworkedGameSurface {...props} {...missing} playerAdapted={[]} />,
+    );
+    expect(screen.queryByText('Loading unit data')).toBeNull();
+    expect(screen.getByText(/Unit data unavailable/)).toBeVisible();
+  },
+);

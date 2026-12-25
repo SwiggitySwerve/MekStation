@@ -14,6 +14,7 @@ import { platoonAmmunition } from '@/utils/gameplay/ammoTracking/weapons';
 import { roundsPerShot } from '@/utils/gameplay/clusterWeapons';
 import { phaseDamageField, type resolveDamage } from '@/utils/gameplay/damage';
 import { mountJamRoll } from '@/utils/gameplay/directionalTorsoMounts';
+import { cascadedArmFor } from '@/utils/gameplay/gameSessionAttackResolution.ammoExplosions';
 import { canFall } from '@/utils/gameplay/movement/terrainPsrTriggers';
 import { checkPhaseDamagePSR } from '@/utils/gameplay/pilotingSkillRolls';
 import { entryAt } from '@/utils/indexed';
@@ -26,14 +27,6 @@ import {
   createGameEvent,
 } from './utils';
 import { weaponTypeFromMountId } from './weaponAttackHelpers';
-
-/**
- * Canonical `UnitDestroyed` cause taxonomy. Extracted as a named alias
- * so the resolution phase and its helpers share one definition instead
- * of repeating the shared union at every call site (it appears in
- * both `emitCritEvents` and `applyCritAmmoExplosions` today).
- */
-export type DestructionCause = UnitDestroyedCause;
 
 /**
  * The shape returned by `resolveDamage`. Aliased via `ReturnType` so the
@@ -254,20 +247,8 @@ export function emitDamageChainEvents(options: {
     );
 
     if (locDmg.destroyed) {
-      // Detect the side-torso → arm cascade off the post-damage state
-      // diff. Only side torsos can cascade an arm.
-      let cascadedArm: string | undefined;
-      if (
-        locDmg.location === 'left_torso' &&
-        newlyDestroyed.includes('left_arm')
-      ) {
-        cascadedArm = 'left_arm';
-      } else if (
-        locDmg.location === 'right_torso' &&
-        newlyDestroyed.includes('right_arm')
-      ) {
-        cascadedArm = 'right_arm';
-      }
+      // Only side torsos cascade an arm, read off the post-damage state diff.
+      const cascadedArm = cascadedArmFor(locDmg.location, newlyDestroyed);
 
       events.push(
         createGameEvent(
@@ -402,7 +383,7 @@ export function emitUnitDestroyedEvent(options: {
   targetIsDestroyed: boolean;
   damageResult: DamageResolution;
   critUnitDestroyed: boolean;
-  critDestructionCause: DestructionCause | undefined;
+  critDestructionCause: UnitDestroyedCause | undefined;
 }): void {
   const {
     events,
@@ -419,7 +400,7 @@ export function emitUnitDestroyedEvent(options: {
 
   if (targetIsDestroyed && !targetWasDestroyed) {
     const fallbackCause = damageResult.result.destructionCause ?? 'damage';
-    const cause: DestructionCause =
+    const cause: UnitDestroyedCause =
       critUnitDestroyed && critDestructionCause
         ? critDestructionCause
         : fallbackCause;

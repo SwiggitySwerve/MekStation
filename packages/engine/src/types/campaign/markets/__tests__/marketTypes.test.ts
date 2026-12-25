@@ -5,10 +5,6 @@ import {
   MarketExperienceLevel,
   RARITY_VALUES,
   MARKET_TYPE_QUALITY,
-  isUnitMarketRarity,
-  isUnitMarketType,
-  isPersonnelMarketStyle,
-  isMarketExperienceLevel,
 } from '../marketTypes';
 
 describe('UnitMarketRarity', () => {
@@ -35,23 +31,6 @@ describe('UnitMarketRarity', () => {
     expect(RARITY_VALUES[UnitMarketRarity.COMMON]).toBe(3);
     expect(RARITY_VALUES[UnitMarketRarity.VERY_COMMON]).toBe(4);
     expect(RARITY_VALUES[UnitMarketRarity.UBIQUITOUS]).toBe(10);
-  });
-
-  it('should have increasing rarity values from MYTHIC to UBIQUITOUS', () => {
-    const ordered = [
-      UnitMarketRarity.MYTHIC,
-      UnitMarketRarity.VERY_RARE,
-      UnitMarketRarity.RARE,
-      UnitMarketRarity.UNCOMMON,
-      UnitMarketRarity.COMMON,
-      UnitMarketRarity.VERY_COMMON,
-      UnitMarketRarity.UBIQUITOUS,
-    ];
-    for (let i = 0; i < ordered.length - 1; i++) {
-      expect(RARITY_VALUES[ordered[i]]).toBeLessThan(
-        RARITY_VALUES[ordered[i + 1]],
-      );
-    }
   });
 });
 
@@ -105,55 +84,5 @@ describe('MarketExperienceLevel', () => {
     expect(MarketExperienceLevel.REGULAR).toBe('regular');
     expect(MarketExperienceLevel.VETERAN).toBe('veteran');
     expect(MarketExperienceLevel.ELITE).toBe('elite');
-  });
-});
-
-describe('type guards', () => {
-  describe('isUnitMarketRarity', () => {
-    it('should return true for valid rarity values', () => {
-      expect(isUnitMarketRarity('mythic')).toBe(true);
-      expect(isUnitMarketRarity('common')).toBe(true);
-      expect(isUnitMarketRarity('ubiquitous')).toBe(true);
-    });
-
-    it('should return false for invalid values', () => {
-      expect(isUnitMarketRarity('legendary')).toBe(false);
-      expect(isUnitMarketRarity(42)).toBe(false);
-      expect(isUnitMarketRarity(null)).toBe(false);
-    });
-  });
-
-  describe('isUnitMarketType', () => {
-    it('should return true for valid market types', () => {
-      expect(isUnitMarketType('open')).toBe(true);
-      expect(isUnitMarketType('black_market')).toBe(true);
-    });
-
-    it('should return false for invalid values', () => {
-      expect(isUnitMarketType('auction')).toBe(false);
-      expect(isUnitMarketType(undefined)).toBe(false);
-    });
-  });
-
-  describe('isPersonnelMarketStyle', () => {
-    it('should return true for valid styles', () => {
-      expect(isPersonnelMarketStyle('disabled')).toBe(true);
-      expect(isPersonnelMarketStyle('mekhq')).toBe(true);
-    });
-
-    it('should return false for invalid values', () => {
-      expect(isPersonnelMarketStyle('custom')).toBe(false);
-    });
-  });
-
-  describe('isMarketExperienceLevel', () => {
-    it('should return true for valid levels', () => {
-      expect(isMarketExperienceLevel('green')).toBe(true);
-      expect(isMarketExperienceLevel('elite')).toBe(true);
-    });
-
-    it('should return false for invalid values', () => {
-      expect(isMarketExperienceLevel('legendary')).toBe(false);
-    });
   });
 });

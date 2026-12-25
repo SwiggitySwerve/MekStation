@@ -2,6 +2,8 @@
  * Movement Validation
  */
 
+import type { MovementTravelMode } from '@/types/gameplay';
+
 import { getHeatMovementPenalty } from '@/constants/heat';
 import {
   type Facing,
@@ -14,8 +16,6 @@ import {
   MovementType,
   type StandUpMode,
 } from '@/types/gameplay';
-
-import type { UnitMovementType } from './types';
 
 import { isInBounds } from '../hexGrid';
 import { hexDistance, hexEquals } from '../hexMath';
@@ -76,20 +76,6 @@ export interface IValidateMovementInput {
   readonly reservedCost?: number;
 }
 
-type ValidateMovementArgs =
-  | readonly [input: IValidateMovementInput]
-  | readonly [
-      grid: IHexGrid,
-      position: IUnitPosition,
-      destination: IHexCoordinate,
-      newFacing: Facing,
-      movementType: MovementType,
-      capability: IMovementCapability,
-      currentHeat?: number,
-      environmentalConditions?: IEnvironmentalConditions,
-      movementContext?: IMovementCostContext,
-    ];
-
 /** `validateMovement`'s result plus the ground path it priced. */
 export interface IPlannedMovement extends IMovementValidation {
   /**
@@ -107,9 +93,9 @@ export interface IPlannedMovement extends IMovementValidation {
  * walk allowance, and jump MP is heat-immune.
  */
 export function validateMovement(
-  ...args: ValidateMovementArgs
+  input: IValidateMovementInput,
 ): IMovementValidation {
-  const { path: _path, ...validation } = planMovement(...args);
+  const { path: _path, ...validation } = planMovement(input);
   return validation;
 }
 
@@ -117,8 +103,7 @@ export function validateMovement(
  * `validateMovement`, also returning the ground path it priced so a caller
  * records the route it charged for.
  */
-export function planMovement(...args: ValidateMovementArgs): IPlannedMovement {
-  const input = normalizeValidateMovementInput(args);
+export function planMovement(input: IValidateMovementInput): IPlannedMovement {
   const preconditionFailure = movementPreconditionFailure(input);
   if (preconditionFailure) return preconditionFailure;
 
@@ -174,34 +159,6 @@ export function planMovement(...args: ValidateMovementArgs): IPlannedMovement {
     mpCost: totalMpCost,
     heatGenerated,
     ...(costResolution.path ? { path: costResolution.path } : {}),
-  };
-}
-
-function normalizeValidateMovementInput(
-  args: ValidateMovementArgs,
-): IValidateMovementInput {
-  if (args.length === 1) return args[0];
-  const [
-    grid,
-    position,
-    destination,
-    newFacing,
-    movementType,
-    capability,
-    currentHeat = 0,
-    environmentalConditions,
-    movementContext,
-  ] = args;
-  return {
-    grid,
-    position,
-    destination,
-    newFacing,
-    movementType,
-    capability,
-    currentHeat,
-    environmentalConditions,
-    movementContext,
   };
 }
 
@@ -303,7 +260,7 @@ type MovementMpCostResolution =
   | { readonly accepted: false; readonly validation: IMovementValidation };
 
 interface IMovementMpCostInput extends IValidateMovementInput {
-  readonly movementCostContext?: IMovementCostContext;
+  readonly movementCostContext: IMovementCostContext;
   readonly distance: number;
 }
 
@@ -372,7 +329,7 @@ function resolveMovementMpCost(
  */
 function cheapestValidatedGroundPath(
   input: IMovementMpCostInput,
-  unitMovementType: UnitMovementType,
+  unitMovementType: MovementTravelMode,
   path: readonly IHexCoordinate[],
   turnOptions?: IGroundTurnOptions,
 ): readonly IHexCoordinate[] {
@@ -412,7 +369,7 @@ function cheapestValidatedGroundPath(
       input.grid,
       input.position.coord,
       unitMovementType,
-      input.movementCostContext ?? {},
+      input.movementCostContext,
     ),
     fromFacing: input.position.facing,
     maxCost: currentCost,
@@ -432,17 +389,14 @@ function cheapestValidatedGroundPath(
 
 function groundPathFailure(
   input: IMovementMpCostInput,
-  unitMovementType: UnitMovementType,
+  unitMovementType: MovementTravelMode,
 ): MovementMpCostResolution {
   const directStep = getMovementStepCostBreakdown(
     input.grid,
     input.destination,
     unitMovementType,
     input.position.coord,
-    movementCostContextForStep(
-      input.movementCostContext ?? {},
-      input.distance === 1,
-    ),
+    movementCostContextForStep(input.movementCostContext, input.distance === 1),
   );
   if (!Number.isFinite(directStep.mpCost)) {
     return {
@@ -462,7 +416,7 @@ function groundPathFailure(
 
 function maneuveringAceLateralStepCost(
   input: IMovementMpCostInput,
-  unitMovementType: UnitMovementType,
+  unitMovementType: MovementTravelMode,
 ): number | undefined {
   const surcharge = resolveSingleForwardLateralShiftSurcharge({
     from: input.position.coord,
@@ -484,7 +438,7 @@ function maneuveringAceLateralStepCost(
       to: input.destination,
       movementType: unitMovementType,
       movementContext: movementCostContextForStep(
-        input.movementCostContext ?? {},
+        input.movementCostContext,
         true,
       ),
     },
@@ -518,11 +472,6 @@ function jumpMovementBlockedReason(
   );
 }
 
-export function getFacingChangeCost(from: Facing, to: Facing): number {
-  const diff = Math.abs(from - to);
-  return Math.min(diff, 6 - diff);
-}
-
 export function getEnvironmentalMaxMP(
   capability: IMovementCapability,
   movementType: MovementType,
@@ -552,7 +501,7 @@ export function getEnvironmentalMaxMP(
 function calculatePathMovementCost(
   grid: IHexGrid,
   path: readonly IHexCoordinate[],
-  movementType: UnitMovementType,
+  movementType: MovementTravelMode,
   movementContext?: IMovementCostContext,
 ): number {
   let total = 0;
@@ -582,7 +531,7 @@ function calculatePathMovementCost(
 export function calculateGroundPathMpCost(
   grid: IHexGrid,
   path: readonly IHexCoordinate[],
-  movementType: UnitMovementType,
+  movementType: MovementTravelMode,
   fromFacing: Facing,
   toFacing: Facing,
   movementContext?: IMovementCostContext,
@@ -607,7 +556,7 @@ export function calculateGroundPathMpCost(
 export function prepareGroundPathMpCost(
   grid: IHexGrid,
   path: readonly IHexCoordinate[],
-  movementType: UnitMovementType,
+  movementType: MovementTravelMode,
   fromFacing: Facing,
   movementContext?: IMovementCostContext,
   turnOptions?: IGroundTurnOptions,
@@ -653,18 +602,10 @@ export function getStandingCost(
   return capability.runMP === 1 ? 1 : 2;
 }
 
-export interface IGetValidDestinationsInput {
-  readonly grid: IHexGrid;
-  readonly position: IUnitPosition;
-  readonly movementType: MovementType;
-  readonly capability: IMovementCapability;
-  readonly currentHeat?: number;
-  readonly environmentalConditions?: IEnvironmentalConditions;
-  readonly movementContext?: IMovementCostContext;
-  readonly turnRules?: IGroundTurnRules;
-  readonly startsAfterStanding?: boolean;
-  readonly reservedCost?: number;
-}
+export type IGetValidDestinationsInput = Omit<
+  IValidateMovementInput,
+  'destination' | 'newFacing'
+>;
 
 type GetValidDestinationsArgs =
   | readonly [input: IGetValidDestinationsInput]

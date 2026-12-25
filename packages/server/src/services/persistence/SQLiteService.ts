@@ -81,16 +81,6 @@ const migratedDatabases = () =>
   ).__MEKSTATION_MIGRATED_DATABASES__;
 
 /**
- * SQLite Service interface
- */
-export interface ISQLiteService {
-  initialize(): void;
-  getDatabase(): Database.Database;
-  close(): void;
-  isInitialized(): boolean;
-}
-
-/**
  * Default database configuration
  */
 const DEFAULT_CONFIG: IDatabaseConfig = {
@@ -101,7 +91,7 @@ const DEFAULT_CONFIG: IDatabaseConfig = {
 /**
  * SQLite Service implementation
  */
-export class SQLiteService implements ISQLiteService {
+export class SQLiteService {
   private db: Database.Database | null = null;
   private config: IDatabaseConfig;
 
@@ -312,9 +302,18 @@ export class SQLiteService implements ISQLiteService {
 
 let _sqliteConfig: Partial<IDatabaseConfig> | undefined;
 
+// Closed when the process exits, so that a stopped app leaves one whole file
+// and no write-ahead log beside it.
 const sqliteServiceFactory = createSingleton(
-  (): SQLiteService => new SQLiteService(_sqliteConfig),
-  (instance) => instance.close(),
+  (): SQLiteService => {
+    const service = new SQLiteService(_sqliteConfig);
+    process.once('exit', service.close);
+    return service;
+  },
+  (instance) => {
+    process.off('exit', instance.close);
+    instance.close();
+  },
 );
 
 /**

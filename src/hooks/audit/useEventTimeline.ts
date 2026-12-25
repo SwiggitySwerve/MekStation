@@ -3,7 +3,7 @@
  * Provides paginated event loading with filtering capabilities.
  */
 
-import { useState, useCallback, useMemo, useEffect, useRef } from 'react';
+import { useState, useCallback, useMemo, useEffect } from 'react';
 
 import {
   EventStoreService,
@@ -37,11 +37,6 @@ export interface ITimelineFilters {
     pilotId?: string;
     unitId?: string;
   };
-  /** Filter by time range */
-  timeRange?: {
-    from: string;
-    to: string;
-  };
   /** Filter by campaign date, as ISO days, both included */
   campaignDates?: {
     from?: string;
@@ -51,11 +46,6 @@ export interface ITimelineFilters {
   searchQuery?: string;
   /** Show only root events (no causedBy) */
   rootEventsOnly?: boolean;
-  /** Filter by sequence number range */
-  sequenceRange?: {
-    from: number;
-    to: number;
-  };
 }
 
 /**
@@ -98,16 +88,10 @@ export interface ITimelineState {
 export interface ITimelineActions {
   /** Update filters and reload */
   setFilters: (filters: ITimelineFilters) => void;
-  /** Go to a specific page */
-  goToPage: (page: number) => void;
   /** Load next page (infinite scroll) */
   loadMore: () => void;
   /** Refresh current view */
   refresh: () => void;
-  /** Reset filters and pagination */
-  reset: () => void;
-  /** Set page size */
-  setPageSize: (size: number) => void;
   /** Every event the filters match, loaded or not, most recent first */
   readMatches: () => readonly IBaseEvent[];
 }
@@ -129,8 +113,6 @@ export interface IUseEventTimelineOptions {
   infiniteScroll?: boolean;
   /** Custom event store (for testing) */
   eventStore?: EventStoreService;
-  /** Auto-refresh interval in ms (0 to disable) */
-  autoRefreshInterval?: number;
 }
 
 // =============================================================================
@@ -153,9 +135,7 @@ function toQueryFilters(filters: ITimelineFilters): IEventQueryFilters {
     types:
       filters.types && filters.types.length > 0 ? filters.types : undefined,
     context: filters.context,
-    timeRange: filters.timeRange,
     rootEventsOnly: filters.rootEventsOnly,
-    sequenceRange: filters.sequenceRange,
   };
 }
 
@@ -264,7 +244,6 @@ export function useEventTimeline(
     pageSize: initialPageSize = DEFAULT_PAGE_SIZE,
     infiniteScroll = false,
     eventStore = getEventStore(),
-    autoRefreshInterval = 0,
   } = options;
 
   // State
@@ -274,11 +253,8 @@ export function useEventTimeline(
   const [error, setError] = useState<Error | null>(null);
   const [filters, setFiltersState] = useState<ITimelineFilters>(initialFilters);
   const [page, setPage] = useState(0);
-  const [pageSize, setPageSizeState] = useState(initialPageSize);
+  const [pageSize] = useState(initialPageSize);
   const [total, setTotal] = useState(0);
-
-  // Refs for cleanup
-  const autoRefreshRef = useRef<ReturnType<typeof setInterval> | null>(null);
 
   // Calculate pagination state
   const pagination: ITimelinePagination = useMemo(
@@ -366,37 +342,12 @@ export function useEventTimeline(
     loadEvents(filters, 0, pageSize, false);
   }, [filters, pageSize, loadEvents]);
 
-  // Auto-refresh
-  useEffect(() => {
-    if (autoRefreshInterval > 0) {
-      autoRefreshRef.current = setInterval(() => {
-        loadEvents(filters, page, pageSize, false);
-      }, autoRefreshInterval);
-    }
-
-    return () => {
-      if (autoRefreshRef.current) {
-        clearInterval(autoRefreshRef.current);
-      }
-    };
-  }, [autoRefreshInterval, filters, page, pageSize, loadEvents]);
-
   // Actions
   const setFilters = useCallback((newFilters: ITimelineFilters) => {
     setFiltersState(newFilters);
     setPage(0);
     setAllEvents([]);
   }, []);
-
-  const goToPage = useCallback(
-    (newPage: number) => {
-      const maxPage = Math.max(0, Math.ceil(total / pageSize) - 1);
-      const clampedPage = Math.max(0, Math.min(newPage, maxPage));
-      setPage(clampedPage);
-      loadEvents(filters, clampedPage, pageSize, false);
-    },
-    [filters, pageSize, total, loadEvents],
-  );
 
   const loadMore = useCallback(() => {
     if (!pagination.hasMore || isLoading) return;
@@ -408,19 +359,6 @@ export function useEventTimeline(
   const refresh = useCallback(() => {
     loadEvents(filters, page, pageSize, false);
   }, [filters, page, pageSize, loadEvents]);
-
-  const reset = useCallback(() => {
-    setFiltersState(DEFAULT_FILTERS);
-    setPage(0);
-    setPageSizeState(initialPageSize);
-    setAllEvents([]);
-  }, [initialPageSize]);
-
-  const setPageSize = useCallback((size: number) => {
-    setPageSizeState(Math.max(1, size));
-    setPage(0);
-    setAllEvents([]);
-  }, []);
 
   const readMatches = useCallback(
     () => readAllMatches(eventStore, filters),
@@ -435,11 +373,8 @@ export function useEventTimeline(
     filters,
     pagination,
     setFilters,
-    goToPage,
     loadMore,
     refresh,
-    reset,
-    setPageSize,
     readMatches,
   };
 }

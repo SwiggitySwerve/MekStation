@@ -2,10 +2,11 @@
  * BattleMech-Specific Validation Rules
  *
  * Rules that apply ONLY to BattleMech and OmniMech unit types.
- * These extend/override the generic Mech category rules with
+ * These add to the generic Mech category rules the
  * BattleMech-specific constraints from the TechManual.
  *
- * VAL-BM-001 through VAL-BM-017.
+ * This file holds VAL-BM-001, 002, 007 and 009 and lists them with VAL-BM-011
+ * to 019 from the sibling files.
  */
 
 import {
@@ -26,25 +27,19 @@ import {
   type IUnitValidationError,
   UnitValidationSeverity,
 } from '@/types/validation/UnitValidationInterfaces';
-import { isCombatMech } from '@/utils/validation/UnitCategoryMapper';
 
-import {
-  createRuleResult,
-  createEmptyRuleResult,
-  addRuleDiagnostic,
-} from '../ruleResults';
+import { createRuleResult, addRuleDiagnostic } from '../ruleResults';
 import { BattleMechAmmoTechLevel } from './BattleMechAmmoTechLevel';
 import { BattleMechArmorLimits } from './BattleMechArmorLimits';
+import { BattleMechC3Network } from './BattleMechC3Network';
 import { BattleMechIntroductionYear } from './BattleMechIntroductionYear';
+import { BattleMechMyomer } from './BattleMechMyomer';
 import {
   BattleMechCenterTorsoRoom,
   BattleMechLAMLimits,
   BattleMechLegGear,
   BattleMechSuperheavyGyro,
 } from './BattleMechSpecialFrames';
-
-const BATTLE_MECH_RULES_CONSTRUCTION_CATEGORY = ValidationCategory.CONSTRUCTION;
-const BATTLE_MECH_RULES_MOVEMENT_CATEGORY = ValidationCategory.MOVEMENT;
 
 /** Engine rating max for BattleMechs per TechManual (higher than general limit) */
 const ENGINE_RATING_MAX_BATTLEMECH = 500;
@@ -59,7 +54,7 @@ export const BattleMechTonnageRange: IUnitValidationRuleDefinition = {
   name: 'BattleMech Tonnage Range',
   description:
     'BattleMech tonnage must be 10-200 tons and divisible by 5 (105-200 for superheavy)',
-  category: BATTLE_MECH_RULES_CONSTRUCTION_CATEGORY,
+  category: ValidationCategory.CONSTRUCTION,
   priority: 10,
   applicableUnitTypes: [UnitType.BATTLEMECH, UnitType.OMNIMECH],
 
@@ -69,49 +64,43 @@ export const BattleMechTonnageRange: IUnitValidationRuleDefinition = {
     const tonnage = unit.weight;
     const { min, max, step } = BATTLEMECH_TONNAGE;
 
-    if (isCombatMech(unit.unitType)) {
-      if (tonnage < min || tonnage > max) {
-        addRuleDiagnostic(
-          errors,
-          this,
-          UnitValidationSeverity.CRITICAL_ERROR,
-          `BattleMech tonnage must be between ${min} and ${max} tons (current: ${tonnage})`,
-          {
-            field: 'weight',
-            expected: `${min}-${max}`,
-            actual: String(tonnage),
-            suggestion: `Select a valid tonnage between ${min} and ${max} tons`,
-          },
-        );
-      } else if (tonnage % step !== 0) {
-        addRuleDiagnostic(
-          errors,
-          this,
-          UnitValidationSeverity.CRITICAL_ERROR,
-          `BattleMech tonnage must be divisible by ${step} (current: ${tonnage})`,
-          {
-            field: 'weight',
-            expected: `divisible by ${step}`,
-            actual: String(tonnage),
-            suggestion: `Round tonnage to nearest valid value (${Math.round(tonnage / step) * step})`,
-          },
-        );
-      }
+    if (tonnage < min || tonnage > max) {
+      addRuleDiagnostic(
+        errors,
+        this,
+        UnitValidationSeverity.CRITICAL_ERROR,
+        `BattleMech tonnage must be between ${min} and ${max} tons (current: ${tonnage})`,
+        {
+          field: 'weight',
+          expected: `${min}-${max}`,
+          actual: String(tonnage),
+          suggestion: `Select a valid tonnage between ${min} and ${max} tons`,
+        },
+      );
+    } else if (tonnage % step !== 0) {
+      addRuleDiagnostic(
+        errors,
+        this,
+        UnitValidationSeverity.CRITICAL_ERROR,
+        `BattleMech tonnage must be divisible by ${step} (current: ${tonnage})`,
+        {
+          field: 'weight',
+          expected: `divisible by ${step}`,
+          actual: String(tonnage),
+          suggestion: `Round tonnage to nearest valid value (${Math.round(tonnage / step) * step})`,
+        },
+      );
     }
 
     return createRuleResult(this, { errors });
   },
 };
 
-/**
- * VAL-BM-002: Engine Rating Range
- * Engine rating must be 10-500 in multiples of 5
- */
 export const BattleMechEngineRatingRange: IUnitValidationRuleDefinition = {
   id: 'VAL-BM-002',
   name: 'Engine Rating Range',
   description: 'Engine rating must be 10-500 in multiples of 5',
-  category: BATTLE_MECH_RULES_CONSTRUCTION_CATEGORY,
+  category: ValidationCategory.CONSTRUCTION,
   priority: 11,
   applicableUnitTypes: [UnitType.BATTLEMECH, UnitType.OMNIMECH],
 
@@ -119,13 +108,9 @@ export const BattleMechEngineRatingRange: IUnitValidationRuleDefinition = {
     const { unit } = context;
     const errors: IUnitValidationError[] = [];
 
-    if (!isCombatMech(unit.unitType)) {
-      return createEmptyRuleResult(this);
-    }
-
     const rating = unit.engineRating;
     if (rating === undefined) {
-      return createEmptyRuleResult(this);
+      return createRuleResult(this);
     }
 
     if (rating < ENGINE_RATING_MIN || rating > ENGINE_RATING_MAX_BATTLEMECH) {
@@ -161,87 +146,6 @@ export const BattleMechEngineRatingRange: IUnitValidationRuleDefinition = {
 };
 
 /**
- * VAL-BM-003: Engine Rating Matches Movement
- * Engine rating should equal tonnage × walk MP
- */
-export const BattleMechEngineRatingMatch: IUnitValidationRuleDefinition = {
-  id: 'VAL-BM-003',
-  name: 'Engine Rating Match',
-  description: 'Engine rating must match tonnage × walk MP',
-  category: BATTLE_MECH_RULES_CONSTRUCTION_CATEGORY,
-  priority: 12,
-  applicableUnitTypes: [UnitType.BATTLEMECH, UnitType.OMNIMECH],
-
-  validate(_context: IUnitValidationContext): IUnitValidationRuleResult {
-    // This requires walk MP which is not in IValidatableUnit yet
-    // Will be enhanced when movement data is added
-    return createEmptyRuleResult(this);
-  },
-};
-
-/**
- * VAL-BM-004: OmniMech Pod Space Validation
- * OmniMech must have positive pod space available
- */
-export const OmniMechPodSpace: IUnitValidationRuleDefinition = {
-  id: 'VAL-BM-004',
-  name: 'OmniMech Pod Space',
-  description: 'OmniMech must have pod space available for equipment',
-  category: BATTLE_MECH_RULES_CONSTRUCTION_CATEGORY,
-  priority: 13,
-  applicableUnitTypes: [UnitType.OMNIMECH],
-
-  validate(context: IUnitValidationContext): IUnitValidationRuleResult {
-    const { unit } = context;
-    const warnings: IUnitValidationError[] = [];
-
-    if (unit.unitType === UnitType.OMNIMECH) {
-      // OmniMech pod space validation will be enhanced
-      // when pod space data is added to IValidatableUnit
-    }
-
-    return createRuleResult(this, { warnings });
-  },
-};
-
-/**
- * VAL-BM-005: Minimum Walk MP
- * BattleMech must have at least 1 walk MP
- */
-export const BattleMechMinimumWalkMP: IUnitValidationRuleDefinition = {
-  id: 'VAL-BM-005',
-  name: 'Minimum Walk MP',
-  description: 'BattleMech must have at least 1 walk MP',
-  category: BATTLE_MECH_RULES_MOVEMENT_CATEGORY,
-  priority: 14,
-  applicableUnitTypes: [UnitType.BATTLEMECH, UnitType.OMNIMECH],
-
-  validate(_context: IUnitValidationContext): IUnitValidationRuleResult {
-    // Movement data not in IValidatableUnit yet
-    // Will be enhanced when movement is added
-    return createEmptyRuleResult(this);
-  },
-};
-
-/**
- * VAL-BM-006: Maximum Walk MP
- * BattleMech walk MP is limited by engine rating / tonnage
- */
-export const BattleMechMaximumWalkMP: IUnitValidationRuleDefinition = {
-  id: 'VAL-BM-006',
-  name: 'Maximum Walk MP',
-  description: 'BattleMech walk MP cannot exceed engine rating / tonnage',
-  category: BATTLE_MECH_RULES_MOVEMENT_CATEGORY,
-  priority: 15,
-  applicableUnitTypes: [UnitType.BATTLEMECH, UnitType.OMNIMECH],
-
-  validate(_context: IUnitValidationContext): IUnitValidationRuleResult {
-    // Movement data not in IValidatableUnit yet
-    return createEmptyRuleResult(this);
-  },
-};
-
-/**
  * VAL-BM-007: Arm Actuator Requirements
  * Arm gear needs, or takes the place of, a lower arm or hand actuator
  * (TestMek.java:945-967). Quads are not checked there (TestMek.java:945).
@@ -252,7 +156,7 @@ export const BattleMechArmActuators: IUnitValidationRuleDefinition = {
   name: 'Arm Actuator Requirements',
   description:
     'Melee weapons and arm tools need the right lower arm and hand actuators',
-  category: BATTLE_MECH_RULES_CONSTRUCTION_CATEGORY,
+  category: ValidationCategory.CONSTRUCTION,
   priority: 16,
   applicableUnitTypes: [UnitType.BATTLEMECH, UnitType.OMNIMECH],
 
@@ -295,32 +199,14 @@ export const BattleMechArmActuators: IUnitValidationRuleDefinition = {
 };
 
 /**
- * VAL-BM-008: Head Location Restrictions
- * Only cockpit, sensors, life support, and limited equipment in head
- */
-export const BattleMechHeadRestrictions: IUnitValidationRuleDefinition = {
-  id: 'VAL-BM-008',
-  name: 'Head Location Restrictions',
-  description: 'Head location has limited equipment options',
-  category: BATTLE_MECH_RULES_CONSTRUCTION_CATEGORY,
-  priority: 17,
-  applicableUnitTypes: [UnitType.BATTLEMECH, UnitType.OMNIMECH],
-
-  validate(_context: IUnitValidationContext): IUnitValidationRuleResult {
-    // Critical slot data not in IValidatableUnit yet
-    return createEmptyRuleResult(this);
-  },
-};
-
-/**
  * VAL-BM-009: Center Torso Requirements
- * Engine, gyro, and reactor shielding must be in CT
+ * Only a 'Mech with an interface cockpit may go without a gyro
  */
 export const BattleMechCTRequirements: IUnitValidationRuleDefinition = {
   id: 'VAL-BM-009',
   name: 'Center Torso Requirements',
   description: 'Engine and gyro must occupy center torso slots',
-  category: BATTLE_MECH_RULES_CONSTRUCTION_CATEGORY,
+  category: ValidationCategory.CONSTRUCTION,
   priority: 18,
   applicableUnitTypes: [UnitType.BATTLEMECH, UnitType.OMNIMECH],
 
@@ -344,37 +230,13 @@ export const BattleMechCTRequirements: IUnitValidationRuleDefinition = {
 };
 
 /**
- * VAL-BM-010: XL Engine Side Torso Slots
- * XL engines require 3 slots in each side torso
- */
-export const BattleMechXLEngineSlots: IUnitValidationRuleDefinition = {
-  id: 'VAL-BM-010',
-  name: 'XL Engine Side Torso Slots',
-  description: 'XL engines require 3 slots in each side torso',
-  category: BATTLE_MECH_RULES_CONSTRUCTION_CATEGORY,
-  priority: 19,
-  applicableUnitTypes: [UnitType.BATTLEMECH, UnitType.OMNIMECH],
-
-  validate(_context: IUnitValidationContext): IUnitValidationRuleResult {
-    // Critical slot data not in IValidatableUnit yet
-    return createEmptyRuleResult(this);
-  },
-};
-
-/**
  * All BattleMech-specific validation rules
  */
 export const BATTLEMECH_RULES: readonly IUnitValidationRuleDefinition[] = [
   BattleMechTonnageRange,
   BattleMechEngineRatingRange,
-  BattleMechEngineRatingMatch,
-  OmniMechPodSpace,
-  BattleMechMinimumWalkMP,
-  BattleMechMaximumWalkMP,
   BattleMechArmActuators,
-  BattleMechHeadRestrictions,
   BattleMechCTRequirements,
-  BattleMechXLEngineSlots,
   BattleMechIntroductionYear,
   BattleMechAmmoTechLevel,
   BattleMechArmorLimits,
@@ -382,4 +244,6 @@ export const BATTLEMECH_RULES: readonly IUnitValidationRuleDefinition[] = [
   BattleMechLegGear,
   BattleMechSuperheavyGyro,
   BattleMechCenterTorsoRoom,
+  BattleMechMyomer,
+  BattleMechC3Network,
 ];

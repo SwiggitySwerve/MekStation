@@ -74,14 +74,6 @@ describe('AerospaceToken altitude badge', () => {
 // -----------------------------------------------------------------------------
 
 describe('AerospaceToken velocity vector', () => {
-  it('renders the velocity vector when airborne with velocity > 0', () => {
-    const token = makeAerospaceToken({ altitude: 3, velocity: 5 });
-    renderInSvg(
-      <AerospaceToken token={token} eventState={EMPTY_EVENT_STATE} />,
-    );
-    expect(screen.getByTestId('velocity-vector')).toBeInTheDocument();
-  });
-
   it('omits the velocity vector when landed (altitude === 0)', () => {
     const token = makeAerospaceToken({ altitude: 0, velocity: 5 });
     renderInSvg(

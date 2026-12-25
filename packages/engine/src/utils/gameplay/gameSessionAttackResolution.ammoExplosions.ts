@@ -17,7 +17,6 @@ import {
   resolveAmmoExplosion,
   resolveBattleMechAmmoExplosionPilotDamage,
   resolveExplosionDamage,
-  type CASEProtectionLevel,
 } from './ammoTracking';
 import { crewRoster } from './crewSeats';
 import {
@@ -44,7 +43,11 @@ import { appendEvent } from './gameSessionCore';
 import { dumpingBinsHit } from './gameState/ammoDump';
 import { isRiscPulseModuleName } from './riscPulseModule';
 
-function findExplodingAmmoBin(
+/**
+ * The loaded explosive bin a critical slot names. A slot with no bin id takes
+ * the first such bin in its location.
+ */
+export function findExplodingAmmoBin(
   ammoState: Record<string, IAmmoSlotState>,
   location: string,
   ammoBinId?: string,
@@ -77,21 +80,16 @@ function criticalExplosionBin(
   );
 }
 
-function cascadedArmFor(
-  location: CombatLocation,
-  newlyDestroyed: readonly CombatLocation[],
-): CombatLocation | undefined {
-  if (
-    location === 'left_torso' &&
-    newlyDestroyed.includes('left_arm' as CombatLocation)
-  ) {
-    return 'left_arm' as CombatLocation;
+/** The arm that newly went with this destroyed side torso. */
+export function cascadedArmFor(
+  location: string,
+  newlyDestroyed: readonly string[],
+): 'left_arm' | 'right_arm' | undefined {
+  if (location === 'left_torso' && newlyDestroyed.includes('left_arm')) {
+    return 'left_arm';
   }
-  if (
-    location === 'right_torso' &&
-    newlyDestroyed.includes('right_arm' as CombatLocation)
-  ) {
-    return 'right_arm' as CombatLocation;
+  if (location === 'right_torso' && newlyDestroyed.includes('right_arm')) {
+    return 'right_arm';
   }
   return undefined;
 }
@@ -231,7 +229,6 @@ function appendExplosionPilotDamage<Log extends ICombatLog>(
   session: Log,
   unitId: string,
   totalExplosionDamage: number,
-  caseProtection: CASEProtectionLevel,
   phase: GamePhase,
   d6Roller: D6Roller,
 ): { readonly session: Log; readonly pilotDestroyed: boolean } {
@@ -243,7 +240,6 @@ function appendExplosionPilotDamage<Log extends ICombatLog>(
 
   const wounds = resolveBattleMechAmmoExplosionPilotDamage({
     totalDamage: totalExplosionDamage,
-    caseProtection,
     pilotAbilities: unit.abilities,
     optionalRules: session.config.optionalRules,
   });
@@ -370,7 +366,6 @@ export function appendAmmoBinExplosionEvents<Log extends ICombatLog>(input: {
     unitId,
     explosion.location,
     explosion.totalDamage,
-    explosion.caseProtection,
     phase,
     d6Roller,
   );
@@ -409,21 +404,13 @@ function appendInternalExplosion<Log extends ICombatLog>(
   unitId: string,
   location: string,
   totalDamage: number,
-  caseProtection: CASEProtectionLevel,
   phase: GamePhase,
   d6Roller: D6Roller,
   rollCriticals = true,
 ): Log {
   const turn = session.currentState.turn;
   const hurt = (log: Log) =>
-    appendExplosionPilotDamage(
-      log,
-      unitId,
-      totalDamage,
-      caseProtection,
-      phase,
-      d6Roller,
-    );
+    appendExplosionPilotDamage(log, unitId, totalDamage, phase, d6Roller);
   const seatFires = ejectsWhenExploding(
     entryAt(session.currentState.units, unitId),
     session.config.optionalRules,
@@ -483,7 +470,6 @@ export function appendCritInducedAmmoExplosionEvents<
         input.targetId,
         location,
         explosionDamage,
-        caseProtectionForLocation(unit, location),
         input.phase ?? GamePhase.WeaponAttack,
         input.d6Roller,
         // TWGameManager.java:24643-24646: a pulse module's blast does damage

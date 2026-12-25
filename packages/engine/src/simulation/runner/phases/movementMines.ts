@@ -13,8 +13,8 @@ import {
   enterMinedHex,
   enterMinedSteps,
   type IMineHost,
+  meetsMines,
 } from '@/utils/gameplay/minefields/mineEntry';
-import { minefieldAt } from '@/utils/gameplay/minefields/mineState';
 import { appendMineEffects } from '@/utils/gameplay/minefields/sessionMines';
 
 import { applyRunnerCombatLog } from './runnerUnitFall';
@@ -64,21 +64,6 @@ function runRunnerMines(
   return { ...after, phase: currentState.phase };
 }
 
-/** Whether the battle has a field, or a step enters a hex marked as mined. */
-function meetsMines(
-  state: IGameState,
-  grid: IHexGrid | undefined,
-  steps: readonly MineBearingMovementStep[],
-): boolean {
-  if (Object.keys(state.minefields ?? {}).length > 0) return true;
-  if (!grid) return false;
-  return steps.some(
-    ({ to, terrainEntered }) =>
-      to !== undefined &&
-      minefieldAt(state, grid, to, { isGroundEntry: true, terrainEntered }),
-  );
-}
-
 export function applyMovementMinefieldEffects(
   options: Omit<IRunnerMineOptions, 'phase'> & {
     steps: readonly MineBearingMovementStep[];
@@ -96,20 +81,14 @@ export function applyMovementMinefieldEffects(
 export function applyRepresentedMinefieldEntryDamage(
   options: IRunnerMineOptions & {
     to: IHexCoordinate;
-    isGroundEntry?: boolean;
-    terrainEntered?: string;
   },
 ): IGameState {
-  const { to, terrainEntered } = options;
-  const step = { kind: 'forward', index: 0, to, terrainEntered };
+  const step = { kind: 'forward', index: 0, to: options.to };
   if (!meetsMines(options.currentState, options.grid, [step])) {
     return options.currentState;
   }
   return runRunnerMines(options, (host) =>
-    enterMinedHex(host, options.unitId, options.to, {
-      isGroundEntry: options.isGroundEntry,
-      terrainEntered: options.terrainEntered,
-    }),
+    enterMinedHex(host, options.unitId, options.to),
   );
 }
 

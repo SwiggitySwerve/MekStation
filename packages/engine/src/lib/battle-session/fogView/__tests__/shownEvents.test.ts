@@ -388,6 +388,34 @@ describe('attacks', () => {
     expect(shown(GameEventType.HexAttackResolved, lost)).toBeNull();
   });
 
+  it('shows everyone a demolition charge going off, not who set it off', () => {
+    const blast = {
+      attackerId: 'foe-lost',
+      hex: hex(2),
+      targetKind: 'building',
+      weaponId: 'demolition-charge',
+      weaponName: 'Demolition Charge',
+      roll: 0,
+      toHitNumber: 0,
+      hit: true,
+      damage: 32,
+      heat: 0,
+      shotsFired: 0,
+    };
+    expect(shown(GameEventType.HexAttackResolved, blast)).toEqual({
+      hex: hex(2),
+      targetKind: 'building',
+      weaponId: 'demolition-charge',
+      weaponName: 'Demolition Charge',
+      hit: true,
+      damage: 32,
+    });
+    // A shot at a building goes with whoever fired it.
+    expect(
+      shown(GameEventType.HexAttackResolved, { ...blast, weaponId: 'ac-20' }),
+    ).toBeNull();
+  });
+
   it('counts only the attackers it lists', () => {
     expect(
       shown(GameEventType.AttacksRevealed, {
@@ -511,6 +539,16 @@ describe('a unit and its moves', () => {
 });
 
 describe('facts of the whole battle', () => {
+  it('does not say who sits out a phase', () => {
+    const phases = { fromPhase: 'initiative', toPhase: 'movement' };
+    expect(
+      shown(GameEventType.PhaseChanged, {
+        ...phases,
+        sittingOut: ['foe-seen'],
+      }),
+    ).toEqual(phases);
+  });
+
   it('lists only swept pods in sight', () => {
     expect(
       shown(GameEventType.PhaseChanged, {
@@ -604,6 +642,35 @@ describe('facts of the whole battle', () => {
         heat: 3,
       }),
     ).toBeNull();
+    const attack = {
+      family: 'attack',
+      unitId: 'foe-unseen',
+      attackerId: 'own-1',
+      attackSequence: 40,
+      weaponId: 'laser',
+      hit: true,
+      location: 'head',
+      damage: 5,
+      changes: [{ location: 'head', armor: 4, structure: 3 }],
+    };
+    const told = (value: object, seen: Record<string, FogDetail>): unknown =>
+      shown(GameEventType.GmCorrectionApplied, value, audience({ seen }));
+    expect(told(attack, {})).toBeNull();
+    expect(
+      told({ ...attack, unitId: 'foe-seen' }, { 'foe-seen': 'contact' }),
+    ).toEqual({
+      family: 'attack',
+      unitId: 'foe-seen',
+      attackerId: 'own-1',
+      weaponId: 'laser',
+    });
+    // Its own unit, hit by somebody it does not see.
+    const { attackSequence: _number, ...known } = attack;
+    const own = { ...known, unitId: 'own-1' };
+    const { attackerId: _by, weaponId: _with, ...struck } = own;
+    expect(
+      told({ ...own, attackerId: 'foe-unseen', attackSequence: 40 }, {}),
+    ).toEqual(struck);
     const won = { family: 'initiative', winner: 'player', firstMover: 'x' };
     expect(shown(GameEventType.GmCorrectionApplied, won)).toEqual(won);
   });

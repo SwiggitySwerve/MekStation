@@ -36,10 +36,12 @@ import {
   pilotMovementFacts,
 } from './costContext';
 import { buildMovementEventPath } from './eventPath';
-import { lateralShiftMpSurcharge } from './eventPathDecomposition';
 import { groundTurnRulesForUnit } from './groundTurnRules';
 import { clearingJamMoveRefusal } from './jamClearingMove';
-import { lateralShiftUnitContextForUnit } from './lateralShift';
+import {
+  lateralShiftUnitContextForUnit,
+  resolveSingleForwardLateralShiftSurcharge,
+} from './lateralShift';
 import { moveGears } from './mixedMove';
 import { validateMixedMovement } from './mixedMoveValidation';
 import { validateProneTurn } from './proneTurn';
@@ -204,7 +206,7 @@ export function validateCommittedMovement(
   );
   const movementContext = committedMovementCostContext(input, context);
   const lateralShiftQualifies =
-    lateralShiftMpSurcharge({
+    resolveSingleForwardLateralShiftSurcharge({
       from,
       to: input.to,
       fromFacing: input.unit.facing,
@@ -444,26 +446,18 @@ function resolveAcceptedCommittedPath(input: {
     path: plannedPath!,
   });
 
-  if (
-    plannedResult.kind === 'accepted' &&
-    (projectionResult.kind === 'rejected' ||
-      (plannedResult.mpCost ?? Infinity) <
-        (projectionResult.mpCost ?? Infinity))
-  ) {
+  if (projectionResult.kind === 'accepted') {
+    return plannedResult.kind === 'accepted' &&
+      (plannedResult.mpCost ?? Infinity) < (projectionResult.mpCost ?? Infinity)
+      ? plannedResult
+      : projectionResult;
+  }
+  if (plannedResult.kind === 'accepted') {
     return plannedResult;
   }
-  if (projectionResult.kind === 'accepted') {
-    return projectionResult;
-  }
-  if (
-    plannedResult.kind === 'rejected' &&
-    projectionResult.kind === 'rejected'
-  ) {
-    const plannedCost = plannedResult.result.mpCost ?? Infinity;
-    const projectionCost = projectionResult.result.mpCost ?? Infinity;
-    return plannedCost < projectionCost ? plannedResult : projectionResult;
-  }
-  return projectionResult;
+  const plannedCost = plannedResult.result.mpCost ?? Infinity;
+  const projectionCost = projectionResult.result.mpCost ?? Infinity;
+  return plannedCost < projectionCost ? plannedResult : projectionResult;
 }
 
 function validateCandidateCommittedPath(input: {
@@ -473,13 +467,27 @@ function validateCandidateCommittedPath(input: {
   readonly context: ICommittedMovementContext;
   readonly heatGenerated: number;
 }): AcceptedCommittedPathResolution {
-  const pathValidation = validateOptionalCommittedPath(input);
-  if (pathValidation?.valid === false) {
-    return { kind: 'rejected', result: pathValidation };
+  const pathValidation = validateCommittedSuppliedPath({
+    input: input.input,
+    path: input.path,
+    from: input.from,
+    context: input.context,
+  });
+  if (!pathValidation.valid) {
+    return {
+      kind: 'rejected',
+      result: {
+        valid: false,
+        reason: pathValidation.reason,
+        details: pathValidation.details,
+        mpCost: pathValidation.mpCost,
+        heatGenerated: input.heatGenerated,
+      },
+    };
   }
   return {
     kind: 'accepted',
-    mpCost: pathValidation?.mpCost,
+    mpCost: pathValidation.mpCost,
     path: input.path,
   };
 }
@@ -560,32 +568,6 @@ function validateCommittedSuppliedPath(input: {
       input.context.movementCapability,
     ),
   });
-}
-
-function validateOptionalCommittedPath(input: {
-  readonly input: ICommittedMovementValidationInput;
-  readonly path: readonly IHexCoordinate[] | undefined;
-  readonly from: IHexCoordinate;
-  readonly context: ICommittedMovementContext;
-  readonly heatGenerated: number;
-}): ISuppliedMovementPathValidation | null {
-  if (input.path === undefined) return null;
-
-  const pathValidation = validateCommittedSuppliedPath({
-    input: input.input,
-    path: input.path,
-    from: input.from,
-    context: input.context,
-  });
-  if (pathValidation.valid) return pathValidation;
-
-  return {
-    valid: false,
-    reason: pathValidation.reason,
-    details: pathValidation.details,
-    mpCost: pathValidation.mpCost,
-    heatGenerated: input.heatGenerated,
-  };
 }
 
 function resolveValidatorRejection(input: {

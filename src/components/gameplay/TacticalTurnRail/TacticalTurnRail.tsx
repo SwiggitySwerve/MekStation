@@ -2,7 +2,7 @@
  * TacticalTurnRail
  *
  * Horizontal top-band rail that displays the activation order for the
- * current phase. Replaces `PhaseBanner` in the `top-band` ShellSlot.
+ * current phase. Replaces `PhaseBanner` above the board.
  *
  * Layout (desktop — one compact dark-ink strip, hairline dividers):
  *   [Round N / PHASE · pending] [Allied force chips] [Opposing force chips]
@@ -68,8 +68,6 @@ export function getPhaseBgClass(phase: GamePhase): string {
       return 'bg-orange-700';
     case GamePhase.Heat:
       return 'bg-yellow-700';
-    case GamePhase.End:
-      return 'bg-surface-raised';
     default:
       return 'bg-surface-raised';
   }
@@ -110,7 +108,7 @@ function BlockerBadge({
 // ---------------------------------------------------------------------------
 
 /**
- * TacticalTurnRail — replaces PhaseBanner in the `top-band` ShellSlot.
+ * TacticalTurnRail — replaces PhaseBanner above the board.
  *
  * Shows phase/round header, per-unit activation tokens, and blocker badge.
  * The drawer toggle (mobile record-sheet) is preserved from PhaseBanner.
@@ -134,7 +132,6 @@ export function TacticalTurnRail({
   drawer,
   phaseAdvanceControl,
   battleMorale,
-  wrapMorale,
   className = '',
 }: TacticalTurnRailProps): React.ReactElement {
   const phaseStripe = getPhaseBgClass(phase);
@@ -162,7 +159,6 @@ export function TacticalTurnRail({
         shortName: shortNames.get(unitId),
         side: unitStates[unitId]?.side ?? gameUnit?.side ?? null,
         status,
-        isActive: status === 'active',
         prone: !hidden && unitStates[unitId]?.prone === true,
       };
     });
@@ -208,7 +204,6 @@ export function TacticalTurnRail({
       : 'sm:grid-cols-2';
   const moraleReadout = battleMorale ? (
     <MoraleIndicator
-      variant="compact"
       battleMorale={battleMorale}
       sideOrder={forces.map((force) => force.side)}
       sideLabels={Object.fromEntries(
@@ -365,8 +360,7 @@ export function TacticalTurnRail({
         )}
       </div>
 
-      {moraleReadout &&
-        (wrapMorale ? wrapMorale(moraleReadout) : moraleReadout)}
+      {moraleReadout}
     </div>
   );
 }

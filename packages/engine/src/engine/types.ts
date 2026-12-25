@@ -131,8 +131,6 @@ export interface IAdaptedUnit extends IUnitGameState {
  * Available actions for a unit in the current phase.
  */
 export interface IAvailableActions {
-  /** Valid movement destinations */
-  readonly validMoves: readonly IHexCoordinate[];
   /** Valid attack targets with selectable weapons */
   readonly validTargets: readonly {
     readonly unitId: string;
@@ -145,33 +143,22 @@ export interface IAvailableActions {
 // =============================================================================
 
 /**
- * Static weapon data for the compendium adapter.
- * Matches IWeapon from the AI system but used for initial construction.
+ * The IWeapon fields a weapon has when first built from catalog data.
  */
-export interface IWeaponData {
-  /** Weapon identifier (e.g. "medium-laser") */
-  readonly id: string;
-  /** Display name */
-  readonly name: string;
-  /** Short range in hexes */
-  readonly shortRange: number;
-  /** Medium range in hexes */
-  readonly mediumRange: number;
-  /** Long range in hexes */
-  readonly longRange: number;
-  /** Extreme range in hexes, when catalog data provides it */
-  readonly extremeRange?: number;
-  /** Damage per hit */
-  readonly damage: number;
-  /** Heat generated when fired */
-  readonly heat: number;
-  /** Minimum range (0 = no minimum) */
-  readonly minRange: number;
-  /** Ammo per ton (-1 = energy weapon) */
-  readonly ammoPerTon: number;
-  /** Whether this weapon is destroyed */
-  readonly destroyed: boolean;
-}
+export type IWeaponData = Pick<
+  IWeapon,
+  | 'id'
+  | 'name'
+  | 'shortRange'
+  | 'mediumRange'
+  | 'longRange'
+  | 'extremeRange'
+  | 'damage'
+  | 'heat'
+  | 'minRange'
+  | 'ammoPerTon'
+  | 'destroyed'
+>;
 
 // =============================================================================
 // Adapter Options

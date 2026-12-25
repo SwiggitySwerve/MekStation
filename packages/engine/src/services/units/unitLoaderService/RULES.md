@@ -37,8 +37,8 @@ a recovery switch.
 mutating its input. It is the only switch that creates missing critical-entry
 mounts: ammo, bomb bays, sinks, grouped
 source weapons, CASE, electronics and mobility enhancements. The exhaustive
-kind switch has no default arm: armor and structure markers,
-configuration-system and unclassified kinds explicitly return no allocations.
+kind switch has no default arm: armor and structure markers and unclassified
+kinds explicitly return no allocations.
 A new kind requires its own arm and must satisfy the never check.
 Marker cells stay in the residual and notice; recognition grants them no
 recovery or hydration.
@@ -52,6 +52,8 @@ remain in the callable switch.
 supply them only when the summary relies on cells for placement, meaning
 some entry has a location and no slots, as in a catalog summary. An empty
 summary, unallocated entries and explicitly placed entries rely on nothing.
+A native MTF file and a catalog unit always take them from their cells
+(`cellsAreSource`), since their list never names a heat sink or a bin.
 A save lists the mounts recovered from an empty-summary source with their
 slots and writes its source-only heat sink cells back. So the reopen keeps
 those cells source-only instead of adding sinks
@@ -278,9 +280,9 @@ This module owns validated definition loading and editor-session admission.
 registry owns their accepted contract discriminators and available store mapper.
 
 - Canonical identity is `(family, id)`; omitted family means `battlemechs`.
-- `loadUnitDefinition(id)` and `loadUnitDefinition(family, id)` read canonical
-  definitions. A third source argument selects custom definitions. The existing
-  reader/reference overload remains available for import and validation callers.
+- `loadUnitDefinition(family, id)` reads canonical definitions. A third source
+  argument selects custom definitions. The existing reader/reference overload
+  remains available for import and validation callers.
 - The legacy reader/reference overload validates supplied data without looking
   up a catalog. An omitted family means `battlemechs`; every call checks the
   definition's discriminator against its family.
@@ -348,8 +350,7 @@ registry owns their accepted contract discriminators and available store mapper.
   mount using the shared equipment resolver and location/mount owners.
 - Engine identities use the BLK engine owner. Unsupported identities throw
   `UnsupportedVehicleConfigurationError`,
-  a subtype of `UnsupportedUnitConfigurationError`, with code
-  `unsupported-configuration`, field and value. Unsupported motion and armor
+  a subtype of `UnsupportedUnitConfigurationError`, with field and value. Unsupported motion and armor
   identities also fail explicitly. Invalid/missing facts remain parse errors.
   The error message is plain sentence-case copy shown to users, such as "The
   vehicle editor cannot open vehicles with heavy industrial armor yet."; it never

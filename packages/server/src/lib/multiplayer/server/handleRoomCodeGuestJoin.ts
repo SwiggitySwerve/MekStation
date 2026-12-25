@@ -244,6 +244,7 @@ export async function handleRoomCodeGuestJoin(
   };
   const fanout = liveFanoutDeps(
     deps,
+    channel,
     grant.campaignId,
     grant.grantId,
     principal,
@@ -274,7 +275,20 @@ export async function handleRoomCodeGuestJoin(
     fanout,
     grantCursorFromReplicaCursor(lastCursor),
   );
-  await sendReplicaSnapshot(deps, grant.campaignId, grant.grantId, replica);
+  // Rejoin: the baseline comes from replica state. The grant channel started
+  // from the persisted cursor, so history is not re-sent.
+  const read = await replica.readReplicaState(
+    grant.campaignId,
+    grant.grantId,
+    foldRoomCodeGuestReplica,
+  );
+  sendGuestSnapshot(
+    deps,
+    grant.campaignId,
+    read.state,
+    Math.max(0, read.lastDeliverySequence - 1),
+    channel.nowIso(),
+  );
   // Preserve all buffered frames; only launch replay/live overlap is deduped.
   releaseSnapshot();
   return 'served';
@@ -346,7 +360,6 @@ async function hydrateFirstJoin(args: {
     deps.entry.campaignId,
     hostEvents,
     built.page.items,
-    built.page.deliveryEpochId,
     nowIso,
     deps.entry.hostPlayerId,
     (state) => campaignGrantPageView(built.page, state),
@@ -408,56 +421,20 @@ function flushPendingLive(
 }
 
 /**
- * Rejoin hydration from replica state. The grant channel is then
- * started from the persisted cursor so history is not re-sent.
- */
-async function sendReplicaSnapshot(
-  deps: IHandleRoomCodeGuestJoinDeps,
-  campaignId: string,
-  grantId: string,
-  replica: SQLiteCampaignReplicaStore,
-): Promise<void> {
-  const read = await replica.readReplicaState(
-    campaignId,
-    grantId,
-    foldRoomCodeGuestReplica,
-  );
-  const channel = deps.grantChannel;
-  if (channel == null) return;
-  const ts = channel.nowIso();
-  deps.send({
-    kind: 'CampaignSnapshot',
-    matchId: deps.matchId,
-    ts,
-    event: roomCodeGuestClientSnapshotEvent({
-      campaignId,
-      matchId: deps.matchId,
-      state: read.state,
-      ts,
-      authorPlayerId: deps.entry.hostPlayerId,
-      revision: Math.max(0, read.lastDeliverySequence - 1),
-    }),
-  });
-}
-
-/**
- * Packs live-session deps after grantChannel has already been proven
- * non-null by handleRoomCodeGuestJoin. Ingest-only since the delivery
+ * Packs live-session deps around the grant channel that
+ * handleRoomCodeGuestJoin found present. Ingest-only since the delivery
  * unification: the session keeps the durable replica caught up and
  * never carries the client wire.
  */
 function liveFanoutDeps(
   joinDeps: IHandleRoomCodeGuestJoinDeps,
+  channel: ICampaignGrantChannelDeps,
   campaignId: string,
   grantId: string,
   principal: ReturnType<typeof mintVerifiedPrincipal>,
   projectDeps: IProjectCampaignStreamDeps,
   replica: SQLiteCampaignReplicaStore,
 ) {
-  const channel = joinDeps.grantChannel;
-  if (channel == null) {
-    throw new Error('live fan-out requires grant channel deps');
-  }
   return {
     matchId: joinDeps.matchId,
     campaignId,

@@ -31,7 +31,7 @@ export const focusChip = (page: Page): Locator =>
   page.getByTestId('compact-focus');
 
 /**
- * The active seat's Hold position: the movement lock-in with an empty
+ * The active seat's Hold Position: the movement lock-in with an empty
  * route. Opens the orders panel only when the lock-in is not already on
  * the board, and fails rather than returning a control that would submit
  * a plotted move instead of a Stationary one.
@@ -43,7 +43,7 @@ export async function holdPosition(page: Page): Promise<Locator> {
     timeout: STEP_TIMEOUT,
   });
   if (!(await lock.isVisible())) await orders.click();
-  await expect(lock).toHaveAccessibleName(/^Hold position/, {
+  await expect(lock).toHaveAccessibleName(/^Hold Position/, {
     timeout: STEP_TIMEOUT,
   });
   await expect(lock).toBeEnabled();
@@ -128,7 +128,7 @@ export async function advancePhase(...pages: readonly Page[]): Promise<Page> {
 
 /** Click the one enabled Pass once and return the page that sent it. */
 export async function passActivation(...pages: readonly Page[]): Promise<Page> {
-  const sender = await exclusiveSender(pages, pass, 'Pass activation');
+  const sender = await exclusiveSender(pages, pass, 'Pass Activation');
   await pass(sender).click();
   return sender;
 }

@@ -48,6 +48,7 @@ import type {
   IAdvancePhaseIntent,
   IIntentPayload,
   ILobbyUpdated,
+  IOwnPicks,
   MatchPauseReason,
 } from '@/types/multiplayer/Protocol';
 
@@ -62,7 +63,6 @@ import {
   type IntentNoticeKind,
   connectMultiplayerSession,
   resetMultiplayerConnectionState,
-  sendClientIntent,
 } from './useMultiplayerSession.helpers';
 
 // =============================================================================
@@ -130,17 +130,13 @@ export interface IUseMultiplayerSessionOptions {
    * the React hook doesn't need a real WS server).
    */
   readonly socketFactory?: IConnectOptions['socketFactory'];
-  /**
-   * Optional starting `lastSeq` for resume-on-mount. Defaults to -1
-   * (full replay). The page passes through whatever the client.lastSeq
-   * was on its previous connection.
-   */
-  readonly lastSeq?: number;
 }
 
 export interface IUseMultiplayerSessionResult {
   readonly status: MultiplayerStatus;
   readonly lobbyState: ILobbyUpdated | null;
+  /** The units this player chose in the lobby; the server tells nobody else. */
+  readonly ownPicks: IOwnPicks | null;
   readonly events: readonly unknown[];
   readonly error: IMultiplayerError | null;
   readonly sendIntent: (intent: IIntentPayload) => void;
@@ -221,6 +217,7 @@ export function useMultiplayerSession(
 ): IUseMultiplayerSessionResult {
   const [status, setStatus] = useState<MultiplayerStatus>('idle');
   const [lobbyState, setLobbyState] = useState<ILobbyUpdated | null>(null);
+  const [ownPicks, setOwnPicks] = useState<IOwnPicks | null>(null);
   const [events, setEvents] = useState<readonly unknown[]>([]);
   const [error, setError] = useState<IMultiplayerError | null>(null);
   const [lastSeq, setLastSeq] = useState<number>(-1);
@@ -276,6 +273,7 @@ export function useMultiplayerSession(
       setLastSeq,
       setLobbyState,
       setMirrorLog,
+      setOwnPicks,
       setPausedInfo,
       setProjectionSignal,
       setStatus,
@@ -290,7 +288,7 @@ export function useMultiplayerSession(
   }, [url, matchId, auth?.playerId]);
 
   const sendIntent = useCallback((intent: IIntentPayload) => {
-    sendClientIntent(clientRef.current, intent);
+    clientRef.current?.send(intent);
   }, []);
 
   // Build the mirror session + its event list from the uncapped log.
@@ -346,6 +344,7 @@ export function useMultiplayerSession(
         : 'error'
       : status,
     lobbyState,
+    ownPicks,
     events,
     error: mirrorBlocked
       ? {

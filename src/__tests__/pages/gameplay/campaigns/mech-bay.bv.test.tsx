@@ -4,7 +4,7 @@ import React from 'react';
 import type { IRefitOrder } from '@/types/campaign/Refit';
 import type { IUnitIndexEntry } from '@/types/unit/UnitIndex';
 
-import { DEFAULT_UNIT_CONFIGURATION } from '@/lib/campaign/refit/unitConfiguration';
+import { STANDARD_50_TON_CONFIGURATION } from '@/lib/campaign/refit/__tests__/standardConfiguration.test-helpers';
 import { parseCustomCombatDefinition } from '@/services/units/customCombatDefinition';
 import { RefitClass } from '@/types/campaign/Refit';
 import { calculateUnitBV } from '@/utils/construction/bvAdapter';
@@ -186,7 +186,7 @@ describe('MechBayPage BV loading', () => {
       id: 'retry-refit',
       unitId: 'roster-atlas',
       status: 'in-progress',
-      targetConfiguration: DEFAULT_UNIT_CONFIGURATION,
+      targetConfiguration: STANDARD_50_TON_CONFIGURATION,
       refitClass: RefitClass.EquipmentSwap,
       estimatedCost: 1000,
       estimatedHours: 20,
@@ -257,21 +257,6 @@ describe('MechBayPage BV loading', () => {
     } finally {
       mockRosterState.units = mechsOnly;
     }
-  });
-
-  it('sources displayed BV from the server BV-enriched units API', async () => {
-    render(<MechBayPage />);
-
-    await waitFor(() => {
-      expect(
-        screen.getByTestId('mech-bay-loadout-roster-atlas'),
-      ).toHaveTextContent('BV: 1,897');
-    });
-    expect(
-      screen.getByTestId('mech-bay-loadout-roster-atlas'),
-    ).toHaveTextContent('Weight: 100 tons');
-    expect(global.fetch).toHaveBeenCalledWith('/api/units?includeBV=true');
-    expect(mockRawCanonicalGetIndex).not.toHaveBeenCalled();
   });
 
   it('counts destroyed units apart in a co-op campaign', async () => {

@@ -36,7 +36,6 @@ import {
   type CampaignPersistenceSaveResult,
 } from './useCampaignPersistenceStore';
 import { createCampaignDayActions } from './useCampaignStore.dayActions';
-import { persistCampaignRecord } from './useCampaignStore.persistence';
 import { createCampaignSalvageActions } from './useCampaignStore.salvageActions';
 import { createForcesStore } from './useForcesStore';
 import { createMissionsStore } from './useMissionsStore';
@@ -254,12 +253,7 @@ function saveCampaignAction(
   get: CampaignGet,
 ): CampaignStore['saveCampaign'] {
   return () => {
-    const {
-      campaign,
-      pendingBattleOutcomes,
-      processedBattleIds,
-      reviewedBattleIds,
-    } = get();
+    const { campaign } = get();
     if (!campaign) {
       return { committed: false, reason: 'no campaign loaded' };
     }
@@ -276,12 +270,6 @@ function saveCampaignAction(
       updatedAt: new Date().toISOString(),
     };
     set({ campaign: updatedCampaign, ...battleState });
-    persistCampaignRecord(
-      updatedCampaign,
-      pendingBattleOutcomes,
-      processedBattleIds,
-      reviewedBattleIds,
-    );
     if (updatedCampaign.coopSession) {
       return useCampaignPersistenceStore
         .getState()
@@ -324,26 +312,25 @@ function appendActivityLogEntryAction(
   set: CampaignSet,
   get: CampaignGet,
 ): CampaignStore['appendActivityLogEntry'] {
-  return (entry: IActivityLogEntry) => {
-    const filtered = get().activityLog.filter((e) => e.id !== entry.id);
+  return (...entries) => {
+    if (entries.length === 0) return;
     const { campaign } = get();
-    const isOpenCampaign =
-      campaign && (entry.campaignId ?? campaign.id) === campaign.id;
-    const next = [
-      ...filtered,
-      isOpenCampaign
-        ? {
-            campaignDate: campaign.currentDate.toISOString().slice(0, 10),
-            ...entry,
-          }
-        : entry,
-    ];
-    set({
-      activityLog:
-        next.length > ACTIVITY_LOG_MAX_ENTRIES
-          ? next.slice(next.length - ACTIVITY_LOG_MAX_ENTRIES)
-          : next,
-    });
+    let { activityLog } = get();
+    for (const entry of entries) {
+      const isOpenCampaign =
+        campaign && (entry.campaignId ?? campaign.id) === campaign.id;
+      activityLog = [
+        ...activityLog.filter((e) => e.id !== entry.id),
+        isOpenCampaign
+          ? {
+              campaignId: campaign.id,
+              campaignDate: campaign.currentDate.toISOString().slice(0, 10),
+              ...entry,
+            }
+          : entry,
+      ].slice(-ACTIVITY_LOG_MAX_ENTRIES);
+    }
+    set({ activityLog });
   };
 }
 

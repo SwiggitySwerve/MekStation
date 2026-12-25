@@ -1,8 +1,4 @@
-import type {
-  IHex,
-  IHexCoordinate,
-  IHexGrid,
-} from '@/types/gameplay/HexGridInterfaces';
+import type { IHex, IHexCoordinate } from '@/types/gameplay/HexGridInterfaces';
 
 import {
   type ITerrainFeature,
@@ -25,23 +21,7 @@ import { terrainBlocksNonDiagramLOS } from './lineOfSight.geometry';
 import { terrainFeaturesFromString } from './terrainEncoding';
 import { isDropShipUnit, isGroundedUnit } from './unitFootprint';
 
-export {
-  groundedDropShipFootprint,
-  isDropShipUnit,
-  isGroundedUnit,
-} from './unitFootprint';
-
 export const GROUNDED_DROPSHIP_COVER_HEIGHT = 10;
-
-/**
- * Parse terrain features from a hex's terrain string.
- * Handles both simple terrain type strings and JSON-encoded feature arrays.
- */
-export function parseTerrainFeatures(
-  terrainString: string,
-): readonly ITerrainFeature[] {
-  return terrainFeaturesFromString(terrainString);
-}
 
 /**
  * Get the effective height of a terrain feature for LOS blocking.
@@ -351,7 +331,7 @@ export function terrainFeatureAffectsLOS(options: {
 function buildingFeatureForTerrain(
   terrainString: string | undefined,
 ): ITerrainFeature | undefined {
-  return parseTerrainFeatures(terrainString ?? TerrainType.Clear).find(
+  return terrainFeaturesFromString(terrainString ?? TerrainType.Clear).find(
     (feature) => feature.type === TerrainType.Building,
   );
 }
@@ -387,26 +367,4 @@ export function sameBuildingHexCount(
   }
 
   return 1;
-}
-
-export function getBlockingTerrain(
-  hex: IHexCoordinate,
-  grid: IHexGrid,
-): TerrainType | undefined {
-  const hexData = grid.hexes.get(coordToKey(hex));
-  if (!hexData) {
-    return undefined;
-  }
-
-  for (const feature of parseTerrainFeatures(hexData.terrain)) {
-    const props = TERRAIN_PROPERTIES[feature.type];
-    if (interveningLosDensity(feature) > 0) {
-      continue;
-    }
-    if (props?.blocksLOS) {
-      return feature.type;
-    }
-  }
-
-  return undefined;
 }

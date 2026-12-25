@@ -237,7 +237,6 @@ function resolveCriticalHitOutcomeForLocation(options: {
     runningComponentDamage,
     roller,
     undefined,
-    undefined,
     {
       pilotAbilities: initialState.pilotAbilities ?? [],
       edgePointsRemaining: currentState.edgePointsRemaining,
@@ -245,6 +244,7 @@ function resolveCriticalHitOutcomeForLocation(options: {
       unitId: initialState.unitId,
       criticalHitModifier: ctx.criticalHitModifier,
       optionalRules: ctx.optionalRules,
+      gyroType: ctx.gyroType,
     },
   );
 }
@@ -312,14 +312,11 @@ function resolveDamageDestruction(
   }
 
   return {
-    state:
-      stateAfterDestruction.destroyed === false
-        ? {
-            ...stateAfterDestruction,
-            destroyed: true,
-            destructionCause: eventCause,
-          }
-        : stateAfterDestruction,
+    state: {
+      ...stateAfterDestruction,
+      destroyed: true,
+      destructionCause: eventCause,
+    },
     destroyed: true,
     cause: eventCause,
   };

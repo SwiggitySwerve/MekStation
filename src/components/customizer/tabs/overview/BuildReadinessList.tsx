@@ -109,27 +109,14 @@ export function BuildReadinessList({
               data-severity={row.severity}
             >
               <span className="mt-1 flex shrink-0 self-start">
-                {row.pending && row.severity === 'ok' ? (
-                  <AppIcon
-                    name="circle"
-                    size="inline"
-                    label="Pending"
-                    data-readiness-icon="pending"
-                    className="text-text-theme-muted"
-                  />
-                ) : (
-                  <BuildStateIcon
-                    state={row.severity === 'ok' ? 'ready' : row.severity}
-                  />
-                )}
+                <BuildStateIcon
+                  state={row.severity === 'ok' ? 'ready' : row.severity}
+                />
               </span>
               <div className="min-w-0 flex-1">
                 <p className="text-text-theme-primary text-sm font-medium">
                   <span className="sr-only">
-                    {row.pending && row.severity === 'ok'
-                      ? 'Pending'
-                      : SEVERITY_WORD[row.severity]}
-                    :{' '}
+                    {SEVERITY_WORD[row.severity]}:{' '}
                   </span>
                   {row.label}
                 </p>

@@ -159,9 +159,8 @@ export interface IQuickGameScenarioConfig {
     | 'ConvoyEscort'
     | 'ConvoyRaid';
   /**
-   * AI difficulty tier. Per `polish-wave-6.2-gaps` (gap #4), the Quick
-   * Game UI exposes the four AI tiers (the same ones the campaign system
-   * uses for opfor generation). Default: `Regular`.
+   * AI difficulty tier, the same four the campaign system
+   * uses for opfor generation. Default: `Regular`.
    */
   readonly aiTier?: 'Green' | 'Regular' | 'Veteran' | 'Elite';
   /** Enemy faction */
@@ -180,7 +179,7 @@ export interface IQuickGameScenarioConfig {
   readonly optionalRules?: readonly string[];
   /** Biome preference */
   readonly biome?: string;
-  /** Campaign year for unit filtering (optional). When set, units are filtered by introduction/extinction dates. Defaults to 3025 (Late Succession Wars). See isAvailableInYear() in availabilityUtils for filtering logic. */
+  /** Campaign year for unit filtering (optional). When set, units are filtered by introduction/extinction dates. Defaults to 3025 (Late Succession Wars). See isAvailableInYear() in types/core/ITemporalEntity for filtering logic. */
   readonly year?: number;
 }
 
@@ -235,7 +234,7 @@ export interface IQuickGameState {
   isDirty: boolean;
   /**
    * Debug `?seed=N` override parsed from the quick-game page's query string
-   * (design D5, mirrors `multiplayerHttpServer.js`'s MP seed parse). Consumed by
+   * (mirrors `multiplayerHttpServer.js`'s MP seed parse). Consumed by
    * `startBattle` / `startSpectatorMode` / `startInteractiveSkirmish` via
    * `createEngineForQuickGame`; `null` (absent/invalid) falls back to
    * `Date.now()`. Not persisted across sessions (excluded from the store's
@@ -278,12 +277,14 @@ export interface IQuickGameActions {
   startGame: () => boolean;
   /**
    * Set (or clear, via `null`) the debug `?seed=N` override read from the
-   * quick-game page's query string (design D5). Consumed internally by the
+   * quick-game page's query string. Consumed internally by the
    * three start actions below via `createEngineForQuickGame`.
    */
   setSeedOverride: (seed: number | null) => void;
-  /** Run auto-resolved battle via GameEngine */
+  /** Play the whole battle without the player and record its result */
   startBattle: () => Promise<void>;
+  /** Give up the battle `startBattle` is still playing; nothing is recorded */
+  stopBattle: () => void;
   /** Launch spectator mode (AI vs AI) via InteractiveSession */
   startSpectatorMode: () => Promise<void>;
   /** Launch a human-controlled skirmish via InteractiveSession */
@@ -303,10 +304,6 @@ export interface IQuickGameActions {
   clearGame: () => void;
   /** Clear error */
   clearError: () => void;
-  /** Restore from session storage */
-  restoreFromSession: () => boolean;
-  /** Save to session storage */
-  saveToSession: () => void;
 }
 
 // =============================================================================

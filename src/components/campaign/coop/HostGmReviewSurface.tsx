@@ -29,10 +29,11 @@ import type { ICommandAuthorityProjection } from '@/types/command-screen';
 import { CampaignPanel } from '@/components/campaign/CampaignPanel';
 import { CampaignFact, CampaignRow } from '@/components/campaign/CampaignRow';
 import { LifecycleStateBanner } from '@/components/common/LifecycleStateBanner';
-import { Badge, Button, Notice } from '@/components/ui';
+import { Badge, Button } from '@/components/ui';
 import { COMMAND_PATH_LABELS } from '@/lib/command-screen/commandAuthorityProjection';
 import { formatCBills } from '@/types/campaign/Money';
 
+import { LifecycleRecoveryNotice } from './LifecycleRecoveryNotice';
 import { guestName } from './useCoopParticipants';
 import { VetoConfirmationDialog } from './VetoConfirmationDialog';
 
@@ -48,15 +49,6 @@ export interface HostGmReviewSurfaceProps {
    * `CampaignGmArbiter.decide(proposalId, decision)`.
    */
   readonly onDecide: (proposalId: string, decision: GmDecision) => void;
-  /**
-   * The secondary controls. Each renders only when its handler is
-   * supplied: a Preview, Manual or GM Fix button with nothing behind it
-   * would be a control that does nothing when pressed. The dashboard
-   * mount supplies none of them, so it shows Approve and Veto only.
-   */
-  readonly onPreview?: (proposalId: string) => void;
-  readonly onManualTakeover?: (proposalId: string) => void;
-  readonly onGmCorrection?: (proposalId: string) => void;
   readonly authorityProjection?: ICommandAuthorityProjection;
   /** Names of the session's players, by player id. */
   readonly playerNames?: ReadonlyMap<string, string>;
@@ -74,8 +66,6 @@ export interface HostGmReviewSurfaceProps {
    * the condition holds.
    */
   readonly onClearLifecycleRefusal?: () => void;
-  /** Optional class override for the surface container. */
-  readonly className?: string;
 }
 
 // =============================================================================
@@ -144,9 +134,7 @@ const GM_BLOCKED_REASON_ID = 'gm-command-blocked-reason';
 
 /**
  * The host's GM review surface — a list of pending guest proposals,
- * each with campaign context and an approve / veto control pair, plus a
- * Preview, Manual or GM Fix button for each of those handlers the caller
- * supplies (none is rendered without its handler).
+ * each with campaign context and an approve / veto control pair.
  *
  * In `auto-approve` mode the pending queue is always empty, so the
  * surface renders an explicit empty state.
@@ -154,14 +142,10 @@ const GM_BLOCKED_REASON_ID = 'gm-command-blocked-reason';
 export function HostGmReviewSurface({
   pending,
   onDecide,
-  onPreview,
-  onManualTakeover,
-  onGmCorrection,
   authorityProjection,
   playerNames,
   lifecycle,
   onClearLifecycleRefusal = () => {},
-  className = '',
 }: HostGmReviewSurfaceProps): React.ReactElement {
   // The proposal a veto has been raised against, or null. Holding the
   // entry rather than the id keeps the dialog's summary in step with the
@@ -229,7 +213,6 @@ export function HostGmReviewSurface({
       // Programmatically focusable so focus has somewhere to land when the
       // control it came from no longer exists. Never in the tab order.
       tabIndex={-1}
-      className={className}
     >
       <CampaignPanel title="GM Review — Pending Guest Proposals" level={3}>
         {/*
@@ -276,64 +259,13 @@ export function HostGmReviewSurface({
           </p>
         )}
 
-        {/* The typed recovery the refusal names. It commits nothing - it
-          clears the local hint so the SERVER answers again - which is
-          what makes it safe to offer to an actor whose last command was
-          refused. */}
         {lifecycle?.recovery && (
-          <Notice
-            tone="info"
-            className="mb-3"
-            action={
-              lifecycle.recovery.actionable && (
-                <Button
-                  ref={recoveryRef}
-                  type="button"
-                  variant="primary"
-                  data-testid="gm-lifecycle-recovery"
-                  data-recovery-code={lifecycle.recovery.code}
-                  onClick={onClearLifecycleRefusal}
-                >
-                  {lifecycle.recovery.label}
-                </Button>
-              )
-            }
-          >
-            <p data-testid="gm-lifecycle-recovery-description">
-              {lifecycle.recovery.description}
-            </p>
-            {/*
-            What the SERVER said to do, verbatim - as information, never as
-            the button's label. The authority's actions are strings like
-            `resync-to-active-head`, and the control only clears a local
-            hint, so labelling the button with the instruction would promise
-            a movement pressing it cannot perform (finding #93). Shown anyway
-            because it is the only real recovery anyone has named.
-          */}
-            {lifecycle.recovery.serverAction && (
-              <p
-                data-testid="gm-lifecycle-recovery-server-action"
-                data-server-action={lifecycle.recovery.serverAction}
-                className="text-text-theme-secondary mt-1"
-              >
-                Server instruction: {lifecycle.recovery.serverAction}
-              </p>
-            )}
-            {/*
-            A rebuild has nothing to press. The stream reopens on lease
-            expiry, release, or activation, so the recovery is stated and the
-            button is deliberately absent.
-          */}
-            {!lifecycle.recovery.actionable && (
-              <p
-                data-testid="gm-lifecycle-recovery-wait"
-                data-recovery-code={lifecycle.recovery.code}
-                className="mt-2 font-medium"
-              >
-                {lifecycle.recovery.label}
-              </p>
-            )}
-          </Notice>
+          <LifecycleRecoveryNotice
+            recovery={lifecycle.recovery}
+            side="gm"
+            buttonRef={recoveryRef}
+            onClear={onClearLifecycleRefusal}
+          />
         )}
 
         {pending.length === 0 ? (
@@ -381,14 +313,6 @@ export function HostGmReviewSurface({
                   }
                   actions={
                     <>
-                      {onPreview && (
-                        <Button
-                          data-testid={`preview-${proposalId}`}
-                          onClick={() => onPreview(proposalId)}
-                        >
-                          Preview
-                        </Button>
-                      )}
                       <Button
                         data-testid={`approve-${proposalId}`}
                         disabled={refused}
@@ -423,22 +347,6 @@ export function HostGmReviewSurface({
                       >
                         Veto
                       </Button>
-                      {onManualTakeover && (
-                        <Button
-                          data-testid={`manual-takeover-${proposalId}`}
-                          onClick={() => onManualTakeover(proposalId)}
-                        >
-                          Manual
-                        </Button>
-                      )}
-                      {onGmCorrection && (
-                        <Button
-                          data-testid={`gm-correction-${proposalId}`}
-                          onClick={() => onGmCorrection(proposalId)}
-                        >
-                          GM Fix
-                        </Button>
-                      )}
                     </>
                   }
                 />

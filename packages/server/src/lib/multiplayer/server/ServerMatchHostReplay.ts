@@ -20,6 +20,7 @@ import {
   openingHidesMinefields,
   playerMinefieldEvents,
 } from '@/lib/battle-session/hiddenMinefields';
+import { isSecretOrder } from '@/lib/battle-session/sealedChoices';
 import {
   AuthorizedViewerError,
   AuthorizedViewerResolver,
@@ -52,13 +53,19 @@ import {
 import { nowIso } from '@/types/multiplayer/Protocol';
 import { buildVisibilityState } from '@/utils/gameplay/visibility';
 
-import { fogAccess, fullRecordConfig, type FogFrames } from './fogFrames';
+import {
+  fogAccess,
+  fullRecordConfig,
+  leadsMatch,
+  type FogFrames,
+} from './fogFrames';
 import {
   peerChannelRefusal,
   refuseFogSocket,
   FOG_REFUSAL,
   socketRefusal,
 } from './fogMatchAdmission';
+import { ownPicks, picksUnitsInLobby } from './lobby/sealedPicks';
 import { lobbyUpdate } from './lobbyUpdate';
 
 /** Reads the peers a match was logged with. */
@@ -135,7 +142,7 @@ export async function sendReplay(
           .events.find(
             (event) =>
               event.sequence < fromSeq &&
-              isMatchWireSealedDeclaration(event) &&
+              (isMatchWireSealedDeclaration(event) || isSecretOrder(event)) &&
               !held.has(event.sequence),
           )
       : undefined;
@@ -161,11 +168,13 @@ export async function sendReplay(
     }
     const outbound =
       playerId != null
-        ? stampReplayDeliveries(
-            ctx.deliveryCursors,
-            playerId,
-            events,
-            guarded.frames,
+        ? ctx.deliveryCursors.assignTogether(() =>
+            stampReplayDeliveries(
+              ctx.deliveryCursors,
+              playerId,
+              events,
+              guarded.frames,
+            ),
           )
         : guarded.frames;
     const start = outbound.start;
@@ -382,12 +391,8 @@ export async function handleSessionJoin(
    * The FIRST authority sequence to send, not the last one the client
    * already holds.
    *
-   * It used to mean the latter and this function added one. Two callers'
-   * conventions then met here without either being named: a delivery
-   * cursor resolves to the first frame a viewer LACKS, and adding one to
-   * that skipped exactly the frame a gap recovery had asked for. Naming
-   * the convention is the fix — the caller knows which number it has, and
-   * this function no longer guesses.
+   * A delivery cursor already resolves to the first frame a viewer LACKS;
+   * adding one to it would skip the frame a gap recovery asked for.
    */
   fromSeq?: number,
   requestedMatchId = ctx.matchId,
@@ -498,6 +503,8 @@ function sendLobbyBaseline(
     return false;
   }
   if (guarded.kind === 'send') ctx.safeSend(socket, guarded.value);
+  if (picksUnitsInLobby(meta))
+    ctx.safeSend(socket, ownPicks(meta, viewer.principalId));
   return true;
 }
 
@@ -603,6 +610,7 @@ async function sealedChoiceAudienceContext(ctx: IServerMatchHostReplayContext) {
       Number.MAX_SAFE_INTEGER,
       meta.seats ?? [],
       fullRecordConfig(meta.config),
+      (viewer) => leadsMatch(meta, viewer),
     );
   } catch {
     // Without seats nothing sealed is shown, and no dice of a mined battle.
@@ -612,6 +620,7 @@ async function sealedChoiceAudienceContext(ctx: IServerMatchHostReplayContext) {
   }
 }
 
+/** Copies match side assignments, grid, and optionalRules onto engine state for fog filtering. */
 export function withVisibilityAssignments(
   state: IGameState,
   meta: IMatchMeta,

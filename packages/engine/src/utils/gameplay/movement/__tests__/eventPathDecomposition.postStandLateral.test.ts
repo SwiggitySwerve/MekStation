@@ -1,11 +1,10 @@
 /**
  * Focused tests for G9 post-stand lateral decomposition in
  * `eventPathDecomposition.ts`:
- * - Distinguishes `startedProne: true` (emits `standUp` step 0 and prices
- *   total `mpUsed = standUp.mpCost + lateralCost`) from `startsAfterStanding: true`
- *   with pre-subtracted reserve costs via `resolveDecompositionMpUsedForLateralShift`
+ * - Takes `startsAfterStanding: true` with reserve costs pre-subtracted via
+ *   `resolveDecompositionMpUsedForLateralShift`
  *   (the `gameSessionMovementTerrain.ts` and `movementCommit.ts` caller contract).
- * - Preserves `standUp` step, 0-based contiguous step indexes, terrain entry,
+ * - Preserves 0-based contiguous step indexes, terrain entry,
  *   exact MP conservation, ordinary post-stand turn tie semantics (`1 < 1`
  *   false), and established chassis-fact legality via existing pure owners.
  *
@@ -92,20 +91,20 @@ const BIPED_CAP: IMovementCapability = {
 };
 
 describe('eventPathDecomposition post-stand lateral decomposition (G9)', () => {
-  it('decomposes startedProne MA QuadMek forward lateral shifts into [standUp(0), lateral(1)] with exact MP conservation across directions and facings', () => {
+  it('decomposes post-stand MA QuadMek forward lateral shifts into [lateral(0)] with exact MP conservation across directions and facings', () => {
     const clearGrid = makeGrid();
 
-    // Front-right Clear Walk: 2 (standUp) + 1 (Clear lateral, +0 surcharge) = 3 MP.
+    // Front-right Clear Walk: 1 MP (Clear lateral, +0 surcharge).
     const right = decomposeMovementSteps({
       from: ORIGIN,
       to: LATERAL_RIGHT,
       fromFacing: Facing.North,
       toFacing: Facing.North,
       movementType: MovementType.Walk,
-      mpUsed: 3,
+      mpUsed: 1,
       path: [ORIGIN, LATERAL_RIGHT],
       grid: clearGrid,
-      startedProne: true,
+      startsAfterStanding: true,
       movementCapability: QUAD_CAP,
       movementContext: {
         declaredMovementType: MovementType.Walk,
@@ -115,15 +114,8 @@ describe('eventPathDecomposition post-stand lateral decomposition (G9)', () => {
     expect(right).toEqual({
       steps: [
         {
-          kind: 'standUp',
-          index: 0,
-          at: ORIGIN,
-          mpCost: 2,
-          psrTriggered: true,
-        },
-        {
           kind: 'lateral',
-          index: 1,
+          index: 0,
           direction: 'right',
           from: ORIGIN,
           to: LATERAL_RIGHT,
@@ -133,22 +125,22 @@ describe('eventPathDecomposition post-stand lateral decomposition (G9)', () => {
       ],
       hexesMoved: 1,
       straightHexes: 1,
-      turningMpCost: 2,
+      turningMpCost: 0,
       netDisplacement: 1,
     });
-    assertMovementStepConservation(right, 3);
+    assertMovementStepConservation(right, 1);
 
-    // Front-left Clear Walk: 2 (standUp) + 1 (Clear lateral) = 3 MP.
+    // Front-left Clear Walk: 1 MP (Clear lateral).
     const left = decomposeMovementSteps({
       from: ORIGIN,
       to: LATERAL_LEFT,
       fromFacing: Facing.North,
       toFacing: Facing.North,
       movementType: MovementType.Walk,
-      mpUsed: 3,
+      mpUsed: 1,
       path: [ORIGIN, LATERAL_LEFT],
       grid: clearGrid,
-      startedProne: true,
+      startsAfterStanding: true,
       movementCapability: QUAD_CAP,
       movementContext: {
         declaredMovementType: MovementType.Walk,
@@ -157,15 +149,8 @@ describe('eventPathDecomposition post-stand lateral decomposition (G9)', () => {
     });
     expect(left.steps).toEqual([
       {
-        kind: 'standUp',
-        index: 0,
-        at: ORIGIN,
-        mpCost: 2,
-        psrTriggered: true,
-      },
-      {
         kind: 'lateral',
-        index: 1,
+        index: 0,
         direction: 'left',
         from: ORIGIN,
         to: LATERAL_LEFT,
@@ -173,8 +158,8 @@ describe('eventPathDecomposition post-stand lateral decomposition (G9)', () => {
         terrainEntered: TerrainType.Clear,
       },
     ]);
-    expect(left.turningMpCost).toBe(2);
-    assertMovementStepConservation(left, 3);
+    expect(left.turningMpCost).toBe(0);
+    assertMovementStepConservation(left, 1);
 
     // Non-North facing (Southeast -> front-right is South delta) with explicit
     // lateralShiftUnit.isQuad chassis fact (no mekLegProfile on raw capability).
@@ -188,10 +173,10 @@ describe('eventPathDecomposition post-stand lateral decomposition (G9)', () => {
       fromFacing: Facing.Southeast,
       toFacing: Facing.Southeast,
       movementType: MovementType.Walk,
-      mpUsed: 3,
+      mpUsed: 1,
       path: [ORIGIN, southTarget],
       grid: clearGrid,
-      startedProne: true,
+      startsAfterStanding: true,
       movementCapability: BIPED_CAP,
       movementContext: {
         declaredMovementType: MovementType.Walk,
@@ -201,26 +186,23 @@ describe('eventPathDecomposition post-stand lateral decomposition (G9)', () => {
     });
     expect(
       southFacing.steps.map((s) => ({ kind: s.kind, index: s.index })),
-    ).toEqual([
-      { kind: 'standUp', index: 0 },
-      { kind: 'lateral', index: 1 },
-    ]);
-    expect(southFacing.steps[1]).toMatchObject({
+    ).toEqual([{ kind: 'lateral', index: 0 }]);
+    expect(southFacing.steps[0]).toMatchObject({
       direction: 'right',
       mpCost: 1,
     });
-    assertMovementStepConservation(southFacing, 3);
+    assertMovementStepConservation(southFacing, 1);
 
-    // Grid omitted still conserves 2 (standUp) + 1 (lateral) = 3 MP.
+    // Grid omitted still conserves the 1 MP lateral.
     const noGrid = decomposeMovementSteps({
       from: ORIGIN,
       to: LATERAL_RIGHT,
       fromFacing: Facing.North,
       toFacing: Facing.North,
       movementType: MovementType.Walk,
-      mpUsed: 3,
+      mpUsed: 1,
       path: [ORIGIN, LATERAL_RIGHT],
-      startedProne: true,
+      startsAfterStanding: true,
       movementCapability: QUAD_CAP,
       movementContext: {
         declaredMovementType: MovementType.Walk,
@@ -229,15 +211,8 @@ describe('eventPathDecomposition post-stand lateral decomposition (G9)', () => {
     });
     expect(noGrid.steps).toEqual([
       {
-        kind: 'standUp',
-        index: 0,
-        at: ORIGIN,
-        mpCost: 2,
-        psrTriggered: true,
-      },
-      {
         kind: 'lateral',
-        index: 1,
+        index: 0,
         direction: 'right',
         from: ORIGIN,
         to: LATERAL_RIGHT,
@@ -245,11 +220,11 @@ describe('eventPathDecomposition post-stand lateral decomposition (G9)', () => {
         terrainEntered: 'unknown',
       },
     ]);
-    assertMovementStepConservation(noGrid, 3);
+    assertMovementStepConservation(noGrid, 1);
   });
 
-  it('prices terrain/elevation accurately on startedProne MA QuadMek lateral shifts and avoids phantom Skidding / double Ice PSRs', () => {
-    // 1. Light Woods Walk: 2 (standUp) + 2 (Light Woods entry) = 4 MP.
+  it('prices terrain/elevation accurately on post-stand MA QuadMek lateral shifts and avoids phantom Skidding / double Ice PSRs', () => {
+    // 1. Light Woods Walk: 2 MP (Light Woods entry).
     const woodsGrid = makeGrid({
       [coordToKey(LATERAL_RIGHT)]: TerrainType.LightWoods,
     });
@@ -259,10 +234,10 @@ describe('eventPathDecomposition post-stand lateral decomposition (G9)', () => {
       fromFacing: Facing.North,
       toFacing: Facing.North,
       movementType: MovementType.Walk,
-      mpUsed: 4,
+      mpUsed: 2,
       path: [ORIGIN, LATERAL_RIGHT],
       grid: woodsGrid,
-      startedProne: true,
+      startsAfterStanding: true,
       movementCapability: QUAD_CAP,
       movementContext: {
         declaredMovementType: MovementType.Walk,
@@ -270,18 +245,17 @@ describe('eventPathDecomposition post-stand lateral decomposition (G9)', () => {
       },
     });
     expect(woods.steps).toEqual([
-      expect.objectContaining({ kind: 'standUp', index: 0, mpCost: 2 }),
       expect.objectContaining({
         kind: 'lateral',
-        index: 1,
+        index: 0,
         mpCost: 2,
         terrainEntered: TerrainType.LightWoods,
       }),
     ]);
-    expect(woods.turningMpCost).toBe(2);
-    assertMovementStepConservation(woods, 4);
+    expect(woods.turningMpCost).toBe(0);
+    assertMovementStepConservation(woods, 2);
 
-    // 2. +1 Elevation Clear Walk: 2 (standUp) + 2 (1 clear + 1 elevation) = 4 MP.
+    // 2. +1 Elevation Clear Walk: 2 MP (1 clear + 1 elevation).
     const hillGrid = makeGrid({}, { [coordToKey(LATERAL_RIGHT)]: 1 });
     const hill = decomposeMovementSteps({
       from: ORIGIN,
@@ -289,10 +263,10 @@ describe('eventPathDecomposition post-stand lateral decomposition (G9)', () => {
       fromFacing: Facing.North,
       toFacing: Facing.North,
       movementType: MovementType.Walk,
-      mpUsed: 4,
+      mpUsed: 2,
       path: [ORIGIN, LATERAL_RIGHT],
       grid: hillGrid,
-      startedProne: true,
+      startsAfterStanding: true,
       movementCapability: QUAD_CAP,
       movementContext: {
         declaredMovementType: MovementType.Walk,
@@ -300,12 +274,11 @@ describe('eventPathDecomposition post-stand lateral decomposition (G9)', () => {
       },
     });
     expect(hill.steps).toEqual([
-      expect.objectContaining({ kind: 'standUp', index: 0, mpCost: 2 }),
-      expect.objectContaining({ kind: 'lateral', index: 1, mpCost: 2 }),
+      expect.objectContaining({ kind: 'lateral', index: 0, mpCost: 2 }),
     ]);
-    assertMovementStepConservation(hill, 4);
+    assertMovementStepConservation(hill, 2);
 
-    // 3. Pavement Run: 2 (standUp) + 1 (Pavement) = 3 MP -> 0 Skidding PSRs.
+    // 3. Pavement Run: 1 MP (Pavement) -> 0 Skidding PSRs.
     const pavementGrid = makeGrid({
       [coordToKey(ORIGIN)]: TerrainType.Pavement,
       [coordToKey(LATERAL_RIGHT)]: TerrainType.Pavement,
@@ -316,20 +289,17 @@ describe('eventPathDecomposition post-stand lateral decomposition (G9)', () => {
       fromFacing: Facing.North,
       toFacing: Facing.North,
       movementType: MovementType.Run,
-      mpUsed: 3,
+      mpUsed: 1,
       path: [ORIGIN, LATERAL_RIGHT],
       grid: pavementGrid,
-      startedProne: true,
+      startsAfterStanding: true,
       movementCapability: QUAD_CAP,
       movementContext: {
         declaredMovementType: MovementType.Run,
         pilotAbilities: ['maneuvering_ace'],
       },
     });
-    expect(pavementRun.steps.map((s) => s.kind)).toEqual([
-      'standUp',
-      'lateral',
-    ]);
+    expect(pavementRun.steps.map((s) => s.kind)).toEqual(['lateral']);
     expect(
       planMovementTerrainEffects({
         grid: pavementGrid,
@@ -340,7 +310,7 @@ describe('eventPathDecomposition post-stand lateral decomposition (G9)', () => {
       }),
     ).toEqual([]);
 
-    // 4. Ice Walk: 2 (standUp) + 2 (Ice) = 4 MP -> single MovingOnIce @ movement-step:1.
+    // 4. Ice Walk: 2 MP (Ice) -> single MovingOnIce @ movement-step:0.
     const iceGrid = makeGrid({
       [coordToKey(LATERAL_RIGHT)]: TerrainType.Ice,
     });
@@ -350,17 +320,17 @@ describe('eventPathDecomposition post-stand lateral decomposition (G9)', () => {
       fromFacing: Facing.North,
       toFacing: Facing.North,
       movementType: MovementType.Walk,
-      mpUsed: 4,
+      mpUsed: 2,
       path: [ORIGIN, LATERAL_RIGHT],
       grid: iceGrid,
-      startedProne: true,
+      startsAfterStanding: true,
       movementCapability: QUAD_CAP,
       movementContext: {
         declaredMovementType: MovementType.Walk,
         pilotAbilities: ['maneuvering_ace'],
       },
     });
-    expect(iceWalk.steps.map((s) => s.kind)).toEqual(['standUp', 'lateral']);
+    expect(iceWalk.steps.map((s) => s.kind)).toEqual(['lateral']);
     expect(
       planMovementTerrainEffects({
         grid: iceGrid,
@@ -374,13 +344,13 @@ describe('eventPathDecomposition post-stand lateral decomposition (G9)', () => {
         kind: 'psr',
         psr: expect.objectContaining({
           reasonCode: PSRTrigger.MovingOnIce,
-          triggerSource: 'movement-step:1',
+          triggerSource: 'movement-step:0',
         }),
       },
     ]);
 
     // 5. Depth-1 Water Run from Pavement with damaged gyro:
-    //    2 (standUp) + 2 (Water-1 step-1 entry) = 4 MP -> RunningDamagedGyro + EnteringWater @ movement-step:1, 0 Skidding.
+    //    2 MP (Water-1 step-1 entry) -> RunningDamagedGyro + EnteringWater @ movement-step:0, 0 Skidding.
     const waterGrid = makeGrid({
       [coordToKey(ORIGIN)]: TerrainType.Pavement,
       [coordToKey(LATERAL_RIGHT)]: WATER_1,
@@ -391,17 +361,17 @@ describe('eventPathDecomposition post-stand lateral decomposition (G9)', () => {
       fromFacing: Facing.North,
       toFacing: Facing.North,
       movementType: MovementType.Run,
-      mpUsed: 4,
+      mpUsed: 2,
       path: [ORIGIN, LATERAL_RIGHT],
       grid: waterGrid,
-      startedProne: true,
+      startsAfterStanding: true,
       movementCapability: QUAD_CAP,
       movementContext: {
         declaredMovementType: MovementType.Run,
         pilotAbilities: ['maneuvering_ace'],
       },
     });
-    expect(waterRun.steps.map((s) => s.kind)).toEqual(['standUp', 'lateral']);
+    expect(waterRun.steps.map((s) => s.kind)).toEqual(['lateral']);
     expect(
       planRunningWithDamagePSR({
         unitId: 'q1',
@@ -424,7 +394,7 @@ describe('eventPathDecomposition post-stand lateral decomposition (G9)', () => {
       }),
     ).toMatchObject({
       reasonCode: PSRTrigger.RunningDamagedGyro,
-      triggerSource: 'movement-step:1',
+      triggerSource: 'movement-step:0',
     });
     expect(
       planMovementTerrainEffects({
@@ -439,13 +409,13 @@ describe('eventPathDecomposition post-stand lateral decomposition (G9)', () => {
         kind: 'psr',
         psr: expect.objectContaining({
           reasonCode: PSRTrigger.EnteringWater,
-          triggerSource: 'movement-step:1',
+          triggerSource: 'movement-step:0',
         }),
       },
     ]);
   });
 
-  it('distinguishes startedProne total MP from startsAfterStanding pre-excluded reserve costs without matching underpaid or overpaid MP', () => {
+  it('takes post-stand MP with the reserve cost already excluded without matching overpaid MP', () => {
     const clearGrid = makeGrid();
 
     // (a) startsAfterStanding caller (gameSessionMovementTerrain / movementCommit)
@@ -490,44 +460,18 @@ describe('eventPathDecomposition post-stand lateral decomposition (G9)', () => {
     expect(afterStandExcluded.turningMpCost).toBe(0);
     assertMovementStepConservation(afterStandExcluded, 1);
 
-    // (b) startedProne: true with mpUsed: 1 (underpaid / already-excluded reserve)
-    //     does NOT emit [standUp(2), lateral(1)]; falls back preserving standUp(0) and 0-based indexes.
-    const underpaid = decomposeMovementSteps({
-      from: ORIGIN,
-      to: LATERAL_RIGHT,
-      fromFacing: Facing.North,
-      toFacing: Facing.North,
-      movementType: MovementType.Walk,
-      mpUsed: 1,
-      path: [ORIGIN, LATERAL_RIGHT],
-      grid: clearGrid,
-      startedProne: true,
-      movementCapability: QUAD_CAP,
-      movementContext: {
-        declaredMovementType: MovementType.Walk,
-        pilotAbilities: ['maneuvering_ace'],
-      },
-    });
-    expect(underpaid.steps.map((s) => s.kind)).toEqual([
-      'standUp',
-      'turn',
-      'forward',
-      'turn',
-    ]);
-    expect(underpaid.steps.map((s) => s.index)).toEqual([0, 1, 2, 3]);
-
-    // (c) startedProne: true with mpUsed: 4 on Clear (normal turn-forward-turn cost
-    //     2 + 0 + 1 + 1 = 4) does NOT misclassify as lateral.
+    // (b) Post-stand with mpUsed: 2 on Clear (normal turn-forward-turn cost
+    //     0 + 1 + 1 = 2) does NOT misclassify as lateral.
     const normalTurnPrice = decomposeMovementSteps({
       from: ORIGIN,
       to: LATERAL_RIGHT,
       fromFacing: Facing.North,
       toFacing: Facing.North,
       movementType: MovementType.Walk,
-      mpUsed: 4,
+      mpUsed: 2,
       path: [ORIGIN, LATERAL_RIGHT],
       grid: clearGrid,
-      startedProne: true,
+      startsAfterStanding: true,
       movementCapability: QUAD_CAP,
       movementContext: {
         declaredMovementType: MovementType.Walk,
@@ -535,13 +479,12 @@ describe('eventPathDecomposition post-stand lateral decomposition (G9)', () => {
       },
     });
     expect(normalTurnPrice.steps.map((s) => s.kind)).toEqual([
-      'standUp',
       'turn',
       'forward',
       'turn',
     ]);
-    expect(normalTurnPrice.turningMpCost).toBe(3);
-    assertMovementStepConservation(normalTurnPrice, 4);
+    expect(normalTurnPrice.turningMpCost).toBe(1);
+    assertMovementStepConservation(normalTurnPrice, 2);
   });
 
   it('preserves ordinary post-stand turn tie semantics and chassis legality guards without inferring unestablished chassis facts', () => {
@@ -554,10 +497,10 @@ describe('eventPathDecomposition post-stand lateral decomposition (G9)', () => {
       fromFacing: Facing.North,
       toFacing: Facing.North,
       movementType: MovementType.Walk,
-      mpUsed: 4,
+      mpUsed: 2,
       path: [ORIGIN, LATERAL_RIGHT],
       grid: clearGrid,
-      startedProne: true,
+      startsAfterStanding: true,
       movementCapability: QUAD_CAP,
       movementContext: {
         declaredMovementType: MovementType.Walk,
@@ -565,13 +508,12 @@ describe('eventPathDecomposition post-stand lateral decomposition (G9)', () => {
       },
     });
     expect(nonMaQuad.steps.map((s) => s.kind)).toEqual([
-      'standUp',
       'turn',
       'forward',
       'turn',
     ]);
-    expect(nonMaQuad.turningMpCost).toBe(3);
-    assertMovementStepConservation(nonMaQuad, 4);
+    expect(nonMaQuad.turningMpCost).toBe(1);
+    assertMovementStepConservation(nonMaQuad, 2);
 
     // (b) MA BipedMek post-stand: lateral surcharge (+1) ties normal turning (0 + 1 = 1).
     const maBiped = decomposeMovementSteps({
@@ -580,10 +522,10 @@ describe('eventPathDecomposition post-stand lateral decomposition (G9)', () => {
       fromFacing: Facing.North,
       toFacing: Facing.North,
       movementType: MovementType.Walk,
-      mpUsed: 4,
+      mpUsed: 2,
       path: [ORIGIN, LATERAL_RIGHT],
       grid: clearGrid,
-      startedProne: true,
+      startsAfterStanding: true,
       movementCapability: BIPED_CAP,
       movementContext: {
         declaredMovementType: MovementType.Walk,
@@ -591,12 +533,11 @@ describe('eventPathDecomposition post-stand lateral decomposition (G9)', () => {
       },
     });
     expect(maBiped.steps.map((s) => s.kind)).toEqual([
-      'standUp',
       'turn',
       'forward',
       'turn',
     ]);
-    expect(maBiped.turningMpCost).toBe(3);
+    expect(maBiped.turningMpCost).toBe(1);
 
     // (c) Intact TripodMek with MA post-stand: lateral surcharge (+1) ties normal turning (0 + 1 = 1).
     const maTripod = decomposeMovementSteps({
@@ -605,10 +546,10 @@ describe('eventPathDecomposition post-stand lateral decomposition (G9)', () => {
       fromFacing: Facing.North,
       toFacing: Facing.North,
       movementType: MovementType.Walk,
-      mpUsed: 4,
+      mpUsed: 2,
       path: [ORIGIN, LATERAL_RIGHT],
       grid: clearGrid,
-      startedProne: true,
+      startsAfterStanding: true,
       movementCapability: BIPED_CAP,
       turnRules: {
         turnsAreFree: false,
@@ -621,14 +562,13 @@ describe('eventPathDecomposition post-stand lateral decomposition (G9)', () => {
       },
     });
     expect(maTripod.steps.map((s) => s.kind)).toEqual([
-      'standUp',
       'turn',
       'forward',
       'turn',
     ]);
 
     // (d) Unestablished chassis (no movementContext, no mekLegProfile) never infers post-stand lateral.
-    for (const mpUsed of [3, 4]) {
+    for (const mpUsed of [1, 2]) {
       const unknownChassis = decomposeMovementSteps({
         from: ORIGIN,
         to: LATERAL_RIGHT,
@@ -638,10 +578,10 @@ describe('eventPathDecomposition post-stand lateral decomposition (G9)', () => {
         mpUsed,
         path: [ORIGIN, LATERAL_RIGHT],
         grid: clearGrid,
-        startedProne: true,
+        startsAfterStanding: true,
+        movementContext: {},
       });
       expect(unknownChassis.steps.map((s) => s.kind)).toEqual([
-        'standUp',
         'turn',
         'forward',
         'turn',
@@ -664,10 +604,10 @@ describe('eventPathDecomposition post-stand lateral decomposition (G9)', () => {
       fromFacing: Facing.North,
       toFacing: Facing.North,
       movementType: MovementType.Walk,
-      mpUsed: 3,
+      mpUsed: 1,
       path: [ORIGIN, LATERAL_RIGHT],
       grid: clearGrid,
-      startedProne: true,
+      startsAfterStanding: true,
       movementCapability: quadVeeCap,
       movementContext: {
         declaredMovementType: MovementType.Walk,
@@ -675,7 +615,7 @@ describe('eventPathDecomposition post-stand lateral decomposition (G9)', () => {
         lateralShiftUnit: { isQuad: true },
       },
     });
-    expect(quadVeeMek.steps.map((s) => s.kind)).toEqual(['standUp', 'lateral']);
+    expect(quadVeeMek.steps.map((s) => s.kind)).toEqual(['lateral']);
 
     const quadVeeVehicle = decomposeMovementSteps({
       from: ORIGIN,
@@ -683,10 +623,10 @@ describe('eventPathDecomposition post-stand lateral decomposition (G9)', () => {
       fromFacing: Facing.North,
       toFacing: Facing.North,
       movementType: MovementType.Walk,
-      mpUsed: 3,
+      mpUsed: 1,
       path: [ORIGIN, LATERAL_RIGHT],
       grid: clearGrid,
-      startedProne: true,
+      startsAfterStanding: true,
       movementCapability: quadVeeCap,
       movementContext: {
         declaredMovementType: MovementType.Walk,
@@ -695,7 +635,6 @@ describe('eventPathDecomposition post-stand lateral decomposition (G9)', () => {
       },
     });
     expect(quadVeeVehicle.steps.map((s) => s.kind)).toEqual([
-      'standUp',
       'turn',
       'forward',
       'turn',
@@ -707,10 +646,10 @@ describe('eventPathDecomposition post-stand lateral decomposition (G9)', () => {
       fromFacing: Facing.North,
       toFacing: Facing.North,
       movementType: MovementType.Walk,
-      mpUsed: 3,
+      mpUsed: 1,
       path: [ORIGIN, LATERAL_RIGHT],
       grid: clearGrid,
-      startedProne: true,
+      startsAfterStanding: true,
       movementCapability: quadVeeCap,
       movementContext: {
         declaredMovementType: MovementType.Walk,
@@ -719,7 +658,6 @@ describe('eventPathDecomposition post-stand lateral decomposition (G9)', () => {
       },
     });
     expect(quadVeeConverting.steps.map((s) => s.kind)).toEqual([
-      'standUp',
       'turn',
       'forward',
       'turn',
@@ -732,10 +670,10 @@ describe('eventPathDecomposition post-stand lateral decomposition (G9)', () => {
       fromFacing: Facing.North,
       toFacing: Facing.North,
       movementType: MovementType.Walk,
-      mpUsed: 3,
+      mpUsed: 1,
       path: [ORIGIN, LATERAL_RIGHT],
       grid: clearGrid,
-      startedProne: true,
+      startsAfterStanding: true,
       movementCapability: { ...QUAD_CAP, turnsAreFree: true },
       movementContext: {
         declaredMovementType: MovementType.Walk,
@@ -743,7 +681,6 @@ describe('eventPathDecomposition post-stand lateral decomposition (G9)', () => {
       },
     });
     expect(freeTurns.steps.map((s) => s.kind)).toEqual([
-      'standUp',
       'turn',
       'forward',
       'turn',
@@ -755,10 +692,10 @@ describe('eventPathDecomposition post-stand lateral decomposition (G9)', () => {
       fromFacing: Facing.North,
       toFacing: Facing.North,
       movementType: MovementType.Walk,
-      mpUsed: 3,
+      mpUsed: 1,
       path: [ORIGIN, REAR_RIGHT],
       grid: clearGrid,
-      startedProne: true,
+      startsAfterStanding: true,
       movementCapability: QUAD_CAP,
       movementContext: {
         declaredMovementType: MovementType.Walk,
@@ -766,7 +703,6 @@ describe('eventPathDecomposition post-stand lateral decomposition (G9)', () => {
       },
     });
     expect(backwardLateral.steps.map((s) => s.kind)).toEqual([
-      'standUp',
       'turn',
       'turn',
       'forward',
@@ -780,10 +716,10 @@ describe('eventPathDecomposition post-stand lateral decomposition (G9)', () => {
       fromFacing: Facing.North,
       toFacing: Facing.North,
       movementType: MovementType.Walk,
-      mpUsed: 3,
+      mpUsed: 1,
       path: [ORIGIN, N1, LATERAL_RIGHT],
       grid: clearGrid,
-      startedProne: true,
+      startsAfterStanding: true,
       movementCapability: QUAD_CAP,
       movementContext: {
         declaredMovementType: MovementType.Walk,
@@ -798,20 +734,16 @@ describe('eventPathDecomposition post-stand lateral decomposition (G9)', () => {
       fromFacing: Facing.North,
       toFacing: Facing.Northeast,
       movementType: MovementType.Walk,
-      mpUsed: 3,
+      mpUsed: 1,
       path: [ORIGIN, LATERAL_RIGHT],
       grid: clearGrid,
-      startedProne: true,
+      startsAfterStanding: true,
       movementCapability: QUAD_CAP,
       movementContext: {
         declaredMovementType: MovementType.Walk,
         pilotAbilities: ['maneuvering_ace'],
       },
     });
-    expect(changedFacing.steps.map((s) => s.kind)).toEqual([
-      'standUp',
-      'turn',
-      'forward',
-    ]);
+    expect(changedFacing.steps.map((s) => s.kind)).toEqual(['turn', 'forward']);
   });
 });

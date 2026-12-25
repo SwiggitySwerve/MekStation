@@ -2,10 +2,8 @@ import type { ITerrainFeature } from '@/types/gameplay';
 
 import { TERRAIN_COLORS } from '@/constants/terrain';
 import { TerrainType } from '@/types/gameplay';
-import { logger } from '@/utils/logger';
 import {
   TerrainVisualKey,
-  symbolIdFor,
   visualKeyFor,
 } from '@/utils/terrain/terrainVisualMap';
 
@@ -14,13 +12,6 @@ import { needsIllustratedGround } from './TerrainCartography.model';
 export interface TerrainArtStack {
   readonly base: TerrainVisualKey | null;
   readonly secondary: TerrainVisualKey | null;
-}
-
-export interface TerrainSymbolState {
-  readonly baseId: string | null;
-  readonly secondaryId: string | null;
-  readonly useBaseFallback: boolean;
-  readonly useSecondaryFallback: boolean;
 }
 
 const EMPTY_STACK: TerrainArtStack = { base: null, secondary: null };
@@ -41,12 +32,6 @@ const BUILDING_VISUAL_KEYS = new Set<TerrainVisualKey>([
   'heavy-building',
   'hardened-building',
 ]);
-
-const warnedMissingKeys = new Set<string>();
-
-function isSecondaryKey(key: TerrainVisualKey): boolean {
-  return SECONDARY_VISUAL_KEYS.has(key);
-}
 
 function defaultBaseFor(secondary: TerrainVisualKey): TerrainVisualKey {
   return BUILDING_VISUAL_KEYS.has(secondary) ? 'pavement' : 'clear';
@@ -79,7 +64,7 @@ function resolveStack(features: readonly ITerrainFeature[]): TerrainArtStack {
   for (const feature of features) {
     const key = visualKeyFor(feature.type, feature.level);
     if (!key) continue;
-    if (isSecondaryKey(key)) {
+    if (SECONDARY_VISUAL_KEYS.has(key)) {
       secondary = key;
     } else {
       base = key;
@@ -117,40 +102,4 @@ export function flatFillFor(
 ): string | null {
   if (!feature) return null;
   return TERRAIN_COLORS[feature.type] ?? null;
-}
-
-function warnMissingKey(key: string): void {
-  if (warnedMissingKeys.has(key)) return;
-  warnedMissingKeys.add(key);
-  logger.warn(
-    `[TerrainArtLayer] visual key "${key}" has no rendered symbol; falling back to flat color`,
-  );
-}
-
-function isMissingSymbol(
-  symbolId: string | null,
-  missingSymbolIds: ReadonlySet<string> | undefined,
-): boolean {
-  return symbolId ? (missingSymbolIds?.has(symbolId) ?? false) : false;
-}
-
-export function terrainSymbolStateFor(
-  stack: TerrainArtStack,
-  firstFeature: ITerrainFeature | undefined,
-  missingSymbolIds: ReadonlySet<string> | undefined,
-): TerrainSymbolState {
-  const baseId = stack.base ? symbolIdFor(stack.base) : null;
-  const secondaryId = stack.secondary ? symbolIdFor(stack.secondary) : null;
-  const baseMissing = isMissingSymbol(baseId, missingSymbolIds);
-  const secondaryMissing = isMissingSymbol(secondaryId, missingSymbolIds);
-
-  if (baseMissing && baseId) warnMissingKey(baseId);
-  if (secondaryMissing && secondaryId) warnMissingKey(secondaryId);
-
-  return {
-    baseId,
-    secondaryId,
-    useBaseFallback: baseMissing || (!stack.base && !!firstFeature),
-    useSecondaryFallback: secondaryMissing,
-  };
 }

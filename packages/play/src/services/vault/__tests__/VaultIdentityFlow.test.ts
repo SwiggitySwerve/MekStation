@@ -23,49 +23,12 @@ import {
 } from '@/services/vault/IdentityService';
 
 // =============================================================================
-// Test Configuration
-// =============================================================================
-
-// Skip tests if required APIs are not available (e.g., in some Node.js versions)
-const hasRequiredEnvironment = async (): Promise<boolean> => {
-  try {
-    // Check for TextEncoder (required for crypto operations)
-    if (typeof TextEncoder === 'undefined') {
-      return false;
-    }
-
-    const crypto = await import('crypto');
-    const testKeyPair = await crypto.webcrypto.subtle.generateKey(
-      { name: 'Ed25519' },
-      true,
-      ['sign', 'verify'],
-    );
-    return !!testKeyPair;
-  } catch {
-    return false;
-  }
-};
-
-// =============================================================================
 // Identity Creation Tests
 // =============================================================================
 
 describe('Vault Identity Flow Integration', () => {
-  let envAvailable: boolean;
-
-  beforeAll(async () => {
-    envAvailable = await hasRequiredEnvironment();
-    if (!envAvailable) {
-      console.log(
-        'Skipping crypto tests: required APIs not available in this environment',
-      );
-    }
-  });
-
   describe('Identity Creation and Encryption', () => {
     it('should create identity with encrypted private key', async () => {
-      if (!envAvailable) return;
-
       const displayName = 'TestUser';
       const password = 'securePassword123';
 
@@ -81,8 +44,6 @@ describe('Vault Identity Flow Integration', () => {
     });
 
     it('should generate valid friend code from public key', async () => {
-      if (!envAvailable) return;
-
       const stored = await createIdentity('FriendCodeTest', 'password123');
 
       expect(isValidFriendCode(stored.friendCode)).toBe(true);
@@ -96,8 +57,6 @@ describe('Vault Identity Flow Integration', () => {
     });
 
     it('should create unique identities each time', async () => {
-      if (!envAvailable) return;
-
       const stored1 = await createIdentity('User1', 'password123');
       const stored2 = await createIdentity('User2', 'password456');
 
@@ -112,13 +71,10 @@ describe('Vault Identity Flow Integration', () => {
     const testPassword = 'correctPassword123';
 
     beforeAll(async () => {
-      if (!envAvailable) return;
       storedIdentity = await createIdentity('UnlockTestUser', testPassword);
     });
 
     it('should unlock identity with correct password', async () => {
-      if (!envAvailable) return;
-
       const unlocked = await unlockIdentity(storedIdentity, testPassword);
 
       expect(unlocked.id).toBe(storedIdentity.id);
@@ -129,16 +85,12 @@ describe('Vault Identity Flow Integration', () => {
     });
 
     it('should fail to unlock identity with incorrect password', async () => {
-      if (!envAvailable) return;
-
       await expect(
         unlockIdentity(storedIdentity, 'wrongPassword'),
       ).rejects.toThrow();
     });
 
     it('should produce consistent results with same password', async () => {
-      if (!envAvailable) return;
-
       const unlocked1 = await unlockIdentity(storedIdentity, testPassword);
       const unlocked2 = await unlockIdentity(storedIdentity, testPassword);
 
@@ -151,14 +103,11 @@ describe('Vault Identity Flow Integration', () => {
     let identity: IVaultIdentity;
 
     beforeAll(async () => {
-      if (!envAvailable) return;
       const stored = await createIdentity('SigningTestUser', 'signingPassword');
       identity = await unlockIdentity(stored, 'signingPassword');
     });
 
     it('should sign a message and verify signature', async () => {
-      if (!envAvailable) return;
-
       const message = 'Hello, this is a test message!';
       const signature = await signMessage(message, identity);
 
@@ -173,8 +122,6 @@ describe('Vault Identity Flow Integration', () => {
     });
 
     it('should fail verification with tampered message', async () => {
-      if (!envAvailable) return;
-
       const originalMessage = 'Original message';
       const tamperedMessage = 'Tampered message';
 
@@ -191,8 +138,6 @@ describe('Vault Identity Flow Integration', () => {
     });
 
     it('should fail verification with different signer', async () => {
-      if (!envAvailable) return;
-
       const message = 'Test message';
       const signature = await signMessage(message, identity);
 
@@ -209,37 +154,10 @@ describe('Vault Identity Flow Integration', () => {
 
       expect(isValid).toBe(false);
     });
-
-    it('should sign complex JSON payloads', async () => {
-      if (!envAvailable) return;
-
-      const complexPayload = JSON.stringify({
-        units: [
-          { id: 'unit-1', name: 'Atlas AS7-D', tonnage: 100 },
-          { id: 'unit-2', name: 'Locust LCT-1V', tonnage: 20 },
-        ],
-        metadata: {
-          version: '1.0.0',
-          timestamp: new Date().toISOString(),
-        },
-      });
-
-      const signature = await signMessage(complexPayload, identity);
-      const publicIdentity = getPublicIdentity(identity);
-      const isValid = await verifyMessage(
-        complexPayload,
-        signature,
-        publicIdentity,
-      );
-
-      expect(isValid).toBe(true);
-    });
   });
 
   describe('Friend Code Round-Trip', () => {
     it('should encode and decode friend codes correctly', async () => {
-      if (!envAvailable) return;
-
       const stored = await createIdentity('FriendCodeRoundTrip', 'password123');
       const publicKeyBytes = fromBase64(stored.publicKey);
 
@@ -266,8 +184,6 @@ describe('Vault Identity Flow Integration', () => {
 
   describe('Public Identity Extraction', () => {
     it('should extract only public fields from identity', async () => {
-      if (!envAvailable) return;
-
       const stored = await createIdentity('PublicExtractTest', 'password123');
       const unlocked = await unlockIdentity(stored, 'password123');
       const publicIdentity = getPublicIdentity(unlocked);

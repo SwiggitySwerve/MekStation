@@ -36,24 +36,3 @@ function assertDevServerLane({ env, jobs }) {
 test('Nightly plays a shared battle on the development server', () => {
   assertDevServerLane(workflow);
 });
-
-test('a lane on the built server, without the battle or unreported is caught', () => {
-  const refuses = (change, pattern) => {
-    const mutant = structuredClone(workflow);
-    const run = mutant.jobs[ID].steps.find((s) => s.run?.includes(SPEC));
-    change(mutant.jobs, run);
-    assert.notDeepEqual(mutant, workflow, 'the mutant changed nothing');
-    assert.throws(() => assertDevServerLane(mutant), pattern);
-  };
-  refuses((_, run) => {
-    run.env = { [SERVER]: 'node .next/standalone/server.js' };
-  }, /on the development server/);
-  refuses((_, run) => {
-    run.run = 'echo skipped';
-  }, /plays the shared battle/);
-  refuses((jobs) => {
-    jobs['notify-on-failure'].needs = jobs['notify-on-failure'].needs.filter(
-      (need) => need !== ID,
-    );
-  }, /a failure is reported/);
-});

@@ -11,11 +11,6 @@
 import type { ICampaign } from '@/types/campaign/Campaign';
 
 import { recordTransaction } from '@/lib/finances/FinanceService';
-import {
-  isUnitDamagedForSale,
-  unitSaleValue,
-  type IUnitSaleValue,
-} from '@/lib/finances/unitSaleValue';
 import { TransactionType } from '@/types/campaign/enums/TransactionType';
 import { Money } from '@/types/campaign/Money';
 
@@ -26,8 +21,6 @@ import { campaignWithoutUnit } from './unitDeparture';
 
 export const SELL_UNITS_OFF =
   "Selling units is off in this campaign's options.";
-
-export { isUnitDamagedForSale, unitSaleValue, type IUnitSaleValue };
 
 export function unitSaleRefusal(
   campaign: ICampaign,

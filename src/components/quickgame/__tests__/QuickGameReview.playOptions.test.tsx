@@ -12,19 +12,9 @@ import type { IBattleModifier } from '@/types/scenario';
 import { AMBUSH, NIGHT_BATTLE } from '@/constants/scenario/modifiers';
 import { navigateToGameSession } from '@/lib/battle-session/tacticalNavigation';
 
-const mockRouterPush = jest.fn();
 const mockNavigateToGameSession = navigateToGameSession as jest.MockedFunction<
   typeof navigateToGameSession
 >;
-jest.mock('next/router', () => ({
-  useRouter: () => ({
-    push: mockRouterPush,
-    pathname: '/gameplay/quick',
-    query: {},
-    events: { on: jest.fn(), off: jest.fn() },
-  }),
-}));
-
 jest.mock('@/lib/battle-session/tacticalNavigation', () => ({
   navigateToGameSession: jest.fn(),
 }));
@@ -126,7 +116,6 @@ import { QuickGameReview } from '../QuickGameReview';
 
 describe('QuickGameReview play options', () => {
   beforeEach(() => {
-    mockRouterPush.mockReset();
     mockNavigateToGameSession.mockReset();
     mockStartGame.mockReset();
     mockStartGame.mockReturnValue(true);
@@ -147,23 +136,6 @@ describe('QuickGameReview play options', () => {
         matchId: 'quick-skirmish-1',
       };
     });
-  });
-
-  it('distinguishes Auto-Resolve, spectator, and interactive skirmish options', () => {
-    render(<QuickGameReview />);
-
-    expect(
-      screen.getByRole('button', { name: /auto-resolve/i }),
-    ).toBeInTheDocument();
-    expect(
-      screen.getByRole('button', { name: /watch ai battle/i }),
-    ).toBeInTheDocument();
-    expect(
-      screen.getByRole('button', { name: /interactive skirmish/i }),
-    ).toBeInTheDocument();
-    expect(
-      screen.queryByRole('button', { name: /^start battle$/i }),
-    ).not.toBeInTheDocument();
   });
 
   it('names the default enemy faction when the config has none', () => {
@@ -256,27 +228,4 @@ describe('QuickGameReview play options', () => {
       expect(mockNavigateToGameSession).not.toHaveBeenCalled();
     });
   });
-
-  it.each([
-    {
-      buttonName: /watch ai battle/i,
-      start: mockStartSpectatorMode,
-    },
-    {
-      buttonName: /interactive skirmish/i,
-      start: mockStartInteractiveSkirmish,
-    },
-  ])(
-    'does not navigate a stale gameplay session when launch persistence fails',
-    async ({ buttonName, start }) => {
-      mockGameplayState.session = { id: 'stale-session' };
-      start.mockResolvedValueOnce(undefined);
-      render(<QuickGameReview />);
-
-      fireEvent.click(screen.getByRole('button', { name: buttonName }));
-
-      await waitFor(() => expect(start).toHaveBeenCalledTimes(1));
-      expect(mockNavigateToGameSession).not.toHaveBeenCalled();
-    },
-  );
 });

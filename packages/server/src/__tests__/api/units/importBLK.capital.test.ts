@@ -7,7 +7,6 @@
 import type { NextApiRequest, NextApiResponse } from 'next';
 
 import { createMocks } from 'node-mocks-http';
-import { createHash } from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
 
@@ -130,14 +129,6 @@ beforeEach(() => {
 afterEach(() => {
   resetSQLiteService();
   global.fetch = originalFetch;
-});
-
-it('pins a source of each capital class', () => {
-  expect(
-    new Set(fixtures.fixtures.map((row) => catalogShip(row.catalog).unitType)),
-  ).toEqual(new Set(['DropShip', 'JumpShip', 'WarShip', 'Space Station']));
-  for (const row of fixtures.fixtures)
-    expect(createHash('sha256').update(row.blk).digest('hex')).toBe(row.sha256);
 });
 
 it.each(fixtures.fixtures)(

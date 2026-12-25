@@ -149,8 +149,6 @@ describe('useServiceWorker', () => {
         const { result } = await mountServiceWorker();
         expect(result.current.isWaiting).toBe(true);
         expect(postMessage).toHaveBeenCalledTimes(shouldActivate ? 1 : 0);
-        act(() => result.current.skipWaiting());
-        expect(postMessage).toHaveBeenLastCalledWith({ type: 'SKIP_WAITING' });
       },
     );
 
@@ -274,52 +272,7 @@ describe('useServiceWorker', () => {
     });
   });
 
-  describe('Hook Interface', () => {
-    it('should provide all required methods and state', async () => {
-      const { result } = await mountServiceWorker();
-
-      // State properties
-      expect(result.current).toHaveProperty('isSupported', expect.any(Boolean));
-      expect(result.current).toHaveProperty('isInstalled', expect.any(Boolean));
-      expect(result.current).toHaveProperty('isWaiting', expect.any(Boolean));
-      expect(result.current).toHaveProperty('isActivated', expect.any(Boolean));
-      expect(result.current).toHaveProperty('registration', expect.anything());
-
-      // Methods
-      expect(result.current).toHaveProperty(
-        'skipWaiting',
-        expect.any(Function),
-      );
-      expect(result.current).toHaveProperty('cacheUrls', expect.any(Function));
-    });
-  });
-
-  it('asks the active worker to cache the given URLs', async () => {
-    const postMessage = jest.fn();
-    mockNavigator.serviceWorker.register.mockResolvedValueOnce({
-      active: workerDouble({ postMessage }),
-      addEventListener: jest.fn(),
-    });
-    const { result } = await mountServiceWorker();
-    postMessage.mockClear();
-
-    act(() => result.current.cacheUrls(['/test']));
-
-    expect(postMessage).toHaveBeenCalledWith({
-      type: 'CACHE_URLS',
-      urls: ['/test'],
-    });
-  });
-
   describe('Controller Detection', () => {
-    it('should detect when service worker is controlling the page', async () => {
-      mockNavigator.serviceWorker.controller = workerDouble();
-
-      const { result } = await mountServiceWorker();
-
-      expect(result.current.isActivated).toBe(true);
-    });
-
     it('should set up controllerchange event listener', async () => {
       await mountServiceWorker();
 

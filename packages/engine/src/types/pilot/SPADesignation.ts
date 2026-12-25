@@ -1,15 +1,9 @@
 /**
  * SPADesignation — typed discriminated union for the player-supplied
  * designation that travels with a designation-dependent SPA on the pilot
- * record.
- *
- * Wave 1 (`add-spa-picker-component`) shipped a stub `{ kind: string;
- * value: string }` shape. Wave 2a (`add-pilot-spa-editor-integration`)
- * persisted the stub onto the pilot record. This module — Wave 2b
- * (`add-spa-designation-persistence`) — replaces the stub with a real
- * union keyed on the `designationType` slug declared on the canonical
- * SPA definition. Each variant carries the typed payload that the combat
- * layer needs at attack resolution.
+ * record. The union is keyed on the `designationType` slug declared on the
+ * canonical SPA definition, and each variant carries the typed payload the
+ * combat layer needs at attack resolution.
  *
  * Storage: the SQLite row keeps the same two columns
  * (`designation_kind` + `designation_value`). `designation_kind` stores
@@ -27,13 +21,9 @@ import { z } from 'zod';
 
 import type { SPADesignationType } from '@/types/spa/SPADefinition';
 
-// =============================================================================
-// Discriminator slugs
-// =============================================================================
-
 /**
  * The canonical designation kinds. These are the slugs the catalog uses
- * for `designationType` — kept aligned with `SPADesignationType` so a
+ * for `designationType` — `SPADesignationKind` is `SPADesignationType`, so a
  * catalog entry's declaration maps 1:1 to a variant of `ISPADesignation`.
  */
 export const SPA_DESIGNATION_KINDS = [
@@ -44,13 +34,9 @@ export const SPA_DESIGNATION_KINDS = [
   'terrain',
   'skill',
   'unit_type',
-] as const;
+] as const satisfies readonly SPADesignationType[];
 
-export type SPADesignationKind = (typeof SPA_DESIGNATION_KINDS)[number];
-
-// =============================================================================
-// Variant payloads
-// =============================================================================
+export type SPADesignationKind = SPADesignationType;
 
 /**
  * Weapon type designation — Weapon Specialist, Sandblaster.
@@ -88,7 +74,7 @@ export interface IRangeBracketDesignation {
 /**
  * Target designation — Blood Stalker.
  *
- * Phase 5 MVP note: at SPA purchase time the player rarely has a unit id
+ * At SPA purchase time the player rarely has a unit id
  * to bind to. We allow the picker to record an empty unit id with a
  * "to be assigned later" placeholder; the unit-card UI assigns the real
  * `targetUnitId` post-purchase. Combat code treats an empty `targetUnitId`
@@ -137,10 +123,6 @@ export interface IUnitTypeDesignation {
   readonly displayLabel: string;
 }
 
-// =============================================================================
-// Discriminated union
-// =============================================================================
-
 /**
  * The typed designation shape persisted on `IPilotAbilityRef.designation`.
  *
@@ -156,10 +138,6 @@ export type ISPADesignation =
   | ITerrainDesignation
   | ISkillDesignation
   | IUnitTypeDesignation;
-
-// =============================================================================
-// Type guards
-// =============================================================================
 
 export function isWeaponTypeDesignation(
   d: ISPADesignation | null | undefined,
@@ -196,10 +174,6 @@ export function isUnitTypeDesignation(
 ): d is IUnitTypeDesignation {
   return d?.kind === 'unit_type';
 }
-
-// =============================================================================
-// Zod schema (runtime validation)
-// =============================================================================
 
 const weaponTypeSchema = z.object({
   kind: z.literal('weapon_type'),
@@ -255,28 +229,6 @@ export const SPA_DESIGNATION_SCHEMA = z.discriminatedUnion('kind', [
   skillSchema,
   unitTypeSchema,
 ]);
-
-// =============================================================================
-// Catalog kind alignment
-// =============================================================================
-
-/**
- * Map a catalog `designationType` to the discriminator slug used by
- * `ISPADesignation`. The two enums are intentionally identical today,
- * but funnel through this helper so a future catalog rename only needs
- * one edit.
- */
-export function catalogDesignationToKind(
-  type: SPADesignationType,
-): SPADesignationKind {
-  // The catalog enum and our discriminator share the same string set;
-  // the cast is checked once here so callers can stay typed.
-  return type as SPADesignationKind;
-}
-
-// =============================================================================
-// Legacy migrator
-// =============================================================================
 
 type LegacyDesignationMigrator = (value: string) => ISPADesignation;
 
@@ -345,7 +297,7 @@ const LEGACY_DESIGNATION_MIGRATORS: Readonly<
 };
 
 /**
- * Convert the Wave 1/2a stub `{ kind: string; value: string }` shape into
+ * Convert the old `{ kind: string; value: string }` shape into
  * a typed `ISPADesignation`. Returns `null` when the shape is unknown so
  * the repository can drop unrecognized rows rather than crash.
  *
@@ -360,7 +312,7 @@ const LEGACY_DESIGNATION_MIGRATORS: Readonly<
  *   - kind === 'skill'            → wraps `value` as `skillId`
  *   - kind === 'unknown'          → returns null (stub default)
  *
- * Used at the repository read boundary so rows persisted with the stub
+ * Used at the repository read boundary so rows persisted with the old
  * shape come back to callers as the typed union.
  */
 export function legacyDesignationToTyped(

@@ -2,7 +2,7 @@
  * ServerMatchSocketLifecycle — owns the per-socket heartbeat timer and
  * the attached-socket registry for one `ServerMatchHost`.
  *
- * Responsibilities (extracted from `ServerMatchHost`):
+ * Responsibilities:
  *   - Track every attached socket plus the per-socket bookkeeping
  *     (`playerId`, `lastInboundAt`, heartbeat `setInterval` handle).
  *   - On `attach`, register the socket with the broadcaster so fan-out
@@ -27,10 +27,6 @@
  *   - Send failures from heartbeat pings are swallowed: the next idle
  *     check will reap the dead socket. The broadcaster has the same
  *     contract for fan-out.
- *
- * Extracted from `ServerMatchHost` so the host facade can orchestrate
- * collaborators (broadcaster, this lifecycle, pause controller, intent
- * dispatchers) without owning the wire-level bookkeeping itself.
  */
 
 import type { IMatchSocket } from '@/lib/multiplayer/server/ServerMatchSocketTypes';
@@ -73,7 +69,7 @@ export interface IServerMatchSocketLifecycleDeps {
   /**
    * Fired when a `detach` reduces the open-socket count for a
    * particular `playerId` to zero. The host uses this hook to start
-   * the Wave 4 reconnect grace timer (see
+   * the reconnect grace timer (see
    * `ServerMatchHost.maybeMarkPlayerPending`). Re-entrant safe — the
    * lifecycle has already removed the socket before invoking.
    */
@@ -92,15 +88,7 @@ export class ServerMatchSocketLifecycle {
   constructor(private readonly deps: IServerMatchSocketLifecycleDeps) {}
 
   /**
-   * Register a socket with the broadcaster and start its heartbeat
-   * timer. Idempotent for the broadcaster (`Set.add`); for the
-   * lifecycle, calling `attach` twice on the same socket overwrites
-   * the prior heartbeat entry — callers shouldn't do that, but we
-   * defensively `clearInterval` the old timer so we don't leak.
-   */
-  /**
-   * Snapshot of attached sockets and their player ids (authority-audit
-   * PR 2): the host revalidates every attached viewer after a lobby
+   * Snapshot of attached sockets and their player ids: the host revalidates every attached viewer after a lobby
    * mutation and detaches revoked members.
    */
   attachedSockets = (): readonly {
@@ -112,6 +100,13 @@ export class ServerMatchSocketLifecycle {
       playerId: state.playerId,
     }));
 
+  /**
+   * Register a socket with the broadcaster and start its heartbeat
+   * timer. Idempotent for the broadcaster (`Set.add`); for the
+   * lifecycle, calling `attach` twice on the same socket overwrites
+   * the prior heartbeat entry — callers shouldn't do that, but we
+   * defensively `clearInterval` the old timer so we don't leak.
+   */
   attach = (socket: IMatchSocket, playerId: string): void => {
     const existing = this.sockets.get(socket);
     const previousPlayerId =
@@ -128,12 +123,15 @@ export class ServerMatchSocketLifecycle {
     const heartbeatTimer = setInterval(() => {
       const state = this.sockets.get(socket);
       if (!state) return;
-      // A connection the broadcaster gave up on is reaped here rather
-      // than resumed. It has been receiving nothing since it went
-      // behind, so closing it is what turns a silent gap into the
-      // reconnect-and-replay the client already knows how to do - its
-      // own `lastSeq` is the cursor the replay resumes from.
-      if (this.deps.broadcaster.isBehind(socket)) {
+      // A connection that fell behind may stand still as long as a silent
+      // one. While its queue shrinks it stays: the client applies a replay
+      // only when it is complete, so closing it would start a long one on
+      // a slow link again and again.
+      const stuckSince = this.deps.broadcaster.stuckSince(socket);
+      if (
+        stuckSince !== undefined &&
+        Date.now() - stuckSince > HEARTBEAT_TIMEOUT_MS
+      ) {
         this.detach(socket);
         return;
       }
@@ -243,20 +241,6 @@ export class ServerMatchSocketLifecycle {
    */
   snapshot = (): readonly IMatchSocket[] => {
     return Array.from(this.sockets.keys());
-  };
-
-  /**
-   * Snapshot sockets with their authenticated player id. Used by
-   * per-recipient delivery paths such as fog-of-war filtering.
-   */
-  snapshotRecipients = (): readonly {
-    readonly socket: IMatchSocket;
-    readonly playerId: string;
-  }[] => {
-    return Array.from(this.sockets.values()).map((state) => ({
-      socket: state.socket,
-      playerId: state.playerId,
-    }));
   };
 
   /**

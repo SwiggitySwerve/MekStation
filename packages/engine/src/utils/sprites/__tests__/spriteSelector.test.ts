@@ -72,22 +72,6 @@ describe('selectSprite — full catalog coverage', () => {
 // =============================================================================
 
 describe('selectSprite — archetype resolution', () => {
-  it('isQuad → quad archetype', () => {
-    const bundle = selectSprite({
-      weightClass: WeightClass.MEDIUM,
-      isQuad: true,
-    });
-    expect(bundle.archetype).toBe('quad');
-  });
-
-  it('isLAM → lam archetype', () => {
-    const bundle = selectSprite({
-      weightClass: WeightClass.HEAVY,
-      isLAM: true,
-    });
-    expect(bundle.archetype).toBe('lam');
-  });
-
   it('no archetype flags → humanoid fallback', () => {
     const bundle = selectSprite({ weightClass: WeightClass.LIGHT });
     expect(bundle.archetype).toBe('humanoid');

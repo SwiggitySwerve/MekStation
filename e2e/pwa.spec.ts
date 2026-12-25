@@ -8,20 +8,6 @@ test.describe('PWA Functionality', () => {
     await expect(page).toHaveTitle(/MekStation/i);
   });
 
-  test('should have service worker support', async ({ page }) => {
-    await page.goto('/');
-
-    // Check if service worker API is available
-    const swSupported = await page.evaluate(() => 'serviceWorker' in navigator);
-    expect(swSupported).toBe(true);
-
-    // Check if service worker file exists
-    const swResponse = await page.request.get('/service-worker.js');
-    // In dev mode, service worker might not be served, so we just check if the file structure is correct
-    // In production, this would return 200
-    expect(swResponse.status()).toBeLessThan(500); // Not a server error
-  });
-
   test('should have web app manifest', async ({ page }) => {
     await page.goto('/');
 

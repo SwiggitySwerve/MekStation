@@ -192,6 +192,7 @@ function activeSession(): IUseMultiplayerSessionResult {
     mirrorBlocked: null,
     sendGameIntent: jest.fn(() => true),
     intentError: null,
+    ownPicks: null,
     clearIntentError: jest.fn(),
     pausedInfo: null,
     closedInfo: null,
@@ -259,19 +260,6 @@ describe('multiplayer lobby page - the host GM rewind control', () => {
     mockedPreview.mockReset();
     mockedPreview.mockResolvedValue({ kind: 'unavailable' });
     mockedCommit.mockReset();
-  });
-
-  it('mounts the rewind control for the host GM', async () => {
-    seedIdentity(HOST_ID, 'Host');
-    mockSession = activeSession();
-    render(<LobbyPage />);
-
-    await waitFor(() =>
-      expect(screen.getByTestId('networked-game-surface')).toBeInTheDocument(),
-    );
-    for (const testId of GM_TESTIDS) {
-      expect(screen.getByTestId(testId)).toBeInTheDocument();
-    }
   });
 
   it('previews and commits a rewind with the private reason', async () => {

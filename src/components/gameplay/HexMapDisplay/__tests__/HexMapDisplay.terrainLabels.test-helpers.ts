@@ -25,12 +25,12 @@ import {
   terrainFeatureLevelsAttribute,
 } from '../HexCell.labels';
 import { HexMapDisplay } from '../HexMapDisplay';
+import { type MapInteractionState } from '../useMapInteraction';
 import {
   FOCUS_BUMP_ZOOM,
-  type MapInteractionState,
   ZOOM_MAX,
   ZOOM_MIN,
-} from '../useMapInteraction';
+} from '../useMapInteraction.constants';
 
 const TERRAIN_COORDS: readonly IHexCoordinate[] = [
   { q: 0, r: -2 },
@@ -280,10 +280,7 @@ export {
   GameSide,
   HexMapDisplay,
   MovementType,
-  TERRAIN_BADGE_BY_TYPE,
-  TERRAIN_COORDS,
   TerrainType,
-  TokenUnitType,
   ZOOM_MAX,
   ZOOM_MIN,
   act,
@@ -291,24 +288,16 @@ export {
   assertTerrainElevationProjectionMetadata,
   buildTerrainMatrix,
   fireEvent,
-  formatElevationLabel,
-  formatTerrainFeatureReferenceLabel,
-  formatTerrainLabel,
   makeToken,
   makeWeapon,
   render,
   screen,
-  terrainFeatureLevel,
-  terrainFeatureLevelsAttribute,
   useAnimationQueue,
 };
 
 export type {
-  IHexCoordinate,
   IHexTerrain,
   IMovementRangeHex,
-  IUnitToken,
-  IWeaponStatus,
   MapInteractionState,
   MapProjectionMode,
 };

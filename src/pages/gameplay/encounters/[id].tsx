@@ -11,35 +11,39 @@ import type { IGeneratedScenario } from '@/types/scenario';
 
 import { useToast } from '@/components/shared/Toast';
 import { PageLayout } from '@/components/ui';
-import { isCoopMissionMatchId } from '@/lib/campaign/coop/coopMissionEntry';
+import { isCoopMissionMatchId } from '@/lib/campaign/coop/coopMissionMatchId';
 import {
+  buildEncounterBreadcrumbs,
   buildEncounterForceSelectionHref,
   buildEncounterPreBattleHref,
+  buildEncounterQuickSimHref,
   encounterRouteIdentityFromRouter,
 } from '@/lib/encounters/encounterRouteIdentity';
 import { applyGeneratedScenario } from '@/pages-modules/gameplay/encounters/applyGeneratedScenario';
 import { CoopMissionTacticalPanel } from '@/pages-modules/gameplay/encounters/CoopMissionTacticalPanel';
 import {
-  buildEncounterBreadcrumbs,
-  buildEncounterQuickSimHref,
   EncounterDetailBody,
   EncounterDetailHeaderActions,
   findForceById,
   getEncounterTemplate,
   handleQuickResolveComplete,
-  useQuickResolveEncounterPrep,
 } from '@/pages-modules/gameplay/encounters/encounterDetailPage.helpers';
 import {
   EncounterDetailLoadingState,
   EncounterDetailNotFoundState,
+  EncounterLoadError,
 } from '@/pages-modules/gameplay/encounters/EncounterDetailPage.sections';
+import {
+  PilotsNotLoadedNotice,
+  usePilotsMissing,
+} from '@/pages-modules/gameplay/encounters/PilotsNotLoadedNotice';
+import { encounterEditsStored } from '@/pages-modules/gameplay/encounters/useEncounterEdits';
+import { useQuickResolveEncounterPrep } from '@/pages-modules/gameplay/encounters/useQuickResolveEncounterPrep';
 import { useEncounterSelector } from '@/stores/useEncounterStore';
 import { useForceSelector } from '@/stores/useForceStore';
 import { usePilotSelector } from '@/stores/usePilotStore';
 import { EncounterStatus } from '@/types/encounter';
 import { logger } from '@/utils/logger';
-
-export { buildEncounterPreBattleHref };
 
 export default function EncounterDetailPage(): React.ReactElement {
   const router = useRouter();
@@ -100,11 +104,13 @@ export default function EncounterDetailPage(): React.ReactElement {
     }
   }, [encounterId, isInitialized, validateEncounter]);
 
-  const handleLaunch = useCallback(() => {
+  const handleLaunch = useCallback(async () => {
     if (!encounterId) {
       return;
     }
 
+    // The browser may load the next page anew, which would drop a waiting save.
+    await encounterEditsStored(encounterId);
     void router.push(
       buildEncounterPreBattleHref(encounterId, { campaignId, missionId }),
     );
@@ -173,6 +179,7 @@ export default function EncounterDetailPage(): React.ReactElement {
   const opponentForce = useMemo(() => {
     return findForceById(forces, encounter?.opponentForce?.forceId);
   }, [encounter, forces]);
+  const pilotsMissing = usePilotsMissing(playerForce, opponentForce);
   const clearQuickResolveResult = useCallback(
     () => setQuickResolveResult(null),
     [],
@@ -194,6 +201,15 @@ export default function EncounterDetailPage(): React.ReactElement {
   }
 
   if (!encounter) {
+    if (error)
+      return (
+        <EncounterLoadError
+          message={error}
+          onRetry={() =>
+            void loadEncounters().then(() => validateEncounter(encounterId))
+          }
+        />
+      );
     return <EncounterDetailNotFoundState />;
   }
 
@@ -223,7 +239,7 @@ export default function EncounterDetailPage(): React.ReactElement {
           isPreparingBattle={quickResolve.isPreparingBattle}
           isBattleLocked={isBattleLocked}
           onOpenQuickResolve={quickResolve.openQuickResolveModal}
-          onLaunch={handleLaunch}
+          onLaunch={() => void handleLaunch()}
           onCopy={() => void handleCopy()}
         />
       }
@@ -234,6 +250,9 @@ export default function EncounterDetailPage(): React.ReactElement {
         routeCampaignId={campaignId}
         routeMissionId={missionId}
       />
+      {!isBattleLocked && pilotsMissing && (
+        <PilotsNotLoadedNotice className="mb-6" />
+      )}
       {!isHostedMission && (
         <EncounterDetailBody
           encounter={encounter}

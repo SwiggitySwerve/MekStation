@@ -34,6 +34,7 @@ import { useHostsCoopSession } from '@/lib/campaign/hooks/useHostsCoopSession';
 import { campaignAvailabilitySentenceId } from './CampaignAvailabilityFooter';
 import { CampaignSaveIndicator } from './CampaignSaveIndicator';
 import { CoopSessionEndedWatcher } from './coop/CoopSessionEndedWatcher';
+import { PrivateActWatcher } from './coop/PrivateActWatcher';
 
 /**
  * Identifier of the currently-active campaign page. The bay pages
@@ -211,12 +212,12 @@ export function CampaignNavigation({
     variant: 'primary' | 'menu' = 'primary',
   ): React.ReactElement => {
     const isActive = currentPage === tab.id;
-    const primaryClassName = `px-3 py-2 transition-colors sm:px-4 sm:py-3 ${
+    const primaryClassName = `flex items-center px-3 py-2 transition-colors sm:px-4 sm:py-3 pointer-coarse:min-h-11 ${
       isActive
         ? 'text-accent border-accent border-b-2 font-semibold'
         : 'text-text-theme-secondary hover:text-text-theme-primary font-medium'
     }`;
-    const menuClassName = `block rounded px-3 py-2 text-sm transition-colors ${
+    const menuClassName = `flex items-center rounded px-3 py-2 text-sm pointer-coarse:min-h-11 transition-colors ${
       isActive
         ? 'bg-accent/10 text-accent font-semibold'
         : 'text-text-theme-secondary hover:bg-surface-raised hover:text-text-theme-primary font-medium'
@@ -227,22 +228,6 @@ export function CampaignNavigation({
         prefetch={false}
         key={tab.id}
         href={tab.href}
-        onClick={(event) => {
-          if (
-            process.env.NODE_ENV !== 'production' ||
-            event.defaultPrevented ||
-            event.button !== 0 ||
-            event.metaKey ||
-            event.altKey ||
-            event.ctrlKey ||
-            event.shiftKey
-          ) {
-            return;
-          }
-
-          event.preventDefault();
-          window.location.assign(tab.href);
-        }}
         className={variant === 'primary' ? primaryClassName : menuClassName}
         aria-current={isActive ? 'page' : undefined}
       >
@@ -267,7 +252,7 @@ export function CampaignNavigation({
       >
         <summary
           aria-current={isActive ? 'true' : undefined}
-          className={`flex cursor-pointer list-none items-center gap-2 rounded px-3 py-2 text-sm transition-colors marker:content-none [&::-webkit-details-marker]:hidden ${
+          className={`flex cursor-pointer list-none items-center gap-2 rounded px-3 py-2 text-sm transition-colors marker:content-none pointer-coarse:min-h-11 [&::-webkit-details-marker]:hidden ${
             isActive
               ? 'bg-accent/10 text-accent font-semibold'
               : 'text-text-theme-secondary hover:bg-surface-raised hover:text-text-theme-primary font-medium'
@@ -292,6 +277,7 @@ export function CampaignNavigation({
     <div className="border-border-theme mb-6 border-b">
       <CampaignSaveIndicator campaignId={campaignId} />
       <CoopSessionEndedWatcher coopSession={coopSession} />
+      <PrivateActWatcher campaignId={campaignId} coopSession={coopSession} />
       {coopSession && (
         <CoopCredentialRenewal matchId={getCoopMatchId(coopSession)} />
       )}

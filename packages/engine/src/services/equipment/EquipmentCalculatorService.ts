@@ -71,29 +71,11 @@ export function standardEquipmentCost(
 }
 
 /**
- * Equipment calculator service interface
- */
-export interface IEquipmentCalculatorService {
-  initialize(): Promise<void>;
-
-  calculateProperties(
-    equipmentId: string,
-    context: IVariableEquipmentContext,
-  ): ICalculatedEquipmentProperties;
-
-  isVariable(equipmentId: string): boolean;
-
-  getRequiredContext(equipmentId: string): readonly string[];
-
-  getAllVariableEquipmentIds(): string[];
-}
-
-/**
  * Equipment Calculator Service implementation
  *
  * Uses FormulaRegistry for formula definitions and FormulaEvaluator for evaluation.
  */
-export class EquipmentCalculatorService implements IEquipmentCalculatorService {
+export class EquipmentCalculatorService {
   private readonly registry: IFormulaRegistry;
   private readonly evaluator: IFormulaEvaluator;
 
@@ -186,20 +168,6 @@ export class EquipmentCalculatorService implements IEquipmentCalculatorService {
     return this.registry.isVariable(equipmentId);
   };
 
-  /**
-   * Get required context fields for equipment
-   */
-  getRequiredContext = (equipmentId: string): readonly string[] => {
-    return this.registry.getRequiredContext(equipmentId);
-  };
-
-  /**
-   * Get all variable equipment IDs
-   */
-  getAllVariableEquipmentIds = (): string[] => {
-    return this.registry.getAllVariableEquipmentIds();
-  };
-
   // ============================================================================
   // HELPERS
   // ============================================================================
@@ -224,13 +192,6 @@ export class EquipmentCalculatorService implements IEquipmentCalculatorService {
     }
     if (context.directFireWeaponTonnage !== undefined) {
       formulaContext.directFireWeaponTonnage = context.directFireWeaponTonnage;
-    }
-    if (context.techBase !== undefined) {
-      // Convert TechBase enum to string for formula context
-      formulaContext.techBase =
-        typeof context.techBase === 'string'
-          ? 0 // Default numeric value
-          : context.techBase;
     }
 
     return formulaContext;
@@ -260,15 +221,4 @@ export const VARIABLE_EQUIPMENT = {
   SUPERCHARGER: 'supercharger',
   PARTIAL_WING: 'partial-wing',
   TSM: 'tsm',
-
-  // Physical weapons
-  HATCHET: 'hatchet',
-  SWORD: 'sword',
-  MACE: 'mace',
-  CLAWS: 'claws',
-  LANCE: 'lance',
-  TALONS: 'talons',
-  RETRACTABLE_BLADE: 'retractable-blade',
-  FLAIL: 'flail',
-  WRECKING_BALL: 'wrecking-ball',
 } as const;

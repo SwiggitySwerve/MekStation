@@ -28,7 +28,10 @@ import path from 'node:path';
 
 import type { IGameEvent } from '@/types/gameplay';
 
-import { type ApiErrorResponse } from '@/api-routes/routeHelpers';
+import {
+  rejectUnexpectedMethod,
+  type ApiErrorResponse,
+} from '@/api-routes/routeHelpers';
 import { rejectUnlessSameHost } from '@/lib/api/sameHostGuard';
 import {
   API_MUTATION_RATE_LIMIT,
@@ -42,6 +45,7 @@ import {
   type IReplayLibraryBlockedLine,
 } from '@/lib/events/replay/ReplayLibraryLoadPipeline';
 import { deleteReplay, isReplayId } from '@/lib/replay-library/deleteReplay';
+import { replayLibraryRoot } from '@/lib/replay-library/libraryRoot';
 import { ReplaySource } from '@/types/gameplay';
 import {
   isReplayLogAboveReaderMax,
@@ -140,11 +144,7 @@ export default async function handler(
     LoadResponse | BlockedResponse | { deleted: true } | ApiErrorResponse
   >,
 ): Promise<void> {
-  if (req.method !== 'GET' && req.method !== 'DELETE') {
-    res.setHeader('Allow', ['GET', 'DELETE']);
-    res.status(405).json({ error: `Method ${req.method} Not Allowed` });
-    return;
-  }
+  if (rejectUnexpectedMethod(req, res, ['GET', 'DELETE'])) return;
   if (req.method === 'DELETE') {
     applySecurityHeaders(res);
     if (rejectUnlessSameHost(req, res)) return;
@@ -182,7 +182,7 @@ export default async function handler(
   // and `gameIdRaw` have been validated by this point — `isReplayId` prevents
   // path traversal and the enum membership check prevents partition escape.
   const filePath = path.resolve(
-    process.cwd(),
+    replayLibraryRoot(),
     'simulation-reports',
     sourceRaw,
     `${gameIdRaw}.jsonl`,

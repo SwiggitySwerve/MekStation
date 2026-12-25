@@ -8,8 +8,6 @@ import type { ICampaignDayStores } from '../campaignDayStores';
 
 import { evaluateAutoAwards } from './planAutoAwards';
 
-export { getEligiblePersonnel } from './planAutoAwards';
-
 /**
  * Process auto-awards for all eligible personnel.
  *

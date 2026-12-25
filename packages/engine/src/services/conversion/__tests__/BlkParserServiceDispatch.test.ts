@@ -1,14 +1,11 @@
 /**
- * BlkParserService — parseByUnitType dispatcher tests
+ * BlkParserService — parse() of one BLK fixture per unit type
  *
- * Verifies that the dispatcher returns the correct discriminated-union `kind`
- * and that key fields are extracted from each unit type's BLK fixture.
+ * Verifies the mapped unit type and the key document fields of each fixture.
  */
 
-import {
-  getBlkParserService,
-  resetBlkParserService,
-} from '../BlkParserService';
+import { UnitType } from '../../../types/unit/BattleMechInterfaces';
+import { BlkParserService } from '../BlkParserService';
 import {
   VEHICLE_BLK,
   VTOL_BLK,
@@ -20,30 +17,25 @@ import {
   WARSHIP_BLK,
 } from './BlkParserServiceDispatch.test-helpers';
 
-describe('BlkParserService.parseByUnitType', () => {
-  let parser: ReturnType<typeof getBlkParserService>;
+/** Parses BLK text and returns its document; fails the test on a parse error. */
+function documentOf(blk: string) {
+  const result = new BlkParserService().parse(blk);
+  if (!result.success) throw new Error(result.error.errors.join('; '));
+  return result.data.document;
+}
 
-  beforeEach(() => {
-    resetBlkParserService();
-    parser = getBlkParserService();
-  });
-
+describe('BlkParserService.parse per unit type', () => {
   // ------ Vehicle --------------------------------------------------------
 
-  it('dispatches Tank BLK to kind=vehicle with correct fields', () => {
-    const result = parser.parseByUnitType(VEHICLE_BLK);
-    expect(result.success).toBe(true);
-    if (!result.success) return;
-    expect(result.result.kind).toBe('vehicle');
-    if (result.result.kind !== 'vehicle') return;
-
-    const v = result.result.data;
+  it('parses Tank BLK with correct fields', () => {
+    const v = documentOf(VEHICLE_BLK);
+    expect(v.mappedUnitType).toBe(UnitType.VEHICLE);
     expect(v.name).toBe('Manticore Heavy Tank');
     expect(v.tonnage).toBe(60);
     expect(v.cruiseMP).toBe(4);
     expect(v.motionType).toBe('Tracked');
-    expect(v.techBase).toBe('INNER_SPHERE');
-    expect(v.blkUnitType).toBe('Tank');
+    expect(v.type).toBe('IS Level 1');
+    expect(v.unitType).toBe('Tank');
     // Armor array: Front, Right, Left, Rear, Turret
     expect(v.armor).toHaveLength(5);
     expect(v.armor[0]).toBe(42);
@@ -51,31 +43,22 @@ describe('BlkParserService.parseByUnitType', () => {
     expect(v.equipmentByLocation['Turret']).toContain('LRM 10');
   });
 
-  it('dispatches VTOL BLK to kind=vehicle', () => {
-    const result = parser.parseByUnitType(VTOL_BLK);
-    expect(result.success).toBe(true);
-    if (!result.success) return;
-    expect(result.result.kind).toBe('vehicle');
-    if (result.result.kind !== 'vehicle') return;
-    expect(result.result.data.blkUnitType).toBe('VTOL');
-    expect(result.result.data.name).toBe('Warrior Attack Helicopter');
+  it('parses VTOL BLK', () => {
+    const doc = documentOf(VTOL_BLK);
+    expect(doc.mappedUnitType).toBe(UnitType.VTOL);
+    expect(doc.unitType).toBe('VTOL');
+    expect(doc.name).toBe('Warrior Attack Helicopter');
   });
 
   // ------ Aerospace ------------------------------------------------------
 
-  it('dispatches Aero BLK to kind=aerospace with correct fields', () => {
-    const result = parser.parseByUnitType(AERO_BLK);
-    expect(result.success).toBe(true);
-    if (!result.success) return;
-    expect(result.result.kind).toBe('aerospace');
-    if (result.result.kind !== 'aerospace') return;
-
-    const a = result.result.data;
+  it('parses Aero BLK with correct fields', () => {
+    const a = documentOf(AERO_BLK);
+    expect(a.mappedUnitType).toBe(UnitType.AEROSPACE);
     expect(a.name).toBe('Shilone');
     expect(a.tonnage).toBe(65);
     expect(a.safeThrust).toBe(6);
-    expect(a.maxThrust).toBe(12);
-    expect(a.fuelPoints).toBe(400);
+    expect(a.fuel).toBe(400);
     expect(a.heatsinks).toBe(20);
     // Armor [Nose, LW, RW, Aft]
     expect(a.armor).toHaveLength(4);
@@ -83,72 +66,54 @@ describe('BlkParserService.parseByUnitType', () => {
     expect(a.equipmentByLocation['Nose']).toContain('LRM 20');
   });
 
-  it('dispatches ConvFighter BLK to kind=aerospace', () => {
-    const result = parser.parseByUnitType(CONV_FIGHTER_BLK);
-    expect(result.success).toBe(true);
-    if (!result.success) return;
-    expect(result.result.kind).toBe('aerospace');
-    if (result.result.kind !== 'aerospace') return;
-    expect(result.result.data.blkUnitType).toBe('ConvFighter');
+  it('parses ConvFighter BLK', () => {
+    const doc = documentOf(CONV_FIGHTER_BLK);
+    expect(doc.mappedUnitType).toBe(UnitType.CONVENTIONAL_FIGHTER);
+    expect(doc.unitType).toBe('ConvFighter');
   });
 
   // ------ Battle Armor ---------------------------------------------------
 
-  it('dispatches BattleArmor BLK to kind=battlearmor with correct fields', () => {
-    const result = parser.parseByUnitType(BATTLEARMOR_BLK);
-    expect(result.success).toBe(true);
-    if (!result.success) return;
-    expect(result.result.kind).toBe('battlearmor');
-    if (result.result.kind !== 'battlearmor') return;
-
-    const ba = result.result.data;
+  it('parses BattleArmor BLK with correct fields', () => {
+    const ba = documentOf(BATTLEARMOR_BLK);
+    expect(ba.mappedUnitType).toBe(UnitType.BATTLE_ARMOR);
     expect(ba.name).toBe('Elemental Battle Armor');
     expect(ba.trooperCount).toBe(5);
     expect(ba.chassis).toBe('biped');
     expect(ba.motionType).toBe('Jump');
-    expect(ba.jumpMP).toBe(3);
-    expect(ba.armorPerTrooper).toBe(10);
-    expect(ba.techBase).toBe('CLAN');
+    expect(ba.jumpingMP).toBe(3);
+    expect(ba.armor[0]).toBe(10);
+    expect(ba.type).toMatch(/^Clan /);
     expect(ba.equipmentByLocation['Point']).toContain('CLBAMG:RA');
   });
 
   // ------ Infantry -------------------------------------------------------
 
-  it('dispatches Infantry BLK to kind=infantry with correct fields', () => {
-    const result = parser.parseByUnitType(INFANTRY_BLK);
-    expect(result.success).toBe(true);
-    if (!result.success) return;
-    expect(result.result.kind).toBe('infantry');
-    if (result.result.kind !== 'infantry') return;
-
-    const inf = result.result.data;
+  it('parses Infantry BLK with correct fields', () => {
+    const inf = documentOf(INFANTRY_BLK);
+    expect(inf.mappedUnitType).toBe(UnitType.INFANTRY);
     expect(inf.name).toBe('Clan Heavy Foot Infantry');
     expect(inf.squadSize).toBe(5);
-    expect(inf.squadCount).toBe(1);
-    expect(inf.primaryWeapon).toBe('InfantryClanMauserIICIAS');
+    expect(inf.squadn).toBe(1);
+    expect(inf.primary).toBe('InfantryClanMauserIICIAS');
     expect(inf.motionType).toBe('Leg');
-    expect(inf.techBase).toBe('CLAN');
+    expect(inf.type).toMatch(/^Clan /);
     expect(inf.armorKit).toBe('ClanKit');
   });
 
   // ------ ProtoMech ------------------------------------------------------
 
-  it('dispatches ProtoMech BLK to kind=protomech with correct fields', () => {
-    const result = parser.parseByUnitType(PROTOMECH_BLK);
-    expect(result.success).toBe(true);
-    if (!result.success) return;
-    expect(result.result.kind).toBe('protomech');
-    if (result.result.kind !== 'protomech') return;
-
-    const proto = result.result.data;
+  it('parses ProtoMech BLK with correct fields', () => {
+    const proto = documentOf(PROTOMECH_BLK);
+    expect(proto.mappedUnitType).toBe(UnitType.PROTOMECH);
     expect(proto.name).toBe('Roc');
     expect(proto.tonnage).toBe(7);
     expect(proto.cruiseMP).toBe(5);
-    expect(proto.jumpMP).toBe(5);
+    expect(proto.jumpingMP).toBe(5);
     // motionType is the SoT for chassis configuration at the BLK boundary;
     // a non-Glider Roc parses with motionType "Biped".
-    expect(proto.motionType.toLowerCase()).not.toBe('glider');
-    expect(proto.techBase).toBe('CLAN');
+    expect(proto.motionType?.toLowerCase()).not.toBe('glider');
+    expect(proto.type).toMatch(/^Clan /);
     // armor array: Head, Torso, L Arm, R Arm, Legs
     expect(proto.armor).toHaveLength(5);
     expect(proto.equipmentByLocation['Main Gun']).toContain(
@@ -156,23 +121,19 @@ describe('BlkParserService.parseByUnitType', () => {
     );
   });
 
-  // ------ Unsupported ----------------------------------------------------
+  // ------ Capital ship ---------------------------------------------------
 
-  it('returns kind=unsupported with reason=warship for Warship BLK', () => {
-    const result = parser.parseByUnitType(WARSHIP_BLK);
-    expect(result.success).toBe(true);
-    if (!result.success) return;
-    expect(result.result.kind).toBe('unsupported');
-    if (result.result.kind !== 'unsupported') return;
-    expect(result.result.data.reason).toBe('warship');
-    expect(result.result.data.blkUnitType).toBe('Warship');
-    expect(result.result.data.name).toBe('Fredasa');
+  it('parses Warship BLK as a WarShip', () => {
+    const doc = documentOf(WARSHIP_BLK);
+    expect(doc.mappedUnitType).toBe(UnitType.WARSHIP);
+    expect(doc.unitType).toBe('Warship');
+    expect(doc.name).toBe('Fredasa');
   });
 
   // ------ Parse failure --------------------------------------------------
 
   it('returns success=false when BLK content is malformed', () => {
-    const result = parser.parseByUnitType('<UnitType>Tank</UnitType>');
+    const result = new BlkParserService().parse('<UnitType>Tank</UnitType>');
     // Missing required Name / year / tonnage — should fail
     expect(result.success).toBe(false);
   });

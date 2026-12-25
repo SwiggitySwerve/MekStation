@@ -65,6 +65,28 @@ check the complete prices and ordered AI candidates. Runner equivalence tests
 retain every event and result field, controlling only envelope UUID generation
 and explicitly normalizing diagnostic timestamps and elapsed duration.
 
+## Mines on the way
+
+`walkMovementChecks` (`../gameSessionMidMoveChecks.ts`) walks a declared move
+for the player, a hosted match, the computer and the simulator, and
+`../gameSessionMoveMines.ts` sets its mines off hex by hex (MegaMek 48fcb2f64
+`MovePathHandler.java:4053-4110`). In one step, skids, rubble and bog-down come
+before the mines; water, walls, a collapsing floor and backing over a level come
+after them.
+
+- A field or vibrabomb makes every 'Mech it struck roll at once. The roll for
+  20 damage in a phase still waits for the end of the phase.
+- A mover that falls stops in the mined hex and may move on, as after any fall.
+- One still up walks the rest of its route (`md.clear()` empties the path, but
+  the loop runs over a copy). If the blast came before its last step and it
+  used less than its run MP, it acts again: `MovementInterrupted` with the cause
+  `mine`. The computer and the simulator end the move there.
+- A jump meets only the mine it lands on, and its rolls wait.
+
+Every battle says `minesMetOnTheWay` in its opening. One recorded before that
+keeps the old order, all mines after the move. The field is on battles without
+mines too, so that it never tells a player of hidden ones.
+
 ## Terrain PSRs and stuck recovery
 
 `planMovementTerrainEffects` (`terrainPsrTriggers.ts`) is the only producer of
@@ -120,4 +142,4 @@ In an alternating battle (producer 4) every unit ends its move on ground free of
 
 `acceptedMoveForecast.ts` projects the validated movement payload and state fold. The route's defensive modifier uses the engine's entered-hex count. The map's dark lines use displacement from the starting hex. Turning costs movement points without adding distance.
 
-`interactiveMovementCheckPlan.ts` serves the forecast and the actual declaration. `skidPsr.ts` groups consecutive turns into one skid check in an alternating battle. A qualifying running turn on pavement, a paved road or a bridge counts even at the end of a move. A turn before entering the first hex after standing is exempt, in every battle. See MegaMek `48fcb2f64`, `Entity.java:9479-9481,9512,9524-9527`, `Hex.java:528-545`, `MoveStep.java:575,1002,1122-1127` and `MovePathHandler.java:3621-3632,5164-5167`. The final-facing check is a MekStation rule. The existing batched checks still resolve as falls at the destination, without a simulated skid slide. Earlier matches and the runner check each turn step, apart from those made right after standing.
+`interactiveMovementCheckPlan.ts` serves the forecast and the actual declaration. `skidPsr.ts` groups consecutive turns into one skid check in an alternating battle. A running turn on pavement, a paved road or a bridge rolls only when the unit then leaves the hex, in every battle; a turn that ends the move does not. A turn before entering the first hex after standing is exempt, in every battle. See MegaMek `48fcb2f64`, `Entity.java:9479-9481,9512,9524-9527`, `Hex.java:528-545`, `MoveStep.java:575,1002,1122-1127` and `MovePathHandler.java:3621-3632,5164-5167`. The existing batched checks still resolve as falls at the destination, without a simulated skid slide. Earlier matches and the runner check each turn step, apart from those made right after standing.

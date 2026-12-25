@@ -15,13 +15,10 @@ import {
   type IBrowserInventoryItem,
 } from '@/services/persistence/cutover/browser';
 
+import { compareText } from '../sqlite/sqliteCanonical';
+import { tally } from '../tally';
 import { joinCampaigns } from './reconcileCampaigns';
-import {
-  block,
-  browserRef,
-  compareText,
-  type IJoinContext,
-} from './reconcileContext';
+import { block, browserRef, type IJoinContext } from './reconcileContext';
 import { joinDesigns } from './reconcileDesigns';
 import {
   assertUsableHandle,
@@ -53,18 +50,6 @@ const BROWSER_LINK_RECONCILIATION_LIMITS: readonly string[] = Object.freeze([
   'Vault pilots held by both stores block: no shared content hash exists for them.',
   'Only the campaign handle is read; match-store rows are taken from the link inventory as given.',
 ]);
-
-function tally<K extends string>(
-  keys: readonly K[],
-  values: readonly K[],
-): Record<K, number> {
-  const counts = Object.fromEntries(keys.map((key) => [key, 0])) as Record<
-    K,
-    number
-  >;
-  for (const value of values) counts[value] += 1;
-  return counts;
-}
 
 function blockUpstream(ctx: IJoinContext): void {
   for (const item of ctx.inventory.items) {
@@ -137,11 +122,6 @@ export function reconcileBrowserLinks(
 ): IBrowserLinkReconciliation {
   const blockers: IReconcileBlocker[] = [];
   const sink = { blockers };
-  if (!input || typeof input !== 'object') {
-    throw new Error(
-      'Supply a snapshot, SQLite link inventory and campaign handle',
-    );
-  }
   assertUsableHandle(input.campaign);
   const sqliteValid = verifySqliteInventory(sink, input.sqlite);
   const reader = sqliteValid

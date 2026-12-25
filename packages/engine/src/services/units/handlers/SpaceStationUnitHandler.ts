@@ -7,7 +7,6 @@
 
 import type { IBlkDocument } from '@/types/formats/BlkFormat';
 import type { ISerializedUnit } from '@/types/unit/UnitSerialization';
-import type { IUnitParseResult } from '@/types/unit/UnitTypeHandler';
 
 import { CapitalShipLocation } from '@/types/construction/UnitLocation';
 import { AerospaceMotionType } from '@/types/unit/BaseUnitInterfaces';
@@ -16,40 +15,28 @@ import { getAerospaceWeightClass } from '@/utils/construction/aerospace/weightCl
 
 import type { ISpaceStation } from './SpaceStationUnitHandler.types';
 
-import {
-  AbstractUnitTypeHandler,
-  createFailureResult,
-} from './AbstractUnitTypeHandler';
+import { capitalDocumentJumpFields } from '../capitalBlkBlocks';
+import { AbstractUnitTypeHandler } from './AbstractUnitTypeHandler';
 import { calculateLargeAerospaceHandlerBV } from './capitalShipBVAdapter';
 import {
+  buildCapitalCrewConfiguration,
   parseCapitalArmorByArc,
+  parseCapitalCrewQuarters,
   parseCapitalEquipment,
+  parseCapitalTransportBays,
   parseCapitalVesselBasics,
 } from './capitalShipHandlerShared';
 import { validateSpaceStation } from './SpaceStationUnitHandler.calculations';
+import { parseStationType } from './SpaceStationUnitHandler.helpers';
 import {
-  parseStationType,
-  parseCrewConfiguration,
-  parseTransportBays,
-  parseQuarters,
-  parseNumericRaw,
-  getBooleanFromRaw,
-} from './SpaceStationUnitHandler.helpers';
-import { SpaceStationType } from './SpaceStationUnitHandler.types';
-import {
+  getRawTagBoolean,
+  getRawTagNumber,
   type UnitFieldParseMessages,
   type UnitValidationMessages,
   combineCommonUnitFields,
   createParseMessages,
   serializeConfigurationWithRulesLevel,
 } from './unitHandlerShared';
-
-// Re-export the handler-local interface and station-type enum so
-// existing consumers can still import them from this module (or via
-// the barrel `index.ts`). The canonical definitions now live in
-// `./SpaceStationUnitHandler.types` to break the orchestrator <->
-// leaf circular import.
-export { SpaceStationType };
 
 // ============================================================================
 // Space Station Unit Handler
@@ -86,33 +73,35 @@ export class SpaceStationUnitHandler extends AbstractUnitTypeHandler<ISpaceStati
     const armorByArc = parseCapitalArmorByArc(basics.armor, errors);
 
     // Station type
-    const rawTags = document.rawTags || {};
+    const rawTags = document.rawTags;
     const stationType = parseStationType(rawTags);
 
-    // Docking collars
-    const dockingCollars = parseNumericRaw(rawTags, 'dockingcollars') || 0;
-
-    // Grav decks
-    const gravDecks = parseNumericRaw(rawTags, 'gravdecks') || 0;
+    // Docking collars and grav decks
+    const jumpFields = capitalDocumentJumpFields(
+      document,
+      UnitType.SPACE_STATION,
+    );
+    const { dockingCollars } = jumpFields;
+    const gravDecks = jumpFields.gravDecks.length;
 
     // HPG
-    const hasHPG = getBooleanFromRaw(rawTags, 'hpg');
+    const hasHPG = getRawTagBoolean(rawTags, 'hpg');
 
     // K-F Drive (rare for stations but possible)
-    const hasKFDrive = getBooleanFromRaw(rawTags, 'kfdrive');
+    const hasKFDrive = getRawTagBoolean(rawTags, 'kfdrive');
 
     // Pressurized modules
     const pressurizedModules =
-      parseNumericRaw(rawTags, 'pressurizedmodules') || 1;
+      getRawTagNumber(rawTags, 'pressurizedmodules') || 1;
 
     // Crew configuration
-    const crewConfiguration = parseCrewConfiguration(document);
+    const crewConfiguration = buildCapitalCrewConfiguration(document, 0);
 
     // Transport bays
-    const transportBays = parseTransportBays(document);
+    const transportBays = parseCapitalTransportBays(document);
 
     // Crew quarters
-    const quarters = parseQuarters(document);
+    const quarters = parseCapitalCrewQuarters(document);
 
     // Equipment
     const equipment = parseCapitalEquipment(document, { errors });
@@ -176,15 +165,6 @@ export class SpaceStationUnitHandler extends AbstractUnitTypeHandler<ISpaceStati
       `Space Station (${unit.stationType})`,
       unit.rulesLevel,
     );
-  }
-
-  /**
-   * Deserialize from standard format
-   */
-  deserialize(_serialized: ISerializedUnit): IUnitParseResult<ISpaceStation> {
-    return createFailureResult([
-      'Space Station deserialization not yet implemented',
-    ]);
   }
 
   protected validateTypeSpecificRules(

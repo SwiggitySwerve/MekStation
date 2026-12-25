@@ -94,9 +94,6 @@ function deriveCombatTeamsFromForces(
   campaign: ICampaign,
 ): readonly ICombatTeam[] {
   const teams: ICombatTeam[] = [];
-  // Array.from instead of direct Map-iterator for..of — the tsconfig
-  // target predates ES2015 iterator protocols (same pattern as
-  // getActiveContracts above).
   for (const force of Array.from(campaign.forces.values())) {
     // Non-combat force types (support, convoy, …) never field teams —
     // mirrors MekHQ isEligible's STANDARD force-type gate.
@@ -324,7 +321,7 @@ function runScenarioGeneration(
     // Check each team for battle
     for (const team of teams) {
       // Check if battle occurs for this team
-      if (!checkForBattle(team, contract, random)) {
+      if (!checkForBattle(team, random)) {
         continue;
       }
 

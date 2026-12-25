@@ -4,19 +4,26 @@ import type { IGameSession, ITacticalCommandContext } from '@/types/gameplay';
 import type { GmCombatInterventionCorrection } from '@/types/interventions';
 
 import {
-  heldDamageValues,
-  structureLocationOf,
-  toGmCorrectionPayload,
-} from '@/lib/interventions';
+  NO_ATTACK,
+  uncorrectedAttack,
+} from '@/components/gameplay/TacticalActionDock/gmAttackChoices';
+import { toGmCorrectionPayload } from '@/lib/interventions';
+import { correctableAttacks } from '@/utils/gameplay/gmAttackCorrection';
 import {
   correctableAmmoBins,
   tracksHeat,
 } from '@/utils/gameplay/gmCorrectionRules';
+import {
+  heldDamageValues,
+  structureLocationOf,
+} from '@/utils/gameplay/gmDamageRules';
 
 export interface IPreviewedCommand {
   readonly commandId: GmTacticalCommandId;
   readonly correction?: GmCombatInterventionCorrection;
 }
+
+export const NOT_IN_PLAY = 'Only a battle in play can be corrected.';
 
 /** The commands that write a battle event, and what each lacks without one. */
 const NOTHING_TO_SET: Partial<Record<GmTacticalCommandId, string>> = {
@@ -26,6 +33,7 @@ const NOTHING_TO_SET: Partial<Record<GmTacticalCommandId, string>> = {
   'gm.set-lifecycle': 'Select a unit first.',
   'gm.set-initiative': 'Initiative has not been rolled for this turn.',
   'gm.set-objective': 'This battle has no objectives.',
+  'gm.correct-attack': NO_ATTACK,
 };
 
 /**
@@ -44,6 +52,10 @@ export function currentValueCorrection(
       initiativeWinner: state.initiativeWinner,
       firstMover: state.firstMover,
     };
+  }
+  if (commandId === 'gm.correct-attack') {
+    const latest = correctableAttacks(session).at(-1);
+    return latest && uncorrectedAttack(latest);
   }
   if (commandId === 'gm.set-objective') {
     const marker = Object.values(state.objectives ?? {})[0];
@@ -113,8 +125,7 @@ export function correctionEventRefusal(
   if (!nothingToSet) return undefined;
   if (networked)
     return 'Corrections work only in a battle played on this device.';
-  if (!interactiveSession)
-    return 'Cannot correct a battle without a live engine session.';
+  if (!interactiveSession) return NOT_IN_PLAY;
   const payload = correction && toGmCorrectionPayload(correction);
   return payload
     ? interactiveSession.getGmCorrectionRefusal(payload)

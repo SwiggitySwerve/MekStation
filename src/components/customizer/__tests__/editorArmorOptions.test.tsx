@@ -47,11 +47,11 @@ const IS_MECH = [
   'Reactive',
   'Reflective',
   'Hardened',
-  'Ferro-Lamellor',
   'Ballistic-Reinforced',
   'Commercial',
 ];
-const CLAN_MECH = ['Standard', 'Ferro-Fibrous (Clan)'];
+// Ferro-Lamellor is Clan armor: ArmorType.java:1035 (48fcb2f64).
+const CLAN_MECH = ['Standard', 'Ferro-Fibrous (Clan)', 'Ferro-Lamellor'];
 
 describe('mech armor selector (ArmorTab.tsx:324 <- useTechBaseSync.ts:217)', () => {
   it('offers exactly this list for an Inner Sphere armor tech base', () => {
@@ -165,13 +165,9 @@ describe('aerospace armor selector (AerospaceArmorTab.tsx:204, rendered)', () =>
 
 describe('protomech armor selector (ProtoMechArmorTab.sections.tsx:119)', () => {
   it('offers exactly these two pinned types', () => {
-    expect(PROTO_ARMOR_TYPE_OPTIONS.map((o) => [o.value, o.label])).toEqual([
-      [PROTO_ARMOR_TYPE_OPTIONS[0].value, 'Standard ProtoMech'],
-      [
-        PROTO_ARMOR_TYPE_OPTIONS[1].value,
-        'Electric Discharge ProtoMech (Experimental)',
-      ],
+    expect(PROTO_ARMOR_TYPE_OPTIONS.map((o) => o.label)).toEqual([
+      'Standard ProtoMech',
+      'Electric Discharge ProtoMech (Experimental)',
     ]);
-    expect(PROTO_ARMOR_TYPE_OPTIONS).toHaveLength(2);
   });
 });

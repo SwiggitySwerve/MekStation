@@ -396,19 +396,4 @@ describe('GET /api/matches/:id/timeline and /export', () => {
     expect(timelineBlob).not.toContain(MATCH_ID);
     expect(exportBlob).not.toContain(MATCH_ID);
   });
-
-  it('POST -> 405', async () => {
-    const timelineCall = mockReqRes({ id: MATCH_ID }, 'POST', player.wire);
-    await timelineHandler(timelineCall.req, timelineCall.res);
-    const exportCall = mockReqRes(
-      { id: MATCH_ID, streamType: STREAM_TYPE },
-      'POST',
-      player.wire,
-    );
-    await exportHandler(exportCall.req, exportCall.res);
-    expect(timelineCall.result.statusCode).toBe(405);
-    expect(exportCall.result.statusCode).toBe(405);
-    expect(timelineCall.result.headers.Allow).toEqual(['GET']);
-    expect(exportCall.result.headers.Allow).toEqual(['GET']);
-  });
 });

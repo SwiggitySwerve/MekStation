@@ -2,6 +2,7 @@ import { render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import React from 'react';
 
+import { slotsToCritEntries } from '@/components/customizer/critical-slots/criticalSlotTypes';
 import { LocationGrid } from '@/components/customizer/critical-slots/LocationGrid';
 import { MechLocation } from '@/types/construction';
 
@@ -33,11 +34,13 @@ describe('LocationGrid', () => {
     data: {
       location: MechLocation.HEAD,
       slots: [] as { index: number; type: 'empty' | 'system' | 'equipment' }[],
-      entries: [] as {
-        index: number;
-        primary: { index: number; type: 'empty' | 'system' | 'equipment' };
-        isDoubleSlot: boolean;
-      }[],
+      // Six empty rows: every head slot.
+      entries: slotsToCritEntries(
+        Array.from({ length: 6 }, (_, index) => ({
+          index,
+          type: 'empty' as const,
+        })),
+      ),
       isSuperheavy: false,
     },
     assignableSlots: [],
@@ -119,50 +122,6 @@ describe('LocationGrid', () => {
     await user.click(slot);
 
     expect(defaultProps.onSlotClick).toHaveBeenCalledWith(0);
-  });
-
-  it('should highlight assignable slots', () => {
-    render(<LocationGrid {...defaultProps} assignableSlots={[0, 1]} />);
-
-    expect(screen.getByTestId('slot-0')).toBeInTheDocument();
-    expect(screen.getByTestId('slot-1')).toBeInTheDocument();
-  });
-
-  it('should highlight selected equipment', () => {
-    const data = {
-      location: MechLocation.HEAD,
-      slots: [
-        {
-          index: 0,
-          type: 'equipment' as const,
-          equipmentId: 'equip-1',
-          equipmentName: 'Medium Laser',
-        },
-      ],
-      entries: [
-        {
-          index: 0,
-          primary: {
-            index: 0,
-            type: 'equipment' as const,
-            equipmentId: 'equip-1',
-            equipmentName: 'Medium Laser',
-          },
-          isDoubleSlot: false,
-        },
-      ],
-      isSuperheavy: false,
-    };
-
-    render(
-      <LocationGrid
-        {...defaultProps}
-        data={data}
-        selectedEquipmentId="equip-1"
-      />,
-    );
-
-    expect(screen.getByText('Medium Laser')).toBeInTheDocument();
   });
 
   it('should render different location labels', () => {

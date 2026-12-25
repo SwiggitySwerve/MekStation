@@ -1,7 +1,14 @@
-import type { IUnitGameState } from '@/types/gameplay/GameSessionInterfaces';
+import type {
+  IGameUnit,
+  IUnitGameState,
+} from '@/types/gameplay/GameSessionInterfaces';
 
 import { BASE_HEAT_SINKS } from '@/constants/heat';
 import { MovementType } from '@/types/gameplay';
+import {
+  structureForConstruction,
+  sumLocationValues,
+} from '@/types/gameplay/CombatLocationHelpers';
 import {
   ammoFromWeapons,
   selectedAmmoWeaponType,
@@ -97,6 +104,57 @@ export function heatDissipationForAI(unit: IUnitGameState): number {
   );
 }
 
+/** The armor and structure each unit had when the battle opened. */
+export type RosterOpening = ReadonlyMap<
+  string,
+  Required<Pick<IGameUnit, 'armorByLocation' | 'structureByLocation'>>
+>;
+
+/** The opening of a battle's roster, without the units that record none. */
+export function openingOf(
+  roster: readonly Pick<
+    IGameUnit,
+    'id' | 'armorByLocation' | 'structureByLocation'
+  >[],
+): RosterOpening {
+  return new Map(
+    roster.flatMap(({ id, armorByLocation, structureByLocation }) =>
+      armorByLocation && structureByLocation
+        ? [[id, { armorByLocation, structureByLocation }] as const]
+        : [],
+    ),
+  );
+}
+
+/** How much of what it entered the battle with is left of a unit. */
+function conditionOf(
+  { armor, structure }: IUnitGameState,
+  {
+    armorByLocation,
+    structureByLocation,
+  }: NonNullable<ReturnType<RosterOpening['get']>>,
+): Pick<IAIUnitState, 'remainingHpFraction' | 'structureState'> {
+  const internalByLocation = structureForConstruction(
+    structure,
+    structureByLocation,
+  );
+  const full =
+    sumLocationValues(armorByLocation) + sumLocationValues(structureByLocation);
+  return {
+    structureState: {
+      armorByLocation: armor,
+      armorMaxByLocation: armorByLocation,
+      internalByLocation,
+      internalMaxByLocation: structureByLocation,
+    },
+    ...(full > 0 && {
+      remainingHpFraction:
+        (sumLocationValues(armor) + sumLocationValues(internalByLocation)) /
+        full,
+    }),
+  };
+}
+
 /**
  * Project the represented state for bot decisions. Callers choose their own
  * skill and legacy ammunition defaults. Never invent equipment here.
@@ -108,7 +166,9 @@ export function projectAIUnit(
   weapons: readonly IWeapon[],
   gunnery: number,
   fallbackAmmo: IAIUnitState['ammo'],
+  opening?: RosterOpening,
 ): IAIUnitState {
+  const entered = opening?.get(unit.id);
   const locatedWeapons = applyUnitWeaponLocationsToWeapons(unit, weapons);
   const supportsTorsoTwist = attackerSupportsTorsoTwist(
     attackerArcContextFromUnitState(unit.id, unit),
@@ -139,6 +199,7 @@ export function projectAIUnit(
   const gripPartner = chainWhipPartnerId(unit);
   return {
     unitId: unit.id,
+    ...(entered && conditionOf(unit, entered)),
     ...(gripPartner !== undefined && { chainWhipPartnerId: gripPartner }),
     ...(nativeDamageTargetBlockedReason(unit) && {
       nativeDamageUnavailable: true,

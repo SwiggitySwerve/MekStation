@@ -25,13 +25,11 @@ import { CreateMultiplayerMatchBodySchema } from '@/lib/api/securitySchemas';
 import { authoritativeStateFromSerializedCampaign } from '@/lib/campaign/authority/campaignSourceGenesis';
 import { buildCampaignAuthoritativeState } from '@/lib/campaign/coop/campaignAuthoritativeState';
 import { storeCoopCampaignToken } from '@/lib/campaign/coop/coopCampaignAuthTokenStore';
-import { _resetActiveCoopHosts } from '@/lib/campaign/coop/coopHostRegistry';
 import { _resetCoopRuntimeSessions } from '@/lib/campaign/coop/coopRuntimeSession';
 import { CAMPAIGN_STORE_PERSIST_NAME } from '@/lib/campaign/persistence/lifecycleStorage';
 import {
   _resetCampaignHostRegistry,
   getCampaignHostRegistry,
-  type ICampaignHostRegistryEntry,
 } from '@/lib/multiplayer/server/CampaignHostRegistry';
 import { readCampaign } from '@/services/campaignPersistence/CampaignPersistenceService';
 import {
@@ -64,14 +62,6 @@ const row = (): SerializedCampaign => {
 };
 const idOf = (name: string) =>
   [...live().forces.values()].find((force) => force.name === name)!.id;
-
-interface ISession {
-  readonly entry: ICampaignHostRegistryEntry;
-  /** Every campaign state the guest was sent. */
-  readonly guest: ICampaignAuthoritativeState[];
-  readonly hostWire: string;
-  readonly memberWire: string;
-}
 
 /** Answers `/api/campaigns/:id` with the real route; anything else is 404. */
 async function route(
@@ -173,7 +163,6 @@ beforeEach(() => {
 
 afterEach(() => {
   _resetCampaignHostRegistry();
-  _resetActiveCoopHosts();
 });
 
 it('keeps a commander and a company from the host to a guest', async () => {
@@ -221,9 +210,7 @@ it('keeps a commander and a company from the host to a guest', async () => {
     window.localStorage.getItem(CAMPAIGN_STORE_PERSIST_NAME)!,
   );
   expect(
-    deserializeCampaign(cached.state.campaign, new Map(), new Map()).forces.get(
-      lance,
-    ),
+    deserializeCampaign(cached.state.campaign).forces.get(lance),
   ).toMatchObject(held);
   expect(new Map(row().body.forces).get(lance)).toMatchObject(held);
 

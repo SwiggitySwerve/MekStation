@@ -65,12 +65,6 @@ function rejectUnsupported(detail: string): IntentTranslationResult {
   return { ok: false, reason: 'unsupported-intent', detail };
 }
 
-function resolveAuthorityGrid(
-  authority: IIntentTranslationAuthorityContext | undefined,
-): IHexGrid | undefined {
-  return authority?.grid ?? authority?.movementGrid;
-}
-
 interface IMovementContext {
   readonly session: IGameSession;
   readonly grid: IHexGrid;
@@ -167,7 +161,7 @@ export function translateDeclareMovement(
     );
   }
 
-  const grid = resolveAuthorityGrid(authority);
+  const grid = authority?.grid;
   const rawCapability = authority?.movementByUnit?.get(payload.unitId);
   if (!grid || !authority?.movementByUnit || !rawCapability) {
     return rejectUnsupported('Host movement authority is unavailable');
@@ -354,7 +348,7 @@ export function translateDeclareAttack(
     };
   }
 
-  const grid = resolveAuthorityGrid(authority);
+  const grid = authority?.grid;
   if (!grid) {
     return {
       ok: false,

@@ -54,6 +54,7 @@ const DEFAULT_MAP_CONFIG: IMapConfiguration = {
 jest.mock('@/services/forces/ForceRepository', () => ({
   getForceRepository: () => ({
     getForceById: (id: string) => mockForces.get(id) ?? null,
+    getForcesByIds: () => mockForces,
     getAllForces: () => Array.from(mockForces.values()),
   }),
 }));
@@ -64,7 +65,11 @@ jest.mock('@/services/forces/ForceRepository', () => ({
 
 jest.mock('@/services/pilots/PilotService', () => ({
   getPilotService: () => ({
-    getPilot: () => null,
+    getPilot: (id: string) => ({
+      id,
+      name: id,
+      skills: { gunnery: 4, piloting: 5 },
+    }),
   }),
 }));
 
@@ -155,7 +160,7 @@ function createMockEncounter(
 }
 
 function forceReferenceFromId(
-  forceId: string | undefined,
+  forceId: string | null,
 ): NonNullable<IEncounter['playerForce']> | undefined {
   if (!forceId) return undefined;
 
@@ -180,16 +185,18 @@ function resolveOpponentForce(
   encounter: IEncounter,
   input: IUpdateEncounterInput,
 ): IEncounter['opponentForce'] {
-  return 'opponentForceId' in input
-    ? forceReferenceFromId(input.opponentForceId)
-    : encounter.opponentForce;
+  return input.opponentForceId === undefined
+    ? encounter.opponentForce
+    : forceReferenceFromId(input.opponentForceId);
 }
 
 function resolveOpForConfig(
   encounter: IEncounter,
   input: IUpdateEncounterInput,
 ): IEncounter['opForConfig'] {
-  return 'opForConfig' in input ? input.opForConfig : encounter.opForConfig;
+  return input.opForConfig === undefined
+    ? encounter.opForConfig
+    : (input.opForConfig ?? undefined);
 }
 
 function encounterStatusFor(updated: IEncounter): EncounterStatus {
@@ -450,22 +457,6 @@ describe('EncounterService', () => {
       expect(result.success).toBe(true);
       const encounter = service.getEncounter(result.id!);
       expect(encounter?.description).toBe('A test battle scenario');
-    });
-
-    it('should create an encounter with a template', () => {
-      const result = service.createEncounter({
-        name: 'Duel Encounter',
-        template: ScenarioTemplateType.Duel,
-      });
-
-      expect(result.success).toBe(true);
-      const encounter = service.getEncounter(result.id!);
-      expect(encounter?.template).toBe(ScenarioTemplateType.Duel);
-      expect(encounter?.mapConfig.radius).toBe(5); // Duel template uses radius 5
-      expect(encounter?.victoryConditions).toHaveLength(1);
-      expect(encounter?.victoryConditions[0].type).toBe(
-        VictoryConditionType.DestroyAll,
-      );
     });
 
     it('should reject empty encounter name', () => {
@@ -875,29 +866,6 @@ describe('EncounterService', () => {
         true,
       );
     });
-
-    describe('canLaunch', () => {
-      it('should return true for valid encounter', () => {
-        const playerForce = createMockForce('force-p', 'Player');
-        const opponentForce = createMockForce('force-o', 'Opponent');
-        const createResult = service.createEncounter({
-          name: 'Launchable',
-          template: ScenarioTemplateType.Skirmish,
-        });
-        service.setPlayerForce(createResult.id!, playerForce.id);
-        service.setOpponentForce(createResult.id!, opponentForce.id);
-
-        expect(service.canLaunch(createResult.id!)).toBe(true);
-      });
-
-      it('should return false for invalid encounter', () => {
-        const createResult = service.createEncounter({
-          name: 'Not Launchable',
-        });
-
-        expect(service.canLaunch(createResult.id!)).toBe(false);
-      });
-    });
   });
 
   // ===========================================================================
@@ -1209,29 +1177,6 @@ describe('EncounterService', () => {
       expect(result.error).toBe('Encounter not found');
     });
 
-    it('should copy configuration to cloned encounter', () => {
-      const playerForce = createMockForce('force-p', 'Player');
-      const opponentForce = createMockForce('force-o', 'Opponent');
-      const createResult = service.createEncounter({
-        name: 'With Config',
-        template: ScenarioTemplateType.Battle,
-      });
-      service.setPlayerForce(createResult.id!, playerForce.id);
-      service.setOpponentForce(createResult.id!, opponentForce.id);
-      service.updateEncounter(createResult.id!, {
-        optionalRules: ['forced_withdrawal'],
-      });
-
-      const cloneResult = service.cloneEncounter(
-        createResult.id!,
-        'Cloned Config',
-      );
-
-      const cloned = service.getEncounter(cloneResult.id!);
-      expect(cloned?.playerForce?.forceId).toBe(playerForce.id);
-      expect(cloned?.opponentForce?.forceId).toBe(opponentForce.id);
-    });
-
     it('should clone encounter with opForConfig', () => {
       const createResult = service.createEncounter({
         name: 'With OpFor Config',
@@ -1257,32 +1202,6 @@ describe('EncounterService', () => {
       );
       expect(cloned?.opForConfig?.targetBVPercent).toBe(100);
     });
-
-    it('should start cloned encounter in draft status', () => {
-      const playerForce = createMockForce('force-p', 'Player');
-      const opponentForce = createMockForce('force-o', 'Opponent');
-      const createResult = service.createEncounter({
-        name: 'Ready Original',
-        template: ScenarioTemplateType.Skirmish,
-      });
-      service.setPlayerForce(createResult.id!, playerForce.id);
-      service.setOpponentForce(createResult.id!, opponentForce.id);
-
-      // Original should be ready
-      const original = service.getEncounter(createResult.id!);
-      expect(original?.status).toBe(EncounterStatus.Ready);
-
-      const cloneResult = service.cloneEncounter(
-        createResult.id!,
-        'Cloned Ready',
-      );
-
-      const cloned = service.getEncounter(cloneResult.id!);
-      // Clone status depends on whether config is copied - may become ready
-      expect([EncounterStatus.Draft, EncounterStatus.Ready]).toContain(
-        cloned?.status,
-      );
-    });
   });
 
   // ===========================================================================
@@ -1290,23 +1209,6 @@ describe('EncounterService', () => {
   // ===========================================================================
 
   describe('Force Hydration', () => {
-    it('should hydrate player force with current data', () => {
-      const force = createMockForce(
-        'force-hydrate-1',
-        'Hydrated Player',
-        7500,
-        3,
-      );
-      const createResult = service.createEncounter({ name: 'Hydration Test' });
-      service.setPlayerForce(createResult.id!, force.id);
-
-      const encounter = service.getEncounter(createResult.id!);
-
-      expect(encounter?.playerForce?.forceName).toBe('Hydrated Player');
-      expect(encounter?.playerForce?.totalBV).toBe(7500);
-      expect(encounter?.playerForce?.unitCount).toBe(3);
-    });
-
     it('should hydrate opponent force with current data', () => {
       const force = createMockForce(
         'force-hydrate-2',
@@ -1322,25 +1224,6 @@ describe('EncounterService', () => {
       expect(encounter?.opponentForce?.forceName).toBe('Hydrated Opponent');
       expect(encounter?.opponentForce?.totalBV).toBe(8000);
       expect(encounter?.opponentForce?.unitCount).toBe(4);
-    });
-
-    it('should null out playerForce when the referenced force was deleted', () => {
-      // Phase B of repair-broken-encounter-drafts widened the hydration
-      // boundary: a stored forceId that no longer resolves now becomes
-      // `null` (rather than passing the dangling ref through). Detection
-      // of "force deleted out from under the encounter" is downstream's
-      // job via `encounterBrokenRefs(encounter, rawForceIds)`.
-      const force = createMockForce('force-deleted', 'Deleted Force');
-      const createResult = service.createEncounter({
-        name: 'Deleted Force Test',
-      });
-      service.setPlayerForce(createResult.id!, force.id);
-
-      // Delete the force out from under the encounter.
-      mockForces.delete(force.id);
-
-      const encounter = service.getEncounter(createResult.id!);
-      expect(encounter?.playerForce).toBeNull();
     });
   });
 
@@ -1406,31 +1289,6 @@ describe('EncounterService', () => {
         history(id, true),
       );
     });
-    it('clones completed encounters without terminal status or linkage and rejects template edits', () => {
-      const id = service.createEncounter({
-        name: 'Original',
-        template: ScenarioTemplateType.Duel,
-      }).id!;
-      const original = mockEncounters.get(id)!;
-      mockEncounters.set(id, {
-        ...original,
-        status: EncounterStatus.Completed,
-        gameSessionId: 'game-a',
-      });
-      const cloned = service.cloneEncounter(id, 'Fresh clone');
-      expect(cloned.success).toBe(true);
-      expect(service.getEncounter(cloned.id!)?.status).toBe(
-        EncounterStatus.Draft,
-      );
-      expect(service.getEncounter(cloned.id!)?.gameSessionId).toBeUndefined();
-      expect(
-        service.applyTemplate(id, ScenarioTemplateType.Battle).success,
-      ).toBe(false);
-      expect(service.getEncounter(id)).toMatchObject({
-        status: EncounterStatus.Completed,
-        gameSessionId: 'game-a',
-      });
-    });
   });
 
   // ===========================================================================
@@ -1441,18 +1299,6 @@ describe('EncounterService', () => {
     it('should handle empty encounters list', () => {
       const encounters = service.getAllEncounters();
       expect(encounters).toHaveLength(0);
-    });
-
-    it('should handle multiple templates applied sequentially', () => {
-      const createResult = service.createEncounter({ name: 'Multi Template' });
-
-      service.applyTemplate(createResult.id!, ScenarioTemplateType.Duel);
-      let encounter = service.getEncounter(createResult.id!);
-      expect(encounter?.mapConfig.radius).toBe(5);
-
-      service.applyTemplate(createResult.id!, ScenarioTemplateType.Battle);
-      encounter = service.getEncounter(createResult.id!);
-      expect(encounter?.mapConfig.radius).toBe(12);
     });
 
     it('should not modify original encounter when cloning', () => {

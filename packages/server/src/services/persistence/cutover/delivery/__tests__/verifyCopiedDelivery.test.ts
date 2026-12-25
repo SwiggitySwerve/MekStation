@@ -34,7 +34,7 @@ import {
   DeliveryIssueCode as Code,
   DeliveryIssueSeverity as Severity,
   type ICopiedDeliveryVerification,
-  verifyCopiedDelivery,
+  inventoryAndVerifyDelivery,
 } from '..';
 import { createSqliteCopyRun, restoreSqliteCopyRun } from '../../sqlite';
 import {
@@ -44,7 +44,6 @@ import {
   DELIVERED,
   EPOCH,
   type IDeliveryStorePaths,
-  LEGACY,
   MARKED,
   openDeliveryCopies,
   OUTCOME_COMMAND,
@@ -104,11 +103,11 @@ async function verify(
 ): Promise<ICopiedDeliveryVerification> {
   const copies = openDeliveryCopies(paths, caseDir(), mutate);
   try {
-    return await verifyCopiedDelivery({
+    return inventoryAndVerifyDelivery({
       campaign: copies.campaign,
       matches: copies.matches,
       snapshot,
-    });
+    }).delivery;
   } finally {
     copies.close();
   }
@@ -238,9 +237,6 @@ describe('verifyCopiedDelivery: valid histories', () => {
     expect(report.issues).toEqual([]);
     expect(report.clean).toBe(true);
     expect(report.counts.hosted).toMatchObject({
-      outboxPublished: expect.any(Number),
-      outboxPending: expect.any(Number),
-      outboxSuperseded: expect.any(Number),
       receiptsSuperseded: expect.any(Number),
       legacyMatches: 1,
       outcomesPending: 1,
@@ -289,7 +285,10 @@ describe('verifyCopiedDelivery: valid histories', () => {
     const campaign = open('campaign');
     const matches = open('match');
     try {
-      const fromRestore = await verifyCopiedDelivery({ campaign, matches });
+      const fromRestore = inventoryAndVerifyDelivery({
+        campaign,
+        matches,
+      }).delivery;
       const fromCopy = await verify();
       expect(fromRestore.issues).toEqual([]);
       expect(fromRestore.proofHash).toBe(fromCopy.proofHash);
@@ -308,14 +307,14 @@ describe('verifyCopiedDelivery: valid histories', () => {
     const getSpy = jest.mocked(sqliteService.getSQLiteService);
     getSpy.mockClear();
     try {
-      const first = await verifyCopiedDelivery({
+      const first = inventoryAndVerifyDelivery({
         campaign: copies.campaign,
         matches: copies.matches,
-      });
-      const second = await verifyCopiedDelivery({
+      }).delivery;
+      const second = inventoryAndVerifyDelivery({
         campaign: copies.campaign,
         matches: copies.matches,
-      });
+      }).delivery;
       expect(second).toEqual(first);
       expect(fetchSpy).not.toHaveBeenCalled();
       expect(getSpy).not.toHaveBeenCalled();
@@ -338,13 +337,13 @@ describe('verifyCopiedDelivery: valid histories', () => {
     expect(text).not.toContain('"type":"game');
   });
 
-  it('refuses one handle for both stores and missing inputs', async () => {
+  it('refuses one handle for both stores and missing inputs', () => {
     const db = new Database(':memory:');
     try {
-      await expect(
-        verifyCopiedDelivery({ campaign: db, matches: db }),
-      ).rejects.toThrow('separate handles');
-      await expect(verifyCopiedDelivery({})).rejects.toThrow('Supply');
+      expect(() =>
+        inventoryAndVerifyDelivery({ campaign: db, matches: db }),
+      ).toThrow('separate handles');
+      expect(() => inventoryAndVerifyDelivery({})).toThrow('Supply');
     } finally {
       db.close();
     }
@@ -417,32 +416,10 @@ describe('verifyCopiedDelivery: hosted publication outbox and receipts', () => {
     });
     expect(report.issues).toEqual([]);
     expect(report.counts.hosted.legacyMatches).toBe(2);
-    expect(LEGACY).toBeDefined();
   });
 });
 
 describe('verifyCopiedDelivery: terminal outcomes and the campaign inbox', () => {
-  it('counts only live results when an earlier notified ending was cut', async () => {
-    const copies = openDeliveryCopies(paths, caseDir());
-    try {
-      const archived = copies.matches
-        .prepare(
-          `SELECT outcome_id FROM mp_combat_outcome_outbox_superseded
-          WHERE match_id = ? AND published_at IS NOT NULL`,
-        )
-        .all(REWOUND);
-      expect(archived).toEqual([{ outcome_id: REWOUND }]);
-      const report = await verifyCopiedDelivery({
-        campaign: copies.campaign,
-        matches: copies.matches,
-      });
-      expect(report.issues).toEqual([]);
-      expect(report.counts.hosted.outcomesPublished).toBe(1);
-    } finally {
-      copies.close();
-    }
-  });
-
   it('flags the unreceived result left live by an older rewind on a pre-migration copy', async () => {
     // Before outcome archival a rewind cut the events but left the
     // published result in the live slot. Inspect that copy as it was.
@@ -478,7 +455,9 @@ describe('verifyCopiedDelivery: terminal outcomes and the campaign inbox', () =>
   it('lists a published coop outcome as unverifiable without the campaign stream', async () => {
     const copies = openDeliveryCopies(paths, caseDir());
     try {
-      const report = await verifyCopiedDelivery({ matches: copies.matches });
+      const report = inventoryAndVerifyDelivery({
+        matches: copies.matches,
+      }).delivery;
       expect(codes(report)).toEqual([
         `${Code.OutcomeDeliveryUnverifiable}:${MARKED}`,
       ]);

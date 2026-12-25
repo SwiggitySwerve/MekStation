@@ -43,7 +43,6 @@ import {
   buildSubtypeYearProbeDesigns,
   isIntroYearError,
   parseIntroYearError,
-  probeAllYearBehaviorCells,
   probeCellYearSetting,
   yearBehaviorLocalSetting,
   type IYearBehaviorProbeOptions,
@@ -201,33 +200,6 @@ describe('pinned Java citations, consumer completeness, and module hygiene', () 
       [...BEHAVIOR_CELL_IDS].sort(),
     );
   });
-
-  test('reuses shared modules with type-only settings import and zero margin-constant or fixture imports', () => {
-    const source = fs.readFileSync(
-      path.join(
-        process.cwd(),
-        'scripts/unit-parity/unit-construction-year-behavior.ts',
-      ),
-      'utf8',
-    );
-    expect(source).toMatch(
-      /import\s+type\s+\{[^}]*ISettingContext[^}]*LocalSetting[^}]*\}\s+from\s+['"]\.\/unit-construction-settings['"]/,
-    );
-    expect(source).not.toMatch(
-      /import\s+(?!type\b)[^;]+from\s+['"]\.\/unit-construction-settings['"]/,
-    );
-    expect(source).toContain('./unit-construction-behavior-designs');
-    expect(source).toContain('CELL_DESIGN_SPECS');
-    expect(source).toContain('defaultCheckCatalog');
-    expect(source).toContain('evaluateProductionDesign');
-    expect(source).not.toMatch(/INTRO_YEAR_MARGIN/);
-    expect(source).not.toMatch(/DEFAULT_VALIDATION_YEAR_SENTINEL/);
-    expect(source).not.toMatch(/validationYear['"]/);
-    expect(source).not.toMatch(/equipmentIntroduction['"]/);
-    expect(source).not.toMatch(/__tests__\/fixtures/);
-    expect(source).not.toMatch(/public\/data\/units/);
-    expect(source).not.toMatch(/unit-construction-settings-acceptance\.json/);
-  });
 });
 
 describe('real production validator probes across all 7 ordinary cells and 9 concrete subtypes', () => {
@@ -334,30 +306,6 @@ describe('real production validator probes across all 7 ordinary cells and 9 con
     expect('owner' in vehicleSv && vehicleSv.owner).toContain(
       'vehicle/introYear.ts',
     );
-  });
-
-  test('probeAllYearBehaviorCells covers all 7 ordinary cells across all 3 keys', () => {
-    const all = probeAllYearBehaviorCells();
-    for (const key of YEAR_KEYS) {
-      expect(Object.keys(all[key]).sort()).toEqual(
-        [...YEAR_INTRO_CELL_IDS].sort(),
-      );
-    }
-    expect(
-      Object.values(all.showIncorrectIntroYear).filter(
-        (r) => r.status === 'observed' && r.value === true,
-      ),
-    ).toHaveLength(7);
-    expect(
-      Object.values(all.getIntroYearMargin).filter(
-        (r) => r.status === 'observed' && r.value === 5,
-      ),
-    ).toHaveLength(7);
-    expect(
-      Object.values(all.gameYear).filter(
-        (r) => r.status === 'observed' && r.value === -1,
-      ),
-    ).toHaveLength(7);
   });
 
   test('every year-probe design across all 9 concrete subtypes stays within design tonnage and has zero failed equipment', () => {

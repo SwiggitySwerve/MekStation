@@ -327,15 +327,11 @@ export function remintPack(
         2,
       ),
     );
-    for (const relative of [`.sisyphus/e2e-runtime/${runId}`]) {
-      const source = path.join(deps.repoRoot, relative);
-      if (fs.existsSync(source))
-        fs.cpSync(
-          source,
-          path.join(artifactDirectory, path.basename(relative)),
-          { recursive: true },
-        );
-    }
+    const source = path.join(deps.repoRoot, '.sisyphus/e2e-runtime', runId);
+    if (fs.existsSync(source))
+      fs.cpSync(source, path.join(artifactDirectory, runId), {
+        recursive: true,
+      });
   }
   if (mintResult.error) {
     issues.push(

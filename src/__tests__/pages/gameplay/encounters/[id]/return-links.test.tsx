@@ -10,6 +10,8 @@ import '@testing-library/jest-dom';
 import { act, fireEvent, render, screen, within } from '@testing-library/react';
 import React from 'react';
 
+import type { IForce } from '@/types/force';
+
 import {
   EncounterStatus,
   ScenarioTemplateType,
@@ -117,12 +119,8 @@ jest.mock('@/utils/gameplay/forceSummaryBuilder', () => ({
 }));
 
 import { ToastProvider } from '@/components/shared/Toast';
-import * as routeIdentity from '@/lib/encounters/encounterRouteIdentity';
-import * as detailHelpers from '@/pages-modules/gameplay/encounters/encounterDetailPage.helpers';
 import { buildQuickSimBreadcrumbs } from '@/pages-modules/gameplay/encounters/quickSimPage.helpers';
-import EncounterDetailPage, {
-  buildEncounterPreBattleHref as pageBuildEncounterPreBattleHref,
-} from '@/pages/gameplay/encounters/[id]';
+import EncounterDetailPage from '@/pages/gameplay/encounters/[id]';
 import PreBattlePage from '@/pages/gameplay/encounters/[id]/pre-battle';
 import QuickSimResultPage from '@/pages/gameplay/encounters/[id]/sim';
 import { useEncounterStore } from '@/stores/useEncounterStore';
@@ -170,6 +168,13 @@ async function renderPage(
     ReturnType<typeof useEncounterStore.getState>,
     'loadEncounters' | 'updateEncounter'
   >,
+  {
+    forces = [],
+    loadPilots = async () => undefined,
+  }: {
+    readonly forces?: IForce[];
+    readonly loadPilots?: () => Promise<void>;
+  } = {},
 ): Promise<void> {
   useEncounterStore.setState({
     encounters: [encounter],
@@ -185,12 +190,12 @@ async function renderPage(
     ...actions,
   });
   useForceStore.setState({
-    forces: [],
+    forces,
     loadForces: jest.fn(async () => undefined) as never,
   });
   usePilotStore.setState({
     pilots: [],
-    loadPilots: jest.fn(async () => undefined) as never,
+    loadPilots,
   });
   await act(async () => {
     render(
@@ -251,6 +256,32 @@ describe('encounter detail launch link', () => {
     expect(mockPush).toHaveBeenCalledWith(
       `${ENCOUNTER_PATH}/pre-battle${query}`,
     );
+  });
+
+  it('waits until a typed turn limit is stored', async () => {
+    routeTo(null, '');
+    let store = (): void => undefined;
+    const updateEncounter = jest.fn(
+      () => new Promise<boolean>((resolve) => (store = () => resolve(true))),
+    );
+    await renderPage(EncounterDetailPage, makeEncounter(), {
+      loadEncounters: async () => undefined,
+      updateEncounter,
+    });
+    fireEvent.click(screen.getByText('Edit Victory Conditions and Rules'));
+    await act(async () => {
+      fireEvent.change(screen.getByLabelText('Max Turns'), {
+        target: { value: '18' },
+      });
+    });
+    await act(async () => {
+      fireEvent.click(screen.getByTestId('launch-encounter-btn'));
+    });
+    expect(updateEncounter).toHaveBeenCalledTimes(1);
+    expect(mockPush).not.toHaveBeenCalled();
+
+    await act(async () => store());
+    expect(mockPush).toHaveBeenCalledWith(`${ENCOUNTER_PATH}/pre-battle`);
   });
 });
 
@@ -382,6 +413,83 @@ it('hides stale battle settings until a saved edit can be reloaded without anoth
   }
 });
 
+describe('pilots who could not be loaded', () => {
+  const force = (id: string, pilotId: string | null) =>
+    ({
+      id,
+      name: id,
+      assignments: [
+        {
+          id: `${id}-1`,
+          slot: 1,
+          position: 'lead',
+          unitId: 'atlas-as7-d',
+          pilotId,
+        },
+      ],
+    }) as unknown as IForce;
+  const reference = (forceId: string) => ({
+    forceId,
+    forceName: forceId,
+    totalBV: 100,
+    unitCount: 1,
+  });
+
+  /** Opens the page while the first answer to the pilot list is a failure. */
+  async function openWithoutPilots(
+    Page: () => React.ReactElement,
+    pilotId: string | null,
+  ): Promise<void> {
+    const { loadPilots } = usePilotStore.getInitialState();
+    global.fetch = jest
+      .fn()
+      .mockResolvedValueOnce({ ok: false, statusText: 'Server Error' })
+      .mockResolvedValue({
+        ok: true,
+        json: async () => ({ pilots: [{ id: 'ace', name: 'Ace' }] }),
+      });
+    await renderPage(
+      Page,
+      makeEncounter({
+        playerForce: reference('a'),
+        opponentForce: reference('b'),
+      }),
+      undefined,
+      { forces: [force('a', pilotId), force('b', null)], loadPilots },
+    );
+  }
+
+  const originalFetch = global.fetch;
+  afterEach(() => {
+    global.fetch = originalFetch;
+  });
+
+  it.each(PAGES)(
+    'the $name page says so and loads them again on Try Again',
+    async ({ subpath, Page }) => {
+      routeTo(subpath, '');
+      await openWithoutPilots(Page, 'ace');
+      expect(screen.getByRole('alert')).toHaveTextContent(
+        'The pilots could not be loaded, so the battle cannot start.',
+      );
+      expect(screen.queryByTestId('mode-selection')).not.toBeInTheDocument();
+
+      await act(async () => {
+        fireEvent.click(screen.getByRole('button', { name: 'Try Again' }));
+      });
+      expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+      if (subpath === 'pre-battle')
+        expect(screen.getByTestId('auto-resolve-btn')).toBeEnabled();
+    },
+  );
+
+  it('do not hold up forces without pilots', async () => {
+    routeTo('pre-battle', '');
+    await openWithoutPilots(PreBattlePage, null);
+    expect(screen.getByTestId('auto-resolve-btn')).toBeEnabled();
+  });
+});
+
 describe('encounter link owners', () => {
   it('Quick Sim breadcrumbs fall back to the encounter list without an id', () => {
     expect(
@@ -394,17 +502,5 @@ describe('encounter link owners', () => {
       { label: 'Encounter', href: '/gameplay/encounters/enc-1' },
       { label: 'Quick Sim' },
     ]);
-  });
-
-  it('the page and helper exports are the route-identity builders', () => {
-    expect(pageBuildEncounterPreBattleHref).toBe(
-      routeIdentity.buildEncounterPreBattleHref,
-    );
-    expect(detailHelpers.buildEncounterQuickSimHref).toBe(
-      routeIdentity.buildEncounterQuickSimHref,
-    );
-    expect(detailHelpers.buildEncounterBreadcrumbs).toBe(
-      routeIdentity.buildEncounterBreadcrumbs,
-    );
   });
 });

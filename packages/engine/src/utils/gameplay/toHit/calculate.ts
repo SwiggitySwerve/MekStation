@@ -1,7 +1,6 @@
 import type { RangeBracket } from '@/types/gameplay';
 import type {
   IAttackerState,
-  ICombatContext,
   ITargetState,
   IToHitCalculation,
   IToHitModifierDetail,
@@ -29,7 +28,6 @@ import {
 import { calculateAttackerQuirkModifiers } from '../quirkModifiers';
 import {
   calculateAttackerSPAModifiers,
-  getEffectiveWounds,
   getSomeLikeItHotHeatPenaltyReduction,
 } from '../spaModifiers';
 import { aggregateModifiers } from './aggregation';
@@ -67,7 +65,6 @@ import {
 import {
   calculateMinimumRangeModifier,
   getRangeModifierForBracket,
-  getRangeBracket,
 } from './rangeModifiers';
 import {
   calculateSemiGuidedTagIndirectFireModifier,
@@ -374,12 +371,11 @@ function getPilotWoundModifier(
 ): IToHitModifierDetail | null {
   if (!attacker.pilotWounds) return null;
 
-  const effectiveWounds = getEffectiveWounds(
-    attacker.abilities ?? [],
-    attacker.pilotWounds,
-  );
+  // Abilities give no relief: MegaMek uses Pain Resistance for
+  // consciousness/wake-up rolls and ammunition-explosion pilot damage, not
+  // ranged to-hit wound relief.
   return calculatePilotWoundModifier(
-    effectiveWounds,
+    attacker.pilotWounds,
     rules.rangedPenaltyPerWound,
   );
 }
@@ -538,7 +534,7 @@ function collectSourceBackedModifiers({
   rangeBracket,
   weaponId,
 }: IResolvedCalculateToHitInput): IToHitModifierDetail[] {
-  const rangeModValue = RANGE_MODIFIERS[rangeBracket] ?? 0;
+  const rangeModValue = RANGE_MODIFIERS[rangeBracket];
   return [
     ...calculateAttackerSPAModifiers(
       attacker,
@@ -568,18 +564,4 @@ export function calculateToHit(...args: CalculateToHitArgs): IToHitCalculation {
     ],
     hasGunneryAptitude(input.attacker.abilities),
   );
-}
-
-export function calculateToHitFromContext(
-  context: ICombatContext,
-  minRange: number = 0,
-): IToHitCalculation {
-  const rangeBracket = getRangeBracket(context.range, 3, 6, 15);
-  return calculateToHit({
-    attacker: context.attacker,
-    target: context.target,
-    rangeBracket,
-    range: context.range,
-    minRange,
-  });
 }

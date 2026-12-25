@@ -1,6 +1,7 @@
 import type { IAIStructureState, IAIUnitState } from './types';
 
 import {
+  clamp01,
   estimateAIAttackToHit,
   type IAITargetEstimateOptions,
 } from './AITargetToHitEstimate';
@@ -20,9 +21,8 @@ import { type IAITierResourceParameters } from './AITierRegistry';
  * A live ranged decision limits estimates to mounts in the firing plan.
  * Movement and physical target ranking leave this restriction disabled.
  *
- * `remainingHpFraction` defaults to 1.0 when the AI surface does not
- * yet supply per-unit HP totals — that preserves the legacy scoring
- * for test fixtures while letting real wiring opt in.
+ * `remainingHpFraction` defaults to 1.0 when the battle did not record the
+ * armor its units opened with.
  *
  * Per `add-ai-resource-planning` (A2) design D3: when `resource` carries a
  * non-zero `critSeekingWeight`, an ADDITIVE crit-seeking term is added —
@@ -88,8 +88,7 @@ export function scoreTarget(
  *
  * The two are averaged and clamped to `[0, 1]`. A fresh, fully-armoured
  * target scores `0`; a target with an opened side torso scores high. A
- * target with no `structureState` scores `0` — the crit-seeking term then
- * contributes nothing, preserving legacy behavior.
+ * target with no `structureState` scores `0`.
  *
  * Pure function.
  */
@@ -128,9 +127,4 @@ export function structuralExposure(
   // Average the two signals — a target that is both stripped and internally
   // damaged is maximally exposed.
   return clamp01((strippedFraction + internalDamageFraction) / 2);
-}
-
-function clamp01(n: number): number {
-  if (Number.isNaN(n)) return 0;
-  return Math.max(0, Math.min(1, n));
 }

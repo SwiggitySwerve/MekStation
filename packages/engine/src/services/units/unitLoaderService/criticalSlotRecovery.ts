@@ -43,6 +43,13 @@ export function recoverCriticalSlotEntries(
   const kind = entry.kind;
   const reservedSlots =
     input.reservedSlots ?? representedCriticalSlots(input.equipment);
+  // The location's cells in the shape the slot matcher takes.
+  const locationSlots = () =>
+    input.locationEntries.map((cell) => ({
+      ...cell,
+      index: cell.slot,
+      equipmentDef: cell.definition,
+    }));
   switch (kind) {
     case 'ammunition':
     // MiscType.java:12413-12420 (48fcb2f64): one native LAM bay is a 1t mount.
@@ -55,11 +62,7 @@ export function recoverCriticalSlotEntries(
       )
         return [];
       const reserved = reservedSlots.get(location) ?? new Set<number>();
-      const slots = input.locationEntries.map((cell) => ({
-        ...cell,
-        index: cell.slot,
-        equipmentDef: cell.definition,
-      }));
+      const slots = locationSlots();
       if (entry.kind === 'heat-sink') {
         const sinkType = HEAT_SINK_TYPE_BY_ID[entry.equipmentId];
         const base = sinkType
@@ -183,11 +186,7 @@ export function recoverCriticalSlotEntries(
           return [];
       }
       const matching = takeMatchingSlots(
-        input.locationEntries.map((cell) => ({
-          ...cell,
-          index: cell.slot,
-          equipmentDef: cell.definition,
-        })),
+        locationSlots(),
         reserved,
         entry.equipmentId,
         count,
@@ -215,7 +214,6 @@ export function recoverCriticalSlotEntries(
       return [];
     case 'mobility':
       return recoverDistributedEnhancement(input);
-    case 'configuration-system':
     case 'unclassified':
       return [];
   }

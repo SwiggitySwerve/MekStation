@@ -4,33 +4,18 @@ const {
   Facing,
   GamePhase,
   GameSide,
-  GameStatus,
-  LockState,
-  MovementType,
   RangeBracket,
   TerrainType,
   TokenUnitType,
-  UnitType,
-  buildCommandPreviewInputs,
-  coordToKey,
+  buildLayoutPreviewInputs,
   createMinimalGrid,
-  gridWithTerrain,
   makeState,
   makeToken,
-  makeUnitBinding,
   makeUnitState,
   makeWeapon,
   terrainStringFromFeatures,
 } = H;
 
-type IGameState = H.IGameState;
-type IGameUnit = H.IGameUnit;
-type IHexCoordinate = H.IHexCoordinate;
-type IHexGrid = H.IHexGrid;
-type IMovementRangeHex = H.IMovementRangeHex;
-type IUnitGameState = H.IUnitGameState;
-type IUnitToken = H.IUnitToken;
-type IWeaponStatus = H.IWeaponStatus;
 describe('buildCommandPreviewInputs', () => {
   it('bridges the selected attacker and target into shared combat projection data', () => {
     const grid = createMinimalGrid(3);
@@ -49,7 +34,7 @@ describe('buildCommandPreviewInputs', () => {
     });
     const weapon = makeWeapon();
 
-    const inputs = buildCommandPreviewInputs({
+    const inputs = buildLayoutPreviewInputs({
       currentState: makeState(),
       selectedUnitId: 'a1',
       activeTargetId: 't1',
@@ -61,7 +46,6 @@ describe('buildCommandPreviewInputs', () => {
       hitChance: 72,
     });
 
-    expect(inputs.weaponStatuses).toEqual([weapon]);
     expect(inputs.hitChance).toBe(72);
     expect(inputs.combatInfo).toMatchObject({
       hex: { q: 2, r: 0 },
@@ -74,7 +58,7 @@ describe('buildCommandPreviewInputs', () => {
     expect(inputs.combatInfo?.toHitNumber).toBe(4);
   });
 
-  it('keeps all weapon statuses while projecting only selected weapons', () => {
+  it('projects only the selected weapons', () => {
     const grid = createMinimalGrid(3);
     const attacker = makeToken({
       unitId: 'a1',
@@ -98,7 +82,7 @@ describe('buildCommandPreviewInputs', () => {
       ranges: { short: 2, medium: 4, long: 6 },
     });
 
-    const inputs = buildCommandPreviewInputs({
+    const inputs = buildLayoutPreviewInputs({
       currentState: makeState(),
       selectedUnitId: 'a1',
       activeTargetId: 't1',
@@ -111,7 +95,6 @@ describe('buildCommandPreviewInputs', () => {
       hitChance: 72,
     });
 
-    expect(inputs.weaponStatuses).toEqual([shortWeapon, longWeapon]);
     expect(inputs.combatInfo).toMatchObject({
       hex: { q: 2, r: 0 },
       targetUnitIds: ['t1'],
@@ -159,7 +142,7 @@ describe('buildCommandPreviewInputs', () => {
       unitType: TokenUnitType.Vehicle,
     });
 
-    const inputs = buildCommandPreviewInputs({
+    const inputs = buildLayoutPreviewInputs({
       currentState: makeState({
         units: {
           a1: makeUnitState({
@@ -224,7 +207,7 @@ describe('buildCommandPreviewInputs', () => {
     });
     const weapon = makeWeapon();
 
-    const inputs = buildCommandPreviewInputs({
+    const inputs = buildLayoutPreviewInputs({
       currentState: makeState(),
       selectedUnitId: 'a1',
       activeTargetId: null,
@@ -250,7 +233,7 @@ describe('buildCommandPreviewInputs', () => {
   it('keeps lightweight preview inputs when combat projection is not applicable', () => {
     const weapon = makeWeapon();
 
-    const inputs = buildCommandPreviewInputs({
+    const inputs = buildLayoutPreviewInputs({
       currentState: makeState({ phase: GamePhase.Movement }),
       selectedUnitId: 'a1',
       activeTargetId: 't1',
@@ -263,7 +246,6 @@ describe('buildCommandPreviewInputs', () => {
     });
 
     expect(inputs).toEqual({
-      weaponStatuses: [weapon],
       hitChance: 55,
     });
   });

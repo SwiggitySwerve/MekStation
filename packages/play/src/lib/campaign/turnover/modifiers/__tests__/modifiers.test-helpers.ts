@@ -6,7 +6,7 @@ import type { IInjury } from '@/types/campaign/Person';
 import type { IPilot } from '@/types/pilot/PilotInterfaces';
 
 import { MedicalSystem } from '@/lib/campaign/medical/medicalTypes';
-import { CampaignPilotStatus } from '@/types/campaign/CampaignInterfaces.types';
+import { CampaignPilotStatus } from '@/types/campaign/CampaignPilotStatus';
 import { CampaignType } from '@/types/campaign/CampaignType';
 import { CampaignPersonnelRole } from '@/types/campaign/enums/CampaignPersonnelRole';
 import { MissionStatus } from '@/types/campaign/enums/MissionStatus';
@@ -223,6 +223,18 @@ describe('Turnover Personal Modifiers', () => {
       expect(getRecentPromotionModifier(entry, null, campaign)).toBe(-1);
     });
 
+    // MekHQ RetirementDefectionTracker (e7adc2c): whole months, six included.
+    it.each([
+      ['exactly six months ago', '3025-01-15', '3025-07-15', -1],
+      ['a day short of seven months ago', '3025-01-15', '3025-08-14', -1],
+      ['seven months ago', '3025-01-15', '3025-08-15', 0],
+      ['at a month end, short of seven months', '3025-01-31', '3025-08-01', -1],
+    ])('counts whole months: %s', (_when, promoted, today, expected) => {
+      const campaign = createTestCampaign({ currentDate: new Date(today) });
+      const entry = createTestEntry({ lastPromotionDate: new Date(promoted) });
+      expect(getRecentPromotionModifier(entry, null, campaign)).toBe(expected);
+    });
+
     it('should accept persisted ISO promotion dates', () => {
       const campaign = createTestCampaign({
         currentDate: new Date('3025-06-15'),
@@ -384,7 +396,14 @@ describe('Turnover Campaign Modifiers', () => {
   describe('getBaseTargetModifier', () => {
     it('should return default value of 3 when turnoverFixedTargetNumber not set', () => {
       const campaign = createTestCampaign();
-      expect(getBaseTargetModifier(campaign)).toBe(3);
+      const unset = {
+        ...campaign,
+        options: {
+          ...campaign.options,
+          turnoverFixedTargetNumber: undefined as unknown as number,
+        },
+      };
+      expect(getBaseTargetModifier(unset)).toBe(3);
     });
 
     it('should return custom value when turnoverFixedTargetNumber is set', () => {

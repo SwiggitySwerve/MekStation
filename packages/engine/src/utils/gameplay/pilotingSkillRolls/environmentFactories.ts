@@ -46,7 +46,7 @@ const QUICKSAND_UNSTUCK_MODIFIER = 3;
  * existing free-string semantics for non-movement-step PSR callers
  * (recovery, post-phase damage, heat, gyro destroyed, etc.).
  */
-function movementStepTriggerSource(
+export function movementStepTriggerSource(
   stepIndex: number | undefined,
 ): string | null {
   if (stepIndex === undefined) return null;
@@ -332,6 +332,22 @@ export function createAirMekLandingPSR(
     reasonCode: PSRTrigger.AirMekLanding,
     additionalModifier,
     triggerSource: PSRTrigger.AirMekLanding,
+  };
+}
+
+/** The roll to break through a building's wall; `movement/buildingWalls.ts`. */
+export function createEnteringBuildingPSR(
+  entityId: string,
+  stepIndex: number | undefined,
+  additionalModifier: number,
+): IPendingPSR {
+  return {
+    entityId,
+    reason: 'Breaking through a wall',
+    reasonCode: PSRTrigger.EnteringBuilding,
+    additionalModifier,
+    triggerSource:
+      movementStepTriggerSource(stepIndex) ?? PSRTrigger.EnteringBuilding,
   };
 }
 

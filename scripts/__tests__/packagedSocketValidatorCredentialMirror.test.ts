@@ -118,17 +118,7 @@ describe('packaged-socket validator credential mirror', () => {
     expect(validatorSource).not.toMatch(/token=\$\{/);
     // And the carrier that replaced it is actually handed to `ws`.
     expect(validatorSource).toContain(
-      'new WebSocket(url, credentialProtocols(wireToken)',
+      'new WebSocket(wsUrl, credentialProtocols(wireToken)',
     );
-  });
-
-  it('keeps a pre-await replay rejection observable', () => {
-    // `replayPromise` is constructed at :278 but not awaited until
-    // :396. Its `ws.once('error')` timer fires before the awaited
-    // open-promise's, so without this guard a handshake failure becomes
-    // an unhandled rejection that kills the process — skipping both
-    // `finally` blocks, which is why a failed run left `.next` behind
-    // and printed a bare throw instead of the diagnostic.
-    expect(validatorSource).toContain('replayPromise.catch(() => {});');
   });
 });

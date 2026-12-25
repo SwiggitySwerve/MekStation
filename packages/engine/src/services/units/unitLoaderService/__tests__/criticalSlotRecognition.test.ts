@@ -9,7 +9,7 @@ import { TechBase } from '@/types/enums/TechBase';
 import { createMountedEquipment } from '@/types/equipment/MountedEquipment';
 import vocabulary from '@/types/formats/mtf-component-vocabulary.json';
 
-import { recognizeCriticalSlotEntries } from '../criticalSlotEquipment';
+import { recognizeCriticalSlotEntries } from '../criticalSlotRecognition';
 
 jest.mock('@/services/equipment/EquipmentFileReader', () => ({
   readJsonFile: async (file: string) =>

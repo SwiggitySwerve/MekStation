@@ -27,7 +27,7 @@ import { appendEvent } from '../gameSessionEvents';
 import {
   appendPhysicalLocationDamage,
   resolvePhysicalLocationDamage,
-} from '../gameSessionPhysicalDamageEvents';
+} from '../gameSessionPhysicalLocationDamage';
 import { checkAndQueueDamagePSRs } from '../gameSessionPSR';
 import { coordToKey } from '../hexMath';
 import { effectiveSessionGrid } from '../sessionTerrain';
@@ -52,10 +52,15 @@ interface ISessionMineOptions {
   readonly d6Roller: D6Roller;
 }
 
+/** `IMineHost.rollNow` against the log. */
+interface IRollNow<Log> {
+  readonly rollNow?: (log: Log, unitId: string) => Log;
+}
+
 /** Run `run` against a battle's log; `phase` is stamped on what it records. */
 export function appendMineEffects<Log extends ICombatLog>(
   log: Log,
-  { grid, d6Roller }: ISessionMineOptions,
+  { grid, d6Roller, rollNow }: ISessionMineOptions & IRollNow<Log>,
   phase: GamePhase,
   run: (host: IMineHost) => void,
 ): Log {
@@ -157,6 +162,13 @@ export function appendMineEffects<Log extends ICombatLog>(
           reasonCode: psr.reasonCode,
         }),
       ),
+    ...(rollNow
+      ? {
+          rollNow: (unitId: string) => {
+            current = rollNow(current as Log, unitId);
+          },
+        }
+      : {}),
     emp: (effect) =>
       append((gameId, sequence, turn) =>
         createEmpMinefieldEffectAppliedEvent(

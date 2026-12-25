@@ -20,9 +20,14 @@ import {
   isUnitFamily,
   type UnitFamily,
 } from '@/types/unit/UnitIndex';
+import { plural } from '@/utils/formatting/plural';
 import { infantryKind } from '@/utils/gameplay/infantry/identity';
+import { fullChassis } from '@/utils/unit/composeUnitName';
 
 import { stockModel } from './miniatureAssets/catalog';
+import { ModelThumbnail } from './miniatureAssets/ModelThumbnail';
+import { useMiniatureChoices } from './miniatureAssets/preferences';
+import { SmallUnitLine } from './smallUnitLine';
 import {
   bodyForRow,
   CATALOG_RESULT_LIMIT,
@@ -30,18 +35,6 @@ import {
   type ICatalogFilterResult,
   type TonnageFilter,
 } from './UnitPicker.catalog';
-
-export {
-  CATALOG_RESULT_LIMIT,
-  filterCatalog,
-  type TonnageFilter,
-} from './UnitPicker.catalog';
-import { plural } from '@/utils/formatting/plural';
-import { fullChassis } from '@/utils/unit/composeUnitName';
-
-import { ModelThumbnail } from './miniatureAssets/ModelThumbnail';
-import { useMiniatureChoices } from './miniatureAssets/preferences';
-import { SmallUnitLine } from './smallUnitLine';
 
 const FAMILY_LABELS = {
   battlemechs: 'BattleMechs',
@@ -387,7 +380,7 @@ function CatalogUnitRow({
         type="button"
         disabled={disabled}
         onClick={() => onAdd(toSelection(entry))}
-        className="bg-surface-base border-border-theme-subtle hover:bg-surface-raised flex w-full items-center justify-between rounded border px-3 py-2 text-left text-sm transition-colors"
+        className="bg-surface-base border-border-theme-subtle hover:bg-surface-raised flex w-full items-center justify-between rounded border px-3 py-2 text-left text-sm transition-colors pointer-coarse:min-h-11"
         data-testid={`${side}-catalog-${formatUnitReference(entry.id, entry.family)}`}
         aria-label={`${action} ${entry.chassis} ${entry.variant}`}
       >

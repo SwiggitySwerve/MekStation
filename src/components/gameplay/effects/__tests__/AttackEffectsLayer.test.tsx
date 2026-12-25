@@ -36,10 +36,7 @@ import {
 } from '../primitives';
 
 type AttackLayerTestPayload = AttackWeaponEffectPayload & {
-  readonly from?: IHexCoordinate;
-  readonly to?: IHexCoordinate;
-  readonly projectilesHit?: number;
-  readonly projectilesMissed?: number;
+  readonly hitProjectiles?: number;
 };
 
 function setReducedMotion(matches: boolean): void {
@@ -159,21 +156,18 @@ describe('attack effect primitives', () => {
           end={{ x: 80, y: 0 }}
           color="#22c55e"
           testId="primitive-laser"
-          reducedMotion={false}
         />
         <MissileTrail
           start={{ x: 0, y: 10 }}
           end={{ x: 80, y: 10 }}
           color="#facc15"
           testId="primitive-missile"
-          reducedMotion={false}
         />
         <Tracer
           start={{ x: 0, y: 20 }}
           end={{ x: 80, y: 20 }}
           color="#22d3ee"
           testId="primitive-tracer"
-          reducedMotion={false}
         />
         <Shockwave
           center={{ x: 40, y: 40 }}
@@ -416,21 +410,6 @@ describe('AttackEffectsLayer', () => {
     ).toHaveAttribute('data-start-delay-ms', '400');
   });
 
-  it('renders a PPC hit as a green laser beam with impact flash within 600ms', () => {
-    renderLayer(makeAttackEvent('ppc-hit', { weaponName: 'PPC', hit: true }));
-
-    const beam = screen.getByTestId('attack-effect-laser-ppc-hit-hit-0');
-    expect(beam).toHaveAttribute(
-      'data-color',
-      ATTACK_EFFECT_COLORS.energyGreen,
-    );
-
-    const flash = screen.getByTestId('attack-effect-impact-flash-ppc-hit');
-    expect(Number(flash.getAttribute('data-delay-ms'))).toBeLessThanOrEqual(
-      600,
-    );
-  });
-
   it('renders an LRM-20 hit as 20 staggered missile trails', () => {
     renderLayer(
       makeAttackEvent('lrm20-hit', {
@@ -472,7 +451,7 @@ describe('AttackEffectsLayer', () => {
       makeAttackEvent('cluster', {
         weaponName: 'LRM-20',
         hit: true,
-        projectilesHit: 8,
+        hitProjectiles: 8,
       }),
     );
 

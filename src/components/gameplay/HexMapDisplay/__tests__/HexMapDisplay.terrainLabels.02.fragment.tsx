@@ -2,40 +2,20 @@ import * as H from './HexMapDisplay.terrainLabels.test-helpers';
 
 const {
   FOCUS_BUMP_ZOOM,
-  Facing,
-  GameSide,
   HexMapDisplay,
-  MovementType,
-  TERRAIN_BADGE_BY_TYPE,
-  TERRAIN_COORDS,
   TerrainType,
-  TokenUnitType,
   ZOOM_MAX,
   ZOOM_MIN,
   act,
   assertTerrainAndElevationBadges,
-  assertTerrainElevationProjectionMetadata,
-  buildTerrainMatrix,
   fireEvent,
-  formatElevationLabel,
-  formatTerrainFeatureReferenceLabel,
-  formatTerrainLabel,
-  makeToken,
-  makeWeapon,
   render,
   screen,
-  terrainFeatureLevel,
-  terrainFeatureLevelsAttribute,
   useAnimationQueue,
 } = H;
 
-type IHexCoordinate = H.IHexCoordinate;
 type IHexTerrain = H.IHexTerrain;
-type IMovementRangeHex = H.IMovementRangeHex;
-type IUnitToken = H.IUnitToken;
-type IWeaponStatus = H.IWeaponStatus;
 type MapInteractionState = H.MapInteractionState;
-type MapProjectionMode = H.MapProjectionMode;
 describe('HexMapDisplay terrain and elevation labels', () => {
   beforeEach(() => {
     act(() => {
@@ -75,7 +55,6 @@ describe('HexMapDisplay terrain and elevation labels', () => {
     const cap = screen.getByTestId('hex-elevation-stack-cap-1-0');
 
     expect(hex).toHaveAttribute('data-elevation', '4');
-    expect(hex).toHaveAttribute('data-elevation-layers', '8');
     expect(hex).toHaveAttribute('data-elevation-effective-height', '12');
     expect(hex).toHaveAttribute('data-elevation-rendered-layers', '8');
     expect(hex).toHaveAttribute('data-elevation-stack-capped', 'true');

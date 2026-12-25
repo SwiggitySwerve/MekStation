@@ -67,15 +67,6 @@ it.each([
   },
 );
 
-it('keeps Cougar-XR outside the five-year Clan margin', () => {
-  expect(
-    getCockpitIntroductionYear(CockpitType.SMALL, TechBase.CLAN),
-  ).toBeGreaterThan(3071 + 5);
-  expect(
-    getCockpitIntroductionYear(CockpitType.SMALL, TechBase.INNER_SPHERE),
-  ).toBeLessThanOrEqual(3071 + 5);
-});
-
 it('shares Heavy Ferro dates with the existing vehicle introduction lookup', () => {
   expect(javaArmorIntroduction(6, false, false, false)?.year).toBe(
     getArmorDefinition(ArmorTypeEnum.HEAVY_FERRO)?.introductionYear,

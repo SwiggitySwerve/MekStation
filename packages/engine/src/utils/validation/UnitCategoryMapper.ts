@@ -122,13 +122,6 @@ export function isMechType(unitType: UnitType): boolean {
 }
 
 /**
- * Check if a unit type is a vehicle (Vehicle, VTOL, SupportVehicle)
- */
-export function isVehicleType(unitType: UnitType): boolean {
-  return isUnitTypeInCategory(unitType, UnitCategory.VEHICLE);
-}
-
-/**
  * Check if a unit type is aerospace
  */
 export function isAerospaceType(unitType: UnitType): boolean {
@@ -161,10 +154,15 @@ export function requiresGyro(unitType: UnitType): boolean {
 }
 
 /**
- * Check if a unit type requires minimum heat sinks (BattleMech, OmniMech)
+ * Check if a unit type requires minimum heat sinks (BattleMech, OmniMech,
+ * IndustrialMech)
  */
 export function requiresMinimumHeatSinks(unitType: UnitType): boolean {
-  return unitType === UnitType.BATTLEMECH || unitType === UnitType.OMNIMECH;
+  return (
+    unitType === UnitType.BATTLEMECH ||
+    unitType === UnitType.OMNIMECH ||
+    unitType === UnitType.INDUSTRIALMECH
+  );
 }
 
 /**

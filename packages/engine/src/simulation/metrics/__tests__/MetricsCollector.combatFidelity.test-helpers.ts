@@ -14,8 +14,6 @@
  *     - Game with shutdowns records the count
  */
 
-import { describe, expect, it } from '@jest/globals';
-
 import {
   GameEventType,
   GamePhase,

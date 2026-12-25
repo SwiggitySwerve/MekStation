@@ -1,6 +1,7 @@
 import type { IHexGrid } from '@/types/gameplay';
 
 import { BASE_HEAT_SINKS } from '@/constants/heat';
+import { calculateMovementHeat } from '@/utils/gameplay/movement';
 import { weaponAttackDistance } from '@/utils/gameplay/weaponAttackDistance';
 import { itemAt } from '@/utils/indexed';
 
@@ -17,7 +18,6 @@ import {
   type IFireListEntry,
 } from './AttackAI';
 import { selectPlannableWeapons } from './AttackAIWeaponSelection';
-import { computeMovementHeat } from './BotPlayerRetreatSignals';
 import { heatBudgetBeforeSinks } from './RetreatAI';
 
 export interface IVolleyRules {
@@ -112,7 +112,7 @@ export function planVolley(
   // The heat budget: what the sinks remove plus the heat left over that
   // this behavior accepts.
   const movementHeat =
-    computeMovementHeat(attacker.movementType, attacker.hexesMoved) +
+    calculateMovementHeat(attacker.movementType, attacker.hexesMoved) +
     (attacker.standUpHeatThisTurn ?? 0);
   const baseThreshold = heatBudgetBeforeSinks(attacker, behavior);
 
@@ -169,20 +169,28 @@ export function planVolley(
   );
   // Per `add-ai-resource-planning` (A2) scenario "Veteran bot throttles
   // before shutdown": the heat planner culls lower-efficiency weapons, it
-  // does not silence the unit — if the planner's lowered budget empties
-  // the list but the legacy `baseThreshold` would have kept a weapon, the
-  // bot still fires its single best one. Scoped to the planner-over-trim
-  // case (`effectiveThreshold < baseThreshold`) so the legacy "trim to
-  // nothing returns null" contract is byte-identical when no planner runs.
-  if (trimmed.length === 0 && effectiveThreshold < baseThreshold) {
+  // does not silence the unit — if the planner's lowered budget leaves no
+  // weapon that makes heat but the legacy `baseThreshold` would have kept
+  // one, the bot still fires its single best one too. Scoped to the
+  // planner-over-trim case (`effectiveThreshold < baseThreshold`) so nothing
+  // changes when no planner runs.
+  if (
+    effectiveThreshold < baseThreshold &&
+    trimmed.every((weapon) => weapon.heat === 0)
+  ) {
     const legacyTrim = applyHeatBudget(
       modeWeapons,
       attacker.heat,
       movementHeat,
       baseThreshold,
     );
-    if (legacyTrim.length > 0) {
-      trimmed = modeWeapons.slice(0, 1);
+    const best = modeWeapons[0];
+    if (
+      best &&
+      !trimmed.includes(best) &&
+      legacyTrim.some((weapon) => weapon.heat > 0)
+    ) {
+      trimmed = [best, ...trimmed];
     }
   }
   return { planned, weapons: trimmed };

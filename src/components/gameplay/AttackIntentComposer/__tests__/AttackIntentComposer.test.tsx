@@ -24,7 +24,6 @@ import React from 'react';
 import type { IAttackComposerContext } from '@/lib/battle-session/planning/attackComposerContext';
 import type { IHex } from '@/types/gameplay/HexGridInterfaces';
 
-import { deriveTargetArcUnderIntent } from '@/lib/battle-session/planning/attackIntent.derive';
 import { useGameplayStore } from '@/stores/useGameplayStore';
 import {
   GameEventType,
@@ -41,6 +40,7 @@ import {
 } from '@/types/gameplay';
 import { GroundMotionType } from '@/types/unit/BaseUnitInterfaces';
 import { deriveCombatRangeHexes } from '@/utils/gameplay/combatProjection';
+import { determineArc } from '@/utils/gameplay/firingArcs';
 import { createVehicleCombatState } from '@/utils/gameplay/vehicleDamage';
 
 import { BattleSurface } from '../../compactBattle/BattleSurface';
@@ -358,6 +358,55 @@ describe('AttackIntentComposer', () => {
     expect(useGameplayStore.getState().session).toBeNull();
   });
 
+  it('quotes the heat target numbers of a Hot Dog pilot as the heat phase rolls them', () => {
+    render(
+      <AttackIntentComposer
+        context={context({
+          unit: {
+            ...ATTACKER_STATE,
+            abilities: ['hot_dog'],
+          } as unknown as IUnitGameState,
+          weapons: [weapon('hot-gun', { heat: 25 })],
+          heatDissipation: 0,
+        })}
+      />,
+    );
+    act(() => useGameplayStore.getState().focusAttackTarget('t1'));
+    fireEvent.click(screen.getByTestId('weapon-toggle-hot-gun'));
+
+    // Heat 25: shutdown 8 and ammunition 6, each one lower for Hot Dog.
+    expect(screen.getByTestId('ledger-chip-shutdown')).toHaveTextContent(
+      'TN 7 to avoid',
+    );
+    expect(screen.getByTestId('ledger-chip-ammo')).toHaveTextContent(
+      'TN 5 to avoid',
+    );
+  });
+
+  it.each([
+    ['Multi-Trac', { unitQuirks: ['multi_trac'] }, 'secondary +0'],
+    ['Multi-Tasker', { abilities: ['multi_tasker'] }, 'secondary +0'],
+  ])(
+    'quotes the secondary target penalty left by %s',
+    (_name, facts, expected) => {
+      const unit = {
+        ...ATTACKER_STATE,
+        ...facts,
+      } as unknown as IUnitGameState;
+      const session = makeSession();
+      session.currentState.units.a1 = unit;
+      render(<AttackIntentComposer context={context({ unit, session })} />);
+      act(() => useGameplayStore.getState().focusAttackTarget('t1'));
+      fireEvent.click(screen.getByTestId('weapon-toggle-laser-1'));
+      act(() => useGameplayStore.getState().focusAttackTarget('t2'));
+      fireEvent.click(screen.getByTestId('weapon-toggle-laser-2'));
+
+      expect(
+        screen.getByTestId('weapon-secondary-penalty-laser-2'),
+      ).toHaveTextContent(expected);
+    },
+  );
+
   it('SECOND TARGET SHOWS SECONDARY PENALTY: assignment to a second target renders +1 inline', () => {
     render(<AttackIntentComposer context={context()} />);
 
@@ -571,7 +620,9 @@ describe('AttackIntentComposer', () => {
     // Find an enemy hex outside the front arc at base facing but inside it
     // under one of the two twist options — the arc module owns the exact
     // geometry; the composer must consume it live.
-    const attacker = { position: { q: 0, r: 0 }, facing: Facing.North };
+    const coord = { q: 0, r: 0 };
+    const arcTo = (facing: Facing, hex: { q: number; r: number }) =>
+      determineArc({ unitId: 'a', coord, facing, prone: false }, hex).arc;
     let candidate: { q: number; r: number } | null = null;
     let twistKey: 'left' | 'right' = 'right';
     for (const twist of [
@@ -583,10 +634,8 @@ describe('AttackIntentComposer', () => {
           if (q === 0 && r === 0) continue;
           const hex = { q, r };
           if (
-            deriveTargetArcUnderIntent(attacker, null, hex) !==
-              FiringArc.Front &&
-            deriveTargetArcUnderIntent(attacker, twist.facing, hex) ===
-              FiringArc.Front
+            arcTo(Facing.North, hex) !== FiringArc.Front &&
+            arcTo(twist.facing, hex) === FiringArc.Front
           ) {
             candidate = hex;
             twistKey = twist.key;
@@ -880,19 +929,6 @@ describe('AttackIntentComposer', () => {
   });
 
   describe('compact planning band', () => {
-    it('draws from the shared tactical theme tokens, not an inline palette', () => {
-      const { container } = render(
-        <AttackIntentComposer context={context()} />,
-      );
-      expect(
-        screen.getByTestId('attack-intent-composer').getAttribute('style'),
-      ).toBeNull();
-      expect(container.innerHTML).not.toMatch(/--aic-|#[0-9a-f]{6}/i);
-      expect(screen.getByTestId('attack-intent-composer').className).toMatch(
-        /(^|\s)bg-tactical-surface(\s|$)/,
-      );
-    });
-
     it('lays out one desktop row with the weapon list as the only scroll region', () => {
       render(<AttackIntentComposer context={context()} />);
       const root = screen.getByTestId('attack-intent-composer');
@@ -1029,29 +1065,6 @@ describe('AttackIntentComposer', () => {
         render(<AttackIntentComposer context={context()} />);
         expect(screen.queryByTestId('volley-commit-summary')).toBeNull();
       });
-    });
-
-    it('sizes its columns to its own panel so a narrow desktop panel never overflows', () => {
-      const { container } = render(
-        <AttackIntentComposer context={context()} />,
-      );
-      const root = screen.getByTestId('attack-intent-composer');
-      expect(container.firstElementChild!.className).toMatch(
-        /(^|\s)@container(\s|$)/,
-      );
-      // Desktop columns still need a desktop viewport and a wide panel.
-      expect(root.className).toMatch(/(^|\s)lg:@min-\[36rem\]:grid-cols-/);
-      expect(root.className).not.toMatch(/(^|\s)lg:grid-cols-/);
-      expect(
-        screen.getByTestId('attack-weapon-palette-list').className,
-      ).toMatch(/minmax\(min\(13\.5rem,100%\),1fr\)/);
-      const twist = screen.getByTestId('attack-twist-control');
-      expect(twist.className).toMatch(/(^|\s)flex-wrap(\s|$)/);
-      expect(twist.className).not.toMatch(/(^|\s)flex-none(\s|$)/);
-      for (const option of within(twist).getAllByRole('radio')) {
-        expect(option.className).not.toMatch(/whitespace-nowrap/);
-        expect(option.className).toMatch(/(^|\s)min-w-0(\s|$)/);
-      }
     });
 
     it('marks projected heat with the worst threshold consequence', () => {

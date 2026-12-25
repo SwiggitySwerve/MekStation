@@ -27,6 +27,7 @@ import type {
 import type { IGameEvent } from '@/types/gameplay/GameSessionInterfaces';
 
 import { Button, Input, Select } from '@/components/ui';
+import { GmCombatRewindNotSentError } from '@/lib/multiplayer/client/commitGmCombatRewind';
 import { trapFocus } from '@/utils/accessibility';
 
 import type {
@@ -37,6 +38,7 @@ import type {
 import { rewindPointPlace, rewindPointTurns } from './gmRewindPointLabels';
 import { RewindPreviewBody } from './GmRewindPreviewDialog.body';
 import {
+  describeCommitUnknown,
   describePreviewUnavailable,
   describeRewindCommitted,
   describeRewindRefusal,
@@ -133,7 +135,12 @@ export function GmRewindPreviewDialog({
   const [commitResult, setCommitResult] =
     useState<GmCombatRewindCommitResult | null>(null);
   const [committing, setCommitting] = useState(false);
-  const [commitUnavailable, setCommitUnavailable] = useState(false);
+  // How a confirm that threw ended: nothing left this page, or it did and no
+  // answer came back.
+  const [commitFailure, setCommitFailure] = useState<
+    'not-sent' | 'unknown' | null
+  >(null);
+  const commitUnavailable = commitFailure !== null;
   const inFlightRef = useRef(false);
   // A ref, so what only the GM may read is never state that could be shown.
   const privateReasonRef = useRef('');
@@ -150,6 +157,12 @@ export function GmRewindPreviewDialog({
     () => rewindPointTurns(points, events),
     [points, events],
   );
+  // The closed list names no turn, and a phone cuts its text off.
+  const inFull = turns
+    .flatMap(({ label, points: listed }) =>
+      listed.map((point) => ({ ...point, label: `${label}, ${point.label}` })),
+    )
+    .find(({ revision }) => revision === target?.revision)?.label;
 
   const confirmArm: IGmRewindArm = rewindConfirmArm(
     outcome,
@@ -178,7 +191,7 @@ export function GmRewindPreviewDialog({
     // this one's.
     setCommitResult(null);
     setCommitting(false);
-    setCommitUnavailable(false);
+    setCommitFailure(null);
     inFlightRef.current = false;
   }, [outcome]);
 
@@ -238,8 +251,10 @@ export function GmRewindPreviewDialog({
     try {
       const result = await onConfirmRewind(privateReasonRef.current);
       setCommitResult(result);
-    } catch {
-      setCommitUnavailable(true);
+    } catch (error) {
+      setCommitFailure(
+        error instanceof GmCombatRewindNotSentError ? 'not-sent' : 'unknown',
+      );
     } finally {
       inFlightRef.current = false;
       setCommitting(false);
@@ -302,6 +317,7 @@ export function GmRewindPreviewDialog({
           <div className="mt-3">
             <Select
               label="Go Back To"
+              description={inFull}
               data-testid="gm-rewind-point"
               value={target.revision}
               disabled={committing}
@@ -367,7 +383,9 @@ export function GmRewindPreviewDialog({
               ? describeRewindRefusal(commitResult)
               : outcome !== null && outcome.kind === 'refused'
                 ? describeRewindRefusal(outcome)
-                : describePreviewUnavailable()}
+                : commitFailure === 'unknown'
+                  ? describeCommitUnknown()
+                  : describePreviewUnavailable()}
           </p>
         )}
 
@@ -452,9 +470,5 @@ export function GmRewindPreviewDialog({
     </div>
   );
 
-  // Server render has no <body> to portal into; the dialog only opens after
-  // a click, so this branch is the SSR guard rather than a live layout.
-  return typeof document === 'undefined'
-    ? overlay
-    : createPortal(overlay, document.body);
+  return createPortal(overlay, document.body);
 }

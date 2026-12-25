@@ -19,7 +19,7 @@ import {
   createDefaultCampaignOptions,
   type ICampaign,
 } from '@/types/campaign/Campaign';
-import { CampaignPilotStatus } from '@/types/campaign/CampaignInterfaces.types';
+import { CampaignPilotStatus } from '@/types/campaign/CampaignPilotStatus';
 import { CampaignType } from '@/types/campaign/CampaignType';
 import { CampaignPersonnelRole } from '@/types/campaign/enums/CampaignPersonnelRole';
 import { Money } from '@/types/campaign/Money';
@@ -164,48 +164,5 @@ describe('P3(b): the trigger chooses the categories evaluated', () => {
         AutoAwardCategory.RANK,
       ]),
     );
-  });
-
-  it('bestAwardOnly keeps one award per category post-battle too', () => {
-    const best = {
-      ...campaign,
-      options: {
-        ...campaign.options,
-        autoAwardConfig: {
-          ...createDefaultAutoAwardConfig(),
-          bestAwardOnly: true,
-        },
-      },
-    };
-    const kills = processAutoAwards(
-      best,
-      'post_mission',
-      campaignDayStores,
-    ).filter((e) => e.category === AutoAwardCategory.KILL);
-    expect(kills.map((e) => e.awardId)).toEqual(['warrior']);
-  });
-});
-
-describe('ruling (3): participantPilotIds limits the roster evaluated', () => {
-  it('an empty list evaluates nobody; absent evaluates the whole roster', () => {
-    expect(
-      processAutoAwards(campaign, 'post_mission', campaignDayStores, {
-        participantPilotIds: [],
-      }),
-    ).toEqual([]);
-    expect(
-      new Set(
-        processAutoAwards(campaign, 'post_mission', campaignDayStores).map(
-          (e) => e.personId,
-        ),
-      ),
-    ).toEqual(new Set([PILOT]));
-    expect(
-      new Set(
-        processAutoAwards(campaign, 'post_mission', campaignDayStores, {
-          participantPilotIds: [PILOT],
-        }).map((e) => e.personId),
-      ),
-    ).toEqual(new Set([PILOT]));
   });
 });

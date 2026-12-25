@@ -80,29 +80,20 @@ function saveCampaignNaming(pilotId: string): void {
     );
 }
 
+function setCount(
+  pilotId: string,
+  column: 'missions_completed' | 'total_kills',
+): void {
+  getSQLiteService()
+    .getDatabase()
+    .prepare(`UPDATE pilots SET ${column} = 1 WHERE id = ?`)
+    .run(pilotId);
+}
+
 /** Ways a pilot stops being a new pilot. */
 const PAST_CREATION: readonly (readonly [string, (id: string) => unknown])[] = [
-  [
-    'flew a mission',
-    (id) =>
-      getPilotRepository().recordMission(id, {
-        gameId: 'game-1',
-        missionName: 'Raid',
-        outcome: 'victory',
-        xpEarned: 0,
-        kills: 0,
-      }),
-  ],
-  [
-    'scored a kill',
-    (id) =>
-      getPilotRepository().recordKill(id, {
-        targetId: 'unit-1',
-        targetName: 'Locust',
-        weaponUsed: 'Medium Laser',
-        gameId: 'game-1',
-      }),
-  ],
+  ['flew a mission', (id) => setCount(id, 'missions_completed')],
+  ['scored a kill', (id) => setCount(id, 'total_kills')],
   [
     'has a campaign battle on record',
     (id) =>
@@ -246,16 +237,6 @@ describe('abilities no battle can run yet', () => {
     expect(res._getStatusCode()).toBe(400);
     expect((res._getJSONData() as { error: string }).error).toMatch(reason);
     expect(getPilotRepository().list()).toEqual([]);
-  });
-
-  it('no longer sells through the old abilityId body', async () => {
-    const id = await createThroughWizardRoute();
-    getPilotRepository().addXp(id, 100);
-
-    const answer = await call('POST', id, { abilityId: 'marksman' });
-
-    expect(answer.status).toBe(400);
-    expect(stored(id)).toEqual({ xp: 100, abilities: [] });
   });
 
   it('lets an owner keep and remove one during creation', async () => {

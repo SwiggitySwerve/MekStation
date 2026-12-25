@@ -24,9 +24,7 @@ import rifleman from '../../../../../../../public/data/units/battlemechs/3-succe
 import celerity from '../../../../../../../public/data/units/battlemechs/6-dark-age/standard/Celerity CLR-03-O.json';
 import scarecrowFile from '../../../../../../../public/data/units/battlemechs/6-dark-age/standard/Scarecrow UCU-F4.json';
 import uni from '../../../../../../../public/data/units/battlemechs/6-dark-age/standard/Uni ATAE-70 ArtilleryMech.json';
-import { mapTechBase, mapTechBaseMode } from '../componentMappers';
-import { getCriticalSlotsForLocation } from '../criticalSlotEquipment';
-import { mapEquipment, mapEquipmentWithDiagnostics } from '../equipmentMapping';
+import { getCriticalSlotsForLocation } from '../criticalSlotGrid';
 import { parseUnit } from '../unitContractAdapter';
 import {
   byPosition,
@@ -168,24 +166,6 @@ it('refuses a save that would overwrite a source-only cell, leaving the draft un
   // A transient conflict never breaks dirty checks.
   expect(() => getUnitLibraryFingerprint(edited)).not.toThrow();
 });
-
-it.each([scarecrow, celerity, uni, crab])(
-  'keeps the array facade equipment identical for $chassis $model',
-  (source) => {
-    const args = [
-      source.equipment,
-      mapTechBase(source.techBase),
-      mapTechBaseMode(source.techBase),
-      source.criticalSlots,
-      source.tonnage,
-    ] as const;
-    expect(normalizeUnitSaveEquipmentIds(mapEquipment(...args))).toEqual(
-      normalizeUnitSaveEquipmentIds(
-        mapEquipmentWithDiagnostics(...args).equipment,
-      ),
-    );
-  },
-);
 
 it('automatically removes a cell once a mount occupies it, without changing a notice kind list', () => {
   const source = {

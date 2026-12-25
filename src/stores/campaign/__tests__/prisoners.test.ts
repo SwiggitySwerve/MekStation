@@ -19,7 +19,7 @@ import {
 } from '@/lib/campaign/prisoners/capacity';
 import { registerBuiltinProcessors } from '@/lib/campaign/processors';
 import { loadStarMap } from '@/lib/starmap/starMap';
-import { CampaignPilotStatus } from '@/types/campaign/CampaignInterfaces';
+import { CampaignPilotStatus } from '@/types/campaign/CampaignPilotStatus';
 import { CampaignPreset } from '@/types/campaign/CampaignPreset';
 import { CampaignType } from '@/types/campaign/CampaignType';
 import { MissionStatus } from '@/types/campaign/enums';
@@ -28,7 +28,6 @@ import { PrisonerEventType } from '@/types/campaign/events/randomEventTypes';
 import { MarketExperienceLevel } from '@/types/campaign/markets/marketTypes';
 import { createContract } from '@/types/campaign/Mission';
 import { Money } from '@/types/campaign/Money';
-import { campaignOptionSections } from '@/types/campaign/options/workingOptions';
 import { createPaymentTerms } from '@/types/campaign/PaymentTerms';
 import { AtBMoraleLevel } from '@/types/campaign/scenario/scenarioTypes';
 import {
@@ -481,11 +480,7 @@ it('keeps prisoners and the offer through both saves', () => {
   };
   state().updateCampaign({ prisonerRansomOffer: offer });
   const saved = serializeCampaign(campaign(), [], [], {});
-  const local = deserializeCampaign(
-    JSON.parse(JSON.stringify(saved)),
-    campaign().forces,
-    campaign().missions,
-  );
+  const local = deserializeCampaign(JSON.parse(JSON.stringify(saved)));
   const server = deserializeCampaignBody(
     JSON.parse(JSON.stringify(serializeBody(campaign()))),
   );
@@ -674,23 +669,12 @@ it('keeps captured people and the offer through both saves', () => {
   state().updateCampaign({ capturedPeople, capturedRansomOffer });
   const local = deserializeCampaign(
     JSON.parse(JSON.stringify(serializeCampaign(campaign(), [], [], {}))),
-    campaign().forces,
-    campaign().missions,
   );
   const server = deserializeCampaignBody(
     JSON.parse(JSON.stringify(serializeBody(campaign()))),
   );
   for (const loaded of [local, server])
     expect(loaded).toMatchObject({ capturedPeople, capturedRansomOffer });
-});
-
-it('lists the switch under Contracts', () => {
-  const contracts = campaignOptionSections(campaign().options).find(
-    ({ title }) => title === 'Contracts',
-  );
-  expect(contracts?.fields.map(({ meta }) => meta.label)).toContain(
-    'Prisoners Of War',
-  );
 });
 
 /** People of ours in one role, fit unless a status says otherwise. */
@@ -953,8 +937,6 @@ it('loads an old save without the fields and keeps them through both saves', () 
   const load = () => {
     const local = deserializeCampaign(
       JSON.parse(JSON.stringify(serializeCampaign(campaign(), [], [], {}))),
-      campaign().forces,
-      campaign().missions,
     );
     const server = deserializeCampaignBody(
       JSON.parse(JSON.stringify(serializeBody(campaign()))),

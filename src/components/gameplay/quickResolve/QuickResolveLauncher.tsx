@@ -10,7 +10,7 @@
  */
 
 import Link from 'next/link';
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 
 import type { IQuickResolveBattleConfig } from '@/simulation/QuickResolveService';
 import type { IBatchResult } from '@/types/simulation/QuickResolveResultTypes';
@@ -69,13 +69,14 @@ export function QuickResolveLauncher({
     await mutate({ runs: runCount });
   }, [mutate, runCount]);
 
-  // Forward the aggregated result up exactly once when the batch
-  // settles successfully. Sub-Branch B will replace `onComplete` with
-  // a navigation/render hook to the result-display surface.
+  // Forward each batch's result up once when it settles successfully, however
+  // often the parent passes a new `onComplete`.
+  const forwarded = useRef<IBatchResult | null>(null);
   useEffect(() => {
-    if (!isRunning && hasDispatched && result) {
-      onComplete(result);
-    }
+    if (isRunning || !hasDispatched || !result) return;
+    if (forwarded.current === result) return;
+    forwarded.current = result;
+    onComplete(result);
   }, [isRunning, hasDispatched, result, onComplete]);
 
   const progressPct =
@@ -111,7 +112,6 @@ export function QuickResolveLauncher({
               </Button>
               <Button
                 variant="primary"
-                disabled={isRunning}
                 onClick={() => void handleRun()}
                 data-testid="quick-resolve-run-btn"
               >

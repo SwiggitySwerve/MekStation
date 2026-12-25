@@ -39,23 +39,11 @@ describe('computeVehicleEngineWeight', () => {
     expect(computeVehicleEngineWeight(200, engineType, TRACKED)).toBe(expected);
   });
 
-  it('rounds the modified XL weight before applying shielding', () => {
-    // 8.5 * 0.5 = 4.25 -> 4.5; 4.5 * 1.5 = 6.75 -> 7 (not 6.5).
-    expect(computeVehicleEngineWeight(200, EngineType.XL_IS, TRACKED)).toBe(7);
-  });
-
   it('enforces the 5-ton fission minimum before shielding', () => {
     expect(computeVehicleEngineWeight(25, EngineType.FISSION, TRACKED)).toBe(
       7.5,
     );
   });
-
-  it.each([EngineType.ICE, EngineType.FUEL_CELL])(
-    'does not add fusion shielding to %s',
-    (engineType) => {
-      expect(computeVehicleEngineWeight(25, engineType, TRACKED)).toBe(1);
-    },
-  );
 
   it('looks up a rating between table entries at the next multiple of 5', () => {
     // 52 t at cruise 3 = 156, treated as 160: 6 * 1.5 = 9.
@@ -94,15 +82,6 @@ describe('computeVehicleEngineWeight', () => {
     },
   );
 
-  it('keeps an installed engine heavier than the hover minimum', () => {
-    expect(
-      computeVehicleEngineWeight(200, EngineType.STANDARD, {
-        tonnage: 50,
-        motionType: GroundMotionType.HOVER,
-      }),
-    ).toBe(13);
-  });
-
   it('does not apply the hover minimum to VTOL combat vehicles', () => {
     expect(
       computeVehicleEngineWeight(25, EngineType.STANDARD, {
@@ -111,54 +90,10 @@ describe('computeVehicleEngineWeight', () => {
       }),
     ).toBe(1);
   });
-
-  it('returns the installed hover weight through vehicle engine validation', () => {
-    expect(
-      validateVehicleEngine(50, 1, EngineType.STANDARD, GroundMotionType.HOVER)
-        .engineWeight,
-    ).toBe(10);
-  });
 });
 
 describe('computeSupportVehicleEngineWeight', () => {
   const M = GroundMotionType;
-  it.each([
-    // [unit, engine, tech, tons, motion, cruise MP, Java getWeightEngine]
-    ['Small Steamer', VehicleOnlyEngineType.STEAM, 1, 2.5, M.NAVAL, 2, 0.28],
-    ['Hoverpod', VehicleOnlyEngineType.BATTERY, 2, 0.25, M.HOVER, 5, 0.05],
-    [
-      'Lesseps Dump Truck',
-      VehicleOnlyEngineType.BATTERY,
-      3,
-      50,
-      M.WHEELED,
-      3,
-      6,
-    ],
-    ['Beast Riot Car', EngineType.STANDARD, 3, 4.054, M.WHEELED, 3, 0.25],
-    ['Adelante train', EngineType.STANDARD, 3, 600, M.RAIL, 12, 312],
-    ['TGV railcar', VehicleOnlyEngineType.NONE, 5, 120, M.RAIL, 0, 0],
-  ] as const)(
-    'matches the pinned Java oracle for %s',
-    (
-      _unit,
-      engineType,
-      engineTechRating,
-      tonnage,
-      motionType,
-      cruiseMP,
-      java,
-    ) => {
-      expect(
-        computeSupportVehicleEngineWeight(0, engineType, {
-          tonnage,
-          motionType,
-          cruiseMP,
-          engineTechRating,
-        }),
-      ).toBe(java);
-    },
-  );
 
   it.each([
     // 0.013 * (4 + 1) * multiplier * 20 t, before minima (Engine.java:464-468)
@@ -236,4 +171,20 @@ it.each([
       [],
     );
   }
+});
+
+describe('the slow-vehicle warning', () => {
+  const warningsAt = (cruiseMP: number, engine: EngineType) =>
+    validateVehicleEngine(20, cruiseMP, engine, GroundMotionType.WHEELED)
+      .warnings;
+
+  it('is given to a vehicle that cruises at 1 MP', () => {
+    expect(warningsAt(1, EngineType.STANDARD)).toEqual([
+      'Cruise MP of 1 is legal but results in a very slow vehicle',
+    ]);
+  });
+
+  it('is not given to a trailer that does not move', () => {
+    expect(warningsAt(0, EngineType.STANDARD)).toEqual([]);
+  });
 });

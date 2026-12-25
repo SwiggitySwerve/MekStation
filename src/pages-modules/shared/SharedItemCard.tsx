@@ -1,19 +1,20 @@
+import { useRouter } from 'next/router';
+
 import type { ViewMode } from '@/pages-modules/shared/pageHelpers';
 import type { ISharedItem } from '@/services/vault/sharedItems';
 
 import { Badge, Card, IconButton } from '@/components/ui';
 import {
-  getLevelVariant,
   getSyncStatusDisplay,
   getTypeDisplay,
 } from '@/pages-modules/shared/helpers';
+import { sharedItemPath } from '@/pages-modules/shared/pageHelpers';
 import { formatDate, formatRelativeTime } from '@/utils/formatting';
 
 interface SharedItemCardProps {
   item: ISharedItem;
   viewMode: ViewMode;
   isProcessing: boolean;
-  onView: () => void;
   onRevoke: () => void;
 }
 
@@ -29,11 +30,12 @@ export function SharedItemCard({
   item,
   viewMode,
   isProcessing,
-  onView,
   onRevoke,
 }: SharedItemCardProps): React.ReactElement {
   const typeDisplay = getTypeDisplay(item.type);
   const syncStatus = getSyncStatusDisplay(item.syncStatus);
+  const path = sharedItemPath(item);
+  const router = useRouter();
 
   return (
     <Card variant="dark">
@@ -73,15 +75,6 @@ export function SharedItemCard({
 
           <div>
             <span className="text-text-theme-muted mb-1 block text-xs">
-              Permission
-            </span>
-            <Badge variant={getLevelVariant(item.level)} size="sm">
-              {item.level.charAt(0).toUpperCase() + item.level.slice(1)}
-            </Badge>
-          </div>
-
-          <div>
-            <span className="text-text-theme-muted mb-1 block text-xs">
               Shared
             </span>
             <span className="text-text-theme-secondary">
@@ -100,12 +93,16 @@ export function SharedItemCard({
         </div>
 
         <div className="border-border-theme-subtle/50 mt-4 flex items-center justify-end gap-2 border-t pt-4">
-          <IconButton
-            icon="eye"
-            label="View item"
-            onClick={onView}
-            disabled={isProcessing}
-          />
+          {path && (
+            <IconButton
+              icon="eye"
+              label="View item"
+              onClick={() => {
+                void router.push(path);
+              }}
+              disabled={isProcessing}
+            />
+          )}
           <IconButton
             icon="trash"
             label={

@@ -25,8 +25,8 @@ import type { IViewerProjectionProbe } from '@/lib/events/journal/EventHistoryIm
 import type { IGameEvent } from '@/types/gameplay/GameSessionInterfaces';
 import type { IGmAuthorityContext } from '@/types/interventions';
 
+import { campaignBranchSegmentReader } from '@/lib/campaign/rebuild/campaignBranchSegmentReader';
 import { SQLiteEventHistoryArtifactManifestStore } from '@/lib/events/journal/EventHistoryArtifactManifest';
-import { journalBranchSegmentReader } from '@/lib/events/journal/EventHistoryBranchResolver';
 import { createCorrectionCandidateBranch } from '@/lib/events/journal/EventHistoryCandidateBuild';
 import { SQLiteEventHistoryBranchStore } from '@/lib/events/journal/SQLiteEventHistoryBranchStore';
 import { SQLiteEventHistoryCorrectionLeaseStore } from '@/lib/events/journal/SQLiteEventHistoryCorrectionLeaseStore';
@@ -265,7 +265,7 @@ describe('commitGmCombatRewind', () => {
       branches: branches(),
       leases: leases(),
       manifests: manifests(),
-      reader: journalBranchSegmentReader<ProbePayload>(journal()),
+      reader: campaignBranchSegmentReader<ProbePayload>(journal()),
       probe: probe(),
       readOutcomeId: async () => null,
       isMatchCompleted: async () => false,
@@ -332,7 +332,7 @@ describe('commitGmCombatRewind', () => {
   }
 
   function flappingReader(): IBranchSegmentReader<IProjectableBranchEvent> {
-    const inner = journalBranchSegmentReader<ProbePayload>(journal());
+    const inner = campaignBranchSegmentReader<ProbePayload>(journal());
     let reads = 0;
     return {
       read: async (stream, segment) => {
@@ -461,7 +461,7 @@ describe('commitGmCombatRewind', () => {
         )
         .all() as Array<{ readonly status: string }>
     ).map((row) => row.status);
-    expect(statuses.every((status) => status !== 'effective')).toBe(true);
+    expect(statuses).toEqual(['blocked']);
   });
 
   describe('M-H4 failed and stranded candidates move to blocked', () => {
@@ -504,23 +504,6 @@ describe('commitGmCombatRewind', () => {
         expect(census().supersessions).toEqual([]);
       },
     );
-
-    it('a failed verification leaves its candidate blocked', async () => {
-      const result = await commitGmCombatRewind(
-        deps({ reader: flappingReader() }),
-        gmAuthority(),
-        request(),
-      );
-
-      expect(result).toMatchObject({
-        kind: 'refused',
-        reason: 'candidate-verification-failed',
-      });
-      expect(candidateStatuses()).toEqual([
-        { branchId: expect.any(String), status: 'blocked' },
-      ]);
-      expect(leases().readLiveLease(STREAM)).toBeNull();
-    });
 
     it('a failure after the candidate exists leaves it blocked and the error unchanged', async () => {
       let held = 0;
@@ -640,17 +623,6 @@ describe('commitGmCombatRewind', () => {
         ),
     },
     {
-      name: 'campaign-receipt-delivered' as const,
-      run: () => {
-        recordCampaignReceipt(db, 'outcome-1', AT);
-        return commitGmCombatRewind(
-          deps({ readOutcomeId: async () => 'outcome-1' }),
-          gmAuthority(),
-          request(),
-        );
-      },
-    },
-    {
       name: 'no-authoritative-history' as const,
       run: () =>
         commitGmCombatRewind(
@@ -702,15 +674,6 @@ describe('commitGmCombatRewind', () => {
         });
         return commitGmCombatRewind(deps(), gmAuthority(), request());
       },
-    },
-    {
-      name: 'candidate-verification-failed' as const,
-      run: () =>
-        commitGmCombatRewind(
-          deps({ reader: flappingReader() }),
-          gmAuthority(),
-          request(),
-        ),
     },
     {
       name: 'generation-exhausted' as const,

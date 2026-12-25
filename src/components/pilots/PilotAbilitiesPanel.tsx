@@ -23,20 +23,20 @@
 
 import React, { useCallback, useId, useMemo, useState } from 'react';
 
-import type { SPADesignation } from '@/components/spa/SPAPicker/types';
 import type { IPilot, IPilotAbilityRef } from '@/types/pilot';
+import type { ISPADesignation } from '@/types/pilot/SPADesignation';
 import type { ISPADefinition } from '@/types/spa/SPADefinition';
 
 import { useToast } from '@/components/shared/Toast';
 import {
-  SPA_CATEGORY_COLORS,
+  SPA_CATEGORY_DOT_CLASSES,
   SPA_CATEGORY_LABELS,
 } from '@/components/spa/SPAPicker';
 import { SPAPickerModal } from '@/components/spa/SPAPickerModal';
 import { Badge, Button, Card, Notice } from '@/components/ui';
 import { AppIcon } from '@/components/ui/AppIcon';
 import { getOwnedSPADefinition, spaNoEffect } from '@/lib/spa';
-import { usePilotSelector } from '@/stores/usePilotStore';
+import { usePilotSelector, usePilotStore } from '@/stores/usePilotStore';
 
 // =============================================================================
 // Props
@@ -49,10 +49,6 @@ export interface IPilotAbilitiesPanelProps {
    *  origin-only SPAs and per-row removal; the server decides whether the
    *  pilot may still use them (PilotRepository.isInCreation). */
   isCreationFlow?: boolean;
-  /** Optional callback fired after a successful add or remove. The
-   *  store refreshes pilots automatically; this hook lets parent
-   *  components run side-effects (e.g. analytics, focus). */
-  onPilotChange?: () => void;
   /** Inside the progression panel, which shows the XP and the error. */
   embedded?: boolean;
 }
@@ -110,7 +106,7 @@ function OwnedAbilityRow({
     );
   }
 
-  const colorSlug = SPA_CATEGORY_COLORS[spa.category] ?? 'slate';
+  const dotClass = SPA_CATEGORY_DOT_CLASSES[spa.category] ?? 'bg-slate-400';
   const categoryLabel = SPA_CATEGORY_LABELS[spa.category] ?? spa.category;
   const noEffect = spaNoEffect(abilityRef.abilityId);
 
@@ -123,7 +119,7 @@ function OwnedAbilityRow({
         <div className="flex flex-wrap items-center gap-2">
           <span
             aria-label={`Category: ${categoryLabel}`}
-            className={`inline-block h-2 w-2 rounded-full bg-${colorSlug}-400`}
+            className={`inline-block h-2 w-2 rounded-full ${dotClass}`}
           />
           <h4 className="text-text-theme-primary font-semibold">
             {spa.displayName}
@@ -177,7 +173,6 @@ function OwnedAbilityRow({
 export function PilotAbilitiesPanel({
   pilot,
   isCreationFlow = false,
-  onPilotChange,
   embedded = false,
 }: IPilotAbilitiesPanelProps): React.ReactElement {
   const lockedReasonId = useId();
@@ -211,7 +206,7 @@ export function PilotAbilitiesPanel({
   const handleSelect = useCallback(
     async (
       spa: ISPADefinition,
-      designation?: SPADesignation,
+      designation?: ISPADesignation,
     ): Promise<void> => {
       // The picker only shows affordable rows in purchase mode, but the
       // service still validates — guard the toast UX here too.
@@ -240,15 +235,17 @@ export function PilotAbilitiesPanel({
             variant: 'success',
           });
         }
-        onPilotChange?.();
       } else {
         showToast({
-          message: error || `Failed to add ${spa.displayName}`,
+          // The store's reason for this call; `error` here is from the last render.
+          message:
+            usePilotStore.getState().error ||
+            `Failed to add ${spa.displayName}`,
           variant: 'error',
         });
       }
     },
-    [availableXp, error, onPilotChange, pilot.id, purchaseSPA, showToast],
+    [availableXp, pilot.id, purchaseSPA, showToast],
   );
 
   const handleRemove = useCallback(
@@ -262,15 +259,16 @@ export function PilotAbilitiesPanel({
 
       if (success) {
         showToast({ message: `${label} removed`, variant: 'success' });
-        onPilotChange?.();
       } else {
         showToast({
-          message: error || `Failed to remove ${label}`,
+          // The store's reason for this call; `error` here is from the last render.
+          message:
+            usePilotStore.getState().error || `Failed to remove ${label}`,
           variant: 'error',
         });
       }
     },
-    [error, onPilotChange, pilot.id, removeSPA, showToast],
+    [pilot.id, removeSPA, showToast],
   );
 
   return (

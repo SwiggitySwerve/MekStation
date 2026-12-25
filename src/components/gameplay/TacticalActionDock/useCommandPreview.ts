@@ -46,7 +46,6 @@ import type {
   IPhysicalAttackCommandPreview,
   ITacticalCommand,
   ITacticalCommandContext,
-  IWeaponStatus,
   IWeaponAttackCommandPreview,
 } from '@/types/gameplay';
 import type {
@@ -58,6 +57,8 @@ import type {
 import { RangeBracket } from '@/types/gameplay';
 
 import { REASON_COPY } from '../PhysicalAttackPanel.helpers';
+import { isPhysicalOptionAvailable } from './commands/physicalAttackAvailability';
+import { combatProjectionBlockReason } from './commands/weaponAttackCommands';
 
 /**
  * Auxiliary inputs the preview hook needs that don't live on
@@ -73,22 +74,12 @@ export interface ICommandPreviewInputs {
   readonly hoverUnreachable?: boolean;
   /** Shared rules-backed movement projection for the hovered destination. */
   readonly movementInfo?: IMovementRangeHex;
-  /** Player-facing blocked reason when no full movement projection is present. */
-  readonly movementBlockedReason?: string;
-  /** Active movement mode (walk / run / jump). */
-  readonly movementMode?: 'walk' | 'run' | 'jump';
-  /** Final facing the previewed movement ends on (0..5). */
-  readonly previewFacing?: number;
   /** To-hit number for the current weapon attack (2..12 or null). */
   readonly hitChance?: number | null;
-  /** Range band for the current weapon attack. */
-  readonly weaponRangeBand?: 'short' | 'medium' | 'long' | 'extreme' | 'out';
   /** Shared rules-backed combat projection for the hovered/target hex. */
   readonly combatInfo?: ICombatRangeHex;
   /** Target-id keyed shared combat projections for command availability. */
   readonly combatInfoByTargetId?: Readonly<Record<string, ICombatRangeHex>>;
-  /** Selected unit weapon statuses retained for call-site compatibility. */
-  readonly weaponStatuses?: readonly IWeaponStatus[];
   /** Target unit selected in the physical-attack planning projection. */
   readonly physicalTargetUnitId?: string | null;
   /** Active physical attack type from the physical-attack plan. */
@@ -109,14 +100,6 @@ export function buildCommandPreview(
   inputs: ICommandPreviewInputs,
 ): ICommandPreview | null {
   if (!command) return null;
-
-  // If the command supplies its own preview() builder use it first —
-  // adapter authors can return a more accurate preview when the
-  // engine state is reachable in context.
-  if (command.preview) {
-    const builderResult = command.preview(ctx);
-    if (builderResult) return builderResult;
-  }
 
   switch (command.category) {
     case 'movement':
@@ -144,18 +127,14 @@ function buildMovementPreview(
   const blockedReason =
     movementInfo?.movementInvalidDetails ??
     movementInfo?.blockedReason ??
-    movementInfo?.movementInvalidReason ??
-    inputs.movementBlockedReason;
+    movementInfo?.movementInvalidReason;
 
   return {
     kind: 'movement',
     path,
     mpCost: movementInfo?.mpCost ?? inputs.hoverMpCost ?? 0,
-    finalFacing: inputs.previewFacing ?? 0,
-    mode: toPreviewMovementMode(
-      movementInfo?.movementType,
-      inputs.movementMode,
-    ),
+    finalFacing: 0,
+    mode: toPreviewMovementMode(movementInfo?.movementType),
     movementMode: movementInfo?.movementMode,
     terrainCost: movementInfo?.terrainCost,
     turningCost: movementInfo?.turningCost,
@@ -172,11 +151,10 @@ function buildMovementPreview(
 
 function toPreviewMovementMode(
   movementType?: IMovementRangeHex['movementType'],
-  fallback?: IMovementCommandPreview['mode'],
 ): IMovementCommandPreview['mode'] {
   if (movementType === 'run') return 'run';
   if (movementType === 'jump') return 'jump';
-  return fallback ?? 'walk';
+  return 'walk';
 }
 
 function buildWeaponPreview(
@@ -192,9 +170,10 @@ function buildWeaponPreview(
 
   const toHit = inputs.combatInfo?.toHitNumber ?? inputs.hitChance ?? null;
   const attackable = inputs.combatInfo?.attackable ?? true;
-  const blockedReason = inputs.combatInfo
-    ? combatBlockedReason(inputs.combatInfo)
-    : undefined;
+  const blockedReason =
+    inputs.combatInfo && !inputs.combatInfo.attackable
+      ? combatProjectionBlockReason(inputs.combatInfo)
+      : undefined;
   const availableWeaponImpacts =
     attackable && inputs.combatInfo
       ? inputs.combatInfo.availableWeaponImpacts
@@ -205,10 +184,7 @@ function buildWeaponPreview(
     targetUnitId,
     attackable,
     toHit,
-    rangeBand: toPreviewRangeBand(
-      inputs.combatInfo?.rangeBracket,
-      inputs.weaponRangeBand,
-    ),
+    rangeBand: toPreviewRangeBand(inputs.combatInfo?.rangeBracket),
     attackInvalidReason: inputs.combatInfo?.attackInvalidReason,
     attackInvalidDetails: inputs.combatInfo?.attackInvalidDetails,
     blockedReason,
@@ -226,20 +202,8 @@ function buildWeaponPreview(
   };
 }
 
-function combatBlockedReason(combatInfo: ICombatRangeHex): string | undefined {
-  if (combatInfo.attackable) return undefined;
-  return (
-    combatInfo.attackInvalidDetails ??
-    combatInfo.blockedReason ??
-    combatInfo.lineOfSightBlockerReason ??
-    combatInfo.visibilityBlockedReason ??
-    combatInfo.attackInvalidReason
-  );
-}
-
 function toPreviewRangeBand(
   rangeBracket: ICombatRangeHex['rangeBracket'] | undefined,
-  fallback: IWeaponAttackCommandPreview['rangeBand'] | undefined,
 ): IWeaponAttackCommandPreview['rangeBand'] {
   switch (rangeBracket) {
     case RangeBracket.Short:
@@ -253,7 +217,7 @@ function toPreviewRangeBand(
     case RangeBracket.OutOfRange:
       return 'out';
     default:
-      return fallback ?? 'medium';
+      return 'medium';
   }
 }
 
@@ -280,9 +244,7 @@ function buildPhysicalPreview(
   if (!targetUnitId) return null;
   if (!attackType) return null;
   const option = inputs.physicalAttackOption;
-  const attackable = option
-    ? option.toHit.allowed && option.restrictionsFailed.length === 0
-    : true;
+  const attackable = option ? isPhysicalOptionAvailable(option) : true;
   const restrictionReasonCodes = option?.restrictionsFailed;
   const blockedReasons = restrictionReasonCodes
     ?.map((reason) => REASON_COPY[reason])
@@ -344,11 +306,7 @@ export function useCommandPreview(
       inputs.hoverMpCost,
       inputs.hoverUnreachable,
       inputs.movementInfo,
-      inputs.movementBlockedReason,
-      inputs.movementMode,
-      inputs.previewFacing,
       inputs.hitChance,
-      inputs.weaponRangeBand,
       inputs.combatInfo,
       inputs.physicalTargetUnitId,
       inputs.physicalAttackType,

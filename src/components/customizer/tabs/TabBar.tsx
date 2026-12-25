@@ -14,8 +14,6 @@ import { ToolbarHint } from '../shared/ToolbarHint';
 import { UnitActionsMenu } from './UnitActionsMenu';
 import { UnitTab as UnitTabComponent } from './UnitTab';
 
-export type { TabDisplayInfo } from './tabTypes';
-
 interface TabBarProps {
   /** Array of tabs */
   tabs: readonly TabDisplayInfo[];

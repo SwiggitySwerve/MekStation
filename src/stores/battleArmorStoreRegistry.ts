@@ -7,6 +7,7 @@
 
 import { StoreApi } from 'zustand';
 
+import { DRAFT_PREFIX } from '@/services/persistence/customizerDraftKeys';
 import { pickUnitTechBaseIdentity } from '@/types/construction/TechBaseConfiguration';
 import {
   BattleArmorStore,
@@ -28,7 +29,7 @@ const battleArmorRegistry = createStoreRegistry<
   BattleArmorState,
   CreateBattleArmorOptions
 >({
-  storageKeyPrefix: 'megamek-battlearmor',
+  storageKeyPrefix: DRAFT_PREFIX.battleArmor,
   registryName: 'BattleArmorStoreRegistry',
   createStore: createBattleArmorStore,
   createNewStore: createNewBattleArmorStore,
@@ -60,6 +61,10 @@ export function hydrateOrCreateBattleArmor(
   fallbackOptions: CreateBattleArmorOptions,
 ): StoreApi<BattleArmorStore> {
   return battleArmorRegistry.hydrateOrCreate(battleArmorId, fallbackOptions);
+}
+
+export function unregisterBattleArmorStore(battleArmorId: string): boolean {
+  return battleArmorRegistry.unregister(battleArmorId);
 }
 
 export function clearAllBattleArmorStores(clearStorage = false): void {

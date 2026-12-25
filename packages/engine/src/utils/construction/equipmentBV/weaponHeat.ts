@@ -14,12 +14,9 @@ export function isOneShotBVWeapon(id: string): boolean {
   return (
     wid.includes('rocket-launcher') ||
     wid.includes('rl-') ||
-    /^rl\d+$/.test(wid) ||
     stripped.includes('rocketlauncher') ||
-    /^(?:is|cl)rocketlauncher\d+$/.test(stripped) ||
     /^rl\d+$/.test(stripped) ||
-    /(?:\b(?:i-?os|os)\b|one[ -]?shot)/i.test(wid) ||
-    isOneShotMissileBVWeapon(id)
+    /(?:\b(?:i-?os|os)\b|one[ -]?shot)/i.test(wid)
   );
 }
 

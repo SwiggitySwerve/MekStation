@@ -2,7 +2,10 @@
  * Scenario Generator Service Tests
  */
 
+import { getMapPresetsByBiome } from '@/constants/scenario/mapPresets';
+import { BATTLE_MODIFIERS } from '@/constants/scenario/modifiers';
 import { loadFactionForces } from '@/constants/scenario/rats/factionForces';
+import { SCENARIO_TEMPLATES } from '@/constants/scenario/templates';
 import {
   BiomeType,
   OpForSkillLevel,
@@ -138,21 +141,6 @@ describe('ScenarioGeneratorService', () => {
       // Template may have its own multiplier affecting this
       expect(result.opFor.totalBV).toBeGreaterThan(3000);
       expect(result.opFor.totalBV).toBeLessThan(12000);
-    });
-
-    it('should generate modifiers when requested', () => {
-      const result = service.generate({
-        playerBV: 5000,
-        playerUnitCount: 4,
-        faction: 'PIR',
-        era: Era.CLAN_INVASION,
-        difficulty: 1.0,
-        maxModifiers: 3,
-        allowNegativeModifiers: true,
-      });
-
-      // May get 0-3 modifiers depending on compatibility
-      expect(result.modifiers.length).toBeLessThanOrEqual(3);
     });
 
     it('should exclude negative modifiers when not allowed', () => {
@@ -314,81 +302,26 @@ describe('ScenarioGeneratorService', () => {
     });
   });
 
-  describe('getAvailableTemplates', () => {
-    it('should return all available templates', () => {
-      const templates = service.getAvailableTemplates();
+  describe('data the generator draws from', () => {
+    it('should have the expected templates and modifiers', () => {
+      const templateIds = SCENARIO_TEMPLATES.map((t) => t.id);
+      expect(templateIds).toContain('standup_fight');
+      expect(templateIds).toContain('base_assault');
+      expect(templateIds).toContain('defensive_hold');
 
-      expect(templates).toBeDefined();
-      expect(templates.length).toBeGreaterThan(0);
-
-      // Check we have expected templates
-      const ids = templates.map((t) => t.id);
-      expect(ids).toContain('standup_fight');
-      expect(ids).toContain('base_assault');
-      expect(ids).toContain('defensive_hold');
-    });
-  });
-
-  describe('getTemplateById', () => {
-    it('should return template by ID', () => {
-      const template = service.getTemplateById('standup_fight');
-
-      expect(template).toBeDefined();
-      expect(template?.id).toBe('standup_fight');
-      expect(template?.name).toBe('Standup Fight');
+      const modifierIds = BATTLE_MODIFIERS.map((m) => m.id);
+      expect(modifierIds).toContain('enemy_reinforcements');
+      expect(modifierIds).toContain('heavy_fog');
+      expect(modifierIds).toContain('night_battle');
     });
 
-    it('should return undefined for unknown ID', () => {
-      const template = service.getTemplateById('unknown_template');
-      expect(template).toBeUndefined();
-    });
-  });
+    it('should return only urban presets for the urban biome', () => {
+      const presets = getMapPresetsByBiome(BiomeType.Urban);
 
-  describe('getAvailableBiomes', () => {
-    it('should return all biome types', () => {
-      const biomes = service.getAvailableBiomes();
-
-      expect(biomes).toBeDefined();
-      expect(biomes.length).toBeGreaterThan(0);
-      expect(biomes).toContain(BiomeType.Plains);
-      expect(biomes).toContain(BiomeType.Urban);
-      expect(biomes).toContain(BiomeType.Desert);
-    });
-  });
-
-  describe('getMapPresetsForBiome', () => {
-    it('should return presets for urban biome', () => {
-      const presets = service.getMapPresetsForBiome(BiomeType.Urban);
-
-      expect(presets).toBeDefined();
       expect(presets.length).toBeGreaterThan(0);
-
       for (const preset of presets) {
         expect(preset.biome).toBe(BiomeType.Urban);
       }
-    });
-
-    it('should return empty array for biome with no presets', () => {
-      // Create a new service instance to test
-      const presets = service.getMapPresetsForBiome(BiomeType.Plains);
-
-      // Plains has presets, so this should return some
-      expect(presets.length).toBeGreaterThan(0);
-    });
-  });
-
-  describe('getAvailableModifiers', () => {
-    it('should return all available modifiers', () => {
-      const modifiers = service.getAvailableModifiers();
-
-      expect(modifiers).toBeDefined();
-      expect(modifiers.length).toBeGreaterThan(0);
-
-      // Check for some expected modifiers
-      const ids = modifiers.map((m) => m.id);
-      expect(ids).toContain('enemy_reinforcements');
-      expect(ids).toContain('heavy_fog');
-      expect(ids).toContain('night_battle');
     });
   });
 

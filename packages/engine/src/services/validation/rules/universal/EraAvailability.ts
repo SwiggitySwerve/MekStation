@@ -12,22 +12,13 @@ import {
 } from '@/types/validation/UnitValidationInterfaces';
 import { isExplicitValidationYear } from '@/utils/construction/validationYear';
 
-import {
-  createRuleResult,
-  createEmptyRuleResult,
-  addRuleDiagnostic,
-} from '../ruleResults';
+import { createRuleResult, addRuleDiagnostic } from '../ruleResults';
 
-const ERA_AVAILABILITY_ERA_CATEGORY = ValidationCategory.ERA;
-
-/**
- * VAL-UNIV-011: Era Availability
- */
 export const EraAvailability: IUnitValidationRuleDefinition = {
   id: 'VAL-UNIV-011',
   name: 'Era Availability',
   description: 'Unit must be available in campaign year',
-  category: ERA_AVAILABILITY_ERA_CATEGORY,
+  category: ValidationCategory.ERA,
   applicableUnitTypes: 'ALL',
   priority: 11,
 
@@ -42,7 +33,7 @@ export const EraAvailability: IUnitValidationRuleDefinition = {
     const errors: IUnitValidationError[] = [];
 
     if (!isExplicitValidationYear(campaignYear)) {
-      return createEmptyRuleResult(this);
+      return createRuleResult(this);
     }
 
     // Check if unit is introduced yet

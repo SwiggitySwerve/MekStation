@@ -55,6 +55,7 @@ async function waitForStoreReady(page: Page): Promise<void> {
       };
       return win.__ZUSTAND_STORES__?.gameplay !== undefined;
     },
+    undefined,
     { timeout: 10000 },
   );
 }
@@ -347,13 +348,6 @@ test.describe('Heat Display @combat', () => {
     await openDemo(page);
   });
 
-  test('displays heat section for selected unit', async ({ page }) => {
-    const sheet = await inspectUnit(page, DEMO_UNITS.PLAYER.id);
-
-    // Heat display should be visible
-    await expect(sheet.getByTestId('heat-display')).toBeVisible();
-  });
-
   test('displays current heat value for player unit', async ({ page }) => {
     const sheet = await inspectUnit(page, DEMO_UNITS.PLAYER.id);
 
@@ -603,19 +597,9 @@ test.describe('Unit State Verification @combat', () => {
     expect(unitState?.heat).toBe(DEMO_UNITS.PLAYER.initialHeat);
   });
 
-  test('opponent unit has correct heat in store', async ({ page }) => {
-    const unitState = await getUnitState(page, DEMO_UNITS.OPPONENT.id);
-    expect(unitState?.heat).toBe(DEMO_UNITS.OPPONENT.initialHeat);
-  });
-
   test('player unit has correct pilot wounds in store', async ({ page }) => {
     const unitState = await getUnitState(page, DEMO_UNITS.PLAYER.id);
     expect(unitState?.pilotWounds).toBe(DEMO_UNITS.PLAYER.pilotWounds);
-  });
-
-  test('opponent unit has correct pilot wounds in store', async ({ page }) => {
-    const unitState = await getUnitState(page, DEMO_UNITS.OPPONENT.id);
-    expect(unitState?.pilotWounds).toBe(DEMO_UNITS.OPPONENT.pilotWounds);
   });
 
   test('units are not destroyed in demo', async ({ page }) => {

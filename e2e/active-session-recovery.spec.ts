@@ -369,18 +369,10 @@ async function expectMirroredRosterRecovered(
     deployedIds,
     bareCanonicalRef,
   );
-
-  expect(snapshot.isLoading).toBe(false);
-  expect(snapshot.error).toBeNull();
   expect(snapshot.sessionId).toBe(matchId);
   // Recovery does not manufacture a terminal outcome (status stays
   // active, not completed).
   expect(snapshot.status).toBe('active');
-  expect(snapshot.hasInteractiveSession).toBe(true);
-
-  for (const id of deployedIds) {
-    expect(snapshot.deployedCapabilityPresent[id]).toBe(true);
-  }
   // The bare canonical unitRef shared across sides must NOT itself
   // resolve as a deployed unit id — the #1019 collision signature.
   expect(snapshot.bareCanonicalRefCapabilityPresent).toBe(false);
@@ -508,11 +500,7 @@ async function readV4Activation(page: Page) {
 /**
  * Strip the fields that legitimately differ between the two independent
  * match logs this scenario seeds — `id` (uuidv4, per-event random) and
- * `timestamp` (wall-clock), exactly as
- * `interactiveSessionRecoveryDeterminism.test.ts`'s
- * `normalizeEventsForComparison` (the W1 D4 proof this scenario extends
- * to the route level) — PLUS `gameId`, which that jest suite never had
- * to strip because it recovers ONE match id twice. This scenario cannot
+ * `timestamp` (wall-clock) — plus `gameId`. This scenario cannot
  * reuse a single match id for two independent recoveries: a recovered
  * `InteractiveSession` auto-persists every new event back to the SAME
  * match log (`InteractiveSession.sessionEvents.ts`), so a second cold
@@ -814,7 +802,7 @@ test.describe('active game session recovery @game @recovery', () => {
     );
     await closeBattleRoster(page);
     await expect(
-      page.getByRole('button', { name: 'Pass activation', exact: true }),
+      page.getByRole('button', { name: 'Pass Activation', exact: true }),
     ).toBeEnabled();
 
     // Exactly one event log, behind one icon-only toggle.

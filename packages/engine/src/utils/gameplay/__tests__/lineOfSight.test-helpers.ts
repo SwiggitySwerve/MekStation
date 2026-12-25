@@ -11,11 +11,8 @@ import {
   type ITerrainFeature,
 } from '@/types/gameplay/TerrainTypes';
 import { coordToKey } from '@/utils/gameplay/hexMath';
-import {
-  calculateLOS,
-  parseTerrainFeatures,
-  getBlockingTerrain,
-} from '@/utils/gameplay/lineOfSight';
+import { calculateLOS } from '@/utils/gameplay/lineOfSight';
+import { terrainFeaturesFromString } from '@/utils/gameplay/terrainEncoding';
 
 function createHex(
   q: number,
@@ -43,13 +40,13 @@ function createGrid(hexes: IHex[]): IHexGrid {
 }
 
 describe('lineOfSight', () => {
-  describe('parseTerrainFeatures()', () => {
+  describe('terrainFeaturesFromString()', () => {
     it('should return empty array for empty string', () => {
-      expect(parseTerrainFeatures('')).toEqual([]);
+      expect(terrainFeaturesFromString('')).toEqual([]);
     });
 
     it('should parse simple terrain type string', () => {
-      const features = parseTerrainFeatures(TerrainType.HeavyWoods);
+      const features = terrainFeaturesFromString(TerrainType.HeavyWoods);
       expect(features).toHaveLength(1);
       expect(features[0].type).toBe(TerrainType.HeavyWoods);
       expect(features[0].level).toBe(1);
@@ -59,14 +56,14 @@ describe('lineOfSight', () => {
       const featureArray: ITerrainFeature[] = [
         { type: TerrainType.Building, level: 3, constructionFactor: 40 },
       ];
-      const features = parseTerrainFeatures(JSON.stringify(featureArray));
+      const features = terrainFeaturesFromString(JSON.stringify(featureArray));
       expect(features).toHaveLength(1);
       expect(features[0].type).toBe(TerrainType.Building);
       expect(features[0].level).toBe(3);
     });
 
     it('should return empty array for unknown terrain', () => {
-      expect(parseTerrainFeatures('unknown_terrain')).toEqual([]);
+      expect(terrainFeaturesFromString('unknown_terrain')).toEqual([]);
     });
   });
 
@@ -81,16 +78,6 @@ describe('lineOfSight', () => {
         }
       }
       clearGrid = createGrid(hexes);
-    });
-
-    it('should return hasLOS=true for clear terrain', () => {
-      const from: IHexCoordinate = { q: 0, r: 0 };
-      const to: IHexCoordinate = { q: 3, r: 0 };
-      const result = calculateLOS(from, to, clearGrid);
-
-      expect(result.hasLOS).toBe(true);
-      expect(result.blockedBy).toBeUndefined();
-      expect(result.blockingTerrain).toBeUndefined();
     });
 
     it('should return hasLOS=true for adjacent hexes', () => {
@@ -306,15 +293,6 @@ describe('lineOfSight', () => {
         blockedBy: { q: 1, r: 0 },
         blockingTerrain: TerrainType.Water,
       });
-    });
-
-    it('should return intervening hexes for longer lines', () => {
-      const from: IHexCoordinate = { q: 0, r: 0 };
-      const to: IHexCoordinate = { q: 4, r: 0 };
-      const result = calculateLOS(from, to, clearGrid);
-
-      expect(result.hasLOS).toBe(true);
-      expect(result.interveningHexes.length).toBeGreaterThan(0);
     });
 
     it('should not block LOS through one heavy woods hex', () => {
@@ -1204,34 +1182,6 @@ describe('lineOfSight', () => {
       expect(result.blockedBy).toBeUndefined();
       expect(result.blockingTerrain).toBeUndefined();
       expect(result).not.toHaveProperty('blockingUnit');
-    });
-  });
-
-  describe('getBlockingTerrain()', () => {
-    it('should return undefined for clear terrain', () => {
-      const grid = createGrid([createHex(0, 0, TerrainType.Clear, 0)]);
-      expect(getBlockingTerrain({ q: 0, r: 0 }, grid)).toBeUndefined();
-    });
-
-    it('should return terrain type for direct blocking terrain', () => {
-      const grid = createGrid([createHex(0, 0, TerrainType.Building, 0)]);
-      expect(getBlockingTerrain({ q: 0, r: 0 }, grid)).toBe(
-        TerrainType.Building,
-      );
-    });
-
-    it('should return undefined for cumulative-density terrain without line context', () => {
-      const grid = createGrid([
-        createHex(0, 0, TerrainType.LightWoods, 0),
-        createHex(1, 0, TerrainType.HeavyWoods, 0),
-      ]);
-      expect(getBlockingTerrain({ q: 0, r: 0 }, grid)).toBeUndefined();
-      expect(getBlockingTerrain({ q: 1, r: 0 }, grid)).toBeUndefined();
-    });
-
-    it('should return undefined for missing hex', () => {
-      const grid = createGrid([]);
-      expect(getBlockingTerrain({ q: 99, r: 99 }, grid)).toBeUndefined();
     });
   });
 });

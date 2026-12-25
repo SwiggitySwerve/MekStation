@@ -1,66 +1,17 @@
-import type {
-  IFullUnit,
-  IHydratedUnitData,
-} from './atlasHydration.test-helpers';
+import type { IFullUnit } from './atlasHydration.test-helpers';
 
 import {
-  ATLAS_CANONICAL_HEAT_SINKS,
-  ATLAS_CANONICAL_TOTAL_ARMOR,
-  ATLAS_TONNAGE,
   AttackAI,
-  CriticalEffectType,
-  DEFAULT_COMPONENT_DAMAGE,
   Facing,
   FiringArc,
   GameSide,
-  GroundMotionType,
-  LOCUST_CANONICAL_TOTAL_ARMOR,
-  LOCUST_TONNAGE,
-  WEAPON_CATALOG_FILES,
-  buildWeaponLookupFromCatalogFiles,
-  calculateCommandConsoleInitiativeBonus,
   runnerConstruction,
   createMinimalUnitState,
   catalogUnitById,
-  hydrateActiveProbesFromFullUnit,
-  hydrateArmorFromFullUnit,
-  hydrateC3EquipmentFromFullUnit,
-  hydrateClawStateFromFullUnit,
-  hydrateCriticalSlotManifestFromFullUnit,
-  hydrateECMSuitesFromFullUnit,
-  hydrateEdgePointsFromFullUnit,
-  hydrateHasMASCFromFullUnit,
-  hydrateHasStealthArmorFromFullUnit,
-  hydrateHasSuperchargerFromFullUnit,
-  hydrateHasTSMFromFullUnit,
-  hydrateHeatSinksFromFullUnit,
-  hydrateInitiativeEquipmentFromFullUnit,
   adaptUnitFromData,
   toMovementCapability,
-  hydratePartialWingJumpBonusFromFullUnit,
-  hydratePilotAbilitiesFromFullUnit,
-  hydrateStructureFromFullUnit,
-  hydrateTalonStateFromFullUnit,
-  hydrateTargetingComputerEquipmentFromFullUnit,
-  resolveCatalogDamage,
-  resolveCriticalHits,
   toCatalogAIUnitState,
-  weaponLookup,
 } from './atlasHydration.test-helpers';
-
-it('resolves Atlas AS7-D from the Node catalog with the canonical loadout', async () => {
-  const fullUnit = catalogUnitById('atlas-as7-d');
-  expect(fullUnit).not.toBeNull();
-  if (!fullUnit) return;
-
-  expect(fullUnit.chassis).toBe('Atlas');
-  // Catalog stores variant under `model` for the fetch-based loader's
-  // shape — catalogUnitById types it as IFullUnit but the raw
-  // `model` field passes through. Either field is acceptable for our
-  // assertion as long as the variant value is "AS7-D".
-  expect(fullUnit.model ?? fullUnit.variant).toBe('AS7-D');
-  expect(fullUnit.tonnage).toBe(ATLAS_TONNAGE);
-});
 
 it('hydrates BattleMech movement capability from canonical walk and jump MP', async () => {
   const fullUnit = catalogUnitById('atlas-as7-d');

@@ -27,8 +27,6 @@ export function buildGmReferralCommands(): readonly ITacticalCommand[] {
     GmSetLifecycleCommand,
     GmCorrectAttackCommand,
     GmSetObjectiveCommand,
-    GmReloadUnitCommand,
-    GmGrantResourceCommand,
   ];
 }
 
@@ -105,7 +103,7 @@ const GmCorrectAttackCommand: ITacticalCommand = {
   phaseConstraints: ALL_GAME_PHASES,
   requiresConfirmation: true,
   undoable: true,
-  availability: activeUnitAvailability,
+  availability: alwaysAvailable,
   commit: commitGmPreviewIntent('gm.correct-attack'),
 };
 
@@ -120,42 +118,11 @@ const GmSetObjectiveCommand: ITacticalCommand = {
   commit: commitGmPreviewIntent('gm.set-objective'),
 };
 
-const GmReloadUnitCommand: ITacticalCommand = {
-  id: 'gm.reload-unit',
-  category: 'gm',
-  label: 'Reload Unit (GM)',
-  phaseConstraints: ALL_GAME_PHASES,
-  requiresConfirmation: true,
-  undoable: true,
-  availability: selectedOrActiveUnitAvailability,
-  commit: commitGmPreviewIntent('gm.reload-unit'),
-};
-
-const GmGrantResourceCommand: ITacticalCommand = {
-  id: 'gm.grant-resource',
-  category: 'gm',
-  label: 'Grant Resource (GM)',
-  phaseConstraints: ALL_GAME_PHASES,
-  requiresConfirmation: false,
-  undoable: true,
-  availability: alwaysAvailable,
-  commit: commitGmPreviewIntent('gm.grant-resource'),
-};
-
 function selectedOrActiveUnitAvailability(
   ctx: Parameters<ITacticalCommand['availability']>[0],
 ): CommandAvailability {
   if (!ctx.selectedUnitId && !ctx.activeUnitId) {
     return { available: false, reason: 'Select a unit first.' };
-  }
-  return { available: true };
-}
-
-function activeUnitAvailability(
-  ctx: Parameters<ITacticalCommand['availability']>[0],
-): CommandAvailability {
-  if (!ctx.activeUnitId) {
-    return { available: false, reason: 'No unit is active.' };
   }
   return { available: true };
 }

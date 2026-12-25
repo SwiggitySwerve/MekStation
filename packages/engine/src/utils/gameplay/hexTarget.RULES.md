@@ -6,6 +6,7 @@ damage does. MegaMek `48fcb2f64a1b3f2d575707ce5653dad64927b587`.
 - A hex with woods or with a building can be targeted (`Targetable.java:48-50`).
 - The target is immobile, -4 (`HexTarget.java:147-150`). Its own woods and
   smoke add nothing (`Compute.java:3184-3260`); woods and smoke in between do.
+  In a heavy industrial zone the shot is 1 harder (`Compute.java:3309-3311`).
 - A building next to the attacker is hit without a roll
   (`ComputeToHit.java:1100-1110`).
 - Woods clearing, or an adjacent building: every missile and pellet lands, with

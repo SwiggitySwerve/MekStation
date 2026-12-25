@@ -62,10 +62,6 @@ describe('run-simulation CLI wiring guard (audit E-7 / E-8)', () => {
     expect(calls.length).toBeGreaterThanOrEqual(2);
   });
 
-  it('does not define a local createInvariantRunner (the dead E-7 factory shape)', () => {
-    expect(runnerSource).not.toMatch(/function\s+createInvariantRunner\s*\(/);
-  });
-
   it('swarm mode passes the invariant runner into the SimulationRunner constructor', () => {
     expect(swarmSource).toMatch(
       /new\s+SimulationRunner\s*\(\s*runSeed\s*,\s*createDefaultInvariantRunner\(\)/,

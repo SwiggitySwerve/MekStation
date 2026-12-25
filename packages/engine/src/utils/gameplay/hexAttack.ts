@@ -80,6 +80,7 @@ import {
 } from './gameSessionActivation';
 import { appendEvent, lockAttack } from './gameSessionCore';
 import { interveningTerrainModifiers } from './gameSessionCore.attackToHit';
+import { turnToFire } from './gameSessionTorsoTwist';
 import {
   ALWAYS_LIGHTS,
   ignitionModifier,
@@ -106,6 +107,7 @@ import {
   combineAttackModifiers,
 } from './toHit';
 import { representedWaterAttackInvalidStateForWeapon } from './underwaterAttacks';
+import { frontTurretFacingOf } from './vehicleFiringArc';
 import { volleyFireBlockedReason } from './volleyFire';
 import { buildWeaponAttacks } from './weaponAttackBuilder';
 import {
@@ -126,6 +128,10 @@ export interface IHexAttackOrder {
   readonly homing?: true;
   /** The unit's other weapons still get a target of their own. */
   readonly keepsFiring?: true;
+  /** Turn the torso, or a tank's main turret, to this facing before firing. */
+  readonly secondaryFacing?: number;
+  /** Turn a tank's front turret to this facing before firing. */
+  readonly frontTurretFacing?: number;
 }
 
 /** One weapon against the hex: a shot with its to-hit, or why it has none. */
@@ -405,6 +411,7 @@ function supportOption({
       hex,
       supportCallers(units, attackerId),
     ),
+    optionalRules: session.config.optionalRules,
   });
   return [
     {
@@ -583,6 +590,7 @@ export function previewHexAttack(
         weaponId: weapon.weaponId,
         range: distance,
         adjusted: adjustedFire(session.events, attackerId, hex),
+        optionalRules: session.config.optionalRules,
       });
     else if (artillery)
       toHit = artilleryDirectToHit({ ...aim, kind: artillery.kind });
@@ -619,7 +627,8 @@ export function previewHexAttack(
  * `keepsFiring`; then the hex is its first target and the weapons left may
  * shoot at others, as they may after artillery. A melee strike waits for the
  * melee phase, ends the unit's fire, and refuses to be ordered together with
- * `keepsFiring`: its limb must not fire afterwards.
+ * `keepsFiring`: its limb must not fire afterwards. The torso and turrets turn
+ * first when the order asks for it; one that cannot refuses the whole order.
  */
 export function declareHexAttack(
   session: IGameSession,
@@ -629,7 +638,18 @@ export function declareHexAttack(
   tonnage?: number,
 ): IGameSession {
   assertActiveUnit(session, order.attackerId);
-  const declared = appendHexAttack(session, order, unitWeapons, grid, tonnage);
+  const turned = turnToFire(session, order.attackerId, order);
+  const { secondaryFacing, frontTurretFacing } = order;
+  const unit = turned.currentState.units[order.attackerId];
+  if (
+    unit &&
+    ((secondaryFacing !== undefined &&
+      (unit.secondaryFacing ?? unit.facing) !== secondaryFacing) ||
+      (frontTurretFacing !== undefined &&
+        frontTurretFacingOf(unit) !== frontTurretFacing))
+  )
+    throw new GameplayActionRefused('This unit cannot turn that way now');
+  const declared = appendHexAttack(turned, order, unitWeapons, grid, tonnage);
   return order.targetKind === 'artillery' || order.keepsFiring
     ? declared
     : lockAttack(declared, order.attackerId);

@@ -4,7 +4,6 @@ export {
   getEnemyECMSources,
   getFriendlyECCMSources,
   getFriendlyECMSources,
-  isInECMBubble,
 } from './ecmSources';
 export {
   electronicWarfareFromUnits,
@@ -18,18 +17,11 @@ export {
   stealthSecondaryTargetBlockedReason,
 } from './fromUnits';
 export {
-  addActiveProbe,
-  addECMSuite,
-  createEmptyEWState,
-  createEWState,
-} from './state';
-export {
   getECMProtectedFlag,
-  isAttackECMProtected,
+  isECMDisrupted,
   isLineUnderAngelECM,
   isLineUnderECM,
   resolveC3ECMDisruption,
-  resolveECMStatus,
 } from './status';
 export { calculateStealthArmorModifier } from './stealth';
 export type {
@@ -37,7 +29,6 @@ export type {
   IActiveProbe,
   IActiveProbeMount,
   ECMMode,
-  IECMStatus,
   IECMSuite,
   IECMSuiteMount,
   IElectronicWarfareState,

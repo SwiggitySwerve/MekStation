@@ -4,7 +4,7 @@
  * taken: anything wider would let a web page point the server elsewhere.
  */
 
-import { isHomeAddress } from '../homeDoorPolicy';
+import { isHomeAddress } from '../homeAddresses';
 
 /** The same number as HOME_DOOR_PORT in multiplayerHttpServer.js. */
 export const DEFAULT_DOOR_PORT = 3816;

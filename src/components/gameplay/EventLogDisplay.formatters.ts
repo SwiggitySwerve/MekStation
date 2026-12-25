@@ -9,6 +9,7 @@ import {
 import { formatCondition } from '@/components/gameplay/EventLogDisplay.conditionText';
 import { formatRuntimeMovementStateChangedEvent } from '@/components/gameplay/EventLogDisplay.runtimeMovement';
 import { recordSheetWeaponLocationLabels } from '@/components/gameplay/recordSheetLiveFacts';
+import { shotWeaponName } from '@/lib/battle-session/battleWeaponNames';
 import {
   GameEventType,
   GameSide,
@@ -61,10 +62,7 @@ import {
 import { rollComparison } from './rollReadout';
 import { freeForAllName } from './sideLook';
 import { freeForAllInitiativeLine } from './turnSequence/initiativeLine';
-import {
-  formatAttackHitDetail,
-  shotWeaponName,
-} from './turnSequence/shotSummary';
+import { formatAttackHitDetail } from './turnSequence/shotSummary';
 import {
   battleOutcomeLabel,
   initiativeRerolls,
@@ -268,6 +266,8 @@ export const STOPPED: Record<IMovementInterruptedPayload['cause'], string> = {
   sideslip: 'Sideslipped',
   'bog-down': 'Bogged down while moving',
   backing: 'Could not back over the level',
+  destroyed: 'Destroyed while moving',
+  mine: 'Set off a mine',
 };
 
 /** The hexes of a move that ended early; a slide counts those driven too. */
@@ -299,13 +299,6 @@ function formatMovementInvalid(event: IGameEvent): IEventFormatParts {
     unitId: payload.unitId,
     text: `Movement blocked: ${payload.details ?? payload.reason}`,
   };
-}
-
-function formatRuntimeMovementStateChanged(
-  event: IGameEvent,
-): IEventFormatParts {
-  const formatted = formatRuntimeMovementStateChangedEvent(event);
-  return { text: formatted.text, unitId: formatted.unitId };
 }
 
 function formatAttackDeclared(
@@ -760,7 +753,7 @@ const EVENT_FORMATTERS: Partial<Record<GameEventType, EventFormatter>> = {
   [GameEventType.PhysicalAttackLocked]: orderLock('Melee locked'),
   [GameEventType.MovementInvalid]: formatMovementInvalid,
   [GameEventType.RuntimeMovementStateChanged]:
-    formatRuntimeMovementStateChanged,
+    formatRuntimeMovementStateChangedEvent,
   [GameEventType.AttackDeclared]: formatAttackDeclared,
   [GameEventType.AttackResolved]: formatAttackResolved,
   [GameEventType.HexAttackResolved]: (event, { unitName, sides }) => ({

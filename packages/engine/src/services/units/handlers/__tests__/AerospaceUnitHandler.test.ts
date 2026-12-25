@@ -76,16 +76,6 @@ describe('AerospaceUnitHandler', () => {
     handler = createAerospaceHandler();
   });
 
-  describe('handler properties', () => {
-    it('should have correct unit type', () => {
-      expect(handler.unitType).toBe(UnitType.AEROSPACE);
-    });
-
-    it('should have correct display name', () => {
-      expect(handler.displayName).toBe('Aerospace Fighter');
-    });
-  });
-
   describe('canHandle', () => {
     it('should handle Aero unit type', () => {
       const doc = createMockBlkDocument();
@@ -300,24 +290,6 @@ describe('AerospaceUnitHandler', () => {
       expect(() => handler.calculateWeight(result.data.unit)).toThrow(
         'Unsupported aerospace engine mass',
       );
-    });
-
-    it('should calculate weight', () => {
-      const doc = createMockBlkDocument();
-      const result = handler.parse(doc);
-      expect(result.success).toBe(true);
-
-      const weight = handler.calculateWeight(result.data!.unit);
-      expect(weight).toBeGreaterThan(0);
-    });
-
-    it('should calculate BV', () => {
-      const doc = createMockBlkDocument();
-      const result = handler.parse(doc);
-      expect(result.success).toBe(true);
-
-      const bv = handler.calculateBV(result.data!.unit);
-      expect(bv).toBeGreaterThan(0);
     });
   });
 });

@@ -164,23 +164,7 @@ function UnitDetailLink({
     <Link
       prefetch={false}
       href={href}
-      onClick={(event) => {
-        if (
-          process.env.NODE_ENV !== 'production' ||
-          event.defaultPrevented ||
-          event.button !== 0 ||
-          event.metaKey ||
-          event.altKey ||
-          event.ctrlKey ||
-          event.shiftKey
-        ) {
-          return;
-        }
-
-        event.preventDefault();
-        window.location.assign(href);
-      }}
-      className="group"
+      className="group flex items-center pointer-coarse:min-h-11"
     >
       <span className="text-text-theme-primary group-hover:text-accent text-sm font-medium whitespace-nowrap transition-colors">
         {fullChassis(unit)}

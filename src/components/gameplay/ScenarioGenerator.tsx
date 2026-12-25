@@ -20,6 +20,7 @@ import {
   ScenarioObjectiveType,
 } from '@/types/scenario';
 import { Era } from '@/types/temporal/Era';
+import { plural } from '@/utils/formatting/plural';
 
 import {
   GeneratorConfig,
@@ -37,7 +38,6 @@ export interface ScenarioGeneratorProps {
   playerBV: number;
   playerUnitCount: number;
   onGenerate: (scenario: IGeneratedScenario) => void;
-  variant?: 'panel' | 'modal';
 }
 
 // =============================================================================
@@ -48,7 +48,6 @@ export function ScenarioGenerator({
   playerBV,
   playerUnitCount,
   onGenerate,
-  variant = 'panel',
 }: ScenarioGeneratorProps): React.ReactElement {
   const [config, setConfig] = useState<GeneratorConfig>({
     faction: 'PIR',
@@ -114,24 +113,15 @@ export function ScenarioGenerator({
     }
   }, [preview, onGenerate]);
 
-  // Regenerate with same settings
-  const handleRegenerate = useCallback(() => {
-    handleGenerate();
-  }, [handleGenerate]);
-
-  const isCompact = variant === 'panel';
-
   return (
-    <div className={isCompact ? '' : 'space-y-6'}>
+    <div className="space-y-6">
       {/* Configuration Form */}
-      <Card className={isCompact ? 'p-4' : ''}>
+      <Card>
         <h3 className="text-text-theme-primary mb-4 text-lg font-medium">
           Generate Scenario
         </h3>
 
-        <div
-          className={`grid gap-4 ${isCompact ? 'grid-cols-2' : 'grid-cols-1 md:grid-cols-2 lg:grid-cols-3'}`}
-        >
+        <div className="grid grid-cols-1 gap-4 md:grid-cols-2 lg:grid-cols-3">
           {/* Enemy Faction */}
           <Select
             label="Enemy Faction"
@@ -194,7 +184,7 @@ export function ScenarioGenerator({
           <div className="text-text-theme-secondary text-sm">
             Player Force:{' '}
             <span className="text-text-theme-primary font-medium">
-              {playerUnitCount} units
+              {plural(playerUnitCount, 'unit')}
             </span>{' '}
             |{' '}
             <span className="text-text-theme-primary font-medium">
@@ -227,7 +217,7 @@ export function ScenarioGenerator({
         <ScenarioPreview
           scenario={preview}
           onAccept={handleAccept}
-          onRegenerate={handleRegenerate}
+          onRegenerate={handleGenerate}
         />
       )}
     </div>

@@ -252,30 +252,9 @@ describe('AttackEffectsLayer under fog', () => {
     expect(queuedEffectIds()).toEqual([]);
   });
 
-  it('ignores payload hex hints when an end is not visible', () => {
-    renderLayer(
-      [
-        attack('hinted', 'own', 'enemy', {
-          from: { q: 0, r: 0 },
-          to: LIVE_HEX,
-        }),
-      ],
-      [
-        mechToken('own', { side: GameSide.Player }),
-        fogged('enemy', 'lastKnown'),
-      ],
-    );
-    expect(screen.queryByTestId('attack-effect-event-hinted')).toBeNull();
-  });
-
   it('draws nothing for an attack whose unit has no token', () => {
     renderLayer(
-      [
-        attack('untracked', 'ghost', 'own', {
-          from: { q: 0, r: 0 },
-          to: LIVE_HEX,
-        }),
-      ],
+      [attack('untracked', 'ghost', 'own')],
       [mechToken('own', { side: GameSide.Player })],
     );
     expect(screen.queryByTestId('attack-effect-event-untracked')).toBeNull();
@@ -605,7 +584,6 @@ describe('isometric token label under fog', () => {
     const label = formatIsometricSceneTokenLabel({
       token,
       displayPosition: GHOST_HEX,
-      occlusionInfo: undefined,
       foregroundBoost: false,
       combatProjectionValidTarget: undefined,
     });

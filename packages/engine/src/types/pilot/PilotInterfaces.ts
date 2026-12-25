@@ -8,10 +8,6 @@ import type { IEntity } from '../core/IEntity';
 import type { BattleResult } from '../gameplay/BattleResult';
 import type { ISPADesignation } from './SPADesignation';
 
-// =============================================================================
-// Enums
-// =============================================================================
-
 /**
  * Pilot type determines persistence and tracking behavior.
  */
@@ -46,10 +42,6 @@ export enum PilotExperienceLevel {
   Veteran = 'veteran',
   Elite = 'elite',
 }
-
-// =============================================================================
-// Core Interfaces
-// =============================================================================
 
 /**
  * Pilot combat skills.
@@ -122,7 +114,8 @@ export interface IPilotBattleRecord {
 }
 
 /**
- * Pilot career statistics and progression.
+ * Pilot career totals and progression. A list of pilots carries no more than
+ * this; the detailed records are in `IPilotCareerHistory`.
  */
 export interface IPilotCareer {
   /** Total missions completed */
@@ -135,10 +128,6 @@ export interface IPilotCareer {
   readonly draws: number;
   /** Total kills across all missions */
   readonly totalKills: number;
-  /** Detailed kill records */
-  readonly killRecords: readonly IKillRecord[];
-  /** Mission history */
-  readonly missionHistory: readonly IMissionRecord[];
   /** Current XP pool (available for spending) */
   readonly xp: number;
   /** Total XP ever earned */
@@ -147,13 +136,17 @@ export interface IPilotCareer {
   readonly rank: string;
 }
 
+/** A career with its detailed records, newest first. */
+export interface IPilotCareerHistory extends IPilotCareer {
+  /** Detailed kill records */
+  readonly killRecords: readonly IKillRecord[];
+  /** Mission history */
+  readonly missionHistory: readonly IMissionRecord[];
+}
+
 /**
- * Designation payload stored alongside an SPA. Wave 2b replaced the
- * original `{ kind: string; value: string }` stub with the typed
- * discriminated union exported from `./SPADesignation`. We keep
- * `IPilotAbilityDesignation` as a re-export alias so code paths that
- * still spell the old name (Wave 2a wiring, the SQLite repository, the
- * picker prop type) continue to compile after the swap.
+ * Designation payload stored alongside an SPA: another name for the typed
+ * discriminated union exported from `./SPADesignation`.
  */
 export type IPilotAbilityDesignation = ISPADesignation;
 
@@ -172,7 +165,7 @@ export interface IPilotAbilityRef {
   readonly designation?: IPilotAbilityDesignation;
   /** XP cost paid at acquisition. Used to refund the exact amount when an
    *  ability is removed during the creation flow. Nullable for legacy rows
-   *  inserted before Phase 5 Wave 2a. */
+   *  inserted before the cost was recorded. */
   readonly xpSpent?: number;
 }
 
@@ -211,7 +204,7 @@ export interface IPilot extends IEntity, IPilotIdentity {
   readonly rpgToughness?: number;
   /** Current wounds (0-6, 6 = death) */
   readonly wounds: number;
-  /** Career statistics (only for persistent pilots) */
+  /** Career totals (only for persistent pilots) */
   readonly career?: IPilotCareer;
   /** Special abilities owned */
   readonly abilities: readonly IPilotAbilityRef[];
@@ -228,9 +221,10 @@ export interface IPilot extends IEntity, IPilotIdentity {
   readonly updatedAt: string;
 }
 
-// =============================================================================
-// Creation Types
-// =============================================================================
+/** A pilot read on their own, with the detailed records a list leaves out. */
+export interface IPilotWithHistory extends IPilot {
+  readonly career?: IPilotCareerHistory;
+}
 
 /**
  * Options for creating a new pilot.
@@ -265,10 +259,6 @@ export interface IPilotTemplate {
   /** Description */
   readonly description: string;
 }
-
-// =============================================================================
-// Statblock Type (Inline Pilot Definition)
-// =============================================================================
 
 /**
  * Minimal pilot definition for quick NPC creation.

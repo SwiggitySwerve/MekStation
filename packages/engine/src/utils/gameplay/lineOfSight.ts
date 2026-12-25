@@ -27,9 +27,7 @@ import {
   losSeverity,
 } from './lineOfSight.geometry';
 import {
-  getBlockingTerrain,
   occupantStateForHex,
-  parseTerrainFeatures,
   sharedEndpointBuildingContext,
 } from './lineOfSight.terrain';
 import { calculateLOSForInterveningHexes } from './lineOfSight.trace';
@@ -40,6 +38,7 @@ import {
   terrainWaterDepth,
 } from './lineOfSight.water';
 import { depthUnderSurface } from './movement/fallDrop';
+import { hasOptionalRule } from './optionalRuleKeys';
 
 export type {
   ILOSCalculationOptions,
@@ -50,16 +49,6 @@ export type {
   LOSDamageableBuildingClass,
   LOSDamageableCoverSide,
 } from './lineOfSight.types';
-export { getBlockingTerrain, parseTerrainFeatures };
-
-const TAC_OPS_LOS_DIAGRAM_OPTIONAL_RULES = new Set([
-  'advanced_combat_tac_ops_los1',
-  'advanced-combat-tac-ops-los1',
-  'tac_ops_los1',
-  'tac-ops-los1',
-  'tacops_los1',
-  'tacops-los1',
-]);
 
 export function lineOfSightOptionsFromOptionalRules(
   optionalRules: readonly string[] | undefined,
@@ -69,8 +58,10 @@ export function lineOfSightOptionsFromOptionalRules(
   }
 
   return {
-    tacOpsLosDiagram: optionalRules.some((rule) =>
-      TAC_OPS_LOS_DIAGRAM_OPTIONAL_RULES.has(rule.toLowerCase()),
+    tacOpsLosDiagram: hasOptionalRule(
+      optionalRules,
+      'tacopslos1',
+      'advancedcombattacopslos1',
     ),
   };
 }

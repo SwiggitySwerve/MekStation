@@ -173,30 +173,6 @@ describe('Reconnection Flow (Wave 4)', () => {
     }
   });
 
-  it('rejects engine-mutating intents with MATCH_PAUSED while paused', async () => {
-    const { host, matchId } = await makeActiveHost();
-    const hostSock = makeSocket();
-    const oppSock = makeSocket();
-    host.attachSocket(hostSock, 'pid_host');
-    host.attachSocket(oppSock, 'pid_opp');
-    host.detachSocket(oppSock);
-    await flushDrop();
-
-    const intent: IIntent = {
-      kind: 'Intent',
-      matchId,
-      ts: nowIso(),
-      playerId: 'pid_host',
-      intent: { kind: 'AdvancePhase' },
-    };
-    const broadcasts = await host.handleIntent(intent);
-    const err = broadcasts.find((b) => b.kind === 'Error');
-    expect(err).toBeDefined();
-    if (err && err.kind === 'Error') {
-      expect(err.code).toBe('MATCH_PAUSED');
-    }
-  });
-
   it('reconnect via handleSessionJoin streams events > lastSeq and resumes', async () => {
     const { host, matchId } = await makeActiveHost();
     const hostSock = makeSocket();

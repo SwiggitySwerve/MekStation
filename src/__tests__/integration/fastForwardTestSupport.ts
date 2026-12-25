@@ -42,7 +42,6 @@ import type { ICombatOutcome } from '@/types/combat/CombatOutcome';
 
 import { _resetCombatOutcomeBus } from '@/engine/combatOutcomeBus';
 import { deriveCombatOutcome } from '@/lib/battle-session/outcome/combatOutcome';
-import { _resetContractFulfilledBus } from '@/lib/campaign/contractFulfillmentBus';
 import { _resetDayPipeline } from '@/lib/campaign/dayPipeline';
 import { runFastForwardBattle } from '@/lib/campaign/fastForward/fastForwardCombatRunner';
 import { _resetBuiltinRegistration } from '@/lib/campaign/processors';
@@ -74,8 +73,10 @@ export function resetWorld(): void {
   resetPilotRepository();
   resetSQLiteService();
   resetCampaignStore();
+  // The campaign store keeps the battles it has applied there, and a repeated
+  // run fights battles of the same ids.
+  localStorage.clear();
   _resetCombatOutcomeBus();
-  _resetContractFulfilledBus();
   _resetDayPipeline();
   _resetBuiltinRegistration();
   useCampaignRosterStore.getState().reset();

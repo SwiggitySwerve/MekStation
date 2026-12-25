@@ -31,7 +31,6 @@ interface MovementPlanningSectionProps {
   readonly mpCost: number;
   readonly jumpHexes?: number;
   readonly movementHeatProfile?: MovementHeatProfile;
-  readonly onTypeChange: (type: MovementType) => void;
   readonly onFacingSelect: (facing: Facing) => void;
   readonly onCommit: () => void;
 }
@@ -131,7 +130,6 @@ function formatMovementMode(movementType: MovementType): string {
 }
 
 interface PhysicalAttackPlanningSectionProps {
-  readonly attackerTonnage?: number;
   readonly attackPlan: IAttackPlan;
   readonly className: string;
   readonly onIntentChange?: (intent: PhysicalAttackIntent | null) => void;
@@ -140,7 +138,6 @@ interface PhysicalAttackPlanningSectionProps {
 }
 
 export function PhysicalAttackPlanningSection({
-  attackerTonnage,
   attackPlan,
   className,
   onIntentChange,
@@ -157,10 +154,7 @@ export function PhysicalAttackPlanningSection({
     >
       {/* Usable physical actions (targets, Declare, Skip) come first; the
           locked weapon list stays available below for reference. */}
-      <PhysicalAttackPanel
-        attackerTonnage={attackerTonnage}
-        onIntentChange={onIntentChange}
-      />
+      <PhysicalAttackPanel onIntentChange={onIntentChange} />
       {weapons.length > 0 && (
         <Disclosure
           title={'Weapons locked \u2014 Physical Attack phase'}
@@ -169,7 +163,6 @@ export function PhysicalAttackPlanningSection({
           <div aria-disabled="true" inert data-testid="weapon-list-locked">
             <WeaponSelector
               weapons={weapons}
-              rangeToTarget={0}
               selectedWeaponIds={attackPlan.selectedWeapons}
               ammo={ammoMap}
               onToggle={() => undefined}

@@ -11,58 +11,19 @@ import {
   ARMOR_DATA_REGISTRY,
   getSampleArmorData,
   SAMPLE_BIPED_ARMOR_DATA,
-  SAMPLE_QUAD_ARMOR_DATA,
-  SAMPLE_TRIPOD_ARMOR_DATA,
-  SAMPLE_LAM_ARMOR_DATA,
-  SAMPLE_QUADVEE_ARMOR_DATA,
 } from '../armorDataRegistry';
+
+const {
+  quad: SAMPLE_QUAD_ARMOR_DATA,
+  tripod: SAMPLE_TRIPOD_ARMOR_DATA,
+  lam: SAMPLE_LAM_ARMOR_DATA,
+  quadvee: SAMPLE_QUADVEE_ARMOR_DATA,
+} = ARMOR_DATA_REGISTRY;
 
 describe('armorDataRegistry', () => {
   describe('ARMOR_DATA_REGISTRY', () => {
-    it('contains entry for biped configuration', () => {
-      expect(ARMOR_DATA_REGISTRY).toHaveProperty('biped');
-      expect(Array.isArray(ARMOR_DATA_REGISTRY.biped)).toBe(true);
-    });
-
-    it('contains entry for quad configuration', () => {
-      expect(ARMOR_DATA_REGISTRY).toHaveProperty('quad');
-      expect(Array.isArray(ARMOR_DATA_REGISTRY.quad)).toBe(true);
-    });
-
-    it('contains entry for tripod configuration', () => {
-      expect(ARMOR_DATA_REGISTRY).toHaveProperty('tripod');
-      expect(Array.isArray(ARMOR_DATA_REGISTRY.tripod)).toBe(true);
-    });
-
-    it('contains entry for lam configuration', () => {
-      expect(ARMOR_DATA_REGISTRY).toHaveProperty('lam');
-      expect(Array.isArray(ARMOR_DATA_REGISTRY.lam)).toBe(true);
-    });
-
-    it('contains entry for quadvee configuration', () => {
-      expect(ARMOR_DATA_REGISTRY).toHaveProperty('quadvee');
-      expect(Array.isArray(ARMOR_DATA_REGISTRY.quadvee)).toBe(true);
-    });
-
-    it('contains all five MechConfigType values', () => {
-      const configTypes: MechConfigType[] = [
-        'biped',
-        'quad',
-        'tripod',
-        'lam',
-        'quadvee',
-      ];
-      configTypes.forEach((configType) => {
-        expect(ARMOR_DATA_REGISTRY).toHaveProperty(configType);
-      });
-    });
-
-    it('maps to the correct sample data arrays', () => {
+    it('maps biped to the sample data the settings preview shows', () => {
       expect(ARMOR_DATA_REGISTRY.biped).toBe(SAMPLE_BIPED_ARMOR_DATA);
-      expect(ARMOR_DATA_REGISTRY.quad).toBe(SAMPLE_QUAD_ARMOR_DATA);
-      expect(ARMOR_DATA_REGISTRY.tripod).toBe(SAMPLE_TRIPOD_ARMOR_DATA);
-      expect(ARMOR_DATA_REGISTRY.lam).toBe(SAMPLE_LAM_ARMOR_DATA);
-      expect(ARMOR_DATA_REGISTRY.quadvee).toBe(SAMPLE_QUADVEE_ARMOR_DATA);
     });
   });
 
@@ -97,21 +58,6 @@ describe('armorDataRegistry', () => {
       const unknownConfig = 'unknown_type' as MechConfigType;
       const result = getSampleArmorData(unknownConfig);
       expect(result).toBe(SAMPLE_BIPED_ARMOR_DATA);
-    });
-
-    it('returns an array for all valid config types', () => {
-      const configTypes: MechConfigType[] = [
-        'biped',
-        'quad',
-        'tripod',
-        'lam',
-        'quadvee',
-      ];
-      configTypes.forEach((configType) => {
-        const result = getSampleArmorData(configType);
-        expect(Array.isArray(result)).toBe(true);
-        expect(result.length).toBeGreaterThan(0);
-      });
     });
   });
 

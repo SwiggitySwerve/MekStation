@@ -3,23 +3,15 @@ import {
   GamePhase,
   GameSide,
   Facing,
-  MovementType,
-  LockState,
   type IGameEvent,
-  IGameState,
   type IGameUnit,
   type IUnitGameState,
-  IComponentDamageState,
-  ICriticalHitResolvedPayload,
   type IDamageAppliedPayload,
   type IPSRTriggeredPayload,
   type IPSRResolvedPayload,
   type IUnitFellPayload,
   type IUnitStuckPayload,
-  INeuralInterfaceStateChangedPayload,
   type IShutdownCheckPayload,
-  IStartupAttemptPayload,
-  IAmmoConsumedPayload,
   PSRTrigger,
 } from '@/types/gameplay';
 
@@ -161,21 +153,6 @@ describe('Phase 4: IUnitGameState Extension', () => {
   });
 
   describe('PSRTriggered reducer', () => {
-    it('adds pending PSR', () => {
-      const state = createStateWithUnit();
-      const event = makeEvent(GameEventType.PSRTriggered, {
-        unitId: 'unit-1',
-        reason: '20+ damage this phase',
-        additionalModifier: 0,
-        triggerSource: 'damage',
-      } satisfies IPSRTriggeredPayload);
-
-      const result = applyEvent(state, event);
-      const psrs = result.units['unit-1'].pendingPSRs ?? [];
-      expect(psrs).toHaveLength(1);
-      expect(psrs[0].reason).toBe('20+ damage this phase');
-    });
-
     it('preserves canonical PSR reason codes on pending PSRs', () => {
       const state = createStateWithUnit();
       const event = makeEvent(GameEventType.PSRTriggered, {

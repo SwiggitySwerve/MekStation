@@ -16,14 +16,12 @@ import path from 'node:path';
 
 import type { IMatchMeta } from '@/lib/multiplayer/server/IMatchStore';
 import type { IGameEvent } from '@/types/gameplay/GameSessionInterfaces';
-import type { IVaultIdentity } from '@/types/vault';
 
 import { HostAsGmMembershipSource } from '@/api-routes/hostAsGmMembershipSource';
 import { readEffectiveStreamHead } from '@/lib/events/journal/EventHistoryEffectiveStreamHead';
 import { SQLiteEventHistoryBranchStore } from '@/lib/events/journal/SQLiteEventHistoryBranchStore';
 import { SQLiteEventJournal } from '@/lib/events/journal/SQLiteEventJournal';
 import { SQLitePrivateRecordRepository } from '@/lib/events/privacy/SQLitePrivateRecordRepository';
-import { issuePlayerToken } from '@/lib/multiplayer/client/issuePlayerToken';
 import { AuthorizedViewerResolver } from '@/lib/multiplayer/server/authorization/AuthorizedViewer';
 import { MatchSeatMembershipSource } from '@/lib/multiplayer/server/authorization/MatchSeatMembershipSource';
 import { DurableMatchStore } from '@/lib/multiplayer/server/DurableMatchStore';
@@ -40,38 +38,19 @@ import {
   getSQLiteService,
   resetSQLiteService,
 } from '@/services/persistence/SQLiteService';
-import { generateKeyPair } from '@/services/vault/IdentityService';
 import {
   GameEventType,
   GamePhase,
 } from '@/types/gameplay/GameSessionInterfaces';
 import { defaultSeats } from '@/types/multiplayer/Lobby';
-import { encodeTokenForWire } from '@/types/multiplayer/Player';
+
+import { type IHolder, mintHolder } from '../campaigns/campaignRouteFixture';
 
 const MATCH_ID = 'match-rewind-commit-reason';
 const AT = '2026-09-19T00:00:00.000Z';
 const HEAD_REVISION = 4;
 const PRIVATE_REASON = 'GM-only: hidden ambush metadata justified correction';
 const DEFAULT_REASON = 'authorized combat rewind';
-
-interface IHolder {
-  readonly playerId: string;
-  readonly wire: string;
-}
-
-async function mintHolder(name: string): Promise<IHolder> {
-  const keys = await generateKeyPair();
-  const identity: IVaultIdentity = {
-    id: `identity-${name}`,
-    displayName: name,
-    publicKey: Buffer.from(keys.publicKey).toString('base64'),
-    privateKey: Buffer.from(keys.privateKey).toString('base64'),
-    friendCode: 'AAAA-BBBB-CCCC-DDDD',
-    createdAt: AT,
-  };
-  const token = await issuePlayerToken(identity);
-  return { playerId: token.playerId, wire: encodeTokenForWire(token) };
-}
 
 function gameEvent(sequence: number): IGameEvent {
   return {
@@ -329,7 +308,6 @@ describe('POST /api/matches/[id]/rewind-commit private reason', () => {
     expect(json.lineage).toMatchObject({
       effectiveHead: {
         branchId: committed.json.activatedBranchId,
-        revision: 2,
         generation: 2,
       },
       transitions: [

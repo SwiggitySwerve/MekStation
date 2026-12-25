@@ -357,16 +357,6 @@ describe('co-op market pages (K14b PR4)', () => {
   });
 
   describe('guest', () => {
-    it('disables Hire with the guest reason', () => {
-      mockCampaign = campaignOf('guest');
-      render(<HiringPage />);
-
-      expect(
-        screen.getByTestId(`candidate-hire-${CANDIDATE.id}`),
-      ).toBeDisabled();
-      expect(screen.getByText(COOP_GUEST_MARKET_REFUSAL)).toBeInTheDocument();
-    });
-
     it('disables Accept and Decline with the guest reason', () => {
       mockCampaign = campaignOf('guest');
       render(<ContractMarketPage />);

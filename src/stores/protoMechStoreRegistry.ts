@@ -7,7 +7,7 @@
 
 import { StoreApi } from 'zustand';
 
-import { pickUnitTechBaseIdentity } from '@/types/construction/TechBaseConfiguration';
+import { DRAFT_PREFIX } from '@/services/persistence/customizerDraftKeys';
 import {
   ProtoMechStore,
   ProtoMechState,
@@ -19,7 +19,6 @@ import {
   readSavedProtoChassis,
 } from '@/utils/construction/protomech';
 import { logger } from '@/utils/logger';
-import { smallUnitQuirks } from '@/utils/serialization/smallUnitQuirks';
 
 import {
   createProtoMechStore,
@@ -32,7 +31,7 @@ const protoMechRegistry = createStoreRegistry<
   ProtoMechState,
   CreateProtoMechOptions
 >({
-  storageKeyPrefix: 'megamek-protomech',
+  storageKeyPrefix: DRAFT_PREFIX.protoMech,
   registryName: 'ProtoMechStoreRegistry',
   createStore: createProtoMechStore,
   createNewStore: createNewProtoMechStore,
@@ -79,44 +78,12 @@ export function hydrateOrCreateProtoMech(
   return protoMechRegistry.hydrateOrCreate(protoMechId, fallbackOptions);
 }
 
-export function clearAllProtoMechStores(clearStorage = false): void {
-  protoMechRegistry.clearAll(clearStorage);
+export function unregisterProtoMechStore(protoMechId: string): boolean {
+  return protoMechRegistry.unregister(protoMechId);
 }
 
-export function duplicateProtoMech(
-  sourceProtoMechId: string,
-  newName?: string,
-): StoreApi<ProtoMechStore> | null {
-  const sourceStore = protoMechRegistry.get(sourceProtoMechId);
-  if (!sourceStore) {
-    return null;
-  }
-
-  const sourceState = sourceStore.getState();
-  const newState = createDefaultProtoMechState({
-    name: newName ?? `${sourceState.name} (Copy)`,
-    tonnage: sourceState.tonnage,
-    chassisType: sourceState.chassisType,
-  });
-
-  const mergedState: ProtoMechState = {
-    ...newState,
-    ...pickUnitTechBaseIdentity(sourceState),
-    ...smallUnitQuirks(sourceState),
-    engineRating: sourceState.engineRating,
-    cruiseMP: sourceState.cruiseMP,
-    jumpMP: sourceState.jumpMP,
-    structureByLocation: { ...sourceState.structureByLocation },
-    armorByLocation: { ...sourceState.armorByLocation },
-    hasMainGun: sourceState.hasMainGun,
-    hasMyomerBooster: sourceState.hasMyomerBooster,
-    hasMagneticClamps: sourceState.hasMagneticClamps,
-    hasExtendedTorsoTwist: sourceState.hasExtendedTorsoTwist,
-  };
-
-  const store = createProtoMechStore(mergedState);
-  protoMechRegistry.register(store);
-  return store;
+export function clearAllProtoMechStores(clearStorage = false): void {
+  protoMechRegistry.clearAll(clearStorage);
 }
 
 export function createProtoMechFromFullState(

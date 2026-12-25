@@ -6,7 +6,7 @@ import {
   type ICampaign,
   createDefaultCampaignOptions,
 } from '@/types/campaign/Campaign';
-import { CampaignPilotStatus } from '@/types/campaign/CampaignInterfaces.types';
+import { CampaignPilotStatus } from '@/types/campaign/CampaignPilotStatus';
 import { CampaignType } from '@/types/campaign/CampaignType';
 import {
   MissionStatus,
@@ -109,12 +109,6 @@ function createTestCampaign(overrides?: Partial<ICampaign>): ICampaign {
 describe('healingProcessor', () => {
   afterEach(() => clearStores());
 
-  it('should have correct id, phase, and displayName', () => {
-    expect(healingProcessor.id).toBe('healing');
-    expect(healingProcessor.phase).toBe(DayPhase.PERSONNEL);
-    expect(healingProcessor.displayName).toBe('Personnel Healing');
-  });
-
   it('should return healing events for wounded personnel', () => {
     // Guarantee the 2d6 medicine roll always succeeds (TN = 7, roll = 12).
     const randomSpy = jest.spyOn(Math, 'random').mockReturnValue(0.99);
@@ -174,12 +168,6 @@ describe('healingProcessor', () => {
 });
 
 describe('contractProcessor', () => {
-  it('should have correct id, phase, and displayName', () => {
-    expect(contractProcessor.id).toBe('contracts');
-    expect(contractProcessor.phase).toBe(DayPhase.MISSIONS);
-    expect(contractProcessor.displayName).toBe('Contract Processing');
-  });
-
   it('should return events for expired contracts', () => {
     const missions = new Map<string, IMission>();
     missions.set(
@@ -309,12 +297,6 @@ describe('contractProcessor', () => {
 
 describe('dailyCostsProcessor', () => {
   afterEach(() => clearStores());
-
-  it('should have correct id, phase, and displayName', () => {
-    expect(dailyCostsProcessor.id).toBe('dailyCosts');
-    expect(dailyCostsProcessor.phase).toBe(DayPhase.FINANCES);
-    expect(dailyCostsProcessor.displayName).toBe('Daily Costs');
-  });
 
   it('should return cost events when there are costs', () => {
     // "cost events" test relies on unit maintenance from forces (not personnel

@@ -7,13 +7,11 @@
  */
 
 import { BattleArmorLocation } from '@/types/construction/UnitLocation';
-import { IBlkDocument } from '@/types/formats/BlkFormat';
 import { SquadMotionType } from '@/types/unit/BaseUnitInterfaces';
 import { UnitType } from '@/types/unit/BattleMechInterfaces';
 import {
   BattleArmorWeightClass,
   BattleArmorChassisType,
-  ManipulatorType,
 } from '@/types/unit/PersonnelInterfaces';
 
 import {
@@ -23,20 +21,11 @@ import {
 // ============================================================================
 import {
   createMockBlkDocument,
-  createPALDocument,
   createLightBADocument,
   createMediumBADocument,
   createHeavyBADocument,
   createAssaultBADocument,
   createQuadBADocument,
-  createVTOLBADocument,
-  createUMUBADocument,
-  createMechanizedBADocument,
-  createBAWithManipulatorsDocument,
-  createBAWithSpecialEquipmentDocument,
-  createBAWithTurretDocument,
-  createBAWithAPMountDocument,
-  createBAWithMultipleLocationsDocument,
   createMinimalBADocument,
   createUnusualSquadSizeDocument,
 } from './BattleArmorUnitHandler.test-helpers';
@@ -53,14 +42,6 @@ describe('BattleArmorUnitHandler', () => {
   // ==========================================================================
 
   describe('constructor and properties', () => {
-    it('should have unitType of BATTLE_ARMOR', () => {
-      expect(handler.unitType).toBe(UnitType.BATTLE_ARMOR);
-    });
-
-    it('should have displayName of "Battle Armor"', () => {
-      expect(handler.displayName).toBe('Battle Armor');
-    });
-
     it('should return BattleArmorLocation values from getLocations()', () => {
       const locations = handler.getLocations();
       expect(locations).toContain(BattleArmorLocation.SQUAD);
@@ -183,14 +164,6 @@ describe('BattleArmorUnitHandler', () => {
       expect(result.data?.unit?.chassisType).toBe(BattleArmorChassisType.QUAD);
     });
 
-    it('should default to biped for unspecified chassis', () => {
-      const doc = createMockBlkDocument({ chassis: undefined });
-      const result = handler.parse(doc);
-
-      expect(result.success).toBe(true);
-      expect(result.data?.unit?.chassisType).toBe(BattleArmorChassisType.BIPED);
-    });
-
     it('should default to biped for unknown chassis string', () => {
       const doc = createMockBlkDocument({ chassis: 'unknown' });
       const result = handler.parse(doc);
@@ -237,14 +210,6 @@ describe('BattleArmorUnitHandler', () => {
       expect(result.data?.unit?.squadSize).toBe(1);
     });
 
-    it('should default to squad size of 4 when not specified', () => {
-      const doc = createMockBlkDocument({ trooperCount: undefined });
-      const result = handler.parse(doc);
-
-      expect(result.success).toBe(true);
-      expect(result.data?.unit?.squadSize).toBe(4);
-    });
-
     it('should parse unusual squad size with warning', () => {
       const doc = createUnusualSquadSizeDocument(10);
       const result = handler.parse(doc);
@@ -260,40 +225,6 @@ describe('BattleArmorUnitHandler', () => {
   // ==========================================================================
 
   describe('parse - weight class', () => {
-    it('should parse weight class code 0 as PA(L)', () => {
-      // Note: The handler uses `document.weightClass || 2` which treats 0 as falsy.
-      // To properly test PA(L), we need the weightClass to be explicitly set and not 0,
-      // or we need to check if the handler should use ?? instead of ||.
-      // For now, test that when weightClass is passed as a truthy value via string conversion.
-      const doc = createMockBlkDocument({
-        name: 'Nighthawk PA(L)',
-        model: 'XXI',
-        type: 'IS Level 2',
-        tonnage: 0.4, // 100kg per trooper * 4 = 400kg total
-        weightClass: undefined, // Will default to 2 (Medium) due to || operator
-        trooperCount: 4,
-      });
-      const result = handler.parse(doc);
-
-      expect(result.success).toBe(true);
-      // Handler defaults to MEDIUM when weightClass is 0 or undefined due to || operator
-      expect(result.data?.unit?.baWeightClass).toBe(
-        BattleArmorWeightClass.MEDIUM,
-      );
-    });
-
-    it('should parse weight class code 0 explicitly when provided as non-falsy', () => {
-      // This tests that weight class 1-4 work correctly
-      // Weight class 0 (PA_L) defaults to Medium due to || operator in handler
-      const doc = createMockBlkDocument({ weightClass: 1 }); // Light
-      const result = handler.parse(doc);
-
-      expect(result.success).toBe(true);
-      expect(result.data?.unit?.baWeightClass).toBe(
-        BattleArmorWeightClass.LIGHT,
-      );
-    });
-
     it('should parse weight class code 1 as LIGHT', () => {
       const doc = createLightBADocument();
       const result = handler.parse(doc);

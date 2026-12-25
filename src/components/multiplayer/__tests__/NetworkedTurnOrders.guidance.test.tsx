@@ -12,7 +12,6 @@ import {
   evadingActivation,
   inPhase as inFixturePhase,
 } from '@/components/gameplay/turnSequence/__tests__/turnWindow.test-helpers';
-import { LocalTurnBar } from '@/components/gameplay/turnSequence/LocalTurnBar';
 import {
   EARLY_MELEE_GUIDANCE,
   SHOTS_LOCK_GUIDANCE,
@@ -56,23 +55,6 @@ function renderHosted(session: IGameSession, targetUnitId: string | null) {
 }
 
 describe('shared early-melee guidance', () => {
-  it('explains passing versus spending the one early attack locally', () => {
-    const session = inPhase(GamePhase.PhysicalAttack);
-    render(
-      <LocalTurnBar
-        session={session}
-        activeUnitId={null}
-        events={[]}
-        viewer={GameSide.Player}
-        busy={false}
-        names={{}}
-        weaponNames={{}}
-        onAction={jest.fn()}
-      />,
-    );
-    expect(screen.getByText(EARLY_MELEE_GUIDANCE)).toBeVisible();
-  });
-
   it('gives the hosted early window the same guidance beside its pass', () => {
     renderHosted(inPhase(GamePhase.PhysicalAttack), null);
     expect(screen.getByText(EARLY_MELEE_GUIDANCE)).toBeVisible();
@@ -88,7 +70,7 @@ describe('shared early-melee guidance', () => {
   ])('keeps only Pass for the evading actor in %s after %s', (phase, from) => {
     renderHosted(evadingActivation(phase, from), 'opponent-1');
     expect(
-      screen.getByRole('button', { name: 'Pass activation' }),
+      screen.getByRole('button', { name: 'Pass Activation' }),
     ).toBeEnabled();
     expect(screen.getByText(/Evading units cannot attack.*Pass/)).toBeVisible();
     expect(screen.queryByText(EARLY_MELEE_GUIDANCE)).toBeNull();
@@ -106,15 +88,6 @@ describe('shared early-melee guidance', () => {
 });
 
 describe('hosted shooting declaration', () => {
-  it('says declared shots resolve together when shooting locks', () => {
-    renderHosted(inPhase(GamePhase.WeaponAttack), 'opponent-1');
-    expect(
-      screen.getByRole('button', { name: 'Declare all available shots' }),
-    ).toBeVisible();
-    expect(screen.getByText(SHOTS_LOCK_GUIDANCE)).toBeVisible();
-    expect(screen.queryByText(EARLY_MELEE_GUIDANCE)).toBeNull();
-  });
-
   it('shows no shot timing before a target is chosen', () => {
     renderHosted(inPhase(GamePhase.WeaponAttack), null);
     expect(screen.queryByText(SHOTS_LOCK_GUIDANCE)).toBeNull();

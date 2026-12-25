@@ -36,7 +36,6 @@ import { chooseFirstMover } from '@/utils/gameplay/turnSequence';
 import {
   asGameEvent,
   buildMirrorSession,
-  mirrorEvents,
   orderGameEvents,
 } from '../mirrorMatchSession';
 
@@ -339,44 +338,5 @@ describe('buildMirrorSession', () => {
         : event,
     );
     expect(() => buildMirrorSession(redacted)).not.toThrow();
-  });
-});
-
-// =============================================================================
-// mirrorEvents
-// =============================================================================
-
-describe('mirrorEvents', () => {
-  it('returns the ordered event list the mirror was built from', () => {
-    const authoritative = buildAuthoritativeSession();
-    const shuffled = [...authoritative.events].reverse();
-    const ordered = mirrorEvents(shuffled);
-    expect(ordered.map((e) => e.sequence)).toEqual(
-      authoritative.events.map((e) => e.sequence),
-    );
-  });
-
-  it('returns an empty list before any event arrives', () => {
-    expect(mirrorEvents([])).toEqual([]);
-  });
-});
-
-// =============================================================================
-// Mirror is never mutated locally — D2 / scenario "Mirror is never
-// mutated locally": appendEvent on the authoritative session does NOT
-// change the previously-built mirror.
-// =============================================================================
-
-describe('mirror immutability', () => {
-  it('a later authoritative event does not retroactively mutate a built mirror', () => {
-    const authoritative = buildAuthoritativeSession();
-    const mirror = buildMirrorSession(authoritative.events);
-    const eventCountBefore = mirror?.events.length ?? 0;
-
-    // The authoritative session advances — but the mirror is an
-    // immutable value built from a snapshot of the log.
-    advancePhase(authoritative);
-
-    expect(mirror?.events.length).toBe(eventCountBefore);
   });
 });

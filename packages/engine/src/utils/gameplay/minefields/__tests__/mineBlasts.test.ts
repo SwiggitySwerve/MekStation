@@ -1,5 +1,9 @@
 /** One mine blast for a player's battle and the simulator alike. */
-import type { IGameEvent, IRepresentedMinefieldState } from '@/types/gameplay';
+import type {
+  IGameEvent,
+  IRepresentedMinefieldState,
+  IUnitGameState,
+} from '@/types/gameplay';
 
 import { catalogBattle } from '@/engine/__tests__/catalogBattle';
 import { applyMovementMinefieldEffects } from '@/simulation/runner/phases/movementMines';
@@ -32,11 +36,23 @@ function minedBattle(unit: string, minefield: IRepresentedMinefieldState) {
     );
     return battle.session.getSession().events.slice(from);
   };
-  const simulateIn = (dice: readonly number[]) => {
+  const simulateIn = (
+    dice: readonly number[],
+    changes: Partial<IUnitGameState> = {},
+  ) => {
     const queue = [...dice];
     const events: IGameEvent[] = [];
     const after = applyMovementMinefieldEffects({
-      currentState: state(),
+      currentState: {
+        ...state(),
+        units: {
+          ...state().units,
+          [battle.attacker.id]: {
+            ...state().units[battle.attacker.id],
+            ...changes,
+          },
+        },
+      },
       events,
       gameId: battle.session.getSession().id,
       grid: battle.session.getGrid(),
@@ -71,6 +87,53 @@ describe('a blast in the simulator', () => {
     expect(crits(simulated.events).map((event) => event.payload)).toEqual(
       crits(played).map((event) => event.payload),
     );
+  });
+});
+
+describe('an AirMek over a mine', () => {
+  const field = { type: 'conventional', damagePerLeg: 10 } as const;
+  const damage = (lamAirMekAltitude: number) =>
+    minedBattle(LOCUST, field)
+      .simulateIn([6, 6], { conversionMode: 'airmek', lamAirMekAltitude })
+      .events.filter((event) => event.type === GameEventType.DamageApplied);
+
+  it('sets it off on the ground', () => {
+    expect(damage(0).length).toBeGreaterThan(0);
+  });
+
+  it('leaves it alone while it flies', () => {
+    expect(damage(1)).toEqual([]);
+  });
+
+  it('flies over an EMP mine too', () => {
+    const { events } = minedBattle(LOCUST, {
+      type: 'emp',
+      damagePerLeg: 0,
+      density: 5,
+    }).simulateIn([5, 4, 4], {
+      conversionMode: 'airmek',
+      lamAirMekAltitude: 1,
+    });
+    expect(events).toEqual([]);
+  });
+
+  it.each([
+    [0, 1],
+    [1, 0],
+  ])('at height %i sets off %i vibrabombs', (lamAirMekAltitude, fields) => {
+    const { events } = minedBattle(LOCUST, {
+      type: 'vibrabomb',
+      damagePerLeg: 0,
+      density: 10,
+      setting: 20,
+    }).simulateIn([], { conversionMode: 'airmek', lamAirMekAltitude });
+    expect(
+      new Set(
+        events
+          .filter((event) => event.type === GameEventType.DamageApplied)
+          .map((event) => (event.payload as { unitId: string }).unitId),
+      ).size,
+    ).toBe(fields);
   });
 });
 

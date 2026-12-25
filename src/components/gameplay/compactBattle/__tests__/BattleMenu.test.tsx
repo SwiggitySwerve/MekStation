@@ -2,12 +2,21 @@ import '@testing-library/jest-dom';
 import { act, fireEvent, render, screen } from '@testing-library/react';
 import React from 'react';
 
-import { BattleMenu as Menu, type IBattleMenuProps } from '../BattleMenu';
+import {
+  BattleFullscreenButton,
+  BattleMenu as Menu,
+  type IBattleMenuProps,
+} from '../BattleMenu';
 import { useBattleFullscreen } from '../useBattleFullscreen';
 
 function BattleMenu(props: Omit<IBattleMenuProps, 'fullscreen'>) {
   const fullscreen = useBattleFullscreen('battle');
   return <Menu fullscreen={fullscreen} {...props} />;
+}
+
+function FullscreenButton() {
+  const fullscreen = useBattleFullscreen('battle');
+  return <BattleFullscreenButton fullscreen={fullscreen} />;
 }
 
 const mockPush = jest.fn();
@@ -113,18 +122,6 @@ afterEach(() => {
 });
 
 describe('BattleMenu', () => {
-  it('lays out reachable 44px targets in a 240px scrollable column', () => {
-    installFullscreen();
-    render(<BattleMenu onHelp={jest.fn()} />);
-
-    const menu = screen.getByRole('group', { name: 'Battle menu' });
-    expect(menu).toHaveClass('w-60', 'overflow-y-auto', 'max-h-full');
-    for (const button of screen.getAllByRole('button')) {
-      expect(button).toHaveClass('min-h-11');
-      expect(button).toHaveAttribute('type', 'button');
-    }
-  });
-
   it('opens help', () => {
     const onHelp = jest.fn();
     render(<BattleMenu onHelp={onHelp} />);
@@ -137,7 +134,7 @@ describe('BattleMenu', () => {
   describe('fullscreen', () => {
     it('is offered only where the document can go fullscreen', () => {
       removeFullscreen();
-      render(<BattleMenu onHelp={jest.fn()} />);
+      render(<FullscreenButton />);
 
       expect(
         screen.queryByRole('button', { name: /fullscreen/i }),
@@ -146,7 +143,7 @@ describe('BattleMenu', () => {
 
     it('is not offered when fullscreen is disabled for the document', () => {
       installFullscreen({ enabled: false });
-      render(<BattleMenu onHelp={jest.fn()} />);
+      render(<FullscreenButton />);
 
       expect(
         screen.queryByRole('button', { name: /fullscreen/i }),
@@ -155,7 +152,7 @@ describe('BattleMenu', () => {
 
     it('enters from the click gesture and exits again', async () => {
       const harness = installFullscreen();
-      render(<BattleMenu onHelp={jest.fn()} />);
+      render(<FullscreenButton />);
       const toggle = screen.getByRole('button', { name: 'Enter fullscreen' });
       expect(toggle).toHaveAttribute('aria-pressed', 'false');
 
@@ -180,7 +177,7 @@ describe('BattleMenu', () => {
 
     it('follows fullscreen changes made outside the menu, such as Escape', () => {
       const harness = installFullscreen();
-      render(<BattleMenu onHelp={jest.fn()} />);
+      render(<FullscreenButton />);
 
       act(() => harness.setElement(document.documentElement));
       expect(
@@ -195,7 +192,7 @@ describe('BattleMenu', () => {
 
     it('reports a refused request and keeps the battle usable', async () => {
       installFullscreen({ reject: true });
-      render(<BattleMenu onHelp={jest.fn()} />);
+      render(<FullscreenButton />);
 
       await act(async () => {
         fireEvent.click(
@@ -248,12 +245,12 @@ describe('BattleMenu', () => {
     });
     it('releases fullscreen on unmount only when this battle requested it', async () => {
       const harness = installFullscreen();
-      const first = render(<BattleMenu onHelp={jest.fn()} />);
+      const first = render(<FullscreenButton />);
       act(() => harness.setElement(document.documentElement));
       first.unmount();
       expect(harness.exit).not.toHaveBeenCalled();
       harness.setElement(null);
-      const second = render(<BattleMenu onHelp={jest.fn()} />);
+      const second = render(<FullscreenButton />);
       await act(async () => {
         fireEvent.click(
           screen.getByRole('button', { name: 'Enter fullscreen' }),
@@ -274,7 +271,7 @@ describe('BattleMenu', () => {
         const harness = installFullscreen();
         const pending = deferred();
         harness.request.mockImplementationOnce(() => pending.promise);
-        const view = render(<BattleMenu onHelp={jest.fn()} />);
+        const view = render(<FullscreenButton />);
         fireEvent.click(
           screen.getByRole('button', { name: 'Enter fullscreen' }),
         );
@@ -302,7 +299,7 @@ describe('BattleMenu', () => {
       const harness = installFullscreen();
       const pending = deferred();
       harness.request.mockImplementationOnce(() => pending.promise);
-      const view = render(<BattleMenu onHelp={jest.fn()} />);
+      const view = render(<FullscreenButton />);
       fireEvent.click(screen.getByRole('button', { name: 'Enter fullscreen' }));
       view.unmount();
 

@@ -17,15 +17,14 @@ import {
   InfantryArmorKit,
   InfantrySpecialization,
 } from '@/types/unit/PersonnelInterfaces';
-import { getInfantryKitDivisor } from '@/utils/construction/infantry/infantryBVAdapter';
+import { findFieldGunCatalogEntry } from '@/utils/construction/infantry/fieldGuns';
 import {
   isScubaMotionDeclaration,
   MISSING_INFANTRY_BEAST_REASON,
   AMBIGUOUS_INFANTRY_MECHANIZED_REASON,
-} from '@/utils/construction/infantry/infantryEffectiveFacts';
+} from '@/utils/construction/infantry/infantryMotionFacts';
 import { parseInfantryMount } from '@/utils/construction/infantry/infantryMounts';
 import {
-  fieldGunCatalogEntryFor,
   infantryEditedEquipment,
   isAntiMekGearName,
 } from '@/utils/construction/infantry/infantrySourceMounts';
@@ -38,7 +37,10 @@ import {
   SPEC_SCUBA,
   specializationBitFor,
 } from '@/utils/construction/infantry/libraryMappingHelpers';
-import { resolveInfantryArmorFlags } from '@/utils/construction/infantry/nativeArmorKits';
+import {
+  getInfantryKitDivisor,
+  resolveInfantryArmorFlags,
+} from '@/utils/construction/infantry/nativeArmorKits';
 
 import { parseBlkMovementMode } from './blkConstructionFields';
 import { validateBlkLine } from './BlkExportCommon';
@@ -179,8 +181,10 @@ export function resolveNativeHandlerFacts(
               : undefined,
             unit.fieldGuns.map((gun) => ({
               weaponId:
-                fieldGunCatalogEntryFor({ id: gun.equipmentId, name: gun.name })
-                  ?.id ?? gun.equipmentId,
+                findFieldGunCatalogEntry({
+                  id: gun.equipmentId,
+                  name: gun.name,
+                })?.id ?? gun.equipmentId,
               name: gun.name,
             })),
           )

@@ -7,24 +7,17 @@
 
 import type { IBlkDocument } from '@/types/formats/BlkFormat';
 import type { ISerializedUnit } from '@/types/unit/UnitSerialization';
-import type { IUnitParseResult } from '@/types/unit/UnitTypeHandler';
 
 import { AerospaceMotionType } from '@/types/unit/BaseUnitInterfaces';
 import { UnitType } from '@/types/unit/BattleMechInterfaces';
 import {
   type IDropShip,
   DropShipDesignType,
-  BayType,
   CapitalArc,
 } from '@/types/unit/CapitalShipInterfaces';
 import { getAerospaceWeightClass } from '@/utils/construction/aerospace/weightClass';
 
-import type { ITransportBayTypeRule } from './transportBayParsing';
-
-import {
-  AbstractUnitTypeHandler,
-  createFailureResult,
-} from './AbstractUnitTypeHandler';
+import { AbstractUnitTypeHandler } from './AbstractUnitTypeHandler';
 import { calculateLargeAerospaceHandlerBV } from './capitalShipBVAdapter';
 import {
   DROPSHIP_ARC_ALIASES,
@@ -47,20 +40,6 @@ import {
   pushTonnageRangeErrors,
   serializeConfigurationWithRulesLevel,
 } from './unitHandlerShared';
-
-// ============================================================================
-// Constants
-// ============================================================================
-
-const DROPSHIP_TRANSPORT_BAY_RULES: readonly ITransportBayTypeRule[] = [
-  { tokens: ['mech'], type: BayType.MECH },
-  { tokens: ['vehicle', 'light'], type: BayType.VEHICLE },
-  { tokens: ['infantry'], type: BayType.INFANTRY },
-  { tokens: ['battlearmor', 'ba'], type: BayType.BATTLE_ARMOR },
-  { tokens: ['fighter', 'asf'], type: BayType.FIGHTER },
-  { tokens: ['smallcraft'], type: BayType.SMALL_CRAFT },
-  { tokens: ['cargo'], type: BayType.CARGO },
-];
 
 // ============================================================================
 // DropShip Unit Handler
@@ -110,7 +89,7 @@ export class DropShipUnitHandler extends AbstractUnitTypeHandler<IDropShip> {
     const armorByArc = parseDropShipArmorByArc(basics.armor, errors);
 
     // Docking collar
-    const rawTags = document.rawTags || {};
+    const rawTags = document.rawTags;
     const hasDockingCollar =
       getOptionalRawTagBoolean(rawTags, 'dockingcollar') ?? true;
 
@@ -118,10 +97,7 @@ export class DropShipUnitHandler extends AbstractUnitTypeHandler<IDropShip> {
     const crewConfiguration = buildCapitalCrewConfiguration(document, 2);
 
     // Transport bays
-    const transportBays = parseCapitalTransportBays(
-      document,
-      DROPSHIP_TRANSPORT_BAY_RULES,
-    );
+    const transportBays = parseCapitalTransportBays(document);
 
     // Crew quarters
     const quarters = parseCapitalCrewQuarters(document);
@@ -183,15 +159,6 @@ export class DropShipUnitHandler extends AbstractUnitTypeHandler<IDropShip> {
       unit.motionType,
       unit.rulesLevel,
     );
-  }
-
-  /**
-   * Deserialize from standard format
-   */
-  deserialize(_serialized: ISerializedUnit): IUnitParseResult<IDropShip> {
-    return createFailureResult([
-      'DropShip deserialization not yet implemented',
-    ]);
   }
 
   /**

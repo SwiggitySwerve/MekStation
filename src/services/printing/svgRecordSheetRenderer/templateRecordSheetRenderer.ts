@@ -278,9 +278,9 @@ export class TemplateRecordSheetRenderer {
    *
    * Each `PipFill` names a template pip-group element ID; the applicator
    * (the shared pip engine, injected to keep this core free of any
-   * specific layout algorithm) resolves the group and lays out the
-   * pips. Resolution — including the `grouped`-layout fallback — is the
-   * applicator's responsibility.
+   * specific layout algorithm) lays out the pips. Finding the group,
+   * including the `<id>grouped` fallback for sheets that only carry the
+   * grouped twin, happens here.
    *
    * The SVG MUST be mounted (`mount()`) before this is called if the
    * applicator measures geometry via `getBBox()`.
@@ -325,9 +325,7 @@ export class TemplateRecordSheetRenderer {
    *
    * Unmounts the off-screen container FIRST — `unmount()` restores the
    * SVG root into the parsed document, so serializing the document is
-   * correct whether or not the renderer was ever mounted. This keeps
-   * the output byte-identical to the pre-refactor mech path (which
-   * serialized `svgDoc` and never mounted).
+   * correct whether or not the renderer was ever mounted.
    */
   getSVGString = (): string => {
     const doc = this.document;

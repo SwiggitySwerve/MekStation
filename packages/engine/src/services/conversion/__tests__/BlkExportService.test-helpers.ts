@@ -11,10 +11,6 @@ import type { InfantryState } from '@/unit-editor/infantryState';
 import type { ProtoMechState } from '@/unit-editor/protoMechState';
 import type { VehicleState } from '@/unit-editor/vehicleState';
 
-import {
-  BlkExportService,
-  getBlkExportService,
-} from '@/services/conversion/BlkExportService';
 import { ArmorTypeEnum } from '@/types/construction/ArmorType';
 import { EngineType } from '@/types/construction/EngineType';
 import {
@@ -306,7 +302,3 @@ export const createMockProtoMechState = (
   lastModifiedAt: Date.now(),
   ...overrides,
 });
-
-// ============================================================================
-// export() - Main Export Function
-// ============================================================================

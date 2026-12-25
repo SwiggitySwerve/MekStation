@@ -45,14 +45,6 @@ async function submitNamed(name: string): Promise<void> {
 }
 
 describe('CreateEncounterPage navigation', () => {
-  it('opens the created encounter', async () => {
-    mockCreateEncounter.mockResolvedValue('enc-1');
-    await submitNamed('Ridge Fight');
-    await waitFor(() =>
-      expect(mockRouterPush).toHaveBeenCalledWith('/gameplay/encounters/enc-1'),
-    );
-  });
-
   it('escapes a created encounter id with path and query characters', async () => {
     mockCreateEncounter.mockResolvedValue('enc/1 #a?b');
     await submitNamed('Ridge Fight');

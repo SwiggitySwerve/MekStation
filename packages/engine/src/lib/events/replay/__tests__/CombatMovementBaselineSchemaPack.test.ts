@@ -1,20 +1,18 @@
 /**
  * Combat movement baseline schema pack contract (replay-safety PR 5).
  *
- * Pins: the pack's discriminants exactly equal the frozen
- * schema-pack-inventory row for task/PR 5 (runtime `GameEventType`
- * values; ranged `AttackLocked` stays with task 6); every variant has a
- * valid fixture that parses at baseline v1 plus a missing/extra/ill-typed
- * mutation matrix — several mutations target the `IMovementStep`
- * discriminated union; a dedicated LEGACY `movement_declared` fixture
- * (no enrichment fields) parses unchanged, proving legacy compatibility
- * is explicit in the baseline rather than reconstructed (task 5.3);
- * unknown discriminants fail closed; and validation is pure data — the
- * pack's runtime module graph imports no catalog, clock, or RNG surface.
+ * Pins: the pack is frozen and every variant refuses a
+ * missing/extra/ill-typed mutation matrix, several mutations target the
+ * `IMovementStep` discriminated union; a dedicated LEGACY
+ * `movement_declared` fixture (no enrichment fields) parses unchanged,
+ * proving legacy compatibility is explicit in the baseline rather than
+ * reconstructed (task 5.3).
+ *
+ * Valid fixtures are checked for every pack in
+ * ReplayBaselineDomainRegistry.test.ts, unknown types and versions in
+ * ReplaySchemaRegistry.test.ts; the runtime import boundary in
+ * ReplayDependencyBoundary.test.ts.
  */
-
-import * as fs from 'node:fs';
-import * as path from 'node:path';
 
 import {
   LEGACY_MOVEMENT_DECLARED_PAYLOAD,
@@ -28,26 +26,6 @@ import {
   ReplaySchemaRegistry,
   UnsupportedReplayHistoryError,
 } from '../ReplaySchemaRegistry';
-
-/** The frozen task/PR-5 inventory row as runtime discriminant values. */
-const INVENTORY_MOVEMENT_DISCRIMINANTS = [
-  'movement_declared',
-  'movement_invalid',
-  'movement_locked',
-  'movement_interrupted',
-  'runtime_movement_state_changed',
-  'movement_enhancement_activated',
-  'facing_changed',
-  'stealth_armor_switched',
-  'unit_order_given',
-  'c3_network_chosen',
-  'equipment_switched',
-  'blue_shield_checked',
-  'radical_heat_sinks_checked',
-  'cooling_flaw_checked',
-  'searchlight_checked',
-  'aircraft_crashed',
-] as const;
 
 type MutablePayload = Record<string, unknown>;
 
@@ -126,6 +104,11 @@ const MUTATIONS: Readonly<
     (p) => (p['on'] = 'off'),
     (p) => (p['pending'] = true),
   ],
+  ghost_target_rolled: [
+    (p) => delete p['protects'],
+    (p) => (p['result'] = 'maybe'),
+    (p) => (p['pending'] = true),
+  ],
   searchlight_checked: [
     (p) => delete p['destroyed'],
     (p) => (p['roll'] = 'low'),
@@ -158,31 +141,9 @@ describe('combat movement baseline schema pack', () => {
     events: COMBAT_MOVEMENT_BASELINE_SCHEMA_PACK,
   });
 
-  it('registers discriminants exactly equal to the frozen PR-5 inventory row', () => {
-    const packTypes = [...COMBAT_MOVEMENT_EVENT_TYPES].sort();
-    expect(packTypes).toEqual([...INVENTORY_MOVEMENT_DISCRIMINANTS].sort());
-    expect(
-      [...COMBAT_MOVEMENT_BASELINE_SCHEMA_PACK.map((e) => e.eventType)].sort(),
-    ).toEqual(packTypes);
+  it('registers a frozen pack', () => {
     expect(Object.isFrozen(COMBAT_MOVEMENT_BASELINE_SCHEMA_PACK)).toBe(true);
-    // Ranged AttackLocked ownership stays with task 6 (inventory row).
-    expect(packTypes).not.toContain('attack_locked');
   });
-
-  it.each(INVENTORY_MOVEMENT_DISCRIMINANTS)(
-    '%s parses its valid fixture at baseline v1 and round-trips deterministically',
-    (eventType) => {
-      const fixture = VALID_COMBAT_MOVEMENT_EVENT_PAYLOADS[eventType];
-      const first = registry.upcast(eventType, 1, fixture);
-      const second = registry.upcast(eventType, 1, fixture);
-
-      expect(first.eventType).toBe(eventType);
-      expect(first.schemaVersion).toBe(1);
-      expect(first.payload).toEqual(fixture);
-      expect(second.payload).toEqual(first.payload);
-      expect(Object.isFrozen(first.payload)).toBe(true);
-    },
-  );
 
   it('accepts a pre-enrichment legacy movement_declared payload unchanged', () => {
     // Task 5.3: legacy compatibility is explicit — every enrichment field
@@ -196,7 +157,7 @@ describe('combat movement baseline schema pack', () => {
     expect(result.payload).toEqual(LEGACY_MOVEMENT_DECLARED_PAYLOAD);
   });
 
-  it.each(INVENTORY_MOVEMENT_DISCRIMINANTS)(
+  it.each(COMBAT_MOVEMENT_EVENT_TYPES)(
     '%s rejects its missing/extra/ill-typed mutation matrix',
     (eventType) => {
       const mutations = MUTATIONS[eventType];
@@ -224,43 +185,5 @@ describe('combat movement baseline schema pack', () => {
     expect(() =>
       registry.upcast('movement_declared', 1, payload),
     ).not.toThrow();
-  });
-
-  it('fails closed on unknown discriminants and unknown versions', () => {
-    expect(() => registry.upcast('movement_undone', 1, {})).toThrow(
-      UnsupportedReplayHistoryError,
-    );
-    expect(() =>
-      registry.upcast(
-        'movement_locked',
-        2,
-        VALID_COMBAT_MOVEMENT_EVENT_PAYLOADS['movement_locked'],
-      ),
-    ).toThrow(UnsupportedReplayHistoryError);
-  });
-
-  it('imports no catalog, clock, or RNG surface (pure-data validation)', () => {
-    const repoRoot = process.cwd();
-    const text = fs.readFileSync(
-      path.join(
-        repoRoot,
-        'packages/engine/src/lib/events/replay/CombatMovementBaselineSchemaPack.ts',
-      ),
-      'utf8',
-    );
-    const imports = Array.from(
-      text.matchAll(/^import\s+(type\s+)?[\s\S]*?from\s+['"]([^'"]+)['"]/gm),
-    );
-    expect(imports.length).toBeGreaterThan(0);
-    for (const match of imports) {
-      const isTypeOnly = Boolean(match[1]);
-      const specifier = match[2];
-      if (isTypeOnly) continue;
-      expect(
-        specifier === 'zod' ||
-          specifier.startsWith('@/types/') ||
-          specifier.startsWith('./'),
-      ).toBe(true);
-    }
   });
 });

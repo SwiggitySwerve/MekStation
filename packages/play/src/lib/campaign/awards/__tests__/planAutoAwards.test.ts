@@ -18,7 +18,7 @@ import {
   createDefaultAutoAwardConfig,
 } from '@/types/campaign/awards/autoAwardTypes';
 import { createDefaultCampaignOptions } from '@/types/campaign/Campaign';
-import { CampaignPilotStatus } from '@/types/campaign/CampaignInterfaces.types';
+import { CampaignPilotStatus } from '@/types/campaign/CampaignPilotStatus';
 import { CampaignType } from '@/types/campaign/CampaignType';
 import { CampaignPersonnelRole } from '@/types/campaign/enums/CampaignPersonnelRole';
 import { Money } from '@/types/campaign/Money';
@@ -236,15 +236,5 @@ describe('planAutoAwards', () => {
   it('is empty when auto-awards are off', () => {
     const off = { ...createDefaultAutoAwardConfig(), enableAutoAwards: false };
     expect(planAutoAwards(input({ campaign: campaign(off) })).size).toBe(0);
-  });
-
-  it('leaves its (frozen) inputs untouched', () => {
-    const given = input();
-    const before = JSON.stringify(given);
-
-    const plan = planAutoAwards(given);
-
-    expect(JSON.stringify(given)).toBe(before);
-    expect(plan.get('held')).not.toBe(given.pilots[3].awards);
   });
 });

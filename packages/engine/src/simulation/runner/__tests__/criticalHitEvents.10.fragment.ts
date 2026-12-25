@@ -13,57 +13,16 @@
  *     specific slot is destroyed.
  */
 
-import type { ICriticalHitPayload } from '@/types/gameplay/GameSessionInterfaces';
-import type {
-  CriticalHitEvent,
-  CriticalSlotManifest,
-} from '@/utils/gameplay/criticalHitResolution/types';
-import type {
-  IResolveDamageResult,
-  IUnitDamageState,
-} from '@/utils/gameplay/damage';
-import type { D6Roller } from '@/utils/gameplay/diceTypes';
-
 import {
-  Facing,
+  FiringArc,
   GameEventType,
-  GamePhase,
-  GameSide,
-  GameStatus,
-  IAmmoExplosionPayload,
-  IAmmoSlotState,
-  IComponentDestroyedPayload,
-  ICriticalHitResolvedPayload,
-  IDamageAppliedPayload,
   type IGameEvent,
   type IGameState,
-  IPilotHitPayload,
-  IPSRTriggeredPayload,
-  IUnitDestroyedPayload,
-  IUnitGameState,
-  LockState,
-  MovementType,
-  PSRTrigger,
 } from '@/types/gameplay';
-import {
-  buildCriticalSlotManifest,
-  buildDefaultCriticalSlotManifest,
-} from '@/utils/gameplay/criticalHitResolution';
-import { resolveDamage } from '@/utils/gameplay/damage';
+import { buildCriticalSlotManifest } from '@/utils/gameplay/criticalHitResolution';
 import { applyEvent } from '@/utils/gameplay/gameState/gameStateReducer';
 
-import type { IWeapon } from '../../ai/types';
-
-import { BotPlayer } from '../../ai/BotPlayer';
-import { SeededRandom } from '../../core/SeededRandom';
-import { InvariantRunner } from '../../invariants/InvariantRunner';
-import { IViolation } from '../../invariants/types';
-import { runAttackPhase } from '../phases/weaponAttack';
-import { applyCritAmmoExplosions } from '../phases/weaponAttackAmmoExplosions';
-import { emitCritEvents } from '../phases/weaponAttackHelpers';
 import { resolveWeaponHit } from '../phases/weaponAttackHitResolution';
-import { DEFAULT_COMPONENT_DAMAGE } from '../SimulationRunnerConstants';
-import { buildDamageState } from '../SimulationRunnerState';
 // =============================================================================
 // Scripted-roller helpers
 // =============================================================================
@@ -119,7 +78,7 @@ it('runner removes talon kick modifiers when a talons equipment critical resolve
     weapon: createCritProbeWeapon('talons-crit-probe'),
     attackRoll: 12,
     toHitNumber: 2,
-    firingArc: 'front',
+    firingArc: FiringArc.Front,
     partialCover: false,
     // hit location 2+3 = right leg, crit trigger 4+4 = one crit,
     // slot-selection 1 = the talons equipment slot.
@@ -194,7 +153,7 @@ it('runner reduces Partial Wing jump bonus when a partial-wing equipment critica
     weapon: createCritProbeWeapon('partial-wing-crit-probe'),
     attackRoll: 12,
     toHitNumber: 2,
-    firingArc: 'front',
+    firingArc: FiringArc.Front,
     partialCover: false,
     // hit location 3+3 = right torso, crit trigger 4+4 = one crit,
     // slot-selection 1 = the Partial Wing equipment slot.
@@ -228,53 +187,6 @@ it('runner reduces Partial Wing jump bonus when a partial-wing equipment critica
   expect(next.units['opponent-1'].partialWingJumpBonus).toBe(1);
 
   const replayed = events.reduce(applyEvent, state);
-  expect(replayed.units['opponent-1'].partialWingJumpBonus).toBe(1);
-  expect(replayed.units['opponent-1'].destroyedEquipment).toEqual([
-    'Partial Wing',
-  ]);
-});
-
-it('replay reduces Partial Wing jump bonus from generic equipment critical events', () => {
-  const scenario = buildPrimedRunnerScenario();
-  const target = scenario.state.units['opponent-1'];
-  const state: IGameState = {
-    ...scenario.state,
-    units: {
-      ...scenario.state.units,
-      'opponent-1': {
-        ...target,
-        partialWingJumpBonus: 2,
-      },
-    },
-  };
-  const criticalEvents: CriticalHitEvent[] = [
-    {
-      type: 'critical_hit_resolved',
-      payload: {
-        unitId: 'opponent-1',
-        location: 'right_torso',
-        slotIndex: 0,
-        componentType: 'equipment',
-        componentName: 'Partial Wing',
-        effect: 'Equipment destroyed: Partial Wing',
-        destroyed: true,
-      },
-    },
-  ];
-  const events: IGameEvent[] = [];
-
-  emitCritEvents({
-    events,
-    gameId: state.gameId,
-    turn: state.turn,
-    attackerId: 'player-1',
-    targetId: 'opponent-1',
-    critEvents: criticalEvents,
-    targetAlreadyDestroyed: false,
-  });
-
-  const replayed = events.reduce(applyEvent, state);
-
   expect(replayed.units['opponent-1'].partialWingJumpBonus).toBe(1);
   expect(replayed.units['opponent-1'].destroyedEquipment).toEqual([
     'Partial Wing',

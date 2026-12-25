@@ -1,8 +1,8 @@
 /**
  * Platoon Composition Utilities
  *
- * Derives default compositions, movement points, and effective trooper
- * counts from motive type per TechManual tables.
+ * Derives default compositions and movement points from motive type per
+ * TechManual tables.
  */
 
 import type { IInfantry } from '@/types/unit/PersonnelInterfaces';
@@ -12,9 +12,6 @@ import { SquadMotionType } from '@/types/unit/BaseUnitInterfaces';
 import {
   InfantryMotive,
   type IPlatoonComposition,
-  type IInfantryMP,
-  type IInfantryMotiveProfile,
-  INFANTRY_MOTIVE_PROFILES,
   MOTIVE_MP,
 } from '@/types/unit/InfantryInterfaces';
 
@@ -26,33 +23,11 @@ import {
 } from './infantryMounts';
 import { getInfantryBVWeapon } from './infantryWeaponResolver';
 
-// ============================================================================
-// Composition helpers
-// ============================================================================
-
 /**
  * Calculate total trooper count from a composition.
  */
 export function totalTroopers(composition: IPlatoonComposition): number {
   return composition.squads * composition.troopersPerSquad;
-}
-
-/**
- * Return movement points derived from motive type.
- * The store may store these as editable overrides; this is the canonical
- * source of truth before any override.
- */
-function getMotiveMP(motive: InfantryMotive): IInfantryMP {
-  return MOTIVE_MP[motive];
-}
-
-/**
- * Return the full construction profile for a motive.
- */
-export function getMotiveProfile(
-  motive: InfantryMotive,
-): IInfantryMotiveProfile {
-  return INFANTRY_MOTIVE_PROFILES[motive];
 }
 
 /**
@@ -79,24 +54,6 @@ export function squadMotionTypeForMotive(
   }
 }
 
-// ============================================================================
-// Effective trooper helpers
-// ============================================================================
-
-/**
- * Calculate how many troopers are available to fire personal weapons,
- * accounting for field gun crew.
- *
- * @param platoonStrength - total troopers in the platoon
- * @param fieldGunCrew - troopers assigned to field gun operation (0 if none)
- */
-export function effectiveFiringTroopers(
-  platoonStrength: number,
-  fieldGunCrew: number,
-): number {
-  return Math.max(0, platoonStrength - fieldGunCrew);
-}
-
 /**
  * Default secondary count per squad when an editor item is selected.
  * Preserve explicit imported counts. MegaMek 48fcb2f64a1b3f2d575707ce5653dad64927b587,
@@ -112,10 +69,6 @@ export function secondaryWeaponCount(
   if (ratio <= 0) return 0;
   return Math.floor(troopersPerSquad / ratio);
 }
-
-// ============================================================================
-// Motive compatibility
-// ============================================================================
 
 /**
  * Motives that allow field guns (Foot and Motorized).
@@ -174,10 +127,10 @@ export function resolveInfantryOffenseSource(
     wheeled: InfantryMotive.MECHANIZED_WHEELED,
     hover: InfantryMotive.MECHANIZED_HOVER,
   };
-  let walk = getMotiveMP(mot[mode] ?? InfantryMotive.FOOT).groundMP;
+  let walk = MOTIVE_MP[mot[mode] ?? InfantryMotive.FOOT].groundMP;
   let jump = 0;
   if (mode === 'jump' || mode === 'inf_jump')
-    jump = getMotiveMP(InfantryMotive.JUMP).jumpMP;
+    jump = MOTIVE_MP[InfantryMotive.JUMP].jumpMP;
   if (mode === 'microcopter' || mode === 'micro-copter' || mode === 'vtol')
     jump = 5;
   if (mode === 'microlite') jump = 6;

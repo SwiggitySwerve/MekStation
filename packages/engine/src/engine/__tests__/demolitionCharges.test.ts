@@ -1,8 +1,7 @@
 /** Infantry lays demolition charges in a building and explodes them (TO:AUE p. 152). */
 import type { IHexAttackResolvedPayload, UnitOrder } from '@/types/gameplay';
 
-import { acceptAttributedReplayEvent } from '@/lib/events/replay/ReplayEventAcceptance';
-import { bindLegacyJsonImage } from '@/lib/events/replay/ReplayLegacySourceAdapters';
+import { filterSealedChoices } from '@/lib/battle-session/sealedChoices';
 import {
   Facing,
   GameEventType,
@@ -15,17 +14,18 @@ import {
   createDamageAppliedEvent,
   createPhaseChangedEvent,
 } from '@/utils/gameplay/gameEvents';
-import { prepareEventForSerialization } from '@/utils/gameplay/gameEvents/serialization';
 import { createTerrainChangedEvent } from '@/utils/gameplay/gameEvents/status';
 import { appendEvent } from '@/utils/gameplay/gameSession';
 import { deriveState } from '@/utils/gameplay/gameState';
 import { terrainStringFromFeatures } from '@/utils/gameplay/terrainEncoding';
+import { isPhaseActivationEligible } from '@/utils/gameplay/unitOperability';
 import {
   availableUnitOrders,
   unitSystemStatus,
 } from '@/utils/gameplay/unitOrders';
 
 import { catalogBattle, type ICatalogBattle } from './catalogBattle';
+import { expectReloads } from './expectReloads';
 
 const SAPPERS = 'infantry/foot-platoon-fwlm-sappers-2315+';
 const RIFLES = 'infantry/clan-foot-point-anti-mech-rifle';
@@ -180,6 +180,46 @@ describe('demolition charges', () => {
     expect(settled(0)).toEqual([]);
   });
 
+  it('are a secret of their side until they explode', () => {
+    const battle = layFor(battleAt(500), 2);
+    battle.session.giveUnitOrder('attacker', 'set-charges');
+    battle.nextWeaponPhase();
+    battle.session.giveUnitOrder('attacker', 'detonate-charges');
+    battle.nextWeaponPhase();
+    const log = battle.session.getSession();
+    const ordersFor = (unitId: string) =>
+      filterSealedChoices(log, new Set([unitId])).flatMap(({ type, payload }) =>
+        type === GameEventType.UnitOrderGiven
+          ? [(payload as { order: UnitOrder }).order]
+          : [],
+      );
+    expect(ordersFor('attacker')).toEqual([
+      'lay-charges',
+      'set-charges',
+      'detonate-charges',
+    ]);
+    expect(ordersFor('target')).toEqual([]);
+    const known = filterSealedChoices(log, new Set(['target']));
+    expect(known.map(({ type }) => type)).toContain(
+      GameEventType.HexAttackResolved,
+    );
+  });
+
+  it('do not keep the turn order from the side that is not told', () => {
+    const battle = battleAt(40);
+    battle.session.giveUnitOrder('attacker', 'lay-charges');
+    do battle.session.advancePhase();
+    while (state(battle).phase !== GamePhase.Movement);
+    const log = battle.session.getSession();
+    const seen = deriveState(
+      log.id,
+      filterSealedChoices(log, new Set(['target'])),
+    ).units.attacker;
+    expect(seen.layingCharges).toBeUndefined();
+    expect(isPhaseActivationEligible(seen, GamePhase.Movement)).toBe(false);
+    expect(isPhaseActivationEligible(seen, GamePhase.WeaponAttack)).toBe(true);
+  });
+
   // TWGameManager.java:16451-16468.
   it('are given up when the building falls', () => {
     const log = layFor(battleAt(40), 2).session.getSession();
@@ -213,18 +253,6 @@ describe('demolition charges', () => {
     const battle = layFor(battleAt(40), 7);
     battle.session.giveUnitOrder('attacker', 'detonate-charges');
     battle.nextWeaponPhase();
-    const { id, events, currentState } = battle.session.getSession();
-    const stored = events.map((event) =>
-      JSON.parse(JSON.stringify(prepareEventForSerialization(event))),
-    );
-    expect(deriveState(id, stored)).toEqual(currentState);
-    for (const event of stored) {
-      expect(() =>
-        acceptAttributedReplayEvent(
-          bindLegacyJsonImage('match-log-idb', 2, event),
-          'match-log-idb',
-        ),
-      ).not.toThrow();
-    }
+    expectReloads(battle.session.getSession());
   });
 });

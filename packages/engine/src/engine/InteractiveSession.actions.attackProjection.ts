@@ -13,7 +13,6 @@ import type { IIndirectFireResolution } from '@/types/gameplay/IndirectFireInter
 
 import { GameEventType, RangeBracket } from '@/types/gameplay';
 import { attackingUnitIdsForState } from '@/utils/gameplay/attackResolutionLifecycle';
-import { projectCommittedAttack } from '@/utils/gameplay/combatProjection.committedAttack';
 import { applyEnvironmentalConditionsToAttackDeclaredPayload } from '@/utils/gameplay/combatProjection.conditions';
 import { resolveSessionCombatLineOfSightContext } from '@/utils/gameplay/combatProjection.los';
 import { combatStateWithRosterUnitTypes } from '@/utils/gameplay/combatProjection.state';
@@ -58,34 +57,15 @@ export function indirectInterveningTerrainEffects(input: {
   ).interveningTerrainEffects;
 }
 
-type UnitStateWithPilotSpas = IGameSession['currentState']['units'][string] & {
-  readonly abilities?: readonly string[];
-  readonly pilotSpas?: readonly string[];
-};
-
 function pilotSpasByUnitIdFromState(
   session: IGameSession,
 ): Readonly<Record<string, readonly string[]>> {
   const pilotSpasByUnitId: Record<string, readonly string[]> = {};
   for (const [unitId, unit] of Object.entries(session.currentState.units)) {
-    const state = unit as UnitStateWithPilotSpas;
-    const spas = state.pilotSpas ?? state.abilities;
+    const spas = unit.pilotSpas ?? unit.abilities;
     if (spas) pilotSpasByUnitId[unitId] = spas;
   }
   return pilotSpasByUnitId;
-}
-
-/**
- * The committed attack projection for the engine's attack input. Its one
- * owner is `projectCommittedAttack`, which the solo battle board's weapon
- * forecast also reads.
- */
-export function deriveCommittedAttackProjection(params: {
-  readonly input: IApplyAttackInput;
-  readonly weaponAttacks: readonly IWeaponAttack[];
-  readonly targetHex: IHexCoordinate;
-}): ICombatRangeHex | undefined {
-  return projectCommittedAttack(params);
 }
 
 function preResolutionFromProjection(
@@ -353,8 +333,7 @@ export function attackPreResolutionForInteractiveAttack(params: {
   if (committedAttackProjection !== undefined) return undefined;
   if (!input.grid || usableWeaponAttacks.length === 0) return undefined;
 
-  const pilotSpasByUnitId =
-    input.pilotSpasByUnitId ?? pilotSpasByUnitIdFromState(input.session);
+  const pilotSpasByUnitId = pilotSpasByUnitIdFromState(input.session);
   const losContext = resolveSessionCombatLineOfSightContext(
     input.session,
     input.grid,

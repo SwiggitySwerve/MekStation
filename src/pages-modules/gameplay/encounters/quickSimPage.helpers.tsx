@@ -18,14 +18,13 @@ import {
   type EncounterBreadcrumb,
   type EncounterRouteLinkage,
 } from '../../../lib/encounters/encounterRouteIdentity';
+import { EncounterLoadError } from './EncounterDetailPage.sections';
 import {
   isSameForecastSelection,
   useEncounterForecast,
   type EncounterForecastSelection,
   type IPreparedEncounterForecast,
 } from './encounterForecast';
-
-export const DEFAULT_RUN_COUNT = 100;
 
 type PreparedQuickSimBattle = {
   readonly battle: IQuickResolveBattleConfig | null;
@@ -74,16 +73,21 @@ export function getQuickSimInitialState({
   encounter,
   encountersLoading,
   isInitialized,
+  error,
+  onRetry,
 }: {
   readonly encounter: IEncounter | null;
   readonly encountersLoading: boolean;
   readonly isInitialized: boolean;
+  readonly error: string | null;
+  readonly onRetry: () => void;
 }): React.ReactElement | null {
   if (!isInitialized || encountersLoading) {
     return <QuickSimLoadingState />;
   }
 
   if (!encounter) {
+    if (error) return <EncounterLoadError message={error} onRetry={onRetry} />;
     return <QuickSimNotFoundState />;
   }
 
@@ -284,11 +288,6 @@ export function usePreparedQuickSimBattle({
   routeMissionId,
   showToast,
 }: {
-  /**
-   * Kept for compatibility and ignored: the page never runs a battle that
-   * was not prepared from this encounter.
-   */
-  readonly battle?: IQuickResolveBattleConfig | null;
   /** Required for a forecast; without it the page has nothing to run. */
   readonly encounter?: IEncounter | null;
   readonly isInitialized: boolean;

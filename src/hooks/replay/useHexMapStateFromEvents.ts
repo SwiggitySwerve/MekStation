@@ -16,6 +16,7 @@ import type {
   ICriticalHitResolvedPayload,
   IDamageAppliedPayload,
   IGameCreatedPayload,
+  IGmCorrectionAppliedPayload,
   IGameEvent,
   IGameState,
   IGameUnit,
@@ -36,6 +37,7 @@ import type {
 } from '@/types/gameplay';
 
 import { vehicleTurretFacings } from '@/lib/battle-session/unitStateToToken';
+import { readBattleOpening } from '@/lib/events/replay/RecordedBattleOpening';
 import {
   GameEventType,
   GameSide,
@@ -79,9 +81,26 @@ interface ReplayProjectionContext {
   readonly accumulators: Map<string, UnitAccumulator>;
   /** Units of the opening that have not arrived yet. */
   readonly coming: Map<string, UnitAccumulator>;
-  readonly terrainByHex: Map<string, IHexTerrain>;
   mapRadius: number;
 }
+
+type TerrainByHex = Map<string, IHexTerrain>;
+
+/**
+ * The only events that set terrain, and the only code that can write it. The
+ * map redraws its hexes when the cursor passes one of these.
+ */
+const TERRAIN_EVENT_HANDLERS: Readonly<
+  Partial<
+    Record<
+      GameEventType,
+      (event: IGameEvent, terrainByHex: TerrainByHex) => void
+    >
+  >
+> = {
+  [GameEventType.GameCreated]: applyOpeningTerrain,
+  [GameEventType.TerrainChanged]: applyTerrainChangedEvent,
+};
 
 type ReplayEventHandler = (
   event: IGameEvent,
@@ -92,7 +111,6 @@ const REPLAY_EVENT_HANDLERS: Readonly<
   Partial<Record<GameEventType, ReplayEventHandler>>
 > = {
   [GameEventType.GameCreated]: applyGameCreatedEvent,
-  [GameEventType.TerrainChanged]: applyTerrainChangedEvent,
   [GameEventType.MovementDeclared]: applyMovementDeclaredEvent,
   [GameEventType.MovementInterrupted]: applyMovementInterruptedEvent,
   [GameEventType.DamageApplied]: applyDamageAppliedEvent,
@@ -116,7 +134,6 @@ function createReplayProjectionContext(): ReplayProjectionContext {
   return {
     accumulators: new Map<string, UnitAccumulator>(),
     coming: new Map<string, UnitAccumulator>(),
-    terrainByHex: new Map<string, IHexTerrain>(),
     mapRadius: 0,
   };
 }
@@ -211,8 +228,8 @@ function applyReplayEvent(
 }
 
 /**
- * Resets the projection to the GameCreated payload: reads mapRadius,
- * seeds hexTerrain, and seeds one token per unit at the deploy hex and
+ * Resets the projection to the GameCreated payload: reads mapRadius
+ * and seeds one token per unit at the deploy hex and
  * facing deployPlacementsFor returns for it (the engine's own GameCreated
  * placement), replacing seedAccumulator's origin/North default.
  */
@@ -226,11 +243,6 @@ function applyGameCreatedEvent(
   context.mapRadius = payload.config.mapRadius;
   context.accumulators.clear();
   context.coming.clear();
-  context.terrainByHex.clear();
-
-  for (const terrain of payload.hexTerrain ?? []) {
-    context.terrainByHex.set(coordToKey(terrain.coordinate), terrain);
-  }
   payload.units.forEach((unit, index) => {
     const acc = seedAccumulator(unit);
     acc.position = placements[index].position;
@@ -242,14 +254,27 @@ function applyGameCreatedEvent(
   });
 }
 
+function applyOpeningTerrain(
+  event: IGameEvent,
+  terrainByHex: TerrainByHex,
+): void {
+  const { hexTerrain } = readBattleOpening(
+    event.payload as IGameCreatedPayload,
+  );
+  terrainByHex.clear();
+  for (const terrain of hexTerrain ?? []) {
+    terrainByHex.set(coordToKey(terrain.coordinate), terrain);
+  }
+}
+
 function applyTerrainChangedEvent(
   event: IGameEvent,
-  context: ReplayProjectionContext,
+  terrainByHex: TerrainByHex,
 ): void {
   const payload = event.payload as ITerrainChangedPayload;
   const key = coordToKey(payload.hex);
-  const existing = context.terrainByHex.get(key);
-  context.terrainByHex.set(key, {
+  const existing = terrainByHex.get(key);
+  terrainByHex.set(key, {
     coordinate: payload.hex,
     elevation: payload.elevation ?? existing?.elevation ?? 0,
     features: terrainFeaturesFromString(payload.terrain),
@@ -491,6 +516,12 @@ const OBJECTIVE_EVENTS: ReadonlySet<GameEventType> = new Set([
   GameEventType.ObjectiveLost,
 ]);
 
+/** Whether this event sets an objective; a game master's correction may. */
+const setsObjectives = ({ type, payload }: IGameEvent): boolean =>
+  OBJECTIVE_EVENTS.has(type) ||
+  (type === GameEventType.GmCorrectionApplied &&
+    (payload as IGmCorrectionAppliedPayload).family === 'objective');
+
 /** The mission of the opening, and who holds its points, from the engine's fold. */
 function replayedMission(
   events: readonly IGameEvent[],
@@ -501,8 +532,7 @@ function replayedMission(
   const { mission, objectives } = opening.payload as IGameCreatedPayload;
   if (!objectives) return mission ? { mission } : {};
   const told = events.filter(
-    ({ sequence, type }) =>
-      sequence <= currentSequence && OBJECTIVE_EVENTS.has(type),
+    (event) => event.sequence <= currentSequence && setsObjectives(event),
   );
   return {
     mission,
@@ -510,10 +540,10 @@ function replayedMission(
   };
 }
 
-export function deriveHexMapStateFromEvents(
+function deriveTokens(
   events: readonly IGameEvent[],
   currentSequence: number,
-): ReplayHexMapState {
+): Pick<ReplayHexMapState, 'tokens' | 'mapRadius'> {
   const context = createReplayProjectionContext();
 
   seedLegacyAccumulators(events, currentSequence, context);
@@ -526,18 +556,101 @@ export function deriveHexMapStateFromEvents(
 
   return {
     tokens: Array.from(context.accumulators.values()).map(accumulatorToToken),
-    hexTerrain: Array.from(context.terrainByHex.values()),
     mapRadius: context.mapRadius,
+  };
+}
+
+function deriveHexTerrain(
+  events: readonly IGameEvent[],
+  currentSequence: number,
+): readonly IHexTerrain[] {
+  const terrainByHex: TerrainByHex = new Map();
+  for (const event of events) {
+    if (event.sequence > currentSequence) break;
+    TERRAIN_EVENT_HANDLERS[event.type]?.(event, terrainByHex);
+  }
+  return Array.from(terrainByHex.values());
+}
+
+export function deriveHexMapStateFromEvents(
+  events: readonly IGameEvent[],
+  currentSequence: number,
+): ReplayHexMapState {
+  return {
+    ...deriveTokens(events, currentSequence),
+    hexTerrain: deriveHexTerrain(events, currentSequence),
     ...replayedMission(events, currentSequence),
   };
 }
 
+/**
+ * The log with its opening already verified. readBattleOpening knows the copy
+ * it returns, so a projection of this log does not verify the opening again.
+ */
+function withVerifiedOpening(
+  events: readonly IGameEvent[],
+): readonly IGameEvent[] {
+  return events.map((event) =>
+    event.type === GameEventType.GameCreated
+      ? {
+          ...event,
+          payload: readBattleOpening(event.payload as IGameCreatedPayload),
+        }
+      : event,
+  );
+}
+
+const setsTerrain = ({ type }: IGameEvent): boolean =>
+  TERRAIN_EVENT_HANDLERS[type] !== undefined;
+
+/** The last event at or before the cursor that is one of those asked for. */
+function lastSequenceOf(
+  events: readonly IGameEvent[],
+  currentSequence: number,
+  wanted: (event: IGameEvent) => boolean,
+): number {
+  let last = -Infinity;
+  for (const event of events) {
+    if (event.sequence > currentSequence) break;
+    if (wanted(event)) last = event.sequence;
+  }
+  return last;
+}
+
+/**
+ * The map at the cursor. Its terrain and its objectives stay the same objects
+ * until the cursor passes an event that sets them: a new terrain redraws every
+ * hex.
+ */
 export function useHexMapStateFromEvents(
   events: readonly IGameEvent[],
   currentSequence: number,
 ): ReplayHexMapState {
+  const verified = useMemo(() => withVerifiedOpening(events), [events]);
+  const state = useMemo(
+    () => deriveTokens(verified, currentSequence),
+    [verified, currentSequence],
+  );
+  const terrainSequence = lastSequenceOf(
+    verified,
+    currentSequence,
+    setsTerrain,
+  );
+  const hexTerrain = useMemo(
+    () => deriveHexTerrain(verified, terrainSequence),
+    [verified, terrainSequence],
+  );
+  const objectiveSequence = lastSequenceOf(
+    verified,
+    currentSequence,
+    setsObjectives,
+  );
+  const mission = useMemo(
+    () => replayedMission(verified, objectiveSequence),
+    [verified, objectiveSequence],
+  );
   return useMemo(
-    () => deriveHexMapStateFromEvents(events, currentSequence),
-    [events, currentSequence],
+    () => ({ ...state, hexTerrain, ...mission }),
+    [state, hexTerrain, mission],
   );
 }

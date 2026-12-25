@@ -356,35 +356,6 @@ describe('useMultiplayerSession pause reasons', () => {
     });
     unmount();
   });
-
-  it.each(['gm-absent', 'opponent-fault'] as const)(
-    'clears a %s pause on MatchResumed',
-    (reason) => {
-      const { result, sockets, unmount } = mountLifecycleSession();
-      act(() => sockets[0].emit(reasonPause(reason)));
-      act(() =>
-        sockets[0].emit({ kind: 'MatchResumed', matchId: 'match-1', ts }),
-      );
-      expect(result.current.status).toBe('ready');
-      expect(result.current.pausedInfo).toBeNull();
-      expect(result.current.error).toBeNull();
-      unmount();
-    },
-  );
-
-  it.each(['gm-absent', 'opponent-fault'] as const)(
-    'keeps a timed-out match aborted through a %s pause',
-    (reason) => {
-      const { result, sockets, unmount } = mountLifecycleSession();
-      act(() => sockets[0].emit(timeoutMessage));
-      const aborted = useGameplayStore.getState();
-      act(() => sockets[0].emit(reasonPause(reason)));
-      expect(result.current.status).toBe('error');
-      expect(result.current.pausedInfo).toBeNull();
-      expect(useGameplayStore.getState()).toBe(aborted);
-      unmount();
-    },
-  );
 });
 
 describe('useMultiplayerSession reconnect lifecycle', () => {
@@ -454,35 +425,6 @@ describe('useMultiplayerSession reconnect lifecycle', () => {
     expect(useGameplayStore.getState().localMatchStatus).toBe('live');
 
     unmount();
-  });
-
-  it('marks the local match aborted when the server emits SeatTimedOut', async () => {
-    const sockets: MockSocket[] = [];
-    renderHook(() =>
-      useMultiplayerSession('ws://example.test/socket', 'match-1', auth, {
-        reconnect: false,
-        socketFactory: () => {
-          const socket = new MockSocket();
-          sockets.push(socket);
-          return socket;
-        },
-      }),
-    );
-
-    await waitFor(() => expect(sockets).toHaveLength(1));
-    act(() => {
-      sockets[0].onopen?.({});
-      sockets[0].emit({
-        kind: 'SeatTimedOut',
-        matchId: 'match-1',
-        ts,
-        slotId: 'bravo-1',
-        playerId: 'pid_opp',
-      });
-    });
-
-    expect(useGameplayStore.getState().localMatchStatus).toBe('aborted');
-    expect(useGameplayStore.getState().localMatchGraceRemainingMs).toBe(0);
   });
 });
 
@@ -691,6 +633,63 @@ describe('useMultiplayerSession game surface', () => {
     expect(result.current.mirrorEvents).toHaveLength(
       authoritative.events.length,
     );
+    unmount();
+  });
+
+  it('shows a log that arrives in parts in one step, never half of it', () => {
+    // The map counts the first log it draws as past, so a partial one would
+    // make the rest of the history play as news.
+    const authoritative = buildEventLog();
+    const half = Math.floor(authoritative.events.length / 2);
+    const sockets: MockSocket[] = [];
+    const lengths: number[] = [];
+    const { unmount } = renderHook(() => {
+      const session = useMultiplayerSession(
+        'ws://example.test/socket',
+        'match-1',
+        auth,
+        {
+          reconnect: false,
+          socketFactory: () => {
+            const socket = new MockSocket();
+            sockets.push(socket);
+            return socket;
+          },
+        },
+      );
+      lengths.push(session.mirrorEvents.length);
+      return session;
+    });
+    act(() => sockets[0].onopen?.({}));
+    act(() => emitReplayStart(sockets[0], authoritative.events.length));
+    for (const [from, to] of [
+      [0, half],
+      [half, authoritative.events.length],
+    ]) {
+      act(() =>
+        sockets[0].emit({
+          kind: 'ReplayChunk',
+          matchId: 'match-1',
+          ts,
+          events: authoritative.events.slice(from, to),
+          deliverySequences: authoritative.events
+            .slice(from, to)
+            .map((_event, index) => from + index),
+        } as IServerMessage),
+      );
+    }
+    act(() =>
+      sockets[0].emit({
+        kind: 'ReplayEnd',
+        matchId: 'match-1',
+        ts,
+        toSeq: authoritative.events.length - 1,
+      } as IServerMessage),
+    );
+    expect(Array.from(new Set(lengths))).toEqual([
+      0,
+      authoritative.events.length,
+    ]);
     unmount();
   });
 

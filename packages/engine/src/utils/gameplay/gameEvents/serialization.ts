@@ -93,13 +93,3 @@ export function serializeEvent(
 export function deserializeEvent(json: string): IGameEvent {
   return JSON.parse(json) as IGameEvent;
 }
-
-export function serializeEvents(events: readonly IGameEvent[]): string {
-  return JSON.stringify(
-    events.map((event) => prepareEventForSerialization(event)),
-  );
-}
-
-export function deserializeEvents(json: string): IGameEvent[] {
-  return JSON.parse(json) as IGameEvent[];
-}

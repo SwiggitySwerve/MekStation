@@ -14,7 +14,7 @@ import {
   legacyReceipt,
   olderReceipt,
 } from '@/services/units/unitLoaderService/__tests__/unrecoveredCriticalSlots.test-helpers';
-import { getCriticalSlotsForLocation } from '@/services/units/unitLoaderService/criticalSlotEquipment';
+import { getCriticalSlotsForLocation } from '@/services/units/unitLoaderService/criticalSlotGrid';
 import { parseUnit } from '@/services/units/unitLoaderService/unitContractAdapter';
 import {
   clearAllStores,

@@ -1,7 +1,7 @@
 import React, {
   useCallback,
   useEffect,
-  useMemo,
+  useLayoutEffect,
   useRef,
   useState,
 } from 'react';
@@ -93,14 +93,10 @@ export function useTacticalCommandDispatch(
     [],
   );
 
-  const dispatchCommand = useMemo(
-    () =>
-      createTacticalCommandDispatcher({
-        ...inputs,
-        onConfirmCommand: requestConfirmation,
-      }),
-    [inputs, requestConfirmation],
-  );
+  const dispatchCommand = createTacticalCommandDispatcher({
+    ...inputs,
+    onConfirmCommand: requestConfirmation,
+  });
 
   const leavesBattle = pending !== null && isDangerCommand(pending.command);
   const inBattleMenu = surface && leavesBattle;
@@ -129,6 +125,14 @@ export function useTacticalCommandDispatch(
     if (inBattleMenu && surface.panel !== 'menu') disarm();
     else dismiss();
   }, [available, disarm, dismiss, inBattleMenu, surface?.panel]);
+
+  const setAsking = surface?.setAsking;
+  const asking = pending !== null && askOnBoard;
+  useLayoutEffect(() => {
+    if (!asking || !setAsking) return;
+    setAsking(true);
+    return () => setAsking(false);
+  }, [asking, setAsking]);
 
   const approve = () => {
     const request = pendingRef.current;

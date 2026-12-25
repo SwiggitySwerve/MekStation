@@ -33,7 +33,7 @@ section.strip[data-battle-panel='orders'] {
   box-shadow: none;
 }
 .strip[data-battle-panel] > div,
-.strip[data-battle-panel] > div > div:has(> [aria-label='Pass activation']) {
+.strip[data-battle-panel] > div > div:has(> [aria-label='Pass Activation']) {
   display: flex;
   align-items: center;
   flex: none;
@@ -60,7 +60,7 @@ section.strip[data-battle-panel='orders'] {
   pointer-events: auto;
 }
 .strip[data-battle-panel] > header button,
-.strip [aria-label='Pass activation'],
+.strip [aria-label='Pass Activation'],
 .strip [data-testid='movement-lock-in-btn'] {
   pointer-events: auto;
   display: grid;
@@ -74,14 +74,14 @@ section.strip[data-battle-panel='orders'] {
   border-radius: 50%;
 }
 .strip[data-battle-panel] > header button,
-.strip [aria-label='Pass activation'] {
+.strip [aria-label='Pass Activation'] {
   border: 2px solid transparent;
   background: var(--tool-glass) padding-box;
   color: var(--tactical-text-strong);
   box-shadow: var(--button-rim);
   backdrop-filter: blur(5px);
 }
-.strip [aria-label='Pass activation'] {
+.strip [aria-label='Pass Activation'] {
   font-size: 0;
 }
 .strip [role='status']:not(:empty),
@@ -241,7 +241,7 @@ section.details[data-battle-panel='orders']:has(
   justify-content: center;
   white-space: normal;
 }
-.details [aria-label='Pass activation'] {
+.details [aria-label='Pass Activation'] {
   background: var(--hud-surface);
   border-radius: 22px;
   display: grid;

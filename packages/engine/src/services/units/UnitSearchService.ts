@@ -83,11 +83,8 @@ function resolveOptionalBV(bv: unknown, unitKey: string): number | undefined {
   return bv === 0 ? 0 : bv;
 }
 
-function normalizeIndexEntry(
-  unit: IUnitIndexEntry,
-  options: { readonly rejectUnitTypeConflict?: boolean } = {},
-): IUnitIndexEntry {
-  const reference = resolveEntryReference(unit, options);
+function normalizeIndexEntry(unit: IUnitIndexEntry): IUnitIndexEntry {
+  const reference = resolveEntryReference(unit);
   const key = unitFamilyKey(reference.id, reference.family);
   const bv = resolveOptionalBV(unit.bv, key);
   const needsUpdate =
@@ -112,21 +109,9 @@ function normalizeIndexEntry(
 }
 
 /**
- * Unit search service interface
- */
-export interface IUnitSearchService {
-  initialize(): Promise<void>;
-  getAllUnits(family?: UnitFamily | 'all'): readonly IUnitIndexEntry[];
-  getUnitById(id: string, family?: UnitFamily): IUnitIndexEntry | undefined;
-  addToIndex(unit: IUnitIndexEntry): void;
-  removeFromIndex(id: string, family?: UnitFamily): void;
-  rebuildIndex(): Promise<void>;
-}
-
-/**
  * Unit Search Service implementation
  */
-export class UnitSearchService implements IUnitSearchService {
+export class UnitSearchService {
   private allUnits: Map<string, IUnitIndexEntry> = new Map();
   private initialized = false;
   private initPromise: Promise<void> | null = null;
@@ -159,9 +144,11 @@ export class UnitSearchService implements IUnitSearchService {
     // loads never leak partial canonical state.
     const nextAllUnits = new Map<string, IUnitIndexEntry>();
 
-    // Load canonical units
+    // Load canonical units. Strict, so a family that fails to load rejects
+    // this run and the next initialize() tries again.
     const canonicalUnits = await getCanonicalUnitService().getIndex({
       family: 'all',
+      strict: true,
     });
     for (const unit of canonicalUnits) {
       const normalized = normalizeIndexEntry(unit);
@@ -241,36 +228,6 @@ export class UnitSearchService implements IUnitSearchService {
     }
 
     return this.allUnits.get(unitFamilyKey(reference.id, reference.family));
-  };
-
-  /**
-   * Add a unit, replacing the one with the same family and id
-   */
-  addToIndex = (unit: IUnitIndexEntry): void => {
-    const normalized = normalizeIndexEntry(unit, {
-      rejectUnitTypeConflict: true,
-    });
-    if (!this.initialized) {
-      return;
-    }
-
-    this.allUnits.set(
-      unitFamilyKey(normalized.id, normalized.family),
-      normalized,
-    );
-  };
-
-  /**
-   * Remove a unit
-   */
-  removeFromIndex = (id: string, family?: UnitFamily): void => {
-    assertValidLookupFamily(family);
-    const reference = parseUnitReference(id, family);
-    if (!this.initialized) {
-      return;
-    }
-
-    this.allUnits.delete(unitFamilyKey(reference.id, reference.family));
   };
 
   /**

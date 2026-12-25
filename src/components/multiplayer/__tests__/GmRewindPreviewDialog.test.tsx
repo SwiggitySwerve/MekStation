@@ -16,6 +16,7 @@ import type { GmCombatRewindCommitResult } from '@/lib/multiplayer/server/histor
 import type { GmCombatRewindPreviewResult } from '@/lib/multiplayer/server/history/GmCombatRewindResult';
 import type { IGmRewindPoint } from '@/lib/multiplayer/server/history/GmCombatRewindResult';
 
+import { GmCombatRewindTransportError } from '@/lib/multiplayer/client/commitGmCombatRewind';
 import { GamePhase } from '@/types/gameplay/GameSessionInterfaces';
 
 import {
@@ -138,6 +139,14 @@ describe('GmRewindPreviewDialog — the point to go back to', () => {
     ).toEqual(['Turn 2', 'Turn 1']);
   });
 
+  it('says the chosen point in full under the list', () => {
+    render(<Harness outcome={null} />);
+    const select = screen.getByRole('combobox', { name: 'Go Back To' });
+    expect(select).toHaveAccessibleDescription(/^Turn 2, /);
+    fireEvent.change(select, { target: { value: '3' } });
+    expect(select).toHaveAccessibleDescription('Turn 1, Movement');
+  });
+
   it('asks for the effect of another point, and Try Again asks for it again', () => {
     const onChoosePoint = jest.fn();
     const onRetryPreview = jest.fn();
@@ -221,20 +230,6 @@ describe('GmRewindPreviewDialog — keyboard completeness', () => {
     expect(onConfirmRewind).not.toHaveBeenCalled();
   });
 
-  it('shows the arrived preview with focus really on Confirm inside the dialog', () => {
-    const onConfirmRewind = jest.fn();
-    const { rerender } = render(
-      <Harness outcome={null} onConfirmRewind={onConfirmRewind} />,
-    );
-    rerender(<Harness outcome={PREVIEW} onConfirmRewind={onConfirmRewind} />);
-    expect(screen.getByTestId('gm-rewind-preview-blast-radius')).toBeVisible();
-    const confirm = screen.getByTestId('gm-rewind-confirm');
-    expect(confirm).toBeEnabled();
-    expect(document.activeElement).toBe(confirm);
-    expect(screen.getByRole('dialog')).toContainElement(confirm);
-    expect(onConfirmRewind).not.toHaveBeenCalled();
-  });
-
   it('leaves a control the GM chose alone when the arm changes', () => {
     const onConfirmRewind = jest.fn();
     const { rerender } = render(
@@ -289,11 +284,6 @@ describe('GmRewindPreviewDialog — keyboard completeness', () => {
     await waitFor(() =>
       expect(screen.getByTestId('gm-rewind-refusal')).toHaveFocus(),
     );
-  });
-
-  it('puts focus on the primary action when it can be taken', () => {
-    render(<Harness outcome={PREVIEW} onConfirmRewind={jest.fn()} />);
-    expect(screen.getByTestId('gm-rewind-confirm')).toHaveFocus();
   });
 
   it('puts focus on a control that can be used when confirm is disabled', () => {
@@ -579,6 +569,17 @@ describe('GmRewindPreviewDialog — the confirm arm', () => {
     );
     expect(screen.getByRole('dialog')).toBeInTheDocument();
     expect(screen.queryByTestId('gm-rewind-committed')).not.toBeInTheDocument();
+  });
+
+  it('a commit whose answer was lost is reported as unknown, not as unchanged', async () => {
+    const onConfirmRewind = jest
+      .fn()
+      .mockRejectedValue(new GmCombatRewindTransportError(502));
+    render(<Harness outcome={PREVIEW} onConfirmRewind={onConfirmRewind} />);
+    fireEvent.click(screen.getByTestId('gm-rewind-confirm'));
+    const refusal = await screen.findByTestId('gm-rewind-refusal');
+    expect(refusal).toHaveTextContent(/may or may not have happened/i);
+    expect(refusal).not.toHaveTextContent(/nothing was changed/i);
   });
 
   it('confirm is disabled while in flight so a second click does not call the producer again', async () => {

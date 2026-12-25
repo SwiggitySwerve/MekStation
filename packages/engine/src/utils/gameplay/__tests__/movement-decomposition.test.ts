@@ -8,8 +8,6 @@
  *     each adjacent hex transition and `'turn'` steps when the unit's
  *     synthetic facing must change to align with the next hex.
  *   - Jump moves emit a single `'jump'` step regardless of distance.
- *   - Stand-up (when `startedProne === true`) prepends a `'standUp'`
- *     step with `mpCost: 2` and `psrTriggered: true`.
  *   - The four decomposition fields (`hexesMoved` / `straightHexes` /
  *     `turningMpCost` / `netDisplacement`) match the chain bookkeeping.
  *   - Ordinals (`step.index`) are 0-based and contiguous across the
@@ -23,11 +21,9 @@
 
 import {
   Facing,
-  type IChargeDeclaredStep,
   type IForwardStep,
   type IJumpStep,
   type IMovementStep,
-  type IStandUpStep,
   type ITurnStep,
   MovementType,
 } from '@/types/gameplay';
@@ -54,6 +50,7 @@ describe('decomposeMovementSteps', () => {
         toFacing: Facing.North,
         movementType: MovementType.Walk,
         mpUsed: 1,
+        movementContext: {},
       });
 
       expect(result.steps).toHaveLength(1);
@@ -94,6 +91,7 @@ describe('decomposeMovementSteps', () => {
         movementType: MovementType.Walk,
         mpUsed: 4,
         path,
+        movementContext: {},
       });
 
       // 3 forwards + 1 turn = 4 total steps.
@@ -170,6 +168,7 @@ describe('decomposeMovementSteps', () => {
         movementType: MovementType.Walk,
         mpUsed: 7, // 5 forwards + 2 turns
         path: fullPath,
+        movementContext: {},
       });
 
       // 5 forwards + 2 turns = 7 steps.
@@ -206,6 +205,7 @@ describe('decomposeMovementSteps', () => {
         toFacing: Facing.North,
         movementType: MovementType.Jump,
         mpUsed: 4,
+        movementContext: {},
       });
 
       expect(result.steps).toHaveLength(1);
@@ -235,6 +235,7 @@ describe('decomposeMovementSteps', () => {
         toFacing: Facing.North,
         movementType: MovementType.Stationary,
         mpUsed: 0,
+        movementContext: {},
       });
 
       expect(result.steps).toHaveLength(0);
@@ -243,73 +244,6 @@ describe('decomposeMovementSteps', () => {
       expect(result.turningMpCost).toBe(0);
       expect(result.netDisplacement).toBe(0);
     });
-  });
-
-  describe('stand-up (prone unit) prefix', () => {
-    it('prepends a standUp step with mpCost 2 and psrTriggered=true (spec Scenario 4)', () => {
-      // Prone unit attempts to stand at origin, then walks 1 hex north.
-      // Total mpUsed = 2 (stand) + 1 (forward) = 3.
-      const result: IMovementDecomposition = decomposeMovementSteps({
-        from: { q: 0, r: 0 },
-        to: { q: 0, r: -1 },
-        fromFacing: Facing.North,
-        toFacing: Facing.North,
-        movementType: MovementType.Walk,
-        mpUsed: 3,
-        path: [
-          { q: 0, r: 0 },
-          { q: 0, r: -1 },
-        ],
-        startedProne: true,
-      });
-
-      // 1 standUp + 1 forward = 2 steps.
-      expect(result.steps).toHaveLength(2);
-
-      const stand = result.steps[0] as IStandUpStep;
-      expect(stand.kind).toBe('standUp');
-      expect(stand.index).toBe(0);
-      expect(stand.mpCost).toBe(2);
-      expect(stand.psrTriggered).toBe(true);
-      expect(stand.at).toEqual({ q: 0, r: 0 });
-
-      const forward = result.steps[1] as IForwardStep;
-      expect(forward.kind).toBe('forward');
-      expect(forward.index).toBe(1);
-      expect(forward.mpCost).toBe(1);
-
-      // Stand-up MP rolls into turningMpCost (residual non-straight,
-      // non-jump MP). Conservation:
-      //   straightHexes(1) + turningMpCost(2) + jumpMp(0) = 3 = mpUsed ✓
-      expect(result.straightHexes).toBe(1);
-      expect(result.turningMpCost).toBe(2);
-      assertMovementStepConservation(result, 3);
-    });
-  });
-});
-
-describe('IMovementStep type-guard discrimination (spec Scenario 3 wiring)', () => {
-  it('narrows on `kind` to access kind-specific fields', () => {
-    // Build a synthetic chargeDeclared step to assert the type-guard
-    // contract. The runner does not yet emit chargeDeclared, but the
-    // `IMovementStep` discriminated union must support it on read.
-    const charge: IChargeDeclaredStep = {
-      kind: 'chargeDeclared',
-      index: 4,
-      at: { q: 5, r: 0 },
-      targetId: 'opponent-1',
-      straightLineHexes: 3,
-    };
-
-    const steps: readonly IMovementStep[] = [charge];
-    const last = steps[steps.length - 1];
-    if (last.kind === 'chargeDeclared') {
-      // Inside this guard, last is narrowed to IChargeDeclaredStep.
-      expect(last.targetId).toBe('opponent-1');
-      expect(last.straightLineHexes).toBe(3);
-    } else {
-      throw new Error('expected chargeDeclared step');
-    }
   });
 });
 

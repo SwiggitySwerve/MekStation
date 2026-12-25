@@ -16,6 +16,3 @@ export function forcesSeatingPilot(
     .pluck()
     .all(pilotId) as string[];
 }
-
-/** Campaign persistence owns the roster-use query; withdrawal keeps this path. */
-export { pilotsNamedByCampaigns } from '@/services/campaignPersistence/CampaignRosterPilotReads';

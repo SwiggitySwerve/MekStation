@@ -257,7 +257,7 @@ async function selectActiveUnitAndDestination(
 
   // The active mover selects itself for its activation. Nothing here selects
   // it through the roster, its miniature or the store.
-  await waitForSelectedUnitWithReachableHexes(page, unitId, 20_000, true);
+  await waitForSelectedUnitWithReachableHexes(page, unitId);
 
   return page.evaluate((selectedUnitId) => {
     const gameplay = window.__ZUSTAND_STORES__?.gameplay as {
@@ -351,10 +351,8 @@ async function selectActiveUnitAndDestination(
 async function waitForSelectedUnitWithReachableHexes(
   page: Page,
   unitId: string,
-  timeout: number,
-  throwOnTimeout = false,
-): Promise<boolean> {
-  const wait = page.waitForFunction(
+): Promise<void> {
+  await page.waitForFunction(
     (selectedUnitId) => {
       const gameplay = window.__ZUSTAND_STORES__?.gameplay as
         | {
@@ -372,15 +370,7 @@ async function waitForSelectedUnitWithReachableHexes(
       );
     },
     unitId,
-    { timeout },
-  );
-  if (throwOnTimeout) {
-    await wait;
-    return true;
-  }
-  return wait.then(
-    () => true,
-    () => false,
+    { timeout: 20_000 },
   );
 }
 
@@ -960,7 +950,7 @@ test.describe('tactical command journey @game @command-screen', () => {
     await expect(lock).toBeVisible();
     await expect(lock).toHaveAttribute(
       'aria-label',
-      'Hold position (lock in as Stationary)',
+      'Hold Position (lock in as Stationary)',
     );
     await closeOrders(page);
     await expect(lock).toBeHidden();
@@ -984,7 +974,7 @@ test.describe('tactical command journey @game @command-screen', () => {
     ).toContainText('Hex ' + before.origin.q + ',' + before.origin.r + '.');
     await grid.press('Shift+Enter');
     expect((await readComposedLocomotion(page)).legs).toEqual([]);
-    await expect(lock).toHaveAttribute('aria-label', /^Hold position/);
+    await expect(lock).toHaveAttribute('aria-label', /^Hold Position/);
     expect(await eventCount()).toBe(before.count);
     await grid.press('Escape');
     // The opening heading comes from the board fit, so assert one real

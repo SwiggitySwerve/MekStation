@@ -2,22 +2,21 @@ import React from 'react';
 
 import type { IMovementRangeHex } from '@/types/gameplay';
 
+import { formatSignedCost } from '@/utils/gameplay/tacticalMapProjection.movementFormatting';
+
 import {
   HexCellSvgTextBadge,
   type MovementProjectionBadgeProps,
 } from './HexCell.badgePrimitives';
+import { movementCostBreakdownParts } from './HexCell.movementOptionSummaries';
 import {
   formatMovementModeTitle,
   formatMovementReachBadgeLabel,
-} from './HexCell.movementBadges';
+} from './HexCell.movementReachBadge';
 import {
   movementProjectionSourceMetadata,
   tacticalProjectionDataAttributes,
 } from './HexMapDisplay.tacticalProjectionAttributes';
-
-function formatSignedCost(value: number): string {
-  return value >= 0 ? `+${value}` : `${value}`;
-}
 
 function formatPathPreviewTitle(
   movementInfo: IMovementRangeHex | undefined,
@@ -27,30 +26,8 @@ function formatPathPreviewTitle(
 
   const details = [
     `${formatMovementModeTitle({ ...movementInfo, mpCost: hoverMpCost })} path preview: ${hoverMpCost} MP`,
+    ...movementCostBreakdownParts(movementInfo),
   ];
-  if (movementInfo.terrainCost !== undefined) {
-    details.push(`terrain ${formatSignedCost(movementInfo.terrainCost)}`);
-  }
-  if (movementInfo.turningCost !== undefined) {
-    details.push(`turning ${formatSignedCost(movementInfo.turningCost)}`);
-  }
-  if (
-    movementInfo.elevationDelta !== undefined ||
-    movementInfo.elevationCost !== undefined
-  ) {
-    const elevationDetails: string[] = [];
-    if (movementInfo.elevationDelta !== undefined) {
-      elevationDetails.push(
-        `delta ${formatSignedCost(movementInfo.elevationDelta)}`,
-      );
-    }
-    if (movementInfo.elevationCost !== undefined) {
-      elevationDetails.push(
-        `cost ${formatSignedCost(movementInfo.elevationCost)}`,
-      );
-    }
-    details.push(`elevation ${elevationDetails.join(' ')}`);
-  }
   if (movementInfo.heatGenerated !== undefined) {
     details.push(`heat ${formatSignedCost(movementInfo.heatGenerated)}`);
   }

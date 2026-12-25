@@ -10,10 +10,6 @@ export interface CritScan {
   hasIndustrialTSM: boolean;
   hasMASC: boolean;
   hasSupercharger: boolean;
-  hasECM: boolean;
-  hasAngelECM: boolean;
-  hasActiveProbe: boolean;
-  hasBloodhound: boolean;
   hasPartialWing: boolean;
   hasNullSig: boolean;
   hasChainDrape: boolean;
@@ -25,21 +21,17 @@ export interface CritScan {
   improvedJJCrits: number;
   prototypeIJJCrits: number;
   mechanicalJumpBoosterMP?: number;
-  hasWatchdog: boolean;
   detectedSmallCockpit: boolean;
   detectedInterfaceCockpit: boolean;
   detectedDroneOS: boolean;
   coolantPods: number;
-  heatSinkCount: number;
   hasRadicalHS: boolean;
   critDHSCount: number;
   critProtoDHSCount: number;
   hasLargeShield: boolean;
   hasMediumShield: boolean;
   shieldArms: string[];
-  riscAPDS: number;
   aesLocs: string[];
-  mgaLocs: Array<{ location: string; type: 'light' | 'standard' | 'heavy' }>;
   harjelIILocs: MechLocation[];
   harjelIIILocs: MechLocation[];
   caseLocs: MechLocation[];
@@ -90,10 +82,6 @@ export function createEmptyCritScan(): CritScan {
     hasIndustrialTSM: false,
     hasMASC: false,
     hasSupercharger: false,
-    hasECM: false,
-    hasAngelECM: false,
-    hasActiveProbe: false,
-    hasBloodhound: false,
     hasPartialWing: false,
     hasNullSig: false,
     hasChainDrape: false,
@@ -104,17 +92,14 @@ export function createEmptyCritScan(): CritScan {
     standardJJCrits: 0,
     improvedJJCrits: 0,
     prototypeIJJCrits: 0,
-    hasWatchdog: false,
     detectedSmallCockpit: false,
     detectedInterfaceCockpit: false,
     detectedDroneOS: false,
     coolantPods: 0,
-    heatSinkCount: 0,
     hasRadicalHS: false,
     critDHSCount: 0,
     critProtoDHSCount: 0,
     aesLocs: [],
-    mgaLocs: [],
     harjelIILocs: [],
     harjelIIILocs: [],
     caseLocs: [],
@@ -140,7 +125,6 @@ export function createEmptyCritScan(): CritScan {
     hasLargeShield: false,
     hasMediumShield: false,
     shieldArms: [],
-    riscAPDS: 0,
     spikeCount: 0,
     spikeLocations: [],
     mineDispenserCount: 0,

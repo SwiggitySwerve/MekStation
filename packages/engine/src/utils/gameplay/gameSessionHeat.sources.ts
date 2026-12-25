@@ -248,10 +248,13 @@ function collectHeatSourceTotals(
     ? Math.floor(groundHeat / 2)
     : groundHeat;
 
+  const heatFromStandingUp = standUpTryHeat(turnEvents, context.unitState);
+
   return {
     heatFromMovement:
       (declaredMovementHeatForUnit(turnEvents, context.unitId) ?? 0) +
-      standUpTryHeat(turnEvents, context.unitState),
+      heatFromStandingUp,
+    heatFromStandingUp,
     heatFromWeapons: firingHeatForUnit(turnEvents, context),
     heatFromEngine: engineHitHeat(context.unitState),
     heatFromStealthArmor: stealthArmorHeat(context.unitState),
@@ -318,7 +321,8 @@ function appendPositiveHeatGeneratedEvents(
   if (!tracksHeat(context.unitState)) return session;
 
   let currentSession = session;
-  let runningHeat = context.unitState.heat;
+  // The declared move is in the unit's heat already; its tries to stand are not.
+  let runningHeat = context.unitState.heat + totals.heatFromStandingUp;
 
   for (const source of sources) {
     if (source.amount <= 0) {
@@ -360,8 +364,7 @@ function calculateHeatDissipation(
     sinkCapacity +
     partialWingHeatCapacity(
       context.unitState,
-      context.options?.criticalManifestsByUnit?.get(context.unitId) ??
-        context.unitState.criticalSlotManifest,
+      context.unitState.criticalSlotManifest,
       context.options?.environmentalConditions ?? battleConditions,
     ) +
     radicalHeatSinkCooling(
@@ -381,10 +384,7 @@ function calculateHeatDissipation(
     waterDepth,
     sinkCapacity,
     context.unitState.prone,
-    legHeatSinkCapacity(
-      context.unitState,
-      context.options?.criticalManifestsByUnit?.get(context.unitId),
-    ),
+    legHeatSinkCapacity(context.unitState),
   );
   const environmentalModifier = calculateEnvironmentalHeatModifier(
     context.options?.environmentalConditions ?? battleConditions,

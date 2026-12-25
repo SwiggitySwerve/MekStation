@@ -20,7 +20,6 @@ function entry(
     action: 'STAND_UP',
     label: 'Stand Up',
     mpCost: 2,
-    offered: true,
     disabled: false,
     ...overrides,
   };
@@ -75,18 +74,6 @@ describe('PosturePalette', () => {
     fireEvent.click(chip);
     expect(onDropProneTurn).toHaveBeenCalledTimes(1);
     expect(onAddPosture).toHaveBeenCalledTimes(1);
-  });
-
-  it('dispatches onAddPosture with the rules-derived cost on click', () => {
-    const onAddPosture = jest.fn();
-    render(
-      <PosturePalette
-        entries={[entry({ action: 'STAND_UP', mpCost: 2 })]}
-        onAddPosture={onAddPosture}
-      />,
-    );
-    fireEvent.click(screen.getByTestId('posture-action-STAND_UP'));
-    expect(onAddPosture).toHaveBeenCalledWith('STAND_UP', 2);
   });
 
   it('renders a disabled entry with a non-color-only encoding and does not dispatch', () => {

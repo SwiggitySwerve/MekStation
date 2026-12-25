@@ -7,6 +7,7 @@ import type {
 import { ActuatorType } from '@/types/construction/MechConfigurationSystem';
 import { Facing, GameSide, LockState, MovementType } from '@/types/gameplay';
 
+import { isLegLocation } from '../hitLocation';
 import {
   type IPSRResult,
   PSRTrigger,
@@ -19,20 +20,14 @@ import {
   createDFAMissPSR,
   createDFATargetPSR,
   createDamagePSR,
-  createEngineHitPSR,
   createEnteringWaterPSR,
   createExitingWaterPSR,
   createFlankingAndTurningPSR,
-  createFootActuatorPSR,
-  createGyroPSR,
-  createHipActuatorPSR,
   createIcePSR,
   createKickMissPSR,
   createKickedPSR,
   createLegDamagePSR,
-  createLowerLegActuatorPSR,
   createMASCFailurePSR,
-  createOutOfControlPSR,
   createPushedPSR,
   createRubblePSR,
   createRunningDamagedGyroPSR,
@@ -41,13 +36,9 @@ import {
   createShutdownPSR,
   createSkiddingPSR,
   createStandingUpPSR,
-  createStandUpAttempt,
   createSuperchargerFailurePSR,
   createSwampBogDownPSR,
-  createUpperLegActuatorPSR,
   getMASCOrSuperchargerFailureTargetNumber,
-  isGyroDestroyed,
-  isLegLocation,
   resolveAllPSRs,
   resolvePSR,
 } from '../pilotingSkillRolls';
@@ -72,20 +63,14 @@ export {
   createDFAMissPSR,
   createDFATargetPSR,
   createDamagePSR,
-  createEngineHitPSR,
   createEnteringWaterPSR,
   createExitingWaterPSR,
   createFlankingAndTurningPSR,
-  createFootActuatorPSR,
-  createGyroPSR,
-  createHipActuatorPSR,
   createIcePSR,
   createKickMissPSR,
   createKickedPSR,
   createLegDamagePSR,
-  createLowerLegActuatorPSR,
   createMASCFailurePSR,
-  createOutOfControlPSR,
   createPushedPSR,
   createRubblePSR,
   createRunningDamagedGyroPSR,
@@ -94,12 +79,9 @@ export {
   createShutdownPSR,
   createSkiddingPSR,
   createStandingUpPSR,
-  createStandUpAttempt,
   createSuperchargerFailurePSR,
   createSwampBogDownPSR,
-  createUpperLegActuatorPSR,
   getMASCOrSuperchargerFailureTargetNumber,
-  isGyroDestroyed,
   isLegLocation,
   resolveAllPSRs,
   resolvePSR,
@@ -120,4 +102,12 @@ export const DEFAULT_COMP_DAMAGE: IComponentDamageState = {
 export function makeDiceSequence(values: number[]) {
   let i = 0;
   return () => values[i++ % values.length];
+}
+
+/**
+ * The roll after 20 damage without the 1 it adds itself: a roll no other
+ * modifier belongs to, so a test sees only the modifier it names.
+ */
+export function createPlainPSR(entityId: string): IPendingPSR {
+  return { ...createDamagePSR(entityId), additionalModifier: 0 };
 }

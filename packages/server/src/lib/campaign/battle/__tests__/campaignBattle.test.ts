@@ -35,13 +35,15 @@ import {
   resolveCampaignAction,
   saveCampaignBattle,
   recoverCampaignBattle,
-  rewindCampaignBattle,
   campaignOutcome,
   type ICampaignBattle,
   type ICampaignBattleSave,
 } from '../campaignBattle';
 import { open, playerId, opponentId } from './campaignBattleFixture';
-import { recoverNewBattle as resume } from './replayCampaignBattle';
+import {
+  recoverNewBattle as resume,
+  rewindCampaignBattle,
+} from './replayCampaignBattle';
 
 const jsonCopy = <T>(input: T): T => JSON.parse(JSON.stringify(input));
 const advance = { kind: 'AdvancePhase' };

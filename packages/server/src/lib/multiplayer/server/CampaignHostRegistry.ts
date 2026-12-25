@@ -6,7 +6,6 @@ import type {
 import type { GmArbitrationMode } from '@/types/campaign/CoopCampaign';
 
 import { sourceRowMarketIntentContext } from '@/lib/campaign/authority/campaignSourceMarketContext';
-import { registerActiveCoopHost } from '@/lib/campaign/coop/coopHostRegistry';
 import {
   foldMissionForces,
   missionForcesOf,
@@ -38,12 +37,16 @@ import {
   savedCampaignStaysHome,
 } from '@/lib/multiplayer/server/campaignParticipationFreshness';
 import { CampaignSyncSession } from '@/lib/multiplayer/server/CampaignSyncSession';
+import { isMatchNotFound } from '@/lib/multiplayer/server/IMatchStore';
 
 import type { CampaignEventStoreDurability } from './getCampaignEventStore';
 
 import { createDurableCampaignProgressionReaders } from './campaignProgressionReaders.durable';
 import { selectCampaignEventStore } from './getCampaignEventStore';
-import { getDefaultMatchStore } from './getDefaultMatchStore';
+import {
+  getDefaultMatchStore,
+  openDatabaseOfDurableMatches,
+} from './getDefaultMatchStore';
 
 const MAX_RECONCILED_BATTLE_IDS = 2048;
 
@@ -133,7 +136,6 @@ class CampaignHostRegistryEntry implements ICampaignHostRegistryEntry {
     readonly arbiter: CampaignGmArbiter;
     readonly eventStoreDurability: CampaignEventStoreDurability;
     readonly events: readonly ICampaignEvent[];
-    readonly unregisterActiveHost: () => void;
     readonly onIdle: () => void;
   }) {
     this.matchId = input.matchId;
@@ -144,7 +146,6 @@ class CampaignHostRegistryEntry implements ICampaignHostRegistryEntry {
     this.syncSession = input.syncSession;
     this.arbiter = input.arbiter;
     this.eventStoreDurability = input.eventStoreDurability;
-    this.unregisterActiveHost = input.unregisterActiveHost;
     this.onIdle = input.onIdle;
     this.campaignId = input.host.campaignId;
     this.hostPlayerId = input.host.getHostPlayerId();
@@ -161,8 +162,6 @@ class CampaignHostRegistryEntry implements ICampaignHostRegistryEntry {
   get activeBranch(): string | null {
     return this.currentActiveBranch;
   }
-
-  private readonly unregisterActiveHost: () => void;
 
   getParticipationRecords = (
     missionId: string,
@@ -271,7 +270,6 @@ class CampaignHostRegistryEntry implements ICampaignHostRegistryEntry {
   close = (): void => {
     this.stopIdleTimer();
     this.endedListeners.clear();
-    this.unregisterActiveHost();
     this.arbiter.close();
     this.host.close();
     this.reconciledBattleIds.clear();
@@ -366,7 +364,6 @@ export class CampaignHostRegistry {
       snapshot.arbitrationMode ?? 'host-review',
       { proposalTimeoutMs: PRODUCTION_PROPOSAL_TIMEOUT_MS },
     );
-    const unregisterActiveHost = registerActiveCoopHost(host);
     const entry: CampaignHostRegistryEntry = new CampaignHostRegistryEntry({
       matchId,
       roomCode,
@@ -377,7 +374,6 @@ export class CampaignHostRegistry {
       arbiter,
       eventStoreDurability: eventStore.durability,
       events: await host.getEventLog().getCampaignEvents(0),
-      unregisterActiveHost,
       onIdle: () => {
         void this.releaseIdle(entry);
       },
@@ -439,8 +435,9 @@ export class CampaignHostRegistry {
     let meta;
     try {
       meta = await this.matches().getMatchMeta(matchId);
-    } catch {
-      return null;
+    } catch (error) {
+      if (isMatchNotFound(error)) return null;
+      throw error;
     }
     if (!meta.coopCampaign || meta.coopSessionEndedAt) {
       return null;
@@ -498,8 +495,9 @@ export class CampaignHostRegistry {
     try {
       const meta = await this.matches().getMatchMeta(matchId);
       return meta.coopSessionEndedAt !== undefined;
-    } catch {
-      return false;
+    } catch (error) {
+      if (isMatchNotFound(error)) return false;
+      throw error;
     }
   };
 
@@ -538,6 +536,15 @@ export class CampaignHostRegistry {
     this.entries.delete(matchId);
   };
 
+  /** Resolves when no campaign has a commit under way. */
+  whenIdle = async (): Promise<void> => {
+    await Promise.all(
+      Array.from(this.entries.values(), ({ host }) =>
+        host.runBatchExclusive(async () => undefined),
+      ),
+    );
+  };
+
   size = (): number => this.entries.size;
 
   _reset = (): void => {
@@ -561,9 +568,11 @@ type GlobalCampaignHostRegistrySlot = typeof globalThis & {
  * separate from Next's API bundle; both graphs reach the same instance
  * through that key, so the entry the match create route registers (Next's
  * API graph) is the entry bindCampaignSyncConnection finds (the socket
- * runtime's tsx graph), as getMatchHostRegistry does for match hosts.
+ * runtime's tsx graph), as getMatchHostRegistry does for match hosts. The
+ * calling graph's database is opened, as for the match store.
  */
 export function getCampaignHostRegistry(): CampaignHostRegistry {
+  openDatabaseOfDurableMatches();
   const global = globalThis as GlobalCampaignHostRegistrySlot;
   let registry = global[CAMPAIGN_HOST_REGISTRY_SLOT_KEY];
   if (!registry) {

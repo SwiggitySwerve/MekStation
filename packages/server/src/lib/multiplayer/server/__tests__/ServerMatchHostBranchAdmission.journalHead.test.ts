@@ -1,22 +1,16 @@
 /**
- * S2 of `adopt-combat-journal-cutover-and-gm-rewind` (task 1.2): the
- * live branch admission consult answered against a REAL journal head.
- *
- * The pre-existing 14.2 suite builds its head with raw SQL, so it
- * proves the consult's logic and nothing about where a head comes
- * from. This file closes the S1-to-S2 join: the create path seeds the
- * match's opening events through S1's commit-path mirror, which
- * installs the journal head and the genesis / effective-head rows, and
- * the four shapes are then driven through `handleIntent` against THAT
- * head.
+ * The live branch admission consult answered against a REAL journal head:
+ * the create path seeds the match's opening events through the commit-path
+ * mirror, which installs the journal head and the genesis / effective-head
+ * rows, and each shape is driven through `handleIntent` against that head.
  *
  * Two temp-file SQLite databases opened the way production opens them
  * (match file + campaign file), and one row restarts both so a head
  * that lived only in an open handle cannot pass.
  *
- * Branch fixtures explicitly select shadow mode; the production constant
+ * Branch fixtures explicitly select enabled mode; the production constant
  * is never touched. The last row alone clears the override and pins the
- * shipped default. That default-bound row is retained for the cutover.
+ * shipped default.
  */
 
 import type Database from 'better-sqlite3';
@@ -34,16 +28,14 @@ import {
 } from '@/lib/events/journal/EventHistoryBranchContract';
 import { EXPECTED_HEAD_RESYNC_ACTION } from '@/lib/events/journal/EventHistoryExpectedHead';
 import { SQLiteEventHistoryBranchStore } from '@/lib/events/journal/SQLiteEventHistoryBranchStore';
+import { INTENT_REFUSAL_REASONS } from '@/lib/multiplayer/server/intentRefusal';
 import {
-  _resetProcessShadowStatsForTests,
+  _resetJournalMirrorFailuresForTests,
   _setCombatJournalAuthorityModeForTests,
   COMBAT_JOURNAL_AUTHORITY_MODE,
   getCombatJournalAuthorityMode,
 } from '@/lib/multiplayer/server/matchJournalAuthority';
-import {
-  HISTORY_INTEGRITY_BLOCKED_REASON,
-  LIVE_BRANCH_ADMISSION_PHRASING,
-} from '@/lib/multiplayer/server/ServerMatchHostBranchAdmission';
+import { LIVE_BRANCH_ADMISSION_PHRASING } from '@/lib/multiplayer/server/ServerMatchHostBranchAdmission';
 import {
   getSQLiteService,
   resetSQLiteService,
@@ -130,10 +122,10 @@ async function openHost(matchId: string): Promise<ServerMatchHost> {
 /**
  * Create the match and open a host; the head is the one the create path
  * installs. `ServerMatchHost.create` stores its opening events and then
- * seeds them through `seedJournalFromInitialEvents`, which is S1's
- * commit-path mirror (S7-a), so the mirror, not this test, installs the
+ * seeds them through `seedJournalFromInitialEvents`, the commit-path
+ * mirror, so the mirror, not this test, installs the
  * journal head and the genesis / effective-head rows. A foreign event
- * planted at sequence 0 first would now refuse the host's own opening
+ * planted at sequence 0 first would refuse the host's own opening
  * save, and a host whose opening is refused never serves.
  */
 async function makeSeededMatch(matchId: string): Promise<{
@@ -221,14 +213,14 @@ beforeEach(async () => {
   matchDbPath = path.join(dir, 'multiplayer-matches.db');
   resetSQLiteService();
   openCampaign();
-  _resetProcessShadowStatsForTests();
-  _setCombatJournalAuthorityModeForTests('shadow');
+  _resetJournalMirrorFailuresForTests();
+  _setCombatJournalAuthorityModeForTests('enabled');
   store = openStore();
 });
 
 afterEach(async () => {
   _setCombatJournalAuthorityModeForTests(null);
-  _resetProcessShadowStatsForTests();
+  _resetJournalMirrorFailuresForTests();
   store.close();
   resetSQLiteService();
   await rm(dir, { recursive: true, force: true, maxRetries: 3 });
@@ -283,12 +275,9 @@ describe('live branch admission against a mirror-installed journal head', () => 
     // superseded, head still naming it — is state no activation can
     // produce. It is persisted corruption, not staleness.
     //
-    // BOTH intent-path consults read this head, and History B guarded
-    // both: measured on this branch, disabling either one alone leaves
-    // this row green, and only disabling both turns it red. That is the
-    // intended shape — the rebuild consult runs first, so it is where
-    // the throw actually surfaces (History B's red stack), and the
-    // branch consult's own guard is the backstop.
+    // Both intent-path consults read this head and guard it: the rebuild
+    // consult runs first and is where the throw surfaces, the branch
+    // consult's guard is the backstop. This row fails only if both go.
     new SQLiteEventHistoryBranchStore(db).transitionBranchStatus(
       streamOf(matchId),
       head.branchId,
@@ -302,7 +291,7 @@ describe('live branch admission against a mirror-installed journal head', () => 
     const refusal = errorOf(frames, 'MATCH_QUARANTINED');
     expect(refusal).toMatchObject({
       code: 'MATCH_QUARANTINED',
-      reason: HISTORY_INTEGRITY_BLOCKED_REASON,
+      reason: INTENT_REFUSAL_REASONS.MATCH_QUARANTINED,
     });
     expect(refusal).not.toHaveProperty('conflictHead');
     expect(refusal).not.toHaveProperty('recoveryAction');
@@ -313,7 +302,7 @@ describe('live branch admission against a mirror-installed journal head', () => 
     // Still answering, still refusing — a throw here would kill the match.
     const again = await host.handleIntent(advance(matchId, 'corrupt-2'));
     expect(errorOf(again, 'MATCH_QUARANTINED')).toMatchObject({
-      reason: HISTORY_INTEGRITY_BLOCKED_REASON,
+      reason: INTENT_REFUSAL_REASONS.MATCH_QUARANTINED,
     });
     expect((await store.getEvents(matchId)).length).toBe(before);
     expect(journalCount(matchId)).toBe(journalBefore);

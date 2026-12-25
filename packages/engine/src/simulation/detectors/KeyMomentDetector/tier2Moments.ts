@@ -6,9 +6,14 @@
 import type { IKeyMoment } from '@/types/simulation-viewer/IKeyMoment';
 
 import {
+  getFrontCombatLocation,
+  isRearCombatLocation,
+} from '@/types/gameplay/CombatLocationHelpers';
+import {
   GameEventType,
   type IGameEvent,
 } from '@/types/gameplay/GameSessionInterfaces';
+import { PILOT_DEATH_WOUND_THRESHOLD } from '@/utils/gameplay/damage/constants';
 
 import { getPayload } from '../utils/getPayload';
 import {
@@ -16,6 +21,7 @@ import {
   type DetectorTrackingState,
   type MomentFactory,
   FOCUS_FIRE_THRESHOLD,
+  OVERKILL_MULTIPLIER,
   getUnitName,
 } from './types';
 
@@ -139,17 +145,21 @@ export function processDamageApplied(
   const payload = getPayload(event, GameEventType.DamageApplied);
   const moments: IKeyMoment[] = [];
 
-  // Get pre-damage structure for overkill detection
+  // Get pre-damage structure for overkill detection. The front and rear of a
+  // torso share one structure, counted under the front.
+  const structureLocation = isRearCombatLocation(payload.location)
+    ? getFrontCombatLocation(payload.location)
+    : payload.location;
   const unitStructure = state.structurePerUnit.get(payload.unitId);
   const unitArmor = state.armorPerUnit.get(payload.unitId);
-  const preDamageStructure = unitStructure?.[payload.location] ?? 0;
+  const preDamageStructure = unitStructure?.[structureLocation] ?? 0;
   const preDamageArmor = unitArmor?.[payload.location] ?? 0;
 
   if (unitArmor) {
     unitArmor[payload.location] = payload.armorRemaining;
   }
   if (unitStructure) {
-    unitStructure[payload.location] = payload.structureRemaining;
+    unitStructure[structureLocation] = payload.structureRemaining;
   }
 
   // 7. Head shot - damage to head location
@@ -176,7 +186,6 @@ export function processDamageApplied(
   }
 
   // 18. Overkill - damage significantly exceeds what the location could absorb
-  const OVERKILL_MULTIPLIER = 2;
   if (preDamageStructure > 0) {
     const damageToStructure = Math.max(0, payload.damage - preDamageArmor);
     if (damageToStructure > OVERKILL_MULTIPLIER * preDamageStructure) {
@@ -279,7 +288,8 @@ export function processPilotHit(
 ): IKeyMoment[] {
   const payload = getPayload(event, GameEventType.PilotHit);
 
-  if (payload.consciousnessCheckPassed !== false) return [];
+  // A failed consciousness check is a knockout; only the wound count kills.
+  if (payload.totalWounds < PILOT_DEATH_WOUND_THRESHOLD) return [];
 
   const unitName = getUnitName(battleState.units, payload.unitId);
   const relatedUnits = event.actorId

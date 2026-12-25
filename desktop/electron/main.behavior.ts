@@ -79,6 +79,7 @@ interface ISettingsChangeContext {
     oldValue: unknown;
     newValue: unknown;
   };
+  readonly menuManager: MenuManager | null;
   readonly recentFilesService: RecentFilesService | null;
   /** Every window hears of a settings change. */
   readonly sendToRenderer: (channel: string, ...args: unknown[]) => void;
@@ -90,6 +91,9 @@ type SettingsChangeAction = (context: ISettingsChangeContext) => void;
 const settingsChangeActions: Partial<
   Record<keyof IDesktopSettings, SettingsChangeAction>
 > = {
+  enableDevTools: ({ event, menuManager }) => {
+    menuManager?.setDeveloperTools(event.newValue as boolean);
+  },
   launchAtLogin: ({ event, settingsService }) => {
     updateLaunchAtLogin(event.newValue as boolean, settingsService);
   },
@@ -100,6 +104,7 @@ const settingsChangeActions: Partial<
 
 export function handleSettingsChange({
   event,
+  menuManager,
   recentFilesService,
   sendToRenderer,
   settingsService,
@@ -107,6 +112,7 @@ export function handleSettingsChange({
   console.log(`Setting changed: ${event.key}`);
   settingsChangeActions[event.key]?.({
     event,
+    menuManager,
     recentFilesService,
     sendToRenderer,
     settingsService,
@@ -134,10 +140,12 @@ export async function updateLinuxAutostart(enabled: boolean): Promise<void> {
   const desktopFile = path.join(autostartDir, 'mekstation.desktop');
 
   if (enabled) {
+    // An AppImage runs from a mount that is gone after it exits; APPIMAGE
+    // names the AppImage file itself.
     const desktopContent = `[Desktop Entry]
 Type=Application
 Name=MekStation
-Exec=${process.execPath}
+Exec=${process.env.APPIMAGE ?? process.execPath}
 Terminal=false
 StartupNotify=false
 X-GNOME-Autostart-enabled=true

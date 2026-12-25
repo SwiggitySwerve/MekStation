@@ -36,13 +36,6 @@ import { campaignRankSystem } from '../campaign/ranks/rankSystems';
 import { DEFAULT_DAILY_SALARY } from './FinanceService';
 import { getBaseSalaryForRole, type RoleSalaries } from './salaryRoles';
 
-export {
-  BASE_MONTHLY_SALARY,
-  getBaseSalaryForRole,
-  PAY_ROLE_OF,
-  ROLE_SALARY_MAPPING,
-} from './salaryRoles';
-
 // =============================================================================
 // Experience Level Types
 // =============================================================================
@@ -292,18 +285,6 @@ export interface SalaryBreakdown {
 }
 
 /**
- * Checks if a roster entry is eligible for salary payment.
- * Excludes bondsmen, KIA and departed entries, including legacy departure
- * markers.
- *
- * @param entry - The roster entry to check
- * @returns True if eligible for salary
- */
-export function isEligibleForSalary(entry: ICampaignRosterEntry): boolean {
-  return isRosterPilotPaid(entry);
-}
-
-/**
  * Calculates the total monthly salary for all eligible campaign personnel.
  *
  * Sums individual salaries and provides a breakdown by role category
@@ -350,7 +331,7 @@ export function calculateTotalMonthlySalary(
   }
 
   for (const entry of rosterEntries) {
-    if (!isEligibleForSalary(entry)) {
+    if (!isRosterPilotPaid(entry)) {
       continue;
     }
 

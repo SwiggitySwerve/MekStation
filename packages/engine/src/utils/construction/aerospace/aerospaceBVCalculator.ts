@@ -44,10 +44,6 @@ import {
 import { isCapitalShipBVType } from './aerospaceBVTypes';
 import { aerospaceBVTerms } from './bvTrace';
 
-// ============================================================================
-// BV Helpers
-// ============================================================================
-
 /**
  * Compute the aerospace defensive pool without a thrust multiplier.
  * Pinned MegaMek AeroBVCalculator.java:137-138 leaves processDefensiveFactor
@@ -241,7 +237,6 @@ export function calculateAerospaceOffensiveBV(input: IAerospaceBVInput): {
     ? calculateAerospaceAmmoBVPools(
         firingInput.equipment,
         input.ammo,
-        true,
         input.equipment,
       )
     : undefined;
@@ -281,26 +276,6 @@ export function calculateAerospaceOffensiveBV(input: IAerospaceBVInput): {
   };
 }
 
-// ============================================================================
-// Sub-type Multiplier & Pilot Multiplier
-// ============================================================================
-
-/**
- * Sub-type final-BV multiplier applied after summing defensive + offensive.
- * All supported subtypes use 1.0. Pinned AeroBVCalculator.processSummarize
- * and BVCalculator.processSummarize contain no generic conventional reduction.
- * Keep the public helper and breakdown field for compatibility.
- */
-export function getAerospaceSubTypeMultiplier(
-  _subType: AerospaceSubType,
-): number {
-  return 1.0;
-}
-
-// ============================================================================
-// Public Entry Point
-// ============================================================================
-
 /**
  * Compute the complete aerospace BV breakdown for a unit.
  *
@@ -319,7 +294,9 @@ export function calculateAerospaceBV(
   const defensive = calculateAerospaceDefensiveBV(input);
   const offensive = calculateAerospaceOffensiveBV(input);
 
-  const subTypeMultiplier = getAerospaceSubTypeMultiplier(input.subType);
+  // Every subtype: MegaMek's AeroBVCalculator.processSummarize and
+  // BVCalculator.processSummarize contain no generic conventional reduction.
+  const subTypeMultiplier = 1;
   const pilotMultiplier = getAerospacePilotMultiplier(
     input.pilotGunnery,
     input.pilotPiloting,
@@ -375,13 +352,3 @@ export function calculateAerospaceBV(
     offensive.ammoPools,
   );
 }
-
-// ============================================================================
-// Pilot Multiplier (thin wrapper around shared table)
-// ============================================================================
-
-/**
- * Resolve pilot gunnery/piloting into the shared 9×9 BV multiplier table.
- * Defaults to 4/5 (baseline) when skills are undefined.
- */
-export { getAerospacePilotMultiplier } from './aerospaceBVCalculations';

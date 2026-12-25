@@ -8,13 +8,13 @@ import { randomUUID } from 'node:crypto';
 
 import type { ICampaignLaunchHead } from '@/lib/campaign/encounter/readCampaignLaunchHead';
 import type { ICampaignSessionMembership } from '@/lib/events/storeCapabilityPorts';
-import type { ICampaignWireViewer } from '@/lib/multiplayer/server/campaignWireScopeBoundary';
 import type {
   BattleRulesRequest,
   SharedRulesView,
 } from '@/types/campaign/SharedBattleRules';
 import type { IHouseRuleReview } from '@/utils/gameplay/houseRules';
 
+import { tableExists } from '@/services/persistence/sqliteSchema';
 import { hashState } from '@/utils/events/hashUtils';
 
 interface IReviewRow {
@@ -43,7 +43,6 @@ export function ensureRuleReviews(db: Database.Database): void {
  */
 function campaignViewerAuthorityFingerprint(
   membership: ICampaignSessionMembership,
-  viewer: ICampaignWireViewer,
 ): string {
   return JSON.stringify([
     1,
@@ -52,8 +51,8 @@ function campaignViewerAuthorityFingerprint(
     membership.participantId,
     membership.seat,
     membership.boundAt,
-    viewer.participantId,
-    viewer.isGm,
+    membership.participantId,
+    membership.seat === 'gm',
   ]);
 }
 
@@ -69,11 +68,7 @@ export function campaignRuleReviews(
   if (!first || !members.some((member) => member.seat === 'gm'))
     throw new RulesReviewRequired();
   const { campaignId, sessionId } = first;
-  const rows = db
-    .prepare(
-      "SELECT 1 FROM sqlite_master WHERE type='table' AND name='campaign_rule_reviews'",
-    )
-    .get()
+  const rows = tableExists(db, 'campaign_rule_reviews')
     ? (db
         .prepare(`SELECT participant_id AS participantId,binding,offer_id AS offerId,reviewed
  FROM campaign_rule_reviews WHERE campaign_id=? AND session_id=?`)
@@ -84,10 +79,7 @@ export function campaignRuleReviews(
   let offerId: string | null = null;
   for (const member of members) {
     const { participantId } = member;
-    const seat = campaignViewerAuthorityFingerprint(member, {
-      participantId,
-      isGm: member.seat === 'gm',
-    });
+    const seat = campaignViewerAuthorityFingerprint(member);
     // A reset back to earlier values starts a new review. A save that
     // leaves the selection alone has no effect on the receipt.
     const binding = hashState([

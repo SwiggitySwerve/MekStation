@@ -14,11 +14,6 @@ import {
   validateFuel,
   validateTonnage,
 } from '../validationRules';
-import {
-  heavyTonsByWing,
-  maxHeavyWeaponTonsPerWing,
-  validateWingHeavyWeapons,
-} from '../wingHeavyWeapons';
 
 describe('aerospace validationRules precision and unavailable-measurement handling', () => {
   it('accepts binary64 fuel noise within 0.01t of minimum and formats real deficits cleanly', () => {
@@ -134,73 +129,5 @@ describe('aerospace validationRules precision and unavailable-measurement handli
     }).filter((e) => e.ruleId === 'VAL-AERO-ARMOR-TOTAL');
     expect(nanErrors).toHaveLength(1);
     expect(nanErrors[0].message).toMatch(/unavailable/i);
-  });
-});
-
-describe('wingHeavyWeapons precision, strict cap, raw sums, and NaN handling', () => {
-  it('accepts binary64 sum drift (30 * 0.1 = 3.0000000000000013) against 3t cap while preserving raw sum', () => {
-    const items = Array.from({ length: 30 }, () => ({
-      arc: AerospaceArc.LEFT_WING,
-      idOrName: 'PPC',
-      tons: 0.1,
-    }));
-
-    const rawTotals = heavyTonsByWing(items);
-    expect(rawTotals.get(AerospaceArc.LEFT_WING)).toBeCloseTo(3, 12);
-    expect(
-      validateWingHeavyWeapons(items, 30, AerospaceSubType.AEROSPACE_FIGHTER),
-    ).toEqual([]);
-  });
-
-  it('preserves raw item weights without per-item rounding and enforces strict 0t cap (no 0.25t aero allowance)', () => {
-    // 3.0t + 10 * 0.0006t = 3.006t -> rounds to 3.01t > 3t cap.
-    const items = [
-      { arc: AerospaceArc.LEFT_WING, idOrName: 'PPC', tons: 3 },
-      ...Array.from({ length: 10 }, () => ({
-        arc: AerospaceArc.LEFT_WING,
-        idOrName: 'PPC',
-        tons: 0.0006,
-      })),
-    ];
-
-    const errs = validateWingHeavyWeapons(
-      items,
-      30,
-      AerospaceSubType.AEROSPACE_FIGHTER,
-    );
-    expect(errs).toHaveLength(1);
-    expect(errs[0].ruleId).toBe('VAL-AERO-WING-HEAVY');
-    expect(errs[0].message).toContain('3.01t');
-    expect(errs[0].message).not.toContain('3.006');
-  });
-
-  it('rejects non-finite weapon tons or chassis tonnage instead of failing open', () => {
-    expect(
-      maxHeavyWeaponTonsPerWing(Number.NaN, AerospaceSubType.AEROSPACE_FIGHTER),
-    ).toBeNaN();
-    expect(
-      maxHeavyWeaponTonsPerWing(
-        Number.POSITIVE_INFINITY,
-        AerospaceSubType.AEROSPACE_FIGHTER,
-      ),
-    ).toBeNaN();
-
-    const nanItemErrs = validateWingHeavyWeapons(
-      [{ arc: AerospaceArc.LEFT_WING, idOrName: 'PPC', tons: Number.NaN }],
-      50,
-      AerospaceSubType.AEROSPACE_FIGHTER,
-    );
-    expect(nanItemErrs).toHaveLength(1);
-    expect(nanItemErrs[0].ruleId).toBe('VAL-AERO-WING-HEAVY');
-    expect(nanItemErrs[0].message).toMatch(/unavailable/i);
-
-    const nanTonnageErrs = validateWingHeavyWeapons(
-      [],
-      Number.NaN,
-      AerospaceSubType.AEROSPACE_FIGHTER,
-    );
-    expect(nanTonnageErrs).toHaveLength(1);
-    expect(nanTonnageErrs[0].ruleId).toBe('VAL-AERO-WING-HEAVY');
-    expect(nanTonnageErrs[0].message).toMatch(/unavailable/i);
   });
 });

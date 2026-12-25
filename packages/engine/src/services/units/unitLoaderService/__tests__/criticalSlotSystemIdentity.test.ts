@@ -9,7 +9,7 @@ import { Era } from '@/types/temporal/Era';
 import { getSlotParts } from '@/utils/construction/slotOperations/parts';
 import { serializeCustomUnitState } from '@/utils/serialization/CustomUnitSerializer';
 
-import { getCriticalSlotsForLocation } from '../criticalSlotEquipment';
+import { getCriticalSlotsForLocation } from '../criticalSlotGrid';
 import { parseUnit } from '../unitContractAdapter';
 import { UnitLoaderService } from '../unitLoader';
 

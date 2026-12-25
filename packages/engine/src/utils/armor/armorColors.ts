@@ -11,9 +11,6 @@ import { ARMOR_STATUS } from '@/constants/armorStatus';
 
 import { ARMOR_RATIOS } from './armorRatios';
 
-/** Status thresholds and colours live in constants/armorStatus (single owner). */
-export { ARMOR_STATUS };
-
 export const SELECTED_COLOR = '#3b82f6'; // blue-500
 export const SELECTED_STROKE = '#60a5fa'; // blue-400
 
@@ -21,26 +18,6 @@ export const SELECTED_STROKE = '#60a5fa'; // blue-400
 // rear), never a hue that equipment or 'Mech systems own.
 export const FRONT_ARMOR_COLOR = 'var(--text-primary)';
 export const REAR_ARMOR_COLOR = 'var(--text-secondary)';
-
-/**
- * MegaMek-specific record sheet colors
- * Uses beige/cream palette for authentic appearance
- */
-export const MEGAMEK_COLORS = {
-  HEALTHY: '#d4c896', // Warm beige - high armor
-  MODERATE: '#c9a868', // Tan/amber - moderate armor
-  LOW: '#b8905a', // Brown-tan - low armor
-  CRITICAL: '#a3694a', // Brown-red - critical armor
-  OUTLINE: '#8b7355', // Brown/sepia outline
-  SHADOW: '#1a1a1a', // Shadow color
-} as const;
-
-/**
- * Standard front/rear armor distribution ratio (75/25 split)
- * @deprecated Use ARMOR_RATIOS from armorRatios.ts instead
- */
-export const FRONT_RATIO = ARMOR_RATIOS.FRONT;
-export const REAR_RATIO = ARMOR_RATIOS.REAR;
 
 /**
  * Get status color based on armor percentage
@@ -53,44 +30,6 @@ export function getArmorStatusColor(current: number, maximum: number): string {
   if (ratio >= ARMOR_STATUS.MODERATE.min) return ARMOR_STATUS.MODERATE.color;
   if (ratio >= ARMOR_STATUS.LOW.min) return ARMOR_STATUS.LOW.color;
   return ARMOR_STATUS.CRITICAL.color;
-}
-
-/**
- * Get MegaMek status color (beige palette) based on armor percentage
- */
-export function getMegaMekStatusColor(
-  current: number,
-  maximum: number,
-): string {
-  if (maximum === 0) return MEGAMEK_COLORS.CRITICAL;
-  const ratio = current / maximum;
-
-  if (ratio >= ARMOR_STATUS.HEALTHY.min) return MEGAMEK_COLORS.HEALTHY;
-  if (ratio >= ARMOR_STATUS.MODERATE.min) return MEGAMEK_COLORS.MODERATE;
-  if (ratio >= ARMOR_STATUS.LOW.min) return MEGAMEK_COLORS.LOW;
-  return MEGAMEK_COLORS.CRITICAL;
-}
-
-/**
- * Get MegaMek front torso status color
- */
-export function getMegaMekFrontStatusColor(
-  frontCurrent: number,
-  totalMax: number,
-): string {
-  const expectedFrontMax = Math.round(totalMax * FRONT_RATIO);
-  return getMegaMekStatusColor(frontCurrent, expectedFrontMax);
-}
-
-/**
- * Get MegaMek rear torso status color
- */
-export function getMegaMekRearStatusColor(
-  rearCurrent: number,
-  totalMax: number,
-): string {
-  const expectedRearMax = Math.round(totalMax * REAR_RATIO);
-  return getMegaMekStatusColor(rearCurrent, expectedRearMax);
 }
 
 /**
@@ -108,7 +47,7 @@ export function getTorsoFrontStatusColor(
   frontCurrent: number,
   totalMax: number,
 ): string {
-  const expectedFrontMax = Math.round(totalMax * FRONT_RATIO);
+  const expectedFrontMax = Math.round(totalMax * ARMOR_RATIOS.FRONT);
   return getArmorStatusColor(frontCurrent, expectedFrontMax);
 }
 
@@ -125,7 +64,7 @@ export function getTorsoRearStatusColor(
   rearCurrent: number,
   totalMax: number,
 ): string {
-  const expectedRearMax = Math.round(totalMax * REAR_RATIO);
+  const expectedRearMax = Math.round(totalMax * ARMOR_RATIOS.REAR);
   return getArmorStatusColor(rearCurrent, expectedRearMax);
 }
 

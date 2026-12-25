@@ -18,6 +18,7 @@ import {
   movementCheckEvent,
   walkMovementChecks,
 } from './gameSessionMidMoveChecks';
+import { minesMetOnTheWay } from './gameSessionMoveMines';
 import { appendMovementMines } from './minefields/sessionMines';
 import {
   planDeclaredExtremeGravity,
@@ -42,6 +43,7 @@ export type { IMovementCheckForecast } from './movement/movementCheckForecast';
 function isQueuedCheck({ effect, control }: IPlannedMovementCheck): boolean {
   return (
     !control &&
+    effect.kind !== 'wall' &&
     (effect.kind !== 'psr' ||
       effect.psr.reasonCode !== PSRTrigger.ExtremeGravity)
   );
@@ -76,6 +78,7 @@ function checkEvents(
 ): readonly IGameEvent[] {
   return planned.map(({ effect }, offset) => {
     const sequence = startSequence + offset;
+    if (effect.kind === 'wall') throw new Error('A wall is met on the way');
     return effect.kind === 'stuck'
       ? createUnitStuckEvent(
           session.id,
@@ -112,14 +115,18 @@ export function forecastMovementChecks(
   const unit = session.units.find(
     (entry) => entry.id === input.declared.unitId,
   );
-  return projectMovementCheckForecast(planned, { state: input.mover, unit });
+  return projectMovementCheckForecast(planned, {
+    state: input.mover,
+    unit,
+    optionalRules: session.config.optionalRules,
+  });
 }
 
 /**
  * Play out the movement the session just declared: roll the checks it meets on
- * the way (`walkMovementChecks`), queue the ones rolled after it, roll its
- * extreme gravity check and set off the mines on the hexes really entered. A
- * check that ends the move leaves the rest undone. The last event must be that
+ * the way with the mines (`walkMovementChecks`), queue the ones rolled after it
+ * and roll its extreme gravity check. A jump, and a move in a battle recorded
+ * before, sets off its mines last, on the hexes really entered. A check that ends the move leaves the rest undone. The last event must be that
  * unit's `MovementDeclared`; call this once, right after `declareMovement` and
  * before the movement is locked.
  */
@@ -178,7 +185,7 @@ export function appendInteractiveMovementTerrainEffects(
   let moved = walked.session;
   // A unit that fell rolls nothing more; one that only stopped still does.
   const unit = entryAt(moved.currentState.units, unitId);
-  if (!(ended && (unit.prone || unit.destroyed))) {
+  if (!unit.destroyed && !(ended && unit.prone)) {
     moved = checkEvents(
       moved,
       unitId,
@@ -186,7 +193,8 @@ export function appendInteractiveMovementTerrainEffects(
       moved.events.length,
     ).reduce((next, event) => appendEvent(next, event), moved);
   }
-  const gravity = ended ? null : planDeclaredExtremeGravity(session, input);
+  const gravity =
+    ended || unit.destroyed ? null : planDeclaredExtremeGravity(session, input);
   if (gravity) {
     moved = extremeGravityEvents(moved, {
       unitId,
@@ -194,6 +202,7 @@ export function appendInteractiveMovementTerrainEffects(
       d6Roller,
     }).reduce((next, event) => appendEvent(next, event), moved);
   }
+  if (minesMetOnTheWay(session.currentState, declared)) return moved;
   return appendMovementMines(moved, {
     grid,
     declared: ended

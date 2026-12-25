@@ -37,7 +37,6 @@ import {
 import { WeaponCategory } from '@/types/equipment/weapons/interfaces';
 import {
   combatLocationToMechLocation,
-  Facing,
   FiringArc,
   GameEventType,
   GamePhase,
@@ -46,7 +45,6 @@ import {
   getTransferCombatLocation,
   getTransferLocation,
   isLimbLocation,
-  LockState,
   MovementType,
   PSRTrigger,
   RangeBracket,
@@ -74,7 +72,7 @@ import {
   createDiceRoll,
   determineHitLocation,
   determineHitLocationFromRoll,
-  determineKickLocation,
+  resolveKickHitFromRoll,
   getLocationDisplayName,
   isLegLocation,
 } from '@/utils/gameplay/hitLocation';
@@ -270,22 +268,22 @@ describe('Tripod hit location tables (TripodMek.java:396-722)', () => {
 
   it('resolves tripod kick hit locations per arc (TripodMek.java:673-722)', () => {
     expect(
-      determineKickLocation(scriptedD6([3]), {
+      resolveKickHitFromRoll(3, {
         isTripod: true,
         arc: FiringArc.Front,
-      }).location,
+      }),
     ).toBe('center_leg');
     expect(
-      determineKickLocation(scriptedD6([2]), {
+      resolveKickHitFromRoll(2, {
         isTripod: true,
         arc: FiringArc.Left,
-      }).location,
+      }),
     ).toBe('center_leg');
     expect(
-      determineKickLocation(scriptedD6([5]), {
+      resolveKickHitFromRoll(5, {
         isTripod: true,
         arc: FiringArc.Right,
-      }).location,
+      }),
     ).toBe('center_leg');
     expect(
       determinePhysicalHitLocation('kick', scriptedD6([4]), {
@@ -427,7 +425,7 @@ describe('Tripod hydration, center-leg internal structure, and combat damage', (
       weapon: weapon1,
       attackRoll: 9,
       toHitNumber: 7,
-      firingArc: 'front',
+      firingArc: FiringArc.Front,
       partialCover: false,
       d6Roller: scriptedD6([2, 3, 3, 2, 2]),
       getOrSeedManifest: () => ({}),
@@ -456,7 +454,7 @@ describe('Tripod hydration, center-leg internal structure, and combat damage', (
       weapon: weapon2,
       attackRoll: 9,
       toHitNumber: 7,
-      firingArc: 'front',
+      firingArc: FiringArc.Front,
       partialCover: false,
       d6Roller: scriptedD6([4, 5, 4]), // 2d6=9 -> leg slot, leg d6=4 -> center_leg
       getOrSeedManifest: () => ({}),
@@ -636,7 +634,7 @@ describe('Tripod hydration, center-leg internal structure, and combat damage', (
       },
       attackRoll: 9,
       toHitNumber: 7,
-      firingArc: 'front',
+      firingArc: FiringArc.Front,
       partialCover: true,
       d6Roller: () => dice[rollsConsumed++] ?? 1, // 5 -> leg slot, 3 -> center_leg -> absorbed by partial cover
       getOrSeedManifest: () => ({}),

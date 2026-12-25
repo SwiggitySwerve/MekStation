@@ -14,23 +14,8 @@ import {
 import {
   SeededRandom,
   type BiomeType,
-  type IFeatureDirective,
   type TerrainGeneratorConfig,
 } from './terrainGeneratorTypes';
-
-// Re-export the shared generation types so existing importers of
-// `terrainGenerator` keep working unchanged.
-export type {
-  BiomeType,
-  IFeatureDirective,
-  IGeneratedMap,
-  TerrainGeneratorConfig,
-};
-export type { IPresetFeature } from './terrainFeatures';
-export {
-  applyPresetFeatures,
-  presetFeaturesToDirectives,
-} from './terrainFeatures';
 
 type BiomeWeights = Record<BiomeType, Partial<Record<TerrainType, number>>>;
 
@@ -156,7 +141,6 @@ function selectTerrainFromWeights(
   weights: Partial<Record<TerrainType, number>>,
   roll: number,
   noiseValue: number,
-  elevation: number,
   isLowElevation: boolean,
 ): TerrainType {
   const entries = Object.entries(weights) as [TerrainType, number][];
@@ -240,7 +224,6 @@ export function generateTerrain(config: TerrainGeneratorConfig): IHexTerrain[] {
         weights,
         roll,
         (terrainNoise + 1) / 2,
-        clampedElevation,
         isLowElevation,
       );
 

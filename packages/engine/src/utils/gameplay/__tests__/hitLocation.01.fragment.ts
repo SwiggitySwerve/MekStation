@@ -4,7 +4,7 @@
  * Tests for BattleTech hit location tables and damage location determination.
  */
 
-import { FiringArc, CombatLocation } from '@/types/gameplay';
+import { FiringArc } from '@/types/gameplay';
 
 import {
   FRONT_HIT_LOCATION_TABLE,
@@ -16,20 +16,6 @@ import {
   roll2d6,
   createDiceRoll,
   determineHitLocation,
-  determineHitLocationFromRoll,
-  isLegLocation,
-  isCriticalLocation,
-  isHeadHit,
-  usesRearArmor,
-  PUNCH_HIT_LOCATION_TABLE,
-  KICK_HIT_LOCATION_TABLE,
-  determinePunchLocation,
-  determineKickLocation,
-  distributeClusterHits,
-  groupHitsByLocation,
-  getLocationDisplayName,
-  getStandardLocations,
-  getAllLocations,
 } from '../hitLocation';
 
 // =============================================================================
@@ -178,19 +164,6 @@ describe('roll2d6', () => {
   it('should calculate total correctly', () => {
     const result = roll2d6();
     expect(result.total).toBe(result.dice[0] + result.dice[1]);
-  });
-
-  it('should detect snake eyes correctly', () => {
-    // Use createDiceRoll for deterministic test
-    const snakeEyes = createDiceRoll(1, 1);
-    expect(snakeEyes.isSnakeEyes).toBe(true);
-    expect(snakeEyes.total).toBe(2);
-  });
-
-  it('should detect boxcars correctly', () => {
-    const boxcars = createDiceRoll(6, 6);
-    expect(boxcars.isBoxcars).toBe(true);
-    expect(boxcars.total).toBe(12);
   });
 });
 

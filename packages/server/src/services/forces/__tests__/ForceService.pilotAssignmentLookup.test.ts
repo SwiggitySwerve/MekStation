@@ -4,8 +4,8 @@
  * Verifies that ForceService.assignPilot and ForceService.assignPilotAndUnit
  * check duplicate pilots via a narrow indexed repository lookup without
  * hydrating unrelated forces or recalculating their unit BV/stats, while
- * preserving exact duplicate, slot-order, same-slot, cross-force, and
- * missing-assignment semantics.
+ * preserving exact duplicate, slot-order, same-slot and cross-force semantics.
+ * A missing assignment is refused as not found.
  */
 
 import {
@@ -13,15 +13,11 @@ import {
   resetForceRepository,
   setForceRepositoryCanonicalStatsResolver,
 } from '@/services/forces/ForceRepository';
+import { ForceErrorCode } from '@/services/forces/ForceRepository.types';
 import {
   getForceService,
   resetForceService,
 } from '@/services/forces/ForceService';
-import {
-  findAssignmentForce,
-  findDuplicatePilotSlot,
-  type IDuplicatePilotLookupRepository,
-} from '@/services/forces/ForceService.utils';
 import {
   getSQLiteService,
   resetSQLiteService,
@@ -386,23 +382,22 @@ describe('ForceService pilot assignment indexed lookup', () => {
     const getAllForcesSpy = jest.spyOn(getForceRepository(), 'getAllForces');
     const forceService = getForceService();
 
-    // Missing assignment delegates to updateAssignment without false duplicate errors
+    // A missing assignment is reported as such, not as a duplicate pilot
+    const missing = {
+      success: false,
+      error: 'Assignment not found',
+      errorCode: ForceErrorCode.NotFound,
+    };
     expect(
       forceService.assignPilot('assign-does-not-exist', activePilot),
-    ).toEqual({
-      success: true,
-      id: 'assign-does-not-exist',
-    });
+    ).toEqual(missing);
     expect(
       forceService.assignPilotAndUnit(
         'assign-does-not-exist',
         activePilot,
         'unit-x',
       ),
-    ).toEqual({
-      success: true,
-      id: 'assign-does-not-exist',
-    });
+    ).toEqual(missing);
 
     // Missing pilot
     expect(forceService.assignPilot(slotIds[0], 'pilot-missing')).toEqual({
@@ -432,25 +427,8 @@ describe('ForceService pilot assignment indexed lookup', () => {
     expect(resolverSpy).not.toHaveBeenCalled();
   });
 
-  describe('findDuplicatePilotSlot required repository contract', () => {
-    it('does not fall back to loading all forces when a partial mock omits findDuplicatePilotSlot', () => {
-      seedUnrelatedForces(2);
-      const { slotIds } = createForceWithSlots('Partial Mock Lance');
-      const pilotId = createPilot('Partial Mock Pilot');
-
-      const forceRepo = getForceRepository();
-      const getAllForcesSpy = jest.spyOn(forceRepo, 'getAllForces');
-      const partialRepo = {} as unknown as IDuplicatePilotLookupRepository;
-
-      expect(() =>
-        findDuplicatePilotSlot(slotIds[0], pilotId, partialRepo),
-      ).toThrow(TypeError);
-      expect(getAllForcesSpy).not.toHaveBeenCalled();
-    });
-  });
-
-  describe('findAssignmentForce, setAssignmentPosition, and promoteToLead indexed lookup', () => {
-    it('findAssignmentForce fetches only the owning force via PK lookup and preserves resolver freshness', () => {
+  describe('getForceByAssignmentId, setAssignmentPosition, and promoteToLead indexed lookup', () => {
+    it('getForceByAssignmentId fetches only the owning force via PK lookup and preserves resolver freshness', () => {
       seedUnrelatedForces(5);
       const { forceId, slotIds } = createForceWithSlots('Owning Force');
       const forceRepo = getForceRepository();
@@ -477,7 +455,7 @@ describe('ForceService pilot assignment indexed lookup', () => {
         return originalPrepare(sql);
       }) as typeof db.prepare);
 
-      const found = findAssignmentForce(slotIds[2]);
+      const found = forceRepo.getForceByAssignmentId(slotIds[2]);
 
       expect(found).not.toBeNull();
       expect(found!.id).toBe(forceId);
@@ -512,13 +490,13 @@ describe('ForceService pilot assignment indexed lookup', () => {
         bv: 1750,
         tonnage: 65,
       }));
-      const fresh = findAssignmentForce(slotIds[2]);
+      const fresh = forceRepo.getForceByAssignmentId(slotIds[2]);
       expect(fresh).not.toBeNull();
       expect(fresh!.stats.totalBV).toBe(7000);
       expect(fresh!.stats.totalTonnage).toBe(260);
     });
 
-    it('findAssignmentForce returns null for an unknown assignment id without hydrating any force', () => {
+    it('getForceByAssignmentId returns null for an unknown assignment id without hydrating any force', () => {
       seedUnrelatedForces(5);
       const resolverSpy = jest.fn(() => ({ bv: 1200, tonnage: 55 }));
       setForceRepositoryCanonicalStatsResolver(resolverSpy);
@@ -535,7 +513,9 @@ describe('ForceService pilot assignment indexed lookup', () => {
         return originalPrepare(sql);
       }) as typeof db.prepare);
 
-      expect(findAssignmentForce('assign-does-not-exist')).toBeNull();
+      expect(
+        forceRepo.getForceByAssignmentId('assign-does-not-exist'),
+      ).toBeNull();
       expect(getAllForcesSpy).not.toHaveBeenCalled();
       expect(getForceByIdSpy).not.toHaveBeenCalled();
       expect(resolverSpy).not.toHaveBeenCalled();

@@ -4,16 +4,8 @@ import type {
   ICriticalSlotEntry,
 } from './types';
 
+import { hasPlaytest3Rule } from '../optionalRuleKeys';
 import { isRiscPulseModuleName } from '../riscPulseModule';
-
-const PLAYTEST_3_OPTIONAL_RULE_KEYS = new Set([
-  'playtest3',
-  'playtest_3',
-  'playtest-3',
-  'tacopsplaytest3',
-  'tacops_playtest_3',
-  'tacops-playtest-3',
-]);
 
 export function addUniqueString(
   values: readonly string[] | undefined,
@@ -172,21 +164,6 @@ export function representedHotLoadedWeaponExplosionDamage(
   }
 
   return slot.explosionDamage;
-}
-
-function hasPlaytest3Rule(
-  optionalRules: readonly string[] | undefined,
-): boolean {
-  return (
-    optionalRules?.some((rule) => {
-      const normalized = rule.toLowerCase().replace(/[^a-z0-9_ -]+/g, '');
-      const compact = normalized.replace(/[^a-z0-9]+/g, '');
-      return (
-        PLAYTEST_3_OPTIONAL_RULE_KEYS.has(normalized) ||
-        PLAYTEST_3_OPTIONAL_RULE_KEYS.has(compact)
-      );
-    }) ?? false
-  );
 }
 
 function isAutocannonCriticalSlot(slot: ICriticalSlotEntry): boolean {

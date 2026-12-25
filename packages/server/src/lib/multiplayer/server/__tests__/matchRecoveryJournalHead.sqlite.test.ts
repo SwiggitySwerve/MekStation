@@ -1,22 +1,7 @@
 /**
- * S4 of `adopt-combat-journal-cutover-and-gm-rewind` (task 1.4): the
- * ORDINARY restart-recovery path consults the journal head.
- *
- * Until this seam `recoverActiveMatches` had exactly two paths: a
- * rewound stream (`tryFoldActivatedRewindBranch`) and everything else,
- * rebuilt from `mp_match_events` with no journal read at all. That
- * second path is the one that must stop being "the
- * legacy event table alone".
- *
- * WHAT THIS SLICE READS FROM THE JOURNAL, AND WHAT IT DOES NOT. The
- * head decides whether the stream is journal-started, which branch
- * identity it answers on, and the revision the rebuild stops at. The
- * EVENT BYTES still come from the match store, because that is where a
- * live-path branch's events live: `matchStoreBranchSegmentReader`
- * refuses any branch but `root` by name, and the journal tail cannot be
- * complete for a match whose opening events `ServerMatchHost.create`
- * persisted through `appendEvent` (row 4 pins that, and the seeding it
- * would take is owed by task 1.7 — see `r4-s2-live-head-admission-review`).
+ * Ordinary restart recovery consults the journal head. The head decides
+ * whether the stream is journal-started, which branch it answers on, and the
+ * revision the rebuild stops at. The event bytes come from the match store.
  *
  * Real boundary only: two temp-file SQLite databases opened the way
  * production opens them (match db + campaign capability db), and every
@@ -34,9 +19,9 @@ import { digestReplayCheckpointState } from '@/lib/events/replay/ReplayCheckpoin
 import { type IMatchMeta } from '@/lib/multiplayer/server/IMatchStore';
 import { MATCH_BASELINE_BRANCH_ID } from '@/lib/multiplayer/server/matchAuthorityBaseline';
 import {
-  _resetProcessShadowStatsForTests,
+  _resetJournalMirrorFailuresForTests,
   _setCombatJournalAuthorityModeForTests,
-  getProcessShadowMismatchCount,
+  getJournalMirrorFailureCount,
 } from '@/lib/multiplayer/server/matchJournalAuthority';
 import { foldMatchSession } from '@/lib/multiplayer/server/MatchSessionProjector';
 import {
@@ -141,10 +126,7 @@ function sessionFrom(events: readonly IGameEvent[]): InteractiveSession {
 /**
  * A real opening log (GameCreated + first phase), minted on a throwaway
  * in-memory store so the events are the host's own rather than a
- * hand-rolled shape hydration would reject. The JSON round-trip drops
- * `undefined` members, which the journal canonicalizer (JCS) refuses to
- * represent — the same round-trip the S3-b and checkpoint-door fixtures
- * take, and the reason `create`'s own events cannot be mirrored verbatim.
+ * hand-rolled shape hydration would reject.
  */
 async function openingEvents(): Promise<IGameEvent[]> {
   const scratch = new InMemoryMatchStore({ quiet: true });
@@ -217,7 +199,7 @@ beforeEach(async () => {
   campaignDbPath = path.join(dir, 'mekstation.db');
   resetSQLiteService();
   openCampaign();
-  _resetProcessShadowStatsForTests();
+  _resetJournalMirrorFailuresForTests();
   _setCombatJournalAuthorityModeForTests('off');
   store = openStore();
   await store.createMatch(meta());
@@ -225,7 +207,7 @@ beforeEach(async () => {
 
 afterEach(async () => {
   _setCombatJournalAuthorityModeForTests(null);
-  _resetProcessShadowStatsForTests();
+  _resetJournalMirrorFailuresForTests();
   store.close();
   resetSQLiteService();
   await rm(dir, { recursive: true, force: true, maxRetries: 3 });
@@ -233,7 +215,7 @@ afterEach(async () => {
 
 describe('restart recovery rebuilds the live host from the journal head', () => {
   it('rebuilds a mirrored stream through its journal head, matching the pre-restart state', async () => {
-    _setCombatJournalAuthorityModeForTests('shadow');
+    _setCombatJournalAuthorityModeForTests('enabled');
     const events = await commitFirstBatch();
     const before = digestReplayCheckpointState(
       foldMatchSession(MATCH_ID, events),
@@ -279,7 +261,7 @@ describe('restart recovery rebuilds the live host from the journal head', () => 
   });
 
   it('refuses typed when the journal head and the legacy log disagree, and serves nothing', async () => {
-    _setCombatJournalAuthorityModeForTests('shadow');
+    _setCombatJournalAuthorityModeForTests('enabled');
     const events = await commitFirstBatch();
     // One append straight past the batch boundary: the mirror never
     // sees it, so the legacy log now runs one revision past the head.
@@ -297,23 +279,17 @@ describe('restart recovery rebuilds the live host from the journal head', () => 
         matchId: MATCH_ID,
         reason: 'partial-history',
         evidence: [
-          `journal head '${MATCH_BASELINE_BRANCH_ID}' at revision ${events.length}; match log holds ${events.length + 1} events through revision ${events.length + 1}`,
+          `stored receipts cover missing revisions ${events.length}..${events.length - 1}; match log holds ${events.length + 1} events`,
         ],
       },
     ]);
   });
 
-  it('stays on the legacy path for a created match, because its opening events never reach the mirror', async () => {
-    // The create path at the store boundary: `ServerMatchHost.create`
-    // persists opening events through `appendEvent`
-    // (`ServerMatchHostEvents`), which is not the batch path S1's mirror
-    // hooks. The first real command batch therefore lands on a journal
-    // that is already behind and mirrors `revision-conflict`, installing
-    // NO head. THE OWED GAP: closing it means seeding the mirror at
-    // creation, which task 1.7 (S6) owns because shadow parity is the
-    // promise it falsifies. S4 is correct without it precisely because
-    // "no head" is the legacy path, byte-identical to before.
-    _setCombatJournalAuthorityModeForTests('shadow');
+  it('stays on the legacy path for a match whose opening events were never seeded into the journal', async () => {
+    // Opening events appended without a seed never reach the mirror. The
+    // first command batch is not the first of the battle, so it is not
+    // mirrored and installs no head; no head is the legacy path.
+    _setCombatJournalAuthorityModeForTests('enabled');
     const events = await openingEvents();
     for (const event of events) {
       await store.appendEvent(MATCH_ID, event);
@@ -327,8 +303,7 @@ describe('restart recovery rebuilds the live host from the journal head', () => 
       expectedPostStateDigest: null,
     });
     expect(result.kind).toBe('committed');
-    // The mirror ran and refused; the tripwire is how S6 finds out.
-    expect(getProcessShadowMismatchCount()).toBe(1);
+    expect(getJournalMirrorFailureCount()).toBe(0);
     expect(effectiveHeadBranchId()).toBeNull();
 
     coldReopen();

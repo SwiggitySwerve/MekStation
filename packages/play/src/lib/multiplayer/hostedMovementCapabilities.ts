@@ -142,12 +142,6 @@ export async function deriveHostedBattleRoster(
   };
 }
 
-export async function deriveHostedMovementCapabilities(
-  ...args: Parameters<typeof deriveHostedBattleRoster>
-): Promise<NetworkedMovementCapabilities> {
-  return (await deriveHostedBattleRoster(...args)).capabilities;
-}
-
 /**
  * Everything the derivation reads, as one string: a new mirror object with
  * the same opening keeps the same key, so it neither re-derives nor hands

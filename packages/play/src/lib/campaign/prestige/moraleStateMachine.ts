@@ -33,10 +33,6 @@ import {
 } from '@/types/campaign/Prestige';
 import { plural } from '@/utils/formatting/plural';
 
-// =============================================================================
-// Signal Weighting
-// =============================================================================
-
 /**
  * Net morale pressure from a day's signals. A positive score pushes
  * morale up, a negative score pushes it down, zero holds.
@@ -55,10 +51,6 @@ function scoreSignals(signals: IMoraleSignals): number {
   score -= signals.desertions;
   return score;
 }
-
-// =============================================================================
-// Transition Evaluation
-// =============================================================================
 
 /**
  * The outcome of evaluating one day's morale signals.
@@ -81,16 +73,9 @@ function transitionReason(
   direction: 'up' | 'down',
   signals: IMoraleSignals,
 ): string {
+  // Only a victory raises the score, so a rise always has one to name.
   if (direction === 'up') {
-    const parts: string[] = [];
-    if (signals.recentVictories > 0) {
-      parts.push(
-        plural(signals.recentVictories, 'recent victory', 'recent victories'),
-      );
-    }
-    return parts.length > 0
-      ? `Morale rose: ${parts.join(', ')}`
-      : 'Morale rose';
+    return `Morale rose: ${plural(signals.recentVictories, 'recent victory', 'recent victories')}`;
   }
   const parts: string[] = [];
   if (signals.recentDefeats > 0) {
@@ -99,7 +84,7 @@ function transitionReason(
   if (signals.payMet === false) parts.push('pay missed');
   if (signals.desertions > 0)
     parts.push(plural(signals.desertions, 'desertion'));
-  return parts.length > 0 ? `Morale fell: ${parts.join(', ')}` : 'Morale fell';
+  return `Morale fell: ${parts.join(', ')}`;
 }
 
 /**

@@ -5,6 +5,8 @@ import type {
 
 import { hashState } from '@/utils/events/hashUtils';
 
+import { isRecord, readString } from './gmInterventionHelpers';
+
 export function capturePreviewFreshness(
   state: unknown,
 ): GmCascadePreviewFreshness {
@@ -22,6 +24,9 @@ export function capturePreviewFreshness(
   return Object.freeze({ kind: 'state', fingerprint: hashState(state) });
 }
 
+/** The approval would write over something the preview never saw. */
+const CHANGED = 'Something has changed since. Open this correction again.';
+
 export function validateGmCascadePreviewFreshness(
   preview: IGmCascadePreview,
   state: unknown,
@@ -31,7 +36,7 @@ export function validateGmCascadePreviewFreshness(
 
   const { freshness } = preview;
   if (!freshness) {
-    return `Cannot approve GM ${preview.domain} cascade preview without pipeline freshness. Generate a new preview.`;
+    return CHANGED;
   }
   if (freshness.kind === 'campaign') {
     if (readString(state, 'id') !== freshness.campaignId) {
@@ -44,7 +49,7 @@ export function validateGmCascadePreviewFreshness(
       return 'Cannot approve GM cascade preview from a stale campaign date.';
     }
   } else if (hashState(state) !== freshness.fingerprint) {
-    return 'Cannot approve GM cascade preview from a stale state fingerprint.';
+    return CHANGED;
   }
   return undefined;
 }
@@ -81,12 +86,6 @@ function readCorrection(value: unknown): Record<string, unknown> | undefined {
   return isRecord(correction) ? correction : undefined;
 }
 
-function readString(value: unknown, key: string): string | undefined {
-  if (!isRecord(value)) return undefined;
-  const entry = value[key];
-  return typeof entry === 'string' ? entry : undefined;
-}
-
 function readDateIso(value: unknown, key: string): string | undefined {
   if (!isRecord(value)) return undefined;
   const entry = value[key];
@@ -94,8 +93,4 @@ function readDateIso(value: unknown, key: string): string | undefined {
   if (typeof entry !== 'string') return undefined;
   const date = new Date(entry);
   return Number.isNaN(date.getTime()) ? undefined : date.toISOString();
-}
-
-function isRecord(value: unknown): value is Record<string, unknown> {
-  return typeof value === 'object' && value !== null;
 }

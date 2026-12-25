@@ -21,6 +21,7 @@ import type {
   MovementEnhancementActivationKind,
 } from '@/types/gameplay';
 
+import { runtimeStateUnavailableReason } from '@/lib/battle-session/planning/runtimeMovementStateAvailability';
 import { GamePhase } from '@/types/gameplay';
 
 import * as movementAvailability from './movementCommandAvailability';
@@ -85,8 +86,7 @@ const MovementActivateMASCCommand: ITacticalCommand = {
   id: 'movement.activate-masc',
   label: 'Activate MASC',
   availability(ctx) {
-    const unavailable =
-      movementAvailability.movementActiveTurnUnavailableReason(ctx);
+    const unavailable = runtimeStateUnavailableReason(ctx);
     return unavailable
       ? { available: false, reason: unavailable }
       : { available: true };
@@ -101,8 +101,7 @@ const MovementActivateSuperchargerCommand: ITacticalCommand = {
   id: 'movement.activate-supercharger',
   label: 'Activate Supercharger',
   availability(ctx) {
-    const unavailable =
-      movementAvailability.movementActiveTurnUnavailableReason(ctx);
+    const unavailable = runtimeStateUnavailableReason(ctx);
     return unavailable
       ? { available: false, reason: unavailable }
       : { available: true };

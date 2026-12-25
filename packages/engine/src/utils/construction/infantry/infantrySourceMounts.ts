@@ -1,8 +1,5 @@
 import type { IUnitContract } from '@/types/contracts';
-import type {
-  IFieldGunCatalogEntry,
-  IInfantryFieldGun,
-} from '@/types/unit/InfantryInterfaces';
+import type { IInfantryFieldGun } from '@/types/unit/InfantryInterfaces';
 
 import { UnitContract } from '@/types/contracts';
 import { InfantryMotive } from '@/types/unit/InfantryInterfaces';
@@ -21,7 +18,6 @@ import {
   resolveEquipmentBV,
 } from '../equipmentBVResolver';
 import {
-  findFieldGunCatalogEntry,
   resolveFieldGunAssignmentIdentity,
   resolveFieldGunIdentity,
 } from './fieldGuns';
@@ -66,8 +62,9 @@ export type InfantryEquipmentRow = Pick<
 const FIELD_GUNS: InfantryMountLocation = 'FIELD_GUNS';
 const TROOPERS: InfantryMountLocation = 'TROOPERS';
 
-// AntiMekGear.java:48-49, EquipmentTypeLookup.java:245 (MegaMek 48fcb2f64).
-const ANTI_MEK_GEAR_RE = /^anti-?mek\s*gear$/i;
+// The display and internal names, in any letter case: AntiMekGear.java:48-49,
+// EquipmentTypeLookup.java:245, EquipmentType.java:873-897 (MegaMek 48fcb2f64).
+const ANTI_MEK_GEAR_RE = /^(?:anti-mek gear|antimekgear)$/i;
 
 export const isAntiMekGearName = (name: string | undefined): boolean =>
   typeof name === 'string' && ANTI_MEK_GEAR_RE.test(name.trim());
@@ -123,13 +120,6 @@ export function mapInfantryMountedInstallations(
       sourceRow: index,
     };
   });
-}
-
-/** The editor's field gun for a source mount; undefined when it has none. */
-export function fieldGunCatalogEntryFor(
-  mount: Pick<InfantryEquipmentRow, 'id' | 'name'>,
-): IFieldGunCatalogEntry | undefined {
-  return findFieldGunCatalogEntry(mount);
 }
 
 export const isInfantrySourceAmmo = (

@@ -2,9 +2,9 @@ import {
   CanonicalUnitService,
   getCanonicalUnitService,
 } from '@/services/units/CanonicalUnitService';
-import { Era } from '@/types/enums/Era';
 import { TechBase } from '@/types/enums/TechBase';
 import { WeightClass } from '@/types/enums/WeightClass';
+import { Era } from '@/types/temporal/Era';
 import { UnitType } from '@/types/unit/BattleMechInterfaces';
 import { MIXED_TECH_LABEL } from '@/utils/unit/unitTechLabel';
 
@@ -445,92 +445,6 @@ describe('CanonicalUnitService', () => {
       const unit = await service.getById('failing');
 
       expect(unit).toBeNull();
-    });
-  });
-
-  describe('getByIds()', () => {
-    it('should load multiple units', async () => {
-      const mockIndex = {
-        units: [
-          {
-            id: 'unit-1',
-            chassis: 'Unit1',
-            model: 'Mech',
-            tonnage: 50,
-            techBase: 'INNER_SPHERE',
-            year: 2750,
-            path: 'test/unit-1.json',
-          },
-          {
-            id: 'unit-2',
-            chassis: 'Unit2',
-            model: 'Mech',
-            tonnage: 50,
-            techBase: 'INNER_SPHERE',
-            year: 2750,
-            path: 'test/unit-2.json',
-          },
-        ],
-      };
-
-      // Pre-load the index first to avoid race conditions with parallel getById calls
-      (global.fetch as jest.Mock).mockResolvedValueOnce({
-        ok: true,
-        json: async () => mockIndex,
-      });
-      await service.getIndex();
-
-      // Now set up mocks for individual unit fetches
-      (global.fetch as jest.Mock)
-        .mockResolvedValueOnce({
-          ok: true,
-          json: async () => catalogUnit({ id: 'unit-1', chassis: 'Unit1' }),
-        })
-        .mockResolvedValueOnce({
-          ok: true,
-          json: async () => catalogUnit({ id: 'unit-2', chassis: 'Unit2' }),
-        });
-
-      const units = await service.getByIds(['unit-1', 'unit-2']);
-
-      expect(units.length).toBe(2);
-      expect(units[0].chassis).toBe('Unit1');
-      expect(units[1].chassis).toBe('Unit2');
-    });
-
-    it('should filter out null results', async () => {
-      const mockIndex = {
-        units: [
-          {
-            id: 'unit-1',
-            chassis: 'Unit1',
-            model: 'Mech',
-            tonnage: 50,
-            techBase: 'INNER_SPHERE',
-            year: 2750,
-            path: 'test/unit-1.json',
-          },
-        ],
-      };
-
-      // Pre-load the index first to avoid race conditions
-      (global.fetch as jest.Mock).mockResolvedValueOnce({
-        ok: true,
-        json: async () => mockIndex,
-      });
-      await service.getIndex();
-
-      // Now set up mocks for individual unit fetches
-      (global.fetch as jest.Mock).mockResolvedValueOnce({
-        ok: true,
-        json: async () => catalogUnit({ id: 'unit-1', chassis: 'Unit1' }),
-      });
-
-      // 'non-existent' will return null because it's not in the index
-      const units = await service.getByIds(['unit-1', 'non-existent']);
-
-      expect(units.length).toBe(1);
-      expect(units[0].chassis).toBe('Unit1');
     });
   });
 

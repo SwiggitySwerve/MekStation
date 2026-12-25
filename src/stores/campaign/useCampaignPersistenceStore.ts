@@ -56,6 +56,7 @@ import type {
   ICampaignSaveConflict,
   ICampaignSaveRefusal,
 } from './campaignSaveState';
+import type { IFailedLoadAnswer } from './campaignSaveState.types';
 
 import { ensureCampaignCombatStateMigration } from './campaignCombatStateMigration';
 import {
@@ -87,15 +88,6 @@ import {
 } from './campaignWindowCopies';
 import { useCampaignRosterStore } from './useCampaignRosterStore';
 
-// Preserve public import paths while the pure reducer owns these contracts.
-export type {
-  CampaignFlushSkipReason,
-  CampaignSaveState,
-  ICampaignFlushSkip,
-  ICampaignSaveConflict,
-  ICampaignSaveRefusal,
-} from './campaignSaveState';
-
 export const AUTO_SAVE_DEBOUNCE_MS = 2000;
 
 /** Waits before a failed save is tried again; the last one repeats. */
@@ -113,27 +105,12 @@ export const KEEPALIVE_FLUSH_BODY_CAP_BYTES = 64 * 1024;
 /**
  * The committed body `/api/campaigns/[id]/commands` answers a source
  * command with (`kind: 'committed'`).
- *
- * Structurally the wire shape, not a re-modelling of it: the route sends
- * `{ kind, events, state }`, and 6.2b adds the original receipt revision
- * and the current public head. Only the fields this bridge reads are
- * declared, and the two revisions are declared OPTIONAL because they are
- * not on the route yet.
- *
- * THE REVISIONS HERE ARE JOURNAL NUMBERS AND NOTHING ELSE. They are not
- * the `SerializedCampaign` row `version`, they cannot be converted into
- * it, and nothing in this store may assign one to `baseVersion` or to a
- * cache key. They are carried so a caller can log or correlate the
- * acknowledgement, never so a client can guess a row version from it.
+ * Only the fields this bridge reads are declared.
  */
 export interface ICampaignCommittedCommandAck {
   readonly kind: 'committed';
   /** Projected after the commit; its `campaignId` names the campaign. */
   readonly state: { readonly campaignId: string };
-  /** Journal revision of the original command receipt (6.2b). */
-  readonly receiptRevision?: number;
-  /** Current public stream head at acknowledgement (6.2b). */
-  readonly publicHead?: number;
 }
 
 /**
@@ -239,7 +216,6 @@ interface CampaignPersistenceActions {
    * are still unsaved.
    */
   resyncToServer: () => Promise<boolean>;
-  clearError: () => void;
   reportLaunchConflict: (conflict: ICampaignLaunchConflict) => void;
   clearLaunchConflict: () => void;
   reset: () => void;
@@ -791,7 +767,7 @@ async function putLiveCampaign(
   }
   if (!response.ok) {
     const { status } = response;
-    const message = `server responded ${status}`;
+    const message = `MekStation answered with error ${status}`;
     throw status >= 500 || status === 429 || status === 408
       ? new RetryableSaveError(message)
       : new Error(message);
@@ -928,9 +904,8 @@ function notifyFailedSave(message: string): void {
 function performSave(
   set: PersistenceSet,
   get: PersistenceGet,
-  baseVersionOverride?: number,
 ): Promise<CampaignPersistenceSaveResult> {
-  const queued = saveChain.then(() => runSave(set, get, baseVersionOverride));
+  const queued = saveChain.then(() => runSave(set, get));
   // The chain must survive a rejected write, or one failure would wedge every
   // later save. `runSave` resolves its own errors, so this is belt-and-braces.
   saveChain = queued.catch(() => undefined);
@@ -948,7 +923,6 @@ function performSave(
 async function runSave(
   set: PersistenceSet,
   get: PersistenceGet,
-  baseVersionOverride?: number,
   mayResend = true,
 ): Promise<CampaignPersistenceSaveResult> {
   // A load in flight is about to replace `baseVersion`; writing before it
@@ -983,13 +957,13 @@ async function runSave(
   if (get().legacyUnadopted) {
     return { status: 'skipped' };
   }
-  const baseVersion = baseVersionOverride ?? get().baseVersion;
+  const baseVersion = get().baseVersion;
   const savedEditSeq = get().editSeq;
   // A load or reset during the request owns what happens next: no retry.
   const generation = loadGeneration;
   // This attempt stands in for a waiting retry.
   if (waitingRetry !== null) clearAutoSaveTimer();
-  dispatchSaveEvent(set, { type: 'operation-started', operation: 'save' });
+  dispatchSaveEvent(set, { type: 'operation-started' });
 
   try {
     const attempt = await putLiveCampaign(campaignId, baseVersion, get());
@@ -1032,7 +1006,7 @@ async function runSave(
       generation === loadGeneration &&
       adoptOwnRefusingRow(set, campaignId, attempt.conflictServerRecord)
     ) {
-      return runSave(set, get, undefined, false);
+      return runSave(set, get, false);
     }
 
     noteEditsRefused(campaignId);
@@ -1085,7 +1059,6 @@ async function runSave(
       generation === loadGeneration;
     dispatchSaveEvent(set, {
       type: 'operation-failed',
-      operation: 'save',
       message,
       retries,
     });
@@ -1121,6 +1094,13 @@ function loadCampaignAction(
   };
 }
 
+/** The server answered a load, but not with the campaign. */
+class FailedLoad extends Error {
+  constructor(readonly answer: IFailedLoadAnswer) {
+    super(`MekStation answered with error ${answer.status}`);
+  }
+}
+
 /**
  * With a `guard` (a guarded refresh) a false check stops the load before any
  * further write, status and error included, and maxima are staged, not saved.
@@ -1137,8 +1117,7 @@ async function runLoad(
   const current = guard ?? (() => true);
   {
     if (!current()) return false;
-    if (!guard)
-      dispatchSaveEvent(set, { type: 'operation-started', operation: 'load' });
+    if (!guard) dispatchSaveEvent(set, { type: 'operation-started' });
     try {
       const response = await fetchCampaignRecord(id);
       if (!current()) return false;
@@ -1153,11 +1132,10 @@ async function runLoad(
           rehydratedCampaignId: readRehydratedCampaignId(),
           serverLookup: 'absent',
         });
-        if (offer.kind === 'adoptable') {
-          dispatchSaveEvent(set, { type: 'record-missing', adoptable: true });
-          return false;
-        }
-        dispatchSaveEvent(set, { type: 'record-missing', adoptable: false });
+        dispatchSaveEvent(set, {
+          type: 'record-missing',
+          adoptable: offer.kind === 'adoptable',
+        });
         return false;
       }
       if (response.status === 426) {
@@ -1173,7 +1151,11 @@ async function runLoad(
         }
       }
       if (!response.ok) {
-        throw new Error(`server responded ${response.status}`);
+        // The home door refuses with an HTML page, which has no code.
+        const body = (await response.json().catch(() => null)) as {
+          code?: string;
+        } | null;
+        throw new FailedLoad({ status: response.status, code: body?.code });
       }
       const migrated = migrateClientRecord(
         (await response.json()) as SerializedCampaign,
@@ -1345,8 +1327,8 @@ async function runLoad(
       if (current()) {
         dispatchSaveEvent(set, {
           type: 'operation-failed',
-          operation: 'load',
           message,
+          failedLoad: error instanceof FailedLoad ? error.answer : undefined,
         });
       }
       return false;
@@ -1376,7 +1358,7 @@ async function runAdoptLegacyCampaign(
   if (!offered) {
     return false;
   }
-  dispatchSaveEvent(set, { type: 'operation-started', operation: 'adopt' });
+  dispatchSaveEvent(set, { type: 'operation-started' });
   try {
     const envelope = buildSerializedCampaign(
       campaign,
@@ -1403,7 +1385,7 @@ async function runAdoptLegacyCampaign(
       }
     }
     if (!response.ok) {
-      throw new Error(`server responded ${response.status}`);
+      throw new Error(`MekStation answered with error ${response.status}`);
     }
     const record = (await response.json()) as SerializedCampaign;
     applySavedRecord(set, record);
@@ -1414,7 +1396,6 @@ async function runAdoptLegacyCampaign(
     const message = error instanceof Error ? error.message : 'adoption failed';
     dispatchSaveEvent(set, {
       type: 'operation-failed',
-      operation: 'adopt',
       message,
     });
     return false;
@@ -1848,6 +1829,7 @@ function resolveConflictTakeServerAction(
       migrated.campaignId,
       migrated.body.rosterProjection,
     );
+    writeCachedCampaignKey(migrated);
     dispatchSaveEvent(set, {
       type: 'conflict-record-taken',
       record: migrated,
@@ -1922,9 +1904,6 @@ function createPersistenceActions(
     adoptLegacyCampaign: () => runAdoptLegacyCampaign(set, get),
     resolveConflictTakeServer: resolveConflictTakeServerAction(set, get),
     resyncToServer: resyncToServerAction(get),
-    clearError: () => {
-      dispatchSaveEvent(set, { type: 'error-cleared' });
-    },
     // A launch refusal is recorded, never thrown away into a message
     // string: the code and the active head are what let the surface offer
     // a resync instead of "something went wrong".

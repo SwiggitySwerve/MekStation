@@ -34,8 +34,6 @@ const pilot = (xp: number): IPilot => ({
     defeats: 0,
     draws: 0,
     totalKills: 0,
-    killRecords: [],
-    missionHistory: [],
     xp,
     totalXpEarned: xp,
     rank: 'MechWarrior',
@@ -79,8 +77,14 @@ const paidTraining = (funds: number) =>
     </ToastProvider>,
   );
 
-it('shows the C-bill price beside the XP price', () => {
+it('shows the C-bill price beside the XP price, and the rule', () => {
   paidTraining(10_000_000);
+
+  expect(
+    screen.getByText(
+      'As in MekHQ, each step costs the XP price of the level it reaches.',
+    ),
+  ).toBeInTheDocument();
 
   const [gunnery] = screen.getAllByRole('button', { name: 'Upgrade' });
   expect(gunnery).toBeEnabled();
@@ -101,8 +105,8 @@ it('refuses an upgrade the campaign cannot pay for, in words', () => {
 
 it('pays for a priced step in one save and shows why it was refused', async () => {
   global.fetch = jest.fn();
-  const loadPilots = jest.fn(async () => {});
-  usePilotStore.setState({ loadPilots, error: null });
+  const refreshPilot = jest.fn(async () => {});
+  usePilotStore.setState({ refreshPilot, error: null });
   jest
     .mocked(trainForMoney)
     .mockResolvedValueOnce({ applied: false, reason: 'Look again.' })
@@ -115,11 +119,11 @@ it('pays for a priced step in one save and shows why it was refused', async () =
 
   await upgrade();
   expect(screen.getByText('Look again.')).toBeInTheDocument();
-  expect(loadPilots).not.toHaveBeenCalled();
+  expect(refreshPilot).not.toHaveBeenCalled();
 
   await upgrade();
   expect(screen.queryByText('Look again.')).not.toBeInTheDocument();
-  expect(loadPilots).toHaveBeenCalledTimes(1);
+  expect(refreshPilot.mock.calls).toEqual([['progression-pilot']]);
   expect(trainForMoney).toHaveBeenCalledWith(
     expect.objectContaining({ id: 'progression-pilot' }),
     'gunnery',

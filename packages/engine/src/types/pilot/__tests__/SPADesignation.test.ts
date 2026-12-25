@@ -4,39 +4,15 @@
  */
 
 import {
-  catalogDesignationToKind,
   isRangeBracketDesignation,
   isTargetDesignation,
   isTerrainDesignation,
   isWeaponCategoryDesignation,
   isWeaponTypeDesignation,
   legacyDesignationToTyped,
-  SPA_DESIGNATION_KINDS,
   SPA_DESIGNATION_SCHEMA,
   type ISPADesignation,
 } from '@/types/pilot/SPADesignation';
-
-describe('SPA_DESIGNATION_KINDS', () => {
-  it('mirrors every catalog SPADesignationType', () => {
-    expect(SPA_DESIGNATION_KINDS).toEqual([
-      'weapon_type',
-      'weapon_category',
-      'range_bracket',
-      'target',
-      'terrain',
-      'skill',
-      'unit_type',
-    ]);
-  });
-});
-
-describe('catalogDesignationToKind', () => {
-  it('passes through identity for every catalog slug', () => {
-    for (const k of SPA_DESIGNATION_KINDS) {
-      expect(catalogDesignationToKind(k)).toBe(k);
-    }
-  });
-});
 
 describe('Type guards', () => {
   const wpn: ISPADesignation = {

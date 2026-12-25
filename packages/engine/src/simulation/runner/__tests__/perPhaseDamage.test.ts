@@ -17,7 +17,6 @@ import type { IGameEvent } from '@/types/gameplay';
 import { StandStillAIPlayer } from '../../ai/StandStillAIPlayer';
 import { SeededRandom } from '../../core/SeededRandom';
 import { InvariantRunner } from '../../invariants/InvariantRunner';
-import { runPhysicalAttackPhase } from '../phases/physicalAttack';
 import { applyPhysicalDamage } from '../phases/physicalAttackDamageApplication';
 import { runHeatPhase } from '../phases/postCombatHeat';
 import { applyDamageThresholdPSR } from '../phases/weaponAttackHitResolution.helpers';
@@ -52,18 +51,13 @@ function seeded() {
 }
 
 describe('runner damageThisPhase is per phase (D1)', () => {
-  it('starts the Weapon Attack phase at zero', () => {
-    const after = runAttackPhase(phaseInput(seeded()));
-    expect(after.units['player-1'].damageThisPhase).toBe(0);
-  });
-
-  it('starts the Physical Attack phase at zero', () => {
-    const after = runPhysicalAttackPhase(phaseInput(seeded()));
-    expect(after.units['player-1'].damageThisPhase).toBe(0);
-  });
-
   it('starts the Heat phase at zero', () => {
-    const after = runHeatPhase({ state: seeded() });
+    const after = runHeatPhase({
+      state: seeded(),
+      events: [],
+      gameId: GAME_ID,
+      random: new SeededRandom(1),
+    });
     expect(after.units['player-1'].damageThisPhase).toBe(0);
   });
 

@@ -22,9 +22,8 @@ export const NEVER_HIDDEN: PhysicalTargetHidden = () => false;
 export function physicalTargetHiddenPredicate(
   session: IGameSession | null,
   grid: IHexGrid | null,
-  viewerSide: GameSide = GameSide.Player,
 ): PhysicalTargetHidden {
   if (!session || session.config.fogOfWar !== true) return NEVER_HIDDEN;
-  const viewer = buildViewerVisibility(session, grid, viewerSide);
+  const viewer = buildViewerVisibility(session, grid, GameSide.Player);
   return (unitId) => isUnitHiddenFromViewer(viewer, unitId);
 }

@@ -17,7 +17,6 @@ interface UnitEditorWithRoutingTabContentProps {
   activeTabId: CustomizerTabId;
   selectedEquipmentId: string | null;
   onSelectEquipment: (id: string | null) => void;
-  workbench?: boolean;
   /** Opens another customizer tab, e.g. from the Overview readiness rows. */
   onNavigate?: (tabId: CustomizerTabId) => void;
 }
@@ -26,7 +25,6 @@ export function UnitEditorWithRoutingTabContent({
   activeTabId,
   selectedEquipmentId,
   onSelectEquipment,
-  workbench = false,
   onNavigate,
 }: UnitEditorWithRoutingTabContentProps): React.ReactElement {
   return (
@@ -58,7 +56,6 @@ export function UnitEditorWithRoutingTabContent({
       {activeTabId === 'criticals' && (
         <ErrorBoundary componentName="CriticalSlotsTab">
           <CriticalSlotsTab
-            hideLoadoutTray={!workbench}
             selectedEquipmentId={selectedEquipmentId}
             onSelectEquipment={onSelectEquipment}
           />

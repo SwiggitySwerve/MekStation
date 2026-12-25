@@ -1,4 +1,7 @@
-import type { IMovementWaterCapability } from '@/types/gameplay';
+import type {
+  IMovementWaterCapability,
+  MovementTravelMode,
+} from '@/types/gameplay';
 
 import {
   TerrainType,
@@ -6,9 +9,9 @@ import {
 } from '@/types/gameplay/TerrainTypes';
 
 import type { IMovementCostContext } from './costContext';
-import type { UnitMovementType } from './types';
 
 import { usesCoreWater } from '../coreRules';
+import { hasOptionalRule, hasPlaytest2Rule } from '../optionalRuleKeys';
 import { isRunningMovementStep } from './mode';
 
 function hasAmphibiousWaterMovement(
@@ -19,7 +22,7 @@ function hasAmphibiousWaterMovement(
   );
 }
 
-function isWaterRunExemptMotive(movementType: UnitMovementType): boolean {
+function isWaterRunExemptMotive(movementType: MovementTravelMode): boolean {
   return (
     movementType === 'hover' ||
     movementType === 'naval' ||
@@ -36,12 +39,12 @@ function isWaterRunExemptMotive(movementType: UnitMovementType): boolean {
  * rule (CoreRulesMovement.java:60-83).
  */
 function isMekRunWaterExempt(
-  movementType: UnitMovementType,
+  movementType: MovementTravelMode,
   context: IMovementCostContext,
 ): boolean {
   if (
     !usesCoreWater(context.optionalRules) &&
-    !hasOptionalRule(context.optionalRules ?? [], PLAYTEST_2_OPTIONAL_RULE_KEY)
+    !hasPlaytest2Rule(context.optionalRules)
   ) {
     return false;
   }
@@ -49,7 +52,10 @@ function isMekRunWaterExempt(
   return movementType === 'walk' || movementType === 'run';
 }
 
-function isWaterDepthCostExemptMotive(movementType: UnitMovementType): boolean {
+/** Moves on, over or under water at no extra cost, whatever its depth. */
+export function isWaterDepthCostExemptMotive(
+  movementType: MovementTravelMode,
+): boolean {
   return (
     movementType === 'jump' ||
     movementType === 'hover' ||
@@ -64,12 +70,12 @@ function isWaterDepthCostExemptMotive(movementType: UnitMovementType): boolean {
   );
 }
 
-function isMekSwimMovement(movementType: UnitMovementType): boolean {
+function isMekSwimMovement(movementType: MovementTravelMode): boolean {
   return movementType === 'biped_swim' || movementType === 'quad_swim';
 }
 
 export function blocksWaterMovement(
-  movementType: UnitMovementType,
+  movementType: MovementTravelMode,
   context: IMovementCostContext,
 ): boolean {
   const isRunningWaterEntry = isRunningMovementStep(
@@ -96,7 +102,7 @@ export function blocksWaterMovement(
 }
 
 export function waterMovementCostModifier(
-  movementType: UnitMovementType,
+  movementType: MovementTravelMode,
   waterLevel: number,
   context: IMovementCostContext,
 ): number {
@@ -111,21 +117,11 @@ export function waterMovementCostModifier(
     return 2;
   }
   if (waterLevel === 1) return 1;
-  return hasOptionalRule(
-    context.optionalRules ?? [],
-    PLAYTEST_2_OPTIONAL_RULE_KEY,
-  )
-    ? 2
-    : 3;
+  return hasPlaytest2Rule(context.optionalRules) ? 2 : 3;
 }
 
 const ROAD_LEVEL_DIRT = 3;
 const ROAD_LEVEL_GRAVEL = 4;
-const TAC_OPS_INFANTRY_PAVEMENT_BONUS_OPTION_KEYS = new Set([
-  'tacopsinfpavebonus',
-  'advancedtacopsinfpavebonus',
-]);
-const PLAYTEST_2_OPTIONAL_RULE_KEY = 'playtest2';
 
 function isPavedRoadFeature(feature: ITerrainFeature): boolean {
   return (
@@ -144,7 +140,7 @@ export function isPavementSurfaceFeature(feature: ITerrainFeature): boolean {
 }
 
 export function isPavementRoadBonusEligibleMode(
-  movementType: UnitMovementType,
+  movementType: MovementTravelMode,
   context: Pick<
     IMovementCostContext,
     'optionalRules' | 'pavementRoadBonusProfile'
@@ -163,15 +159,9 @@ export function isPavementRoadBonusEligibleMode(
 
 export function isPavementRoadBonusSurfaceFeature(
   feature: ITerrainFeature,
-  movementType: UnitMovementType,
+  movementType: MovementTravelMode,
 ): boolean {
-  if (
-    feature.type === TerrainType.Bridge ||
-    feature.type === TerrainType.Pavement ||
-    isPavedRoadFeature(feature)
-  ) {
-    return true;
-  }
+  if (isPavementSurfaceFeature(feature)) return true;
   if (feature.type !== TerrainType.Road) return false;
   if (feature.level === ROAD_LEVEL_DIRT) return movementType === 'hover';
   if (feature.level === ROAD_LEVEL_GRAVEL) {
@@ -181,7 +171,7 @@ export function isPavementRoadBonusSurfaceFeature(
 }
 
 export function bridgeClearanceBlockedReason(
-  movementType: UnitMovementType,
+  movementType: MovementTravelMode,
   bridgeLevel: number | null,
   surfaceElevation: number,
   waterLevel: number,
@@ -206,7 +196,7 @@ export function bridgeClearanceBlockedReason(
   return `${formatMovementModeForReason(movementType)} movement lacks bridge clearance`;
 }
 
-export function paysElevationCost(movementType: UnitMovementType): boolean {
+export function paysElevationCost(movementType: MovementTravelMode): boolean {
   return (
     movementType !== 'jump' &&
     movementType !== 'vtol' &&
@@ -218,15 +208,11 @@ export function paysElevationCost(movementType: UnitMovementType): boolean {
   );
 }
 
-function hasGroundElevationLimit(movementType: UnitMovementType): boolean {
-  return paysElevationCost(movementType);
-}
-
 export function maxElevationChangeForMovementType(
-  movementType: UnitMovementType,
+  movementType: MovementTravelMode,
   context: Pick<IMovementCostContext, 'movementTerrainProfile'> = {},
 ): number | null {
-  if (!hasGroundElevationLimit(movementType)) return null;
+  if (!paysElevationCost(movementType)) return null;
   if (context.movementTerrainProfile === 'infantry') return 1;
   if (
     movementType === 'tracked' ||
@@ -238,7 +224,9 @@ export function maxElevationChangeForMovementType(
   return 2;
 }
 
-export function requiresWaterTerrain(movementType: UnitMovementType): boolean {
+export function requiresWaterTerrain(
+  movementType: MovementTravelMode,
+): boolean {
   return (
     movementType === 'naval' ||
     movementType === 'hydrofoil' ||
@@ -248,17 +236,17 @@ export function requiresWaterTerrain(movementType: UnitMovementType): boolean {
 }
 
 export function requiresOpenWaterTerrain(
-  movementType: UnitMovementType,
+  movementType: MovementTravelMode,
 ): boolean {
   return movementType === 'naval' || movementType === 'hydrofoil';
 }
 
-export function requiresRailTerrain(movementType: UnitMovementType): boolean {
+export function requiresRailTerrain(movementType: MovementTravelMode): boolean {
   return movementType === 'rail' || movementType === 'maglev';
 }
 
 export function formatMovementModeForReason(
-  movementType: UnitMovementType,
+  movementType: MovementTravelMode,
 ): string {
   switch (movementType) {
     case 'vtol':
@@ -279,22 +267,9 @@ export function formatMovementModeForReason(
 function hasTacOpsInfantryPavementBonus(
   optionalRules: readonly string[],
 ): boolean {
-  return optionalRules.some((rule) =>
-    TAC_OPS_INFANTRY_PAVEMENT_BONUS_OPTION_KEYS.has(
-      normalizedOptionalRuleKey(rule),
-    ),
+  return hasOptionalRule(
+    optionalRules,
+    'tacopsinfpavebonus',
+    'advancedtacopsinfpavebonus',
   );
-}
-
-function hasOptionalRule(
-  optionalRules: readonly string[],
-  expectedKey: string,
-): boolean {
-  return optionalRules.some(
-    (rule) => normalizedOptionalRuleKey(rule) === expectedKey,
-  );
-}
-
-function normalizedOptionalRuleKey(rule: string): string {
-  return rule.toLowerCase().replace(/[^a-z0-9]+/g, '');
 }

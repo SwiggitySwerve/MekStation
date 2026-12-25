@@ -17,6 +17,8 @@ import { entryAt } from '@/utils/indexed';
 import type { IWeapon } from '../../ai/types';
 import type { SeededRandom } from '../../core/SeededRandom';
 
+import { applyRunnerHeatPilotDamage } from './heatPilotDamage';
+import { applyRunnerStartupAttempt } from './heatStartup';
 import {
   computeHeatAccounting,
   createHeatEmissionContext,
@@ -26,10 +28,8 @@ import {
   applyHeatAmmoExplosions,
   applyHeatBlueShield,
   applyHeatCriticalDamage,
-  applyHeatPilotDamage,
   applyHeatRadicalSinks,
   applyHeatShutdownCheck,
-  applyHeatStartup,
   commitHeatPhaseUnit,
   type CriticalSlotManifestsByUnit,
   wakePilotIfConsciousnessReturns,
@@ -38,9 +38,9 @@ import { resetPhaseDamage } from './utils';
 
 export function runHeatPhase(options: {
   state: IGameState;
-  events?: IGameEvent[];
-  gameId?: string;
-  random?: SeededRandom;
+  events: IGameEvent[];
+  gameId: string;
+  random: SeededRandom;
   /**
    * Per `add-combat-fidelity-suite` Phase 1: per-unit hydrated weapon
    * list, keyed by runner unit id. When supplied, weapon heat is
@@ -64,7 +64,7 @@ export function runHeatPhase(options: {
   } = options;
   let currentState = { ...resetPhaseDamage(state) };
   const emission = createHeatEmissionContext(options);
-  const turnEvents = (options.events ?? state.turnEvents).filter(
+  const turnEvents = options.events.filter(
     (event) => event.turn === state.turn && event.gameId === state.gameId,
   );
 
@@ -102,13 +102,15 @@ export function runHeatPhase(options: {
       heatPhaseUnit,
       accounting.newHeat,
     );
-    heatPhaseUnit = applyHeatStartup({
+    heatPhaseUnit = applyRunnerStartupAttempt({
       unit: heatPhaseUnit,
       unitId,
       heat: accounting.newHeat,
       turn: currentState.turn,
+      events: emission.events,
+      gameId: emission.gameId,
+      d6Roller: emission.d6Roller,
       hotDogTargetNumberModifier: accounting.hotDogTargetNumberModifier,
-      emission,
     });
 
     const shutdownResult =
@@ -140,26 +142,30 @@ export function runHeatPhase(options: {
     // An explosion's criticals add to the damage counted at the phase start.
     const componentDamage =
       ammoResult.unit.componentDamage ?? accounting.componentDamage;
-    heatPhaseUnit = applyHeatPilotDamage({
+    heatPhaseUnit = applyRunnerHeatPilotDamage({
       unit: ammoResult.unit,
       unitId,
       heat: accounting.newHeat,
+      lifeSupportHits: componentDamage.lifeSupport ?? 0,
       turn: currentState.turn,
-      componentDamage,
+      events: emission.events,
+      gameId: emission.gameId,
+      d6Roller: emission.d6Roller,
       hotDogTargetNumberModifier: accounting.hotDogTargetNumberModifier,
       maxTechHeatScale,
-      emission,
     });
 
-    const criticalResult = applyHeatCriticalDamage({
-      unit: heatPhaseUnit,
+    currentState = applyHeatCriticalDamage({
+      state: {
+        ...currentState,
+        units: { ...currentState.units, [unitId]: heatPhaseUnit },
+      },
       unitId,
       heat: accounting.newHeat,
-      turn: currentState.turn,
-      componentDamage,
       hotDogTargetNumberModifier: accounting.hotDogTargetNumberModifier,
       maxTechHeatScale,
       manifestsByUnit,
+      optionalRules: options.optionalRules,
       emission,
     });
     currentState = commitHeatPhaseUnit({
@@ -167,13 +173,12 @@ export function runHeatPhase(options: {
       unitId,
       // A pilot comes to after the heat of the turn is settled.
       unit: wakePilotIfConsciousnessReturns({
-        unit: criticalResult.unit,
+        unit: entryAt(currentState.units, unitId),
         turn: currentState.turn,
         emission,
       }),
       heat: accounting.newHeat,
       shutdown: shutdownResult.shutdown,
-      criticalEvents: criticalResult.criticalEvents,
     });
     currentState = applyHeatBlueShield(currentState, unitId, emission);
   }

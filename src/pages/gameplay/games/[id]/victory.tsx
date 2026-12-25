@@ -32,10 +32,7 @@ import {
   PostBattleResultLinks,
   useIsActiveQuickGameMatch,
 } from '@/components/gameplay/post-battle/PostBattleResultLinks';
-import {
-  UNIT_RESULT_COLUMNS,
-  UNIT_RESULT_TABLE_CLASS,
-} from '@/components/gameplay/post-battle/unitResultColumns';
+import { UNIT_RESULT_COLUMNS } from '@/components/gameplay/post-battle/unitResultColumns';
 import { useNamedReport } from '@/components/gameplay/post-battle/useNamedReport';
 import {
   unitStatusKind,
@@ -43,7 +40,7 @@ import {
   UNIT_STATUS_TONE,
 } from '@/components/gameplay/soloReview/unitStatusWording';
 import { CompletedVolley } from '@/components/gameplay/turnSequence/LocalTurnBar';
-import { Button, buttonClasses } from '@/components/ui/Button';
+import { buttonClasses } from '@/components/ui/Button';
 import { DataTable } from '@/components/ui/DataTable';
 import { LoadingState } from '@/components/ui/LoadingState';
 import { PageError } from '@/components/ui/PageLayout';
@@ -67,8 +64,6 @@ export interface VictoryScreenProps {
   readonly playerSide?: GameSide;
   /** Pilot name lookup keyed by unit id. */
   readonly pilotNames?: Record<string, string>;
-  /** Optional callback for the back button (defaults to a Link). */
-  readonly onBack?: () => void;
   /**
    * Per `wire-encounter-to-campaign-round-trip` Wave 5 (task 4.1): when
    * the session is part of a campaign (config.contractId set), surface
@@ -95,7 +90,6 @@ export function VictoryScreen({
   session,
   playerSide = GameSide.Player,
   pilotNames = {},
-  onBack,
   reviewHref = null,
   showQuickGameResults = false,
 }: VictoryScreenProps): React.ReactElement {
@@ -126,7 +120,7 @@ export function VictoryScreen({
           </span>
         );
       },
-      className: 'text-right font-medium',
+      className: '@min-[34rem]:text-right font-medium',
     },
   ];
 
@@ -175,8 +169,8 @@ export function VictoryScreen({
             data-testid="victory-unit-summary"
           >
             <DataTable
-              label="Unit results"
-              className={UNIT_RESULT_TABLE_CLASS}
+              label="Unit Results"
+              blocks
               columns={unitColumns}
               rows={report.units}
               rowKey={(unit) => unit.unitId}
@@ -204,24 +198,14 @@ export function VictoryScreen({
                 Continue to Review
               </Link>
             ) : null}
-            {onBack ? (
-              <Button
-                variant={reviewHref ? 'secondary' : 'primary'}
-                onClick={onBack}
-                data-testid="victory-back"
-              >
-                Back to Encounter Hub
-              </Button>
-            ) : (
-              <Link
-                prefetch={false}
-                href="/gameplay/encounters"
-                className={buttonClasses(reviewHref ? 'secondary' : 'primary')}
-                data-testid="victory-back"
-              >
-                Back to Encounter Hub
-              </Link>
-            )}
+            <Link
+              prefetch={false}
+              href="/gameplay/encounters"
+              className={buttonClasses(reviewHref ? 'secondary' : 'primary')}
+              data-testid="victory-back"
+            >
+              Back to Encounter Hub
+            </Link>
             <SaveReplayButton gameId={session.id} events={session.events} />
             <PostBattleResultLinks
               matchId={session.id}

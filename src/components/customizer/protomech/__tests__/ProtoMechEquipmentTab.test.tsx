@@ -113,12 +113,6 @@ const mountsOf = (store: Store, equipmentId: string) =>
   store.getState().equipment.filter((m) => m.equipmentId === equipmentId);
 
 describe('ProtoMechEquipmentTab', () => {
-  it('is a real editor, not the placeholder', () => {
-    renderWith(unit('Centaur.json'));
-    expect(screen.getByTestId('protomech-equipment-tab')).toBeInTheDocument();
-    expect(screen.queryByText(/coming soon/i)).toBeNull();
-  });
-
   it('offers a ProtoMech weapon and not one the pin excludes from ProtoMechs', () => {
     renderWith(unit('Centaur.json'));
     expect(
@@ -147,18 +141,6 @@ describe('ProtoMechEquipmentTab', () => {
         protoLaser.name,
       ),
     ).toBeInTheDocument();
-  });
-
-  it('moves a mount to an arm through the store', () => {
-    const store = unit('Centaur.json');
-    renderWith(store);
-    fireEvent.click(
-      screen.getByRole('button', { name: `Add ${protoLaser.name}` }),
-    );
-    fireEvent.change(screen.getByLabelText(`Location of ${protoLaser.name}`), {
-      target: { value: L.RIGHT_ARM },
-    });
-    expect(mountsOf(store, protoLaser.id)[0].location).toBe(L.RIGHT_ARM);
   });
 
   it('offers the Main Gun only when the unit has one', () => {
@@ -304,4 +286,29 @@ describe('ProtoMech Equipment edits survive save and reopen', () => {
     expect(mount?.location).toBe(L.LEFT_ARM);
     expect(reopened.equipment).toHaveLength(store.getState().equipment.length);
   });
+});
+
+it('keeps the main gun weapon id on what is mounted in the main gun', () => {
+  const store = unit('Centaur.json');
+  store.getState().clearAllEquipment();
+  store.getState().setMainGun(true);
+  store.getState().addEquipment(protoLaser, L.TORSO);
+  const [mount] = store.getState().equipment;
+
+  store.getState().updateEquipmentLocation(mount.id, L.MAIN_GUN);
+  expect(store.getState().mainGunWeaponId).toBe(protoLaser.id);
+
+  store.getState().updateEquipmentLocation(mount.id, L.TORSO);
+  expect(store.getState().mainGunWeaponId).toBeUndefined();
+
+  store.getState().updateEquipmentLocation(mount.id, L.MAIN_GUN);
+  store.getState().setMainGun(false);
+  store.getState().setMainGun(true);
+  expect(store.getState().mainGunWeaponId).toBe(protoLaser.id);
+
+  store.getState().removeEquipment(mount.id);
+  expect(store.getState().mainGunWeaponId).toBeUndefined();
+
+  store.getState().addEquipment(protoLaser, L.MAIN_GUN);
+  expect(store.getState().mainGunWeaponId).toBe(protoLaser.id);
 });

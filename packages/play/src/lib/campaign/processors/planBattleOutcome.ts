@@ -24,16 +24,17 @@ import type {
 import type { IPilotBattleRecord } from '@/types/pilot';
 import type { IPilot } from '@/types/pilot/PilotInterfaces';
 
-import { CampaignPilotStatus } from '@/types/campaign/CampaignInterfaces';
+import { CampaignPilotStatus } from '@/types/campaign/CampaignPilotStatus';
 import { plural } from '@/utils/formatting/plural';
 
-import type { IContractFulfilledEvent } from '../contractFulfillmentBus';
 import type { IDayEvent } from '../dayPipeline';
 import type { ISkippedNonFiniteUnitLocation } from './postBattleProcessor.helpers';
 
 import { withAppliedOn, withoutStoredLog } from '../appliedOutcomes';
+import { withoutUsedBombs } from '../battle/bombStores';
 import { planOutcomeUnitWrites } from '../battleUnitManifest';
 import { offerBattleLosses } from '../contracts/battleLossCompensation';
+import { offerFollowUp } from '../contracts/followUpContract';
 import { personnelNews } from '../dayPipeline';
 import {
   applyContractStanding,
@@ -64,7 +65,6 @@ export interface IPostBattleApplied {
   readonly unitsUpdated: readonly string[];
   readonly contractUpdated: string | null;
   readonly skippedDuplicate: boolean;
-  readonly errors: readonly string[];
   /**
    * Delta locations not written because their value was not a finite
    * number (an engine-side gap; see `applyUnitDelta`). Empty when clean.
@@ -92,8 +92,6 @@ export interface IPlanBattleOutcomeInput {
 
 /** Commit-time effects the caller performs after committing the plan. */
 export interface IBattleOutcomeEffects {
-  /** Publish on the contract fulfillment bus; null when no contract settled. */
-  readonly contractFulfilled: IContractFulfilledEvent | null;
   /** Write to the device-local quarantine store (R3); already pending on the campaign. */
   readonly quarantineRecords: readonly IUnappliedDeltaQuarantineRecord[];
   /**
@@ -129,11 +127,7 @@ export function isBattleOutcomeApplied(
   return (campaign.processedBattleIds ?? []).includes(matchId);
 }
 
-const counted = (count: number, word: string): string =>
-  `${count} ${word}${count === 1 ? '' : 's'}`;
-
 const NO_EFFECTS: IBattleOutcomeEffects = {
-  contractFulfilled: null,
   quarantineRecords: [],
   awards: null,
 };
@@ -156,7 +150,6 @@ export function planBattleOutcome({
         unitsUpdated: [],
         contractUpdated: null,
         skippedDuplicate: true,
-        errors: [],
         skippedNonFiniteLocations: [],
       },
       events: [],
@@ -260,6 +253,10 @@ export function planBattleOutcome({
     nowIso,
     plan.appliedManifest,
   );
+  const partsInventory = withoutUsedBombs(
+    campaign.partsInventory,
+    outcome.unitDeltas,
+  );
   const contractClosure = terminalContract
     ? applyContractClosure(campaign, terminalContract, nowIso)
     : null;
@@ -284,6 +281,7 @@ export function planBattleOutcome({
     pendingBattleOutcomes: remainingQueue,
     processedBattleIds: [...processed, outcome.matchId],
     unitCombatStates: unitStates,
+    ...(partsInventory && { partsInventory }),
     unitPrestige: updatedPrestige,
     recentlyAppliedOutcomes: recentlyApplied,
     ...unapplied.campaignFields,
@@ -309,6 +307,10 @@ export function planBattleOutcome({
         plan,
       })
     : { campaign: updatedCampaign, events: [] };
+  const followUp =
+    writesVault && terminalContract
+      ? offerFollowUp(losses.campaign, terminalContract)
+      : { campaign: losses.campaign, events: [] };
   const mission = missions.get(outcome.contractId ?? '');
   const events: IDayEvent[] = [
     {
@@ -316,7 +318,7 @@ export function planBattleOutcome({
       description: [
         'Battle recorded',
         mission && ` for "${mission.name}"`,
-        `: ${counted(pilotsUpdated.length, 'pilot')}, ${counted(unitsUpdated.length, 'unit')}`,
+        `: ${plural(pilotsUpdated.length, 'pilot')}, ${plural(unitsUpdated.length, 'unit')}`,
       ]
         .filter(Boolean)
         .join(''),
@@ -386,7 +388,7 @@ export function planBattleOutcome({
       ),
     );
   }
-  events.push(...losses.events);
+  events.push(...followUp.events, ...losses.events);
   for (const entry of roster) {
     const patch = pilotPatches.get(entry.pilotId);
     const killed =
@@ -432,29 +434,19 @@ export function planBattleOutcome({
     );
   }
   return {
-    campaign: losses.campaign,
+    campaign: followUp.campaign,
     summary: {
       matchId: outcome.matchId,
       pilotsUpdated,
       unitsUpdated,
       contractUpdated: updatedContract?.id ?? null,
       skippedDuplicate: false,
-      errors,
       skippedNonFiniteLocations,
     },
     events,
     pilotPatches,
     battleRecords,
     effects: {
-      contractFulfilled: contractDelta?.flippedToTerminal
-        ? {
-            contractId: contractDelta.contract.id,
-            newStatus: contractDelta.contract.status,
-            matchId: outcome.matchId,
-            playerWon: wonByPlayer,
-            publishedAt: nowIso,
-          }
-        : null,
       quarantineRecords: unapplied.records,
       // A co-op guest grants nothing; its pilots earn through the host's
       // apply (P4(a)). Only the roster pilots who fought are evaluated.

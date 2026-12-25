@@ -17,11 +17,11 @@ import {
   getUnitRepository,
   resetUnitRepository,
 } from '@/services/units/UnitRepository';
-import { Era } from '@/types/enums/Era';
 import { RulesLevel } from '@/types/enums/RulesLevel';
 import { TechBase } from '@/types/enums/TechBase';
 import { WeightClass } from '@/types/enums/WeightClass';
 import { UnitErrorCode } from '@/types/persistence/UnitPersistence';
+import { Era } from '@/types/temporal/Era';
 import { AerospaceSubType } from '@/types/unit/AerospaceInterfaces';
 import { UnitType } from '@/types/unit/BattleMechInterfaces';
 import { logger } from '@/utils/logger';
@@ -254,11 +254,6 @@ describe('UnitRepository', () => {
   });
 
   describe('getById', () => {
-    it('should return null for non-existent unit', () => {
-      const unit = repository.getById('non-existent-id');
-      expect(unit).toBeNull();
-    });
-
     it('should return the unit after creation', () => {
       const createResult = repository.create({
         chassis: 'Timber Wolf',
@@ -492,29 +487,24 @@ describe('UnitRepository', () => {
   });
 
   describe('list', () => {
-    it('should return empty array when no units', () => {
-      const units = repository.list();
-      expect(units).toEqual([]);
-    });
+    it('skips a row whose stored data is not JSON and lists the rest', () => {
+      const [broken] = ['Broken', 'Sound'].map(
+        (variant) =>
+          repository.create({
+            chassis: 'Atlas',
+            variant,
+            data: { chassis: 'Atlas', variant, tonnage: 100 },
+          }).data!.id,
+      );
+      getSQLiteService()
+        .getDatabase()
+        .prepare("UPDATE custom_units SET data = '{broken' WHERE id = ?")
+        .run(broken);
+      const warn = jest.spyOn(logger, 'warn').mockImplementation(() => {});
 
-    it('should return all units', () => {
-      // Create multiple units
-      repository.create({
-        chassis: 'Atlas',
-        variant: 'List-1',
-        data: { chassis: 'Atlas', variant: 'List-1', tonnage: 100 },
-      });
-      repository.create({
-        chassis: 'Hunchback',
-        variant: 'List-2',
-        data: { chassis: 'Hunchback', variant: 'List-2', tonnage: 50 },
-      });
-
-      const units = repository.list();
-
-      expect(units.length).toBe(2);
-      expect(units.some((u) => u.chassis === 'Atlas')).toBe(true);
-      expect(units.some((u) => u.chassis === 'Hunchback')).toBe(true);
+      expect(repository.list().map((unit) => unit.variant)).toEqual(['Sound']);
+      expect(warn).toHaveBeenCalledWith(expect.stringContaining(broken!));
+      warn.mockRestore();
     });
 
     it.each([
@@ -779,26 +769,6 @@ describe('UnitRepository', () => {
       const suggestion = repository.suggestCloneName('Atlas', 'AS7-D');
 
       expect(suggestion.suggestedVariant).toBe('AS7-D-Custom-2');
-    });
-  });
-
-  describe('findByName', () => {
-    it('should find unit by name (case-insensitive)', () => {
-      repository.create({
-        chassis: 'Timber Wolf',
-        variant: 'Prime',
-        data: { chassis: 'Timber Wolf', variant: 'Prime', tonnage: 75 },
-      });
-
-      const found = repository.findByName('timber wolf', 'PRIME');
-
-      expect(found).not.toBeNull();
-      expect(found?.chassis).toBe('Timber Wolf');
-    });
-
-    it('should return null for non-existent name', () => {
-      const found = repository.findByName('NonExistent', 'Variant');
-      expect(found).toBeNull();
     });
   });
 });

@@ -13,10 +13,7 @@ import {
 } from '@/lib/campaign/persistence/lifecycleStorage';
 
 import { createCampaignStore } from '../useCampaignStore';
-import {
-  persistCampaignRecord,
-  serializeCampaign,
-} from '../useCampaignStore.persistence';
+import { serializeCampaign } from '../useCampaignStore.persistence';
 import { createMissionsStore } from '../useMissionsStore';
 
 const NEWER_ID = 'contract-v3';
@@ -98,19 +95,6 @@ describe('campaign stores over the lifecycle seam', () => {
     expect(getOutdatedTabNotices()).toEqual([
       { campaignId: campaign.id, campaignName: 'Seam Campaign' },
     ]);
-  });
-
-  it('persistCampaignRecord protects campaign-<id> the same way', () => {
-    const store = createCampaignStore();
-    store.getState().createCampaign('Seam Campaign', 'mercenary');
-    const campaign = withNewerContract(store.getState().campaign as ICampaign);
-    persistCampaignRecord(campaign, [], [], {});
-    expect(
-      JSON.parse(localStorage.getItem(`campaign-${campaign.id}`) ?? ''),
-    ).toEqual(expect.objectContaining({ state: null }));
-    expect(
-      localStorage.getItem(`campaign-${campaign.id}${LIFECYCLE_SLOT_SUFFIX}`),
-    ).toContain('lifecycleRulesVersion');
   });
 
   it('the missions store protects missions-<id> and reloads from its slot', () => {

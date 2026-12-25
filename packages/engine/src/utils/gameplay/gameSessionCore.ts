@@ -30,6 +30,8 @@ import {
   battleRuleEnabled,
   type IBattleContinuation,
 } from './battleOpening';
+import { demolitionSitsOutPhase } from './demolitionState';
+import { choosesGhostTarget } from './electronicWarfare/ghostTargets';
 import {
   createAttackLockedEvent,
   createGameCreatedEvent,
@@ -69,6 +71,7 @@ export {
 import { appendEvent } from './gameSessionEvents';
 import { allUnitsLocked, deriveFoldedState } from './gameState';
 import { markNotFolded } from './gameState/foldRevision';
+import { passGhostTargets } from './ghostTargetOrders';
 import { isPhaseActivationEligible } from './unitOperability';
 export { declareAttack } from './gameSessionCore.attack';
 export {
@@ -306,27 +309,6 @@ export function endGame(
 
 export { appendEvent } from './gameSessionEvents';
 
-export function getEventsForTurn(
-  session: IGameSession,
-  turn: number,
-): readonly IGameEvent[] {
-  return session.events.filter((event) => event.turn === turn);
-}
-
-export function getEventsForPhase(
-  session: IGameSession,
-  turn: number,
-  phase: GamePhase,
-): readonly IGameEvent[] {
-  return session.events.filter(
-    (event) => event.turn === turn && event.phase === phase,
-  );
-}
-
-export function getNextPhase(currentPhase: GamePhase): GamePhase {
-  return nextPhaseInOrder(currentPhase);
-}
-
 export function advancePhase(session: IGameSession): IGameSession {
   const { phase, turn } = session.currentState;
   if (session.currentState.sequencedTurns && !canAdvancePhase(session)) {
@@ -350,6 +332,9 @@ export function advancePhase(session: IGameSession): IGameSession {
     startsTurn
       ? vehiclesSweepingINarcPods(session.currentState, session.events, turn)
       : [],
+    Object.values(session.currentState.units)
+      .filter((unit) => demolitionSitsOutPhase(unit, nextPhase))
+      .map(({ id }) => id),
   );
 
   const advanced = appendEvent(session, event);
@@ -388,7 +373,6 @@ export function canAdvancePhase(session: IGameSession): boolean {
   return true;
 }
 
-export { roll2d6 } from './freeForAllInitiative';
 export { rollInitiative } from './turnSequence';
 import { torsoResetEvents } from './gameSessionTorsoTwist';
 
@@ -517,7 +501,10 @@ export function passPhaseActivation(
   session: IGameSession,
   unitId: string,
 ): IGameSession {
-  assertActiveUnit(session, unitId);
+  assertActiveUnit(session, unitId, { namesGhostTarget: true });
+  // A pass before anyone fires only does without ghost targets.
+  if (choosesGhostTarget(session, unitId))
+    return passGhostTargets(session, unitId);
   switch (session.currentState.phase) {
     case GamePhase.Movement:
       return lockMovement(session, unitId);

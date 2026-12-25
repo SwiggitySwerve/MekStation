@@ -1,20 +1,6 @@
 /**
- * Refit Pipeline — order creation, validation gate, and hour advancement
- *
- * Pure functions, no IO. The pipeline owns the `IRefitOrder` lifecycle:
- *
- *   - `createRefitOrder` — build a `proposed` order with a fixed estimate
- *   - `advanceRefitOrder` — gate `proposed → in-progress` on construction
- *     validation (design D4); an invalid target keeps the order `proposed`
- *     and surfaces the validation errors
- *   - `applyRefitHours` — advance an `in-progress` order by a day's
- *     tech-hours, completing it when the hour budget is met (design D5)
- *
- * The construction-validation gate reuses the existing
- * `validateConstruction` from `construction-rules-core` — refit never
- * reimplements construction.
- *
- * @module lib/campaign/refit/refitPipeline
+ * The life of a refit order, as pure functions. Whether a target is legal is
+ * `validateConstruction`'s answer; the rest is in refitPipeline.RULES.md.
  */
 
 import type { IRefitOrder, RefitClass } from '@/types/campaign/Refit';
@@ -30,20 +16,7 @@ import {
   type ISystemPart,
 } from '../acquisition/orderableParts';
 
-// =============================================================================
-// Daily Tech-Hour Budget
-// =============================================================================
-
-/**
- * Default tech-hours a campaign's tech pool can dedicate to refit work in
- * one day.
- *
- * Per design D5 and the "tech-hour budget sharing" open question, refit
- * shares the campaign tech pool with repair work; the agreed default is
- * "repairs first, refits consume the remainder". This constant is the
- * per-day refit allowance — callers that have a live remainder pass it
- * explicitly to `applyRefitHours`.
- */
+/** Tech-hours one day gives each refit order. */
 export const DEFAULT_DAILY_REFIT_HOURS = 8;
 
 /** K6 active work blocks deployment; proposed orders only reserve admission. */
@@ -83,14 +56,28 @@ export function getConflictingRefitUnitIds(
   return conflicts;
 }
 
+/**
+ * Why a save cannot be taken: it opens a refit for a unit that already has
+ * one. Duplicates the stored campaign holds stay savable, so that an old save
+ * can be played on and its extra order cancelled.
+ */
+export function savedRefitRefusal(
+  stored: readonly IRefitOrder[],
+  incoming: readonly IRefitOrder[],
+): string | undefined {
+  const known = new Set(getOpenRefitOrders(stored).map(({ id }) => id));
+  const conflicts = getConflictingRefitUnitIds(incoming);
+  return getOpenRefitOrders(incoming).some(
+    ({ id, unitId }) => conflicts.has(unitId) && !known.has(id),
+  )
+    ? 'A unit can have only one open refit. Cancel the extra order in the Mech Bay'
+    : undefined;
+}
+
 /** Closes the order only; `campaignRefitActions.ts` returns its price. */
 export function cancelRefitOrder(order: IRefitOrder): IRefitOrder {
   return isOpenRefitOrder(order) ? { ...order, status: 'cancelled' } : order;
 }
-
-// =============================================================================
-// Parts To Buy
-// =============================================================================
 
 /**
  * Why the campaign cannot buy what a refit still needs, one sentence a part;
@@ -116,10 +103,6 @@ export function refitPartLimits(
   ];
   return Array.from(new Set(refusals.flatMap((refusal) => refusal ?? [])));
 }
-
-// =============================================================================
-// Order Creation
-// =============================================================================
 
 /**
  * Parameters for creating a refit order.
@@ -150,10 +133,6 @@ export interface ICreateRefitOrderParams {
 export function createRefitOrder(params: ICreateRefitOrderParams): IRefitOrder {
   return { ...params, hoursCompleted: 0, status: 'proposed' };
 }
-
-// =============================================================================
-// Construction Validation Gate
-// =============================================================================
 
 /**
  * Result of attempting to advance a refit order from `proposed`.
@@ -215,10 +194,6 @@ export function advanceRefitOrder(order: IRefitOrder): IRefitAdvanceResult {
     errors: [],
   };
 }
-
-// =============================================================================
-// Hour Advancement
-// =============================================================================
 
 /**
  * Result of applying a day's tech-hours to a refit order.

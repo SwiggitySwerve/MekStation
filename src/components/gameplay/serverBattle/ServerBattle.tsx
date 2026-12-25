@@ -40,12 +40,13 @@ import { useGameMovementPlanning } from '../battleMovement/useGameMovementPlanni
 import { GameplayLayout } from '../GameplayLayout';
 import { advanceLabel } from '../turnSequence/turnPresentation';
 import { useServerMelee } from './useServerMelee';
-import { useServerOrders } from './useServerOrders';
+import { serverOrderKey, useServerOrders } from './useServerOrders';
 
 export interface IServerBattleProps {
   readonly session: IGameSession;
   readonly playerSide: GameSide;
   readonly activeUnitId: string | null;
+  /** Undefined while the designs are still being read. */
   readonly playerAdapted?: readonly ISoloCombatProfile[];
   readonly movementCapabilities?: ReadonlyMap<string, IMovementCapability>;
   readonly gate: CommandAvailability;
@@ -84,15 +85,7 @@ export function ServerBattle(props: IServerBattleProps): React.ReactElement {
     state.units[activeUnitId]?.side === playerSide
       ? activeUnitId
       : null;
-  const key = JSON.stringify([
-    session.id,
-    playerSide,
-    state.turn,
-    state.phase,
-    state.activationIndex,
-    activeUnitId,
-    winner,
-  ]);
+  const key = serverOrderKey(session, playerSide, activeUnitId);
   const send = useCallback(
     (order: CampaignAction) => {
       if (watching || !gate.available || !inSync || !active) return;
@@ -265,17 +258,22 @@ function ProjectedBattle({
             : advanceLabel(state),
           disabled: !allowed || (opponent && !onOpponent),
           disabledReason: gate.available ? undefined : gate.reason,
-          blockerReasons: [],
           onAdvance: () => {
             if (!allowed) return;
             if (opponent) onOpponent?.();
             else send({ kind: 'AdvancePhase' });
           },
         };
-  const missingProfile =
-    !!actor &&
-    ((state.phase === GamePhase.Movement && !movement.capability) ||
-      (state.phase !== GamePhase.Movement && !display.unitWeapons[actor]));
+  const known =
+    !actor ||
+    (state.phase === GamePhase.Movement
+      ? movement.capability
+      : display.unitWeapons[actor]);
+  const missingProfile = known
+    ? undefined
+    : playerAdapted
+      ? 'unavailable'
+      : 'loading';
   const melee = useServerMelee({
     key: orderKey,
     session,

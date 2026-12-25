@@ -288,6 +288,21 @@ describe('gmTacticalInterventionSurface', () => {
       expect(setSession).toHaveBeenCalledWith(engine.getSession());
     });
 
+    it('says in one sentence why a unit without locations has no damage to set', () => {
+      const { result } = mount();
+      expect(
+        result.current!.preview({
+          commandId: 'gm.set-damage',
+          command: makeCommand('gm.set-damage'),
+          ctx,
+        }),
+      ).toMatchObject({
+        status: 'blocked',
+        reason: 'Damage can be corrected only on BattleMechs and vehicles.',
+        conflicts: [],
+      });
+    });
+
     it('moves the unit to the entered hex and facing', () => {
       const { engine, result } = mount();
       const preview = result.current!.preview({
@@ -405,7 +420,7 @@ describe('gmTacticalInterventionSurface', () => {
     expect(refused).toMatchObject({
       status: 'blocked',
       appended: false,
-      reason: expect.stringContaining('Game is not active'),
+      reason: 'The battle could not apply this correction.',
     });
     expect(setSession).not.toHaveBeenCalled();
     expect(result.current?.playerLog).toHaveLength(0);
@@ -459,91 +474,5 @@ describe('gmTacticalInterventionSurface', () => {
     expect(interactiveSession.advancePhase).toHaveBeenCalledTimes(1);
     expect(outsideEventLog).toEqual([]);
     expect(result.current?.playerLog).toHaveLength(1);
-  });
-
-  it.each([
-    [
-      'gm.correct-attack',
-      'Attack-resolution corrections are not yet appliable to the live session without new resolution semantics.',
-    ],
-    [
-      'gm.reload-unit',
-      'Unit reload corrections require session-unit replacement semantics and are deferred from the tactical live-session commit seam.',
-    ],
-    [
-      'gm.grant-resource',
-      'Resource grants target the campaign economy domain and are deferred from the tactical live-session commit seam.',
-    ],
-  ] as const)(
-    'preserves the live-session refusal for %s',
-    (commandId, reason) => {
-      const session = createDemoSession();
-      const advancePhase = jest.fn();
-      const setSession = jest.fn();
-      const { interactiveSession, outsideEventLog } = eventBackedEngine({
-        advancePhase,
-        getSession: () => session,
-      });
-      const { result } = renderHook(() =>
-        useGmTacticalInterventionSurface({
-          enabled: true,
-          session,
-          interactiveSession,
-          setSession,
-        }),
-      );
-      const preview = result.current!.preview({
-        commandId,
-        command: makeCommand(commandId),
-        ctx: makeCtx(),
-      });
-      act(() => {
-        expect(
-          result.current!.approve?.({ ...preview, status: 'ready' }),
-        ).toEqual({ status: 'unsupported', appended: false, reason });
-      });
-      expect(outsideEventLog).toEqual([]);
-      expect(advancePhase).not.toHaveBeenCalled();
-      expect(setSession).not.toHaveBeenCalled();
-      expect(result.current?.playerLog).toEqual([]);
-    },
-  );
-
-  it('returns explicit deferred approval for tactical resource grants without appending', () => {
-    const session = createDemoSession();
-    const setSession = jest.fn();
-    const { interactiveSession, outsideEventLog } = eventBackedEngine({
-      advancePhase: jest.fn(),
-      getSession: () => session,
-    });
-    const { result } = renderHook(() =>
-      useGmTacticalInterventionSurface({
-        enabled: true,
-        session,
-        interactiveSession,
-        setSession,
-      }),
-    );
-
-    const preview = result.current!.preview({
-      commandId: 'gm.grant-resource',
-      command: makeCommand('gm.grant-resource'),
-      ctx: makeCtx(),
-    });
-
-    expect(preview.status).toBe('deferred');
-
-    act(() => {
-      const approval = result.current!.approve?.(preview);
-      expect(approval).toMatchObject({
-        status: 'deferred',
-        appended: false,
-      });
-    });
-
-    expect(interactiveSession.advancePhase).not.toHaveBeenCalled();
-    expect(outsideEventLog).toEqual([]);
-    expect(setSession).not.toHaveBeenCalled();
-    expect(result.current?.playerLog).toHaveLength(0);
   });
 });

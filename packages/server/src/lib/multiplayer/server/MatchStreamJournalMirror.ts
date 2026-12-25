@@ -2,12 +2,9 @@
  * S1 of `adopt-combat-journal-cutover-and-gm-rewind` (task 1.1):
  * mirror a committed combat batch into the authoritative journal.
  *
- * MIRROR, NOT AUTHORITY. Until this seam combat commands existed only
- * in `mp_match_events`, so every match stream had no journal head and
- * no effective branch — which is why both GM rewind routes refuse
- * `no-authoritative-history`. S1 lands the rows; nothing reads them yet
- * (`readEffectiveHead` and the branch admission move in S2). This
- * module never refuses or decides a command.
+ * MIRROR, NOT AUTHORITY. This module copies batches the match store has
+ * committed; it does not decide a command. It refuses to mirror onto a
+ * rewound stream or onto another branch than the one expected.
  *
  * ONE TRANSACTION, JOURNAL SIDE ONLY. Event rows, stream head, genesis
  * branch and effective head commit together or not at all; the
@@ -239,8 +236,7 @@ export async function mirrorMatchBatchToJournal(
       if (input.expected.kind === 'store' && !isLivePathBranchId(branchId)) {
         // Refused INSIDE the transaction and before the append, so
         // nothing lands and nothing is skipped in silence: the caller
-        // records this on the same shadow tripwire every other mirror
-        // refusal reaches.
+        // counts this like every other mirror refusal.
         //
         // Only a STORE expectation is refused here (task 1.6). The
         // number it carries is the match log's next sequence, and a

@@ -13,37 +13,28 @@
  * - `TestSupportVehicle.java:773-774`
  */
 
-import type { AerospaceState } from '@/unit-editor/aerospaceState';
-
 import { assessUnitWeight } from '@/utils/validation/unitWeight';
 
 import type {
   AerospaceEditorMassAvailable,
   AerospaceEditorMassGap,
   AerospaceEditorMassGapCode,
-  AerospaceEditorMassOptions,
   AerospaceEditorMassResult,
   AerospaceEditorMassState,
   AerospaceEditorMassUnavailable,
-  AerospaceEditorSourceOnlyFacts,
   AerospaceEditorVerifier,
 } from './editorMassTypes';
 
 import { projectAerospaceEditorMassDocument } from './editorMassDocument';
 import { computeAerospaceConstructionMass } from './sourceMass';
 
-export type AerospaceEditorMassInput = AerospaceEditorMassState &
-  Partial<Pick<AerospaceState, 'armorTonnage'>>;
-
 export type {
   AerospaceEditorMassAvailable,
   AerospaceEditorMassGap,
   AerospaceEditorMassGapCode,
-  AerospaceEditorMassOptions,
   AerospaceEditorMassResult,
   AerospaceEditorMassState,
   AerospaceEditorMassUnavailable,
-  AerospaceEditorSourceOnlyFacts,
   AerospaceEditorVerifier,
 };
 
@@ -106,13 +97,9 @@ function classifyUnavailableStatus(
  * via `computeAerospaceConstructionMass(document)`.
  */
 export function computeAerospaceEditorMass(
-  state: AerospaceEditorMassInput,
-  options?: AerospaceEditorMassOptions,
+  state: AerospaceEditorMassState,
 ): AerospaceEditorMassResult {
-  const projected = projectAerospaceEditorMassDocument(
-    state,
-    options?.sourceOnly,
-  );
+  const projected = projectAerospaceEditorMassDocument(state);
   const { verifier, document, gaps } = projected;
 
   const hasHardBlockingGap = gaps.some((gap) =>

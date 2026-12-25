@@ -16,7 +16,7 @@ export const PANEL_TITLES = {
   map: 'Map',
   menu: 'Battle menu',
   details: 'Battle details',
-  log: 'Shooting results',
+  log: 'Shooting Results',
 } as const;
 export type BattlePanel = keyof typeof PANEL_TITLES;
 export const COMPACT_MAP_GROUPS = ['View', 'Terrain', 'Targeting'] as const;
@@ -24,6 +24,8 @@ export type MapSection = (typeof COMPACT_MAP_GROUPS)[number];
 
 export interface IBattleSurface extends IBattleShots {
   readonly desktop?: boolean;
+  /** The game master corrects units here instead of playing them. */
+  readonly gmTools?: boolean;
   readonly serverMode?: IServerBattleControls['mode'];
   readonly commandGate?: CommandAvailability;
   readonly fullscreen?: IBattleFullscreen;
@@ -39,6 +41,8 @@ export interface IBattleSurface extends IBattleShots {
   readonly actions?: HTMLElement | null;
   /** Beside the unit's name, in view in every phase. */
   readonly systems?: HTMLElement | null;
+  /** An order's question stands there; the panel it came from makes room. */
+  readonly setAsking?: (asking: boolean) => void;
   readonly ledger?: HTMLElement | null;
   readonly legend?: HTMLElement | null;
   readonly panel: BattlePanel | null;

@@ -20,19 +20,8 @@ import type { IBlkDocument } from '@/types/formats/BlkFormat';
 
 import { UnitType } from '@/types/unit/BattleMechInterfaces';
 
-import { createAerospaceHandler } from '../AerospaceUnitHandler';
-import { createBattleArmorHandler } from '../BattleArmorUnitHandler';
-import { createConventionalFighterHandler } from '../ConventionalFighterUnitHandler';
 import { createDropShipHandler } from '../DropShipUnitHandler';
-import { createInfantryHandler } from '../InfantryUnitHandler';
 import { createJumpShipHandler } from '../JumpShipUnitHandler';
-import { createProtoMechHandler } from '../ProtoMechUnitHandler';
-import { createSmallCraftHandler } from '../SmallCraftUnitHandler';
-import { createSpaceStationHandler } from '../SpaceStationUnitHandler';
-import { createSupportVehicleHandler } from '../SupportVehicleUnitHandler';
-import { createVehicleHandler } from '../VehicleUnitHandler';
-import { createVTOLHandler } from '../VTOLUnitHandler';
-import { createWarShipHandler } from '../WarShipUnitHandler';
 
 // ============================================================================
 // Shared invariant assertions
@@ -179,13 +168,14 @@ describe('JumpShipUnitHandler Tier 1 Invariants', () => {
       escapePod: 5,
       lifeBoat: 2,
       equipmentByLocation: {},
-      transporters: ['cargobay:100.0:1'],
+      transporters: [
+        'cargobay:100.0:1',
+        ...Array<string>(3).fill('dockingcollar'),
+      ],
       rawTags: {
-        dockingcollars: '3',
-        gravdecks: '2',
+        grav_deck: '2',
         kfrating: '15',
         kfintegrity: '4',
-        lithiumfusion: 'false',
       },
       ...overrides,
     };
@@ -209,7 +199,7 @@ describe('JumpShipUnitHandler Tier 1 Invariants', () => {
       makeDoc({ rawTags: { ...makeDoc().rawTags, kfrating: '30' } }),
     );
     const moreCollars = handler.parse(
-      makeDoc({ rawTags: { ...makeDoc().rawTags, dockingcollars: '6' } }),
+      makeDoc({ transporters: [...Array<string>(6).fill('dockingcollar')] }),
     );
     const baseBV = handler.calculateBV(base.data!.unit);
     expect(handler.calculateBV(highKF.data!.unit)).toBe(baseBV);
@@ -237,11 +227,9 @@ describe('JumpShipUnitHandler Tier 1 Invariants', () => {
   });
 
   it('lithium-fusion does not change BV', () => {
-    const docNoLF = makeDoc({
-      rawTags: { ...makeDoc().rawTags, lithiumfusion: 'false' },
-    });
+    const docNoLF = makeDoc();
     const docLF = makeDoc({
-      rawTags: { ...makeDoc().rawTags, lithiumfusion: 'true' },
+      rawTags: { ...makeDoc().rawTags, 'lithium-fusion': '1' },
     });
     const noLF = handler.parse(docNoLF);
     const withLF = handler.parse(docLF);

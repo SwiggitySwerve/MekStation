@@ -5,7 +5,7 @@
  * combat pipeline (squad damage distribution, anti-mech leg / swarm attacks,
  * vibro-claw melee, mimetic / stealth to-hit penalties).
  *
- * Kept separate from the construction `IBattleArmorUnit` so the unit itself
+ * Kept separate from the construction data so the unit itself
  * remains immutable and the combat engine can manage per-trooper state here.
  */
 
@@ -48,9 +48,6 @@ export type BattleArmorStealthKind =
 
 /**
  * Combat state for a BA squad across a battle.
- *
- * Spec requires (per battle-armor-unit-system delta, "BA Squad Combat State"):
- *   `troopers`, `swarmingUnitId`, `legAttackCommitted`, `mimeticActiveThisTurn`.
  */
 export interface IBattleArmorCombatState {
   /** A squad that may land: 0 landed, 1 flying. Absent means flying. */
@@ -102,41 +99,6 @@ export interface IBattleArmorCombatState {
   // --- Destruction ---
   /** True once every trooper is dead. */
   readonly destroyed: boolean;
-}
-
-// =============================================================================
-// Squad damage distribution
-// =============================================================================
-
-/**
- * Single atomic hit landed on a surviving trooper.
- */
-export interface IBattleArmorHit {
-  /** Index into `troopers` array (0-based). */
-  readonly trooperIndex: number;
-  /** Damage dealt to this trooper. */
-  readonly damage: number;
-  /** Armor remaining on this trooper after the hit. */
-  readonly armorRemaining: number;
-  /** True when this hit killed the trooper. */
-  readonly killed: boolean;
-}
-
-/**
- * Aggregate result of resolving one damage event against a BA squad.
- *
- * Callers invoke this from the damage-dispatch pipeline when the target is a
- * BA unit. The cluster-hits table (if applicable) has already reduced the
- * shots to a per-hit list before this is called.
- */
-export interface IBattleArmorResolveDamageResult {
-  readonly state: IBattleArmorCombatState;
-  /** Each atomic hit that landed, in order. */
-  readonly hits: readonly IBattleArmorHit[];
-  /** Trooper indices killed by this resolution. */
-  readonly trooperKills: readonly number[];
-  /** True if the whole squad was eliminated by this damage. */
-  readonly squadEliminated: boolean;
 }
 
 // =============================================================================
@@ -230,7 +192,7 @@ export interface IBattleArmorVibroClawResult {
 
 /**
  * `VibroClawAttackResolved` game-event payload — emitted by the vibro-claw
- * dispatch for every resolved attack (per `wire-vibroclaw-attack-dispatch`).
+ * dispatch for every resolved attack.
  * Damage application itself flows through standard `DamageApplied` events.
  */
 export interface IVibroClawAttackResolvedPayload {
@@ -270,8 +232,8 @@ export interface IBattleArmorSquadFireResult {
 // =============================================================================
 
 /**
- * Per `add-battlearmor-combat-behavior`: a single trooper was killed by an
- * incoming hit. `trooperIndex` references the troopers array.
+ * A single trooper was killed by an incoming hit. `trooperIndex` references the
+ * troopers array.
  */
 export interface ITrooperKilledPayload {
   readonly unitId: string;
@@ -279,18 +241,12 @@ export interface ITrooperKilledPayload {
   readonly survivingTroopers: number;
 }
 
-/**
- * Per `add-battlearmor-combat-behavior`: the final trooper fell and the
- * squad is removed from active play.
- */
+/** The final trooper fell and the squad is removed from active play. */
 export interface ISquadEliminatedPayload {
   readonly unitId: string;
 }
 
-/**
- * Per `add-battlearmor-combat-behavior`: BA squad successfully attached to a
- * mech via a swarm attack.
- */
+/** BA squad successfully attached to a mech via a swarm attack. */
 export interface ISwarmAttachedPayload {
   readonly unitId: string;
   readonly targetUnitId: string;
@@ -298,9 +254,7 @@ export interface ISwarmAttachedPayload {
   readonly targetNumber: number;
 }
 
-/**
- * Per `add-battlearmor-combat-behavior`: tick damage from an active swarm.
- */
+/** Tick damage from an active swarm. */
 export interface ISwarmDamagePayload {
   readonly unitId: string;
   readonly targetUnitId: string;
@@ -309,8 +263,8 @@ export interface ISwarmDamagePayload {
 }
 
 /**
- * Per `add-battlearmor-combat-behavior`: swarming BA detached from its host
- * (via successful dismount roll, go-prone dislodgement, or destruction).
+ * Swarming BA detached from its host (via successful dismount roll, go-prone
+ * dislodgement, or destruction).
  */
 export interface ISwarmDismountedPayload {
   readonly unitId: string;
@@ -328,9 +282,7 @@ export interface ISwarmDismountedPayload {
   readonly dismountDamage: number;
 }
 
-/**
- * Per `add-battlearmor-combat-behavior`: leg-attack result (success or fail).
- */
+/** Leg-attack result (success or fail). */
 export interface ILegAttackPayload {
   readonly unitId: string;
   readonly targetUnitId: string;
@@ -341,8 +293,8 @@ export interface ILegAttackPayload {
 }
 
 /**
- * Per `add-battle-armor-combat` (Wave 8 PR-L3): leg-attack result against
- * Mek and Vehicle targets using the new `IBASquadCombatState` shape.
+ * Leg-attack result against Mek and Vehicle targets using the new
+ * `IBASquadCombatState` shape.
  *
  * Emitted by `applyInteractiveSessionLegAttack` for every resolved leg
  * attack — both hits (`hit: true`, `damage > 0`, `hitLocation` set) and
@@ -377,20 +329,14 @@ export interface ILegAttackResolvedPayload {
   readonly survivingTroopers: number;
 }
 
-/**
- * Per `add-battlearmor-combat-behavior`: mimetic to-hit bonus applied to an
- * attacker targeting this squad.
- */
+/** Mimetic to-hit bonus applied to an attacker targeting this squad. */
 export interface IMimeticBonusPayload {
   readonly unitId: string;
   readonly attackerId: string;
   readonly toHitBonus: number;
 }
 
-/**
- * Per `add-battlearmor-combat-behavior`: stealth to-hit bonus applied to an
- * attacker targeting this squad.
- */
+/** Stealth to-hit bonus applied to an attacker targeting this squad. */
 export interface IStealthBonusPayload {
   readonly unitId: string;
   readonly attackerId: string;

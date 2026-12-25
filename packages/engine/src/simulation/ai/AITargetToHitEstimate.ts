@@ -32,8 +32,10 @@ import { flightAttackModifier } from '@/utils/gameplay/aerospace/flightAttack';
 import { buildEnvironmentalAttackModifiers } from '@/utils/gameplay/combatProjection.conditions';
 import {
   iNarcHomingModifier,
+  isTagDesignatorWeapon,
   narcPodModifier,
 } from '@/utils/gameplay/designatorMarkers';
+import { ghostTargetModifiers } from '@/utils/gameplay/electronicWarfare/ghostTargets';
 import { isGroundToGroundGameAttack } from '@/utils/gameplay/groundToGround';
 import { loadedSemiGuided } from '@/utils/gameplay/indirectFireSemiGuided';
 import { hasGunneryAptitude } from '@/utils/gameplay/naturalAptitude';
@@ -129,7 +131,8 @@ const FALLBACK_MEDIUM_RANGE = 6;
 const FALLBACK_LONG_RANGE = 9;
 const IMPOSSIBLE_TO_HIT = 13;
 
-function clamp01(n: number): number {
+/** Between 0 and 1; 0 when it is not a number. */
+export function clamp01(n: number): number {
   if (Number.isNaN(n)) return 0;
   return Math.max(0, Math.min(1, n));
 }
@@ -190,6 +193,19 @@ function evaluateShot(
     ? indirect?.probeRelief
     : ctx.attacker.sightByTarget?.get(ctx.target.unitId)?.probeRelief;
   if (probeRelief) modifiers.push(probeRelief);
+  const followsTag =
+    weapon !== undefined &&
+    ctx.target.tagDesignated === true &&
+    loadedSemiGuided(ctx.attacker.ammoState, weapon);
+  modifiers.push(
+    ...ghostTargetModifiers(
+      ctx.attacker.sightByTarget?.get(ctx.target.unitId)?.ghostTargets,
+      {
+        isTag: weapon !== undefined && isTagDesignatorWeapon(weapon),
+        followsTag,
+      },
+    ),
+  );
   const flight = flightAttackModifier(
     {
       ...shooter,

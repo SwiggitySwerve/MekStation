@@ -86,13 +86,10 @@ export function getCatalogAmmoBVGroup(id: string): string | undefined {
 // Common aliases and their canonical forms.
 const WEAPON_KEY_ALIASES: readonly (readonly [RegExp, string])[] = [
   [/^(?:is)?ultra-?ac-?(\d+)$/, 'uac-$1'],
-  [/^(?:is)?ultraac(\d+)$/, 'uac-$1'],
   [/^(?:is)?ultra-?autocannon-?(\d+)$/, 'uac-$1'],
   [/^(?:is)?rotary-?ac-?(\d+)$/, 'rac-$1'],
-  [/^(?:is)?rotaryac(\d+)$/, 'rac-$1'],
   [/^(?:is)?lb-?(\d+)-?x-?ac$/, 'lb-$1-x-ac'],
   [/^(?:is)?lbxac(\d+)$/, 'lb-$1-x-ac'],
-  [/^(?:is)?lb(\d+)xac$/, 'lb-$1-x-ac'],
   [/^(?:is)?lb-?(\d+)-?x-?autocannon$/, 'lb-$1-x-ac'],
   [/^(?:is)?autocannon-?(\d+)$/, 'ac-$1'],
   [/^(?:is)?ac-?(\d+)$/, 'ac-$1'],
@@ -104,11 +101,8 @@ const WEAPON_KEY_ALIASES: readonly (readonly [RegExp, string])[] = [
   [/^(?:is)?mml-?(\d+)$/, 'mml-$1'],
   [/^(?:is)?atm-?(\d+)$/, 'atm-$1'],
   [/^(?:is)?streak-?srm-?(\d+)$/, 'streak-srm-$1'],
-  [/^(?:is)?streaksrm(\d+)$/, 'streak-srm-$1'],
   [/^(?:is)?streak-?lrm-?(\d+)$/, 'streak-lrm-$1'],
-  [/^(?:is)?streaklrm(\d+)$/, 'streak-lrm-$1'],
   [/^(?:is)?hag-?(\d+)$/, 'hag-$1'],
-  [/^(?:is)?hag(\d+)$/, 'hag-$1'],
   [/^hyper-?assault-?gauss-?rifle-?(\d+)$/, 'hag-$1'],
   [/^(?:is)?hyper-?velocity-?(?:auto-?cannon|ac)-?(\d+)$/, 'hvac-$1'],
   [/^(?:is)?hvac-?(\d+)$/, 'hvac-$1'],
@@ -135,7 +129,6 @@ const WEAPON_KEY_ALIASES: readonly (readonly [RegExp, string])[] = [
   [/^(?:is)?anti-?missile-?system$/, 'ams'],
   [/^(?:is)?ams$/, 'ams'],
   [/^(?:is)?arrow-?iv(?:-?launcher)?$/, 'arrow-iv'],
-  [/^arrowiv$/, 'arrow-iv'],
   [/^(?:is)?narc$/, 'narc'],
   [/^(?:is)?inarc$/, 'inarc'],
   [/^sniper(?:cannon)?$/, 'sniper'],
@@ -144,15 +137,12 @@ const WEAPON_KEY_ALIASES: readonly (readonly [RegExp, string])[] = [
   [/^mg$/, 'machine-gun'],
   [/^lightmg$/, 'light-machine-gun'],
   [/^heavymg$/, 'heavy-machine-gun'],
-  [/^rotaryac(\d+)$/, 'rac-$1'],
   [/^(?:is)?lrt-?(\d+)$/, 'lrm-$1'],
   [/^(?:is)?lrtorpedo-?(\d+)$/, 'lrm-$1'],
   [/^(?:is)?srt-?(\d+)$/, 'srm-$1'],
   [/^(?:is)?protomech-?ac-?(\d+)$/, 'protomech-ac-$1'],
-  [/^(?:is)?protomechac(\d+)$/, 'protomech-ac-$1'],
   [/^(?:is)?iatm-?(\d+)$/, 'iatm-$1'],
   [/^(?:is)?enhanced-?lrm-?(\d+)$/, 'enhanced-lrm-$1'],
-  [/^(?:is)?enhancedlrm(\d+)$/, 'enhanced-lrm-$1'],
   [/^(?:is)?extended-?lrm-?(\d+)$/, 'extended-lrm-$1'],
 ];
 
@@ -375,13 +365,6 @@ function artilleryCapGroup(id: string): string | undefined {
   return group && /^(?:SNIPER|THUMPER|LONG_TOM)(?:_CANNON)?:/.test(group)
     ? group
     : undefined;
-}
-
-export function calculateAmmoBVWithExcessiveCap(
-  weapons: Array<{ id: string; bv: number }>,
-  ammo: Array<{ id: string; bv: number; weaponType: string }>,
-): number {
-  return calculateAmmoBVPools(weapons, ammo).total;
 }
 
 /** Existing Mech diagnostic pool policy, separate from arithmetic inputs. */

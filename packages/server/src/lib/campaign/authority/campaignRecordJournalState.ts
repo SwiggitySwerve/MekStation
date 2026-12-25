@@ -19,6 +19,8 @@
 
 import type Database from 'better-sqlite3';
 
+import { createHash } from 'node:crypto';
+
 import type {
   ICampaignAuthoritativeState,
   ICampaignEvent,
@@ -44,34 +46,62 @@ import {
   type ICampaignJournalEnvelope,
 } from '../sync/JournalCampaignEventStore';
 import { dayBetween } from './campaignSourceGenesis';
+import { bodyWithSignedContract } from './signedContractBody';
+
+/** Per campaign: the hash of its stored payloads up to a replayed snapshot. */
+const replayedSnapshots = new Map<string, string>();
 
 /**
- * The campaign's journal state on `db`: every event of its stream on the
+ * The campaign's journal state on `db`: the events of its stream on the
  * root branch (where campaign commands and snapshots append), in revision
- * order, replayed from an empty state. It parses the stored payloads as
- * they are and does not re-verify each event's digest, as the journal's
- * async reader does.
+ * order, replayed from an empty state. A snapshot replaces the whole state,
+ * so while the stored payloads up to the last snapshot an earlier call
+ * replayed are unchanged, it starts there instead of at the first event. It
+ * parses the stored payloads as they are and does not re-verify each event's
+ * digest, as the journal's async reader does. `through` is the last revision
+ * to read.
  */
 export function readCampaignJournalState(
   db: Database.Database,
   campaignId: string,
+  through = Number.MAX_SAFE_INTEGER,
 ): ICampaignAuthoritativeState {
-  const rows = db
+  const payloads = db
     .prepare(
-      `SELECT payload_json AS payloadJson FROM event_journal_events
+      `SELECT payload_json FROM event_journal_events
         WHERE stream_type = ? AND stream_id = ? AND branch_id = ?
+          AND stream_revision <= ?
         ORDER BY stream_revision`,
     )
-    .all(CAMPAIGN_STREAM_TYPE, campaignId, ROOT_EVENT_BRANCH_ID) as {
-    readonly payloadJson: string;
-  }[];
-  return replayCampaignEvents(
-    campaignId,
-    rows.map(
-      (row) =>
-        (JSON.parse(row.payloadJson) as ICampaignJournalEnvelope).campaignEvent,
-    ),
+    .pluck()
+    .all(
+      CAMPAIGN_STREAM_TYPE,
+      campaignId,
+      ROOT_EVENT_BRANCH_ID,
+      through,
+    ) as string[];
+  const hash = createHash('sha256');
+  const hashUpTo = payloads.map((payload) =>
+    hash.update(`${payload.length}:`).update(payload).copy().digest('hex'),
   );
+  const replayed = hashUpTo.lastIndexOf(
+    replayedSnapshots.get(campaignId) ?? '',
+  );
+  const start = Math.max(0, replayed);
+  const events = payloads
+    .slice(start)
+    .map(
+      (payload) =>
+        (JSON.parse(payload) as ICampaignJournalEnvelope).campaignEvent,
+    );
+  const state = replayCampaignEvents(campaignId, events);
+  const snapshot = events.findLastIndex(
+    (event) => event.type === 'CampaignSnapshotPublished',
+  );
+  const upToSnapshot = hashUpTo[start + snapshot];
+  if (snapshot >= 0 && upToSnapshot !== undefined)
+    replayedSnapshots.set(campaignId, upToSnapshot);
+  return state;
 }
 
 /**
@@ -248,18 +278,6 @@ const STATUS_READINESS = {
   destroyed: 'Destroyed',
 } as const;
 
-/**
- * `stored` at `version` with `state`'s balance and, when the stored date
- * does not already map to `state.day`, the campaign start date plus
- * `state.day` calendar days (the inverse of the projection's day). A record
- * with no start date keeps its date: its projected day is always 0. The days
- * the date moves over are recorded as owing their work (owedDayWork). Each
- * roster projection unit the journal also holds takes the readiness of its
- * journal status; a projection unit the journal lacks, the projection's
- * other fields and force membership are kept, and a record without a roster
- * projection gains none. Every other field, faction standing included (no
- * command or outcome event changes it), is kept as stored.
- */
 /** Journal checkpoints and command materialization use the same authority. */
 export function withJournalHouseRules(
   record: SerializedCampaign,
@@ -274,12 +292,43 @@ export function withJournalHouseRules(
   };
 }
 
+/**
+ * `body` with each offer the journal holds as accepted signed into the
+ * missions. The journal keeps only a contract's id, name and employer, so the
+ * offer in the saved market is the last place that holds its terms.
+ */
+function withSignedContracts(
+  body: SerializedCampaign['body'],
+  state: ICampaignAuthoritativeState,
+): SerializedCampaign['body'] {
+  const saved = new Set(body.missions?.map(([id]) => id));
+  return (body.contractMarket?.offers ?? [])
+    .filter(({ id }) => state.contracts[id] !== undefined && !saved.has(id))
+    .reduce(bodyWithSignedContract, body);
+}
+
+/**
+ * `stored` at `version` with `state`'s balance and, when the stored date
+ * does not already map to `state.day`, the campaign start date plus
+ * `state.day` calendar days (the inverse of the projection's day). A record
+ * with no start date keeps its date: its projected day is always 0. The days
+ * the date moves over are recorded as owing their work (owedDayWork). Each
+ * roster projection unit the journal also holds takes the readiness of its
+ * journal status; a projection unit the journal lacks, the projection's
+ * other fields and force membership are kept, and a record without a roster
+ * projection gains none. A contract the journal holds as accepted is signed
+ * from the saved offer, which also moves the standings; every other field is
+ * kept as stored.
+ */
 function recordAtJournalState(
   stored: SerializedCampaign,
   version: number,
   state: ICampaignAuthoritativeState,
 ): SerializedCampaign {
-  const body = withJournalHouseRules(stored, state).body;
+  const body = withSignedContracts(
+    withJournalHouseRules(stored, state).body,
+    state,
+  );
   const start = body.campaignStartDate;
   const currentDate =
     start !== undefined && dayBetween(start, body.currentDate) !== state.day

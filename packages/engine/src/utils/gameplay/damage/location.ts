@@ -1,9 +1,4 @@
-import {
-  type CombatLocation,
-  getFrontCombatLocation,
-  getTransferCombatLocation,
-  isRearCombatLocation,
-} from '@/types/gameplay';
+import type { CombatLocation } from '@/types/gameplay';
 
 import type { ArmorHitKind } from './specialArmor';
 import type {
@@ -13,19 +8,49 @@ import type {
 } from './types';
 
 import {
-  getRearArmorLocation,
-  isLocationDestroyed,
-  withDestroyedLocation,
-} from './helpers';
-import { applyDamageToLocationCore } from './locationApplication';
+  applyDamageToLocation,
+  applyInternalDamageToLocation,
+} from './locationApplication';
 
-export function applyDamageToLocation(
+export { applyDamageToLocation };
+
+/** Apply damage location by location while the last one passes some on. */
+function applyWithTransfer(
   state: IUnitDamageState,
   location: CombatLocation,
   damage: number,
-  hitKind?: ArmorHitKind,
-): ILocationDamageResult {
-  return applyDamageToLocationCore(state, location, damage, hitKind);
+  applyToLocation: (
+    state: IUnitDamageState,
+    location: CombatLocation,
+    damage: number,
+  ) => ILocationDamageResult,
+): IDamageWithTransferResult {
+  const results: IDamageWithTransferResult['results'] = [];
+  let currentState = state;
+  let currentLocation: CombatLocation | null = location;
+  let currentDamage = damage;
+
+  while (currentLocation && currentDamage > 0) {
+    const { state: newState, result } = applyToLocation(
+      currentState,
+      currentLocation,
+      currentDamage,
+    );
+    currentState = newState;
+    results.push(result);
+
+    if (result.transferredDamage > 0 && result.transferLocation) {
+      currentLocation = result.transferLocation;
+      currentDamage = result.transferredDamage;
+    } else {
+      break;
+    }
+  }
+
+  return {
+    state: currentState,
+    results,
+  };
 }
 
 export function applyDamageWithTransfer(
@@ -34,133 +59,9 @@ export function applyDamageWithTransfer(
   damage: number,
   hitKind?: ArmorHitKind,
 ): IDamageWithTransferResult {
-  const results: IDamageWithTransferResult['results'] = [];
-  let currentState = state;
-  let currentLocation: CombatLocation | null = location;
-  let currentDamage = damage;
-
-  while (currentLocation && currentDamage > 0) {
-    const { state: newState, result } = applyDamageToLocation(
-      currentState,
-      currentLocation,
-      currentDamage,
-      hitKind,
-    );
-    currentState = newState;
-    results.push(result);
-
-    if (result.transferredDamage > 0 && result.transferLocation) {
-      currentLocation = result.transferLocation;
-      currentDamage = result.transferredDamage;
-    } else {
-      break;
-    }
-  }
-
-  return {
-    state: currentState,
-    results,
-  };
-}
-
-function applyInternalDamageToLocation(
-  state: IUnitDamageState,
-  location: CombatLocation,
-  damage: number,
-): ILocationDamageResult {
-  if (isLocationDestroyed(state, location)) {
-    const transferTo = getTransferCombatLocation(location);
-    if (transferTo) {
-      return {
-        state,
-        result: {
-          location,
-          damage,
-          armorDamage: 0,
-          structureDamage: 0,
-          armorRemaining: 0,
-          structureRemaining: 0,
-          destroyed: true,
-          transferredDamage: damage,
-          transferLocation: transferTo,
-        },
-      };
-    }
-
-    return {
-      state,
-      result: {
-        location,
-        damage,
-        armorDamage: 0,
-        structureDamage: 0,
-        armorRemaining: 0,
-        structureRemaining: 0,
-        destroyed: true,
-        transferredDamage: 0,
-      },
-    };
-  }
-
-  const isRear = isRearCombatLocation(location);
-  const structureKey = isRear ? getFrontCombatLocation(location) : location;
-  const rearArmorLocation = getRearArmorLocation(location);
-  const armorRemaining = rearArmorLocation
-    ? (state.rearArmor[rearArmorLocation] ?? 0)
-    : (state.armor[location] ?? 0);
-  const currentStructure = state.structure[structureKey] ?? 0;
-
-  let remainingDamage = damage;
-  let structureDamage = 0;
-  let destroyed = false;
-  let transferredDamage = 0;
-
-  let nextState = state;
-
-  if (remainingDamage > 0 && currentStructure > 0) {
-    structureDamage = Math.min(currentStructure, remainingDamage);
-    remainingDamage -= structureDamage;
-
-    nextState = {
-      ...state,
-      structure: {
-        ...state.structure,
-        [structureKey]: currentStructure - structureDamage,
-      },
-    };
-
-    if ((nextState.structure[structureKey] ?? 0) <= 0) {
-      destroyed = true;
-      nextState = withDestroyedLocation(nextState, location);
-
-      if (remainingDamage > 0) {
-        const transferTo = getTransferCombatLocation(location);
-        if (transferTo) {
-          transferredDamage = remainingDamage;
-        }
-      }
-    }
-  }
-
-  const structureRemaining = nextState.structure[structureKey] as number;
-
-  return {
-    state: nextState,
-    result: {
-      location,
-      damage,
-      armorDamage: 0,
-      structureDamage,
-      armorRemaining,
-      structureRemaining,
-      destroyed,
-      transferredDamage,
-      transferLocation:
-        transferredDamage > 0
-          ? (getTransferCombatLocation(location) ?? undefined)
-          : undefined,
-    },
-  };
+  return applyWithTransfer(state, location, damage, (at, where, amount) =>
+    applyDamageToLocation(at, where, amount, hitKind),
+  );
 }
 
 export function applyInternalDamageWithTransfer(
@@ -168,30 +69,10 @@ export function applyInternalDamageWithTransfer(
   location: CombatLocation,
   damage: number,
 ): IDamageWithTransferResult {
-  const results: IDamageWithTransferResult['results'] = [];
-  let currentState = state;
-  let currentLocation: CombatLocation | null = location;
-  let currentDamage = damage;
-
-  while (currentLocation && currentDamage > 0) {
-    const { state: newState, result } = applyInternalDamageToLocation(
-      currentState,
-      currentLocation,
-      currentDamage,
-    );
-    currentState = newState;
-    results.push(result);
-
-    if (result.transferredDamage > 0 && result.transferLocation) {
-      currentLocation = result.transferLocation;
-      currentDamage = result.transferredDamage;
-    } else {
-      break;
-    }
-  }
-
-  return {
-    state: currentState,
-    results,
-  };
+  return applyWithTransfer(
+    state,
+    location,
+    damage,
+    applyInternalDamageToLocation,
+  );
 }

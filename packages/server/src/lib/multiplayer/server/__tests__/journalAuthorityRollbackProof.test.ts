@@ -203,11 +203,8 @@ function hostDigest(host: ServerMatchHost): string {
  * A store whose match streams are REALLY journalled (task 1.3,
  * sub-prefix 3).
  *
- * The rows below that assert recovery keeps journal authority used to
- * read the `mp_journal_authority_started` marker, which a match
- * database records with no journal behind it at all. With the marker
- * retired, "started" is the mirrored effective head, so those rows need
- * the campaign capability database the branch port lives in and a mode
+ * "Started" is the mirrored effective head, so the rows that assert recovery
+ * keeps journal authority need the campaign capability database and a mode
  * at which the mirror runs. The create path seeds the stream (S7-a2),
  * so the head is installed before the first command.
  *

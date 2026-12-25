@@ -10,16 +10,11 @@ export function generateEventId(): string {
 }
 
 /**
- * Per `denormalize-event-envelope-and-close-emission-contract-gaps`
- * (game-event-system delta — Event Envelope Side Denormalization): mirror
- * `createGameEvent`'s `actorId` → `side` derivation here so the
- * non-runner emit paths (lifecycle / status / movement helpers) also land
- * with `side` populated on the envelope. The two builders use the same
- * `'player-'` / `'opponent-'` prefix rules; legacy `MetricsCollector.sideFromUnitId`
- * remains the fallback for replaying NDJSON streams written before this
- * change.
+ * The side an actor's id names (`player-1`), for every event a session or the
+ * simulator writes. Undefined for an id without a side; a reader then falls
+ * back to `sideFromUnitId` (`simulation/core/sideFromActor`).
  */
-function deriveSide(actorId: string | undefined): GameSide | undefined {
+export function deriveSide(actorId: string | undefined): GameSide | undefined {
   if (!actorId) return undefined;
   return ALL_GAME_SIDES.find((side) => actorId.startsWith(`${side}-`));
 }

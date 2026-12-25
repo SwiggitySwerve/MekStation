@@ -10,10 +10,7 @@ import type {
 import { catalogUnitById } from '@/__tests__/helpers/catalogUnits.test-helpers';
 import { adaptUnitFromData } from '@/engine/adapters/CompendiumAdapter';
 import { GameSide } from '@/types/gameplay';
-import {
-  buildCriticalSlotManifest,
-  buildDefaultCriticalSlotManifest,
-} from '@/utils/gameplay/criticalHitResolution';
+import { buildDefaultCriticalSlotManifest } from '@/utils/gameplay/criticalHitResolution';
 
 import { runnerConstruction } from '../SimulationRunner.nativeUnits';
 import {
@@ -259,6 +256,20 @@ describe('catalog critical-slot hydration boundary', () => {
     });
   });
 
+  it('gives a Clan chassis CASE wherever it holds something, not only the side torsos', () => {
+    // MegaMek 48fcb2f64 Mek.addClanCase, Mek.java:3391-3422.
+    const fullUnit = {
+      id: 'clan-case-probe',
+      techBase: 'CLAN',
+      criticalSlots: { CENTER_TORSO: ['Ammo'], LEFT_ARM: ['Ammo'] },
+    } as unknown as IFullUnit;
+
+    expect(hydrateCASEProtectionFromFullUnit(fullUnit)).toEqual({
+      center_torso: 'case',
+      left_arm: 'case',
+    });
+  });
+
   it('keeps CASE II stronger than CASE-P when both are mounted in the same location', () => {
     const fullUnit = {
       criticalSlots: {
@@ -280,34 +291,6 @@ describe('catalog critical-slot hydration boundary', () => {
       'life_support',
       'sensor',
     ]);
-  });
-
-  it('keeps every slot type a manifest is given', () => {
-    const slotTypes: readonly CriticalSlotComponentType[] = [
-      'actuator',
-      'ammo',
-      'cockpit',
-      'engine',
-      'equipment',
-      'gyro',
-      'heat_sink',
-      'jump_jet',
-      'life_support',
-      'sensor',
-      'weapon',
-    ];
-    const manifest = buildCriticalSlotManifest({
-      center_torso: slotTypes.map((componentType, slotIndex) => ({
-        slotIndex,
-        componentType,
-        componentName: componentType,
-        destroyed: false,
-      })),
-    });
-
-    expect(manifestComponentTypes(manifest)).toEqual(
-      expect.arrayContaining([...slotTypes]),
-    );
   });
 
   it('finds only the known fuel tanks and no incendiary slots on official BattleMechs', () => {

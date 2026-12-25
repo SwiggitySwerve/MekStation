@@ -35,6 +35,7 @@ import {
   resolveMovementCapabilityWithUnitLegProfile,
   type IDeclaredConversionEvidence,
 } from './lateralShift';
+import { hexesMovedSinceGearChange } from './mixedMove';
 import { planRunningWithDamagePSR } from './runningDamagePsr';
 import { planSprintBoosterPSRs } from './sprint';
 import {
@@ -81,7 +82,11 @@ export function planDeclaredExtremeGravity(
     movementType: declared.movementType,
     mpUsed: declared.mpUsed,
     path: declared.path,
-    capability: resolveEffectiveMovementCapability(unit, capability, declared),
+    capability: resolveMovementCapabilityWithUnitLegProfile(
+      unit,
+      capability,
+      declared,
+    ),
     grid,
   });
 }
@@ -126,7 +131,7 @@ export function planInteractiveMovement(
     conversionStepCount: declared.conversionStepCount,
     conversionMpCost: declared.conversionMpCost,
   };
-  const effectiveCapability = resolveEffectiveMovementCapability(
+  const effectiveCapability = resolveMovementCapabilityWithUnitLegProfile(
     effectiveMover,
     capability,
     declaredConversion,
@@ -235,6 +240,17 @@ export function planInteractiveMovement(
       movementMode: effectiveCapability?.movementMode,
       unitHeightProfile: effectiveCapability?.unitHeightProfile,
       optionalRules: session.config.optionalRules,
+      events: session.events,
+      ...(declared.afterFall
+        ? {
+            hexesBefore:
+              (declared.hexesMoved ?? 0) -
+              hexesMovedSinceGearChange(
+                declared.path ?? [],
+                declared.backwardHexes,
+              ),
+          }
+        : {}),
       ...(declaredConvertingNow ? { convertingNow: true } : {}),
       ...(session.currentState.sequencedTurns === true
         ? { sequencedTurnSkids: true }
@@ -279,18 +295,6 @@ function resolveTerrainMover(
     ...(needsIsQuad ? { isQuad: sessionUnit.isQuad } : {}),
     ...(needsIsTripod ? { isTripod: sessionUnit.isTripod } : {}),
   };
-}
-
-function resolveEffectiveMovementCapability(
-  mover: IUnitGameState,
-  capability: IMovementCapability | undefined,
-  declaredConversion?: IDeclaredConversionEvidence,
-): IMovementCapability | undefined {
-  return resolveMovementCapabilityWithUnitLegProfile(
-    mover,
-    capability,
-    declaredConversion,
-  );
 }
 
 function hadPendingStandaloneStandUpBeforeDeclared(

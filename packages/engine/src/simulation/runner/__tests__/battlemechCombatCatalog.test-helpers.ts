@@ -15,7 +15,7 @@ import {
   javaCatalogAdditions,
   javaCatalogAdditionById,
 } from '@/__tests__/helpers/equipmentJavaAdditions.test-helpers';
-import { getWeaponData } from '@/engine/adapters/CompendiumAdapter';
+import { getWeaponData } from '@/engine/adapters/CompendiumAdapter.weaponData';
 import { WEAPON_DATABASE } from '@/engine/adapters/CompendiumWeaponData';
 import { getSPADefinition } from '@/lib/spa';
 import { GameSide } from '@/types/gameplay';
@@ -35,17 +35,17 @@ import {
   hasAmmoForWeapon,
   initializeAmmoState,
 } from '@/utils/gameplay/ammoTracking';
+import {
+  isRotaryAutocannon,
+  isUltraAutocannon,
+} from '@/utils/gameplay/autocannonModes';
+import { isStreakLauncher } from '@/utils/gameplay/clusterWeapons';
 import { SUPPORTED_PHYSICAL_WEAPON_ATTACK_TYPES } from '@/utils/gameplay/physicalAttacks/types';
-import { SPA_CATALOG } from '@/utils/gameplay/spaModifiers';
 import {
   isAMS,
   isLBXAC,
   isNarc,
-  isRotaryAC,
-  isStreakSRM,
   isTAG,
-  isUltraAC,
-  verifyStreakBehavior,
 } from '@/utils/gameplay/specialWeaponMechanics';
 
 import officialIndex from '../../../../../../public/data/equipment/official/index.json';
@@ -145,6 +145,9 @@ const EXPECTED_BATTLEMECH_AMMO_GAP_IDS = {
     'ammo-srm-2',
     'ammo-srm-4',
     'ammo-srm-6',
+    // Aircraft drop these; no weapon fires them.
+    'bomb-cluster',
+    'bomb-he',
   ],
   'unsupported-rotary-ac-10-20-ammo': ['rotaryac10', 'rotaryac20'],
   'duplicate-runtime-id': [
@@ -1252,16 +1255,6 @@ function officialUnitArtemisAllocationAudit(): {
   return { nonTorpedoFailures, torpedoResiduals };
 }
 
-function countBy<T extends string>(values: readonly T[]): Record<T, number> {
-  return values.reduce(
-    (counts, value) => ({
-      ...counts,
-      [value]: (counts[value] ?? 0) + 1,
-    }),
-    {} as Record<T, number>,
-  );
-}
-
 function ammoCompatibilityGapClass(
   ammo: IAmmoCatalogEntry & Record<string, unknown>,
 ): AmmoCompatibilityGapClass | null {
@@ -1373,25 +1366,10 @@ function withAddedAmmoGroups(
     ]),
   );
 }
-function withAddedAmmoCounts(
-  previous: Record<string, number>,
-): Record<string, number> {
-  const result = { ...previous };
-  for (const row of javaCatalogAdditions.filter(
-    (row) => row.kind === 'ammunition',
-  )) {
-    if (!isAmmoEntry(row.values))
-      throw Error('Incomplete Java ammo fixture: ' + row.native);
-    const group = ammoCompatibilityGapClass(row.values);
-    if (group) result[group] = (result[group] ?? 0) + 1;
-  }
-  return result;
-}
 
 export {
   addedAmmoIds,
   withAddedAmmoGroups,
-  withAddedAmmoCounts,
   EXPECTED_BATTLEMECH_AMMO_GAP_IDS,
   EXPECTED_BATTLEMECH_COMPATIBLE_AMMO_IDS,
   EXPECTED_DESIGNATOR_DEFENSIVE_SPECIAL_FAMILY_IDS,
@@ -1403,7 +1381,6 @@ export {
   EXPECTED_UNOFFICIAL_EMPTY_COMPATIBLE_AMMO_IDS,
   EXPECTED_ZERO_DAMAGE_RANGED_WEAPON_IDS,
   GameSide,
-  SPA_CATALOG,
   SUPPORTED_PHYSICAL_WEAPON_ATTACK_TYPES,
   ABSENT_ROTARY_AC_10_20_WEAPON_IDS,
   WEAPON_DATABASE,
@@ -1412,7 +1389,6 @@ export {
   ammoIdsByGapClass,
   ammoItems,
   consumeAmmo,
-  countBy,
   createMinimalUnitState,
   electronicsItems,
   familyItems,
@@ -1426,11 +1402,11 @@ export {
   isAMS,
   isLBXAC,
   isNarc,
-  isRotaryAC,
-  isStreakSRM,
+  isRotaryAutocannon,
+  isStreakLauncher,
   isStringDamageWeapon,
   isTAG,
-  isUltraAC,
+  isUltraAutocannon,
   itemText,
   miscellaneousItems,
   officialIndex,
@@ -1446,7 +1422,6 @@ export {
   toAIUnitState,
   toAIWeapon,
   toCatalogAIUnitState,
-  verifyStreakBehavior,
   weaponCatalogIds,
   weaponLookup,
   zeroDamageClassification,

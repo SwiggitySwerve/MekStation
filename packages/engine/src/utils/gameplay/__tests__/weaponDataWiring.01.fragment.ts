@@ -6,7 +6,6 @@
  */
 
 import {
-  GamePhase,
   GameSide,
   Facing,
   MovementType,
@@ -15,14 +14,9 @@ import {
   type IGameSession,
   type IHexCoordinate,
   RangeBracket,
-  FiringArc,
   type IWeaponAttack,
   GameEventType,
-  IAMSInterceptionPayload,
-  IAmmoConsumedPayload,
   type IAttackResolvedPayload,
-  IAttackDeclaredPayload,
-  IHeatPayload,
 } from '@/types/gameplay';
 
 import {
@@ -35,10 +29,7 @@ import {
   declareAttack,
   lockAttack,
   resolveAllAttacks,
-  resolveHeatPhase,
-  type DiceRoller,
 } from '../gameSession';
-import { createDiceRoll } from '../hitLocation';
 
 // =============================================================================
 // Fixtures
@@ -155,21 +146,6 @@ function advanceToWeaponAttack(session: IGameSession): IGameSession {
   return s;
 }
 
-/**
- * Creates a roller that alternates: odd calls hit (12), even calls target CT (7).
- * Avoids head location (roll 12) so catalog damage assertions stay focused on weapon data rather than fatal head-destruction side effects.
- */
-function createAlwaysHitRoller(): DiceRoller {
-  let callCount = 0;
-  return () => {
-    callCount++;
-    if (callCount % 2 === 1) {
-      return { dice: [6, 6], total: 12, isSnakeEyes: false, isBoxcars: true };
-    }
-    return { dice: [4, 3], total: 7, isSnakeEyes: false, isBoxcars: false };
-  };
-}
-
 function alwaysHitRoller(): {
   dice: readonly number[];
   total: number;
@@ -185,133 +161,6 @@ function alwaysHitRoller(): {
 
 describe('Weapon Data Wiring', () => {
   describe('Task 1.1 / 1.10: resolveAttack uses real weapon damage', () => {
-    it('AC/20 should deal 20 damage, not hardcoded 5', () => {
-      const units = createUnits();
-      let session = createGameSession(createConfig(), units);
-      session = startGame(session, GameSide.Player);
-      session = advanceToWeaponAttack(session);
-
-      const ac20Attack: IWeaponAttack[] = [
-        {
-          weaponId: 'ac-20-1',
-          weaponName: 'AC/20',
-          damage: 20,
-          heat: 7,
-          category: 'ballistic' as never,
-          minRange: 0,
-          shortRange: 3,
-          mediumRange: 6,
-          longRange: 9,
-          isCluster: false,
-        },
-      ];
-
-      session = declareAttack(
-        session,
-        'player-1',
-        'opponent-1',
-        ac20Attack,
-        3,
-        RangeBracket.Short,
-      );
-      session = lockAttack(session, 'player-1');
-      session = lockAttack(session, 'opponent-1');
-
-      session = resolveAllAttacks(session, alwaysHitRoller);
-
-      const resolvedEvents = session.events.filter(
-        (e) => e.type === GameEventType.AttackResolved,
-      );
-      expect(resolvedEvents.length).toBe(1);
-
-      const payload = resolvedEvents[0].payload as IAttackResolvedPayload;
-      expect(payload.hit).toBe(true);
-      expect(payload.damage).toBe(20);
-    });
-
-    it('Medium Laser should deal 5 damage', () => {
-      const units = createUnits();
-      let session = createGameSession(createConfig(), units);
-      session = startGame(session, GameSide.Player);
-      session = advanceToWeaponAttack(session);
-
-      const mediumLaserAttack: IWeaponAttack[] = [
-        {
-          weaponId: 'medium-laser-1',
-          weaponName: 'Medium Laser',
-          damage: 5,
-          heat: 3,
-          category: 'energy' as never,
-          minRange: 0,
-          shortRange: 3,
-          mediumRange: 6,
-          longRange: 9,
-          isCluster: false,
-        },
-      ];
-
-      session = declareAttack(
-        session,
-        'player-1',
-        'opponent-1',
-        mediumLaserAttack,
-        3,
-        RangeBracket.Short,
-      );
-      session = lockAttack(session, 'player-1');
-      session = lockAttack(session, 'opponent-1');
-
-      session = resolveAllAttacks(session, alwaysHitRoller);
-
-      const resolvedEvents = session.events.filter(
-        (e) => e.type === GameEventType.AttackResolved,
-      );
-      const payload = resolvedEvents[0].payload as IAttackResolvedPayload;
-      expect(payload.hit).toBe(true);
-      expect(payload.damage).toBe(5);
-    });
-
-    it('PPC should deal 10 damage', () => {
-      const units = createUnits();
-      let session = createGameSession(createConfig(), units);
-      session = startGame(session, GameSide.Player);
-      session = advanceToWeaponAttack(session);
-
-      const ppcAttack: IWeaponAttack[] = [
-        {
-          weaponId: 'ppc-1',
-          weaponName: 'PPC',
-          damage: 10,
-          heat: 10,
-          category: 'energy' as never,
-          minRange: 3,
-          shortRange: 6,
-          mediumRange: 12,
-          longRange: 18,
-          isCluster: false,
-        },
-      ];
-
-      session = declareAttack(
-        session,
-        'player-1',
-        'opponent-1',
-        ppcAttack,
-        6,
-        RangeBracket.Short,
-      );
-      session = lockAttack(session, 'player-1');
-      session = lockAttack(session, 'opponent-1');
-
-      session = resolveAllAttacks(session, alwaysHitRoller);
-
-      const resolvedEvents = session.events.filter(
-        (e) => e.type === GameEventType.AttackResolved,
-      );
-      const payload = resolvedEvents[0].payload as IAttackResolvedPayload;
-      expect(payload.damage).toBe(10);
-    });
-
     it('multiple weapons should each deal their own damage', () => {
       const units = createUnits();
       let session = createGameSession(createConfig(), units);

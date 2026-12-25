@@ -19,10 +19,8 @@ import triskelion from '../../../../../../../public/data/units/battlemechs/6-dar
 import celerity from '../../../../../../../public/data/units/battlemechs/6-dark-age/standard/Celerity CLR-03-O.json';
 import sneede from '../../../../../../../public/data/units/battlemechs/6-dark-age/standard/Hybrid Rifleman RFL-3N (Sneede II).json';
 import scarecrow from '../../../../../../../public/data/units/battlemechs/6-dark-age/standard/Scarecrow UCU-F4.json';
-import {
-  recognizeCriticalSlotEntries,
-  restoreCriticalSlotEquipmentWithDiagnostics,
-} from '../criticalSlotEquipment';
+import { restoreCriticalSlotEquipmentWithDiagnostics } from '../criticalSlotEquipment';
+import { recognizeCriticalSlotEntries } from '../criticalSlotRecognition';
 import { parseUnit } from '../unitContractAdapter';
 import { UnitLoaderService } from '../unitLoader';
 

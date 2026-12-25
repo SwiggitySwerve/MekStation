@@ -17,7 +17,7 @@ import {
   hydrateGameSessionFromEvents,
   startGame,
 } from '../gameSessionCore';
-import { deriveStateAtSequence } from '../gameState';
+import { deriveState } from '../gameState';
 
 const config = {
   mapRadius: 6,
@@ -155,7 +155,7 @@ it('guards direct event review as well as hydration against a forged producer or
   ]) {
     const event = { ...events[0], payload: { ...events[0].payload, ...patch } };
     expect(() =>
-      deriveStateAtSequence(id, JSON.parse(JSON.stringify([event])), 0),
+      deriveState(id, JSON.parse(JSON.stringify([event]))),
     ).toThrow();
   }
 });

@@ -57,16 +57,7 @@ export const TRIPOD_LOCATIONS: MechLocation[] = [
 /**
  * LAM location set (same as biped in mech mode)
  */
-export const LAM_LOCATIONS: MechLocation[] = [
-  MechLocation.HEAD,
-  MechLocation.CENTER_TORSO,
-  MechLocation.LEFT_TORSO,
-  MechLocation.RIGHT_TORSO,
-  MechLocation.LEFT_ARM,
-  MechLocation.RIGHT_ARM,
-  MechLocation.LEFT_LEG,
-  MechLocation.RIGHT_LEG,
-];
+export const LAM_LOCATIONS: MechLocation[] = BIPED_LOCATIONS;
 
 /**
  * QuadVee location set (same as quad)
@@ -99,33 +90,6 @@ export function getLocationsForConfiguration(
   config: MechConfiguration,
 ): MechLocation[] {
   return MECH_LOCATIONS_BY_CONFIG[config] ?? BIPED_LOCATIONS;
-}
-
-/**
- * Get locations for a configuration string (case-insensitive).
- * This is a convenience function for services that receive configuration as a string.
- *
- * @param configString - The configuration as a string (e.g., 'Biped', 'Quad', 'quad')
- * @returns Array of MechLocation values for the configuration
- */
-export function getLocationsForConfigurationString(
-  configString: string,
-): MechLocation[] {
-  // Normalize the string to match enum values
-  const normalized =
-    configString.charAt(0).toUpperCase() + configString.slice(1).toLowerCase();
-
-  // Map common variations
-  const configMap: Record<string, MechConfiguration> = {
-    Biped: MechConfiguration.BIPED,
-    Quad: MechConfiguration.QUAD,
-    Tripod: MechConfiguration.TRIPOD,
-    Lam: MechConfiguration.LAM,
-    Quadvee: MechConfiguration.QUADVEE,
-  };
-
-  const config = configMap[normalized];
-  return config ? getLocationsForConfiguration(config) : BIPED_LOCATIONS;
 }
 
 /**

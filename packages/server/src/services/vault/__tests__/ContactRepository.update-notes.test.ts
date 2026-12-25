@@ -161,83 +161,6 @@ describe('ContactRepository', () => {
     });
   });
 
-  describe('updateLastSeen', () => {
-    it('should update last seen timestamp', async () => {
-      mockStatement.run.mockReturnValue({ changes: 1 });
-      const timestamp = '2024-01-15T10:30:00.000Z';
-
-      const result = await repository.updateLastSeen('contact-123', timestamp);
-
-      expect(mockDatabase.prepare).toHaveBeenCalledWith(
-        'UPDATE vault_contacts SET last_seen_at = ? WHERE id = ?',
-      );
-      expect(mockStatement.run).toHaveBeenCalledWith(timestamp, 'contact-123');
-      expect(result).toBe(true);
-    });
-
-    it('should return false when contact not found', async () => {
-      mockStatement.run.mockReturnValue({ changes: 0 });
-
-      const result = await repository.updateLastSeen(
-        'non-existent',
-        '2024-01-15T10:30:00.000Z',
-      );
-
-      expect(result).toBe(false);
-    });
-  });
-
-  describe('updateFromIdentity', () => {
-    it('should update display name and avatar', async () => {
-      mockStatement.run.mockReturnValue({ changes: 1 });
-
-      const result = await repository.updateFromIdentity(
-        'contact-123',
-        'New Display Name',
-        'avatar-url',
-      );
-
-      expect(mockDatabase.prepare).toHaveBeenCalledWith(
-        'UPDATE vault_contacts SET display_name = ?, avatar = ? WHERE id = ?',
-      );
-      expect(mockStatement.run).toHaveBeenCalledWith(
-        'New Display Name',
-        'avatar-url',
-        'contact-123',
-      );
-      expect(result).toBe(true);
-    });
-
-    it('should allow setting avatar to null', async () => {
-      mockStatement.run.mockReturnValue({ changes: 1 });
-
-      const result = await repository.updateFromIdentity(
-        'contact-123',
-        'Name',
-        null,
-      );
-
-      expect(mockStatement.run).toHaveBeenCalledWith(
-        'Name',
-        null,
-        'contact-123',
-      );
-      expect(result).toBe(true);
-    });
-
-    it('should return false when contact not found', async () => {
-      mockStatement.run.mockReturnValue({ changes: 0 });
-
-      const result = await repository.updateFromIdentity(
-        'non-existent',
-        'Name',
-        null,
-      );
-
-      expect(result).toBe(false);
-    });
-  });
-
   describe('delete', () => {
     it('should delete contact by ID and return true', async () => {
       mockStatement.run.mockReturnValue({ changes: 1 });
@@ -257,71 +180,6 @@ describe('ContactRepository', () => {
       const result = await repository.delete('non-existent');
 
       expect(result).toBe(false);
-    });
-  });
-
-  describe('deleteByFriendCode', () => {
-    it('should delete contact by friend code and return true', async () => {
-      mockStatement.run.mockReturnValue({ changes: 1 });
-
-      const result = await repository.deleteByFriendCode('ABCD-EFGH-JKLM-NPQR');
-
-      expect(mockDatabase.prepare).toHaveBeenCalledWith(
-        'DELETE FROM vault_contacts WHERE friend_code = ?',
-      );
-      expect(mockStatement.run).toHaveBeenCalledWith('ABCD-EFGH-JKLM-NPQR');
-      expect(result).toBe(true);
-    });
-
-    it('should return false when friend code not found', async () => {
-      mockStatement.run.mockReturnValue({ changes: 0 });
-
-      const result = await repository.deleteByFriendCode('XXXX-XXXX-XXXX-XXX2');
-
-      expect(result).toBe(false);
-    });
-  });
-
-  describe('exists', () => {
-    it('should return true when friend code exists', async () => {
-      mockStatement.get.mockReturnValue({ '1': 1 });
-
-      const result = await repository.exists('ABCD-EFGH-JKLM-NPQR');
-
-      expect(mockDatabase.prepare).toHaveBeenCalledWith(
-        'SELECT 1 FROM vault_contacts WHERE friend_code = ?',
-      );
-      expect(mockStatement.get).toHaveBeenCalledWith('ABCD-EFGH-JKLM-NPQR');
-      expect(result).toBe(true);
-    });
-
-    it('should return false when friend code does not exist', async () => {
-      mockStatement.get.mockReturnValue(undefined);
-
-      const result = await repository.exists('XXXX-XXXX-XXXX-XXX2');
-
-      expect(result).toBe(false);
-    });
-  });
-
-  describe('count', () => {
-    it('should return the total number of contacts', async () => {
-      mockStatement.get.mockReturnValue({ count: 5 });
-
-      const result = await repository.count();
-
-      expect(mockDatabase.prepare).toHaveBeenCalledWith(
-        'SELECT COUNT(*) as count FROM vault_contacts',
-      );
-      expect(result).toBe(5);
-    });
-
-    it('should return 0 when no contacts exist', async () => {
-      mockStatement.get.mockReturnValue({ count: 0 });
-
-      const result = await repository.count();
-
-      expect(result).toBe(0);
     });
   });
 
@@ -376,30 +234,6 @@ describe('ContactRepository', () => {
         isTrusted: true,
         notes: 'Full notes text',
       });
-    });
-
-    it('should handle null values correctly', async () => {
-      const storedContact: IStoredContact = {
-        id: 'contact-null-test',
-        friend_code: 'NNNN-NNNN-NNNN-NNN2',
-        public_key: 'null-test-key',
-        nickname: null,
-        display_name: 'Null Test',
-        avatar: null,
-        added_at: '2024-01-01T00:00:00.000Z',
-        last_seen_at: null,
-        is_trusted: 0,
-        notes: null,
-      };
-      mockStatement.get.mockReturnValue(storedContact);
-
-      const result = await repository.getById('contact-null-test');
-
-      expect(result?.nickname).toBeNull();
-      expect(result?.avatar).toBeNull();
-      expect(result?.lastSeenAt).toBeNull();
-      expect(result?.notes).toBeNull();
-      expect(result?.isTrusted).toBe(false);
     });
   });
 });

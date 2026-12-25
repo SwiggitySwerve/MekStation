@@ -8,10 +8,6 @@ import { randomUUID } from 'node:crypto';
 import type { ISoloCampaignAccess } from '@/types/campaign/SoloCampaign';
 
 import {
-  createEncounterGrid,
-  seedHexTerrainFromGrid,
-} from '@/engine/GameEngine.helpers';
-import {
   readSoloAuthority,
   resolveSoloSource,
   soloSelectionResult,
@@ -49,6 +45,10 @@ import {
 import { layMinefields } from '@/utils/gameplay/minefields/minefieldSetting';
 import { battleMissionOpening } from '@/utils/gameplay/objectives/battleMission';
 import { recordedMission } from '@/utils/gameplay/objectives/missionCondition';
+import {
+  createEncounterGrid,
+  seedHexTerrainFromGrid,
+} from '@/utils/gameplay/sessionTerrain';
 import { pendingInitiativeWinner } from '@/utils/gameplay/turnSequence';
 import { entryAt } from '@/utils/indexed';
 
@@ -277,8 +277,6 @@ export function readSoloBattleSnapshot(
   const { source, record } = loadRecord(db, access, matchId);
   return { source, battle: recover(record), digest: record.save.digest };
 }
-
-export { readSoloBattleSnapshot as readSoloBattleForSettlement };
 
 export function loadSoloBattle(
   access: ISoloCampaignAccess,

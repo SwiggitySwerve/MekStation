@@ -5,8 +5,6 @@
  * signed bytes and the stored row agree. Membership is exact-string;
  * team:/player: ids are not prefix wildcards. generateOpaqueGrantId
  * uses crypto randomness only; it MUST NOT hash participant or campaign.
- *
- * Share UI / replica / sync-channel wiring is owned by 2.2 / 2.3 / 3.3.
  */
 
 import { randomBytes } from 'node:crypto';
@@ -19,7 +17,7 @@ import {
   type ICampaignGrant,
   type IIssueCampaignGrant,
 } from '@/lib/campaign/grants/ICampaignGrantStore';
-import { isSqliteUniqueConstraintError } from '@/services/persistence/sqliteConstraintErrors';
+import { isNonempty } from '@/lib/events/audit/actionAuditGuards';
 import {
   isCampaignEventScope,
   type CampaignEventScope,
@@ -39,23 +37,9 @@ export interface ICampaignGrantRow {
 
 export const MAX_GRANT_ID_ATTEMPTS = 5;
 
-/** True when a string has non-whitespace content. */
-export function isNonempty(value: string): boolean {
-  return value.trim().length > 0;
-}
-
 /** True when value is a 32-char lowercase hex opaque grant id. */
 export function isOpaqueGrantId(value: string): boolean {
   return CAMPAIGN_GRANT_ID_PATTERN.test(value);
-}
-
-/**
- * True for SQLite UNIQUE failures on this table. Delegates to the shared
- * realm-safe predicate: an `instanceof Error` gate lets a cross-realm
- * constraint error escape untyped.
- */
-export function isUniqueViolation(error: unknown): boolean {
-  return isSqliteUniqueConstraintError(error);
 }
 
 /**

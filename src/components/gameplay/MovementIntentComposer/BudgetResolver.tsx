@@ -285,6 +285,13 @@ export function BudgetResolver({
     compact && !lockBlocked && !stationaryLockIn && pendingMode !== null
       ? affordableBudgets.find((budget) => budget.mode === pendingMode)
       : undefined;
+  const lockInLabel = lockBlocked
+    ? 'Lock in movement (blocked: no valid movement mode)'
+    : stationaryLockIn
+      ? 'Hold Position (lock in as Stationary)'
+      : pendingMode === null
+        ? 'Lock in movement (select a budget first)'
+        : `Lock in movement at ${MOVEMENT_TYPE_LABEL[pendingMode]}`;
   const lockInDescribedBy =
     [
       summaryBudget ? (surface?.directSummaryId ?? summaryId) : null,
@@ -355,7 +362,6 @@ export function BudgetResolver({
             disabled={lockInDisabled}
             onBlur={lockInFocus.onBlur}
             onClick={(event) => {
-              if (lockBlocked) return;
               lockInFocus.armFromClick(event);
               if (stationaryLockIn) onLockIn(MovementType.Stationary);
               else if (pendingMode !== null) onLockIn(pendingMode);
@@ -364,15 +370,9 @@ export function BudgetResolver({
             data-lock-tone={lockInDisabled ? 'disabled' : 'primary'}
             aria-disabled={lockInDisabled}
             aria-describedby={lockInDescribedBy}
-            aria-label={
-              lockBlocked
-                ? 'Lock in movement (blocked: no valid movement mode)'
-                : stationaryLockIn
-                  ? 'Hold position (lock in as Stationary)'
-                  : pendingMode === null
-                    ? 'Lock in movement (select a budget first)'
-                    : `Lock in movement at ${MOVEMENT_TYPE_LABEL[pendingMode]}`
-            }
+            aria-label={lockInLabel}
+            // On the board the button is a bare icon.
+            title={effortStops ? lockInLabel : undefined}
             // Override the global button fade. A newly enabled commit must
             // show its actionable state on the same frame as the chosen mode.
             className={`focus-visible:ring-tactical-primary focus-visible:ring-offset-tactical-surface ml-auto min-h-11 shrink-0 rounded-md border px-4 text-sm !font-semibold !transition-none focus-visible:ring-2 focus-visible:ring-offset-2 focus-visible:outline-none pointer-fine:min-h-10 ${
@@ -387,7 +387,7 @@ export function BudgetResolver({
                 className="size-6"
               />
             ) : stationaryLockIn ? (
-              'Hold position'
+              'Hold Position'
             ) : (
               'Lock In'
             )}

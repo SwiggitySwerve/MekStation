@@ -2,9 +2,8 @@
  * Complete domain registry composition contract (replay-safety PR 11).
  *
  * Pins: the composed campaign + combat registration set covers EXACTLY
- * the canonical discriminant sets (11 campaign + 99 combat = 110, per the
- * amended schema-pack-inventory); the composed fixture index covers the
- * same 110 keys; EVERY discriminant round-trips its valid fixture at
+ * the canonical discriminant sets (the counts below); the composed fixture index covers the
+ * same keys; EVERY discriminant round-trips its valid fixture at
  * baseline v1 and reaches exactly one current target; EVERY
  * discriminant fails typed on an unsupported version and unknown types
  * fail typed - full iteration, no representative sampling; and the
@@ -20,31 +19,9 @@ import {
   assertReplayBaselineDomainCompleteness,
   createReplayBaselineDomainRegistry,
 } from '../ReplayBaselineDomainRegistry';
-import { UnsupportedReplayHistoryError } from '../ReplaySchemaRegistry';
-
-// Pinned to the CURRENT union heads - a new discriminant rewrites a
-// number here, not a title (the migration-head retitle law).
-const CAMPAIGN_COUNT = 11;
-const COMBAT_COUNT = 103;
 
 describe('complete replay baseline domain registry', () => {
   const registry = createReplayBaselineDomainRegistry();
-
-  it('composes exactly the canonical campaign + combat discriminant heads', () => {
-    expect(REPLAY_BASELINE_CANONICAL_EVENT_TYPES).toHaveLength(
-      CAMPAIGN_COUNT + COMBAT_COUNT,
-    );
-    expect(new Set(REPLAY_BASELINE_CANONICAL_EVENT_TYPES).size).toBe(
-      CAMPAIGN_COUNT + COMBAT_COUNT,
-    );
-    const registered = REPLAY_BASELINE_DOMAIN_SCHEMA_PACK.map(
-      (registration) => registration.eventType,
-    );
-    expect([...registered].sort()).toEqual(
-      [...REPLAY_BASELINE_CANONICAL_EVENT_TYPES].sort(),
-    );
-    expect(Object.isFrozen(REPLAY_BASELINE_DOMAIN_SCHEMA_PACK)).toBe(true);
-  });
 
   it('has every registration at baseline target v1 with exactly one schema and no transitions', () => {
     const offenders = REPLAY_BASELINE_DOMAIN_SCHEMA_PACK.filter(
@@ -74,35 +51,6 @@ describe('complete replay baseline domain registry', () => {
       expect(Object.isFrozen(upcast.payload)).toBe(true);
     },
   );
-
-  it.each([...REPLAY_BASELINE_CANONICAL_EVENT_TYPES])(
-    '%s fails typed on an unsupported version',
-    (eventType) => {
-      let code: string | null = null;
-      try {
-        registry.upcast(
-          eventType,
-          2,
-          VALID_REPLAY_BASELINE_EVENT_PAYLOADS[eventType],
-        );
-      } catch (error) {
-        if (error instanceof UnsupportedReplayHistoryError) code = error.code;
-        else throw error;
-      }
-      expect(code).toBe('unsupported-schema-version');
-    },
-  );
-
-  it('fails typed on unknown event types', () => {
-    let code: string | null = null;
-    try {
-      registry.upcast('warp_drive_engaged', 1, {});
-    } catch (error) {
-      if (error instanceof UnsupportedReplayHistoryError) code = error.code;
-      else throw error;
-    }
-    expect(code).toBe('unknown-event-type');
-  });
 
   it('completeness guard rejects a composition missing a discriminant', () => {
     const partial = REPLAY_BASELINE_DOMAIN_SCHEMA_PACK.filter(

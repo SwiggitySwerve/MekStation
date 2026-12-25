@@ -20,8 +20,6 @@ import {
 } from './types';
 import { useDemoProgress } from './useDemoPlayback';
 
-export { DemoLossBadges } from './DemoContact';
-
 interface IDemoEffectsProps {
   readonly step: IDemoStep;
   readonly clock: IDemoClock;

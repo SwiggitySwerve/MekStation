@@ -9,8 +9,6 @@ import type { IGameplayEventContext } from './eventContext';
 
 import { createEventBase } from './base';
 
-type StatusEventContextWithoutPhase = Omit<IGameplayEventContext, 'phase'>;
-
 export interface ICreateHeatGeneratedEventInput extends IGameplayEventContext {
   readonly amount: number;
   readonly source: IHeatPayload['source'];
@@ -71,53 +69,31 @@ export function createHeatGeneratedEvent(
   };
 }
 
-export interface ICreateHeatDissipatedEventInput extends StatusEventContextWithoutPhase {
-  readonly amount: number;
-  readonly newTotal: number;
-  readonly breakdown?: IHeatPayload['breakdown'];
-}
-
 export function createHeatDissipatedEvent(
-  input: ICreateHeatDissipatedEventInput | string,
-  ...legacy:
-    | []
-    | [
-        sequence: number,
-        turn: number,
-        unitId: string,
-        amount: number,
-        newTotal: number,
-        breakdown?: IHeatPayload['breakdown'],
-      ]
+  gameId: string,
+  sequence: number,
+  turn: number,
+  unitId: string,
+  amount: number,
+  newTotal: number,
+  breakdown?: IHeatPayload['breakdown'],
 ): IGameEvent {
-  const [sequence, turn, unitId, amount, newTotal, breakdown] = legacy as [
-    number,
-    number,
-    string,
-    number,
-    number,
-    IHeatPayload['breakdown'] | undefined,
-  ];
-  const eventInput =
-    typeof input !== 'string'
-      ? input
-      : { gameId: input, sequence, turn, unitId, amount, newTotal, breakdown };
   const payload: IHeatPayload = {
-    unitId: eventInput.unitId,
-    amount: -Math.abs(eventInput.amount),
+    unitId,
+    amount: -Math.abs(amount),
     source: 'dissipation',
-    newTotal: eventInput.newTotal,
-    ...(eventInput.breakdown ? { breakdown: eventInput.breakdown } : {}),
+    newTotal,
+    ...(breakdown ? { breakdown } : {}),
   };
 
   return {
     ...createEventBase(
-      eventInput.gameId,
-      eventInput.sequence,
+      gameId,
+      sequence,
       GameEventType.HeatDissipated,
-      eventInput.turn,
+      turn,
       GamePhase.Heat,
-      eventInput.unitId,
+      unitId,
     ),
     payload,
   };

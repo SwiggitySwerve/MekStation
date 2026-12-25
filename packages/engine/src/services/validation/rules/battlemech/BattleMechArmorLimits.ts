@@ -24,13 +24,8 @@ import {
   UnitValidationSeverity,
 } from '@/types/validation/UnitValidationInterfaces';
 import { validateBattleMechArmorLimits } from '@/utils/validation/mechArmorValidation';
-import { isCombatMech } from '@/utils/validation/UnitCategoryMapper';
 
-import {
-  addRuleDiagnostic,
-  createEmptyRuleResult,
-  createRuleResult,
-} from '../ruleResults';
+import { addRuleDiagnostic, createRuleResult } from '../ruleResults';
 
 function readMechArmorContext(
   unit: IValidatableUnit,
@@ -53,9 +48,6 @@ function readMechArmorContext(
   };
 }
 
-/**
- * VAL-BM-013: BattleMech Armor Limits
- */
 export const BattleMechArmorLimits: IUnitValidationRuleDefinition = {
   id: 'VAL-BM-013',
   name: 'BattleMech Armor Limits',
@@ -66,9 +58,6 @@ export const BattleMechArmorLimits: IUnitValidationRuleDefinition = {
   applicableUnitTypes: [UnitType.BATTLEMECH, UnitType.OMNIMECH],
 
   canValidate(context: IUnitValidationContext): boolean {
-    if (!isCombatMech(context.unit.unitType)) {
-      return false;
-    }
     const armorContext = readMechArmorContext(context.unit);
     return (
       context.unit.armorByLocation !== undefined ||
@@ -79,10 +68,6 @@ export const BattleMechArmorLimits: IUnitValidationRuleDefinition = {
 
   validate(context: IUnitValidationContext): IUnitValidationRuleResult {
     const { unit } = context;
-    if (!isCombatMech(unit.unitType)) {
-      return createEmptyRuleResult(this);
-    }
-
     const armorContext = readMechArmorContext(unit);
     const issues = validateBattleMechArmorLimits({
       tonnage: unit.weight > 0 ? unit.weight : undefined,
@@ -95,10 +80,6 @@ export const BattleMechArmorLimits: IUnitValidationRuleDefinition = {
       sourceArmorType: armorContext.sourceArmorType,
       hasPatchworkArmor: armorContext.hasPatchworkArmor,
     });
-
-    if (issues.length === 0) {
-      return createEmptyRuleResult(this);
-    }
 
     const errors: IUnitValidationError[] = [];
     for (const issue of issues) {

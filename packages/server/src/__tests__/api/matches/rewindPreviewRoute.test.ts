@@ -263,6 +263,18 @@ describe('POST /api/matches/[id]/rewind-preview', () => {
     };
   }
 
+  it('answers 500, not 404, when the match cannot be read', async () => {
+    const options = { bearer: host.wire, body: body() };
+    jest
+      .spyOn(store, 'getMatchMeta')
+      .mockRejectedValueOnce(new Error('disk I/O error'));
+
+    const { status, json } = await call(options);
+
+    expect(status).toBe(500);
+    expect(json).toEqual({ error: 'disk I/O error' });
+  });
+
   it('gives the host a preview of what the rewind would touch', async () => {
     const { status, json } = await call({ bearer: host.wire });
 
@@ -478,6 +490,7 @@ describe('POST /api/matches/[id]/rewind-preview', () => {
   it('records nothing when a seated non-host or missing history is refused', async () => {
     const forbidden = await call({ bearer: guest.wire });
     expect(forbidden.status).toBe(403);
+    expect(forbidden.json).not.toHaveProperty('privateRefs');
     expect(loadGmDrafts()).toHaveLength(0);
 
     db.prepare(
@@ -485,6 +498,7 @@ describe('POST /api/matches/[id]/rewind-preview', () => {
     ).run(MATCH_ID);
     const missing = await call({ bearer: host.wire });
     expect(missing.status).toBe(404);
+    expect(missing.json).not.toHaveProperty('privateRefs');
     expect(loadGmDrafts()).toHaveLength(0);
   });
 
@@ -516,20 +530,6 @@ describe('POST /api/matches/[id]/rewind-preview', () => {
     expect(json).not.toHaveProperty('payload');
     expect(JSON.stringify(json)).not.toContain('gm-draft');
     expect(JSON.stringify(json)).not.toContain(draft.derivedSummary);
-  });
-
-  it('gives a refused caller no handle, because it wrote no record', async () => {
-    const forbidden = await call({ bearer: guest.wire });
-    expect(forbidden.status).toBe(403);
-    expect(forbidden.json).not.toHaveProperty('privateRefs');
-
-    db.prepare(
-      `DELETE FROM event_history_effective_heads WHERE stream_id = ?`,
-    ).run(MATCH_ID);
-    const missing = await call({ bearer: host.wire });
-    expect(missing.status).toBe(404);
-    expect(missing.json).not.toHaveProperty('privateRefs');
-    expect(loadGmDrafts()).toHaveLength(0);
   });
 
   it('records two private previews for two successful calls', async () => {

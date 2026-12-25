@@ -1,6 +1,5 @@
 import type { IBlkDocument } from '@/types/formats/BlkFormat';
 import type { ISerializedUnit } from '@/types/unit/UnitSerialization';
-import type { IUnitParseResult } from '@/types/unit/UnitTypeHandler';
 import type {
   IVehicle,
   IVehicleMountedEquipment,
@@ -33,7 +32,7 @@ import {
   type IGroundMovement,
 } from '@/types/unit/BaseUnitInterfaces';
 import { UnitType } from '@/types/unit/BattleMechInterfaces';
-import { getTankMaxTotalArmor } from '@/utils/construction/vehicle/armor';
+import { getTankMaxTotalArmor } from '@/utils/construction/vehicle/armorLimits';
 import {
   computeEngineRating,
   computeFlankMP,
@@ -43,13 +42,10 @@ import {
   getSecondaryVehicleTurretConfiguration,
   getVehicleMountFlags,
 } from '@/utils/construction/vehicle/equipmentMounts';
-import { validateVehicleSourceRules } from '@/utils/construction/vehicle/vehicleValidation';
+import { validateVehicleSourceRules } from '@/utils/construction/vehicle/sourceRules';
 import { getVehicleWeightClass } from '@/utils/construction/vehicle/weightClass';
 
-import {
-  AbstractUnitTypeHandler,
-  createFailureResult,
-} from './AbstractUnitTypeHandler';
+import { AbstractUnitTypeHandler } from './AbstractUnitTypeHandler';
 import {
   type UnitFieldParseMessages,
   type UnitValidationMessages,
@@ -215,7 +211,7 @@ export class VehicleUnitHandler extends AbstractUnitTypeHandler<IVehicle> {
     // Turret configuration
     const turret = getPrimaryVehicleTurretConfiguration(
       document,
-      this.getStringFromRaw(document.rawTags || {}, 'turrettype'),
+      this.getStringFromRaw(document.rawTags, 'turrettype'),
       layoutArmor,
     );
 
@@ -229,7 +225,7 @@ export class VehicleUnitHandler extends AbstractUnitTypeHandler<IVehicle> {
     );
 
     // Parse raw tags for additional fields
-    const rawTags = document.rawTags || {};
+    const rawTags = document.rawTags;
     const hasEnvironmentalSealing = getBooleanFromRawTags(
       rawTags,
       'environmentalsealing',
@@ -394,14 +390,6 @@ export class VehicleUnitHandler extends AbstractUnitTypeHandler<IVehicle> {
       configuration: unit.motionType,
       rulesLevel: String(unit.rulesLevel),
     };
-  }
-
-  /**
-   * Deserialize from standard format
-   */
-  deserialize(_serialized: ISerializedUnit): IUnitParseResult<IVehicle> {
-    // Full deserialization would require mapping all serialized fields back
-    return createFailureResult(['Vehicle deserialization not yet implemented']);
   }
 
   /**

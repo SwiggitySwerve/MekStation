@@ -198,6 +198,18 @@ it('fires homing rounds when the player picks them', () => {
   // The only bin holds homing rounds.
   expect(screen.getByText('Out of ammunition')).toBeInTheDocument();
   fireEvent.click(screen.getByRole('button', { name: 'Homing' }));
+  // A chosen answer never looks like the button that fires.
+  const filled = (name: string) =>
+    screen
+      .getByRole('button', { name })
+      .className.split(' ')
+      .includes('bg-accent');
+  expect(screen.getByRole('button', { name: 'Homing' })).toHaveAttribute(
+    'aria-pressed',
+    'true',
+  );
+  expect(filled('Homing')).toBe(false);
+  expect(filled('Fire at Hex')).toBe(true);
   expect(screen.getByText(/To hit 4\+/)).toBeInTheDocument();
   expect(screen.getByText(/marked by TAG this turn/)).toBeInTheDocument();
   expect(screen.queryByTestId('artillery-blast')).toBeNull();

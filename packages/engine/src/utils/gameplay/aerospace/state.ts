@@ -119,6 +119,11 @@ export interface IAerospaceCombatState {
   readonly fuelRate?: 1 | 0.5;
   /** Bombs it may be loaded with before its first flight; absent for none. */
   readonly bombCapacity?: number;
+  /**
+   * Bombs left in the campaign's stores, which its side shares. Absent where
+   * bombs are not counted.
+   */
+  readonly bombStock?: IBombLoad;
   /** Bombs aboard. Absent until it is loaded. */
   readonly bombs?: IBombLoad;
   /** Running count of failed control rolls this battle. */
@@ -263,22 +268,10 @@ export function effectiveSafeThrust(
 /** The key an arc's armor is kept under: `LeftWing` is `leftWing`. */
 export function arcArmorKey(
   arc: Exclude<AerospaceArc, AerospaceArc.FUSELAGE>,
-): string {
-  return arc.charAt(0).toLowerCase() + arc.slice(1);
+): keyof IAerospaceArcArmor {
+  return (arc.charAt(0).toLowerCase() +
+    arc.slice(1)) as keyof IAerospaceArcArmor;
 }
-
-const arcArmorReaders: Record<
-  AerospaceArc,
-  (armor: IAerospaceArcArmor) => number
-> = {
-  [AerospaceArc.NOSE]: (armor) => armor.nose,
-  [AerospaceArc.LEFT_WING]: (armor) => armor.leftWing ?? 0,
-  [AerospaceArc.RIGHT_WING]: (armor) => armor.rightWing ?? 0,
-  [AerospaceArc.LEFT_SIDE]: (armor) => armor.leftSide ?? 0,
-  [AerospaceArc.RIGHT_SIDE]: (armor) => armor.rightSide ?? 0,
-  [AerospaceArc.AFT]: (armor) => armor.aft,
-  [AerospaceArc.FUSELAGE]: () => 0,
-};
 
 /**
  * Read armor for a given arc from the combat state.
@@ -289,28 +282,9 @@ export function getArcArmor(
   state: IAerospaceCombatState,
   arc: AerospaceArc,
 ): number {
-  return arcArmorReaders[arc]?.(state.armorByArc) ?? 0;
+  if (arc === AerospaceArc.FUSELAGE) return 0;
+  return state.armorByArc[arcArmorKey(arc)] ?? 0;
 }
-
-const arcArmorWriters: Partial<
-  Record<
-    AerospaceArc,
-    (armor: IAerospaceArcArmor, value: number) => IAerospaceArcArmor
-  >
-> = {
-  [AerospaceArc.NOSE]: (armor, value) => ({ ...armor, nose: value }),
-  [AerospaceArc.LEFT_WING]: (armor, value) => ({ ...armor, leftWing: value }),
-  [AerospaceArc.RIGHT_WING]: (armor, value) => ({
-    ...armor,
-    rightWing: value,
-  }),
-  [AerospaceArc.LEFT_SIDE]: (armor, value) => ({ ...armor, leftSide: value }),
-  [AerospaceArc.RIGHT_SIDE]: (armor, value) => ({
-    ...armor,
-    rightSide: value,
-  }),
-  [AerospaceArc.AFT]: (armor, value) => ({ ...armor, aft: value }),
-};
 
 /**
  * Return a new arc-armor map with `value` written to `arc`.
@@ -320,7 +294,8 @@ export function setArcArmor(
   arc: AerospaceArc,
   value: number,
 ): IAerospaceArcArmor {
-  return arcArmorWriters[arc]?.(armor, value) ?? armor;
+  if (arc === AerospaceArc.FUSELAGE) return armor;
+  return { ...armor, [arcArmorKey(arc)]: value };
 }
 
 // ============================================================================
@@ -352,6 +327,7 @@ export function createAerospaceCombatState(params: {
   readonly dogfightWith?: string;
   readonly spheroid?: true;
   readonly bombCapacity?: number;
+  readonly bombStock?: IBombLoad;
 }): IAerospaceCombatState {
   const altitude = params.altitude ?? 1;
   const currentVelocity = params.currentVelocity ?? 0;
@@ -380,18 +356,10 @@ export function createAerospaceCombatState(params: {
     dogfightWith: params.dogfightWith,
     ...(params.spheroid ? { spheroid: true as const } : {}),
     ...(params.bombCapacity ? { bombCapacity: params.bombCapacity } : {}),
+    ...(params.bombCapacity && params.bombStock
+      ? { bombStock: params.bombStock }
+      : {}),
     baseSafeThrust: params.safeThrust,
     baseMaxThrust: params.maxThrust,
   };
-}
-
-/**
- * Clamp `currentSI` so it never exceeds `maxSI` (repair events, future).
- * Returns a new state object.
- */
-export function clampSI(state: IAerospaceCombatState): IAerospaceCombatState {
-  if (state.currentSI <= state.maxSI) {
-    return state;
-  }
-  return { ...state, currentSI: state.maxSI };
 }

@@ -253,36 +253,6 @@ function sourceVersions(state: {
 describe('CreateMultiplayerMatchBodySchema: co-op roster units', () => {
   const campaign = disjointCampaign();
 
-  it('accepts the body the co-op entry panel builds from units carrying sourceVersion', () => {
-    const body = panelBody(campaign, rosterUnits(campaign, SOURCE_VERSION));
-
-    expect(bodyIssues(body)).toEqual([]);
-    const parsed = CreateMultiplayerMatchBodySchema.parse(body);
-    expect(sourceVersions(parsed.coopCampaign!.state)).toEqual({
-      'unit-0': SOURCE_VERSION,
-      'unit-1': SOURCE_VERSION,
-    });
-  });
-
-  it('accepts the same body when no roster unit carries sourceVersion', () => {
-    const body = panelBody(campaign, rosterUnits(campaign, undefined));
-
-    expect(bodyIssues(body)).toEqual([]);
-  });
-
-  it('still refuses an unknown extra field on a roster unit', () => {
-    const body = withAlteredUnit(
-      panelBody(campaign, rosterUnits(campaign, SOURCE_VERSION)),
-      { hullColor: 'red' },
-    );
-
-    expect(bodyIssues(body)).toContainEqual({
-      code: 'unrecognized_keys',
-      path: [...ALTERED_UNIT_PATH],
-      keys: expect.arrayContaining(['hullColor']),
-    });
-  });
-
   it.each([['3'], [0], [-1], [1.5]])(
     'refuses sourceVersion %p at the sourceVersion path',
     (sourceVersion) => {

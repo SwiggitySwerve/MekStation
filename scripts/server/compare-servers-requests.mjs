@@ -49,7 +49,6 @@ function gameEvents(gameId, encounterId, ended = false) {
  */
 export async function writes(call, { suffix, guest }) {
   const sides = [{}, {}];
-  const ids = sides;
   /** Sends `build(ids)` for each side, then keeps what `keep` picks. */
   const step = async (method, build, keep) => {
     const requests = sides.map((side) => ({ method, ...build(side) }));
@@ -263,7 +262,7 @@ export async function writes(call, { suffix, guest }) {
   );
   await remove((s) => ({ url: `/api/units/custom/${at(s.imported)}` }));
 
-  // Vault: contacts, folders, permissions, share links, versions, signing.
+  // Vault: contacts, folders, permissions, share links, signing.
   const friendCode =
     suffix === 'seed' ? 'ABCD-EFGH-JKLM-NPQR' : 'BCDE-FGHJ-KLMN-PQRS';
   await post(
@@ -311,10 +310,6 @@ export async function writes(call, { suffix, guest }) {
       level: 'read',
     },
   }));
-  await post((s) => ({
-    url: '/api/vault/public',
-    body: { type: 'item', itemId: s.unit, itemType: 'unit', level: 'read' },
-  }));
   await post(
     (s) => ({
       url: '/api/vault/share',
@@ -347,32 +342,6 @@ export async function writes(call, { suffix, guest }) {
       items: [{ id: s.unit, name: 'Atlas', data: unit }],
       description: 'Pack',
       tags: ['a'],
-    },
-  }));
-  for (const text of ['one', 'two'])
-    await post(
-      (s) => ({
-        url: '/api/vault/versions',
-        body: {
-          contentType: 'unit',
-          itemId: s.unit,
-          content: JSON.stringify({ text }),
-          createdBy: 'Host',
-          message: text,
-        },
-      }),
-      (b) => ({ version: b.version?.id ?? b.id }),
-    );
-  await get((s) => ({
-    url: `/api/vault/versions/diff?itemId=${at(s.unit)}&contentType=unit&from=1&to=2`,
-  }));
-  await post((s) => ({
-    url: '/api/vault/versions/rollback',
-    body: {
-      itemId: s.unit,
-      contentType: 'unit',
-      version: 1,
-      createdBy: 'Host',
     },
   }));
   await post(fixed('/api/vault/sync', {}));
@@ -590,15 +559,10 @@ export async function writes(call, { suffix, guest }) {
   if (suffix !== 'seed') {
     await remove(fixed(`/api/campaigns/${campaignId}`));
     await remove((s) => ({ url: `/api/vault/share/${at(s.link)}` }));
-    await remove((s) => ({ url: `/api/vault/versions/${at(s.version)}` }));
     await remove((s) => ({ url: `/api/vault/contacts/${at(s.contact)}` }));
     await remove((s) => ({
       url: inFolder(s, `/share?contactFriendCode=${friendCode}`),
       body: { contactFriendCode: friendCode },
-    }));
-    await remove((s) => ({
-      url: `/api/vault/public?type=item&itemId=${at(s.unit)}&itemType=unit`,
-      body: { type: 'item', itemId: s.unit, itemType: 'unit' },
     }));
     await remove((s) => ({
       url: `/api/vault/shared/mine/${at(s.unit)}`,
@@ -609,7 +573,7 @@ export async function writes(call, { suffix, guest }) {
   }
   for (const side of sides)
     Object.assign(side, { campaignId, report, game, guest });
-  return ids;
+  return sides;
 }
 
 /** Every route's GET, on the seeded data. Both answers must be the same. */
@@ -674,13 +638,9 @@ export function readRequests(ids) {
     get(`/api/vault/folders/${f}`),
     get(`/api/vault/folders/${f}/items`),
     get(`/api/vault/folders/${f}/share`),
-    get('/api/vault/public'),
     get('/api/vault/shared'),
     get('/api/vault/share'),
     get(`/api/vault/share/${at(ids.link)}`),
-    get(`/api/vault/versions?itemId=${u}&contentType=unit`),
-    get(`/api/vault/versions/${at(ids.version)}`),
-    get(`/api/vault/versions/diff?itemId=${u}&contentType=unit&from=1&to=2`),
     get('/api/replay-library'),
     get(`/api/replay-library/quick/${ids.game}`),
     get(`/api/replay-library/encounter/${at(ids.encounterGame)}`),

@@ -15,20 +15,26 @@
  *     closed, so re-emitted bus events don't double-pay.
  *
  * A contract that ends here also moves faction standing
- * (`applyContractStanding` counts each contract once).
+ * (`applyContractStanding` counts each contract once) and can lead to a
+ * follow-up offer (`offerFollowUp`).
  */
 
 import type { ICampaign } from '@/types/campaign/Campaign';
 import type { Transaction } from '@/types/campaign/Transaction';
-import type { ICombatOutcome } from '@/types/combat/CombatOutcome';
 
 import { recordTransaction } from '@/lib/finances/FinanceService';
 import { isContractInert } from '@/types/campaign/ContractLifecycleRules';
 import { isContract, type IMission } from '@/types/campaign/Mission';
 import { logger } from '@/utils/logger';
 
+import type {
+  ICampaignWithBattleState,
+  IPostBattleCampaignExtensions,
+} from './planBattleOutcome';
+
+import { processContracts } from '../contractProcessing';
 import { advanceContract } from '../contracts/advanceContract';
-import { processContracts } from '../dayAdvancement';
+import { offerFollowUp } from '../contracts/followUpContract';
 import {
   type IDayProcessor,
   type IDayProcessorResult,
@@ -44,18 +50,6 @@ import { asEventDataRecord } from '../utils/processorHelpers';
 import { applyContractClosure } from './contractClosure';
 
 // =============================================================================
-// Extension Surface
-// =============================================================================
-
-interface IFulfillmentExtensions {
-  readonly pendingBattleOutcomes?: readonly ICombatOutcome[];
-  readonly pendingFulfilledContractIds?: readonly string[];
-  readonly processedFulfilledContractIds?: readonly string[];
-}
-
-type ICampaignWithFulfillment = ICampaign & IFulfillmentExtensions;
-
-// =============================================================================
 // Day Processor
 // =============================================================================
 
@@ -65,7 +59,7 @@ export const contractProcessor: IDayProcessor = {
   displayName: 'Contract Processing',
 
   process(campaign: ICampaign): IDayProcessorResult {
-    const extended = campaign as ICampaignWithFulfillment;
+    const extended = campaign as ICampaignWithBattleState;
 
     // -----------------------------------------------------------------
     // Step 1 — legacy expiration (endDate → SUCCESS).
@@ -184,7 +178,7 @@ export const contractProcessor: IDayProcessor = {
       ...({
         pendingFulfilledContractIds: remainingPending,
         processedFulfilledContractIds: nextProcessedFulfilled,
-      } satisfies IFulfillmentExtensions),
+      } satisfies IPostBattleCampaignExtensions),
     } as ICampaign;
 
     // Contracts that ended today, by date, by settlement or from the queue.
@@ -195,6 +189,9 @@ export const contractProcessor: IDayProcessor = {
       const before = campaign.missions.get(id)?.status;
       if (mission.status === before && !closedThisRun.includes(id)) continue;
       ended = applyContractStanding(ended, mission, campaign.currentDate);
+      const followUp = offerFollowUp(ended, mission);
+      ended = followUp.campaign;
+      events.push(...followUp.events);
       endedIds.push(id);
     }
     events.push(

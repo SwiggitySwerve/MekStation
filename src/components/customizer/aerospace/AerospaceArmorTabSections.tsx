@@ -234,7 +234,6 @@ export function AerospaceArmorSummary({
 
 export interface AerospaceArcAllocationSectionProps {
   readonly subType: AerospaceSubType;
-  readonly tonnage: number;
   readonly armorAllocation: IAerospaceArmorAllocation;
   readonly readOnly: boolean;
   readonly onArcArmorChange: (arc: AerospaceLocation, points: number) => void;
@@ -242,7 +241,6 @@ export interface AerospaceArcAllocationSectionProps {
 
 export function AerospaceArcAllocationSection({
   subType,
-  tonnage,
   armorAllocation,
   readOnly,
   onArcArmorChange,
@@ -257,7 +255,7 @@ export function AerospaceArcAllocationSection({
             key={arc}
             label={label}
             value={armorAllocation[arc] ?? 0}
-            max={maxArcArmorPointsForLocation(arc, tonnage, subType)}
+            max={maxArcArmorPointsForLocation(arc, subType)}
             readOnly={readOnly}
             onChange={(points) => onArcArmorChange(arc, points || 0)}
             testIds={{

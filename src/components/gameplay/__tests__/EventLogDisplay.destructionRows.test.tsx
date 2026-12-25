@@ -13,7 +13,7 @@ import React from 'react';
 import type { IGameEvent } from '@/types/gameplay';
 
 import { EventLogDisplay } from '@/components/gameplay/EventLogDisplay';
-import { GameEventType, GamePhase } from '@/types/gameplay';
+import { GamePhase } from '@/types/gameplay';
 import {
   createAttackResolvedEvent,
   createComponentDestroyedEvent,
@@ -31,16 +31,16 @@ const unitDestroyed = createUnitDestroyedEvent({
   unitId: 'atlas',
   cause: 'ammo_explosion',
 });
-const componentDestroyed = createComponentDestroyedEvent({
-  gameId: 'g',
-  sequence: 2,
-  turn: 3,
-  unitId: 'locust',
-  location: 'right_arm',
-  componentType: 'weapon',
-  slotIndex: 1,
-  componentName: 'Medium Laser',
-});
+const componentDestroyed = createComponentDestroyedEvent(
+  'g',
+  2,
+  3,
+  'locust',
+  'right_arm',
+  'weapon',
+  1,
+  'Medium Laser',
+);
 const criticalDestroyed = createCriticalHitResolvedEvent({
   gameId: 'g',
   sequence: 3,
@@ -164,7 +164,6 @@ describe('EventLogDisplay destruction rows', () => {
     renderLog([causelessWreck]);
     const row = rowFor(causelessWreck);
 
-    expect(causelessWreck.type).toBe(GameEventType.UnitDestroyed);
     expect(row).toHaveTextContent(/ATL-7K destroyed$/);
     expect(spokenText(row)).not.toMatch(
       /center torso|ct destroyed|ammo|damage|component/i,

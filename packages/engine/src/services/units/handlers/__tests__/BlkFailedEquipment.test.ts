@@ -35,7 +35,7 @@ import { UnitType } from '@/types/unit/BattleMechInterfaces';
 
 import { createAerospaceHandler } from '../AerospaceUnitHandler';
 import { createBattleArmorHandler } from '../BattleArmorUnitHandler';
-import { createConventionalFighterHandler } from '../ConventionalFighterUnitHandler';
+import { ConventionalFighterUnitHandler } from '../ConventionalFighterUnitHandler';
 import { createDropShipHandler } from '../DropShipUnitHandler';
 import { FixedWingSupportUnitHandler } from '../FixedWingSupportUnitHandler';
 import { createInfantryHandler } from '../InfantryUnitHandler';
@@ -798,7 +798,7 @@ describe('BLK handler failed-equipment runtime integration', () => {
           ],
           [
             'ConventionalFighter',
-            createConventionalFighterHandler(),
+            new ConventionalFighterUnitHandler(),
             loadThroughRegistry(VALID_CONV_FIGHTER_BLK).unit,
           ],
           [

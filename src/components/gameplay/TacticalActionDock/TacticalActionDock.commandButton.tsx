@@ -35,6 +35,12 @@ import {
 const REFUSAL_LINE =
   'bg-tactical-surface/90 text-tactical-text mt-1 block w-max max-w-60 rounded-md px-2 py-0.5 text-xs';
 
+/**
+ * Every game master order ends with it. The corner panel says it once in its
+ * title, and a phone has no room for ten of them.
+ */
+const GM_SUFFIX = ' (GM)';
+
 export type CommandButtonVariant = 'order' | 'advance' | 'risky';
 
 interface CommandButtonProps {
@@ -57,8 +63,6 @@ const COMPACT_ICONS: Readonly<Partial<Record<string, AppIconName>>> = {
   'movement.activate-supercharger': 'flame',
   'movement.altitudeUp': 'arrow-up',
   'movement.altitudeDown': 'arrow-down',
-  'movement.infantryMount': 'panel-right-open',
-  'movement.infantryDismount': 'panel-right-close',
   'movement.convert.mek': 'mech',
   'movement.convert.airmek': 'chevron-up',
   'movement.convert.fighter': 'play',
@@ -89,8 +93,8 @@ export function CommandButton({
   const [hover, setHover] = useState(false);
   const disabled = !availability.available;
   const danger = isDangerCommand(command);
-  const icon =
-    useBattleSurface() !== null ? COMPACT_ICONS[command.id] : undefined;
+  const surface = useBattleSurface();
+  const icon = surface !== null ? COMPACT_ICONS[command.id] : undefined;
   const leading = leadingIcon(command.id);
   const tone = danger ? 'risky' : variant;
   const className = disabled
@@ -134,6 +138,13 @@ export function CommandButton({
           <AppIcon name={icon} className="size-5" />
         ) : leading ? (
           <span data-order-words>{command.label}</span>
+        ) : command.category === 'gm' ? (
+          <span>
+            {command.label.replace(GM_SUFFIX, '')}
+            {!surface?.gmTools && (
+              <span className="max-sm:hidden">{GM_SUFFIX}</span>
+            )}
+          </span>
         ) : (
           command.label
         )}

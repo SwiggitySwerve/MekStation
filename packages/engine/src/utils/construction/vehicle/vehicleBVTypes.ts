@@ -7,7 +7,7 @@ import type { AmmoBVPools } from '../battleValueOffensiveTypes';
 // =============================================================================
 
 /**
- * Rotating turret kind used for turret multiplier selection.
+ * Turret kind of a vehicle.
  */
 export type VehicleTurretKind = 'single' | 'dual' | 'chin' | 'sponson';
 
@@ -65,15 +65,13 @@ export interface VehicleOffensiveEquipmentMount {
   location: string;
   /** BV override — omit to resolve via equipment catalog. */
   bvOverride?: number;
-  /** Flag the item as a targeting computer — activates +25% direct-fire multiplier. */
-  isTargetingComputer?: boolean;
 }
 
 /**
- * Turret configuration used for multiplier calculation.
+ * Turret configuration of a vehicle.
  */
 export interface VehicleBVTurret {
-  /** Ordinary turrets are neutral; sponsons retain their separate modifier. */
+  /** No kind, sponsons included, changes BV. */
   kind: VehicleTurretKind;
 }
 
@@ -100,8 +98,6 @@ export interface VehicleBVInput {
   flankMP: number;
   /** Jump MP (0 for tracked/wheeled/naval/rail). */
   jumpMP?: number;
-  /** Legacy submarine depth MP override for offensive speed only. */
-  submarineMP?: number;
   /** Raw tonnage; half contributes to offensive BV before the speed factor. */
   tonnage: number;
   /** Total allocated armor points. */
@@ -152,7 +148,7 @@ export interface IVehicleBVBreakdown {
   offensive: number;
   /** Pilot skill multiplier (gunnery × piloting matrix). */
   pilotMultiplier: number;
-  /** Turret-modifier scalar applied to turret-mounted offensive BV. */
+  /** Turret-modifier scalar of the breakdown; always 1. */
   turretModifier: number;
   /** Final BV — rounded integer. */
   final: number;

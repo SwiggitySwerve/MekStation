@@ -14,16 +14,11 @@ import {
 
 import { addRuleDiagnostic, createRuleResult } from '../ruleResults';
 
-const TECH_BASE_REQUIRED_TECH_BASE_CATEGORY = ValidationCategory.TECH_BASE;
-
-/**
- * VAL-UNIV-004: Tech Base Required
- */
 export const TechBaseRequired: IUnitValidationRuleDefinition = {
   id: 'VAL-UNIV-004',
   name: 'Tech Base Required',
   description: 'All units must declare tech base',
-  category: TECH_BASE_REQUIRED_TECH_BASE_CATEGORY,
+  category: ValidationCategory.TECH_BASE,
   applicableUnitTypes: 'ALL',
   priority: 4,
 

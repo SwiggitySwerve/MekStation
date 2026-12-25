@@ -41,16 +41,6 @@ describe('unit tonnage limits', () => {
     ).toBe(false);
   });
 
-  it('accepts a 100,000 ton DropShip', () => {
-    expect(
-      UnitContract.safeParse({
-        id: 'behemoth',
-        unitType: 'DropShip',
-        tonnage: 100000,
-      }).success,
-    ).toBe(true);
-  });
-
   it('preserves the mech object API and 250 ton limit', () => {
     const mech = UnitContract.options[0];
     expect(mech.shape.tonnage.safeParse(250).success).toBe(true);

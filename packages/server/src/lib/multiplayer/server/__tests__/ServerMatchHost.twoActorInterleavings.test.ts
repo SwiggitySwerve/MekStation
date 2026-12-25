@@ -124,14 +124,6 @@ interface ISchedule {
   readonly expected: readonly Expected[];
 }
 
-const ALL_VERDICTS: readonly Verdict[] = [
-  'commit',
-  'stale',
-  'paused',
-  'ack',
-  'invalid',
-];
-
 const other = (actor: Actor): Actor => (actor === 'guest' ? 'gm' : 'guest');
 const plan = (actor: Actor): Op => ({ op: 'plan', actor });
 const submit = (actor: Actor): Op => ({ op: 'submit', actor });
@@ -723,25 +715,6 @@ async function explore(schedule: ISchedule): Promise<void> {
 }
 
 describe('ServerMatchHost: two seats on one history', () => {
-  it('explores the bounded schedule table and reaches every verdict', () => {
-    expect(SCHEDULES.map((schedule) => schedule.name)).toEqual([
-      'gm after guest, no fault',
-      'gm after guest, both replies lost',
-      'gm after guest, guest offline after its order',
-      'race, guest first, no fault',
-      'race, guest first, winner reply lost and loser resends',
-      'race, guest first, both in the queue at once',
-      'race, gm first, no fault',
-      'race, gm first, winner reply lost and loser resends',
-      'race, gm first, both in the queue at once',
-      'race, guest first, guest offline after its order',
-    ]);
-    const reached = new Set(
-      SCHEDULES.flatMap((schedule) => schedule.expected.flat()),
-    );
-    expect([...reached].sort()).toEqual([...ALL_VERDICTS].sort());
-  });
-
   it.each(SCHEDULES.map((schedule) => [schedule.name, schedule] as const))(
     '%s',
     async (_name, schedule) => {

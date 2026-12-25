@@ -10,7 +10,9 @@ import type { IGameSession } from '@/types/gameplay';
 import type { IPilot } from '@/types/pilot';
 
 import { createLiveBattleEngine } from '@/engine/createLiveBattleEngine';
+import { useLeaveSignal } from '@/hooks/useLeaveSignal';
 import { resolveLaunchCampaign } from '@/lib/campaign/encounter/preBattleLaunchLinkage';
+import { playBattleInWorker } from '@/lib/encounters/playRunsInWorker';
 import { EncounterSessionRefused } from '@/services/encounter/EncounterLifecycle';
 import {
   reviewedEncounterRules,
@@ -28,11 +30,6 @@ import {
   prepareEncounterBattle,
   type EncounterBattleConfig,
 } from './prepareEncounterBattle';
-export {
-  buildGameSessionRoute,
-  publishAutoResolvedCampaignOutcome,
-  type BattleMode,
-} from './preBattleLaunchCommit';
 
 export interface ILaunchRetry {
   readonly encounterId: string;
@@ -81,8 +78,6 @@ function getLaunchErrorMessage(mode: BattleMode): string {
       return 'Failed to start interactive mode';
     case 'spectator':
       return 'Failed to start spectator mode';
-    default:
-      return 'Failed to launch battle';
   }
 }
 
@@ -94,14 +89,13 @@ function getLaunchErrorLogLabel(mode: BattleMode): string {
       return 'Interactive mode failed:';
     case 'spectator':
       return 'Spectator mode failed:';
-    default:
-      return 'Battle launch failed:';
   }
 }
 
 /**
  * Prepares, fights or opens, saves and publishes one battle. Failures are
- * reported through `showToast`, never thrown.
+ * reported through `showToast`, never thrown. Aborting `left` gives up an
+ * automatic battle that is still being played; once it is over it is saved.
  */
 export async function launchPreBattle(
   mode: BattleMode,
@@ -124,6 +118,7 @@ export async function launchPreBattle(
     seedOverride,
   }: IPreBattleLaunchOptions,
   pending: IPendingLaunch,
+  left: AbortSignal,
 ): Promise<void> {
   if (!playerForce || !opponentForce) {
     showToast({
@@ -182,22 +177,26 @@ export async function launchPreBattle(
       unitManifest,
       assignedCatalogUnits,
     } = prepared;
-    const engine = createLiveBattleEngine({
-      seed: seedOverride,
-      ...engineConfig,
-    });
-
-    const args = [
-      playerAdapted,
-      opponentAdapted,
+    const battle = {
+      engineConfig: { seed: seedOverride, ...engineConfig },
+      playerUnits: playerAdapted,
+      opponentUnits: opponentAdapted,
       gameUnits,
-      sessionLinkage,
-    ] as const;
+      linkage: sessionLinkage,
+    };
     const interactive =
-      mode === 'auto' ? undefined : engine.createInteractiveSession(...args);
+      mode === 'auto'
+        ? undefined
+        : createLiveBattleEngine(battle.engineConfig).createInteractiveSession(
+            playerAdapted,
+            opponentAdapted,
+            gameUnits,
+            sessionLinkage,
+          );
     const session = interactive
       ? interactive.getSession()
-      : engine.runToCompletion(...args);
+      : await playBattleInWorker(battle, left);
+    if (!session) return;
     const resume = createBattleLaunchCommit(
       session,
       mode,
@@ -281,13 +280,17 @@ export function usePreBattleLaunch(
   const pending = useRef<IUnfinishedLaunch | null>(null);
   const latest = useRef(options);
   latest.current = options;
-  return useCallback(async (mode: BattleMode) => {
-    if (launchInFlightRef.current) return;
-    launchInFlightRef.current = true;
-    try {
-      await launchPreBattle(mode, latest.current, pending);
-    } finally {
-      launchInFlightRef.current = false;
-    }
-  }, []);
+  const untilLeft = useLeaveSignal(options.linkage?.encounterId);
+  return useCallback(
+    async (mode: BattleMode) => {
+      if (launchInFlightRef.current) return;
+      launchInFlightRef.current = true;
+      try {
+        await launchPreBattle(mode, latest.current, pending, untilLeft());
+      } finally {
+        launchInFlightRef.current = false;
+      }
+    },
+    [untilLeft],
+  );
 }

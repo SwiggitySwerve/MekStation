@@ -63,6 +63,8 @@ export interface ISoloOffer {
   readonly draw: number;
   readonly defeat: number;
   readonly salvagePercent: number;
+  /** The last mission's employer asks again; absent on any other offer. */
+  readonly followUp?: true;
 }
 export type SoloOperationStatus =
   | {

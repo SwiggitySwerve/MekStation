@@ -5,18 +5,21 @@ import type {
   IAttackResolvedPayload,
   CombatLocation,
   IAmmoSlotState,
+  FiringArc,
 } from '@/types/gameplay';
 import type {
   AimedLocation,
   CalledShot,
 } from '@/types/gameplay/CombatLocationTypes';
 import type { WeaponFireMode } from '@/types/gameplay/IndirectFireInterfaces';
+import type { UnitDestroyedCause } from '@/types/gameplay/UnitDestroyedCause';
 import type { CriticalSlotManifest } from '@/utils/gameplay/criticalHitResolution/types';
 import type { ILOSDamageableCoverProvider } from '@/utils/gameplay/lineOfSight';
 
 import { GamePhase } from '@/types/gameplay';
 import { atmRound } from '@/utils/gameplay/ammoTracking/state';
 import { armorPiercingCriticalModifier } from '@/utils/gameplay/armorPiercing';
+import { buildDefaultComponentDamageState } from '@/utils/gameplay/componentDamage';
 import {
   checkTACTrigger,
   processTAC,
@@ -33,7 +36,6 @@ import { withImpHits } from '@/utils/gameplay/damage/improvedMagneticPulse';
 import { resolveNeuralFeedback } from '@/utils/gameplay/damage/neuralFeedback';
 import { weaponHitKind } from '@/utils/gameplay/damage/specialArmor';
 import { hitEffect, withTargetHeat } from '@/utils/gameplay/damage/targetHeat';
-import { buildDefaultComponentDamageState } from '@/utils/gameplay/gameSessionAttackResolutionHelpers';
 import {
   determineCalledHitLocation,
   determineHitLocation,
@@ -57,9 +59,8 @@ import {
   applyDumpingAmmoExplosions,
 } from './weaponAttackAmmoExplosions';
 import { shelterRunnerBlows } from './weaponAttackDamageableCover';
-import { emitCritEvents, toFiringArc } from './weaponAttackHelpers';
+import { emitCritEvents } from './weaponAttackHelpers';
 import {
-  type DestructionCause,
   applyDamageThresholdPSR,
   consumeWeaponAmmo,
   emitDamageChainEvents,
@@ -109,7 +110,7 @@ export function resolveWeaponHit(options: {
   mode?: WeaponFireMode;
   attackRoll: number;
   toHitNumber: number;
-  firingArc: 'front' | 'left' | 'right' | 'rear';
+  firingArc: FiringArc;
   /**
    * Whether the target is in partial cover. When true, a hit whose
    * hit-location roll lands on a leg is converted to a miss (Total Warfare
@@ -243,13 +244,8 @@ export function resolveWeaponHit(options: {
   };
   const hitLocationResult =
     called === 'high' || called === 'low'
-      ? determineCalledHitLocation(
-          called,
-          toFiringArc(firingArc),
-          d6Roller,
-          hitOptions,
-        )
-      : determineHitLocation(toFiringArc(firingArc), d6Roller, hitOptions);
+      ? determineCalledHitLocation(called, firingArc, d6Roller, hitOptions)
+      : determineHitLocation(firingArc, d6Roller, hitOptions);
   const location = hitLocationResult.location;
   currentState = applyHitLocationEdgePoints(
     currentState,
@@ -387,6 +383,7 @@ export function resolveWeaponHit(options: {
       componentDamage: targetComponentDamage,
       criticalHitModifier,
       optionalRules,
+      gyroType: targetBefore.gyroType,
     },
   };
   const damageResult = resolveDamage(
@@ -431,7 +428,6 @@ export function resolveWeaponHit(options: {
       manifestAfterCriticals,
       componentDamageAfterCriticals,
       d6Roller,
-      undefined,
       {
         pilotAbilities: targetBefore.abilities ?? [],
         edgePointsRemaining: damageStateAfterCriticals.edgePointsRemaining,
@@ -439,6 +435,7 @@ export function resolveWeaponHit(options: {
         unitId: targetId,
         criticalHitModifier: criticalHitModifier + modifier,
         optionalRules,
+        gyroType: targetBefore.gyroType,
       },
     );
     manifestAfterCriticals = tacResult.updatedManifest;
@@ -592,7 +589,7 @@ export function resolveWeaponHit(options: {
   // LocationDestroyed → TransferDamage) and BEFORE the `UnitDestroyed`
   // event emitted below.
   let critUnitDestroyed = false;
-  let critDestructionCause: DestructionCause | undefined = undefined;
+  let critDestructionCause: UnitDestroyedCause | undefined = undefined;
   if (damageResultForCriticals.criticalEvents) {
     const emitted = emitCritEvents({
       events,
@@ -712,30 +709,27 @@ function appendWeaponHitResolvedEvent(
     events: options.events,
     gameId: options.gameId,
     turn: options.turn,
-    payload: buildWeaponHitResolvedPayload(options),
+    payload: {
+      attackerId: options.unitId,
+      targetId: options.targetId,
+      weaponId: options.weaponId,
+      roll: options.attackRoll,
+      toHitNumber: options.toHitNumber,
+      hit: true,
+      location: options.location,
+      damage: options.damage,
+      heat: options.heat,
+      attackerArc: options.firingArc,
+      ...optionalAttackResolvedField('targetHeat', options.targetHeat),
+      ...optionalAttackResolvedField('ammoBinId', options.impBinId),
+      ...optionalAttackResolvedField(
+        'projectileCount',
+        options.projectileCount,
+      ),
+      ...buildWeaponHitEdgePayload(options.hitLocationResult),
+    },
     actorId: options.unitId,
   });
-}
-
-function buildWeaponHitResolvedPayload(
-  options: IAppendWeaponHitResolvedEventInput,
-): IAttackResolvedPayload {
-  return {
-    attackerId: options.unitId,
-    targetId: options.targetId,
-    weaponId: options.weaponId,
-    roll: options.attackRoll,
-    toHitNumber: options.toHitNumber,
-    hit: true,
-    location: options.location,
-    damage: options.damage,
-    heat: options.heat,
-    attackerArc: options.firingArc,
-    ...optionalAttackResolvedField('targetHeat', options.targetHeat),
-    ...optionalAttackResolvedField('ammoBinId', options.impBinId),
-    ...optionalAttackResolvedField('projectileCount', options.projectileCount),
-    ...buildWeaponHitEdgePayload(options.hitLocationResult),
-  };
 }
 
 function buildWeaponHitEdgePayload(

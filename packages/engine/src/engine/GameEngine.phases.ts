@@ -8,6 +8,7 @@ import type {
 
 import { withAttackSight } from '@/simulation/ai/AIAttackSight';
 import { homingGunsLast } from '@/simulation/ai/AITagMarks';
+import { openingOf } from '@/simulation/ai/AIUnitProjection';
 import { placeOf } from '@/utils/gameplay/aerospace/flightAttack';
 import { isInFlight } from '@/utils/gameplay/aerospace/flightState';
 import { swarmHostId } from '@/utils/gameplay/battlearmor/swarm';
@@ -29,7 +30,6 @@ import {
   isActivationComplete,
   phaseAlternation,
 } from '@/utils/gameplay/gameSessionActivation';
-import { declareHexAttack } from '@/utils/gameplay/hexAttack';
 import { hasReachedEdge } from '@/utils/gameplay/mapEdge';
 import { gridWithUnitOccupants } from '@/utils/gameplay/movement/occupancy';
 import { resolveRuntimeMovementCapability } from '@/utils/gameplay/movement/runtimeCapability';
@@ -43,7 +43,7 @@ import {
   declareAIAntiMekOrder,
   declareAIPhysicalAttack,
 } from './aiPhysicalAttack';
-import { chooseShelterFire } from './aiShelterFire';
+import { chooseShelterFire, declareShelterFire } from './aiShelterFire';
 import { toAIUnitState } from './GameEngine.helpers';
 import { canUnitAct, canUnitBeTargeted } from './GameEngine.phaseGuards';
 import { emitRetreatTriggers } from './GameEngine.retreat';
@@ -150,6 +150,20 @@ export function runMovementPhase(
   return updatedSession;
 }
 
+/** AI view of every unit; gunnery defaults to 4 and weapons to none. */
+function toAIStates(
+  session: IGameSession,
+  weapons: ReadonlyMap<string, readonly IWeapon[]>,
+  gunnery: ReadonlyMap<string, number>,
+) {
+  const opening = openingOf(session.units);
+  return Object.entries(session.currentState.units).map(([id, unit]) =>
+    toAIUnitState(unit, weapons.get(id) ?? [], gunnery.get(id) ?? 4, {
+      opening,
+    }),
+  );
+}
+
 export function runAttackPhase(
   session: IGameSession,
   botPlayer: BotPlayer,
@@ -176,14 +190,7 @@ export function runAttackPhase(
     gunneryByUnit,
   );
 
-  const allAIUnits = Object.keys(updatedSession.currentState.units).map(
-    (uid) => {
-      const u = entryAt(updatedSession.currentState.units, uid);
-      const w = weaponsByUnit.get(uid) ?? [];
-      const g = gunneryByUnit.get(uid) ?? 4;
-      return toAIUnitState(u, w, g);
-    },
-  );
+  const allAIUnits = toAIStates(updatedSession, weaponsByUnit, gunneryByUnit);
 
   for (const unitId of homingGunsLast(
     Object.keys(updatedSession.currentState.units),
@@ -262,7 +269,7 @@ export function runAttackPhase(
       attack: atkEvt,
     });
     if (shelling && grid) {
-      updatedSession = declareHexAttack(
+      updatedSession = declareShelterFire(
         updatedSession,
         shelling,
         weapons,
@@ -321,14 +328,7 @@ export function runPhysicalAttackPhase(input: {
   } = input;
   let updatedSession = session;
 
-  const allAIUnits = Object.keys(updatedSession.currentState.units).map(
-    (uid) => {
-      const u = entryAt(updatedSession.currentState.units, uid);
-      const w = weaponsByUnit.get(uid) ?? [];
-      const g = gunneryByUnit.get(uid) ?? 4;
-      return toAIUnitState(u, w, g);
-    },
-  );
+  const allAIUnits = toAIStates(updatedSession, weaponsByUnit, gunneryByUnit);
 
   for (const unitId of Object.keys(updatedSession.currentState.units)) {
     const unit = entryAt(updatedSession.currentState.units, unitId);

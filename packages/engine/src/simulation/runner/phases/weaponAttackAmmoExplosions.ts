@@ -23,6 +23,7 @@ import {
   recordedBattlefield,
   resolveEjection,
 } from '@/utils/gameplay/ejection';
+import { findExplodingAmmoBin } from '@/utils/gameplay/gameSessionAttackResolution.ammoExplosions';
 import { dumpingBinsHit } from '@/utils/gameplay/gameState/ammoDump';
 import { applyPilotHit } from '@/utils/gameplay/gameState/damageResolution';
 import { applyUnitEjected } from '@/utils/gameplay/gameState/unitExitState';
@@ -38,18 +39,12 @@ import {
 import { applyAmmoExplosionPilotDamage } from './ammoExplosionPilotDamage';
 import { emitNeuralFeedbackPilotEvent } from './neuralFeedbackEvents';
 import { createGameEvent } from './utils';
-import {
-  damagePerRoundForBin,
-  emitCritEvents,
-  findExplodingAmmoBin,
-} from './weaponAttackHelpers';
+import { damagePerRoundForBin, emitCritEvents } from './weaponAttackHelpers';
 import {
   applyEquipmentCriticalEventsToState,
   persistDamageManifest,
 } from './weaponAttackHitResolutionState';
 import { applyCriticalPSRTriggers } from './weaponAttackPsrTriggers';
-
-type DestructionCause = UnitDestroyedCause | undefined;
 
 interface ICriticalExplosion {
   readonly location: string;
@@ -80,13 +75,13 @@ export interface IApplyCritAmmoExplosionsOptions extends IExplosionContext {
   readonly currentState: IGameState;
   readonly damageResult: Pick<IResolveDamageResult, 'criticalEvents'>;
   readonly critUnitDestroyed: boolean;
-  readonly critDestructionCause: DestructionCause;
+  readonly critDestructionCause: UnitDestroyedCause | undefined;
 }
 
 export interface IApplyCritAmmoExplosionsResult {
   readonly currentState: IGameState;
   readonly critUnitDestroyed: boolean;
-  readonly critDestructionCause: DestructionCause;
+  readonly critDestructionCause: UnitDestroyedCause | undefined;
 }
 
 export function applyCritAmmoExplosions(
@@ -243,7 +238,6 @@ export function applyExplosion(
       sourceUnitId: unitId,
       phase,
       totalExplosionDamage: explosion.damage,
-      caseProtection,
       optionalRules: context.optionalRules,
       d6Roller,
     }).currentState;

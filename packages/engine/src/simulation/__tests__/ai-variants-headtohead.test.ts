@@ -91,20 +91,11 @@ describe('AI behavior variant head-to-head', () => {
 
     it('throws an explicit error for unknown variant names', () => {
       // Per spec scenario "Variant lookup with unknown name throws".
-      expect(() => getBehaviorVariant('unknown' as AIVariantName)).toThrow(
-        /Unknown AI variant/,
-      );
-    });
-
-    it('error message lists all valid variant names', () => {
-      try {
-        getBehaviorVariant('unknown' as AIVariantName);
-      } catch (err) {
-        const message = (err as Error).message;
-        expect(message).toContain('default');
-        expect(message).toContain('aggressive');
-        expect(message).toContain('defensive');
-        expect(message).toContain('skirmisher');
+      const lookup = () => getBehaviorVariant('unknown' as AIVariantName);
+      expect(lookup).toThrow(/Unknown AI variant/);
+      // The CLI user reads the valid names from this message.
+      for (const name of ['default', 'aggressive', 'defensive', 'skirmisher']) {
+        expect(lookup).toThrow(name);
       }
     });
   });

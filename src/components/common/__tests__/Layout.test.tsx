@@ -167,17 +167,6 @@ describe('Layout', () => {
       expect(rootDiv).toBeInTheDocument();
     });
 
-    it('should have full screen height', () => {
-      const { container } = render(
-        <Layout>
-          <div>Content</div>
-        </Layout>,
-      );
-
-      const rootDiv = container.querySelector('.h-screen');
-      expect(rootDiv).toBeInTheDocument();
-    });
-
     it('should have overflow hidden on root', () => {
       const { container } = render(
         <Layout>
@@ -241,6 +230,17 @@ describe('Layout', () => {
         'scroll-pb-[calc(5rem+env(safe-area-inset-bottom,0px))]',
         'md:scroll-pb-0',
       );
+    });
+
+    it('holds hidden text of a long page, so the document does not scroll past it', () => {
+      render(
+        <Layout>
+          <span className="sr-only">Employer: </span>
+        </Layout>,
+      );
+
+      // sr-only text is placed absolutely: its scroller must be positioned.
+      expect(screen.getByRole('main')).toHaveClass('relative', 'overflow-auto');
     });
 
     it('should have flex layout', () => {

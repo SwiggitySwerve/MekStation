@@ -9,7 +9,7 @@ import { useCampaignStore as getCampaignStore } from '../useCampaignStore';
 
 jest.mock('@/components/shared/Toast', () => ({ toast: jest.fn() }));
 
-it('loads the map before the monthly contract refresh', async () => {
+it('loads the map before a run whose last day is the monthly contract refresh', async () => {
   getSQLiteService({ path: ':memory:' }).initialize();
   const store = getCampaignStore();
   store.getState().createCampaign('Offers Co.', 'mercenary');
@@ -18,7 +18,7 @@ it('loads the map before the monthly contract refresh', async () => {
   store.setState({
     campaign: {
       ...campaign,
-      currentDate: new Date('3025-07-01T00:00:00Z'),
+      currentDate: new Date('3025-06-29T00:00:00Z'),
       options: {
         ...campaign.options,
         contractMarketMethod: 'atb_monthly',
@@ -32,7 +32,7 @@ it('loads the map before the monthly contract refresh', async () => {
   registerBuiltinProcessors(campaignDayStores);
 
   expect(isStarMapLoaded()).toBe(false);
-  await store.getState().advanceDay();
+  expect(await store.getState().advanceDays(3)).toHaveLength(3);
 
   const { contractMarket } = store.getState().campaign as unknown as {
     contractMarket: { offers: readonly { systemId: string }[] };

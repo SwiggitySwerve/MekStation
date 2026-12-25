@@ -56,9 +56,7 @@ function buildCapitalArmorCodes(): Readonly<Record<string, number>> {
   const codeByAerospaceTag = new Map<string, number>();
   for (const [rawCode, tag] of Object.entries(blkArmorCodes)) {
     const code = Number(rawCode);
-    if (tag === 'STANDARD' && code === 0) {
-      codeByAerospaceTag.set(tag, code);
-    } else if (tag !== 'STANDARD' && !codeByAerospaceTag.has(tag)) {
+    if (tag !== 'STANDARD' && !codeByAerospaceTag.has(tag)) {
       codeByAerospaceTag.set(tag, code);
     }
   }
@@ -101,7 +99,7 @@ export const CONTRACT_ARC_TO_BLK_LOCATION: Readonly<Record<string, string>> = {
   RIGHT_BROADSIDE: 'Right Broadsides',
 };
 
-const num = (value: unknown): number | undefined =>
+export const num = (value: unknown): number | undefined =>
   typeof value === 'number' && Number.isFinite(value) ? value : undefined;
 
 function parseSideToken(value: unknown): TechBase | undefined {

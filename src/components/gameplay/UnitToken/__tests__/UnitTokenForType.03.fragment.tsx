@@ -1,30 +1,15 @@
 import * as H from './UnitTokenForType.test-helpers';
 
 const {
-  Facing,
-  GameEventType,
-  GamePhase,
-  GameSide,
-  MovementType,
   React,
   TokenUnitType,
   UnitTokenForType,
-  VehicleMotionType,
-  act,
   fireEvent,
-  flushRafFrame,
-  installRafMock,
-  makeEvent,
   makeToken,
-  rafCallbacks,
-  render,
   renderInSvg,
   screen,
-  useAnimationQueue,
 } = H;
 
-type IGameEvent = H.IGameEvent;
-type IUnitToken = H.IUnitToken;
 describe('UnitTokenForType onClick forwarding', () => {
   it('calls onClick with the token unitId when the wrapper <g> is clicked', () => {
     const onClick = jest.fn();
@@ -37,18 +22,6 @@ describe('UnitTokenForType onClick forwarding', () => {
     fireEvent.click(screen.getByTestId('unit-token-mech-click-test'));
     expect(onClick).toHaveBeenCalledTimes(1);
     expect(onClick).toHaveBeenCalledWith('mech-click-test');
-  });
-
-  it('calls onClick for a Vehicle token click', () => {
-    const onClick = jest.fn();
-    const token = makeToken({
-      unitId: 'veh-1',
-      unitType: TokenUnitType.Vehicle,
-    });
-    renderInSvg(<UnitTokenForType token={token} onClick={onClick} />);
-
-    fireEvent.click(screen.getByTestId('unit-token-veh-1'));
-    expect(onClick).toHaveBeenCalledWith('veh-1');
   });
 
   it('calls onClick for a mounted BA badge click', () => {

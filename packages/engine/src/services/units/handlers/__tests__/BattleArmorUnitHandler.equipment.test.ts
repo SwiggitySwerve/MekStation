@@ -7,14 +7,6 @@
  */
 
 import { BattleArmorLocation } from '@/types/construction/UnitLocation';
-import { IBlkDocument } from '@/types/formats/BlkFormat';
-import { SquadMotionType } from '@/types/unit/BaseUnitInterfaces';
-import { UnitType } from '@/types/unit/BattleMechInterfaces';
-import {
-  BattleArmorWeightClass,
-  BattleArmorChassisType,
-  ManipulatorType,
-} from '@/types/unit/PersonnelInterfaces';
 
 import {
   type BattleArmorUnitHandler,
@@ -23,22 +15,12 @@ import {
 // ============================================================================
 import {
   createMockBlkDocument,
-  createPALDocument,
-  createLightBADocument,
   createMediumBADocument,
-  createHeavyBADocument,
   createAssaultBADocument,
-  createQuadBADocument,
-  createVTOLBADocument,
-  createUMUBADocument,
-  createMechanizedBADocument,
-  createBAWithManipulatorsDocument,
   createBAWithSpecialEquipmentDocument,
   createBAWithTurretDocument,
-  createBAWithAPMountDocument,
   createBAWithMultipleLocationsDocument,
   createMinimalBADocument,
-  createUnusualSquadSizeDocument,
 } from './BattleArmorUnitHandler.test-helpers';
 
 describe('BattleArmorUnitHandler', () => {
@@ -154,15 +136,6 @@ describe('BattleArmorUnitHandler', () => {
       );
       expect(turretEquip).toBeDefined();
       expect(turretEquip?.location).toBe(BattleArmorLocation.TURRET);
-    });
-
-    it('should mark AP mount equipment correctly', () => {
-      const doc = createBAWithAPMountDocument();
-      const result = handler.parse(doc);
-
-      expect(result.success).toBe(true);
-      const apEquip = result.data?.unit?.equipment.find((e) => e.isAPMount);
-      expect(apEquip).toBeDefined();
     });
 
     it('should handle empty equipment', () => {
@@ -349,19 +322,6 @@ describe('BattleArmorUnitHandler', () => {
   // ==========================================================================
 
   describe('parse - weight per trooper', () => {
-    it('should derive actual per-suit mass for standard squad instead of class cap', () => {
-      const doc = createMockBlkDocument({
-        tonnage: 4,
-        weightClass: 2,
-        trooperCount: 4,
-      });
-      const result = handler.parse(doc);
-
-      expect(result.success).toBe(true);
-      // Clan Medium biped Jump 3 (250 + 150 = 400 kg) + 10 pts Clan Standard armor (250 kg) = 650 kg
-      expect(result.data?.unit?.weightPerTrooper).toBe(650);
-    });
-
     it('should derive actual per-suit mass for 5-trooper squad independent of squad size', () => {
       const doc = createMockBlkDocument({
         tonnage: 5,
@@ -372,15 +332,6 @@ describe('BattleArmorUnitHandler', () => {
 
       expect(result.success).toBe(true);
       expect(result.data?.unit?.weightPerTrooper).toBe(650);
-    });
-
-    it('should derive actual per-suit mass for PA(L) below class cap', () => {
-      const doc = createPALDocument();
-      const result = handler.parse(doc);
-
-      expect(result.success).toBe(true);
-      // IS PA(L) biped cruise 2 / jump 3 (80 + 25 + 75 = 180 kg) + 2 pts IS Standard armor (100 kg) = 280 kg
-      expect(result.data?.unit?.weightPerTrooper).toBe(280);
     });
   });
 

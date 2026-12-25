@@ -1,5 +1,6 @@
 import type { IBlkDocument } from '@/types/formats/BlkFormat';
 
+import { c3NetworkErrors } from '@/utils/equipment/c3Equipment';
 import { formatTonnage } from '@/utils/physical/tonnage';
 import { constructionWeightErrors } from '@/utils/validation/nativeConstructionMass';
 import {
@@ -24,7 +25,7 @@ import { aerospaceSourceCriticalErrors } from './sourceCritical';
 import { isFixedWingSupportSource } from './sourceFamily';
 import {
   aerospaceSourceMixedTechnologyErrors,
-  validateAerospaceSourceEquipmentIntroYears,
+  collectSourceEquipmentLines,
   validateAerospaceSourceIntroYears,
 } from './sourceIntroduction';
 import {
@@ -35,19 +36,6 @@ import {
   sourceClan,
   sourcePoints,
 } from './sourceWeight';
-
-/**
- * MegaMek 48fcb2f64 TestEntity.hasIncorrectIntroYear:1487-1512 (equipment loop),
- * called by TestAero:828 and TestSupportVehicle:1221 only (not TestSmallCraft
- * or TestAdvancedAerospace). Full Omni/Equipment/Armor/Cockpit/Engine checks
- * live in `./sourceIntroduction`.
- */
-export function validateEquipmentIntroYears(
-  s: Source,
-  validationYear?: number,
-): string[] {
-  return validateAerospaceSourceEquipmentIntroYears(s, validationYear);
-}
 
 function isNativeDocument(source: Source): source is IBlkDocument {
   return source.mappedUnitType !== undefined && hasNativeBlkHeader(source);
@@ -99,6 +87,10 @@ export function assessAerospaceSource(
   ];
   const capital = advanced(s);
   const small = large(s);
+  // Fighters and fixed-wing support only; see c3NetworkErrors.
+  if (!capital && !small) {
+    errors.push(...c3NetworkErrors(collectSourceEquipmentLines(s)));
+  }
   const bays = aerospaceBays(s.transporters ?? [], sourceClan(s));
   let measuredWeight: number | undefined;
   if (isNativeDocument(s)) {

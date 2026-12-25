@@ -14,10 +14,6 @@ import type {
 import type { GroundMotionType } from '@/types/unit/BaseUnitInterfaces';
 import type { TurretType } from '@/types/unit/VehicleInterfaces';
 
-// =============================================================================
-// Hit Location (Vehicle)
-// =============================================================================
-
 /**
  * The locations a vehicle hit location roll can resolve to.
  *
@@ -88,10 +84,6 @@ export interface IVehicleHitLocationResult {
   readonly hullDownReason?: string;
 }
 
-// =============================================================================
-// Motive Damage
-// =============================================================================
-
 /**
  * Severity of a motive-damage roll outcome.
  */
@@ -117,10 +109,6 @@ export interface IMotiveDamageResult {
 }
 
 export type IMotiveDamageRollResult = Required<IMotiveDamageResult>;
-
-// =============================================================================
-// Vehicle Critical Hit
-// =============================================================================
 
 /**
  * Kind of vehicle critical hit (per TW crit table).
@@ -157,10 +145,6 @@ export interface IVehicleCritRollResult {
   readonly kind: VehicleCritKind;
 }
 
-// =============================================================================
-// Turret
-// =============================================================================
-
 /**
  * Which (if any) of the vehicle's turrets are locked.
  */
@@ -171,10 +155,6 @@ export interface ITurretLockState {
   readonly primaryJammed?: boolean;
   readonly secondaryJammed?: boolean;
 }
-
-// =============================================================================
-// Vehicle Combat State
-// =============================================================================
 
 /**
  * Motive-damage counters tracked on the vehicle's combat state. These are
@@ -234,13 +214,11 @@ export interface IVehicleCombatState {
   readonly motive: IMotiveDamageState;
   readonly turretLock: ITurretLockState;
   /**
-   * Per `tier5-audit-cleanup` Phase C 3.A: True when the vehicle's primary
-   * turret pivoted from its previous facing during the current turn. Used
-   * by `calculateChinTurretPivotModifier` (toHit/vehicleModifiers.ts) to
-   * apply the +1 chin-turret-pivot penalty. Callers SHALL set this true
-   * when the turret rotates and SHALL clear it at end-of-turn alongside
-   * other per-turn flags. Optional for backward-compat; absent/false on
-   * legacy state objects means no penalty applies.
+   * True when the vehicle's primary turret pivoted during the current turn:
+   * `calculateChinTurretPivotModifier` (toHit/vehicleModifiers.ts) then
+   * applies the +1 chin-turret-pivot penalty. Absent or false means no
+   * penalty. Only shot previews and fixtures set it; play derives the pivot
+   * from the event log (`recordedFiringFacts.ts`).
    */
   readonly turretPivotedThisTurn?: boolean;
   /** Altitude for VTOLs (0 = hover, 1-5 = flight). Undefined for ground vehicles. */
@@ -257,10 +235,6 @@ export interface IVehicleCombatState {
     | 'crew_killed'
     | 'turret_destroyed';
 }
-
-// =============================================================================
-// Damage Results
-// =============================================================================
 
 /**
  * Per-location damage resolution outcome for a vehicle.
@@ -289,10 +263,6 @@ export interface IVehicleResolveDamageResult {
   readonly unitDestroyed: boolean;
   readonly destructionCause?: IVehicleCombatState['destructionCause'];
 }
-
-// =============================================================================
-// Effective MP
-// =============================================================================
 
 /**
  * Effective cruise / flank MP after motive-damage penalties.

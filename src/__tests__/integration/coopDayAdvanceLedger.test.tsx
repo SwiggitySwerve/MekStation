@@ -30,7 +30,6 @@ import {
   replayed,
   useTempCampaignDatabase,
 } from '@/__tests__/api/campaigns/campaignJournalEffectsFixture';
-import { projectStateOntoCampaignStore } from '@/components/campaign/coop/campaignCoopSurfaceHelpers';
 import { authoritativeStateFromSerializedCampaign } from '@/lib/campaign/authority/campaignSourceGenesis';
 import { foldCampaignFrame } from '@/lib/campaign/coop/campaignAuthoritativeFold';
 import { projectAuthoritativeStateOntoCampaign } from '@/lib/campaign/coop/campaignMirrorProjection';
@@ -45,6 +44,7 @@ import {
 import { CampaignMatchHost } from '@/lib/multiplayer/server/CampaignMatchHost';
 import { useCampaignMirrorStore } from '@/lib/p2p/campaignMirrorStore';
 import { readCampaign } from '@/services/campaignPersistence/CampaignPersistenceService';
+import { projectStateOntoCampaignStore } from '@/stores/campaign/coopCampaignProjection';
 import {
   __resetCampaignPersistenceCoordinationForTests,
   useCampaignPersistenceStore,
@@ -55,7 +55,7 @@ import {
   useCampaignStore,
 } from '@/stores/campaign/useCampaignStore';
 import { usePilotStore } from '@/stores/usePilotStore';
-import { CampaignPilotStatus } from '@/types/campaign/CampaignInterfaces.types';
+import { CampaignPilotStatus } from '@/types/campaign/CampaignPilotStatus';
 import {
   createGuestCoopSession,
   createHostCoopSession,
@@ -85,18 +85,13 @@ function activeCampaign(): ICampaign {
   return campaign;
 }
 
-function browserBalance(key: string): number {
-  const raw = localStorage.getItem(key);
-  if (!raw) throw new Error(`Browser record ${key} is missing`);
-  const value = JSON.parse(raw) as {
-    state: {
-      campaign?: { finances: { balance: number } };
-      finances?: { balance: number };
-    };
+function browserBalance(): number {
+  const raw = localStorage.getItem('campaign-store');
+  if (!raw) throw new Error('The browser holds no campaign');
+  const { state } = JSON.parse(raw) as {
+    state: { campaign: { finances: { balance: number } } };
   };
-  const finances = value.state.campaign?.finances ?? value.state.finances;
-  if (!finances) throw new Error(`Browser record ${key} has no finances`);
-  return finances.balance;
+  return state.campaign.finances.balance;
 }
 
 function seedSalary(id: string): void {
@@ -369,8 +364,7 @@ describe('successful co-op host day advance and full-save financial checkpoint',
       );
       expect(savedRecord(id).body.finances.balance).toBe(expected);
       expect((await replayed(id)).balance).toBe(expected);
-      expect(browserBalance('campaign-store')).toBe(expected);
-      expect(browserBalance(`campaign-${id}`)).toBe(expected);
+      expect(browserBalance()).toBe(expected);
       expect(
         activeCampaign().finances.transactions.map((tx) => tx.amount.amount),
       ).toEqual([transactionAmount]);

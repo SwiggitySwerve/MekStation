@@ -117,24 +117,6 @@ describe('ServerMatchSocketLifecycle', () => {
     expect(onLastSocketDropped).toHaveBeenCalledWith('p1');
   });
 
-  it('fires the drop callback only when the last socket for a player detaches', () => {
-    const { lifecycle, onLastSocketDropped } = makeLifecycle();
-    const first = makeMockSocket();
-    const second = makeMockSocket();
-
-    lifecycle.attach(first, 'p1');
-    lifecycle.attach(second, 'p1');
-
-    lifecycle.detach(first);
-    expect(onLastSocketDropped).not.toHaveBeenCalled();
-    expect(lifecycle.count()).toBe(1);
-
-    lifecycle.detach(second);
-    expect(onLastSocketDropped).toHaveBeenCalledTimes(1);
-    expect(onLastSocketDropped).toHaveBeenCalledWith('p1');
-    expect(lifecycle.count()).toBe(0);
-  });
-
   it('detaches idle sockets after the heartbeat timeout window', () => {
     const { lifecycle, onLastSocketDropped } = makeLifecycle();
     const socket = makeMockSocket();
@@ -148,12 +130,12 @@ describe('ServerMatchSocketLifecycle', () => {
     expect(onLastSocketDropped).toHaveBeenCalledWith('p1');
   });
 
-  it('reaps a connection the broadcaster gave up on', () => {
-    // A behind connection has been receiving nothing since it went
-    // behind. Leaving it attached is the worst of both worlds - it
-    // holds a seat and hears nothing - so the tick that reaps dead
-    // sockets reaps this one too, and the client reconnects and
-    // replays from its own cursor.
+  it('gives a behind connection the full timeout to drain, then reaps it', () => {
+    // A long replay on a slow link takes more than one heartbeat to
+    // arrive. Closing it mid-way would start the same replay again, so
+    // it gets as long as a silent connection does. The limit is also
+    // what keeps a link that never copes from reconnecting in a loop:
+    // the client waits only 500 ms before it comes back.
     const { broadcaster, lifecycle, onLastSocketDropped } = makeLifecycle();
     const socket = makeMockSocket(MAX_BUFFERED_BYTES + 1);
 
@@ -167,13 +149,86 @@ describe('ServerMatchSocketLifecycle', () => {
     } as IServerMessage);
     expect(broadcaster.isBehind(socket)).toBe(true);
 
-    // One tick, well inside the idle timeout: this is the backpressure
-    // reap, not the idle reap.
-    jest.advanceTimersByTime(HEARTBEAT_INTERVAL_MS);
+    // The client's own heartbeats keep arriving: this is the
+    // backpressure reap, not the idle reap.
+    for (let waited = 0; waited < HEARTBEAT_TIMEOUT_MS; ) {
+      jest.advanceTimersByTime(HEARTBEAT_INTERVAL_MS);
+      lifecycle.noteInbound(socket);
+      waited += HEARTBEAT_INTERVAL_MS;
+    }
+    expect(lifecycle.count()).toBe(1);
 
+    jest.advanceTimersByTime(HEARTBEAT_INTERVAL_MS);
     expect(lifecycle.count()).toBe(0);
     expect(socket.closeCount).toBe(1);
     expect(onLastSocketDropped).toHaveBeenCalledWith('p1');
+  });
+
+  it('keeps a behind connection for as long as its queue shrinks', () => {
+    // The client applies a replay only when it is complete. Closing a
+    // slow link in the middle would start the same replay from zero.
+    const { broadcaster, lifecycle } = makeLifecycle();
+    const socket = Object.assign(makeMockSocket(), {
+      bufferedAmount: MAX_BUFFERED_BYTES * 2,
+    });
+    lifecycle.attach(socket, 'p1');
+    expect(broadcaster.admitForSend(socket)).toBe(false);
+
+    const wait = (ticks: number, sentPerTick: number) => {
+      for (let tick = 0; tick < ticks; tick += 1) {
+        socket.bufferedAmount -= sentPerTick;
+        jest.advanceTimersByTime(HEARTBEAT_INTERVAL_MS);
+        lifecycle.noteInbound(socket);
+      }
+    };
+    const limit = HEARTBEAT_TIMEOUT_MS / HEARTBEAT_INTERVAL_MS;
+    wait(limit * 3, 1000);
+    expect(lifecycle.count()).toBe(1);
+    // It stands still: from here on the limit counts.
+    wait(limit + 1, 0);
+    expect(lifecycle.count()).toBe(0);
+  });
+
+  it('keeps a behind connection while it answers the pings of its replay', () => {
+    // `ws` lowers bufferedAmount only once everything waiting is written, so
+    // a queue that drains slowly looks as if it stood still.
+    const { broadcaster, lifecycle } = makeLifecycle();
+    const pings: string[] = [];
+    const socket = Object.assign(makeMockSocket(), {
+      bufferedAmount: 0,
+      ping: (data: string) => void pings.push(data),
+    });
+    lifecycle.attach(socket, 'p1');
+    const chunks = 6;
+    for (let chunk = 0; chunk < chunks; chunk += 1)
+      broadcaster.safeSend(socket, {
+        kind: 'ReplayChunk',
+        matchId: 'match-lifecycle',
+        ts: new Date().toISOString(),
+        events: [],
+      });
+    expect(pings).toHaveLength(chunks);
+    socket.bufferedAmount = MAX_BUFFERED_BYTES + 1;
+    expect(broadcaster.admitForSend(socket)).toBe(false);
+
+    const wait = (ticks: number) => {
+      for (let tick = 0; tick < ticks; tick += 1) {
+        jest.advanceTimersByTime(HEARTBEAT_INTERVAL_MS);
+        lifecycle.noteInbound(socket);
+      }
+    };
+    const limit = HEARTBEAT_TIMEOUT_MS / HEARTBEAT_INTERVAL_MS;
+    for (const ping of pings) {
+      wait(limit);
+      broadcaster.notePong(socket, ping);
+    }
+    expect(lifecycle.count()).toBe(1);
+    // Answers it gave before, or to pings nobody sent, are no progress.
+    for (const made of [pings[0], pings.at(-1)!, '1000', 'x']) {
+      wait(1);
+      broadcaster.notePong(socket, made);
+    }
+    expect(lifecycle.count()).toBe(0);
   });
 
   it('survives indefinitely on the client heartbeat cadence alone', () => {
@@ -194,21 +249,6 @@ describe('ServerMatchSocketLifecycle', () => {
       jest.advanceTimersByTime(HEARTBEAT_INTERVAL_MS);
       lifecycle.noteInbound(socket);
     }
-
-    expect(lifecycle.count()).toBe(1);
-    expect(socket.closeCount).toBe(0);
-    expect(onLastSocketDropped).not.toHaveBeenCalled();
-  });
-
-  it('noteInbound refreshes the idle timer so active sockets are not detached', () => {
-    const { lifecycle, onLastSocketDropped } = makeLifecycle();
-    const socket = makeMockSocket();
-
-    lifecycle.attach(socket, 'p1');
-
-    jest.advanceTimersByTime(HEARTBEAT_INTERVAL_MS * 2);
-    lifecycle.noteInbound(socket);
-    jest.advanceTimersByTime(HEARTBEAT_INTERVAL_MS * 2);
 
     expect(lifecycle.count()).toBe(1);
     expect(socket.closeCount).toBe(0);

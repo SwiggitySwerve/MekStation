@@ -2,7 +2,7 @@
  * Salvage Processor Tests
  *
  * Verifies the day-pipeline-facing processor contract:
- *   - reads outcomes off `pendingBattleOutcomes` / `salvagePendingOutcomes`
+ *   - reads outcomes off `pendingBattleOutcomes`
  *   - persists ISalvageAllocation + ISalvageReport keyed by matchId
  *   - is idempotent on matchId
  *   - emits a `salvage_allocated` event per outcome
@@ -75,7 +75,10 @@ function makeOutcome(overrides?: Partial<ICombatOutcome>): ICombatOutcome {
     scenarioId: null,
     endReason: CombatEndReason.ObjectiveMet,
     // Every persisted outcome carries the session log; exits are read from it.
-    report: { log: [] } as unknown as ICombatOutcome['report'],
+    report: {
+      winner: GameSide.Player,
+      log: [],
+    } as unknown as ICombatOutcome['report'],
     unitDeltas: [
       makeDelta({ unitId: 'enemy-1', finalStatus: UnitFinalStatus.Damaged }),
       makeDelta({ unitId: 'enemy-2', finalStatus: UnitFinalStatus.Crippled }),
@@ -98,8 +101,7 @@ function makeCampaign(
     factionId: 'mercenary',
     forces: new Map(),
     rootForceId: 'root',
-    // oxlint-disable-next-line @typescript-eslint/no-explicit-any
-    missions: missions as any,
+    missions,
     finances: { transactions: [], balance: Money.ZERO },
     factionStandings: {},
     options: createDefaultCampaignOptions(),

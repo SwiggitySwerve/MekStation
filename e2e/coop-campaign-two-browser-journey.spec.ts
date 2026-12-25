@@ -8,6 +8,8 @@
  *   - guest sends a campaign proposal over the campaign-sync socket
  *   - host approves it through the GM review surface
  *   - guest mirror updates from rendered UI and survives reload
+ *   - guest sees the campaign's name and House, also one named later
+ *   - guest on Forces and Missions follows the days the host advances
  *   - a saved GM rule change invalidates both reviews and persists on reload
  *
  * Mission launch/post-battle browser proof is intentionally bounded here:
@@ -53,6 +55,7 @@ interface ICreateCoopMatchResponse {
 interface ICampaignRecordResponse {
   readonly body: {
     readonly currentDate: string;
+    readonly factionId: string;
   };
 }
 
@@ -132,8 +135,68 @@ async function waitForCampaignStoreReady(page: Page): Promise<void> {
       };
       return win.__ZUSTAND_STORES__?.campaign !== undefined;
     },
+    undefined,
     { timeout: 15_000 },
   );
+}
+
+/** Names the campaign's House as the host. */
+async function nameHouse(page: Page, factionId: string): Promise<void> {
+  await waitForCampaignStoreReady(page);
+  await page.evaluate(async (id) => {
+    const win = window as unknown as {
+      __ZUSTAND_STORES__: {
+        campaign: {
+          getState: () => {
+            updateCampaign: (patch: { factionId: string }) => unknown;
+          };
+        };
+      };
+    };
+    await win.__ZUSTAND_STORES__.campaign
+      .getState()
+      .updateCampaign({ factionId: id });
+  }, factionId);
+}
+
+/** Every campaign subtitle the page shows from now on, in order. */
+async function recordFactions(page: Page): Promise<() => Promise<string[]>> {
+  await page.evaluate(() => {
+    const seen: string[] = [];
+    (window as unknown as { __factions: string[] }).__factions = seen;
+    new MutationObserver(() => {
+      const [shown] =
+        /Faction: [\w ]+/.exec(
+          document.querySelector('h1')?.parentElement?.innerText ?? '',
+        ) ?? [];
+      if (shown && shown !== seen.at(-1)) seen.push(shown);
+    }).observe(document.body, {
+      childList: true,
+      subtree: true,
+      characterData: true,
+    });
+  });
+  return () =>
+    page.evaluate(
+      () => (window as unknown as { __factions: string[] }).__factions,
+    );
+}
+
+/** The day of the campaign the page holds; not every page shows it. */
+async function readHeldDate(page: Page): Promise<string | undefined> {
+  return page.evaluate(() => {
+    const win = window as unknown as {
+      __ZUSTAND_STORES__?: {
+        campaign?: {
+          getState: () => { campaign: { currentDate: Date } | null };
+        };
+      };
+    };
+    return win.__ZUSTAND_STORES__?.campaign
+      ?.getState()
+      .campaign?.currentDate.toISOString()
+      .slice(0, 10);
+  });
 }
 
 async function enqueueCoopBattleOutcome(
@@ -380,6 +443,18 @@ test.describe('live co-op campaign two-browser journey', () => {
         timeout: 20_000,
       });
 
+      await nameHouse(hostPage, 'Draconis Combine');
+      const readFaction = async (): Promise<string> => {
+        const response = await request.get(
+          `/api/campaigns/${encodeURIComponent(campaignIdFromUrl(hostPage))}`,
+        );
+        const record = (await response.json()) as ICampaignRecordResponse;
+        return record.body.factionId;
+      };
+      await expect
+        .poll(readFaction, { timeout: 20_000 })
+        .toBe('Draconis Combine');
+
       const guestIdentity = await seedIdentity(
         request,
         'Co-op Guest E2E',
@@ -398,6 +473,7 @@ test.describe('live co-op campaign two-browser journey', () => {
         .getByTestId('join-coop-password-input')
         .fill(GUEST_PASSWORD);
 
+      const factionsShown = await recordFactions(guestPage);
       const guestTokenResponse = guestPage.waitForResponse(
         (response) =>
           response.url().includes('/api/multiplayer/auth/token') &&
@@ -414,6 +490,24 @@ test.describe('live co-op campaign two-browser journey', () => {
       await guestTokenResponse;
 
       await expectGuestDashboardSynced(guestPage);
+      const hostTitle = await hostPage
+        .getByRole('heading', { level: 1 })
+        .innerText();
+      await expect(guestPage.getByRole('heading', { level: 1 })).toHaveText(
+        hostTitle,
+        { timeout: 20_000 },
+      );
+      await expect(
+        guestPage.getByText('Faction: Draconis Combine'),
+      ).toBeVisible({ timeout: 20_000 });
+      expect(await factionsShown()).toEqual(['Faction: Draconis Combine']);
+      await nameHouse(hostPage, 'Federated Suns');
+      await expect
+        .poll(readFaction, { timeout: 20_000 })
+        .toBe('Federated Suns');
+      await expect(guestPage.getByText('Faction: Federated Suns')).toBeVisible({
+        timeout: 20_000,
+      });
       const guestCampaignId = campaignIdFromUrl(guestPage);
       const initialGuestBalance = await readGuestMirrorBalance(guestPage);
       const initialGuestDate = await readDashboardDate(guestPage);
@@ -425,13 +519,28 @@ test.describe('live co-op campaign two-browser journey', () => {
           timeout: 20_000,
         })
         .not.toBe(initialGuestDate);
-      const advancedDate = await readServerCampaignDate(
-        request,
-        guestCampaignId,
-      );
+      let advancedDate = await readServerCampaignDate(request, guestCampaignId);
       await expect
         .poll(() => readDashboardDate(guestPage), { timeout: 20_000 })
         .toBe(advancedDate);
+
+      for (const page of ['forces', 'missions']) {
+        await guestPage.goto(`/gameplay/campaigns/${guestCampaignId}/${page}`);
+        await expect(
+          guestPage.getByTestId('campaign-sync-state'),
+        ).toHaveAttribute('data-sync-state', 'live', { timeout: 20_000 });
+        const before = advancedDate;
+        await hostPage.getByTestId('advance-day-btn').click();
+        await expect
+          .poll(() => readServerCampaignDate(request, guestCampaignId), {
+            timeout: 20_000,
+          })
+          .not.toBe(before);
+        advancedDate = await readServerCampaignDate(request, guestCampaignId);
+        await expect
+          .poll(() => readHeldDate(guestPage), { timeout: 20_000 })
+          .toBe(advancedDate);
+      }
 
       await guestPage.goto(`/gameplay/campaigns/${guestCampaignId}/finances`);
       await expect(guestPage.getByTestId('guest-proposal-surface')).toBeVisible(
@@ -476,7 +585,7 @@ test.describe('live co-op campaign two-browser journey', () => {
         .toBe(initialGuestBalance - GUEST_SPEND_AMOUNT);
 
       const campaignPath = `/api/campaigns/${encodeURIComponent(guestCampaignId)}`;
-      const [reloadCampaignGet] = await Promise.all([
+      await Promise.all([
         guestPage.waitForRequest(
           (request) =>
             new URL(request.url()).pathname === campaignPath &&
@@ -486,7 +595,6 @@ test.describe('live co-op campaign two-browser journey', () => {
         guestPage.reload(),
       ]);
       await expectGuestDashboardSynced(guestPage);
-      expect(new URL(reloadCampaignGet.url()).pathname).toBe(campaignPath);
       const savedRules = guestPage.getByTestId('shared-battle-rules');
       await expect(savedRules).toContainText('You reviewed these rules.');
       await expect(savedRules).toContainText(

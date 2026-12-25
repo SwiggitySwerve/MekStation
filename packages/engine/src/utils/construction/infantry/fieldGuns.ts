@@ -9,7 +9,6 @@
  */
 
 import type {
-  IFieldGun,
   IFieldGunCatalogEntry,
   IInfantryFieldGun,
 } from '@/types/unit/InfantryInterfaces';
@@ -37,13 +36,11 @@ function lookupMountedEquipmentEntry(mount: IFieldGunMountRef) {
   );
 }
 
-// ============================================================================
-// Approved field gun catalog
-// ============================================================================
-
 /**
  * Weapons approved for field gun deployment.
  * crewRequired follows TW table (heavier weapons need more crew).
+ * Field guns do not consume unit construction tonnage: the gun is deployed or
+ * towed. `tonnage` is the deployed weapon's, for reference.
  */
 export const FIELD_GUN_CATALOG: readonly IFieldGunCatalogEntry[] = [
   {
@@ -138,10 +135,6 @@ export const FIELD_GUN_CATALOG: readonly IFieldGunCatalogEntry[] = [
     defaultAmmoRounds: 15,
   },
 ] as const;
-
-// ============================================================================
-// Lookup helpers
-// ============================================================================
 
 /**
  * Find a field gun catalog entry by equipment ID.
@@ -266,17 +259,6 @@ export function buildFieldGun(
  */
 export function deriveFieldGunCrewCount(weaponId: string): number | undefined {
   return findFieldGunById(weaponId)?.crewRequired;
-}
-
-/**
- * Field guns do not consume unit construction tonnage.
- *
- * The deployed weapon tonnage is still present in FIELD_GUN_CATALOG for
- * reference, but construction weight/BV paths must treat field-gun tonnage as
- * zero because the gun is a deployed/towed weapon.
- */
-export function getFieldGunConstructionTonnage(_fieldGun: IFieldGun): number {
-  return 0;
 }
 
 /**

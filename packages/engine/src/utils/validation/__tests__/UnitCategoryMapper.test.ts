@@ -5,7 +5,6 @@ import {
   getUnitTypesInCategory,
   isUnitTypeInCategory,
   isMechType,
-  isVehicleType,
   isAerospaceType,
   isPersonnelType,
   isCombatMech,
@@ -84,11 +83,6 @@ describe('UnitCategoryMapper', () => {
       expect(isMechType(UnitType.VEHICLE)).toBe(false);
     });
 
-    it('isVehicleType should return true for vehicle types', () => {
-      expect(isVehicleType(UnitType.VEHICLE)).toBe(true);
-      expect(isVehicleType(UnitType.BATTLEMECH)).toBe(false);
-    });
-
     it('isAerospaceType should return true for aerospace types', () => {
       expect(isAerospaceType(UnitType.AEROSPACE)).toBe(true);
       expect(isAerospaceType(UnitType.BATTLEMECH)).toBe(false);
@@ -114,10 +108,10 @@ describe('UnitCategoryMapper', () => {
       expect(requiresGyro(UnitType.PROTOMECH)).toBe(false);
     });
 
-    it('requiresMinimumHeatSinks should return true for BATTLEMECH and OMNIMECH', () => {
+    it('requiresMinimumHeatSinks should return true for every Mek type', () => {
       expect(requiresMinimumHeatSinks(UnitType.BATTLEMECH)).toBe(true);
       expect(requiresMinimumHeatSinks(UnitType.OMNIMECH)).toBe(true);
-      expect(requiresMinimumHeatSinks(UnitType.INDUSTRIALMECH)).toBe(false);
+      expect(requiresMinimumHeatSinks(UnitType.INDUSTRIALMECH)).toBe(true);
     });
   });
 

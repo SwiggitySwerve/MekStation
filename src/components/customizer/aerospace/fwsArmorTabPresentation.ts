@@ -25,13 +25,12 @@ import { TECH_RATING_VALUES } from '@/types/validation/TechRating';
 import { isFwsStateUsingBarArmor } from '@/utils/construction/aerospace/fwsArmorIdentity';
 import { getSupportVehicleBarRatings } from '@/utils/construction/vehicle/armor';
 import { formatSupportBarArmorLabel } from '@/utils/construction/vehicle/editorArmor';
-
-import type { SelectOption } from '../tabs/SelectOptions';
-
 import {
   formatNativeUnitMass,
   usesSmallSupportKilogramReadout,
-} from '../shared/unitMassFormatting';
+} from '@/utils/physical/unitMassFormatting';
+
+import type { SelectOption } from '../tabs/SelectOptions';
 
 export interface FwsArmorPresentationState {
   readonly tonnage: number;
@@ -251,8 +250,6 @@ export interface FwsArmorTabViewModel {
   readonly hasMaxPoints: boolean;
   readonly hasRawPoints: boolean;
   readonly hasAvailablePoints: boolean;
-  readonly hasMaxTonnage: boolean;
-  readonly hasInstalledTonnage: boolean;
   readonly maximumPoints: number | undefined;
   readonly rawPoints: number | undefined;
   readonly availablePoints: number | undefined;
@@ -356,8 +353,6 @@ export function buildFwsArmorTabViewModel(
     hasMaxPoints,
     hasRawPoints,
     hasAvailablePoints,
-    hasMaxTonnage,
-    hasInstalledTonnage,
     maximumPoints,
     rawPoints,
     availablePoints,

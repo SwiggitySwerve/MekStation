@@ -16,6 +16,7 @@ import {
   type RepresentedGyroType,
   gyroPsrModifierForType,
   gyroPsrModifierName,
+  isGyroDestroyedForType,
 } from '../gyroRules';
 import { calculatePilotingQuirkPSRModifier } from '../quirkModifiers';
 import {
@@ -75,113 +76,11 @@ export interface IPSRModifierCalculationInput extends IPSRResolutionOptions {
   readonly pilotWounds: number;
 }
 
-interface INormalizedPSRResolutionOptions extends IPSRResolutionOptions {
+/** The roll's facts with the three defaults filled in. */
+interface INormalizedPSRModifierInput extends IPSRModifierCalculationInput {
   readonly unitQuirks: readonly string[];
   readonly pilotAbilities: readonly string[];
   readonly isQuadMek: boolean;
-}
-
-type LegacyCalculatePSRModifiersArgs = readonly [
-  psr: IPendingPSR,
-  componentDamage: IComponentDamageState,
-  pilotWounds: number,
-  unitQuirks?: readonly string[] | IPSRResolutionOptions,
-  pilotAbilities?: readonly string[],
-  isQuadMek?: boolean,
-  unitType?: string,
-  pilotingSkill?: number,
-];
-
-type CalculatePSRModifiersArgs =
-  | readonly [input: IPSRModifierCalculationInput]
-  | LegacyCalculatePSRModifiersArgs;
-
-interface INormalizedPSRModifierInput extends INormalizedPSRResolutionOptions {
-  readonly psr: IPendingPSR;
-  readonly componentDamage: IComponentDamageState;
-  readonly pilotWounds: number;
-}
-
-function isReadonlyStringArray(
-  value: readonly string[] | IPSRResolutionOptions | undefined,
-): value is readonly string[] {
-  return Array.isArray(value);
-}
-
-export function normalizeResolutionOptions(
-  unitQuirksOrOptions: readonly string[] | IPSRResolutionOptions | undefined,
-  fallbackPilotAbilities: readonly string[],
-  fallbackIsQuadMek: boolean,
-  fallbackUnitType: string | undefined,
-  fallbackPilotingSkill: number | undefined,
-): INormalizedPSRResolutionOptions {
-  if (isReadonlyStringArray(unitQuirksOrOptions)) {
-    return {
-      unitQuirks: unitQuirksOrOptions,
-      pilotAbilities: fallbackPilotAbilities,
-      isQuadMek: fallbackIsQuadMek,
-      unitType: fallbackUnitType,
-      pilotingSkill: fallbackPilotingSkill,
-    };
-  }
-
-  const options = unitQuirksOrOptions ?? {};
-
-  return {
-    ...options,
-    unitQuirks: options.unitQuirks ?? [],
-    pilotAbilities: options.pilotAbilities ?? fallbackPilotAbilities,
-    isQuadMek: options.isQuadMek ?? fallbackIsQuadMek,
-    unitType: options.unitType ?? fallbackUnitType,
-    pilotingSkill: options.pilotingSkill ?? fallbackPilotingSkill,
-  };
-}
-
-function isModifierCalculationInput(
-  value: CalculatePSRModifiersArgs[0],
-): value is IPSRModifierCalculationInput {
-  return typeof value === 'object' && 'psr' in value;
-}
-
-function normalizeModifierInput(
-  args: CalculatePSRModifiersArgs,
-): INormalizedPSRModifierInput {
-  if (isModifierCalculationInput(args[0])) {
-    const input = args[0];
-
-    return {
-      ...input,
-      unitQuirks: input.unitQuirks ?? [],
-      pilotAbilities: input.pilotAbilities ?? [],
-      isQuadMek: input.isQuadMek ?? false,
-    };
-  }
-
-  const legacyArgs = args as LegacyCalculatePSRModifiersArgs;
-  const [
-    psr,
-    componentDamage,
-    pilotWounds,
-    unitQuirksOrOptions = [],
-    pilotAbilities = [],
-    isQuadMek = false,
-    unitType,
-    pilotingSkill,
-  ] = legacyArgs;
-  const options = normalizeResolutionOptions(
-    unitQuirksOrOptions,
-    pilotAbilities,
-    isQuadMek,
-    unitType,
-    pilotingSkill,
-  );
-
-  return {
-    psr,
-    componentDamage,
-    pilotWounds,
-    ...options,
-  };
 }
 
 /**
@@ -191,9 +90,14 @@ function normalizeModifierInput(
  * Entity.java:8857-8935).
  */
 export function calculatePSRModifiers(
-  ...args: CalculatePSRModifiersArgs
+  facts: IPSRModifierCalculationInput,
 ): readonly IPSRModifier[] {
-  const input = normalizeModifierInput(args);
+  const input: INormalizedPSRModifierInput = {
+    ...facts,
+    unitQuirks: facts.unitQuirks ?? [],
+    pilotAbilities: facts.pilotAbilities ?? [],
+    isQuadMek: facts.isQuadMek ?? false,
+  };
   const { psr } = input;
   const modifiers: IPSRModifier[] = [];
 
@@ -408,6 +312,22 @@ function appendUniversalSpaModifiers(
       'spa',
     );
   }
+}
+
+/**
+ * A 'Mech with a destroyed gyro fails its piloting rolls. A QuadVee on tracks
+ * or wheels, a landing AirMek and a MASC or supercharger check need no gyro
+ * (MegaMek 48fcb2f64 Entity.java:8873-8884, 16472).
+ */
+export function gyroCannotHold(input: IPSRModifierCalculationInput): boolean {
+  return (
+    input.psr.fixedTargetNumber === undefined &&
+    input.motiveDamage === undefined &&
+    !usesAirMekLandingSpecificDamageModifiers(input.psr) &&
+    isGyroDestroyedForType(input.componentDamage, input.gyroType, {
+      optionalRules: input.optionalRules,
+    })
+  );
 }
 
 function usesAirMekLandingSpecificDamageModifiers(psr: IPendingPSR): boolean {

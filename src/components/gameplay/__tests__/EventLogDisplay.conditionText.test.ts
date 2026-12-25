@@ -39,6 +39,34 @@ it.each<[GameEventType, Record<string, unknown>, string]>([
     'Atlas lights up Raven',
   ],
   [
+    GameEventType.EquipmentSwitched,
+    { unitId: 'a', on: true, weaponId: 'ghost:ecm:' },
+    'Atlas makes no ghost target',
+  ],
+  [
+    GameEventType.EquipmentSwitched,
+    { unitId: 'a', on: true, weaponId: 'ghost:ecm:?' },
+    'Atlas has chosen its ghost target',
+  ],
+  [
+    GameEventType.GhostTargetRolled,
+    {
+      unitId: 'a',
+      gear: 'ecm',
+      targetId: 'a',
+      protects: true,
+      targetNumber: 8,
+      roll: 9,
+      result: 'success',
+    },
+    'Atlas protects Atlas with a ghost target, +1 to hit, rolled 9 vs 8',
+  ],
+  [
+    GameEventType.GhostTargetRolled,
+    { targetId: 'a', protects: false, result: 'immune' },
+    'An unseen unit tries to jam Atlas with a ghost target: its probe sees through it',
+  ],
+  [
     GameEventType.SearchlightChecked,
     { unitId: 'a', location: 'left_torso', roll: 8, destroyed: true },
     'Atlas: searchlight hit, rolled 8, and was destroyed',
@@ -94,7 +122,7 @@ it.each<[GameEventType, Record<string, unknown>, string]>([
       binId: 'left_torso-0-ac-20-ammo',
       remainingRounds: 3,
     },
-    'AC/20 Ammo, Left Torso: 3 rounds (GM)',
+    'Ammo: AC/20, Left Torso: 3 rounds (GM)',
   ],
   [
     GameEventType.GmCorrectionApplied,
@@ -104,7 +132,17 @@ it.each<[GameEventType, Record<string, unknown>, string]>([
       binId: 'one-shot-srm-4-1',
       remainingRounds: 1,
     },
-    'Ammunition: 1 round (GM)',
+    'Ammo: SRM 4: 1 round (GM)',
+  ],
+  [
+    GameEventType.GmCorrectionApplied,
+    {
+      family: 'ammo',
+      unitId: 'a',
+      binId: 'no-such-bin',
+      remainingRounds: 0,
+    },
+    'Ammo: 0 rounds (GM)',
   ],
   [
     GameEventType.GmCorrectionApplied,
@@ -115,6 +153,30 @@ it.each<[GameEventType, Record<string, unknown>, string]>([
     GameEventType.GmCorrectionApplied,
     { family: 'rescue', unitId: 'a' },
     'Rescued from the battlefield (GM)',
+  ],
+  [
+    GameEventType.GmCorrectionApplied,
+    {
+      family: 'attack',
+      unitId: 'a',
+      attackSequence: 4,
+      hit: true,
+      location: 'left_arm',
+      damage: 5,
+      changes: [],
+    },
+    'Attack: 5 damage to Left Arm (GM)',
+  ],
+  [
+    GameEventType.GmCorrectionApplied,
+    {
+      family: 'attack',
+      unitId: 'a',
+      attackSequence: 4,
+      hit: false,
+      changes: [],
+    },
+    'Attack: Miss (GM)',
   ],
   [
     GameEventType.GmCorrectionApplied,

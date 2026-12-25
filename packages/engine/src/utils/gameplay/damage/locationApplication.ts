@@ -48,7 +48,7 @@ interface StructureDamageApplication {
   readonly transferredDamage: number;
 }
 
-export function applyDamageToLocationCore(
+export function applyDamageToLocation(
   state: IUnitDamageState,
   location: CombatLocation,
   damage: number,
@@ -112,6 +112,47 @@ export function applyDamageToLocationCore(
       transferredDamage: structureApplication.transferredDamage,
       transferLocation:
         structureApplication.transferredDamage > 0
+          ? (getTransferCombatLocation(location) ?? undefined)
+          : undefined,
+    },
+  };
+}
+
+/** Damage straight to internal structure: armor is neither hit nor reduced. */
+export function applyInternalDamageToLocation(
+  state: IUnitDamageState,
+  location: CombatLocation,
+  damage: number,
+): ILocationDamageResult {
+  const destroyedResult = createDestroyedLocationResult(
+    state,
+    location,
+    damage,
+  );
+  if (destroyedResult) {
+    return destroyedResult;
+  }
+
+  const context = createDamageLocationContext(location);
+  const { workingState, structureDamage, destroyed, transferredDamage } =
+    applyStructureDamage(state, context, damage);
+
+  return {
+    state: createUpdatedDamageState(state, workingState),
+    result: {
+      location,
+      damage,
+      armorDamage: 0,
+      structureDamage,
+      // The armor before the hit, even if losing the location took it.
+      armorRemaining: getCurrentArmor(state, context),
+      structureRemaining: workingState.structure[
+        context.structureKey
+      ] as number,
+      destroyed,
+      transferredDamage,
+      transferLocation:
+        transferredDamage > 0
           ? (getTransferCombatLocation(location) ?? undefined)
           : undefined,
     },

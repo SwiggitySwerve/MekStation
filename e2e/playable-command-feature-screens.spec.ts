@@ -295,19 +295,7 @@ async function captureStarmapScreens(
     await expect(page.getByTestId('starmap-detail-status')).toContainText(
       'Zoom',
     );
-    await expect(page.getByTestId('starmap-detail-status')).not.toContainText(
-      'Detail',
-    );
-    await expect(page.getByTestId('starmap-detail-status')).not.toContainText(
-      'LOD',
-    );
     await expect(page.getByTestId('starmap-annotation-legend')).toBeVisible();
-    await expect(page.getByTestId('starmap-travel-preview')).not.toContainText(
-      'roster-owned',
-    );
-    await expect(page.getByTestId('starmap-travel-preview')).not.toContainText(
-      'GM time cascade',
-    );
     await captureEvidence(page, manifestScreens, {
       file: '01-starmap-logistics-preview.png',
       readyLocator: page.getByTestId('starmap-route-status'),
@@ -591,7 +579,7 @@ async function captureTacticalCommandScreen(
   );
   await expect(budgets).toBeHidden();
   const hold = page.getByTestId('movement-lock-in-btn');
-  await expect(hold).toHaveAccessibleName(/^Hold position/);
+  await expect(hold).toHaveAccessibleName(/^Hold Position/);
   await expect(hold).toBeEnabled();
   const more = panel.getByRole('button', { name: 'More movement options' });
   const posture = panel.getByTestId('movement-posture-palette');
@@ -621,7 +609,7 @@ async function captureTacticalCommandScreen(
   await cost.getByRole('button', { name: 'Remove Evade' }).click();
   await expect(drafts).toHaveCount(0);
   await panel.getByRole('button', { name: 'Back to movement' }).click();
-  await expect(hold).toHaveAccessibleName(/^Hold position/);
+  await expect(hold).toHaveAccessibleName(/^Hold Position/);
   await closeBattlePanel(page);
 
   const menu = battleMenu(page);

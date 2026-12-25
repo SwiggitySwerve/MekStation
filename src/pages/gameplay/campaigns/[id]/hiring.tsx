@@ -53,7 +53,6 @@ export default function HiringPage(): React.ReactElement {
     : undefined;
   const loadStatus = useCampaignLoadStatus();
   // Re-render tick — bumped after a hire so the page re-reads the market.
-  const [, setActionTick] = useState(0);
   // Offer id of a hire in flight, and any action error.
   const [hiringOfferId, setHiringOfferId] = useState<string | null>(null);
   const [actionError, setActionError] = useState<string | null>(null);
@@ -70,7 +69,6 @@ export default function HiringPage(): React.ReactElement {
     const initialized = initializePersonnelMarket(shellCampaign);
     if (initialized === shellCampaign) return;
     store.getState().updateCampaign(initialized);
-    setActionTick((tick) => tick + 1);
   }, [isClient, shellCampaign, store, dayAdvanceInFlight]);
 
   const pendingPage = renderPendingCampaignPage(shell, HIRING_LOADING);
@@ -106,7 +104,6 @@ export default function HiringPage(): React.ReactElement {
       setActionError(coopHireRefusalMessage(refusal));
     }
     setHiringOfferId(null);
-    setActionTick((tick) => tick + 1);
   };
 
   /** Hire a candidate through the existing personnel-management logic. */
@@ -124,7 +121,6 @@ export default function HiringPage(): React.ReactElement {
       setActionError(result.reason ?? 'The candidate is no longer available.');
       return;
     }
-    setActionTick((tick) => tick + 1);
   };
 
   const feedback = renderCampaignCommandFeedback({

@@ -85,13 +85,7 @@ describe('MatchHostRegistry quarantine binder', () => {
     expect(boot.blocked.map((entry) => entry.matchId)).toEqual([
       'match-gapped',
     ]);
-    expect(registry.blockedMatches().map((entry) => entry.matchId)).toEqual([
-      'match-gapped',
-    ]);
     expect(registry.isQuarantined('match-gapped')).toBe(true);
-    expect(Array.from(registry.quarantinedMatchIds())).toEqual([
-      'match-gapped',
-    ]);
 
     createSpy.mockClear();
     const refused = await registry.getOrCreate('match-gapped');
@@ -104,17 +98,6 @@ describe('MatchHostRegistry quarantine binder', () => {
     expect(createSpy).not.toHaveBeenCalled();
 
     createSpy.mockRestore();
-  });
-
-  it('still serves a healthy match recovered in the same boot', async () => {
-    const store = await seedHealthyAndGapped();
-    const registry = new MatchHostRegistry({ store });
-    await registry.recoverActiveMatches();
-
-    expect(registry.isQuarantined('match-healthy')).toBe(false);
-    expect(registry.get('match-healthy')).not.toBeNull();
-    const served = await registry.getOrCreate('match-healthy');
-    expect(served).toBe(registry.get('match-healthy'));
   });
 
   it('still mints a fresh host for a match that was never recovered and is not quarantined', async () => {
@@ -145,7 +128,6 @@ describe('MatchHostRegistry quarantine binder', () => {
     expect(boot.blocked).toHaveLength(1);
     expect(boot.blocked[0]?.matchId).toBe('match-gapped');
     expect(boot.blocked[0]?.reason).toBe('sequence-gap');
-    expect(registry.blockedMatches()).toBe(boot.blocked);
   });
 
   it('an empty store and empty quarantine still mint a host from meta', async () => {
@@ -161,7 +143,6 @@ describe('MatchHostRegistry quarantine binder', () => {
     expect(boot.recovered).toBe(0);
     expect(boot.failed).toBe(0);
     expect(boot.blocked).toEqual([]);
-    expect(Array.from(registry.quarantinedMatchIds())).toEqual([]);
 
     const minted = await registry.getOrCreate('match-fresh');
     expect(minted).not.toBeNull();

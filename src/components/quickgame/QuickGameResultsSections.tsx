@@ -6,6 +6,7 @@
 import type React from 'react';
 
 import type { ICombatStats, IGameOutcome } from '@/lib/battle-session';
+import type { IGameEvent } from '@/types/gameplay';
 import type { IQuickGameUnit } from '@/types/quickgame/QuickGameInterfaces';
 import type { IKeyMoment } from '@/types/simulation-viewer/IKeyMoment';
 
@@ -13,7 +14,7 @@ import { Card } from '@/components/ui';
 import { AppIcon } from '@/components/ui/AppIcon';
 import { UnitEndSign } from '@/components/ui/LogKind';
 import { useQuickGameSelector } from '@/stores/useQuickGameStore';
-import { GamePhase } from '@/types/gameplay';
+import { plural } from '@/utils/formatting/plural';
 import { projectUnitPerformance } from '@/utils/gameplay/combatStatistics';
 
 import type { IQuickGameUnitCondition } from './quickGameResults.derived';
@@ -150,7 +151,7 @@ export function BattleSummary({
                 Your Losses
               </p>
               <p className="text-text-theme-primary">
-                {outcome?.playerUnitsDestroyed ?? 0} destroyed
+                {outcome ? `${outcome.playerUnitsDestroyed} destroyed` : '—'}
               </p>
             </div>
             <div>
@@ -158,7 +159,7 @@ export function BattleSummary({
                 Enemy Losses
               </p>
               <p className="text-text-theme-primary">
-                {outcome?.opponentUnitsDestroyed ?? 0} destroyed
+                {outcome ? `${outcome.opponentUnitsDestroyed} destroyed` : '—'}
               </p>
             </div>
             <div>
@@ -296,13 +297,10 @@ export function UnitStatusRow({
 }: {
   unit: IQuickGameUnit;
   forceType: 'player' | 'opponent';
-  events: readonly { type: string; turn: number; phase: GamePhase }[];
+  events: readonly IGameEvent[];
   condition?: IQuickGameUnitCondition;
 }): React.ReactElement {
-  const performance = projectUnitPerformance(
-    events as Parameters<typeof projectUnitPerformance>[0],
-    unit.instanceId,
-  );
+  const performance = projectUnitPerformance(events, unit.instanceId);
 
   const { text: statusText, color: statusColor } = unitStatusLabel(
     unit,
@@ -336,7 +334,7 @@ export function UnitStatusRow({
         <div className="ml-auto flex items-center gap-4">
           <div className="text-text-theme-muted text-right text-xs">
             <p>{performance.damageDealt} dmg dealt</p>
-            <p>{performance.kills} kills</p>
+            <p>{plural(performance.kills, 'kill')}</p>
           </div>
           <span className={`text-sm font-medium capitalize ${statusColor}`}>
             {statusText}

@@ -1,4 +1,5 @@
 import { CriticalEffectType } from '@/types/gameplay';
+import { getFrontCombatLocation } from '@/types/gameplay/CombatLocationHelpers';
 
 import type {
   CombatLocation,
@@ -10,8 +11,6 @@ import type {
   ICriticalResolutionResult,
   ICriticalSlotEntry,
 } from './types';
-
-import { normalizeLocation } from './manifest';
 
 type DestructionCause = 'engine_destroyed' | 'pilot_death';
 
@@ -91,9 +90,10 @@ export function getSlotsForLocation(
   manifest: CriticalSlotManifest,
   location: CombatLocation,
 ): readonly ICriticalSlotEntry[] {
-  return manifest[normalizeLocation(location)] ?? [];
+  return manifest[getFrontCombatLocation(location)] ?? [];
 }
 
+/** A critical hit can still find this slot. */
 export function isSlotCriticalEffectCandidate(
   slot: ICriticalSlotEntry,
 ): boolean {
@@ -184,7 +184,7 @@ function updateLocationSlots(
   location: CombatLocation,
   update: (slot: ICriticalSlotEntry) => ICriticalSlotEntry,
 ): CriticalSlotManifest {
-  const normalizedLoc = normalizeLocation(location);
+  const normalizedLoc = getFrontCombatLocation(location);
   const slots = manifest[normalizedLoc] ?? [];
   return {
     ...manifest,

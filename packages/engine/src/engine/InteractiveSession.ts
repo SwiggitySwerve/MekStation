@@ -82,6 +82,7 @@ import {
   getActivePhaseUnitId,
 } from '@/utils/gameplay/gameSessionActivation';
 import { passPhaseActivation } from '@/utils/gameplay/gameSessionCore';
+import { withGhostTargetRolls } from '@/utils/gameplay/ghostTargetOrders';
 import { getGmCorrectionRefusal } from '@/utils/gameplay/gmCorrectionRules';
 import { coordToKey } from '@/utils/gameplay/hexMath';
 import { withHullBreaches } from '@/utils/gameplay/hullBreach';
@@ -94,6 +95,7 @@ import { battleMissionOpening } from '@/utils/gameplay/objectives/battleMission'
 import { type VictoryWinner } from '@/utils/gameplay/objectives/customVictory';
 import { recordedMission } from '@/utils/gameplay/objectives/missionCondition';
 import { cloneRecoveredGameConfig } from '@/utils/gameplay/recoveredGameConfig';
+import { seedHexTerrainFromGrid } from '@/utils/gameplay/sessionTerrain';
 import { orderStealthArmor } from '@/utils/gameplay/stealthArmorSwitch';
 import { giveUnitOrder } from '@/utils/gameplay/unitOrders';
 import { mayOrderTurretJamCleared } from '@/utils/gameplay/vehicleTurretLifecycle';
@@ -103,15 +105,14 @@ import type { IVolleyGroup } from './InteractiveSession.actions';
 import type { IInteractiveSessionRuntimeContext } from './InteractiveSession.runtime';
 import type { IAdaptedUnit, IAvailableActions } from './types';
 
-import { CombatOutcomeJournal } from './combatOutcomeJournal';
-import { seedHexTerrainFromGrid } from './GameEngine.helpers';
+import {
+  CombatOutcomeJournal,
+  type IOutcomePublicationStorage,
+} from './combatOutcomeJournal';
 import {
   computeInteractiveSessionIndirectFireContext,
   getInteractiveSessionAvailableActions,
-  getInteractiveSessionGrid,
   getInteractiveSessionMovementCapability,
-  getInteractiveSessionSession,
-  getInteractiveSessionState,
   getInteractiveSessionUnitWeapons,
 } from './InteractiveSession.accessors';
 import { applyInteractiveSessionFlight } from './InteractiveSession.actions.flight';
@@ -158,7 +159,6 @@ import {
   hydrateRecoverableSessionFromMatchLog,
   hydrateSessionFromMatchLog,
   loadSessionOutcomePublication,
-  type OutcomePublicationStorage,
   type MatchLogHydrationStorage,
 } from './InteractiveSession.persistence';
 import {
@@ -181,11 +181,6 @@ import {
   type IStrafeOrder,
 } from './InteractiveSession.strafing';
 import { createLegacyUnseededRecoveryD6Roller } from './legacyUnseededRecoveryD6Roller';
-
-export {
-  deriveAdaptedUnitsFromSession,
-  type ReadCustomCombatDefinition,
-} from './InteractiveSession.recovery';
 
 type InteractiveSessionConstructorArgs = [
   mapRadius: number,
@@ -274,7 +269,7 @@ export class InteractiveSession
   private readonly d6Roller?: D6Roller;
   private startedAt: string;
   private readonly outcomeJournal = new CombatOutcomeJournal();
-  private outcomePublicationStorage: OutcomePublicationStorage | undefined =
+  private outcomePublicationStorage: IOutcomePublicationStorage | undefined =
     getInteractiveSessionHost()?.matchLog;
 
   /** Scratch flag: finalize state on game-over but never touch the bus. */
@@ -403,12 +398,16 @@ export class InteractiveSession
       linkage: this.linkage,
       getSession: () => this.session,
       // Whatever a command or phase just did may have holed a location in thin
-      // air; those rolls join the same commit.
+      // air; those rolls join the same commit. So do the rolls for ghost
+      // targets, once the last unit has named its own.
       setSession: (session) =>
         adoptSession(
-          withHullBreaches(
-            session,
-            this.session.events.length,
+          withGhostTargetRolls(
+            withHullBreaches(
+              session,
+              this.session.events.length,
+              this.d6Roller ?? (() => this.random.nextInt(6) + 1),
+            ),
             this.d6Roller ?? (() => this.random.nextInt(6) + 1),
           ),
         ),
@@ -621,7 +620,7 @@ export class InteractiveSession
   static async fromSessionAsync(
     session: IGameSession,
     readCustom?: ReadCustomCombatDefinition,
-    publicationStorage?: OutcomePublicationStorage,
+    publicationStorage?: IOutcomePublicationStorage,
     assignedCatalogUnits?: readonly IAssignedCatalogUnit[],
   ): Promise<InteractiveSession> {
     // Refuse a changed identity or settings before resolving any design.
@@ -649,7 +648,7 @@ export class InteractiveSession
   static async fromLocalSessionWithUnits(
     session: IGameSession,
     adapted: readonly IAdaptedUnit[],
-    publicationStorage?: OutcomePublicationStorage,
+    publicationStorage?: IOutcomePublicationStorage,
   ): Promise<InteractiveSession> {
     const playerAdapted = adapted.filter((u) => u.side === GameSide.Player);
     const opponentAdapted = adapted.filter((u) => u.side === GameSide.Opponent);
@@ -700,14 +699,14 @@ export class InteractiveSession
   }
 
   getState = (): IGameState => {
-    return getInteractiveSessionState(this.runtimeContext);
+    return this.runtimeContext.getSession().currentState;
   };
 
   /** A phase pass and an AI order must use the same effective roster. */
   getActiveUnitId = (): string | null => getActivePhaseUnitId(this.session);
 
   getSession = (): IGameSession => {
-    return getInteractiveSessionSession(this.runtimeContext);
+    return this.runtimeContext.getSession();
   };
 
   appendEvent = (event: IGameEvent): void => {
@@ -764,7 +763,7 @@ export class InteractiveSession
    * with simulation outcomes.
    */
   getGrid = (): IHexGrid => {
-    return getInteractiveSessionGrid(this.runtimeContext);
+    return this.runtimeContext.grid;
   };
 
   getAvailableActions = (unitId: string): IAvailableActions => {
@@ -926,7 +925,7 @@ export class InteractiveSession
 
   /** Charge or let go a PPC capacitor, or switch the Blue Shield. */
   switchEquipment = (unitId: string, on: boolean, weaponId?: string): void => {
-    assertActiveUnit(this.session, unitId);
+    assertActiveUnit(this.session, unitId, { namesGhostTarget: true });
     this.assertActiveForAction();
     this.runtimeContext.setSession(
       orderEquipmentSwitch(this.session, unitId, on, weaponId),
@@ -1257,7 +1256,7 @@ export async function recoverInteractiveSession(
 ): Promise<InteractiveSession> {
   const session = await hydrateRecoverableSessionFromMatchLog(matchId, storage);
   const acknowledge = storage.acknowledgeOutcomePublication;
-  const publicationStorage: OutcomePublicationStorage = {
+  const publicationStorage: IOutcomePublicationStorage = {
     getOutcomePublication: (publicationMatchId, terminalEventId) =>
       storage.getOutcomePublication?.(publicationMatchId, terminalEventId) ??
       Promise.resolve(undefined),

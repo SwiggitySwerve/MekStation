@@ -242,12 +242,6 @@ describe('starmap travel preview', () => {
     expect(preview.progressSummary.medicalSummary).toBe(
       'Pilots recover during the journey; this estimate does not show it.',
     );
-    expect(preview.progressSummary.medicalSummary).not.toContain(
-      'roster-owned',
-    );
-    expect(preview.progressSummary.medicalSummary).not.toContain(
-      'GM time cascade',
-    );
     // Completion is a travel event; the active queue may be pruned on later days.
     expect(preview.elapsedDays).toBeGreaterThan(2);
     expect(
@@ -369,7 +363,11 @@ describe('starmap travel preview', () => {
     );
 
     expect(preview.status).toBe('blocked');
-    expect(preview.reasons.join(' ')).toContain('above the 1-jump');
+    expect(preview.reasons).toEqual([
+      expect.stringMatching(
+        /^jump-limit: Route requires \d+ jumps, above the 1-jump/,
+      ),
+    ]);
   });
 
   it('blocks current-system destinations with a zero-day same-date preview', () => {

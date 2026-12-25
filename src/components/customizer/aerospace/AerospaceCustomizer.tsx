@@ -23,7 +23,7 @@ import {
   useAerospaceStore,
 } from '@/stores/useAerospaceStore';
 
-import { AerospaceDiagram } from './AerospaceDiagram';
+import { AerospaceArmorDiagram } from './AerospaceArmorDiagram';
 import { AerospaceStatusBar } from './AerospaceStatusBar';
 
 // =============================================================================
@@ -115,7 +115,7 @@ function AerospaceCustomizerInner({
           <h3 className="text-text-theme-primary mb-3 text-sm font-semibold">
             Fighter Overview
           </h3>
-          <AerospaceDiagram />
+          <AerospaceArmorDiagram />
         </div>
       </div>
     </div>

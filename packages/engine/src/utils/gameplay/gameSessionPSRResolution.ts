@@ -14,10 +14,10 @@ import { entryAt, itemAt } from '@/utils/indexed';
 import { type D6Roller, type DiceRoller } from './diceTypes';
 import { createPSRResolvedEvent, createUnitStuckEvent } from './gameEvents';
 import { appendEvent } from './gameSessionCore';
+import { isGyroDestroyedForType } from './gyroRules';
 import { failedBogDownGrantsJumpUnstick } from './movement/stuckState';
 import { canFall } from './movement/terrainPsrTriggers';
 import {
-  isGyroDestroyed,
   type IPSRBatchResult,
   type IPSRResult,
   resolveAllPSRs,
@@ -92,8 +92,8 @@ export function resolvePendingPSRs(
 }
 
 /**
- * Roll the unit's last queued check at once, with the same modifiers and
- * events as `resolvePendingPSRs`. On a failure `beforeFailure` runs after the
+ * Roll the unit's last queued check at once, or those `due`, with the same
+ * modifiers and events as `resolvePendingPSRs`. On a failure `beforeFailure` runs after the
  * roll and before what the failure does. A unit that cannot fall rolls
  * nothing and keeps the check queued.
  */
@@ -103,7 +103,8 @@ export function resolvePSRNow(
     readonly unitId: string;
     readonly d6Roller: D6Roller;
     readonly grid?: IHexGrid;
-    readonly beforeFailure: (session: IGameSession) => IGameSession;
+    readonly due?: (pending: readonly IPendingPSR[]) => readonly IPendingPSR[];
+    readonly beforeFailure?: (session: IGameSession) => IGameSession;
     readonly fallOverride?: () => IFallOverride | undefined;
   },
 ): IGameSession {
@@ -118,9 +119,12 @@ export function resolvePSRNow(
     grid,
   );
   if (!context) return session;
+  const { due = (pending) => pending.slice(-1) } = options;
+  const pendingPSRs = due(context.pendingPSRs);
+  if (pendingPSRs.length === 0) return session;
   return resolvePendingPsrForUnit(session, {
     ...context,
-    pendingPSRs: context.pendingPSRs.slice(-1),
+    pendingPSRs,
     beforeFailure,
     fallOverride,
   });
@@ -187,7 +191,13 @@ function resolvePendingPsrForUnit(
   session: IGameSession,
   context: IPsrUnitResolutionContext,
 ): IGameSession {
-  if (isGyroDestroyed(context.componentDamage)) {
+  if (
+    isGyroDestroyedForType(
+      context.componentDamage,
+      context.unitState.gyroType ?? context.unit.gyroType,
+      { optionalRules: session.config.optionalRules },
+    )
+  ) {
     return resolveDestroyedGyroPsr(session, context);
   }
 
@@ -239,14 +249,15 @@ function resolveBatchedPsr(
   session: IGameSession,
   context: IPsrUnitResolutionContext,
 ): IGameSession {
-  const batchResult = resolveAllPSRs(
-    context.unit.piloting,
-    context.pendingPSRs,
-    context.componentDamage,
-    context.unitState.pilotWounds,
-    context.d6Roller,
-    buildPsrUnitModifierInputs(context.unitState, context.unit),
-  );
+  const batchResult = resolveAllPSRs({
+    pilotingSkill: context.unit.piloting,
+    pendingPSRs: context.pendingPSRs,
+    componentDamage: context.componentDamage,
+    pilotWounds: context.unitState.pilotWounds,
+    diceRoller: context.d6Roller,
+    ...buildPsrUnitModifierInputs(context.unitState, context.unit),
+    optionalRules: session.config.optionalRules,
+  });
 
   let currentSession = appendBatchedPsrResults(session, context, batchResult);
   currentSession = appendClearedPsrResults(
@@ -311,21 +322,17 @@ function appendBatchedPsrAftermath(
     return appendUnitStuckForPsrFailure(failedSession, context, batchResult);
   }
 
-  if (batchResult.unitFell) {
-    const failed = firstFailedPsr(batchResult);
-    return appendUnitFall(failedSession, {
-      unitId: context.unitId,
-      pilotingTarget:
-        context.unit.piloting + (failed ? psrModifierTotal(failed) : 0),
-      d6Roller: context.d6Roller,
-      grid: context.grid,
-      drop: failed?.psr.fallDrop,
-      ...fallReasonForFailedPsr(context, batchResult),
-      ...context.fallOverride?.(),
-    });
-  }
-
-  return session;
+  const failed = firstFailedPsr(batchResult);
+  return appendUnitFall(failedSession, {
+    unitId: context.unitId,
+    pilotingTarget:
+      context.unit.piloting + (failed ? psrModifierTotal(failed) : 0),
+    d6Roller: context.d6Roller,
+    grid: context.grid,
+    drop: failed?.psr.fallDrop,
+    ...fallReasonForFailedPsr(context, batchResult),
+    ...context.fallOverride?.(),
+  });
 }
 
 function appendPsrResolved(

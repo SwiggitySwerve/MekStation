@@ -11,8 +11,15 @@ import type { CampaignAction } from '@/lib/campaign/battle/campaignAction';
 import type { IGameSession, IHexCoordinate } from '@/types/gameplay';
 
 import { Notice } from '@/components/ui';
-import { hasPhysicalOrders } from '@/lib/battle-session/planning/physicalAttackOptions';
-import { soloPlayerEvents } from '@/lib/battle-session/sealedChoices';
+import {
+  hasPhysicalOrders,
+  legalPhysicalOptions,
+  physicalOptionsByTarget,
+} from '@/lib/battle-session/planning/physicalAttackOptions';
+import {
+  filterSealedChoices,
+  soloPlayerEvents,
+} from '@/lib/battle-session/sealedChoices';
 import { weaponOptions } from '@/lib/battle-session/soloBattleWeaponForecast';
 import { projectSoloRoster } from '@/lib/battle-session/soloRoster';
 import { useGameplaySelector } from '@/stores/useGameplayStore';
@@ -20,7 +27,10 @@ import { GamePhase, GameSide, GameStatus } from '@/types/gameplay';
 import { shakeOffSwarmOffer } from '@/utils/gameplay/battlearmor/swarmShakeOff';
 import { withPowerReverse } from '@/utils/gameplay/movement/backwardMove';
 import { resolveRuntimeMovementCapability } from '@/utils/gameplay/movement/runtimeCapability';
-import { hexTerrainFromGrid } from '@/utils/gameplay/sessionTerrain';
+import {
+  createRecoveredGridFromSession,
+  hexTerrainFromGrid,
+} from '@/utils/gameplay/sessionTerrain';
 import { pendingInitiativeWinner } from '@/utils/gameplay/turnSequence';
 import { scrollArrivalToTop } from '@/utils/scrollParent';
 
@@ -42,22 +52,16 @@ import { HexMapDisplay } from '../HexMapDisplay/HexMapDisplay';
  */
 import { physicalTargetHiddenPredicate } from '../PhysicalAttackPanel.visibility';
 import { ServerBattle } from '../serverBattle/ServerBattle';
-import { attackPassReason } from '../turnSequence/turnPresentation';
-import { VolleyReview } from '../turnSequence/TurnReadout';
+import { unitNames } from '../soloUnitDisplay';
 import {
   activationOwner,
   buildSoloTokens,
   CONCEDE_ACTION,
   enemyTargets,
   hexKey,
-  legalPhysicalOptions,
   passAction,
-  physicalOptionsByTarget,
   previewMoveOrder,
-  publicEvents,
   reachableDestinations,
-  soloBattleGrid,
-  unitNames,
 } from './soloBattleBoard.model';
 import {
   MovementControls,
@@ -211,20 +215,14 @@ function LegacySoloBoard({
   onAction,
   onOpponent,
   onSimulate,
-}: ISoloBattleBoardProps): React.ReactElement | null {
-  const { phase, units, status } = session.currentState;
-  const isActive = status === GameStatus.Active;
-  const { playerIds, movementByUnit, tonnageByUnit, weaponNames } = useMemo(
+}: ISoloBattleBoardProps): React.ReactElement {
+  const { phase, units } = session.currentState;
+  const { playerIds, movementByUnit, tonnageByUnit } = useMemo(
     () => projectSoloRoster(playerAdapted),
     [playerAdapted],
   );
   const owner = activationOwner(session, playerIds, activeUnitId);
   const playerUnitId = owner === 'player' ? activeUnitId : null;
-  const passReason = attackPassReason(
-    session.currentState,
-    playerUnitId,
-    GameSide.Player,
-  );
   const adapted = playerAdapted.find((unit) => unit.id === playerUnitId);
   const movement = playerUnitId ? movementByUnit.get(playerUnitId) : undefined;
   const attacker = playerUnitId ? units[playerUnitId] : undefined;
@@ -234,20 +232,24 @@ function LegacySoloBoard({
   const [inspected, setInspected] = useState<string | null>(null);
   const board = useArrivalScroll();
 
-  const grid = useMemo(() => soloBattleGrid(session), [session]);
+  // The board the server recorded, including terrain changes so far.
+  const grid = useMemo(
+    () => createRecoveredGridFromSession(session),
+    [session],
+  );
   const hexTerrain = useMemo(() => hexTerrainFromGrid(grid), [grid]);
   const names = useMemo(
     () => unitNames(session, tonnageByUnit),
     [session, tonnageByUnit],
   );
   const visibleEvents = useMemo(
-    () => publicEvents(session, playerIds),
+    () => filterSealedChoices(session, playerIds),
     [session, playerIds],
   );
 
   const destinations = useMemo(
     () =>
-      isActive && playerUnitId && phase === GamePhase.Movement
+      playerUnitId && phase === GamePhase.Movement
         ? reachableDestinations(
             session,
             movementByUnit,
@@ -258,7 +260,6 @@ function LegacySoloBoard({
           )
         : [],
     [
-      isActive,
       playerUnitId,
       phase,
       session,
@@ -270,7 +271,6 @@ function LegacySoloBoard({
   );
   /** Only the active local mover, and only while its orders are open. */
   const moverId =
-    isActive &&
     playerUnitId &&
     phase === GamePhase.Movement &&
     !pendingInitiativeWinner(session)
@@ -286,17 +286,12 @@ function LegacySoloBoard({
     [session.id, session.events.length, phase, activeUnitId, setFlightOrders],
   );
   const targets = useMemo(
-    () =>
-      isActive && playerUnitId && !passReason
-        ? enemyTargets(session, playerUnitId, playerIds)
-        : [],
-    [isActive, playerUnitId, session, playerIds, passReason],
+    () => (playerUnitId ? enemyTargets(session, playerUnitId, playerIds) : []),
+    [playerUnitId, session, playerIds],
   );
   const physicalByTarget = useMemo(
     () =>
-      isActive &&
       playerUnitId &&
-      !passReason &&
       hasPhysicalOrders(phase, session.currentState.units[playerUnitId])
         ? physicalOptionsByTarget(
             session,
@@ -307,26 +302,13 @@ function LegacySoloBoard({
             movement?.jumpMP,
           )
         : {},
-    [
-      isActive,
-      playerUnitId,
-      phase,
-      session,
-      tonnageByUnit,
-      grid,
-      passReason,
-      movement,
-    ],
+    [playerUnitId, phase, session, tonnageByUnit, grid, movement],
   );
   const physicalTargets = targets.filter(
     (target) => legalPhysicalOptions(physicalByTarget[target.unitId]).length,
   );
   const weaponPhase = Boolean(
-    isActive &&
-    adapted &&
-    attacker &&
-    !passReason &&
-    phase === GamePhase.WeaponAttack,
+    adapted && attacker && phase === GamePhase.WeaponAttack,
   );
   const weapons = useMemo(
     () =>
@@ -382,8 +364,6 @@ function LegacySoloBoard({
     if (phase === GamePhase.PhysicalAttack) aimPhysical(unitId);
   };
 
-  if (!isActive) return null;
-
   const inspectedUnitId =
     (inspected && units[inspected] ? inspected : null) ??
     activeUnitId ??
@@ -420,17 +400,6 @@ function LegacySoloBoard({
   const flightPath = flier ? draftedPath(flier, grid, flightOrders) : undefined;
   const controls = (() => {
     if (!playerUnitId) return null;
-    if (passReason)
-      return (
-        <>
-          <p>{passReason}</p>
-          <PassActivationOnly
-            unitId={playerUnitId}
-            busy={busy}
-            onAction={onAction}
-          />
-        </>
-      );
     if (flier)
       return (
         <FlightOrders
@@ -451,7 +420,7 @@ function LegacySoloBoard({
     if (phase === GamePhase.Movement && movement && attacker)
       return (
         <MovementControls
-          movement={attacker ? withPowerReverse(attacker, movement) : movement}
+          movement={withPowerReverse(attacker, movement)}
           unit={attacker}
           movementType={plan.movementType}
           backward={plan.backward}
@@ -480,7 +449,6 @@ function LegacySoloBoard({
           unitId={playerUnitId}
           targets={targets}
           targetId={plan.targetId}
-          declaring={session.currentState.sequencedTurns}
           weapons={weapons}
           weaponIds={plan.weaponIds}
           busy={busy}
@@ -560,12 +528,7 @@ function LegacySoloBoard({
                 session={session}
                 capabilities={movementByUnit}
                 grid={grid}
-                events={visibleEvents}
-                tokens={tokens}
                 moverId={flier ? null : moverId}
-                previewPath={destination?.path}
-                previewMode={plan.movementType}
-                previewBackward={plan.backward}
               />
             }
             hexTerrain={hexTerrain}
@@ -588,24 +551,16 @@ function LegacySoloBoard({
           />
         </div>
         <p className="text-text-theme-muted text-xs">
-          {passReason
-            ? 'Select a unit to inspect it.'
-            : 'Click a highlighted hex to move or an enemy to aim. Every order is also available from the panel.'}
+          Click a highlighted hex to move or an enemy to aim. Every order is
+          also available from the panel.
         </p>
       </div>
       {/* On desktop the orders rail scrolls within the map's height, so the
           status, map and current orders stay on one screen. Phones keep the
           single page scroll. */}
       <div className="flex min-w-0 flex-col gap-3 lg:max-h-[max(420px,calc(100dvh-20rem))] lg:overflow-y-auto lg:overscroll-contain lg:pr-1">
-        <VolleyReview
-          state={session.currentState}
-          events={visibleEvents}
-          names={names}
-          weaponNames={weaponNames}
-        />
         <SoloTurnPanel
           session={session}
-          visibleEvents={visibleEvents}
           owner={owner}
           busy={busy}
           onAction={onAction}

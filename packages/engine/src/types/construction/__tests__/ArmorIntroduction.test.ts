@@ -5,16 +5,11 @@
  */
 import { RulesLevel } from '../../enums/RulesLevel';
 import {
-  JAVA_APPROXIMATE_MARGIN,
-  JAVA_DATE_ES,
-  JAVA_DATE_PS,
-  JAVA_PATCHWORK_ARMOR_CODE,
   getJavaArmorTechProgression,
   javaArmorIntroduction,
   javaPatchworkArmorIntroduction,
   resolveTechProgressionIntroDate,
 } from '../ArmorIntroduction';
-import { javaArmorIntroduction as reexportedJavaArmorIntroduction } from '../ArmorType';
 import { isSupportBarRating } from '../SupportArmorCodes';
 
 /** ArmorType.of introduction, composed from the two live owners. */
@@ -29,19 +24,6 @@ function armorTypeIntroduction(
   const year = resolveTechProgressionIntroDate(progression, clanUnit, mixed);
   return year === undefined ? undefined : { name: progression.name, year };
 }
-
-describe('ArmorIntroduction API preservation and constants', () => {
-  it('re-exports javaArmorIntroduction from ArmorType.ts without breaking identity', () => {
-    expect(reexportedJavaArmorIntroduction).toBe(javaArmorIntroduction);
-  });
-
-  it('pins MegaMek ITechnology and TechAdvancement date constants', () => {
-    expect(JAVA_DATE_PS).toBe(1950);
-    expect(JAVA_DATE_ES).toBe(2100);
-    expect(JAVA_APPROXIMATE_MARGIN).toBe(5);
-    expect(JAVA_PATCHWORK_ARMOR_CODE).toBe(7);
-  });
-});
 
 describe('resolveTechProgressionIntroDate (TechAdvancement.java:691-699,720-735,781-789)', () => {
   it('picks prototype before production before common and subtracts 5 when approximate', () => {

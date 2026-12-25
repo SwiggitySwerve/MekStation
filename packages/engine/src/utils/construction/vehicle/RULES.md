@@ -150,8 +150,7 @@ mechanical jump boosters, remain upstream input-fidelity limits.
 
 `vehicleBVDefensive.ts` applies `1 + max(run TMM, jump TMM, 0) / 10` to the
 type-modified defensive pool without rounding. Only the existing final BV
-rounding follows the sum with offense. Submarine depth MP still feeds the
-existing offensive speed rule.
+rounding follows the sum with offense.
 
 Sources: `CombatVehicleBVCalculator.java:56-80`,
 `BVCalculator.java:324-334,650-687`, `Compute.java:3099-3147` and
@@ -159,11 +158,6 @@ Sources: `CombatVehicleBVCalculator.java:56-80`,
 (`Entity.java:4004-4016`), with an armed-MASC override in
 `Tank.java:1570-1575`; TMM consumes supplied assembled run rather than deriving
 it again.
-
-The public `calculateVehicleTMM` compatibility helper retains its existing
-effective-MP/submarine override, unconditional VTOL running bonus and shared
-positive-only jump guard (including NaN rejection). `battleValueMovement.test.ts`
-pins those contracts independently of defensive BV.
 
 ## Catalog combat adaptation
 
@@ -407,8 +401,8 @@ superheavy flag. A support vehicle whose motion type has no row in
 `supportSizeClass.json` (empty or unknown) is refused with an error. The BLK handlers, the index mapper (support rows carry
 `motionType`), the custom-unit list and detail page, the skirmish picker's weight
 filter, the tactical inspector's chassis class and the save writer read it;
-the editor store holds no class and derives it with
-`selectVehicleWeightClass`. The saved `vehicleEditor.weightClass` is written
+the editor store holds no class and derives it from
+its tonnage, unit type and motion type with the same function. The saved `vehicleEditor.weightClass` is written
 for older builds and never read back. `__tests__/weightClass.test.ts` checks
 the pinned probe table; the `vehicle-weight-class-owner` (name) and
 `vehicle-weight-class-bands` (band and support-ceiling literals) ownership rules
@@ -599,7 +593,7 @@ Regular Gauss bins therefore cannot borrow a light/heavy launcher's cap.
 `ISHGaussRifle.java:76,87` supply types and listed BV 320/159/346.
 
 `vehicleBVOffensive.ts` selects matching catalog-derived weapon and bin groups
-before calling the shared `calculateAmmoBVWithExcessiveCap` owner. Its common
+before calling the shared `calculateAmmoBVPools` owner. Its common
 LB-X/Gauss/missile rules are shared with large craft in `battleValueAmmo.ts`;
 the large-craft supported subset is unchanged. The shared family normalizer pairs
 compact Arrow IV, rotary AC and Gauss ammo identities with their launchers,
@@ -640,7 +634,7 @@ use twice cruise; hydrofoil rounds cruise x1.25, dune buggy subtracts one,
 and installed vehicle jump jets contribute one MP each. Modular armor is
 ignored by BV settings. Trains use adjusted cruise for offensive speed;
 original zero-run trailers use one. Jump/2 retains shared Java-style rounding.
-Legacy public TMM/effective-MP helpers and submarine override are preserved.
+Legacy public TMM/effective-MP helpers are preserved.
 Tank.java:387-418,1570-1575,2034-2042; Entity.java:4004-4016;
 CombatVehicleBVCalculator.java:147-163; MPCalculationSetting.java:123-136.
 
@@ -701,7 +695,7 @@ Rear Left/Rear on the six-side layouts, so their weapons keep full BV.
 This preserves the pinned inherited index check, not a physical turret claim.
 The existing construction owner supplies the hull classification.
 
-Vehicles call weaponLinks.linkAerospaceMachineGunArrayBVWeapons, the shared
+Vehicles call weaponLinks.linkMachineGunArrayBVWeapons, the shared
 AERO-RES2 owner, for source-order/location/caliber selection and derived array
 BV. The vehicle consumer projects that value before its direction/fire-control
 modifiers; arrays receive no TC bonus. BVCalculator.java:807-816 and
@@ -1112,12 +1106,10 @@ BV and printing paths agree.
 
 ## Native-handler validation ownership
 
-`vehicleValidation.ts` exports `validateVehicleSourceRules` as the public vehicle
-validation boundary. `sourceRules.ts` owns the existing Tank, VTOL and support
-handler predicates; handlers pass their plain domain facts and keep service
-mass-resolution warnings and cargo information at their existing boundary.
-`equipmentValidation.ts` owns the equipment predicates formerly declared in the
-facade. Every existing public equipment export remains available through it.
+`sourceRules.ts` exports `validateVehicleSourceRules` and owns the existing
+Tank, VTOL and support handler predicates; handlers pass their plain domain facts
+and keep service mass-resolution warnings and cargo information at their
+existing boundary. `equipmentValidation.ts` exports the equipment predicates.
 
 The shared `unitTonnage.ts` and `unitWeight.ts` helpers own the range and
 total-weight comparisons, guards and diagnostic formatting.

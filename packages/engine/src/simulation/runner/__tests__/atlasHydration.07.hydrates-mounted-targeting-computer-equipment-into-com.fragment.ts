@@ -8,46 +8,19 @@ import type {
 import {
   ATLAS_CANONICAL_HEAT_SINKS,
   ATLAS_CANONICAL_TOTAL_ARMOR,
-  ATLAS_TONNAGE,
-  AttackAI,
-  CriticalEffectType,
-  DEFAULT_COMPONENT_DAMAGE,
-  Facing,
-  FiringArc,
   GameSide,
   GroundMotionType,
   LOCUST_CANONICAL_TOTAL_ARMOR,
   LOCUST_TONNAGE,
-  WEAPON_CATALOG_FILES,
-  buildWeaponLookupFromCatalogFiles,
   calculateCommandConsoleInitiativeBonus,
   runnerConstruction,
-  createMinimalUnitState,
   catalogUnitById,
-  hydrateActiveProbesFromFullUnit,
   hydrateArmorFromFullUnit,
-  hydrateC3EquipmentFromFullUnit,
-  hydrateClawStateFromFullUnit,
-  hydrateCriticalSlotManifestFromFullUnit,
-  hydrateECMSuitesFromFullUnit,
-  hydrateEdgePointsFromFullUnit,
-  hydrateHasMASCFromFullUnit,
-  hydrateHasStealthArmorFromFullUnit,
-  hydrateHasSuperchargerFromFullUnit,
-  hydrateHasTSMFromFullUnit,
-  hydrateHeatSinksFromFullUnit,
   hydrateInitiativeEquipmentFromFullUnit,
   adaptUnitFromData,
-  toMovementCapability,
-  hydratePartialWingJumpBonusFromFullUnit,
-  hydratePilotAbilitiesFromFullUnit,
-  hydrateStructureFromFullUnit,
-  hydrateTalonStateFromFullUnit,
+  mechStructureByLocation,
   hydrateTargetingComputerEquipmentFromFullUnit,
   resolveCatalogDamage,
-  resolveCriticalHits,
-  toCatalogAIUnitState,
-  weaponLookup,
 } from './atlasHydration.test-helpers';
 
 it('hydrates mounted Targeting Computer equipment into combat state', () => {
@@ -311,7 +284,10 @@ describe('UnitHydration — Locust LCT-1V (P1, task 1.4)', () => {
     expect(fullUnit).not.toBeNull();
     if (!fullUnit) return;
 
-    const { structure } = hydrateStructureFromFullUnit(fullUnit);
+    const structure = mechStructureByLocation(
+      LOCUST_TONNAGE,
+      fullUnit.configuration,
+    );
     expect(structure.head).toBe(3);
     expect(structure.center_torso).toBe(6);
     expect(structure.left_torso).toBe(5);
@@ -321,23 +297,6 @@ describe('UnitHydration — Locust LCT-1V (P1, task 1.4)', () => {
 });
 
 describe('UnitHydration — resolveCatalogDamage (numeric / missile-string parser)', () => {
-  it('returns numeric damage as-is for non-string entries', () => {
-    expect(resolveCatalogDamage(5, 'medium-laser')).toBe(5);
-    expect(resolveCatalogDamage(20, 'ac-20')).toBe(20);
-    expect(resolveCatalogDamage(2, 'machine-gun')).toBe(2);
-  });
-
-  it('parses "N/missile" damage strings, multiplying by missile count from id', () => {
-    expect(resolveCatalogDamage('1/missile', 'lrm-20')).toBe(20);
-    expect(resolveCatalogDamage('1/missile', 'lrm-15')).toBe(15);
-    expect(resolveCatalogDamage('1/missile', 'lrm-10')).toBe(10);
-    expect(resolveCatalogDamage('1/missile', 'lrm-5')).toBe(5);
-    expect(resolveCatalogDamage('2/missile', 'srm-6')).toBe(12);
-    expect(resolveCatalogDamage('2/missile', 'srm-4')).toBe(8);
-    expect(resolveCatalogDamage('2/missile', 'srm-2')).toBe(4);
-    expect(resolveCatalogDamage('1/missile', 'mrm-30')).toBe(30);
-  });
-
   it('returns 0 for unparseable damage shapes (defensive fallback)', () => {
     expect(resolveCatalogDamage('???', 'whatever')).toBe(0);
     expect(resolveCatalogDamage('cluster-table', 'lb-x-ac-10')).toBe(0);

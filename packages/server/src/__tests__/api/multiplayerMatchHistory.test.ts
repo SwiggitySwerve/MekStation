@@ -5,7 +5,7 @@
  */
 import type { NextApiRequest, NextApiResponse } from 'next';
 
-import { generateKeyPairSync, sign } from 'node:crypto';
+import crypto, { generateKeyPairSync, sign } from 'node:crypto';
 import { existsSync } from 'node:fs';
 import { mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
@@ -340,6 +340,142 @@ describe('GET /api/multiplayer/history', () => {
   });
 });
 
+describe('a second visit to Match History', () => {
+  const ids = async (wire: string) =>
+    (await list(wire)).matches.map((match) => match.matchId);
+
+  /** How many entries of stored battles one visit checks the signature of. */
+  async function entriesChecked(wire: string): Promise<number> {
+    const verify = jest.spyOn(crypto, 'verify');
+    await list(wire);
+    const checks = verify.mock.calls.filter(([, data]) =>
+      String(data).startsWith('mekstation-match-entry-v1'),
+    );
+    verify.mockRestore();
+    return checks.length;
+  }
+
+  const edit = (sql: string, ...values: unknown[]) =>
+    store
+      .getDatabase()
+      .prepare(sql)
+      .run(...values);
+
+  it('does not check an unchanged battle again', async () => {
+    await fight('battle');
+    const entries = (await store.getEvents('battle')).length;
+    expect(await entriesChecked(host.wire)).toBe(entries);
+    expect(await entriesChecked(host.wire)).toBe(0);
+    expect(await ids(host.wire)).toEqual(['battle']);
+  });
+
+  it('gives each player their own view of a remembered battle', async () => {
+    await fight('battle');
+    await list(host.wire);
+    expect(await entriesChecked(guest.wire)).toBe(0);
+    expect((await list(guest.wire)).matches[0]).toMatchObject({
+      result: { kind: 'won' },
+      canDelete: false,
+    });
+    expect((await list(host.wire)).matches[0]).toMatchObject({
+      result: { kind: 'lost' },
+      canDelete: true,
+    });
+    expect(await list(stranger.wire)).toEqual({ matches: [], more: false });
+  });
+
+  it('checks again after a new event', async () => {
+    await fight('battle');
+    await list(host.wire);
+    const events = await store.getEvents('battle');
+    await store.appendEvent('battle', {
+      ...events.at(-1)!,
+      id: 'later',
+      sequence: events.length,
+    });
+    expect(await entriesChecked(host.wire)).toBe(events.length + 1);
+  });
+
+  it('checks again after a rewind to the same last number', async () => {
+    await fight('battle');
+    await list(host.wire);
+    const events = await store.getEvents('battle');
+    const end = events.at(-1)!;
+    await store.supersedeFrom('battle', end.sequence, nowIso());
+    await store.appendEvent('battle', {
+      ...end,
+      payload: { ...end.payload, winner: GameSide.Player },
+    } as typeof end);
+    expect(await store.getEvents('battle')).toHaveLength(events.length);
+    expect(await entriesChecked(host.wire)).toBe(events.length);
+    expect((await list(host.wire)).matches[0]?.result).toEqual({ kind: 'won' });
+  });
+
+  it.each([
+    [
+      'an earlier event',
+      "UPDATE mp_match_events SET event_json = json_set(event_json, '$.turn', 99) WHERE sequence = 1",
+    ],
+    [
+      'an earlier state digest',
+      "UPDATE mp_match_events SET state_digest = 'other' WHERE sequence = 1",
+    ],
+    [
+      'an earlier signature',
+      "UPDATE mp_match_events SET signature = 'other' WHERE sequence = 1",
+    ],
+    [
+      'the names in the first entry',
+      "UPDATE mp_match_records SET header_json = json_set(header_json, '$.gmPlayerId', 'other')",
+    ],
+    [
+      'the length of the record',
+      'UPDATE mp_match_records SET last_sequence = last_sequence + 1',
+    ],
+  ])('notices a change of %s after a good check', async (_what, sql) => {
+    jest.spyOn(logger, 'error').mockImplementation(() => {});
+    await fight('battle');
+    expect(await ids(host.wire)).toEqual(['battle']);
+    edit(sql);
+    expect(await ids(host.wire)).toEqual([]);
+  });
+
+  it('never remembers a failed check', async () => {
+    const errors = jest.spyOn(logger, 'error').mockImplementation(() => {});
+    await fight('battle');
+    const { signature } = store
+      .getDatabase()
+      .prepare('SELECT signature FROM mp_match_events WHERE sequence = 1')
+      .get() as { signature: string };
+    edit("UPDATE mp_match_events SET signature = 'x' WHERE sequence = 1");
+    errors.mockClear();
+    expect(await ids(host.wire)).toEqual([]);
+    expect(await entriesChecked(host.wire)).toBeGreaterThan(0);
+    expect(errors).toHaveBeenCalledTimes(2);
+    edit(
+      'UPDATE mp_match_events SET signature = ? WHERE sequence = 1',
+      signature,
+    );
+    expect(await ids(host.wire)).toEqual(['battle']);
+  });
+
+  it('lets other work run between battles and leaves out one deleted meanwhile', async () => {
+    await fight('older');
+    await new Promise((resolve) => setTimeout(resolve, 5));
+    await fight('newer');
+    const check = store.recheckMatchRecord;
+    const checked: string[] = [];
+    store.recheckMatchRecord = (matchId) => {
+      checked.push(matchId);
+      if (matchId === 'newer')
+        setTimeout(() => store.deleteFinishedMatch('older'), 0);
+      return check(matchId);
+    };
+    expect(await ids(host.wire)).toEqual(['newer']);
+    expect(checked).toEqual(['newer', 'older']);
+  });
+});
+
 describe('the match details route', () => {
   it('still answers the players and not a stranger', async () => {
     await fight('battle');
@@ -369,7 +505,7 @@ describe('DELETE /api/multiplayer/history/:id', () => {
 
   it('removes every row and the replay, and the next start is clean', async () => {
     // Mirrored to the event journal, so there is something there to keep.
-    _setCombatJournalAuthorityModeForTests('shadow');
+    _setCombatJournalAuthorityModeForTests('enabled');
     await fight('battle');
     await fight('kept');
     const file = await saveReplay('battle');

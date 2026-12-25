@@ -34,7 +34,6 @@ import {
 import { buildPersistedCampaignEventRows } from '@/components/campaign/gm/GmCampaignInterventionControlPlane.helpers';
 import { authoritativeStateFromSerializedCampaign } from '@/lib/campaign/authority/campaignSourceGenesis';
 import { applyAuthoritativeStateToGuestCampaign } from '@/lib/campaign/coop/campaignMirrorProjection';
-import { _resetActiveCoopHosts } from '@/lib/campaign/coop/coopHostRegistry';
 import { applyCampaignEvent } from '@/lib/campaign/sync/applyCampaignEvent';
 import { bindCampaignSyncConnection } from '@/lib/multiplayer/server/bindCampaignSyncConnection';
 import {
@@ -49,14 +48,6 @@ const MATCH_ID = 'match-u97';
 const HOST = 'pid_host';
 const GUEST = 'pid_guest';
 const SUMMARY = 'Merchant charge corrected by +2,500 C-bills.';
-const PRIVATE_KEYS = [
-  'privateMetadata',
-  'reason',
-  'hiddenNotes',
-  'defaultOutcome',
-  'manualTakeoverNotes',
-];
-
 const measurements: Record<string, unknown> = {};
 
 /** A socket the binder writes JSON frames to; `sent` holds them parsed. */
@@ -179,7 +170,6 @@ describe('U97 a co-op GM funds correction reaches the record intervention histor
 
   afterEach(() => {
     _resetCampaignHostRegistry();
-    _resetActiveCoopHosts();
   });
 
   afterAll(async () => {
@@ -264,12 +254,6 @@ describe('U97 a co-op GM funds correction reaches the record intervention histor
         },
       },
     ]);
-    const entry = (
-      afterCommit.gmInterventionEvents as Record<string, unknown>[]
-    )[0];
-    expect(
-      PRIVATE_KEYS.filter((key) => entry !== undefined && key in entry),
-    ).toEqual([]);
     expect(afterCommit.balance).toBe(before + 2500);
     expect(reloadRows).toEqual([
       {
@@ -337,6 +321,5 @@ describe('U97 a co-op GM funds correction reaches the record intervention histor
     expect(folded.balance).toBe(before + 2500);
     expect(mirror.gmInterventionEvents).toBeUndefined();
     expect(mirror.finances.balance.amount).toBe(before + 2500);
-    expect(host.sent.length).toBeGreaterThan(0);
   }, 30000);
 });

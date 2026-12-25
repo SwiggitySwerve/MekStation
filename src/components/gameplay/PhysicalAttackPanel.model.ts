@@ -21,11 +21,13 @@ import { coordToKey, hexDistance } from '@/utils/gameplay/hexMath';
 import { limbsOfOrder } from '@/utils/gameplay/physicalAttacks/bothArms';
 import { carriedWeaponLimb } from '@/utils/gameplay/physicalAttacks/carriedWeapons';
 import { physicalAttackCircumstances } from '@/utils/gameplay/physicalAttacks/circumstances';
+import { computePushDisplacement } from '@/utils/gameplay/physicalAttacks/displacementOutcomeValidation';
 import {
   buildPhysicalElevationContext,
   physicalAttackUnitHeight,
 } from '@/utils/gameplay/physicalAttacks/elevation';
 import { getEligiblePhysicalAttacks } from '@/utils/gameplay/physicalAttacks/eligibility';
+import { physicalAttackPushDestinationValid } from '@/utils/gameplay/physicalAttacks/pushDestination';
 import { physicalFlightFacts } from '@/utils/gameplay/physicalAttacks/targetFlight';
 import { buildPhysicalTerrainContext } from '@/utils/gameplay/physicalAttacks/terrain';
 import { isZweihanderPhysicalAttackType } from '@/utils/gameplay/physicalAttacks/types';
@@ -142,7 +144,7 @@ export function findPhysicalAttackTargetState(
 
 /**
  * Stand-in weight when the engine has no entry, matching the engine's own
- * attacker default (`buildEnginePhysicalContext`) and the commit store's.
+ * attacker default (`buildEnginePhysicalContext`).
  */
 const PHYSICAL_ATTACK_STAND_IN_TONNAGE = 65;
 
@@ -154,14 +156,13 @@ export interface IPhysicalAttackTonnages {
 /**
  * The panel's one tonnage owner. Weights come from the engine's tonnage map
  * (`InteractiveSession.getUnitTonnage`, the entries the physical command
- * resolves with), so row, forecast and commit agree. An explicit attacker
- * override (panel prop) wins; a missing entry uses the stand-in.
+ * resolves with), so row, forecast and commit agree. A missing entry uses
+ * the stand-in.
  */
 export function resolvePhysicalAttackTonnages({
   interactiveSession,
   attackerId,
   targetId,
-  attackerTonnageOverride,
 }: {
   readonly interactiveSession: Pick<
     ICommitPhysicalAttackArgs['interactiveSession'],
@@ -169,15 +170,12 @@ export function resolvePhysicalAttackTonnages({
   > | null;
   readonly attackerId: string | undefined;
   readonly targetId: string | null;
-  readonly attackerTonnageOverride?: number;
 }): IPhysicalAttackTonnages {
   const engineTonnage = (unitId: string | null | undefined) =>
     unitId ? interactiveSession?.getUnitTonnage?.(unitId) : undefined;
   return {
     attackerTonnage:
-      attackerTonnageOverride ??
-      engineTonnage(attackerId) ??
-      PHYSICAL_ATTACK_STAND_IN_TONNAGE,
+      engineTonnage(attackerId) ?? PHYSICAL_ATTACK_STAND_IN_TONNAGE,
     targetTonnage: engineTonnage(targetId) ?? PHYSICAL_ATTACK_STAND_IN_TONNAGE,
   };
 }
@@ -189,7 +187,7 @@ interface BuildPhysicalAttackOptionsArgs {
   physicalAttackPlan: IPhysicalAttackPlan;
   selectedTargetIsINarcPod: boolean;
   attackerTonnage: number;
-  /** From `resolvePhysicalAttackTonnages`; omitted only by direct callers. */
+  /** Absent in a server battle when the client has no weight for the target. */
   targetTonnage?: number;
   physicalGrid: PhysicalGrid | null;
   attackerWeapons?: ICommitPhysicalAttackArgs['attackerWeapons'];
@@ -246,22 +244,18 @@ export function buildPhysicalAttackOptions({
     : projected;
 }
 
-interface BuildForecastInputArgs extends BuildPhysicalAttackOptionsArgs {
-  emptyDamage: IPhysicalAttackInput['componentDamage'];
-}
-
 export function buildPhysicalAttackForecastInput({
   selected,
   targetState,
   session,
   physicalAttackPlan,
+  selectedTargetIsINarcPod,
   attackerTonnage,
   targetTonnage,
   physicalGrid,
   attackerWeapons,
   attackerJumpMP,
-  emptyDamage,
-}: BuildForecastInputArgs): IPhysicalAttackInput | null {
+}: BuildPhysicalAttackOptionsArgs): IPhysicalAttackInput | null {
   if (!selected || !physicalAttackPlan.attackType) return null;
   // A planned target the viewer cannot see gets no forecast.
   if (physicalAttackPlan.targetUnitId !== null && !targetState) return null;
@@ -281,7 +275,7 @@ export function buildPhysicalAttackForecastInput({
     targetTonnage,
     pilotingSkill: selected.unit.piloting,
     pilotAbilities: selected.state.abilities,
-    componentDamage: selected.state.componentDamage ?? emptyDamage,
+    componentDamage: selected.state.componentDamage ?? EMPTY_DAMAGE,
     attackType: physicalAttackPlan.attackType,
     // The first arm's punch stands for both; the preview adds the other.
     limb:
@@ -320,6 +314,7 @@ export function buildPhysicalAttackForecastInput({
     optionalRules: session?.config.optionalRules,
     attackerDestroyedLocations: selected.state.destroyedLocations,
     targetUnitType: targetUnit?.unitType,
+    targetIsINarcPod: selectedTargetIsINarcPod,
     ...physicalAttackCircumstances(selected.state, targetState),
     hexesMoved: selected.state.hexesMovedThisTurn,
     ...attackerWeaponUsage.forAttack({
@@ -383,15 +378,31 @@ export function buildPhysicalAttackIntent(
   option: IPhysicalAttackOption,
   selected: ISelectedUnitProjection | null,
   targetState: IUnitGameState | null,
+  grid: PhysicalGrid | null,
 ): PhysicalAttackIntent | null {
   if (!selected || !targetState) return null;
 
   const variant = intentVariantFor(option.attackType);
   if (!variant) return null;
-  return {
+  const intent = {
     variant,
     from: selected.state.position,
     to: targetState.position,
+  };
+  if (variant !== 'push') return intent;
+  const attackerFacing = selected.state.facing;
+  return {
+    ...intent,
+    pushDestination: computePushDisplacement(
+      targetState.position,
+      attackerFacing,
+    ),
+    pushDestinationValid: physicalAttackPushDestinationValid({
+      attackType: 'push',
+      grid: grid ?? undefined,
+      target: targetState,
+      attackerFacing,
+    }),
   };
 }
 
@@ -502,8 +513,6 @@ export function forecastTargetName(
 ): string | undefined {
   return meleeTargets.find((t) => t.id === targetUnitId)?.name;
 }
-
-export { EMPTY_DAMAGE };
 
 export function findSessionUnit(
   session: IGameSession | null,

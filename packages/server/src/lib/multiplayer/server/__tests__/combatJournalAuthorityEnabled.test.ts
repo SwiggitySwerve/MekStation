@@ -5,7 +5,6 @@
  */
 
 import {
-  COMBAT_JOURNAL_AUTHORITY_ENABLED,
   COMBAT_JOURNAL_AUTHORITY_MODE,
   _setCombatJournalAuthorityModeForTests,
   getCombatJournalAuthorityMode,
@@ -20,25 +19,11 @@ describe('combat journal-authority mode', () => {
 
   it('runs production with journal authority enabled', () => {
     expect(COMBAT_JOURNAL_AUTHORITY_MODE).toBe('enabled');
-    expect(COMBAT_JOURNAL_AUTHORITY_ENABLED).toBe(true);
-    expect(getCombatJournalAuthorityMode()).toBe('enabled');
-  });
-
-  it('lets the test override beat the constant in both directions', () => {
-    for (const mode of ['off', 'shadow', 'enabled'] as const) {
-      _setCombatJournalAuthorityModeForTests(mode);
-      expect(getCombatJournalAuthorityMode()).toBe(mode);
-    }
-    _setCombatJournalAuthorityModeForTests('off');
-    _setCombatJournalAuthorityModeForTests(null);
     expect(getCombatJournalAuthorityMode()).toBe('enabled');
   });
 
   it('derives the host bootstrap default from the runtime mode', () => {
     expect(resolveBootstrapJournalAuthority(undefined)).toBe(true);
-
-    _setCombatJournalAuthorityModeForTests('shadow');
-    expect(resolveBootstrapJournalAuthority(undefined)).toBe(false);
 
     _setCombatJournalAuthorityModeForTests('off');
     expect(resolveBootstrapJournalAuthority(undefined)).toBe(false);

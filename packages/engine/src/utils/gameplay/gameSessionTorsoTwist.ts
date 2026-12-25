@@ -66,6 +66,27 @@ export function torsoTwist(
   );
 }
 
+/** The session with the torso or main turret, then the front turret, turned. */
+export function turnToFire(
+  session: IGameSession,
+  unitId: string,
+  {
+    secondaryFacing,
+    frontTurretFacing,
+  }: {
+    readonly secondaryFacing?: number;
+    readonly frontTurretFacing?: number;
+  },
+): IGameSession {
+  const twisted =
+    secondaryFacing === undefined
+      ? session
+      : torsoTwist(session, unitId, secondaryFacing as Facing);
+  return frontTurretFacing === undefined
+    ? twisted
+    : pivotVehicleTurret(twisted, unitId, frontTurretFacing as Facing, 'front');
+}
+
 /** The recorded facts of one twist; local and peer-to-peer play share it. */
 export function torsoTwistPayload(
   facing: Facing,

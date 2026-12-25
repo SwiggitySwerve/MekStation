@@ -4,19 +4,14 @@
  * Tests for armor visualization color constants and utility functions.
  */
 
+import { ARMOR_STATUS } from '@/constants/armorStatus';
+
 import {
-  ARMOR_STATUS,
   SELECTED_COLOR,
   SELECTED_STROKE,
   FRONT_ARMOR_COLOR,
   REAR_ARMOR_COLOR,
-  MEGAMEK_COLORS,
-  FRONT_RATIO,
-  REAR_RATIO,
   getArmorStatusColor,
-  getMegaMekStatusColor,
-  getMegaMekFrontStatusColor,
-  getMegaMekRearStatusColor,
   getTorsoFrontStatusColor,
   getTorsoRearStatusColor,
   lightenColor,
@@ -54,23 +49,6 @@ describe('ARMOR_STATUS colour separation', () => {
   });
 });
 
-describe('ARMOR_STATUS', () => {
-  it('should have correct threshold values', () => {
-    expect(ARMOR_STATUS.HEALTHY.min).toBe(0.6);
-    expect(ARMOR_STATUS.MODERATE.min).toBe(0.4);
-    expect(ARMOR_STATUS.LOW.min).toBe(0.2);
-    expect(ARMOR_STATUS.CRITICAL.min).toBe(0);
-  });
-
-  it('should have valid hex color values', () => {
-    const hexPattern = /^#[0-9a-fA-F]{6}$/;
-    expect(ARMOR_STATUS.HEALTHY.color).toMatch(hexPattern);
-    expect(ARMOR_STATUS.MODERATE.color).toMatch(hexPattern);
-    expect(ARMOR_STATUS.LOW.color).toMatch(hexPattern);
-    expect(ARMOR_STATUS.CRITICAL.color).toMatch(hexPattern);
-  });
-});
-
 describe('Color Constants', () => {
   const hexPattern = /^#[0-9a-fA-F]{6}$/;
 
@@ -82,26 +60,6 @@ describe('Color Constants', () => {
   it('should use the theme cream for front armor and the secondary text tone for rear armor', () => {
     expect(FRONT_ARMOR_COLOR).toBe('var(--text-primary)');
     expect(REAR_ARMOR_COLOR).toBe('var(--text-secondary)');
-  });
-
-  it('should have valid MegaMek colors', () => {
-    expect(MEGAMEK_COLORS.HEALTHY).toMatch(hexPattern);
-    expect(MEGAMEK_COLORS.MODERATE).toMatch(hexPattern);
-    expect(MEGAMEK_COLORS.LOW).toMatch(hexPattern);
-    expect(MEGAMEK_COLORS.CRITICAL).toMatch(hexPattern);
-    expect(MEGAMEK_COLORS.OUTLINE).toMatch(hexPattern);
-    expect(MEGAMEK_COLORS.SHADOW).toMatch(hexPattern);
-  });
-});
-
-describe('Armor Ratios', () => {
-  it('should have correct front/rear ratio values', () => {
-    expect(FRONT_RATIO).toBe(0.75);
-    expect(REAR_RATIO).toBe(0.25);
-  });
-
-  it('should sum to 1.0', () => {
-    expect(FRONT_RATIO + REAR_RATIO).toBe(1.0);
   });
 });
 
@@ -144,80 +102,6 @@ describe('getArmorStatusColor', () => {
     expect(getArmorStatusColor(6, 10)).toBe(ARMOR_STATUS.HEALTHY.color);
     // Just below 60%
     expect(getArmorStatusColor(59, 100)).toBe(ARMOR_STATUS.MODERATE.color);
-  });
-});
-
-// =============================================================================
-// getMegaMekStatusColor Tests
-// =============================================================================
-
-describe('getMegaMekStatusColor', () => {
-  it('should return MegaMek HEALTHY color for >= 60%', () => {
-    expect(getMegaMekStatusColor(60, 100)).toBe(MEGAMEK_COLORS.HEALTHY);
-    expect(getMegaMekStatusColor(100, 100)).toBe(MEGAMEK_COLORS.HEALTHY);
-  });
-
-  it('should return MegaMek MODERATE color for 40-59%', () => {
-    expect(getMegaMekStatusColor(40, 100)).toBe(MEGAMEK_COLORS.MODERATE);
-    expect(getMegaMekStatusColor(50, 100)).toBe(MEGAMEK_COLORS.MODERATE);
-  });
-
-  it('should return MegaMek LOW color for 20-39%', () => {
-    expect(getMegaMekStatusColor(20, 100)).toBe(MEGAMEK_COLORS.LOW);
-    expect(getMegaMekStatusColor(30, 100)).toBe(MEGAMEK_COLORS.LOW);
-  });
-
-  it('should return MegaMek CRITICAL color for < 20%', () => {
-    expect(getMegaMekStatusColor(0, 100)).toBe(MEGAMEK_COLORS.CRITICAL);
-    expect(getMegaMekStatusColor(10, 100)).toBe(MEGAMEK_COLORS.CRITICAL);
-  });
-
-  it('should return CRITICAL when maximum is 0', () => {
-    expect(getMegaMekStatusColor(0, 0)).toBe(MEGAMEK_COLORS.CRITICAL);
-  });
-});
-
-// =============================================================================
-// getMegaMekFrontStatusColor Tests
-// =============================================================================
-
-describe('getMegaMekFrontStatusColor', () => {
-  it('should calculate status based on expected front max (75%)', () => {
-    // Total max = 100, expected front = 75
-    // 75 front armor = 100% of expected = HEALTHY
-    expect(getMegaMekFrontStatusColor(75, 100)).toBe(MEGAMEK_COLORS.HEALTHY);
-
-    // 45 front armor = 60% of expected = HEALTHY
-    expect(getMegaMekFrontStatusColor(45, 100)).toBe(MEGAMEK_COLORS.HEALTHY);
-
-    // 30 front armor = 40% of expected = MODERATE
-    expect(getMegaMekFrontStatusColor(30, 100)).toBe(MEGAMEK_COLORS.MODERATE);
-  });
-
-  it('should handle zero total max', () => {
-    expect(getMegaMekFrontStatusColor(0, 0)).toBe(MEGAMEK_COLORS.CRITICAL);
-  });
-});
-
-// =============================================================================
-// getMegaMekRearStatusColor Tests
-// =============================================================================
-
-describe('getMegaMekRearStatusColor', () => {
-  it('should calculate status based on expected rear max (25%)', () => {
-    // Total max = 100, expected rear = 25
-    // 25 rear armor = 100% of expected = HEALTHY
-    expect(getMegaMekRearStatusColor(25, 100)).toBe(MEGAMEK_COLORS.HEALTHY);
-
-    // 15 rear armor = 60% of expected = HEALTHY
-    expect(getMegaMekRearStatusColor(15, 100)).toBe(MEGAMEK_COLORS.HEALTHY);
-
-    // 10 rear armor = 40% of expected = MODERATE
-    expect(getMegaMekRearStatusColor(10, 100)).toBe(MEGAMEK_COLORS.MODERATE);
-  });
-
-  it('should handle zero total max', () => {
-    expect(getMegaMekRearStatusColor(0, 0)).toBe(MEGAMEK_COLORS.CRITICAL);
   });
 });
 

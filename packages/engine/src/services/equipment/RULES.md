@@ -136,3 +136,10 @@ Sword and Retractable Blade public helpers delegate there; no loader sizing arit
 is copied. Pinned MiscType.java:512-517,1075-1083 (48fcb2f64) uses half-ton
 rounding for blade mass and independent integer critical-slot counts. Other legacy
 PhysicalWeaponTypes sizing helpers keep their compatibility results until ported.
+
+`equipmentFamilyFit.ts` decides what each family's equipment picker offers, for
+all families in one place. It reads `allowedUnitTypes` and a table of the items
+whose list is missing or too wide. Weight and legality checks do not read that
+table, so taking an item off a picker never changes a stored design. Its last
+groups hold items that MegaMek allows and the editor cannot yet size, spread or
+weigh; take an id out once the editor can.

@@ -2,7 +2,7 @@
  * Per-match journal-authority admission (task 4.2; design D4).
  *
  * Journal authority is chosen per match at creation, not by the process
- * flag alone. Mode 'off'/'shadow' stay inert (no baseline). An imported
+ * flag alone. Mode 'off' stays inert (no baseline). An imported
  * or pre-existing stream never enters this path.
  */
 
@@ -140,13 +140,9 @@ export function isJournalAuthorityBaselineStore(
 
 function matchStreamIsImportedLegacy(store: object, matchId: string): boolean {
   const candidate = store as {
-    hasImportedLegacyStream?(id: string): boolean;
     getLegacyImportMarker?(id: string): unknown | null;
     getImportedEventSources?(id: string): readonly unknown[];
   };
-  if (typeof candidate.hasImportedLegacyStream === 'function') {
-    return candidate.hasImportedLegacyStream(matchId);
-  }
   if (typeof candidate.getLegacyImportMarker === 'function') {
     if (candidate.getLegacyImportMarker(matchId) != null) return true;
   }

@@ -1,5 +1,5 @@
 /**
- * Event-log ownership, checked by the type checker (A6, PARITY-PLAN §197).
+ * Event-log ownership (A6, PARITY-PLAN §197).
  *
  * Only the event-log owner may build an IGameSession that sets `events` or
  * `currentState`: createGameSession and hydrateGameSessionFromEvents
@@ -12,7 +12,9 @@
  * Also proves the test-only fault seam (eventLogFault.test-helpers.ts) is
  * imported by no non-test file.
  *
- * Reads the source roots only.
+ * Reads the syntax of the source roots, no types. A literal that sets the log
+ * can only be a session when it names every required field, spreads a value or
+ * is cast; those that are something else are listed in NOT_SESSIONS.
  */
 import { readdirSync, readFileSync } from 'node:fs';
 import path from 'node:path';
@@ -99,6 +101,13 @@ const ALLOWED: Readonly<Record<string, IAllowedBuilder>> = {
         '{...session,currentState:{...session.currentState,units:overlayUnitStates(session.currentState.units,tacticalMapTargetTerrainModifierCombatState.units,),},}',
       ],
     },
+  'src/testing/tactical-map.visibility-scenarios.ts#<module>': {
+    kind: 'test-or-fixture',
+    reason: 'tactical-map fog harness: a hand-built state with an empty log',
+    shapes: [
+      "{id:'tactical-map-fog-los',config:{mapRadius:3,fogOfWar:true,turnLimit:0,victoryConditions:['elimination'],optionalRules:[],},currentState:tacticalMapFogLosCombatState,units:[{id:'attacker',name:'ShadowHawkSHD-2H',side:GameSide.Player,unitRef:'attacker',pilotRef:'attacker-pilot',gunnery:4,piloting:5,},{id:tacticalMapFogLosTargetId,name:'WaspWSP-1A',side:GameSide.Opponent,unitRef:tacticalMapFogLosTargetId,pilotRef:`${tacticalMapFogLosTargetId}-pilot`,gunnery:4,piloting:5,},],events:[],sideOwners:fogSideOwners,}",
+    ],
+  },
   [MATCH_PROJECTOR]: {
     kind: 'production-follow-up',
     reason:
@@ -163,14 +172,100 @@ const PRODUCTION_FOLLOW_UPS = [
 ] as const;
 const PRODUCTION_FOLLOW_UP_CEILING = 6;
 
+/**
+ * Literals that set a log key but build no session, by function: the spreads
+ * and casts that make them look like one. Any other spread or cast in the same
+ * function is still an offender.
+ */
+const NOT_SESSIONS: Readonly<Record<string, readonly string[]>> = {
+  // The battle as it would stand after a turn, to weigh a shot; nothing is
+  // appended to it.
+  'src/engine/aiShelterFire.ts#fireAt': ['...session'],
+  'src/components/gameplay/HexMapDisplay/HexMapDisplay.state.tsx#useHexMapDisplayState':
+    ['...cellInteractions'],
+  'src/components/multiplayer/NetworkedGameSurface.tsx#NetworkedGameSurface': [
+    '...props',
+  ],
+  'src/components/multiplayer/knownBoard.ts#knownBoard': [
+    '...buildViewerVisibility()',
+  ],
+  'src/lib/campaign/authority/campaignRecordJournalSave.ts#saveCampaignRecordThroughJournal':
+    ['...snapshot'],
+  'src/lib/campaign/sync/JournalCampaignEventStore.ts#appendControlledCampaignBatch':
+    ['...result.receipt'],
+  'src/lib/events/journal/EventJournalCommandIdentity.ts#canonicalizeCommandIdentityV1':
+    ['...cloned'],
+  'src/lib/multiplayer/server/DurableMatchStore.ts#appendCommandBatch': [
+    '...batch',
+  ],
+  'src/lib/multiplayer/server/DurableMatchStore.ts#recoverJournalBatches': [
+    '...commandRequestFields()',
+  ],
+  'src/lib/multiplayer/server/ServerMatchHostIntent.ts#handleIntent': [
+    '...outboxCommitDeps()',
+  ],
+  'src/lib/multiplayer/server/ServerMatchHostPublication.ts#commitThenPublish':
+    ['...input'],
+  'src/lib/multiplayer/server/projection/ViewerPublicationBoundary.ts#guardReplayChunk':
+    ['...chunk'],
+  'src/lib/replay-library/publishServerReplay.ts#publishServerReplay': [
+    '...encounter',
+  ],
+  'src/simulation/runner/phases/movementStandUp.ts#resolveRunnerStandUps': [
+    '...options',
+  ],
+  'src/simulation/runner/phases/movementStuckRecovery.ts#runStuckRecoveryRolls':
+    ['...options'],
+  'src/simulation/runner/phases/movementUnitTurn.ts#runMovementUnitTurn': [
+    '...options',
+  ],
+  'src/simulation/runner/phases/physicalAttackDamageApplication.ts#applyPhysicalAmmoExplosions':
+    ['...options'],
+  'src/simulation/runner/phases/physicalAttackTurn.ts#resolveRunnerChainWhipHolds':
+    ['...options'],
+  'src/simulation/runner/phases/weaponAttackAmmoExplosions.ts#applyExplosion': [
+    '...context',
+  ],
+  'src/simulation/runner/phases/weaponAttackHitResolution.helpers.ts#consumeWeaponRounds':
+    ['...options'],
+  'src/simulation/runner/phases/weaponAttackHitResolution.ts#resolveWeaponHit':
+    ['...options'],
+  'src/simulation/runner/phases/weaponAttackMount.ts#declareWeaponAttackMount':
+    ['...options'],
+  'src/simulation/runner/phases/weaponAttackUnit.ts#declareWeaponAttacksForUnit':
+    ['...options'],
+  'src/simulation/runner/phases/weaponAttackUnit.ts#shellShelter': [
+    '...options',
+  ],
+  'src/stores/useQuickGameStore.actions.ts#createBattleActions': [
+    '...completeQuickGame()',
+  ],
+  'src/stores/useQuickGameStore.ts#<module>': [
+    '...game',
+    '...completeQuickGame()',
+  ],
+  'src/utils/gameplay/aerospace/criticalHits.ts#resolveAerospaceCriticalHit': [
+    '...rolled',
+  ],
+};
+
 interface ISessionLiteral {
   /** `<repo-relative file>:<line>` */
   readonly at: string;
   /** The literal's source text with all whitespace removed. */
   readonly shape: string;
+  /** Its spreads and casts; empty when it names every required field itself. */
+  readonly sources: readonly string[];
 }
 
 type SessionLiteralHits = ReadonlyMap<string, readonly ISessionLiteral[]>;
+
+/** Whether every spread and cast that makes it a suspect is in `listed`. */
+const isListedAsOther = (
+  { sources }: ISessionLiteral,
+  listed: readonly string[],
+): boolean =>
+  sources.length > 0 && sources.every((source) => listed.includes(source));
 
 /**
  * Literals the owner did not build and no ALLOWED entry lists: per function,
@@ -181,8 +276,10 @@ function offendersOf(hits: SessionLiteralHits): string[] {
     .filter(([key]) => !OWNER.has(key))
     .flatMap(([key, literals]) => {
       const unclaimed = [...(ALLOWED[key]?.shapes ?? [])];
+      const others = NOT_SESSIONS[key] ?? [];
       return literals
         .filter((literal) => {
+          if (isListedAsOther(literal, others)) return false;
           const at = unclaimed.indexOf(literal.shape);
           if (at === -1) return true;
           unclaimed.splice(at, 1);
@@ -205,6 +302,16 @@ function staleEntriesOf(hits: SessionLiteralHits): string[] {
     .map(([key]) => key);
 }
 
+/** NOT_SESSIONS spreads and casts that the source no longer has. */
+const staleOthersOf = (hits: SessionLiteralHits): string[] =>
+  Object.entries(NOT_SESSIONS).flatMap(([key, sources]) =>
+    sources
+      .filter(
+        (source) => !hits.get(key)?.some((hit) => hit.sources.includes(source)),
+      )
+      .map((source) => `${key} ${source}`),
+  );
+
 function repoPath(file: string): string {
   return srcPath(path.relative(ROOT, file).split(path.sep).join('/'));
 }
@@ -219,13 +326,77 @@ function sourceFiles(dir: string, out: string[] = []): string[] {
   return out;
 }
 
-function setsLogKey(node: ts.ObjectLiteralExpression): boolean {
-  return node.properties.some(
-    (property) =>
-      property.name !== undefined &&
-      ts.isIdentifier(property.name) &&
-      LOG_KEYS.has(property.name.text),
-  );
+const squeeze = (node: ts.Node): string => node.getText().replace(/\s+/g, '');
+
+/** `...value`; a call without its arguments, `...build()`. */
+const spreadName = (node: ts.Expression): string =>
+  ts.isCallExpression(node)
+    ? `...${squeeze(node.expression)}()`
+    : `...${squeeze(node)}`;
+
+/** A written name: `events`, `'events'` or `['events']`. */
+function keyOf(property: ts.ObjectLiteralElementLike): string | undefined {
+  const name = property.name;
+  if (!name) return undefined;
+  const written = ts.isComputedPropertyName(name) ? name.expression : name;
+  return ts.isIdentifier(name) || ts.isStringLiteralLike(written)
+    ? (written as ts.Identifier | ts.StringLiteralLike).text
+    : undefined;
+}
+
+/** The object literals `...(on ? { a } : {})` or `...(on && { a })` can spread. */
+function spreadLiterals(
+  node: ts.Expression,
+): ts.ObjectLiteralExpression[] | undefined {
+  if (ts.isParenthesizedExpression(node))
+    return spreadLiterals(node.expression);
+  if (ts.isObjectLiteralExpression(node)) return [node];
+  if (ts.isConditionalExpression(node)) {
+    const yes = spreadLiterals(node.whenTrue);
+    const no = spreadLiterals(node.whenFalse);
+    return yes && no && [...yes, ...no];
+  }
+  return ts.isBinaryExpression(node) &&
+    node.operatorToken.kind === ts.SyntaxKind.AmpersandAmpersandToken
+    ? spreadLiterals(node.right)
+    : undefined;
+}
+
+/** Every name the literal writes, and each spread whose fields it hides. */
+function fieldsOf(node: ts.ObjectLiteralExpression): {
+  names: Set<string>;
+  sources: string[];
+} {
+  const names = new Set<string>();
+  const sources: string[] = [];
+  for (const property of node.properties) {
+    if (!ts.isSpreadAssignment(property)) {
+      const key = keyOf(property);
+      if (key !== undefined) names.add(key);
+      continue;
+    }
+    const literals = spreadLiterals(property.expression);
+    if (!literals) sources.push(spreadName(property.expression));
+    for (const inner of (literals ?? []).map(fieldsOf)) {
+      inner.names.forEach((name) => names.add(name));
+      sources.push(...inner.sources);
+    }
+  }
+  return { names, sources };
+}
+
+/** The types a literal is cast to, as `as <type>`; `as const` is no cast. */
+function castsOf(node: ts.Node): string[] {
+  const at = node.parent;
+  if (ts.isParenthesizedExpression(at)) return castsOf(at);
+  if (
+    !ts.isAsExpression(at) &&
+    !ts.isTypeAssertionExpression(at) &&
+    !ts.isSatisfiesExpression(at)
+  )
+    return [];
+  const type = squeeze(at.type);
+  return [...(type === 'const' ? [] : [`as ${type}`]), ...castsOf(at)];
 }
 
 function enclosingFunctionName(node: ts.Node): string {
@@ -242,111 +413,75 @@ function enclosingFunctionName(node: ts.Node): string {
   return '<module>';
 }
 
-/** `probe`, asked at most once for each path. */
-function onceEach(probe: (at: string) => boolean): (at: string) => boolean {
-  const answers = new Map<string, boolean>();
-  return (at) => {
-    let answer = answers.get(at);
-    if (answer === undefined) {
-      answer = probe(at);
-      answers.set(at, answer);
-    }
-    return answer;
+/** The names IGameSession requires, from its declaration. */
+function requiredFields(): string[] {
+  const file = locate(ROOT, SESSION_TYPES);
+  const source = parse(file, readFileSync(path.join(ROOT, file), 'utf8'));
+  const session = source.statements.find(
+    (node): node is ts.InterfaceDeclaration =>
+      ts.isInterfaceDeclaration(node) && node.name.text === 'IGameSession',
+  );
+  if (!session) throw new Error(`IGameSession not found in ${SESSION_TYPES}`);
+  if (session.heritageClauses)
+    throw new Error('IGameSession extends a type: read its fields here too');
+  return session.members
+    .filter((member) => !member.questionToken)
+    .map((member) => member.name!.getText());
+}
+
+const parse = (file: string, text: string): ts.SourceFile =>
+  ts.createSourceFile(file, text, ts.ScriptTarget.Latest, true);
+
+/** Adds the literals of one file that set the log and may be a session. */
+function collectLiterals(
+  file: string,
+  text: string,
+  required: readonly string[],
+  hits: Map<string, ISessionLiteral[]>,
+): void {
+  if (!/\b(?:events|currentState)\b/.test(text)) return;
+  const source = parse(file, text);
+  const visit = (node: ts.Node): void => {
+    ts.forEachChild(node, visit);
+    if (
+      !ts.isObjectLiteralExpression(node) ||
+      !node.properties.some((property) => LOG_KEYS.has(keyOf(property) ?? ''))
+    )
+      return;
+    const fields = fieldsOf(node);
+    const isWhole = required.every((name) => fields.names.has(name));
+    const sources = isWhole ? [] : [...fields.sources, ...castsOf(node)];
+    if (!isWhole && sources.length === 0) return;
+    const key = `${file}#${enclosingFunctionName(node)}`;
+    const line = source.getLineAndCharacterOfPosition(node.getStart()).line;
+    hits.set(key, [
+      ...(hits.get(key) ?? []),
+      { at: `${file}:${line + 1}`, shape: squeeze(node), sources },
+    ]);
   };
+  visit(source);
 }
 
 interface IScan {
   readonly nonTestFiles: readonly string[];
   readonly hits: SessionLiteralHits;
+  /** Files whose text names the fault seam. */
+  readonly seamImporters: readonly string[];
 }
 
-/** Literals typed as (or assignable to) IGameSession that set the log. */
 function scanSessionLiterals(): IScan {
   const nonTestFiles = locateAll(ROOT, 'src')
     .flatMap((dir) => sourceFiles(path.join(ROOT, dir)))
     .filter((file) => !TEST_FILE.test(repoPath(file)));
-  const candidates = nonTestFiles.filter((file) => {
-    const text = readFileSync(file, 'utf8');
-    if (!/\b(?:events|currentState)\b/.test(text)) return false;
-    const source = ts.createSourceFile(file, text, ts.ScriptTarget.Latest);
-    let found = false;
-    const visit = (node: ts.Node): void => {
-      if (found) return;
-      if (ts.isObjectLiteralExpression(node) && setsLogKey(node)) found = true;
-      else ts.forEachChild(node, visit);
-    };
-    visit(source);
-    return found;
-  });
-
-  const config = ts.readConfigFile(
-    path.join(ROOT, 'tsconfig.json'),
-    ts.sys.readFile,
-  );
-  const { options } = ts.parseJsonConfigFileContent(
-    config.config,
-    ts.sys,
-    ROOT,
-  );
-  const sessionTypesFile = path.join(ROOT, locate(ROOT, SESSION_TYPES));
-  const programOptions = { ...options, noEmit: true, incremental: false };
-  // Module resolution asks for the same few thousand paths many times over.
-  const host = ts.createCompilerHost(programOptions);
-  const fileExists = onceEach(host.fileExists);
-  const directoryExists = onceEach(ts.sys.directoryExists);
-  const program = ts.createProgram({
-    rootNames: [...candidates, sessionTypesFile],
-    options: programOptions,
-    host: { ...host, fileExists, directoryExists },
-  });
-  const checker = program.getTypeChecker();
-  let sessionType: ts.Type | undefined;
-  ts.forEachChild(program.getSourceFile(sessionTypesFile)!, (node) => {
-    if (ts.isInterfaceDeclaration(node) && node.name.text === 'IGameSession')
-      sessionType = checker.getTypeAtLocation(node.name);
-  });
-  if (!sessionType)
-    throw new Error(`IGameSession not found in ${SESSION_TYPES}`);
-  const target = sessionType;
-  const IGNORED =
-    ts.TypeFlags.Any |
-    ts.TypeFlags.Unknown |
-    ts.TypeFlags.Undefined |
-    ts.TypeFlags.Null;
-  const isSession = (type: ts.Type | undefined): boolean =>
-    type !== undefined &&
-    (type.isUnion() ? type.types : [type]).some(
-      (part) =>
-        (part.flags & IGNORED) === 0 &&
-        checker.isTypeAssignableTo(part, target),
-    );
-
+  const required = requiredFields();
   const hits = new Map<string, ISessionLiteral[]>();
-  for (const file of candidates) {
-    const source = program.getSourceFile(file);
-    if (!source) throw new Error(`not in the program: ${repoPath(file)}`);
-    const visit = (node: ts.Node): void => {
-      if (
-        ts.isObjectLiteralExpression(node) &&
-        setsLogKey(node) &&
-        (isSession(checker.getContextualType(node)) ||
-          isSession(checker.getTypeAtLocation(node)))
-      ) {
-        const key = `${repoPath(file)}#${enclosingFunctionName(node)}`;
-        const line = source.getLineAndCharacterOfPosition(node.getStart()).line;
-        hits.set(key, [
-          ...(hits.get(key) ?? []),
-          {
-            at: `${repoPath(file)}:${line + 1}`,
-            shape: node.getText(source).replace(/\s+/g, ''),
-          },
-        ]);
-      }
-      ts.forEachChild(node, visit);
-    };
-    visit(source);
+  const seamImporters: string[] = [];
+  for (const file of nonTestFiles) {
+    const text = readFileSync(file, 'utf8');
+    if (text.includes(FAULT_SEAM)) seamImporters.push(repoPath(file));
+    collectLiterals(repoPath(file), text, required, hits);
   }
-  return { nonTestFiles, hits };
+  return { nonTestFiles, hits, seamImporters };
 }
 
 describe('IGameSession literal ownership', () => {
@@ -354,7 +489,7 @@ describe('IGameSession literal ownership', () => {
 
   beforeAll(() => {
     scan = scanSessionLiterals();
-  }, 240_000);
+  }, 60_000);
 
   it('builds sessions that set events or currentState only in the owner or as an allow-listed literal', () => {
     expect(offendersOf(scan.hits)).toEqual([]);
@@ -368,7 +503,7 @@ describe('IGameSession literal ownership', () => {
     ): SessionLiteralHits =>
       new Map([
         ...scan.hits,
-        [key, [...(scan.hits.get(key) ?? []), { at, shape }]],
+        [key, [...(scan.hits.get(key) ?? []), { at, shape, sources: [] }]],
       ]);
 
     // The round-1 review's mutant: a literal in the projector's nested `apply`
@@ -410,6 +545,52 @@ describe('IGameSession literal ownership', () => {
       expect(offendersOf(withLiteral(key, at, projectorShape))).toEqual([at]);
   });
 
+  const MOUNT =
+    'src/simulation/runner/phases/weaponAttackMount.ts#declareWeaponAttackMount';
+  const offendersIn = (code: string, key = 'src/lib/planted.ts#plant') => {
+    const [file = '', name = ''] = key.split('#');
+    const hits = new Map<string, ISessionLiteral[]>();
+    const text = `function ${name}() {\n  return ${code};\n}\n`;
+    collectLiterals(file, text, requiredFields(), hits);
+    return offendersOf(hits);
+  };
+
+  it.each([
+    [
+      'names every field',
+      '{ id, createdAt, updatedAt, config, units, events: [], currentState }',
+    ],
+    [
+      'names a field in a conditional spread',
+      '{ id, createdAt, updatedAt, config, units, events, ...(on ? { currentState } : {}) }',
+    ],
+    ['spreads a typed value', '{ ...fields, events: [] }'],
+    ['spreads a call', '{ ...sessionFields(id), currentState }'],
+    ['may spread a typed value', '{ ...(on && fields), events: [] }'],
+    ['is cast', '{ id, events: [] } as IGameSession'],
+    ['is cast twice', '({ currentState } as unknown) as IGameSession'],
+    ['is cast to another name of the type', '{ events: [] } as Held'],
+    ['quotes the key', "{ ...session, 'events': [] }"],
+  ])('catches a planted literal that %s', (_name, code) => {
+    expect(offendersIn(code)).toEqual(['src/lib/planted.ts:2']);
+  });
+
+  it('catches another spread in a function listed for its own', () => {
+    expect(offendersIn('{ ...options, events }', MOUNT)).toEqual([]);
+    expect(offendersIn('{ ...session, events }', MOUNT)).toHaveLength(1);
+    expect(
+      offendersIn('{ ...options, events } as IGameSession', MOUNT),
+    ).toHaveLength(1);
+  });
+
+  it.each([
+    ['too few fields', '{ gameId, events: [] }'],
+    ['only visible fields', '{ gameId, events, ...(on ? { turn } : {}) }'],
+    ['a constant', "{ events: ['a'] } as const"],
+  ])('passes a planted literal with %s', (_name, code) => {
+    expect(offendersIn(code)).toEqual([]);
+  });
+
   it('holds exactly the production-follow-up ceiling (it only shrinks)', () => {
     const production = Object.entries(ALLOWED)
       .filter(([, entry]) => entry.kind === 'production-follow-up')
@@ -424,13 +605,11 @@ describe('IGameSession literal ownership', () => {
   it('keeps no stale entry: every owner function still builds one, and every listed shape still matches', () => {
     expect([...OWNER].filter((key) => !scan.hits.has(key))).toEqual([]);
     expect(staleEntriesOf(scan.hits)).toEqual([]);
+    expect(staleOthersOf(scan.hits)).toEqual([]);
   });
 
   it('imports the test-only fault seam from no non-test file', () => {
     expect(scan.nonTestFiles.length).toBeGreaterThan(1000);
-    const importers = scan.nonTestFiles
-      .filter((file) => readFileSync(file, 'utf8').includes(FAULT_SEAM))
-      .map(repoPath);
-    expect(importers).toEqual([]);
+    expect(scan.seamImporters).toEqual([]);
   });
 });

@@ -1,7 +1,6 @@
 import React from 'react';
 
 import type { BreadcrumbItem } from '@/components/ui';
-import type { ICoopLaunchReadiness } from '@/lib/campaign/coop/coopMissionLaunchAttempt';
 import type { IMissionReadinessProjection } from '@/lib/campaign/readiness/missionReadinessProjection';
 import type { ICampaign } from '@/types/campaign/Campaign';
 import type { IContractBattle } from '@/types/campaign/ContractBattle';
@@ -13,12 +12,14 @@ import { CampaignPanel } from '@/components/campaign/CampaignPanel';
 import { SharedBattleRulesPanelConnected } from '@/components/campaign/coop/SharedBattleRulesPanelConnected';
 import { Button, Notice, PageLayout } from '@/components/ui';
 import { AppIcon } from '@/components/ui/AppIcon';
+import {
+  type ICoopLaunchReadiness,
+  type CoopCampaign,
+} from '@/lib/campaign/coop/coopMissionLaunchAttempt';
 import { getCoopMatchId } from '@/lib/campaign/coop/coopRuntimeSession';
 import { buildCampaignCustomizerHref } from '@/lib/campaign/customizer/campaignCustomizerRoute';
 import { RulesLevel } from '@/types/enums/RulesLevel';
 import { generateUUID } from '@/utils/uuid';
-
-import type { CoopCampaign } from './missionLaunchPage.launch';
 
 import { MissionReadinessPanel } from '../../../components/campaign/missionLaunchReadinessPanel';
 import { battleFacts } from './missionContractDisplay';

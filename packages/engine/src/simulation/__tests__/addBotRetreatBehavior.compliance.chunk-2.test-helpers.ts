@@ -26,14 +26,12 @@ import { BotPlayer } from '@/simulation/ai/BotPlayer';
 import {
   DEFAULT_BEHAVIOR,
   type IAIUnitState,
-  type IBotBehavior,
   type IWeapon,
 } from '@/simulation/ai/types';
 import { SeededRandom } from '@/simulation/core/SeededRandom';
 import {
   Facing,
   FiringArc,
-  GameEventType,
   GamePhase,
   GameSide,
   GameStatus,
@@ -44,7 +42,6 @@ import {
 } from '@/types/gameplay';
 import { applyDamageApplied } from '@/utils/gameplay/gameState/damageResolution';
 import { applyUnitRetreated } from '@/utils/gameplay/gameState/extendedCombat';
-import { createInitialUnitState } from '@/utils/gameplay/gameState/initialization';
 
 // ---------------------------------------------------------------------------
 // Test fixtures
@@ -168,50 +165,6 @@ function makeMockSession(
 
 describe('add-bot-retreat-behavior — compliance', () => {
   // -------------------------------------------------------------------------
-  // Task 4.1 / 4.5: MoveAI retreat override skips LoS scoring
-  // -------------------------------------------------------------------------
-  describe('MoveAI retreat override (task 4.1, 4.5)', () => {
-    it('selectMovementType returns Run when retreating + Run available + Jump also available', () => {
-      // Indirect proof — the retreatMovementType helper guarantees Jump
-      // is never returned for a retreating unit. Pinned in smoke; this
-      // pin checks that the BotPlayer wiring routes through it.
-      const random = new SeededRandom(7);
-      const bot = new BotPlayer(random, {
-        ...DEFAULT_BEHAVIOR,
-        retreatEdge: 'north',
-      });
-      const aiUnit = makeAIUnit('retreater', { q: 0, r: 4 }, [], {
-        isRetreating: true,
-        retreatTargetEdge: 'north',
-      });
-      const grid = (() => {
-        const hexes = new Map<string, unknown>();
-        for (let q = -5; q <= 5; q++) {
-          for (let r = -5; r <= 5; r++) {
-            if (Math.abs(q + r) <= 5) {
-              hexes.set(`${q},${r}`, {
-                coord: { q, r },
-                occupantId: null,
-                terrain: 'clear',
-                elevation: 0,
-              });
-            }
-          }
-        }
-        return { config: { radius: 5 }, hexes } as never;
-      })();
-      const evt = bot.playMovementPhase(aiUnit, grid, {
-        walkMP: 4,
-        runMP: 6,
-        jumpMP: 4,
-      });
-      if (evt) {
-        expect(evt.payload.movementType).not.toBe(MovementType.Jump);
-      }
-    });
-  });
-
-  // -------------------------------------------------------------------------
   // Task 5.1–5.4: selectMovementType cases
   // -------------------------------------------------------------------------
   describe('selectMovementType retreat branch (task 5.1–5.4)', () => {
@@ -332,25 +285,6 @@ describe('add-bot-retreat-behavior — compliance', () => {
       const target = makeAIUnit('tgt', { q: 1, r: 0 }, []);
       const bot = new BotPlayer(new SeededRandom(1), DEFAULT_BEHAVIOR);
       expect(bot.playPhysicalAttackPhase(attacker, [target])).toBeNull();
-    });
-
-    it('non-retreating attacker may still declare physical attack on adjacent target', () => {
-      const attacker = makeAIUnit('atk', { q: 0, r: 0 }, [], {
-        isRetreating: false,
-      });
-      const target = makeAIUnit('tgt', { q: 1, r: 0 }, []);
-      const bot = new BotPlayer(new SeededRandom(1), DEFAULT_BEHAVIOR);
-      // May or may not return null depending on physical-attack catalog,
-      // but the early-return guard MUST NOT trigger.
-      const evt = bot.playPhysicalAttackPhase(attacker, [target]);
-      // Permissive assertion — we only care that the retreat short-circuit
-      // didn't fire. If a non-null event came back, retreat was clearly
-      // not the gate.
-      if (evt === null) {
-        // Fine — non-retreat reasons may still null this out.
-        return;
-      }
-      expect(evt.payload.attackerId).toBe('atk');
     });
   });
 

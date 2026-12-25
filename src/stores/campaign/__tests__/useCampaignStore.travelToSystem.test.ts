@@ -219,6 +219,24 @@ describe('useCampaignStore.travelToSystem', () => {
     expect(JSON.stringify(committed).includes('tx-travel-')).toBe(paid);
   });
 
+  it('files every entry of a jump under the campaign that jumped', () => {
+    const store = freshStoreWithCampaign();
+    const { id } = store.getState().campaign!;
+
+    expect(store.getState().travelToSystem('luthien')).toBe(true);
+
+    // The log may hold other campaigns' entries; a jump's ids name its own.
+    const written = store
+      .getState()
+      .activityLog.filter((entry) => entry.id.includes(id));
+    expect(
+      written.map((entry) => [entry.category, entry.campaignId]).sort(),
+    ).toEqual([
+      ['finances', id],
+      ['travel', id],
+    ]);
+  });
+
   it('treats undefined currentSystemId as Terra (legacy no-op)', () => {
     const store = freshStoreWithCampaign();
     expect(store.getState().campaign?.currentSystemId).toBeUndefined();

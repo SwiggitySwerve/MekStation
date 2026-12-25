@@ -3,7 +3,6 @@ import type {
   IGmAuthorityContext,
   IGmCascadeApprovalResult,
   IGmCascadeBlockedApproval,
-  IGmCascadeCancellationResult,
   IGmCascadePreparedApproval,
   IGmCascadePreview,
   IInterventionLedgerCommand,
@@ -42,7 +41,6 @@ export interface ICreateGmCascadePreviewInput<
   readonly authority: IGmAuthorityContext;
   readonly interventionId?: string;
   readonly now?: () => string;
-  readonly logDeferred?: boolean;
   readonly emitDeferredLog?: GmDeferredInterventionLogger;
 }
 
@@ -144,7 +142,7 @@ export function createGmCascadePreview<TState, TCommandPayload>(
     reason: previewResult.reason,
   };
 
-  if (preview.status === 'deferred' && input.logDeferred !== false) {
+  if (preview.status === 'deferred') {
     logGmDeferredInterventionAttempt(preview, input.emitDeferredLog);
   }
   logGmCascadePreviewDiagnostic(preview);
@@ -233,19 +231,15 @@ export function prepareGmCascadeApproval<
   };
 
   if (preview.status !== 'ready') {
-    return blocked(
-      `Cannot approve GM cascade preview with status "${preview.status}".`,
-    );
+    return blocked('This correction cannot be approved.');
   }
 
   if (!preview.privateMetadata || !preview.publicEffect) {
-    return blocked(
-      'Cannot approve GM cascade preview without private metadata and public effect.',
-    );
+    return blocked('This correction cannot be approved.');
   }
 
   if (ledger.hasRecord(preview.interventionId)) {
-    return blocked(alreadyRecordedReason(preview.interventionId));
+    return blocked(ALREADY_APPLIED);
   }
 
   const freshnessFailure = validateGmCascadePreviewFreshness(preview, state);
@@ -278,7 +272,7 @@ export function recordGmCascadeApproval<TState>(
 ): IGmCascadeApprovalResult<TState> {
   const { ledger, preview, prepared } = input;
   if (ledger.hasRecord(prepared.record.id)) {
-    const reason = alreadyRecordedReason(prepared.record.id);
+    const reason = ALREADY_APPLIED;
     logGmCascadeInvalidApproval(preview, reason);
     return {
       status: 'blocked',
@@ -306,20 +300,7 @@ export function recordGmCascadeApproval<TState>(
   };
 }
 
-function alreadyRecordedReason(interventionId: string): string {
-  return `GM intervention "${interventionId}" is already recorded.`;
-}
-
-export function cancelGmCascadePreview<TState>(
-  preview: IGmCascadePreview,
-  state: TState,
-): IGmCascadeCancellationResult<TState> {
-  return {
-    status: 'cancelled',
-    state,
-    appended: false,
-  };
-}
+const ALREADY_APPLIED = 'This correction has already been applied.';
 
 function buildApprovedRecord<TState, TPrivate, TPublic, TDomainPayload>(
   input: IApproveGmCascadePreviewInput<

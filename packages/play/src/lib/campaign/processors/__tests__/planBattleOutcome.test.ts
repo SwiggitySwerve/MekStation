@@ -1,4 +1,4 @@
-import { CampaignPilotStatus } from '@/types/campaign/CampaignInterfaces.types';
+import { CampaignPilotStatus } from '@/types/campaign/CampaignPilotStatus';
 /**
  * The pure post-battle core: one outcome planned against explicit roster,
  * vault, clock and vault-write inputs, with no store read and no commit. The
@@ -9,6 +9,7 @@ import { MissionStatus } from '@/types/campaign/enums/MissionStatus';
 import { GameSide } from '@/types/gameplay/GameSessionInterfaces';
 import { logger } from '@/utils/logger';
 
+import { countParts } from '../../partsInventory';
 import {
   isBattleOutcomeApplied,
   planBattleOutcome,
@@ -51,6 +52,47 @@ beforeEach(() => {
 afterEach(() => jest.restoreAllMocks());
 
 describe('planBattleOutcome', () => {
+  it('takes the bombs a battle used out of the stores, once', () => {
+    const s = scenario('victory');
+    const lot = (inventoryId: string, partId: string, quantity: number) => ({
+      inventoryId,
+      partId,
+      partName: partId,
+      quantity,
+      source: 'manual' as const,
+      acquiredAt: NOW_ISO,
+    });
+    const he = 'ammo-stores-0-bomb-he';
+    const cluster = 'ammo-stores-0-bomb-cluster';
+    const [own, enemy] = s.outcome.unitDeltas;
+    if (!own || !enemy) throw new Error('No units');
+    const given = input(s, {
+      campaign: {
+        ...s.campaign,
+        partsInventory: [
+          lot('first', he, 3),
+          lot('second', he, 5),
+          lot('third', cluster, 1),
+          lot('fourth', 'medium-laser', 2),
+        ],
+      },
+      outcome: {
+        ...s.outcome,
+        unitDeltas: [
+          // Sold meanwhile: stores never go below none.
+          { ...own, bombsUsed: { he: 4, cluster: 2 } },
+          { ...enemy, bombsUsed: { he: 4, cluster: 0 } },
+        ],
+      },
+    });
+    const { campaign } = planBattleOutcome(given);
+    const stock = () => Object.fromEntries(countParts(campaign.partsInventory));
+    expect(stock()).toEqual({ [he]: 4, 'medium-laser': 2 });
+    expect(
+      planBattleOutcome({ ...given, campaign }).campaign.partsInventory,
+    ).toBe(campaign.partsInventory);
+  });
+
   it('plans a victory from the given roster, vault and clock', () => {
     const s = scenario('victory');
     const plan = planBattleOutcome(input(s));
@@ -103,6 +145,7 @@ describe('planBattleOutcome', () => {
       'contract_payment',
       'faction_standing_changed',
       'faction_standing_changed',
+      'contract_follow_up',
       'personnel_news',
     ]);
     expect(plan.events[0]?.data?.battleRecordPilotIds).toEqual(['pilot-1']);
@@ -117,17 +160,9 @@ describe('planBattleOutcome', () => {
       unitsUpdated: ['unit-A'],
       contractUpdated: 'contract-1',
       skippedDuplicate: false,
-      errors: [],
       skippedNonFiniteLocations: [],
     });
     expect(plan.effects).toEqual({
-      contractFulfilled: {
-        contractId: 'contract-1',
-        newStatus: MissionStatus.SUCCESS,
-        matchId: 'match-1',
-        playerWon: true,
-        publishedAt: NOW_ISO,
-      },
       quarantineRecords: [],
       awards: { trigger: 'post_scenario', pilotIds: ['pilot-1'] },
     });
@@ -217,7 +252,6 @@ describe('planBattleOutcome', () => {
         value: 'NaN',
       },
     ]);
-    expect(plan.effects.contractFulfilled).toBeNull();
   });
 
   it('skips an outcome whose match is already processed', () => {
@@ -230,7 +264,6 @@ describe('planBattleOutcome', () => {
     expect(plan.pilotPatches.size).toBe(0);
     expect(plan.battleRecords.size).toBe(0);
     expect(plan.effects).toEqual({
-      contractFulfilled: null,
       quarantineRecords: [],
       awards: null,
     });

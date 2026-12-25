@@ -1,10 +1,7 @@
 import type { IWeapon, IAIUnitState } from '@/simulation/ai/types';
 
 import { getWeaponData } from '@/engine/adapters/CompendiumAdapter.weaponData';
-import {
-  ammoFromWeapons,
-  extractWeapons,
-} from '@/engine/adapters/CompendiumAdapter.weapons';
+import { extractWeapons } from '@/engine/adapters/CompendiumAdapter.weapons';
 import { toAIUnitState as toEngineAIUnitState } from '@/engine/GameEngine.helpers';
 import { computeAmmoRunway } from '@/simulation/ai/AIAmmoRunway';
 import { expectedDamage as coordinatedDamage } from '@/simulation/ai/AIFireCoordinator';
@@ -31,6 +28,7 @@ import {
   WeaponCategory,
 } from '@/types/gameplay';
 import { WEAPON_CATALOG_FILES } from '@/utils/construction/equipmentBVCatalogData';
+import { ammoFromWeapons } from '@/utils/gameplay/ammoTracking/weapons';
 
 import { createAttackDeclaredEvent } from '../gameEvents';
 import { createGameSession } from '../gameSession';
@@ -482,17 +480,17 @@ describe('engine and interactive-session live ammunition', () => {
       );
       expect(ai.ammo[weapon.id]).toBe(10);
       expect(new AttackAI().selectWeapons(ai, targetAI)).toEqual(weapons);
-      const event = createAttackDeclaredEvent({
-        gameId: session.id,
-        sequence: session.events.length,
-        turn: 1,
-        attackerId: 'attacker',
-        targetId: 'target',
-        weapons: [weapon.id],
-        toHitNumber: 13,
-        modifiers: [],
-        weaponAttacks: buildWeaponAttacks([weapon.id], weapons, 'attacker'),
-      });
+      const event = createAttackDeclaredEvent(
+        session.id,
+        session.events.length,
+        1,
+        'attacker',
+        'target',
+        [weapon.id],
+        13,
+        [],
+        buildWeaponAttacks([weapon.id], weapons, 'attacker'),
+      );
       const roller = jest.fn(() => ({
         dice: [1, 1] as const,
         total: 2,

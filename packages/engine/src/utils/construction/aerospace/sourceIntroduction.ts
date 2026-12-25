@@ -146,7 +146,8 @@ function normalizeEquipmentMountLine(raw: string): string {
   return `${head.trim()}${raw.slice(colonIdx)}`;
 }
 
-function collectSourceEquipmentLines(source: Source): string[] {
+/** Every equipment line of a source file, without gun facings. */
+export function collectSourceEquipmentLines(source: Source): string[] {
   const fromTags = Object.entries(source.rawTags)
     .filter(([key]) => /equipment$/i.test(key))
     .flatMap(([, value]) =>
@@ -275,7 +276,8 @@ export function aerospaceSourceMixedTechnologyErrors(source: Source): string[] {
 
 /**
  * Equipment-only introduction-year check for `TestAero` & `FixedWingSupport`
- * (`TestEntity.java:1487-1512,1612-1622`).
+ * (`TestEntity.java:1487-1512,1612-1622`). Only `TestAero:828` and
+ * `TestSupportVehicle:1221` run it, not TestSmallCraft or TestAdvancedAerospace.
  */
 export function validateAerospaceSourceEquipmentIntroYears(
   source: Source,

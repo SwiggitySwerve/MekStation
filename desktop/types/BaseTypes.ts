@@ -151,6 +151,7 @@ export interface IDataCounts {
   readonly forces: number;
   readonly encounters: number;
   readonly matches: number;
+  readonly replays: number;
 }
 
 /** Outcome of picking and checking a file to import */
@@ -257,7 +258,6 @@ export const SETTINGS_IPC_CHANNELS = {
   GET: 'settings:get',
   SET: 'settings:set',
   RESET: 'settings:reset',
-  GET_VALUE: 'settings:get-value',
   ON_CHANGE: 'settings:on-change',
 } as const;
 
@@ -268,8 +268,6 @@ export const RECENT_FILES_IPC_CHANNELS = {
   LIST: 'recent-files:list',
   ADD: 'recent-files:add',
   REMOVE: 'recent-files:remove',
-  CLEAR: 'recent-files:clear',
-  ON_UPDATE: 'recent-files:on-update',
 } as const;
 
 /**
@@ -285,8 +283,6 @@ export const MENU_IPC_CHANNELS = {
  */
 export const APP_IPC_CHANNELS = {
   OPEN_SETTINGS: 'app:open-settings',
-  SHOW_ABOUT: 'app:show-about',
-  GET_INFO: 'app:get-info',
 } as const;
 
 /**

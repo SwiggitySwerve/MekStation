@@ -1,6 +1,6 @@
 /**
- * Pure projection from live `AerospaceState` (plus optional unedited source-only
- * facts) into an `IBlkDocument` consumed by `computeAerospaceConstructionMass`.
+ * Pure projection from live `AerospaceState` into an `IBlkDocument` consumed by
+ * `computeAerospaceConstructionMass`.
  *
  * Pinned MegaMek `48fcb2f64a1b3f2d575707ce5653dad64927b587`:
  * - `BLKAeroSpaceFighterFile.java:133-189`, `BLKConvFighterFile.java:106-166`
@@ -8,7 +8,6 @@
  */
 
 import type { IBlkDocument } from '@/types/formats/BlkFormat';
-import type { AerospaceState } from '@/unit-editor/aerospaceState';
 
 import { encodeBlkEngine } from '@/services/conversion/blkEngineIdentity';
 import {
@@ -25,29 +24,27 @@ import { UnitType } from '@/types/unit/BattleMechInterfaces';
 import type {
   AerospaceEditorMassGap,
   AerospaceEditorMassState,
-  AerospaceEditorSourceOnlyFacts,
   ProjectedAerospaceEditorDocument,
 } from './editorMassTypes';
 
+import {
+  resolveFighterArmor,
+  resolveSmallCraftArmor,
+} from './aerospaceArmorIdentity';
 import {
   COCKPIT_CODE_BY_TYPE,
   PATCHWORK_TAG_BY_ARC,
   buildEquipmentByLocation,
   getAerospaceEditorVerifier,
   isValidTechRating,
-  resolveActiveEngineType,
   resolveEditorTransporters,
-  resolveFighterArmor,
-  resolveSmallCraftArmor,
 } from './editorMassMappings';
-import { isClanAerospaceChassis } from './engineRating';
+import {
+  isClanAerospaceChassis,
+  resolveAerospaceActiveEngineType,
+} from './engineRating';
 import { resolveFwsEditorEngineCode } from './fixedWingSupportFuel';
 import { resolveFwsEditorArmorProjection } from './fwsArmorIdentity';
-
-type AerospaceEditorDocumentInput = AerospaceEditorMassState &
-  Partial<
-    Pick<AerospaceState, 'usesBarArmor' | 'barMaterialRating' | 'armorTonnage'>
-  >;
 
 interface SharedProjectionContext {
   readonly typeHeader: string;
@@ -60,9 +57,8 @@ interface SharedProjectionContext {
 }
 
 function projectFwsDocument(
-  state: AerospaceEditorDocumentInput,
+  state: AerospaceEditorMassState,
   ctx: SharedProjectionContext,
-  sourceOnly?: AerospaceEditorSourceOnlyFacts,
 ): IBlkDocument {
   const { rawTags, gaps } = ctx;
   const engineCode = resolveFwsEditorEngineCode(state);
@@ -87,7 +83,7 @@ function projectFwsDocument(
     rawTags.engine_tech_rating = String(state.engineTechRating);
   }
 
-  const armorProj = resolveFwsEditorArmorProjection(state, sourceOnly);
+  const armorProj = resolveFwsEditorArmorProjection(state);
   gaps.push(...armorProj.gaps);
   if (armorProj.armorType !== undefined) {
     rawTags.armor_type = String(armorProj.armorType);
@@ -101,14 +97,10 @@ function projectFwsDocument(
   const { armorType, usesBarArmor, barRating: validBarRating } = armorProj;
 
   if (armorType !== JAVA_PATCHWORK_ARMOR_CODE) {
-    const resolvedArmorTechRating =
-      state.armorTechRating !== undefined
-        ? state.armorTechRating
-        : sourceOnly?.armorTechRating;
-    if (isValidTechRating(resolvedArmorTechRating)) {
-      rawTags.armor_tech_rating = String(resolvedArmorTechRating);
+    if (isValidTechRating(state.armorTechRating)) {
+      rawTags.armor_tech_rating = String(state.armorTechRating);
     } else if (
-      resolvedArmorTechRating !== undefined ||
+      state.armorTechRating !== undefined ||
       (usesBarArmor && ctx.totalArmorPoints > 0)
     ) {
       gaps.push({
@@ -121,14 +113,10 @@ function projectFwsDocument(
   }
 
   if (state.isOmni) {
-    const resolvedFireCon =
-      state.baseChassisFireConWeight !== undefined
-        ? state.baseChassisFireConWeight
-        : sourceOnly?.baseChassisFireConWeight;
     if (
-      resolvedFireCon === undefined ||
-      !Number.isFinite(resolvedFireCon) ||
-      resolvedFireCon < 0
+      state.baseChassisFireConWeight === undefined ||
+      !Number.isFinite(state.baseChassisFireConWeight) ||
+      state.baseChassisFireConWeight < 0
     ) {
       gaps.push({
         code: 'missing-fws-omni-fire-control',
@@ -136,7 +124,7 @@ function projectFwsDocument(
         message: 'Omni Fixed-Wing Support requires baseChassisFireConWeight',
       });
     } else {
-      rawTags.baseChassisFireConWeight = String(resolvedFireCon);
+      rawTags.baseChassisFireConWeight = String(state.baseChassisFireConWeight);
     }
   }
 
@@ -161,15 +149,13 @@ function projectFwsDocument(
     armor: ctx.armorArray,
     equipmentByLocation: buildEquipmentByLocation(state.equipment, 'fws'),
     ...(ctx.transporters.length > 0 ? { transporters: ctx.transporters } : {}),
-    ...(sourceOnly?.quirks?.length ? { quirks: [...sourceOnly.quirks] } : {}),
     rawTags,
   };
 }
 
 function projectSmallCraftDocument(
-  state: AerospaceEditorDocumentInput,
+  state: AerospaceEditorMassState,
   ctx: SharedProjectionContext,
-  sourceOnly?: AerospaceEditorSourceOnlyFacts,
 ): IBlkDocument {
   const { rawTags } = ctx;
   const armorSpec = resolveSmallCraftArmor(
@@ -179,11 +165,6 @@ function projectSmallCraftDocument(
   );
   if (armorSpec.techLevel !== undefined) {
     rawTags.armor_tech_level = String(armorSpec.techLevel);
-  } else if (
-    state.smallCraftArmorType !== undefined &&
-    sourceOnly?.armorTechLevel !== undefined
-  ) {
-    rawTags.armor_tech_level = String(sourceOnly.armorTechLevel);
   }
   // TestSmallCraft.java:844 / TestEntity.java:584-586: charge paid labArmorTonnage
   // when live editor budget is supplied; omit when absent to preserve installed-source math.
@@ -191,38 +172,30 @@ function projectSmallCraftDocument(
     rawTags.armorWeight = String(state.armorTonnage);
   }
 
-  const rawOriginalBuildYear =
-    state.originalBuildYear !== undefined
-      ? state.originalBuildYear
-      : sourceOnly?.originalBuildYear;
   const originalBuildYear =
-    rawOriginalBuildYear !== undefined &&
-    Number.isInteger(rawOriginalBuildYear) &&
-    rawOriginalBuildYear > 0
-      ? rawOriginalBuildYear
+    state.originalBuildYear !== undefined &&
+    Number.isInteger(state.originalBuildYear) &&
+    state.originalBuildYear > 0
+      ? state.originalBuildYear
       : undefined;
 
-  const rawDesignType =
-    state.designType !== undefined ? state.designType : sourceOnly?.designType;
   const designType =
-    rawDesignType === 0 || rawDesignType === 1 ? rawDesignType : undefined;
-
-  const rawLifeBoat =
-    state.lifeBoats !== undefined ? state.lifeBoats : sourceOnly?.lifeBoat;
-  const lifeBoat =
-    rawLifeBoat !== undefined &&
-    Number.isInteger(rawLifeBoat) &&
-    rawLifeBoat >= 0
-      ? rawLifeBoat
+    state.designType === 0 || state.designType === 1
+      ? state.designType
       : undefined;
 
-  const rawEscapePod =
-    state.escapePods !== undefined ? state.escapePods : sourceOnly?.escapePod;
+  const lifeBoat =
+    state.lifeBoats !== undefined &&
+    Number.isInteger(state.lifeBoats) &&
+    state.lifeBoats >= 0
+      ? state.lifeBoats
+      : undefined;
+
   const escapePod =
-    rawEscapePod !== undefined &&
-    Number.isInteger(rawEscapePod) &&
-    rawEscapePod >= 0
-      ? rawEscapePod
+    state.escapePods !== undefined &&
+    Number.isInteger(state.escapePods) &&
+    state.escapePods >= 0
+      ? state.escapePods
       : undefined;
 
   return {
@@ -255,53 +228,37 @@ function projectSmallCraftDocument(
       'smallCraft',
     ),
     ...(ctx.transporters.length > 0 ? { transporters: ctx.transporters } : {}),
-    ...(sourceOnly?.quirks?.length ? { quirks: [...sourceOnly.quirks] } : {}),
     rawTags,
   };
 }
 
 function projectFighterDocument(
-  state: AerospaceEditorDocumentInput,
+  state: AerospaceEditorMassState,
   ctx: SharedProjectionContext,
-  sourceOnly?: AerospaceEditorSourceOnlyFacts,
 ): IBlkDocument {
   const { rawTags } = ctx;
   const isConventional =
     state.aerospaceSubType === AerospaceSubType.CONVENTIONAL_FIGHTER;
-  const activeEngine = resolveActiveEngineType(state, ctx.isClanChassis);
+  const activeEngine = resolveAerospaceActiveEngineType(
+    state,
+    ctx.isClanChassis,
+  );
   const engineCode = Number(encodeBlkEngine(activeEngine));
-
-  const engineMatchesBaseline =
-    (sourceOnly?.baselineEngineType === undefined ||
-      state.engineType === sourceOnly.baselineEngineType) &&
-    (sourceOnly?.baselineAerospaceEngineType === undefined ||
-      state.aerospaceEngineType === sourceOnly.baselineAerospaceEngineType);
 
   if (activeEngine === EngineType.XL_CLAN) {
     rawTags.clan_engine = 'true';
   } else if (activeEngine === EngineType.XL_IS) {
     rawTags.clan_engine = 'false';
-  } else if (sourceOnly?.clanEngine !== undefined && engineMatchesBaseline) {
-    rawTags.clan_engine = sourceOnly.clanEngine ? 'true' : 'false';
   }
 
   let armorType: number;
   if (state.armorTypeByArc !== undefined) {
-    armorType = 7; // EquipmentType.T_ARMOR_PATCHWORK
+    armorType = JAVA_PATCHWORK_ARMOR_CODE;
     for (const [arcKey, label] of PATCHWORK_TAG_BY_ARC) {
       const code = state.armorTypeByArc[arcKey];
       if (code !== undefined) {
         rawTags[`${label}_armor_type`] = String(code);
       }
-    }
-  } else if (
-    sourceOnly?.armorTypeCode !== undefined &&
-    (sourceOnly.baselineArmorType === undefined ||
-      state.armorType === sourceOnly.baselineArmorType)
-  ) {
-    armorType = sourceOnly.armorTypeCode;
-    if (sourceOnly.armorTechLevel !== undefined) {
-      rawTags.armor_tech_level = String(sourceOnly.armorTechLevel);
     }
   } else {
     const armorSpec = resolveFighterArmor(state.armorType);
@@ -322,9 +279,7 @@ function projectFighterDocument(
     rawTags.armorWeight = String(state.armorTonnage);
   }
 
-  const resolvedVstol =
-    state.vstol !== undefined ? state.vstol : sourceOnly?.vstol;
-  if (isConventional && resolvedVstol === true) {
+  if (isConventional && state.vstol === true) {
     rawTags.vstol = '1';
   }
 
@@ -351,18 +306,15 @@ function projectFighterDocument(
     armor: ctx.armorArray,
     equipmentByLocation: buildEquipmentByLocation(state.equipment, 'fighter'),
     ...(ctx.transporters.length > 0 ? { transporters: ctx.transporters } : {}),
-    ...(sourceOnly?.quirks?.length ? { quirks: [...sourceOnly.quirks] } : {}),
     rawTags,
   };
 }
 
 /**
- * Project live `AerospaceState` (with optional unedited `sourceOnly` facts)
- * into a typed `IBlkDocument` and any explicit missing-input gaps.
+ * Project live `AerospaceState` into a typed `IBlkDocument` and any explicit missing-input gaps.
  */
 export function projectAerospaceEditorMassDocument(
-  state: AerospaceEditorDocumentInput,
-  sourceOnly?: AerospaceEditorSourceOnlyFacts,
+  state: AerospaceEditorMassState,
 ): ProjectedAerospaceEditorDocument {
   const verifier = getAerospaceEditorVerifier(state);
   const gaps: AerospaceEditorMassGap[] = [];
@@ -399,12 +351,7 @@ export function projectAerospaceEditorMassDocument(
   ];
   const totalArmorPoints = armorArray.reduce((sum, pts) => sum + pts, 0);
 
-  const transporters = resolveEditorTransporters(
-    state,
-    verifier,
-    sourceOnly,
-    gaps,
-  );
+  const transporters = resolveEditorTransporters(state, verifier, gaps);
 
   const ctx: SharedProjectionContext = {
     typeHeader,
@@ -418,10 +365,10 @@ export function projectAerospaceEditorMassDocument(
 
   const document =
     verifier === 'TestSupportVehicle'
-      ? projectFwsDocument(state, ctx, sourceOnly)
+      ? projectFwsDocument(state, ctx)
       : verifier === 'TestSmallCraft'
-        ? projectSmallCraftDocument(state, ctx, sourceOnly)
-        : projectFighterDocument(state, ctx, sourceOnly);
+        ? projectSmallCraftDocument(state, ctx)
+        : projectFighterDocument(state, ctx);
 
   return { verifier, document, gaps };
 }

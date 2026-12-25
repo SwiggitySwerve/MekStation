@@ -18,17 +18,17 @@ import {
 } from '@/utils/gameplay/gameSession';
 
 /**
- * Process-wide mode: off, shadow (compare-only), enabled. Production runs
+ * Process-wide mode: off or enabled. Production runs
  * 'enabled', so every new hosted battle is recorded in the journal; 'off'
- * and 'shadow' are reachable only through
+ * is reachable only through
  * `_setCombatJournalAuthorityModeForTests`. A battle begun before the switch
  * may have no journal and is then played on from the match log.
  *
  * The match event store is the only state authority; the journal stream
  * (`event_journal_events` and the branch index) is a derived index
  * rebuildable from it. The mode governs that mirror (including its
- * catch-up, `recoverJournalBatches`, and the revision it appends at), the
- * shadow comparator, and whether a new host may admit player intents to the
+ * catch-up, `recoverJournalBatches`, and the revision it appends at), and
+ * whether a new host may admit player intents to the
  * commit path (`journalAuthorityAdmission.ts`). Restart recovery consults a
  * persisted journal head whatever the mode (`MatchRecoveryJournalHead.ts`).
  * The mode does not gate the commit path itself:
@@ -37,14 +37,10 @@ import {
  * opponent) commit through it at any mode, writing only the match event
  * store while the mode is 'off'.
  */
-export type CombatJournalAuthorityMode = 'off' | 'shadow' | 'enabled';
+export type CombatJournalAuthorityMode = 'off' | 'enabled';
 
 export const COMBAT_JOURNAL_AUTHORITY_MODE =
   'enabled' as CombatJournalAuthorityMode;
-
-/** Derived so existing callers stay source-compatible. */
-export const COMBAT_JOURNAL_AUTHORITY_ENABLED =
-  COMBAT_JOURNAL_AUTHORITY_MODE === 'enabled';
 
 let combatJournalAuthorityModeOverride: CombatJournalAuthorityMode | null =
   null;
@@ -54,55 +50,27 @@ export function getCombatJournalAuthorityMode(): CombatJournalAuthorityMode {
   return combatJournalAuthorityModeOverride ?? COMBAT_JOURNAL_AUTHORITY_MODE;
 }
 
-/** Test-only: drive shadow/enabled construction without flipping the const. */
+/** Test-only: drive construction without a journal without flipping the const. */
 export function _setCombatJournalAuthorityModeForTests(
   mode: CombatJournalAuthorityMode | null,
 ): void {
   combatJournalAuthorityModeOverride = mode;
 }
 
-/** Last shadow compare, plus counters on the host. */
-export interface ShadowComparisonRecord {
-  readonly intentId: string | undefined;
-  readonly equal: boolean;
-  readonly eventCountLive: number;
-  readonly eventCountShadow: number;
-  readonly liveDigest: string;
-  readonly shadowDigest: string;
-  readonly audienceDigests?: readonly IShadowAudienceDigestComparison[];
-  readonly reason?: string;
+let journalMirrorFailures = 0;
+
+/** Count a committed batch the journal did not take over. */
+export function recordJournalMirrorFailure(): void {
+  journalMirrorFailures += 1;
 }
 
-/** Equality evidence for one server-defined audience projection. */
-export interface IShadowAudienceDigestComparison {
-  readonly audience: string;
-  readonly liveDigest: string;
-  readonly shadowDigest: string;
-  readonly equal: boolean;
+export function getJournalMirrorFailureCount(): number {
+  return journalMirrorFailures;
 }
 
-/**
- * Process-wide shadow evidence for 4.2 admission. Zero comparisons is
- * not a blocker: equality evidence is the deployment act of flipping
- * the process mode to 'enabled'. This counter is the tripwire that
- * un-flips admission automatically if any shadow comparison in this
- * process recorded a mismatch.
- */
-let processShadowMismatches = 0;
-
-export function recordProcessShadowComparison(
-  record: ShadowComparisonRecord,
-): void {
-  if (!record.equal) processShadowMismatches += 1;
-}
-
-export function getProcessShadowMismatchCount(): number {
-  return processShadowMismatches;
-}
-
-/** Test-only: isolate admission tripwire state across suites. */
-export function _resetProcessShadowStatsForTests(): void {
-  processShadowMismatches = 0;
+/** Test-only: isolate the count across suites. */
+export function _resetJournalMirrorFailuresForTests(): void {
+  journalMirrorFailures = 0;
 }
 
 /**
@@ -230,14 +198,6 @@ export function applyCommittedEvents(
 /** Test-only: corrupt or replace the APPLY pass without touching derive. */
 export function _setApplyCommittedForTests(fn: ApplyCommitted | null): void {
   applyCommittedHook = fn;
-}
-
-/** Compare applied vs committed expected digest. Isolated for falsification. */
-export function verifyAppliedDigest(
-  appliedDigest: string,
-  expectedDigest: string,
-): boolean {
-  return appliedDigest === expectedDigest;
 }
 
 let skipNextPublish = false;

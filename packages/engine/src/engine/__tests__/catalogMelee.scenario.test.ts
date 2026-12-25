@@ -10,19 +10,18 @@ import type {
   IPhysicalAttackResolvedPayload,
 } from '@/types/gameplay';
 
-import { BotPlayer } from '@/simulation/ai/BotPlayer';
-import { SeededRandom } from '@/simulation/core/SeededRandom';
-import { GameEventType, GamePhase, MovementType } from '@/types/gameplay';
+import { GameEventType, MovementType } from '@/types/gameplay';
 import { createUnitStuckEvent } from '@/utils/gameplay/gameEvents';
-import { createRecoveredGridFromSession } from '@/utils/gameplay/sessionTerrain';
 
 import type { InteractiveSession } from '../InteractiveSession';
 
-import { chooseAIPhysicalAttack } from '../aiPhysicalAttack';
-import { toAIUnitState } from '../GameEngine.helpers';
-import { catalogBattle, type ICatalogBattleSetting } from './catalogBattle';
+import { type ICatalogBattleSetting } from './catalogBattle';
+import {
+  closeQuarters,
+  computerAttacks,
+  type MeleeBattle,
+} from './meleeBattle';
 import { recordEvent } from './recordEvent';
-import { runPhysicalAttackForUnit } from './runPhysicalAttackForUnit';
 import { simulatedDuel } from './simulatedDuel';
 import { hasFallen, hasMoved, hasShutDown } from './unitCircumstances';
 
@@ -31,23 +30,8 @@ const ATLAS = 'battlemechs/2-star-league/standard/Atlas AS7-D';
 const DASHER = 'battlemechs/3-succession-wars/advanced/Dasher Prime';
 const DEMOLISHER = 'vehicles/Demolisher Heavy Tank (Defensive)';
 
-function closeQuarters(
-  attacker: string,
-  target: string,
-  setting?: ICatalogBattleSetting,
-) {
-  const battle = catalogBattle(attacker, 1, target, [], setting);
-  const { session } = battle;
-  while (session.getSession().currentState.phase !== GamePhase.PhysicalAttack) {
-    session.advancePhase();
-  }
-  return battle;
-}
-
-type Battle = ReturnType<typeof closeQuarters>;
-
 /** Kick with the right leg; `dice` start with the attack roll. */
-function kick({ session, load }: Battle, dice: readonly number[]) {
+function kick({ session, load }: MeleeBattle, dice: readonly number[]) {
   const from = session.getSession().events.length;
   // The other side may hold the first activation; it passes.
   session.completePhysicalAttack('target');
@@ -68,36 +52,6 @@ const damages = (events: readonly IGameEvent[]) =>
     .filter(({ type }) => type === GameEventType.DamageApplied)
     .map(({ payload }) => payload as IDamageAppliedPayload);
 
-/** What the computer kicks with in the attacker's place: battle, simulator. */
-function computerNumbers({ session, attacker }: Battle) {
-  const live = session.getSession();
-  const { units } = live.currentState;
-  const grid = createRecoveredGridFromSession(live);
-  const botPlayer = new BotPlayer(new SeededRandom(1));
-  const choice = chooseAIPhysicalAttack({
-    session: live,
-    unit: units.attacker,
-    enemies: [toAIUnitState(units.target, [], 4)],
-    botPlayer,
-    weaponsByUnit: new Map([['attacker', attacker.weapons]]),
-    gunneryByUnit: new Map(),
-    pilotingByUnit: new Map(),
-    grid,
-  });
-  const simulated: IGameEvent[] = [];
-  runPhysicalAttackForUnit({
-    currentState: live.currentState,
-    unitId: 'attacker',
-    botPlayer,
-    events: simulated,
-    gameId: live.id,
-    random: new SeededRandom(1),
-    d6Roller: () => 6,
-    grid,
-  });
-  return { choice: choice?.payload, simulated };
-}
-
 describe('a kick at a tank', () => {
   it('lands on the tank and does its damage', () => {
     // Attack roll 12, location 3 + 4.
@@ -112,7 +66,7 @@ describe('a kick at a tank', () => {
   });
 
   it('is what the computer chooses too, here and in the simulator', () => {
-    const { choice, simulated } = computerNumbers(
+    const { choice, events: simulated } = computerAttacks(
       closeQuarters(ATLAS, DEMOLISHER),
     );
     expect(choice).toMatchObject({ targetId: 'target', attackType: 'kick' });
@@ -127,10 +81,11 @@ describe('a kick at a tank', () => {
   });
 });
 
+// Each in the densest woods it may enter: heavy ones are closed to a tank.
 describe.each([
-  ['tank', DEMOLISHER],
-  ['Mech', ATLAS],
-])('a kick at a %s', (_name, target) => {
+  ['tank', DEMOLISHER, 'light woods', 'lightWoods', 1],
+  ['Mech', ATLAS, 'heavy woods', 'woods', 2],
+] as const)('a kick at a %s', (_name, target, place, woods, penalty) => {
   const inTheOpen = closeQuarters(DASHER, target);
   const home =
     inTheOpen.session.getSession().currentState.units.target.position;
@@ -151,7 +106,7 @@ describe.each([
           }),
       );
     }
-    const { simulated } = computerNumbers(battle);
+    const { events: simulated } = computerAttacks(battle);
     return {
       player: declaredNumber(kick(battle, [1, 1])),
       simulator: declaredNumber(simulated),
@@ -160,7 +115,7 @@ describe.each([
   const plain = numbers({}, false);
 
   it.each([
-    ['heavy woods', { woods: [home] }, false, 2],
+    [place, { [woods]: [home] }, false, penalty],
     ['a swamp that holds it', {}, true, -2],
   ])('in %s', (_place, setting, stuck, change) => {
     const { player, simulator } = numbers(setting, stuck);
@@ -190,7 +145,7 @@ describe('what both units did this turn', () => {
         hasMoved(session, 'attacker', Stationary, 0),
     ];
     for (const change of [...stood, ...changes]) change(battle.session);
-    const { simulated } = computerNumbers(battle);
+    const { events: simulated } = computerAttacks(battle);
     return [declaredNumber(kick(battle, [1, 1])), declaredNumber(simulated)];
   };
 

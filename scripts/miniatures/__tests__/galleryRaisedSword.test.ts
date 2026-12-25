@@ -60,7 +60,7 @@ itWithModels(
       expect(new StripEdits(mesh).remove(blade.triangles)).toBe(false);
     }
     expect(source.roster.warnings).toContain(
-      'missing-style:mount:recovered:sword:Right Arm@4,5,6',
+      'missing-style:mount:Right Arm:sword:0',
     );
     expect(pairedHeldTool(source)).toBeUndefined();
   },
@@ -119,7 +119,7 @@ itWithModels(
       S.LEFT_SHOULDER,
       S.LEFT_TORSO,
     ];
-    const instanceId = 'mount:recovered:sword:Left Arm@4,5,6';
+    const instanceId = 'mount:Left Arm:sword:0';
     expect(
       print.stock.filter((s) => s.roster.heldTool).map((s) => s.id),
     ).toEqual([id]);

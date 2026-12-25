@@ -28,6 +28,10 @@ import {
   boardNarcPodModifiers,
   isTagDesignatorWeapon,
 } from './designatorMarkers';
+import {
+  ghostTargetEffect,
+  ghostTargetModifiers,
+} from './electronicWarfare/ghostTargets';
 import { loadedSemiGuided } from './indirectFireSemiGuided';
 import { impossibleRangeModifier } from './toHit/rangeModifiers';
 export { deriveIndirectFireProjection } from './combatProjection.indirectFire';
@@ -40,7 +44,6 @@ import { calculateVolleyToHit } from './toHit/c3';
 import {
   calculateEnhancedImagingTerrainModifier,
   calculateInterveningTerrainModifier,
-  filterTargetTerrainModifierForTarget,
 } from './toHit/environmentModifiers';
 import { probeWoodsRelief } from './toHit/probeRelief';
 import {
@@ -64,7 +67,6 @@ interface IToHitProjectionInput {
   readonly distance: number;
   readonly weapons: readonly IWeaponStatus[];
   readonly targetPartialCover: boolean;
-  readonly targetTerrainFeatures?: readonly ITerrainFeature[];
   readonly targetAirborneTerrainFeatures?: readonly ITerrainFeature[];
   readonly targetTerrainModifier?: IToHitModifierDetail | null;
   readonly interveningTerrainEffects?: readonly ILOSInterveningTerrainEffect[];
@@ -129,7 +131,7 @@ export function buildAttackContextModifiers({
 }): readonly IToHitModifierDetail[] {
   return [
     calculateInterveningTerrainModifier(interveningTerrainEffects),
-    filterTargetTerrainModifierForTarget(targetTerrainModifier, targetUnit),
+    targetTerrainModifier,
     calculateEnhancedImagingTerrainModifier({
       abilities: unitAbilityIds(attackerUnit),
       neuralInterfaceActive: attackerUnit.neuralInterfaceActive,
@@ -144,6 +146,16 @@ export function buildAttackContextModifiers({
       interveningEffects: interveningTerrainEffects,
       targetTerrain: targetTerrainFeatures,
     }),
+    ...ghostTargetModifiers(
+      ghostTargetEffect(state, attackerUnit, targetUnit),
+      {
+        isTag: weapon !== undefined && isTagDesignatorWeapon(weapon),
+        followsTag:
+          targetUnit.tagDesignated === true &&
+          weapon !== undefined &&
+          loadedSemiGuided(attackerUnit.ammoState, weapon),
+      },
+    ),
     flightAttackModifier(attackerUnit, targetUnit),
     ...buildEnvironmentalAttackModifiers({
       environmentalConditions,
@@ -273,7 +285,6 @@ function calculateProjectionToHit(
         ),
   });
   const resolvedTargetTerrainFeatures =
-    input.targetTerrainFeatures ??
     input.targetAirborneTerrainFeatures ??
     terrainFeaturesAt(input.grid, targetUnit.position);
   const targetState = buildWeaponAttackTargetToHitState(
@@ -379,9 +390,7 @@ export function deriveToHitProjection(
       attackerUnit,
       targetUnit,
       targetTerrainModifier,
-      targetTerrainFeatures:
-        input.targetTerrainFeatures ??
-        terrainFeaturesAt(input.grid, targetUnit.position),
+      targetTerrainFeatures: terrainFeaturesAt(input.grid, targetUnit.position),
       interveningTerrainEffects,
       environmentalConditions: input.environmentalConditions,
       weapon: weapons[0],

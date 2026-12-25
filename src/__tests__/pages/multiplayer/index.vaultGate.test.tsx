@@ -3,13 +3,21 @@ import React from 'react';
 
 import type { IPlayerToken } from '@/types/multiplayer/Player';
 
-import { modeAvailability } from '@/lib/multiplayer/modeAvailability';
+import { CreateMultiplayerMatchBodySchema } from '@/lib/api/securitySchemas';
+import {
+  NEW_MATCH_DRAFT,
+  updateMatchDraft,
+} from '@/lib/multiplayer/client/matchDraft';
 
+const router = { push: jest.fn(async () => true) };
+jest.mock('next/router', () => ({ useRouter: () => router }));
 jest.mock('@/components/multiplayer/AwayGames', () => ({
   AwayGames: () => <div data-testid="away-games" />,
 }));
 jest.mock('@/components/multiplayer/CreateMatchForm', () => ({
-  CreateMatchForm: () => <div data-testid="create-match-form" />,
+  CreateMatchForm: ({ onSubmit }: { onSubmit: () => void }) => (
+    <button onClick={onSubmit}>Submit Form</button>
+  ),
 }));
 jest.mock('@/components/multiplayer/JoinMatchForm', () => ({
   JoinMatchForm: () => <div data-testid="join-match-form" />,
@@ -34,29 +42,13 @@ describe('MultiplayerHubPage vault gate', () => {
     globalThis.fetch = realFetch;
     jest.restoreAllMocks();
   });
-  it.each(['preview', 'available'] as const)(
-    'discloses hosted availability for %s',
-    (status) => {
-      jest.replaceProperty(modeAvailability.hosted, 'status', status);
-      render(<MultiplayerHubPage />);
-      if (status === 'available') {
-        expect(
-          screen.queryByText(modeAvailability.hosted.sentence),
-        ).not.toBeInTheDocument();
-      } else {
-        expect(
-          screen.getByText(modeAvailability.hosted.sentence),
-        ).toBeVisible();
-      }
-    },
-  );
   it('asks for the password, says why and links to the first-time setup', () => {
     render(<MultiplayerHubPage />);
 
     // Match history is the player's own, so it waits for the sign-in.
     expect(screen.queryByTestId('match-history')).toBeNull();
     expect(screen.getByLabelText('Vault Password')).toHaveAccessibleDescription(
-      'Your vault password shows the other players that it is you. Once it is typed, Join Match and Choose Units also sign you in.',
+      'Your vault password shows the other players that it is you. Once it is typed, joining or creating a match also signs you in.',
     );
     expect(
       screen.getByRole('link', { name: /set up your identity/i }),
@@ -104,6 +96,39 @@ describe('MultiplayerHubPage vault gate', () => {
     expect(screen.queryByRole('heading', { name: 'Sign In' })).toBeNull();
     expect(screen.getByTestId('match-history')).toBeInTheDocument();
     expect(fetchMock).toHaveBeenCalledTimes(1);
+  });
+
+  it('creates a match with hidden information without naming a unit', async () => {
+    jest
+      .mocked(decodeTokenFromWire)
+      .mockReturnValue({ playerId: 'p1' } as IPlayerToken);
+    updateMatchDraft({ ...NEW_MATCH_DRAFT, hiddenInformation: 'identified' });
+    const fetchMock = signIn(200, {
+      token: 'wire',
+      playerId: 'p1',
+      displayName: 'Hana',
+      meta: { roomCode: 'ROOM01' },
+    });
+    await waitFor(() =>
+      expect(screen.queryByLabelText('Vault Password')).toBeNull(),
+    );
+    fireEvent.click(screen.getByRole('button', { name: 'Submit Form' }));
+    await waitFor(() =>
+      expect(router.push).toHaveBeenCalledWith('/multiplayer/lobby/ROOM01'),
+    );
+    const [url, init] = (
+      fetchMock.mock.calls as unknown as [string, RequestInit][]
+    )[1];
+    expect(url).toBe('/api/multiplayer/matches');
+    const body = CreateMultiplayerMatchBodySchema.parse(
+      JSON.parse(String(init.body)),
+    );
+    expect(body.config).toMatchObject({
+      fogOfWar: true,
+      fogDetail: 'identified',
+    });
+    expect(body.unitBootstrap).toBeUndefined();
+    updateMatchDraft({ hiddenInformation: undefined });
   });
 
   it('names a wrong password at its field and returns there', async () => {

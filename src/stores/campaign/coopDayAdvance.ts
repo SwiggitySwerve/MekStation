@@ -5,7 +5,7 @@
  * whose work was not saved stays owed on the record (owedDayCommit).
  */
 
-import type { DayReport } from '@/lib/campaign/dayAdvancement';
+import type { DayReport } from '@/lib/campaign/dayReportTypes';
 
 import { toast } from '@/components/shared/Toast';
 import {
@@ -46,7 +46,8 @@ import {
   recordPipelineWrites,
   rollbackDayAdvance,
 } from './dayAdvanceSnapshot';
-import { finishOwedDay, toastHostAdvancedNotSaved } from './owedDayCommit';
+import { toastDayAlreadyAdvanced } from './hostClockTurn';
+import { finishOwedDays, toastHostAdvancedNotSaved } from './owedDayCommit';
 import { useCampaignPersistenceStore } from './useCampaignPersistenceStore';
 import { useCampaignRosterStore } from './useCampaignRosterStore';
 
@@ -79,7 +80,8 @@ export function coopHostTransport(
  *    from an acknowledged save). A save that fails refuses the day; nothing
  *    is computed or sent.
  * 2. The day is computed (computeDays). A throw is rolled back and reported,
- *    and AdvanceDay is never sent. A journey is computed whole and sent as
+ *    and AdvanceDay is never sent; a run of days keeps those before the throw
+ *    and sends their number. A journey is computed whole and sent as
  *    one AdvanceDay of that many days naming its destination, so the host
  *    never holds part of one and its record owes the whole of it.
  * 3. AdvanceDay goes to the live host, which acknowledges this intent's id
@@ -99,7 +101,7 @@ export function coopHostTransport(
  *
  * Whatever stops this between the host's commit and the day's save - a
  * failed read or save, a reload - leaves the record owing the day, and the
- * next Advance finishes it (finishOwedDay) before the clock moves again.
+ * next Advance finishes it (finishOwedDays) before the clock moves again.
  *
  * Known limit, S-3: an outcome queued before the surface's fold refresh is
  * dropped by that refresh (existing behaviour).
@@ -109,7 +111,7 @@ export async function advanceCoopDayThroughHost(
   get: CampaignGet,
   transport: ICampaignSyncTransport,
   campaign: ICampaign,
-  advance: ICampaignAdvance,
+  asked: ICampaignAdvance,
 ): Promise<DayReport | null> {
   // Awaited only when there is something to save, so a clean campaign's
   // intent goes out in the same tick as the call.
@@ -119,7 +121,7 @@ export async function advanceCoopDayThroughHost(
   ) {
     // The save may have been refused because the host had already advanced
     // this day; the record it brought back then owes the day's work.
-    return finishIfOwed(set, get, campaign);
+    return finishIfOwed(set, get, campaign, asked);
   }
   // The awaits here and below are windows in which the player can switch
   // campaigns; the day belongs to the campaign it was started on.
@@ -133,15 +135,17 @@ export async function advanceCoopDayThroughHost(
   const snapshot = captureDayAdvanceSnapshot(get, base);
   let days: readonly IComputedDay[];
   try {
-    days = computeDays(get, base, snapshot, advance);
+    days = computeDays(get, base, snapshot, asked);
   } catch (error) {
     toastNotSaved(
-      advance.name,
+      asked.name,
       errorMessage(error),
       rollbackDayAdvance(set, get, snapshot),
     );
     return null;
   }
+  // A run may have stopped early: the host moves by the days there are.
+  const advance = { ...asked, days: days.length };
   const discard = (): void =>
     toastIfRestoreFailed(rollbackDayAdvance(set, get, snapshot));
   // The refresh installs the server's battle queue; an outcome queued while
@@ -167,7 +171,7 @@ export async function advanceCoopDayThroughHost(
     if (get().campaign?.id !== campaign.id) return null;
     await refresh();
     keepQueuedOutcomes(set, get, campaign.id, queuedBeforeRefresh);
-    const finished = await finishIfOwed(set, get, campaign);
+    const finished = await finishIfOwed(set, get, campaign, advance);
     if (!finished && !get().campaign?.owedDayWork) toastUnconfirmed();
     return finished;
   }
@@ -212,12 +216,7 @@ export async function advanceCoopDayThroughHost(
   if (moved && !owesDayWork(installedRecord.owedDayWork, base.currentDate)) {
     discard();
     keepQueuedOutcomes(set, get, campaign.id, queuedBeforeRefresh);
-    toast({
-      message:
-        'This day was already advanced in another window, so nothing was applied again.',
-      variant: 'info',
-      duration: 7000,
-    });
+    toastDayAlreadyAdvanced();
     return null;
   }
   if (!isOnlyAdvanceDayCommitted(savedVersion)) {
@@ -248,7 +247,7 @@ export async function advanceCoopDayThroughHost(
         },
       });
     }
-    return finishIfOwed(set, get, campaign);
+    return finishIfOwed(set, get, campaign, advance);
   }
   // What a failed save puts back. The host has committed, so its campaign is
   // the record the refresh installed (the host's D+1 with this client's
@@ -299,15 +298,16 @@ export async function advanceCoopDayThroughHost(
   );
 }
 
-/** Finish the oldest work `campaign` owes, if it is live and owes any. */
+/** Finish the work `campaign` owes, if it is live and owes any. */
 async function finishIfOwed(
   set: CampaignSet,
   get: CampaignGet,
   campaign: ICampaign,
+  { run }: ICampaignAdvance,
 ): Promise<DayReport | null> {
   const live = get().campaign;
   if (live?.id !== campaign.id) return null;
-  return (await finishOwedDay(set, get, live)) ?? null;
+  return (await finishOwedDays(set, get, live, run)) ?? null;
 }
 
 /**

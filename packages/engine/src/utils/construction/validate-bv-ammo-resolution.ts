@@ -2,7 +2,6 @@ import {
   extractWeaponTypeFromAmmoId,
   normalizeWeaponKey,
 } from './battleValueAmmo';
-export { normalizeWeaponKey } from './battleValueAmmo';
 import { AMMUNITION_CATALOG_FILES } from './equipmentBVCatalogData';
 import { normalizeEquipmentId } from './equipmentBVResolver';
 import {
@@ -40,8 +39,7 @@ function buildAmmoLookup(): Map<string, { bv: number; weaponType: string }> {
   }
 
   // Force-override: catalog entries with known wrong BV values (UNOFFICIAL entries)
-  // These ALWAYS overwrite any catalog value, unlike the `hc` list above.
-
+  // These always replace the catalog value.
   for (const [id, bv, wt] of AMMO_BV_FORCE_OVERRIDES) {
     ammoLookup.set(id, { bv, weaponType: wt });
     const canon = id.replace(/[^a-z0-9]/g, '');
@@ -53,7 +51,6 @@ function buildAmmoLookup(): Map<string, { bv: number; weaponType: string }> {
 
 export function resolveAmmoByPattern(
   name: string,
-  _techBase: string,
 ): { bv: number; weaponType: string } | null {
   const lu = buildAmmoLookup();
 

@@ -8,6 +8,7 @@ import { createContext, useContext } from 'react';
 import { create, StoreApi, useStore } from 'zustand';
 import { persist } from 'zustand/middleware';
 
+import { DRAFT_PREFIX } from '@/services/persistence/customizerDraftKeys';
 import { createUnitStorePersistOptions } from '@/stores/unitStorePersistOptions';
 import {
   InfantryMotive,
@@ -18,6 +19,11 @@ import {
   InfantryState,
   InfantryStore,
   CreateInfantryOptions,
+  createDefaultInfantryState,
+  infantryStateBVForDisplay,
+  normalizeInfantryState,
+} from '@/unit-editor/infantryState';
+import {
   buildInfantryAntiMechPatch,
   buildInfantryArmorKitPatch,
   buildInfantryAugmentedPatch,
@@ -26,10 +32,7 @@ import {
   buildInfantryMotionTypePatch,
   buildInfantryMotivePatch,
   buildInfantrySpecializationPatch,
-  createDefaultInfantryState,
-  infantryStateBVForDisplay,
-  normalizeInfantryState,
-} from '@/unit-editor/infantryState';
+} from '@/unit-editor/infantryStatePatches';
 import {
   pickPersistedInfantryState,
   withUnitLibraryReceipt,
@@ -317,13 +320,6 @@ export function createInfantryStore(
               };
             }),
 
-          clearFieldGuns: () =>
-            setWithBV({
-              fieldGuns: [],
-              isModified: true,
-              lastModifiedAt: Date.now(),
-            }),
-
           // =================================================================
           // Metadata Actions
           // =================================================================
@@ -336,7 +332,7 @@ export function createInfantryStore(
         };
       },
       createUnitStorePersistOptions(
-        `megamek-infantry-${initialState.id}`,
+        `${DRAFT_PREFIX.infantry}-${initialState.id}`,
         withUnitLibraryReceipt((state: InfantryStore) =>
           pickPersistedInfantryState(state),
         ),
@@ -379,19 +375,4 @@ export function useInfantryStore<T>(selector: (state: InfantryStore) => T): T {
   }
 
   return useStore(store, selector);
-}
-
-/**
- * Hook to get the entire Infantry store API
- */
-export function useInfantryStoreApi(): StoreApi<InfantryStore> {
-  const store = useContext(InfantryStoreContext);
-
-  if (!store) {
-    throw new Error(
-      'useInfantryStoreApi must be used within an InfantryStoreProvider.',
-    );
-  }
-
-  return store;
 }

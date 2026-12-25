@@ -2,12 +2,8 @@
  * Per-change smoke test for `add-skirmish-setup-ui`.
  *
  * Covers the acceptance scenarios:
- *   10.1 Launching with a missing pilot blocks submission.
  *   10.2 Radius change recalculates hex count in preview.
  *   10.3 Same pilot assigned to two units moves rather than duplicates.
- *   10.4 Full happy-path wires a valid config through the builder
- *        (checked at the unit level in preBattleSessionBuilder.test.ts;
- *        here we exercise the UI surface that produces the config).
  */
 
 import '@testing-library/jest-dom';
@@ -20,14 +16,11 @@ import type { ISkirmishUnitSelection } from '@/utils/gameplay/preBattleSessionBu
 import { DeploymentZonePreview } from '@/components/gameplay/DeploymentZonePreview';
 import { PilotPicker } from '@/components/gameplay/PilotPicker';
 import { TERRAIN_COLORS } from '@/constants/terrain';
-import { createGridFromTerrainPreset } from '@/engine/GameEngine.helpers';
 import { TerrainPreset } from '@/types/encounter';
 import { GameSide } from '@/types/gameplay';
 import { TerrainType } from '@/types/gameplay/TerrainTypes';
-import {
-  buildFromSkirmishConfig,
-  getSkirmishConfigError,
-} from '@/utils/gameplay/preBattleSessionBuilder';
+import { buildFromSkirmishConfig } from '@/utils/gameplay/preBattleSessionBuilder';
+import { createGridFromTerrainPreset } from '@/utils/gameplay/sessionTerrain';
 
 // ---------------------------------------------------------------------------
 // Shared fixtures
@@ -54,50 +47,6 @@ const makeUnit = (
   bv: 640,
   pilot: null,
   ...overrides,
-});
-
-// ---------------------------------------------------------------------------
-// Task 10.1 — launching with missing pilot blocks submission.
-// The launcher is validation-gated via `getSkirmishConfigError`. We
-// assert that function behaviour end-to-end — the SkirmishLauncher
-// reads its output verbatim for the inline error + tooltip.
-// ---------------------------------------------------------------------------
-
-describe('task 10.1 — missing pilot blocks launch', () => {
-  it('returns a pilot-required error when any unit has no pilot', () => {
-    const error = getSkirmishConfigError({
-      encounterId: 'enc-1',
-      mapRadius: 8,
-      terrainPreset: TerrainPreset.Clear,
-      player: {
-        units: [
-          makeUnit({
-            pilot: { pilotId: 'p1', callsign: 'A', gunnery: 4, piloting: 5 },
-          }),
-          makeUnit({
-            unitId: 'phx-1',
-            designation: 'Phoenix Hawk PXH-1',
-            pilot: null,
-          }),
-        ],
-      },
-      opponent: {
-        units: [
-          makeUnit({
-            unitId: 'cda-2a',
-            designation: 'Cicada CDA-2A',
-            pilot: { pilotId: 'p3', callsign: 'C', gunnery: 4, piloting: 5 },
-          }),
-          makeUnit({
-            unitId: 'jvn-10n',
-            designation: 'Javelin JVN-10N',
-            pilot: { pilotId: 'p4', callsign: 'D', gunnery: 4, piloting: 5 },
-          }),
-        ],
-      },
-    });
-    expect(error).toBe('Pilot required for unit Phoenix Hawk PXH-1');
-  });
 });
 
 // ---------------------------------------------------------------------------
@@ -274,49 +223,5 @@ describe('task 10.3 — pilot-move affordance is visible', () => {
     const select = screen.getByTestId('player-pilot-select-wsp-1a');
     fireEvent.change(select, { target: { value: 'pilot-new' } });
     expect(onAssign).toHaveBeenCalledWith('wsp-1a', pilot);
-  });
-});
-
-// ---------------------------------------------------------------------------
-// Task 10.4 — happy-path config produces a valid, launchable shape.
-// We build the exact shape the SkirmishLauncher emits on click and
-// assert `getSkirmishConfigError` returns null. The downstream
-// builder is tested in preBattleSessionBuilder.test.ts.
-// ---------------------------------------------------------------------------
-
-describe('task 10.4 — full happy-path produces a launchable config', () => {
-  it('returns null validation error for a complete 2v2 config', () => {
-    const error = getSkirmishConfigError({
-      encounterId: 'enc-1',
-      mapRadius: 8,
-      terrainPreset: TerrainPreset.Clear,
-      player: {
-        units: [
-          makeUnit({
-            pilot: { pilotId: 'p1', callsign: 'A', gunnery: 4, piloting: 5 },
-          }),
-          makeUnit({
-            unitId: 'phx-1',
-            designation: 'Phoenix Hawk PXH-1',
-            pilot: { pilotId: 'p2', callsign: 'B', gunnery: 4, piloting: 5 },
-          }),
-        ],
-      },
-      opponent: {
-        units: [
-          makeUnit({
-            unitId: 'cda-2a',
-            designation: 'Cicada CDA-2A',
-            pilot: { pilotId: 'p3', callsign: 'C', gunnery: 4, piloting: 5 },
-          }),
-          makeUnit({
-            unitId: 'jvn-10n',
-            designation: 'Javelin JVN-10N',
-            pilot: { pilotId: 'p4', callsign: 'D', gunnery: 4, piloting: 5 },
-          }),
-        ],
-      },
-    });
-    expect(error).toBeNull();
   });
 });

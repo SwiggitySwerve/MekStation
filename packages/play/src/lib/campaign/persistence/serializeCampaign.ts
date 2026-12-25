@@ -126,8 +126,7 @@ function deserializeFinances(finances: SerializedFinances): IFinances {
 export function serializeCampaign(campaign: ICampaign): SerializedCampaignBody {
   // Command-tier extension fields (loans / markets) live on the campaign
   // behind `ICampaignCommandExtensions` — widen once so the serializer
-  // sees them (same convention as the store-path serializer in
-  // stores/campaign/useCampaignStore.persistence.ts).
+  // sees them.
   const extended = campaign as ICampaignWithCommand;
   const dailyBattleAudit =
     (
@@ -189,6 +188,7 @@ export function serializeCampaign(campaign: ICampaign): SerializedCampaignBody {
     unitPrestige: campaign.unitPrestige,
     unitMaintenance: campaign.unitMaintenance,
     battleLossOffers: campaign.battleLossOffers,
+    battleCorrections: campaign.battleCorrections,
     moraleState: campaign.moraleState,
     moraleTransitions: campaign.moraleTransitions,
     moraleCountedMatchIds: campaign.moraleCountedMatchIds,
@@ -283,6 +283,7 @@ export function deserializeCampaignBody(
     unitPrestige: body.unitPrestige,
     unitMaintenance: body.unitMaintenance,
     battleLossOffers: body.battleLossOffers,
+    battleCorrections: body.battleCorrections,
     moraleState: body.moraleState,
     moraleTransitions: body.moraleTransitions,
     moraleCountedMatchIds: body.moraleCountedMatchIds,

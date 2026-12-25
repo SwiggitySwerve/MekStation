@@ -20,6 +20,7 @@ import {
 import { appendEvent } from './gameSessionCore';
 import { roll2d6 as rollDice } from './hitLocation';
 import { standingMover } from './movement/sprint';
+import { canFall } from './movement/terrainPsrTriggers';
 import { hasPilotingAptitude, rollSkillCheck } from './naturalAptitude';
 import { checkPhaseDamagePSR, createStandingUpPSR } from './pilotingSkillRolls';
 import { projectRosterStandUpPsr } from './standUpRules';
@@ -36,8 +37,13 @@ export function checkAndQueueDamagePSRs<Log extends ICombatLog>(
     const unitState = entryAt(currentSession.currentState.units, unitId);
     if (unitState.destroyed || unitState.hasEjected) continue;
 
+    const unit = currentSession.units?.find((entry) => entry.id === unitId);
     const damagePSR = checkPhaseDamagePSR(unitState);
-    if (damagePSR) {
+    // Only a standing Mek is asked (MegaMek 48fcb2f64 TWGameManager.java:17845).
+    if (
+      damagePSR &&
+      canFall({ ...unitState, unitType: unitState.unitType ?? unit?.unitType })
+    ) {
       const hasPendingDamagePSR = unitState.pendingPSRs?.some(
         (psr) => psr.reasonCode === PSRTrigger.PhaseDamage20Plus,
       );
@@ -67,21 +73,20 @@ export function checkAndQueueDamagePSRs<Log extends ICombatLog>(
       // skill onto the trigger event so consumers can render the full
       // PSR target-number arithmetic without joining to the unit
       // record. `IGameUnit.piloting` is the unmodified skill value.
-      const unit = currentSession.units?.find((entry) => entry.id === unitId);
       currentSession = appendEvent(
         currentSession,
-        createPSRTriggeredEvent(
-          currentSession.id,
+        createPSRTriggeredEvent({
+          gameId: currentSession.id,
           sequence,
           turn,
           phase,
           unitId,
-          damagePSR.reason,
-          damagePSR.additionalModifier,
-          damagePSR.triggerSource,
-          unit?.piloting ?? unitState.piloting,
-          damagePSR.reasonCode,
-        ),
+          reason: damagePSR.reason,
+          additionalModifier: damagePSR.additionalModifier,
+          triggerSource: damagePSR.triggerSource,
+          basePilotingSkill: unit?.piloting ?? unitState.piloting,
+          reasonCode: damagePSR.reasonCode,
+        }),
       );
     }
   }
@@ -155,18 +160,18 @@ export function attemptStandUp(
   const triggeredSeq = currentSession.events.length;
   currentSession = appendEvent(
     currentSession,
-    createPSRTriggeredEvent(
-      currentSession.id,
-      triggeredSeq,
+    createPSRTriggeredEvent({
+      gameId: currentSession.id,
+      sequence: triggeredSeq,
       turn,
       phase,
       unitId,
-      psr.reason,
-      psr.additionalModifier,
-      psr.triggerSource,
-      unit.piloting,
-      psr.reasonCode,
-    ),
+      reason: psr.reason,
+      additionalModifier: psr.additionalModifier,
+      triggerSource: psr.triggerSource,
+      basePilotingSkill: unit.piloting,
+      reasonCode: psr.reasonCode,
+    }),
   );
 
   // 2. Roll the PSR with the same modifier projection the map exposes.

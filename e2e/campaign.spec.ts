@@ -30,6 +30,7 @@ async function waitForStoreReady(page: Page): Promise<void> {
       };
       return win.__ZUSTAND_STORES__?.campaign !== undefined;
     },
+    undefined,
     { timeout: 10000 },
   );
 }
@@ -69,24 +70,6 @@ test.describe('Campaign List Page @smoke @campaign', () => {
   test('shows create campaign button', async ({ page }) => {
     // Create button should be visible
     await expect(page.getByTestId('create-campaign-btn')).toBeVisible();
-  });
-
-  test('displays campaigns when they exist', async ({ page }) => {
-    // Create a campaign via store
-    const campaignId = await createTestCampaign(page, {
-      name: 'Test Campaign Alpha',
-      description: 'E2E test campaign for list display',
-    });
-
-    // Refresh to see the new campaign
-    await listPage.navigate();
-
-    // Campaign should appear in list
-    const names = await listReadPage.getCampaignNames();
-    expect(names).toContain('Test Campaign Alpha');
-
-    // Cleanup
-    await deleteCampaign(page, campaignId);
   });
 
   test('updates displayed campaign when current campaign changes', async ({
@@ -208,16 +191,6 @@ test.describe('Campaign Detail Page @campaign', () => {
       morale: 80,
     });
 
-    // PT-009: `setSearchQuery` was removed from the campaign store. The
-    // original code here used it to nudge React subscribers
-    // after a programmatic campaign creation. The downstream waitFor below
-    // covers the same need on its own — if the new campaign card doesn't
-    // appear within 10s, the assertion fails with a clear signal anyway.
-    // No-op placeholder retained for future store-nudge needs.
-    await page.evaluate(() => {
-      /* no-op — see PT-009 comment above */
-    });
-
     // Wait for the campaign created in this setup, not an unrelated persisted card.
     await page
       .getByTestId(`campaign-card-${campaignId}`)
@@ -276,9 +249,7 @@ test.describe('Campaign Detail Page @campaign', () => {
     // DailyBattleAuditFeed on the dashboard (CampaignDashboardPage.tsx:228),
     // which "returns null when the ledger is empty so the dashboard layout
     // doesn't show an empty card" (DailyBattleAuditFeed.tsx:26-33). A fresh
-    // campaign has no audit entries, so the contract here is ABSENCE; the
-    // populated-feed path is covered store-side by campaign-round-trip's
-    // dailyBattleAudit assertions.
+    // campaign has no audit entries, so the contract here is ABSENCE.
     await expect(page.getByTestId('campaign-dashboard')).toBeVisible();
     await expect(page.getByTestId('daily-battle-audit-feed')).toHaveCount(0);
   });

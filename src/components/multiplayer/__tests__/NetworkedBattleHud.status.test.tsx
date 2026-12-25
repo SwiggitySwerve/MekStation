@@ -335,7 +335,7 @@ describe('NetworkedBattleHud — warnings stay on the board', () => {
       render(
         hud({ status: sessionStatus }, sequencedMovement('transport-failure')),
       );
-      const pass = screen.getByRole('button', { name: 'Pass activation' });
+      const pass = screen.getByRole('button', { name: 'Pass Activation' });
       expect(pass).toBeDisabled();
       expect(describedBy(pass)).toMatch(/connection|connect to|connecting/i);
       expect(describedBy(pass)).not.toMatch(/paused/i);

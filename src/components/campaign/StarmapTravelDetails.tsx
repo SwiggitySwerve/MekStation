@@ -169,15 +169,10 @@ function formatDate(value: string | undefined): string {
   return value ? value.slice(0, 10) : '--';
 }
 
-export function formatTravelTimingMetric(
+export function formatArrivalDate(
   preview: IStarmapTravelPreview | null,
-  isCurrentSystemBlocker: boolean,
 ): string {
-  if (!preview) return '--';
-  const date = formatDate(
-    isCurrentSystemBlocker ? preview.departureDate : preview.arrivalDate,
-  );
-  return isCurrentSystemBlocker ? `${date} (now)` : date;
+  return formatDate(preview?.arrivalDate);
 }
 
 function formatDays(hours: number): string {

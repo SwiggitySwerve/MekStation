@@ -79,7 +79,6 @@ describe('free-for-all side looks', () => {
     const forces = railForces(THREE, GameSide.Opponent, true);
     render(
       <MoraleIndicator
-        variant="compact"
         battleMorale={{
           [GameSide.Player]: 'SHAKEN',
           [GameSide.Opponent]: 'STEADY',

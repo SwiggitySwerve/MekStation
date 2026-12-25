@@ -23,20 +23,9 @@ import {
 
 import { readBattleOpening, battleConfigForRecording } from '../battleOpening';
 import { searchlightOpening } from '../searchlights';
+import { withStartHexes } from '../startHexes';
 import { TORSO_LOSS_OPENING } from '../torsoLoss';
 import { createEventBase } from './base';
-
-type GameCreatedEventArgs = [
-  gameId: string,
-  config: IGameConfig,
-  units: readonly IGameUnit[],
-  encounterMeta?: IEncounterMeta,
-  objectives?: Record<string, IObjectiveMarker>,
-  hexTerrain?: readonly IHexTerrain[],
-  c3Network?: IC3NetworkState,
-  groundObjects?: Record<string, IRepresentedGroundObjectState>,
-  minefields?: Readonly<Record<string, IRepresentedMinefieldState>>,
-];
 
 interface ICreateGameCreatedEventInput {
   readonly sequencedTurns?: boolean;
@@ -79,18 +68,20 @@ interface ICreateGameCreatedEventInput {
  * by a producer before it reaches this event payload.
  */
 export function createGameCreatedEvent(
-  ...args: [ICreateGameCreatedEventInput] | GameCreatedEventArgs
+  input: ICreateGameCreatedEventInput,
 ): IGameEvent {
-  const input = normalizeGameCreatedEventInput(args);
-  const payload: IGameCreatedPayload = {
+  const opening: IGameCreatedPayload = {
     replayFidelityVersion: input.sequencedTurns
       ? LIVE_TURN_RELEASE.writer
       : RECORDED_BATTLE_RELEASE.writer,
-    ...(input.sequencedTurns ? { turnSequence: 'alternating' as const } : {}),
+    ...(input.sequencedTurns
+      ? { turnSequence: 'alternating' as const }
+      : { meleeDamageOnce: true as const }),
     config: battleConfigForRecording(input.config, input.gameId),
     units: input.units,
     ...searchlightOpening(input.config),
     ...TORSO_LOSS_OPENING,
+    minesMetOnTheWay: true,
     ...(input.encounterMeta !== undefined
       ? { encounterMeta: input.encounterMeta }
       : {}),
@@ -114,6 +105,7 @@ export function createGameCreatedEvent(
       ? { minefields: input.minefields }
       : {}),
   };
+  const payload = { ...opening, units: withStartHexes(opening) };
   return {
     ...createEventBase(
       input.gameId,
@@ -123,38 +115,6 @@ export function createGameCreatedEvent(
       GamePhase.Initiative,
     ),
     payload: readBattleOpening(payload),
-  };
-}
-
-function normalizeGameCreatedEventInput(
-  args: [ICreateGameCreatedEventInput] | GameCreatedEventArgs,
-): ICreateGameCreatedEventInput {
-  if (typeof args[0] !== 'string') {
-    return args[0];
-  }
-
-  const [
-    gameId,
-    config,
-    units,
-    encounterMeta,
-    objectives,
-    hexTerrain,
-    c3Network,
-    groundObjects,
-    minefields,
-  ] = args as GameCreatedEventArgs;
-
-  return {
-    gameId,
-    config,
-    units,
-    ...(encounterMeta !== undefined ? { encounterMeta } : {}),
-    ...(objectives !== undefined ? { objectives } : {}),
-    ...(hexTerrain !== undefined ? { hexTerrain } : {}),
-    ...(c3Network !== undefined ? { c3Network } : {}),
-    ...(groundObjects !== undefined ? { groundObjects } : {}),
-    ...(minefields !== undefined ? { minefields } : {}),
   };
 }
 

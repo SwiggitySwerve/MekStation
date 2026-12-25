@@ -13,7 +13,7 @@ import type {
 } from '@/types/combat/CombatOutcome';
 
 import {
-  isSalvageEligibleAfterExit,
+  isSalvageFor,
   readDeltaExitReason,
 } from '@/lib/battle-session/outcome/deltaExitReason';
 import { partIdFor } from '@/lib/campaign/partIdentity';
@@ -40,10 +40,7 @@ import {
 } from '@/types/campaign/Salvage';
 import { UnitFinalStatus } from '@/types/combat/CombatOutcome';
 import { GameSide } from '@/types/gameplay/GameSessionInterfaces';
-import {
-  isSmallUnitRecord,
-  trooperIndexOf,
-} from '@/utils/gameplay/infantry/smallUnitLocations';
+import { trooperIndexOf } from '@/utils/gameplay/infantry/smallUnitLocations';
 
 import {
   applyHostileTerritoryModifier,
@@ -57,7 +54,6 @@ export {
   applyHostileTerritoryModifier,
   resolveSalvagePercent,
   splitByContract,
-  splitForCash,
 } from './salvageEngine.allocation';
 export interface IUnitValueMetadata extends IDesignTechnology {
   readonly unitType?: string;
@@ -276,28 +272,15 @@ export function aggregateSalvageCandidates(
     readonly lookup?: UnitMetadataLookup;
     readonly newPrices?: SalvageNewPrices;
     readonly hostileTerritory?: boolean;
-    readonly initialStructure?: ReadonlyMap<
-      string,
-      Readonly<Record<string, number>>
-    >;
   },
 ): ISalvagePool {
   const lookup = options?.lookup ?? DEFAULT_LOOKUP;
   const hostileTerritory = options?.hostileTerritory ?? false;
   const candidates: ISalvageCandidate[] = [];
   for (const delta of outcome.unitDeltas) {
-    if (delta.side !== GameSide.Opponent) continue;
-    const exitReason = readDeltaExitReason(outcome, delta);
-    // A platoon or squad that lost troopers and still stands is people, not a
-    // wreck, so only a wiped-out one is left behind.
-    const stayedEligible = isSmallUnitRecord(delta.internalsRemaining)
-      ? delta.destroyed
-      : delta.finalStatus !== UnitFinalStatus.Intact &&
-        delta.finalStatus !== UnitFinalStatus.Ejected;
-    if (!isSalvageEligibleAfterExit(exitReason, stayedEligible)) continue;
+    if (!isSalvageFor(GameSide.Player, outcome, delta)) continue;
     if (squadWreckIsLost(delta, outcome.matchId, options?.campaign)) continue;
-    const baseline = options?.initialStructure?.get(delta.unitId) ?? null;
-    const damageLevel = classifyDamageLevel(delta, baseline);
+    const damageLevel = classifyDamageLevel(delta);
     const meta = lookup(delta.unitId);
     const designation = meta?.designation ?? DEFAULT_DESIGNATION;
     const recoveryPercentage = computeRecoveryPercentage(damageLevel);
@@ -327,7 +310,9 @@ export function aggregateSalvageCandidates(
       designation,
       destroyedFromBattle: outcome.matchId,
       finalStatus:
-        exitReason === 'ejected' ? 'ejected' : deltaToFinalStatus(delta),
+        readDeltaExitReason(outcome, delta) === 'ejected'
+          ? 'ejected'
+          : deltaToFinalStatus(delta),
       damageLevel,
       originalValue,
       recoveredValue,
@@ -372,10 +357,6 @@ export function computeSalvage(
     readonly hostileTerritory?: boolean;
     /** The employer takes every wreck and pays the share, as on exchange. */
     readonly clanSalvageClause?: boolean;
-    readonly initialStructure?: ReadonlyMap<
-      string,
-      Readonly<Record<string, number>>
-    >;
   },
 ): ISalvageAllocation {
   const hostileTerritory =
@@ -386,7 +367,6 @@ export function computeSalvage(
     lookup: options?.lookup,
     newPrices: options?.newPrices,
     hostileTerritory,
-    initialStructure: options?.initialStructure,
   });
   if (!contract) {
     return {

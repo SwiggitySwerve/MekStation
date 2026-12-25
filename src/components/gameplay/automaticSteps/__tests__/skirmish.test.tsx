@@ -10,7 +10,7 @@ import type { IGameSession, IMovementRangeHex } from '@/types/gameplay';
 
 import { adaptUnitFromData } from '@/engine/adapters/CompendiumAdapter';
 import { GameEngine } from '@/engine/GameEngine';
-import GameSessionPage from '@/pages/gameplay/games/[id]';
+import GameSessionPage from '@/pages-modules/gameplay/games/GameSessionPage';
 import { useAnimationQueue } from '@/stores/useAnimationQueue';
 import { useGameplayStore } from '@/stores/useGameplayStore';
 import { useTacticalSettingsStore } from '@/stores/useTacticalSettingsStore';
@@ -218,6 +218,26 @@ it('stops for a new injury and lists every event it passed', () => {
   // A unit may stand under the reasons, so they can be put away too.
   act(() => screen.getByRole('button', { name: 'Dismiss' }).click());
   expect(strip()).toBeNull();
+});
+
+it('tells the controls while the strip is folded, for the map key stands clear of it', () => {
+  const battle = start(3);
+  store().setInteractiveSession(battle);
+  render(<GameSessionPage />);
+  const strip = () => screen.queryByTestId('automatic-steps');
+  const folded = () =>
+    screen.getByTestId('compact-controls').hasAttribute('data-steps-folded');
+  choose(battle);
+  expect(strip()).toHaveAttribute('data-folded');
+  expect(folded()).toBe(true);
+  const list = () => screen.getByRole('button', { name: /Skipped Events/ });
+  act(() => list().click());
+  expect(folded()).toBe(false);
+  act(() => list().click());
+  expect(folded()).toBe(true);
+  act(() => screen.getByRole('button', { name: 'Dismiss' }).click());
+  expect(strip()).toBeNull();
+  expect(folded()).toBe(false);
 });
 
 it('leaves every step to the player once switched off', () => {

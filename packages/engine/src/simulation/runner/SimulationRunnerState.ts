@@ -8,7 +8,6 @@ import type { IUnitDamageState } from '@/utils/gameplay/damage';
 
 import {
   type CombatLocation,
-  type CombatLocationValues,
   GamePhase,
   GameSide,
   GameStatus,
@@ -18,20 +17,22 @@ import {
   type IUnitGameState,
   MovementType,
 } from '@/types/gameplay';
+import { withStoresLoaded } from '@/utils/gameplay/aerospace/bombs';
 import { aircraftNewRound } from '@/utils/gameplay/aerospace/flightState';
 import {
   clearAttackLinks,
   releaseChainWhipOnMove,
 } from '@/utils/gameplay/attackLinks';
 import { buildConservativeC3NetworkStateFromUnits } from '@/utils/gameplay/c3Network';
-import { addCowlDamage, cowlArmorAgainst } from '@/utils/gameplay/damage/cowl';
+import { addCowlDamage } from '@/utils/gameplay/damage/cowl';
+import { buildDamageStateWithoutCriticals } from '@/utils/gameplay/gameSessionAttackResolutionHelpers';
 import { sweepINarcPods } from '@/utils/gameplay/iNarcPodSweep';
 import { declaredMovementState } from '@/utils/gameplay/movement/declaredMovementState';
 import { applyJumpUnstick } from '@/utils/gameplay/movement/stuckState';
 import { evaluateObjectiveOutcome } from '@/utils/gameplay/objectives/objectiveEngine';
 import { resetPerTurnUnitFields } from '@/utils/gameplay/perTurnUnitFields';
 import { applyDestroyedLocationPhysicalEquipmentState } from '@/utils/gameplay/physicalAttacks/equipmentLifecycle';
-import { shieldFacts, withShieldHits } from '@/utils/gameplay/shields';
+import { withShieldHits } from '@/utils/gameplay/shields';
 import { withLocationLost } from '@/utils/gameplay/torsoLoss';
 import { resolveTurnLimitWinner } from '@/utils/gameplay/turnLimitOutcome';
 import { getUnitOperability } from '@/utils/gameplay/unitOperability';
@@ -48,7 +49,6 @@ import {
 } from './SimulationRunner.nativeUnits';
 import { DEFAULT_GUNNERY, DEFAULT_PILOTING } from './SimulationRunnerConstants';
 import { createMinimalUnitState } from './SimulationRunnerSupport';
-import {} from './UnitHydration';
 
 /**
  * Hydration map keyed by runner unit id (`player-1`, `opponent-2`, …).
@@ -202,45 +202,27 @@ export function applyMovementEvent(
   };
 
   return releaseChainWhipOnMove(
-    { ...state, units: { ...state.units, [unitId]: updatedUnit } },
+    {
+      ...state,
+      units: withStoresLoaded(
+        { ...state.units, [unitId]: updatedUnit },
+        unitId,
+        payload.flight?.bombs,
+      ),
+    },
     unitId,
     payload.mpUsed,
   );
 }
 
+/** The runner's phases bring their own critical slots. */
 export function buildDamageState(
   unit: IUnitGameState,
   attackerPosition?: IHexCoordinate,
 ): IUnitDamageState {
-  const armorRecord = unit.armor as CombatLocationValues;
-  const rearArmor: Record<
-    'center_torso' | 'left_torso' | 'right_torso',
-    number
-  > = {
-    center_torso: armorRecord.center_torso_rear ?? 10,
-    left_torso: armorRecord.left_torso_rear ?? 7,
-    right_torso: armorRecord.right_torso_rear ?? 7,
-  };
-
   return {
-    armor: armorRecord,
-    rearArmor,
-    structure: unit.structure as CombatLocationValues,
-    destroyedLocations: unit.destroyedLocations as CombatLocation[],
-    armorTypeByLocation: unit.armorTypeByLocation,
-    ...cowlArmorAgainst(unit, attackerPosition),
-    pilotWounds: unit.pilotWounds,
-    pilotToughness: unit.pilotToughness,
-    pilotConscious: unit.pilotConscious,
-    crewType: unit.crewType,
-    crewSeats: unit.crewSeats,
-    pilotAbilities: unit.abilities,
-    neuralInterfaceActive: unit.neuralInterfaceActive,
-    edgePointsRemaining: unit.edgePointsRemaining,
-    unitId: unit.id,
-    destroyed: unit.destroyed,
+    ...buildDamageStateWithoutCriticals(unit, attackerPosition),
     destructionCause: unit.destructionCause,
-    ...shieldFacts(unit),
   };
 }
 
@@ -357,6 +339,13 @@ export function isUnitOperable(unit: IUnitGameState): boolean {
   return getUnitOperability(unit).crewActive;
 }
 
+/** Whether a side still has a unit whose crew can fight. */
+export function hasOperableUnit(state: IGameState, side: GameSide): boolean {
+  return Object.values(state.units).some(
+    (unit) => unit.side === side && isUnitOperable(unit),
+  );
+}
+
 export function isGameOver(state: IGameState, turnLimit = 0): boolean {
   // Per `add-scenario-objective-engine` (task 5): an objective win
   // ends the simulation even with units alive on both sides. A
@@ -367,12 +356,8 @@ export function isGameOver(state: IGameState, turnLimit = 0): boolean {
     return true;
   }
 
-  const playerAlive = Object.values(state.units).some(
-    (unit) => unit.side === GameSide.Player && isUnitOperable(unit),
-  );
-  const opponentAlive = Object.values(state.units).some(
-    (unit) => unit.side === GameSide.Opponent && isUnitOperable(unit),
-  );
+  const playerAlive = hasOperableUnit(state, GameSide.Player);
+  const opponentAlive = hasOperableUnit(state, GameSide.Opponent);
   return !playerAlive || !opponentAlive;
 }
 
@@ -388,12 +373,8 @@ export function determineWinner(
     return runnerWinner(objectiveOutcome.winningSide);
   }
 
-  const playerAlive = Object.values(state.units).some(
-    (unit) => unit.side === GameSide.Player && isUnitOperable(unit),
-  );
-  const opponentAlive = Object.values(state.units).some(
-    (unit) => unit.side === GameSide.Opponent && isUnitOperable(unit),
-  );
+  const playerAlive = hasOperableUnit(state, GameSide.Player);
+  const opponentAlive = hasOperableUnit(state, GameSide.Opponent);
 
   if (!playerAlive && !opponentAlive) return 'draw';
   if (!playerAlive) return 'opponent';

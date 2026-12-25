@@ -3,8 +3,8 @@ import { DEFAULT_COMPONENT_DAMAGE as simulationDefault } from '@/simulation/runn
 import {
   buildDefaultComponentDamageState,
   DEFAULT_COMPONENT_DAMAGE,
+  buildDefaultComponentDamageState as attackDefault,
 } from '../componentDamage';
-import { buildDefaultComponentDamageState as attackDefault } from '../gameSessionAttackResolutionHelpers';
 import { DEFAULT_COMPONENT_DAMAGE as sessionDefault } from '../gameState/initialization';
 
 it('keeps the session and attack exports and independent simulation defaults', () => {

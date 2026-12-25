@@ -6,9 +6,6 @@
 
 import type { IRecordSheetMechCrew } from '@/types/printing';
 
-/**
- * Unit configuration interface (simplified for service)
- */
 /** A design's quirk ids; weapon quirks are keyed `LOCATION:SLOT:WEAPON` or name. */
 export interface IRecordSheetQuirkSource {
   readonly quirks?: readonly string[];

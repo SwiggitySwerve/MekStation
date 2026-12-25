@@ -12,7 +12,6 @@ import {
 import {
   computeInfantryStateBV,
   createDefaultInfantryState,
-  type InfantryState,
 } from '@/unit-editor/infantryState';
 import { calculateUnitBV } from '@/utils/construction/bvAdapter';
 import {
@@ -228,9 +227,13 @@ describe('infantry fieldGuns identity mapping (pinned MegaMek 48fcb2f64)', () =>
       }),
     );
 
-    // clearFieldGuns removes CLArrowIV + CLArrowIVAmmo and persists through detached portable reopen.
+    // Removing the gun removes CLArrowIV + CLArrowIVAmmo and persists through detached portable reopen.
     const arrowStore = createInfantryStore(arrow);
-    arrowStore.getState().clearFieldGuns();
+    arrowStore
+      .getState()
+      .removeFieldGunAssignment(
+        arrowStore.getState().fieldGuns[0].assignmentId!,
+      );
     const arrowClearedWeight = computeInfantryCarryingWeightFromState(
       arrowStore.getState(),
     );
@@ -346,68 +349,5 @@ describe('infantry fieldGuns identity mapping (pinned MegaMek 48fcb2f64)', () =>
     expect(
       computeInfantryCarryingWeightFromState(unresolvedState).available,
     ).toBe(false);
-  });
-
-  it('discriminates an in-memory catalog-only identity mutant that a map-only test would miss', () => {
-    const doc = loadCatalogDoc(
-      'mechanized-field-artillery-71st-mechanized.json',
-    );
-    const opened = openFromContract(doc);
-    expect(opened.fieldGuns).toHaveLength(1);
-
-    // Mutant (in-memory via isolateModules + doMock): revert resolveFieldGunIdentity
-    // to catalog-only matching while mapFieldGunAssignmentsFromInstallations still maps
-    // ISThumper into state.fieldGuns. A weak test checking only opened.fieldGuns would pass.
-    let mutantWeightExact: number | undefined;
-    let mutantUntaggedCount = -1;
-    jest.isolateModules(() => {
-      jest.doMock('@/utils/construction/infantry/fieldGuns', () => {
-        const actual = jest.requireActual<
-          typeof import('@/utils/construction/infantry/fieldGuns')
-        >('@/utils/construction/infantry/fieldGuns');
-        return {
-          ...actual,
-          resolveFieldGunIdentity: (mount: { id?: string; name?: string }) =>
-            actual.findFieldGunCatalogEntry(mount)?.id,
-        };
-      });
-      // Use require() inside isolateModules so it binds the mocked fieldGuns module.
-      const carryingMod =
-        require('@/utils/construction/infantry/carryingWeight') as typeof import('@/utils/construction/infantry/carryingWeight');
-      const mountsMod =
-        require('@/utils/construction/infantry/infantrySourceMounts') as typeof import('@/utils/construction/infantry/infantrySourceMounts');
-      const removedState: InfantryState = { ...opened, fieldGuns: [] };
-      const res =
-        carryingMod.computeInfantryCarryingWeightFromState(removedState);
-      mutantWeightExact = res.available ? res.weightExact : undefined;
-      mutantUntaggedCount = mountsMod.infantryEditedEquipment(
-        {
-          equipment: [
-            { id: 'isthumper', name: 'ISThumper', location: 'FIELD_GUNS' },
-            {
-              id: 'isthumperammo',
-              name: 'ISThumperAmmo',
-              location: 'FIELD_GUNS',
-            },
-          ],
-        },
-        [{ weaponId: 'ISThumper', name: 'ISThumper' }],
-      ).length;
-    });
-
-    // Under the mutant, removal silently leaves ISThumper (15 t) + ammo (1 t) -> 40 t,
-    // and untagged ISThumper duplicates to 3 rows instead of claiming in place.
-    expect(mutantWeightExact).toBeCloseTo(40, 9);
-    expect(mutantUntaggedCount).toBe(3);
-
-    // With the real implementation, removal drops mass to 24 t and untagged stays 2 rows.
-    const fixedStore = createInfantryStore(opened);
-    fixedStore
-      .getState()
-      .removeFieldGun(fixedStore.getState().fieldGuns[0].equipmentId);
-    const fixedWeight = computeInfantryCarryingWeightFromState(
-      fixedStore.getState(),
-    );
-    expect(fixedWeight.available && fixedWeight.weightExact).toBeCloseTo(24, 9);
   });
 });

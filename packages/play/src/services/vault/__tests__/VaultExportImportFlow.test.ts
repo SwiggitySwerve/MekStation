@@ -1,1 +1,262 @@
-import './VaultExportImportFlow.test-helpers';
+/**
+ * Vault Export/Import Flow Integration Tests
+ *
+ * Tests the complete export and import lifecycle:
+ * - Sign a bundle of units
+ * - Serialize and parse bundles
+ * - Verify signatures during import
+ * - Handle conflicts and resolutions
+ */
+
+import type {
+  IVaultIdentity,
+  IShareableBundle,
+  IImportSource,
+  IExportOptions,
+  ShareableContentType,
+} from '@/types/vault';
+
+import {
+  serializeBundle,
+  parseAndVerifyBundle,
+  BUNDLE_VERSION,
+} from '@/services/vault/BundleService';
+import {
+  createIdentity,
+  unlockIdentity,
+  getPublicIdentity,
+  signMessage,
+} from '@/services/vault/IdentityService';
+import { importBundle, importFromString } from '@/services/vault/ImportService';
+
+// =============================================================================
+// Mock Data
+// =============================================================================
+
+interface MockUnit {
+  id: string;
+  name: string;
+  tonnage: number;
+  techBase: string;
+}
+
+const mockUnits: MockUnit[] = [
+  { id: 'unit-1', name: 'Atlas AS7-D', tonnage: 100, techBase: 'INNER_SPHERE' },
+  {
+    id: 'unit-2',
+    name: 'Locust LCT-1V',
+    tonnage: 20,
+    techBase: 'INNER_SPHERE',
+  },
+  { id: 'unit-3', name: 'Timber Wolf Prime', tonnage: 75, techBase: 'CLAN' },
+];
+
+/** A signed bundle in the shape `/api/vault/sign` returns. */
+async function signedBundle(
+  contentType: ShareableContentType,
+  items: readonly unknown[],
+  identity: IVaultIdentity,
+  options: IExportOptions = {},
+): Promise<IShareableBundle> {
+  const payload = JSON.stringify(items);
+  const metadata = {
+    version: BUNDLE_VERSION,
+    contentType,
+    itemCount: items.length,
+    author: getPublicIdentity(identity),
+    createdAt: new Date().toISOString(),
+    description: options.description,
+    tags: options.tags,
+    appVersion: '0.1.0',
+  };
+  const signature = await signMessage(
+    JSON.stringify(metadata) + payload,
+    identity,
+  );
+  return { metadata, payload, signature };
+}
+
+// =============================================================================
+// Tests
+// =============================================================================
+
+let testIdentity: IVaultIdentity;
+
+beforeAll(async () => {
+  const stored = await createIdentity(
+    'ExportImportTestUser',
+    'testPassword123',
+  );
+  testIdentity = await unlockIdentity(stored, 'testPassword123');
+});
+
+describe('Bundle Signature Verification', () => {
+  it('should reject tampered payload', async () => {
+    const result = await signedBundle('unit', mockUnits, testIdentity);
+
+    // Tamper with payload
+    const tamperedBundle: IShareableBundle = {
+      ...result,
+      payload: JSON.stringify([{ id: 'fake', name: 'Tampered Unit' }]),
+    };
+
+    const parsed = await parseAndVerifyBundle(tamperedBundle);
+    expect(parsed.signatureValid).toBe(false);
+  });
+
+  it('should reject tampered metadata', async () => {
+    const result = await signedBundle('unit', mockUnits, testIdentity);
+
+    // Tamper with metadata
+    const tamperedBundle: IShareableBundle = {
+      ...result,
+      metadata: {
+        ...result.metadata,
+        author: {
+          ...result.metadata.author,
+          displayName: 'Fake Author',
+        },
+      },
+    };
+
+    const parsed = await parseAndVerifyBundle(tamperedBundle);
+    expect(parsed.signatureValid).toBe(false);
+  });
+});
+
+describe('Bundle Import with Verification', () => {
+  it('should parse and verify bundle', async () => {
+    const result = await signedBundle('unit', mockUnits, testIdentity);
+
+    const parsed = await parseAndVerifyBundle<MockUnit>(result);
+
+    expect(parsed.signatureValid).toBe(true);
+    expect(parsed.items).toHaveLength(3);
+    expect(parsed.items[0].name).toBe('Atlas AS7-D');
+    expect(parsed.signer.displayName).toBe('ExportImportTestUser');
+  });
+});
+
+describe('Import with Conflict Resolution', () => {
+  // Mock handlers for import testing
+  const existingIds = new Set(['unit-1']); // unit-1 already exists
+  const existingNames = new Map([
+    ['Atlas AS7-D', { id: 'existing-atlas', name: 'Atlas AS7-D' }],
+  ]);
+  const savedItems: Array<{ item: MockUnit; source: IImportSource }> = [];
+
+  const mockHandlers = {
+    checkExists: async (id: string) => existingIds.has(id),
+    checkNameConflict: async (name: string) => existingNames.get(name) ?? null,
+    save: async (item: MockUnit, source: IImportSource) => {
+      savedItems.push({ item, source });
+      return `new-${item.id}`;
+    },
+  };
+
+  beforeEach(() => {
+    savedItems.length = 0;
+  });
+
+  it('should detect conflicts during import', async () => {
+    const result = await signedBundle('unit', mockUnits, testIdentity);
+    const serialized = serializeBundle(result);
+
+    const importResult = await importFromString<MockUnit>(
+      serialized,
+      mockHandlers,
+      { conflictResolution: 'ask' },
+    );
+
+    // Should detect conflict with unit-1 (existing ID)
+    // Conflict case returns success: true with data.conflicts
+    expect(importResult.success).toBe(true);
+    if (!importResult.success) return;
+    expect(importResult.data.conflicts).toBeDefined();
+    expect(importResult.data.conflicts!.length).toBeGreaterThan(0);
+    expect(
+      importResult.data.conflicts!.some(
+        (c: { bundleItemId: string }) => c.bundleItemId === 'unit-1',
+      ),
+    ).toBe(true);
+  });
+
+  it('should skip conflicts with skip resolution', async () => {
+    const result = await signedBundle('unit', mockUnits, testIdentity);
+    const serialized = serializeBundle(result);
+
+    const importResult = await importFromString<MockUnit>(
+      serialized,
+      mockHandlers,
+      { conflictResolution: 'skip' },
+    );
+
+    expect(importResult.success).toBe(true);
+    if (!importResult.success) return;
+    // unit-1 should be skipped (existing), unit-2 and unit-3 imported
+    expect(importResult.data.skippedCount).toBeGreaterThan(0);
+  });
+
+  it('should replace conflicts with replace resolution', async () => {
+    const result = await signedBundle('unit', mockUnits, testIdentity);
+    const serialized = serializeBundle(result);
+
+    const importResult = await importFromString<MockUnit>(
+      serialized,
+      mockHandlers,
+      { conflictResolution: 'replace' },
+    );
+
+    expect(importResult.success).toBe(true);
+    if (!importResult.success) return;
+    expect(importResult.data.replacedCount).toBeGreaterThan(0);
+  });
+
+  it('should reject bundles with invalid signatures and save nothing', async () => {
+    const result = await signedBundle('unit', mockUnits, testIdentity);
+    const tamperedBundle: IShareableBundle = {
+      ...result,
+      payload: JSON.stringify([{ id: 'fake', name: 'Tampered' }]),
+    };
+
+    const importResult = await importBundle<MockUnit>(
+      tamperedBundle,
+      mockHandlers,
+      { conflictResolution: 'skip' },
+    );
+
+    expect(importResult.success).toBe(false);
+    if (importResult.success) return;
+    expect(importResult.error.message).toContain(
+      'signature verification failed',
+    );
+    expect(savedItems).toHaveLength(0);
+  });
+
+  it('should track import source', async () => {
+    // Use units without conflicts
+    const noConflictUnits = [
+      {
+        id: 'unit-new-1',
+        name: 'New Mech 1',
+        tonnage: 50,
+        techBase: 'INNER_SPHERE',
+      },
+    ];
+
+    const result = await signedBundle('unit', noConflictUnits, testIdentity, {
+      description: 'Source tracking test',
+    });
+
+    await importFromString<MockUnit>(serializeBundle(result), mockHandlers, {
+      conflictResolution: 'skip',
+    });
+
+    expect(savedItems.length).toBe(1);
+    expect(savedItems[0].source.author.displayName).toBe(
+      'ExportImportTestUser',
+    );
+    expect(savedItems[0].source.originalId).toBe('unit-new-1');
+    expect(savedItems[0].source.bundleDescription).toBe('Source tracking test');
+  });
+});

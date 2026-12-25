@@ -6,6 +6,8 @@ import { describe, expect, it } from '@jest/globals';
 
 import type { Transaction } from '@/types/campaign/Transaction';
 
+import { recordTransaction } from '@/lib/finances/FinanceService';
+import { signFor, TRANSACTION_TYPE_SIGN } from '@/lib/finances/transactionSign';
 import { TransactionType } from '@/types/campaign/enums/TransactionType';
 import { Money } from '@/types/campaign/Money';
 
@@ -13,8 +15,6 @@ import {
   assertContractPayoutExactlyOnce,
   assertLedgerReconciles,
   assertSalaryPathMutualExclusion,
-  signFor,
-  TRANSACTION_TYPE_SIGN,
 } from '../ledger';
 
 function makeTx(overrides: Partial<Transaction> = {}): Transaction {
@@ -29,12 +29,6 @@ function makeTx(overrides: Partial<Transaction> = {}): Transaction {
 }
 
 describe('TRANSACTION_TYPE_SIGN / signFor', () => {
-  it('gives every declared TransactionType a definitive sign', () => {
-    for (const type of Object.values(TransactionType)) {
-      expect(() => signFor(type)).not.toThrow();
-    }
-  });
-
   it('classifies Income, Salvage, LoanDisbursement, and ContractPayment as additive', () => {
     expect(TRANSACTION_TYPE_SIGN[TransactionType.Income]).toBe(1);
     expect(TRANSACTION_TYPE_SIGN[TransactionType.Salvage]).toBe(1);
@@ -55,6 +49,18 @@ describe('TRANSACTION_TYPE_SIGN / signFor', () => {
 });
 
 describe('assertLedgerReconciles', () => {
+  it.each(Object.values(TransactionType))(
+    'accepts the balance the ledger gets by booking %s',
+    (type) => {
+      const before = new Money(1000);
+      const booked = recordTransaction(
+        { balance: before, transactions: [] },
+        makeTx({ type }),
+      );
+      assertLedgerReconciles(before, booked.transactions, booked.balance);
+    },
+  );
+
   it('passes when the ending balance equals starting balance + Income - a subtractive type in one run', () => {
     const starting = new Money(1000);
     const transactions = [

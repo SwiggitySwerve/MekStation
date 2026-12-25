@@ -29,7 +29,7 @@ import { SeededRandom } from '@/simulation/core/SeededRandom';
 import { GameSide, type IGameUnit } from '@/types/gameplay';
 import { type IIntent, nowIso } from '@/types/multiplayer/Protocol';
 
-import { STALE_LOBBY_AGE_MS, DurableMatchStore } from '../DurableMatchStore';
+import { DurableMatchStore } from '../DurableMatchStore';
 import { InMemoryMatchStore } from '../InMemoryMatchStore';
 import { ServerMatchHost } from '../ServerMatchHost';
 import { loseRival } from './missingRival.test-helpers';
@@ -155,23 +155,6 @@ describe('completed-match intent guard', () => {
     const host = await completedHost(store, true);
     await host.handleIntent(intent('unfinished'));
     expect((await store.getMatchMeta(MATCH_ID)).status).toBe('active');
-  });
-
-  it('keeps a naturally completed match however old it is', async () => {
-    const store = new DurableMatchStore({ path: ':memory:' });
-    try {
-      const host = await completedHost(store);
-      await host.handleIntent(intent('win'));
-      const meta = await store.getMatchMeta(MATCH_ID);
-      expect(
-        store.removeStaleLobbies(
-          Date.parse(meta.updatedAt) + 100 * STALE_LOBBY_AGE_MS,
-        ),
-      ).toBe(0);
-      expect((await store.getMatchMeta(MATCH_ID)).status).toBe('completed');
-    } finally {
-      store.close();
-    }
   });
 
   it('refuses an engine-mutating intent after the game ended', async () => {

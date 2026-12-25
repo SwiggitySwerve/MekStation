@@ -113,15 +113,10 @@ export interface IVehicleCritEffectResult {
   readonly ammoExplosion: boolean;
 }
 
-interface IVehicleCritEffectHandlerResult {
-  readonly state: IVehicleCombatState;
-  readonly ammoExplosion?: boolean;
-}
-
 type VehicleCritEffectHandler = (
   state: IVehicleCombatState,
   ctx: IVehicleCritEffectContext,
-) => IVehicleCritEffectHandlerResult;
+) => IVehicleCombatState;
 
 const noStateEffectKinds = new Set<VehicleCritKind>([
   'weapon_destroyed',
@@ -135,28 +130,26 @@ const noStateEffectKinds = new Set<VehicleCritKind>([
 const vehicleCritEffectHandlers: Partial<
   Record<VehicleCritKind, VehicleCritEffectHandler>
 > = {
-  crew_stunned: (state) => ({ state: stunCrew(state) }),
-  driver_hit: (state) => ({ state: applyDriverHit(state) }),
-  pilot_hit: (state) => ({ state: applyDriverHit(state) }),
-  commander_hit: (state) => ({ state: applyCommanderHit(state) }),
-  copilot_hit: (state) => ({ state: applyCommanderHit(state) }),
+  crew_stunned: (state) => stunCrew(state),
+  driver_hit: (state) => applyDriverHit(state),
+  pilot_hit: (state) => applyDriverHit(state),
+  commander_hit: (state) => applyCommanderHit(state),
+  copilot_hit: (state) => applyCommanderHit(state),
   crew_killed: (state) => ({
-    state: { ...state, destroyed: true, destructionCause: 'crew_killed' },
+    ...state,
+    destroyed: true,
+    destructionCause: 'crew_killed',
   }),
-  engine_hit: (state) => ({ state: applyEngineHit(state) }),
-  turret_jammed: (state, ctx) => ({
-    state: applyTurretJam(state, ctx.secondaryTurret === true),
-  }),
-  turret_locked: (state, ctx) => ({
-    state: applyTurretLocked(state, ctx.secondaryTurret === true),
-  }),
-  turret_destroyed: (state) => ({ state: applyTurretDestroyed(state) }),
-  rotor_damage: (state) => ({ state: applyRotorDamage(state) }),
+  engine_hit: (state) => applyEngineHit(state),
+  turret_jammed: (state, ctx) =>
+    applyTurretJam(state, ctx.secondaryTurret === true),
+  turret_locked: (state, ctx) =>
+    applyTurretLocked(state, ctx.secondaryTurret === true),
+  turret_destroyed: (state) => applyTurretDestroyed(state),
+  rotor_damage: (state) => applyRotorDamage(state),
   rotor_destroyed: (state) => ({
-    state: {
-      ...state,
-      motive: { ...state.motive, immobilized: true },
-    },
+    ...state,
+    motive: { ...state.motive, immobilized: true },
   }),
 };
 
@@ -222,9 +215,9 @@ export function applyVehicleCritEffect(
   }
 
   return {
-    state: handled.state,
+    state: handled,
     applied,
-    ammoExplosion: handled.ammoExplosion === true,
+    ammoExplosion: false,
   };
 }
 

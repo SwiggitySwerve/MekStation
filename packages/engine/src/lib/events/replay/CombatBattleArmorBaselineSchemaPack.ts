@@ -24,6 +24,8 @@ import { GameEventType } from '@/types/gameplay/GameSessionCoreTypes';
 
 import type { IReplayEventSchemaRegistration } from './ReplaySchemaRegistry';
 
+import { baselinePack, combatBaselineSchemaId } from './baselinePack';
+
 /** The ten battle-armor discriminants this pack owns. */
 export type CombatBattleArmorEventType =
   | GameEventType.TrooperKilled
@@ -145,24 +147,4 @@ export const COMBAT_BATTLE_ARMOR_EVENT_TYPES: readonly GameEventType[] =
  * composition into a `ReplaySchemaRegistry`.
  */
 export const COMBAT_BATTLE_ARMOR_BASELINE_SCHEMA_PACK: readonly IReplayEventSchemaRegistration[] =
-  Object.freeze(
-    (
-      Object.entries(COMBAT_BATTLE_ARMOR_PAYLOAD_SCHEMAS) as readonly [
-        GameEventType,
-        z.ZodType,
-      ][]
-    ).map(([eventType, schema]) =>
-      Object.freeze({
-        eventType,
-        targetSchemaVersion: 1,
-        schemas: [
-          {
-            schemaVersion: 1,
-            schemaId: `combat.${eventType}.v1`,
-            parse: (payload: unknown) => schema.parse(payload),
-          },
-        ],
-        transitions: [],
-      }),
-    ),
-  );
+  baselinePack(COMBAT_BATTLE_ARMOR_PAYLOAD_SCHEMAS, combatBaselineSchemaId);

@@ -44,17 +44,17 @@ import type {
   IBlkExportResult,
 } from './BlkExportServiceCore.types';
 
+import { exportBattleArmorUnit } from './BlkExportBattleArmor';
 import { blkQuirkBlocks } from './BlkExportCommon';
+import { exportInfantryUnit } from './BlkExportInfantry';
 import {
   exportVehicle,
   exportAerospace,
-  exportBattleArmor,
-  exportInfantry,
   exportProtoMech,
 } from './BlkExportServiceCore.exporters';
 
-// Re-export leaf types so existing consumers (BlkExportService.ts shim,
-// exporters.ts file, and downstream importers) keep working unchanged.
+// Re-export leaf types so existing consumers (exporters.ts file and downstream
+// importers) keep working unchanged.
 export type { ExportableBlkUnit } from './BlkExportServiceCore.types';
 
 /**
@@ -122,11 +122,11 @@ export class BlkExportService {
       }
 
       if (unitType === UnitType.BATTLE_ARMOR) {
-        return exportBattleArmor(unit as BattleArmorState | IBattleArmor);
+        return exportBattleArmorUnit(unit as BattleArmorState | IBattleArmor);
       }
 
       if (unitType === UnitType.INFANTRY) {
-        return exportInfantry(unit as InfantryState | IInfantry);
+        return exportInfantryUnit(unit as InfantryState | IInfantry);
       }
 
       if (unitType === UnitType.PROTOMECH) {

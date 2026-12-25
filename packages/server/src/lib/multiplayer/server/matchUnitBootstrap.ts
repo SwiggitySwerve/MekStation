@@ -15,23 +15,20 @@ import type {
 import type { TeamLayout } from '@/types/multiplayer/Lobby';
 import type { D6Roller } from '@/utils/gameplay/diceTypes';
 
-import { adaptAssignedDesign } from '@/engine/adapters/adaptAssignedDesign';
+import { adaptAssignedConstruction } from '@/engine/adapters/adaptAssignedDesign';
 import {
   adaptUnit,
   adaptUnitFromData,
 } from '@/engine/adapters/CompendiumAdapter';
-import { createMinimalGrid } from '@/engine/GameEngine.helpers';
 import { InteractiveSession } from '@/engine/InteractiveSession';
-import {
-  deriveAdaptedUnitsFromSession,
-  isCustomCombatUnitRef,
-} from '@/engine/InteractiveSession.recovery';
+import { deriveAdaptedUnitsFromSession } from '@/engine/InteractiveSession.recovery';
 import { battleCondition } from '@/lib/campaign/battle/battleCondition';
 import { buildMatchRoster } from '@/lib/multiplayer/matchRoster';
 import {
   buildHostGameUnitFromAdapted,
   parseBootstrapEnvironmentalConditions,
 } from '@/lib/multiplayer/server/matchHostBootstrapSeeds';
+import { isCustomCombatReference } from '@/services/units/customCombatDefinition';
 import { getNodeCanonicalUnitService } from '@/services/units/NodeCanonicalUnitService';
 import {
   readServerCustomCombatDefinition,
@@ -66,6 +63,7 @@ import { customVictoryToken } from '@/utils/gameplay/objectives/customCondition'
 import { missionVictoryToken } from '@/utils/gameplay/objectives/missionCondition';
 import { RETREAT_VICTORY_TOKEN } from '@/utils/gameplay/objectives/retreatCondition';
 import { withForceLeaders } from '@/utils/gameplay/pilotAbilityProjection';
+import { createEncounterGrid } from '@/utils/gameplay/sessionTerrain';
 import { logger } from '@/utils/logger';
 
 import type { CoopUnitRecord, CoopUnitRecords } from './coopMissionAdmission';
@@ -120,15 +118,6 @@ function startFacing(
   return side === GameSide.Player ? Facing.North : Facing.South;
 }
 
-function gameUnitFromAdapted(
-  entry: IMatchUnitBootstrapEntry,
-  side: GameSide,
-  adapted: IAdaptedUnit,
-  optionalRules: readonly string[],
-): IGameUnit {
-  return buildHostGameUnitFromAdapted(entry, side, adapted, optionalRules);
-}
-
 export class MatchUnitReferenceError extends Error {
   constructor(readonly unitRef: string) {
     super(`Unit bootstrap failed: unknown unitRef ${unitRef}`);
@@ -159,7 +148,7 @@ async function adaptBootstrapUnit(
     piloting: record?.skills?.piloting ?? entry.piloting,
   };
   const adapted = assigned
-    ? await adaptAssignedDesign(entry.unitRef, assigned, options)
+    ? adaptAssignedConstruction(entry.unitRef, assigned, options)
     : await adaptUnit(entry.unitRef, options, readCustom);
   if (!adapted) {
     throw new MatchUnitReferenceError(entry.unitRef);
@@ -176,7 +165,7 @@ async function adaptBootstrapUnit(
     position: entry.startHex ?? adapted.position,
     facing,
   };
-  const gameUnit = gameUnitFromAdapted(
+  const gameUnit = buildHostGameUnitFromAdapted(
     entry,
     side,
     adaptedWithRuntimeId,
@@ -302,7 +291,8 @@ export async function buildMatchHostBootstrapFromMeta(
     .filter((entry) => entry.gameUnit.side !== GameSide.Player)
     .map((entry) => entry.adapted);
 
-  const grid = createMinimalGrid(meta.config.mapRadius);
+  const { mapRadius, terrain, board } = meta.config;
+  const grid = createEncounterGrid({ radius: mapRadius, terrain, board });
   const deployRow = meta.config.fogOfWar
     ? hiddenDeployRow(meta.config.mapRadius)
     : undefined;
@@ -318,6 +308,20 @@ export async function buildMatchHostBootstrapFromMeta(
         freeForAll ? adapted.map((entry) => entry.adapted.position) : undefined,
       )
     : undefined;
+
+  // Each condition the match carries is its own token; a battle has them all.
+  const { crippleThreshold, forceRetreat, customObjective, mission } =
+    meta.config;
+  const victoryConditions = [
+    ...(crippleThreshold !== undefined
+      ? [crippleVictoryToken(crippleThreshold)]
+      : []),
+    ...(forceRetreat ? [RETREAT_VICTORY_TOKEN] : []),
+    ...(customObjective !== undefined
+      ? [customVictoryToken(customObjective)]
+      : []),
+    ...(mission ? [missionVictoryToken(mission)] : []),
+  ];
 
   return {
     sequencedTurns: true,
@@ -341,18 +345,7 @@ export async function buildMatchHostBootstrapFromMeta(
     ),
     linkage: buildHostBootstrapLinkage(meta),
     optionalRules,
-    ...(meta.config.crippleThreshold !== undefined && {
-      victoryConditions: [crippleVictoryToken(meta.config.crippleThreshold)],
-    }),
-    ...(meta.config.forceRetreat && {
-      victoryConditions: [RETREAT_VICTORY_TOKEN],
-    }),
-    ...(meta.config.customObjective !== undefined && {
-      victoryConditions: [customVictoryToken(meta.config.customObjective)],
-    }),
-    ...(meta.config.mission && {
-      victoryConditions: [missionVictoryToken(meta.config.mission)],
-    }),
+    ...(victoryConditions.length > 0 && { victoryConditions }),
     ...(environmentalConditions !== undefined
       ? { environmentalConditions }
       : {}),
@@ -370,7 +363,7 @@ export async function buildMatchHostBootstrapFromMeta(
 function isEngineRecoveredUnit(gameUnit: IGameUnit): boolean {
   return (
     gameUnit.customUnitDefinition !== undefined ||
-    isCustomCombatUnitRef(gameUnit.unitRef)
+    isCustomCombatReference(gameUnit.unitRef)
   );
 }
 
@@ -430,10 +423,9 @@ export async function deriveServerAdaptedUnits(
     }
     const copy = assigned.get(gameUnit.id);
     if (copy) {
-      const unit = await adaptAssignedDesign(gameUnit.unitRef, copy, {
+      const unit = adaptAssignedConstruction(gameUnit.unitRef, copy, {
         side: gameUnit.side,
       });
-      if (!unit) throw new MatchUnitReferenceError(gameUnit.unitRef);
       adapted.push({ ...unit, id: gameUnit.id });
       continue;
     }

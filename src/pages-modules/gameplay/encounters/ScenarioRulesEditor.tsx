@@ -24,6 +24,8 @@ import {
 } from '@/types/encounter';
 import { FORCED_WITHDRAWAL } from '@/utils/gameplay/morale/forcedWithdrawal';
 
+import { WholeNumberField } from './WholeNumberField';
+
 /** A primary objective; a mission is chosen by its name. */
 type PrimaryVictoryConditionType =
   | VictoryConditionType.DestroyAll
@@ -259,41 +261,31 @@ export function ScenarioRulesEditor({
           }))}
         />
 
-        <Input
+        <WholeNumberField
           label="Max Turns"
           variant="compact"
           id="turn-limit-input"
           data-testid="turn-limit-input"
-          type="number"
           min={mission ? 1 : 0}
           max={99}
-          // An empty field reads "No limit".
           placeholder="No limit"
-          value={turnLimit || ''}
+          emptyValue={mission ? undefined : 0}
+          value={turnLimit}
           disabled={disabled}
-          onChange={(event) =>
-            emitVictoryConditions({
-              turnLimit: clampInteger(Number(event.target.value), 0, 99),
-            })
-          }
+          onValue={(turns) => emitVictoryConditions({ turnLimit: turns })}
         />
 
         {primaryType === VictoryConditionType.Cripple ? (
-          <Input
+          <WholeNumberField
             label="Cripple Threshold %"
             variant="compact"
             id="cripple-threshold-input"
             data-testid="cripple-threshold-input"
-            type="number"
             min={1}
             max={100}
             value={threshold}
             disabled={disabled}
-            onChange={(event) =>
-              emitVictoryConditions({
-                threshold: clampInteger(Number(event.target.value), 1, 100),
-              })
-            }
+            onValue={(percent) => emitVictoryConditions({ threshold: percent })}
           />
         ) : null}
       </div>

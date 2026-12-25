@@ -8,7 +8,6 @@ import {
   GameEventType,
   LockState,
   GameSide,
-  GameStatus,
   type IGameEvent,
   type IGameSession,
   type IGameUnit,
@@ -124,7 +123,7 @@ function makeAdapter(initial: IGameSession): {
   const advancedPhases: GamePhase[] = [];
   const rejections: { reason: string; detail?: string }[] = [];
   const authority: IIntentTranslationAuthorityContext = {
-    movementGrid: createHexGrid({ radius: 8 }),
+    grid: createHexGrid({ radius: 8 }),
     movementByUnit: new Map([['guest-0', { walkMP: 4, runMP: 6, jumpMP: 0 }]]),
   };
 

@@ -12,7 +12,7 @@ import type { CarriedCriticalHit } from '@/types/gameplay/CampaignCondition';
 import type { IPilot } from '@/types/pilot/PilotInterfaces';
 
 import { readDeltaExitReason } from '@/lib/battle-session/outcome/deltaExitReason';
-import { CampaignPilotStatus } from '@/types/campaign/CampaignInterfaces.types';
+import { CampaignPilotStatus } from '@/types/campaign/CampaignPilotStatus';
 import {
   hasContractLifecycleRule,
   isContractInert,
@@ -45,7 +45,7 @@ import {
   healInjuries,
 } from '../medical/healing';
 import { transitionMissionStatus } from '../missionStatusMachine';
-import { awardKillXP, awardScenarioXP } from '../progression/xpAwards';
+import { battleXP } from '../progression/xpAwards';
 import { damagedPartsAfterRefit } from '../refit/refitDamagedParts';
 import { recoverWreck } from '../repair/beyondRepair';
 import { createDailyRandom } from '../utils/campaignRng';
@@ -100,8 +100,8 @@ function pilotFinalToRosterStatus(
  * Per PR4 of `wire-iperson-hard-cutover`: returns a per-pilot patch the
  * caller commits via `applyPilotPatches`. The personnel Map is gone.
  *
- * XP: awardScenarioXP / awardKillXP ignore the vault pilot, so a roster
- * entry earns the same XP with or without one. The XP goes on the roster
+ * XP: `battleXP` ignores the vault pilot, so a roster entry earns the same XP
+ * with or without one. The XP goes on the roster
  * patch (`xp`, `campaignXpEarned`); nothing is written to the vault pilot.
  *
  * Per audit finding D-8 (2026-06-09, W3.4): the patch also increments
@@ -118,7 +118,6 @@ export function applyPilotDelta(context: {
   readonly matchId: string;
   readonly pilotId: string;
   readonly delta: IUnitCombatDelta;
-  readonly outcomeWonByPlayer: boolean;
   readonly entry: ICampaignRosterEntry | null;
   readonly pilot: IPilot | null;
   readonly killCount?: number;
@@ -128,7 +127,6 @@ export function applyPilotDelta(context: {
     matchId,
     pilotId,
     delta,
-    outcomeWonByPlayer,
     entry,
     pilot,
     killCount = 0,
@@ -140,31 +138,12 @@ export function applyPilotDelta(context: {
     return null;
   }
 
-  // 1. XP — scenario participation always, kill bonus when present.
-  // Neither award reads `pilot`: an entry without a vault pilot earns XP too.
-  let xpDelta = 0;
-  let campaignXpDelta = 0;
-
-  const scenarioEvent = awardScenarioXP(entry, pilot, campaign.options);
-  if (scenarioEvent) {
-    xpDelta += scenarioEvent.amount;
-    campaignXpDelta += scenarioEvent.amount;
-  }
-
-  // Kill XP only awarded to player-side survivors who fought (basic
-  // heuristic; richer kill attribution will land in Wave 5 wiring).
-  if (delta.side === GameSide.Player && outcomeWonByPlayer) {
-    const killEvent = awardKillXP(
-      entry,
-      pilot,
-      Math.max(0, killCount),
-      campaign.options,
-    );
-    if (killEvent) {
-      xpDelta += killEvent.amount;
-      campaignXpDelta += killEvent.amount;
-    }
-  }
+  // 1. XP (`battleXP`). It does not read `pilot`: an entry without a vault
+  // pilot earns XP too.
+  const xpDelta = battleXP(entry, campaign.options, {
+    killed: delta.pilotState.finalStatus === PilotFinalStatus.KIA,
+    kills: killCount,
+  });
 
   // 2. Wound counter — accumulates on top of any pre-battle wounds.
   const newWounds = Math.min(6, entry.wounds + delta.pilotState.wounds);
@@ -211,7 +190,7 @@ export function applyPilotDelta(context: {
     wounds: newWounds,
     status: newStatus,
     xp: entry.xp + xpDelta,
-    campaignXpEarned: entry.campaignXpEarned + campaignXpDelta,
+    campaignXpEarned: entry.campaignXpEarned + xpDelta,
     // D-8: lifetime counters the auto-award checkers threshold against.
     // Participation in an applied outcome is one mission; kills come from
     // the after-action report's attribution for this unit.
@@ -588,7 +567,7 @@ export function playerWon(outcome: ICombatOutcome): boolean {
 /**
  * Apply an outcome's contract effects. Returns the updated contract,
  * the previous status, and whether the status flip is terminal (so the
- * caller can publish a `ContractFulfilled` event). Returns null when
+ * caller can settle the contract). Returns null when
  * no contract was bound to the outcome / id was unresolvable.
  */
 export function applyContractDelta(

@@ -82,7 +82,7 @@ describe('Lifecycle Event Factories', () => {
       const config = createTestConfig();
       const units = [createTestUnit()];
 
-      const event = createGameCreatedEvent('game-1', config, units);
+      const event = createGameCreatedEvent({ gameId: 'game-1', config, units });
 
       expect(event.type).toBe(GameEventType.GameCreated);
       expect(event.gameId).toBe('game-1');
@@ -100,7 +100,7 @@ describe('Lifecycle Event Factories', () => {
         createTestUnit({ id: 'unit-2', side: GameSide.Opponent }),
       ];
 
-      const event = createGameCreatedEvent('game-1', config, units);
+      const event = createGameCreatedEvent({ gameId: 'game-1', config, units });
       const payload = event.payload as {
         config: IGameConfig;
         units: readonly IGameUnit[];
@@ -122,7 +122,11 @@ describe('Lifecycle Event Factories', () => {
     });
 
     it('should have valid ISO timestamp', () => {
-      const event = createGameCreatedEvent('game-1', createTestConfig(), []);
+      const event = createGameCreatedEvent({
+        gameId: 'game-1',
+        config: createTestConfig(),
+        units: [],
+      });
 
       const timestamp = new Date(event.timestamp);
       expect(timestamp.toISOString()).toBe(event.timestamp);

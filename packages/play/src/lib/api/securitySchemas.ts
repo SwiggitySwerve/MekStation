@@ -2,23 +2,26 @@ import { z } from 'zod';
 
 import { MISSION_DEPLOY_LIMIT } from '@/lib/campaign/coop/missionPlaces';
 import { environmentalConditionsSchema } from '@/lib/events/replay/CombatLifecycleSharedSchemas';
-import { CUSTOM_OBJECTIVE_MAX_LENGTH } from '@/types/encounter';
+import { CUSTOM_OBJECTIVE_MAX_LENGTH, TerrainPreset } from '@/types/encounter';
 import {
   battleRadiusSchema,
   battleTurnLimitSchema,
 } from '@/types/gameplay/BattleLimits';
 import { FOG_DETAILS } from '@/types/gameplay/FogView';
 import { GameSide } from '@/types/gameplay/GameSessionCoreTypes';
-import { RangeBracket } from '@/types/gameplay/HexGridInterfaces';
 import {
   hasTwoSides,
   seatLayoutSpec,
   TeamLayoutSchema,
 } from '@/types/multiplayer/Lobby';
 import { MultiplayerEntityIdSchema } from '@/types/multiplayer/MultiplayerEntityId';
-import { SPA_UNIT_TYPES } from '@/types/pilot/SPADesignation';
+import {
+  PilotedUnitSchema,
+  UnitPickSchema,
+} from '@/types/multiplayer/UnitPick';
 import { ALL_GAME_SIDES } from '@/utils/gameplay/battleSides';
 import { canHideInformation } from '@/utils/gameplay/hiddenInformation';
+import { importedBoardSchema } from '@/utils/gameplay/importedBoard';
 import { minefieldSettingSchema } from '@/utils/gameplay/minefields/minefieldSetting';
 import { encounterMissionSchema } from '@/utils/gameplay/objectives/missionCondition';
 
@@ -100,38 +103,30 @@ const HexCoordinateSchema = z
   })
   .strict();
 
-/** A co-op unit: its pilot's abilities come from the server's records only. */
-const CoopUnitBootstrapEntrySchema = z
-  .object({
-    unitId: MultiplayerEntityIdSchema,
-    unitRef: MultiplayerEntityIdSchema,
-    side: z.enum(['player', 'opponent']),
-    name: z.string().trim().min(1).max(128).optional(),
-    pilotRef: MultiplayerEntityIdSchema.optional(),
-    gunnery: z.number().finite().int().min(0).max(8).optional(),
-    piloting: z.number().finite().int().min(0).max(8).optional(),
-    startHex: HexCoordinateSchema.optional(),
-  })
-  .strict();
+const PlacedUnitFields = {
+  unitId: MultiplayerEntityIdSchema,
+  name: z.string().trim().min(1).max(128).optional(),
+  startHex: HexCoordinateSchema.optional(),
+};
 
-const PilotChoiceSchema = z.string().trim().min(1).max(64).optional();
+/** A co-op unit: its pilot's abilities come from the server's records only. */
+const CoopUnitBootstrapEntrySchema = PilotedUnitSchema.extend({
+  ...PlacedUnitFields,
+  side: z.enum(['player', 'opponent']),
+});
 
 /** A hosted unit may also name its pilot's abilities and their choices. */
-const MatchUnitBootstrapEntrySchema = CoopUnitBootstrapEntrySchema.extend({
+const MatchUnitBootstrapEntrySchema = UnitPickSchema.extend({
+  ...PlacedUnitFields,
   side: z.enum(GameSide),
-  abilities: z.array(z.string().trim().min(1).max(64)).max(32).optional(),
-  designatedWeaponType: PilotChoiceSchema,
-  designatedWeaponCategory: PilotChoiceSchema,
   designatedTargetId: MultiplayerEntityIdSchema.optional(),
-  designatedRangeBracket: z.enum(RangeBracket).optional(),
-  designatedEnvironment: PilotChoiceSchema,
-  designatedClusterWeaponType: PilotChoiceSchema,
-  designatedUnitType: z.enum(SPA_UNIT_TYPES).optional(),
 });
 
 const MatchConfigSchema = z
   .object({
     mapRadius: battleRadiusSchema,
+    terrain: z.enum(TerrainPreset).optional(),
+    board: importedBoardSchema.optional(),
     turnLimit: battleTurnLimitSchema(1),
     crippleThreshold: z.number().int().min(1).max(100).optional(),
     forceRetreat: z.literal(true).optional(),
@@ -146,7 +141,11 @@ const MatchConfigSchema = z
     scenarioId: OptionalEntityIdSchema,
     encounterId: OptionalEntityIdSchema,
   })
-  .strict();
+  .strict()
+  .refine(({ board, mapRadius }) => !board || board.radius === mapRadius, {
+    message: 'The board does not have the size of the map',
+    path: ['board'],
+  });
 
 const CampaignRosterUnitSchema = z
   .object({
@@ -262,6 +261,18 @@ export const CreateMultiplayerMatchBodySchema =
       {
         message: 'Hidden information needs exactly two sides',
         path: ['config', 'fogOfWar'],
+      },
+    )
+    .refine(
+      ({ layout, config, unitBootstrap, coopCampaign }) =>
+        !config.fogOfWar ||
+        !layout ||
+        unitBootstrap === undefined ||
+        coopCampaign !== undefined,
+      {
+        message:
+          'With hidden information each player chooses their own unit in the lobby',
+        path: ['unitBootstrap'],
       },
     )
     .refine(

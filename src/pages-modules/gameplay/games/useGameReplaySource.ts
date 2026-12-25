@@ -42,7 +42,7 @@ export function useGameReplaySource(gameId: string): IGameReplaySource {
           setLoad({
             status: 'failed',
             message:
-              'Replay not found for this game. Retry or load a .jsonl file.',
+              'Replay not found for this game. Try again or load a .jsonl file.',
           });
           return;
         }
@@ -58,7 +58,8 @@ export function useGameReplaySource(gameId: string): IGameReplaySource {
         if (!cancelled)
           setLoad({
             status: 'failed',
-            message: 'Could not load the replay. Retry or load a .jsonl file.',
+            message:
+              'Could not load the replay. Try again or load a .jsonl file.',
           });
       },
     );

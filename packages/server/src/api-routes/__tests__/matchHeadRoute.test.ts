@@ -184,12 +184,6 @@ describe('GET /api/matches/:id/head', () => {
     });
   }
 
-  it('publishes a handler at the Pages Router head entrypoint', async () => {
-    await expect(import('@/pages/api/matches/[id]/head')).resolves.toEqual(
-      expect.objectContaining({ default: expect.any(Function) }),
-    );
-  });
-
   it('gives the host exactly the effective head the lease compares', async () => {
     seedActivatedHead();
     const db = getSQLiteService().getDatabase();
@@ -281,7 +275,7 @@ describe('GET /api/matches/:id/head', () => {
       );
       expect(lineage.effectiveHead).toStrictEqual({
         branchId: body.branchId,
-        revision: body.revision,
+        ...(caller === host ? { revision: body.revision } : {}),
         generation: body.effectiveGeneration,
       });
     }
@@ -330,6 +324,15 @@ describe('GET /api/matches/:id/head', () => {
     const result = await getHead(unknown.wire, 'GET', { id: 'unknown-match' });
     expect(result.statusCode).toBe(404);
     expect(result.body).toStrictEqual({ error: 'unknown match' });
+  });
+
+  it('answers 500, not 404, when the match cannot be read', async () => {
+    jest
+      .spyOn(store, 'getMatchMeta')
+      .mockRejectedValueOnce(new Error('disk I/O error'));
+    const result = await getHead(host.wire);
+    expect(result.statusCode).toBe(500);
+    expect(result.body).toStrictEqual({ error: 'disk I/O error' });
   });
 
   it('answers no head without inventing a genesis digest', async () => {

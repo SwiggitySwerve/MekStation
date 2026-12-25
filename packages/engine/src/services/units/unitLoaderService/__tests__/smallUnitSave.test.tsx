@@ -1,9 +1,5 @@
-import fs from 'fs';
-
-import {
-  exportBattleArmor,
-  exportProtoMech,
-} from '@/services/conversion/BlkExportServiceCore.exporters';
+import { exportBattleArmorUnit } from '@/services/conversion/BlkExportBattleArmor';
+import { exportProtoMech } from '@/services/conversion/BlkExportServiceCore.exporters';
 import { BlkParserService } from '@/services/conversion/BlkParserService';
 import { customUnitApiService } from '@/services/units/CustomUnitApiService';
 import { createBattleArmorHandler } from '@/services/units/handlers/BattleArmorUnitHandler';
@@ -40,7 +36,7 @@ function inspected(state: SmallState) {
   const exported =
     state.unitType === UnitType.PROTOMECH
       ? exportProtoMech(state)
-      : exportBattleArmor(state);
+      : exportBattleArmorUnit(state);
   if (!exported.success || !exported.content)
     throw new Error(JSON.stringify(exported));
   const document = new BlkParserService().parse(exported.content);
@@ -148,11 +144,6 @@ it.each(families)(
         return { id: row.id, result: 'fail', error: String(error) };
       }
     });
-    if (process.env.UL25C_REPORT)
-      fs.writeFileSync(
-        `${process.env.UL25C_REPORT}/${family}.json`,
-        JSON.stringify(results, null, 2),
-      );
     expect(results.filter((row) => row.result === 'fail')).toEqual([]);
   },
 );

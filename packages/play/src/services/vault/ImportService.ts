@@ -68,8 +68,7 @@ export async function importBundle<T>(
   // Parse and verify
   const parsed = await parseAndVerifyBundle<T>(bundle);
 
-  // Check signature if required
-  if (options.verifySignature !== false && !parsed.signatureValid) {
+  if (!parsed.signatureValid) {
     return {
       success: false,
       error: { message: 'Bundle signature verification failed' },
@@ -239,17 +238,6 @@ function getItemName(item: unknown): string {
     return String((item as { name: unknown }).name);
   }
   return 'Unknown';
-}
-
-// =============================================================================
-// Import IDs
-// =============================================================================
-
-/**
- * Generate a new unique ID for an imported item
- */
-export function generateImportId(): string {
-  return `import-${Date.now()}-${Math.random().toString(36).slice(2, 9)}`;
 }
 
 // =============================================================================

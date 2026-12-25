@@ -24,7 +24,6 @@ import {
   preferRegistryEquipment,
 } from '../equipmentBVCatalogData';
 import {
-  loadEquipmentCatalog,
   loadCatalogForEquipmentId,
   loadAmmunitionCatalog,
   createCatalogIndex,
@@ -33,11 +32,6 @@ import {
 } from './catalogLoader';
 import { normalizeEquipmentId } from './normalization';
 import { applyOneShotBVHeat } from './weaponHeat';
-
-/** BVCalculator.processWeapon: apply only to the launcher linked by Artemis. */
-export function getArtemisBVMultiplier(type?: 'iv' | 'v'): number {
-  return type === 'iv' || type === 'v' ? getWeaponLinkBVMultiplier(type) : 1;
-}
 
 /** BVCalculator.java:860-876 at 48fcb2f64: only a linked launcher is modified. */
 export type BVWeaponLinkType = 'iv' | 'v' | 'proto' | 'apollo' | 'risc';
@@ -60,15 +54,15 @@ function applyBVHeatOverride(
   const subType = (entry.subType ?? '').toLowerCase();
   const name = entry.name.toLowerCase();
 
-  if (subType.includes('ultra ac') || subType === 'ultra ac') {
+  if (subType.includes('ultra ac')) {
     return baseHeat * 2;
   }
 
-  if (subType.includes('rotary ac') || subType === 'rotary ac') {
+  if (subType.includes('rotary ac')) {
     return baseHeat * 6;
   }
 
-  if (subType.includes('streak srm') || subType === 'streak srm') {
+  if (subType.includes('streak srm')) {
     return baseHeat * 0.5;
   }
 
@@ -76,7 +70,7 @@ function applyBVHeatOverride(
   if (name.includes('ultra ac') || name.includes('ultra autocannon')) {
     return baseHeat * 2;
   }
-  if (name.includes('rotary ac') || name.includes('rotary ac/')) {
+  if (name.includes('rotary ac')) {
     return baseHeat * 6;
   }
   if (name.includes('streak srm')) {

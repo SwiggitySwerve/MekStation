@@ -193,9 +193,7 @@ const mockRosterState = {
   pilots: [],
   missionCount: 0,
   createMission: mockRosterCreateMission,
-  getUnitsWithReadiness: () => [],
   getMissionHistory: () => [],
-  getDeployableUnits: () => [],
 };
 jest.mock('@/stores/campaign/useCampaignRosterStore', () => ({
   useCampaignRosterStore: Object.assign(
@@ -336,6 +334,38 @@ describe('CampaignDashboardPage reactivity', () => {
       '/gameplay/campaigns/campaign-roster/personnel?intent=assign-pilot&unit=unit-light',
     );
     expect(link.closest('[role="alert"]')).toBeInTheDocument();
+  });
+
+  it('says the maxima are unavailable for a fought unit that has none', () => {
+    mockCampaignStore.getState().createCampaign('Alpha Lance', 'mercenary');
+    mockCampaignStore.getState().updateCampaign({
+      unitCombatStates: {
+        'unit-light': {
+          unitId: 'unit-light',
+          currentArmorPerLocation: { CT: 1 },
+          currentStructurePerLocation: {},
+          destroyedLocations: [],
+          destroyedComponents: [],
+          heatEnd: 0,
+          ammoRemaining: {},
+          combatReady: true,
+          lastCombatOutcomeId: null,
+          lastUpdated: '3025-06-15T00:00:00.000Z',
+        },
+      },
+    });
+    const units = ['unit-light', 'unit-fresh'].map((unitId) => ({
+      unitId,
+      unitRef: 'locust-lct-1v',
+      unitName: unitId,
+      chassisVariant: 'LCT-1V',
+      readiness: 'Ready' as const,
+    }));
+
+    render(<CampaignRosterCard units={units} />);
+
+    // Only the unit that has fought: the other has nothing to measure.
+    expect(screen.getAllByText('Maxima unavailable')).toHaveLength(1);
   });
 
   it('re-renders when the active campaign changes in the store', async () => {

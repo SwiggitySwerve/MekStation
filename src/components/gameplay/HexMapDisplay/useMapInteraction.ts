@@ -63,12 +63,7 @@ import {
   type CameraPoint,
   type ViewBox,
 } from './useMapInteraction.camera';
-import {
-  COMPACT_ZOOM_MAX,
-  FOCUS_BUMP_ZOOM,
-  ZOOM_MAX,
-  ZOOM_MIN,
-} from './useMapInteraction.constants';
+import { COMPACT_ZOOM_MAX, ZOOM_MAX } from './useMapInteraction.constants';
 import {
   useMapControlInsets,
   type IControlInsetOptions,
@@ -89,8 +84,6 @@ import {
   useMapLayerState,
   type IMapLayerInteractionState,
 } from './useMapLayerState';
-
-export { FOCUS_BUMP_ZOOM, ZOOM_MAX, ZOOM_MIN };
 
 export interface MapInteractionState
   extends IMapLayerInteractionState, MapInteractionHandlers {
@@ -234,6 +227,7 @@ export function useMapInteraction(
 
   const {
     clampPan,
+    pointerInPanUnits,
     moveLiveCamera,
     setCamera,
     setPan,
@@ -251,13 +245,13 @@ export function useMapInteraction(
     easeRafRef,
   });
   const handlers = useMapInteractionHandlers({
-    zoomLimit,
     preview,
     panRef: refs.panRef,
     zoomRef: refs.zoomRef,
     layerInteractionRef: refs.layerInteractionRef,
     dragRefs,
     clampPan,
+    pointerInPanUnits,
     zoomedCamera,
     moveLiveCamera,
   });

@@ -7,6 +7,8 @@ import type {
   IPlayerVisibleInterventionRecord,
 } from '@/types/interventions';
 
+import { MovementType } from '@/types/gameplay';
+
 import * as H from './addInteractiveCombatCoreUI.smoke.test-helpers';
 
 let mockRoute = {
@@ -141,6 +143,137 @@ describe('GameplayLayout tactical GM intervention wiring', () => {
     expect(
       screen.getByRole('link', { name: 'Close Game Master Tools' }),
     ).toHaveAttribute('href', '/gameplay/games/battle-1');
+  });
+
+  const width = window.innerWidth;
+  const resize = (value: number) =>
+    Object.defineProperty(window, 'innerWidth', {
+      configurable: true,
+      writable: true,
+      value,
+    });
+
+  describe('on a phone', () => {
+    beforeEach(() => resize(390));
+    afterEach(() => resize(width));
+
+    it('leaves the minimap off in the older layout, where it would cover the map', () => {
+      resize(width);
+      const wide = renderLayout({
+        session: H.createDemoSession(),
+        shellMode: 'gm',
+      });
+      expect(screen.getByTestId('minimap')).toBeInTheDocument();
+      wide.unmount();
+      resize(390);
+      renderLayout({ session: H.createDemoSession(), shellMode: 'gm' });
+      expect(screen.queryByTestId('minimap')).not.toBeInTheDocument();
+    });
+  });
+
+  describe.each([
+    ['a phone', 390, 'compact-battle'],
+    ['a wide screen', 1440, 'desktop-battle'],
+  ])('in the battle layout on %s', (_screen, size, battle) => {
+    beforeEach(() => resize(size));
+    afterEach(() => resize(width));
+
+    it('clears the map of the range, the arcs and the key of the unit whose turn it is', () => {
+      const demo = H.createDemoSession();
+      const session = {
+        ...demo,
+        currentState: {
+          ...demo.currentState,
+          phase: GamePhase.Movement,
+          sequencedTurns: true as const,
+        },
+      };
+      const show = (shellMode: 'combat' | 'gm') =>
+        renderLayout({
+          session,
+          interactiveSession: H.createInteractiveSessionStub(session),
+          selectedUnitId: 'unit-player-1',
+          resolveMovementHover: () => ({
+            movementRange: [
+              {
+                hex: { q: 1, r: 0 },
+                mpCost: 1,
+                movementType: MovementType.Walk,
+                reachable: true,
+              },
+            ],
+            hoverMovementInfo: undefined,
+            highlightPath: [],
+            hoverMpCost: undefined,
+            hoverUnreachable: false,
+          }),
+          shellMode,
+        });
+      const drawn = () =>
+        ['hex-overlay-1-0', 'firing-arc-overlay', 'map-paint-key'].filter(
+          (id) => screen.queryByTestId(id),
+        );
+      const played = show('combat');
+      expect(drawn()).toEqual(expect.arrayContaining(['firing-arc-overlay']));
+      const before = drawn();
+      played.unmount();
+      show('gm');
+      expect(screen.getByTestId(battle)).toBeInTheDocument();
+      expect(before.length).toBeGreaterThan(1);
+      expect(drawn()).toEqual([]);
+    });
+
+    it('opens the tools over the battle, without the orders of the unit', () => {
+      const demo = H.createDemoSession();
+      const session = {
+        ...demo,
+        currentState: {
+          ...demo.currentState,
+          phase: GamePhase.WeaponAttack,
+          sequencedTurns: true as const,
+        },
+      };
+      const preview = jest.fn(() => makePreview());
+      const onUnitSelect = jest.fn();
+      renderLayout({
+        session,
+        interactiveSession: H.createInteractiveSessionStub(session),
+        selectedUnitId: 'unit-player-1',
+        onUnitSelect,
+        shellMode: 'gm',
+        gmIntervention: { preview, approve: jest.fn() },
+      });
+      const panel = screen.getByTestId('compact-panel');
+      expect(panel).toHaveAttribute('data-battle-panel', 'orders');
+      expect(
+        within(panel).getByRole('heading', { name: 'Game Master Tools' }),
+      ).toBeVisible();
+      expect(
+        within(panel)
+          .getAllByRole('button')
+          .flatMap((button) => button.dataset.commandId ?? []),
+      ).toEqual(
+        expect.not.arrayContaining([expect.not.stringMatching(/^gm\./)]),
+      );
+      // The title says whose tools they are, so no button repeats it.
+      const damage = screen.getByTestId('command-btn-gm.set-damage');
+      expect(damage).toHaveTextContent(/^Set Damage$/);
+      expect(damage).toHaveAccessibleName('Set Damage (GM)');
+      // A tap picks the unit to correct and leaves the player's selection.
+      fireEvent.click(screen.getByTestId('unit-token-unit-opponent-1'));
+      expect(onUnitSelect).not.toHaveBeenCalled();
+      fireEvent.click(screen.getByTestId('command-btn-gm.set-damage'));
+      expect(preview).toHaveBeenLastCalledWith(
+        expect.objectContaining({
+          ctx: expect.objectContaining({ selectedUnitId: 'unit-opponent-1' }),
+        }),
+      );
+      // Closed, they open again from the corner, in every phase.
+      fireEvent.click(screen.getByTestId('compact-panel-close'));
+      expect(panel).not.toBeVisible();
+      fireEvent.click(screen.getByTestId('compact-orders'));
+      expect(panel).toBeVisible();
+    });
   });
 
   it('corrects any selected unit, also one whose turn it is not', () => {

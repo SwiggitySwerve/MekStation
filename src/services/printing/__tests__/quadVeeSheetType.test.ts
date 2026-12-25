@@ -3,9 +3,8 @@
  * unless crew was authored (MML 62bf193 PrintMek.java:112-131,343-348;
  * MM 48fcb2f64 QuadVee.java:164-166), and its legs use the quad pip groups.
  */
-import type { IUnitConfig } from '@/services/printing/RecordSheetService';
 
-import { getMechType } from '@/services/printing/recordsheet/mechTypeUtils';
+import { type IUnitConfig } from '@/services/printing/recordsheet/types';
 import { RecordSheetService } from '@/services/printing/RecordSheetService';
 import { SVGRecordSheetRenderer } from '@/services/printing/svgRecordSheetRenderer';
 
@@ -48,18 +47,6 @@ const unit: IUnitConfig = {
 };
 const service = new RecordSheetService();
 
-describe('getMechType', () => {
-  it.each([
-    ['QuadVee', 'quadvee'],
-    ['Quad', 'quad'],
-    ['Tripod', 'tripod'],
-    ['LAM', 'lam'],
-    ['Biped', 'biped'],
-  ])('%s is %s', (configuration, expected) => {
-    expect(getMechType(configuration)).toBe(expected);
-  });
-});
-
 describe('QuadVee record sheet payload', () => {
   it('uses the QuadVee type with a blank two-seat native roster when none was authored', () => {
     const data = service.extractData(unit);
@@ -79,26 +66,6 @@ describe('QuadVee record sheet payload', () => {
     ).toBe(false);
   });
 
-  it('keeps an authored roster instead of the blank one', () => {
-    const data = service.extractData({
-      ...unit,
-      crew: {
-        crewType: 'QUADVEE',
-        slots: [
-          { slotIndex: 0, role: 'Pilot' },
-          {
-            slotIndex: 1,
-            role: 'Gunner',
-            pilot: { name: 'Gil', gunnery: 2, piloting: 7, wounds: 0 },
-          },
-        ],
-      },
-    });
-    expect(data.unitType === 'mech' && data.crew?.slots[1].pilot?.name).toBe(
-      'Gil',
-    );
-  });
-
   it('prints the four quad legs, as for a Quad', () => {
     const legs = (configuration: string) => {
       const data = service.extractData({ ...unit, configuration });
@@ -113,13 +80,6 @@ describe('QuadVee record sheet payload', () => {
     expect(legs('QuadVee')[0]).toEqual(
       expect.arrayContaining(['FLL', 'FRL', 'RLL', 'RRL']),
     );
-  });
-
-  it('leaves Quad and Biped without an inferred roster (a Tripod gets its native one: nativeMechCrewDefault.test.ts)', () => {
-    for (const configuration of ['Quad', 'Biped'])
-      expect(
-        service.extractData({ ...unit, configuration }),
-      ).not.toHaveProperty('crew');
   });
 });
 

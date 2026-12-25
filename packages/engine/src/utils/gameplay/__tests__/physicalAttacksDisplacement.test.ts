@@ -9,7 +9,6 @@ import { createHexGrid, placeUnit } from '@/utils/gameplay/hexGrid';
 import {
   BATTLEMECH_MAX_DISPLACEMENT_ELEVATION_CHANGE,
   computeMissedChargeDisplacement,
-  computePushDisplacement,
   isValidDisplacement,
   translateHex,
 } from '@/utils/gameplay/physicalAttacks/displacement';
@@ -28,27 +27,20 @@ describe('physicalAttacks/displacement', () => {
   });
 
   describe('isValidDisplacement', () => {
-    it('returns false for off-map hexes', () => {
-      const grid = createHexGrid({ radius: 2 });
-      const offMap: IHexCoordinate = { q: 100, r: 100 };
-      expect(isValidDisplacement(grid, offMap)).toBe(false);
-    });
-
-    it('returns true for empty in-bounds hexes', () => {
-      const grid = createHexGrid({ radius: 2 });
-      expect(isValidDisplacement(grid, { q: 0, r: 0 })).toBe(true);
-    });
-
     it('returns false for occupied hexes (different unit)', () => {
       let grid = createHexGrid({ radius: 2 });
       grid = placeUnit(grid, { q: 0, r: 0 }, 'unit-a');
-      expect(isValidDisplacement(grid, { q: 0, r: 0 }, 'unit-b')).toBe(false);
+      expect(
+        isValidDisplacement(grid, { q: 0, r: 0 }, { excludeUnitId: 'unit-b' }),
+      ).toBe(false);
     });
 
     it('returns true when the occupying unit is the one being displaced', () => {
       let grid = createHexGrid({ radius: 2 });
       grid = placeUnit(grid, { q: 0, r: 0 }, 'unit-a');
-      expect(isValidDisplacement(grid, { q: 0, r: 0 }, 'unit-a')).toBe(true);
+      expect(
+        isValidDisplacement(grid, { q: 0, r: 0 }, { excludeUnitId: 'unit-a' }),
+      ).toBe(true);
     });
 
     it('rejects BattleMech displacement climbs above the source-backed elevation cap', () => {
@@ -151,15 +143,6 @@ describe('physicalAttacks/displacement', () => {
       expect(dest).toEqual(
         translateHex(source, ((Facing.North + 5) % 6) as Facing),
       );
-    });
-  });
-
-  describe('computePushDisplacement', () => {
-    it('returns the hex one step in the attacker facing from target', () => {
-      const target: IHexCoordinate = { q: 2, r: -1 };
-      const dest = computePushDisplacement(target, Facing.North);
-      const expected = translateHex(target, Facing.North);
-      expect(dest).toEqual(expected);
     });
   });
 });

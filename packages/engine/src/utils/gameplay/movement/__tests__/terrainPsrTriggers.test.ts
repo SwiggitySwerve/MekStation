@@ -246,6 +246,7 @@ describe('planMovementTerrainEffects (shared movement terrain PSR producer)', ()
     const turnAfter = (moved: number): TerrainBearingMovementStep[] => [
       ...Array.from({ length: moved }, (_, index) => forward(index, C, C)),
       { kind: 'turn', index: moved, at: A },
+      forward(moved + 1, A, B),
     ];
     const cases = [
       [1, -1],
@@ -364,10 +365,11 @@ describe('planMovementTerrainEffects (shared movement terrain PSR producer)', ()
     expect(plan({ ...jump, tonnage: 40 })).toEqual([]);
     expect(plan(jump)).toEqual([]);
     expect(plan({ ...jump, tonnage: 50, unitType: 'Tank' })).toEqual([]);
-    // The ground floor carries anything (BuildingCollapseHandler.java:205-215).
-    expect(plan({ terrain, steps: [forward(2, A, B)], tonnage: 50 })).toEqual(
-      [],
-    );
+    // The ground floor carries anything (BuildingCollapseHandler.java:205-215);
+    // walking in only breaks the wall.
+    expect(
+      codes(plan({ terrain, steps: [forward(2, A, B)], tonnage: 50 })),
+    ).toEqual([PSRTrigger.EnteringBuilding]);
   });
 
   it('T-X9 effects keep step order, and per step water then entered terrain', () => {
@@ -414,6 +416,7 @@ describe('terrain PSR fall eligibility (MegaMek Mek.canFall and checkWaterMove)'
       forward(1, C, C),
       forward(2, C, C),
       { kind: 'turn', index: 3, at: A } as TerrainBearingMovementStep,
+      forward(4, A, B),
     ],
     movementType: MovementType.Run,
   };

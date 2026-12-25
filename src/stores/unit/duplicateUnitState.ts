@@ -19,12 +19,9 @@ import type { ISerializedFluff } from '@/types/unit/UnitSerialization';
 import type { ArmActuatorConfig } from '@/utils/construction/slotOperations/topology';
 
 import { getEditableUnitSnapshot } from '@/unit-editor/unitEditSnapshot';
-import {
-  generateUnitId,
-  type ISelectionMemory,
-  type UnitState,
-} from '@/unit-editor/unitState';
+import { type ISelectionMemory, type UnitState } from '@/unit-editor/unitState';
 import { cloneSerializedStructure } from '@/utils/serialization/structureMetadata';
+import { generateUUID } from '@/utils/uuid';
 
 function clonePlainValue<T>(value: T): T {
   if (Array.isArray(value)) {
@@ -84,7 +81,7 @@ function cloneArmActuators(
 function cloneMountedEquipmentWithFreshIds(
   equipment: readonly IMountedEquipmentInstance[],
 ): IMountedEquipmentInstance[] {
-  const freshIds = equipment.map(() => generateUnitId());
+  const freshIds = equipment.map(() => generateUUID());
   const idMap = new Map<string, string>();
   equipment.forEach((item, index) => {
     if (!idMap.has(item.instanceId)) {
@@ -162,7 +159,7 @@ export function buildDuplicateUnitState(
 
   return {
     ...snapshot,
-    id: generateUnitId(),
+    id: generateUUID(),
     name: newName ?? `${sourceState.name} (Copy)`,
     fluff: cloneFluff(snapshot.fluff),
     crewSeats: cloneCrewSeats(snapshot.crewSeats),

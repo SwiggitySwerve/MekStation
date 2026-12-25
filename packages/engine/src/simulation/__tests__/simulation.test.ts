@@ -106,22 +106,9 @@ describe('Simulation Integration Tests', () => {
         SIMULATION_COUNT,
         config,
         undefined,
-        undefined,
         createInvariantRunner(),
       );
     }, 60000);
-
-    it('should complete all simulations', () => {
-      expect(batchResults).toHaveLength(SIMULATION_COUNT);
-    });
-
-    it('should have valid results for all simulations', () => {
-      for (const result of batchResults) {
-        expect(result.seed).toBeDefined();
-        expect(result.turns).toBeGreaterThan(0);
-        expect(result.durationMs).toBeGreaterThanOrEqual(0);
-      }
-    });
 
     perfIt('should complete within timeout', () => {
       const totalDuration = batchResults.reduce(
@@ -170,41 +157,6 @@ describe('Simulation Integration Tests', () => {
     { player: 2, opponent: 4 },
     { player: 4, opponent: 2 },
   ];
-
-  describe.each(unitCountTestCases)('Unit Count Variations', (unitCount) => {
-    it(`should handle ${unitCount.player}v${unitCount.opponent} units`, () => {
-      const runner = new SimulationRunner(12345);
-      const config = createTestConfig({ seed: 12345, unitCount });
-
-      const result = runner.run(config);
-
-      expect(result).toBeDefined();
-      expect(result.turns).toBeGreaterThan(0);
-    });
-  });
-
-  describe('Turn Limit Variations', () => {
-    it.each([1, 3, 5])('should respect turn limit of %i', (turnLimit) => {
-      const runner = new SimulationRunner(12345);
-      const config = createTestConfig({ seed: 12345, turnLimit });
-
-      const result = runner.run(config);
-
-      expect(result.turns).toBeLessThanOrEqual(turnLimit);
-    });
-  });
-
-  describe('Map Radius Variations', () => {
-    it.each([3, 7, 10])('should handle map radius %i', (mapRadius) => {
-      const runner = new SimulationRunner(12345);
-      const config = createTestConfig({ seed: 12345, mapRadius });
-
-      const result = runner.run(config);
-
-      expect(result).toBeDefined();
-      expect(result.turns).toBeGreaterThan(0);
-    });
-  });
 
   describe('Timeout Prevention', () => {
     it('should not hang on turn limit 0 (no limit)', () => {

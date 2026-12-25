@@ -7,10 +7,10 @@
 import type { ResultType } from '@/types/common/result';
 import type { ISerializedUnitEnvelope as ISerializedUnitEnvelopeGeneric } from '@/types/unit/UnitSerialization';
 
-import type { Era } from '../enums/Era';
 import type { RulesLevel } from '../enums/RulesLevel';
 import type { TechBase } from '../enums/TechBase';
 import type { WeightClass } from '../enums/WeightClass';
+import type { Era } from '../temporal/Era';
 
 /**
  * Custom unit record as stored in database
@@ -74,12 +74,10 @@ export interface IVersionRecord extends IVersionEntry {
 /**
  * Version metadata for listing
  */
-export interface IVersionMetadata {
-  readonly version: number;
-  readonly savedAt: string;
-  readonly notes: string | null;
-  readonly revertSource: number | null;
-}
+export type IVersionMetadata = Pick<
+  IVersionEntry,
+  'version' | 'savedAt' | 'notes' | 'revertSource'
+>;
 
 /**
  * Create unit request
@@ -98,14 +96,7 @@ export interface ICreateUnitRequest {
   readonly notes?: string;
 }
 
-/**
- * Update unit request
- *
- * Note: `data` is intentionally typed as Record<string, unknown> because:
- * - It represents a serialized unit from various sources
- * - The actual structure varies by unit type
- * - Runtime validation is performed before persisting
- */
+/** Update unit request */
 export interface IUpdateUnitRequest {
   /** Serialized unit data (ISerializedUnit) - validated at runtime */
   readonly data: Record<string, unknown>;
@@ -171,17 +162,13 @@ export interface ICloneNameSuggestion {
  * Serialized unit envelope for export/import.
  *
  * Specialised alias of the generic `ISerializedUnitEnvelope` from
- * `@/types/unit/UnitSerialization` (the single source-of-truth definition,
- * PR6 collapse). The persistence layer pins the inner `unit` payload to a
+ * `@/types/unit/UnitSerialization` (the single source-of-truth
+ * definition). The persistence layer pins the inner `unit` payload to a
  * loose `Record<string, unknown>` because:
  * - Import files come from external sources (user uploads, other apps, etc.)
  * - Format must remain flexible for backward/forward compatibility
  * - Strict validation happens during the import process
  * - Type safety is enforced at the service layer, not the file format layer
- *
- * Persistence keeps a dedicated alias because `src/types/index.ts`
- * namespaces the persistence barrel (`export * as persistence`) to avoid
- * collision with the typed `unit` re-exports at the top-level barrel.
  */
 export type ISerializedUnitEnvelope = ISerializedUnitEnvelopeGeneric<
   Record<string, unknown>

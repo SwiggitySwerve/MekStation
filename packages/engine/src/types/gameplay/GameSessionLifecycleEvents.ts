@@ -1,6 +1,5 @@
 /**
  * Game session lifecycle event payloads
- * Extracted from GameSessionInterfaces.ts to keep focused type modules under the lint line cap.
  */
 
 import type { IBattleMission } from '@/types/scenario/BattleMission';
@@ -76,6 +75,18 @@ export interface IGameCreatedPayload {
    * recorded before this does not carry it.
    */
   readonly wholeTorsoLoss?: true;
+  /**
+   * A melee hit counts once in the damage of its phase, on the locations it
+   * lands on. An alternating battle and the automatic runner always count so. A
+   * battle recorded before this counts the attack's total as well.
+   */
+  readonly meleeDamageOnce?: true;
+  /**
+   * A ground move sets its mines off hex by hex (`gameSessionMoveMines.ts`). In
+   * a battle recorded before this they go off after the whole move. Every
+   * battle says so, mined or not: the field must not tell of hidden mines.
+   */
+  readonly minesMetOnTheWay?: true;
   /** Game configuration */
   readonly config: IGameConfig;
   /** Participating units */
@@ -92,7 +103,7 @@ export interface IGameCreatedPayload {
    */
   readonly c3Network?: IC3NetworkState;
   /**
-   * Per `link-encounters-to-replays` PR 3: encounter snapshot stamped at
+   * Encounter snapshot stamped at
    * session creation when the session originated from
    * `EncounterService.launchEncounter` (or a pre-battle launch handler
    * carrying an encounter context). Optional so non-encounter sessions
@@ -184,6 +195,11 @@ export interface IPhaseChangedPayload {
   readonly toPhase: GamePhase;
   /** Vehicles whose crews picked off their iNarc pods as the turn ended. */
   readonly sweptINarcPods?: readonly string[];
+  /**
+   * Units that take no turn in the new phase for a reason only their side is
+   * told. Whose turn it is stays known to all, so this is told without the why.
+   */
+  readonly sittingOut?: readonly string[];
 }
 
 /** One side's initiative in a free-for-all battle. */
@@ -228,10 +244,9 @@ export interface IInitiativeRolledPayload {
   /** Free-for-all battles only: every side's rolls, in seat order. */
   readonly sideRolls?: readonly ISideInitiativeRoll[];
   /**
-   * Per `add-authoritative-roll-arbitration` (Wave 3a): every individual
-   * d6 the server consumed to produce this event, in consumption order
-   * (typically 4: player d6 + d6, opponent d6 + d6). OPTIONAL so legacy
-   * single-player / hot-seat resolvers (which don't go through the
+   * Every individual d6 the server consumed to produce this event, in
+   * consumption order (typically 4: player d6 + d6, opponent d6 + d6). OPTIONAL
+   * so legacy single-player / hot-seat resolvers (which don't go through the
    * `RollCapture` wrapper) keep working without filling this in. The
    * multiplayer client renders dice straight from this array.
    */

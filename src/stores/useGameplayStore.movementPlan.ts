@@ -18,7 +18,7 @@ import { movementAsMade } from '@/utils/gameplay/movement/movementAsMade';
 
 import type { GetFn, SetFn } from './useGameplayStore.combatFlowTypes';
 
-import { useAnimationQueue } from './useAnimationQueue';
+import { movementAnimationIdFor, useAnimationQueue } from './useAnimationQueue';
 import { InteractivePhase } from './useGameplayStore.helpers';
 import { allowIntentInPhase } from './useGameplayStore.phaseGuard';
 
@@ -367,7 +367,7 @@ export function goProneActiveUnitLogic(get: GetFn, set: SetFn): void {
 
 /**
  * Commit a runtime movement-state change for the selected unit without
- * locking movement. Conversion and infantry mount/dismount controls use this
+ * locking movement. Conversion and altitude controls use this
  * to force the same replayable state event consumed by movement projection and
  * commit validation, then keep the unit selected so the map immediately
  * recomputes the overlay in the new mode.
@@ -397,13 +397,12 @@ export function applyRuntimeMovementStateForSelectedUnitLogic(
 
   interactiveSession.applyRuntimeMovementState(unitId, patch);
   const nextSession = interactiveSession.getSession();
-  const validMoves = interactiveSession.getAvailableActions(unitId).validMoves;
 
   set({
     session: nextSession,
     interactivePhase: InteractivePhase.SelectMovement,
     plannedMovement: null,
-    validMovementHexes: validMoves,
+    validMovementHexes: [],
     ui: { ...get().ui, selectedUnitId: unitId },
   });
 }
@@ -429,7 +428,7 @@ function enqueueCommittedMovementAnimation(args: {
   if (!mode || path.length <= 1) return;
 
   useAnimationQueue.getState().enqueue({
-    id: `movement-${movementEvent.id}`,
+    id: movementAnimationIdFor(movementEvent.id),
     mapId: args.session.id,
     unitId: args.unitId,
     kind: 'movement',

@@ -17,7 +17,6 @@ interface IRuleResultDiagnostics {
   readonly errors?: readonly IUnitValidationError[];
   readonly warnings?: readonly IUnitValidationError[];
   readonly infos?: readonly IUnitValidationError[];
-  readonly executionTime?: number;
 }
 
 interface IRuleErrorOptions {
@@ -38,14 +37,8 @@ export function createRuleResult(
     [...(diagnostics.errors ?? [])],
     [...(diagnostics.warnings ?? [])],
     [...(diagnostics.infos ?? [])],
-    diagnostics.executionTime ?? 0,
+    0,
   );
-}
-
-export function createEmptyRuleResult(
-  rule: RuleIdentity,
-): IUnitValidationRuleResult {
-  return createRuleResult(rule);
 }
 
 export function createRuleError(

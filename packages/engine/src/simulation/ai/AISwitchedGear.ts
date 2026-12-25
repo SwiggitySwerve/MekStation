@@ -31,6 +31,7 @@ import {
   missileHitModifier,
   missileShotContext,
 } from '@/utils/gameplay/missileGuidance';
+import { calculateMovementHeat } from '@/utils/gameplay/movement';
 import { calculatePhysicalDamage } from '@/utils/gameplay/physicalAttacks';
 import { lightUpOrderId } from '@/utils/gameplay/searchlights';
 import { armShields } from '@/utils/gameplay/shields';
@@ -47,7 +48,11 @@ import { entryAt } from '@/utils/indexed';
 import type { IAttackEvent } from './AIPlayerEvents';
 import type { IAIUnitState, IWeapon } from './types';
 
-import { computeMovementHeat } from './BotPlayerRetreatSignals';
+/** The gear a plan sets before the unit fires. */
+export type IShotPlan = Pick<
+  IAttackEvent['payload'],
+  'ammoFeeds' | 'flipArms' | 'turnMounts'
+>;
 
 export type GearOrder =
   | {
@@ -83,7 +88,7 @@ function heatAtTurnEnd({ attack, shooter }: IGearSituation): number {
     }, 0);
   return (
     shooter.heat +
-    computeMovementHeat(shooter.movementType, shooter.hexesMoved) +
+    calculateMovementHeat(shooter.movementType, shooter.hexesMoved) +
     (shooter.standUpHeatThisTurn ?? 0) +
     fired -
     (shooter.heatDissipation ?? 0)
@@ -314,14 +319,15 @@ function ecmOrders({
   return order === mode ? [] : [{ kind: 'UnitOrder', order }];
 }
 
-/** The flip and the mounts' turns the chosen shots were planned with. */
-export function plannedTurnOrders(
-  attack: IAttackEvent | null,
+/** The flip, the mounts' turns and the rounds the shots were planned with. */
+export function plannedShotOrders(
+  plan: IShotPlan | undefined,
 ): readonly (GearOrder & { readonly kind: 'SwitchEquipment' })[] {
-  const { flipArms, turnMounts = [] } = attack?.payload ?? {};
+  const { ammoFeeds = [], flipArms, turnMounts = [] } = plan ?? {};
   return [
     ...(flipArms ? [{ weaponId: ARM_FLIP_ORDER_ID, on: true }] : []),
     ...turnMounts,
+    ...ammoFeeds.map((weaponId) => ({ weaponId, on: true })),
   ].map((order) => ({ kind: 'SwitchEquipment', ...order }));
 }
 
@@ -352,6 +358,6 @@ export function chooseGearOrders(
     ...ecmOrders(situation),
     ...vibrobladeOrders(situation),
     ...shieldOrders(situation),
-    ...plannedTurnOrders(situation.attack),
+    ...plannedShotOrders(situation.attack?.payload),
   ];
 }

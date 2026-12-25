@@ -19,7 +19,7 @@ import {
   useCampaignStore,
 } from '@/stores/campaign/useCampaignStore';
 import { usePilotStore } from '@/stores/usePilotStore';
-import { CampaignPilotStatus } from '@/types/campaign/CampaignInterfaces.types';
+import { CampaignPilotStatus } from '@/types/campaign/CampaignPilotStatus';
 import { createGuestCoopSession } from '@/types/campaign/CoopSession';
 import { CampaignPersonnelRole } from '@/types/campaign/enums/CampaignPersonnelRole';
 import { MissionStatus } from '@/types/campaign/enums/MissionStatus';
@@ -146,7 +146,7 @@ describe('PostBattleReviewPage — Return to Campaign CTA', () => {
     fireEvent.click(screen.getByTestId('apply-outcome-cta'));
 
     expect(store.getState().reviewReady('match-001')).toBe(false);
-    expect(store.getState().getReviewedAt('match-001')).not.toBeNull();
+    expect(store.getState().reviewedBattleIds['match-001']).toBeDefined();
     expect(store.getState().getPendingOutcomeCount()).toBe(0);
   });
 });
@@ -250,6 +250,43 @@ describe('PostBattleReviewPage — Apply before the pilot vault loaded (review F
     );
   });
 
+  it('previews kill XP from the kills on the campaign roster', () => {
+    const store = seedUnloadedVault(200);
+    const { campaign } = store.getState();
+    store.getState().updateCampaign({
+      options: {
+        ...campaign!.options,
+        scenarioXP: 0,
+        killsForXP: 4,
+        killXPAward: 7,
+      },
+    });
+    const outcome = makeOutcome();
+    const unit = {
+      unitId: 'unit-1',
+      side: GameSide.Player,
+      designation: 'Unit 1',
+      damageDealt: 0,
+      damageReceived: 0,
+      kills: 1,
+      heatProblems: 0,
+      physicalAttacks: 0,
+      xpPending: true as const,
+    };
+    store.setState({
+      pendingBattleOutcomes: [
+        { ...outcome, report: { ...outcome.report, units: [unit] } },
+      ],
+    });
+    useCampaignRosterStore
+      .getState()
+      .applyPilotPatches(new Map([[PILOT, { campaignKills: 3 }]]));
+    render(<PostBattleReviewPage />);
+    expect(screen.getByTestId('pilot-row-unit-1')).toHaveTextContent(
+      'XP Gain: +7',
+    );
+  });
+
   it('loads the vault, then applies: the roster and the record each move by one, and the record is saved', async () => {
     seedUnloadedVault(200);
     render(<PostBattleReviewPage />);
@@ -286,14 +323,14 @@ describe('PostBattleReviewPage — Apply before the pilot vault loaded (review F
     // The pilot API is back: the retry has to load the vault (async) first.
     mockPilotApi(200);
     fireEvent.click(retry);
-    expect(retry).toHaveTextContent('Retrying…');
+    expect(retry).toHaveTextContent('Trying Again…');
 
     await waitFor(() =>
       expect(routerPush).toHaveBeenCalledWith(
         expect.stringContaining('pendingBattle=match-001'),
       ),
     );
-    expect(screen.queryByText('Retrying…')).not.toBeInTheDocument();
+    expect(screen.queryByText('Trying Again…')).not.toBeInTheDocument();
     expect(missions()).toBe(1);
     expect(records()).toEqual(['match-001']);
     expect(requests).toEqual([
@@ -378,6 +415,37 @@ describe('PostBattleReviewPage — salvage and repairs before the day advances',
     expect(store.getState().reviewReady('match-001')).toBe(true);
   });
 
+  // The badge shows what applying leaves the contract at.
+  it.each([
+    ['a turn-limit end', 1, CombatEndReason.TurnLimit, 'Partial Success'],
+    ['a staged contract', 2, CombatEndReason.Destruction, 'In Progress'],
+  ])('shows the contract status after %s', (_, rules, endReason, label) => {
+    const store = seedBattle();
+    const contract = store.getState().campaign!.missions.get('contract-1')!;
+    store.getState().updateCampaign({
+      missions: new Map([
+        [
+          contract.id,
+          {
+            ...contract,
+            lifecycleRulesVersion: rules,
+            lifecycle: {
+              termDays: 90,
+              results: [],
+              installments: { paidThrough: 0, creditedCents: 0 },
+            },
+          },
+        ],
+      ]),
+    });
+    const queued = store.getState().pendingBattleOutcomes[0];
+    store.setState({ pendingBattleOutcomes: [{ ...queued, endReason }] });
+
+    render(<PostBattleReviewPage />);
+
+    expect(screen.getByTestId('contract-status')).toHaveTextContent(label);
+  });
+
   it('shows the recorded report instead of a preview', () => {
     const store = seedBattle();
     store.getState().updateCampaign({
@@ -404,6 +472,42 @@ describe('PostBattleReviewPage — salvage and repairs before the day advances',
     expect(
       screen.queryByTestId('settlement-preview-note'),
     ).not.toBeInTheDocument();
+  });
+
+  it('counts the damage another waiting battle did to the same unit', () => {
+    const store = seedBattle();
+    const [queued] = store.getState().pendingBattleOutcomes;
+    store.getState().enqueueOutcome({
+      ...queued,
+      matchId: 'match-002',
+      unitDeltas: [{ ...queued.unitDeltas[0], internalsRemaining: { CT: 6 } }],
+    });
+
+    render(<PostBattleReviewPage />);
+
+    expect(screen.getByTestId('repair-ticket-count')).toHaveTextContent('2');
+  });
+
+  it('opens a battle again after it was applied, with nothing left to apply', async () => {
+    const store = seedBattle();
+    const first = render(<PostBattleReviewPage />);
+    fireEvent.click(screen.getByTestId('apply-outcome-cta'));
+    await waitFor(() => expect(routerPush).toHaveBeenCalled());
+    first.unmount();
+    expect(store.getState().pendingBattleOutcomes).toEqual([]);
+    const settled = store.getState().campaign;
+
+    render(<PostBattleReviewPage />);
+
+    expect(
+      await screen.findByTestId('salvage-candidate-enemy-1'),
+    ).toHaveTextContent('Locust LCT-1V');
+    expect(screen.getByTestId('repair-ticket-count')).toHaveTextContent('1');
+    expect(screen.getByTestId('apply-outcome-cta')).toBeDisabled();
+    expect(
+      screen.getByText('This outcome is already part of the campaign.'),
+    ).toBeInTheDocument();
+    expect(store.getState().campaign).toBe(settled);
   });
 
   it('tells a co-op guest that the host decides, and writes no vault record', async () => {

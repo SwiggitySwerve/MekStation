@@ -33,50 +33,50 @@ export function applyAirMekLandingControlPSR(
 
   let currentSession = appendEvent(
     session,
-    createPSRTriggeredEvent(
-      session.id,
-      session.events.length,
-      session.currentState.turn,
-      session.currentState.phase,
+    createPSRTriggeredEvent({
+      gameId: session.id,
+      sequence: session.events.length,
+      turn: session.currentState.turn,
+      phase: session.currentState.phase,
       unitId,
-      psr.reason,
-      psr.additionalModifier,
-      psr.triggerSource,
-      unit?.piloting,
-      psr.reasonCode,
-    ),
+      reason: psr.reason,
+      additionalModifier: psr.additionalModifier,
+      triggerSource: psr.triggerSource,
+      basePilotingSkill: unit?.piloting,
+      reasonCode: psr.reasonCode,
+    }),
   );
 
   const componentDamage =
     unitState.componentDamage ?? buildDefaultComponentDamageState();
-  const result = resolvePSR(
-    unit?.piloting ?? 5,
+  const result = resolvePSR({
+    pilotingSkill: unit?.piloting ?? 5,
     psr,
     componentDamage,
-    unitState.pilotWounds,
+    pilotWounds: unitState.pilotWounds,
     diceRoller,
-    {
-      ...buildPsrUnitModifierInputs(unitState, unit),
-      gyroType: unitState.gyroType ?? unit?.gyroType,
-      optionalRules: session.config.optionalRules,
-    },
-  );
+    ...buildPsrUnitModifierInputs(unitState, unit),
+    optionalRules: session.config.optionalRules,
+  });
 
   currentSession = appendEvent(
     currentSession,
-    createPSRResolvedEvent(
-      currentSession.id,
-      currentSession.events.length,
-      currentSession.currentState.turn,
-      currentSession.currentState.phase,
+    createPSRResolvedEvent({
+      gameId: currentSession.id,
+      sequence: currentSession.events.length,
+      turn: currentSession.currentState.turn,
+      phase: currentSession.currentState.phase,
       unitId,
-      result.targetNumber,
-      result.roll,
-      result.modifiers.reduce((sum, modifier) => sum + modifier.value, 0),
-      result.passed,
-      result.psr.reason,
-      result.psr.reasonCode,
-    ),
+      targetNumber: result.targetNumber,
+      roll: result.roll,
+      modifiers: result.modifiers.reduce(
+        (sum, modifier) => sum + modifier.value,
+        0,
+      ),
+      passed: result.passed,
+      reason: result.psr.reason,
+      reasonCode: result.psr.reasonCode,
+    }),
   );
 
   if (result.passed) {

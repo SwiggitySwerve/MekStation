@@ -28,6 +28,7 @@ import { FolderBar } from '@/components/units/folders/UnitFolderBar';
 import { derivePilotStats } from '@/lib/campaign/awards/derivePilotStats';
 import { usePilotSelector, useFilteredPilots } from '@/stores/usePilotStore';
 import { IPilot, PilotStatus, PilotType, getPilotRating } from '@/types/pilot';
+import { plural } from '@/utils/formatting/plural';
 
 // =============================================================================
 // Pilot Card Component
@@ -84,8 +85,8 @@ function PilotCard({ pilot }: { pilot: IPilot }): React.ReactElement {
         {/* Career stats preview, from the vault battle records */}
         {career.missionsCompleted > 0 && (
           <div className="text-text-theme-secondary flex gap-4 text-xs">
-            <span>{career.missionsCompleted} missions</span>
-            <span>{combat.totalKills} kills</span>
+            <span>{plural(career.missionsCompleted, 'mission')}</span>
+            <span>{plural(combat.totalKills, 'kill')}</span>
           </div>
         )}
 
@@ -145,6 +146,8 @@ export default function PilotRosterPage(): React.ReactElement {
   }, [loadPilots]);
 
   const isReady = isInitialized && !isLoading;
+  // Nothing is known about the roster then, so the page must not call it empty.
+  const loadFailed = !!error && pilots.length === 0;
 
   return (
     <PageLayout
@@ -154,7 +157,7 @@ export default function PilotRosterPage(): React.ReactElement {
       headerContent={
         isReady && (
           <Button
-            variant="primary"
+            variant={loadFailed ? 'secondary' : 'primary'}
             onClick={() => router.push('/gameplay/pilots/create')}
             leftIcon={<AppIcon name="add" size="inline" />}
           >
@@ -181,13 +184,28 @@ export default function PilotRosterPage(): React.ReactElement {
               className="shrink-0 whitespace-nowrap"
             />
           </div>
-          <p className="text-text-theme-secondary mb-4 text-sm">
-            Showing {filteredPilots.length} pilot
-            {filteredPilots.length !== 1 ? 's' : ''}
-            {isFiltered && <span className="text-accent ml-1">(filtered)</span>}
-          </p>
+          {!loadFailed && (
+            <p className="text-text-theme-secondary mb-4 text-sm">
+              Showing {filteredPilots.length} pilot
+              {filteredPilots.length !== 1 ? 's' : ''}
+              {isFiltered && (
+                <span className="text-accent ml-1">(filtered)</span>
+              )}
+            </p>
+          )}
 
-          <Notice className="mb-6">{error}</Notice>
+          <Notice
+            className="mb-6"
+            action={
+              loadFailed && (
+                <Button variant="primary" onClick={() => void loadPilots()}>
+                  Try Again
+                </Button>
+              )
+            }
+          >
+            {error}
+          </Notice>
 
           {pilots.length > 0 && (
             <FolderBar
@@ -200,7 +218,7 @@ export default function PilotRosterPage(): React.ReactElement {
             />
           )}
 
-          {filteredPilots.length === 0 ? (
+          {loadFailed ? null : filteredPilots.length === 0 ? (
             <EmptyState
               icon={<AppIcon name="pilot" size="feature" />}
               title={

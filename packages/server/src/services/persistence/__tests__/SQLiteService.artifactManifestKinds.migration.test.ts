@@ -1,8 +1,5 @@
 /**
  * Migration 30: campaign artifact kinds on the invalidation manifest.
- *
- * Predicted red before this file existed: inserting 'scenario' (or any
- * of the five new kinds) threw `CHECK constraint failed`.
  */
 
 import Database from 'better-sqlite3';

@@ -1,6 +1,6 @@
 import type { IUnitGameState } from '@/types/gameplay/GameSessionInterfaces';
 
-import { CATALOG_TO_RUNNER_LOC } from '@/simulation/runner/UnitHydrationLocations';
+import { CATALOG_TO_RUNNER_LOC } from '@/types/gameplay/CatalogCombatLocations';
 import { antiArmorRaisesDamage } from '@/utils/gameplay/antiArmorMissiles';
 import {
   hitKindArmorFor,

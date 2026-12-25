@@ -10,17 +10,20 @@ import type { IMountedEquipmentInstance } from '@/types/equipment/MountedEquipme
 import type { ISerializedEquipmentInput } from '@/types/unit/UnitSerialization';
 
 import { EquipmentCategory } from '@/types/equipment';
-import { sizeRoboticControl } from '@/utils/construction/roboticControl';
+import { sizeByUnitTonnage } from '@/utils/construction/unitTonnageMount';
 import { logger } from '@/utils/logger';
 
 import { mapMechLocation } from './componentMappers';
 import {
-  getCriticalSlotsForLocation,
   restoreCriticalSlotEquipmentWithDiagnostics,
-  serializedHeatSinkType,
   type ICriticalSlotEquipmentResult,
-  type CriticalSlotSystemContext,
 } from './criticalSlotEquipment';
+import { getCriticalSlotsForLocation } from './criticalSlotGrid';
+import {
+  type CriticalSlotSystemContext,
+  type UnitCriticalSlots,
+} from './criticalSlotRecognitionTypes';
+import { serializedHeatSinkType } from './criticalSlotResolution';
 import {
   getMountedEquipmentSourceToken,
   parseCriticalSlotToken,
@@ -29,8 +32,6 @@ import {
 import { mountedDefinitionFields } from './mountedDefinitionFields';
 import { createSourceMountIdAllocator } from './mountInstanceId';
 
-type UnitCriticalSlots = Readonly<Record<string, ReadonlyArray<string | null>>>;
-
 export interface IMapEquipmentOptions {
   /**
    * Skip unresolved summary-only entries (`slots === undefined` with a
@@ -38,6 +39,8 @@ export interface IMapEquipmentOptions {
    * (`MtfFile.java:803-810,1883-1885` skips the `Weapons:` summary section).
    */
   readonly ignoreUnresolvedSummary?: boolean;
+  /** The cells hold the whole load: a native MTF file or a catalog unit. */
+  readonly cellsAreSource?: boolean;
 }
 
 export interface IMapEquipmentResult extends ICriticalSlotEquipmentResult {
@@ -166,18 +169,25 @@ export function mapEquipmentWithDiagnostics(
 
   const restored = restoreCriticalSlotEquipmentWithDiagnostics(
     keptSerialized,
-    mapped.map((item) => sizeRoboticControl(item, tonnage)),
+    mapped,
     unitTechBase,
     unitTechBaseMode,
     unitCriticalSlots,
     tonnage,
-    !summaryReliesOnCells(keptSerialized),
+    !options?.cellsAreSource && !summaryReliesOnCells(keptSerialized),
     isOmni,
     systems,
   );
+  // Restoring gives a placed item its catalog weight, so size it afterwards.
+  const sized = {
+    ...restored,
+    equipment: restored.equipment.map((item) =>
+      sizeByUnitTonnage(item, tonnage),
+    ),
+  };
   return unresolvedEquipmentIds.length > 0
-    ? { ...restored, unresolvedEquipmentIds }
-    : restored;
+    ? { ...sized, unresolvedEquipmentIds }
+    : sized;
 }
 
 /**
@@ -185,7 +195,8 @@ export function mapEquipmentWithDiagnostics(
  * on them for placement: a located entry without slots, as in a catalog
  * summary, which omits those installations. An empty summary, unallocated
  * entries and explicitly placed entries rely on nothing; an editor document
- * places what it lists, so cells it writes back stay source cells.
+ * places what it lists, so cells it writes back stay source cells. A native
+ * MTF file has its whole load in the cells (`cellsAreSource`).
  */
 function summaryReliesOnCells(
   serialized: readonly ISerializedEquipmentInput[],
@@ -194,10 +205,4 @@ function summaryReliesOnCells(
     (item) =>
       item.slots === undefined && mapMechLocation(item.location) !== undefined,
   );
-}
-
-export function mapEquipment(
-  ...args: Parameters<typeof mapEquipmentWithDiagnostics>
-): IMountedEquipmentInstance[] {
-  return mapEquipmentWithDiagnostics(...args).equipment;
 }

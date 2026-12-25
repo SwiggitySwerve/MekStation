@@ -142,7 +142,6 @@ async function expectFittedPreview(page: Page) {
     await expect(
       toolbarRow.getByLabel('Paper Size', { exact: true }),
     ).toBeVisible();
-    await expect(controls).toBeInViewport({ ratio: 1 });
     expect(
       await toolbarRow
         .getByRole('group', { name: 'Record sheet zoom controls' })

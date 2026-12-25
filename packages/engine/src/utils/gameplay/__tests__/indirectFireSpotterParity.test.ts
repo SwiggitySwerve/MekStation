@@ -70,7 +70,6 @@ import {
 import { InfantryMorale } from '@/utils/gameplay/infantry/state';
 import { calculateLOS } from '@/utils/gameplay/lineOfSight';
 import { resolveOccupiedLineOfSightContext } from '@/utils/gameplay/lineOfSight.occupied';
-import { isGroundedUnit } from '@/utils/gameplay/lineOfSight.terrain';
 import { terrainStringFromFeatures } from '@/utils/gameplay/terrainEncoding';
 
 function makeHex(
@@ -1353,7 +1352,7 @@ describe('Consolidated indirect-fire spotter eligibility and LOS parity', () => 
         ),
       ]);
 
-      // Explicit semiGuidedEquipment enables semi-guided TAG across all three pipelines.
+      // Explicit semiGuidedEquipment enables semi-guided TAG in the interactive and runner pipelines.
       const interactiveSg = computeIndirectFireContext({
         attackerId: 'a1',
         weaponId: 'lrm-15',
@@ -1361,17 +1360,6 @@ describe('Consolidated indirect-fire spotter eligibility and LOS parity', () => 
         gameState: taggedState,
         grid,
         targetEntityId: 't1',
-        optionalRules: [],
-        semiGuidedEquipment: { isSemiGuided: true },
-      });
-      const projectionSg = deriveIndirectFireProjection({
-        attacker: makeAttackerToken(taggedState.units.a1!),
-        combatState: taggedState,
-        targetHex: { q: 4, r: 0 },
-        targetUnitId: 't1',
-        indirectWeapons: [{ id: 'lrm-15', name: 'LRM 15' }],
-        directLosBlocked: true,
-        grid,
         optionalRules: [],
         semiGuidedEquipment: { isSemiGuided: true },
       });
@@ -1392,11 +1380,6 @@ describe('Consolidated indirect-fire spotter eligibility and LOS parity', () => 
       expect(interactiveSg).toMatchObject({
         permitted: true,
         isIndirect: true,
-        basis: 'semi-guided-tag',
-        toHitPenalty: 0,
-      });
-      expect(projectionSg).toMatchObject({
-        available: true,
         basis: 'semi-guided-tag',
         toHitPenalty: 0,
       });

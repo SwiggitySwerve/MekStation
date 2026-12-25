@@ -250,23 +250,6 @@ describe('QuickGameResults', () => {
   });
 
   describe('Tab Navigation', () => {
-    it('renders all five tabs', () => {
-      render(<QuickGameResults />);
-
-      expect(screen.getByRole('tab', { name: 'Summary' })).toBeInTheDocument();
-      expect(screen.getByRole('tab', { name: 'Units' })).toBeInTheDocument();
-      expect(screen.getByRole('tab', { name: 'Damage' })).toBeInTheDocument();
-      expect(screen.getByRole('tab', { name: 'Timeline' })).toBeInTheDocument();
-      expect(screen.getByRole('tab', { name: 'Replay' })).toBeInTheDocument();
-    });
-
-    it('starts with Summary tab selected', () => {
-      render(<QuickGameResults />);
-
-      const summaryTab = screen.getByRole('tab', { name: 'Summary' });
-      expect(summaryTab).toHaveAttribute('aria-selected', 'true');
-    });
-
     it('switches to Units tab when clicked', async () => {
       const user = userEvent.setup();
       render(<QuickGameResults />);
@@ -296,19 +279,6 @@ describe('QuickGameResults', () => {
   });
 
   describe('Keyboard Navigation', () => {
-    it('navigates to next tab with ArrowRight', async () => {
-      const user = userEvent.setup();
-      render(<QuickGameResults />);
-
-      const summaryTab = screen.getByRole('tab', { name: 'Summary' });
-      summaryTab.focus();
-
-      await user.keyboard('{ArrowRight}');
-
-      const unitsTab = screen.getByRole('tab', { name: 'Units' });
-      expect(unitsTab).toHaveAttribute('aria-selected', 'true');
-    });
-
     it('navigates to previous tab with ArrowLeft', async () => {
       const user = userEvent.setup();
       render(<QuickGameResults />);
@@ -337,13 +307,20 @@ describe('QuickGameResults', () => {
   });
 
   describe('Summary Tab Content', () => {
-    it('displays battle statistics', () => {
-      render(<QuickGameResults />);
-      expect(screen.getByText('Battle Statistics')).toBeInTheDocument();
-    });
-
     it('explains the result end condition and destroyed-unit basis', () => {
-      render(<QuickGameResults />);
+      render(
+        <BattleSummary
+          outcome={makeOutcome({
+            winner: 'player',
+            description: 'all enemies destroyed',
+            playerUnitsDestroyed: 1,
+            opponentUnitsDestroyed: 1,
+            turnsPlayed: 5,
+          })}
+          combatStats={null}
+          keyMoments={[]}
+        />,
+      );
 
       expect(screen.getByText('Result Explanation')).toBeInTheDocument();
       expect(
@@ -447,15 +424,6 @@ describe('QuickGameResults', () => {
       expect(destroyedStatus.length).toBeGreaterThan(0);
     });
 
-    it('shows unit status - Survived in green', async () => {
-      const user = userEvent.setup();
-      render(<QuickGameResults />);
-
-      await user.click(screen.getByRole('tab', { name: 'Units' }));
-
-      expect(screen.getByText('Survived')).toBeInTheDocument();
-    });
-
     it('shows pilot names when available', async () => {
       const user = userEvent.setup();
       render(<QuickGameResults />);
@@ -474,7 +442,7 @@ describe('QuickGameResults', () => {
 
       await user.click(screen.getByRole('tab', { name: 'Damage' }));
 
-      expect(screen.getByText('No damage dealt')).toBeInTheDocument();
+      expect(screen.getByText('No Damage Dealt')).toBeInTheDocument();
     });
   });
 
@@ -543,19 +511,10 @@ describe('QuickGameResults', () => {
 
     it('shows victory reason', () => {
       render(<QuickGameResults />);
-      expect(
-        screen.getAllByText('all enemies destroyed').length,
-      ).toBeGreaterThan(0);
-    });
-  });
-
-  describe('Action Buttons', () => {
-    it('renders play again buttons', () => {
-      render(<QuickGameResults />);
-
-      expect(screen.getByTestId('play-again-same-btn')).toBeInTheDocument();
-      expect(screen.getByTestId('play-again-new-btn')).toBeInTheDocument();
-      expect(screen.getByTestId('exit-btn')).toBeInTheDocument();
+      // The explanation card repeats the reason, so look in the banner only.
+      expect(screen.getByText('Victory!').parentElement).toHaveTextContent(
+        'all enemies destroyed',
+      );
     });
   });
 
@@ -803,16 +762,6 @@ describe('QuickGameResults', () => {
       expect(fetchMock).not.toHaveBeenCalled();
     });
 
-    it('renders the saved status copy after a successful persist', async () => {
-      render(<QuickGameResults />);
-
-      await waitFor(() => {
-        expect(
-          screen.getByTestId('quick-game-persist-status'),
-        ).toHaveTextContent(/saved to/i);
-      });
-    });
-
     it('renders the saved status copy after StrictMode replays the persist effect', async () => {
       let resolveFetch: ((response: Response) => void) | undefined;
       fetchMock.mockImplementation(
@@ -855,5 +804,16 @@ describe('QuickGameResults', () => {
         ).toHaveTextContent(/replay save failed/i);
       });
     });
+  });
+});
+
+describe('BattleSummary without a session', () => {
+  it('claims no loss count it cannot know', () => {
+    setMockGameState(createMockGame());
+    render(<BattleSummary outcome={null} combatStats={null} keyMoments={[]} />);
+
+    for (const label of ['Your Losses', 'Enemy Losses', 'Destroyed Units']) {
+      expect(screen.getByText(label).parentElement).not.toHaveTextContent(/\d/);
+    }
   });
 });

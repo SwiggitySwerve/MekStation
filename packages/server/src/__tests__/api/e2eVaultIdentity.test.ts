@@ -1,7 +1,7 @@
-import type { NextApiRequest, NextApiResponse } from 'next';
-
 import handler from '@/pages/api/e2e/vault-identity';
 import { createIdentity } from '@/services/vault/IdentityService';
+
+import { mockReqRes } from './nextApiMocks';
 
 const mockRepository = {
   save: jest.fn(),
@@ -19,43 +19,16 @@ jest.mock('@/services/vault/IdentityService', () => ({
   createIdentity: jest.fn(),
 }));
 
-interface MockResponse {
-  statusCode: number;
-  body: unknown;
-  headers: Record<string, string | readonly string[]>;
-}
-
-function mockReqRes(opts: {
+function identityCall(opts: {
   method?: string;
   body?: unknown;
   runId?: string;
-}): {
-  req: NextApiRequest;
-  res: NextApiResponse;
-  result: MockResponse;
-} {
-  const result: MockResponse = { statusCode: 0, body: undefined, headers: {} };
-  const req = {
+}) {
+  return mockReqRes({
     method: opts.method ?? 'POST',
     headers: opts.runId ? { 'x-playwright-e2e-run-id': opts.runId } : {},
-    query: {},
     body: opts.body ?? {},
-  } as unknown as NextApiRequest;
-  const res = {
-    status(code: number) {
-      result.statusCode = code;
-      return this;
-    },
-    json(payload: unknown) {
-      result.body = payload;
-      return this;
-    },
-    setHeader(name: string, value: string | readonly string[]) {
-      result.headers[name] = value;
-      return this;
-    },
-  } as unknown as NextApiResponse;
-  return { req, res, result };
+  });
 }
 
 const createIdentityMock = createIdentity as jest.MockedFunction<
@@ -90,7 +63,7 @@ describe('/api/e2e/vault-identity', () => {
   it('404s outside Playwright E2E mode', async () => {
     process.env.NEXT_PUBLIC_E2E_MODE = 'false';
     process.env.PLAYWRIGHT_E2E_RUN_ID = 'run-1';
-    const { req, res, result } = mockReqRes({
+    const { req, res, result } = identityCall({
       runId: 'run-1',
       body: { displayName: 'E2E Host', password: 'password-123' },
     });
@@ -105,7 +78,7 @@ describe('/api/e2e/vault-identity', () => {
   it('404s when the Playwright run id does not match', async () => {
     process.env.NEXT_PUBLIC_E2E_MODE = 'true';
     process.env.PLAYWRIGHT_E2E_RUN_ID = 'run-1';
-    const { req, res, result } = mockReqRes({
+    const { req, res, result } = identityCall({
       runId: 'wrong-run',
       body: { displayName: 'E2E Host', password: 'password-123' },
     });
@@ -119,7 +92,7 @@ describe('/api/e2e/vault-identity', () => {
   it('creates and activates a vault identity for the matching E2E run', async () => {
     process.env.NEXT_PUBLIC_E2E_MODE = 'true';
     process.env.PLAYWRIGHT_E2E_RUN_ID = 'run-1';
-    const { req, res, result } = mockReqRes({
+    const { req, res, result } = identityCall({
       runId: 'run-1',
       body: { displayName: ' E2E Host ', password: 'password-123' },
     });
@@ -142,7 +115,7 @@ describe('/api/e2e/vault-identity', () => {
   it('deletes requested identities for the matching E2E run', async () => {
     process.env.NEXT_PUBLIC_E2E_MODE = 'true';
     process.env.PLAYWRIGHT_E2E_RUN_ID = 'run-1';
-    const { req, res, result } = mockReqRes({
+    const { req, res, result } = identityCall({
       method: 'DELETE',
       runId: 'run-1',
       body: { ids: ['identity-host', 42, 'identity-guest'] },
@@ -163,7 +136,10 @@ describe('/api/e2e/vault-identity', () => {
     // A harness that cannot read the prior active id cannot restore it,
     // and leaves the machine with no active identity at all.
     mockRepository.getActive.mockResolvedValue({ id: 'identity-prior' });
-    const { req, res, result } = mockReqRes({ method: 'GET', runId: 'run-1' });
+    const { req, res, result } = identityCall({
+      method: 'GET',
+      runId: 'run-1',
+    });
 
     await handler(req, res);
 
@@ -175,7 +151,10 @@ describe('/api/e2e/vault-identity', () => {
     process.env.NEXT_PUBLIC_E2E_MODE = 'true';
     process.env.PLAYWRIGHT_E2E_RUN_ID = 'run-1';
     mockRepository.getActive.mockResolvedValue(null);
-    const { req, res, result } = mockReqRes({ method: 'GET', runId: 'run-1' });
+    const { req, res, result } = identityCall({
+      method: 'GET',
+      runId: 'run-1',
+    });
 
     await handler(req, res);
 
@@ -186,7 +165,7 @@ describe('/api/e2e/vault-identity', () => {
     process.env.NEXT_PUBLIC_E2E_MODE = 'true';
     process.env.PLAYWRIGHT_E2E_RUN_ID = 'run-1';
     mockRepository.getById.mockResolvedValue({ id: 'identity-prior' });
-    const { req, res, result } = mockReqRes({
+    const { req, res, result } = identityCall({
       method: 'DELETE',
       runId: 'run-1',
       body: {
@@ -209,7 +188,7 @@ describe('/api/e2e/vault-identity', () => {
     // identity meanwhile; throwing here would turn a tidy-up into a
     // test failure.
     mockRepository.getById.mockResolvedValue(null);
-    const { req, res, result } = mockReqRes({
+    const { req, res, result } = identityCall({
       method: 'DELETE',
       runId: 'run-1',
       body: {

@@ -2,7 +2,6 @@ import type { D6Roller } from '@/utils/gameplay/hitLocation';
 
 import {
   type Facing,
-  GamePhase,
   type IGameState,
   type IMovementDeclaredPayload,
   type IMovementCapability,
@@ -152,34 +151,35 @@ function resolveRunnerStandUpAttempt(
   if (!unit?.prone || unit.destroyed) return currentState;
 
   const psr = createStandingUpPSR(unitId);
-  const phase = currentState.phase ?? GamePhase.Movement;
+  const phase = currentState.phase;
   events.push(
-    createPSRTriggeredEvent(
+    createPSRTriggeredEvent({
       gameId,
-      events.length,
-      currentState.turn,
+      sequence: events.length,
+      turn: currentState.turn,
       phase,
       unitId,
-      psr.reason,
-      psr.additionalModifier,
-      psr.triggerSource,
-      unit.piloting ?? DEFAULT_PILOTING,
-      psr.reasonCode,
-    ),
+      reason: psr.reason,
+      additionalModifier: psr.additionalModifier,
+      triggerSource: psr.triggerSource,
+      basePilotingSkill: unit.piloting ?? DEFAULT_PILOTING,
+      reasonCode: psr.reasonCode,
+    }),
   );
 
-  const result = resolvePSR(
-    unit.piloting ?? DEFAULT_PILOTING,
+  const result = resolvePSR({
+    pilotingSkill: unit.piloting ?? DEFAULT_PILOTING,
     psr,
-    unit.componentDamage ?? DEFAULT_COMPONENT_DAMAGE,
-    unit.pilotWounds,
-    d6Roller,
-    buildPsrUnitModifierInputs({
+    componentDamage: unit.componentDamage ?? DEFAULT_COMPONENT_DAMAGE,
+    pilotWounds: unit.pilotWounds,
+    diceRoller: d6Roller,
+    ...buildPsrUnitModifierInputs({
       ...unit,
       criticalSlotManifest:
         options.manifestsByUnit?.get(unitId) ?? unit.criticalSlotManifest,
     }),
-  );
+    optionalRules: options.optionalRules,
+  });
   const modifiers = result.modifiers.reduce(
     (total, modifier) => total + modifier.value,
     0,

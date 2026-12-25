@@ -13,7 +13,6 @@ import {
   resetSQLiteService,
 } from '@/services/persistence/SQLiteService';
 import { UnitLoaderService } from '@/services/units/unitLoaderService';
-import { mapStructureType } from '@/services/units/unitLoaderService/componentMappers';
 import { parseUnit } from '@/services/units/unitLoaderService/unitContractAdapter';
 import {
   getUnitRepository,
@@ -193,7 +192,6 @@ describe('serialized global structure identity compatibility', () => {
         [TechBase.INNER_SPHERE, innerSphere],
         [TechBase.CLAN, clan],
       ] as const) {
-        expect(mapStructureType(source, techBase)).toBe(expected);
         expect(mapSerializedStructureType(source, techBase)).toBe(expected);
       }
     },

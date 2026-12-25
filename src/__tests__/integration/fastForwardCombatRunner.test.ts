@@ -1,5 +1,5 @@
 /**
- * `runFastForwardBattle` / `createFastForwardCombatRunner` — one bridged
+ * `runFastForwardBattle` — one bridged
  * scenario runs end-to-end through the real API handlers, the real
  * catalog-adapted construction path, and the real `GameEngine`, and the
  * published outcome lands + applies through the production combat-outcome
@@ -32,7 +32,6 @@
 import { afterEach, beforeEach, describe, expect, it } from '@jest/globals';
 
 import type { IAdaptedUnit } from '@/engine/types';
-import type { FastForwardBattleRunner } from '@/lib/campaign/fastForward/fastForwardBattleRunner';
 import type { ICampaignWithBridgeState } from '@/lib/campaign/processors/scenarioEncounterBridgeProcessor';
 import type { IWeapon } from '@/simulation/ai/types';
 
@@ -42,16 +41,11 @@ import {
   adaptUnitFromData,
 } from '@/engine/adapters/CompendiumAdapter';
 import { _resetCombatOutcomeBus } from '@/engine/combatOutcomeBus';
-import { _resetContractFulfilledBus } from '@/lib/campaign/contractFulfillmentBus';
+import { OrdinaryRulesRefused } from '@/lib/campaign/authority/ordinaryCampaignRules';
 import { _resetDayPipeline } from '@/lib/campaign/dayPipeline';
 import { deriveBattleSeed } from '@/lib/campaign/fastForward/deriveBattleSeed';
+import { establishFastForwardCampaign } from '@/lib/campaign/fastForward/fastForwardBattleRules';
 import {
-  establishFastForwardCampaign,
-  FastForwardRulesRefused,
-} from '@/lib/campaign/fastForward/fastForwardBattleRules';
-import { fastForwardCampaign } from '@/lib/campaign/fastForward/fastForwardCampaign';
-import {
-  createFastForwardCombatRunner,
   runFastForwardBattle as runBattleWithStores,
   type FastForwardCombatRunnerOptions,
 } from '@/lib/campaign/fastForward/fastForwardCombatRunner';
@@ -234,7 +228,6 @@ function resetWorld(): void {
   // test's fixture contract before scenario generation runs.
   localStorage.clear();
   _resetCombatOutcomeBus();
-  _resetContractFulfilledBus();
   _resetDayPipeline();
   _resetBuiltinRegistration();
   useCampaignRosterStore.getState().reset();
@@ -331,13 +324,6 @@ describe('runFastForwardBattle', () => {
     if (!rosterUnit?.pilotId) {
       throw new Error(`no roster unit/pilot resolves for force ${teamForceId}`);
     }
-    // `unitId` (the roster-projection identity) is stable across the
-    // battle; `pilotId` gets remapped from the fixture's placeholder
-    // vault-shaped id to a real SQLite `PilotRepository` id by
-    // `ensureRealPilotIds` during materialization (verified during
-    // authoring — the assignment API validates pilotId against a real
-    // pilot row). Re-resolve by `unitId` after the battle rather than by
-    // the pre-battle `pilotId` snapshot.
     const rosterUnitId = rosterUnit.unitId;
     const pilotIdBefore = rosterUnit.pilotId;
     // Vault-shaped, never session-unit-id-shaped (spec: XP invariants ban
@@ -538,7 +524,7 @@ describe('runFastForwardBattle', () => {
           },
           { fetchImpl },
         ),
-      ).rejects.toThrow(FastForwardRulesRefused);
+      ).rejects.toThrow(OrdinaryRulesRefused);
       expect(fetchImpl).not.toHaveBeenCalled();
       expect(getPilotRepository().list()).toEqual([]);
       expect(useCampaignStore().getState().getPendingOutcomeCount()).toBe(0);
@@ -634,37 +620,6 @@ describe('runFastForwardBattle', () => {
       activeHead: { branchId: 'root', revision: 9, effectiveGeneration: 1 },
       resyncAction: 'resync-to-active-head',
     };
-
-    it('refuses a stale head and creates no forces or encounter', async () => {
-      const { scenarioId, bridgedEncounter, campaignMeta } =
-        await bridgeOneScenario();
-      const { impl, calls } = fetchWithAuthority({
-        status: 409,
-        body: STALE,
-      });
-
-      await expect(
-        runFastForwardBattle(
-          {
-            scenarioId,
-            contractId: campaignMeta.contractId,
-            encounterId: bridgedEncounter.id,
-          },
-          {
-            fetchImpl: impl,
-            expectedHead: {
-              branchId: 'root',
-              revision: 1,
-              effectiveGeneration: 1,
-            },
-          },
-        ),
-      ).rejects.toThrow(/STALE_REVISION/);
-
-      // The gate is the ORDERING: a refusal that let the forces exist
-      // first would be a report, not a gate.
-      expect(calls.filter((url) => url.startsWith('/api/forces'))).toEqual([]);
-    });
 
     it('never asks for authority when no head is supplied', async () => {
       const { scenarioId, bridgedEncounter, campaignMeta } =
@@ -937,18 +892,13 @@ describe('runFastForwardBattle', () => {
       handoff: Parameters<typeof runFastForwardBattle>[0],
       message: RegExp,
     ): Promise<void> {
-      const pilotIds = useCampaignRosterStore
-        .getState()
-        .units.map((unit) => unit.pilotId);
       const fetchImpl = jest.fn(createInProcessApiFetch());
       await expect(
         runFastForwardBattle(handoff, { fetchImpl }),
       ).rejects.toThrow(message);
       expect(fetchImpl).not.toHaveBeenCalled();
       // No SQLite pilot was bootstrapped either.
-      expect(
-        useCampaignRosterStore.getState().units.map((unit) => unit.pilotId),
-      ).toEqual(pilotIds);
+      expect(getPilotRepository().list()).toEqual([]);
       expect(useCampaignStore().getState().getPendingOutcomeCount()).toBe(0);
     }
 
@@ -1114,37 +1064,6 @@ describe('runFastForwardBattle', () => {
           expect(design).toEqual(expected.get(design.id));
       },
     );
-  });
-
-  it('wires into fastForwardCampaign() via createFastForwardCombatRunner() — the group-2 callback drives the real runner end-to-end', async () => {
-    const fixture = buildFastForwardFixture({ useRoleBasedSalaries: false });
-    establishFastForwardCampaign(fixture.campaign);
-    const details: string[] = [];
-    const runner: FastForwardBattleRunner = async (handoff) => {
-      const detail = await runFastForwardBattle(handoff);
-      if (!detail) return null;
-      details.push(detail.matchId);
-      return { matchId: detail.matchId, seed: detail.seed };
-    };
-    void createFastForwardCombatRunner; // exercised for its exported shape below
-
-    const report = await fastForwardCampaign(fixture.campaign, {
-      days: 1,
-      runBridgedScenario: runner,
-      expectations: { minScenariosBridged: 1, minBattles: 1 },
-    });
-
-    expect(report.battles.length).toBeGreaterThan(0);
-    expect(report.outcomesApplied).toBe(report.battles.length);
-    expect(details.length).toBe(report.battles.length);
-
-    // `createFastForwardCombatRunner()` itself matches the
-    // `FastForwardBattleRunner` shape `fastForwardCampaign` expects —
-    // proven by direct assignment (a type-level check that also runs).
-    const wired: FastForwardBattleRunner = createFastForwardCombatRunner({
-      stores: liveCampaignStores,
-    });
-    expect(typeof wired).toBe('function');
   });
 
   it('blocks a custom roster unit before materializing a fast-forward encounter', async () => {

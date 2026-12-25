@@ -14,6 +14,10 @@ import { useMapFillStrengths } from './useMapFillStrengths';
 /** Narrower maps (phones) start with the key folded away. */
 const OPEN_FROM_WIDTH_PX = 640;
 
+export function isNarrowMap(width: number | undefined): boolean {
+  return width !== undefined && width < OPEN_FROM_WIDTH_PX;
+}
+
 function usePaintedIds(svgRef: React.RefObject<SVGSVGElement | null>): string {
   const [painted, setPainted] = useState('');
   useLayoutEffect(() => {
@@ -109,6 +113,7 @@ export function MapPaintKey({
   viewportWidth,
   inMovementLegend = false,
   startsFolded = false,
+  movementKey,
 }: {
   readonly svgRef: React.RefObject<SVGSVGElement | null>;
   readonly viewportWidth?: number;
@@ -116,27 +121,26 @@ export function MapPaintKey({
   readonly inMovementLegend?: boolean;
   /** For a panel over the board that would cover hexes with the key open. */
   readonly startsFolded?: boolean;
+  /** The movement key, when this one button opens both. */
+  readonly movementKey?: React.ReactNode;
 }): React.ReactElement | null {
   const painted = usePaintedIds(svgRef).split(' ');
   const strengths = useMapFillStrengths();
   const [chosen, setOpen] = useState<boolean>();
-  const open =
-    chosen ??
-    (!startsFolded &&
-      (viewportWidth === undefined || viewportWidth >= OPEN_FROM_WIDTH_PX));
+  const open = chosen ?? (!startsFolded && !isNarrowMap(viewportWidth));
   const listId = useId();
   const entries = mapKeyEntries(strengths)
     .filter(
       (entry) =>
         painted.includes(entry.id) &&
-        !(inMovementLegend && entry.inMovementLegend),
+        !((inMovementLegend || movementKey) && entry.inMovementLegend),
     )
     // A full fill and its bare mark share a label: keep the fill.
     .filter(
       (entry, index, all) =>
         all.findIndex((other) => other.label === entry.label) === index,
     );
-  if (entries.length === 0) return null;
+  if (entries.length === 0 && !movementKey) return null;
   return (
     <div
       role="group"
@@ -158,6 +162,7 @@ export function MapPaintKey({
         Map Key{' '}
         <AppIcon name={open ? 'chevron-down' : 'chevron-right'} size="inline" />
       </button>
+      {open && movementKey}
       <ul
         id={listId}
         hidden={!open}

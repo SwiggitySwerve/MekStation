@@ -1,5 +1,3 @@
-import type { ArmorTypeEnum } from '@/types/construction/ArmorType';
-
 import type { D6Roller } from '../hitLocation';
 import type {
   CombatLocation,
@@ -11,7 +9,7 @@ import type {
   ICriticalSlotEntry,
 } from './types';
 
-import { LETHAL_PILOT_WOUNDS } from './constants';
+import { PILOT_DEATH_WOUND_THRESHOLD } from '../damage/constants';
 import { applyCriticalHitEffect } from './effects';
 import {
   applyCriticalResultToState,
@@ -32,8 +30,6 @@ type ResolveCriticalHitsArgs = [
   componentDamage: IComponentDamageState,
   diceRoller: D6Roller,
   forceCrits?: number,
-  /** Not read: armor acts on the damage and the roll modifier (damage/specialArmor.ts). */
-  armorType?: ArmorTypeEnum,
   edgeOptions?: ICriticalEdgeOptions,
 ];
 
@@ -43,8 +39,6 @@ type ProcessTacArgs = [
   manifest: CriticalSlotManifest,
   componentDamage: IComponentDamageState,
   diceRoller: D6Roller,
-  /** Not read, as in `ResolveCriticalHitsArgs`. */
-  armorType?: ArmorTypeEnum,
   edgeOptions?: ICriticalEdgeOptions,
 ];
 
@@ -55,15 +49,6 @@ interface ICriticalHitsResolutionInput {
   readonly componentDamage: IComponentDamageState;
   readonly diceRoller: D6Roller;
   readonly forceCrits?: number;
-  readonly edgeOptions: ICriticalEdgeOptions;
-}
-
-interface ITacResolutionInput {
-  readonly unitId: string;
-  readonly tacLocation: CombatLocation;
-  readonly manifest: CriticalSlotManifest;
-  readonly componentDamage: IComponentDamageState;
-  readonly diceRoller: D6Roller;
   readonly edgeOptions: ICriticalEdgeOptions;
 }
 
@@ -119,16 +104,22 @@ export function checkTACTrigger(
  * limb or head is lost instead; `locationBlownOff` and `headDestroyed` say so.
  */
 export function processTAC(...args: ProcessTacArgs): ICriticalResolutionResult {
-  const input = createTacInput(args);
+  const [
+    unitId,
+    tacLocation,
+    manifest,
+    componentDamage,
+    diceRoller,
+    edgeOptions,
+  ] = args;
   return resolveCriticalHits(
-    input.unitId,
-    input.tacLocation,
-    input.manifest,
-    input.componentDamage,
-    input.diceRoller,
+    unitId,
+    tacLocation,
+    manifest,
+    componentDamage,
+    diceRoller,
     undefined,
-    undefined,
-    input.edgeOptions,
+    edgeOptions,
   );
 }
 
@@ -142,7 +133,6 @@ function createCriticalHitsInput(
     componentDamage,
     diceRoller,
     forceCrits,
-    ,
     edgeOptions = {},
   ] = args;
 
@@ -153,27 +143,6 @@ function createCriticalHitsInput(
     componentDamage,
     diceRoller,
     forceCrits,
-    edgeOptions,
-  };
-}
-
-function createTacInput(args: ProcessTacArgs): ITacResolutionInput {
-  const [
-    unitId,
-    tacLocation,
-    manifest,
-    componentDamage,
-    diceRoller,
-    ,
-    edgeOptions = {},
-  ] = args;
-
-  return {
-    unitId,
-    tacLocation,
-    manifest,
-    componentDamage,
-    diceRoller,
     edgeOptions,
   };
 }
@@ -232,8 +201,8 @@ function resolveDestroyedHead(
       type: 'pilot_hit',
       payload: {
         unitId: input.unitId,
-        wounds: LETHAL_PILOT_WOUNDS,
-        totalWounds: LETHAL_PILOT_WOUNDS,
+        wounds: PILOT_DEATH_WOUND_THRESHOLD,
+        totalWounds: PILOT_DEATH_WOUND_THRESHOLD,
         source: 'head_hit',
         consciousnessCheckRequired: false,
       },

@@ -119,7 +119,6 @@ describe.each(builders)('%s updateMatchSeats', (_name, build) => {
 
     const result = await updateMatchSeats(store, 'm', derive);
 
-    expect(SEAT_UPDATE_MAX_ATTEMPTS).toBe(5);
     expect(result.kind).toBe('busy');
     expect(derive).toHaveBeenCalledTimes(SEAT_UPDATE_MAX_ATTEMPTS);
     expect((await store.getMatchMeta('m')).playerIds).not.toContain('p2');

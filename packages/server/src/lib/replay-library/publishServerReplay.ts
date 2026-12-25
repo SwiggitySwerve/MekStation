@@ -17,10 +17,8 @@ import { serializeEvent } from '@/utils/gameplay/gameEvents/serialization';
 import { itemAt } from '@/utils/indexed';
 
 import { isReplayId } from './deleteReplay';
-import {
-  persistEncounterGame,
-  shouldPersistToDisk,
-} from './persistEncounterGame';
+import { replayLibraryRoot, shouldPersistToDisk } from './libraryRoot';
+import { persistEncounterGame } from './persistEncounterGame';
 
 /**
  * The library keys entries by match id, so saving again keeps one entry. False
@@ -75,7 +73,7 @@ export async function publishPvPReplay(
   const { appendManifestEntry } =
     await import('@/lib/replay-library/index-writer');
   const folder = path.resolve(
-    process.cwd(),
+    replayLibraryRoot(),
     'simulation-reports',
     ReplaySource.PvP,
   );

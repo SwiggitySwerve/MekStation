@@ -15,13 +15,12 @@ import { MissionStatus } from '@/types/campaign/enums/MissionStatus';
 import { PersonnelMarketStyle } from '@/types/campaign/markets/marketTypes';
 import { createContract } from '@/types/campaign/Mission';
 import { allCampaignOptionSections } from '@/types/campaign/options/workingOptions';
+import { GameSide } from '@/types/gameplay/GameSessionInterfaces';
 
 import { searchModifiers } from '../acquisition/searchPlaces';
-import {
-  generateAtBContracts,
-  generateFollowupContract,
-} from '../contractMarket';
+import { generateAtBContracts } from '../contractMarket';
 import { contractEmployer } from '../contracts/contractSides';
+import { generateFollowupContract } from '../contracts/followUpContract';
 import { createSeededRandom } from '../events/eventProbability';
 import { generatePersonnelForDay } from '../markets/personnelMarket';
 import { applySalvage } from '../processors/salvageProcessor';
@@ -170,7 +169,7 @@ function salvage(
     contractId: contract.id,
     scenarioId: null,
     endReason: 'objective_met',
-    report: { log: [] },
+    report: { winner: GameSide.Player, log: [] },
     unitDeltas: [wreck],
     capturedAt: '3050-06-15T00:00:00Z',
   } as unknown as ICombatOutcome;

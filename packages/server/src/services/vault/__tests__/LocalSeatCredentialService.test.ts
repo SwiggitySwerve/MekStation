@@ -5,15 +5,12 @@
  * that is still throttled and authenticated (CF-LSC0-17), operation-id
  * refusal and generation CAS, revoke-keeps / re-provision-clears the
  * lock (CF-LSC0-8), secret-free errors and logs (CF-LSC0-6) and the real
- * primary-vault check that never switches the active row. The module is
- * looked up at run time so RED fails on assertions (F6).
+ * primary-vault check that never switches the active row.
  */
 
 import { mkdtemp, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
-
-import type { IEncryptedData } from '@/types/vault';
 
 import { verifyPlayerToken } from '@/lib/multiplayer/server/auth';
 import {
@@ -23,6 +20,15 @@ import {
 import { IdentityRepository } from '@/services/vault/IdentityRepository';
 import { createIdentity } from '@/services/vault/IdentityService';
 import * as identityCrypto from '@/services/vault/IdentityService';
+import {
+  type LocalSeatId as SeatId,
+  LocalSeatCredentialRepository,
+} from '@/services/vault/LocalSeatCredentialRepository';
+import {
+  LOCAL_SEAT_POLICY,
+  LocalSeatCredentialService,
+  type OperatorVerification as Verdict,
+} from '@/services/vault/LocalSeatCredentialService';
 import { decodeTokenFromWire } from '@/types/multiplayer/Player';
 import { logger } from '@/utils/logger';
 
@@ -37,24 +43,10 @@ jest.mock('@/services/vault/IdentityService', () => {
   };
 });
 
-// Prospective LSC-1 runtime RED. No product admission or PR until LSC-1S closes.
-interface IPreparedMintResult {
-  token: string;
-  playerId: string;
-  expiresAt: string;
-}
-interface IPreparedMintService extends IService {
-  mint(input: {
-    seatId: SeatId;
-    password: string;
-    ttlMs?: number;
-  }): Promise<IPreparedMintResult>;
-}
-
 describe('LSC-1 prospective runtime survivors', () => {
   let dir: string;
   let clock: number;
-  let subject: IPreparedMintService;
+  let subject: LocalSeatCredentialService;
   const PASSWORD = 'seat-one-pass';
   const PASSWORD2 = 'seat-two-pass';
 
@@ -82,10 +74,10 @@ describe('LSC-1 prospective runtime survivors', () => {
     resetSQLiteService();
     getSQLiteService({ path: path.join(dir, 'seats.db') }).initialize();
     clock = T0;
-    subject = new (service().LocalSeatCredentialService)({
+    subject = new LocalSeatCredentialService({
       now: () => clock,
       verifyOperatorPassword: async () => 'ok',
-    }) as IPreparedMintService;
+    });
     for (const seatId of ['local-seat-1', 'local-seat-2'] as const) {
       await subject.provision({
         operatorPassword: OPERATOR,
@@ -109,12 +101,10 @@ describe('LSC-1 prospective runtime survivors', () => {
     password = PASSWORD,
     ttlMs?: number,
   ) {
-    expect(typeof subject.mint).toBe('function');
     return subject.mint({ seatId, password, ttlMs });
   }
 
   it('R2-01/R2-04: ten route-wide attempts precede KDF, including wrong guesses on both seats', async () => {
-    expect(typeof subject.mint).toBe('function');
     jest.mocked(identityCrypto.decryptWithPassword).mockClear();
     for (let i = 0; i < 10; i++)
       await expect(
@@ -127,7 +117,6 @@ describe('LSC-1 prospective runtime survivors', () => {
   });
 
   it('R2-12: a locked seat consumes the mint window but performs no KDF', async () => {
-    expect(typeof subject.mint).toBe('function');
     for (let i = 0; i < 5; i++)
       await expect(mint('local-seat-1', 'wrong')).rejects.toMatchObject({
         code: 'invalid-credentials',
@@ -149,10 +138,10 @@ describe('LSC-1 prospective runtime survivors', () => {
     }
     resetSQLiteService();
     getSQLiteService({ path: path.join(dir, 'seats.db') }).initialize();
-    subject = new (service().LocalSeatCredentialService)({
+    subject = new LocalSeatCredentialService({
       now: () => clock,
       verifyOperatorPassword: async () => 'ok',
-    }) as IPreparedMintService;
+    });
     jest.mocked(identityCrypto.decryptWithPassword).mockClear();
     await expect(mint()).rejects.toMatchObject({ code: 'throttled' });
     expect(identityCrypto.decryptWithPassword).not.toHaveBeenCalled();
@@ -161,7 +150,7 @@ describe('LSC-1 prospective runtime survivors', () => {
   });
 
   it('a successful mint clears the durable failure count and lock', async () => {
-    const repo = new (repository().LocalSeatCredentialRepository)();
+    const repo = new LocalSeatCredentialRepository();
     for (let i = 0; i < 4; i++) {
       await expect(mint('local-seat-1', 'wrong')).rejects.toMatchObject({
         code: 'invalid-credentials',
@@ -205,7 +194,6 @@ describe('LSC-1 prospective runtime survivors', () => {
   it.each(['decrypt', 'sign'] as const)(
     'R2-11: revoke during %s returns no token and clears the request key',
     async (phase) => {
-      expect(typeof subject.mint).toBe('function');
       let enter!: () => void;
       let release!: () => void;
       const entered = new Promise<void>((resolve) => {
@@ -253,7 +241,6 @@ describe('LSC-1 prospective runtime survivors', () => {
   );
 
   it('CF-LSC1S-3: a second in-flight mint is refused before its KDF', async () => {
-    expect(typeof subject.mint).toBe('function');
     let enter!: () => void;
     let release!: () => void;
     const entered = new Promise<void>((resolve) => {
@@ -282,13 +269,11 @@ describe('LSC-1 prospective runtime survivors', () => {
     release();
     await settled;
     expect(
-      new (repository().LocalSeatCredentialRepository)().get('local-seat-1')
-        ?.failedAttempts,
+      new LocalSeatCredentialRepository().get('local-seat-1')?.failedAttempts,
     ).toBe(1);
   });
 
   it('R2-07/R2-08: revoked seats refuse mint; re-provision replaces the password and keeps only ciphertext', async () => {
-    expect(typeof subject.mint).toBe('function');
     await subject.revoke({
       operatorPassword: OPERATOR,
       seatId: 'local-seat-1',
@@ -318,7 +303,6 @@ describe('LSC-1 prospective runtime survivors', () => {
   });
 
   it('R2-14: mint uses the seat password and leaves the primary identity unchanged', async () => {
-    expect(typeof subject.mint).toBe('function');
     const identities = new IdentityRepository();
     const primary = await createIdentity('GM', OPERATOR);
     await identities.save(primary);
@@ -330,7 +314,6 @@ describe('LSC-1 prospective runtime survivors', () => {
   });
 
   it('CF-LSC0-14: explicit short TTL expires while renewal keeps the seat player id', async () => {
-    expect(typeof subject.mint).toBe('function');
     const first = await mint('local-seat-1', PASSWORD, 1000);
     expect(Date.parse(first.expiresAt)).toBe(clock + 1000);
     clock += 1001;
@@ -418,83 +401,6 @@ describe('LSC-1 prospective runtime survivors', () => {
   );
 });
 
-type SeatId = 'local-seat-1' | 'local-seat-2';
-type Verdict = 'ok' | 'denied' | 'missing';
-interface IOutcome {
-  replayed: boolean;
-  generation: number;
-  seats: Array<{
-    seatId: SeatId;
-    status: string;
-    label: string | null;
-    playerId: string | null;
-    generation: number;
-    lockedUntil: string | null;
-  }>;
-}
-interface IService {
-  listSeats(): IOutcome['seats'];
-  provision(input: {
-    operatorPassword: string;
-    seatId: SeatId;
-    password: string;
-    label: string;
-    expectedGeneration: number;
-    operationId: string;
-  }): Promise<IOutcome>;
-  revoke(input: {
-    operatorPassword: string;
-    seatId: SeatId;
-    expectedGeneration: number;
-    operationId: string;
-  }): Promise<IOutcome>;
-}
-interface IModule {
-  LOCAL_SEAT_POLICY: Record<string, number>;
-  LocalSeatCredentialService: new (deps?: {
-    verifyOperatorPassword?: (p: string) => Promise<Verdict>;
-    now?: () => number;
-  }) => IService;
-}
-interface IRepoModule {
-  LocalSeatCredentialRepository: new () => {
-    get(seatId: SeatId): {
-      publicKey: string;
-      encryptedPrivateKey: IEncryptedData;
-      failedAttempts: number;
-      lockedUntilMs: number;
-      generation: number;
-    } | null;
-    recordFailure(
-      seatId: SeatId,
-      generation: number,
-      nowMs: number,
-      policy: { maxFailures: number; lockoutMs: number },
-    ): void;
-  };
-}
-
-function load<T>(id: string, key: string): T {
-  let mod: Record<string, unknown> = {};
-  try {
-    mod = jest.requireActual(id);
-  } catch {
-    // Absent before GREEN; the assertion below reports it.
-  }
-  expect(mod[key]).toBeDefined();
-  return mod as T;
-}
-const service = () =>
-  load<IModule>(
-    '@/services/vault/LocalSeatCredentialService',
-    'LocalSeatCredentialService',
-  );
-const repository = () =>
-  load<IRepoModule>(
-    '@/services/vault/LocalSeatCredentialRepository',
-    'LocalSeatCredentialRepository',
-  );
-
 const OPERATOR = 'operator-password-xyz';
 const SEAT_PASSWORD = 'seat-one-pass-abc';
 const T0 = Date.parse('2026-10-18T12:00:00.000Z');
@@ -503,7 +409,7 @@ describe('LocalSeatCredentialService operator writes (LSC-1S)', () => {
   let dir: string;
   let nowMs: number;
   let operator: jest.Mock<Promise<Verdict>, [string]>;
-  let svc: IService;
+  let svc: LocalSeatCredentialService;
 
   async function code(
     promise: Promise<unknown>,
@@ -563,8 +469,7 @@ describe('LocalSeatCredentialService operator writes (LSC-1S)', () => {
     await rm(dir, { recursive: true, force: true, maxRetries: 3 });
   });
 
-  function make(): IService {
-    const { LocalSeatCredentialService } = service();
+  function make(): LocalSeatCredentialService {
     svc = new LocalSeatCredentialService({
       verifyOperatorPassword: operator,
       now: () => nowMs,
@@ -573,7 +478,7 @@ describe('LocalSeatCredentialService operator writes (LSC-1S)', () => {
   }
 
   it('binds the Root-recommended policy numbers (CF-LSC0-15)', () => {
-    expect(service().LOCAL_SEAT_POLICY).toEqual({
+    expect(LOCAL_SEAT_POLICY).toEqual({
       attemptWindowMs: 60_000,
       maxMintAttemptsPerWindow: 10,
       maxOperatorAttemptsPerWindow: 5,
@@ -750,7 +655,7 @@ describe('LocalSeatCredentialService operator writes (LSC-1S)', () => {
     await identities.save(primary);
     const key = new Uint8Array([10, 20, 30]);
     jest.mocked(identityCrypto.decryptWithPassword).mockResolvedValueOnce(key);
-    const real = new (service().LocalSeatCredentialService)({
+    const real = new LocalSeatCredentialService({
       now: () => nowMs,
     });
     await real.provision({
@@ -768,7 +673,7 @@ describe('LocalSeatCredentialService operator writes (LSC-1S)', () => {
   it('still throttles and authenticates a duplicate delivery and replays the original outcome (CF-LSC0-17)', async () => {
     make();
     const first = await provision('local-seat-1', 0, 'op-dup');
-    const key = new (repository().LocalSeatCredentialRepository)().get(
+    const key = new LocalSeatCredentialRepository().get(
       'local-seat-1',
     )?.publicKey;
     expect(
@@ -791,8 +696,7 @@ describe('LocalSeatCredentialService operator writes (LSC-1S)', () => {
     expect(first.generation).toBe(1);
     expect(retry.seats[0]).toMatchObject({ generation: 2, status: 'revoked' });
     expect(
-      new (repository().LocalSeatCredentialRepository)().get('local-seat-1')
-        ?.publicKey,
+      new LocalSeatCredentialRepository().get('local-seat-1')?.publicKey,
     ).toBe(key);
     expect(operator).toHaveBeenCalledTimes(4);
     // Replays still consume the window: call 5 replays, 6 is throttled.
@@ -805,9 +709,7 @@ describe('LocalSeatCredentialService operator writes (LSC-1S)', () => {
   it('stores the seat key only as ciphertext under the seat password', async () => {
     make();
     await provision('local-seat-1');
-    const row = new (repository().LocalSeatCredentialRepository)().get(
-      'local-seat-1',
-    );
+    const row = new LocalSeatCredentialRepository().get('local-seat-1');
     expect(row).not.toBeNull();
     if (!row) throw new Error('Missing provisioned seat');
     const key = await identityCrypto.decryptWithPassword(
@@ -926,7 +828,7 @@ describe('LocalSeatCredentialService operator writes (LSC-1S)', () => {
   it('revoke keeps the lock; re-provision clears it and rotates the player identity (CF-LSC0-8)', async () => {
     make();
     const before = (await provision('local-seat-1')).seats[0];
-    const repo = new (repository().LocalSeatCredentialRepository)();
+    const repo = new LocalSeatCredentialRepository();
     for (let i = 0; i < 5; i += 1)
       repo.recordFailure('local-seat-1', 1, nowMs, {
         maxFailures: 5,
@@ -998,7 +900,6 @@ describe('LocalSeatCredentialService operator writes (LSC-1S)', () => {
     const identities = new IdentityRepository();
     const primary = await createIdentity('GM', 'primary-vault-pass');
     await identities.save(primary);
-    const { LocalSeatCredentialService } = service();
     const real = new LocalSeatCredentialService({ now: () => nowMs });
 
     expect(
@@ -1027,8 +928,7 @@ describe('LocalSeatCredentialService operator writes (LSC-1S)', () => {
     expect((await identities.getActive())?.id).toBe(primary.id);
     expect(await identities.getAll()).toHaveLength(1);
     expect(
-      new (repository().LocalSeatCredentialRepository)().get('local-seat-1')
-        ?.publicKey,
+      new LocalSeatCredentialRepository().get('local-seat-1')?.publicKey,
     ).not.toBe(primary.publicKey);
   });
 });

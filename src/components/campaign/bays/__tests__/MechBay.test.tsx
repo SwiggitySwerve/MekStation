@@ -16,7 +16,6 @@ import type { IUnitIndexEntry } from '@/types/unit/UnitIndex';
 
 import { resolveMechBayLoadout } from '@/lib/campaign/bays/resolveMechBayUnit';
 import { buildMissionReadinessProjection } from '@/lib/campaign/readiness/missionReadinessProjection';
-import { buildMechBayUnitLoadoutMaps } from '@/pages/gameplay/campaigns/[id]/mech-bay';
 import { NodeCanonicalUnitService } from '@/services/units/NodeCanonicalUnitService';
 import { PartQuality } from '@/types/campaign/quality/PartQuality';
 
@@ -92,21 +91,6 @@ function makeTempCatalogWithBVReport(): {
 }
 
 describe('MechBay', () => {
-  it('renders a row for every roster unit', () => {
-    render(
-      <MechBay
-        units={SAMPLE_ROSTER_UNITS}
-        repairBay={SAMPLE_REPAIR_BAY}
-        campaignId="campaign-1"
-      />,
-    );
-    for (const unit of SAMPLE_ROSTER_UNITS) {
-      expect(
-        screen.getByTestId(`mech-bay-row-${unit.unitId}`),
-      ).toBeInTheDocument();
-    }
-  });
-
   it('shows the damage-state readiness for each unit', () => {
     render(
       <MechBay
@@ -401,14 +385,13 @@ describe('MechBay', () => {
       ).toBe(undefined);
       const canonicalIndex: readonly IUnitIndexEntry[] =
         fixture.service.getIndexSyncWithBV();
-      const { unitTonnageById, unitBattleValueById } =
-        buildMechBayUnitLoadoutMaps({
-          units,
-          unitConfigurations: {
-            'unit-refit-warhammer': { tonnage: 75 },
-          },
-          canonicalIndex,
-        });
+      const { unitTonnageById, unitBattleValueById } = resolveMechBayLoadout({
+        units,
+        unitConfigurations: {
+          'unit-refit-warhammer': { tonnage: 75 },
+        },
+        canonicalIndex,
+      });
 
       render(
         <MechBay

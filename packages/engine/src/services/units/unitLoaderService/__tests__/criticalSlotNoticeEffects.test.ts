@@ -7,7 +7,6 @@ import { getEquipmentRegistry } from '@/services/equipment/EquipmentRegistry';
 import {
   classifyCriticalSlotNoticeIdentity,
   CRITICAL_SLOT_NOTICE_RULES,
-  CriticalSlotRecoveryResponsibility,
 } from '../criticalSlotNoticeEffects';
 import { groupCriticalSlotNoticeEntries } from '../criticalSlotNoticeGroups';
 import { parseUnit } from '../unitContractAdapter';
@@ -25,41 +24,6 @@ jest.mock('@/services/equipment/EquipmentFileReader', () => ({
 beforeAll(async () => {
   await getEquipmentRegistry().initialize();
   await getEquipmentLookupService().initialize();
-});
-
-it('names the five recovery buckets explicitly', () => {
-  expect(Object.values(CriticalSlotRecoveryResponsibility)).toEqual([
-    'o3a',
-    'o3b',
-    'o3b-s',
-    'Celerity',
-    'PR-D',
-  ]);
-});
-
-it.each([
-  ['Conversion Gear', 'o3b-s'],
-  ['Avionics', 'o3b-s'],
-  ['Landing Gear', 'o3b-s'],
-  ['ISHeadTurret', 'o3b'],
-  ['LAM Fuel Tank', 'o3b'],
-])(
-  'pins the approved boundary bucket for %s',
-  (lookupToken, responsibility) => {
-    const result = classifyCriticalSlotNoticeIdentity({ lookupToken });
-    expect(result.kind).toBe('other');
-    expect(result.ruleId).toBe('08-other');
-    expect(result.effect.responsibility).toBe(responsibility);
-  },
-);
-
-it('names the missing LAM Fuel Tank definition prerequisite', () => {
-  expect(
-    classifyCriticalSlotNoticeIdentity({ lookupToken: 'LAM Fuel Tank' }).effect,
-  ).toHaveProperty(
-    'prerequisite',
-    'Missing equipment definition for LAM Fuel Tank (C3/C2 metadata/resolution).',
-  );
 });
 
 it.each([

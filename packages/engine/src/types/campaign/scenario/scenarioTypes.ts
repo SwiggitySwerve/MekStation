@@ -7,10 +7,6 @@
  * @module campaign/scenario/scenarioTypes
  */
 
-// =============================================================================
-// Combat Role Enum
-// =============================================================================
-
 /**
  * Combat roles for force organization in AtB scenarios.
  *
@@ -42,10 +38,6 @@ export enum CombatRole {
   /** Reserve forces - held in reserve, 0% battle chance */
   RESERVE = 'reserve',
 }
-
-// =============================================================================
-// Morale Level Enum
-// =============================================================================
 
 /**
  * AtB morale levels for contracts.
@@ -80,15 +72,7 @@ export enum AtBMoraleLevel {
   OVERWHELMING = 'overwhelming',
 }
 
-/**
- * Numeric values for morale levels.
- *
- * Used for calculations like battle type modifier:
- * `battleTypeMod = 1 + (STALEMATE.value - current.value) × 5`
- *
- * @example
- * const value = MORALE_VALUES[AtBMoraleLevel.ROUTED]; // -3
- */
+/** Numeric morale level, -3 routed to +3 overwhelming. */
 export const MORALE_VALUES: Record<AtBMoraleLevel, number> = {
   [AtBMoraleLevel.ROUTED]: -3,
   [AtBMoraleLevel.CRITICAL]: -2,
@@ -98,10 +82,6 @@ export const MORALE_VALUES: Record<AtBMoraleLevel, number> = {
   [AtBMoraleLevel.DOMINATING]: 2,
   [AtBMoraleLevel.OVERWHELMING]: 3,
 };
-
-// =============================================================================
-// Scenario Type Enum
-// =============================================================================
 
 /**
  * AtB scenario types for dynamic scenario generation.
@@ -141,10 +121,6 @@ export enum AtBScenarioType {
   RECON_RAID = 'recon_raid',
 }
 
-// =============================================================================
-// Combat Team Interface
-// =============================================================================
-
 /**
  * Combat team for AtB scenario generation.
  *
@@ -174,10 +150,6 @@ export interface ICombatTeam {
    */
   readonly contractId?: string;
 }
-
-// =============================================================================
-// Scenario Conditions Interface
-// =============================================================================
 
 /**
  * Environmental conditions for a scenario.
@@ -226,53 +198,4 @@ export interface IScenarioConditions {
 
   /** Atmospheric composition */
   readonly atmosphere?: 'standard' | 'thin' | 'dense' | 'toxic' | 'tainted';
-}
-
-// =============================================================================
-// Type Guards
-// =============================================================================
-
-/**
- * Type guard for CombatRole.
- *
- * @param value - Value to check
- * @returns true if value is a valid CombatRole
- *
- * @example
- * if (isCombatRole(value)) {
- *   // value is CombatRole
- * }
- */
-export function isCombatRole(value: unknown): value is CombatRole {
-  return Object.values(CombatRole).includes(value as CombatRole);
-}
-
-/**
- * Type guard for AtBMoraleLevel.
- *
- * @param value - Value to check
- * @returns true if value is a valid AtBMoraleLevel
- *
- * @example
- * if (isMoraleLevel(value)) {
- *   // value is AtBMoraleLevel
- * }
- */
-export function isMoraleLevel(value: unknown): value is AtBMoraleLevel {
-  return Object.values(AtBMoraleLevel).includes(value as AtBMoraleLevel);
-}
-
-/**
- * Type guard for AtBScenarioType.
- *
- * @param value - Value to check
- * @returns true if value is a valid AtBScenarioType
- *
- * @example
- * if (isScenarioType(value)) {
- *   // value is AtBScenarioType
- * }
- */
-export function isScenarioType(value: unknown): value is AtBScenarioType {
-  return Object.values(AtBScenarioType).includes(value as AtBScenarioType);
 }

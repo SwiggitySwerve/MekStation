@@ -168,7 +168,7 @@ export async function recordedCondition(
   const [side, , , heat, armor, structure, wounds] = await row
     .getByRole('cell')
     .allTextContents();
-  expect(side).toBe('Your force');
+  expect(side).toBe('Your Force');
   function total(values: Record<string, number>) {
     return Object.values(values).reduce((sum, value) => sum + value, 0);
   }

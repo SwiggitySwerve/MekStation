@@ -16,6 +16,7 @@ import type { IForceSummary } from '@/utils/gameplay/forceSummary';
 import { ForceComparisonPanel } from '@/components/gameplay/ForceComparisonPanel';
 import { useToast } from '@/components/shared/Toast';
 import { Card, PageLayout, Notice } from '@/components/ui';
+import { useBattleWorkerEarly } from '@/hooks/useBattleWorkerEarly';
 import {
   buildPreBattleLaunchLinkage,
   resolveLaunchCampaign,
@@ -31,21 +32,25 @@ import {
   EncounterBattleRules,
   useEncounterBattleRules,
 } from '@/pages-modules/gameplay/encounters/EncounterBattleRules';
+import { ModeSelection } from '@/pages-modules/gameplay/encounters/ModeSelection';
+import {
+  PilotsNotLoadedNotice,
+  usePilotsMissing,
+} from '@/pages-modules/gameplay/encounters/PilotsNotLoadedNotice';
 import {
   BattlefieldCard,
   BVComparison,
   ForceCard,
   MapConfigEditor,
-  ModeSelection,
-  ScenarioRulesEditor,
-  ScenarioTemplateCard,
-  SkirmishLauncher,
 } from '@/pages-modules/gameplay/encounters/PreBattlePage.sections';
 import {
   PreBattleLoadError,
   PreBattleLoading,
   PreBattleNotFound,
 } from '@/pages-modules/gameplay/encounters/PreBattlePageStates';
+import { ScenarioRulesEditor } from '@/pages-modules/gameplay/encounters/ScenarioRulesEditor';
+import { ScenarioTemplateCard } from '@/pages-modules/gameplay/encounters/ScenarioTemplateCard';
+import { SkirmishLauncher } from '@/pages-modules/gameplay/encounters/SkirmishLauncher';
 import { useEncounterEdits } from '@/pages-modules/gameplay/encounters/useEncounterEdits';
 import {
   usePreBattleLaunch,
@@ -241,6 +246,8 @@ export default function PreBattlePage(): React.ReactElement {
   const opponentForce = encounter?.opponentForce
     ? forces.find((force) => force.id === encounter.opponentForce?.forceId)
     : undefined;
+  const vaultLoaded = usePilotSelector((state) => state.vaultLoaded);
+  const pilotsMissing = usePilotsMissing(playerForce, opponentForce);
   const launchLinkage = encounter
     ? buildPreBattleLaunchLinkage({ encounter, campaignId, missionId })
     : undefined;
@@ -249,9 +256,12 @@ export default function PreBattlePage(): React.ReactElement {
     playerForce,
     opponentForce,
   );
-  const { withEdits, change, isSaving } = useEncounterEdits(async (edit) => {
-    if (encounterId) await updateEncounter(encounterId, edit);
-  });
+  const { withEdits, change, isSaving } = useEncounterEdits(
+    encounter?.id,
+    async (edit) => {
+      if (encounterId) await updateEncounter(encounterId, edit);
+    },
+  );
   const rules = useEncounterBattleRules(encounter?.id, resolvedCampaign);
   const launchGameConfig = encounter
     ? buildGameConfigFromEncounter(encounter, launchLinkage)
@@ -301,6 +311,11 @@ export default function PreBattlePage(): React.ReactElement {
     showToast: showLaunchToast,
     seedOverride,
   });
+
+  // Does not wait for the rules check: the engine loads while that runs.
+  useBattleWorkerEarly(
+    Boolean(playerForce && opponentForce) && !retry && !pilotsMissing,
+  );
 
   const startAutoResolve = useCallback(() => {
     void launchBattle('auto');
@@ -354,6 +369,9 @@ export default function PreBattlePage(): React.ReactElement {
   const hasBothForces = Boolean(
     encounter.playerForce && encounter.opponentForce,
   );
+  // Its units always need pilots of the vault.
+  const offersSkirmish =
+    !resolvedCampaign.campaignId && !resolvedCampaign.conflict;
   const breadcrumbs = buildEncounterBreadcrumbs(encounter.name, {
     label: 'Pre-Battle',
     encounterHref,
@@ -436,7 +454,10 @@ export default function PreBattlePage(): React.ReactElement {
         </Card>
 
         <EncounterBattleRules {...rules} />
-        {!resolvedCampaign.campaignId && !resolvedCampaign.conflict && (
+        {(pilotsMissing || (offersSkirmish && !vaultLoaded)) && (
+          <PilotsNotLoadedNotice className="mb-6" />
+        )}
+        {offersSkirmish && (
           <div className="mb-6" data-testid="skirmish-launcher-section">
             <h2 className="text-text-theme-primary mb-3 text-lg font-medium">
               Skirmish Setup
@@ -486,7 +507,7 @@ export default function PreBattlePage(): React.ReactElement {
             </button>
           </div>
         )}
-        {!retry && hasBothForces && rules.ready && (
+        {!retry && hasBothForces && rules.ready && !pilotsMissing && (
           <div className="mb-6">
             <ModeSelection
               onAutoResolve={startAutoResolve}

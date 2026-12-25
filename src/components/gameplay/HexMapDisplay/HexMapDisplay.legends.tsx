@@ -1,0 +1,55 @@
+import React from 'react';
+
+import type { HexMapDisplayProps } from './HexMapDisplay.types';
+
+import { BattleOutlet, useBattleSurface } from '../compactBattle/BattleSurface';
+import { MapMovementPointLegend } from './HexMapDisplay.mpLegend';
+import { isNarrowMap, MapPaintKey } from './HexMapDisplay.paintKey';
+
+/** The movement legend and the key to the map's colours. */
+export function MapLegends({
+  boardOverridden,
+  mpLegend,
+  onMovementModeSelect,
+  svgRef,
+  viewportWidth,
+}: Pick<HexMapDisplayProps, 'mpLegend' | 'onMovementModeSelect'> & {
+  /** Another view draws the board, so the map paints no colours. */
+  readonly boardOverridden: boolean;
+  readonly svgRef: React.RefObject<SVGSVGElement | null>;
+  readonly viewportWidth?: number;
+}): React.ReactElement {
+  const compact = useBattleSurface();
+  // A phone's map is too small for both keys: one button opens them together.
+  if (
+    mpLegend?.keyOnly &&
+    !compact &&
+    !boardOverridden &&
+    isNarrowMap(viewportWidth)
+  )
+    return (
+      <MapPaintKey
+        svgRef={svgRef}
+        viewportWidth={viewportWidth}
+        movementKey={<MapMovementPointLegend {...mpLegend} inMapKey />}
+      />
+    );
+  const paintKey = !boardOverridden && (
+    <MapPaintKey
+      svgRef={svgRef}
+      viewportWidth={viewportWidth}
+      inMovementLegend={Boolean(mpLegend)}
+      startsFolded={mpLegend !== undefined && !mpLegend.keyOnly}
+    />
+  );
+  if (!mpLegend) return <>{paintKey}</>;
+  return (
+    <BattleOutlet into="legend">
+      <MapMovementPointLegend
+        {...mpLegend}
+        onMovementModeSelect={onMovementModeSelect}
+        paintKey={paintKey}
+      />
+    </BattleOutlet>
+  );
+}

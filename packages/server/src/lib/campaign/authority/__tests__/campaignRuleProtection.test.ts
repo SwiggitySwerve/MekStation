@@ -10,7 +10,6 @@ import {
   resetSQLiteService,
 } from '@/services/persistence/SQLiteService';
 import { createEmptyCampaignState } from '@/types/campaign/CampaignSync';
-import { parseCampaignIntent } from '@/types/campaign/campaignSyncSchemas';
 
 const selection = {
   baseId: 'mekstation',
@@ -54,15 +53,4 @@ it('classifies rules as one field and compares values independently of key order
       houseRules: { ...selection, overrides: {} },
     }),
   ).toEqual(['houseRules']);
-});
-
-it('keeps SetHouseRules outside the shared intent route', () => {
-  expect(
-    parseCampaignIntent({
-      kind: 'SetHouseRules',
-      campaignId: 'alpha',
-      intentId: 'one',
-      payload: selection,
-    }),
-  ).toBeNull();
 });

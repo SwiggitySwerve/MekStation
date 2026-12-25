@@ -3,7 +3,7 @@ const crypto = require('node:crypto');
 const net = require('node:net');
 const path = require('node:path');
 const GROUP_CATALOG =
-  'fixture-smoke:26,membership-smoke:15,evidence-smoke:27,fault-smoke:28,smoke:15,authority-pack1:21,exactly-once-pack:21,fault-pack:21,token-pack:21,restart-pack:21,resilience-pack:21,authority-order:21,authority-recovery:21,privacy-pack:30,proposal-pack:30,three-context-pack:30,two-device-pack:30,authority:29,visibility:30,combat-pack1:31,rewind-pack:31,combat:31,campaign:32,failure:32,performance:33,cleanup-ownership:22,backpressure:22,lifecycle-pack:22,conflict-pack:22,liveness-pack:22,all:34,traceability:34,quality:34,manual-setup:34,scope:34';
+  'fixture-smoke:26,membership-smoke:15,evidence-smoke:27,fault-smoke:28,smoke:15,authority-pack1:21,exactly-once-pack:21,token-pack:21,restart-pack:21,resilience-pack:21,authority-order:21,authority-recovery:21,privacy-pack:30,proposal-pack:30,three-context-pack:30,two-device-pack:30,authority:29,visibility:30,combat-pack1:31,rewind-pack:31,combat:31,campaign:32,failure:32,performance:33,cleanup-ownership:22,backpressure:22,lifecycle-pack:22,conflict-pack:22,liveness-pack:22,all:34,traceability:34,quality:34,manual-setup:34,scope:34';
 const REGISTERED_GROUPS = Object.freeze(
   Object.fromEntries(
     GROUP_CATALOG.split(',').map((entry) => {
@@ -64,7 +64,6 @@ function buildRunPlan({ group, runId, repoRoot }) {
     // after every titled member has a SPEC_BY_GROUP entry.
     'authority-pack1': ['e2e/gm-two-player-authority.pack1.spec.ts'],
     'exactly-once-pack': ['e2e/gm-two-player-exactly-once.pack.spec.ts'],
-    'fault-pack': ['e2e/gm-two-player-fault.pack.spec.ts'],
     'token-pack': ['e2e/gm-two-player-token.pack.spec.ts'],
     'restart-pack': ['e2e/gm-two-player-restart.pack.spec.ts'],
     'resilience-pack': ['e2e/gm-two-player-resilience.pack.spec.ts'],
@@ -153,7 +152,7 @@ function buildRunPlan({ group, runId, repoRoot }) {
     // RESPAWNING_GROUPS: the row kills the server three times.
     campaign: ['e2e/gm-two-player-campaign.pack.spec.ts'],
   };
-  // `authority` expands to the eight titled E2E-01..18 packs, in the
+  // `authority` expands to the seven titled E2E-01..18 packs, in the
   // same pin order those packs already occupy in SPEC_BY_GROUP.
   // Specs are de-duplicated so pack1 (03/08/18) appears once. The
   // union is in RESPAWNING_GROUPS because restart-pack, resilience-pack,
@@ -161,7 +160,6 @@ function buildRunPlan({ group, runId, repoRoot }) {
   const AUTHORITY_GROUP_MEMBERS = Object.freeze([
     'authority-pack1',
     'exactly-once-pack',
-    'fault-pack',
     'token-pack',
     'restart-pack',
     'resilience-pack',
@@ -183,9 +181,7 @@ function buildRunPlan({ group, runId, repoRoot }) {
   // authority-recovery, campaign, and the authority union), because a row that
   // kills the server cannot recover behind the plain `node server.js`
   // child Playwright owns.
-  const ALL_GROUP_MEMBERS = Object.freeze(
-    Object.keys(SPEC_BY_GROUP).filter((name) => name !== 'all'),
-  );
+  const ALL_GROUP_MEMBERS = Object.freeze(Object.keys(SPEC_BY_GROUP));
   SPEC_BY_GROUP.all = [
     ...new Set(ALL_GROUP_MEMBERS.flatMap((name) => SPEC_BY_GROUP[name])),
   ];
@@ -271,7 +267,9 @@ async function runCli(args, repoRoot) {
 function parseArguments(args) {
   const options = { group: undefined, runId: undefined };
   for (const argument of args) {
-    const [name, value] = argument.split('=', 2);
+    // The value is everything after the first "=", so a second one is checked
+    // with it and not cut off.
+    const [, name, value] = /^([^=]*)=(.*)$/s.exec(argument) ?? [];
     if (name === '--group' && value && !options.group) options.group = value;
     else if (name === '--run-id' && value && !options.runId)
       options.runId = value;

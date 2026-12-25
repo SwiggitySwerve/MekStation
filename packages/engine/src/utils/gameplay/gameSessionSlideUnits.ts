@@ -100,7 +100,13 @@ export function avoidTarget(
     additionalModifier: 0,
     triggerSource: 'skid',
   };
-  return forecastPsrTargetNumber(psr, { state, unit }) ?? null;
+  return (
+    forecastPsrTargetNumber(psr, {
+      state,
+      unit,
+      optionalRules: session.config.optionalRules,
+    }) ?? null
+  );
 }
 
 /**

@@ -41,8 +41,6 @@ const FALLBACK_WEAPON_BV: Record<string, { bv: number; heat: number }> = {
   'improved-small-laser': { bv: 12, heat: 1 },
   'enhanced-ppc': { bv: 329, heat: 15 },
   'flamer-vehicle': { bv: 5, heat: 3 },
-  iserflamer: { bv: 16, heat: 4 },
-  clerflamer: { bv: 16, heat: 4 },
   islightmg: { bv: 5, heat: 0 },
   clmg: { bv: 5, heat: 0 },
   clheavysmalllaser: { bv: 15, heat: 3 },
@@ -70,7 +68,6 @@ const FALLBACK_WEAPON_BV: Record<string, { bv: number; heat: number }> = {
   issmallxpulselaser: { bv: 21, heat: 3 },
   ismediumxpulselaser: { bv: 71, heat: 6 },
   islargexpulselaser: { bv: 178, heat: 14 },
-  // MOVED to CATALOG_BV_OVERRIDES (normalizeEquipmentId maps 'ppcp' → 'ppc', resolving with wrong heat=10)
   'heavy-rifle': { bv: 91, heat: 4 },
   isheavyrifle: { bv: 91, heat: 4 },
   'medium-rifle': { bv: 35, heat: 2 },
@@ -110,9 +107,6 @@ const FALLBACK_WEAPON_BV: Record<string, { bv: number; heat: number }> = {
   clheavymediumlaser: { bv: 76, heat: 7 },
   clheavylargelaser: { bv: 244, heat: 18 },
   clflamer: { bv: 6, heat: 3 },
-  // Mech Mortars (alternate IDs) — BV/heat per MegaMek ISMekMortar/CLMekMortar sources
-  'mech-mortar-4': { bv: 26, heat: 5 },
-  'mech-mortar-8': { bv: 50, heat: 10 },
   // Improved SRM-6
   'improved-srm-6': { bv: 59, heat: 4 },
   // iATM (improved ATM)
@@ -203,15 +197,6 @@ const CATALOG_BV_OVERRIDES: Record<string, { bv: number; heat: number }> = {
   isthunderbolt10: { bv: 127, heat: 5 },
   isthunderbolt15: { bv: 229, heat: 7 },
   isthunderbolt20: { bv: 305, heat: 8 },
-  // One-shot Thunderbolts: heat / 4 per MegaMek one-shot rule
-  'thunderbolt-5-os': { bv: 13, heat: 0.75 },
-  'thunderbolt-10-os': { bv: 25, heat: 1.25 },
-  'thunderbolt-15-os': { bv: 46, heat: 1.75 },
-  'thunderbolt-20-os': { bv: 61, heat: 2 },
-  'thunderbolt-5-i-os': { bv: 13, heat: 0.75 },
-  'thunderbolt-10-i-os': { bv: 25, heat: 1.25 },
-  'thunderbolt-15-i-os': { bv: 46, heat: 1.75 },
-  'thunderbolt-20-i-os': { bv: 61, heat: 2 },
   // Mech Mortars: BV/heat per MegaMek ISMekMortar/CLMekMortar source files
   'mech-mortar-1': { bv: 10, heat: 1 },
   'mech-mortar-2': { bv: 14, heat: 2 },
@@ -499,5 +484,3 @@ export function isWeaponEquip(
   if (resolveWeaponForUnit(id, 'IS').resolved) return true;
   return resolveWeaponForUnit(id, 'CLAN').resolved;
 }
-
-export { isMechDefensiveEquipment as isDefEquip } from './battleValueEquipment';

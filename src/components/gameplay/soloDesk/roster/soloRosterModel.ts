@@ -10,12 +10,7 @@ import type {
   ISoloRosterUnit,
 } from '@/types/campaign/SoloOperations';
 
-import {
-  pilotStatusDisplayLabel,
-  repairStatusDisplayLabel,
-  repairWorkLabel,
-  unitLocationDisplayLabel,
-} from '@/components/campaign/campaignStatusLabels';
+import { unitLocationDisplayLabel } from '@/components/campaign/campaignStatusLabels';
 import { crewOf } from '@/lib/campaign/personnel/pilotSeats';
 import { isActiveRepairTicket } from '@/lib/campaign/repair/repairTicketLifecycle';
 import { formatTechHours } from '@/lib/campaign/repair/techHours';
@@ -67,7 +62,6 @@ export interface IRosterView {
   readonly reserve: readonly SerializedCampaignRosterEntry[];
   readonly unlinkedRepairs: readonly IRepairTicket[];
   readonly counts: Readonly<Record<MissionReadinessUnitStatus, number>>;
-  readonly activeRepairs: number;
 }
 
 export const ELIGIBILITY_LABEL: Record<MissionReadinessUnitStatus, string> = {
@@ -75,10 +69,6 @@ export const ELIGIBILITY_LABEL: Record<MissionReadinessUnitStatus, string> = {
   risky: 'Eligible With Risk',
   blocked: 'Not Eligible',
 };
-
-export function pilotStatusLabel(pilot: SerializedCampaignRosterEntry): string {
-  return pilotStatusDisplayLabel(pilot.status);
-}
 
 /**
  * The chassis and variant to show after a unit's name, or empty when the name
@@ -188,14 +178,6 @@ function condition(unit: ISoloRosterUnit): RosterCondition {
   };
 }
 
-export function repairKindLabel(ticket: IRepairTicket): string {
-  return repairWorkLabel(ticket);
-}
-
-export function repairStatusLabel(ticket: IRepairTicket): string {
-  return repairStatusDisplayLabel(ticket.status);
-}
-
 export function repairTarget(ticket: IRepairTicket): string {
   const parts: string[] = [];
   if (ticket.componentName) parts.push(ticket.componentName);
@@ -250,6 +232,5 @@ export function buildRosterView(desk: ISoloOperationDesk): IRosterView {
     reserve: desk.pilots.filter((p) => !assigned.has(p.pilotId)),
     unlinkedRepairs: repairs.filter((t) => !unitIds.has(t.unitId)),
     counts,
-    activeRepairs: repairs.length,
   };
 }

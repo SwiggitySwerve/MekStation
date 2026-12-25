@@ -30,12 +30,14 @@
  *     only ever called, in the same file, with string literals. Plus NODE_ENV, TZ,
  *     JEST_*,
  *   - package*.json, tsconfig.json, jest.config.js, config/jest/, .env*,
- *     every __mocks__ file, the full Node version and platform. Two parts of
+ *     every __mocks__ file, the full Node version and platform. Three parts of
  *     these are left out because they cannot change a result: package.json's
  *     `scripts` (a test reaches them only by naming package.json, which makes
  *     the whole file a data input of its key, or by spawning a process, which
- *     keys the whole repo) and config/jest/test-durations.json (shard and order
- *     weights),
+ *     keys the whole repo), config/jest/test-durations.json (shard and order
+ *     weights), and the other files' entries in the jest-dom skip list: the
+ *     setup asks that list only about the running test, so the key holds whether
+ *     this file is on it. A test that reaches the list any other way keys all of it,
  *   - the selected projects and the Jest options that are keyed (--ci), in the
  *     order given. Only --ci and a few neutral options (--maxWorkers=N,
  *     --cacheDirectory=..., --json, --outputFile=..., --silent, --coverage, ...)
@@ -98,6 +100,17 @@ const GLOBAL_PREFIXES = ['config/jest/'];
 // Under GLOBAL_PREFIXES but not a test input: the sequencer's weights only decide
 // which shard runs a file and in what order (see the KEY note above).
 const GLOBAL_EXCLUDED = new Set(['config/jest/test-durations.json']);
+/** Whether a change of this file empties the cache: it is in every test's key. */
+const inEveryKey = (file) =>
+  GLOBAL_FILES.includes(file) ||
+  (GLOBAL_PREFIXES.some((prefix) => file.startsWith(prefix)) &&
+    !GLOBAL_EXCLUDED.has(file) &&
+    file !== SKIP_LIST);
+// The jest-dom skip list and the one setup file that reads it, for the path of the
+// running test only. Keyed per file (see the KEY note above): most pull requests
+// that add a test edit the list, and each such edit used to run every test again.
+const SKIP_LIST = 'config/jest/no-jest-dom-tests.json';
+const SKIP_LIST_READER = 'config/jest/jest-dom-skip.js';
 // Written by createStore into every result-store directory.
 const STORE_MARKER = '.cached-tests-store';
 const FIXED_ENV = ['NODE_ENV', 'TZ'];
@@ -981,10 +994,8 @@ function createKeyer({
   }
 
   // Many test closures share a file, so each is linked once. Any change to the
-  // index (a competing extension added, an import removed) drops every link; an
-  // index that does not count its changes is linked anew every time.
+  // index (a competing extension added, an import removed) drops every link.
   function link(rel) {
-    if (index.version === undefined) return linkFile(rel);
     if (index.version !== linkedAt) {
       links.clear();
       linkedAt = index.version;
@@ -1006,10 +1017,27 @@ function createKeyer({
       return index.get(rel);
     }
   };
+  // The files on the skip list, or null when it is not a readable array: then the
+  // whole list stays in every key.
+  const skipListed = (() => {
+    try {
+      const list = JSON.parse(
+        fs.readFileSync(path.join(root, SKIP_LIST), 'utf8'),
+      );
+      return Array.isArray(list) ? new Set(list) : null;
+    } catch {
+      return null;
+    }
+  })();
   const globalPrefixDigest = (prefix) =>
     sha(
       digests.sorted
-        .filter(([f]) => f.startsWith(prefix) && !GLOBAL_EXCLUDED.has(f))
+        .filter(
+          ([f]) =>
+            f.startsWith(prefix) &&
+            !GLOBAL_EXCLUDED.has(f) &&
+            !(skipListed && f === SKIP_LIST),
+        )
         .map(([f, digest]) => `${f}\0${digest}\n`)
         .join(''),
     );
@@ -1032,7 +1060,7 @@ function createKeyer({
     /** @returns {{ key: string } | { unkeyable: string }} */
     keyFor(testRel) {
       const closure = new Set();
-      const queue = [testRel, ...SETUP_ROOTS.filter(isFile)];
+      const queue = [testRel];
       const snapshot = `${path.posix.dirname(testRel)}/__snapshots__/${path.posix.basename(testRel)}.snap`;
       if (isFile(snapshot)) queue.push(snapshot);
       const domains = new Set();
@@ -1040,7 +1068,15 @@ function createKeyer({
       const why = [];
       const fsFiles = [];
 
-      while (queue.length > 0) {
+      // The test's own imports first, then the setup files: what only the setup
+      // reaches is known to be used the way the setup uses it.
+      let inSetup = false;
+      while (queue.length > 0 || !inSetup) {
+        if (queue.length === 0) {
+          inSetup = true;
+          queue.push(...SETUP_ROOTS.filter(isFile));
+          continue;
+        }
         const rel = queue.pop();
         if (closure.has(rel)) continue;
         closure.add(rel);
@@ -1051,7 +1087,11 @@ function createKeyer({
         for (const reason of linked.why) why.push(reason);
         if (linked.readsFs) fsFiles.push(rel);
         for (const token of linked.tokens) domains.add(token);
-        for (const target of linked.targets) queue.push(target);
+        const asksAboutThisTest =
+          inSetup && skipListed && rel === SKIP_LIST_READER;
+        for (const target of linked.targets) {
+          if (!(asksAboutThisTest && target === SKIP_LIST)) queue.push(target);
+        }
       }
       if (fsFiles.length > 0 && domains.size === 0) {
         why.push(`fs reads but no named directory in ${fsFiles[0]}`);
@@ -1077,6 +1117,7 @@ function createKeyer({
           JSON.stringify({
             global: globalDigest,
             test: testRel,
+            skipsJestDom: skipListed?.has(testRel) ?? null,
             closure: files.map((f) => [f, digestOf(f)]),
             domains: [...domains].sort().map((d) => [d, digests.prefix(d)]),
             repo: repoWide ? digests.prefix('') : null,
@@ -1110,13 +1151,6 @@ function createStore(dir) {
     // unwritable: put() fails open later, and the dir holds no entries
   }
   const entryPath = (key) => path.join(dir, key.slice(0, 2), `${key}.json`);
-  const writeEntry = (key, entry) => {
-    fs.mkdirSync(path.dirname(entryPath(key)), { recursive: true });
-    fs.writeFileSync(
-      entryPath(key),
-      JSON.stringify({ ...entry, key, version: KEY_VERSION }),
-    );
-  };
   return {
     get(key) {
       try {
@@ -1127,7 +1161,11 @@ function createStore(dir) {
       }
     },
     put(key, entry) {
-      writeEntry(key, entry);
+      fs.mkdirSync(path.dirname(entryPath(key)), { recursive: true });
+      fs.writeFileSync(
+        entryPath(key),
+        JSON.stringify({ ...entry, key, version: KEY_VERSION }),
+      );
     },
     touch(key) {
       const now = new Date();
@@ -1218,6 +1256,7 @@ async function runCached({
     stale: [],
     exitCode: 0,
   };
+  const passed = new Set(hits);
 
   if (misses.length > 0) {
     const run = await execute(misses.map((k) => k.file));
@@ -1227,11 +1266,13 @@ async function runCached({
     // open handles), and a pass from such a run must never be reused.
     if (run.exitCode === 0 && mode !== 'off') {
       for (const k of misses) {
-        if (k.key && run.results.get(k.file) === 'passed')
+        if (k.key && run.results.get(k.file) === 'passed') {
           store.put(k.key, {
             file: k.file,
             passedAt: new Date().toISOString(),
           });
+          passed.add(k);
+        }
       }
     }
     if (run.exitCode !== 0) return report; // a real failure: do not spend time verifying
@@ -1257,6 +1298,11 @@ async function runCached({
     if (report.stale.length > 0 || rerun.exitCode !== 0)
       report.exitCode = rerun.exitCode || 1;
   }
+  // For main, when it skips the tests this run passed (keep-jest-results.mjs).
+  if (report.exitCode === 0)
+    report.passes = keyed
+      .filter((k) => passed.has(k))
+      .map(({ file, key }) => ({ file, key }));
   return report;
 }
 
@@ -1533,6 +1579,7 @@ module.exports = {
   createJestExecutor,
   createKeyer,
   createStore,
+  inEveryKey,
   jestArgs,
   listTests,
   runCached,

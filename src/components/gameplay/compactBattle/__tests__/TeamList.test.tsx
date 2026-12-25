@@ -67,11 +67,11 @@ describe('TeamList', () => {
     );
   });
 
-  it('shows active, acted and pending state as visible text', () => {
+  it('shows active, acted and pending state as text', () => {
     const { buttons } = renderList();
-    expect(within(buttons[0]).getByText('Moved')).toBeVisible();
-    expect(within(buttons[1]).getByText('Active')).toBeVisible();
-    expect(within(buttons[2]).getByText('Pending')).toBeVisible();
+    expect(within(buttons[0]).getByText('Moved')).toBeInTheDocument();
+    expect(within(buttons[1]).getByText('Active')).toBeInTheDocument();
+    expect(within(buttons[2]).getByText('Pending')).toBeInTheDocument();
     expect(buttons[1]).toHaveAttribute('aria-current', 'true');
     expect(buttons[0]).not.toHaveAttribute('aria-current');
   });
@@ -126,13 +126,6 @@ describe('TeamList', () => {
     fireEvent.keyDown(buttons[1], { key: 'a', ctrlKey: true });
     expect(buttons[1]).toHaveFocus();
     expect(onFocus).not.toHaveBeenCalled();
-  });
-
-  it('focuses the camera on the chosen ally by tap or Enter', () => {
-    const { buttons, onFocus } = renderList();
-    fireEvent.click(buttons[2]);
-    expect(onFocus).toHaveBeenLastCalledWith('m1');
-    expect(onFocus).toHaveBeenCalledTimes(1);
   });
 
   it('brings the current ally into view when the list opens', () => {

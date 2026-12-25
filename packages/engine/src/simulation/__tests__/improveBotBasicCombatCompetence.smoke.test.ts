@@ -13,11 +13,13 @@
 
 import { describe, it, expect } from '@jest/globals';
 
+import { AI_TIER_REGISTRY } from '@/simulation/ai/AITierRegistry';
 import {
   AttackAI,
   applyHeatBudget,
   scoreTarget,
 } from '@/simulation/ai/AttackAI';
+import { planVolley } from '@/simulation/ai/BotPlayerVolley';
 import {
   DEFAULT_BEHAVIOR,
   type IAIUnitState,
@@ -134,20 +136,13 @@ describe('improve-bot-basic-combat-competence — smoke test', () => {
       expect(target?.unitId).toBe('big');
     });
 
-    it('falls back to uniform-random pick when attacker is omitted', () => {
-      const ai = new AttackAI();
-      const t1 = makeUnit('t1', { q: 0, r: 1 }, [makeWeapon('w', 5, 3)]);
-      const t2 = makeUnit('t2', { q: 0, r: 2 }, [makeWeapon('w', 5, 3)]);
-      const random = new SeededRandom(42);
-      const target = ai.selectTarget([t1, t2], random);
-      expect(target).toBeDefined();
-      expect(['t1', 't2']).toContain(target!.unitId);
-    });
-
     it('returns null when target list is empty', () => {
       const ai = new AttackAI();
+      const attacker = makeUnit('a', { q: 0, r: 0 }, [
+        makeWeapon('mlaser', 5, 3),
+      ]);
       const random = new SeededRandom(1);
-      expect(ai.selectTarget([], random)).toBeNull();
+      expect(ai.selectTarget([], random, attacker)).toBeNull();
     });
   });
 
@@ -172,16 +167,30 @@ describe('improve-bot-basic-combat-competence — smoke test', () => {
       expect(result.map((w) => w.id)).toEqual(['mlaser', 'sl']);
     });
 
-    it('drops multiple weapons until under threshold', () => {
-      // currentHeat=10, weapons sum to 14, threshold=13 → projected 24
-      // Drop PPC (10/10=1.0) → 14, still over. Drop ML (5/3=1.67) → 11. OK.
-      const weapons = [
-        makeWeapon('ppc', 10, 10),
-        makeWeapon('mlaser', 5, 3),
-        makeWeapon('sl', 3, 1),
-      ];
-      const result = applyHeatBudget(weapons, 10, 0, 13);
-      expect(result.map((w) => w.id)).toEqual(['sl']);
+    it('keeps a weapon that makes no heat', () => {
+      const weapons = [makeWeapon('laser', 5, 2), makeWeapon('mg', 2, 0)];
+      const result = applyHeatBudget(weapons, 12, 0, 13);
+      expect(result.map((w) => w.id)).toEqual(['mg']);
+    });
+
+    it('still fires the best weapon beside a free one when the planner throttles', () => {
+      // 12 heat, 10 sinks: the laser fits this turn (23 of 23), but not the
+      // lowered budget of a planner that sees 14 heat the turn after.
+      const attacker = {
+        ...makeUnit('a', { q: 0, r: 0 }, [
+          makeWeapon('laser', 25, 11),
+          makeWeapon('mg', 2, 0),
+        ]),
+        heat: 12,
+        heatDissipation: 10,
+      };
+      const target = makeUnit('t', { q: 0, r: 1 }, []);
+      const { weapons } = planVolley(attacker, target, {
+        attackAI: new AttackAI(),
+        behavior: DEFAULT_BEHAVIOR,
+        resource: AI_TIER_REGISTRY.Veteran.resource,
+      });
+      expect(weapons.map((w) => w.id)).toEqual(['laser', 'mg']);
     });
 
     it('drops everything when even the lightest weapon overflows', () => {

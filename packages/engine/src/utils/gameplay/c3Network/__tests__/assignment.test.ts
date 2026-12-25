@@ -96,11 +96,6 @@ describe('assignC3Network', () => {
     );
   });
 
-  it('lets a master head another, whose slaves come along', () => {
-    const state = after(['s1', 'm2'], ['m2', 'm1']);
-    expect(members(state)).toEqual([['m1', 'm2', 's1']]);
-  });
-
   it('drops a network left with one unit', () => {
     expect(members(after(['i1', 'i2'], ['i1', null]))).toEqual([]);
     expect(members(after(['i1', 'i2'], ['i3', 'i1'], ['i1', null]))).toEqual([

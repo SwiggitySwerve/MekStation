@@ -37,16 +37,14 @@ export function collectLayoutRows(
   const rowCount: number[] = [];
   const rows: Bounds[] = [];
   const gaps: Bounds[] = [];
-  const sortedRegions = Array.from(layout.regions.entries()).sort(
-    (a, b) => a[0] - b[0],
-  );
+  const regionKeys = Array.from(layout.regions.keys()).sort((a, b) => a - b);
 
   let yPosition = rowStartY(layout.bounds, nRows, spacing, radius);
   let shift = 0;
   let parity = nCols % 2;
 
   for (let r = 0; r < nRows; r++) {
-    const candidate = rowCandidate(layout, sortedRegions, yPosition, spacing);
+    const candidate = rowCandidate(layout, regionKeys, yPosition, spacing);
 
     if (!candidate) {
       yPosition += spacing;
@@ -77,25 +75,30 @@ export function collectLayoutRows(
 
 function rowCandidate(
   layout: ProcessLayoutParams,
-  sortedRegions: Array<[number, Bounds]>,
+  regionKeys: readonly number[],
   yPosition: number,
   spacing: number,
 ): RowCandidate | undefined {
-  const upper = findFloorRegion(yPosition, sortedRegions);
-  const lower = findCeilingRegion(yPosition, sortedRegions) ?? upper;
+  const upperKey = regionKeys.findLast((key) => key <= yPosition);
+  const lowerKey = regionKeys.find((key) => key >= yPosition);
+  const upper = regionAt(layout.regions, upperKey);
 
   if (!upper) {
     return undefined;
   }
 
-  const lowerBounds = lower ?? upper;
+  const lower = regionAt(layout.regions, lowerKey) ?? upper;
   const row = new Bounds(
-    Math.max(upper.left, lowerBounds.left),
+    Math.max(upper.left, lower.left),
     yPosition,
-    Math.min(upper.right, lowerBounds.right),
+    Math.min(upper.right, lower.right),
     yPosition + spacing,
   );
-  const gap = mergeRowGap(layout, sortedRegions, row, yPosition);
+  const gap = mergeGaps(
+    row,
+    regionAt(layout.negativeRegions, upperKey),
+    regionAt(layout.negativeRegions, lowerKey),
+  );
 
   if (isFullWidthGap(row, gap)) {
     return undefined;
@@ -179,7 +182,12 @@ function nextParity(parity: number, staggered: boolean): number {
   return staggered ? 1 - parity : parity;
 }
 
-function isMirroredGap(row: Bounds, gap: Bounds, spacing: number): boolean {
+/** Whether the row's gap sits in the middle, to within one pip spacing. */
+export function isMirroredGap(
+  row: Bounds,
+  gap: Bounds,
+  spacing: number,
+): boolean {
   return (
     gap.width > 0 &&
     Math.abs(gap.left - row.left - (row.right - gap.right)) < spacing
@@ -206,73 +214,12 @@ function rowStartY(
   );
 }
 
-function mergeRowGap(
-  layout: ProcessLayoutParams,
-  sortedRegions: Array<[number, Bounds]>,
-  row: Bounds,
-  yPosition: number,
-): Bounds {
-  const upperKey = findFloorKey(yPosition, sortedRegions);
-  const lowerKey = findCeilingKey(yPosition, sortedRegions);
-  return mergeGaps(
-    row,
-    upperKey !== null ? layout.negativeRegions.get(upperKey) : undefined,
-    lowerKey !== null ? layout.negativeRegions.get(lowerKey) : undefined,
-  );
-}
-
-function findFloorRegion(
-  y: number,
-  sorted: Array<[number, Bounds]>,
-): Bounds | null {
-  let result: Bounds | null = null;
-  for (const [key, bounds] of sorted) {
-    if (key <= y) {
-      result = bounds;
-    } else {
-      break;
-    }
-  }
-  return result;
-}
-
-function findCeilingRegion(
-  y: number,
-  sorted: Array<[number, Bounds]>,
-): Bounds | null {
-  for (const [key, bounds] of sorted) {
-    if (key >= y) {
-      return bounds;
-    }
-  }
-  return null;
-}
-
-function findFloorKey(
-  y: number,
-  sorted: Array<[number, Bounds]>,
-): number | null {
-  let result: number | null = null;
-  for (const [key] of sorted) {
-    if (key <= y) {
-      result = key;
-    } else {
-      break;
-    }
-  }
-  return result;
-}
-
-function findCeilingKey(
-  y: number,
-  sorted: Array<[number, Bounds]>,
-): number | null {
-  for (const [key] of sorted) {
-    if (key >= y) {
-      return key;
-    }
-  }
-  return null;
+/** The region with this key; 0 is a valid key. */
+function regionAt(
+  regions: ReadonlyMap<number, Bounds>,
+  key: number | undefined,
+): Bounds | undefined {
+  return key === undefined ? undefined : regions.get(key);
 }
 
 function mergeGaps(row: Bounds, gap1?: Bounds, gap2?: Bounds): Bounds {

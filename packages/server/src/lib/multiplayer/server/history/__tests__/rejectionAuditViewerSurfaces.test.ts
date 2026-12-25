@@ -48,7 +48,6 @@ import {
 
 import { leakScan } from '../../__tests__/campaignGrantChannel.test-helpers';
 import { commandRejectionDigest } from '../../audit/CommandRejectionAudit';
-import { SQLiteDeliveryEpochStore } from '../../delivery/SQLiteDeliveryEpochStore';
 import { DurableMatchStore } from '../../DurableMatchStore';
 import { ServerMatchHost } from '../../ServerMatchHost';
 
@@ -354,7 +353,6 @@ describe('live-path rejection across viewer surfaces', () => {
         journal,
         registry,
       }),
-      epochStore: new SQLiteDeliveryEpochStore(db, () => RECORDED_AT),
       auditRepo: new SQLiteActionAuditRepository(db),
       privateRepo: new SQLitePrivateRecordRepository(db),
     });
@@ -645,6 +643,16 @@ describe('live-path rejection across viewer surfaces', () => {
       expect(
         await host.admitSocket(spectator, 'watch', 'watch-key'),
       ).not.toBeNull();
+      // Like every connection the live server attaches, this one has joined.
+      await host.handleSessionJoin(
+        socket,
+        OWNER,
+        undefined,
+        undefined,
+        undefined,
+        REPLAY_FIDELITY_READER_MAX_VERSION,
+      );
+      socket.sent.length = 0;
       const first = bridges[0];
       if (!first) throw new Error('missing original client socket');
       expect(

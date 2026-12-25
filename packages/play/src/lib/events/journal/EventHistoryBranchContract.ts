@@ -199,14 +199,6 @@ export function _branchCreationSeamForTests(): IBranchCreationSeam {
   return Object.freeze({ allowsBranchCreation: true });
 }
 
-/** True when `to` is reachable from `from` in the legal table. */
-function isLegalBranchStatusTransition(
-  from: EventHistoryBranchStatus,
-  to: EventHistoryBranchStatus,
-): boolean {
-  return EVENT_HISTORY_BRANCH_TRANSITIONS[from].includes(to);
-}
-
 /**
  * Refuse an illegal transition explicitly. Callers get the code and both
  * statuses rather than a swallowed no-op that leaves the branch where it
@@ -216,10 +208,68 @@ export function assertLegalBranchStatusTransition(
   from: EventHistoryBranchStatus,
   to: EventHistoryBranchStatus,
 ): void {
-  if (isLegalBranchStatusTransition(from, to)) return;
+  if (EVENT_HISTORY_BRANCH_TRANSITIONS[from].includes(to)) return;
   throw new EventHistoryBranchError(
     'illegal-status-transition',
     `A branch may not move from '${from}' to '${to}'`,
+  );
+}
+
+/** Refuse when the read of `branchId` in `stream` found no branch. */
+export function assertBranchFound(
+  branch: IEventHistoryBranch | null,
+  stream: IEventHistoryStreamRef,
+  branchId: string,
+): asserts branch is IEventHistoryBranch {
+  if (branch !== null) return;
+  throw new EventHistoryBranchError(
+    'unknown-branch',
+    `Branch '${branchId}' does not exist in stream ${stream.streamType}/${stream.streamId}`,
+  );
+}
+
+/** Refuse when `stream` has no effective head. */
+export function assertEffectiveHeadFound(
+  head: IEventHistoryEffectiveHead | null,
+  stream: IEventHistoryStreamRef,
+): asserts head is IEventHistoryEffectiveHead {
+  if (head !== null) return;
+  throw new EventHistoryBranchError(
+    'no-effective-branch',
+    `Stream ${stream.streamType}/${stream.streamId} has no effective branch`,
+  );
+}
+
+/** Refuse branch creation unless the seam permits it. */
+export function assertBranchCreationPermitted(seam: IBranchCreationSeam): void {
+  if (seam.allowsBranchCreation) return;
+  throw new EventHistoryBranchError(
+    'branch-creation-disabled',
+    'Branch creation is disabled; production streams stay genesis-only',
+  );
+}
+
+/**
+ * Refuse a child whose named parent `readBranch` cannot find one depth
+ * above it in the same stream. A branch with no parent passes. That makes the
+ * ancestry acyclic: depth strictly increases along parentage, and lineage
+ * columns are immutable, so no later write can bend an edge backwards.
+ */
+export function assertResolvableParent(
+  branch: IEventHistoryBranch,
+  readBranch: (
+    stream: IEventHistoryStreamRef,
+    branchId: string,
+  ) => IEventHistoryBranch | null,
+): void {
+  if (branch.parentBranchId === null) return;
+  const parent = readBranch(branch, branch.parentBranchId);
+  if (parent !== null && parent.ancestorDepth === branch.ancestorDepth - 1) {
+    return;
+  }
+  throw new EventHistoryBranchError(
+    'invalid-ancestry',
+    `Branch '${branch.branchId}' names a parent '${branch.parentBranchId}' that does not resolve in this stream one depth above it`,
   );
 }
 

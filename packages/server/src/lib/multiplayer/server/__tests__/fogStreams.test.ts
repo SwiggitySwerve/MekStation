@@ -32,6 +32,7 @@ import { hydrateGameSessionFromEvents } from '@/utils/gameplay/gameSessionCore';
 
 import { fogAccess } from '../fogFrames';
 import { InMemoryMatchStore } from '../InMemoryMatchStore';
+import { MAX_BUFFERED_BYTES } from '../ServerMatchBroadcaster';
 import { ServerMatchHost, type IMatchSocket } from '../ServerMatchHost';
 
 const MATCH = 'fog-match';
@@ -292,6 +293,36 @@ describe('a match with hidden information', () => {
     async (id) => {
       const again = delivered(await join(live.host, id));
       expect(again).toEqual(delivered(live.sockets[id]!));
+    },
+  );
+
+  it.each(MEMBERS)(
+    'catches %s up with the live frames after a slow connection',
+    async (id) => {
+      const expected = delivered(live.sockets[id]!);
+      let refused = 0;
+      for (const share of [0.2, 0.5, 0.8]) {
+        const falls = Math.floor(END * share);
+        const store = await storeWith(RECORD.slice(0, falls));
+        const host = await hostOf(store);
+        const slow = await join(host, id);
+        const connection = slow as { bufferedAmount?: number };
+        connection.bufferedAmount = MAX_BUFFERED_BYTES + 1;
+        const before = slow.sent.length;
+        for (const event of RECORD.slice(falls, falls + 40))
+          await publish(host, store, event);
+        expect(slow.sent.length).toBe(before);
+        connection.bufferedAmount = 0;
+        const held = delivered(slow).length;
+        if (host.viewerIssued(id) > held) refused += 1;
+        await host.handleDeliveryAck(id, held - 1);
+        for (const event of RECORD.slice(falls + 40, END)) {
+          await publish(host, store, event);
+          await host.handleDeliveryAck(id, delivered(slow).length - 1);
+        }
+        expect(delivered(slow)).toEqual(expected);
+      }
+      expect(refused).toBeGreaterThan(0);
     },
   );
 

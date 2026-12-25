@@ -90,15 +90,8 @@ export function deriveGroundRangeHex(
     input.pathBudget,
     input.maxPathCost,
   );
-  const maxTotalCost = allowedCost + input.reservedCost;
-  if (cost > maxTotalCost) {
-    return deriveGroundOverMaxTotalRangeHex(
-      input,
-      path,
-      cost,
-      maxTotalCost,
-      turningCost,
-    );
+  if (cost > allowedCost + input.reservedCost) {
+    return deriveOverBudgetGroundRangeHex(input, path);
   }
 
   const finalStep = finalStepCost(
@@ -278,43 +271,6 @@ function deriveOverBudgetGroundRangeHex(
   );
 }
 
-function deriveGroundOverMaxTotalRangeHex(
-  input: IGroundRangeHexInput,
-  path: readonly IHexCoordinate[],
-  cost: number,
-  maxTotalCost: number,
-  turningCost: number,
-): IMovementRangeHex {
-  const finalStep = finalStepCost(
-    input.grid,
-    path,
-    input.movementMode,
-    input.costContext,
-  );
-  const details =
-    input.reservedCost > 0
-      ? `Path costs ${cost} MP${turningCostDetail(turningCost)} including ${input.reservedNoun}, but only ${maxTotalCost} MP is available`
-      : `Path costs ${cost} MP${turningCostDetail(turningCost)}, but only ${maxTotalCost} MP is available`;
-  return input.withReservedProjection({
-    hex: input.hex,
-    mpCost: cost,
-    terrainCost: finalStep?.terrainCost,
-    elevationDelta: finalStep?.elevationDelta,
-    elevationCost: finalStep?.elevationCost,
-    turningCost: turningCost > 0 ? turningCost : undefined,
-    path,
-    heatGenerated: 0,
-    movementMode: input.movementMode,
-    reachable: false,
-    movementType: input.mpType,
-    blockedReason: details,
-    movementInvalidReason: 'InsufficientMP',
-    movementInvalidDetails: details,
-    ...input.standUpProjection,
-    ...input.hullDownExitProjection,
-  });
-}
-
 function calculateGroundProjectionTurningCost(
   input: IGroundRangeHexInput,
   path: readonly IHexCoordinate[],
@@ -326,8 +282,4 @@ function calculateGroundProjectionTurningCost(
     startsAfterStanding: input.startsAfterStanding,
     turnRules: input.turnRules,
   });
-}
-
-function turningCostDetail(turningCost: number): string {
-  return turningCost > 0 ? ` including turning +${turningCost}` : '';
 }

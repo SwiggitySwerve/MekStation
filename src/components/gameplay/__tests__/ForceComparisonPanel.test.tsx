@@ -79,6 +79,29 @@ describe('ForceComparisonPanel', () => {
     expect(badge.textContent).toContain('BV');
   });
 
+  it('shows a dash and no difference for skills nobody knows', () => {
+    render(
+      <ForceComparisonPanel
+        player={makeSummary(GameSide.Player, {
+          avgGunnery: null,
+          avgPiloting: null,
+        })}
+        opponent={makeSummary(GameSide.Opponent)}
+      />,
+    );
+    for (const metric of ['avgGunnery', 'avgPiloting']) {
+      expect(
+        screen.getByTestId(`force-comparison-player-${metric}`),
+      ).toHaveTextContent('—');
+      expect(
+        screen.queryByTestId(`force-comparison-delta-${metric}`),
+      ).not.toBeInTheDocument();
+    }
+    expect(screen.getByTestId('force-comparison-hint')).toHaveTextContent(
+      'Forces look evenly matched',
+    );
+  });
+
   it('hides delta column when only one side is configured', () => {
     render(
       <ForceComparisonPanel
@@ -97,6 +120,22 @@ describe('ForceComparisonPanel', () => {
     expect(
       screen.getByTestId('force-comparison-partial-notice'),
     ).toBeInTheDocument();
+  });
+
+  it('expands once both summaries arrive after it mounts', () => {
+    const { rerender } = render(
+      <ForceComparisonPanel player={null} opponent={null} />,
+    );
+    rerender(
+      <ForceComparisonPanel
+        player={makeSummary(GameSide.Player)}
+        opponent={makeSummary(GameSide.Opponent)}
+      />,
+    );
+    expect(screen.getByTestId('force-comparison-toggle')).toHaveAttribute(
+      'aria-expanded',
+      'true',
+    );
   });
 
   it('shows the warning icon when any delta is high severity', () => {

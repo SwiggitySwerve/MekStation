@@ -77,15 +77,12 @@ export async function resumeCommittedCommand(
     await preflightMatchPublications(ctx.matchId, ctx.store, stored, events);
     if (
       prior.expectedPostStateDigest != null &&
-      !matchJournalAuthority.verifyAppliedDigest(
-        digestCommandPostState(
-          foldMatchSession(
-            ctx.matchId,
-            stored.filter((event) => event.sequence <= prior.lastRevision),
-          ),
+      digestCommandPostState(
+        foldMatchSession(
+          ctx.matchId,
+          stored.filter((event) => event.sequence <= prior.lastRevision),
         ),
-        prior.expectedPostStateDigest,
-      )
+      ) !== prior.expectedPostStateDigest
     )
       return journalPersistenceFailure(
         ctx,
@@ -213,8 +210,8 @@ export async function commitJournalAuthorityCommand(
   intentFingerprint?: string,
 ): Promise<IJournalAuthorityPathResult> {
   const journal = ctx.journalAuthority;
-  if (journal == null || !journal.enabled) {
-    throw new Error('journal-authority path invoked with the flag off');
+  if (journal == null) {
+    throw new Error('journal-authority path invoked without a journal');
   }
   const appendCommandBatch = ctx.store.appendCommandBatch;
   if (appendCommandBatch == null) {
@@ -305,18 +302,6 @@ export async function commitJournalAuthorityCommand(
   const expectedRevision = itemAt(events, 0).sequence;
   const commandId =
     envelope.intentId ?? `match-cmd:${ctx.matchId}:${expectedRevision}`;
-  // NO STARTED MARKER IS WRITTEN HERE ANY MORE (task 1.3, sub-prefix 3).
-  // The first command of a journal-authority match used to carry a
-  // one-time `mp_journal_authority_started` fact, and the derived-head
-  // read beside it existed only to keep that write to once. Recovery
-  // stopped reading the marker in the previous commit, so both are
-  // gone: the mirrored effective head is the one source of "started",
-  // and on a store that has no journal behind it the honest answer is
-  // that the stream never started rather than a row saying it did.
-  //
-  // What this removes is ONLY the side write. The batch below still
-  // carries the same events, expected revision and post-state digest,
-  // and the store still commits them in one transaction.
 
   let result;
   try {

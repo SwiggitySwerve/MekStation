@@ -27,6 +27,7 @@ import type { NextApiRequest, NextApiResponse } from 'next';
 
 import type { SerializedCampaign } from '@/types/campaign/SerializedCampaign';
 
+import { isCampaignEnvelope } from '@/api-routes/campaignEnvelope';
 import { refuseCampaignLifecycle } from '@/api-routes/campaignLifecycleGate';
 import { SOLO_WORKSPACE_REFUSAL } from '@/api-routes/legacySoloWorkspaceGuard';
 import {
@@ -68,27 +69,12 @@ interface AdoptBody {
   readonly envelope: SerializedCampaign;
 }
 
-/**
- * Narrow guard for the POST body. Matches the item route's depth: the
- * fields this handler itself depends on are checked, the deep envelope
- * shape is the client builder's contract.
- */
+/** Narrow guard for the POST body. */
 function isValidAdoptBody(value: unknown): value is AdoptBody {
   if (typeof value !== 'object' || value === null) {
     return false;
   }
-  const envelope = (value as Partial<AdoptBody>).envelope as
-    | Partial<SerializedCampaign>
-    | undefined;
-  if (!envelope || typeof envelope !== 'object') {
-    return false;
-  }
-  return (
-    typeof envelope.campaignId === 'string' &&
-    typeof envelope.schemaVersion === 'number' &&
-    typeof envelope.body === 'object' &&
-    envelope.body !== null
-  );
+  return isCampaignEnvelope((value as Partial<AdoptBody>).envelope);
 }
 
 /** A whole campaign, as in `/api/campaigns/[id]`. */

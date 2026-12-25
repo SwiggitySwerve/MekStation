@@ -19,7 +19,6 @@ import { GamePhase, GameSide, type IUnitGameState } from '@/types/gameplay';
 import { BattleSurface } from '../../compactBattle/BattleSurface';
 import { GameplayActionDockSlot } from '../../GameplayLayout.actionDockSlot';
 import { WithdrawalTrailingActions } from '../../GameplayLayout.sections';
-import { TacticalCommandShell } from '../../TacticalCommandShell';
 import { TacticalActionDock } from '../TacticalActionDock';
 import { CommandDeck } from '../TacticalActionDock.deck';
 import {
@@ -61,15 +60,6 @@ describe('planDockCommands', () => {
       'utility.withdraw',
       'utility.concede',
     ]);
-  });
-
-  it('drops the phase advance only when the top rail hosts it', () => {
-    const commands = buildCommandRegistry(physicalCtx, 'combat');
-    const hosted = planDockCommands(commands, physicalCtx, undefined, {
-      hidePhaseAdvance: true,
-    });
-    const ids = [...hosted.orders, ...hosted.locked].map((e) => e.command.id);
-    expect(ids).not.toContain('heat-end.end-phase');
   });
 
   it('keeps playable orders inline but disabled with the gate reason while a surface gate refuses', () => {
@@ -173,18 +163,6 @@ describe('CommandDeck while the unit chooses its shots', () => {
 });
 
 describe('describeDockInstruction', () => {
-  it('does not ask for a unit during the End phase', () => {
-    const text = describeDockInstruction({
-      phase: GamePhase.End,
-      interactivePhase: InteractivePhase.SelectUnit,
-      canAct: true,
-      activeUnitId: null,
-      targetUnitId: null,
-    });
-    expect(text).not.toMatch(/select a unit/i);
-    expect(text).toMatch(/next turn/i);
-  });
-
   it('tells the player when the opponent is acting', () => {
     expect(
       describeDockInstruction({
@@ -257,19 +235,6 @@ describe('describeDockInstruction', () => {
     ).toBe('All units have acted. End the phase to continue.');
   });
 
-  it('still asks for a unit while units are pending', () => {
-    expect(
-      describeDockInstruction({
-        phase: GamePhase.Movement,
-        interactivePhase: InteractivePhase.SelectUnit,
-        canAct: true,
-        activeUnitId: null,
-        targetUnitId: null,
-        pendingUnitCount: 2,
-      }),
-    ).toBe('Select a unit to move.');
-  });
-
   it('keeps the selection prompt when the pending count is unknown', () => {
     expect(
       describeDockInstruction({
@@ -314,13 +279,6 @@ describe('describeDockInstruction', () => {
       );
     });
 
-    it.each([GamePhase.Movement, GamePhase.WeaponAttack])(
-      'never says End Phase in sequenced %s',
-      (phase) => {
-        expect(done(phase, 'Lock Movement')).not.toMatch(/end the phase/i);
-      },
-    );
-
     it('keeps the End Phase copy when unsequenced', () => {
       expect(done(GamePhase.Movement)).toBe(
         'All units have moved. End the phase to continue.',
@@ -338,19 +296,6 @@ describe('describeDockInstruction', () => {
           phaseAdvanceLabel: 'Lock Movement',
         }),
       ).toBe('Select a unit to move.');
-    });
-
-    it('waits for the turn when not in control', () => {
-      expect(
-        describeDockInstruction({
-          phase: GamePhase.WeaponAttack,
-          canAct: false,
-          activeUnitId: null,
-          targetUnitId: null,
-          pendingUnitCount: 0,
-          phaseAdvanceLabel: 'Lock Shooting',
-        }),
-      ).toBe('Waiting for your turn.');
     });
   });
 
@@ -512,25 +457,22 @@ describe('GameplayActionDockSlot', () => {
     readonly interactive?: boolean;
   }) {
     return render(
-      <TacticalCommandShell viewerPlayerId="p1" shellMode="combat">
-        <GameplayActionDockSlot
-          actionContext={makeCtx({ phase: GamePhase.End, activeUnitId: null })}
-          shellMode="combat"
-          gmIntervention={undefined}
-          onAction={jest.fn()}
-          commandPreviewInputs={{}}
-          composerDockContext={undefined}
-          attackComposerContext={undefined}
-          interactivePhase={InteractivePhase.SelectUnit}
-          isPlayerTurn
-          canUndo={false}
-          interactiveSession={props.interactive ? makeSession() : undefined}
-          sessionId="s-1"
-          playerSide={GameSide.Player}
-          selectedUnit={null}
-          hasPhaseAdvanceControl={props.hasPhaseAdvanceControl}
-        />
-      </TacticalCommandShell>,
+      <GameplayActionDockSlot
+        actionContext={makeCtx({ phase: GamePhase.End, activeUnitId: null })}
+        shellMode="combat"
+        gmIntervention={undefined}
+        onAction={jest.fn()}
+        commandPreviewInputs={{}}
+        composerDockContext={undefined}
+        attackComposerContext={undefined}
+        interactivePhase={InteractivePhase.SelectUnit}
+        isPlayerTurn
+        interactiveSession={props.interactive ? makeSession() : undefined}
+        sessionId="s-1"
+        playerSide={GameSide.Player}
+        selectedUnit={null}
+        hasPhaseAdvanceControl={props.hasPhaseAdvanceControl}
+      />,
     );
   }
 

@@ -29,29 +29,25 @@ import { holdStatusLines } from '@/utils/gameplay/battlearmor/swarm';
 
 import { FoggedContactPanel } from '../FoggedContactPanel';
 import { smallUnitKind, SmallUnitStatus } from '../SmallUnitStatus';
-import {
-  FriendlyView,
-  RedactedView,
-  TargetView,
-} from './TacticalUnitInspectorViews';
+import { FriendlyView } from './TacticalUnitInspectorFriendlyView';
+import { RedactedView, TargetView } from './TacticalUnitInspectorTargetViews';
 
 export interface TacticalUnitInspectorProps {
   /**
    * The unit to inspect. When null the component renders an empty
    * "no unit selected" placeholder.
    *
-   * Callers MUST bind this to `shellState.inspectedUnit ?? selectedUnitId`.
    * NEVER bind to `activeUnit` - Wave 7.0 Gate 4.
    */
   readonly inspectedUnitId: string | null;
   /** Current game session. */
   readonly session: IGameSession;
-  /** Local viewer's player id (from TacticalCommandShell context). */
+  /** Local viewer's player id. */
   readonly viewerPlayerId: PlayerId;
   /** The game side the viewer controls; null for a watcher. */
   readonly viewerSide: GameSide | null;
   /**
-   * Per-opponent intel tier map from `ITacticalShellState.opponentVisibilityScopes`.
+   * Per-opponent intel tier map of the viewer.
    * An empty map means no per-opponent redaction policy has been set
    * (single-player default: every opponent defaults to 'rough').
    */

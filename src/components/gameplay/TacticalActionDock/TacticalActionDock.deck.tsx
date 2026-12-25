@@ -37,6 +37,14 @@ import {
   groupCommandsByCategory,
 } from './useCommandRegistry';
 
+/** Ten game master orders in even columns, as the corner panel shows them. */
+const GM_PANEL_ORDERS =
+  'order-first grid w-full grid-cols-3 items-stretch gap-1.5 [&_button]:h-full [&_button]:w-full [&_button]:justify-center [&_button]:px-1 [&_button]:text-xs [&_button]:wrap-anywhere [&_button]:whitespace-normal';
+
+/** The older layout: the same columns on a phone, a row on a wide screen. */
+const GM_ORDERS =
+  'flex flex-wrap items-center gap-1.5 max-sm:order-first max-sm:grid max-sm:w-full max-sm:grid-cols-3 max-sm:items-stretch max-sm:[&_button]:h-full max-sm:[&_button]:w-full max-sm:[&_button]:justify-center max-sm:[&_button]:px-1 max-sm:[&_button]:text-xs max-sm:[&_button]:wrap-anywhere max-sm:[&_button]:whitespace-normal';
+
 type Dispatch = (
   command: ITacticalCommand,
   trigger?: HTMLButtonElement,
@@ -141,7 +149,7 @@ export function CommandDeck({
         <div
           role="group"
           aria-label="Available orders"
-          className="flex min-w-0 flex-wrap items-center gap-1.5"
+          className="flex min-w-0 flex-wrap items-center gap-1.5 has-[[data-command-category=gm]]:w-full"
           data-testid="tactical-action-dock-orders"
         >
           {groups.map((group, index) => (
@@ -152,7 +160,13 @@ export function CommandDeck({
                 aria-label={`${DOCK_CATEGORY_LABELS[group.category]} orders`}
                 data-testid={`command-group-${group.category}`}
                 data-command-category={group.category}
-                className="flex flex-wrap items-center gap-1.5"
+                className={
+                  group.category === 'gm'
+                    ? surface?.gmTools
+                      ? GM_PANEL_ORDERS
+                      : GM_ORDERS
+                    : 'flex flex-wrap items-center gap-1.5'
+                }
               >
                 {group.entries.map((entry) => (
                   <CommandButton

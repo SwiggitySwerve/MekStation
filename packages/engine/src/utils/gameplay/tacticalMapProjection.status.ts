@@ -16,6 +16,7 @@ import type {
 } from './tacticalMapProjection.types';
 
 import {
+  formatManeuverCost,
   formatMovementOptionElevation,
   formatSignedCost,
   hasPositiveCost,
@@ -61,9 +62,9 @@ export function deriveProjectionStatus({
   const movementLegal = movementHasReachableOption(movement);
   const movementBlocked = movementHasBlockedOption(movement);
   const losBlocked = losBlockerHasBlockedRef(combatLosBlockerFor);
-  const losPartial =
-    combatLosBlockerFor.length > 0 &&
-    combatLosBlockerFor.some((ref) => ref.losState === 'partial');
+  const losPartial = combatLosBlockerFor.some(
+    (ref) => ref.losState === 'partial',
+  );
   const legal =
     movementLegal ||
     Boolean(combat?.attackable) ||
@@ -175,9 +176,7 @@ function formatConversionMovementCostReason(
   option: IMovementRangeModeOption,
 ): string | undefined {
   if (!hasMovementConversionCost(option)) return undefined;
-  return `conversion ${option.conversionStepCount ?? 0} steps ${
-    option.conversionMpCost ?? 0
-  } MP`;
+  return formatManeuverCost(option, 'conversion');
 }
 
 function hasMovementConversionCost(option: IMovementRangeModeOption): boolean {
@@ -191,9 +190,7 @@ function formatAltitudeControlMovementCostReason(
   option: IMovementRangeModeOption,
 ): string | undefined {
   if (!hasAltitudeControlCost(option)) return undefined;
-  return `altitude control ${option.altitudeControlStepCount ?? 0} steps ${
-    option.altitudeControlMpCost ?? 0
-  } MP`;
+  return formatManeuverCost(option, 'altitude control');
 }
 
 function hasAltitudeControlCost(option: IMovementRangeModeOption): boolean {
@@ -275,7 +272,6 @@ export function deriveCombatProjectionStatus({
 }
 
 function combatHasBlockedTargets(combat: ICombatRangeHex): boolean {
-  if (!combat.attackable) return false;
   if (combat.targetUnitIds.length > combat.validTargetUnitIds.length) {
     return true;
   }

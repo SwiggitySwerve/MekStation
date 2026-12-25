@@ -168,52 +168,28 @@ export function createHostIntentRouter(
       switch (translation.command.kind) {
         case 'concede':
           adapter.concede(translation.command.side);
-          return {
-            outcome: 'applied',
-            events: [],
-            command: translation.command,
-          };
+          break;
         case 'advancePhase':
           adapter.advancePhase(translation.command.phase);
-          return {
-            outcome: 'applied',
-            events: [],
-            command: translation.command,
-          };
+          break;
         case 'stand':
           adapter.stand(translation.command.unitId);
-          return {
-            outcome: 'applied',
-            events: [],
-            command: translation.command,
-          };
+          break;
         case 'goProne':
           adapter.goProne(translation.command.unitId);
-          return {
-            outcome: 'applied',
-            events: [],
-            command: translation.command,
-          };
+          break;
         case 'changeAltitude':
           adapter.changeAltitude(
             translation.command.unitId,
             translation.command.direction,
           );
-          return {
-            outcome: 'applied',
-            events: [],
-            command: translation.command,
-          };
+          break;
         case 'activateMovementEnhancement':
           adapter.activateMovementEnhancement(
             translation.command.unitId,
             translation.command.enhancement,
           );
-          return {
-            outcome: 'applied',
-            events: [],
-            command: translation.command,
-          };
+          break;
         case 'applyMovement': {
           if (!adapter.applyMovement) {
             const detail = 'Host movement command authority is unavailable';
@@ -228,13 +204,14 @@ export function createHostIntentRouter(
             };
           }
           adapter.applyMovement(translation.command);
-          return {
-            outcome: 'applied',
-            events: [],
-            command: translation.command,
-          };
+          break;
         }
       }
+      return {
+        outcome: 'applied',
+        events: [],
+        command: translation.command,
+      };
     }
     adapter.broadcastRejection({
       reason: translation.reason,
@@ -247,35 +224,26 @@ export function createHostIntentRouter(
     };
   };
 
+  /** Translates `intent` against the current session and applies the result. */
+  const applyNow = (intent: IGameIntent): HostIntentRouterResult =>
+    tryApply(
+      translateIntentToEvents(
+        intent,
+        adapter.getSession(),
+        adapter.getTranslationAuthority?.(),
+      ),
+    );
+
   const handleIntent = (intent: IGameIntent): HostIntentRouterResult => {
     if (adapter.isGuestPending?.()) {
       buffer.push(intent);
       return { outcome: 'buffered' };
     }
-    const session = adapter.getSession();
-    const translation = translateIntentToEvents(
-      intent,
-      session,
-      adapter.getTranslationAuthority?.(),
-    );
-    return tryApply(translation);
+    return applyNow(intent);
   };
 
-  const flushBuffered = (): HostIntentRouterResult[] => {
-    if (buffer.length === 0) return [];
-    const drained = buffer.splice(0, buffer.length);
-    const results: HostIntentRouterResult[] = [];
-    for (const intent of drained) {
-      const session = adapter.getSession();
-      const translation = translateIntentToEvents(
-        intent,
-        session,
-        adapter.getTranslationAuthority?.(),
-      );
-      results.push(tryApply(translation));
-    }
-    return results;
-  };
+  const flushBuffered = (): HostIntentRouterResult[] =>
+    buffer.splice(0, buffer.length).map(applyNow);
 
   const getBufferState = (): IHostIntentBufferState => ({
     pending: buffer.slice(),

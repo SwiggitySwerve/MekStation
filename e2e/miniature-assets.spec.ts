@@ -355,7 +355,7 @@ test('Quick Game keeps the selected stock design and displays its chosen miniatu
   await beginPlayerMovement(page);
   if ((await activeUnitId(page)) !== argus.id) {
     await page
-      .getByRole('button', { name: 'Pass activation', exact: true })
+      .getByRole('button', { name: 'Pass Activation', exact: true })
       .click();
   }
   await expect

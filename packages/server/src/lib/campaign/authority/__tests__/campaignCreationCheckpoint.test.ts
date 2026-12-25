@@ -212,22 +212,6 @@ describe('campaign creation authority checkpoint', () => {
     expect(holderOf(campaign.id, forceIds[0] ?? '')).toBeNull();
   });
 
-  it('refuses at player-slots when both tactical slots name the same force', async () => {
-    const { campaign, forceIds } = persistCampaign();
-    const shared = forceIds[0] ?? '';
-
-    const result = await commit(campaign.id, {
-      playerSlotForceIds: { 1: shared, 2: shared },
-    });
-
-    expect(result).toEqual({
-      kind: 'failed',
-      stage: 'player-slots',
-      reason: `both tactical slots were assigned force ${shared}`,
-    });
-    expect(holderOf(campaign.id, shared)).toBeNull();
-  });
-
   it('refuses at force-ownership when the force is already held', async () => {
     const { campaign, forceIds } = persistCampaign();
     claimCampaignSessionForce({

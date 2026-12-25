@@ -1,19 +1,10 @@
-import { INDUSTRIAL_COMPLEX } from '@/constants/scenario/mapPresets';
-import {
-  isGameSession,
-  GamePhase,
-  GameStatus,
-  GameSide,
-  IUnitGameState,
-  type IGameUnit,
-} from '@/types/gameplay';
+import { GameSide, type IGameUnit } from '@/types/gameplay';
 
 import type { ISimulationConfig } from '../core/types';
 
 import { SeededRandom } from '../core/SeededRandom';
 import {
   ScenarioGenerator,
-  UNIT_TEMPLATES,
   createDefaultUnitWeights,
   createDefaultTerrainWeights,
 } from '../generator';
@@ -113,21 +104,6 @@ describe('ScenarioGenerator', () => {
         expect(armor.right_torso).toBeDefined();
         expect(armor.left_leg).toBeDefined();
         expect(armor.right_leg).toBeDefined();
-      }
-    });
-
-    it('should generate units with valid structure values', () => {
-      const random = new SeededRandom(config.seed);
-      const session = generator.generate(config, random);
-
-      for (const unitId of Object.keys(session.currentState.units)) {
-        const unit = session.currentState.units[unitId];
-        const structure = unit.structure;
-
-        for (const [_location, value] of Object.entries(structure)) {
-          expect(value).toBeGreaterThan(0);
-          expect(typeof value).toBe('number');
-        }
       }
     });
 

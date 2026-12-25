@@ -3,14 +3,10 @@
  */
 import type Database from 'better-sqlite3';
 
+import { tableExists } from '@/services/persistence/sqliteSchema';
+
 export function hasForceAssignments(db: Database.Database): boolean {
-  return Boolean(
-    db
-      .prepare(
-        "SELECT 1 FROM sqlite_master WHERE type='table' AND name='force_assignments'",
-      )
-      .get(),
-  );
+  return tableExists(db, 'force_assignments');
 }
 
 /** Collect both sides without resolving or discarding missing unit references. */

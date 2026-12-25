@@ -1,7 +1,5 @@
 import type { NextApiRequest, NextApiResponse } from 'next';
 
-import type { IMatchMeta } from '@/lib/multiplayer/server/IMatchStore';
-
 import { HostAsGmMembershipSource } from '@/api-routes/hostAsGmMembershipSource';
 import {
   MATCH_HISTORY_AUTHORIZATION_REFUSED,
@@ -23,6 +21,10 @@ import {
 import { getDefaultMatchStore } from '@/lib/multiplayer/server/getDefaultMatchStore';
 import { matchStreamRef } from '@/lib/multiplayer/server/history/GmCombatRewindPreview';
 import { readGmRewindPoints } from '@/lib/multiplayer/server/history/gmRewindPoints';
+import {
+  isMatchNotFound,
+  type IMatchMeta,
+} from '@/lib/multiplayer/server/IMatchStore';
 import { getSQLiteService } from '@/services/persistence/SQLiteService';
 
 export default async function handler(
@@ -36,7 +38,11 @@ export default async function handler(
   let meta: IMatchMeta;
   try {
     meta = await store.getMatchMeta(caller.matchId);
-  } catch {
+  } catch (error) {
+    if (!isMatchNotFound(error)) {
+      rejectMatchHistoryFailure(res, error, 'failed to read the match head');
+      return;
+    }
     res.status(404).json({ error: 'unknown match' });
     return;
   }

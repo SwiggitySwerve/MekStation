@@ -13,13 +13,13 @@ import type {
 import type { IC3NetworkUnit, IC3TargetingOptions } from './c3Network';
 
 import { isEnergyWeapon } from './ammoTracking';
-import { hasPlaytest3C3SpotterLineOfSightRule } from './c3Network/spotterRule';
 import {
   resolveCombatLineOfSightContext,
   type ICombatLineOfSightContext,
 } from './combatProjection.los';
 import { calculateEnvironmentalModifiers } from './environmentalModifiers';
 import { calculateOccupiedLOS } from './lineOfSight.occupied';
+import { hasPlaytest3Rule } from './optionalRuleKeys';
 import { isLit } from './searchlights';
 import { recordedSessionGrid } from './sessionTerrain';
 import { unitAbilityIds } from './spaModifiers/canonicalize';
@@ -106,7 +106,8 @@ export function buildC3TargetingOptions({
   const endpoints = combatState
     ? { units: combatState.units, targetId }
     : undefined;
-  if (!hasPlaytest3C3SpotterLineOfSightRule(optionalRules)) {
+  // MegaMek 48fcb2f64, TWRulesC3.java:91 and CoreRulesC3.java:101.
+  if (!hasPlaytest3Rule(optionalRules)) {
     return endpoints;
   }
 
@@ -139,7 +140,7 @@ export function buildC3TargetingOptions({
 
 /**
  * Fallback environmental enrichment for no-grid interactive declarations when
- * `deriveCommittedAttackProjection` returns `undefined`. Returns `undefined`
+ * `projectCommittedAttack` returns `undefined`. Returns `undefined`
  * when no weapon receives an environmental modifier (preserving default
  * payloads unchanged). When any weapon receives an environmental modifier,
  * every weapon entry stamps its own explicit `toHitNumber` and `modifiers` so

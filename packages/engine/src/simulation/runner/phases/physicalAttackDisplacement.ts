@@ -6,8 +6,6 @@ import type {
 
 import { coordToKey } from '@/utils/gameplay/hexMath';
 
-export { elevationDifferenceBetween } from '@/utils/gameplay/physicalAttacks/elevation';
-
 export function displaceUnit(
   state: IGameState,
   unitId: string,

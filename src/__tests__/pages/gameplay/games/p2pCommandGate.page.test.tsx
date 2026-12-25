@@ -91,7 +91,7 @@ jest.mock('next/router', () => ({
   }),
 }));
 
-import GameSessionPage from '@/pages/gameplay/games/[id]';
+import GameSessionPage from '@/pages-modules/gameplay/games/GameSessionPage';
 
 function seedStore(): void {
   useGameplayStore.setState({
@@ -118,19 +118,6 @@ describe('game-session page P2P command gate', () => {
   afterEach(() => {
     useGameplayStore.getState().resetLocalMatchStatus();
     useP2PMirrorStore.getState().reset();
-  });
-
-  it('hands the layout a refusal once the P2P peer is gone', () => {
-    seedStore();
-    useGameplayStore.getState().setLocalMatchStatus('hostPending');
-    render(<GameSessionPage />);
-    expect(mockCapturedLayout.commandGate?.available).toBe(false);
-  });
-
-  it('hands the layout an allowance while the P2P match is live', () => {
-    seedStore();
-    render(<GameSessionPage />);
-    expect(mockCapturedLayout.commandGate).toStrictEqual({ available: true });
   });
 
   it('re-renders the gate when the peer drops after the surface is mounted', () => {

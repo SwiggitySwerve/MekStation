@@ -1,13 +1,8 @@
 /**
  * @jest-environment node
  */
-import {
-  allowedDoorRoute,
-  doorHeadersOk,
-  isHomeAddress,
-  listHomeAddresses,
-  sameSubnet,
-} from '../homeDoorPolicy';
+import { isHomeAddress, listHomeAddresses } from '../homeAddresses';
+import { allowedDoorRoute, doorHeadersOk, sameSubnet } from '../homeDoorPolicy';
 
 const battle = { matchId: 'match-1', roomCode: 'ABC234' };
 const ME = 'pid_guest';
@@ -159,6 +154,9 @@ describe('home door routes', () => {
     ['GET', '/_next/data/build/settings.json'],
     ['GET', '/settings'],
     ['GET', '/gameplay/campaigns'],
+    // A guest of a battle reads no campaign design, alone or together.
+    ['GET', '/api/campaigns/c1/assigned-design?unitId=u1'],
+    ['POST', '/api/campaigns/c1/assigned-design'],
     ['GET', '/offline.html'],
     ['GET', '/__playwright_e2e_ready__'],
     ['POST', '/api/multiplayer/auth/token'],
@@ -191,6 +189,7 @@ describe('home door routes of a co-op campaign', () => {
     ['GET', '/api/encounters/enc-1/battle-rules?campaignId=camp-1'],
     ['GET', '/api/units?includeBV=true'],
     ['GET', '/api/encounters'],
+    ['GET', `${own}/assigned-design?unitId=u1&unitRef=atlas-as7-d`],
   ])('allows %s %s', (method, target) =>
     expect(route(method, target)).toBe('app'),
   );
@@ -222,6 +221,8 @@ describe('home door routes of a co-op campaign', () => {
       `${own}/activity?sessionId=session-1&participantId=${ME}&participantId=pid_host`,
     ],
     ['POST', `${own}/battle-rules?sessionId=other`],
+    // The page asks for one design at a time here (fetchAssignedDesign.ts).
+    ['POST', `${own}/assigned-design`],
     ['POST', '/api/encounters'],
     ['PUT', '/api/encounters/enc-1'],
     ['GET', '/api/encounters/enc-1/session'],

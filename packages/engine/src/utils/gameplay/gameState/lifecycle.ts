@@ -13,6 +13,7 @@ import { withBattleFuel } from '../aerospace/fuel';
 import { battleRuleEnabled } from '../battleOpening';
 import { buildConservativeC3NetworkStateFromUnits } from '../c3Network';
 import { readBattleDeployment } from '../deployPlacement';
+import { seedGhostTargetsRule } from '../electronicWarfare/ghostTargets';
 import { seedEcmLineRule } from '../electronicWarfare/lineRule';
 import { seedProbeWoodsRule } from '../electronicWarfare/probeWoodsRule';
 import { withBattleCoreLegDamage } from '../movement/runtimeLegDamage';
@@ -73,6 +74,8 @@ export function applyGameCreated(
     ...state,
     ...(payload.directResolution ? { directResolution: true as const } : {}),
     ...seedTorsoLoss(payload),
+    ...(payload.meleeDamageOnce ? { meleeDamageOnce: true as const } : {}),
+    ...(payload.minesMetOnTheWay ? { minesMetOnTheWay: true as const } : {}),
     ...(battleRuleEnabled(payload, 'sequencedTurns')
       ? { sequencedTurns: true as const }
       : {}),
@@ -86,6 +89,7 @@ export function applyGameCreated(
     ...seedTurnLimitByDamage(payload.config?.optionalRules, units),
     ...seedEcmLineRule(payload.config?.optionalRules),
     ...seedProbeWoodsRule(payload.config?.optionalRules),
+    ...seedGhostTargetsRule(payload.config?.optionalRules),
     status: GameStatus.Setup,
     ...holdReinforcements(
       payload.units,

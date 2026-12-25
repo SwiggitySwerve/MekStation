@@ -136,19 +136,19 @@ export function appendInteractiveMovementInvalid(input: {
 }): IGameSession {
   return appendEvent(
     input.session,
-    createMovementInvalidEvent(
-      input.session.id,
-      input.session.events.length,
-      input.session.currentState.turn,
-      input.unitId,
-      input.from,
-      input.to,
-      input.facing,
-      input.movementType,
-      input.reason,
-      input.details,
-      input.mpCost,
-      input.heatGenerated,
-    ),
+    createMovementInvalidEvent({
+      gameId: input.session.id,
+      sequence: input.session.events.length,
+      turn: input.session.currentState.turn,
+      unitId: input.unitId,
+      from: input.from,
+      to: input.to,
+      facing: input.facing,
+      movementType: input.movementType,
+      reason: input.reason,
+      details: input.details,
+      mpCost: input.mpCost,
+      heatGenerated: input.heatGenerated,
+    }),
   );
 }

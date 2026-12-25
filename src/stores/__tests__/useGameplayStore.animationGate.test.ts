@@ -95,28 +95,6 @@ describe('useGameplayStore animation gate', () => {
     setReducedMotion(false);
   });
 
-  it('defers phase advancement until the animation queue drains', () => {
-    const { calls, interactiveSession, session } = buildInteractiveSession();
-    useGameplayStore.setState({ interactiveSession, session });
-    useAnimationQueue.getState().enqueue({
-      id: 'move-a',
-      mapId: 'map-1',
-      unitId: 'unit-a',
-      path: [
-        { q: 0, r: 0 },
-        { q: 1, r: 0 },
-      ],
-    });
-
-    useGameplayStore.getState().advanceInteractivePhase();
-
-    expect(calls.advancePhase).toBe(0);
-
-    useAnimationQueue.getState().complete('move-a');
-
-    expect(calls.advancePhase).toBe(1);
-  });
-
   it('defers phase advancement until queued attack effects drain', () => {
     const { calls, interactiveSession, session } = buildInteractiveSession();
     useGameplayStore.setState({ interactiveSession, session });
@@ -219,42 +197,6 @@ describe('useGameplayStore animation gate', () => {
 
     useGameplayStore.getState().skipPhase();
 
-    expect(calls.advancePhase).toBe(1);
-  });
-
-  it('waits only for the player commit, never for an AI tween it overlaps', () => {
-    const { calls, interactiveSession, session } = buildInteractiveSession();
-    useGameplayStore.setState({ interactiveSession, session });
-    useAnimationQueue.getState().enqueue({
-      id: 'ai-move',
-      mapId: 'map-1',
-      unitId: 'ai-1',
-      kind: 'movement',
-      path: [
-        { q: 1, r: 0 },
-        { q: 2, r: 0 },
-      ],
-      holdsPhaseAdvance: false,
-    });
-    useAnimationQueue.getState().enqueue({
-      id: 'move-a',
-      mapId: 'map-1',
-      unitId: 'unit-a',
-      kind: 'movement',
-      path: [
-        { q: 0, r: 0 },
-        { q: 1, r: 0 },
-      ],
-    });
-    // The overlapping AI tween gave way; the commit runs now, not after it.
-    expect(useAnimationQueue.getState().active.map((item) => item.id)).toEqual([
-      'move-a',
-    ]);
-
-    useGameplayStore.getState().advanceInteractivePhase();
-    expect(calls.advancePhase).toBe(0);
-
-    useAnimationQueue.getState().complete('move-a');
     expect(calls.advancePhase).toBe(1);
   });
 

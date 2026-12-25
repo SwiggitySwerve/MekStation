@@ -2,6 +2,7 @@ import type { IPhysicalAttackInput, PhysicalHitTable } from './types';
 
 import { isPhysicalWeaponAttack } from './carriedWeapons';
 import { PHYSICAL_CLUSTER_SIZE } from './constants';
+import { legacyOrMekUnitType } from './restrictionValidationShared';
 
 export function splitPhysicalDamageIntoClusters(
   totalDamage: number,
@@ -15,19 +16,6 @@ export function splitPhysicalDamageIntoClusters(
     remaining -= size;
   }
   return clusters;
-}
-
-const MEK_TARGET_TYPES = new Set([
-  'battlemech',
-  'mek',
-  'mech',
-  'omnimech',
-  'industrialmech',
-]);
-
-function representedMekTarget(unitType: string | undefined): boolean {
-  const canonical = unitType?.toLowerCase().replace(/[^a-z0-9]/g, '');
-  return canonical === undefined || MEK_TARGET_TYPES.has(canonical);
 }
 
 export function selectPhysicalHitTable(
@@ -50,7 +38,7 @@ export function selectPhysicalHitTable(
   if (input.attackType === 'kick') return kickHitTable(input);
   // ProtoMekPhysicalAttackAction.java:245-248.
   if (input.attackType === 'frenzy')
-    return !input.targetProne && representedMekTarget(input.targetUnitType)
+    return !input.targetProne && legacyOrMekUnitType(input.targetUnitType)
       ? 'kick'
       : 'normal';
   // ChargeAttackAction.java:364-381 and DfaAttackAction.java:398-406 (48fcb2f64).
@@ -59,7 +47,7 @@ export function selectPhysicalHitTable(
       (input.targetWaterDepth ?? input.terrainContext?.targetWaterDepth) ===
         1 &&
       !input.targetProne &&
-      representedMekTarget(input.targetUnitType)
+      legacyOrMekUnitType(input.targetUnitType)
     )
       return 'punch';
     return (input.attackerHeight ?? 1) < (input.targetHeight ?? 1)

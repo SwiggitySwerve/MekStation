@@ -1,10 +1,10 @@
 import { UnitType } from '@/types/unit/BattleMechInterfaces';
 
+import { buildDefaultComponentDamageState } from '../componentDamage';
 import {
   resolveCriticalHits,
   rollCriticalHits,
 } from '../criticalHitResolution';
-import { buildDefaultComponentDamageState } from '../gameSessionAttackResolutionHelpers';
 import { hydrateGameSessionFromEvents } from '../gameSessionCore';
 import { replayToSequence } from '../gameSessionReplay';
 import {
@@ -91,21 +91,11 @@ describe('native Prototype BattleMech ranged critical determination', () => {
         buildDefaultComponentDamageState(),
         roller,
         1,
-        undefined,
         { criticalHitModifier: getPrototypeCriticalHitModifier(quirks) },
       );
       expect(result.hits).toHaveLength(1);
       expect(roller).toHaveBeenCalledTimes(2);
     }
-  });
-
-  it('uses the actual frozen Icarus source key through the hydration owner', () => {
-    expect(sourcePrototypeQuirks).toContain('prototype');
-    expect(
-      criticalEvents(
-        sessionPrototypeHit(prototypeSession(sourcePrototypeQuirks), 6).events,
-      ),
-    ).toHaveLength(1);
   });
 
   it.each([

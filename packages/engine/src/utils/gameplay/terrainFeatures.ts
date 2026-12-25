@@ -7,6 +7,7 @@
  * whole map stays a deterministic function of the generation seed.
  */
 
+import { AXIAL_DIRECTION_DELTAS } from '@/types/gameplay/HexGridInterfaces';
 import {
   TerrainType,
   type IHexTerrain,
@@ -26,8 +27,12 @@ function hexIndex(q: number, r: number, width: number): number {
   return r * width + q;
 }
 
-/** Orthogonal (axial) neighbour offsets used for flood-fill and pavement. */
-const NEIGHBOUR_OFFSETS: readonly [number, number][] = [
+/**
+ * A cluster grows in four of the six directions. The presets' feature shares
+ * are tuned to that shape, and each choice draws from the seed, so another list
+ * would give every seed a different map.
+ */
+const CLUSTER_GROWTH_OFFSETS: readonly [number, number][] = [
   [1, 0],
   [-1, 0],
   [0, 1],
@@ -86,7 +91,7 @@ function growCluster(
     const cr = Math.floor(current / width);
 
     const candidates: number[] = [];
-    for (const [dq, dr] of NEIGHBOUR_OFFSETS) {
+    for (const [dq, dr] of CLUSTER_GROWTH_OFFSETS) {
       const nq = cq + dq;
       const nr = cr + dr;
       if (nq < 0 || nq >= width || nr < 0 || nr >= height) continue;
@@ -163,9 +168,7 @@ function placeClusteredFeature(
  * footprint is one of 1x1, 1x2, 2x1, or 2x2 — every footprint is rectangular
  * and 1-4 hexes. Returns the set of linear hex indices occupied by buildings.
  *
- * `clusterSize` biases how many footprints sit close together: footprints are
- * seeded around a smaller number of seed points so larger `clusterSize`
- * yields denser building blocks.
+ * The directive's `clusterSize` is not used: anchors are spread evenly.
  */
 function placeBuildingFootprints(
   directive: IFeatureDirective,
@@ -252,7 +255,7 @@ function assignBuildingComponents(
 
       const cq = current % width;
       const cr = Math.floor(current / width);
-      for (const [dq, dr] of NEIGHBOUR_OFFSETS) {
+      for (const { q: dq, r: dr } of AXIAL_DIRECTION_DELTAS) {
         const nq = cq + dq;
         const nr = cr + dr;
         if (nq < 0 || nq >= width || nr < 0 || nr >= height) continue;
@@ -302,7 +305,10 @@ function traceRoad(width: number, height: number, rng: SeededRandom): number[] {
       path.push(hexIndex(q, row, width));
       // Seeded vertical drift, clamped to the grid.
       const drift = rng.nextInt(3) - 1;
-      row = Math.max(0, Math.min(height - 1, row + drift));
+      const next = Math.max(0, Math.min(height - 1, row + drift));
+      // (+1, +1) is two hexes away on the axial grid: pave the one between.
+      if (next > row && q < width - 1) path.push(hexIndex(q, next, width));
+      row = next;
     }
   } else {
     // Top edge to bottom edge: walk every row, drifting the column.
@@ -310,7 +316,9 @@ function traceRoad(width: number, height: number, rng: SeededRandom): number[] {
     for (let r = 0; r < height; r++) {
       path.push(hexIndex(col, r, width));
       const drift = rng.nextInt(3) - 1;
-      col = Math.max(0, Math.min(width - 1, col + drift));
+      const next = Math.max(0, Math.min(width - 1, col + drift));
+      if (next > col && r < height - 1) path.push(hexIndex(next, r, width));
+      col = next;
     }
   }
 
@@ -398,7 +406,7 @@ export function applyPresetFeatures(
     buildingHexes.forEach((bIdx) => {
       const bq = bIdx % width;
       const br = Math.floor(bIdx / width);
-      for (const [dq, dr] of NEIGHBOUR_OFFSETS) {
+      for (const { q: dq, r: dr } of AXIAL_DIRECTION_DELTAS) {
         const nq = bq + dq;
         const nr = br + dr;
         if (nq < 0 || nq >= width || nr < 0 || nr >= height) continue;
@@ -483,8 +491,6 @@ function presetFeatureTypeToTerrain(
     case 'road':
       return TerrainType.Road;
     case 'elevation':
-      return null;
-    default:
       return null;
   }
 }

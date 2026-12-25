@@ -90,6 +90,23 @@ describe('e2e token TTL route', () => {
     expect(consumeE2ETokenTtlOverride()).toBeNull();
   });
 
+  it('answers 404 to an empty token when the server has none', async () => {
+    process.env.PLAYWRIGHT_E2E_RUN_ID = '';
+    const { res, record } = stubRes();
+
+    await handler(
+      req({
+        method: 'POST',
+        body: { ttlMs: 20_000 },
+        headers: { [RUN_ID_HEADER]: '' },
+      }),
+      res,
+    );
+
+    expect(record.status).toBe(404);
+    expect(consumeE2ETokenTtlOverride()).toBeNull();
+  });
+
   it('rejects a TTL outside the bounded short-lived range', async () => {
     const { res, record } = stubRes();
 

@@ -9,7 +9,7 @@ import React from 'react';
 
 import type { IRefitOrder } from '@/types/campaign/Refit';
 
-import { DEFAULT_UNIT_CONFIGURATION } from '@/lib/campaign/refit/unitConfiguration';
+import { STANDARD_50_TON_CONFIGURATION } from '@/lib/campaign/refit/__tests__/standardConfiguration.test-helpers';
 import { RefitClass } from '@/types/campaign/Refit';
 
 import { RefitOrdersPanel } from '../RefitOrdersPanel';
@@ -17,7 +17,7 @@ import { RefitOrdersPanel } from '../RefitOrdersPanel';
 const order: IRefitOrder = {
   id: 'first',
   unitId: 'unit-1',
-  targetConfiguration: DEFAULT_UNIT_CONFIGURATION,
+  targetConfiguration: STANDARD_50_TON_CONFIGURATION,
   refitClass: RefitClass.EquipmentSwap,
   status: 'in-progress',
   estimatedCost: 1000,

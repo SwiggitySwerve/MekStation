@@ -22,13 +22,13 @@ import {
 } from '@/components/gameplay/battleLog/replayLogRows';
 import { AppIcon } from '@/components/ui/AppIcon';
 import { LogHeading } from '@/components/ui/Log';
+import { revealedWeaponNames } from '@/lib/battle-session/battleWeaponNames';
 import { SR_ONLY_CLASSES } from '@/utils/accessibility';
 
 import { EventRow } from './EventLogDisplayRow';
 import { EventLogDrawer } from './EventLogDrawer';
 import drawerStyles from './EventLogDrawer.module.css';
 import { EventLogSearchBar } from './EventLogSearchBar';
-import { revealedWeaponNames } from './turnSequence/shotSummary';
 import { useEventLogPaging } from './useEventLogPaging';
 import { useEventLogSearch } from './useEventLogSearch';
 import { useEventLogWindow } from './useEventLogWindow';
@@ -333,5 +333,3 @@ export const EventLogDisplay = React.memo(function EventLogDisplay({
     </div>
   );
 });
-
-export default EventLogDisplay;

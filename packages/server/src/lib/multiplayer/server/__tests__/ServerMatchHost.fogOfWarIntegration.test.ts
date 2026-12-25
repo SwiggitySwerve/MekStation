@@ -5,6 +5,7 @@ import type { IMatchMeta } from '@/lib/multiplayer/server/IMatchStore';
 import type { IFogFramePayload, IFogView } from '@/types/gameplay/FogView';
 import type {
   IEventMessage,
+  IIntent,
   IServerMessage,
 } from '@/types/multiplayer/Protocol';
 
@@ -24,12 +25,14 @@ import {
   type IUnitGameState,
 } from '@/types/gameplay';
 import { defaultSeats } from '@/types/multiplayer/Lobby';
+import { createGmCorrectionAppliedEvent } from '@/utils/gameplay/gameEvents/gmCorrection';
 import {
   createCriticalHitEvent,
   createCriticalHitResolvedEvent,
 } from '@/utils/gameplay/gameEvents/statusCritical';
 
 import { InMemoryMatchStore } from '../InMemoryMatchStore';
+import { rebuildSessionFromEvents } from '../MatchRecovery';
 import { buildMatchHostBootstrapFromMeta } from '../matchUnitBootstrap';
 import { ServerMatchHost, type IMatchSocket } from '../ServerMatchHost';
 import { recordOnHost } from './viewerHead.test-helpers';
@@ -468,7 +471,7 @@ async function catalogHostedBattle() {
   };
   const catalog = (id: string) =>
     bootstrap.gameUnits.find((entry) => entry.id === id)!;
-  return { host, nextPhase, catalog };
+  return { host, nextPhase, catalog, store, meta };
 }
 
 /** The other side's unit as the device holds it, roster and battle state. */
@@ -548,5 +551,90 @@ describe('ServerMatchHost fog-of-war: hidden construction between catalog units'
       hasSupercharger: true,
       heatSinks: 10,
     });
+  });
+
+  it('still opens a battle that recorded a correction before they were refused', async () => {
+    const { host, store, meta } = await catalogHostedBattle();
+    const { matchId } = meta;
+    const event = createGmCorrectionAppliedEvent(host.getSessionForTests(), {
+      family: 'heat',
+      unitId: 'p-prowler',
+      heat: 9,
+    });
+    await store.appendEvent(matchId, event);
+    const reopened = await ServerMatchHost.recover(
+      matchId,
+      store,
+      await rebuildSessionFromEvents(
+        matchId,
+        await store.getEvents(matchId, 0),
+        meta,
+      ),
+    );
+    const owner = await replayed(reopened, 'pid_host');
+    expect(unitOf(owner.view, 'p-prowler').state.heat).toBe(9);
+    const other = await replayed(reopened, 'pid_opp');
+    expect(other.view.roster['p-prowler']).toBeDefined();
+    expect(other.bytes).not.toContain('"heat":9');
+  });
+
+  const position = { q: 0, r: 0 };
+  it.each<Extract<IIntent['intent'], { kind: 'GmCorrection' }>['correction']>([
+    {
+      family: 'attack',
+      unitId: 'o-exter',
+      attackerId: 'p-prowler',
+      attackSequence: 0,
+      hit: false,
+      changes: [],
+    },
+    { family: 'heat', unitId: 'o-exter', heat: 3 },
+    { family: 'heat', unitId: 'nobody', heat: 3 },
+    {
+      family: 'damage',
+      unitId: 'o-exter',
+      location: 'left_arm',
+      armor: 1,
+      structure: 1,
+    },
+    {
+      family: 'position-facing',
+      unitId: 'o-exter',
+      position,
+      facing: 0,
+      secondaryFacing: 0,
+    },
+    { family: 'rescue', unitId: 'o-exter' },
+    {
+      family: 'initiative',
+      winner: GameSide.Player,
+      firstMover: GameSide.Player,
+    },
+  ])('takes no correction, whoever asks: %j', async (correction) => {
+    const { host } = await catalogHostedBattle();
+    const before = host.getSessionForTests().events.length;
+    const answer = async (playerId: string) => {
+      const frames = await host.handleIntent(
+        {
+          kind: 'Intent',
+          matchId: 'fog-hidden-construction',
+          ts: '2026-12-25T00:00:00.000Z',
+          playerId,
+          intentId: `gm-${playerId}`,
+          intent: { kind: 'GmCorrection', correction },
+        },
+        `conn-${playerId}`,
+        playerId,
+      );
+      return frames.map((frame) => 'reason' in frame && frame.reason);
+    };
+    // The same words for every correction, also for a unit that is not there.
+    expect(await answer('pid_host')).toEqual([
+      'A battle with hidden information takes no corrections.',
+    ]);
+    expect(await answer('pid_opp')).toEqual([
+      'Only the host can correct the battle.',
+    ]);
+    expect(host.getSessionForTests().events).toHaveLength(before);
   });
 });

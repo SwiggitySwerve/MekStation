@@ -21,7 +21,6 @@ import { GyroType } from '@/types/construction/GyroType';
 import { HeatSinkType } from '@/types/construction/HeatSinkType';
 import { InternalStructureType } from '@/types/construction/InternalStructureType';
 
-import { DayPhase } from '../../dayPipeline';
 import { cancelRefitOrder } from '../../refit/refitPipeline';
 import { createRefitProcessor } from '../refitProcessor';
 
@@ -148,11 +147,6 @@ describe('refitProcessor', () => {
       events: [],
     });
   });
-  it('registers in the DayPhase.UNITS block', () => {
-    expect(refitProcessor.id).toBe('refit');
-    expect(refitProcessor.phase).toBe(DayPhase.UNITS);
-  });
-
   it.each([
     [undefined, true, PartQuality.C],
     [PartQuality.A, true, PartQuality.A],
@@ -214,12 +208,6 @@ describe('refitProcessor', () => {
     const result = refitProcessor.process(campaign, TEST_DATE);
     expect(result.campaign).toBe(campaign);
     expect(result.events).toEqual([]);
-  });
-
-  it('is a no-op when the campaign has no refit orders at all', () => {
-    const campaign = makeCampaign([]);
-    const result = refitProcessor.process(campaign, TEST_DATE);
-    expect(result.campaign).toBe(campaign);
   });
 
   it('leaves non-in-progress orders untouched while advancing the active one', () => {
@@ -351,5 +339,36 @@ describe('the technician’s roll at the end', () => {
     // Any roll but two passes at 7 - 4.
     const { campaign } = finish({ difficulty: -4 });
     expect(campaign.refitOrders?.[0]?.status).toBe('completed');
+  });
+});
+
+it('leaves no armor where the new design has none', () => {
+  const order = makeOrder({ estimatedHours: 8 });
+  const design = order.targetDesign!;
+  const limits = (center: number, left: number) => ({
+    unitId: 'unit-1',
+    maxArmorPerLocation: { center_torso: center, left_arm: left },
+    maxStructurePerLocation: {},
+    maxAmmoPerBin: {},
+  });
+  const { campaign } = refitProcessor.process(
+    {
+      ...makeCampaign([
+        { ...order, targetDesign: { ...design, limits: limits(16, 0) } },
+      ]),
+      unitCombatStates: {
+        'unit-1': createInitialCombatState({
+          unitId: 'unit-1',
+          armorPerLocation: { center_torso: 10, left_arm: 10 },
+          structurePerLocation: {},
+        }),
+      },
+      unitMaxStates: { 'unit-1': limits(10, 10) },
+    },
+    TEST_DATE,
+  );
+  expect(campaign.unitCombatStates['unit-1'].currentArmorPerLocation).toEqual({
+    center_torso: 16,
+    left_arm: 0,
   });
 });

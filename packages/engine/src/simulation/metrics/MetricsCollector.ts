@@ -31,20 +31,10 @@ import {
 import { criticalHitEventCount } from '@/utils/gameplay/criticalHitEventCount';
 
 import type { ISimulationResult } from '../core/types';
+import type { ISimulationRunResult } from '../runner/types';
 import type { IAggregateMetrics, ISimulationMetrics } from './types';
 
 import { sideFromUnitId } from '../core/sideFromActor';
-
-/**
- * Per `add-event-log-query-and-unified-readable-format` (combat-analytics
- * delta): the canonical `sideFromUnitId` lookup lives at
- * `packages/engine/src/simulation/core/sideFromActor.ts` so consumers in
- * `packages/engine/src/simulation/core/` can reuse it without
- * pulling the metrics module. Re-exported here so the documented
- * `MetricsCollector.sideFromUnitId` surface stays stable for downstream
- * consumers (specs, scenario tests, future UI replays).
- */
-export { sideFromUnitId };
 
 type DerivedEventMetrics = {
   playerUnits: Set<string>;
@@ -212,7 +202,11 @@ function deriveMetricsFromEvents(
 export class MetricsCollector {
   private games: ISimulationMetrics[] = [];
 
-  recordGame(result: ISimulationResult): void {
+  /** Keeps the violations a run result carries; a bare result has none. */
+  recordGame(
+    result: ISimulationResult &
+      Partial<Pick<ISimulationRunResult, 'violations'>>,
+  ): void {
     const derived = deriveMetricsFromEvents(result.events);
 
     const playerUnitsStart = derived.playerUnits.size;
@@ -225,9 +219,7 @@ export class MetricsCollector {
     // when its id carries the canonical prefix.
     let playerUnitsEnd = playerUnitsStart;
     let opponentUnitsEnd = opponentUnitsStart;
-    // Array.from avoids ES5 Set-iteration downlevelIteration requirement —
-    // the project tsconfig targets ES5 and downlevelIteration is off.
-    for (const destroyedId of Array.from(derived.destroyedUnits)) {
+    for (const destroyedId of derived.destroyedUnits) {
       const side = sideFromUnitId(destroyedId);
       if (side === 'player') playerUnitsEnd--;
       else if (side === 'opponent') opponentUnitsEnd--;
@@ -239,7 +231,7 @@ export class MetricsCollector {
       winner: result.winner,
       turns: result.turns,
       durationMs: result.durationMs,
-      violations: [],
+      violations: result.violations ?? [],
       playerUnitsStart,
       playerUnitsEnd,
       opponentUnitsStart,

@@ -24,7 +24,7 @@ import { isLargeSupportVehicle } from '@/utils/construction/vehicle/engine';
 import { getSurvivingTroopers } from '@/utils/gameplay/battlearmor/state';
 import { deriveTargetIsAirborne } from '@/utils/gameplay/combatAirborne';
 import { isPlatoonDestroyed } from '@/utils/gameplay/infantry/state';
-import { isDropShipUnit } from '@/utils/gameplay/lineOfSight.terrain';
+import { isDropShipUnit } from '@/utils/gameplay/unitFootprint';
 import { getUnitOperability } from '@/utils/gameplay/unitOperability';
 import {
   isLamUnitType,
@@ -34,6 +34,7 @@ import {
   normalizedKey,
 } from '@/utils/unit/mekUnitTypeTokens';
 
+import { normalizeNonNegativeInteger } from './altitudeControlAccounting';
 import {
   resolveRuntimeMovementCapability,
   runtimeMovementAltitudeControlContext,
@@ -88,11 +89,6 @@ interface IResolvedUnit {
   readonly enemyLow: number;
   readonly enemyHigh: number;
 }
-
-const nonNegInt = (value: number | undefined): number =>
-  value === undefined || !Number.isFinite(value)
-    ? 0
-    : Math.max(0, Math.floor(value));
 
 const isFiniteNumber = (value: number | undefined): value is number =>
   value !== undefined && Number.isFinite(value);
@@ -265,10 +261,12 @@ function resolveUnit(
   if (isMek && unit.prone === true) height = 0;
   else if (unit.infantryMounted === false) height = 0;
   else if (isFiniteNumber(unit.infantryMountHeight))
-    height = nonNegInt(unit.infantryMountHeight);
-  else if (isFiniteNumber(unit.unitHeight)) height = nonNegInt(unit.unitHeight);
+    height = normalizeNonNegativeInteger(unit.infantryMountHeight);
+  else if (isFiniteNumber(unit.unitHeight))
+    height = normalizeNonNegativeInteger(unit.unitHeight);
   else if (lamMode === 'airmek' || isLamFighter || isQuadVeeVehicle) height = 0;
-  else if (isFiniteNumber(cap?.unitHeight)) height = nonNegInt(cap.unitHeight);
+  else if (isFiniteNumber(cap?.unitHeight))
+    height = normalizeNonNegativeInteger(cap.unitHeight);
   else if (isDropship) {
     height = motionKey.includes('spheroid')
       ? DROPSHIP_SPHEROID_HEIGHT
@@ -296,7 +294,7 @@ function resolveUnit(
   // and a squad that flies is at its recorded altitude.
   const flown = squadAltitude(unit) ?? 0;
   const heldLevel = altCtx
-    ? nonNegInt(altCtx.altitudeControlAltitude)
+    ? normalizeNonNegativeInteger(altCtx.altitudeControlAltitude)
     : flown > 0
       ? flown
       : ridesSurface

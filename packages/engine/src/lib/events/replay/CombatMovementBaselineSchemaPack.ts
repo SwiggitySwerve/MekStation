@@ -28,6 +28,7 @@ import { Facing, MovementType } from '@/types/gameplay/HexGridInterfaces';
 
 import type { IReplayEventSchemaRegistration } from './ReplaySchemaRegistry';
 
+import { baselinePack, combatBaselineSchemaId } from './baselinePack';
 import {
   hexCoordinateSchema,
   movementConversionModeSchema,
@@ -52,6 +53,7 @@ export type CombatMovementEventType =
   | GameEventType.EquipmentSwitched
   | GameEventType.BlueShieldChecked
   | GameEventType.SearchlightChecked
+  | GameEventType.GhostTargetRolled
   | GameEventType.RadicalHeatSinksChecked
   | GameEventType.CoolingFlawChecked
   | GameEventType.AircraftCrashed;
@@ -299,7 +301,15 @@ const COMBAT_MOVEMENT_PAYLOAD_SCHEMAS = {
   [GameEventType.MovementInterrupted]: z
     .object({
       unitId: z.string(),
-      cause: z.enum(['fall', 'skid', 'sideslip', 'bog-down', 'backing']),
+      cause: z.enum([
+        'fall',
+        'skid',
+        'sideslip',
+        'bog-down',
+        'backing',
+        'destroyed',
+        'mine',
+      ]),
       at: hexCoordinateSchema,
       facing: facingSchema,
       hexesMoved: finiteInt,
@@ -372,6 +382,25 @@ const COMBAT_MOVEMENT_PAYLOAD_SCHEMAS = {
       destroyed: z.boolean(),
     })
     .strict(),
+  [GameEventType.GhostTargetRolled]: z
+    .object({
+      unitId: z.string(),
+      gear: z.string(),
+      targetId: z.string(),
+      protects: z.boolean(),
+      targetNumber: finiteInt.optional(),
+      roll: finiteInt.optional(),
+      result: z.enum([
+        'success',
+        'failed',
+        'immune',
+        'capped',
+        'suppressed',
+        'lapsed',
+      ]),
+      jamsItself: z.literal(true).optional(),
+    })
+    .strict(),
   [GameEventType.BlueShieldChecked]: z
     .object({
       unitId: z.string(),
@@ -438,24 +467,4 @@ export const COMBAT_MOVEMENT_EVENT_TYPES: readonly GameEventType[] =
  * into a `ReplaySchemaRegistry`.
  */
 export const COMBAT_MOVEMENT_BASELINE_SCHEMA_PACK: readonly IReplayEventSchemaRegistration[] =
-  Object.freeze(
-    (
-      Object.entries(COMBAT_MOVEMENT_PAYLOAD_SCHEMAS) as readonly [
-        GameEventType,
-        z.ZodType,
-      ][]
-    ).map(([eventType, schema]) =>
-      Object.freeze({
-        eventType,
-        targetSchemaVersion: 1,
-        schemas: [
-          {
-            schemaVersion: 1,
-            schemaId: `combat.${eventType}.v1`,
-            parse: (payload: unknown) => schema.parse(payload),
-          },
-        ],
-        transitions: [],
-      }),
-    ),
-  );
+  baselinePack(COMBAT_MOVEMENT_PAYLOAD_SCHEMAS, combatBaselineSchemaId);

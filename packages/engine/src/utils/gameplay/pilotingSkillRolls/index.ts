@@ -15,16 +15,7 @@ export {
 } from './modifierResolution';
 
 // Factory functions
-export {
-  createDamagePSR,
-  createLegDamagePSR,
-  createHipActuatorPSR,
-  createGyroPSR,
-  createEngineHitPSR,
-  createUpperLegActuatorPSR,
-  createLowerLegActuatorPSR,
-  createFootActuatorPSR,
-} from './damageFactories';
+export { createDamagePSR, createLegDamagePSR } from './damageFactories';
 
 export {
   createKickedPSR,
@@ -53,6 +44,7 @@ export {
   createSwampUnstuckPSR,
   createAirMekLandingPSR,
   createBuildingCollapsePSR,
+  createEnteringBuildingPSR,
 } from './environmentFactories';
 
 export {
@@ -61,15 +53,10 @@ export {
   createRunningDamagedGyroPSR,
   createControlledSideslipPSR,
   createFlankingAndTurningPSR,
-  createOutOfControlPSR,
   createMASCFailurePSR,
   createSuperchargerFailurePSR,
   getMASCOrSuperchargerFailureTargetNumber,
 } from './systemFactories';
 
 // Phase checks
-export {
-  checkPhaseDamagePSR,
-  createStandUpAttempt,
-  isGyroDestroyed,
-} from './phaseChecks';
+export { checkPhaseDamagePSR } from './phaseChecks';

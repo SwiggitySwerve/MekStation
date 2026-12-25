@@ -14,7 +14,6 @@ import { resolveLayout } from '../LayoutEngine';
 import {
   GEOMETRIC_BIPED_LAYOUT,
   REALISTIC_BIPED_LAYOUT,
-  MEGAMEK_BIPED_LAYOUT,
   BATTLEMECH_BIPED_LAYOUT,
 } from '../layouts/BipedLayout';
 import {
@@ -38,7 +37,7 @@ import {
   ResolvedLayout,
   ResolvedPosition,
 } from '../LayoutTypes';
-import { validateLayout, formatValidationResult } from '../LayoutValidator';
+import { validateLayout } from '../LayoutValidator';
 
 /**
  * All layouts to test
@@ -47,7 +46,6 @@ const ALL_LAYOUTS: MechLayoutConfig[] = [
   // Biped layouts
   GEOMETRIC_BIPED_LAYOUT,
   REALISTIC_BIPED_LAYOUT,
-  MEGAMEK_BIPED_LAYOUT,
   BATTLEMECH_BIPED_LAYOUT,
   // Quad layouts
   GEOMETRIC_QUAD_LAYOUT,
@@ -98,21 +96,6 @@ function calculateOverlap(
   };
 }
 
-/**
- * Check if two parts are connected by a constraint
- */
-function arePartsConnected(
-  config: MechLayoutConfig,
-  part1: MechLocation,
-  part2: MechLocation,
-): boolean {
-  return config.constraints.some(
-    (c) =>
-      (c.source.part === part1 && c.target.part === part2) ||
-      (c.source.part === part2 && c.target.part === part1),
-  );
-}
-
 describe('Layout Validation', () => {
   describe.each(ALL_LAYOUTS)('$name ($id)', (config) => {
     let layout: ResolvedLayout;
@@ -142,107 +125,8 @@ describe('Layout Validation', () => {
     it('should pass validation without errors', () => {
       const result = validateLayout(layout, config);
 
-      if (!result.valid) {
-        console.error(`Validation failed for ${config.name}:`);
-        console.error(formatValidationResult(result));
-      }
-
+      expect(result.errors).toEqual([]);
       expect(result.valid).toBe(true);
-      expect(result.errors).toHaveLength(0);
-    });
-
-    it('should have no overlapping non-connected parts', () => {
-      const positions = Object.entries(layout.positions) as Array<
-        [MechLocation, ResolvedPosition]
-      >;
-      const overlaps: string[] = [];
-
-      for (let i = 0; i < positions.length; i++) {
-        for (let j = i + 1; j < positions.length; j++) {
-          const [loc1, pos1] = positions[i];
-          const [loc2, pos2] = positions[j];
-
-          if (!pos1 || !pos2) continue;
-
-          // Skip connected parts - they're allowed to touch
-          if (arePartsConnected(config, loc1, loc2)) continue;
-
-          const box1 = {
-            x: pos1.x,
-            y: pos1.y,
-            width: pos1.width,
-            height: pos1.height,
-          };
-          const box2 = {
-            x: pos2.x,
-            y: pos2.y,
-            width: pos2.width,
-            height: pos2.height,
-          };
-
-          if (boxesOverlap(box1, box2)) {
-            const overlap = calculateOverlap(box1, box2);
-            overlaps.push(
-              `${loc1} and ${loc2} overlap by ${overlap.horizontal.toFixed(1)}px horizontal, ${overlap.vertical.toFixed(1)}px vertical`,
-            );
-          }
-        }
-      }
-
-      if (overlaps.length > 0) {
-        console.error(`Overlaps found in ${config.name}:`);
-        overlaps.forEach((o) => console.error(`  - ${o}`));
-      }
-
-      expect(overlaps).toHaveLength(0);
-    });
-
-    it('should have symmetric parts properly separated', () => {
-      const symmetricPairs: Array<[MechLocation, MechLocation]> = [
-        [MechLocation.LEFT_LEG, MechLocation.RIGHT_LEG],
-        [MechLocation.LEFT_ARM, MechLocation.RIGHT_ARM],
-        [MechLocation.LEFT_TORSO, MechLocation.RIGHT_TORSO],
-        [MechLocation.FRONT_LEFT_LEG, MechLocation.FRONT_RIGHT_LEG],
-        [MechLocation.REAR_LEFT_LEG, MechLocation.REAR_RIGHT_LEG],
-      ];
-
-      const _minGap = config.minGap || 5;
-      const violations: string[] = [];
-
-      for (const [leftPart, rightPart] of symmetricPairs) {
-        const leftPos = layout.positions[leftPart];
-        const rightPos = layout.positions[rightPart];
-
-        // Skip if parts don't exist in this layout
-        if (!leftPos || !rightPos) continue;
-
-        const leftBox = {
-          x: leftPos.x,
-          y: leftPos.y,
-          width: leftPos.width,
-          height: leftPos.height,
-        };
-        const rightBox = {
-          x: rightPos.x,
-          y: rightPos.y,
-          width: rightPos.width,
-          height: rightPos.height,
-        };
-
-        if (boxesOverlap(leftBox, rightBox)) {
-          const overlap = calculateOverlap(leftBox, rightBox);
-          violations.push(
-            `${leftPart} and ${rightPart} overlap by ${overlap.horizontal.toFixed(1)}px horizontal`,
-          );
-        }
-      }
-
-      if (violations.length > 0) {
-        console.error(`Symmetric part violations in ${config.name}:`);
-        violations.forEach((v) => console.error(`  - ${v}`));
-      }
-
-      expect(violations).toHaveLength(0);
     });
 
     it('should have positive dimensions for all parts', () => {

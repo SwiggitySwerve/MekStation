@@ -425,9 +425,6 @@ export class MatchLogStorage {
     if (this.indexedDBOverride) {
       return this.indexedDBOverride;
     }
-    if (typeof globalThis === 'undefined') {
-      return null;
-    }
     return globalThis.indexedDB ?? null;
   }
 }
@@ -445,27 +442,4 @@ export function flushMatchLogWrites(): Promise<void> {
 
 export function getEventsForMatch(matchId: string): Promise<IGameEvent[]> {
   return defaultMatchLogStorage.getEventsForMatch(matchId);
-}
-
-export function getLastSequence(matchId: string): Promise<number | null> {
-  return defaultMatchLogStorage.getLastSequence(matchId);
-}
-
-export function upsertMatchMetadata(
-  metadata: IMatchMetadataUpsert,
-): Promise<IMatchMetadataRecord> {
-  return defaultMatchLogStorage.upsertMatchMetadata(metadata);
-}
-
-export function getMatchMetadata(
-  matchId: string,
-): Promise<IMatchMetadataRecord | undefined> {
-  return defaultMatchLogStorage.getMatchMetadata(matchId);
-}
-
-export function markMatchCompleted(
-  matchId: string,
-  completedAt?: string,
-): Promise<IMatchMetadataRecord> {
-  return defaultMatchLogStorage.markMatchCompleted(matchId, completedAt);
 }

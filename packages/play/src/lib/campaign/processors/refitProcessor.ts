@@ -21,11 +21,8 @@
  * Phase: UNITS — the "maintenance, parts, refits" block. A campaign with
  * no `in-progress` refit orders is a no-op (reference equality preserved).
  *
- * Tech-hour budget: per design D5 and the budget-sharing open question,
- * repairs consume the daily tech-hour pool first and refits consume the
- * remainder. This processor uses a fixed per-day refit allowance
- * (`DEFAULT_DAILY_REFIT_HOURS`) — the simplest policy that keeps refits
- * progressing without starving repairs.
+ * Each order gets `DEFAULT_DAILY_REFIT_HOURS` a day, whatever repairs use, so
+ * that refits progress without taking hours from repairs.
  *
  * @module lib/campaign/processors/refitProcessor
  */

@@ -17,6 +17,7 @@ import type {
 import type { IPlayerRef } from '@/types/multiplayer/Player';
 
 import { refuseCoopStartOnLifecycleCampaign } from '@/api-routes/campaignCoopLifecycleBlock';
+import { matchSocketUrl } from '@/api-routes/multiplayerMatchReplies';
 import { refuseNewerMatchData } from '@/api-routes/refuseNewerMatchData';
 import { rejectUnexpectedMethod } from '@/api-routes/routeHelpers';
 import {
@@ -84,15 +85,6 @@ interface IErrorResponse {
 const HOST_LOBBY_MATCH_LIMIT = 5;
 const LOBBY_MATCH_TTL_MS = 24 * 60 * 60 * 1000;
 
-function buildWsUrl(req: NextApiRequest, matchId: string): string {
-  const host = req.headers.host ?? 'localhost:3600';
-  const proto =
-    (req.headers['x-forwarded-proto'] as string | undefined) === 'https'
-      ? 'wss'
-      : 'ws';
-  return `${proto}://${host}/api/multiplayer/socket?matchId=${encodeURIComponent(matchId)}`;
-}
-
 function isExpiredLobbyMatch(createdAt: string, nowMs: number): boolean {
   const createdAtMs = Date.parse(createdAt);
   return (
@@ -103,8 +95,8 @@ function isExpiredLobbyMatch(createdAt: string, nowMs: number): boolean {
 async function enforceHostLobbyCapacity(
   store: ReturnType<typeof getDefaultMatchStore>,
   hostPlayerId: string,
-  nowMs = Date.now(),
 ): Promise<{ ok: true } | { ok: false; activeLobbyCount: number }> {
+  const nowMs = Date.now();
   const lobbies = await store.listMatches({ status: 'lobby' });
   let activeLobbyCount = 0;
 
@@ -338,7 +330,7 @@ async function handler(
       res.status(201).json({
         matchId: meta.matchId,
         missionMatchId: meta.matchId,
-        wsUrl: buildWsUrl(req, meta.matchId),
+        wsUrl: matchSocketUrl(req, meta.matchId),
         meta,
       });
     } catch (error) {
@@ -356,17 +348,21 @@ async function handler(
     }
     return;
   }
+  // With hidden information the players choose their own units in the lobby.
+  const choosesInLobby =
+    body.config.fogOfWar === true && body.layout && !body.coopCampaign;
   let units: IMatchMeta['unitBootstrap'];
   try {
-    units = body.unitBootstrap
-      ? await admitMatchUnits(
-          body.unitBootstrap,
-          body.config.environmentalConditions?.temperature,
-          body.config.environmentalConditions?.atmosphere,
-        )
-      : buildDefaultMatchUnitBootstrap(body.layout, body.config.mapRadius);
+    if (!choosesInLobby)
+      units = body.unitBootstrap
+        ? await admitMatchUnits(
+            body.unitBootstrap,
+            body.config.environmentalConditions?.temperature,
+            body.config.environmentalConditions?.atmosphere,
+          )
+        : buildDefaultMatchUnitBootstrap(body.layout, body.config.mapRadius);
     // Only after admission, so a refusal names the id the client sent.
-    if (body.config.fogOfWar) {
+    if (body.config.fogOfWar && units) {
       units = concealedRoster(units);
     }
   } catch (error) {
@@ -424,7 +420,7 @@ async function handler(
 
   res.status(201).json({
     matchId: meta.matchId,
-    wsUrl: buildWsUrl(req, meta.matchId),
+    wsUrl: matchSocketUrl(req, meta.matchId),
     roomCode: meta.roomCode,
     meta,
   });

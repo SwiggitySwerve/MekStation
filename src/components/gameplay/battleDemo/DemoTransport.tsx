@@ -57,7 +57,7 @@ function useTransportKeys(playback: IDemoPlayback, total: number): void {
       )
         return;
       const { playback: current, total: count } = latest.current;
-      if (event.key === ' ' || event.key === 'Spacebar') {
+      if (event.key === ' ') {
         event.preventDefault();
         current.toggle();
       } else if (event.key === 'ArrowRight') {
@@ -114,7 +114,7 @@ function StepProgressSlider({
       max={SLIDER_MAX}
       step={1}
       value={Math.round(progress * SLIDER_MAX)}
-      aria-label="Step progress"
+      aria-label="Step Progress"
       aria-valuetext={`Step ${playback.index + 1} of ${total}, ${percent}%`}
       disabled={total === 0}
       onChange={(event) =>
@@ -163,26 +163,26 @@ function extraControls(playback: IDemoPlayback, labelled: boolean) {
     </button>
   );
   return {
-    restart: button('restart', 'Restart demo', playback.restart),
-    replay: button('replay', 'Replay step', () =>
+    restart: button('restart', 'Restart Demo', playback.restart),
+    replay: button('replay', 'Replay Step', () =>
       playback.playStep(playback.index),
     ),
     loop: button(
       'loop',
-      'Loop step',
+      'Loop Step',
       () => playback.setLoop(!playback.loop),
       playback.loop,
     ),
     hold: button(
       'hold-at-end',
-      'Pause at step end',
+      'Pause at Step End',
       () => playback.setPauseAtStepEnd(!playback.pauseAtStepEnd),
       playback.pauseAtStepEnd,
     ),
     speed: (
       <select
-        aria-label="Playback speed"
-        title="Playback speed"
+        aria-label="Playback Speed"
+        title="Playback Speed"
         value={String(playback.speed)}
         onChange={(event) =>
           playback.setSpeed(Number(event.currentTarget.value))
@@ -207,7 +207,7 @@ export function DemoPlaybackOptions({
   return (
     <div className="divide-tactical-border divide-y px-2">
       <div className="flex items-center gap-2 px-2">
-        <span className="text-tactical-text-secondary text-sm">This step</span>
+        <span className="text-tactical-text-secondary text-sm">This Step</span>
         <StepProgressSlider playback={playback} total={steps.length} />
       </div>
       <label className="flex flex-wrap items-center justify-between gap-2 px-2 py-1 text-sm">
@@ -231,17 +231,17 @@ export function DemoTransport({
   const playLabel = playback.playing
     ? 'Pause'
     : playback.ended
-      ? 'Play again'
+      ? 'Play Again'
       : 'Play';
   const stepButton = (direction: -1 | 1) => {
     const index = playback.index + direction;
     const disabled = index < 0 || index >= total;
     const back = direction < 0;
-    const edgeLabel = back ? 'First step' : 'Last step';
+    const edgeLabel = back ? 'First Step' : 'Last Step';
     return (
       <button
         type="button"
-        aria-label={back ? 'Previous step' : 'Next step'}
+        aria-label={back ? 'Previous Step' : 'Next Step'}
         title={disabled ? edgeLabel : demoActionHeading(steps[index], false)}
         aria-keyshortcuts={back ? 'ArrowLeft' : 'ArrowRight'}
         aria-disabled={disabled || undefined}
@@ -277,7 +277,7 @@ export function DemoTransport({
     return (
       <div
         role="group"
-        aria-label="Demo playback"
+        aria-label="Demo Playback"
         className="bg-tactical-surface border-tactical-border grid grid-cols-[minmax(44px,1fr)_auto_minmax(44px,1fr)] items-center border-t px-[4px] py-[4px]"
       >
         <button
@@ -293,8 +293,8 @@ export function DemoTransport({
         {primary}
         <button
           type="button"
-          aria-label="Playback options"
-          title="Playback options"
+          aria-label="Playback Options"
+          title="Playback Options"
           aria-haspopup="dialog"
           onClick={compact.onOptions}
           className={BUTTON_CLASS + ' relative justify-self-end'}
@@ -313,7 +313,7 @@ export function DemoTransport({
   return (
     <div
       role="group"
-      aria-label="Demo playback"
+      aria-label="Demo Playback"
       className="border-border-theme-subtle bg-surface-raised text-text-theme-primary flex w-full min-w-0 flex-wrap items-center gap-1 border-t px-2 py-0.5"
     >
       {controls.restart}

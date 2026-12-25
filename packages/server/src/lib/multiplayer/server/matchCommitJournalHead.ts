@@ -7,13 +7,8 @@
  * what a committed batch must be appended AT: the same effective-head
  * read, in the opposite direction.
  *
- * WHERE THE NUMBER CAME FROM UNTIL NOW. `DurableMatchStore`'s
- * commit-time check reads `MAX(sequence)` over `mp_match_events`; S5
- * named that step (`nextMatchSequenceAfter`) and named the translation
- * to a journal revision (`journalHeadRevisionForNextMatchSequence`),
- * but the VALUE still originated in the legacy log. The rule is that
- * the expected revision comes from the journal head, and this module is
- * where it starts doing so.
+ * In `enabled` mode the expected revision comes from the journal head. In the
+ * test-only `off` mode it still comes from `MAX(sequence)` over `mp_match_events`.
  *
  * WHY IT IS A SEPARATE READ FROM THE APPEND. The append re-reads the
  * head inside its own transaction, and a consult that ran there too
@@ -30,10 +25,8 @@
  * Carrying a branch id out of here would hand the writer a way to append
  * onto a superseded branch.
  *
- * MODE-GATED, AND THE GATE IS THE WHOLE POINT. Only `enabled` says the
- * journal head is the authority for this stream; `off` (the production
- * const) and `shadow` keep the store-derived answer, byte for byte.
- * Nothing here flips a cutover.
+ * MODE-GATED. `enabled`, the shipped mode, says the journal head is the
+ * authority for this stream; `off` keeps the store-derived answer.
  */
 
 import type Database from 'better-sqlite3';
@@ -73,7 +66,7 @@ export function storeExpectedRevision(
  * Resolve the revision a committed batch must be appended at.
  *
  * `nextMatchSequence` is required on both arms rather than only the
- * store one: at `off` and `shadow` it IS the answer, and a caller that
+ * store one: at `off` it IS the answer, and a caller that
  * could not produce it has no business mirroring.
  */
 export function resolveMatchCommitExpectedRevision(

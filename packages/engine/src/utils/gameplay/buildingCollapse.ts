@@ -114,6 +114,8 @@ export interface IAttackOnBuilding {
   readonly weaponName: string;
   /** The board before the attack, which may bring the building down. */
   readonly board: IHexGrid;
+  /** A unit forcing its way in, which always counts as an attack from outside. */
+  readonly breaksIn?: true;
 }
 
 /**
@@ -141,7 +143,12 @@ function groupsReaching(
     phase: log.currentState.phase,
     board,
   };
-  if (attacker && firedThroughOneBuilding(scene, attacker, hex)) return [];
+  if (
+    attacker &&
+    !attack.breaksIn &&
+    firedThroughOneBuilding(scene, attacker, hex)
+  )
+    return [];
   const fraction =
     SHARE_REACHING_INSIDE[
       builtClass(log.events, hex, building.constructionFactor) - 1
@@ -259,20 +266,31 @@ export function collapsedSince(
   });
 }
 
+/**
+ * What a building that came down does to `unit` in its hex, before infantry's
+ * multiples: a tenth of its factor times the floors above the unit, rounded up.
+ */
+export function collapseDamage(
+  unit: IUnitGameState,
+  { constructionFactor, floors }: Omit<ICollapse, 'hex'>,
+): number {
+  const elevation = floorOf(unit);
+  if (unit.isAirborne || elevation > floors) return 0;
+  // A unit on the roof counts as on the top floor.
+  const floor = elevation === floors ? floors - 1 : elevation;
+  return Math.ceil((constructionFactor * (floors - floor)) / 10);
+}
+
 /** One unit under a building that came down. */
 function crush<Log extends ICombatLog>(
   log: Log,
   unit: IUnitGameState,
-  { constructionFactor, floors }: ICollapse,
+  collapse: ICollapse,
   d6Roller: D6Roller,
   grid: IHexGrid | undefined,
 ): Log {
   const combat = unit.combatState;
-  const elevation = floorOf(unit);
-  if (unit.isAirborne || elevation > floors) return log;
-  // A unit on the roof counts as on the top floor.
-  const floor = elevation === floors ? floors - 1 : elevation;
-  const base = Math.ceil((constructionFactor * (floors - floor)) / 10);
+  const base = collapseDamage(unit, collapse);
   if (base <= 0) return log;
 
   const blow = { targetId: unit.id, sourceId: unit.id };
@@ -298,10 +316,38 @@ function crush<Log extends ICombatLog>(
       groups,
       arc: FiringArc.Front,
       fromFront: true,
-      table: elevation === floors ? 'normal' : 'punch',
+      table: floorOf(unit) === collapse.floors ? 'normal' : 'punch',
     },
     { d6Roller, grid },
   ).reduce(appendEvent, log);
+}
+
+/**
+ * A building down on everyone in its hex, the highest unit first. `passing` is
+ * a unit on its way through, whose state already stands where its order ends.
+ */
+export function fallOnUnitsIn<Log extends ICombatLog>(
+  log: Log,
+  collapse: ICollapse,
+  options: {
+    readonly d6Roller: D6Roller;
+    readonly grid: IHexGrid | undefined;
+    readonly passing?: string;
+  },
+): Log {
+  const { d6Roller, grid, passing } = options;
+  const mover = passing ? log.currentState.units[passing] : undefined;
+  const inHex = [
+    ...unitsIn(log, collapse.hex).filter(({ id }) => id !== passing),
+    ...(mover ? [mover] : []),
+  ].sort((a, b) => floorOf(b) - floorOf(a));
+  let next = log;
+  for (const { id } of inHex) {
+    const unit = next.currentState.units[id];
+    if (unit && !unit.destroyed)
+      next = crush(next, unit, collapse, d6Roller, grid);
+  }
+  return next;
 }
 
 /**
@@ -323,14 +369,7 @@ export function collapseBuildings<Log extends ICombatLog>(
 ): Log {
   let next = log;
   for (const collapse of collapsedSince(log.events, since)) {
-    const inHex = [...unitsIn(next, collapse.hex)].sort(
-      (a, b) => floorOf(b) - floorOf(a),
-    );
-    for (const { id } of inHex) {
-      const unit = next.currentState.units[id];
-      if (unit && !unit.destroyed)
-        next = crush(next, unit, collapse, d6Roller, grid);
-    }
+    next = fallOnUnitsIn(next, collapse, { d6Roller, grid });
   }
   return next;
 }

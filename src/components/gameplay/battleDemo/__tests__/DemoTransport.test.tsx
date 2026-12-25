@@ -61,16 +61,16 @@ describe('DemoTransport', () => {
   it('names every control and shows the step position', () => {
     renderTransport();
     expect(
-      screen.getByRole('group', { name: 'Demo playback' }),
+      screen.getByRole('group', { name: 'Demo Playback' }),
     ).toBeInTheDocument();
     for (const name of [
-      'Restart demo',
-      'Previous step',
+      'Restart Demo',
+      'Previous Step',
       'Play',
-      'Next step',
-      'Replay step',
-      'Loop step',
-      'Pause at step end',
+      'Next Step',
+      'Replay Step',
+      'Loop Step',
+      'Pause at Step End',
     ]) {
       const button = screen.getByRole('button', { name });
       expect(button).toBeInTheDocument();
@@ -80,19 +80,19 @@ describe('DemoTransport', () => {
     }
     expect(screen.getByText('Step 2 of 3')).toBeInTheDocument();
     expect(
-      screen.getByRole('button', { name: 'Previous step' }),
+      screen.getByRole('button', { name: 'Previous Step' }),
     ).toHaveAccessibleDescription('a');
     expect(
-      screen.getByRole('button', { name: 'Next step' }),
+      screen.getByRole('button', { name: 'Next Step' }),
     ).toHaveAccessibleDescription('c');
     expect(
-      screen.getByRole('combobox', { name: 'Playback speed' }),
+      screen.getByRole('combobox', { name: 'Playback Speed' }),
     ).toBeInTheDocument();
   });
 
   it.each([
-    ['Next step', -1],
-    ['Previous step', 1],
+    ['Next Step', -1],
+    ['Previous Step', 1],
   ] as const)(
     'identifies the shot without revealing its result in the %s tooltip',
     (name, offset) => {
@@ -116,10 +116,10 @@ describe('DemoTransport', () => {
   it('wires the play, step and restart buttons to the controller', () => {
     const { value } = renderTransport();
     fireEvent.click(screen.getByRole('button', { name: 'Play' }));
-    fireEvent.click(screen.getByRole('button', { name: 'Previous step' }));
-    fireEvent.click(screen.getByRole('button', { name: 'Next step' }));
-    fireEvent.click(screen.getByRole('button', { name: 'Replay step' }));
-    fireEvent.click(screen.getByRole('button', { name: 'Restart demo' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Previous Step' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Next Step' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Replay Step' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Restart Demo' }));
     expect(value.toggle).toHaveBeenCalledTimes(1);
     expect(value.playStep).toHaveBeenNthCalledWith(1, 0);
     expect(value.playStep).toHaveBeenNthCalledWith(2, 2);
@@ -137,13 +137,13 @@ describe('DemoTransport', () => {
       />,
     );
     expect(
-      screen.getByRole('button', { name: 'Play again' }),
+      screen.getByRole('button', { name: 'Play Again' }),
     ).toBeInTheDocument();
   });
 
   it('keeps focus on disabled step edges and ignores their activation', () => {
     const { value } = renderTransport({ index: 0 });
-    const previous = screen.getByRole('button', { name: 'Previous step' });
+    const previous = screen.getByRole('button', { name: 'Previous Step' });
     expect(previous).toHaveAttribute('aria-disabled', 'true');
     expect(previous).not.toBeDisabled();
     fireEvent.click(previous);
@@ -152,12 +152,12 @@ describe('DemoTransport', () => {
 
   it('toggles loop and speed', () => {
     const { value } = renderTransport({ loop: true });
-    const loop = screen.getByRole('button', { name: 'Loop step' });
+    const loop = screen.getByRole('button', { name: 'Loop Step' });
     expect(loop).toHaveAttribute('aria-pressed', 'true');
     fireEvent.click(loop);
     expect(value.setLoop).toHaveBeenCalledWith(false);
 
-    const speed = screen.getByRole('combobox', { name: 'Playback speed' });
+    const speed = screen.getByRole('combobox', { name: 'Playback Speed' });
     expect(
       [...(speed as HTMLSelectElement).options].map((o) => o.text),
     ).toEqual(['0.25×', '0.5×', '1×', '2×']);
@@ -167,7 +167,7 @@ describe('DemoTransport', () => {
 
   it('toggles pausing at the end of each step', () => {
     const { value, rerender } = renderTransport();
-    const hold = screen.getByRole('button', { name: 'Pause at step end' });
+    const hold = screen.getByRole('button', { name: 'Pause at Step End' });
     expect(hold).toHaveAttribute('aria-pressed', 'false');
     fireEvent.click(hold);
     expect(value.setPauseAtStepEnd).toHaveBeenCalledWith(true);
@@ -178,7 +178,7 @@ describe('DemoTransport', () => {
       />,
     );
     expect(
-      screen.getByRole('button', { name: 'Pause at step end' }),
+      screen.getByRole('button', { name: 'Pause at Step End' }),
     ).toHaveAttribute('aria-pressed', 'true');
   });
 
@@ -196,7 +196,7 @@ describe('DemoTransport', () => {
   it('scrubs within the step and follows the clock', () => {
     const clock = manualClock(0.25);
     const { value } = renderTransport({ clock });
-    const slider = screen.getByRole('slider', { name: 'Step progress' });
+    const slider = screen.getByRole('slider', { name: 'Step Progress' });
     expect(slider).toHaveValue('250');
     expect(slider).toHaveAttribute('aria-valuetext', 'Step 2 of 3, 25%');
 
@@ -246,21 +246,21 @@ describe('DemoTransport', () => {
       />,
     );
     for (const name of [
-      'Previous step',
-      'Next step',
+      'Previous Step',
+      'Next Step',
       'Play',
       'Units',
-      'Playback options',
+      'Playback Options',
     ]) {
       expect(screen.getByRole('button', { name })).toBeInTheDocument();
     }
     expect(screen.getAllByRole('button')).toHaveLength(5);
     expect(screen.queryByRole('slider')).toBeNull();
     fireEvent.click(screen.getByRole('button', { name: 'Units' }));
-    fireEvent.click(screen.getByRole('button', { name: 'Playback options' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Playback Options' }));
     expect(onUnits).toHaveBeenCalledTimes(1);
     expect(onOptions).toHaveBeenCalledTimes(1);
-    fireEvent.keyDown(screen.getByRole('button', { name: 'Next step' }), {
+    fireEvent.keyDown(screen.getByRole('button', { name: 'Next Step' }), {
       key: 'ArrowLeft',
     });
     expect(value.playStep).toHaveBeenCalledWith(0);

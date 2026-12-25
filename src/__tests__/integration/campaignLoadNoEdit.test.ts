@@ -181,7 +181,7 @@ test.each(cases)(
     const fetchSpy = jest
       .spyOn(globalThis, 'fetch')
       .mockImplementation(async (input) => {
-        if (String(input).startsWith(`${endpoint}/assigned-design?`)) {
+        if (String(input).startsWith(`${endpoint}/assigned-design`)) {
           // Even a failed verification that withholds cached repair limits
           // must never be treated as a player edit.
           return {
@@ -289,17 +289,29 @@ test.each(cases)(
       expect(requests.filter(([url]) => String(url) === endpoint)).toHaveLength(
         1,
       );
+      // The roster's designs are asked for together. This server fails that,
+      // so each unit is then asked for alone, once.
+      const together: unknown[] = [];
+      const alone: unknown[] = [];
       for (const [url, init] of requests) {
-        expect(init?.method ?? 'GET').toBe('GET');
-        if (String(url) !== endpoint) {
-          expect(String(url).startsWith(`${endpoint}/assigned-design?`)).toBe(
-            true,
-          );
-          expect(
-            new URL(String(url), 'http://local').searchParams.get('unitId'),
-          ).toBeTruthy();
+        const { pathname, searchParams } = new URL(String(url), 'http://local');
+        if (init?.method === 'POST') {
+          expect(pathname).toBe(`${endpoint}/assigned-design`);
+          const { units } = JSON.parse(String(init.body)) as {
+            units: { unitId: string }[];
+          };
+          together.push(units.map(({ unitId }) => unitId));
+          continue;
         }
+        expect(init?.method ?? 'GET').toBe('GET');
+        if (String(url) === endpoint) continue;
+        expect(pathname).toBe(`${endpoint}/assigned-design`);
+        alone.push(searchParams.get('unitId'));
       }
+      const unitIds = roster?.units.map(({ unitId }) => unitId) ?? [];
+      const read = version === 'newer-slot' ? [] : unitIds;
+      expect(alone).toEqual(read);
+      expect(together).toEqual(read.length > 1 ? [read] : []);
     } finally {
       unmount?.();
       unsubscribe();

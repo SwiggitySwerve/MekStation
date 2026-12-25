@@ -40,13 +40,7 @@ export function campaignSkillUpgradeCost(
     return undefined;
   if (!Number.isFinite(xpCostMultiplier) || xpCostMultiplier < 0)
     return undefined;
-  const base = getSkillImprovementCostWithTraits(
-    skill,
-    level,
-    { traits },
-    null,
-    { xpCostMultiplier },
-  );
+  const base = getSkillImprovementCostWithTraits(skill, level, { traits });
   const cost = Math.max(1, Math.round(base * xpCostMultiplier));
   return Number.isSafeInteger(cost) ? cost : undefined;
 }

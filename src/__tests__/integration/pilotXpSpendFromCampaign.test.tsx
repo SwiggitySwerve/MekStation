@@ -22,7 +22,7 @@ import {
 } from '@testing-library/react';
 import React from 'react';
 
-import { CampaignPilotStatus } from '@/types/campaign/CampaignInterfaces';
+import { CampaignPilotStatus } from '@/types/campaign/CampaignPilotStatus';
 import { CampaignPersonnelRole } from '@/types/campaign/enums/CampaignPersonnelRole';
 import { PilotStatus, PilotType, type IPilot } from '@/types/pilot';
 
@@ -101,8 +101,6 @@ function makeVaultPilot(overrides?: Partial<IPilot>): IPilot {
       defeats: 0,
       draws: 0,
       totalKills: 0,
-      killRecords: [],
-      missionHistory: [],
       // The campaign's price for gunnery 4 → 3 is 12 XP, which leaves 8.
       xp: 20,
       totalXpEarned: 20,
@@ -229,9 +227,9 @@ describe('Pilot XP spend from campaign — integration', () => {
     expect(screen.getAllByText('20')[0]).toBeInTheDocument();
   });
 
-  it('Improve Gunnery: rendered DOM updates after the API + refresh succeed', async () => {
-    // Sequence the fetch handler to return success on improve-gunnery, then
-    // a refreshed pilots list with gunnery 3 + 8 XP.
+  it('Improve Gunnery: rendered DOM shows the pilot the API returns', async () => {
+    // improve-gunnery returns the pilot as the list has them afterwards:
+    // gunnery 3 + 8 XP.
     fetchHandler = ({ url, method, body }) => {
       if (
         url === '/api/pilots/pilot-vault-1/improve-gunnery' &&
@@ -240,7 +238,11 @@ describe('Pilot XP spend from campaign — integration', () => {
         expect(JSON.parse(body ?? '{}')).toEqual({
           campaign: { xpCostMultiplier: 1 },
         });
-        return { success: true };
+        const { pilots } = fetchHandler({
+          url: '/api/pilots',
+          method: 'GET',
+        }) as { pilots: IPilot[] };
+        return { success: true, pilot: pilots[0] };
       }
       if (url === '/api/pilots' && method === 'GET') {
         return {
@@ -253,8 +255,6 @@ describe('Pilot XP spend from campaign — integration', () => {
                 defeats: 0,
                 draws: 0,
                 totalKills: 0,
-                killRecords: [],
-                missionHistory: [],
                 xp: 8,
                 totalXpEarned: 20,
                 rank: 'MechWarrior',
@@ -284,8 +284,7 @@ describe('Pilot XP spend from campaign — integration', () => {
       fireEvent.click(upgradeButtons[0]);
     });
 
-    // After the POST + loadPilots refresh, the Progression tab's row
-    // updates to the new gunnery (3) and the XP card shows 8.
+    // After the POST, the Progression tab's row updates to the new gunnery (3) and the XP card shows 8.
     await waitFor(() => {
       expect(within(gunnery()).getByText('3')).toBeInTheDocument();
       expect(screen.getAllByText('8')[0]).toBeInTheDocument();

@@ -1115,7 +1115,7 @@ test.describe('encounter-combat campaign continuity', () => {
         'rough',
       );
       await expect(page.getByTestId('map-info-card')).toContainText('25x25');
-      await expect(page.getByTestId('map-info-card')).toContainText('rough');
+      await expect(page.getByTestId('map-info-card')).toContainText('Rough');
       await expect(page.getByTestId('scenario-rules-editor')).toBeVisible();
       await page
         .getByTestId('victory-condition-select')

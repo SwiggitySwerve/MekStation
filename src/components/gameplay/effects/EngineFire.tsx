@@ -4,12 +4,14 @@ import type { IGameEvent } from '@/types/gameplay';
 
 import { usePrefersReducedMotion } from '@/hooks/useReducedMotion';
 
+import motion from './boardMotion.module.css';
 import {
-  DAMAGE_EFFECT_FIRE_SYMBOL_ID,
   effectAnchorForLocation,
   isEngineCriticalEvent,
   toDomToken,
 } from './damageEffectHelpers';
+
+const FLAME_PATH = 'M 0 -18 C 10 -8 12 4 0 16 C -12 5 -9 -8 0 -18 Z';
 
 export interface EngineFireProps {
   readonly unitId: string;
@@ -18,7 +20,6 @@ export interface EngineFireProps {
   readonly x?: number;
   readonly y?: number;
   readonly prefersReducedMotion?: boolean;
-  readonly symbolId?: string;
 }
 
 export function EngineFire({
@@ -28,7 +29,6 @@ export function EngineFire({
   x = 0,
   y = 0,
   prefersReducedMotion,
-  symbolId = DAMAGE_EFFECT_FIRE_SYMBOL_ID,
 }: EngineFireProps): React.ReactElement | null {
   const systemPrefersReducedMotion = usePrefersReducedMotion();
   const reducedMotion = prefersReducedMotion ?? systemPrefersReducedMotion;
@@ -59,7 +59,30 @@ export function EngineFire({
       <title id={titleId}>
         {`Engine fire on ${unitId}, intensity ${intensity}`}
       </title>
-      <use href={`#${symbolId}`} />
+      <g opacity={0.95}>
+        <path d={FLAME_PATH} fill="#f97316" />
+        {!reducedMotion && (
+          <>
+            <path
+              d={FLAME_PATH}
+              fill="#facc15"
+              opacity={0}
+              className={motion.fireYellow}
+            />
+            <path
+              d={FLAME_PATH}
+              fill="#ef4444"
+              opacity={0}
+              className={motion.fireRed}
+            />
+          </>
+        )}
+      </g>
+      <path
+        d="M 0 -8 C 5 -2 5 6 0 12 C -5 6 -4 -2 0 -8 Z"
+        fill="#fef3c7"
+        opacity={0.86}
+      />
     </g>
   );
 }

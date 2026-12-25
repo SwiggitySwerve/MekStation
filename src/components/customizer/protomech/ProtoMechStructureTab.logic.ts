@@ -60,13 +60,6 @@ export const PROTO_ARMOR_TYPE_OPTIONS = PROTO_ARMOR_TYPES.map((armor) => ({
   label: armor.label,
 }));
 
-export interface ProtoMechIdentityControls {
-  chassis: string;
-  model: string;
-  handleChassisNameChange: (chassis: string) => void;
-  handleModelChange: (model: string) => void;
-}
-
 export interface ProtoMechChassisControls {
   chassisType: ProtoChassis;
   chassisOptions: readonly ProtoChassis[];
@@ -148,40 +141,6 @@ function getTotalArmor(armorByLocation: Record<string, number>): number {
     (sum, value) => sum + (value || 0),
     0,
   );
-}
-
-export function useProtoMechIdentityControls(
-  readOnly: boolean,
-): ProtoMechIdentityControls {
-  const chassis = useProtoMechStore((s) => s.chassis);
-  const model = useProtoMechStore((s) => s.model);
-  const setChassis = useProtoMechStore((s) => s.setChassis);
-  const setModel = useProtoMechStore((s) => s.setModel);
-
-  const handleChassisNameChange = useCallback(
-    (value: string) => {
-      if (!readOnly) {
-        setChassis(value);
-      }
-    },
-    [readOnly, setChassis],
-  );
-
-  const handleModelChange = useCallback(
-    (value: string) => {
-      if (!readOnly) {
-        setModel(value);
-      }
-    },
-    [readOnly, setModel],
-  );
-
-  return {
-    chassis,
-    model,
-    handleChassisNameChange,
-    handleModelChange,
-  };
 }
 
 export function useProtoMechChassisControls(

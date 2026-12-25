@@ -22,6 +22,8 @@ import {
   SalvagePanel,
 } from '@/components/gameplay/post-battle';
 import { PostBattleReviewScreen } from '@/pages/gameplay/games/[id]/review';
+import { createDefaultCampaignOptions } from '@/types/campaign/Campaign';
+import { MissionStatus } from '@/types/campaign/enums/MissionStatus';
 import { DamageLevel, type ISalvageReport } from '@/types/campaign/Salvage';
 import {
   CombatEndReason,
@@ -276,11 +278,29 @@ describe('Post-battle review panels', () => {
     );
   });
 
+  it('PilotXpPanel previews the XP the campaign options give', () => {
+    render(
+      <PilotXpPanel
+        outcome={makeOutcome()}
+        options={{
+          ...createDefaultCampaignOptions(),
+          scenarioXP: 3,
+          killXPAward: 1,
+          killsForXP: 2,
+        }}
+      />,
+    );
+    // 3 for the scenario; 1 kill is below the 2 needed for kill XP.
+    expect(screen.getByTestId('pilot-row-unit-player-1')).toHaveTextContent(
+      'XP Gain: +3',
+    );
+  });
+
   it('SalvagePanel shows totals and candidates when populated', () => {
     render(<SalvagePanel report={makeSalvageReport()} />);
     expect(screen.getByTestId('salvage-totals')).toBeInTheDocument();
     expect(screen.getByTestId('salvage-total-mercenary')).toHaveTextContent(
-      '200,000 CB',
+      '200,000 C-bills',
     );
     expect(screen.getByTestId('salvage-candidate-enemy-1')).toHaveTextContent(
       'Locust LCT-1V',
@@ -306,12 +326,12 @@ describe('Post-battle review panels', () => {
     expect(container.firstChild).toBeNull();
   });
 
-  it('ContractPanel shows Completed status for player-won objective', () => {
+  it('ContractPanel shows the contract name and the status it is given', () => {
     render(
       <ContractPanel
         outcome={makeOutcome()}
+        contractStatus={MissionStatus.SUCCESS}
         contractName="Wolf Hunt"
-        employerName="Federated Suns"
       />,
     );
     expect(screen.getByTestId('contract-name')).toHaveTextContent('Wolf Hunt');
@@ -419,7 +439,7 @@ describe('Post-battle review panels', () => {
     [CombatEndReason.TurnLimit, 'Turn limit reached'],
     [CombatEndReason.ObjectiveMet, 'Objective complete'],
     [CombatEndReason.Withdrawal, 'Withdrawal'],
-    [CombatEndReason.Aborted, 'Battle aborted'],
+    [CombatEndReason.Aborted, 'Battle Aborted'],
   ])(
     'PostBattleHeader maps %s to its human-readable label',
     (reason, label) => {
@@ -460,14 +480,13 @@ describe('Post-battle review panels', () => {
     const dots = Array.from({ length: 6 }, (_, i) =>
       screen.getByTestId(`pilot-wound-dot-unit-player-1-${i}`),
     );
-    expect(dots).toHaveLength(6);
     expect(dots[0]).toHaveAttribute('data-filled', 'true');
     expect(dots[1]).toHaveAttribute('data-filled', 'false');
     expect(dots[5]).toHaveAttribute('data-filled', 'false');
   });
 
-  // Spec scenario: KIA pilot has terminal status badge and no XP breakdown.
-  it('PilotXpPanel hides XP estimate for KIA pilots', () => {
+  // A killed pilot gets the XP for kills only.
+  it('PilotXpPanel shows a KIA pilot the kill XP only', () => {
     const outcome = makeOutcome({
       unitDeltas: [
         {
@@ -497,8 +516,10 @@ describe('Post-battle review panels', () => {
     expect(
       screen.getByTestId('pilot-kia-notice-unit-player-1'),
     ).toBeInTheDocument();
-    // No `XP gain:` row should be rendered for KIA pilots.
-    expect(screen.queryByText(/XP gain:/i)).not.toBeInTheDocument();
+    // The fixture report has 1 kill on a won battle: 1 kill XP, no scenario XP.
+    expect(screen.getByTestId('pilot-row-unit-player-1')).toHaveTextContent(
+      'XP Gain: +1',
+    );
   });
 
   // Task 11.6: integration smoke — full review screen renders all panels
@@ -510,7 +531,6 @@ describe('Post-battle review panels', () => {
         salvageReport={makeSalvageReport()}
         repairTickets={[makeRepairTicket()]}
         contractName="Wolf Hunt"
-        employerName="Federated Suns"
       />,
     );
     expect(screen.getByTestId('post-battle-review-screen')).toBeInTheDocument();
@@ -520,6 +540,23 @@ describe('Post-battle review panels', () => {
     expect(screen.getByTestId('salvage-panel')).toBeInTheDocument();
     expect(screen.getByTestId('contract-panel')).toBeInTheDocument();
     expect(screen.getByTestId('repair-preview-panel')).toBeInTheDocument();
+  });
+
+  it('PostBattleReviewScreen previews XP from the campaign options it is given', () => {
+    render(
+      <PostBattleReviewScreen
+        outcome={makeOutcome()}
+        campaignOptions={{
+          ...createDefaultCampaignOptions(),
+          scenarioXP: 3,
+          killXPAward: 1,
+          killsForXP: 1,
+        }}
+      />,
+    );
+    expect(screen.getByTestId('pilot-row-unit-player-1')).toHaveTextContent(
+      'XP Gain: +4',
+    );
   });
 
   // Task 11.7 (partial): a11y — wound tracker provides a non-visual

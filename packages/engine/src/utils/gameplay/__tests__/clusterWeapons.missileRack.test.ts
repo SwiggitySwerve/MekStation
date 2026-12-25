@@ -4,8 +4,8 @@
  * The runner (`weaponAttackFiringModeProjectiles`) and the selected-AMS session
  * path (`gameSessionAttackResolution.ams`) each carried their own copy of the
  * rack-size read and the missile classifier. The reference functions below are
- * those copies, frozen as oracles, so the shared owner is proven to answer the
- * same for every id/name pair the firing side can present. Rocket launchers
+ * the runner copies, frozen as oracles, so the shared owner is proven to answer
+ * the same for every id/name pair the firing side can present. Rocket launchers
  * are the one family those copies missed.
  */
 import { WEAPON_CATALOG_FILES } from '@/utils/construction/equipmentBVCatalogData';
@@ -41,24 +41,6 @@ function runnerIsMissile(id: string, name: string): boolean {
     isMissileWeapon(base) ||
     isMissileWeapon(name) ||
     /\bmml[\s-]?\d+/i.test(`${base} ${name}`)
-  );
-}
-
-// Session copy (id/name shaped), frozen.
-function sessionRackSize(id: string, name: string): number | null {
-  for (const candidate of [baseId(id), id, name]) {
-    const match = candidate.match(/(?:lrm|srm|mrm|atm|mml)[\s-]?(\d+)/i);
-    if (!match) continue;
-    const rackSize = Number.parseInt(match[1], 10);
-    if (Number.isFinite(rackSize) && rackSize > 0) return rackSize;
-  }
-  return null;
-}
-function sessionIsMissile(id: string, name: string): boolean {
-  return (
-    isMissileWeapon(baseId(id)) ||
-    isMissileWeapon(name) ||
-    /\bmml[\s-]?\d+/i.test(`${id} ${name}`)
   );
 }
 
@@ -107,23 +89,17 @@ describe('missile rack identification owner', () => {
     expect(pairs.length).toBeGreaterThan(400);
   });
 
-  it('reads the same rack as the runner and the session copies', () => {
+  it('reads the same rack as the runner copy', () => {
     for (const [id, name] of pairs) {
       const owner = missileRackSize(id, name);
       expect([id, name, owner]).toEqual([id, name, runnerRackSize(id, name)]);
-      expect([id, name, owner ?? null]).toEqual([
-        id,
-        name,
-        sessionRackSize(id, name),
-      ]);
     }
   });
 
-  it('classifies the same weapons as the runner and the session copies', () => {
+  it('classifies the same weapons as the runner copy', () => {
     for (const [id, name] of pairs) {
       const owner = isMissileClusterWeapon(id, name);
       expect([id, name, owner]).toEqual([id, name, runnerIsMissile(id, name)]);
-      expect([id, name, owner]).toEqual([id, name, sessionIsMissile(id, name)]);
     }
   });
 

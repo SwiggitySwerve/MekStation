@@ -55,6 +55,7 @@ describe('CampaignSharePanel', () => {
   it('names a player in words and tells two apart, oldest first', () => {
     const { rerender } = render(
       <CampaignSharePanel
+        onRevoke={jest.fn()}
         authority={{ role: 'source' }}
         grants={[grant({ scopes: ['gm', 'player:participant-guest'] })]}
       />,
@@ -68,6 +69,7 @@ describe('CampaignSharePanel', () => {
 
     rerender(
       <CampaignSharePanel
+        onRevoke={jest.fn()}
         authority={{ role: 'source' }}
         grants={[
           grant({ grantId: 'grant-2', participantId: 'pid_later' }),
@@ -85,6 +87,7 @@ describe('CampaignSharePanel', () => {
   it('keeps a revoked grant visible and marked, with no revoke control', () => {
     render(
       <CampaignSharePanel
+        onRevoke={jest.fn()}
         authority={{ role: 'source' }}
         grants={[grant({ revokedAt: '2026-08-25T00:00:00.000Z' })]}
       />,
@@ -100,12 +103,17 @@ describe('CampaignSharePanel', () => {
 
   it('distinguishes never-shared from all-revoked', () => {
     const { rerender } = render(
-      <CampaignSharePanel authority={{ role: 'source' }} grants={[]} />,
+      <CampaignSharePanel
+        onRevoke={jest.fn()}
+        authority={{ role: 'source' }}
+        grants={[]}
+      />,
     );
     expect(screen.getByTestId('campaign-share-empty')).toBeInTheDocument();
 
     rerender(
       <CampaignSharePanel
+        onRevoke={jest.fn()}
         authority={{ role: 'source' }}
         grants={[grant({ revokedAt: '2026-08-25T00:00:00.000Z' })]}
       />,
@@ -122,6 +130,7 @@ describe('CampaignSharePanel', () => {
   it('offers no share controls on a replica, and says why', () => {
     render(
       <CampaignSharePanel
+        onRevoke={jest.fn()}
         authority={{
           role: 'replica',
           sourceInstanceId: 'other-host',
@@ -147,7 +156,14 @@ describe('CampaignSharePanel', () => {
     // A campaign this server has never held has no authority at all, so
     // the panel used to render blank and leave the owner guessing why the
     // share controls were missing.
-    render(<CampaignSharePanel authority={null} grants={[]} legacyUnadopted />);
+    render(
+      <CampaignSharePanel
+        onRevoke={jest.fn()}
+        authority={null}
+        grants={[]}
+        legacyUnadopted
+      />,
+    );
 
     expect(
       screen.getByTestId('campaign-share-legacy-notice'),
@@ -156,7 +172,11 @@ describe('CampaignSharePanel', () => {
 
   it('renders nothing at all when the authority is simply not loaded yet', () => {
     const { container } = render(
-      <CampaignSharePanel authority={null} grants={[grant()]} />,
+      <CampaignSharePanel
+        onRevoke={jest.fn()}
+        authority={null}
+        grants={[grant()]}
+      />,
     );
 
     // Distinct from the legacy case: unknown is not the same as legacy,

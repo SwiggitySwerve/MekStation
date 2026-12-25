@@ -78,57 +78,11 @@ export interface IMovementRangeModeOption {
   readonly movementInvalidDetails?: string;
 }
 
-export interface IMovementRangeHex {
+export interface IMovementRangeHex extends IMovementRangeModeOption {
   /** Hex position */
   readonly hex: IHexCoordinate;
-  /** MP cost to reach */
-  readonly mpCost: number;
-  /** Terrain modifier paid on the final step into this hex. */
-  readonly terrainCost?: number;
-  /** MP charged for facing changes along the projected path. */
-  readonly turningCost?: number;
-  /** Elevation delta from the previous path hex into this hex. */
-  readonly elevationDelta?: number;
-  /** Elevation MP paid on the final step into this hex. */
-  readonly elevationCost?: number;
   /** Canonical path used to reach this hex, when pathfinding produced one. */
   readonly path?: readonly IHexCoordinate[];
-  /** Player-facing reason this hex is blocked or illegal. */
-  readonly blockedReason?: string;
-  /** Engine-aligned movement rejection reason for illegal destinations. */
-  readonly movementInvalidReason?: IMovementInvalidPayload['reason'];
-  /** Engine-style detail string paired with movementInvalidReason. */
-  readonly movementInvalidDetails?: string;
-  /** Heat generated if the unit commits movement to this hex. */
-  readonly heatGenerated?: number;
-  /** Represented conversion steps reserved before this movement projection. */
-  readonly conversionStepCount?: number;
-  /** MP reserved by represented conversion steps before this movement projection. */
-  readonly conversionMpCost?: number;
-  /** Represented altitude-control steps reserved before this movement projection. */
-  readonly altitudeControlStepCount?: number;
-  /** MP reserved by represented altitude-control steps before this movement projection. */
-  readonly altitudeControlMpCost?: number;
-  /** True when altitude controls, not ground movement, own this projection. */
-  readonly altitudeControlRequired?: boolean;
-  /** Altitude-control motive that owns this projection, when represented. */
-  readonly altitudeControlMode?: 'vtol' | 'wige';
-  /** Represented altitude that triggered altitude-control ownership. */
-  readonly altitudeControlAltitude?: number;
-  /** True when source-backed WiGE rules will force a landing after this move. */
-  readonly automaticLandingRequired?: boolean;
-  /** Player-facing reason for the automatic landing consequence. */
-  readonly automaticLandingReason?: string;
-  /** Motive mode whose automatic landing rule owns this consequence. */
-  readonly automaticLandingMode?: 'wige';
-  /** Hexes moved for the automatic landing minimum-distance check. */
-  readonly automaticLandingDistance?: number;
-  /** Minimum hex distance needed to remain airborne for this unit. */
-  readonly automaticLandingMinimumDistance?: number;
-  /** True when a hull-down unit must leave hull-down before this movement can resolve. */
-  readonly hullDownExitRequired?: boolean;
-  /** MP reserved for leaving hull-down before entering the projected path. */
-  readonly hullDownExitCost?: number;
   /** True when a prone unit must stand before this movement can resolve. */
   readonly standUpRequired?: boolean;
   /** Normal stand-up or TacOps careful stand. */
@@ -149,18 +103,9 @@ export interface IMovementRangeHex {
   readonly standUpPsrImpossibleReason?: string;
   /** Reason stand-up succeeds without a PSR, when projected. */
   readonly standUpPsrAutomaticSuccessReason?: string;
-  readonly movementMode?: string;
   /** Same-hex movement options when walk/run/jump projections overlap. */
   readonly movementModeOptions?: readonly IMovementRangeModeOption[];
-  /** Is this hex reachable with current MP? */
-  readonly reachable: boolean;
-  /** Movement type to reach (walk/run/jump) */
-  readonly movementType: MovementType;
 }
-
-// =============================================================================
-// Attack Preview Types
-// =============================================================================
 
 /**
  * Preview data for a potential attack.
@@ -216,10 +161,6 @@ export interface IWeaponAttackPreview {
   readonly unavailableReason?: string;
 }
 
-// =============================================================================
-// Record Sheet Display Types
-// =============================================================================
-
 /**
  * Weapon status for record sheet display.
  */
@@ -267,8 +208,7 @@ export interface IWeaponStatus {
    */
   readonly ammoMax?: number;
   /**
-   * Per `add-interactive-combat-core-ui` § 7.3: weapons may be jammed
-   * (UAC / RAC jam, or future weapon-specific jam mechanics). Jammed
+   * Weapons may be jammed (UAC / RAC jam). Jammed
    * weapons render disabled with a "JAMMED" badge and never resolve
    * hits this turn. Separate from `destroyed` so a later clear-jam
    * action can transition back.
@@ -302,8 +242,8 @@ export interface IWeaponStatus {
 }
 
 /**
- * Per `add-interactive-combat-core-ui` § 8: compact Special Pilot
- * Ability projection used by the action panel. Full-fat `ISPADesignation`
+ * Compact Special Pilot Ability projection used by the action panel.
+ * Full-fat `ISPADesignation`
  * metadata lives on the pilot record; this shape is the minimum the UI
  * needs to list the ability and surface a description tooltip. Projection
  * happens in the gameplay store so render code stays dumb.
@@ -316,10 +256,6 @@ export interface IPilotSpaSummary {
   /** Short human description rendered as a hover tooltip. */
   readonly description: string;
 }
-
-// =============================================================================
-// Event Log Types
-// =============================================================================
 
 /**
  * Filter options for event log.
@@ -365,10 +301,6 @@ export interface IFormattedEvent {
   /** Timestamp */
   readonly timestamp: string;
 }
-
-// =============================================================================
-// Phase Controls Types
-// =============================================================================
 
 /**
  * Action available in the current phase.
@@ -463,14 +395,6 @@ export function getPhaseActions(
     }
   }
 }
-
-// =============================================================================
-// Replay Types
-// =============================================================================
-
-// =============================================================================
-// Gameplay Store Types
-// =============================================================================
 
 /**
  * UI state for the gameplay view.

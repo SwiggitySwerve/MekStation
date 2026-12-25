@@ -7,7 +7,7 @@ import type {
 import { itemAt } from '@/utils/indexed';
 
 import { sidesStanding } from './battleSides';
-import { type D6Roller, defaultD6Roller } from './diceTypes';
+import { type D6Roller, roll2d6 } from './diceTypes';
 import {
   calculateSideInitiativeModifier,
   hasSideTacticalGeniusInitiativeReroll,
@@ -16,10 +16,6 @@ import {
 
 /** Ends the rerolls when a roller can only tie (TurnOrdered.java:411). */
 export const MAX_TIE_REROLLS = 100;
-
-export function roll2d6(diceRoller: D6Roller = defaultD6Roller): number {
-  return diceRoller() + diceRoller();
-}
 
 /**
  * Every roll of a side, ties and rerolls too, uses its commander's aptitude
@@ -31,7 +27,7 @@ export function rollSideInitiative(
   diceRoller: D6Roller,
 ): number {
   const aptitude = sideInitiativeAptitude(state, side);
-  if (!aptitude) return roll2d6(diceRoller);
+  if (!aptitude) return roll2d6(diceRoller).total;
   const dice = [diceRoller(), diceRoller(), diceRoller()];
   const left = aptitude === 'best' ? Math.min(...dice) : Math.max(...dice);
   return dice.reduce((sum, die) => sum + die, -left);

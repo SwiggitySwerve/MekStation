@@ -17,7 +17,6 @@ import {
 import { ActionLedger } from '../ActionLedger';
 import {
   approveGmCascadePreview,
-  cancelGmCascadePreview,
   createGmCascadePreview,
   prepareGmCascadeApproval,
   recordGmCascadeApproval,
@@ -146,12 +145,6 @@ function makeLedger(): InterventionLedger<TestState> {
         ],
       };
     },
-    projectPublic(record): IGmPublicEffect {
-      return record.publicEffect;
-    },
-    projectPrivate(record): IGmPrivateMetadata {
-      return record.privateMetadata;
-    },
   };
 
   return new InterventionLedger<TestState>().register(implementer);
@@ -265,7 +258,7 @@ describe('GM cascade preview pipeline', () => {
     ).toMatchObject({
       status: 'blocked',
       appended: false,
-      reason: expect.stringContaining('freshness'),
+      reason: 'Something has changed since. Open this correction again.',
     });
     expect(ledger.getRecords()).toEqual([]);
   });
@@ -482,7 +475,7 @@ describe('GM cascade preview pipeline', () => {
 
     expect(again).toMatchObject({ status: 'blocked', appended: false, state });
     expect(again.status === 'blocked' && again.reason).toContain(
-      'already recorded',
+      'already been applied',
     );
     expect(ledger.getRecords()).toHaveLength(1);
     expect(actionLedger.getRecords()).toHaveLength(1);
@@ -516,27 +509,6 @@ describe('GM cascade preview pipeline', () => {
     expect(duplicate).toMatchObject({ status: 'blocked', appended: false });
     expect(ledger.getRecords()).toHaveLength(1);
     expect(actionLedger.getRecords()).toHaveLength(1);
-  });
-
-  it('cancels a preview without appending or changing derived state', () => {
-    const ledger = makeLedger();
-    const state = makeState();
-    const preview = createGmCascadePreview({
-      ledger,
-      command: makeCommand(),
-      state,
-      authority: gmAuthority,
-      interventionId: 'gm-int-cancelled',
-    });
-
-    const result = cancelGmCascadePreview(preview, state);
-
-    expect(result).toEqual({
-      status: 'cancelled',
-      state,
-      appended: false,
-    });
-    expect(ledger.getRecords()).toEqual([]);
   });
 
   it('requires manual takeover for unresolved conflicts and blocks approval', () => {
@@ -631,7 +603,7 @@ describe('GM cascade preview pipeline', () => {
       appended: false,
       state,
     });
-    expect(result.reason).toContain('combat');
+    expect(result.reason).toContain('has changed since');
     expect(ledger.getRecords()).toEqual([]);
     expect(actionLedger.getRecords()).toEqual([]);
   });

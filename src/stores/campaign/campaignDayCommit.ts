@@ -7,8 +7,9 @@
  * is an ICampaignAdvance of several days in one commit.
  */
 
-import type { DayReport } from '@/lib/campaign/dayAdvancement';
 import type { IDayEvent } from '@/lib/campaign/dayPipeline';
+import type { DayReport } from '@/lib/campaign/dayReportTypes';
+import type { IActivityLogEntry } from '@/types/campaign/ActivityLog';
 import type { ICombatOutcome } from '@/types/combat/CombatOutcome';
 
 import { toast } from '@/components/shared/Toast';
@@ -40,20 +41,11 @@ import {
   recordStoredCampaign,
   rollbackDayAdvance,
 } from './dayAdvanceSnapshot';
+import { isPromiseLike } from './maybePromise';
+import { addMissionsToStore } from './missionsStoreSync';
 import { deliverDueUnits } from './unitDeliveryActions';
 import { announceAwardGrants } from './useAwardNoticeStore';
 import { useCampaignRosterStore } from './useCampaignRosterStore';
-
-function syncReportMissions(get: CampaignGet, campaign: ICampaign): void {
-  const missionsStore = get().missionsStore;
-  if (!missionsStore) {
-    return;
-  }
-  const missionState = missionsStore.getState();
-  Array.from(campaign.missions.values()).forEach((mission) => {
-    missionState.addMission(mission);
-  });
-}
 
 export const errorMessage = (error: unknown): string =>
   error instanceof Error ? error.message : String(error);
@@ -97,14 +89,16 @@ export interface IAppliedDay {
    * day stands (persistDayAwardGrants), never from inside the pipeline.
    */
   readonly events: readonly IDayEvent[];
+  /** Runs once the save committed. */
+  readonly saved?: () => void;
 }
 
 /**
  * Run the days of `advance` through the day pipeline, store the result
  * (campaign, battle queue, outcome errors, missions, activity entries) and
- * save it once. Returns the last day's report once the save committed, or
- * null when it did not; a promise when the save is asynchronous (a co-op
- * campaign).
+ * save it once; a run may save fewer days (IDayRun). Returns the last day's
+ * report once the save committed, or null when it did not; a promise when the
+ * save is asynchronous (a co-op campaign).
  *
  * A day that is not saved - a day processor threw, the save refused, or a
  * throw anywhere after the stores were first written - is rolled back
@@ -181,6 +175,7 @@ export function commitDay(
     announceAwardGrants(day.events);
     void syncCampaignPilotRecords();
     if (!result.committed) return null;
+    day.saved?.();
     // Bought units that are due join once the day is saved.
     const saved = get().campaign;
     return saved && dueUnitDeliveries(saved).length > 0
@@ -247,13 +242,15 @@ export function installDays(
           pendingBattleOutcomes: ledgers.pendingBattleOutcomes,
           processedBattleIds: ledgers.processedBattleIds,
         };
+  // Noted first: a write that does not fit in the browser storage throws with
+  // the campaign already in the store, and the rollback has to know it.
+  recordStoredCampaign(snapshot, campaign);
   set({
     campaign,
     pendingBattleOutcomes: ledgers.pendingBattleOutcomes,
     processedBattleIds: ledgers.processedBattleIds,
     outcomeApplyErrors: day.outcomeApplyErrors,
   });
-  recordStoredCampaign(snapshot, campaign);
   // A save reads the forces from their own store: give it what the days left.
   const forcesStore = get().forcesStore;
   if (forcesStore && campaign.forces !== snapshot.campaign.forces) {
@@ -261,23 +258,30 @@ export function installDays(
     forcesStore.setState({ forces: snapshot.appliedForces });
   }
   installFinishedRefits(snapshot, campaign);
-  syncReportMissions(get, day.report.campaign);
+  addMissionsToStore(get().missionsStore, day.report.campaign.missions);
+  // Every store write puts the whole campaign into browser storage: one write.
+  const entries: IActivityLogEntry[] = [];
   days.forEach((each) =>
-    emitDailyActivityEntries(get, each.report, each, each.events),
+    emitDailyActivityEntries(
+      (...lines) => entries.push(...lines),
+      each.report,
+      each,
+      each.events,
+    ),
   );
+  get().appendActivityLogEntry(...entries);
   advance.arrive?.(days);
+  const committedReport = { ...day.report, campaign };
   return {
-    committedReport: { ...day.report, campaign },
+    committedReport,
+    saved: () =>
+      advance.run?.saved([
+        ...days
+          .slice(0, -1)
+          .map((each) => ({ ...each.report, campaign: each.campaign })),
+        committedReport,
+      ]),
     outcomeErrorToasts: days.flatMap((each) => each.outcomeErrorToasts),
     events: days.flatMap((each) => each.events),
   };
-}
-
-export function isPromiseLike<T>(value: MaybePromise<T>): value is Promise<T> {
-  return (
-    typeof value === 'object' &&
-    value !== null &&
-    'then' in value &&
-    typeof (value as { then?: unknown }).then === 'function'
-  );
 }

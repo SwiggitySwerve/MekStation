@@ -39,7 +39,6 @@ starting states to hold the line.
 | pending-write-adopted                              | idle and dirty; install the row (load or own refusal), continue editSeq, recovered   |
 | pending-write-conflicted                           | conflict and dirty; keep the server record; adopt NO token (writes stay blocked)     |
 | edited                                             | advance editSeq and mark dirty; `saved` becomes `idle`; infer campaign id if absent  |
-| error-cleared                                      | idle with cleared error/refusal, only from error                                     |
 | launch-conflict-reported / launch-conflict-cleared | update launch evidence independently of row conflict evidence                        |
 | created-campaign-initialized                       | bind the created id after the caller's separate reset; retain all other fields       |
 | rollback-dirty-restored                            | clear dirty only after the action's original conditional guard permits dispatch      |
@@ -65,7 +64,6 @@ version, journal revision, or replay fence.
   these no-ops before dispatch.
 - **Irrelevant committed receipt:** another campaign id, a null current id,
   or an already-stale binding starts no refresh and leaves an armed save alone.
-- **Repeated clearError outside error:** `error-cleared` changes no fields.
 - **Rollback dirty restoration when already dirty before rollback, or still clean
   afterward:** `restoreDirtyAfterRollback` dispatches nothing. Unlike an ordinary
   reducer field no-op, this preserves state identity and notifies no subscribers.
@@ -207,7 +205,6 @@ must become pending again. With no independent additions, original snapshot
 ledger references and existing synchronous rollback behavior are preserved.
 
 `rollbackDayAdvance` installs that result in both store and embedded campaign,
-writes those same ledgers to the per-campaign browser record, and retains dirty
-when an independent result still needs saving. No persisted fields or locks are
-added. Ordinary single-player failures stay
-synchronous and restore references.
+and retains dirty when an independent result still needs saving. No persisted
+fields or locks are added. Ordinary single-player failures stay synchronous and
+restore references.

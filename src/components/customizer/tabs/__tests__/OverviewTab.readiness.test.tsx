@@ -207,7 +207,6 @@ describe('Overview build readiness', () => {
     expect(rows.slots.label).toBe('Slots');
     expect(rows.slots.status).toBe('normal');
     expect(rows.slots.severity).toBe('ok');
-    expect(rows.slots.pending).toBeUndefined();
     expect(rows.unplaced.severity).toBe('error');
     // Same title as the status panel; the sentence adds what it leaves out.
     expect(rows.unplaced.label).toBe('PPC needs a location');
@@ -244,6 +243,29 @@ describe('Overview build readiness', () => {
     expect(rows.heat.sentence).toBe('Legal, but add heat sinks to run cool.');
     // Passing rows keep their own label.
     expect(rows.armor.label).toBe('Armor');
+  });
+
+  it('names unused tonnage as a legal warning', () => {
+    const { weight } = byId(
+      getReadinessRows(
+        balanced,
+        resultOf(
+          [],
+          [
+            issue(
+              ValidationCategory.WEIGHT,
+              UnitValidationSeverity.WARNING,
+              'Unit is under its tonnage by 4.0 tons (96.0/100 tons)',
+            ),
+          ],
+        ),
+      ),
+    );
+    expect(weight).toMatchObject({
+      label: 'Underweight by 4.0 t',
+      status: 'warning',
+      sentence: 'Legal, but there is room for equipment or armor.',
+    });
   });
 
   it('keeps the row label when a row holds several issues', () => {
@@ -322,7 +344,6 @@ describe('Overview build readiness', () => {
     const rows = byId(getReadinessRows(balanced, null));
     expect(rows.slots.sentence).toBe('62 of 78 slots filled, 16 free.');
     expect(rows.slots.severity).toBe('ok');
-    expect(rows.slots.pending).toBeUndefined();
   });
 
   it('checks the slot budget while an item is unplaced, without adding warnings', () => {

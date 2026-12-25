@@ -10,6 +10,7 @@ import { hexEquals } from '@/utils/gameplay/hexMath';
 import { roll2d6 } from '@/utils/gameplay/hitLocation';
 import { getUnitLifecycle } from '@/utils/gameplay/unitOperability';
 import { entryAt } from '@/utils/indexed';
+import { isBattleMechLikeUnitType } from '@/utils/unit/mekUnitTypeTokens';
 
 import type { IMineHost } from './mineEntry';
 
@@ -29,10 +30,9 @@ export function setOffEmp(
   trigger: IUnitGameState,
   hex: IHexCoordinate,
   minefield: IRepresentedMinefieldState,
-  isBattleMech: (unitType: string | undefined) => boolean,
-): void {
+): boolean {
   if ((host.tonnageOf(trigger.id) ?? 0) <= (minefield.setting ?? 0) - 10)
-    return;
+    return false;
 
   const others = Object.values(host.state().units).filter(
     (unit) =>
@@ -41,7 +41,7 @@ export function setOffEmp(
       getUnitLifecycle(unit).standing.kind === 'onField',
   );
   for (const { id, unitType } of [trigger, ...others]) {
-    applyEmpPulse(host, id, hex, isBattleMech(unitType));
+    applyEmpPulse(host, id, hex, isBattleMechLikeUnitType(unitType));
   }
   const used = minefieldAfterDetonation({
     unitId: trigger.id,
@@ -50,6 +50,7 @@ export function setOffEmp(
     d6Roller: host.d6Roller,
   });
   if (used) host.changeMinefield(used);
+  return true;
 }
 
 /**

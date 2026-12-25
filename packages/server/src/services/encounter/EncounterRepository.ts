@@ -11,16 +11,15 @@ import {
   createSingleton,
   type SingletonFactory,
 } from '@/services/core/createSingleton';
-import { encounterTransitionError } from '@/services/encounter/EncounterLifecycle';
+import {
+  encounterTransitionError,
+  recalculateEncounterLifecycleStatus,
+} from '@/services/encounter/EncounterLifecycle';
 import {
   EncounterErrorCode,
   type IEncounterOperationResult,
 } from '@/services/encounter/encounterOperationResult';
-import {
-  type IEncounterRepository,
-  type IEncounterWithRawForceIds,
-} from '@/services/encounter/EncounterRepository.types';
-import { setEncounterCascadeHook } from '@/services/forces/ForceRepository.cascade';
+import { type IEncounterWithRawForceIds } from '@/services/encounter/EncounterRepository.types';
 import { EncounterStatus } from '@/types/encounter';
 import { generateUUID } from '@/utils/uuid';
 
@@ -34,9 +33,9 @@ import {
 import {
   buildEncounterUpdateParts,
   clearEncounterForceReferenceRows,
+  type EncounterRow,
   extractRawForceIds,
   insertEncounterRow,
-  recalculateEncounterStatus,
   rowToEncounter,
 } from './EncounterRepository.helpers';
 import { writeEncounterStatus } from './encounterStatusWrite';
@@ -44,30 +43,9 @@ import { readLinkedEncounterId } from './hostedEncounterCompletion';
 import { isHostedEncounterLink } from './HostedEncounterLink';
 
 export { EncounterErrorCode };
-export type {
-  IEncounterRepository,
-  IEncounterWithRawForceIds,
-} from '@/services/encounter/EncounterRepository.types';
 export type { IEncounterOperationResult } from '@/services/encounter/encounterOperationResult';
 
-interface EncounterRow {
-  id: string;
-  name: string;
-  description: string | null;
-  status: string;
-  template: string | null;
-  player_force_json: string | null;
-  opponent_force_json: string | null;
-  opfor_config_json: string | null;
-  map_config_json: string;
-  victory_conditions_json: string;
-  optional_rules_json: string;
-  game_session_id: string | null;
-  created_at: string;
-  updated_at: string;
-}
-
-export class EncounterRepository implements IEncounterRepository {
+export class EncounterRepository {
   private initialized = false;
 
   initialize = (): void => {
@@ -141,11 +119,6 @@ export class EncounterRepository implements IEncounterRepository {
   getEncounterById = (id: string): IEncounter | null => {
     const row = this.getRowById(id);
     return row ? rowToEncounter(row) : null;
-  };
-
-  getEncounterWithRawIds = (id: string): IEncounterWithRawForceIds | null => {
-    const row = this.getRowById(id);
-    return row ? extractRawForceIds(row) : null;
   };
 
   getAllEncounters = (): readonly IEncounter[] => {
@@ -229,21 +202,6 @@ export class EncounterRepository implements IEncounterRepository {
     } catch (error) {
       return this.databaseError(error);
     }
-  };
-
-  setEncounterStatus = (
-    id: string,
-    status: EncounterStatus,
-  ): IEncounterOperationResult => {
-    if (
-      status === EncounterStatus.Launched ||
-      status === EncounterStatus.Completed
-    ) {
-      return this.invalidStatus(
-        'Use session linking or completion for game status',
-      );
-    }
-    return this.transitionStatus(id, status);
   };
 
   battleRules = (
@@ -403,30 +361,23 @@ export class EncounterRepository implements IEncounterRepository {
   }
 
   private recalculateStatus(id: string): void {
-    recalculateEncounterStatus(
-      id,
-      (encounterId) => this.getEncounterById(encounterId),
-      (encounterId, status) => {
-        // The original force records can disappear after launch. A stored
-        // match owns its own deployment and keeps its completion link.
-        if (status === EncounterStatus.Draft) {
-          const db = getSQLiteService().getDatabase();
-          if (
-            this.hasSoloBattle(encounterId) ||
-            isHostedEncounterLink(db, encounterId) ||
-            hasOrdinaryBattle(db, encounterId)
-          )
-            return;
-        }
-        const result = this.transitionStatus(
-          encounterId,
-          status,
-          undefined,
-          true,
-        );
-        if (!result.success) throw new Error(result.error);
-      },
-    );
+    const encounter = this.getEncounterById(id);
+    if (!encounter) return;
+    const status = recalculateEncounterLifecycleStatus(encounter);
+    if (status === encounter.status) return;
+    // The original force records can disappear after launch. A stored
+    // match owns its own deployment and keeps its completion link.
+    if (status === EncounterStatus.Draft) {
+      const db = getSQLiteService().getDatabase();
+      if (
+        this.hasSoloBattle(id) ||
+        isHostedEncounterLink(db, id) ||
+        hasOrdinaryBattle(db, id)
+      )
+        return;
+    }
+    const result = this.transitionStatus(id, status, undefined, true);
+    if (!result.success) throw new Error(result.error);
   }
 
   private notFound(): IEncounterOperationResult {
@@ -447,13 +398,7 @@ export class EncounterRepository implements IEncounterRepository {
 }
 
 const encounterRepositoryFactory: SingletonFactory<EncounterRepository> =
-  createSingleton((): EncounterRepository => {
-    const repo = new EncounterRepository();
-    setEncounterCascadeHook((forceId: string) => {
-      repo.clearForceReference(forceId);
-    });
-    return repo;
-  });
+  createSingleton((): EncounterRepository => new EncounterRepository());
 
 export function getEncounterRepository(): EncounterRepository {
   return encounterRepositoryFactory.get();

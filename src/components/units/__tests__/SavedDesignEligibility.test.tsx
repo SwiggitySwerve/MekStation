@@ -100,13 +100,6 @@ describe('SavedDesignEligibility', () => {
     );
   });
 
-  it('lets long server text wrap inside a phone-width row', async () => {
-    render(<SavedDesignEligibility designId="custom-1" load={ready(quad)} />);
-    const combat = await screen.findByRole('listitem', { name: 'Combat' });
-    expect(combat).toHaveClass('min-w-0', '[overflow-wrap:anywhere]');
-    expect(screen.getByRole('list')).toHaveClass('grid-cols-1');
-  });
-
   it('can be eligible for combat and not for Solo', async () => {
     render(
       <SavedDesignEligibility designId="custom-1" load={ready(vehicle)} />,
@@ -158,20 +151,6 @@ describe('SavedDesignEligibility', () => {
     ).not.toBeInTheDocument();
   });
 
-  it('limits the check to the saved version even with no editor mounted', async () => {
-    render(
-      <SavedDesignEligibility
-        designId="custom-1"
-        version={3}
-        load={ready(eligible)}
-      />,
-    );
-    await screen.findByRole('listitem', { name: 'Combat' });
-    expect(screen.getByRole('status')).toHaveTextContent(
-      'Saved version 3 · Unsaved edits excluded',
-    );
-  });
-
   it('rechecks when a new version is saved', async () => {
     const load = ready(eligible);
     const { rerender } = render(
@@ -195,7 +174,7 @@ describe('SavedDesignEligibility', () => {
     expect(alert).toHaveTextContent('Check failed: Database locked');
     expect(screen.queryByRole('listitem')).not.toBeInTheDocument();
     fireEvent.click(
-      screen.getByRole('button', { name: 'Retry Eligibility Check' }),
+      screen.getByRole('button', { name: 'Try Again: Eligibility Check' }),
     );
     expect(
       await screen.findByRole('listitem', { name: 'Combat' }),

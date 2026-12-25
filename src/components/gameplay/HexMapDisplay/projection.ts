@@ -35,6 +35,11 @@ export function getMapProjectionTransform(
   return `${plane} rotate(${rotationStep * 60})`;
 }
 
+/** Wraps any count of 60-degree turns into the six camera headings. */
+export function normalizeRotationStep(step: number): MapIsometricRotationStep {
+  return (((step % 6) + 6) % 6) as MapIsometricRotationStep;
+}
+
 export function isIsometricProjection(mode: MapProjectionMode): boolean {
   return mode === 'isometric2d' || mode === 'isometricPreview';
 }
@@ -150,24 +155,6 @@ function isTerrainInFrontOfUnit(
   return Math.abs(terrainRotated.q - unitRotated.q) <= 1;
 }
 
-export function deriveIsometricTerrainOccludedUnitIds({
-  tokens,
-  terrainLookup,
-  rotationStep,
-}: {
-  readonly tokens: readonly IUnitToken[];
-  readonly terrainLookup: ReadonlyMap<string, IHexTerrain>;
-  readonly rotationStep: number;
-}): ReadonlySet<string> {
-  return new Set(
-    deriveIsometricTerrainOcclusionInfo({
-      tokens,
-      terrainLookup,
-      rotationStep,
-    }).map((info) => info.unitId),
-  );
-}
-
 export function deriveIsometricTerrainOcclusionInfo({
   tokens,
   terrainLookup,
@@ -244,18 +231,7 @@ export function deriveIsometricTerrainOccluderInfo(
     }
   }
 
-  return new Map(
-    Array.from(lookup.entries()).map(([key, value]) => [
-      key,
-      {
-        occluderHex: value.occluderHex,
-        occluderElevation: value.occluderElevation,
-        rotationStep: value.rotationStep,
-        occludedUnitIds: value.occludedUnitIds,
-        reasons: value.reasons,
-      },
-    ]),
-  );
+  return lookup;
 }
 
 export function deriveIsometricTerrainOcclusionInfoByUnit(
@@ -269,10 +245,5 @@ export function deriveIsometricTerrainOcclusionInfoByUnit(
     lookup.set(info.unitId, unitInfo);
   }
 
-  return new Map(
-    Array.from(lookup.entries()).map(([unitId, unitInfo]) => [
-      unitId,
-      unitInfo,
-    ]),
-  );
+  return lookup;
 }

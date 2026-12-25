@@ -1,0 +1,244 @@
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
+
+import { EquipmentCategory } from '@/types/equipment';
+import { UnitType } from '@/types/unit/BattleMechInterfaces';
+import {
+  createAmmoWeaponMatcher,
+  isWeaponCategory,
+} from '@/utils/equipment/ammunitionCompatibility';
+
+import { getEquipmentLoader } from '../EquipmentLoaderService';
+import {
+  getEquipmentLookupService,
+  resetEquipmentLookupService,
+} from '../EquipmentLookupService';
+
+jest.mock('@/services/equipment/EquipmentFileReader', () => ({
+  readJsonFile: async (file: string) =>
+    JSON.parse(
+      readFileSync(
+        join(process.cwd(), 'public/data/equipment/official', file),
+        'utf8',
+      ),
+    ),
+}));
+
+beforeAll(async () => {
+  getEquipmentLoader().clear();
+  resetEquipmentLookupService();
+  await getEquipmentLookupService().initialize();
+});
+
+const {
+  BATTLEMECH,
+  PROTOMECH,
+  VEHICLE,
+  VTOL,
+  SUPPORT_VEHICLE,
+  AEROSPACE,
+  CONVENTIONAL_FIGHTER,
+  SMALL_CRAFT,
+  BATTLE_ARMOR,
+} = UnitType;
+/** Every family whose editor has an equipment picker. */
+const FAMILIES = [
+  BATTLEMECH,
+  PROTOMECH,
+  VEHICLE,
+  VTOL,
+  SUPPORT_VEHICLE,
+  AEROSPACE,
+  CONVENTIONAL_FIGHTER,
+  SMALL_CRAFT,
+  BATTLE_ARMOR,
+];
+const GROUND = [BATTLEMECH, VEHICLE, VTOL, SUPPORT_VEHICLE];
+const AERO = [AEROSPACE, CONVENTIONAL_FIGHTER, SMALL_CRAFT];
+
+/** The families whose picker offers the item, launcher and ammunition apart. */
+function offeredTo(id: string, ammo = false): UnitType[] {
+  return FAMILIES.filter((family) =>
+    getEquipmentLookupService()
+      .getBrowserEquipment(family)
+      .some(
+        (item) =>
+          item.id === id &&
+          (item.category === EquipmentCategory.AMMUNITION) === ammo,
+      ),
+  );
+}
+
+it.each([
+  // Misc items: MiscType's family flags at 48fcb2f64.
+  ['c3iunit', GROUND],
+  ['c3slaveunit', GROUND],
+  ['c3-boosted-slave', GROUND],
+  ['battlearmorc3', [BATTLE_ARMOR]],
+  ['bc3i', [BATTLE_ARMOR]],
+  ['active-probe-light', [BATTLE_ARMOR]],
+  ['guardian-ecm', [...GROUND, ...AERO]],
+  ['targeting-computer', [...GROUND, AEROSPACE, CONVENTIONAL_FIGHTER]],
+  ['tsm', [BATTLEMECH]],
+  ['supercharger', [BATTLEMECH, VEHICLE, SUPPORT_VEHICLE]],
+  // Weapons: capital weapons and racks that only smaller or larger units carry.
+  ['naval-ppc-light-registry', []],
+  ['naval-autocannon-nac-10-registry', []],
+  ['mrm-1-registry', []],
+  ['bamrm1', [BATTLE_ARMOR]],
+  ['islongtom-registry', [...GROUND, SMALL_CRAFT]],
+])('offers %s only to the families that can mount it', (id, families) => {
+  expect(offeredTo(id)).toEqual(families);
+});
+
+it.each([
+  ['ba-ammo-lrm-1', [BATTLE_ARMOR]],
+  [
+    'lrm-ammo',
+    [BATTLEMECH, PROTOMECH, VEHICLE, VTOL, SUPPORT_VEHICLE, ...AERO],
+  ],
+  ['clan-machine-gun-ammo-proto', [PROTOMECH]],
+  // AmmoType.canAeroUse: no special munitions on an aerospace unit.
+  [
+    'ammo-lrm-5-semi-guided',
+    [BATTLEMECH, PROTOMECH, VEHICLE, VTOL, SUPPORT_VEHICLE],
+  ],
+  // Official units of these families carry them, whatever the flags say.
+  [
+    'is-lb-2-x-ac-ammo-registry',
+    [
+      BATTLEMECH,
+      PROTOMECH,
+      VEHICLE,
+      VTOL,
+      SUPPORT_VEHICLE,
+      CONVENTIONAL_FIGHTER,
+    ],
+  ],
+  [
+    'isarrowivhomingammo-registry',
+    [BATTLEMECH, PROTOMECH, VEHICLE, VTOL, SUPPORT_VEHICLE, SMALL_CRAFT],
+  ],
+])('offers the ammunition %s only where it can be loaded', (id, families) => {
+  expect(offeredTo(id, true)).toEqual(families);
+});
+
+// The catalog's own special rounds: no MegaMek name leads to these ids.
+it.each([
+  'ac-2-ap-ammo',
+  'ac-5-ap-ammo',
+  'ac-2-precision-ammo',
+  'lb-2-x-ammo',
+  'lb-5-x-ammo',
+  'lrm-fragmentation-ammo',
+  'lrm-swarm-ammo',
+  'lrm-thunder-ammo',
+  'srm-fragmentation-ammo',
+  'srm-inferno-ammo',
+  'srm-tandem-charge-ammo',
+])('offers the special round %s to no aerospace unit', (id) => {
+  expect(offeredTo(id, true)).toEqual([
+    BATTLEMECH,
+    PROTOMECH,
+    VEHICLE,
+    VTOL,
+    SUPPORT_VEHICLE,
+  ]);
+});
+
+it('keeps Taser Ammo for battle armor, which carries it in official units', () => {
+  expect(offeredTo('taser-ammo-registry', true)).toContain(BATTLE_ARMOR);
+});
+
+it('still finds an item that a picker no longer offers', () => {
+  expect(getEquipmentLookupService().getById('c3iunit')?.weight).toBe(2.5);
+});
+
+// Official units of these families carry them (mm-data 50f7efef).
+it.each([
+  ['case', [...GROUND, AEROSPACE, CONVENTIONAL_FIGHTER]],
+  ['modulararmor', [...GROUND, AEROSPACE, CONVENTIONAL_FIGHTER]],
+  ['artemisiv', [...GROUND, ...AERO]],
+  ['harjel', GROUND],
+  ['droneoperatingsystem', [...GROUND, AEROSPACE, CONVENTIONAL_FIGHTER]],
+  ['bulldozer', [VEHICLE, SUPPORT_VEHICLE]],
+  ['mast-mount', [VTOL, SUPPORT_VEHICLE]],
+  ['reconcamera', [BATTLEMECH, PROTOMECH, ...GROUND.slice(1), ...AERO]],
+  ['light-active-probe', [BATTLEMECH, PROTOMECH, ...GROUND.slice(1), ...AERO]],
+  ['parafoil', [BATTLE_ARMOR]],
+  ['camo-system-registry', [BATTLE_ARMOR]],
+  ['is-ba-ecm-registry', [BATTLE_ARMOR]],
+  ['angel-ecm', [BATTLEMECH, PROTOMECH, ...GROUND.slice(1), ...AERO]],
+])('offers %s to every family that can mount it', (id, families) => {
+  expect(offeredTo(id)).toEqual(families);
+});
+
+it.each([
+  // Another tab sets these.
+  'babasicmanipulator',
+  'jump-jet-ba',
+  'baapmount',
+  'protomek-myomer-booster',
+  'flotationhull',
+  'tracks',
+  // Armor is chosen by type.
+  'is-reflective-registry',
+  // The list offers this item under another id.
+  'cltargeting-computer-registry',
+  'industrial-triple-strength-myomer',
+])('keeps %s out of every equipment list', (id) => {
+  expect(offeredTo(id)).toEqual([]);
+});
+
+it.each([
+  // The customizer cannot spread or size these on a 'Mech yet.
+  ['blue-shield-particle-field-damper', BATTLEMECH],
+  ['liquid-storage', BATTLEMECH],
+  ['extended-fuel-tank', VEHICLE],
+  // The suit weight would find another record by the name of these.
+  ['baisangelecmsuite-registry', BATTLE_ARMOR],
+  ['cl-ba-ecm-registry', BATTLE_ARMOR],
+  // Its size cannot be set, and this round has no weight per shot.
+  ['mission-equipment-storage', BATTLE_ARMOR],
+  ['clan-torpedo-lrm5', BATTLE_ARMOR],
+  // TestTank.legalForMotiveType: not on a VTOL.
+  ['minesweeper', VTOL],
+])('does not offer %s to a %s', (id, family) => {
+  expect(offeredTo(id)).not.toContain(family);
+});
+
+it('offers a weapon that the catalog also keeps as a misc record once', () => {
+  const hatchets = getEquipmentLookupService()
+    .getBrowserEquipment(BATTLEMECH)
+    .filter((item) => item.id === 'hatchet');
+  expect(hatchets.map((item) => item.category)).toEqual([
+    EquipmentCategory.PHYSICAL_WEAPON,
+  ]);
+});
+
+describe('battle armor rounds', () => {
+  const offered = () =>
+    getEquipmentLookupService().getBrowserEquipment(BATTLE_ARMOR);
+
+  // The browser hides a round when no weapon on the list fires it.
+  it('each have a launcher on the battle armor list', () => {
+    const items = offered();
+    const fires = createAmmoWeaponMatcher(
+      items.filter((i) => isWeaponCategory(i.category)).map((i) => i.id),
+      getEquipmentLookupService().getAllEquipment(),
+    );
+    const rounds = items.filter(
+      (i) => i.category === EquipmentCategory.AMMUNITION,
+    );
+    expect(rounds.length).toBeGreaterThan(20);
+    expect(rounds.filter((i) => !fires(i)).map((i) => i.id)).toEqual([]);
+  });
+
+  // AmmoType.java:14724-14737 (48fcb2f64): one 10 kg shot, not a ton.
+  it.each([
+    ['ba-srm1', 0.01],
+    ['isbatubeartilleryammo-registry', 0.03],
+  ])('show the weight of a new bin of %s', (id, tons) => {
+    expect(offered().find((i) => i.id === id)?.weight).toBeCloseTo(tons, 5);
+  });
+});

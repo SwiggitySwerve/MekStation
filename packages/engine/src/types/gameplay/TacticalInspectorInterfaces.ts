@@ -18,10 +18,6 @@
 
 import type { Facing, IHexCoordinate } from './HexGridInterfaces';
 
-// =============================================================================
-// Intel confidence + staleness — §2.1
-// =============================================================================
-
 /**
  * Confidence level derived from the active `OpponentIntelTier`.
  *
@@ -66,10 +62,6 @@ export interface IIntelConfidence {
   readonly tier: import('./TacticalShellInterfaces').OpponentIntelTier;
 }
 
-// =============================================================================
-// Shared sub-shapes
-// =============================================================================
-
 /**
  * Approximate damage band used in 'rough' intel projections.
  * Intentionally opaque — no exact numbers leak through.
@@ -98,18 +90,8 @@ export interface IInspectorWeapon {
   readonly hasAmmoWarning: boolean;
 }
 
-// =============================================================================
-// IFriendlyInspectorView — own-unit exact state
-// =============================================================================
-
-/**
- * Full exact state for a friendly unit.
- *
- * All fields reflect the live `IUnitGameState` projection with no
- * redaction. The component layer renders all of these values directly.
- */
-export interface IFriendlyInspectorView {
-  readonly kind: 'friendly';
+/** The exact unit state that the friendly and the GM views both show. */
+export interface IExactUnitStateView {
   /** Stable unit id. */
   readonly unitId: string;
   /** Display name (from `IGameUnit.name`). */
@@ -138,6 +120,16 @@ export interface IFriendlyInspectorView {
   readonly shutdown: boolean;
   /** Whether this unit is destroyed. */
   readonly destroyed: boolean;
+}
+
+/**
+ * Full exact state for a friendly unit.
+ *
+ * All fields reflect the live `IUnitGameState` projection with no
+ * redaction. The component layer renders all of these values directly.
+ */
+export interface IFriendlyInspectorView extends IExactUnitStateView {
+  readonly kind: 'friendly';
   /** Whether the unit is actively withdrawing. */
   readonly isWithdrawing: boolean;
   /** Weapon readiness list. Empty array = unit has no weapons data. */
@@ -149,10 +141,6 @@ export interface IFriendlyInspectorView {
   /** Number of hexes moved this turn. */
   readonly hexesMoved: number;
 }
-
-// =============================================================================
-// ITargetInspectorView — opponent at 'rough' or 'exact' intel tier
-// =============================================================================
 
 /**
  * Partial state for a visible opponent unit.
@@ -206,10 +194,6 @@ export interface ITargetInspectorView {
   readonly intelConfidence: IIntelConfidence;
 }
 
-// =============================================================================
-// IRedactedInspectorView — opponent at 'hidden' or 'unknown' intel tier
-// =============================================================================
-
 /**
  * Identity-safe stub for an opponent unit that cannot be observed.
  *
@@ -235,10 +219,6 @@ export interface IRedactedInspectorView {
   readonly contactLabel: string;
 }
 
-// =============================================================================
-// IGmInspectorView — opponent at 'gm' tier (privileged full-reveal)
-// =============================================================================
-
 /**
  * Privileged GM view for an opponent unit.
  *
@@ -246,41 +226,14 @@ export interface IRedactedInspectorView {
  * the intel confidence marker. The GM shell renders this; player shells
  * MUST never receive a 'gm' projection — the hook enforces this by only
  * emitting 'gm' kind when the viewer is confirmed as GM (shellMode 'gm').
+ * Its unit state and pilot identity are always exact.
  *
  * Secret notes are free-text strings the GM attaches to a unit (e.g.
  * "This unit is actually a mercenary plant"). They are stored server-side
  * and never transmitted to player sockets.
  */
-export interface IGmInspectorView {
+export interface IGmInspectorView extends IExactUnitStateView {
   readonly kind: 'gm';
-  /** Stable unit id. */
-  readonly unitId: string;
-  /** Display name (always exact, from IGameUnit.name). */
-  readonly name: string;
-  /** Chassis/variant designation (always exact). */
-  readonly chassis: string;
-  /** Pilot name — GM always sees pilot identity. */
-  readonly pilotName: string;
-  /** Pilot gunnery skill. */
-  readonly gunnery: number;
-  /** Pilot piloting skill. */
-  readonly piloting: number;
-  /** Pilot wounds (0–5; 6 = KIA). */
-  readonly pilotWounds: number;
-  /** Whether the pilot is still conscious. */
-  readonly pilotConscious: boolean;
-  /** Current accumulated heat. */
-  readonly heat: number;
-  /** Total armor points remaining across all locations. */
-  readonly totalArmorRemaining: number;
-  /** Total structure points remaining across all locations. */
-  readonly totalStructureRemaining: number;
-  /** Whether this unit is prone. */
-  readonly prone: boolean;
-  /** Whether this unit is shut down. */
-  readonly shutdown: boolean;
-  /** Whether this unit is destroyed. */
-  readonly destroyed: boolean;
   /** Approximate overall damage state (always computed even at GM tier). */
   readonly damageBand: DamageBand;
   /**
@@ -294,10 +247,6 @@ export interface IGmInspectorView {
    */
   readonly intelConfidence: IIntelConfidence;
 }
-
-// =============================================================================
-// ILastKnownInspectorView — opponent fog hides from the viewer right now
-// =============================================================================
 
 /**
  * An opponent that fog hides from the viewer at this moment. Carries no
@@ -330,10 +279,6 @@ export interface IPartlyKnownContact {
   /** Armor left of the starting armor, in percent; null when not known. */
   readonly armorPercent: number | null;
 }
-
-// =============================================================================
-// Union — the projection returned by useUnitInspectorProjection
-// =============================================================================
 
 /** Discriminated union of all possible inspector projections. */
 export type IInspectorProjection =

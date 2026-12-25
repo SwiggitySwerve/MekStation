@@ -43,10 +43,7 @@ import {
   type IRouteAnchor,
   type IRouteLegRequest,
 } from '@/utils/gameplay/movement/intentRouting';
-import {
-  movementModeForPath,
-  movementModeForRange,
-} from '@/utils/gameplay/movement/mode';
+import { movementModeForPath } from '@/utils/gameplay/movement/mode';
 import { calculateMovementHeat } from '@/utils/gameplay/movement/modifiers';
 import {
   canEndMovementAt,
@@ -62,10 +59,6 @@ import {
   intentStartsAfterStanding,
   singleStepLateralTurningPricing,
 } from './movementIntentRoutes.turnRules';
-
-// ---------------------------------------------------------------------------
-// Per-mode leg inputs
-// ---------------------------------------------------------------------------
 
 export interface IIntentModeLegInputs {
   readonly intent: IMovementIntentState;
@@ -191,10 +184,6 @@ export function cumulativeIntentMpCost(
   return context.ledgerMp + context.implicitStandingCost + pricedLegMpCost;
 }
 
-// ---------------------------------------------------------------------------
-// Follow-on envelope
-// ---------------------------------------------------------------------------
-
 export interface IFollowOnEnvelopeParams {
   readonly unit: IUnitGameState;
   readonly contexts: readonly IIntentModeLegContext[];
@@ -273,7 +262,7 @@ function jumpFollowOnCells(
         leg.mpCost,
         [request.from.hex, ...leg.path],
         {
-          movementMode: movementModeForRange(
+          movementMode: movementModeForPath(
             MovementType.Jump,
             request.capability,
           ),
@@ -392,10 +381,6 @@ function followOnCell(
     ...extra,
   };
 }
-
-// ---------------------------------------------------------------------------
-// Hover info
-// ---------------------------------------------------------------------------
 
 /**
  * Legacy reasons that describe the destination itself, so they hold from any

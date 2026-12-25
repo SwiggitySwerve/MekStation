@@ -9,7 +9,10 @@
 import type { NextApiRequest, NextApiResponse } from 'next';
 
 import { getIdentityRepository } from '@/services/vault/IdentityRepository';
-import { createIdentity } from '@/services/vault/IdentityService';
+import {
+  createIdentity,
+  getPublicIdentity,
+} from '@/services/vault/IdentityService';
 import { logger } from '@/utils/logger';
 
 // =============================================================================
@@ -34,7 +37,7 @@ export default async function handler(
 
   switch (req.method) {
     case 'GET':
-      return handleGet(req, res, repository);
+      return handleGet(res, repository);
     case 'POST':
       return handlePost(req, res, repository);
     case 'PATCH':
@@ -49,7 +52,6 @@ export default async function handler(
  * GET - Check if identity exists
  */
 async function handleGet(
-  _req: NextApiRequest,
   res: NextApiResponse,
   repository: ReturnType<typeof getIdentityRepository>,
 ) {
@@ -73,12 +75,7 @@ async function handleGet(
 
     return res.status(200).json({
       hasIdentity: true,
-      publicIdentity: {
-        displayName: stored.displayName,
-        publicKey: stored.publicKey,
-        friendCode: stored.friendCode,
-        avatar: stored.avatar,
-      },
+      publicIdentity: getPublicIdentity(stored),
     });
   } catch (error) {
     logger.error('Failed to check identity:', error);
@@ -141,16 +138,9 @@ async function handlePost(
     // Return only public identity (private key stays server-side)
     // NOTE: For Phase 1, password-based operations are server-side.
     // Future phases may move decryption client-side for zero-knowledge.
-    const publicIdentity = {
-      displayName: stored.displayName,
-      publicKey: stored.publicKey,
-      friendCode: stored.friendCode,
-      avatar: stored.avatar,
-    };
-
     return res.status(201).json({
       success: true,
-      publicIdentity,
+      publicIdentity: getPublicIdentity(stored),
     });
   } catch (error) {
     logger.error('Failed to create identity:', error);

@@ -48,6 +48,17 @@ describe('CreateMatchForm', () => {
     );
   });
 
+  it('offers open ground first, and the other terrain', () => {
+    const { onChange } = renderForm();
+    const select = screen.getByLabelText('Terrain');
+    expect(Array.from(select.children, (option) => option.textContent)).toEqual(
+      ['Clear', 'Light Woods', 'Heavy Woods', 'Urban', 'Rough'],
+    );
+    expect(select).toHaveValue('clear');
+    fireEvent.change(select, { target: { value: 'rough' } });
+    expect(onChange).toHaveBeenLastCalledWith({ terrain: 'rough' });
+  });
+
   it('offers no, few or many minefields', () => {
     const { onChange } = renderForm();
     const select = screen.getByLabelText('Minefields');
@@ -57,6 +68,16 @@ describe('CreateMatchForm', () => {
     expect(select).toHaveValue('');
     fireEvent.change(select, { target: { value: 'few' } });
     expect(onChange).toHaveBeenLastCalledWith({ minefields: 'few' });
+  });
+
+  it('says on the folded conditions what is set in them', () => {
+    const { unmount } = renderForm();
+    expect(screen.getByText('Battle Conditions')).toBeInTheDocument();
+    unmount();
+    renderForm({ minefields: 'few', conditions: { gravity: 0.5 } });
+    expect(
+      screen.getByText(/^Battle Conditions · Few Minefields · .*0\.5 G$/),
+    ).toBeInTheDocument();
   });
 
   it('lets the host choose battle conditions', () => {
@@ -87,12 +108,21 @@ describe('CreateMatchForm', () => {
     });
   });
 
+  it('creates the match at once when the players choose in the lobby', () => {
+    renderForm({ hiddenInformation: 'exact' });
+    expect(screen.getByRole('button', { name: 'Create Match' })).toBeEnabled();
+    expect(
+      screen.getByText(/Each player chooses their own unit in the lobby/),
+    ).toBeVisible();
+  });
+
   it('hides nothing in a free-for-all, and says so', () => {
     renderForm({ layout: 'ffa-3', hiddenInformation: 'exact' });
     const select = screen.getByLabelText('Hidden Information');
     expect(select).toBeDisabled();
     expect(select).toHaveValue('');
     expect(screen.getByText(/Not available in a free-for-all/)).toBeVisible();
+    expect(screen.getByRole('button', { name: 'Choose Units' })).toBeEnabled();
   });
 
   it('has no objective in a free-for-all, and says so', () => {

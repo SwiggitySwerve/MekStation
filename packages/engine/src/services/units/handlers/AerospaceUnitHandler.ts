@@ -7,7 +7,6 @@
 
 import type { IBlkDocument } from '@/types/formats/BlkFormat';
 import type { ISerializedUnit } from '@/types/unit/UnitSerialization';
-import type { IUnitParseResult } from '@/types/unit/UnitTypeHandler';
 
 import {
   decodeBlkConstructionEngine,
@@ -25,10 +24,7 @@ import { calculateAerospaceBVFromUnit } from '@/utils/construction/aerospace/aer
 import { aerospaceEngineTons } from '@/utils/construction/aerospace/engineTons';
 import { getAerospaceWeightClass } from '@/utils/construction/aerospace/weightClass';
 
-import {
-  AbstractUnitTypeHandler,
-  createFailureResult,
-} from './AbstractUnitTypeHandler';
+import { AbstractUnitTypeHandler } from './AbstractUnitTypeHandler';
 import {
   countBombBays,
   parseAerospaceBasics,
@@ -74,7 +70,7 @@ export class AerospaceUnitHandler extends AbstractUnitTypeHandler<IAerospace> {
     const { errors, warnings } = createParseMessages();
 
     const basics = parseAerospaceBasics(document, 10);
-    const rawTags = document.rawTags || {};
+    const rawTags = document.rawTags;
 
     if (basics.movement.safeThrust < 1) {
       errors.push('Aerospace fighters must have at least 1 safe thrust');
@@ -135,15 +131,6 @@ export class AerospaceUnitHandler extends AbstractUnitTypeHandler<IAerospace> {
     unit: IAerospace,
   ): Partial<ISerializedUnit> {
     return serializeConfigurationWithRulesLevel('Aerodyne', unit.rulesLevel);
-  }
-
-  /**
-   * Deserialize from standard format
-   */
-  deserialize(_serialized: ISerializedUnit): IUnitParseResult<IAerospace> {
-    return createFailureResult([
-      'Aerospace deserialization not yet implemented',
-    ]);
   }
 
   /**
@@ -228,7 +215,7 @@ export class AerospaceUnitHandler extends AbstractUnitTypeHandler<IAerospace> {
 
     // Heat sinks (first 10 free, rest = 1 ton each for single)
     const extraHeatSinks = Math.max(0, unit.heatSinks - 10);
-    weight += extraHeatSinks * (unit.heatSinkType === 1 ? 1 : 1);
+    weight += extraHeatSinks;
 
     // Fuel (200 points per ton)
     weight += unit.fuel / 200;

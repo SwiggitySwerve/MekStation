@@ -10,12 +10,7 @@
 
 import { itemAt } from '@/utils/indexed';
 
-/** Random number generator function type. Returns [0, 1). */
-export type RandomFn = () => number;
-
-// =============================================================================
-// Contract Event Types
-// =============================================================================
+import type { RandomFn } from './contractRandomHelpers';
 
 /**
  * The event types that can occur during active contracts.
@@ -39,10 +34,6 @@ export enum ContractEventType {
   BIG_BATTLE = 'big_battle',
 }
 
-// =============================================================================
-// Betrayal Sub-Types
-// =============================================================================
-
 /**
  * Sub-types of betrayal events.
  */
@@ -59,10 +50,6 @@ export enum BetrayalSubType {
   CONTRACT_BREACH = 'contract_breach',
 }
 
-// =============================================================================
-// Event Effect Types
-// =============================================================================
-
 /**
  * Union type for contract event effects.
  */
@@ -70,10 +57,6 @@ export type ContractEventEffect =
   | { readonly type: 'morale_change'; readonly value: number }
   | { readonly type: 'scenario_trigger'; readonly scenarioType: string }
   | { readonly type: 'payment_modifier'; readonly multiplier: number };
-
-// =============================================================================
-// Contract Event Interface
-// =============================================================================
 
 /**
  * A contract event that has occurred.
@@ -88,10 +71,6 @@ export interface IContractEvent {
   /** Gameplay effects of the event */
   readonly effects: readonly ContractEventEffect[];
 }
-
-// =============================================================================
-// Event Definitions
-// =============================================================================
 
 /**
  * Create a contract event with standard effects for each type.
@@ -198,10 +177,6 @@ const BETRAYAL_EVENT_DEFINITIONS: Record<
     effects: [{ type: 'payment_modifier', multiplier: 0.5 }],
   },
 };
-
-// =============================================================================
-// Event Checking
-// =============================================================================
 
 /** Monthly event check chance (1-in-20, i.e., 5% per event type slot). */
 export const EVENT_CHECK_CHANCE = 0.05;

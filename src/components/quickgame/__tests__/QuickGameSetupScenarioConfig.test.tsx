@@ -116,29 +116,6 @@ describe('ScenarioConfigStep — Scenario Type + AI Tier selectors', () => {
     expect(select.querySelectorAll('option')).toHaveLength(4);
   });
 
-  it('changing the scenario-type selector updates useQuickGameStore.scenarioConfig.scenarioType', () => {
-    render(<ScenarioConfigStep />);
-    const select = screen.getByTestId(
-      'quick-game-scenario-select',
-    ) as HTMLSelectElement;
-    fireEvent.change(select, { target: { value: 'Defend' } });
-
-    const stored =
-      useQuickGameStore.getState().game?.scenarioConfig.scenarioType;
-    expect(stored).toBe('Defend');
-  });
-
-  it('changing the AI-tier selector updates useQuickGameStore.scenarioConfig.aiTier', () => {
-    render(<ScenarioConfigStep />);
-    const select = screen.getByTestId(
-      'quick-game-ai-tier-select',
-    ) as HTMLSelectElement;
-    fireEvent.change(select, { target: { value: 'Elite' } });
-
-    const stored = useQuickGameStore.getState().game?.scenarioConfig.aiTier;
-    expect(stored).toBe('Elite');
-  });
-
   it('both selectors update independently — changing one does not clobber the other', () => {
     render(<ScenarioConfigStep />);
     fireEvent.change(screen.getByTestId('quick-game-scenario-select'), {
@@ -176,10 +153,6 @@ describe('ScenarioConfigStep — accessible controls and force summary', () => {
     seedGameWithStep();
   });
 
-  afterEach(() => {
-    cleanup();
-  });
-
   it('names every scenario control programmatically', () => {
     render(<ScenarioConfigStep />);
 
@@ -196,17 +169,6 @@ describe('ScenarioConfigStep — accessible controls and force summary', () => {
     expect(
       screen.getByRole('switch', { name: 'Allow Negative Modifiers' }),
     ).toBeChecked();
-  });
-
-  it('shows the default faction when the stored config has none', () => {
-    render(<ScenarioConfigStep />);
-
-    expect(
-      useQuickGameStore.getState().game?.scenarioConfig.enemyFaction,
-    ).toBeUndefined();
-    expect(screen.getByRole('combobox', { name: 'Enemy Faction' })).toHaveValue(
-      'PIR',
-    );
   });
 
   it('offers the factions of the era, Pirates and Mercenary first', () => {

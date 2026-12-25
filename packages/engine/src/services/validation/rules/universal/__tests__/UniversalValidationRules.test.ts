@@ -1,21 +1,19 @@
 import { mapArmorAllocation } from '@/services/units/unitLoaderService/componentMappers';
-import {
-  EntityIdRequired,
-  EntityNameRequired,
-  ValidUnitType,
-  TechBaseRequired,
-  RulesLevelRequired,
-  IntroductionYearValid,
-  TemporalConsistency,
-  WeightNonNegative,
-  CostNonNegative,
-  BattleValueNonNegative,
-  EraAvailability,
-  RulesLevelCompliance,
-  ArmorAllocationWarning,
-  WeightOverflowValidation,
-  CriticalSlotOverflowValidation,
-} from '@/services/validation/rules/universal/UniversalValidationRules';
+import { ArmorAllocationValidation } from '@/services/validation/rules/universal/ArmorAllocationValidation';
+import { BattleValueNonNegative } from '@/services/validation/rules/universal/BattleValueNonNegative';
+import { CostNonNegative } from '@/services/validation/rules/universal/CostNonNegative';
+import { CriticalSlotOverflowValidation } from '@/services/validation/rules/universal/CriticalSlotOverflowValidation';
+import { EntityIdRequired } from '@/services/validation/rules/universal/EntityIdRequired';
+import { EntityNameRequired } from '@/services/validation/rules/universal/EntityNameRequired';
+import { EraAvailability } from '@/services/validation/rules/universal/EraAvailability';
+import { IntroductionYearValid } from '@/services/validation/rules/universal/IntroductionYearValid';
+import { RulesLevelCompliance } from '@/services/validation/rules/universal/RulesLevelCompliance';
+import { RulesLevelRequired } from '@/services/validation/rules/universal/RulesLevelRequired';
+import { TechBaseRequired } from '@/services/validation/rules/universal/TechBaseRequired';
+import { TemporalConsistency } from '@/services/validation/rules/universal/TemporalConsistency';
+import { ValidUnitType } from '@/services/validation/rules/universal/ValidUnitType';
+import { WeightNonNegative } from '@/services/validation/rules/universal/WeightNonNegative';
+import { WeightOverflowValidation } from '@/services/validation/rules/universal/WeightOverflowValidation';
 import { RulesLevel, Era } from '@/types/enums';
 import { TechBase } from '@/types/enums/TechBase';
 import { UnitType } from '@/types/unit/BattleMechInterfaces';
@@ -352,7 +350,7 @@ describe('UniversalValidationRules', () => {
         mapArmorAllocation(locust.armor.allocation),
         locust.tonnage,
       );
-      const result = ArmorAllocationWarning.validate(
+      const result = ArmorAllocationValidation.validate(
         createContext(createBaseUnit({ armorByLocation })),
       );
       expect(result.errors).toEqual([]);
@@ -373,7 +371,7 @@ describe('UniversalValidationRules', () => {
         totalArmorPoints: 100,
         armorByLocation: createFullArmorAllocation(10, 10),
       });
-      const result = ArmorAllocationWarning.validate(createContext(unit));
+      const result = ArmorAllocationValidation.validate(createContext(unit));
       expect(result.passed).toBe(true);
       expect(result.errors).toHaveLength(0);
       expect(result.warnings).toHaveLength(0);
@@ -392,7 +390,7 @@ describe('UniversalValidationRules', () => {
         totalArmorPoints: 80,
         armorByLocation,
       });
-      const result = ArmorAllocationWarning.validate(createContext(unit));
+      const result = ArmorAllocationValidation.validate(createContext(unit));
       expect(result.passed).toBe(true);
       expect(result.errors).toHaveLength(0);
       expect(result.warnings).toHaveLength(2);
@@ -408,7 +406,7 @@ describe('UniversalValidationRules', () => {
         totalArmorPoints: 90,
         armorByLocation,
       });
-      const result = ArmorAllocationWarning.validate(createContext(unit));
+      const result = ArmorAllocationValidation.validate(createContext(unit));
       expect(result.passed).toBe(true);
       expect(result.errors).toHaveLength(0);
       expect(result.warnings).toHaveLength(1);
@@ -422,7 +420,7 @@ describe('UniversalValidationRules', () => {
         totalArmorPoints: 44,
         armorByLocation,
       });
-      const result = ArmorAllocationWarning.validate(createContext(unit));
+      const result = ArmorAllocationValidation.validate(createContext(unit));
       expect(result.passed).toBe(true);
       expect(result.errors).toHaveLength(0);
       expect(result.warnings).toHaveLength(0);
@@ -431,7 +429,7 @@ describe('UniversalValidationRules', () => {
     it('should skip validation when armorByLocation is undefined', () => {
       const unit = createBaseUnit({ totalArmorPoints: 50 });
       const context = createContext(unit);
-      expect(ArmorAllocationWarning.canValidate!(context)).toBe(false);
+      expect(ArmorAllocationValidation.canValidate!(context)).toBe(false);
     });
 
     it('should validate when armorByLocation is defined', () => {
@@ -440,82 +438,7 @@ describe('UniversalValidationRules', () => {
         armorByLocation: createFullArmorAllocation(5, 10),
       });
       const context = createContext(unit);
-      expect(ArmorAllocationWarning.canValidate!(context)).toBe(true);
-    });
-
-    it('should handle quad mech locations', () => {
-      // Quad mechs have 4 legs instead of 2 arms + 2 legs
-      const quadArmorAllocation = {
-        head: { current: 9, max: 9, displayName: 'Head' },
-        centerTorso: { current: 10, max: 10, displayName: 'Center Torso' },
-        centerTorsoRear: {
-          current: 5,
-          max: 10,
-          displayName: 'Center Torso (Rear)',
-        },
-        leftTorso: { current: 10, max: 10, displayName: 'Left Torso' },
-        leftTorsoRear: {
-          current: 5,
-          max: 10,
-          displayName: 'Left Torso (Rear)',
-        },
-        rightTorso: { current: 10, max: 10, displayName: 'Right Torso' },
-        rightTorsoRear: {
-          current: 5,
-          max: 10,
-          displayName: 'Right Torso (Rear)',
-        },
-        frontLeftLeg: { current: 10, max: 10, displayName: 'Front Left Leg' },
-        frontRightLeg: { current: 10, max: 10, displayName: 'Front Right Leg' },
-        rearLeftLeg: { current: 10, max: 10, displayName: 'Rear Left Leg' },
-        rearRightLeg: { current: 10, max: 10, displayName: 'Rear Right Leg' },
-      };
-
-      const unit = createBaseUnit({
-        totalArmorPoints: 99,
-        armorByLocation: quadArmorAllocation,
-      });
-      const result = ArmorAllocationWarning.validate(createContext(unit));
-      expect(result.passed).toBe(true);
-      expect(result.errors).toHaveLength(0);
-    });
-
-    it('should handle tripod mech locations', () => {
-      // Tripod mechs have 2 arms + 3 legs (including center leg)
-      const tripodArmorAllocation = {
-        head: { current: 9, max: 9, displayName: 'Head' },
-        centerTorso: { current: 10, max: 10, displayName: 'Center Torso' },
-        centerTorsoRear: {
-          current: 5,
-          max: 10,
-          displayName: 'Center Torso (Rear)',
-        },
-        leftTorso: { current: 10, max: 10, displayName: 'Left Torso' },
-        leftTorsoRear: {
-          current: 5,
-          max: 10,
-          displayName: 'Left Torso (Rear)',
-        },
-        rightTorso: { current: 10, max: 10, displayName: 'Right Torso' },
-        rightTorsoRear: {
-          current: 5,
-          max: 10,
-          displayName: 'Right Torso (Rear)',
-        },
-        leftArm: { current: 10, max: 10, displayName: 'Left Arm' },
-        rightArm: { current: 10, max: 10, displayName: 'Right Arm' },
-        leftLeg: { current: 10, max: 10, displayName: 'Left Leg' },
-        rightLeg: { current: 10, max: 10, displayName: 'Right Leg' },
-        centerLeg: { current: 10, max: 10, displayName: 'Center Leg' },
-      };
-
-      const unit = createBaseUnit({
-        totalArmorPoints: 109,
-        armorByLocation: tripodArmorAllocation,
-      });
-      const result = ArmorAllocationWarning.validate(createContext(unit));
-      expect(result.passed).toBe(true);
-      expect(result.errors).toHaveLength(0);
+      expect(ArmorAllocationValidation.canValidate!(context)).toBe(true);
     });
   });
 

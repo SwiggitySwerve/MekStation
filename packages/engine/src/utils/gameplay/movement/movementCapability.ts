@@ -1,12 +1,10 @@
+import { getHeatMovementPenalty } from '@/constants/heat';
 import {
   MovementType,
   type IEnvironmentalConditions,
   type IMovementCapability,
 } from '@/types/gameplay';
-import {
-  getHeatMovementPenalty,
-  isTSMActive,
-} from '@/types/validation/HeatManagement';
+import { isTSMActive } from '@/types/validation/HeatManagement';
 import { calculateMechRunMP } from '@/utils/construction/mechMovement';
 import { calculateRunMP } from '@/utils/construction/movementCalculations';
 
@@ -317,7 +315,7 @@ export function getMaxMP(
   }
 }
 
-function getRawMaxMP(
+export function getRawMaxMP(
   capability: IMovementCapability,
   movementType: MovementType,
 ): number {

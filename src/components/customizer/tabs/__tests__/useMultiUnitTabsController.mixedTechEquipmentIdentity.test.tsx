@@ -32,7 +32,7 @@ import {
 } from '@/services/units/unitLoaderService';
 import { nativeLaserArm } from '@/services/units/unitLoaderService/__tests__/mixedTechEquipmentIdentity.test-helpers';
 import { unitStateBV as ammoIdentityBV } from '@/services/units/unitLoaderService/__tests__/unitStateBV.helpers';
-import { getCriticalSlotsForLocation } from '@/services/units/unitLoaderService/criticalSlotEquipment';
+import { getCriticalSlotsForLocation } from '@/services/units/unitLoaderService/criticalSlotGrid';
 import { isDefinitionForFamily } from '@/services/units/unitLoaderService/definitionTypes';
 import { parseCriticalSlotToken } from '@/services/units/unitLoaderService/equipmentResolution';
 import { UnitRepository } from '@/services/units/UnitRepository';
@@ -393,16 +393,6 @@ describe('frozen main-writer old saves', () => {
           .getByRole('button', { name: 'Overwrite' })
           .hasAttribute('disabled'),
       ).toBe(false);
-      const ui = {
-        editorNotice: notice?.textContent ?? null,
-        dialogText: dialog.textContent,
-        buttons: within(dialog)
-          .getAllByRole('button')
-          .map((button) => ({
-            text: button.textContent,
-            disabled: button.hasAttribute('disabled'),
-          })),
-      };
       view.unmount();
 
       let firstBytes: string | undefined;
@@ -439,18 +429,6 @@ describe('frozen main-writer old saves', () => {
           'warhammer-whm-6r':
             'df60fa23b621ddaeb4695ae0e914508772ecc1a94041f0a619c9d8a6232d54c0',
         }[fixture.catalogId],
-      );
-      console.info(
-        'OLD_SAVE_PROOF',
-        JSON.stringify({
-          catalogId: fixture.catalogId,
-          oldSha: fixture.sha256,
-          hashes,
-          ui,
-          slotsChanged: [],
-          bv: ammoIdentityBV(state).bv,
-          ammo: ammoIdentityBV(state).breakdown?.ammoBV,
-        }),
       );
     },
   );

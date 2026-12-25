@@ -5,8 +5,7 @@
  * The day pipeline commits to stores as it runs - the roster's pilots through
  * `applyPilotPatches`, the pilot vault's awards through `setState` - and the
  * store tail then writes the campaign, the battle ledgers, the outcome errors,
- * the missions store and the activity log, and the local cache record, all
- * before the save. A day that is not saved must leave none of it behind: a
+ * the missions store and the activity log, all before the save. A day that is not saved must leave none of it behind: a
  * retry would otherwise patch the same pilots a second time, or, with the
  * ledgers restored but not the roster, lose a battle's outcome.
  *
@@ -44,14 +43,16 @@ import type { ICombatOutcome } from '@/types/combat/CombatOutcome';
 import type { IPilot } from '@/types/pilot';
 
 import { usePilotStore } from '@/stores/usePilotStore';
-import { clearUnsavedPilotAwards } from '@/stores/usePilotStore.api';
+import {
+  clearUnsavedPilotAwards,
+  markUnsavedPilotAwards,
+} from '@/stores/usePilotStore.api';
 
 import type { CampaignGet, CampaignSet } from './useCampaignStore.types';
 
 import { restoreBattleOutcomeState } from './campaignBattleOutcomeState';
 import { useCampaignPersistenceStore } from './useCampaignPersistenceStore';
 import { useCampaignRosterStore } from './useCampaignRosterStore';
-import { persistCampaignRecord } from './useCampaignStore.persistence';
 
 export interface IDayAdvanceSnapshot {
   readonly campaign: ICampaign;
@@ -197,20 +198,29 @@ export function rollbackDayAdvance(
     if (forcesStore?.getState().forces === snapshot.appliedForces)
       forcesStore?.setState({ forces: new Map(snapshot.campaign.forces) });
   });
-  attempt(() =>
-    persistCampaignRecord(
-      get().campaign ?? snapshot.campaign,
-      ledgers.pendingBattleOutcomes,
-      ledgers.processedBattleIds,
-      ledgers.reviewedBattleIds,
-    ),
-  );
   // An independently enqueued result still needs a write even when the failed
   // co-op save cleared dirty while rolling its own optimistic campaign back.
   useCampaignPersistenceStore
     .getState()
     .restoreDirtyAfterRollback(wasDirty || retainedPending);
   return failure;
+}
+
+/**
+ * Take back what one failed day wrote and keep the days of `attempt` before it.
+ * `dayStart` was captured before that day, `missions` are what it started from.
+ */
+export function rollbackLastDay(
+  attempt: IDayAdvanceSnapshot,
+  dayStart: IDayAdvanceSnapshot,
+  missions: ReadonlyMap<string, IMission>,
+): void {
+  recordPipelineWrites(dayStart, new Map());
+  restoreRoster(dayStart);
+  restoreVault(dayStart);
+  recordPipelineWrites(attempt, missions);
+  // A pilot the earlier days granted an award too still has that one to save.
+  markUnsavedPilotAwards(grantedPilotIds(attempt));
 }
 
 /** Each list only when nothing has written it since the attempt did. */
@@ -238,7 +248,7 @@ function restoreRoster(snapshot: IDayAdvanceSnapshot): void {
 
 /**
  * The vault is restored whole when untouched since the attempt. When it was
- * replaced meanwhile (a pilot edit, or the reload after any pilot PUT, does
+ * replaced meanwhile (a pilot edit or a list load does
  * that), only the
  * awards the attempt granted and the battle records it wrote are taken back,
  * so the rest of an entry that was edited in the meantime stays. They are no

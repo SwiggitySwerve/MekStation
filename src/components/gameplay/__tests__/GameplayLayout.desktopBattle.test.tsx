@@ -151,6 +151,10 @@ describe('Wide battle uses the shared edge controls', () => {
     fireEvent.click(status);
     expect(status).toHaveAttribute('aria-expanded', 'true');
     expect(openPanel()).toBe('roster');
+    // The pill cuts a long goal off, so the list it opens repeats it in full.
+    expect(within(panel()).getByTestId('battle-goal-full')).toHaveTextContent(
+      screen.getByTestId('battle-goal').textContent!,
+    );
     expect(screen.getAllByTestId('tactical-turn-rail')).toHaveLength(1);
     expect(panel()).toContainElement(roster);
     expect(roster).toBeVisible();
@@ -173,6 +177,8 @@ describe('Wide battle uses the shared edge controls', () => {
     expect(screen.getByTestId('compact-pass')).toHaveAttribute(
       'data-map-fit-inset',
     );
+    // The open movement tools leave Pass its place in the row.
+    expect(root()).toHaveAttribute('data-pass-beside');
     expect(orders).toHaveAttribute('data-move-step', 'plot-or-stay');
     expect(orders).toHaveAccessibleName(/Plot or stay/);
     expect(orders).toHaveAttribute('aria-expanded', 'false');
@@ -188,7 +194,12 @@ describe('Wide battle uses the shared edge controls', () => {
     expect(openPanel()).toBe('orders');
     expect(onlyLockIn()).toBe(lock);
     expect(lock).toBeVisible();
-    expect(lock).toHaveAccessibleName(/^Hold position/);
+    expect(lock).toHaveAccessibleName(/^Hold Position/);
+    // A bare icon on the board: hovering it says what it does.
+    expect(lock).toHaveAttribute(
+      'title',
+      'Hold Position (lock in as Stationary)',
+    );
     const more = within(panel()).getByRole('button', {
       name: 'More movement options',
     });
@@ -228,7 +239,6 @@ describe('Wide battle uses the shared edge controls', () => {
 
   it('reaches history and site navigation from the battle menu without adding a row over the battlefield', () => {
     play();
-    expect(screen.queryByTestId('left-tray-toggle')).toBeNull();
     expect(screen.queryByRole('slider', { name: /intensity/i })).toBeNull();
     const board = screen.getByTestId('hex-map-container');
     const commit = onlyLockIn();
@@ -319,8 +329,6 @@ describe('Wide battle uses the shared edge controls', () => {
     expect(terrain).toHaveAttribute('aria-expanded', 'true');
     expect(openPanel()).toBe('map');
     expect(panel()).toHaveAttribute('data-map-section', 'Terrain');
-    // The groups replace the separate wide View, Layers and Camera tabs.
-    expect(screen.queryByRole('group', { name: 'Map tools' })).toBeNull();
     const actions = within(panel());
     const cover = () => actions.getByRole('button', { name: 'Cover' });
     expect(actions.getByRole('button', { name: 'Movement' })).toBeVisible();
