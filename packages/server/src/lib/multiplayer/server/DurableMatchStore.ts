@@ -1848,11 +1848,12 @@ export class DurableMatchStore
   receiveMatchRecord = (
     matchId: string,
     stretch: IMatchRecordStretch,
+    finished?: boolean,
   ): MatchRecordCatchUp =>
     // Immediate: nobody else may add an entry between the check and the write.
     this.db
       .transaction(() => {
-        const result = this.exchange.receive(matchId, stretch);
+        const result = this.exchange.receive(matchId, stretch, finished);
         const match = this.getMatchRow(matchId);
         if (match && result.kind === 'accepted' && result.added > 0) {
           this.touchMatch(matchId, match.meta_json);

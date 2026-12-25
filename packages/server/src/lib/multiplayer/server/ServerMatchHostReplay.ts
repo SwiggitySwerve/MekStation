@@ -20,6 +20,7 @@ import {
   openingHidesMinefields,
   playerMinefieldEvents,
 } from '@/lib/battle-session/hiddenMinefields';
+import { isSecretOrder } from '@/lib/battle-session/sealedChoices';
 import {
   AuthorizedViewerError,
   AuthorizedViewerResolver,
@@ -140,7 +141,7 @@ export async function sendReplay(
           .events.find(
             (event) =>
               event.sequence < fromSeq &&
-              isMatchWireSealedDeclaration(event) &&
+              (isMatchWireSealedDeclaration(event) || isSecretOrder(event)) &&
               !held.has(event.sequence),
           )
       : undefined;
