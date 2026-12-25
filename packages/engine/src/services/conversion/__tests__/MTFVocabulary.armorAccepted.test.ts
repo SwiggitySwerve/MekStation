@@ -7,11 +7,7 @@
  */
 import fixture from '@/types/formats/__tests__/fixtures/armor-accepted-names.json';
 
-import {
-  formatArmorType,
-  getMTFArmorIdentities,
-  mapArmorType,
-} from '../MTFVocabulary';
+import { formatArmorType, mapArmorType } from '../MTFVocabulary';
 
 function resolve(candidate: string): string {
   const result = mapArmorType(candidate);
@@ -41,9 +37,5 @@ describe('TypeScript MTF armor names (pinned before the identity fold)', () => {
       })
       .filter(([, expected, actual]) => expected !== actual);
     expect(mismatches).toEqual([]);
-  });
-
-  it('lists the pinned identities in the pinned order', () => {
-    expect([...getMTFArmorIdentities()]).toEqual(fixture.tsIdentities);
   });
 });

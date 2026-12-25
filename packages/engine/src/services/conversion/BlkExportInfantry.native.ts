@@ -17,6 +17,7 @@ import {
   InfantryArmorKit,
   InfantrySpecialization,
 } from '@/types/unit/PersonnelInterfaces';
+import { findFieldGunCatalogEntry } from '@/utils/construction/infantry/fieldGuns';
 import { getInfantryKitDivisor } from '@/utils/construction/infantry/infantryBVAdapter';
 import {
   isScubaMotionDeclaration,
@@ -25,7 +26,6 @@ import {
 } from '@/utils/construction/infantry/infantryEffectiveFacts';
 import { parseInfantryMount } from '@/utils/construction/infantry/infantryMounts';
 import {
-  fieldGunCatalogEntryFor,
   infantryEditedEquipment,
   isAntiMekGearName,
 } from '@/utils/construction/infantry/infantrySourceMounts';
@@ -179,8 +179,10 @@ export function resolveNativeHandlerFacts(
               : undefined,
             unit.fieldGuns.map((gun) => ({
               weaponId:
-                fieldGunCatalogEntryFor({ id: gun.equipmentId, name: gun.name })
-                  ?.id ?? gun.equipmentId,
+                findFieldGunCatalogEntry({
+                  id: gun.equipmentId,
+                  name: gun.name,
+                })?.id ?? gun.equipmentId,
               name: gun.name,
             })),
           )

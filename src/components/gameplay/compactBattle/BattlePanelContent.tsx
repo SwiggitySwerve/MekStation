@@ -59,6 +59,8 @@ export function BattlePanelContent({
   } = panels;
   const { panel, activeId: active, focusedId, focusUnit, inspect } = surface;
   const hasOrders = panel === 'orders';
+  const gmTools = view.shellMode === 'gm';
+  const named = gmTools ? (view.selectedUnitId ?? active) : active;
   const tools = panel === 'map' || panel === 'menu';
   const goal = shownBattleGoal(
     currentState,
@@ -75,7 +77,6 @@ export function BattlePanelContent({
   const quick = movement && !panels.movementTool;
   const detail = movement && !quick;
   const holding = moveStep === 'plot-or-stay';
-  const mapId = React.useId();
   const moreId = React.useId();
   const moreLabel = quick ? 'More movement options' : 'Back to movement';
   const recordId = focusedId ?? active ?? view.selectedUnitId;
@@ -88,7 +89,9 @@ export function BattlePanelContent({
     panel === 'details'
       ? view.serverBattle?.detailsLabel
       : hasOrders
-        ? turnStage(currentState)
+        ? gmTools
+          ? 'Game Master Tools'
+          : turnStage(currentState)
         : panel
           ? PANEL_TITLES[panel]
           : undefined;
@@ -140,8 +143,8 @@ export function BattlePanelContent({
           ) : (
             <>
               <h2>{title}</h2>
-              {hasOrders && active && (
-                <span>{view.eventActorLookup[active]}</span>
+              {hasOrders && named && (
+                <span>{view.eventActorLookup[named]}</span>
               )}
             </>
           )}
@@ -170,7 +173,6 @@ export function BattlePanelContent({
               view={view}
               allies={allies}
               focusedId={focusedId}
-              compact
               onFocus={controls.view3d.active ? inspect : focusUnit}
             />
             {view.phoneLayout &&
@@ -201,11 +203,14 @@ export function BattlePanelContent({
           hidden={!hasOrders || (movement && !quick)}
           className={styles.orderBody}
         >
-          {hasOrders && !passReason && isEarlyPhysical(currentState) && (
-            <p className="text-tactical-text-secondary px-3 py-2 text-xs">
-              {EARLY_MELEE_GUIDANCE}
-            </p>
-          )}
+          {hasOrders &&
+            !gmTools &&
+            !passReason &&
+            isEarlyPhysical(currentState) && (
+              <p className="text-tactical-text-secondary px-3 py-2 text-xs">
+                {EARLY_MELEE_GUIDANCE}
+              </p>
+            )}
           {view.planningPanel}
           {dock}
         </div>
@@ -294,7 +299,7 @@ export function BattlePanelContent({
               ))}
           </ShellSlot>
         </div>
-        <div hidden={panel !== 'map'} id={mapId} className={mapStyles.tools}>
+        <div hidden={panel !== 'map'} className={mapStyles.tools}>
           <div ref={panels.setMap} />
           {surface.mapSection === 'View' && !controls.view3d.active && (
             <button

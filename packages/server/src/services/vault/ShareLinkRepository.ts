@@ -187,25 +187,6 @@ export class ShareLinkRepository {
   };
 
   /**
-   * Get all share links for an item
-   */
-  readonly getByItem = async (
-    scopeType: PermissionScopeType,
-    scopeId: string,
-  ): Promise<IShareLink[]> => {
-    await this.initialize();
-    const database = getSQLiteService().getDatabase();
-
-    const rows = database
-      .prepare(
-        'SELECT * FROM vault_share_links WHERE scope_type = ? AND scope_id = ? ORDER BY created_at DESC',
-      )
-      .all(scopeType, scopeId) as IStoredShareLink[];
-
-    return rows.map((row) => this.rowToLink(row));
-  };
-
-  /**
    * Get all active share links
    */
   readonly getActive = async (): Promise<IShareLink[]> => {
@@ -413,42 +394,6 @@ export class ShareLinkRepository {
       .run(id);
 
     return result.changes > 0;
-  };
-
-  /**
-   * Delete all share links for an item
-   */
-  readonly deleteByItem = async (
-    scopeType: PermissionScopeType,
-    scopeId: string,
-  ): Promise<number> => {
-    await this.initialize();
-    const database = getSQLiteService().getDatabase();
-
-    const result = database
-      .prepare(
-        'DELETE FROM vault_share_links WHERE scope_type = ? AND scope_id = ?',
-      )
-      .run(scopeType, scopeId);
-
-    return result.changes;
-  };
-
-  /**
-   * Remove expired share links
-   */
-  readonly cleanupExpired = async (): Promise<number> => {
-    await this.initialize();
-    const database = getSQLiteService().getDatabase();
-    const now = new Date().toISOString();
-
-    const result = database
-      .prepare(
-        'DELETE FROM vault_share_links WHERE expires_at IS NOT NULL AND expires_at < ?',
-      )
-      .run(now);
-
-    return result.changes;
   };
 
   /**

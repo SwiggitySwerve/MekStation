@@ -111,6 +111,12 @@ export interface BuildTacticalMapHexProjectionLookupInput {
   readonly combatRangeLookup: ReadonlyMap<string, ICombatRangeHex>;
   readonly highlightPathIndexLookup?: ReadonlyMap<string, number>;
   readonly legacyAttackRangeLookup?: ReadonlySet<string>;
+  /**
+   * The same hexes and terrain projected with no range, path or blocker. A
+   * hex that still has none keeps this projection object, so a map cell that
+   * draws it keeps its props.
+   */
+  readonly bareLookup?: ReadonlyMap<string, ITacticalMapHexProjection>;
 }
 
 export interface ProjectionExplanationInput {

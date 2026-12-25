@@ -8,9 +8,4 @@ export {
   useEventTimeline,
   usePilotTimeline,
   type ITimelineFilters,
-  type ITimelinePagination,
-  type ITimelineState,
-  type ITimelineActions,
-  type UseEventTimelineReturn,
-  type IUseEventTimelineOptions,
 } from './useEventTimeline';

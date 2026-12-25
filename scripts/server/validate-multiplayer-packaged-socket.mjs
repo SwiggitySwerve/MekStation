@@ -301,10 +301,9 @@ async function createMatch(wireToken, playerId, getOutput) {
 async function openAndJoin(wsUrl, wireToken, playerId, matchId, getOutput) {
   // The credential rides Sec-WebSocket-Protocol, never the query string:
   // server.js refuses a URL-borne token outright (reason=token-in-url).
-  const url = wsUrl;
   const messages = [];
   const clientTrace = [];
-  const ws = new WebSocket(url, credentialProtocols(wireToken), {
+  const ws = new WebSocket(wsUrl, credentialProtocols(wireToken), {
     perMessageDeflate: false,
   });
   ws.once('open', () => {
@@ -386,7 +385,7 @@ async function openAndJoin(wsUrl, wireToken, playerId, matchId, getOutput) {
             new Error(
               `Socket errored before ReplayEnd: ${
                 error instanceof Error ? error.message : String(error)
-              }\nUrl: ${url}\nMessages:\n${JSON.stringify(
+              }\nUrl: ${wsUrl}\nMessages:\n${JSON.stringify(
                 messages,
                 null,
                 2,
@@ -423,7 +422,7 @@ async function openAndJoin(wsUrl, wireToken, playerId, matchId, getOutput) {
             new Error(
               `Socket failed to open: ${
                 error instanceof Error ? error.message : String(error)
-              }\nUrl: ${url}\nClient trace:\n${clientTrace.join(
+              }\nUrl: ${wsUrl}\nClient trace:\n${clientTrace.join(
                 '\n',
               )}\nServer output:\n${getOutput()}`,
             ),

@@ -3,8 +3,8 @@ import {
   readCampaignUnitConstruction,
 } from '@/services/campaignPersistence/CampaignUnitConstructionStore';
 import {
-  ForceUnitBVCache,
   serializeValidatedPlainJson,
+  unitBVCache,
 } from '@/services/forces/ForceRepository.bvCache.server';
 import { getSQLiteService } from '@/services/persistence/SQLiteService';
 import {
@@ -31,7 +31,6 @@ import {
   validateCalculatedStats,
 } from './ForceRepository.helpers';
 
-const unitBVCache = new ForceUnitBVCache();
 let installedRepository: ForceRepository | null = null;
 
 function assertServerRuntime(): void {
@@ -116,7 +115,7 @@ function resolveAssignedUnitStats(
     reference.id,
   ]);
   const equipmentRevision = getEquipmentDependencyRevision();
-  const cachedBV = unitBVCache.getAssignedBV(scope, assigned.data);
+  const cachedBV = unitBVCache.getDesignBV(scope, assigned.data);
   if (cachedBV !== undefined) {
     return validateCalculatedStats(unitId, {
       bv: cachedBV,
@@ -130,7 +129,7 @@ function resolveAssignedUnitStats(
           bv: calculateUnitBV(parsedDesign),
           tonnage: tonnage as number,
         });
-  unitBVCache.setAssignedBV(scope, assigned.data, stats.bv, equipmentRevision);
+  unitBVCache.setDesignBV(scope, assigned.data, stats.bv, equipmentRevision);
   return stats;
 }
 

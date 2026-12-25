@@ -29,9 +29,6 @@ import { EquipmentCategory } from '@/types/equipment';
 import { computeAerospaceConstructionMass } from '@/utils/construction/aerospace/sourceMass';
 import { tonnageDifference } from '@/utils/physical/tonnage';
 
-export const PINNED_MEGAMEK_SHA = '48fcb2f64a1b3f2d575707ce5653dad64927b587';
-export const PINNED_MM_DATA_SHA = '50f7efef0c9f775b0258f8283525ed4f906e1985';
-
 export interface PinnedBlkFixture {
   readonly path: string;
   readonly sha256: string;

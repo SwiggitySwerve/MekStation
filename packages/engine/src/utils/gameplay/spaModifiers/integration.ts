@@ -44,6 +44,7 @@ import {
 } from '@/types/pilot/SPADesignation';
 
 import { infantryKind } from '../infantry/identity';
+import { calculateMultiTracModifier } from '../quirkModifiers/defensiveQuirks';
 import { calculateBloodStalkerModifier } from './abilityModifiers';
 import { calculateMultiTaskerModifier } from './abilityModifiers';
 import { calculateJumpingJackModifier } from './abilityModifiers';
@@ -137,8 +138,18 @@ export function calculateAttackerSPAModifiers(
   );
   if (sniperMod) modifiers.push(sniperMod);
 
-  // Multi-Tasker
-  if (attacker.secondaryTarget?.isSecondary) {
+  // Multi-Tasker. Where Multi-Trac cancels the secondary target penalty there
+  // is none left to ease (Compute.java:2656 returns before :2750).
+  const secondary = attacker.secondaryTarget;
+  if (
+    secondary?.isSecondary &&
+    !calculateMultiTracModifier(
+      attacker.unitQuirks ?? [],
+      true,
+      secondary.inFrontArc,
+      secondary.inRearArc,
+    )
+  ) {
     const multiMod = calculateMultiTaskerModifier(attackerAbilities, true);
     if (multiMod) modifiers.push(multiMod);
   }

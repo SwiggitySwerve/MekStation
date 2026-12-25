@@ -27,11 +27,6 @@ import {
   sumTwo,
 } from './unit-numeric-bv-stages';
 
-export {
-  classifyLocalOnlyTerm,
-  type LocalOnlyTermKind,
-} from './unit-numeric-bv-details';
-
 /** Families where vehicle-aero-bv-delta.ts populates auxiliary totals. */
 const SUPPORTED_RUNTIME_FAMILIES: ReadonlySet<string> = new Set([
   'battlemechs',

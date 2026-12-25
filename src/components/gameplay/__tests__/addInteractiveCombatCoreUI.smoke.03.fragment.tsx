@@ -1,38 +1,15 @@
 import * as H from './addInteractiveCombatCoreUI.smoke.test-helpers';
 
 const {
-  Facing,
-  GameEventType,
   GamePhase,
-  GameSide,
-  GameplayLayout,
-  React,
   act,
-  createDemoHeatSinks,
-  createDemoMaxArmor,
-  createDemoMaxStructure,
-  createDemoPilotNames,
   createDemoSession,
-  createDemoUnitSpas,
-  createDemoWeapons,
-  createInteractiveSessionStub,
-  createMinimalGrid,
-  createSmallLaser,
-  createWeaponPhaseSession,
-  fireEvent,
-  render,
   renderLayout,
   screen,
   usePhysicalAttackPlanStore,
 } = H;
 
-type IDamageAppliedPayload = H.IDamageAppliedPayload;
-type IGameEvent = H.IGameEvent;
 type IGameSession = H.IGameSession;
-type IHexGrid = H.IHexGrid;
-type IWeaponStatus = H.IWeaponStatus;
-type InteractiveSession = H.InteractiveSession;
-type PhysicalAttackIntent = H.PhysicalAttackIntent;
 describe('Physical attack map intent overlay', () => {
   afterEach(() => {
     act(() => {

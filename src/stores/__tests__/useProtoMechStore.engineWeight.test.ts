@@ -23,7 +23,7 @@ describe('Pinned ProtoMech normal engine mass', () => {
       tonnage: 5,
     });
     const store = createProtoMechStore(initial);
-    store.getState().setCruiseMP(6);
+    store.getState().setWalkMP(6);
     computeProtoMechBVFromState(store.getState());
     expect(jest.mocked(calculateProtoMechBV).mock.lastCall?.[0]).toMatchObject({
       engineRating: 45,

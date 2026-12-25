@@ -21,8 +21,8 @@ import {
   extractMechBuildConfigFromUnitState,
 } from '@/lib/campaign/customizer/campaignCustomizerSession';
 import { loadCampaignRefitDesign } from '@/lib/campaign/customizer/campaignRefitAssignedDesign';
+import { STANDARD_50_TON_CONFIGURATION } from '@/lib/campaign/refit/__tests__/standardConfiguration.test-helpers';
 import { refitPartsCost } from '@/lib/campaign/refit/refitParts';
-import { DEFAULT_UNIT_CONFIGURATION } from '@/lib/campaign/refit/unitConfiguration';
 import { getEquipmentLookupService } from '@/services/equipment/EquipmentLookupService';
 import { getEquipmentRegistry } from '@/services/equipment/EquipmentRegistry';
 import { getCanonicalUnitService } from '@/services/units/CanonicalUnitService';
@@ -130,7 +130,7 @@ function renderCommandBar(options?: {
     editorUnitId: route.editorUnitId,
     unit,
     currentConfiguration:
-      options?.currentConfiguration ?? DEFAULT_UNIT_CONFIGURATION,
+      options?.currentConfiguration ?? STANDARD_50_TON_CONFIGURATION,
     rulesLevel: RulesLevel.STANDARD,
   });
   const state = { ...built, ...options?.opened };
@@ -150,9 +150,8 @@ function renderCommandBar(options?: {
         unit,
         campaignName: 'Gray Death Legion',
         currentConfiguration:
-          options?.currentConfiguration ?? DEFAULT_UNIT_CONFIGURATION,
+          options?.currentConfiguration ?? STANDARD_50_TON_CONFIGURATION,
         openedDesign: options?.opened ? state : null,
-        returnHref: '/gameplay/campaigns/campaign-1/missions/mission-1/launch',
       }}
     >
       <UnitStoreContext.Provider value={store}>
@@ -183,7 +182,7 @@ describe('CampaignRefitCommandBar', () => {
       order: {
         id: 'refit-1',
         unitId: 'campaign-unit-atlas',
-        targetConfiguration: DEFAULT_UNIT_CONFIGURATION,
+        targetConfiguration: STANDARD_50_TON_CONFIGURATION,
         refitClass: RefitClass.EquipmentSwap,
         estimatedCost: 0,
         estimatedHours: 0,
@@ -413,8 +412,10 @@ describe('CampaignRefitCommandBar', () => {
   });
 
   it('counts a donor-only edit against a legacy config without context keys', async () => {
-    expect(DEFAULT_UNIT_CONFIGURATION).not.toHaveProperty('configuration');
-    expect(DEFAULT_UNIT_CONFIGURATION).not.toHaveProperty('frankenStructure');
+    expect(STANDARD_50_TON_CONFIGURATION).not.toHaveProperty('configuration');
+    expect(STANDARD_50_TON_CONFIGURATION).not.toHaveProperty(
+      'frankenStructure',
+    );
     const donor = {
       type: 'STANDARD',
       typeByLocation: { LEFT_ARM: 'ENDO_STEEL' },
@@ -441,7 +442,7 @@ describe('CampaignRefitCommandBar', () => {
 
   it('keeps nested donor no-ops disabled after re-extraction with different key order', () => {
     const currentConfiguration = {
-      ...DEFAULT_UNIT_CONFIGURATION,
+      ...STANDARD_50_TON_CONFIGURATION,
       configuration: MechConfiguration.BIPED,
       frankenStructure: {
         type: 'STANDARD',

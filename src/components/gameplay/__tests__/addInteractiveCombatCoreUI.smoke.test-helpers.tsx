@@ -11,7 +11,6 @@
  */
 
 import { act, fireEvent, render, screen } from '@testing-library/react';
-import React from 'react';
 import '@testing-library/jest-dom';
 import type { PhysicalAttackIntent } from '@/components/gameplay/PhysicalAttackPanel';
 import type { IGmTacticalInterventionSurface } from '@/components/gameplay/TacticalActionDock';
@@ -167,12 +166,10 @@ function createWeaponPhaseSession(targetQ: number): IGameSession {
 // ---------------------------------------------------------------------------
 
 export {
-  Facing,
   GameEventType,
   GamePhase,
   GameSide,
   GameplayLayout,
-  React,
   act,
   createDemoHeatSinks,
   createDemoMaxArmor,
@@ -186,18 +183,9 @@ export {
   createSmallLaser,
   createWeaponPhaseSession,
   fireEvent,
-  render,
   renderLayout,
   screen,
   usePhysicalAttackPlanStore,
 };
 
-export type {
-  IDamageAppliedPayload,
-  IGameEvent,
-  IGameSession,
-  IHexGrid,
-  IWeaponStatus,
-  InteractiveSession,
-  PhysicalAttackIntent,
-};
+export type { IDamageAppliedPayload, IGameEvent, IGameSession };

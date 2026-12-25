@@ -10,6 +10,10 @@ use its predicates instead of repeating status classifications.
   Completed and cancelled orders are terminal no-ops. Hours, validation
   history, estimates and targets remain intact. Cancelled orders cannot
   advance, consume hours or apply their target configuration.
+- A refit starts from a design on record: the unit's design reference, or for a
+  unit without one the configuration the campaign holds for it. A unit with
+  neither cannot be refit, as there is nothing to price it against; the refit
+  editor says so and builds nothing.
 - An order names the complete design the unit becomes (`targetDesign`), saved
   to the library when it is ordered. The server keeps a copy from that save on,
   so later library edits cannot change or stop the refit. On completion the

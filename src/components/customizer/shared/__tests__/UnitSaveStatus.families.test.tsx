@@ -11,8 +11,8 @@ import {
   SAVE_TEST_ID,
   saveFamilies,
 } from '../../tabs/__tests__/saveStateFamilies.test-support';
-import { UnitSaveStatus } from '../UnitSaveStatus';
 import { UnitSaveDetails } from '../UnitSaveSummary';
+import { LibraryStatusProbe } from './LibraryStatusProbe.test-support';
 
 beforeEach(clearSaveFamilies);
 afterEach(clearSaveFamilies);
@@ -38,7 +38,7 @@ it.each(saveFamilies)(
     const original = session.store.getState();
     render(
       <>
-        <UnitSaveStatus unitId={SAVE_TEST_ID} unitType={unitType} />
+        <LibraryStatusProbe unitId={SAVE_TEST_ID} unitType={unitType} />
         <UnitSaveDetails unitId={SAVE_TEST_ID} unitType={unitType} />
       </>,
     );
@@ -74,11 +74,11 @@ it('switches the same ID between family subscriptions without using a mech recei
     }),
   });
   const { rerender } = render(
-    <UnitSaveStatus unitId={SAVE_TEST_ID} unitType={UnitType.VEHICLE} />,
+    <LibraryStatusProbe unitId={SAVE_TEST_ID} unitType={UnitType.VEHICLE} />,
   );
   expect(screen.getByRole('status')).toHaveTextContent('In Library v2');
   rerender(
-    <UnitSaveStatus unitId={SAVE_TEST_ID} unitType={UnitType.INFANTRY} />,
+    <LibraryStatusProbe unitId={SAVE_TEST_ID} unitType={UnitType.INFANTRY} />,
   );
   expect(screen.getByRole('status')).toHaveTextContent('In Library v5');
   act(vehicle.editNested);
@@ -99,7 +99,9 @@ it('reports a changed receipt rather than crashing on an invalid intermediate na
       { id: 'vehicle', version: 2 },
     ),
   });
-  render(<UnitSaveStatus unitId={SAVE_TEST_ID} unitType={UnitType.VEHICLE} />);
+  render(
+    <LibraryStatusProbe unitId={SAVE_TEST_ID} unitType={UnitType.VEHICLE} />,
+  );
   expect(screen.getByRole('status')).toHaveTextContent('In Library v2');
   act(() => store.setState({ crewSize: -1 }));
   expect(screen.getByRole('status')).toHaveTextContent('Changed Since v2');

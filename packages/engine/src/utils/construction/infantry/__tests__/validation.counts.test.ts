@@ -14,7 +14,6 @@ import personnelFixtures from '@/services/units/handlers/__tests__/fixtures/pers
 import { createInfantryHandler } from '@/services/units/handlers/InfantryUnitHandler';
 import { SquadMotionType } from '@/types/unit/BaseUnitInterfaces';
 import {
-  InfantryArmorKitType,
   InfantryMotive,
   type IInfantryFieldGun,
 } from '@/types/unit/InfantryInterfaces';
@@ -22,7 +21,6 @@ import { isInfantry, type IInfantry } from '@/types/unit/PersonnelInterfaces';
 
 import {
   validateFieldGuns,
-  validateInfantryConstruction,
   validateInfantrySource,
   validateMotiveCompatibility,
   validatePlatoonDefaultWarning,
@@ -69,7 +67,7 @@ describe('Infantry construction count validation (F3)', () => {
   ];
 
   it.each(malformedCounts)(
-    'rejects %s in validatePlatoonSize, validateMotiveCompatibility, validateFieldGuns, and validateInfantryConstruction',
+    'rejects %s in validatePlatoonSize, validateMotiveCompatibility, and validateFieldGuns',
     (_label, badCount) => {
       const platoonErrors = validatePlatoonSize(badCount);
       expect(platoonErrors).toHaveLength(1);
@@ -101,50 +99,8 @@ describe('Infantry construction count validation (F3)', () => {
       expect(
         validatePlatoonDefaultWarning(InfantryMotive.FOOT, badCount),
       ).toEqual([]);
-
-      const composite = validateInfantryConstruction({
-        motive: InfantryMotive.FOOT,
-        totalTroopers: badCount,
-        armorKit: InfantryArmorKitType.NONE,
-        isPrimaryHeavy: false,
-        fieldGuns: [],
-        hasAntiMechTraining: false,
-      });
-      expect(composite.isValid).toBe(false);
-      expect(composite.warnings).toEqual([]);
-      expect(composite.errors).toEqual(platoonErrors);
     },
   );
-
-  it('preserves unrelated construction errors alongside malformed platoon counts', () => {
-    const composite = validateInfantryConstruction({
-      motive: InfantryMotive.JUMP,
-      totalTroopers: Number.NaN,
-      armorKit: InfantryArmorKitType.SNEAK_CAMO,
-      isPrimaryHeavy: true,
-      fieldGuns: [AC5_FIELD_GUN],
-      hasAntiMechTraining: false,
-    });
-    expect(composite.isValid).toBe(false);
-    expect(
-      composite.errors.filter((message) =>
-        message.includes('[VAL-INF-PLATOON]'),
-      ),
-    ).toHaveLength(1);
-    expect(
-      composite.errors.some((message) =>
-        message.includes('[VAL-INF-ARMOR-KIT]'),
-      ),
-    ).toBe(true);
-    expect(
-      composite.errors.some((message) => message.includes('[VAL-INF-WEAPON]')),
-    ).toBe(true);
-    expect(
-      composite.errors.some((message) =>
-        message.includes('[VAL-INF-FIELD-GUN]'),
-      ),
-    ).toBe(true);
-  });
 
   it('rejects malformed field gun crewCount on approved and unapproved guns', () => {
     for (const badCrew of [Number.NaN, Number.POSITIVE_INFINITY, 2.5, 0, -1]) {

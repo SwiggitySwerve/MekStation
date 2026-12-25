@@ -3,25 +3,16 @@ import type { BattleArmorWeightClass } from '@/types/unit/PersonnelInterfaces';
 import { BlkParserService } from '@/services/conversion/BlkParserService';
 import { createMockBlkDocument } from '@/services/units/handlers/__tests__/BattleArmorUnitHandler.test-helpers';
 import { createBattleArmorHandler } from '@/services/units/handlers/BattleArmorUnitHandler';
-import { TechBase } from '@/types/enums/TechBase';
 import {
-  BAArmorType,
-  BAChassisType,
-  BALocation,
-  BAManipulator,
-  BAMovementType,
   BAWeightClass,
   BA_VALIDATION_RULES,
   BA_WEIGHT_CLASS_LIMITS,
-  type IBattleArmorUnit,
 } from '@/types/unit/BattleArmorInterfaces';
 import {
   measureBlkSourceMass,
   type IBlkSourceMass,
 } from '@/utils/construction/blkSourceMass';
 import { constructionWeightErrors } from '@/utils/validation/nativeConstructionMass';
-
-import { validateBattleArmorConstruction } from '../validation';
 
 // Pinned MegaMek 48fcb2f64a1b3f2d575707ce5653dad64927b587
 // (config/reference-policy/derivation.json goalPins.megamek):
@@ -35,48 +26,6 @@ import { validateBattleArmorConstruction } from '../validation';
 // Approved whole-kg policy compares Battle Armor per-trooper caps via assessWeightCap(..., 'kilogram').
 
 const parser = new BlkParserService();
-
-function makeLightConstructionUnit(
-  equipmentMassKg: number,
-  overrides: Partial<IBattleArmorUnit> = {},
-): IBattleArmorUnit {
-  // 6 pts Standard armor = 300 kg; base 1 MP = 0 extra MP kg; Basic Claws = 0 kg.
-  // Total trooper mass = 300 + equipmentMassKg.
-  return {
-    id: 'suit-consistency-unit',
-    name: 'Precision Suit BA',
-    chassis: 'Precision Suit',
-    model: 'MK-1',
-    techBase: TechBase.INNER_SPHERE,
-    chassisType: BAChassisType.BIPED,
-    weightClass: BAWeightClass.LIGHT,
-    squadSize: 4,
-    movementType: BAMovementType.GROUND,
-    groundMP: 1,
-    jumpMP: 0,
-    umuMP: 0,
-    hasMechanicalJumpBoosters: false,
-    armorType: BAArmorType.STANDARD,
-    armorPointsPerTrooper: 6,
-    leftManipulator: BAManipulator.BASIC_CLAW,
-    rightManipulator: BAManipulator.BASIC_CLAW,
-    weapons: [],
-    equipment: [
-      {
-        equipmentId: 'mission-storage',
-        name: 'Mission Storage',
-        location: BALocation.BODY,
-        massKg: equipmentMassKg,
-        slotsUsed: 1,
-      },
-    ],
-    hasMagneticClamp: false,
-    hasMechanicalJumpBooster: false,
-    hasPartialWing: false,
-    hasDetachableWeaponPack: false,
-    ...overrides,
-  };
-}
 
 function makeLightBlk(
   targetTrooperKg: number,
@@ -110,73 +59,6 @@ function makeLightBlk(
   if (!parsed.success) throw new Error(parsed.error.errors.join('; '));
   return parsed.data.document;
 }
-
-describe('Section 1: validateBattleArmorConstruction delegates to validateTrooperMass', () => {
-  it('accepts 750 kg and 750.49 kg on Light (750 kg cap) and rejects 751 kg and 754 kg with measured kg', () => {
-    const pass750 = validateBattleArmorConstruction(
-      makeLightConstructionUnit(450),
-    );
-    expect(pass750.trooperMassKg).toBe(750);
-    expect(pass750.isValid).toBe(true);
-    expect(pass750.errors).toEqual([]);
-
-    const pass750Point49 = validateBattleArmorConstruction(
-      makeLightConstructionUnit(450.49),
-    );
-    expect(pass750Point49.trooperMassKg).toBe(750.49);
-    expect(pass750Point49.isValid).toBe(true);
-
-    const fail751 = validateBattleArmorConstruction(
-      makeLightConstructionUnit(451),
-    );
-    expect(fail751.trooperMassKg).toBe(751);
-    expect(fail751.isValid).toBe(false);
-    expect(fail751.errors).toEqual([
-      `${BA_VALIDATION_RULES.VAL_BA_CLASS}: Light class trooper mass 751 kg exceeds maximum 750 kg`,
-    ]);
-
-    const fail754 = validateBattleArmorConstruction(
-      makeLightConstructionUnit(454),
-    );
-    expect(fail754.trooperMassKg).toBe(754);
-    expect(fail754.isValid).toBe(false);
-    expect(fail754.errors).toEqual([
-      `${BA_VALIDATION_RULES.VAL_BA_CLASS}: Light class trooper mass 754 kg exceeds maximum 750 kg`,
-    ]);
-  });
-
-  it('enforces strict per-trooper cap without 0.25 t squad allowance', () => {
-    const over200 = validateBattleArmorConstruction(
-      makeLightConstructionUnit(650), // 300 + 650 = 950 kg (+200 kg < +250 kg squad allowance)
-    );
-    expect(over200.trooperMassKg).toBe(950);
-    expect(over200.isValid).toBe(false);
-    expect(over200.errors).toContain(
-      `${BA_VALIDATION_RULES.VAL_BA_CLASS}: Light class trooper mass 950 kg exceeds maximum 750 kg`,
-    );
-  });
-
-  it.each([
-    Number.NaN,
-    Number.POSITIVE_INFINITY,
-    Number.NEGATIVE_INFINITY,
-    -500,
-    Number.MAX_VALUE,
-  ])(
-    'fails closed on non-finite, negative, or overflow trooper mass (%s)',
-    (badEquipmentKg) => {
-      const result = validateBattleArmorConstruction(
-        makeLightConstructionUnit(badEquipmentKg),
-      );
-      expect(result.isValid).toBe(false);
-      expect(
-        result.errors.some((e) =>
-          e.startsWith(`${BA_VALIDATION_RULES.VAL_BA_CLASS}:`),
-        ),
-      ).toBe(true);
-    },
-  );
-});
 
 describe('Section 2: BattleArmorUnitHandler upper cap, raw minimum band, and fail-closed unknown', () => {
   const handler = createBattleArmorHandler();

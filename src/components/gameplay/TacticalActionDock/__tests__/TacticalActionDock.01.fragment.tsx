@@ -3,26 +3,16 @@ import { within } from '@testing-library/react';
 import * as H from './TacticalActionDock.test-helpers';
 
 const {
-  CoverLevel,
   GamePhase,
-  MovementType,
-  RangeBracket,
   TacticalActionDock,
   fireEvent,
   makeCombatInfo,
   makeCtx,
-  makeMovementInfo,
-  makePhysicalOption,
   makeWeapon,
   render,
   screen,
 } = H;
 
-type ICombatRangeHex = H.ICombatRangeHex;
-type IMovementRangeHex = H.IMovementRangeHex;
-type IPhysicalAttackOption = H.IPhysicalAttackOption;
-type ITacticalCommandContext = H.ITacticalCommandContext;
-type IWeaponStatus = H.IWeaponStatus;
 describe('TacticalActionDock', () => {
   it('Cancel dispatches local cancellation instead of undo', () => {
     const onAction = jest.fn();

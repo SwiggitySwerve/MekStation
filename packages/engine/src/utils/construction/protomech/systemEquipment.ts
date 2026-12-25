@@ -21,6 +21,7 @@ import type { IProtoMechMountedEquipment } from '@/types/unit/PersonnelInterface
 import { ProtoMechLocation } from '@/types/construction/UnitLocation';
 import { itemAt } from '@/utils/indexed';
 
+import { compactId } from './compactId';
 import {
   isProtoExtendedJumpJet,
   PROTO_EXTENDED_JUMP_JET_ID,
@@ -36,10 +37,7 @@ export const PROTO_MYOMER_BOOSTER_ID = 'CLMyomerBooster';
 export const PROTO_MAGNETIC_CLAMP_ID = 'ProtoMagneticClamp';
 
 function compactProtoSystemId(equipmentId: string): string {
-  return equipmentId
-    .replace(/-registry$/i, '')
-    .toLowerCase()
-    .replace(/[^a-z0-9]/g, '');
+  return compactId(equipmentId.replace(/-registry$/i, ''));
 }
 
 /**

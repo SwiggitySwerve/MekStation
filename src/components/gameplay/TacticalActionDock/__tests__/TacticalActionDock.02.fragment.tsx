@@ -1,10 +1,8 @@
 import * as H from './TacticalActionDock.test-helpers';
 
 const {
-  CoverLevel,
   GamePhase,
   MovementType,
-  RangeBracket,
   TacticalActionDock,
   fireEvent,
   makeCombatInfo,
@@ -16,11 +14,6 @@ const {
   screen,
 } = H;
 
-type ICombatRangeHex = H.ICombatRangeHex;
-type IMovementRangeHex = H.IMovementRangeHex;
-type IPhysicalAttackOption = H.IPhysicalAttackOption;
-type ITacticalCommandContext = H.ITacticalCommandContext;
-type IWeaponStatus = H.IWeaponStatus;
 describe('TacticalActionDock', () => {
   it('renders the projected multi-weapon volley before commit', () => {
     const onAction = jest.fn();

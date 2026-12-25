@@ -45,13 +45,6 @@ export const FUEL_POINTS_PER_TON: Record<AerospaceEngineType, number> = {
   [AerospaceEngineType.FUEL_CELL]: 60,
 };
 
-/**
- * Thrust points burned per thrust point used per turn.
- * Stored for future combat use (add-aerospace-combat-behavior).
- * Per TechManual: 1 thrust point costs 1 fuel point per hex of thrust applied.
- */
-export const FUEL_BURN_PER_THRUST_POINT = 1;
-
 // ============================================================================
 // Calculation Functions
 // ============================================================================

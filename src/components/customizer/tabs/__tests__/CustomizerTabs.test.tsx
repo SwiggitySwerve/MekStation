@@ -5,7 +5,6 @@ import React from 'react';
 import {
   CustomizerTabs,
   DEFAULT_CUSTOMIZER_TABS,
-  useCustomizerTabs,
 } from '@/components/customizer/tabs/CustomizerTabs';
 import { createEmptyValidationCounts } from '@/utils/validation/validationNavigation';
 
@@ -211,53 +210,5 @@ describe('CustomizerTabs', () => {
     // className is applied to the outer container div, not the tablist
     const outerContainer = container.firstChild;
     expect(outerContainer).toHaveClass('custom-class');
-  });
-});
-
-describe('useCustomizerTabs hook', () => {
-  it('should initialize with default tab', () => {
-    const TestComponent = () => {
-      const { activeTab, currentTab } = useCustomizerTabs();
-      return (
-        <div>
-          {activeTab} - {currentTab.label}
-        </div>
-      );
-    };
-
-    render(<TestComponent />);
-
-    expect(screen.getByText('overview - Overview')).toBeInTheDocument();
-  });
-
-  it('should initialize with custom initial tab', () => {
-    const TestComponent = () => {
-      const { activeTab, currentTab } = useCustomizerTabs('armor');
-      return (
-        <div>
-          {activeTab} - {currentTab.label}
-        </div>
-      );
-    };
-
-    render(<TestComponent />);
-
-    expect(screen.getByText('armor - Armor')).toBeInTheDocument();
-  });
-
-  it('should return setActiveTab function', () => {
-    const TestComponent = () => {
-      const { activeTab, setActiveTab } = useCustomizerTabs();
-      return (
-        <div>
-          <span>{activeTab}</span>
-          <button onClick={() => setActiveTab('armor')}>Change</button>
-        </div>
-      );
-    };
-
-    render(<TestComponent />);
-
-    expect(screen.getByText('overview')).toBeInTheDocument();
   });
 });

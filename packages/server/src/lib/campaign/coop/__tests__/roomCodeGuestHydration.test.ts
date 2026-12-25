@@ -186,7 +186,6 @@ describe('composeRoomCodeGuestState', () => {
       CAMPAIGN_ID,
       [genesis(500_000)],
       items,
-      'epoch-a',
       TS,
       'pid_host',
     );
@@ -341,7 +340,6 @@ describe('room-code guest hydration source-only private envelope', () => {
       LEAK_CAMPAIGN_ID,
       [leakGenesis()],
       built.page.items,
-      built.page.deliveryEpochId,
       EVENT_TS,
       'pid_host',
     );

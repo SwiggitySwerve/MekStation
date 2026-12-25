@@ -67,7 +67,6 @@ export interface IRosterView {
   readonly reserve: readonly SerializedCampaignRosterEntry[];
   readonly unlinkedRepairs: readonly IRepairTicket[];
   readonly counts: Readonly<Record<MissionReadinessUnitStatus, number>>;
-  readonly activeRepairs: number;
 }
 
 export const ELIGIBILITY_LABEL: Record<MissionReadinessUnitStatus, string> = {
@@ -250,6 +249,5 @@ export function buildRosterView(desk: ISoloOperationDesk): IRosterView {
     reserve: desk.pilots.filter((p) => !assigned.has(p.pilotId)),
     unlinkedRepairs: repairs.filter((t) => !unitIds.has(t.unitId)),
     counts,
-    activeRepairs: repairs.length,
   };
 }

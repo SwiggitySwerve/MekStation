@@ -18,14 +18,6 @@ export type ContentHashFn = (
 ) => Promise<string | null>;
 
 /**
- * Content data function type
- */
-export type ContentDataFn = (
-  itemId: string,
-  contentType: ShareableContentType | 'folder',
-) => Promise<string | null>;
-
-/**
  * Item name resolver — returns a human-readable display name for a
  * conflicting item so conflict records aren't labelled with raw ids.
  */

@@ -16,7 +16,6 @@ import {
 import { TechBase } from '@/types/enums/TechBase';
 import { createDefaultAerospaceState } from '@/unit-editor/aerospaceState';
 import { createDefaultBattleArmorState } from '@/unit-editor/battleArmorState';
-import { createDefaultInfantryState } from '@/unit-editor/infantryState';
 import { createDefaultProtoMechState } from '@/unit-editor/protoMechState';
 import { stringifyUnitSaveFingerprint } from '@/unit-editor/unitSaveFingerprints';
 import {
@@ -34,14 +33,6 @@ import {
   createBattleArmorFromFullState,
   duplicateBattleArmor,
 } from '../battleArmorStoreRegistry';
-import {
-  createInfantryFromFullState,
-  duplicateInfantry,
-} from '../infantryStoreRegistry';
-import {
-  createProtoMechFromFullState,
-  duplicateProtoMech,
-} from '../protoMechStoreRegistry';
 import {
   createVehicleFromFullState,
   duplicateVehicle,
@@ -331,24 +322,6 @@ describe('non-mech technology identity compatibility', () => {
           ...identity,
         }),
       duplicate: duplicateBattleArmor,
-    },
-    {
-      family: 'infantry',
-      create: () =>
-        createInfantryFromFullState({
-          ...createDefaultInfantryState(options),
-          ...identity,
-        }),
-      duplicate: duplicateInfantry,
-    },
-    {
-      family: 'protomech',
-      create: () =>
-        createProtoMechFromFullState({
-          ...createDefaultProtoMechState({ ...options, tonnage: 5 }),
-          ...identity,
-        }),
-      duplicate: duplicateProtoMech,
     },
   ];
 

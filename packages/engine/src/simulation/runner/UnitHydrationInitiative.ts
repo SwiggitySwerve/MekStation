@@ -1,14 +1,13 @@
 import type { IFullUnit } from '@/services/units/CanonicalUnitService';
 import type { IInitiativeEquipmentProfile } from '@/types/gameplay';
 
+import { normalizeEquipmentSignalKey } from '@/utils/equipment/equipmentNameKeys';
+
 import {
   criticalSlotsFromFullUnit,
   equipmentSignalsFromFullUnit,
 } from './UnitHydrationEquipment';
-import {
-  normalizeCriticalSlotText,
-  normalizeEquipmentSignalKey,
-} from './UnitHydrationText';
+import { normalizeCriticalSlotText } from './UnitHydrationText';
 
 function initiativeStringField(
   source: Record<string, unknown> | undefined,

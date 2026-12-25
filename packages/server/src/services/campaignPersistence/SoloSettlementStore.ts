@@ -4,6 +4,7 @@
  */
 import type Database from 'better-sqlite3';
 
+import { tableExists } from '@/services/persistence/tableExists';
 import {
   settlementReceiptSchema,
   type SoloSettlementReceipt,
@@ -82,11 +83,7 @@ export function settledSoloOperations(
   ownerId: string,
   applied: ReadonlySet<string>,
 ): SoloSettlementReceipt[] {
-  const installed = db
-    .prepare(
-      "SELECT 1 FROM sqlite_master WHERE type='table' AND name='solo_battle_receipts'",
-    )
-    .get();
+  const installed = tableExists(db, 'solo_battle_receipts');
   if (!installed) return [];
   // Check both sides of the local record without loading any battle log.
   // An older, converted mission need not have a battle in this database.

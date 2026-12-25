@@ -381,7 +381,6 @@ function handleLobbyPeerDisconnect(
     : writeLobbyState(runtime, {
         ...state,
         guestPeerId: null,
-        guestLoadout: state.guestLoadout,
         hostReady: false,
         guestReady: false,
       });
