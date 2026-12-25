@@ -39,6 +39,7 @@ export function checkName(reasonCode?: string, reason?: string): string {
   if (reasonCode === PSRTrigger.OutOfControl) return 'Control roll';
   if (reasonCode === PSRTrigger.StructuralStress) return 'Structure check';
   if (reasonCode === PSRTrigger.GForces) return 'G-force check';
+  if (reasonCode === PSRTrigger.BombBayHit) return 'Bomb bay';
   return boosterCheckName(reasonCode) ?? 'Piloting check';
 }
 
@@ -73,6 +74,11 @@ export function pilotingResultText(check: IPSRResolvedPayload): string {
     typeof passed !== 'boolean'
   )
     return checkLabel(check);
+  if (check.reasonCode === PSRTrigger.BombBayHit)
+    return checkLabel(
+      check,
+      `${passed ? 'holds' : 'explodes'} (rolled ${roll}, explodes on ${targetNumber}+)`,
+    );
   const verdict = passed ? 'passed' : 'failed';
   const label = check.edgeSuperseded
     ? 'replaced by Edge'

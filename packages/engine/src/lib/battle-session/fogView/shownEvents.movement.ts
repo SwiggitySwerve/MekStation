@@ -98,6 +98,7 @@ const FLIGHT: IRule = {
     exit: 'contact',
     entered: 'contact',
     bombs: 'exact',
+    bayBombs: 'exact',
   } satisfies Record<
     keyof NonNullable<IMovementDeclaredPayload['flight']>,
     Field

@@ -146,12 +146,17 @@ export function clampOrders(orders: IAircraftOrders): IAircraftOrders {
 export function velocityLimits(
   unit: IUnitGameState,
   grid: IHexGrid,
-  { bombs, entry }: Pick<IAircraftOrders, 'bombs' | 'entry'>,
+  {
+    bombs,
+    bayBombs,
+    entry,
+  }: Pick<IAircraftOrders, 'bombs' | 'bayBombs' | 'entry'>,
 ): { readonly min: number; readonly max: number } {
   const straight = {
     ...defaultOrders(unit, grid),
     ...(entry ? { entry } : {}),
     ...(bombs ? { bombs } : {}),
+    ...(bayBombs ? { bayBombs } : {}),
   };
   const accepts = (velocity: number) =>
     planFlight(unit, { ...straight, velocity }, grid).ok;
@@ -280,7 +285,7 @@ export function flightPlan(
     reason: flightAttackBlockedReason(flown, enemy),
   }));
   const refused = refusals.filter(({ reason }) => reason !== undefined);
-  const aircraft = flyingAircraft(withBombs(unit, orders.bombs));
+  const aircraft = flyingAircraft(withBombs(unit, orders));
 
   return {
     ok: true,

@@ -7,7 +7,7 @@ import type { ICombatLog } from '@/types/gameplay/GameSessionStateTypes';
 import type { IHexFireLog } from '@/utils/gameplay/hexAttack';
 
 import { bombTargets } from '@/lib/battle-session/planning/bombRuns';
-import { bombsToLoad, carriedBombs } from '@/utils/gameplay/aerospace/bombs';
+import { bombsForOneTurn, bombsToLoad } from '@/utils/gameplay/aerospace/bombs';
 import {
   BOMBS_PER_THRUST,
   effectiveSafeThrust,
@@ -56,7 +56,7 @@ export function chooseAIBombing(
   known: Readonly<Record<string, IUnitGameState>>,
 ): IBombOrder | undefined {
   const attacker = session.currentState.units[attackerId];
-  const load = carriedBombs(attacker);
+  const load = bombsForOneTurn(attacker);
   if (!attacker || !load) return undefined;
   const [target] = bombTargets(known, attacker);
   const foes = target?.units.filter(({ side }) => side !== attacker.side);

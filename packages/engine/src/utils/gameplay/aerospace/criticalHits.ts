@@ -270,15 +270,25 @@ function pickGun(
 }
 
 /**
+ * What an explosion aboard takes off the structure: half with CASE anywhere on
+ * the aircraft (TWDamageManager.java:1418-1425, Aero.java:1951-1961). It skips
+ * the armor.
+ */
+export function halvedByCase(
+  damage: number,
+  unit: Pick<IStruckAircraft, 'caseProtection'>,
+): number {
+  return Object.keys(unit.caseProtection ?? {}).length > 0
+    ? Math.floor(damage / 2)
+    : damage;
+}
+
+/**
  * The structure a destroyed gun's explosion takes: a tenth, at least 1
- * (TWGameManager.java:24575-24583), halved by CASE anywhere on the aircraft
- * (TWDamageManager.java:1418-1425, Aero.java:1951-1961). It skips the armor.
+ * (TWGameManager.java:24575-24583).
  */
 function structureLost(damage: number, unit: IStruckAircraft): number {
-  const tenth = Math.max(1, Math.floor(damage / 10));
-  return Object.keys(unit.caseProtection ?? {}).length > 0
-    ? Math.floor(tenth / 2)
-    : tenth;
+  return halvedByCase(Math.max(1, Math.floor(damage / 10)), unit);
 }
 
 /** Implants that shrug off a crew hit (TWGameManager.java:21484-21494). */

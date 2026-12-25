@@ -386,6 +386,7 @@ const aerospaceInitSchema = z
     fuelPoints: finiteNumber,
     fuelRate: z.union([z.literal(0), z.literal(0.5)]).optional(),
     bombCapacity: finiteNumber.optional(),
+    bayCapacity: finiteNumber.optional(),
     safeThrust: finiteNumber,
     maxThrust: finiteNumber,
     altitude: finiteNumber.optional(),

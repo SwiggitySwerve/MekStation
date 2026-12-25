@@ -252,6 +252,7 @@ export const FlyIntentSchema = z.object({
         .optional(),
       leaveForGood: z.literal(true).optional(),
       bombs: bombLoad.strict().optional(),
+      bayBombs: bombLoad.strict().optional(),
     })
     .strict(),
 });

@@ -116,7 +116,7 @@ export function applyMovementDeclared(
       units: withStoresLoaded(
         { ...state.units, [payload.unitId]: updatedUnit },
         payload.unitId,
-        payload.flight?.bombs,
+        payload.flight,
       ),
     },
     payload.unitId,

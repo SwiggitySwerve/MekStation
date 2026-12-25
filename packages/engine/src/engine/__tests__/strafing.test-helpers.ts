@@ -18,7 +18,7 @@ export const fighter = adapted(
 );
 
 /** Stand the units where the test wants them; deployment picks its own hexes. */
-function place(
+export function place(
   session: InteractiveSession,
   places: Readonly<Record<string, IHexCoordinate>>,
 ): void {

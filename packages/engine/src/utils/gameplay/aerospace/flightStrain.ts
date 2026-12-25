@@ -7,22 +7,15 @@ import type { IUnitGameState } from '@/types/gameplay';
 import type { ICombatLog } from '@/types/gameplay/GameSessionStateTypes';
 
 import { PSRTrigger } from '@/types/gameplay';
-import { AerospaceArc } from '@/types/unit/AerospaceInterfaces';
 
 import type { IAerospaceCombatState } from './state';
 
 import { roll2d6, type D6Roller } from '../diceTypes';
-import { ejectionEvents, hasAutomaticSeat, recordedRules } from '../ejection';
-import {
-  createDamageAppliedEvent,
-  createPSRResolvedEvent,
-} from '../gameEvents';
-import { appendUnitDestroyedEvent } from '../gameSessionAttackResolutionHelpers';
+import { createPSRResolvedEvent } from '../gameEvents';
 import { appendEvent } from '../gameSessionEvents';
 import { appendPilotDamage } from '../unitFall';
 import { controlRollTarget } from './controlRoll';
-import { AerospaceEventType } from './events';
-import { getArcArmor } from './state';
+import { appendStructureLoss } from './structureLoss';
 
 export interface IStrainCheck {
   readonly reasonCode: PSRTrigger.StructuralStress | PSRTrigger.GForces;
@@ -83,74 +76,6 @@ export function strainChecks(
   );
 }
 
-/** One point of structure lost; the last one fires the seat first. */
-function appendStructureLoss<Log extends ICombatLog>(
-  log: Log,
-  unit: IUnitGameState,
-  state: IAerospaceCombatState,
-  d6Roller: D6Roller,
-): Log {
-  const { phase, turn } = log.currentState;
-  const newSI = state.currentSI - 1;
-  const destroyed = newSI <= 0;
-  const left =
-    destroyed && hasAutomaticSeat(unit, recordedRules(log.events))
-      ? ejectionEvents(log, unit.id, { d6Roller, reason: 'automatic' }).reduce(
-          appendEvent,
-          log,
-        )
-      : log;
-  const event = createDamageAppliedEvent({
-    gameId: left.id,
-    sequence: left.events.length,
-    turn,
-    phase,
-    unitId: unit.id,
-    sourceUnitId: unit.id,
-    // No location is rolled; the armor there stays as it is.
-    location: AerospaceArc.NOSE,
-    damage: 1,
-    // MegaMek lowers the structure alone, which is no damage of the phase.
-    phaseDamage: 0,
-    armorRemaining: getArcArmor(state, AerospaceArc.NOSE),
-    structureRemaining: newSI,
-    locationDestroyed: destroyed,
-    aerospaceState: {
-      ...state,
-      currentSI: newSI,
-      ...(destroyed && { destroyed: true }),
-    },
-    aerospaceEvents: [
-      {
-        type: AerospaceEventType.SI_REDUCED,
-        unitId: unit.id,
-        previousSI: state.currentSI,
-        newSI,
-        damageApplied: 1,
-        halvedFrom: 1,
-      },
-      ...(destroyed
-        ? [
-            {
-              type: AerospaceEventType.UNIT_DESTROYED as const,
-              unitId: unit.id,
-              cause: 'si_zero' as const,
-            },
-          ]
-        : []),
-    ],
-  });
-  const hurt = appendEvent(left, event);
-  return destroyed
-    ? appendUnitDestroyedEvent(hurt, {
-        turn,
-        phase,
-        unitId: unit.id,
-        cause: 'damage',
-      })
-    : hurt;
-}
-
 /**
  * Roll for each hex of a flight just recorded. A failure costs a point of
  * structure or wounds the pilot, and the next hex is rolled with what is left.
@@ -194,7 +119,7 @@ export function appendFlightStrain<Log extends ICombatLog>(
     const state = aeroStateOf(unit);
     if (!unit || !state) return current;
     if (fails(structureCheck(unit, thrust), unit, true)) {
-      current = appendStructureLoss(current, unit, state, d6Roller);
+      current = appendStructureLoss(current, unit, 1, d6Roller);
       unit = unitNow();
       if (!unit || unit.destroyed) return current;
     }
