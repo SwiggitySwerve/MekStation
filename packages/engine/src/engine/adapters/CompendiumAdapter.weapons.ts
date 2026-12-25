@@ -25,6 +25,7 @@ import { mountAmmoWeaponType } from '@/utils/gameplay/ammoTracking/state';
 import { isEnergyWeapon } from '@/utils/gameplay/ammoTracking/weapons';
 import { linkMachineGunArrays } from '@/utils/gameplay/machineGunArrays';
 import {
+  torpedoLauncherId,
   torpedoMount,
   torpedoWeaponName,
 } from '@/utils/gameplay/underwaterAttacks';
@@ -42,6 +43,9 @@ import {
   canonicalizeWeaponId,
   getWeaponData,
 } from './CompendiumAdapter.weaponData';
+
+/** `issrm4os`: how a vehicle lists a launcher with a single salvo. */
+const COMPACT_ONE_SHOT = /\di?os$/i;
 
 export type AdaptableEquipmentItem = Readonly<Record<string, unknown>> & {
   readonly id?: string;
@@ -101,7 +105,8 @@ export function extractWeapons(
     )
       continue;
     const canonicalId = canonicalizeWeaponId(sourceWeaponId);
-    const catalogData = getWeaponData(sourceWeaponId);
+    const launcherId = torpedoLauncherId(sourceWeaponId);
+    const catalogData = getWeaponData(launcherId);
     if (!catalogData) {
       logger.warn(
         `[CompendiumAdapter] Weapon id "${sourceWeaponId}" on unit "${unitId}" ` +
@@ -121,7 +126,7 @@ export function extractWeapons(
       'locationKey',
     );
     const data = technologyOf(catalogData, location);
-    const torpedo = torpedoMount(sourceWeaponId);
+    const torpedo = torpedoMount(launcherId);
     weapons.push({
       ...data,
       id: `${unitId}-${canonicalId}-${count}`,
@@ -130,7 +135,8 @@ export function extractWeapons(
       ...torpedo,
       ...(torpedo && { name: torpedoWeaponName(data.name) }),
       ...mountAmmoWeaponType(sourceWeaponId),
-      ...(isOneShotMissileBVWeapon(sourceWeaponId) &&
+      ...((isOneShotMissileBVWeapon(sourceWeaponId) ||
+        COMPACT_ONE_SHOT.test(sourceWeaponId)) &&
         !isEnergyWeapon(data.name) && { isOneShot: true }),
       location,
       ...weaponMountArcsFromEquipment(item, unitData),
