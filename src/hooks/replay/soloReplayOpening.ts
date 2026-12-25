@@ -76,6 +76,7 @@ function placedAsRecorded(
     payload.units,
     campaignDeployment ? payload.config.mapRadius : undefined,
     occupancy,
+    payload.config.deployRow,
   );
   return payload.units.every(({ id }, index) => {
     const unit = openingState.units[id];

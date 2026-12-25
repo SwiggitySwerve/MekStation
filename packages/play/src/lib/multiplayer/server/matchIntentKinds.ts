@@ -32,6 +32,7 @@ export const MATCH_INTENT_KINDS = {
   Concede: { route: 'engine' },
   Eject: { route: 'engine' },
   Withdraw: { route: 'engine' },
+  RevealUnit: { route: 'engine' },
   OccupySeat: { route: 'lobby', hostOnly: false, statuses: ['lobby'] },
   LeaveSeat: { route: 'lobby', hostOnly: false, statuses: ['lobby'] },
   ReassignSeat: { route: 'lobby', hostOnly: true, statuses: ['lobby'] },
