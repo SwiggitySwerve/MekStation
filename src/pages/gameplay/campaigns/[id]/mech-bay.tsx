@@ -21,6 +21,7 @@ import { useAssignedDesignAdmissions } from '@/lib/campaign/readiness/useAssigne
 import { useCombatCatalog } from '@/lib/campaign/readiness/useCombatCatalog';
 import { useReadinessAuthority } from '@/lib/campaign/readiness/useReadinessAuthority';
 import { refitWait } from '@/lib/campaign/refit/refitDelivery';
+import { refitTechnicians } from '@/lib/campaign/refit/refitTechnicians';
 import { orderRefund } from '@/lib/campaign/repair/orderPayment';
 import * as CampaignShell from '@/pages-modules/gameplay/campaigns/campaignPageShell';
 import { listCampaignSavedDesigns } from '@/services/units/listCampaignSavedDesigns';
@@ -253,6 +254,14 @@ export default function MechBayPage(): React.ReactElement {
         waitFor={(orderId) => refitWait(campaign, orderId)}
         orders={campaign.refitOrders ?? []}
         unitNames={new Map(units.map((u) => [u.unitId, u.unitName]))}
+        technicianNames={
+          new Map(
+            Array.from(
+              refitTechnicians(campaign.refitOrders ?? [], pilots),
+              ([orderId, { pilotName }]) => [orderId, pilotName],
+            ),
+          )
+        }
         readOnly={campaign.coopSession?.mode === 'guest'}
         refundOf={(paid) => orderRefund(campaign, paid)}
         onCancel={async (orderId) => {

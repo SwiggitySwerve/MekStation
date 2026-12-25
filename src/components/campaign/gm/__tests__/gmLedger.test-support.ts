@@ -36,6 +36,10 @@ export function previewCorrection(type: string = 'funds'): void {
       target: { value: '2' },
     });
   }
+  if (type === 'unit-condition') {
+    const ready = screen.getByTestId<HTMLInputElement>('gm-ledger-set-ready');
+    if (!ready.checked) fireEvent.click(ready);
+  }
   fireEvent.change(screen.getByTestId('gm-ledger-reason'), {
     target: { value: 'Table ruling' },
   });

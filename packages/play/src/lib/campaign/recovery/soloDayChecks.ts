@@ -53,7 +53,7 @@ import { deriveRosterReadiness } from '@/types/campaign/RosterUnitProjection';
 import { isUnitCombatReady } from '@/types/campaign/UnitCombatState';
 import { plural } from '@/utils/formatting/plural';
 
-/** The saved roster once those who left a vehicle's crew are out of it. */
+/** The saved roster once those who left a unit's crew are out of it. */
 function withSettledCrews(
   roster: SerializedCampaignRosterState,
 ): SerializedCampaignRosterState {

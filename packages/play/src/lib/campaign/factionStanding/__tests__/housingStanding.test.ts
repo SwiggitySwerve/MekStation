@@ -40,7 +40,8 @@ function company(
   const options: Record<string, unknown> = {
     ...createDefaultCampaignOptions(),
     useRoleBasedSalaries: true,
-    useFoodAndHousing: true,
+    payForFood: true,
+    payForHousing: true,
     trackFactionStanding: true,
   };
   delete options.standingChangesHousing;

@@ -5,6 +5,7 @@ import type { IStarSystem } from '@/types/starmap/StarSystem';
 
 import { CampaignFactList } from '@/components/campaign/CampaignFactList';
 import { CampaignPanel } from '@/components/campaign/CampaignPanel';
+import { HostOnly } from '@/components/campaign/coop/HostOnly';
 import { StarmapDisplay } from '@/components/campaign/StarmapDisplay';
 import {
   formatTravelReason,
@@ -294,19 +295,22 @@ function CampaignStarmap({
             lens={selectedLens}
             isCurrentSystem={selectedIsCurrentSystem}
           />
-          <Button
-            variant="primary"
-            fullWidth
-            onClick={handleTravel}
-            disabled={!canApproveTravel}
-            aria-describedby={
-              travelActionReason ? 'starmap-travel-why' : undefined
-            }
-            className="mt-4"
-            data-testid="starmap-travel-btn"
-          >
-            Approve Travel
-          </Button>
+          <div className="mt-4">
+            <HostOnly to="move the company">
+              <Button
+                variant="primary"
+                fullWidth
+                onClick={handleTravel}
+                disabled={!canApproveTravel}
+                aria-describedby={
+                  travelActionReason ? 'starmap-travel-why' : undefined
+                }
+                data-testid="starmap-travel-btn"
+              >
+                Approve Travel
+              </Button>
+            </HostOnly>
+          </div>
           {travelActionReason ? (
             <p
               id="starmap-travel-why"
