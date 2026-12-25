@@ -25,6 +25,7 @@ export function createDefaultCampaignOptions(): ICampaignOptions {
     xpPerMission: 1,
     xpPerKill: 1,
     xpCostMultiplier: 1.0,
+    useTradeSkills: true,
     trackTimeInService: true,
     useEdge: true,
 

@@ -40,6 +40,7 @@ export const CAMPAIGN_OPTION_SECTIONS: readonly IOptionSection[] = [
       { key: 'missionSuccessXP', whenAbsent: 0 },
       { key: 'missionOutstandingXP', whenAbsent: 0 },
       { key: 'xpCostMultiplier' },
+      { key: 'useTradeSkills', whenAbsent: false },
       { key: 'awardVeterancyAbilities', whenAbsent: false },
       { key: 'useAgingEffects', whenAbsent: false },
     ],

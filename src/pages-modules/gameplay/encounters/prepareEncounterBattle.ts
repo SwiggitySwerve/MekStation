@@ -88,13 +88,14 @@ export async function prepareEncounterBattle({
   const prepared = await buildPreparedBattleData({
     playerForce,
     opponentForce,
-    // A crewed unit fights with its crew's skills.
+    // A unit fights with its crew's skills, in its own trade.
     pilots: own
       ? withCrewSkills(
           pilots,
           own.units,
-          getCampaignStore().getState().campaign?.unitMaxStates,
+          shared?.unitMaxStates,
           own.pilots,
+          shared?.options ?? {},
         )
       : pilots,
     campaignRoster: roster,

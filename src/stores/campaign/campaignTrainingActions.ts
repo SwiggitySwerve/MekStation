@@ -1,6 +1,7 @@
 /** Training a pilot's skill for the campaign's money. */
 import type { IPilot, IPilotSkills } from '@/types/pilot/PilotInterfaces';
 
+import { keptSkills } from '@/lib/campaign/personnel/tradeSkills';
 import {
   skillTrainingPrice,
   skillTrainingRefusal,
@@ -33,22 +34,34 @@ export async function trainForMoney(
   const reason = skillTrainingRefusal(price, finances.balance.amount);
   if (reason) return { applied: false, reason };
   const rating = pilot.skills[skill] - 1;
-  const trained = await commitRosterChange(campaign, (roster) => roster, {
-    forces,
-    finances: {
-      ...finances,
-      ...recordTransaction(finances, {
-        id: trainingTransactionId(
-          { pilotId: pilot.id, skill, rating },
-          currentDate,
-        ),
-        type: TransactionType.Expense,
-        amount: new Money(price),
-        date: currentDate,
-        description: `${skill === 'gunnery' ? 'Gunnery' : 'Piloting'} ${rating} training for ${pilot.name}`,
-      }),
+  const trained = await commitRosterChange(
+    campaign,
+    // Only the first trade gets better, in the same save.
+    (roster) => ({
+      ...roster,
+      pilots: roster.pilots.map((entry) =>
+        entry.pilotId === pilot.id
+          ? { ...entry, ...keptSkills(entry, skill, pilot.skills, options) }
+          : entry,
+      ),
+    }),
+    {
+      forces,
+      finances: {
+        ...finances,
+        ...recordTransaction(finances, {
+          id: trainingTransactionId(
+            { pilotId: pilot.id, skill, rating },
+            currentDate,
+          ),
+          type: TransactionType.Expense,
+          amount: new Money(price),
+          date: currentDate,
+          description: `${skill === 'gunnery' ? 'Gunnery' : 'Piloting'} ${rating} training for ${pilot.name}`,
+        }),
+      },
     },
-  });
+  );
   return trained.committed
     ? { applied: true }
     : { applied: false, reason: trained.reason };

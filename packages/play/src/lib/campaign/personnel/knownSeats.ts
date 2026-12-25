@@ -1,7 +1,8 @@
 /**
- * Whom a 'Mech's cockpit or a small craft seats. New limits carry it. Limits
- * saved before that are not changed: each load, and each launch on the server,
- * reads it from the design again and keeps it here, in memory only.
+ * Whom a 'Mech's cockpit or a small craft seats, and the trade a unit asks for.
+ * New limits carry both. Limits saved before that are not changed: each load,
+ * and each launch on the server, reads them from the design again and keeps
+ * them here, in memory only.
  */
 import type {
   IUnitMaxState,
@@ -12,18 +13,25 @@ import type { MechCrewType } from '@/types/pilot/MechCrewType';
 import { CampaignPersonnelRole } from '@/types/campaign/enums/CampaignPersonnelRole';
 
 type Seats = Pick<IUnitMaxState, 'mechCrew' | 'vesselCrew'>;
-type CrewLimits = (Pick<IUnitMaxState, 'crewRole'> & Seats) | undefined;
+type Read = Pick<IUnitMaxState, 'crewRole'> & Seats;
+type CrewLimits = Read | undefined;
 
-const known = new Map<string, Seats>();
+const known = new Map<string, Read>();
 const listeners = new Set<() => void>();
 
 /** By content, because a refresh reads the same limits as new objects. */
-const remembered = (limits: CrewLimits): Seats | undefined =>
+const remembered = (limits: CrewLimits): Read | undefined =>
   known.get(JSON.stringify(limits));
 
 /** Limits of this trade, or older ones that do not name a trade either. */
 const mayBe = (limits: CrewLimits, trade: CampaignPersonnelRole): boolean =>
   limits !== undefined && (limits.crewRole ?? trade) === trade;
+
+/** The trade the unit asks for; undefined while nobody has read it. */
+export const crewRoleOf = (
+  limits: CrewLimits,
+): CampaignPersonnelRole | undefined =>
+  limits?.crewRole ?? remembered(limits)?.crewRole;
 
 /** Null for one pilot; undefined for other units and while nobody has read it. */
 export function mechCrewOf(
@@ -57,8 +65,11 @@ export const lacksSeats = (limits: CrewLimits): boolean =>
   mechCrewOf(limits) === undefined &&
   vesselCrewOf(limits) === undefined;
 
-export function rememberSeats(limits: IUnitMaxState, seats: Seats): void {
-  const read = seats.mechCrew !== undefined || seats.vesselCrew !== undefined;
+export function rememberSeats(limits: IUnitMaxState, seats: Read): void {
+  const read =
+    seats.mechCrew !== undefined ||
+    seats.vesselCrew !== undefined ||
+    (seats.crewRole !== undefined && crewRoleOf(limits) === undefined);
   if (!read || !lacksSeats(limits)) return;
   known.set(JSON.stringify(limits), seats);
   listeners.forEach((listener) => listener());

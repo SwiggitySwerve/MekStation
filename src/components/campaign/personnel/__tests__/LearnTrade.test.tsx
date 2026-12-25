@@ -18,6 +18,7 @@ import {
 } from '@/stores/campaign/__tests__/campaignDayWorld.test-helpers';
 import {
   chooseSecondJob,
+  keepLaterTrades,
   learnTrade,
   trainCommandSkill,
 } from '@/stores/campaign/campaignPersonnelActions';
@@ -75,6 +76,61 @@ it('spends the record’s experience and makes the trade the second job', async 
   expect(screen.getByLabelText<HTMLSelectElement>('Second Job').value).toBe(
     Role.VEHICLE_DRIVER,
   );
+});
+
+it('starts a trade at 8, trains it alone, and keeps it when the first trade improves', async () => {
+  const world = await openWorld(2000);
+  world.store.getState().updateCampaign({
+    options: {
+      ...world.store.getState().campaign!.options,
+      useTradeSkills: true,
+    },
+  });
+  const { gunnery, piloting } = serverPilot(world.pilotId)!.skills;
+  const xp = () => serverPilot(world.pilotId)!.career!.xp;
+  const start = xp();
+  render(<ServicePanel pilotId={world.pilotId} />);
+  expect(screen.queryByTestId('trade-skills')).toBeNull();
+  await act(async () => {
+    const learned = learnTrade(world.pilotId, Role.VEHICLE_DRIVER);
+    await drain(world.held);
+    await learned;
+  });
+  expect(start - xp()).toBe(40);
+  expect(rosterEntry(world.pilotId).tradeSkills).toEqual({
+    'Gunnery/Vehicle': 8,
+    'Piloting/Ground': 8,
+  });
+
+  fireEvent.click(
+    screen.getByRole('button', {
+      name: 'Train Gunnery as Vehicle Driver (10 XP)',
+    }),
+  );
+  await act(() => drain(world.held));
+  expect(start - xp()).toBe(50);
+  expect(rosterEntry(world.pilotId).tradeSkills).toEqual({
+    'Gunnery/Vehicle': 7,
+    'Piloting/Ground': 8,
+  });
+  // The pilot record is untouched.
+  expect(serverPilot(world.pilotId)!.skills).toEqual({ gunnery, piloting });
+  expect(screen.getByTestId('trade-skills').textContent).toContain(
+    'Gunnery 7 · Piloting 8',
+  );
+
+  // A trade from before the option has no value of its own yet.
+  useCampaignRosterStore
+    .getState()
+    .applyPilotPatches(new Map([[world.pilotId, { tradeSkills: undefined }]]));
+  await act(async () => {
+    const kept = keepLaterTrades(vaultPilot(world.pilotId)!, 'gunnery');
+    await drain(world.held);
+    expect(await kept).toBeUndefined();
+  });
+  expect(rosterEntry(world.pilotId).tradeSkills).toEqual({
+    'Gunnery/Vehicle': gunnery,
+  });
 });
 
 it('sends nothing for a co-op guest, who cannot pay for either', async () => {

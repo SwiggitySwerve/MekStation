@@ -2187,6 +2187,7 @@
   "packages/play/src/lib/campaign/personnel/__tests__/crewTrade.test.ts",
   "packages/play/src/lib/campaign/personnel/__tests__/pilotSeats.test.ts",
   "packages/play/src/lib/campaign/personnel/__tests__/toughness.test.ts",
+  "packages/play/src/lib/campaign/personnel/__tests__/tradeSkills.test.ts",
   "packages/play/src/lib/campaign/personnel/__tests__/tradeTraining.test.ts",
   "packages/play/src/lib/campaign/personnel/__tests__/vehicleCrew.test.ts",
   "packages/play/src/lib/campaign/personnel/__tests__/vesselCrew.test.ts",
@@ -3847,6 +3848,7 @@
   "src/__tests__/integration/handleRoomCodeGuestJoin.guestMirror.test.ts",
   "src/__tests__/integration/homeFactionLater.test.tsx",
   "src/__tests__/integration/hostStampState.observability.test.ts",
+  "src/__tests__/integration/laterVersionFields.test.ts",
   "src/__tests__/integration/moraleOutcomeTimeline.test.ts",
   "src/__tests__/integration/paidTrainingLostAnswer.test.ts",
   "src/__tests__/integration/phase3RoundTrip.test.ts",
@@ -4858,6 +4860,7 @@
   "src/stores/utils/__tests__/zodPersistMerge.test.ts",
   "src/utils/__tests__/scrollParent.test.ts",
   "src/utils/gameplay/__tests__/forceSummaryBuilder.test.ts",
+  "src/utils/gameplay/__tests__/forceSummaryBuilder.tradeSkills.test.ts",
   "src/utils/validation/__tests__/validationNavigation.MissingAmmunitionRule.test.ts",
   "src/utils/validation/__tests__/validationNavigation.test.ts"
 ]
