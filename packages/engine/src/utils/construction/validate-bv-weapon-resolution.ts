@@ -41,8 +41,6 @@ const FALLBACK_WEAPON_BV: Record<string, { bv: number; heat: number }> = {
   'improved-small-laser': { bv: 12, heat: 1 },
   'enhanced-ppc': { bv: 329, heat: 15 },
   'flamer-vehicle': { bv: 5, heat: 3 },
-  iserflamer: { bv: 16, heat: 4 },
-  clerflamer: { bv: 16, heat: 4 },
   islightmg: { bv: 5, heat: 0 },
   clmg: { bv: 5, heat: 0 },
   clheavysmalllaser: { bv: 15, heat: 3 },
@@ -110,9 +108,6 @@ const FALLBACK_WEAPON_BV: Record<string, { bv: number; heat: number }> = {
   clheavymediumlaser: { bv: 76, heat: 7 },
   clheavylargelaser: { bv: 244, heat: 18 },
   clflamer: { bv: 6, heat: 3 },
-  // Mech Mortars (alternate IDs) — BV/heat per MegaMek ISMekMortar/CLMekMortar sources
-  'mech-mortar-4': { bv: 26, heat: 5 },
-  'mech-mortar-8': { bv: 50, heat: 10 },
   // Improved SRM-6
   'improved-srm-6': { bv: 59, heat: 4 },
   // iATM (improved ATM)

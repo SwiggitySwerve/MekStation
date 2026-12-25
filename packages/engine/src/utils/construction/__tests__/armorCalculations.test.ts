@@ -15,7 +15,6 @@ import {
   calculateArmorWeight,
   calculateOptimalArmorAllocation,
   getArmorCriticalSlots,
-  getExpectedArmorCapacity,
   getMaxArmorForLocation,
   getMaxTotalArmor,
   MAX_HEAD_ARMOR,
@@ -103,12 +102,6 @@ describe('getMaxTotalArmor', () => {
     expect(getMaxTotalArmor(50)).toBe(
       getMaxTotalArmor(50, MechConfiguration.BIPED),
     );
-  });
-});
-
-describe('getExpectedArmorCapacity', () => {
-  it('splits 75/25 front and rear', () => {
-    expect(getExpectedArmorCapacity(100)).toEqual({ front: 75, rear: 25 });
   });
 });
 

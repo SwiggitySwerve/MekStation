@@ -13,8 +13,8 @@ import {
 } from '@/utils/construction/vehicle/engine';
 import { toVehicleBVInput } from '@/utils/construction/vehicle/vehicleBVAdapter';
 import {
+  calculateVehicleBVDefensiveTMM,
   calculateVehicleSpeedFactor,
-  calculateVehicleTMM,
 } from '@/utils/construction/vehicle/vehicleBVMovement';
 
 import { createVehicleStore } from '../useVehicleStore';
@@ -83,7 +83,7 @@ it('updates base flank when the engine editor changes cruise', () => {
   expect(store.getState().flankMP).toBe(5);
   // This adapter input crosses a TMM boundary and restores the base speed term.
   const input = toVehicleBVInput(store.getState());
-  expect(calculateVehicleTMM(input)).toBe(2);
+  expect(calculateVehicleBVDefensiveTMM(input)).toBe(2);
   expect(calculateVehicleSpeedFactor(input)).toBe(1);
 });
 
