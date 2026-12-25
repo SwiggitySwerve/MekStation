@@ -2,12 +2,14 @@ import type {
   IGameEvent,
   IGameSession,
   IHexGrid,
+  IUnitGameState,
   IWeaponStatus,
 } from '@/types/gameplay';
 import type { IPhysicalAttackOption } from '@/utils/gameplay/physicalAttacks/types';
 
 import { selectPhysicalWeaponUsage } from '@/lib/battle-session/planning/selectPhysicalWeaponUsage';
 import { GamePhase, MovementType } from '@/types/gameplay';
+import { isSmallUnit } from '@/utils/gameplay/infantry/identity';
 import { buildPhysicalElevationContext } from '@/utils/gameplay/physicalAttacks/elevation';
 import { getEligiblePhysicalAttacks } from '@/utils/gameplay/physicalAttacks/eligibility';
 import { buildPhysicalTerrainContext } from '@/utils/gameplay/physicalAttacks/terrain';
@@ -36,6 +38,17 @@ interface BuildPhysicalAttackOptionsParams {
   readonly attackerJumpMP?: number;
 }
 
+/** Infantry's leg and swarm attacks are orders of the weapon phase. */
+export function hasPhysicalOrders(
+  phase: GamePhase,
+  unit: Pick<IUnitGameState, 'combatState'> | undefined,
+): boolean {
+  return (
+    phase === GamePhase.PhysicalAttack ||
+    (phase === GamePhase.WeaponAttack && !!unit && isSmallUnit(unit))
+  );
+}
+
 export function buildPhysicalAttackOptionsByTargetId({
   currentState,
   unitBindings,
@@ -50,15 +63,15 @@ export function buildPhysicalAttackOptionsByTargetId({
 }: BuildPhysicalAttackOptionsParams): Readonly<
   Record<string, readonly IPhysicalAttackOption[]>
 > {
-  if (currentState.phase !== GamePhase.PhysicalAttack || !selectedUnitId) {
-    return {};
-  }
+  if (!selectedUnitId) return {};
 
   const attackerState = currentState.units[selectedUnitId] ?? null;
   const attackerBinding = unitBindings.find(
     (unit) => unit.id === selectedUnitId,
   );
-  if (!attackerState) return {};
+  if (!attackerState || !hasPhysicalOrders(currentState.phase, attackerState)) {
+    return {};
+  }
   const { eligibility: eligibilityWeaponUsage } = selectPhysicalWeaponUsage(
     { id: selectedUnitId, state: attackerState },
     { currentState, events },

@@ -27,7 +27,7 @@ import { isBeyondRepair, recoverWreck } from '../beyondRepair';
 import { buildTicketsFromUnitState } from '../repairQueueBuilder';
 import { subtractOutstandingRepairWork } from '../repairQueueBuilder.reconcile';
 import { completeRepairTicket } from '../repairTicketLifecycle';
-import { orderedPartPrice, unitPartOrder } from '../supplyPrice';
+import { orderedPartPrice, supplyPrice, unitPartOrder } from '../supplyPrice';
 
 const options = createDefaultCampaignOptions();
 
@@ -203,6 +203,32 @@ it('prices a suit and its armor by the design, without training', () => {
   expect(unitPartOrder(campaign, SUIT).listed).toBe(suit);
   expect(unitPartOrder({ ...campaign, repairQueue: [] }, SUIT).refusal).toMatch(
     /no open repair/,
+  );
+});
+
+it('pays the recruit who wears a new suit, and sells a suit without him', () => {
+  const paid: ICampaignOptions = { ...options, baseSalaryBattleArmor: 960 };
+  const design = squadLimits.newPrice!;
+  const listed =
+    design.partPrices!['battle-suit-elemental-battle-armor-ap-gauss']!;
+  const bought = (changed: Partial<ICampaignOptions>, quantity = 2) =>
+    supplyPrice(
+      { ...paid, ...changed },
+      'structure',
+      SUIT,
+      quantity,
+      design,
+      listed,
+    );
+  const suits = bought({ payForRecruitment: false });
+  expect(suits).toBeGreaterThan(0);
+  // Two months of a trooper's salary each (RecruitmentCosts.java:42).
+  expect(bought({})).toBe(suits + 2 * 2 * 960);
+  expect(bought({ payForRepairs: false })).toBe(2 * 2 * 960);
+  expect(bought({}, 0)).toBe(0);
+  // A suit in stores is sold for the suit alone.
+  expect(orderedPartPrice(paid, SUIT, 2)).toBe(
+    orderedPartPrice({ ...paid, payForRecruitment: false }, SUIT, 2),
   );
 });
 

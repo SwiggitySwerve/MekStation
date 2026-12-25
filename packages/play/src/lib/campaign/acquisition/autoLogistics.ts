@@ -43,6 +43,7 @@ import {
   unitPartOrder,
 } from '../repair/supplyPrice';
 import { partOrderRefusal } from './orderableParts';
+import { partAvailability } from './partTechnology';
 import {
   addRequest,
   createAcquisitionRequest,
@@ -323,8 +324,10 @@ export const restockProcessor: IDayProcessor = {
           partName: need.partName,
           quantity: need.quantity,
           isConsumable: need.isConsumable,
-          // The rating the order form starts with; parts have no other owner.
-          availability: AvailabilityRating.D,
+          // An unknown part takes the rating the order form starts with.
+          availability:
+            partAvailability(campaign, need.partId, date.getUTCFullYear()) ??
+            AvailabilityRating.D,
           ...(price > 0 ? { price } : {}),
         }),
         id,

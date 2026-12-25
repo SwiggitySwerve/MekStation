@@ -47,7 +47,7 @@ test('all 394 capital definitions retain every printed owner figure and source r
     );
     for (const armor of data.armor) {
       expect(bindings.texts[`textArmor_${armor.code}`]).toBe(
-        `(${armor.points})`,
+        `${Math.ceil(armor.points / 10)} ( ${armor.points} )`,
       );
       expect(
         bindings.pips.find((p) => p.groupId === `armorPips${armor.code}`)

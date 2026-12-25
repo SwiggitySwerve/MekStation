@@ -6,6 +6,7 @@ import {
   type IMovementCapability,
   MovementType,
 } from '@/types/gameplay';
+import { releaseChainWhipOnMove } from '@/utils/gameplay/attackLinks';
 import {
   createPSRResolvedEvent,
   createPSRTriggeredEvent,
@@ -206,7 +207,7 @@ export function resolveRunnerStandUpAttempt(
     ),
   );
 
-  return {
+  const stood = {
     ...currentState,
     units: {
       ...currentState.units,
@@ -217,6 +218,7 @@ export function resolveRunnerStandUpAttempt(
       },
     },
   };
+  return releaseChainWhipOnMove(stood, unitId, 1);
 }
 
 /**

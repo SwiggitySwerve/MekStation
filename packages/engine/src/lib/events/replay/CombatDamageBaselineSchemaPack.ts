@@ -241,6 +241,7 @@ const COMBAT_DAMAGE_PAYLOAD_SCHEMAS = {
       location: z.string(),
       cascadedTo: z.string().optional(),
       viaTransfer: z.boolean().optional(),
+      blownOff: z.literal(true).optional(),
     })
     .strict(),
   [GameEventType.TransferDamage]: z

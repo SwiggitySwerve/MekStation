@@ -22,6 +22,10 @@ import { useBattleArmorStore } from '@/stores/useBattleArmorStore';
 import { useInfantryStore } from '@/stores/useInfantryStore';
 import { useProtoMechStore } from '@/stores/useProtoMechStore';
 import { useVehicleStore } from '@/stores/useVehicleStore';
+import {
+  offeredRulesLevels,
+  shownRulesLevel,
+} from '@/utils/serialization/unofficialRulesLevel';
 import { composeUnitName } from '@/utils/unit/composeUnitName';
 
 import { NonMechIdentityPanel } from './NonMechIdentityPanel';
@@ -57,14 +61,15 @@ export function VehicleOverviewTab({
   const model = useVehicleStore((s) => s.model);
   const mulId = useVehicleStore((s) => s.mulId);
   const year = useVehicleStore((s) => s.year);
-  const rulesLevel = useVehicleStore((s) => s.rulesLevel);
+  const rulesLevel = useVehicleStore(shownRulesLevel);
+  const rulesLevels = useVehicleStore(offeredRulesLevels);
   const techBase = useVehicleStore((s) => s.techBase);
   const tonnage = useVehicleStore((s) => s.tonnage);
   const setChassis = useVehicleStore((s) => s.setChassis);
   const setModel = useVehicleStore((s) => s.setModel);
   const setMulId = useVehicleStore((s) => s.setMulId);
   const setYear = useVehicleStore((s) => s.setYear);
-  const setRulesLevel = useVehicleStore((s) => s.setRulesLevel);
+  const pickRulesLevel = useVehicleStore((s) => s.pickRulesLevel);
   const setName = useVehicleStore((s) => s.setName);
 
   const onChassisChange = useCallback(
@@ -90,13 +95,14 @@ export function VehicleOverviewTab({
       mulId={mulId}
       year={year}
       rulesLevel={rulesLevel}
+      rulesLevels={rulesLevels}
       techBase={techBase}
       tonnage={tonnage}
       onChassisChange={onChassisChange}
       onModelChange={onModelChange}
       onMulIdChange={setMulId}
       onYearChange={setYear}
-      onRulesLevelChange={setRulesLevel}
+      onRulesLevelChange={pickRulesLevel}
       readOnly={readOnly}
       className={className}
     />
@@ -116,14 +122,15 @@ export function AerospaceOverviewTab({
   const model = useAerospaceStore((s) => s.model);
   const mulId = useAerospaceStore((s) => s.mulId);
   const year = useAerospaceStore((s) => s.year);
-  const rulesLevel = useAerospaceStore((s) => s.rulesLevel);
+  const rulesLevel = useAerospaceStore(shownRulesLevel);
+  const rulesLevels = useAerospaceStore(offeredRulesLevels);
   const techBase = useAerospaceStore((s) => s.techBase);
   const tonnage = useAerospaceStore((s) => s.tonnage);
   const setChassis = useAerospaceStore((s) => s.setChassis);
   const setModel = useAerospaceStore((s) => s.setModel);
   const setMulId = useAerospaceStore((s) => s.setMulId);
   const setYear = useAerospaceStore((s) => s.setYear);
-  const setRulesLevel = useAerospaceStore((s) => s.setRulesLevel);
+  const pickRulesLevel = useAerospaceStore((s) => s.pickRulesLevel);
   const setName = useAerospaceStore((s) => s.setName);
 
   const onChassisChange = useCallback(
@@ -149,13 +156,14 @@ export function AerospaceOverviewTab({
       mulId={mulId}
       year={year}
       rulesLevel={rulesLevel}
+      rulesLevels={rulesLevels}
       techBase={techBase}
       tonnage={tonnage}
       onChassisChange={onChassisChange}
       onModelChange={onModelChange}
       onMulIdChange={setMulId}
       onYearChange={setYear}
-      onRulesLevelChange={setRulesLevel}
+      onRulesLevelChange={pickRulesLevel}
       readOnly={readOnly}
       className={className}
     />
@@ -175,13 +183,14 @@ export function BattleArmorOverviewTab({
   const model = useBattleArmorStore((s) => s.model);
   const mulId = useBattleArmorStore((s) => s.mulId);
   const year = useBattleArmorStore((s) => s.year);
-  const rulesLevel = useBattleArmorStore((s) => s.rulesLevel);
+  const rulesLevel = useBattleArmorStore(shownRulesLevel);
+  const rulesLevels = useBattleArmorStore(offeredRulesLevels);
   const techBase = useBattleArmorStore((s) => s.techBase);
   const setChassis = useBattleArmorStore((s) => s.setChassis);
   const setModel = useBattleArmorStore((s) => s.setModel);
   const setMulId = useBattleArmorStore((s) => s.setMulId);
   const setYear = useBattleArmorStore((s) => s.setYear);
-  const setRulesLevel = useBattleArmorStore((s) => s.setRulesLevel);
+  const pickRulesLevel = useBattleArmorStore((s) => s.pickRulesLevel);
   const setTechBase = useBattleArmorStore((s) => s.setTechBase);
   const setName = useBattleArmorStore((s) => s.setName);
 
@@ -208,12 +217,13 @@ export function BattleArmorOverviewTab({
       mulId={mulId}
       year={year}
       rulesLevel={rulesLevel}
+      rulesLevels={rulesLevels}
       techBase={techBase}
       onChassisChange={onChassisChange}
       onModelChange={onModelChange}
       onMulIdChange={setMulId}
       onYearChange={setYear}
-      onRulesLevelChange={setRulesLevel}
+      onRulesLevelChange={pickRulesLevel}
       onTechBaseChange={setTechBase}
       readOnly={readOnly}
       className={className}
@@ -234,13 +244,14 @@ export function InfantryOverviewTab({
   const model = useInfantryStore((s) => s.model);
   const mulId = useInfantryStore((s) => s.mulId);
   const year = useInfantryStore((s) => s.year);
-  const rulesLevel = useInfantryStore((s) => s.rulesLevel);
+  const rulesLevel = useInfantryStore(shownRulesLevel);
+  const rulesLevels = useInfantryStore(offeredRulesLevels);
   const techBase = useInfantryStore((s) => s.techBase);
   const setChassis = useInfantryStore((s) => s.setChassis);
   const setModel = useInfantryStore((s) => s.setModel);
   const setMulId = useInfantryStore((s) => s.setMulId);
   const setYear = useInfantryStore((s) => s.setYear);
-  const setRulesLevel = useInfantryStore((s) => s.setRulesLevel);
+  const pickRulesLevel = useInfantryStore((s) => s.pickRulesLevel);
   const setTechBase = useInfantryStore((s) => s.setTechBase);
   const setName = useInfantryStore((s) => s.setName);
 
@@ -267,12 +278,13 @@ export function InfantryOverviewTab({
       mulId={mulId}
       year={year}
       rulesLevel={rulesLevel}
+      rulesLevels={rulesLevels}
       techBase={techBase}
       onChassisChange={onChassisChange}
       onModelChange={onModelChange}
       onMulIdChange={setMulId}
       onYearChange={setYear}
-      onRulesLevelChange={setRulesLevel}
+      onRulesLevelChange={pickRulesLevel}
       onTechBaseChange={setTechBase}
       readOnly={readOnly}
       className={className}
@@ -293,14 +305,15 @@ export function ProtoMechOverviewTab({
   const model = useProtoMechStore((s) => s.model);
   const mulId = useProtoMechStore((s) => s.mulId);
   const year = useProtoMechStore((s) => s.year);
-  const rulesLevel = useProtoMechStore((s) => s.rulesLevel);
+  const rulesLevel = useProtoMechStore(shownRulesLevel);
+  const rulesLevels = useProtoMechStore(offeredRulesLevels);
   const techBase = useProtoMechStore((s) => s.techBase);
   const tonnage = useProtoMechStore((s) => s.tonnage);
   const setChassis = useProtoMechStore((s) => s.setChassis);
   const setModel = useProtoMechStore((s) => s.setModel);
   const setMulId = useProtoMechStore((s) => s.setMulId);
   const setYear = useProtoMechStore((s) => s.setYear);
-  const setRulesLevel = useProtoMechStore((s) => s.setRulesLevel);
+  const pickRulesLevel = useProtoMechStore((s) => s.pickRulesLevel);
   const setName = useProtoMechStore((s) => s.setName);
 
   const onChassisChange = useCallback(
@@ -326,13 +339,14 @@ export function ProtoMechOverviewTab({
       mulId={mulId}
       year={year}
       rulesLevel={rulesLevel}
+      rulesLevels={rulesLevels}
       techBase={techBase}
       tonnage={tonnage}
       onChassisChange={onChassisChange}
       onModelChange={onModelChange}
       onMulIdChange={setMulId}
       onYearChange={setYear}
-      onRulesLevelChange={setRulesLevel}
+      onRulesLevelChange={pickRulesLevel}
       readOnly={readOnly}
       className={className}
     />

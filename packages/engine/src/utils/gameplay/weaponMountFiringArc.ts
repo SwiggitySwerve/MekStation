@@ -39,6 +39,7 @@ import { FiringArc, TokenUnitType } from '@/types/gameplay';
 import type { TorsoTwistDirection } from './firingArc';
 import type { IWeaponMountArcProfile } from './weaponMountArcs';
 
+import { chainWhipPartnerId } from './chainWhipHold';
 import {
   candidateWeaponId,
   type IWeaponIdentityCandidate,
@@ -77,6 +78,11 @@ export interface IAttackerArcContext {
   readonly unitType?: string | null;
   readonly tokenUnitType?: TokenUnitType | null;
   readonly combatStateKind?: string | null;
+  /**
+   * In a chain whip grip: the other unit in it, its only target, is in every
+   * arc (ComputeArc.java:71-73).
+   */
+  readonly chainWhipGripped?: boolean;
 }
 
 export interface IWeaponMountFacingProfile
@@ -157,6 +163,7 @@ export function attackerArcContextFromUnitState(
     ...(torsoTwistRange(unit) === 0 ? { torsoFixed: true } : {}),
     unitType: unit.unitType ?? options?.unitType,
     combatStateKind: unit.combatState?.kind,
+    ...(chainWhipPartnerId(unit) !== undefined && { chainWhipGripped: true }),
   };
 }
 
@@ -180,6 +187,7 @@ export function attackerArcContextFromToken(
     composedTwist: options?.composedTwist,
     prone: token.isProne === true,
     tokenUnitType: token.unitType,
+    ...(token.chainWhipGripped && { chainWhipGripped: true }),
   };
 }
 
@@ -406,6 +414,7 @@ export function evaluateWeaponMountArc(
   // from the attacker's center (48fcb2f64, ComputeArc.java:162-163,
   // UnitPosition.java:92-103, FacingArc.java:153-166).
   const inArc =
+    attacker.chainWhipGripped === true ||
     weaponMountCoversTargetArc(weapon, targetArc) ||
     targetFootprint?.some((hex) =>
       weaponMountCoversTargetArc(weapon, determineArc(origin, hex).arc),
