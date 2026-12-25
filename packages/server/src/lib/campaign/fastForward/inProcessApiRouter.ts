@@ -62,6 +62,7 @@ function defineRoute(
   return { method, pattern, paramNames, handler };
 }
 
+import campaignBattleValueHandler from '@/api-routes/campaignBattleValueRoute';
 import campaignLaunchAuthorityHandler from '@/api-routes/campaignLaunchAuthorityRoute';
 // Static method+path -> real handler module table. Order does
 // not matter for correctness — every pattern is anchored (`^…$`) and
@@ -80,6 +81,12 @@ const ROUTES: readonly RouteDefinition[] = [
     /^\/api\/campaigns\/([^/]+)\/launch-authority$/,
     ['id'],
     campaignLaunchAuthorityHandler,
+  ),
+  defineRoute(
+    'POST',
+    /^\/api\/campaigns\/([^/]+)\/battle-value$/,
+    ['id'],
+    campaignBattleValueHandler,
   ),
   defineRoute('POST', /^\/api\/forces$/, [], forcesHandler),
   defineRoute('GET', /^\/api\/forces\/([^/]+)$/, ['id'], forceByIdHandler),

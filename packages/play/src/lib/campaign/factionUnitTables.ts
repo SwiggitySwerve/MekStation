@@ -6,7 +6,10 @@
  */
 import type { IRATEntry } from '@/constants/scenario/rats/ratTypes';
 
-import { factionForceEntries } from '@/constants/scenario/rats/factionForces';
+import {
+  factionForceEntries,
+  factionVehicleEntries,
+} from '@/constants/scenario/rats/factionForces';
 import { factionCodesOf } from '@/lib/starmap/factionNames';
 
 export interface IUnitTable {
@@ -23,6 +26,10 @@ const tableOf = (code: string, year: number, rating?: number): IUnitTable => ({
   entries: factionForceEntries(code, year, rating),
 });
 
+/** The table's code of a faction a contract names. */
+const fieldedCode = (faction: string): string =>
+  faction ? (factionCodesOf(faction)[0] ?? MERCENARY) : PIRATES;
+
 /**
  * The table a faction fields in battle in a year; pirates' when no faction is
  * named, or when nothing of its own is built by then. `rating` is how well the
@@ -33,13 +40,22 @@ export function fieldedUnitTable(
   year: number,
   rating?: number,
 ): IUnitTable {
-  const code = faction ? (factionCodesOf(faction)[0] ?? MERCENARY) : PIRATES;
+  const code = fieldedCode(faction);
   return (
     [tableOf(code, year, rating), tableOf(PIRATES, year, rating)].find(
       ({ entries }) => entries.length > 0,
     ) ?? tableOf(PIRATES, USUAL_YEAR, rating)
   );
 }
+
+/** The same for its vehicles, which it may have none of (loadVehicleForces). */
+export const fieldedVehicleTable = (
+  faction: string,
+  year: number,
+  rating?: number,
+): IUnitTable => ({
+  entries: factionVehicleEntries(fieldedCode(faction), year, rating),
+});
 
 /** The table a market sells from in a faction's name; undefined without one. */
 export function ownUnitTable(

@@ -28,7 +28,7 @@ import { titleWords } from '@/utils/formatting/titleWords';
 import { generateUUID } from '@/utils/uuid';
 
 import { MissionReadinessPanel } from '../../../components/campaign/missionLaunchReadinessPanel';
-import { ArrivalNotes, arrivalSummary } from './ArrivalNotes';
+import { ArrivalNotes, arrivalSummary, chanceFacts } from './ArrivalNotes';
 import { battleFacts } from './missionContractDisplay';
 import { groundWords, MissionGroundControl } from './MissionGroundControl';
 import { MissionHiddenControl } from './MissionHiddenControl';
@@ -52,6 +52,10 @@ interface ISinglePlayerMissionLaunchSurfaceProps {
   readonly nobodyCanFight: boolean;
   /** Absent when everybody starts on the map. */
   readonly arrivalOf?: ArrivalOf;
+  /** The chosen forces that have yet to roll as reinforcements. */
+  readonly toRoll: Parameters<typeof chanceFacts>[0];
+  /** The reinforcement rolls the player has yet to read. */
+  readonly rollResults?: React.ReactNode;
 }
 
 interface ICoopMissionLaunchSurfaceProps {
@@ -150,6 +154,8 @@ export function SinglePlayerMissionLaunchSurface({
   readinessProjection,
   nobodyCanFight,
   arrivalOf,
+  toRoll,
+  rollResults,
 }: ISinglePlayerMissionLaunchSurfaceProps): React.ReactElement {
   return (
     <PageLayout
@@ -168,6 +174,7 @@ export function SinglePlayerMissionLaunchSurface({
         <div className="space-y-4 lg:col-span-2">
           <MissionRefitReturnStatus customizerResult={customizerResult} />
           {nobodyCanFight && <NobodyCanFight campaign={loadedCampaign} />}
+          {rollResults}
 
           <MissionReadinessPanel
             arrivalOf={arrivalOf}
@@ -210,6 +217,7 @@ export function SinglePlayerMissionLaunchSurface({
                       },
                     ]
                   : []),
+                ...chanceFacts(toRoll),
                 ...(battle ? battleFacts(battle, loadedCampaign) : []),
               ]}
             />

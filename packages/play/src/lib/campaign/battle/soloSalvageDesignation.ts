@@ -12,14 +12,13 @@ import type { IGameUnit } from '@/types/gameplay/GameSessionUnitTypes';
 
 import { GameSide } from '@/types/gameplay/GameSessionInterfaces';
 
-import { WIZARD_REPRESENTATIVE_UNITS } from '../wizard/representativeUnits';
-
-/** Session unit id → design name, only where one canonical design matches. */
+/** Session unit id → the name of its catalog design (`names`, by reference). */
 export function soloOpponentDesignations(
   units: readonly IGameUnit[],
   deltas: readonly IUnitCombatDelta[],
+  names: Readonly<Record<string, string>>,
 ): ReadonlyMap<string, string> {
-  const names = new Map<string, string>();
+  const named = new Map<string, string>();
   for (const unit of units) {
     if (unit.side !== GameSide.Opponent || unit.customUnitDefinition) continue;
     const [delta, ...otherDeltas] = deltas.filter((d) => d.unitId === unit.id);
@@ -31,13 +30,10 @@ export function soloOpponentDesignations(
       delta.unitSource !== undefined
     )
       continue;
-    const [design, ...otherDesigns] = WIZARD_REPRESENTATIVE_UNITS.filter(
-      (candidate) => candidate.unitRef === unit.unitRef,
-    );
-    if (design && otherDesigns.length === 0)
-      names.set(unit.id, design.unitName);
+    const name = names[unit.unitRef];
+    if (name) named.set(unit.id, name);
   }
-  return names;
+  return named;
 }
 
 function label(

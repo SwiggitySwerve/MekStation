@@ -1,19 +1,31 @@
 /** The enemy units of a campaign battle, sized to the units the player sends. */
+import type { IRATEntry } from '@/constants/scenario/rats';
 import type { IContractBattle } from '@/types/campaign/ContractBattle';
 
 import { selectUnitsFromRAT } from '@/constants/scenario/rats';
 import { factionTitle } from '@/lib/campaign/contracts/contractSelection';
 import { largestEnemy } from '@/lib/campaign/coop/missionPlaces';
 import { factionName } from '@/lib/campaign/factionName';
-import { fieldedUnitTable } from '@/lib/campaign/factionUnitTables';
+import {
+  fieldedUnitTable,
+  fieldedVehicleTable,
+  type IUnitTable,
+} from '@/lib/campaign/factionUnitTables';
 import { OPFOR_BV_TOLERANCE } from '@/services/generators/OpForGeneratorService';
 import { SeededRandom } from '@/simulation/core/SeededRandom';
 import { isContract, type IMission } from '@/types/campaign/Mission';
 
+import { rollEnemyKinds, type IEnemyLances } from './enemyLances';
 import { stableStringHash } from './materializeCampaignMissionEncounter.forceUnits';
 
 /** Forces drawn before the one closest to the wanted strength is taken. */
 const DRAWS = 40;
+/**
+ * With vehicles, the kinds of the lances are rolled again when no draw comes this
+ * near to the wanted strength, and so often at most.
+ */
+const NEAR = 0.05;
+const ROLLS = 8;
 
 /**
  * The terms of a mission fought outside a contract battle: the faction it is
@@ -46,10 +58,14 @@ export function enemyForceName(enemy: string): string {
   return factionTitle(name) || 'Pirates';
 }
 
-/** Needs `loadStarMap`, and `loadRatedForces` for an enemy with a rating. */
+/**
+ * Needs `loadStarMap`, `loadRatedForces` for an enemy with a rating and
+ * `loadVehicleForces` for one with vehicles.
+ */
 export function selectBattleOpponents({
   battle,
   equipment,
+  lances,
   playerBV,
   playerUnits,
   unitLimit = Infinity,
@@ -62,6 +78,8 @@ export function selectBattleOpponents({
   >;
   /** `enemyEquipmentOf` the mission. */
   readonly equipment: number | undefined;
+  /** `enemyLancesOf` the campaign; undefined for 'Mechs only. */
+  readonly lances: IEnemyLances | undefined;
   readonly playerBV: number;
   readonly playerUnits: number;
   /** The most units the map can hold, where that is known. */
@@ -72,29 +90,57 @@ export function selectBattleOpponents({
 }): readonly { readonly unitRef: string; readonly bv: number }[] {
   const target = (playerBV * battle.strengthPercent) / 100;
   const year = Number(battle.offeredOn.slice(0, 4));
-  const fielded = (faction: string) =>
-    fieldedUnitTable(faction, year, equipment).entries.filter(
-      ({ sourceUnitId }) => canFight(sourceUnitId),
-    );
-  const table = { entries: fielded(battle.enemy) };
-  const random = new SeededRandom(stableStringHash(`${seed}:${battle.id}`));
-  const draws = Array.from({ length: DRAWS }, () =>
-    selectUnitsFromRAT(table, target, {
-      maxUnits: Math.min(largestEnemy(playerUnits), unitLimit),
-      bvTolerance: OPFOR_BV_TOLERANCE,
-      randomFn: () => random.next(),
-    }),
-  );
-  const miss = (units: (typeof draws)[number]): number =>
+  const able = ({ entries }: IUnitTable) => ({
+    entries: entries.filter(({ sourceUnitId }) => canFight(sourceUnitId)),
+  });
+  const mechs = able(fieldedUnitTable(battle.enemy, year, equipment));
+  const vehicles = lances
+    ? able(fieldedVehicleTable(battle.enemy, year, equipment))
+    : { entries: [] };
+  const maxUnits = Math.min(largestEnemy(playerUnits), unitLimit);
+  const seeded = new SeededRandom(stableStringHash(`${seed}:${battle.id}`));
+  const random = () => seeded.next();
+  const miss = (units: readonly IRATEntry[]): number =>
     Math.abs(units.reduce((sum, { bv }) => sum + bv, 0) - target);
-  const best = draws.reduce((a, b) => (miss(b) < miss(a) ? b : a));
+  const closest = (draws: readonly (readonly IRATEntry[])[]) =>
+    draws.reduce((a, b) => (miss(b) < miss(a) ? b : a));
+  const draw = (table: Parameters<typeof selectUnitsFromRAT>[0]) =>
+    closest(
+      Array.from({ length: DRAWS }, () =>
+        selectUnitsFromRAT(table, target, {
+          maxUnits,
+          bvTolerance: OPFOR_BV_TOLERANCE,
+          randomFn: random,
+        }),
+      ),
+    );
+  const drawLances = (mix: IEnemyLances) => {
+    const kinds = rollEnemyKinds({
+      faction: battle.enemy,
+      year,
+      equipment,
+      lances: mix,
+      units: maxUnits,
+      random,
+    });
+    return draw((place) => (kinds[place] === 'vehicle' ? vehicles : mechs));
+  };
+  let best: readonly IRATEntry[];
+  // None built yet, or none that can fight in this air.
+  if (!lances || vehicles.entries.length === 0) best = draw(mechs);
+  else {
+    best = drawLances(lances);
+    for (let roll = 1; roll < ROLLS && miss(best) > target * NEAR; roll += 1)
+      best = closest([best, drawLances(lances)]);
+  }
   // A force too weak for any unit in the table meets the lightest one there is.
   const force = best.length
     ? best
     : [
-        [...table.entries, ...fielded('')].reduce((a, b) =>
-          b.bv < a.bv ? b : a,
-        ),
+        [
+          ...mechs.entries,
+          ...able(fieldedUnitTable('', year, equipment)).entries,
+        ].reduce((a, b) => (b.bv < a.bv ? b : a)),
       ];
   return force.map(({ sourceUnitId, bv }) => ({ unitRef: sourceUnitId, bv }));
 }
