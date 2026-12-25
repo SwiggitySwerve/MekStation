@@ -34,6 +34,7 @@ import {
   trooperLocation,
 } from './infantry/smallUnitLocations';
 import { terrainFeaturesAt } from './sessionTerrain';
+import { isTandemChargeBin, TANDEM_CHARGE_KILL_ROLL } from './tandemCharge';
 import { thinAirDamage } from './thinAir';
 
 /** Record that the shot hit, where, and what it did there. */
@@ -227,13 +228,19 @@ function hitTrooper(
   const { armor } = input.targetState;
   const damage = thinAirDamage(input.targetState, input.weaponData.damage);
   const plate = armor[location] ?? 0;
-  const killed = damage > plate;
+  const pierced =
+    damage > 0 &&
+    isTandemChargeBin(
+      input.attackerState?.ammoState?.[input.ammoBinId ?? ''],
+    ) &&
+    input.d6Roller() + input.d6Roller() >= TANDEM_CHARGE_KILL_ROLL;
+  const killed = pierced || damage > plate;
   reportHit(input, output, location, damage);
   if (damage <= 0) return false;
   reportDamage(input, output, {
     location,
-    damage: Math.min(damage, plate + 1),
-    armor: Math.max(0, plate - damage),
+    damage: pierced ? plate + 1 : Math.min(damage, plate + 1),
+    armor: pierced ? 0 : Math.max(0, plate - damage),
     structure: killed ? 0 : 1,
   });
   if (!killed) return false;

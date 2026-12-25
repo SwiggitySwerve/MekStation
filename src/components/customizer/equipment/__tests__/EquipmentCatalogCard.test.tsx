@@ -15,6 +15,15 @@ jest.mock('@/services/equipment/EquipmentLoaderService', () => ({
       ({
         'ac-2-ammo': { shotsPerTon: 45 },
         'ammo-lrm-5-swarm': { shotsPerTon: 24, variant: 'Swarm' },
+        'lrm-swarm-ammo': {
+          id: 'lrm-swarm-ammo',
+          shotsPerTon: 120,
+          variant: 'Swarm',
+        },
+        'ammo-srm-2-tandem-charge': {
+          shotsPerTon: 25,
+          variant: 'Tandem-Charge',
+        },
         'ammo-srm-2-inferno': { shotsPerTon: 50, variant: 'Inferno' },
         'ba-srm2': { shotsPerTon: 1 },
       })[id] ?? null,
@@ -376,17 +385,19 @@ it.each([
 });
 
 it.each([
-  ['ammo-lrm-5-swarm', 'LRM 5 Swarm Ammo', true],
-  ['ammo-srm-2-inferno', 'SRM 2 Inferno Ammo', false],
-])('says of %s whether it fires as the standard round', (id, name, plain) => {
+  ['ammo-lrm-5-swarm', 'LRM 5 Swarm Ammo', 'Fires as standard round'],
+  ['lrm-swarm-ammo', 'LRM Swarm Ammo', 'Not fired in battle yet'],
+  ['ammo-srm-2-inferno', 'SRM 2 Inferno Ammo', undefined],
+  ['ammo-srm-2-tandem-charge', 'SRM 2 Tandem-Charge Ammo', undefined],
+])('says of %s what it does in battle', (id, name, note) => {
   setup({
     expanded: true,
     equipment: { ...laser, id, name, category: EquipmentCategory.AMMUNITION },
   });
   const text = screen.getByTestId('equipment-catalog-row').textContent ?? '';
   // Phone stats and desktop subtitle, without opening the details.
-  expect(text.match(/Fires as standard round/g) ?? []).toHaveLength(
-    plain ? 2 : 0,
-  );
-  expect(text.includes('No effect in battle yet')).toBe(plain);
+  expect(
+    text.match(/Fires as standard round|Not fired in battle yet/g) ?? [],
+  ).toEqual(note ? [note, note] : []);
+  expect(text.includes('No effect in battle yet')).toBe(note !== undefined);
 });

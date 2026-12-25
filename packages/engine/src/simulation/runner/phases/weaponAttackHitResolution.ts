@@ -49,6 +49,7 @@ import {
   withFlames,
   withTargetHeat,
 } from '@/utils/gameplay/damage/targetHeat';
+import { isFragmentationBin } from '@/utils/gameplay/fragmentation';
 import {
   determineCalledHitLocation,
   determineHitLocation,
@@ -224,7 +225,8 @@ export function resolveWeaponHit(options: {
     projectileResolved: projectileCount !== undefined,
   });
   const reaching = native ? shelter(glancing.damage) : weapon.damage;
-  if (native && reaching === 0 && glancing.damage > 0) {
+  const harmless = weapon.damage === 0 && isFragmentationBin(options.roundBin);
+  if (harmless || (native && reaching === 0 && glancing.damage > 0)) {
     appendAttackResolvedEvent({
       events,
       gameId,

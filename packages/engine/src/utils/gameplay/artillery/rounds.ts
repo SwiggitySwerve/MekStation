@@ -39,6 +39,14 @@ function isHomingBin({ binId }: Bin): boolean {
   return /arrow-?iv-?homing|copperhead/i.test(binId);
 }
 
+/**
+ * Cluster missiles of an Arrow IV, `isarrowivclusterammo-registry`. They have
+ * the damage and blast of the standard missile, so an order for standard rounds
+ * draws them too; the shot then says what it fired.
+ */
+export const isArrowClusterBin = ({ binId }: Bin): boolean =>
+  /arrow-?iv-?cluster/i.test(binId);
+
 /** Whether only an order that names its round draws from the bin. */
 export const isNamedRound = (bin: Bin): boolean =>
   isHomingBin(bin) || specialRound(bin) !== undefined;
@@ -69,7 +77,10 @@ export function binsForShot(
 ): Bins {
   return Object.fromEntries(
     Object.entries(bins).filter(
-      ([, bin]) => isHomingBin(bin) === !!homing && specialRound(bin) === round,
+      ([, bin]) =>
+        isHomingBin(bin) === !!homing &&
+        (specialRound(bin) === round ||
+          (round === 'cluster' && isArrowClusterBin(bin))),
     ),
   );
 }

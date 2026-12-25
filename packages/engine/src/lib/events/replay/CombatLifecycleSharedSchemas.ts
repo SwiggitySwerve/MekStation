@@ -330,6 +330,7 @@ const ammoConstructionInitSchema = z
         'fragmentation',
         'inferno',
         'narc-capable',
+        'precision',
         'semi-guided',
         'swarm',
         'tandem-charge',
