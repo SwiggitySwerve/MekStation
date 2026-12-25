@@ -250,6 +250,9 @@ export interface IAIUnitState {
    */
   readonly hasJustStood?: boolean;
 
+  /** MP its move had used when it was cut short; the next order has the rest. */
+  readonly mpSpent?: number;
+
   /**
    * BattleMech Tripod configuration (MegaMek `48fcb2f64`
    * `TripodMek.java:111-113`, `TurnStep.java:90-96`). Optional; omitted or
