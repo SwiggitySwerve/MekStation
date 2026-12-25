@@ -294,6 +294,24 @@ export function platoonTemperatures(
   );
 }
 
+/** What decides whether a platoon lives where there is no air. */
+export function platoonWithoutAir(fullUnit: IFullUnit): {
+  readonly sealedSuits: boolean;
+  /** On rotors or wings. */
+  readonly flies: boolean;
+} {
+  const { definition, state } = readPlatoon(fullUnit);
+  const { motionType } = infantrySource.parse(definition);
+  const mount = state.beastMount && parseInfantryMount(state.beastMount);
+  return {
+    sealedSuits:
+      resolveEffectiveInfantryFacts(state).effectiveArmorFlags.includes(
+        'spacesuit',
+      ),
+    flies: /vtol/i.test((mount && mount.movementMode) || motionType),
+  };
+}
+
 /**
  * A platoon's construction record, its one small arms line and its field guns.
  *

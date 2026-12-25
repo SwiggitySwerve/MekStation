@@ -88,7 +88,7 @@ export interface ISoloOffer {
   /** Gravity, air and temperature a new battle there takes; absent once it is prepared. */
   readonly planet?: Pick<
     IEnvironmentalConditions,
-    'gravity' | 'atmosphere' | 'taint' | 'temperature'
+    'gravity' | 'atmosphere' | 'taint' | 'taintKind' | 'temperature'
   >;
   readonly victory: number;
   readonly draw: number;

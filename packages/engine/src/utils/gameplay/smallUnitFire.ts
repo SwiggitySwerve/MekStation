@@ -29,7 +29,7 @@ import {
 
 type Combatant = Pick<
   IUnitGameState,
-  'combatState' | 'abilities' | 'impHits' | 'impHitsLastTurn'
+  'abilities' | 'airConditions' | 'combatState' | 'impHits' | 'impHitsLastTurn'
 >;
 
 interface ISmallUnitShot {
@@ -162,6 +162,7 @@ export function averageSmallUnitDamage(
           inOpen: absorption === 0,
           damageDivisor,
           areaEffect: false,
+          air: { unit: shot.target, d6Roller: () => 3.5 },
         }),
       0,
     ),

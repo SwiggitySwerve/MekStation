@@ -188,6 +188,7 @@ export function battleConditionsOf({
   gravity = 1,
   atmosphere,
   taint,
+  taintKind,
   temperature,
 }: IScenarioConditions): IEnvironmentalConditions {
   return battleConditions({
@@ -199,6 +200,7 @@ export function battleConditionsOf({
       ATMOSPHERE_OPTIONS.find(({ value }) => value === atmosphere)?.value ??
       'standard',
     ...(taint && { taint }),
+    ...(taintKind && { taintKind }),
     temperature: extremeTemperature(temperature),
   });
 }

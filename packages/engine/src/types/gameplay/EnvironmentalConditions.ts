@@ -32,6 +32,9 @@ export type AtmosphereCondition =
  */
 export type AirTaint = 'tainted' | 'toxic';
 
+/** How that air harms people. */
+export type AirTaintKind = 'caustic' | 'poison';
+
 export type TemperatureCondition = 'extreme_cold' | 'normal' | 'extreme_heat';
 
 export interface IEnvironmentalConditions {
@@ -44,6 +47,8 @@ export interface IEnvironmentalConditions {
   readonly atmosphere: AtmosphereCondition;
   /** Absent in breathable air. */
   readonly taint?: AirTaint;
+  /** Absent in battles begun before it counted: such air hurts nobody more. */
+  readonly taintKind?: AirTaintKind;
   readonly temperature: TemperatureCondition;
 }
 
