@@ -456,8 +456,10 @@ export function validateEncounter(
     if (vc.type === VictoryConditionType.Custom && !vc.description?.trim()) {
       errors.push('Describe the custom objective');
     }
+    // A convoy gets away or it does not (`battleSetup` gives it no limit).
     if (
       vc.type === VictoryConditionType.Mission &&
+      vc.mission?.kind !== 'convoy' &&
       !encounter.victoryConditions.some(
         ({ type }) => type === VictoryConditionType.TurnLimit,
       )

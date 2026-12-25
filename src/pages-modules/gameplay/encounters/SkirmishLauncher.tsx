@@ -16,6 +16,8 @@ import {
   getSkirmishConfigError,
 } from '@/utils/gameplay/preBattleSessionBuilder';
 
+import { useSkirmishStarts } from './useSkirmishStarts';
+
 const BV_IMBALANCE_WARNING_THRESHOLD = 0.2;
 
 /**
@@ -79,6 +81,11 @@ export function SkirmishLauncher({
     opponent: { units: opponentUnits },
   };
 
+  const startsOn = useSkirmishStarts(
+    playerUnits,
+    opponentUnits,
+    SLOTS_PER_SIDE,
+  );
   const validationError = getSkirmishConfigError(config);
   const bv = computeBvTotals(config);
   const showBvWarning =
@@ -145,7 +152,7 @@ export function SkirmishLauncher({
         board={mapConfig.board}
         onNewMap={onNewMap}
         disabled={isLaunching}
-        unitsPerSide={SLOTS_PER_SIDE}
+        startsOn={startsOn}
         mission={mission}
       />
 

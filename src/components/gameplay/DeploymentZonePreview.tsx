@@ -3,9 +3,8 @@
  *
  * Non-interactive hex grid preview for the pre-battle setup screen. Colors
  * each hex with the terrain `createEncounterGrid` gives it (the function the
- * battle builds its grid with), and marks, when told how many units a side
- * brings, the hexes where the units of each side start (Player blue, Opponent
- * red), from the placement the battle itself uses.
+ * battle builds its grid with), and marks, when told where units start, the
+ * hexes of each side (Player blue, Opponent red).
  *
  * The preview is intentionally simple: it does not load tokens, its map does
  * not respond to clicks, and it uses a self-contained SVG so it can sit
@@ -20,20 +19,23 @@ import { Button, Card } from '@/components/ui';
 import { hexToPixel as layoutHexToPixel } from '@/constants/hexMap';
 import { TERRAIN_COLORS } from '@/constants/terrain';
 import { TerrainPreset, type IImportedBoard } from '@/types/encounter';
-import { GameSide } from '@/types/gameplay';
+import { GameSide, type IHexCoordinate, type IHexGrid } from '@/types/gameplay';
 import { newMapNumber } from '@/types/gameplay/BattleLimits';
 import { TerrainType } from '@/types/gameplay/TerrainTypes';
 import { plural } from '@/utils/formatting/plural';
-import { convoyDeployRow } from '@/utils/gameplay/convoy/convoy';
-import { deployPlacementsFor } from '@/utils/gameplay/deployPlacement';
 import { coordToKey } from '@/utils/gameplay/hexMath';
 import { createEncounterGrid } from '@/utils/gameplay/sessionTerrain';
-import { rankHexes } from '@/utils/gameplay/startHexes';
 import { getPrimaryTerrainFeatureFromTerrainTag } from '@/utils/gameplay/terrainMovementCost';
 
 // =============================================================================
 // Public Props
 // =============================================================================
+
+/** Where the units of a battle about `mission` start on a map. */
+export type StartsOnMap = (
+  grid: IHexGrid,
+  mission: EncounterMission | undefined,
+) => readonly { readonly side: GameSide; readonly position: IHexCoordinate }[];
 
 export interface DeploymentZonePreviewProps {
   /** Map radius in hexes (5/8/12/17 per `MAP_RADIUS_OPTIONS`). */
@@ -47,8 +49,8 @@ export interface DeploymentZonePreviewProps {
   disabled?: boolean;
   /** A loaded board file, drawn instead of the preset. */
   board?: IImportedBoard | null;
-  /** Units each side brings; each has its own start hex. Absent: the map only. */
-  unitsPerSide?: number;
+  /** Absent: the map only. Another function draws the start hexes again. */
+  startsOn?: StartsOnMap;
   /** What the battle is about; a convoy has a road and its own start rows. */
   mission?: EncounterMission;
 }
@@ -84,29 +86,13 @@ function hexPolygonPoints(cx: number, cy: number): string {
   return points.join(' ');
 }
 
-/** The start hexes of each side, keyed like the hexes below. */
-function startHexes(
-  unitsPerSide: number,
-  radius: number,
-  mission: EncounterMission | undefined,
-): {
-  player: Set<string>;
-  opponent: Set<string>;
-} {
-  const units = [GameSide.Player, GameSide.Opponent].flatMap((side) =>
-    Array.from({ length: unitsPerSide }, () => ({ side })),
+/** The hexes of one side, keyed like the hexes below. */
+const hexesOf = (side: GameSide, starts: ReturnType<StartsOnMap>) =>
+  new Set(
+    starts
+      .filter((unit) => unit.side === side)
+      .map(({ position }) => coordToKey(position)),
   );
-  const deployRow = convoyDeployRow(mission, radius);
-  const placements = deployPlacementsFor(units, radius, undefined, deployRow);
-  const ranks = rankHexes(placements, radius, deployRow);
-  const keys = placements.map(({ position }, index) =>
-    coordToKey(ranks.get(index) ?? position),
-  );
-  return {
-    player: new Set(keys.slice(0, unitsPerSide)),
-    opponent: new Set(keys.slice(unitsPerSide)),
-  };
-}
 
 // =============================================================================
 // Component
@@ -119,38 +105,49 @@ export function DeploymentZonePreview({
   onNewMap,
   disabled,
   board,
-  unitsPerSide,
-  mission,
+  startsOn,
+  mission: given,
 }: DeploymentZonePreviewProps): React.ReactElement {
+  // A page may hand over a new object for the same mission at every render.
+  const kind = given?.kind;
+  const attacker = given?.attacker;
+  const mission = useMemo(
+    () => (kind && attacker ? { kind, attacker } : undefined),
+    [kind, attacker],
+  );
   // Recompute everything when radius, preset or board changes — this guarantees
   // the spec's "preview updates within the same frame" requirement holds.
-  const hexes = useMemo(
+  const grid = useMemo(
     () =>
-      Array.from(
-        createEncounterGrid({
-          radius,
-          terrain: preset,
-          mapNumber,
-          board,
-          mission,
-        }).hexes.values(),
-        // A hex of a board can stack terrain; draw the topmost.
-        (hex) => ({
-          ...hex.coord,
-          terrain:
-            getPrimaryTerrainFeatureFromTerrainTag(hex.terrain)?.type ??
-            TerrainType.Clear,
-        }),
-      ),
+      createEncounterGrid({
+        radius,
+        terrain: preset,
+        mapNumber,
+        board,
+        mission,
+      }),
     [radius, preset, mapNumber, board, mission],
   );
-  const zones = useMemo(
+  const hexes = useMemo(
     () =>
-      unitsPerSide === undefined
-        ? null
-        : startHexes(unitsPerSide, radius, mission),
-    [unitsPerSide, radius, mission],
+      // A hex of a board can stack terrain; draw the topmost.
+      Array.from(grid.hexes.values(), (hex) => ({
+        ...hex.coord,
+        terrain:
+          getPrimaryTerrainFeatureFromTerrainTag(hex.terrain)?.type ??
+          TerrainType.Clear,
+      })),
+    [grid],
   );
+  const zones = useMemo(() => {
+    const starts = startsOn?.(grid, mission);
+    return (
+      starts && {
+        player: hexesOf(GameSide.Player, starts),
+        opponent: hexesOf(GameSide.Opponent, starts),
+      }
+    );
+  }, [startsOn, grid, mission]);
   // Terrain types on this map, in `TerrainType` declaration order.
   const terrains = useMemo(() => {
     const present = new Set(hexes.map((hex) => hex.terrain));

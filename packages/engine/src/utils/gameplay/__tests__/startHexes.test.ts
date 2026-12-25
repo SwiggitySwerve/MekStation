@@ -5,6 +5,7 @@
 import {
   Facing,
   GameSide,
+  type IGameConfig,
   type IGameCreatedPayload,
   type IGameUnit,
   type IHexCoordinate,
@@ -18,6 +19,8 @@ import { readBattleDeployment } from '../deployPlacement';
 import { createGameSession } from '../gameSessionCore';
 import { deriveState } from '../gameState';
 import { coordToKey, hexDistance, hexesInRange } from '../hexMath';
+import { missionVictoryToken } from '../objectives/missionCondition';
+import { DEFAULT_SENSOR_RANGE } from '../visibility';
 
 /** The usual start hexes of the first two player units. */
 const FIRST = { q: -2, r: 5 };
@@ -211,6 +214,115 @@ describe('an impossible start hex', () => {
       { ...events[0], payload: { ...payload, units } },
     ]);
     expect(old.units.u0.position).toEqual(FIRST);
+  });
+});
+
+describe('a tank shut in at its start', () => {
+  const tank = vehicle(GroundMotionType.TRACKED);
+  /** A clearing of seven hexes in a ring of heavy woods. */
+  const shutIn = (center: IHexCoordinate) =>
+    hexesInRange(center, 2)
+      .filter((hex) => hexDistance(hex, center) === 2)
+      .map((hex) => ground(hex, TerrainType.HeavyWoods));
+  const inside = (center: IHexCoordinate, hex: IHexCoordinate) =>
+    hexDistance(center, hex) <= 1;
+  const open = (
+    radius: number,
+    terrain: readonly IHexTerrain[],
+    sides: readonly GameSide[],
+    facts: Partial<IGameUnit>,
+    config: Partial<IGameConfig> = {},
+  ) =>
+    createGameSession(
+      {
+        mapRadius: radius,
+        turnLimit: 10,
+        victoryConditions: ['elimination'],
+        optionalRules: [],
+        ...config,
+      },
+      sides.map(
+        (side, index): IGameUnit => ({
+          id: `u${index}`,
+          name: `u${index}`,
+          side,
+          unitRef: 'x',
+          pilotRef: 'x',
+          gunnery: 4,
+          piloting: 5,
+          ...(index === 0 ? facts : mek),
+        }),
+      ),
+      { hexTerrain: terrain },
+    );
+  const duel = [GameSide.Player, GameSide.Opponent];
+  const three = [...duel, GameSide.Third];
+
+  it.each<[string, number, readonly GameSide[], Partial<IGameConfig>]>([
+    ['the usual', 8, duel, {}],
+    ['a hidden', 12, duel, { fogOfWar: true, deployRow: 11 }],
+    [
+      'a convoy',
+      12,
+      duel,
+      {
+        victoryConditions: [
+          missionVictoryToken({ kind: 'convoy', attacker: 'player' }),
+        ],
+      },
+    ],
+    ['a free-for-all', 12, three, {}],
+    ['a hidden free-for-all', 12, three, { fogOfWar: true, deployRow: 11 }],
+  ])(
+    'starts %s battle in the nearest hex it can drive away from',
+    (_name, radius, sides, config) => {
+      const usual = startOf(open(radius, [], sides, tank, config));
+      const woods = shutIn(usual);
+      const session = open(radius, woods, sides, tank, config);
+      const start = startOf(session);
+      expect(inside(usual, start)).toBe(false);
+      expect(hexDistance(start, usual)).toBe(3);
+      expect(start.r).toBeGreaterThan(0);
+      expect(startOf(battleFrom(session))).toEqual(start);
+      // Nobody else moves, and what can leave on foot stays.
+      expect(startOf(session, 'u1')).toEqual(
+        startOf(open(radius, [], sides, tank, config), 'u1'),
+      );
+      expect(startOf(open(radius, woods, sides, mek, config))).toEqual(usual);
+    },
+  );
+
+  it('comes no nearer to a hidden enemy than their sensors reach', () => {
+    const config = { fogOfWar: true, deployRow: 6 };
+    const usual = startOf(open(7, [], duel, tank, config));
+    const session = open(7, shutIn(usual), duel, tank, config);
+    expect(startOf(session)).not.toEqual(usual);
+    expect(
+      hexDistance(startOf(session), startOf(session, 'u1')),
+    ).toBeGreaterThan(DEFAULT_SENSOR_RANGE);
+  });
+
+  it('stays when its own half has no way out', () => {
+    // A wall of woods across the middle: each half is a place of its own.
+    const wall = hexesInRange({ q: 0, r: 0 }, 7)
+      .filter(({ r }) => r === 0)
+      .map((hex) => ground(hex, TerrainType.HeavyWoods));
+    expect(startOf(battle(wall, tank))).toEqual(FIRST);
+    // The other half larger still, by a second wall behind the tank.
+    const forest = hexesInRange({ q: 0, r: 0 }, 7)
+      .filter(({ r }) => r >= 0 && r !== FIRST.r)
+      .map((hex) => ground(hex, TerrainType.HeavyWoods));
+    expect(startOf(battle(forest, tank))).toEqual(FIRST);
+  });
+
+  it('shares its hex with nobody who has to move as well', () => {
+    const forest = hexesInRange({ q: 0, r: 0 }, 7)
+      .filter(({ q, r }) => r >= 0 && !(r === FIRST.r && q === FIRST.q))
+      .filter(({ q, r }) => !(r === FIRST.r && q === FIRST.q - 1))
+      .map((hex) => ground(hex, TerrainType.HeavyWoods));
+    const session = battle(forest, tank, tank);
+    expect(startOf(session)).toEqual(FIRST);
+    expect(startOf(session, 'u1')).toEqual({ q: FIRST.q - 1, r: FIRST.r });
   });
 });
 

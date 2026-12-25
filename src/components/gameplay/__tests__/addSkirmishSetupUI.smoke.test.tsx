@@ -18,9 +18,21 @@ import { PilotPicker } from '@/components/gameplay/PilotPicker';
 import { TERRAIN_COLORS } from '@/constants/terrain';
 import { TerrainPreset } from '@/types/encounter';
 import { GameSide } from '@/types/gameplay';
-import { buildFromSkirmishConfig } from '@/utils/gameplay/preBattleSessionBuilder';
-import { createGridFromTerrainPreset } from '@/utils/gameplay/sessionTerrain';
+import {
+  createEncounterGrid,
+  createGridFromTerrainPreset,
+} from '@/utils/gameplay/sessionTerrain';
 import { terrainFeaturesFromString } from '@/utils/gameplay/terrainEncoding';
+
+jest.mock('@/utils/gameplay/sessionTerrain', () => {
+  const actual = jest.requireActual<
+    typeof import('@/utils/gameplay/sessionTerrain')
+  >('@/utils/gameplay/sessionTerrain');
+  return {
+    ...actual,
+    createEncounterGrid: jest.fn(actual.createEncounterGrid),
+  };
+});
 
 // ---------------------------------------------------------------------------
 // Shared fixtures
@@ -59,20 +71,12 @@ const makeUnit = (
 describe('task 10.2 — radius change recalculates hex count', () => {
   it('renders 217 hexes for radius 8 and 469 for radius 12', () => {
     const { rerender } = render(
-      <DeploymentZonePreview
-        unitsPerSide={2}
-        radius={8}
-        preset={TerrainPreset.Clear}
-      />,
+      <DeploymentZonePreview radius={8} preset={TerrainPreset.Clear} />,
     );
     expect(screen.getByText(/^Radius 8 /)).toHaveTextContent('217 hexes');
 
     rerender(
-      <DeploymentZonePreview
-        unitsPerSide={2}
-        radius={12}
-        preset={TerrainPreset.Clear}
-      />,
+      <DeploymentZonePreview radius={12} preset={TerrainPreset.Clear} />,
     );
     expect(screen.getByText(/^Radius 12 /)).toHaveTextContent('469 hexes');
   });
@@ -90,11 +94,7 @@ describe('preview terrain matches the battle grid', () => {
       for (const radius of [5, 8]) {
         const grid = createGridFromTerrainPreset(radius, preset);
         const { unmount } = render(
-          <DeploymentZonePreview
-            unitsPerSide={2}
-            radius={radius}
-            preset={preset}
-          />,
+          <DeploymentZonePreview radius={radius} preset={preset} />,
         );
 
         const hexes = Array.from(grid.hexes.values(), (hex) => ({
@@ -123,6 +123,23 @@ describe('preview terrain matches the battle grid', () => {
 });
 
 describe('preview of the map alone', () => {
+  it('draws the map again only when the mission is another one', () => {
+    const draw = jest.mocked(createEncounterGrid);
+    const preview = (attacker: 'player' | 'opponent') => (
+      <DeploymentZonePreview
+        radius={5}
+        preset={TerrainPreset.Clear}
+        mission={{ kind: 'convoy', attacker }}
+      />
+    );
+    draw.mockClear();
+    const { rerender } = render(preview('opponent'));
+    rerender(preview('opponent'));
+    expect(draw).toHaveBeenCalledTimes(1);
+    rerender(preview('player'));
+    expect(draw).toHaveBeenCalledTimes(2);
+  });
+
   it('marks no start hexes when no units are given', () => {
     render(<DeploymentZonePreview radius={5} preset={TerrainPreset.Clear} />);
     expect(
@@ -135,50 +152,41 @@ describe('preview of the map alone', () => {
 });
 
 describe('preview start hexes', () => {
-  it.each([5, 17])(
-    'are where the battle puts the units at radius %s',
-    (radius) => {
-      const side = (name: string) => ({
-        units: ['a', 'b'].map((id) =>
-          makeUnit({
-            unitId: name + id,
-            pilot: {
-              pilotId: name + id,
-              callsign: id,
-              gunnery: 4,
-              piloting: 5,
-            },
-          }),
-        ),
-      });
-      const { currentState } = buildFromSkirmishConfig({
-        encounterId: 'enc-1',
-        mapRadius: radius,
-        terrainPreset: TerrainPreset.Clear,
-        player: side('p'),
-        opponent: side('o'),
-      });
-      render(
-        <DeploymentZonePreview
-          unitsPerSide={2}
-          radius={radius}
-          preset={TerrainPreset.Clear}
-        />,
-      );
-      const marked = (text: RegExp) =>
-        screen
-          .getAllByText(text)
-          .map((title) => title.closest('g')!.dataset.testid)
-          .sort();
-      const started = (of: GameSide) =>
-        Object.values(currentState.units)
-          .filter((unit) => unit.side === of)
-          .map(({ position }) => `hex-${position.q}-${position.r}`)
-          .sort();
-      expect(marked(/Player deployment/)).toEqual(started(GameSide.Player));
-      expect(marked(/Opponent deployment/)).toEqual(started(GameSide.Opponent));
-    },
-  );
+  it('marks where the units of each side start on the map it draws', () => {
+    const startsOn = jest.fn(() => [
+      { side: GameSide.Player, position: { q: -2, r: 5 } },
+      { side: GameSide.Player, position: { q: 1, r: 3 } },
+      { side: GameSide.Opponent, position: { q: 0, r: -4 } },
+    ]);
+    render(
+      <DeploymentZonePreview
+        startsOn={startsOn}
+        radius={5}
+        preset={TerrainPreset.HeavyWoods}
+        mission={{ kind: 'convoy', attacker: 'player' }}
+      />,
+    );
+    const mission = { kind: 'convoy', attacker: 'player' } as const;
+    expect(startsOn).toHaveBeenCalledTimes(1);
+    expect(startsOn).toHaveBeenCalledWith(
+      createEncounterGrid({
+        radius: 5,
+        terrain: TerrainPreset.HeavyWoods,
+        mission,
+      }),
+      mission,
+    );
+    const marked = (text: RegExp) =>
+      screen
+        .getAllByText(text)
+        .map((title) => title.closest('g')!.dataset.testid)
+        .sort();
+    expect(marked(/Player deployment \(2 hexes\)/)).toEqual([
+      'hex--2-5',
+      'hex-1-3',
+    ]);
+    expect(marked(/Opponent deployment \(1 hex\)/)).toEqual(['hex-0--4']);
+  });
 });
 
 // ---------------------------------------------------------------------------
