@@ -214,6 +214,40 @@ export function rollIgnition(
   return { lit: roll >= needed, roll, needed };
 }
 
+/**
+ * The roll of a shot that may light a hex by accident: `atMost` or less on
+ * 2d6, then its number +2. Undefined where snow lies, where `rollIgnition`
+ * rolls nothing, and when the first roll is higher
+ * (TWGameManager.java:11955-11978).
+ */
+export function rollAccidentalIgnition(
+  log: ICombatLog,
+  hex: IHexCoordinate,
+  number: number,
+  atMost: number,
+  d6: D6Roller,
+  grid: IHexGrid | undefined,
+): IIgnition | undefined {
+  if (!firesCanStart(log.config.optionalRules)) return undefined;
+  const tile = effectiveSessionGrid(log, grid)?.hexes.get(coordToKey(hex));
+  const features = terrainFeaturesFromString(tile?.terrain ?? '');
+  if (
+    ignitionModifier(features, log.config.environmentalConditions) ===
+      undefined ||
+    isBurning(features) ||
+    features.some(({ type }) => type === TerrainType.Snow) ||
+    d6() + d6() > atMost
+  )
+    return undefined;
+  return rollIgnition(
+    log,
+    hex,
+    number === ALWAYS_LIGHTS ? ALWAYS_LIGHTS : number + 2,
+    d6,
+    grid,
+  );
+}
+
 /** Record the fire of a hex that was lit, unless the shot left nothing to burn. */
 export function lightHex<Log extends ICombatLog>(
   log: Log,
@@ -231,7 +265,7 @@ export function lightHex<Log extends ICombatLog>(
 /**
  * Shots of this phase that missed a unit on the ground and may have lit its
  * hex: 3 or less on 2d6, then the weapon's number +2. Not with a building or
- * snow there (WeaponHandler.java:538-551, TWGameManager.java:11955-11978).
+ * snow there (WeaponHandler.java:538-551).
  */
 export function lightStrayFires<Log extends ICombatLog>(
   log: Log,
@@ -281,22 +315,15 @@ export function lightStrayFires<Log extends ICombatLog>(
     );
     if (
       number === undefined ||
-      ignitionModifier(features, log.config.environmentalConditions) ===
-        undefined ||
-      isBurning(features) ||
-      features.some(({ type }) =>
-        [TerrainType.Building, TerrainType.Snow].includes(type),
-      ) ||
-      d6() + d6() > 3
+      features.some(({ type }) => type === TerrainType.Building)
     )
       continue;
     const bin = attacker?.ammoState?.[shot.ammoBinId ?? ''];
-    const always =
-      number === ALWAYS_LIGHTS || (bin !== undefined && isInfernoBin(bin));
-    const ignition = rollIgnition(
+    const ignition = rollAccidentalIgnition(
       next,
       target.position,
-      always ? ALWAYS_LIGHTS : number + 2,
+      bin !== undefined && isInfernoBin(bin) ? ALWAYS_LIGHTS : number,
+      3,
       d6,
       grid,
     );

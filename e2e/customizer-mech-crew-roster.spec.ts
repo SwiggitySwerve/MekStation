@@ -137,11 +137,12 @@ async function section(page: Page, name: string) {
 async function expectSourcePlacements(page: Page, unit: ICase) {
   const expected = saveLosses.units[unit.sourceId].entries;
   const note = page.getByRole('note', {
-    name: 'Source placements kept read-only',
+    name: 'Slots kept from the original file',
   });
+  await note.getByText(/as in the original file$/).click();
   // The saved grid can enumerate limbs in a different order from the catalog.
   const labels = expected.map(
-    ({ text, location, slot }) => `${text} — ${location} [${slot}]`,
+    ({ text, location, slot }) => `${text} — ${location}, slot ${slot + 1}`,
   );
   await expect
     .poll(async () =>
@@ -232,7 +233,7 @@ test.describe('Tripod and QuadVee crew seats', () => {
             .selectOption('Standard');
           await expect(
             page.getByRole('note', {
-              name: 'Source placements kept read-only',
+              name: 'Slots kept from the original file',
             }),
           ).toHaveCount(0);
           // At 4 MP the heavier frame would need a 420 engine, which leaves it

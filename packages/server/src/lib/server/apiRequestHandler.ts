@@ -5,12 +5,8 @@
 import type { IncomingMessage, ServerResponse } from 'node:http';
 import type { ParsedUrlQuery } from 'node:querystring';
 
-import {
-  bodyLimitBytes,
-  runApiRoute,
-  sendPlainError,
-  type IApiRouteModule,
-} from '@/lib/server/nextApiAdapter';
+import { runApiRoute, type IApiRouteModule } from '@/lib/server/nextApiAdapter';
+import { bodyLimitBytes, sendPlainError } from '@/lib/server/requestBody';
 import { itemAt } from '@/utils/indexed';
 
 import type { IRequestUrl } from './multiplayerHttpServer';

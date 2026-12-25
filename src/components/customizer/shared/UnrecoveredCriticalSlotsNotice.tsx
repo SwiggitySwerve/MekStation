@@ -4,6 +4,7 @@ import type { IArmorSaveLoss } from '@/services/units/unitLoaderService/armorSav
 import type { IRawSerializedUnit } from '@/services/units/unitLoaderService/types';
 import type { IUnrecoveredCriticalSlot } from '@/types/unit/UnitLoadDiagnostics';
 
+import { Disclosure } from '@/components/ui/Disclosure';
 import { useUnitLoadDiagnostics } from '@/hooks/useUnitLoadDiagnostics';
 import { groupCriticalSlotNoticeEntries } from '@/services/units/unitLoaderService/criticalSlotNoticeGroups';
 
@@ -50,7 +51,7 @@ function CriticalSlotEntriesNotice({
       <p className="text-text-theme-secondary mt-1">
         {unknown
           ? 'Why? No loader loss list was saved with this older draft.'
-          : 'Why? The loader could not place the entries listed below. Slot numbers are zero-based.'}
+          : 'Why? The loader could not place the entries listed below.'}
       </p>
       {checking && (
         <p role="status">
@@ -87,7 +88,7 @@ function CriticalSlotEntriesNotice({
                       >
                         {affected.map(({ text, location, slot }) => (
                           <li key={`${location}:${slot}`}>
-                            {text} — {location} [{slot}]
+                            {text} — {location}, slot {slot + 1}
                           </li>
                         ))}
                       </ul>
@@ -103,8 +104,26 @@ function CriticalSlotEntriesNotice({
   );
 }
 
-/** Loader-listed source cells a save keeps unchanged; information, never a loss. */
-function SourcePlacementsNotice({
+/** "14 Endo Steel slots stay as in the original file": names up to two parts. */
+export function keptSlotsLine(
+  slots: readonly IUnrecoveredCriticalSlot[],
+): string {
+  const counts = new Map<string, number>();
+  for (const { text } of slots) {
+    const name = text.replace(/^(IS|Clan) /, '');
+    counts.set(name, (counts.get(name) ?? 0) + 1);
+  }
+  const named =
+    counts.size > 2
+      ? String(slots.length)
+      : [...counts].map(([name, count]) => `${count} ${name}`).join(' and ');
+  return `${named} ${
+    slots.length === 1 ? 'slot stays' : 'slots stay'
+  } as in the original file`;
+}
+
+/** Slots a save keeps unchanged; information, never a loss. */
+function KeptSlotsNotice({
   placements,
 }: {
   readonly placements?: readonly IUnrecoveredCriticalSlot[];
@@ -113,26 +132,25 @@ function SourcePlacementsNotice({
   return (
     <section
       role="note"
-      aria-label="Source placements kept read-only"
-      className="border-border-theme bg-surface-base text-text-theme-primary shrink-0 border-b p-3 text-sm"
+      aria-label="Slots kept from the original file"
+      className="bg-surface-base shrink-0"
     >
-      <p className="font-medium">
-        The editor cannot change these source critical-slot placements. Saving
-        keeps each one in its original slot.
-      </p>
-      <p className="text-text-theme-secondary mt-1">
-        Slot numbers are zero-based.
-      </p>
-      <ul
-        aria-label="Read-only source placements"
-        className="mt-2 list-disc pl-5 break-words"
+      <Disclosure
+        title={keptSlotsLine(placements)}
+        className="border-border-theme border-b"
       >
-        {placements.map(({ text, location, slot }) => (
-          <li key={`${location}:${slot}`}>
-            {text} — {location} [{slot}]
-          </li>
-        ))}
-      </ul>
+        <ul
+          aria-label="Kept slots"
+          tabIndex={0}
+          className="focus-visible:ring-accent text-text-theme-primary max-h-40 list-disc overflow-y-auto pl-5 text-sm break-words focus-visible:ring-2"
+        >
+          {placements.map(({ text, location, slot }) => (
+            <li key={`${location}:${slot}`}>
+              {text} — {location}, slot {slot + 1}
+            </li>
+          ))}
+        </ul>
+      </Disclosure>
     </section>
   );
 }
@@ -157,7 +175,7 @@ export function EditorLoadDiagnostics(): ReactElement {
         checking={isRefreshing}
       />
       <ArmorSaveLossNotice kept={readOnlyArmor} />
-      <SourcePlacementsNotice placements={sourceOnlySlots} />
+      <KeptSlotsNotice placements={sourceOnlySlots} />
     </>
   );
 }

@@ -10,6 +10,7 @@ import React from 'react';
 
 import type { IPosturePaletteEntry } from '../composer.types';
 
+import { BattleSurface } from '../../compactBattle/BattleSurface';
 import { PosturePalette } from '../PosturePalette';
 import { expectCoarseTouchTarget } from './touchTarget.test-helpers';
 
@@ -26,6 +27,24 @@ function entry(
 }
 
 describe('PosturePalette', () => {
+  it('names each posture order on the board, where a phone has no tooltip', () => {
+    render(
+      <BattleSurface.Provider
+        value={{} as React.ContextType<typeof BattleSurface>}
+      >
+        <PosturePalette
+          entries={[
+            entry({ action: 'HULL_DOWN', label: 'Hull Down', mpCost: 2 }),
+          ]}
+          onAddPosture={() => {}}
+        />
+      </BattleSurface.Provider>,
+    );
+    expect(screen.getByTestId('posture-action-HULL_DOWN')).toHaveTextContent(
+      'Hull Down2',
+    );
+  });
+
   it('renders each posture entry with its MP cost', () => {
     render(
       <PosturePalette

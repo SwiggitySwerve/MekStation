@@ -289,6 +289,7 @@ function resolveUnit(
     (groundMotion !== undefined && SURFACE_MOTIONS.has(groundMotion)) ||
     isVtol ||
     lamMode === 'airmek' ||
+    unit.terrainGear?.includes('amphibious') === true ||
     cap?.waterCapability?.fullyAmphibious === true;
   // Levels are counted from the hex surface, so a submerged unit is below 0,
   // and a squad that flies is at its recorded altitude.
