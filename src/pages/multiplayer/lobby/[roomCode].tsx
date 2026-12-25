@@ -283,11 +283,13 @@ function LobbyJoiningState({
   return (
     <div className="text-text-theme-primary mx-auto max-w-2xl px-4 pt-4 pb-8 md:pt-8">
       <MatchPageHeader title="Lobby" />
-      <LoadingState message="Joining lobby..." />
       {onReconnect || loadFailed ? (
         <ConnectionLost loadFailed={loadFailed} onReconnect={onReconnect} />
       ) : (
-        error && <Notice className="mt-2">{error.reason}</Notice>
+        <>
+          <LoadingState message="Joining lobby..." />
+          {error && <Notice className="mt-2">{error.reason}</Notice>}
+        </>
       )}
     </div>
   );

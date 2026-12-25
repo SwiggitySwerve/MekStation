@@ -147,11 +147,14 @@ export function HomeDoorPanel({
               Letting a friend join here closes it there.
             </span>
           )}
-          <HomeNetworkSelect
-            addresses={addresses}
-            picked={picked}
-            onPick={setPicked}
-          />
+          <div className={inBattle ? 'w-72 max-w-full' : 'contents'}>
+            <HomeNetworkSelect
+              addresses={addresses}
+              picked={picked}
+              onPick={setPicked}
+              inRow={inBattle}
+            />
+          </div>
           <Button
             disabled={address === ''}
             onClick={() =>

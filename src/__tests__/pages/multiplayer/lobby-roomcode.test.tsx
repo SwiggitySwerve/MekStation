@@ -693,6 +693,7 @@ describe('Multiplayer lobby page — surface swap on status', () => {
       render(<LobbyPage />);
       await unlockVault();
       expect(await screen.findByText(text)).toBeVisible();
+      expect(screen.queryByText('Joining lobby...')).toBeNull();
       expect(
         screen.getAllByRole('link', { name: 'Back to Multiplayer' })[0],
       ).toHaveAttribute('href', '/multiplayer');
@@ -1239,7 +1240,7 @@ describe('Multiplayer lobby page — a dropped player during a battle', () => {
     );
   });
 
-  it('shows who took over as host above the pause', async () => {
+  it('shows who took over as host once, in the pause', async () => {
     mockSession = {
       ...paused(PLAYER_ID),
       intentError: {
@@ -1254,5 +1255,6 @@ describe('Multiplayer lobby page — a dropped player during a battle', () => {
     expect(within(overlay).getByRole('status')).toHaveTextContent(
       'Guest is now the host.',
     );
+    expect(screen.getAllByText('Guest is now the host.')).toHaveLength(1);
   });
 });
