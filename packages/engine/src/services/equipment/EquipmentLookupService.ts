@@ -32,6 +32,7 @@ import { logger } from '@/utils/logger';
 
 import type { IEquipmentQueryCriteria } from '../core/types';
 
+import { fitsFamily } from './equipmentFamilyFit';
 import {
   getEquipmentLoader,
   type IEquipmentLoadResult,
@@ -441,11 +442,13 @@ export class EquipmentLookupService implements IEquipmentLookupService {
     ));
   };
 
+  /** What this family's equipment picker offers. `fitsFamily` owns the rule. */
   getBrowserEquipment = (unitType: UnitType): IEquipmentItem[] =>
-    this.getEquipment().filter((item) =>
-      item.allowedUnitTypes === undefined
-        ? !this.lookupOnlyEquipment.has(item)
-        : item.allowedUnitTypes.includes(unitType),
+    this.getEquipment().filter(
+      (item) =>
+        (item.allowedUnitTypes !== undefined ||
+          !this.lookupOnlyEquipment.has(item)) &&
+        fitsFamily(item, unitType),
     );
 }
 
