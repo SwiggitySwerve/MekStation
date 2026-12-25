@@ -138,6 +138,15 @@ export const TURNOVER_MARKET_OPTIONS: Record<string, ICampaignOptionMeta> = {
     type: 'boolean',
     defaultValue: defaults.useFactionModifiers,
   },
+  useRecentPromotionModifier: {
+    key: 'useRecentPromotionModifier',
+    group: OptionGroupId.Turnover,
+    label: 'Recent Promotion',
+    description:
+      'In the six months after a promotion a person is less likely to leave.',
+    type: 'boolean',
+    defaultValue: defaults.useRecentPromotionModifier,
+  },
   trackFactionStanding: {
     key: 'trackFactionStanding',
     group: OptionGroupId.FactionStanding,

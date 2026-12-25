@@ -34,9 +34,8 @@ export interface IContractBattle {
    */
   readonly turningPoint?: boolean;
   /**
-   * The employer's units on the player's side. Absent when it sends none, on a
-   * battle offered before employers sent any, and in a co-op campaign. Read it
-   * through `battleAllies`.
+   * The employer's units on the player's side. Absent when it sends none, and
+   * on a battle offered before employers sent any.
    */
   readonly allies?: readonly IBattleAlly[];
   /** The encounter opened for it, and the match that decided it. */

@@ -28,17 +28,14 @@ interface LocationStatusRowProps {
   /** The table has no rear column, so the row has no rear cell. */
   noRearColumn?: boolean;
   /**
-   * Per `add-damage-feedback-ui` task 2.4: monotonic count of
-   * `DamageApplied` events this unit has absorbed at this location.
-   * Each increment triggers a sequential animation — armor rail
-   * flashes first (0ms delay, 400ms flash), then the structure rail
-   * flashes when the armor flash completes (400ms delay, 400ms flash)
-   * so total animation time stays under the 900ms spec budget.
+   * Monotonic count of `DamageApplied` events this unit has absorbed at this
+   * location. Each increment triggers a sequential animation — armor rail
+   * flashes first (0ms delay, 400ms flash), then the structure rail flashes
+   * when the armor flash completes (400ms delay, 400ms flash) for 800ms of
+   * animation in total.
    *
-   * Per spec scenario "Unselected unit's damage does not animate" the
-   * parent (`RecordSheetDisplay`) only passes a non-zero count for
-   * the currently-selected unit — unselected units see no counter
-   * increment because the parent keys the projection by unitId.
+   * The parent (`RecordSheetDisplay`) counts only the events of the unit
+   * it shows, so damage to another unit does not animate.
    */
   damageHitCount?: number;
 }
@@ -122,7 +119,7 @@ export function LocationStatusRow({
       </div>
 
       {/*
-        Per § 5.1 the panel renders armor pips for every location so
+        The panel renders armor pips for every location so
         players can see remaining protection at a glance without
         parsing numbers. The pips repeat the row's cells, so they are
         hidden from assistive technology and the cells carry the data.
@@ -133,10 +130,10 @@ export function LocationStatusRow({
         data-testid={`location-pips-${location}`}
       >
         {/*
-          Per task 2.4: armor rail flashes first on a DamageApplied
+          Armor rail flashes first on a DamageApplied
           hit (0ms delay), then the structure rail flashes 400ms
           later. Total animation time is 400ms (armor) + 400ms
-          (structure) = 800ms, inside the 900ms spec budget. The
+          (structure) = 800ms. The
           rear-armor rail shares the armor flash window because
           rear damage is still "armor" damage for animation purposes
           (structure comes after all armor is depleted).
