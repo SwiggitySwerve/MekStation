@@ -20,6 +20,7 @@ test('P2P create and join are unavailable on both peers @game', async ({
       const page = await context.newPage();
       page.on('websocket', (socket) => sockets.push(socket.url()));
       await page.goto('/gameplay/games');
+      await page.locator('summary', { hasText: 'Networked 1v1' }).click();
       await page
         .getByRole('textbox', { name: 'Networked 1v1 Room Code' })
         .fill('ROOT01');

@@ -60,6 +60,16 @@ export const battleNotFought = (reason: string): string =>
 export const battleNotStored = (reason: string): string =>
   `The battle is over, but its result is not stored yet: this browser's storage is full, and the server did not take it (${reason}). ${MAKE_ROOM} Then try again: the same result is stored, and no second battle is fought.`;
 
+/** Tell the player that a contract battle was decided without this result. */
+export function toastResultNotCounted(): void {
+  toast({
+    message:
+      'This battle was already settled or declined, so this result does not count.',
+    variant: 'warning',
+    duration: 0,
+  });
+}
+
 /** Tell the player that the server alone has the applied outcome. */
 export function toastOutcomeOnServerOnly(): void {
   toast({
