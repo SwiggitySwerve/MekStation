@@ -37,7 +37,8 @@ import type {
 
 import { isAuthorizedViewer } from '../authorization/AuthorizedViewer';
 import {
-  VIEWER_PROJECTION_MESSAGES,
+  notAViewer,
+  projectionFailed,
   ViewerProjectionError,
 } from './ViewerProjectionTypes';
 
@@ -155,25 +156,6 @@ function removePrivateRecordRefs(
     if (next.changed) changed = true;
   }
   return changed ? { value: projected, changed: true } : { value, changed };
-}
-
-/**
- * Constant projection-failed refusal, matching the publication
- * boundary's law that an inner message never rides out on the error.
- */
-function projectionFailed(): ViewerProjectionError {
-  return new ViewerProjectionError(
-    'projection-failed',
-    VIEWER_PROJECTION_MESSAGES.projectionFailed,
-  );
-}
-
-/** Constant not-a-viewer refusal for a value that failed the brand. */
-function notAViewer(): ViewerProjectionError {
-  return new ViewerProjectionError(
-    'not-a-viewer',
-    VIEWER_PROJECTION_MESSAGES.notAViewer,
-  );
 }
 
 /**

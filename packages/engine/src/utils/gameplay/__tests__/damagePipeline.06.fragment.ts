@@ -8,47 +8,24 @@
 
 import { WeaponCategory } from '@/types/equipment/weapons/interfaces';
 import {
-  GamePhase,
-  GameStatus,
   GameSide,
   GameEventType,
-  LockState,
-  Facing,
-  MovementType,
   RangeBracket,
-  FiringArc,
   type IGameConfig,
   type IGameUnit,
-  IGameSession,
-  IGameState,
-  IUnitGameState,
   type IAttackDeclaredPayload,
   type IAttackResolvedPayload,
-  ICriticalHitResolvedPayload,
   type IDamageAppliedPayload,
-  IWeaponAttack,
 } from '@/types/gameplay';
 
-import {
-  resolveDamage,
-  applyDamageWithTransfer,
-  applyDamageToLocation,
-  createDamageState,
-  type IUnitDamageState,
-} from '../damage';
-import { createDamageAppliedEvent } from '../gameEvents';
 import {
   createGameSession,
   startGame,
   declareAttack,
-  lockAttack,
   resolveAttack,
-  resolveAllAttacks,
   type DiceRoller,
 } from '../gameSession';
 import { rollInitiative, advancePhase } from '../gameSession';
-import { emitCriticalEvents } from '../gameSessionAttackResolutionHelpers';
-import { applyEvent, createInitialUnitState } from '../gameState';
 
 // =============================================================================
 // Helpers
@@ -86,49 +63,6 @@ function createTestUnit(overrides: Partial<IGameUnit> = {}): IGameUnit {
         isExplosive: true,
       },
     ],
-    ...overrides,
-  };
-}
-
-function createTestDamageState(
-  overrides: Partial<IUnitDamageState> = {},
-): IUnitDamageState {
-  return {
-    armor: {
-      head: 9,
-      center_torso: 20,
-      left_torso: 15,
-      right_torso: 15,
-      left_arm: 10,
-      right_arm: 10,
-      left_leg: 12,
-      right_leg: 12,
-      center_torso_rear: 0,
-      left_torso_rear: 0,
-      right_torso_rear: 0,
-    },
-    rearArmor: {
-      center_torso: 10,
-      left_torso: 7,
-      right_torso: 7,
-    },
-    structure: {
-      head: 3,
-      center_torso: 16,
-      left_torso: 12,
-      right_torso: 12,
-      left_arm: 8,
-      right_arm: 8,
-      left_leg: 12,
-      right_leg: 12,
-      center_torso_rear: 16,
-      left_torso_rear: 12,
-      right_torso_rear: 12,
-    },
-    destroyedLocations: [],
-    pilotWounds: 0,
-    pilotConscious: true,
-    destroyed: false,
     ...overrides,
   };
 }

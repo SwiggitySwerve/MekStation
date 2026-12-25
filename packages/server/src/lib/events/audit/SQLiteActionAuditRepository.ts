@@ -16,7 +16,6 @@ import {
   assertActionAuditInsert,
   hydrateActionAuditRow,
   isNonempty,
-  isUniqueViolation,
   sameTerminalIdentity,
   type IActionAuditRow,
 } from '@/lib/events/audit/actionAuditGuards';
@@ -27,6 +26,7 @@ import {
   type IActionAuditRecord,
   type IActionAuditRepository,
 } from '@/lib/events/audit/IActionAuditRepository';
+import { isSqliteUniqueConstraintError } from '@/services/persistence/sqliteConstraintErrors';
 
 const ROW_COLUMNS = `command_id, campaign_session_id, match_id, stream_type, stream_id, command_digest, actor_principal_id, actor_participant_id, actor_role, lifecycle_state, safe_reason_code, correlation_id, created_at, updated_at, published_receipt_id, committed_first_revision, committed_last_revision, committed_event_count`;
 
@@ -65,7 +65,7 @@ export class SQLiteActionAuditRepository implements IActionAuditRepository {
       try {
         this.insertRow(input);
       } catch (error) {
-        if (!isUniqueViolation(error)) throw error;
+        if (!isSqliteUniqueConstraintError(error)) throw error;
         const raced = this.load(input.commandId);
         if (raced !== null && sameTerminalIdentity(raced, input)) {
           return { kind: 'existing' as const, record: raced };

@@ -20,16 +20,13 @@ import type {
   CampaignRosterUnit,
 } from './CampaignDashboardPage.types';
 
-import { CampaignLoadRetry } from '../campaignPageShell';
 import { getMissionResultBadge } from './CampaignDashboardPage.utils';
 
 interface CampaignNotFoundStateProps {
-  campaignId: string | null;
   onCreateCampaign: () => void;
 }
 
 export function CampaignNotFoundState({
-  campaignId,
   onCreateCampaign,
 }: CampaignNotFoundStateProps): React.ReactElement {
   return (
@@ -40,7 +37,6 @@ export function CampaignNotFoundState({
       backLink="/gameplay/campaigns"
       backLabel="Back to Campaigns"
     >
-      <CampaignLoadRetry campaignId={campaignId} />
       <EmptyState
         icon={<AppIcon name="warning" size="feature" />}
         title="Campaign Not Found"

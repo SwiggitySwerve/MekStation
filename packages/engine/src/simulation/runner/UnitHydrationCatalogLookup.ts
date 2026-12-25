@@ -28,17 +28,9 @@ const SOURCE_BACKED_WEAPON_LOOKUP_ALIASES = {
   isplasmarifle: 'plasma-rifle',
 } satisfies Readonly<Record<string, string>>;
 
-interface CatalogWeaponCandidate {
-  readonly id: string;
-  readonly name: string;
-  readonly subType?: string;
-  readonly damage: number | string;
-  readonly heat: number;
-  readonly ranges: ICatalogWeaponStats['ranges'];
-  readonly ammoPerTon: number;
-  readonly special: readonly string[];
+type CatalogWeaponCandidate = ICatalogWeaponStats & {
   readonly techBase?: unknown;
-}
+};
 
 function normalizeAmmoLookupKey(idOrName: string): string {
   return normalizeCriticalSlotText(idOrName);

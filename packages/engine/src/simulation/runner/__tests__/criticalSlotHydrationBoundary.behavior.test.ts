@@ -259,6 +259,20 @@ describe('catalog critical-slot hydration boundary', () => {
     });
   });
 
+  it('gives a Clan chassis CASE wherever it holds something, not only the side torsos', () => {
+    // MegaMek 48fcb2f64 Mek.addClanCase, Mek.java:3391-3422.
+    const fullUnit = {
+      id: 'clan-case-probe',
+      techBase: 'CLAN',
+      criticalSlots: { CENTER_TORSO: ['Ammo'], LEFT_ARM: ['Ammo'] },
+    } as unknown as IFullUnit;
+
+    expect(hydrateCASEProtectionFromFullUnit(fullUnit)).toEqual({
+      center_torso: 'case',
+      left_arm: 'case',
+    });
+  });
+
   it('keeps CASE II stronger than CASE-P when both are mounted in the same location', () => {
     const fullUnit = {
       criticalSlots: {

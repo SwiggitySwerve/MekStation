@@ -25,8 +25,14 @@ jest.mock('@/components/shared/Toast', () => {
 
 // Only the solo client boundary is mocked; the wizard and its stores are real.
 const mockCreateSoloWorkspace = jest.fn();
+const mockReadSoloSignIn = jest.fn();
+const mockDownload = jest.fn();
+jest.mock('@/utils/downloadTextFile', () => ({
+  downloadTextFile: (file: unknown) => mockDownload(file),
+}));
 jest.mock('@/pages-modules/gameplay/campaigns/solo/soloClient', () => ({
   createSoloWorkspace: (...args: unknown[]) => mockCreateSoloWorkspace(...args),
+  readSoloSignIn: (id: string) => mockReadSoloSignIn(id),
 }));
 
 jest.mock('@/services/units/listCampaignSavedDesigns', () => ({
@@ -68,6 +74,8 @@ function resetWorld(): void {
   mockRouterPush.mockReset().mockResolvedValue(true);
   mockShowToast.mockClear();
   mockCreateSoloWorkspace.mockReset();
+  mockReadSoloSignIn.mockReset().mockResolvedValue('c'.repeat(64));
+  mockDownload.mockReset();
   listMock.mockReset().mockResolvedValue([]);
 }
 
@@ -275,11 +283,35 @@ describe('solo campaign creation submit', () => {
       startDate: '3025-01-01',
     });
 
+    expect(mockDownload).not.toHaveBeenCalled();
     await act(async () => finish());
+    const [[file]] = mockDownload.mock.calls;
+    expect(file.filename).toBe('Solo Lance-recovery.json');
+    expect(JSON.parse(file.content)).toMatchObject({
+      campaignId: CAMPAIGN_ID,
+      signIn: 'c'.repeat(64),
+    });
     expect(mockRouterPush).toHaveBeenCalledWith(
       `/gameplay/campaigns/${CAMPAIGN_ID}/operations`,
     );
     expectStoresUntouched();
+  });
+
+  it('opens the new campaign even when its recovery file could not be saved, and says so', async () => {
+    mockCreateSoloWorkspace.mockResolvedValue(undefined);
+    mockReadSoloSignIn.mockRejectedValue(new Error('offline'));
+    await openWizard({ solo: true });
+    await toRoster();
+    addTemplate(0);
+    fireEvent.click(screen.getByTestId('add-pilot-btn'));
+    next(); // -> Review
+    await submit();
+    expect(mockDownload).not.toHaveBeenCalled();
+    expect(mockShowToast).toHaveBeenCalledWith({
+      message: expect.stringContaining('Its recovery file was not saved.'),
+      variant: 'success',
+    });
+    expect(mockRouterPush).toHaveBeenCalledTimes(1);
   });
 
   it('sends changed rules and every explicit assignment', async () => {

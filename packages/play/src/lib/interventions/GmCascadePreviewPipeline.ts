@@ -3,7 +3,6 @@ import type {
   IGmAuthorityContext,
   IGmCascadeApprovalResult,
   IGmCascadeBlockedApproval,
-  IGmCascadeCancellationResult,
   IGmCascadePreparedApproval,
   IGmCascadePreview,
   IInterventionLedgerCommand,
@@ -42,7 +41,6 @@ export interface ICreateGmCascadePreviewInput<
   readonly authority: IGmAuthorityContext;
   readonly interventionId?: string;
   readonly now?: () => string;
-  readonly logDeferred?: boolean;
   readonly emitDeferredLog?: GmDeferredInterventionLogger;
 }
 
@@ -144,7 +142,7 @@ export function createGmCascadePreview<TState, TCommandPayload>(
     reason: previewResult.reason,
   };
 
-  if (preview.status === 'deferred' && input.logDeferred !== false) {
+  if (preview.status === 'deferred') {
     logGmDeferredInterventionAttempt(preview, input.emitDeferredLog);
   }
   logGmCascadePreviewDiagnostic(preview);
@@ -308,17 +306,6 @@ export function recordGmCascadeApproval<TState>(
 
 function alreadyRecordedReason(interventionId: string): string {
   return `GM intervention "${interventionId}" is already recorded.`;
-}
-
-export function cancelGmCascadePreview<TState>(
-  preview: IGmCascadePreview,
-  state: TState,
-): IGmCascadeCancellationResult<TState> {
-  return {
-    status: 'cancelled',
-    state,
-    appended: false,
-  };
 }
 
 function buildApprovedRecord<TState, TPrivate, TPublic, TDomainPayload>(

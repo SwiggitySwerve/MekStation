@@ -167,3 +167,28 @@ it('does not fall back to automatic AMS selection when an explicit choice is ine
   expect(automaticInterception?.amsWeaponId).toBe(eligibleAms.id);
   expect(selectedOutOfArcInterception).toBeUndefined();
 });
+
+it('never lowers the AMS cluster roll below the table minimum of 2', () => {
+  const amsBin = createAmmoBin({
+    binId: 'ams-bin',
+    weaponType: 'ams',
+    remainingRounds: 2,
+  });
+
+  const interception = resolveAMSInterception({
+    incomingProjectiles: 1,
+    rackSize: 2,
+    clusterRoll: 2,
+    clusterModifier: 0,
+    clusterDice: [1, 1],
+    incomingAttackArc: FiringArc.Front,
+    targetWeapons: [createAMS()],
+    targetAmmoState: { [amsBin.binId]: amsBin },
+  });
+
+  expect(interception?.clusterModifier).toBe(-4);
+  expect(interception?.modifiedClusterRoll).toBe(2);
+  expect(interception?.projectilesRemaining).toBe(1);
+  expect(interception?.projectilesIntercepted).toBe(0);
+  expect(interception?.ammoConsumed).toBe(1);
+});

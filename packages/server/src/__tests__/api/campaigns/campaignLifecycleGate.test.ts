@@ -9,7 +9,6 @@
 import type { SerializedCampaign } from '@/types/campaign/SerializedCampaign';
 
 import { authoritativeStateFromSerializedCampaign } from '@/lib/campaign/authority/campaignSourceGenesis';
-import { _resetActiveCoopHosts } from '@/lib/campaign/coop/coopHostRegistry';
 import {
   _resetCampaignHostRegistry,
   getCampaignHostRegistry,
@@ -271,7 +270,6 @@ describe('S1b reader gate: auth before the gate (row C)', () => {
   });
   afterEach(() => {
     _resetCampaignHostRegistry();
-    _resetActiveCoopHosts();
   });
 
   async function liveV2Campaign(id: string) {

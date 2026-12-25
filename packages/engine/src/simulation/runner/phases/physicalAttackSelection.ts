@@ -7,8 +7,16 @@ import {
   type IPhysicalDominoStepOutDecisionPayload,
   MovementType,
 } from '@/types/gameplay';
+import { targetIsSwarmingInfantryOnAttacker } from '@/utils/gameplay/battlearmor/swarm';
 import { chainWhipInputFields } from '@/utils/gameplay/chainWhipHold';
-import { resolveRuntimePhysicalWeaponUsage } from '@/utils/gameplay/gameSessionPhysicalWeaponUsage';
+import {
+  isTargetDirectlyBehindFeet,
+  terrainAtPosition,
+} from '@/utils/gameplay/gameSessionPhysicalSupport';
+import {
+  resolveRuntimePhysicalWeaponUsage,
+  type IRuntimePhysicalWeaponUsage,
+} from '@/utils/gameplay/gameSessionPhysicalWeaponUsage';
 import { hexDistance } from '@/utils/gameplay/hexMath';
 import { resolveRuntimeMovementCapability } from '@/utils/gameplay/movement/runtimeCapability';
 import {
@@ -24,6 +32,7 @@ import {
 } from '@/utils/gameplay/physicalAttacks';
 import { carriedPhysicalWeapons } from '@/utils/gameplay/physicalAttacks/carriedWeapons';
 import { physicalAttackCircumstances } from '@/utils/gameplay/physicalAttacks/circumstances';
+import { elevationDifferenceBetween } from '@/utils/gameplay/physicalAttacks/elevation';
 import { physicalFlightFacts } from '@/utils/gameplay/physicalAttacks/targetFlight';
 import { buildPhysicalTerrainContext } from '@/utils/gameplay/physicalAttacks/terrain';
 import { raisedShieldArms } from '@/utils/gameplay/shields';
@@ -32,6 +41,7 @@ import { itemAt } from '@/utils/indexed';
 import type { IAIPlayer } from '../../ai/IAIPlayer';
 import type { IWeapon } from '../../ai/types';
 import type { SeededRandom } from '../../core/SeededRandom';
+import type { PhysicalAttackUnit } from './physicalAttackResolutionTypes';
 
 import {
   DEFAULT_COMPONENT_DAMAGE,
@@ -39,27 +49,14 @@ import {
   DEFAULT_TONNAGE,
 } from '../SimulationRunnerConstants';
 import { toAIUnitState } from '../SimulationRunnerSupport';
-import { elevationDifferenceBetween } from './physicalAttackDisplacement';
-import {
-  physicalDeclarationSelectedINarcPod,
-  targetDirectlyBehindFeet,
-  targetHasBrushOffINarcPods,
-  targetIsSwarmingInfantryOnAttacker,
-  terrainAtPosition,
-} from './physicalAttackHelpers';
+import { targetHasBrushOffINarcPods } from './physicalAttackHelpers';
 
-type PhysicalAttackUnit = IGameState['units'][string];
 type PhysicalAttackComponentDamage = IPhysicalAttackInput['componentDamage'];
 
-interface PhysicalAttackWeaponUsage {
-  readonly attackerFiredThisTurn: boolean;
-  readonly weaponsFiredFromLeftArm: readonly string[];
-  readonly weaponsFiredFromRightArm: readonly string[];
-  readonly weaponsFiredFromEitherArm: readonly string[];
-  readonly weaponsFiredThisTurn: readonly string[];
-  readonly leftLegWeaponFiredThisTurn: boolean;
-  readonly rightLegWeaponFiredThisTurn: boolean;
-}
+type PhysicalAttackWeaponUsage = Omit<
+  IRuntimePhysicalWeaponUsage,
+  'weaponLocationById'
+>;
 
 interface PhysicalAttackMovementContext {
   readonly hexesMoved: number;
@@ -279,7 +276,7 @@ function botPhysicalAttackSelection(options: {
     declaredLimb: declaration.payload.limb,
     declaredTwoHandedZweihander:
       declaration.payload.twoHandedZweihander === true,
-    selectedINarcPod: physicalDeclarationSelectedINarcPod(declaration.payload),
+    selectedINarcPod: declaration.payload.selectedINarcPod,
     blockerStepOutDecision: declaration.payload.blockerStepOutDecision,
     componentDamage,
     weaponUsage,
@@ -399,7 +396,10 @@ function automaticPhysicalAttackSelection(options: {
         options.unit.facing,
         target.position,
       ),
-      targetDirectlyBehindFeet: targetDirectlyBehindFeet(options.unit, target),
+      targetDirectlyBehindFeet: isTargetDirectlyBehindFeet(
+        options.unit,
+        target,
+      ),
       thrashBlockingTerrains: thrashBlockingTerrainsForHexTerrain(
         terrainAtPosition(options.grid, options.unit.position),
       ),

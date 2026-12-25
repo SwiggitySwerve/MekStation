@@ -1,15 +1,10 @@
 /**
- * ProtoMech combat state — construction + lookup helpers.
+ * ProtoMech combat state — construction.
  */
 
 import { ProtoChassis, ProtoLocation } from '@/types/unit/ProtoMechInterfaces';
 
-import {
-  createProtoMechCombatState,
-  getProtoArmor,
-  getProtoStructure,
-  protoHasLocation,
-} from '../state';
+import { createProtoMechCombatState } from '../state';
 
 describe('createProtoMechCombatState', () => {
   it('builds a Biped with all five locations + main gun', () => {
@@ -64,10 +59,12 @@ describe('createProtoMechCombatState', () => {
         [ProtoLocation.REAR_LEGS]: 2,
       },
     });
-    expect(protoHasLocation(s, ProtoLocation.FRONT_LEGS)).toBe(true);
-    expect(protoHasLocation(s, ProtoLocation.REAR_LEGS)).toBe(true);
-    expect(protoHasLocation(s, ProtoLocation.LEFT_ARM)).toBe(false);
-    expect(protoHasLocation(s, ProtoLocation.LEGS)).toBe(false);
+    expect(s.armorByLocation).toHaveProperty(ProtoLocation.FRONT_LEGS);
+    expect(s.armorByLocation).toHaveProperty(ProtoLocation.REAR_LEGS);
+    expect(s.armorByLocation).not.toHaveProperty(ProtoLocation.LEFT_ARM);
+    expect(s.armorByLocation).not.toHaveProperty(ProtoLocation.LEGS);
+    expect(s.structureByLocation).not.toHaveProperty(ProtoLocation.LEFT_ARM);
+    expect(s.structureByLocation).not.toHaveProperty(ProtoLocation.LEGS);
   });
 
   it('Glider chassis initializes altitude (defaults 0)', () => {
@@ -103,37 +100,5 @@ describe('createProtoMechCombatState', () => {
       altitude: 5,
     });
     expect(s.altitude).toBeUndefined();
-  });
-});
-
-describe('getProtoArmor / getProtoStructure / protoHasLocation', () => {
-  const s = createProtoMechCombatState({
-    unitId: 'proto-1',
-    chassisType: ProtoChassis.BIPED,
-    hasMainGun: true,
-    armorByLocation: {
-      [ProtoLocation.HEAD]: 1,
-      [ProtoLocation.TORSO]: 8,
-    },
-    structureByLocation: {
-      [ProtoLocation.HEAD]: 1,
-      [ProtoLocation.TORSO]: 4,
-    },
-  });
-
-  it('returns value for present locations', () => {
-    expect(getProtoArmor(s, ProtoLocation.HEAD)).toBe(1);
-    expect(getProtoArmor(s, ProtoLocation.TORSO)).toBe(8);
-    expect(getProtoStructure(s, ProtoLocation.TORSO)).toBe(4);
-  });
-
-  it('returns 0 for absent locations', () => {
-    expect(getProtoArmor(s, ProtoLocation.MAIN_GUN)).toBe(0);
-    expect(getProtoStructure(s, ProtoLocation.LEGS)).toBe(0);
-  });
-
-  it('protoHasLocation reports presence correctly', () => {
-    expect(protoHasLocation(s, ProtoLocation.HEAD)).toBe(true);
-    expect(protoHasLocation(s, ProtoLocation.LEGS)).toBe(false);
   });
 });

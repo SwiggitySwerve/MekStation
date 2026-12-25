@@ -2,16 +2,8 @@
  * Campaign.test.ts - Comprehensive tests for Campaign aggregate
  *
  * Tests cover:
- * - ICampaign interface structure
- * - ICampaignOptions interface structure
- * - IMission interface structure
- * - Helper functions (personnel, forces, units, balance, missions)
- * - Type guards (isCampaign, isCampaignOptions, isMission)
- * - Factory functions (createCampaign, createMission, createDefaultCampaignOptions)
- * - Integration tests (campaign with personnel + forces + finances)
+ * - Helper functions (units, missions by status)
  */
-
-import { MedicalSystem } from '@/lib/campaign/medical/medicalTypes';
 
 import type { IForce } from '../Force';
 import type { IFinances } from '../IFinances';
@@ -19,23 +11,10 @@ import type { IFinances } from '../IFinances';
 import {
   type ICampaign,
   type IMission,
-  getTotalPersonnel,
-  getTotalForces,
   getAllUnits,
-  getBalance,
-  getTotalMissions,
   getMissionsByStatus,
-  getActiveMissions,
-  getForceById,
-  getMissionById,
-  getRootForce,
-  isMission,
-  isCampaignOptions,
-  isCampaign,
   createDefaultCampaignOptions,
-  createMission,
   createCampaign,
-  createCampaignWithData,
 } from '../Campaign';
 import { CampaignType } from '../CampaignType';
 import { MissionStatus, ForceRole, FormationLevel } from '../enums';
@@ -160,32 +139,6 @@ function createTestCampaign(): ICampaign {
 // =============================================================================
 
 describe('Helper Functions', () => {
-  describe('getTotalPersonnel', () => {
-    it('should return the pilots count passed in (per PR4 of wire-iperson-hard-cutover)', () => {
-      const campaign = createTestCampaign();
-      // Per PR4: getTotalPersonnel takes the live roster pilot count as
-      // its second argument (decoupled from the deleted personnel Map).
-      expect(getTotalPersonnel(campaign, 4)).toBe(4);
-    });
-
-    it('should return 0 when pilots count is 0', () => {
-      const campaign = createCampaign('Empty', 'mercenary');
-      expect(getTotalPersonnel(campaign, 0)).toBe(0);
-    });
-  });
-
-  describe('getTotalForces', () => {
-    it('should return total force count', () => {
-      const campaign = createTestCampaign();
-      expect(getTotalForces(campaign)).toBe(3);
-    });
-
-    it('should return 0 for empty campaign', () => {
-      const campaign = createCampaign('Empty', 'mercenary');
-      expect(getTotalForces(campaign)).toBe(0);
-    });
-  });
-
   describe('getAllUnits', () => {
     it('should collect all unit IDs from force tree', () => {
       const campaign = createTestCampaign();
@@ -199,17 +152,10 @@ describe('Helper Functions', () => {
     });
 
     it('should return empty array when root force not found', () => {
-      const campaign = createCampaignWithData({
-        id: 'campaign-1',
-        name: 'Test',
-        currentDate: new Date(),
-        factionId: 'mercenary',
-        forces: new Map(),
+      const campaign = {
+        ...createCampaign('Test', 'mercenary'),
         rootForceId: 'non-existent',
-        missions: new Map(),
-        finances: { transactions: [], balance: Money.ZERO },
-        options: createDefaultCampaignOptions(),
-      });
+      };
 
       expect(getAllUnits(campaign)).toHaveLength(0);
     });
@@ -237,48 +183,14 @@ describe('Helper Functions', () => {
         ),
       );
 
-      const campaign = createCampaignWithData({
-        id: 'campaign-1',
-        name: 'Test',
-        currentDate: new Date(),
-        factionId: 'mercenary',
+      const campaign = {
+        ...createCampaign('Test', 'mercenary'),
         forces,
         rootForceId: 'force-root',
-        missions: new Map(),
-        finances: { transactions: [], balance: Money.ZERO },
-        options: createDefaultCampaignOptions(),
-      });
+      };
 
       const units = getAllUnits(campaign);
       expect(units).toHaveLength(2);
-    });
-  });
-
-  describe('getBalance', () => {
-    it('should return current balance', () => {
-      const campaign = createTestCampaign();
-      const balance = getBalance(campaign);
-
-      expect(balance.amount).toBe(1000000);
-    });
-
-    it('should return zero for new campaign', () => {
-      const campaign = createCampaign('New', 'mercenary');
-      const balance = getBalance(campaign);
-
-      expect(balance.amount).toBe(0);
-    });
-  });
-
-  describe('getTotalMissions', () => {
-    it('should return total mission count', () => {
-      const campaign = createTestCampaign();
-      expect(getTotalMissions(campaign)).toBe(3);
-    });
-
-    it('should return 0 for empty campaign', () => {
-      const campaign = createCampaign('Empty', 'mercenary');
-      expect(getTotalMissions(campaign)).toBe(0);
     });
   });
 
@@ -293,76 +205,6 @@ describe('Helper Functions', () => {
       const pending = getMissionsByStatus(campaign, MissionStatus.PENDING);
       expect(pending).toHaveLength(1);
       expect(pending[0].name).toBe('Defense Mission');
-    });
-  });
-
-  describe('getActiveMissions', () => {
-    it('should return only active missions', () => {
-      const campaign = createTestCampaign();
-      const active = getActiveMissions(campaign);
-
-      expect(active).toHaveLength(1);
-      expect(active[0].status).toBe(MissionStatus.ACTIVE);
-    });
-  });
-
-  describe('getForceById', () => {
-    it('should return force by ID', () => {
-      const campaign = createTestCampaign();
-      const force = getForceById(campaign, 'force-1');
-
-      expect(force).toBeDefined();
-      expect(force?.name).toBe('Alpha Lance');
-    });
-
-    it('should return undefined for non-existent ID', () => {
-      const campaign = createTestCampaign();
-      const force = getForceById(campaign, 'non-existent');
-
-      expect(force).toBeUndefined();
-    });
-  });
-
-  describe('getMissionById', () => {
-    it('should return mission by ID', () => {
-      const campaign = createTestCampaign();
-      const mission = getMissionById(campaign, 'mission-1');
-
-      expect(mission).toBeDefined();
-      expect(mission?.name).toBe('Raid Mission');
-    });
-
-    it('should return undefined for non-existent ID', () => {
-      const campaign = createTestCampaign();
-      const mission = getMissionById(campaign, 'non-existent');
-
-      expect(mission).toBeUndefined();
-    });
-  });
-
-  describe('getRootForce', () => {
-    it('should return root force', () => {
-      const campaign = createTestCampaign();
-      const rootForce = getRootForce(campaign);
-
-      expect(rootForce).toBeDefined();
-      expect(rootForce?.name).toBe('Root Force');
-    });
-
-    it('should return undefined when root force not found', () => {
-      const campaign = createCampaignWithData({
-        id: 'campaign-1',
-        name: 'Test',
-        currentDate: new Date(),
-        factionId: 'mercenary',
-        forces: new Map(),
-        rootForceId: 'non-existent',
-        missions: new Map(),
-        finances: { transactions: [], balance: Money.ZERO },
-        options: createDefaultCampaignOptions(),
-      });
-
-      expect(getRootForce(campaign)).toBeUndefined();
     });
   });
 });

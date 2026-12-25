@@ -500,12 +500,22 @@ test(
       timeout: 15000,
     });
 
+    // The limit goes along when the battle is opened before it is saved.
+    await page.getByText('Edit Victory Conditions and Rules').click();
+    await page.getByLabel('Max Turns').fill('');
+    await page.getByLabel('Max Turns').pressSequentially('18');
+    await page.getByTestId('launch-encounter-btn').click();
+    await expect(page.getByTestId('pre-battle-page')).toBeVisible();
+    await expect(page.getByLabel('Max Turns')).toHaveValue('18');
+
     // The pre-battle page edits the same rules, and typing survives its saves.
-    await page.goto(`/gameplay/encounters/${encounterId}/pre-battle`);
     await page.getByLabel('Max Turns').selectText();
     await page.getByLabel('Max Turns').pressSequentially('24');
+    await page.getByLabel('Cripple Threshold %').fill('');
+    await page.getByLabel('Cripple Threshold %').pressSequentially('75');
     await expect(page.getByTestId('auto-resolve-btn')).toBeEnabled();
     await expect(page.getByLabel('Max Turns')).toHaveValue('24');
+    await expect(page.getByLabel('Cripple Threshold %')).toHaveValue('75');
   },
 );
 

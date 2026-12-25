@@ -113,8 +113,3 @@ export function resolveCampaignAuthorityMode(
     }
   }
 }
-
-/** Commands run only where a log is actually authoritative. */
-export function campaignAcceptsCommands(mode: CampaignAuthorityMode): boolean {
-  return mode.kind !== 'blocked';
-}

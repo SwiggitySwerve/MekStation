@@ -1,5 +1,5 @@
 import { useRouter, type NextRouter } from 'next/router';
-import React, { useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useState } from 'react';
 import { useStore } from 'zustand';
 
 import type { ICampaign } from '@/types/campaign/Campaign';
@@ -28,6 +28,11 @@ import {
   useCampaignStore as getCampaignStore,
 } from '@/stores/campaign/useCampaignStore';
 
+import {
+  type CampaignLoadFailure,
+  CampaignLoadFailurePage,
+  useCampaignLoadFailure,
+} from './CampaignLoadFailure';
 import { campaignRouteIdFromRouter } from './campaignRouteIdentity';
 import { useGuestRecordRefresh } from './useGuestRecordRefresh';
 import { useHostSessionHandover } from './useHostSessionHandover';
@@ -46,6 +51,7 @@ interface CampaignPageShell {
   readonly isClient: boolean;
   readonly routeCampaignId: string | null;
   readonly isLoadingCampaign: boolean;
+  readonly loadFailure: CampaignLoadFailure | null;
   readonly breadcrumbs: Array<{ label: string; href?: string }>;
 }
 
@@ -58,8 +64,6 @@ interface LoadingStateProps {
 interface MissingCampaignProps {
   readonly title: string;
   readonly breadcrumbs: Array<{ label: string; href?: string }>;
-  /** The route's campaign, which Retry asks for after a failed load. */
-  readonly campaignId?: string | null;
 }
 
 interface CampaignPageFrameProps {
@@ -125,7 +129,7 @@ interface CampaignPageGateProps extends LoadingStateProps {
   readonly breadcrumbs: Array<{ label: string; href?: string }>;
   readonly isClient: boolean;
   readonly isLoadingCampaign?: boolean;
-  readonly campaignId?: string | null;
+  readonly loadFailure?: CampaignLoadFailure | null;
 }
 
 interface CampaignPageFrameConfig {
@@ -158,6 +162,8 @@ interface CampaignRouteLoaderState {
   readonly campaign: ICampaign | null;
   readonly routeCampaignId: string | null;
   readonly isLoadingCampaign: boolean;
+  /** Why there is no campaign to show, when reading it failed. */
+  readonly loadFailure: CampaignLoadFailure | null;
 }
 
 export function useCampaignRouteLoader({
@@ -182,6 +188,16 @@ export function useCampaignRouteLoader({
     installCampaignPersistenceWiring();
   }, [isClient]);
 
+  const load = useCallback(
+    (id: string) => {
+      // A bought unit whose arrival was not saved joins once the campaign is read.
+      void Promise.resolve(loadCampaign(id)).then((loaded) => {
+        if (loaded) return deliverDueUnits(getCampaignStore().getState);
+      });
+    },
+    [loadCampaign],
+  );
+
   useEffect(() => {
     if (!isClient || !routeCampaignId) return;
     const routeMatches = campaign?.id === routeCampaignId;
@@ -203,20 +219,16 @@ export function useCampaignRouteLoader({
       return;
     }
     // One request per route: a failed load is repeated only by the player
-    // (Retry) or by opening a campaign page again.
+    // (Try Again) or by opening a campaign page again.
     if (requestedCampaignId === routeCampaignId) return;
-
     setRequestedCampaignId(routeCampaignId);
-    // A bought unit whose arrival was not saved joins once the campaign is read.
-    void Promise.resolve(loadCampaign(routeCampaignId)).then((loaded) => {
-      if (loaded) return deliverDueUnits(getCampaignStore().getState);
-    });
+    load(routeCampaignId);
   }, [
     baseVersion,
     campaign,
     dirty,
     isClient,
-    loadCampaign,
+    load,
     rehydratedCampaignId,
     requestedCampaignId,
     routeCampaignId,
@@ -224,6 +236,11 @@ export function useCampaignRouteLoader({
 
   const routeMatches = !routeCampaignId || campaign?.id === routeCampaignId;
   const needsRouteLoad = Boolean(isClient && routeCampaignId && !routeMatches);
+  const loadFailure = useCampaignLoadFailure(
+    routeCampaignId,
+    needsRouteLoad && requestedCampaignId === routeCampaignId,
+    load,
+  );
   const awaitsHostSession = useHostSessionHandover(
     routeMatches ? campaign?.coopSession : undefined,
     isClient,
@@ -235,7 +252,11 @@ export function useCampaignRouteLoader({
     isLoadingCampaign:
       awaitsHostSession ||
       (needsRouteLoad &&
-        (requestedCampaignId !== routeCampaignId || saveState === 'saving')),
+        !loadFailure &&
+        (requestedCampaignId !== routeCampaignId ||
+          saveState === 'saving' ||
+          saveState === 'error')),
+    loadFailure: needsRouteLoad ? loadFailure : null,
   };
 }
 
@@ -269,6 +290,7 @@ export function useCampaignPageShell(pageLabel: string): CampaignPageShell {
     isClient,
     routeCampaignId: routeLoader.routeCampaignId,
     isLoadingCampaign: routeLoader.isLoadingCampaign,
+    loadFailure: routeLoader.loadFailure,
     breadcrumbs: [
       { label: 'Home', href: '/' },
       { label: 'Gameplay', href: '/gameplay' },
@@ -316,10 +338,10 @@ export function renderCampaignPageGate({
   breadcrumbs,
   isLoadingCampaign = false,
   isClient,
+  loadFailure,
   subtitle,
   title,
   variant,
-  campaignId,
 }: CampaignPageGateProps): React.ReactElement | null {
   if (!isClient || isLoadingCampaign) {
     return (
@@ -331,14 +353,12 @@ export function renderCampaignPageGate({
     );
   }
 
+  if (!campaign && loadFailure && !loadFailure.missing) {
+    return <CampaignLoadFailurePage failure={loadFailure} />;
+  }
+
   if (!campaign) {
-    return (
-      <MissingCampaignState
-        title={title}
-        breadcrumbs={breadcrumbs}
-        campaignId={campaignId}
-      />
-    );
+    return <MissingCampaignState title={title} breadcrumbs={breadcrumbs} />;
   }
 
   return null;
@@ -353,8 +373,8 @@ export function renderCampaignPageGateForShell(
       campaign: shell.campaign,
       breadcrumbs: shell.breadcrumbs,
       isLoadingCampaign: shell.isLoadingCampaign,
+      loadFailure: shell.loadFailure,
       isClient: shell.isClient,
-      campaignId: shell.routeCampaignId,
       ...loading,
     }) ?? <></>
   );
@@ -376,26 +396,9 @@ export function getLoadedCampaign(shell: CampaignPageShell): ICampaign {
   return shell.campaign;
 }
 
-/**
- * The load error and its Retry, for a page that has no campaign to draw.
- * Nothing when no campaign request is in error.
- */
-export function CampaignLoadRetry({
-  campaignId,
-}: {
-  readonly campaignId?: string | null;
-}): React.ReactElement | null {
-  const loadStatus = useCampaignLoadStatus();
-  if (!campaignId || loadStatus.saveState !== 'error') return null;
-  return (
-    <CampaignCommandLoadError campaignId={campaignId} loadStatus={loadStatus} />
-  );
-}
-
 export function MissingCampaignState({
   title,
   breadcrumbs,
-  campaignId,
 }: MissingCampaignProps): React.ReactElement {
   return (
     <PageLayout
@@ -404,7 +407,6 @@ export function MissingCampaignState({
       maxWidth="wide"
       breadcrumbs={breadcrumbs}
     >
-      <CampaignLoadRetry campaignId={campaignId} />
       <EmptyState
         title="Campaign Not Found"
         message="Return to campaigns list to select a campaign."

@@ -1,16 +1,11 @@
 /** @spec docs/miniature-weapon-mounts.md */
-import { mkdtempSync, readFileSync, rmSync } from 'node:fs';
-import { tmpdir } from 'node:os';
-import { dirname, join } from 'node:path';
-
 import {
   MechPartGroup as G,
   MechPartMaterial as M,
 } from '@/components/gameplay/tabletop/mechKitParts';
 
 import { attachedGroups } from '../bodies/attach';
-import { BODIES, brokenParts, buildBody, repeatedParts } from '../bodies/build';
-import { bounds, check } from '../bodies/measure';
+import { bounds } from '../bodies/measure';
 import {
   add,
   cross,
@@ -27,7 +22,7 @@ import {
 import { valkyrie } from '../bodies/valkyrie';
 import list from '../bodies/valkyrie/parts.json';
 import { rayHits } from '../gallery/rayHits';
-import { describeBody } from './bodyFiles.test-support';
+import { describeBody, describeSoundBody } from './bodyFiles.test-support';
 
 const names = valkyrie.parts.map(([name]) => name);
 const painted = (material: M) =>
@@ -35,6 +30,7 @@ const painted = (material: M) =>
 
 describe('Valkyrie parts', () => {
   it('has five panes, a full left hand, no right hand and no weapon', () => {
+    expect(names).toHaveLength(266);
     expect(painted(M.Eye)).toHaveLength(5);
     expect(names.filter((name) => /^la-finger-\d$/.test(name))).toHaveLength(4);
     expect(names).toEqual(expect.arrayContaining(['la-palm', 'la-thumb']));
@@ -102,8 +98,9 @@ describe('Valkyrie parts', () => {
   });
 });
 
-describeBody('valkyrie', ({ file, parts }) => {
-  const mesh = parts.flatMap((p) => p.mesh);
+describeSoundBody('valkyrie', list);
+
+describeBody('valkyrie', ({ parts }) => {
   const matching = (pattern: RegExp) =>
     parts.filter((p) => pattern.test(p.name));
   const named = (name: string): IPart => {
@@ -126,34 +123,7 @@ describeBody('valkyrie', ({ file, parts }) => {
     return lerp(lo, hi, 0.5);
   };
 
-  it('has the same list of parts as the models repository', () => {
-    const own = JSON.parse(
-      readFileSync(join(dirname(file), 'parts.json'), 'utf8'),
-    );
-    expect(own).toEqual(list);
-  });
-
-  it('is one connected body of closed solids with no doubled faces', () => {
-    expect(brokenParts(parts)).toEqual([]);
-    expect(repeatedParts(parts)).toEqual([]);
-    expect(check(mesh).open).toBe(0);
-    expect(attachedGroups(mesh)).toHaveLength(1);
-  });
-
-  it('comes back from the body builder with the same bytes', () => {
-    const dir = mkdtempSync(join(tmpdir(), 'valkyrie-'));
-    try {
-      const path = join(dir, 'built.stl');
-      buildBody('valkyrie', path, [file], BODIES);
-      expect(readFileSync(path).equals(readFileSync(file))).toBe(true);
-    } finally {
-      rmSync(dir, { recursive: true, force: true });
-    }
-  });
-
   it('plants both heels and toes with the left foot in front', () => {
-    expect(bounds(mesh).hi[2]).toBeCloseTo(100, 4);
-    expect(bounds(mesh).lo[2]).toBeCloseTo(0, 4);
     for (const leg of ['ll', 'rl'])
       for (const part of ['heel', 'toe', 'toe-side', 'toe-cap'])
         expect(bounds(named(leg + '-' + part).mesh).lo[2]).toBeCloseTo(0, 4);

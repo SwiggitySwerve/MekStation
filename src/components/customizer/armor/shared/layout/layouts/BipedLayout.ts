@@ -130,11 +130,22 @@ const RIGHT_LEG: PartDefinition = rectangularPart({
   ],
 });
 
+/** The parts other humanoid layouts draw the same way. */
+export const BIPED_PARTS = {
+  LEFT_TORSO,
+  RIGHT_TORSO,
+  LEFT_ARM,
+  RIGHT_ARM,
+  LEFT_LEG,
+  RIGHT_LEG,
+};
+
 // ============================================================================
 // Layout Constraints
 // ============================================================================
 
-const BIPED_CONSTRAINTS: LayoutConstraint[] = [
+/** How head, torsos, arms and the two outer legs join on a humanoid. */
+export const HUMANOID_JOINTS: LayoutConstraint[] = [
   // Head connects to center torso neck
   connectAnchors(
     'head-to-neck',
@@ -197,6 +208,10 @@ const BIPED_CONSTRAINTS: LayoutConstraint[] = [
     5,
     70,
   ),
+];
+
+export const BIPED_CONSTRAINTS: LayoutConstraint[] = [
+  ...HUMANOID_JOINTS,
 
   // Ensure legs don't overlap - require minimum gap between them
   gapConstraint(

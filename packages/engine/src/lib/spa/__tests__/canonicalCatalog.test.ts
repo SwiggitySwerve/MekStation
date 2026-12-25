@@ -7,8 +7,6 @@ import {
   canonicalizeSPAIds,
   getAllSPAs,
   getSPADefinition,
-  getSPAsByCategory,
-  getSPAsForPipeline,
   resolveSPAId,
 } from '../';
 
@@ -137,18 +135,6 @@ describe('resolveSPAId', () => {
 describe('filters', () => {
   it('getAllSPAs returns the full list', () => {
     expect(getAllSPAs().length).toBe(CANONICAL_SPA_LIST.length);
-  });
-
-  it('getSPAsByCategory returns only the requested category', () => {
-    const gunnery = getSPAsByCategory('gunnery');
-    expect(gunnery.length).toBeGreaterThan(0);
-    expect(gunnery.every((s) => s.category === 'gunnery')).toBe(true);
-  });
-
-  it('getSPAsForPipeline returns only SPAs touching that pipeline', () => {
-    const toHit = getSPAsForPipeline('to-hit');
-    expect(toHit.length).toBeGreaterThan(0);
-    expect(toHit.every((s) => s.pipelines.includes('to-hit'))).toBe(true);
   });
 });
 

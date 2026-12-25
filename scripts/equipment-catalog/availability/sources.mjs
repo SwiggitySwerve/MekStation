@@ -177,9 +177,10 @@ export function parseSources(sources) {
   }
   const records = [];
   for (const [path, raw] of Object.entries(sources)) {
-    const factory = /^equipment\/(?:MiscType|AmmoType|ArmorType)\.java$/.test(
-      path,
-    );
+    const factory =
+      /^equipment\/(?:MiscType|AmmoType|ArmorType|enums\/BombType)\.java$/.test(
+        path,
+      );
     if (!factory && !path.startsWith('weapons/')) continue;
     const java = stripComments(raw);
     const className = path.split('/').at(-1).replace('.java', '');
@@ -220,11 +221,14 @@ export function parseSources(sources) {
         tech,
         weight,
         slots,
+        // A bomb is never mounted, so no name of a mounted item may match one.
         kind: path.includes('AmmoType')
           ? 'ammunition'
-          : factory
-            ? 'misc'
-            : 'weapon',
+          : path.includes('BombType')
+            ? 'bomb'
+            : factory
+              ? 'misc'
+              : 'weapon',
       });
     }
     if (path === 'equipment/AmmoType.java') {

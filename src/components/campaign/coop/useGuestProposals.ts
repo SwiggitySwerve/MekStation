@@ -153,14 +153,7 @@ export function useGuestProposals(
     async (intent: ICampaignIntent): Promise<GuestProposalResult | null> => {
       // Duplicate guard — a proposal of this kind is still pending, so a
       // second submit of the same action is disabled (spec).
-      const duplicate = proposals.some(
-        (tracked) =>
-          tracked.status === 'pending' &&
-          tracked.proposal.intent.kind === intent.kind,
-      );
-      if (duplicate) {
-        return null;
-      }
+      if (isPending(intent.kind)) return null;
 
       const proposal: IGuestProposal = {
         proposalId: `proposal-${intent.intentId}`,
@@ -208,7 +201,7 @@ export function useGuestProposals(
       );
       return result;
     },
-    [proposals, proposingPlayerId, transport],
+    [isPending, proposingPlayerId, transport],
   );
 
   return useMemo(

@@ -1,14 +1,14 @@
 /**
  * `/multiplayer/create`: the units and pilots of the match described on the
  * Multiplayer page, then Create Match opens its lobby. Without a sign-in, so
- * also after a reload, it goes back there; the settings are kept.
+ * also after a reload, it goes back there; the settings are kept. So does a
+ * match with hidden information, whose players choose their units in the lobby.
  */
 import { useRouter } from 'next/router';
 import { useEffect, useState } from 'react';
 
 import type { MatchDraftSeat } from '@/lib/multiplayer/client/matchDraft';
 import type { IMatchRosterSeatRow } from '@/lib/multiplayer/matchRoster';
-import type { IMatchConfig } from '@/lib/multiplayer/server/IMatchStore';
 import type { UnitFamily } from '@/types/unit/UnitIndex';
 
 import { isAvailableForAssignment } from '@/components/force/PilotSelector';
@@ -16,7 +16,6 @@ import { comparePilotsByGunnery } from '@/components/gameplay/PilotPicker';
 import { MatchActionBar } from '@/components/multiplayer/MatchActionBar';
 import { MatchFacts } from '@/components/multiplayer/MatchFacts';
 import {
-  objectiveConfig,
   objectiveLabel,
   playedObjective,
 } from '@/components/multiplayer/matchObjective';
@@ -26,10 +25,7 @@ import { seatName, SideRoster } from '@/components/multiplayer/SideRoster';
 import { teamSize } from '@/components/multiplayer/teamSize';
 import { useMechCatalog } from '@/components/multiplayer/useMechCatalog';
 import { Button, LoadingState, Notice } from '@/components/ui';
-import {
-  battleConditions,
-  describeBattleConditions,
-} from '@/constants/scenario/battleConditions';
+import { describeBattleConditions } from '@/constants/scenario/battleConditions';
 import { changedRuleLabels } from '@/constants/scenario/battleSetupRules';
 import {
   updateMatchDraft,
@@ -39,34 +35,17 @@ import {
   buildMatchRoster,
   buildRosterSeatRows,
 } from '@/lib/multiplayer/matchRoster';
+import { PilotsNotLoadedNotice } from '@/pages-modules/gameplay/encounters/PilotsNotLoadedNotice';
+import {
+  createMatch,
+  matchConfigOf,
+} from '@/pages-modules/multiplayer/createMatch';
 import { MatchPageHeader } from '@/pages-modules/multiplayer/LobbyMatchFrame';
 import { usePlayerSession } from '@/pages-modules/multiplayer/usePlayerSession';
 import { usePilotSelector } from '@/stores/usePilotStore';
 import { defaultSeats } from '@/types/multiplayer/Lobby';
-import {
-  canHideInformation,
-  hiddenInformationOf,
-  hiddenInformationSummary,
-} from '@/utils/gameplay/hiddenInformation';
-import {
-  minefieldSettingOf,
-  minefieldSummary,
-} from '@/utils/gameplay/minefields/minefieldSetting';
-
-interface ICreateMatchResponse {
-  readonly matchId: string;
-  readonly roomCode?: string;
-  readonly meta: { readonly roomCode?: string; readonly matchId: string };
-}
-
-/** Why the server will not start this match, and at which units. */
-interface IRefusedMatch {
-  readonly error?: string;
-  readonly units?: readonly {
-    readonly unitId: string;
-    readonly error: string;
-  }[];
-}
+import { hidesInformation } from '@/utils/gameplay/hiddenInformation';
+import { minefieldSummary } from '@/utils/gameplay/minefields/minefieldSetting';
 
 /** The seats side by side, each side in seat order. */
 function bySide(
@@ -89,15 +68,11 @@ export default function ChooseUnitsPage(): React.ReactElement {
   const [session] = usePlayerSession();
   const draft = useMatchDraft();
   const { layout, mapRadius, turnLimit, optionalRules, seats } = draft;
-  const minefields = minefieldSettingOf(draft.minefields ?? '');
-  // Nothing is sent when the host chose nothing.
-  const conditions =
-    Object.keys(draft.conditions ?? {}).length > 0
-      ? battleConditions(draft.conditions ?? {})
-      : undefined;
-  const hidden = hiddenInformationOf(
-    canHideInformation(layout) ? (draft.hiddenInformation ?? '') : '',
-  );
+  const {
+    minefields,
+    environmentalConditions: conditions,
+    customObjective,
+  } = matchConfigOf(draft);
   const [editing, setEditing] = useState<string | null>(null);
   const [picking, setPicking] = useState<{
     readonly slotIds: readonly string[];
@@ -119,14 +94,19 @@ export default function ChooseUnitsPage(): React.ReactElement {
   const pilots = usePilotSelector((state) => state.pilots);
   const loadPilots = usePilotSelector((state) => state.loadPilots);
   const pilotsError = usePilotSelector((state) => state.error);
-  const signedIn = session !== null;
+  const vaultLoaded = usePilotSelector((state) => state.vaultLoaded);
+  // Until then nobody knows the skills of the saved pilots in the seats.
+  const awaitsPilots =
+    !vaultLoaded && Object.values(seats).some((seat) => seat.savedPilotId);
+  const choosesHere = session !== null && !hidesInformation(draft);
   useEffect(() => {
-    if (signedIn) void loadPilots();
+    if (choosesHere) void loadPilots();
     else void router.replace('/multiplayer');
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [signedIn, loadPilots]);
+  }, [choosesHere, loadPilots]);
 
-  if (!session) return <LoadingState message="Opening Multiplayer..." />;
+  if (!session || !choosesHere)
+    return <LoadingState message="Opening Multiplayer..." />;
 
   const savedPilots = pilots
     .filter(isAvailableForAssignment)
@@ -165,59 +145,32 @@ export default function ChooseUnitsPage(): React.ReactElement {
     setBusy(true);
     const roster = buildMatchRoster(layout, inputs, mapRadius);
     try {
-      const config: IMatchConfig = {
-        mapRadius,
-        turnLimit,
-        ...hidden,
-        ...(optionalRules.length > 0 ? { optionalRules } : {}),
-        ...objectiveConfig(draft),
-        ...(minefields ? { minefields } : {}),
-        ...(conditions ? { environmentalConditions: conditions } : {}),
-      };
-      const res = await fetch('/api/multiplayer/matches', {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-          Authorization: `Bearer ${session.wireToken}`,
-        },
-        body: JSON.stringify({
-          config,
-          layout,
-          displayName: draft.displayName ?? session.displayName,
-          unitBootstrap: roster,
-        }),
-      });
-      if (!res.ok) {
-        const data = (await res.json()) as IRefusedMatch;
-        if (data.units) {
-          // One unit per seat, in seat order.
-          const seatOf = new Map(
-            roster.map(({ unitId }, index) => [unitId, rows[index]?.slotId]),
-          );
-          setRefusals(
-            Object.fromEntries(
-              data.units.map((unit) => [
-                seatOf.get(unit.unitId) ?? unit.unitId,
-                unit.error,
-              ]),
-            ),
-          );
-          setBusy(false);
-          return;
-        }
-        throw new Error(data.error ?? `HTTP ${res.status}`);
+      const result = await createMatch(draft, session, roster);
+      if ('refused' in result) {
+        // One unit per seat, in seat order.
+        const seatOf = new Map(
+          roster.map(({ unitId }, index) => [unitId, rows[index]?.slotId]),
+        );
+        setRefusals(
+          Object.fromEntries(
+            result.refused.map((unit) => [
+              seatOf.get(unit.unitId) ?? unit.unitId,
+              unit.error,
+            ]),
+          ),
+        );
+        setBusy(false);
+        return;
       }
-      const data = (await res.json()) as ICreateMatchResponse;
-      const code = data.roomCode ?? data.meta.roomCode;
-      if (!code) throw new Error("Server didn't return a room code");
-      await router.push(`/multiplayer/lobby/${encodeURIComponent(code)}`);
+      await router.push(
+        `/multiplayer/lobby/${encodeURIComponent(result.roomCode)}`,
+      );
     } catch (e) {
       setError(e instanceof Error ? e.message : 'Unknown error');
       setBusy(false);
     }
   };
 
-  const { customObjective } = objectiveConfig(draft);
   return (
     <div className="text-text-theme-primary mx-auto flex min-h-full max-w-4xl flex-col px-4 pt-4 md:min-h-0 md:py-8">
       <MatchPageHeader title="Choose Units" />
@@ -232,9 +185,6 @@ export default function ChooseUnitsPage(): React.ReactElement {
             ...changedRuleLabels(optionalRules),
             ...(minefields ? [minefieldSummary(minefields) ?? ''] : []),
             ...(conditions ? [describeBattleConditions(conditions)] : []),
-            ...(hidden.fogOfWar
-              ? [hiddenInformationSummary(hidden) ?? '']
-              : []),
           ]}
         />
         <div className="grid gap-4 md:grid-cols-2">
@@ -253,11 +203,12 @@ export default function ChooseUnitsPage(): React.ReactElement {
           ))}
         </div>
         <Notice>{error}</Notice>
+        {awaitsPilots && pilotsError && <PilotsNotLoadedNotice />}
         <MatchActionBar bare>
           <Button
             variant="primary"
             className="flex-1 md:ml-auto md:flex-none"
-            disabled={busy}
+            disabled={busy || awaitsPilots}
             onClick={() => void create()}
           >
             {busy ? 'Creating…' : 'Create Match'}

@@ -78,16 +78,6 @@ function freezeRun(
   return Object.freeze({ saga, source, seal, target });
 }
 
-/**
- * A saga row means the source transaction already committed.
- * Later states (seal/target/blocked) still skip source.
- */
-function sourceAlreadyDone(
-  state: CoordinatedCorrectionSagaState | null,
-): boolean {
-  return state !== null;
-}
-
 /** Manifest is on the journal; blocked must not seal. */
 function sealAlreadyDone(
   state: CoordinatedCorrectionSagaState | null,
@@ -124,7 +114,8 @@ export async function runCoordinatedCorrection(
   let target: CoordinatedCorrectionRunStep = 'skipped';
 
   const before = currentSaga(stores.matchDb, accepted);
-  if (!sourceAlreadyDone(before === null ? null : before.state)) {
+  // Any saga row, blocked included, means the source step already committed.
+  if (before === null) {
     const recorded = recordCoordinatedCorrectionSource(
       stores.matchDb,
       accepted,

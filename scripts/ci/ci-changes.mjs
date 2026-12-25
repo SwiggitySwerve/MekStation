@@ -5,7 +5,10 @@
 //
 // - engine, play, server, web: whose tests to run. A change runs the tests of
 //   its own package and of every package that may import it.
-// - suites: corpus, combat or miniatures, which share one job.
+// - suites: play, corpus, combat or miniatures, which share one job.
+// - browser: code or e2e, what the E2E shards need to have anything to run.
+// - simulation: desktop, packaging, compilers, or the simulation code that the
+//   Simulation Checks and Linux Pack job times (SIMULATION).
 // - code, desktop, e2e, packaging: path globs (packaging also reads the
 //   committed list of files server.js imports outside src/ and public/).
 // - compilers: the root package.json, package-lock.json or any tsconfig*.json.
@@ -72,6 +75,7 @@ export const TESTS_ON = true;
 export const GATES = [
   ...TEST_PACKAGES,
   'suites',
+  'browser',
   'code',
   'combat',
   'compilers',
@@ -81,6 +85,7 @@ export const GATES = [
   'equipment',
   'miniatures',
   'packaging',
+  'simulation',
 ];
 
 // Rules here and below name product source as `src/`, in whichever package it
@@ -128,10 +133,8 @@ export const DESKTOP = [
 ];
 
 // Inputs of the Linux installer step that PR Checks runs only for them: the
-// tar.gz archive, its artifact name and the installer byte census. Every PR
-// still builds `electron-builder --linux dir` (config, asar, afterPack, native
-// modules, server closure), so `src/` and `public/` are left out on purpose:
-// the unpacked build already proves them. The files `server.js` imports
+// tar.gz archive, its artifact name and the installer byte census. `src/` and
+// `public/` are left out on purpose: main and the daily run pack them. The files `server.js` imports
 // outside `src/` and `public/` come from PACKAGING_SERVER_INPUTS in decide().
 const PACKAGING = [
   /^desktop\/(package(-lock)?\.json|tsconfig[^/]*\.json)$/,
@@ -146,6 +149,17 @@ const PACKAGING = [
   /^scripts\/ci\/(package-contents\.mjs)$/,
   /^\.github\/actions\/setup-node-and-install\//,
   /^\.github\/workflows\/pr-checks\.yml$/,
+];
+
+// The simulation runner and the tests that the Simulation Checks job times.
+// Other engine changes leave that job to main and the daily run.
+const SIMULATION = [
+  /^src\/simulation\//,
+  /^src\/lib\/multiplayer\/server\/__tests__\/(fogOfWar|campaignHostIntentServerTime|MatchStoreStress)\.test\.ts$/,
+  /^src\/components\/gameplay\/__tests__\/perfBudgets\.test\.tsx$/,
+  /^src\/lib\/replay-library\/__tests__\/storedBvRepair\.cost\.test\.ts$/,
+  /^config\/jest\/perf-sensitive\.js$/,
+  /^scripts\/qc\/validate-combat-simulation-coverage\.mjs$/,
 ];
 
 // Files outside the packages that no engine, play or server test reads, apart
@@ -417,7 +431,13 @@ export function decide(root, changed) {
       (file) => closure.has(file) || matchesAny(file, gate.data),
     );
   }
-  gates.suites = gates.corpus || gates.combat || gates.miniatures;
+  gates.suites = gates.play || gates.corpus || gates.combat || gates.miniatures;
+  gates.browser = gates.code || gates.e2e;
+  gates.simulation =
+    gates.desktop ||
+    gates.packaging ||
+    gates.compilers ||
+    changed.some((file) => matchesAny(file, SIMULATION));
   return { gates, reason: `${changed.length} changed file(s)` };
 }
 

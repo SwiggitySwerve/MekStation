@@ -14,6 +14,7 @@ import { platoonAmmunition } from '@/utils/gameplay/ammoTracking/weapons';
 import { roundsPerShot } from '@/utils/gameplay/clusterWeapons';
 import { phaseDamageField, type resolveDamage } from '@/utils/gameplay/damage';
 import { mountJamRoll } from '@/utils/gameplay/directionalTorsoMounts';
+import { cascadedArmFor } from '@/utils/gameplay/gameSessionAttackResolution.ammoExplosions';
 import { canFall } from '@/utils/gameplay/movement/terrainPsrTriggers';
 import { checkPhaseDamagePSR } from '@/utils/gameplay/pilotingSkillRolls';
 import { entryAt } from '@/utils/indexed';
@@ -254,20 +255,8 @@ export function emitDamageChainEvents(options: {
     );
 
     if (locDmg.destroyed) {
-      // Detect the side-torso → arm cascade off the post-damage state
-      // diff. Only side torsos can cascade an arm.
-      let cascadedArm: string | undefined;
-      if (
-        locDmg.location === 'left_torso' &&
-        newlyDestroyed.includes('left_arm')
-      ) {
-        cascadedArm = 'left_arm';
-      } else if (
-        locDmg.location === 'right_torso' &&
-        newlyDestroyed.includes('right_arm')
-      ) {
-        cascadedArm = 'right_arm';
-      }
+      // Only side torsos cascade an arm, read off the post-damage state diff.
+      const cascadedArm = cascadedArmFor(locDmg.location, newlyDestroyed);
 
       events.push(
         createGameEvent(

@@ -83,7 +83,7 @@ export interface IRosterUnitProjection {
    */
   readonly unitSource?: RosterUnitSource;
   /**
-   * Pinned library version at enroll (`IInstanceProvenance.sourceVersion`).
+   * Pinned library version at enroll.
    * Vault edits publish newer versions and do not change this pin.
    */
   readonly sourceVersion?: number;

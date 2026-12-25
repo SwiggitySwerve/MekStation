@@ -59,17 +59,11 @@ interface IResolveWeaponHitEarlyOptions extends IWeaponHitCommonOptions {
   optionalRules?: readonly string[];
 }
 
-type WeaponHitEarlyResolution =
-  | {
-      readonly resolved: true;
-      readonly currentState: IGameState;
-      readonly isINarcExplosiveAmmo: boolean;
-    }
-  | {
-      readonly resolved: false;
-      readonly currentState: IGameState;
-      readonly isINarcExplosiveAmmo: boolean;
-    };
+interface WeaponHitEarlyResolution {
+  readonly resolved: boolean;
+  readonly currentState: IGameState;
+  readonly isINarcExplosiveAmmo: boolean;
+}
 
 export function resolveZeroProjectileWeaponHit(
   options: IWeaponHitCommonOptions,

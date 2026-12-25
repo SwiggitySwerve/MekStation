@@ -242,17 +242,6 @@ function getItemName(item: unknown): string {
 }
 
 // =============================================================================
-// Import IDs
-// =============================================================================
-
-/**
- * Generate a new unique ID for an imported item
- */
-export function generateImportId(): string {
-  return `import-${Date.now()}-${Math.random().toString(36).slice(2, 9)}`;
-}
-
-// =============================================================================
 // File Import Helpers
 // =============================================================================
 

@@ -1,32 +1,15 @@
-import { describe, expect, it } from '@jest/globals';
-
-import type {
-  IMovementCapability,
-  LightCondition,
-} from './reachable.test-helpers';
+import { expect, it } from '@jest/globals';
 
 import {
-  AIRBORNE_LAM_AIRMEK_GROUND_MOVEMENT_BLOCKED_REASON,
-  AIRBORNE_VTOL_GROUND_MOVEMENT_BLOCKED_REASON,
-  AIRBORNE_WIGE_GROUND_MOVEMENT_BLOCKED_REASON,
   Facing,
-  GroundMotionType,
-  GyroType,
   MovementType,
   TerrainType,
-  createAerospaceCombatState,
-  createEnvironmentalConditions,
   createHexGrid,
-  createVehicleCombatState,
   deriveMovementRangeHexForDestination,
   deriveReachableHexes,
-  makeComponentDamage,
   makeUnitAtOrigin,
   setHex,
-  setOccupant,
   terrainStringFromFeatures,
-  validateCommittedMovement,
-  validateMovement,
 } from './reachable.test-helpers';
 
 it('lets UMU run movement enter water after the first step', () => {

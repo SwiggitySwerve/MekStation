@@ -143,6 +143,31 @@ describe('GameplayLayout tactical GM intervention wiring', () => {
     ).toHaveAttribute('href', '/gameplay/games/battle-1');
   });
 
+  it('leaves the minimap off a phone, where it would cover the map', () => {
+    const wide = window.innerWidth;
+    const { unmount } = renderLayout({
+      session: H.createDemoSession(),
+      shellMode: 'gm',
+    });
+    expect(screen.getByTestId('minimap')).toBeInTheDocument();
+    unmount();
+    try {
+      Object.defineProperty(window, 'innerWidth', {
+        configurable: true,
+        writable: true,
+        value: 390,
+      });
+      renderLayout({ session: H.createDemoSession(), shellMode: 'gm' });
+      expect(screen.queryByTestId('minimap')).not.toBeInTheDocument();
+    } finally {
+      Object.defineProperty(window, 'innerWidth', {
+        configurable: true,
+        writable: true,
+        value: wide,
+      });
+    }
+  });
+
   it('corrects any selected unit, also one whose turn it is not', () => {
     const preview = jest.fn(() => makePreview());
     const session = H.createDemoSession();

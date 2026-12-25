@@ -31,6 +31,7 @@ import {
 } from '@/types/campaign/enums/CampaignPersonnelRole';
 import { PersonnelMarketStyle } from '@/types/campaign/markets/marketTypes';
 import { Money } from '@/types/campaign/Money';
+import { titleWords } from '@/utils/formatting/titleWords';
 
 /** Better-trained recruits read greener; green and unknown levels amber. */
 const EXPERIENCE_VARIANT: Readonly<
@@ -52,14 +53,6 @@ interface CandidateCardProps {
   readonly blockedReason?: string;
   /** What the hire costs now; 0 reads "Free". */
   readonly price: number;
-}
-
-/** "battle_armor" or "gunnery" as words with capitals. */
-function titleCase(word: string): string {
-  return word
-    .split(/[\s_-]+/)
-    .map((part) => part.charAt(0).toUpperCase() + part.slice(1))
-    .join(' ');
 }
 
 /** The headings the market is read under, in the order shown. */
@@ -106,7 +99,7 @@ function CandidateCard({
   const skillSummary =
     supportSkillText(recruitRosterEntry(offer, new Date(0))) ??
     Object.entries(offer.skills)
-      .map(([skill, level]) => `${titleCase(skill)} ${level}`)
+      .map(([skill, level]) => `${titleWords(skill)} ${level}`)
       .join(' / ');
 
   return (
@@ -128,7 +121,7 @@ function CandidateCard({
               variant={EXPERIENCE_VARIANT[offer.experienceLevel] ?? 'amber'}
               data-testid={`candidate-traits-${offer.id}`}
             >
-              {titleCase(offer.experienceLevel)}
+              {titleWords(offer.experienceLevel)}
             </Badge>
           </span>
           <span

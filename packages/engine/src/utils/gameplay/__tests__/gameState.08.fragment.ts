@@ -1,72 +1,21 @@
 import {
-  GameEventType,
-  GamePhase,
   GameStatus,
   GameSide,
-  LockState,
-  Facing,
-  MovementType,
-  type IGameEvent,
-  type IGameUnit,
-  IUnitGameState,
   type IGameConfig,
   type IGameState,
-  IGameCreatedPayload,
-  IGameStartedPayload,
-  IGameEndedPayload,
-  IPhaseChangedPayload,
-  IInitiativeOrderSetPayload,
-  IInitiativeRolledPayload,
-  IAttacksRevealedPayload,
-  IMovementDeclaredPayload,
-  IDamageAppliedPayload,
-  IDesignatorMarkerAppliedPayload,
-  IHeatPayload,
-  IMinefieldChangedPayload,
-  IPilotHitPayload,
-  IPhysicalAttackResolvedPayload,
-  ISwarmDismountedPayload,
-  IUnitDestroyedPayload,
 } from '@/types/gameplay';
 /**
  * Game State Tests
  *
  * Tests for event-sourced game state derivation.
  */
-import { UnitType } from '@/types/unit';
-import { coordToKey } from '@/utils/gameplay/hexMath';
 
 import {
-  createInitialUnitState,
   createInitialGameState,
-  applyEvent,
-  deriveState,
-  deriveStateAtSequence,
-  deriveStateAtTurn,
-  getActiveUnits,
-  getUnitsAwaitingAction,
-  allUnitsLocked,
   isGameOver,
   checkVictoryConditions,
 } from '../gameState';
 import { createStateWithUnits } from './gameState.test-helpers';
-
-// =============================================================================
-// Test Fixtures
-// =============================================================================
-
-function createTestUnit(overrides: Partial<IGameUnit> = {}): IGameUnit {
-  return {
-    id: 'unit-1',
-    name: 'Test Mech',
-    side: GameSide.Player,
-    unitRef: 'atlas-as7-d',
-    pilotRef: 'pilot-1',
-    gunnery: 4,
-    piloting: 5,
-    ...overrides,
-  };
-}
 
 function createTestConfig(overrides: Partial<IGameConfig> = {}): IGameConfig {
   return {
@@ -76,20 +25,6 @@ function createTestConfig(overrides: Partial<IGameConfig> = {}): IGameConfig {
     optionalRules: [],
     ...overrides,
   };
-}
-
-function createTestEvent(overrides: Partial<IGameEvent> = {}): IGameEvent {
-  return {
-    id: 'event-1',
-    gameId: 'game-1',
-    sequence: 1,
-    timestamp: '2024-01-01T00:00:00Z',
-    type: GameEventType.GameCreated,
-    turn: 0,
-    phase: GamePhase.Initiative,
-    payload: {},
-    ...overrides,
-  } as IGameEvent;
 }
 
 // =============================================================================
@@ -207,7 +142,3 @@ describe('checkVictoryConditions', () => {
     expect(result).toBe('draw');
   });
 });
-
-// =============================================================================
-// Helper Functions
-// =============================================================================

@@ -19,13 +19,13 @@ import {
   payloads,
   reach,
 } from '@/engine/__tests__/catalogQuirks.test-helpers';
-import {
-  attackerStateForSelected,
-  forecastOptionsForAttackPlan,
-  targetStateForAttackPlan,
-} from '@/lib/battle-session/planning/combatPlan';
+import { forecastOptionsForAttackPlan } from '@/lib/battle-session/planning/combatPlan';
 import { GameEventType, GamePhase, MovementType } from '@/types/gameplay';
 import { buildToHitForecast } from '@/utils/gameplay/toHit/forecast';
+import {
+  buildWeaponAttackAttackerToHitState,
+  buildWeaponAttackTargetToHitState,
+} from '@/utils/gameplay/toHit/stateHydration';
 
 /** Run the attacker one hex forward, then stand in the weapon phase. */
 function run(battle: ICatalogBattle): void {
@@ -66,10 +66,15 @@ function shot(
     id: battle.attacker.id,
     state,
     unit: { id: battle.attacker.id, gunnery: 4 },
-  } as Parameters<typeof attackerStateForSelected>[0];
-  const shooter = attackerStateForSelected(selected);
-  const seen = targetStateForAttackPlan(battle.target.id, session);
-  if (!shooter || !seen) throw new Error('No preview');
+  } as Parameters<typeof forecastOptionsForAttackPlan>[0]['selected'] & object;
+  const shooter = buildWeaponAttackAttackerToHitState(
+    selected.state,
+    selected.unit.gunnery,
+  );
+  const seen = buildWeaponAttackTargetToHitState(
+    session.currentState.units[battle.target.id],
+    false,
+  );
   const [preview] = buildToHitForecast(
     shooter,
     seen,

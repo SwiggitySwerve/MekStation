@@ -4,6 +4,7 @@ import type { IComponentDamageState } from '@/types/gameplay';
 
 import { ActuatorType } from '@/types/construction/MechConfigurationSystem';
 import { isHeavyDutyGyro } from '@/utils/gameplay/gyroRules';
+import { hasOptionalRule } from '@/utils/gameplay/optionalRuleKeys';
 
 const LAM_AIRMEK_LANDING_CONTROL_REASON = 'landing with gyro or leg damage';
 const LAM_AIRMEK_LANDING_CONTROL_NOT_REQUIRED_REASON =
@@ -173,13 +174,11 @@ function isDestroyedLandingLeg(
 function hasTacOpsLegDamageOption(
   optionalRules: readonly string[] | undefined,
 ): boolean {
-  return (optionalRules ?? []).some((rule) => {
-    const normalized = normalizedLandingRuleKey(rule);
-    return (
-      normalized === TAC_OPS_LEG_DAMAGE_OPTION_KEY ||
-      normalized === TAC_OPS_LEG_DAMAGE_VERBOSE_OPTION_KEY
-    );
-  });
+  return hasOptionalRule(
+    optionalRules,
+    TAC_OPS_LEG_DAMAGE_OPTION_KEY,
+    TAC_OPS_LEG_DAMAGE_VERBOSE_OPTION_KEY,
+  );
 }
 
 function normalizedLandingRuleKey(value: string): string {
