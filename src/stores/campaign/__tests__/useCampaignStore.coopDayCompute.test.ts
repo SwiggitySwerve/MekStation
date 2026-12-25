@@ -674,6 +674,38 @@ describe('a co-op day is computed, then saved whole', () => {
     expectWorked(world, 1);
   });
 
+  it('sends its awards with the save that lands when the page had not read the record', async () => {
+    const world = await buildWorld();
+    const { store, server, id } = world;
+    // The browser's stored copy after a reload whose read failed.
+    store.setState({ rehydratedCampaignId: id });
+    useCampaignPersistenceStore.setState({ baseVersion: 0 });
+    server.getMode = 'fail';
+    server.putMode = 'fail';
+
+    expect(await store.getState().advanceDay()).toBeNull();
+    await settle();
+    expect(server.record!.version).toBe(world.startVersion);
+    expect(server.pilots.get(VAULT_ID)?.awards).toEqual([]);
+
+    server.getMode = 'ok';
+    server.putMode = 'ok';
+    expect(await store.getState().advanceDay()).not.toBeNull();
+    await settle();
+
+    expectWorked(world, 1);
+    const saves = (global.fetch as jest.Mock).mock.calls
+      .filter(([url]) => String(url).startsWith('/api/campaigns/'))
+      .filter(([, init]) => init?.method === 'PUT')
+      .map(([, init]) => JSON.parse(init.body));
+    expect(saves[saves.length - 1].pilotRecords).toEqual([
+      expect.objectContaining({
+        pilotId: VAULT_ID,
+        awards: [expect.objectContaining({ awardId: 'award-1' })],
+      }),
+    ]);
+  });
+
   it('leaves another campaign alone that was opened while the day was saved', async () => {
     const { store, server, startDate } = await buildWorld();
     const original = store.getState().campaign!;

@@ -2006,6 +2006,7 @@
   "packages/play/src/lib/campaign/battle/__tests__/battleCondition.test.ts",
   "packages/play/src/lib/campaign/battle/__tests__/battleCorrection.test.ts",
   "packages/play/src/lib/campaign/battle/__tests__/battleFatigue.test.ts",
+  "packages/play/src/lib/campaign/battle/__tests__/battlesOnlyHere.test.ts",
   "packages/play/src/lib/campaign/battle/__tests__/bombStores.test.ts",
   "packages/play/src/lib/campaign/battle/__tests__/soloDeploymentCapacity.test.ts",
   "packages/play/src/lib/campaign/battle/__tests__/soloSalvageDesignation.test.ts",
