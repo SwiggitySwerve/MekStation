@@ -58,6 +58,7 @@ export function leftOnField(
   delta: IUnitCombatDelta,
 ): 'ejected' | 'aboard' | false {
   if (
+    delta.neverArrived ||
     delta.pilotState.killed ||
     delta.pilotState.finalStatus === PilotFinalStatus.KIA
   )

@@ -59,7 +59,6 @@ export interface IMissionReadinessProjection {
   readonly canLaunch: boolean;
   readonly loading?: boolean;
   readonly catalogStatus?: CanonicalCombatCatalogSnapshot['status'];
-  readonly launchConsequences: readonly string[];
 }
 
 export interface BuildMissionReadinessProjectionInput {
@@ -69,6 +68,8 @@ export interface BuildMissionReadinessProjectionInput {
   readonly pilots?: readonly ICampaignRosterEntry[];
   readonly repairBay?: readonly IRepairBayItem[];
   readonly selectedRosterUnitIds?: readonly string[];
+  /** Units at the battle from the start; only they are ticked beforehand. */
+  readonly present?: ReadonlySet<string>;
   readonly catalog?: CanonicalCombatCatalogSnapshot;
   /** Stored-copy verdicts for catalog misses (`useAssignedDesignAdmissions`). */
   readonly assignedDesigns?: IAssignedDesignAdmissions;
@@ -80,7 +81,10 @@ export interface BuildMissionReadinessProjectionInput {
 }
 
 const MIN_UNITS = 1;
-const MAX_UNITS = 4;
+/** A battle takes a company of the player's units; MekHQ has no limit. */
+export const MISSION_UNIT_LIMIT = 12;
+/** Units ticked before the player chooses: a lance. */
+const PRESELECTED_UNITS = 4;
 
 function uniqueIds(ids: readonly string[]): readonly string[] {
   return Array.from(new Set(ids));
@@ -161,6 +165,7 @@ export function buildMissionReadinessProjection({
   campaign,
   authority,
   selectedRosterUnitIds,
+  present,
   catalog,
   assignedDesigns,
   airRefusals,
@@ -192,11 +197,12 @@ export function buildMissionReadinessProjection({
       airRefusal: airRefusals?.get(unit.unitId),
     }),
   );
+  const ready = projected.filter((unit) => unit.status !== 'blocked');
+  const atBattle = ready.filter(({ unit }) => present?.has(unit.unitId));
   const selectedIds =
     selectedRosterUnitIds === undefined
-      ? projected
-          .filter((unit) => unit.status !== 'blocked')
-          .slice(0, MAX_UNITS)
+      ? (atBattle.length > 0 ? atBattle : ready)
+          .slice(0, PRESELECTED_UNITS)
           .map((unit) => unit.unit.unitId)
       : uniqueIds(selectedRosterUnitIds);
   const selectedIdSet = new Set(selectedIds);
@@ -233,11 +239,11 @@ export function buildMissionReadinessProjection({
       message: `Select at least ${MIN_UNITS} deployable unit before launch.`,
     });
   }
-  if (selectedIds.length > MAX_UNITS) {
+  if (selectedIds.length > MISSION_UNIT_LIMIT) {
     unresolvedBlockers.push({
       code: 'roster_maximum',
       severity: 'blocker',
-      message: `Select no more than ${MAX_UNITS} units for this mission.`,
+      message: `A battle takes at most ${MISSION_UNIT_LIMIT} of your units. Take ${selectedIds.length - MISSION_UNIT_LIMIT} off.`,
     });
   }
   for (const selectedUnit of selectedUnits) {
@@ -279,13 +285,6 @@ export function buildMissionReadinessProjection({
       authority?.kind === 'loading' ||
       hasPendingAssignedDesigns(assignedDesigns),
     catalogStatus: catalog?.status,
-    launchConsequences: [
-      `Deploy ${selectedUnits.length} selected unit${
-        selectedUnits.length === 1 ? '' : 's'
-      }`,
-      `${warnings.length} readiness warning${warnings.length === 1 ? '' : 's'}`,
-      canLaunch ? 'Ready to launch' : 'Launch blocked until blockers clear',
-    ],
   };
 }
 

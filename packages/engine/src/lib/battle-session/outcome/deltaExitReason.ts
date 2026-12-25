@@ -51,7 +51,8 @@ export function readDeltaExitReason(
  * includes a unit its pilot ejected from (658-680). It never takes one that
  * retreated (568-608).
  *
- * Our own rule: a platoon or squad that still stands is people, not a wreck.
+ * Our own rules: a platoon or squad that still stands is people, not a wreck,
+ * and a unit that never reached the battle is not there to be taken.
  */
 export function isSalvageFor(
   side: GameSide,
@@ -59,6 +60,7 @@ export function isSalvageFor(
   delta: IUnitCombatDelta,
 ): boolean {
   if (delta.side === side || outcome.report.winner !== side) return false;
+  if (delta.neverArrived) return false;
   if (readDeltaExitReason(outcome, delta) === 'retreated') return false;
   return !isSmallUnitRecord(delta.internalsRemaining) || delta.destroyed;
 }

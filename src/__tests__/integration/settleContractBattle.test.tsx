@@ -510,21 +510,24 @@ it('sends the units the player chose, and only those', async () => {
   expect(playerRefs()).toEqual(['marauder-mad-3r']);
 }, 120_000);
 
-it('ticks four by default and sends none or five to nobody', async () => {
-  const { campaignId, contract } = seedCampaign(5);
+it('ticks four by default and sends none or thirteen to nobody', async () => {
+  const { campaignId, contract } = seedCampaign(13);
   renderCard(campaignId, contract);
   await openSettle();
   for (const pilot of [1, 2, 3, 4]) expect(unitBox(pilot)).toBeChecked();
   expect(unitBox(5)).not.toBeChecked();
   expect(confirmButton()).toBeEnabled();
 
-  fireEvent.click(unitBox(5));
+  const all = Array.from({ length: 13 }, (_, index) => index + 1);
+  for (const pilot of all.slice(4, 12)) fireEvent.click(unitBox(pilot));
+  expect(confirmButton()).toBeEnabled();
+  fireEvent.click(unitBox(13));
   expect(confirmButton()).toBeDisabled();
   expect(
-    screen.getByText('Select no more than 4 units for this mission.'),
+    screen.getByText('A battle takes at most 12 of your units. Take 1 off.'),
   ).toBeInTheDocument();
 
-  for (const pilot of [1, 2, 3, 4, 5]) fireEvent.click(unitBox(pilot));
+  for (const pilot of all) fireEvent.click(unitBox(pilot));
   expect(confirmButton()).toBeDisabled();
   expect(
     screen.getByText('Select at least 1 deployable unit before launch.'),

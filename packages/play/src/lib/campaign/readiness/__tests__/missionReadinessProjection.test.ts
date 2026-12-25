@@ -157,6 +157,26 @@ describe('buildMissionReadinessProjection', () => {
     },
   );
 
+  it('ticks only units of the battle’s own force, if one of them can go', () => {
+    const ticked = (present?: ReadonlySet<string>) =>
+      buildMissionReadinessProjection({
+        campaignId: 'campaign-1',
+        mission,
+        units: [
+          makeUnit({ unitId: 'elsewhere' }),
+          makeUnit(),
+          makeUnit({ unitId: 'wreck', readiness: 'Destroyed' }),
+        ],
+        pilots: [makePilot()],
+        catalog: readyCatalog,
+        present,
+      }).selectedRosterUnitIds;
+    expect(ticked()).toEqual(['elsewhere', 'unit-ready']);
+    expect(ticked(new Set(['unit-ready', 'wreck']))).toEqual(['unit-ready']);
+    // With the whole force in repair, whoever can go goes.
+    expect(ticked(new Set(['wreck']))).toEqual(['elsewhere', 'unit-ready']);
+  });
+
   it('excludes done tickets from readiness counts and queued warnings', () => {
     const projection = buildMissionReadinessProjection({
       campaignId: 'campaign-1',
@@ -171,7 +191,7 @@ describe('buildMissionReadinessProjection', () => {
     expect(projection.canLaunch).toBe(true);
   });
 
-  it('selects a default deployable roster and explains launch consequences', () => {
+  it('selects a default deployable roster', () => {
     const projection = buildMissionReadinessProjection({
       campaignId: 'campaign-1',
       mission,
@@ -204,8 +224,6 @@ describe('buildMissionReadinessProjection', () => {
     expect(projection.warnings.map((reason) => reason.code)).toEqual([
       'unit_damaged',
     ]);
-    expect(projection.launchConsequences).toContain('Deploy 2 selected units');
-    expect(projection.launchConsequences).toContain('Ready to launch');
   });
 
   it('blocks launch when the selected unit is destroyed or under blocking repair', () => {
