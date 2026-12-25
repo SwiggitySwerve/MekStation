@@ -178,6 +178,11 @@ export class ServerMatchBroadcaster {
     return this.deliveredSeq.get(socket);
   };
 
+  /** The numbers start again: until a replay, no connection holds any. */
+  forgetDelivered = (): void => {
+    this.deliveredSeq.clear();
+  };
+
   /** A client joined with everything up to this delivery number. */
   noteHeld = (socket: IMatchSocket, deliverySequence: number): void => {
     if (this.sockets.has(socket))

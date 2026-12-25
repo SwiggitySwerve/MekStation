@@ -900,6 +900,7 @@ export class ServerMatchHost {
       },
       discardViewerDeliveries: () => {
         this.deliveryCursors.discardAll();
+        this.broadcaster.forgetDelivered();
         this.fogFrames.reset();
       },
       markViewersForResync: this.markViewersForResync,
@@ -1563,19 +1564,25 @@ export class ServerMatchHost {
       await this.retryPendingPublication();
       const view = this.viewerHead(playerId);
       const streamGeneration = view?.streamGeneration;
+      // A catch-up goes on from what this connection was handed. Read only
+      // now: a rewind that came first has already sent the new stream.
+      const heldCursor = catchUp
+        ? this.broadcaster.deliveredCursor(socket)
+        : deliveryCursor;
+      const heldStream = catchUp ? streamGeneration : heldGeneration;
       // A restart may have lost the best-effort delivery map. The client
       // must then admit a new numbering from zero, even on the same branch.
       const missingDeliveries =
         view !== undefined &&
-        heldGeneration === view.streamGeneration &&
-        deliveryCursor !== undefined &&
-        deliveryCursor > view.deliveryCursor;
+        heldStream === view.streamGeneration &&
+        heldCursor !== undefined &&
+        heldCursor > view.deliveryCursor;
       // A cursor from an older host has no generation. Its delivery
       // numbers cannot be interpreted as positions on this branch.
       const unmarkedResume =
         view !== undefined &&
-        heldGeneration === undefined &&
-        (deliveryCursor !== undefined ||
+        heldStream === undefined &&
+        (heldCursor !== undefined ||
           (lastSeq !== undefined && this.rewindResyncViewers.has(playerId)));
       const otherStream =
         (await this.fogStreamChanges.changed(playerId)) &&
@@ -1586,14 +1593,14 @@ export class ServerMatchHost {
         unmarkedResume ||
         missingDeliveries ||
         previousBranch !== this.liveServedBranchId ||
-        (heldGeneration !== undefined && heldGeneration !== streamGeneration);
+        (heldStream !== undefined && heldStream !== streamGeneration);
       // A legacy lastSeq names the last event held. A delivery cursor is
       // viewer-local, so walk its missing suffix for the inclusive authority
       // start and omit any held events interleaved with a late reveal.
       // A rewind invalidates both cursors and the entire old receipt set.
       const fullReplay =
-        this.rewindResyncViewers.has(playerId) || replacesStream;
-      const cursor = fullReplay ? undefined : deliveryCursor;
+        (!catchUp && this.rewindResyncViewers.has(playerId)) || replacesStream;
+      const cursor = fullReplay ? undefined : heldCursor;
       const firstMissed =
         cursor === undefined
           ? null
@@ -1650,10 +1657,11 @@ export class ServerMatchHost {
       );
       if (!joined) this.tearDownRefusedJoin(socket);
       if (joined) {
-        this.rewindResyncViewers.delete(playerId);
+        if (!catchUp) this.rewindResyncViewers.delete(playerId);
         // What this player missed has its numbers now.
         if (catchesUp || this.deliveryCursors.mayResume(playerId))
-          this.endIsolation(playerId);
+          this.deliveryCursors.resume(playerId);
+        this.holdBackLackingTabs(playerId);
         if (socket.readyState !== 1) return;
         // A player's first socket ends their absence; a second one changes
         // nothing for the others.
@@ -2321,9 +2329,9 @@ export class ServerMatchHost {
           playerId,
           undefined,
           this.matchId,
-          this.broadcaster.deliveredCursor(socket),
+          undefined,
           this.socketReaderMaxVersions.get(socket),
-          streamGeneration,
+          undefined,
           undefined,
           true,
         );
@@ -2340,12 +2348,12 @@ export class ServerMatchHost {
   };
 
   /**
-   * Let live events be numbered again. Another tab of this player that was
-   * not sent everything yet is behind: its next live event would leave a
-   * gap, and its catch-up would start after that gap.
+   * A replay to one tab can number events that another tab of this player was
+   * not sent: held-back ones, or a saved order whose sending failed. That tab
+   * is behind: its next live event would leave a gap, and its catch-up would
+   * start after that gap.
    */
-  private endIsolation(playerId: string): void {
-    this.deliveryCursors.resume(playerId);
+  private holdBackLackingTabs(playerId: string): void {
     const newest = this.deliveryCursors.issued(playerId) - 1;
     for (const { socket, playerId: owner } of this.lifecycle.attachedSockets())
       if (
