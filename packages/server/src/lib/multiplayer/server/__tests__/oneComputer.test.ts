@@ -3,16 +3,7 @@
  * match, orders each of them, and gives up or loses only what is theirs.
  */
 import '@/lib/p2p/__tests__/battleMatchLog.test-helpers';
-import type { IMatchMeta } from '@/lib/multiplayer/server/IMatchStore';
-
-import { buildMatchRoster } from '@/lib/multiplayer/matchRoster';
-import { sideAssignmentsOfSeats } from '@/lib/multiplayer/server/sideAssignments';
 import { GamePhase, GameSide } from '@/types/gameplay';
-import {
-  defaultSeats,
-  type IMatchSeat,
-  type TeamLayout,
-} from '@/types/multiplayer/Lobby';
 import { sidesStanding } from '@/utils/gameplay/battleSides';
 
 import { describeMatchRecord } from '../matchRecord';
@@ -22,59 +13,13 @@ import {
   crewSocket,
   refusals,
 } from './coopUnitControl.test-helpers';
+import { openSeated } from './seatedMatch.test-helpers';
 
 const { Player, Opponent, Third } = GameSide;
 let battle: CrewBattle;
 
-/** A battle whose seats, in order, are played by these; null is the computer. */
-async function open(layout: TeamLayout, players: readonly (string | null)[]) {
-  const seated = (meta: IMatchMeta): IMatchMeta => {
-    const { unitRef } = meta.unitBootstrap![0];
-    const seats: IMatchSeat[] = defaultSeats(layout).map((seat, index) => {
-      const playerId = players[index];
-      return {
-        ...seat,
-        kind: playerId ? 'human' : 'ai',
-        occupant: playerId ? { playerId, displayName: playerId } : null,
-        ready: true,
-      };
-    });
-    const sideAssignments = sideAssignmentsOfSeats(seats);
-    return {
-      ...meta,
-      layout,
-      seats,
-      sideAssignments,
-      playerIds: Array.from(new Set(players.flatMap((id) => id ?? []))),
-      unitBootstrap: buildMatchRoster(layout, {}, meta.config.mapRadius).map(
-        ({ side, startHex }, index) => ({
-          unitId: `unit-${index + 1}`,
-          unitRef,
-          side,
-          startHex,
-        }),
-      ),
-    };
-  };
-  battle = await CrewBattle.open({
-    versus: true,
-    authority: false,
-    neverJoined: ['host', 'guest'],
-    meta: seated,
-  });
-  // Only the reconnect timer is simulated; the store and queue are real.
-  jest.useFakeTimers({
-    doNotFake: [
-      'Date',
-      'hrtime',
-      'nextTick',
-      'performance',
-      'queueMicrotask',
-      'setInterval',
-      'clearInterval',
-    ],
-  });
-  for (const id of new Set(players)) if (id) await battle.join(id);
+async function open(...seated: Parameters<typeof openSeated>): Promise<void> {
+  battle = await openSeated(...seated);
 }
 
 afterEach(async () => {

@@ -7,6 +7,7 @@ import {
   getActiveHeatEffects,
 } from '@/constants/heat';
 
+import { HeatToCome } from './HeatToCome';
 import { SHEET_NUMBER, SHEET_TONE } from './RecordSheetPanels.styles';
 
 /**
@@ -33,11 +34,14 @@ const HEAT_TICK_THRESHOLDS: ReadonlyArray<{
 
 export function SimpleHeatDisplay({
   heat,
+  toCome = 0,
   heatSinks,
   lifeSupportHits,
   slowed,
 }: {
   heat: number;
+  /** Heat made this turn that the Heat phase still has to add. */
+  toCome?: number;
   heatSinks: number;
   lifeSupportHits: number;
   /** Whether heat slows this unit. */
@@ -123,6 +127,11 @@ export function SimpleHeatDisplay({
             {heat}
           </span>
           <span className={`text-xs ${SHEET_TONE.muted}`}>/{MAX_HEAT}</span>
+          {toCome > 0 && (
+            <div className="mt-1">
+              <HeatToCome amount={toCome} className={SHEET_TONE.orange} />
+            </div>
+          )}
         </div>
       </div>
       <div

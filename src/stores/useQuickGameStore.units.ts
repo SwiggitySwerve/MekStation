@@ -3,6 +3,7 @@ import type { IQuickGameUnit } from '@/types/quickgame/QuickGameInterfaces';
 
 import { adaptUnit } from '@/engine/adapters/CompendiumAdapter';
 import { GameSide } from '@/types/gameplay';
+import { loadTogether } from '@/utils/loadTogether';
 
 /**
  * Raised when a selected roster unit cannot be loaded for combat. Launching
@@ -35,14 +36,17 @@ export async function adaptUnits(
   units: readonly IQuickGameUnit[],
   side: GameSide,
 ): Promise<IAdaptedUnit[]> {
-  const adapted: IAdaptedUnit[] = [];
-  const missing: string[] = [];
-  for (const unit of units) {
-    const result = await adaptUnit(unit.sourceUnitId, {
+  const results = await loadTogether(units, (unit) =>
+    adaptUnit(unit.sourceUnitId, {
       side,
       gunnery: unit.gunnery,
       piloting: unit.piloting,
-    });
+    }),
+  );
+  const adapted: IAdaptedUnit[] = [];
+  const missing: string[] = [];
+  for (const [index, unit] of units.entries()) {
+    const result = results[index];
     if (!result) {
       missing.push(unit.name);
       continue;

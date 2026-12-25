@@ -1,12 +1,11 @@
 /**
  * The Hidden Information setting of a match: whether the sides see everything,
- * and if not, the most either learns about an enemy unit.
+ * and if not, the most any of them learns about an enemy unit.
  */
 import type { IGameConfig } from '@/types/gameplay/GameSessionUnitTypes';
-import type { IMatchSeat, TeamLayout } from '@/types/multiplayer/Lobby';
+import type { IMatchSeat } from '@/types/multiplayer/Lobby';
 
 import { FOG_DETAILS, type FogDetail } from '@/types/gameplay/FogView';
-import { hasTwoSides } from '@/types/multiplayer/Lobby';
 
 const LABELS: Readonly<Record<FogDetail, string>> = {
   exact: 'On: Everything About Units You Find',
@@ -19,19 +18,14 @@ export const HIDDEN_INFORMATION_OPTIONS: readonly {
   readonly value: FogDetail | '';
   readonly label: string;
 }[] = [
-  { value: '', label: 'Off: Both Sides See Everything' },
+  { value: '', label: 'Off: Everyone Sees Everything' },
   ...[...FOG_DETAILS]
     .reverse()
     .map((value) => ({ value, label: LABELS[value] })),
 ];
 
 export const HIDDEN_INFORMATION_HELP =
-  "Enemy units stay hidden until one of your side's units sees them. A unit first shows as a contact, and you learn more each phase it stays in sight. The sides start at opposite map edges. Each player chooses their own unit in the lobby, and nobody else sees it.";
-
-/** What each side knows is worked out for two sides, never for more. */
-export function canHideInformation(layout: TeamLayout): boolean {
-  return hasTwoSides(layout);
-}
+  "Enemy units stay hidden until one of your side's units sees them. A unit first shows as a contact, and you learn more each phase it stays in sight. The sides start far apart at the map edge; on a small map they may still see each other at once. Each player chooses their own unit in the lobby, and nobody else sees it.";
 
 /**
  * Why these seats cannot stand, or null when they can. With hidden information
@@ -55,22 +49,15 @@ export function oneSideEachRefusal(
 
 /** Whether a match set up like this hides anything. */
 export const hidesInformation = ({
-  layout,
   hiddenInformation = '',
 }: {
-  readonly layout: TeamLayout;
   readonly hiddenInformation?: string;
-}): boolean =>
-  canHideInformation(layout) &&
-  hiddenInformationOf(hiddenInformation).fogOfWar === true;
-
-export const HIDDEN_INFORMATION_NEEDS_TWO_SIDES =
-  'Not available in a free-for-all: everyone sees every unit.';
+}): boolean => hiddenInformationOf(hiddenInformation).fogOfWar === true;
 
 /** The setting as a match and its battle store it. */
-export function hiddenInformationOf(
-  value: string,
-): Pick<IGameConfig, 'fogOfWar' | 'fogDetail'> {
+export type HiddenInformation = Pick<IGameConfig, 'fogOfWar' | 'fogDetail'>;
+
+export function hiddenInformationOf(value: string): HiddenInformation {
   const detail = FOG_DETAILS.find((each) => each === value);
   return detail ? { fogOfWar: true, fogDetail: detail } : { fogOfWar: false };
 }

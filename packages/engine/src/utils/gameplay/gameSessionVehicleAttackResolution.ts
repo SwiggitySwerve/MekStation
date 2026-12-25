@@ -20,8 +20,16 @@ import type {
   INativeHitEventWriter,
 } from './nativeAttackHitEvents';
 
+import {
+  isPopUpMineLauncher,
+  POP_UP_MINE_VEHICLE_HIT,
+} from './battlearmor/popUpMines';
 import { humanTroCriticalModifier } from './criticalHitResolution/humanTro';
-import { specialArmorFor, weaponHitKind } from './damage/specialArmor';
+import {
+  popUpMineCriticalModifier,
+  specialArmorFor,
+  weaponHitKind,
+} from './damage/specialArmor';
 import { isInfernoShot } from './damage/targetHeat';
 import {
   createAttackResolvedEvent,
@@ -98,27 +106,30 @@ export function emitVehicleAttackHit(
   const struckSide = hitOptions.sixSides
     ? sixSideStruck(params)
     : attackDirection;
-  const locationDice = hullDownFixesVehicleHit(struckSide, hitOptions)
-    ? ([0, 0] as const)
-    : rollLocationDice(params.diceRoller);
-  const { aimedLocation } = params.weaponData;
-  const rolledLocation = determineVehicleHitLocationFromRoll(
-    struckSide,
-    locationDice,
-    {
-      ...hitOptions,
-      ...params.swarm,
-      // Only this shot is aimed; what a fall does afterwards is not.
-      ...(aimedLocation &&
-        !isMekAimedLocation(aimedLocation) && {
-          aimed: {
-            location: aimedLocation,
-            roll: () => rollLocationDice(params.diceRoller),
-          },
-        }),
-    },
-    params.d6Roller,
-  );
+  const { aimedLocation, weaponName } = params.weaponData;
+  const rollLocation = () =>
+    determineVehicleHitLocationFromRoll(
+      struckSide,
+      hullDownFixesVehicleHit(struckSide, hitOptions)
+        ? ([0, 0] as const)
+        : rollLocationDice(params.diceRoller),
+      {
+        ...hitOptions,
+        ...params.swarm,
+        // Only this shot is aimed; what a fall does afterwards is not.
+        ...(aimedLocation &&
+          !isMekAimedLocation(aimedLocation) && {
+            aimed: {
+              location: aimedLocation,
+              roll: () => rollLocationDice(params.diceRoller),
+            },
+          }),
+      },
+      params.d6Roller,
+    );
+  const rolledLocation = isPopUpMineLauncher(params.weaponId, weaponName)
+    ? POP_UP_MINE_VEHICLE_HIT
+    : rollLocation();
 
   const hitLocation = params.sparesMotive
     ? { ...rolledLocation, motiveModifier: undefined }
@@ -383,6 +394,14 @@ function strikeVehicle(
     d6Roller: params.d6Roller,
     emitDamage,
     roundBin,
+    mineModifier: physical
+      ? undefined
+      : popUpMineCriticalModifier(
+          params.weaponId,
+          params.weaponData.weaponName,
+          vehicleHitLocationToArmorKey(hitLocation.location),
+          unit.armorTypeByLocation,
+        ),
     rollBonus: pierce
       ? LANCE_PIERCE_CRITICAL_MODIFIER
       : physical

@@ -14,6 +14,7 @@ import { currentEquipmentId } from '@/utils/construction/equipmentBV/sourceLooku
 import { AMMUNITION_CATALOG_FILES } from '@/utils/construction/equipmentBVCatalogData';
 import { atmRound, lbxRoundType } from '@/utils/gameplay/ammoTracking/state';
 import { selectedAmmoWeaponType } from '@/utils/gameplay/ammoTracking/weapons';
+import { isPopUpMineLauncher } from '@/utils/gameplay/battlearmor/popUpMines';
 import { parsePipeSeparatedCritEntry } from '@/utils/physical/criticalSlotUtils';
 
 import type { AmmoLookup, ICatalogAmmoStats } from './UnitHydrationTypes';
@@ -262,6 +263,7 @@ const BATTLE_ARMOR_ROCKETS = /-(isbarl\d)-(?:registry-)?\d+$/;
  * The rounds that come with one-shot launchers. MegaMek gives each its own
  * ammunition at no location, one round and two for the Fusillade
  * (Entity.java:5117-5175, 48fcb2f64), so it cannot explode in a critical hit.
+ * A squad's mine launcher holds one mine for each of its `troopers`.
  */
 export function oneShotAmmoState(
   weapons: readonly {
@@ -269,6 +271,7 @@ export function oneShotAmmoState(
     readonly ammoWeaponType?: string;
     readonly isOneShot?: boolean;
   }[],
+  troopers = 1,
 ): Record<string, IAmmoSlotState> {
   const state: Record<string, IAmmoSlotState> = {};
   const mounts = new Map<string, number>();
@@ -283,7 +286,9 @@ export function oneShotAmmoState(
     const rocket = BATTLE_ARMOR_ROCKETS.exec(weapon.id)?.[1];
     const binId = `one-shot-${rocket ? `${rocket}-registry` : weaponType}-${mount}`;
     // An SRM, Streak or Narc one-shot that resolved to its ordinary launcher.
-    const rounds = listedRounds ?? 1;
+    const rounds = isPopUpMineLauncher(weaponType)
+      ? troopers
+      : (listedRounds ?? 1);
     state[binId] = {
       binId,
       weaponType,

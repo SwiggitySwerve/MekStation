@@ -57,7 +57,13 @@ it.each<[IScenarioConditions, readonly string[]]>([
   [{ atmosphere: 'high' }, []],
   [{ atmosphere: 'standard', taint: 'tainted' }, ['platoon']],
   [{ atmosphere: 'thin', taint: 'toxic' }, ['tank', 'platoon']],
-  [{ atmosphere: 'vacuum' }, ['tank', 'platoon', 'trained platoon']],
+  // The trained platoon has space suits.
+  [{ atmosphere: 'vacuum' }, ['tank', 'platoon']],
+  [{ temperature: 51 }, ['platoon']],
+  [{ temperature: -31 }, ['platoon']],
+  // The temperatures battles offered earlier drew.
+  [{ temperature: 50 }, []],
+  [{ temperature: -30 }, []],
   // Labels a battle offered earlier may carry.
   [{ atmosphere: 'toxic' }, []],
   [{ atmosphere: 'tainted' }, []],
@@ -71,6 +77,10 @@ it('says why in a sentence', async () => {
   const air = harmfulBattleAir(battleIn({ taint: 'toxic' }));
   expect((await readAirRefusals(UNITS, air)).get('tank')).toBe(
     'Cannot fight in toxic air: it has no environmental sealing.',
+  );
+  const heat = harmfulBattleAir(battleIn({ temperature: 85 }));
+  expect((await readAirRefusals(UNITS, heat)).get('platoon')).toBe(
+    'Cannot fight in extreme heat: its troops have no protective gear for it.',
   );
 });
 

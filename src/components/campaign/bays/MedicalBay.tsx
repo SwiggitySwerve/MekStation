@@ -18,6 +18,7 @@ import type { IMedicalBayItem } from '@/types/campaign/CampaignInventory';
 
 import { CampaignPanel } from '@/components/campaign/CampaignPanel';
 import { CampaignFact, CampaignRow } from '@/components/campaign/CampaignRow';
+import { HostOnly } from '@/components/campaign/coop/HostOnly';
 import { Badge, buttonClasses, EmptyState } from '@/components/ui';
 
 const INJURY_VARIANT = {
@@ -145,9 +146,13 @@ export function MedicalBay({
       title="Patients"
       data-testid="medical-bay-list"
       note={
-        <p data-testid="medical-bay-recovery-note">
-          {healing} Advance the day to progress recovery.
-        </p>
+        <>
+          <p data-testid="medical-bay-recovery-note">
+            {healing}
+            <HostOnly> Advance the day to progress recovery.</HostOnly>
+          </p>
+          <HostOnly to="choose doctors and order surgery" />
+        </>
       }
     >
       <ul className="space-y-2">

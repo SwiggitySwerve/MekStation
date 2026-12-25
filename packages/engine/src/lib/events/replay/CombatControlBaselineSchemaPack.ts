@@ -8,7 +8,7 @@
 import { z } from 'zod';
 
 import { FOG_DETAILS } from '@/types/gameplay/FogView';
-import { GameEventType } from '@/types/gameplay/GameSessionCoreTypes';
+import { GameEventType, GameSide } from '@/types/gameplay/GameSessionCoreTypes';
 import { gmCorrectionSchema } from '@/types/gameplay/GmCorrectionSchema';
 
 import type { IReplayEventSchemaRegistration } from './ReplaySchemaRegistry';
@@ -35,7 +35,11 @@ const unitControlChangedSchema = z
   .strict();
 
 const unitRevealedSchema = z
-  .object({ unitId: z.string().min(1), detail: z.enum(FOG_DETAILS) })
+  .object({
+    unitId: z.string().min(1),
+    detail: z.enum(FOG_DETAILS),
+    toSide: z.nativeEnum(GameSide).optional(),
+  })
   .strict();
 
 export const COMBAT_CONTROL_BASELINE_SCHEMA_PACK: readonly IReplayEventSchemaRegistration[] =

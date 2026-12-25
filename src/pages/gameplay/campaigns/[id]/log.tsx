@@ -14,6 +14,7 @@ import { CampaignAvailabilityFooter } from '@/components/campaign/CampaignAvaila
 import { CATEGORY_LABELS } from '@/components/campaign/campaignLogLine';
 import { CampaignLogRow } from '@/components/campaign/CampaignLogRow';
 import { CampaignNavigation } from '@/components/campaign/CampaignNavigation';
+import { CoopAccessEndedNotice } from '@/components/campaign/coop/CoopAccessEndedNotice';
 import { PageLayout, SearchField, Select } from '@/components/ui';
 import { LogHeading } from '@/components/ui/Log';
 import { KindSign } from '@/components/ui/LogKind';
@@ -73,6 +74,7 @@ export default function CampaignActivityLogPage(): React.ReactElement {
         currentPage="dashboard"
         coopSession={campaign.coopSession}
       />
+      <CoopAccessEndedNotice coopSession={campaign.coopSession} />
 
       {sourceLabel ? (
         <p

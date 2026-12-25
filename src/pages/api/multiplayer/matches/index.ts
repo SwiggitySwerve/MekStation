@@ -44,6 +44,7 @@ import {
   createCoopMissionMatch,
   isCoopMissionBody,
 } from '@/lib/multiplayer/server/coopMissionCreate';
+import { matchMetaFor } from '@/lib/multiplayer/server/fogMatchMeta';
 import { getDefaultMatchStore } from '@/lib/multiplayer/server/getDefaultMatchStore';
 import { getDefaultPlayerStore } from '@/lib/multiplayer/server/InMemoryPlayerStore';
 import { setAiSlot } from '@/lib/multiplayer/server/lobby/lobbyStateMachine';
@@ -359,7 +360,7 @@ async function handler(
         matchId: meta.matchId,
         missionMatchId: meta.matchId,
         wsUrl: matchSocketUrl(req, meta.matchId),
-        meta,
+        meta: matchMetaFor(meta, hostPlayerId),
       });
     } catch (error) {
       if (error instanceof CoopMissionRefusal) {

@@ -28,7 +28,11 @@ import { loadCrewEquipment } from '@/lib/campaign/personnel/vehicleCrewSize';
 import { CampaignPersonnelRole } from '@/types/campaign/enums/CampaignPersonnelRole';
 import { GameSide } from '@/types/gameplay';
 
-import { assignSoloPilot, unassignSoloPilot } from '../soloAssignment';
+import {
+  assignSoloPilot,
+  reseatSoloCrew,
+  unassignSoloPilot,
+} from '../soloAssignment';
 
 jest.mock('@/services/equipment/EquipmentFileReader', () => ({
   readJsonFile: jest.requireActual<
@@ -116,12 +120,33 @@ it.each(['snapshot', 'journal'] as const)('%s campaign', async (mode) => {
   expect(() => assign('alpha', spare)).toThrow(/has no free seat/);
   expect(() => takeOut(gunner, head)).toThrow(/changed/i);
 
+  // They swap seats, and a retry does not swap them back.
+  const swap = (crew: string[], expected = soloOperationDesk(access).head) =>
+    reseatSoloCrew(access, {
+      kind: 'ReseatCrew',
+      expected,
+      unitId: 'alpha',
+      crew,
+    });
+  expect(() => swap([gunner, spare])).toThrow(/Only the crew of/);
+  expect(() => swap([gunner, gunner])).toThrow(/Only the crew of/);
+  expect(() => swap([gunner, driver], head)).toThrow(/changed/i);
+  swap([gunner, driver]);
+  restart();
+  expect(tank().unit).toMatchObject({ pilotId: gunner, crewIds: [driver] });
+  expect(seats()).toEqual(['bravo', 'alpha', 'alpha', undefined]);
+  const swapped = soloOperationDesk(access);
+  swap([gunner, driver], crewed.head);
+  expect(soloOperationDesk(access)).toEqual(swapped);
+  swap([driver, gunner]);
+
   // The gunner moves up when the driver leaves.
+  const manned = soloOperationDesk(access);
   takeOut(driver);
   expect(tank().unit).toMatchObject({ pilotId: gunner });
   expect(tank().unit.crewIds).toBeUndefined();
   const left = soloOperationDesk(access);
-  takeOut(driver, crewed.head);
+  takeOut(driver, manned.head);
   expect(soloOperationDesk(access)).toEqual(left);
   assign('alpha', spare);
   expect(seats()).toEqual(['bravo', undefined, 'alpha', 'alpha']);
@@ -139,6 +164,7 @@ it.each(['snapshot', 'journal'] as const)('%s campaign', async (mode) => {
   );
   expect(battle.session.units[0]).toMatchObject({ pilotRef: gunner });
   expect(() => takeOut(spare)).toThrow(/pending/i);
+  expect(() => swap([spare, gunner])).toThrow(/pending/i);
   commitSoloAction(access, battle.session.id, battle.session.events.length, {
     kind: 'Concede',
     side: GameSide.Player,

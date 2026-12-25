@@ -259,6 +259,17 @@ function CoopMissionTacticalSession({
         onTakeOver={(slotId) =>
           session.sendIntent({ kind: 'TakeOver', slotId })
         }
+        onRevealUnit={
+          localSide
+            ? undefined
+            : (unitId, detail, toSide) =>
+                session.sendIntent({
+                  kind: 'RevealUnit',
+                  unitId,
+                  detail,
+                  toSide,
+                })
+        }
         status={session.status}
         pausedInfo={session.pausedInfo}
         closedInfo={session.closedInfo}
@@ -271,6 +282,9 @@ function CoopMissionTacticalSession({
         movementCapabilities={roster?.capabilities}
         playerAdapted={roster?.playerAdapted}
       />
+      {session.clientLifecycle?.loadFailed && (
+        <RejoinLinks campaignId={campaignId} missionId={null} />
+      )}
     </section>
   );
 }

@@ -33,7 +33,9 @@ import { GameEventType } from '@/types/gameplay/GameSessionCoreTypes';
 import { flightAttackBlockedReason } from './aerospace/flightAttack';
 import { groundToAirIndirectWeaponBlockedReason } from './aerospace/groundToAir';
 import { isStrafing } from './aerospace/strafing';
-import { isSecondaryTarget } from './attackTargets';
+import { fireTargetsThisTurn, isSecondaryTarget } from './attackTargets';
+import { microBombTargetBlockedReason } from './battlearmor/microBombs';
+import { popUpMineTargetBlockedReason } from './battlearmor/popUpMines';
 import { swarmHostId } from './battlearmor/swarm';
 import {
   chainWhipArm,
@@ -592,6 +594,7 @@ function invalidTargetFailure(
 }
 
 export function evaluateAttackDeclaration(input: {
+  readonly volleyTargetIds?: readonly string[];
   readonly session: Pick<IGameSession, 'events' | 'currentState'>;
   readonly attackerId: string;
   readonly targetId: string;
@@ -633,9 +636,11 @@ export function evaluateAttackDeclaration(input: {
         input.targetId,
         strafes
           ? []
-          : [...declaredAttacksForTurn(input.session, input.attackerId)]
-              .filter((fire) => !landsLater(fire))
-              .map(({ targetId }) => targetId),
+          : fireTargetsThisTurn(
+              input.session,
+              input.attackerId,
+              input.volleyTargetIds,
+            ),
         primaryTargetLimit(input.attackerUnit),
       ),
     );
@@ -664,6 +669,7 @@ export function evaluateAttackDeclaration(input: {
 }
 
 export function evaluateInitialAttackLiveLegality(input: {
+  readonly volleyTargetIds?: readonly string[];
   readonly session: Pick<IGameSession, 'events' | 'currentState'>;
   readonly attackerId: string;
   readonly targetId: string;
@@ -725,7 +731,19 @@ export function evaluateInitialAttackLiveLegality(input: {
     : undefined;
 }
 
-/** Apply the target restrictions of TAG, then of an indirect trajectory. */
+/** Why TAG, pop-up mines or a bomb rack cannot be used on this target, if so. */
+export function weaponTargetBlockedReason(
+  target: IUnitGameState | undefined,
+  weapon: Parameters<typeof tagTargetBlockedReason>[1],
+): string | undefined {
+  return (
+    tagTargetBlockedReason(target, weapon) ??
+    popUpMineTargetBlockedReason(target, weapon) ??
+    microBombTargetBlockedReason(weapon)
+  );
+}
+
+/** Apply the target restrictions of a weapon, then of an indirect trajectory. */
 export function indirectTrajectoryBlockedReason(
   attacker: IUnitGameState | undefined,
   target: IUnitGameState | undefined,
@@ -739,8 +757,8 @@ export function indirectTrajectoryBlockedReason(
   },
   hasDirectLos: boolean | undefined,
 ): string | undefined {
-  const tagBlocked = tagTargetBlockedReason(target, weapon);
-  if (tagBlocked) return tagBlocked;
+  const targetBlocked = weaponTargetBlockedReason(target, weapon);
+  if (targetBlocked) return targetBlocked;
   if (weapon.mode !== 'Indirect') return undefined;
   const airborne =
     attacker &&

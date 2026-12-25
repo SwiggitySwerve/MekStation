@@ -20,6 +20,7 @@ import type { ICampaign } from '@/types/campaign/Campaign';
 import type { IContract } from '@/types/campaign/Mission';
 
 import { CampaignRow } from '@/components/campaign/CampaignRow';
+import { HostOnly } from '@/components/campaign/coop/HostOnly';
 import { useStarMap } from '@/components/campaign/useStarMap';
 import { Badge, Button, buttonClasses, EmptyState } from '@/components/ui';
 import {
@@ -277,16 +278,27 @@ export function ContractMarketPanel({
     return (
       <EmptyState
         title="The Contract Market Is Off"
-        message="Turn it on under Options, Contracts. New offers come on the first of the next month."
+        message={
+          <>
+            No offers come while it is off.
+            <HostOnly>
+              {' '}
+              Turn it on under Options, Contracts, and offers come on the first
+              of the next month.
+            </HostOnly>
+          </>
+        }
         action={
           campaignHref && (
-            <Link
-              prefetch={false}
-              href={`${campaignHref}/options`}
-              className={buttonClasses('primary')}
-            >
-              Open Options
-            </Link>
+            <HostOnly>
+              <Link
+                prefetch={false}
+                href={`${campaignHref}/options`}
+                className={buttonClasses('primary')}
+              >
+                Open Options
+              </Link>
+            </HostOnly>
           )
         }
         data-testid="command-empty"
@@ -297,16 +309,23 @@ export function ContractMarketPanel({
     return (
       <EmptyState
         title="No Contracts on the Market"
-        message="New offers come each month. Advance the campaign to the next month."
+        message={
+          <>
+            New offers come each month.
+            <HostOnly> Advance the campaign to the next month.</HostOnly>
+          </>
+        }
         action={
           campaignHref && (
-            <Link
-              prefetch={false}
-              href={campaignHref}
-              className={buttonClasses('primary')}
-            >
-              Go to the Dashboard
-            </Link>
+            <HostOnly>
+              <Link
+                prefetch={false}
+                href={campaignHref}
+                className={buttonClasses('primary')}
+              >
+                Go to the Dashboard
+              </Link>
+            </HostOnly>
           )
         }
         data-testid="command-empty"

@@ -781,7 +781,7 @@ describe('AttackIntentComposer', () => {
     );
   });
 
-  it('counts banked movement heat once and labels the combined generated heat', () => {
+  it('counts the heat still to come once and labels the combined generated heat', () => {
     render(<AttackIntentComposer context={reportedShotContext()} />);
     assignBothPPCs();
     expect(screen.getByTestId('ledger-weapon-heat')).toHaveTextContent(
@@ -789,7 +789,8 @@ describe('AttackIntentComposer', () => {
     );
     expect(screen.getByTestId('ledger-net-heat')).toHaveTextContent('net +3');
     expect(screen.getByTestId('ledger-projected-heat')).toHaveTextContent(
-      'projected 3',
+      // 1 from before, 21 made, 18 shed.
+      'projected 4',
     );
     expect(screen.getByTestId('ledger-total-heat')).toHaveTextContent(
       /^Generated 21$/,

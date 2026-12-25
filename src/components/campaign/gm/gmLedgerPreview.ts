@@ -16,10 +16,10 @@ import type { GmCorrectionRequest } from './GmCampaignInterventionActions';
 import {
   buildRepairCompletionCommand,
   buildSalvageProcessedCommand,
-  buildUnitReloadReconciliationCommand,
+  buildUnitConditionCommand,
   REPAIR_COMPLETION_ID,
   SALVAGE_PROCESSED_ID,
-  UNIT_RELOAD_RECONCILIATION_ID,
+  UNIT_CONDITION_ID,
 } from './GmCampaignBaseFixCommands';
 import {
   buildFundsReversalCommand,
@@ -98,15 +98,14 @@ export function buildGmLedgerPreview(
         }),
         SALVAGE_PROCESSED_ID,
       );
-    case 'unit-reload':
+    case 'unit-condition':
       return campaignPreview(
-        buildUnitReloadReconciliationCommand({
+        buildUnitConditionCommand({
           ...base,
           unitId: request.target.id,
-          label: request.target.label,
-          now,
+          condition: request.condition,
         }),
-        UNIT_RELOAD_RECONCILIATION_ID,
+        UNIT_CONDITION_ID,
       );
     case 'time':
       return createGmCascadePreview({

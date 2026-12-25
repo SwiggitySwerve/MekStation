@@ -20,6 +20,7 @@ import {
   IWeaponStatus,
 } from '@/types/gameplay';
 import { plural } from '@/utils/formatting/plural';
+import { shownHits } from '@/utils/gameplay/crewSeats';
 import { tracksHeat } from '@/utils/gameplay/damage/plasmaCannon';
 import { unitSystemStatus } from '@/utils/gameplay/unitOrders';
 
@@ -76,6 +77,8 @@ export interface RecordSheetDisplayProps {
    * to `heatSinks` for callers that only know the count.
    */
   heatDissipation?: number;
+  /** Heat made this turn that the Heat phase still has to add. */
+  heatToCome?: number;
   /**
    * Per `add-interactive-combat-core-ui` § 4.2: the side controlling
    * this unit, rendered as a colored badge in the header (blue =
@@ -161,6 +164,7 @@ export function RecordSheetDisplay({
   gunnery,
   piloting,
   heatSinks,
+  heatToCome,
   heatDissipation = heatSinks,
   side,
   spas,
@@ -243,7 +247,7 @@ export function RecordSheetDisplay({
               gunnery={gunnery}
               piloting={piloting}
               pilotHitCount={unitEvents.pilotHitCount}
-              wounds={state.pilotWounds}
+              wounds={shownHits(state)}
               conscious={state.pilotConscious}
               crew={crew}
               several={state.crewType !== undefined}
@@ -262,6 +266,7 @@ export function RecordSheetDisplay({
                 </SheetHeading>
                 <SimpleHeatDisplay
                   heat={state.heat}
+                  toCome={heatToCome}
                   heatSinks={heatDissipation}
                   lifeSupportHits={state.componentDamage?.lifeSupport ?? 0}
                   slowed={state.combatState?.kind !== 'aero'}

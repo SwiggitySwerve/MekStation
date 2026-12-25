@@ -33,10 +33,12 @@ export function primaryTargetThisTurn(
 /**
  * The targets of this turn's weapon fire so far, the primary one first. TAG fires in a phase of its own
  * (gameSessionAttackResolution.designators.ts), so a TAG shot fixes none.
+ * `volleyTargetIds` are all targets of the volley being declared.
  */
 export function fireTargetsThisTurn(
   session: Pick<IGameSession, 'events' | 'currentState'>,
   attackerId: string,
+  volleyTargetIds: readonly string[] = [],
 ): readonly string[] {
   const targets = new Set<string>();
   for (const fire of declaredAttacksForTurn(session, attackerId)) {
@@ -48,13 +50,13 @@ export function fireTargetsThisTurn(
       );
     if (!tagOnly && !landsLater(fire)) targets.add(targetId);
   }
-  return [...targets];
+  return [...new Set([...targets, ...volleyTargetIds])];
 }
 
 /**
- * Whether firing at this target now counts as secondary: it is not the first,
- * and it is one more than the crew may fire at freely. `fired` holds this
- * turn's targets in order (Compute.java:2703-2732).
+ * Whether firing at this target counts as secondary: it is not the first, and
+ * the targets are more than the crew may fire at freely. `fired` holds this
+ * turn's targets in order (Compute.java:2700-2732).
  */
 export function isSecondaryTarget(
   targetId: string,
@@ -63,7 +65,7 @@ export function isSecondaryTarget(
 ): boolean {
   if (!fired?.length) return false;
   const targets = [...new Set([...fired, targetId])];
-  return targets.indexOf(targetId) >= primaryTargets;
+  return targets.length > primaryTargets && targets.indexOf(targetId) > 0;
 }
 
 export function secondaryTargetForPosition(

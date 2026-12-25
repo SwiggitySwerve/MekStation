@@ -1,9 +1,9 @@
 /**
  * Three people, everyone against everyone. The battle outlives the first
  * concession and ends with the last side standing: once with a computer each,
- * once with all three at the same one.
+ * once with all three at the same one. And one person against three computers.
  */
-import { expect, test, type Page } from '@playwright/test';
+import { expect, test, type Locator, type Page } from '@playwright/test';
 
 import {
   connectLobby,
@@ -135,17 +135,18 @@ test('three friends at one computer fight until one side is left', async ({
   request,
 }, info) => {
   test.setTimeout(180_000);
-  const page = await openContextPage(browser);
+  let page = await openContextPage(browser);
   const ids: string[] = [];
   const turn = page.getByTestId('shared-turn');
   const cover = page.getByTestId('pass-screen');
   /** One picture for a desktop and one for a phone. */
-  const picture = async (name: string) => {
+  const picture = async (name: string, of?: Locator) => {
     for (const [width, height] of [
       [390, 844],
       [1440, 900],
     ]) {
       await page.setViewportSize({ width, height });
+      await of?.scrollIntoViewIfNeeded();
       await page.screenshot({
         path: info.outputPath(`${name}-${width}.png`),
       });
@@ -207,6 +208,20 @@ test('three friends at one computer fight until one side is left', async ({
 
     await expect(battlePhase(page)).toContainText('Melee');
 
+    // The browser is closed. The battle waits, and Running Matches in a new
+    // one leads back to it.
+    await page.context().close();
+    page = await openContextPage(browser);
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await page.goto('/multiplayer');
+    await page.getByLabel('Vault Password').fill(PASSWORD);
+    await page.getByRole('button', { name: 'Sign In' }).click();
+    const back = page.getByRole('link', { name: /^Return to Dana vs Dana/ });
+    await expect(back).toBeVisible();
+    await picture('return', back);
+    await back.click();
+    await expect(battlePhase(page)).toContainText('Melee', { timeout: 30_000 });
+
     // Two concede, each for the side whose board it is.
     await concede(page);
     await expect(page.locator('[data-testid^="unit-token-"]')).toHaveCount(2, {
@@ -216,6 +231,62 @@ test('three friends at one computer fight until one side is left', async ({
     await concede(page);
     await expect(battlePhase(page)).toContainText('wins', { timeout: 20_000 });
     await picture('winner');
+  } finally {
+    await page.context().close();
+    await deleteIdentities(request, ids);
+  }
+});
+
+test('one person fights three computers without waiting for anybody', async ({
+  browser,
+  request,
+}, info) => {
+  test.setTimeout(180_000);
+  const page = await openContextPage(browser);
+  const ids: string[] = [];
+  const picture = async (name: string) => {
+    for (const [width, height] of [
+      [390, 844],
+      [1440, 900],
+    ]) {
+      await page.setViewportSize({ width, height });
+      await page.screenshot({
+        path: info.outputPath(`${name}-${width}.png`),
+      });
+    }
+  };
+  try {
+    ids.push((await seedIdentity(request, 'Dana', PASSWORD)).id);
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await page.goto('/gameplay/encounters');
+    await expect(page.getByTestId('create-encounter-btn')).toBeVisible();
+    await picture('encounters');
+    await page.getByRole('link', { name: 'New Free-for-All' }).click();
+    await page.getByLabel('Vault Password').fill(PASSWORD);
+    await expect(page.getByLabel('Team Size')).toHaveValue('ffa-4');
+    await page.getByLabel('Map radius').fill('4');
+    await picture('create');
+    await page.getByRole('button', { name: 'Choose Units' }).click();
+    for (const seat of ['Bravo 1', 'Charlie 1', 'Delta 1'])
+      await expect(page.getByLabel(`${seat} Player`)).toHaveValue('computer');
+    await expect(page.getByText('Loading…')).toHaveCount(0);
+    await picture('choose-units');
+    await page.getByRole('button', { name: 'Create Match' }).click();
+
+    // Straight into the battle: no lobby, nobody to invite or to be ready.
+    await battleAdvance(page).click({ timeout: 60_000 });
+    await expect(battlePhase(page)).toContainText('Movement');
+    // The computers move around the person's own turn, without a press.
+    await pass(page).click({ timeout: 20_000 });
+    await expect(battleAdvance(page)).toBeEnabled({ timeout: 20_000 });
+    await picture('moved');
+
+    // Out of the battle, the person has nothing more to press.
+    await concede(page);
+    await expect(battlePhase(page)).toContainText(/wins|draw/i, {
+      timeout: 60_000,
+    });
+    await picture('over');
   } finally {
     await page.context().close();
     await deleteIdentities(request, ids);

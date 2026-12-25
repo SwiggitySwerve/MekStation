@@ -101,3 +101,43 @@ describe('campaign fatigue at launch', () => {
     }
   });
 });
+
+describe("a 'Mech with several seats at launch", () => {
+  const skilled = (pilotId: string, gunnery: number, piloting: number) =>
+    ({
+      pilotId,
+      status: 'active',
+      wounds: 0,
+      statblockData: { gunnery, piloting },
+    }) as never;
+  const people = [skilled('tired', 5, 2), skilled('gunner', 1, 7)];
+  const launched = (crewIds?: string[]) =>
+    withCampaignConditions(
+      prepared,
+      undefined,
+      people,
+      {
+        campaign: {
+          options: {},
+          unitMaxStates: { 'roster-1': { mechCrew: 'SUPERHEAVY_TRIPOD' } },
+        } as never,
+        crew: [],
+      },
+      [{ unitId: 'roster-1', pilotId: 'tired', crewIds }] as never,
+    );
+
+  it("carries each seat's skills, an empty one the pilot's", () => {
+    const [tripod, other] = launched(['gunner']);
+    expect(tripod?.crewSkills).toEqual([
+      { gunnery: 5, piloting: 2 },
+      { gunnery: 1, piloting: 7 },
+      { gunnery: 5, piloting: 2 },
+    ]);
+    expect(other).not.toHaveProperty('crewSkills');
+  });
+
+  it('carries nothing new while only the pilot is named', () => {
+    for (const unit of launched())
+      expect(unit).not.toHaveProperty('crewSkills');
+  });
+});

@@ -1,7 +1,10 @@
 /** Parts that open repair tickets still need after stores and open orders. */
 import type { IShoppingList } from '@/types/campaign/acquisition/acquisitionTypes';
 import type { IPartsInventory } from '@/types/campaign/PartsInventory';
-import type { IRepairTicket } from '@/types/campaign/RepairTicket';
+import type {
+  IRepairPartRequirement,
+  IRepairTicket,
+} from '@/types/campaign/RepairTicket';
 
 import { ratedEngine } from '@/lib/unit-cost/ratedEngine';
 import { isSuitArmor } from '@/lib/unit-cost/smallUnitParts';
@@ -13,6 +16,7 @@ import {
   countParts,
   coverNeeds,
   hasRequiredParts,
+  takeSpare,
 } from '../partsInventory';
 import { displayPartNames } from './partDisplayName';
 import { inWorkOrder, isActiveRepairTicket } from './repairTicketLifecycle';
@@ -47,6 +51,36 @@ function partName(ticket: IRepairTicket, fallback: string): string {
   }
 }
 
+/**
+ * What open tickets ask for once whole spares in `counts` have done their jobs.
+ * Those spares are taken out, for the tickets in work order.
+ */
+export function needsBesideSpares(
+  queue: readonly IRepairTicket[] | undefined,
+  counts: Map<string, number>,
+): readonly {
+  readonly ticket: IRepairTicket;
+  readonly part: IRepairPartRequirement;
+}[] {
+  const open = (queue ?? []).filter(isActiveRepairTicket);
+  // Only one part of a ticket can have a spare.
+  const filled = new Set(
+    inWorkOrder(open).filter(({ partsRequired }) =>
+      partsRequired.some((part) => takeSpare(counts, part)),
+    ),
+  );
+  return open.flatMap((ticket) =>
+    ticket.partsRequired
+      .filter(
+        (part) =>
+          !part.matched &&
+          part.quantity > 0 &&
+          !(part.spare && filled.has(ticket)),
+      )
+      .map((part) => ({ ticket, part })),
+  );
+}
+
 export function partsNeeded(
   queue: readonly IRepairTicket[] | undefined,
   inventory: IPartsInventory | undefined,
@@ -63,25 +97,22 @@ export function partsNeeded(
     needs.set(spare.partId, { ...spare, quantity: known + spare.quantity });
     levels.set(spare.partId, known + spare.quantity);
   }
-  for (const ticket of (queue ?? []).filter(isActiveRepairTicket)) {
-    for (const part of ticket.partsRequired) {
-      if (part.matched || part.quantity <= 0) continue;
-      const partId = partIdFor(part.partId);
-      const known = needs.get(partId);
-      needs.set(partId, {
-        partId,
-        partName: known?.partName ?? partName(ticket, part.partId),
-        quantity: (known?.quantity ?? 0) + part.quantity,
-        isConsumable: ticket.kind === 'ammo',
-      });
-    }
-  }
   const covered = new Map(countParts(inventory));
   for (const order of orders?.items ?? []) {
     // A refit's part is spoken for.
     if (order.status === 'delivered' || order.refitOrderId) continue;
     const partId = partIdFor(order.partId);
     covered.set(partId, (covered.get(partId) ?? 0) + order.quantity);
+  }
+  for (const { ticket, part } of needsBesideSpares(queue, covered)) {
+    const partId = partIdFor(part.partId);
+    const known = needs.get(partId);
+    needs.set(partId, {
+      partId,
+      partName: known?.partName ?? partName(ticket, part.partId),
+      quantity: (known?.quantity ?? 0) + part.quantity,
+      isConsumable: ticket.kind === 'ammo',
+    });
   }
   const wanted = Array.from(needs.values());
   const short = coverNeeds(
