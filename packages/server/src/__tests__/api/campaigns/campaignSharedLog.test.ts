@@ -313,6 +313,27 @@ describe('leaves the campaign as it is, and open', () => {
     expect((await add()).body.backup).not.toBeNull();
   });
 
+  it('when it is saved while the backup is written: the newer save stays', async () => {
+    await saveOldCampaign();
+    const sync = fs.fsyncSync;
+    let newer: unknown[] = [];
+    jest.spyOn(fs, 'fsyncSync').mockImplementationOnce((handle) => {
+      sync(handle);
+      const now = record();
+      const { finances } = now.body;
+      const body = { ...now.body, finances: { ...finances, balance: 7 } };
+      db()
+        .prepare('UPDATE campaigns SET payload = ? WHERE id = ?')
+        .run(JSON.stringify({ ...now, body }), ID);
+      newer = row();
+    });
+    expect((await add()).body.backup).toBeNull();
+    expect(newer).toHaveLength(1);
+    expect(row()).toEqual(newer);
+    expect(record().body.finances.balance).toBe(7);
+    expect([marker(), entries(), backups()]).toEqual(['not_found', 0, []]);
+  });
+
   it('when it is hosted while the backup is written', async () => {
     await saveOldCampaign();
     const sync = fs.fsyncSync;

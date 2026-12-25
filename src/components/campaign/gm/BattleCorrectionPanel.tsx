@@ -18,6 +18,7 @@ import {
   Select,
 } from '@/components/ui';
 import { MAX_WOUNDS } from '@/constants/PilotConstants';
+import { formatCampaignDate } from '@/lib/campaign/campaignCalendar';
 import {
   correctCountedBattle,
   loadCorrectableBattles,
@@ -28,7 +29,6 @@ import { changesOf, hitsLabel, type IDraft } from './BattleCorrectionChanges';
 import { ForceSign, WINNERS, winnerOf } from './BattleCorrectionHistory';
 import { LossList } from './LossList';
 
-const day = (iso: string): string => iso.slice(0, 10);
 const messageOf = (error: unknown): string =>
   error instanceof Error ? error.message : String(error);
 
@@ -269,7 +269,7 @@ export function BattleCorrectionPanel({
                 value={battle.matchId}
                 options={battles.map((entry) => ({
                   value: entry.matchId,
-                  label: `${day(entry.countedOn)} ${entry.missionName ?? 'Battle'} (${winnerOf(entry.result.winner).label})`,
+                  label: `${formatCampaignDate(entry.countedOn)} ${entry.missionName ?? 'Battle'} (${winnerOf(entry.result.winner).label})`,
                 }))}
                 onChange={({ target }) => {
                   setMatchId(target.value);
@@ -348,8 +348,9 @@ export function BattleCorrectionPanel({
         >
           <div className="space-y-3">
             <p>
-              Everything played since {day(battle.lost.backTo)} is lost: days,
-              battles, purchases, repairs and experience. This cannot be undone.
+              Everything played since {formatCampaignDate(battle.lost.backTo)}{' '}
+              is lost: days, battles, purchases, repairs and experience. This
+              cannot be undone.
             </p>
             <LossList lost={battle.lost} />
             <div>

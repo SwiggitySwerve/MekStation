@@ -9,6 +9,7 @@ import {
   type LogKind,
   LogMoney,
 } from '@/components/ui/LogKind';
+import { withCampaignDates } from '@/lib/campaign/campaignCalendar';
 import {
   displayPartNames,
   withUnitNames,
@@ -117,11 +118,13 @@ export function CampaignLogWords({
   );
 }
 
-/** A stored message with units and parts by name and money in whole C-bills. */
+/** A stored message with units and parts by name, whole C-bills and campaign dates. */
 export function useReadableMessage(): (message: string) => string {
   const units = useCampaignRosterStore((state) => state.units);
   return (message) =>
-    displayPartNames(withWholeCBills(withUnitNames(message, units)));
+    withCampaignDates(
+      displayPartNames(withWholeCBills(withUnitNames(message, units))),
+    );
 }
 
 /** One entry of the campaign log, wherever it is listed. */

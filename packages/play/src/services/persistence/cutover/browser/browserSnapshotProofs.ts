@@ -5,7 +5,7 @@
  * so two captures of identical content carry the same proof.
  */
 
-import { sha256Sync } from '@/utils/events/hashUtils';
+import { sha256Pieces, sha256Sync } from '@/utils/events/hashUtils';
 
 import {
   BROWSER_SNAPSHOT_FORMAT,
@@ -15,6 +15,7 @@ import {
   type IBrowserStoreSnapshot,
   type ICapturedDatabase,
   type ICapturedLocalStorage,
+  type ICapturedRecord,
   type ICapturedStore,
   type ILocalStorageEntry,
 } from './browserStoreTypes';
@@ -32,21 +33,41 @@ export function localStorageProof(
   );
 }
 
-export function storeProof(store: Omit<ICapturedStore, 'proof'>): string {
-  return sha256Sync(
-    JSON.stringify([
-      store.name,
-      store.keyPath,
-      store.autoIncrement,
-      store.indexes.map((index) => [
-        index.name,
-        index.keyPath,
-        index.unique,
-        index.multiEntry,
-      ]),
-      store.records.map((record) => [record.key, record.proof]),
+/** The proof of a store whose records come one by one and are not kept. */
+export function startStoreProof(
+  store: Omit<ICapturedStore, 'records' | 'proof'>,
+): { add(record: ICapturedRecord): void; finish(): string } {
+  const hash = sha256Pieces();
+  const empty = JSON.stringify([
+    store.name,
+    store.keyPath,
+    store.autoIncrement,
+    store.indexes.map((index) => [
+      index.name,
+      index.keyPath,
+      index.unique,
+      index.multiEntry,
     ]),
-  );
+    [],
+  ]);
+  hash.update(empty.slice(0, -']]'.length));
+  let separator = '';
+  return {
+    add: (record) => {
+      hash.update(separator + JSON.stringify([record.key, record.proof]));
+      separator = ',';
+    },
+    finish: () => {
+      hash.update(']]');
+      return hash.hex();
+    },
+  };
+}
+
+function storeProof(store: ICapturedStore): string {
+  const proof = startStoreProof(store);
+  store.records.forEach(proof.add);
+  return proof.finish();
 }
 
 export function databaseProof(db: Omit<ICapturedDatabase, 'proof'>): string {
@@ -69,24 +90,25 @@ export function snapshotProof(
   );
 }
 
+export function localStorageMismatches({
+  present,
+  entries,
+  proof,
+}: ICapturedLocalStorage): string[] {
+  const mismatches = entries
+    .filter((entry) => valueProof(entry.value) !== entry.proof)
+    .map((entry) => `localStorage:${entry.key}`);
+  if (localStorageProof(present, entries) !== proof) {
+    mismatches.push('localStorage');
+  }
+  return mismatches;
+}
+
 /** Recomputes every proof; returns the locations whose proof disagrees. */
 function findProofMismatches(
   snapshot: IBrowserStoreSnapshot,
 ): readonly string[] {
-  const mismatches: string[] = [];
-  for (const entry of snapshot.localStorage.entries) {
-    if (valueProof(entry.value) !== entry.proof) {
-      mismatches.push(`localStorage:${entry.key}`);
-    }
-  }
-  if (
-    localStorageProof(
-      snapshot.localStorage.present,
-      snapshot.localStorage.entries,
-    ) !== snapshot.localStorage.proof
-  ) {
-    mismatches.push('localStorage');
-  }
+  const mismatches = localStorageMismatches(snapshot.localStorage);
   for (const db of snapshot.databases) {
     for (const store of db.stores) {
       for (const record of store.records) {

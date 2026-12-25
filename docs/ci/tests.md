@@ -17,8 +17,8 @@ On your own machine, a whole package or everything needs `--all`. Without it the
 
 | Command (add `-- --all`) | Runs                                                         |
 | ------------------------ | ------------------------------------------------------------ |
-| `npm run test:engine`    | Tests in `packages/engine`                                   |
-| `npm run test:play`      | Tests in `packages/play`                                     |
+| `npm run test:engine`    | Tests in `packages/engine`, except its simulation            |
+| `npm run test:play`      | Tests in `packages/play`, and the engine's simulation tests  |
 | `npm run test:server`    | Tests in `packages/server`, and the tests of the API routes  |
 | `npm run test:web`       | Everything else: `src/`, `scripts/` and the rest of the root |
 | `npm test`               | All four                                                     |
@@ -54,7 +54,7 @@ On a pull request, PR Checks tests each changed package and every package that m
 - **Drafts** run Detect Changes and Static Checks only. The tests start when the pull request is marked ready.
 - **A push to main** skips the tests when a ready pull request already passed them on exactly this code: the same files on the same main commit. [`tested-tree.mjs`](../../scripts/ci/tested-tree.mjs) decides, and any doubt runs everything. Main then saves that run's test results as its own ([`keep-jest-results.mjs`](../../scripts/ci/keep-jest-results.mjs)), so the next pull request can reuse them. The daily run never skips.
 - **Simulation Checks and Linux Pack** runs on a pull request only for desktop, packaging, compiler and simulation changes. Main and the daily run cover the rest.
-- **The play tests** share a job with the catalog, combat and model tests.
+- **The play tests**, with the engine's simulation tests, share a job with the catalog, combat and model tests.
 - **Windows and macOS packs** are built every day by Desktop Packs. A pull request builds the Windows pack when it changes what is packed, and the macOS pack only when it changes `desktop/` or `electron-builder.yml`.
 
 One test file, `simulation-combat-integration.test.ts`, is in no package job because it is perf-sensitive ([`perf-sensitive.js`](../../config/jest/perf-sensitive.js)). PR Checks plays it at full batch counts in the step "Run full-size combat proofs" when a file it imports changes, on pushes to main and on the daily run.

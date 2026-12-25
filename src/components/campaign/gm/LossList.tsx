@@ -3,11 +3,10 @@ import React from 'react';
 import type { IBattleCorrectionLoss } from '@/types/campaign/BattleCorrection';
 
 import { LogMoney } from '@/components/ui/LogKind';
+import { formatCampaignDate } from '@/lib/campaign/campaignCalendar';
 import { Money } from '@/types/campaign/Money';
 
 import { CampaignFactList } from '../CampaignFactList';
-
-const day = (iso: string): string => iso.slice(0, 10);
 
 /** What going back takes away: the first thing the question says. */
 export function LossList({
@@ -24,7 +23,7 @@ export function LossList({
       facts={[
         {
           label: 'Campaign Day',
-          value: `${day(lost.from)} → ${day(lost.backTo)}`,
+          value: `${formatCampaignDate(lost.from)} → ${formatCampaignDate(lost.backTo)}`,
         },
         {
           label: 'Balance',

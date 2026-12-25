@@ -16,7 +16,7 @@ interface IAmmoKind {
 }
 
 const MUNITION =
-  /-(?:clan-)?(artemis-capable|artemis-v-capable|narc-capable)$|-(er|he|iiw|imp)$/;
+  /-(?:clan-)?(artemis-capable|artemis-v-capable|narc-capable|fragmentation|inferno|swarm|tandem-charge|thunder)$|-(er|he|iiw|imp)$/;
 
 /** Ids by MegaMek ammunition type. The number is the rack size. */
 const FAMILIES: readonly (readonly [RegExp, string])[] = [

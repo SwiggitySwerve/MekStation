@@ -8,6 +8,7 @@
 
 export {
   captureBrowserStores,
+  countBrowserRecords,
   type ICaptureOptions,
 } from './captureBrowserStores';
 export {
@@ -18,9 +19,11 @@ export {
   type StageResult,
 } from './stageBrowserStores';
 export {
-  readImportableSnapshot,
-  replaceBrowserStores,
-} from './replaceBrowserStores';
+  readBrowserSnapshot,
+  type IReadSnapshot,
+  type SnapshotSource,
+} from './readBrowserSnapshot';
+export { replaceBrowserStores } from './replaceBrowserStores';
 export {
   compareBrowserSnapshots,
   countSnapshotRecords,

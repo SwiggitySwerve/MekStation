@@ -4,9 +4,9 @@ import { shotsOfMode } from '../autocannonModes';
 import { weaponTypeText } from '../weaponTypeText';
 import { ATM_GROUPS_OF_SIX } from './atmGroups';
 import {
+  clusterRackSize,
   isSilverBulletGauss,
   machineGunArraySize,
-  missileRackSize,
 } from './missileRack';
 
 /**
@@ -45,7 +45,7 @@ export function averageThroughShelter(
   absorption: number,
 ): number {
   if (absorption === 0 || !(damage > 0)) return damage;
-  const rack = missileRackSize(weapon.id, weapon.name);
+  const rack = clusterRackSize(weapon.id, weapon.name);
   if (rack !== undefined && mode !== 'Cluster')
     return projectileDamageGroups({
       weaponId: weapon.id,
@@ -66,8 +66,8 @@ const PROJECTILES_PER_GROUP = 5;
  * Damage of each group of projectiles that strikes its own location. MegaMek
  * 48fcb2f64: LRM, MRM, rocket, Streak LRM and Hyper-Assault Gauss projectiles
  * land in fives (MissileWeaponHandler.java:303, HAGWeaponHandler.java,
- * StreakLRMHandler.java:90); SRMs, which do two points, land one by one
- * (SRMHandler.java:82, StreakHandler.java:92); an ATM salvo is split by damage
+ * StreakLRMHandler.java:90); SRMs and mortar shells, which do two points, land one by
+ * one (SRMHandler.java:82, StreakHandler.java:92, WeaponHandler.java:599); an ATM salvo is split by damage
  * (ATMHandler.java:123-125); the guns of an array all hit one location
  * (MGAWeaponHandler.java:178-184), and Silver Bullet pellets each find
  * their own (LBXHandler.java, WeaponHandler.calculateNumCluster).

@@ -4,6 +4,7 @@ import type { ICampaignBackupInfo } from '@/types/campaign/CampaignBackup';
 
 import { toast } from '@/components/shared/Toast';
 import { Button, ConfirmDialog, Notice } from '@/components/ui';
+import { formatCampaignDate } from '@/lib/campaign/campaignCalendar';
 import {
   forgetMadeBackup,
   useCampaignSharedLogStore,
@@ -62,7 +63,7 @@ function RestoreBackupButton({
       });
     });
 
-  const today = asked?.lost.backTo.slice(0, 10);
+  const today = asked && formatCampaignDate(asked.lost.backTo);
   return (
     <>
       {/* On a phone a line of its own, so the long file name has room. */}

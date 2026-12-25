@@ -4,6 +4,7 @@ import React from 'react';
 
 import type { ICampaignBackupInfo } from '@/types/campaign/CampaignBackup';
 
+import { formatCampaignDate } from '@/lib/campaign/campaignCalendar';
 import { useCampaignSharedLogStore } from '@/stores/campaign/campaignSharedLog';
 import {
   loadCampaignBackup,
@@ -52,8 +53,12 @@ it('says where the backup is and goes back only after asking', async () => {
   expect(screen.getByRole('status')).toHaveTextContent(backup.file);
 
   await user.click(screen.getByTestId('restore-backup'));
-  expect(await screen.findByRole('dialog')).toHaveTextContent(
-    /goes back to 3025-01-05.*Everything that happened in it since the backup is lost/,
+  const dialog = await screen.findByRole('dialog');
+  expect(dialog).toHaveTextContent(
+    `goes back to ${formatCampaignDate('3025-01-05')}, as the backup has it`,
+  );
+  expect(dialog).toHaveTextContent(
+    'Everything that happened in it since the backup is lost',
   );
   expect(restore).not.toHaveBeenCalled();
   await user.click(screen.getByTestId('restore-backup-confirm'));

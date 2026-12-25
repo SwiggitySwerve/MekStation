@@ -10,6 +10,7 @@ import type {
 
 import { LogSign } from '@/components/ui/Log';
 import { KindLogRow, KindSign, type LogKind } from '@/components/ui/LogKind';
+import { formatCampaignDate } from '@/lib/campaign/campaignCalendar';
 import { GameSide } from '@/types/gameplay';
 import { plural } from '@/utils/formatting/plural';
 
@@ -102,7 +103,7 @@ function wentBack(
   { from, backTo, battleIds }: IBattleCorrectionLoss,
   sameDay: string,
 ): string {
-  const [then, now] = [backTo, from].map((iso) => iso.slice(0, 10));
+  const [then, now] = [backTo, from].map(formatCampaignDate);
   const back =
     now === then ? sameDay : `The campaign went back from ${now} to ${then}`;
   if (battleIds.length === 0) return `${back}.`;
@@ -138,13 +139,12 @@ export function BattleCorrectionHistory({
                   )}
                 </span>
               }
-              result={correction.lost.backTo.slice(0, 10)}
+              result={formatCampaignDate(correction.lost.backTo)}
               data-testid="battle-correction-row"
             />
           );
         const { correctedAt, before, after, lost, reason } = correction;
         const [was, is] = [winnerOf(before.winner), winnerOf(after.winner)];
-        const backTo = lost.backTo.slice(0, 10);
         return (
           <KindLogRow
             key={correctedAt}
@@ -169,7 +169,7 @@ export function BattleCorrectionHistory({
                 {wentBack(lost, 'The campaign went back to before the battle')}
               </span>
             }
-            result={backTo}
+            result={formatCampaignDate(lost.backTo)}
             title={`${was.label}, corrected to ${is.label}`}
             data-testid="battle-correction-row"
           />

@@ -15,6 +15,11 @@ import type { IGameEvent } from '@/types/gameplay/GameSessionInterfaces';
 import { prepareEventForSerialization } from '@/utils/gameplay/gameEvents/serialization';
 
 import {
+  type IActiveMatch,
+  readActiveMatches,
+  readFirstAndLastEvent,
+} from './matchLogActive';
+import {
   acknowledgeOutcomePublicationInDatabase,
   readOutcomePublication,
   validateOutcomePublicationIntent,
@@ -237,6 +242,16 @@ export class MatchLogStorage {
       };
     });
   };
+
+  /** The matches stored as active, the last played first. */
+  getActiveMatches = async (): Promise<readonly IActiveMatch[]> =>
+    readActiveMatches(await this.openDatabase());
+
+  /** A match's first and last event; null when it has none. */
+  getFirstAndLastEvent = async (
+    matchId: string,
+  ): Promise<readonly [IGameEvent, IGameEvent] | null> =>
+    readFirstAndLastEvent(await this.openDatabase(), matchId);
 
   upsertMatchMetadata = async (
     metadata: IMatchMetadataUpsert,

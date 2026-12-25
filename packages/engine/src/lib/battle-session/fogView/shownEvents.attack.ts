@@ -87,6 +87,7 @@ export function weaponRows(number: Gate, working: Gate): Field {
       weaponName: WEAPON,
       landsTurn: WEAPON,
       homing: WEAPON,
+      round: WEAPON,
       // The mark it waits for is the shooter's plan.
       homingTargetId: { attacker: 'owner' },
       // Whom it bursts at is shown with the burst.

@@ -519,15 +519,16 @@ it('charges an adapted Black Wolf its minimum range instead of a platoon discoun
       },
     ],
   });
-  expect(project(session, [mortar])?.toHitNumber).toBe(7);
-  expect(forecast(session, mortar)).toBe(7);
+  // The minimum range, and +3 for a mortar on direct fire.
+  expect(project(session, [mortar])?.toHitNumber).toBe(10);
+  expect(forecast(session, mortar)).toBe(10);
   for (const path of [
     'interactive',
     'gridless',
     'complete',
     'runner',
   ] as const) {
-    expect(declaredBy(path, session, mortar).toHitNumber).toBe(7);
+    expect(declaredBy(path, session, mortar).toHitNumber).toBe(10);
   }
 });
 

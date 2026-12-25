@@ -5,6 +5,7 @@ import type { IHexCoordinate, IUnitToken } from '@/types/gameplay';
 import { isTokenVisibleToViewer } from '@/components/gameplay/fogVisibility';
 import { useAnimationQueue } from '@/stores/useAnimationQueue';
 import { TokenUnitType, VehicleMotionType } from '@/types/gameplay';
+import { plural } from '@/utils/formatting/plural';
 
 import {
   battleArmorPassengerHostId,
@@ -241,6 +242,9 @@ function tokenTypeLabelParts(token: IUnitToken): readonly string[] {
           : null,
         token.frontTurretFacing !== undefined
           ? `front turret facing ${token.frontTurretFacing}`
+          : null,
+        token.passengersAboard
+          ? `${plural(token.passengersAboard, 'unit')} aboard`
           : null,
       ].filter((part): part is string => Boolean(part));
     }

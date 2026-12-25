@@ -35,6 +35,7 @@ import {
   lockPhysicalAttack,
   passPhaseActivation,
 } from '@/utils/gameplay/gameSessionCore';
+import { layMinesAfterMove } from '@/utils/gameplay/minefields/mineLaying';
 import { declarePlayerWithdrawal } from '@/utils/gameplay/morale';
 import {
   getMaxMP,
@@ -113,19 +114,23 @@ export function applyInteractiveSessionMovementCommand(
 ): void {
   const [unitId, to, facing, movementType, path, standUpMode, options] = args;
   context.setSession(
-    applyInteractiveSessionMovement({
-      session: context.getSession(),
-      grid: context.grid,
-      movementByUnit: context.movementByUnit,
+    layMinesAfterMove(
+      applyInteractiveSessionMovement({
+        session: context.getSession(),
+        grid: context.grid,
+        movementByUnit: context.movementByUnit,
+        unitId,
+        to,
+        facing,
+        movementType,
+        path,
+        standUpMode,
+        ...options,
+        diceRoller: diceRollerForInteractiveSessionResolvers(context),
+      }),
       unitId,
-      to,
-      facing,
-      movementType,
-      path,
-      standUpMode,
-      ...options,
-      diceRoller: diceRollerForInteractiveSessionResolvers(context),
-    }),
+      context.grid,
+    ),
   );
   tryFinalizeAndPublishInteractiveSession(context);
 }

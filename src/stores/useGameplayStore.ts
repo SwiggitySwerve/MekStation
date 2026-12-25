@@ -26,6 +26,7 @@ import {
 import type { InteractiveSession } from '@/engine/GameEngine';
 import type { IStrafeOrder } from '@/engine/InteractiveSession.strafing';
 import type { IWeapon } from '@/simulation/ai/types';
+import type { ExtraMoveOrder } from '@/types/gameplay/CargoOrder';
 import type {
   AimedLocation,
   CalledShot,
@@ -56,6 +57,7 @@ import {
   appendWaypointReducer,
   INITIAL_MOVEMENT_INTENT_STATE,
   intentToMovementDeclaration,
+  moveWithOrder,
   lockInReducer,
   popWaypointReducer,
   removeIntentItemReducer,
@@ -88,7 +90,6 @@ import {
   type StandUpMode,
 } from '@/types/gameplay';
 import { RECONNECT_GRACE_MS } from '@/types/multiplayer/Protocol';
-import { shakeOffSwarmMove } from '@/utils/gameplay/battlearmor/swarmShakeOff';
 import { logger } from '@/utils/logger';
 
 import {
@@ -318,8 +319,7 @@ interface GameplayActions {
   commitComposedMovement: (
     intent: IMovementIntentState,
     lockedMode: MovementType,
-    /** The driver of a swarmed vehicle shakes the squad off with the move. */
-    order?: { readonly shakeOffSwarm: true },
+    order?: ExtraMoveOrder,
   ) => void;
   /**
    * Per `attack-phase-intent-composer` (design D6/D7): Attack Intent
@@ -689,7 +689,7 @@ const gameplayStateCreator: StateCreator<GameplayStore> = (set, get) => ({
       unitState.facing,
     );
     const declaration = order
-      ? shakeOffSwarmMove(composed, unitState)
+      ? moveWithOrder(composed, unitState, lockedMode)
       : composed;
     if (!declaration) {
       // Nothing to commit — still reset the composition so a stale intent

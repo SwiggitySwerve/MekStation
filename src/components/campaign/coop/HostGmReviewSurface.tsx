@@ -1,22 +1,19 @@
 /**
- * HostGmReviewSurface — the host-facing GM review surface (CO2).
+ * HostGmReviewSurface — the host-facing GM review surface.
  *
  * In `host-review` GM arbitration mode every guest proposal that passes
- * CO1 mechanical validation is surfaced to the host, who explicitly
- * issues `approve` or `veto` (design D5). This surface lists the
- * pending proposals with the campaign context the host needs to decide:
+ * mechanical validation is surfaced to the host, who explicitly issues
+ * `approve` or `veto`. This surface lists the pending proposals with the
+ * campaign context the host needs to decide:
  *
  *   - the current C-bill balance,
  *   - the relevant faction standing (for an `AcceptContract`),
  *   - the proposal's roster/ledger effect summary.
  *
- * (spec "Host GM Review Surface".)
- *
  * The surface is presentational — the pending queue is owned by the
  * `CampaignGmArbiter`. `approve` / `veto` clicks are forwarded to the
  * caller-supplied `onDecide` callback, which wires them to
- * `CampaignGmArbiter.decide`. The surface introduces no transport
- * (design D7).
+ * `CampaignGmArbiter.decide`. The surface introduces no transport.
  */
 
 import React, { useEffect, useRef, useState } from 'react';
@@ -53,10 +50,9 @@ export interface HostGmReviewSurfaceProps {
   /** Names of the session's players, by player id. */
   readonly playerNames?: ReadonlyMap<string, string>;
   /**
-   * The host's lifecycle posture (umbrella 19.1/19.2). Omitted on
-   * surfaces with no campaign session behind them, which keeps their
-   * pre-19.2 behaviour rather than silently gating controls that were
-   * always safe.
+   * The host's lifecycle posture. Omitted on surfaces with no campaign
+   * session behind them, so their controls, which are always safe, are
+   * not gated.
    */
   readonly lifecycle?: IGmLifecyclePosture;
   /**
@@ -216,7 +212,7 @@ export function HostGmReviewSurface({
     >
       <CampaignPanel title="GM Review — Pending Guest Proposals" level={3}>
         {/*
-        What the host just did (umbrella 19.3). Separate from the posture
+        What the host just did. Separate from the posture
         strip above: the posture says whether the server will take a
         decision, this says one was sent. Empty - and therefore silent -
         until the host actually decides something, so a cancelled veto
