@@ -112,6 +112,12 @@ version, journal revision, or replay fence.
 - **A refused save of the very same change.** When the row named in the 409
   holds the content that was sent ([time stamps and house rules apart](campaignFlushedCopy.ts)),
   the row is adopted as this save's answer. Nothing is merged otherwise.
+- **Copies older versions left.** [They are deleted](unreadCampaignCopies.ts)
+  only after the server answered an ordinary save of this page with the record
+  it stored, and that record holds what the page holds: never after a load, a
+  flush or a refusal, with an unsaved change here or in another window, or
+  before a day has ended. This is no edit: it marks nothing dirty and sends
+  nothing. The server's record loses them with the next save.
 - **Roster copies.** The [roster snapshot](campaignRosterStore.helpers.ts)
   belongs to the requested campaign. Saves and fast-forward packs use the
   same projection. The [pilot serializer](../../../packages/play/src/lib/campaign/persistence/rosterEntry.ts)

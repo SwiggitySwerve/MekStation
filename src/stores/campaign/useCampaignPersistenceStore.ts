@@ -15,6 +15,7 @@ import type { IRosterUnitProjection } from '@/types/campaign/RosterUnitProjectio
 import type {
   ICampaignSourceReplayFence,
   SerializedCampaign,
+  SerializedCampaignBody,
   SerializedCampaignRosterState,
 } from '@/types/campaign/SerializedCampaign';
 
@@ -48,6 +49,7 @@ import {
 } from '@/lib/campaign/persistence/lifecycleReaderGate';
 import { deserializeRosterEntry } from '@/lib/campaign/persistence/rosterEntry';
 import { normalizeRosterPilotDeparture } from '@/lib/campaign/personnel/statusRules';
+import { withoutUnreadRecords } from '@/lib/campaign/salvage/unreadSalvageRecords';
 import { backfillLegacyRosterUnitRefs } from '@/lib/campaign/wizard/legacyRosterUnitBackfill';
 import { writeIfRoom } from '@/stores/utils/clientSafeStorage';
 import { sha256Sync, toCanonicalJson } from '@/utils/events/hashUtils';
@@ -99,6 +101,7 @@ import {
   noteServerRoster,
   rosterCopyLag,
 } from './storedRosterCopy';
+import { dropUnreadCopies } from './unreadCampaignCopies';
 import { useCampaignRosterStore } from './useCampaignRosterStore';
 
 export const AUTO_SAVE_DEBOUNCE_MS = 2000;
@@ -656,7 +659,12 @@ function saveUnanswered(error: unknown): never {
 }
 
 type SaveAttemptResult =
-  | { readonly status: 'saved'; readonly record: SerializedCampaign }
+  | {
+      readonly status: 'saved';
+      readonly record: SerializedCampaign;
+      /** The write was refused: another window had saved the same content. */
+      readonly elsewhere?: true;
+    }
   | { readonly status: 'refused'; readonly refusal: ICampaignSaveRefusal }
   | {
       readonly status: 'conflict';
@@ -809,8 +817,15 @@ async function putLiveCampaign(
     if (blocked) return { status: 'refused', refusal: blocked };
     const { record, conflict } = readConflictBody(body);
     // Another window saved this very change first: nothing is left to choose.
-    if (record?.body && isSameCampaignContent(envelope.body, record.body)) {
-      return { status: 'saved', record };
+    // One of the two may have dropped the unread copies already.
+    if (
+      record?.body &&
+      isSameCampaignContent(
+        withoutUnreadRecords(envelope.body),
+        withoutUnreadRecords(record.body),
+      )
+    ) {
+      return { status: 'saved', record, elsewhere: true };
     }
     return { status: 'conflict', conflictServerRecord: record, conflict };
   }
@@ -1125,8 +1140,10 @@ async function runSave(
         dispatchSaveEvent(set, { type: 'older-save-acknowledged' });
         return { status: 'saved', record: attempt.record };
       }
-      applySavedRecord(set, attempt.record, savedEditSeq);
-      return { status: 'saved', record: attempt.record };
+      const { record } = attempt;
+      applySavedRecord(set, record, savedEditSeq);
+      if (!attempt.elsewhere) dropUnreadCopies(record, () => heldBody(record));
+      return { status: 'saved', record };
     }
 
     if (
@@ -1988,6 +2005,29 @@ function openCampaignWithBattles(): ICampaign | null {
         ...mergeBattleOutcomeState(state.campaign, state),
       }
     : null;
+}
+
+/**
+ * What a save would send now, with the battle results only the store holds.
+ * Null unless the page is saved at the version of `record`.
+ */
+function heldBody(record: SerializedCampaign): SerializedCampaignBody | null {
+  const { baseVersion, dirty, saveState } =
+    useCampaignPersistenceStore.getState();
+  const campaign = openCampaignWithBattles();
+  if (
+    !campaign ||
+    dirty ||
+    saveState !== 'saved' ||
+    baseVersion !== record.version
+  )
+    return null;
+  return buildSerializedCampaign(
+    campaign,
+    getDeviceId(),
+    baseVersion,
+    readLiveRosterSnapshot(campaign.id),
+  ).body;
 }
 
 function resolveConflictTakeServerAction(
