@@ -3781,6 +3781,7 @@
   "src/components/customizer/armor/variants/__tests__/ArmorCapacityFill.test.tsx",
   "src/components/customizer/battlearmor/__tests__/BattleArmorPreviewTab.test.tsx",
   "src/components/customizer/battlearmor/__tests__/battleArmorManipulatorSave.test.ts",
+  "src/components/customizer/battlearmor/__tests__/battleArmorMovementLimits.test.ts",
   "src/components/customizer/campaign/__tests__/saveRefitDesign.test.ts",
   "src/components/customizer/campaign/__tests__/useCampaignCustomizerRouting.test.ts",
   "src/components/customizer/critical-slots/__tests__/DoubleSlotRow.test.tsx",

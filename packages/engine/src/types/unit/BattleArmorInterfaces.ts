@@ -34,14 +34,6 @@ export interface BAWeightClassLimits {
   readonly maxMassKg: number;
   /** Maximum armor points per trooper */
   readonly maxArmorPoints: number;
-  /** Ground MP cap */
-  readonly maxGroundMP: number;
-  /** Jump MP cap (0 = no jump allowed) */
-  readonly maxJumpMP: number;
-  /** VTOL movement permitted (PA(L), Light and Medium) */
-  readonly vtolAllowed: boolean;
-  /** UMU MP cap */
-  readonly maxUmuMP: number;
 }
 
 /**
@@ -50,7 +42,6 @@ export interface BAWeightClassLimits {
  * - `EntityWeightClass.java:77` (`BAWeightLimits = { 0.4, 0.75, 1, 1.5, 2 }` t)
  * - `BattleArmor.java:1592-1600` (`getMaximumArmorPoints`: 2 / 6 / 10 / 14 / 18)
  * - `TestBattleArmor.java:576-588` (`correctArmor`)
- * - `TestBattleArmor.java:366-372` (`maxVtolMP`: no VTOL above Medium)
  */
 export const BA_WEIGHT_CLASS_LIMITS: Readonly<
   Record<BAWeightClass, BAWeightClassLimits>
@@ -59,46 +50,26 @@ export const BA_WEIGHT_CLASS_LIMITS: Readonly<
     minMassKg: 80,
     maxMassKg: 400,
     maxArmorPoints: 2,
-    maxGroundMP: 3,
-    maxJumpMP: 3,
-    vtolAllowed: true,
-    maxUmuMP: 3,
   },
   [BAWeightClass.LIGHT]: {
     minMassKg: 401,
     maxMassKg: 750,
     maxArmorPoints: 6,
-    maxGroundMP: 3,
-    maxJumpMP: 3,
-    vtolAllowed: true,
-    maxUmuMP: 3,
   },
   [BAWeightClass.MEDIUM]: {
     minMassKg: 751,
     maxMassKg: 1000,
     maxArmorPoints: 10,
-    maxGroundMP: 2,
-    maxJumpMP: 3,
-    vtolAllowed: true,
-    maxUmuMP: 3,
   },
   [BAWeightClass.HEAVY]: {
     minMassKg: 1001,
     maxMassKg: 1500,
     maxArmorPoints: 14,
-    maxGroundMP: 2,
-    maxJumpMP: 2,
-    vtolAllowed: false,
-    maxUmuMP: 3,
   },
   [BAWeightClass.ASSAULT]: {
     minMassKg: 1501,
     maxMassKg: 2000,
     maxArmorPoints: 18,
-    maxGroundMP: 1,
-    maxJumpMP: 0,
-    vtolAllowed: false,
-    maxUmuMP: 3,
   },
 };
 

@@ -1,7 +1,7 @@
 /**
  * Battle Armor Construction — Unit Tests
  *
- * Covers the weight-class limits and the armor, movement and squad checks.
+ * Covers the weight-class limits and the armor and squad checks.
  */
 
 import { TechBase } from '@/types/enums/TechBase';
@@ -16,11 +16,6 @@ import {
 } from '@/types/unit/BattleArmorInterfaces';
 import { validateArmor } from '@/utils/construction/battlearmor/armor';
 import { validateTrooperMass } from '@/utils/construction/battlearmor/mass';
-import {
-  validateJumpMP,
-  validateUmuMP,
-  validateVtolClass,
-} from '@/utils/construction/battlearmor/movement';
 import { validateSquadSize } from '@/utils/construction/battlearmor/squad';
 
 // ---------------------------------------------------------------------------
@@ -95,61 +90,6 @@ describe('Armor cap (VAL-BA-ARMOR)', () => {
   test('Mimetic armor allowed on Light', () => {
     const result = validateArmor(3, BAArmorType.MIMETIC, BAWeightClass.LIGHT);
     expect(result.isValid).toBe(true);
-  });
-});
-
-// ---------------------------------------------------------------------------
-// 3. Movement MP caps
-// ---------------------------------------------------------------------------
-
-describe('Movement MP caps (VAL-BA-MP)', () => {
-  test.each([
-    [BAWeightClass.PA_L, 3],
-    [BAWeightClass.LIGHT, 3],
-    [BAWeightClass.MEDIUM, 2],
-    [BAWeightClass.HEAVY, 2],
-    [BAWeightClass.ASSAULT, 1],
-  ] as [BAWeightClass, number][])('%s max ground MP is %i', (wc, cap) => {
-    expect(BA_WEIGHT_CLASS_LIMITS[wc].maxGroundMP).toBe(cap);
-  });
-
-  test.each([
-    [BAWeightClass.PA_L, 3],
-    [BAWeightClass.LIGHT, 3],
-    [BAWeightClass.MEDIUM, 3],
-    [BAWeightClass.HEAVY, 2],
-    [BAWeightClass.ASSAULT, 0],
-  ] as [BAWeightClass, number][])('%s max jump MP is %i', (wc, cap) => {
-    expect(BA_WEIGHT_CLASS_LIMITS[wc].maxJumpMP).toBe(cap);
-  });
-
-  test('Assault cannot jump — VAL-BA-MP fires', () => {
-    const result = validateJumpMP(1, BAWeightClass.ASSAULT);
-    expect(result.isValid).toBe(false);
-    expect(result.errors[0]).toMatch(/VAL-BA-MP/);
-  });
-
-  // MegaMek 48fcb2f64 TestBattleArmor.java:366-372: no VTOL above Medium.
-  test('VTOL rejected on Heavy — VAL-BA-MP fires', () => {
-    const result = validateVtolClass(BAWeightClass.HEAVY);
-    expect(result.isValid).toBe(false);
-    expect(result.errors[0]).toMatch(/VAL-BA-MP/);
-  });
-
-  test('VTOL allowed on PA(L)', () => {
-    const result = validateVtolClass(BAWeightClass.PA_L);
-    expect(result.isValid).toBe(true);
-  });
-
-  test('VTOL allowed on Light', () => {
-    const result = validateVtolClass(BAWeightClass.LIGHT);
-    expect(result.isValid).toBe(true);
-  });
-
-  test('UMU max 3 on any class; 4 fires VAL-BA-MP', () => {
-    const result = validateUmuMP(4, BAWeightClass.MEDIUM);
-    expect(result.isValid).toBe(false);
-    expect(result.errors.some((e) => e.includes('VAL-BA-MP'))).toBe(true);
   });
 });
 
