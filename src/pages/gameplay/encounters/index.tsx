@@ -139,7 +139,7 @@ export default function EncountersListPage(): React.ReactElement {
             <Button
               key={status}
               aria-pressed={statusFilter === status}
-              className={pressedTint}
+              className={`${pressedTint} pointer-coarse:min-w-11`}
               onClick={() => setStatusFilter(status)}
               data-testid={`status-option-${status}`}
             >
