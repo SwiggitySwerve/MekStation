@@ -47,7 +47,7 @@ function getDisplayName(item: LoadoutEquipmentItem, isOmni: boolean): string {
 
 function getAccessibleLocation(item: LoadoutEquipmentItem): string {
   return item.isAllocated && item.location
-    ? item.location
+    ? [item.location, ...(item.otherLocations ?? [])].join(', ')
     : 'unallocated loadout';
 }
 
@@ -216,19 +216,25 @@ export function EquipmentItemSummary({
     <div className="flex min-w-0 flex-1 flex-col justify-center py-1">
       <span className="flex w-full min-w-0 flex-wrap items-center gap-x-1.5">
         <span
-          className={`min-w-0 truncate leading-tight font-medium text-inherit ${trayStyles.text.primary}`}
+          className={`min-w-0 leading-tight font-medium break-words text-inherit ${trayStyles.text.primary}`}
         >
           {displayName}
         </span>
         {item.techTwin && <TechBaseBadge {...item.techTwin} />}
       </span>
       <span
-        className={`text-text-theme-secondary mt-0.5 w-full truncate leading-tight tabular-nums ${trayStyles.text.secondary}`}
+        className={`text-text-theme-secondary mt-0.5 w-full leading-tight tabular-nums ${trayStyles.text.secondary}`}
       >
         {formatTons(item.weight)} · {item.criticalSlots} slot
         {item.criticalSlots !== 1 ? 's' : ''}
         {item.isAllocated && item.location && (
-          <> · {getLocationShorthand(item.location)}</>
+          <>
+            {' '}
+            ·{' '}
+            {[item.location, ...(item.otherLocations ?? [])]
+              .map(getLocationShorthand)
+              .join(' ')}
+          </>
         )}
         {!item.isAllocated && (
           <>

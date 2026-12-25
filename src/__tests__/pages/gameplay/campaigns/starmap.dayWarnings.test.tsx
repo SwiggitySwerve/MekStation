@@ -132,7 +132,7 @@ it('opens on the current system without asking for a journey to it', async () =>
       'at destination',
     );
     expect(screen.getByTestId('starmap-arrival-date')).toHaveTextContent(
-      '3025-01-02 (now)',
+      '1/2/3025 (now)',
     );
     expect(
       screen.getByTestId('starmap-travel-action-reason'),

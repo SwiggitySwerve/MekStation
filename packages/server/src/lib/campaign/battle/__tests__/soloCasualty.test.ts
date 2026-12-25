@@ -281,7 +281,7 @@ it('plays the same casualty battle in both storage modes, credits it once and de
 
     expect(() =>
       prepareSoloOperation(access, operation(next, 'lost-unit', ['bravo'])),
-    ).toThrow(/destroyed/);
+    ).toThrow(/is lost/);
     expect(soloOperationDesk(access)).toEqual(next);
     const nextReview = prepareSoloOperation(
       access,

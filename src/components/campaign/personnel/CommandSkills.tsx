@@ -1,4 +1,4 @@
-/** One person's Leadership level, and the button that raises it. */
+/** One person's Leadership and Strategy, and the buttons that raise them. */
 import React, { useState } from 'react';
 import { useStore } from 'zustand';
 
@@ -7,16 +7,34 @@ import type { ICampaignRosterEntry } from '@/types/campaign/CampaignRosterEntry'
 
 import { Button, Notice, StatList, StatRow } from '@/components/ui';
 import {
-  leadershipRefusal,
-  leadershipTraining,
-} from '@/lib/campaign/turnover/leadership';
-import { trainLeadership } from '@/stores/campaign/campaignPersonnelActions';
+  COMMAND_SKILLS,
+  type CommandSkill,
+  commandSkillRefusal,
+  commandSkillTraining,
+} from '@/lib/campaign/turnover/commandSkills';
+import { trainCommandSkill } from '@/stores/campaign/campaignPersonnelActions';
 import { useSpendableXp } from '@/stores/campaign/campaignPilotRecords';
 import { useCampaignRosterStore } from '@/stores/campaign/useCampaignRosterStore';
 import { useCampaignStore } from '@/stores/campaign/useCampaignStore';
 import { usePilotById, usePilotSelector } from '@/stores/usePilotStore';
 
-export function LeadershipSkill({
+const WORDS: Record<
+  CommandSkill,
+  { readonly name: string; readonly about: string }
+> = {
+  leadership: {
+    name: 'Leadership',
+    about:
+      "The highest ranking person of each profession lends this level to their profession's turnover checks.",
+  },
+  strategy: {
+    name: 'Strategy',
+    about:
+      'Reinforcements arrive this many turns sooner in a battle of the force this person commands.',
+  },
+};
+
+export function CommandSkills({
   pilotId,
 }: {
   readonly pilotId: string;
@@ -26,14 +44,25 @@ export function LeadershipSkill({
   );
   const campaign = useStore(useCampaignStore(), (state) => state.campaign);
   return entry && campaign ? (
-    <Leadership key={pilotId} entry={entry} campaign={campaign} />
+    <div className="space-y-4">
+      {COMMAND_SKILLS.map((skill) => (
+        <OneSkill
+          key={`${pilotId}-${skill}`}
+          skill={skill}
+          entry={entry}
+          campaign={campaign}
+        />
+      ))}
+    </div>
   ) : null;
 }
 
-function Leadership({
+function OneSkill({
+  skill,
   entry,
   campaign,
 }: {
+  readonly skill: CommandSkill;
   readonly entry: ICampaignRosterEntry;
   readonly campaign: ICampaign;
 }): React.ReactElement {
@@ -43,48 +72,45 @@ function Leadership({
   const xp = useSpendableXp(entry);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string>();
+  const { name, about } = WORDS[skill];
+  const missingXpId = `${skill}-missing-xp`;
 
   const training =
-    campaign.coopSession?.mode === 'guest' || leadershipRefusal(entry)
+    campaign.coopSession?.mode === 'guest' || commandSkillRefusal(entry)
       ? undefined
-      : leadershipTraining(entry, campaign.options);
+      : commandSkillTraining(skill, entry, campaign.options);
 
   const raise = async () => {
     setBusy(true);
-    setError((await trainLeadership(entry.pilotId)).reason);
+    setError((await trainCommandSkill(entry.pilotId, skill)).reason);
     setBusy(false);
   };
 
   return (
     <div className="space-y-2 text-sm">
-      <h3 className="text-text-theme-primary font-semibold">Leadership</h3>
+      <h3 className="text-text-theme-primary font-semibold">{name}</h3>
       <StatList>
         <StatRow
           mono={false}
           label="Level"
           value={
-            <span data-testid="leadership-level">{entry.leadership ?? 0}</span>
+            <span data-testid={`${skill}-level`}>{entry[skill] ?? 0}</span>
           }
         />
       </StatList>
-      <p className="text-text-theme-secondary">
-        The highest ranking person of each profession lends this level to their
-        profession&apos;s turnover checks.
-      </p>
+      <p className="text-text-theme-secondary">{about}</p>
       <Notice>{error}</Notice>
       {training && (
         <Button
           disabled={busy || (!pilot && !loaded) || xp < training.cost}
-          aria-describedby={
-            xp < training.cost ? 'leadership-missing-xp' : undefined
-          }
+          aria-describedby={xp < training.cost ? missingXpId : undefined}
           onClick={() => void raise()}
         >
-          Raise Leadership to {training.level} ({training.cost} XP)
+          Raise {name} to {training.level} ({training.cost} XP)
         </Button>
       )}
       {training && xp < training.cost && (
-        <p id="leadership-missing-xp" className="text-text-theme-secondary">
+        <p id={missingXpId} className="text-text-theme-secondary">
           Need {training.cost - xp} more XP.
         </p>
       )}

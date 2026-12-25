@@ -9,6 +9,12 @@ import type { ICombatOutcome } from '@/types/combat/CombatOutcome';
 import { sourceCampaignAuthority } from '@/lib/campaign/authority/campaignAuthority';
 import { createHostCoopSession } from '@/types/campaign/CoopSession';
 
+import {
+  countCopies,
+  leaveOldCopy,
+  oldSalvage,
+} from './unreadCampaignCopies.test-helpers';
+
 jest.mock('@/components/shared/Toast', () => ({ toast: jest.fn() }));
 
 // Every window loads the app again, for stores of its own. These three modules
@@ -354,6 +360,94 @@ it('does not bother another window with edits already refused in this one', asyn
   await reopened.open(x);
   expect(reopened.persistence.getState().saveState).toBe('saved');
   expect(reopened.campaign.getState().campaign?.name).toBe('A carries on');
+});
+
+describe('copies older versions left, with two windows', () => {
+  type Window = ReturnType<typeof openWindow>;
+  const held = (w: Window) => countCopies(w.campaign.getState().campaign!);
+  const oldCopy = (id: string) => localStorage.getItem(`campaign-${id}`);
+
+  /** The row and both windows hold a campaign an older version saved. */
+  async function twoWindows() {
+    const x = await newCampaign('X');
+    const row = rows.get(x)!;
+    rows.set(x, { ...row, body: { ...row.body, ...oldSalvage(['old-1']) } });
+    localStorage.clear();
+    const a = openWindow();
+    await a.open(x);
+    const b = openWindow();
+    await b.open(x);
+    leaveOldCopy(a.campaign.getState().campaign!);
+    expect([held(a), held(b)]).toEqual([2, 2]);
+    return { x, a, b };
+  }
+
+  it("keeps them while another window's edit is unsaved", async () => {
+    const { x, a, b } = await twoWindows();
+    await editThatNeverLeft(b);
+    await a.save();
+    expect(held(a)).toBe(2);
+    expect(oldCopy(x)).not.toBeNull();
+  });
+
+  it('keeps them while an unsaved copy is put aside', async () => {
+    const { x, a, b } = await twoWindows();
+    await editThatNeverLeft(b);
+    a.rename('From A');
+    await a.save();
+    expect(localStorage.getItem(`unsaved-campaign-${x}`)).not.toBeNull();
+    expect(held(a)).toBe(2);
+    expect(oldCopy(x)).not.toBeNull();
+  });
+
+  it('drops them in both at once and stays without a conflict', async () => {
+    const { x, a, b } = await twoWindows();
+    await Promise.all([a.save(), b.save()]);
+    expect(oldCopy(x)).toBeNull();
+    for (const [index, w] of [a, b, a].entries()) {
+      await w.open(x);
+      w.rename(`Change ${index}`);
+      await w.save();
+      expect(w.persistence.getState().saveState).toBe('saved');
+      expect(held(w)).toBe(0);
+      expect(rows.get(x)!.body.name).toBe(`Change ${index}`);
+    }
+  });
+
+  it('asks nothing when a window that still has them makes the same change', async () => {
+    const { x, a, b } = await twoWindows();
+    await a.save();
+    await b.open(x);
+    expect([held(a), held(b)]).toEqual([0, 2]);
+    a.rename('Same name');
+    b.rename('Same name');
+    await a.save();
+    await b.save();
+    expect(b.persistence.getState().saveState).toBe('saved');
+  });
+
+  it('drops the copy an older version in another window writes again', async () => {
+    const { x, a } = await twoWindows();
+    await a.save();
+    expect(oldCopy(x)).toBeNull();
+    leaveOldCopy(a.campaign.getState().campaign!);
+    await a.save();
+    expect(oldCopy(x)).toBeNull();
+  });
+
+  it("drops them on a host's page after its own save", async () => {
+    const { x, a } = await twoWindows();
+    void a.campaign.getState().updateCampaign({
+      coopSession: createHostCoopSession('ABC234', 'match-1'),
+    });
+    await a.save();
+    expect(held(a)).toBe(0);
+    expect(oldCopy(x)).toBeNull();
+    expect(a.persistence.getState()).toMatchObject({
+      dirty: false,
+      saveState: 'saved',
+    });
+  });
 });
 
 describe('saves announced between windows', () => {

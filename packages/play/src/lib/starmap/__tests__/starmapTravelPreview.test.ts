@@ -1,5 +1,6 @@
 import type { IRepairTicket } from '@/types/campaign/RepairTicket';
 
+import { stagedContract } from '@/lib/campaign/contracts/__tests__/contractCompletion.fixtures';
 import { createCampaign, createContract } from '@/types/campaign/Campaign';
 import { CampaignType } from '@/types/campaign/CampaignType';
 import { MissionStatus } from '@/types/campaign/enums/MissionStatus';
@@ -293,6 +294,34 @@ describe('starmap travel preview', () => {
       systemId: 'luthien',
     });
     expect(preview.deadlineWarnings[0].daysLate).toBeGreaterThan(0);
+  });
+
+  it('never calls the company late for a contract that waits, and warns before leaving it', () => {
+    const waiting = {
+      ...stagedContract(),
+      systemId: 'Luthien',
+      lifecycleRulesVersion: 3,
+      startDate: '3025-01-01T00:00:00.000Z',
+      endDate: '3025-01-15T00:00:00.000Z',
+    };
+    const previewFrom = (currentSystemId: string, to: string, version = 3) =>
+      buildStarmapTravelPreview(
+        {
+          ...makeCampaign(),
+          currentSystemId,
+          missions: new Map([
+            [waiting.id, { ...waiting, lifecycleRulesVersion: version }],
+          ]),
+        },
+        to,
+        campaignDayStores,
+      );
+    const there = previewFrom('terra', 'luthien');
+    expect(there.deadlineWarnings).toEqual([]);
+    expect(there.contractsLeft).toEqual([]);
+    expect(previewFrom('terra', 'luthien', 2).deadlineWarnings).toHaveLength(1);
+    expect(previewFrom('luthien', 'terra').contractsLeft).toEqual(['S1']);
+    expect(previewFrom('luthien', 'terra', 2).contractsLeft).toEqual([]);
   });
 
   it('names the contracts on the way and at the destination, in order', () => {

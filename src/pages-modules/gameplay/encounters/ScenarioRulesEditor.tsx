@@ -15,6 +15,7 @@ import {
 import {
   battleMissionNamed,
   BATTLE_MISSIONS,
+  INTERDICTION,
 } from '@/lib/quick-game/quickGameScenarios';
 import {
   CUSTOM_OBJECTIVE_MAX_LENGTH,
@@ -92,7 +93,13 @@ const PRIMARY_VICTORY_OPTIONS: readonly {
 const MISSION_TURNS = 15;
 
 const missionOf = (primaryType: PrimaryVictoryConditionType) =>
-  BATTLE_MISSIONS.find(({ label }) => primaryType === `mission:${label}`);
+  [...BATTLE_MISSIONS, INTERDICTION].find(
+    ({ label }) => primaryType === `mission:${label}`,
+  );
+
+/** The convoy's fight has no last turn unless one is set. */
+const needsTurnLimit = (mission: ReturnType<typeof missionOf>): boolean =>
+  !!mission && mission !== INTERDICTION;
 
 function clampInteger(value: number, min: number, max: number): number {
   if (!Number.isFinite(value)) return min;
@@ -132,7 +139,7 @@ function buildVictoryConditions({
 }): readonly IVictoryCondition[] {
   const next: IVictoryCondition[] = [];
   const chosen = missionOf(primaryType);
-  if (chosen)
+  if (chosen && needsTurnLimit(chosen))
     return [
       { type: VictoryConditionType.Mission, mission: chosen.mission },
       {
@@ -159,7 +166,11 @@ function buildVictoryConditions({
       break;
     case VictoryConditionType.DestroyAll:
     default:
-      next.push({ type: VictoryConditionType.DestroyAll });
+      next.push(
+        chosen
+          ? { type: VictoryConditionType.Mission, mission: chosen.mission }
+          : { type: VictoryConditionType.DestroyAll },
+      );
       break;
   }
 
@@ -255,10 +266,13 @@ export function ScenarioRulesEditor({
               primaryType: event.target.value as PrimaryVictoryConditionType,
             })
           }
-          options={PRIMARY_VICTORY_OPTIONS.map(({ type, label }) => ({
-            value: type,
-            label,
-          }))}
+          options={[
+            ...PRIMARY_VICTORY_OPTIONS,
+            // Not offered: no other encounter has the trucks.
+            ...(mission === INTERDICTION
+              ? [{ type: primaryType, label: INTERDICTION.label }]
+              : []),
+          ].map(({ type, label }) => ({ value: type, label }))}
         />
 
         <WholeNumberField
@@ -266,10 +280,10 @@ export function ScenarioRulesEditor({
           variant="compact"
           id="turn-limit-input"
           data-testid="turn-limit-input"
-          min={mission ? 1 : 0}
+          min={needsTurnLimit(mission) ? 1 : 0}
           max={99}
           placeholder="No limit"
-          emptyValue={mission ? undefined : 0}
+          emptyValue={needsTurnLimit(mission) ? undefined : 0}
           value={turnLimit}
           disabled={disabled}
           onValue={(turns) => emitVictoryConditions({ turnLimit: turns })}

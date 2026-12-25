@@ -1,5 +1,5 @@
 /**
- * A save from before a 'Mech's seats were kept: a load reads them from the
+ * A save from before a 'Mech's or small craft's seats were kept: a load reads them from the
  * design, offers them, and writes nothing into the save.
  */
 import type { IFullUnit } from '@/services/units/CanonicalUnitService';
@@ -11,6 +11,7 @@ import {
   withoutSurplusCrew,
 } from '@/lib/campaign/personnel/vehicleCrew';
 
+import escort from '../../../../../../../public/data/units/aerospace/Aquarius Escort.json';
 import ares from '../../../../../../../public/data/units/battlemechs/6-dark-age/experimental/Ares ARS-V1 Zeus.json';
 import {
   designFacts,
@@ -70,4 +71,29 @@ it('writes no seats when the load corrects something else', async () => {
 it('keeps the seats a new unit was saved with', async () => {
   expect(fresh.mechCrew).toBe('SUPERHEAVY_TRIPOD');
   expect(await load(fresh)).toBeUndefined();
+});
+
+it('does the same for a small craft', async () => {
+  const craft = escort as unknown as IFullUnit;
+  const facts = designFacts(craft);
+  expect(facts.vesselCrew).toEqual({ pilots: 3, gunners: 2, crew: 0 });
+  const { vesselCrew: _, ...before } = unitMaxStateFromAdapted(
+    'u1',
+    adaptUnitFromData(craft),
+    facts,
+  );
+  const saved = JSON.parse(JSON.stringify(before)) as IUnitMaxState;
+  const found = await reconcileAssignedUnitMaxStates(
+    [{ ...unit, unitRef: `aerospace:${craft.id}` }],
+    { u1: saved },
+    async () => ({
+      kind: 'bound',
+      unitSource: 'canonical',
+      digest: 'd'.repeat(64),
+      design: craft,
+    }),
+  );
+  expect(found.get('u1')).toBeUndefined();
+  expect(saved).not.toHaveProperty('vesselCrew');
+  expect(crewSeats(saved)).toBe(5);
 });

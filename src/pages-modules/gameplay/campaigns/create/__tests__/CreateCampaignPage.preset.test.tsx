@@ -152,3 +152,27 @@ describe('CreateCampaignPage — preset selection configures the campaign (D-3)'
     });
   });
 });
+
+describe('CreateCampaignPage — leaving the form', () => {
+  beforeEach(resetWorld);
+
+  it('goes at once while nothing is entered', () => {
+    render(<CreateCampaignPage />);
+    fireEvent.click(screen.getByRole('button', { name: 'Back to Campaigns' }));
+    expect(mockRouterPush).toHaveBeenCalledWith('/gameplay/campaigns');
+  });
+
+  it.each(['Back to Campaigns', 'Cancel'])(
+    'asks first once something is entered (%s)',
+    (way) => {
+      render(<CreateCampaignPage />);
+      fireEvent.change(screen.getByTestId('campaign-name-input'), {
+        target: { value: 'Red Lanterns' },
+      });
+      fireEvent.click(screen.getByRole('button', { name: way }));
+      expect(mockRouterPush).not.toHaveBeenCalled();
+      fireEvent.click(screen.getByRole('button', { name: 'Discard' }));
+      expect(mockRouterPush).toHaveBeenCalledWith('/gameplay/campaigns');
+    },
+  );
+});

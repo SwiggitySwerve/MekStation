@@ -67,7 +67,9 @@ export function calculateWeaponAttackToHit(options: {
     minimumRangeApplies,
   );
   const flightModifier =
-    attacker && targetUnit ? flightAttackModifier(attacker, targetUnit) : null;
+    attacker && targetUnit
+      ? flightAttackModifier(attacker, targetUnit, weapon.name)
+      : null;
   const effectiveAttackerState = flightModifier
     ? {
         ...attackerState,

@@ -139,7 +139,7 @@ const PINNED_ROUTE_URLS: readonly string[] = [
   '/api/pilots/[id]/improve-piloting',
   '/api/pilots/[id]/learn-trade',
   '/api/pilots/[id]/purchase-ability',
-  '/api/pilots/[id]/train-leadership',
+  '/api/pilots/[id]/train-command-skill',
   '/api/pilots/campaign-roster',
   '/api/replay-library',
   '/api/replay-library/[source]/[gameId]',

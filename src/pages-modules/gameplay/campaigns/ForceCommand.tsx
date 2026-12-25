@@ -25,11 +25,14 @@ import {
 import { useCampaignRosterStore } from '@/stores/campaign/useCampaignRosterStore';
 import { FormationLevel } from '@/types/campaign/enums';
 
-/** The roster this page reads commanders from, loading the vault for skills. */
-export function useCommandRoster(): ICommandRoster {
+/**
+ * The roster this page reads commanders from. It loads the vault for their
+ * skills unless the page has no use for them.
+ */
+export function useCommandRoster(needsSkills = true): ICommandRoster {
   const units = useCampaignRosterStore((state) => state.units);
   const pilots = useCampaignRosterStore((state) => state.pilots);
-  const vault = useVaultPilots();
+  const vault = useVaultPilots(needsSkills);
   return useMemo(
     () => ({ units, pilots, vaultPilot: (id) => vault.get(id) ?? null }),
     [units, pilots, vault],

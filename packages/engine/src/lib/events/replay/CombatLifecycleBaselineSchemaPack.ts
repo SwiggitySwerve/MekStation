@@ -178,6 +178,7 @@ const recordedGameUnitSchema = gameUnitSchema
     campaignCondition: campaignConditionSchema.optional(),
     crewFatigue: crewFatigueSchema.optional(),
     arrivesOnTurn: z.number().int().min(2).optional(),
+    playedBy: z.literal('computer').optional(),
     startHex: hexCoordinateSchema.optional(),
   })
   .superRefine((unit, ctx) => {
