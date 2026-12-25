@@ -31,6 +31,7 @@ import {
 import { criticalHitEventCount } from '@/utils/gameplay/criticalHitEventCount';
 
 import type { ISimulationResult } from '../core/types';
+import type { ISimulationRunResult } from '../runner/types';
 import type { IAggregateMetrics, ISimulationMetrics } from './types';
 
 import { sideFromUnitId } from '../core/sideFromActor';
@@ -212,7 +213,10 @@ function deriveMetricsFromEvents(
 export class MetricsCollector {
   private games: ISimulationMetrics[] = [];
 
-  recordGame(result: ISimulationResult): void {
+  /** Adds one game: its result, its rule violations and the counts from its event log. */
+  recordGame(
+    result: ISimulationResult & Pick<ISimulationRunResult, 'violations'>,
+  ): void {
     const derived = deriveMetricsFromEvents(result.events);
 
     const playerUnitsStart = derived.playerUnits.size;
@@ -239,7 +243,7 @@ export class MetricsCollector {
       winner: result.winner,
       turns: result.turns,
       durationMs: result.durationMs,
-      violations: [],
+      violations: result.violations,
       playerUnitsStart,
       playerUnitsEnd,
       opponentUnitsStart,

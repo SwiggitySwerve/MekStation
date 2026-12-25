@@ -28,6 +28,7 @@ import {
 } from '@/types/gameplay';
 
 import type { ISimulationConfig, ISimulationResult } from '../core/types';
+import type { ISimulationRunResult } from '../runner/types';
 import type { IHydratedUnitData } from '../runner/UnitHydration';
 
 import { MetricsCollector } from '../metrics/MetricsCollector';
@@ -70,7 +71,7 @@ async function buildAtlasMirrorHydration(): Promise<
  * at seed 5 the opponent's shots all missed across 10 turns. Seed 7 keeps
  * the both-sides-deal-damage smoke contract without weakening assertions.
  */
-async function runAtlasMirror(turnLimit = 10): Promise<ISimulationResult> {
+async function runAtlasMirror(turnLimit = 10): Promise<ISimulationRunResult> {
   const hydration = await buildAtlasMirrorHydration();
   const config: ISimulationConfig = {
     seed: 7,
