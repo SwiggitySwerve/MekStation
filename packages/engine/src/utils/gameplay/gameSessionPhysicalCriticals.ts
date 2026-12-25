@@ -73,6 +73,8 @@ export function appendPhysicalCriticalChecks<Log extends ICombatLog>(
     readonly locations: readonly CombatLocation[];
     readonly d6Roller: D6Roller;
     readonly criticalHitModifier?: number;
+    /** Critical hits done; rolled for when left out. */
+    readonly hits?: number;
     /** The physical phase when left out. */
     readonly phase?: GamePhase;
   },
@@ -88,7 +90,7 @@ export function appendPhysicalCriticalChecks<Log extends ICombatLog>(
       criticalSlotsNow(unit),
       unit.componentDamage ?? buildDefaultComponentDamageState(),
       options.d6Roller,
-      undefined,
+      options.hits,
       undefined,
       {
         optionalRules: current.config.optionalRules,

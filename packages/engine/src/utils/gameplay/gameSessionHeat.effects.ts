@@ -30,12 +30,10 @@ import {
   createStartupAttemptEvent,
 } from './gameEvents';
 import { appendAmmoBinExplosionEvents } from './gameSessionAttackResolution.ammoExplosions';
-import { buildDefaultComponentDamageState } from './gameSessionAttackResolutionHelpers';
 import { appendEvent } from './gameSessionCore';
-import { emitHeatCriticalEvents } from './gameSessionHeat.criticalEvents';
 import { createD6RollerFromDiceRoller } from './gameSessionHeat.helpers';
 import { appendHeatSourcesAndDissipation } from './gameSessionHeat.sources';
-import { resolveMaxTechHeatCriticalDamage } from './heatCriticalDamage';
+import { appendMaxTechHeatCritical } from './heatCriticalDamage';
 import { hasPilotingAptitude, rollSkillCheck } from './naturalAptitude';
 import { createShutdownPSR } from './pilotingSkillRolls/environmentFactories';
 import { lifeSupportHeat } from './quirkModifiers';
@@ -312,42 +310,6 @@ function appendPilotHeatDamageIfNeeded(
   );
 }
 
-function appendMaxTechHeatCriticalsIfNeeded(
-  session: IGameSession,
-  context: HeatPhaseUnitContext,
-  heatCriticalContext: HeatCriticalContext,
-  finalHeat: number,
-): IGameSession {
-  if (!heatCriticalContext.enabled) {
-    return session;
-  }
-
-  const currentUnitState = entryAt(session.currentState.units, context.unitId);
-  const heatCriticalResult = resolveMaxTechHeatCriticalDamage({
-    unitId: context.unitId,
-    heat: finalHeat,
-    manifest: heatCriticalContext.getOrSeedCriticalManifest(context.unitId),
-    componentDamage:
-      currentUnitState.componentDamage ?? buildDefaultComponentDamageState(),
-    d6Roller: heatCriticalContext.heatCriticalD6Roller,
-    locationIndexRoller: heatCriticalContext.maxTechCriticalLocationRoller,
-    targetNumberModifier: context.hotDogTargetNumberModifier,
-  });
-  context.options?.criticalManifestsByUnit?.set(
-    context.unitId,
-    heatCriticalResult.updatedManifest,
-  );
-
-  return heatCriticalResult.applied
-    ? emitHeatCriticalEvents(
-        session,
-        heatCriticalResult.events,
-        context.turn,
-        context.unitId,
-      )
-    : session;
-}
-
 export function resolveHeatForUnit(
   session: IGameSession,
   context: HeatPhaseUnitContext,
@@ -394,10 +356,13 @@ export function resolveHeatForUnit(
     heatCriticalContext.enabled,
   );
 
-  return appendMaxTechHeatCriticalsIfNeeded(
-    currentSession,
-    context,
-    heatCriticalContext,
-    finalHeat,
-  );
+  return heatCriticalContext.enabled
+    ? appendMaxTechHeatCritical(currentSession, {
+        unitId: context.unitId,
+        heat: finalHeat,
+        d6Roller: heatCriticalContext.heatCriticalD6Roller,
+        locationIndexRoller: heatCriticalContext.maxTechCriticalLocationRoller,
+        targetNumberModifier: context.hotDogTargetNumberModifier,
+      })
+    : currentSession;
 }
