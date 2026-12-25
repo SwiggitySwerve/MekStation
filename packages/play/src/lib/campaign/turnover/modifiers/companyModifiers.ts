@@ -66,7 +66,7 @@ const isServing = (entry: ICampaignRosterEntry): boolean =>
  * counts once, a second job as Green, civilian jobs not at all
  * (`ChaosReputation.java:801-845`).
  */
-function unitRating(
+export function unitRating(
   roster: readonly ICampaignRosterEntry[],
   pilots: Pilots,
 ): number {

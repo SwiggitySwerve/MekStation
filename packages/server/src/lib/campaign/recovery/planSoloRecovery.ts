@@ -389,7 +389,10 @@ function projectOrder(
     const next = {
       ...updated,
       ...dice?.changes,
-      ...soloMarketsAfter(campaign, order.days),
+      ...soloMarketsAfter(campaign, order.days, {
+        entries: roster.pilots.map(deserializeRosterEntry),
+        pilots: vault,
+      }),
       recentlyAppliedOutcomes: campaign.recentlyAppliedOutcomes?.filter(
         (outcome) => isWithinOutcomeRetention(outcome, date),
       ),

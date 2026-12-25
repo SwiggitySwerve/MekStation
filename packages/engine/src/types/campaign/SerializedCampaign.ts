@@ -294,7 +294,7 @@ export interface SerializedCampaignBody {
    * Dashboard state derives from `campaign.missions` instead.
    */
   readonly activeContract?: ICampaignActiveContract;
-  /** Unit-market offers stored by unitMarketProcessor (audit D-7, W3.4). */
+  /** Unit-market offers stored by the `unit-market` day processor (audit D-7, W3.4). */
   readonly unitMarket?: readonly IUnitMarketOffer[];
   /** Bought units that have not arrived yet. */
   readonly unitDeliveries?: readonly IUnitDelivery[];
