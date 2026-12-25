@@ -1,6 +1,5 @@
 /**
- * Combat ranged and indirect attack baseline schema pack (replay-safety
- * PR 6).
+ * Combat ranged and indirect attack baseline schema pack.
  *
  * Strict concrete v1 payload schemas for the fourteen ranged/indirect
  * discriminants the frozen schema-pack-inventory row assigns to this
@@ -18,9 +17,7 @@
  * consumed `rolls` arrays), hit locations, cluster results, Edge audit
  * fields, ammunition bin references, and indirect-fire spotter/basis
  * decisions all validate from stored payload — no catalog, clock, or
- * RNG lookup (task 6.3; the contract test pins the import surface).
- *
- * Not wired to production replay until the task-11 composition proof.
+ * RNG lookup (the contract test pins the import surface).
  */
 
 import { z } from 'zod';
@@ -73,7 +70,7 @@ const toHitModifierSchema = z
   })
   .strict();
 
-// STORED FORM (replay-safety PR 18): the interactive engine's
+// STORED FORM: the interactive engine's
 // enrichedWeaponAttackData decorates each item with the firing mode,
 // projected range bracket, per-weapon to-hit (Infinity -> null when out
 // of range), and per-weapon modifiers - genuine current history stores
@@ -96,6 +93,7 @@ const weaponAttackDataSchema = z
     toHitNumber: finiteNumber.nullable().optional(),
     landsTurn: finiteNumber.optional(),
     homing: z.literal(true).optional(),
+    homingTargetId: z.string().optional(),
     modifiers: z.array(toHitModifierSchema).optional(),
     nemesisShots: z
       .array(

@@ -7,9 +7,7 @@ import { calculateOffensiveSpeedFactor } from '../battleValueMovement';
 import { normalizeEquipmentId } from '../equipmentBVResolver';
 import { computeFlankMP } from './engine';
 
-// =============================================================================
 // Movement Helpers
-// =============================================================================
 
 /**
  * Entity.hasStealth: uniform stealth armor only; patchwork is excluded.

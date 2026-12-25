@@ -6,6 +6,7 @@ import {
   type IGameEvent,
 } from '@/types/gameplay';
 import { SHAKE_OFF_SWARM_REASON } from '@/utils/gameplay/battlearmor/swarmShakeOff';
+import { FIRE_CHECK_REASON } from '@/utils/gameplay/unitsInFire';
 
 import { replayLog } from '../replayLogRows';
 
@@ -170,11 +171,17 @@ it('says how a move went, what a slide covered and which roll shook a squad off'
       reason: SHAKE_OFF_SWARM_REASON,
       passed: false,
     }),
+    event(4, T.PSRResolved, {
+      unitId: 'p1',
+      reason: FIRE_CHECK_REASON,
+      passed: false,
+    }),
   ];
   expect(rows(events)).toEqual([
     'Walked partly backwards: 3 MP',
     'Skidded: 5 hexes',
     'Shake off swarm: Failed',
+    'Fire check: Failed',
   ]);
 });
 

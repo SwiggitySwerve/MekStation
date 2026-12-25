@@ -97,8 +97,7 @@ export function emitCriticalEvents<Log extends ICombatLog>(
           payload,
         ),
       );
-      // Per `integrate-damage-pipeline` task 8 + 0.5.4: when a
-      // `CriticalHitResolved` flags the component as destroyed, also
+      // When a `CriticalHitResolved` flags the component as destroyed, also
       // emit a `ComponentDestroyed` event so UI + replay consumers
       // can render the slot-specific destruction without re-parsing
       // the `effect` string.

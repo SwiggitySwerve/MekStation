@@ -1,10 +1,10 @@
 /**
- * A co-op host's market commands, committed by the live campaign host (K14b).
+ * A co-op host's market commands, committed by the live campaign host.
  *
  * The host's Hire and Accept buttons no longer write the local store: they
  * send `HireOffer` / `AcceptContract` on the host's active campaign-sync
  * transport. The campaign host judges each against the market it holds
- * (PR3) and commits `FundsChanged` + `PilotHired` or `ContractAccepted`,
+ * and commits `FundsChanged` + `PilotHired` or `ContractAccepted`,
  * which every viewer folds like any other event - so the result reaches the
  * host's own page through the ledger, not through a local write that could
  * disagree with it.
@@ -46,7 +46,7 @@ function hireOfferIntent(
  * The intent a host's Accept of `offer` sends. The intent schema still
  * carries the compact contract, so it names the listed offer as listed; the
  * authority uses only `contractId` and takes the name and employer from the
- * market it holds (K14b PR3), never from this payload.
+ * market it holds, never from this payload.
  */
 function acceptContractIntent(
   campaign: Pick<ICampaign, 'id'>,

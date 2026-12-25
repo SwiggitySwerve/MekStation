@@ -1,7 +1,5 @@
 /**
- * Quick-game persistence pipeline. Per `add-replay-library` PR 5
- * (replay-library spec — Filesystem Partition Layout; quick-session spec —
- * Quick Game Event Log Persistence ADDED): when a quick game reaches a
+ * Quick-game persistence pipeline. When a quick game reaches a
  * terminal state (`endedAt` is set), persist its full event log to
  * `simulation-reports/quick/<gameId>.jsonl` and append an
  * `IQuickReplayManifestEntry` to the central replay-index.json.
@@ -39,7 +37,7 @@ import { replayLibraryRoot, shouldPersistToDisk } from './libraryRoot';
  * Inputs required to persist a completed quick game.
  *
  * `aiVariant` falls back to `enemyFaction` from the scenario config,
- * then to `'unknown'`. The Replay Library page (PR 6) renders this
+ * then to `'unknown'`. The Replay Library page renders this
  * field on quick rows; an empty string would surface as a blank cell.
  */
 export interface IPersistQuickGameInput {

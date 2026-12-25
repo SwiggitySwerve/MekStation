@@ -3,7 +3,7 @@ import type { AITierName, IAITierParameters } from './AITierParameters';
 /**
  * The frozen tier table.
  *
- * Per design D4 — tiered scoring, lower tiers run the legacy scorer:
+ * Tiered scoring, lower tiers run the legacy scorer:
  *
  *   - `Green` / `Regular`: `pathfinderEnabled: false` with zeroed weights.
  *     These tiers reproduce today's straight-line move scorer exactly so the
@@ -11,8 +11,7 @@ import type { AITierName, IAITierParameters } from './AITierParameters';
  *   - `Veteran` / `Elite`: `pathfinderEnabled: true` with tuned weights so
  *     the bot routes around costly terrain, seeks cover, and breaks enemy
  *     line of sight. `Elite` weights the new terms more heavily than
- *     `Veteran`, making it the top tier that accumulates depth as later
- *     Wave 2 changes land.
+ *     `Veteran`, making it the top tier that accumulates depth.
  *
  * Weight magnitudes are chosen relative to the existing `scoreMove` scale
  * (LOS term `+1000`, forward-arc `+500`, per-hex distance `-100`): the cover
@@ -129,7 +128,7 @@ export const AI_TIER_REGISTRY: Readonly<Record<AITierName, IAITierParameters>> =
         critSeekingWeight: 8,
         weaponModeSelection: true,
       },
-      // A3a: fully inert. Per `add-ai-coordination-tactics` design D5, the
+      // A3a: fully inert. The
       // `Veteran` tier stays exactly A1+A2 depth — `lanceCoordination` is
       // `false` so the lance planner is never consulted and the cohesion /
       // focus-fire terms contribute nothing.
@@ -139,7 +138,7 @@ export const AI_TIER_REGISTRY: Readonly<Record<AITierName, IAITierParameters>> =
         cohesionWeight: 0,
         focusFireWeight: 0,
       },
-      // A3b: fully inert. Per `add-ai-objective-awareness` design D5, the
+      // A3b: fully inert. The
       // `Veteran` tier plays every scenario as `Destroy` — `objectiveAwareness`
       // is `false`, so the objective planner is never consulted and the
       // objective movement terms contribute nothing. `Elite` is the only tier
@@ -149,7 +148,7 @@ export const AI_TIER_REGISTRY: Readonly<Record<AITierName, IAITierParameters>> =
         objectiveSeekingWeight: 0,
         objectiveHoldWeight: 0,
       },
-      // A4: fully inert. Per `add-ai-advanced-systems` design D5, the
+      // A4: fully inert. The
       // `Veteran` tier stays exactly A1+A2 depth — `advancedSystems` is
       // `false` so the jump-tactics gate, ECM advisor, and vision advisor
       // are never consulted and `selectMovementType` keeps the flat 20%

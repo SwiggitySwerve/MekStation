@@ -3,12 +3,11 @@
  *
  * Pure functions that map a combat event to a per-side `MoraleLevel`
  * delta. Because the shift is derived solely from the event log and
- * the pre-event state, replaying the log reconstructs morale exactly
- * (per `add-combat-morale-and-withdrawal` design D2).
+ * the pre-event state, replaying the log reconstructs morale exactly.
  *
  * This module writes NOTHING to campaign-layer morale
  * (`packages/play/src/lib/campaign/scenario/contractMorale.ts`) — the two systems are
- * deliberately separate (D3).
+ * deliberately separate.
  */
 
 import {
@@ -27,8 +26,7 @@ import { battleSides } from '@/utils/gameplay/battleSides';
 import { itemAt } from '@/utils/indexed';
 
 /**
- * Per design D2 (Open Questions — proposed starting magnitudes; tunable
- * after playtest):
+ * Starting magnitudes, tunable after playtest:
  *   - enemy unit destroyed → observing side `+1`
  *   - own unit destroyed   → side `-1`
  *   - own vital crit       → side `-1` (counted once per unit)

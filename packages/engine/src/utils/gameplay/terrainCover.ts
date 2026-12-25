@@ -354,11 +354,11 @@ export function resolveTargetCoverOptions(
  * Return whether a terrain tag grants partial cover OR better (i.e. any
  * cover level other than `None` - partial or full).
  *
- * The AI move scorer's cover term - per `add-ai-terrain-aware-movement`
- * design D5 - rewards a destination hex that offers "partial cover or
- * better", so it needs the partial-OR-full predicate rather than the
- * partial-only `getHexCoverInfo(...).partialCover`. The argument is the raw
- * `IHex.terrain` string tag; an unrecognised or absent tag yields `false`.
+ * The AI move scorer's cover term rewards a destination hex that offers
+ * "partial cover or better", so it needs the partial-OR-full predicate rather
+ * than the partial-only `getHexCoverInfo(...).partialCover`. The argument is
+ * the raw `IHex.terrain` string tag; an unrecognised or absent tag yields
+ * `false`.
  */
 export function terrainTagOffersCover(terrain: string | undefined): boolean {
   const primaryFeature = getPrimaryTerrainFeatureFromTerrainTag(terrain);

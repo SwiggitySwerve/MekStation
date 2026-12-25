@@ -10,9 +10,9 @@
  * a journal-native campaign `rewriteCampaignRecordAfterCommand` writes the
  * record back with the journal's balance, date and roster readiness at the
  * next version, inside the append's transaction, so a save built before the
- * append is refused (409) instead of checkpointing over it (U35e, U35g). For
+ * append is refused (409) instead of checkpointing over it. For
  * a co-op GM funds correction (ApplyGmIntervention) the same write also
- * appends the correction to the record's intervention history (U97).
+ * appends the correction to the record's intervention history.
  *
  * Both run synchronously on a journal writer's borrowed handle.
  */

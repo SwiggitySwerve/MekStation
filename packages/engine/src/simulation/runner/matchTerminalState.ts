@@ -1,9 +1,6 @@
 /**
  * Match Terminal State — engine-layer match outcome taxonomy.
  *
- * Authored under `add-combat-fidelity-suite` Phase 0.5 ("Closed-set
- * hygiene").
- *
  * Distinct from the `winner: 'player' | 'opponent' | 'draw' | null` field
  * already on `ISimulationResult`. This is the engine's per-match
  * terminal classification — both taxonomies coexist.

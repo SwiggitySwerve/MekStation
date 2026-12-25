@@ -159,9 +159,6 @@ export function getReliabilityModifier(adjustedSkillLevel: number): number {
  * effective skill (capped at Legendary) before the skill modifier is read, then
  * a further -1; rebel, minor-power, mercenary and pirate enemies get +1 instead
  * (the pin tests those first, so they win over the Clan penalty).
- *
- * Not connected: the daily morale check passes a reliability of 0, because a
- * contract does not record how skilled its enemy is.
  */
 export function getReliability(
   adjustedSkillLevel: number,

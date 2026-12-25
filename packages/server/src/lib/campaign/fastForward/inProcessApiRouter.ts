@@ -2,7 +2,7 @@
  * In-process API router for the headless campaign fast-forward suites.
  *
  * Why: `materializeCampaignMissionEncounter` (and the fast-forward combat
- * runner it feeds, group 3 of `add-campaign-fast-forward-api`) drive
+ * runner it feeds) drive
  * campaign encounter materialization through the real `/api/forces` and
  * `/api/encounters` Pages Router handlers via an injectable `fetchImpl`.
  * Running those handlers behind a live Next.js server would break the
@@ -63,7 +63,7 @@ function defineRoute(
 }
 
 import campaignLaunchAuthorityHandler from '@/api-routes/campaignLaunchAuthorityRoute';
-// Static method+path -> real handler module table (design D3). Order does
+// Static method+path -> real handler module table. Order does
 // not matter for correctness — every pattern is anchored (`^…$`) and
 // method-scoped, so no two entries can both match the same request.
 import campaignHeadHandler from '@/api-routes/campaignLaunchHeadRoute';
@@ -235,7 +235,7 @@ function parseRequestBody(
 
 /**
  * Build a `fetch`-shaped adapter over the real `/api/forces` and
- * `/api/encounters` Pages Router handlers (design D3). Each call builds a
+ * `/api/encounters` Pages Router handlers. Each call builds a
  * `node-mocks-http` request/response pair, awaits the imported real
  * handler module, and adapts the result into the minimal `Response`
  * surface `readApiJson` consumes. Unmatched routes throw, naming the

@@ -1,9 +1,8 @@
 /**
- * Grant-channel error codes (design D5, task 3.3).
+ * Grant-channel error codes.
  *
  * Authorization refusals and infrastructure failures MUST use distinct
  * Error.code values so a downed store cannot read as "not allowed".
- * Precedent: PR-2/PR-8 AUTH_REJECTED versus INTERNAL_ERROR.
  */
 
 import type { CampaignGrantVerifyFailureReason } from '@/lib/campaign/grants/ICampaignGrantStore';

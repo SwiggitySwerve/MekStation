@@ -12,6 +12,7 @@ import type {
 
 import { ActuatorType } from '@/types/construction/MechConfigurationSystem';
 import { FiringArc, TerrainType } from '@/types/gameplay';
+import { isFoliage } from '@/utils/gameplay/foliage';
 import { hasNoArms } from '@/utils/gameplay/quirkModifiers';
 
 import type {
@@ -79,9 +80,7 @@ export function clubInHex(
     return { type: 'girder', target: GIRDER_TARGETS[rubble] ?? 4 };
   }
   const wooded = features.some(
-    ({ type, level }) =>
-      level > 0 &&
-      (type === TerrainType.LightWoods || type === TerrainType.HeavyWoods),
+    (feature) => feature.level > 0 && isFoliage(feature),
   );
   return wooded ? { type: 'tree' } : undefined;
 }

@@ -1,5 +1,5 @@
 /**
- * Fold and hydrate helpers for per-grant campaign snapshots (task 3.4).
+ * Fold and hydrate helpers for per-grant campaign snapshots.
  *
  * Replay of a grant is applyCampaignEvent over the items
  * projectCampaignStreamForGrant already filtered and numbered. A

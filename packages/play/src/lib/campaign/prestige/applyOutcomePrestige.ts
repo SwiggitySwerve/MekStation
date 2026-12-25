@@ -2,7 +2,7 @@
  * Apply-Outcome Prestige Step — post-battle prestige update
  *
  * Pure function, no IO. `applyOutcomePrestige` runs when a battle outcome
- * is applied (design D7): for every unit in the outcome's per-unit deltas
+ * is applied: for every unit in the outcome's per-unit deltas
  * it derives a deterministic prestige signal and adjusts that unit's
  * prestige record, returning the updated `unitPrestige` list. Units with
  * no prior record are seeded at `PRESTIGE_DEFAULT` before adjustment.

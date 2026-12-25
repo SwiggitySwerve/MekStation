@@ -9,6 +9,7 @@ import {
   TERRAIN_PROPERTIES,
   type ITerrainFeature,
 } from '@/types/gameplay/TerrainTypes';
+import { foliageHeight } from '@/utils/gameplay/foliage';
 import { terrainFeaturesFromString } from '@/utils/gameplay/terrainEncoding';
 
 import { getHex } from '../hexGrid';
@@ -21,7 +22,10 @@ function representedFeatureCeiling(feature: ITerrainFeature): number {
     return feature.level;
   }
 
-  return TERRAIN_PROPERTIES[feature.type]?.losBlockHeight ?? 0;
+  return (
+    foliageHeight([feature]) ||
+    (TERRAIN_PROPERTIES[feature.type]?.losBlockHeight ?? 0)
+  );
 }
 
 function representedHexCeiling(

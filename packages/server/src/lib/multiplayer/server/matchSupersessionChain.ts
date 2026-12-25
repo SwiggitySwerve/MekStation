@@ -1,7 +1,6 @@
 /**
  * Whether a rewound match stream's supersession facts explain its effective
- * head, generation by generation (add-authoritative-history-branches,
- * "Branch Rollback Preserves the Effective Head and Generation"). The one
+ * head, generation by generation. The one
  * owner of that rule: restart recovery's generation proof
  * (`proveRewoundEffectiveGeneration`) and the copy inspection
  * (`proveHostedRewind`) both ask it.

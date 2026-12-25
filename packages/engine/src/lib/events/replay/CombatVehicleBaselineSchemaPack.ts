@@ -1,6 +1,5 @@
 /**
- * Combat vehicle and represented-system-state baseline schema pack
- * (replay-safety PR 9A).
+ * Combat vehicle and represented-system-state baseline schema pack.
  *
  * Strict concrete v1 payload schemas for the nine vehicle/system-state
  * discriminants the frozen schema-pack-inventory row assigns to this
@@ -15,8 +14,6 @@
  * immobilization causes, and VTOL crash altitude/fall-damage figures
  * all validate from stored payload — no catalog, clock, or RNG lookup
  * (the contract test pins the import surface).
- *
- * Not wired to production replay until the task-11 composition proof.
  */
 
 import { z } from 'zod';
@@ -47,7 +44,7 @@ const COMBAT_VEHICLE_PAYLOAD_SCHEMAS = {
     .object({
       unitId: z.string(),
       heatLevel: finiteNumber,
-      // STORED FORM (replay-safety PR 18): the live auto-shutdown path
+      // STORED FORM: the live auto-shutdown path
       // (heat >= 30) passes Infinity, which JSON-serializes to null -
       // genuine current history stores targetNumber: null there.
       targetNumber: finiteNumber.nullable(),

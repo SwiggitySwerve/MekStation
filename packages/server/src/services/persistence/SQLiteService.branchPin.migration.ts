@@ -8,7 +8,7 @@ import {
 } from './sqliteSchema';
 
 /**
- * Lift the journal's root-branch pin (umbrella task 16.2 prerequisite).
+ * Lift the journal's root-branch pin.
  *
  * Three journal tables pinned `branch_id` to the literal `'root'`:
  * `event_journal_batches`, `event_journal_events` and

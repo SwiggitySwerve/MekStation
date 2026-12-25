@@ -265,6 +265,13 @@ function featureFor(
         type: level === 1 ? TerrainType.LightWoods : TerrainType.HeavyWoods,
         level: 1,
       };
+    case 'jungle':
+      if (detail('foliage_elev') === 1)
+        notes.simplified.add('low jungle as jungle of normal height');
+      return {
+        type: TerrainType.Jungle,
+        level: Math.min(3, Math.max(1, level)),
+      };
     case 'swamp':
       if (level > 1) notes.simplified.add('quicksand as swamp');
       return { type: TerrainType.Swamp, level: 1 };

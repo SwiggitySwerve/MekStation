@@ -8,7 +8,7 @@
  *
  * How the row moves depends on the campaign's authority:
  * - Journal-native: every committed command rewrites the row inside its
- *   append transaction (U35e), and every host save appends a checkpoint.
+ *   append transaction, and every host save appends a checkpoint.
  *   The row includes the head at every moment, so the answer is the head.
  *   That is the same as recording it on each committed command, without a
  *   hook in each commit path.

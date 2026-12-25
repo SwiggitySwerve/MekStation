@@ -1,5 +1,5 @@
 /** Fire under and around published units, in a battle and in the simulator. */
-import type { IGameEvent } from '@/types/gameplay';
+import type { IGameEvent, IGameUnit } from '@/types/gameplay';
 
 import { runFires } from '@/simulation/runner/phases/runnerFires';
 import { GameEventType, GamePhase, TerrainType } from '@/types/gameplay';
@@ -19,8 +19,15 @@ const payloads = (events: readonly IGameEvent[], type: GameEventType) =>
   events.filter((event) => event.type === type).map((event) => event.payload);
 
 /** `unit` stands in burning woods while the Movement Phase ends on `dice`. */
-function inFire(unit: string, dice: readonly number[], rules = [START_FIRES]) {
-  const battle = catalogBattle(unit, 6, undefined, rules);
+function inFire(
+  unit: string,
+  dice: readonly number[],
+  rules = [START_FIRES],
+  attackerPilot: Partial<IGameUnit> = {},
+) {
+  const battle = catalogBattle(unit, 6, undefined, rules, {
+    attackerPilot,
+  });
   const session = () => battle.session.getSession();
   while (session().currentState.phase !== GamePhase.Movement)
     battle.session.advancePhase();
@@ -83,6 +90,47 @@ describe('a unit in a fire when movement ends', () => {
     );
     const mech = inFire(LOCUST, [1, 1]);
     expect(mech.simulated).toEqual([]);
+  });
+});
+
+describe('Edge on the roll to come through a fire', () => {
+  const EDGE = { abilities: ['edge_when_fire'], edgePointsRemaining: 1 };
+  const reroll = (roll: number, passed: boolean) =>
+    expect.objectContaining({
+      unitId: 'attacker',
+      targetNumber: 8,
+      roll,
+      passed,
+      edgeReroll: true,
+      edgeTrigger: 'edge_when_fire',
+      edgePointsRemaining: 0,
+    });
+
+  it.each([
+    ['spares the platoon', [4, 3, 4, 4], 8, 0],
+    ['is spent for nothing', [4, 3, 1, 1], 2, 1],
+  ])('%s', (_name, dice, roll, lost) => {
+    const { events, simulated, session } = inFire(
+      PLATOON,
+      dice,
+      undefined,
+      EDGE,
+    );
+    for (const log of [events, simulated]) {
+      expect(payloads(log, GameEventType.PSRResolved)).toEqual([
+        reroll(roll, lost === 0),
+      ]);
+      expect(payloads(log, GameEventType.UnitDestroyed)).toHaveLength(lost);
+    }
+    const { id, events: all, currentState } = session();
+    expect(currentState.units.attacker.edgePointsRemaining).toBe(0);
+    expect(deriveState(id, all)).toEqual(currentState);
+  });
+
+  it('is kept when the first roll is good enough', () => {
+    const { events, session } = inFire(PLATOON, [4, 4], undefined, EDGE);
+    expect(payloads(events, GameEventType.PSRResolved)).toEqual([]);
+    expect(session().currentState.units.attacker.edgePointsRemaining).toBe(1);
   });
 });
 

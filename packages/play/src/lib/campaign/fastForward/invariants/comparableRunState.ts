@@ -1,20 +1,19 @@
 /**
- * Shared invariant-level run-state comparator for the group-5 integration
+ * Shared invariant-level run-state comparator for the integration
  * suites (determinism run-twice, live-parity acceptance).
  *
- * Why a shared module (task 5.2's hint, "if it earns reuse from 5.3"): both
- * suites need the IDENTICAL "seam invariant set" comparison — design D4's
- * determinism field list and design D7's parity field list are the SAME
- * enumeration (unit survival set, per-unit armor/structure deltas, balance
- * delta, transaction types+amounts, XP counters, scenario/contract
+ * Why a shared module: both suites need the IDENTICAL "seam invariant set"
+ * comparison — the determinism field list and the parity field list are
+ * the SAME enumeration (unit survival set, per-unit armor/structure deltas,
+ * balance delta, transaction types+amounts, XP counters, scenario/contract
  * statuses, repair-ticket counts/kinds). Building it once here means both
- * suites compare on the literal same field set by construction, rather
- * than risking two hand-rolled comparisons drifting apart.
+ * suites compare on the literal same field set by construction, rather than
+ * risking two hand-rolled comparisons drifting apart.
  *
- * Identifier hygiene (design R3): these identifiers are not safe to compare
+ * Identifier hygiene: these identifiers are not safe to compare
  * literally between a fast-forward run and the live-equivalent one, and are
  * deliberately excluded from every field below:
- *  - wall-clock-bearing fields (design's documented exclusion list) —
+ *  - wall-clock-bearing fields (documented exclusion list) —
  *    transaction ids (`tx-contract-close-<contractId>-<nowIso>`,
  *    `contractClosure.ts:44`) and repair-ticket `createdAt`/`updatedAt`.
  *  - `ICombatOutcome.matchId` (`session.id`) — random unless the caller of
@@ -43,9 +42,7 @@ import type { ICampaignRosterEntry } from '@/types/campaign/CampaignRosterEntry'
 import type { IRosterUnitProjection } from '@/types/campaign/RosterUnitProjection';
 import type { ICombatOutcome } from '@/types/combat/CombatOutcome';
 
-// =============================================================================
 // Comparable shapes
-// =============================================================================
 
 /** One fought battle, correlated by the deterministic scenario id (never matchId). */
 export interface ComparableBattle {
@@ -90,7 +87,7 @@ export interface ComparableRepairTicketTally {
   readonly count: number;
 }
 
-/** The full seam invariant set (design D4 / D7's shared field enumeration). */
+/** The full seam invariant set (D7's shared field enumeration). */
 export interface ComparableRunState {
   readonly battles: readonly ComparableBattle[];
   readonly balanceDeltaCents: number;
@@ -100,9 +97,7 @@ export interface ComparableRunState {
   readonly repairTickets: readonly ComparableRepairTicketTally[];
 }
 
-// =============================================================================
 // Builder
-// =============================================================================
 
 export interface BuildComparableRunStateInput {
   /** The run's final campaign snapshot. */
@@ -198,18 +193,15 @@ export function buildComparableRunState(
   };
 }
 
-// =============================================================================
 // Comparator
-// =============================================================================
 
 export interface AssertRunStatesEqualOptions {
   readonly labelA?: string;
   readonly labelB?: string;
   /**
-   * Appended verbatim to the thrown message. Design D7's anti-tautology
-   * rule 2 + the acceptance's "Divergence carries the recorded
-   * consequence" scenario: the live-parity suite passes the council
-   * consequence text here so a red run cannot be mistaken for flake.
+   * Appended verbatim to the thrown message. Scenario "Divergence carries
+   * the recorded consequence": the consequence text goes here so a red run
+   * cannot be mistaken for flake.
    */
   readonly consequenceMessage?: string;
 }

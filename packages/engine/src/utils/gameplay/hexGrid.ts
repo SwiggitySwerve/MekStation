@@ -12,9 +12,7 @@ import type {
 
 import { coordToKey, hexesInRange } from './hexMath';
 
-// =============================================================================
 // Grid Creation
-// =============================================================================
 
 /**
  * Create a default hex for a coordinate.
@@ -51,9 +49,7 @@ export function createHexGrid(config: IHexGridConfig): IHexGrid {
   };
 }
 
-// =============================================================================
 // Grid Queries
-// =============================================================================
 
 /**
  * Get a hex by coordinate.
@@ -92,9 +88,7 @@ export function getOccupant(
   return hex?.occupantId ?? null;
 }
 
-// =============================================================================
 // Grid Mutations
-// =============================================================================
 
 /**
  * Place a unit on a hex (immutable - returns new grid).

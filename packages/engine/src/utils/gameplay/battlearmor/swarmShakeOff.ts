@@ -166,6 +166,7 @@ export function shakeOffSwarmTargetNumber(
     (board && !airborne
       ? terrainPilotingModifier(
           terrainFeaturesFromTag(terrainAt(board, unit.position)),
+          unit.abilities,
         )
       : 0) +
     (vehicle.motionType === GroundMotionType.VTOL ? 2 : 4) +
