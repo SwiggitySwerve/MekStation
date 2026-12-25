@@ -10,6 +10,7 @@ import type {
 import type { IGameEvent, IGameUnit } from '@/types/gameplay';
 
 import { GameSide } from '@/types/gameplay';
+import { encounterForceName } from '@/utils/encounterForceName';
 import { plural } from '@/utils/formatting/plural';
 
 type FightingUnit = Pick<IGameUnit, 'name' | 'side'>;
@@ -30,11 +31,12 @@ function unitsSummary(units: readonly FightingUnit[]): string {
 
 function forceSummary(
   force: IForceReference | null | undefined,
+  name: string | undefined,
   fighting: readonly FightingUnit[],
 ): string {
   if (!force) return unitsSummary(fighting);
   const count = plural(fighting.length || force.unitCount, 'unit');
-  return `${force.forceName} (${force.totalBV} BV, ${count})`;
+  return `${name} (${force.totalBV} BV, ${count})`;
 }
 
 function generatedSummary({
@@ -52,20 +54,31 @@ function generatedSummary({
   return `Generated ${faction ?? era ?? 'OpFor'} (${bv} BV)`;
 }
 
-/** Names the encounter's forces; a side without one is told by its units. */
+/**
+ * Names the encounter's forces; a side without one is told by its units. The
+ * encounter's own name is listed beside them, so theirs do not repeat it.
+ */
 export function encounterForceSummaries(
-  encounter: Pick<IEncounter, 'playerForce' | 'opponentForce' | 'opForConfig'>,
+  encounter: Partial<
+    Pick<IEncounter, 'name' | 'playerForce' | 'opponentForce' | 'opForConfig'>
+  >,
   units: readonly FightingUnit[] = [],
 ): IForceSummaries {
-  const { playerForce, opponentForce, opForConfig } = encounter;
+  const { name = '', playerForce, opponentForce, opForConfig } = encounter;
+  const nameOf = (side: 'player' | 'opponent') =>
+    encounterForceName({ ...encounter, name }, side);
   const on = (side: GameSide) => units.filter((unit) => unit.side === side);
   const opponents = on(GameSide.Opponent);
   return {
-    playerForceSummary: forceSummary(playerForce, on(GameSide.Player)),
+    playerForceSummary: forceSummary(
+      playerForce,
+      nameOf('player'),
+      on(GameSide.Player),
+    ),
     opponentSummary:
       !opponentForce && opForConfig && opponents.length === 0
         ? generatedSummary(opForConfig)
-        : forceSummary(opponentForce, opponents),
+        : forceSummary(opponentForce, nameOf('opponent'), opponents),
   };
 }
 
