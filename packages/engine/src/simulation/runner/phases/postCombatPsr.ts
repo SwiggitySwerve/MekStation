@@ -165,17 +165,19 @@ export function runPSRPhase(options: {
       continue;
     }
 
-    const lostLeg = lostLegPSR({ events: runtime.events, currentState }, unit);
+    const lostLeg = lostLegPSR(runtime.events, currentState.turn, unit);
     if (lostLeg) {
-      const { entityId: actorId, ...check } = lostLeg;
       appendPsrTriggeredEvent({
-        ...check,
         events: runtime.events,
         gameId: runtime.gameId,
         turn: currentState.turn,
         phase: currentState.phase,
-        unitId: actorId,
-        actorId,
+        unitId,
+        actorId: unitId,
+        reason: lostLeg.reason,
+        reasonCode: lostLeg.reasonCode,
+        additionalModifier: lostLeg.additionalModifier,
+        triggerSource: lostLeg.triggerSource,
         basePilotingSkill: unit.piloting,
       });
     }

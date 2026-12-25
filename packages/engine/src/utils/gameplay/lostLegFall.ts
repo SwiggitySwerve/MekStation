@@ -23,12 +23,8 @@ interface ILegEvent {
  * correction, no longer counts.
  */
 function unsettledLostLegs(
-  {
-    events,
-    currentState: { turn },
-  }: Pick<ICombatLog, 'events'> & {
-    readonly currentState: { readonly turn: number };
-  },
+  events: ICombatLog['events'],
+  turn: number,
   unit: IUnitGameState,
 ): ReadonlySet<string> {
   const legs = new Set<string>();
@@ -64,11 +60,12 @@ function unsettledLostLegs(
  * Mek.java:6279-6284).
  */
 export function lostLegPSR(
-  log: Parameters<typeof unsettledLostLegs>[0],
+  events: ICombatLog['events'],
+  turn: number,
   unit: IUnitGameState,
 ): IPendingPSR | undefined {
   if (unit.destroyed || unit.hasEjected || !canFall(unit)) return undefined;
-  const legs = unsettledLostLegs(log, unit);
+  const legs = unsettledLostLegs(events, turn, unit);
   if (legs.size === 0) return undefined;
   return {
     entityId: unit.id,
@@ -85,7 +82,7 @@ export function queueLostLegPSRs<Log extends ICombatLog>(session: Log): Log {
   let current = session;
   for (const unit of Object.values(session.currentState.units)) {
     const entry = session.units?.find(({ id }) => id === unit.id);
-    const psr = lostLegPSR(current, {
+    const psr = lostLegPSR(current.events, current.currentState.turn, {
       ...unit,
       unitType: unit.unitType ?? entry?.unitType,
     });
