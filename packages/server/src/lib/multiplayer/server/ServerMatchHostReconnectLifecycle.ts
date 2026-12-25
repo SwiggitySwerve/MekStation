@@ -16,6 +16,7 @@ import type {
 import { sideOfPlayer } from '@/lib/multiplayer/server/sideAssignments';
 import { missionSlotId } from '@/lib/multiplayer/unitCommand';
 import { nowIso } from '@/types/multiplayer/Protocol';
+import { logger } from '@/utils/logger';
 
 import { intentRefusalMessage } from './intentRefusal';
 import { markMatchCompleted } from './matchCompletion';
@@ -149,7 +150,14 @@ export function handleGraceTimeout(
   };
   ctx.broadcast(msg);
   if (ctx.leaveFreeForAll?.(entry.playerId)) return;
-  void completeExpiredPendingMatch(ctx, entry.playerId);
+  // Nobody awaits a timer, so a failure must end here: an unhandled one would
+  // stop the server.
+  completeExpiredPendingMatch(ctx, entry.playerId).catch((error: unknown) => {
+    logger.error(
+      `[ServerMatchHost ${ctx.matchId}] ending after a reconnect timeout failed`,
+      error,
+    );
+  });
 }
 
 /**
@@ -268,6 +276,7 @@ async function completeExpiredPendingMatch(
   }
 
   ctx.tryPublishOutcome();
-  await markMatchCompleted(ctx.store, ctx.matchId, newEvents);
+  // Close first: the replay takes a moment and nobody should wait for it.
   await ctx.closeMatch();
+  await markMatchCompleted(ctx.store, ctx.matchId, newEvents);
 }
