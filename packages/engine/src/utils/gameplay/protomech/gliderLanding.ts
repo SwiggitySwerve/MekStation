@@ -13,6 +13,7 @@ import { ProtoChassis } from '@/types/unit/ProtoMechInterfaces';
 import { createRuntimeMovementStateChangedEvent } from '../gameEvents';
 import { appendEvent } from '../gameSessionEvents';
 import { resolveRuntimeMovementCapability } from '../movement/runtimeCapability';
+import { getUnitOperability } from '../unitOperability';
 
 const MINIMUM_RUN_MP = 4;
 
@@ -20,7 +21,8 @@ function mustLand(
   unit: IUnitGameState,
   capability: IMovementCapability | undefined,
 ): boolean {
-  if (unit.destroyed || unit.combatState?.kind !== 'proto') return false;
+  if (!getUnitOperability(unit).onField || unit.combatState?.kind !== 'proto')
+    return false;
   const { chassisType, altitude = 0 } = unit.combatState.state;
   if (chassisType !== ProtoChassis.GLIDER || altitude <= 0) return false;
   if (!unit.pilotConscious) return true;

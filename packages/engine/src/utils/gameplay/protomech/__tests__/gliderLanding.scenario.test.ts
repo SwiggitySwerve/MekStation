@@ -8,6 +8,7 @@ import { ProtoLocation } from '@/types/unit/ProtoMechInterfaces';
 import {
   createCriticalHitResolvedEvent,
   createPilotHitEvent,
+  createUnitEjectedEvent,
 } from '@/utils/gameplay/gameEvents';
 
 import { PROTO_WING_HIT_EFFECT } from '../criticalHits';
@@ -63,8 +64,7 @@ it('comes down once it can run fewer than 4 MP', () => {
   }
 });
 
-it('comes down when its pilot is out', () => {
-  const glider = flying();
+function knockOut(glider: ReturnType<typeof flying>) {
   const { id, events, currentState } = glider.session.getSession();
   glider.session.appendEvent(
     createPilotHitEvent(
@@ -80,6 +80,29 @@ it('comes down when its pilot is out', () => {
       false,
     ),
   );
+}
+
+it('comes down when its pilot is out', () => {
+  const glider = flying();
+  knockOut(glider);
   glider.session.advancePhase();
   expect(glider.altitude()).toBe(0);
+});
+
+it('does not come down once it has left the battle', () => {
+  const glider = flying();
+  knockOut(glider);
+  const { id, events, currentState } = glider.session.getSession();
+  glider.session.appendEvent(
+    createUnitEjectedEvent(
+      id,
+      events.length,
+      currentState.turn,
+      currentState.phase,
+      glider.id,
+      'automatic',
+    ),
+  );
+  glider.session.advancePhase();
+  expect(glider.altitude()).toBe(2);
 });
