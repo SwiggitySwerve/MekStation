@@ -292,12 +292,21 @@ export interface ILocationDestroyedPayload {
   readonly blownOff?: true;
 }
 
-/** A hull breach. The roll is absent when bare armor or a lost arm settled it. */
+/**
+ * A hull breach, or with `held` one that Edge rolled away. The roll is absent
+ * when bare armor or a lost arm settled it.
+ */
 export interface ILocationBreachedPayload {
   readonly unitId: string;
   readonly location: string;
   readonly roll?: number;
   readonly target?: number;
+  /** Present when Edge replaced a first roll that breached the hull. */
+  readonly edgeTrigger?: string;
+  readonly edgePointsRemaining?: number;
+  readonly edgeSupersededRoll?: number;
+  /** The second roll kept the location whole: only the point is gone. */
+  readonly held?: true;
 }
 
 /**
