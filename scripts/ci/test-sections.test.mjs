@@ -242,9 +242,9 @@ test('a joined branch gets the tests that name the folder of changed data', () =
     'src/__tests__/helped.test.ts': "import './files.test-helpers';",
     'src/__tests__/units.test.ts': "read('public/data/units');",
     'src/__tests__/beside.test.ts':
-      "read('public/data/equipment/official/ammunition/missile.json');",
-    'src/__tests__/weapons.test.ts':
-      "read('public/data/equipment/official/weapons');",
+      "read('public/data/equipment/official/weapons/missile.json');",
+    'src/__tests__/schema.test.ts':
+      "read('public/data/equipment/_schema/unit-schema.json');",
   };
   const choose = (bundle) => [
     ...chooseTests(
@@ -260,7 +260,7 @@ test('a joined branch gets the tests that name the folder of changed data', () =
     ['src/__tests__/count.test.ts', `${why}/official`],
     ['src/__tests__/apart.test.ts', why],
     ['src/__tests__/helped.test.ts', why],
-    ['src/__tests__/beside.test.ts', `${why}/official/ammunition/missile.json`],
+    ['src/__tests__/beside.test.ts', `${why}/official/weapons/missile.json`],
   ]);
 });
 

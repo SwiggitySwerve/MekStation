@@ -60,6 +60,8 @@ const LISTS_FILES = /\b(?:readdirSync|globSync)\b|\bls-files\b/;
 const READS_SOURCE = /\.\(?\??:?[^\n]*\b(?:ts|tsx)\b|tsx\?/;
 /** Data that code and tests read by path: a changed file, and a path in a test. */
 const DATA_FILE = /^public\/data\/[^/]+\//;
+/** The part of such data one test names, as data/units/battlemechs. */
+const DATA_FAMILY = /^(?:[^/]+\/){3}/;
 const DATA_PATH = /\bdata\/[\w./-]+/g;
 const PASSES_ON = /(?:^|\/)index\.tsx?$|\.test-(?:helpers?|support)\.tsx?$/;
 /** import, export … from, import(), require() and jest.mock(); not `import type`. */
@@ -239,14 +241,14 @@ function bundleTests({ changed, files, tests, importing, reexports, read }) {
         continue;
       // A path may be written in one piece or as arguments of join().
       const text = read(file).replace(/['"]\s*,\s*['"]/g, '/');
-      // The folder of a changed file, one above it or a path inside it.
+      // A folder above the changed file, or anything in the same family.
       const name = (text.match(DATA_PATH) ?? [])
         .map((one) => one.replace(/[./]+$/, ''))
         .find((one) =>
           data.some(
             (changedFile) =>
               changedFile.startsWith(one) ||
-              one.startsWith(`${path.posix.dirname(changedFile)}/`),
+              one.startsWith(DATA_FAMILY.exec(changedFile)?.[0] ?? changedFile),
           ),
         );
       if (!name) continue;
