@@ -7,6 +7,7 @@ import {
   createAmmoWeaponMatcher,
   isWeaponCategory,
 } from '@/utils/equipment/ammunitionCompatibility';
+import { ROUNDS_WITHOUT_RULE } from '@/utils/equipment/roundsWithoutRule';
 
 import { getEquipmentLoader } from '../EquipmentLoaderService';
 import {
@@ -158,6 +159,16 @@ it.each([
 ])('offers %s, which names no launcher size, to no unit', (id) => {
   expect(offeredTo(id, true)).toEqual([]);
   expect(getEquipmentLookupService().getById(id)?.id).toBe(id);
+});
+
+it('offers no unit a round whose rule is not built', () => {
+  expect(ROUNDS_WITHOUT_RULE.size).toBe(21);
+  for (const id of ROUNDS_WITHOUT_RULE) {
+    expect(getEquipmentLookupService().getById(id)?.category).toBe(
+      EquipmentCategory.AMMUNITION,
+    );
+    expect([id, offeredTo(id, true)]).toEqual([id, []]);
+  }
 });
 
 // MegaMek has no such weapons, so a unit's file would lose them.

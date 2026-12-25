@@ -135,5 +135,5 @@ A shell that lands on a minefield clears it on 10 or more, after its damage
 the hex it lands in counts. Homing rounds clear nothing, and neither do our
 bombs: MegaMek's fuel-air bombs do, which do not exist here.
 
-Limits. The catalog has no Copperhead round. Aircraft do not fire artillery. Nobody can aim at mines on purpose. Advanced scatter and
+Limits. The catalog's special rounds for the tubes, and the Arrow IV smoke round, have no rule yet and are not offered (`utils/equipment/roundsWithoutRule.ts`). Aircraft do not fire artillery. Nobody can aim at mines on purpose. Advanced scatter and
 special rounds other than the standard one do not exist here.
