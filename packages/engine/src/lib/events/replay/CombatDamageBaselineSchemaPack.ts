@@ -176,6 +176,7 @@ const COMBAT_DAMAGE_PAYLOAD_SCHEMAS = {
         'myomer_booster',
         'g_forces',
         'suffocation',
+        'suicide_implants',
         'ejection',
       ]),
       consciousnessCheckRequired: z.boolean(),

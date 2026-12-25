@@ -328,7 +328,7 @@ describe('CampaignDashboardPage reactivity', () => {
     // Undamaged, but it cannot go out: never a green "Ready".
     expect(screen.queryByText('Ready')).not.toBeInTheDocument();
     expect(screen.getByText('blocked')).toBeInTheDocument();
-    const link = screen.getByRole('link', { name: 'Assign pilot' });
+    const link = screen.getByRole('link', { name: 'Assign Pilot' });
     expect(link).toHaveAttribute(
       'href',
       '/gameplay/campaigns/campaign-roster/personnel?intent=assign-pilot&unit=unit-light',

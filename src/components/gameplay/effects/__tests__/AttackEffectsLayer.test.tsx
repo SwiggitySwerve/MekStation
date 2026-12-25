@@ -346,6 +346,18 @@ describe('AttackEffectsLayer', () => {
       expect(activeIds()).toEqual([]);
     });
 
+    it('does not start a shot again whose end was out of sight for a moment', () => {
+      const { rerender } = render(frame([first]));
+      advance(100);
+      expect(screen.getByTestId('attack-effect-event-first')).toBeVisible();
+      rerender(frame([first], 'replay', hidden));
+      advance(100);
+      rerender(frame([first]));
+      expect(screen.queryByTestId('attack-effect-event-first')).toBeNull();
+      advance(350);
+      expect(activeIds()).toEqual([]);
+    });
+
     it('does not treat a visibility change as a rewind or disclose unwitnessed shots', () => {
       const { rerender } = render(frame([first]));
       advance(550);

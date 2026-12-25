@@ -79,11 +79,14 @@ it('asks which network when there are several, then shows the code', async () =>
   );
 });
 
-it('during the battle draws only while the door is open', async () => {
-  const { container } = render(control({ status: 'active' }));
-  await waitFor(() => expect(fetchMock).toHaveBeenCalled());
-  expect(container).toBeEmptyDOMElement();
-});
+it.each(['active', 'completed'] as const)(
+  'in a battle that is %s draws only while the door is open',
+  async (status) => {
+    const { container } = render(control({ status }));
+    await waitFor(() => expect(fetchMock).toHaveBeenCalled());
+    expect(container).toBeEmptyDOMElement();
+  },
+);
 
 it('during the battle keeps to one row with the code and Turn Off', async () => {
   current = openState;

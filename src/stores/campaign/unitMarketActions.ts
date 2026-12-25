@@ -1,6 +1,6 @@
+import type { IUnitSaleQuote } from '@/lib/finances/unitSaleValue';
 /** Buying a unit from the market and selling one from the roster. */
 import type { ICampaignWithCommand } from '@/types/campaign/CampaignCommandExtensions';
-import type { ICampaignRosterEntry } from '@/types/campaign/CampaignRosterEntry';
 import type { IRosterUnitProjection } from '@/types/campaign/RosterUnitProjection';
 
 import { fetchAssignedDesign } from '@/lib/campaign/fetchAssignedDesign';
@@ -9,18 +9,11 @@ import { purchaseUnit } from '@/lib/campaign/markets/unitMarket';
 import { UNIT_MARKET_DESIGNS } from '@/lib/campaign/markets/unitMarketDesigns';
 import {
   sellUnitFromCampaign,
+  unitSaleQuote,
   unitSaleRefusal,
 } from '@/lib/campaign/markets/unitSale';
-import {
-  unseatPilot,
-  type ISeatRoster,
-} from '@/lib/campaign/personnel/pilotSeats';
-import {
-  unitSaleValue,
-  type IUnitSaleValue,
-} from '@/lib/finances/unitSaleValue';
+import { rosterWithoutUnit } from '@/lib/campaign/personnel/pilotSeats';
 import { createEquipmentPriceLookup } from '@/lib/unit-cost/priceLookup';
-import { calculateUnitCost } from '@/lib/unit-cost/unitCost';
 import { getEquipmentLoader } from '@/services/equipment/EquipmentLoaderService';
 import { Money } from '@/types/campaign/Money';
 
@@ -36,15 +29,8 @@ export type UnitTradeResult =
   | { readonly applied: false; readonly reason: string };
 
 export type UnitSaleQuote =
-  | (IUnitSaleValue & {
-      readonly kind: 'price';
-      readonly newPrice: number;
-      /** Parts nobody knows a price for; the sale pays nothing for them. */
-      readonly unpriced: readonly string[];
-    })
+  | (IUnitSaleQuote & { readonly kind: 'price' })
   | { readonly kind: 'refused'; readonly reason: string };
-
-type ICampaignRoster = ISeatRoster<IRosterUnitProjection, ICampaignRosterEntry>;
 
 export const refuse = (reason: string) => ({ applied: false, reason }) as const;
 
@@ -165,7 +151,11 @@ export async function quoteUnitSale(unitId: string): Promise<UnitSaleQuote> {
   const loader = getEquipmentLoader();
   if (!loader.getIsLoaded()) await loader.loadOfficialEquipment();
   if (!loader.getIsLoaded()) return no('The price list could not be read.');
-  const cost = calculateUnitCost(
+  const campaign = getCampaignStore().getState().campaign;
+  if (campaign?.id !== id) return no('No campaign loaded');
+  const quote = unitSaleQuote(
+    campaign,
+    unitId,
     assigned.design,
     createEquipmentPriceLookup([
       ...loader.getAllWeapons(),
@@ -174,31 +164,9 @@ export async function quoteUnitSale(unitId: string): Promise<UnitSaleQuote> {
       ...loader.getAllMiscEquipment(),
     ]),
   );
-  if (!cost) return no('This unit has no price, so it cannot be sold.');
-  const { total, unpriced } = cost;
-  const campaign = getCampaignStore().getState().campaign;
-  if (campaign?.id !== id) return no('No campaign loaded');
-  return {
-    kind: 'price',
-    newPrice: Math.round(total),
-    unpriced,
-    ...unitSaleValue(campaign, unitId, assigned.design, total),
-  };
-}
-
-/** The roster without the unit; undefined when it is not on it. */
-export function rosterWithoutUnit(
-  roster: ICampaignRoster,
-  unitId: string,
-): ICampaignRoster | undefined {
-  if (!roster.units.some((one) => one.unitId === unitId)) return undefined;
-  let free = roster;
-  for (const { pilotId, assignedUnitId } of roster.pilots)
-    if (assignedUnitId === unitId) free = unseatPilot(free, pilotId);
-  return {
-    units: free.units.filter((one) => one.unitId !== unitId),
-    pilots: free.pilots,
-  };
+  return quote
+    ? { kind: 'price', ...quote }
+    : no('This unit has no price, so it cannot be sold.');
 }
 
 /** Sell a unit at the quoted price. Its crew stay without a unit. */

@@ -51,6 +51,12 @@ describe('campaignLogLine', () => {
     ],
     [
       'finances',
+      'Loan payment missed: 11,000 C-bills for the loan of 1,000,000 C-bills',
+      'loan',
+      '<loan>11,000 C-bills of loan 1,000,000 C-bills',
+    ],
+    [
+      'finances',
       'Contract "Garrison" final payment: 9 C-bills',
       'moneyIn',
       '<contract>"Garrison"<moneyIn final payment>9 C-bills',
@@ -258,6 +264,16 @@ describe('campaignLogLine', () => {
       'Battle recorded for "Victory, 2 pilots": defeat, 2 pilots, 1 unit',
       'battle',
       '<battle>"Victory, 2 pilots": <defeat>2 pilots, 1 unit',
+    ],
+    [
+      'Battle recorded for "Hired Guns": victory, 2 pilots earned experience, contract paid 9 C-bills',
+      'battle',
+      '<battle>"Hired Guns": <victory>2 pilots<experience><moneyIn>9 C-bills',
+    ],
+    [
+      'Battle corrected and recorded again for "Hired Guns": draw, 1 pilot earned experience',
+      'battle',
+      '<battle corrected>"Hired Guns": <draw>1 pilot<experience>',
     ],
     ['Launched mission Sold Out', 'mission', '<mission launched>Sold Out'],
     [

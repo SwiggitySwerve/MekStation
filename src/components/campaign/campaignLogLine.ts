@@ -52,6 +52,7 @@ const MESSAGE_KINDS: readonly (readonly [
   [/^Monthly overhead \(/, 'overhead'],
   [/^Monthly food and housing costs/, 'food'],
   [/^Taxes \(/, 'tax'],
+  [/^Loan payment missed: /, 'loan', 'failed'],
   [
     /^(?:Spent [\d,.]+ C-|Daily (?:costs|salaries|maintenance)|Travel fees|Loan (?:re)?payment|Monthly)/,
     'moneyOut',
@@ -137,7 +138,7 @@ const verdict = (words: string): RegExp =>
 /** How a battle ended for the company, first in what its message tells. */
 const battleResult = (word: string): RegExp =>
   new RegExp(
-    `(?<=^Battle (?:recorded(?: for ".*")?|corrected and recorded again): )${word}, (?=\\d+ pilots?\\b)`,
+    `(?<=^Battle (?:recorded|corrected and recorded again)(?: for ".*")?: )${word}, (?=\\d+ pilots?\\b)`,
   );
 
 /**
@@ -177,6 +178,8 @@ const WORD_KINDS: readonly (readonly [RegExp, LogKind | undefined, string?])[] =
     [/(?<=^Monthly )food and housing costs/, 'food'],
     [/^Taxes (?=\()/, 'tax'],
     [/^Travel fees: /, 'travel'],
+    [/^Loan payment missed: /, 'loan'],
+    [/(?<=^Loan payment missed: .+) for the loan of /, undefined, ' of loan '],
     [/^Loan (?:re)?payment(?::? |$)/, 'loan'],
     [/^Loan disbursement: /, 'loan'],
     [/^Paid (?=[\d,.]+ C-bills to .+ on leaving$)/, 'moneyOut'],
@@ -274,15 +277,22 @@ const WORD_KINDS: readonly (readonly [RegExp, LogKind | undefined, string?])[] =
     [/(?<=^Contract ".*"): enemy morale (?=.+ to )/, 'morale', 'enemy morale'],
     [/^Standing with (?=.+ (?:rose|fell) to )/, 'standing'],
     [/^Battle recorded(?:: | for (?="))/, 'battle'],
-    [/^Battle corrected and recorded again: /, 'battle', 'corrected'],
+    [
+      /^Battle corrected and recorded again(?:: | for (?="))/,
+      'battle',
+      'corrected',
+    ],
     [battleResult('victory'), 'victory'],
     [battleResult('defeat'), 'defeat'],
     [battleResult('draw'), 'draw'],
     [
-      /(?<=^Battle [a-z ]+: (?:[a-z]+, )?\d+ pilots?) earned experience(?=,|$)/,
+      /(?<=^Battle [a-z ]+(?:".*")?: (?:[a-z]+, )?\d+ pilots?) earned experience(?=,|$)/,
       'experience',
     ],
-    [/(?<=^Battle [a-z ]+: .*), contract paid /, 'moneyIn'],
+    [
+      /(?<=^Battle [a-z ]+(?:".*")?: .* earned experience), contract paid /,
+      'moneyIn',
+    ],
     [/^Scenario generated for /, 'mission', 'new scenario:'],
     [/^Battle ready to launch: /, 'mission', 'ready to launch:'],
     [/^Launched mission /, 'mission', 'launched'],

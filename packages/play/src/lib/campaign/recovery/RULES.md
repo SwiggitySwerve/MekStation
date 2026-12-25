@@ -8,7 +8,7 @@
 4. If a pilot is wounded, compare rest with clinic care. With fatigue on, rest is also offered while somebody is tired. For a fit pilot, simulator practice earns campaign XP. To improve Gunnery or Piloting, confirm the skill purchase separately. A lower combat rating is better.
 5. Review the new offers and deploy again. The next opening uses the latest saved condition and pilot. Both settled battles remain available from the campaign history.
 
-**Campaign Options** on the desk turns [Advanced Medical and fatigue](../../../../../server/src/lib/campaign/authority/soloOptions.ts) on or off between missions. Nothing else can be changed there. A change spends no time or money and rewrites no pilot: stored injuries, recovery counters and fatigue are read under the new options from the next day.
+**Campaign Options** on the desk changes the [medical system and fatigue](../../../../../server/src/lib/campaign/authority/soloOptions.ts) between missions. Nothing else can be changed there. A change spends no time or money and rewrites no pilot: stored injuries, recovery counters and fatigue are read under the new options from the next day.
 
 An open deployment hides the orders and the options. Cancel an unlaunched review or finish and settle the mission first. If the server reply is lost, retry the same selection or reload and check the ledger. Choosing a fresh quote after a successful order places a new order.
 
@@ -35,7 +35,7 @@ These are local Solo rules for campaign supplies and paid practice. Replacement 
 
 ## What is saved
 
-The [planner](../../../../../server/src/lib/campaign/recovery/planSoloRecovery.ts) advances calendar days, cools roster machines, applies passive rest to eligible pilots at the campaign's healing speed (injuries one after another, or all at once under Advanced Medical, with no dice), takes [each Monday's fatigue recovery](../fatigue/fatigue.ts) off, checks projected readiness and expires old recent outcomes under the [existing retention rule](../appliedOutcomes.ts). It preserves original mission receipts and processed battle IDs. Under Alternate Medical no injury heals without a roll, so rest and clinic care are refused; the Solo desk cannot choose it. This clock covers the selected work and passive effects. It does not run procurement. The [hiring](../markets/soloPersonnelMarket.ts) and [unit](../markets/soloUnitMarket.ts) markets move with the days. The other steps are described below.
+The [planner](../../../../../server/src/lib/campaign/recovery/planSoloRecovery.ts) advances calendar days, cools roster machines, applies passive rest to eligible pilots at the campaign's healing speed (injuries one after another, or all at once under Advanced Medical, with no dice), takes [each Monday's fatigue recovery](../fatigue/fatigue.ts) off, checks projected readiness and expires old recent outcomes under the [existing retention rule](../appliedOutcomes.ts). It preserves original mission receipts and processed battle IDs. Under Alternate Medical no injury heals without a roll, so the clinic, which promises a day, is refused (see below). This clock covers the selected work and passive effects. It does not run procurement. The [hiring](../markets/soloPersonnelMarket.ts) and [unit](../markets/soloUnitMarket.ts) markets move with the days. The other steps are described below.
 
 Each day also costs what a day in any campaign costs: pay, the daily maintenance charge and loan repayment, by the same [daily cost](../processors/dailyCostsProcessor.ts) and [payroll](../processors/financialProcessor.ts) steps and under the same payment switches. Role-based pay, overhead, housing and taxes fall on the first of the month. The quote shows them as **Pay and upkeep**, apart from the order's price, and only the price can make an order unaffordable. Every charge carries its own date, so a day is paid once. Campaigns created before this (`soloDailyCosts` absent) spend their days free of charge.
 
@@ -43,11 +43,15 @@ In campaigns with `soloDayChecks`, set for new Solo campaigns, the days also run
 
 In campaigns with `soloDayCare`, set for new Solo campaigns, those days also run two steps of an ordinary day. While a hired doctor or medic is fit and somebody is wounded, the [healing processor](../processors/healingProcessor.ts) gives that day's care under the campaign's [medical options](../healingProcessing.ts) and dice stream; on other days the wounded rest as above. The clinic's patient takes no doctor's bed. The quote names the doctor without rolling and says the checks may shorten or lengthen the quoted recovery, and the receipt says who treated, who returned, what the doctor earned and how long the others still have. [Captured people](../prisoners/captives.ts) come home when their contract ended in success or a partial result, and then rest like anybody else. Older campaigns get neither.
 
-Left out of these days:
+Under [Alternate Medical](../medical/alternateMedical.ts) the same healing processor runs on every day of an order, because it alone heals: a check for each injury every day with a doctor, on Mondays without one. The quote says that checks will be rolled and promises no recovery date. The dice come from the campaign seed and the day, never from the order, so neither planning again, choosing another order nor splitting a week into days changes a roll. Campaigns without `soloDayCare` cannot choose it, and the server refuses it for them.
 
-- Prisoner events are not run, because their ransom offers and choices need an answer and the desk has no screen that shows prisoners.
-- A ransom offer for captured people is not kept, because the desk cannot answer it.
-- Contract expiry, morale and events are not run: a finished battle closes its Solo contract, so none is normally left running between missions.
+The same days run [captured people's day](../processors/randomEventsProcessor.ts) (`processHeldPeople`), on both sides: a doctor's care for prisoners, the ransom offer the end of a contract brings, and new bondsmen. An offer that arrives during an order is repeated on the first of a month instead of lapsing, because the player has not seen it yet; one that was open before the order lapses as usual, and the quote says so. Monthly offers, prisoner events and the choice about too many prisoners need a running contract, so none comes up here.
+
+Left out of these days: contract expiry, morale and events. A finished battle closes its Solo contract, so none is left running between missions.
+
+## Captured people
+
+The desk shows [our people in enemy hands and the prisoners](../prisoners/heldPeople.ts) and saves [the choices any campaign has](../prisoners/choices.ts): buy somebody back once their contract is over, pay or accept a ransom, release, recruit, or take a bondsman into service. Older campaigns have this too. [The service](../../../../../server/src/lib/campaign/authority/soloHeldPeople.ts) works out every amount, and a retry writes nothing.
 
 The [workspace service](../../../../../server/src/lib/campaign/authority/soloRecovery.ts) authorizes one current quote and records the expense at completion. A unique expense row, including for free rest, is the retry receipt. A failed transaction rolls back stock, clock, condition, balance, roster, vault skills and the journal checkpoint together. [Two missions](../../../../../server/src/lib/campaign/battle/__tests__/soloCustomRedeployment.test.ts), [field care](../../../../../server/src/lib/campaign/battle/__tests__/soloFieldCare.test.ts) and [transaction failures](../../../../../server/src/lib/campaign/authority/__tests__/soloRecoverySafety.test.ts) exercise the saved result.
 
@@ -58,3 +62,7 @@ New Solo campaigns have the unit market their preset gives, with a first set of 
 [Buying](../../../../../server/src/lib/campaign/authority/soloUnitPurchase.ts) names only the offer. Price, refusals, swindles and transit days are `purchaseUnit`'s ([market rules](../markets/RULES.md)). The payment, the offer, the design copy, the unit's limits, its roster row and its force membership are saved together, and a retry writes nothing. A bought unit has no pilot until one is assigned.
 
 A unit on its way joins on its day during an order: that day's checks, pay and upkeep include it. The quote says when it arrives, and resting until then is offered.
+
+## Selling a unit
+
+The desk sells a unit at the [sale price](../markets/unitSale.ts) of any campaign, worked out on the server from the design it keeps for the unit. [The service](../../../../../server/src/lib/campaign/authority/soloUnitSale.ts) refuses a price other than the current one. The unit leaves with its limits, condition and repair orders; its crew stays without a unit. When the employer offers money for a wreck, the desk asks for the choice first, by the [battle loss rules](../contracts/battleLossCompensation.ts).

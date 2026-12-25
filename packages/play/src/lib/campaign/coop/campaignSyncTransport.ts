@@ -20,7 +20,6 @@ import {
   isCampaignWireEvent,
   type CampaignHostCommand,
   type ICampaignEvent,
-  type ICampaignReconcileBattleIntent,
 } from '@/types/campaign/CampaignSync';
 import {
   encodeTokenForWire,
@@ -35,7 +34,7 @@ import {
 import { logger } from '@/utils/logger';
 
 import { trackCampaignGmAway } from './campaignGmAway';
-import { markCoopSessionEnded } from './coopSessionEnded';
+import { markCoopSessionEnded, setCoopAccessEnded } from './coopSessionEnded';
 
 export type CampaignSyncFrameHandler = (message: IServerMessage) => void;
 
@@ -46,16 +45,19 @@ export interface ICampaignSyncTransport {
   readonly campaignId?: string;
   sendProposal(proposal: IGuestProposal): void;
   sendDecision(proposalId: string, decision: GmDecision): void;
-  sendHostIntent(
-    intent: CampaignHostCommand | ICampaignReconcileBattleIntent,
-  ): void;
+  sendHostIntent(intent: CampaignHostCommand): void;
   /**
    * `forPlayerId`: the game master picks for that player. `asDefault`: keep
-   * the pick that stands, if there is one.
+   * the pick that stands, if there is one. `ground`: the words for the ground
+   * the game master chose for the mission, sent with their own pick.
    */
   sendParticipation(
     participation: ICampaignParticipationPayload,
-    options?: { readonly forPlayerId?: string; readonly asDefault?: boolean },
+    options?: {
+      readonly forPlayerId?: string;
+      readonly asDefault?: boolean;
+      readonly ground?: string;
+    },
   ): void;
   onFrame(handler: CampaignSyncFrameHandler): () => void;
   onError(handler: (error: unknown) => void): () => void;
@@ -112,10 +114,14 @@ export interface IConnectStoredCampaignSyncOptions {
 
 const activeTransports = new Map<string, ICampaignSyncTransport>();
 const activeObservers = new Map<string, Set<() => void>>();
-/** Server refusals, by `code:reason`, that joining again cannot change. */
-const FINAL_REFUSALS: ReadonlySet<string> = new Set([
+/** Final refusals that say the host took this player's access away. */
+const ACCESS_ENDED_REFUSALS: ReadonlySet<string> = new Set([
   'AUTH_REJECTED:membership-revoked',
   'AUTH_REJECTED:no-active-membership',
+]);
+/** Server refusals, by `code:reason`, that joining again cannot change. */
+const FINAL_REFUSALS: ReadonlySet<string> = new Set([
+  ...Array.from(ACCESS_ENDED_REFUSALS),
   'AUTH_REJECTED:campaign-gm-seat-taken',
   'AUTH_REJECTED:campaign-tactical-seats-full',
   'AUTH_REJECTED:player-mismatch',
@@ -259,9 +265,7 @@ export function connectCampaignSyncTransport(
         decision,
       });
     },
-    sendHostIntent: (
-      intent: CampaignHostCommand | ICampaignReconcileBattleIntent,
-    ) => {
+    sendHostIntent: (intent: CampaignHostCommand) => {
       sendEnvelope({
         kind: 'CampaignHostIntent',
         matchId: options.matchId,
@@ -388,13 +392,19 @@ export function connectCampaignSyncTransport(
           refusedForGood = true;
         }
         if (FINAL_REFUSALS.has(refusal)) refusedForGood = true;
+        if (ACCESS_ENDED_REFUSALS.has(refusal))
+          setCoopAccessEnded(options.matchId, true);
         retryJoin = rejoining && RETRY_JOIN_REFUSALS.has(refusal);
       } else {
         rejoining = false;
         reconnector.stop();
       }
       const event = campaignEventFromMessage(message);
-      if (event) lastSeq = Math.max(lastSeq, event.sequence);
+      if (event) {
+        lastSeq = Math.max(lastSeq, event.sequence);
+        // The server serves this player (again).
+        setCoopAccessEnded(options.matchId, false);
+      }
       resumeAfter = Math.max(resumeAfter, lastSeq, baselineRevision(message));
       listeners.forEach((handler) => handler(message));
       if (

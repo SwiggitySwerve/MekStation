@@ -23,6 +23,7 @@ import {
   features,
   placements,
   roster,
+  target,
   units,
 } from './damageableCover.test-helpers';
 
@@ -116,6 +117,70 @@ describe('shooting at a hex in a battle', () => {
       );
       expect(() => registered?.schemas[0]?.parse(event.payload)).not.toThrow();
     }
+  });
+
+  // TWGameManager.java:11998-12015: 8 for snow, 10 for ice alone.
+  const { LightWoods, Snow, Ice, Water, Mud, Fire } = TerrainType;
+  it.each([
+    ['melts snow on 8', 'Flamer', [Snow], [4, 4], [LightWoods, Mud]],
+    ['melts no snow on 7', 'Flamer', [Snow], [4, 3, 2, 1], [LightWoods, Snow]],
+    [
+      'lights the woods after 7',
+      'Flamer',
+      [Snow],
+      [4, 3, 2, 2],
+      [LightWoods, Snow, Fire],
+    ],
+    ['melts ice on 10', 'Flamer', [Ice, Water], [5, 5], [LightWoods, Water]],
+    [
+      'melts no ice on 9',
+      'Flamer',
+      [Ice, Water],
+      [5, 4, 1, 1],
+      [LightWoods, Ice, Water],
+    ],
+    ['is no hot gun', 'Medium Laser', [Snow], [6, 6], [LightWoods, Snow, Fire]],
+  ] as const)(
+    'a shot that would light frozen woods %s',
+    (_, name, frozen, dice, left) => {
+      const tile: IHexTerrain = {
+        ...woods,
+        features: [LightWoods, ...frozen].map((type) => ({ type, level: 1 })),
+      };
+      const [{ weapons }] = units(1);
+      const { live, grid, roller } = battle(
+        tile,
+        [6, 6, ...dice],
+        1,
+        [START_FIRES],
+        { weapons: weapons.map((weapon) => ({ ...weapon, name })) },
+      );
+      live.applyHexAttack(order('ignite'));
+      live.advancePhase();
+      expect(roller).toHaveBeenCalledTimes(6 + dice.length);
+      expect(features(grid, tile).map(({ type }) => type)).toEqual(left);
+      const { id, events, currentState } = live.getSession();
+      expect(deriveState(id, events)).toEqual(currentState);
+    },
+  );
+
+  it('drops who stands on the ice that a flamer melts', () => {
+    const tile: IHexTerrain = {
+      coordinate: target,
+      elevation: 0,
+      features: [LightWoods, Ice, Water].map((type) => ({ type, level: 1 })),
+    };
+    const [{ weapons }] = units(1);
+    const { live } = battle(
+      tile,
+      [6, 6, 5, 5, ...Array.from({ length: 20 }, () => 3)],
+      1,
+      [START_FIRES],
+      { weapons: weapons.map((weapon) => ({ ...weapon, name: 'Flamer' })) },
+    );
+    live.applyHexAttack({ ...order('ignite'), hex: target });
+    live.advancePhase();
+    expect(live.getSession().currentState.units.target.prone).toBe(true);
   });
 
   // WeaponHandler.java:1887-1899: 5 or less on 2d6, then the laser's 7 with 2

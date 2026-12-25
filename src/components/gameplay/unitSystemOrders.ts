@@ -1,8 +1,9 @@
 import type {
+  ICommandAmount,
   IGameSession,
   IWeaponJamOrder,
   MovementEnhancementActivationKind,
-  UnitOrder,
+  OfferedUnitOrder,
 } from '@/types/gameplay';
 
 import { mayOrderMovementEnhancement } from '@/utils/gameplay/movement/movementBoosterState';
@@ -10,6 +11,12 @@ import {
   mayOrderStealthArmorSwitch,
   orderedStealthArmorOn,
 } from '@/utils/gameplay/stealthArmorSwitch';
+import {
+  detonationForecast,
+  implantDamage,
+  type IDetonation,
+} from '@/utils/gameplay/suicideImplants';
+import { mayGiveUnitOrder } from '@/utils/gameplay/unitOrders';
 import { mayOrderWeaponJamCleared } from '@/utils/gameplay/vehicleWeaponJam';
 
 /** What the player reads on the orders for a unit's own systems. */
@@ -40,7 +47,7 @@ export function weaponJamOrdersFor(
 }
 
 export const UNIT_ORDER_TEXT: Readonly<
-  Record<UnitOrder, { readonly label: string; readonly detail: string }>
+  Record<OfferedUnitOrder, { readonly label: string; readonly detail: string }>
 > = {
   ecm: { label: 'Switch to ECM', detail: 'Takes effect next turn.' },
   eccm: { label: 'Switch to ECCM', detail: 'Takes effect next turn.' },
@@ -93,13 +100,7 @@ export const UNIT_ORDER_TEXT: Readonly<
   },
   detonate: {
     label: 'Detonate Implants',
-    detail:
-      "Every trooper goes before this turn's fire and the unit is destroyed. A platoon also damages every unit in its hex, friend or foe.",
-  },
-  'detonate-half': {
-    label: 'Detonate Half',
-    detail:
-      "Half the troopers go before this turn's fire; the rest stay in the battle but make no attack. A platoon also damages every unit in its hex, friend or foe.",
+    detail: "They go off before this turn's fire, and it cannot be undone.",
   },
   'lay-charges': {
     label: 'Lay Charges',
@@ -117,6 +118,56 @@ export const UNIT_ORDER_TEXT: Readonly<
       'All charges your side has set explode at the end of this turn. This unit can still attack.',
   },
 };
+
+/** What a crew's own implants do to its unit. */
+const CREW_DETONATION: Readonly<Record<'mek' | 'vehicle' | 'aero', string>> = {
+  mek: "The pilot dies and the 'Mech is out of the battle. Its head takes 1 damage to the structure and two rolls for critical hits.",
+  vehicle:
+    'The crew is killed and the vehicle is out of the battle. Every side takes 1 damage to the structure and two rolls for critical hits.',
+  aero: 'The pilot dies and the aircraft is out of the battle. Its nose takes 1 damage.',
+};
+
+function detonationText(
+  { building, kind, troopers }: IDetonation,
+  others: readonly string[],
+  dying: number,
+): string {
+  if (kind === 'mek' || kind === 'vehicle' || kind === 'aero')
+    return `${CREW_DETONATION[kind]} No other unit is harmed.`;
+  const left = troopers - dying;
+  const own =
+    left === 0
+      ? `All ${troopers} troopers die and the unit is destroyed.`
+      : `${dying} of ${troopers} troopers ${dying === 1 ? 'dies' : 'die'}. The other ${left} make no attack this turn.`;
+  const damage = implantDamage(dying);
+  const blast =
+    others.length > 0 && damage > 0
+      ? `${damage} damage to ${others.join(', ')}.`
+      : 'No other unit is harmed.';
+  const wall =
+    building && dying > 1
+      ? ` The building loses ${Math.floor(dying / 2)} CF.`
+      : '';
+  return `${own} ${blast}${wall}`;
+}
+
+/** How many may set off their implants now, and what each number does. */
+export function detonationAmountFor(
+  session: IGameSession | null,
+  unitId: string | null,
+): ICommandAmount | undefined {
+  if (!session || !unitId || !mayGiveUnitOrder(session, unitId, 'detonate'))
+    return undefined;
+  const forecast = detonationForecast(session, unitId);
+  const others = forecast.unitIds.map(
+    (id) => session.units.find((unit) => unit.id === id)?.name ?? id,
+  );
+  return {
+    label: 'Troopers',
+    max: forecast.troopers,
+    detail: (dying: number): string => detonationText(forecast, others, dying),
+  };
+}
 
 export const stealthArmorOrder = (order: 'on' | 'off') => ({
   label: order === 'on' ? 'Stealth Armor On' : 'Stealth Armor Off',

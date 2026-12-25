@@ -37,6 +37,7 @@ import {
   flightAttackBlockedReason,
   unitsPassing,
 } from '@/utils/gameplay/aerospace/flightAttack';
+import { spheroidGunBlockedReason } from '@/utils/gameplay/aerospace/spheroidGuns';
 import { secondaryTargetForPosition } from '@/utils/gameplay/attackTargets';
 import { fireModeHeat } from '@/utils/gameplay/autocannonModes';
 import {
@@ -191,7 +192,9 @@ export function intentWeaponGeometry(
             : attackerArcContextFromUnitState(attackerId, from),
         targetPosition: to.position,
         rangeEndpoints: { attacker: from, target: to },
-        weaponRuleBlockedReason: () => flightAttackBlockedReason(from, to),
+        weaponRuleBlockedReason: (weapon) =>
+          flightAttackBlockedReason(from, to) ??
+          spheroidGunBlockedReason(from, to, weapon),
       };
     },
   };

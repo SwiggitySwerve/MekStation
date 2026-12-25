@@ -12,6 +12,7 @@ import type { CarriedCriticalHit } from '@/types/gameplay/CampaignCondition';
 import type { IPilot } from '@/types/pilot/PilotInterfaces';
 
 import { readDeltaExitReason } from '@/lib/battle-session/outcome/deltaExitReason';
+import { isRosterPilotPresent } from '@/lib/campaign/personnel/statusRules';
 import { CampaignPilotStatus } from '@/types/campaign/CampaignPilotStatus';
 import {
   hasContractLifecycleRule,
@@ -108,7 +109,10 @@ function pilotFinalToRosterStatus(
  * (`awards/categoryCheckers.ts`) can ever fire.
  *
  * Returns `null` when the pilot id can't be resolved to a roster entry —
- * non-fatal; the rest of the outcome continues processing.
+ * non-fatal; the rest of the outcome continues processing. Also for somebody
+ * who has died, gone missing or left since the launch: in MekHQ they are out
+ * of their unit by then (`Person.java:1871-1883`), so the battle gives them
+ * nothing and changes nothing about them.
  */
 export function applyPilotDelta(context: {
   readonly campaign: ICampaign;
@@ -135,6 +139,8 @@ export function applyPilotDelta(context: {
     return null;
   }
 
+  if (!isRosterPilotPresent(entry)) return null;
+
   // 1. XP (`battleXP`). It does not read `pilot`: an entry without a vault
   // pilot earns XP too.
   const xpDelta = battleXP(entry, campaign.options, {
@@ -145,20 +151,25 @@ export function applyPilotDelta(context: {
   // 2. Wound counter — accumulates on top of any pre-battle wounds.
   const newWounds = Math.min(6, entry.wounds + delta.pilotState.wounds);
 
-  // 3. Status mapping (escalates to Critical when wounds >= 5).
+  // 3. Status mapping (escalates to Critical when wounds >= 5). A wound does
+  // not end a leave; death and going missing do
+  // (`ResolveScenarioTracker.java:2255-2273`).
   const mappedStatus = pilotFinalToRosterStatus(
     delta.pilotState.finalStatus,
     newWounds,
   );
-  const newStatus = mappedStatus ?? entry.status;
+  const isWounded =
+    delta.pilotState.finalStatus === PilotFinalStatus.Wounded ||
+    delta.pilotState.finalStatus === PilotFinalStatus.Unconscious;
+  const newStatus =
+    mappedStatus === null ||
+    (isWounded && entry.status === CampaignPilotStatus.OnLeave)
+      ? entry.status
+      : mappedStatus;
 
   // 4. Under Standard Medical each new wound is an injury and takes a week of
   // rest. Under the others the hits and the old injuries make the injuries,
   // and the rest is the longest one's.
-  const isWounded =
-    delta.pilotState.finalStatus === PilotFinalStatus.Wounded ||
-    delta.pilotState.finalStatus === PilotFinalStatus.Unconscious;
-
   const { useFatigue, fatigueRate } = fatigueOptions(campaign);
   // Whoever comes back from the fight; the dead and the missing do not.
   const fought =

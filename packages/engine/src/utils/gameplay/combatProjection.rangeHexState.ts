@@ -11,6 +11,7 @@ import type {
 } from '@/types/gameplay';
 
 import { flightAttackBlockedReason } from './aerospace/flightAttack';
+import { spheroidGunBlockedReason } from './aerospace/spheroidGuns';
 import { indirectTrajectoryBlockedReason } from './attackLegality';
 import { isSecondaryTarget } from './attackTargets';
 import { chainWhipTargetBlockedReason } from './chainWhipHold';
@@ -202,6 +203,7 @@ export function createWeaponRuleBlocker({
   return (weapon) =>
     unavailable ??
     volleyFireBlockedReason(attackerUnit, weapon, proneFire) ??
+    spheroidGunBlockedReason(attackerUnit, projectedTargetUnit, weapon) ??
     hullDownLegWeaponBlockedReason(attackerUnit?.hullDown, weapon) ??
     hullDownVehicleFrontWeaponBlockedReason(
       attackerUnit?.hullDown,
@@ -258,6 +260,9 @@ export function deriveWeaponEnvironmentInvalidState({
     }) ??
     firstBlocked(weapons, (weapon) =>
       volleyFireBlockedReason(attackerUnit, weapon, proneFire),
+    ) ??
+    firstBlocked(weapons, (weapon) =>
+      spheroidGunBlockedReason(attackerUnit, projectedTargetUnit, weapon),
     ) ??
     firstBlocked(weapons, (weapon) =>
       hullDownLegWeaponBlockedReason(attackerUnit?.hullDown, weapon),

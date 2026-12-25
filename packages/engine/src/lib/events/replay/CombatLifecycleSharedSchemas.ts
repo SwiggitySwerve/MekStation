@@ -117,6 +117,7 @@ export const environmentalConditionsSchema = z
     wind: z.enum(['none', 'moderate', 'strong']),
     gravity: finiteNumber,
     atmosphere: z.enum(['standard', 'high', 'thin', 'trace', 'vacuum']),
+    taint: z.enum(['tainted', 'toxic']).optional(),
     temperature: z.enum(['extreme_cold', 'normal', 'extreme_heat']),
   })
   .strict();
@@ -716,6 +717,9 @@ export const gameUnitSchema = z
     pilotRef: z.string(),
     gunnery: finiteNumber,
     piloting: finiteNumber,
+    crewSkills: z
+      .array(z.object({ gunnery: finiteNumber, piloting: finiteNumber }))
+      .optional(),
     pilotSpas: z.array(z.string()).optional(),
     movementMode: z
       .enum([

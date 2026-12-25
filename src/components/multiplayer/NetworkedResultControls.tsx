@@ -14,7 +14,7 @@ import {
 } from '@/components/gameplay/DeclareResultControl';
 import { isExtraSide } from '@/components/gameplay/sideLook';
 import { declareResultIntent } from '@/lib/multiplayer/gameIntentMap';
-import { localSideFromSeats } from '@/lib/multiplayer/turnOwnership';
+import { localSidesFromSeats } from '@/lib/multiplayer/turnOwnership';
 import { GameSide } from '@/types/gameplay';
 
 export interface INetworkedResultInput {
@@ -22,6 +22,8 @@ export interface INetworkedResultInput {
   readonly playerId: string;
   /** Null for somebody who plays no side. */
   readonly side: GameSide | null;
+  /** Every side the player holds, when that is more than one. */
+  readonly heldSides?: readonly GameSide[] | undefined;
   readonly seats: readonly IMatchSeat[];
   /** A co-op mission, whose other side is the computer. */
   readonly mission: boolean;
@@ -39,6 +41,7 @@ export function networkedResultControls({
   session,
   playerId,
   side,
+  heldSides = [],
   seats,
   mission,
   enabled,
@@ -62,10 +65,10 @@ export function networkedResultControls({
   );
   if (side === null || isExtraSide(side))
     return { claim: null, notice: null, ruling };
-  const answer = (winner: VictoryWinner | null) =>
+  const answerAs = (speaker: typeof side) => (winner: VictoryWinner | null) =>
     onSend(
       declareResultIntent(playerId, {
-        side: `${side}`,
+        side: `${speaker}`,
         winner: winner === null ? null : `${winner}`,
       }),
     );
@@ -75,8 +78,14 @@ export function networkedResultControls({
       (seat) =>
         seat.kind === 'human' &&
         seat.occupant &&
-        localSideFromSeats(seats, seat.occupant.playerId) !== side,
+        localSidesFromSeats(seats, seat.occupant.playerId).some(
+          (other) => other !== side,
+        ),
     );
+  // A claim is answered at once by the friend at the same computer.
+  const by = session.currentState.victoryProposal?.by;
+  const other = side === GameSide.Player ? GameSide.Opponent : GameSide.Player;
+  const answerer = by === side && heldSides.includes(other) ? other : side;
   return {
     claim: rivalAnswers && (
       <DeclareResultControl
@@ -87,15 +96,15 @@ export function networkedResultControls({
         offers={(winner) =>
           !concedeRefusal || winner === side || winner === 'draw'
         }
-        onDeclare={answer}
+        onDeclare={answerAs(side)}
       />
     ),
     notice: (
       <ResultProposalNotice
         session={session}
-        side={side}
+        side={answerer}
         enabled={enabled}
-        onAnswer={answer}
+        onAnswer={answerAs(answerer)}
       />
     ),
     ruling,

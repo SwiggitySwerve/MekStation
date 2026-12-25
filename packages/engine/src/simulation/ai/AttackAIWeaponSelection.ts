@@ -1,5 +1,6 @@
 import type { IHexGrid } from '@/types/gameplay';
 
+import { spheroidGunBlockedReason } from '@/utils/gameplay/aerospace/spheroidGuns';
 import { hasAmmoForAI } from '@/utils/gameplay/ammoTracking/weapons';
 import {
   hullDownLegWeaponBlockedReason,
@@ -141,6 +142,7 @@ export function createWeaponPlanningLegalityCheck(
     }
 
     if (
+      spheroidGunBlockedReason(attacker, target, weapon) !== undefined ||
       hullDownLegWeaponBlockedReason(attacker.hullDown, weapon) !== undefined
     ) {
       return false;

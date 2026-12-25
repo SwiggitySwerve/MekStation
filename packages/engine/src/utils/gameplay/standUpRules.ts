@@ -64,7 +64,7 @@ export function movementAttemptsStandUp(
   );
 }
 
-/** The session roster, including pilot skill, is authoritative at commit. */
+/** The stand-up roll of a unit in a battle with a roster. */
 export function projectRosterStandUpPsr(
   unitState: IUnitGameState,
   unit: Pick<IGameUnit, 'piloting' | 'unitType'>,
@@ -75,7 +75,7 @@ export function projectRosterStandUpPsr(
 ): IStandUpPsrProjection {
   return projectStandUpPsr({
     unitState,
-    unitPiloting: unit.piloting,
+    unitPiloting: unitState.piloting ?? unit.piloting,
     unitType: unit.unitType,
     movementCapability,
     standUpMode,

@@ -59,7 +59,7 @@ describe('PendingPeerTracker', () => {
     );
     let fired = false;
 
-    tracker.markPending('p1', 'alpha-1', () => {
+    tracker.markPending('p1', ['alpha-1'], () => {
       fired = true;
     });
     sched.advance(59_999);
@@ -78,9 +78,9 @@ describe('PendingPeerTracker', () => {
       sched.schedule,
       sched.cancel,
     );
-    const entry = tracker.markPending('p1', 'alpha-1', () => {});
+    const entry = tracker.markPending('p1', ['alpha-1'], () => {});
     expect(entry.playerId).toBe('p1');
-    expect(entry.slotId).toBe('alpha-1');
+    expect(entry.slotIds).toEqual(['alpha-1']);
     expect(tracker.isPending('p1')).toBe(true);
     expect(tracker.size()).toBe(1);
   });
@@ -93,7 +93,7 @@ describe('PendingPeerTracker', () => {
       sched.cancel,
     );
     let fired = false;
-    tracker.markPending('p1', 'alpha-1', () => {
+    tracker.markPending('p1', ['alpha-1'], () => {
       fired = true;
     });
     expect(tracker.clearPending('p1')).toBe(true);
@@ -115,13 +115,13 @@ describe('PendingPeerTracker', () => {
       sched.cancel,
     );
     let captured: IPendingPeerEntry | null = null;
-    tracker.markPending('p1', 'alpha-1', (e) => {
+    tracker.markPending('p1', ['alpha-1'], (e) => {
       captured = e;
     });
     sched.advance(100);
     expect(captured).not.toBeNull();
     expect(captured!.playerId).toBe('p1');
-    expect(captured!.slotId).toBe('alpha-1');
+    expect(captured!.slotIds).toEqual(['alpha-1']);
     // Entry was removed before the callback fired.
     expect(tracker.isPending('p1')).toBe(false);
   });
@@ -134,8 +134,8 @@ describe('PendingPeerTracker', () => {
       sched.cancel,
     );
     const fires: string[] = [];
-    tracker.markPending('p1', 'alpha-1', () => fires.push('first'));
-    tracker.markPending('p1', 'alpha-1', () => fires.push('second'));
+    tracker.markPending('p1', ['alpha-1'], () => fires.push('first'));
+    tracker.markPending('p1', ['alpha-1'], () => fires.push('second'));
     sched.advance(200);
     expect(fires).toEqual(['second']);
   });
@@ -147,8 +147,8 @@ describe('PendingPeerTracker', () => {
       sched.schedule,
       sched.cancel,
     );
-    tracker.markPending('p1', 'alpha-1', () => {});
-    tracker.markPending('p2', 'bravo-1', () => {});
+    tracker.markPending('p1', ['alpha-1'], () => {});
+    tracker.markPending('p2', ['bravo-1'], () => {});
     const snap = tracker.getAllPending();
     expect(snap.length).toBe(2);
     expect(snap.map((e) => e.playerId).sort()).toEqual(['p1', 'p2']);
@@ -162,10 +162,10 @@ describe('PendingPeerTracker', () => {
       sched.cancel,
     );
     let fires = 0;
-    tracker.markPending('p1', 'alpha-1', () => {
+    tracker.markPending('p1', ['alpha-1'], () => {
       fires += 1;
     });
-    tracker.markPending('p2', 'bravo-1', () => {
+    tracker.markPending('p2', ['bravo-1'], () => {
       fires += 1;
     });
     tracker.clearAll();
@@ -181,7 +181,7 @@ describe('PendingPeerTracker', () => {
       sched.schedule,
       sched.cancel,
     );
-    tracker.markPending('p1', 'alpha-1', () => {
+    tracker.markPending('p1', ['alpha-1'], () => {
       throw new Error('listener exploded');
     });
     expect(() => sched.advance(200)).not.toThrow();

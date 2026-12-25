@@ -12,7 +12,7 @@ import type { IMission } from '@/types/campaign/Mission';
 
 import {
   isRosterPilotDeployable,
-  isRosterPilotSalaryEligible,
+  isRosterPilotPresent,
 } from '@/lib/campaign/personnel/statusRules';
 import {
   EXPERIENCE_RANK,
@@ -22,7 +22,6 @@ import {
 import { createDailyRandom } from '@/lib/campaign/utils/campaignRng';
 import { buildPilotLookup } from '@/lib/campaign/utils/pilotLookup';
 import { rollVeteranAbility } from '@/lib/spa/random';
-import { CampaignPilotStatus } from '@/types/campaign/CampaignPilotStatus';
 import { MarketExperienceLevel } from '@/types/campaign/markets/marketTypes';
 
 import type { ICampaignDayStores } from '../campaignDayStores';
@@ -124,11 +123,7 @@ export function createServiceProcessor(
       }
 
       for (const entry of entries) {
-        if (
-          !isRosterPilotSalaryEligible(entry) ||
-          entry.status === CampaignPilotStatus.MIA
-        )
-          continue;
+        if (!isRosterPilotPresent(entry)) continue;
         const worked = finishJobs(entry, jobs.get(entry.pilotId) ?? 0, options);
         const patch: Partial<ICampaignRosterEntry> = {
           ...worked,

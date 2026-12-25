@@ -14,6 +14,7 @@ import {
 import type { ISlideBattle } from './gameSessionSlideBattle';
 import type { ISlideObstacle } from './movement/skidSlide';
 
+import { skillsInBattle } from './crewSeats';
 import { determineArc } from './firingArcs';
 import { forecastPsrTargetNumber } from './movement/movementCheckForecast';
 import { squadAltitude } from './movement/squadFlight';
@@ -126,9 +127,7 @@ export function chargeTarget(
   const attacker = units[unitId]!;
   const target = units[targetId]!;
   const skill = (id: string): number =>
-    session.units?.find((entry) => entry.id === id)?.piloting ??
-    units[id]?.piloting ??
-    5;
+    skillsInBattle(session, id).piloting ?? 5;
   const facts = physicalAttackCircumstances(
     { ...attacker, position: from },
     target,

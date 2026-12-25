@@ -346,8 +346,7 @@ export class InteractiveSession
       gameUnits,
       playerUnits,
       opponentUnits,
-      config.environmentalConditions?.temperature,
-      config.environmentalConditions?.atmosphere,
+      config.environmentalConditions,
     );
 
     this.session = createGameSession(config, gameUnitsWithCombatSeeds, {
@@ -874,6 +873,7 @@ export class InteractiveSession
   giveUnitOrder = (
     unitId: string,
     order: UnitOrder | MovementStateOrder,
+    troopers?: number,
   ): void => {
     assertActiveUnit(this.session, unitId);
     this.assertActiveForAction();
@@ -882,10 +882,16 @@ export class InteractiveSession
       return;
     }
     this.runtimeContext.setSession(
-      giveUnitOrder(this.session, unitId, order, {
-        d6Roller: this.d6Roller ?? (() => this.random.nextInt(6) + 1),
-        grid: this.grid,
-      }),
+      giveUnitOrder(
+        this.session,
+        unitId,
+        order,
+        {
+          d6Roller: this.d6Roller ?? (() => this.random.nextInt(6) + 1),
+          grid: this.grid,
+        },
+        troopers,
+      ),
     );
   };
 
