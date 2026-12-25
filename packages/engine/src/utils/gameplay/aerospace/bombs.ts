@@ -282,8 +282,7 @@ export function withStoresLoaded<
 
 /**
  * The aircraft with one bomb fewer: one that slows it while it has one of the
- * type, then one of its bay. MegaMek lets the player pick between the two; no
- * one gains by the other order.
+ * type, then one of its bay. MegaMek lets the player pick between the two.
  */
 export function withBombDropped<T extends Carrier>(
   unit: T,
