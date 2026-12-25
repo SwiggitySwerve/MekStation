@@ -14,7 +14,10 @@ import {
   credentialExpiry,
 } from '@/lib/multiplayer/credentialExpiry';
 import { createReconnector } from '@/lib/multiplayer/reconnector';
-import { startSilenceDeadline } from '@/lib/multiplayer/silenceDeadline';
+import {
+  startOpenDeadline,
+  startSilenceDeadline,
+} from '@/lib/multiplayer/silenceDeadline';
 import { credentialProtocols } from '@/lib/multiplayer/socketCredentialProtocol';
 import {
   isCampaignWireEvent,
@@ -328,8 +331,10 @@ export function connectCampaignSyncTransport(
     // Every handler ignores a socket that has since been replaced or given up.
     let abandoned = false;
     const stale = (): boolean => abandoned || current !== socket;
-    // What the end of this socket does, whether it closed or went silent.
-    const lost = (): void => {
+    let opened = false;
+    // What the end of this socket does: it closed, went silent or, `unsent`,
+    // never opened, so that everything still waits to be sent on the next one.
+    const lost = (unsent = false): void => {
       stopSilence();
       stopHeartbeat();
       adoptRenewedBearer();
@@ -341,24 +346,26 @@ export function connectCampaignSyncTransport(
       if (!reconnecting) {
         setReconnecting(true);
         // Whoever waits for an answer to something already sent will not get it.
-        emitError(new Error('Campaign connection lost; reconnecting'));
+        if (!unsent)
+          emitError(new Error('Campaign connection lost; reconnecting'));
       }
       // An error listener may have closed the transport.
       if (!closed) reconnector.lost();
     };
-    // Started at the socket's creation, so one that never opens is covered. A
-    // silent socket's close() may not fire onclose for a long time, so it is
-    // not waited for.
-    const expectFrame = (): void => {
+    // Started at the socket's creation, so one that never opens is covered; it
+    // is given up sooner. A silent socket's close() may not fire onclose for a
+    // long time, so it is not waited for.
+    const expectFrame = (startDeadline = startSilenceDeadline): void => {
       stopSilence();
-      cancelSilence = startSilenceDeadline(() => {
+      cancelSilence = startDeadline(() => {
         abandoned = true;
         current.close();
-        lost();
+        lost(!opened);
       });
     };
     current.onopen = () => {
       if (stale() || closed) return;
+      opened = true;
       // The server beats every socket, so silence from here on means it died.
       expectFrame();
       setReconnecting(false);
@@ -442,7 +449,7 @@ export function connectCampaignSyncTransport(
     current.onclose = () => {
       if (!stale()) lost();
     };
-    expectFrame();
+    expectFrame(startOpenDeadline);
   };
   const finish = (): void => {
     reconnector.stop();

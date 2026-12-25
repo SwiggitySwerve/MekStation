@@ -31,6 +31,7 @@ const { parse: parseQuery } = require('node:querystring');
 const { assertPortNotReserved } = require('./reservedPorts.js');
 const {
   WS_PROTOCOL_VERSION,
+  WS_SIGN_IN_REFUSED,
   readCredentialProtocol,
   traceSocket,
   verifyWireToken,
@@ -669,6 +670,19 @@ async function startMultiplayerHttpServer({
   }
 
   /**
+   * Open the socket only to close it with WS_SIGN_IN_REFUSED: a browser hides
+   * the status of a refused upgrade from the page, which could then not tell a
+   * refused sign-in from a server it cannot reach. No handler is bound, so
+   * nothing the client sends is read.
+   */
+  function refuseSignIn(req, socket, head) {
+    wss.handleUpgrade(req, socket, head, (ws) => {
+      ws.on('error', () => ws.terminate());
+      ws.close(WS_SIGN_IN_REFUSED, 'sign-in-refused');
+    });
+  }
+
+  /**
    * Verify a multiplayer token, attach request metadata, and complete WS setup.
    */
   function attachVerifiedMpUpgrade(
@@ -689,11 +703,7 @@ async function startMultiplayerHttpServer({
       rejectUpgrade(socket, '400 Bad Request');
       return;
     }
-    // Wave 2: cryptographically verify the bearer token before
-    // upgrading. On failure, return 401 over the raw socket so the
-    // client sees a clean rejection (the handshake never completes,
-    // so there's no WS frame to send — this is the standard ws
-    // server pattern).
+    // Verify the bearer token before anything else is done for it.
     const channel = firstQueryValue(parsedUrl.query.channel);
     const expectedScope =
       channel === 'campaign'
@@ -711,7 +721,10 @@ async function startMultiplayerHttpServer({
       console.warn(
         `[mp-socket] upgrade rejected matchId=${matchId} reason=${verification.reason}`,
       );
-      rejectUpgrade(socket, '401 Unauthorized');
+      // A campaign's page sends its waiting orders as soon as the socket
+      // opens, so its refusal stays outside.
+      if (channel === 'campaign') rejectUpgrade(socket, '401 Unauthorized');
+      else refuseSignIn(req, socket, head);
       return;
     }
     // eslint-disable-next-line no-console

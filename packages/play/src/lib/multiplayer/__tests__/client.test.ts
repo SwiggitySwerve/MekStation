@@ -27,9 +27,16 @@ import {
   RECONNECT_INITIAL_MS,
   RECONNECT_MAX_MS,
   REPLAY_CHUNK_SIZE,
+  SOCKET_OPEN_TIMEOUT_MS,
 } from '@/types/multiplayer/Protocol';
 
-import { connect, SIGN_IN_EXPIRED, type IClientWebSocket } from '../client';
+import {
+  connect,
+  SIGN_IN_EXPIRED,
+  SIGN_IN_REFUSED,
+  type IClientWebSocket,
+} from '../client';
+import { WS_SIGN_IN_REFUSED } from '../socketCredentialProtocol';
 import {
   credentialProtocols,
   fromBase64Url,
@@ -42,7 +49,7 @@ jest.useFakeTimers();
 interface IMockSocket extends IClientWebSocket {
   inject(message: unknown): void;
   fireOpen(): void;
-  fireClose(): void;
+  fireClose(code?: number): void;
   sentRaw: string[];
 }
 
@@ -95,8 +102,8 @@ function makeMockSocketFactory(): {
       fireOpen() {
         socket.onopen?.({});
       },
-      fireClose() {
-        socket.onclose?.({});
+      fireClose(code) {
+        socket.onclose?.({ code });
       },
     };
     sockets.push(socket);
@@ -551,7 +558,7 @@ describe('multiplayer client', () => {
 
     // The socket dies before any receipt, and the client reconnects.
     f.lastSocket().fireClose();
-    jest.advanceTimersByTime(60_000);
+    jest.advanceTimersByTime(RECONNECT_INITIAL_MS);
     expect(f.socketsCreated).toBe(2);
     f.lastSocket().fireOpen();
     f.lastSocket().sentRaw.length = 0;
@@ -682,11 +689,11 @@ describe('multiplayer client', () => {
   });
 
   it.each([
-    ['stopped answering', true],
-    ['never opened', false],
+    ['stopped answering', true, HEARTBEAT_TIMEOUT_MS],
+    ['never opened', false, SOCKET_OPEN_TIMEOUT_MS],
   ])(
     'reconnects past a socket that %s and never reports its close',
-    (_name, opened) => {
+    (_name, opened, limit) => {
       const f = makeMockSocketFactory();
       const closes: unknown[] = [];
       const client = connect(
@@ -701,7 +708,9 @@ describe('multiplayer client', () => {
       dead.close = () => undefined;
       if (opened) dead.fireOpen();
 
-      jest.advanceTimersByTime(HEARTBEAT_TIMEOUT_MS + 1);
+      jest.advanceTimersByTime(limit - 1);
+      expect(closes).toHaveLength(0);
+      jest.advanceTimersByTime(1);
       expect(closes).toHaveLength(1);
       jest.advanceTimersByTime(5_000);
       const next = f.lastSocket();
@@ -2472,6 +2481,52 @@ describe('multiplayer client', () => {
     client.close();
   });
 
+  it('goes on trying past sockets that never open, and then sends the waiting order', () => {
+    const f = makeMockSocketFactory();
+    const client = connect(
+      'ws://localhost/x',
+      'm1',
+      { playerId: 'p1', token: 'tok' },
+      { socketFactory: f.factory },
+    );
+    const first = f.lastSocket();
+    first.fireOpen();
+    finishReplay(f);
+    client.send({ kind: 'AdvancePhase' });
+    first.fireClose();
+    // One wait and one limit bring at least one new socket each time.
+    const hung = [];
+    for (let round = 1; round <= 10; round += 1) {
+      const before = f.socketsCreated;
+      jest.advanceTimersByTime(RECONNECT_MAX_MS + SOCKET_OPEN_TIMEOUT_MS);
+      expect(f.socketsCreated).toBeGreaterThan(before);
+      hung.push(f.lastSocket());
+    }
+    // Opens just in time, and is then held to the longer limit.
+    while (f.lastSocket() === hung.at(-1)) jest.advanceTimersByTime(100);
+    const next = f.lastSocket();
+    const tries = f.socketsCreated;
+    jest.advanceTimersByTime(SOCKET_OPEN_TIMEOUT_MS - 200);
+    next.fireOpen();
+    finishReplay(f);
+    for (const socket of hung) {
+      socket.onopen?.({});
+      socket.onclose?.({});
+    }
+    jest.advanceTimersByTime(HEARTBEAT_TIMEOUT_MS - 1);
+    expect(f.socketsCreated).toBe(tries);
+    expect(next.readyState).toBe(1);
+    const orders = (socket: { sentRaw: string[] }) =>
+      socket.sentRaw
+        .map((raw) => JSON.parse(raw) as { kind: string; intentId?: string })
+        .filter((frame) => frame.kind === 'Intent')
+        .map((frame) => frame.intentId);
+    expect(orders(first)).toHaveLength(1);
+    expect(orders(next)).toEqual(orders(first));
+    expect(hung.flatMap(({ sentRaw }) => sentRaw)).toEqual([]);
+    client.close();
+  });
+
   it('is catching up, not reconnecting, from the new socket until its replay ends', () => {
     const { f, client } = droppedClient();
     expect(client.lifecycle().reconnectScheduled).toBe(true);
@@ -2610,6 +2665,23 @@ describe('multiplayer client', () => {
     expect(client.isReady()).toBe(true);
     expect(client.lifecycle().loadFailed).toBe(false);
     client.close();
+  });
+
+  it('stops when the server refuses the sign-in, and says so', () => {
+    const { f, client, closes } = droppedClient('tok');
+    client.send({ kind: 'AdvancePhase' });
+    jest.advanceTimersByTime(RECONNECT_MAX_MS);
+    expect(f.socketsCreated).toBe(2);
+    f.lastSocket().fireOpen();
+    f.lastSocket().fireClose(WS_SIGN_IN_REFUSED);
+    jest.advanceTimersByTime(RECONNECT_MAX_MS * 3);
+    expect(f.socketsCreated).toBe(2);
+    expect(closes.at(-1)).toEqual({
+      code: SIGN_IN_REFUSED,
+      reason: 'The server did not accept your sign-in.',
+    });
+    // Orders wait for the replay, so the refused socket carried none.
+    expect(intentIdsOn(f.lastSocket())).toEqual([]);
   });
 
   it('stops when the sign-in has expired, and says so', () => {
