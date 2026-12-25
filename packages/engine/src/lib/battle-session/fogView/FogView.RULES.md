@@ -20,9 +20,12 @@ the id of a unit the audience has never had a contact for.
 
 ## Rules
 
-- The members of a side share what any of them sees. Sight is the sight of
-  the battle rules (`utils/gameplay/visibility.ts`). Wrecks and units that
-  left the map see nothing.
+- The members of a side share what any of them sees, a unit the computer plays
+  for them included. Sight is the sight of the battle rules
+  (`utils/gameplay/visibility.ts`). Wrecks and units that left the map see
+  nothing.
+- The computer plays each unit on what its side sees now
+  (`viewerKnownSessionUnits`), on either side.
 - An enemy unit is first a **contact**: a place, a facing, how it moved and
   stands. It is **identified** (design, size, rough condition in quarters) and
   then known **exactly** (the record sheet), one step at each change of phase
