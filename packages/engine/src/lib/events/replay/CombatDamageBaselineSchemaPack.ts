@@ -175,6 +175,7 @@ const COMBAT_DAMAGE_PAYLOAD_SCHEMAS = {
         'neural_feedback',
         'myomer_booster',
         'suffocation',
+        'suicide_implants',
         'ejection',
       ]),
       consciousnessCheckRequired: z.boolean(),

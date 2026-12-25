@@ -424,6 +424,7 @@ export interface IPilotHitPayload {
     | 'neural_feedback'
     | 'myomer_booster'
     | 'suffocation'
+    | 'suicide_implants'
     | 'ejection';
   /** Consciousness check required? */
   readonly consciousnessCheckRequired: boolean;

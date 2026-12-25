@@ -49,7 +49,7 @@ import type { ICombatRangeHex } from './CombatProjectionInterfaces';
 import type { IMovementRangeHex } from './GameplayUIInterfaces';
 import type { IAttackInvalidPayload } from './GameSessionAttackEvents';
 import type { GamePhase, LockState } from './GameSessionCoreTypes';
-import type { UnitOrder } from './GameSessionMovementEvents';
+import type { OfferedUnitOrder } from './GameSessionMovementEvents';
 import type { IComponentDamageState } from './GameSessionStateTypes';
 import type {
   IHexCoordinate,
@@ -160,7 +160,9 @@ export interface ITacticalCommandContext {
   /** The unit could spot; it is the chosen enemy it may not spot. */
   readonly activeUnitSpotTargetRefused?: boolean;
   /** The orders for its own systems that the active unit may give. */
-  readonly activeUnitOrders?: readonly UnitOrder[];
+  readonly activeUnitOrders?: readonly OfferedUnitOrder[];
+  /** How many may set off their suicide implants, and what each number does. */
+  readonly activeUnitDetonation?: ICommandAmount;
   /** Map cursor selection — used only by preview, never by availability. */
   readonly selectedUnitId: string | null;
   /** Target the player is aiming at (attack commands). */
@@ -401,6 +403,14 @@ export interface ICommandCommitResult {
   readonly payload?: Readonly<Record<string, unknown>>;
 }
 
+/** A number the player picks as they confirm a command, from 1 to `max`. */
+export interface ICommandAmount {
+  readonly label: string;
+  readonly max: number;
+  /** What the command does with this number. */
+  readonly detail: (amount: number) => string;
+}
+
 /** Structured command payload forwarded alongside legacy action ids. */
 export type TacticalActionPayload = ICommandCommitResult['payload'];
 
@@ -449,7 +459,7 @@ export interface ITacticalCommand {
    * NOT touch the store directly. The dock takes the returned
    * `actionId` and optional `payload` and routes them through `onAction`.
    */
-  commit(ctx: ITacticalCommandContext): ICommandCommitResult;
+  commit(ctx: ITacticalCommandContext, amount?: number): ICommandCommitResult;
   /**
    * True if the command must show an explicit confirm step before
    * `commit` fires. Used for irreversible actions (charge, DFA,
@@ -461,6 +471,8 @@ export interface ITacticalCommand {
    * the command commits (for example, that it ends the unit's movement).
    */
   readonly confirmationDetail?: string;
+  /** Asks for a number in the confirmation step, and says what each one does. */
+  readonly confirmationAmount?: ICommandAmount;
   /** True if the command can be undone after commit. */
   readonly undoable: boolean;
   /**

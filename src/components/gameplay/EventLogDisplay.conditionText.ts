@@ -462,7 +462,10 @@ const CONDITIONS: Partial<Record<GameEventType, IConditionText>> = {
   ),
   [GameEventType.UnitOrderGiven]: condition<IUnitOrderGivenPayload>(
     'Unit order',
-    (p) => UNIT_ORDER_LOG_TEXT[p.order],
+    (p) =>
+      p.order === 'detonate' && p.troopers
+        ? `Suicide implants of ${p.troopers} ${p.troopers === 1 ? 'trooper' : 'troopers'} set off; they go before this turn's fire`
+        : UNIT_ORDER_LOG_TEXT[p.order],
   ),
   [GameEventType.FacingChanged]: condition<IFacingChangedPayload>(
     'Turned',

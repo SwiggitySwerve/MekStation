@@ -257,6 +257,7 @@ export const MOVEMENT_RULES = {
   [GameEventType.UnitOrderGiven]: orderRule({
     unitId: 'owner',
     order: 'owner',
+    troopers: 'owner',
   } satisfies Record<keyof IUnitOrderGivenPayload, Field>),
   [GameEventType.C3NetworkChosen]: orderRule({
     unitId: 'owner',
