@@ -184,13 +184,18 @@ test('two players launch a co-op mission, fight it and see it counted', async ({
     await host.goto(missionsPath);
     await expect(host.getByText('0 / 1')).toBeVisible();
 
-    const fight = async (board = false): Promise<string> => {
+    // The guest has a page open before there is a battle, and stays on it.
+    const fight = async (
+      waitsOn: 'missions' | 'launch',
+      board = false,
+    ): Promise<string> => {
       await pickForces(host, guest, launchPath);
       if (board) await chooseBoard(host, guest);
-      // The guest has the Missions page open before there is a battle.
-      const list = guest.waitForResponse(/\/matches\/[^/]+\/battles$/);
-      await guest.goto(missionsPath);
-      expect(await (await list).json()).toEqual({ battles: [] });
+      if (waitsOn === 'missions') {
+        const list = guest.waitForResponse(/\/matches\/[^/]+\/battles$/);
+        await guest.goto(missionsPath);
+        expect(await (await list).json()).toEqual({ battles: [] });
+      }
       await launchAndWatch(host);
       await expect(
         guest.getByRole('link', { name: 'Open Battle' }),
@@ -202,7 +207,7 @@ test('two players launch a co-op mission, fight it and see it counted', async ({
         sent.url().endsWith('/api/multiplayer/matches') &&
         sent.method() === 'POST',
     );
-    const lost = await fight(true);
+    const lost = await fight('missions', true);
     expect((await asked).postDataJSON()).toMatchObject({
       config: { mapRadius: 8, board: { name: 'Long Pond' } },
     });
@@ -237,7 +242,7 @@ test('two players launch a co-op mission, fight it and see it counted', async ({
 
     await host.goto(missionsPath);
     await expect(host.getByText('1 / 0')).toBeVisible();
-    expect(await fight()).not.toBe(lost);
+    expect(await fight('launch')).not.toBe(lost);
 
     // Last: a month of maintenance can break a 'Mech, which then stays home.
     await concede(host);

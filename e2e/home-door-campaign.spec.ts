@@ -40,10 +40,13 @@ test('a friend joins the co-op campaign over the home network', async ({
   const friend = await (await browser.newContext()).newPage();
   const refused: string[] = [];
   friend.on('response', (response) => {
-    // The battle page also asks for these lists and does without them.
+    // The battle page also asks for the first two lists and the launch page
+    // for the session's battles; both do without them.
     if (
       response.status() === 403 &&
-      !/\/api\/(forces|pilots)$/.test(response.url())
+      !/\/api\/(forces|pilots|multiplayer\/matches\/[^/]+\/battles)$/.test(
+        response.url(),
+      )
     )
       refused.push(response.url());
   });
