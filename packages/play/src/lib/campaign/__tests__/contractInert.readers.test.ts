@@ -198,12 +198,16 @@ const ALLOWED: Record<string, string> = {
     'signs an accepted offer; the accept command refuses an inert one, and co-op refuses a campaign that holds one',
   'lib/campaign/encounter/battleOpponents.ts':
     'names the enemy of a mission its caller already launches; never writes',
+  'lib/campaign/encounter/missionArrivals.ts':
+    'when the units of a battle its caller launches arrive; never writes',
   'lib/campaign/fastForward/fastForwardFixture.ts': 'test fixture builder',
   'stores/campaign/rentFacilitiesAction.ts':
     'asks rentFacilities, which rents only for selectActiveContracts',
   'components/gameplay/post-battle/ContractPanel.tsx':
     'shows a badge for a status its caller read; never writes',
   'pages-modules/gameplay/campaigns/missionLaunchPage.launch.ts':
+    'asks the rules owner, which knows no rule of a newer contract',
+  'pages/gameplay/games/[id]/review.tsx':
     'asks the rules owner, which knows no rule of a newer contract',
 };
 

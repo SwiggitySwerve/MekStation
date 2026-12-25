@@ -128,7 +128,9 @@ keep their old class, price and time.
   when the refit is cancelled before work starts (the refund covers them).
   Orders saved before this have no such orders and go on as before.
 - In a campaign that bars extinct parts a refit can still order one and then
-  waits until it is cancelled, as in MekHQ. The refit bar names such parts before
+  waits until it is cancelled, as in MekHQ. Only a part barred on the day of the
+  order waits so (`barredWhenOrdered`): what was paid for while it could be had
+  is looked for to the end. The refit bar names such parts before
   the order (`barredParts`).
 - Each new order gets a technician of its own ([refitTechnicians](refitTechnicians.ts)):
   the most skilled one on duty who has no refit yet, as maintenance hands out
@@ -145,7 +147,6 @@ keep their old class, price and time.
   end needs no roll. The order records the difficulty, so older orders finish without a
   roll. Work done before a failed roll still counts as started: nothing is paid
   back.
-- Not taken over: renting a better repair site.
 
 ## Pinned MekHQ
 

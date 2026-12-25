@@ -67,6 +67,8 @@ export interface ICampaignOptions
   readonly rentedKitchenPrice?: number;
   /** Monthly price of a rented squad of guards; absent or 0 means none for rent. */
   readonly rentedGuardPrice?: number;
+  /** Weekly price of a maintenance bay for a unit; absent or 0 means none for rent. */
+  readonly rentedRepairBayPrice?: number;
   readonly xpPerMission: number;
   readonly xpPerKill: number;
   readonly xpCostMultiplier: number;

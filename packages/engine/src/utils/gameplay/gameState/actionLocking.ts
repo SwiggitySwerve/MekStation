@@ -229,6 +229,10 @@ function applyRuntimeMovementPatch(
     ...next,
     ...accumulatedAltitudeControlMovementPatch(next, payload),
     ...accumulatedConversionMovementPatch(next, payload),
+    // A fall that cancels the change (`cancelConversion`): it did not convert.
+    ...(payload.source === 'rules_correction' && next.convertedThisTurn
+      ? { convertedThisTurn: undefined }
+      : {}),
   };
 }
 
