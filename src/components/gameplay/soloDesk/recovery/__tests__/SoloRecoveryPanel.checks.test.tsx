@@ -68,7 +68,7 @@ it('shows what happened in the last order, even with no order left', () => {
   expect(results).toHaveTextContent('3025-02-01: Ana has deserted.');
 });
 
-it('keeps the results of earlier orders, newest first and at most five in all', async () => {
+it('keeps the results of earlier orders, newest first', async () => {
   const receipt = (day: number) => ({
     id: `solo-recovery-${day}`,
     type: 'expense',
@@ -90,11 +90,11 @@ it('keeps the results of earlier orders, newest first and at most five in all', 
   );
   const results = screen.getByTestId('recovery-results');
   expect(results).toHaveTextContent('Result 7.');
-  await userEvent.click(screen.getByText('Earlier Order Results (4)'));
+  await userEvent.click(screen.getByText('Earlier Order Results (6)'));
   const shown = [...results.textContent!.matchAll(/Result (\d)\./g)].map(
     (match) => match[1],
   );
-  expect(shown).toEqual(['7', '6', '5', '4', '3']);
+  expect(shown).toEqual(['7', '6', '5', '4', '3', '2', '1']);
 });
 
 it('shows earlier results when the latest order had none', async () => {

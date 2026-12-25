@@ -36,9 +36,6 @@ export interface ISoloRecoveryPanelProps {
   readonly onRecover: (quoteId: string) => Promise<boolean>;
 }
 
-/** How many orders with results stay on the desk, the latest included. */
-const SHOWN_RESULTS = 5;
-
 type Outcome =
   | { readonly kind: 'done'; readonly title: string }
   | { readonly kind: 'unconfirmed' };
@@ -68,8 +65,7 @@ export function SoloRecoveryPanel({
   const earlier = orders
     .slice(0, -1)
     .filter((row) => row.notes)
-    .reverse()
-    .slice(0, SHOWN_RESULTS - (last ? 1 : 0));
+    .reverse();
   const hasResults = Boolean(last) || earlier.length > 0;
 
   useEffect(() => {
