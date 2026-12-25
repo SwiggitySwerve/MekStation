@@ -118,7 +118,6 @@ export function allUnitsLocked(state: IGameState): boolean {
   const activeUnits = Object.values(state.units).filter(
     (unit) =>
       getUnitOperability(unit).canAct &&
-      !unit.gotOffThisTurn &&
       !swarmSitsOutPhase(unit, state.phase) &&
       !demolitionSitsOutPhase(unit, state.phase) &&
       !chainWhipSitsOutPhase(unit, state.phase),

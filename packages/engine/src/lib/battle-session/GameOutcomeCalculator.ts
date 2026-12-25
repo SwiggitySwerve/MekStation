@@ -23,9 +23,9 @@ import {
 } from '@/utils/gameplay/battleSides';
 import { damageCreditsByEvent } from '@/utils/gameplay/combatStatistics';
 import { criticalHitEventCount } from '@/utils/gameplay/criticalHitEventCount';
-import { unitsPresent } from '@/utils/gameplay/gameState/passengerState';
 import { missionResult } from '@/utils/gameplay/objectives/missionResult';
 import { evaluateObjectiveOutcome } from '@/utils/gameplay/objectives/objectiveEngine';
+import { unitsPresent } from '@/utils/gameplay/transport/passengers';
 import {
   hasReachedTurnLimit,
   resolveTurnLimitWinner,
