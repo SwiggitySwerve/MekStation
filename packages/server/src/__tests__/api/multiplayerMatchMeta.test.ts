@@ -102,7 +102,7 @@ async function seed(
     status,
     createdAt: new Date().toISOString(),
     updatedAt: new Date().toISOString(),
-    // Full-metadata controls are known-off; fog-on refusal rows are below.
+    // Full-metadata controls are known-off; hidden-information rows are below.
     config: { mapRadius: 8, turnLimit: 20, fogOfWar: false },
     layout: '1v1',
     ...(status === 'lobby' ? { roomCode: 'ABCD23' } : {}),
@@ -288,43 +288,80 @@ describe('GET match metadata privacy', () => {
       JSON.stringify([listing.result.body, invite.result.body]),
     ).not.toMatch(/unitBootstrap|coopCampaign|SECRET|987654321/);
   });
-  describe('B14-0A fog-on containment', () => {
+  describe('a match with hidden information', () => {
     const FOG = { mapRadius: 8, turnLimit: 20, fogOfWar: true };
-    function expectFogRefused(result: { statusCode: number; body: unknown }) {
-      expect(result.statusCode).toBe(403);
-      expect(result.body).toStrictEqual({
-        error: 'fog-projection-unavailable',
+    const force = (side: 'player' | 'opponent') => ({
+      unitId: `${side}-unit`,
+      unitRef: `${side}-design`,
+      side,
+      name: `${side}-name`,
+      pilotRef: `${side}-pilot`,
+      gunnery: 4,
+      piloting: 5,
+    });
+    const unitBootstrap = [force('player'), force('opponent')];
+
+    /** The body is the match with only `side`'s units, and no other word. */
+    async function expectOneSide(
+      wire: string,
+      meta: IMatchMeta,
+      side: 'player' | 'opponent',
+    ) {
+      const { req, res, result } = request(wire);
+      await handler(req, res);
+      expect(result.statusCode).toBe(200);
+      expect(result.body).toEqual({
+        meta: { ...meta, unitBootstrap: [force(side)] },
       });
-      expect(JSON.stringify(result.body)).not.toMatch(
-        /hidden-opfor|atlas-as7-d|SECRET|gunnery|startHex|987654321/,
-      );
+      const other = side === 'player' ? 'opponent' : 'player';
+      for (const word of ['design', 'name', 'pilot', 'unit']) {
+        expect(JSON.stringify(result.body)).not.toContain(`${other}-${word}`);
+      }
     }
 
-    it.each<MatchStatus>(['lobby', 'active', 'completed'])(
-      'refuses a seated player in a %s fog-on match after membership',
-      async (status) => {
-        await seed(status, { config: FOG });
-        const { req, res, result } = request(player.wire);
-        await handler(req, res);
-        expectFogRefused(result);
-      },
-    );
+    it('gives each player only their own side, the host too', async () => {
+      const meta = await seed('active', { config: FOG, unitBootstrap });
+      await expectOneSide(host.wire, meta, 'player');
+      await expectOneSide(player.wire, meta, 'opponent');
+    });
 
-    it('refuses the GM/host without a playing seat when fog is on', async () => {
-      await seed('active', {
+    it('names no unit in the lobby, where seats change hands', async () => {
+      const meta = await seed('lobby', { config: FOG, unitBootstrap });
+      for (const caller of [host, player]) {
+        const { req, res, result } = request(caller.wire);
+        await handler(req, res);
+        expect(result.body).toEqual({ meta: { ...meta, unitBootstrap: [] } });
+      }
+    });
+
+    it('gives a host who does not play every unit', async () => {
+      const meta = await seed('active', {
         config: FOG,
+        unitBootstrap,
+        sideAssignments: [{ playerId: player.playerId, side: 'opponent' }],
         seats: addSpectatorSeat(
-          occupySeat(defaultSeats('1v1'), 'alpha-1', player.ref),
+          occupySeat(defaultSeats('1v1'), 'bravo-1', player.ref),
           host.ref,
         ),
       });
       const { req, res, result } = request(host.wire);
       await handler(req, res);
-      expectFogRefused(result);
+      expect(result.statusCode).toBe(200);
+      expect(result.body).toEqual({ meta });
     });
 
-    it('gives an outsider the generic denial, never the fog reason', async () => {
-      await seed('active', { config: FOG });
+    it('gives everybody every unit once the match is completed', async () => {
+      const meta = await seed('completed', { config: FOG, unitBootstrap });
+      for (const caller of [host, player]) {
+        const { req, res, result } = request(caller.wire);
+        await handler(req, res);
+        expect(result.statusCode).toBe(200);
+        expect(result.body).toEqual({ meta });
+      }
+    });
+
+    it('gives an outsider the generic denial', async () => {
+      await seed('active', { config: FOG, unitBootstrap });
       const { req, res, result } = request(outsider.wire);
       await handler(req, res);
       expectDenied(result);

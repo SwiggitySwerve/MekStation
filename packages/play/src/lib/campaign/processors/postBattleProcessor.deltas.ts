@@ -8,6 +8,7 @@
 
 import type { ICampaign } from '@/types/campaign/Campaign';
 import type { ICampaignRosterEntry } from '@/types/campaign/CampaignRosterEntry';
+import type { IRosterUnitProjection } from '@/types/campaign/RosterUnitProjection';
 import type { IUnitCombatState } from '@/types/campaign/UnitCombatState';
 import type {
   ICombatOutcome,
@@ -18,6 +19,12 @@ import type { IPilot } from '@/types/pilot/PilotInterfaces';
 import type { IUnitReport } from '@/utils/gameplay/postBattleReport';
 
 import { readDeltaExitReason } from '@/lib/battle-session/outcome/deltaExitReason';
+import { MedicalSystem } from '@/lib/campaign/medical/medicalTypes';
+import {
+  fightingCrew,
+  rollWreckHits,
+} from '@/lib/campaign/personnel/vehicleCrew';
+import { createKeyedRandom } from '@/lib/campaign/utils/campaignRng';
 import { buildPilotLookup } from '@/lib/campaign/utils/pilotLookup';
 import { PilotFinalStatus } from '@/types/combat/CombatOutcome';
 import { battleResultForSide } from '@/types/gameplay/BattleResult';
@@ -42,10 +49,11 @@ function buildBattleRecord(
   outcome: ICombatOutcome,
   delta: IUnitCombatDelta,
   report: IUnitReport | undefined,
+  /** How this person came out; a crew member's is not the driver's. */
+  pilotState: IUnitCombatDelta['pilotState'] = delta.pilotState,
 ): IPilotBattleRecord {
   const survived =
-    !delta.pilotState.killed &&
-    delta.pilotState.finalStatus !== PilotFinalStatus.KIA;
+    !pilotState.killed && pilotState.finalStatus !== PilotFinalStatus.KIA;
   const ejected = readDeltaExitReason(outcome, delta) === 'ejected';
   const result = battleResultForSide(outcome.report.winner);
   const team = outcome.unitDeltas.filter((d) => d.side === GameSide.Player);
@@ -79,6 +87,40 @@ function buildBattleRecord(
   };
 }
 
+/**
+ * How a member of a vehicle's crew other than its driver came out. The battle
+ * tracks the driver only; the others are hurt when the vehicle is destroyed
+ * or its crew killed (`ResolveScenarioTracker.java:995-1062`). The roll is
+ * the match's and the person's own, so it repeats.
+ */
+function crewState(
+  campaign: ICampaign,
+  matchId: string,
+  pilotId: string,
+  delta: IUnitCombatDelta,
+): IUnitCombatDelta['pilotState'] {
+  const hits =
+    delta.destroyed || delta.pilotState.killed
+      ? rollWreckHits(
+          createKeyedRandom(campaign, `wreck-crew:${matchId}:${pilotId}`),
+          // Alternate counts as advanced here (`CampaignOptions.java:316`).
+          campaign.options.medicalSystem === MedicalSystem.ADVANCED ||
+            campaign.options.medicalSystem === MedicalSystem.ALTERNATE,
+        )
+      : 0;
+  const killed = hits >= 6;
+  return {
+    conscious: !killed,
+    wounds: hits,
+    killed,
+    finalStatus: killed
+      ? PilotFinalStatus.KIA
+      : hits > 0
+        ? PilotFinalStatus.Wounded
+        : PilotFinalStatus.Active,
+  };
+}
+
 export interface IOutcomeDeltaApplicationContext {
   readonly campaign: ICampaignWithBattleState;
   readonly outcome: ICombatOutcome;
@@ -90,12 +132,16 @@ export interface IOutcomeDeltaApplicationContext {
   readonly writesVault: boolean;
   /** The campaign roster the pilot patches are computed from. */
   readonly roster: readonly ICampaignRosterEntry[];
+  /** The campaign's units, which say who else is aboard a vehicle. */
+  readonly units?: readonly IRosterUnitProjection[];
   /** The vault pilots the career records are written for. */
   readonly pilots: readonly IPilot[];
 }
 
 export interface IOutcomeDeltaApplicationResult {
   readonly pilotPatches: Map<string, Partial<ICampaignRosterEntry>>;
+  /** The unit deltas again for the crew besides the driver, a person each. */
+  readonly crewDeltas: readonly IUnitCombatDelta[];
   readonly battleRecords: Map<string, IPilotBattleRecord>;
   readonly pilotsUpdated: string[];
   readonly unitsUpdated: string[];
@@ -112,6 +158,7 @@ export function applyOutcomeDeltas({
   nowIso,
   writesVault,
   roster,
+  units = [],
   pilots,
 }: IOutcomeDeltaApplicationContext): IOutcomeDeltaApplicationResult {
   const pilotsByPilotId = buildPilotLookup(pilots);
@@ -122,6 +169,7 @@ export function applyOutcomeDeltas({
     outcome.report.units.map((u) => [u.unitId, u]),
   );
   const pilotPatches = new Map<string, Partial<ICampaignRosterEntry>>();
+  const crewDeltas: IUnitCombatDelta[] = [];
   const battleRecords = new Map<string, IPilotBattleRecord>();
   const pilotsUpdated: string[] = [];
   const unitsUpdated: string[] = [];
@@ -129,6 +177,11 @@ export function applyOutcomeDeltas({
   const skippedNonFiniteLocations: ISkippedNonFiniteUnitLocation[] = [];
   const rosterUnitIdOf = new Map(
     plan.writes.map((write) => [write.delta, write.rosterUnitId]),
+  );
+
+  // Whoever the battle tracked is credited through their own delta only.
+  const trackedIds = new Set(
+    outcome.unitDeltas.map((delta) => delta.pilotRef ?? delta.unitId),
   );
 
   for (const delta of outcome.unitDeltas) {
@@ -202,6 +255,45 @@ export function applyOutcomeDeltas({
     // units are not written.
     const rosterUnitId = rosterUnitIdOf.get(delta);
     if (rosterUnitId === undefined) continue;
+    // A vehicle's named crew share the mission, its experience and its kills:
+    // MekHQ credits each kill to everyone aboard (`assignKills`,
+    // `ResolveScenarioTracker.java:829-872`).
+    const aboard = fightingCrew(
+      units.find((unit) => unit.unitId === rosterUnitId),
+      roster,
+    );
+    for (const member of aboard) {
+      const memberId = member.pilotId;
+      if (trackedIds.has(memberId)) continue;
+      const state = crewState(campaign, outcome.matchId, memberId, delta);
+      crewDeltas.push({ ...delta, pilotRef: memberId, pilotState: state });
+      const record = pilotsByPilotId.get(memberId) ?? null;
+      const result = applyPilotDelta({
+        campaign,
+        matchId: outcome.matchId,
+        pilotId: memberId,
+        delta: { ...delta, pilotState: state },
+        outcomeWonByPlayer: wonByPlayer,
+        entry: member,
+        pilot: record,
+        killCount: reportUnitsById.get(delta.unitId)?.kills ?? 0,
+      });
+      if (!result) continue;
+      pilotPatches.set(memberId, result.patch);
+      pilotsUpdated.push(memberId);
+      if (record && writesVault) {
+        battleRecords.set(
+          memberId,
+          buildBattleRecord(
+            campaign,
+            outcome,
+            delta,
+            reportUnitsById.get(delta.unitId),
+            state,
+          ),
+        );
+      }
+    }
     try {
       const next = applyUnitDelta(
         unitStates[rosterUnitId],
@@ -235,6 +327,7 @@ export function applyOutcomeDeltas({
 
   return {
     pilotPatches,
+    crewDeltas,
     battleRecords,
     pilotsUpdated,
     unitsUpdated,

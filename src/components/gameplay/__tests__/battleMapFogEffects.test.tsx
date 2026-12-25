@@ -6,8 +6,9 @@
  * `lastKnown` / `hidden`, or no token at all) gets no attack effect, damage
  * number, crit, pilot, heat or persistent effect, and its accessible text
  * carries only what the fog model gives the viewer (the last-known hex, not
- * the live hex or facing). Destruction stays visible: the server fog filter
- * delivers a reduced `UnitDestroyed` for out-of-sight units.
+ * the live hex or facing). A destruction the viewer was told of stays visible
+ * after the unit goes out of sight; the fog filter delivers no
+ * `UnitDestroyed` for a unit the viewer did not know at the time.
  */
 import { act, render, renderHook, screen } from '@testing-library/react';
 import React from 'react';
@@ -417,7 +418,7 @@ describe('unit token effects under fog', () => {
     expect(container.querySelector('[data-testid="startup-pulse"]')).toBeNull();
   });
 
-  it('still marks a last-known contact destroyed (reduced UnitDestroyed is delivered)', () => {
+  it('marks a last-known contact destroyed if the viewer was told', () => {
     const { container } = renderToken(fogged('enemy', 'lastKnown'), [
       gameEvent('kill', GameEventType.UnitDestroyed, {
         unitId: 'enemy',

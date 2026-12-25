@@ -66,6 +66,12 @@
     {
       "id": "ultra-ac-5",
       "location": "RIGHT_TORSO"
+    },
+    {
+      "id": "retractable-blade",
+      "location": "RIGHT_ARM",
+      "slots": [4, 5, 6, 7, 8],
+      "isOmniPodMounted": true
     }
   ],
   "criticalSlots": {
@@ -187,5 +193,7 @@
   "componentTechBases": {
     "chassis": "CLAN",
     "engine": "CLAN"
-  }
+  },
+  "isOmni": true,
+  "baseChassisHeatSinks": 12
 }

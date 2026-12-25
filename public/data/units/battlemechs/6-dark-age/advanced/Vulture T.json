@@ -190,5 +190,8 @@
   },
   "mulId": 7726,
   "role": "Missile Boat",
-  "source": "RG10"
+  "source": "RG10",
+  "isOmni": true,
+  "baseChassisHeatSinks": 12,
+  "clanName": "Mad Dog"
 }

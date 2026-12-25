@@ -8,9 +8,13 @@ import type {
   ICapturedPerson,
   ICapturedRansomOffer,
 } from '@/types/campaign/Prisoner';
-import type { ICombatOutcome } from '@/types/combat/CombatOutcome';
+import type {
+  ICombatOutcome,
+  IUnitCombatDelta,
+} from '@/types/combat/CombatOutcome';
 
 import { CampaignPilotStatus } from '@/types/campaign/CampaignInterfaces';
+import { CampaignType } from '@/types/campaign/CampaignType';
 import {
   isTerminalMissionStatus,
   MissionStatus,
@@ -19,8 +23,11 @@ import { MarketExperienceLevel } from '@/types/campaign/markets/marketTypes';
 import { GameSide } from '@/types/gameplay';
 import { itemAt } from '@/utils/indexed';
 
+import { isClanFaction } from '../../starmap/factionNames';
+import { homeFaction } from '../homeFaction';
 import { createDailyRandom, type RandomFn } from '../utils/campaignRng';
 import { captureContract, isFound, leftOnField } from './capture';
+import { capturingForce, defectionChance, factionKind, rollFate } from './fate';
 import {
   hasActiveContract,
   isMonthlyOfferMade,
@@ -33,19 +40,100 @@ type RosterPatches = ReadonlyMap<string, Partial<ICampaignRosterEntry>>;
 /** The enemy asks ten times a person's value during a contract (PrisonerRansomEvent.java:59, e7adc2c). */
 const CAPTIVE_RANSOM_MULTIPLIER = 10;
 
+/** Someone of ours who will never come back from being taken. */
+export interface ILostPerson {
+  readonly pilotId: string;
+  /** What their roster entry says from now on. */
+  readonly patch: Pick<ICampaignRosterEntry, 'status' | 'departureReason'>;
+  /** The day report's sentence. */
+  readonly news: string;
+}
+
+/**
+ * The faction one of ours is from: a recruit keeps theirs, and everyone else
+ * is of the faction the campaign serves, or of the company's kind when it names
+ * none.
+ */
+function originOf(entry: ICampaignRosterEntry, campaign: ICampaign): string {
+  if (entry.originFaction !== undefined) return entry.originFaction;
+  const home = homeFaction(campaign);
+  if (home !== undefined) return home;
+  const own = capturingForce(campaign);
+  return own === CampaignType.CLAN
+    ? 'Clan'
+    : own === CampaignType.MERCENARY
+      ? 'Mercenary'
+      : '';
+}
+
+/**
+ * What one of ours does in the enemy's hands, if anything but wait there:
+ * seppuku, bondsref, becoming the enemy's bondsman or changing sides
+ * (CapturePrisoners.java:335-390,478-499, e7adc2c). A Clan warrior who would
+ * change sides becomes a bondsman.
+ */
+function lostForGood(
+  campaign: ICampaign,
+  entry: ICampaignRosterEntry,
+  enemy: string,
+  random: RandomFn,
+): ILostPerson | undefined {
+  const origin = originOf(entry, campaign);
+  const captor = factionKind(enemy);
+  const year = campaign.currentDate.getUTCFullYear();
+  const fate = rollFate(origin, captor, year, random);
+  const defects =
+    fate === 'prisoner' &&
+    Math.floor(random() * defectionChance(origin, captor)) === 0;
+  if (fate === 'prisoner' && !defects) return undefined;
+  const { pilotId, pilotName } = entry;
+  const lost = (
+    status: CampaignPilotStatus,
+    departureReason: string,
+    news: string,
+  ): ILostPerson => ({
+    pilotId,
+    patch: { status, departureReason },
+    news,
+  });
+  if (fate === 'seppuku' || fate === 'bondsref')
+    return lost(
+      CampaignPilotStatus.KIA,
+      `performed ${fate}`,
+      `${pilotName} performed ${fate} rather than be held by ${enemy}.`,
+    );
+  return fate === 'bondsman' || isClanFaction(origin)
+    ? lost(
+        CampaignPilotStatus.MIA,
+        'become an enemy bondsman',
+        `${pilotName} is now a bondsman of ${enemy} and will not return.`,
+      )
+    : lost(
+        CampaignPilotStatus.Deserted,
+        'defected',
+        `${pilotName} changed sides to ${enemy}.`,
+      );
+}
+
 /**
  * Our people the enemy takes in this battle. Needs a contract, a defeat and
  * both prisoner options on. Whoever is left on the field is searched for, in the
  * cockpit too (CapturePrisoners.java:449-469); our rule: those not found walk
  * home. Not in co-op, where people belong to several players. The rolls follow
  * the day and the place on the roster: match and pilot ids differ when the
- * same campaign is played again.
+ * same campaign is played again. Someone taken is held, or lost for good on
+ * dice of their own, so that who is taken rolls as before. `crewDeltas` says
+ * how each of a vehicle's crew besides the driver came out.
  */
 export function captureOwnPeople(
   campaign: ICampaign,
   outcome: ICombatOutcome,
   roster: readonly ICampaignRosterEntry[],
-): readonly ICapturedPerson[] {
+  crewDeltas: readonly IUnitCombatDelta[] = [],
+): {
+  readonly held: readonly ICapturedPerson[];
+  readonly lost: readonly ILostPerson[];
+} {
   const contract = captureContract(campaign, outcome);
   if (
     !contract ||
@@ -53,30 +141,49 @@ export function captureOwnPeople(
     campaign.coopSession ||
     outcome.report.winner !== GameSide.Opponent
   )
-    return [];
-  const held = campaign.capturedPeople ?? [];
-  return outcome.unitDeltas.flatMap((delta): ICapturedPerson[] => {
-    const pilotId = delta.pilotRef ?? delta.unitId;
-    const place = roster.findIndex((entry) => entry.pilotId === pilotId);
-    if (
-      delta.side !== GameSide.Player ||
-      place < 0 ||
-      held.some((one) => one.pilotId === pilotId) ||
-      !leftOnField(outcome, delta) ||
-      !isFound(
-        createDailyRandom(campaign, campaign.currentDate, `captive:${place}`),
+    return { held: [], lost: [] };
+  const already = campaign.capturedPeople ?? [];
+  const lost: ILostPerson[] = [];
+  const held = [...outcome.unitDeltas, ...crewDeltas].flatMap(
+    (delta): ICapturedPerson[] => {
+      const pilotId = delta.pilotRef ?? delta.unitId;
+      const place = roster.findIndex((entry) => entry.pilotId === pilotId);
+      if (
+        delta.side !== GameSide.Player ||
+        place < 0 ||
+        itemAt(roster, place).status === CampaignPilotStatus.KIA ||
+        already.some((one) => one.pilotId === pilotId) ||
+        !leftOnField(outcome, delta) ||
+        !isFound(
+          createDailyRandom(campaign, campaign.currentDate, `captive:${place}`),
+        )
       )
-    )
-      return [];
-    return [
-      {
-        pilotId,
-        faction: contract.targetId,
-        capturedOn: campaign.currentDate.toISOString().slice(0, 10),
-        contractId: contract.id,
-      },
-    ];
-  });
+        return [];
+      const gone = lostForGood(
+        campaign,
+        itemAt(roster, place),
+        contract.targetId,
+        createDailyRandom(
+          campaign,
+          campaign.currentDate,
+          `captive:${place}:fate`,
+        ),
+      );
+      if (gone) {
+        lost.push(gone);
+        return [];
+      }
+      return [
+        {
+          pilotId,
+          faction: contract.targetId,
+          capturedOn: campaign.currentDate.toISOString().slice(0, 10),
+          contractId: contract.id,
+        },
+      ];
+    },
+  );
+  return { held, lost };
 }
 
 /** What these people are worth; a regular's value where no level is known. */
@@ -103,6 +210,20 @@ export function isContractOver(
   return !mission || isTerminalMissionStatus(mission.status);
 }
 
+/** The status of someone who joins or comes home with these wounds. */
+export const statusForWounds = ({
+  wounds,
+  recoveryTime,
+}: Pick<
+  ICampaignRosterEntry,
+  'wounds' | 'recoveryTime'
+>): CampaignPilotStatus =>
+  wounds >= 5
+    ? CampaignPilotStatus.Critical
+    : wounds > 0 || recoveryTime > 0
+      ? CampaignPilotStatus.Wounded
+      : CampaignPilotStatus.Active;
+
 /** The roster change for people who come home: their wounds still count. */
 export function homecoming(
   pilotIds: readonly string[],
@@ -111,17 +232,7 @@ export function homecoming(
   return new Map(
     roster
       .filter((entry) => pilotIds.includes(entry.pilotId))
-      .map((entry) => [
-        entry.pilotId,
-        {
-          status:
-            entry.wounds >= 5
-              ? CampaignPilotStatus.Critical
-              : entry.wounds > 0 || entry.recoveryTime > 0
-                ? CampaignPilotStatus.Wounded
-                : CampaignPilotStatus.Active,
-        },
-      ]),
+      .map((entry) => [entry.pilotId, { status: statusForWounds(entry) }]),
   );
 }
 

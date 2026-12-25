@@ -193,5 +193,7 @@
     }
   },
   "role": "Brawler",
-  "source": "Shrap19"
+  "source": "Shrap19",
+  "isOmni": true,
+  "baseChassisHeatSinks": 12
 }

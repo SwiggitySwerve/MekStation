@@ -7,7 +7,7 @@ generic Linux keys, or add restore prefixes that cross release boundaries.
 Windows and macOS keep their existing namespaces. npm tarballs, Next build
 cache, assets and Electron downloads retain their existing cache policies.
 
-Linux browser jobs use Ubuntu 24.04, supported by Playwright 1.57.0.
+Linux browser jobs use Ubuntu 24.04, supported by Playwright 1.66.
 Browser jobs opt into a real native SQLite load/query check after install or
 restore. Cold browser misses must run the full installer; warm hits still
 install system dependencies.

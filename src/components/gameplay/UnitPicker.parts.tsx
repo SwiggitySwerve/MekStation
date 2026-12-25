@@ -37,6 +37,7 @@ export {
   type TonnageFilter,
 } from './UnitPicker.catalog';
 import { plural } from '@/utils/formatting/plural';
+import { fullChassis } from '@/utils/unit/composeUnitName';
 
 import { ModelThumbnail } from './miniatureAssets/ModelThumbnail';
 import { useMiniatureChoices } from './miniatureAssets/preferences';
@@ -395,7 +396,7 @@ function CatalogUnitRow({
         )}
         <span className="min-w-0 flex-1">
           <span className="text-text-theme-primary font-medium">
-            {entry.chassis} {entry.variant}
+            {fullChassis(entry)} {entry.variant}
           </span>
           <span className="text-text-theme-muted ml-2 text-xs">
             <SmallUnitLine

@@ -182,5 +182,7 @@
   },
   "mulId": 6880,
   "role": "Skirmisher",
-  "source": "RG06"
+  "source": "RG06",
+  "isOmni": true,
+  "baseChassisHeatSinks": 14
 }

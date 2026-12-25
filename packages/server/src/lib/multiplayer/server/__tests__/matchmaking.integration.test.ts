@@ -4,7 +4,7 @@
  * 8.1 — a player discovers a lobby through the joinable-lobby query,
  *       joins it via the room-code path, and the match launches.
  * 8.2 — a spectator connects to an active fog-on match and observes it
- *       without receiving hidden-unit events.
+ *       without receiving what neither side may tell it.
  *
  * These exercise the durable store query, the lobby launch path, and
  * the spectator broadcast path end-to-end against the production
@@ -32,9 +32,11 @@ import {
 import { addSpectatorSeat } from '@/lib/multiplayer/server/lobby/spectatorSeats';
 import { SeededRandom } from '@/simulation/core/SeededRandom';
 import {
+  Facing,
   GameEventType,
   GamePhase,
   GameSide,
+  MovementType,
   type IGameEvent,
   type IGameUnit,
 } from '@/types/gameplay';
@@ -47,16 +49,6 @@ import {
 
 import { InMemoryMatchStore } from '../InMemoryMatchStore';
 import { ServerMatchHost, type IMatchSocket } from '../ServerMatchHost';
-
-// B14 seam: this suite pins the existing per-viewer fog filter beneath the
-// B14 refusal. Production has no per-viewer reveal projection and refuses.
-jest.mock('@/lib/multiplayer/server/fogMatchAdmission', () => ({
-  ...jest.requireActual<
-    typeof import('@/lib/multiplayer/server/fogMatchAdmission')
-  >('@/lib/multiplayer/server/fogMatchAdmission'),
-  noPerViewerRevealProjection: () => false,
-  matchLacksRevealProjection: async () => false,
-}));
 
 interface IRecordedSend {
   parsed: IServerMessage;
@@ -196,7 +188,7 @@ describe('M3 integration — discover, join, launch (task 8.1)', () => {
 });
 
 describe('M3 integration — spectate a fog-on match (task 8.2)', () => {
-  it('a spectator observes an active fog-on match without hidden-unit events', async () => {
+  it('a spectator observes a fog-on match without its sealed orders or designs', async () => {
     const store = new InMemoryMatchStore({ quiet: true });
 
     // An active fog-on 1v1 with both human seats filled.
@@ -226,7 +218,7 @@ describe('M3 integration — spectate a fog-on match (task 8.2)', () => {
     });
     await store.updateMatchMeta('mm-spec', { seats });
 
-    // Boot the host and connect the spectator.
+    // Boot the host and connect the spectator and one player.
     const host = ServerMatchHost.create('mm-spec', store, {
       mapRadius: 20,
       turnLimit: 5,
@@ -245,32 +237,50 @@ describe('M3 integration — spectate a fog-on match (task 8.2)', () => {
     await Promise.resolve();
 
     const watcherSock = makeSocket();
-    host.attachSocket(watcherSock, 'pid_watcher');
-    await host.handleSessionJoin(
-      watcherSock,
-      'pid_watcher',
-      undefined,
-      undefined,
-      undefined,
-      REPLAY_FIDELITY_READER_MAX_VERSION,
-    );
-    expect(watcherSock.sent.some((s) => s.parsed.kind === 'ReplayEnd')).toBe(
-      true,
-    );
+    const ownerSock = makeSocket();
+    for (const [sock, playerId] of [
+      [watcherSock, 'pid_watcher'],
+      [ownerSock, 'pid_guest'],
+    ] as const) {
+      host.attachSocket(sock, playerId);
+      await host.handleSessionJoin(
+        sock,
+        playerId,
+        undefined,
+        undefined,
+        undefined,
+        REPLAY_FIDELITY_READER_MAX_VERSION,
+      );
+      expect(sock.sent.some((s) => s.parsed.kind === 'ReplayEnd')).toBe(true);
+    }
+    const before = {
+      watcher: watcherSock.sent.length,
+      owner: ownerSock.sent.length,
+    };
 
-    // Broadcast a hidden-unit (opponent-owned, observer-visible) event.
-    const hiddenEvent: IGameEvent = {
+    // An opponent unit's order, sealed until both sides have ordered.
+    const sealed: IGameEvent = {
       id: 'evt-hidden-1',
       gameId: 'mm-spec',
       sequence: host.highestSeq() + 1,
       timestamp: new Date().toISOString(),
-      type: GameEventType.MovementLocked,
+      type: GameEventType.MovementDeclared,
       turn: 1,
       phase: GamePhase.Movement,
       actorId: 'opp-2',
-      visibility: 'observer-visible',
-      payload: { unitId: 'opp-2' },
+      visibility: 'actor-only',
+      payload: {
+        unitId: 'opp-2',
+        from: { q: 0, r: 0 },
+        to: { q: 11, r: -4 },
+        facing: Facing.North,
+        movementType: MovementType.Walk,
+        mpUsed: 3,
+        heatGenerated: 1,
+      },
     };
+    // A frame is folded from the store, so the order must be recorded.
+    await store.appendEvent('mm-spec', sealed);
     const broadcastEvent = (
       host as unknown as {
         broadcastEvent(message: IEventMessage): Promise<void>;
@@ -280,13 +290,15 @@ describe('M3 integration — spectate a fog-on match (task 8.2)', () => {
       kind: 'Event',
       matchId: 'mm-spec',
       ts: new Date().toISOString(),
-      event: hiddenEvent,
+      event: sealed,
     });
 
-    // The spectator never received the hidden-unit event.
-    const spectatorEvents = watcherSock.sent.filter(
-      (s) => s.parsed.kind === 'Event',
+    // The owner is told of the order; the spectator is sent nothing.
+    expect(ownerSock.sent.length).toBeGreaterThan(before.owner);
+    expect(watcherSock.sent).toHaveLength(before.watcher);
+    // What the spectator did get names no design or pilot.
+    expect(JSON.stringify(watcherSock.sent)).not.toMatch(
+      /(opp-\d|player-1)-pilot|"(name|unitRef)":"(opp-|player-1)/,
     );
-    expect(spectatorEvents).toHaveLength(0);
   });
 });

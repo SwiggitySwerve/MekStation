@@ -182,5 +182,7 @@
   },
   "mulId": 710,
   "role": "Sniper",
-  "source": "RG19"
+  "source": "RG19",
+  "isOmni": true,
+  "baseChassisHeatSinks": 7
 }

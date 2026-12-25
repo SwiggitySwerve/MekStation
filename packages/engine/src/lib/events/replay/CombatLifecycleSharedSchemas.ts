@@ -38,6 +38,7 @@ import {
   battleSeedSchema,
   battleTurnLimitSchema,
 } from '@/types/gameplay/BattleLimits';
+import { FOG_DETAILS } from '@/types/gameplay/FogView';
 import { GamePhase, GameSide } from '@/types/gameplay/GameSessionCoreTypes';
 import { RangeBracket } from '@/types/gameplay/HexGridInterfaces';
 import { recordedHouseRulesSchema } from '@/types/gameplay/HouseRules';
@@ -272,6 +273,8 @@ export const gameConfigSchema = z
     optionalRules: z.array(z.string()),
     neuralInterfaceMode: z.string().nullable().optional(),
     fogOfWar: z.boolean().optional(),
+    fogDetail: z.enum(FOG_DETAILS).optional(),
+    deployRow: z.number().int().positive().optional(),
     environmentalConditions: environmentalConditionsSchema.optional(),
     encounterId: z.string().nullable().optional(),
     campaignId: z.string().nullable().optional(),

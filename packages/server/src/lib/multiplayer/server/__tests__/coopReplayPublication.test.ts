@@ -25,6 +25,7 @@ import {
 import { nowIso } from '@/types/multiplayer/Protocol';
 import { deriveState } from '@/utils/gameplay/gameState';
 
+import { getDefaultMatchStore } from '../getDefaultMatchStore';
 import { markMatchCompleted } from '../matchCompletion';
 import { getMatchHostRegistry } from '../MatchHostRegistry';
 import { missionRequest } from './coopMissionCreate.fixture';
@@ -54,12 +55,8 @@ afterEach(async () => {
 });
 
 /** A mission match linked to its encounter, as the encounter page makes it. */
-async function mission(fogOfWar: boolean) {
-  const request = missionRequest(fixture.entry);
-  const response = await post(
-    { ...request, config: { ...request.config, fogOfWar } },
-    fixture.host,
-  );
+async function mission() {
+  const response = await post(missionRequest(fixture.entry), fixture.host);
   assert.equal(response.status, 201, JSON.stringify(response.body));
   const { matchId } = MissionReplySchema.parse(response.body);
   const service = getEncounterService();
@@ -109,7 +106,7 @@ async function finish(matchId: string): Promise<void> {
 const unmarked = ({ replaySource: _, ...event }: IGameEvent) => event;
 
 it('lists a finished mission once, under its campaign, with its exact state', async () => {
-  const matchId = await mission(false);
+  const matchId = await mission();
   expect(await readReplayIndex()).toEqual([]);
 
   await finish(matchId);
@@ -153,7 +150,14 @@ it('lists a finished mission once, under its campaign, with its exact state', as
 });
 
 it('keeps a mission fought in fog of war out of the library', async () => {
-  const matchId = await mission(true);
+  const matchId = await mission();
+  // New ones are refused; an older server stored them.
+  const store = getDefaultMatchStore();
+  const read = store.getMatchMeta.bind(store);
+  jest.spyOn(store, 'getMatchMeta').mockImplementation(async (id) => {
+    const meta = await read(id);
+    return { ...meta, config: { ...meta.config, fogOfWar: true } };
+  });
 
   await finish(matchId);
 

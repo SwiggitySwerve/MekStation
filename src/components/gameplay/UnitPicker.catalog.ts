@@ -7,6 +7,7 @@ import { isSkirmishFamily } from '@/types/unit/CombatUnitFamily';
 import { formatUnitReference } from '@/types/unit/UnitIndex';
 import { isVehicleUnitType } from '@/utils/construction/vehicle/weightClass';
 import { infantryKind } from '@/utils/gameplay/infantry/identity';
+import { unitNameIncludes } from '@/utils/unit/composeUnitName';
 import { mapWeightClass } from '@/utils/unit/unitClassNames';
 
 import { modelBody } from './miniatureAssets/catalog';
@@ -112,10 +113,5 @@ export function filterCatalog({
 }
 
 function matchesSearch(entry: IUnitIndexEntry, query: string): boolean {
-  if (!query) return true;
-  return (
-    entry.name.toLowerCase().includes(query) ||
-    entry.chassis.toLowerCase().includes(query) ||
-    entry.variant.toLowerCase().includes(query)
-  );
+  return unitNameIncludes(entry, query);
 }
