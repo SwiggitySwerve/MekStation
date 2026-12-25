@@ -101,9 +101,10 @@ export function runMovementUnitTurn(
   let { currentState } = options;
   let unit = currentState.units[unitId];
   if (!unit || shouldSkipMovementUnit(unit)) return currentState;
+  const spared = sparedBy({ currentState, events }, unit.side);
   if (isInFlight(unit)) {
     const enemies = Object.values(currentState.units).filter(
-      ({ side }) => side !== unit?.side,
+      ({ id, side }) => side !== unit?.side && !spared.has(id),
     );
     const bombs = chooseAIBombs({ currentState }, unit);
     return applyRunnerCombatLog(currentState, options, unitId, (log) =>
@@ -143,7 +144,6 @@ export function runMovementUnitTurn(
   if (shaken) return shaken;
   const aiUnit = toAIUnitState(unit, weaponsByUnit?.get(unitId));
   const opening = recordedOpening(events);
-  const spared = sparedBy({ currentState, events }, unit.side);
   const moveEvent = requestAIMovement(
     botPlayer,
     aiUnit,
