@@ -27,7 +27,6 @@ import { deriveAndSealCampaignImpact } from '@/lib/interventions/GmCampaignImpac
 import {
   COORDINATED_CORRECTION_SAGA_TABLE,
   migrateCoordinatedCorrectionSaga,
-  readCoordinatedCorrectionSaga,
 } from './CoordinatedOutcomeCorrectionSaga';
 
 export const CAMPAIGN_COMBAT_OUTCOME_REPLACEMENT_TABLE =
@@ -408,9 +407,4 @@ export function advanceSagaToTargetPending(
           AND state = 'manifest-sealed'`,
     )
     .run(at, at, key.matchId, key.outcomeId, key.outcomeVersion);
-  if (readCoordinatedCorrectionSaga(matchDb, key) === null) {
-    throw new Error(
-      'coordinated-correction saga row missing after target advance',
-    );
-  }
 }

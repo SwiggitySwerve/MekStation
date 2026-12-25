@@ -17,20 +17,25 @@ import {
   declarePhysicalIntent,
   ejectIntent,
   endPhaseIntent,
-  goProneIntent,
   changeAltitudeIntent,
   passActivationIntent,
   requestSpotIntent,
   standIntent,
   clearTurretJamIntent,
   switchStealthArmorIntent,
-  torsoTwistIntent,
   toServerIntent,
-  withdrawIntent,
 } from '../gameIntentMap';
 import { hostedBattleIntent } from '../hostedBattleIntent';
 
 const PEER = 'player';
+
+/** The envelope for an order no screen builds a constructor for. */
+function envelope(
+  type: 'goProne' | 'torsoTwist' | 'withdraw',
+  payload: unknown,
+) {
+  return { type, payload, authorPeerId: PEER };
+}
 
 describe('toServerIntent — declareMovement', () => {
   it('maps a movement intent to a Move wire payload', () => {
@@ -243,13 +248,13 @@ describe('toServerIntent stand', () => {
 
 describe('toServerIntent go-prone', () => {
   it('maps a go-prone intent to a GoProne wire payload', () => {
-    const wire = toServerIntent(goProneIntent(PEER, { unitId: 'player-1' }));
+    const wire = toServerIntent(envelope('goProne', { unitId: 'player-1' }));
     expect(wire).toEqual({ kind: 'GoProne', unitId: 'player-1' });
     expect(IntentPayloadSchema.safeParse(wire).success).toBe(true);
   });
 
   it('returns null for go-prone without a unit id', () => {
-    expect(toServerIntent(goProneIntent(PEER, { unitId: '' }))).toBeNull();
+    expect(toServerIntent(envelope('goProne', { unitId: '' }))).toBeNull();
   });
 });
 
@@ -302,7 +307,7 @@ describe('toServerIntent movement enhancement activation', () => {
 describe('toServerIntent torso twist', () => {
   it('maps a torso twist intent to a TorsoTwist wire payload', () => {
     const wire = toServerIntent(
-      torsoTwistIntent(PEER, {
+      envelope('torsoTwist', {
         unitId: 'player-1',
         secondaryFacing: 1,
       }),
@@ -317,7 +322,7 @@ describe('toServerIntent torso twist', () => {
 
   it('normalizes torso twist secondary facing into 0-5', () => {
     const wire = toServerIntent(
-      torsoTwistIntent(PEER, {
+      envelope('torsoTwist', {
         unitId: 'player-1',
         secondaryFacing: -1,
       }),
@@ -331,7 +336,7 @@ describe('toServerIntent torso twist', () => {
   it('returns null for torso twist without a unit id', () => {
     expect(
       toServerIntent(
-        torsoTwistIntent(PEER, { unitId: '', secondaryFacing: 1 }),
+        envelope('torsoTwist', { unitId: '', secondaryFacing: 1 }),
       ),
     ).toBeNull();
   });
@@ -515,7 +520,7 @@ describe('toServerIntent — endPhase / concede', () => {
 
   it('maps withdraw to the Withdraw wire payload', () => {
     const wire = toServerIntent(
-      withdrawIntent(PEER, { unitId: 'player-1', edge: 'north' }),
+      envelope('withdraw', { unitId: 'player-1', edge: 'north' }),
     );
     expect(wire).toEqual({
       kind: 'Withdraw',
@@ -528,7 +533,7 @@ describe('toServerIntent — endPhase / concede', () => {
   it('returns null for withdraw without a valid edge', () => {
     expect(
       toServerIntent(
-        withdrawIntent(PEER, {
+        envelope('withdraw', {
           unitId: 'player-1',
           edge: 'nearest' as never,
         }),

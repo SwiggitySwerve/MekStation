@@ -48,7 +48,6 @@ import {
 
 import { leakScan } from '../../__tests__/campaignGrantChannel.test-helpers';
 import { commandRejectionDigest } from '../../audit/CommandRejectionAudit';
-import { SQLiteDeliveryEpochStore } from '../../delivery/SQLiteDeliveryEpochStore';
 import { DurableMatchStore } from '../../DurableMatchStore';
 import { ServerMatchHost } from '../../ServerMatchHost';
 
@@ -354,7 +353,6 @@ describe('live-path rejection across viewer surfaces', () => {
         journal,
         registry,
       }),
-      epochStore: new SQLiteDeliveryEpochStore(db, () => RECORDED_AT),
       auditRepo: new SQLiteActionAuditRepository(db),
       privateRepo: new SQLitePrivateRecordRepository(db),
     });

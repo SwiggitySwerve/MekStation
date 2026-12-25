@@ -396,7 +396,6 @@ interface ICombatOutcomeOutboxRow {
 // =============================================================================
 
 let failAtHeadUpdateForTests = false;
-let failAtHeadUpdateOnce = false;
 export type E2EFaultKind =
   | 'append-event-insert'
   | 'append-outbox-insert'
@@ -601,7 +600,6 @@ export function _resetE2EFaultsForTests(): void {
       // A missing sentinel is already reset.
     }
   }
-  failAtHeadUpdateOnce = false;
   exitProcessForE2EFault = process.exit;
 }
 
@@ -648,11 +646,7 @@ export function _setFailAtHeadUpdateForTests(fail: boolean): void {
  * the module that just closed it.
  */
 export function _isFailAtHeadUpdateArmed(): boolean {
-  return (
-    failAtHeadUpdateOnce ||
-    failAtHeadUpdateForTests ||
-    _isE2EFaultArmed('append-head-update')
-  );
+  return failAtHeadUpdateForTests || _isE2EFaultArmed('append-head-update');
 }
 
 export interface IDurableMatchStoreOptions {
@@ -1033,14 +1027,12 @@ export class DurableMatchStore
       // Umbrella 3.2's named crash seam: die between the receipt insert
       // and the head update, proving the transaction takes everything
       // above down with it. Test-only, same pattern as the other seams.
-      // Evaluate EVERY arm before deciding - the route arms both the
-      // module flag and the cross-graph sentinel, and one fault must
-      // consume them together or the survivor fires a second time.
+      // Consume the one-shot arm before deciding: when the module flag
+      // is set too, one fault must spend both or the survivor fires a
+      // second time.
       exitForE2EFault('process-exit-before-commit', matchId);
-      const armedOnce = failAtHeadUpdateOnce;
       const armedFault = consumeE2EFault('append-head-update', matchId);
-      if (failAtHeadUpdateForTests || armedOnce || armedFault) {
-        failAtHeadUpdateOnce = false;
+      if (failAtHeadUpdateForTests || armedFault) {
         throw new Error('test-crash-at-head-update');
       }
       this.db

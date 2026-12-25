@@ -29,8 +29,6 @@ const COOP_MISSION_REFUSAL_WORDS: Readonly<Record<string, string>> = {
     'The enemy force for this mission could not be set up.',
   COOP_MISSION_LEGACY_RECEIPT:
     'This mission was started by an older version and cannot be continued.',
-  COOP_MISSION_JOURNAL_REQUIRED:
-    'This server cannot record a co-op mission for this campaign.',
   COOP_MISSION_RECOVERY_REFUSED:
     'The mission started earlier could not be restored.',
   COOP_MISSION_STORE_FAILURE:

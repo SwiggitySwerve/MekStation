@@ -93,27 +93,6 @@ export class MatchHostRegistry {
   };
 
   /**
-   * WHAT: match ids recorded on the owned quarantine ledger at recovery.
-   * WHY: 19.x can show posture from this list; this layer does not render.
-   */
-  quarantinedMatchIds = (): readonly string[] => {
-    return Object.freeze(
-      this.blocked
-        .filter((entry) => this.isQuarantined(entry.matchId))
-        .map((entry) => entry.matchId),
-    );
-  };
-
-  /**
-   * WHAT: typed blocked verdicts from the last recovery sweep.
-   * WHY: the previous caller discarded `result.blocked`; the list must
-   * stay visible after boot.
-   */
-  blockedMatches = (): readonly IMatchRecoveryBlock[] => {
-    return this.blocked;
-  };
-
-  /**
    * Get or create a host for `matchId`. Returns null if the match is
    * quarantined (recovery refused its authority) or if the match meta
    * doesn't exist in the store — the caller MUST create the meta via

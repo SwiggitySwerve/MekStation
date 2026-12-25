@@ -163,13 +163,3 @@ export function notAViewer(): ViewerProjectionError {
     VIEWER_PROJECTION_MESSAGES.notAViewer,
   );
 }
-
-/**
- * True only for ViewerProjectionError instances. Structural `{code}`
- * clones are not this error, matching the gate's typed-error law.
- */
-export function isViewerProjectionError(
-  candidate: unknown,
-): candidate is ViewerProjectionError {
-  return candidate instanceof ViewerProjectionError;
-}

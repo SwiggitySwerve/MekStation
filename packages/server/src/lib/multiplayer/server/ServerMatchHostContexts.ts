@@ -26,7 +26,6 @@ import type { AcceptedIntentTracker } from '@/lib/multiplayer/server/reconnectio
 import type { IntentRateLimiter } from '@/lib/multiplayer/server/reconnection/IntentRateLimiter';
 import type { PendingPeerTracker } from '@/lib/multiplayer/server/reconnection/PendingPeerTracker';
 import type { IServerMatchHostCaptureContext } from '@/lib/multiplayer/server/ServerMatchHostCaptureContext';
-import type { IPublishNetworkedCommandResultContext } from '@/lib/multiplayer/server/ServerMatchHostCommandResults';
 import type {
   IJournalAuthorityHostHandle,
   IServerMatchHostIntentContext,
@@ -201,17 +200,6 @@ export function buildIntentContext(
     rollbackBlockReason: host.rollbackBlockReason,
     journalAuthority: host.journalAuthority,
     servedBranchId: host.servedBranchId,
-  };
-}
-
-export function buildCommandResultContext(
-  host: IServerMatchHostInternals,
-): IPublishNetworkedCommandResultContext {
-  return {
-    matchId: host.matchId,
-    store: host.store,
-    session: host.session,
-    broadcastEvent: host.broadcastEvent,
   };
 }
 

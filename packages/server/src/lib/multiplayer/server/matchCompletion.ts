@@ -24,8 +24,6 @@ import { logger } from '@/utils/logger';
 import { matchStreamRef } from './history/GmCombatRewindPreview';
 import { consultMatchRecoveryJournalHead } from './MatchRecoveryJournalHead';
 
-export { hasCommittedGameEnded };
-
 /**
  * Never call with speculative engine events: the whole command must be durable.
  * Reached by journal commit, journal duplicate resume, legacy dispatch,

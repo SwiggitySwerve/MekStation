@@ -314,7 +314,9 @@ async function publishEvent(
         ) !== null
       )
         continue;
-      const authority = authoritySequenceOf(sourceEvent);
+      // Recorded beside the delivery number so a resume can map one back
+      // to the other.
+      const authority = sourceEvent.sequence;
       // Unacked-frame bound (E2E-14). bufferedAmount stays 0 on match
       // traffic, so it is not this bound. Asked HERE, before assign,
       // so an isolated viewer stops growing issued; they resume from
@@ -405,15 +407,4 @@ async function resolveViewerForBroadcast(
     cache.set(playerId, null);
     return null;
   }
-}
-
-/**
- * The authority sequence inside an Event frame, or null when it carries
- * none. Recorded beside the delivery number so a resume can map one back
- * to the other.
- */
-function authoritySequenceOf(event: unknown): number | null {
-  if (typeof event !== 'object' || event === null) return null;
-  const sequence = (event as { sequence?: unknown }).sequence;
-  return typeof sequence === 'number' ? sequence : null;
 }

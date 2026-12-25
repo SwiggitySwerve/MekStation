@@ -31,8 +31,6 @@ import { evaluateGmInterventionAuthority } from '@/lib/interventions/GmIntervent
 import { readDeliveredOutcomeReceipt } from './CombatOutcomeDelivery';
 import { matchStreamRef } from './GmCombatRewindPreview';
 
-export { readDeliveredOutcomeReceipt } from './CombatOutcomeDelivery';
-
 export const COORDINATED_OUTCOME_CORRECTION_KIND =
   'CoordinatedOutcomeCorrection' as const;
 

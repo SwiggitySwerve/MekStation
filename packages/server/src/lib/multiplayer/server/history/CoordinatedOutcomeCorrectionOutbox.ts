@@ -21,6 +21,7 @@ export interface ICombatOutcomeSlot {
   readonly outcomeJson: string;
 }
 
+/** Slot-keyed: the PK is match_id, not (match_id, outcome, version). */
 export function readCombatOutcomeSlot(
   db: Database.Database,
   matchId: string,
@@ -33,14 +34,6 @@ export function readCombatOutcomeSlot(
     )
     .get(matchId) as ICombatOutcomeSlot | undefined;
   return row === undefined ? null : row;
-}
-
-/** Slot-keyed: the PK is match_id, not (match_id, outcome, version). */
-export function readRecordedOutcomeJson(
-  db: Database.Database,
-  matchId: string,
-): string | null {
-  return readCombatOutcomeSlot(db, matchId)?.outcomeJson ?? null;
 }
 
 export function classifyOutboxReplacement(
@@ -82,7 +75,6 @@ export function writeReplacementOutboxSlot(
     );
     return;
   }
-  if (slot.outcomeVersion >= accepted.outcomeVersion) return;
   db.prepare(
     `UPDATE mp_combat_outcome_outbox
         SET outcome_id = ?, outcome_version = ?, outcome_json = ?,

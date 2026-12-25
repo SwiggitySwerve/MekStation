@@ -28,7 +28,6 @@ import { hasCommittedGameEnded } from '@/lib/multiplayer/server/matchTerminalEve
 import {
   COMMAND_RECEIPT_COLUMNS,
   migrateCommandReceiptIdentity,
-  needsCommandReceiptMigration,
   RECEIPTS_SUPERSEDED_TABLE,
 } from './DurableMatchStore.commandReceipts';
 import {
@@ -111,21 +110,6 @@ function tableExists(db: Database.Database, table: string): boolean {
     )
     .get(table) as { ok: number } | undefined;
   return row !== undefined;
-}
-
-/**
- * A rewind needs every sibling table and compatible receipt columns.
- */
-export function matchStoreNeedsSupersessionMigrate(
-  db: Database.Database,
-): boolean {
-  return (
-    !tableExists(db, EVENTS_SUPERSEDED_TABLE) ||
-    !tableExists(db, OUTBOX_SUPERSEDED_TABLE) ||
-    !tableExists(db, OUTCOMES_SUPERSEDED_TABLE) ||
-    !tableExists(db, RECEIPTS_SUPERSEDED_TABLE) ||
-    needsCommandReceiptMigration(db)
-  );
 }
 
 export function migrateMatchStoreSupersession(db: Database.Database): void {

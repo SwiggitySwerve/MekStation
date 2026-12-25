@@ -3,8 +3,7 @@
  *
  * The 11.1 scope boundary filters EVENTS, and the six-surface inventory
  * found the hole it leaves: `CampaignSyncSession.buildBaselineEvent`
- * serialized `host.buildSnapshotPayload()` - the FULL folded campaign
- * state - to every admitted viewer. A gm-scoped fact was withheld from a
+ * serialized the FULL folded campaign state to every admitted viewer. A gm-scoped fact was withheld from a
  * player's live stream and then handed to them anyway, folded into the
  * baseline they hydrate from. `projectCampaignStreamForGrant` had already
  * reasoned this through for the grant arm (a stored full-state snapshot
@@ -267,8 +266,7 @@ describe('cold recovery reaches the guarded path', () => {
       P1_ID,
     );
     expect(rejoin.ok).toBe(true);
-    // Falsification: read the baseline from host.buildSnapshotPayload()
-    // and this reds while every live row stays green.
+    // Falsification: read the baseline from host.getState() and this reds while every live row stays green.
     expect(Object.keys(baselineOf(seen).payload.state.pilots)).not.toContain(
       'pilot-gm-only',
     );

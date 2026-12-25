@@ -34,8 +34,6 @@ import {
 } from './CoordinatedOutcomeCorrectionOutbox';
 import { matchStreamRef } from './GmCombatRewindPreview';
 
-export { readRecordedOutcomeJson } from './CoordinatedOutcomeCorrectionOutbox';
-
 export const COORDINATED_CORRECTION_SAGA_TABLE =
   'mp_coordinated_correction_saga' as const;
 
@@ -378,17 +376,14 @@ export function blockCoordinatedCorrection(
   reason: string,
 ): ICoordinatedCorrectionSaga | null {
   migrateCoordinatedCorrectionSaga(matchDb);
-  const existing = readSagaRow(matchDb, key);
-  if (existing === null) return null;
-  const at = existing.updatedAt;
+  if (readSagaRow(matchDb, key) === null) return null;
   matchDb
     .prepare(
       `UPDATE ${COORDINATED_CORRECTION_SAGA_TABLE}
           SET state = 'blocked',
-              blocked_reason = ?,
-              updated_at = ?
+              blocked_reason = ?
         WHERE match_id = ? AND outcome_id = ? AND outcome_version = ?`,
     )
-    .run(reason, at, key.matchId, key.outcomeId, key.outcomeVersion);
+    .run(reason, key.matchId, key.outcomeId, key.outcomeVersion);
   return readSagaRow(matchDb, key);
 }

@@ -19,6 +19,7 @@ import {
   type IMatchStore,
 } from '@/lib/multiplayer/server/IMatchStore';
 import { getDefaultPlayerStore } from '@/lib/multiplayer/server/InMemoryPlayerStore';
+import { hasCommittedGameEnded } from '@/lib/multiplayer/server/matchTerminalEvent';
 import {
   battleSidesOfSeats,
   sideOfPlayer,
@@ -30,10 +31,7 @@ import { isPlayingSeat } from '@/types/multiplayer/Lobby';
 
 import type { DurableMatchStore } from './DurableMatchStore';
 
-import {
-  hasCommittedGameEnded,
-  readEffectiveCommittedEvents,
-} from './matchCompletion';
+import { readEffectiveCommittedEvents } from './matchCompletion';
 import { isMatchParticipant } from './matchParticipant';
 
 /** What a computer-played seat or force is called. */

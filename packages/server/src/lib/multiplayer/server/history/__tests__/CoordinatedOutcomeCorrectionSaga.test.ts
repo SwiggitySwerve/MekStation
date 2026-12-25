@@ -37,6 +37,7 @@ import {
 } from '@/types/gameplay/GameSessionInterfaces';
 import { logger } from '@/utils/logger';
 
+import { readCombatOutcomeSlot } from '../CoordinatedOutcomeCorrectionOutbox';
 import {
   blockCoordinatedCorrection,
   COORDINATED_CORRECTION_SAGA_TABLE,
@@ -44,7 +45,6 @@ import {
   readCoordinatedCorrectionSaga,
   readCoordinatedCorrectionSagaByOutcomeId,
   readCoordinatedCorrectionSagaByOutcomeIdStrict,
-  readRecordedOutcomeJson,
   recordCoordinatedCorrectionSource,
   sealCoordinatedCorrectionManifest,
   sagaKeyOf,
@@ -391,9 +391,9 @@ describe('recordCoordinatedCorrectionSource', () => {
       [3, GameEventType.PhaseChanged],
       [4, GameEventType.GameEnded],
     ]);
-    expect(readRecordedOutcomeJson(matchDatabase(store), MATCH_ID)).toBe(
-      JSON_A,
-    );
+    expect(
+      readCombatOutcomeSlot(matchDatabase(store), MATCH_ID)?.outcomeJson,
+    ).toBe(JSON_A);
     const row = matchDatabase(store)
       .prepare(
         `SELECT outcome_version AS outcomeVersion, outcome_json AS outcomeJson,
@@ -437,9 +437,9 @@ describe('recordCoordinatedCorrectionSource', () => {
       [4, GameEventType.GameEnded],
     ]);
     expect(outboxRowCount(store)).toBe(1);
-    expect(readRecordedOutcomeJson(matchDatabase(store), MATCH_ID)).toBe(
-      JSON_A,
-    );
+    expect(
+      readCombatOutcomeSlot(matchDatabase(store), MATCH_ID)?.outcomeJson,
+    ).toBe(JSON_A);
     expect(await store.getCombatOutcomeOutbox(MATCH_ID)).toMatchObject({
       outcomeId: OUTCOME,
       outcomeVersion: ACCEPTED.outcomeVersion,
@@ -464,9 +464,9 @@ describe('recordCoordinatedCorrectionSource', () => {
     expect(
       readCoordinatedCorrectionSaga(matchDatabase(store), sagaKeyOf(ACCEPTED)),
     ).toBeNull();
-    expect(readRecordedOutcomeJson(matchDatabase(store), MATCH_ID)).toBe(
-      JSON_B,
-    );
+    expect(
+      readCombatOutcomeSlot(matchDatabase(store), MATCH_ID)?.outcomeJson,
+    ).toBe(JSON_B);
     expect(outboxRowCount(store)).toBe(1);
   });
 
