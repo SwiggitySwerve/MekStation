@@ -13,6 +13,10 @@ import type {
   ContentCategory,
 } from '@/types/vault';
 
+import {
+  isContentCategory,
+  isPermissionLevel,
+} from '@/api-routes/vaultRequestGuards';
 import { getShareLinkService } from '@/services/vault/ShareLinkService';
 import { logger } from '@/utils/logger';
 
@@ -56,8 +60,6 @@ interface ShareOptionInput {
 }
 
 const VALID_SCOPE_TYPES = ['item', 'folder', 'category', 'all'];
-const VALID_PERMISSION_LEVELS = ['read', 'write', 'admin'];
-const VALID_SCOPE_CATEGORIES = ['units', 'pilots', 'forces', 'encounters'];
 
 function validationError(error: string): ValidationFailure {
   return { ok: false, error };
@@ -65,14 +67,6 @@ function validationError(error: string): ValidationFailure {
 
 function isValidScopeType(value: string): value is PermissionScopeType {
   return VALID_SCOPE_TYPES.includes(value);
-}
-
-function isValidPermissionLevel(value: string): value is PermissionLevel {
-  return VALID_PERMISSION_LEVELS.includes(value);
-}
-
-function isValidScopeCategory(value: string): value is ContentCategory {
-  return VALID_SCOPE_CATEGORIES.includes(value);
 }
 
 function parseShareScope(
@@ -89,7 +83,7 @@ function parseShareScope(
   if (!body.level || typeof body.level !== 'string') {
     return validationError('level is required');
   }
-  if (!isValidPermissionLevel(body.level)) {
+  if (!isPermissionLevel(body.level)) {
     return validationError('level must be one of: read, write, admin');
   }
 
@@ -130,7 +124,7 @@ function parseCategoryScope(
   if (!scopeCategory || typeof scopeCategory !== 'string') {
     return validationError('scopeCategory is required for category scope');
   }
-  if (!isValidScopeCategory(scopeCategory)) {
+  if (!isContentCategory(scopeCategory)) {
     return validationError(
       'scopeCategory must be one of: units, pilots, forces, encounters',
     );

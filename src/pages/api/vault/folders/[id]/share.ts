@@ -16,6 +16,7 @@ import {
   sendLoggedApiError,
   type ApiErrorResponse,
 } from '@/api-routes/routeHelpers';
+import { isPermissionLevel } from '@/api-routes/vaultRequestGuards';
 import { getVaultService } from '@/services/vault/VaultService';
 
 // =============================================================================
@@ -126,7 +127,7 @@ async function handleShare(
   if ('contacts' in body && Array.isArray(body.contacts)) {
     const results = await Promise.all(
       body.contacts.map(async (contact) => {
-        if (!isValidPermissionLevel(contact.level)) {
+        if (!isPermissionLevel(contact.level)) {
           return false;
         }
         try {
@@ -155,7 +156,7 @@ async function handleShare(
     return res.status(400).json({ error: 'Contact friend code is required' });
   }
 
-  if (!isValidPermissionLevel(level)) {
+  if (!isPermissionLevel(level)) {
     return res.status(400).json({ error: 'Invalid permission level' });
   }
 
@@ -179,12 +180,4 @@ async function handleUnshare(
   await vaultService.unshareFolder(folderId, contactFriendCode);
 
   return res.status(200).json({ success: true });
-}
-
-// =============================================================================
-// Helpers
-// =============================================================================
-
-function isValidPermissionLevel(level: unknown): level is PermissionLevel {
-  return ['read', 'write', 'admin'].includes(level as string);
 }
