@@ -99,6 +99,12 @@ export type SlideConsequence =
     }
   /** A fuel tank, or a building the board gives no CF: stopped in front. */
   | { readonly type: 'building'; readonly hex: IHexCoordinate }
+  /** Slid over infantry in a building: one blow. */
+  | {
+      readonly type: 'run_over';
+      readonly unitId: string;
+      readonly damage: number;
+    }
   /** Went into the wall of a building; a flyer stays in front of it. */
   | {
       readonly type: 'wall';
@@ -240,7 +246,7 @@ export function planSlide(input: ISlideInput): ISlidePlan {
       level = through ? to : roof;
     }
 
-    const charged = !flying && meetUnits(input, coord, consequences);
+    const charged = !flying && meetUnits(input, coord, consequences, through);
     if (through) {
       consequences.push({
         type: 'wall',
@@ -362,12 +368,14 @@ function airBlocker(
 
 /**
  * The units in the next hex of a ground slide, in order: each may get out of
- * the way, else a 'Mech or vehicle is charged. True when a charge hits.
+ * the way, else a 'Mech or vehicle is charged, and infantry in a building the
+ * slide goes into is run over. True when a charge hits.
  */
 function meetUnits(
   input: ISlideInput,
   hex: IHexCoordinate,
   consequences: SlideConsequence[],
+  intoBuilding: boolean,
 ): boolean {
   let stopped = false;
   for (const other of input.obstacles) {
@@ -386,6 +394,11 @@ function meetUnits(
           continue;
         }
       }
+    }
+    if (other.kind === 'infantry' && intoBuilding) {
+      // TWGameManager.java:5198-5222.
+      const damage = Math.round(input.tonnage / 5);
+      consequences.push({ type: 'run_over', unitId, damage });
     }
     if (other.kind !== 'mek' && other.kind !== 'vehicle') continue;
     const targetNumber = input.chargeTarget(unitId);

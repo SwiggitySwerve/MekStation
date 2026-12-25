@@ -155,6 +155,15 @@ describe('a slide into a building', () => {
     expectReplay(session);
   });
 
+  it('runs over the infantry inside with a fifth of its weight', () => {
+    const scene = { target: PLATOON, targetAt: 1, cf: 150 };
+    const whole = troopers(slide({ ...scene, distance: 0 }).session);
+    // A hardened building lets none of the wall's damage through.
+    const { session } = slide(scene);
+    expect(troopers(session)).toBe(whole - 12);
+    expectReplay(session);
+  });
+
   it('spares the building its charge when it hits a unit inside', () => {
     // It has moved already, so it cannot get away; the charge rolls 12.
     const { session, events, ahead } = slide({

@@ -189,6 +189,24 @@ describe('skid slide', () => {
     ]);
   });
 
+  it('runs over infantry in a building that has moved, and nowhere else', () => {
+    const built = grid([
+      { at: ONE, type: TerrainType.Building, constructionFactor: 40 },
+    ]);
+    const platoon = other(ONE, { kind: 'infantry' });
+    expect(
+      slide({ grid: built, obstacles: [platoon] }).consequences,
+    ).toMatchObject([
+      { type: 'run_over', unitId: 'x1', damage: 10 },
+      { type: 'wall' },
+    ]);
+    expect(
+      slide({ grid: built, obstacles: [{ ...platoon, canAvoid: true }] })
+        .consequences,
+    ).toMatchObject([{ type: 'avoided' }, { type: 'wall' }]);
+    expect(slide({ obstacles: [platoon] }).consequences).toEqual([]);
+  });
+
   it('runs into the hill a building stands on, not into its wall', () => {
     const hill = grid([
       {

@@ -69,7 +69,7 @@ function unitsIn(
  * Damage in groups to infantry in a building. A building is not open ground, so
  * a platoon's losses are never doubled for it, standing or fallen.
  */
-function strikeInfantry<Log extends ICombatLog>(
+export function strikeInfantry<Log extends ICombatLog>(
   log: Log,
   blow: {
     readonly targetId: string;

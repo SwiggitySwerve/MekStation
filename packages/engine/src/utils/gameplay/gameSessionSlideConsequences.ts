@@ -16,6 +16,7 @@ import { itemAt } from '@/utils/indexed';
 
 import type { ISlideBattle } from './gameSessionSlideBattle';
 
+import { strikeInfantry } from './buildingCollapse';
 import {
   createPSRResolvedEvent,
   createPSRTriggeredEvent,
@@ -120,6 +121,17 @@ export function applyConsequence(
         ),
       );
     }
+    case 'run_over':
+      return strikeInfantry(
+        session,
+        {
+          targetId: consequence.unitId,
+          sourceId: unitId,
+          groups: [consequence.damage],
+        },
+        d6Roller,
+        battle.grid,
+      );
     case 'wall':
       return strikeWall(session, battle, consequence, context.direction);
     case 'bogged_down':

@@ -46,6 +46,10 @@ construction factor (CF) does any of this.
   nor slider takes the wall's damage. A flyer that sideslips into a building
   strikes it too, harms nobody inside and crashes in front of it
   (`AirborneVehicleCrashHandler.java:192-243`).
+- Infantry in that building which has already moved also takes a fifth of the
+  skidding unit's weight in one blow, as MegaMek's code does
+  (`TWGameManager.java:5198-5222`). The comment there says the opposite: that
+  infantry inside gets no such hit, only its share through the building.
 - A roof that cannot carry the 'Mech that jumps onto it gives way without a
   roll: the building falls on those inside, and the 'Mech falls through all its
   floors (`gameSessionRoofLanding.ts`, `BuildingCollapseHandler.java:200-478`).
@@ -57,9 +61,7 @@ and battles record no floor a unit stands on, so everyone but a flying vehicle
 or a hovering AirMek is on the ground floor and nobody falls with the building. The rest of a building never follows its fallen hexes. A roof
 is checked only when a 'Mech jumps onto it, against that 'Mech's weight alone:
 others on the roof do not count, and a roof weakened later holds, as does one a
-unit skids over. MegaMek's code also hits infantry in a building a unit skids
-into with a fifth of the unit's weight (`TWGameManager.java:5198-5222`), which
-its own comment there rules out; that is not done. Shoved
+unit skids over. Shoved
 infantry uses the door too. Fuel tanks do none of this.
 Inferno rounds do not reach infantry inside. The damage a forecast shows and the
 computer counts is what the building lets through (`shelterAbsorption`), with
