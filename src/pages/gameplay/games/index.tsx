@@ -235,7 +235,7 @@ export default function GamesListPage(): React.ReactElement {
       {history.status === 'loading' ? (
         <LoadingCards count={3} className={GRID_COLUMNS} />
       ) : history.status === 'error' ? (
-        <Notice>Failed to load games</Notice>
+        <Notice>{history.message}</Notice>
       ) : history.games.length === 0 ? (
         <EmptyState
           data-testid="games-empty-state"
