@@ -642,6 +642,19 @@ export type IGmCorrectionAppliedPayload =
       readonly hit: boolean;
       readonly location?: string;
       readonly damage?: number;
+      /**
+       * What the attack counted for until this ruling. Absent in battles
+       * recorded before it was kept.
+       */
+      readonly was?: {
+        readonly hit: boolean;
+        readonly location?: string;
+        readonly damage?: number;
+        readonly groups?: readonly {
+          readonly location: string;
+          readonly damage: number;
+        }[];
+      };
       readonly changes: readonly {
         readonly location: string;
         readonly armor: number;

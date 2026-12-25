@@ -772,6 +772,7 @@ describe('facts of the whole battle', () => {
       hit: true,
       location: 'head',
       damage: 5,
+      was: { hit: true, location: 'left_arm', damage: 7 },
       changes: [{ location: 'head', armor: 4, structure: 3 }],
     };
     const told = (value: object, seen: Record<string, FogDetail>): unknown =>

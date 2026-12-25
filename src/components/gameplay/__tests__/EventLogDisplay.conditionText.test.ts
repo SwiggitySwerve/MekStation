@@ -170,7 +170,47 @@ it.each<[GameEventType, Record<string, unknown>, string]>([
       damage: 5,
       changes: [],
     },
-    'Attack: 5 damage to Left Arm (GM)',
+    'Attack: 5 points at Left Arm (GM)',
+  ],
+  [
+    GameEventType.GmCorrectionApplied,
+    {
+      family: 'attack',
+      unitId: 'a',
+      attackSequence: 4,
+      hit: true,
+      location: 'platoon',
+      damage: 1,
+      was: { hit: false },
+      changes: [],
+    },
+    'Attack: 1 trooper instead of Miss (GM)',
+  ],
+  [
+    GameEventType.GmCorrectionApplied,
+    {
+      family: 'attack',
+      unitId: 'a',
+      attackSequence: 4,
+      hit: false,
+      was: {
+        hit: true,
+        location: 'left_arm',
+        damage: 9,
+        groups: [
+          { location: 'left_arm', damage: 5 },
+          { location: 'head', damage: 4 },
+        ],
+      },
+      changes: [],
+    },
+    'Attack: Miss instead of 9 points at several locations (GM)',
+  ],
+  // Hidden information cut what the attack did.
+  [
+    GameEventType.GmCorrectionApplied,
+    { family: 'attack', unitId: 'a' },
+    'Attack corrected (GM)',
   ],
   [
     GameEventType.GmCorrectionApplied,

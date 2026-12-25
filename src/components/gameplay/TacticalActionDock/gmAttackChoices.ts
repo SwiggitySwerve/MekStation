@@ -16,7 +16,7 @@ import {
 import { physicalAttackTypeLabel } from '@/utils/gameplay/physicalAttacks/types';
 
 export const NO_ATTACK =
-  'No attack of this turn can be corrected. It takes one on a BattleMech or vehicle still in the battle.';
+  'No attack of this turn can be corrected. It takes one on a unit still in the battle.';
 
 /** The attack as it stands, which the battle refuses until it is edited. */
 export function uncorrectedAttack({
@@ -96,7 +96,7 @@ export function attackChoices(session: IGameSession) {
       ? 'miss'
       : [
           'hit',
-          attack.spread
+          attack.groups
             ? 'several locations'
             : attack.location && unitLocationDisplayLabel(attack.location),
           attack.damage ? `for ${attack.damage}` : undefined,

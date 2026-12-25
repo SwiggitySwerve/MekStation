@@ -1,9 +1,11 @@
 import React, { useMemo, useState } from 'react';
 
-import type { IGameSession } from '@/types/gameplay';
+import type { IGameSession, IUnitGameState } from '@/types/gameplay';
 import type { GmCombatInterventionCorrection } from '@/types/interventions';
 
 import { unitLocationDisplayLabel } from '@/components/campaign/campaignStatusLabels';
+import { Disclosure } from '@/components/ui';
+import { attackStays } from '@/utils/gameplay/gmAttackCorrection';
 import {
   heldDamageValues,
   structureLocationOf,
@@ -16,6 +18,34 @@ import {
 } from './gmAttackChoices';
 import { ChoiceField, NumberField, whole } from './TacticalActionDock.gmFields';
 
+type Kind = NonNullable<IUnitGameState['combatState']>['kind'] | undefined;
+
+/** "Left Arm: armor 5 → 10", "Trooper 2: alive → dead", "Troopers 28 → 21". */
+function changeText(
+  kind: Kind,
+  held: ReturnType<typeof heldDamageValues>,
+  {
+    location,
+    armor,
+    structure,
+  }: { location: string; armor: number; structure: number },
+): string {
+  const inside = held.structure[structureLocationOf(location)];
+  if (kind === 'platoon') return `Troopers ${inside} → ${structure}`;
+  const parts: string[] = [];
+  if (held.armor[location] !== armor)
+    parts.push(`armor ${held.armor[location]} → ${armor}`);
+  if (inside !== structure)
+    parts.push(
+      kind === 'squad'
+        ? structure > 0
+          ? 'dead → alive'
+          : 'alive → dead'
+        : `structure ${inside} → ${structure}`,
+    );
+  return `${unitLocationDisplayLabel(location)}: ${parts.join(', ')}`;
+}
+
 const RESULTS = [
   { value: 'hit', label: 'Hit' },
   { value: 'miss', label: 'Miss' },
@@ -23,7 +53,8 @@ const RESULTS = [
 
 /**
  * One attack of this turn and what it should have done: whether it hit, where
- * and for how much. Lists the armor and structure that would change.
+ * and what the unit lost by it. Lists the values that would change. An attack
+ * that cannot be corrected has no fields; the battle says why.
  */
 export function AttackEntry({
   session,
@@ -40,11 +71,16 @@ export function AttackEntry({
     readonly damage: string;
   }>();
   const choice = choices.find(({ value }) => value === chosen) ?? choices[0];
+  const stays = useMemo(
+    () => choice && attackStays(session, choice.attack),
+    [session, choice],
+  );
   const target = choice && session.currentState.units[choice.attack.targetId];
   const held = target && heldDamageValues(target);
   if (!held) return null;
 
   const { attack } = choice;
+  const kind = target.combatState?.kind;
   const locations = Object.keys(held.armor);
   const fields = edited ?? {
     hit: attack.hit,
@@ -84,28 +120,32 @@ export function AttackEntry({
           }}
         />
       </div>
-      <ChoiceField
-        name="result"
-        label="Result"
-        value={fields.hit ? 'hit' : 'miss'}
-        options={RESULTS}
-        onEdit={(value) => edit({ hit: value === 'hit' })}
-      />
-      {fields.hit && (
+      {!stays && (
+        <ChoiceField
+          name="result"
+          label="Result"
+          value={fields.hit ? 'hit' : 'miss'}
+          options={RESULTS}
+          onEdit={(value) => edit({ hit: value === 'hit' })}
+        />
+      )}
+      {!stays && fields.hit && (
         <>
-          <ChoiceField
-            name="location"
-            label="Location"
-            value={fields.location}
-            options={locations.map((location) => ({
-              value: location,
-              label: unitLocationDisplayLabel(location),
-            }))}
-            onEdit={(location) => edit({ location })}
-          />
+          {kind !== 'platoon' && (
+            <ChoiceField
+              name="location"
+              label={kind === 'squad' ? 'Trooper' : 'Location'}
+              value={fields.location}
+              options={locations.map((location) => ({
+                value: location,
+                label: unitLocationDisplayLabel(location),
+              }))}
+              onEdit={(location) => edit({ location })}
+            />
+          )}
           <NumberField
             name="damage"
-            label="Damage"
+            label={kind === 'platoon' ? 'Troopers Lost' : 'Points Lost'}
             min={1}
             value={fields.damage}
             onEdit={(damage) => edit({ damage })}
@@ -117,30 +157,26 @@ export function AttackEntry({
           className="text-text-theme-primary w-full"
           data-testid="gm-attack-changes"
         >
-          {changes.map(({ location, armor, structure }) => (
-            <li key={location}>
-              {`${unitLocationDisplayLabel(location)}: ${[
-                ['armor', held.armor[location], armor],
-                [
-                  'structure',
-                  held.structure[structureLocationOf(location)],
-                  structure,
-                ],
-              ]
-                .filter(([, now, then]) => now !== then)
-                .map(([name, now, then]) => `${name} ${now} → ${then}`)
-                .join(', ')}`}
-            </li>
+          {changes.map((change) => (
+            <li key={change.location}>{changeText(kind, held, change)}</li>
           ))}
         </ul>
       )}
-      <p className="w-full">
-        {attack.spread
-          ? 'This attack hit several locations. A corrected hit puts all of its damage in one. '
-          : ''}
+      {!stays && attack.groups && (
+        <p className="w-full">
+          This attack hit several locations. A corrected hit puts all of it in
+          one.
+        </p>
+      )}
+      <Disclosure
+        title="What Stays?"
+        className="border-border-theme-subtle w-full rounded border"
+      >
         Critical hits, falls, wounds, heat and spent ammunition stay as they
-        are. The battle statistics count the original roll.
-      </p>
+        are, and the battle statistics count the original roll. Attacks of
+        earlier turns, artillery and bombs, and attacks on units that left the
+        battle cannot be corrected here.
+      </Disclosure>
     </>
   );
 }

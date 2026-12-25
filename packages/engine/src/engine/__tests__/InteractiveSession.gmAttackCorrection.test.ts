@@ -76,6 +76,27 @@ function refusal(
   return 'refusal' in result ? result.refusal : undefined;
 }
 
+function record(
+  session: InteractiveSession,
+  type: GameEventType,
+  payload: object,
+): void {
+  recordEvent(
+    session,
+    ({ id, currentState: { turn, phase } }, sequence) =>
+      ({
+        id: `event-${sequence}`,
+        gameId: id,
+        timestamp: '2026-12-25T00:00:00.000Z',
+        sequence,
+        turn,
+        phase,
+        type,
+        payload,
+      }) as IGameEvent,
+  );
+}
+
 /** The live state, a replay of the log and its stored form must all agree. */
 function expectKept(session: InteractiveSession): void {
   const { id, events, currentState } = session.getSession();
@@ -157,20 +178,7 @@ describe('GM correction of an attack', () => {
           },
         ],
       ] as const)
-        recordEvent(
-          session,
-          ({ id, currentState: { turn, phase } }, sequence) =>
-            ({
-              id: `event-${sequence}`,
-              gameId: id,
-              timestamp: '2026-12-25T00:00:00.000Z',
-              sequence,
-              turn,
-              phase,
-              type,
-              payload,
-            }) as IGameEvent,
-        );
+        record(session, type, payload);
     const [first] = attacks(session);
     const ruling = { attackSequence: first.attackSequence, hit: false };
     const correction = worked(session, ruling);
@@ -188,6 +196,42 @@ describe('GM correction of an attack', () => {
         structure: at(session, 'left_arm')[1],
       }),
     ).toMatch(/^Armor must be a whole number/);
+  });
+
+  it("counts what a reinforced 'Mech lost, not what was rolled", () => {
+    const { session } = catalogBattle(ATLAS, 3);
+    const [armor, structure] = at(session, 'left_arm');
+    // 10 points past the armor take half as many of the structure.
+    record(session, GameEventType.AttackResolved, {
+      attackerId: 'attacker',
+      targetId: 'target',
+      weaponId: 'laser',
+      roll: 8,
+      toHitNumber: 7,
+      hit: true,
+      location: 'left_arm',
+      damage: armor + 10,
+    });
+    record(session, GameEventType.DamageApplied, {
+      unitId: 'target',
+      location: 'left_arm',
+      damage: armor + 5,
+      armorRemaining: 0,
+      structureRemaining: structure - 5,
+      locationDestroyed: false,
+    });
+    const [shot] = attacks(session);
+    const { attackSequence, location, damage } = shot;
+    expect(damage).toBe(armor + 5);
+    // Unchanged, it changes nothing.
+    expect(
+      refusal(session, { attackSequence, hit: true, location, damage }),
+    ).toMatch(/how it stands/);
+    rule(session, { attackSequence, hit: true, location, damage: armor + 2 });
+    expect(at(session, 'left_arm')).toEqual([0, structure - 2]);
+    rule(session, { attackSequence, hit: false });
+    expect(at(session, 'left_arm')).toEqual([armor, structure]);
+    expectKept(session);
   });
 
   it('makes a miss hit, through the armor and into the structure', () => {
@@ -214,7 +258,7 @@ describe('GM correction of an attack', () => {
     // Attack, cluster roll, then a location for each group.
     battle.fire([LRM], [6, 6, 5, 5, 5, 5, 4, 3, 4, 4, 5, 4, 3, 3]);
     const [shot] = attacks(session);
-    expect(shot).toMatchObject({ hit: true, spread: true });
+    expect(shot).toMatchObject({ hit: true, groups: expect.any(Array) });
     const hurt = heldDamageValues(target(session))!;
     expect(
       Object.keys(before.armor).filter(
@@ -299,7 +343,7 @@ describe('GM correction of an attack', () => {
         /whole number/,
       );
     expect(refusal(session, { ...hit, location: 'head', damage: 99 })).toMatch(
-      /can take \d+ damage at most/,
+      /can lose \d+ at most/,
     );
     const [armor, structure] = at(session, 'center_torso');
     expect(

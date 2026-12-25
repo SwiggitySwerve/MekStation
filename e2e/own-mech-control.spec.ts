@@ -378,7 +378,7 @@ test('the host corrects a shot and a kick at a tank, and the guest still has bot
       // Neither attack does 7, so the two rulings never cancel out.
       if (!hit) {
         await fix.getByLabel('Location').selectOption({ label: 'Front' });
-        await fix.getByLabel('Damage').fill('7');
+        await fix.getByLabel('Points Lost').fill('7');
       }
       await expect(fix.getByTestId('gm-attack-changes')).toContainText('→');
       await picture(dana, info, 'correct-' + made.replace(' ', '-'));
