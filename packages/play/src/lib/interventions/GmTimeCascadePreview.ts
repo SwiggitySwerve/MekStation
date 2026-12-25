@@ -43,14 +43,6 @@ export function buildGmTimeCascadeProjectedEffect(
   stores: ICampaignDayStores,
 ): IGmTimeCascadeProjectedEffectResult | IGmTimeCascadeProjectedEffectFailure {
   const { correction } = payload;
-  if (correction.family !== 'time-advance') {
-    return failure(
-      'time-cascade-family-invalid',
-      'Unsupported time cascade correction family.',
-      [campaignRef(state.id)],
-    );
-  }
-
   if (!Number.isInteger(correction.days) || correction.days <= 0) {
     return failure(
       'time-cascade-days-invalid',

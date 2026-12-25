@@ -449,10 +449,7 @@ export function validateEncounter(
   }
 
   // Required: at least one victory condition
-  if (
-    !encounter.victoryConditions ||
-    encounter.victoryConditions.length === 0
-  ) {
+  if (encounter.victoryConditions.length === 0) {
     errors.push('At least one victory condition is required');
   }
 
