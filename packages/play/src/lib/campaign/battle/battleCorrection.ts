@@ -211,6 +211,7 @@ function withPilotHits(
           ? PilotFinalStatus.Wounded
           : PilotFinalStatus.Active,
     },
+    crewState: delta.crewState ?? delta.pilotState,
   };
 }
 
