@@ -44,9 +44,9 @@ export function extremeGravityEvents(
 ): readonly IGameEvent[] {
   const unit = log.currentState.units[unitId];
   if (!unit || unit.destroyed) return [];
-  // The simulator's log has no roster; its units carry their own skill.
+  // The simulator's log has no roster; its units carry all it needs.
   const roster = log.units?.find((entry) => entry.id === unitId);
-  const piloting = roster?.piloting ?? unit.piloting ?? DEFAULT_PILOTING;
+  const piloting = unit.piloting ?? roster?.piloting ?? DEFAULT_PILOTING;
   const { turn } = log.currentState;
   const phase = GamePhase.Movement;
   const { psr, damage } = check;

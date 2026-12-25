@@ -28,6 +28,7 @@ import type {
 import type { IPlannedMovementCheck } from './movement/vehicleControlChecks';
 import type { IMovePricing } from './movement/walkedMp';
 
+import { skillsInBattle } from './crewSeats';
 import { createPSRTriggeredEvent } from './gameEvents';
 import { stayingBack } from './gameSessionBackingCheck';
 import { breakThroughWall } from './gameSessionBuildingEntry';
@@ -93,8 +94,7 @@ export function movementCheckEvent(
     reason: psr.reason,
     additionalModifier: psr.additionalModifier,
     triggerSource: psr.triggerSource,
-    basePilotingSkill: session.units.find((unit) => unit.id === unitId)
-      ?.piloting,
+    basePilotingSkill: skillsInBattle(session, unitId).piloting,
     reasonCode: psr.reasonCode,
     fallDrop: psr.fallDrop,
     // Only the water depth is read again, by Frogman.

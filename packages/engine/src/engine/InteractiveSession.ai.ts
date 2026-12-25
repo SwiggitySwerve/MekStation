@@ -279,7 +279,7 @@ function shooterAndEnemies(
     ...toAIUnitState(
       { ...unit, ...placeOf(shown), shieldModes: undefined },
       context.weaponsByUnit.get(unit.id) ?? [],
-      context.gunneryByUnit.get(unit.id) ?? 4,
+      unit.gunnery ?? context.gunneryByUnit.get(unit.id) ?? 4,
     ),
     ...(canTwist
       ? {}
@@ -317,7 +317,7 @@ export function chooseInteractiveGearOrders(
     shooter: toAIUnitState(
       unit,
       weaponsByUnit.get(unit.id) ?? [],
-      gunneryByUnit.get(unit.id) ?? 4,
+      unit.gunnery ?? gunneryByUnit.get(unit.id) ?? 4,
     ),
     enemies: buildEnemyAIUnits(context, side),
     attack,
