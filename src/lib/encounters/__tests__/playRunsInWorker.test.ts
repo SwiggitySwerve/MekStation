@@ -51,7 +51,7 @@ class TestWorker {
   onmessageerror?: () => void;
   run?: number;
   terminated = false;
-  private batch!: Exclude<QuickResolveWorkerMessage, number>;
+  private batch!: Extract<QuickResolveWorkerMessage, { baseSeed: number }>;
 
   constructor() {
     if (TestWorker.refuse === 'start') throw new Error('SecurityError');

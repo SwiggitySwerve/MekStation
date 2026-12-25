@@ -1,6 +1,9 @@
+import type { IAutomaticBattle } from '@/engine/createLiveBattleEngine';
 import type { IBatchOutcome } from '@/simulation/batchOutcome';
 import type { IQuickResolveRunRequest } from '@/simulation/QuickResolveService';
+import type { IGameSession } from '@/types/gameplay';
 
+import { playBattle } from '@/engine/createLiveBattleEngine';
 import { playRunsHere } from '@/simulation/QuickResolveService';
 
 import type { QuickResolveWorkerMessage } from './quickResolve.worker';
@@ -32,59 +35,100 @@ export function loadWorkerEarly(): () => void {
 }
 
 /**
- * Plays the runs of a batch in a Web Worker, so the page never waits for a
- * battle. One worker only: each one loads the whole engine and fills well over
- * 100 MB with played battles. Cancel stops at once and keeps the runs handed
- * over. When a worker cannot be used (an old browser, a security policy, a
- * script that does not load, a battle or an outcome that cannot be copied),
- * the remaining runs are played on the page.
+ * Talks to one worker. `ask` gives nothing once the signal is aborted or the
+ * worker cannot be used: an old browser, a security policy, a script that does
+ * not load, a battle or an answer that cannot be copied, an engine error.
  */
-export async function* playRunsInWorker(
-  request: IQuickResolveRunRequest,
-): AsyncGenerator<IBatchOutcome> {
-  const { battle, baseSeed, runs, signal } = request;
+function openWorker(signal?: AbortSignal) {
   let worker: Worker | undefined;
   let failed = false;
-  let endWait: (outcome?: IBatchOutcome) => void = () => {};
+  let endWait: (answer?: unknown) => void = () => {};
   const onAbort = () => endWait();
   const giveUp = () => {
     failed = true;
     endWait();
   };
-  const send = (message: QuickResolveWorkerMessage) =>
-    worker?.postMessage(message);
+  const send = (message: QuickResolveWorkerMessage) => {
+    try {
+      worker?.postMessage(message);
+    } catch {
+      giveUp();
+    }
+  };
 
   signal?.addEventListener('abort', onAbort);
   try {
-    try {
-      worker = loading ?? newWorker();
-      loading = undefined;
-      worker.onmessage = ({ data }: MessageEvent<IBatchOutcome>) =>
-        endWait(data);
-      worker.onerror = giveUp;
-      worker.onmessageerror = giveUp;
-      send({ battle, baseSeed });
-    } catch {
-      failed = true;
-    }
+    worker = loading ?? newWorker();
+    loading = undefined;
+    worker.onmessage = ({ data }: MessageEvent<unknown>) => endWait(data);
+    worker.onerror = giveUp;
+    worker.onmessageerror = giveUp;
+  } catch {
+    failed = true;
+  }
 
+  return {
+    send,
+    ask: async <T>(message: QuickResolveWorkerMessage) =>
+      failed || signal?.aborted
+        ? undefined
+        : new Promise<T | undefined>((resolve) => {
+            endWait = resolve as typeof endWait;
+            send(message);
+          }),
+    close: () => {
+      signal?.removeEventListener('abort', onAbort);
+      worker?.terminate();
+    },
+  };
+}
+
+/**
+ * Plays the runs of a batch in a Web Worker, so the page never waits for a
+ * battle. One worker only: each one loads the whole engine and fills well over
+ * 100 MB with played battles. Cancel stops at once and keeps the runs handed
+ * over. When the worker cannot be used, the remaining runs are played on the
+ * page.
+ */
+export async function* playRunsInWorker(
+  request: IQuickResolveRunRequest,
+): AsyncGenerator<IBatchOutcome> {
+  const { battle, baseSeed, runs, signal } = request;
+  const worker = openWorker(signal);
+  try {
+    worker.send({ battle, baseSeed });
     for (let run = 0; run < runs; run++) {
-      let outcome: IBatchOutcome | undefined;
-      if (!failed && !signal?.aborted)
-        outcome = await new Promise((resolve) => {
-          endWait = resolve;
-          send(run);
-        });
+      const outcome = await worker.ask<IBatchOutcome>(run);
       if (signal?.aborted) return;
       if (!outcome) {
-        worker?.terminate();
+        worker.close();
         yield* playRunsHere(request, run);
         return;
       }
       yield outcome;
     }
   } finally {
-    signal?.removeEventListener('abort', onAbort);
-    worker?.terminate();
+    worker.close();
   }
+}
+
+/**
+ * Plays one whole battle in the same kind of worker and gives its session, or
+ * nothing once the signal is aborted. When the worker cannot be used, the
+ * battle is played on the page, which also reports an engine error.
+ */
+export async function playBattleInWorker(
+  battle: IAutomaticBattle,
+  signal: AbortSignal,
+): Promise<IGameSession | undefined> {
+  if (signal.aborted) return undefined;
+  const worker = openWorker(signal);
+  let session: IGameSession | undefined;
+  try {
+    session = await worker.ask<IGameSession>({ automatic: battle });
+  } finally {
+    worker.close();
+  }
+  if (signal.aborted) return undefined;
+  return session ?? playBattle(battle);
 }

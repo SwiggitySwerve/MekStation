@@ -109,6 +109,9 @@ export function QuickGameScreens({
     void preloadQuickGame();
   }, []);
 
+  // Its result must not replace a battle opened elsewhere in the meantime.
+  useEffect(() => () => useQuickGameStore.getState().stopBattle(), []);
+
   // Parse an optional `?seed=N` debug override from the query string once
   // the router has hydrated (design D5). Mirrors the MP WS upgrade
   // handler's seed parse (`multiplayerHttpServer.js`): first value when the query

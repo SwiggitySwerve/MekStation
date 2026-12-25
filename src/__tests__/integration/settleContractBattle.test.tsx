@@ -4,7 +4,13 @@
  */
 import '@/lib/p2p/localBattleHost';
 import 'fake-indexeddb/auto';
-import { fireEvent, render, screen, waitFor } from '@testing-library/react';
+import {
+  cleanup,
+  fireEvent,
+  render,
+  screen,
+  waitFor,
+} from '@testing-library/react';
 import { IDBFactory } from 'fake-indexeddb';
 import { createMocks, type RequestMethod } from 'node-mocks-http';
 import { deserialize, serialize } from 'node:v8';
@@ -538,6 +544,46 @@ it('gives the reason when the only unit became unable to go', async () => {
   ).toBeInTheDocument();
   expect(mockPush).not.toHaveBeenCalled();
 }, 60_000);
+
+it('settles nothing when the player leaves mid-battle, and once on the next try', async () => {
+  const { campaignId, contract } = seedCampaign();
+  await useCampaignPersistenceStore.getState().loadCampaign(campaignId);
+  const postMessage = jest.fn();
+  const terminate = jest.fn();
+  const original = Object.getOwnPropertyDescriptor(globalThis, 'Worker');
+  // Takes the battle and never answers.
+  Object.defineProperty(globalThis, 'Worker', {
+    configurable: true,
+    value: class {
+      postMessage = postMessage;
+      terminate = terminate;
+    },
+  });
+  try {
+    renderCard(campaignId, contract);
+    await openSettle();
+    fireEvent.click(confirmButton());
+    await waitFor(() => expect(postMessage).toHaveBeenCalled(), {
+      timeout: 60_000,
+    });
+    cleanup();
+    await waitFor(() => expect(terminate).toHaveBeenCalled());
+  } finally {
+    if (original) Object.defineProperty(globalThis, 'Worker', original);
+    else Reflect.deleteProperty(globalThis, 'Worker');
+  }
+  expect(mockPush).not.toHaveBeenCalled();
+  expect(useCampaignStore().getState().pendingBattleOutcomes).toEqual([]);
+
+  renderCard(campaignId, contract);
+  await openSettle();
+  fireEvent.click(confirmButton());
+  await waitFor(() => expect(mockPush).toHaveBeenCalled(), {
+    timeout: 60_000,
+  });
+  expect(mockPush).toHaveBeenCalledTimes(1);
+  expect(useCampaignStore().getState().pendingBattleOutcomes).toHaveLength(1);
+}, 120_000);
 
 it('keeps the units of a started battle when it is tried again', async () => {
   const { campaignId, contract } = seedCampaign(2);
