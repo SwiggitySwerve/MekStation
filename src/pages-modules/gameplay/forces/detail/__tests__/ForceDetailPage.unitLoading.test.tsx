@@ -131,7 +131,7 @@ it('loads the unit lists only for the picker, which waits for all of them', asyn
   listsBroken = false;
   let release = () => {};
   valuesHeld = new Promise((done) => (release = done));
-  fireEvent.click(screen.getByRole('button', { name: 'Retry' }));
+  fireEvent.click(screen.getByRole('button', { name: 'Try Again' }));
   expect(await screen.findByText('Loading units...')).toBeInTheDocument();
   await waitFor(() =>
     expect(requests).toContain('/data/units/battlemechs/index.json'),

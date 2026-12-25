@@ -224,7 +224,7 @@ describe('while the units are not there', () => {
     expect(screen.getByRole('listitem')).toHaveTextContent("Tomahawk 'C'");
   });
 
-  it('offers only Retry after a failure, then returns to the search', () => {
+  it('offers only Try Again after a failure, then returns to the search', () => {
     const { rerender } = render(picker('loading'));
     fireEvent.change(search(), { target: { value: 'atlas' } });
 
@@ -232,7 +232,7 @@ describe('while the units are not there', () => {
     expect(screen.getByRole('alert')).toHaveTextContent(
       'The units could not be loaded',
     );
-    expect(screen.getByRole('button', { name: 'Retry' })).toHaveFocus();
+    expect(screen.getByRole('button', { name: 'Try Again' })).toHaveFocus();
     for (const control of [
       search(),
       screen.getByRole('button', { name: 'Clear search' }),

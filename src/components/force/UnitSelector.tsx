@@ -195,7 +195,7 @@ export function UnitSelector({
     assignedSet,
   ]);
 
-  // A failure disables the control in use and Retry goes with its message, so
+  // A failure disables the control in use and Try Again goes with its message, so
   // both would leave the focus nowhere.
   const searchRef = useRef<HTMLInputElement>(null);
   const retryRef = useRef<HTMLButtonElement>(null);
@@ -282,7 +282,7 @@ export function UnitSelector({
                   onClick={onRetry}
                   className="max-sm:w-full"
                 >
-                  Retry
+                  Try Again
                 </Button>
               }
             >
