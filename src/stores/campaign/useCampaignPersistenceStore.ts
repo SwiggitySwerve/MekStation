@@ -784,10 +784,14 @@ async function putLiveCampaign(
       ? new RetryableSaveError(message)
       : new Error(message);
   }
-  return {
-    status: 'saved',
-    record: (await response.json().catch(saveUnanswered)) as SerializedCampaign,
-  };
+  try {
+    return {
+      status: 'saved',
+      record: (await response.json()) as SerializedCampaign,
+    };
+  } catch (error) {
+    return saveUnanswered(error);
+  }
 }
 
 /**
