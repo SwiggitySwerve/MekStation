@@ -29,12 +29,29 @@ export const passengersOf = (
     (passenger) => passenger.carrierId === carrierId,
   );
 
+/** The units, each carrier with the number it now has aboard. */
+function withCounts(
+  units: IGameState['units'],
+  passengers: Readonly<Record<string, IPassenger>>,
+): IGameState['units'] {
+  const next = { ...units };
+  for (const unit of Object.values(units)) {
+    if (!unit.troopRooms) continue;
+    const count = passengersOf({ passengers }, unit.id).length;
+    if (count === (unit.passengersAboard ?? 0)) continue;
+    const { passengersAboard: _former, ...empty } = unit;
+    next[unit.id] = count > 0 ? { ...empty, passengersAboard: count } : empty;
+  }
+  return next;
+}
+
 /** The state with these passengers, and without the field when none is left. */
 function withPassengers(
   { passengers: _former, ...state }: IGameState,
   passengers: Readonly<Record<string, IPassenger>>,
 ): IGameState {
-  return Object.keys(passengers).length > 0 ? { ...state, passengers } : state;
+  const next = { ...state, units: withCounts(state.units, passengers) };
+  return Object.keys(passengers).length > 0 ? { ...next, passengers } : next;
 }
 
 /** Takes a unit off the board and into its carrier. */

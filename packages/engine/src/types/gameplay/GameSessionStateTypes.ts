@@ -930,6 +930,11 @@ export interface IUnitGameState {
   readonly terrainGear?: readonly ('bulldozer' | 'cycle' | 'amphibious')[];
   /** Room for infantry inside the vehicle, in the order of its record. */
   readonly troopRooms?: readonly ITroopRoom[];
+  /**
+   * How many units ride in it; absent for none. Counted from the state's
+   * `passengers` by their owner, `gameState/passengerState.ts`.
+   */
+  readonly passengersAboard?: number;
   /** What a platoon or squad takes up aboard; absent: nobody can carry it. */
   readonly transportMass?: ITransportMass;
   /**

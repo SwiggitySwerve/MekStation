@@ -62,6 +62,8 @@ const STATE_FIELDS = {
   hasSearchlight: 'identified',
   terrainGear: 'identified',
   troopRooms: 'identified',
+  // Whoever sees a carrier sees who rides in it.
+  passengersAboard: 'contact',
   transportMass: 'exact',
   frontTurretOffset: 'identified',
   destroyedLocations: 'identified',

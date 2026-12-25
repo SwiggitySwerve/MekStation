@@ -44,9 +44,7 @@ export const battleUnit = (
   { units, reinforcements, passengers }: Roster,
   unitId: string,
 ): IUnitGameState | undefined =>
-  units[unitId] ??
-  passengers?.[unitId]?.unit ??
-  reinforcements?.[unitId]?.unit;
+  units[unitId] ?? passengers?.[unitId]?.unit ?? reinforcements?.[unitId]?.unit;
 
 /** Every unit of the battle, also those aboard another and on their way. */
 export function battleUnits({

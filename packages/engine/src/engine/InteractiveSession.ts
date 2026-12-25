@@ -99,6 +99,7 @@ import { recordedMission } from '@/utils/gameplay/objectives/missionCondition';
 import { cloneRecoveredGameConfig } from '@/utils/gameplay/recoveredGameConfig';
 import { seedHexTerrainFromGrid } from '@/utils/gameplay/sessionTerrain';
 import { orderStealthArmor } from '@/utils/gameplay/stealthArmorSwitch';
+import { withPassengerLosses } from '@/utils/gameplay/transport/passengerLosses';
 import { giveUnitOrder } from '@/utils/gameplay/unitOrders';
 import { mayOrderTurretJamCleared } from '@/utils/gameplay/vehicleTurretLifecycle';
 import { mayOrderWeaponJamCleared } from '@/utils/gameplay/vehicleWeaponJam';
@@ -400,18 +401,26 @@ export class InteractiveSession
       getSession: () => this.session,
       // Whatever a command or phase just did may have holed a location in thin
       // air; those rolls join the same commit. So do the rolls for ghost
-      // targets, once the last unit has named its own.
-      setSession: (session) =>
+      // targets, once the last unit has named its own, and what becomes of the
+      // passengers of a vehicle that was hit or lost.
+      setSession: (session) => {
+        const from = this.session.events.length;
+        const d6Roller = this.d6Roller ?? (() => this.random.nextInt(6) + 1);
         adoptSession(
           withGhostTargetRolls(
-            withHullBreaches(
-              session,
-              this.session.events.length,
-              this.d6Roller ?? (() => this.random.nextInt(6) + 1),
+            withPassengerLosses(
+              withHullBreaches(session, from, d6Roller),
+              from,
+              {
+                grid: this.grid,
+                movementByUnit: this.movementByUnit,
+                d6Roller,
+              },
             ),
-            this.d6Roller ?? (() => this.random.nextInt(6) + 1),
+            d6Roller,
           ),
-        ),
+        );
+      },
       adoptSession: (session) => adoptSession(session),
       outcomeJournal: this.outcomeJournal,
       getOutcomePublicationStorage: () => this.outcomePublicationStorage,

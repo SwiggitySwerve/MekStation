@@ -334,6 +334,7 @@ export const UNIT_RULES = {
       linkedCriticalWeaponId: 'exact',
       linkedCriticalWeaponName: 'exact',
       explosionDamage: 'exact',
+      cargoDamage: 'exact',
       effect: 'exact',
       destroyed: 'exact',
       clearableTurretJam: 'exact',

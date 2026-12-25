@@ -238,6 +238,7 @@ const COMBAT_DAMAGE_PAYLOAD_SCHEMAS = {
       linkedCriticalWeaponId: z.string().optional(),
       linkedCriticalWeaponName: z.string().optional(),
       explosionDamage: finiteNumber.optional(),
+      cargoDamage: finiteNumber.optional(),
       effect: z.string(),
       destroyed: z.boolean(),
       clearableTurretJam: z.boolean().optional(),

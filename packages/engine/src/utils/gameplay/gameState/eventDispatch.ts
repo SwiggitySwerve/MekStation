@@ -148,17 +148,17 @@ import {
   applyVictoryProposalChanged,
 } from './objectiveReducer';
 import {
+  applyUnitBoarded,
+  applyUnitGotOff,
+  reduceWithPassengers,
+} from './passengerState';
+import {
   applyInitiativeOrderSet,
   applyInitiativeRolled,
   applyPhaseChanged,
   applyStampedPhase,
   applyTurnStarted,
 } from './phaseManagement';
-import {
-  applyUnitBoarded,
-  applyUnitGotOff,
-  reduceWithPassengers,
-} from './passengerState';
 import { applyRadicalHeatSinksChecked } from './radicalHeatSinks';
 import { applyArrivalHexChosen, applyUnitArrived } from './reinforcementState';
 import { applyStealthArmorSwitched } from './stealthArmorState';
