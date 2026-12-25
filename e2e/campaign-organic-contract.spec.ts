@@ -461,7 +461,7 @@ test.describe('organic campaign contract acceptance', () => {
       await expect(
         page.getByTestId('contract-battle-settle-e2e-battle'),
       ).toHaveCount(0);
-      await expect(page.getByText('Probe', { exact: true })).toHaveCount(0);
+      await expect(page.getByText('Standup', { exact: true })).toHaveCount(0);
     },
   );
 
