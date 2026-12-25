@@ -15,13 +15,13 @@
  */
 
 import { describe, it, expect, beforeAll, afterAll } from '@jest/globals';
-import { mkdtempSync, rmSync } from 'fs';
-import { tmpdir } from 'os';
-import { join } from 'path';
 
 import matchesHandler from '@/pages/api/matches';
 import getMatchesById from '@/pages/api/matches/[id]';
-import { getSQLiteService } from '@/services/persistence/SQLiteService';
+import {
+  getSQLiteService,
+  resetSQLiteService,
+} from '@/services/persistence/SQLiteService';
 import { GameSide } from '@/types/gameplay';
 import {
   POST_BATTLE_REPORT_VERSION,
@@ -51,37 +51,16 @@ function makeReport(
 }
 
 // =============================================================================
-// Setup — point SQLite at a temp dir
+// Setup
 // =============================================================================
 
-let tempDir: string;
-let originalPath: string | undefined;
-
 beforeAll(() => {
-  tempDir = mkdtempSync(join(tmpdir(), 'matches-test-'));
-  originalPath = process.env.DATABASE_PATH;
-  process.env.DATABASE_PATH = join(tempDir, 'test.db');
-  // Force re-init by closing any existing instance.
-  try {
-    getSQLiteService().close();
-  } catch {
-    // never initialized — fine.
-  }
-  getSQLiteService().initialize();
+  // Its own database: the default one is a file every test process shares.
+  getSQLiteService({ path: ':memory:' }).initialize();
 });
 
 afterAll(() => {
-  try {
-    getSQLiteService().close();
-  } catch {
-    // ignore
-  }
-  rmSync(tempDir, { recursive: true, force: true });
-  if (originalPath !== undefined) {
-    process.env.DATABASE_PATH = originalPath;
-  } else {
-    delete process.env.DATABASE_PATH;
-  }
+  resetSQLiteService();
 });
 
 // =============================================================================
