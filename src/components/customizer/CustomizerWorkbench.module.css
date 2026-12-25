@@ -1381,6 +1381,13 @@
   line-height: 1.25;
 }
 
+/* The name ends before the icon a finger gets to unassign the block. */
+@media (pointer: coarse) {
+  .criticalMergedSlot:has(> button) > .criticalMergedLabel {
+    right: 3.5rem;
+  }
+}
+
 .criticalMergedContinuation > .criticalMergedLabel,
 .criticalMergedSlot [data-testid='equipment-group-bracket'] {
   display: none;
