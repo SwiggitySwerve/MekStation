@@ -25,7 +25,6 @@ function isLinked(state: IGameState, unit: IUnitGameState): boolean {
   return (
     unit.grappledUnitId !== undefined ||
     unit.isSwarming === true ||
-    unit.isPassenger === true ||
     unit.isMakingDFA === true ||
     unit.isMakingDisplacementAttack === true ||
     unit.targetedByDisplacementAttackerId !== undefined ||

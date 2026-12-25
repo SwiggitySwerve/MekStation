@@ -44,65 +44,6 @@ describe('BattleMech physical combat behavior validation lane', () => {
     ).toBe(false);
   });
 
-  it('rejects passenger physical targets before scheduling resolution', () => {
-    const rejected = declarePhysicalAttack(
-      withPhysicalPositions(physicalPhaseSession(), {}, { isPassenger: true }),
-      'attacker',
-      'target',
-      'kick',
-      physicalContext(),
-    );
-
-    const declarations = rejected.events.filter(
-      (event) => event.type === GameEventType.PhysicalAttackDeclared,
-    );
-    const payload = rejected.events.find(
-      (event) => event.type === GameEventType.PhysicalAttackResolved,
-    )?.payload as IPhysicalAttackResolvedPayload;
-
-    expect(declarations).toHaveLength(0);
-    expect(payload).toMatchObject({
-      attackerId: 'attacker',
-      targetId: 'target',
-      attackType: 'kick',
-      roll: 0,
-      toHitNumber: Infinity,
-      hit: false,
-      location: 'TargetPassenger',
-    });
-  });
-
-  it('resolves stale physical declarations against passenger targets as invalid events', () => {
-    const declared = declareAdjacentPhysicalAttack('kick', physicalContext());
-    const resolved = resolveAllPhysicalAttacks(
-      withUnitState(declared, 'target', { isPassenger: true }),
-      new Map([['attacker', physicalContext()]]),
-      scriptedDice([6, 6, 3]),
-    );
-
-    const resolvedEvents = resolved.events.filter(
-      (event) => event.type === GameEventType.PhysicalAttackResolved,
-    );
-    const payload = resolvedEvents.at(-1)
-      ?.payload as IPhysicalAttackResolvedPayload;
-
-    expect(resolvedEvents).toHaveLength(1);
-    expect(payload).toMatchObject({
-      attackerId: 'attacker',
-      targetId: 'target',
-      attackType: 'kick',
-      roll: 0,
-      toHitNumber: Infinity,
-      hit: false,
-      location: 'TargetPassenger',
-    });
-    expect(
-      resolved.events.some(
-        (event) => event.type === GameEventType.DamageApplied,
-      ),
-    ).toBe(false);
-  });
-
   it('rejects swarming physical targets before scheduling resolution', () => {
     const rejected = declarePhysicalAttack(
       withPhysicalPositions(physicalPhaseSession(), {}, { isSwarming: true }),

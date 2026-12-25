@@ -182,7 +182,6 @@ export function canHoldPoint(unit: IUnitGameState): boolean {
     unit.combatState?.kind === 'vehicle' ? unit.combatState.state : undefined;
   return (
     getUnitOperability(unit).onField &&
-    unit.isPassenger !== true &&
     !unit.prone &&
     !isRepresentedUnitImmobile(unit) &&
     vehicle?.motive.immobilized !== true &&

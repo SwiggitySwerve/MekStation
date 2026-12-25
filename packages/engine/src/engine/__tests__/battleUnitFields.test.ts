@@ -186,7 +186,6 @@ const SOURCE = {
   ppcCapacitors: 'battle',
 
   armsFlipped: 'nothing yet',
-  isPassenger: 'nothing yet',
   isAirborne: 'nothing yet',
   occupiedBuildingId: 'nothing yet',
   isBracing: 'nothing yet',

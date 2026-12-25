@@ -876,6 +876,7 @@ export const gameUnitSchema = z
     isTripod: z.boolean().optional(),
     crewType: z.enum(MECH_CREW_TYPES).optional(),
     armsFlipped: z.boolean().optional(),
+    // Nothing reads or writes it any more; a stored opening may name it.
     isPassenger: z.boolean().optional(),
     isSwarming: z.boolean().optional(),
     isMakingDFA: z.boolean().optional(),

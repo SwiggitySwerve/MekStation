@@ -134,7 +134,6 @@ export function isMovementOccupant(unit: IUnitGameState): boolean {
   return (
     getUnitOperability(unit).onField &&
     isCombatStateActive(unit) &&
-    unit.isPassenger !== true &&
     unit.isMakingDFA !== true &&
     !isAirborneAeroOrSpace(unit)
   );

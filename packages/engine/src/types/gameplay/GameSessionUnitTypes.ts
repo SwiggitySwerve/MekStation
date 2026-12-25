@@ -454,11 +454,6 @@ export interface IGameUnit {
    */
   readonly armsFlipped?: boolean;
   /**
-   * Optional transport/passenger state copied into combat state. Explicit true
-   * blocks source-backed physical target declarations against this unit.
-   */
-  readonly isPassenger?: boolean;
-  /**
    * Optional swarm-attack state copied into combat state. Explicit true blocks
    * source-backed physical target declarations against this unit.
    */

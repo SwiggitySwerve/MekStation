@@ -64,7 +64,6 @@ export function createInitialUnitState(
     ...(unit.crewFatigue && { crewFatigue: unit.crewFatigue }),
     motionType: unit.motionType,
     armsFlipped: unit.armsFlipped,
-    isPassenger: unit.isPassenger,
     isSwarming: unit.isSwarming,
     isMakingDFA: unit.isMakingDFA,
     isMakingDisplacementAttack: unit.isMakingDisplacementAttack,

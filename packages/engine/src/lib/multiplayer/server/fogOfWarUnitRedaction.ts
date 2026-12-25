@@ -44,7 +44,6 @@ const UNIT_FIELDS = {
   armorByLocation: 'public',
   structureByLocation: 'public',
   armsFlipped: 'public',
-  isPassenger: 'public',
   isSwarming: 'public',
   isMakingDFA: 'public',
   isMakingDisplacementAttack: 'public',

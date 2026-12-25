@@ -70,7 +70,6 @@ const STATE_FIELDS = {
   destructionCause: 'identified',
   isSwarming: 'identified',
   swarmedByUnitId: 'identified',
-  isPassenger: 'identified',
   isPushing: 'identified',
   isMakingDFA: 'identified',
   isMakingDisplacementAttack: 'identified',

@@ -315,12 +315,6 @@ export interface IUnitGameState {
    */
   readonly armsFlipped?: boolean;
   /**
-   * Whether this unit is currently transported as a passenger. Explicit true
-   * blocks source-backed physical targetability; undefined preserves legacy
-   * fixtures without transport state.
-   */
-  readonly isPassenger?: boolean;
-  /**
    * Whether this unit is currently conducting a swarm attack against another
    * unit. Explicit true blocks source-backed physical targetability;
    * undefined preserves legacy fixtures without swarm lifecycle state.
