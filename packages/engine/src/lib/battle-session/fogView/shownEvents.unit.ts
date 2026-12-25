@@ -173,6 +173,7 @@ export const UNIT_RULES = {
       terrainLevel: 'exact',
       fixedTargetNumber: 'exact',
       automaticFailure: 'exact',
+      noGround: 'exact',
     } satisfies Record<keyof IPSRTriggeredPayload, Field>,
     'exact',
   ),

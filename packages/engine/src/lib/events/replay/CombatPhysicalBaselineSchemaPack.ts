@@ -217,6 +217,7 @@ const psrTriggeredDetails = {
   basePilotingSkill: finiteNumber.optional(),
   reasonCode: psrTriggerSchema.optional(),
   terrainLevel: finiteNumber.optional(),
+  noGround: z.literal(true).optional(),
   fallDrop: z
     .object({
       height: finiteNumber.optional(),

@@ -23,6 +23,7 @@ import { standingMover } from './movement/sprint';
 import { canFall } from './movement/terrainPsrTriggers';
 import { hasPilotingAptitude, rollSkillCheck } from './naturalAptitude';
 import { checkPhaseDamagePSR, createStandingUpPSR } from './pilotingSkillRolls';
+import { effectiveSessionGrid } from './sessionTerrain';
 import { projectRosterStandUpPsr } from './standUpRules';
 import { appendUnitFall } from './unitFall';
 
@@ -137,6 +138,7 @@ export function attemptStandUp(
     movementCapability,
     standUpMode,
     session.config.optionalRules,
+    effectiveSessionGrid(session, grid),
   );
 
   if (!standUpPsr.required && !standUpPsr.impossibleReason) {
