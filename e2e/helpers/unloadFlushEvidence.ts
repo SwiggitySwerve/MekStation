@@ -31,6 +31,18 @@ export interface CapturedCampaignPut {
   stack?: string;
 }
 
+/** Sent by the page that came after the reload, not by the one that closed. */
+export function sentByReloadedPage(
+  put: CapturedCampaignPut,
+  timing: { readonly editEpochMs: number } | undefined,
+): boolean {
+  return (
+    timing !== undefined &&
+    put.documentOriginMs !== undefined &&
+    put.documentOriginMs > timing.editEpochMs
+  );
+}
+
 export interface FlushAcceptance {
   accepted: boolean;
   flushCount: number;
