@@ -48,9 +48,10 @@ export function saveMissionGround(
   ground: MissionGround | null,
 ): void {
   try {
+    // First, so an older choice does not outlive one too large to keep.
+    sessionStorage.removeItem(STORAGE_KEY);
     if (ground)
       sessionStorage.setItem(STORAGE_KEY, JSON.stringify({ battle, ground }));
-    else sessionStorage.removeItem(STORAGE_KEY);
   } catch {
     // Without storage the choice lasts until the next reload.
   }
