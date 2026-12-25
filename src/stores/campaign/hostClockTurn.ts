@@ -11,11 +11,10 @@ import type { CampaignGet, MaybePromise } from './useCampaignStore.types';
 
 import { useCampaignPersistenceStore } from './useCampaignPersistenceStore';
 
-/** Tells the player that another window moved this day first. */
+/** Tells the player that the server's record already holds this day. */
 export function toastDayAlreadyAdvanced(): void {
   toast({
-    message:
-      'This day was already advanced in another window, so nothing was applied again.',
+    message: 'This day was already advanced, so nothing was applied again.',
     variant: 'info',
     duration: 7000,
   });

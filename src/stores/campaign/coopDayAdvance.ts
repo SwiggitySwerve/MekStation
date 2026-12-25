@@ -105,15 +105,15 @@ export async function advanceCoopDay(
   }
   const live = get().campaign;
   if (live?.id !== campaign.id) return null;
-  if (failure.kind === 'conflict') {
-    if (campaignDaysBetween(base.currentDate, live.currentDate) > 0) {
-      if (live.owedDayWork?.length)
-        return finishIfOwed(set, get, campaign, asked);
-      toastDayAlreadyAdvanced();
-      return null;
-    }
-    if (mayRunAgain) return advanceCoopDay(set, get, campaign, asked, false);
+  // The day was taken back, so a later date is the server's.
+  if (campaignDaysBetween(base.currentDate, live.currentDate) > 0) {
+    if (live.owedDayWork?.length)
+      return finishIfOwed(set, get, campaign, asked);
+    toastDayAlreadyAdvanced();
+    return null;
   }
+  if (failure.kind === 'conflict' && mayRunAgain)
+    return advanceCoopDay(set, get, campaign, asked, false);
   if (failure.kind === 'unconfirmed') toastUnconfirmed();
   else toastDayRefused(asked.name, reason, failure);
   return null;
