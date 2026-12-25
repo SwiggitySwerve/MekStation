@@ -38,9 +38,6 @@ export const DEFAULT_PILOT_SKILLS: IPilotSkills = {
 /** Maximum wounds before death */
 export const MAX_WOUNDS = 6;
 
-/** Skill penalty per wound */
-export const WOUND_SKILL_PENALTY = 1;
-
 // =============================================================================
 // XP Constants
 // =============================================================================

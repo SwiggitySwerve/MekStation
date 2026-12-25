@@ -4,7 +4,6 @@ import type {
   IQuickGameUnit,
 } from '@/types/quickgame/QuickGameInterfaces';
 
-import { adaptUnit } from '@/engine/adapters/CompendiumAdapter';
 import {
   GameEventType,
   GameSide,
@@ -135,6 +134,7 @@ export async function adaptUnits(
   units: readonly IQuickGameUnit[],
   side: GameSide,
 ): Promise<IAdaptedUnit[]> {
+  const { adaptUnit } = await import('@/engine/adapters/CompendiumAdapter');
   const adapted: IAdaptedUnit[] = [];
   const missing: string[] = [];
   for (const unit of units) {

@@ -68,14 +68,3 @@ export interface ISyncConflict {
 // =============================================================================
 // P2P Transport Types
 // =============================================================================
-
-export type P2PMessageType =
-  | 'handshake'
-  | 'handshake_ack'
-  | 'sync_request'
-  | 'sync_response'
-  | 'change'
-  | 'change_ack'
-  | 'ping'
-  | 'pong'
-  | 'error';

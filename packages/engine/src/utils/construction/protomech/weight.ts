@@ -342,12 +342,6 @@ export function computeProtoWeightBreakdown(
   };
 }
 
-export function getProtoMinimumWeight(
-  unit: ProtoMinimumWeightInput,
-): number | undefined {
-  return computeProtoWeightBreakdown(unit).minimum;
-}
-
 export function computeProtoWeight(unit: ProtoMinimumWeightInput): {
   total: number | null;
   missingEquipment: string[];

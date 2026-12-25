@@ -22,7 +22,6 @@ import {
   validateTonnage,
   calculateArmor,
   calculateStructuralWeight,
-  calculateRemainingTonnage,
 } from '@/utils/construction/constructionRules/tonnage';
 import { validateConstruction } from '@/utils/construction/constructionRules/validation';
 
@@ -62,7 +61,7 @@ describe('Construction Rules', () => {
       const baseline = calculateStructuralWeight(base);
       expect(calculateStructuralWeight(config)).toBe(baseline + mass);
       expect(validateConstruction(config).totalWeight).toBe(baseline + mass);
-      expect(calculateRemainingTonnage(config)).toBe(
+      expect(validateConstruction(config).remainingTonnage).toBe(
         base.tonnage - baseline - mass,
       );
     },
@@ -400,29 +399,6 @@ describe('Construction Rules', () => {
       const endoWeight = calculateStructuralWeight(endo);
 
       expect(endoWeight).toBeLessThan(standardWeight);
-    });
-  });
-
-  // ============================================================================
-  // calculateRemainingTonnage
-  // ============================================================================
-  describe('calculateRemainingTonnage', () => {
-    it('should return tonnage minus structural weight', () => {
-      const config = createValidConfig();
-      const remaining = calculateRemainingTonnage(config);
-      const structural = calculateStructuralWeight(config);
-
-      expect(remaining).toBe(config.tonnage - structural);
-    });
-
-    it('should never be negative', () => {
-      const config = createValidConfig({
-        totalArmorPoints: 200,
-        totalHeatSinks: 20,
-      });
-      const remaining = calculateRemainingTonnage(config);
-
-      expect(remaining).toBeGreaterThanOrEqual(0);
     });
   });
 

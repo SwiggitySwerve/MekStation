@@ -3,7 +3,7 @@
 The loader can preserve critical cells without creating editable mounts. The
 [retained equipment calculation](retainedEquipmentWeight.ts) removes positions
 already occupied by live mounts, including split and spread slots.
-[getRetainedCombatWeight](retainedCombatWeight.ts) charges the remaining
+[getRetainedCombatWeightBreakdown](retainedCombatWeight.ts) charges the remaining
 recognized combat installations. It leaves ordinary equipment to the payload
 owner. For example, a retained copy of an artillery token may already have
 its weight in a weapon summary.

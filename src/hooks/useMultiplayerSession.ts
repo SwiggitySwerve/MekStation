@@ -303,10 +303,9 @@ export function useMultiplayerSession(
     () => buildMirrorSessionGated(mirrorLog),
     [mirrorLog],
   );
-  const mirrorSession =
-    mirrorGate.kind === 'session' ? mirrorGate.session : null;
+  const mirrorSession = 'session' in mirrorGate ? mirrorGate.session : null;
   const mirrorEvents = useMemo(
-    () => (mirrorGate.kind === 'session' ? mirrorGate.events : []),
+    () => ('session' in mirrorGate ? mirrorGate.events : []),
     [mirrorGate],
   );
   const mirrorBlocked =

@@ -191,12 +191,6 @@ export function isTerrainDesignation(
   return d?.kind === 'terrain';
 }
 
-export function isSkillDesignation(
-  d: ISPADesignation | null | undefined,
-): d is ISkillDesignation {
-  return d?.kind === 'skill';
-}
-
 export function isUnitTypeDesignation(
   d: ISPADesignation | null | undefined,
 ): d is IUnitTypeDesignation {
@@ -377,13 +371,4 @@ export function legacyDesignationToTyped(
   if (value.length === 0) return null;
 
   return LEGACY_DESIGNATION_MIGRATORS[legacy.kind]?.(value) ?? null;
-}
-
-/**
- * Display label accessor — used by the pilot record sheet and the
- * abilities row to render the "(Medium Laser)" suffix without
- * inspecting the discriminator.
- */
-export function getDesignationLabel(d: ISPADesignation): string {
-  return d.displayLabel;
 }

@@ -7,7 +7,7 @@ import type { IWeapon } from '@/simulation/ai/types';
 import type { CriticalSlotManifest } from '@/utils/gameplay/criticalHitResolution';
 import type { ConstructionFacts } from '@/utils/gameplay/gameState/constructionFields';
 
-import { MTF_LOCATION_CODES } from '@/services/conversion/MTFParser.mapping';
+import { MTF_LOCATION_CODES } from '@/services/conversion/MTFLocations';
 import { mapEngineType } from '@/services/units/unitLoaderService/componentMappers';
 import { UNIT_DEFINITION_FAMILIES } from '@/services/units/unitLoaderService/definitionTypes';
 import { hydrateCASEProtectionFromFullUnit } from '@/simulation/runner/UnitHydrationCase';

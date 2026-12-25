@@ -57,9 +57,6 @@ export interface IPrivateAccessAuditRow {
   readonly occurred_at: string;
 }
 
-/** 32 to 64 lowercase hex chars; production mints 32. */
-export const OPAQUE_REF_PATTERN = /^[0-9a-f]{32,64}$/;
-
 /** True when a string has non-whitespace content. */
 export function isNonempty(value: string): boolean {
   return value.trim().length > 0;

@@ -38,7 +38,6 @@ import {
   getProtoUnitWeightClass,
   getProtoWeightClass,
   toProtoCatalogWeightClassToken,
-  toProtoUnitWeightClass,
 } from '@/utils/construction/protomech/weightClass';
 import { serializeCustomSmallUnitState } from '@/utils/serialization/CustomUnitSerializer';
 
@@ -121,7 +120,6 @@ describe('ProtoMech weight class single owner (pinned MegaMek 48fcb2f64)', () =>
       expect(protoClass).toBe(expectedProto);
       expect(toProtoCatalogWeightClassToken(protoClass)).toBe(expectedToken);
       expect(getProtoUnitWeightClass(tonnage)).toBe(expectedPublic);
-      expect(toProtoUnitWeightClass(protoClass)).toBe(expectedPublic);
     },
   );
 

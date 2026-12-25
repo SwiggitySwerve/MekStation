@@ -1,9 +1,7 @@
 import type { IQuickGameUnitRequest } from '@/types/quickgame';
 
-import {
-  quickGameTonnage,
-  resolveQuickGameDefinitionBV,
-} from '@/lib/battle-session/quickGameBV';
+import { resolveQuickGameDefinitionBV } from '@/lib/battle-session/quickGameBV';
+import { quickGameTonnage } from '@/lib/battle-session/quickGameTonnage';
 import { getCanonicalUnitService } from '@/services/units/CanonicalUnitService';
 import { isMechUnit } from '@/types/unit/BaseUnitInterfaces';
 import { isSkirmishFamily } from '@/types/unit/CombatUnitFamily';

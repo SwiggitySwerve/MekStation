@@ -60,16 +60,6 @@ export function siWeightCost(si: number, tonnage: number): number {
   return extra * (tonnage / 10) * 0.5;
 }
 
-/**
- * Total SI tonnage including the base (default) allocation.
- * Used by the weight breakdown to account for all SI mass.
- * Base SI has no weight cost — it is part of the chassis skeleton.
- * Returns only the EXTRA cost above default.
- */
-export function siExtraWeightTons(si: number, tonnage: number): number {
-  return siWeightCost(si, tonnage);
-}
-
 // ============================================================================
 // Pinned MegaMek Source Structure Mass (48fcb2f64)
 // ============================================================================

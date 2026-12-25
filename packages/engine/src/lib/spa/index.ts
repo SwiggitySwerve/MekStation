@@ -128,31 +128,11 @@ export function getSPAsByCategory(
   return CANONICAL_SPA_LIST.filter((spa) => spa.category === category);
 }
 
-/** Filter the catalog by source rulebook. */
-export function getSPAsBySource(source: SPASource): readonly ISPADefinition[] {
-  return CANONICAL_SPA_LIST.filter((spa) => spa.source === source);
-}
-
 /** Filter the catalog by the combat pipeline an SPA affects. */
 export function getSPAsForPipeline(
   pipeline: SPAPipeline,
 ): readonly ISPADefinition[] {
   return CANONICAL_SPA_LIST.filter((spa) => spa.pipelines.includes(pipeline));
-}
-
-/** All purchasable SPAs (xpCost is non-null) excluding flaws. */
-export function getPurchasableSPAs(): readonly ISPADefinition[] {
-  return CANONICAL_SPA_LIST.filter((spa) => spa.xpCost !== null && !spa.isFlaw);
-}
-
-/** All flaws — separated so they can be weighted independently in rolls. */
-export function getFlaws(): readonly ISPADefinition[] {
-  return CANONICAL_SPA_LIST.filter((spa) => spa.isFlaw);
-}
-
-/** All origin-only abilities — not available via normal advancement. */
-export function getOriginOnlySPAs(): readonly ISPADefinition[] {
-  return CANONICAL_SPA_LIST.filter((spa) => spa.isOriginOnly);
 }
 
 /**
@@ -169,11 +149,6 @@ export function spaCreationRefusal(
     return `${spa.displayName} can only be taken at pilot creation`;
   }
   return spa.isFlaw ? 'Flaws can only be taken at pilot creation' : null;
-}
-
-/** True when every id in `abilities` resolves to a canonical SPA. */
-export function areSPAIdsValid(abilities: readonly string[]): boolean {
-  return abilities.every((id) => resolveSPAId(id) !== null);
 }
 
 /** Map a list of (possibly legacy) ids to their canonical forms, dropping unknowns. */
