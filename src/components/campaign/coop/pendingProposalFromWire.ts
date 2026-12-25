@@ -29,7 +29,7 @@ export function pendingProposalFromWire(
   }
   return {
     proposal: value,
-    balanceAtSubmit: readCampaignBalance(campaign),
+    balanceAtSubmit: campaign.finances.balance.amount,
     relevantStanding: readRelevantStanding(value, campaign),
     effectSummary: describeProposalEffect(value),
   };
@@ -57,19 +57,6 @@ function isGuestProposal(value: unknown): value is IGuestProposal {
     typeof candidate.intent === 'object' &&
     candidate.intent !== null
   );
-}
-
-function readCampaignBalance(campaign: ICampaign): number {
-  const balance = campaign.finances.balance as unknown;
-  if (
-    typeof balance === 'object' &&
-    balance !== null &&
-    'amount' in balance &&
-    typeof (balance as { amount: unknown }).amount === 'number'
-  ) {
-    return (balance as { amount: number }).amount;
-  }
-  return 0;
 }
 
 function readRelevantStanding(

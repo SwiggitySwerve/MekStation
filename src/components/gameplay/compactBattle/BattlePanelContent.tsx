@@ -331,7 +331,7 @@ export function BattlePanelContent({
             onHelp={openHelp}
           />
           {controls.battleLayout && (
-            <BattleLayoutToggle iconOnly control={controls.battleLayout} />
+            <BattleLayoutToggle control={controls.battleLayout} />
           )}
           <div className={mapStyles.danger} ref={panels.setMenu} />
         </div>

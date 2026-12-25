@@ -84,8 +84,6 @@ export interface GuestProposalSurfaceProps {
    * and re-refuses if the condition holds.
    */
   readonly onClearLifecycleRefusal?: () => void;
-  /** Optional class override for the surface container. */
-  readonly className?: string;
 }
 
 // =============================================================================
@@ -137,7 +135,6 @@ export function GuestProposalSurface({
   authorityProjection,
   syncPosture,
   onClearLifecycleRefusal = () => {},
-  className = '',
 }: GuestProposalSurfaceProps): React.ReactElement {
   // The newest RESOLVED proposal, which is what the announcement speaks.
   // Newest rather than first: `useGuestProposals` appends, so the last
@@ -152,7 +149,6 @@ export function GuestProposalSurface({
       title="Campaign Actions (Guest)"
       level={3}
       data-testid="guest-proposal-surface"
-      className={className}
     >
       {/* Always rendered when a replica is behind this surface, including
           while everything is fine: a banner that only appears on trouble
