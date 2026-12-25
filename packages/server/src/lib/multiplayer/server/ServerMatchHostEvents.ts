@@ -29,7 +29,12 @@ import { buildVisibilityState } from '@/utils/gameplay/visibility';
 import type { IMatchSocket } from './ServerMatchSocketTypes';
 
 import { throwForPostCommitSendFault } from './DurableMatchStore';
-import { fogAccess, fullRecordConfig, type FogFrames } from './fogFrames';
+import {
+  fogAccess,
+  fullRecordConfig,
+  leadsMatch,
+  type FogFrames,
+} from './fogFrames';
 import { closeUnprojectableSocket } from './ServerMatchHostReplay';
 
 export function stampRollsOnNewEvents(
@@ -251,6 +256,7 @@ async function publishEvent(
           visibleThroughSequence,
           meta?.seats ?? [],
           fullRecordConfig(meta?.config),
+          (viewer) => meta !== null && leadsMatch(meta, viewer),
         );
   // One number per player per frame. Recipients are per-socket, but
   // `assign` is keyed per player: a second call for the same player

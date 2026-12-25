@@ -14,8 +14,10 @@ import {
   type IGameEvent,
   type IGameSession,
   type IHexAttackDeclaredPayload,
+  type IUnitOrderGivenPayload,
 } from '@/types/gameplay';
 import { isIndirectOrder } from '@/utils/gameplay/artillery/indirectFire';
+import { isDemolitionOrder } from '@/utils/gameplay/demolitionState';
 
 /** Whether this audience may see the unit whose movement lock is given. */
 export type SealedLockAudience = (lock: IGameEvent) => boolean;
@@ -80,6 +82,22 @@ export function isSecretFireMission({
   );
 }
 
+/**
+ * An order only its side is ever told of: such artillery, or work on
+ * demolition charges. The others learn of it from what comes of it, the shell
+ * coming down or the charges going off.
+ */
+export function isSecretOrder(event: {
+  readonly type: string;
+  readonly payload: unknown;
+}): boolean {
+  return (
+    isSecretFireMission(event) ||
+    (event.type === GameEventType.UnitOrderGiven &&
+      isDemolitionOrder((event.payload as IUnitOrderGivenPayload).order))
+  );
+}
+
 /** The campaign opening assigns seats. Adapted profiles never grant access. */
 export function soloPlayerEvents(
   session: Pick<IGameSession, 'units' | 'events'>,
@@ -104,7 +122,8 @@ export function filterSealedChoices(
     events.at(-1)?.sequence ?? -1,
   );
   return events.filter((event) => {
-    if (!isMatchWireSealedDeclaration(event)) return true;
+    if (!isMatchWireSealedDeclaration(event) && !isSecretOrder(event))
+      return true;
     const actor = declarationActorId(event);
     return (
       (actor !== null && ownedIds.has(actor)) || revealed(event, everyUnit)
@@ -130,13 +149,10 @@ export function createSealedChoiceReveal(
     canSeeFinalized?: SealedFinalizedAudience,
   ): boolean => {
     const declaration = readWireEvent(event);
-    if (
-      declaration === null ||
-      !isMatchWireSealedDeclaration(declaration) ||
-      isSecretFireMission(declaration)
-    ) {
-      return false;
-    }
+    if (declaration === null || isSecretOrder(declaration)) return false;
+    // Any other order was never sealed.
+    if (declaration.type === GameEventType.UnitOrderGiven) return true;
+    if (!isMatchWireSealedDeclaration(declaration)) return false;
     const declarationPhase = phaseForDeclaration(declaration);
     if (declarationPhase === null) return false;
     // Replay consults exactly the closes that offered this order live.

@@ -39,8 +39,11 @@ export function applyPhaseChanged(
     const kept = withoutSearchlightGlare(
       withoutLostQuarry(held, phaseState.units),
     );
-    const { isDodging, ...rest } =
-      state.phase === GamePhase.WeaponAttack ? afterStrike(kept) : kept;
+    const {
+      isDodging,
+      sitsOutPhase: _satOut,
+      ...rest
+    } = state.phase === GamePhase.WeaponAttack ? afterStrike(kept) : kept;
     // A dodge lasts for the turn's physical attacks (TWGameManager.java:1578),
     // which shooting may split in two.
     const unit =
@@ -67,6 +70,8 @@ export function applyPhaseChanged(
         };
     if (payload.toPhase === GamePhase.WeaponAttack)
       units[unitId] = afterMovementRadicalHeatSinks(units[unitId]!);
+    if (payload.sittingOut?.includes(unitId))
+      units[unitId] = { ...units[unitId]!, sitsOutPhase: payload.toPhase };
   }
 
   return {
