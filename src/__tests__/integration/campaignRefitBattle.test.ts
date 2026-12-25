@@ -22,6 +22,8 @@ import { deriveAdaptedUnitsFromSession } from '@/engine/InteractiveSession.recov
 import { buildPreparedBattleData } from '@/lib/battle-session/preBattleSessionBuilder';
 import { buildSerializedCampaign } from '@/lib/campaign/persistence/campaignEnvelope';
 import { serializeRosterEntry } from '@/lib/campaign/persistence/rosterEntry';
+import { deserializeCampaignBody } from '@/lib/campaign/persistence/serializeCampaign';
+import { makeRosterPilot } from '@/lib/campaign/processors/__tests__/campaignDays.test-helpers';
 import { createRefitProcessor } from '@/lib/campaign/processors/refitProcessor';
 import { STANDARD_50_TON_CONFIGURATION } from '@/lib/campaign/refit/__tests__/standardConfiguration.test-helpers';
 import { refitWait } from '@/lib/campaign/refit/refitDelivery';
@@ -68,6 +70,7 @@ import {
   AvailabilityRating,
   type IAcquisitionRequest,
 } from '@/types/campaign/acquisition/acquisitionTypes';
+import { CampaignPersonnelRole } from '@/types/campaign/enums/CampaignPersonnelRole';
 import { Money } from '@/types/campaign/Money';
 import { RefitClass } from '@/types/campaign/Refit';
 import { createInitialCombatState } from '@/types/campaign/UnitCombatState';
@@ -665,6 +668,31 @@ describe('with PPCs on their way to stores', () => {
     ]);
     expect(orders()).toMatchObject([{ id: 'req-ppc', status: 'delivered' }]);
   });
+});
+
+it.each([
+  ['the technician who is free', true],
+  ['nobody when no technician is hired', false],
+])('records %s with the order and in the save', async (_who, hired) => {
+  if (hired)
+    useCampaignRosterStore.setState((state) => ({
+      pilots: [
+        ...state.pilots,
+        makeRosterPilot('mara', {
+          primaryRole: CampaignPersonnelRole.MEK_TECH,
+        }),
+      ],
+    }));
+  await orderRefit();
+  const technicianId = hired ? 'mara' : null;
+  expect(live().refitOrders).toMatchObject([{ technicianId }]);
+  expect(
+    deserializeCampaignBody(
+      JSON.parse(
+        JSON.stringify(buildSerializedCampaign(live(), 'device', 1).body),
+      ),
+    ).refitOrders,
+  ).toMatchObject([{ technicianId }]);
 });
 
 it('buys a ton of ammunition for a short bin, and stores what is left', async () => {

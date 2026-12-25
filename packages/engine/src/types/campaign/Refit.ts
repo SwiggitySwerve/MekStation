@@ -157,6 +157,11 @@ export interface IRefitOrder {
    * An order without it finishes without a roll, as older orders do.
    */
   readonly difficulty?: number;
+  /**
+   * The person who works on it (`refitTechnicians.ts`); null when nobody was
+   * free. Absent in older orders, which the best technician on duty finishes.
+   */
+  readonly technicianId?: string | null;
   /** The roll failed: the hours started over and the next end needs no roll. */
   readonly failedCheck?: true;
 
