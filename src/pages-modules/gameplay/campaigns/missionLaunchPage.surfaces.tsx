@@ -58,6 +58,8 @@ interface ICoopMissionLaunchSurfaceProps {
   /** The ground the host chose; null: the mission's own. */
   readonly ground: MissionGround | null;
   readonly onGroundChange: (ground: MissionGround | null) => void;
+  /** Units the players send, 0 until all have picked. */
+  readonly playerUnits: number;
   /** What the battle hides; empty for nothing. */
   readonly hidden: string;
   readonly onHiddenChange: (hidden: string) => void;
@@ -248,6 +250,7 @@ export function CoopMissionLaunchSurface({
   battle,
   ground,
   onGroundChange,
+  playerUnits,
   hidden,
   onHiddenChange,
   hostGround,
@@ -329,6 +332,8 @@ export function CoopMissionLaunchSurface({
             <MissionGroundControl
               ground={ground}
               own={ownGround}
+              map={missionMap(battle, ground, playerUnits)}
+              playerUnits={playerUnits}
               disabled={isLaunching}
               onChange={onGroundChange}
             />
