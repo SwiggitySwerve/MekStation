@@ -253,7 +253,6 @@ export function planDisplacementTerrainPSRs(options: {
   readonly from: IHexCoordinate;
   readonly to: IHexCoordinate;
   readonly movementMode?: MovementMotiveMode;
-  readonly unitHeightProfile?: MovementUnitHeightProfile;
   readonly optionalRules?: readonly string[];
 }): readonly IPendingPSR[] {
   const { from, grid, to, unit, unitId } = options;
@@ -268,7 +267,6 @@ export function planDisplacementTerrainPSRs(options: {
     unitType: unit?.unitType,
     canFall: canFall(unit, {
       movementMode: options.movementMode,
-      unitHeightProfile: options.unitHeightProfile,
       inMovementPhase: false,
     }),
     canSkid: false,

@@ -315,7 +315,7 @@ export function getMaxMP(
   }
 }
 
-function getRawMaxMP(
+export function getRawMaxMP(
   capability: IMovementCapability,
   movementType: MovementType,
 ): number {

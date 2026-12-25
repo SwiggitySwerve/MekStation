@@ -33,7 +33,6 @@ interface IBattlefieldWreckUnitProfile {
   readonly weightTons?: number;
   readonly combatKind?: BattleWreckExcludedKind;
   readonly isLargeSupportTank?: boolean;
-  readonly isGroundMap?: boolean;
   readonly sourceEventId?: string;
 }
 
@@ -115,9 +114,6 @@ export function applyBattlefieldWreckTerrainToGrid(
   }
   if (!unit.position) {
     return { changed: false, reason: 'missing_position' };
-  }
-  if (unit.isGroundMap === false) {
-    return { changed: false, reason: 'excluded_unit_type' };
   }
   if (isExcludedBattlefieldWreckKind(unit.combatKind)) {
     return { changed: false, reason: 'excluded_unit_type' };

@@ -7,7 +7,6 @@ import type {
 
 import { withoutLostDemolition } from '@/utils/gameplay/demolitionState';
 import { coordToKey } from '@/utils/gameplay/hexMath';
-import { resolveTerrainOverrideElevation } from '@/utils/gameplay/terrainState';
 
 export function applyTerrainChanged(
   state: IGameState,
@@ -15,10 +14,7 @@ export function applyTerrainChanged(
 ): IGameState {
   const key = coordToKey(payload.hex);
   const existing = state.terrainOverrides?.[key];
-  const elevation = resolveTerrainOverrideElevation(
-    payload.elevation,
-    existing?.elevation,
-  );
+  const elevation = payload.elevation ?? existing?.elevation;
 
   return {
     ...withoutLostDemolition(state, payload),

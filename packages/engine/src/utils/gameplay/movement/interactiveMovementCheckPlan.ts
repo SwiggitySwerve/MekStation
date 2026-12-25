@@ -81,7 +81,11 @@ export function planDeclaredExtremeGravity(
     movementType: declared.movementType,
     mpUsed: declared.mpUsed,
     path: declared.path,
-    capability: resolveEffectiveMovementCapability(unit, capability, declared),
+    capability: resolveMovementCapabilityWithUnitLegProfile(
+      unit,
+      capability,
+      declared,
+    ),
     grid,
   });
 }
@@ -126,7 +130,7 @@ export function planInteractiveMovement(
     conversionStepCount: declared.conversionStepCount,
     conversionMpCost: declared.conversionMpCost,
   };
-  const effectiveCapability = resolveEffectiveMovementCapability(
+  const effectiveCapability = resolveMovementCapabilityWithUnitLegProfile(
     effectiveMover,
     capability,
     declaredConversion,
@@ -279,18 +283,6 @@ function resolveTerrainMover(
     ...(needsIsQuad ? { isQuad: sessionUnit.isQuad } : {}),
     ...(needsIsTripod ? { isTripod: sessionUnit.isTripod } : {}),
   };
-}
-
-function resolveEffectiveMovementCapability(
-  mover: IUnitGameState,
-  capability: IMovementCapability | undefined,
-  declaredConversion?: IDeclaredConversionEvidence,
-): IMovementCapability | undefined {
-  return resolveMovementCapabilityWithUnitLegProfile(
-    mover,
-    capability,
-    declaredConversion,
-  );
 }
 
 function hadPendingStandaloneStandUpBeforeDeclared(

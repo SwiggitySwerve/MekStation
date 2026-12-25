@@ -1,5 +1,4 @@
 import type {
-  IComponentDamageState,
   IGameUnit,
   IMovementCapability,
   MovementStandUpArmActuator,
@@ -10,6 +9,7 @@ import type {
 import { MovementType } from '@/types/gameplay/HexGridInterfaces';
 import { UnitType } from '@/types/unit/BattleMechInterfaces';
 
+import { DEFAULT_COMPONENT_DAMAGE } from './componentDamage';
 import { isGyroDestroyedForType } from './gyroRules';
 import {
   calculatePSRModifiers,
@@ -17,18 +17,6 @@ import {
 } from './pilotingSkillRolls';
 import { buildPsrUnitModifierInputs } from './pilotingSkillRolls/unitModifierInputs';
 import { hasNoArms } from './quirkModifiers';
-
-const DEFAULT_COMPONENT_DAMAGE: IComponentDamageState = {
-  engineHits: 0,
-  gyroHits: 0,
-  sensorHits: 0,
-  lifeSupport: 0,
-  cockpitHit: false,
-  actuators: {},
-  weaponsDestroyed: [],
-  heatSinksDestroyed: 0,
-  jumpJetsDestroyed: 0,
-};
 
 const MEK_STAND_UNIT_TYPES = new Set<UnitType | undefined>([
   undefined,
