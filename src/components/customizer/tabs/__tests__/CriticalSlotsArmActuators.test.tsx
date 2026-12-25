@@ -155,6 +155,23 @@ it('refuses to restore onto fixed OmniMech equipment and says why', () => {
   ).toBeInTheDocument();
 });
 
+it('says once why neither the lower arm nor the hand can come back', () => {
+  const state = loadAtlas();
+  const { store, leftArm, press } = setup({ ...state, isOmni: true });
+  press('Remove Lower Arm');
+  act(() =>
+    store.setState((current) => ({
+      equipment: current.equipment.map((item) =>
+        item.location === LEFT
+          ? { ...item, slots: [2], isOmniPodMounted: false }
+          : item,
+      ),
+    })),
+  );
+
+  expect(leftArm().getAllByText(/cannot be restored\.$/)).toHaveLength(1);
+});
+
 it('accepts a flail once the player removes the hand', () => {
   const state = loadAtlas();
   const { press } = setup({

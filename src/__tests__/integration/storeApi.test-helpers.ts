@@ -16,6 +16,7 @@ import assignmentHandler from '@/pages/api/forces/assignments/[id]';
 import swapHandler from '@/pages/api/forces/assignments/swap';
 import forcesHandler from '@/pages/api/forces/index';
 import pilotsHandler from '@/pages/api/pilots/index';
+import { ASK_AGAIN_AFTER_MS } from '@/utils/loadJson';
 
 const ROUTES: readonly [RegExp, NextApiHandler][] = [
   [/^\/api\/encounters$/, encountersHandler],
@@ -70,4 +71,37 @@ export async function appFetch(
     res as unknown as NextApiResponse,
   );
   return reply();
+}
+
+/** The pauses before a silent server is asked again take no time. */
+export function skipPauses(): void {
+  const { setTimeout } = window;
+  jest
+    .spyOn(window, 'setTimeout')
+    .mockImplementation(((run: () => void, ms?: number) =>
+      setTimeout(
+        run,
+        ms === ASK_AGAIN_AFTER_MS ? 0 : ms,
+      )) as typeof window.setTimeout);
+}
+
+/**
+ * Cuts the connection at the next change: `stored` says whether the server got
+ * it before that. The first request after it fails as well. `changes` holds
+ * every change sent since.
+ */
+export function cutNextChange(stored: boolean): {
+  readonly changes: string[];
+} {
+  skipPauses();
+  const changes: string[] = [];
+  let cuts = 2;
+  global.fetch = (async (url: string, init?: RequestInit) => {
+    if (init?.method) changes.push(`${init.method} ${url}`);
+    if (cuts === 0 || (cuts === 2 && !init?.method)) return appFetch(url, init);
+    if (cuts === 2 && stored) await appFetch(url, init);
+    cuts--;
+    throw new TypeError('Failed to fetch');
+  }) as typeof fetch;
+  return { changes };
 }

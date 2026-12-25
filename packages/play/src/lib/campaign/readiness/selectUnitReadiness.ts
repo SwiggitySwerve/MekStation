@@ -194,7 +194,7 @@ export function selectUnitReadiness({
       code: 'unit_record_missing',
       severity: 'blocker',
       subjectId: unit.unitId,
-      message: 'Unit is missing from the authoritative roster.',
+      message: "This unit is no longer in the campaign's roster.",
     });
   const blockingRepairTickets = repairTickets.filter(
     (ticket) => ticket.status === 'in-progress',
@@ -205,9 +205,13 @@ export function selectUnitReadiness({
       code: 'unit_destroyed',
       severity: 'blocker',
       subjectId: unit.unitId,
-      message: 'Unit is destroyed and cannot deploy.',
-      actionLabel: 'Open Repair Detail',
-      actionHref: repairDetailHref(baseCampaignHref, unit.unitId),
+      ...(state?.leftOnField
+        ? { message: 'Unit was left on the battlefield and is lost.' }
+        : {
+            message: 'Unit is destroyed and cannot deploy.',
+            actionLabel: 'Open Repair Detail',
+            actionHref: repairDetailHref(baseCampaignHref, unit.unitId),
+          }),
     });
   } else if (staysHome) {
     reasons.push({

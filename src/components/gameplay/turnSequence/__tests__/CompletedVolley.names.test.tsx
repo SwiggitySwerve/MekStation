@@ -51,6 +51,15 @@ it('shows the design of the enemy and the pilot of the player', () => {
   expect(container.textContent).not.toContain('locust-lct-1v');
 });
 
+it("names the player's unit of a contract battle by its design too", () => {
+  const { container } = render(
+    <CompletedVolley
+      session={{ ...session, config: { ...session.config, contractId: 'c' } }}
+    />,
+  );
+  expect(container.textContent).toContain('Atlas AS7-D (Ari Voss)');
+});
+
 it('names the row of the enemy in the unit results the same way', () => {
   const [name] = UNIT_RESULT_COLUMNS;
   expect(name.cell({ designation: 'locust-lct-1v' } as never)).toBe(

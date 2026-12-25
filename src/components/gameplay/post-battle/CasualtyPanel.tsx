@@ -37,6 +37,10 @@ export interface CasualtyPanelProps {
   readonly outcome: ICombatOutcome;
   /** Side this UI player controls. Defaults to Player. */
   readonly playerSide?: GameSide;
+  /** Unit name lookup keyed by unit id; the recorded name when left out. */
+  readonly unitNames?: Readonly<Record<string, string>>;
+  /** Pilot name lookup keyed by unit id. */
+  readonly pilotNames?: Readonly<Record<string, string>>;
 }
 
 /**
@@ -90,9 +94,13 @@ function designationFor(outcome: ICombatOutcome, unitId: string): string {
 function CasualtyRow({
   outcome,
   delta,
+  unitName = designationFor(outcome, delta.unitId),
+  pilotName,
 }: {
   readonly outcome: ICombatOutcome;
   readonly delta: IUnitCombatDelta;
+  readonly unitName: string | undefined;
+  readonly pilotName: string | undefined;
 }): React.ReactElement {
   const exitReason = readDeltaExitReason(outcome, delta);
   return (
@@ -100,11 +108,14 @@ function CasualtyRow({
       className="border-border-theme-subtle border-b py-3 last:border-b-0"
       data-testid={`casualty-row-${delta.unitId}`}
     >
-      <div className="flex items-center justify-between">
-        <div className="text-text-theme-primary font-medium">
-          {designationFor(outcome, delta.unitId)}
+      <div className="flex items-center justify-between gap-2">
+        <div className="min-w-0">
+          <div className="text-text-theme-primary font-medium">{unitName}</div>
+          {pilotName && pilotName !== unitName && (
+            <div className="text-text-theme-secondary text-xs">{pilotName}</div>
+          )}
         </div>
-        <div className="flex items-center gap-2">
+        <div className="flex shrink-0 items-center gap-2">
           {exitReason !== null ? (
             <Badge
               variant="sky"
@@ -172,12 +183,15 @@ function CasualtyRow({
 export function CasualtyPanel({
   outcome,
   playerSide = GameSide.Player,
+  unitNames = {},
+  pilotNames = {},
 }: CasualtyPanelProps): React.ReactElement {
   // Player-side units that took meaningful damage or left the battle by
   // ejecting or retreating. Intact units that stayed don't belong here.
   const casualties = outcome.unitDeltas.filter(
     (d) =>
       d.side === playerSide &&
+      !d.playedBy &&
       (d.finalStatus !== UnitFinalStatus.Intact ||
         readDeltaExitReason(outcome, d) !== null),
   );
@@ -195,7 +209,13 @@ export function CasualtyPanel({
         ) : (
           <ul className="divide-border-theme-subtle">
             {casualties.map((delta) => (
-              <CasualtyRow key={delta.unitId} outcome={outcome} delta={delta} />
+              <CasualtyRow
+                key={delta.unitId}
+                outcome={outcome}
+                delta={delta}
+                unitName={unitNames[delta.unitId]}
+                pilotName={pilotNames[delta.unitId]}
+              />
             ))}
           </ul>
         )}

@@ -10,16 +10,23 @@
  * re-published outcome could re-enqueue + double-apply.
  */
 import type { ICampaignWithBattleState } from '@/lib/campaign/processors/postBattleProcessor';
+import type { ICampaignWithSalvageState } from '@/lib/campaign/processors/salvageProcessor';
 import type { ICombatOutcome } from '@/types/combat/CombatOutcome';
 
 import { applyPostBattle } from '@/lib/campaign/processors/postBattleProcessor';
+import { loadStarMap } from '@/lib/starmap/starMap';
+import { getCanonicalUnitService } from '@/services/units/CanonicalUnitService';
 import { campaignDayStores } from '@/stores/campaign/campaignDayStores';
 import { createCampaignStore } from '@/stores/campaign/useCampaignStore';
 import {
   COMBAT_OUTCOME_VERSION,
   CombatEndReason,
+  PilotFinalStatus,
+  UnitFinalStatus,
 } from '@/types/combat/CombatOutcome';
 import { GameSide } from '@/types/gameplay/GameSessionInterfaces';
+
+import locust from '../../../../public/data/units/battlemechs/1-age-of-war/standard/Locust LCT-1V.json';
 
 /** Minimal campaign-linked outcome (no unit deltas — ledger-only test). */
 function makeOutcome(matchId: string): ICombatOutcome {
@@ -80,6 +87,50 @@ describe('review-page Apply syncs the store-level processedBattleIds ledger (D-6
     expect(parsed.state.campaign.processedBattleIds).toContain(
       'match-review-1',
     );
+  });
+
+  it('names the wrecks of an applied battle on the next day, also after a reload', async () => {
+    await loadStarMap();
+    // This tab has read no design yet, as after a reload of the page.
+    jest
+      .spyOn(getCanonicalUnitService(), 'getById')
+      .mockResolvedValue(locust as never);
+    const store = createCampaignStore();
+    store.getState().createCampaign('Review Salvage Co.', 'mercenary');
+    const outcome: ICombatOutcome = {
+      ...makeOutcome('match-review-3'),
+      unitDeltas: [
+        {
+          unitId: 'enemy-1',
+          unitRef: 'locust-lct-1v',
+          side: GameSide.Opponent,
+          destroyed: true,
+          finalStatus: UnitFinalStatus.Destroyed,
+          armorRemaining: { CT: 0 },
+          internalsRemaining: { CT: 0 },
+          destroyedLocations: [],
+          destroyedComponents: [],
+          heatEnd: 0,
+          ammoRemaining: {},
+          pilotState: {
+            conscious: true,
+            wounds: 0,
+            killed: false,
+            finalStatus: PilotFinalStatus.Active,
+          },
+        },
+      ],
+    };
+    store.getState().enqueueOutcome(outcome);
+    applyViaReviewPage(store, outcome);
+
+    await store.getState().advanceDay();
+
+    const { salvageAllocations } = store.getState()
+      .campaign as ICampaignWithSalvageState;
+    expect(
+      salvageAllocations?.['match-review-3']?.pool.candidates[0].designation,
+    ).toBe('Locust LCT-1V');
   });
 
   it('rejects a re-published outcome for an already-applied match', () => {

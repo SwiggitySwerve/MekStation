@@ -29,6 +29,7 @@ import {
   battleRuleEnabled,
   type IBattleContinuation,
 } from './battleOpening';
+import { convoyDeployRow } from './convoy/convoy';
 import { demolitionSitsOutPhase } from './demolitionState';
 import { choosesGhostTarget } from './electronicWarfare/ghostTargets';
 import {
@@ -52,6 +53,7 @@ import {
 import { appendAttackRevealIfReady } from './gameSessionAttackReveal';
 import { projectRevealedLocks } from './gameSessionBroadcast';
 import { vehiclesSweepingINarcPods } from './iNarcPodSweep';
+import { recordedMission } from './objectives/missionCondition';
 import { phaseOfMeleeOrder } from './physicalTiming';
 import { spotRefusal } from './spotRefusal';
 import {
@@ -111,12 +113,18 @@ export function createGameSession(
 ): IGameSession {
   const id = options.id ?? generateUUID();
   const now = options.createdAt ?? new Date().toISOString();
+  const deployRow =
+    config.deployRow ??
+    convoyDeployRow(
+      recordedMission(config.victoryConditions),
+      config.mapRadius,
+    );
 
   const stamped = stampReplayBvTotal(
     createGameCreatedEvent({
       gameId: id,
       sequencedTurns: options.sequencedTurns,
-      config,
+      config: deployRow === undefined ? config : { ...config, deployRow },
       units,
       encounterMeta: options.encounterMeta,
       hexTerrain: options.hexTerrain,

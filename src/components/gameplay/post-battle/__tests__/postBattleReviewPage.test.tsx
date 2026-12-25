@@ -7,11 +7,20 @@
  */
 
 import '@testing-library/jest-dom';
-import { fireEvent, render, screen, waitFor } from '@testing-library/react';
+import {
+  act,
+  fireEvent,
+  render,
+  screen,
+  waitFor,
+} from '@testing-library/react';
 import React from 'react';
 
 import { withIdentityManifest } from '@/lib/campaign/__tests__/identityBattleUnitManifest';
+import { newContractRules } from '@/lib/campaign/contracts/contractCompletion';
+import { rememberSeats } from '@/lib/campaign/personnel/knownSeats';
 import * as battleHelpers from '@/lib/campaign/processors/postBattleProcessor.helpers';
+import { applySalvage } from '@/lib/campaign/processors/salvageProcessor';
 import PostBattleReviewPage from '@/pages/gameplay/games/[id]/review';
 import { useCampaignPersistenceStore } from '@/stores/campaign/useCampaignPersistenceStore';
 import { useCampaignRosterStore } from '@/stores/campaign/useCampaignRosterStore';
@@ -24,7 +33,7 @@ import { CampaignPilotStatus } from '@/types/campaign/CampaignPilotStatus';
 import { createGuestCoopSession } from '@/types/campaign/CoopSession';
 import { CampaignPersonnelRole } from '@/types/campaign/enums/CampaignPersonnelRole';
 import { MissionStatus } from '@/types/campaign/enums/MissionStatus';
-import { createContract } from '@/types/campaign/Mission';
+import { createContract, type IContract } from '@/types/campaign/Mission';
 import {
   CombatEndReason,
   COMBAT_OUTCOME_VERSION,
@@ -140,6 +149,53 @@ describe('PostBattleReviewPage — Return to Campaign CTA', () => {
     expect(screen.getByTestId('retry-application-cta')).toBeInTheDocument();
   });
 
+  it('names the employer’s units lost on a contract that keeps a score', () => {
+    const outcome = makeOutcome();
+    const [own] = outcome.unitDeltas;
+    const store = useCampaignStore();
+    store.getState().createCampaign('Review', 'mercenary');
+    const open = (rules: Partial<IContract>) => {
+      const contract = createContract({
+        id: 'contract-1',
+        name: 'Garrison',
+        employerId: 'Davion',
+        targetId: 'Liao',
+        status: MissionStatus.ACTIVE,
+      });
+      store.getState().updateCampaign({
+        missions: new Map([[contract.id, { ...contract, ...rules }]]),
+      });
+      const { unmount } = render(<PostBattleReviewPage />);
+      const row = screen.queryByTestId('contract-allies-lost')?.textContent;
+      unmount();
+      return row;
+    };
+    store.getState().enqueueOutcome({
+      ...outcome,
+      contractId: 'contract-1',
+      unitDeltas: [
+        own,
+        {
+          ...own,
+          unitId: 'ally-1',
+          unitRef: 'griffin-grf-1n',
+          playedBy: 'computer',
+          destroyed: true,
+          finalStatus: UnitFinalStatus.Destroyed,
+        },
+      ],
+    });
+    expect(
+      open(
+        newContractRules({
+          startDate: '3025-01-01T00:00:00.000Z',
+          endDate: '3025-04-01T00:00:00.000Z',
+        }),
+      ),
+    ).toContain('griffin-grf-1nContract score −1');
+    expect(open({})).toBeUndefined();
+  });
+
   it('marks the battle reviewed and drains the pending queue when no campaign is loaded', () => {
     const store = useCampaignStore();
     store.getState().enqueueOutcome(makeOutcome());
@@ -251,6 +307,74 @@ describe('PostBattleReviewPage — Apply before the pilot vault loaded (review F
     render(<PostBattleReviewPage />);
     expect(screen.getByTestId('pilot-row-unit-1')).toHaveTextContent(
       'Review Pilot',
+    );
+  });
+
+  it('names the rest of the crew from the campaign roster', () => {
+    const store = seedUnloadedVault(200);
+    const limits = {
+      unitId: 'unit-1',
+      maxArmorPerLocation: {},
+      maxStructurePerLocation: {},
+      maxAmmoPerBin: {},
+      crewRole: CampaignPersonnelRole.PILOT,
+    };
+    void store
+      .getState()
+      .updateCampaign({ unitMaxStates: { 'unit-1': limits } });
+    const { pilots } = useCampaignRosterStore.getState();
+    useCampaignRosterStore.setState({
+      pilots: [
+        ...pilots,
+        { ...pilots[0], pilotId: 'gunner', pilotName: 'Review Gunner' },
+      ],
+      units: [
+        {
+          unitId: 'unit-1',
+          unitName: 'Vedette',
+          chassisVariant: 'Vedette',
+          readiness: 'Ready',
+          pilotId: PILOT,
+          crewIds: ['gunner'],
+        },
+      ],
+    });
+    render(<PostBattleReviewPage />);
+    const crewmate = screen.getByTestId('pilot-row-unit-1-1');
+    expect(crewmate).toHaveTextContent('Review GunnerCrew · Vedette');
+    // An older save's Tripod, whose design is read after the page is drawn.
+    act(() => rememberSeats(limits, { mechCrew: 'SUPERHEAVY_TRIPOD' }));
+    expect(crewmate).toHaveTextContent('Review GunnerGunner · Vedette');
+  });
+
+  it('lists a damaged unit under its own name, with its pilot below', () => {
+    const store = seedUnloadedVault(200);
+    useCampaignRosterStore.setState({
+      units: [
+        {
+          unitId: 'unit-1',
+          unitName: 'Vedette',
+          chassisVariant: 'Vedette',
+          readiness: 'Ready',
+          pilotId: PILOT,
+        },
+      ],
+    });
+    const outcome = makeOutcome();
+    store.setState({
+      pendingBattleOutcomes: [
+        {
+          ...outcome,
+          unitDeltas: outcome.unitDeltas.map((delta) => ({
+            ...delta,
+            finalStatus: UnitFinalStatus.Damaged,
+          })),
+        },
+      ],
+    });
+    render(<PostBattleReviewPage />);
+    expect(screen.getByTestId('casualty-row-unit-1')).toHaveTextContent(
+      /^VedetteReview Pilot/,
     );
   });
 
@@ -473,6 +597,20 @@ describe('PostBattleReviewPage — salvage and repairs before the day advances',
     expect(screen.getByTestId('repair-empty')).toHaveTextContent(
       'This battle opens no repair jobs.',
     );
+    expect(
+      screen.queryByTestId('settlement-preview-note'),
+    ).not.toBeInTheDocument();
+  });
+
+  it('shows the salvage a battle left, once the campaign has it', () => {
+    const store = seedBattle();
+    const [outcome] = store.getState().pendingBattleOutcomes;
+    const { campaign } = applySalvage(outcome, store.getState().campaign!);
+    store.getState().updateCampaign(campaign);
+
+    render(<PostBattleReviewPage />);
+
+    expect(screen.getByTestId('salvage-candidate-enemy-1')).toBeInTheDocument();
     expect(
       screen.queryByTestId('settlement-preview-note'),
     ).not.toBeInTheDocument();

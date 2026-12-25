@@ -29,6 +29,7 @@ import { parseUnit } from '../unitContractAdapter';
 import {
   byPosition,
   cells,
+  draftBeforeFrameSlots,
   legacyCriticalSlots,
   lostCells,
   sourceOnly,
@@ -88,9 +89,13 @@ it.each([
 ] as const)(
   '$source.chassis $source.model exposes exactly the cells really lost on save/reopen',
   ({ source, expected, count, kept }) => {
-    const state = loader.mapToUnitState(parseUnit(source), true);
-    const saved = save(state);
-    const reopened = loader.mapToUnitState(parseUnit(saved), false);
+    const open = (raw: Parameters<typeof parseUnit>[0], canonical: boolean) =>
+      loader.mapToUnitState(parseUnit(raw), canonical);
+    const saved = save(open(source, true));
+    // Count the cells that opened as movable slots among the kept ones.
+    const state = draftBeforeFrameSlots(open(source, true));
+    const reopened = draftBeforeFrameSlots(open(saved, false));
+    expect(save(state).criticalSlots).toEqual(saved.criticalSlots);
     const reopenedSource = reopened.bvContext?.source;
     if (!reopenedSource) throw new Error('Missing reopened source');
     const actualLoss = lostCells(parseUnit(source), reopenedSource);
@@ -206,7 +211,9 @@ function withScarecrowClanArrays(fingerprint: string): string {
 }
 
 it('keeps pinned draft and source-cell save fingerprints independent of residual entries', () => {
-  const state = loader.mapToUnitState(parseUnit(scarecrow), true);
+  const state = draftBeforeFrameSlots(
+    loader.mapToUnitState(parseUnit(scarecrow), true),
+  );
   expect(finalMissing(state)).toHaveLength(16);
   expect(getUnitDraftFingerprint(state)).toBe(SCARECROW_DRAFT_LITERAL);
   // The fixture differs from the retained pre-A2 library literal only in
@@ -254,7 +261,9 @@ it('keeps pinned draft and source-cell save fingerprints independent of residual
 });
 
 it('pins the unchanged canonical editable snapshot independently of writer bytes', () => {
-  const state = loader.mapToUnitState(parseUnit(scarecrow), true);
+  const state = draftBeforeFrameSlots(
+    loader.mapToUnitState(parseUnit(scarecrow), true),
+  );
   const snapshot = getEditableUnitSnapshot(state);
   expect(
     stringifyUnitSaveFingerprint({
@@ -265,7 +274,9 @@ it('pins the unchanged canonical editable snapshot independently of writer bytes
 });
 
 it('recognizes an unchanged pre-A2 receipt through the real source-cell writer change', () => {
-  const state = loader.mapToUnitState(parseUnit(scarecrow), true);
+  const state = draftBeforeFrameSlots(
+    loader.mapToUnitState(parseUnit(scarecrow), true),
+  );
   const receipt = {
     id: 'pre-a2-scarecrow',
     version: 2,

@@ -109,6 +109,8 @@ export interface ISPADefinition {
   readonly isFlaw: boolean;
   /** Abilities only acquirable at character creation (Natural Aptitude etc). */
   readonly isOriginOnly: boolean;
+  /** The ability a pilot loses by gaining this one, its opposite. */
+  readonly replaces?: string;
 
   // ---- Combat-layer fields ----------------------------------------------
 

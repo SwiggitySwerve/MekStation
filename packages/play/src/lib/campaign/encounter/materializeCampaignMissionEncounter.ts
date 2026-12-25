@@ -3,7 +3,6 @@ import type { ICampaign } from '@/types/campaign/Campaign';
 import type { IContractBattle } from '@/types/campaign/ContractBattle';
 import type { IRosterUnitProjection } from '@/types/campaign/RosterUnitProjection';
 
-import { isBattleEncounter } from '@/lib/campaign/contracts/contractBattles';
 import {
   isRosterPreflightFailure,
   logLaunchRosterPreflightDiagnostics,
@@ -29,11 +28,18 @@ import {
 } from '@/lib/interventions/GmCampaignArtifactUseGuard';
 import { lostBattleIds } from '@/types/campaign/BattleCorrection';
 import { contractBattleIds } from '@/types/campaign/Mission';
+import { convoyTrucksIn } from '@/utils/gameplay/convoy/convoy';
 import { logger } from '@/utils/logger';
 
 import type { OwnedForceMaterializationResult } from './campaignOwnedForceMaterialization';
+import type { MissionArrivals } from './missionArrivals';
 
-import { enemyEquipmentOf, missionBattleTerms } from './battleOpponents';
+import { battleAllies, isBattleEncounter } from '../contracts/contractBattles';
+import {
+  enemyEquipmentOf,
+  enemyForceName,
+  missionBattleTerms,
+} from './battleOpponents';
 import { ownedPlayerForceUnits } from './campaignOwnedForceMaterialization';
 import {
   encounterExists,
@@ -50,13 +56,14 @@ import {
   createAssignedForceWithUnits,
   createConfiguredEncounter,
   opponentsFor,
+  withLateEnemies,
 } from './materializeCampaignMissionEncounter.rest';
 
 type CampaignMissionSource = Pick<
   ICampaign,
   'id' | 'name' | 'currentDate' | 'missions' | 'refitOrders'
 > &
-  Partial<Pick<ICampaign, 'options' | 'battleCorrections'>>;
+  Partial<Pick<ICampaign, 'options' | 'battleCorrections' | 'coopSession'>>;
 
 export interface MaterializeCampaignMissionEncounterInput {
   readonly campaign: CampaignMissionSource;
@@ -64,6 +71,8 @@ export interface MaterializeCampaignMissionEncounterInput {
   /** The contract battle to fight; omit for an engagement of the player's own. */
   readonly battle?: IContractBattle;
   readonly rosterUnits: readonly IRosterUnitProjection[];
+  /** Units of a solo battle that arrive later; omit to start all on the map. */
+  readonly arrivals?: MissionArrivals;
   /** Current facts supplied by campaign launch adapters; omitted by legacy materialization seams. */
   readonly readinessContext?: Omit<ISelectUnitReadinessInput, 'unit'> & {
     readonly rosterUnits?: readonly IRosterUnitProjection[];
@@ -161,6 +170,7 @@ export async function materializeCampaignMissionEncounter({
   missionId,
   battle,
   rosterUnits,
+  arrivals,
   readinessContext,
   catalog,
   assignedDesigns,
@@ -232,7 +242,7 @@ export async function materializeCampaignMissionEncounter({
     const playerUnits =
       ownedForces?.kind === 'materialized'
         ? ownedPlayerForceUnits(ownedForces.slots)
-        : rosterUnitsToForceUnits(rosterUnits);
+        : rosterUnitsToForceUnits(rosterUnits, arrivals);
     // A battle opens its own encounter, never one that belongs to another.
     const reusable = battle
       ? battle.encounterId
@@ -304,43 +314,51 @@ export async function materializeCampaignMissionEncounter({
       }
     }
 
-    const playerForceId = await createAssignedForceWithUnits({
-      campaignId: campaign.id,
-      name: `${campaign.name} ${mission?.name ?? missionId} Lance`,
-      units: playerUnits,
-      fetchImpl,
-    });
-    const opponentForceId = await createAssignedForceWithUnits({
-      name: `${mission?.name ?? 'Campaign Mission'} OpFor`,
-      // An encounter-id seed would be natural, but this materializer's
-      // REST flow must create forces before the encounter id exists. Campaign
-      // plus mission is stable before force creation, and true repeat launches
-      // short-circuit through the existing-scenario reuse branch above.
-      ...(await opponentsFor({
-        battle:
-          battle ??
-          missionBattleTerms(missionId, mission, campaign.currentDate),
-        equipment: enemyEquipmentOf(mission),
-        playerForceId,
-        playerUnits: playerUnits.length,
-        // A contract's later engagements meet other units.
-        seed: battle
-          ? campaign.id
-          : [
-              campaign.id,
-              missionId,
-              ...(fought.length ? [fought.length] : []),
-            ].join(':'),
-        air,
+    const { forceId: playerForceId, arrivals: ownArrivals } =
+      await createAssignedForceWithUnits({
+        campaignId: campaign.id,
+        name: `${campaign.name} ${mission?.name ?? missionId} ${playerUnits.length > 4 ? 'Company' : 'Lance'}`,
+        units: playerUnits,
         fetchImpl,
-      })),
+      });
+    const terms =
+      battle ?? missionBattleTerms(missionId, mission, campaign.currentDate);
+    const { units: enemies } = await opponentsFor({
+      // Forces are created before the encounter has an id to seed with. Campaign
+      // plus mission is stable by then, and a true repeat launch has already
+      // returned through the reuse of the existing scenario above.
+      battle: terms,
+      equipment: enemyEquipmentOf(mission),
+      playerForceId,
+      playerUnits: playerUnits.length,
+      // A contract's later engagements meet other units.
+      seed: battle
+        ? campaign.id
+        : [
+            campaign.id,
+            missionId,
+            ...(fought.length ? [fought.length] : []),
+          ].join(':'),
+      air,
       fetchImpl,
     });
+    const { forceId: opponentForceId, arrivals: enemyArrivals } =
+      await createAssignedForceWithUnits({
+        name: enemyForceName(terms.enemy),
+        units: [
+          ...withLateEnemies(enemies, playerUnits),
+          ...convoyTrucksIn(battle),
+        ],
+        fetchImpl,
+      });
     const encounterId = await createConfiguredEncounter({
       campaign,
       mission,
       missionId,
       battle,
+      // The employer's units need room on the map too.
+      playerUnits: playerUnits.length + battleAllies(campaign, battle).length,
+      arrivals: { ...ownArrivals, ...enemyArrivals },
       fetchImpl,
     });
 

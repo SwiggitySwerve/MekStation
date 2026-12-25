@@ -103,8 +103,7 @@ is offered none.
 Conventional fighters have a rarity of their own at each seller (130, 181, 203,
 239, 337). Small craft are on the open market alone: rare, price modifier +2
 (139). Neither is named by a faction table, and no Clan conventional fighter is
-listed. A campaign seats one named person in a small craft, its pilot, where
-MekHQ also asks for gunners and crew.
+listed.
 
 All of them roll from dice of their own, keyed by the day, and follow the
 'Mechs and vehicles, the last two after every other offer, so they change no

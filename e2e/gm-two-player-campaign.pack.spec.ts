@@ -251,7 +251,7 @@ async function readCampaign(
   campaignId: string,
 ): Promise<ICampaignRecord> {
   const response = await request.get(`/api/campaigns/${campaignId}`, {
-    headers: { 'X-MekStation-Lifecycle-Rules': '2' },
+    headers: { 'X-MekStation-Lifecycle-Rules': '3' },
   });
   expect(response.status(), await response.text()).toBe(200);
   return (await response.json()) as ICampaignRecord;
@@ -523,12 +523,12 @@ test('ten co-op missions in a row survive reloads and server kills, each counted
       await Promise.all(pages.map((page) => page.goto('about:blank')));
       await releaseUnattendedMatch(request, matchId);
       const repair = changeLastEvent(matchId, (json) => `{${json}`);
-      const notRead = guest.getByText(
-        'The server could not load this match. Trying again...',
+      const damaged = guest.getByText(
+        'The record of this match is damaged, so the server cannot open it. If it is repaired, the match opens here.',
       );
       try {
         await guest.goto(battle[1]);
-        await expect(notRead.first()).toBeVisible({ timeout: 30_000 });
+        await expect(damaged.first()).toBeVisible({ timeout: 30_000 });
         await expect(
           guest.getByRole('link', { name: 'Open campaign' }),
         ).toBeVisible();
@@ -537,7 +537,7 @@ test('ten co-op missions in a row survive reloads and server kills, each counted
       }
       // The guest's page gets the battle by itself; the others open it again.
       await Promise.all([
-        expect(notRead).toHaveCount(0, { timeout: 30_000 }),
+        expect(damaged).toHaveCount(0, { timeout: 30_000 }),
         host.goto(battle[0]),
         ally.goto(battle[2]),
       ]);

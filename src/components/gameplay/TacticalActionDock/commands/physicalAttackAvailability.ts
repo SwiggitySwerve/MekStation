@@ -20,7 +20,7 @@ export function requireActiveAndTarget(ctx: {
     return { available: false, reason: 'No unit is active.' };
   if (!ctx.canAct) return { available: false, reason: 'Not your turn.' };
   if (!ctx.targetUnitId) {
-    return { available: false, reason: 'Select an enemy target first.' };
+    return { available: false, reason: 'Choose a target first.' };
   }
   return { available: true };
 }

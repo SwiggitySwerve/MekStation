@@ -3,6 +3,7 @@
  * explosions are in `demolitionCharges.ts`. MegaMek 48fcb2f64a1b.
  */
 import type {
+  IChargeChoice,
   IDemolitionCharge,
   IGameState,
   ITerrainChangedPayload,
@@ -102,11 +103,26 @@ export function demolitionBlockedReason(
     : undefined;
 }
 
+/** The charges of the side that no unit has set off yet. */
+export function chargesWaiting(
+  charges: readonly IDemolitionCharge[],
+  side: IDemolitionCharge['side'],
+): readonly IDemolitionCharge[] {
+  return charges.filter((charge) => charge.side === side && !charge.setOffBy);
+}
+
+export const isCharge = (
+  charge: IChargeChoice,
+  chosen: IChargeChoice,
+): boolean =>
+  charge.damage === chosen.damage && hexEquals(charge.hex, chosen.hex);
+
 /** The battle after a demolition order, as the order's event records it. */
 export function stateAfterDemolitionOrder(
   state: IGameState,
   unitId: string,
   order: DemolitionOrder,
+  chosen?: IChargeChoice,
 ): IGameState {
   const unit = state.units[unitId];
   if (!unit) return state;
@@ -140,15 +156,18 @@ export function stateAfterDemolitionOrder(
           },
         ],
       };
-    case 'detonate-charges':
+    case 'detonate-charges': {
+      const waiting = chargesWaiting(charges, unit.side);
+      const setOff = chosen
+        ? waiting.filter((charge) => isCharge(charge, chosen)).slice(0, 1)
+        : waiting;
       return {
         ...state,
         demolitionCharges: charges.map((charge) =>
-          charge.side === unit.side && !charge.setOffBy
-            ? { ...charge, setOffBy: unitId }
-            : charge,
+          setOff.includes(charge) ? { ...charge, setOffBy: unitId } : charge,
         ),
       };
+    }
   }
 }
 
@@ -168,7 +187,7 @@ export function advanceDemolition(unit: IUnitGameState): IUnitGameState {
 }
 
 /**
- * The battle once a hex's terrain is replaced: with the building gone, whoever
+ * The battle once a hex's terrain is replaced: with the structure gone, whoever
  * worked on a charge in it is free again and the charges set there are lost
  * (TWGameManager.java:16451-16468).
  */
@@ -187,7 +206,8 @@ export function withoutLostDemolition(
   if (
     (workers.length === 0 && !lost) ||
     terrainFeaturesFromString(terrain).some(
-      ({ type }) => type === TerrainType.Building,
+      ({ type }) =>
+        type === TerrainType.Building || type === TerrainType.Bridge,
     )
   ) {
     return state;

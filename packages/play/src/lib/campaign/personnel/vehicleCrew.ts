@@ -5,17 +5,22 @@
  * In a vehicle they gun and tend it, and everybody counts for both skills. In
  * a 'Mech with several seats (`mechCrew`) each place in the list is one seat
  * after the pilot's, in the order of `getMechCrewRoles`, and only who holds
- * the seat counts. Every other unit has one seat.
+ * the seat counts. In a small craft (`vesselCrew`) the trade says who flies and
+ * who guns. Every other unit has one seat.
  *
  * A seat nobody is named for changes nothing. In a vehicle unnamed crew fill
  * it, as MekHQ's temporary crew does (`Unit.java:6650-6705` at e7adc2c). In a
  * 'Mech it acts with the pilot's skills. MekHQ leaves it empty there, at +2 to
- * hit without a gunner (`Unit.java:6008-6040`); here that would make every
- * Tripod and QuadVee of an existing campaign worse. A decision, not a fault
- * (docs/OWNER-DECISIONS.md).
+ * hit without a gunner (`Unit.java:6008-6040`), and starts a small craft that
+ * is short of people with crew hits and without a gunner at 8; here that would
+ * make every Tripod, QuadVee and small craft of an existing campaign worse. A
+ * decision, not a fault (docs/OWNER-DECISIONS.md).
  */
 import type { ICampaignRosterEntry } from '@/types/campaign/CampaignRosterEntry';
-import type { IUnitMaxState } from '@/types/campaign/UnitCombatState';
+import type {
+  IUnitMaxState,
+  IVesselCrew,
+} from '@/types/campaign/UnitCombatState';
 import type { IUnitCombatDelta } from '@/types/combat/CombatOutcome';
 import type { ICrewFatigue } from '@/types/gameplay/CrewFatigue';
 import type { IPilot } from '@/types/pilot';
@@ -33,14 +38,22 @@ import { PilotFinalStatus } from '@/types/combat/CombatOutcome';
 import { getMechCrewRoles, MECH_CREW_ROLES } from '@/types/pilot/MechCrewType';
 import { plural } from '@/utils/formatting/plural';
 
+import type { SeatTrade } from './crewTrade';
+
 import { roll2d6 } from '../utils/campaignDice';
-import { lacksMechCrew, mechCrewOf } from './knownMechCrews';
+import { isVessel, lacksSeats, mechCrewOf, vesselCrewOf } from './knownSeats';
 import {
   crewOf,
   unseatPilot,
   withoutGoneCrew,
   type ISeatRoster,
 } from './pilotSeats';
+import {
+  seatVessel,
+  vesselSeatName,
+  vesselSeats,
+  type CrewTrades,
+} from './vesselCrew';
 
 const VEHICLE_TRADES: ReadonlySet<Role> = new Set([
   Role.VEHICLE_DRIVER,
@@ -53,53 +66,137 @@ export const isVehicleTrade = (trade: Role | undefined): boolean =>
   trade !== undefined && VEHICLE_TRADES.has(trade);
 
 type SeatLimits =
-  | Pick<IUnitMaxState, 'crewRole' | 'crewSize' | 'mechCrew'>
+  | Pick<IUnitMaxState, 'crewRole' | 'crewSize' | 'mechCrew' | 'vesselCrew'>
   | undefined;
 
 /**
  * How many named people the unit takes: a vehicle's full crew, a 'Mech's
- * seats, else one.
+ * seats, a small craft's by trade, else one.
  */
 export function crewSeats(limits: SeatLimits): number {
   const mechCrew = mechCrewOf(limits);
   if (mechCrew) return getMechCrewRoles(mechCrew).length;
+  const vesselCrew = vesselCrewOf(limits);
+  if (vesselCrew) return vesselSeats(vesselCrew).length;
   return isVehicleTrade(limits?.crewRole)
     ? Math.max(1, limits?.crewSize ?? 1)
     : 1;
 }
 
 /**
- * What the person at this place of the crew does, the pilot's being 0. Only a
- * 'Mech's seats have names of their own.
+ * What the person at this place of `crew` does, the pilot's being 0. Only the
+ * seats of a 'Mech or small craft have names of their own.
  */
-export function seatName(limits: SeatLimits, place: number): string {
+export function seatName(
+  limits: SeatLimits,
+  place: number,
+  crew: readonly CrewTrades[],
+): string {
   const mechCrew = mechCrewOf(limits);
   if (mechCrew) return getMechCrewRoles(mechCrew)[place] ?? 'Crew';
+  const vesselCrew = vesselCrewOf(limits);
+  if (vesselCrew)
+    return vesselSeatName(seatVessel(vesselCrew, crew).seats[place]);
   if (place > 0) return 'Crew';
-  return limits?.crewRole === Role.VEHICLE_CREW_VTOL ? 'Pilot' : 'Driver';
+  return isVehicleTrade(limits?.crewRole) &&
+    limits?.crewRole !== Role.VEHICLE_CREW_VTOL
+    ? 'Driver'
+    : 'Pilot';
 }
 
-/** What the screens say of a 'Mech's seat nobody is named for. */
-export const EMPTY_SEAT = "Empty: uses the pilot's skills";
+/** Whether each seat has work of its own, so that the screens name it. */
+export const hasNamedSeats = (limits: SeatLimits): boolean =>
+  Boolean(mechCrewOf(limits) ?? vesselCrewOf(limits));
+
+/**
+ * The seats of a 'Mech or small craft nobody of `crew` holds, for the screens:
+ * "Gunner", or "2 Gunner Seats". Nothing for a unit without anybody, which asks
+ * for its pilot first.
+ */
+export function emptySeats(
+  limits: SeatLimits,
+  crew: readonly CrewTrades[],
+): readonly string[] {
+  if (crew.length === 0) return [];
+  const mechCrew = mechCrewOf(limits);
+  if (mechCrew) return getMechCrewRoles(mechCrew).slice(crew.length);
+  const vesselCrew = vesselCrewOf(limits);
+  if (!vesselCrew) return [];
+  const { free } = seatVessel(vesselCrew, crew);
+  return Array.from(new Set(free), (trade) =>
+    plural(
+      free.filter((one) => one === trade).length,
+      `${vesselSeatName(trade)} Seat`,
+    ),
+  );
+}
+
+/** What the screens say of such a seat. */
+export const emptySeatNote = (limits: SeatLimits): string =>
+  vesselCrewOf(limits)
+    ? 'Empty: the crew aboard does this work'
+    : "Empty: uses the pilot's skills";
+
+/**
+ * The trade that a seat of the unit asks for now. In a small craft with somebody
+ * at the controls that is any trade with a free seat, or with none free all of
+ * them.
+ */
+export function seatTrade(
+  unit: CrewedUnit,
+  limits: SeatLimits,
+  people: readonly (CrewStatus & CrewTrades)[],
+): SeatTrade | undefined {
+  const vesselCrew = vesselCrewOf(limits);
+  const crew = seatedPeople(unit, people);
+  const [lead] = crew;
+  if (!vesselCrew || !lead || hasLeftCrew(lead)) return limits?.crewRole;
+  const { free } = seatVessel(vesselCrew, crew);
+  return Array.from(new Set(free.length > 0 ? free : vesselSeats(vesselCrew)));
+}
+
+/** The trade the seat of this person asks for. */
+export function heldTrade(
+  unit: CrewedUnit,
+  limits: SeatLimits,
+  people: readonly (CrewStatus & CrewTrades)[],
+  pilotId: string,
+): Role | undefined {
+  const vesselCrew = vesselCrewOf(limits);
+  if (!vesselCrew) return limits?.crewRole;
+  const crew = seatedPeople(unit, people);
+  return seatVessel(vesselCrew, crew).seats[
+    crew.findIndex((one) => one.pilotId === pilotId)
+  ];
+}
+
+const seatedPeople = <P extends { readonly pilotId: string }>(
+  unit: CrewedUnit,
+  people: readonly P[],
+): P[] =>
+  crewOf(unit).flatMap(
+    (id) => people.find(({ pilotId }) => pilotId === id) ?? [],
+  );
 
 /**
  * The swap a screen offers the person at `place`, and the crew after it: a
  * 'Mech's with the seat before theirs, a vehicle's with the driver, because
- * its other seats are all alike. None for whoever drives.
+ * its other seats are all alike. None for whoever drives, and none in a small
+ * craft, where the trade decides the seat.
  */
 export function seatSwap(
   unit: Parameters<typeof crewOf>[0],
   limits: SeatLimits,
   place: number,
 ): { readonly seat: string; readonly crew: string[] } | undefined {
-  if (place === 0) return undefined;
+  if (place === 0 || vesselCrewOf(limits)) return undefined;
   const other = mechCrewOf(limits) ? place - 1 : 0;
   const crew = crewOf(unit);
   const [mover, moved] = [crew[place], crew[other]];
   if (mover === undefined || moved === undefined) return undefined;
   crew[other] = mover;
   crew[place] = moved;
-  return { seat: seatName(limits, other), crew };
+  return { seat: seatName(limits, other, []), crew };
 }
 
 /** "2 of 4 Seats Taken", or undefined for a unit of one seat. */
@@ -202,11 +299,11 @@ export function settleCrews<
 /**
  * The roster after units changed their seats: whoever has none left stays on
  * the roster without a unit. The same roster comes back when nobody does. A
- * 'Mech whose seats are not known keeps its people.
+ * unit whose seats are not known keeps its people.
  */
 export function withoutSurplusCrew<
   U extends CrewedUnit & { readonly unitId: string },
-  P extends { readonly pilotId: string },
+  P extends CrewTrades & { readonly pilotId: string },
 >(
   roster: ISeatRoster<U, P>,
   limits: Readonly<Record<string, IUnitMaxState>> | undefined,
@@ -214,9 +311,14 @@ export function withoutSurplusCrew<
   return roster.units
     .flatMap((unit) => {
       const own = limits?.[unit.unitId];
-      return own && !lacksMechCrew(own)
-        ? crewOf(unit).slice(crewSeats(own))
-        : [];
+      if (!own || lacksSeats(own)) return [];
+      const vesselCrew = vesselCrewOf(own);
+      if (!vesselCrew) return crewOf(unit).slice(crewSeats(own));
+      const crew = seatedPeople(unit, roster.pilots);
+      const { seats } = seatVessel(vesselCrew, crew);
+      return crew.flatMap(({ pilotId }, place) =>
+        seats[place] ? [] : [pilotId],
+      );
     })
     .reduce(unseatPilot<U, P>, roster);
 }
@@ -273,10 +375,44 @@ function mechCrewSkills(
 }
 
 /**
+ * `Unit.java:6700-6760`: the average piloting of a small craft's pilots and
+ * the average gunnery of its gunners. Without a fit one, the pilot's own.
+ */
+function vesselCrewSkills<E extends CrewCondition & CrewTrades>(
+  vesselCrew: IVesselCrew,
+  crew: readonly E[],
+  skillsOf: (entry: E) => ICrewSkills | undefined,
+): ICrewSkills | undefined {
+  const own = crew[0] && skillsOf(crew[0]);
+  if (!own) return undefined;
+  const { seats } = seatVessel(vesselCrew, crew);
+  const average = (trade: Role) =>
+    averageSkills(
+      crew.filter((_one, place) => seats[place] === trade),
+      skillsOf,
+    ) ?? own;
+  return {
+    gunnery: average(Role.VESSEL_GUNNER).gunnery,
+    piloting: average(Role.VESSEL_PILOT).piloting,
+  };
+}
+
+const averageSkills = <E extends CrewCondition>(
+  crew: readonly E[],
+  skillsOf: (entry: E) => ICrewSkills | undefined,
+): ICrewSkills | undefined =>
+  compositeCrewSkills(
+    crew.flatMap((entry) => {
+      const skills = skillsOf(entry);
+      return skills ? [{ skills, wounds: woundsOf(entry) }] : [];
+    }),
+  );
+
+/**
  * What a unit with named crew fights with, from those of them who are fit;
  * undefined for a unit with nobody besides its driver, who fights as before.
  */
-export function launchCrewSkills<E extends CrewCondition>(
+export function launchCrewSkills<E extends CrewCondition & CrewTrades>(
   unit: CrewedUnit | undefined,
   limits: SeatLimits,
   entries: readonly E[],
@@ -290,14 +426,13 @@ export function launchCrewSkills<E extends CrewCondition>(
     const pilot = driver && skillsOf(driver);
     return pilot && mechCrewSkills(mechCrew, pilot, others.map(skillsOf));
   }
+  const crew = [...(driver ? [driver] : []), ...others];
+  const vesselCrew = vesselCrewOf(limits);
+  if (vesselCrew) return driver && vesselCrewSkills(vesselCrew, crew, skillsOf);
   // A 'Mech refitted to one seat has no use for the others.
-  if (limits?.crewRole === Role.PILOT || mechCrew === null) return undefined;
-  return compositeCrewSkills(
-    [...(driver ? [driver] : []), ...others].flatMap((entry) => {
-      const skills = skillsOf(entry);
-      return skills ? [{ skills, wounds: woundsOf(entry) }] : [];
-    }),
-  );
+  if (limits?.crewRole === Role.PILOT || isVessel(limits) || mechCrew === null)
+    return undefined;
+  return averageSkills(crew, skillsOf);
 }
 
 /**

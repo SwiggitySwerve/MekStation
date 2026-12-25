@@ -128,6 +128,12 @@ it('settles the frozen battle once without discarding unsupported future rules',
     rules: null,
     offers: [],
     receipts: [receipt],
+    salvage: {
+      [receipt.matchId]: {
+        matchId: receipt.matchId,
+        totalValueMercenary: receipt.salvageValue,
+      },
+    },
   });
   expect(() => readSoloSource(soloDatabase(), access)).toThrow();
 });

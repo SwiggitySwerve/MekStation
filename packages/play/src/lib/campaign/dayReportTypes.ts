@@ -9,6 +9,7 @@
 
 import type { ICampaign } from '@/types/campaign/Campaign';
 import type { MissionStatus } from '@/types/campaign/enums/MissionStatus';
+import type { TransactionType } from '@/types/campaign/enums/TransactionType';
 import type { Money } from '@/types/campaign/Money';
 
 export {
@@ -57,6 +58,11 @@ export interface DailyCostBreakdown {
    * campaign has no active loans. Included in `total`.
    */
   readonly loanRepayment: Money;
+  /** Every other bill of the day: overhead, food, taxes, rent. */
+  readonly otherBills?: readonly {
+    readonly type: TransactionType;
+    readonly amount: Money;
+  }[];
   /** Total daily costs */
   readonly total: Money;
   /** Number of personnel paid */

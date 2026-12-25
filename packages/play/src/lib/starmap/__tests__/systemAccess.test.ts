@@ -10,9 +10,9 @@ import { loadStarMap } from '../starMap';
 import {
   buildStarmapTravelPreview,
   departForSystem,
-  travelDaysTo,
 } from '../starmapTravelPreview';
 import { closedSystemReason } from '../systemAccess';
+import { travelDaysTo } from '../travelDays';
 
 const standing = (factionId: string, regard: number) => ({
   factionId,

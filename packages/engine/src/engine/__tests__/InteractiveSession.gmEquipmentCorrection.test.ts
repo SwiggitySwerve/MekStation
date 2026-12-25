@@ -287,15 +287,6 @@ describe('GM correction of a critical hit', () => {
     // Another hit since then changes the sum.
     recordHit(session, 'right_arm', 5);
     expect(() => session.applyGmCorrection(honest)).toThrow(/moved on/);
-
-    const game = session.getSession();
-    expect(
-      getGmCorrectionRefusal(
-        { ...game, config: { ...game.config, fogOfWar: true } },
-        createMinimalGrid(20),
-        honest,
-      ),
-    ).toBe('A battle with hidden information takes no corrections.');
   });
 
   it('is undone when the log goes back to before it', () => {

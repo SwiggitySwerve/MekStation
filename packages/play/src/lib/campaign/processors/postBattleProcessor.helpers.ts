@@ -146,6 +146,7 @@ export function applyPilotDelta(context: {
   const xpDelta = battleXP(entry, campaign.options, {
     killed: delta.pilotState.finalStatus === PilotFinalStatus.KIA,
     kills: killCount,
+    neverArrived: delta.neverArrived,
   });
 
   // 2. Wound counter — accumulates on top of any pre-battle wounds.
@@ -175,35 +176,33 @@ export function applyPilotDelta(context: {
   const fought =
     isWounded || delta.pilotState.finalStatus === PilotFinalStatus.Active;
   const gained = isWounded ? Math.max(0, newWounds - entry.wounds) : 0;
+  const abilities = pilot?.abilities?.map(({ abilityId }) => abilityId) ?? [];
   const medical =
     fought && (gained > 0 || entry.injuries?.length)
-      ? medicalBattleDamage(
-          campaign,
-          entry,
-          matchId,
-          gained,
-          pilot?.abilities?.map(({ abilityId }) => abilityId) ?? [],
-        )
+      ? medicalBattleDamage(campaign, entry, matchId, gained, abilities)
       : undefined;
 
   const patch: Partial<ICampaignRosterEntry> = {
-    ...(useFatigue && {
-      fatigue: fatigueAfterBattle(
-        entry,
-        fatigueRate,
-        Math.max(0, newWounds - entry.wounds),
-        newStatus === CampaignPilotStatus.KIA,
-      ),
-    }),
+    ...(useFatigue &&
+      !delta.neverArrived && {
+        fatigue: fatigueAfterBattle(
+          entry,
+          fatigueRate,
+          Math.max(0, newWounds - entry.wounds),
+          newStatus === CampaignPilotStatus.KIA,
+          abilities,
+        ),
+      }),
     wounds: newWounds,
     status: newStatus,
     xp: entry.xp + xpDelta,
     campaignXpEarned: entry.campaignXpEarned + xpDelta,
     // D-8: lifetime counters the auto-award checkers threshold against.
-    // Participation in an applied outcome is one mission; kills come from
+    // Participation in an applied outcome is one mission, which a unit still
+    // on the way did not take part in; kills come from
     // the after-action report's attribution for this unit.
     campaignKills: entry.campaignKills + Math.max(0, killCount),
-    campaignMissions: entry.campaignMissions + 1,
+    campaignMissions: entry.campaignMissions + (delta.neverArrived ? 0 : 1),
     recoveryTime: isWounded
       ? Math.max(
           entry.recoveryTime + (newWounds - entry.wounds) * DAYS_PER_WOUND,
