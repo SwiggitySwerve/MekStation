@@ -168,6 +168,11 @@ export interface IMapConfiguration {
    */
   readonly arrivals?: Readonly<Record<string, number>> | null;
   /**
+   * The slots of either force whose aircraft start on the ground. Absent: they
+   * all start in the air. An update sends all of them, or `null` for none.
+   */
+  readonly onGround?: readonly string[] | null;
+  /**
    * The vehicle each unit starts in, both by their slot in the same force.
    * Absent: everyone starts on the map. An update sends all of them, or `null`
    * for none.

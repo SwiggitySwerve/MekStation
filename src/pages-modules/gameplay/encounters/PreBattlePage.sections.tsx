@@ -27,7 +27,13 @@ import {
 } from '@/utils/gameplay/minefields/minefieldSetting';
 
 import { settingLabel } from './settingLabel';
-import { ArrivalNote, SlotArrival, type SlotArrivals } from './SlotArrival';
+import {
+  ArrivalNote,
+  SlotArrival,
+  SlotOnGround,
+  type SlotArrivals,
+  type SlotsOnGround,
+} from './SlotArrival';
 import { rideOf, SlotRide, type SlotRides } from './SlotRide';
 
 function resolveAssignedUnitName(
@@ -98,7 +104,11 @@ function useCanonicalUnitNameById(
   return unitNameById;
 }
 
-interface ForceCardProps extends SlotArrivals, SlotRides {
+/** The slot holds an aircraft, by the family its reference names. */
+const isAircraft = (unitId: string | null): boolean =>
+  normalizeUnitReferenceSafe(unitId ?? '')?.startsWith('aerospace:') === true;
+
+interface ForceCardProps extends SlotArrivals, SlotsOnGround, SlotRides {
   title: string;
   forceRef: IForceReference;
   force: IForce | undefined;
@@ -114,6 +124,8 @@ export function ForceCard({
   side,
   arrivals,
   onArrivals,
+  onGround,
+  onOnGround,
   aboard,
   rides,
   onAboard,
@@ -208,6 +220,13 @@ export function ForceCard({
                     unitName={assignment.name}
                     arrivals={arrivals}
                     onArrivals={onArrivals}
+                  />
+                )}
+                {isAircraft(assignment.unitId) && (
+                  <SlotOnGround
+                    slotId={assignment.id}
+                    onGround={onGround}
+                    onOnGround={onOnGround}
                   />
                 )}
               </div>

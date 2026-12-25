@@ -94,6 +94,7 @@ export const UNIT_RULES = {
     damage: 'exact',
     displacements,
     lost: 'contact',
+    gearHit: 'exact',
   } satisfies Record<keyof IAircraftCrashedPayload, Field>),
   [GameEventType.UnitDestroyed]: subjectRule(
     { unit: 'unitId', killer: 'killerUnitId' },

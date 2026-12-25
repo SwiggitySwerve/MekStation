@@ -106,6 +106,7 @@ export async function prepareEncounterBattle({
     allies:
       shared && encounterId ? encounterAllies(shared, encounterId) : undefined,
     arrivals: mapConfig?.arrivals,
+    onGround: mapConfig?.onGround,
     aboard: mapConfig?.aboard,
   });
   if (!prepared.playerAdapted.length || !prepared.opponentAdapted.length)
