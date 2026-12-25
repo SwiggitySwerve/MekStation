@@ -47,6 +47,7 @@ import {
 import { movementModeForPath } from './mode';
 import { calculateMovementHeat } from './modifiers';
 import { canEndMovementAt, canLeaveMovementHex } from './movementAccess';
+import { mpSpentBeforeFall } from './movingOnAfterFall';
 import { deriveHullDownExitProjection } from './reachableProjectionHelpers';
 import { resolveStandingPostureAccounting } from './standaloneStandUp';
 import { deriveStandUpProjection } from './standUpProjection';
@@ -190,7 +191,10 @@ export function withSingleStepForwardLateralEnvelopeHexes(
   const pendingConversion = pendingConversionMovementCost(unit);
   const pendingAltitudeControl = pendingAltitudeControlMovementCost(unit);
   const reservedCost =
-    standingCost + pendingConversion.mpCost + pendingAltitudeControl.mpCost;
+    standingCost +
+    pendingConversion.mpCost +
+    pendingAltitudeControl.mpCost +
+    mpSpentBeforeFall(unit);
   const movementMode = movementModeForPath(mode, capability);
   const turnRules = groundTurnRulesForUnit(unit, capability);
   const baseCostContext = resolveMovementCostContextForCapability(
