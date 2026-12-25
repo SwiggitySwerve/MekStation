@@ -126,6 +126,8 @@ export async function openRouteFixture(
     fieldCommander?: string;
     /** A third player, `ally`, who deploys `force-ally`. */
     ally?: boolean;
+    /** The enemy is drawn from it; random without one. */
+    campaignId?: string;
   } = {},
 ): Promise<{
   readonly root: string;
@@ -190,9 +192,12 @@ export async function openRouteFixture(
     await rm(root, { recursive: true });
   };
   try {
-    const state = await seedCoopCampaign(`p1a-${randomUUID()}`, {
-      ally: options.ally,
-    });
+    const state = await seedCoopCampaign(
+      options.campaignId ?? `p1a-${randomUUID()}`,
+      {
+        ally: options.ally,
+      },
+    );
     const vessel = await post(vesselRequest(state), host);
     assert.equal(vessel.status, 201, JSON.stringify(vessel));
     const { matchId } = z.object({ matchId: z.string() }).parse(vessel.body);
