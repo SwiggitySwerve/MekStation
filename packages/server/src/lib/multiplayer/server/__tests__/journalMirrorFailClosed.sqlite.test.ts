@@ -15,8 +15,14 @@ import {
   resetSQLiteService,
 } from '@/services/persistence/SQLiteService';
 import { SeededRandom } from '@/simulation/core/SeededRandom';
-import { GameSide, type IGameUnit } from '@/types/gameplay';
+import {
+  GameEventType,
+  GamePhase,
+  GameSide,
+  type IGameUnit,
+} from '@/types/gameplay';
 import { type IIntent, nowIso } from '@/types/multiplayer/Protocol';
+import { logger } from '@/utils/logger';
 
 import { DurableMatchStore } from '../DurableMatchStore';
 import * as mirrorModule from '../MatchStreamJournalMirror';
@@ -635,6 +641,55 @@ describe('enabled journal mirror failures fail commands closed', () => {
     expect(storeFailure(result)).toBeUndefined();
     expect(await store.getCommandReceipt(matchId, 'lock-1')).not.toBeNull();
     expect(matchJournalAuthority.getJournalMirrorFailureCount()).toBe(1);
+  });
+
+  it('logs a mirror failure once per match and reason, and counts every one', async () => {
+    const warned = jest.spyOn(logger, 'warn').mockImplementation(() => {});
+    const line = (matchId: string, reason: string) => [
+      `[DurableMatchStore] match ${matchId} was saved but not copied to the journal: ${reason}`,
+    ];
+    const failCommand = async (matchId: string, reason: string) => {
+      const sequence = (await store.getEvents(matchId)).length;
+      mirrorMock.mockRejectedValueOnce(new Error(reason));
+      const result = await store.appendCommandBatch(matchId, {
+        commandId: `${matchId}-${sequence}`,
+        actorId: 'host-player',
+        expectedRevision: sequence,
+        events: [
+          {
+            id: `${matchId}-event-${sequence}`,
+            gameId: matchId,
+            sequence,
+            type: GameEventType.PhaseChanged,
+            timestamp: nowIso(),
+            turn: 1,
+            phase: GamePhase.Movement,
+            payload: {
+              fromPhase: GamePhase.Initiative,
+              toPhase: GamePhase.Movement,
+            },
+          },
+        ],
+        expectedPostStateDigest: null,
+      });
+      expect(result.kind).toBe('committed');
+    };
+    await createHost(store, 'match-a', false);
+    await createHost(store, 'match-b', false);
+    warned.mockClear();
+    matchJournalAuthority._resetJournalMirrorFailuresForTests();
+
+    await failCommand('match-a', 'disk full');
+    await failCommand('match-a', 'disk full');
+    await failCommand('match-a', 'locked');
+    await failCommand('match-b', 'disk full');
+
+    expect(warned.mock.calls).toEqual([
+      line('match-a', 'disk full'),
+      line('match-a', 'locked'),
+      line('match-b', 'disk full'),
+    ]);
+    expect(matchJournalAuthority.getJournalMirrorFailureCount()).toBe(4);
   });
 
   it('an identical seed replay stays idempotent and diagnostic-clean', async () => {

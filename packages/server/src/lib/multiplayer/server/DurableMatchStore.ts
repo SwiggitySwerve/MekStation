@@ -1093,12 +1093,16 @@ export class DurableMatchStore
     return result;
   };
 
+  /** Match and reason of every journal failure already in the log. */
+  private readonly loggedMirrorFailures = new Set<string>();
+
   /**
    * Mirror a committed batch into the journal (S1 of the combat
    * cutover). Deliberately AFTER `tx()`: the journal lives in the
    * campaign file and cannot join this transaction. A failed
    * journal command throws, so the host fails the already-durable command
-   * closed and can heal it on an exact retry; any other failure is counted.
+   * closed and can heal it on an exact retry. Every failure is counted, and
+   * logged once per match and reason so a lasting fault cannot flood the log.
    */
   private mirrorCommittedBatch = async (
     matchId: string,
@@ -1169,6 +1173,13 @@ export class DurableMatchStore
       reason = error instanceof Error ? error.message : 'mirror failed';
     }
     recordJournalMirrorFailure();
+    const failure = JSON.stringify([matchId, reason]);
+    if (!this.loggedMirrorFailures.has(failure)) {
+      this.loggedMirrorFailures.add(failure);
+      logger.warn(
+        `[DurableMatchStore] match ${matchId} was saved but not copied to the journal: ${reason}`,
+      );
+    }
     if (batch.journalAuthorityCommand) {
       throw new CommittedMatchMirrorError(
         `journal-mirror:${reason}`,
