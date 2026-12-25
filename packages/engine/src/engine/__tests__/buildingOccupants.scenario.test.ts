@@ -14,6 +14,7 @@ import {
 } from '@/types/gameplay';
 import { TerrainType } from '@/types/gameplay/TerrainTypes';
 import { deriveCombatRangeHexes } from '@/utils/gameplay/combatProjection';
+import { createUnitFellEvent } from '@/utils/gameplay/gameEvents';
 import { deriveState } from '@/utils/gameplay/gameState';
 import { coordToKey, hexLine } from '@/utils/gameplay/hexMath';
 import { weaponRangeProfile } from '@/utils/gameplay/range';
@@ -24,6 +25,7 @@ import {
 
 import { toAIUnitState } from '../GameEngine.helpers';
 import { catalogBattle, type ICatalogBattle } from './catalogBattle';
+import { recordEvent } from './recordEvent';
 
 const ATLAS = 'battlemechs/2-star-league/standard/Atlas AS7-D';
 const PLATOON = 'infantry/foot-platoon-rifle';
@@ -379,6 +381,30 @@ describe('the computer against infantry in a building', () => {
     );
     expect(at(battle, 'attacker').facing).toBe(facing);
     expect(at(battle, 'attacker').secondaryFacing).not.toBe(facing);
+    expectReplay(battle);
+  });
+
+  it.each([
+    ['a prone BattleMech, one arm', ATLAS, true],
+    ['a ProtoMech, its main gun or the rest', 'protomechs/Basilisk 2', false],
+  ])('orders only the guns that may fire together: %s', (_, source, prone) => {
+    const battle = catalogBattle(source, 3, PLATOON);
+    if (prone)
+      recordEvent(battle.session, ({ id, currentState }, sequence) =>
+        createUnitFellEvent({
+          gameId: id,
+          sequence,
+          turn: currentState.turn,
+          phase: currentState.phase,
+          unitId: 'attacker',
+          fallDamage: 0,
+          newFacing: at(battle, 'attacker').facing,
+          pilotDamage: 0,
+        }),
+      );
+    build(battle, [at(battle, 'target').position], 1, 40);
+    battle.session.runAITurn(GameSide.Player);
+    expect(declared(battle, GameEventType.HexAttackDeclared)).toHaveLength(1);
     expectReplay(battle);
   });
 

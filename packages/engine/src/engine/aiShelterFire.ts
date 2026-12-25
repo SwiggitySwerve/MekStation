@@ -126,6 +126,33 @@ function withTurnsOf(
   };
 }
 
+/** Where only one group of weapons fires, the group that does the most harm. */
+function ofBestGroup(
+  { oneGroupFires }: IAIUnitState,
+  weapons: readonly IWeapon[],
+): readonly IWeapon[] {
+  if (!oneGroupFires) return weapons;
+  const worth = new Map<string, number>();
+  for (const { damage, id } of weapons) {
+    const group = oneGroupFires.get(id);
+    if (group) worth.set(group, (worth.get(group) ?? 0) + damage);
+  }
+  // In a fixed order, so a tie goes the same way every time.
+  const best = [...worth.keys()]
+    .sort()
+    .reduce<string | undefined>(
+      (most, group) =>
+        most === undefined || (worth.get(group) ?? 0) > (worth.get(most) ?? 0)
+          ? group
+          : most,
+      undefined,
+    );
+  return weapons.filter(({ id }) => {
+    const group = oneGroupFires.get(id);
+    return group === undefined || group === best;
+  });
+}
+
 /** The guns `aimed` would fire at the building, and what they cost inside. */
 function fireAt(
   { botPlayer, session, unit, weapons }: IShelterFireChoice,
@@ -189,7 +216,8 @@ function fireAt(
         : [];
     },
   );
-  const fired = botPlayer.withinHeat?.(aimed, worthwhile) ?? [];
+  const fired =
+    botPlayer.withinHeat?.(aimed, ofBestGroup(aimed, worthwhile)) ?? [];
   return {
     weaponIds: fired.map(({ id }) => id),
     worth: fired.reduce((sum, { damage }) => sum + damage, 0),

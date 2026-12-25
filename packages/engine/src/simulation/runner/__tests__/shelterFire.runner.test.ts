@@ -31,8 +31,12 @@ class Fives extends SeededRandom {
   }
 }
 
-/** An Atlas turned away from the building where a platoon stands. */
-function fire(player: (bot: BotPlayer) => IAIPlayer, facing: Facing) {
+/** An Atlas, facing as told, near the building where a platoon stands. */
+function fire(
+  player: (bot: BotPlayer) => IAIPlayer,
+  facing: Facing,
+  prone = false,
+) {
   const build = (id: string, side: GameSide, file: string, r: number) =>
     runnerConstruction({
       runnerUnitId: id,
@@ -59,7 +63,7 @@ function fire(player: (bot: BotPlayer) => IAIPlayer, facing: Facing) {
     phase: GamePhase.WeaponAttack,
     activationIndex: 0,
     units: {
-      'player-1': { ...atlas.state, facing, secondaryFacing: facing },
+      'player-1': { ...atlas.state, facing, secondaryFacing: facing, prone },
       'opponent-1': platoon.state,
     },
     turnEvents: [],
@@ -115,6 +119,11 @@ it.each([
   const { combatState } = after.units['opponent-1'];
   if (combatState?.kind !== 'platoon') throw new Error('No platoon');
   expect(combatState.state.survivingTroopers).toBeLessThan(28);
+});
+
+it('fires the guns of one arm while the BattleMech lies prone', () => {
+  const { shots } = fire((bot) => bot, Facing.North, true);
+  expect(shots).toHaveLength(1);
 });
 
 it('takes no such shot for a player that cannot weigh one', () => {
