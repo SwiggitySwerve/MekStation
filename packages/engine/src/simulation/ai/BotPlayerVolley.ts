@@ -43,6 +43,18 @@ export function expectedVolleyDamage(
   );
 }
 
+/** The unit's weapons with the damage each does to `target` as it is fired. */
+export function weaponsAgainst(
+  unit: IAIUnitState,
+  target: IAIUnitState,
+): readonly IWeapon[] {
+  const distance = weaponAttackDistance(unit, target);
+  return unit.weapons.map((weapon) => {
+    const shot = weaponAsFiredAt(unit, weapon, distance);
+    return { ...shot, damage: damageAgainst(shot, target, unit) };
+  });
+}
+
 /**
  * A unit that may fire only one group of its weapons (`oneGroupFires`) keeps
  * the group worth the most against `target`, and every weapon in no group.
@@ -92,15 +104,8 @@ export function planVolley(
   readonly planned: readonly IFireListEntry[];
   readonly weapons: readonly IWeapon[];
 } {
-  const distance = weaponAttackDistance(unit, target);
   const attacker = withBestGroup(
-    {
-      ...unit,
-      weapons: unit.weapons.map((weapon) => {
-        const shot = weaponAsFiredAt(unit, weapon, distance);
-        return { ...shot, damage: damageAgainst(shot, target, unit) };
-      }),
-    },
+    { ...unit, weapons: weaponsAgainst(unit, target) },
     target,
     grid,
   );

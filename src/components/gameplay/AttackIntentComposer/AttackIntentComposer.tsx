@@ -35,6 +35,7 @@ import {
   GameEventType,
   type IAttackInvalidPayload,
 } from '@/types/gameplay';
+import { primaryTargetThisTurn } from '@/utils/gameplay/attackTargets';
 import {
   attackerArcContextFromUnitState,
   attackerSupportsTorsoTwist,
@@ -131,6 +132,11 @@ export function AttackIntentComposer({
   );
   const fireEnabled =
     blocked === null && anyLegalAssignment(attackIntent, context, projection);
+  // After a shot at a hex the torso and the turrets stay as they are.
+  const hasFired =
+    context.session !== null &&
+    context.attackerId !== null &&
+    primaryTargetThisTurn(context.session, context.attackerId) !== undefined;
   const twistRange = unit ? torsoTwistRange(unit) : 1;
   const canTwist =
     !!unit &&
@@ -140,17 +146,21 @@ export function AttackIntentComposer({
   const dial = twistRange === 3 ? fullDial : undefined;
   const twistOptions = useMemo(
     () =>
-      buildTwistOptions(
-        unit?.facing ?? Facing.North,
-        attackIntent.composedTwist,
-        twistRange,
-      ),
-    [unit?.facing, attackIntent.composedTwist, twistRange],
+      hasFired
+        ? []
+        : buildTwistOptions(
+            unit?.facing ?? Facing.North,
+            attackIntent.composedTwist,
+            twistRange,
+          ),
+    [hasFired, unit?.facing, attackIntent.composedTwist, twistRange],
   );
   // A vehicle turns turrets where a 'Mech twists its torso.
   const turrets =
     unit?.combatState?.kind === 'vehicle'
-      ? buildTurretControls(unit, context.session, attackIntent)
+      ? hasFired
+        ? []
+        : buildTurretControls(unit, context.session, attackIntent)
       : undefined;
 
   // A refusal belongs to one attempt at one draft. The engine retains the
@@ -271,7 +281,7 @@ export function AttackIntentComposer({
                     }
                   />
                 ))
-              ) : canTwist ? (
+              ) : canTwist && !hasFired ? (
                 <TwistControl
                   turret={dial}
                   options={twistOptions}

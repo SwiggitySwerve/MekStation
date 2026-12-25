@@ -140,8 +140,9 @@ export interface IHostedEncounterLaunchTarget {
 }
 
 /**
- * The co-op browser launcher. "Launch" links the repository encounter to the
- * accepted hosted match; it never asks for a second, local session.
+ * The co-op browser launcher. The match has one repository encounter, so
+ * "create" returns it when it is already there, and "launch" links it to the
+ * accepted hosted match; neither asks for a second, local session.
  */
 export function createHostedEncounterApiLauncher(
   target: IHostedEncounterLaunchTarget,
@@ -149,6 +150,15 @@ export function createHostedEncounterApiLauncher(
 ): ICampaignEncounterLauncherService {
   return {
     ...createEncounterApiLauncher(fetchImpl),
+    createMayReturnLaunched: true,
+    createEncounter: (input) =>
+      mutate(
+        fetchImpl,
+        '/api/encounters',
+        'POST',
+        { ...input, hostedMatchId: target.missionMatchId },
+        'Failed to create encounter',
+      ),
     launchEncounter: (id, options) => {
       const body: HostedEncounterLinkBody = {
         missionMatchId: target.missionMatchId,

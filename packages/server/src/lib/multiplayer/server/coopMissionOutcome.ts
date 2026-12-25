@@ -7,6 +7,11 @@ import type { ICombatOutcome } from '@/types/combat/CombatOutcome';
 
 import { deriveCombatOutcome } from '@/lib/battle-session/outcome/combatOutcome';
 import { readOpponentNewPrices } from '@/lib/campaign/battle/soloSettlementDesign';
+import {
+  currentCoopMissionMatch,
+  type ICoopMissionBattle,
+} from '@/lib/campaign/coop/coopMissionMatchId';
+import { isMatchNotFound } from '@/lib/multiplayer/server/IMatchStore';
 import { hydrateGameSessionFromEvents } from '@/utils/gameplay/gameSession';
 import { itemAt } from '@/utils/indexed';
 
@@ -39,3 +44,20 @@ export async function readCoopMissionOutcome(
   const prices = readOpponentNewPrices(session.units, outcome.unitDeltas);
   return { ...outcome, opponentNewPrices: prices };
 }
+
+/** The stored match of a mission's battle, past those closed without a result. */
+export const readCurrentCoopMission = (
+  store: IMatchStore,
+  battle: ICoopMissionBattle,
+): ReturnType<typeof currentCoopMissionMatch<IMatchMeta>> =>
+  currentCoopMissionMatch<IMatchMeta>(
+    battle,
+    (matchId) =>
+      store.getMatchMeta(matchId).catch((error: unknown) => {
+        if (isMatchNotFound(error)) return null;
+        throw error;
+      }),
+    async (meta) =>
+      meta.status === 'completed' &&
+      !(await readCoopMissionOutcome(store, meta)),
+  );

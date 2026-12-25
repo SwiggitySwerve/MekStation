@@ -366,8 +366,11 @@ export function deriveAvailableWeaponState({
   targetPosition,
   weapons,
   weaponRuleBlockedReason,
+  shelter,
 }: {
   readonly distance?: number;
+  /** What the building around the target takes of each hit. */
+  readonly shelter?: number;
   readonly target?: IUnitGameState;
   readonly grid: IHexGrid;
   readonly attackerPosition: IHexCoordinate;
@@ -386,16 +389,17 @@ export function deriveAvailableWeaponState({
         weapon,
       }) && !weaponRuleBlockedReason(weapon),
   );
-  return availableWeaponStateFor(availableWeapons, distance, target);
+  return availableWeaponStateFor(availableWeapons, distance, target, shelter);
 }
 
 export function availableWeaponStateFor(
   availableWeapons: readonly IWeaponStatus[],
   distance?: number,
   target?: IUnitGameState,
+  shelter?: number,
 ): AvailableWeaponState {
   const availableWeaponImpacts = availableWeapons.map((weapon) =>
-    weaponImpactForStatus(weapon, distance, target),
+    weaponImpactForStatus(weapon, distance, target, undefined, shelter),
   );
 
   return {

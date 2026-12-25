@@ -251,6 +251,7 @@ export function deriveSecondaryTargetContext(
   attacker: IIntentAttackerGeometry,
   targetPosition: IHexCoordinate,
   primaryTargets?: number,
+  firedTargetIds: readonly string[] = selectTargetIds(state),
 ): ISecondaryTarget | undefined {
   return secondaryTargetForPosition(
     intentAttackerArcContext(
@@ -260,7 +261,7 @@ export function deriveSecondaryTargetContext(
     ),
     targetPosition,
     targetId,
-    selectTargetIds(state),
+    firedTargetIds,
     primaryTargets,
   );
 }

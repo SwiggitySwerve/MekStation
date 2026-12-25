@@ -12,8 +12,8 @@ import type {
 
 import { FiringArc, GameEventType, type GamePhase } from '@/types/gameplay';
 
+import { DAMAGE_PER_INFERNO_MISSILE } from '../damage/targetHeat';
 import { type D6Roller, roll2d6 } from '../diceTypes';
-import { SRM_DAMAGE } from '../gameSessionProtoMechAttackResolution';
 import {
   emitMotiveDamage,
   emitVehicleInfernoHit,
@@ -103,7 +103,7 @@ export function protoMechMineInfernos(
         weaponId: 'inferno-mine',
         weaponName: 'SRM',
         mode: 'Heat',
-        damage: missiles * SRM_DAMAGE,
+        damage: missiles * DAMAGE_PER_INFERNO_MISSILE,
         heat: 0,
       },
       attackRollTotal: 0,

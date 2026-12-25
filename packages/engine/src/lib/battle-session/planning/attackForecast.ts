@@ -20,6 +20,7 @@ import { GameSide, type Facing } from '@/types/gameplay';
 import { aimedLocationOf, askedAimOf } from '@/utils/gameplay/aimedShots';
 import { declaredWeaponIdsForTurn } from '@/utils/gameplay/attackLegality';
 import { attackingUnitIdsForState } from '@/utils/gameplay/attackResolutionLifecycle';
+import { fireTargetsThisTurn } from '@/utils/gameplay/attackTargets';
 import { callableShots, calledShotCover } from '@/utils/gameplay/calledShots';
 import { deriveCombatRangeHexes } from '@/utils/gameplay/combatProjection';
 import { combatStateForProjection } from '@/utils/gameplay/combatProjection.state';
@@ -174,6 +175,24 @@ export function composedWeaponIds(
   ];
 }
 
+/** The turn's targets in order: a hex already shot at, then the draft's. */
+export function firedTargetsOf(
+  intent: IAttackIntentState,
+  { session, attackerId }: IAttackComposerContext,
+): readonly string[] {
+  const fired =
+    session && attackerId ? fireTargetsThisTurn(session, attackerId) : [];
+  return [...new Set([...fired, ...selectTargetIds(intent)])];
+}
+
+/** The first target of the turn. */
+export function primaryTargetOf(
+  intent: IAttackIntentState,
+  context: IAttackComposerContext,
+): string | undefined {
+  return firedTargetsOf(intent, context)[0];
+}
+
 type VolleyGroup = ReturnType<typeof selectVolleyGroups>[number];
 
 interface IComposerProjection {
@@ -190,7 +209,7 @@ export function projectComposerAssignments(
 ): IComposerProjection {
   return projectVolleyGroups(
     selectVolleyGroups(intent),
-    selectTargetIds(intent),
+    firedTargetsOf(intent, context),
     intent,
     context,
   );
@@ -268,7 +287,7 @@ function projectCandidates(
   };
   const { forecasts, focusedCombat } = projectVolleyGroups(
     [previewGroup],
-    [...selectTargetIds(intent), focusedTargetId],
+    [...firedTargetsOf(intent, context), focusedTargetId],
     intent,
     context,
   );
@@ -300,7 +319,7 @@ export function previewWeaponAtTarget(
   if (!group) return undefined;
   return projectVolleyGroups(
     [{ ...group, weaponIds: [weaponId] }],
-    selectTargetIds(draft),
+    firedTargetsOf(draft, context),
     draft,
     context,
   ).focusedCombat;

@@ -28,11 +28,12 @@ import type {
 import { getAmmoExplosionTN, getShutdownTN } from '@/constants/heat';
 import {
   composedWeaponIds,
+  firedTargetsOf,
+  primaryTargetOf,
   projectComposerAssignments,
   projectFocusedTargetPreview,
 } from '@/lib/battle-session/planning/attackForecast';
 import {
-  selectPrimaryTargetId,
   assignmentAim,
   selectVolleyGroups,
 } from '@/lib/battle-session/planning/attackIntent';
@@ -200,6 +201,7 @@ function buildWeaponPaletteRow(
           viewState.units[assignment.targetId]?.position ??
             geometry.attacker.position,
           primaryTargetLimit(context.unit!),
+          firedTargetsOf(intent, context),
         )
       : undefined;
   const legality = rowContext.legalityByWeaponId.get(weapon.id);
@@ -377,7 +379,7 @@ export function buildWeaponPaletteRows(
       ];
     }),
   );
-  const primaryTargetId = selectPrimaryTargetId(intent);
+  const primaryTargetId = primaryTargetOf(intent, context) ?? null;
   const turrets = buildTurretControls(unit, session, intent);
   const assignmentByWeaponId = new Map(
     intent.assignments.map((assignment) => [assignment.weaponId, assignment]),
@@ -548,7 +550,7 @@ export function buildResolverGroupLines(
   intent: IAttackIntentState,
   context: IAttackComposerContext,
 ): readonly IResolverGroupLine[] {
-  const primary = selectPrimaryTargetId(intent);
+  const primary = primaryTargetOf(intent, context);
   return selectVolleyGroups(intent).map((group) => ({
     targetId: group.targetId,
     targetName: unitName(context, group.targetId) ?? group.targetId,

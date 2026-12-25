@@ -37,6 +37,7 @@ import type {
 
 import { PILOT_DEATH_WOUND_THRESHOLD } from './damage/constants';
 import { resolvePilotConsciousnessCheck } from './damage/pilot';
+import { infernoTriples, isInfernoShot } from './damage/targetHeat';
 import { roll2d6 } from './diceTypes';
 import {
   createAttackResolvedEvent,
@@ -138,9 +139,15 @@ function requireLive(
 
 type ProtoDestructionCause = 'damage' | 'pilot_death';
 
+/** What damage to a ProtoMech reads, whether a weapon did it or a fire. */
+type BurningProtoMech = Pick<
+  INativeAttackHit,
+  'targetId' | 'attackerId' | 'targetState' | 'd6Roller' | 'diceRoller'
+>;
+
 interface IResolutionContext {
   readonly protoState: IProtoMechCombatState;
-  readonly input: INativeAttackHit;
+  readonly input: BurningProtoMech;
   readonly output: INativeHitEventWriter;
   live: {
     armor: Partial<Record<ProtoLocation, number>>;
@@ -344,8 +351,71 @@ export function emitProtoMechAttackHit(
         `callers must refuse the attack before firing.`,
     );
   }
+  const ctx = resolutionContext(input, protoState, output);
+  if (isInfernoShot(input.weaponData)) {
+    const { missiles, triples } = infernoTriples(
+      input.weaponData.damage,
+      input.targetState.pendingExternalHeat,
+    );
+    emitAttackResolved(input, output, undefined, 0, missiles);
+    let cause: ProtoDestructionCause | undefined;
+    for (let triple = 0; triple < triples && !cause; triple++)
+      cause = burnLocation(ctx, protoState);
+    return cause;
+  }
+
+  const { location } = rollLocation(input, protoState);
+  emitAttackResolved(
+    input,
+    output,
+    location ?? undefined,
+    input.weaponData.damage,
+  );
+
+  if (location === null) {
+    emitNearMiss(ctx);
+    return undefined;
+  }
+
+  return applyProtoDamageChain(ctx, location, input.weaponData.damage);
+}
+
+/**
+ * Fire on a ProtoMech, from every third inferno missile or a burning hex: the
+ * location rolled is gone, without a critical roll; on a near miss nothing is
+ * (TWGameManager.java:7690-7726, :17637-17670).
+ */
+export function burnProtoMech(
+  input: BurningProtoMech,
+  protoState: IProtoMechCombatState,
+  output: INativeHitEventWriter,
+): ProtoDestructionCause | undefined {
+  return burnLocation(resolutionContext(input, protoState, output), protoState);
+}
+
+function burnLocation(
+  ctx: IResolutionContext,
+  protoState: IProtoMechCombatState,
+): ProtoDestructionCause | undefined {
+  const { location } = rollLocation(ctx.input, protoState);
+  if (location === null) emitNearMiss(ctx);
+  if (location === null || ctx.live.destroyed.has(location)) return undefined;
+  return applyProtoDamageChain(
+    ctx,
+    location,
+    requireLive(ctx.live.armor, location, 'armor') +
+      requireLive(ctx.live.structure, location, 'structure'),
+    false,
+  );
+}
+
+function resolutionContext(
+  input: BurningProtoMech,
+  protoState: IProtoMechCombatState,
+  output: INativeHitEventWriter,
+): IResolutionContext {
   const seed = buildProtoMechLiveState(input.targetState, protoState);
-  const ctx: IResolutionContext = {
+  return {
     input,
     output,
     protoState,
@@ -359,43 +429,39 @@ export function emitProtoMechAttackHit(
       edgePointsRemaining: input.targetState.edgePointsRemaining,
     },
   };
+}
 
-  if (firesInfernos(input.weaponData)) return emitInfernoHit(ctx);
+function rollLocation(input: BurningProtoMech, state: IProtoMechCombatState) {
+  const { dice } = input.diceRoller();
+  return determineProtoHitLocationFromRoll([dice[0] ?? 0, dice[1] ?? 0], state);
+}
 
-  const locationRoll = input.diceRoller();
-  const hit = determineProtoHitLocationFromRoll(
-    [locationRoll.dice[0] ?? 0, locationRoll.dice[1] ?? 0],
-    {
-      chassisType: protoState.chassisType,
-      hasMainGun: protoState.hasMainGun,
-    },
-  );
-
+function emitAttackResolved(
+  input: INativeAttackHit,
+  output: INativeHitEventWriter,
+  location: ProtoLocation | undefined,
+  damage: number,
+  targetHeat?: number,
+): void {
   output.emit(
-    createAttackResolvedEvent(
-      output.gameId,
-      output.nextSequence,
-      output.turn,
-      input.attackerId,
-      input.targetId,
-      input.weaponId,
-      input.attackRollTotal,
-      input.toHitNumber,
-      true,
-      hit.location ?? undefined,
-      input.weaponData.damage,
-      input.weaponData.heat,
-      input.attackDirection,
-      input.ammoBinId ?? null,
-    ),
+    createAttackResolvedEvent({
+      gameId: output.gameId,
+      sequence: output.nextSequence,
+      turn: output.turn,
+      attackerId: input.attackerId,
+      targetId: input.targetId,
+      weaponId: input.weaponId,
+      roll: input.attackRollTotal,
+      toHitNumber: input.toHitNumber,
+      hit: true,
+      location,
+      damage,
+      targetHeat,
+      heat: input.weaponData.heat,
+      attackerArc: input.attackDirection,
+      ammoBinId: input.ammoBinId ?? null,
+    }),
   );
-
-  if (hit.location === null) {
-    emitNearMiss(ctx);
-    return undefined;
-  }
-
-  return applyProtoDamageChain(ctx, hit.location, input.weaponData.damage);
 }
 
 /**
@@ -421,79 +487,11 @@ function emitNearMiss({ input, output, protoState }: IResolutionContext): void {
   );
 }
 
-/** Damage of the standard missile an inferno replaces, which counts them. */
-export const SRM_DAMAGE = 2;
-/** Inferno missiles that burn one location away. */
-const INFERNOS_PER_LOCATION = 3;
-
-function firesInfernos({ mode, weaponName }: IWeaponAttackData): boolean {
-  return mode === 'Heat' && isMissileWeapon(weaponName);
-}
-
-/**
- * Infernos do no damage: every third one to hit in a turn destroys a location
- * outright, and the ProtoMech with its torso (TWGameManager.java:7697-7735).
- * They are counted as the heat waiting on the target, which each turn clears.
- */
-function emitInfernoHit(
-  ctx: IResolutionContext,
-): ProtoDestructionCause | undefined {
-  const { input, live, output, protoState } = ctx;
-  const missiles = Math.max(
-    1,
-    Math.floor(input.weaponData.damage / SRM_DAMAGE),
-  );
-  output.emit(
-    createAttackResolvedEvent({
-      gameId: output.gameId,
-      sequence: output.nextSequence,
-      turn: output.turn,
-      attackerId: input.attackerId,
-      targetId: input.targetId,
-      weaponId: input.weaponId,
-      roll: input.attackRollTotal,
-      toHitNumber: input.toHitNumber,
-      hit: true,
-      damage: 0,
-      targetHeat: missiles,
-      heat: input.weaponData.heat,
-      attackerArc: input.attackDirection,
-      ammoBinId: input.ammoBinId ?? null,
-    }),
-  );
-  const waiting =
-    (input.targetState.pendingExternalHeat ?? 0) % INFERNOS_PER_LOCATION;
-  for (
-    let burning = waiting + missiles;
-    burning >= INFERNOS_PER_LOCATION;
-    burning -= INFERNOS_PER_LOCATION
-  ) {
-    const { dice } = input.diceRoller();
-    const { location } = determineProtoHitLocationFromRoll(
-      [dice[0] ?? 0, dice[1] ?? 0],
-      protoState,
-    );
-    if (location === null) {
-      emitNearMiss(ctx);
-      continue;
-    }
-    if (live.destroyed.has(location)) continue;
-    const pilotHits =
-      PROTO_POSSIBLE_PILOT_DAMAGE[location] - pilotDamageTaken(live, location);
-    live.destroyed.add(location);
-    live.critsHit[location] = PROTO_CRITICAL_SLOTS[location];
-    emitCriticalLocationDestroyed(ctx, location);
-    if (pilotHits > 0 && emitPilotHit(ctx, pilotHits, location))
-      return 'pilot_death';
-    if (location === ProtoLocation.TORSO) return 'damage';
-  }
-  return undefined;
-}
-
 function applyProtoDamageChain(
   ctx: IResolutionContext,
   firstLocation: ProtoLocation,
   damage: number,
+  rollsCriticals = true,
 ): ProtoDestructionCause | undefined {
   const { input, output, live } = ctx;
   let location: ProtoLocation | null = firstLocation;
@@ -539,7 +537,7 @@ function applyProtoDamageChain(
     }
     if (step.unitDestroyed) return 'damage';
 
-    if (step.criticalRoll) {
+    if (step.criticalRoll && rollsCriticals) {
       const cause = resolveCriticals(ctx, location);
       if (cause) return cause;
     }

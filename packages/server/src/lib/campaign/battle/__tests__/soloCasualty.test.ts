@@ -96,7 +96,10 @@ async function launchPair(mode: SoloMode, rngSeed: number, turnLimit = 2) {
   return { access, first, opened: await launchSoloOperation(access, review) };
 }
 
-/** Bravo's head is destroyed and its pilot killed. Alpha can deploy again. */
+/**
+ * Bravo's head is destroyed and its pilot killed. Alpha can deploy again: it
+ * took no critical hit, not even one to an actuator.
+ */
 function onlyBravoLost({ final }: { readonly final: ICampaignBattle }) {
   const { roster } = campaignOutcome(final);
   const bravo = roster.find((row) => row.rosterUnitId === 'bravo')!;
@@ -108,6 +111,7 @@ function onlyBravoLost({ final }: { readonly final: ICampaignBattle }) {
     !alpha.destroyed &&
     alpha.destroyedLocations.length === 0 &&
     alpha.destroyedComponents.length === 0 &&
+    !alpha.criticalHits?.length &&
     alpha.pilotState.wounds === 0
   );
 }
