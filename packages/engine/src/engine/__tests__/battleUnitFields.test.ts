@@ -221,6 +221,7 @@ const SOURCE = {
   hexesMovedThisTurn: 'battle',
   movedBackwardThisTurn: 'battle',
   movingOnAfterFall: 'battle',
+  roadBonusLost: 'battle',
   usedMechanicalJumpBoosterThisTurn: 'battle',
   activeMASC: 'battle',
   activeSupercharger: 'battle',

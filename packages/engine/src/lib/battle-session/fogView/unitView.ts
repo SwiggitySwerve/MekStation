@@ -101,6 +101,7 @@ const STATE_FIELDS = {
   externalHeatThisTurn: 'exact',
   pendingExternalHeat: 'exact',
   movingOnAfterFall: 'exact',
+  roadBonusLost: 'exact',
   movementMpThisTurn: 'exact',
   movementMpLastTurn: 'exact',
   usedMechanicalJumpBoosterThisTurn: 'exact',

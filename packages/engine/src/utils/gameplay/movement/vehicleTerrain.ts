@@ -44,6 +44,8 @@ export interface IVehicleTerrainFacts {
    * (Mek.java:5090-5125).
    */
   readonly quadVee?: 'driving' | 'converting';
+  /** It has lost the road bonus for the rest of the turn (`roadBonus.ts`). */
+  readonly roadBonusLost?: true;
 }
 
 /** A combat vehicle heavier than this is superheavy (BLKTankFile.java:94-120). */
@@ -67,6 +69,7 @@ export type DrivenChassis = {
     | 'pendingConversionStepCount'
     | 'pendingConversionMpCost'
     | 'criticalSlotManifest'
+    | 'roadBonusLost'
   >
 >;
 
@@ -96,6 +99,7 @@ export function vehicleTerrainFacts(
     ...(hasQuirk(unit.unitQuirks ?? [], 'scout_bike') && { scoutBike: true }),
     ...(support && unit.terrainGear?.includes('cycle') && { cycle: true }),
     ...(unit.terrainGear?.includes('bulldozer') && { bulldozer: true }),
+    ...(unit.roadBonusLost && { roadBonusLost: true }),
   };
 }
 

@@ -167,6 +167,11 @@ export interface IMovementInterruptedPayload {
   readonly movementType?: MovementType;
   /** Heat that kind adds to what the declaration recorded; below 0 for less. */
   readonly heatChange?: number;
+  /**
+   * A vehicle that began the turn off the road gets no road bonus when it moves
+   * on. Battles saved before it was recorded lack it.
+   */
+  readonly roadBonusLost?: true;
   /** Every hex really entered, origin first; `at` may be another one. */
   readonly path: readonly IHexCoordinate[];
   /** Units pushed out of the hex the unit ended in. */
