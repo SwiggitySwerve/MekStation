@@ -6,7 +6,14 @@ import type {
   IPhysicalAttackDeclaredPayload,
 } from '@/types/gameplay';
 
-import { Facing, GameEventType, MovementType } from '@/types/gameplay';
+import { SeededRandom } from '@/simulation/core';
+import {
+  Facing,
+  GameEventType,
+  GamePhase,
+  GameSide,
+  MovementType,
+} from '@/types/gameplay';
 import { TerrainType } from '@/types/gameplay/TerrainTypes';
 import { swarmHostId } from '@/utils/gameplay/battlearmor/swarm';
 import { resolveSwarmsAfterMovement } from '@/utils/gameplay/battlearmor/swarmAfterMove';
@@ -19,11 +26,14 @@ import {
 } from '@/utils/gameplay/gameEvents';
 import { appendEvent } from '@/utils/gameplay/gameSession';
 import { terrainStringFromFeatures } from '@/utils/gameplay/terrainEncoding';
+import { pendingInitiativeWinner } from '@/utils/gameplay/turnSequence';
 
 import { createMinimalGrid } from '../GameEngine.helpers';
-import { catalogBattle } from './catalogBattle';
+import { InteractiveSession } from '../InteractiveSession';
+import { adapted, catalogBattle, pilot } from './catalogBattle';
 
 const SQUAD = 'battlearmor/Elemental Battle Armor [Laser](Sqd5)';
+const ATLAS = 'battlemechs/2-star-league/standard/Atlas AS7-D';
 const PLATOON = 'infantry/clan-foot-point-anti-mech-flamer';
 
 /** A battle in which the infantry has just attached to the Atlas. */
@@ -118,6 +128,70 @@ describe('dropping prone while swarmed', () => {
     expect(
       after.events.some(({ type }) => type === GameEventType.UnitFell),
     ).toBe(false);
+  });
+
+  it('ends the phase of a battle in turns, though the squad never moved', () => {
+    const dice: number[] = [];
+    const squad = adapted(SQUAD, GameSide.Player, 'attacker');
+    const atlas = adapted(ATLAS, GameSide.Opponent, 'target');
+    const battle = new InteractiveSession(
+      8,
+      0,
+      new SeededRandom(7),
+      createMinimalGrid(8),
+      [squad],
+      [atlas],
+      [pilot('attacker', GameSide.Player), pilot('target', GameSide.Opponent)],
+      {},
+      () => dice.shift() ?? 4,
+      [],
+      ['elimination'],
+      8,
+      undefined,
+      undefined,
+      { sequencedTurns: true },
+    );
+    /** Everybody passes until this phase. */
+    const reach = (phase: GamePhase): void => {
+      do {
+        for (let id; (id = battle.getActiveUnitId()); )
+          battle.passActivation(id);
+        battle.advancePhase(
+          pendingInitiativeWinner(battle.getSession())
+            ? GameSide.Player
+            : undefined,
+        );
+      } while (battle.getState().phase !== phase);
+    };
+    reach(GamePhase.Movement);
+    // The squad has flown to the 'Mech.
+    const opening = battle.getSession();
+    const { attacker, target } = opening.currentState.units;
+    battle.appendEvent(
+      createMovementDeclaredEvent(
+        opening.id,
+        opening.events.length,
+        1,
+        'attacker',
+        attacker.position,
+        target.position,
+        attacker.facing,
+        MovementType.Walk,
+        1,
+        0,
+      ),
+    );
+    reach(GamePhase.WeaponAttack);
+    battle.applyPhysicalAttack('attacker', 'target', 'swarm');
+    dice.push(6, 3, 6, 3);
+    reach(GamePhase.Movement);
+    expect(swarming(battle.getSession())).toBe(true);
+    // The squad on the 'Mech has no turn of its own.
+    expect(battle.getActiveUnitId()).toBe('target');
+    battle.goProne('target');
+    battle.advancePhase();
+    expect(swarming(battle.getSession())).toBe(false);
+    expect(battle.getState().phase).toBe(GamePhase.WeaponAttack);
   });
 
   it('rolls nothing without a swarm', () => {
