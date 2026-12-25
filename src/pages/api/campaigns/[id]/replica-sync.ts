@@ -217,7 +217,7 @@ export default async function handler(
           // Idempotent: a second open of the same campaign joins the
           // dialler already running rather than racing it.
           res.status(200).json({
-            status: getReplicaSyncClient(id, grantId)?.status() ?? 'connected',
+            status: registered.client.status(),
             grantId,
           });
           return;

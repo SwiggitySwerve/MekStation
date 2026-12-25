@@ -13,7 +13,7 @@ import { roundWeightToNearestKg } from '@/utils/physical/weightUtils';
 
 import { resolveBattleArmorSourceArmorWeightPerPoint } from './sourceArmor';
 import {
-  parseBattleArmorEquipmentLine,
+  parseSquadEquipmentLines,
   resolveBattleArmorDwpAmmoLinks,
   type BAMountLoc,
   type ResolvedBAMount,
@@ -177,13 +177,6 @@ export function deriveBattleArmorSourceMass(
     else armorWeight = resolvedArmor.weightPerPoint * h.armorPerTrooper;
   }
 
-  const equipByLocLower = new Map<string, readonly string[]>();
-  for (const [key, lines] of Object.entries(
-    document.equipmentByLocation ?? {},
-  )) {
-    equipByLocLower.set(key.trim().toLowerCase(), lines);
-  }
-  const squadLocationName = h.isClanChassis ? 'point' : 'squad';
   const resolvedMounts: ResolvedBAMount[] = [];
   const unresolvedByLocation: Array<{
     readonly entityLocation: number;
@@ -191,36 +184,36 @@ export function deriveBattleArmorSourceMass(
     readonly reason: string;
   }> = [];
 
-  for (let loc = 0; loc <= h.squadSize; loc++) {
-    const blockKey = loc === 0 ? squadLocationName : `trooper ${loc}`;
-    for (const rawLine of equipByLocLower.get(blockKey) ?? []) {
-      const parsedLine = parseBattleArmorEquipmentLine(rawLine, loc);
-      if (!parsedLine.equipName && !parsedLine.parseError) continue;
-      if (h.weightClass === undefined) {
-        const reason = `${rawLine}: cannot resolve BA equipment weight without valid weightclass`;
-        unresolved.push(reason);
-        unresolvedByLocation.push({
-          entityLocation: loc,
-          mountLoc: parsedLine.mountLoc,
-          reason,
-        });
-        continue;
-      }
-      const res = resolveBattleArmorMount(parsedLine, {
-        weightClass: h.weightClass,
-        isClanChassis: h.isClanChassis,
-        isMixedTech: h.isMixedTech,
-        fallbackPrefix: h.fallbackPrefix,
+  for (const parsedLine of parseSquadEquipmentLines(
+    document.equipmentByLocation,
+    h.isClanChassis,
+    h.squadSize,
+  )) {
+    const { entityLocation } = parsedLine;
+    if (h.weightClass === undefined) {
+      const reason = `${parsedLine.rawLine}: cannot resolve BA equipment weight without valid weightclass`;
+      unresolved.push(reason);
+      unresolvedByLocation.push({
+        entityLocation,
+        mountLoc: parsedLine.mountLoc,
+        reason,
       });
-      if (res.ok) resolvedMounts.push(res.mount);
-      else {
-        unresolved.push(res.reason);
-        unresolvedByLocation.push({
-          entityLocation: loc,
-          mountLoc: res.parsed.mountLoc,
-          reason: res.reason,
-        });
-      }
+      continue;
+    }
+    const res = resolveBattleArmorMount(parsedLine, {
+      weightClass: h.weightClass,
+      isClanChassis: h.isClanChassis,
+      isMixedTech: h.isMixedTech,
+      fallbackPrefix: h.fallbackPrefix,
+    });
+    if (res.ok) resolvedMounts.push(res.mount);
+    else {
+      unresolved.push(res.reason);
+      unresolvedByLocation.push({
+        entityLocation,
+        mountLoc: res.parsed.mountLoc,
+        reason: res.reason,
+      });
     }
   }
 
@@ -268,7 +261,7 @@ export function deriveBattleArmorSourceMass(
       terms[`${prefix}.getWeightMisc`] = h.miscTurretWeight;
     } else {
       termGaps[`${prefix}.getWeightMisc`] =
-        h.miscTurretGap ?? 'Unavailable BattleArmor turret mass';
+        h.turretGap ?? 'Unavailable BattleArmor turret mass';
     }
 
     const trooperUnresolved = unresolvedByLocation.filter((u) =>

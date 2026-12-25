@@ -142,7 +142,3 @@ export function toProtoCatalogWeightClassToken(
   }
   return band.catalogToken;
 }
-
-// =============================================================================
-// Chassis × tonnage legality
-// =============================================================================

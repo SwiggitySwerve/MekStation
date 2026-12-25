@@ -82,13 +82,7 @@ export interface ICampaignGrant {
 export interface IIssueCampaignGrant {
   readonly campaignId: string;
   readonly participantId: string;
-  /**
-   * The issuing identity's Ed25519 public key, base64. Pinned at issue
-   * time and immutable: verification checks a presented token against
-   * THIS key. Verifying against a key the token carries would make the
-   * grant id a bearer secret - anyone who learned one could sign with
-   * their own keypair and pass.
-   */
+  /** See ICampaignGrant.issuerPublicKey. */
   readonly issuerPublicKey: string;
   readonly scopes: readonly string[];
   readonly issuedAt: string;
@@ -107,9 +101,7 @@ export interface ICampaignGrantSigner {
 
 /**
  * Signed grant token. Scopes sit inside the signed payload so a holder
- * cannot widen them on the wire. publicKey is embedded so signature
- * verification does not consult a holder-influenced key directory;
- * revocation still requires a store lookup.
+ * cannot widen them on the wire. Revocation still requires a store lookup.
  */
 export interface ICampaignGrantToken {
   readonly grantId: string;

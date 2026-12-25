@@ -49,10 +49,7 @@ export interface IOutdatedTabNotice {
   readonly campaignName: string | null;
 }
 
-// ---------------------------------------------------------------------------
 // The notice the user sees when an outdated tab's changes were not kept.
-// ---------------------------------------------------------------------------
-
 let notices: readonly IOutdatedTabNotice[] = [];
 const noticeListeners = new Set<() => void>();
 
@@ -92,10 +89,6 @@ function noteOutdatedTab(campaignId: string, name: string | null): void {
   }
   publishNotices([...notices, { campaignId, campaignName: name }]);
 }
-
-// ---------------------------------------------------------------------------
-// Parsing helpers
-// ---------------------------------------------------------------------------
 
 function parseEnvelope(raw: string | null): Envelope | null {
   if (raw === null) return null;
@@ -204,10 +197,6 @@ function hasContent(name: string, envelope: Envelope): boolean {
 function slotKeyOf(name: string): string {
   return `${name}${LIFECYCLE_SLOT_SUFFIX}`;
 }
-
-// ---------------------------------------------------------------------------
-// The storage
-// ---------------------------------------------------------------------------
 
 export function createLifecycleAwareStorage(
   inner: StateStorage,
