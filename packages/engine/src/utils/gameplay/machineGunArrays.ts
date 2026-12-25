@@ -46,11 +46,12 @@ interface IArrayMount extends ILiveWeaponCandidate {
 
 /**
  * Link each array to the guns it fires: up to four of its caliber in its own
- * location, following the critical slots (MekFileParser.java:894-945).
+ * location, following the critical slots (MekFileParser.java:894-945). The
+ * slots are only asked for when the unit has an array.
  */
 export function linkMachineGunArrays(
   weapons: readonly IWeapon[],
-  weaponIdsBySlot: WeaponIdsBySlot = new Map(),
+  weaponIdsBySlot: () => WeaponIdsBySlot = () => new Map(),
 ): readonly IWeapon[] {
   if (!weapons.some((weapon) => ARRAY.test(weapon.name))) return weapons;
   const mounts = new Map(
@@ -59,7 +60,7 @@ export function linkMachineGunArrays(
   linkMachineGunArrayBVWeapons(
     [...mounts.values()],
     new Map(
-      [...weaponIdsBySlot].map(([location, ids]) => [
+      [...weaponIdsBySlot()].map(([location, ids]) => [
         location,
         ids.map((id) => (id === undefined ? undefined : mounts.get(id))),
       ]),

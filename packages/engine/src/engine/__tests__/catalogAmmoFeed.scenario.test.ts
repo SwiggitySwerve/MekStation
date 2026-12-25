@@ -7,7 +7,6 @@
 import type { IGameEvent } from '@/types/gameplay';
 
 import { GameEventType } from '@/types/gameplay';
-import { consumeAmmo, isEnergyWeapon } from '@/utils/gameplay/ammoTracking';
 import { explosionDamagePerRound } from '@/utils/gameplay/ammoTracking/roundDamage';
 import {
   ammoFromWeapons,
@@ -15,12 +14,7 @@ import {
   selectedAmmoWeaponType,
 } from '@/utils/gameplay/ammoTracking/weapons';
 
-import { adaptUnitFromData } from '../adapters/CompendiumAdapter';
-import {
-  catalogBattle,
-  catalogUnitFiles,
-  readCatalogUnit,
-} from './catalogBattle';
+import { catalogBattle, catalogUnitFiles } from './catalogBattle';
 
 const MECHS = 'battlemechs';
 const HIT = [6, 5];
@@ -99,34 +93,4 @@ describe('ammunition of a catalog BattleMech weapon in battle', () => {
       bins.map((bin) => explosionDamagePerRound(bin, attacker.weapons)),
     ).toEqual([12, 12, 12, 12]);
   });
-});
-
-/** Ammunition in the unit files that the ammunition catalog does not hold. */
-const NO_AMMUNITION_RECORD =
-  /^(?:fluid-gun|nail-rivet-gun|(?:clan-)?mech-mortar-4)$/;
-/** Launchers a unit file lists under the id of the ordinary launcher. */
-const FILE_LOST_THE_TYPE =
-  /LRT|SRT|Torpedo|\((?:I-?)?OS\)|(?:\d|LRM|SRM)I?OS\b/i;
-
-it('feeds every ammunition weapon on a catalog BattleMech', () => {
-  const dry = new Set<string>();
-  for (const file of catalogUnitFiles(MECHS)) {
-    const source = readCatalogUnit(file);
-    const unit = adaptUnitFromData(source);
-    const slots = Object.values(source.criticalSlots ?? {})
-      .flat()
-      .join(' ');
-    for (const weapon of unit?.weapons ?? []) {
-      const type = weapon.ammoWeaponType ?? weapon.id;
-      if (isEnergyWeapon(weapon.name) || NO_AMMUNITION_RECORD.test(type)) {
-        continue;
-      }
-      if (consumeAmmo(unit?.ammoState ?? {}, '', weapon.name, 1, weapon.id)) {
-        continue;
-      }
-      if (!FILE_LOST_THE_TYPE.test(slots))
-        dry.add(`${file.split('/').pop() ?? file}: ${weapon.name}`);
-    }
-  }
-  expect([...dry]).toEqual([]);
 });

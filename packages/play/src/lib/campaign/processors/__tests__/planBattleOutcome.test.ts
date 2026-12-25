@@ -160,7 +160,6 @@ describe('planBattleOutcome', () => {
       unitsUpdated: ['unit-A'],
       contractUpdated: 'contract-1',
       skippedDuplicate: false,
-      errors: [],
       skippedNonFiniteLocations: [],
     });
     expect(plan.effects).toEqual({

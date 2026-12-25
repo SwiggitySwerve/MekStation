@@ -149,6 +149,22 @@ export interface IAIPlayer {
     targets: readonly IAIUnitState[],
     options?: IPhysicalAttackChoice,
   ): IPhysicalAttackEvent | null;
+
+  /**
+   * What `attack` is expected to do, and the weapons this player's heat allows,
+   * best first to keep. Both weigh a shot at a building against the volley
+   * (`engine/aiShelterFire.ts`); a player without them never takes one.
+   */
+  volleyWorth?(
+    attacker: IAIUnitState,
+    targets: readonly IAIUnitState[],
+    attack: IAttackEvent,
+    grid?: IHexGrid,
+  ): number;
+  withinHeat?(
+    attacker: IAIUnitState,
+    weapons: readonly IWeapon[],
+  ): readonly IWeapon[];
 }
 
 /**

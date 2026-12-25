@@ -13,6 +13,7 @@ import {
   type IMovementCapability,
   type IUnitPosition,
 } from '@/types/gameplay';
+import { minesMetOnTheWay } from '@/utils/gameplay/gameSessionMoveMines';
 import { hexEquals } from '@/utils/gameplay/hexMath';
 import { groundEntries } from '@/utils/gameplay/minefields/sessionMines';
 import {
@@ -431,7 +432,7 @@ export function commitValidatedMovement(
   nextState = walked.state;
   // A unit that fell on the way rolls nothing more.
   const moved = entryAt(nextState.units, unitId);
-  const fell = walked.ended !== undefined && (moved.prone || moved.destroyed);
+  const fell = moved.destroyed || (walked.ended !== undefined && moved.prone);
 
   if (!fell) {
     nextState = queueMovementDamagePSRs({
@@ -455,7 +456,7 @@ export function commitValidatedMovement(
       steps: decomposition.steps,
     });
   }
-  if (!walked.ended) {
+  if (!walked.ended && !moved.destroyed) {
     nextState = applyRunnerExtremeGravity(nextState, options, {
       movementType: committedPayload.movementType,
       mpUsed: committedPayload.mpUsed,
@@ -463,18 +464,20 @@ export function commitValidatedMovement(
       capability: legContext.capability,
     });
   }
-  nextState = applyMovementMinefieldEffects({
-    currentState: nextState,
-    events,
-    gameId,
-    grid,
-    unitId,
-    steps: walked.ended
-      ? groundEntries(walked.ended.path)
-      : decomposition.steps,
-    d6Roller,
-    manifestsByUnit: options.manifestsByUnit,
-  });
+  if (!minesMetOnTheWay(currentState, committedPayload)) {
+    nextState = applyMovementMinefieldEffects({
+      currentState: nextState,
+      events,
+      gameId,
+      grid,
+      unitId,
+      steps: walked.ended
+        ? groundEntries(walked.ended.path)
+        : decomposition.steps,
+      d6Roller,
+      manifestsByUnit: options.manifestsByUnit,
+    });
+  }
   if (!fell) {
     nextState = queueMovementTerrainPSRs({
       currentState: nextState,
