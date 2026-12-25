@@ -34,6 +34,7 @@ import {
 import { applyPreset } from '@/lib/campaign/presetService';
 import { registerBuiltinProcessors } from '@/lib/campaign/processors';
 import { scenarioGenerationProcessor } from '@/lib/campaign/processors/scenarioGenerationProcessor';
+import { salvagePool } from '@/lib/campaign/salvage/storedSalvage';
 import { loadStarMap, starMap } from '@/lib/starmap/starMap';
 import { buildStarmapTravelPreview } from '@/lib/starmap/starmapTravelPreview';
 import { AvailabilityRating } from '@/types/campaign/acquisition/acquisitionTypes';
@@ -192,20 +193,10 @@ function winAndSalvage(): void {
 
 /** What the player and the employer took from the battle. */
 function split(): { player: number; total: number } {
-  const allocation = (
-    state().campaign as unknown as {
-      salvageAllocations: Record<
-        string,
-        {
-          mercenaryAward: { candidates: unknown[] };
-          pool: { candidates: unknown[] };
-        }
-      >;
-    }
-  ).salvageAllocations[MATCH];
+  const allocation = state().campaign!.salvageAllocations![MATCH];
   return {
     player: allocation.mercenaryAward.candidates.length,
-    total: allocation.pool.candidates.length,
+    total: salvagePool(allocation).candidates.length,
   };
 }
 

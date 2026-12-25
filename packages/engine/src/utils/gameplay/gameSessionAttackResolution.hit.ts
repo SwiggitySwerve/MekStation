@@ -590,6 +590,7 @@ function applyHitGroup(
         ),
       optionalRules: currentSession.config.optionalRules,
       gyroType: targetForCritical.gyroType,
+      crewSeats: targetForCritical.crewSeats,
     };
   };
   const damageState = {

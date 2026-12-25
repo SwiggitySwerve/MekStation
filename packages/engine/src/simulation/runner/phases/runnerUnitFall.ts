@@ -22,7 +22,7 @@ import {
   hasQuirk,
   UNIT_QUIRK_IDS,
 } from '@/utils/gameplay/quirkModifiers/catalog';
-import { checkSearchlights } from '@/utils/gameplay/searchlights';
+import { checkSearchlights } from '@/utils/gameplay/searchlightOrders';
 import { type IUnitFall, unitFallEvents } from '@/utils/gameplay/unitFall';
 import { entryAt } from '@/utils/indexed';
 

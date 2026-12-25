@@ -212,7 +212,7 @@ describe('a pilot wound from anything else', () => {
 });
 
 describe('the heat phase', () => {
-  /** End a turn at 22 heat, rolling these dice and then sixes. */
+  /** End a turn at 22 heat, 1 of it from the walk, rolling these dice and then sixes. */
   function hotTurn(pilot: Partial<IGameUnit>, dice: readonly number[]) {
     const { session, attacker, load } = battle(ATLAS, pilot);
     const from = session.getSession().events.length;
@@ -223,9 +223,9 @@ describe('the heat phase', () => {
         game.currentState.turn,
         game.currentState.phase,
         attacker.id,
-        42,
+        41,
         'external',
-        42,
+        41,
       ),
     );
     load([...dice, ...Array<number>(40).fill(6)]);

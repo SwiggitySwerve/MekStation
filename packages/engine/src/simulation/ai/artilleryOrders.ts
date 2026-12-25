@@ -13,8 +13,8 @@ import {
 import { unitsInBlast } from '@/utils/gameplay/artillery/blastDamage';
 import { flakAt } from '@/utils/gameplay/artillery/flak';
 import { hasHomingRounds } from '@/utils/gameplay/artillery/homing';
-import { declaredAttacksForTurn } from '@/utils/gameplay/attackLegality';
 import { tracksHeat } from '@/utils/gameplay/damage/plasmaCannon';
+import { heatToCome } from '@/utils/gameplay/heatToCome';
 import {
   previewHexAttack,
   type IHexAttackOrder,
@@ -51,14 +51,16 @@ interface IArtilleryChoice {
 /** What a mark of this turn says about one when a round lands later. */
 const LATER_MARK_WEIGHT = 1 / 2;
 
-/** Heat the unit can still take this turn after the fire it has declared. */
+/** Heat the unit can still take this turn after its move and the fire it has declared. */
 function heatRoom({ log, unitId }: IArtilleryChoice): number {
   const unit = log.currentState.units[unitId];
   if (!unit || !tracksHeat(unit)) return Infinity;
-  const declared = [...declaredAttacksForTurn(log, unitId)]
-    .flatMap(({ weaponAttacks }) => weaponAttacks ?? [])
-    .reduce((sum, { heat }) => sum + heat, 0);
-  return heatDissipationForAI(unit) + SPARE_HEAT - unit.heat - declared;
+  return (
+    heatDissipationForAI(unit) +
+    SPARE_HEAT -
+    unit.heat -
+    heatToCome(log, unitId)
+  );
 }
 
 /** What the unit's shells are worth on this enemy's hex or, for `flak`, on the
