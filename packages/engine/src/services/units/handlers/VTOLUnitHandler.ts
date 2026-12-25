@@ -164,7 +164,7 @@ export class VTOLUnitHandler extends AbstractUnitTypeHandler<IVTOL> {
     const rotorHits = 2;
 
     // Rotor type
-    const rawTags = document.rawTags || {};
+    const rawTags = document.rawTags;
     const rotorType = this.getStringFromRaw(rawTags, 'rotortype') || 'Standard';
 
     return withNativeVTOLWeight(document, {
@@ -226,7 +226,7 @@ export class VTOLUnitHandler extends AbstractUnitTypeHandler<IVTOL> {
   private parseChinTurret(
     document: IBlkDocument,
   ): ITurretConfiguration | undefined {
-    const rawTags = document.rawTags || {};
+    const rawTags = document.rawTags;
     const turretType = this.getStringFromRaw(rawTags, 'turrettype');
 
     return getPrimaryVehicleTurretConfiguration(

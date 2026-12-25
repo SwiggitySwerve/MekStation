@@ -172,7 +172,7 @@ export class SupportVehicleUnitHandler extends AbstractUnitTypeHandler<ISupportV
     );
 
     // Armor & BAR rating (BLKFile.java:484-532; SupportTank.java:61-81)
-    const rawTags = document.rawTags || {};
+    const rawTags = document.rawTags;
     const { armorType, barRating, armorSourceError } =
       resolveSupportVehicleBarSource(document, rawTags);
     const armor = document.armor || [];
@@ -385,7 +385,7 @@ export class SupportVehicleUnitHandler extends AbstractUnitTypeHandler<ISupportV
    * Parse cargo capacity from document
    */
   private parseCargoCapacity(document: IBlkDocument): number {
-    const rawTags = document.rawTags || {};
+    const rawTags = document.rawTags;
     const cargoStr = rawTags['cargo'] || rawTags['cargocapacity'];
     if (Array.isArray(cargoStr)) {
       return parseFloat(String(cargoStr[0])) || 0;

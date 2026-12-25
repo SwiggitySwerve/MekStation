@@ -205,7 +205,7 @@ export class SmallCraftUnitHandler extends AbstractUnitTypeHandler<ISmallCraft> 
    * Parse cargo capacity from document
    */
   private parseCargoCapacity(document: IBlkDocument): number {
-    const rawTags = document.rawTags || {};
+    const rawTags = document.rawTags;
     const cargoStr = rawTags['cargo'] || rawTags['cargocapacity'];
     if (Array.isArray(cargoStr)) {
       return parseFloat(String(cargoStr[0])) || 0;

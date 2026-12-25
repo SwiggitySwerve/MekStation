@@ -17,8 +17,6 @@ import {
 } from '@/types/unit/CapitalShipInterfaces';
 import { getAerospaceWeightClass } from '@/utils/construction/aerospace/weightClass';
 
-import type { ITransportBayTypeRule } from './transportBayParsing';
-
 import { AbstractUnitTypeHandler } from './AbstractUnitTypeHandler';
 import { calculateLargeAerospaceHandlerBV } from './capitalShipBVAdapter';
 import {
@@ -91,7 +89,7 @@ export class DropShipUnitHandler extends AbstractUnitTypeHandler<IDropShip> {
     const armorByArc = parseDropShipArmorByArc(basics.armor, errors);
 
     // Docking collar
-    const rawTags = document.rawTags || {};
+    const rawTags = document.rawTags;
     const hasDockingCollar =
       getOptionalRawTagBoolean(rawTags, 'dockingcollar') ?? true;
 

@@ -19,21 +19,19 @@ import { capitalDocumentJumpFields } from '../capitalBlkBlocks';
 import { AbstractUnitTypeHandler } from './AbstractUnitTypeHandler';
 import { calculateLargeAerospaceHandlerBV } from './capitalShipBVAdapter';
 import {
+  buildCapitalCrewConfiguration,
   parseCapitalArmorByArc,
+  parseCapitalCrewQuarters,
   parseCapitalEquipment,
+  parseCapitalTransportBays,
   parseCapitalVesselBasics,
 } from './capitalShipHandlerShared';
 import { validateSpaceStation } from './SpaceStationUnitHandler.calculations';
-import {
-  parseStationType,
-  parseCrewConfiguration,
-  parseTransportBays,
-  parseQuarters,
-  parseNumericRaw,
-  getBooleanFromRaw,
-} from './SpaceStationUnitHandler.helpers';
+import { parseStationType } from './SpaceStationUnitHandler.helpers';
 import { SpaceStationType } from './SpaceStationUnitHandler.types';
 import {
+  getRawTagBoolean,
+  getRawTagNumber,
   type UnitFieldParseMessages,
   type UnitValidationMessages,
   combineCommonUnitFields,
@@ -83,7 +81,7 @@ export class SpaceStationUnitHandler extends AbstractUnitTypeHandler<ISpaceStati
     const armorByArc = parseCapitalArmorByArc(basics.armor, errors);
 
     // Station type
-    const rawTags = document.rawTags || {};
+    const rawTags = document.rawTags;
     const stationType = parseStationType(rawTags);
 
     // Docking collars and grav decks
@@ -95,23 +93,23 @@ export class SpaceStationUnitHandler extends AbstractUnitTypeHandler<ISpaceStati
     const gravDecks = jumpFields.gravDecks.length;
 
     // HPG
-    const hasHPG = getBooleanFromRaw(rawTags, 'hpg');
+    const hasHPG = getRawTagBoolean(rawTags, 'hpg');
 
     // K-F Drive (rare for stations but possible)
-    const hasKFDrive = getBooleanFromRaw(rawTags, 'kfdrive');
+    const hasKFDrive = getRawTagBoolean(rawTags, 'kfdrive');
 
     // Pressurized modules
     const pressurizedModules =
-      parseNumericRaw(rawTags, 'pressurizedmodules') || 1;
+      getRawTagNumber(rawTags, 'pressurizedmodules') || 1;
 
     // Crew configuration
-    const crewConfiguration = parseCrewConfiguration(document);
+    const crewConfiguration = buildCapitalCrewConfiguration(document, 0);
 
     // Transport bays
-    const transportBays = parseTransportBays(document);
+    const transportBays = parseCapitalTransportBays(document);
 
     // Crew quarters
-    const quarters = parseQuarters(document);
+    const quarters = parseCapitalCrewQuarters(document);
 
     // Equipment
     const equipment = parseCapitalEquipment(document, { errors });
