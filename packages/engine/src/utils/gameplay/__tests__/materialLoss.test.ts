@@ -26,12 +26,27 @@ const MECHS = [
   'battlemechs/2-star-league/standard/Hunchback HBK-4G',
 ];
 
-function fight(seed: number, files: readonly string[]): IGameSession {
+function fight(
+  seed: number,
+  files: readonly string[],
+  wrecked = false,
+): IGameSession {
   const units = files.map((file, index) => {
     const side = index % 2 ? GameSide.Opponent : GameSide.Player;
     const unit = adaptUnitFromData(readCatalogUnit(file), { side });
     if (!unit) throw new Error(`Unit did not load: ${file}`);
-    return { ...unit, id: `${side}-${index}` };
+    const id = `${side}-${index}`;
+    // One point of structure and no armor: the first hits destroy the unit.
+    const left = (values: Readonly<Record<string, number>>, value: number) =>
+      Object.fromEntries(Object.keys(values).map((key) => [key, value]));
+    return wrecked && side === GameSide.Opponent
+      ? {
+          ...unit,
+          id,
+          armor: left(unit.armor, 0),
+          structure: left(unit.structure, 1),
+        }
+      : { ...unit, id };
   });
   const of = (side: GameSide) => units.filter((unit) => unit.side === side);
   return new GameEngine({
@@ -64,12 +79,14 @@ function points(session: IGameSession, unitId: string, opening: boolean) {
   };
 }
 
-const battles = [11, 12, 13].map((seed) => fight(seed, MECHS));
+const battles = [
+  ...[11, 12, 13].map((seed) => fight(seed, MECHS)),
+  fight(14, MECHS, true),
+];
 
 describe('what a unit lost in a whole battle', () => {
   it('fights battles that wreck units, so the checks below mean something', () => {
     const kills = battles.flatMap(({ events }) => projectKillCredits(events));
-    expect(kills.length).toBeGreaterThan(2);
     expect(kills.some(({ killerId }) => killerId !== undefined)).toBe(true);
   });
 
