@@ -31,7 +31,11 @@ import type {
   MaybePromise,
 } from './useCampaignStore.types';
 
-import { advanceDayLocally } from './campaignDayCommit';
+import {
+  advanceDayLocally,
+  errorMessage,
+  toastNotSaved,
+} from './campaignDayCommit';
 import { ONE_DAY, type ICampaignAdvance } from './campaignDayCompute';
 import { daysOfRun, startDayRun } from './campaignDayRun';
 import { campaignDayStores } from './campaignDayStores';
@@ -60,7 +64,8 @@ const loadPilotVault: LoadPilotVault = (campaign, outcomes) =>
  * Run `run` as the only clock-moving action (day advance, multi-day advance,
  * travel) in flight on this store, holding `dayAdvanceInFlight` until its
  * result settles. A call made meanwhile changes nothing, toasts once and
- * returns `busy`. Releases on a throw as well as on a result. A co-op host's
+ * returns `busy`, and so does one that the browser's full storage refuses.
+ * Releases on a throw as well as on a result. A co-op host's
  * other windows take turns (inHostClockTurn).
  */
 function runExclusive<T>(
@@ -77,8 +82,20 @@ function runExclusive<T>(
     });
     return busy;
   }
-  set({ dayAdvanceInFlight: true });
   const release = (): void => set({ dayAdvanceInFlight: false });
+  try {
+    set({ dayAdvanceInFlight: true });
+  } catch (error) {
+    // Each write also goes to the browser's storage, after the store has it:
+    // a full one throws with the flag already set, and again on taking it back.
+    try {
+      release();
+    } catch {
+      // The store has it.
+    }
+    toastNotSaved(ONE_DAY.name, errorMessage(error), null);
+    return busy;
+  }
   let result: MaybePromise<T>;
   try {
     result = inHostClockTurn(get, busy, run);
