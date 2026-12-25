@@ -22,6 +22,7 @@ import { Button, Input, LoadingState, Notice } from '@/components/ui';
 import { useMultiplayerSession } from '@/hooks/useMultiplayerSession';
 import { SIGN_IN_EXPIRED } from '@/lib/multiplayer/client';
 import { buildWsUrl, mintToken } from '@/lib/multiplayer/client/playerToken';
+import { MATCH_LOAD_FAILED_TEXT } from '@/lib/multiplayer/tacticalLifecycleState';
 import {
   LobbyMatchFrame,
   LobbyMatchHeader,
@@ -229,8 +230,11 @@ function LobbyAuthPrompt({
 
 /** The page goes on trying; the button, once offered, tries at once. */
 function ConnectionLost({
+  loadFailed = false,
   onReconnect,
 }: {
+  /** The server answered that it could not load the match. */
+  readonly loadFailed?: boolean;
   readonly onReconnect: (() => void) | null;
 }): React.ReactElement {
   return (
@@ -245,7 +249,9 @@ function ConnectionLost({
           )
         }
       >
-        The connection was lost. Connecting again...
+        {loadFailed
+          ? MATCH_LOAD_FAILED_TEXT
+          : 'The connection was lost. Connecting again...'}
       </Notice>
     </div>
   );
@@ -253,8 +259,10 @@ function ConnectionLost({
 
 function LobbyJoiningState({
   error,
+  loadFailed = false,
   onReconnect,
 }: {
+  readonly loadFailed?: boolean;
   readonly error?: ReturnType<typeof useMultiplayerSession>['error'];
   readonly onReconnect: (() => void) | null;
 }): React.ReactElement {
@@ -262,8 +270,8 @@ function LobbyJoiningState({
     <div className="text-text-theme-primary mx-auto max-w-2xl px-4 pt-4 pb-8 md:pt-8">
       <MatchPageHeader title="Lobby" />
       <LoadingState message="Joining lobby..." />
-      {onReconnect ? (
-        <ConnectionLost onReconnect={onReconnect} />
+      {onReconnect || loadFailed ? (
+        <ConnectionLost loadFailed={loadFailed} onReconnect={onReconnect} />
       ) : (
         error && <Notice className="mt-2">{error.reason}</Notice>
       )}
@@ -506,6 +514,7 @@ export default function LobbyPage(): React.ReactElement {
     return (
       <LobbyJoiningState
         error={session.error}
+        loadFailed={session.clientLifecycle?.loadFailed}
         onReconnect={session.reconnectNow}
       />
     );
@@ -573,7 +582,12 @@ export default function LobbyPage(): React.ReactElement {
       data-layout="lobby"
       className="text-text-theme-primary mx-auto flex min-h-full max-w-4xl flex-col px-4 pt-4 md:min-h-0 md:py-8"
     >
-      {reconnecting && <ConnectionLost onReconnect={session.reconnectNow} />}
+      {reconnecting && (
+        <ConnectionLost
+          loadFailed={session.clientLifecycle?.loadFailed}
+          onReconnect={session.reconnectNow}
+        />
+      )}
       {/* Nothing sent now would reach the server, so every control is off. */}
       <fieldset
         disabled={reconnecting}

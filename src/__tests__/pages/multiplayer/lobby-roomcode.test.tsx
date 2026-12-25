@@ -662,6 +662,37 @@ describe('Multiplayer lobby page — surface swap on status', () => {
     },
   );
 
+  it.each(['joining', 'lobby', 'active'])(
+    'says at once that the server could not load the match (%s), with a way out',
+    async (stage) => {
+      const base = baseSession(stage === 'active' ? 'active' : 'lobby');
+      mockSession = {
+        ...base,
+        status: 'connecting',
+        lobbyState: stage === 'joining' ? null : base.lobbyState,
+        mirrorSession: null,
+        clientLifecycle: {
+          blockedBySequenceCollision: false,
+          pendingIntentCount: 0,
+          ready: false,
+          reconnectScheduled: true,
+          recoveringFromGap: false,
+          loadFailed: true,
+        },
+      };
+      render(<LobbyPage />);
+      await unlockVault();
+      expect(
+        await screen.findByText(
+          'The server could not load this match. Trying again...',
+        ),
+      ).toBeVisible();
+      expect(
+        screen.getAllByRole('link', { name: 'Back to Multiplayer' })[0],
+      ).toHaveAttribute('href', '/multiplayer');
+    },
+  );
+
   it('says so when the lobby is no longer on the server', async () => {
     mockSession = {
       ...baseSession('lobby'),

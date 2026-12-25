@@ -482,20 +482,20 @@ describe('MP-HOST-DEDUPE-1 concurrent first socket connections', () => {
     jest
       .mocked(adaptUnit)
       .mockRejectedValueOnce(new Error('catalog unavailable'));
-    let results: Awaited<ReturnType<typeof registry.getOrCreate>>[] = [];
     let retry: ServerMatchHost | null = null;
     try {
-      results = await Promise.all([
+      const results = await Promise.allSettled([
         registry.getOrCreate(meta.matchId),
         registry.getOrCreate(meta.matchId),
       ]);
-      expect(results).toEqual([null, null]);
+      expect(results.map(({ status }) => status)).toEqual([
+        'rejected',
+        'rejected',
+      ]);
       retry = await registry.getOrCreate(meta.matchId);
       expect(retry).not.toBeNull();
     } finally {
-      await Promise.all(
-        [...new Set([...results, retry])].map((host) => host?.closeMatch()),
-      );
+      await retry?.closeMatch();
       warning.mockRestore();
     }
   });
@@ -560,11 +560,13 @@ describe('MP-HOST-DEDUPE-1 concurrent first socket connections', () => {
       const outcomes = await pending;
       expect(recover).toHaveBeenCalledTimes(1);
       expect(outcomes.map((outcome) => outcome.status)).toEqual([
-        failure === 'reject' ? 'rejected' : 'fulfilled',
-        failure === 'reject' ? 'rejected' : 'fulfilled',
+        'rejected',
+        'rejected',
       ]);
       recover.mockResolvedValue({ recovered: 0, failed: 1, blocked: [] });
-      expect(await registry.getOrCreate(meta.matchId)).toBeNull();
+      await expect(registry.getOrCreate(meta.matchId)).rejects.toThrow(
+        'The match could not be loaded',
+      );
       expect(recover).toHaveBeenCalledTimes(2);
       recover.mockRestore();
     },
