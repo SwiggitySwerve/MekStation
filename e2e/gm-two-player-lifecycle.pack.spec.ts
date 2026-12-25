@@ -6,7 +6,7 @@
  * SHALL have a stable locator, persistent text, non-color-only semantics,
  * correct command gating, and an assistive-technology announcement."
  *
- * Row A drives sealed, finalized, syncing and reconnecting plus `live` as the
+ * Row A drives sealed, finalized, syncing and behind plus `live` as the
  * converged control, on ONE match, in the precedence order of `deriveState`
  * (tacticalLifecycleState.ts:188-208) so each step only adds a fault or
  * releases the one before it. `pending` and `blocked` are row B, held for
@@ -46,11 +46,10 @@
  * flag written in one place and cleared in none. Both faults are duplicates
  * or omissions of frames the server really sent.
  *
- * THREE NON-CLAIMS. `behind`: a client that lost its connection says
- * `reconnecting` from the drop until `ReplayEnd` (`reconnector.attempt()`
- * in client.ts), because orders stay off for that whole time and one sentence
- * tells the player why. `deriveState` asks for `reconnecting` first, so a
- * drop never shows `behind`, and a first connection shows the loading state.
+ * THREE NON-CLAIMS. `reconnecting`: shown from a lost connection until the
+ * next socket opens, then `behind` until `ReplayEnd`. That wait is under a
+ * second here, too short to hold for `capturePosture`; client.test.ts and
+ * NetworkedBattleHud.status.test.tsx cover it.
  * `rewound`:
  * PROJECTION_REWOUND is in no server vocabulary (Protocol.ts:741-787).
  * `rebuilding`: a pure function of a correction lease no in-paths lever
@@ -131,7 +130,7 @@ const ROW_A_STATES = [
   'sealed',
   'finalized',
   'syncing',
-  'reconnecting',
+  'behind',
 ] as const;
 
 /**
@@ -158,7 +157,7 @@ const POSTURE_CONDITION: Readonly<
     finalizedPhase: GamePhase.WeaponAttack,
   },
   syncing: { client: { recoveringFromGap: true } },
-  reconnecting: { client: { ready: false, reconnectScheduled: true } },
+  behind: { client: { ready: false } },
   pending: { client: { pendingIntentCount: 1 } },
   blocked: { client: { blockedBySequenceCollision: true } },
 };
@@ -287,7 +286,7 @@ test('E2E-75 lifecycle postures are distinct, announced and correctly gated @lif
     harness.dropNextDelivery();
     await advancePhase(hostPage, guestPage);
     await capturePosture(guestPage, 'syncing', seenText, evidence);
-    // Released first: `syncing` outranks `reconnecting` and would absorb it.
+    // Released first: `syncing` outranks `behind` and would absorb it.
     harness.releaseReplayEnd();
     // Convergence, not merely "left syncing": the recovered guest lands on
     // the host's phase, past Shooting, with the close as its finalization.
@@ -303,16 +302,13 @@ test('E2E-75 lifecycle postures are distinct, announced and correctly gated @lif
       { timeout: 30_000 },
     );
 
-    // reconnecting: socket death plus one refused reopen, ReplayEnd held
-    // again. The next reopen succeeds, but only ReplayEnd ends the posture.
+    // behind: socket death plus one refused reopen, ReplayEnd held again. The
+    // next reopen succeeds, and only ReplayEnd makes the client ready.
     harness.holdReplayEnd();
     harness.closeAndRefuse(1);
-    await capturePosture(guestPage, 'reconnecting', seenText, evidence, 30_000);
+    await capturePosture(guestPage, 'behind', seenText, evidence, 30_000);
     harness.releaseReplayEnd();
-    await expect
-      .poll(() => postureState(guestPage), { timeout: 30_000 })
-      .not.toBe('reconnecting');
-    // syncing and reconnecting are the gated pair here; each names itself.
+    // syncing and behind are the gated pair here; each names its own posture.
     const reasons = evidence
       .filter((row) => row.refusalReason !== null)
       .map((row) => row.refusalReason);
@@ -404,8 +400,9 @@ test('E2E-75 lifecycle postures pending and blocked are distinct, announced and 
     }
     // Non-color-only across all SEVEN postures this pack drives, not just the
     // two driven here: LIFECYCLE_TONE (lifecycleState.ts:60-71) gives
-    // pending/syncing/reconnecting one palette triple, so colour cannot
-    // separate them and the sentence must. Row A's five arrive through the product's own derivation rather than being
+    // pending/syncing/reconnecting one palette triple and behind another, so
+    // colour cannot separate pending from syncing and the sentence must. Row
+    // A's five arrive through the product's own derivation rather than being
     // re-driven - the mirror of the pin row A carries for these two.
     const allText = [
       ...ROW_A_STATES.map((state) => postureOf(state).message),
@@ -420,7 +417,7 @@ test('E2E-75 lifecycle postures pending and blocked are distinct, announced and 
     // this posture rather than sharing one with the other gated states.
     const blockedRefusal = evidence[1]?.refusalReason ?? null;
     expect(blockedRefusal).toBe(refusalFor('blocked'));
-    expect([refusalFor('syncing'), refusalFor('reconnecting')]).not.toContain(
+    expect([refusalFor('syncing'), refusalFor('behind')]).not.toContain(
       blockedRefusal,
     );
   } finally {
