@@ -16,6 +16,7 @@ import type { IStarMapFile } from '../../packages/play/src/lib/starmap/starMapFi
 
 import {
   buildStarMap,
+  type ISourceDiplomacy,
   type ISourceFaction,
   type ISourceSystem,
 } from './build-star-map';
@@ -82,6 +83,9 @@ function main(): void {
       commit,
       notice: noticeOf(path.join(systems, 'canon_systems/Terra.yml')),
       factions: readFolder<ISourceFaction>(path.join(universe, 'factions')),
+      diplomacy: readFolder<ISourceDiplomacy>(
+        path.join(universe, 'factionDiplomacy'),
+      ),
       worlds: readFolder<ISourceSystem>(path.join(systems, 'canon_systems')),
       jumpPoints: readFolder<ISourceSystem>(
         path.join(systems, 'connector_systems'),

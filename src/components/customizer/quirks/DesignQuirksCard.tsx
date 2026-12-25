@@ -1,30 +1,16 @@
-import React, { useState } from 'react';
+import React from 'react';
 
 import type { IMountedEquipmentInstance } from '@/types/equipment/MountedEquipment';
 
-import { Select } from '@/components/ui/Input';
 import { useUnitStore } from '@/stores/useUnitStore';
-import { EquipmentCategory } from '@/types/equipment';
-import { isTAG } from '@/utils/gameplay/specialWeaponMechanics/defensiveSystems';
 import {
   offeredUnitQuirks,
   offeredWeaponQuirks,
+  takesWeaponQuirks,
 } from '@/utils/serialization/designQuirkRules';
 import { unitQuirkIds } from '@/utils/serialization/designQuirks';
 
-import { QuirkEditorCard, QuirkPicker } from './QuirkEditorCard';
-
-const WEAPON_CATEGORIES: readonly EquipmentCategory[] = [
-  EquipmentCategory.ENERGY_WEAPON,
-  EquipmentCategory.BALLISTIC_WEAPON,
-  EquipmentCategory.MISSILE_WEAPON,
-  EquipmentCategory.ARTILLERY,
-  EquipmentCategory.PHYSICAL_WEAPON,
-];
-
-/** A TAG is a weapon that the catalog files under electronics. */
-const takesQuirks = (mount: IMountedEquipmentInstance): boolean =>
-  WEAPON_CATEGORIES.includes(mount.category) || isTAG(mount.equipmentId);
+import { QuirkEditorCard, WeaponQuirkControls } from './QuirkEditorCard';
 
 /** A weapon's name, location and first slot; a save needs the slot. */
 function mountLabel(mount: IMountedEquipmentInstance): string {
@@ -59,13 +45,11 @@ export function DesignQuirksCard({
   const removeQuirk = useUnitStore((s) => s.removeQuirk);
   const addWeaponQuirk = useUnitStore((s) => s.addWeaponQuirk);
   const removeWeaponQuirk = useUnitStore((s) => s.removeWeaponQuirk);
-  const [weaponId, setWeaponId] = useState('');
 
   const quirks = unitQuirkIds(state);
   const weapons = (state.equipment ?? []).filter(
-    (mount) => takesQuirks(mount) && mount.location !== undefined,
+    (mount) => takesWeaponQuirks(mount) && mount.location !== undefined,
   );
-  const weapon = weapons.find((mount) => mount.instanceId === weaponId);
   const quirked = (state.equipment ?? []).filter(
     (mount) => mount.weaponQuirks?.equipmentId === mount.equipmentId,
   );
@@ -91,30 +75,20 @@ export function DesignQuirksCard({
       onRemove={removeQuirk}
       onRemoveWeapon={removeWeaponQuirk}
       weaponControls={
-        <div className="min-w-0 space-y-2">
-          <Select
-            variant="compact"
-            label="Weapon"
-            value={weapon?.instanceId ?? ''}
-            onChange={(event) => setWeaponId(event.target.value)}
-            placeholder="Choose a weapon"
-            options={weapons.map((mount) => ({
-              value: mount.instanceId,
-              label: mountLabel(mount),
-            }))}
-          />
-          {weapon && (
-            <QuirkPicker
-              label="Weapon Quirk"
-              quirks={offeredWeaponQuirks(
-                design,
-                weapon,
-                weaponQuirks[weapon.instanceId] ?? [],
-              )}
-              onAdd={(id) => addWeaponQuirk(weapon.instanceId, id)}
-            />
-          )}
-        </div>
+        <WeaponQuirkControls
+          weapons={weapons.map((mount) => ({
+            id: mount.instanceId,
+            label: mountLabel(mount),
+          }))}
+          offered={(id) =>
+            offeredWeaponQuirks(
+              design,
+              weapons.find((mount) => mount.instanceId === id)!,
+              weaponQuirks[id] ?? [],
+            )
+          }
+          onAdd={addWeaponQuirk}
+        />
       }
     />
   );

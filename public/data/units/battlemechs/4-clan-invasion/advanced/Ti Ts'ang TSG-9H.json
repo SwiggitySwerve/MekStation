@@ -90,6 +90,11 @@
     {
       "id": "tag",
       "location": "CENTER_TORSO"
+    },
+    {
+      "id": "hatchet",
+      "location": "RIGHT_ARM",
+      "slots": [4, 5, 6, 7]
     }
   ],
   "criticalSlots": {

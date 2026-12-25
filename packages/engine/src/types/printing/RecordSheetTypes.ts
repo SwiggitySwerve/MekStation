@@ -132,6 +132,9 @@ export interface IRecordSheetEquipment {
   readonly short: number | string;
   readonly medium: number | string;
   readonly long: number | string;
+  /** Aircraft sheets only: attack values from short to extreme range, which
+   * they print instead of damage and ground ranges. */
+  readonly attackValues?: readonly string[];
   readonly quantity: number;
   readonly isWeapon: boolean;
   readonly isAmmo: boolean;

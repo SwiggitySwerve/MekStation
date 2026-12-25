@@ -190,5 +190,8 @@
   "componentTechBases": {
     "chassis": "CLAN",
     "engine": "CLAN"
-  }
+  },
+  "isOmni": true,
+  "baseChassisHeatSinks": 8,
+  "clanName": "Fire Moth"
 }

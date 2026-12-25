@@ -84,7 +84,9 @@ function returnedToDuty(
  * and injuries drop by the elapsed days: one injury after another, or under
  * Advanced Medical all of them at once, the counter then being the longest
  * one's. No doctor treats anyone here and nothing is rolled: an untreated
- * injury simply rests, it neither stalls nor becomes permanent. Some older
+ * injury simply rests, it neither stalls nor becomes permanent. Under
+ * Alternate Medical no injury heals without a roll, so this changes nothing;
+ * a Solo campaign cannot choose it. Some older
  * saves already restored Active after the last day of recovery but retained
  * the wound count.
  */
@@ -97,6 +99,7 @@ export function recoverPilotOverTime(
     throw new RangeError(`Elapsed days must be a whole number, got ${days}`);
   if (
     days === 0 ||
+    medicalSystem === MedicalSystem.ALTERNATE ||
     (!isRosterPilotRecovering(entry) && !hasLeftoverWounds(entry)) ||
     recoveryBlocker(entry)
   )
@@ -173,8 +176,8 @@ export function restDaysNeeded(
 }
 
 /**
- * The clinic takes one day a wound under either medical system and returns
- * the pilot to duty. It is offered only when that beats the days of rest left
+ * The clinic takes one day a wound under Standard or Advanced Medical and
+ * returns the pilot to duty. It is offered only when that beats the days of rest left
  * at the campaign's healing speed.
  */
 function careOrder(
@@ -187,7 +190,10 @@ function careOrder(
     title: `Clinic care for ${entry.pilotName}`,
     stock: [],
   };
-  const blocker = recoveryBlocker(entry);
+  const blocker =
+    campaign.options.medicalSystem === MedicalSystem.ALTERNATE
+      ? 'The Solo desk cannot roll Alternate Medical checks.'
+      : recoveryBlocker(entry);
   if (blocker)
     return { ...base, days: 0, cost: 0, details: [], blocked: blocker };
   const { wounds } = entry;

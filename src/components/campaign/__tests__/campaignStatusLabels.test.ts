@@ -22,13 +22,14 @@ describe('campaignStatusLabels', () => {
       'Active',
       'Wounded',
       'Critical',
+      'On Leave',
       'MIA',
       'KIA',
       'Retired',
       'Deserted',
     ]);
-    expect(pilotStatusDisplayLabel('on-leave' as CampaignPilotStatus)).toBe(
-      'on-leave',
+    expect(pilotStatusDisplayLabel('seconded' as CampaignPilotStatus)).toBe(
+      'seconded',
     );
   });
 
@@ -104,6 +105,7 @@ describe('campaignStatusLabels', () => {
       { badge: 'success', label: 'Active' },
       { badge: 'warning', label: 'Wounded' },
       { badge: 'red', label: 'Critical' },
+      { badge: 'info', label: 'On Leave' },
       { badge: 'info', label: 'MIA' },
       { badge: 'red', label: 'KIA' },
       { badge: 'muted', label: 'retired' },

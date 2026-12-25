@@ -30,6 +30,7 @@ import { GroundMotionType } from '@/types/unit/BaseUnitInterfaces';
 
 import {
   absorbWithArmor,
+  specialArmorFor,
   type ArmorHitKind,
   type ArmorTypeByLocation,
 } from './damage/specialArmor';
@@ -189,6 +190,8 @@ export interface IVehicleResolveDamageOptions {
   readonly energy?: boolean;
   /** An armor-piercing round, which hardened armor does not reduce. */
   readonly armorPiercing?: boolean;
+  /** An anti-armor missile, which eats some armor faster. */
+  readonly antiArmor?: boolean;
   /** The damage goes past the armor to the structure. */
   readonly internal?: boolean;
 }
@@ -234,9 +237,11 @@ function vehicleHitKind({
   physical,
   energy,
   armorPiercing,
+  antiArmor,
 }: IVehicleResolveDamageOptions): ArmorHitKind | undefined {
   if (physical) return 'physical';
   if (armorPiercing) return 'armor-piercing';
+  if (antiArmor) return 'anti-armor';
   return energy ? 'energy' : undefined;
 }
 
@@ -253,11 +258,18 @@ export function vehicleResolveDamage(
   options: IVehicleResolveDamageOptions = {},
 ): IVehicleResolveDamageResult {
   const armorKey = vehicleHitLocationToArmorKey(hit.location);
+  // The acid's raise comes before the rotor's tenth and is lost in it
+  // (TWDamageManager.java:1667-1676), so only hardened armor still counts.
+  const armorType = options.armorTypeByLocation?.[armorKey];
+  const lostInRotor =
+    hit.location === 'rotor' &&
+    options.antiArmor === true &&
+    specialArmorFor(armorType) !== 'hardened';
   const { state: struck, result } = applyVehicleDamageToLocation(
     state,
     armorKey,
     hit.location === 'rotor' ? damageToRotor(damage, options.physical) : damage,
-    options.armorTypeByLocation?.[armorKey],
+    lostInRotor ? undefined : armorType,
     options.internal,
     vehicleHitKind(options),
   );
