@@ -167,9 +167,9 @@ describe('fast-forward battles on one day', () => {
   });
 
   it("starts a team's second battle from the first one's result", async () => {
-    // With this seed the first battle leaves three of the four able to fight again.
+    // With this seed the first battle leaves one of the four able to fight again.
     const { offered, report } = await runOneDay(
-      buildCampaign({ seed: 5, teams: 1, contracts: 2 }),
+      buildCampaign({ seed: 7, teams: 1, contracts: 2 }),
     );
     expect(offered).toHaveLength(2);
     const second = offered[1];
