@@ -283,7 +283,7 @@ describe('GM correction of an attack', () => {
     expect(at(session, 'right_arm')).toEqual([armor, structure]);
   });
 
-  it('corrects no attack in a battle with hidden information', () => {
+  it('corrects nothing in a battle with hidden information', () => {
     const battle = catalogBattle(ATLAS, 3);
     battle.fire([AC20], LEFT_ARM);
     const session = battle.session.getSession();
@@ -295,11 +295,14 @@ describe('GM correction of an attack', () => {
       ...session,
       config: { ...session.config, fogOfWar: true },
     };
-    expect(correctableAttacks(hidden)).toEqual([]);
     const grid = createMinimalGrid(20);
-    expect(getGmCorrectionRefusal(hidden, grid, correction)).toMatch(
-      /hidden information/,
-    );
+    for (const refused of [
+      correction,
+      { family: 'heat', unitId: 'nobody', heat: 1 } as const,
+    ])
+      expect(getGmCorrectionRefusal(hidden, grid, refused)).toBe(
+        'A battle with hidden information takes no corrections.',
+      );
     expect(getGmCorrectionRefusal(session, grid, correction)).toBeUndefined();
   });
 });

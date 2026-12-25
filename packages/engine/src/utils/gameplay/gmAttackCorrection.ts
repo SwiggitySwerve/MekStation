@@ -47,8 +47,6 @@ export interface IGmAttackRuling {
 }
 
 const STANDS = 'Change what the attack did. This is how it stands.';
-const HIDDEN =
-  'An attack cannot be corrected in a battle with hidden information.';
 
 function attackOf({ type, sequence, payload }: IGameEvent) {
   if (type === GameEventType.AttackResolved) {
@@ -97,12 +95,11 @@ function lastRuling(
 
 /**
  * This turn's attacks on a BattleMech or vehicle still in the battle, in the
- * order they were made. None in a battle with hidden information.
+ * order they were made.
  */
 export function correctableAttacks(
   session: IGameSession,
 ): readonly IGmAttack[] {
-  if (session.config.fogOfWar) return [];
   const { turn, units } = session.currentState;
   return session.events.flatMap((event) => {
     const attack = event.turn === turn ? attackOf(event) : undefined;
@@ -186,7 +183,6 @@ export function gmAttackCorrection(
 ):
   | { readonly correction: Correction<'attack'> }
   | { readonly refusal: string } {
-  if (session.config.fogOfWar) return { refusal: HIDDEN };
   const attack = correctableAttacks(session).find(
     (made) => made.attackSequence === attackSequence,
   );

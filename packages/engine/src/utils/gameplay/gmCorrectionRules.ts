@@ -170,6 +170,18 @@ function ammoRefusal(
 }
 
 /**
+ * Why this battle takes no GM correction at all, or undefined. The answer
+ * names no unit, as the one who asks may not know which are there.
+ */
+export function closedToGmCorrections({
+  config,
+}: IGameSession): string | undefined {
+  return config.fogOfWar
+    ? 'A battle with hidden information takes no corrections.'
+    : undefined;
+}
+
+/**
  * Why a GM correction cannot be applied to this battle, or undefined when it
  * can. The preview and the engine both ask here.
  */
@@ -178,6 +190,8 @@ export function getGmCorrectionRefusal(
   grid: IHexGrid,
   correction: IGmCorrectionAppliedPayload,
 ): string | undefined {
+  const closed = closedToGmCorrections(session);
+  if (closed) return closed;
   const state = session.currentState;
   if (state.status !== GameStatus.Active) return 'This battle is not in play.';
   if (correction.family === 'initiative')
