@@ -18,10 +18,6 @@ import { loadComparisonCatalog, type ComparisonUnit } from './compareFetch';
 
 const MAX_COMPARE = 4;
 
-function isAbortError(err: unknown): boolean {
-  return err instanceof Error && err.name === 'AbortError';
-}
-
 export function StockCompareView(): React.ReactElement {
   const [catalog, setCatalog] = useState<
     readonly ComparisonUnit[] | 'loading' | 'error'
@@ -51,7 +47,7 @@ export function StockCompareView(): React.ReactElement {
         );
         if (!disposed) setCatalog(entries);
       } catch (err) {
-        if (disposed || controller.signal.aborted || isAbortError(err)) return;
+        if (disposed) return;
         logger.error('Failed to fetch catalog:', err);
         setCatalog('error');
       }

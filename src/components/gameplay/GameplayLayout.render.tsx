@@ -125,7 +125,6 @@ export interface IGameplayLayoutViewProps {
   readonly heatSinks: Record<string, number>;
   readonly unitSpas: Record<string, readonly IPilotSpaSummary[]>;
   readonly actionContext: ITacticalCommandContext;
-  readonly canUndo: boolean;
   readonly isPlayerTurn: boolean;
   readonly onAction: TacticalActionHandler;
   readonly commandPreviewInputs: ICommandPreviewInputs;
@@ -210,7 +209,6 @@ export function GameplayLayoutView(
     heatSinks,
     unitSpas,
     actionContext,
-    canUndo,
     isPlayerTurn,
     onAction,
     commandPreviewInputs,
@@ -422,7 +420,6 @@ export function GameplayLayoutView(
       attackComposerContext={attackComposerContext}
       interactivePhase={interactivePhase}
       isPlayerTurn={isPlayerTurn}
-      canUndo={canUndo}
       interactiveSession={interactiveSession}
       sessionId={session.id}
       playerSide={playerSide}

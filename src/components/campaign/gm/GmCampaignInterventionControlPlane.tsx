@@ -86,14 +86,12 @@ interface GmCampaignInterventionControlPlaneProps {
   readonly onApplyCampaignUpdate: (
     updates: GmCampaignUpdate,
   ) => void | Promise<string | null | void>;
-  readonly actorId?: string;
   readonly now?: () => string;
 }
 
 export function GmCampaignInterventionControlPlane({
   campaign,
   onApplyCampaignUpdate,
-  actorId = GM_ACTOR_ID,
   now = () => new Date().toISOString(),
 }: GmCampaignInterventionControlPlaneProps): React.ReactElement {
   const campaignLedger = useMemo(() => {
@@ -113,10 +111,8 @@ export function GmCampaignInterventionControlPlane({
         campaign.gmInterventionEvents,
         campaign.timeCascadeEvents,
         campaign.updatedAt,
-        actorId,
       ),
     [
-      actorId,
       campaign.gmInterventionEvents,
       campaign.timeCascadeEvents,
       campaign.updatedAt,
@@ -176,7 +172,7 @@ export function GmCampaignInterventionControlPlane({
 
   const handlePreview = (request: GmCorrectionRequest): void => {
     const authority = {
-      actorId,
+      actorId: GM_ACTOR_ID,
       role: 'gm' as const,
       gameId: `campaign:${campaign.id}:gm-ledger`,
       campaignId: campaign.id,
@@ -195,7 +191,11 @@ export function GmCampaignInterventionControlPlane({
         now,
       }) as GmCampaignPreview;
     const build = (): GmLedgerPreview => {
-      const base = { actorId, campaign, reason: request.reason };
+      const base = {
+        actorId: GM_ACTOR_ID,
+        campaign,
+        reason: request.reason,
+      };
       switch (request.type) {
         case 'funds':
           return campaignPreview(

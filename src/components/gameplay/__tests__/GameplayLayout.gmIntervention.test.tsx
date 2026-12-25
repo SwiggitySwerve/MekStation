@@ -184,14 +184,20 @@ describe('GameplayLayout tactical GM intervention wiring', () => {
           session,
           interactiveSession: H.createInteractiveSessionStub(session),
           selectedUnitId: 'unit-player-1',
-          movementRange: [
-            {
-              hex: { q: 1, r: 0 },
-              mpCost: 1,
-              movementType: MovementType.Walk,
-              reachable: true,
-            },
-          ],
+          resolveMovementHover: () => ({
+            movementRange: [
+              {
+                hex: { q: 1, r: 0 },
+                mpCost: 1,
+                movementType: MovementType.Walk,
+                reachable: true,
+              },
+            ],
+            hoverMovementInfo: undefined,
+            highlightPath: [],
+            hoverMpCost: undefined,
+            hoverUnreachable: false,
+          }),
           shellMode,
         });
       const drawn = () =>

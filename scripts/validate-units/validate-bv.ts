@@ -365,7 +365,7 @@ async function main(): Promise<void> {
     try {
       const { bv: calcBV, breakdown, issues } = calculateUnitBV(ud, iu.id);
       const diff = calcBV - referenceBV;
-      const pct = referenceBV !== 0 ? (diff / referenceBV) * 100 : 0;
+      const pct = (diff / referenceBV) * 100;
       const absPct = Math.abs(pct);
       const status: ValidationResult['status'] =
         diff === 0

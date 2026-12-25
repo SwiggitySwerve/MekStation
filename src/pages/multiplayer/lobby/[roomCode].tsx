@@ -477,8 +477,7 @@ export default function LobbyPage(): React.ReactElement {
           void (async () => {
             try {
               const t = await mintToken(password);
-              if (roomCode)
-                storeMultiplayerToken(roomCode, t, resolution?.matchId ?? null);
+              storeMultiplayerToken(roomCode, t, resolution?.matchId ?? null);
               setSignedIn(t);
               setTokenState(t);
             } catch (e) {
