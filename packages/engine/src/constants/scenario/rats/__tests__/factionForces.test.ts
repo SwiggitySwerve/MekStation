@@ -2,22 +2,31 @@
 import fs from 'node:fs';
 import path from 'node:path';
 
+import type { IFullUnit } from '@/services/units/CanonicalUnitService';
+
+import { airDoom } from '@/engine/adapters/CompendiumAdapter.air';
+
 import {
   createFactionForces,
   factionForceEntries,
   isFactionForcesLoaded,
   loadFactionForces,
 } from '../factionForces';
-import { encodeShare } from '../factionForcesFile';
+import { encodeShare, type IFactionForcesFile } from '../factionForcesFile';
+
+const BATTLEMECHS = path.resolve(
+  process.cwd(),
+  'public/data/units/battlemechs',
+);
+const committed = JSON.parse(
+  fs.readFileSync(path.join(__dirname, '../seed/faction-forces.json'), 'utf8'),
+) as IFactionForcesFile;
 
 const catalog = new Map(
   (
     JSON.parse(
-      fs.readFileSync(
-        path.resolve(process.cwd(), 'public/data/units/battlemechs/index.json'),
-        'utf8',
-      ),
-    ) as { units: { id: string; techBase: string }[] }
+      fs.readFileSync(path.join(BATTLEMECHS, 'index.json'), 'utf8'),
+    ) as { units: { id: string; techBase: string; path: string }[] }
   ).units.map((unit) => [unit.id, unit]),
 );
 
@@ -118,12 +127,24 @@ describe('the committed file', () => {
   );
 
   it('names only units of the catalog', () => {
-    const file = JSON.parse(
-      fs.readFileSync(
-        path.join(__dirname, '../seed/faction-forces.json'),
-        'utf8',
-      ),
-    ) as { designs: [string][] };
-    expect(file.designs.filter(([id]) => !catalog.has(id))).toEqual([]);
+    expect(committed.designs.filter(([id]) => !catalog.has(id))).toEqual([]);
+  });
+
+  it('marks exactly the designs that die without air', () => {
+    const dies = (id: string): boolean =>
+      airDoom(
+        JSON.parse(
+          fs.readFileSync(
+            path.join(BATTLEMECHS, catalog.get(id)!.path),
+            'utf8',
+          ),
+        ) as IFullUnit,
+      ).vacuumDoom !== undefined;
+    const marked = committed.designs.filter((row) => row[6]);
+    expect(marked.length).toBeGreaterThan(0);
+    // When this fails, a unit file has changed: run scripts/faction-forces.
+    expect(marked.map(([id]) => id)).toEqual(
+      committed.designs.flatMap(([id]) => (dies(id) ? [id] : [])),
+    );
   });
 });

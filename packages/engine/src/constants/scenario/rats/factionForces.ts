@@ -57,10 +57,8 @@ export function createFactionForces(file: IFactionForcesFile): IFactionForces {
       const part = span > 0 ? (held - itemAt(file.years, from)) / span : 0;
 
       return rows.flatMap(([design, at, letters]): IRATEntry[] => {
-        const [id, chassis, model, tonnage, bv, introductionYear] = itemAt(
-          file.designs,
-          design,
-        );
+        const [id, chassis, model, tonnage, bv, introductionYear, needsAir] =
+          itemAt(file.designs, design);
         const before = decodeShare(letters.charAt(from - at));
         const after = decodeShare(letters.charAt(to - at));
         const weight = before + (after - before) * part;
@@ -76,6 +74,7 @@ export function createFactionForces(file: IFactionForcesFile): IFactionForces {
             unitType: UnitTypeCategory.BattleMech,
             weight,
             introductionYear,
+            ...(needsAir && { needsAir: true }),
           },
         ];
       });

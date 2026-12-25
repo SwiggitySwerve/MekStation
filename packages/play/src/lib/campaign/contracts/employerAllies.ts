@@ -29,9 +29,10 @@ const SENT: Readonly<Record<CommandRights, number>> = {
 };
 
 /**
- * Empty for a contract without agreed terms, for a faction that builds nothing
- * of the weight in that year, and on an airless world: some tables hold
- * IndustrialMechs, which would die there. Needs the star map (loadStarMap).
+ * Empty for a contract without agreed terms and for a faction that builds
+ * nothing of the weight in that year. On an airless world it sends only what
+ * survives there, as an unsealed IndustrialMech does not. Needs the star map
+ * (loadStarMap).
  */
 export function drawEmployerAllies(
   contract: IContract,
@@ -40,7 +41,8 @@ export function drawEmployerAllies(
   random: RandomFn,
 ): readonly IBattleAlly[] {
   const sent = contract.terms ? SENT[contract.commandRights] : 0;
-  if (sent === 0 || isAirless(conditions.atmosphere)) return [];
+  if (sent === 0) return [];
+  const airless = isAirless(conditions.atmosphere);
   const weight =
     role === CombatRole.PATROL || role === CombatRole.TRAINING
       ? WeightClass.LIGHT
@@ -48,7 +50,10 @@ export function drawEmployerAllies(
   const entries = fieldedUnitTable(
     contract.employerId,
     date.getUTCFullYear(),
-  ).entries.filter(({ tonnage }) => getWeightClass(tonnage) === weight);
+  ).entries.filter(
+    ({ tonnage, needsAir }) =>
+      getWeightClass(tonnage) === weight && !(airless && needsAir),
+  );
   if (entries.length === 0) return [];
   return Array.from({ length: sent }, () => {
     const drawn = selectUnitFromRAT({ entries }, undefined, random);
