@@ -127,6 +127,13 @@ export function advanceDayLocally(
   );
 }
 
+/** Save and announce the vault awards of a day that stands. */
+export function sendDayAwards(events: readonly IDayEvent[]): void {
+  persistDayAwardGrants(events, campaignDayStores);
+  announceAwardGrants(events);
+  void syncCampaignPilotRecords();
+}
+
 /**
  * Write a day to the stores (`install`) and save it, then enrol the bought
  * units that are due. Returns the day report
@@ -171,9 +178,7 @@ export function commitDay(
     day.outcomeErrorToasts.forEach((message) =>
       toast({ message, variant: 'error' }),
     );
-    persistDayAwardGrants(day.events, campaignDayStores);
-    announceAwardGrants(day.events);
-    void syncCampaignPilotRecords();
+    sendDayAwards(day.events);
     if (!result.committed) return null;
     day.saved?.();
     // Bought units that are due join once the day is saved.

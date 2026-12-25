@@ -326,7 +326,10 @@ const STUB_PROCESSORS: readonly IDayProcessor[] = [
       usePilotStore.setState((state) => ({
         pilots: state.pilots.map((p) => ({
           ...p,
-          awards: [...(p.awards ?? []), { awardId: 'award-1' }],
+          awards: [
+            ...(p.awards ?? []),
+            { awardId: 'award-1', timesEarned: 1, context: {} },
+          ],
         })) as typeof state.pilots,
       }));
       return {
@@ -842,6 +845,48 @@ describe('a co-op day whose answer is lost', () => {
     expect(currentPilot().xp).toBe(10);
     expect(store.getState().processedBattleIds).toEqual(['m-1']);
     expect(store.getState().pendingBattleOutcomes).toEqual([]);
+    expect(vaultAwards()).toBe(1);
+    expect(server.pilots.get(VAULT_ID)?.awards).toHaveLength(1);
+    expect(pilotPuts(server)).toHaveLength(1);
+
+    expect(await store.getState().advanceDay()).not.toBeNull();
+    await settle();
+    expect(pilotPuts(server)).toHaveLength(2);
+  });
+
+  it('sends its awards once a refresh shows the day, beside those the pilot got since', async () => {
+    const { store, server, id } = await buildWorld();
+    server.onDaySave = () => {
+      server.getMode = 'fail';
+      return 'lose reply';
+    };
+    expect(await store.getState().advanceDay()).toBeNull();
+    await settle();
+    expect(vaultAwards()).toBe(0);
+    const since = {
+      awardId: 'since',
+      earnedAt: '',
+      context: {},
+      timesEarned: 1,
+    };
+    usePilotStore.setState(({ pilots }) => ({
+      pilots: pilots.map((pilot) => ({ ...pilot, awards: [since] })),
+    }));
+
+    server.getMode = 'ok';
+    const refresh = () =>
+      useCampaignPersistenceStore.getState().refreshAfterCommittedCommand({
+        kind: 'committed',
+        state: { campaignId: id },
+      });
+    await refresh();
+    await refresh();
+    await settle();
+
+    expect(
+      server.pilots.get(VAULT_ID)?.awards?.map(({ awardId }) => awardId),
+    ).toEqual(['since', 'award-1']);
+    expect(pilotPuts(server)).toHaveLength(1);
   });
 
   it('is run again when it never arrived', async () => {
@@ -860,7 +905,9 @@ describe('a co-op day whose answer is lost', () => {
 
     server.onDaySave = undefined;
     expect(await store.getState().advanceDay()).not.toBeNull();
+    await settle();
     expectWorked(world, 1);
+    expect(pilotPuts(server)).toHaveLength(1);
     expect(store.getState().processedBattleIds).toEqual(['m-1']);
     expect(currentPilot().campaignMissions).toBe(1);
   });
