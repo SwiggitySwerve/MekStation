@@ -330,12 +330,10 @@ export function isInDeadZone(
   const height = Math.abs(
     attacker.combatState.state.altitude - target.combatState.state.altitude,
   );
-  const range = flightRange(
-    attacker,
-    target,
-    hexDistance(attacker.position, target.position),
+  return (
+    height >=
+    Math.ceil(hexDistance(attacker.position, target.position) / AIR_RANGE_HEXES)
   );
-  return height >= range - height;
 }
 
 type FlightAttacker = AirborneGameUnitInput & {
