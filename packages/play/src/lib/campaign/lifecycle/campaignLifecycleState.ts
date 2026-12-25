@@ -204,6 +204,7 @@ const GUEST_MESSAGES: Readonly<Record<LifecycleState, string>> = {
   finalized: 'The campaign GM decided your latest proposal.',
   syncing: 'Loading the shared campaign…',
   reconnecting: 'Reconnecting to the campaign owner…',
+  paused: 'The game master is away. Proposals wait until they are back.',
   behind: 'Catching up on recent campaign activity…',
   blocked: 'This shared campaign is not accepting commands right now.',
   rewound: 'The campaign projection was rewound to an authoritative branch.',
@@ -440,6 +441,8 @@ function lifecycleFromSyncState(state: CampaignSyncUxState): LifecycleState {
       return 'syncing';
     case 'retrying':
       return 'reconnecting';
+    case 'paused':
+      return 'paused';
     case 'behind':
       return 'behind';
     case 'live':
