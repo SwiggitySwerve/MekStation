@@ -19,11 +19,14 @@ import {
   hydrateGameSessionFromEvents,
 } from '@/utils/gameplay/gameSessionCore';
 import { withHullBreaches } from '@/utils/gameplay/hullBreach';
+import { livingTroopers } from '@/utils/gameplay/infantry/smallUnitLocations';
 
 import { catalogBattle } from './catalogBattle';
 import { expectReloads } from './expectReloads';
 
 const ATLAS = 'battlemechs/2-star-league/standard/Atlas AS7-D';
+const CAVALIER = 'battlearmor/Cavalier Battle Armor [Laser](Sqd4)';
+const ELEMENTAL = 'battlearmor/Elemental Battle Armor [Laser](Sqd5)';
 /** May fight in toxic air. */
 const SEALED = 'vehicles/Rommel Tank (Sealed)';
 
@@ -149,6 +152,53 @@ describe("a hole in a 'Mech", () => {
 
     const arm = struck(start, 'left_arm', { armor: 0 });
     expect(arm.breached).toEqual([]);
+  });
+});
+
+describe('a hit on a battle armor suit', () => {
+  const suit = (squad: string, taint: AirTaint, die: number, armor = 5) => {
+    const start = battle(squad, taint, 'poison').session.getSession();
+    const from = start.events.length;
+    const { after, target, drawn } = struck(start, 'trooper_2', { armor, die });
+    return {
+      after,
+      drawn,
+      alive: livingTroopers(target.structure),
+      killed: after.events
+        .slice(from)
+        .filter(({ type }) => type === GameEventType.TrooperKilled)
+        .map(({ payload }) => payload),
+      breach: after.events
+        .slice(from)
+        .find(({ type }) => type === GameEventType.LocationBreached)?.payload,
+    };
+  };
+
+  it('lets toxic air kill the trooper on a 9, whatever armor is left', () => {
+    const hit = suit(CAVALIER, 'toxic', 5);
+    expect(hit.alive).toBe(3);
+    expect(hit.breach).toMatchObject({ roll: 10, target: 9 });
+    expect(hit.killed).toEqual([
+      { unitId: 'target', trooperIndex: 1, survivingTroopers: 3 },
+    ]);
+    expect(suit(CAVALIER, 'toxic', 5, 0).alive).toBe(3);
+
+    const held = suit(CAVALIER, 'toxic', 4);
+    expect([held.alive, held.drawn, held.breach]).toEqual([4, 2, undefined]);
+    const tainted = suit(CAVALIER, 'tainted', 6);
+    expect([tainted.alive, tainted.drawn]).toEqual([4, 0]);
+  });
+
+  it('needs a 10 where Clan suits close their own holes', () => {
+    const hit = suit(ELEMENTAL, 'toxic', 5);
+    expect(hit.breach).toMatchObject({ roll: 10, target: 10 });
+  });
+
+  it('can cost the squad its last trooper', () => {
+    let session = battle(CAVALIER, 'toxic', 'poison').session.getSession();
+    for (const trooper of [1, 2, 3, 4])
+      session = struck(session, `trooper_${trooper}`, { die: 6 }).after;
+    expect(session.currentState.units.target.destroyed).toBe(true);
   });
 });
 

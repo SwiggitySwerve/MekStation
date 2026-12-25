@@ -38,7 +38,7 @@ function livingTroopers(log: ICombatLog, squadId: string): string[] {
 }
 
 /** One hit on one trooper; what gets past his armor kills him. */
-function hitTrooper<Log extends ICombatLog>(
+export function hitTrooper<Log extends ICombatLog>(
   session: Log,
   squadId: string,
   location: string,

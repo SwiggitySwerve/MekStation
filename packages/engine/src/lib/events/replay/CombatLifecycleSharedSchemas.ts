@@ -834,6 +834,7 @@ export const gameUnitSchema = z
     hasBlueShield: z.boolean().optional(),
     hasRadicalHeatSinks: z.boolean().optional(),
     hasSearchlight: z.boolean().optional(),
+    airSeal: z.literal('harjel').optional(),
     terrainGear: z
       .array(z.enum(['bulldozer', 'cycle', 'amphibious']))
       .optional(),

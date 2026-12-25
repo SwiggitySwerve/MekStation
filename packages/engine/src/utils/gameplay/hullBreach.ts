@@ -3,9 +3,9 @@
  * plays it under Total Warfare: a hit can breach a 'Mech's or vehicle's
  * location, a hit life support wounds the pilot and battle armor takes double
  * damage. Caustic or poisonous air gets at the crew through a hole in a vehicle
- * or a 'Mech's head. Player, hosted and computer battles all resolve it here. ProtoMeks
- * only get a report (TWGameManager.java:23923) and battle armor is infantry, so
- * neither is breached.
+ * or a 'Mech's head, and at a trooper through a damaged suit. Player, hosted and
+ * computer battles all resolve it here. ProtoMeks only get a report
+ * (TWGameManager.java:23923).
  */
 import {
   GameEventType,
@@ -25,6 +25,7 @@ import type {
 } from './criticalHitResolution/types';
 import type { D6Roller } from './diceTypes';
 
+import { hitTrooper } from './battlearmor/swarmDislodge';
 import { buildDefaultComponentDamageState } from './componentDamage';
 import { applyActuatorHit } from './criticalHitResolution/actuatorEffects';
 import { ENGINE_DESTRUCTION_THRESHOLD } from './criticalHitResolution/constants';
@@ -136,6 +137,8 @@ function afterDamage(
   d6Roller: D6Roller,
 ): IGameSession {
   const unit = session.currentState.units[hit.unitId];
+  if (unit?.combatState?.kind === 'squad')
+    return afterSuitDamage(session, unit, hit, d6Roller);
   const vehicle = unit?.combatState?.kind === 'vehicle';
   if (
     !unit ||
@@ -195,6 +198,34 @@ function afterDamage(
         held: true,
       })
     : session;
+}
+
+/**
+ * Toxic air kills a trooper in a damaged suit on a 9, whatever armor is left,
+ * or on a 10 where the suit closes its own holes (`resolveBattleArmorSuitBreach`,
+ * TaintedAtmosphereHandler.java:172).
+ */
+function afterSuitDamage(
+  session: IGameSession,
+  unit: IUnitGameState,
+  { damage, location }: IDamageAppliedPayload,
+  d6Roller: D6Roller,
+): IGameSession {
+  if (
+    unit.airConditions?.taint !== 'toxic' ||
+    damage <= 0 ||
+    (unit.structure[location] ?? 0) <= 0
+  )
+    return session;
+  const target = unit.airSeal === 'harjel' ? 10 : 9;
+  const roll = roll2d6(d6Roller).total;
+  if (roll < target) return session;
+  return hitTrooper(
+    appendCheck(session, { unitId: unit.id, location, roll, target }),
+    unit.id,
+    location,
+    (unit.armor[location] ?? 0) + 1,
+  );
 }
 
 /** Record a breach, or a point of Edge that prevented one. */

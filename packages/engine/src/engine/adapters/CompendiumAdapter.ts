@@ -52,7 +52,7 @@ import type {
 } from '../types';
 
 import { tryAdaptAerospaceUnit } from './CompendiumAdapter.aerospace';
-import { airDoom } from './CompendiumAdapter.air';
+import { airDoom, airSeal } from './CompendiumAdapter.air';
 import {
   applyInitialDamageToArmor,
   extractArmor,
@@ -148,7 +148,11 @@ export function adaptUnitFromData(
   options: IAdaptUnitOptions = {},
 ): IAdaptedUnit {
   const fullUnit = withAddedGunRounds(source);
-  return { ...adaptConstruction(fullUnit, options), ...airDoom(fullUnit) };
+  return {
+    ...adaptConstruction(fullUnit, options),
+    ...airDoom(fullUnit),
+    ...airSeal(fullUnit),
+  };
 }
 
 function adaptConstruction(

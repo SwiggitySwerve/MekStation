@@ -53,6 +53,7 @@ const SOURCE = {
     unit: 'battlearmor/Constable Pacification Suit [Sensor] (Sqd5)',
   },
   terrainGear: { unit: 'vehicles/Bombduster' },
+  airSeal: 'scenario',
   initiativeHQBonus: 'nothing yet',
   initiativeCommandBonus: 'nothing yet',
   neuralInterfaceMode: 'scenario',

@@ -896,6 +896,8 @@ export interface IUnitGameState {
    * amphibious one floats on water.
    */
   readonly terrainGear?: readonly ('bulldozer' | 'cycle' | 'amphibious')[];
+  /** Battle armor that closes its own holes; recorded only in harmful air. */
+  readonly airSeal?: 'harjel';
   /**
    * The unit's searchlight, in a battle that opened with searchlights; absent
    * in any other battle and on a unit that carries none.
