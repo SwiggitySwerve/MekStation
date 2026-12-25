@@ -449,22 +449,6 @@ export function useEventTimeline(
 // =============================================================================
 
 /**
- * Hook for game event timeline (filtered to Game category).
- */
-export function useGameTimeline(
-  gameId: string,
-  options: Omit<IUseEventTimelineOptions, 'initialFilters'> = {},
-): UseEventTimelineReturn {
-  return useEventTimeline({
-    ...options,
-    initialFilters: {
-      category: EventCategory.Game,
-      context: { gameId },
-    },
-  });
-}
-
-/**
  * Hook for pilot event timeline (filtered to Pilot category).
  */
 export function usePilotTimeline(
@@ -475,59 +459,6 @@ export function usePilotTimeline(
     ...options,
     initialFilters: {
       context: { pilotId },
-    },
-  });
-}
-
-/**
- * Hook for campaign event timeline (filtered to Campaign category).
- */
-export function useCampaignTimeline(
-  campaignId: string,
-  options: Omit<IUseEventTimelineOptions, 'initialFilters'> = {},
-): UseEventTimelineReturn {
-  return useEventTimeline({
-    ...options,
-    initialFilters: {
-      context: { campaignId },
-    },
-  });
-}
-
-/**
- * Hook for unit instance event timeline.
- * Filters events by unit instance ID (stored in context.unitId).
- *
- * @param unitInstanceId - The campaign unit instance ID
- * @param options - Additional timeline options
- */
-export function useUnitInstanceTimeline(
-  unitInstanceId: string,
-  options: Omit<IUseEventTimelineOptions, 'initialFilters'> = {},
-): UseEventTimelineReturn {
-  return useEventTimeline({
-    ...options,
-    initialFilters: {
-      context: { unitId: unitInstanceId },
-    },
-  });
-}
-
-/**
- * Hook for pilot instance event timeline.
- * Filters events by pilot instance ID (stored in context.pilotId).
- *
- * @param pilotInstanceId - The campaign pilot instance ID
- * @param options - Additional timeline options
- */
-export function usePilotInstanceTimeline(
-  pilotInstanceId: string,
-  options: Omit<IUseEventTimelineOptions, 'initialFilters'> = {},
-): UseEventTimelineReturn {
-  return useEventTimeline({
-    ...options,
-    initialFilters: {
-      context: { pilotId: pilotInstanceId },
     },
   });
 }

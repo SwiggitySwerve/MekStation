@@ -318,20 +318,16 @@ describe('fog-of-war event filtering', () => {
     ).toBe(event);
   });
 
-  it('redacts hidden unit destruction to unitId only', () => {
-    const state = makeState();
+  it('tells nothing when a unit the viewer does not know is destroyed', () => {
     const event = unitDestroyedEvent('attacker');
-    const canSeeUnit: TestCanSeeUnit = () => false;
+    const seeing = (seen: boolean) =>
+      filterEventForPlayer(event, PLAYER_B, makeState(), {
+        fogOfWar: true,
+        canSeeUnit: () => seen,
+      });
 
-    const filtered = filterEventForPlayer(event, PLAYER_B, state, {
-      fogOfWar: true,
-      canSeeUnit,
-    });
-
-    assertDelivered(filtered);
-    expect(filtered).not.toBe(event);
-    expect(filtered.type).toBe(GameEventType.UnitDestroyed);
-    expect(filtered.payload).toEqual({ unitId: 'attacker' });
+    expect(seeing(false)).toBeNull();
+    expect(seeing(true)).toBe(event);
   });
 
   it('caches repeated LOS checks for the same player/unit/state turn', () => {
@@ -492,4 +488,34 @@ describe('vehicles that shed iNarc pods', () => {
       expect(seen('scout', 'target')).toBe(event.payload);
     },
   );
+});
+
+describe('the reveal of locked attacks', () => {
+  const reveal = (attackCount: number) =>
+    makeEvent(GameEventType.AttacksRevealed, {
+      unitIds: ['attacker', 'scout', 'target'],
+      attackCount,
+    });
+  const seen = (event: IGameEvent, ...known: readonly string[]) =>
+    filterEventForPlayer(event, PLAYER_A, makeState(), {
+      fogOfWar: true,
+      canSeeUnit: (_player, unitId) => known.includes(unitId),
+    });
+
+  it('is whole for a viewer who knows every unit in it', () => {
+    const event = reveal(3);
+    expect(seen(event, 'scout', 'target')).toBe(event);
+  });
+
+  it('is left out when its count may include a hidden attacker', () => {
+    expect(seen(reveal(3), 'scout')).toBeNull();
+    expect(seen(reveal(1))).toBeNull();
+  });
+
+  it('lists only known units when no attack was declared', () => {
+    expect(seen(reveal(0), 'scout')?.payload).toEqual({
+      unitIds: ['attacker', 'scout'],
+      attackCount: 0,
+    });
+  });
 });

@@ -8,6 +8,7 @@ import type { IDeriveCombatOutcomeOptions } from '@/lib/battle-session/outcome/c
 import type { IWeapon } from '@/simulation/ai/types';
 import type { IAssignedCatalogUnit } from '@/types/campaign/AssignedDesign';
 import type { ICombatOutcome } from '@/types/combat/CombatOutcome';
+import type { FogDetail } from '@/types/gameplay/FogView';
 import type {
   IBattleLaunchLinkage,
   IGameplaySessionIntents,
@@ -57,6 +58,7 @@ import { assertBattleOpeningMatches } from '@/utils/gameplay/battleOpening';
 import { chooseC3Network } from '@/utils/gameplay/c3Network/order';
 import { orderEquipmentSwitch } from '@/utils/gameplay/equipmentSwitch';
 import { createGmCorrectionAppliedEvent } from '@/utils/gameplay/gameEvents/gmCorrection';
+import { createUnitRevealedEvent } from '@/utils/gameplay/gameEvents/unitRevealed';
 import {
   createGameSession,
   lockAttack,
@@ -64,10 +66,16 @@ import {
 } from '@/utils/gameplay/gameSession';
 import {
   assertActiveUnit,
+  GameplayActionRefused,
   getActivePhaseUnitId,
 } from '@/utils/gameplay/gameSessionActivation';
 import { passPhaseActivation } from '@/utils/gameplay/gameSessionCore';
 import { getGmCorrectionRefusal } from '@/utils/gameplay/gmCorrectionRules';
+import {
+  altitudeOrderPatch,
+  checkedMovementStatePatch,
+  type AltitudeDirection,
+} from '@/utils/gameplay/movement/altitudeOrder';
 import { cloneRecoveredGameConfig } from '@/utils/gameplay/recoveredGameConfig';
 import { orderStealthArmor } from '@/utils/gameplay/stealthArmorSwitch';
 import { giveUnitOrder } from '@/utils/gameplay/unitOrders';
@@ -178,6 +186,7 @@ type InteractiveSessionConstructorArgs = [
     readonly suppressOutcomePublication?: boolean;
     readonly houseRules?: IGameConfig['houseRules'];
     readonly minefields?: IGameCreatedPayload['minefields'];
+    readonly hidden?: Pick<IGameConfig, 'fogOfWar' | 'fogDetail' | 'deployRow'>;
   },
   // Local GameEngine battles only: stamps the random each batch consumed.
   localRandom?: LocalRandomRecorder,
@@ -306,6 +315,7 @@ export class InteractiveSession
       seed ?? random.snapshot() >>> 0,
       environmentalConditions,
       opening?.houseRules,
+      opening?.hidden,
     );
     this.linkage = linkage;
 
@@ -840,6 +850,33 @@ export class InteractiveSession
   ): void => {
     assertActiveUnit(this.session, unitId);
     this.assertActiveForAction();
+    const checked = checkedMovementStatePatch(
+      this.session,
+      this.grid,
+      this.getMovementCapability(unitId),
+      unitId,
+      patch,
+    );
+    if (!checked) return;
+    applyInteractiveSessionRuntimeMovementStateCommand(
+      this.runtimeContext,
+      unitId,
+      checked,
+    );
+  };
+
+  /** Climb or descend one level, if the unit may (`altitudeOrder.ts`). */
+  changeAltitude = (unitId: string, direction: AltitudeDirection): void => {
+    assertActiveUnit(this.session, unitId);
+    this.assertActiveForAction();
+    const patch = altitudeOrderPatch(
+      this.session,
+      this.grid,
+      this.getMovementCapability(unitId),
+      unitId,
+      direction,
+    );
+    if (!patch) return;
     applyInteractiveSessionRuntimeMovementStateCommand(
       this.runtimeContext,
       unitId,
@@ -935,6 +972,24 @@ export class InteractiveSession
   ): void => {
     this.assertActiveForAction();
     declareInteractiveSessionWithdrawal(this.runtimeContext, unitId, edge);
+  };
+
+  /** The game master tells the other side about a unit on the map. */
+  revealUnit = (unitId: string, detail: FogDetail): void => {
+    this.assertActiveForAction();
+    const { id, events, currentState, config } = this.getSession();
+    const unit = currentState.units[unitId];
+    if (config.fogOfWar !== true || !unit || unit.hasRetreated)
+      throw new GameplayActionRefused('There is nothing to reveal');
+    this.appendEvent(
+      createUnitRevealedEvent(
+        id,
+        events.length,
+        currentState.turn,
+        currentState.phase,
+        { unitId, detail },
+      ),
+    );
   };
 
   ejectUnit = (unitId: string): void => {

@@ -133,13 +133,6 @@ export function ceilDivide(field: string, divisor: number): IFormula {
 }
 
 /**
- * Create a FLOOR_DIVIDE formula: floor(field / divisor)
- */
-export function floorDivide(field: string, divisor: number): IFormula {
-  return { type: 'FLOOR_DIVIDE', field, divisor };
-}
-
-/**
  * Create a ROUND_DIVIDE formula: round(field / divisor) - nearest integer
  */
 export function roundDivide(field: string, divisor: number): IFormula {
@@ -169,13 +162,6 @@ export function multiplyRound(
  */
 export function equalsWeight(): IFormula {
   return { type: 'EQUALS_WEIGHT' };
-}
-
-/**
- * Create an EQUALS_FIELD formula: = context field
- */
-export function equalsField(field: string): IFormula {
-  return { type: 'EQUALS_FIELD', field };
 }
 
 /**

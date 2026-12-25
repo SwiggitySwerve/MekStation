@@ -28,12 +28,6 @@ import {
 } from '@/lib/multiplayer/server/authorization/AuthorizedViewer';
 import { MatchSeatMembershipSource } from '@/lib/multiplayer/server/authorization/MatchSeatMembershipSource';
 import {
-  filterEventForPlayer,
-  filterEventForSpectator,
-  FogOfWarVisibilityCache,
-} from '@/lib/multiplayer/server/fogOfWar';
-import { isSpectatorPlayer } from '@/lib/multiplayer/server/lobby/spectatorSeats';
-import {
   createMatchWireSealedChoiceAudienceContext,
   isMatchWireSealedDeclaration,
 } from '@/lib/multiplayer/server/projection/MatchWireSealedChoices';
@@ -56,13 +50,14 @@ import {
   REPLAY_FIDELITY_RELOAD_REASON,
 } from '@/types/gameplay/ReplayFidelityVersion';
 import { nowIso } from '@/types/multiplayer/Protocol';
-import { applyEvent, createInitialGameState } from '@/utils/gameplay/gameState';
 import { buildVisibilityState } from '@/utils/gameplay/visibility';
 
+import { fogAccess, fullRecordConfig, type FogFrames } from './fogFrames';
 import {
-  matchLacksRevealProjection,
+  peerChannelRefusal,
   refuseFogSocket,
   FOG_REFUSAL,
+  socketRefusal,
 } from './fogMatchAdmission';
 import { lobbyUpdate } from './lobbyUpdate';
 
@@ -86,6 +81,7 @@ export interface IServerMatchHostReplayContext {
   readonly isConnected: (playerId: string) => boolean;
   readonly viewerResolver: AuthorizedViewerResolver;
   readonly deliveryCursors: ViewerDeliveryCursors;
+  readonly fogFrames: FogFrames;
   /** Only on a participant's cursor resume, scoped to this specific join. */
   readonly heldAuthorities?: ReadonlySet<number>;
   /** Scoped to the authorized join. Never included in the recorded events. */
@@ -121,7 +117,9 @@ export async function sendReplay(
     }
     viewer = resolution.viewer;
   }
-  const refusal = await matchLacksRevealProjection(ctx.store, ctx.matchId);
+  // Without a member there is no stream to send, only the full record.
+  const refusalOf = viewer ? socketRefusal : peerChannelRefusal;
+  const refusal = await refusalOf(ctx.store, ctx.matchId);
   if (refusal) {
     refuseFogSocket(socket, ctx.matchId, refusal);
     return false;
@@ -143,8 +141,8 @@ export async function sendReplay(
       : undefined;
   const readFrom = earlierChoice?.sequence ?? fromSeq;
   const history =
-    playerId != null
-      ? await getReplayEventsForPlayer(ctx, playerId, readFrom)
+    viewer !== null
+      ? await getReplayEventsForPlayer(ctx, viewer, readFrom)
       : await getEventsFromSeq(ctx, readFrom);
   const events = held
     ? history.filter((event) => !held.has(event.sequence))
@@ -316,7 +314,7 @@ export async function handleReconnectRequest(
     request.authorPeerId === metadata?.hostPeerId ||
     request.authorPeerId === metadata?.guestPeerId;
   const refusal = member
-    ? await matchLacksRevealProjection(ctx.store, ctx.matchId)
+    ? await peerChannelRefusal(ctx.store, ctx.matchId)
     : false;
   if (refusal) {
     // Membership precedes the fog refusal: stale peer metadata learns nothing.
@@ -580,62 +578,16 @@ export function closeUnprojectableSocket(
   socket.close(1011, 'viewer projection unavailable');
 }
 
+/** A member of a match with hidden information is replayed their stream. */
 async function getReplayEventsForPlayer(
   ctx: IServerMatchHostReplayContext,
-  playerId: string,
+  viewer: IAuthorizedViewer,
   fromSeq: number,
 ): Promise<readonly IGameEvent[]> {
-  const meta = await ctx.store.getMatchMeta(ctx.matchId);
-  if (!meta.config.fogOfWar) {
-    return getEventsFromSeq(ctx, fromSeq);
-  }
-
-  const allEvents = await getEventsFromSeq(ctx, 0);
-  const visible: IGameEvent[] = [];
-  const replayCache = new FogOfWarVisibilityCache();
-  const gameId = ctx.session.getSession().id;
-  // M3 design D6 — a spectator's replay is filtered through the
-  // spectator audience (most-redacted view), exactly like the live
-  // broadcast path, so a spectator joining mid-match never replays a
-  // hidden-unit event.
-  const spectator = isSpectatorPlayer(meta.seats ?? [], playerId);
-
-  // Each event is filtered against the state AFTER it. That state is
-  // `deriveState(gameId, prefix)`, which is this same fold run from the
-  // start, so carrying it forward gives the same state per event in one
-  // pass instead of one full re-derivation per event (P9: quadratic per
-  // join). Events before `fromSeq` still fold: they shape the state.
-  //
-  // Keep the filter synchronous inside this iteration: event k's state must
-  // be fully consumed before event k+1 is applied. Never make the filter
-  // async, and never keep a reference to `state` in the filtered event -
-  // either would let the running state leak into a later event's frame.
-  let derived = createInitialGameState(gameId);
-  for (const event of allEvents) {
-    derived = applyEvent(derived, event);
-    if (event.sequence < fromSeq) continue;
-    if (isMatchWireSealedDeclaration(event)) {
-      visible.push(event);
-      continue;
-    }
-    // A fresh wrapper per event, as before: the visibility cache keys on
-    // state identity, so its hits stay exactly what they were.
-    const state = withVisibilityAssignments(derived, meta, ctx.session);
-    const filtered = spectator
-      ? filterEventForSpectator(event, state, {
-          config: meta.config,
-          cache: replayCache,
-        })
-      : filterEventForPlayer(event, playerId, state, {
-          config: meta.config,
-          cache: replayCache,
-        });
-    if (filtered) {
-      visible.push(filtered);
-    }
-  }
-
-  return visible;
+  const access = fogAccess(await ctx.store.getMatchMeta(ctx.matchId), viewer);
+  return access === 'all'
+    ? getEventsFromSeq(ctx, fromSeq)
+    : ctx.fogFrames.since(access, fromSeq);
 }
 
 async function sealedChoiceAudienceContext(ctx: IServerMatchHostReplayContext) {
@@ -650,7 +602,7 @@ async function sealedChoiceAudienceContext(ctx: IServerMatchHostReplayContext) {
       ),
       Number.MAX_SAFE_INTEGER,
       meta.seats ?? [],
-      meta.config,
+      fullRecordConfig(meta.config),
     );
   } catch {
     // Without seats nothing sealed is shown, and no dice of a mined battle.

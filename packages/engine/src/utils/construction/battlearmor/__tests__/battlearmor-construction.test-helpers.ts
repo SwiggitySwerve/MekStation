@@ -43,7 +43,6 @@ import {
 import {
   validateSquadSize,
   assertSquadHomogeneous,
-  isSquadHomogeneous,
 } from '@/utils/construction/battlearmor/squad';
 import {
   validateBattleArmorConstruction,
@@ -817,11 +816,7 @@ describe('Squad loadout homogeneity (VAL-BA-SQUAD / §3.4)', () => {
     expect(() => assertSquadHomogeneous(unit)).not.toThrow();
   });
 
-  test('isSquadHomogeneous returns true for the default makeUnit shape', () => {
-    expect(isSquadHomogeneous(makeUnit({}))).toBe(true);
-  });
-
-  test('isSquadHomogeneous returns true for a unit with weapons + equipment', () => {
+  test('assertSquadHomogeneous accepts a unit with weapons + equipment', () => {
     const weapon: IBAWeaponMount = {
       equipmentId: 'mg',
       name: 'Machine Gun',
@@ -838,7 +833,7 @@ describe('Squad loadout homogeneity (VAL-BA-SQUAD / §3.4)', () => {
       slotsUsed: 1,
     };
     const unit = makeUnit({ weapons: [weapon], equipment: [equipment] });
-    expect(isSquadHomogeneous(unit)).toBe(true);
+    expect(() => assertSquadHomogeneous(unit)).not.toThrow();
   });
 
   test('assertSquadHomogeneous throws VAL-BA-SQUAD when weapons is not an array', () => {
@@ -851,7 +846,6 @@ describe('Squad loadout homogeneity (VAL-BA-SQUAD / §3.4)', () => {
       weapons: {} as unknown as IBAWeaponMount[],
     } as unknown as IBattleArmorUnit;
     expect(() => assertSquadHomogeneous(tampered)).toThrow(/VAL-BA-SQUAD/);
-    expect(isSquadHomogeneous(tampered)).toBe(false);
   });
 
   test('assertSquadHomogeneous throws VAL-BA-SQUAD when equipment is not an array', () => {
@@ -861,15 +855,14 @@ describe('Squad loadout homogeneity (VAL-BA-SQUAD / §3.4)', () => {
       equipment: null as unknown as IBAEquipmentMount[],
     } as unknown as IBattleArmorUnit;
     expect(() => assertSquadHomogeneous(tampered)).toThrow(/VAL-BA-SQUAD/);
-    expect(isSquadHomogeneous(tampered)).toBe(false);
   });
 
-  test('isSquadHomogeneous returns false when the assertion throws', () => {
+  test('assertSquadHomogeneous throws when weapons are missing', () => {
     const broken = makeUnit({});
     const tampered = {
       ...broken,
       weapons: undefined as unknown as IBAWeaponMount[],
     } as unknown as IBattleArmorUnit;
-    expect(isSquadHomogeneous(tampered)).toBe(false);
+    expect(() => assertSquadHomogeneous(tampered)).toThrow(/VAL-BA-SQUAD/);
   });
 });

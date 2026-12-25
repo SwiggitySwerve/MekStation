@@ -9,10 +9,7 @@ import type {
 import { TerrainType } from '@/types/gameplay/TerrainTypes';
 import { coordToKey } from '@/utils/gameplay/hexMath';
 import { terrainStringFromFeatures } from '@/utils/gameplay/terrainEncoding';
-import {
-  classifyLOS,
-  createLOSClassifier,
-} from '@/utils/overlays/losClassifier';
+import { classifyLOS } from '@/utils/overlays/losClassifier';
 
 function createHex(
   q: number,
@@ -157,20 +154,5 @@ describe('losClassifier', () => {
     expect(result.state).toBe('clear');
     expect(result.blockers).toEqual([]);
     expect(result.engineResult.hasLOS).toBe(true);
-  });
-
-  it('creates a reusable classifier scoped to the current grid and elevations', () => {
-    const grid = createGrid([
-      createHex(0, 0),
-      createHex(1, 0, TerrainType.LightWoods),
-      createHex(2, 0),
-    ]);
-    const classifier = createLOSClassifier(grid);
-
-    const first = classifier(origin, target);
-    const second = classifier({ ...origin }, { ...target });
-
-    expect(first).toBe(second);
-    expect(first.state).toBe('partial');
   });
 });

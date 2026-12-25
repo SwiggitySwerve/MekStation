@@ -1,8 +1,5 @@
 ﻿import { ProtoMechLocation as L } from '@/types/construction/UnitLocation';
-import {
-  type IProtoArmorMaxByTonnage,
-  ProtoChassis,
-} from '@/types/unit/ProtoMechInterfaces';
+import { ProtoChassis } from '@/types/unit/ProtoMechInterfaces';
 import { itemAt } from '@/utils/indexed';
 
 import {
@@ -60,28 +57,6 @@ export function computeProtoArmorLimits(
       [L.LEGS]: 2 * original[L.LEGS],
       [L.MAIN_GUN]: hasMainGun ? 3 * original[L.MAIN_GUN] : 0,
     },
-  };
-}
-
-/** Retained public projection; omitted topology means Biped without Main Gun. */
-export function getProtoArmorMaxByTonnage(
-  tonnage: number,
-  chassis = ProtoChassis.BIPED,
-  hasMainGun = false,
-  structure?: Points,
-): IProtoArmorMaxByTonnage {
-  const { byLocation: caps } = computeProtoArmorLimits(
-    tonnage,
-    chassis,
-    hasMainGun,
-    structure,
-  );
-  return {
-    head: caps[L.HEAD],
-    torso: caps[L.TORSO],
-    arm: caps[L.LEFT_ARM],
-    legs: caps[L.LEGS],
-    mainGun: caps[L.MAIN_GUN],
   };
 }
 

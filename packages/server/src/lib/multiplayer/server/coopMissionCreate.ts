@@ -29,6 +29,7 @@ import {
 } from './coopMissionAdmission';
 import { sameCoopBoundDesigns } from './coopMissionAssignedDesign';
 import { readCurrentCoopMission } from './coopMissionOutcome';
+import { hidesInformation } from './fogMatchAdmission';
 import { getDefaultMatchStore } from './getDefaultMatchStore';
 import { getMatchHostRegistry } from './MatchHostRegistry';
 import {
@@ -125,6 +126,10 @@ async function runCoopMissionCreate(
   }
   if (actorId !== entry.hostPlayerId) {
     throw new CoopMissionRefusal(403, 'COOP_MISSION_HOST_REQUIRED');
+  }
+  // Its units keep their campaign ids, which could name what is hidden.
+  if (hidesInformation(body.config)) {
+    throw new CoopMissionRefusal(400, 'COOP_MISSION_FOG_UNSUPPORTED');
   }
   const store = getDefaultMatchStore();
   const config = { ...body.config, fogOfWar: body.config.fogOfWar ?? false };

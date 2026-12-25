@@ -17,9 +17,9 @@ import { MechConfiguration } from '@/types/unit/BattleMechInterfaces';
 import { serializeCustomUnitState } from '@/utils/serialization/CustomUnitSerializer';
 
 import { JumpJetType } from '../movementCalculations';
-import { getRetainedCombatWeight } from '../retainedCombatWeight';
+import { getRetainedCombatWeightBreakdown } from '../retainedCombatWeight';
 import {
-  getRetainedEquipmentWeight,
+  getRetainedEquipmentWeightBreakdown,
   type RetainedEquipmentWeightInput,
 } from '../retainedEquipmentWeight';
 
@@ -57,8 +57,14 @@ function input(
     })),
   };
 }
+/** Total tons the live breakdown charges for retained combat systems. */
+const combatWeight = (input: RetainedEquipmentWeightInput) => {
+  const { miscEquipment, ammo } = getRetainedCombatWeightBreakdown(input);
+  return miscEquipment + ammo;
+};
+
 const weigh = (tonnage: number, ...cells: string[]) =>
-  getRetainedCombatWeight(input(tonnage, ...cells));
+  combatWeight(input(tonnage, ...cells));
 
 function liveMount() {
   return {
@@ -81,7 +87,7 @@ function liveMount() {
 it('counts only the unoccupied copy after one of two retained cells becomes editable', () => {
   const state = input(50, 'PPC Capacitor', 'PPC Capacitor');
   expect(
-    getRetainedEquipmentWeight(
+    getRetainedEquipmentWeightBreakdown(
       { ...state, equipment: [liveMount()] },
       0,
       JumpJetType.STANDARD,
@@ -102,7 +108,7 @@ it('does not charge a live spreadable item again through its remaining markers',
     weight: 3,
   };
   expect(
-    getRetainedEquipmentWeight(
+    getRetainedEquipmentWeightBreakdown(
       { ...state, equipment: [shield] },
       0,
       JumpJetType.STANDARD,
@@ -213,7 +219,7 @@ it.each([
   );
   for (const state of [initial, reopened]) {
     expect(
-      getRetainedCombatWeight({
+      combatWeight({
         tonnage: state.tonnage,
         configuration: state.configuration,
         techBase: state.techBase,

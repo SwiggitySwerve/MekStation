@@ -38,6 +38,7 @@ import {
   battleSeedSchema,
   battleTurnLimitSchema,
 } from '@/types/gameplay/BattleLimits';
+import { FOG_DETAILS } from '@/types/gameplay/FogView';
 import { GamePhase, GameSide } from '@/types/gameplay/GameSessionCoreTypes';
 import { RangeBracket } from '@/types/gameplay/HexGridInterfaces';
 import { recordedHouseRulesSchema } from '@/types/gameplay/HouseRules';
@@ -271,6 +272,8 @@ export const gameConfigSchema = z
     optionalRules: z.array(z.string()),
     neuralInterfaceMode: z.string().nullable().optional(),
     fogOfWar: z.boolean().optional(),
+    fogDetail: z.enum(FOG_DETAILS).optional(),
+    deployRow: z.number().int().positive().optional(),
     environmentalConditions: environmentalConditionsSchema.optional(),
     encounterId: z.string().nullable().optional(),
     campaignId: z.string().nullable().optional(),
@@ -733,6 +736,7 @@ export const gameUnitSchema = z
     hasTSM: z.boolean().optional(),
     hasIndustrialTSM: z.boolean().optional(),
     hasIndustrialStructure: z.boolean().optional(),
+    standsWithoutHeat: z.boolean().optional(),
     nonFusionEngine: z.boolean().optional(),
     hasMASC: z.boolean().optional(),
     hasSupercharger: z.boolean().optional(),
@@ -850,6 +854,7 @@ export const gameUnitSchema = z
     boardId: z.string().optional(),
     aerospaceInit: aerospaceInitSchema.optional(),
     infantryInit: infantryInitSchema.optional(),
+    infantryAltitude: finiteNumber.optional(),
     protoMechInit: protoMechInitSchema.optional(),
     battleArmorInit: battleArmorInitSchema.optional(),
     vehicleInit: vehicleInitSchema.optional(),

@@ -24,7 +24,7 @@ import { GameEventType } from '@/types/gameplay/GameSessionCoreTypes';
 
 import type { MatchRecordBook } from './DurableMatchStore.record';
 
-import { noPerViewerRevealProjection } from './fogMatchAdmission';
+import { hidesInformation } from './fogMatchAdmission';
 import { findBrokenEntry, matchRecordHeaderDigest } from './matchRecord';
 import {
   asRows,
@@ -119,7 +119,7 @@ export class MatchRecordExchange {
       head.newest?.sequence !== proven.sequence ||
       head.newest.digest !== proven.digest ||
       matchRecordHeaderDigest(head.header) !== proven.headerDigest ||
-      noPerViewerRevealProjection(this.meta(matchId).config)
+      hidesInformation(this.meta(matchId).config)
     )
       return null;
     return {
@@ -326,8 +326,7 @@ export class MatchRecordExchange {
         null,
         'This device holds no signed record of the match.',
       );
-    if (noPerViewerRevealProjection(this.meta(matchId).config))
-      return fogRefused();
+    if (hidesInformation(this.meta(matchId).config)) return fogRefused();
     const { header, entries, lastSequence } = record;
     const headerDigest = matchRecordHeaderDigest(header);
     const known = provenRecords(this.db);

@@ -7,7 +7,7 @@ import {
   mekChassisIdentityFromUnitData,
 } from '@/engine/adapters/CompendiumAdapter.unitIdentity';
 import { decodeNativeArmorType } from '@/services/conversion/BlkArmorCodes';
-import { normalizeLocation } from '@/services/conversion/MTFParser.mapping';
+import { normalizeLocation } from '@/services/conversion/MTFLocations';
 import {
   getStructurePoints,
   STRUCTURE_POINTS_TABLE,

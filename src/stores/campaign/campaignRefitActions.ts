@@ -20,12 +20,7 @@ import type { UnitState } from '@/unit-editor/unitState';
 import type { MechBuildConfig } from '@/utils/construction/constructionRules/types';
 
 import { wreckClaimRefusal } from '@/lib/campaign/contracts/battleLossCompensation';
-import { resolveUnitConstruction } from '@/lib/campaign/maxState/unitMaxStateResolver';
 import { planetaryCostShare } from '@/lib/campaign/planetaryCostReductions';
-import {
-  loadPublishedDesigns,
-  publishedRefitRefusal,
-} from '@/lib/campaign/refit/publishedRefit';
 import { refitDifficulty, refitTarget } from '@/lib/campaign/refit/refitCheck';
 import { refitCostsQuality } from '@/lib/campaign/refit/refitClass';
 import { refitDesignParts } from '@/lib/campaign/refit/refitDamagedParts';
@@ -258,13 +253,19 @@ export async function commitRefitOrder(
   if (advance.advanced) {
     const refused = supplyRefit(campaign, params.work).refusal;
     if (refused) return { applied: false, reason: refused };
-    const unpublished =
-      campaign.options.publishedRefitsOnly &&
-      publishedRefitRefusal(
+    if (campaign.options.publishedRefitsOnly) {
+      // Loaded on demand: it reads units, which brings the equipment catalog.
+      const { loadPublishedDesigns, publishedRefitRefusal } =
+        await import('@/lib/campaign/refit/publishedRefit');
+      const unpublished = publishedRefitRefusal(
         params.design,
         params.design ? await loadPublishedDesigns(params.design) : [],
       );
-    if (unpublished) return { applied: false, reason: unpublished };
+      if (unpublished) return { applied: false, reason: unpublished };
+    }
+    // Loaded before the save, so a failed load leaves no saved design behind.
+    const { resolveUnitConstruction } =
+      await import('@/lib/campaign/maxState/unitMaxStateResolver');
     const design = await params.saveDesign();
     const construction = await resolveUnitConstruction({
       unitId: params.unitId,

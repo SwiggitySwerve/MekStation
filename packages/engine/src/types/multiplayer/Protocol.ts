@@ -32,6 +32,7 @@ import {
   AIMED_LOCATIONS,
   CALLED_SHOTS_DIRECTIONS,
 } from '@/types/gameplay/CombatLocationTypes';
+import { FOG_DETAILS } from '@/types/gameplay/FogView';
 import { PHYSICAL_ATTACK_LIMBS } from '@/types/gameplay/GameSessionAttackEvents';
 import { GamePhase, GameSide } from '@/types/gameplay/GameSessionCoreTypes';
 import { UNIT_ORDERS } from '@/types/gameplay/GameSessionMovementEvents';
@@ -154,7 +155,7 @@ const DeliveryAckSchema = z.object({
  * (out-of-phase, wrong side, unknown unit, etc.) and either applies +
  * broadcasts the resulting events or replies with an `Error` envelope.
  *
- * Wave 1 supports `Move`, `Stand`, `GoProne`, `ActivateMovementEnhancement`,
+ * Wave 1 supports `Move`, `Stand`, `GoProne`, `ChangeAltitude`, `ActivateMovementEnhancement`,
  * `TorsoTwist`, `ClearTurretJam`,
  * `ClearWeaponJam`, `SwitchStealthArmor`, `SwitchEquipment`, `UnitOrder`, `Attack`, `HexAttack`,
  * `Physical`,
@@ -176,6 +177,8 @@ export const MoveIntentSchema = z.object({
   backwardHexes: z.array(z.number().int().min(1)).max(100).optional(),
   /** A swarmed vehicle's driver shakes the squad off with this move. */
   shakeOffSwarm: z.literal(true).optional(),
+  /** A prone unit turns in its hex and does not get up. */
+  stayProne: z.literal(true).optional(),
   hullDownEntryAttempt: z.boolean().optional(),
 });
 
@@ -187,6 +190,13 @@ const StandIntentSchema = z.object({
 const GoProneIntentSchema = z.object({
   kind: z.literal('GoProne'),
   unitId: z.string().min(1),
+});
+
+/** Climb or descend one level. The server works out the altitude and cost. */
+export const ChangeAltitudeIntentSchema = z.object({
+  kind: z.literal('ChangeAltitude'),
+  unitId: z.string().min(1),
+  direction: z.enum(['up', 'down']),
 });
 
 export const ActivateMovementEnhancementIntentSchema = z.object({
@@ -322,6 +332,17 @@ const WithdrawIntentSchema = z.object({
   edge: z.enum(['north', 'south', 'east', 'west']),
 });
 
+/**
+ * The game master of a match with hidden information tells the other side
+ * where a unit is and how much they know of it. Only a host who holds no side
+ * may send it.
+ */
+const RevealUnitIntentSchema = z.object({
+  kind: z.literal('RevealUnit'),
+  unitId: z.string().min(1),
+  detail: z.enum(FOG_DETAILS),
+});
+
 // ---------------------------------------------------------------------------
 // Wave 3b lobby intents
 // ---------------------------------------------------------------------------
@@ -427,6 +448,7 @@ export const IntentPayloadSchema = z.discriminatedUnion('kind', [
   MoveIntentSchema,
   StandIntentSchema,
   GoProneIntentSchema,
+  ChangeAltitudeIntentSchema,
   ActivateMovementEnhancementIntentSchema,
   TorsoTwistIntentSchema,
   ClearTurretJamIntentSchema,
@@ -444,6 +466,7 @@ export const IntentPayloadSchema = z.discriminatedUnion('kind', [
   ConcedeIntentSchema,
   EjectIntentSchema,
   WithdrawIntentSchema,
+  RevealUnitIntentSchema,
   OccupySeatIntentSchema,
   LeaveSeatIntentSchema,
   ReassignSeatIntentSchema,
@@ -992,6 +1015,8 @@ export const LobbyUpdatedSchema = z.object({
       rules: z.array(z.string()),
       /** Names of the units each seat starts with, by slot id. */
       units: z.record(z.string(), z.array(z.string())),
+      /** Set when the sides do not see everything about each other. */
+      hiddenInformation: z.literal(true).optional(),
     })
     .optional(),
   /**

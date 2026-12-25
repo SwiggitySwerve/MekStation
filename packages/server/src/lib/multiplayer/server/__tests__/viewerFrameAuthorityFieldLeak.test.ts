@@ -47,16 +47,6 @@ import { type IIntent, nowIso } from '@/types/multiplayer/Protocol';
 import { InMemoryMatchStore } from '../InMemoryMatchStore';
 import { ServerMatchHost, type IMatchSocket } from '../ServerMatchHost';
 
-// B14 seam: this suite pins the existing per-viewer fog filter beneath the
-// B14 refusal. Production has no per-viewer reveal projection and refuses.
-jest.mock('@/lib/multiplayer/server/fogMatchAdmission', () => ({
-  ...jest.requireActual<
-    typeof import('@/lib/multiplayer/server/fogMatchAdmission')
-  >('@/lib/multiplayer/server/fogMatchAdmission'),
-  noPerViewerRevealProjection: () => false,
-  matchLacksRevealProjection: async () => false,
-}));
-
 function makeSocket(): IMatchSocket & { sent: IServerMessage[] } {
   const sent: IServerMessage[] = [];
   return {
@@ -180,6 +170,19 @@ describe('viewer frame authority-only fields', () => {
     // "no frame carries the field" would then be vacuously true.
     expect(playerEvents.length).toBeGreaterThan(0);
     expect(opponentEvents.length).toBeGreaterThan(0);
+
+    // Under fog an event is a frame, and what happened is nested inside it.
+    // A shown event's `sequence` is that audience's own count, not the
+    // record's (`viewerFrameRawNegativeSweep`), so it is allowed there.
+    const shown = [...playerEvents, ...opponentEvents].flatMap(
+      (frame) =>
+        (frame.payload as { events: Record<string, unknown>[] }).events,
+    );
+    expect(shown.length).toBeGreaterThan(0);
+    for (const event of shown) {
+      expect(Object.keys(event)).not.toContain('visibility');
+      expect(Object.keys(event)).not.toContain('privateRecordRef');
+    }
 
     for (const event of [...playerEvents, ...opponentEvents]) {
       for (const field of AUTHORITY_ONLY_EVENT_FIELDS) {

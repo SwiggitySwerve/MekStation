@@ -10,8 +10,11 @@ import { useCampaignStore } from '@/stores/campaign/useCampaignStore';
 
 export function EndContractButton({
   contract,
+  battleOpen = false,
 }: {
   readonly contract: IContract;
+  /** A battle of it is being fought, or its result is not counted yet. */
+  readonly battleOpen?: boolean;
 }): React.ReactElement | null {
   const campaign = useStore(useCampaignStore(), (state) => state.campaign);
   const [asking, setAsking] = useState(false);
@@ -20,8 +23,14 @@ export function EndContractButton({
 
   return (
     <>
+      {battleOpen && (
+        <p className="text-text-theme-secondary self-center text-sm">
+          Finish the battle first.
+        </p>
+      )}
       <Button
         className="border-red-500/50 text-red-400"
+        disabled={battleOpen}
         onClick={() => setAsking(true)}
         data-testid={`contract-end-${contract.id}`}
       >

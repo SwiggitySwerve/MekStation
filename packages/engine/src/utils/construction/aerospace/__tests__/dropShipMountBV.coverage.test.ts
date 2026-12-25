@@ -1,6 +1,6 @@
 import { getNativeAmmoBVGroup } from '@/utils/construction/battleValueAmmo';
 
-import { resolveDropShipMountBV } from '../dropShipMountBV';
+import { resolveLargeAerospaceMountBV } from '../dropShipMountBV';
 import { calculateLargeAerospaceFirePool } from '../largeAerospaceFirePool';
 
 describe('large-craft mount coverage (MegaMek 48fcb2f64)', () => {
@@ -8,7 +8,7 @@ describe('large-craft mount coverage (MegaMek 48fcb2f64)', () => {
     ids.map((equipmentId) => ({ equipmentId, location }));
 
   it('links Union (3055) Artemis to the first unlinked launcher, retaining raw ammo caps', () => {
-    const result = resolveDropShipMountBV(
+    const result = resolveLargeAerospaceMountBV(
       mounts([
         'b-lrm-20',
         'lrm-20',
@@ -27,7 +27,7 @@ describe('large-craft mount coverage (MegaMek 48fcb2f64)', () => {
   });
 
   it('links Clan and rear Artemis by physical location, ignoring the modifier rear flag like Java', () => {
-    const result = resolveDropShipMountBV(
+    const result = resolveLargeAerospaceMountBV(
       mounts(
         ['b-cllrm20', 'r-cllrm20', 'r-clartemisiv', 'clartemisiv'],
         'LEFT_SIDE',
@@ -49,14 +49,14 @@ describe('large-craft mount coverage (MegaMek 48fcb2f64)', () => {
   ])(
     'values real DropShip weapon %s once through the catalog',
     (id, bv, heat) => {
-      const result = resolveDropShipMountBV(mounts([id]));
+      const result = resolveLargeAerospaceMountBV(mounts([id]));
       expect(result.unresolved).toEqual([]);
       expect(result.arcs[0]).toMatchObject({ weaponBV: bv, heat });
     },
   );
 
   it('values Gauss bins and shares LB-X slug/cluster caps, independently per arc', () => {
-    const result = resolveDropShipMountBV([
+    const result = resolveLargeAerospaceMountBV([
       ...mounts([
         'b-isgaussrifle',
         'is-gauss-ammo:16',
@@ -83,7 +83,7 @@ describe('large-craft mount coverage (MegaMek 48fcb2f64)', () => {
   ])(
     'values capital catalog weapon %s without a damage-scale multiplier',
     (id, battleValue) => {
-      const result = resolveDropShipMountBV(mounts([id]));
+      const result = resolveLargeAerospaceMountBV(mounts([id]));
       expect(result.unresolved).toEqual([]);
       expect(result.arcs[0].weaponBV).toBe(battleValue);
     },
@@ -91,12 +91,12 @@ describe('large-craft mount coverage (MegaMek 48fcb2f64)', () => {
 
   it('excludes represented screen launchers from offense', () => {
     expect(
-      resolveDropShipMountBV(mounts(['b-screen-launcher'])).unresolved,
+      resolveLargeAerospaceMountBV(mounts(['b-screen-launcher'])).unresolved,
     ).toHaveLength(0);
   });
 
   it('accepts naval C3 on the hull without inventing a firing arc or force bonus', () => {
-    const result = resolveDropShipMountBV(mounts(['isnc3'], 'HULL'));
+    const result = resolveLargeAerospaceMountBV(mounts(['isnc3'], 'HULL'));
     expect(result.unresolved).toEqual([]);
     expect(result.arcs.every((a) => a.weaponBV === 0)).toBe(true);
   });
@@ -104,14 +104,14 @@ describe('large-craft mount coverage (MegaMek 48fcb2f64)', () => {
   it('rejects an orphan Artemis and leaves the input untouched', () => {
     const input = mounts(['isartemisiv']);
     const before = JSON.stringify(input);
-    expect(resolveDropShipMountBV(input).unresolved).toHaveLength(1);
+    expect(resolveLargeAerospaceMountBV(input).unresolved).toHaveLength(1);
     expect(JSON.stringify(input)).toBe(before);
   });
 
   it('does not treat an ammunition-only catalog identity as a weapon', () => {
-    expect(resolveDropShipMountBV(mounts(['gauss'])).unresolved).toHaveLength(
-      1,
-    );
+    expect(
+      resolveLargeAerospaceMountBV(mounts(['gauss'])).unresolved,
+    ).toHaveLength(1);
   });
 });
 

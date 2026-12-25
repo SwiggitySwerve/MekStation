@@ -23,11 +23,6 @@ import type { IMaxStateRosterUnit } from '@/lib/campaign/maxState/unitMaxStateRe
 import type { ICampaign } from '@/types/campaign/Campaign';
 
 import { fetchAssignedDesign } from '@/lib/campaign/fetchAssignedDesign';
-import {
-  matchesAssignedMaxima,
-  reconcileAssignedUnitMaxStates,
-  resolveMissingUnitMaxStates,
-} from '@/lib/campaign/maxState/unitMaxStateResolver';
 
 import {
   getCampaignStoreForRoster,
@@ -52,6 +47,12 @@ export async function prepareCampaignUnitMaxStates(
   persistedCampaignId?: string,
 ): Promise<ICampaign['unitMaxStates']> {
   if (units.length === 0) return existing;
+  // Loaded when first needed: it brings the equipment catalog.
+  const {
+    matchesAssignedMaxima,
+    reconcileAssignedUnitMaxStates,
+    resolveMissingUnitMaxStates,
+  } = await import('@/lib/campaign/maxState/unitMaxStateResolver');
   if (persistedCampaignId) {
     const changes = await reconcileAssignedUnitMaxStates(
       units,

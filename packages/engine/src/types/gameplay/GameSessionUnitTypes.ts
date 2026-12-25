@@ -15,6 +15,7 @@ import type { TurretType } from '../unit/VehicleInterfaces';
 import type { IAmmoConstructionInit } from './AmmoTypes';
 import type { ICrewFatigue } from './CrewFatigue';
 import type { IEnvironmentalConditions } from './EnvironmentalConditions';
+import type { FogDetail } from './FogView';
 import type { GameSide } from './GameSessionCoreTypes';
 import type { IUnitGameState } from './GameSessionStateTypes';
 import type { MovementMotiveMode, RangeBracket } from './HexGridInterfaces';
@@ -43,6 +44,10 @@ export interface IGameConfig {
   readonly neuralInterfaceMode?: string | null;
   /** Double-blind tactical visibility mode for multiplayer/fog-aware UIs. */
   readonly fogOfWar?: boolean;
+  /** With hidden information: the most a side learns of an enemy unit. Absent: all. */
+  readonly fogDetail?: FogDetail;
+  /** How far from the middle row each side starts. Absent: the usual rows. */
+  readonly deployRow?: number;
   /** Environmental conditions (default: standard daylight, 1.0g, etc.) */
   readonly environmentalConditions?: IEnvironmentalConditions;
   /**
@@ -220,6 +225,7 @@ export interface IGameUnit {
   readonly hasTSM?: boolean;
   readonly hasIndustrialTSM?: IUnitGameState['hasIndustrialTSM'];
   readonly hasIndustrialStructure?: IUnitGameState['hasIndustrialStructure'];
+  readonly standsWithoutHeat?: IUnitGameState['standsWithoutHeat'];
   /** MASC construction flag; active use is represented separately. */
   readonly hasMASC?: boolean;
   /** Supercharger construction flag; active use is represented separately. */
@@ -516,6 +522,11 @@ export interface IGameUnit {
     readonly dogfightWith?: string;
   };
   readonly infantryInit?: import('@/types/unit/PersonnelInterfaces').IInfantry;
+  /**
+   * Altitude at the start of a squad or platoon that may land: 1 flying.
+   * Absent in a battle recorded before it, and for units that cannot land.
+   */
+  readonly infantryAltitude?: number;
   readonly protoMechInit?: {
     readonly chassisType: import('@/types/unit/ProtoMechInterfaces').ProtoChassis;
     readonly hasMainGun: boolean;

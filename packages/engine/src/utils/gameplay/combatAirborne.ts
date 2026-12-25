@@ -4,6 +4,8 @@ import type { ITerrainFeature } from '@/types/gameplay/TerrainTypes';
 import { TerrainType } from '@/types/gameplay/TerrainTypes';
 import { GroundMotionType } from '@/types/unit/BaseUnitInterfaces';
 
+import { squadAltitude } from './movement/squadFlight';
+
 type RepresentedAirborneUnit = Pick<IUnitGameState, 'combatState'> &
   Partial<Pick<IUnitGameState, 'destroyed'>>;
 
@@ -34,16 +36,21 @@ function isRepresentedAirborneVTOLOrWiGE(
   terrainFeatures: readonly ITerrainFeature[] = [],
 ): boolean | undefined {
   const combat = unit.combatState;
-  if (combat?.kind !== 'vehicle') return undefined;
-  const destroyed = unit.destroyed === true || combat.state.destroyed === true;
-  if (destroyed) return false;
-  const { motionType, altitude: elevation } = combat.state;
-  if (
-    motionType !== GroundMotionType.VTOL &&
-    motionType !== GroundMotionType.WIGE
-  ) {
-    return false;
+  let elevation = squadAltitude(unit);
+  if (combat?.kind === 'vehicle') {
+    const { motionType, altitude, destroyed } = combat.state;
+    if (
+      destroyed === true ||
+      (motionType !== GroundMotionType.VTOL &&
+        motionType !== GroundMotionType.WIGE)
+    ) {
+      return false;
+    }
+    elevation = altitude;
+  } else if (combat?.kind !== 'squad' && combat?.kind !== 'platoon') {
+    return undefined;
   }
+  if (unit.destroyed === true) return false;
   if (elevation === undefined) return undefined;
   if (elevation <= 0) return false;
   return !isOnOrInStructure(terrainFeatures, elevation);
@@ -81,10 +88,7 @@ export function deriveTargetIsAirborne(
     return isRepresentedAerospaceAirborne(unit);
   }
 
-  if (combat.kind === 'vehicle') {
-    return isRepresentedAirborneVTOLOrWiGE(unit, terrainFeatures);
-  }
-
-  // Other families have no established native flight/elevation mapping here.
-  return undefined;
+  // A vehicle, or a squad or platoon with a recorded altitude. Other families
+  // have no established native flight/elevation mapping here.
+  return isRepresentedAirborneVTOLOrWiGE(unit, terrainFeatures);
 }

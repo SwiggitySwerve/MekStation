@@ -46,13 +46,6 @@ const VEHICLE_MAX_ENGINE_RATING = 400;
  */
 export { NON_FUSION_ENGINE_TYPES } from '@/types/construction/EngineType';
 
-/**
- * Check if an engine type is fusion-powered
- */
-export function isVehicleFusionEngine(engineType: VehicleEngineType): boolean {
-  return isFusionEngineType(engineType);
-}
-
 /** One row of `suspension.json`. */
 interface SuspensionRule {
   tiers: number[][];

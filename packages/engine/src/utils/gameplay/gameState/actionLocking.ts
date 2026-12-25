@@ -57,7 +57,7 @@ export function applyMovementDeclared(
   const prone =
     payload.hullDownEntryAttempt === true
       ? false
-      : goProneMovement
+      : goProneMovement || payload.stayProne === true
         ? true
         : payload.standUpAttempt === true
           ? payload.standUpSucceeded !== true
@@ -253,15 +253,16 @@ function applyVehicleAltitudeField(
     return target;
   }
   const combatState = target.combatState;
-  if (
-    !combatState ||
-    typeof combatState !== 'object' ||
-    (combatState as { readonly kind?: unknown }).kind !== 'vehicle'
-  ) {
+  const kind =
+    combatState && typeof combatState === 'object'
+      ? (combatState as { readonly kind?: unknown }).kind
+      : undefined;
+  // A squad or platoon that may land records its altitude in the same field.
+  if (kind !== 'vehicle' && kind !== 'squad' && kind !== 'platoon') {
     return target;
   }
   const vehicleState = combatState as {
-    readonly kind: 'vehicle';
+    readonly kind: 'vehicle' | 'squad' | 'platoon';
     readonly state: Record<string, unknown>;
   };
   return {

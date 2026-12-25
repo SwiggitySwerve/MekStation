@@ -98,6 +98,11 @@ const UNIT_ORDERS: {
   }),
   Stand: (unitId) => ({ kind: 'Stand', unitId }),
   GoProne: (unitId) => ({ kind: 'GoProne', unitId }),
+  ChangeAltitude: (unitId) => ({
+    kind: 'ChangeAltitude',
+    unitId,
+    direction: 'up',
+  }),
   ActivateMovementEnhancement: (unitId) => ({
     kind: 'ActivateMovementEnhancement',
     unitId,
@@ -153,6 +158,7 @@ const UNIT_ORDERS: {
   Pass: (unitId) => ({ kind: 'Pass', unitId }),
   Eject: (unitId) => ({ kind: 'Eject', unitId }),
   Withdraw: (unitId) => ({ kind: 'Withdraw', unitId, edge: 'north' }),
+  RevealUnit: (unitId) => ({ kind: 'RevealUnit', unitId, detail: 'exact' }),
 };
 
 describe('whose unit an order may move', () => {

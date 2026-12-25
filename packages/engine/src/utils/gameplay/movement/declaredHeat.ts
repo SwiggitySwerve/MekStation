@@ -1,23 +1,79 @@
 import { STAND_UP_HEAT } from '@/constants/heat';
 import {
   GameEventType,
+  MovementType,
   PSRTrigger,
   type IGameEvent,
   type IMovementDeclaredPayload,
   type IPSRResolvedPayload,
+  type IUnitGameState,
   type IUnitStoodPayload,
 } from '@/types/gameplay';
 
+import { tracksHeat } from '../damage/plasmaCannon';
+import { movementAttemptsStandUp } from '../standUpRules';
+import { isExplicitQuadVeeVehicleMode } from './runtimeConversionMode';
+
 /**
- * Heat of the unit's tries to stand up, passed or failed, which no
- * declaration records (MegaMek 48fcb2f64 MovePathHandler.java:3037-3047). A
- * unit that cannot stand at all has not tried (MoveStep.java:2622-2676).
+ * Heat one try to stand costs this unit. A unit without a heat scale pays
+ * nothing, nor does an IndustrialMech on a combustion or fuel cell engine
+ * (MegaMek 48fcb2f64 MovePathHandler.java:3040-3047).
+ */
+export function standUpHeatCost(
+  unit: Pick<IUnitGameState, 'combatState' | 'standsWithoutHeat'> & {
+    readonly unitType?: IUnitGameState['unitType'];
+  },
+): number {
+  return tracksHeat(unit) && !unit.standsWithoutHeat ? STAND_UP_HEAT : 0;
+}
+
+/**
+ * Whether getting out of hull-down is a 'Mech getting up (Entity.java:9074-9110),
+ * not a QuadVee in vehicle mode driving out.
+ */
+function getsUpFromHullDown(
+  unit: Parameters<typeof isExplicitQuadVeeVehicleMode>[0],
+): boolean {
+  return !isExplicitQuadVeeVehicleMode(unit);
+}
+
+/** Whether a move order makes the unit get up: from prone or from hull-down. */
+export function getsUpForOrder(
+  unit: Pick<IUnitGameState, 'prone' | 'hullDown'> &
+    Parameters<typeof isExplicitQuadVeeVehicleMode>[0],
+  movementType: MovementType,
+): boolean {
+  return (
+    movementAttemptsStandUp(unit, movementType) ||
+    (unit.hullDown === true &&
+      movementType !== MovementType.Jump &&
+      movementType !== MovementType.Stationary &&
+      getsUpFromHullDown(unit))
+  );
+}
+
+/**
+ * Heat of the unit's tries to get up this turn, which no declaration records:
+ * each try to stand, passed or failed (MovePathHandler.java:3037-3047), and
+ * each move that left hull-down. A unit that cannot stand at all has not tried
+ * (MoveStep.java:2622-2676).
  */
 export function standUpTryHeat(
   turnEvents: readonly IGameEvent[],
-  unitId: string,
+  unit: IUnitGameState,
 ): number {
+  const unitId = unit.id;
   const tries = turnEvents.filter((event) => {
+    if (event.type === GameEventType.MovementDeclared) {
+      const move = event.payload as IMovementDeclaredPayload;
+      // A declaration that records a stand has that try's own event.
+      return (
+        move.unitId === unitId &&
+        move.hullDownExitAttempt === true &&
+        move.standUpAttempt !== true &&
+        getsUpFromHullDown(unit)
+      );
+    }
     if (event.type === GameEventType.PSRResolved) {
       const roll = event.payload as IPSRResolvedPayload;
       return (
@@ -33,7 +89,7 @@ export function standUpTryHeat(
       stood.unitId === unitId && stood.automaticSuccessReason !== undefined
     );
   });
-  return tries.length * STAND_UP_HEAT;
+  return tries.length * standUpHeatCost(unit);
 }
 
 /** Read the committed heat before any conversion or movement reserves were cleared.

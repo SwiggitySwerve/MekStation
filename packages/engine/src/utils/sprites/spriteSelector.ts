@@ -75,25 +75,3 @@ export function selectSprite(input: SpriteSelectorInput): ISpriteBundle {
     archetype,
   };
 }
-
-/**
- * Enumerate every (archetype × weight) combination the catalog covers.
- * Used by tests to assert 100% coverage.
- */
-export const ALL_SPRITE_COMBOS: ReadonlyArray<{
-  archetype: ChassisArchetype;
-  weight: SpriteWeightBucket;
-}> = Object.freeze([
-  { archetype: 'humanoid', weight: 'light' },
-  { archetype: 'humanoid', weight: 'medium' },
-  { archetype: 'humanoid', weight: 'heavy' },
-  { archetype: 'humanoid', weight: 'assault' },
-  { archetype: 'quad', weight: 'light' },
-  { archetype: 'quad', weight: 'medium' },
-  { archetype: 'quad', weight: 'heavy' },
-  { archetype: 'quad', weight: 'assault' },
-  { archetype: 'lam', weight: 'light' },
-  { archetype: 'lam', weight: 'medium' },
-  { archetype: 'lam', weight: 'heavy' },
-  { archetype: 'lam', weight: 'assault' },
-]);
