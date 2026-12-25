@@ -344,7 +344,7 @@ describe('CreateCampaignPage submit roster persistence', () => {
         severity: 'blocker',
         subjectId: 'unit-light',
         message: 'No pilot assigned. Assign one before launch.',
-        actionLabel: 'Assign pilot',
+        actionLabel: 'Assign Pilot',
         actionHref:
           '/gameplay/campaigns/campaign-roster/personnel?intent=assign-pilot&unit=unit-light',
       },

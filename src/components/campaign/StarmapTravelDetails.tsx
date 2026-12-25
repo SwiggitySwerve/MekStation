@@ -149,7 +149,7 @@ export function StarmapLensDetails({
           },
           {
             label: 'Planet',
-            value: lens.planet || 'Normal Gravity and Air',
+            value: lens.planet,
           },
         ]}
       />

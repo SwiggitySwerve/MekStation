@@ -13,7 +13,7 @@ import {
   expectCanonicalAtlasStoredConfiguration,
 } from './fixtures/campaignUnits';
 import { seedCampaignWithRoster } from './helpers/campaignSeeders';
-import { seedLedgerCharge } from './helpers/gmLedger';
+import { seedLedgerCharge, stampGuestCoopSession } from './helpers/gmLedger';
 import {
   beginPlayerMovement,
   plotGroundRoute,
@@ -364,7 +364,7 @@ async function captureMissionReadinessScreens(
       page.getByTestId(
         `mission-readiness-action-${ATLAS_AS7_D_E2E_UNIT_ID}-pilot_unassigned`,
       ),
-    ).toContainText('Assign pilot');
+    ).toContainText('Assign Pilot');
     await expect(
       page.getByTestId('mission-readiness-panel').getByRole('alert'),
     ).toContainText('No pilot assigned. Assign one before launch.');
@@ -439,38 +439,7 @@ async function captureMissionReadinessScreens(
   }
 }
 
-async function stampGuestCoopSession(page: Page): Promise<void> {
-  await page.evaluate(() => {
-    type CampaignStoreApi = {
-      getState: () => {
-        updateCampaign: (updates: Record<string, unknown>) => void;
-      };
-    };
-    type ExposedCampaignStore = CampaignStoreApi | (() => CampaignStoreApi);
-
-    const stores = (
-      window as unknown as {
-        __ZUSTAND_STORES__?: {
-          campaign?: ExposedCampaignStore;
-        };
-      }
-    ).__ZUSTAND_STORES__;
-
-    if (!stores?.campaign) {
-      throw new Error('Campaign store not exposed');
-    }
-
-    const exposed = stores.campaign;
-    const store = 'getState' in exposed ? exposed : exposed();
-    store.getState().updateCampaign({
-      coopSession: {
-        mode: 'guest',
-        roomCode: 'GUESTGM',
-        hostMatchId: 'match-gm-ledger-host',
-      },
-    });
-  });
-}
+const GUEST_VISIBLE_CORRECTION = 'Funds corrected by +2,500 C-bills.';
 
 async function captureGmLedgerScreens(
   page: Page,
@@ -513,6 +482,17 @@ async function captureGmLedgerScreens(
       routeKind: 'product',
     });
 
+    // The guest reads the saved record, so the correction must be in it.
+    await expect
+      .poll(
+        () =>
+          page.evaluate(
+            async (id) => (await fetch(`/api/campaigns/${id}`)).text(),
+            campaignId,
+          ),
+        { timeout: 20_000 },
+      )
+      .toContain(GUEST_VISIBLE_CORRECTION);
     await stampGuestCoopSession(page);
     await page.goto(`/gameplay/campaigns/${campaignId}/gm-ledger`, {
       waitUntil: 'domcontentloaded',
@@ -521,6 +501,9 @@ async function captureGmLedgerScreens(
     await expect(
       page.getByTestId('gm-ledger-player-only-notice'),
     ).toBeVisible();
+    await expect(page.getByTestId('gm-ledger-player-log')).toContainText(
+      GUEST_VISIBLE_CORRECTION,
+    );
     await captureEvidence(page, manifestScreens, {
       file: '08-gm-ledger-guest-redacted.png',
       readyLocator: page.getByTestId('gm-ledger-player-only-notice'),

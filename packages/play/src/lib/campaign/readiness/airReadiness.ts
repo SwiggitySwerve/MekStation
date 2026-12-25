@@ -15,16 +15,19 @@ import { readUnitDesign } from '../maxState/readUnitDesign';
 
 export type BattleAir = Pick<IEnvironmentalConditions, 'atmosphere' | 'taint'>;
 
+/** The battle's air when some unit could die in it. */
+export const harmfulBattleAir = (
+  battle: IContractBattle | undefined,
+): BattleAir | undefined =>
+  harmfulAir(battle && battleSetup(battle).mapConfig.conditions);
+
 /** Why each unit cannot go, by unit id. */
 export type AirRefusals = ReadonlyMap<string, string>;
 
 export const NO_AIR_REFUSALS: AirRefusals = new Map();
 
-/** The battle's air when some unit could die in it. */
-export function harmfulAir(
-  battle: IContractBattle | undefined,
-): BattleAir | undefined {
-  const air = battle && battleSetup(battle).mapConfig.conditions;
+/** The air when some unit could die in it. */
+export function harmfulAir(air: BattleAir | undefined): BattleAir | undefined {
   return air && (air.taint || isAirless(air.atmosphere))
     ? { atmosphere: air.atmosphere, taint: air.taint }
     : undefined;

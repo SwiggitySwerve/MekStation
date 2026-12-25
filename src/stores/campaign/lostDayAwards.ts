@@ -1,149 +1,90 @@
 /**
  * The vault writes of a co-op day whose save got no answer.
  *
- * Such a day is taken back here although the server may have stored it. Its
- * awards and battle records are not in the campaign's record, so when the page
- * later finds that very save on the server they are put back and sent. Each
- * unanswered try at a day is kept, as any of them can be the one the server
- * took; the others go once one is found, or once the day stands here and has
- * sent its own. They are kept in memory: a page closed in between does not
- * send them.
+ * Such a day is taken back here although the server may have stored it, and
+ * its pilots' awards and battle records with it. The vault is then behind the
+ * server, and a pilot saved from it would lose them. So the pilots are read
+ * again once the page holds a later record of the campaign, and before a day is
+ * computed on it. When that record is the very save, what the day wrote is put
+ * back, sent and announced instead; a pilot never has it twice.
+ *
+ * Each unanswered try at a day is kept, as any of them can be the one the
+ * server took. They are kept in memory: a page opened anew reads the pilots.
  */
-import type { IDayEvent } from '@/lib/campaign/dayPipeline';
-import type { IPilotAward } from '@/types/award';
-import type { ICampaign } from '@/types/campaign/Campaign';
-import type { IPilot, IPilotBattleRecord } from '@/types/pilot';
+import type { IDayPilotRecords } from '@/lib/campaign/personnel/dayPilotRecords';
 
+import { withPilotRecords } from '@/lib/campaign/personnel/dayPilotRecords';
 import { usePilotStore } from '@/stores/usePilotStore';
 
 import type { IDayAdvanceSnapshot } from './dayAdvanceSnapshot';
 
-import { sendDayAwards } from './campaignDayCommit';
 import { getCampaignStoreForRoster } from './campaignStoreAccessor';
-
-interface IVaultGain {
-  readonly awards: readonly IPilotAward[];
-  readonly records: readonly IPilotBattleRecord[];
-}
+import { useCampaignPersistenceStore } from './useCampaignPersistenceStore';
 
 interface ILostDay {
   readonly campaignId: string;
-  /** The date the day started on. */
-  readonly startedOn: number;
+  /** The version of the record the day started from. */
+  readonly baseVersion: number;
   readonly stopWaiting: () => void;
 }
 
 let lostDays: readonly ILostDay[] = [];
 
-/** Drop the kept days of a campaign, except those started on `exceptOn`. */
-export function dropLostDayAwards(campaignId: string, exceptOn?: Date): void {
+/** Drop the kept days of a campaign. */
+export function dropLostDayAwards(campaignId: string): void {
   lostDays = lostDays.filter((day) => {
-    if (day.campaignId !== campaignId || day.startedOn === exceptOn?.getTime())
-      return true;
+    if (day.campaignId !== campaignId) return true;
     day.stopWaiting();
     return false;
   });
 }
 
 /**
- * Keep what the day wrote to the vault until the campaign's record is the save
- * `sent`, then write and send it once. A kept day that started on another date
- * is over.
+ * Read the pilots again when the campaign's record moved on since an unanswered
+ * day, which may have been what moved it. On the same record there is nothing
+ * to read: the next save finds out whether the day arrived.
+ */
+export async function readPilotsAfterLostDay(
+  campaignId: string,
+): Promise<void> {
+  const { baseVersion } = useCampaignPersistenceStore.getState();
+  if (
+    lostDays.some(
+      (day) => day.campaignId === campaignId && day.baseVersion < baseVersion,
+    )
+  )
+    await usePilotStore.getState().loadPilots();
+}
+
+/**
+ * Keep the `records` of an attempt whose save, `appliedCampaign`, got no
+ * answer, until the campaign's record moves on. `send` sends and announces the
+ * awards of the day.
  */
 export function keepLostDayAwards(
-  sent: Pick<ICampaign, 'id' | 'updatedAt'>,
-  { campaign: base, vaultPilots, appliedVaultPilots }: IDayAdvanceSnapshot,
-  events: readonly IDayEvent[],
+  { appliedCampaign: sent, baseVersion }: IDayAdvanceSnapshot,
+  records: readonly IDayPilotRecords[],
+  send: () => void,
 ): void {
-  dropLostDayAwards(sent.id, base.currentDate);
   const store = getCampaignStoreForRoster();
-  const before = new Map(vaultPilots.map((pilot) => [pilot.id, pilot]));
-  const gains = new Map(
-    appliedVaultPilots.flatMap((pilot): [string, IVaultGain][] => {
-      const gain = vaultGain(before.get(pilot.id), pilot);
-      return gain ? [[pilot.id, gain]] : [];
-    }),
-  );
-  if (!store || gains.size === 0) return;
-  const stopWaiting = store.subscribe(({ campaign, dayAdvanceInFlight }) => {
-    if (
-      dayAdvanceInFlight ||
-      campaign?.id !== sent.id ||
-      campaign.updatedAt !== sent.updatedAt
-    )
-      return;
-    dropLostDayAwards(sent.id);
-    usePilotStore.setState((state) => ({
-      pilots: state.pilots.map((pilot) => {
-        const gain = gains.get(pilot.id);
-        return gain ? withGain(pilot, gain) : pilot;
-      }),
-    }));
-    sendDayAwards(events);
+  if (!store || records.length === 0) return;
+  const gains = new Map(records.map((one) => [one.pilotId, one]));
+  const stopWaiting = store.subscribe((state) => {
+    const { campaign, cachedCampaignKey, dayAdvanceInFlight } = state;
+    if (dayAdvanceInFlight || campaign?.id !== sent.id) return;
+    if (campaign.updatedAt === sent.updatedAt) {
+      dropLostDayAwards(sent.id);
+      usePilotStore.setState(({ pilots }) => ({
+        pilots: pilots.map((pilot) => {
+          const gain = gains.get(pilot.id);
+          return gain ? withPilotRecords(pilot, gain) : pilot;
+        }),
+      }));
+      send();
+    } else if ((cachedCampaignKey?.revision ?? 0) > baseVersion) {
+      dropLostDayAwards(sent.id);
+      void usePilotStore.getState().loadPilots();
+    }
   });
-  lostDays = [
-    ...lostDays,
-    {
-      campaignId: sent.id,
-      startedOn: base.currentDate.getTime(),
-      stopWaiting,
-    },
-  ];
-}
-
-function vaultGain(
-  before: IPilot | undefined,
-  after: IPilot,
-): IVaultGain | null {
-  if (
-    before?.awards === after.awards &&
-    before?.battleRecords === after.battleRecords
-  )
-    return null;
-  const awards = (after.awards ?? []).flatMap((award) => {
-    const held = before?.awards?.find(
-      ({ awardId }) => awardId === award.awardId,
-    );
-    const timesEarned = award.timesEarned - (held?.timesEarned ?? 0);
-    // One battle for each time it was earned in one.
-    const matchIds = award.context.matchIds?.slice(
-      held?.context.matchIds?.length ?? 0,
-    );
-    const context = { ...award.context, ...(matchIds && { matchIds }) };
-    return timesEarned > 0 ? [{ ...award, context, timesEarned }] : [];
-  });
-  const held = new Set(before?.battleRecords?.map(({ matchId }) => matchId));
-  const records = (after.battleRecords ?? []).filter(
-    ({ matchId }) => !held.has(matchId),
-  );
-  return awards.length || records.length ? { awards, records } : null;
-}
-
-/** `pilot`, who may have changed since the day was taken back, with its gain. */
-function withGain(pilot: IPilot, { awards, records }: IVaultGain): IPilot {
-  const next = [...(pilot.awards ?? [])];
-  for (const award of awards) {
-    const index = next.findIndex(({ awardId }) => awardId === award.awardId);
-    const held = next[index];
-    if (held) {
-      const matchIds = [
-        ...(held.context.matchIds ?? []),
-        ...(award.context.matchIds ?? []),
-      ];
-      next[index] = {
-        ...held,
-        timesEarned: held.timesEarned + award.timesEarned,
-        ...(matchIds.length && { context: { ...held.context, matchIds } }),
-      };
-    } else next.push(award);
-  }
-  const known = new Set(pilot.battleRecords?.map(({ matchId }) => matchId));
-  const added = records.filter(({ matchId }) => !known.has(matchId));
-  return {
-    ...pilot,
-    awards: next,
-    ...(added.length && {
-      battleRecords: [...(pilot.battleRecords ?? []), ...added],
-    }),
-  };
+  lostDays = [...lostDays, { campaignId: sent.id, baseVersion, stopWaiting }];
 }
