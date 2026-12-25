@@ -80,7 +80,8 @@ after them.
 - One still up walks the rest of its route (`md.clear()` empties the path, but
   the loop runs over a copy). If the blast came before its last step and it
   used less than its run MP, it acts again: `MovementInterrupted` with the cause
-  `mine`. The computer and the simulator end the move there.
+  `mine`. A vehicle that then fails to back over a level stays put, but acts
+  again all the same.
 - With the advanced probe rule the unit searches for hidden mines from every hex
   it enters, before the mines of that hex. A find does not stop it either: it
   walks on and acts again (`:4042`, `:1888`), with the cause `probe`. MegaMek

@@ -197,7 +197,7 @@ export function minesOnTheWay(move: IMidMove): IMovesMines {
       const { ended, session } = through;
       if (ended && leavesMpToUse(ended.cause)) return through;
       // A slide ends the turn in spite of a blast, but not of a find (:1888).
-      const byMine = blasted && !ended;
+      const byMine = blasted && (!ended || ended.cause === 'backing');
       if (!byMine && !found) return through;
       return {
         ...through,
