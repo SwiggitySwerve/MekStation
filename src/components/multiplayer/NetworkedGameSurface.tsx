@@ -765,6 +765,7 @@ function NetworkedBattle({
           unitNames={unitNames}
           paused={paused || status !== 'ready'}
           hidden={seesAll}
+          canRewind={playsAsHost && rewind.ask !== undefined}
           onCorrect={(corrections) =>
             onSendGameIntent(gmCorrectionIntent(playerId, corrections))
           }

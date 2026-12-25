@@ -5,6 +5,7 @@ import type {
   IGameSession,
   IGmCorrectionAppliedPayload,
   IPhysicalAttackResolvedPayload,
+  IUnitGameState,
 } from '@/types/gameplay';
 
 import { GameEventType } from '@/types/gameplay';
@@ -45,6 +46,10 @@ export interface IGmAttackRuling {
   readonly location?: string;
   readonly damage?: number;
 }
+
+/** Only a BattleMech or a vehicle takes an attack at one of its locations. */
+const isRuledTarget = ({ combatState }: IUnitGameState): boolean =>
+  !combatState || combatState.kind === 'vehicle';
 
 const STANDS = 'Change what the attack did. This is how it stands.';
 
@@ -106,7 +111,7 @@ export function correctableAttacks(
     const target = attack && units[attack.targetId];
     if (
       !target ||
-      !heldDamageValues(target) ||
+      !isRuledTarget(target) ||
       !getUnitOperability(target).onField
     )
       return [];
