@@ -536,7 +536,8 @@ function resolveDeclaration(
             ammoBinIdForResolved,
           ),
         );
-      if (volley) volley.push(miss);
+      // A TAG that waited would still be pending for the other shots' pass.
+      if (volley && !isTagShot(weaponId, weaponName)) volley.push(miss);
       else currentSession = miss(currentSession);
     }
   }
