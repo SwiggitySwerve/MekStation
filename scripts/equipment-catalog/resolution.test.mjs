@@ -134,7 +134,7 @@ async function capture(root, inputs) {
       'packages/engine/src/services/equipment/EquipmentLookupService',
     ),
   );
-  const { restoreCriticalSlotEquipment } = require(
+  const { restoreCriticalSlotEquipmentWithDiagnostics } = require(
     resolve(
       root,
       'packages/engine/src/services/units/unitLoaderService/criticalSlotEquipment',
@@ -206,17 +206,23 @@ async function capture(root, inputs) {
       resolveEquipmentId(name, TechBase.INNER_SPHERE, 'mixed', [name])
         .equipmentDef?.id,
     unitLoaderAmmoIS: (name) =>
-      restoreCriticalSlotEquipment(
+      restoreCriticalSlotEquipmentWithDiagnostics(
         [],
         [],
         TechBase.INNER_SPHERE,
         'inner_sphere',
         { RIGHT_TORSO: [name] },
-      )[0]?.equipmentId,
+      ).equipment[0]?.equipmentId,
     unitLoaderAmmoClan: (name) =>
-      restoreCriticalSlotEquipment([], [], TechBase.CLAN, 'clan', {
-        RIGHT_TORSO: [name],
-      })[0]?.equipmentId,
+      restoreCriticalSlotEquipmentWithDiagnostics(
+        [],
+        [],
+        TechBase.CLAN,
+        'clan',
+        {
+          RIGHT_TORSO: [name],
+        },
+      ).equipment[0]?.equipmentId,
     normalizer: (name) => {
       const id = bv.normalizeEquipmentId(name);
       return catalogsLoader.loadCatalogForEquipmentId(name).has(id) ? id : null;

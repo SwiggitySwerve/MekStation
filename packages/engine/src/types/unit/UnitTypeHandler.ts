@@ -108,13 +108,6 @@ export interface IUnitTypeHandler<T extends IBaseUnit = IBaseUnit> {
   serialize(unit: T): IUnitSerializeResult;
 
   /**
-   * Deserialize from standard format to unit interface
-   * @param serialized Serialized unit data
-   * @returns Parse result with unit or errors
-   */
-  deserialize(serialized: ISerializedUnit): IUnitParseResult<T>;
-
-  /**
    * Validate a unit according to type-specific rules
    * @param unit The unit to validate
    * @returns Validation result
@@ -231,11 +224,4 @@ export interface IUnitTypeRegistry {
    * @returns Array of registered unit types
    */
   getRegisteredTypes(): readonly UnitType[];
-
-  /**
-   * Get all handlers for a category
-   * @param category The category
-   * @returns Array of handlers in that category
-   */
-  getHandlersByCategory(category: UnitCategory): readonly IUnitTypeHandler[];
 }

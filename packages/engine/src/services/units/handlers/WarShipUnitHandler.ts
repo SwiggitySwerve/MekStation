@@ -7,17 +7,13 @@
 
 import type { IBlkDocument } from '@/types/formats/BlkFormat';
 import type { ISerializedUnit } from '@/types/unit/UnitSerialization';
-import type { IUnitParseResult } from '@/types/unit/UnitTypeHandler';
 
 import { AerospaceMotionType } from '@/types/unit/BaseUnitInterfaces';
 import { UnitType } from '@/types/unit/BattleMechInterfaces';
 import { type IWarShip, CapitalArc } from '@/types/unit/CapitalShipInterfaces';
 import { getAerospaceWeightClass } from '@/utils/construction/aerospace/weightClass';
 
-import {
-  AbstractUnitTypeHandler,
-  createFailureResult,
-} from './AbstractUnitTypeHandler';
+import { AbstractUnitTypeHandler } from './AbstractUnitTypeHandler';
 import { calculateLargeAerospaceHandlerBV } from './capitalShipBVAdapter';
 import {
   EXTENDED_CAPITAL_WEAPON_TERMS,
@@ -161,13 +157,6 @@ export class WarShipUnitHandler extends AbstractUnitTypeHandler<IWarShip> {
     unit: IWarShip,
   ): Partial<ISerializedUnit> {
     return serializeConfigurationWithRulesLevel('Spheroid', unit.rulesLevel);
-  }
-
-  /**
-   * Deserialize from standard format
-   */
-  deserialize(_serialized: ISerializedUnit): IUnitParseResult<IWarShip> {
-    return createFailureResult(['WarShip deserialization not yet implemented']);
   }
 
   protected validateTypeSpecificRules(unit: IWarShip): UnitValidationMessages {

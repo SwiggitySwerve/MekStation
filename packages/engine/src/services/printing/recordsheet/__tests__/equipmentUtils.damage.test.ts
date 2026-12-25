@@ -1,12 +1,6 @@
 import { WeaponCategory } from '@/types/equipment';
 
-import {
-  getDamageCode,
-  formatMissileDamage,
-  lookupWeapon,
-  isUnhittableEquipmentName,
-} from '../equipmentUtils';
-import { createMockWeapon } from './equipmentUtils.test-helpers';
+import { getDamageCode, formatMissileDamage } from '../equipmentUtils';
 
 describe('getDamageCode', () => {
   it('should return [DE] for ENERGY weapons', () => {

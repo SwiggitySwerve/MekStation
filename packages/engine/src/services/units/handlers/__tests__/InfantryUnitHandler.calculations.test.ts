@@ -4,13 +4,6 @@
  * Comprehensive tests for Infantry BLK parsing, validation, calculations, and serialization
  */
 
-import { IBlkDocument } from '@/types/formats/BlkFormat';
-import { SquadMotionType } from '@/types/unit/BaseUnitInterfaces';
-import { UnitType } from '@/types/unit/BattleMechInterfaces';
-import {
-  InfantryArmorKit,
-  InfantrySpecialization,
-} from '@/types/unit/PersonnelInterfaces';
 import { calculateInfantryBVFromUnit } from '@/utils/construction/infantry';
 
 import {
@@ -20,12 +13,8 @@ import {
 // ============================================================================
 import {
   createMockBlkDocument,
-  createJumpInfantryDocument,
-  createMechanizedInfantryDocument,
   createFieldGunInfantryDocument,
   createAntiMechInfantryDocument,
-  createAugmentedInfantryDocument,
-  createClanInfantryDocument,
 } from './InfantryUnitHandler.test-helpers';
 
 describe('InfantryUnitHandler', () => {
