@@ -16,11 +16,11 @@ successful approvals.
   co-op host or the live engine refuses or throws, nothing is recorded. An
   intervention id already in the ledger is refused, so one preview applies once.
 - A preview keeps what players may see (the net effect) apart from the GM's reason,
-  hidden notes and default outcome. A preview that needs manual takeover cannot be
-  approved the normal way (only a campaign has such previews), and a domain without an implementer changes nothing.
+  hidden notes and default outcome. A correction that cannot be made is a
+  blocked preview that says why, and a domain without an implementer changes nothing.
 - Freshness belongs only to previews. Approved records, persisted campaign
   effects, serialized saves and co-op host intents never carry it.
-- Canonical intervention statuses are `approved` and `manual`. Preview and
+- The only canonical intervention status is `approved`. Preview and
   cancellation append nothing; refusal, failure and blocked preparation append
   nothing. Invalid external record statuses remain rejected at the append boundary.
 - Co-op freshness compares the caller's state before dispatch. Host-side journal

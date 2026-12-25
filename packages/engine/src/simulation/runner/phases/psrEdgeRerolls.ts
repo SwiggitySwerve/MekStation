@@ -1,5 +1,6 @@
 import type {
   IComponentDamageState,
+  IHexGrid,
   IPendingPSR,
   IUnitGameState,
 } from '@/types/gameplay';
@@ -22,6 +23,7 @@ export function resolveRunnerPSRs(options: {
   /** The runner keeps the critical slots beside the unit. */
   readonly manifest?: CriticalSlotManifest;
   readonly optionalRules?: readonly string[];
+  readonly grid: IHexGrid | undefined;
 }): IPSRBatchResult {
   const { unit } = options;
   return resolveAllPSRs({
@@ -30,10 +32,13 @@ export function resolveRunnerPSRs(options: {
     componentDamage: options.componentDamage,
     pilotWounds: unit.pilotWounds,
     diceRoller: options.d6Roller,
-    ...buildPsrUnitModifierInputs({
-      ...unit,
-      criticalSlotManifest: options.manifest ?? unit.criticalSlotManifest,
-    }),
+    ...buildPsrUnitModifierInputs(
+      {
+        ...unit,
+        criticalSlotManifest: options.manifest ?? unit.criticalSlotManifest,
+      },
+      { grid: options.grid },
+    ),
     optionalRules: options.optionalRules,
   });
 }

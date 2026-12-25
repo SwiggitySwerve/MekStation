@@ -130,16 +130,17 @@ it.each(reference.fixtures)(
   },
 );
 
-// Public compatibility identities remain frozen. The native Tank weight adapter
-// selects ISLightMGA.java:67-83 (0.5 t) without changing these lookup results.
+// ISLightMGA.java:67-83 (0.5 t). BLKFile.java:293-300 takes the sponson mark off
+// before the lookup, so a sponson array is the same item as any other. `lmga` is
+// the Clan array.
 it.each([
-  ['ISLMGA(ST)', 'lmga', 0.25],
+  ['ISLMGA(ST)', 'islmga-registry', 0.5],
   ['ISLMGA', 'islmga-registry', 0.5],
   ['islmgast', 'islmga-registry', 0.5],
-  ['ISLMGA(ST):OMNI', 'lmga', 0.25],
+  ['ISLMGA(ST):OMNI', 'islmga-registry', 0.5],
   ['lmga', 'lmga', 0.25],
 ] as const)(
-  'retains the public compatibility identity of %s on either chassis side',
+  'resolves %s to the same record on either chassis side',
   (name, id, weight) => {
     for (const [side, mode] of [
       [TechBase.INNER_SPHERE, TechBaseMode.INNER_SPHERE],

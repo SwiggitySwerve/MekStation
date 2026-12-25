@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 
 import type { MultiplayerTokenState } from '@/lib/multiplayer/client/playerToken';
 
@@ -13,7 +13,7 @@ let signedIn: MultiplayerTokenState | null = null;
  */
 export function usePlayerSession(): readonly [
   MultiplayerTokenState | null,
-  (session: MultiplayerTokenState) => void,
+  (session: MultiplayerTokenState | null) => void,
 ] {
   const [session, setSession] = useState(() => {
     if (signedIn && Date.parse(signedIn.token.expiresAt) <= Date.now())
@@ -27,11 +27,9 @@ export function usePlayerSession(): readonly [
     },
     [],
   );
-  return [
-    session,
-    (next) => {
-      signedIn = next;
-      setSession(next);
-    },
-  ];
+  const remember = useCallback((next: MultiplayerTokenState | null) => {
+    signedIn = next;
+    setSession(next);
+  }, []);
+  return [session, remember];
 }

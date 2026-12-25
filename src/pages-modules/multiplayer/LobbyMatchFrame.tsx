@@ -54,6 +54,10 @@ export function MatchPageHeader({
   );
 }
 
+/** Above the password form after a sign-in ran out during a match. */
+export const SIGN_IN_EXPIRED_TEXT =
+  'Your sign-in has expired. Enter your vault password to return.';
+
 export function sessionErrorNotice(
   session: Pick<
     IUseMultiplayerSessionResult,

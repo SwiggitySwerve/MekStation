@@ -99,8 +99,8 @@ it.each<[Partial<IReplayLogRow>, string]>([
     '<info> Game ended · <trophy> <time-up>',
   ],
   [
-    { actor: { name: 'Atlas' }, text: 'Withdrawing toward the north edge' },
-    '<sign-out> Atlas toward the north edge',
+    { actor: { name: 'Atlas' }, text: 'Withdrawing: north' },
+    '<sign-out> Atlas north',
   ],
   [{ actor: { name: 'Atlas' }, text: 'Pilot ejected' }, '<ejected> Atlas'],
   [

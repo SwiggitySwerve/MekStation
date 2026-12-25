@@ -33,67 +33,6 @@ function fixedNow(): string {
   return '3025-01-01T00:00:00.000Z';
 }
 
-/** Set by a test to make the next correction need manual takeover. */
-let mockConflicts: readonly IInterventionConflict[] | undefined;
-
-jest.mock('../GmCampaignInterventionControlPlane.helpers', () => {
-  const actual = jest.requireActual<
-    typeof import('../GmCampaignInterventionControlPlane.helpers')
-  >('../GmCampaignInterventionControlPlane.helpers');
-  return {
-    ...actual,
-    buildFundsReversalCommand: (
-      input: Parameters<typeof actual.buildFundsReversalCommand>[0],
-    ) => {
-      const command = actual.buildFundsReversalCommand(input);
-      return {
-        ...command,
-        payload: { ...command.payload, conflicts: mockConflicts },
-      };
-    },
-  };
-});
-
-jest.mock('../GmCampaignBaseFixCommands', () => {
-  const actual = jest.requireActual<
-    typeof import('../GmCampaignBaseFixCommands')
-  >('../GmCampaignBaseFixCommands');
-  const conflicted =
-    <TInput, TCommand extends { readonly payload?: object }>(
-      build: (input: TInput) => TCommand,
-    ) =>
-    (input: TInput): TCommand => {
-      const command = build(input);
-      return {
-        ...command,
-        payload: { ...command.payload, conflicts: mockConflicts },
-      };
-    };
-  return {
-    ...actual,
-    buildRepairCompletionCommand: conflicted(
-      actual.buildRepairCompletionCommand,
-    ),
-    buildSalvageProcessedCommand: conflicted(
-      actual.buildSalvageProcessedCommand,
-    ),
-    buildUnitReloadReconciliationCommand: conflicted(
-      actual.buildUnitReloadReconciliationCommand,
-    ),
-  };
-});
-
-const CONTRACT_CONFLICT: IInterventionConflict = {
-  code: 'funds-cascade-ambiguous',
-  message: 'The reversal may also affect a contract option.',
-  affectedRefs: ['campaign:contractMarket'],
-  requiresManualTakeover: true,
-};
-
-beforeEach(() => {
-  mockConflicts = undefined;
-});
-
 describe('GmCampaignInterventionControlPlane', () => {
   beforeEach(() => {
     useCampaignRosterStore.getState().reset();
@@ -413,48 +352,6 @@ describe('GmCampaignInterventionControlPlane', () => {
     expect(onApplyCampaignUpdate).toHaveBeenCalledTimes(2);
     expect(playerRows()).toBe(1);
   });
-
-  it('blocks conflicted approval and records manual takeover without mutating state', () => {
-    const campaign = withCharge(
-      createCampaign('GM Ledger Manual Test', 'mercenary', {
-        startingFunds: 1_000_000,
-      }),
-    );
-    const onApplyCampaignUpdate = jest.fn();
-
-    render(
-      <GmCampaignInterventionControlPlane
-        campaign={campaign}
-        onApplyCampaignUpdate={onApplyCampaignUpdate}
-        now={fixedNow}
-      />,
-    );
-
-    mockConflicts = [CONTRACT_CONFLICT];
-    previewCorrection();
-
-    expect(screen.getByTestId('gm-ledger-preview-status')).toHaveTextContent(
-      'Needs manual takeover',
-    );
-    expect(screen.getByTestId('gm-ledger-approve-btn')).toBeDisabled();
-    expect(screen.getByTestId('gm-ledger-manual-btn')).not.toBeDisabled();
-
-    fireEvent.click(screen.getByTestId('gm-ledger-manual-btn'));
-
-    expect(onApplyCampaignUpdate).not.toHaveBeenCalled();
-    expect(screen.getByTestId('gm-ledger-manual-status')).toHaveTextContent(
-      'no campaign state changed',
-    );
-    expect(screen.getByTestId('gm-ledger-player-log')).toHaveTextContent(
-      'No campaign state changed',
-    );
-    expect(screen.getByTestId('gm-ledger-player-log')).not.toHaveTextContent(
-      'Hidden campaign',
-    );
-    expect(screen.getByTestId('gm-ledger-private-log')).toHaveTextContent(
-      'Manual takeover selected',
-    );
-  });
 });
 
 describe('GmCampaignInterventionControlPlane control state (K11)', () => {
@@ -604,62 +501,6 @@ describe('GmCampaignInterventionControlPlane control state (K11)', () => {
     );
     expect(screen.getByTestId('gm-ledger-preview-btn')).not.toBeDisabled();
     expect(playerRowCount()).toBe(1);
-  });
-
-  it.each([
-    ['funds', 'Finances'],
-    ['repair', 'Repairs'],
-    ['salvage', 'Salvage'],
-    ['unit-reload', 'Unit readiness'],
-  ])('logs a manual takeover of a %s correction under %s', (type, word) => {
-    const apply = jest.fn();
-    render(
-      <GmCampaignInterventionControlPlane
-        campaign={withCharge(makeCampaignWithBaseFixes())}
-        onApplyCampaignUpdate={apply}
-        now={fixedNow}
-      />,
-    );
-    mockConflicts = [CONTRACT_CONFLICT];
-    previewCorrection(type);
-    fireEvent.click(screen.getByTestId('gm-ledger-manual-btn'));
-
-    for (const row of ['player', 'gm']) {
-      expect(
-        within(screen.getByTestId(`gm-ledger-${row}-row-1`)).getByText(word),
-      ).toBeInTheDocument();
-    }
-    expect(apply).not.toHaveBeenCalled();
-  });
-
-  it('disables manual takeover once it is recorded', () => {
-    render(
-      <GmCampaignInterventionControlPlane
-        campaign={withCharge(
-          createCampaign('K11 Manual', 'mercenary', {
-            startingFunds: 1_000_000,
-          }),
-        )}
-        onApplyCampaignUpdate={jest.fn()}
-        now={fixedNow}
-      />,
-    );
-
-    mockConflicts = [CONTRACT_CONFLICT];
-    previewCorrection();
-    // Two clicks in one turn: the second runs with the same render's handler,
-    // so only the reducer's synchronous dispatch can refuse it.
-    const manual = screen.getByTestId('gm-ledger-manual-btn');
-    act(() => {
-      manual.click();
-      manual.click();
-    });
-
-    expect(screen.queryByTestId('gm-ledger-manual-btn')).toBeNull();
-    expect(playerRowCount()).toBe(1);
-    expect(screen.getByTestId('gm-ledger-approval-status')).toHaveTextContent(
-      'Manual takeover recorded.',
-    );
   });
 
   it('keeps persisted rows after the first action and merges a persisted row with its session row', async () => {
@@ -1089,9 +930,6 @@ describe('GmCampaignPlayerLedgerView', () => {
     ).not.toBeInTheDocument();
     expect(
       screen.queryByTestId('gm-ledger-approve-btn'),
-    ).not.toBeInTheDocument();
-    expect(
-      screen.queryByTestId('gm-ledger-manual-btn'),
     ).not.toBeInTheDocument();
     expect(screen.getByTestId('gm-ledger-player-log')).not.toHaveTextContent(
       'Table ruling',
