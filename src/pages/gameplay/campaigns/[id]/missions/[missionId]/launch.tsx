@@ -216,38 +216,43 @@ export default function CoopMissionLaunchPage(): React.ReactElement {
     [groundKey],
   );
 
-  const handleLaunch = useCallback(async () => {
-    await launchMissionFromPage({
+  const launch = useCallback(
+    async (settle: boolean) => {
+      await launchMissionFromPage({
+        settle,
+        campaign,
+        campaignKey,
+        contributions,
+        localChoice: localPick.choice,
+        matchId,
+        missionKey,
+        battleKey,
+        ground,
+        readinessProjection,
+        router,
+        setIsLaunching,
+        setLaunchError,
+        store,
+        // A contract's next battle can have the same link, and its own ground.
+        onLaunched: () => changeGround(null),
+      });
+    },
+    [
       campaign,
       campaignKey,
       contributions,
-      localChoice: localPick.choice,
+      localPick.choice,
       matchId,
       missionKey,
       battleKey,
       ground,
+      changeGround,
       readinessProjection,
       router,
-      setIsLaunching,
-      setLaunchError,
       store,
-      // A contract's next battle can have the same link, and its own ground.
-      onLaunched: () => changeGround(null),
-    });
-  }, [
-    campaign,
-    campaignKey,
-    contributions,
-    localPick.choice,
-    matchId,
-    missionKey,
-    battleKey,
-    ground,
-    changeGround,
-    readinessProjection,
-    router,
-    store,
-  ]);
+    ],
+  );
+  const handleLaunch = useCallback(() => void launch(false), [launch]);
 
   const pending = renderPendingCampaignPage(shell, {
     title: 'Mission Launch',
@@ -292,6 +297,7 @@ export default function CoopMissionLaunchPage(): React.ReactElement {
       loadedCampaign={loadedCampaign}
       missionDisplayName={missionDisplayName}
       onLaunch={handleLaunch}
+      onSettle={() => launch(true)}
       readiness={readiness}
       waitingFor={others.find((player) => !player.record)?.name}
       participationRefusal={refusal}

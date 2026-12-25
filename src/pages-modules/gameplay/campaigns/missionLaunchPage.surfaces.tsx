@@ -9,6 +9,7 @@ import { CampaignAvailabilityFooter } from '@/components/campaign/CampaignAvaila
 import { CampaignFactList } from '@/components/campaign/CampaignFactList';
 import { CampaignNavigation } from '@/components/campaign/CampaignNavigation';
 import { CampaignPanel } from '@/components/campaign/CampaignPanel';
+import { SettleCoopBattleButton } from '@/components/campaign/coop/SettleCoopBattleButton';
 import { SharedBattleRulesPanelConnected } from '@/components/campaign/coop/SharedBattleRulesPanelConnected';
 import { Button, Notice, PageLayout } from '@/components/ui';
 import { AppIcon } from '@/components/ui/AppIcon';
@@ -59,6 +60,8 @@ interface ICoopMissionLaunchSurfaceProps {
   readonly children: React.ReactNode;
   readonly missionDisplayName: string;
   readonly onLaunch: () => void;
+  /** Launches the mission and lets the server fight it. */
+  readonly onSettle: () => Promise<void>;
   readonly readiness: ICoopLaunchReadiness;
   /** The name of a player who has not picked yet, when it is known. */
   readonly waitingFor?: string;
@@ -191,6 +194,7 @@ export function CoopMissionLaunchSurface({
   children,
   missionDisplayName,
   onLaunch,
+  onSettle,
   readiness,
   waitingFor,
   participationRefusal = null,
@@ -295,22 +299,27 @@ export function CoopMissionLaunchSurface({
             The campaign clock is advancing.
           </p>
         ) : null}
-        <Button
-          variant="primary"
-          data-testid={guest ? 'coop-join-mission' : 'coop-launch-mission'}
-          disabled={disabled}
-          isLoading={isLaunching}
-          aria-busy={isLaunching}
-          onClick={onLaunch}
-        >
-          {isLaunching
-            ? guest
-              ? 'Joining Mission...'
-              : 'Launching Mission...'
-            : guest
-              ? 'Join Mission'
-              : 'Launch Mission'}
-        </Button>
+        <div className="flex flex-col gap-3 sm:flex-row">
+          <Button
+            variant="primary"
+            data-testid={guest ? 'coop-join-mission' : 'coop-launch-mission'}
+            disabled={disabled}
+            isLoading={isLaunching}
+            aria-busy={isLaunching}
+            onClick={onLaunch}
+          >
+            {isLaunching
+              ? guest
+                ? 'Joining Mission...'
+                : 'Launching Mission...'
+              : guest
+                ? 'Join Mission'
+                : 'Launch Mission'}
+          </Button>
+          {!guest && (
+            <SettleCoopBattleButton disabled={disabled} onSettle={onSettle} />
+          )}
+        </div>
       </div>
       <CampaignAvailabilityFooter
         campaignId={loadedCampaign.id}

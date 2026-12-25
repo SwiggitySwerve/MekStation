@@ -45,6 +45,7 @@ import { createMission } from '@/types/campaign/Mission';
 
 const mockRouterPush = jest.fn();
 const mockLaunchCoopMission = jest.fn();
+const mockRequestCoopSettlement = jest.fn();
 const mockMaterializeCampaignMissionEncounter = jest.fn();
 const mockUpdateCampaign = jest.fn();
 const mockSaveCampaign = jest.fn();
@@ -111,6 +112,10 @@ jest.mock('@/lib/campaign/coop/launchCoopMission', () => ({
     '@/lib/campaign/coop/launchCoopMission',
   ),
   launchCoopMission: (...args: unknown[]) => mockLaunchCoopMission(...args),
+}));
+jest.mock('@/lib/campaign/coop/requestCoopSettlement', () => ({
+  requestCoopSettlement: (...args: unknown[]) =>
+    mockRequestCoopSettlement(...args),
 }));
 
 jest.mock(
@@ -252,6 +257,7 @@ describe('CoopMissionLaunchPage - staged participation sync', () => {
     mockLaunchCoopMission.mockReset().mockReturnValue({
       ok: true,
       gameSessionId: 'game-session-coop-1',
+      missionMatchId: 'mission-match-1',
       encounterId: 'encounter-coop-1',
       composition: {
         encounter: {},
@@ -686,6 +692,59 @@ describe('CoopMissionLaunchPage - staged participation sync', () => {
     });
     expect(mockLaunchCoopMission.mock.calls[0][0].mapConfig.terrain).toBe(
       terrain,
+    );
+  });
+
+  it('launches a co-op mission and has the server settle it', async () => {
+    const campaign = makeSoloLaunchCampaign('Settle');
+    const own = makeForce(campaign.rootForceId, ['u-host-1']);
+    const theirs = makeForce('force-guest', ['u-guest-1']);
+    mockGetCampaign.mockReturnValue({
+      ...campaign,
+      forces: new Map([
+        [own.id, own],
+        [theirs.id, theirs],
+      ]),
+      coopSession: createHostCoopSession('ABC234', 'match-launch-1'),
+    });
+    publishCoopParticipation({
+      matchId: 'match-launch-1',
+      missionId: 'mission-alpha',
+      playerId: 'guest',
+      role: 'guest',
+      choice: 'deploy',
+      forceId: theirs.id,
+    });
+    mockRequestCoopSettlement.mockRejectedValueOnce(
+      new Error('The server could not settle this battle.'),
+    );
+    await act(async () => {
+      render(<CoopMissionLaunchPage />);
+    });
+    const settle = screen.getByRole('button', {
+      name: 'Settle Without Playing',
+    });
+    await waitFor(() => expect(settle).not.toBeDisabled());
+    const confirm = async () => {
+      fireEvent.click(settle);
+      await act(async () => {
+        fireEvent.click(screen.getByRole('button', { name: 'Settle Battle' }));
+      });
+    };
+    await confirm();
+    expect(screen.getByTestId('coop-launch-error')).toHaveTextContent(
+      'The server could not settle this battle.',
+    );
+    expect(mockRouterPush).not.toHaveBeenCalled();
+    // The mission is on the server already: only the settling is asked again.
+    await confirm();
+    expect(mockLaunchCoopMission).toHaveBeenCalledTimes(1);
+    expect(mockRequestCoopSettlement).toHaveBeenLastCalledWith(
+      'match-launch-1',
+      'mission-match-1',
+    );
+    expect(mockRouterPush).toHaveBeenCalledWith(
+      `/gameplay/campaigns/${campaign.id}/missions`,
     );
   });
 
