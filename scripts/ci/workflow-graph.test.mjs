@@ -264,7 +264,7 @@ test('Lint and Test is decided by its own job: nothing but the Guard writes a co
   });
 });
 
-test('PR Checks is the only ready listener', () => {
+test('only PR Checks and the Windows update test start when a draft is marked ready', () => {
   const listeners = fs
     .readdirSync(path.join(root, '.github/workflows'))
     .filter((file) => /\.ya?ml$/.test(file))
@@ -276,7 +276,43 @@ test('PR Checks is the only ready listener', () => {
         trigger?.types?.includes('ready_for_review'),
       );
     });
-  assert.deepEqual(listeners, ['pr-checks.yml']);
+  assert.deepEqual(listeners, ['desktop-update-windows.yml', 'pr-checks.yml']);
+});
+
+test('the Windows update cases skip only a draft, or files that already passed', () => {
+  const { on, jobs } = parse(
+    fs.readFileSync(
+      path.join(root, '.github/workflows/desktop-update-windows.yml'),
+      'utf8',
+    ),
+  );
+  assert.deepEqual(Object.keys(on), ['pull_request', 'workflow_dispatch']);
+  const { inputs, build, update, record } = jobs;
+  assert.equal(
+    inputs.if,
+    "github.event_name != 'pull_request' || !github.event.pull_request.draft",
+  );
+  // A run by hand never skips.
+  assert.equal(
+    inputs.outputs.passed,
+    "${{ github.event_name == 'pull_request' && steps.passed.outputs.cache-hit || 'false' }}",
+  );
+  assert.equal(build.if, "needs.inputs.outputs.passed != 'true'");
+  assert.equal(update.if, undefined);
+  assert.equal(update.needs, 'build');
+  assert.equal(update.strategy.matrix.case.length, 14);
+  // The marker's key hashes exactly the files that start the workflow, and no
+  // partial key can match.
+  const look = inputs.steps.find((step) => step.id === 'passed').with;
+  const hashed = [...look.key.matchAll(/'([^']+)'/g)].map(([, file]) => file);
+  assert.deepEqual(hashed, on.pull_request.paths);
+  assert.equal(look['restore-keys'], undefined);
+  // Only a run whose every case passed leaves a marker: no always() here.
+  assert.deepEqual(record.needs, ['inputs', 'update']);
+  assert.equal(record.if, "github.event_name == 'pull_request'");
+  const save = record.steps.at(-1).with;
+  assert.equal(save.key, '${{ needs.inputs.outputs.key }}');
+  assert.equal(save.path, look.path);
 });
 
 test('pre-install Guard tests run without the repository dependency installation', () => {
