@@ -1,4 +1,8 @@
-/** The Edge and the abilities a doctor can buy, with their prices. */
+/**
+ * The Edge and the abilities a doctor can buy, with their prices. For someone
+ * who treats patients as a second job it is the Edge alone, and nothing while
+ * that is off and they have none.
+ */
 import React, { useState } from 'react';
 import { useStore } from 'zustand';
 
@@ -12,14 +16,17 @@ import {
   edgeCost,
   edgeLeft,
   hasDoctorAbility,
+  isFullTimeDoctor,
   MAXIMUM_EDGE,
 } from '@/lib/campaign/medical/doctorAbilities';
 import { MedicalSystem } from '@/lib/campaign/medical/medicalTypes';
 import { isRosterPilotSalaryEligible } from '@/lib/campaign/personnel/statusRules';
 import { rosterRefusal } from '@/stores/campaign/campaignPilotAssignment';
+import { useSpendableXp } from '@/stores/campaign/campaignPilotRecords';
 import { buyDoctorAbility, buyEdge } from '@/stores/campaign/doctorActions';
 import { useCampaignRosterStore } from '@/stores/campaign/useCampaignRosterStore';
 import { useCampaignStore } from '@/stores/campaign/useCampaignStore';
+import { usePilotSelector } from '@/stores/usePilotStore';
 
 export function DoctorAbilities({
   pilotId,
@@ -33,27 +40,39 @@ export function DoctorAbilities({
   const campaign = useStore(campaignStore, (state) => state.campaign);
   // Read so that the buttons follow a running day.
   useStore(campaignStore, (state) => state.dayAdvanceInFlight);
+  const xp = useSpendableXp({ pilotId, xp: entry?.xp ?? 0 });
+  // Until the records are loaded nobody is known to be without one.
+  const loaded = usePilotSelector((state) => state.vaultLoaded);
+  const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string>();
   if (!entry || !campaign) return null;
 
   const { options, currentDate } = campaign;
+  const edge = entry.edge ?? 0;
+  const sellsEdge = options.useSupportEdge || edge > 0;
+  const fullTime = isFullTimeDoctor(entry);
+  if (!fullTime && !sellsEdge) return null;
   const guest = campaign.coopSession?.mode === 'guest';
-  const blocked = !!rosterRefusal() || !isRosterPilotSalaryEligible(entry);
-  const buyButton = (
-    cost: number,
-    buy: () => { readonly reason?: string },
-    refusal?: string,
-  ) =>
+  const blocked =
+    busy ||
+    (!fullTime && !loaded) ||
+    !!rosterRefusal() ||
+    !isRosterPilotSalaryEligible(entry);
+  const buyButton = (cost: number, buy: () => void, refusal?: string) =>
     !guest && (
       <Button
         variant="secondary"
-        disabled={blocked || !!refusal || entry.xp < cost}
-        onClick={() => setError(buy().reason)}
+        disabled={blocked || !!refusal || xp < cost}
+        onClick={buy}
       >
         Buy ({cost} XP)
       </Button>
     );
-  const edge = entry.edge ?? 0;
+  const buyPoint = async () => {
+    setBusy(true);
+    setError((await buyEdge(pilotId)).reason);
+    setBusy(false);
+  };
 
   return (
     <CampaignPanel title="Doctor Abilities" level={3}>
@@ -61,11 +80,11 @@ export function DoctorAbilities({
         <Notice>{error}</Notice>
         <p className="text-text-theme-secondary flex text-sm">
           <CampaignFact icon="star" word="Experience Points">
-            {entry.xp} XP
+            {xp} XP
           </CampaignFact>
         </p>
         <ul className="space-y-2">
-          {(options.useSupportEdge || edge > 0) && (
+          {sellsEdge && (
             <CampaignRow
               level={4}
               title="Edge"
@@ -79,7 +98,7 @@ export function DoctorAbilities({
               actions={
                 options.useSupportEdge &&
                 edge < MAXIMUM_EDGE &&
-                buyButton(edgeCost(options), () => buyEdge(pilotId))
+                buyButton(edgeCost(options), () => void buyPoint())
               }
             >
               <p className="text-text-theme-secondary text-sm">
@@ -89,7 +108,7 @@ export function DoctorAbilities({
               </p>
             </CampaignRow>
           )}
-          {DOCTOR_ABILITIES.map((ability) => {
+          {(fullTime ? DOCTOR_ABILITIES : []).map((ability) => {
             const { id, name, description } = ability;
             const owned = hasDoctorAbility(entry, id);
             const refusal = doctorAbilityRefusal(entry, ability);
@@ -104,7 +123,7 @@ export function DoctorAbilities({
                   ) : (
                     buyButton(
                       doctorAbilityCost(ability, options),
-                      () => buyDoctorAbility(pilotId, id),
+                      () => setError(buyDoctorAbility(pilotId, id).reason),
                       refusal,
                     )
                   )
@@ -120,7 +139,7 @@ export function DoctorAbilities({
             );
           })}
         </ul>
-        {options.medicalSystem !== MedicalSystem.ALTERNATE && (
+        {fullTime && options.medicalSystem !== MedicalSystem.ALTERNATE && (
           <p className="text-text-theme-secondary text-sm">
             The abilities need the Alternate medical system
             {options.useSupportEdge ? '; Edge does not' : ''}.

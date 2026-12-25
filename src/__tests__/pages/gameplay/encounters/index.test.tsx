@@ -168,6 +168,22 @@ beforeEach(() => {
 // Tests
 // =============================================================================
 
+it('leads to a free-for-all against the computer', async () => {
+  setupFetchMock({ encounters: [], count: 0, rawForceIds: {} });
+  await renderPage();
+  const link = screen.getByRole('link', { name: 'New Free-for-All' });
+  expect(link).toHaveAttribute('href', '/multiplayer');
+  // jsdom cannot follow a link.
+  link.addEventListener('click', (event) => event.preventDefault());
+  await userEvent.click(link);
+  expect(
+    JSON.parse(sessionStorage.getItem('mekstation.multiplayer.matchDraft')!),
+  ).toMatchObject({
+    layout: 'ffa-4',
+    seats: { 'delta-1': { playedBy: 'computer' } },
+  });
+});
+
 describe('EncountersListPage — broken pills', () => {
   it('renders yellow "Player force missing" pill when rawForceIds says a forceId was stored but hydration came back null', async () => {
     setupFetchMock({

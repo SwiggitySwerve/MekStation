@@ -246,6 +246,23 @@ export function applyInternalStructureTypeChange(
   return [...nonStructureEquipment, ...structureEquipment];
 }
 
+/** Swaps the critical slots of the armor and structure type where a type changes. */
+export function fitFrameSlots(
+  equipment: readonly IMountedEquipmentInstance[],
+  current: Pick<UnitState, 'armorType' | 'internalStructureType'>,
+  next: Partial<Pick<UnitState, 'armorType' | 'internalStructureType'>>,
+): readonly IMountedEquipmentInstance[] {
+  const { armorType, internalStructureType } = next;
+  const structureFitted =
+    internalStructureType &&
+    internalStructureType !== current.internalStructureType
+      ? applyInternalStructureTypeChange(equipment, internalStructureType)
+      : equipment;
+  return armorType && armorType !== current.armorType
+    ? withArmorSlots(structureFitted, armorType)
+    : structureFitted;
+}
+
 // =============================================================================
 // Heat Sink Logic
 // =============================================================================
@@ -270,6 +287,16 @@ export function fitHeatSinks(
 // Armor Logic
 // =============================================================================
 
+function withArmorSlots(
+  equipment: readonly IMountedEquipmentInstance[],
+  armorType: ArmorTypeEnum,
+): readonly IMountedEquipmentInstance[] {
+  return [
+    ...filterOutArmorSlots(equipment),
+    ...createArmorEquipmentList(armorType),
+  ];
+}
+
 export function applyArmorTypeChange(
   equipment: readonly IMountedEquipmentInstance[],
   tonnage: number,
@@ -278,9 +305,6 @@ export function applyArmorTypeChange(
   newArmorType: ArmorTypeEnum,
   frankenStructure?: ISerializedStructure,
 ): { equipment: readonly IMountedEquipmentInstance[]; armorTonnage: number } {
-  const nonArmorEquipment = filterOutArmorSlots(equipment);
-  const armorEquipment = createArmorEquipmentList(newArmorType);
-
   const maxTotalArmor = getMaxTotalArmor(
     tonnage,
     configuration,
@@ -291,7 +315,7 @@ export function applyArmorTypeChange(
   const cappedTonnage = Math.min(currentArmorTonnage, maxUsefulTonnage);
 
   return {
-    equipment: [...nonArmorEquipment, ...armorEquipment],
+    equipment: withArmorSlots(equipment, newArmorType),
     armorTonnage: cappedTonnage,
   };
 }

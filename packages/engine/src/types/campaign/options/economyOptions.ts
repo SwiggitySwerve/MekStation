@@ -255,6 +255,11 @@ const ECONOMY: readonly ICampaignOptionMeta[] = [
     'Non-Negotiable Terms',
     'Employers hold some terms of a new offer fixed, neither raised nor lowered.',
   ),
+  toggle(
+    'reputationInBargaining',
+    'Reputation In Bargaining',
+    'A good reputation pays for one or two raises on every contract, each on another term.',
+  ),
   // 941.
   toggle(
     'repaySalvageOverage',

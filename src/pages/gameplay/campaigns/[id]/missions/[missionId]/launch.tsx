@@ -51,7 +51,9 @@ import { groundWords } from '@/pages-modules/gameplay/campaigns/MissionGroundCon
 import {
   missionGroundKey,
   readMissionGround,
+  readMissionHidden,
   saveMissionGround,
+  saveMissionHidden,
 } from '@/pages-modules/gameplay/campaigns/missionGroundDraft';
 import {
   battleKeyFromRouter,
@@ -88,6 +90,7 @@ export default function CoopMissionLaunchPage(): React.ReactElement {
   const readinessAuthority = useReadinessAuthority(campaign?.id, campaign);
   const groundKey = missionGroundKey(campaignKey, missionKey, battleKey);
   const [ground, setGround] = useState<MissionGround | null>(null);
+  const [hidden, setHidden] = useState('');
   const {
     matchId,
     localPlayerId,
@@ -156,6 +159,7 @@ export default function CoopMissionLaunchPage(): React.ReactElement {
   useEffect(() => {
     setSelectedRosterUnitIds(null);
     setGround(readMissionGround(groundKey));
+    setHidden(readMissionHidden(groundKey));
   }, [groundKey]);
 
   const handleToggleRosterUnit = useCallback(
@@ -223,6 +227,14 @@ export default function CoopMissionLaunchPage(): React.ReactElement {
     [groundKey],
   );
 
+  const changeHidden = useCallback(
+    (next: string) => {
+      setHidden(next);
+      saveMissionHidden(groundKey, next);
+    },
+    [groundKey],
+  );
+
   const launch = useCallback(
     async (settle: boolean) => {
       await launchMissionFromPage({
@@ -235,13 +247,17 @@ export default function CoopMissionLaunchPage(): React.ReactElement {
         missionKey,
         battleKey,
         ground,
+        hidden,
         readinessProjection,
         router,
         setIsLaunching,
         setLaunchError,
         store,
-        // A contract's next battle can have the same link, and its own ground.
-        onLaunched: () => changeGround(null),
+        // A contract's next battle can have the same link, and its own choices.
+        onLaunched: () => {
+          changeGround(null);
+          changeHidden('');
+        },
       });
     },
     [
@@ -254,6 +270,8 @@ export default function CoopMissionLaunchPage(): React.ReactElement {
       battleKey,
       ground,
       changeGround,
+      hidden,
+      changeHidden,
       readinessProjection,
       router,
       store,
@@ -302,6 +320,11 @@ export default function CoopMissionLaunchPage(): React.ReactElement {
       onGroundChange={(next) => {
         setLaunchError(null);
         changeGround(next);
+      }}
+      hidden={hidden}
+      onHiddenChange={(next) => {
+        setLaunchError(null);
+        changeHidden(next);
       }}
       hostGround={records.find((record) => record.role === 'host')?.ground}
       breadcrumbs={shell.breadcrumbs}

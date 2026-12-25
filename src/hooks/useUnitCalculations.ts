@@ -3,6 +3,7 @@ import { useMemo } from 'react';
 import type { IComponentSelections } from '@/unit-editor/multiUnitTabs';
 import type { MechWeightBreakdown } from '@/utils/construction/constructionRules/tonnage';
 import type { EditorWeightSelections } from '@/utils/construction/editorMechWeight';
+import type { ArmActuatorConfig } from '@/utils/construction/slotOperations/topology';
 
 /**
  * Unit Calculations Hook
@@ -10,14 +11,12 @@ import type { EditorWeightSelections } from '@/utils/construction/editorMechWeig
  * Computes weights, critical slots, and other derived values
  * based on component selections.
  */
-import { MechLocation } from '@/types/construction';
 import { getCockpitDefinition } from '@/types/construction/CockpitType';
 import { getEngineSideTorsoSlots } from '@/types/construction/EngineType';
 import { getInternalStructureDefinition } from '@/types/construction/InternalStructureType';
 import {
   MechConfiguration,
   getLocationsForConfig,
-  isLegLocation,
 } from '@/types/construction/MechConfigurationSystem';
 import { getArmorCriticalSlots } from '@/utils/construction/armorCalculations';
 import { getEditorMechWeightBreakdown } from '@/utils/construction/editorMechWeight';
@@ -31,6 +30,7 @@ import {
   type IMechInstalledMass,
 } from '@/utils/construction/mechEquipmentWeightTerms';
 import { calculateRunMP } from '@/utils/construction/movementCalculations';
+import { getFixedSlotIndices } from '@/utils/construction/slotOperations';
 
 // =============================================================================
 // Types
@@ -75,7 +75,8 @@ export interface UnitCalculations extends MechWeightBreakdown {
  */
 export function useUnitCalculations(
   tonnage: number,
-  selections: IComponentSelections & EditorWeightSelections,
+  selections: IComponentSelections &
+    EditorWeightSelections & { readonly armActuators?: ArmActuatorConfig },
   armorTonnage: number = 0,
   configuration: MechConfiguration = MechConfiguration.BIPED,
 ): UnitCalculations {
@@ -146,16 +147,21 @@ export function useUnitCalculations(
     // - Engine (CT + side torso)
     // - Gyro
     // - Cockpit (life support, sensors, cockpit itself)
-    // Four actuator slots per actual limb, including a tripod center leg.
-    const actuatorSlots =
-      getLocationsForConfig(configuration).filter(
-        (location) =>
-          isLegLocation(location) ||
-          location === MechLocation.LEFT_ARM ||
-          location === MechLocation.RIGHT_ARM,
-      ).length * 4;
-    const totalSystemSlots =
-      engineSlots + gyroSlots + cockpitSlots + actuatorSlots;
+    // - The actuators each limb still has
+    const totalSystemSlots = getLocationsForConfig(configuration).reduce(
+      (sum, location) =>
+        sum +
+        getFixedSlotIndices(
+          location,
+          selections.engineType,
+          selections.engineRating,
+          selections.gyroType,
+          selections.armActuators,
+          selections.cockpitType,
+          configuration,
+        ).size,
+      0,
+    );
 
     // =========================================================================
     // Heat Calculations

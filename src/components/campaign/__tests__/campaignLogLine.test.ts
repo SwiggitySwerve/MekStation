@@ -353,6 +353,16 @@ describe('campaignLogLine', () => {
       '<rent first month ·>2 × Kitchen',
     ],
     [
+      "First week's rent: 2 repair bays",
+      'rent',
+      '<rent first week ·>2 repair bays',
+    ],
+    [
+      'The rental of 2 repair bays has ended.',
+      'rent',
+      'The rental of 2 repair bays has ended.',
+    ],
+    [
       'Profit shares (30%): Final payment for contract Sold',
       'company',
       '<company profit shares>30%: Final payment for contract Sold',

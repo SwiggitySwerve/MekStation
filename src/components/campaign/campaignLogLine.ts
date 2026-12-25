@@ -65,7 +65,10 @@ const MESSAGE_KINDS: readonly (readonly [
   [/^Ransom for /, 'moneyIn'],
   [/^Pay held back on contract /, 'moneyOut'],
   [/^(?:Bonus on contract |Battle loss compensation for )/, 'moneyIn'],
-  [/^(?:Rent for|First month's rent:) /, 'rent'],
+  [
+    /^(?:Rent for |First (?:month|week)'s rent: |The rental of \d+ repair bays? has ended)/,
+    'rent',
+  ],
   [/^Profit shares \(/, 'company'],
   // Game master corrections.
   [/^(?:Campaign funds|Funds) (?:corrected|adjusted) by /, 'finances'],
@@ -227,6 +230,7 @@ const WORD_KINDS: readonly (readonly [RegExp, LogKind | undefined, string?])[] =
     ],
     [/^Battle loss compensation for /, 'battle', 'loss of'],
     [/^First month's rent: /, 'rent', 'first month ·'],
+    [/^First week's rent: /, 'rent', 'first week ·'],
     [/^Rent for /, 'rent'],
     [/^Profit shares (?=\()/, 'company', 'profit shares'],
     // Game master corrections.

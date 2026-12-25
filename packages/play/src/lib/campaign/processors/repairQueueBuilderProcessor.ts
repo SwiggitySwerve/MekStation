@@ -114,7 +114,7 @@ export const repairQueueBuilderProcessor: IDayProcessor = {
       events: [
         {
           type: 'repair-tickets-cancelled',
-          description: `Cancelled ${plural(cancelled, 'repair ticket')} with no damage left to repair`,
+          description: `Cancelled ${plural(cancelled, 'repair ticket')} with nothing left to repair`,
           severity: 'info',
           data: { ticketCount: cancelled },
         },

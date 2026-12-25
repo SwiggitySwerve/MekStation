@@ -4,7 +4,17 @@ import { getEquipmentLookupService } from '@/services/equipment/EquipmentLookupS
 import { type MechLocation } from '@/types/construction/CriticalSlotAllocation';
 import { EquipmentCategory } from '@/types/equipment';
 import { type IMountedEquipmentInstance } from '@/types/equipment/MountedEquipment';
+import {
+  claimedSlotsFor,
+  getSlotParts,
+} from '@/utils/construction/slotOperations/parts';
+import {
+  spreadPlacement,
+  spreadPlan,
+} from '@/utils/construction/slotOperations/spreadAllocation';
 import { createHeatSinkEquipmentList } from '@/utils/equipment/heatSinkEquipmentUtils';
+
+import type { CriticalSlotSystemContext } from './criticalSlotRecognitionTypes';
 
 import {
   type IResolvedCriticalSlot,
@@ -12,6 +22,7 @@ import {
 } from './criticalSlotResolution';
 import { mountedDefinitionFields } from './mountedDefinitionFields';
 import {
+  isSourcePhysicalWeapon,
   sourceWeaponIdentity as criticalEquipmentId,
   takeSourceWeaponSlots as takeMatchingSlots,
 } from './sourceWeaponMounts';
@@ -31,6 +42,55 @@ export function claim(
   slots: readonly IResolvedCriticalSlot[],
 ): void {
   slots.forEach((slot) => claimed.add(slot.index));
+}
+
+/** Take every cell of the mount, in each of its locations. */
+export function claimMount(
+  claimed: Map<MechLocation, Set<number>>,
+  mount: IMountedEquipmentInstance,
+): IMountedEquipmentInstance {
+  for (const part of getSlotParts(mount)) {
+    const taken = claimedSlotsFor(claimed, part.location);
+    part.slots.forEach((slot) => taken.add(slot));
+  }
+  return mount;
+}
+
+/**
+ * A saved design lists a spread item at one location; its cells in the others
+ * belong to the same mount (MtfFile.java:1053-1068 at MegaMek 48fcb2f64).
+ * Undefined for any other item, and when a location has no cell of it. Talons
+ * are recovered with the physical weapons.
+ */
+export function withSpreadCells(
+  item: IMountedEquipmentInstance,
+  resolved: ReadonlyMap<MechLocation, readonly IResolvedCriticalSlot[]>,
+  claimed: ReadonlyMap<MechLocation, ReadonlySet<number>>,
+  systems: CriticalSlotSystemContext | undefined,
+): IMountedEquipmentInstance | undefined {
+  const configuration = systems?.configuration;
+  if (!item.location || !configuration) return undefined;
+  if (isSourcePhysicalWeapon(item.equipmentId)) return undefined;
+  const plan = spreadPlan(item.equipmentId, configuration);
+  if (!plan) return undefined;
+  const placement = spreadPlacement(plan, item.location, (location) => {
+    const cells = resolved.get(location) ?? [];
+    // The slots the save lists for this very mount are claimed already.
+    const own = location === item.location ? item.slots : undefined;
+    return takeMatchingSlots(
+      own ? cells.filter(({ index }) => own.includes(index)) : cells,
+      own ? new Set() : (claimed.get(location) ?? new Set()),
+      item.equipmentId,
+      plan.slotsEach,
+    ).map((slot) => slot.index);
+  });
+  return (
+    placement && {
+      ...item,
+      ...placement,
+      criticalSlots: plan.criticalSlots,
+    }
+  );
 }
 
 /**
