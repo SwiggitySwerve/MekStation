@@ -24,10 +24,17 @@
  * after the kills, fields it with its own armor.
  * E2E-68: a battle whose record was altered is blocked with a sentence for
  * everybody, and the campaign's own session goes on.
- * E2E-46: one day reaches the guest as one new campaign and one passed day.
- * E2E-45, E2E-60: the question before a correction names the battle that is
- * lost; after it the campaign stands as if the corrected result had counted
- * the first time, and the lost battle does not come back.
+ * E2E-46: one day is one command in the journal, with the new campaign and the
+ * passed day as its two events, and reaches both guests as those two.
+ * E2E-45, E2E-60: the question before a correction names the campaign days,
+ * the change of the balance and how many transactions and battles are lost;
+ * after it the campaign stands as if the corrected result had counted the first
+ * time, and the lost battle does not come back.
+ *
+ * Not shown here. E2E-45: that a rewind of the battle alone is refused once the
+ * campaign has its receipt (rewindCommitRoute.test.ts). E2E-60: a preview of
+ * the affected days one by one, of derived event families, projections and
+ * artifacts, and private audit evidence.
  *
  * Needs scripts/e2e/relaunching-server.mjs and Linux (/proc) for the kills.
  *
@@ -312,8 +319,10 @@ test('ten co-op missions in a row survive reloads and server kills, each counted
   let ally = await allyContext.newPage();
   const hostFrames = { sent: [] as string[], received: [] as string[] };
   const guestFrames = { sent: [] as string[], received: [] as string[] };
+  const allyFrames = { sent: [] as string[], received: [] as string[] };
   recordFrames(host, hostFrames);
   recordFrames(guest, guestFrames);
+  recordFrames(ally, allyFrames);
 
   try {
     const { armor } = locust;
@@ -645,6 +654,8 @@ test('ten co-op missions in a row survive reloads and server kills, each counted
         );
       hostFrames.sent.length = 0;
       guestFrames.received.length = 0;
+      allyFrames.received.length = 0;
+      const known = journal(campaignId).length;
       await host.getByTestId('advance-day-btn').click();
       for (const page of [host, guest, ally])
         await expect(date(page)).toHaveAttribute('datetime', day);
@@ -659,14 +670,34 @@ test('ten co-op missions in a row survive reloads and server kills, each counted
       expect(
         hostFrames.sent.filter((frame) => frame.includes('"AdvanceDay"')),
       ).toEqual([]);
-      const dayFrames = guestFrames.received
-        .map((frame) => /"(CampaignSnapshot|CampaignDayAdvanced)"/.exec(frame))
-        .flatMap((match) => (match ? [match[1]] : []));
-      expect(dayFrames.at(-1)).toBe('CampaignDayAdvanced');
-      expect(dayFrames.at(-2)).toBe('CampaignSnapshot');
-      expect(
-        dayFrames.filter((kind) => kind === 'CampaignDayAdvanced'),
-      ).toHaveLength(1);
+      for (const { received } of [guestFrames, allyFrames]) {
+        const dayFrames = () =>
+          received
+            .map((frame) =>
+              /"(CampaignSnapshot|CampaignDayAdvanced)"/.exec(frame),
+            )
+            .flatMap((match) => (match ? [match[1]] : []));
+        await expect
+          .poll(() => dayFrames().slice(-2))
+          .toEqual(['CampaignSnapshot', 'CampaignDayAdvanced']);
+        expect(
+          dayFrames().filter((kind) => kind === 'CampaignDayAdvanced'),
+        ).toHaveLength(1);
+      }
+      // The page may save once more around it; the day itself is one command.
+      const added = journal(campaignId).slice(known);
+      const passed = added.filter(
+        ({ event_type }) => event_type === 'CampaignDayAdvanced',
+      );
+      expect(passed).toHaveLength(1);
+      const batch = added.filter(
+        ({ command_id }) => command_id === passed[0].command_id,
+      );
+      expect(batch.map(({ event_type }) => event_type)).toEqual([
+        'CampaignSnapshotPublished',
+        'CampaignDayAdvanced',
+      ]);
+      expect(batch[1].stream_revision).toBe(batch[0].stream_revision + 1);
     });
 
     await test.step('mission 8: the funds and the date are corrected in mid-battle', async () => {
@@ -860,9 +891,18 @@ test('ten co-op missions in a row survive reloads and server kills, each counted
         .selectOption({ label: 'Your Company Won' });
       await host.getByTestId('battle-correction-reason').fill('Wrong side');
       await host.getByTestId('battle-correction-ask').click();
-      await expect(host.getByTestId('battle-correction-loss')).toContainText(
+      // Both battles were fought on one day, and neither was paid for.
+      const day = (
+        await readCampaign(request, campaignId)
+      ).body.currentDate.slice(0, 10);
+      const loss = host.getByTestId('battle-correction-loss');
+      for (const fact of [
+        new RegExp(`Campaign Day\\s*${day} → ${day}`),
+        /Balance\s*0 C-bills/,
+        /Transactions Lost\s*0/,
         /Later Battles That No Longer Count\s*1/,
-      );
+      ])
+        await expect(loss).toContainText(fact);
       await host.getByTestId('battle-correction-confirm').click();
       await expect(
         host.getByText('The battle was corrected and counted again.'),

@@ -1,7 +1,8 @@
 /**
- * Playwright-only: lets go of a running match nobody is connected to at once,
- * where the server waits IDLE_BATTLE_MS. GET says whether the match is in
- * memory; POST lets go first. One somebody is connected to stays.
+ * Playwright-only: GET says whether the named match is in the server's memory.
+ * POST first lets go of every match nobody is connected to, not only the named
+ * one, without the wait of IDLE_BATTLE_MS; a match somebody is connected to
+ * stays.
  */
 
 import type { NextApiRequest, NextApiResponse } from 'next';
