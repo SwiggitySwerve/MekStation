@@ -193,6 +193,7 @@ const labels: Partial<Record<keyof UnitActions, string>> = {
   updateEquipmentLocation: 'Place equipment',
   bulkUpdateEquipmentLocations: 'Place equipment',
   clearEquipmentLocation: 'Unassign equipment',
+  resetEquipmentLocations: 'Reset slot assignments',
   clearAllEquipment: 'Clear equipment',
   resetChassis: 'Reset chassis',
   updateFluff: 'Edit description',

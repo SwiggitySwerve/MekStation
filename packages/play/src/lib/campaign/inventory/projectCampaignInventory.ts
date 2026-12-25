@@ -26,7 +26,10 @@ import type { IRepairTicket } from '@/types/campaign/RepairTicket';
 import type { ISalvageAllocation } from '@/types/campaign/Salvage';
 
 import { isRosterPilotDeparted } from '@/lib/campaign/personnel/statusRules';
-import { isActiveRepairTicket } from '@/lib/campaign/repair/repairTicketLifecycle';
+import {
+  inWorkOrder,
+  isActiveRepairTicket,
+} from '@/lib/campaign/repair/repairTicketLifecycle';
 import {
   salvageAcceptanceStatus,
   salvageBayEntries,
@@ -36,25 +39,27 @@ import { isTrooperLocation } from '@/utils/gameplay/infantry/smallUnitLocations'
 
 // Repair Bay Projection
 
-/** Terminal tickets stay in history only while their source can still be replayed. */
+/** The open tickets in work order. Finished ones stay in history only while their source can still be replayed. */
 export function projectRepairBay(
   tickets: readonly IRepairTicket[],
 ): readonly IRepairBayItem[] {
-  return tickets.filter(isActiveRepairTicket).map((ticket) => ({
-    ticketId: ticket.ticketId,
-    unitId: ticket.unitId,
-    kind: ticket.kind,
-    location: ticket.location ?? null,
-    ...(ticket.componentName && { componentName: ticket.componentName }),
-    ...(ticket.kind === 'structure' &&
-      isTrooperLocation(ticket.location ?? '') && {
-        replacements: ticket.pointsToRestore,
-      }),
-    ...(ticket.partsRequired.length === 0 && { needsNoParts: true as const }),
-    expectedHours: ticket.expectedHours,
-    partsReady: ticket.partsRequired.every((part) => part.matched),
-    status: ticket.status,
-  }));
+  return inWorkOrder(tickets)
+    .filter(isActiveRepairTicket)
+    .map((ticket) => ({
+      ticketId: ticket.ticketId,
+      unitId: ticket.unitId,
+      kind: ticket.kind,
+      location: ticket.location ?? null,
+      ...(ticket.componentName && { componentName: ticket.componentName }),
+      ...(ticket.kind === 'structure' &&
+        isTrooperLocation(ticket.location ?? '') && {
+          replacements: ticket.pointsToRestore,
+        }),
+      ...(ticket.partsRequired.length === 0 && { needsNoParts: true as const }),
+      expectedHours: ticket.expectedHours,
+      partsReady: ticket.partsRequired.every((part) => part.matched),
+      status: ticket.status,
+    }));
 }
 
 // Salvage Bay Projection

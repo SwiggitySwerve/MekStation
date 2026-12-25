@@ -30,6 +30,7 @@ import type { UnitSliceGetFn, UnitSliceSetFn } from './unitSliceTypes';
 import {
   applyEngineTypeChange,
   enhancementTechBase,
+  fitFrameSlots,
   fitHeatSinks,
 } from './useUnitStructureStore.helpers';
 
@@ -251,7 +252,7 @@ export function createTechBaseSlice(
           componentTechBases: newComponentTechBases,
           selectionMemory: updatedMemory,
           ...validatedSelections,
-          equipment,
+          equipment: fitFrameSlots(equipment, state, validatedSelections),
           isModified: true,
           lastModifiedAt: Date.now(),
         };
@@ -305,7 +306,7 @@ export function createTechBaseSlice(
           },
           selectionMemory: updatedMemory,
           ...selectionUpdates,
-          equipment: updatedEquipment,
+          equipment: fitFrameSlots(updatedEquipment, state, selectionUpdates),
           isModified: true,
           lastModifiedAt: Date.now(),
         };
