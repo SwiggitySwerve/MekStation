@@ -36,10 +36,12 @@ import {
   pilotMovementFacts,
 } from './costContext';
 import { buildMovementEventPath } from './eventPath';
-import { lateralShiftMpSurcharge } from './eventPathDecomposition';
 import { groundTurnRulesForUnit } from './groundTurnRules';
 import { clearingJamMoveRefusal } from './jamClearingMove';
-import { lateralShiftUnitContextForUnit } from './lateralShift';
+import {
+  lateralShiftUnitContextForUnit,
+  resolveSingleForwardLateralShiftSurcharge,
+} from './lateralShift';
 import { moveGears } from './mixedMove';
 import { validateMixedMovement } from './mixedMoveValidation';
 import { validateProneTurn } from './proneTurn';
@@ -204,7 +206,7 @@ export function validateCommittedMovement(
   );
   const movementContext = committedMovementCostContext(input, context);
   const lateralShiftQualifies =
-    lateralShiftMpSurcharge({
+    resolveSingleForwardLateralShiftSurcharge({
       from,
       to: input.to,
       fromFacing: input.unit.facing,

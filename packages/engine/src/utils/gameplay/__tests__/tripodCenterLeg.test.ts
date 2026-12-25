@@ -425,7 +425,7 @@ describe('Tripod hydration, center-leg internal structure, and combat damage', (
       weapon: weapon1,
       attackRoll: 9,
       toHitNumber: 7,
-      firingArc: 'front',
+      firingArc: FiringArc.Front,
       partialCover: false,
       d6Roller: scriptedD6([2, 3, 3, 2, 2]),
       getOrSeedManifest: () => ({}),
@@ -454,7 +454,7 @@ describe('Tripod hydration, center-leg internal structure, and combat damage', (
       weapon: weapon2,
       attackRoll: 9,
       toHitNumber: 7,
-      firingArc: 'front',
+      firingArc: FiringArc.Front,
       partialCover: false,
       d6Roller: scriptedD6([4, 5, 4]), // 2d6=9 -> leg slot, leg d6=4 -> center_leg
       getOrSeedManifest: () => ({}),
@@ -634,7 +634,7 @@ describe('Tripod hydration, center-leg internal structure, and combat damage', (
       },
       attackRoll: 9,
       toHitNumber: 7,
-      firingArc: 'front',
+      firingArc: FiringArc.Front,
       partialCover: true,
       d6Roller: () => dice[rollsConsumed++] ?? 1, // 5 -> leg slot, 3 -> center_leg -> absorbed by partial cover
       getOrSeedManifest: () => ({}),

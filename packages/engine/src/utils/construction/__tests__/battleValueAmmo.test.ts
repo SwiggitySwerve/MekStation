@@ -1,5 +1,5 @@
 import {
-  calculateAmmoBVWithExcessiveCap,
+  calculateAmmoBVPools,
   findMatchingWeaponBV,
   getCatalogAmmoBVGroup,
   extractWeaponTypeFromAmmoId,
@@ -60,14 +60,14 @@ describe('shared ammunition matching precedence', () => {
 
   it('preserves unrelated families and the empty ammunition guard', () => {
     expect(findMatchingWeaponBV('lb-2-x', { 'clan-lb-5-x-ac': 93 })).toBe(0);
-    expect(
-      calculateAmmoBVWithExcessiveCap([{ id: 'CLLBXAC2', bv: 47 }], []),
-    ).toBe(0);
+    expect(calculateAmmoBVPools([{ id: 'CLLBXAC2', bv: 47 }], []).total).toBe(
+      0,
+    );
   });
 
   it('groups duplicate weapons and bins before applying the cap', () => {
     expect(
-      calculateAmmoBVWithExcessiveCap(
+      calculateAmmoBVPools(
         [
           { id: 'clan-lrm-15', bv: 20 },
           { id: 'clan-lrm-15', bv: 30 },
@@ -76,7 +76,7 @@ describe('shared ammunition matching precedence', () => {
           { id: 'first', bv: 40, weaponType: 'lrm-15' },
           { id: 'second', bv: 40, weaponType: 'lrm-15' },
         ],
-      ),
+      ).total,
     ).toBe(50);
   });
 });
@@ -89,19 +89,19 @@ describe('Clan weapon ammunition aliases', () => {
     'retains %s ammunition through the shared cap',
     (id, weaponType, bv, ammoBV) => {
       expect(
-        calculateAmmoBVWithExcessiveCap(
+        calculateAmmoBVPools(
           [{ id, bv }],
           [{ id: `${weaponType}-ammo`, weaponType, bv: ammoBV }],
-        ),
+        ).total,
       ).toBe(ammoBV);
       expect(
-        calculateAmmoBVWithExcessiveCap(
+        calculateAmmoBVPools(
           [
             { id, bv },
             { id, bv },
           ],
           [{ id: `${weaponType}-ammo`, weaponType, bv: 1000 }],
-        ),
+        ).total,
       ).toBe(bv * 2);
     },
   );
@@ -123,16 +123,16 @@ describe('Clan weapon ammunition aliases', () => {
 
   it('retains rack separation and gives orphaned ammunition no BV', () => {
     expect(
-      calculateAmmoBVWithExcessiveCap(
+      calculateAmmoBVPools(
         [{ id: 'CLLBXAC5', bv: 93 }],
         [{ id: 'lb-2-x-ammo', weaponType: 'lb-2-x', bv: 6 }],
-      ),
+      ).total,
     ).toBe(0);
     expect(
-      calculateAmmoBVWithExcessiveCap(
+      calculateAmmoBVPools(
         [],
         [{ id: 'lb-5-x-ammo', weaponType: 'lb-5-x', bv: 12 }],
-      ),
+      ).total,
     ).toBe(0);
   });
 });
@@ -171,38 +171,35 @@ describe('artillery cannon ammunition cap pools', () => {
   it('caps Sniper Cannon ammo by the Sniper Cannon, not Sniper artillery', () => {
     const bin = { id: 'ISSniperCannonAmmo', bv: 10, weaponType: 'sniper' };
     expect(
-      calculateAmmoBVWithExcessiveCap(
-        [{ id: 'sniper-cannon', bv: 77 }],
-        [bin, bin],
-      ),
+      calculateAmmoBVPools([{ id: 'sniper-cannon', bv: 77 }], [bin, bin]).total,
     ).toBe(20);
   });
 
   it('caps Thumper Cannon ammo by the Thumper Cannon', () => {
     const uac = { id: 'IS Ultra AC/10 Ammo', bv: 26, weaponType: 'uac-10' };
     expect(
-      calculateAmmoBVWithExcessiveCap(
+      calculateAmmoBVPools(
         [
           { id: 'thumper-cannon', bv: 41 },
           { id: 'uac-10', bv: 210 },
         ],
         [{ id: 'ISThumperCannonAmmo', bv: 5, weaponType: 'thumper' }, uac, uac],
-      ),
+      ).total,
     ).toBe(57);
   });
 
   it('keeps artillery ammo and cannon weapons in separate pools', () => {
     expect(
-      calculateAmmoBVWithExcessiveCap(
+      calculateAmmoBVPools(
         [{ id: 'sniper-cannon', bv: 77 }],
         [{ id: 'ISSniperAmmo', bv: 11, weaponType: 'sniper' }],
-      ),
+      ).total,
     ).toBe(0);
     expect(
-      calculateAmmoBVWithExcessiveCap(
+      calculateAmmoBVPools(
         [{ id: 'issniper-registry', bv: 85 }],
         [{ id: 'ISSniperAmmo', bv: 11, weaponType: 'sniper' }],
-      ),
+      ).total,
     ).toBe(11);
   });
 });

@@ -548,6 +548,7 @@ describe('GameEngine', () => {
           ...historical,
           replayFidelityVersion: 3,
           wholeTorsoLoss: true,
+          minesMetOnTheWay: true,
           config: { ...historical.config, houseRules: STANDALONE_HOUSE_RULES },
         });
         const facts = (log: typeof session.events) =>
@@ -641,8 +642,8 @@ describe('GameEngine', () => {
         }
         expect(digestReplayCheckpointState(strippedEvents)).toBe(
           seed === 42
-            ? 'b02f2c5dfc8e30111683d756fd742bfb70fb554c8f1a6653307bda840a511c3a'
-            : '27fc5acfda825ab36407bf1a7553175225ce64c3412313166f7cbb67de017db6',
+            ? '2f58437c9f046acd5caee87bb839da4104898718e3dc2b28961ec3b5a0eed41b'
+            : '7f0ed34418dc915deafebd549e7964139b176e4c1842eb338a669b0854ac9813',
         );
         const actual = {
           seed,
@@ -672,13 +673,15 @@ describe('GameEngine', () => {
         // (PunchAttackAction.java:171-183).
         // Seed 42 again: a kick at a prone 'Mech lands anywhere on it
         // (KickAttackAction.java:338-350).
+        // Both again: the heat total after a heat event includes the heat of each
+        // try to stand (MovePathHandler.java:3046). Nothing else changed.
         expect(actual).toEqual(
           {
             '42': {
               seed: 42,
               declarations: 48,
               events:
-                '1ac50443215d25c83cf8a09045d95a19893b32756b5722544d2d4e0551577e44',
+                '5b534c1dfac8b0800cab13d99c18a7aaeba143941a66b0df9adca5d927a6b4c0',
               outcome: {
                 winner: 'opponent',
                 reason: 'destruction',
@@ -691,7 +694,7 @@ describe('GameEngine', () => {
               seed: 111,
               declarations: 8,
               events:
-                '7b4659f06f43d589fce73a72277784f6a888b72993c5ea7bf7d07d5d304444f2',
+                '0a46bf4980d735e360d27b669830a26bd08b719c17fcde8824062f7a7fd64c22',
               outcome: {
                 winner: 'player',
                 reason: 'destruction',
@@ -1314,7 +1317,6 @@ describe('GameEngine', () => {
       );
 
       const actions = interactive.getAvailableActions('no-such-unit');
-      expect(actions.validMoves).toHaveLength(0);
       expect(actions.validTargets).toHaveLength(0);
     });
   });

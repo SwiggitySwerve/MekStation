@@ -150,10 +150,6 @@ function calculateVehicleOffensiveEquipmentBV(
   let total = 0;
 
   for (const entry of equipment) {
-    if (entry.isTargetingComputer) {
-      // TC itself is modeled via the +25% weapon multiplier, not a flat BV add.
-      continue;
-    }
     total += resolveMountBattleValue(entry);
   }
 
@@ -165,11 +161,9 @@ function calculateVehicleWeaponBVEntries(
   input: VehicleBVInput,
   fireControlFactor: number,
 ) {
-  const targetingComputerMounted =
-    hasBVTargetingComputer(input.chassisEquipment ?? []) ||
-    (input.offensiveEquipment ?? []).some(
-      (entry) => entry.isTargetingComputer === true,
-    );
+  const targetingComputerMounted = hasBVTargetingComputer(
+    input.chassisEquipment ?? [],
+  );
   const drone = hasBVDroneOS(input.chassisEquipment);
   const mounts = input.weapons
     .map((w, equipmentIndex) => ({ ...w, equipmentIndex }))

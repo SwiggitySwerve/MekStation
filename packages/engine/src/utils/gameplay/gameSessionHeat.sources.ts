@@ -248,10 +248,13 @@ function collectHeatSourceTotals(
     ? Math.floor(groundHeat / 2)
     : groundHeat;
 
+  const heatFromStandingUp = standUpTryHeat(turnEvents, context.unitState);
+
   return {
     heatFromMovement:
       (declaredMovementHeatForUnit(turnEvents, context.unitId) ?? 0) +
-      standUpTryHeat(turnEvents, context.unitState),
+      heatFromStandingUp,
+    heatFromStandingUp,
     heatFromWeapons: firingHeatForUnit(turnEvents, context),
     heatFromEngine: engineHitHeat(context.unitState),
     heatFromStealthArmor: stealthArmorHeat(context.unitState),
@@ -318,7 +321,8 @@ function appendPositiveHeatGeneratedEvents(
   if (!tracksHeat(context.unitState)) return session;
 
   let currentSession = session;
-  let runningHeat = context.unitState.heat;
+  // The declared move is in the unit's heat already; its tries to stand are not.
+  let runningHeat = context.unitState.heat + totals.heatFromStandingUp;
 
   for (const source of sources) {
     if (source.amount <= 0) {

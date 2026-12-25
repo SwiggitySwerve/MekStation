@@ -466,18 +466,6 @@ describe('GM campaign intervention implementer', () => {
 
   it('applies funds corrections through the intervention and action ledgers', () => {
     const actionLedger = new ActionLedger();
-    actionLedger.appendNormalAction({
-      id: 'player-action-1',
-      actorId: 'player-1',
-      domain: 'economy',
-      action: 'buy-part',
-      targetRefs: ['campaign:campaign-1:partsInventory:inventory-1'],
-      publicEffect: {
-        summary: 'Player bought a part.',
-        changedStateRefs: ['campaign:campaign-1:finances'],
-      },
-      createdAt: '2026-06-22T00:00:00.000Z',
-    });
 
     const state = makeState();
     const result = approveCommand(
@@ -517,7 +505,6 @@ describe('GM campaign intervention implementer', () => {
     );
     expect(replayed).toEqual(result.state);
     expect(playerProjection.map((record) => record.id)).toEqual([
-      'player-action-1',
       'action:gm-int-economy-funds-transaction',
     ]);
     expect(JSON.stringify(playerProjection)).not.toContain('Hidden campaign');

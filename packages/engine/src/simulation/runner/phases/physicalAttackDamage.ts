@@ -243,7 +243,6 @@ export function applyPhysicalCriticalHits(options: {
       unitBefore.componentDamage ?? buildDefaultComponentDamageState(),
       options.d6Roller,
       undefined,
-      undefined,
       {
         optionalRules: options.optionalRules,
         pilotAbilities: unitBefore.abilities,

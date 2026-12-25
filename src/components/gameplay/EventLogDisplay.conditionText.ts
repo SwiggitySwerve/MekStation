@@ -564,7 +564,7 @@ const CONDITIONS: Partial<Record<GameEventType, IConditionText>> = {
   [GameEventType.LocationBreached]: condition<ILocationBreachedPayload>(
     'Hull breach',
     (p) =>
-      `${humanLocation(p.location)} breached${p.roll === undefined ? '' : rollComparison(p.roll, p.target)}`,
+      `${humanLocation(p.location)} ${p.held ? 'held' : 'breached'}${p.roll === undefined ? '' : rollComparison(p.roll, p.target)}`,
   ),
   [GameEventType.TransferDamage]: condition<ITransferDamagePayload>(
     'Damage carried inward',

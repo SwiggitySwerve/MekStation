@@ -21,7 +21,7 @@
 import type { IUnitContract } from '@/types/contracts';
 import type { UnitState } from '@/unit-editor/unitState';
 
-import { getBlkExportService } from '@/services/conversion/BlkExportService';
+import { getBlkExportService } from '@/services/conversion/BlkExportServiceCore';
 import { getMTFExportService } from '@/services/conversion/MTFExportService';
 import { isSavedDesignVersion } from '@/types/unit/UnitDefinition';
 import { isUnitFamily, type UnitFamily } from '@/types/unit/UnitIndex';

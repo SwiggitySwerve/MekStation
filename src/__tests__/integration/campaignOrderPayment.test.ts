@@ -4,7 +4,7 @@
  */
 import type { ICampaign } from '@/types/campaign/Campaign';
 
-import { acquisitionProcessor } from '@/lib/campaign/processors/acquisitionProcessor';
+import { createAcquisitionProcessor } from '@/lib/campaign/processors/acquisitionProcessor';
 import { partsNeeded } from '@/lib/campaign/repair/partsNeeded';
 import { buildTicketsFromUnitState } from '@/lib/campaign/repair/repairQueueBuilder';
 import {
@@ -21,6 +21,8 @@ import { createHostCoopSession } from '@/types/campaign/CoopSession';
 import { TransactionType } from '@/types/campaign/enums/TransactionType';
 import { Money } from '@/types/campaign/Money';
 import { createInitialCombatState } from '@/types/campaign/UnitCombatState';
+
+const acquisitionProcessor = createAcquisitionProcessor();
 
 const START = 100_000;
 const live = (): ICampaign => campaignStore().getState().campaign!;

@@ -24,6 +24,7 @@ import path from 'node:path';
 import type { ICampaignJournalEnvelope } from '@/lib/campaign/sync/JournalCampaignEventStore';
 import type { ICampaignEvent } from '@/types/campaign/CampaignSync';
 
+import { appendCampaignEvent } from '@/lib/campaign/sync/__tests__/appendCampaignEvent.test-helpers';
 import { readCampaignJournalEvents } from '@/lib/campaign/sync/campaignJournalReads';
 import { JournalCampaignEventStore } from '@/lib/campaign/sync/JournalCampaignEventStore';
 import { SQLiteEventJournal } from '@/lib/events/journal/SQLiteEventJournal';
@@ -109,11 +110,13 @@ describe('readCampaignActivityForViewer', () => {
         () => new Date().toISOString(),
       ),
     );
-    await store.appendEvent(
+    await appendCampaignEvent(
+      store,
       CAMPAIGN_ID,
       event(0, 'CampaignDayAdvanced', { newDay: 2 }),
     );
-    await store.appendEvent(
+    await appendCampaignEvent(
+      store,
       CAMPAIGN_ID,
       event(1, 'FundsChanged', {
         delta: -1_000,
@@ -121,7 +124,8 @@ describe('readCampaignActivityForViewer', () => {
         balance: 9_000,
       }),
     );
-    await store.appendEvent(
+    await appendCampaignEvent(
+      store,
       CAMPAIGN_ID,
       event(
         2,
@@ -130,7 +134,8 @@ describe('readCampaignActivityForViewer', () => {
         'gm',
       ),
     );
-    await store.appendEvent(
+    await appendCampaignEvent(
+      store,
       CAMPAIGN_ID,
       event(3, 'ParticipantRemoved', {
         participantId: 'player-2',

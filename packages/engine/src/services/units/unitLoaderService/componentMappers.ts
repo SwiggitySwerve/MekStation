@@ -25,10 +25,6 @@ import { EngineType } from '@/types/construction/EngineType';
 import { GyroType, getNativeGyroType } from '@/types/construction/GyroType';
 import { HeatSinkType } from '@/types/construction/HeatSinkType';
 import {
-  type InternalStructureType,
-  mapSerializedStructureType,
-} from '@/types/construction/InternalStructureType';
-import {
   TechBaseMode,
   type IUnitTechBaseIdentity,
   resolveUnitChassisTechBase,
@@ -127,16 +123,6 @@ export function mapGyroType(typeStr: string): GyroType {
   }
 
   return GyroType.STANDARD;
-}
-
-/**
- * Map structure type string to InternalStructureType enum
- */
-export function mapStructureType(
-  typeStr: string,
-  techBase: TechBase,
-): InternalStructureType {
-  return mapSerializedStructureType(typeStr, techBase);
 }
 
 /**

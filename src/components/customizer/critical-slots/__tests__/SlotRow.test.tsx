@@ -57,6 +57,50 @@ describe('SlotRow', () => {
     expect(defaultProps.onRemove).toHaveBeenCalledTimes(1);
   });
 
+  it('offers Unassign on the first slot of selected equipment, without selecting it again', async () => {
+    const slot: SlotContent = {
+      index: 2,
+      type: 'equipment',
+      name: 'Large Pulse Laser',
+      equipmentId: 'equip-1',
+      totalSlots: 2,
+      isFirstSlot: true,
+      isLastSlot: false,
+    };
+    const unassign = () =>
+      screen.queryByRole('button', { name: 'Unassign Large Pulse Laser' });
+    const { rerender } = render(<SlotRow {...defaultProps} slot={slot} />);
+    expect(unassign()).not.toBeInTheDocument();
+
+    rerender(<SlotRow {...defaultProps} slot={slot} isSelected />);
+    await userEvent.click(unassign()!);
+    expect(defaultProps.onRemove).toHaveBeenCalledTimes(1);
+    expect(defaultProps.onClick).not.toHaveBeenCalled();
+
+    unassign()!.focus();
+    await userEvent.keyboard('{Enter}');
+    expect(defaultProps.onRemove).toHaveBeenCalledTimes(2);
+    expect(defaultProps.onClick).not.toHaveBeenCalled();
+
+    rerender(
+      <SlotRow
+        {...defaultProps}
+        slot={{ ...slot, index: 3, isFirstSlot: false, isLastSlot: true }}
+        isSelected
+      />,
+    );
+    expect(unassign()).not.toBeInTheDocument();
+    rerender(
+      <SlotRow
+        {...defaultProps}
+        slot={{ ...slot, isOmniPodMounted: false }}
+        isSelected
+        isOmni
+      />,
+    );
+    expect(unassign()).not.toBeInTheDocument();
+  });
+
   it('shows one equipment label and a muted slot count at the beginning of a merged block', () => {
     render(
       <SlotRow

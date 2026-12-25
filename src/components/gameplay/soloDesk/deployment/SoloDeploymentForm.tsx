@@ -9,9 +9,11 @@ import type {
   ISoloRosterUnit,
 } from '@/types/campaign/SoloOperations';
 
+import { BattleConditionsControls } from '@/components/gameplay/BattleConditionsControls';
 import { Badge, Button, Checkbox, Input, Select } from '@/components/ui';
+import { Disclosure } from '@/components/ui/Disclosure';
 import { WIZARD_REPRESENTATIVE_UNITS } from '@/lib/campaign/wizard/representativeUnits';
-import { TerrainPreset } from '@/types/encounter';
+import { CUSTOM_OBJECTIVE_MAX_LENGTH, TerrainPreset } from '@/types/encounter';
 import {
   MINEFIELD_HELP,
   MINEFIELD_OPTIONS,
@@ -19,8 +21,11 @@ import {
 
 import { variantSuffix } from '../roster/soloRosterModel';
 import {
+  conditionsTitle,
+  CUSTOM_OBJECTIVE,
   defaultSelection,
   forceUnits,
+  lacksObjective,
   MATCHED_OPPONENT_LABEL,
   OBJECTIVE_OPTIONS,
   objectiveSummary,
@@ -32,6 +37,7 @@ import {
   SOLO_DEPLOYMENT_DEFAULTS,
   TERRAIN_LABEL,
   turnLimitError,
+  type ISoloDeploymentDraft,
   type SoloPrepareInput,
 } from './soloDeploymentModel';
 import { OfferTerms } from './SoloDeploymentSections';
@@ -142,6 +148,10 @@ export function SoloDeploymentForm({
   const [opponentRef, setOpponentRef] = useState('');
   const [minefields, setMinefields] = useState('');
   const [objective, setObjective] = useState('');
+  const [customObjective, setCustomObjective] = useState('');
+  const [conditions, setConditions] = useState<
+    NonNullable<ISoloDeploymentDraft['conditions']>
+  >({});
 
   const offer = desk.offers.find((item) => item.id === offerId);
   const candidates = forceUnits(desk, forceId);
@@ -158,6 +168,8 @@ export function SoloDeploymentForm({
     opponentRef,
     minefields,
     objective,
+    customObjective,
+    conditions,
   });
 
   // Why the proposal cannot be reviewed. The unit messages are already on the
@@ -167,7 +179,9 @@ export function SoloDeploymentForm({
       ? 'Choose a contract and a force.'
       : radiusMessage || turnMessage
         ? `Correct the ${radiusMessage ? 'map radius' : 'turn limit'} above.`
-        : undefined;
+        : lacksObjective({ objective, customObjective })
+          ? 'Describe the custom objective above.'
+          : undefined;
   const reasonId = blocker
     ? blockerId
     : selectionMessage
@@ -299,6 +313,15 @@ export function SoloDeploymentForm({
         onChange={(event) => setObjective(event.target.value)}
         options={OBJECTIVE_OPTIONS}
       />
+      {objective === CUSTOM_OBJECTIVE && (
+        <Input
+          label="Objective Description"
+          required
+          maxLength={CUSTOM_OBJECTIVE_MAX_LENGTH}
+          value={customObjective}
+          onChange={(event) => setCustomObjective(event.target.value)}
+        />
+      )}
 
       <div className="grid gap-4 sm:grid-cols-2">
         <Select
@@ -343,6 +366,13 @@ export function SoloDeploymentForm({
           error={turnMessage ?? undefined}
         />
       </div>
+
+      <Disclosure title={conditionsTitle(conditions)}>
+        <BattleConditionsControls
+          conditions={conditions}
+          onChange={setConditions}
+        />
+      </Disclosure>
 
       <div className="flex flex-wrap items-center gap-3">
         <Button

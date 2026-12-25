@@ -172,7 +172,7 @@ export function calculateMultiTracModifier(
 }
 
 /**
- * Rugged: campaign maintenance-cycle multiplier.
+ * Rugged: how many ordinary maintenance cycles the unit goes between checks.
  */
 export function getRuggedMaintenanceMultiplier(
   unitQuirks: readonly string[],

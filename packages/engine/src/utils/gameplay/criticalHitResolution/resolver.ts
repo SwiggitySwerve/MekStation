@@ -1,5 +1,3 @@
-import type { ArmorTypeEnum } from '@/types/construction/ArmorType';
-
 import type { D6Roller } from '../hitLocation';
 import type {
   CombatLocation,
@@ -32,8 +30,6 @@ type ResolveCriticalHitsArgs = [
   componentDamage: IComponentDamageState,
   diceRoller: D6Roller,
   forceCrits?: number,
-  /** Not read: armor acts on the damage and the roll modifier (damage/specialArmor.ts). */
-  armorType?: ArmorTypeEnum,
   edgeOptions?: ICriticalEdgeOptions,
 ];
 
@@ -43,8 +39,6 @@ type ProcessTacArgs = [
   manifest: CriticalSlotManifest,
   componentDamage: IComponentDamageState,
   diceRoller: D6Roller,
-  /** Not read, as in `ResolveCriticalHitsArgs`. */
-  armorType?: ArmorTypeEnum,
   edgeOptions?: ICriticalEdgeOptions,
 ];
 
@@ -116,7 +110,6 @@ export function processTAC(...args: ProcessTacArgs): ICriticalResolutionResult {
     manifest,
     componentDamage,
     diceRoller,
-    ,
     edgeOptions,
   ] = args;
   return resolveCriticalHits(
@@ -125,7 +118,6 @@ export function processTAC(...args: ProcessTacArgs): ICriticalResolutionResult {
     manifest,
     componentDamage,
     diceRoller,
-    undefined,
     undefined,
     edgeOptions,
   );
@@ -141,7 +133,6 @@ function createCriticalHitsInput(
     componentDamage,
     diceRoller,
     forceCrits,
-    ,
     edgeOptions = {},
   ] = args;
 

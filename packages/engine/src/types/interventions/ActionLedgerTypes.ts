@@ -4,11 +4,11 @@ import type {
   InterventionDomain,
 } from './InterventionLedgerTypes';
 
-export type ActionLedgerRecordKind = 'normal' | 'gm-intervention' | 'system';
+export type ActionLedgerRecordKind = 'gm-intervention';
 
-export type ActionLedgerActorRole = 'player' | 'gm' | 'system';
+export type ActionLedgerActorRole = 'gm';
 
-export type ActionLedgerRecordStatus = 'committed' | 'approved';
+export type ActionLedgerRecordStatus = 'approved';
 
 export interface IActionLedgerAppendInput<
   TPublic = unknown,
@@ -31,13 +31,6 @@ export interface IActionLedgerAppendInput<
   readonly interventionRecordId?: string;
   readonly createdAt: string;
   readonly approvedAt?: string;
-}
-
-export interface IActionLedgerNormalActionInput<TPublic = unknown> extends Omit<
-  IActionLedgerAppendInput<TPublic, never, never>,
-  'recordKind' | 'actorRole' | 'status' | 'privateMetadata' | 'domainPayload'
-> {
-  readonly actorRole?: Extract<ActionLedgerActorRole, 'player' | 'system'>;
 }
 
 export interface IActionLedgerRecord<
@@ -86,14 +79,4 @@ export type GmActionLedgerRecordFromIntervention<
   readonly actorRole: 'gm';
   readonly action: GmInterventionKind;
   readonly interventionRecordId: string;
-};
-
-export type NormalActionLedgerRecord<TPublic = unknown> = IActionLedgerRecord<
-  TPublic,
-  undefined,
-  undefined
-> & {
-  readonly recordKind: 'normal';
-  readonly actorRole: 'player' | 'system';
-  readonly status: 'committed';
 };

@@ -340,22 +340,10 @@ describe('GM cascade preview pipeline', () => {
     );
   });
 
-  it('appends approved GM interventions to the shared action ledger after normal actions', () => {
+  it('appends approved GM interventions to the shared action ledger', () => {
     const ledger = makeLedger();
     const actionLedger = new ActionLedger();
     const state = makeState();
-    actionLedger.appendNormalAction({
-      id: 'player-attack-1',
-      actorId: 'player-1',
-      domain: 'combat',
-      action: 'declare-attack',
-      targetRefs: ['unit:atlas-1'],
-      publicEffect: {
-        summary: 'Player attack resolved.',
-        changedStateRefs: ['unit:atlas-1'],
-      },
-      createdAt: '2026-06-20T00:00:00.000Z',
-    });
     const preview = createGmCascadePreview({
       ledger,
       command: makeCommand({ supersedes: ['player-attack-1'] }),
@@ -376,7 +364,7 @@ describe('GM cascade preview pipeline', () => {
     expect(result.status).toBe('approved');
     expect(result.actionLedgerRecord).toMatchObject({
       id: 'action:gm-int-action-ledger',
-      sequence: 2,
+      sequence: 1,
       recordKind: 'gm-intervention',
       interventionRecordId: 'gm-int-action-ledger',
       previewId: 'gm-int-action-ledger',
@@ -391,7 +379,6 @@ describe('GM cascade preview pipeline', () => {
     const gmProjection = actionLedger.projectForGm();
 
     expect(playerProjection.map((record) => record.id)).toEqual([
-      'player-attack-1',
       'action:gm-int-action-ledger',
     ]);
     expect(JSON.stringify(playerProjection)).not.toContain(
