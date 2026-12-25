@@ -119,6 +119,18 @@ describe('typing a turn limit', () => {
     expect(sent()).toEqual(['PATCH', 'PATCH']);
   });
 
+  it('sends what is typed during a save with the next one', async () => {
+    const { limit } = await typeFifteen();
+    fireEvent.change(limit, { target: { value: '16' } });
+    fireEvent.change(limit, { target: { value: '17' } });
+    fireEvent.click(screen.getAllByRole('switch', { hidden: true })[0]);
+    await answerAll();
+    expect(limit).toHaveValue(17);
+    expect(storedLimit()).toBe(17);
+    expect(stored.optionalRules).toHaveLength(1);
+    expect(sent()).toEqual(['PATCH', 'PATCH']);
+  });
+
   it('stores the last value when the page is left before the first save is answered', async () => {
     await typeFifteen();
     expect(storedLimit()).toBe(1);
