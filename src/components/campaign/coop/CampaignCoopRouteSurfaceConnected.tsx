@@ -32,8 +32,11 @@ import {
 } from '@/lib/campaign/coop/coopRuntimeSession';
 import { useHostsCoopSession } from '@/lib/campaign/hooks/useHostsCoopSession';
 import { useCampaignMirrorStore } from '@/lib/p2p/campaignMirrorStore';
+import {
+  projectStateOntoCampaignStore,
+  readGuestCampaignAgain,
+} from '@/stores/campaign/coopCampaignProjection';
 import { applyBattleResult } from '@/stores/campaign/guestBattleResult';
-import { useCampaignPersistenceStore } from '@/stores/campaign/useCampaignPersistenceStore';
 import { useCampaignStore } from '@/stores/campaign/useCampaignStore';
 
 import {
@@ -43,7 +46,6 @@ import {
 import {
   foldedRevisionOf,
   guestMirrorSummaryOf,
-  projectStateOntoCampaignStore,
   refreshSavedRecordAfterCommit,
   refusalFromFrame,
   removePendingProposal,
@@ -334,7 +336,7 @@ export function CampaignCoopRouteSurfaceConnected({
       countSavedFrame(message);
       // What changed is in the saved campaign only.
       if (message.kind === 'CampaignForcesChanged') {
-        void useCampaignPersistenceStore.getState().loadCampaign(campaignId);
+        void readGuestCampaignAgain(campaignId);
         return;
       }
       const event = campaignEventFromMessage(message);
