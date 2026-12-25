@@ -33,6 +33,14 @@ export class GmCombatRewindTransportError extends Error {
   }
 }
 
+/** Thrown before any POST: there is no previewed request to confirm. */
+export class GmCombatRewindNotSentError extends Error {
+  public override readonly name = 'GmCombatRewindNotSentError';
+  public constructor() {
+    super('GM combat rewind was not sent');
+  }
+}
+
 function isCommittedOrRefused(
   body: unknown,
 ): body is GmCombatRewindCommitResult {

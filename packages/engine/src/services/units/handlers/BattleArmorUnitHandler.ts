@@ -206,7 +206,7 @@ export class BattleArmorUnitHandler extends AbstractUnitTypeHandler<IBattleArmor
     const rightManipulator = parseBattleArmorManipulator(arms.rightArm);
 
     // Special features
-    const rawTags = document.rawTags || {};
+    const rawTags = document.rawTags;
     const turret = parseBattleArmorBlkTurret(rawTags);
     if (turret.gap) {
       errors.push(turret.gap);

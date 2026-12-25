@@ -1,6 +1,9 @@
 import React from 'react';
 
-import { isTokenVisibleToViewer } from '@/components/gameplay/fogVisibility';
+import {
+  isTokenVisibleToViewer,
+  viewerKnownTokenPosition,
+} from '@/components/gameplay/fogVisibility';
 import { TokenUnitType } from '@/types/gameplay';
 import { coordToKey } from '@/utils/gameplay/hexMath';
 import {
@@ -12,7 +15,6 @@ import { getPrimaryTerrainFeature } from '@/utils/gameplay/terrainMovementCost';
 import type { HexMapDisplayState } from './HexMapDisplay.stateTypes';
 
 import {
-  displayPositionForSceneToken,
   formatIsometricSceneHexLabel,
   formatIsometricSceneTokenLabel,
   joinNonEmpty,
@@ -125,7 +127,7 @@ export function IsometricSceneLayer({
           );
         }
 
-        const displayPosition = displayPositionForSceneToken(item.token);
+        const displayPosition = viewerKnownTokenPosition(item.token);
         // Fog left no known hex: no wrapper may name or place this contact.
         if (!displayPosition) return null;
         // A withheld contact shows only the hex it is drawn at.
@@ -140,7 +142,6 @@ export function IsometricSceneLayer({
         const sceneTokenLabel = formatIsometricSceneTokenLabel({
           token: item.token,
           displayPosition,
-          occlusionInfo,
           occlusionInfos,
           foregroundBoost: item.foregroundBoost,
           combatProjectionValidTarget: projectedTargetState,
@@ -219,7 +220,6 @@ export function IsometricSceneLayer({
               combatProjectionValidTargetUnitIds={
                 combatProjectionValidTargetUnitIds
               }
-              isometricOcclusionInfoByUnit={occlusionInfoByUnit}
               isometricOcclusionInfosByUnit={occlusionInfosByUnit}
             />
           </g>

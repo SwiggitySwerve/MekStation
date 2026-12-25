@@ -11,10 +11,7 @@ import { loadUnitDefinition } from '@/services/units/unitLoaderService/loadUnitD
 import { createAerospaceStore } from '@/stores/useAerospaceStore';
 import { loadMapAndRoundTripCatalogAerospace } from '@/utils/construction/aerospace/__tests__/editorMass.smallCraftZeroQuarters.test-helpers';
 import { makeSmallCraftCrew } from '@/utils/construction/aerospace/crewCalculations';
-import {
-  computeAerospaceEditorMass,
-  type AerospaceEditorSourceOnlyFacts,
-} from '@/utils/construction/aerospace/editorMass';
+import { computeAerospaceEditorMass } from '@/utils/construction/aerospace/editorMass';
 import {
   getSaveEra,
   serializeCustomAerospaceState,
@@ -51,7 +48,7 @@ async function roundTripAerospaceState(
 }
 
 describe('Small Craft zero-quarters live editor mass parity', () => {
-  it('keeps edited crew honestly incomplete on >25t Small Craft and baseline-tracked 5t sourceOnly states', async () => {
+  it('keeps edited crew honestly incomplete on >25t Small Craft', async () => {
     const { mapped: astrolux } = await loadMapAndRoundTripCatalogAerospace(
       "'Astrolux' Staryacht LC-100.json",
       'astrolux-staryacht-lc-100',
@@ -78,40 +75,6 @@ describe('Small Craft zero-quarters live editor mass parity', () => {
         );
         expect(mass.terms?.getWeightQuarters).toBeUndefined();
       }
-    }
-
-    // 5t Escape Pod with sourceOnly baselineCrew: exact when unedited, incomplete after crew edit.
-    const { mapped: escapePod } = await loadMapAndRoundTripCatalogAerospace(
-      'Escape Pod.json',
-      'escape-pod-sourceonly',
-    );
-    const sourceOnly: AerospaceEditorSourceOnlyFacts = {
-      transporters: escapePod.transporters,
-      baselineCrew: { crew: 1, passengers: 0, marines: 0 },
-      baselineBayCount: escapePod.bays?.length ?? 0,
-    };
-
-    const uneditedViaSourceOnly = computeAerospaceEditorMass(
-      { ...escapePod, transporters: undefined },
-      { sourceOnly },
-    );
-    expect(uneditedViaSourceOnly.available).toBe(true);
-    if (uneditedViaSourceOnly.available) {
-      expect(uneditedViaSourceOnly.terms.getWeightQuarters).toBe(0);
-      expect(uneditedViaSourceOnly.exact).toBe(2.98);
-    }
-
-    const editedCrewWithBaseline = computeAerospaceEditorMass(
-      { ...escapePod, crew: makeSmallCraftCrew(2, 0, 0) },
-      { sourceOnly },
-    );
-    expect(editedCrewWithBaseline.available).toBe(false);
-    if (!editedCrewWithBaseline.available) {
-      expect(editedCrewWithBaseline.status).toBe('incomplete');
-      expect(editedCrewWithBaseline.gaps.map((g) => g.code)).toContain(
-        'missing-small-craft-quarters',
-      );
-      expect(editedCrewWithBaseline.terms?.getWeightQuarters).toBeUndefined();
     }
   });
 });

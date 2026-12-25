@@ -4,22 +4,12 @@ import type {
   IHexTerrain,
   IMovementRangeHex,
 } from '@/types/gameplay';
+
+import type { IsometricElevationStackMetrics } from './HexCell.isometricStack';
 import type {
-  ITacticalMapProjectionSourceReference,
-  TacticalMapCombatProjectionStatus,
-  TacticalMapHexProjectionIntent,
-  TacticalMapHexProjectionStatus,
-  TacticalMapMovementCostProjectionStatus,
-  TacticalMapMovementHazardProjectionStatus,
-  TacticalMapMovementProjectionStatus,
-} from '@/utils/gameplay/tacticalMapProjection';
-
-import {
-  formatTacticalProjectionRuleReferences,
-  formatTacticalProjectionSourceReferences,
-} from '@/utils/gameplay/tacticalMapProjection';
-
-import type { SvgDataAttributes } from './HexCell.overlayAttributes';
+  HexTacticalProjectionProps,
+  SvgDataAttributes,
+} from './HexCell.overlayAttributes';
 import type { HexOverlayState } from './HexCell.overlayModel';
 
 import {
@@ -32,42 +22,26 @@ import {
   combatWeaponOptionToHitModifiersAttribute,
   combatWeaponOptionToHitNumbersAttribute,
 } from './HexCell.combatOptionSummaries';
-import {
-  buildElevationStackAttributes,
-  type ElevationStackAttributeState,
-} from './HexCell.elevationStackAttributes';
+import { buildElevationStackAttributes } from './HexCell.elevationStackAttributes';
 import { terrainFeatureLevelsAttribute } from './HexCell.labels';
+import { movementOptionSetAttributes } from './HexCell.movementOptionSummaries';
 import {
-  movementOptionAltitudeControlMpCostsAttribute,
-  movementOptionAltitudeControlStepCountsAttribute,
-  movementOptionAutomaticLandingsAttribute,
-  movementOptionBlockedReasonsAttribute,
-  movementOptionConversionMpCostsAttribute,
-  movementOptionConversionStepCountsAttribute,
-  movementOptionCostsAttribute,
-  movementOptionElevationCostsAttribute,
-  movementOptionElevationDeltasAttribute,
-  movementOptionHeatGeneratedAttribute,
-  movementOptionInvalidDetailsAttribute,
-  movementOptionInvalidReasonsAttribute,
-  movementOptionStatesAttribute,
-  movementOptionTerrainCostsAttribute,
-  movementOptionTurningCostsAttribute,
-  movementOptionTypesAttribute,
-} from './HexCell.movementOptionSummaries';
+  formatOptionalRuleReferences,
+  formatOptionalSourceReferences,
+  joinNonEmpty,
+} from './HexCell.renderLabels';
 
-export interface HexCellRootAttributesOptions {
+export interface HexCellRootAttributesOptions extends HexTacticalProjectionProps {
   readonly combatInfo?: ICombatRangeHex;
   readonly combatLosBlockerReasons?: string;
   readonly combatLosBlockerTargetHexes?: string;
   readonly elevation: number;
-  readonly elevationStackMetrics: ElevationStackAttributeState;
+  readonly elevationStackMetrics: IsometricElevationStackMetrics;
   readonly hex: IHexCoordinate;
   readonly hexLabel: string;
   readonly isIsometricOccluder: boolean;
   readonly isUnreachableHover?: boolean;
   readonly movementInfo?: IMovementRangeHex;
-  readonly movementOptionCount?: number;
   readonly movementOptions: readonly NonNullable<
     IMovementRangeHex['movementModeOptions']
   >[number][];
@@ -76,17 +50,6 @@ export interface HexCellRootAttributesOptions {
   readonly occlusionReasons?: string;
   readonly overlayState: HexOverlayState;
   readonly pathIndex?: number;
-  readonly tacticalProjectionBlockedReasons?: readonly string[];
-  readonly tacticalProjectionCombatStatus?: TacticalMapCombatProjectionStatus;
-  readonly tacticalProjectionExplanation?: string;
-  readonly tacticalProjectionIntent?: TacticalMapHexProjectionIntent;
-  readonly tacticalProjectionMovementCostReasons?: readonly string[];
-  readonly tacticalProjectionMovementCostStatus?: TacticalMapMovementCostProjectionStatus;
-  readonly tacticalProjectionMovementHazardReasons?: readonly string[];
-  readonly tacticalProjectionMovementHazardStatus?: TacticalMapMovementHazardProjectionStatus;
-  readonly tacticalProjectionMovementStatus?: TacticalMapMovementProjectionStatus;
-  readonly tacticalProjectionSourceReferences?: readonly ITacticalMapProjectionSourceReference[];
-  readonly tacticalProjectionStatus?: TacticalMapHexProjectionStatus;
   readonly terrainBuildingCfAttribute?: string;
   readonly terrainBuildingIdAttribute?: string;
   readonly terrainBuildingLevelAttribute?: string;
@@ -129,8 +92,7 @@ function buildCellIdentityAttributes(
 function buildMovementAttributes(
   options: HexCellRootAttributesOptions,
 ): SvgDataAttributes {
-  const { elevation, movementInfo, movementOptionCount, movementOptions } =
-    options;
+  const { elevation, movementInfo, movementOptions } = options;
   return {
     'data-movement-type': movementInfo?.movementType,
     'data-movement-mode': movementInfo?.movementMode,
@@ -140,39 +102,9 @@ function buildMovementAttributes(
       movementInfo?.altitudeControlStepCount,
     'data-movement-altitude-control-mp-cost':
       movementInfo?.altitudeControlMpCost,
-    'data-movement-option-count':
-      movementOptionCount && movementOptionCount > 1
-        ? movementOptionCount
-        : undefined,
-    'data-movement-option-types': movementOptionTypesAttribute(movementInfo),
-    'data-movement-option-costs': movementOptionCostsAttribute(movementInfo),
-    'data-movement-option-states': movementOptionStatesAttribute(movementInfo),
-    'data-movement-option-blocked-reasons':
-      movementOptionBlockedReasonsAttribute(movementOptions),
-    'data-movement-option-invalid-reasons':
-      movementOptionInvalidReasonsAttribute(movementOptions),
-    'data-movement-option-invalid-details':
-      movementOptionInvalidDetailsAttribute(movementOptions),
-    'data-movement-option-terrain-costs':
-      movementOptionTerrainCostsAttribute(movementOptions),
-    'data-movement-option-turning-costs':
-      movementOptionTurningCostsAttribute(movementOptions),
-    'data-movement-option-elevation-deltas':
-      movementOptionElevationDeltasAttribute(movementOptions),
-    'data-movement-option-elevation-costs':
-      movementOptionElevationCostsAttribute(movementOptions),
-    'data-movement-option-heats':
-      movementOptionHeatGeneratedAttribute(movementOptions),
-    'data-movement-option-conversion-step-counts':
-      movementOptionConversionStepCountsAttribute(movementOptions),
-    'data-movement-option-conversion-mp-costs':
-      movementOptionConversionMpCostsAttribute(movementOptions),
-    'data-movement-option-altitude-control-step-counts':
-      movementOptionAltitudeControlStepCountsAttribute(movementOptions),
-    'data-movement-option-altitude-control-mp-costs':
-      movementOptionAltitudeControlMpCostsAttribute(movementOptions),
-    'data-movement-option-automatic-landings':
-      movementOptionAutomaticLandingsAttribute(movementOptions),
+    // movementOptions is empty unless the hex offers a choice.
+    'data-movement-option-count': movementOptions.length || undefined,
+    ...movementOptionSetAttributes(movementInfo, movementOptions),
     'data-mp-cost': movementInfo?.mpCost,
     'data-terrain-cost': movementInfo?.terrainCost,
     'data-turning-cost': movementInfo?.turningCost,
@@ -284,38 +216,27 @@ function buildProjectionAttributes(
       tacticalProjectionMovementStatus,
     'data-tactical-projection-movement-cost-status':
       tacticalProjectionMovementCostStatus,
-    'data-tactical-projection-movement-cost-reasons':
-      tacticalProjectionMovementCostReasons &&
-      tacticalProjectionMovementCostReasons.length > 0
-        ? tacticalProjectionMovementCostReasons.join('|')
-        : undefined,
+    'data-tactical-projection-movement-cost-reasons': joinNonEmpty(
+      tacticalProjectionMovementCostReasons,
+      '|',
+    ),
     'data-tactical-projection-movement-hazard-status':
       tacticalProjectionMovementHazardStatus,
-    'data-tactical-projection-movement-hazard-reasons':
-      tacticalProjectionMovementHazardReasons &&
-      tacticalProjectionMovementHazardReasons.length > 0
-        ? tacticalProjectionMovementHazardReasons.join('|')
-        : undefined,
+    'data-tactical-projection-movement-hazard-reasons': joinNonEmpty(
+      tacticalProjectionMovementHazardReasons,
+      '|',
+    ),
     'data-tactical-projection-combat-status': tacticalProjectionCombatStatus,
-    'data-tactical-projection-blocked-reasons':
-      tacticalProjectionBlockedReasons &&
-      tacticalProjectionBlockedReasons.length > 0
-        ? tacticalProjectionBlockedReasons.join('|')
-        : undefined,
-    'data-tactical-projection-sources':
-      tacticalProjectionSourceReferences &&
-      tacticalProjectionSourceReferences.length > 0
-        ? formatTacticalProjectionSourceReferences(
-            tacticalProjectionSourceReferences,
-          )
-        : undefined,
-    'data-tactical-projection-rule-refs':
-      tacticalProjectionSourceReferences &&
-      tacticalProjectionSourceReferences.length > 0
-        ? formatTacticalProjectionRuleReferences(
-            tacticalProjectionSourceReferences,
-          )
-        : undefined,
+    'data-tactical-projection-blocked-reasons': joinNonEmpty(
+      tacticalProjectionBlockedReasons,
+      '|',
+    ),
+    'data-tactical-projection-sources': formatOptionalSourceReferences(
+      tacticalProjectionSourceReferences,
+    ),
+    'data-tactical-projection-rule-refs': formatOptionalRuleReferences(
+      tacticalProjectionSourceReferences,
+    ),
     'data-tactical-projection-explanation': tacticalProjectionExplanation,
     'data-isometric-occludes-units': occludedUnitIds,
     'data-isometric-occlusion-reasons': occlusionReasons,

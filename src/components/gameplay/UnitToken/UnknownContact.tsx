@@ -9,6 +9,8 @@ import React from 'react';
 
 import type { Facing, IHexCoordinate, IUnitToken } from '@/types/gameplay';
 
+import { hex6ToRotationDeg } from '@/lib/battle-session/facingRules';
+
 import { DestroyedCrossOverlay } from './tokenVisuals';
 import { renderFogMarker } from './UnitTokenForType.effects';
 
@@ -82,7 +84,7 @@ function LastObservedWedge({
   readonly unitId: string;
   readonly facing: Facing;
 }): React.ReactElement {
-  const degrees = ((Number(facing) % 6) * 60 + 360) % 360;
+  const degrees = hex6ToRotationDeg(facing);
   return (
     <path
       data-testid={`last-observed-wedge-${unitId}`}

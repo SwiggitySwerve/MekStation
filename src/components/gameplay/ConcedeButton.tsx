@@ -40,8 +40,6 @@ export interface ConcedeButtonProps {
    * Exposed for tests so the smoke test does not need to mock router.
    */
   readonly onNavigate?: (path: string) => void;
-  /** Optional className for layout overrides. */
-  readonly className?: string;
 }
 
 /** How often the event log is read for the end of the match. */
@@ -62,7 +60,6 @@ export function ConcedeButton({
   sessionId,
   playerSide,
   onNavigate,
-  className = '',
 }: ConcedeButtonProps): React.ReactElement {
   const router = useRouter();
   const [isConfirmOpen, setIsConfirmOpen] = useState(false);
@@ -159,7 +156,7 @@ export function ConcedeButton({
         aria-controls={isConfirmOpen ? confirmId : undefined}
         onClick={handleOpenConfirm}
         disabled={isGameOver}
-        className={`border-tactical-danger/70 bg-tactical-danger/15 text-tactical-danger hover:border-tactical-danger hover:bg-tactical-danger/25 focus-visible:ring-tactical-primary/70 inline-flex min-h-11 items-center gap-1.5 rounded-md border px-2.5 text-[13px] font-medium whitespace-nowrap transition-colors focus-visible:ring-2 focus-visible:outline-none disabled:cursor-not-allowed disabled:opacity-50 lg:pointer-fine:min-h-9 ${className}`}
+        className="border-tactical-danger/70 bg-tactical-danger/15 text-tactical-danger hover:border-tactical-danger hover:bg-tactical-danger/25 focus-visible:ring-tactical-primary/70 inline-flex min-h-11 items-center gap-1.5 rounded-md border px-2.5 text-[13px] font-medium whitespace-nowrap transition-colors focus-visible:ring-2 focus-visible:outline-none disabled:cursor-not-allowed disabled:opacity-50 lg:pointer-fine:min-h-9"
         data-testid="concede-button"
         aria-label="Concede Match"
         title={isGameOver ? 'Match already ended' : 'Concede the match'}

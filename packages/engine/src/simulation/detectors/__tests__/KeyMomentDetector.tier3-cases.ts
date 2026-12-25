@@ -5,6 +5,7 @@ import {
   damageAppliedEvent,
   attackResolvedEvent,
   criticalHitEvent,
+  weaponDestroyedEvent,
   heatEffectEvent,
   type BattleState,
   type KeyMomentDetectorTestContext,
@@ -114,8 +115,8 @@ export function runKeyMomentTier3Tests({
           ],
         };
         const events = [
-          criticalHitEvent('target', 'ra', 'ac20', 'attacker'),
-          criticalHitEvent('target', 'la', 'ml1', 'attacker'),
+          weaponDestroyedEvent('target', 'ra', 'ac20', 'attacker'),
+          weaponDestroyedEvent('target', 'la', 'ml1', 'attacker'),
         ];
 
         const moments = getDetector().detect(events, state);
@@ -138,8 +139,8 @@ export function runKeyMomentTier3Tests({
           ],
         };
         const events = [
-          criticalHitEvent('target', 'ra', 'ac20', 'attacker'),
-          criticalHitEvent('target', 'la', 'ml1', 'attacker'),
+          weaponDestroyedEvent('target', 'ra', 'ac20', 'attacker'),
+          weaponDestroyedEvent('target', 'la', 'ml1', 'attacker'),
         ];
 
         const moments = getDetector().detect(events, state);
@@ -160,8 +161,8 @@ export function runKeyMomentTier3Tests({
           ],
         };
         const events = [
-          criticalHitEvent('target', 'ra', 'ac20', 'attacker'),
-          criticalHitEvent('target', 'ra', 'ac20', 'attacker'),
+          weaponDestroyedEvent('target', 'ra', 'ac20', 'attacker'),
+          weaponDestroyedEvent('target', 'ra', 'ac20', 'attacker'),
         ];
 
         const moments = getDetector().detect(events, state);

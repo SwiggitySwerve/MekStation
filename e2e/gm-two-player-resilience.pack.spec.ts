@@ -312,6 +312,7 @@ async function seedPersistedCampaign(page: Page): Promise<ISeededCampaign> {
         (window as unknown as { __ZUSTAND_STORES__?: { campaign?: unknown } })
           .__ZUSTAND_STORES__?.campaign,
       ),
+    undefined,
     { timeout: 20_000 },
   );
   const name = `Resilience Restart ${Date.now()}`;

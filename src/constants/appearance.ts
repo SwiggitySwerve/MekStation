@@ -71,7 +71,7 @@ export const ACCENT_COLOR_CSS: Record<
  * Font size CSS mappings
  */
 export const FONT_SIZE_CSS: Record<FontSize, string> = {
-  small: '14px',
-  medium: '16px',
-  large: '18px',
+  small: '87.5%',
+  medium: '100%',
+  large: '112.5%',
 };

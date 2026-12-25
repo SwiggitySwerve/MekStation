@@ -12,7 +12,7 @@ import type {
 
 import {
   commitGmCombatRewind,
-  GmCombatRewindTransportError,
+  GmCombatRewindNotSentError,
 } from '@/lib/multiplayer/client/commitGmCombatRewind';
 import { previewGmCombatRewind } from '@/lib/multiplayer/client/previewGmCombatRewind';
 import { readGmRewindHead } from '@/lib/multiplayer/client/readGmRewindHead';
@@ -115,7 +115,7 @@ export function useGmRewindProducers({
     async (reason?: string): Promise<GmCombatRewindCommitResult> => {
       // Exactly the body that was previewed, never one built again.
       const request = lastRewindRequestRef.current;
-      if (request === null) throw new GmCombatRewindTransportError();
+      if (request === null) throw new GmCombatRewindNotSentError();
       // Sent to the server alone, which keeps it in the GM's private record.
       return commitGmCombatRewind({ ...request, reason });
     },

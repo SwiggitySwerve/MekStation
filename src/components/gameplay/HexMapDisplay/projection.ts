@@ -35,6 +35,11 @@ export function getMapProjectionTransform(
   return `${plane} rotate(${rotationStep * 60})`;
 }
 
+/** Wraps any count of 60-degree turns into the six camera headings. */
+export function normalizeRotationStep(step: number): MapIsometricRotationStep {
+  return (((step % 6) + 6) % 6) as MapIsometricRotationStep;
+}
+
 export function isIsometricProjection(mode: MapProjectionMode): boolean {
   return mode === 'isometric2d' || mode === 'isometricPreview';
 }

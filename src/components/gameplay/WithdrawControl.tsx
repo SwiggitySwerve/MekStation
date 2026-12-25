@@ -13,7 +13,7 @@
  * badge instead of the picker (the player cannot cancel it).
  */
 
-import React, { useCallback, useEffect, useId, useRef, useState } from 'react';
+import React, { useEffect, useId, useRef, useState } from 'react';
 
 import { AppIcon } from '@/components/ui/AppIcon';
 
@@ -44,18 +44,10 @@ export interface WithdrawControlProps {
   /** The map edge a withdrawing unit has to reach, named in the badge. */
   readonly edge?: WithdrawEdge;
   /**
-   * Whether the control is interactive. `false` disables the picker
-   * and button — e.g. the unit is destroyed, has already retreated, or
-   * it is not the player's turn to act.
-   */
-  readonly enabled: boolean;
-  /**
    * Declares withdrawal for `unitId` toward `edge`. Wired by the host
    * to `InteractiveSession.declareWithdrawal`.
    */
   readonly onDeclareWithdrawal: (unitId: string, edge: WithdrawEdge) => void;
-  /** Optional className for layout overrides. */
-  readonly className?: string;
 }
 
 // =============================================================================
@@ -71,22 +63,15 @@ export function WithdrawControl({
   unitId,
   isWithdrawing,
   edge,
-  enabled,
   onDeclareWithdrawal,
-  className = '',
 }: WithdrawControlProps): React.ReactElement {
   const [selectedEdge, setSelectedEdge] = useState<WithdrawEdge>('north');
   const noteId = useId();
 
-  const handleDeclare = useCallback(() => {
-    if (!enabled || isWithdrawing) return;
-    onDeclareWithdrawal(unitId, selectedEdge);
-  }, [enabled, isWithdrawing, onDeclareWithdrawal, unitId, selectedEdge]);
-
   if (isWithdrawing) {
     return (
       <div
-        className={`border-tactical-primary/40 flex h-9 items-center gap-2 rounded-md border px-2.5 text-[13px] ${className}`}
+        className="border-tactical-primary/40 flex h-9 items-center gap-2 rounded-md border px-2.5 text-[13px]"
         data-testid="withdraw-control"
       >
         <span
@@ -106,10 +91,7 @@ export function WithdrawControl({
   }
 
   return (
-    <div
-      className={`flex flex-col gap-2 ${className}`}
-      data-testid="withdraw-control"
-    >
+    <div className="flex flex-col gap-2" data-testid="withdraw-control">
       <span className="text-tactical-text-muted text-[10px] font-semibold tracking-[0.12em] uppercase">
         Withdraw toward
       </span>
@@ -125,7 +107,6 @@ export function WithdrawControl({
             type="button"
             role="radio"
             aria-checked={selectedEdge === edge}
-            disabled={!enabled}
             onClick={() => setSelectedEdge(edge)}
             data-testid={`withdraw-edge-${edge}`}
             className={`focus-visible:ring-tactical-primary/70 min-h-11 flex-1 rounded-md border px-2 text-xs font-medium capitalize transition-colors focus-visible:ring-2 focus-visible:outline-none disabled:cursor-not-allowed disabled:opacity-50 lg:pointer-fine:min-h-9 ${
@@ -149,8 +130,7 @@ export function WithdrawControl({
         </p>
         <button
           type="button"
-          disabled={!enabled}
-          onClick={handleDeclare}
+          onClick={() => onDeclareWithdrawal(unitId, selectedEdge)}
           data-testid="withdraw-declare-button"
           aria-label={`Withdraw unit toward ${selectedEdge} edge`}
           aria-describedby={noteId}
@@ -234,7 +214,6 @@ export function WithdrawDisclosure({
         <WithdrawControl
           unitId={unitId}
           isWithdrawing={false}
-          enabled
           onDeclareWithdrawal={(id, edge) => {
             setOpen(false);
             onDeclareWithdrawal(id, edge);

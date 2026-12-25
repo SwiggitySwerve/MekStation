@@ -34,12 +34,6 @@ export interface BAWeightClassLimits {
   readonly maxMassKg: number;
   /** Maximum armor points per trooper */
   readonly maxArmorPoints: number;
-  /** Ground MP cap */
-  readonly maxGroundMP: number;
-  /** Jump MP cap (0 = no jump allowed) */
-  readonly maxJumpMP: number;
-  /** UMU MP cap */
-  readonly maxUmuMP: number;
 }
 
 /**
@@ -56,41 +50,26 @@ export const BA_WEIGHT_CLASS_LIMITS: Readonly<
     minMassKg: 80,
     maxMassKg: 400,
     maxArmorPoints: 2,
-    maxGroundMP: 3,
-    maxJumpMP: 3,
-    maxUmuMP: 3,
   },
   [BAWeightClass.LIGHT]: {
     minMassKg: 401,
     maxMassKg: 750,
     maxArmorPoints: 6,
-    maxGroundMP: 3,
-    maxJumpMP: 3,
-    maxUmuMP: 3,
   },
   [BAWeightClass.MEDIUM]: {
     minMassKg: 751,
     maxMassKg: 1000,
     maxArmorPoints: 10,
-    maxGroundMP: 2,
-    maxJumpMP: 3,
-    maxUmuMP: 3,
   },
   [BAWeightClass.HEAVY]: {
     minMassKg: 1001,
     maxMassKg: 1500,
     maxArmorPoints: 14,
-    maxGroundMP: 2,
-    maxJumpMP: 2,
-    maxUmuMP: 3,
   },
   [BAWeightClass.ASSAULT]: {
     minMassKg: 1501,
     maxMassKg: 2000,
     maxArmorPoints: 18,
-    maxGroundMP: 1,
-    maxJumpMP: 0,
-    maxUmuMP: 3,
   },
 };
 

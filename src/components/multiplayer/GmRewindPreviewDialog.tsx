@@ -27,6 +27,7 @@ import type {
 import type { IGameEvent } from '@/types/gameplay/GameSessionInterfaces';
 
 import { Button, Input, Select } from '@/components/ui';
+import { GmCombatRewindNotSentError } from '@/lib/multiplayer/client/commitGmCombatRewind';
 import { trapFocus } from '@/utils/accessibility';
 
 import type {
@@ -37,6 +38,7 @@ import type {
 import { rewindPointPlace, rewindPointTurns } from './gmRewindPointLabels';
 import { RewindPreviewBody } from './GmRewindPreviewDialog.body';
 import {
+  describeCommitUnknown,
   describePreviewUnavailable,
   describeRewindCommitted,
   describeRewindRefusal,
@@ -133,7 +135,12 @@ export function GmRewindPreviewDialog({
   const [commitResult, setCommitResult] =
     useState<GmCombatRewindCommitResult | null>(null);
   const [committing, setCommitting] = useState(false);
-  const [commitUnavailable, setCommitUnavailable] = useState(false);
+  // How a confirm that threw ended: nothing left this page, or it did and no
+  // answer came back.
+  const [commitFailure, setCommitFailure] = useState<
+    'not-sent' | 'unknown' | null
+  >(null);
+  const commitUnavailable = commitFailure !== null;
   const inFlightRef = useRef(false);
   // A ref, so what only the GM may read is never state that could be shown.
   const privateReasonRef = useRef('');
@@ -184,7 +191,7 @@ export function GmRewindPreviewDialog({
     // this one's.
     setCommitResult(null);
     setCommitting(false);
-    setCommitUnavailable(false);
+    setCommitFailure(null);
     inFlightRef.current = false;
   }, [outcome]);
 
@@ -244,8 +251,10 @@ export function GmRewindPreviewDialog({
     try {
       const result = await onConfirmRewind(privateReasonRef.current);
       setCommitResult(result);
-    } catch {
-      setCommitUnavailable(true);
+    } catch (error) {
+      setCommitFailure(
+        error instanceof GmCombatRewindNotSentError ? 'not-sent' : 'unknown',
+      );
     } finally {
       inFlightRef.current = false;
       setCommitting(false);
@@ -374,7 +383,9 @@ export function GmRewindPreviewDialog({
               ? describeRewindRefusal(commitResult)
               : outcome !== null && outcome.kind === 'refused'
                 ? describeRewindRefusal(outcome)
-                : describePreviewUnavailable()}
+                : commitFailure === 'unknown'
+                  ? describeCommitUnknown()
+                  : describePreviewUnavailable()}
           </p>
         )}
 
