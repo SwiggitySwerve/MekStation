@@ -223,6 +223,18 @@ describe('Turnover Personal Modifiers', () => {
       expect(getRecentPromotionModifier(entry, null, campaign)).toBe(-1);
     });
 
+    // MekHQ RetirementDefectionTracker (e7adc2c): whole months, six included.
+    it.each([
+      ['exactly six months ago', '3025-01-15', '3025-07-15', -1],
+      ['a day short of seven months ago', '3025-01-15', '3025-08-14', -1],
+      ['seven months ago', '3025-01-15', '3025-08-15', 0],
+      ['at a month end, short of seven months', '3025-01-31', '3025-08-01', -1],
+    ])('counts whole months: %s', (_when, promoted, today, expected) => {
+      const campaign = createTestCampaign({ currentDate: new Date(today) });
+      const entry = createTestEntry({ lastPromotionDate: new Date(promoted) });
+      expect(getRecentPromotionModifier(entry, null, campaign)).toBe(expected);
+    });
+
     it('should accept persisted ISO promotion dates', () => {
       const campaign = createTestCampaign({
         currentDate: new Date('3025-06-15'),

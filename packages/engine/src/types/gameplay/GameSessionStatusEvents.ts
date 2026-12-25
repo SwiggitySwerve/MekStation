@@ -826,6 +826,32 @@ export interface ISearchlightCheckedPayload {
   readonly destroyed: boolean;
 }
 
+/** One ghost target made, or not (GhostTargetHelper.java:205-330). */
+export interface IGhostTargetRolledPayload {
+  readonly unitId: string;
+  /** What made it: `ecm`, `console` or `comms`. */
+  readonly gear: string;
+  readonly targetId: string;
+  /** It protects a friend; otherwise it jams an enemy. */
+  readonly protects: boolean;
+  /** Absent when nothing was rolled. */
+  readonly targetNumber?: number;
+  readonly roll?: number;
+  /**
+   * `immune`: a probe sees through it. `capped`: the target has three.
+   * `suppressed`: enemy ECM covers the maker. `lapsed`: no target any more.
+   */
+  readonly result:
+    | 'success'
+    | 'failed'
+    | 'immune'
+    | 'capped'
+    | 'suppressed'
+    | 'lapsed';
+  /** Its own stealth armor turned the Angel suite's success on it as well. */
+  readonly jamsItself?: true;
+}
+
 /** The failure roll of a turn with the Radical Heat Sink System on. */
 export interface IRadicalHeatSinksCheckedPayload {
   readonly unitId: string;
@@ -884,6 +910,7 @@ export type GameEventPayload =
   | IEquipmentSwitchedPayload
   | IBlueShieldCheckedPayload
   | ISearchlightCheckedPayload
+  | IGhostTargetRolledPayload
   | IRadicalHeatSinksCheckedPayload
   | ICoolingFlawCheckedPayload
   | IAircraftCrashedPayload

@@ -72,7 +72,6 @@ describe('MovementPlanningSection command surface', () => {
         plannedMovement={null}
         planReady={false}
         mpCost={0}
-        onTypeChange={jest.fn()}
         onFacingSelect={jest.fn()}
         onCommit={jest.fn()}
       />,

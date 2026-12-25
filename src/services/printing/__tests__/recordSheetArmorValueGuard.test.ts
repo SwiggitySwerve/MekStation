@@ -255,29 +255,22 @@ describe('record-sheet armor value guard', () => {
     expect(fetchSpy).toHaveBeenCalled();
   });
 
-  it('shows the error in the preview the way a template failure is shown', async () => {
-    const error = jest.spyOn(logger, 'error').mockImplementation(() => {});
-    const drawn: string[] = [];
-    const canvas = {
-      width: 0,
-      height: 0,
-      getContext: () => ({
-        fillRect: () => {},
-        fillText: (text: string) => drawn.push(text),
-      }),
-    } as unknown as HTMLCanvasElement;
+  it('reports the error to the preview the way a template failure is reported', async () => {
+    const warn = jest.spyOn(logger, 'warn').mockImplementation(() => {});
+    const onError = jest.fn();
     await renderUnitRecordSheetPreview({
-      canvas,
+      canvas: {} as HTMLCanvasElement,
       unitObject: mech({ rightLeg: NaN }),
       paperSize: PaperSize.LETTER,
       errorMessage: 'Preview failed',
+      onError,
     });
-    expect(error).toHaveBeenCalledWith(
+    expect(warn).toHaveBeenCalledWith(
       'Preview failed',
       expect.objectContaining(armorError('mech', 'Right Leg', 'NaN')),
     );
-    expect(drawn).toContain('Record sheet unavailable');
+    expect(onError).toHaveBeenCalledTimes(1);
     expect(fetchSpy).not.toHaveBeenCalled();
-    error.mockRestore();
+    warn.mockRestore();
   });
 });

@@ -15,10 +15,9 @@ import {
   campaignDaysBetween,
   formatCampaignDate,
 } from '../campaignCalendar';
-import { advanceDay } from '../dayAdvancement';
+import { getDayPipeline } from '../dayPipeline';
 import { calculateAge, isBirthday } from '../events/eventProbability';
 import { buildPopulatedCampaign } from '../persistence/__tests__/campaignFixture';
-import { campaignDayStores } from './campaignDayStores.test-helpers';
 
 const day = (iso: string) => new Date(`${iso}T00:00:00.000Z`);
 
@@ -29,7 +28,7 @@ describe('campaign dates', () => {
     let campaign = { ...buildPopulatedCampaign(), currentDate: start };
 
     for (let count = 0; count < 100; count += 1) {
-      campaign = advanceDay(campaign, campaignDayStores).campaign;
+      campaign = getDayPipeline().processDay(campaign).campaign;
     }
 
     expect(campaign.currentDate.toISOString()).toBe('2026-12-02T00:00:00.000Z');

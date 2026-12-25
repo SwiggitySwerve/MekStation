@@ -122,7 +122,6 @@ async function fillBipedStructure(
       } else {
         generateStructurePipsForLocationFallback(
           doc,
-          parent,
           location,
           isSuperHeavy(tonnage),
           mode,
@@ -135,7 +134,6 @@ async function fillBipedStructure(
 /** Retain the public helper, using the same region layout as all other diagrams. */
 export function generateStructurePipsForLocationFallback(
   svgDoc: Document,
-  _parentGroup: Element,
   location: ILocationStructure,
   superheavy = false,
   mode: BipedPipMode = 'published',

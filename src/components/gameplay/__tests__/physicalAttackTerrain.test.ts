@@ -110,7 +110,6 @@ it.each<[string, (session: InteractiveSession) => void]>([
       attackerTonnage: 100,
       targetTonnage: 100,
       physicalGrid: grid,
-      emptyDamage: EMPTY_DAMAGE,
     })!,
   ).finalToHit;
 

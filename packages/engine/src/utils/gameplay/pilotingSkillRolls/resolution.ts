@@ -12,6 +12,7 @@ import { hasPilotingAptitude, rollSkillDice } from '../naturalAptitude';
 import { legsCannotHold } from './legModifiers';
 import {
   calculatePSRModifiers,
+  gyroCannotHold,
   type IPSRModifierCalculationInput,
   type IPSRResolutionOptions,
   normalizeResolutionOptions,
@@ -158,11 +159,12 @@ export function resolvePSR(...args: ResolvePSRArgs): IPSRResult {
 
   // An unconscious pilot fails every check (MegaMek 48fcb2f64
   // Entity.java:8869-8872, TWGameManager.java:18418-18445), and so does a 'Mech
-  // without the legs to stand on.
+  // without the legs or the gyro to stand on.
   const automaticFailure =
     psr.automaticFailure === true ||
     input.pilotConscious === false ||
-    legsCannotHold(input);
+    legsCannotHold(input) ||
+    gyroCannotHold(input);
 
   // Internal diagnostic TN retains the old arithmetic/dice behavior. Events
   // project the explicit automatic-failure arm and never store this Infinity.

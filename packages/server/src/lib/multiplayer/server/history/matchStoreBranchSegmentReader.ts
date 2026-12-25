@@ -6,7 +6,7 @@
  * branches, correction leases and the command admission all key on
  * `('match', matchId)` - while its EVENTS live in `mp_match_events`.
  * Nothing writes match events to `event_journal_events`, so the journal
- * side is nominal until a combat cutover. `journalBranchSegmentReader`
+ * side is nominal until a combat cutover. `campaignBranchSegmentReader`
  * over a match stream therefore reads an empty history and would let the
  * GM's rewind preview answer "nothing changes" for every match, which is
  * false rather than merely unhelpful. This reader is the seam that makes

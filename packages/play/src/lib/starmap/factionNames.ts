@@ -38,8 +38,15 @@ const KEPT_NAMES: readonly (readonly [string, readonly string[]])[] = [
   ['ComStar', ['CS']],
 ];
 
-/** Where a contract's word is not the data's name. */
-const DATA_NAMES: Readonly<Record<string, string>> = { PIR: 'Pirates' };
+/**
+ * Where a contract's word is not the data's name, and the data's names of the
+ * sides that hold no systems, which a follow-up contract needs without the map.
+ */
+const DATA_NAMES: Readonly<Record<string, string>> = {
+  PIR: 'Pirates',
+  BAN: 'Bandit Caste',
+  REB: 'Rebels',
+};
 
 /** The codes behind a faction name; none when the name is unknown. */
 export function factionCodesOf(name: string): readonly string[] {

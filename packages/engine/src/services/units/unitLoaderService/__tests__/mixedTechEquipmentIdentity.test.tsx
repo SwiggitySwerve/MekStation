@@ -3,7 +3,7 @@ import { getEquipmentRegistry } from '@/services/equipment/EquipmentRegistry';
 import { TechBaseMode } from '@/types/construction/TechBaseConfiguration';
 import { TechBase } from '@/types/enums/TechBase';
 
-import { mapEquipment } from '../equipmentMapping';
+import { mapEquipmentWithDiagnostics } from '../equipmentMapping';
 import { resolveEquipmentId } from '../equipmentResolution';
 import { nativeLaserArm } from './mixedTechEquipmentIdentity.test-helpers';
 
@@ -100,13 +100,13 @@ it.each([TechBase.INNER_SPHERE, TechBase.CLAN])(
 );
 
 it('carries an empty saved placement without borrowing neighbouring hints', () => {
-  const mounted = mapEquipment(
+  const mounted = mapEquipmentWithDiagnostics(
     [{ id: 'er-medium-laser', location: 'Left Arm', slots: [] }],
     TechBase.CLAN,
     TechBaseMode.MIXED,
     { LEFT_ARM: nativeLaserArm },
     100,
-  );
+  ).equipment;
   expect(mounted[0]).toMatchObject({
     equipmentId: 'er-medium-laser',
     techBase: TechBase.INNER_SPHERE,

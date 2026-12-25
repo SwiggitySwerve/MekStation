@@ -78,19 +78,7 @@ const DEFAULT_ARMOR: Record<ProtoLoc, { current: number; maximum: number }> = {
 function buildArmorMap(
   raw?: Partial<Record<ProtoLoc, { current: number; maximum: number }>>,
 ): Record<ProtoLoc, { current: number; maximum: number }> {
-  const locs: ProtoLoc[] = [
-    'Head',
-    'Torso',
-    'Left Arm',
-    'Right Arm',
-    'Legs',
-    'Main Gun',
-  ];
-  const result = {} as Record<ProtoLoc, { current: number; maximum: number }>;
-  for (const loc of locs) {
-    result[loc] = raw?.[loc] ?? DEFAULT_ARMOR[loc];
-  }
-  return result;
+  return { ...DEFAULT_ARMOR, ...raw };
 }
 
 /**

@@ -60,6 +60,36 @@ describe('ContractMarketPanel', () => {
     );
   });
 
+  it('marks only the follow-up of a finished contract', () => {
+    const [first, ...others] = SAMPLE_OFFERS;
+    render(
+      <ContractMarketPanel
+        offers={[{ ...first!, followUpOf: 'c1' }, ...others]}
+        onAccept={() => {}}
+        onDecline={() => {}}
+      />,
+    );
+    expect(screen.getAllByText('Follow-Up')).toHaveLength(1);
+    expect(screen.getByTestId(`offer-card-${first!.id}`)).toHaveTextContent(
+      'Follow-Up',
+    );
+  });
+
+  it('holds every offer while one is being signed or declined', () => {
+    render(
+      <ContractMarketPanel
+        offers={SAMPLE_OFFERS}
+        onAccept={() => {}}
+        onDecline={() => {}}
+        busyOfferId={SAMPLE_OFFERS[0].id}
+      />,
+    );
+    for (const { id } of SAMPLE_OFFERS) {
+      expect(screen.getByTestId(`offer-accept-${id}`)).toBeDisabled();
+      expect(screen.getByTestId(`offer-decline-${id}`)).toBeDisabled();
+    }
+  });
+
   it('accept calls onAccept with the offer id', () => {
     const onAccept = jest.fn();
     render(

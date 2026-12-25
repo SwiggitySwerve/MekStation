@@ -14,7 +14,6 @@ import { createRecoveredGridFromSession } from '@/utils/gameplay/sessionTerrain'
 
 import type { PhysicalAttackIntent } from '../PhysicalAttackPanel';
 
-import { EMPTY_DAMAGE } from '../PhysicalAttackPanel.helpers';
 import {
   buildMeleeTargets,
   buildPhysicalAttackForecastInput,
@@ -120,7 +119,6 @@ export function useServerMelee({
       physicalGrid: createRecoveredGridFromSession(session),
       attackerWeapons: weapons,
       attackerJumpMP,
-      emptyDamage: EMPTY_DAMAGE,
     });
     if (!input) return null;
     const grip = (next: Partial<IMeleeDraft>) =>

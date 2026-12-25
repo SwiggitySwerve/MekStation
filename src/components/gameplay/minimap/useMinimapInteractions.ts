@@ -248,14 +248,6 @@ export function useMinimapInteractions({
         y: (dy * viewportRect.height * bounds.height) / frame.height / 4,
       });
     },
-    ...(typeof PointerEvent === 'undefined'
-      ? {
-          onMouseDown: handleMouseDown,
-          onMouseMove: handleMouseMove,
-          onMouseUp: handleMouseUp,
-          onMouseLeave: handleMouseUp,
-        }
-      : {}),
   };
   return { svgRef, events };
 }

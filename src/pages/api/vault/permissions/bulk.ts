@@ -121,6 +121,7 @@ export default async function handler(
 
     const vaultService = getVaultService();
 
+    // Awaited so a failure reaches the catch below.
     switch (body.operation) {
       case 'share_folder_with_contacts':
         return await handleShareFolderWithContacts(body, res, vaultService);
@@ -262,13 +263,12 @@ async function handleShareCategoryWithContacts(
 
   for (const contact of body.contacts) {
     try {
-      const shared = await vaultService.shareCategoryWithContact(
+      await vaultService.shareCategoryWithContact(
         body.category,
         contact.friendCode,
         contact.level,
       );
-      if (shared) success++;
-      else failed++;
+      success++;
     } catch {
       failed++;
     }

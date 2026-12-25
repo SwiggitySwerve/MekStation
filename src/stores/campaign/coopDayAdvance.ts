@@ -46,6 +46,7 @@ import {
   recordPipelineWrites,
   rollbackDayAdvance,
 } from './dayAdvanceSnapshot';
+import { toastDayAlreadyAdvanced } from './hostClockTurn';
 import { finishOwedDay, toastHostAdvancedNotSaved } from './owedDayCommit';
 import { useCampaignPersistenceStore } from './useCampaignPersistenceStore';
 import { useCampaignRosterStore } from './useCampaignRosterStore';
@@ -212,12 +213,7 @@ export async function advanceCoopDayThroughHost(
   if (moved && !owesDayWork(installedRecord.owedDayWork, base.currentDate)) {
     discard();
     keepQueuedOutcomes(set, get, campaign.id, queuedBeforeRefresh);
-    toast({
-      message:
-        'This day was already advanced in another window, so nothing was applied again.',
-      variant: 'info',
-      duration: 7000,
-    });
+    toastDayAlreadyAdvanced();
     return null;
   }
   if (!isOnlyAdvanceDayCommitted(savedVersion)) {

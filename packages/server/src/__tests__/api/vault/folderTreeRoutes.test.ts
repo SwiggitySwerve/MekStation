@@ -263,7 +263,7 @@ describe('a grant that could not be stored in bulk sharing', () => {
       expect(answer.body).toEqual(
         status === 200
           ? { success: true, shared: 0, failed: 1 }
-          : { error: 'The folder could not be shared' },
+          : { error: 'disk full' },
       );
     },
   );

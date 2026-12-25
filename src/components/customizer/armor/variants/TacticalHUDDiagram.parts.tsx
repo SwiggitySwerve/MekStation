@@ -5,137 +5,11 @@ import { darkenColor } from '@/utils/armor/armorColors';
 import type { BaseArmorLocationProps } from '../shared/ArmorVariantRenderHelpers';
 
 import { ArmorLocationInteractionGroup } from '../shared/ArmorLocationInteractionGroup';
+import { BarGauge, CornerBrackets, LEDDigit } from '../shared/LocationRenderer';
 import {
   resolveTacticalLocationViewModel,
   type TacticalLocationViewModel,
 } from './TacticalHUDDiagram.location';
-
-interface LEDDigitProps {
-  value: string;
-  x: number;
-  y: number;
-  size?: number;
-  color?: string;
-}
-
-function LEDDigit({
-  value,
-  x,
-  y,
-  size = 12,
-  color = '#22d3ee',
-}: LEDDigitProps): React.ReactElement {
-  return (
-    <text
-      x={x}
-      y={y}
-      textAnchor="middle"
-      fontFamily="'Courier New', monospace"
-      fontWeight="bold"
-      fontSize={size}
-      fill={color}
-      style={{
-        textShadow: `0 0 4px ${color}, 0 0 8px ${color}50`,
-        letterSpacing: '1px',
-      }}
-    >
-      {value}
-    </text>
-  );
-}
-
-interface BarGaugeProps {
-  x: number;
-  y: number;
-  width: number;
-  height: number;
-  fillPercent: number;
-  color: string;
-}
-
-function BarGauge({
-  x,
-  y,
-  width,
-  height,
-  fillPercent,
-  color,
-}: BarGaugeProps): React.ReactElement {
-  const fillWidth = (width - 2) * (fillPercent / 100);
-
-  return (
-    <g>
-      <rect
-        x={x}
-        y={y}
-        width={width}
-        height={height}
-        rx={1}
-        fill="#1e293b"
-        stroke="#334155"
-        strokeWidth={0.5}
-      />
-      <rect
-        x={x + 1}
-        y={y + 1}
-        width={Math.max(0, fillWidth)}
-        height={height - 2}
-        rx={0.5}
-        fill={color}
-        className="transition-all duration-300"
-      />
-      {[25, 50, 75].map((tick) => (
-        <line
-          key={tick}
-          x1={x + (width * tick) / 100}
-          y1={y}
-          x2={x + (width * tick) / 100}
-          y2={y + height}
-          stroke="#475569"
-          strokeWidth={0.5}
-        />
-      ))}
-    </g>
-  );
-}
-
-interface CornerBracketsProps {
-  x: number;
-  y: number;
-  width: number;
-  height: number;
-  size?: number;
-  color?: string;
-}
-
-function CornerBrackets({
-  x,
-  y,
-  width,
-  height,
-  size = 8,
-  color = '#22d3ee',
-}: CornerBracketsProps): React.ReactElement {
-  return (
-    <g
-      stroke={color}
-      strokeWidth={1.5}
-      fill="none"
-      style={{ filter: 'url(#armor-glow)' }}
-    >
-      <path d={`M ${x} ${y + size} L ${x} ${y} L ${x + size} ${y}`} />
-      <path
-        d={`M ${x + width - size} ${y} L ${x + width} ${y} L ${x + width} ${y + size}`}
-      />
-      <path
-        d={`M ${x} ${y + height - size} L ${x} ${y + height} L ${x + size} ${y + height}`}
-      />
-      <path
-        d={`M ${x + width - size} ${y + height} L ${x + width} ${y + height} L ${x + width} ${y + height - size}`}
-      />
-    </g>
-  );
-}
 
 type TacticalLocationProps = BaseArmorLocationProps;
 
@@ -372,14 +246,12 @@ export function TacticalLocation({
   isHovered,
   onClick,
   onHover,
-  configType = 'biped',
 }: TacticalLocationProps): React.ReactElement {
   const viewModel = resolveTacticalLocationViewModel({
     location,
     position,
     data,
     isSelected,
-    configType,
   });
 
   return (

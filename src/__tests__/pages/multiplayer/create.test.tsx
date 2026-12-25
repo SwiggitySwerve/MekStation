@@ -141,6 +141,7 @@ async function open(
     pilots: [...pilots],
     loadPilots: jest.fn().mockResolvedValue(undefined),
     isLoading: false,
+    vaultLoaded: error === null,
     error,
   });
   const view = render(<ChooseUnitsPage />);
@@ -284,15 +285,11 @@ describe('Choose Units', () => {
     },
   );
 
-  it('sends how much a side may learn of the enemy, and says so', async () => {
+  it('offers no units when information is hidden: the lobby does', async () => {
     await open({ hiddenInformation: 'identified' });
-    expect(screen.getByTestId('match-setup')).toHaveTextContent(
-      'Hidden Information, Rough Condition of Units You Find',
-    );
-    expect((await create()).config).toMatchObject({
-      fogOfWar: true,
-      fogDetail: 'identified',
-    });
+    expect(router.replace).toHaveBeenCalledWith('/multiplayer');
+    expect(screen.queryByRole('button', { name: 'Create Match' })).toBeNull();
+    act(() => updateMatchDraft({ hiddenInformation: undefined }));
   });
 
   it('gives a whole side one Mech of the catalog, and one seat another', async () => {
@@ -561,6 +558,36 @@ describe('the pilot of a seat', () => {
       pilot('long', 'x'.repeat(200), 3),
     ]);
     expect((await create()).unitBootstrap?.[0]?.pilotRef).toBe('x'.repeat(128));
+  });
+
+  it('waits for the saved pilot of a seat instead of sending default skills', async () => {
+    await open(
+      { seats: { 'alpha-1': { savedPilotId: ACE.id } } },
+      [],
+      'Failed to load pilots',
+    );
+    const createButton = screen.getByRole('button', { name: 'Create Match' });
+    expect(createButton).toBeDisabled();
+    expect(screen.getByRole('alert')).toHaveTextContent(
+      'The pilots could not be loaded, so the battle cannot start.',
+    );
+
+    usePilotStore.setState({
+      loadPilots: async () =>
+        usePilotStore.setState({
+          pilots: [ACE],
+          vaultLoaded: true,
+          error: null,
+        }),
+    });
+    await act(async () => {
+      fireEvent.click(screen.getByRole('button', { name: 'Try Again' }));
+    });
+    expect((await create()).unitBootstrap?.[0]).toMatchObject({
+      pilotRef: 'Ace Ann',
+      gunnery: 2,
+      piloting: 3,
+    });
   });
 
   it('says when the saved pilots could not be loaded', async () => {

@@ -518,11 +518,6 @@ function jumpMovementBlockedReason(
   );
 }
 
-export function getFacingChangeCost(from: Facing, to: Facing): number {
-  const diff = Math.abs(from - to);
-  return Math.min(diff, 6 - diff);
-}
-
 export function getEnvironmentalMaxMP(
   capability: IMovementCapability,
   movementType: MovementType,

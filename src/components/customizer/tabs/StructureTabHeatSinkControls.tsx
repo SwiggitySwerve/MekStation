@@ -1,8 +1,9 @@
-import React, { useState } from 'react';
+import React from 'react';
 
 import { Select } from '@/components/ui/Input';
 import { Stepper } from '@/components/ui/Stepper';
 import { formatTons } from '@/utils/formatting';
+import { plural } from '@/utils/formatting/plural';
 
 import type { StructureTabCalculations } from './StructureTabViewTypes';
 
@@ -68,9 +69,9 @@ export function HeatSinkSection({
         data-testid="structure-heat-sink-weight-help"
       >
         <p className="m-0">
-          {heatSinkCount} heat sinks {'\u00b7'} {calculations.integralHeatSinks}{' '}
-          fit inside the engine, {calculations.externalHeatSinks} mounted
-          outside
+          {plural(heatSinkCount, 'heat sink')} {'\u00b7'}{' '}
+          {calculations.integralHeatSinks} fit inside the engine,{' '}
+          {calculations.externalHeatSinks} mounted outside
         </p>
         {/* The extras clause only when some heat sinks carry weight, so a
             blank unit never reads "0 add 0.0 t". */}
@@ -202,13 +203,6 @@ function BaseChassisHeatSinkControl({
 }): React.ReactElement {
   const displayedCount =
     baseChassisHeatSinks === -1 ? integralHeatSinks : baseChassisHeatSinks;
-  // Text that is not a count yet (an emptied field, or 0) stays in the field
-  // and changes nothing; leaving the field restores the stored count.
-  const [unfinished, setUnfinished] = useState<string | null>(null);
-  const change = (next: number) => {
-    setUnfinished(null);
-    onChange(next);
-  };
 
   return (
     <div className="border-border-theme-subtle border-t pt-3">
@@ -222,7 +216,7 @@ function BaseChassisHeatSinkControl({
         <div className={`flex items-center gap-2 ${STRUCTURE_CONTROL_WIDTH}`}>
           <button
             type="button"
-            onClick={() => change(-1)}
+            onClick={() => onChange(-1)}
             disabled={readOnly}
             className={`border-border-theme min-h-11 rounded border px-3 py-1 text-sm font-medium ${
               baseChassisHeatSinks === -1
@@ -247,15 +241,10 @@ function BaseChassisHeatSinkControl({
               baseChassisHeatSinks !== -1 &&
               baseChassisHeatSinks >= heatSinkCount
             }
-            onChange={change}
+            onChange={onChange}
             onInput={(raw) => {
               const parsed = parseInt(raw, 10);
-              if (parsed >= 1) change(parsed);
-              else setUnfinished(raw);
-            }}
-            inputProps={{
-              value: unfinished ?? displayedCount,
-              onBlur: () => setUnfinished(null),
+              if (parsed >= 1) onChange(parsed);
             }}
           />
         </div>

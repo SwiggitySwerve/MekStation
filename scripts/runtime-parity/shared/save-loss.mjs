@@ -11,8 +11,6 @@
 // clean, and failed rows stay in the denominator.
 import { z } from 'zod';
 
-export const NUMBER_SOURCE = 'dialog-inputs:useUnitLoadDiagnostics';
-
 /**
  * The shape of one end's save-loss facts. `noticeEntry` is the attributed cell shape and `noticeKey`
  * names the entries field (`noticeBefore` for the loaded store, `noticeAfter` for the reopened one).

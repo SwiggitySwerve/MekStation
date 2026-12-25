@@ -5,14 +5,9 @@ import type {
   IInterventionLedgerRecord,
   InterventionApplyResult,
   InterventionDomain,
-  InterventionProjectionVisibility,
 } from '@/types/interventions';
 
-export interface IInterventionLedgerOptions {
-  readonly unsupportedReason?: (domain: InterventionDomain) => string;
-}
-
-const defaultUnsupportedReason = (domain: InterventionDomain): string =>
+const unsupportedReason = (domain: InterventionDomain): string =>
   `No intervention ledger implementer registered for domain "${domain}".`;
 
 export class InterventionLedger<TState = unknown> {
@@ -22,8 +17,6 @@ export class InterventionLedger<TState = unknown> {
   >();
 
   private readonly records: IInterventionLedgerRecord[] = [];
-
-  constructor(private readonly options: IInterventionLedgerOptions = {}) {}
 
   register(
     implementer: IInterventionLedgerImplementer<
@@ -56,7 +49,7 @@ export class InterventionLedger<TState = unknown> {
         causedBy: command.causedBy,
         supersedes: command.supersedes,
         conflicts: [],
-        reason: this.unsupportedReason(command.domain),
+        reason: unsupportedReason(command.domain),
       };
     }
 
@@ -92,7 +85,7 @@ export class InterventionLedger<TState = unknown> {
         status: 'unsupported',
         domain: record.domain,
         kind: record.kind,
-        reason: this.unsupportedReason(record.domain),
+        reason: unsupportedReason(record.domain),
         state,
       };
     }
@@ -105,33 +98,12 @@ export class InterventionLedger<TState = unknown> {
     };
   }
 
-  project<TProjection = unknown>(
-    record: IInterventionLedgerRecord,
-    visibility: InterventionProjectionVisibility,
-  ): TProjection {
-    const implementer = this.implementers.get(record.domain);
-    if (visibility === 'public') {
-      return (
-        implementer ? implementer.projectPublic(record) : record.publicEffect
-      ) as TProjection;
-    }
-
-    return (
-      implementer ? implementer.projectPrivate(record) : record.privateMetadata
-    ) as TProjection;
-  }
-
   getRecords(): readonly IInterventionLedgerRecord[] {
     return [...this.records];
   }
 
   hasRecord(id: string): boolean {
     return this.records.some((record) => record.id === id);
-  }
-
-  private unsupportedReason(domain: InterventionDomain): string {
-    const { unsupportedReason = defaultUnsupportedReason } = this.options;
-    return unsupportedReason(domain);
   }
 }
 

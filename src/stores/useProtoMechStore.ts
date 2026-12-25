@@ -231,22 +231,6 @@ export function createProtoMechStore(
               };
             }),
 
-          setCruiseMP: (cruiseMP) =>
-            set((state) => {
-              const walkMP = Math.max(1, cruiseMP);
-              return {
-                walkMP,
-                cruiseMP: walkMP,
-                flankMP: computeRunMP(walkMP, state.hasMyomerBooster),
-                engineRating: computeProtoEngineRating(
-                  state.tonnage,
-                  walkMP,
-                  state.chassisType,
-                ),
-                ...modificationPatch(),
-              };
-            }),
-
           setWalkMP: (mp) =>
             set((state) => {
               // MML limits walk to the motive minimum and the engine, and snaps jump
@@ -360,8 +344,8 @@ export function createProtoMechStore(
                 state.chassisType,
                 hasMainGun,
               ),
-              // Clear the weapon ID when disabling the main gun mount
-              mainGunWeaponId: hasMainGun ? undefined : undefined,
+              // Clear the weapon ID on every main gun toggle
+              mainGunWeaponId: undefined,
               ...modificationPatch(),
             })),
 

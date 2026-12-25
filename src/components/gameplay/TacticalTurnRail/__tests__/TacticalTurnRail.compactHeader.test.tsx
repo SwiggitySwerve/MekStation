@@ -112,7 +112,6 @@ describe('TacticalTurnRail compact battle header', () => {
           phaseAdvanceControl: {
             label: 'End Phase',
             disabled: false,
-            blockerReasons: [],
             hotkey: 'Enter',
             onAdvance: jest.fn(),
           },
@@ -146,7 +145,6 @@ describe('TacticalTurnRail compact battle header', () => {
           phaseAdvanceControl: {
             label: 'End Phase',
             disabled: false,
-            blockerReasons: [],
             onAdvance: jest.fn(),
           },
         })}
@@ -187,7 +185,6 @@ describe('TacticalTurnRail compact battle header', () => {
             label: 'End Phase',
             disabled: true,
             disabledReason: 'Atlas AS7-D: weapon attack',
-            blockerReasons: ['Atlas AS7-D: weapon attack'],
             hotkey: 'Enter',
             onAdvance: jest.fn(),
           },

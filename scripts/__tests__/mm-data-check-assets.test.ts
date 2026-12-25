@@ -138,6 +138,51 @@ describe('scripts/mm-data/check-assets.mjs', () => {
   });
 });
 
+// Every request is answered here, so nothing is ever downloaded.
+function runFetch(root: string) {
+  const stub = path.join(root, 'stub-fetch.mjs');
+  fs.writeFileSync(
+    stub,
+    "globalThis.fetch = async () => new Response('<svg>new</svg>');\n",
+  );
+  return spawnSync(
+    process.execPath,
+    [
+      '--import',
+      pathToFileURL(require.resolve('tsx')).href,
+      '--import',
+      pathToFileURL(stub).href,
+      path.join(projectRoot, 'scripts', 'mm-data', 'fetch-assets.ts'),
+    ],
+    { cwd: root, encoding: 'utf8' },
+  );
+}
+
+describe('scripts/mm-data/fetch-assets.ts', () => {
+  it.each([
+    ['another version', 'v0.3.0', '<svg>new</svg>'],
+    ['the wanted version', 'v0.3.1', '<svg/>'],
+  ])(
+    'with files stamped as %s leaves the right content behind',
+    (_label, stampVersion, expected) => {
+      const root = createFixture(allTemplates, { stampVersion });
+
+      const result = runFetch(root);
+
+      expect(result.status).toBe(0);
+      const sheets = path.join(root, 'public', 'record-sheets');
+      for (const file of allTemplates) {
+        expect(fs.readFileSync(path.join(sheets, file), 'utf8')).toBe(expected);
+      }
+      expect(
+        JSON.parse(
+          fs.readFileSync(path.join(sheets, 'mm-data-version.json'), 'utf8'),
+        ),
+      ).toMatchObject({ version: 'v0.3.1' });
+    },
+  );
+});
+
 describe('scripts/mm-data/asset-list.mjs', () => {
   it('expands range and list patterns into the required paths', () => {
     const moduleUrl = pathToFileURL(

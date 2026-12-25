@@ -49,7 +49,6 @@ import { customizerStyles as cs } from '../styles';
 | `cs.text`   | Typography        | `cs.text.sectionTitle`, `cs.text.label`    |
 | `cs.input`  | Input fields      | `cs.input.full`, `cs.input.compact`        |
 | `cs.select` | Select dropdowns  | `cs.select.full`, `cs.select.inline`       |
-| `cs.button` | Buttons           | `cs.button.stepper`, `cs.button.action`    |
 | `cs.layout` | Layout utilities  | `cs.layout.twoColumn`, `cs.layout.field`   |
 | `cs.dialog` | Dialog components | `cs.dialog.header`, `cs.dialog.btnPrimary` |
 | `cs.filter` | Filter bars       | `cs.filter.bar`, `cs.filter.select`        |
@@ -58,11 +57,8 @@ import { customizerStyles as cs } from '../styles';
 
 Global CSS utilities are defined in `src/styles/globals.css`. Use these for:
 
-- Page layouts: `.page-container`, `.card`, `.card-interactive`
-- Buttons: `.btn-primary`, `.btn-secondary`, `.btn-ghost`
-- Badges: `.badge-blue`, `.badge-amber`, `.badge-emerald`
-- Tables: `.table-dark`
-- Dialogs: `.dialog-header`, `.dialog-footer`, `.dialog-btn-primary`
-- Filters: `.filter-bar`, `.filter-select`
+- Dialogs: `.dialog-header`, `.dialog-content`, `.dialog-footer`, `.dialog-table`
+- Scrollbars: `.scrollbar-thin`
+- Touch targets: `.touch-target`
 
 Add a shared utility when a pattern with a clear meaning repeats three times or more: TypeScript ones in `styles.ts`, CSS ones in `globals.css`.

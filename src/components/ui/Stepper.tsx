@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useState } from 'react';
 
 import { AppIcon } from './AppIcon';
 import { disabledButtonClasses } from './Button';
@@ -12,7 +12,11 @@ interface StepperProps {
   value: number;
   /** Gets the next value from the buttons; the caller clamps it. */
   onChange: (next: number) => void;
-  /** Gets typed text. Without it the number changes by the buttons only. */
+  /**
+   * Gets typed text: at once when it is a number within `min` and `max`,
+   * else when the player leaves the field or presses Enter. An emptied field
+   * sends nothing. Without it the number changes by the buttons only.
+   */
   onInput?: (raw: string) => void;
   min?: number;
   max?: number;
@@ -56,6 +60,24 @@ export function Stepper({
   inputProps,
   children,
 }: StepperProps): React.ReactElement {
+  // What the player is typing. The field shows it until it is left, so a
+  // half-typed number is never rewritten under the cursor.
+  const [draft, setDraft] = useState<{ text: string; sent: boolean } | null>(
+    null,
+  );
+  const type = (text: string): void => {
+    const typed = Number(text);
+    const sent =
+      text !== '' &&
+      (min === undefined || typed >= min) &&
+      (max === undefined || typed <= max);
+    setDraft({ text, sent });
+    if (sent) onInput?.(text);
+  };
+  const finish = (): void => {
+    if (draft && !draft.sent && draft.text !== '') onInput?.(draft.text);
+    setDraft(null);
+  };
   return (
     <div className={`flex shrink-0 items-stretch ${className}`}>
       <button
@@ -74,8 +96,12 @@ export function Stepper({
           type="number"
           aria-label={label}
           aria-describedby={describedBy}
-          value={value}
-          onChange={onInput && ((event) => onInput(event.target.value))}
+          value={draft?.text ?? value}
+          onChange={onInput && ((event) => type(event.target.value))}
+          onBlur={finish}
+          onKeyDown={(event) => {
+            if (event.key === 'Enter') finish();
+          }}
           readOnly={!onInput}
           disabled={disabled}
           min={min}

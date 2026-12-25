@@ -2,7 +2,8 @@ import { useMemo, useRef } from 'react';
 
 import type { IMovementInvalidPayload } from '@/types/gameplay/GameSessionMovementEvents';
 
-import { isSecretFireMission } from '@/lib/battle-session/sealedChoices';
+import { isSecretOrder } from '@/lib/battle-session/sealedChoices';
+import { hasCommittedGameEnded } from '@/lib/multiplayer/server/matchTerminalEvent';
 import {
   GameEventType,
   type GameSide,
@@ -14,6 +15,10 @@ import {
   redactEventsForViewer,
   type IFogEventCheckpoint,
 } from '@/utils/gameplay/fogEventProjection';
+import {
+  isGhostTargetChoice,
+  withoutGhostTarget,
+} from '@/utils/gameplay/ghostTargetState';
 import { isOccupancyDisclosingMovementRejection } from '@/utils/gameplay/movementRejectionDisclosure';
 
 const SAFE_MOVEMENT_REJECTION_REASON: IMovementInvalidPayload['reason'] =
@@ -64,19 +69,26 @@ export function displayMovementRejections(
 }
 
 /**
- * The events without the other side's orders for artillery in the air. In a
- * battle without fog the player reads the whole log, which would name the hex
- * before the shell lands.
+ * The events without the other side's secret orders. In a battle without fog
+ * the player reads the whole log, which would name the hex before a shell
+ * lands or demolition charges go off. Of a ghost target it says only that the
+ * unit has chosen. After the battle nothing is kept back.
  */
-export function withoutEnemyFireMissions(
+export function withoutEnemySecrets(
   events: readonly IGameEvent[],
   units: IGameSession['units'],
   viewerSide: GameSide,
 ): readonly IGameEvent[] {
+  if (hasCommittedGameEnded(events)) return events;
   const enemy = (event: IGameEvent) =>
-    isSecretFireMission(event) &&
+    (isSecretOrder(event) || isGhostTargetChoice(event)) &&
     units.find(({ id }) => id === event.actorId)?.side !== viewerSide;
-  return events.some(enemy) ? events.filter((event) => !enemy(event)) : events;
+  return events.some(enemy)
+    ? events.flatMap((event) => {
+        if (!enemy(event)) return [event];
+        return isSecretOrder(event) ? [] : [withoutGhostTarget(event)];
+      })
+    : events;
 }
 
 /**

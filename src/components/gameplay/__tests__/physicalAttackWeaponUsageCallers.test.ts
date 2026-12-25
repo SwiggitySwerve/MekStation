@@ -25,10 +25,10 @@ import { UnitType } from '@/types/unit/BattleMechInterfaces';
 
 import { buildCommandPreviewInputs } from '../GameplayLayout.commandPreview';
 import { commitPhysicalAttackSelection } from '../PhysicalAttackPanel.commit';
+import { EMPTY_DAMAGE } from '../PhysicalAttackPanel.helpers';
 import {
   buildPhysicalAttackForecastInput,
   buildPhysicalAttackOptions,
-  EMPTY_DAMAGE,
 } from '../PhysicalAttackPanel.model';
 
 const UNIT_WEAPONS: readonly IWeaponStatus[] = [
@@ -348,7 +348,6 @@ describe('physical UI/store/engine callers weapon/limb usage wiring', () => {
       selectedTargetIsINarcPod: false,
       attackerTonnage: 100,
       physicalGrid: null,
-      emptyDamage: EMPTY_DAMAGE,
     });
     expect(ctForecast?.weaponsFiredFromArm).toEqual([]);
     expect(ctForecast?.leftLegWeaponFiredThisTurn).toBe(false);
@@ -367,7 +366,6 @@ describe('physical UI/store/engine callers weapon/limb usage wiring', () => {
       selectedTargetIsINarcPod: false,
       attackerTonnage: 100,
       physicalGrid: null,
-      emptyDamage: EMPTY_DAMAGE,
     });
     const laRightForecast = buildPhysicalAttackForecastInput({
       selected: makeSelected(laSession),
@@ -377,7 +375,6 @@ describe('physical UI/store/engine callers weapon/limb usage wiring', () => {
       selectedTargetIsINarcPod: false,
       attackerTonnage: 100,
       physicalGrid: null,
-      emptyDamage: EMPTY_DAMAGE,
     });
     expect(laLeftForecast?.arm).toBe('left');
     expect(laRightForecast?.arm).toBe('right');
@@ -410,14 +407,6 @@ describe('physical UI/store/engine callers weapon/limb usage wiring', () => {
       attackerTonnage: 100,
       commitPhysicalAttack:
         usePhysicalAttackPlanStore.getState().commitPhysicalAttack,
-      meleeTargets: [
-        {
-          id: 'e1',
-          carrierUnitId: 'e1',
-          name: 'Hunchback HBK-4G',
-          position: { q: 1, r: 0 },
-        },
-      ],
       selectedMeleeTarget: {
         id: 'e1',
         carrierUnitId: 'e1',

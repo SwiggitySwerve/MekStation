@@ -32,12 +32,6 @@ export const useEncounterStore = create<EncounterStore>((set, get) => ({
     set({ selectedEncounterId: id });
   },
 
-  getSelectedEncounter: () => {
-    const { selectedEncounterId, encounters } = get();
-    if (!selectedEncounterId) return null;
-    return encounters.find((e) => e.id === selectedEncounterId) ?? null;
-  },
-
   setStatusFilter: (status: EncounterStatus | 'all') => {
     set({ statusFilter: status });
   },

@@ -47,7 +47,6 @@ import {
   GameSide,
   GameStatus,
 } from '@/types/gameplay';
-import { hashState } from '@/utils/events/hashUtils';
 import { assertBattleOpeningMatches } from '@/utils/gameplay/battleOpening';
 import { isStrikeId } from '@/utils/gameplay/buildingStrikeOrder';
 import {
@@ -453,22 +452,4 @@ export function recoverCampaignBattle(
   checkDeployment(battle.session, battle.deployment);
   checkCommandRecord(battle);
   return battle;
-}
-
-/** A private branch for review or continuation, never a write to the source. */
-export function rewindCampaignBattle(
-  battle: ICampaignBattle,
-  through: number,
-): ICampaignBattle {
-  if (
-    through !== 1 &&
-    !battle.commands.some((command) => command.through === through)
-  )
-    throw new Error('Rewind requires an accepted command boundary');
-  const body = {
-    deployment: battle.deployment,
-    events: battle.session.events.slice(0, through + 1),
-    commands: battle.commands.filter((command) => command.through <= through),
-  };
-  return recoverCampaignBattle({ ...body, digest: hashState(body) });
 }

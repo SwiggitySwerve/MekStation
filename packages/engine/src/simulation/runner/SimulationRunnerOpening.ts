@@ -10,6 +10,7 @@ import type {
 
 import { RECORDED_BATTLE_RELEASE } from '@/types/gameplay/ReplayFidelityVersion';
 import { readBattleOpening } from '@/utils/gameplay/battleOpening';
+import { seedGhostTargetsRule } from '@/utils/gameplay/electronicWarfare/ghostTargets';
 import { seedEcmLineRule } from '@/utils/gameplay/electronicWarfare/lineRule';
 import { seedProbeWoodsRule } from '@/utils/gameplay/electronicWarfare/probeWoodsRule';
 import { withBattleCoreLegDamage } from '@/utils/gameplay/movement/runtimeLegDamage';
@@ -85,6 +86,7 @@ export function createRunnerOpening({
     ...seedTurnLimitByDamage(opening.config.optionalRules, initialState.units),
     ...seedEcmLineRule(opening.config.optionalRules),
     ...seedProbeWoodsRule(opening.config.optionalRules),
+    ...seedGhostTargetsRule(opening.config.optionalRules),
   };
   return { opening, state };
 }

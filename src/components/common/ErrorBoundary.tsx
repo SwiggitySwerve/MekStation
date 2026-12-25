@@ -13,7 +13,6 @@ import { logger } from '@/utils/logger';
 interface ErrorBoundaryState {
   hasError: boolean;
   error?: Error;
-  errorInfo?: ErrorInfo;
   errorId?: string;
   canRecover: boolean;
   recoveryAttempts: number;
@@ -73,7 +72,6 @@ export class ErrorBoundary extends Component<
       error,
       errorId,
       canRecover,
-      recoveryAttempts: 0,
       reportStatus: 'idle',
     };
   }
@@ -94,13 +92,6 @@ export class ErrorBoundary extends Component<
 
     // CRITICAL: Log error with unique ID for tracking
     this.logError(error, errorInfo);
-
-    // CRITICAL: Update state with error info
-    this.setState({
-      errorInfo,
-      canRecover: ErrorBoundary.isRecoverableError(error),
-      reportStatus: 'idle',
-    });
   }
 
   private static isRecoverableError(error: Error): boolean {
@@ -169,17 +160,15 @@ export class ErrorBoundary extends Component<
     }
   }
 
+  /** How many times Try Again is offered until Reset clears the count. */
+  private get maxAttempts(): number {
+    return (
+      this.props.maxRecoveryAttempts || ErrorBoundary.MAX_RECOVERY_ATTEMPTS
+    );
+  }
+
   private handleRecovery = (): void => {
     this.invalidateReport();
-    const maxAttempts =
-      this.props.maxRecoveryAttempts || ErrorBoundary.MAX_RECOVERY_ATTEMPTS;
-
-    if (this.state.recoveryAttempts >= maxAttempts) {
-      logger.error('[ErrorBoundary] Maximum recovery attempts reached');
-      this.setState({ canRecover: false, reportStatus: 'idle' });
-      return;
-    }
-
     logger.debug(
       `[ErrorBoundary] Attempting recovery (attempt ${this.state.recoveryAttempts + 1})`,
     );
@@ -188,7 +177,6 @@ export class ErrorBoundary extends Component<
     this.setState((prevState) => ({
       hasError: false,
       error: undefined,
-      errorInfo: undefined,
       recoveryAttempts: prevState.recoveryAttempts + 1,
       reportStatus: 'idle',
     }));
@@ -202,7 +190,6 @@ export class ErrorBoundary extends Component<
     this.setState({
       hasError: false,
       error: undefined,
-      errorInfo: undefined,
       errorId: undefined,
       canRecover: true,
       recoveryAttempts: 0,
@@ -291,14 +278,13 @@ export class ErrorBoundary extends Component<
           </div>
 
           <div className="flex flex-wrap gap-3">
-            {this.state.canRecover && (
-              <Button variant="danger" onClick={this.handleRecovery}>
-                Try Again ({this.state.recoveryAttempts + 1}/
-                {this.props.maxRecoveryAttempts ||
-                  ErrorBoundary.MAX_RECOVERY_ATTEMPTS}
-                )
-              </Button>
-            )}
+            {this.state.canRecover &&
+              this.state.recoveryAttempts < this.maxAttempts && (
+                <Button variant="danger" onClick={this.handleRecovery}>
+                  Try Again ({this.state.recoveryAttempts + 1}/
+                  {this.maxAttempts})
+                </Button>
+              )}
 
             <Button onClick={this.handleReset}>Reset</Button>
 
@@ -341,33 +327,4 @@ export class ErrorBoundary extends Component<
 
     return this.props.children;
   }
-}
-
-// CRITICAL: Hook for error boundary context
-export function useErrorBoundary(): {
-  error: Error | null;
-  handleError: (error: Error, errorInfo: ErrorInfo) => void;
-  clearError: () => void;
-  hasError: boolean;
-} {
-  const [error, setError] = React.useState<Error | null>(null);
-
-  const handleError = React.useCallback(
-    (error: Error, errorInfo: ErrorInfo) => {
-      logger.error('[useErrorBoundary] Error caught:', error, errorInfo);
-      setError(error);
-    },
-    [],
-  );
-
-  const clearError = React.useCallback(() => {
-    setError(null);
-  }, []);
-
-  return {
-    error,
-    handleError,
-    clearError,
-    hasError: error !== null,
-  };
 }

@@ -58,7 +58,6 @@ export function initializeAutoUpdater({
 
   const updateFeedBaseUrl = process.env.MEKSTATION_UPDATE_FEED_BASE_URL;
 
-  autoUpdater.disableDifferentialDownload = true;
   autoUpdater.autoDownload = false;
 
   // Default: the GitHub Release assets (latest.yml, latest-linux.yml) that

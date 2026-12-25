@@ -95,8 +95,6 @@ function makePilot(args?: {
       defeats: 0,
       draws: 0,
       totalKills: 0,
-      killRecords: [],
-      missionHistory: [],
       xp: args?.xp ?? 0,
       totalXpEarned: args?.xp ?? 0,
       rank: 'MechWarrior',

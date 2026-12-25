@@ -106,6 +106,7 @@ it('takes a retyped base chassis heat sink count without inventing one', () => {
   fireEvent.change(field, { target: { value: '' } });
   expect(field).toHaveValue(null);
   fireEvent.change(field, { target: { value: '0' } });
+  fireEvent.blur(field);
   expect(store.getState().baseChassisHeatSinks).toBe(12);
 
   fireEvent.change(field, { target: { value: '5' } });

@@ -74,8 +74,10 @@ describe('customizerTypeRegistry — descriptor completeness', () => {
       expect(d.tabs.length).toBeGreaterThan(0);
       expect(d.OverviewComponent).toBeDefined();
       expect(d.PreviewComponent).toBeDefined();
-      expect(d.ArmorDiagramComponent).toBeDefined();
-      expect(d.RecordSheetPreviewComponent).toBeDefined();
+      // Only the BattleMech shell draws its loading diagram itself.
+      expect(d.ArmorDiagramComponent === undefined).toBe(
+        d.label === 'BattleMech',
+      );
       expect(d.label.length).toBeGreaterThan(0);
     },
   );
@@ -110,7 +112,6 @@ describe('customizerTypeRegistry — capital ships (UL-14)', () => {
       expect(d.Shell).toBe(CapitalShipShell);
       expect(d.OverviewComponent).not.toBe(OverviewTab);
       expect(d.PreviewComponent).toBe(CapitalRecordSheetPreview);
-      expect(d.RecordSheetPreviewComponent).toBe(CapitalRecordSheetPreview);
       expect(d.tabs.map((tab) => tab.id)).toEqual([
         'overview',
         'structure',
@@ -179,11 +180,5 @@ describe('customizerTypeRegistry — component identity (no-behaviour-change gua
     expect(getCustomizerDescriptor(UnitType.PROTOMECH).PreviewComponent).toBe(
       ProtoMechPreviewTab,
     );
-  });
-
-  it('mech and Vehicle descriptors do not share an armor diagram', () => {
-    expect(
-      getCustomizerDescriptor(UnitType.BATTLEMECH).ArmorDiagramComponent,
-    ).not.toBe(getCustomizerDescriptor(UnitType.VEHICLE).ArmorDiagramComponent);
   });
 });

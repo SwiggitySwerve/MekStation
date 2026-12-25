@@ -78,6 +78,7 @@ export default async function handler(
       return res.status(404).json({ error: 'Folder not found' });
     }
 
+    // Awaited so a failure reaches the catch below.
     switch (req.method) {
       case 'GET':
         return await handleList(id, res, vaultService);
@@ -157,14 +158,7 @@ async function handleShare(
     return res.status(400).json({ error: 'Invalid permission level' });
   }
 
-  const shared = await vaultService.shareFolderWithContact(
-    folderId,
-    contactFriendCode,
-    level,
-  );
-  if (!shared) {
-    return res.status(500).json({ error: 'The folder could not be shared' });
-  }
+  await vaultService.shareFolderWithContact(folderId, contactFriendCode, level);
 
   return res.status(200).json({ success: true });
 }

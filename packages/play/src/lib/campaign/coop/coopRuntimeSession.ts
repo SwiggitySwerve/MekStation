@@ -19,10 +19,8 @@ import type {
   GuestProposalResult,
   IGuestProposal,
 } from '@/types/campaign/CoopCampaign';
-import type { ICoopSession } from '@/types/campaign/CoopSession';
 
 import { buildCampaignAuthoritativeState } from '@/lib/campaign/coop/campaignAuthoritativeState';
-import { registerActiveCoopHost } from '@/lib/campaign/coop/coopHostRegistry';
 import {
   hasCoopSessionEnded,
   subscribeCoopSessionEnded,
@@ -64,20 +62,13 @@ export interface ICoopRuntimeSession {
 }
 
 interface ICoopRuntimeRecord extends ICoopRuntimeSession {
-  readonly unregisterHost: () => void;
+  readonly stopListening: () => void;
   readonly resultWaiters: Map<string, (result: GuestProposalResult) => void>;
 }
 
 const runtimeByMatchId = new Map<string, ICoopRuntimeRecord>();
-const runtimeByCampaignId = new Map<string, ICoopRuntimeRecord>();
 
 export { getCoopMatchId };
-
-export function getCoopLocalPlayerId(
-  session: Pick<ICoopSession, 'mode'>,
-): 'host' | 'guest' {
-  return session.mode === 'host' ? 'host' : 'guest';
-}
 
 export async function openCoopRuntimeSession(
   campaign: ICampaign,
@@ -109,7 +100,6 @@ export async function openCoopRuntimeSession(
     options.arbitrationMode ?? 'host-review',
     { proposalTimeoutMs: PRODUCTION_PROPOSAL_TIMEOUT_MS },
   );
-  const unregisterHost = registerActiveCoopHost(host);
   // The host ending the session closes this browser's half of it too.
   const stopListening = subscribeCoopSessionEnded(() => {
     if (hasCoopSessionEnded(matchId)) closeCoopRuntimeSession(matchId);
@@ -120,10 +110,7 @@ export async function openCoopRuntimeSession(
     host,
     syncSession,
     arbiter,
-    unregisterHost: () => {
-      stopListening();
-      unregisterHost();
-    },
+    stopListening,
     resultWaiters: new Map(),
   };
   // Timeout auto-vetoes never go through decideGuestProposal, so the
@@ -138,28 +125,14 @@ export async function openCoopRuntimeSession(
   });
 
   runtimeByMatchId.set(matchId, record);
-  runtimeByCampaignId.set(campaign.id, record);
   return record;
-}
-
-export function getCoopRuntimeSessionByMatch(
-  matchId: string | undefined,
-): ICoopRuntimeSession | null {
-  return matchId ? (runtimeByMatchId.get(matchId) ?? null) : null;
-}
-
-export function getCoopPendingProposals(
-  matchId: string | undefined,
-): readonly IPendingProposal[] {
-  const runtime = getRuntimeRecord(matchId);
-  return runtime?.arbiter.getPendingProposals() ?? [];
 }
 
 export function subscribeCoopPendingProposals(
   matchId: string | undefined,
   listener: (pending: readonly IPendingProposal[]) => void,
 ): () => void {
-  const runtime = getRuntimeRecord(matchId);
+  const runtime = getCoopRuntimeSessionByMatch(matchId);
   if (!runtime) {
     listener([]);
     return () => undefined;
@@ -172,7 +145,7 @@ export async function submitGuestProposalToHost(
   matchId: string | undefined,
   proposal: IGuestProposal,
 ): Promise<GuestProposalResult> {
-  const runtime = getRuntimeRecord(matchId);
+  const runtime = getCoopRuntimeSessionByMatch(matchId);
   if (!runtime) {
     return sessionClosed(proposal.proposalId);
   }
@@ -209,7 +182,7 @@ export async function decideGuestProposal(
   proposalId: string,
   decision: GmDecision,
 ): Promise<GuestProposalResult | null> {
-  const runtime = getRuntimeRecord(matchId);
+  const runtime = getCoopRuntimeSessionByMatch(matchId);
   if (!runtime) return null;
 
   const result = await runtime.arbiter.decide(proposalId, decision);
@@ -224,23 +197,21 @@ export function closeCoopRuntimeSession(matchId: string): void {
   if (!runtime) return;
   runtime.arbiter.close();
   runtime.host.close();
-  runtime.unregisterHost();
+  runtime.stopListening();
   runtimeByMatchId.delete(matchId);
-  runtimeByCampaignId.delete(runtime.campaignId);
 }
 
 export function _resetCoopRuntimeSessions(): void {
   for (const runtime of Array.from(runtimeByMatchId.values())) {
     runtime.arbiter.close();
     runtime.host.close();
-    runtime.unregisterHost();
+    runtime.stopListening();
   }
   runtimeByMatchId.clear();
-  runtimeByCampaignId.clear();
   participationByMission.clear();
 }
 
-function getRuntimeRecord(
+export function getCoopRuntimeSessionByMatch(
   matchId: string | undefined,
 ): ICoopRuntimeRecord | null {
   return matchId ? (runtimeByMatchId.get(matchId) ?? null) : null;
@@ -300,17 +271,6 @@ export function dropCoopParticipation(matchId: string, playerId: string): void {
     bucket.records.delete(playerId);
     notifyParticipation(bucket);
   });
-}
-
-export function getCoopParticipationRecords(
-  matchId: string | undefined,
-  missionId: string | undefined,
-): readonly ICoopParticipationRecord[] {
-  if (!matchId || !missionId) return [];
-  const bucket = participationByMission.get(
-    participationKey(matchId, missionId),
-  );
-  return bucket ? Array.from(bucket.records.values()) : [];
 }
 
 export function subscribeCoopParticipation(

@@ -174,7 +174,6 @@ export const MECH_TABS: TabSpec[] = [
   {
     id: 'criticals',
     label: 'Critical Slots',
-    ariaLabel: 'Critical Slots',
     icon: <AppIcon name="criticals" size="inline" />,
     component: CriticalSlotsTab,
   },

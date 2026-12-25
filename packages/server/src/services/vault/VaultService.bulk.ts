@@ -26,15 +26,14 @@ export async function shareFolderWithContacts(
 
   for (const contact of contacts) {
     try {
-      const shared = await shareFolderWithContact(
+      await shareFolderWithContact(
         folderRepo,
         permissionService,
         folderId,
         contact.friendCode,
         contact.level,
       );
-      if (shared) success++;
-      else failed++;
+      success++;
     } catch {
       failed++;
     }
@@ -57,15 +56,14 @@ export async function shareItemsWithContact(
 
   for (const item of items) {
     try {
-      const shared = await shareItemWithContact(
+      await shareItemWithContact(
         permissionService,
         item.itemId,
         item.itemType,
         contactFriendCode,
         level,
       );
-      if (shared) success++;
-      else failed++;
+      success++;
     } catch {
       failed++;
     }
@@ -81,7 +79,7 @@ export async function shareFolderContentsWithContact(
   contactFriendCode: string,
   level: PermissionLevel,
 ): Promise<{ folderShared: boolean; itemsShared: number }> {
-  const folderShared = await shareFolderWithContact(
+  await shareFolderWithContact(
     folderRepo,
     permissionService,
     folderId,
@@ -94,27 +92,20 @@ export async function shareFolderContentsWithContact(
 
   for (const item of items) {
     try {
-      const shared = await shareItemWithContact(
+      await shareItemWithContact(
         permissionService,
         item.itemId,
         item.itemType,
         contactFriendCode,
         level,
       );
-      if (shared) itemsShared++;
+      itemsShared++;
     } catch {
       // Continue with other items
     }
   }
 
-  return { folderShared, itemsShared };
-}
-
-export async function revokeAllForContact(
-  permissionService: PermissionService,
-  contactFriendCode: string,
-): Promise<number> {
-  return permissionService.revokeAllForGrantee(contactFriendCode);
+  return { folderShared: true, itemsShared };
 }
 
 export async function updateContactPermissionLevel(

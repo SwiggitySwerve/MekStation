@@ -13,16 +13,20 @@ import type {
   IPhysicalAttackInput,
   IPhysicalAttackRestriction,
   IPhysicalModifier,
+  IPhysicalToHitResult,
 } from './types';
 
 import { hasEnhancedProsthetics, platoonLine } from '../infantry/closeCombat';
 import { getAntiMekActuatorTargetModifier } from '../quirkModifiers';
 import { blocked, canonicalUnitType } from './restrictionValidationShared';
+import { modifiedToHit } from './toHitResult';
 
 /** What an anti-'Mech attack reads from the squad and from its target. */
 export interface IAntiMekFacts {
   /** Rounds are left for a launcher on the body. */
   readonly burdened: boolean;
+  /** A platoon without anti-'Mek gear, whose skill is no better than 8. */
+  readonly noAntiMekGear?: true;
   /** The squad jumped this turn, and only its booster lets it jump. */
   readonly jumpedOnBooster: boolean;
   readonly swarming: boolean;
@@ -44,6 +48,9 @@ export function antiMekFacts(
     const { mountainTroops, swarmingUnitId } = attacker.combatState.state;
     return {
       burdened: false,
+      noAntiMekGear: attacker.combatState.state.hasAntiMechTraining
+        ? undefined
+        : true,
       jumpedOnBooster: false,
       swarming: swarmingUnitId !== undefined,
       layingCharges: attacker.layingCharges && true,
@@ -129,6 +136,23 @@ export function antiMekModifiers(
     'movement',
   );
   return modifiers;
+}
+
+/**
+ * The number an anti-'Mek attack needs, by the attacker's anti-'Mek skill
+ * (ConvInfantry.java:279-285, BVCalculator.java:1321-1322).
+ */
+export function antiMekToHit(
+  input: IPhysicalAttackInput,
+  facts: IAntiMekFacts,
+  modifiers: readonly IPhysicalModifier[],
+): IPhysicalToHitResult {
+  return modifiedToHit(
+    facts.noAntiMekGear
+      ? Math.max(input.pilotingSkill, 8)
+      : input.pilotingSkill,
+    modifiers,
+  );
 }
 
 /** What bars a platoon from anti-'Mek attacks. */

@@ -9,6 +9,7 @@ import {
   type MoraleLevel,
 } from '@/types/gameplay';
 import { battleSides, isFreeForAll } from '@/utils/gameplay/battleSides';
+import { openGhostTargetGear } from '@/utils/gameplay/electronicWarfare/ghostTargets';
 import {
   entersEarlyPhysical,
   isEarlyPhysical,
@@ -25,7 +26,13 @@ export const EARLY_MELEE_GUIDANCE =
 export const SHOTS_LOCK_GUIDANCE =
   'Declared shots resolve together when shooting locks.';
 
-/** Evade bars attacks, but a recorded activation still needs its normal lock. */
+export const GHOST_TARGET_GUIDANCE =
+  'Name a ghost target, or pass. Nobody fires before every ghost target is named.';
+
+/**
+ * Why the unit may not attack now: it still names its ghost targets, or it
+ * evades, which bars attacks but still needs the activation's normal lock.
+ */
 export function attackPassReason(
   state: IGameState,
   actorId: string | null,
@@ -40,9 +47,17 @@ export function attackPassReason(
   )
     return null;
   const actor = state.units[actorId];
-  return actor?.side === viewer && actor.isEvading
+  if (actor?.side !== viewer) return null;
+  if (openGhostTargetGear(state, actor).length > 0)
+    return GHOST_TARGET_GUIDANCE;
+  return actor.isEvading
     ? 'Evading units cannot attack. Pass to end this activation.'
     : null;
+}
+
+/** The short word beside Pass for a reason from {@link attackPassReason}. */
+export function attackPassLabel(reason: string): string {
+  return reason === GHOST_TARGET_GUIDANCE ? 'Ghost Targets' : 'Evading';
 }
 
 function stageName(phase: GamePhase, early: boolean): string {

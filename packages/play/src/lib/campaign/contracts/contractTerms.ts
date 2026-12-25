@@ -31,6 +31,7 @@ import { AtBContractType } from '@/types/campaign/contracts/contractTypes';
 import { MarketExperienceLevel } from '@/types/campaign/markets/marketTypes';
 import { Money } from '@/types/campaign/Money';
 
+import { roll2d6 } from '../utils/campaignDice';
 import { MERCENARY_EMPLOYERS } from './contractMarketConstants';
 import { buildOutcomePaymentTerms } from './contractPayment';
 import { scaledShare, termsUnderOptions } from './contractPayOptions';
@@ -181,9 +182,6 @@ const WORK_SHIFT: Record<AtBContractType, TermShift> = {
   [AtBContractType.PLANETARY_ASSAULT]: INVASION,
   [AtBContractType.RELIEF_DUTY]: INVASION,
 };
-
-const roll2d6 = (random: RandomFn): number =>
-  Math.floor(random() * 6) + Math.floor(random() * 6) + 2;
 
 function offeredStep(steps: OfferSteps, roll: number): number {
   if (roll <= 5) return steps[0];

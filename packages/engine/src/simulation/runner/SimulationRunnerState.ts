@@ -18,6 +18,7 @@ import {
   type IUnitGameState,
   MovementType,
 } from '@/types/gameplay';
+import { withStoresLoaded } from '@/utils/gameplay/aerospace/bombs';
 import { aircraftNewRound } from '@/utils/gameplay/aerospace/flightState';
 import {
   clearAttackLinks,
@@ -202,7 +203,14 @@ export function applyMovementEvent(
   };
 
   return releaseChainWhipOnMove(
-    { ...state, units: { ...state.units, [unitId]: updatedUnit } },
+    {
+      ...state,
+      units: withStoresLoaded(
+        { ...state.units, [unitId]: updatedUnit },
+        unitId,
+        payload.flight?.bombs,
+      ),
+    },
     unitId,
     payload.mpUsed,
   );

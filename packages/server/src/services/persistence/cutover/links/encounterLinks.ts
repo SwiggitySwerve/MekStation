@@ -46,8 +46,6 @@ import {
   SqliteLinkSeverity,
 } from './sqliteLinkTypes';
 
-export { ENCOUNTER_OPENINGS_TABLE };
-
 const TERMINAL_MATCH: MatchStatus = 'completed';
 const LAUNCHED: ReadonlySet<string | null> = new Set([
   EncounterStatus.Launched,

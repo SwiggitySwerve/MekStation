@@ -9,7 +9,7 @@ import {
 } from '../../types/validation/BattleValue';
 import { AMS_WEAPON_IDS } from '../equipment/equipmentConstants';
 import { calculateTMM } from './battleValueMovement';
-import { getEquipmentEntry, resolveEquipmentBV } from './equipmentBVResolver';
+import { getEquipmentEntry } from './equipmentBVResolver';
 
 /** BVCalculator.java:604-610 (48fcb2f64): classify the resolved mount, not its label. */
 export function getAmsBVWeaponKind(id: string): 'ams' | 'apds' | undefined {
@@ -39,7 +39,6 @@ export interface DefensiveBVConfig {
   engineMultiplier?: number;
   defensiveEquipmentBV?: number;
   explosivePenalties?: number;
-  defensiveEquipment?: string[];
   hasStealthArmor?: boolean;
   hasChameleonLPS?: boolean;
   hasNullSig?: boolean;
@@ -74,13 +73,7 @@ export function calculateDefensiveBV(
         ? getEngineBVMultiplier(config.engineType, unitIsSuperheavy)
         : 1.0;
 
-  let resolvedDefensiveEquipmentBV = config.defensiveEquipmentBV ?? 0;
-  if (config.defensiveEquipment && config.defensiveEquipment.length > 0) {
-    for (const equipmentId of config.defensiveEquipment) {
-      const result = resolveEquipmentBV(equipmentId);
-      resolvedDefensiveEquipmentBV += result.battleValue;
-    }
-  }
+  const defensiveEquipmentBV = config.defensiveEquipmentBV ?? 0;
 
   const explosivePenalties = config.explosivePenalties ?? 0;
 
@@ -106,8 +99,7 @@ export function calculateDefensiveBV(
     config.totalStructurePoints * 1.5 * structureMultiplier * engineMultiplier;
   const gyroBV = config.tonnage * gyroMultiplier;
 
-  const defensivePool =
-    armorBV + structureBV + gyroBV + resolvedDefensiveEquipmentBV;
+  const defensivePool = armorBV + structureBV + gyroBV + defensiveEquipmentBV;
   // MekBVCalculator.java:269 -> HeatTrackingBVCalculator.java:65-70 (48fcb2f64).
   const baseDef = applyHeatTrackingMinimumDefensiveBV(
     defensivePool,

@@ -169,8 +169,10 @@ export function mountOrders(
     if (unit.jammedMounts?.includes(location)) return [];
     const mount = weapons.filter((w) => w.location === location);
     if (mount.some((w) => declared.includes(w.weaponId))) return [];
-    const present = unit.mountFacings?.[itemAt(mount, 0).weaponId] ?? 0;
-    const allRound = mount.some((w) => w.allRound);
+    const allRound = mount.find((w) => w.allRound);
+    // A two-way weapon stays behind when the others turn to a side.
+    const turned = allRound ?? itemAt(mount, 0);
+    const present = unit.mountFacings?.[turned.weaponId] ?? 0;
     const facings = (allRound ? [0, 1, 2, 3, 4, 5] : [0, 3]).filter(
       (facing) => facing !== present,
     );

@@ -5,7 +5,6 @@ import {
   getUnitTypesInCategory,
   isUnitTypeInCategory,
   isMechType,
-  isVehicleType,
   isAerospaceType,
   isPersonnelType,
   isCombatMech,
@@ -82,11 +81,6 @@ describe('UnitCategoryMapper', () => {
     it('isMechType should return true for mech types', () => {
       expect(isMechType(UnitType.BATTLEMECH)).toBe(true);
       expect(isMechType(UnitType.VEHICLE)).toBe(false);
-    });
-
-    it('isVehicleType should return true for vehicle types', () => {
-      expect(isVehicleType(UnitType.VEHICLE)).toBe(true);
-      expect(isVehicleType(UnitType.BATTLEMECH)).toBe(false);
     });
 
     it('isAerospaceType should return true for aerospace types', () => {

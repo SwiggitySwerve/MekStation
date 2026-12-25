@@ -4,26 +4,15 @@
  * Tests for DropShip BLK parsing and validation
  */
 
-import { TechBase, RulesLevel } from '@/types/enums';
-import { IBlkDocument } from '@/types/formats/BlkFormat';
-import { AerospaceMotionType } from '@/types/unit/BaseUnitInterfaces';
 import { UnitType } from '@/types/unit/BattleMechInterfaces';
-import {
-  CapitalArc,
-  DropShipDesignType,
-  BayType,
-} from '@/types/unit/CapitalShipInterfaces';
+import { CapitalArc } from '@/types/unit/CapitalShipInterfaces';
 
 import {
   type DropShipUnitHandler,
   createDropShipHandler,
 } from '../DropShipUnitHandler';
 // ============================================================================
-import {
-  createMockBlkDocument,
-  createAerodyneDropShip,
-  createCivilianDropShip,
-} from './DropShipUnitHandler.test-helpers';
+import { createMockBlkDocument } from './DropShipUnitHandler.test-helpers';
 
 describe('DropShipUnitHandler', () => {
   let handler: DropShipUnitHandler;

@@ -1,6 +1,6 @@
 import React, { useLayoutEffect, useRef, useState } from 'react';
 
-import { Button, Checkbox, Dialog, Input, Notice } from '@/components/ui';
+import { Button, Dialog, Input, Notice } from '@/components/ui';
 
 import type { TabContentProps } from './DesktopSettingsDialog.tabs';
 import type { IElectronAPI } from './useElectron';
@@ -14,7 +14,6 @@ interface CacheDecision {
 export function AdvancedTab({
   localSettings,
   updateLocalSetting,
-  handleSelectDirectory,
   handleReset,
   api,
 }: TabContentProps): React.ReactElement {
@@ -116,24 +115,6 @@ export function AdvancedTab({
         Advanced Settings
       </h3>
 
-      <div className="flex items-end gap-2">
-        <Input
-          label="Data Directory"
-          description="Leave empty to use default location"
-          value={localSettings.dataDirectory}
-          onChange={(e) => updateLocalSetting('dataDirectory', e.target.value)}
-          placeholder="Default data location"
-        />
-        <Button
-          variant="secondary"
-          size="sm"
-          className="shrink-0"
-          onClick={() => handleSelectDirectory('dataDirectory')}
-        >
-          Browse
-        </Button>
-      </div>
-
       <div className="max-w-40">
         <Input
           label="Maximum recent files"
@@ -148,14 +129,6 @@ export function AdvancedTab({
               updateLocalSetting('maxRecentFiles', count);
           }}
           onBlur={() => setTypedRecentFiles(null)}
-        />
-      </div>
-
-      <div className="border-border-theme-subtle border-t pt-4">
-        <Checkbox
-          label="Enable developer tools in production"
-          checked={localSettings.enableDevTools}
-          onChange={(checked) => updateLocalSetting('enableDevTools', checked)}
         />
       </div>
 

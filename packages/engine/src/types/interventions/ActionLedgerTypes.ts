@@ -1,7 +1,6 @@
 import type {
   GmInterventionKind,
   IInterventionLedgerMetadata,
-  IInterventionLedgerRecord,
   InterventionDomain,
 } from './InterventionLedgerTypes';
 
@@ -10,8 +9,6 @@ export type ActionLedgerRecordKind = 'normal' | 'gm-intervention' | 'system';
 export type ActionLedgerActorRole = 'player' | 'gm' | 'system';
 
 export type ActionLedgerRecordStatus = 'committed' | 'approved' | 'manual';
-
-export type ActionLedgerProjectionVisibility = 'public' | 'gm-private';
 
 export interface IActionLedgerAppendInput<
   TPublic = unknown,
@@ -104,9 +101,3 @@ export type NormalActionLedgerRecord<TPublic = unknown> = IActionLedgerRecord<
   readonly actorRole: 'player' | 'system';
   readonly status: 'committed';
 };
-
-export type ActionLedgerInterventionRecordInput<
-  TPrivate = unknown,
-  TPublic = unknown,
-  TDomainPayload = unknown,
-> = IInterventionLedgerRecord<TPrivate, TPublic, TDomainPayload>;

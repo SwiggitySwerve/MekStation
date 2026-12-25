@@ -7,14 +7,16 @@ import {
   missile,
 } from '@/engine/__tests__/rangedProtoMechFixtures';
 import { forecastByWeaponId } from '@/lib/battle-session/planning/attackForecast';
-import {
-  attackerStateForSelected,
-  forecastOptionsForAttackPlan,
-  forecastWeaponsForPlan,
-  targetStateForAttackPlan,
-} from '@/lib/battle-session/planning/combatPlan';
+import { forecastOptionsForAttackPlan } from '@/lib/battle-session/planning/combatPlan';
 import { weaponStatusForAttack } from '@/utils/gameplay/combatProjection.committedAttack';
-import { buildToHitForecast } from '@/utils/gameplay/toHit/forecast';
+import {
+  buildToHitForecast,
+  weaponToForecastInput,
+} from '@/utils/gameplay/toHit/forecast';
+import {
+  buildWeaponAttackAttackerToHitState,
+  buildWeaponAttackTargetToHitState,
+} from '@/utils/gameplay/toHit/stateHydration';
 import { buildWeaponAttacks } from '@/utils/gameplay/weaponAttackBuilder';
 
 function planning(
@@ -28,13 +30,16 @@ function planning(
     state: session.currentState.units.p1,
     unit: session.units.find((u) => u.id === 'p1')!,
   };
-  const attacker = attackerStateForSelected(selected)!;
-  const target = targetStateForAttackPlan('e1', session)!;
+  const attacker = buildWeaponAttackAttackerToHitState(
+    selected.state,
+    selected.unit.gunnery,
+  );
+  const target = buildWeaponAttackTargetToHitState(
+    session.currentState.units.e1,
+    false,
+  );
   const weapon = indirect ? missile : laser;
-  const weapons = forecastWeaponsForPlan([weapon], {
-    selectedWeapons: [weapon.id],
-    targetUnitId: 'e1',
-  });
+  const weapons = [weaponToForecastInput(weapon)];
   const forecastOptions = forecastOptionsForAttackPlan({
     isIndirectFire: indirect,
     selected,

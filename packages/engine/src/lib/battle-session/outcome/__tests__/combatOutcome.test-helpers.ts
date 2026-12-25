@@ -25,7 +25,6 @@ import {
 import { projectCustomCombatSnapshot } from '@/types/contracts/CustomCombatSnapshot';
 import {
   GameSide,
-  GameStatus,
   type IGameCreatedPayload,
   type IGameSession,
   type IGameUnit,
@@ -41,7 +40,7 @@ import { identitySeed } from '@/utils/gameplay/identitySeed';
 import { derivePostBattleReport } from '@/utils/gameplay/postBattleReport';
 
 import atlas from '../../../../../../../public/data/units/battlemechs/2-star-league/standard/Atlas AS7-D.json';
-import { deriveCombatOutcome, isSessionCompleted } from '../combatOutcome';
+import { deriveCombatOutcome } from '../combatOutcome';
 import {
   buildCompletedSession,
   injectKillEvents,
@@ -330,20 +329,6 @@ describe('deriveCombatOutcome — determinism', () => {
     expect(round.version).toBe(COMBAT_OUTCOME_VERSION);
     expect(round.matchId).toBe(outcome.matchId);
     expect(round.unitDeltas).toHaveLength(outcome.unitDeltas.length);
-  });
-});
-
-describe('isSessionCompleted', () => {
-  it('returns true for ended sessions', () => {
-    const session = buildCompletedSession();
-    expect(isSessionCompleted(session)).toBe(true);
-    expect(session.currentState.status).toBe(GameStatus.Completed);
-  });
-
-  it('returns false for active sessions', () => {
-    let session = createGameSession(config, units);
-    session = startGame(session, GameSide.Player);
-    expect(isSessionCompleted(session)).toBe(false);
   });
 });
 

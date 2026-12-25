@@ -38,6 +38,7 @@ export function FixedWingSupportTonnageField({
       min={limits.minTonnageExclusive}
       max={limits.maxTonnage}
       step="any"
+      data-testid="aerospace-support-tonnage-input"
       {...input}
     />
   );

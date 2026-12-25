@@ -59,7 +59,7 @@ function renderMinimap(tokens: readonly IUnitToken[] = []): void {
 type Rect = Pick<DOMRect, 'left' | 'top' | 'right' | 'bottom'>;
 
 function stubRect(el: Element, rect: Rect): void {
-  (el as HTMLElement).getBoundingClientRect = () =>
+  el.getBoundingClientRect = () =>
     ({
       ...rect,
       x: rect.left,
@@ -198,12 +198,6 @@ describe('Minimap yields to the camera toolbar', () => {
 
   it('keeps unmeasured layouts (jsdom zero boxes) visible', () => {
     renderMinimap();
-    stubRect(screen.getByTestId('host'), {
-      left: 0,
-      top: 0,
-      right: 0,
-      bottom: 0,
-    });
     expect(screen.getByTestId('minimap')).not.toHaveAttribute(
       'data-minimap-yielded',
     );

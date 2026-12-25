@@ -213,19 +213,6 @@ export function calculateInfantrySecondaryBV(
   return (resolveWeaponBV(weapon) / weapon.damageDivisor) * (1 / ratio);
 }
 
-/**
- * Per-trooper BV — primary + secondary (ratio) + armor-kit additive.
- *
- * Clamped to 0 at the floor — the sum cannot go negative even if a weapon
- * has a negative override (sanity guard for catalog quirks).
- */
-export function calculateInfantryPerTrooperBV(input: InfantryBVInput): number {
-  const primary = calculateInfantryPrimaryBV(input.primaryWeapon);
-  const secondary = calculateInfantrySecondaryBV(input.secondaryWeapon);
-  const armor = ARMOR_KIT_PER_TROOPER_BV[input.armorKit] ?? 0;
-  return Math.max(0, primary + secondary + armor);
-}
-
 // =============================================================================
 // Platoon / motive helpers
 // =============================================================================

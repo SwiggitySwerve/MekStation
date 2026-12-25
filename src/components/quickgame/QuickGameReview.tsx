@@ -19,6 +19,7 @@ import {
 } from '@/lib/quick-game/quickGameScenarios';
 import { useQuickGameSelector } from '@/stores/useQuickGameStore';
 import { type IQuickGameInstance } from '@/types/quickgame';
+import { plural } from '@/utils/formatting/plural';
 import { missionGoal } from '@/utils/gameplay/objectives/battleMissionText';
 import { TURN_LIMIT_BY_DAMAGE } from '@/utils/gameplay/turnLimitOutcome';
 
@@ -61,7 +62,7 @@ function quickGameVictoryConditions(
   byDamage: boolean,
 ): readonly string[] {
   if (wipeOut)
-    return [summary, wipeOut, `The battle lasts ${turnLimit} turns.`];
+    return [summary, wipeOut, `The battle lasts ${plural(turnLimit, 'turn')}.`];
   return [
     'Destroy every enemy unit or force it off the map.',
     ...(turnLimit > 0
@@ -211,7 +212,7 @@ export function QuickGameReview(): React.ReactElement {
               <p className="text-text-theme-primary font-medium">
                 {scenario.turnLimit === 0
                   ? 'Unlimited'
-                  : `${scenario.turnLimit} turns`}
+                  : plural(scenario.turnLimit, 'turn')}
               </p>
             </div>
           </div>

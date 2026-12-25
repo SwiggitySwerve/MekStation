@@ -27,7 +27,7 @@ import { appendEvent } from '../gameSessionEvents';
 import {
   appendPhysicalLocationDamage,
   resolvePhysicalLocationDamage,
-} from '../gameSessionPhysicalDamageEvents';
+} from '../gameSessionPhysicalLocationDamage';
 import { checkAndQueueDamagePSRs } from '../gameSessionPSR';
 import { coordToKey } from '../hexMath';
 import { effectiveSessionGrid } from '../sessionTerrain';

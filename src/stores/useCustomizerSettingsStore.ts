@@ -33,7 +33,7 @@ export const LEGACY_ARMOR_DIAGRAM_VARIANT = 'megamek' as const;
 /** Resolve retired presentation choices before they reach the rendered UI. */
 export function resolveArmorDiagramVariant(
   variant: ArmorDiagramVariant,
-): ArmorDiagramVariant {
+): Exclude<ArmorDiagramVariant, typeof LEGACY_ARMOR_DIAGRAM_VARIANT> {
   return variant === LEGACY_ARMOR_DIAGRAM_VARIANT ? 'clean-tech' : variant;
 }
 

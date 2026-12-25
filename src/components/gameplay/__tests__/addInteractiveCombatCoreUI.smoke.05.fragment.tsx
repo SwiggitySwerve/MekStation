@@ -1,13 +1,9 @@
 import * as H from './addInteractiveCombatCoreUI.smoke.test-helpers';
 
 const {
-  Facing,
   GameEventType,
-  GamePhase,
   GameSide,
   GameplayLayout,
-  React,
-  act,
   createDemoHeatSinks,
   createDemoMaxArmor,
   createDemoMaxStructure,
@@ -15,24 +11,14 @@ const {
   createDemoSession,
   createDemoUnitSpas,
   createDemoWeapons,
-  createInteractiveSessionStub,
-  createMinimalGrid,
-  createSmallLaser,
-  createWeaponPhaseSession,
   fireEvent,
-  render,
   renderLayout,
   screen,
-  usePhysicalAttackPlanStore,
 } = H;
 
 type IDamageAppliedPayload = H.IDamageAppliedPayload;
 type IGameEvent = H.IGameEvent;
 type IGameSession = H.IGameSession;
-type IHexGrid = H.IHexGrid;
-type IWeaponStatus = H.IWeaponStatus;
-type InteractiveSession = H.InteractiveSession;
-type PhysicalAttackIntent = H.PhysicalAttackIntent;
 describe('12.3 Damage event adds an entry to the event log', () => {
   it('renders a new event-row when a DamageApplied event is appended', () => {
     const session = createDemoSession();
