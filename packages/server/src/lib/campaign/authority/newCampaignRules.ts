@@ -29,6 +29,7 @@ import {
 } from '@/services/campaignPersistence/CampaignRuleReceipts';
 import { hasSoloBinding } from '@/services/campaignPersistence/SoloCampaignStore';
 import { getSQLiteService } from '@/services/persistence/SQLiteService';
+import { tableExists } from '@/services/persistence/tableExists';
 import { setHouseRulesSchema } from '@/types/campaign/SoloCampaign';
 import {
   campaignHouseRulesSchema,
@@ -99,9 +100,7 @@ function names(
   campaignId: string,
 ): boolean {
   return (
-    !!db
-      .prepare("SELECT 1 FROM sqlite_master WHERE type='table' AND name=?")
-      .get(table) &&
+    tableExists(db, table) &&
     !!db
       .prepare(`SELECT 1 FROM ${table} WHERE ${column} = ? LIMIT 1`)
       .get(campaignId)
