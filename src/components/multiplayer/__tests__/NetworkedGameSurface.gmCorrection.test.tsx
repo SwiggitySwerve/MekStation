@@ -276,11 +276,12 @@ it('offers the critical hits, says why one stays, and sends the one chosen', asy
   const user = userEvent.setup();
   const ready = battle();
   const hits = [
-    ['cockpit', 'Cockpit'],
-    ['weapon', 'Medium Laser'],
-    ['weapon', 'Medium Laser'],
+    ['player-1', 'weapon', 'Medium Laser'],
+    ['opponent-1', 'cockpit', 'Cockpit'],
+    ['opponent-1', 'weapon', 'Medium Laser'],
+    ['opponent-1', 'weapon', 'Medium Laser'],
   ].map(
-    ([componentType, componentName], index) =>
+    ([unitId, componentType, componentName], index) =>
       ({
         id: `hit-${index}`,
         gameId: ready.id,
@@ -290,7 +291,7 @@ it('offers the critical hits, says why one stays, and sends the one chosen', asy
         sequence: ready.events.length + index,
         type: GameEventType.CriticalHitResolved,
         payload: {
-          unitId: 'opponent-1',
+          unitId,
           location: 'left_arm',
           slotIndex: index,
           componentType,
@@ -305,28 +306,46 @@ it('offers the critical hits, says why one stays, and sends the one chosen', asy
   const { rerender } = render(surface(session.events));
   await user.click(screen.getByText('Correct a Value'));
   await user.selectOptions(screen.getByLabelText('Correction'), 'Critical Hit');
+  const unit = screen.getByLabelText('Unit');
+  expect(Array.from(unit.children, ({ textContent }) => textContent)).toEqual([
+    'Marauder',
+    'Atlas',
+  ]);
   const list = screen.getByLabelText('Critical Hit');
   expect(Array.from(list.children, ({ textContent }) => textContent)).toEqual([
     'Choose Critical Hit',
-    'Marauder: Medium Laser, Left Arm (2), turn 1',
-    'Marauder: Medium Laser, Left Arm, turn 1',
-    'Marauder: Cockpit, Left Arm, turn 1',
+    'Medium Laser, Left Arm (2), turn 1',
+    'Medium Laser, Left Arm, turn 1',
+    'Cockpit, Left Arm, turn 1',
   ]);
+  // Another unit's hit is not carried over.
+  await user.selectOptions(list, 'Cockpit, Left Arm, turn 1');
+  await user.selectOptions(unit, 'Atlas');
+  expect(Array.from(list.children, ({ textContent }) => textContent)).toEqual([
+    'Choose Critical Hit',
+    'Medium Laser, Left Arm, turn 1',
+  ]);
+  expect(screen.getByTestId('gm-correction-status')).toHaveTextContent(
+    'Choose the critical hit to take back.',
+  );
+  await user.selectOptions(unit, 'Marauder');
   const apply = screen.getByRole('button', { name: 'Correct' });
-  await user.selectOptions(list, 'Marauder: Cockpit, Left Arm, turn 1');
+  expect(screen.getByText('What it destroyed works again.')).toBeVisible();
+  await user.selectOptions(list, 'Cockpit, Left Arm, turn 1');
   expect(screen.getByTestId('gm-correction-status')).toHaveTextContent(
     'A cockpit hit kills whoever sits there. A correction does not undo that. If this battle can be rewound, go back to before the hit instead.',
   );
+  expect(screen.queryByText('What it destroyed works again.')).toBeNull();
   expect(apply).toBeDisabled();
-  await user.selectOptions(list, 'Marauder: Medium Laser, Left Arm, turn 1');
+  await user.selectOptions(list, 'Medium Laser, Left Arm, turn 1');
   await user.click(apply);
   const correction = {
     family: 'equipment',
     unitId: 'opponent-1',
-    hitSequence: hits[1].sequence,
+    hitSequence: hits[2].sequence,
     location: 'left_arm',
     componentName: 'Medium Laser',
-    componentDamage: { weaponsDestroyed: ['laser-2'] },
+    componentDamage: { weaponsDestroyed: ['laser-3'] },
     gear: {},
     slots: [],
   } as const;
@@ -345,8 +364,8 @@ it('offers the critical hits, says why one stays, and sends the one chosen', asy
     ),
   ).toEqual([
     'Choose Critical Hit',
-    'Marauder: Medium Laser, Left Arm, turn 1',
-    'Marauder: Cockpit, Left Arm, turn 1',
+    'Medium Laser, Left Arm, turn 1',
+    'Cockpit, Left Arm, turn 1',
   ]);
 });
 

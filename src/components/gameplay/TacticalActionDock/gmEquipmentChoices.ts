@@ -42,19 +42,30 @@ export function takenBack(
     : noHitChosen(unitId, hitSequence);
 }
 
-/** The critical hits on offer, the latest first, each with its own label. */
+/**
+ * The units with critical hits on offer and the hits of each, the latest
+ * first. Each hit has a label of its own.
+ */
 export function equipmentChoices(session: IGameSession) {
   const nameOf = battleUnitNames(session);
-  const label = numbered();
-  return offeredHits(session)
-    .map(({ hitSequence, unitId, turn, location, componentName }) => ({
-      unitId,
-      hitSequence,
-      value: String(hitSequence),
-      label: label(
-        `${nameOf(unitId)}: ${componentName}, ${unitLocationDisplayLabel(location)}`,
-        `, turn ${turn}`,
-      ),
-    }))
-    .reverse();
+  const hits = offeredHits(session);
+  const units = new Set(hits.map(({ unitId }) => unitId).reverse());
+  return Array.from(units, (id) => {
+    const label = numbered();
+    return {
+      value: id,
+      label: nameOf(id),
+      hits: hits
+        .filter(({ unitId }) => unitId === id)
+        .map(({ hitSequence, turn, location, componentName, refusal }) => ({
+          value: String(hitSequence),
+          label: label(
+            `${componentName}, ${unitLocationDisplayLabel(location)}`,
+            `, turn ${turn}`,
+          ),
+          stays: refusal !== undefined,
+        }))
+        .reverse(),
+    };
+  });
 }
