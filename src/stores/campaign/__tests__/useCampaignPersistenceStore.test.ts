@@ -838,14 +838,6 @@ describe('useCampaignPersistenceStore', () => {
     expect(state.errorMessage).toBe('network down');
   });
 
-  it('clearError returns an errored store to idle', async () => {
-    jest.spyOn(global, 'fetch').mockRejectedValue(new Error('network down'));
-    useCampaignPersistenceStore.getState().markDirty();
-    await useCampaignPersistenceStore.getState().saveCampaign();
-    useCampaignPersistenceStore.getState().clearError();
-    expect(useCampaignPersistenceStore.getState().saveState).toBe('idle');
-  });
-
   // ---------------------------------------------------------------------------
   // Save metadata (task 5.3)
   // ---------------------------------------------------------------------------

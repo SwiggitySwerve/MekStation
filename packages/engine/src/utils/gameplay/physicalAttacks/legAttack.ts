@@ -15,6 +15,7 @@ import {
   antiMekFacts,
   antiMekModifiers,
   antiMekRestriction,
+  antiMekToHit,
   type IAntiMekFacts,
 } from './antiMek';
 import {
@@ -22,13 +23,12 @@ import {
   knownMekUnitType,
   sharedPhysicalTargetRestriction,
 } from './restrictionValidationShared';
+import { refusedToHit } from './toHitResult';
 
 /** What a leg attack reads from the infantry and from the 'Mech it climbs. */
 export interface ILegAttackFacts extends IAntiMekFacts {
   /** A conventional platoon, not battle armor. */
   readonly platoon?: true;
-  /** A platoon without anti-'Mek gear, whose skill is no better than 8. */
-  readonly noAntiMekGear?: true;
   readonly squadSize: number;
   readonly activeTroopers: number;
   readonly vibroClaws: number;
@@ -66,7 +66,6 @@ export function legAttackFacts(
     return {
       ...climbed,
       platoon: true,
-      noAntiMekGear: platoon.hasAntiMechTraining ? undefined : true,
       squadSize: platoon.startingTroopers,
       activeTroopers: platoon.survivingTroopers,
       vibroClaws: 0,
@@ -165,16 +164,8 @@ export function calculateLegAttackToHit(
 ): IPhysicalToHitResult {
   const restriction = canLegAttack(input);
   const facts = input.legAttack;
-  if (!restriction.allowed || !facts) {
-    return {
-      baseToHit: input.pilotingSkill,
-      finalToHit: Infinity,
-      modifiers: [],
-      allowed: false,
-      restrictionReason: restriction.reason,
-      restrictionReasonCode: restriction.reasonCode,
-    };
-  }
+  if (!restriction.allowed || !facts)
+    return refusedToHit(restriction, input.pilotingSkill);
   const modifiers: IPhysicalModifier[] = [];
   const add = (name: string, value: number, source: string): void => {
     if (value !== 0) modifiers.push({ name, value, source });
@@ -185,16 +176,7 @@ export function calculateLegAttackToHit(
   if ((input.targetTonnage ?? 0) > 100) add('Superheavy target', -1, 'target');
   if (input.targetProne) add('Target prone', -2, 'target');
   if (input.targetImmobile) add('Target immobile', -4, 'target');
-  // ConvInfantry.java:279-285, BVCalculator.java:1321-1322.
-  const skill = facts.noAntiMekGear
-    ? Math.max(input.pilotingSkill, 8)
-    : input.pilotingSkill;
-  return {
-    baseToHit: skill,
-    finalToHit: modifiers.reduce((sum, { value }) => sum + value, skill),
-    modifiers,
-    allowed: true,
-  };
+  return antiMekToHit(input, facts, modifiers);
 }
 
 /**

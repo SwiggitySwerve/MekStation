@@ -218,14 +218,3 @@ export function buildMirrorSessionGated(
     report: gated.report,
   };
 }
-
-/**
- * The set of `IGameEvent`s the mirror has applied, derived from the same
- * accumulated stream. Exposed so the surface can feed `HexMapDisplay`
- * the exact event list the mirror was built from (animations, effects,
- * and the event-log panel all key off it). Returns `[]` before the seed
- * event arrives.
- */
-export function mirrorEvents(rawEvents: readonly unknown[]): IGameEvent[] {
-  return orderGameEvents(rawEvents);
-}

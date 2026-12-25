@@ -40,7 +40,6 @@ describe('resolveVibroClawAttack', () => {
   it('returns zeros when the squad lacks vibro-claws', () => {
     const result = resolveVibroClawAttack({
       state: makeState(4, 0, false),
-      targetType: 'mech',
       diceRoller: fixedRoller([3, 4]),
     });
     expect(result.missileHits).toBe(0);
@@ -52,7 +51,6 @@ describe('resolveVibroClawAttack', () => {
   it('4-trooper squad, 2 claws, roll of 7: missilesHit(4)=3 → 6 damage (living spec scenario)', () => {
     const result = resolveVibroClawAttack({
       state: makeState(4, 2),
-      targetType: 'mech',
       diceRoller: fixedRoller([3, 4]),
     });
     expect(result.survivingTroopers).toBe(4);
@@ -65,7 +63,6 @@ describe('resolveVibroClawAttack', () => {
   it('single-claw squad multiplies cluster hits by 1', () => {
     const result = resolveVibroClawAttack({
       state: makeState(4, 1),
-      targetType: 'mech',
       diceRoller: fixedRoller([3, 4]),
     });
     expect(result.missileHits).toBe(3);
@@ -80,7 +77,6 @@ describe('resolveVibroClawAttack', () => {
 
     const result = resolveVibroClawAttack({
       state,
-      targetType: 'mech',
       diceRoller: fixedRoller([3, 4]),
     });
     expect(result.survivingTroopers).toBe(2);
@@ -90,25 +86,6 @@ describe('resolveVibroClawAttack', () => {
     expect(result.clusters).toEqual([2]);
   });
 
-  it('honors clawsOverride but never exceeds squad vibroClawCount', () => {
-    const capped = resolveVibroClawAttack({
-      state: makeState(4, 1),
-      targetType: 'vehicle',
-      clawsOverride: 2,
-      diceRoller: fixedRoller([3, 4]),
-    });
-    expect(capped.claws).toBe(1);
-
-    const zero = resolveVibroClawAttack({
-      state: makeState(4, 1),
-      targetType: 'protomech',
-      clawsOverride: 0,
-      diceRoller: fixedRoller([3, 4]),
-    });
-    expect(zero.claws).toBe(0);
-    expect(zero.totalDamage).toBe(0);
-  });
-
   it('wiped squad deals nothing', () => {
     let state = makeState(2, 2);
     state = killTrooper(state, 0);
@@ -116,7 +93,6 @@ describe('resolveVibroClawAttack', () => {
 
     const result = resolveVibroClawAttack({
       state,
-      targetType: 'mech',
       diceRoller: fixedRoller([3, 4]),
     });
     expect(result.totalDamage).toBe(0);

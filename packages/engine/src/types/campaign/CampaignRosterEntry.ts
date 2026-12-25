@@ -158,15 +158,6 @@ export interface ICampaignRosterEntry {
    */
   readonly medicineSkill?: number;
 
-  /**
-   * Current doctor assignment load. Used to apply shorthanded modifiers
-   * when one doctor carries more active patients than their capacity.
-   */
-  readonly assignedPatientIds?: readonly string[];
-
-  /** Maximum active patients this doctor can cover before overload. */
-  readonly patientCapacity?: number;
-
   // ===========================================================================
   // Personnel role + rank (PR1.5 — Tier 1 live bug fixes, Council #4)
   // ===========================================================================
@@ -207,11 +198,8 @@ export interface ICampaignRosterEntry {
   readonly traits?: IPersonTraits;
 
   /**
-   * Date of last promotion. Optional.
-   *
-   * Live bug: bridge omitted this field, so `rankService.isRecentlyPromoted`
-   * always returned `false` and the promotion-recency turnover modifier never
-   * fired.
+   * Date of last promotion. Optional. Read by the turnover modifier for a
+   * recent promotion.
    */
   readonly lastPromotionDate?: Date;
 

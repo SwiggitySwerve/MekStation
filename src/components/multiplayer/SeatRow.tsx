@@ -11,6 +11,8 @@ export interface ISeatRowProps {
   readonly seat: IMatchSeat;
   /** Names of the units this seat starts with; none when not told. */
   readonly units: readonly string[];
+  /** The unit and pilot, for a seat the caller chooses them for. */
+  readonly controls?: React.ReactNode;
   /** The side has other seats, so the number tells them apart. */
   readonly numbered: boolean;
   /** The caller sits here. */
@@ -70,9 +72,9 @@ export function SeatRow(props: ISeatRowProps): React.ReactElement {
   return (
     <li
       data-slot-id={seat.slotId}
-      className="flex min-h-[60px] items-center justify-between gap-2 px-4 py-2"
+      className="flex min-h-[60px] flex-wrap items-center justify-between gap-2 px-4 py-2"
     >
-      <div className="flex min-w-0 items-baseline gap-3">
+      <div className="flex min-w-0 flex-1 items-baseline gap-3">
         {props.numbered && (
           <span className="text-text-theme-secondary text-sm tabular-nums">
             {seat.seatNumber}
@@ -138,6 +140,7 @@ export function SeatRow(props: ISeatRowProps): React.ReactElement {
           items={seatChanges(props, () => setReplacing(true))}
         />
       </div>
+      {props.controls}
       {seat.occupant && (
         <ConfirmDialog
           isOpen={replacing}

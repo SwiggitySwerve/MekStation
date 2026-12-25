@@ -8,6 +8,8 @@ import { UnitMarketType } from '@/types/campaign/markets/marketTypes';
 import { QUALITY_ORDER } from '@/types/campaign/quality/PartQuality';
 import { itemAt } from '@/utils/indexed';
 
+import { roll2d6 } from '../utils/campaignDice';
+
 /**
  * Added to the 2d6 roll of the markets whose quality is rolled. The black
  * market is forced to A or F either way (MekHQ e7adc2c6f
@@ -36,7 +38,6 @@ export function offerQuality(
   const modifier = ROLL_MODIFIER[marketType];
   if (!randomUnitQuality || modifier === undefined) return marketQuality;
   const random = createKeyedRandom(campaign, `unit-quality:${rollKey}`);
-  const die = () => Math.floor(random() * 6) + 1;
-  const roll = Math.min(12, Math.max(2, die() + die() + modifier));
+  const roll = Math.min(12, Math.max(2, roll2d6(random) + modifier));
   return itemAt(QUALITY_ORDER, Math.floor((roll - 2) / 2));
 }

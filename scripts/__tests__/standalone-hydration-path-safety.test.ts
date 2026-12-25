@@ -43,6 +43,15 @@ function prepareFixture(root: string): void {
   );
   writeFile(path.join(root, 'tsconfig.json'), '{}');
   writeFile(path.join(root, 'src/index.ts'), 'export {};');
+  // The files server.js requires; hydration copies them as they are.
+  for (const name of [
+    'devClientMiddlewareManifest',
+    'reservedPorts',
+    'serverRuntimeBundles',
+    'socketCredential',
+  ])
+    writeFile(path.join(root, `packages/server/src/lib/server/${name}.js`));
+  writeFile(path.join(root, 'packages/server/src/lib/server/server.env'));
   // Hydration prebuilds these entries (packages/server/src/lib/server/serverRuntimeBundles.js).
   writeFile(
     path.join(root, 'packages/server/src/lib/api/sameHostGuard.ts'),

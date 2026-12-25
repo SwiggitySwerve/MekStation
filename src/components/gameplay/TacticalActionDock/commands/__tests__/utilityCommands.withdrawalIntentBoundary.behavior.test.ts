@@ -1,8 +1,5 @@
 import { buildUtilityCommands } from '@/components/gameplay/TacticalActionDock/commands/utilityCommands';
-import {
-  toServerIntent,
-  withdrawIntent,
-} from '@/lib/multiplayer/gameIntentMap';
+import { toServerIntent } from '@/lib/multiplayer/gameIntentMap';
 import { GAME_INTENT_TYPES, GamePhase } from '@/types/gameplay';
 import { IntentPayloadSchema } from '@/types/multiplayer/Protocol';
 
@@ -30,9 +27,11 @@ describe('withdrawal command intent boundary', () => {
 
     expect(GAME_INTENT_TYPES).toContain('withdraw');
     expect(
-      toServerIntent(
-        withdrawIntent('player-peer', { unitId: 'player-1', edge: 'north' }),
-      ),
+      toServerIntent({
+        type: 'withdraw',
+        payload: { unitId: 'player-1', edge: 'north' },
+        authorPeerId: 'player-peer',
+      }),
     ).toEqual({
       kind: 'Withdraw',
       unitId: 'player-1',

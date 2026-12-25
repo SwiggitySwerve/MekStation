@@ -1,7 +1,7 @@
 import type { IAttackComposerContext } from '@/lib/battle-session/planning/attackComposerContext';
 import type { IGameSession } from '@/types/gameplay';
 
-import { forecastByWeaponId } from '@/lib/battle-session/planning/attackForecast';
+import { projectComposerAssignments } from '@/lib/battle-session/planning/attackForecast';
 import {
   focusTargetReducer,
   INITIAL_ATTACK_INTENT_STATE,
@@ -112,7 +112,10 @@ describe('A3 mount-aware torso twist projection & composer integration', () => {
       movementHeat: 0,
     };
 
-    const forecasts = forecastByWeaponId(intent, composerContext);
+    const forecasts = projectComposerAssignments(
+      intent,
+      composerContext,
+    ).forecasts;
     expect(forecasts.has('ct-ml')).toBe(true);
     expect(forecasts.has('ll-ml')).toBe(false);
 
@@ -161,10 +164,10 @@ describe('A3 mount-aware torso twist projection & composer integration', () => {
     splitIntent = focusTargetReducer(splitIntent, 'e1');
     splitIntent = toggleWeaponAssignmentReducer(splitIntent, 'ct-ml');
     splitIntent = toggleWeaponAssignmentReducer(splitIntent, 'll-ml');
-    const splitForecasts = forecastByWeaponId(splitIntent, {
+    const splitForecasts = projectComposerAssignments(splitIntent, {
       ...composerContext,
       weapons: [torsoFront, rightArm, leftLeg],
-    });
+    }).forecasts;
     expect(splitForecasts.has('ra-ml')).toBe(true);
     expect(splitForecasts.get('ct-ml')?.finalToHit).toBe(5); // Gunnery 4 + Secondary front-arc +1
     expect(splitForecasts.has('ll-ml')).toBe(false);

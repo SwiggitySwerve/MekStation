@@ -88,13 +88,7 @@ export function gatherMoraleSignals(
   let desertions = 0;
   for (const event of dayEvents) {
     if (event.type !== 'turnover_departure') continue;
-    const departureType = event.data?.departureType;
-    if (
-      typeof departureType === 'string' &&
-      departureType.toLowerCase().includes('desert')
-    ) {
-      desertions += 1;
-    }
+    if (event.data?.departureType === 'deserted') desertions += 1;
   }
 
   return { recentVictories, recentDefeats, payMet, desertions };

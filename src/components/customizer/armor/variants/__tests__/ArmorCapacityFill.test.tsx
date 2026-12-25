@@ -11,7 +11,11 @@ import {
   PremiumMaterialDiagram,
 } from '..';
 import { clampArmorFillRatio } from '../../shared/ArmorCapacityFill';
-import { resolveLayoutById, getLayoutIdForConfig } from '../../shared/layout';
+import {
+  getLayoutConfig,
+  getLayoutIdForConfig,
+  resolveLayout,
+} from '../../shared/layout';
 
 const styles = [
   CleanTechDiagram,
@@ -57,9 +61,11 @@ for (const configuration of [
         )!;
         const pathPosition =
           fill.tagName === 'path'
-            ? resolveLayoutById(
-                getLayoutIdForConfig(configuration, 'battlemech'),
-              )!.positions[MechLocation.HEAD]
+            ? resolveLayout(
+                getLayoutConfig(
+                  getLayoutIdForConfig(configuration, 'battlemech'),
+                )!,
+              ).positions[MechLocation.HEAD]
             : undefined;
         const height =
           pathPosition?.height ?? Number(fill.getAttribute('height'));

@@ -199,7 +199,7 @@ export function audiencesFor(
   ];
 }
 
-function withVisibilityAssignments(
+function withSideAssignments(
   state: IGameState,
   input: IShadowAudienceInput,
 ): IGameState {
@@ -283,37 +283,24 @@ export function compareJournalAuthorityShadow(
       decided.events,
     );
     const digestEqual = decided.postStateDigest === liveDigest;
-    const liveState =
-      input.audience === undefined
-        ? null
-        : withVisibilityAssignments(
-            input.liveSession.getSession().currentState,
-            input.audience,
-          );
-    const scratchStateWithAssignments =
-      input.audience === undefined
-        ? null
-        : withVisibilityAssignments(
-            preSession.getSession().currentState,
-            input.audience,
-          );
-    const scratchState =
-      scratchStateWithAssignments === null
-        ? null
-        : (shadowAudienceStateMutator?.(scratchStateWithAssignments) ??
-          scratchStateWithAssignments);
-    const audienceDigests =
-      input.audience === undefined ||
-      liveState === null ||
-      scratchState === null
-        ? undefined
-        : compareAudienceDigests(
-            input.liveEvents,
-            liveState,
-            decided.events,
-            scratchState,
-            input.audience,
-          );
+    let audienceDigests: readonly IShadowAudienceDigestComparison[] | undefined;
+    if (input.audience !== undefined) {
+      const liveState = withSideAssignments(
+        input.liveSession.getSession().currentState,
+        input.audience,
+      );
+      const scratchState = withSideAssignments(
+        preSession.getSession().currentState,
+        input.audience,
+      );
+      audienceDigests = compareAudienceDigests(
+        input.liveEvents,
+        liveState,
+        decided.events,
+        shadowAudienceStateMutator?.(scratchState) ?? scratchState,
+        input.audience,
+      );
+    }
     const audienceMismatch = audienceDigests?.find((digest) => !digest.equal);
     let reason: string | undefined;
     if (!eventsEqual) reason = 'event-mismatch';

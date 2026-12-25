@@ -1,7 +1,6 @@
 import {
-  resolveECMStatus,
-  isAttackECMProtected,
-  createEWState,
+  isECMDisrupted,
+  getECMProtectedFlag,
   type IECMSuite,
   type IActiveProbe,
 } from '../electronicWarfare';
@@ -44,24 +43,12 @@ describe('Active probes against ECM', () => {
     'watchdog-cews',
     'nova-cews',
   ] as const)('a %s probe cancels nothing, even on the same hex', (type) => {
-    const state = createEWState(
-      [makeECM({ entityId: 'enemy', teamId: 'B' })],
-      [makeProbe({ entityId: 'attacker', teamId: 'A', type })],
-    );
+    const state = {
+      ecmSuites: [makeECM({ entityId: 'enemy', teamId: 'B' })],
+      activeProbes: [makeProbe({ entityId: 'attacker', teamId: 'A', type })],
+    };
 
-    expect(
-      resolveECMStatus({ q: 0, r: 0 }, 'A', 'attacker', state).ecmDisrupted,
-    ).toBe(true);
-    expect(
-      isAttackECMProtected(
-        { q: 0, r: 0 },
-        'A',
-        'attacker',
-        { q: 0, r: 0 },
-        'B',
-        'target',
-        state,
-      ),
-    ).toBe(true);
+    expect(isECMDisrupted({ q: 0, r: 0 }, 'A', state)).toBe(true);
+    expect(getECMProtectedFlag({ q: 0, r: 0 }, 'B', 'A', state)).toBe(true);
   });
 });

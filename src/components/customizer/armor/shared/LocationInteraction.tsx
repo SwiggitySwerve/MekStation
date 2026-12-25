@@ -33,7 +33,8 @@ export function CleanTechLocationContent(
   const rearHeight = showRear ? pos.height * 0.35 - dividerHeight : 0;
   const dividerY = pos.y + frontHeight;
   const rearY = dividerY + dividerHeight;
-  const frontPosition = pos.path ? pos : { ...pos, height: frontHeight };
+  // The fill rises from the foot of the front section; a path stays the shape.
+  const frontPosition = { ...pos, height: frontHeight };
 
   return (
     <>

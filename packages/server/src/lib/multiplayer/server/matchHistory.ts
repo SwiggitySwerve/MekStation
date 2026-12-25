@@ -19,6 +19,7 @@ import {
   type IMatchStore,
 } from '@/lib/multiplayer/server/IMatchStore';
 import { getDefaultPlayerStore } from '@/lib/multiplayer/server/InMemoryPlayerStore';
+import { hasCommittedGameEnded } from '@/lib/multiplayer/server/matchTerminalEvent';
 import {
   battleSidesOfSeats,
   sideOfPlayer,
@@ -30,17 +31,19 @@ import { isPlayingSeat } from '@/types/multiplayer/Lobby';
 
 import type { DurableMatchStore } from './DurableMatchStore';
 
-import {
-  hasCommittedGameEnded,
-  readEffectiveCommittedEvents,
-} from './matchCompletion';
+import { readEffectiveCommittedEvents } from './matchCompletion';
 import { isMatchParticipant } from './matchParticipant';
 
 /** What a computer-played seat or force is called. */
 const COMPUTER = 'Computer';
 
 type MatchStore = IMatchStore &
-  Partial<Pick<DurableMatchStore, 'readGameEndedAt' | 'deleteFinishedMatch'>>;
+  Partial<
+    Pick<
+      DurableMatchStore,
+      'readGameEndedAt' | 'deleteFinishedMatch' | 'recheckMatchRecord'
+    >
+  >;
 
 /**
  * When the stored events say the battle ended, or null. The durable store
@@ -130,8 +133,9 @@ function keptBecause(meta: IMatchMeta): string | null {
  *
  * Cost: every closed match's details are read, then one SQL query per match of
  * this player finds its end. Only the matches returned have their whole event
- * list read and their record checked (about 50 ms for 600 events), which is
- * why the screen asks for ten first.
+ * list read. Their signed record is checked on the first visit after a start
+ * (about 100 ms for 1,000 events) and again only when something stored in it
+ * changed. Other requests get their turn between two battles.
  */
 export async function readMatchHistory(
   store: MatchStore,
@@ -152,9 +156,21 @@ export async function readMatchHistory(
   for (const { meta } of ended) {
     if (matches.length >= limit) break;
     read += 1;
+    await new Promise((resolve) => setTimeout(resolve, 0));
     // The stored ending can be cut off by a rewind or sit in a damaged
     // record; only the committed history says the battle ended.
-    const events = await readEffectiveCommittedEvents(store, meta.matchId);
+    let events;
+    try {
+      events = await readEffectiveCommittedEvents(
+        store,
+        meta.matchId,
+        store.recheckMatchRecord?.(meta.matchId),
+      );
+    } catch (error) {
+      // Deleted while another battle was read.
+      if (isMatchNotFound(error)) continue;
+      throw error;
+    }
     if (!events || !hasCommittedGameEnded(events)) continue;
     const end = events.find(
       (event): event is IGameEvent => event.type === GameEventType.GameEnded,

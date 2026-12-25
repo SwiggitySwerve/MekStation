@@ -26,7 +26,6 @@ import type {
 import type { IEncounter } from '@/types/encounter';
 
 import { composeCoopEncounter } from '@/lib/campaign/coop/composeCoopEncounter';
-import { _resetActiveCoopHosts } from '@/lib/campaign/coop/coopHostRegistry';
 import { reconcileCoopBattle } from '@/lib/campaign/coop/reconcileCoopBattle';
 import { reconcileCoopOutcomeForCampaign } from '@/lib/campaign/coop/reconcileCoopOutcome';
 import { InMemoryCampaignEventStore } from '@/lib/campaign/sync/InMemoryCampaignEventStore';
@@ -181,7 +180,6 @@ function harness(
 }
 
 beforeEach(() => {
-  _resetActiveCoopHosts();
   useCampaignMirrorStore.getState().reset();
   useCampaignMirrorStore
     .getState()
@@ -191,9 +189,7 @@ beforeEach(() => {
     );
 });
 
-afterEach(() => {
-  _resetActiveCoopHosts();
-});
+afterEach(() => {});
 
 describe('9.1 — co-op mission with both players deploying', () => {
   it('composes both rosters on the shared side', () => {
@@ -215,7 +211,6 @@ describe('9.1 — co-op mission with both players deploying', () => {
     if (!result.ok) return;
     // Both rosters present, all on the shared side.
     expect(result.composition.coopSeats).toHaveLength(4);
-    expect(result.composition.deployingPlayerIds).toEqual([HOST_ID, GUEST_ID]);
     // The encounter routes through the existing combat host unchanged.
     expect(result.composition.encounter).toBe(BASE_ENCOUNTER);
   });
@@ -248,7 +243,6 @@ describe('9.2 — co-op mission with one player in command-hq', () => {
     ]);
     expect(composed.ok).toBe(true);
     if (!composed.ok) return;
-    expect(composed.composition.commandHqPlayerIds).toEqual([GUEST_ID]);
 
     // The battle resolves; reconcile post-battle consequences.
     await reconcileCoopBattle(host, {

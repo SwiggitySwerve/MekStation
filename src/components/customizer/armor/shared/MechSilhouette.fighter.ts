@@ -88,24 +88,4 @@ export const FIGHTER_SILHOUETTE: SilhouetteConfig = {
       `,
     },
   },
-  outlinePath: `
-    M 150 0
-    L 175 15
-    L 185 35
-    L 185 70
-    L 295 120
-    L 295 145
-    L 185 200
-    L 185 270
-    L 170 275
-    L 130 275
-    L 115 270
-    L 115 200
-    L 5 145
-    L 5 120
-    L 115 70
-    L 115 35
-    L 125 15
-    Z
-  `,
 };

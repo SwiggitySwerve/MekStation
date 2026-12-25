@@ -42,10 +42,6 @@ export type CombatJournalAuthorityMode = 'off' | 'shadow' | 'enabled';
 export const COMBAT_JOURNAL_AUTHORITY_MODE =
   'enabled' as CombatJournalAuthorityMode;
 
-/** Derived so existing callers stay source-compatible. */
-export const COMBAT_JOURNAL_AUTHORITY_ENABLED =
-  COMBAT_JOURNAL_AUTHORITY_MODE === 'enabled';
-
 let combatJournalAuthorityModeOverride: CombatJournalAuthorityMode | null =
   null;
 
@@ -230,14 +226,6 @@ export function applyCommittedEvents(
 /** Test-only: corrupt or replace the APPLY pass without touching derive. */
 export function _setApplyCommittedForTests(fn: ApplyCommitted | null): void {
   applyCommittedHook = fn;
-}
-
-/** Compare applied vs committed expected digest. Isolated for falsification. */
-export function verifyAppliedDigest(
-  appliedDigest: string,
-  expectedDigest: string,
-): boolean {
-  return appliedDigest === expectedDigest;
 }
 
 let skipNextPublish = false;

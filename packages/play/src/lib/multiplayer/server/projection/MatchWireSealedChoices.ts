@@ -9,6 +9,7 @@ import {
 } from '@/lib/battle-session/sealedChoices';
 import { type IGameEvent, type IGameState } from '@/types/gameplay';
 import { applyEvent, deriveState } from '@/utils/gameplay/gameState';
+import { isGhostTargetChoice } from '@/utils/gameplay/ghostTargetState';
 export {
   isMatchWireSealedDeclaration,
   sealedDeclarationsRevealedBy,
@@ -92,8 +93,13 @@ export function createMatchWireSealedChoiceAudienceContext(
         : sideOfPlayer(state.sideAssignments, viewer.principalId);
       // An order that is never revealed still reaches a game master who
       // plays no side.
-      if (!side)
-        return leadsMatch(viewer) && isSecretOrder(event as IGameEvent);
+      if (!side) {
+        const order = event as IGameEvent;
+        return (
+          leadsMatch(viewer) &&
+          (isSecretOrder(order) || isGhostTargetChoice(order))
+        );
+      }
       const actorId = declarationActorId(event);
       return actorId !== null && state.units[actorId]?.side === side;
     },

@@ -12,10 +12,8 @@ import {
   initializeUnitValidationRules,
   resetUnitValidationRules,
 } from '@/services/validation/initializeUnitValidation';
-import {
-  FailedEquipmentValidation,
-  UNIVERSAL_VALIDATION_RULES,
-} from '@/services/validation/rules/universal/UniversalValidationRules';
+import { FailedEquipmentValidation } from '@/services/validation/rules/universal/FailedEquipmentValidation';
+import { UNIVERSAL_VALIDATION_RULES } from '@/services/validation/rules/universal/UniversalValidationRules';
 import { validateUnit } from '@/services/validation/UnitValidationOrchestrator';
 import { Era, RulesLevel, TechBase } from '@/types/enums';
 import { UnitType } from '@/types/unit/BattleMechInterfaces';

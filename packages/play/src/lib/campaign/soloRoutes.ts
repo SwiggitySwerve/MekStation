@@ -1,3 +1,6 @@
+/** The campaign route refuses a Solo campaign with this code. */
+export const SOLO_CAMPAIGN_CODE = 'SOLO_CAMPAIGN';
+
 export function soloOperationsPath(
   campaignId: string,
   matchId?: string,

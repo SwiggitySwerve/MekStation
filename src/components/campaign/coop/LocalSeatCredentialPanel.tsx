@@ -12,6 +12,7 @@ import {
   readCoopCredentialStatus,
   replaceCoopCredential,
   RENEWAL_WINDOW_MS,
+  seatIdFor,
   writeCoopCredentialChoice,
   type CoopCredentialChoice,
   type ILocalSeatPublic,
@@ -102,11 +103,7 @@ export function LocalSeatCredentialPanel(): React.ReactElement {
 
   const selectedSeat =
     choice === 'seat1' || choice === 'seat2'
-      ? seats.find(
-          (seat) =>
-            seat.seatId ===
-            (choice === 'seat1' ? 'local-seat-1' : 'local-seat-2'),
-        )
+      ? seats.find((seat) => seat.seatId === seatIdFor(choice))
       : undefined;
   return (
     <section

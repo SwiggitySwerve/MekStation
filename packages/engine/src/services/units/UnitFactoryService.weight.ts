@@ -23,7 +23,6 @@
  */
 
 import type { MechConfiguration } from '@/types/construction/MechConfigurationSystem';
-import type { IMountedEquipmentInstance } from '@/types/equipment/MountedEquipment';
 import type {
   IEngineConfiguration,
   IGyroConfiguration,
@@ -122,19 +121,11 @@ function hasCompletePatchworkArmorMap(
   return true;
 }
 
-export interface IPreparedSerializedMechFacts {
-  readonly raw: IRawSerializedUnit;
-  readonly movementConfig: ReturnType<typeof mapMovementConfiguration>;
-  readonly normalized: ReturnType<typeof normalizeUnitConfiguration>;
-  readonly mapped: ReturnType<typeof mapEquipmentWithDiagnostics>;
-  readonly resolvedEquipment: readonly IMountedEquipmentInstance[];
-}
-
 /**
- * Validate and normalize serialized BattleMech construction facts needed by
- * authoritative factory mass and Battle Value owners.
+ * Check the serialized BattleMech construction facts needed by authoritative
+ * factory mass and Battle Value owners.
  *
- * Returns `null` whenever a required construction fact (tonnage, engine rating,
+ * Returns `false` whenever a required construction fact (tonnage, engine rating,
  * gyro mass, heat sink count, armor allocation/Patchwork map, jump MP/type, or
  * equipment/critical-slot entries) is missing, unknown, or non-finite so
  * downstream owners fail closed without duplicating completeness predicates.
@@ -145,7 +136,7 @@ export function prepareSerializedMechFacts(
   gyro: Pick<IGyroConfiguration, 'type' | 'weight'>,
   heatSinkTotal: number,
   armorType: ArmorTypeEnum,
-): IPreparedSerializedMechFacts | null {
+): boolean {
   if (
     !isValidWeight(data.tonnage) ||
     !validateEngineRating(engine.rating).isValid ||
@@ -153,12 +144,12 @@ export function prepareSerializedMechFacts(
     !isValidWeight(heatSinkTotal) ||
     !hasValidArmorAllocation(data.armor.allocation)
   ) {
-    return null;
+    return false;
   }
 
   const rawJump = data.movement.jump;
   if (rawJump !== undefined && (!Number.isInteger(rawJump) || rawJump < 0)) {
-    return null;
+    return false;
   }
 
   let movementConfig: ReturnType<typeof mapMovementConfiguration>;
@@ -170,7 +161,7 @@ export function prepareSerializedMechFacts(
     });
   } catch (error) {
     if (error instanceof UnsupportedUnitConfigurationError) {
-      if ((rawJump ?? 0) > 0) return null;
+      if ((rawJump ?? 0) > 0) return false;
       movementConfig = mapMovementConfiguration({
         walk: data.movement.walk,
         jump: 0,
@@ -212,7 +203,7 @@ export function prepareSerializedMechFacts(
         data.armor,
       )
     ) {
-      return null;
+      return false;
     }
   }
 
@@ -243,7 +234,7 @@ export function prepareSerializedMechFacts(
     { profile: 'mek' },
   );
   if (failedCritEquipment.length > 0) {
-    return null;
+    return false;
   }
 
   const resolvedEquipment = resolveEquipmentWeightsOrFail(
@@ -254,14 +245,8 @@ export function prepareSerializedMechFacts(
     data.tonnage,
   );
   if (!resolvedEquipment) {
-    return null;
+    return false;
   }
 
-  return {
-    raw,
-    movementConfig,
-    normalized,
-    mapped,
-    resolvedEquipment,
-  };
+  return true;
 }

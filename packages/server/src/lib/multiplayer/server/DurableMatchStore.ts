@@ -99,7 +99,6 @@ import { isLivePathBranchId } from '@/lib/multiplayer/server/matchAuthorityBasel
 import {
   getCombatJournalAuthorityMode,
   recordProcessShadowComparison,
-  verifyAppliedDigest,
 } from '@/lib/multiplayer/server/matchJournalAuthority';
 import { foldMatchSession } from '@/lib/multiplayer/server/MatchSessionProjector';
 import { normalizeRoomCode } from '@/lib/p2p/roomCodes';
@@ -183,6 +182,8 @@ import {
   CommittedMatchMirrorError,
   firstNonContiguousSequence,
   matchCommandFingerprint,
+  rejectMalformedBatch,
+  buildCommandReceipt,
   matchesCommandFingerprint,
   commandRequestFields,
   matchesCommandRequest,
@@ -395,23 +396,18 @@ interface ICombatOutcomeOutboxRow {
 // =============================================================================
 
 let failAtHeadUpdateForTests = false;
-let failAtHeadUpdateOnce = false;
 export type E2EFaultKind =
   | 'append-event-insert'
   | 'append-outbox-insert'
   | 'append-head-update'
   | 'process-exit-before-commit'
   | 'process-exit-after-commit'
-  | 'correction-exit-after-source'
-  | 'correction-exit-after-target-mint'
   | 'post-commit-send';
 
 /**
  * Every fault kind the lever can arm. Append kinds follow batch
- * lifecycle; process-exit kinds kill the e2e process; correction-exit
- * kinds are the 17.4 crash windows (unit form throws, e2e form would
- * exit — `throwForE2EFault` does not call `process.exit`);
- * post-commit-send throws once at one per-viewer live send.
+ * lifecycle; process-exit kinds kill the e2e process; post-commit-send
+ * throws once at one per-viewer live send.
  * LAW-40: a new union member without a list entry is a length drift.
  */
 export const E2E_FAULT_KINDS: readonly E2EFaultKind[] = [
@@ -420,8 +416,6 @@ export const E2E_FAULT_KINDS: readonly E2EFaultKind[] = [
   'append-head-update',
   'process-exit-before-commit',
   'process-exit-after-commit',
-  'correction-exit-after-source',
-  'correction-exit-after-target-mint',
   'post-commit-send',
 ];
 
@@ -468,8 +462,6 @@ const armedE2EFaults: Record<E2EFaultKind, IE2EFaultScope | null> = {
   'append-head-update': null,
   'process-exit-before-commit': null,
   'process-exit-after-commit': null,
-  'correction-exit-after-source': null,
-  'correction-exit-after-target-mint': null,
   'post-commit-send': null,
 };
 let exitProcessForE2EFault: (code: number) => void = process.exit;
@@ -600,7 +592,6 @@ export function _resetE2EFaultsForTests(): void {
       // A missing sentinel is already reset.
     }
   }
-  failAtHeadUpdateOnce = false;
   exitProcessForE2EFault = process.exit;
 }
 
@@ -612,25 +603,14 @@ export function exitForE2EFault(kind: E2EFaultKind, matchId: string): void {
 }
 
 /**
- * Unit form of a correction-exit kind: consume both arms (in-graph +
- * sentinel) at the firing point, then throw. The e2e form of these
- * kinds would `process.exit` the way `process-exit-*` does via
- * `exitForE2EFault`. That is not wired here so a jest worker can
- * observe the crash window and retry.
- */
-export function throwForE2EFault(kind: E2EFaultKind, matchId: string): void {
-  if (!consumeE2EFault(kind, matchId)) return;
-  throw new Error(`test-${kind}`);
-}
-
-/**
  * WHAT: consume the one-shot post-commit send arm and throw.
  * WHY: ServerMatchHostEvents must fail exactly one per-viewer live
  * send when armed, without adding a participant field to the
  * match-scoped lever.
  */
 export function throwForPostCommitSendFault(matchId: string): void {
-  throwForE2EFault('post-commit-send', matchId);
+  if (!consumeE2EFault('post-commit-send', matchId)) return;
+  throw new Error('test-post-commit-send');
 }
 
 /** Test-only: crash the batch transaction at the head-update statement. */
@@ -647,11 +627,7 @@ export function _setFailAtHeadUpdateForTests(fail: boolean): void {
  * the module that just closed it.
  */
 export function _isFailAtHeadUpdateArmed(): boolean {
-  return (
-    failAtHeadUpdateOnce ||
-    failAtHeadUpdateForTests ||
-    _isE2EFaultArmed('append-head-update')
-  );
+  return failAtHeadUpdateForTests || _isE2EFaultArmed('append-head-update');
 }
 
 export interface IDurableMatchStoreOptions {
@@ -856,22 +832,9 @@ export class DurableMatchStore
   ): Promise<MatchBatchAppendResult> => {
     const match = this.getMatchRow(matchId);
     if (!match) throw new MatchNotFoundError(matchId);
-    if (batch.events.length === 0) {
-      // An empty batch would commit a receipt for a command that did
-      // nothing, and a later retry would then "succeed" having still
-      // done nothing.
-      return { kind: 'empty-batch' };
-    }
-    const offending = firstNonContiguousSequence(batch);
-    if (offending !== null) {
-      return {
-        kind: 'non-contiguous',
-        expectedRevision: batch.expectedRevision,
-        offendingSequence: offending,
-      };
-    }
+    const malformed = rejectMalformedBatch(batch);
+    if (malformed !== null) return malformed;
 
-    const fingerprint = matchCommandFingerprint(batch);
     const committedAt = new Date().toISOString();
     let duplicateEvents: readonly IGameEvent[] | null = null;
 
@@ -1020,8 +983,7 @@ export class DurableMatchStore
         );
       }
       this.record.seal(matchId);
-      const first = itemAt(batch.events, 0).sequence;
-      const last = itemAt(batch.events, batch.events.length - 1).sequence;
+      const committed = buildCommandReceipt(matchId, batch, committedAt);
       this.db
         .prepare(
           `INSERT INTO mp_command_receipts
@@ -1034,10 +996,10 @@ export class DurableMatchStore
           matchId,
           batch.commandId,
           batch.actorId,
-          first,
-          last,
-          batch.events.length,
-          fingerprint,
+          committed.firstRevision,
+          committed.lastRevision,
+          committed.eventCount,
+          committed.fingerprint,
           batch.expectedPostStateDigest ?? null,
           committedAt,
           batch.intentFingerprint ?? null,
@@ -1046,14 +1008,12 @@ export class DurableMatchStore
       // Umbrella 3.2's named crash seam: die between the receipt insert
       // and the head update, proving the transaction takes everything
       // above down with it. Test-only, same pattern as the other seams.
-      // Evaluate EVERY arm before deciding - the route arms both the
-      // module flag and the cross-graph sentinel, and one fault must
-      // consume them together or the survivor fires a second time.
+      // Consume the one-shot arm before deciding: when the module flag
+      // is set too, one fault must spend both or the survivor fires a
+      // second time.
       exitForE2EFault('process-exit-before-commit', matchId);
-      const armedOnce = failAtHeadUpdateOnce;
       const armedFault = consumeE2EFault('append-head-update', matchId);
-      if (failAtHeadUpdateForTests || armedOnce || armedFault) {
-        failAtHeadUpdateOnce = false;
+      if (failAtHeadUpdateForTests || armedFault) {
         throw new Error('test-crash-at-head-update');
       }
       this.db
@@ -1113,21 +1073,7 @@ export class DurableMatchStore
             committedAt,
           );
       }
-      return {
-        kind: 'committed',
-        receipt: {
-          commandId: batch.commandId,
-          actorId: batch.actorId,
-          matchId,
-          firstRevision: first,
-          lastRevision: last,
-          eventCount: batch.events.length,
-          fingerprint,
-          expectedPostStateDigest: batch.expectedPostStateDigest ?? null,
-          committedAt,
-          ...commandRequestFields(batch),
-        },
-      };
+      return { kind: 'committed', receipt: committed };
     });
 
     const result = tx();
@@ -1530,7 +1476,7 @@ export class DurableMatchStore
       }
       const postState = foldMatchSession(matchId, batchEvents, reconstructed);
       const postDigest = digestCommandPostState(postState);
-      if (!verifyAppliedDigest(postDigest, receipt.expectedPostStateDigest)) {
+      if (postDigest !== receipt.expectedPostStateDigest) {
         return cannotCatchUp(
           `stored receipt '${receipt.commandId}' has a corrupt post-state digest`,
         );
@@ -1661,7 +1607,7 @@ export class DurableMatchStore
         // Backstop: a concurrent writer won the race between the
         // SELECT above and this INSERT — the unique constraint catches
         // it. Map it to the same collision error.
-        if (isUniqueConstraintError(e)) {
+        if (isSqliteUniqueConstraintError(e)) {
           throw new MatchStoreSequenceCollisionError(mId, evt.sequence);
         }
         throw e;
@@ -1837,6 +1783,12 @@ export class DurableMatchStore
   checkMatchRecord = (matchId: string): MatchRecordCheck =>
     this.record.check(matchId);
 
+  /** Damage to the record, or null; for a list, where most were checked before. */
+  recheckMatchRecord = (
+    matchId: string,
+  ): Extract<MatchRecordCheck, { kind: 'broken' }> | null =>
+    this.record.recheck(matchId);
+
   /** This device's record from entry `from` on, for another device. */
   copyMatchRecord = (matchId: string, from = 0): MatchRecordCopy =>
     this.exchange.copy(matchId, from);
@@ -1848,11 +1800,12 @@ export class DurableMatchStore
   receiveMatchRecord = (
     matchId: string,
     stretch: IMatchRecordStretch,
+    finished?: boolean,
   ): MatchRecordCatchUp =>
     // Immediate: nobody else may add an entry between the check and the write.
     this.db
       .transaction(() => {
-        const result = this.exchange.receive(matchId, stretch);
+        const result = this.exchange.receive(matchId, stretch, finished);
         const match = this.getMatchRow(matchId);
         if (match && result.kind === 'accepted' && result.added > 0) {
           this.touchMatch(matchId, match.meta_json);
@@ -2110,23 +2063,6 @@ export class DurableMatchStore
       .prepare('SELECT * FROM mp_matches WHERE match_id = ?')
       .get(matchId) as IMatchRow | undefined;
   }
-}
-
-/**
- * True iff the error is a SQLite UNIQUE/PRIMARY-KEY constraint
- * violation. better-sqlite3 throws a `SqliteError` carrying a `.code`
- * (e.g. `SQLITE_CONSTRAINT_PRIMARYKEY`, `SQLITE_CONSTRAINT_UNIQUE`, or
- * the broader `SQLITE_CONSTRAINT`); the human message is
- * "UNIQUE constraint failed: ...". We match on EITHER so the detection
- * is robust across better-sqlite3 versions and platform builds — a CI
- * runner's prebuilt binary can phrase the message differently from a
- * locally-compiled one.
- */
-function isUniqueConstraintError(e: unknown): boolean {
-  // Delegates to the shared predicate, which duck-types rather than
-  // gating on `instanceof Error` - a cross-realm error object carries a
-  // usable message and code but fails the identity check.
-  return isSqliteUniqueConstraintError(e);
 }
 
 /** Translate only this index; sequence, match-id and other failures retain their meaning. */

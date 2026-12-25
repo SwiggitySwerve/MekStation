@@ -18,7 +18,7 @@ import {
   hydrateArmorFromFullUnit,
   hydrateInitiativeEquipmentFromFullUnit,
   adaptUnitFromData,
-  hydrateStructureFromFullUnit,
+  mechStructureByLocation,
   hydrateTargetingComputerEquipmentFromFullUnit,
   resolveCatalogDamage,
 } from './atlasHydration.test-helpers';
@@ -284,7 +284,10 @@ describe('UnitHydration — Locust LCT-1V (P1, task 1.4)', () => {
     expect(fullUnit).not.toBeNull();
     if (!fullUnit) return;
 
-    const { structure } = hydrateStructureFromFullUnit(fullUnit);
+    const structure = mechStructureByLocation(
+      LOCUST_TONNAGE,
+      fullUnit.configuration,
+    );
     expect(structure.head).toBe(3);
     expect(structure.center_torso).toBe(6);
     expect(structure.left_torso).toBe(5);

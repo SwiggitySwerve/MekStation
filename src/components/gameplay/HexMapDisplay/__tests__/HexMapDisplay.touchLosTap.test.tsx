@@ -119,6 +119,22 @@ describe('HexMapDisplay touch tap LOS', () => {
     expect(losTarget()).not.toBe(first);
   });
 
+  it('pins a tap for the unit that acts now, not the one before it', () => {
+    const { rerender } = renderMap();
+    fireEvent.click(screen.getByTestId('overlay-toggle-los'));
+    rerender(
+      <HexMapDisplay
+        mapId="touch-los"
+        radius={4}
+        tokens={tokens('bravo')}
+        selectedHex={null}
+        combatState={combatState}
+      />,
+    );
+    tap(3, 0, 'touch');
+    expect(screen.queryByTestId('los-overlay')).not.toBeNull();
+  });
+
   it('still clears the overlay on a mouse click', () => {
     renderMap();
     fireEvent.click(screen.getByTestId('overlay-toggle-los'));

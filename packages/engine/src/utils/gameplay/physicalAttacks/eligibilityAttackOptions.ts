@@ -25,26 +25,10 @@ import {
   canThrashPhysical,
   canTripPhysical,
 } from './restrictions';
-
-const TACOPS_JUMP_JET_ATTACK_OPTIONS = new Set([
-  'tacops_jump_jet_attack',
-  'advanced_combat_tac_ops_jump_jet_attack',
-  'jump_jet_attack',
-]);
-
-function jumpJetAttackOptionEnabled(context: IEligibilityContext): boolean {
-  if (context.tacOpsJumpJetAttackEnabled === true) return true;
-  return (
-    context.optionalRules?.some((rule) =>
-      TACOPS_JUMP_JET_ATTACK_OPTIONS.has(
-        rule
-          .trim()
-          .toLowerCase()
-          .replace(/[\s-]+/g, '_'),
-      ),
-    ) ?? false
-  );
-}
+import {
+  grapplingEnabled,
+  jumpJetAttackEnabled,
+} from './restrictionTacOpsValidationHelpers';
 
 function appendGrappleOptions(
   attackOptions: IPhysicalAttackOption[],
@@ -52,21 +36,7 @@ function appendGrappleOptions(
   context: IEligibilityContext,
   targetId: string,
 ): void {
-  const grapplingEnabled =
-    baseInput.tacOpsGrapplingEnabled === true ||
-    baseInput.optionalRules?.some((rule) =>
-      [
-        'tacops_grappling',
-        'advanced_combat_tac_ops_grappling',
-        'grappling',
-      ].includes(
-        rule
-          .trim()
-          .toLowerCase()
-          .replace(/[\s-]+/g, '_'),
-      ),
-    );
-  if (!grapplingEnabled) return;
+  if (!grapplingEnabled(baseInput)) return;
 
   const grappleInput: IPhysicalAttackInput = {
     ...baseInput,
@@ -163,7 +133,7 @@ function appendJumpJetOption(
   context: IEligibilityContext,
   targetDistance: number,
 ): void {
-  if (targetDistance !== 1 || !jumpJetAttackOptionEnabled(context)) return;
+  if (targetDistance !== 1 || !jumpJetAttackEnabled(context)) return;
 
   const jumpJetSelectedLeg = context.jumpJetAttackSelectedLeg ?? 'right';
   const limb = jumpJetSelectedLeg === 'left' ? 'leftLeg' : 'rightLeg';

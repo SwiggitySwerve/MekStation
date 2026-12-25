@@ -5,6 +5,7 @@ import type {
   IMatchMeta,
   IMatchStore,
 } from '@/lib/multiplayer/server/IMatchStore';
+import type { MatchRecordCheck } from '@/lib/multiplayer/server/matchRecordTypes';
 import type { IGameEvent } from '@/types/gameplay/GameSessionInterfaces';
 
 import { readEffectiveStreamHead } from '@/lib/events/journal/EventHistoryEffectiveStreamHead';
@@ -23,8 +24,6 @@ import { logger } from '@/utils/logger';
 
 import { matchStreamRef } from './history/GmCombatRewindPreview';
 import { consultMatchRecoveryJournalHead } from './MatchRecoveryJournalHead';
-
-export { hasCommittedGameEnded };
 
 /**
  * Never call with speculative engine events: the whole command must be durable.
@@ -72,12 +71,9 @@ async function recordFinishedBattle(
  * matches; boot repair (`repairHostedEncounterCompletions`) and a hosted-link
  * retry finish it later.
  */
-function completeLinkedEncounterForMatch(
-  matchId: string,
-  db?: Database.Database,
-): void {
+function completeLinkedEncounterForMatch(matchId: string): void {
   try {
-    const database = db ?? openEncounterDatabase();
+    const database = openEncounterDatabase();
     if (database) completeHostedEncounter(database, matchId);
   } catch (error) {
     logger.error(
@@ -94,12 +90,16 @@ function completeLinkedEncounterForMatch(
  * live (`getEvents`). A rewound stream ends at its effective journal head,
  * even while the old tail still waits for the fold to move it aside; any
  * other stream is bounded the way restart recovery bounds it.
+ *
+ * `record` is the check of the signed record, by default a full one.
  */
 export async function readEffectiveCommittedEvents(
   store: IMatchStore,
   matchId: string,
+  record: MatchRecordCheck | null | undefined = store.checkMatchRecord?.(
+    matchId,
+  ),
 ): Promise<readonly IGameEvent[] | null> {
-  const record = store.checkMatchRecord?.(matchId);
   if (record?.kind === 'broken') {
     logger.error(
       `[matchCompletion] the record of match ${matchId} is damaged: ${record.message}`,

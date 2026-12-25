@@ -23,7 +23,7 @@ import {
 } from '@/lib/multiplayer/server/authorization/AuthorizedViewer';
 import {
   authorizeHumanAction,
-  isHumanActionAuthorizationError,
+  HumanActionAuthorizationError,
 } from '@/lib/multiplayer/server/authorization/HumanActionAuthorizationGate';
 
 import { isNonempty, throwAccessDenied } from './privateRecordGuards';
@@ -59,7 +59,7 @@ export class PrivateRecordAccessLog {
         },
       );
     } catch (error) {
-      if (isHumanActionAuthorizationError(error)) {
+      if (error instanceof HumanActionAuthorizationError) {
         this.insertDenied(input, null, opaqueRef, purpose, error.code);
         throwAccessDenied();
       }

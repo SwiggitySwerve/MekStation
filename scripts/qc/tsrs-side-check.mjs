@@ -2,6 +2,7 @@
 // Compares tsrs, the required typecheck gate, with Microsoft's TS7. Exits 1 on
 // a diagnostic mismatch or a setup error. A run that times out, crashes or
 // prints unusable output is retried once, then reported as a warning.
+// CI runs it beside Linux packaging (docs/ci/tsrs-side-check.md).
 import { spawnSync } from 'node:child_process';
 import fs from 'node:fs';
 import path from 'node:path';

@@ -14,7 +14,7 @@ import {
 } from '@/services/persistence/SQLiteService';
 import { useEncounterStore } from '@/stores/useEncounterStore';
 import { sendEncounterEditsOnLeave } from '@/stores/useEncounterStore.apiActions';
-import { ScenarioTemplateType, VictoryConditionType } from '@/types/encounter';
+import { VictoryConditionType } from '@/types/encounter';
 import { ForceType } from '@/types/force';
 
 import { appFetch } from './storeApi.test-helpers';
@@ -78,7 +78,6 @@ it.each([
   ['opponent force', () => store().setOpponentForce(id, force)],
   ['cleared opponent force', () => store().clearOpponentForce(id)],
   ['cleared player force', () => store().clearPlayerForce(id)],
-  ['template', () => store().applyTemplate(id, ScenarioTemplateType.Duel)],
 ])(
   'holds what a fresh list holds after a new %s, without loading it',
   async (_name, change) => {

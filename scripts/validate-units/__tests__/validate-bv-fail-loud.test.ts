@@ -95,6 +95,33 @@ describe('validate-bv fail-loud exits', () => {
     );
   });
 
+  it('counts the MUL ids that the MegaMek reference does not cover', () => {
+    const referenceDir = makeTempFolder('validate-bv-mul-ref-');
+    const outputDir = makeTempFolder('validate-bv-mul-out-');
+    writeReferenceCache(referenceDir, FIVE_WRONG_ATLAS_REFERENCES);
+    fs.writeFileSync(
+      path.join(referenceDir, 'mul-bv-cache.json'),
+      JSON.stringify({
+        entries: { 'atlas-as7-k': { mulBV: 1, matchType: 'exact' } },
+      }),
+    );
+
+    const result = runValidateBv([
+      '--reference-dir',
+      referenceDir,
+      '--output',
+      outputDir,
+      '--filter',
+      'Atlas',
+      '--min-coverage',
+      '6',
+    ]);
+
+    expect(result.stdout).toContain(
+      'MUL BV fallback available for: 1 units (1 additional)',
+    );
+  });
+
   it('exits distinctly when coverage passes but an accuracy gate fails', () => {
     const referenceDir = makeTempFolder('validate-bv-gate-ref-');
     const outputDir = makeTempFolder('validate-bv-gate-out-');

@@ -228,7 +228,7 @@ describe('runHeatPhase (Phase 4 — Heat Lifecycle Events)', () => {
     const heatGen = events.find((e) => e.type === GameEventType.HeatGenerated)!
       .payload as IHeatPayload;
     expect(heatGen.source).toBe('engine_hit');
-    // Engine heat per critical = 5 (per ENGINE_HEAT_PER_CRITICAL).
+    // Engine heat per critical = 5 (ENGINE_HIT_HEAT).
     expect(heatGen.amount).toBe(5);
   });
 

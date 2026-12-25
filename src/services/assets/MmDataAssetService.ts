@@ -3,15 +3,8 @@ import {
   type SingletonFactory,
 } from '@/services/core/createSingleton';
 import { ServiceError } from '@/services/core/errors';
-import { MechLocation } from '@/types/construction/CriticalSlotAllocation';
-import { logger } from '@/utils/logger';
-import { getLocationsForConfigurationString } from '@/utils/mech/mechLocationRegistry';
 
-import {
-  hasBipedPipAsset,
-  LOCATION_TO_PIP_NAME,
-  PIPS_BASE_PATH,
-} from './bipedPipAssets';
+import { LOCATION_TO_PIP_NAME, PIPS_BASE_PATH } from './bipedPipAssets';
 import { offlineSheetLookup } from './offlineRecordSheet';
 
 export enum MechConfiguration {
@@ -64,22 +57,6 @@ export interface MmDataAssetConfig {
   directories: string[];
   patterns: Record<string, string[]>;
 }
-
-const LOCATION_TO_MM_DATA_CODE: Record<string, string> = {
-  [MechLocation.HEAD]: 'Head',
-  [MechLocation.CENTER_TORSO]: 'CT',
-  [MechLocation.LEFT_TORSO]: 'LT',
-  [MechLocation.RIGHT_TORSO]: 'RT',
-  [MechLocation.LEFT_ARM]: 'LArm',
-  [MechLocation.RIGHT_ARM]: 'RArm',
-  [MechLocation.LEFT_LEG]: 'LLeg',
-  [MechLocation.RIGHT_LEG]: 'RLeg',
-  [MechLocation.FRONT_LEFT_LEG]: 'FLL',
-  [MechLocation.FRONT_RIGHT_LEG]: 'FRL',
-  [MechLocation.REAR_LEFT_LEG]: 'RLL',
-  [MechLocation.REAR_RIGHT_LEG]: 'RRL',
-  [MechLocation.CENTER_LEG]: 'CL',
-};
 
 // Default configuration values
 const DEFAULT_VERSION = 'v0.3.1';
@@ -164,21 +141,13 @@ class MmDataAssetService {
   };
 
   private async doLoadConfig(): Promise<MmDataAssetConfig> {
-    // Try multiple config paths in order of preference
-    const configPaths = [
-      '/config/mm-data-assets.json', // Public config path
-      '/mm-data-assets.json', // Root public path fallback
-    ];
-
-    for (const configPath of configPaths) {
-      try {
-        const response = await fetch(configPath);
-        if (response.ok) {
-          return (await response.json()) as MmDataAssetConfig;
-        }
-      } catch {
-        // Try next path
+    try {
+      const response = await fetch('/config/mm-data-assets.json');
+      if (response.ok) {
+        return (await response.json()) as MmDataAssetConfig;
       }
+    } catch {
+      // Fall through to the defaults
     }
 
     // Return default config when no config file is available
@@ -233,21 +202,16 @@ class MmDataAssetService {
   }
 
   getArmorPipPath = (
-    location: MechLocation | string,
+    location: string,
     count: number,
     isRear: boolean = false,
   ): string => {
-    const mmCode = this.getLocationCode(location);
     const rearSuffix = isRear ? '_R' : '';
-    return `${PIPS_BASE_PATH}/Armor_${mmCode}${rearSuffix}_${count}_Humanoid.svg`;
+    return `${PIPS_BASE_PATH}/Armor_${LOCATION_TO_PIP_NAME[location]}${rearSuffix}_${count}_Humanoid.svg`;
   };
 
-  getStructurePipPath = (
-    tonnage: number,
-    location: MechLocation | string,
-  ): string => {
-    const abbrev = this.getLocationAbbreviation(location);
-    return `${PIPS_BASE_PATH}/BipedIS${tonnage}_${abbrev}.svg`;
+  getStructurePipPath = (tonnage: number, location: string): string => {
+    return `${PIPS_BASE_PATH}/BipedIS${tonnage}_${location}.svg`;
   };
 
   getRecordSheetTemplatePath = (
@@ -271,7 +235,7 @@ class MmDataAssetService {
 
   /**
    * Validate before caching and validate cached text against each caller's
-   * expected drawing. A preload may have cached unverified text. A broken
+   * expected drawing. `loadSVG` may have cached unverified text. A broken
    * successful response must never select a different drawing.
    */
   async loadParsedSVG<T>(path: string, parse: (text: string) => T): Promise<T> {
@@ -336,109 +300,11 @@ class MmDataAssetService {
     throw new AssetLoadError(path, attemptedSources, sourceErrors);
   }
 
-  loadArmorPipSVG = async (
-    location: MechLocation | string,
-    count: number,
-    isRear: boolean = false,
-  ): Promise<string> => {
-    const path = this.getArmorPipPath(location, count, isRear);
-    return this.loadSVG(path);
-  };
-
-  loadStructurePipSVG = async (
-    tonnage: number,
-    location: MechLocation | string,
-  ): Promise<string> => {
-    const path = this.getStructurePipPath(tonnage, location);
-    return this.loadSVG(path);
-  };
-
-  loadRecordSheetTemplate = async (
-    config: MechConfiguration,
-    paperSize: PaperSize = PaperSize.LETTER,
-  ): Promise<string> => {
-    const path = this.getRecordSheetTemplatePath(config, paperSize);
-    return this.loadSVG(path);
-  };
-
-  preloadConfiguration = async (
-    config: MechConfiguration,
-    tonnage: number,
-    paperSize: PaperSize = PaperSize.LETTER,
-  ): Promise<void> => {
-    const locations = this.getLocationsForConfiguration(config);
-
-    const templatePromise = this.loadRecordSheetTemplate(config, paperSize);
-
-    const structurePromises = locations
-      .filter(
-        (loc) =>
-          config === MechConfiguration.BIPED &&
-          hasBipedPipAsset(this.getStructurePipPath(tonnage, loc)),
-      )
-      .map((loc) =>
-        this.loadStructurePipSVG(tonnage, loc).catch((error) => {
-          logger.warn('Failed to load structure pip SVG', {
-            tonnage,
-            location: loc,
-            error,
-          });
-          return null;
-        }),
-      );
-
-    await Promise.all([templatePromise, ...structurePromises]);
-  };
-
-  getLocationsForConfiguration = (
-    config: MechConfiguration,
-  ): MechLocation[] => {
-    // Use centralized registry with string-based lookup
-    return getLocationsForConfigurationString(config);
-  };
-
-  parseSVGToPaths = (svgContent: string): string[] => {
-    const parser = new DOMParser();
-    const doc = parser.parseFromString(svgContent, 'image/svg+xml');
-    const paths = doc.querySelectorAll('path');
-    return Array.from(paths).map((p) => p.outerHTML);
-  };
-
   clearCache = (): void => {
     this.svgCache.clear();
     this.config = null;
     this.configLoadPromise = null;
   };
-
-  private getLocationCode(location: MechLocation | string): string {
-    if (typeof location === 'string' && LOCATION_TO_PIP_NAME[location]) {
-      return LOCATION_TO_PIP_NAME[location];
-    }
-    return LOCATION_TO_MM_DATA_CODE[location] ?? 'CT';
-  }
-
-  private getLocationAbbreviation(location: MechLocation | string): string {
-    if (typeof location === 'string' && location.length <= 3) {
-      return location;
-    }
-
-    const abbrevMap: Record<string, string> = {
-      [MechLocation.HEAD]: 'HD',
-      [MechLocation.CENTER_TORSO]: 'CT',
-      [MechLocation.LEFT_TORSO]: 'LT',
-      [MechLocation.RIGHT_TORSO]: 'RT',
-      [MechLocation.LEFT_ARM]: 'LA',
-      [MechLocation.RIGHT_ARM]: 'RA',
-      [MechLocation.LEFT_LEG]: 'LL',
-      [MechLocation.RIGHT_LEG]: 'RL',
-      [MechLocation.FRONT_LEFT_LEG]: 'FLL',
-      [MechLocation.FRONT_RIGHT_LEG]: 'FRL',
-      [MechLocation.REAR_LEFT_LEG]: 'RLL',
-      [MechLocation.REAR_RIGHT_LEG]: 'RRL',
-      [MechLocation.CENTER_LEG]: 'CL',
-    };
-    return abbrevMap[location] ?? 'CT';
-  }
 }
 
 const mmDataAssetServiceFactory: SingletonFactory<MmDataAssetService> =

@@ -33,8 +33,6 @@ import {
 } from '@/lib/events/journal/SQLiteEventJournalHydration';
 
 export const SOLO_PROOF_CACHE_MAX_ENTRIES = 512;
-export const SOLO_PROOF_CACHE_MAX_AUXILIARY_KEYS =
-  SOLO_PROOF_CACHE_MAX_ENTRIES * 2;
 
 const PROOF_FORMAT_TAG = 'solo-snapshot-proof-v1';
 const ANCHOR_HOLD_MAX_MULTIPLIER = 64;
@@ -287,8 +285,6 @@ export class BoundedProofCache<TValue> {
     };
   }
 }
-
-export { BoundedProofCache as BoundedProofLru };
 
 const cachesByDatabase = new WeakMap<
   Database.Database,

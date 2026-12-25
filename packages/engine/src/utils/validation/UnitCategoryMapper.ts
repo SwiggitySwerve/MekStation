@@ -122,13 +122,6 @@ export function isMechType(unitType: UnitType): boolean {
 }
 
 /**
- * Check if a unit type is a vehicle (Vehicle, VTOL, SupportVehicle)
- */
-export function isVehicleType(unitType: UnitType): boolean {
-  return isUnitTypeInCategory(unitType, UnitCategory.VEHICLE);
-}
-
-/**
  * Check if a unit type is aerospace
  */
 export function isAerospaceType(unitType: UnitType): boolean {

@@ -10,11 +10,11 @@ import { calculateTotalPayout } from '@/types/campaign/PaymentTerms';
 
 import type { IDayEvent } from '../dayPipeline';
 
-const CLOSURE_ID = 'tx-contract-close-';
+import { CLOSURE_PAYMENT } from '../contracts/contractPaymentIds';
 
 /** Whether a finance transaction is the final payment of a closed contract. */
 export function isContractClosurePayment(transactionId: string): boolean {
-  return transactionId.startsWith(CLOSURE_ID);
+  return transactionId.startsWith(CLOSURE_PAYMENT);
 }
 
 /**
@@ -32,7 +32,7 @@ export function applyContractClosure(
 } {
   const outcome = missionPayoutOutcome(contract.status);
   const payout = calculateTotalPayout(contract.paymentTerms, outcome).rounded();
-  const txnId = `${CLOSURE_ID}${contract.id}-${nowIso}`;
+  const txnId = `${CLOSURE_PAYMENT}${contract.id}-${nowIso}`;
 
   const { balance, transactions } = recordTransaction(campaign.finances, {
     id: txnId,

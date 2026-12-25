@@ -61,10 +61,6 @@ export interface IPermissionCheckResult {
   hasAccess: boolean;
   /** The effective permission level (null if no access) */
   level: PermissionLevel | null;
-  /** Source of the permission (item, category, all, or public) */
-  source?: 'item' | 'folder' | 'category' | 'all' | 'public';
-  /** The specific grant that provides access */
-  grant?: IPermissionGrant;
 }
 
 // =============================================================================
@@ -174,7 +170,6 @@ export class PermissionService {
       return {
         hasAccess: true,
         level,
-        source: scopeType,
       };
     }
 
@@ -182,35 +177,6 @@ export class PermissionService {
       hasAccess: false,
       level: null,
     };
-  };
-
-  /**
-   * Check if a grantee can perform a specific action
-   */
-  readonly canPerformAction = async (
-    granteeId: string,
-    action: 'read' | 'write' | 'admin',
-    scopeType: PermissionScopeType,
-    scopeId: string | null,
-    category?: ContentCategory,
-  ): Promise<boolean> => {
-    const result = await this.check(granteeId, scopeType, scopeId, category);
-
-    if (!result.hasAccess || !result.level) {
-      return false;
-    }
-
-    // Permission hierarchy: admin > write > read
-    switch (action) {
-      case 'read':
-        return ['read', 'write', 'admin'].includes(result.level);
-      case 'write':
-        return ['write', 'admin'].includes(result.level);
-      case 'admin':
-        return result.level === 'admin';
-      default:
-        return false;
-    }
   };
 
   /**
@@ -261,30 +227,6 @@ export class PermissionService {
   };
 
   /**
-   * Update permission expiry
-   */
-  readonly updateExpiry = async (
-    permissionId: string,
-    expiresAt: string | null,
-  ): Promise<IPermissionOperationResult> => {
-    try {
-      const updated = await this.repository.updateExpiry(
-        permissionId,
-        normalizeVaultExpiry(expiresAt),
-      );
-      if (!updated) {
-        return { success: false, error: 'Permission not found' };
-      }
-      const grant = await this.repository.getById(permissionId);
-      return { success: true, grant: grant || undefined };
-    } catch (error) {
-      const message =
-        error instanceof Error ? error.message : 'Failed to update expiry';
-      return { success: false, error: message };
-    }
-  };
-
-  /**
    * Revoke all permissions for a grantee
    */
   readonly revokeAllForGrantee = async (granteeId: string): Promise<number> => {
@@ -299,13 +241,6 @@ export class PermissionService {
     scopeId: string,
   ): Promise<number> => {
     return this.repository.deleteByItem(scopeType, scopeId);
-  };
-
-  /**
-   * Clean up expired permissions
-   */
-  readonly cleanupExpired = async (): Promise<number> => {
-    return this.repository.cleanupExpired();
   };
 }
 

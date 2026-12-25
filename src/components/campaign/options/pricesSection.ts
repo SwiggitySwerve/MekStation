@@ -7,6 +7,7 @@ import type { ICampaignOptionState } from '@/types/campaign/options/workingOptio
 
 import { ROOT_PRICE_OPTIONS } from '@/lib/finances/priceSettings';
 import {
+  isSetCell,
   ALL_EQUIPMENT,
   ALL_UNITS,
   PRICE_TECHS,
@@ -62,9 +63,7 @@ export const isRootPrice = ({ id }: ICampaignOptionState): boolean =>
 
 /** How many cells of the narrower groups have a value of their own. */
 export const changedPriceCells = ({ priceGroups }: ICampaignOptions): number =>
-  Object.values(priceGroups ?? {}).filter(
-    (cell) => cell.multiplier !== undefined || cell.mayBuy !== undefined,
-  ).length;
+  Object.values(priceGroups ?? {}).filter(isSetCell).length;
 
 export interface IPriceTableView {
   readonly search?: string;
@@ -86,7 +85,7 @@ function changedGroups(
   const found = new Set<string>();
   for (const [cellId, cell] of Object.entries(priceGroups ?? {})) {
     const [group = '', column] = cellId.split('|');
-    if (cell.multiplier === undefined && cell.mayBuy === undefined) continue;
+    if (!isSetCell(cell)) continue;
     if (techs.some((one) => one === column)) found.add(group);
   }
   const changed = new Set(

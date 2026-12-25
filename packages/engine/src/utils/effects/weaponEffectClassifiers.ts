@@ -25,7 +25,7 @@ export function physicalMetadata(key: string): {
 
 export function missileTubeCount(key: string): number {
   const match = key.match(
-    /(?:^|-)(?:clan-)?(?:streak-)?(?:lrm|srm|lrt|srt|mrm|atm|mml|thunderbolt)-?(\d{1,2})(?:-|$)/,
+    /(?:^|-)(?:clan-)?(?:streak-)?(?:lrm|srm|lrt|srt|mrm|atm|mml|thunderbolt|rocket-launcher|rl)-?(\d{1,2})(?:-|$)/,
   );
   const parsed = match?.[1] ? Number(match[1]) : 1;
   return Number.isFinite(parsed) && parsed > 0 ? parsed : 1;
@@ -86,7 +86,9 @@ export function isMissileKey(key: string): boolean {
     key.includes('mml') ||
     key.includes('narc') ||
     key.includes('missile') ||
-    key.includes('thunderbolt')
+    key.includes('thunderbolt') ||
+    key.includes('rocket-launcher') ||
+    /(?:^|-)rl-?\d/.test(key)
   );
 }
 

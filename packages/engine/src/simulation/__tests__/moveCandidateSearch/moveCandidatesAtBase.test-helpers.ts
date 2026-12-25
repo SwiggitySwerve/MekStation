@@ -12,12 +12,12 @@ import {
   prepareGroundPathMpCost,
   calculateMovementHeat,
   findPath,
-  getFacingChangeCost,
   getMaxMP,
   type IMovementCostContext,
   type UnitMovementType,
   movementModeForPath,
 } from '@/utils/gameplay/movement';
+import { calculateGroundPathTurningMpCost } from '@/utils/gameplay/movement/eventPath';
 
 import type { IMove } from '../../ai/types';
 
@@ -71,7 +71,11 @@ export function moveCandidatesAtBase(
       const typedFacing = facing as Facing;
       const mpCost =
         distance === 0
-          ? getFacingChangeCost(position.facing, typedFacing)
+          ? calculateGroundPathTurningMpCost({
+              path: [position.coord],
+              fromFacing: position.facing,
+              toFacing: typedFacing,
+            })
           : movementType === MovementType.Jump
             ? distance
             : groundPathPrice

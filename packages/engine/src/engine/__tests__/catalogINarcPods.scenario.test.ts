@@ -212,8 +212,11 @@ describe('iNarc Nemesis pods', () => {
     slot.replace(/ Narc-capable/i, ''),
   );
 
-  function withPoddedFriend(source: CatalogUnitFile | string) {
-    const battle = catalogBattle(source, 8, undefined, [], { friend: FRIEND });
+  function withPoddedFriend(source: CatalogUnitFile | string, gunnery = 4) {
+    const battle = catalogBattle(source, 8, undefined, [], {
+      friend: FRIEND,
+      attackerPilot: { gunnery },
+    });
     const phase = () => gameOf(battle).currentState.phase;
     while (phase() !== GamePhase.Movement) battle.session.advancePhase();
     const attacker = unitState(battle, battle.attacker.id).position;
@@ -278,6 +281,27 @@ describe('iNarc Nemesis pods', () => {
       expect.objectContaining({ targetId: battle.target.id, hit: true }),
     ]);
     expect(payloads(events, GameEventType.AmmoConsumed)).toHaveLength(1);
+  });
+
+  it('name the unit they drew a shot to when the gun then jams', () => {
+    const battle = withPoddedFriend(
+      {
+        ...readCatalogUnit(KINTARO),
+        weaponQuirks: {
+          'LA:5:SRM 6': ['ammo_feed_problems'],
+          'RT:0:SRM 6': ['ammo_feed_problems'],
+        },
+      } as CatalogUnitFile,
+      0,
+    );
+
+    // A 2 hits the friend, and the feed roll of 10 loses the shot.
+    const { events } = srmAt(battle, [1, 1, 5, 5]);
+
+    expect(payloads(events, GameEventType.WeaponJamChanged)).toHaveLength(1);
+    expect(resolved(events)).toEqual([
+      expect.objectContaining({ targetId: 'friend', hit: false }),
+    ]);
   });
 
   it('roll the number for a shot at the unit that carries one', () => {

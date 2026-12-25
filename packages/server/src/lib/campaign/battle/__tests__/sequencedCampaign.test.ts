@@ -11,11 +11,13 @@ import {
 import {
   resolveCampaignAction,
   saveCampaignBattle,
-  rewindCampaignBattle,
   type ICampaignBattle,
 } from '../campaignBattle';
 import { open } from './campaignBattleFixture';
-import { recoverNewBattle as recover } from './replayCampaignBattle';
+import {
+  recoverNewBattle as recover,
+  rewindCampaignBattle,
+} from './replayCampaignBattle';
 
 const live = () => open({ sequencedTurns: true });
 it('requires the winning side and restores the same roll and decision before and after rewind', () => {

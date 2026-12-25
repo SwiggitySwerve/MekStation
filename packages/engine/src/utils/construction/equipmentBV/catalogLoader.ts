@@ -15,7 +15,7 @@ import {
   MISCELLANEOUS_CATALOG_FILES,
   NAME_MAPPINGS_DATA,
   WEAPON_CATALOG_FILES,
-} from './catalogData';
+} from '../equipmentBVCatalogData';
 import {
   createTrackedNameMappings,
   type ITrackedNameMappingsHandle,

@@ -26,7 +26,6 @@ import type { AcceptedIntentTracker } from '@/lib/multiplayer/server/reconnectio
 import type { IntentRateLimiter } from '@/lib/multiplayer/server/reconnection/IntentRateLimiter';
 import type { PendingPeerTracker } from '@/lib/multiplayer/server/reconnection/PendingPeerTracker';
 import type { IServerMatchHostCaptureContext } from '@/lib/multiplayer/server/ServerMatchHostCaptureContext';
-import type { IPublishNetworkedCommandResultContext } from '@/lib/multiplayer/server/ServerMatchHostCommandResults';
 import type {
   IJournalAuthorityHostHandle,
   IServerMatchHostIntentContext,
@@ -78,6 +77,7 @@ export interface IServerMatchHostInternals extends IServerMatchHostCaptureContex
   readonly takeOverSeat: IServerMatchHostLobbyContext['takeOverSeat'];
   readonly noteSeatReplaced: IServerMatchHostLobbyContext['noteSeatReplaced'];
   readonly commitConcession: IServerMatchHostLobbyContext['commitConcession'];
+  readonly prepareBattle: IServerMatchHostLobbyContext['prepareBattle'];
   readonly queueTimeout: IServerMatchHostReconnectContext['queueTimeout'];
   readonly unattendedSlots: readonly string[];
   readonly isConnected: IServerMatchHostLobbyContext['isConnected'];
@@ -204,17 +204,6 @@ export function buildIntentContext(
   };
 }
 
-export function buildCommandResultContext(
-  host: IServerMatchHostInternals,
-): IPublishNetworkedCommandResultContext {
-  return {
-    matchId: host.matchId,
-    store: host.store,
-    session: host.session,
-    broadcastEvent: host.broadcastEvent,
-  };
-}
-
 /**
  * Build the lobby-intent context: lobby intents need the player-ref
  * cache + pending-peer tracker on top of the engine-dispatch bits, but
@@ -237,6 +226,7 @@ export function buildLobbyContext(
     takeOverSeat: host.takeOverSeat,
     noteSeatReplaced: host.noteSeatReplaced,
     commitConcession: host.commitConcession,
+    prepareBattle: host.prepareBattle,
     unattendedSlots: host.unattendedSlots,
     isConnected: host.isConnected,
     installFreshCapture: host.installFreshCapture,

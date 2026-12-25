@@ -318,7 +318,10 @@ export function exportVehicleUnit(
     }
     lines.push('');
 
-    // Armor array (BLKTankFile.java:181-201, BLKVTOLFile.java:127-139)
+    // Armor array (BLKTankFile.java:181-201, BLKVTOLFile.java:127-139).
+    // MegaMek reads the <armor> length to decide whether a vehicle has a turret
+    // (BLKTankFile.java:185, BLKVTOLFile.java:132), so a turretless vehicle
+    // writes no Turret value.
     const armorLocations = isVtolLayout
       ? BLK_VTOL_ARMOR_LOCATIONS.filter(
           (loc) => hasTurret || loc !== VTOLLocation.TURRET,

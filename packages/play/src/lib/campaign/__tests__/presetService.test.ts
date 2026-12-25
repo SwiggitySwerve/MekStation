@@ -8,7 +8,6 @@ import { PersonnelMarketStyle } from '@/types/campaign/markets/marketTypes';
 
 import {
   getPresetDefinition,
-  getAllPresets,
   getCampaignTypeDefaults,
   applyPreset,
   exportPreset,
@@ -30,13 +29,6 @@ describe('presetService', () => {
       expect(getPresetDefinition(CampaignPreset.CUSTOM).id).toBe(
         CampaignPreset.CUSTOM,
       );
-    });
-  });
-
-  describe('getAllPresets', () => {
-    it('should return all 4 presets', () => {
-      const presets = getAllPresets();
-      expect(presets).toHaveLength(4);
     });
   });
 

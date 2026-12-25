@@ -42,7 +42,6 @@ import { withMiniatureCanvas } from '../../tabletop/miniatureRendering/miniature
 import { HexMapDisplay } from '../HexMapDisplay';
 import {
   RAISED_ART_HIT_PROXY_TEST_ID,
-  RAISED_ART_TEST_ID,
   RAISED_ART_YIELD_DISC_RADIUS,
   raisedArtCoveredDestinations,
   useRaisedArtCoverage,
@@ -212,7 +211,7 @@ describe('raised miniature artwork over legal destinations', () => {
       expect(yielding!.getAttribute('data-raised-art-yields')).toBe(
         covered.map((c) => c.key).join('|'),
       );
-      const model = within(token).getByTestId(RAISED_ART_TEST_ID);
+      const model = within(token).getByTestId('tabletop-mech-model');
       // The model group itself keeps pointer events; only painted art yields.
       expect(model.getAttribute('pointer-events')).toBeNull();
       expect(yielding!.getAttribute('class') ?? '').not.toContain(
@@ -261,7 +260,7 @@ describe('raised miniature artwork over legal destinations', () => {
       // A distant enemy covers no legal centre: no proxy, outline keeps its hits.
       const enemyModel = within(
         screen.getByTestId('unit-token-enemy'),
-      ).getByTestId(RAISED_ART_TEST_ID);
+      ).getByTestId('tabletop-mech-model');
       expect(
         within(enemyModel).queryByTestId(RAISED_ART_HIT_PROXY_TEST_ID),
       ).toBeNull();

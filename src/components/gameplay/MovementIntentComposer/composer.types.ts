@@ -73,9 +73,9 @@ export interface IMovementComposerContext {
 
 /**
  * A palette entry: one Posture Action, its rules-derived MP cost, and its
- * current legality/affordability. `offered: false` means the action is illegal
- * for the unit's current state and MUST NOT be rendered (spec: "illegal-for-
- * state actions not offered"). `disabledReason` is set when the action is
+ * current legality/affordability. An action that is illegal for the unit's
+ * current state gets no entry (spec: "illegal-for-state actions not
+ * offered"). `disabledReason` is set when the action is
  * offered but blocked (either illegal at commit time, or Live-Intersection
  * unaffordable), and drives the non-color-only disabled encoding.
  */
@@ -85,8 +85,6 @@ export interface IPosturePaletteEntry {
   readonly hotkey?: string;
   /** Rules-derived MP cost (from `movement-system` posture-cost helpers). */
   readonly mpCost: number;
-  /** `false` when illegal for the unit's current state (not rendered). */
-  readonly offered: boolean;
   /** `true` when offered but blocked (illegal-at-commit or unaffordable). */
   readonly disabled: boolean;
   /** Human reason shown on the disabled entry (tooltip + aria). */

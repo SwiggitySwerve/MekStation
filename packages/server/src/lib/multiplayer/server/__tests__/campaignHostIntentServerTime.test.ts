@@ -31,7 +31,6 @@ import {
   useTempCampaignDatabase,
 } from '@/__tests__/api/campaigns/campaignJournalEffectsFixture';
 import { authoritativeStateFromSerializedCampaign } from '@/lib/campaign/authority/campaignSourceGenesis';
-import { _resetActiveCoopHosts } from '@/lib/campaign/coop/coopHostRegistry';
 import {
   _resetCampaignHostRegistry,
   getCampaignHostRegistry,
@@ -81,7 +80,6 @@ describe('U89 campaign host-intent server time by step and log size', () => {
   afterEach(() => {
     clearMeasurement();
     _resetCampaignHostRegistry();
-    _resetActiveCoopHosts();
     jest.restoreAllMocks();
   });
 

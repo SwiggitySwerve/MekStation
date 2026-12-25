@@ -42,6 +42,8 @@ const STATE_FIELDS = {
   shutdown: 'contact',
   infernoBurning: 'contact',
   isIlluminated: 'contact',
+  // A shot at the unit counts it.
+  ghostTargetCover: 'contact',
   // A light that is on is seen from afar, and a shot at the unit counts it.
   searchlight: 'contact',
   torsoTwist: 'contact',
@@ -154,6 +156,8 @@ const STATE_FIELDS = {
   ppcCapacitors: 'exact',
   ecmMode: 'exact',
   variableRangeMode: 'exact',
+  ghostTargetJamming: 'exact',
+  ghostTargetSwitches: 'exact',
   manualShutdown: 'exact',
   ecmSuites: 'exact',
   activeProbes: 'exact',
@@ -220,6 +224,8 @@ const STATE_FIELDS = {
   pendingStealthArmorOn: 'never',
   pendingBlueShieldOn: 'never',
   pendingECMMode: 'never',
+  ghostTargetOrders: 'never',
+  pendingGhostTargetSwitches: 'never',
   pendingVariableRangeMode: 'never',
   pendingPods: 'never',
   pendingConversionStepCount: 'never',
@@ -242,6 +248,8 @@ const ROSTER_FIELDS = {
   unitType: 'contact',
   isAirborne: 'contact',
   boardId: 'contact',
+  // Like the start row, which every side knows.
+  startHex: 'contact',
   name: 'identified',
   unitRef: 'identified',
   tonnage: 'identified',
