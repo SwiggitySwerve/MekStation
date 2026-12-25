@@ -72,8 +72,8 @@ function CandidateRow({
           {Math.round(candidate.recoveryPercentage * 100)}% recovery
         </div>
       </div>
-      <div className="text-right">
-        <div className="text-text-theme-primary font-mono text-sm">
+      <div className="shrink-0 text-right">
+        <div className="text-text-theme-primary text-sm whitespace-nowrap tabular-nums">
           {formatCBills(candidate.recoveredValue)}
         </div>
         <Badge
@@ -130,7 +130,7 @@ export function SalvagePanel({
               Your Company
             </div>
             <div
-              className="mt-1 font-mono text-emerald-400"
+              className="mt-1 whitespace-nowrap text-emerald-400 tabular-nums"
               data-testid="salvage-total-mercenary"
             >
               {formatCBills(report.totalValueMercenary)}
@@ -139,7 +139,7 @@ export function SalvagePanel({
           <div className="bg-surface-raised/30 rounded-md p-3">
             <div className="text-text-theme-secondary text-xs">Employer</div>
             <div
-              className="mt-1 font-mono text-cyan-400"
+              className="mt-1 whitespace-nowrap text-cyan-400 tabular-nums"
               data-testid="salvage-total-employer"
             >
               {formatCBills(report.totalValueEmployer)}
