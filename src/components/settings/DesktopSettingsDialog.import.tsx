@@ -163,6 +163,9 @@ export function useImport(api: IElectronAPI | null): IImporting {
   };
 }
 
+/** The running job's line is the reason why both buttons are off. */
+export const JOB_PROGRESS_ID = 'data-job-progress';
+
 /** One line about a running job, and what closing the dialog does to it. */
 export function JobProgress({
   children,
@@ -172,7 +175,7 @@ export function JobProgress({
   readonly note: string;
 }): React.ReactElement {
   return (
-    <div className="space-y-1">
+    <div id={JOB_PROGRESS_ID} className="space-y-1">
       <LoadingState inline message={children} />
       <p className="text-text-theme-secondary text-xs">{note}</p>
     </div>
@@ -193,7 +196,12 @@ export function ImportData({
         Bring back an export file. You see what it holds before anything
         changes.
       </p>
-      <Button variant="secondary" disabled={disabled} onClick={choose}>
+      <Button
+        variant="secondary"
+        disabled={disabled}
+        aria-describedby={JOB_PROGRESS_ID}
+        onClick={choose}
+      >
         Import Data
       </Button>
 

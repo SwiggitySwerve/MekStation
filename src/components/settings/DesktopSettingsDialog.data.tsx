@@ -7,6 +7,7 @@ import type { IExportDataResult } from './useElectron';
 
 import {
   ImportData,
+  JOB_PROGRESS_ID,
   JobProgress,
   useImport,
 } from './DesktopSettingsDialog.import';
@@ -54,6 +55,7 @@ export function DataTab({ api }: TabContentProps): React.ReactElement {
         <Button
           variant="secondary"
           disabled={!api || busy}
+          aria-describedby={JOB_PROGRESS_ID}
           onClick={exportData}
         >
           Export Data

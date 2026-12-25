@@ -134,8 +134,11 @@ describe('Export Data', () => {
     expect(
       await screen.findByText('Reading your data: 45%'),
     ).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: 'Export Data' })).toBeDisabled();
-    expect(screen.getByRole('button', { name: 'Import Data' })).toBeDisabled();
+    for (const name of ['Export Data', 'Import Data']) {
+      const button = screen.getByRole('button', { name });
+      expect(button).toBeDisabled();
+      expect(button).toHaveAccessibleDescription(/Reading your data: 45%/);
+    }
     expect(
       screen.getByText('The export goes on when you close this.'),
     ).toBeInTheDocument();
@@ -330,8 +333,11 @@ describe('Import Data', () => {
     expect(
       await screen.findByText('Checking the file: 50%'),
     ).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: 'Export Data' })).toBeDisabled();
-    expect(screen.getByRole('button', { name: 'Import Data' })).toBeDisabled();
+    for (const name of ['Export Data', 'Import Data']) {
+      const button = screen.getByRole('button', { name });
+      expect(button).toBeDisabled();
+      expect(button).toHaveAccessibleDescription(/Checking the file: 50%/);
+    }
     finish();
     expect(await screen.findByRole('alert')).toHaveTextContent(
       'Nothing was imported. The page data in the file is damaged.',
