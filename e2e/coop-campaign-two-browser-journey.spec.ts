@@ -652,7 +652,7 @@ test.describe('live co-op campaign two-browser journey', () => {
       expect(await readGuestMirrorSalvage(guestPage)).toBe(0);
 
       await enqueueCoopBattleOutcome(hostPage, {
-        matchId: 'e2e-coop-reconcile-1',
+        matchId: `e2e-coop-reconcile-1-${guestCampaignId}`,
         playerDestroyed: false,
         playerFinalStatus: 'damaged',
         opponentUnitId: 'e2e-coop-opfor-1',
@@ -669,7 +669,7 @@ test.describe('live co-op campaign two-browser journey', () => {
         .toBe(sharedBalance);
 
       await enqueueCoopBattleOutcome(hostPage, {
-        matchId: 'e2e-coop-reconcile-2',
+        matchId: `e2e-coop-reconcile-2-${guestCampaignId}`,
         playerDestroyed: true,
         playerFinalStatus: 'destroyed',
         opponentUnitId: 'e2e-coop-opfor-2',
