@@ -48,15 +48,22 @@ export function extractArmor(unit: IUnitConfig): IRecordSheetArmor {
     },
   ];
 
-  // Only the extra legs may be left out. A missing arm or leg of a biped stays
-  // undefined, so assertPrintableArmor refuses the sheet instead of printing 0.
+  // Only these may be absent. An absent arm or leg stays undefined, which
+  // armorValueGuard.ts refuses to print.
+  const {
+    frontLeftLeg = 0,
+    frontRightLeg = 0,
+    rearLeftLeg = 0,
+    rearRightLeg = 0,
+    centerLeg = 0,
+  } = armor.allocation;
   const limbArmor = {
-    centerLeg: 0,
-    frontLeftLeg: 0,
-    frontRightLeg: 0,
-    rearLeftLeg: 0,
-    rearRightLeg: 0,
     ...armor.allocation,
+    frontLeftLeg,
+    frontRightLeg,
+    rearLeftLeg,
+    rearRightLeg,
+    centerLeg,
   };
   const limbLocations = mechLimbs(configuration).map(
     ({ location, abbreviation, armorKey, part }): ILocationArmor => ({

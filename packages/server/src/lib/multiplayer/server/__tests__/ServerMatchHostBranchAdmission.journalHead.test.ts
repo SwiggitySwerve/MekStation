@@ -34,16 +34,14 @@ import {
 } from '@/lib/events/journal/EventHistoryBranchContract';
 import { EXPECTED_HEAD_RESYNC_ACTION } from '@/lib/events/journal/EventHistoryExpectedHead';
 import { SQLiteEventHistoryBranchStore } from '@/lib/events/journal/SQLiteEventHistoryBranchStore';
+import { INTENT_REFUSAL_REASONS } from '@/lib/multiplayer/server/intentRefusal';
 import {
   _resetProcessShadowStatsForTests,
   _setCombatJournalAuthorityModeForTests,
   COMBAT_JOURNAL_AUTHORITY_MODE,
   getCombatJournalAuthorityMode,
 } from '@/lib/multiplayer/server/matchJournalAuthority';
-import {
-  HISTORY_INTEGRITY_BLOCKED_REASON,
-  LIVE_BRANCH_ADMISSION_PHRASING,
-} from '@/lib/multiplayer/server/ServerMatchHostBranchAdmission';
+import { LIVE_BRANCH_ADMISSION_PHRASING } from '@/lib/multiplayer/server/ServerMatchHostBranchAdmission';
 import {
   getSQLiteService,
   resetSQLiteService,
@@ -302,7 +300,7 @@ describe('live branch admission against a mirror-installed journal head', () => 
     const refusal = errorOf(frames, 'MATCH_QUARANTINED');
     expect(refusal).toMatchObject({
       code: 'MATCH_QUARANTINED',
-      reason: HISTORY_INTEGRITY_BLOCKED_REASON,
+      reason: INTENT_REFUSAL_REASONS.MATCH_QUARANTINED,
     });
     expect(refusal).not.toHaveProperty('conflictHead');
     expect(refusal).not.toHaveProperty('recoveryAction');
@@ -313,7 +311,7 @@ describe('live branch admission against a mirror-installed journal head', () => 
     // Still answering, still refusing — a throw here would kill the match.
     const again = await host.handleIntent(advance(matchId, 'corrupt-2'));
     expect(errorOf(again, 'MATCH_QUARANTINED')).toMatchObject({
-      reason: HISTORY_INTEGRITY_BLOCKED_REASON,
+      reason: INTENT_REFUSAL_REASONS.MATCH_QUARANTINED,
     });
     expect((await store.getEvents(matchId)).length).toBe(before);
     expect(journalCount(matchId)).toBe(journalBefore);

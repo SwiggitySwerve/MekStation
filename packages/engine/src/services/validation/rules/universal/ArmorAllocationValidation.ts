@@ -3,11 +3,8 @@
  * WARNING: Locations with armor below 20% of maximum (critical)
  * WARNING: Locations with armor between 20-40% of maximum (low)
  *
- * Thresholds align with ArmorFills.tsx status colors:
- * - HEALTHY: >= 60%
- * - MODERATE: >= 40%
- * - LOW: >= 20% (warning)
- * - CRITICAL: < 20% (warning)
+ * The two thresholds must match the LOW and MODERATE minimums of ARMOR_STATUS
+ * (constants/armorStatus.ts), which holds the armor status colors.
  */
 
 import { ValidationCategory } from '@/types/validation/rules/ValidationRuleInterfaces';
@@ -26,16 +23,11 @@ import {
 } from '../ruleResults';
 
 // TestMek.java:682-713 checks maxima, with no minimum armor requirement.
-const ARMOR_ALLOCATION_VALIDATION_ARMOR_CATEGORY = ValidationCategory.ARMOR;
-
-/**
- * VAL-UNIV-013: Per-Location Armor Validation
- */
 export const ArmorAllocationValidation: IUnitValidationRuleDefinition = {
   id: 'VAL-UNIV-013',
   name: 'Armor Allocation Validation',
   description: 'Validate armor is allocated to all locations',
-  category: ARMOR_ALLOCATION_VALIDATION_ARMOR_CATEGORY,
+  category: ValidationCategory.ARMOR,
   applicableUnitTypes: 'ALL',
   priority: 13,
 
@@ -64,7 +56,6 @@ export const ArmorAllocationValidation: IUnitValidationRuleDefinition = {
 
       const ratio = locationArmor.current / locationArmor.max;
 
-      // WARNING: Location has critical armor (< 20%)
       if (ratio < CRITICAL_THRESHOLD) {
         addRuleDiagnostic(
           warnings,
@@ -80,9 +71,7 @@ export const ArmorAllocationValidation: IUnitValidationRuleDefinition = {
             suggestion: `Allocate more armor to ${displayName} in the Armor tab`,
           },
         );
-      }
-      // WARNING: Location has low armor (20-40%)
-      else if (ratio < LOW_THRESHOLD) {
+      } else if (ratio < LOW_THRESHOLD) {
         addRuleDiagnostic(
           warnings,
           this,
