@@ -7,9 +7,9 @@ import type { IPSRResolutionOptions } from './modifierResolution';
 import { pilotingFatigueModifier } from '../crewFatigue';
 import { pilotSeatModifier } from '../crewSeats';
 import {
-  isDrivingQuadVee,
   isQuadVee,
   lostQuadVeeDrives,
+  rollsOnDrives,
 } from '../movement/quadVee';
 import {
   isRuntimeConversionInProgress,
@@ -30,11 +30,13 @@ type IPsrUnitModifierInputs = Required<
     | 'hasDNICockpitMod'
     | 'isTripodMek'
     | 'motiveDamage'
+    | 'convertingNow'
     | 'destroyedLocations'
     | 'unitType'
     | 'pilotConscious'
     | 'gyroType'
     | 'cockpitType'
+    | 'unlikeLegsModifier'
     | 'headSensorHits'
     | 'pilotSeatModifier'
     | 'weatherModifiers'
@@ -79,21 +81,21 @@ export function buildPsrUnitModifierInputs(
     ground,
     state.abilities ?? unit?.abilities ?? [],
   );
+  const drives = rollsOnDrives(state);
+  const converting =
+    isQuadVee(state) &&
+    (state.convertedThisTurn === true || isRuntimeConversionInProgress(state));
   return {
     unitQuirks: state.unitQuirks ?? unit?.unitQuirks ?? [],
     pilotAbilities: state.abilities ?? unit?.abilities ?? [],
     neuralInterfaceActive: state.neuralInterfaceActive,
     neuralInterfaceMode: state.neuralInterfaceMode,
     hasDNICockpitMod: state.hasDNICockpitMod,
-    // On tracks or wheels, or while it converts, a QuadVee has no legs to
-    // steady it (QuadMek.java:328-331, QuadVee.java:488-497).
-    isQuadMek:
-      (state.isQuad ?? unit?.isQuad ?? false) &&
-      !isDrivingQuadVee(state) &&
-      !(isQuadVee(state) && isRuntimeConversionInProgress(state)),
-    ...(isDrivingQuadVee(state)
-      ? { motiveDamage: lostQuadVeeDrives(state) > 0 }
-      : {}),
+    // On its tracks or wheels a QuadVee has no legs to steady it
+    // (QuadVee.java:491-499).
+    isQuadMek: (state.isQuad ?? unit?.isQuad ?? false) && !drives,
+    ...(drives ? { motiveDamage: lostQuadVeeDrives(state) > 0 } : {}),
+    ...(converting ? { convertingNow: true } : {}),
     ...(groundModifier ? { groundModifier } : {}),
     isTripodMek: state.isTripod ?? unit?.isTripod,
     destroyedLocations: state.destroyedLocations,
@@ -101,6 +103,7 @@ export function buildPsrUnitModifierInputs(
     gyroType: state.gyroType ?? unit?.gyroType,
     unitType: state.unitType ?? unit?.unitType,
     cockpitType: state.cockpitType,
+    unlikeLegsModifier: state.unlikeLegsModifier,
     ...(state.crewType ? { pilotSeatModifier: pilotSeatModifier(state) } : {}),
     ...(state.sprintedThisTurn ? { sprintedThisTurn: true } : {}),
     ...(state.crewFatigue

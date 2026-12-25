@@ -2,6 +2,8 @@
  * One viewer for the interactive map, movement preview and hex selection.
  * Keeps the authoritative session intact when a contact is outside sight.
  */
+import type { IUnitTokenInfo } from '@/lib/battle-session/unitStateToToken';
+
 import { GameSide, type IGameSession, type IHexGrid } from '@/types/gameplay';
 
 import {
@@ -33,10 +35,14 @@ export interface ITokenVisibility {
 
 export function buildUnitInfoLookup(
   units: IGameSession['units'],
-): Record<string, { name: string; side: GameSide }> {
-  const lookup: Record<string, { name: string; side: GameSide }> = {};
+): Record<string, IUnitTokenInfo> {
+  const lookup: Record<string, IUnitTokenInfo> = {};
   for (const unit of units) {
-    lookup[unit.id] = { name: unit.name, side: unit.side };
+    lookup[unit.id] = {
+      name: unit.name,
+      ...(unit.designName ? { designName: unit.designName } : {}),
+      side: unit.side,
+    };
   }
   return lookup;
 }

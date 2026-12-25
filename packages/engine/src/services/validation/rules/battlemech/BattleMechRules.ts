@@ -32,6 +32,7 @@ import { createRuleResult, addRuleDiagnostic } from '../ruleResults';
 import { BattleMechAmmoTechLevel } from './BattleMechAmmoTechLevel';
 import { BattleMechArmorLimits } from './BattleMechArmorLimits';
 import { BattleMechC3Network } from './BattleMechC3Network';
+import { BattleMechFrankenMek } from './BattleMechFrankenMek';
 import { BattleMechIntroductionYear } from './BattleMechIntroductionYear';
 import { BattleMechMyomer } from './BattleMechMyomer';
 import {
@@ -246,4 +247,5 @@ export const BATTLEMECH_RULES: readonly IUnitValidationRuleDefinition[] = [
   BattleMechCenterTorsoRoom,
   BattleMechMyomer,
   BattleMechC3Network,
+  BattleMechFrankenMek,
 ];

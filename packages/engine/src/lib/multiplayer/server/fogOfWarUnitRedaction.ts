@@ -17,6 +17,8 @@ type VehicleInit = NonNullable<IGameUnit['vehicleInit']>;
 const UNIT_FIELDS = {
   id: 'public',
   name: 'public',
+  // Display only: no recording holds it, and `name` tells it anyway.
+  designName: 'public',
   side: 'public',
   unitRef: 'public',
   pilotRef: 'public',
@@ -98,6 +100,7 @@ const UNIT_FIELDS = {
   nonFusionEngine: 'owner',
   hasIndustrialTSM: 'owner',
   standsWithoutHeat: 'owner',
+  unlikeLegsModifier: 'owner',
   hasMASC: 'owner',
   hasStealthArmor: 'owner',
   hasBlueShield: 'owner',

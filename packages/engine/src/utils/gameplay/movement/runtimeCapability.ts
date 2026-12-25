@@ -8,7 +8,7 @@ import type {
 
 import { GroundMotionType } from '@/types/unit/BaseUnitInterfaces';
 import { ProtoChassis } from '@/types/unit/ProtoMechInterfaces';
-import { isInFlight } from '@/utils/gameplay/aerospace/flightState';
+import { isInFlight } from '@/utils/gameplay/aerospace/flightStatus';
 import { isGyroDestroyedForType } from '@/utils/gameplay/gyroRules';
 
 import { withAmmoDumpLimits } from '../gameState/ammoDump';

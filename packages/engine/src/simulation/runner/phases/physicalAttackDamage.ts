@@ -252,6 +252,7 @@ export function applyPhysicalCriticalHits(options: {
         criticalHitModifier: options.criticalHitModifier,
         target: unitBefore,
         gyroType: unitBefore.gyroType,
+        crewSeats: unitBefore.crewSeats,
       },
     );
 

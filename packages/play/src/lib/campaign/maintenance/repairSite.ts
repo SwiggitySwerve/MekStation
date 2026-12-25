@@ -2,8 +2,7 @@
  * Where the campaign's units are worked on, after MekHQ e7adc2c6f
  * ContractRepairLocation.java:55-101 and Unit.java:1577-1586. The type of
  * contract decides it, and of several active contracts the best site counts.
- * MekHQ keeps the site on each unit and lets the player rent a better one;
- * a campaign here does neither, so every unit is at the same site.
+ * A unit in a rented bay (`facilities/repairBays.ts`) has that better site.
  */
 import type { ICampaign } from '@/types/campaign/Campaign';
 import type { ContractGroup } from '@/types/campaign/contracts/contractTypes';
@@ -13,6 +12,7 @@ import { CONTRACT_TYPE_DEFINITIONS } from '@/types/campaign/contracts/contractTy
 import type { IMaintenanceModifier } from './maintenanceCheck';
 
 import { selectActiveContracts } from '../campaignCommandSelectors';
+import { rentedBay } from '../facilities/repairBays';
 
 const BASIC: IMaintenanceModifier = { name: 'Basic facility', modifier: 0 };
 
@@ -21,8 +21,13 @@ const SITES: Partial<Readonly<Record<ContractGroup, IMaintenanceModifier>>> = {
   raid: { name: 'Field workshop', modifier: 1 },
 };
 
-/** The site of the units, and what it adds to maintenance and refit rolls. */
-export function repairSite(campaign: ICampaign): IMaintenanceModifier {
+/** The site of a unit, and what it adds to maintenance and refit rolls. */
+export function repairSite(
+  campaign: ICampaign,
+  unitId: string,
+): IMaintenanceModifier {
+  const bay = rentedBay(campaign, unitId);
+  if (bay) return { name: bay.label, modifier: bay.modifier };
   const sites = selectActiveContracts(campaign).map(
     ({ atbContractType: type }) =>
       (type && SITES[CONTRACT_TYPE_DEFINITIONS[type].group]) ?? BASIC,

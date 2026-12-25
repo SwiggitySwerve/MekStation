@@ -464,6 +464,7 @@ export function resolveWeaponHit(options: {
         struckLocation: firstHit?.location as CombatLocation | undefined,
         optionalRules,
         gyroType: targetBefore.gyroType,
+        crewSeats: damageStateAfterCriticals.crewSeats,
       },
     );
     manifestAfterCriticals = tacResult.updatedManifest;

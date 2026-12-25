@@ -95,6 +95,9 @@ const SOURCE = {
   cockpitType: {
     unit: `${MEKS}/4-clan-invasion/advanced/Dragon Fire DGR-6FC2 (Gregory)`,
   },
+  unlikeLegsModifier: {
+    unit: `${MEKS}/5-civil-war/standard/Temax Cat Ninjabolt TMC-NB`,
+  },
   heatSinks: { unit: ATLAS },
   heatSinkType: { unit: ATLAS },
   hasTSM: { unit: `${MEKS}/3-succession-wars/standard/Raven RVN-3X` },
@@ -241,6 +244,7 @@ const SOURCE = {
   destroyedEquipment: 'battle',
   ammo: 'battle',
   pilotWounds: 'battle',
+  pilotExtraHits: 'battle',
   pilotConscious: 'battle',
   crewType: { unit: `${MEKS}/2-star-league/experimental/Atlas AS7-D-DC` },
   crewSeats: 'battle',

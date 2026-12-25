@@ -65,12 +65,19 @@ const MESSAGE_KINDS: readonly (readonly [
   [/^Ransom for /, 'moneyIn'],
   [/^Pay held back on contract /, 'moneyOut'],
   [/^(?:Bonus on contract |Battle loss compensation for )/, 'moneyIn'],
-  [/^(?:Rent for|First month's rent:) /, 'rent'],
+  [
+    /^(?:Rent for |First (?:month|week)'s rent: |The rental of \d+ repair bays? has ended)/,
+    'rent',
+  ],
   [/^Profit shares \(/, 'company'],
   // Game master corrections.
   [/^(?:Campaign funds|Funds) (?:corrected|adjusted) by /, 'finances'],
   [/^Campaign time (?:corrected by|advanced) \d/, 'date'],
-  [/^Repair of .+ completed by the GM\.$/, 'repair'],
+  [
+    /^Repair of .+ (?:completed|added|changed|cancelled) by the GM\.$/,
+    'repair',
+  ],
+  [/ corrected by the GM: /, 'byHand'],
   [/ set ready by the GM\.$/, 'passed'],
   [
     /^(?:A repair|A unit|An entry of the stores|The salvage of a battle) was corrected by the GM\.$/,
@@ -223,6 +230,7 @@ const WORD_KINDS: readonly (readonly [RegExp, LogKind | undefined, string?])[] =
     ],
     [/^Battle loss compensation for /, 'battle', 'loss of'],
     [/^First month's rent: /, 'rent', 'first month ·'],
+    [/^First week's rent: /, 'rent', 'first week ·'],
     [/^Rent for /, 'rent'],
     [/^Profit shares (?=\()/, 'company', 'profit shares'],
     // Game master corrections.
@@ -240,14 +248,28 @@ const WORD_KINDS: readonly (readonly [RegExp, LogKind | undefined, string?])[] =
       '',
     ],
     [/(?<=^Campaign time .*\. )Campaign location changed (?=from )/, 'travel'],
-    [/^Repair of (?=.+ completed by the GM\.$)/, 'repair'],
+    [
+      /^Repair of (?=.+ (?:completed|added|changed|cancelled) by the GM\.$)/,
+      'repair',
+    ],
+    [/(?<=^Repair of .+) cancelled(?= by the GM\.$)/, 'cancelled', 'cancelled'],
+    [/ corrected by the GM: /, 'byHand', 'corrected by the GM:'],
+    [
+      /(?<= corrected by the GM: (?:.*; )?)set ready(?=[;.])/,
+      'passed',
+      'ready',
+    ],
     [/(?<= )set ready(?= by the GM\.$)/, 'passed', 'ready'],
     [
       /(?<=^(?:Salvage allocation .*|(?:A repair|A unit|An entry of the stores|The salvage of a battle) was)) corrected(?= by the GM\.$)/,
       'byHand',
       'corrected',
     ],
-    [/(?<=(?:completed|set ready|corrected) by the GM)\.$/, undefined, ''],
+    [
+      /(?<=(?:completed|added|changed|cancelled|set ready|corrected) by the GM)\.$/,
+      undefined,
+      '',
+    ],
     [/^GM reversal of: /, 'undone'],
     // Units, stores and parts.
     [/^Sold /, 'sold'],

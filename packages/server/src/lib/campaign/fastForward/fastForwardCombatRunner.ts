@@ -66,6 +66,7 @@ import { buildPreparedBattleData } from '@/lib/battle-session/preBattleSessionBu
 import { readCampaignJournalState } from '@/lib/campaign/authority/campaignRecordJournalState';
 import { resolveCampaignAuthorityFromStores } from '@/lib/campaign/authority/resolveCampaignAuthorityFromStores';
 import { withCampaignConditions } from '@/lib/campaign/battle/battleCondition';
+import { learnMechCrews } from '@/lib/campaign/battle/learnMechCrews';
 import { materializeCampaignMissionEncounter } from '@/lib/campaign/encounter/materializeCampaignMissionEncounter';
 import {
   ownedForcesFromAuthority,
@@ -406,6 +407,7 @@ export async function runFastForwardBattle(
   if (!launchGate.admitted) {
     throw new Error(launchGate.blocker.message);
   }
+  learnMechCrews(campaign.id, rosterUnits, campaign.unitMaxStates);
   // Committed rules, read before any pilot, force or encounter write.
   const houseRules = readFastForwardBattleRules(campaign.id);
   ensureRealPilotIds(rosterUnits);
@@ -505,7 +507,12 @@ export async function runFastForwardBattle(
   const prepared = await buildPreparedBattleData({
     playerForce,
     opponentForce,
-    pilots: withCrewSkills(pilots, roster.units, roster.pilots),
+    pilots: withCrewSkills(
+      pilots,
+      roster.units,
+      campaign.unitMaxStates,
+      roster.pilots,
+    ),
     campaignRoster: rosterUnits,
     campaignDefinitionReader,
     readCampaignDesign,

@@ -15,17 +15,17 @@ import {
 import type { D6Roller } from './diceTypes';
 import type { IOrderLog } from './orderLog';
 
-import { isInFlight } from './aerospace/flightState';
+import { isInFlight } from './aerospace/flightStatus';
 import { clearableRotaryJams, mayWorkOnJam } from './autocannonJam';
 import { deriveTargetIsAirborne } from './combatAirborne';
 import { crewFatigueStatus } from './crewFatigue';
 import { crewLosses } from './crewSeats';
-import { mayOrderDemolition } from './demolitionCharges';
+import { mayOrderDemolition } from './demolitionOrders';
 /**
  * The orders that change how a unit stands: an ECM suite's mode, the range its
  * Variable Range Targeting is set to, shutting down or starting up, dodging,
  * clearing a jam, setting off suicide implants and laying
- * demolition charges (`demolitionCharges.ts`). MegaMek 48fcb2f64a1b.
+ * demolition charges (`demolitionOrders.ts`). MegaMek 48fcb2f64a1b.
  */
 import {
   demolitionStatus,

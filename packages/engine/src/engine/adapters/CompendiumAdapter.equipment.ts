@@ -29,9 +29,11 @@ import {
   hydrateUnitQuirksFromFullUnit,
 } from '@/simulation/runner/UnitHydrationMovement';
 import { EngineType } from '@/types/construction/EngineType';
+import { MechConfiguration } from '@/types/construction/MechConfigurationSystem';
 import { TechBase } from '@/types/enums/TechBase';
 import { battleArmorEquipmentBlock } from '@/utils/construction/battlearmor/sourceEquipment';
 import { sidedEquipmentId } from '@/utils/construction/contractBVUnitAdapter';
+import { unlikeLegsModifier } from '@/utils/construction/frankenMek';
 import { resolveVehicleTechSide } from '@/utils/construction/vehicle/introYear';
 import { isEquipmentLocationCode } from '@/utils/equipment/equipmentLocations';
 import { isPpcWeapon } from '@/utils/gameplay/gameState/switchedEquipmentState';
@@ -112,6 +114,23 @@ function hasIndustrialStructure(fullUnit: IFullUnit): boolean {
   return typeof type === 'string' && /^industrial/i.test(type);
 }
 
+/** What a FrankenMek's unlike legs add to its piloting rolls. */
+function unlikeLegs(fullUnit: IFullUnit): number | undefined {
+  const { structure, configuration } = fullUnit as Record<string, unknown>;
+  const stated = frankenStructure.safeParse(structure);
+  if (!stated.success) return undefined;
+  const config =
+    Object.values(MechConfiguration).find((value) => value === configuration) ??
+    MechConfiguration.BIPED;
+  return unlikeLegsModifier(stated.data, fullUnit.tonnage, config) || undefined;
+}
+
+const frankenStructure = z.object({
+  type: z.string(),
+  locationTonnage: z.record(z.string(), z.number()),
+  typeByLocation: z.record(z.string(), z.string()).optional(),
+});
+
 /** Whether standing up builds no heat: see `standUpHeatCost`. */
 function standsWithoutHeat(fullUnit: IFullUnit): boolean {
   const { engine } = fullUnit as Record<string, unknown>;
@@ -184,6 +203,7 @@ export function mekEquipment(
     hasIndustrialTSM: hydrateHasIndustrialTSMFromFullUnit(fullUnit),
     hasIndustrialStructure: hasIndustrialStructure(fullUnit),
     standsWithoutHeat: standsWithoutHeat(fullUnit),
+    unlikeLegsModifier: unlikeLegs(fullUnit),
     partialWingJumpBonus: hydratePartialWingJumpBonusFromFullUnit(fullUnit),
     weaponQuirks: weaponQuirksById(fullUnit, mekWeaponAt(manifest)),
     ...hydrateClawStateFromFullUnit(fullUnit),

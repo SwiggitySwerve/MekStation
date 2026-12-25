@@ -3,7 +3,12 @@ import { createCampaign } from '@/types/campaign/Campaign';
 import { CampaignPilotStatus } from '@/types/campaign/CampaignPilotStatus';
 import { CampaignType } from '@/types/campaign/CampaignType';
 
-import { rosterEntry } from '../../processors/__tests__/planBattleOutcome.scenarios';
+import {
+  battleScenarios,
+  NOW_ISO,
+  rosterEntry,
+} from '../../processors/__tests__/planBattleOutcome.scenarios';
+import { planBattleOutcome } from '../../processors/planBattleOutcome';
 import {
   effectiveFatigue,
   fatigueAfterBattle,
@@ -71,18 +76,60 @@ it.each([
   ['Toughness', { toughness: true }, 2],
   ['both', { glassJaw: true, toughness: true }, 4],
 ])('a battle at rate 4 with %s adds %i', (_name, traits, added) => {
-  expect(fatigueAfterBattle(rosterEntry('p', { traits }), 4, 0, false)).toBe(
-    added,
-  );
+  expect(
+    fatigueAfterBattle(rosterEntry('p', { traits }), 4, 0, false, []),
+  ).toBe(added);
+});
+
+it.each([
+  ['Unfit', {}, ['flaw_unfit'], 8],
+  ['Fit', {}, ['atow_fit'], 2],
+  ['Unfit and Fit', {}, ['flaw_unfit', 'atow_fit'], 4],
+  ['Fit and Toughness', { toughness: true }, ['atow_fit'], 1],
+  ['Unfit and Glass Jaw', { glassJaw: true }, ['flaw_unfit'], 12],
+  ['Fit and Glass Jaw', { glassJaw: true }, ['atow_fit'], 4],
+])('a battle at rate 4 with %s adds %i', (_name, traits, abilities, added) => {
+  const entry = rosterEntry('p', { traits });
+  expect(fatigueAfterBattle(entry, 4, 0, false, abilities)).toBe(added);
+});
+
+it.each([
+  [[], 4],
+  [['atow_fit'], 2],
+  [['flaw_unfit'], 8],
+])('a settled battle reads %j from the pilot record', (own, added) => {
+  const { campaign, outcome, roster, pilots } = battleScenarios()[0]!;
+  const settled = (options: { useFatigue: boolean }) =>
+    planBattleOutcome({
+      campaign: {
+        ...campaign,
+        options: { ...campaign.options, ...options, fatigueRate: 4 },
+      },
+      outcome,
+      roster,
+      units: [],
+      pilots: pilots.map((pilot) => ({
+        ...pilot,
+        abilities: own.map((abilityId) => ({
+          abilityId,
+          acquiredDate: NOW_ISO,
+        })),
+      })),
+      nowIso: NOW_ISO,
+      writesVault: true,
+    }).pilotPatches.get('pilot-1')?.fatigue;
+  // Two wounds at rate 4, and the battle itself.
+  expect(settled({ useFatigue: true })).toBe(8 + added);
+  expect(settled({ useFatigue: false })).toBeUndefined();
 });
 
 it('adds the rate per wound unscaled, at least 1 for the battle, up to 30', () => {
   const tough = rosterEntry('p', { traits: { toughness: true } });
   // Toughness halves the battle's 1 point, which still counts as 1; wounds do not scale.
-  expect(fatigueAfterBattle(tough, 1, 2, false)).toBe(3);
-  expect(fatigueAfterBattle(tough, 1, 2, true)).toBe(2);
+  expect(fatigueAfterBattle(tough, 1, 2, false, [])).toBe(3);
+  expect(fatigueAfterBattle(tough, 1, 2, true, [])).toBe(2);
   expect(
-    fatigueAfterBattle(rosterEntry('p', { fatigue: 29 }), 5, 1, false),
+    fatigueAfterBattle(rosterEntry('p', { fatigue: 29 }), 5, 1, false, []),
   ).toBe(30);
 });
 

@@ -15,7 +15,7 @@
 export interface IRosterBattleUnitManifestEntry {
   readonly rosterUnitId: string;
   /**
-   * The people besides the driver who went into battle in this vehicle.
+   * The people besides the driver who went into battle in this unit.
    * Absent for other units and for battles launched before it was recorded.
    */
   readonly crewIds?: readonly string[];

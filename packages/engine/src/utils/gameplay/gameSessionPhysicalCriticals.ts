@@ -101,6 +101,7 @@ export function appendPhysicalCriticalChecks<Log extends ICombatLog>(
         target: unit,
         struckLocation: options.struckLocation,
         gyroType: unit.gyroType,
+        crewSeats: unit.crewSeats,
       },
     );
     current = emitCriticalEvents(

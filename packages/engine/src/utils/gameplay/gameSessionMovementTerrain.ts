@@ -14,6 +14,7 @@ import { entryAt } from '@/utils/indexed';
 
 import { gravityRoll } from './extremeGravityEvents';
 import { createUnitStuckEvent } from './gameEvents';
+import { createRuntimeMovementStateChangedEvent } from './gameEvents/movement';
 import { appendEvent } from './gameSessionEvents';
 import {
   movementCheckEvent,
@@ -21,7 +22,10 @@ import {
 } from './gameSessionMidMoveChecks';
 import { minesMetOnTheWay } from './minefields/mineState';
 import { appendMovementMines } from './minefields/sessionMines';
-import { declaredMovementHeatForUnit } from './movement/declaredHeat';
+import {
+  declaredMovementHeatForUnit,
+  movementHeatWaits,
+} from './movement/declaredHeat';
 import {
   planDeclaredExtremeGravity,
   planInteractiveMovement,
@@ -33,6 +37,7 @@ import {
   projectMovementCheckForecast,
   type IMovementCheckForecast,
 } from './movement/movementCheckForecast';
+import { isDrivingQuadVee } from './movement/quadVee';
 import { type IPlannedMovementTerrainEffect } from './movement/terrainPsrTriggers';
 import { applyChangedSessionTerrain } from './sessionTerrain';
 
@@ -40,14 +45,35 @@ export type { IInteractiveMovementTerrainInput } from './movement/interactiveMov
 export type { IMovementCheckForecast } from './movement/movementCheckForecast';
 
 /**
- * The unit with the heat its order was priced at: without that of this turn's
- * moves, which MegaMek adds in the Heat phase (HeatResolver.java:88-107).
+ * A QuadVee that falls while it changes to its tracks or wheels stays on its
+ * legs (MovePathHandler.java:1814-1818).
+ */
+function cancelConversion(session: IGameSession, unitId: string): IGameSession {
+  const unit = entryAt(session.currentState.units, unitId);
+  if (!unit.prone || !unit.convertedThisTurn || !isDrivingQuadVee(unit))
+    return session;
+  return appendEvent(
+    session,
+    createRuntimeMovementStateChangedEvent(
+      session.id,
+      session.events.length,
+      session.currentState.turn,
+      unitId,
+      { source: 'rules_correction', conversionMode: 'mek', unitHeight: null },
+    ),
+  );
+}
+
+/**
+ * The unit with the heat its order was priced at. An older battle has that of
+ * this turn's moves in the unit's heat already (`movementHeatWaits`).
  */
 function beforeItsHeat(
   session: IGameSession,
   unit: IUnitGameState,
 ): IUnitGameState {
   const { turn } = session.currentState;
+  if (movementHeatWaits(session.currentState)) return unit;
   const built =
     declaredMovementHeatForUnit(
       session.events.filter((event) => event.turn === turn),
@@ -217,7 +243,7 @@ export function appendInteractiveMovementTerrainEffects(
     plan.terrainChecks,
   );
   const { ended } = walked;
-  let moved = walked.session;
+  let moved = cancelConversion(walked.session, unitId);
   // A unit that fell rolls nothing more; one that only stopped still does.
   const unit = entryAt(moved.currentState.units, unitId);
   if (!unit.destroyed && !(ended && unit.prone)) {

@@ -10,6 +10,7 @@ import type {
   IPilotHitPayload,
   IPSRTriggeredPayload,
   IUnitDestroyedPayload,
+  IUnitGameState,
 } from '@/types/gameplay/GameSessionInterfaces';
 
 import type { ICriticalRollTarget } from './criticalRollModifier';
@@ -89,6 +90,8 @@ export interface ICriticalEdgeOptions {
   readonly criticalHitModifier?: number;
   readonly optionalRules?: readonly string[];
   readonly secondaryEffects?: boolean;
+  /** The hit unit's crew; one may have died without a hit on the cockpit. */
+  readonly crewSeats?: IUnitGameState['crewSeats'];
 }
 
 /** The options of a whole critical roll. It needs the unit it strikes, so that

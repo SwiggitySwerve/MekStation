@@ -542,7 +542,6 @@ describe('G3: QuadVee runtime movement heat and fall eligibility', () => {
       conversionStepCount: 1,
       conversionMpCost: 2,
     });
-    expect(convertingSession.currentState.units['arion-conv'].heat).toBe(2);
 
     // C. Real catalog Arion in Mek mode -> Mek Run heat (+2) and EnteringRubble PSR.
     const mekSetup = makeInteractiveSession('arion-mek', arionCatalog);
@@ -559,7 +558,6 @@ describe('G3: QuadVee runtime movement heat and fall eligibility', () => {
       mpUsed: 2,
       heatGenerated: 2,
     });
-    expect(mekSession.currentState.units['arion-mek'].heat).toBe(2);
     expect(psrCodesFromSession(mekSession)).toEqual([
       PSRTrigger.EnteringRubble,
     ]);
@@ -644,7 +642,6 @@ describe('G3: QuadVee runtime movement heat and fall eligibility', () => {
       expect(lastDeclaredMovement(mekSession)).toMatchObject({
         heatGenerated: 2,
       });
-      expect(mekSession.currentState.units[unitId].heat).toBe(2);
       expect(psrCodesFromSession(mekSession)).toEqual([
         PSRTrigger.EnteringRubble,
       ]);

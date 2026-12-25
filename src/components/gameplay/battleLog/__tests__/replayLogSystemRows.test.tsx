@@ -242,6 +242,16 @@ it.each<[GameEventType, unknown, string]>([
   [T.C3NetworkChosen, { ...unit, peerId: 'o1' }, '<link> Atlas C3 → Locust'],
   [T.C3NetworkChosen, { ...unit, peerId: null }, '<unlink> Atlas C3'],
   [
+    T.ArrivalHexChosen,
+    { ...unit, hex: { q: 2, r: 5 } },
+    '<location> Atlas Arrives at 2,5',
+  ],
+  [
+    T.ArrivalHexChosen,
+    { ...unit, hex: null, taken: true },
+    '<location> Atlas Arrives at its edge Chosen hex not free',
+  ],
+  [
     T.StealthArmorSwitched,
     { ...unit, on: true },
     '<equipment> Atlas Stealth armor <power> <skip-forward>',

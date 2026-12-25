@@ -247,6 +247,7 @@ function resolveCriticalHitOutcomeForLocation(options: {
       target: criticalRollTargetOf(currentState),
       optionalRules: ctx.optionalRules,
       gyroType: ctx.gyroType,
+      crewSeats: currentState.crewSeats,
     },
   );
 }

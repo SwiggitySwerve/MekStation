@@ -53,6 +53,8 @@ export interface IPSRResolutionOptions extends Pick<
    * wheel in it, is lost.
    */
   readonly motiveDamage?: boolean;
+  /** A QuadVee that changes mode this turn. */
+  readonly convertingNow?: boolean;
   readonly destroyedLocations?: readonly string[];
   readonly unitType?: string;
   /** The unit sprinted this turn. */
@@ -66,6 +68,8 @@ export interface IPSRResolutionOptions extends Pick<
   readonly cockpitType?: string;
   /** Destroyed sensor slots in the head, for a torso-mounted cockpit. */
   readonly headSensorHits?: number;
+  /** A FrankenMek's legs from different 'Mechs. */
+  readonly unlikeLegsModifier?: number;
   readonly pilotSeatModifier?: number;
   /** The weather's lines, read off the unit (`weatherPilotingModifiers`). */
   readonly weatherModifiers?: ReturnType<typeof weatherPilotingModifiers>;
@@ -179,6 +183,8 @@ function appendDamageStateModifiers(
   } else if (!useLandingSpecificDamage) {
     appendGyroModifier(input, modifiers);
     modifiers.push(...legPilotingModifiers(input));
+    const unlike = input.unlikeLegsModifier ?? 0;
+    appendModifier(modifiers, 'Unlike legs', unlike, 'leg');
   }
 }
 
@@ -323,12 +329,13 @@ function appendUniversalSpaModifiers(
 /**
  * A 'Mech with a destroyed gyro fails its piloting rolls. A QuadVee on tracks
  * or wheels, a landing AirMek and a MASC or supercharger check need no gyro
- * (MegaMek 48fcb2f64 Entity.java:8873-8884, 16472).
+ * (MegaMek 48fcb2f64 Entity.java:8873-8884, 16472); one that converts does
+ * (QuadVee.java:401-405).
  */
 export function gyroCannotHold(input: IPSRModifierCalculationInput): boolean {
   return (
     input.psr.fixedTargetNumber === undefined &&
-    input.motiveDamage === undefined &&
+    (input.motiveDamage === undefined || input.convertingNow === true) &&
     !usesAirMekLandingSpecificDamageModifiers(input.psr) &&
     isGyroDestroyedForType(input.componentDamage, input.gyroType, {
       optionalRules: input.optionalRules,

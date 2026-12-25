@@ -191,6 +191,11 @@ export interface IGameUnit {
   readonly id: string;
   /** Unit name */
   readonly name: string;
+  /**
+   * The design alone, where `name` also tells the pilot. Set for display only
+   * and never recorded. Owner: `components/gameplay/unitDesignNames.ts`.
+   */
+  readonly designName?: string;
   /** Which side this unit belongs to */
   readonly side: GameSide;
   /** Unit reference (ID from unit database) */
@@ -254,6 +259,7 @@ export interface IGameUnit {
   readonly hasIndustrialTSM?: IUnitGameState['hasIndustrialTSM'];
   readonly hasIndustrialStructure?: IUnitGameState['hasIndustrialStructure'];
   readonly standsWithoutHeat?: IUnitGameState['standsWithoutHeat'];
+  readonly unlikeLegsModifier?: IUnitGameState['unlikeLegsModifier'];
   /** MASC construction flag; active use is represented separately. */
   readonly hasMASC?: boolean;
   /** Supercharger construction flag; active use is represented separately. */

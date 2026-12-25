@@ -50,6 +50,7 @@ export function resolveEditorInstallationBreakdown(
             tonnage,
             engineWeight,
             configuration,
+            frankenStructure: selections.frankenStructure,
             engineType: selections.engineType,
             techBase: selections.techBase,
             equipment: selections.equipment,
