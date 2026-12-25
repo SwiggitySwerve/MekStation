@@ -328,13 +328,12 @@ function NetworkedBattle({
     spectator &&
     receivedSession?.config.fogOfWar === true &&
     !receivedSession.currentState.fogView;
-  const runsBattle = seesAll && hostPlayerId === playerId;
-  // A host who holds no side may still correct an open battle. The server asks
-  // again at every correction.
-  const correctsAsWatcher =
+  // A host who holds no side runs the battle: they may correct it, hidden
+  // information or not. The server asks again at every correction.
+  const runsBattle =
     spectator &&
     hostPlayerId === playerId &&
-    receivedSession?.config.fogOfWar !== true;
+    (seesAll || receivedSession?.config.fogOfWar !== true);
   const mirrorSession = useMemo(
     () =>
       seesAll && receivedSession
@@ -743,7 +742,7 @@ function NetworkedBattle({
       {!roomHeader && (
         <ModeAvailabilityNotice mode="hosted" compact={compactAvailability} />
       )}
-      {!runsBattle && !correctsAsWatcher && (
+      {!runsBattle && (
         <NetworkedAuthorityStrip projection={authorityProjection} />
       )}
 
@@ -756,11 +755,12 @@ function NetworkedBattle({
           {!paused && results.ruling}
         </>
       )}
-      {(playsAsHost || (correctsAsWatcher && !completed)) && (
+      {(playsAsHost || (runsBattle && !completed)) && (
         <NetworkedGmCorrection
           session={mirrorSession}
           unitNames={unitNames}
           paused={paused || status !== 'ready'}
+          hidden={seesAll}
           onCorrect={(corrections) =>
             onSendGameIntent(gmCorrectionIntent(playerId, corrections))
           }
@@ -795,17 +795,14 @@ function NetworkedBattle({
             playerSide={boardSide}
             watching={
               spectator && (
-                <SpectatorIndicator
-                  compact
-                  gameMaster={runsBattle || correctsAsWatcher}
-                />
+                <SpectatorIndicator compact gameMaster={runsBattle} />
               )
             }
             detailsAction={
               !completed &&
-              (reveals || correctsAsWatcher) && (
+              runsBattle && (
                 <>
-                  {reveals ? 'Reveal Units' : 'Correct a Value'}
+                  {reveals ? 'Reveal or Correct' : 'Correct a Value'}
                   <small>Game Master</small>
                 </>
               )

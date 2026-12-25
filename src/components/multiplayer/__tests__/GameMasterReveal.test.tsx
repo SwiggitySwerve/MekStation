@@ -15,6 +15,7 @@ import {
 } from '@/lib/battle-session/fogView/__tests__/fogBattle.test-helpers';
 import { GameEventType } from '@/types/gameplay';
 import { defaultSeats } from '@/types/multiplayer/Lobby';
+import { createGmCorrectionAppliedEvent } from '@/utils/gameplay/gameEvents/gmCorrection';
 import { createUnitRevealedEvent } from '@/utils/gameplay/gameEvents/unitRevealed';
 import { hydrateGameSessionFromEvents } from '@/utils/gameplay/gameSessionCore';
 
@@ -50,9 +51,11 @@ function board(
     playerId = 'master',
     status = 'ready' as 'ready' | 'paused',
     layout = '2v2' as TeamLayout,
+    spectator = true,
   } = {},
 ) {
   const onRevealUnit = jest.fn();
+  const onSendGameIntent = jest.fn(() => true);
   const session = sessionOf(events);
   const element = (
     <NetworkedGameSurface
@@ -66,17 +69,17 @@ function board(
       closedInfo={null}
       intentError={null}
       onClearIntentError={jest.fn()}
-      onSendGameIntent={jest.fn(() => true)}
+      onSendGameIntent={onSendGameIntent}
       onRevealUnit={onRevealUnit}
       fitViewport
-      spectator
+      spectator={spectator}
     />
   );
-  return { element, onRevealUnit };
+  return { element, onRevealUnit, onSendGameIntent };
 }
 
 const openPanel = () =>
-  fireEvent.click(screen.getByRole('button', { name: /Reveal Units/ }));
+  fireEvent.click(screen.getByRole('button', { name: /Reveal or Correct/ }));
 
 const row = (
   unitId: string,
@@ -159,4 +162,95 @@ it('offers the watching host of an open battle its corrections', async () => {
   rerender(board(open, { playerId: 'somebody' }).element);
   expect(button()).not.toBeInTheDocument();
   expect(screen.queryByLabelText('Correction')).not.toBeInTheDocument();
+});
+
+describe('the corrections of the game master in a hidden battle', () => {
+  const openForm = async (): Promise<void> => {
+    openPanel();
+    fireEvent.click(screen.getByText('Correct a Value'));
+    await screen.findByLabelText('Correction');
+  };
+  const pick = (label: string, value: string): void => {
+    fireEvent.change(screen.getByLabelText(label), { target: { value } });
+  };
+  const correct = () => screen.getByRole('button', { name: 'Correct' });
+  const status = () => screen.getByTestId('gm-correction-status');
+  const ENDS = /This ends the battle/;
+
+  /** The opening with these units gone from the board. */
+  const without = (...unitIds: readonly string[]): readonly IGameEvent[] =>
+    unitIds.reduce<readonly IGameEvent[]>(
+      (events, unitId) => [
+        ...events,
+        createGmCorrectionAppliedEvent(sessionOf(events), {
+          family: 'rescue',
+          unitId,
+        }),
+      ],
+      OPENING,
+    );
+
+  it('sends a value and does not say that everybody sees it', async () => {
+    const { element, onSendGameIntent } = board(OPENING);
+    const { rerender } = render(element);
+    await openForm();
+    pick('Correction', 'gm.set-heat-ammo');
+    pick('Unit', 'red-1');
+    pick('Heat', '9');
+    fireEvent.click(correct());
+    expect(onSendGameIntent).toHaveBeenCalledTimes(1);
+    const heat = { family: 'heat', unitId: 'red-1', heat: 9 } as const;
+    const event = createGmCorrectionAppliedEvent(sessionOf(OPENING), heat);
+    rerender(board([...OPENING, event]).element);
+    expect(status()).toHaveTextContent(
+      'Corrected. Each side is told only what it may know.',
+    );
+  });
+
+  it('says beforehand that every side is told of the initiative', async () => {
+    render(board(OPENING).element);
+    await openForm();
+    const note = 'Every side is told this at once.';
+    expect(screen.queryByText(note)).not.toBeInTheDocument();
+    pick('Correction', 'gm.set-initiative');
+    expect(screen.getByText(note)).toBeInTheDocument();
+    pick('Correction', 'gm.set-objective');
+    expect(screen.getByText(note)).toBeInTheDocument();
+  });
+
+  it('warns of a rescue only when it ends the battle', async () => {
+    const { rerender } = render(board(OPENING).element);
+    await openForm();
+    pick('Correction', 'gm.set-lifecycle');
+    pick('Unit', 'red-1');
+    expect(correct()).toBeEnabled();
+    expect(screen.queryByText(ENDS)).not.toBeInTheDocument();
+    rerender(board(without('red-2')).element);
+    expect(screen.getByText(ENDS)).toHaveTextContent(
+      'Everybody then sees everything that was hidden.',
+    );
+    pick('Unit', 'blue-1');
+    expect(screen.queryByText(ENDS)).not.toBeInTheDocument();
+  });
+
+  it('counts every side of three', async () => {
+    const three = hiddenOpening(severalSidedBattle(3));
+    render(board(three, { layout: 'ffa-3' }).element);
+    await openForm();
+    pick('Correction', 'gm.set-lifecycle');
+    for (const id of Object.keys(sessionOf(three).currentState.units)) {
+      pick('Unit', id);
+      expect(screen.queryByText(ENDS)).not.toBeInTheDocument();
+    }
+  });
+
+  it('goes away when the host plays, and is never there for a watcher', async () => {
+    const { rerender } = render(board(OPENING).element);
+    await openForm();
+    expect(screen.getByLabelText('Correction')).toBeInTheDocument();
+    rerender(board(OPENING, { spectator: false }).element);
+    expect(screen.queryByLabelText('Correction')).not.toBeInTheDocument();
+    rerender(board(OPENING, { playerId: 'somebody' }).element);
+    expect(screen.queryByText('Correct a Value')).not.toBeInTheDocument();
+  });
 });

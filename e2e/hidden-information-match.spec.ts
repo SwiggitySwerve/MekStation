@@ -333,7 +333,9 @@ test('a host without a seat runs the battle and reveals a unit by hand', async (
     expect(battle(guest)).not.toMatch(/player-1/i);
     expect(told(guest)).not.toMatch(/warhammer/i);
 
-    await master.page.getByRole('button', { name: /Reveal Units/ }).click();
+    await master.page
+      .getByRole('button', { name: /Reveal or Correct/ })
+      .click();
     const row = master.page.getByTestId(`reveal-opponent-${MINE}`);
     await expect(row).toContainText('Not Found');
     await row.locator('summary').click();
@@ -366,7 +368,7 @@ test('a host without a seat runs the battle and reveals a unit by hand', async (
     for (const id of [MINE, THEIRS])
       await expect(unit(master.page, id)).toBeVisible({ timeout: 30_000 });
     await expect(
-      master.page.getByRole('button', { name: /Reveal Units/ }),
+      master.page.getByRole('button', { name: /Reveal or Correct/ }),
     ).toBeVisible();
   } finally {
     await Promise.all(
@@ -450,7 +452,9 @@ test('three sides hide from each other, and the game master tells one', async ({
     await both(charlie.page, 'three-start');
 
     // Charlie is told of Alpha's unit. Bravo is not, nor is Alpha.
-    await master.page.getByRole('button', { name: /Reveal Units/ }).click();
+    await master.page
+      .getByRole('button', { name: /Reveal or Correct/ })
+      .click();
     const row = master.page.getByTestId(`reveal-side-3-${MINE}`);
     await row.locator('summary').click();
     await both(master.page, 'three-reveal');
