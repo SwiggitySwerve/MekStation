@@ -511,6 +511,8 @@ function applyHitGroup(
         edgePayload,
       ),
     );
+    // Water takes no damage.
+    if (resolvedWeaponData.onlyLegs) return absorbed;
     return appendAbsorbedCoverDamage(
       absorbed,
       input,

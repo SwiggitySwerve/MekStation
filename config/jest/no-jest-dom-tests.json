@@ -331,6 +331,8 @@
   "packages/engine/src/engine/__tests__/targetHexTerrain.test.ts",
   "packages/engine/src/engine/__tests__/thinAir.scenario.test.ts",
   "packages/engine/src/engine/__tests__/torsoLoss.scenario.test.ts",
+  "packages/engine/src/engine/__tests__/underwaterFire.scenario.test.ts",
+  "packages/engine/src/engine/__tests__/underwaterFire.simulator.test.ts",
   "packages/engine/src/engine/__tests__/unitInWater.scenario.test.ts",
   "packages/engine/src/engine/__tests__/unitsLoadTogether.test.ts",
   "packages/engine/src/engine/__tests__/vehicleCrewStun.test.ts",

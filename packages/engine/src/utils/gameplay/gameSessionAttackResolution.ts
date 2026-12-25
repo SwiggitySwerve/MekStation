@@ -471,6 +471,7 @@ function resolveDeclaration(
             ? {
                 modifiers: nemesis.taken.modifiers,
                 calledShotDirection: undefined,
+                onlyLegs: undefined,
               }
             : {}),
         },

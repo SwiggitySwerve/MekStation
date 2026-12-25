@@ -233,6 +233,13 @@ export interface IWeaponStatus {
   readonly airReach?: AirReach;
   /** Set while the ranges are those of the air. */
   readonly inFlight?: boolean;
+  /** How far it shoots under water; absent for one that is silent there. */
+  readonly rangesBelow?: IWeaponStatus['ranges'];
+  /**
+   * Set while the gun is under water (`underwaterGuns.ts`): it fires there,
+   * over the ranges it has below, or not at all.
+   */
+  readonly underWater?: 'fires' | 'silent';
   /** True for represented torpedo weapons that must remain in water. */
   readonly isTorpedo?: boolean;
   /**

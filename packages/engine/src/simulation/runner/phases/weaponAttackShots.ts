@@ -103,6 +103,8 @@ export interface IDeclaredWeaponShot {
   readonly rangeBracket: RangeBracket;
   readonly firingArc: FiringArc;
   readonly targetPartialCover: boolean;
+  /** An underwater shot at a 'Mech standing in the water. */
+  readonly onlyLegs: boolean;
   readonly aimedLocation?: AimedLocation;
   readonly calledShotDirection?: CalledShot;
   readonly damageableCoverProvider: ReturnType<
@@ -589,6 +591,7 @@ function resolveShotOnBoard(
       toHitNumber: declaredAttack.toHitNumber,
       firingArc,
       partialCover: targetPartialCover,
+      onlyLegs: shot.onlyLegs,
       aimedLocation: shot.aimedLocation,
       calledShotDirection: shot.calledShotDirection,
       damageableCoverProvider: shot.damageableCoverProvider,

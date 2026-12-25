@@ -100,6 +100,13 @@ export interface IWeaponAttack {
   readonly extremeRange?: number;
   /** The ranges are those of an aircraft in flight. */
   readonly inFlight?: boolean;
+  /**
+   * Set while the gun is under water (`underwaterGuns.ts`): it fires there,
+   * over the ranges it has below, or not at all.
+   */
+  readonly underWater?: 'fires' | 'silent';
+  /** Under water only the legs of a 'Mech standing in depth 1 can be hit. */
+  readonly onlyLegs?: true;
   /** Is this a cluster weapon? */
   readonly isCluster: boolean;
   /** Cluster size (if cluster weapon) */

@@ -60,6 +60,7 @@ describe('HexMapDisplay combat projection', () => {
               damage: 9,
               ranges: { short: 7, medium: 14, long: 21 },
               isTorpedo: true,
+              underWater: 'fires',
             }),
           ],
         }}

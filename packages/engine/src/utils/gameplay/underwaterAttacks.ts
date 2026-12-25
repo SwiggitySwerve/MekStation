@@ -4,12 +4,14 @@ import type {
   IHexGrid,
   IUnitGameState,
 } from '@/types/gameplay';
+import type { IWeapon } from '@/types/gameplay/CombatWeaponTypes';
 
 import { itemAt } from '@/utils/indexed';
 
 import { hexLine } from './hexMath';
 import { depthUnderSurface } from './movement/fallDrop';
 import { unitSightLevel } from './movement/stacking';
+import { unitUsesMekCover } from './terrainCover';
 import { isUnitUnderWater, unitWaterDepth } from './unitInWater';
 import { waterDepthAtPosition } from './waterDepth';
 
@@ -18,6 +20,7 @@ import { waterDepthAtPosition } from './waterDepth';
 // ComputeToHitIsImpossible.java rejects torpedoes whose LOS leaves water.
 interface IRepresentedWaterWeapon {
   readonly isTorpedo?: boolean;
+  readonly underWater?: IWeapon['underWater'];
 }
 
 interface IRepresentedWaterAttackInput<
@@ -94,38 +97,79 @@ export function isTorpedoWeapon(weapon: IRepresentedWaterWeapon): boolean {
   return weapon.isTorpedo === true;
 }
 
-/**
- * Water covers a unit whose top is below the surface: so also a prone 'Mech
- * or a sealed vehicle in depth 1 (LosEffects.java:777-782). A hex goes by what
- * would stand in it.
- */
-function isRepresentedUnderwaterTarget(
-  grid: IHexGrid,
-  position: IHexCoordinate,
-  target: IUnitGameState | undefined,
-): boolean {
-  return target
-    ? isUnitUnderWater(grid, target, position)
-    : depthUnderSurface(grid, position) > 1;
-}
+/** How much of a unit or a hex the water covers. */
+type WaterOver = 'covered' | 'partly' | 'dry';
 
 /**
- * Whether a torpedo can leave or reach the unit: it stands in the water, or is
- * a ship on it. What hovers over the water or stands on ice or a bridge is out
- * of reach (Compute.java:1391-1465).
+ * Water covers a unit whose top is below the surface: so also a prone 'Mech
+ * or a sealed vehicle in depth 1 (LosEffects.java:777-782). A shot under water
+ * reaches what stands in it or sails on it, not what hovers over it or stands
+ * on ice or a bridge (Compute.java:1391-1465). A hex goes by what would stand
+ * in it, but its ice can be broken from below.
  */
-function isInWater(
+export function waterOver(
   grid: IHexGrid,
   position: IHexCoordinate,
   unit: IUnitGameState | undefined,
-): boolean {
-  if (!unit) return depthUnderSurface(grid, position) > 0;
-  return (
-    unitWaterDepth(grid, unit, position) > 0 ||
-    (unitSightLevel(unit)?.naval === true &&
-      waterDepthAtPosition(grid, position) > 0)
-  );
+): WaterOver {
+  if (!unit) {
+    if (depthUnderSurface(grid, position) > 1) return 'covered';
+    return waterDepthAtPosition(grid, position) > 0 ? 'partly' : 'dry';
+  }
+  if (isUnitUnderWater(grid, unit, position)) return 'covered';
+  return unitWaterDepth(grid, unit, position) > 0 ||
+    (isNaval(unit) && waterDepthAtPosition(grid, position) > 0)
+    ? 'partly'
+    : 'dry';
 }
+
+const isNaval = (unit: IUnitGameState | undefined): boolean =>
+  unit !== undefined && unitSightLevel(unit)?.naval === true;
+
+/** Whether the shot is made under water: a ship has its tubes there. */
+const firesBelow = (
+  weapon: IRepresentedWaterWeapon,
+  attacker: IUnitGameState | undefined,
+): boolean =>
+  weapon.underWater !== undefined ||
+  (isTorpedoWeapon(weapon) && isNaval(attacker));
+
+/**
+ * Why water between the two stops the shot, wherever they are
+ * (Compute.java:1427-1465).
+ */
+export function waterShotBlockedReason(
+  weapon: IRepresentedWaterWeapon,
+  attacker: { readonly unit?: IUnitGameState; readonly over: WaterOver },
+  target: { readonly unit?: IUnitGameState; readonly over: WaterOver },
+): string | undefined {
+  if (!firesBelow(weapon, attacker.unit)) {
+    if (target.over === 'covered') return 'Target underwater, but not weapon.';
+    return isTorpedoWeapon(weapon)
+      ? 'Weapon can only fire underwater.'
+      : undefined;
+  }
+  if (weapon.underWater === 'silent') return 'Weapon cannot fire underwater.';
+  if (target.over === 'dry') return 'Weapon underwater, but not target.';
+  return weapon.underWater && attacker.over === 'partly' && isNaval(target.unit)
+    ? 'Partially submerged mek cannot fire leg weapons at surface naval vessels.'
+    : undefined;
+}
+
+/**
+ * Whether the shot reaches only the legs of its target: one made under water
+ * at a 'Mech that stands with its body above it (ComputeTerrainMods.java:253,
+ * Mek.java:4785-4789, which forgets the center leg of a tripod).
+ */
+export const reachesOnlyLegs = (
+  grid: IHexGrid,
+  weapon: IRepresentedWaterWeapon,
+  attacker: IUnitGameState,
+  target: IUnitGameState,
+): boolean =>
+  firesBelow(weapon, attacker) &&
+  unitUsesMekCover(target) &&
+  waterOver(grid, target.position, target) === 'partly';
 
 function representedTorpedoPathLeavesWater({
   grid,
@@ -150,45 +194,24 @@ export function representedWaterAttackInvalidStateForWeapon({
 }: Omit<IRepresentedWaterAttackInput<IRepresentedWaterWeapon>, 'weapons'> & {
   readonly weapon: IRepresentedWaterWeapon;
 }): IRepresentedWaterAttackInvalidState | undefined {
-  const targetIsUnderwater = isRepresentedUnderwaterTarget(
-    grid,
-    targetPosition,
-    target,
-  );
-
-  if (isTorpedoWeapon(weapon)) {
-    if (
-      !isInWater(grid, attackerPosition, attacker) ||
-      !isInWater(grid, targetPosition, target)
-    ) {
-      return {
-        reason: 'InvalidTarget',
-        details: 'Weapon can only fire underwater.',
-      };
-    }
-    if (
-      representedTorpedoPathLeavesWater({
-        grid,
-        attackerPosition,
-        targetPosition,
-      })
-    ) {
-      return {
-        reason: 'InvalidTarget',
-        details: 'Torpedo path leaves water.',
-      };
-    }
-    return undefined;
-  }
-
-  if (targetIsUnderwater) {
-    return {
-      reason: 'InvalidTarget',
-      details: 'Target underwater, but not weapon.',
-    };
-  }
-
-  return undefined;
+  const details =
+    waterShotBlockedReason(
+      weapon,
+      {
+        unit: attacker,
+        over: waterOver(grid, attackerPosition, attacker),
+      },
+      { unit: target, over: waterOver(grid, targetPosition, target) },
+    ) ??
+    (isTorpedoWeapon(weapon) &&
+    representedTorpedoPathLeavesWater({
+      grid,
+      attackerPosition,
+      targetPosition,
+    })
+      ? 'Torpedo path leaves water.'
+      : undefined);
+  return details ? { reason: 'InvalidTarget', details } : undefined;
 }
 
 export function representedWaterAttackInvalidState<

@@ -556,6 +556,7 @@ describe('AttackAI shot-planning parity (Phase 2 Seam 3)', () => {
         damage: 12,
         heat: 4,
         isTorpedo: true,
+        underWater: 'fires',
       });
       const attacker = makeUnit({
         unitId: 'a-water',
