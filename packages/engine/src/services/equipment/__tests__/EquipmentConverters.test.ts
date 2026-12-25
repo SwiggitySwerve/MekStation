@@ -15,6 +15,7 @@ import {
   convertWeapon,
   type IRawWeaponData,
 } from '@/services/equipment/EquipmentConverters';
+import { parseAmmoCategory } from '@/services/equipment/EquipmentParsers';
 
 function makeRawWeapon(
   overrides: Partial<IRawWeaponData> = {},
@@ -65,4 +66,8 @@ describe('convertWeapon — ranges boundary', () => {
     );
     expect(weapon.ranges).toBeUndefined();
   });
+});
+
+it('keeps the Energy ammunition category', () => {
+  expect(parseAmmoCategory('Energy')).toBe('Energy');
 });
