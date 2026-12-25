@@ -54,7 +54,7 @@ export interface IMaintenanceBreakage {
 }
 
 /** Whether the record already lists this item as out of use. */
-function isBroken(
+export function isBroken(
   { destroyedComponents }: IUnitCombatState,
   part: ICheckedPart,
 ): boolean {
@@ -77,7 +77,8 @@ function isBroken(
   );
 }
 
-const hitOn = (
+/** The hit that takes this part out of use. */
+export const hitOn = (
   { slotCount: _, ...part }: ICheckedPart,
   effect = 'Maintenance damage',
 ) => ({ ...part, effect, destroyed: true });
