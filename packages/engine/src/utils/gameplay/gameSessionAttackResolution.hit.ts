@@ -610,6 +610,7 @@ function applyHitGroup(
     previousDestroyedLocations: damageState.destroyedLocations,
     turn: input.turn,
     targetId: input.targetId,
+    d6Roller,
   });
   const criticals = emitDamageCriticalEvents({
     session: currentSession,

@@ -19,6 +19,7 @@ import { turretTurnPayload } from '@/utils/gameplay/gameSessionVehiclePivot';
 import { applyFacingChanged } from '@/utils/gameplay/gameState/actionLocking';
 import { isSmallUnit } from '@/utils/gameplay/infantry/identity';
 import { sensorsDestroyedReason } from '@/utils/gameplay/sensorDamage';
+import { getUnitOperability } from '@/utils/gameplay/unitOperability';
 import {
   canClearTurretJam,
   turretJamClearedEvent,
@@ -275,8 +276,7 @@ function antiMekOrder(
   return chooseAntiMekOrder({
     unit,
     enemies: units.filter(
-      (enemy) =>
-        enemy.side !== unit.side && !enemy.destroyed && !enemy.hasRetreated,
+      (enemy) => enemy.side !== unit.side && getUnitOperability(enemy).onField,
     ),
     attack,
     weapons: options.weaponsByUnit?.get(unit.id) ?? [],

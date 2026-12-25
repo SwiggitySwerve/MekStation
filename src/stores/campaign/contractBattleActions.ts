@@ -3,6 +3,7 @@ import type { ICampaign } from '@/types/campaign/Campaign';
 
 import { selectActiveContracts } from '@/lib/campaign/campaignCommandSelectors';
 import {
+  ALREADY_FOUGHT,
   openBattles,
   refuseBattle,
   waitingResult,
@@ -63,7 +64,7 @@ export function declineContractBattle(
     if (
       waitingResult(battle, getCampaignStore().getState().pendingBattleOutcomes)
     )
-      return 'This battle was fought. Its result is waiting to be applied.';
+      return ALREADY_FOUGHT;
     return {
       missions: new Map(campaign.missions).set(
         contractId,
