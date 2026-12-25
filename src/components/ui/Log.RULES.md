@@ -9,6 +9,7 @@ Every log in the app is built from `LogRow` and `LogHeading` in [`Log.tsx`](Log.
 - Without its tooltips a row must still tell what happened. Where the icon alone does not (tired or exhausted, retired or on leave, a bonus or a payment), a short word stands beside it: `shown` in [`campaignLogLine.ts`](../campaign/campaignLogLine.ts). The names on both sides of an icon keep a gap, and commas, full stops and opening brackets between icons go.
 - Keep a word only when no icon is clear without it, for example a rare event or a reason. Then use as few words as possible.
 - Why a battle ended keeps its words beside the icon. Headings, table columns and the label over a figure stay words: they are not log rows.
+- ECM, C3, TAG and Narc are names of equipment: they stay beside their icon.
 - The name of a unit, a person or an item never loses a word to an icon. Match a standard word at its fixed place in the message, and test the pattern with a name that contains the word.
 - An icon always has its word as a tooltip (`title`) and for screen readers. `KindSign` gives both.
 - Draw the icon with `LogSign`. It keeps the word for screen readers and for search, and the row's tooltip gives the full sentence.
