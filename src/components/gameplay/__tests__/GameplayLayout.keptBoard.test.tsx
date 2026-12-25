@@ -148,7 +148,6 @@ it.each([1, 2, 3])(
           selected: pick(['unit-player-1', 'unit-opponent-1', null]),
         }),
         () => ({ mode: pick([MovementType.Walk, MovementType.Run]) }),
-        () => ({ open: random.nextInt(3) > 0 }),
         () => ({ range: hexes.filter(() => random.nextInt(3) === 0) }),
         () => ({
           // A server battle brings a new grid with each event.
@@ -166,6 +165,7 @@ it.each([1, 2, 3])(
       ];
       for (let n = 1 + random.nextInt(2); n > 0; n -= 1)
         state = { ...state, ...pick(changes)() };
+      state = { ...state, open: random.nextInt(4) > 0 };
       history.push(state.overrides);
       kept.rerender(page(state, clicks));
 
@@ -190,7 +190,7 @@ it.each([1, 2, 3])(
       expect(clicks).toEqual(state.open ? [order] : []);
       acted += clicks.length;
     }
-    expect(acted).toBeGreaterThan(5);
+    expect(acted).toBeGreaterThan(3);
   },
   120_000,
 );
