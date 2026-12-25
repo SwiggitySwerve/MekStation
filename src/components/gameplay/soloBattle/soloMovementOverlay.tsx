@@ -21,7 +21,10 @@ import {
 import { GameSide, MovementType } from '@/types/gameplay';
 
 import { MovementBands } from '../turnSequence/MovementBandsLayer';
-import { visibleMovementTraces } from '../turnSequence/movementTraceModel';
+import {
+  previewBackwardLegs,
+  visibleMovementTraces,
+} from '../turnSequence/movementTraceModel';
 import { MovementTraces } from '../turnSequence/MovementTraces';
 import { reachableDestinations } from './soloBattleBoard.model';
 
@@ -62,6 +65,8 @@ export interface ISoloMovementOverlayProps {
   readonly moverId: string | null;
   readonly previewPath?: readonly IHexCoordinate[];
   readonly previewMode: MovementType;
+  /** The previewed move is walked backwards. */
+  readonly previewBackward?: boolean;
 }
 
 /** Bands for the active mover under every visible route, pending or locked. */
@@ -74,6 +79,7 @@ export function SoloMovementOverlay({
   moverId,
   previewPath,
   previewMode,
+  previewBackward,
 }: ISoloMovementOverlayProps): React.ReactElement {
   const bands = useMemo(
     () =>
@@ -91,6 +97,8 @@ export function SoloMovementOverlay({
           GameSide.Player,
           moverId ? previewPath : undefined,
           previewMode,
+          undefined,
+          previewBackwardLegs([], previewPath ?? [], previewBackward === true),
         )}
       />
     </>

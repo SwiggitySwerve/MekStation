@@ -18,6 +18,7 @@ import {
   GameEventType,
   GameSide,
   LockState,
+  type Facing,
   MovementType,
   type IGameEvent,
   type IGameSession,
@@ -26,8 +27,12 @@ import {
 } from '@/types/gameplay';
 import { TerrainType } from '@/types/gameplay/TerrainTypes';
 import { diceRollerFromD6 } from '@/utils/gameplay/diceTypes';
+import { createUnitFellEvent } from '@/utils/gameplay/gameEvents/statusChecksUnitState';
+import { createCriticalHitResolvedEvent } from '@/utils/gameplay/gameEvents/statusCritical';
 import {
   advancePhase,
+  appendEvent,
+  attemptStandUp,
   createGameSession,
   rollInitiative,
   startGame,
@@ -65,6 +70,34 @@ interface IScene {
   readonly sequencedTurns?: boolean;
   /** Route indexes under shallow water. */
   readonly water?: readonly number[];
+  readonly optionalRules?: readonly string[];
+  /** Route index the first order goes to. */
+  readonly target?: number;
+}
+
+/** `session` with that many gyro criticals on `m1`. */
+function withGyroHits(session: IGameSession, hits: number): IGameSession {
+  const { id, currentState } = session;
+  let hit = session;
+  for (let slotIndex = 0; slotIndex < hits; slotIndex++) {
+    hit = appendEvent(
+      hit,
+      createCriticalHitResolvedEvent({
+        gameId: id,
+        sequence: hit.events.length,
+        turn: currentState.turn,
+        phase: currentState.phase,
+        unitId: 'm1',
+        location: 'center_torso',
+        slotIndex,
+        componentType: 'gyro',
+        componentName: 'Gyro',
+        effect: 'Gyro hit',
+        destroyed: true,
+      }),
+    );
+  }
+  return hit;
 }
 
 /** `m1` sets out three hexes ahead and fails its roll in water in the first. */
@@ -73,13 +106,15 @@ function scene({
   movementType = MovementType.Walk,
   sequencedTurns,
   water = [1],
+  optionalRules = [],
+  target = 2,
 }: IScene = {}) {
   let session = createGameSession(
     {
       mapRadius: 8,
       turnLimit: 0,
       victoryConditions: ['elimination'],
-      optionalRules: [],
+      optionalRules,
     },
     [unit('m1', GameSide.Player), unit('opp', GameSide.Opponent)],
     sequencedTurns ? { sequencedTurns } : undefined,
@@ -137,7 +172,7 @@ function scene({
       diceRoller: roller,
     });
   // Each die of the terrain roll reads a pair; 1 + 1 fails in shallow water.
-  const fell = order(session, 2, movementType, dice([1, 1, 1, 1]));
+  const fell = order(session, target, movementType, dice([1, 1, 1, 1]));
   return { session, fell, order, grid, movementByUnit, route, facing };
 }
 
@@ -212,10 +247,12 @@ describe('moving on after a fall', () => {
     });
   });
 
-  it('ends the move at once when too little MP is left to stand', () => {
+  it('ends the move at once when no MP is left', () => {
     const { fell } = scene({
-      capability: { walkMP: 2, runMP: 3, jumpMP: 0 },
+      capability: { walkMP: 1, runMP: 2, jumpMP: 0 },
       movementType: MovementType.Run,
+      // The water hex takes the whole run.
+      target: 1,
     });
 
     expect(fell.events.map((event) => event.type)).toContain(
@@ -404,5 +441,252 @@ describe('moving on after a fall', () => {
     const stood = order(fell, 2, MovementType.Walk);
     expect(seenByOpponent(stood)).toEqual([3, 5]);
     expect(m1(stood).lockState).toBe(LockState.Locked);
+  });
+});
+
+/** A turn in the hex by `hexsides`, staying prone unless told otherwise. */
+function turn(
+  made: Pick<ReturnType<typeof scene>, 'grid' | 'movementByUnit'>,
+  from: IGameSession,
+  hexsides: number,
+  movementType = MovementType.Walk,
+  stayProne = true,
+) {
+  const { position, facing } = m1(from);
+  return applyInteractiveSessionMovement({
+    session: from,
+    grid: made.grid,
+    movementByUnit: made.movementByUnit,
+    unitId: 'm1',
+    to: position,
+    facing: ((facing + hexsides) % 6) as Facing,
+    movementType,
+    ...(stayProne ? { stayProne } : {}),
+    diceRoller: dice([]),
+  });
+}
+
+/** A unit that begins its movement on the ground, with `damage` to it. */
+function lyingProne(
+  capability = { walkMP: 6, runMP: 9, jumpMP: 0 },
+  gyroHits = 0,
+) {
+  const made = scene({ capability, water: [] });
+  const { id, currentState } = made.session;
+  const context = () => ({
+    gameId: id,
+    sequence: lying.events.length,
+    turn: currentState.turn,
+    phase: currentState.phase,
+    unitId: 'm1',
+  });
+  let lying = made.session;
+  lying = appendEvent(
+    lying,
+    createUnitFellEvent({
+      ...context(),
+      fallDamage: 0,
+      newFacing: m1(made.session).facing,
+      pilotDamage: 0,
+    }),
+  );
+  return { ...made, lying: withGyroHits(lying, gyroHits) };
+}
+
+const refusal = (session: IGameSession) => {
+  const last = session.events.at(-1)!;
+  return last.type === GameEventType.MovementInvalid
+    ? (last.payload as { details?: string }).details
+    : undefined;
+};
+
+const added = (before: IGameSession, after: IGameSession) =>
+  after.events.slice(before.events.length).map((event) => event.type);
+
+describe('turning while prone', () => {
+  it('turns in the hex and stays prone, 1 MP a hexside, with no stand roll', () => {
+    const made = scene();
+
+    const turned = turn(made, made.fell, 3);
+
+    // 2 spent before the fall and 3 hexsides.
+    expect(declarations(turned).at(-1)).toMatchObject({
+      stayProne: true,
+      mpUsed: 5,
+      hexesMoved: 1,
+    });
+    expect(added(made.fell, turned)).toEqual([
+      GameEventType.MovementDeclared,
+      GameEventType.MovementLocked,
+    ]);
+    expect(m1(turned)).toMatchObject({
+      prone: true,
+      facing: (m1(made.fell).facing + 3) % 6,
+      lockState: LockState.Locked,
+    });
+    expect(heatOf(turned)).toBe(1);
+    expect(deriveState(turned.id, turned.events)).toEqual(turned.currentState);
+    const registry = new ReplaySchemaRegistry({
+      events: COMBAT_MOVEMENT_BASELINE_SCHEMA_PACK,
+    });
+    const saved = JSON.parse(
+      JSON.stringify(turned.events.at(-2)!.payload),
+    ) as unknown;
+    expect(
+      registry.upcast(GameEventType.MovementDeclared, 1, saved).payload,
+    ).toEqual(saved);
+  });
+
+  it('pays for the turn from the gait and refuses what it cannot take', () => {
+    const made = lyingProne({ walkMP: 1, runMP: 2, jumpMP: 3 });
+
+    expect(refusal(turn(made, made.lying, 2))).toMatch(/only 1 MP is left/);
+    const ran = turn(made, made.lying, 2, MovementType.Run);
+    expect(declarations(ran).at(-1)).toMatchObject({
+      mpUsed: 2,
+      heatGenerated: 2,
+    });
+    expect(m1(ran).prone).toBe(true);
+    expect(refusal(turn(made, made.lying, 0))).toBe(
+      'Choose a new facing to turn while prone',
+    );
+    expect(refusal(turn(made, made.lying, 1, MovementType.Jump))).toBe(
+      'A prone unit turns at a walk or a run',
+    );
+    const standing = scene({ water: [] });
+    expect(refusal(turn(standing, standing.session, 1))).toBe(
+      'Only a prone unit may turn while prone',
+    );
+  });
+
+  it('allows one hexside with a destroyed gyro, and only as the first MP', () => {
+    const made = lyingProne(undefined, 2);
+    const gyroLess =
+      'With a destroyed gyro a prone unit turns one hexside only, before using other MP';
+
+    expect(m1(turn(made, made.lying, 1)).lockState).toBe(LockState.Locked);
+    expect(refusal(turn(made, made.lying, 2))).toBe(gyroLess);
+    const fallen = scene();
+    const broken = withGyroHits(fallen.fell, 2);
+    expect(refusal(turn(fallen, broken, 1))).toBe(gyroLess);
+  });
+
+  it('lets a unit with less than a stand left turn, and the computer ends', () => {
+    const made = scene({
+      capability: { walkMP: 2, runMP: 3, jumpMP: 0 },
+      movementType: MovementType.Run,
+    });
+    expect(m1(made.fell).lockState).toBe(LockState.Planning);
+
+    // Standing needs 2 MP and 1 is left.
+    const stand = turn(made, made.fell, 1, MovementType.Run, false);
+    expect(stand.events.at(-1)?.type).toBe(GameEventType.MovementInvalid);
+    expect(m1(turn(made, made.fell, 1, MovementType.Run)).lockState).toBe(
+      LockState.Locked,
+    );
+
+    const acted = executeAuthoritativeAIMovement({
+      session: made.fell,
+      grid: made.grid,
+      movementByUnit: made.movementByUnit,
+      unitId: 'm1',
+      unit: m1(made.fell),
+      capability: made.movementByUnit.get('m1')!,
+      botPlayer: undefined as never,
+      weaponsByUnit: new Map(),
+      gunneryByUnit: new Map(),
+      d6Roller: () => 1,
+    });
+    expect(added(made.fell, acted)).toEqual([GameEventType.MovementLocked]);
+  });
+});
+
+describe('sprinting after a fall', () => {
+  const rules = { optionalRules: ['tacops_sprint'], water: [1] };
+  const sprintCapability = {
+    walkMP: 4,
+    runMP: 6,
+    jumpMP: 0,
+    movementHeatProfile: 'mek' as const,
+  };
+
+  it('stands and sprints on within the sprint MP left', () => {
+    const made = scene({ ...rules, capability: sprintCapability });
+
+    // 2 spent, 2 to stand and 3 hexes: past the run of 6, within the sprint.
+    const sprinted = made.order(made.fell, 4, MovementType.Sprint);
+
+    expect(declarations(sprinted).at(-1)).toMatchObject({
+      movementType: MovementType.Sprint,
+      mpUsed: 7,
+      standUpSucceeded: true,
+    });
+    expect(m1(sprinted).lockState).toBe(LockState.Locked);
+    expect(heatOf(sprinted)).toBe(3);
+  });
+
+  it('refuses a sprint after standing with the separate order', () => {
+    const made = scene({ ...rules, capability: sprintCapability });
+    const stood = attemptStandUp(
+      made.fell,
+      'm1',
+      dice([]),
+      'normal',
+      sprintCapability,
+    );
+    expect(m1(stood).prone).toBe(false);
+
+    const sprinted = made.order(stood, 2, MovementType.Sprint);
+
+    expect(refusal(sprinted)).toMatch(/choose Sprint while still prone/);
+    expect(
+      deriveReachableHexes(
+        m1(stood),
+        MovementType.Sprint,
+        made.grid,
+        sprintCapability,
+        'normal',
+        { optionalRules: rules.optionalRules, hasJustStood: true },
+      ),
+    ).toEqual([]);
+  });
+});
+
+it('records a stand in the simulator as the computer records it', () => {
+  const made = lyingProne();
+  const events: IGameEvent[] = [];
+
+  const after = runMovementUnitTurn({
+    currentState: made.lying.currentState,
+    unitId: 'm1',
+    botPlayer: { playMovementPhase: () => null } as never,
+    grid: made.grid,
+    events,
+    gameId: made.lying.id,
+    movementCapabilitiesByUnit: made.movementByUnit,
+    d6Roller: () => 6,
+  });
+  const live = executeAuthoritativeAIMovement({
+    session: made.lying,
+    grid: made.grid,
+    movementByUnit: made.movementByUnit,
+    unitId: 'm1',
+    unit: m1(made.lying),
+    capability: made.movementByUnit.get('m1')!,
+    botPlayer: { playMovementPhase: () => null } as never,
+    weaponsByUnit: new Map(),
+    gunneryByUnit: new Map(),
+    d6Roller: () => 6,
+  });
+
+  const recorded = (list: readonly IGameEvent[]) =>
+    list
+      .filter((event) => event.type === GameEventType.MovementDeclared)
+      .map((event) => event.payload);
+  expect(recorded(events)).toHaveLength(1);
+  expect(recorded(events)).toEqual(recorded(live.events));
+  expect(after.units.m1).toMatchObject({
+    prone: false,
+    movementThisTurn: MovementType.Walk,
   });
 });

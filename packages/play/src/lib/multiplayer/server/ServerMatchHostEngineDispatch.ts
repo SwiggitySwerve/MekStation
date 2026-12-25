@@ -46,7 +46,12 @@ const ENGINE_INTENT_HANDLERS: EngineIntentHandlers = {
       );
       return;
     }
-    if (intent.backward || intent.backwardHexes || intent.shakeOffSwarm) {
+    if (
+      intent.backward ||
+      intent.backwardHexes ||
+      intent.shakeOffSwarm ||
+      intent.stayProne
+    ) {
       session.applyMovement(
         intent.unitId,
         intent.to,
@@ -58,6 +63,7 @@ const ENGINE_INTENT_HANDLERS: EngineIntentHandlers = {
           backward: intent.backward,
           backwardHexes: intent.backwardHexes,
           shakeOffSwarm: intent.shakeOffSwarm,
+          stayProne: intent.stayProne,
         },
       );
     } else if (intent.path) {
@@ -77,6 +83,16 @@ const ENGINE_INTENT_HANDLERS: EngineIntentHandlers = {
   },
   GoProne: (session, intent) => {
     session.goProne(intent.unitId);
+  },
+  ChangeAltitude: (session, intent) => {
+    const before = session.getSession().events.length;
+    session.changeAltitude(intent.unitId, intent.direction);
+    // The engine records nothing for an order it does not accept.
+    if (session.getSession().events.length === before) {
+      throw new GameplayActionRefused(
+        'This unit cannot change altitude that way now',
+      );
+    }
   },
   ActivateMovementEnhancement: (session, intent) => {
     session.activateMovementEnhancement(intent.unitId, intent.enhancement);

@@ -103,6 +103,7 @@ function adaptedUnitOptionalState(
 ): Partial<IAdaptedUnit> {
   const {
     landMP,
+    landedMP,
     hardenedLegArmor,
     movementMode,
     movementHeatProfile,
@@ -118,6 +119,7 @@ function adaptedUnitOptionalState(
 
   return {
     ...(landMP !== undefined ? { landMP } : {}),
+    ...(landedMP !== undefined ? { landedMP } : {}),
     ...(hardenedLegArmor ? { hardenedLegArmor } : {}),
     ...(movementMode ? { movementMode } : {}),
     ...(movementHeatProfile ? { movementHeatProfile } : {}),

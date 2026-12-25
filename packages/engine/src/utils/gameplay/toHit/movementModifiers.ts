@@ -12,18 +12,29 @@ import { ATTACKER_MOVEMENT_MODIFIERS, TMM_BRACKETS } from './constants';
 
 export function calculateAttackerMovementModifier(
   movementType: MovementType,
-  attacker?: Pick<IAttackerState, 'unitType' | 'combatStateKind'>,
+  attacker?: Pick<
+    IAttackerState,
+    'unitType' | 'combatStateKind' | 'skiddedThisTurn'
+  >,
 ): IToHitModifierDetail {
   // MegaMek 48fcb2f64, Compute.java:2791-2794, before the Jumping Jack branch.
   const infantry = attacker && infantryKind(attacker);
-  const value = infantry ? 0 : ATTACKER_MOVEMENT_MODIFIERS[movementType];
+  // A skid replaces the walk or run number with +3 (Compute.java:2811-2812).
+  const skidded = !infantry && attacker?.skiddedThisTurn === true;
+  const value = infantry
+    ? 0
+    : skidded
+      ? 3
+      : ATTACKER_MOVEMENT_MODIFIERS[movementType];
   return {
     name: 'Attacker Movement',
     value,
     source: 'attacker_movement',
     description: infantry
       ? 'Infantry movement has no attack penalty'
-      : `Attacker ${movementType}: +${value}`,
+      : skidded
+        ? `Attacker ran and skidded: +${value}`
+        : `Attacker ${movementType}: +${value}`,
   };
 }
 

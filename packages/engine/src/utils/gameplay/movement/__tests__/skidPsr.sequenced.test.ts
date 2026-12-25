@@ -144,10 +144,10 @@ describe('planSkiddingPSRs in sequenced-turn battles', () => {
       { at: A, source: 'movement-step:1', modifier: -1 },
       { at: B, source: 'movement-step:3', modifier: -1 },
     ]);
-    // Producers 1-3 keep their recorded starting-rotation checks.
+    // Producers 1-3 skip the starting rotations too.
     expect(
       skids({ terrain, steps, sequenced: false, startsAfterStanding: true }),
-    ).toHaveLength(3);
+    ).toEqual([{ at: B, source: 'movement-step:3', modifier: -1 }]);
   });
 
   it('treats a bridge hex as pavement only in sequenced-turn battles', () => {

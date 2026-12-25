@@ -22,6 +22,7 @@ import type { IObjectiveMarker } from '@/types/scenario/ScenarioInterfaces';
 import type { ITacticalMapProjectionFrame } from '@/utils/gameplay/tacticalMapProjection';
 
 import type { WaypointLayerProps } from '../overlays/WaypointLayer';
+import type { IMovementTrace } from '../turnSequence/movementTraceModel';
 import type { IOverlayLayerAvailability } from './HexMapDisplay.optionalLayers';
 import type { MapInteractionState } from './useMapInteraction';
 import type { IMapMenuRequest } from './useMapMenuTrigger';
@@ -87,6 +88,8 @@ export interface HexMapDisplayProps {
   effectSvgChildren?: ReactNode;
   /** Draft waypoints share space with unit names. */
   waypoints?: WaypointLayerProps;
+  /** Drawn routes whose backwards marks the unit names keep clear of. */
+  movementTraces?: readonly IMovementTrace[];
   /** SVG drawn in the map group above units, effects and heading plates. */
   foregroundSvgChildren?: ReactNode;
   /**

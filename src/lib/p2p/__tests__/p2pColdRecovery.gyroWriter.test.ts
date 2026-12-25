@@ -148,6 +148,7 @@ describe('P2P channel logs cold-recover after a destroyed-gyro command', () => {
       advancePhase: () => broadcastNew(() => source.advancePhase()),
       stand: (unitId) => broadcastNew(() => source.attemptStandUp(unitId)),
       goProne: (unitId) => broadcastNew(() => source.goProne(unitId)),
+      changeAltitude: () => undefined,
       activateMovementEnhancement: (unitId, enhancement) =>
         broadcastNew(() =>
           source.activateMovementEnhancement(unitId, enhancement),

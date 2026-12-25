@@ -26,6 +26,7 @@ export {
   buildEjectIntent,
   buildEndPhaseIntent,
   buildGoProneIntent,
+  buildChangeAltitudeIntent,
   buildRequestSpotIntent,
   buildStandIntent,
   buildTorsoTwistIntent,
@@ -50,6 +51,8 @@ export interface IDeclareMovementIntentPayload {
   /** The unit walks backwards. */
   readonly backward?: boolean;
   readonly backwardHexes?: readonly number[];
+  /** A prone unit turns in its hex and does not get up. */
+  readonly stayProne?: boolean;
 }
 
 export interface IStandIntentPayload {
@@ -58,6 +61,11 @@ export interface IStandIntentPayload {
 
 export interface IGoProneIntentPayload {
   readonly unitId: string;
+}
+
+export interface IChangeAltitudeIntentPayload {
+  readonly unitId: string;
+  readonly direction: 'up' | 'down';
 }
 
 export interface IActivateMovementEnhancementIntentPayload {
@@ -150,6 +158,7 @@ export function asMovementPayload(
     ...(Array.isArray(payload.backwardHexes)
       ? { backwardHexes: payload.backwardHexes.map(Number) }
       : {}),
+    ...(payload.stayProne === true ? { stayProne: true } : {}),
   };
 }
 
@@ -169,6 +178,17 @@ export function asGoPronePayload(
     return null;
   }
   return { unitId: payload.unitId };
+}
+
+export function asChangeAltitudePayload(
+  payload: unknown,
+): IChangeAltitudeIntentPayload | null {
+  if (!isRecord(payload)) return null;
+  if (typeof payload.unitId !== 'string' || payload.unitId.length === 0) {
+    return null;
+  }
+  if (payload.direction !== 'up' && payload.direction !== 'down') return null;
+  return { unitId: payload.unitId, direction: payload.direction };
 }
 
 export function asActivateMovementEnhancementPayload(

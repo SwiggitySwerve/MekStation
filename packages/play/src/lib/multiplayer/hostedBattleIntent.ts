@@ -3,6 +3,7 @@ import type { IGameIntent } from '@/types/gameplay';
 
 import {
   activateMovementEnhancementIntent,
+  changeAltitudeIntent,
   clearTurretJamIntent,
   clearWeaponJamIntent,
   chooseC3NetworkIntent,
@@ -64,6 +65,10 @@ export function hostedBattleIntent(
     case 'UnitOrder': {
       const { unitId, order: given } = order;
       return unitOrderIntent(peer, { unitId, order: given });
+    }
+    case 'ChangeAltitude': {
+      const { unitId, direction } = order;
+      return changeAltitudeIntent(peer, { unitId, direction });
     }
     case 'ActivateMovementEnhancement': {
       const { unitId, enhancement } = order;

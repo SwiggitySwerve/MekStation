@@ -3,18 +3,38 @@ import type {
   IUnitGameState,
 } from '@/types/gameplay';
 
+import { GroundMotionType } from '@/types/unit/BaseUnitInterfaces';
+
 import { hasSPA } from '../spaModifiers';
 
-/** The part of a battle's conditions that a 'Mech's piloting roll reads. */
+/** The part of a battle's conditions that a piloting or driving roll reads. */
 type IPilotingWeather = Pick<
   IEnvironmentalConditions,
   'precipitation' | 'wind'
 >;
 
 /**
+ * What a strong wind adds: 2 for a hovercraft, VTOL or WiGE, nothing for a
+ * tracked or wheeled vehicle, 1 for anything that is not a vehicle
+ * (PlanetaryConditions.java:383-389).
+ */
+function strongWindPenalty(motionType: GroundMotionType | undefined): number {
+  switch (motionType) {
+    case undefined:
+      return 1;
+    case GroundMotionType.HOVER:
+    case GroundMotionType.VTOL:
+    case GroundMotionType.WIGE:
+      return 2;
+    default:
+      return 0;
+  }
+}
+
+/**
  * Of this game's condition values, `heavy_rain` is MegaMek's heavy rain and
- * `strong` wind its strong gale, +1 each for a 'Mech. Light rain and a
- * moderate wind cost a 'Mech nothing. `snow` states no depth, and MegaMek
+ * `strong` wind its strong gale. Light rain and a moderate wind cost
+ * nothing. `snow` states no depth, and MegaMek
  * penalizes only heavy snow, so it costs nothing (MegaMek 48fcb2f64
  * PlanetaryConditions.java:353-410).
  */
@@ -62,6 +82,7 @@ export function weatherPilotingModifiers(
   weather: IPilotingWeather | undefined,
   pilotAbilities: readonly string[],
   designatedEnvironment: string | undefined,
+  vehicleMotionType?: GroundMotionType,
 ): readonly { readonly name: string; readonly value: number }[] {
   if (!weather || hasSPA(pilotAbilities, 'allweather')) return [];
   const specialty = hasSPA(pilotAbilities, 'env_specialist')
@@ -75,8 +96,10 @@ export function weatherPilotingModifiers(
       modifiers.push({ name: 'Environmental Specialist (Rain)', value: -1 });
     }
   }
-  if (weather.wind === 'strong') {
-    modifiers.push({ name: 'Strong wind', value: 1 });
+  const wind =
+    weather.wind === 'strong' ? strongWindPenalty(vehicleMotionType) : 0;
+  if (wind > 0) {
+    modifiers.push({ name: 'Strong wind', value: wind });
     if (specialty === 'wind' && weather.precipitation === 'none') {
       modifiers.push({ name: 'Environmental Specialist (Wind)', value: -1 });
     }

@@ -73,6 +73,11 @@ import {
 import { passPhaseActivation } from '@/utils/gameplay/gameSessionCore';
 import { getGmCorrectionRefusal } from '@/utils/gameplay/gmCorrectionRules';
 import { withHullBreaches } from '@/utils/gameplay/hullBreach';
+import {
+  altitudeOrderPatch,
+  checkedMovementStatePatch,
+  type AltitudeDirection,
+} from '@/utils/gameplay/movement/altitudeOrder';
 import { battleMissionOpening } from '@/utils/gameplay/objectives/battleMission';
 import { recordedMission } from '@/utils/gameplay/objectives/missionCondition';
 import { cloneRecoveredGameConfig } from '@/utils/gameplay/recoveredGameConfig';
@@ -868,6 +873,33 @@ export class InteractiveSession
   ): void => {
     assertActiveUnit(this.session, unitId);
     this.assertActiveForAction();
+    const checked = checkedMovementStatePatch(
+      this.session,
+      this.grid,
+      this.getMovementCapability(unitId),
+      unitId,
+      patch,
+    );
+    if (!checked) return;
+    applyInteractiveSessionRuntimeMovementStateCommand(
+      this.runtimeContext,
+      unitId,
+      checked,
+    );
+  };
+
+  /** Climb or descend one level, if the unit may (`altitudeOrder.ts`). */
+  changeAltitude = (unitId: string, direction: AltitudeDirection): void => {
+    assertActiveUnit(this.session, unitId);
+    this.assertActiveForAction();
+    const patch = altitudeOrderPatch(
+      this.session,
+      this.grid,
+      this.getMovementCapability(unitId),
+      unitId,
+      direction,
+    );
+    if (!patch) return;
     applyInteractiveSessionRuntimeMovementStateCommand(
       this.runtimeContext,
       unitId,

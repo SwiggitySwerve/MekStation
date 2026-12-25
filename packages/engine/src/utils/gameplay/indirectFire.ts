@@ -58,6 +58,8 @@ export interface ISpotterCandidate {
   readonly position: IHexCoordinate;
   /** Movement type this turn */
   readonly movementType: MovementType;
+  /** A failed skid roll this turn. */
+  readonly skiddedThisTurn?: boolean;
   /** Explicit TacOps Sprint state. */
   readonly sprintedThisTurn?: boolean;
   /** Charging or jumping onto a target: it has no firing turn to spot in. */
@@ -279,6 +281,8 @@ export function calculateSpotterMovementPenalty(
   candidate: ISpotterCandidate,
 ): number {
   if (candidate.isInfantry === true) return 0;
+  // A skid counts as a run (Compute.java:2863-2866).
+  if (candidate.skiddedThisTurn === true) return 2;
 
   switch (candidate.movementType) {
     case MovementType.Walk:
@@ -613,7 +617,9 @@ export function resolveIndirectFire(
   if (spotterResult) {
     // LOS spotter found — basis='los'. FO SPA cancels the spotter-walked +1.
     const { spotter, losResult } = spotterResult;
-    const spotterWalked = spotter.movementType === MovementType.Walk;
+    const spotterWalked =
+      spotter.movementType === MovementType.Walk &&
+      spotter.skiddedThisTurn !== true;
     // Forward Observer SPA cancels the +1 spotter-walked add. The base +1
     // indirect-fire penalty still applies, and run/jump spotter penalties are
     // left intact until those SPA interactions are represented explicitly.
