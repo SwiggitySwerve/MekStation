@@ -1031,6 +1031,7 @@ describe('campaign unit max-state population', () => {
             },
           },
           crewRole: CampaignPersonnelRole.PILOT,
+          mechCrew: null,
         }),
       };
 

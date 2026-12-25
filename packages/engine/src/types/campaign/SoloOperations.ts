@@ -122,6 +122,8 @@ export interface ISoloRosterUnit extends IUnitReadiness {
   readonly crewRole?: CampaignPersonnelRole;
   /** A vehicle's full crew; absent for other units and while not known. */
   readonly crewSize?: number;
+  /** Whom a 'Mech's cockpit seats; null for one pilot. */
+  readonly mechCrew?: IUnitMaxState['mechCrew'];
 }
 export interface ISoloOperationDesk {
   readonly campaignId: string;

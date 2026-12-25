@@ -16,6 +16,7 @@ import { z } from 'zod';
 
 import type { ICampaignAuthoritativeState } from '@/types/campaign/CampaignSync';
 import type { IPilotSkills } from '@/types/pilot';
+import type { MechCrewType } from '@/types/pilot/MechCrewType';
 
 import { _resetRateLimitBucketsForTests } from '@/lib/api/security';
 import {
@@ -88,7 +89,9 @@ export interface IRosterSeed {
   readonly recruit?: IPilotSkills & {
     readonly abilityIds?: readonly string[];
   };
-  /** Offer data of a vehicle's further crew; their ids are `crew-<unit>-<n>`. */
+  /** The seats the campaign knows the 'Mech to have. */
+  readonly mechCrew?: MechCrewType;
+  /** Offer data of the unit's further crew; their ids are `crew-<unit>-<n>`. */
   readonly crew?: readonly IPilotSkills[];
 }
 
@@ -152,6 +155,27 @@ async function seedCampaign(
     options: {
       ...base.options,
       useFatigue: [...host, ...guest].some((u) => u.fatigue !== undefined),
+    },
+    unitMaxStates: {
+      ...base.unitMaxStates,
+      ...Object.fromEntries(
+        [...host, ...guest].flatMap(({ unitId, mechCrew }) =>
+          mechCrew
+            ? [
+                [
+                  unitId,
+                  {
+                    unitId,
+                    maxArmorPerLocation: {},
+                    maxStructurePerLocation: {},
+                    maxAmmoPerBin: {},
+                    mechCrew,
+                  },
+                ],
+              ]
+            : [],
+        ),
+      ),
     },
     rootForceId: 'force-host',
     forces: new Map([

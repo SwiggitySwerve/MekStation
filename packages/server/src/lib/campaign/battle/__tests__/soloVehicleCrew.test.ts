@@ -90,3 +90,59 @@ it('fights with the crew and credits each of them once', async () => {
   expect(applySoloBattle(access, id)).toEqual(receipt);
   expect(getPilotRepository().getById(mate)!.battleRecords).toHaveLength(1);
 });
+
+it.each([true, false])(
+  "fights a Tripod with its seats' own skills only when somebody is named (%s)",
+  async (named) => {
+    const { access, selection, unitId } = setupSolo(
+      'snapshot',
+      undefined,
+      'ares-ars-v1-zeus',
+    );
+    const gunner = createSoloPilot('Mate', 6);
+    const db = soloDatabase();
+    db.transaction(() => {
+      const source = readSoloSource(db, access);
+      const { body } = source.record;
+      const roster = body.rosterProjection!;
+      const [pilot] = roster.pilots;
+      saveSoloProgress(db, access, source, {
+        ...body,
+        unitMaxStates: {
+          [unitId]: {
+            unitId,
+            maxArmorPerLocation: {},
+            maxStructurePerLocation: {},
+            maxAmmoPerBin: {},
+            mechCrew: 'SUPERHEAVY_TRIPOD',
+          },
+        },
+        rosterProjection: {
+          ...roster,
+          units: roster.units.map((unit) => ({
+            ...unit,
+            ...(named && { crewIds: [gunner] }),
+          })),
+          pilots: [
+            pilot!,
+            { ...pilot!, pilotId: gunner, wounds: 0, unitRef: undefined },
+          ],
+        },
+      });
+    }).immediate();
+
+    const opened = await launchSoloEncounter(access, {
+      ...previewSoloEncounter(access, selection).request,
+      launchId: 'tripod',
+    });
+    const unit = opened.session.units.find(
+      ({ side }) => side === GameSide.Player,
+    );
+    const evelyn = { gunnery: 2, piloting: 4 };
+    expect(unit).toMatchObject({ crewType: 'SUPERHEAVY_TRIPOD', piloting: 4 });
+    expect(unit?.gunnery).toBe(named ? 6 : 2);
+    expect(unit?.crewSkills).toEqual(
+      named ? [evelyn, { gunnery: 6, piloting: 4 }, evelyn] : undefined,
+    );
+  },
+);

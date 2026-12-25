@@ -127,7 +127,7 @@ export function recordPipelineWrites(
   dayMissions: ReadonlyMap<string, IMission>,
 ): void {
   snapshot.appliedRosterPilots = useCampaignRosterStore.getState().pilots;
-  // A vehicle's crew who left during the days are off their units.
+  // Crew who left during the days are off their units.
   snapshot.appliedRosterUnits = useCampaignRosterStore.getState().units;
   snapshot.appliedVaultPilots = usePilotStore.getState().pilots;
   snapshot.appliedMissions = dayMissions;

@@ -53,7 +53,7 @@ interface ISoloDeployment {
 }
 
 /**
- * The vehicle crew who fought beside the deployed drivers. The roster cannot
+ * The crew who fought beside the deployed drivers. The roster cannot
  * change while an operation is open, so this is who deployed.
  */
 export function soloCrewAboard(
@@ -121,7 +121,7 @@ export function attributeSoloDeployment(
     )
       throw new Error('Deployed unit or pilot no longer matches the roster');
     if (unit.crewIds?.some((one) => pilots.get(one)?.assignedUnitId !== id))
-      throw new Error('Vehicle crew no longer matches the roster');
+      throw new Error('The crew no longer matches the roster');
     const current = body.unitCombatStates[id];
     // What the stores held is no part of the unit's own condition.
     const { bombs: _stores, ...opening } = condition;
@@ -146,6 +146,7 @@ export function attributeSoloDeployment(
       ...(newPrice && { newPrice }),
       ...(prior?.crewRole && { crewRole: prior.crewRole }),
       ...(prior?.crewSize && { crewSize: prior.crewSize }),
+      ...(prior?.mechCrew !== undefined && { mechCrew: prior.mechCrew }),
       ...(prior?.fieldKitchens !== undefined && {
         fieldKitchens: prior.fieldKitchens,
       }),

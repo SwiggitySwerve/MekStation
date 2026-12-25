@@ -14,6 +14,7 @@ import { buildPreparedBattleData } from '@/lib/battle-session/preBattleSessionBu
 import { authoritativeStateFromSerializedCampaign } from '@/lib/campaign/authority/campaignSourceGenesis';
 import {
   battleCondition,
+  namedSeatSkills,
   unitCrewFatigue,
 } from '@/lib/campaign/battle/battleCondition';
 import { storedBombs } from '@/lib/campaign/battle/bombStores';
@@ -171,10 +172,11 @@ export function readSoloDeployment(
   );
   const repository = getPilotRepository();
   const crew = selectedUnits.flatMap((unit) => fightingCrew(unit, people));
-  // A crewed vehicle fights with its crew's skills.
+  // A crewed unit fights with its crew's skills.
   const pilots = withCrewSkills(
     assignedPilots(playerForce, opponentForce),
     selectedUnits,
+    source.record.body.unitMaxStates,
     people,
     (id) => repository.getById(id),
   );
@@ -233,7 +235,7 @@ export function readSoloDeployment(
     playerForce,
     opponentForce,
     pilots,
-    // Only a crewed vehicle has these, so other digests stay as they were.
+    // Only a crewed unit has these, so other digests stay as they were.
     ...(crew.length > 0 && { crew }),
   });
   return {
@@ -266,8 +268,9 @@ export function readSoloDeployment(
           ...source.record.body,
           campaignType: source.record.body.campaignType as CampaignType,
         },
+        // As stored: in `pilots` a driver has the crew's skills.
         crew: [
-          ...pilots,
+          ...pilots.flatMap(({ id }) => repository.getById(id) ?? []),
           ...crew.flatMap(({ pilotId }) => repository.getById(pilotId) ?? []),
         ],
       };
@@ -301,6 +304,7 @@ export function readSoloDeployment(
         // The Solo clock cools machines, so heat left on the record is real.
         return {
           ...tired(unit, instance),
+          ...namedSeatSkills(fatigue, instance.unit, people),
           ...battleToughness(source.record.body, instance.pilot.pilotId),
           campaignCondition: battleCondition(design, {
             name: unit.name,

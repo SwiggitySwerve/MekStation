@@ -14,6 +14,7 @@
  */
 
 import type { CarriedCriticalHit } from '@/types/gameplay/CampaignCondition';
+import type { MechCrewType } from '@/types/pilot/MechCrewType';
 
 import type { CampaignPersonnelRole } from './enums/CampaignPersonnelRole';
 
@@ -246,6 +247,11 @@ export interface IUnitMaxState {
    * older saves until a load fills it, and when it cannot be derived.
    */
   readonly crewSize?: number;
+  /**
+   * Whom a 'Mech's cockpit seats; null for one pilot. Absent for other units
+   * and on older saves until a load fills it.
+   */
+  readonly mechCrew?: MechCrewType | null;
   /**
    * Field kitchens a vehicle or conventional aircraft mounts
    * (`facilitiesOf`). Absent on other units, and on older saves until a

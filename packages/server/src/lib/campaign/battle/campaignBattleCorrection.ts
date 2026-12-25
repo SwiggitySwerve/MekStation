@@ -30,6 +30,7 @@ import {
   canSpare,
 } from '@/lib/campaign/battle/battleCorrection';
 import { deriveCoopBattleConsequences } from '@/lib/campaign/coop/reconcileCoopBattle';
+import { seatState } from '@/lib/campaign/personnel/vehicleCrew';
 import { type SalvageDiceCampaign } from '@/lib/campaign/salvage/salvageEngine';
 import { SQLiteEventJournal } from '@/lib/events/journal/SQLiteEventJournal';
 import {
@@ -84,7 +85,7 @@ function describeUnits(
     destroyed: delta.destroyed,
     canSpare: canSpare(delta, outcome, saved),
     pilotName: pilots.get(delta.pilotRef ?? delta.unitId) ?? null,
-    pilotHits: delta.pilotState.wounds,
+    pilotHits: seatState(delta.pilotState, 0).wounds,
     pilotHitsBefore: delta.openingCondition?.pilotWounds ?? 0,
   }));
 }

@@ -1,6 +1,6 @@
 /**
  * Where "Assign pilot" on a blocked unit leads: pick a free pilot for it. A
- * vehicle with more seats lists its crew, the driver first, and takes further
+ * unit with more seats lists its crew, the driver first, and takes further
  * people in or out.
  */
 import Link from 'next/link';
@@ -18,14 +18,18 @@ import {
 } from '@/lib/campaign/personnel/crewTrade';
 import { canTakeSeat, crewOf } from '@/lib/campaign/personnel/pilotSeats';
 import { isRosterPilotDeployable } from '@/lib/campaign/personnel/statusRules';
-import { crewSeats, seatCount } from '@/lib/campaign/personnel/vehicleCrew';
+import {
+  crewSeats,
+  EMPTY_SEAT,
+  seatCount,
+  seatName,
+} from '@/lib/campaign/personnel/vehicleCrew';
 import {
   assignCampaignPilot,
   unassignCampaignPilot,
 } from '@/stores/campaign/campaignPilotAssignment';
 import { useCampaignRosterStore } from '@/stores/campaign/useCampaignRosterStore';
 import { useCampaignStore } from '@/stores/campaign/useCampaignStore';
-import { CampaignPersonnelRole } from '@/types/campaign/enums/CampaignPersonnelRole';
 
 const GroupHeading = ({ children }: { readonly children: string }) => (
   <p className="text-text-theme-primary pt-1 text-sm font-semibold">
@@ -51,8 +55,6 @@ export function UnitPilotPicker({
     (state) => state.campaign?.id,
   );
   const trade = limits?.crewRole;
-  const driver =
-    trade === CampaignPersonnelRole.VEHICLE_CREW_VTOL ? 'Pilot' : 'Driver';
   const [error, setError] = useState<string | null>(null);
   const unit = units.find((entry) => entry.unitId === unitId);
   if (!unit) return null;
@@ -105,16 +107,14 @@ export function UnitPilotPicker({
                 </p>
                 {crew.length > 0 && <GroupHeading>Aboard</GroupHeading>}
                 <ul className="space-y-2" data-testid="unit-crew">
-                  {crew.map((member) => (
+                  {crew.map((member, place) => (
                     <CampaignRow
                       key={member.pilotId}
                       inline
                       title={member.pilotName}
                       facts={
                         <>
-                          <span>
-                            {member.pilotId === unit.pilotId ? driver : 'Crew'}
-                          </span>
+                          <span>{seatName(limits, place)}</span>
                           {badgeOf?.(member)}
                         </>
                       }
@@ -134,6 +134,17 @@ export function UnitPilotPicker({
                       }
                     />
                   ))}
+                  {/* A 'Mech's free seats are named: each does its own work. */}
+                  {limits?.mechCrew &&
+                    crew.length > 0 &&
+                    Array.from({ length: seats - crew.length }, (_, index) => (
+                      <CampaignRow
+                        key={index}
+                        inline
+                        title={seatName(limits, crew.length + index)}
+                        facts={<span>{EMPTY_SEAT}</span>}
+                      />
+                    ))}
                 </ul>
                 {crew.length < seats && (
                   <GroupHeading>Free to Join</GroupHeading>

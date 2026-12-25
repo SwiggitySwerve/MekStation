@@ -185,3 +185,36 @@ it('sends the pilots of a campaign with Toughness out with their score', async (
     ].sort(),
   );
 });
+
+it("sends the named seats of host's and guest's 'Mechs out with their own skills", async () => {
+  const tripod = {
+    unitRef: 'ares-ars-v1-zeus',
+    mechCrew: 'SUPERHEAVY_TRIPOD' as const,
+    recruit: { gunnery: 5, piloting: 2 },
+  };
+  fixture = await openRevisionFixture(() => ({
+    host: [{ ...tripod, unitId: 'unit-alone' }],
+    guest: [
+      {
+        ...tripod,
+        unitId: 'unit-guest',
+        crew: [{ gunnery: 1, piloting: 7 }],
+      },
+    ],
+  }));
+
+  const response = await post(fixture.request, fixture.host);
+  assert.equal(response.status, 201, JSON.stringify(response.body));
+  const { matchId } = CreatedSchema.parse(response.body);
+  const launched = await launchedUnits(fixture.store, matchId);
+  const pilot = { gunnery: 5, piloting: 2 };
+  expect(launched.get('unit-guest')).toMatchObject({
+    crewType: 'SUPERHEAVY_TRIPOD',
+    gunnery: 1,
+    piloting: 2,
+    crewSkills: [pilot, { gunnery: 1, piloting: 7 }, pilot],
+  });
+  // Nobody but the pilot is named there, so an older app can read it.
+  expect(launched.get('unit-alone')).toMatchObject(pilot);
+  expect(launched.get('unit-alone')).not.toHaveProperty('crewSkills');
+});

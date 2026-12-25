@@ -78,7 +78,7 @@ export interface IPlanBattleOutcomeInput {
   readonly outcome: ICombatOutcome;
   /** The campaign's roster entries, which the pilot patches are computed from. */
   readonly roster: readonly ICampaignRosterEntry[];
-  /** The campaign's units, which name a vehicle's crew. */
+  /** The campaign's units, which name each crew. */
   readonly units?: readonly IRosterUnitProjection[];
   /** The vault pilots; a roster pilot without one earns no career record. */
   readonly pilots: readonly IPilot[];

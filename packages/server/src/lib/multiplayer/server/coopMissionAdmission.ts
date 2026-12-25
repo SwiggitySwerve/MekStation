@@ -11,6 +11,7 @@ import type { IAssignedCatalogUnit } from '@/types/campaign/AssignedDesign';
 import type { CampaignType } from '@/types/campaign/CampaignType';
 import type { IRosterUnitProjection } from '@/types/campaign/RosterUnitProjection';
 import type { SerializedCampaignRosterEntry } from '@/types/campaign/SerializedCampaign';
+import type { IGameUnit } from '@/types/gameplay';
 import type { IPilotSkills } from '@/types/pilot';
 
 import { resolveCampaignAuthorityMode } from '@/lib/campaign/authority/campaignAuthorityMode';
@@ -37,12 +38,11 @@ import {
   missionBattleTerms,
   selectBattleOpponents,
 } from '@/lib/campaign/encounter/battleOpponents';
-import { battleCrewFatigue } from '@/lib/campaign/fatigue/fatigue';
 import { deserializeRosterEntry } from '@/lib/campaign/persistence/rosterEntry';
 import { battleToughness } from '@/lib/campaign/personnel/toughness';
 import {
   crewAtLaunch,
-  vehicleCrewSkills,
+  launchCrewSkills,
 } from '@/lib/campaign/personnel/vehicleCrew';
 import {
   selectUnitReadiness,
@@ -88,8 +88,10 @@ export type CoopUnitRecord = ICampaignUnitRecord & {
   readonly pilotAbilities?: PilotAbilityProjection;
   /** Only in a campaign with fatigue on (`battleCrewFatigue`). */
   readonly fatiguePoints?: number;
-  /** A vehicle's crew besides its driver (`crewAtLaunch`). */
+  /** The crew besides the driver (`crewAtLaunch`). */
   readonly crewIds?: readonly string[];
+  /** Only for a 'Mech with somebody named besides its pilot. */
+  readonly crewSkills?: IGameUnit['crewSkills'];
   /** Only for a score other than 0 (`battleToughness`). */
   readonly pilotToughness?: number;
 };
@@ -379,22 +381,21 @@ export function admitCoopMission(
       people,
       undefined,
     );
-    // A crewed vehicle fights with its crew's skills.
-    const crewSkills = vehicleCrewSkills(
+    // A crewed unit fights with its crew's skills.
+    const limits = campaign.record.body.unitMaxStates?.[unitId];
+    const crewSkills = launchCrewSkills(
       unit,
+      limits,
       people,
       (member) =>
         getPilotRepository().getById(member.pilotId)?.skills ??
         member.statblockData,
     );
-    const crewIds = crewAtLaunch(
-      unit,
-      campaign.record.body.unitMaxStates?.[unitId],
-      people,
-    );
+    const crewIds = crewAtLaunch(unit, limits, people);
     unitRecords.set(unitId, {
       ...(crewFatigue && { fatiguePoints: crewFatigue.points }),
       ...(crewIds && { crewIds }),
+      ...(crewSkills?.crewSkills && { crewSkills: crewSkills.crewSkills }),
       ...battleToughness(campaign.record.body, pilot?.pilotId),
       name: unit.unitName,
       state: campaign.record.body.unitCombatStates[unitId],
@@ -402,7 +403,9 @@ export function admitCoopMission(
       bombs: storedBombs(campaign.record.body),
       pilotId: pilot?.pilotId,
       isCommander: pilot?.isCommander,
-      skills: crewSkills ?? (pilot && pilotSkills(pilot)),
+      skills: crewSkills
+        ? { gunnery: crewSkills.gunnery, piloting: crewSkills.piloting }
+        : pilot && pilotSkills(pilot),
       pilotAbilities:
         pilot && pilotAbilities(pilot, body.config?.optionalRules),
     });

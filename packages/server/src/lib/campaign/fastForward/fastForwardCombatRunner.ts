@@ -505,7 +505,12 @@ export async function runFastForwardBattle(
   const prepared = await buildPreparedBattleData({
     playerForce,
     opponentForce,
-    pilots: withCrewSkills(pilots, roster.units, roster.pilots),
+    pilots: withCrewSkills(
+      pilots,
+      roster.units,
+      campaign.unitMaxStates,
+      roster.pilots,
+    ),
     campaignRoster: rosterUnits,
     campaignDefinitionReader,
     readCampaignDesign,

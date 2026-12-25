@@ -20,7 +20,7 @@ import { useCampaignStore } from './useCampaignStore';
  * Records the launch manifest for `matchId`, stamped with the campaign
  * date. Player units with no roster link are resolved now against the
  * current force and roster (`completeLaunchManifest`); the manifest is
- * marked complete or incomplete. Each vehicle's crew is recorded as it is now
+ * marked complete or incomplete. Each unit's crew is recorded as it is now
  * (`withLaunchCrews`). Also prunes manifests that aged out
  * without their battle producing an outcome. Returns false (and logs) when
  * the live campaign is not `campaignId`: the outcome then has no recorded

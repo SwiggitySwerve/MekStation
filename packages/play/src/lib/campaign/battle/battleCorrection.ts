@@ -26,6 +26,7 @@ import type {
 
 import { MAX_WOUNDS } from '@/constants/PilotConstants';
 import { readDeltaExitReason } from '@/lib/battle-session/outcome/deltaExitReason';
+import { seatState } from '@/lib/campaign/personnel/vehicleCrew';
 import { lostBattleIds } from '@/types/campaign/BattleCorrection';
 import {
   CombatEndReason,
@@ -84,7 +85,8 @@ export function battleResultSummary(
     companyUnitsDestroyed: lost(GameSide.Player),
     enemyUnitsDestroyed: lost(GameSide.Opponent),
     pilotsKilled: outcome.unitDeltas.filter(
-      (delta) => delta.side === GameSide.Player && delta.pilotState.killed,
+      (delta) =>
+        delta.side === GameSide.Player && seatState(delta.pilotState, 0).killed,
     ).length,
   };
 }
@@ -199,6 +201,7 @@ function withPilotHits(
       `A pilot ends the battle with ${before} to ${MAX_WOUNDS} hits.`,
     );
   const killed = hits === MAX_WOUNDS;
+  const { crewSeats } = delta.pilotState;
   return {
     ...delta,
     pilotState: {
@@ -210,6 +213,8 @@ function withPilotHits(
         : hits > before
           ? PilotFinalStatus.Wounded
           : PilotFinalStatus.Active,
+      // The hits say how the pilot came out; the other seats stay as they were.
+      ...(crewSeats && { crewSeats: crewSeats.with(0, 'active') }),
     },
   };
 }
