@@ -494,8 +494,9 @@ describe('co-op unit trade', () => {
             principal: 1_000_000,
             interestRate: 0.1,
             termDays: 100,
-            dailyRepayment: 11_000,
-            remainingBalance: 400_000,
+            // More than the company has left.
+            dailyRepayment: START,
+            remainingBalance: 2 * START,
             takenOnDate: '3025-01-01',
             status: 'active',
             overdue: true,

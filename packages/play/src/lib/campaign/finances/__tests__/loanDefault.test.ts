@@ -2,6 +2,7 @@ import type { ICampaignWithCommand } from '@/types/campaign/CampaignCommandExten
 import type { ICampaignLoan } from '@/types/campaign/CampaignLoan';
 
 import { createCampaign } from '@/types/campaign/Campaign';
+import { Money } from '@/types/campaign/Money';
 
 import {
   campaignAfterDefault,
@@ -17,6 +18,7 @@ const loan = (own: Partial<ICampaignLoan> = {}) =>
     overdue: true,
     principal: 1_000_000,
     remainingBalance: 400_000,
+    dailyRepayment: 11_000,
     collateral: 600_000,
     ...own,
   }) as ICampaignLoan;
@@ -68,6 +70,21 @@ describe('defaulting on a loan', () => {
     expect(loanDefaultRefusal(company(), 'loan-1', true)).toMatch('clock');
   });
 
+  it('is not for a company that has the money for the payment', () => {
+    const why = (balance: number, own: Partial<ICampaignLoan> = {}) =>
+      loanDefaultRefusal(
+        company([loan(own)], {
+          finances: { transactions: [], balance: new Money(balance) },
+        }),
+        'loan-1',
+        false,
+      );
+    expect(why(10_999)).toBeUndefined();
+    expect(why(11_000)).toMatch('money for the missed payment');
+    // The last payment is only what is left.
+    expect(why(10_999, { remainingBalance: 5_000 })).toMatch('money for');
+  });
+
   it('asks for the worth of the collateral', () => {
     expect(refusal(['a'], 500_000)).toBeUndefined();
     expect(refusal(['a'], 500_001)).toMatch('less than the collateral');
@@ -81,6 +98,9 @@ describe('defaulting on a loan', () => {
     expect(refusal(['a', 'b'], 9_000_000)).toBeUndefined();
     expect(refusal(['a'], 9_000_000)).toMatch('everything you have');
     expect(refusal([], 9_000_000)).toBeDefined();
+    expect(refusal([], 9_000_000, { units: [], parts: [] })).toBe(
+      'The company has nothing to hand over.',
+    );
     // A unit whose price nobody knows cannot be kept back either.
     const unpriced = pledge(undefined, [
       { unitId: 'c', unitName: 'Cat', value: 0 },

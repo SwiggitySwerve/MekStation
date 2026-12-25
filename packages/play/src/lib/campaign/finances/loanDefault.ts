@@ -5,17 +5,22 @@
  * MekHQ e7adc2c6f asks for property worth the whole collateral, at its sale
  * value (PayCollateralDialog.java:335-372, LoanTableMouseAdapter.java:82-113).
  * Three rules are OURS and not MekHQ's:
- * - only an overdue loan can be defaulted on, where MekHQ takes any;
+ * - only an overdue loan can be defaulted on, where MekHQ takes any, and only
+ *   while the company cannot pay the instalment. So nobody sells the good units,
+ *   keeps the money and hands over what is left;
  * - refusing counts like a broken contract (`companyReputation.ts`). MekHQ warns
  *   that the unit rating falls, but it only counts defaults and reads the count
  *   nowhere (Finances.java:703);
  * - a company that owns less than the collateral hands over everything, units
- *   without a known price too. MekHQ leaves it no way to pay.
+ *   without a known price too. MekHQ leaves it no way to pay. Parts on order
+ *   are not asked for.
  */
 import type { ICampaign } from '@/types/campaign/Campaign';
 import type { ICampaignWithCommand } from '@/types/campaign/CampaignCommandExtensions';
 import type { ICampaignLoan } from '@/types/campaign/CampaignLoan';
 import type { IRosterUnitProjection } from '@/types/campaign/RosterUnitProjection';
+
+import { canPayInstalment } from '@/types/campaign/CampaignLoan';
 
 import { unitTradeRefusal } from '../markets/offerLifecycle';
 import {
@@ -91,6 +96,15 @@ export function handOverValue(
   );
 }
 
+/** Says so when `funds` cover the payment an overdue loan waits for. */
+export const paymentPossible = (
+  loan: ICampaignLoan,
+  funds: number,
+): string | undefined =>
+  canPayInstalment(loan, funds)
+    ? 'There is money for the missed payment. Advance the day to pay it.'
+    : undefined;
+
 /** Why nobody can default on this loan now; undefined when the player can. */
 export function loanDefaultRefusal(
   campaign: ICampaignWithCommand,
@@ -101,7 +115,8 @@ export function loanDefaultRefusal(
   if (blocked) return blocked;
   const loan = campaign.loans?.find(({ id }) => id === loanId);
   if (loan?.status !== 'active') return 'This loan is already closed.';
-  return loan.overdue ? undefined : 'Only an overdue loan can be defaulted on.';
+  if (!loan.overdue) return 'Only an overdue loan can be defaulted on.';
+  return paymentPossible(loan, campaign.finances.balance.amount);
 }
 
 /** Why the lender does not take this for the loan; undefined when it does. */
@@ -112,6 +127,8 @@ export function handOverRefusal(
   choice: IHandOver,
 ): string | undefined {
   if (collateral <= 0) return 'This loan pledges nothing.';
+  if (pledge.units.length + pledge.parts.length === 0)
+    return 'The company has nothing to hand over.';
   const units = new Set(choice.unitIds);
   const parts = new Map(
     choice.parts.map(({ partId, quantity }) => [partId, quantity]),

@@ -106,6 +106,12 @@ export function loanInstalment(
   return loan.remainingBalance <= due + 0.01 ? loan.remainingBalance : due;
 }
 
+/** An instalment is paid in full or not at all. */
+export const canPayInstalment = (
+  loan: Parameters<typeof loanInstalment>[0],
+  funds: number,
+): boolean => funds >= loanInstalment(loan);
+
 /**
  * Create a fresh `ICampaignLoan`. The total repayable and the daily
  * repayment are computed once here and never recomputed — repayment is

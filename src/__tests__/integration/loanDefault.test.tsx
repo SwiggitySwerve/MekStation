@@ -264,6 +264,25 @@ it('takes everything back when it cannot be saved', async () => {
   expect(roster().pilots[0].assignedUnitId).toBe('unit-1');
 });
 
+it('refuses a company that sold its units and kept the money', async () => {
+  own(
+    { collateral: 5_000_000 },
+    { finances: { transactions: [], balance: new Money(50_000_000) } },
+  );
+  render(<FinancesPage />);
+  expect(screen.queryByTestId('loan-default-loan-1')).toBeNull();
+  expect(screen.getByTestId('loan-row-loan-1')).toHaveTextContent(
+    'There is money for the missed payment. Advance the day to pay it.',
+  );
+  const all = { unitIds: ['unit-1', 'unit-2'], parts: [] };
+  for (const choice of [all, undefined])
+    expect(await defaultOnLoan('loan-1', choice)).toMatchObject({
+      applied: false,
+    });
+  expect(live().loans![0].status).toBe('active');
+  expect(roster().units).toHaveLength(2);
+});
+
 it('offers nothing for a loan that is paid on time, or to a guest', async () => {
   own({ overdue: undefined });
   const { unmount } = render(<FinancesPage />);
