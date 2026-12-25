@@ -55,6 +55,7 @@ export enum PSRTrigger {
   ExtremeGravity = 'extreme_gravity',
   SwampBogDown = 'swamp_bog_down',
   SwampUnstuck = 'swamp_unstuck',
+  EnteringBuilding = 'entering_building',
   BackwardLevelChange = 'backward_level_change',
   AirMekLanding = 'airmek_landing',
 

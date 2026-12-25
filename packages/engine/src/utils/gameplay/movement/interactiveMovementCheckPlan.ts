@@ -35,6 +35,7 @@ import {
   resolveMovementCapabilityWithUnitLegProfile,
   type IDeclaredConversionEvidence,
 } from './lateralShift';
+import { hexesMovedSinceGearChange } from './mixedMove';
 import { planRunningWithDamagePSR } from './runningDamagePsr';
 import { planSprintBoosterPSRs } from './sprint';
 import {
@@ -235,6 +236,17 @@ export function planInteractiveMovement(
       movementMode: effectiveCapability?.movementMode,
       unitHeightProfile: effectiveCapability?.unitHeightProfile,
       optionalRules: session.config.optionalRules,
+      events: session.events,
+      ...(declared.afterFall
+        ? {
+            hexesBefore:
+              (declared.hexesMoved ?? 0) -
+              hexesMovedSinceGearChange(
+                declared.path ?? [],
+                declared.backwardHexes,
+              ),
+          }
+        : {}),
       ...(declaredConvertingNow ? { convertingNow: true } : {}),
       ...(session.currentState.sequencedTurns === true
         ? { sequencedTurnSkids: true }
