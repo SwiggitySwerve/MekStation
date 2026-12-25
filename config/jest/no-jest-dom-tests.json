@@ -3940,6 +3940,7 @@
   "src/components/gameplay/__tests__/GameplayLayout.mapPanel.traceOrigin.test.tsx",
   "src/components/gameplay/__tests__/GameplayLayout.tacticalProjection.hoverMovement.test.ts",
   "src/components/gameplay/__tests__/GameplayLayout.tokens.hiddenDropShip.test.ts",
+  "src/components/gameplay/__tests__/GameplayLayout.tokens.plannedTorso.test.ts",
   "src/components/gameplay/__tests__/PhysicalAttackPanel.helpers.test.ts",
   "src/components/gameplay/__tests__/RollText.test.tsx",
   "src/components/gameplay/__tests__/UnitPicker.weightClass.test.ts",

@@ -1,6 +1,7 @@
 import type { MutableRefObject } from 'react';
 
 import type {
+  Facing,
   GameSide,
   IGameSession,
   IHexGrid,
@@ -50,6 +51,9 @@ interface BuildGameplayTokenProjectionParams {
   readonly hasInteractiveSession: boolean;
   /** Unit whose activation it is (phase queue projection). */
   readonly activeUnitId?: string | null;
+  /** The unit whose attack the viewer composes, and the torso turn chosen. */
+  readonly composingUnitId?: string | null;
+  readonly composedTwist?: Facing | null;
   /** Display-only tonnage for session units that omit it (map miniatures). */
   readonly tonnageFallbackByUnitId?: Readonly<Record<string, number>>;
 }
@@ -85,6 +89,8 @@ export function buildGameplayTokenProjection({
   selectedWeaponIds,
   hasInteractiveSession,
   activeUnitId,
+  composingUnitId,
+  composedTwist,
   tonnageFallbackByUnitId,
 }: BuildGameplayTokenProjectionParams): readonly IUnitToken[] {
   const effectiveVisibilityState = resolveVisibilityStateWithOptionalRules(
@@ -123,7 +129,7 @@ export function buildGameplayTokenProjection({
     environmentalConditions: config.environmentalConditions,
   });
 
-  return buildGameplayTokens({
+  const tokens = buildGameplayTokens({
     currentState,
     config,
     session,
@@ -147,6 +153,13 @@ export function buildGameplayTokenProjection({
     activeUnitId,
     tonnageFallbackByUnitId,
   });
+  return tokens.map((token) =>
+    token.unitId === composingUnitId &&
+    typeof composedTwist === 'number' &&
+    composedTwist !== (token.secondaryFacing ?? token.facing)
+      ? { ...token, plannedTorso: composedTwist }
+      : token,
+  );
 }
 
 function selectEffectiveTargetIds({
