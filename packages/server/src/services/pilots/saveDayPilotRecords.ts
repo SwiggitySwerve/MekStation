@@ -8,26 +8,24 @@ import type { IDayPilotRecords } from '@/lib/campaign/personnel/dayPilotRecords'
 import type { SerializedCampaignBody } from '@/types/campaign/SerializedCampaign';
 
 import { pilotHeldBySoloWorkspace } from '@/api-routes/legacySoloWorkspaceGuard';
-import { withPilotRecords } from '@/lib/campaign/personnel/dayPilotRecords';
 import { getSQLiteService } from '@/services/persistence/SQLiteService';
 
+import { updatePilotAddingRecords } from './addPilotRecords';
 import { getPilotService } from './PilotService';
 
 export function saveDayPilotRecords(
   { rosterProjection }: SerializedCampaignBody,
   records: readonly IDayPilotRecords[],
 ): void {
-  const service = getPilotService();
   const roster = new Set(rosterProjection?.pilots.map((one) => one.pilotId));
   for (const { pilotId, ...gained } of records) {
-    const pilot = roster.has(pilotId) ? service.getPilot(pilotId) : null;
     if (
-      !pilot ||
+      !roster.has(pilotId) ||
+      !getPilotService().getPilot(pilotId) ||
       pilotHeldBySoloWorkspace(getSQLiteService().getDatabase(), pilotId)
     )
       continue;
-    const { awards, battleRecords } = withPilotRecords(pilot, gained);
-    const result = service.updatePilot(pilotId, { awards, battleRecords });
+    const result = updatePilotAddingRecords(pilotId, gained);
     if (!result.success)
       throw new Error(result.error ?? 'the pilot records were not saved');
   }

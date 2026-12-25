@@ -134,7 +134,7 @@ describe('a guest following the host forces', () => {
     };
     mockHear(told);
     expect(mockLoad).toHaveBeenCalledTimes(1);
-    expect(mockLoad).toHaveBeenCalledWith('camp');
+    expect(mockLoad).toHaveBeenCalledWith('camp', expect.any(AbortSignal));
     show(forces(after));
     mockHear(told);
     expect(mockLoad).toHaveBeenCalledTimes(1);
@@ -163,7 +163,7 @@ describe('a guest following the host forces', () => {
   it('reads when the host only says that the forces changed', () => {
     guest(forces());
     mockFrame({ kind: 'CampaignForcesChanged', matchId: 'match', ts: 'now' });
-    expect(mockLoad).toHaveBeenCalledWith('camp');
+    expect(mockLoad).toHaveBeenCalledWith('camp', expect.any(AbortSignal));
     mockFrame({ kind: 'GameMasterActed', matchId: 'match', ts: 'now' });
     expect(mockLoad).toHaveBeenCalledTimes(1);
   });

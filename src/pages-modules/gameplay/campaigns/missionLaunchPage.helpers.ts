@@ -117,11 +117,15 @@ export function buildLaunchEncounter(
   missionId: string,
   battleId?: string | null,
   ground?: MissionGround | null,
-  playerUnits?: number,
+  playerUnits = 0,
 ): IEncounter {
   const mission = campaign.missions.get(missionId);
   const battle = battleToFight(mission, battleId);
-  const mapConfig = missionMap(battle, ground, playerUnits);
+  const mapConfig = missionMap(
+    battle,
+    ground,
+    playerUnits + (battle?.allies?.length ?? 0),
+  );
   return {
     id: `enc-${missionId}`,
     name: mission?.name ?? `Mission ${missionId}`,

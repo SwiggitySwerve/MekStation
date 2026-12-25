@@ -4,10 +4,16 @@
  * bound campaign. Identity conflicts, incomplete provenance and guest writes
  * refuse before mutation. The campaign owner commits roster, force and damage
  * through one save boundary; a repeated acceptance never resets later damage.
+ * The wreck joins with everything its lost locations held gone and with repair
+ * orders for all of its damage, as a unit back from a battle has.
  */
 import type { ICampaign } from '@/types/campaign/Campaign';
 import type { ISalvageCandidate } from '@/types/campaign/Salvage';
 
+import { projectCampaignInventory } from '@/lib/campaign/inventory/projectCampaignInventory';
+import { resolveUnitMaxState } from '@/lib/campaign/maxState/unitMaxStateResolver';
+import { withPartsLostIn } from '@/lib/campaign/repair/damagedParts';
+import { buildTicketsFromUnitState } from '@/lib/campaign/repair/repairQueueBuilder';
 import { isSalvageUnitEnrolled } from '@/lib/campaign/salvage/salvageAcceptance';
 import { validateSalvageUnitRecovery } from '@/lib/campaign/salvage/salvageUnitRecovery';
 import { getCanonicalUnitService } from '@/services/units/CanonicalUnitService';
@@ -17,6 +23,7 @@ import { parseUnitReference } from '@/types/unit/UnitIndex';
 
 import type { ICommandActionResult } from './campaignCommandActions';
 
+import { ensureCampaignUnitMaxStates } from './campaignUnitMaxStates';
 import { useCampaignRosterStore } from './useCampaignRosterStore';
 import { useCampaignStore as getCampaignStore } from './useCampaignStore';
 
@@ -127,44 +134,78 @@ export async function enrollSalvageUnit(
       canonical ? recovery.unitRef : undefined,
     );
     if (validated.kind === 'refused') return refuse(validated.reason);
+    const { combatState, ...identity } = validated.recovery;
+    const battleId = candidate.destroyedFromBattle;
+    const limits = await resolveUnitMaxState({
+      ...identity,
+      unitId: candidate.unitId,
+    });
+    const state = withPartsLostIn(
+      combatState,
+      combatState.destroyedLocations,
+      limits ?? undefined,
+      battleId,
+    );
+    const orders = limits
+      ? buildTicketsFromUnitState({
+          state,
+          maxState: limits,
+          matchId: battleId,
+          createdAt: campaign.currentDate.toISOString(),
+        })
+      : [];
     const forces = new Map(campaign.forces);
     forces.set(root.id, {
       ...root,
       unitIds: [...root.unitIds, candidate.unitId],
       updatedAt: new Date().toISOString(),
     });
+    const joined: Partial<ICampaign> = {
+      ...updates,
+      forces,
+      unitCombatStates: {
+        ...campaign.unitCombatStates,
+        [candidate.unitId]: state,
+      },
+      ...(orders.length > 0 && {
+        repairQueue: [...(campaign.repairQueue ?? []), ...orders],
+      }),
+    };
     const result = await getCampaignStore()
       .getState()
       .commitRosterEnrollment(
         campaign,
         {
           unitId: candidate.unitId,
-          unitRef: validated.recovery.unitRef,
-          unitSource: validated.recovery.unitSource,
-          ...(validated.recovery.sourceVersion !== undefined
-            ? { sourceVersion: validated.recovery.sourceVersion }
+          unitRef: identity.unitRef,
+          unitSource: identity.unitSource,
+          ...(identity.sourceVersion !== undefined
+            ? { sourceVersion: identity.sourceVersion }
             : {}),
           unitName: candidate.designation,
           chassisVariant: design.variant,
-          readiness: !validated.recovery.combatState.combatReady
+          readiness: !combatState.combatReady
             ? 'Destroyed'
             : candidate.finalStatus === 'intact' ||
                 candidate.finalStatus === 'ejected'
-              ? deriveRosterReadiness(validated.recovery.combatState)
+              ? deriveRosterReadiness(combatState)
               : 'Damaged',
         },
         {
-          ...updates,
-          forces,
-          unitCombatStates: {
-            ...campaign.unitCombatStates,
-            [candidate.unitId]: validated.recovery.combatState,
-          },
-        },
+          ...joined,
+          // The bays show the accepted wreck and its orders at once.
+          campaignInventory: projectCampaignInventory(
+            { ...campaign, ...joined },
+            roster.pilots,
+            new Date().toISOString(),
+          ),
+        } as Partial<ICampaign>,
       );
-    return result?.committed
-      ? { applied: true }
-      : refuse(result?.reason ?? 'The campaign is no longer loaded.');
+    if (!result?.committed)
+      return refuse(result?.reason ?? 'The campaign is no longer loaded.');
+    // The server now stores the unit, so its armor and structure can be read.
+    await ensureCampaignUnitMaxStates(campaign.id);
+    return { applied: true };
   } catch (error) {
     return refuse(
       error instanceof Error ? error.message : 'Salvage recovery failed.',

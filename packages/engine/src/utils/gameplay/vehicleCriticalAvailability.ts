@@ -1,6 +1,7 @@
 import type {
   IComponentDamageState,
   IGameUnit,
+  IUnitGameState,
   VehicleArmorLocation,
 } from '@/types/gameplay';
 
@@ -21,10 +22,13 @@ type VehicleCriticalAvailabilityContext = Partial<
 export function vehicleCriticalAvailabilityContext(
   targetUnit: IGameUnit | undefined,
   location: VehicleArmorLocation,
-  componentDamage?: IComponentDamageState,
+  { componentDamage, passengersAboard }: Partial<IUnitGameState> = {},
 ): VehicleCriticalAvailabilityContext {
   const runtimeDamage = componentDamage?.vehicleCriticalsByLocation?.[location];
-  const runtimeContext = vehicleCriticalRuntimeContext(runtimeDamage);
+  const runtimeContext = {
+    ...vehicleCriticalRuntimeContext(runtimeDamage),
+    ...(passengersAboard ? { hasCargoLoaded: true } : {}),
+  };
   const profile = targetUnit?.vehicleInit?.criticalAvailability;
   if (!profile) {
     return runtimeContext;

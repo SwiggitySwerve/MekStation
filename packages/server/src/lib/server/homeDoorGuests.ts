@@ -66,6 +66,8 @@ export interface IDoorGuests {
     returningSession?: string,
   ): Promise<{ session: string; guest: IDoorGuest } | null>;
   guestOf(session: string | undefined): IDoorGuest | undefined;
+  /** The player a kept session of this game would bring back, if any. */
+  returning(session: string | undefined): string | undefined;
   /** A secret that opens this session once, in the guest's own browser. */
   pass(session: string): string;
   /** The session of a pass that is fresh and was not used before. */
@@ -114,6 +116,11 @@ export function createDoorGuests({
   const sessions = new Map<string, IDoorGuest>();
   /** One pass for each session: a newer one replaces it. */
   const passes = new Map<string, { digest: Buffer; until: number }>();
+  /** What the guest book holds for this session. */
+  const keptGuest = (session: string | undefined) =>
+    session === undefined
+      ? undefined
+      : book.find(matchId, digest(session).toString('hex'));
 
   return {
     code,
@@ -129,10 +136,7 @@ export function createDoorGuests({
     },
 
     async admit(displayName, returningSession) {
-      const kept =
-        returningSession === undefined
-          ? undefined
-          : book.find(matchId, digest(returningSession).toString('hex'));
+      const kept = keptGuest(returningSession);
       // Somebody already inside takes the place of their earlier session.
       const earlier = Array.from(sessions).find(
         ([, inside]) => inside.playerId === kept?.playerId,
@@ -168,6 +172,10 @@ export function createDoorGuests({
 
     guestOf(session) {
       return session === undefined ? undefined : sessions.get(session);
+    },
+
+    returning(session) {
+      return keptGuest(session)?.playerId;
     },
 
     pass(session) {

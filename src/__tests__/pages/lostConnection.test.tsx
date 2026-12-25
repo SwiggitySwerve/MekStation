@@ -66,7 +66,7 @@ const PAGES = [
   ['the unit list', UnitListPage, { data: [atlas] }, 'Atlas'],
   ['a unit', UnitPage, { success: true, data: atlas }, 'Atlas AS7-D'],
   ['a saved unit', SavedUnitPage, atlas, 'Atlas AS7-D'],
-  ['the games list', GamesPage, { matches: [] }, 'No Games Yet'],
+  ['the games list', GamesPage, { matches: [] }, 'No Finished Games Yet'],
 ] as const;
 
 describe.each(PAGES)('%s', (_name, Page, body, content) => {
