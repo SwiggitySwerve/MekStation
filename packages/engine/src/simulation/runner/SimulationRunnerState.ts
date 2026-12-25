@@ -24,6 +24,7 @@ import {
   releaseChainWhipOnMove,
 } from '@/utils/gameplay/attackLinks';
 import { buildConservativeC3NetworkStateFromUnits } from '@/utils/gameplay/c3Network';
+import { seatFields } from '@/utils/gameplay/crewSeats';
 import { addCowlDamage } from '@/utils/gameplay/damage/cowl';
 import { buildDamageStateWithoutCriticals } from '@/utils/gameplay/gameSessionAttackResolutionHelpers';
 import { sweepINarcPods } from '@/utils/gameplay/iNarcPodSweep';
@@ -308,7 +309,7 @@ export function applyDamageResultToState(
         ...addCowlDamage(target, damageResult.locationDamages),
         pilotWounds: damageState.pilotWounds,
         pilotConscious: damageState.pilotConscious,
-        ...(damageState.crewSeats && { crewSeats: damageState.crewSeats }),
+        ...(damageState.crewSeats && seatFields(target, damageState.crewSeats)),
         edgePointsRemaining:
           damageState.edgePointsRemaining ?? target.edgePointsRemaining,
         destroyed: damageResult.unitDestroyed,
