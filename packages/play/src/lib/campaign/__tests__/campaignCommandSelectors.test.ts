@@ -131,6 +131,7 @@ describe('campaignCommandSelectors', () => {
         amount: 11_000,
       });
       expect(projection.total).toBe(11_000);
+      expect(projection.perDay).toHaveLength(1);
     });
 
     it('hides declined offers from the visible contract market', () => {

@@ -37,7 +37,7 @@ export interface IBill extends INamedCost {
 export interface IDailyCostProjection {
   /**
    * What an average day costs: what is charged every day, and the day's
-   * share of each bill. Taxes are not in it.
+   * share of each bill. Taxes are not in it, and a cost of nothing is left out.
    */
   readonly perDay: readonly INamedCost[];
   /** The sum of `perDay`. */
@@ -192,7 +192,7 @@ export function selectDailyCostProjection(
       amount: Math.round(amount / DAYS_BETWEEN[due]),
     })),
     ...daily,
-  ];
+  ].filter(({ amount }) => amount !== 0);
 
   return {
     perDay,
