@@ -99,11 +99,16 @@ export function buildUnitMap(
   return map;
 }
 
-/** The Battle Value of every catalog unit, as the unit database shows it. */
-export async function fetchBattleValues(): Promise<
-  Readonly<Record<string, number>>
-> {
-  const response = await fetch('/api/catalog?family=all&bvOnly=true');
+type BattleValues = Readonly<Record<string, number>>;
+
+async function readBattleValues(
+  family: UnitFamily | 'all',
+  name?: string,
+): Promise<BattleValues> {
+  const search = name ? `&search=${encodeURIComponent(name)}` : '';
+  const response = await fetch(
+    `/api/catalog?family=${family}&bvOnly=true${search}`,
+  );
   const body = (await response.json()) as {
     success?: boolean;
     data?: Record<string, number>;
@@ -112,6 +117,29 @@ export async function fetchBattleValues(): Promise<
     throw new Error(`Battle Values request failed (${response.status})`);
   }
   return body.data;
+}
+
+/** The Battle Value of every catalog unit, as the unit database shows it. */
+export const fetchBattleValues = (): Promise<BattleValues> =>
+  readBattleValues('all');
+
+/**
+ * The Battle Values of these units alone. The answer to a name can hold other
+ * units; one that cannot be read is left out.
+ */
+export async function fetchBattleValuesOf(
+  units: ReadonlyMap<string, { readonly name: string }>,
+): Promise<BattleValues> {
+  const values: Record<string, number> = {};
+  await Promise.all(
+    Array.from(units, async ([reference, { name }]) => {
+      const { family = 'battlemechs' } = parseUnitReference(reference);
+      const found = await readBattleValues(family, name).catch(() => null);
+      const bv = found?.[reference];
+      if (bv !== undefined) values[reference] = bv;
+    }),
+  );
+  return values;
 }
 
 /** The units with the Battle Values by reference; a value of their own stays. */

@@ -34,7 +34,7 @@ import {
 } from './artilleryFlight';
 import { ammoFeedFault, explodeOnTwo } from './attackRollExplosion';
 import { jamOnAttackRoll, recordWeaponJam } from './autocannonJam';
-import { resolveBomb } from './bombAttack';
+import { resolveBomb, resolveMicroBomb } from './bombAttack';
 import { harmInfantryInBuilding } from './buildingCollapse';
 import { isStrikeId } from './buildingStrikeOrder';
 import {
@@ -209,6 +209,14 @@ function resolveHexShot<Log extends ICombatLog>(
       spendAmmo(start),
       { attackerId, hex, shot },
       diceRoller,
+    );
+  if (targetKind === 'micro-bomb')
+    return resolveMicroBomb(
+      spendAmmo(start),
+      { ...declared, targetKind },
+      shot,
+      diceRoller,
+      grid,
     );
 
   const roll = rollSkillCheck(

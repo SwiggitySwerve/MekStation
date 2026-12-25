@@ -82,6 +82,7 @@ const PINNED_ROUTE_URLS: readonly string[] = [
   '/api/chassis',
   '/api/e2e/fault',
   '/api/e2e/performance-probe',
+  '/api/e2e/release-match',
   '/api/e2e/token-ttl',
   '/api/e2e/vault-identity',
   '/api/encounters',

@@ -8,7 +8,7 @@ import { harmfulAir } from '@/lib/campaign/readiness/airReadiness';
 import { useAirRefusals } from '@/lib/campaign/readiness/useAirRefusals';
 import { plural } from '@/utils/formatting/plural';
 
-/** Which of the company's units the air of an offered planet keeps home. */
+/** Which of the company's units the air or temperature of an offered planet keeps home. */
 export function PlanetAirWarning({
   conditions,
   units,
@@ -23,8 +23,8 @@ export function PlanetAirWarning({
   return (
     <Notice tone="warning" className="mt-2" data-testid="offer-air-warning">
       {barred.length === units.length
-        ? "None of your units can fight in this planet's air."
-        : `${barred.length} of your ${plural(units.length, 'unit')} cannot fight in this planet's air: ${names.join(', ')}.`}
+        ? 'None of your units can fight on this planet.'
+        : `${barred.length} of your ${plural(units.length, 'unit')} cannot fight on this planet: ${names.join(', ')}.`}
     </Notice>
   );
 }

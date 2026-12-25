@@ -158,6 +158,35 @@ it('aims artillery at an aircraft over the hex or at the ground', () => {
   });
 });
 
+it('drops the bomb of a flying squad on the hex below it', () => {
+  const { session: live, attacker } = catalogBattle(
+    'battlearmor/Sylph Battle Armor (Sqd4)',
+    0,
+  );
+  useGameplayStore.setState({
+    interactiveSession: live,
+    session: live.getSession(),
+  });
+  const hex = live.getSession().currentState.units.target.position;
+  render(<Screen live={live} grid={live.getGrid()} hex={hex} />);
+  fireEvent.click(screen.getByText('click hex'));
+
+  // Of the squad's weapons only the rack is offered.
+  expect(screen.getByRole('checkbox')).toBeChecked();
+  expect(screen.getByText(/To hit 4\+/)).toBeInTheDocument();
+  expect(screen.getByTestId('artillery-blast')).toHaveTextContent(
+    /^targetDamage 10$/,
+  );
+  fireEvent.click(screen.getByTestId('hex-attack-fire'));
+
+  const rack = attacker.weapons.find(({ id }) => id.includes('microbomb'))!;
+  expect(declared(live)[0]?.payload).toMatchObject({
+    targetKind: 'micro-bomb',
+    hex,
+    weaponAttacks: [expect.objectContaining({ weaponId: rack.id })],
+  });
+});
+
 it('sends nothing once every weapon is unchecked', () => {
   const { live, grid } = battle();
   render(<Screen live={live} grid={grid} hex={adjacent} />);

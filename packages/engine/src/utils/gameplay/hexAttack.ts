@@ -70,6 +70,10 @@ import {
 } from './attackTargets';
 import { lbxAmmunition } from './autocannonModes';
 import {
+  isMicroBombRack,
+  microBombBlockedReason,
+} from './battlearmor/microBombs';
+import {
   buildingStrikes,
   strikeShot,
   type IBuildingStrike,
@@ -125,6 +129,7 @@ import {
   buildWeaponAttackAttackerToHitState,
   combineAttackModifiers,
 } from './toHit';
+import { createBaseModifier } from './toHit/baseModifier';
 import { representedWaterAttackInvalidStateForWeapon } from './underwaterAttacks';
 import { frontTurretFacingOf } from './vehicleFiringArc';
 import {
@@ -203,6 +208,9 @@ interface IHexAttackContext {
 /** Why a gun is no part of an artillery order, and the reverse. */
 export const NOT_ARTILLERY = 'Not artillery';
 export const ARTILLERY_ONLY_AT_HEX = 'Artillery fires at the whole hex';
+/** Why a gun is no part of a squad's bombing, and the reverse. */
+export const NOT_A_BOMB_RACK = 'Not a bomb rack';
+export const BOMB_RACK_ONLY_BELOW = 'The bomb falls on the whole hex';
 
 /** The ammunition family a shot draws from, as the resolver does. */
 export function hexShotAmmoFamily(
@@ -339,6 +347,7 @@ function unitBlockedReason(context: IHexAttackContext): string | undefined {
     unit.combatState.state.swarmingUnitId !== undefined
   )
     return 'A swarming unit fires only at the unit it swarms';
+  if (targetKind === 'micro-bomb') return microBombBlockedReason(unit, hex);
   if (targetKind === 'artillery') {
     if (!grid.hexes.has(coordToKey(hex))) return 'That hex is off the map';
     if (context.flakTargetId !== undefined && !flakTarget(context))
@@ -380,6 +389,9 @@ function weaponBlockedReason(
   if (context.targetKind === 'artillery' || context.homing) {
     if (!artillery) return NOT_ARTILLERY;
   } else if (artillery) return ARTILLERY_ONLY_AT_HEX;
+  const rack = isMicroBombRack(weapon.weaponId, weapon.weaponName);
+  if (rack !== (targetKind === 'micro-bomb'))
+    return rack ? BOMB_RACK_ONLY_BELOW : NOT_A_BOMB_RACK;
   // A strafing run fires each weapon at everything in its hexes.
   if (
     !isStrafing(unit) &&
@@ -447,6 +459,7 @@ function weaponBlockedReason(
       grid,
       attackerPosition: unit.position,
       targetPosition: hex,
+      attacker: unit,
       target: undefined,
       weapon,
     });
@@ -750,7 +763,13 @@ export function previewHexAttack(
     const indirect =
       artillery && !flyer && firesIndirectly(artillery, distance);
     let toHit;
-    if (targetKind !== 'artillery')
+    // Gunnery and nothing else (ComputeToHit.java:1480-1484).
+    if (targetKind === 'micro-bomb')
+      toHit = {
+        toHitNumber: gunnery,
+        modifiers: [createBaseModifier(gunnery)],
+      };
+    else if (targetKind !== 'artillery')
       toHit = hexTargetToHit({
         ...aim,
         kind: targetKind,

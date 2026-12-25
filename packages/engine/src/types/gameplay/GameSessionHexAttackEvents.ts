@@ -8,14 +8,16 @@ import type { IHexCoordinate } from './HexGridInterfaces';
 /**
  * What of a hex is shot at: its woods, its ice, its building, or woods or a
  * building to set it alight.
- * Artillery lands on the hex and all in it.
+ * Artillery lands on the hex and all in it, and so does the bomb of a flying
+ * battle armor squad, on its own hex.
  */
 export type HexTargetKind =
   | 'woods'
   | 'ice'
   | 'building'
   | 'ignite'
-  | 'artillery';
+  | 'artillery'
+  | 'micro-bomb';
 
 /** Special rounds of the tube artillery an order may name; FASCAM lays mines. */
 export const ARTILLERY_ROUNDS = [

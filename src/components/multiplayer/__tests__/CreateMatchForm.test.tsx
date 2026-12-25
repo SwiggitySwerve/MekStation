@@ -118,7 +118,7 @@ describe('CreateMatchForm', () => {
     const select = screen.getByLabelText('Hidden Information');
     expect(Array.from(select.children, (option) => option.textContent)).toEqual(
       [
-        'Off: Both Sides See Everything',
+        'Off: Everyone Sees Everything',
         'On: Everything About Units You Find',
         'On: Rough Condition of Units You Find',
         'On: Only the Position of Units You Find',
@@ -139,13 +139,10 @@ describe('CreateMatchForm', () => {
     ).toBeVisible();
   });
 
-  it('hides nothing in a free-for-all, and says so', () => {
+  it('hides information in a free-for-all as well', () => {
     renderForm({ layout: 'ffa-3', hiddenInformation: 'exact' });
-    const select = screen.getByLabelText('Hidden Information');
-    expect(select).toBeDisabled();
-    expect(select).toHaveValue('');
-    expect(screen.getByText(/Not available in a free-for-all/)).toBeVisible();
-    expect(screen.getByRole('button', { name: 'Choose Units' })).toBeEnabled();
+    expect(screen.getByLabelText('Hidden Information')).toHaveValue('exact');
+    expect(screen.getByRole('button', { name: 'Create Match' })).toBeEnabled();
   });
 
   it('has no objective in a free-for-all, and says so', () => {

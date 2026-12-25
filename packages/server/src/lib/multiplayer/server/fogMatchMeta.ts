@@ -1,8 +1,6 @@
 /** The stored match as one of its members may read it. */
 import type { IMatchMeta } from '@/lib/multiplayer/server/IMatchStore';
 
-import { GameSide } from '@/types/gameplay/GameSessionInterfaces';
-
 import { fogAccess } from './fogFrames';
 import { recordIsClosed } from './fogMatchAdmission';
 
@@ -20,11 +18,8 @@ export function matchMetaFor(
   const role = playerId === meta.hostPlayerId ? 'gm' : 'player';
   const access = fogAccess(meta, { principalId: playerId, role });
   if (access === 'all') return meta;
-  const side = access === GameSide.Player ? 'player' : 'opponent';
   return {
     ...meta,
-    unitBootstrap: meta.unitBootstrap.filter(
-      (unit) => access !== 'watcher' && unit.side === side,
-    ),
+    unitBootstrap: meta.unitBootstrap.filter(({ side }) => side === access),
   };
 }

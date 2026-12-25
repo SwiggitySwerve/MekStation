@@ -61,16 +61,18 @@ export function FrontMarker({
 /**
  * Where a turned torso points: an open arrowhead in the side's colour. The
  * white and dark edges set it off from a body and ground of any colour, and
- * the solid dart stays the legs.
+ * the solid dart stays the legs. A turn still being chosen is dotted.
  */
 export function TorsoMarker({
   tip,
   facing,
   color,
+  planned = false,
 }: {
   readonly tip: number;
   readonly facing: Facing;
   readonly color: string;
+  readonly planned?: boolean;
 }): React.ReactElement {
   const points = `-10,${9 - tip} 0,${-tip} 10,${9 - tip}`;
   return (
@@ -82,7 +84,11 @@ export function TorsoMarker({
       {[
         { stroke: OUTLINE, width: 10 },
         { stroke: HALO, width: 7.6 },
-        { stroke: color, width: 3.6, testId: 'torso-marker' },
+        {
+          stroke: color,
+          width: 3.6,
+          testId: planned ? 'planned-torso-marker' : 'torso-marker',
+        },
       ].map(({ stroke, width, testId }) => (
         <polyline
           key={width}
@@ -91,6 +97,9 @@ export function TorsoMarker({
           fill="none"
           stroke={stroke}
           strokeWidth={width}
+          // Five dots: both ends, the tip and the middle of each arm.
+          strokeDasharray={planned ? '0.01 0.24' : undefined}
+          pathLength={planned ? 1 : undefined}
           strokeLinecap="round"
           strokeLinejoin="round"
         />

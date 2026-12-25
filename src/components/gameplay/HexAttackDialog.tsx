@@ -31,8 +31,12 @@ import {
   specialRoundsAboard,
 } from '@/utils/gameplay/artillery/rounds';
 import { declaredWeaponIdsForTurn } from '@/utils/gameplay/attackLegality';
+import { mayDropMicroBomb } from '@/utils/gameplay/battlearmor/microBombs';
+import { unitsUnderMicroBomb } from '@/utils/gameplay/bombAttack';
 import {
   ARTILLERY_ONLY_AT_HEX,
+  BOMB_RACK_ONLY_BELOW,
+  NOT_A_BOMB_RACK,
   NOT_ARTILLERY,
   previewHexAttack,
   type IHexAttackPreview,
@@ -52,6 +56,7 @@ const KIND_LABEL: Record<HexTargetKind, string> = {
   ice: 'Ice',
   building: 'Building',
   artillery: 'Hex',
+  'micro-bomb': 'Bomb',
   ignite: 'Set on Fire',
 };
 
@@ -77,20 +82,27 @@ const ORDER_LABEL: Record<HexTargetKind, { title: string; fire: string }> = {
   building: { title: 'Shoot at Building', fire: 'Fire at Building' },
   ignite: { title: 'Set Hex on Fire', fire: 'Set on Fire' },
   artillery: { title: 'Shoot at Hex', fire: 'Fire at Hex' },
+  'micro-bomb': { title: 'Drop Bomb', fire: 'Drop Bomb' },
 };
 
-/** What of the hex this unit may aim at; artillery comes first. */
+/** What of the hex this unit may aim at; artillery and bombs come first. */
 function targetKinds(
-  artillery: boolean,
+  session: IGameSession,
+  attackerId: string,
+  weapons: Parameters<typeof mayOrderArtillery>[2],
   grid: IHexGrid | undefined,
   hex: IHexCoordinate,
-  optionalRules: readonly string[] | undefined,
 ): readonly HexTargetKind[] {
   const tile = grid?.hexes.get(coordToKey(hex));
   if (!tile) return [];
+  // Nothing else reaches the hex a squad with a bomb is in.
+  if (mayDropMicroBomb(session.currentState.units[attackerId], weapons, hex))
+    return ['micro-bomb'];
   return [
-    ...(artillery ? ['artillery' as const] : []),
-    ...hexTargetKinds(tile, optionalRules),
+    ...(mayOrderArtillery(session, attackerId, weapons)
+      ? ['artillery' as const]
+      : []),
+    ...hexTargetKinds(tile, session.config.optionalRules),
   ];
 }
 
@@ -152,12 +164,7 @@ export function HexAttackDialog({
   const tonnageOf = useGameplaySelector((state) => state.hexAttackTonnage);
   const commit = useGameplaySelector((state) => state.commitHexAttack);
   const unitWeapons = weaponsOf(attackerId);
-  const kinds = targetKinds(
-    mayOrderArtillery(session, attackerId, unitWeapons),
-    grid,
-    hex,
-    session.config.optionalRules,
-  );
+  const kinds = targetKinds(session, attackerId, unitWeapons, grid, hex);
   const [chosenKind, setChosenKind] = useState<HexTargetKind | null>(null);
   const [left, setLeft] = useState<ReadonlySet<string>>(new Set());
   const [chosenRound, setChosenRound] = useState<RoundChoice>('standard');
@@ -214,12 +221,14 @@ export function HexAttackDialog({
     .filter((weapon) => weapon.shot && !left.has(weapon.weaponId))
     .map((weapon) => weapon.weaponId);
   const struck =
-    kind === 'artillery' &&
-    !homing &&
-    round !== 'flechette' &&
-    !(round && isHarmless(round))
-      ? unitsStruck(session, grid, hex, preview, weaponIds, flakTargetId)
-      : [];
+    kind === 'micro-bomb'
+      ? unitsBombed(session, grid, hex, attackerId, weaponIds)
+      : kind === 'artillery' &&
+          !homing &&
+          round !== 'flechette' &&
+          !(round && isHarmless(round))
+        ? unitsStruck(session, grid, hex, preview, weaponIds, flakTargetId)
+        : [];
   const indirect = preview.weapons.some(
     ({ shot }) => shot?.landsTurn !== undefined,
   );
@@ -483,9 +492,16 @@ function enemiesOverhead(
   ]);
 }
 
-/** Artillery lists artillery and the other targets list the other guns. */
+/** Weapons that are never used on this kind of target are not listed. */
+const UNLISTED: readonly (string | undefined)[] = [
+  NOT_ARTILLERY,
+  ARTILLERY_ONLY_AT_HEX,
+  NOT_A_BOMB_RACK,
+  BOMB_RACK_ONLY_BELOW,
+];
+
 function offered({ blocked }: IHexWeaponOption): boolean {
-  return blocked !== NOT_ARTILLERY && blocked !== ARTILLERY_ONLY_AT_HEX;
+  return !UNLISTED.includes(blocked);
 }
 
 /** What the chosen shells do to the units the player sees, if they hit. */
@@ -517,9 +533,23 @@ function unitsStruck(
   return [...total].map(([unitId, damage]) => ({ unitId, damage }));
 }
 
+/** What the bomb does to the units the player sees, if it hits. */
+function unitsBombed(
+  session: IGameSession,
+  grid: IHexGrid,
+  hex: IHexCoordinate,
+  attackerId: string,
+  weaponIds: readonly string[],
+): ReturnType<typeof unitsUnderMicroBomb> {
+  if (!weaponIds.length) return [];
+  const units = viewerKnownSessionUnits(session, grid);
+  return unitsUnderMicroBomb(units, attackerId, hex, grid);
+}
+
 /**
  * Open the dialog when the player, ordering `attackerId`, clicks a hex with
- * woods, ice or a building, or any hex with a unit that carries artillery. The screen's own hex click still runs.
+ * woods, ice or a building, any hex with a unit that carries artillery, or the
+ * hex below a squad with a bomb. The screen's own hex click still runs.
  */
 export function useHexAttackPick(input: {
   readonly session: IGameSession;
@@ -532,7 +562,6 @@ export function useHexAttackPick(input: {
   readonly dialog: React.ReactNode;
 } {
   const { session, grid, attackerId, onHexClick } = input;
-  const { optionalRules } = session.config;
   const scope = `${session.id}:${session.currentState.turn}:${attackerId}`;
   const [picked, setPicked] = useState<{
     readonly scope: string;
@@ -544,16 +573,12 @@ export function useHexAttackPick(input: {
       onHexClick?.(hex);
       if (
         attackerId &&
-        targetKinds(
-          mayOrderArtillery(session, attackerId, weaponsOf(attackerId)),
-          grid,
-          hex,
-          optionalRules,
-        ).length
+        targetKinds(session, attackerId, weaponsOf(attackerId), grid, hex)
+          .length
       )
         setPicked({ scope, hex });
     },
-    [onHexClick, attackerId, grid, scope, session, weaponsOf, optionalRules],
+    [onHexClick, attackerId, grid, scope, session, weaponsOf],
   );
   return {
     onHexClick: onHexClick && click,

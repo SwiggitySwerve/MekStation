@@ -73,11 +73,14 @@ it('names the aircraft a shell burst at', () => {
   );
 });
 
-it('says where a bomb came down', () => {
-  const bomb = { targetKind: 'dive-bomb', weaponName: 'HE Bomb' } as const;
-  expect(row(true, bomb).text).toContain('Atlas: HE Bomb hit 0,3');
-  expect(row(false, { ...bomb, landed: { q: 1, r: 2 } }).text).toContain(
-    'HE Bomb missed 0,3 and fell at 1,2',
-  );
-  expect(row(false, bomb).text).toContain('missed 0,3 and fell off the map');
-});
+it.each(['dive-bomb', 'micro-bomb'] as const)(
+  'says where a %s came down',
+  (targetKind) => {
+    const bomb = { targetKind, weaponName: 'HE Bomb' };
+    expect(row(true, bomb).text).toContain('Atlas: HE Bomb hit 0,3');
+    expect(row(false, { ...bomb, landed: { q: 1, r: 2 } }).text).toContain(
+      'HE Bomb missed 0,3 and fell at 1,2',
+    );
+    expect(row(false, bomb).text).toContain('missed 0,3 and fell off the map');
+  },
+);

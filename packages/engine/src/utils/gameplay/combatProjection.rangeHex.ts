@@ -167,6 +167,7 @@ function buildCombatRangeHex(
   const mountState = deriveAvailableWeaponState({
     shelter,
     distance: rangeArc.distance,
+    attackerUnit,
     target: targetState.projectedTargetUnit,
     grid,
     attackerPosition: attacker.position,
@@ -252,6 +253,7 @@ function buildCombatRangeHex(
     weapons: input.weapons,
     target: targetState.projectedTargetUnit,
     shooter: attackerUnit,
+    placed: { attacker: attackerUnit, target: targetState.projectedTargetUnit },
     sensorCheck,
     ...geometry,
     attacker: attackerArcContextFromToken(attacker),

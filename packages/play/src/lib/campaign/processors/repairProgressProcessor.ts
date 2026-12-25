@@ -2,7 +2,7 @@ import type { ICampaign } from '@/types/campaign/Campaign';
 import type { IRepairTicket } from '@/types/campaign/RepairTicket';
 import type { IUnitCombatState } from '@/types/campaign/UnitCombatState';
 
-import { hasRequiredParts } from '@/lib/campaign/partsInventory';
+import { countParts, stockCovers } from '@/lib/campaign/partsInventory';
 
 import {
   DayPhase,
@@ -47,6 +47,7 @@ export const repairProgressProcessor: IDayProcessor = {
     let remainingHours: number =
       DEFAULT_DAILY_REPAIR_HOURS - maintenanceShiftHours(campaign, date);
     let inventory = campaign.partsInventory ?? [];
+    let stock = countParts(inventory);
     const compatibleAmmo = campaign.options?.compatibleAmmunition ?? false;
     const unitCombatStates: Record<string, IUnitCombatState> = {
       ...campaign.unitCombatStates,
@@ -59,7 +60,7 @@ export const repairProgressProcessor: IDayProcessor = {
         return ticket;
       }
 
-      if (!hasRequiredParts(inventory, ticket.partsRequired, compatibleAmmo)) {
+      if (!stockCovers(stock, ticket.partsRequired, compatibleAmmo)) {
         changed = changed || ticket.status !== 'parts-needed';
         events.push({
           type: 'repair_blocked',
@@ -110,6 +111,7 @@ export const repairProgressProcessor: IDayProcessor = {
       // Parts were checked before allocating work; terminal tickets were skipped.
       if (completion.kind === 'blocked') return ticket;
       inventory = completion.inventory;
+      stock = countParts(inventory);
       if (completion.state) unitCombatStates[ticket.unitId] = completion.state;
       events.push({
         type: 'repair_completed',

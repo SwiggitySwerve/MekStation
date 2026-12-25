@@ -1,8 +1,14 @@
-import type { IGameEvent } from '@/types/gameplay';
+import type { IGameCreatedPayload, IGameEvent } from '@/types/gameplay';
 import type { FogAudience } from '@/types/gameplay/FogView';
 
+import { createMinimalGrid } from '@/engine/GameEngine.helpers';
 import { GameEventType, GameSide } from '@/types/gameplay';
 import { FOG_DETAILS } from '@/types/gameplay/FogView';
+import { deriveState } from '@/utils/gameplay/gameState';
+import {
+  buildVisibilityState,
+  canPlayerSeeUnit,
+} from '@/utils/gameplay/visibility';
 
 import {
   declarationActorId,
@@ -13,7 +19,9 @@ import {
   deviceView,
   fogBattle,
   framesFor,
+  newFold,
   recordedFold,
+  severalSidedBattle,
 } from './fogBattle.test-helpers';
 
 const events = fogBattle();
@@ -210,3 +218,82 @@ it.each([
     expect(sent.includes('ref-red-1')).toBe(tells);
   },
 );
+
+describe('a battle of three sides', () => {
+  const three = severalSidedBattle(3);
+  const { units } = three[0]!.payload as IGameCreatedPayload;
+  const sides = [GameSide.Player, GameSide.Opponent, GameSide.Third] as const;
+  /** After each event: the units the side has a contact of. */
+  const met = new Map(
+    sides.map((side) => {
+      const fold = newFold(side);
+      return [
+        side,
+        three.map((event) => {
+          fold.next(event);
+          return new Set(Object.keys(fold.current()?.roster ?? {}));
+        }),
+      ] as const;
+    }),
+  );
+  /** Whether a side has had the unit in sight, by the rules of the battle. */
+  const found = new Map(
+    sides.map((side) => {
+      const seen = new Set<string>();
+      const events: IGameEvent[] = [];
+      return [
+        side,
+        three.map((event) => {
+          events.push(event);
+          const state = deriveState('battle', events);
+          const sight = buildVisibilityState(state, {
+            grid: createMinimalGrid(12),
+          });
+          for (const unit of Object.values(state.units))
+            if (
+              unit.side === side ||
+              (!unit.hasRetreated && canPlayerSeeUnit(side, unit.id, sight))
+            )
+              seen.add(unit.id);
+          return new Set(seen);
+        }),
+      ] as const;
+    }),
+  );
+  const LAST = three.length - 1;
+
+  it('hides the sides from each other at first, and not for all at once', () => {
+    for (const side of sides) expect(met.get(side)![5]!.size).toBe(2);
+    const partly = three.some((_, at) =>
+      units.some(
+        ({ id, side }) =>
+          new Set(
+            sides
+              .filter((each) => each !== side)
+              .map((each) => met.get(each)![at]!.has(id)),
+          ).size === 2,
+      ),
+    );
+    expect(partly).toBe(true);
+    expect(met.get(GameSide.Player)![LAST]!.size).toBeGreaterThan(2);
+  });
+
+  it.each([...sides, 'watcher'] as const)(
+    'names no unit to %s that they may not know',
+    (audience) => {
+      const frames = framesFor(audience, three);
+      const may = (at: number, id: string, owner: GameSide) =>
+        audience === 'watcher'
+          ? sides
+              .filter((side) => side !== owner)
+              .every((side) => found.get(side)![at]!.has(id))
+          : found.get(audience)![at]!.has(id);
+      frames.slice(0, LAST).forEach((frame, at) => {
+        const sent = JSON.stringify(frame);
+        for (const { id, side } of units)
+          if (!may(at, id, side)) expect(sent).not.toContain(id);
+      });
+      expect(JSON.stringify(frames)).toContain('green-1');
+    },
+  );
+});

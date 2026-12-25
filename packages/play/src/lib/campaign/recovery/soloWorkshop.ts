@@ -22,6 +22,7 @@ import {
   takeFromCounts,
 } from '@/lib/campaign/partsInventory';
 import { repairProgressProcessor } from '@/lib/campaign/processors/repairProgressProcessor';
+import { needsBesideSpares } from '@/lib/campaign/repair/partsNeeded';
 import { isActiveRepairTicket } from '@/lib/campaign/repair/repairTicketLifecycle';
 import { supplyPrice } from '@/lib/campaign/repair/supplyPrice';
 import { formatTechHours } from '@/lib/campaign/repair/techHours';
@@ -197,20 +198,22 @@ function stockFor(
   design: IDesignTechnology,
 ): ISoloRecoveryStock[] {
   const needed = new Map<string, { kind: WorkKind; quantity: number }>();
-  for (const ticket of tickets) {
-    for (const part of ticket.partsRequired) {
-      if (part.matched || part.quantity <= 0) continue;
-      const entry = needed.get(part.partId) ?? {
-        kind: ticket.kind as WorkKind,
-        quantity: 0,
-      };
-      needed.set(part.partId, {
-        ...entry,
-        quantity: entry.quantity + part.quantity,
-      });
-    }
+  const held = countParts(campaign.partsInventory);
+  const onHand = new Map(held);
+  for (const { ticket, part } of needsBesideSpares(tickets, onHand)) {
+    const entry = needed.get(part.partId) ?? {
+      kind: ticket.kind as WorkKind,
+      quantity: 0,
+    };
+    needed.set(part.partId, {
+      ...entry,
+      quantity: entry.quantity + part.quantity,
+    });
   }
-  const onHand = new Map(countParts(campaign.partsInventory));
+  const spares = Array.from(held).flatMap(([partId, available]) => {
+    const use = available - (onHand.get(partId) ?? 0);
+    return use > 0 ? [{ partId, available, use, buy: 0, cost: 0 }] : [];
+  });
   const needs = [...needed].map(([partId, need]) => ({ partId, ...need }));
   const compatibleAmmo = campaign.options.compatibleAmmunition ?? false;
   // Two ticket names can mean one part; its stock is used once.
@@ -223,7 +226,7 @@ function stockFor(
     wanted.map(({ stocked, quantity }) => ({ partId: stocked, quantity })),
     compatibleAmmo,
   );
-  return wanted.map(({ partId, stocked, kind, quantity }, index) => {
+  const others = wanted.map(({ partId, stocked, kind, quantity }, index) => {
     const buy = short[index] ?? 0;
     const use = quantity - buy;
     // Compatible ammunition on hand counts as available to the bin.
@@ -233,6 +236,7 @@ function stockFor(
     const cost = supplyPrice(campaign.options, kind, partId, buy, design);
     return { partId, available, use, buy, cost };
   });
+  return [...spares, ...others];
 }
 
 function ticketDetail(ticket: IRepairTicket): string {

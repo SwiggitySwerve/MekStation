@@ -38,6 +38,7 @@ import {
   isVehicleUnitType,
 } from '@/utils/construction/vehicle/weightClass';
 import { plural } from '@/utils/formatting/plural';
+import { shownHits } from '@/utils/gameplay/crewSeats';
 import { isUnitCrippled } from '@/utils/gameplay/crippledUnit';
 import { PILOT_DEATH_WOUND_THRESHOLD } from '@/utils/gameplay/damage/constants';
 import { isGyroDestroyedForType } from '@/utils/gameplay/gyroRules';
@@ -322,7 +323,7 @@ function buildFriendlyProjection(
     pilotName: pilotNameFor(context),
     gunnery: unitState.gunnery ?? gameUnit.gunnery,
     piloting: unitState.piloting ?? gameUnit.piloting,
-    pilotWounds: unitState.pilotWounds,
+    pilotWounds: shownHits(unitState),
     pilotConscious: unitState.pilotConscious,
     heat: unitState.heat,
     totalArmorRemaining: totalArmorRemaining(context),
@@ -383,7 +384,7 @@ function buildGmProjection(
     pilotName: pilotNameFor(context),
     gunnery: unitState.gunnery ?? gameUnit.gunnery,
     piloting: unitState.piloting ?? gameUnit.piloting,
-    pilotWounds: unitState.pilotWounds,
+    pilotWounds: shownHits(unitState),
     pilotConscious: unitState.pilotConscious,
     heat: unitState.heat,
     totalArmorRemaining: totalArmorRemaining(context),

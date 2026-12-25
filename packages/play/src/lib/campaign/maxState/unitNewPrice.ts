@@ -8,6 +8,7 @@ import type { IUnitNewPrice } from '@/types/campaign/UnitCombatState';
 import { catalogPrice } from '@/lib/unit-cost/catalogPrice';
 import { ratedEngineName } from '@/lib/unit-cost/ratedEngine';
 import { SUIT_ARMOR, suitPartName } from '@/lib/unit-cost/smallUnitParts';
+import { spareNames } from '@/lib/unit-cost/spareSystem';
 import { calculateUnitCost } from '@/lib/unit-cost/unitCost';
 import { unitPriceGroup } from '@/types/campaign/options/priceGroups';
 import { logger } from '@/utils/logger';
@@ -88,13 +89,13 @@ export function unitNewPrice(design: unknown): IUnitNewPrice | undefined {
     const suitPart =
       priceGroup === 'battleArmor' ? suitPartName(design) : undefined;
     const partPrices = unitPartPrices(design, suitPart);
-    const enginePart = priceGroup.startsWith('mech')
-      ? ratedEngineName(design)
-      : undefined;
+    const mech = priceGroup.startsWith('mech');
+    const enginePart = mech ? ratedEngineName(design) : undefined;
     const upkeep = unitUpkeepFacts(design);
     return {
       cBills: total,
       ...(enginePart && { enginePart }),
+      ...(mech && { spares: spareNames(design) }),
       ...(suitPart && { suitPart }),
       ...(upkeep && { upkeep }),
       ...(Object.keys(partPrices).length > 0 && { partPrices }),

@@ -15,9 +15,8 @@ import { entryAt } from '@/utils/indexed';
 
 import { DAMAGE_PER_INFERNO_MISSILE, hitEffect } from '../damage/targetHeat';
 import { type DiceRoller, d6RollerFromDice } from '../diceTypes';
-import { calculateFiringArc } from '../firingArc';
+import { calculateFiringArc, firingArcToString } from '../firingArc';
 import { createAttackResolvedEvent } from '../gameEvents';
-import { firingArcToString } from '../gameSessionAttackResolutionHelpers';
 import { appendEvent } from '../gameSessionCore';
 import { lightInfernoBomb } from '../hexFire';
 import { coordToKey } from '../hexMath';

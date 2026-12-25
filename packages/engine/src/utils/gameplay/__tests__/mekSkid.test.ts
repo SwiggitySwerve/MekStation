@@ -30,6 +30,7 @@ import {
 import { appendInteractiveMovementTerrainEffects } from '@/utils/gameplay/gameSessionMovementTerrain';
 import { deriveState } from '@/utils/gameplay/gameState';
 import { coordToKey } from '@/utils/gameplay/hexMath';
+import { declaredMovementHeatForUnit } from '@/utils/gameplay/movement/declaredHeat';
 import { movementAsMade } from '@/utils/gameplay/movement/movementAsMade';
 
 const unit = (id: string, side: GameSide): IGameUnit =>
@@ -164,10 +165,10 @@ describe("a 'Mech that fails its skid roll", () => {
       [MovementType.Walk, -1],
       [MovementType.Run, 1],
     ]);
-    expect(session.currentState.units.m1).toMatchObject({
-      movementThisTurn: MovementType.Run,
-      heat: 2,
-    });
+    expect(session.currentState.units.m1.movementThisTurn).toBe(
+      MovementType.Run,
+    );
+    expect(declaredMovementHeatForUnit(session.events, 'm1')).toBe(2);
   });
 
   it('shows the route to where the slide ended, not to the fall', () => {

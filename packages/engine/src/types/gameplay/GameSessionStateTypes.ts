@@ -681,8 +681,10 @@ export interface IUnitGameState {
   readonly destroyedEquipment: readonly string[];
   /** Ammo remaining per weapon */
   readonly ammo: Record<string, number>;
-  /** Pilot wounds */
+  /** Hits of the pilot, or of everybody in a crew (`crewSeats.ts`). */
   readonly pilotWounds: number;
+  /** Hits a pilot with a named crew brought in, on top of `pilotWounds`. */
+  readonly pilotExtraHits?: number;
   /**
    * Source-backed RPG Toughness numeric crew value for consciousness checks.
    * Undefined preserves default behavior when the RPG Toughness option was not
@@ -1088,6 +1090,8 @@ export interface IGameState {
   readonly meleeDamageOnce?: true;
   /** From the opening; see `IGameCreatedPayload.minesMetOnTheWay`. */
   readonly minesMetOnTheWay?: true;
+  /** From the opening; see `IGameCreatedPayload.movementHeatWaits`. */
+  readonly movementHeatWaits?: true;
   /** Derived only from the recorded live turn release. Absent for older battles. */
   readonly sequencedTurns?: true;
   /** Immutable projection of the opening choices, never an editable encounter option. */
@@ -1134,11 +1138,19 @@ export interface IGameState {
     readonly crippledAtStart: readonly string[];
   };
   /**
-   * Units still on their way, as they will arrive, and the turn they are due.
+   * Units still on their way, as they will arrive, the turn they are due and
+   * the hex their side chose for them.
    * Absent when none is. Owner: `utils/gameplay/reinforcements.ts`.
    */
   readonly reinforcements?: Readonly<
-    Record<string, { readonly turn: number; readonly unit: IUnitGameState }>
+    Record<
+      string,
+      {
+        readonly turn: number;
+        readonly unit: IUnitGameState;
+        readonly hex?: IHexCoordinate;
+      }
+    >
   >;
   /** Victory points so far, in a battle for control points. */
   readonly victoryPoints?: Readonly<Record<MissionSide, number>>;

@@ -66,7 +66,7 @@ import {
 } from './toHit';
 import { rangedTargetNumber } from './toHit/aggregation';
 import { calculateToHit } from './toHit/calculate';
-import { standingWaterDepth } from './waterDepth';
+import { unitWaterDepth } from './unitInWater';
 
 /** Hexes a Golden Goose takes off the drift (Scatter.java, CamOps p. 75). */
 const GOLDEN_GOOSE_DRIFT = 2;
@@ -248,27 +248,25 @@ export function appendBombing<Log extends IHexFireLog>(
 const terrainAt = (grid: IHexGrid, hex: IHexCoordinate) =>
   terrainFeaturesFromString(grid.hexes.get(coordToKey(hex))?.terrain ?? '');
 
-/** The levels the unit fills; a 'Mech or a ProtoMech stands in the water. */
+/** The levels the unit fills. */
 function levelsOf(
   unit: IUnitGameState,
   grid: IHexGrid,
 ): { readonly low: number; readonly high: number } {
   const tile = grid.hexes.get(coordToKey(unit.position));
-  const wades = !unit.combatState || unit.combatState.kind === 'proto';
   const { elevation, height } = targetHeights(unit);
-  const low =
-    (tile?.elevation ?? 0) +
-    elevation -
-    (wades ? standingWaterDepth(tile?.terrain ?? '') : 0);
+  const low = (tile?.elevation ?? 0) + elevation - unitWaterDepth(grid, unit);
   return { low, high: low + height };
 }
 
+type UnitStates = ICombatLog['currentState']['units'];
+
 /** Everyone still in the battle who is on or just over the hex. */
 function unitsIn(
-  { currentState }: ICombatLog,
+  units: UnitStates,
   hex: IHexCoordinate,
 ): readonly IUnitGameState[] {
-  return Object.values(currentState.units).filter(
+  return Object.values(units).filter(
     (unit) =>
       hexEquals(unit.position, hex) &&
       !unit.destroyed &&
@@ -284,7 +282,7 @@ function unitsIn(
  * (TWGameManager.java:32355-32371).
  */
 function impactLevel(
-  session: ICombatLog,
+  units: UnitStates,
   sourceId: string,
   hex: IHexCoordinate,
   grid: IHexGrid,
@@ -293,9 +291,9 @@ function impactLevel(
     (it) => it.type === TerrainType.Building && !isFuelTankFeature(it),
   )?.level;
   if (roof === undefined) return undefined;
-  const side = session.currentState.units[sourceId]?.side;
+  const side = units[sourceId]?.side;
   const ground = grid.hexes.get(coordToKey(hex))?.elevation ?? 0;
-  const above = unitsIn(session, hex)
+  const above = unitsIn(units, hex)
     .filter((unit) => unit.side !== side)
     .map((unit) => targetHeights(unit).elevation)
     .find((elevation) => elevation <= roof + 1);
@@ -304,15 +302,31 @@ function impactLevel(
 
 /** Everyone in a hex the blast reaches, friends too, each of them once. */
 function reachedUnits(
-  session: ICombatLog,
+  units: UnitStates,
   { hex, level }: IBlastCell,
   grid: IHexGrid,
   struck: ReadonlySet<string>,
 ): readonly IUnitGameState[] {
-  return unitsIn(session, hex).filter((unit) => {
+  return unitsIn(units, hex).filter((unit) => {
     const { low, high } = levelsOf(unit, grid);
     return !struck.has(unit.id) && low <= level && level <= high;
   });
+}
+
+/** Whom of `units` a squad's bomb on this hex would harm, and how much. */
+export function unitsUnderMicroBomb(
+  units: UnitStates,
+  sourceId: string,
+  hex: IHexCoordinate,
+  grid: IHexGrid,
+): readonly { readonly unitId: string; readonly damage: number }[] {
+  const from = impactLevel(units, sourceId, hex, grid);
+  return bombBlast('he', hex, grid, from).flatMap((place) =>
+    reachedUnits(units, place, grid, new Set()).map(({ id }) => ({
+      unitId: id,
+      damage: place.damage,
+    })),
+  );
 }
 
 /**
@@ -332,7 +346,12 @@ function explode<Log extends ICombatLog>(
   const struck = new Set<string>();
   let session = start;
   const board = () => effectiveSessionGrid(session, grid) ?? grid;
-  const from = impactLevel(session, sourceId, center, board());
+  const from = impactLevel(
+    session.currentState.units,
+    sourceId,
+    center,
+    board(),
+  );
   for (const place of bombBlast(type, center, board(), from)) {
     const { hex, level, damage, toBuilding } = place;
     const ground = board().hexes.get(coordToKey(hex));
@@ -368,7 +387,12 @@ function explode<Log extends ICombatLog>(
       if (change && kind === 'ice')
         session = dropThroughIce(session, hex, { d6Roller, grid });
     }
-    for (const unit of reachedUnits(session, place, board(), struck)) {
+    for (const unit of reachedUnits(
+      session.currentState.units,
+      place,
+      board(),
+      struck,
+    )) {
       struck.add(unit.id);
       const arc = d6Roller() <= 3 ? FiringArc.Front : FiringArc.Rear;
       session = struckInGroupsEvents(
@@ -393,6 +417,19 @@ function explode<Log extends ICombatLog>(
   return session;
 }
 
+/** The roll for a bomb. */
+function bombRoll(
+  attacker: IUnitGameState,
+  { toHitNumber = 0 }: IWeaponAttackData,
+  diceRoller: DiceRoller,
+) {
+  const roll = rollSkillCheck(
+    diceRoller,
+    hasGunneryAptitude(attacker.abilities),
+  ).total;
+  return { roll, toHitNumber, hit: roll >= toHitNumber };
+}
+
 /**
  * One bomb of a run: its own roll and, on a miss, its own drift, as far as the
  * roll fell short (BombAttackHandler.java:140-370).
@@ -404,22 +441,18 @@ export function resolveBomb<Log extends ICombatLog>(
   diceRoller: DiceRoller,
   grid: IHexGrid | undefined,
 ): Log {
-  const { attackerId, hex, targetKind } = declared;
-  const attacker = start.currentState.units[attackerId];
+  const { hex, targetKind } = declared;
+  const attacker = start.currentState.units[declared.attackerId];
   const type = BOMB_TYPES.find(
     (each) => BOMBS[each].weaponId === shot.weaponId,
   );
   if (!attacker || !type || !grid) return start;
-  const roll = rollSkillCheck(
-    diceRoller,
-    hasGunneryAptitude(attacker.abilities),
-  ).total;
   const toHitNumber = bombNeeds(
     type,
     shot.toHitNumber ?? 0,
     isMarked(start, hex, attacker.side),
   );
-  const hit = roll >= toHitNumber;
+  const rolled = bombRoll(attacker, { ...shot, toHitNumber }, diceRoller);
   const flight =
     attacker.combatState?.kind === 'aero'
       ? attacker.combatState.state.flight
@@ -427,11 +460,11 @@ export function resolveBomb<Log extends ICombatLog>(
   const passed = flight?.path.findIndex((flown) => hexEquals(flown, hex)) ?? -1;
   const drift = Math.max(
     0,
-    Math.max(2, toHitNumber) -
-      roll -
+    Math.max(2, rolled.toHitNumber) -
+      rolled.roll -
       (attacker.abilities?.includes('golden_goose') ? GOLDEN_GOOSE_DRIFT : 0),
   );
-  const fell = hit
+  const fell = rolled.hit
     ? hex
     : scatteredHex(
         hex,
@@ -440,6 +473,63 @@ export function resolveBomb<Log extends ICombatLog>(
         drift,
         d6RollerFromDice(diceRoller),
       );
+  return burst(
+    start,
+    declared,
+    shot,
+    { ...rolled, type, fell },
+    diceRoller,
+    grid,
+  );
+}
+
+/**
+ * The bomb of a flying squad: a high-explosive one, however many troopers are
+ * left. A miss puts it into a hex next door (MicroBombHandler.java:75-170).
+ */
+export function resolveMicroBomb<Log extends ICombatLog>(
+  start: Log,
+  declared: IHexAttackDeclaredPayload & { readonly targetKind: 'micro-bomb' },
+  shot: IWeaponAttackData,
+  diceRoller: DiceRoller,
+  grid: IHexGrid | undefined,
+): Log {
+  const { attackerId, hex } = declared;
+  const attacker = start.currentState.units[attackerId];
+  if (!attacker || !grid) return start;
+  const rolled = bombRoll(attacker, shot, diceRoller);
+  const fell = rolled.hit
+    ? hex
+    : scatteredHex(
+        hex,
+        'dive-bomb',
+        attacker.facing,
+        1,
+        d6RollerFromDice(diceRoller),
+      );
+  return burst(
+    start,
+    declared,
+    shot,
+    { ...rolled, type: 'he', fell },
+    diceRoller,
+    grid,
+  );
+}
+
+/** Record where the bomb fell and let it go off, unless it left the map. */
+function burst<Log extends ICombatLog>(
+  start: Log,
+  { attackerId, hex, targetKind }: IHexAttackDeclaredPayload,
+  shot: IWeaponAttackData,
+  bomb: ReturnType<typeof bombRoll> & {
+    readonly type: (typeof BOMB_TYPES)[number];
+    readonly fell: IHexCoordinate;
+  },
+  diceRoller: DiceRoller,
+  grid: IHexGrid,
+): Log {
+  const { roll, toHitNumber, hit, type, fell } = bomb;
   const landed = grid.hexes.has(coordToKey(fell)) ? fell : undefined;
   const session = appendEvent(start, {
     ...createEventBase(
@@ -471,7 +561,7 @@ export function resolveBomb<Log extends ICombatLog>(
       session,
       attackerId,
       landed,
-      unitsIn(session, landed),
+      unitsIn(session.currentState.units, landed),
       grid,
       diceRoller,
     );

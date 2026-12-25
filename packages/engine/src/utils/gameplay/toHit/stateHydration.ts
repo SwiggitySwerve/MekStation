@@ -19,7 +19,11 @@ import { firesArmorPiercing } from '../armorPiercing';
 import { chainWhipPartnerId } from '../chainWhipHold';
 import { deriveTargetIsAirborne } from '../combatAirborne';
 import { isRepresentedTargetImmobile } from '../combatImmobility';
-import { hasDualCockpitGunner, hasDualCockpitPilot } from '../crewSeats';
+import {
+  gunnerHits,
+  hasDualCockpitGunner,
+  hasDualCockpitPilot,
+} from '../crewSeats';
 import { impToHitModifiers } from '../damage/improvedMagneticPulse';
 import { paysForSpotting } from '../designatorMarkers';
 import { isStealthArmorActive } from '../electronicWarfare/fromUnits';
@@ -138,7 +142,7 @@ export function buildWeaponAttackAttackerToHitState(
     // MegaMek 48fcb2f64 ComputeAttackerToHitMods.java:423-451 treats crew roles separately.
     pilotWounds:
       !unit.combatState && isBattleMechLikeUnitType(unit.unitType)
-        ? unit.pilotWounds
+        ? gunnerHits(unit)
         : undefined,
     ...(hasDualCockpitGunner(unit) && { dualCockpitGunner: true }),
     sensorHits: unitSensorHits(unit),

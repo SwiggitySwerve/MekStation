@@ -27,13 +27,4 @@ export const GAMEPLAY_VIEW_BOUNDARY_EXCEPTIONS: readonly IImportBoundaryExceptio
         ],
       },
     },
-    {
-      request: 'VM-R4',
-      why: 'Board read helper computeMovementHeat lives in a simulation runner module; needs it in a projection home.',
-      imports: {
-        [`${G}/GameplayLayout.tsx`]: [
-          'packages/engine/src/simulation/runner/phases/heatPhaseCalculations',
-        ],
-      },
-    },
   ];

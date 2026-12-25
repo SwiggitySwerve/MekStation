@@ -124,7 +124,9 @@ describe('GET /api/campaigns/:id/activity', () => {
     await handler(req, res);
 
     expect(result.statusCode).toBe(403);
-    expect(result.body).toMatchObject({ error: expect.any(String) });
+    expect(result.body).toEqual({
+      error: expect.stringMatching(/^Only the players .* read its shared log/),
+    });
   });
 
   it('will not answer a request that names no participant', async () => {
