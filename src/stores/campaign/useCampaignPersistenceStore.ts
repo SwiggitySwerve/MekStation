@@ -713,9 +713,6 @@ export function coopRecordAuthHeaders(
   return stored ? { Authorization: `Bearer ${stored.wireToken}` } : {};
 }
 
-const campaignUrl = (campaignId: string): string =>
-  `/api/campaigns/${encodeURIComponent(campaignId)}`;
-
 async function putLiveCampaign(
   campaignId: string,
   baseVersion: number,
@@ -745,7 +742,7 @@ async function putLiveCampaign(
     });
   }
   const response = await putCampaignSave(
-    campaignUrl(campaignId),
+    `/api/campaigns/${encodeURIComponent(campaignId)}`,
     {
       'Content-Type': 'application/json',
       ...lifecycleRulesRequestHeaders(),
@@ -1472,7 +1469,7 @@ function measureRequestBodyBytes(body: string): number {
  */
 function fireKeepaliveFlush(campaignId: string, body: string): void {
   try {
-    const url = campaignUrl(campaignId);
+    const url = `/api/campaigns/${encodeURIComponent(campaignId)}`;
     const pending = fetch(url, {
       method: 'PUT',
       headers: {
