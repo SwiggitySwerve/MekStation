@@ -12,12 +12,10 @@ import {
 import {
   fixed,
   ceilDivide,
-  floorDivide,
   roundDivide,
   multiply,
   multiplyRound,
   equalsWeight,
-  equalsField,
   min,
   max,
   plus,
@@ -134,7 +132,11 @@ describe('FormulaEvaluator', () => {
   describe('FLOOR_DIVIDE formula', () => {
     // Hatchet damage: floor(tonnage / 5)
     describe('Hatchet damage calculation', () => {
-      const formula = floorDivide('tonnage', 5);
+      const formula: IFormula = {
+        type: 'FLOOR_DIVIDE',
+        field: 'tonnage',
+        divisor: 5,
+      };
 
       it.each([
         [20, 4], // floor(20/5) = 4
@@ -148,7 +150,11 @@ describe('FormulaEvaluator', () => {
     });
 
     it('should floor correctly with non-divisible values', () => {
-      const formula = floorDivide('value', 3);
+      const formula: IFormula = {
+        type: 'FLOOR_DIVIDE',
+        field: 'value',
+        divisor: 3,
+      };
       expect(evaluator.evaluate(formula, { value: 10 })).toBe(3); // floor(10/3) = 3
       expect(evaluator.evaluate(formula, { value: 11 })).toBe(3);
       expect(evaluator.evaluate(formula, { value: 12 })).toBe(4);
@@ -336,6 +342,11 @@ describe('FormulaEvaluator', () => {
   // EQUALS_FIELD Formula
   // ============================================================================
   describe('EQUALS_FIELD formula', () => {
+    const equalsField = (field: string): IFormula => ({
+      type: 'EQUALS_FIELD',
+      field,
+    });
+
     it('should return the field value directly', () => {
       expect(evaluator.evaluate(equalsField('tonnage'), { tonnage: 50 })).toBe(
         50,

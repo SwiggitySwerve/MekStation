@@ -1,8 +1,8 @@
 /**
- * The jam orders, Stealth Armor, MASC, Supercharger and spotting beside the unit in a
- * server battle, whose dock leaves out the other commands. Dumping ammunition
- * stands among the unit actions, or behind one button at the unit while it
- * chooses its shots. Each shows only while the unit may do it;
+ * The jam orders, Stealth Armor, MASC, Supercharger, Climb, Descend and spotting
+ * beside the unit in a server battle, whose dock leaves out the other commands.
+ * Dumping ammunition stands among the unit actions, or behind one button at the
+ * unit while it chooses its shots. Each shows only while the unit may do it;
  * spotting also shows, with the reason, when only the chosen enemy rules it out.
  */
 import React from 'react';
@@ -27,6 +27,7 @@ import {
   isAmmoDumpCommand,
 } from '../TacticalActionDock/commands/facingCommands';
 import { buildBoosterCommands } from '../TacticalActionDock/commands/movementCommands';
+import { buildRuntimeAltitudeCommands } from '../TacticalActionDock/commands/runtimeAltitudeCommands';
 import {
   isSpotTargetRefused,
   UtilityRequestSpotCommand,
@@ -74,6 +75,9 @@ export function ServerSystemOrders({
       activeUnitOrders: availableUnitOrders(session, unitId),
     }),
     ...buildBoosterCommands(boosterOrdersFor(session, unitId)),
+    ...buildRuntimeAltitudeCommands(ctx).filter(
+      (command) => command.availability(ctx).available,
+    ),
     ...(spotRefused || UtilityRequestSpotCommand.availability(ctx).available
       ? [UtilityRequestSpotCommand]
       : []),

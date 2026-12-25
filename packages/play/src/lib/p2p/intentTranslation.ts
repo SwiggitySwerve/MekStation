@@ -66,6 +66,7 @@ import {
   translateConfirmHeat,
   translateEndPhase,
   translateGoProne,
+  translateChangeAltitude,
   translateStand,
   translatePassActivation,
 } from './intentTranslationCommandTranslators';
@@ -86,6 +87,7 @@ export {
   buildEjectIntent,
   buildEndPhaseIntent,
   buildGoProneIntent,
+  buildChangeAltitudeIntent,
   buildRequestSpotIntent,
   buildStandIntent,
   buildTorsoTwistIntent,
@@ -98,6 +100,7 @@ export {
   type IEjectIntentPayload,
   type IEndPhaseIntentPayload,
   type IGoProneIntentPayload,
+  type IChangeAltitudeIntentPayload,
   type IStandIntentPayload,
   type IWithdrawIntentPayload,
 } from './intentTranslationPayloads';
@@ -149,6 +152,11 @@ export type IntentTranslationCommand =
       readonly unitId: string;
     }
   | {
+      readonly kind: 'changeAltitude';
+      readonly unitId: string;
+      readonly direction: 'up' | 'down';
+    }
+  | {
       readonly kind: 'activateMovementEnhancement';
       readonly unitId: string;
       readonly enhancement: 'MASC' | 'Supercharger';
@@ -162,6 +170,7 @@ export type IntentTranslationCommand =
       readonly path?: readonly IHexCoordinate[];
       readonly backward?: boolean;
       readonly backwardHexes?: readonly number[];
+      readonly stayProne?: boolean;
     };
 
 export interface IIntentCommandTranslation {
@@ -237,6 +246,7 @@ const INTENT_TRANSLATORS: Partial<
   stand: translateStand,
   passActivation: translatePassActivation,
   goProne: translateGoProne,
+  changeAltitude: translateChangeAltitude,
   activateMovementEnhancement: translateActivateMovementEnhancement,
   torsoTwist: translateTorsoTwist,
   declareAttack: translateDeclareAttack,

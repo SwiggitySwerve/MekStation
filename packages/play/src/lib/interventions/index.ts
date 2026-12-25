@@ -26,7 +26,6 @@ export type {
 export type {
   GmTacticalCommandId,
   ICreateGmTacticalCommandPreviewInput,
-  IGmTacticalCommandIntent,
 } from './GmTacticalCommandPreviewAdapter';
 
 export {
@@ -41,11 +40,6 @@ export {
 } from './GmCampaignInterventionImplementer';
 
 export {
-  createGmTimeCascadeInterventionImplementer,
-  registerGmTimeCascadeInterventionImplementer,
-} from './GmTimeCascadeInterventionImplementer';
-
-export {
   applyGmCombatProjectedEffects,
   projectCombatEffectsForRecord,
 } from './GmCombatInterventionProjection';
@@ -56,16 +50,10 @@ export {
 } from './GmCampaignInterventionProjection';
 
 export {
-  applyGmTimeCascadeProjectedEffects,
-  projectTimeCascadeEffectsForRecord,
-} from './GmTimeCascadeProjection';
-
-export {
   buildGmInterventionRedactionEnvelope,
   evaluateGmInterventionAuthority,
   logGmInterventionAuthorizationFailure,
   previewGmInterventionWithAuthority,
-  projectInterventionRecordForGm,
   projectInterventionRecordForPlayer,
 } from './GmInterventionAuthority';
 

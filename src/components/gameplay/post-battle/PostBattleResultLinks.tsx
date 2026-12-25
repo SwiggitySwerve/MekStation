@@ -13,9 +13,9 @@
  */
 
 import Link from 'next/link';
+import { useEffect, useState } from 'react';
 
 import { buttonClasses } from '@/components/ui';
-import { useQuickGameStore } from '@/stores/useQuickGameStore';
 
 const QUICK_GAME_RESULTS_HREF = '/gameplay/quick';
 
@@ -26,12 +26,28 @@ export function matchReplayHref(matchId: string): string {
 
 /**
  * True only when the persisted Quick Game's active tactical session id
- * equals `matchId`. An empty id never matches.
+ * equals `matchId`. An empty id never matches. The store brings the battle
+ * engine with it, so it is fetched after the page is drawn.
  */
 export function useIsActiveQuickGameMatch(matchId: string): boolean {
-  const activeId = useQuickGameStore(
-    (state) => state.game?.activeTacticalSession?.id ?? null,
-  );
+  const [activeId, setActiveId] = useState<string | null>(null);
+  useEffect(() => {
+    let isOpen = true;
+    let unsubscribe: (() => void) | undefined;
+    void import('@/stores/useQuickGameStore').then(({ useQuickGameStore }) => {
+      if (!isOpen) return;
+      const read = (): void =>
+        setActiveId(
+          useQuickGameStore.getState().game?.activeTacticalSession?.id ?? null,
+        );
+      read();
+      unsubscribe = useQuickGameStore.subscribe(read);
+    });
+    return () => {
+      isOpen = false;
+      unsubscribe?.();
+    };
+  }, []);
   return Boolean(matchId) && activeId === matchId;
 }
 

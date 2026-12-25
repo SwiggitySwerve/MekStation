@@ -178,6 +178,14 @@ export interface IPhaseChangedPayload {
   readonly sweptINarcPods?: readonly string[];
 }
 
+/** One side's initiative in a free-for-all battle. */
+export interface ISideInitiativeRoll {
+  readonly side: GameSide;
+  /** 2d6 results: the first roll, then one for every tie it was part of. */
+  readonly rolls: readonly number[];
+  readonly modifier: number;
+}
+
 /**
  * Initiative rolled event payload.
  */
@@ -209,6 +217,8 @@ export interface IInitiativeRolledPayload {
   readonly winner: GameSide;
   /** Did the winner choose to move first? */
   readonly movesFirst: GameSide;
+  /** Free-for-all battles only: every side's rolls, in seat order. */
+  readonly sideRolls?: readonly ISideInitiativeRoll[];
   /**
    * Per `add-authoritative-roll-arbitration` (Wave 3a): every individual
    * d6 the server consumed to produce this event, in consumption order
@@ -232,4 +242,6 @@ export interface IInitiativeOrderSetPayload {
   readonly firstMover: GameSide;
   /** Side that acts second in alternating phases. */
   readonly secondMover: GameSide;
+  /** Free-for-all battles only: every side, first to act first. */
+  readonly order?: readonly GameSide[];
 }

@@ -15,7 +15,6 @@ import {
   validateTonnage,
 } from '../validationRules';
 import {
-  canMountHeavyOnWing,
   heavyTonsByWing,
   maxHeavyWeaponTonsPerWing,
   validateWingHeavyWeapons,
@@ -151,15 +150,6 @@ describe('wingHeavyWeapons precision, strict cap, raw sums, and NaN handling', (
     expect(
       validateWingHeavyWeapons(items, 30, AerospaceSubType.AEROSPACE_FIGHTER),
     ).toEqual([]);
-    expect(
-      canMountHeavyOnWing(
-        AerospaceArc.LEFT_WING,
-        rawTotals.get(AerospaceArc.LEFT_WING) ?? 0,
-        0,
-        30,
-        AerospaceSubType.AEROSPACE_FIGHTER,
-      ),
-    ).toBe(true);
   });
 
   it('preserves raw item weights without per-item rounding and enforces strict 0t cap (no 0.25t aero allowance)', () => {
@@ -182,17 +172,6 @@ describe('wingHeavyWeapons precision, strict cap, raw sums, and NaN handling', (
     expect(errs[0].ruleId).toBe('VAL-AERO-WING-HEAVY');
     expect(errs[0].message).toContain('3.01t');
     expect(errs[0].message).not.toContain('3.006');
-
-    // Local wing cap is strict (does not inherit whole-unit +0.25t aeroOption tolerance).
-    expect(
-      canMountHeavyOnWing(
-        AerospaceArc.LEFT_WING,
-        3,
-        0.1,
-        30,
-        AerospaceSubType.AEROSPACE_FIGHTER,
-      ),
-    ).toBe(false);
   });
 
   it('rejects non-finite weapon tons or chassis tonnage instead of failing open', () => {
@@ -205,34 +184,6 @@ describe('wingHeavyWeapons precision, strict cap, raw sums, and NaN handling', (
         AerospaceSubType.AEROSPACE_FIGHTER,
       ),
     ).toBeNaN();
-
-    expect(
-      canMountHeavyOnWing(
-        AerospaceArc.LEFT_WING,
-        Number.NaN,
-        1,
-        50,
-        AerospaceSubType.AEROSPACE_FIGHTER,
-      ),
-    ).toBe(false);
-    expect(
-      canMountHeavyOnWing(
-        AerospaceArc.LEFT_WING,
-        1,
-        Number.NaN,
-        50,
-        AerospaceSubType.AEROSPACE_FIGHTER,
-      ),
-    ).toBe(false);
-    expect(
-      canMountHeavyOnWing(
-        AerospaceArc.LEFT_WING,
-        1,
-        1,
-        Number.NaN,
-        AerospaceSubType.AEROSPACE_FIGHTER,
-      ),
-    ).toBe(false);
 
     const nanItemErrs = validateWingHeavyWeapons(
       [{ arc: AerospaceArc.LEFT_WING, idOrName: 'PPC', tons: Number.NaN }],

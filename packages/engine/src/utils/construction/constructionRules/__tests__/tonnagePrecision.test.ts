@@ -15,11 +15,7 @@ import { InternalStructureType } from '@/types/construction/InternalStructureTyp
 
 import type { MechBuildConfig } from '../types';
 
-import {
-  calculateRemainingTonnage,
-  calculateStructuralWeight,
-  validateTonnage,
-} from '../tonnage';
+import { calculateStructuralWeight, validateTonnage } from '../tonnage';
 import { validateConstruction } from '../validation';
 
 let armorWeightOverride: number | undefined;
@@ -101,7 +97,6 @@ describe('constructionRules hundredths-of-a-ton precision', () => {
     expect(result.errors).toEqual([]);
     expect(result.totalWeight).toBe(50);
     expect(result.remainingTonnage).toBe(0);
-    expect(calculateRemainingTonnage(config)).toBe(0);
   });
 
   it('rejects a real +0.01 t overage and formats diagnostic tonnage without float noise', () => {
@@ -116,7 +111,6 @@ describe('constructionRules hundredths-of-a-ton precision', () => {
     expect(result.errors).toContain(
       'Total weight (50.01t) exceeds tonnage (50t)',
     );
-    expect(calculateRemainingTonnage(config)).toBe(0);
   });
 
   it('computes exact hundredths remaining tonnage without subtraction drift', () => {
@@ -124,7 +118,6 @@ describe('constructionRules hundredths-of-a-ton precision', () => {
     armorWeightOverride = 31.49;
     const config = createConfig();
 
-    expect(calculateRemainingTonnage(config)).toBe(0.01);
     const result = validateConstruction(config);
     expect(result.isValid).toBe(true);
     expect(result.remainingTonnage).toBe(0.01);
@@ -157,7 +150,6 @@ describe('constructionRules hundredths-of-a-ton precision', () => {
       expect(Number.isNaN(result.remainingTonnage)).toBe(true);
       expect(result.errors.some((e) => e.includes('—'))).toBe(true);
       expect(result.errors.some((e) => /NaN|Infinity/.test(e))).toBe(false);
-      expect(Number.isNaN(calculateRemainingTonnage(config))).toBe(true);
     },
   );
 

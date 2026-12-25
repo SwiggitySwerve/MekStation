@@ -59,6 +59,7 @@ const UNIT_FIELDS = {
   infantryInit: 'public',
   protoMechInit: 'public',
   battleArmorInit: 'public',
+  infantryAltitude: 'public',
   // Public blocks with owner-only parts, cut below.
   vehicleInit: 'public',
   campaignCondition: 'public',
@@ -91,6 +92,7 @@ const UNIT_FIELDS = {
   hasIndustrialStructure: 'owner',
   nonFusionEngine: 'owner',
   hasIndustrialTSM: 'owner',
+  standsWithoutHeat: 'owner',
   hasMASC: 'owner',
   hasStealthArmor: 'owner',
   hasBlueShield: 'owner',

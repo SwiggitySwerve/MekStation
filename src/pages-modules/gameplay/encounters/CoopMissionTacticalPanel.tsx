@@ -20,6 +20,7 @@ import { NetworkedGameSurface } from '@/components/multiplayer/NetworkedGameSurf
 import { ReplayReloadRequired } from '@/components/multiplayer/ReplayReloadRequired';
 import { Button, LoadingState, Notice } from '@/components/ui';
 import { useMultiplayerSession } from '@/hooks/useMultiplayerSession';
+import { useHostConnection } from '@/lib/campaign/hooks/useHostConnection';
 import { buildWsUrl } from '@/lib/multiplayer/client/playerToken';
 import { useCoopAssignedCatalogUnits } from '@/pages-modules/multiplayer/coopAssignedCatalogUnits';
 import { useHostedBattleRoster } from '@/pages-modules/multiplayer/useHostedMovementCapabilities';
@@ -137,6 +138,10 @@ function CoopMissionTacticalSession({
   const auth = useMemo(
     () => ({ playerId: credential.playerId, token: credential.wireToken }),
     [credential.playerId, credential.wireToken],
+  );
+  useHostConnection(
+    campaignId,
+    credential.playerId === hostPlayerId ? credential.sessionId : null,
   );
   const session = useMultiplayerSession(buildWsUrl(matchId), matchId, auth, {
     maxReconnectAttempts: 2,

@@ -1,6 +1,6 @@
 /**
- * ReplayKeyboardHandler Component
- * Hook-based component for keyboard shortcuts in replay player.
+ * Replay Keyboard Shortcuts
+ * The keyboard hook of the replay player and the help list of its keys.
  */
 
 import { useEffect, useCallback } from 'react';
@@ -66,7 +66,6 @@ const SHORTCUTS: Record<string, readonly string[]> = {
 
 /**
  * Custom hook for handling replay keyboard shortcuts.
- * Returns the handlers and can be used standalone.
  */
 export function useReplayKeyboardShortcuts({
   onPlay,
@@ -193,19 +192,6 @@ export function useReplayKeyboardShortcuts({
       window.removeEventListener('keydown', handleKeyDown);
     };
   }, [enabled, handleKeyDown]);
-}
-
-// =============================================================================
-// Component (Wrapper)
-// =============================================================================
-
-/**
- * Component wrapper for keyboard shortcuts.
- * Renders nothing - just attaches keyboard listeners.
- */
-export function ReplayKeyboardHandler(props: ReplayKeyboardHandlerProps): null {
-  useReplayKeyboardShortcuts(props);
-  return null;
 }
 
 // =============================================================================

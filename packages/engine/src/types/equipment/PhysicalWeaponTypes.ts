@@ -1,6 +1,4 @@
 import type { ITemporalEntity } from '@/types/core/ITemporalEntity';
-
-import { getEquipmentCalculatorService } from '@/services/equipment/EquipmentCalculatorService';
 /**
  * Physical Weapon Type Definitions
  *
@@ -227,80 +225,3 @@ export const PHYSICAL_WEAPON_DEFINITIONS: readonly IPhysicalWeapon[] = [
     introductionYear: 3054,
   },
 ] as const;
-
-/**
- * Get physical weapon definition by type
- */
-function getPhysicalWeaponDefinition(
-  type: PhysicalWeaponType,
-): IPhysicalWeapon | undefined {
-  return PHYSICAL_WEAPON_DEFINITIONS.find((w) => w.type === type);
-}
-
-/** Audited sizing delegates to the shared formula registry; identity stays unchanged. */
-function auditedSizing(
-  type: PhysicalWeaponType,
-  tonnage: number,
-  isQuad = false,
-) {
-  if (
-    ![
-      PhysicalWeaponType.SWORD,
-      PhysicalWeaponType.RETRACTABLE_BLADE,
-      PhysicalWeaponType.FLAIL,
-      PhysicalWeaponType.WRECKING_BALL,
-      PhysicalWeaponType.TALONS,
-      PhysicalWeaponType.CLAWS,
-    ].includes(type)
-  )
-    return undefined;
-  return getEquipmentCalculatorService().calculateProperties(
-    type.toLowerCase().replaceAll(' ', '-'),
-    { tonnage, isQuad },
-  );
-}
-
-/**
- * Calculate physical weapon weight
- */
-export function calculatePhysicalWeaponWeight(
-  type: PhysicalWeaponType,
-  mechTonnage: number,
-): number {
-  const def = getPhysicalWeaponDefinition(type);
-  if (!def) return 0;
-
-  const sizing = auditedSizing(type, mechTonnage);
-  if (sizing) return sizing.weight;
-
-  if (def.weightFormula === 'fixed') {
-    return def.fixedWeight ?? 0;
-  }
-
-  return Math.ceil(mechTonnage / (def.tonnageDivisor ?? 15));
-}
-
-/**
- * Calculate physical weapon critical slots
- */
-export function calculatePhysicalWeaponSlots(
-  type: PhysicalWeaponType,
-  mechTonnage: number,
-  isQuad = false,
-): number {
-  const def = getPhysicalWeaponDefinition(type);
-  if (!def) return 0;
-
-  const sizing = auditedSizing(type, mechTonnage, isQuad);
-  if (sizing) return sizing.criticalSlots;
-
-  // Most physical weapons take 1 slot per 15 tons (rounded up)
-  if (
-    def.type === PhysicalWeaponType.HATCHET ||
-    def.type === PhysicalWeaponType.SWORD
-  ) {
-    return Math.ceil(mechTonnage / 15);
-  }
-
-  return Math.ceil(mechTonnage / 15);
-}

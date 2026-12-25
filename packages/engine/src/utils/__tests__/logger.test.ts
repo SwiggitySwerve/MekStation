@@ -7,12 +7,9 @@ import {
   enableTestMode,
   disableTestMode,
   clearCapturedDiagnostics,
-  clearDiagnosticContext,
   disableDiagnosticCapture,
   enableDiagnosticCapture,
   getCapturedDiagnostics,
-  setDiagnosticContext,
-  withDiagnosticContext,
 } from '../logger';
 
 describe('logger', () => {
@@ -32,7 +29,6 @@ describe('logger', () => {
   afterEach(() => {
     disableTestMode();
     disableDiagnosticCapture(true);
-    clearDiagnosticContext();
     jest.restoreAllMocks();
   });
 
@@ -111,60 +107,6 @@ describe('logger', () => {
       });
       expect(getCapturedDiagnostics()).toHaveLength(1);
       expect(consoleWarnSpy).not.toHaveBeenCalled();
-    });
-
-    it('attaches and restores correlation context', () => {
-      disableTestMode();
-      enableDiagnosticCapture();
-
-      const restore = setDiagnosticContext({
-        runId: 'run-a',
-        journeyId: 'mek-build',
-        entityIds: { unitId: 'atlas' },
-      });
-      logger.diagnostic({
-        level: 'info',
-        service: 'journey.mek',
-        event: 'mek.exported',
-      });
-      restore();
-      logger.diagnostic({
-        level: 'info',
-        service: 'journey.character',
-        event: 'character.created',
-        runId: 'run-b',
-      });
-
-      const [first, second] = getCapturedDiagnostics();
-      expect(first).toMatchObject({
-        runId: 'run-a',
-        journeyId: 'mek-build',
-        entityIds: { unitId: 'atlas' },
-      });
-      expect(second).toMatchObject({ runId: 'run-b' });
-      expect(second?.journeyId).toBeUndefined();
-    });
-
-    it('scopes withDiagnosticContext to the callback', () => {
-      disableTestMode();
-      enableDiagnosticCapture();
-
-      withDiagnosticContext({ runId: 'scoped-run' }, () => {
-        logger.diagnostic({
-          level: 'info',
-          service: 'journey.runner',
-          event: 'journey.started',
-        });
-      });
-      logger.diagnostic({
-        level: 'info',
-        service: 'journey.runner',
-        event: 'journey.finished',
-      });
-
-      const [first, second] = getCapturedDiagnostics();
-      expect(first?.runId).toBe('scoped-run');
-      expect(second?.runId).toBeUndefined();
     });
 
     it('bounds diagnostic metadata payloads', () => {

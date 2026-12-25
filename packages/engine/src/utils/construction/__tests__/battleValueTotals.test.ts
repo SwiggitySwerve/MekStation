@@ -7,7 +7,6 @@
 
 import {
   calculateTotalBV,
-  getBVBreakdown,
   getCockpitModifier,
   type BVCalculationConfig,
 } from '../battleValueTotals';
@@ -84,24 +83,5 @@ describe('calculateTotalBV — composition + rounding', () => {
       explosivePenalties: 50,
     });
     expect(withPenalty).toBeLessThan(noPenalty);
-  });
-});
-
-describe('getBVBreakdown — exposes the defensive/offensive split', () => {
-  it('returns separate defensive and offensive sub-totals', () => {
-    const bd = getBVBreakdown(baseConfig);
-    expect(bd.defensiveBV).toBeGreaterThan(0);
-    // No weapons supplied → offensive BV is just the weight bonus × speedFactor
-    expect(bd.offensiveBV).toBeGreaterThan(0);
-    // Total ≈ round((defensiveBV + offensiveBV) × cockpitModifier)
-    expect(bd.totalBV).toBe(
-      Math.round((bd.defensiveBV + bd.offensiveBV) * 1.0),
-    );
-  });
-
-  it('exposes the offensive speed factor', () => {
-    const bd = getBVBreakdown({ ...baseConfig, runMP: 5, walkMP: 4 });
-    // run 5 → mp = 5 + 0 = 5 → sf = 1.0
-    expect(bd.speedFactor).toBe(1.0);
   });
 });

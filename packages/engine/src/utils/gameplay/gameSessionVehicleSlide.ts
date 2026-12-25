@@ -127,7 +127,7 @@ function slideDistance(control: IVehicleControlCheck, margin: number): number {
 }
 
 /** The trigger and the result of one roll, neither of which drops a unit. */
-function appendRoll(
+export function appendRoll(
   session: IGameSession,
   unitId: string,
   psr: IPendingPSR,

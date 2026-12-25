@@ -21,7 +21,6 @@ import {
   EngineType,
   ENGINE_DEFINITIONS,
   getEngineDefinition,
-  getEnginesForTechBase,
 } from '@/types/construction/EngineType';
 import {
   GyroType,
@@ -99,22 +98,6 @@ describe('Definition Lookups', () => {
 
       it('should return undefined for invalid type', () => {
         expect(getEngineDefinition('INVALID' as EngineType)).toBeUndefined();
-      });
-    });
-
-    describe('getEnginesForTechBase', () => {
-      it('should return IS engines for Inner Sphere', () => {
-        const engines = getEnginesForTechBase(TechBase.INNER_SPHERE);
-        expect(engines.length).toBeGreaterThan(0);
-        engines.forEach((e) => {
-          expect(e.techBase).toBe(TechBase.INNER_SPHERE);
-        });
-      });
-
-      it('should return Clan engines for Clan', () => {
-        const engines = getEnginesForTechBase(TechBase.CLAN);
-        const clanXL = engines.find((e) => e.type === EngineType.XL_CLAN);
-        expect(clanXL).toBeDefined();
       });
     });
 

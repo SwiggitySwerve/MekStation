@@ -5,10 +5,17 @@ import {
   GameSide,
   GameStatus,
   type IGameSession,
+  type SideRecord,
 } from '@/types/gameplay';
 
 import { initiativeWinner } from './alternatingOrder';
+import { battleSides, isFreeForAll } from './battleSides';
 import { type D6Roller, defaultD6Roller } from './diceTypes';
+import {
+  MAX_TIE_REROLLS,
+  rollFreeForAllInitiative,
+  rollSideInitiative,
+} from './freeForAllInitiative';
 import {
   createInitiativeOrderSetEvent,
   createInitiativeRolledEvent,
@@ -17,15 +24,7 @@ import { appendEvent } from './gameSessionEvents';
 import {
   calculateSideInitiativeModifier,
   hasSideTacticalGeniusInitiativeReroll,
-  sideInitiativeAptitude,
 } from './initiativeModifiers';
-
-/** Ends the rerolls when a roller can only tie (TurnOrdered.java:411). */
-const MAX_TIE_REROLLS = 100;
-
-export function roll2d6(diceRoller: D6Roller = defaultD6Roller): number {
-  return diceRoller() + diceRoller();
-}
 
 /** Winner awaiting a choice. A roll alone never fixes the order in a live turn. */
 export function pendingInitiativeWinner({
@@ -61,6 +60,48 @@ export function chooseFirstMover(
   );
 }
 
+/** More than two sides: the roll fixes the order at once, nobody chooses. */
+function recordFreeForAllInitiative<Log extends ICombatLog>(
+  session: Log,
+  diceRoller: D6Roller,
+): Log {
+  const { order, sideRolls } = rollFreeForAllInitiative(
+    session.currentState,
+    diceRoller,
+  );
+  const [firstMover, secondMover = firstMover] = order;
+  const winner = order.at(-1);
+  if (!firstMover || !secondMover || !winner)
+    throw new Error('No side is left to roll initiative');
+  const rollOf = (side: GameSide) =>
+    sideRolls.find((each) => each.side === side)?.rolls.at(-1) ?? 0;
+  const { turn } = session.currentState;
+  const sequence = session.events.length;
+  return appendEvent(
+    appendEvent(
+      session,
+      createInitiativeRolledEvent({
+        gameId: session.id,
+        sequence,
+        turn,
+        playerRoll: rollOf(GameSide.Player),
+        opponentRoll: rollOf(GameSide.Opponent),
+        winner,
+        movesFirst: firstMover,
+        sideRolls,
+      }),
+    ),
+    createInitiativeOrderSetEvent(
+      session.id,
+      sequence + 1,
+      turn,
+      winner,
+      firstMover,
+      order,
+    ),
+  );
+}
+
 /** A session, or the automatic simulator's log of the battle it runs. */
 export function rollInitiative<Log extends ICombatLog>(
   session: Log,
@@ -79,29 +120,15 @@ export function rollInitiative<Log extends ICombatLog>(
       throw new Error('Roll initiative before choosing a side');
   }
 
+  if (isFreeForAll(battleSides(session.currentState.units)))
+    return recordFreeForAllInitiative(session, diceRoller);
+
   // Per `add-quick-resolve-monte-carlo`: accept an injectable D6 roller
   // so the Monte Carlo wrapper can drive initiative deterministically
   // from a SeededRandom. Default preserves prior behavior (Math.random).
-  const aptitudes = {
-    [GameSide.Player]: sideInitiativeAptitude(
-      session.currentState,
-      GameSide.Player,
-    ),
-    [GameSide.Opponent]: sideInitiativeAptitude(
-      session.currentState,
-      GameSide.Opponent,
-    ),
-  };
-  // Every roll of a side, ties and rerolls too, uses its commander's aptitude
-  // (MegaMek 48fcb2f64a1b InitiativeRoll.java:153-171).
-  const rollFor = (side: GameSide) => {
-    const aptitude = aptitudes[side];
-    if (!aptitude) return roll2d6(diceRoller);
-    const dice = [diceRoller(), diceRoller(), diceRoller()];
-    const left = aptitude === 'best' ? Math.min(...dice) : Math.max(...dice);
-    return dice.reduce((sum, die) => sum + die, -left);
-  };
-  const rolls: Record<GameSide, number> = {
+  const rollFor = (side: GameSide) =>
+    rollSideInitiative(session.currentState, side, diceRoller);
+  const rolls: SideRecord<number> = {
     [GameSide.Player]: rollFor(GameSide.Player),
     [GameSide.Opponent]: rollFor(GameSide.Opponent),
   };
@@ -134,7 +161,8 @@ export function rollInitiative<Log extends ICombatLog>(
   const rerolled: GameSide[] = [];
   const beforeReroll = { ...rolls };
   for (;;) {
-    const behind = lead() < 0 ? GameSide.Player : GameSide.Opponent;
+    const behind =
+      lead() < 0 ? (GameSide.Player as const) : (GameSide.Opponent as const);
     if (
       lead() === 0 ||
       rerolled.includes(behind) ||

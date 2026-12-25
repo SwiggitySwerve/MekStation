@@ -59,7 +59,7 @@ export interface ISlideInput {
 }
 
 export type SlideConsequence =
-  /** The next hex is off the map; the unit stops at the edge. */
+  /** The next hex is off the map; the unit leaves the battle. */
   | { readonly type: 'board_edge'; readonly hex: IHexCoordinate }
   /** Ran into a rise: damage in groups on the side facing it, and a stop. */
   | {
@@ -169,8 +169,10 @@ export function planSlide(input: ISlideInput): ISlidePlan {
     const coord = hexNeighbor(current.coord, direction);
     const next = grid.hexes.get(coordToKey(coord));
     if (!next) {
+      // push_off_board is on by default (GameOptions.java:85): the unit is
+      // gone, so nothing after this happens (TWGameManager.java:4749-4783).
       consequences.push({ type: 'board_edge', hex: coord });
-      break;
+      return { entered, end: current.coord, consequences };
     }
     const cost = getMovementStepCostBreakdown(
       grid,

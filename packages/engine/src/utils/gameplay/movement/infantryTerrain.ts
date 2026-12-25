@@ -44,7 +44,8 @@ function isMechanized(
 
 /**
  * Why infantry may not enter a hex: water for those on foot (a beast wades as
- * deep as it can, ConvInfantry.java:1953), and each mechanized motive's terrain unless a road or bridge crosses it (MegaMek
+ * deep as it can, ConvInfantry.java:1953) or landed from flight, and each
+ * mechanized motive's terrain unless a road or bridge crosses it (MegaMek
  * 48fcb2f64, ConvInfantry.java:1861-1958, BattleArmor.java:1972).
  */
 export function infantryEntryBlockedReason(input: {
@@ -60,7 +61,7 @@ export function infantryEntryBlockedReason(input: {
   const { movementType, terrain, context } = input;
   if (terrain.hasPavementSurfaceFeature) return undefined;
   if (
-    isFootBound(movementType, context) &&
+    (isFootBound(movementType, context) || context.landedInfantry) &&
     terrain.waterLevel > (context.infantryTraits?.mount?.maxWaterDepth ?? 0) &&
     !terrain.hasSurfaceIce &&
     !context.waterCapability?.fullyAmphibious

@@ -111,13 +111,6 @@ export interface IBranchSegmentReader<
   ): Promise<readonly TEvent[]>;
 }
 
-/** Which entity's history to prove at a head. */
-export interface IBranchEntitySelector {
-  readonly entityType: string;
-  readonly entityId: string;
-  readonly role?: string;
-}
-
 function integrity(message: string): never {
   throw new EventHistoryBranchError('branch-integrity', message);
 }
@@ -233,29 +226,6 @@ export async function materializeBranchPath<TEvent extends IBranchEventView>(
     }
   }
   return Object.freeze(materialized);
-}
-
-/**
- * The entity's history AT THAT HEAD. The same entity has a different
- * history on a superseded branch than on the effective one, which is
- * precisely what prior-head inspection is for.
- */
-export async function readEntityHistoryAtHead<TEvent extends IBranchEventView>(
-  reader: IBranchSegmentReader<TEvent>,
-  path: IResolvedBranchPath,
-  selector: IBranchEntitySelector,
-): Promise<readonly TEvent[]> {
-  const events = await materializeBranchPath(reader, path);
-  return Object.freeze(
-    events.filter((event) =>
-      event.entityRefs.some(
-        (ref) =>
-          ref.entityType === selector.entityType &&
-          ref.entityId === selector.entityId &&
-          (selector.role === undefined || ref.role === selector.role),
-      ),
-    ),
-  );
 }
 
 /**

@@ -130,15 +130,6 @@ export function missionForCampaign(
   return campaign && missionKey ? campaign.missions.get(missionKey) : undefined;
 }
 
-export function nextRosterUnitSelection(
-  selected: readonly string[],
-  unitId: string,
-): readonly string[] {
-  return selected.includes(unitId)
-    ? selected.filter((candidate) => candidate !== unitId)
-    : [...selected, unitId];
-}
-
 /**
  * Surface a launch failure as the dashboard's typed conflict or a message.
  *

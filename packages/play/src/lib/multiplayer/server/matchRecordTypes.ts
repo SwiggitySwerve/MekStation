@@ -1,5 +1,6 @@
 /** What the record of a hosted match says about itself and its entries. */
 
+import type { GameSide } from '@/types/gameplay/GameSessionCoreTypes';
 import type { IGameEvent } from '@/types/gameplay/GameSessionInterfaces';
 
 /** One player named in the first entry of a record. */
@@ -7,7 +8,7 @@ export interface IMatchRecordPlayer {
   readonly playerId: string;
   /** Known only for a player who sat down in a lobby. */
   readonly displayName?: string;
-  readonly side?: 'player' | 'opponent';
+  readonly side?: `${GameSide}`;
   /** Units this player brought; absent when the side shares its units. */
   readonly unitIds?: readonly string[];
 }
