@@ -843,7 +843,7 @@ describe('LS21 three identities on one authority', () => {
       verifiedPlayerId: credential.token.playerId,
       logger: quietLogger,
       membership,
-      replicaStore: null,
+      grantChannel: null,
     });
     const transport = connectCampaignSyncTransport({
       expectedCampaignId: CAMPAIGN,

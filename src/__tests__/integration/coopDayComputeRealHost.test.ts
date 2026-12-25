@@ -213,7 +213,7 @@ describe('a dirty co-op host advances the day with a joined guest', () => {
         registry,
         matchId: MATCH_ID,
         verifiedPlayerId: playerId,
-        replicaStore: null,
+        grantChannel: null,
       });
       socket.inbound({
         kind: 'CampaignJoin',

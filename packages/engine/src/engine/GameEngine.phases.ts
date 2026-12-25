@@ -10,7 +10,6 @@ import { withAttackSight } from '@/simulation/ai/AIAttackSight';
 import { homingGunsLast } from '@/simulation/ai/AITagMarks';
 import { openingOf } from '@/simulation/ai/AIUnitProjection';
 import { placeOf } from '@/utils/gameplay/aerospace/flightAttack';
-import { isInFlight } from '@/utils/gameplay/aerospace/flightState';
 import { swarmHostId } from '@/utils/gameplay/battlearmor/swarm';
 import { isHeldByChainWhip } from '@/utils/gameplay/chainWhipHold';
 import {
@@ -18,9 +17,7 @@ import {
   defaultD6Roller,
   roll2d6,
 } from '@/utils/gameplay/diceTypes';
-import { createUnitRetreatedEvent } from '@/utils/gameplay/gameEvents';
 import {
-  appendEvent,
   lockMovement,
   lockAttack,
   lockHeldFire,
@@ -30,7 +27,7 @@ import {
   isActivationComplete,
   phaseAlternation,
 } from '@/utils/gameplay/gameSessionActivation';
-import { hasReachedEdge } from '@/utils/gameplay/mapEdge';
+import { applyWithdrawalEdgeExits } from '@/utils/gameplay/morale/withdrawalProcessing';
 import { gridWithUnitOccupants } from '@/utils/gameplay/movement/occupancy';
 import { resolveRuntimeMovementCapability } from '@/utils/gameplay/movement/runtimeCapability';
 import { sessionFireChoice } from '@/utils/gameplay/sessionThroughFlight';
@@ -111,39 +108,7 @@ export function runMovementPhase(
       d6Roller,
     });
 
-    // Emit UnitRetreated once the unit reaches its declared retreat edge.
-    const postMoveUnit = updatedSession.currentState.units[unitId];
-    if (
-      postMoveUnit &&
-      !postMoveUnit.destroyed &&
-      !isInFlight(postMoveUnit) &&
-      !postMoveUnit.hasEjected &&
-      postMoveUnit.isRetreating &&
-      !postMoveUnit.hasRetreated &&
-      postMoveUnit.retreatTargetEdge
-    ) {
-      if (
-        hasReachedEdge(
-          postMoveUnit.position,
-          postMoveUnit.retreatTargetEdge,
-          updatedSession.config.mapRadius,
-        )
-      ) {
-        const sequence = updatedSession.events.length;
-        const { turn, phase } = updatedSession.currentState;
-        updatedSession = appendEvent(
-          updatedSession,
-          createUnitRetreatedEvent(
-            updatedSession.id,
-            sequence,
-            turn,
-            phase,
-            unitId,
-            postMoveUnit.retreatTargetEdge,
-          ),
-        );
-      }
-    }
+    updatedSession = applyWithdrawalEdgeExits(updatedSession, [unitId]);
   }
 
   return updatedSession;

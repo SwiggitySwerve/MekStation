@@ -10,6 +10,7 @@ import type { IFullUnit } from '@/services/units/CanonicalUnitService';
 import { recordField, stringField } from './CompendiumAdapter.fields';
 import { isInfantryDefinition } from './CompendiumAdapter.smallUnits';
 import { isVehicleDefinition } from './CompendiumAdapter.vehicle';
+import { engineNeedsAir, isSealed } from './CompendiumAdapter.waterGear';
 
 /** The reason, or undefined for a unit that survives. */
 export function vacuumDoom(fullUnit: IFullUnit): string | undefined {
@@ -25,16 +26,7 @@ export function vacuumDoom(fullUnit: IFullUnit): string | undefined {
   const industrial = /industrial/i.test(
     stringField(recordField(unit.structure), 'type') ?? '',
   );
-  // Sealing is listed as equipment on a vehicle and in a 'Mech's slots.
-  const mounted = JSON.stringify([unit.equipment, unit.criticalSlots]);
-  if (
-    (vehicle || industrial) &&
-    !/submarine/i.test(motion) &&
-    !/environmental[- ]?seal/i.test(mounted)
-  )
+  if ((vehicle || industrial) && !/submarine/i.test(motion) && !isSealed(unit))
     return 'it has no environmental sealing';
-  const engine = stringField(recordField(unit.engine), 'type') ?? '';
-  return /^(ice|steam|none)$|combustion/i.test(engine)
-    ? 'its engine needs air'
-    : undefined;
+  return engineNeedsAir(unit) ? 'its engine needs air' : undefined;
 }

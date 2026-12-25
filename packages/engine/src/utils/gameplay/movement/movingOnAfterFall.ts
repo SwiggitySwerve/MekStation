@@ -6,7 +6,8 @@
  * a fall too (MovePathHandler.java:3037-3063); a skid ends the turn (:3660).
  * A vehicle whose sideslip leaves it MP acts again too, unless it is destroyed
  * or is a VTOL or WiGE back on the ground (MovePathHandler.java:3769-3785).
- * So does a unit that set off a mine before its last step (:4103).
+ * So does a unit that set off a mine before its last step (:4103), or whose
+ * probe found hidden mines on the way (:4042, :1888).
  * The unit keeps the MP and hexes it used (MoveStep.java:1053-1054).
  */
 import { getHeatMovementPenalty } from '@/constants/heat';
@@ -44,6 +45,7 @@ export function cutShortMoveLabel(
 ): string | null {
   if (mpSpentBeforeFall(unit) === 0) return null;
   if (unit.movingOnAfterFall?.mine) return 'the move over the mine';
+  if (unit.movingOnAfterFall?.probe) return 'the move that found mines';
   return unit.combatState?.kind === 'vehicle'
     ? 'the move before the sideslip'
     : 'the move before the fall';
@@ -81,17 +83,25 @@ export function carefulStandRefusal(mpSpent: number): string | null {
   return mpSpent > 1 ? 'Too much MP used for a careful stand' : null;
 }
 
-/** The unit's run MP now, after its damaged legs or motive system and heat. */
-function runMPNow(
+/** The unit's MP now, after its damaged legs or motive system and heat. */
+export function maxMPNow(
   unit: IUnitGameState,
   capability: IMovementCapability,
-): { readonly runMP: number; readonly legs: IMovementCapability } {
+): {
+  readonly walkMP: number;
+  readonly runMP: number;
+  readonly legs: IMovementCapability;
+} {
   const runtime =
     resolveRuntimeMovementCapability(unit, capability) ?? capability;
   const legs =
     resolveMovementCapabilityWithUnitLegProfile(unit, runtime) ?? runtime;
   const penalty = getHeatMovementPenalty(unit.heat);
-  return { runMP: getMaxMP(legs, MovementType.Run, penalty), legs };
+  return {
+    walkMP: getMaxMP(legs, MovementType.Walk, penalty),
+    runMP: getMaxMP(legs, MovementType.Run, penalty),
+    legs,
+  };
 }
 
 /** Whether the MP left after what the turn used pays for standing up. */
@@ -100,7 +110,7 @@ export function mayStandAfterFall(
   capability: IMovementCapability,
   standUpMode?: StandUpMode,
 ): boolean {
-  const { runMP, legs } = runMPNow(unit, capability);
+  const { runMP, legs } = maxMPNow(unit, capability);
   return runMP - mpSpentBeforeFall(unit) >= getStandingCost(legs, standUpMode);
 }
 
@@ -134,7 +144,7 @@ export function mayMoveOnAfterFall(
     return false;
   }
   const spent = mpSpentBeforeFall(unit);
-  if (runMPNow(unit, capability).runMP <= spent) return false;
+  if (maxMPNow(unit, capability).runMP <= spent) return false;
   return !(
     unit.prone &&
     spent > 0 &&

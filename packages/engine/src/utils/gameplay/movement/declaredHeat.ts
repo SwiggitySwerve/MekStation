@@ -5,6 +5,7 @@ import {
   PSRTrigger,
   type IGameEvent,
   type IMovementDeclaredPayload,
+  type IMovementInterruptedPayload,
   type IPSRResolvedPayload,
   type IUnitGameState,
   type IUnitStoodPayload,
@@ -93,6 +94,7 @@ export function standUpTryHeat(
 }
 
 /** Read the committed heat before any conversion or movement reserves were cleared.
+ * A move cut short counts the kind it had reached (`kindReached.ts`).
  * A zero is authoritative. An absent declaration leaves fallback to the caller. */
 export function declaredMovementHeatForUnit(
   turnEvents: readonly IGameEvent[],
@@ -103,11 +105,20 @@ export function declaredMovementHeatForUnit(
       event.type === GameEventType.MovementDeclared && event.actorId === unitId,
   );
   if (declarations.length === 0) return undefined;
+  const cutShort = turnEvents.reduce(
+    (total, event) =>
+      event.type === GameEventType.MovementInterrupted &&
+      event.actorId === unitId
+        ? total +
+          ((event.payload as IMovementInterruptedPayload).heatChange ?? 0)
+        : total,
+    0,
+  );
   // Orders given after a fall record what they add to the first one.
   return declarations.reduce((total, event, index) => {
     const payload = event.payload as IMovementDeclaredPayload;
     return index === 0 || payload.afterFall
       ? total + payload.heatGenerated
       : total;
-  }, 0);
+  }, cutShort);
 }

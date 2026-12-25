@@ -114,7 +114,7 @@ async function connect(
     matchId: MATCH_ID,
     verifiedPlayerId: playerId,
     logger: quietLogger,
-    replicaStore: null,
+    grantChannel: null,
   });
   return socket;
 }

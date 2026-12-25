@@ -49,7 +49,7 @@ export interface ITerrainFeature {
   readonly level: number;
 
   /**
-   * For woods and jungle: what is left of the terrain factor after weapons
+   * For woods, jungle and ice: what is left of the terrain factor after weapons
    * fire. Absent on untouched ones.
    */
   readonly terrainFactor?: number;

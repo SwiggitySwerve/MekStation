@@ -122,7 +122,7 @@ it('rejects scripted go-prone for explicit non-Mek units', () => {
   expect(next.units['player-1'].prone).toBe(false);
 });
 
-it('records a successful stand-up in place of the planned movement', () => {
+it('stands up and walks on with the MP that are left', () => {
   const target = { q: 1, r: 0 };
 
   const { next, events } = runScriptedMove(
@@ -144,13 +144,13 @@ it('records a successful stand-up in place of the planned movement', () => {
   const stood = events.find((event) => event.type === GameEventType.UnitStood)
     ?.payload as IUnitStoodPayload | undefined;
 
-  // The try is the unit's order; the planned move to another hex is not.
+  // Standing up is one step of the path (MovePathHandler.java:3037-3063).
   expect(
     events
       .filter((event) => event.type === GameEventType.MovementDeclared)
       .map((event) => event.payload),
   ).toMatchObject([
-    { from: { q: 0, r: 0 }, to: { q: 0, r: 0 }, standUpSucceeded: true },
+    { from: { q: 0, r: 0 }, to: target, standUpSucceeded: true },
   ]);
   expect(triggered).toMatchObject({
     unitId: 'player-1',
@@ -168,7 +168,7 @@ it('records a successful stand-up in place of the planned movement', () => {
     roll: 12,
     targetNumber: 5,
   });
-  expect(next.units['player-1'].position).toEqual({ q: 0, r: 0 });
+  expect(next.units['player-1'].position).toEqual(target);
   expect(next.units['player-1'].prone).toBe(false);
   expect(next.units['player-1'].pendingPSRs ?? []).toEqual([]);
 });

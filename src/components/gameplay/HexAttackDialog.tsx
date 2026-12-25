@@ -1,5 +1,5 @@
 /**
- * Pick the woods or the building of a clicked hex, or the hex itself for
+ * Pick the woods, the ice or the building of a clicked hex, or the hex itself for
  * artillery, as the selected unit's target. Every weapon, its target number and why it cannot fire come from
  * the engine's `previewHexAttack`, the same check the order goes through.
  */
@@ -47,6 +47,7 @@ import { REASON_COPY } from './PhysicalAttackPanel.helpers';
 
 const KIND_LABEL: Record<HexTargetKind, string> = {
   woods: 'Woods',
+  ice: 'Ice',
   building: 'Building',
   artillery: 'Hex',
   ignite: 'Set on Fire',
@@ -63,6 +64,7 @@ const NEAREST = '';
 /** What the title and the button say. */
 const ORDER_LABEL: Record<HexTargetKind, { title: string; fire: string }> = {
   woods: { title: 'Shoot at Woods', fire: 'Fire at Woods' },
+  ice: { title: 'Shoot at Ice', fire: 'Fire at Ice' },
   building: { title: 'Shoot at Building', fire: 'Fire at Building' },
   ignite: { title: 'Set Hex on Fire', fire: 'Set on Fire' },
   artillery: { title: 'Shoot at Hex', fire: 'Fire at Hex' },
@@ -436,7 +438,7 @@ function unitsStruck(
 
 /**
  * Open the dialog when the player, ordering `attackerId`, clicks a hex with
- * woods or a building, or any hex with a unit that carries artillery. The screen's own hex click still runs.
+ * woods, ice or a building, or any hex with a unit that carries artillery. The screen's own hex click still runs.
  */
 export function useHexAttackPick(input: {
   readonly session: IGameSession;
