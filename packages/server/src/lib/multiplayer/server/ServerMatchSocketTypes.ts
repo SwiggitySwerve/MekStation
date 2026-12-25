@@ -26,4 +26,9 @@ export interface IMatchSocket {
    * is measured against.
    */
   readonly bufferedAmount?: number;
+  /**
+   * A WebSocket ping, on `ws.WebSocket`. Browsers answer it on their own,
+   * after everything sent before it has arrived.
+   */
+  ping?(data: string): void;
 }
