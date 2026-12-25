@@ -25,15 +25,14 @@ import {
   projectInterventionRecordForPlayer,
   recordGmCascadeApproval,
   registerGmCombatInterventionImplementer,
-  toGmCorrectionPayload,
 } from '@/lib/interventions';
 import { logger } from '@/utils/logger';
 
 import {
-  correctionEventRefusal,
   correctionSummary,
   currentValueCorrection,
   NOT_IN_PLAY,
+  plannedCorrection,
   type IPreviewedCommand,
 } from './gmTacticalValueCorrections';
 
@@ -86,10 +85,15 @@ export function useGmTacticalInterventionSurface({
       const correction =
         request.correction ??
         currentValueCorrection(session, request.commandId, request.ctx);
-      const payload = correction && toGmCorrectionPayload(correction);
+      const previewed = { commandId: request.commandId, correction };
+      const planned = plannedCorrection(
+        previewed,
+        interactiveSession,
+        networked,
+      );
       const previewResult = createGmTacticalCommandPreview({
         combatCorrection: correction,
-        publicSummary: payload && correctionSummary(session, payload),
+        publicSummary: correctionSummary(session, planned.payloads),
         ledger: ledgers.interventionLedger,
         session,
         state: session.currentState as IGmCombatInterventionState,
@@ -98,21 +102,12 @@ export function useGmTacticalInterventionSurface({
         ctx: request.ctx,
         visibleToPlayerIds: visiblePlayerIdsForSession(session),
       });
-      commandByPreviewId.current.set(previewResult.interventionId, {
-        commandId: request.commandId,
-        correction,
-      });
-      const correctionBlockReason = correctionEventRefusal(
-        request.commandId,
-        correction,
-        interactiveSession,
-        networked,
-      );
-      return correctionBlockReason
+      commandByPreviewId.current.set(previewResult.interventionId, previewed);
+      return planned.refusal
         ? {
             ...previewResult,
             status: 'blocked' as const,
-            reason: correctionBlockReason,
+            reason: planned.refusal,
             conflicts: [],
             publicEffect: undefined,
             projectedEvents: [],
@@ -144,26 +139,16 @@ export function useGmTacticalInterventionSurface({
           'This correction is out of date. Open the tool again.',
         );
       }
-      const { commandId, correction } = previewed;
       // Recheck even a formerly ready preview before preparation or ledger writes.
-      const correctionBlockReason = correctionEventRefusal(
-        commandId,
-        correction,
+      const { payloads, refusal } = plannedCorrection(
+        previewed,
         interactiveSession,
         networked,
       );
-      if (correctionBlockReason)
-        return blockedApprovalResult(correctionBlockReason);
+      if (refusal) return blockedApprovalResult(refusal);
 
       if (previewResult.status !== 'ready') {
         return nonReadyApprovalResult(previewResult);
-      }
-
-      const payload = correction && toGmCorrectionPayload(correction);
-      if (commandId !== 'gm.advance-phase' && !payload) {
-        return blockedApprovalResult(
-          'This tool does not work in a battle yet.',
-        );
       }
 
       if (!interactiveSession) {
@@ -192,8 +177,9 @@ export function useGmTacticalInterventionSurface({
       // once it took (S14).
       try {
         // Every change the engine takes here is a battle event.
-        if (commandId === 'gm.advance-phase') interactiveSession.advancePhase();
-        else if (payload) interactiveSession.applyGmCorrection(payload);
+        if (previewed.commandId === 'gm.advance-phase')
+          interactiveSession.advancePhase();
+        else payloads.forEach(interactiveSession.applyGmCorrection);
       } catch (error) {
         return logBlocked(
           'The battle could not apply this correction.',

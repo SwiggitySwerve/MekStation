@@ -40,7 +40,8 @@ successful approvals.
   one with structure restores it. Neither rolls dice, and equipment a critical
   hit destroyed there stays destroyed. Any other location keeps at least one
   point of structure, because losing it can end the unit.
-- The heat and ammunition command records one of the two per approval.
+- One approval in a solo battle may set the heat and the rounds of one bin: two
+  events, written only when neither is refused. A hosted order carries one value.
 - Stale ready previews are rechecked, and unknown preview IDs refuse before
   preparation, engine calls, session updates or ledger writes.
 - The public summary of a correction is the text of its row in the battle log

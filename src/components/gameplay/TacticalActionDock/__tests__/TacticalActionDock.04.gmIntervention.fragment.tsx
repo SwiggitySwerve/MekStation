@@ -212,12 +212,21 @@ describe('TacticalActionDock GM intervention surface', () => {
         },
       }),
     );
-    // One correction at a time: the other field goes back to what is so.
+    // Heat joins the rounds: one approval may set both.
     choose('heat', '7');
-    expect(screen.getByLabelText('Rounds')).toHaveValue(5);
+    expect(screen.getByLabelText('Rounds')).toHaveValue(2);
     expect(previewFor).toHaveBeenLastCalledWith(
       expect.objectContaining({
-        correction: { family: 'heat-ammo', unitId: 'unit-player-1', heat: 7 },
+        correction: {
+          family: 'heat-ammo',
+          unitId: 'unit-player-1',
+          heat: 7,
+          ammoState: {
+            'left_torso-1-ac-20-ammo': expect.objectContaining({
+              remainingRounds: 2,
+            }),
+          },
+        },
       }),
     );
   });
