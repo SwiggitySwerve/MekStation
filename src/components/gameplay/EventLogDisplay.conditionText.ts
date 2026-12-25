@@ -77,6 +77,8 @@ import {
   type IUnitEjectedPayload,
   type IArrivalHexChosenPayload,
   type IUnitArrivedPayload,
+  type IUnitBoardedPayload,
+  type IUnitGotOffPayload,
   type IUnitRetreatedPayload,
   type IUnitStoodPayload,
   type IVehicleCrewStunnedPayload,
@@ -378,6 +380,8 @@ const UNIT_ORDER_LOG_TEXT: Readonly<Record<UnitOrder, string>> = {
   'lay-charges': 'Starts laying demolition charges',
   'set-charges': 'Demolition charges set',
   'detonate-charges': 'Demolition charges explode at the end of the turn',
+  'lay-mines': 'Laid mines, so it does not fire this turn',
+  'lay-mines-after-move': 'Mines after its move: order given or taken back',
 };
 
 const GHOST_TARGET_RESULT: Readonly<
@@ -717,6 +721,17 @@ const CONDITIONS: Partial<Record<GameEventType, IConditionText>> = {
   [GameEventType.UnitArrived]: condition<IUnitArrivedPayload>(
     'Reinforcement',
     () => 'Arrived as a reinforcement',
+  ),
+  [GameEventType.UnitBoarded]: condition<IUnitBoardedPayload>(
+    'Got on a vehicle',
+    (p, name) => `Got on ${name(p.carrierId)}`,
+  ),
+  [GameEventType.UnitGotOff]: condition<IUnitGotOffPayload>(
+    'Got off a vehicle',
+    (p, name) =>
+      p.escapeRoll === undefined
+        ? `Got off ${name(p.carrierId)}`
+        : `Got out of the wreck of ${name(p.carrierId)} (rolled ${p.escapeRoll})`,
   ),
   [GameEventType.ArrivalHexChosen]: condition<IArrivalHexChosenPayload>(
     'Arrival hex',

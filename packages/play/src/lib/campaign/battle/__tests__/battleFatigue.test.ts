@@ -95,6 +95,33 @@ describe('campaign fatigue at launch', () => {
     ]);
   });
 
+  it('marks a unit that arrives late, whose rounds count from then', () => {
+    const [late, first] = withCampaignConditions(
+      {
+        ...prepared,
+        gameUnits: prepared.gameUnits.map((one) =>
+          one.id === 'player-1' ? { ...one, arrivesOnTurn: 4 } : one,
+        ),
+      },
+      undefined,
+      roster,
+      {
+        campaign: {
+          options: { useFatigue: true },
+          factionId: 'davion',
+          campaignType: CampaignType.MERCENARY,
+        } as never,
+        crew: [],
+      },
+    );
+    expect(late.crewFatigue).toEqual({
+      points: 10,
+      slots: 2,
+      fromArrival: true,
+    });
+    expect(first.crewFatigue).toEqual({ points: 0 });
+  });
+
   it('records nothing with the option off or absent', () => {
     for (const option of [false, undefined]) {
       expect(launch(option)).toEqual([undefined, undefined, undefined]);

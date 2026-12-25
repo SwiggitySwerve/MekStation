@@ -159,8 +159,8 @@ function free(
  * Executes the drawn prisoners: on a 1 in 6 it backfires, temporary capacity
  * moves two points a victim, down if it did and up if not, and a d100 under the
  * number of victims means it was noticed (PrisonerEventManager.java:190-222).
- * There is no crime rating here, so only a noticed execution costs anything:
- * regard with each victim's faction. MekHQ moves regard either way and counts
+ * Only a noticed execution costs anything: regard with each victim's faction,
+ * and reputation (`companyReputation`). MekHQ moves regard either way and counts
  * everyone held (PrisonerEventManager.java:691-712).
  */
 function execute(

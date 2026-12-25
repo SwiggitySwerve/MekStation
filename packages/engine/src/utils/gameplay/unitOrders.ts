@@ -59,6 +59,13 @@ import {
   isDetonationOrder,
 } from './infantry/identity';
 import { livingTroopers, mostDetonating } from './infantry/smallUnitLocations';
+import {
+  afterMineLayingOrder,
+  isMineLayingOrder,
+  mayOrderMineLaying,
+  mineLayingStatus,
+} from './minefields/mineDispensers';
+import { layMinesByOrder } from './minefields/mineLaying';
 import { hasPoorPerformance } from './movement/poorPerformance';
 import { physicalAttackDeclarationsForTurn } from './physicalAttacks';
 import { canDodge } from './physicalTiming';
@@ -212,6 +219,8 @@ function mayOrderInActivation(
         (unit.pendingVariableRangeMode ?? unit.variableRangeMode ?? 'long')
     );
   if (isDemolitionOrder(order)) return mayOrderDemolition(log, unit, order);
+  if (isMineLayingOrder(order))
+    return mayOrderMineLaying(log.currentState, unit, order);
   switch (order) {
     case 'shut-down':
       return (
@@ -319,9 +328,10 @@ export function ecmOrderEvent(
 
 /**
  * The session with the order recorded, or unchanged if it may not be given.
- * An order that takes effect next turn, clearing a jam and exploding charges leave the unit free
- * to act; the others also end the unit's activation. Shutting down a flying vehicle also forces it
- * down, which needs dice: without them it is not ordered.
+ * An order that takes effect next turn, clearing a jam, exploding charges and
+ * laying mines leave the unit free to act; the others also end the unit's
+ * activation. Shutting down a flying vehicle also forces it down, which needs
+ * dice: without them it is not ordered.
  */
 export function giveUnitOrder(
   session: IGameSession,
@@ -349,11 +359,14 @@ export function giveUnitOrder(
       ),
       unitId,
     );
+  if (order === 'lay-mines')
+    return layMinesByOrder(session, unitId, dice?.grid);
   const acted =
     isECMOrder(order) ||
     isRangeOrder(order) ||
     order === 'clear-jam' ||
-    order === 'detonate-charges'
+    order === 'detonate-charges' ||
+    order === 'lay-mines-after-move'
       ? session
       : passPhaseActivation(session, unitId);
   // The activation passed above; the order keeps the phase it was given in.
@@ -421,6 +434,7 @@ export function unitSystemStatus(unit: IUnitGameState): readonly string[] {
   if (unit.clearingJams) lines.push('Clearing a Jam');
   const demolition = demolitionStatus(unit);
   if (demolition) lines.push(demolition);
+  lines.push(...mineLayingStatus(unit));
   if (hasPoorPerformance(unit)) {
     lines.push(
       `Poor Performance: spent ${unit.movementMpLastTurn ?? 0} MP last turn, and goes faster than a walk only after spending all its walking MP`,
@@ -448,6 +462,7 @@ export function unitAfterOrder(
         mode === (unit.variableRangeMode ?? 'long') ? undefined : mode,
     };
   }
+  if (isMineLayingOrder(order)) return afterMineLayingOrder(unit, order);
   switch (order) {
     case 'shut-down':
       return { ...unit, shutdown: true, manualShutdown: true };

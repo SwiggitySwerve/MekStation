@@ -28,6 +28,11 @@ Unknown definitions have no available date to test. No chassis exceptions
 or changes to catalog dates belong in this rule. In a campaign refit the
 campaign's own part limits (`campaignPartLimits`) take its place.
 
+A design's own year only warns, so it never stops a save. MegaMek refuses such
+a design; three published ones have the message (Zeus-X ZEU-X, Cudgel CDG-1B,
+Cougar XR) and must save as a copy. The comparison with MegaMek counts it as a
+refusal (`captureMechValidity`). A campaign's part limits stay errors.
+
 `packages/engine/src/utils/validation/mechValidationProjection.ts` is the React-free owner of
 editor construction selections and the full `IValidatableUnit` projection.
 `getMechConstructionSelections` retains configuration, FrankenMek section data,

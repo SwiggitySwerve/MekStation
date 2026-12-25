@@ -281,8 +281,8 @@ function withChanges(
   for (const { kind, key, to } of changed) held[kind][key] = to;
 
   // As in a battle: a location goes with the armor of both sides, a side
-  // torso with its arm (torsoLoss.ts). A battle keeps the count of rounds in a
-  // lost location; here they go, so that repairing it does not bring them back.
+  // torso with its arm (torsoLoss.ts). The rounds there go too, so that
+  // repairing it does not bring them back.
   const gone = new Set<string>();
   const destroy = (place: string): void => {
     gone.add(place);

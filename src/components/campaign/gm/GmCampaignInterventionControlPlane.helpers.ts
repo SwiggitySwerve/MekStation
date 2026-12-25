@@ -368,10 +368,6 @@ export function formatSignedCents(cents: number): string {
   return cents < 0 ? `-${formatted}` : `+${formatted}`;
 }
 
-export function formatDate(value: string): string {
-  return value.slice(0, 10);
-}
-
 export type GmCampaignUpdate = Partial<
   IGmCampaignInterventionState & IGmTimeCascadeInterventionState
 >;

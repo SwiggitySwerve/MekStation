@@ -32,6 +32,8 @@ export interface IAntiMekFacts {
   readonly jumpedOnBooster: boolean;
   readonly swarming: boolean;
   readonly layingCharges?: true;
+  /** It laid mines this turn (ComputeToHitIsImpossible.java:334). */
+  readonly laidMines?: true;
   readonly targetQuirks: readonly string[];
   /** A mountain platoon takes 2 off (Compute.java:5989-5992). */
   readonly mountainTroops?: true;
@@ -74,6 +76,7 @@ export function antiMekFacts(
       squad.jumpsOnBooster === true &&
       attacker.movementThisTurn === MovementType.Jump,
     swarming: squad.swarmingUnitId !== undefined,
+    ...(attacker.minelaying === 'laid' && { laidMines: true }),
     targetQuirks,
   };
 }
@@ -96,6 +99,9 @@ export function antiMekRestriction(
   }
   if (facts.swarming) {
     return blocked('The squad is swarming a unit', 'SquadSwarming');
+  }
+  if (facts.laidMines) {
+    return blocked('This unit laid mines this turn', 'LaidMines');
   }
   if (facts.layingCharges) {
     return blocked('This unit is laying demolition charges', 'LayingCharges');

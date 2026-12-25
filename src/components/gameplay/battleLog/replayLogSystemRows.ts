@@ -120,6 +120,12 @@ const ORDER_ROWS: Readonly<
     text: 'Charges',
     result: 'end of turn',
   },
+  'lay-mines': { sign: 'mine', text: 'Laid mines', result: 'no fire' },
+  'lay-mines-after-move': {
+    sign: 'mine',
+    text: 'Mines after move',
+    result: 'order changed',
+  },
 };
 
 /** "1 trooper", "7 troopers". */

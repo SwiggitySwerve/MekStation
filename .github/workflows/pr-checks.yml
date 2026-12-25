@@ -512,7 +512,7 @@ jobs:
         timeout-minutes: 10
         run: node scripts/ci/background-step.mjs wait compilers
 
-  # One job per package (config/jest/test-packages.js), except the short play
+  # One job per package (config/jest/test-packages.js), except the play
   # tests, which share the runner of the catalog suites below; a change runs the
   # packages it can break: its own and those that may import it
   # (testPackagesFor in scripts/ci/ci-changes.mjs). Every test file is in
@@ -696,7 +696,8 @@ jobs:
         shard: [1, 2]
     steps: *package-test-steps
 
-  # The play package's tests (under a minute, so they share this runner), and
+  # The play package's tests, with the engine's simulation tests (under two
+  # minutes, so they share this runner), and
   # the suites that replay the whole catalog, play the full-size combat
   # batches, or read miniature model bytes. Each has its own gate and reports
   # its own failure: a failed step does not stop the next. The suites are not in

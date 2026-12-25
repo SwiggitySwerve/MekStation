@@ -441,8 +441,9 @@ export function buildSubtypeYearProbeDesigns(
 const NON_YEAR_ERROR_RE =
   /(?:^VAL-(?!BM-011\b)[A-Z0-9-]+:|\b(?:VAL-UNIV-\d+|VAL-BM-0(?:0\d|10|1[2-9])|VAL-BA-\w+|overweight|underweight|failed\s+to\s+load|failed\s+equipment|not\s+available\s+in\s+year|extinct|unsupported\s+(?:aerospace|construction|unit)|critical\s*slots?|slot\s+capacity)\b|^Weight:\s)/i;
 
+// MegaMek's sentence, or the one of a 'Mech's year warning.
 const INTRO_YEAR_ERROR_RE =
-  /^(?:VAL-BM-011:\s+)?(.+?)\s+has intro date of\s+(\d+)$/;
+  /^(?:VAL-BM-011:\s+)?(.+?)\s+(?:has intro date of|exists from)\s+(\d+)(?:, (?:this design is from|the check is for) \d+)?$/;
 
 /** Parse a canonical intro-year diagnostic; rejects confounding/non-year messages. */
 export function parseIntroYearError(

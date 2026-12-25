@@ -127,19 +127,19 @@ it.each([
   expect(offeredTo(id, true)).toEqual(families);
 });
 
-// The catalog's own special rounds: no MegaMek name leads to these ids.
+// AmmoType.canAeroUse, AmmoType.java:2374.
 it.each([
   'ac-2-ap-ammo',
   'ac-5-ap-ammo',
   'ac-2-precision-ammo',
   'lb-2-x-ammo',
   'lb-5-x-ammo',
-  'lrm-fragmentation-ammo',
-  'lrm-swarm-ammo',
-  'lrm-thunder-ammo',
-  'srm-fragmentation-ammo',
-  'srm-inferno-ammo',
-  'srm-tandem-charge-ammo',
+  'ammo-lrm-5-fragmentation',
+  'clan-ammo-lrm-20-swarm',
+  'ammo-lrm-10-thunder',
+  'clan-ammo-srm-2-fragmentation',
+  'ammo-srm-6-inferno',
+  'ammo-srm-4-tandem-charge',
 ])('offers the special round %s to no aerospace unit', (id) => {
   expect(offeredTo(id, true)).toEqual([
     BATTLEMECH,
@@ -156,8 +156,14 @@ it.each([
   'atm-er-ammo',
   'atm-he-ammo',
   'lrm-ammo',
+  'lrm-fragmentation-ammo',
+  'lrm-swarm-ammo',
+  'lrm-thunder-ammo',
   'mrm-ammo',
   'srm-ammo',
+  'srm-fragmentation-ammo',
+  'srm-inferno-ammo',
+  'srm-tandem-charge-ammo',
   'streak-srm-ammo',
 ])('offers %s, which names no launcher size, to no unit', (id) => {
   expect(offeredTo(id, true)).toEqual([]);
@@ -223,6 +229,7 @@ it.each([
   ['parafoil', [BATTLE_ARMOR]],
   ['camo-system-registry', [BATTLE_ARMOR]],
   ['is-ba-ecm-registry', [BATTLE_ARMOR]],
+  ['baisangelecmsuite-registry', [BATTLE_ARMOR]],
   ['angel-ecm', [BATTLEMECH, PROTOMECH, ...GROUND.slice(1), ...AERO]],
 ])('offers %s to every family that can mount it', (id, families) => {
   expect(offeredTo(id)).toEqual(families);
@@ -249,9 +256,6 @@ it.each([
   // The customizer cannot size these yet.
   ['liquid-storage', BATTLEMECH],
   ['extended-fuel-tank', VEHICLE],
-  // The suit weight would find another record by the name of these.
-  ['baisangelecmsuite-registry', BATTLE_ARMOR],
-  ['cl-ba-ecm-registry', BATTLE_ARMOR],
   // Its size cannot be set, and this round has no weight per shot.
   ['mission-equipment-storage', BATTLE_ARMOR],
   ['clan-torpedo-lrm5', BATTLE_ARMOR],

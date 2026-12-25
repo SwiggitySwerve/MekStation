@@ -5,8 +5,11 @@
  */
 import { act, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import '@testing-library/jest-dom';
+
 import type { ISoloOperationDesk } from '@/types/campaign/SoloOperations';
+
+import '@testing-library/jest-dom';
+import { formatCampaignDate } from '@/lib/campaign/campaignCalendar';
 
 import { SoloRecoveryPanel } from '../SoloRecoveryPanel';
 import {
@@ -93,9 +96,16 @@ describe('SoloRecoveryPanel', () => {
     expect(within(details).getByText('900 C-bills')).toBeVisible();
     expect(within(details).getByText('980,600 C-bills')).toBeVisible();
     expect(within(details).getByText('3 days')).toBeVisible();
-    expect(within(details).getByText('3025-02-02 → 3025-02-05')).toBeVisible();
     expect(
-      within(details).getByText(/contract offers refresh on 3025-02-05/i),
+      within(details).getByText(
+        `${formatCampaignDate('3025-02-02')} → ${formatCampaignDate('3025-02-05')}`,
+      ),
+    ).toBeVisible();
+    expect(
+      within(details).getByText(
+        `Contract offers refresh on ${formatCampaignDate('3025-02-05')}`,
+        { exact: false },
+      ),
     ).toBeVisible();
     const armor = within(details).getByTestId('recovery-stock-armor-pt');
     expect(armor).toHaveTextContent('Use 4 of 4 on hand');
@@ -245,7 +255,7 @@ describe('SoloRecoveryPanel', () => {
     const outcome = screen.getByTestId('recovery-outcome');
     expect(outcome).toHaveAttribute('role', 'status');
     expect(outcome).toHaveTextContent('Full service: Atlas AS7-D complete');
-    expect(outcome).toHaveTextContent('3025-02-05');
+    expect(outcome).toHaveTextContent(formatCampaignDate('3025-02-05'));
     expect(outcome).toHaveTextContent('980,600 C-bills');
     expect(choice()).toHaveValue('');
     expect(choice()).toHaveFocus();

@@ -4,8 +4,7 @@
  */
 import React, { useState } from 'react';
 
-import { Button } from '@/components/ui';
-
+import { BoardButton } from './BoardButton';
 import { BattleOutlet } from './compactBattle/BattleSurface';
 import { MapMenuOrders } from './compactBattle/MapMenu';
 
@@ -24,9 +23,12 @@ export function BoardOrder({
   return (
     <>
       <BattleOutlet into="systems">
-        <Button type="button" disabled={disabled} onClick={() => setOpen(true)}>
-          {label}
-        </Button>
+        <BoardButton
+          id={id}
+          label={label}
+          disabled={disabled}
+          onClick={() => setOpen(true)}
+        />
       </BattleOutlet>
       {!disabled && (
         <>

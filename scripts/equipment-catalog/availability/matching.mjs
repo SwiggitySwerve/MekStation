@@ -101,6 +101,23 @@ for (const size of [1, 2, 4, 8])
 const roundMutators = [
   [/-semi-guided$/, 'SEMI_GUIDED_MUNITION_MUTATOR'],
   [/-ax$/, 'ACID_MUNITION_MUTATOR'],
+  [/^ammo-lrm-\d+-fragmentation$/, 'FRAGMENTATION_MUNITION_MUTATOR_FOR_LRM'],
+  [/^ammo-lrm-\d+-swarm$/, 'SWARM_MUNITION_MUTATOR'],
+  [/^ammo-lrm-\d+-thunder$/, 'THUNDER_MUNITION_MUTATOR'],
+  [/^ammo-srm-\d+-fragmentation$/, 'FRAGMENTATION_MUNITION_MUTATOR'],
+  [/^ammo-srm-\d+-inferno$/, 'INFERNO_MUNITION_MUTATOR'],
+  [/^ammo-srm-\d+-tandem-charge$/, 'TANDEM_CHARGE_MUNITION_MUTATOR'],
+  [
+    /^clan-ammo-[ls]rm-\d+-fragmentation$/,
+    'CLAN_FRAGMENTATION_MUNITION_MUTATOR',
+  ],
+  [/^clan-ammo-lrm-\d+-swarm$/, 'CLAN_SWARM_MUNITION_MUTATOR'],
+  [/^clan-ammo-lrm-\d+-thunder$/, 'CLAN_THUNDER_ADV_MUNITION_MUTATOR'],
+  [/^clan-ammo-srm-\d+-inferno$/, 'CLAN_INFERNO_MUNITION_MUTATOR'],
+  [
+    /^clan-ammo-srm-\d+-tandem-charge$/,
+    'CLAN_TANDEM_CHARGE_MUNITION_MUTATOR_UNOFFICIAL',
+  ],
   [
     /^clan-.*-clan-artemis-v-capable-registry$/,
     'CLAN_ARTEMIS_V_CAPABLE_MUNITION_MUTATOR_FOR_MISSILE_AND_TORPEDO',

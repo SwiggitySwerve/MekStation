@@ -223,7 +223,9 @@ export function hasBinFor(
 }
 
 /** Loose inferno missiles, counted one by one, for any standard SRM rack. */
-export function isInfernoBin(bin: Pick<IAmmoSlotState, 'weaponType'>): boolean {
+export function isLooseInfernoBin(
+  bin: Pick<IAmmoSlotState, 'weaponType'>,
+): boolean {
   return normalizeAmmoWeaponType(bin.weaponType) === 'srm-inferno';
 }
 
@@ -232,6 +234,13 @@ export function isCoolantPodBin(
   bin: Pick<IAmmoSlotState, 'weaponType'>,
 ): boolean {
   return bin.weaponType.includes('coolant-pod');
+}
+
+/** Whether the bin holds infernos, loose or for one size of rack. */
+export function isInfernoBin(
+  bin: Pick<IAmmoSlotState, 'weaponType' | 'munition'>,
+): boolean {
+  return bin.munition === 'inferno' || isLooseInfernoBin(bin);
 }
 
 export type AtmRound = 'he' | 'er' | 'iiw' | 'imp';
@@ -260,7 +269,7 @@ function takenPerRound(
   bin: Pick<IAmmoSlotState, 'weaponType'>,
   weaponType: string,
 ): number {
-  return isInfernoBin(bin) ? (srmTubes(weaponType) ?? 1) : 1;
+  return isLooseInfernoBin(bin) ? (srmTubes(weaponType) ?? 1) : 1;
 }
 
 /** Rounds a weapon can still fire from a bin; a part of a salvo is none. */
@@ -291,7 +300,7 @@ export function heldRound(binType: string): string | undefined {
 
 /** Whether the bin's ammunition fits the weapon. */
 function isSameAmmunition(weaponType: string, binType: string): boolean {
-  if (isInfernoBin({ weaponType: binType }))
+  if (isLooseInfernoBin({ weaponType: binType }))
     return srmTubes(weaponType) !== undefined;
   const a = ammunitionTypeOf(weaponType);
   const b = ammunitionTypeOf(binType);
