@@ -64,6 +64,11 @@ function guestApi(proposals: readonly Record<string, unknown>[]) {
 // Guest
 // =============================================================================
 
+/** A page on which the guest may propose. */
+const ACTIONS = [
+  { kind: 'HirePilot', label: 'Hire', disabledReason: 'Not here' },
+] as const;
+
 describe('guest decision announcement', () => {
   it('announces the outcome through a live region', () => {
     render(
@@ -71,7 +76,7 @@ describe('guest decision announcement', () => {
         api={guestApi([
           tracked('HirePilot', 'committed', 'Approved by the GM'),
         ])}
-        actions={[]}
+        actions={ACTIONS}
       />,
     );
 
@@ -90,7 +95,7 @@ describe('guest decision announcement', () => {
     const { rerender } = render(
       <GuestProposalSurface
         api={guestApi([tracked('HirePilot', 'vetoed', 'Vetoed by the GM')])}
-        actions={[]}
+        actions={ACTIONS}
       />,
     );
     expect(screen.getByTestId('guest-decision-announcement')).toHaveTextContent(
@@ -102,7 +107,7 @@ describe('guest decision announcement', () => {
         api={guestApi([
           tracked('HirePilot', 'mechanically-rejected', 'Not possible'),
         ])}
-        actions={[]}
+        actions={ACTIONS}
       />,
     );
     expect(screen.getByTestId('guest-decision-announcement')).toHaveTextContent(
@@ -116,7 +121,7 @@ describe('guest decision announcement', () => {
     render(
       <GuestProposalSurface
         api={guestApi([tracked('HirePilot', 'pending', '')])}
-        actions={[]}
+        actions={ACTIONS}
       />,
     );
 
@@ -132,7 +137,7 @@ describe('guest decision announcement', () => {
           tracked('HirePilot', 'committed', 'Approved by the GM'),
           tracked('SpendFunds', 'vetoed', 'Vetoed by the GM'),
         ])}
-        actions={[]}
+        actions={ACTIONS}
       />,
     );
 

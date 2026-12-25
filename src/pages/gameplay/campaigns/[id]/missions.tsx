@@ -12,6 +12,7 @@ import { CampaignFactList } from '@/components/campaign/CampaignFactList';
 import { CampaignNavigation } from '@/components/campaign/CampaignNavigation';
 import { CampaignPanel } from '@/components/campaign/CampaignPanel';
 import { CampaignFact } from '@/components/campaign/CampaignRow';
+import { CampaignCoopRouteSurfaceConnected } from '@/components/campaign/coop/CampaignCoopRouteSurfaceConnected';
 import { CoopBattleNotice } from '@/components/campaign/coop/CoopBattleNotice';
 import { useCoopBattles } from '@/components/campaign/coop/useCoopBattles';
 import {
@@ -26,7 +27,6 @@ import { AppIcon } from '@/components/ui/AppIcon';
 import { formatCampaignDate } from '@/lib/campaign/campaignCalendar';
 import { openBattles } from '@/lib/campaign/contracts/contractBattles';
 import { contractUnderOptions } from '@/lib/campaign/contracts/contractTerms';
-import { useCampaignHostConnection } from '@/lib/campaign/hooks/useHostConnection';
 import {
   getLoadedCampaign,
   renderPendingCampaignPage,
@@ -240,7 +240,6 @@ export default function MissionsPage(): React.ReactElement {
   const [filter, setFilter] = useState<(typeof FILTERS)[number]['id']>('all');
   const session = shell.campaign?.coopSession;
   const { battles, refresh } = useCoopBattles(shell.campaign?.id, session);
-  useCampaignHostConnection(shell.campaign);
 
   // Hydration fix — see PT-102 (`src/pages/gameplay/campaigns/index.tsx`).
   // Show loading state during SSR/hydration
@@ -280,6 +279,11 @@ export default function MissionsPage(): React.ReactElement {
         campaignId={campaign.id}
         currentPage="missions"
         coopSession={campaign.coopSession}
+      />
+
+      <CampaignCoopRouteSurfaceConnected
+        campaign={campaign}
+        routeId="missions"
       />
 
       {allMissions.length === 0 ? (
