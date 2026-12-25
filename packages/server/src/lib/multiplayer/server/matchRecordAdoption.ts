@@ -17,6 +17,7 @@ import type {
   IGameState,
 } from '@/types/gameplay/GameSessionInterfaces';
 
+import { GameSide } from '@/types/gameplay/GameSessionInterfaces';
 import { serializeEvent } from '@/utils/gameplay/gameEvents/serialization';
 
 import type {
@@ -47,7 +48,7 @@ const headerSchema = z.strictObject({
       z.strictObject({
         playerId: id,
         displayName: text.exactOptional(),
-        side: z.enum(['player', 'opponent']).exactOptional(),
+        side: z.enum(GameSide).exactOptional(),
         unitIds: z.array(id).max(256).exactOptional(),
       }),
     )

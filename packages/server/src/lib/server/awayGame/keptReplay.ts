@@ -6,7 +6,7 @@
 import type { DurableMatchStore } from '@/lib/multiplayer/server/DurableMatchStore';
 
 import { hasCommittedGameEnded } from '@/lib/multiplayer/server/matchTerminalEvent';
-import { publishRecordReplay } from '@/lib/replay-library/publishRecordReplay';
+import { publishFinishedRecord } from '@/lib/replay-library/publishRecordReplay';
 import { logger } from '@/utils/logger';
 
 /**
@@ -22,7 +22,7 @@ export async function saveKeptReplay(
     if (record.kind !== 'intact') return;
     const events = await store.getEvents(matchId);
     if (!hasCommittedGameEnded(events)) return;
-    await publishRecordReplay(
+    await publishFinishedRecord(
       matchId,
       record.header,
       events,

@@ -212,6 +212,27 @@ describe('keeping the record of a match another device leads', () => {
     expect(meta.roomCode).toBeUndefined();
     expect(await friend.listActiveMatches()).toEqual([]);
     expect((await recoverActiveMatches(friend)).hosts.get(MATCH)).toBeFalsy();
+    // A server start would save its replay again, without the names.
+    expect(friend.replayMarks.listUnchecked()).toEqual([]);
+  });
+
+  it('keeps a battle of more than two sides', () => {
+    const { header, entries, keptFrom } = offer();
+    const third = {
+      playerId: 'pid_third',
+      displayName: 'Sam',
+      side: GameSide.Third,
+    };
+    const threeSides = { ...header, players: [...header.players, third] };
+    const { signer, entries: signed } = resigned(threeSides, entries);
+    expect(
+      friend.adoptMatchRecord({
+        header: threeSides,
+        entries: signed,
+        expectedSigner: signer,
+        keptFrom,
+      }),
+    ).toMatchObject({ kind: 'accepted' });
   });
 
   it('refuses what it cannot prove and writes nothing', () => {
