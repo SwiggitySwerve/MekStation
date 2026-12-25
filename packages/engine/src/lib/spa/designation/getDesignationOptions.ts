@@ -23,15 +23,8 @@
  * the picker bundle.
  */
 
-import type {
-  ISPADefinition,
-  SPADesignationType,
-} from '@/types/spa/SPADefinition';
-
-import {
-  catalogDesignationToKind,
-  type SPADesignationKind,
-} from '@/types/pilot/SPADesignation';
+import type { SPADesignationKind } from '@/types/pilot/SPADesignation';
+import type { ISPADefinition } from '@/types/spa/SPADefinition';
 
 // =============================================================================
 // Option shape
@@ -205,7 +198,7 @@ export function getDesignationOptions(
   if (!spa.requiresDesignation || !spa.designationType) {
     return { kind: null, options: [], deferred: false };
   }
-  const kind = catalogDesignationToKind(spa.designationType);
+  const kind = spa.designationType;
   if (spa.id === 'env_specialist' && kind === 'terrain') {
     return {
       kind,

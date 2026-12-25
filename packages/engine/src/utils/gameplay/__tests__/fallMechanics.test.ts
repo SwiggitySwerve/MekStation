@@ -3,12 +3,12 @@ import { Facing } from '@/types/gameplay';
 import {
   calculateFallDamage,
   fallDamageParts,
-  splitIntoClusters,
   getNewFacingFromFall,
   resolveFall,
   resolveFallPilotDamageAvoidance,
   type FallDirection,
 } from '../fallMechanics';
+import { splitPhysicalDamageIntoClusters } from '../physicalAttacks/physicalHitTable';
 
 function makeDiceSequence(values: number[]) {
   let i = 0;
@@ -52,38 +52,38 @@ describe('Fall Mechanics', () => {
     });
   });
 
-  describe('splitIntoClusters', () => {
+  describe('splitPhysicalDamageIntoClusters', () => {
     it('should split 8 into [5, 3]', () => {
-      expect(splitIntoClusters(8)).toEqual([5, 3]);
+      expect(splitPhysicalDamageIntoClusters(8)).toEqual([5, 3]);
     });
 
     it('should split 18 into [5, 5, 5, 3]', () => {
-      expect(splitIntoClusters(18)).toEqual([5, 5, 5, 3]);
+      expect(splitPhysicalDamageIntoClusters(18)).toEqual([5, 5, 5, 3]);
     });
 
     it('should split 5 into [5]', () => {
-      expect(splitIntoClusters(5)).toEqual([5]);
+      expect(splitPhysicalDamageIntoClusters(5)).toEqual([5]);
     });
 
     it('should split 10 into [5, 5]', () => {
-      expect(splitIntoClusters(10)).toEqual([5, 5]);
+      expect(splitPhysicalDamageIntoClusters(10)).toEqual([5, 5]);
     });
 
     it('should split 3 into [3]', () => {
-      expect(splitIntoClusters(3)).toEqual([3]);
+      expect(splitPhysicalDamageIntoClusters(3)).toEqual([3]);
     });
 
     it('should split 40 into eight 5-pt clusters', () => {
-      const clusters = splitIntoClusters(40);
+      const clusters = splitPhysicalDamageIntoClusters(40);
       expect(clusters).toEqual([5, 5, 5, 5, 5, 5, 5, 5]);
     });
 
     it('should handle 0 damage', () => {
-      expect(splitIntoClusters(0)).toEqual([]);
+      expect(splitPhysicalDamageIntoClusters(0)).toEqual([]);
     });
 
     it('should handle 1 damage', () => {
-      expect(splitIntoClusters(1)).toEqual([1]);
+      expect(splitPhysicalDamageIntoClusters(1)).toEqual([1]);
     });
   });
 

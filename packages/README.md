@@ -43,7 +43,7 @@ A subject keeps one folder name in every package: `lib/campaign` in play holds w
 
 ## The server on its own
 
-`npm run start:server` serves every route in `src/pages/api` and the multiplayer WebSocket from `server/src`, without Next, React or any page. It listens where the app does (127.0.0.1:3600, or `PORT`), keeps the app's refusals, and stores in `./data` unless `DATABASE_PATH` and `MULTIPLAYER_DB_PATH` say otherwise.
+`npm run start:server` serves every route in `src/pages/api` and the multiplayer WebSocket from `server/src`, without Next, React or any page. It listens where the app does (127.0.0.1:3600, or `PORT`), keeps the app's refusals, and stores in `./data` unless `DATABASE_PATH` and `MULTIPLAYER_DB_PATH` say otherwise. Replays go to `simulation-reports` under `REPLAY_LIBRARY_ROOT`, or under the working folder when it is not set.
 
 - `server.js` and this server both run on [`multiplayerHttpServer.js`](./server/src/lib/server/multiplayerHttpServer.js). Change the address, same-host, credential or socket rules only there.
 - A route file is written for Next and served by both. [`nextApiAdapter.ts`](./server/src/lib/server/nextApiAdapter.ts) gives handlers `query`, `body`, `cookies`, `status` and `json`; anything else throws there.

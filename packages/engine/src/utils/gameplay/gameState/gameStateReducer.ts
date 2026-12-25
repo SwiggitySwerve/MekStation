@@ -4,7 +4,6 @@ import {
   type IGameConfig,
   type IGameEvent,
   type IGameState,
-  type IUnitGameState,
   LockState,
 } from '@/types/gameplay';
 import { HISTORICAL_RANGED_RULES } from '@/types/gameplay/HouseRules';
@@ -30,7 +29,6 @@ import {
   createInitialGameState,
   createInitialUnitState,
 } from './initialization';
-import { hasReinforcementsComing } from './reinforcementState';
 
 export { applyEvent };
 
@@ -114,15 +112,6 @@ export function deriveFoldedState(
       : folded;
   stampFoldRevision(state, events);
   return state;
-}
-
-export function getUnitsAwaitingAction(
-  state: IGameState,
-): readonly IUnitGameState[] {
-  return Object.values(state.units).filter(
-    (unit) =>
-      getUnitOperability(unit).canAct && unit.lockState === LockState.Pending,
-  );
 }
 
 export function allUnitsLocked(state: IGameState): boolean {

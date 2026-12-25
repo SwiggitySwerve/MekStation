@@ -1,12 +1,10 @@
 import {
-  ActuatorType,
   DEFAULT_COMPONENT_DAMAGE,
   makeDiceRoller,
   buildDefaultCriticalSlotManifest,
   buildCriticalSlotManifest,
   checkTACTrigger,
   processTAC,
-  getActuatorToHitModifier,
 } from './criticalHitResolution.test-helpers';
 
 describe('Through-Armor Critical', () => {
@@ -126,21 +124,6 @@ describe('Through-Armor Critical', () => {
           }),
         }),
       );
-    });
-  });
-});
-
-describe('actuator helper functions', () => {
-  describe('getActuatorToHitModifier', () => {
-    it('returns correct modifiers for all 8 types', () => {
-      expect(getActuatorToHitModifier(ActuatorType.SHOULDER)).toBe(4);
-      expect(getActuatorToHitModifier(ActuatorType.UPPER_ARM)).toBe(1);
-      expect(getActuatorToHitModifier(ActuatorType.LOWER_ARM)).toBe(1);
-      expect(getActuatorToHitModifier(ActuatorType.HAND)).toBe(1);
-      expect(getActuatorToHitModifier(ActuatorType.HIP)).toBe(0);
-      expect(getActuatorToHitModifier(ActuatorType.UPPER_LEG)).toBe(2);
-      expect(getActuatorToHitModifier(ActuatorType.LOWER_LEG)).toBe(2);
-      expect(getActuatorToHitModifier(ActuatorType.FOOT)).toBe(1);
     });
   });
 });

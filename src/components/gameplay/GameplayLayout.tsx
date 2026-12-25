@@ -34,6 +34,7 @@ import {
   declaredAttacksForTurn,
   declaredWeaponIdsForTurn,
 } from '@/utils/gameplay/attackLegality';
+import { choosesGhostTarget } from '@/utils/gameplay/electronicWarfare/ghostTargets';
 import { hasPendingStandaloneStandUp } from '@/utils/gameplay/movement';
 import { standUpTryHeat } from '@/utils/gameplay/movement/declaredHeat';
 import { filterEventsForMovementAnimations } from '@/utils/gameplay/movement/eventLogSync';
@@ -243,6 +244,14 @@ export function GameplayLayout({
         phaseQueueProjection.activeUnitId !== selectedUnitId))
       ? null
       : selectedUnitId;
+  // Orders for its gear stay open while the unit names a ghost target.
+  const orderingUnitId =
+    actingUnitId ??
+    (!serverBattle?.missingProfile &&
+    phaseQueueProjection.activeUnitId === selectedUnitId &&
+    choosesGhostTarget(session, selectedUnitId)
+      ? selectedUnitId
+      : null);
 
   const tonnageByUnit = useMemo(
     () => serverBattle?.tonnageByUnit ?? unitTonnages(source, units),
@@ -538,7 +547,7 @@ export function GameplayLayout({
         session,
         grid: combatGrid,
         selectedUnitId: currentState.sequencedTurns
-          ? actingUnitId
+          ? orderingUnitId
           : selectedUnitId,
         activeTargetId,
         focusedTargetId: attackIntent.focusedTargetId,
@@ -560,7 +569,7 @@ export function GameplayLayout({
       session,
       activeTargetId,
       attackIntent.focusedTargetId,
-      actingUnitId,
+      orderingUnitId,
       currentState.sequencedTurns,
       commandPreviewInputs,
       currentState.phase,
@@ -645,7 +654,8 @@ export function GameplayLayout({
     onHexClick,
   });
   const controls = useGameplayLayoutControls({
-    compact,
+    // A phone has no room for the minimap in the older layout either.
+    compact: compact || phoneLayout,
     battleLayout,
     tokens,
     selectedUnitId,
@@ -723,7 +733,8 @@ export function GameplayLayout({
         currentState.phase === GamePhase.WeaponAttack &&
         isPlayerTurn &&
         attackerId &&
-        actionContext.activeUnitId,
+        actionContext.activeUnitId &&
+        !choosesGhostTarget(session, attackerId),
       ),
       attackerId,
       unit: unit ?? null,

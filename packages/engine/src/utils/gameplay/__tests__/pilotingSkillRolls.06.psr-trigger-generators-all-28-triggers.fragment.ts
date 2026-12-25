@@ -13,16 +13,11 @@ import {
   createEnteringWaterPSR,
   createExitingWaterPSR,
   createFlankingAndTurningPSR,
-  createFootActuatorPSR,
-  createGyroPSR,
-  createHipActuatorPSR,
   createIcePSR,
   createKickMissPSR,
   createKickedPSR,
   createLegDamagePSR,
-  createLowerLegActuatorPSR,
   createMASCFailurePSR,
-  createOutOfControlPSR,
   createPushedPSR,
   createRubblePSR,
   createRunningDamagedGyroPSR,
@@ -33,11 +28,10 @@ import {
   createStandingUpPSR,
   createSuperchargerFailurePSR,
   createSwampBogDownPSR,
-  createUpperLegActuatorPSR,
 } from './pilotingSkillRolls.test-helpers';
 
 describe('Piloting Skill Rolls', () => {
-  describe('PSR Trigger Generators — all 28 triggers', () => {
+  describe('PSR Trigger Generators', () => {
     const triggerTests: Array<{
       fn: (id: string) => IPendingPSR;
       expectedSource: PSRTrigger;
@@ -51,27 +45,6 @@ describe('Piloting Skill Rolls', () => {
       {
         fn: createLegDamagePSR,
         expectedSource: PSRTrigger.LegDamage,
-        expectedMod: 0,
-      },
-      {
-        fn: createHipActuatorPSR,
-        expectedSource: PSRTrigger.HipActuatorDestroyed,
-        expectedMod: 0,
-      },
-      { fn: createGyroPSR, expectedSource: PSRTrigger.GyroHit, expectedMod: 0 },
-      {
-        fn: createUpperLegActuatorPSR,
-        expectedSource: PSRTrigger.UpperLegActuatorHit,
-        expectedMod: 0,
-      },
-      {
-        fn: createLowerLegActuatorPSR,
-        expectedSource: PSRTrigger.LowerLegActuatorHit,
-        expectedMod: 0,
-      },
-      {
-        fn: createFootActuatorPSR,
-        expectedSource: PSRTrigger.FootActuatorHit,
         expectedMod: 0,
       },
       {
@@ -170,11 +143,6 @@ describe('Piloting Skill Rolls', () => {
         expectedMod: 0,
       },
       {
-        fn: createOutOfControlPSR,
-        expectedSource: PSRTrigger.OutOfControl,
-        expectedMod: 0,
-      },
-      {
         fn: createBuildingCollapsePSR,
         expectedSource: PSRTrigger.BuildingCollapse,
         expectedMod: 0,
@@ -202,8 +170,8 @@ describe('Piloting Skill Rolls', () => {
       },
     );
 
-    it('should list all 30 trigger generators', () => {
-      expect(triggerTests).toHaveLength(30);
+    it('should list all 24 trigger generators', () => {
+      expect(triggerTests).toHaveLength(24);
     });
 
     it.each([

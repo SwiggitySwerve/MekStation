@@ -20,6 +20,7 @@ import {
   openingHidesMinefields,
   playerMinefieldEvents,
 } from '@/lib/battle-session/hiddenMinefields';
+import { isSecretOrder } from '@/lib/battle-session/sealedChoices';
 import {
   AuthorizedViewerError,
   AuthorizedViewerResolver,
@@ -141,7 +142,7 @@ export async function sendReplay(
           .events.find(
             (event) =>
               event.sequence < fromSeq &&
-              isMatchWireSealedDeclaration(event) &&
+              (isMatchWireSealedDeclaration(event) || isSecretOrder(event)) &&
               !held.has(event.sequence),
           )
       : undefined;
@@ -621,6 +622,7 @@ async function sealedChoiceAudienceContext(ctx: IServerMatchHostReplayContext) {
   }
 }
 
+/** Copies match side assignments, grid, and optionalRules onto engine state for fog filtering. */
 export function withVisibilityAssignments(
   state: IGameState,
   meta: IMatchMeta,

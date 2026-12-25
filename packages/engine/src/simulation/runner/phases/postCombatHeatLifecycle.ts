@@ -11,11 +11,7 @@ import {
   techOfficerHeatModifier,
   wokenPilot,
 } from '@/utils/gameplay/crewSeats';
-import {
-  buildDefaultCriticalSlotManifest,
-  type CriticalHitEvent,
-  type CriticalSlotManifest,
-} from '@/utils/gameplay/criticalHitResolution';
+import { type CriticalSlotManifest } from '@/utils/gameplay/criticalHitResolution';
 import { rollBlueShield } from '@/utils/gameplay/equipmentSwitch';
 import { createPilotWakeUpRolledEvent } from '@/utils/gameplay/gameEvents';
 import { applyEvent } from '@/utils/gameplay/gameState';
@@ -23,6 +19,7 @@ import {
   rollRadicalHeatSinks,
   withRadicalHeatSinksChecked,
 } from '@/utils/gameplay/gameState/radicalHeatSinks';
+import { appendMaxTechHeatCritical } from '@/utils/gameplay/heatCriticalDamage';
 import { rollPilotWakeUps } from '@/utils/gameplay/pilotWakeUp';
 import { getHeatShutdownCheck } from '@/utils/gameplay/shutdownStartup';
 import { entryAt } from '@/utils/indexed';
@@ -31,32 +28,14 @@ import type { IWeapon } from '../../ai/types';
 import type { IHeatEmissionContext } from './postCombatHeatAccounting';
 
 import { applyHeatInducedAmmoExplosions } from './heatAmmoExplosions';
-import { applyRunnerMaxTechHeatCriticalDamage } from './heatCriticalDamage';
 import { applyRunnerHeatPilotDamage } from './heatPilotDamage';
 import { queueRunnerShutdownPSR } from './heatShutdownPsr';
 import { applyRunnerStartupAttempt } from './heatStartup';
+import { applyRunnerCombatLog } from './runnerUnitFall';
 import { createGameEvent } from './utils';
-import { applyCriticalPSRTriggers } from './weaponAttackPsrTriggers';
+import { createWeaponAttackManifestResolver } from './weaponAttackManifest';
 
 export type CriticalSlotManifestsByUnit = Map<string, CriticalSlotManifest>;
-
-function getOrSeedCriticalSlotManifest(
-  id: string,
-  manifestsByUnit: CriticalSlotManifestsByUnit | undefined,
-): CriticalSlotManifest {
-  if (!manifestsByUnit) {
-    return buildDefaultCriticalSlotManifest();
-  }
-
-  const existing = manifestsByUnit.get(id);
-  if (existing) {
-    return existing;
-  }
-
-  const seeded = buildDefaultCriticalSlotManifest();
-  manifestsByUnit.set(id, seeded);
-  return seeded;
-}
 
 export function wakePilotIfConsciousnessReturns(options: {
   readonly unit: IUnitGameState;
@@ -253,54 +232,41 @@ export function applyHeatPilotDamage(options: {
   });
 }
 
+/** The critical hit of the advanced heat scale, as in a player's battle. */
 export function applyHeatCriticalDamage(options: {
-  readonly unit: IUnitGameState;
+  readonly state: IGameState;
   readonly unitId: string;
   readonly heat: number;
-  readonly turn: number;
-  readonly componentDamage: IComponentDamageState;
   readonly hotDogTargetNumberModifier: number;
   readonly maxTechHeatScale?: boolean;
   readonly manifestsByUnit?: CriticalSlotManifestsByUnit;
+  readonly optionalRules?: readonly string[];
   readonly emission: IHeatEmissionContext | undefined;
-}): {
-  readonly unit: IUnitGameState;
-  readonly criticalEvents?: readonly CriticalHitEvent[];
-} {
-  const {
-    componentDamage,
-    emission,
-    heat,
-    hotDogTargetNumberModifier,
-    manifestsByUnit,
-    maxTechHeatScale,
-    turn,
-    unit,
-    unitId,
-  } = options;
-  if (!maxTechHeatScale || !emission) {
-    return { unit };
-  }
+}): IGameState {
+  const { emission, heat, state, unitId } = options;
+  if (!options.maxTechHeatScale || !emission) return state;
+  // A unit without slots of its own remembers a hit on the stock ones.
+  if (!state.units[unitId]?.criticalSlotManifest)
+    createWeaponAttackManifestResolver(options.manifestsByUnit)(unitId);
 
-  const heatCriticalResult = applyRunnerMaxTechHeatCriticalDamage({
-    unit,
+  return applyRunnerCombatLog(
+    state,
+    {
+      events: emission.events,
+      gameId: emission.gameId,
+      manifestsByUnit: options.manifestsByUnit,
+      optionalRules: options.optionalRules,
+    },
     unitId,
-    heat,
-    turn,
-    manifest: getOrSeedCriticalSlotManifest(unitId, manifestsByUnit),
-    componentDamage: unit.componentDamage ?? componentDamage,
-    d6Roller: emission.d6Roller,
-    locationIndexRoller: () => emission.random.nextInt(8),
-    events: emission.events,
-    gameId: emission.gameId,
-    hotDogTargetNumberModifier,
-    maxTechHeatScale,
-  });
-  manifestsByUnit?.set(unitId, heatCriticalResult.manifest);
-  return {
-    unit: heatCriticalResult.unit,
-    criticalEvents: heatCriticalResult.criticalEvents,
-  };
+    (log) =>
+      appendMaxTechHeatCritical(log, {
+        unitId,
+        heat,
+        d6Roller: emission.d6Roller,
+        locationIndexRoller: () => emission.random.nextInt(8),
+        targetNumberModifier: options.hotDogTargetNumberModifier,
+      }).events.slice(log.events.length),
+  );
 }
 
 export function commitHeatPhaseUnit(options: {
@@ -309,9 +275,8 @@ export function commitHeatPhaseUnit(options: {
   readonly unit: IUnitGameState;
   readonly heat: number;
   readonly shutdown: boolean;
-  readonly criticalEvents?: readonly CriticalHitEvent[];
 }): IGameState {
-  const { criticalEvents, heat, shutdown, state, unit, unitId } = options;
+  const { heat, shutdown, state, unit, unitId } = options;
   const nextState = {
     ...state,
     units: {
@@ -324,10 +289,7 @@ export function commitHeatPhaseUnit(options: {
     },
   };
 
-  return applyCriticalPSRTriggers(
-    clearAttackLinks(nextState, unitId),
-    criticalEvents,
-  );
+  return clearAttackLinks(nextState, unitId);
 }
 
 /** Roll for switched on radical heat sinks, as a player's battle does. */

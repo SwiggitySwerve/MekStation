@@ -548,9 +548,12 @@ it('preserves all four interactive swamp draws and replays every later turn', as
         'rangedRules',
         deserialize(serialize(expectedRules.values)),
       );
-      // A new battle loses both armor arcs with a torso; the old log had none.
+      // A new battle loses both armor arcs with a torso and counts a melee hit
+      // once in its phase; the old log had neither rule.
       expect(mapped.state).not.toHaveProperty('wholeTorsoLoss');
+      expect(mapped.state).not.toHaveProperty('meleeDamageOnce');
       Reflect.set(mapped.state, 'wholeTorsoLoss', true);
+      Reflect.set(mapped.state, 'meleeDamageOnce', true);
       expect(mapped.count).toBe(journalPendingCount(expected.eventsAfter));
       const wanted = mapInteractiveHexesMoved(
         mapped.state,
@@ -677,15 +680,17 @@ it('preserves all four interactive swamp draws and replays every later turn', as
           : source.phase,
     };
   });
-  // Only the producer stamp, its verified rule selection, the torso rule and
+  // Only the producer stamp, its verified rule selection, the torso and melee rules and
   // the units' construction facts are new.
   const stripped = JSON.parse(JSON.stringify(events)) as typeof events;
   const opening = stripped[0].payload as IGameCreatedPayload;
   expect(opening.replayFidelityVersion).toBe(3);
   expect(opening.config.houseRules).toStrictEqual(expectedRules);
   expect(opening.wholeTorsoLoss).toBe(true);
+  expect(opening.meleeDamageOnce).toBe(true);
   Reflect.deleteProperty(opening, 'replayFidelityVersion');
   Reflect.deleteProperty(opening, 'wholeTorsoLoss');
+  Reflect.deleteProperty(opening, 'meleeDamageOnce');
   Reflect.deleteProperty(opening.config, 'houseRules');
   for (const unit of opening.units) {
     expect(unit).toMatchObject(launchFacts[unit.id]);

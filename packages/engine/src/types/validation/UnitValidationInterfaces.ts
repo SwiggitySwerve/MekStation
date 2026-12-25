@@ -397,39 +397,6 @@ export interface IUnitValidationRegistry {
 }
 
 /**
- * Unit validation orchestrator interface
- */
-export interface IUnitValidationOrchestrator {
-  /** Validate a unit with full rule set */
-  validate(
-    unit: IValidatableUnit,
-    options?: IUnitValidationOptions,
-  ): IUnitValidationResult;
-
-  /** Validate using only rules from a specific category */
-  validateCategory(
-    unit: IValidatableUnit,
-    category: ValidationCategory,
-  ): IUnitValidationResult;
-
-  /** Validate using only rules from a specific unit category */
-  validateUnitCategory(
-    unit: IValidatableUnit,
-    unitCategory: UnitCategory,
-  ): IUnitValidationResult;
-
-  /** Run a specific rule */
-  validateRule(
-    unit: IValidatableUnit,
-    ruleId: string,
-    options?: IUnitValidationOptions,
-  ): IUnitValidationRuleResult | null;
-
-  /** Get the registry */
-  getRegistry(): IUnitValidationRegistry;
-}
-
-/**
  * Helper to create a validation error
  */
 export function createUnitValidationError(

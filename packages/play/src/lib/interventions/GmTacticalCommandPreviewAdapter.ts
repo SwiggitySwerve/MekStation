@@ -330,12 +330,8 @@ function buildPrivateMetadata<TState>(
   input: ICreateGmTacticalCommandPreviewInput<TState>,
 ): IGmPrivateMetadata {
   return {
-    reason: input.reason ?? defaultReason(input.commandId),
+    reason: input.reason ?? DEFAULT_REASON_BY_COMMAND[input.commandId],
   };
-}
-
-function defaultReason(commandId: GmTacticalCommandId): string {
-  return DEFAULT_REASON_BY_COMMAND[commandId];
 }
 
 function defaultPublicSummary<TState>(

@@ -4,11 +4,6 @@ import {
   initializeAmmoState,
   consumeAmmo,
   hasAmmoForWeapon,
-  resolveAmmoExplosion,
-  getCASEProtection,
-  getHeatAmmoExplosionTN,
-  checkHeatAmmoExplosion,
-  selectRandomAmmoBin,
   getTotalAmmo,
   isEnergyWeapon,
   type IAmmoConstructionData,
@@ -45,88 +40,9 @@ function makeConstructionData(
   };
 }
 
-const fixedDiceRoller = (value: number) => () => value;
-
 // =============================================================================
 // Task 6.3: Initialize Ammo State
 // =============================================================================
-
-describe('getHeatAmmoExplosionTN', () => {
-  it('returns null below heat 19', () => {
-    expect(getHeatAmmoExplosionTN(0)).toBeNull();
-    expect(getHeatAmmoExplosionTN(10)).toBeNull();
-    expect(getHeatAmmoExplosionTN(18)).toBeNull();
-  });
-
-  it('returns TN 4 at heat 19-22', () => {
-    expect(getHeatAmmoExplosionTN(19)).toBe(4);
-    expect(getHeatAmmoExplosionTN(22)).toBe(4);
-  });
-
-  it('applies heat target-number modifiers', () => {
-    expect(getHeatAmmoExplosionTN(19, -1)).toBe(3);
-    expect(getHeatAmmoExplosionTN(23, -1)).toBe(5);
-    expect(getHeatAmmoExplosionTN(28, -1)).toBe(7);
-  });
-
-  it('returns TN 6 at heat 23-27', () => {
-    expect(getHeatAmmoExplosionTN(23)).toBe(6);
-    expect(getHeatAmmoExplosionTN(27)).toBe(6);
-  });
-
-  it('returns TN 8 at heat 28-29', () => {
-    expect(getHeatAmmoExplosionTN(28)).toBe(8);
-    expect(getHeatAmmoExplosionTN(29)).toBe(8);
-  });
-
-  it('returns Infinity at heat 30+', () => {
-    expect(getHeatAmmoExplosionTN(30)).toBe(Infinity);
-    expect(getHeatAmmoExplosionTN(35)).toBe(Infinity);
-  });
-});
-
-describe('checkHeatAmmoExplosion', () => {
-  it('returns false below heat 19', () => {
-    expect(checkHeatAmmoExplosion(10, fixedDiceRoller(1))).toBe(false);
-  });
-
-  it('returns true at heat 30+ (auto-explode)', () => {
-    expect(checkHeatAmmoExplosion(30, fixedDiceRoller(6))).toBe(true);
-  });
-
-  it('returns true when roll fails TN at heat 19', () => {
-    // TN 4, roll 1+1=2, below 4 → explosion
-    expect(checkHeatAmmoExplosion(19, fixedDiceRoller(1))).toBe(true);
-  });
-
-  it('returns false when roll meets TN at heat 19', () => {
-    // TN 4, roll 3+3=6, ≥4 → no explosion
-    expect(checkHeatAmmoExplosion(19, fixedDiceRoller(3))).toBe(false);
-  });
-  it('applies heat target-number modifiers to the explosion check', () => {
-    // Base TN 4, Hot Dog-style -1 modifier, roll 1+2=3 meets TN 3.
-    let next = 0;
-    const dice = [1, 2];
-
-    expect(checkHeatAmmoExplosion(19, () => dice[next++] ?? 1, -1)).toBe(false);
-  });
-});
-
-describe('selectRandomAmmoBin', () => {
-  it('returns null when no non-empty bins exist', () => {
-    const ammoState = { 'bin-1': makeAmmoBin({ remainingRounds: 0 }) };
-    expect(selectRandomAmmoBin(ammoState, fixedDiceRoller(1))).toBeNull();
-  });
-
-  it('selects a non-empty bin', () => {
-    const ammoState = {
-      'bin-1': makeAmmoBin({ binId: 'bin-1', remainingRounds: 5 }),
-      'bin-2': makeAmmoBin({ binId: 'bin-2', remainingRounds: 0 }),
-    };
-    const result = selectRandomAmmoBin(ammoState, fixedDiceRoller(1));
-    expect(result).toBe('bin-1');
-  });
-});
 
 // =============================================================================
 // Utility Functions
@@ -219,42 +135,6 @@ describe('full ammo consumption flow', () => {
 
     expect(hasAmmoForWeapon(ammoState, 'AC/10')).toBe(false);
     expect(consumeAmmo(ammoState, 'unit-1', 'AC/10')).toBeNull();
-  });
-});
-
-describe('ammo explosion integration with CASE', () => {
-  it('Clan OmniMech side torso explosion is CASE-protected', () => {
-    const ammoState = {
-      'lrm-1': makeAmmoBin({
-        binId: 'lrm-1',
-        weaponType: 'LRM 20',
-        location: 'right_torso',
-        remainingRounds: 6,
-      }),
-    };
-
-    const caseLevel = getCASEProtection('right_torso', {}, true);
-    expect(caseLevel).toBe('case');
-
-    const result = resolveAmmoExplosion(ammoState, 'lrm-1', 1, caseLevel);
-    expect(result!.totalDamage).toBe(6);
-  });
-
-  it('IS mech without CASE suffers full explosion effects', () => {
-    const ammoState = {
-      'ac20-1': makeAmmoBin({
-        binId: 'ac20-1',
-        weaponType: 'AC/20',
-        location: 'right_torso',
-        remainingRounds: 5,
-      }),
-    };
-
-    const caseLevel = getCASEProtection('right_torso', {}, false);
-    expect(caseLevel).toBe('none');
-
-    const result = resolveAmmoExplosion(ammoState, 'ac20-1', 20, caseLevel);
-    expect(result!.totalDamage).toBe(100);
   });
 });
 

@@ -96,20 +96,14 @@ export function applyMovementMinefieldEffects(
 export function applyRepresentedMinefieldEntryDamage(
   options: IRunnerMineOptions & {
     to: IHexCoordinate;
-    isGroundEntry?: boolean;
-    terrainEntered?: string;
   },
 ): IGameState {
-  const { to, terrainEntered } = options;
-  const step = { kind: 'forward', index: 0, to, terrainEntered };
+  const step = { kind: 'forward', index: 0, to: options.to };
   if (!meetsMines(options.currentState, options.grid, [step])) {
     return options.currentState;
   }
   return runRunnerMines(options, (host) =>
-    enterMinedHex(host, options.unitId, options.to, {
-      isGroundEntry: options.isGroundEntry,
-      terrainEntered: options.terrainEntered,
-    }),
+    enterMinedHex(host, options.unitId, options.to),
   );
 }
 

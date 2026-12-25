@@ -19,7 +19,6 @@ import type {
   GuestProposalResult,
   IGuestProposal,
 } from '@/types/campaign/CoopCampaign';
-import type { ICoopSession } from '@/types/campaign/CoopSession';
 
 import { buildCampaignAuthoritativeState } from '@/lib/campaign/coop/campaignAuthoritativeState';
 import {
@@ -70,12 +69,6 @@ interface ICoopRuntimeRecord extends ICoopRuntimeSession {
 const runtimeByMatchId = new Map<string, ICoopRuntimeRecord>();
 
 export { getCoopMatchId };
-
-export function getCoopLocalPlayerId(
-  session: Pick<ICoopSession, 'mode'>,
-): 'host' | 'guest' {
-  return session.mode === 'host' ? 'host' : 'guest';
-}
 
 export async function openCoopRuntimeSession(
   campaign: ICampaign,
@@ -133,12 +126,6 @@ export async function openCoopRuntimeSession(
 
   runtimeByMatchId.set(matchId, record);
   return record;
-}
-
-export function getCoopRuntimeSessionByMatch(
-  matchId: string | undefined,
-): ICoopRuntimeRecord | null {
-  return matchId ? (runtimeByMatchId.get(matchId) ?? null) : null;
 }
 
 export function subscribeCoopPendingProposals(
@@ -222,6 +209,12 @@ export function _resetCoopRuntimeSessions(): void {
   }
   runtimeByMatchId.clear();
   participationByMission.clear();
+}
+
+export function getCoopRuntimeSessionByMatch(
+  matchId: string | undefined,
+): ICoopRuntimeRecord | null {
+  return matchId ? (runtimeByMatchId.get(matchId) ?? null) : null;
 }
 
 function resolveGuestProposal(

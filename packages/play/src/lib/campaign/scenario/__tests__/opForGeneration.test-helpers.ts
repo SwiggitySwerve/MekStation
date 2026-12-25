@@ -6,7 +6,7 @@
  * @module campaign/scenario/__tests__/opForGeneration
  */
 
-import type { RandomFn } from '../../utils/campaignRng';
+import type { RandomFn } from '../battleChance';
 
 import { calculateOpForBV } from '../opForGeneration';
 

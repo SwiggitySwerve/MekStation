@@ -20,6 +20,10 @@ import { shelterAbsorption } from '@/utils/gameplay/buildingShelter';
 import { hydrateC3NetworkStateFromGameState } from '@/utils/gameplay/c3Network';
 import { CALLED_SHOTS } from '@/utils/gameplay/calledShotsId';
 import { narcHelpsToHit } from '@/utils/gameplay/designatorMarkers';
+import {
+  ghostTargetEffect,
+  type IGhostTargetEffect,
+} from '@/utils/gameplay/electronicWarfare/ghostTargets';
 import { isIndirectFireCapable } from '@/utils/gameplay/indirectFire';
 import { resolveIndirectFireLosContext } from '@/utils/gameplay/indirectFireSpotters';
 import { calculateLOS, type ILOSResult } from '@/utils/gameplay/lineOfSight';
@@ -52,6 +56,7 @@ export interface IAIAttackSight {
   readonly fromArms?: ILOSResult;
   /** The active probe's relief on a direct shot. */
   readonly probeRelief: IToHitModifierDetail | null;
+  readonly ghostTargets?: IGhostTargetEffect;
   readonly indirect: ReadonlyMap<string, IAIIndirectSight>;
   /** What the building around the target takes of each hit. */
   readonly shelter?: number;
@@ -240,8 +245,13 @@ export function withAttackSight(
           currentState.units[attacker.unitId],
         )
       : 0;
+    const ghostTargets =
+      state && targetState
+        ? ghostTargetEffect(currentState, state, targetState)
+        : undefined;
     sightByTarget.set(target.unitId, {
       direct: directLosResult,
+      ...(ghostTargets && { ghostTargets }),
       ...(fromArms !== directLosResult && { fromArms }),
       probeRelief: relief(directLosResult),
       indirect,

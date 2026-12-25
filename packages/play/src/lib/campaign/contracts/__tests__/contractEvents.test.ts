@@ -1,4 +1,4 @@
-import type { RandomFn } from '../../utils/campaignRng';
+import type { RandomFn } from '../contractRandomHelpers';
 
 import {
   ContractEventType,

@@ -3,9 +3,7 @@
  */
 
 import {
-  adjustTrooperArmor,
   createBattleArmorCombatState,
-  getSurvivingTrooperIndices,
   getSurvivingTroopers,
   killTrooper,
 } from '../state';
@@ -55,17 +53,15 @@ describe('createBattleArmorCombatState', () => {
   });
 });
 
-describe('getSurvivingTroopers / getSurvivingTrooperIndices', () => {
-  it('counts every alive trooper with armor > 0', () => {
+describe('getSurvivingTroopers', () => {
+  it('counts every alive trooper', () => {
     const s = makeState(5, 10);
     expect(getSurvivingTroopers(s)).toBe(5);
-    expect(getSurvivingTrooperIndices(s)).toEqual([0, 1, 2, 3, 4]);
   });
 
   it('excludes dead troopers', () => {
     const s = killTrooper(killTrooper(makeState(5, 10), 0), 2);
     expect(getSurvivingTroopers(s)).toBe(3);
-    expect(getSurvivingTrooperIndices(s)).toEqual([1, 3, 4]);
   });
 });
 
@@ -90,28 +86,5 @@ describe('killTrooper', () => {
     const s = makeState(3, 10);
     expect(killTrooper(s, -1)).toBe(s);
     expect(killTrooper(s, 99)).toBe(s);
-  });
-});
-
-describe('adjustTrooperArmor', () => {
-  it('reduces armor by delta (negative), never below 0', () => {
-    let s = makeState(3, 10);
-    s = adjustTrooperArmor(s, 1, -4);
-    expect(s.troopers[1].armorRemaining).toBe(6);
-    s = adjustTrooperArmor(s, 1, -99);
-    expect(s.troopers[1].armorRemaining).toBe(0);
-    expect(s.troopers[1].alive).toBe(false);
-  });
-
-  it('ignores out-of-range index', () => {
-    const s = makeState(3, 10);
-    expect(adjustTrooperArmor(s, -1, -5)).toBe(s);
-    expect(adjustTrooperArmor(s, 99, -5)).toBe(s);
-  });
-
-  it('marks squad destroyed when last trooper hits 0 armor', () => {
-    let s = makeState(1, 5);
-    s = adjustTrooperArmor(s, 0, -5);
-    expect(s.destroyed).toBe(true);
   });
 });

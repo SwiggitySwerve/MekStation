@@ -26,7 +26,6 @@ export function applyLegAttackCheck(
     unitId: target.id,
     sourceUnitId: unitId,
     locations: [location],
-    rollNumber: true,
     criticalHitModifier: legAttackCriticalModifier(
       state.units[unitId],
       unit,

@@ -32,7 +32,7 @@
 import type { ICampaign } from '@/types/campaign/Campaign';
 import type { ICampaignWithCommand } from '@/types/campaign/CampaignCommandExtensions';
 import type { ICampaignLoan } from '@/types/campaign/CampaignLoan';
-import type { IContract, IMission } from '@/types/campaign/Mission';
+import type { IContract } from '@/types/campaign/Mission';
 
 import { partOrderRefusal } from '@/lib/campaign/acquisition/orderableParts';
 import {
@@ -69,21 +69,12 @@ import { TransactionType } from '@/types/campaign/enums/TransactionType';
 import { Money } from '@/types/campaign/Money';
 
 import { getCampaignStoreForRoster } from './campaignStoreAccessor';
+import { hostChoiceRefusal } from './hostChoiceRefusal';
+import { addMissionsToStore } from './missionsStoreSync';
 import { useCampaignPersistenceStore } from './useCampaignPersistenceStore';
 import { useCampaignRosterStore } from './useCampaignRosterStore';
 // This public API returns the singleton StoreApi; it is not a React hook.
 import { useCampaignStore as getCampaignStore } from './useCampaignStore';
-
-function syncMissionsStore(missions: Map<string, IMission>): void {
-  const store = getCampaignStoreForRoster();
-  const missionsStore = store?.getState().getMissionsStore?.();
-  if (!missionsStore) return;
-
-  const missionState = missionsStore.getState();
-  missions.forEach((mission) => {
-    missionState.addMission(mission);
-  });
-}
 
 // =============================================================================
 // Campaign Mutation Surface
@@ -114,7 +105,7 @@ export function applyCampaignMutation(
 
   store.getState().updateCampaign(updates);
   if (updates.missions instanceof Map) {
-    syncMissionsStore(updates.missions);
+    addMissionsToStore(store.getState().getMissionsStore?.(), updates.missions);
   }
   // Route through the persistence store so the debounced auto-save picks
   // up the change (design D6). No direct server write.
@@ -166,11 +157,7 @@ function isAvailabilityRating(value: unknown): value is AvailabilityRating {
 
 /** Orders move money, so only the campaign's owner places or cancels one. */
 function orderChangeRefusal(campaign: ICampaign): string | undefined {
-  if (campaign.coopSession?.mode === 'guest')
-    return 'Only the host can order parts.';
-  return getCampaignStore().getState().dayAdvanceInFlight
-    ? 'Wait for the campaign clock to finish advancing.'
-    : undefined;
+  return hostChoiceRefusal(campaign, 'Only the host can order parts.');
 }
 
 /**

@@ -394,8 +394,8 @@ export function connectCampaignSyncTransport(
         rejoining = false;
         retries = 0;
       }
-      const campaignEvent = campaignEventFromMessage(message);
-      if (campaignEvent) lastSeq = Math.max(lastSeq, campaignEvent.sequence);
+      const event = campaignEventFromMessage(message);
+      if (event) lastSeq = Math.max(lastSeq, event.sequence);
       resumeAfter = Math.max(resumeAfter, lastSeq, baselineRevision(message));
       listeners.forEach((handler) => handler(message));
       if (

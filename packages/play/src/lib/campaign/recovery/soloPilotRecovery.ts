@@ -30,6 +30,7 @@ import {
   RETURNED_TO_DUTY,
 } from '@/lib/campaign/personnel/statusRules';
 import { formatCBills } from '@/types/campaign/Money';
+import { plural } from '@/utils/formatting/plural';
 import { entryAt } from '@/utils/indexed';
 
 import type { ISoloRecoveryWork } from './soloRecoveryWork';
@@ -65,10 +66,6 @@ function storedCount(value: unknown): number | undefined {
   return typeof value === 'number' && Number.isSafeInteger(value) && value >= 0
     ? value
     : undefined;
-}
-
-function plural(count: number, noun: string): string {
-  return `${count} ${noun}${count === 1 ? '' : 's'}`;
 }
 
 /** Back on duty: everything that can heal has healed. */

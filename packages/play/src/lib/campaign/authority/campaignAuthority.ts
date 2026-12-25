@@ -149,11 +149,8 @@ export function snapshotCarriesAuthority(snapshot: {
  * and well-typed; a half-filled replica is not a source.
  */
 function parseReplicaAuthority(
-  value: unknown,
+  value: object,
 ): IReplicaCampaignAuthority | null {
-  if (typeof value !== 'object' || value === null) {
-    return null;
-  }
   const record = value as {
     readonly sourceInstanceId?: unknown;
     readonly grantId?: unknown;

@@ -36,7 +36,7 @@ import { resolveWeaponHit } from '../gameSessionAttackResolution.hit';
 import {
   appendPhysicalLocationDamage,
   resolvePhysicalLocationDamage,
-} from '../gameSessionPhysicalDamageEvents';
+} from '../gameSessionPhysicalLocationDamage';
 import { createDiceRoll } from '../hitLocation';
 import {
   applyActiveMPBoosters,

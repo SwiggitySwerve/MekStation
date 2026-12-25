@@ -64,6 +64,21 @@ describe('splitParts', () => {
     );
   });
 
+  it('refuses a part whose name does not start with its section', () => {
+    const { list } = body();
+    for (const name of [
+      'post',
+      'll',
+      'll-',
+      'xl-post',
+      'frame-post',
+      'LL-post',
+    ])
+      expect(() =>
+        sculptedBody({ ...list, parts: [[name, 12]] }, lower),
+      ).toThrow('Invalid string');
+  });
+
   it('refuses a list with a repeated name, an empty part or no pinned hash', () => {
     const { list } = body();
     const [first, ...rest] = list.parts;
@@ -171,25 +186,21 @@ describe('bodyFile', () => {
   it('finds the pinned file in the folder of body files', () => {
     const path = join(folder, 'demo.stl');
     writeFileSync(path, bytes);
-    const env = { ...required, MEKSTATION_MINIATURE_BODIES: folder };
+    const env = { MEKSTATION_MINIATURE_BODIES: folder };
     expect(bodyFile(sculpted, env)).toBe(path);
   });
 
-  it('lets a test skip a missing file, unless the files are required', () => {
-    const env = { MEKSTATION_MINIATURE_BODIES: folder };
+  it('lets a test skip without a folder, unless the files are required', () => {
     expect(bodyFile(sculpted, {})).toBeUndefined();
-    expect(bodyFile(sculpted, env)).toBeUndefined();
     expect(() => bodyFile(sculpted, required)).toThrow(
       'Set MEKSTATION_MINIATURE_BODIES',
     );
-    expect(() => bodyFile(sculpted, { ...env, ...required })).toThrow(
-      'demo.stl',
-    );
   });
 
-  it('does not take a changed file for the pinned one', () => {
+  it('refuses a folder without the pinned file or with a changed one', () => {
+    const env = { MEKSTATION_MINIATURE_BODIES: folder };
+    expect(() => bodyFile(sculpted, env)).toThrow('Missing or changed');
     writeFileSync(join(folder, 'demo.stl'), Buffer.concat([bytes, bytes]));
-    const env = { ...required, MEKSTATION_MINIATURE_BODIES: folder };
     expect(() => bodyFile(sculpted, env)).toThrow('Missing or changed');
   });
 });

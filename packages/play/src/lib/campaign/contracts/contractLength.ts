@@ -12,7 +12,7 @@ import {
   CONTRACT_TYPE_DEFINITIONS,
 } from '@/types/campaign/contracts/contractTypes';
 
-import type { RandomFn } from '../utils/campaignRng';
+import type { RandomFn } from './contractRandomHelpers';
 
 /**
  * Calculate variable contract length in months using MekHQ formula.

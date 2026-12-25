@@ -7,10 +7,7 @@ import {
   spaOfferRefusal,
 } from '@/lib/spa';
 import { pilotNotFound } from '@/services/pilots/PilotRepository.types';
-import {
-  SPA_DESIGNATION_SCHEMA,
-  catalogDesignationToKind,
-} from '@/types/pilot';
+import { SPA_DESIGNATION_SCHEMA } from '@/types/pilot';
 
 import type {
   IPilotOperationResult,
@@ -108,9 +105,8 @@ function validateDesignation(
   if (!spa.requiresDesignation) return null;
   if (!designation) return `Designation required for ${spa.displayName}`;
   if (spa.designationType) {
-    const expectedKind = catalogDesignationToKind(spa.designationType);
-    if (designation.kind !== expectedKind) {
-      return `Designation type mismatch - expected ${expectedKind}, got ${designation.kind}`;
+    if (designation.kind !== spa.designationType) {
+      return `Designation type mismatch - expected ${spa.designationType}, got ${designation.kind}`;
     }
   }
   const parsed = SPA_DESIGNATION_SCHEMA.safeParse(designation);

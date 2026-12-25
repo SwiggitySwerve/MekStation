@@ -10,7 +10,7 @@
 
 import { itemAt } from '@/utils/indexed';
 
-import type { RandomFn } from '../utils/campaignRng';
+import type { RandomFn } from './contractRandomHelpers';
 
 // =============================================================================
 // Contract Event Types
