@@ -1,7 +1,7 @@
 /**
  * `GET /api/multiplayer/matches/:id/participants`: the current members of
- * the co-op session `id`, for the members themselves. Anyone else, and an id
- * that is no hosted session, gets 404.
+ * the co-op session `id`, for its host only. Anyone else, and an id that
+ * is no hosted session, gets 404.
  */
 
 import type { NextApiRequest, NextApiResponse } from 'next';
@@ -35,17 +35,12 @@ export default async function handler(
     return;
   }
   const entry = getCampaignHostRegistry().get(id);
-  const members = entry
-    ? listActiveCampaignSessionParticipants(entry.campaignId, id)
-    : [];
-  if (
-    !entry ||
-    !members.some(({ participantId }) => participantId === auth.playerId)
-  ) {
+  if (!entry || entry.hostPlayerId !== auth.playerId) {
     res.status(404).json({ error: 'Unknown co-op session' });
     return;
   }
 
+  const members = listActiveCampaignSessionParticipants(entry.campaignId, id);
   const names = await namesOfPlayers(
     members.map(({ participantId }) => participantId),
   );
