@@ -19,8 +19,7 @@ import {
   LockState,
 } from '@/types/gameplay/GameSessionInterfaces';
 import { MovementType as MovementTypeEnum } from '@/types/gameplay/HexGridInterfaces';
-import { hasEjectionSystem } from '@/utils/gameplay/ejection';
-import { createUnitEjectedEvent } from '@/utils/gameplay/gameEvents';
+import { ejectionEvents } from '@/utils/gameplay/ejection';
 import {
   activateMovementEnhancement as activateMovementEnhancementAction,
   declarePhysicalAttack,
@@ -29,6 +28,7 @@ import {
   pivotVehicleTurret,
   torsoTwist as torsoTwistAction,
   type IPhysicalAttackContext,
+  type IPhysicalAttackOrderContext,
 } from '@/utils/gameplay/gameSession';
 import {
   canActInPhysicalAttack,
@@ -44,7 +44,7 @@ import {
 import {
   physicalAttackDeclarationsForTurn,
   physicalAttacksSpent,
-  type PhysicalAttackLimb,
+  type PhysicalOrderLimb,
   type PhysicalAttackType,
 } from '@/utils/gameplay/physicalAttacks';
 import { buildPhysicalTerrainContext } from '@/utils/gameplay/physicalAttacks/terrain';
@@ -302,7 +302,7 @@ export function applyInteractiveSessionPhysicalAttackCommand(
   attackerId: string,
   targetId: string,
   attackType: PhysicalAttackType,
-  limb?: PhysicalAttackLimb,
+  limb?: PhysicalOrderLimb,
   options: IInteractiveSessionPhysicalAttackOptions = {},
 ): void {
   const session = context.getSession();
@@ -324,7 +324,7 @@ export function applyInteractiveSessionPhysicalAttackCommand(
     attacker,
     context.movementByUnit.get(attackerId),
   );
-  const attackContext: IPhysicalAttackContext = {
+  const attackContext: IPhysicalAttackOrderContext = {
     ...baseContext,
     attackerJumpMP: movement?.jumpMP,
     ...buildJumpJetAttackSessionContext({
@@ -415,20 +415,12 @@ export function ejectInteractiveSessionUnit(
   const session = context.getSession();
   if (session.currentState.status !== GameStatus.Active) return;
 
-  const unit = session.currentState.units[unitId];
-  if (!unit || !getUnitOperability(unit).onField || !hasEjectionSystem(unit))
-    return;
-
-  appendAndPersistInteractiveSessionEvent(
-    context,
-    createUnitEjectedEvent(
-      session.id,
-      session.events.length,
-      session.currentState.turn,
-      session.currentState.phase,
-      unitId,
-      'player_declared',
-    ),
-  );
+  const events = ejectionEvents(session, unitId, {
+    reason: 'player_declared',
+    d6Roller: d6RollerForInteractiveSessionResolvers(context),
+  });
+  if (events.length === 0) return;
+  for (const event of events)
+    appendAndPersistInteractiveSessionEvent(context, event);
   tryFinalizeAndPublishInteractiveSession(context);
 }

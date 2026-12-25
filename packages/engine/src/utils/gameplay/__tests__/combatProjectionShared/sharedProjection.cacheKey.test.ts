@@ -318,6 +318,8 @@ describe('shared projection cache key (perf P5)', () => {
       facing: Facing.North,
       secondaryFacing: Facing.Southeast,
       mountFacings: { 'er-large-laser-1': 3 },
+      // False: the frozen reference predates arm flips.
+      armsFlipped: false,
       fogStatus: 'hidden',
       sensorRange: 7,
       isDestroyed: true,

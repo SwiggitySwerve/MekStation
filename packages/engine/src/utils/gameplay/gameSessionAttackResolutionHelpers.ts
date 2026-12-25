@@ -193,6 +193,8 @@ export function emitCriticalEvents<Log extends ICombatLog>(
 
     if (event.type === 'pilot_hit') {
       const payload = event.payload;
+      if (currentSession.currentState.units[payload.unitId]?.hasEjected)
+        continue;
       currentSession = appendEvent(
         currentSession,
         createPilotHitEvent(

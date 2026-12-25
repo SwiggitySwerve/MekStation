@@ -13,6 +13,7 @@ import {
 import { platoonAmmunition } from '@/utils/gameplay/ammoTracking/weapons';
 import { roundsPerShot } from '@/utils/gameplay/clusterWeapons';
 import { phaseDamageField, type resolveDamage } from '@/utils/gameplay/damage';
+import { mountJamRoll } from '@/utils/gameplay/directionalTorsoMounts';
 import { canFall } from '@/utils/gameplay/movement/terrainPsrTriggers';
 import { checkPhaseDamagePSR } from '@/utils/gameplay/pilotingSkillRolls';
 import { entryAt } from '@/utils/indexed';
@@ -213,6 +214,7 @@ export function emitDamageChainEvents(options: {
   targetId: string;
   damageResult: DamageResolution;
   newlyDestroyed: readonly string[];
+  jam?: ReturnType<typeof mountJamRoll>;
 }): void {
   const {
     events,
@@ -222,6 +224,7 @@ export function emitDamageChainEvents(options: {
     targetId,
     damageResult,
     newlyDestroyed,
+    jam,
   } = options;
 
   const locationDamages = damageResult.result.locationDamages;
@@ -244,6 +247,7 @@ export function emitDamageChainEvents(options: {
           structureRemaining: locDmg.structureRemaining,
           locationDestroyed: locDmg.destroyed,
           sourceUnitId: attackerId,
+          ...(isTransferStep ? {} : jam),
         },
         attackerId,
       ),

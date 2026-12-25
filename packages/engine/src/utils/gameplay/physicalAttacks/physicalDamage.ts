@@ -71,7 +71,6 @@ const PHYSICAL_DAMAGE_RESOLVERS = {
     noDamageResult(input, {
       targetDamage: calculateKickDamage(input),
       targetPSR: true,
-      hitTable: 'kick',
     }),
   charge: (input) =>
     noDamageResult(input, {

@@ -10,11 +10,11 @@ import type {
   IGameState,
   IGameUnit,
   IHexGrid,
+  IToHitModifierDetail,
   IUnitGameState,
   RangeBracket,
 } from '@/types/gameplay';
 import type { CriticalSlotManifest } from '@/utils/gameplay/criticalHitResolution/types';
-import type { ILOSResult } from '@/utils/gameplay/lineOfSight';
 
 import { shelterAbsorption } from '@/utils/gameplay/buildingShelter';
 import { hydrateC3NetworkStateFromGameState } from '@/utils/gameplay/c3Network';
@@ -22,9 +22,13 @@ import { CALLED_SHOTS } from '@/utils/gameplay/calledShotsId';
 import { narcHelpsToHit } from '@/utils/gameplay/designatorMarkers';
 import { isIndirectFireCapable } from '@/utils/gameplay/indirectFire';
 import { resolveIndirectFireLosContext } from '@/utils/gameplay/indirectFireSpotters';
+import { calculateLOS, type ILOSResult } from '@/utils/gameplay/lineOfSight';
 import { standUpTryHeat } from '@/utils/gameplay/movement/declaredHeat';
+import { overheadArmsSight } from '@/utils/gameplay/overheadArms';
 import { weaponRangeProfile } from '@/utils/gameplay/range';
 import { recordedFiringFacts } from '@/utils/gameplay/recordedFiringFacts';
+import { terrainFeaturesAt } from '@/utils/gameplay/sessionTerrain';
+import { probeWoodsRelief } from '@/utils/gameplay/toHit/probeRelief';
 import { volleyWeaponChoice } from '@/utils/gameplay/volleyFire';
 import { weaponAttackDistance } from '@/utils/gameplay/weaponAttackDistance';
 import { c3TargetingForAttack } from '@/utils/gameplay/weaponAttackRange';
@@ -38,10 +42,15 @@ import { weaponAsFiredAt } from './AILoadedWeapon';
 interface IAIIndirectSight {
   readonly penalty: number;
   readonly spotterLos?: ILOSResult;
+  readonly probeRelief: IToHitModifierDetail | null;
 }
 
 export interface IAIAttackSight {
   readonly direct: ILOSResult;
+  /** That line as arm weapons see it, when Overhead Arms change it. */
+  readonly fromArms?: ILOSResult;
+  /** The active probe's relief on a direct shot. */
+  readonly probeRelief: IToHitModifierDetail | null;
   readonly indirect: ReadonlyMap<string, IAIIndirectSight>;
   /** What the building around the target takes of each hit. */
   readonly shelter?: number;
@@ -162,17 +171,41 @@ export function withAttackSight(
       if (brackets.size) c3BracketsByTarget.set(target.unitId, brackets);
     }
     if (!grid) continue;
-    const { directLosResult, indirectForWeapon } = prepareWeaponSight({
-      currentState,
-      events,
-      grid,
-      losContext,
-      optionalRules,
-      unitId: attacker.unitId,
-      targetId: target.unitId,
-      attackerPosition: attacker.position,
-      targetPosition: target.position,
-    });
+    const { directLosOptions, directLosResult, indirectForWeapon } =
+      prepareWeaponSight({
+        currentState,
+        events,
+        grid,
+        losContext,
+        optionalRules,
+        unitId: attacker.unitId,
+        targetId: target.unitId,
+        attackerPosition: attacker.position,
+        targetPosition: target.position,
+      });
+    const fromArms = overheadArmsSight(
+      currentState.units[attacker.unitId],
+      'left_arm',
+      directLosResult,
+      () =>
+        calculateLOS(
+          attacker.position,
+          target.position,
+          grid,
+          undefined,
+          undefined,
+          { ...directLosOptions, attackerHeightBonus: 1 },
+        ),
+    );
+    const relief = (los: ILOSResult | undefined) =>
+      probeWoodsRelief({
+        state: currentState,
+        attackerId: attacker.unitId,
+        targetId: target.unitId,
+        interveningEffects: los?.hasLOS ? los.interveningTerrainEffects : [],
+        targetTerrain: terrainFeaturesAt(grid, target.position),
+        manifestsByUnit,
+      });
     const indirect = new Map<string, IAIIndirectSight>();
     if (!directLosResult.hasLOS) {
       for (const weapon of attacker.weapons) {
@@ -185,6 +218,7 @@ export function withAttackSight(
           indirect.set(weapon.id, {
             penalty: resolution.toHitPenalty,
             spotterLos: spotterLosResult,
+            probeRelief: relief(spotterLosResult),
           });
         }
       }
@@ -204,6 +238,8 @@ export function withAttackSight(
       : 0;
     sightByTarget.set(target.unitId, {
       direct: directLosResult,
+      ...(fromArms !== directLosResult && { fromArms }),
+      probeRelief: relief(directLosResult),
       indirect,
       ...(shelter > 0 && { shelter }),
     });

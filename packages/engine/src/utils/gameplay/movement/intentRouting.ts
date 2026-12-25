@@ -398,6 +398,8 @@ function movementCostContextKey(context: IMovementCostContext): string {
     context.pilotAbilities ? [...context.pilotAbilities] : null,
     Boolean(context.animalMimicGait),
     context.environmentalSpecialty ?? null,
+    Boolean(context.searchlightOn),
+    context.vehicleTerrain ?? null,
     context.infantryTraits ?? null,
     water
       ? [

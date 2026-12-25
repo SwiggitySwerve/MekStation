@@ -108,7 +108,8 @@ export const BIOWARE_SPAS: readonly ISPADefinition[] = [
   bioware({
     id: 'comm_implant',
     displayName: 'Cybernetic Comm Implant',
-    description: '-1 LRM spotting; -1 mine spotting.',
+    description:
+      'As a spotter, 1 less on the roll of indirect LRM fire. Infantry with it sets mines off on a roll 1 higher.',
     pipelines: ['to-hit'],
   }),
   bioware({

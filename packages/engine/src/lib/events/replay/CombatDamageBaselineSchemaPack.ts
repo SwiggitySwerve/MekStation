@@ -117,6 +117,7 @@ const COMBAT_DAMAGE_PAYLOAD_SCHEMAS = {
       damage: finiteNumber,
       phaseDamage: finiteNumber.optional(),
       cowlDamage: finiteNumber.optional(),
+      mountJamRoll: finiteNumber.optional(),
       shieldAbsorbed: z
         .array(
           z
@@ -172,6 +173,7 @@ const COMBAT_DAMAGE_PAYLOAD_SCHEMAS = {
         'heat',
         'neural_feedback',
         'myomer_booster',
+        'ejection',
       ]),
       consciousnessCheckRequired: z.boolean(),
       consciousnessCheckPassed: z.boolean().optional(),

@@ -62,6 +62,7 @@ describe('punch and kick arcs', () => {
   it('turns the punch arcs with the torso and not the legs', () => {
     const twisted = { secondaryFacing: 1 as const };
     expect(refused(rows('punch', SOUTH_EAST, twisted))).toEqual([
+      ['bothArms', []],
       ['leftArm', []],
       ['rightArm', []],
     ]);

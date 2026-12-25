@@ -44,6 +44,7 @@ import {
 } from './gameSessionActivation';
 import { appendEvent, passPhaseActivation } from './gameSessionCore';
 import { carriesSuicideImplants, infantryKind } from './infantry/identity';
+import { livingTroopers } from './infantry/smallUnitLocations';
 import { hasPoorPerformance } from './movement/poorPerformance';
 import { physicalAttackDeclarationsForTurn } from './physicalAttacks';
 import { canDodge } from './physicalTiming';
@@ -202,6 +203,11 @@ function mayOrderInActivation(
         !unit.shutdown &&
         carriesSuicideImplants(unit)
       );
+    case 'detonate-half':
+      return (
+        mayOrderInActivation(log, unitId, 'detonate') &&
+        livingTroopers(unit.structure) > 1
+      );
   }
 }
 
@@ -290,9 +296,15 @@ export function giveUnitOrder(
     : ordered;
 }
 
+const SEARCHLIGHT_NAMES = {
+  on: 'On',
+  off: 'Off',
+  destroyed: 'Destroyed',
+} as const;
+
 /**
- * What the unit's crew, ECM suite, range targeting, crew fatigue, dodge and shields
- * read as, for a unit's details.
+ * What the unit's crew, ECM suite, range targeting, crew fatigue, searchlight,
+ * dodge and shields read as, for a unit's details.
  */
 export function unitSystemStatus(unit: IUnitGameState): readonly string[] {
   const [suite] = intactECMSuites(unit);
@@ -315,6 +327,9 @@ export function unitSystemStatus(unit: IUnitGameState): readonly string[] {
   }
   const fatigue = crewFatigueStatus(unit);
   if (fatigue) lines.push(fatigue);
+  if (unit.searchlight)
+    lines.push(`Searchlight: ${SEARCHLIGHT_NAMES[unit.searchlight]}`);
+  if (unit.isIlluminated) lines.push('Lit by a Searchlight');
   if (unit.isDodging) lines.push('Dodging');
   if (unit.clearingJams) lines.push('Clearing a Jam');
   const demolition = demolitionStatus(unit);
@@ -362,6 +377,7 @@ export function unitAfterOrder(
       return { ...unit, clearingJams: true };
     // Its record is what the weapon phase reads.
     case 'detonate':
+    case 'detonate-half':
       return unit;
   }
 }

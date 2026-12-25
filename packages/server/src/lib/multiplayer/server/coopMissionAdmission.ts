@@ -71,6 +71,8 @@ import {
 export type CoopUnitRecord = ICampaignUnitRecord & {
   /** Credits the battle's wounds, kills and experience to its pilot. */
   readonly pilotId?: string;
+  /** The campaign's commander, who leads the side (`withForceLeaders`). */
+  readonly isCommander?: boolean;
   /** Absent for a unit without a known pilot, who fights as Regular. */
   readonly skills?: IPilotSkills;
   readonly pilotAbilities?: PilotAbilityProjection;
@@ -334,6 +336,7 @@ export function admitCoopMission(
       state: campaign.record.body.unitCombatStates[unitId],
       pilotWounds: pilotBattleWounds(pilot && deserializeRosterEntry(pilot)),
       pilotId: pilot?.pilotId,
+      isCommander: pilot?.isCommander,
       skills: crewSkills ?? (pilot && pilotSkills(pilot)),
       pilotAbilities:
         pilot && pilotAbilities(pilot, body.config?.optionalRules),

@@ -14,6 +14,7 @@ import { FiringArc, GameEventType, type GamePhase } from '@/types/gameplay';
 
 import { DAMAGE_PER_INFERNO_MISSILE } from '../damage/targetHeat';
 import { type D6Roller, roll2d6 } from '../diceTypes';
+import { firingArcToString } from '../gameSessionAttackResolutionHelpers';
 import {
   emitMotiveDamage,
   emitVehicleInfernoHit,
@@ -61,6 +62,44 @@ export function mineBlow(
   );
 }
 
+/**
+ * All inferno missiles of a mine on a platoon, squad or ProtoMech: the hit of an SRM rack
+ * with that many (TWGameManager.java:8146).
+ */
+export function mineInfernoSalvo(
+  input: IVehicleMineInput,
+  missiles: number,
+): readonly IGameEvent[] {
+  const { unit, phase, history, d6Roller } = input;
+  const weaponId = 'inferno-mine';
+  const hit = resolveNativeAttackHitEvents({
+    ...input,
+    attackerId: unit.id,
+    attackerPosition: unit.position,
+    targetId: unit.id,
+    targetState: unit,
+    weaponId,
+    weaponData: {
+      weaponId,
+      weaponName: `SRM ${missiles}`,
+      damage: missiles * DAMAGE_PER_INFERNO_MISSILE,
+      heat: 0,
+      mode: 'Heat',
+    },
+    attackRollTotal: 0,
+    toHitNumber: 0,
+    attackDirection: firingArcToString(FiringArc.Front),
+    diceRoller: () => roll2d6(d6Roller),
+  });
+  return (hit ?? [])
+    .filter(({ type }) => type !== GameEventType.AttackResolved)
+    .map((event, index) => ({
+      ...event,
+      phase,
+      sequence: history.length + index,
+    }));
+}
+
 /** One inferno missile of a mine. */
 export function vehicleMineInferno(
   input: IVehicleMineInput,
@@ -83,42 +122,6 @@ export function vehicleMineInferno(
         output,
       ),
   ).map((event) => ({ ...event, phase }));
-}
-
-/** The inferno missiles of a mine on a ProtoMech. */
-export function protoMechMineInfernos(
-  input: IVehicleMineInput,
-  missiles: number,
-): readonly IGameEvent[] {
-  const { unit, phase, d6Roller, history } = input;
-  const events =
-    resolveNativeAttackHitEvents({
-      ...input,
-      attackerId: unit.id,
-      attackerPosition: unit.position,
-      targetId: unit.id,
-      targetState: unit,
-      weaponId: 'inferno-mine',
-      weaponData: {
-        weaponId: 'inferno-mine',
-        weaponName: 'SRM',
-        mode: 'Heat',
-        damage: missiles * DAMAGE_PER_INFERNO_MISSILE,
-        heat: 0,
-      },
-      attackRollTotal: 0,
-      toHitNumber: 0,
-      attackDirection: 'front',
-      diceRoller: () => roll2d6(d6Roller),
-    }) ?? [];
-  // The mine is no shot; the field's own event reports it.
-  return events
-    .filter(({ type }) => type !== GameEventType.AttackResolved)
-    .map((event, index) => ({
-      ...event,
-      phase,
-      sequence: history.length + index,
-    }));
 }
 
 /**

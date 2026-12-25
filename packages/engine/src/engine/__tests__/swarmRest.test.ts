@@ -38,6 +38,7 @@ import {
   readCatalogUnit,
   type CatalogUnitFile,
   type ICatalogBattle,
+  type ICatalogBattleSetting,
 } from './catalogBattle';
 
 const ELEMENTAL = 'battlearmor/Elemental Battle Armor [Laser](Sqd5)';
@@ -106,7 +107,7 @@ const dismounts = (log: IGameSession) =>
 function shotDown(
   squad: string | CatalogUnitFile,
   altitude: number,
-  setting = { attackerPilot: { piloting: 0 } },
+  setting: ICatalogBattleSetting = { attackerPilot: { piloting: 0 } },
 ) {
   const battle = attach(catalogBattle(squad, 0, thinVtol(), [], setting));
   const before = lifted(session(battle), altitude);
@@ -146,6 +147,15 @@ describe('a swarmed flyer destroyed in the air', () => {
     expect(after.currentState.units.attacker.armor).toEqual(
       before.currentState.units.attacker.armor,
     );
+  });
+
+  it('leaves a platoon with powered flight unhurt', () => {
+    const { after } = shotDown(PLATOON, 4, {
+      attackerPilot: { piloting: 0, abilities: ['pl_flight'] },
+    });
+    expect(dismounts(after)).toMatchObject([
+      { cause: 'target_destroyed', dismountDamage: 0 },
+    ]);
   });
 
   it('records nothing when it dies on the ground', () => {

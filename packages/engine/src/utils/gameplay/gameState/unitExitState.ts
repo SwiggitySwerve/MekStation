@@ -69,6 +69,9 @@ export function applyUnitEjected(
       : {
           ...unit,
           hasEjected: true,
+          ...(payload.edgePointsRemaining !== undefined
+            ? { edgePointsRemaining: payload.edgePointsRemaining }
+            : {}),
           lockState: LockState.Resolved,
           pendingAction: undefined,
         },

@@ -15,6 +15,8 @@ import type {
  * Interfaces for bot behavior, movement, and weapon handling.
  */
 import type { IWeapon } from '@/types/gameplay/CombatWeaponTypes';
+import type { IMountTurn } from '@/utils/gameplay/directionalTorsoMounts';
+import type { IVehicleTerrainFacts } from '@/utils/gameplay/movement/vehicleTerrain';
 import type { IRecordedFiringFacts } from '@/utils/gameplay/recordedFiringFacts';
 
 import type { IAIAttackSight } from './AIAttackSight';
@@ -286,6 +288,8 @@ export interface IAIUnitState {
   readonly animalMimicGait?: boolean;
   /** What this mover's Environmental Specialist was taken for. */
   readonly environmentalSpecialty?: string;
+  /** Set for a vehicle, for the ground it may enter. */
+  readonly vehicleTerrain?: IVehicleTerrainFacts;
 
   /**
    * Per `improve-bot-basic-combat-competence` task 2.2: fraction of
@@ -309,6 +313,14 @@ export interface IAIUnitState {
   readonly secondaryFacing?: Facing;
   /** As `IUnitGameState.mountFacings`. */
   readonly mountFacings?: Readonly<Record<string, number>>;
+  /** The turns its directional mounts may take; absent when it has none. */
+  readonly mountTurns?: readonly IMountTurn[];
+  /** The turns this plan gives its mounts first, one for a mount. */
+  readonly turnedMounts?: readonly IMountTurn[];
+  /** As `IUnitGameState.armsFlipped`. */
+  readonly armsFlipped?: boolean;
+  /** The unit may flip its arms to the rear; absent when it may not. */
+  readonly armsMayFlip?: boolean;
   /** A dual-turret vehicle's front turret, and whether it may still turn. */
   readonly frontTurretFacing?: Facing;
   readonly frontTurretMayTurn?: boolean;

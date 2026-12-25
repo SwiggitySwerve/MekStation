@@ -340,7 +340,11 @@ function buildGameUnits(
         gunnery: getPilotSkills(assignment.pilotId, pilots).gunnery,
         piloting: getPilotSkills(assignment.pilotId, pilots).piloting,
         pilotToughness: getPilotToughness(assignment.pilotId, pilots),
-        ...projectAssignedPilotAbilities(pilot, optionalRules),
+        ...projectAssignedPilotAbilities(
+          pilot,
+          optionalRules,
+          assignment.position,
+        ),
         ...frozenCustomDefinition(playerAdapted[index]),
       };
     }),
@@ -355,7 +359,11 @@ function buildGameUnits(
         gunnery: getPilotSkills(assignment.pilotId, pilots).gunnery,
         piloting: getPilotSkills(assignment.pilotId, pilots).piloting,
         pilotToughness: getPilotToughness(assignment.pilotId, pilots),
-        ...projectAssignedPilotAbilities(pilot, optionalRules),
+        ...projectAssignedPilotAbilities(
+          pilot,
+          optionalRules,
+          assignment.position,
+        ),
         ...frozenCustomDefinition(opponentAdapted[index]),
       };
     }),

@@ -24,6 +24,7 @@ import {
   PLATOON_LOCATION,
   trooperIndexOf,
 } from '../infantry/smallUnitLocations';
+import { hasSPA } from '../spaModifiers/canonicalize';
 import { swarmHostId } from './swarm';
 
 function livingTroopers(log: ICombatLog, squadId: string): string[] {
@@ -182,6 +183,17 @@ function drown<Log extends ICombatLog>(session: Log, squadId: string): Log {
   });
 }
 
+/** A platoon goes under with its host (TWGameManager.java:8786-8805). */
+export function drownSwarmer<Log extends ICombatLog>(
+  session: Log,
+  platoonId: string,
+): Log {
+  return drown(
+    appendSwarmEnd(session, platoonId, 'host_in_deep_water'),
+    platoonId,
+  );
+}
+
 interface IDislodge {
   /** What each living trooper of a squad takes; a platoon takes 3D6. */
   readonly trooperDamage: number;
@@ -253,7 +265,9 @@ export function swarmerFlies(unit: IGameUnit | undefined): boolean {
     unit?.battleArmorInit?.flies === true ||
     unit?.battleArmorInit?.motion === 'vtol' ||
     unit?.infantryInit?.motionType === SquadMotionType.VTOL ||
-    (unit?.infantryInit?.movement.jumpMP ?? 0) > 0
+    (unit?.infantryInit !== undefined &&
+      (unit.infantryInit.movement.jumpMP > 0 ||
+        hasSPA(unit.abilities ?? [], 'pl_flight')))
   );
 }
 

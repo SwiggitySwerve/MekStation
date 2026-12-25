@@ -345,6 +345,7 @@ function appendFallCluster(
     previousDestroyedLocations: damageState.destroyedLocations,
     turn,
     targetId: unitId,
+    d6Roller,
   });
   current = emitPilotAndDestructionEvents({
     session: current,

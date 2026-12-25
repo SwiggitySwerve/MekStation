@@ -16,6 +16,7 @@ import {
   type IPhysicalAttackDeclaredPayload,
   type IPendingPSR,
 } from '@/types/gameplay';
+import { getTransferCombatLocation } from '@/types/gameplay/CombatLocationHelpers';
 
 import type { D6Roller } from '../diceTypes';
 
@@ -217,7 +218,14 @@ export function resolveSwarmDamage<Log extends ICombatLog>(
         d6Roller,
       });
       if (platoon) continue;
-      const hit = location.replace('_rear', '') as CombatLocation;
+      // Where that location was gone already, the roll passes inward with the
+      // damage (Mek.java:3153-3167).
+      let hit = location.replace('_rear', '') as CombatLocation;
+      while (struck.destroyedLocations.includes(hit)) {
+        const inward = getTransferCombatLocation(hit);
+        if (!inward) break;
+        hit = inward;
+      }
       if (
         current.currentState.units[host.id]?.destroyedLocations.includes(hit)
       ) {

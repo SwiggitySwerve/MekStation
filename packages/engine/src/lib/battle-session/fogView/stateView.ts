@@ -34,6 +34,7 @@ const STATE_KEYS = {
   sideOrder: 'open',
   rangedRules: 'open',
   ecmLineEndsOnly: 'open',
+  probesSeeThroughWoods: 'open',
   gameId: 'open',
   status: 'open',
   turn: 'open',
@@ -87,6 +88,7 @@ const CONFIG_KEYS = {
 const OPENING_KEYS = {
   replayFidelityVersion: 'open',
   turnSequence: 'open',
+  searchlights: 'open',
   directResolution: 'open',
   hexTerrain: 'open',
   objectives: 'open',

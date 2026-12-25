@@ -547,6 +547,16 @@ describe('facts of the whole battle', () => {
     expect(shown(GameEventType.GmCorrectionApplied, won)).toEqual(won);
   });
 
+  it('names no unseen unit that a light fell on', () => {
+    const order = { unitId: 'own-1', on: true, weaponId: 'light:foe-seen' };
+    expect(
+      shown(GameEventType.EquipmentSwitched, {
+        ...order,
+        litUnitIds: ['foe-seen', 'foe-unseen'],
+      }),
+    ).toEqual({ ...order, litUnitIds: ['foe-seen'] });
+  });
+
   it('shows how an aircraft in sight flies, not what it carries', () => {
     const seen = { velocity: 5, altitude: 4, facings: [0, 1] };
     const flight = {

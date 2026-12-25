@@ -189,6 +189,7 @@ const c3NetworkUnitSchema = z
     position: hexCoordinateSchema,
     operational: z.boolean(),
     ecmDisrupted: z.boolean(),
+    masterId: z.string().optional(),
   })
   .strict();
 
@@ -770,6 +771,8 @@ export const gameUnitSchema = z
     designatedClusterWeaponType: z.string().optional(),
     designatedUnitType: z.enum(SPA_UNIT_TYPES).optional(),
     unitQuirks: z.array(z.string()).optional(),
+    clanSensors: z.literal(true).optional(),
+    commandsForce: z.literal(true).optional(),
     weaponQuirks: z.record(z.string(), z.array(z.string())).optional(),
     initiativeHQBonus: finiteNumber.optional(),
     initiativeCommandBonus: finiteNumber.optional(),
@@ -818,6 +821,7 @@ export const gameUnitSchema = z
       )
       .optional(),
     partialWingJumpBonus: finiteNumber.optional(),
+    autoEject: z.boolean().optional(),
     leftLegHasTalons: z.boolean().optional(),
     rightLegHasTalons: z.boolean().optional(),
     leftArmHasTalons: z.boolean().optional(),
@@ -827,6 +831,8 @@ export const gameUnitSchema = z
     hasStealthArmor: z.boolean().optional(),
     hasBlueShield: z.boolean().optional(),
     hasRadicalHeatSinks: z.boolean().optional(),
+    hasSearchlight: z.boolean().optional(),
+    terrainGear: z.array(z.enum(['bulldozer', 'cycle'])).optional(),
     capacitorWeaponIds: z.array(z.string()).optional(),
     ecmSuites: z.array(ecmSuiteMountSchema).optional(),
     activeProbes: z.array(activeProbeMountSchema).optional(),

@@ -321,6 +321,8 @@ export interface IDamageAppliedPayload extends IHitLocationEdgeSpend {
   readonly phaseDamage?: number;
   /** Damage a Cowl quirk stopped in front of the armor. */
   readonly cowlDamage?: number;
+  /** 2d6 against the location's directional mount; 9 or more jams it. */
+  readonly mountJamRoll?: number;
   /** What shields took of the hit; each costs its shield 1 capacity. */
   readonly shieldAbsorbed?: readonly import('./CombatDamageTypes').IShieldAbsorbedEntry[];
   /** Armor remaining after damage (hardened armor can keep a half point) */
@@ -425,7 +427,8 @@ export interface IPilotHitPayload {
     | 'fall'
     | 'heat'
     | 'neural_feedback'
-    | 'myomer_booster';
+    | 'myomer_booster'
+    | 'ejection';
   /** Consciousness check required? */
   readonly consciousnessCheckRequired: boolean;
   /** Consciousness check result (if required) */
@@ -787,6 +790,16 @@ export const PHYSICAL_ATTACK_LIMBS = [
   'rightTorso',
   'centerTorso',
 ] as const;
+
+/**
+ * What an order may name: a limb, or both arms for one punch with each
+ * (PunchAttackAction.BOTH). The record then holds a punch per arm.
+ */
+export const PHYSICAL_ORDER_LIMBS = [
+  ...PHYSICAL_ATTACK_LIMBS,
+  'bothArms',
+] as const;
+export type PhysicalOrderLimb = (typeof PHYSICAL_ORDER_LIMBS)[number];
 
 export type PhysicalAttackINarcPodSelection = Pick<
   IINarcPodState,

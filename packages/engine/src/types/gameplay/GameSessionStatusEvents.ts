@@ -411,7 +411,18 @@ export interface IUnitRetreatedPayload {
 export interface IUnitEjectedPayload {
   readonly unitId: string;
   readonly turn: number;
-  readonly reason: 'player_declared' | 'forced' | 'pilot_survival';
+  readonly reason:
+    | 'player_declared'
+    | 'automatic'
+    | 'forced'
+    | 'pilot_survival';
+  /** The piloting roll to leave unhurt; absent for a crew that climbs out. */
+  readonly targetNumber?: number;
+  readonly roll?: number;
+  /** Present when Edge replaced a failed roll. */
+  readonly edgeTrigger?: string;
+  readonly edgePointsRemaining?: number;
+  readonly edgeSupersededRoll?: number;
 }
 
 export interface INeuralInterfaceStateChangedPayload {
@@ -708,6 +719,8 @@ export interface IEquipmentSwitchedPayload {
   readonly unitId: string;
   readonly on: boolean;
   readonly weaponId?: string;
+  /** The units a searchlight light-up lit, for this phase. */
+  readonly litUnitIds?: readonly string[];
 }
 
 /** A vibroblade is ordered by its arm, in the order's `weaponId`. */
@@ -785,6 +798,15 @@ export interface IBlueShieldCheckedPayload {
   readonly burnedOut: boolean;
 }
 
+/** The 2d6 a hit made against a searchlight (TWDamageManager.java:912-945). */
+export interface ISearchlightCheckedPayload {
+  readonly unitId: string;
+  /** Where the hit landed. */
+  readonly location: string;
+  readonly roll: number;
+  readonly destroyed: boolean;
+}
+
 /** The failure roll of a turn with the Radical Heat Sink System on. */
 export interface IRadicalHeatSinksCheckedPayload {
   readonly unitId: string;
@@ -842,6 +864,7 @@ export type GameEventPayload =
   | IStealthArmorSwitchedPayload
   | IEquipmentSwitchedPayload
   | IBlueShieldCheckedPayload
+  | ISearchlightCheckedPayload
   | IRadicalHeatSinksCheckedPayload
   | ICoolingFlawCheckedPayload
   | IAircraftCrashedPayload

@@ -858,6 +858,7 @@ describe('F3 item 3: optionalRules & environmentalConditions attack parity', () 
           t1: {
             ...baseLightSession.currentState.units.t1,
             isIlluminated: false,
+            searchlight: 'off' as const,
           },
         },
       };

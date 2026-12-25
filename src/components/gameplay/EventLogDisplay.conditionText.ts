@@ -28,6 +28,7 @@ import {
   type IC3NetworkChosenPayload,
   type IBlueShieldCheckedPayload,
   type IRadicalHeatSinksCheckedPayload,
+  type ISearchlightCheckedPayload,
   type ICoolingFlawCheckedPayload,
   type IForcedWithdrawalTriggeredPayload,
   type IGameEvent,
@@ -79,9 +80,19 @@ import {
 import { plural } from '@/utils/formatting/plural';
 import { isBombing } from '@/utils/gameplay/aerospace/bombs';
 import {
+  ammoFeedOrderText,
+  isAmmoFeedOrder,
+} from '@/utils/gameplay/ammoFeedOrder';
+import { ARM_FLIP_ORDER_ID, armFlipOrderText } from '@/utils/gameplay/armFlip';
+import { stalkedBy } from '@/utils/gameplay/bloodStalker';
+import {
   isMountOrder,
   mountOrderText,
 } from '@/utils/gameplay/directionalTorsoMounts';
+import {
+  isSearchlightOrder,
+  searchlightOrderText,
+} from '@/utils/gameplay/searchlights';
 
 import { humanLocation } from './damageFeedback';
 import { FACING_LABELS } from './FacingPicker.model';
@@ -186,6 +197,8 @@ export const DISMOUNTED_BY: Record<ISwarmDismountedPayload['cause'], string> = {
   let_go: 'let go',
   host_jumped: 'thrown off by the jump',
   host_fell: 'thrown off by the fall',
+  host_in_fire: 'driven off by the fire',
+  host_in_deep_water: 'drowned in deep water',
 };
 
 const REVEALED: Record<IUnitRevealedPayload['detail'], string> = {
@@ -259,6 +272,8 @@ const UNIT_ORDER_LOG_TEXT: Readonly<Record<UnitOrder, string>> = {
   dodge: 'Dodging: +2 to physical attacks against it this turn',
   'clear-jam': 'Clearing a jam, so it makes no attacks this turn',
   detonate: "Suicide implants set off; they go before this turn's fire",
+  'detonate-half':
+    "Suicide implants of half the troopers set off; they go before this turn's fire",
   'lay-charges': 'Starts laying demolition charges',
   'set-charges': 'Demolition charges set',
   'detonate-charges': 'Demolition charges explode at the end of the turn',
@@ -269,6 +284,14 @@ function equipmentOrderText(
   p: IEquipmentSwitchedPayload,
   name: (unitId: string) => string,
 ): string {
+  if (p.weaponId && isSearchlightOrder(p.weaponId))
+    return `${name(p.unitId)} ${searchlightOrderText(p.weaponId, p.on, name)}`;
+  if (p.weaponId === ARM_FLIP_ORDER_ID)
+    return `${name(p.unitId)} ${armFlipOrderText(p.on)}`;
+  if (p.weaponId && isAmmoFeedOrder(p.weaponId))
+    return `${name(p.unitId)} ${ammoFeedOrderText(p.weaponId)}`;
+  const quarry = stalkedBy(p.weaponId);
+  if (quarry !== undefined) return `${name(p.unitId)} hunts ${name(quarry)}`;
   if (p.weaponId && isMountOrder(p.weaponId))
     return `${name(p.unitId)} ${mountOrderText(p.weaponId, p.on)}`;
   const shield = shieldOrder(p.weaponId);
@@ -314,6 +337,11 @@ const CONDITIONS: Partial<Record<GameEventType, IConditionText>> = {
       p.roll === undefined
         ? `${name(p.unitId)}: Blue Shield running, turn ${p.turnsUsed}`
         : `${name(p.unitId)}: Blue Shield rolled ${p.roll} vs ${p.targetNumber}, ${p.burnedOut ? 'and burned out' : 'and held'}`,
+  ),
+  [GameEventType.SearchlightChecked]: condition<ISearchlightCheckedPayload>(
+    'Searchlight',
+    (p, name) =>
+      `${name(p.unitId)}: searchlight hit, rolled ${p.roll}, ${p.destroyed ? 'and was destroyed' : 'and held'}`,
   ),
   [GameEventType.RadicalHeatSinksChecked]:
     condition<IRadicalHeatSinksCheckedPayload>(
@@ -448,15 +476,17 @@ const CONDITIONS: Partial<Record<GameEventType, IConditionText>> = {
     'Terrain changed',
     (p) => `${TERRAIN_CHANGE_TEXT[p.reason]} at ${p.hex.q},${p.hex.r}`,
   ),
-  // Only a detonation is public. Laying, finding and clearing mines stays
-  // unspecific so the row cannot give a hidden field away.
+  // Only a detonation and a field a probe revealed are public. Laying and
+  // clearing mines stays unspecific so the row cannot give a hidden field away.
   [GameEventType.MinefieldChanged]: condition<IMinefieldChangedPayload>(
     'Minefield changed',
     (p) =>
       (p.operation === 'detonate' || p.reason === 'movement_detonation') &&
       p.hex
         ? `Minefield exploded at ${p.hex.q},${p.hex.r}`
-        : 'Minefield changed',
+        : p.reason === 'detection' && p.minefield?.revealed && p.hex
+          ? `Active probe found a minefield at ${p.hex.q},${p.hex.r}`
+          : 'Minefield changed',
   ),
   [GameEventType.EmpMinefieldEffectApplied]:
     condition<IEmpMinefieldEffectAppliedPayload>(
@@ -508,7 +538,8 @@ const CONDITIONS: Partial<Record<GameEventType, IConditionText>> = {
   ),
   [GameEventType.UnitEjected]: condition<IUnitEjectedPayload>(
     'Pilot ejected',
-    () => 'Pilot ejected',
+    (p) =>
+      `Pilot ejected${p.reason === 'automatic' ? ' automatically' : ''}${p.roll === undefined ? '' : rollComparison(p.roll, p.targetNumber)}`,
   ),
   [GameEventType.NeuralInterfaceStateChanged]:
     condition<INeuralInterfaceStateChangedPayload>(

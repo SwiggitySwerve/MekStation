@@ -13,8 +13,8 @@ import { battleSides, isFreeForAll } from './battleSides';
 import { type D6Roller, defaultD6Roller } from './diceTypes';
 import {
   MAX_TIE_REROLLS,
-  roll2d6,
   rollFreeForAllInitiative,
+  rollSideInitiative,
 } from './freeForAllInitiative';
 import {
   createInitiativeOrderSetEvent,
@@ -126,9 +126,11 @@ export function rollInitiative<Log extends ICombatLog>(
   // Per `add-quick-resolve-monte-carlo`: accept an injectable D6 roller
   // so the Monte Carlo wrapper can drive initiative deterministically
   // from a SeededRandom. Default preserves prior behavior (Math.random).
+  const rollFor = (side: GameSide) =>
+    rollSideInitiative(session.currentState, side, diceRoller);
   const rolls: SideRecord<number> = {
-    [GameSide.Player]: roll2d6(diceRoller),
-    [GameSide.Opponent]: roll2d6(diceRoller),
+    [GameSide.Player]: rollFor(GameSide.Player),
+    [GameSide.Opponent]: rollFor(GameSide.Opponent),
   };
   const playerModifier = calculateSideInitiativeModifier(
     session.currentState,
@@ -147,8 +149,8 @@ export function rollInitiative<Log extends ICombatLog>(
   // deciding roll.
   const breakTies = () => {
     for (let tie = 0; tie < MAX_TIE_REROLLS && lead() === 0; tie++) {
-      rolls[GameSide.Player] = roll2d6(diceRoller);
-      rolls[GameSide.Opponent] = roll2d6(diceRoller);
+      rolls[GameSide.Player] = rollFor(GameSide.Player);
+      rolls[GameSide.Opponent] = rollFor(GameSide.Opponent);
     }
   };
   breakTies();
@@ -169,7 +171,7 @@ export function rollInitiative<Log extends ICombatLog>(
       break;
     if (rerolled.length === 0) Object.assign(beforeReroll, rolls);
     rerolled.push(behind);
-    rolls[behind] = roll2d6(diceRoller);
+    rolls[behind] = rollFor(behind);
     breakTies();
   }
   const playerRoll = rolls[GameSide.Player];

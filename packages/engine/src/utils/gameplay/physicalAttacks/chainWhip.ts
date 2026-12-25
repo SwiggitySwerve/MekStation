@@ -58,8 +58,8 @@ export function rollChainWhipSnare(
   ) {
     return false;
   }
-  const bonus =
-    attack.hasIndustrialTSM === true || attackerHasActiveTsm(attack) ? 2 : 0;
+  // Industrial TSM does not count here (TWGameManager.java:14678).
+  const bonus = attackerHasActiveTsm(attack) ? 2 : 0;
   return d6Roller() + d6Roller() >= result.toHitNumber - bonus;
 }
 
