@@ -8,14 +8,16 @@
  *   npm run test:changed -- --bundle        a joined branch: more tests, no limit
  *
  * A test covers a changed file when it is that file, has its name in the same
- * folder (or its __tests__), or imports it. When none does, tests that import
- * it through one index file or test helper count. A file that still has no test
+ * folder (or its __tests__), or imports it. A test named after a file that only
+ * re-exports the changed one counts too. When none does, tests that import it
+ * through one index file or test helper count. A file that still has no test
  * gets its section named, and a choice of more than LIMIT files runs nothing.
  *
  * `--bundle` is for several branches joined before a merge. It also takes the
- * tests that turned main red without importing a changed file: tests whose
- * helpers import it, one import further out in src/, tests that name it or read
- * the source tree, and, after a change to the engine, every engine scenario.
+ * tests that turned main red without importing a changed file: tests that reach
+ * it through test helpers or files of re-exports, one import further out in
+ * src/, tests that name it or read the source tree, and, after a change to the
+ * engine, every engine scenario.
  */
 import { spawnSync } from 'node:child_process';
 import { existsSync, readFileSync } from 'node:fs';
@@ -58,6 +60,9 @@ const PASSES_ON = /(?:^|\/)index\.tsx?$|\.test-(?:helpers?|support)\.tsx?$/;
 /** import, export … from, import(), require() and jest.mock(); not `import type`. */
 const SPECIFIER =
   /(?:\b(?:import|export)\s+(?!type\b)(?:[\w$*{}\s,]+?from\s*)?|\b(?:import|require|mock|requireActual)(?:<[^>]*>)?\(\s*)['"]([^'"\n]+)['"]/g;
+const COMMENT = /\/\*[\s\S]*?\*\/|^\s*\/\/.*$/gm;
+const REEXPORT =
+  /export\s+(?:type\s+)?(?:\*(?:\s+as\s+\w+)?|\{[^}]*\})\s*from\s*(['"])[^'"]+\1;?/g;
 const SUFFIXES = ['', '.ts', '.tsx', '.js', '.mjs', '.cjs', '.json'].flatMap(
   (end) => (end ? [end, `/index${end}`] : [end]),
 );
@@ -77,6 +82,13 @@ function importsOf(file, text, known) {
   });
 }
 
+/** A file that only re-exports others, whatever its name. */
+function onlyReexports(text) {
+  if (!text.includes('export')) return false;
+  const code = text.replace(COMMENT, '');
+  return code.trim() !== '' && code.replace(REEXPORT, '').trim() === '';
+}
+
 const stem = (file) => path.posix.basename(file).replace(/\..*$/, '');
 const folder = (file) =>
   path.posix.dirname(file).replace(/(?:^|\/)__tests__$/, '');
@@ -90,10 +102,14 @@ export function chooseTests(changed, files, read, bundle = false) {
   const known = new Set(files);
   const tests = files.filter((file) => TEST.test(file));
   const importers = new Map();
+  const reexports = new Set();
   for (const file of files) {
-    if (!bundle && !TEST.test(file) && !PASSES_ON.test(file)) continue;
     if (!SOURCE.test(file)) continue;
-    for (const target of new Set(importsOf(file, read(file), known)))
+    const text = read(file);
+    if (!INDEX.test(file) && onlyReexports(text)) reexports.add(file);
+    const passesOn = PASSES_ON.test(file) || reexports.has(file);
+    if (!bundle && !TEST.test(file) && !passesOn) continue;
+    for (const target of new Set(importsOf(file, text, known)))
       importers.set(target, [...(importers.get(target) ?? []), file]);
   }
   const importing = (file) => importers.get(file) ?? [];
@@ -107,15 +123,18 @@ export function chooseTests(changed, files, read, bundle = false) {
     }
     if (!CODE.test(file)) continue;
     const name = path.posix.basename(file);
+    const named = [file, ...importing(file).filter((f) => reexports.has(f))];
     const found = [
-      ...tests
-        .filter(
-          (test) =>
-            stem(file) !== 'index' &&
-            stem(test) === stem(file) &&
-            folder(test) === folder(file),
-        )
-        .map((test) => [test, `named after ${name}`]),
+      ...named.flatMap((one) =>
+        tests
+          .filter(
+            (test) =>
+              stem(one) !== 'index' &&
+              stem(test) === stem(one) &&
+              folder(test) === folder(one),
+          )
+          .map((test) => [test, `named after ${path.posix.basename(one)}`]),
+      ),
       ...importing(file)
         .filter((test) => TEST.test(test))
         .map((test) => [test, `imports ${name}`]),
@@ -132,25 +151,31 @@ export function chooseTests(changed, files, read, bundle = false) {
       if (!chosen.has(test)) chosen.set(test, why);
   }
   if (bundle)
-    for (const [test, why] of bundleTests(changed, tests, importing, read))
+    for (const [test, why] of bundleTests({
+      changed,
+      tests,
+      importing,
+      reexports,
+      read,
+    }))
       if (!chosen.has(test)) chosen.set(test, why);
   return { chosen, uncovered };
 }
 
 /** The tests a joined branch needs beyond those that cover its files directly. */
-function bundleTests(changed, tests, importing, read) {
+function bundleTests({ changed, tests, importing, reexports, read }) {
   const found = [];
-  /** Every test that uses `file`, also through helpers of tests. */
+  /** Every test that uses `file`, also through test helpers and re-exports. */
   const addTestsOf = (file, why) => {
     const parts = new Set([file]);
     for (const part of parts)
       for (const by of importing(part))
         if (TEST.test(by)) found.push([by, why]);
-        else if (TEST_PART.test(by)) parts.add(by);
+        else if (TEST_PART.test(by) || reexports.has(by)) parts.add(by);
   };
   for (const file of changed) {
     const name = path.posix.basename(file);
-    addTestsOf(file, `uses ${name} through its helpers`);
+    addTestsOf(file, `uses ${name} through other files`);
     // In the engine one more step would reach nearly every test.
     if (!file.startsWith('src/') || TEST_PART.test(file)) continue;
     // An index file only passes the changed file on, so it is no step of its own.

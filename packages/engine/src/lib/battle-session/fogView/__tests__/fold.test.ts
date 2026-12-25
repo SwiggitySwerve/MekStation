@@ -20,6 +20,7 @@ import {
   fogBattle,
   framesFor,
   newFold,
+  recordedFold,
   threeSidedBattle,
 } from './fogBattle.test-helpers';
 
@@ -38,12 +39,9 @@ const isForeign = (audience: FogAudience, id: string): boolean =>
 
 /** Index of the first event after which the audience has the contact. */
 function firstContact(audience: FogAudience, id: string): number {
-  const fold = newFold(audience);
-  const index = events.findIndex((event) => {
-    fold.next(event);
-    const view = fold.current();
-    return view !== null && id in view.roster;
-  });
+  const index = recordedFold(audience).views.findIndex(
+    (view) => view !== null && id in view.roster,
+  );
   return index === -1 ? events.length : index;
 }
 
@@ -66,14 +64,17 @@ it('is a battle with contact, fire and a loss', () => {
 
 describe.each(AUDIENCES)('the view of %s', (audience) => {
   it('is rebuilt on the device from the frames alone', () => {
-    const fold = newFold(audience);
-    const frames = events.map((event) => fold.next(event));
+    const { frames, views } = recordedFold(audience);
     const wire = JSON.parse(JSON.stringify(frames)) as typeof frames;
-    expect(deviceView(wire)).toEqual(fold.current());
+    expect(deviceView(wire)).toEqual(views.at(-1));
+  });
+
+  it('is the same when the battle is folded again', () => {
+    expect(framesFor(audience, events)).toEqual(recordedFold(audience).frames);
   });
 
   it('numbers its frames without a gap', () => {
-    const shown = framesFor(audience, events).flatMap(
+    const shown = recordedFold(audience).frames.flatMap(
       (frame) => frame?.events ?? [],
     );
     expect(shown.map(({ sequence }) => sequence)).toEqual(
@@ -84,7 +85,7 @@ describe.each(AUDIENCES)('the view of %s', (audience) => {
 
 describe.each(HIDDEN_PAIRS)('what %s learns of %s', (audience, id) => {
   const contact = firstContact(audience, id);
-  const baseline = framesFor(audience, events);
+  const baseline = recordedFold(audience).frames;
 
   it('is nothing at all before the first contact', () => {
     const text = JSON.stringify(baseline.slice(0, contact));
@@ -121,11 +122,10 @@ describe.each(HIDDEN_PAIRS)('what %s learns of %s', (audience, id) => {
   });
 
   it('starts with a contact and grows by one step a phase', () => {
-    const fold = newFold(audience);
+    const { views } = recordedFold(audience);
     let step = -1;
-    for (const event of events) {
-      fold.next(event);
-      const found = fold.current()?.state.fogView as
+    for (const [index, event] of events.entries()) {
+      const found = views[index]?.state.fogView as
         | { contacts: Record<string, { detail: never }> }
         | undefined;
       const detail = found?.contacts[id]?.detail;
@@ -173,24 +173,23 @@ describe.each([GameSide.Player, GameSide.Opponent] as const)(
     );
 
     it('says nothing while an order of the other side is sealed', () => {
-      const frames = framesFor(side, events);
+      const { frames } = recordedFold(side);
       expect(theirs.length).toBeGreaterThan(4);
       for (const { index } of theirs) expect(frames[index]).toBeNull();
     });
 
     it('shows an own order at once', () => {
-      const frames = framesFor(side, events);
+      const { frames } = recordedFold(side);
       const mine = sealed.filter((item) => !theirs.includes(item));
       for (const { index } of mine) expect(frames[index]).not.toBeNull();
     });
 
     it('ends with the state both sides would fold', () => {
-      const last = deviceView(framesFor(side, events)).state;
+      const last = deviceView(recordedFold(side).frames).state;
       const other = deviceView(
-        framesFor(
+        recordedFold(
           side === GameSide.Player ? GameSide.Opponent : GameSide.Player,
-          events,
-        ),
+        ).frames,
       ).state;
       for (const key of ['turn', 'phase', 'status', 'result'])
         expect(last[key]).toEqual(other[key]);

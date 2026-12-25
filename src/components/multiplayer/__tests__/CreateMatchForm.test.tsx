@@ -10,6 +10,17 @@ import { CreateMatchForm } from '../CreateMatchForm';
 
 expect.extend(toHaveNoViolations);
 
+const BOARD = {
+  name: 'Lakes',
+  radius: 5,
+  width: 11,
+  height: 11,
+  hexesOutside: 0,
+  hexes: [],
+  leftOut: [],
+  simplified: [],
+} as const;
+
 function renderForm(draft: Partial<IMatchDraft> = {}) {
   const onChange = jest.fn();
   const onSubmit = jest.fn();
@@ -57,6 +68,18 @@ describe('CreateMatchForm', () => {
     expect(select).toHaveValue('clear');
     fireEvent.change(select, { target: { value: 'rough' } });
     expect(onChange).toHaveBeenLastCalledWith({ terrain: 'rough' });
+  });
+
+  it('offers a board file in one closed line, and the board replaces radius and terrain', () => {
+    const { unmount } = renderForm();
+    expect(screen.getByText('Map Board')).toBeInTheDocument();
+    expect(screen.getByLabelText('Terrain')).toBeEnabled();
+
+    unmount();
+    renderForm({ board: BOARD });
+    expect(screen.getByText('Map Board · Lakes')).toBeInTheDocument();
+    expect(screen.getByLabelText('Terrain')).toBeDisabled();
+    expect(screen.getByLabelText('Map Radius')).toBeDisabled();
   });
 
   it('offers no, few or many minefields', () => {

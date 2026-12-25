@@ -16,7 +16,7 @@ import type {
 } from '@/types/campaign/SoloOperations';
 
 import { battleConditions } from '@/constants/scenario/battleConditions';
-import { TerrainPreset } from '@/types/encounter';
+import { TerrainPreset, VictoryConditionType } from '@/types/encounter';
 import { reviewHouseRules } from '@/utils/gameplay/houseRules';
 
 import { SoloDeploymentPanel } from '../SoloDeploymentPanel';
@@ -580,6 +580,55 @@ describe('SoloDeploymentPanel — reviewing, waiting and playing', () => {
     expect(
       screen.getByRole('region', { name: 'Battle Settings' }),
     ).toHaveTextContent('Matched by the server');
+  });
+
+  it('shows a battle that was edited after it was prepared, and launches it', async () => {
+    const user = userEvent.setup();
+    const { onLaunch } = renderPanel(
+      desk({
+        ...review,
+        edited: {
+          mapName: 'Ridge',
+          mapConfig: {
+            radius: 8,
+            terrain: TerrainPreset.Rough,
+            playerDeploymentZone: 'south',
+            opponentDeploymentZone: 'north',
+            minefields: { count: 8, density: 10 },
+          },
+          victoryConditions: [
+            { type: VictoryConditionType.Custom, description: 'Hold on' },
+            { type: VictoryConditionType.Cripple, threshold: 50 },
+          ],
+        },
+      }),
+    );
+    expect(screen.getByText(/has changed since you prepared/)).toBeVisible();
+    const settings = screen.getByRole('region', { name: 'Battle Settings' });
+    for (const [label, value] of [
+      ['Map', 'Ridge'],
+      ['Map Radius', '8 hexes'],
+      ['Objective', 'Custom Objective: Hold on, Cripple Enemy Force'],
+      ['Turn Limit', 'None'],
+      ['Minefields', '8 hidden'],
+    ])
+      expect(
+        within(settings).getByText(label).nextElementSibling,
+      ).toHaveTextContent(new RegExp(`^${value}$`));
+    expect(within(settings).queryByText('Terrain')).toBeNull();
+    await user.click(screen.getByRole('button', { name: 'Launch Battle' }));
+    expect(onLaunch).toHaveBeenCalledWith(request);
+  });
+
+  it('leads to the page where the map and conditions can be changed', () => {
+    renderPanel(desk(review));
+    expect(screen.queryByText(/has changed since you prepared/)).toBeNull();
+    expect(
+      screen.getByRole('link', { name: 'Change Map or Conditions' }),
+    ).toHaveAttribute(
+      'href',
+      `/gameplay/encounters/${request.selection.encounterId}/pre-battle`,
+    );
   });
 
   it('disables launch and cancel while busy', () => {

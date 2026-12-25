@@ -134,7 +134,6 @@ const OPEN_TORSO_STRUCTURE: IAIStructureState = {
 };
 
 const VETERAN_BEHAVIOR: IBotBehavior = {
-  retreatThreshold: 0.3,
   retreatEdge: 'nearest',
   safeHeatThreshold: 13,
   tier: 'Veteran',

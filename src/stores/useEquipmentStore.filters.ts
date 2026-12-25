@@ -5,6 +5,7 @@ import {
   createAmmoWeaponMatcher,
   isOneShotEquipment,
   isWeaponCategory,
+  needsNoLauncher,
 } from '@/utils/equipment/ammunitionCompatibility';
 import {
   equipmentTechLabel,
@@ -75,6 +76,7 @@ export function filterEquipment(
     .filter(
       (item) =>
         item.category !== EquipmentCategory.AMMUNITION ||
+        needsNoLauncher(item) ||
         matchesAvailableWeapon(item),
     )
     .filter(
@@ -82,6 +84,7 @@ export function filterEquipment(
         !filters.hideAmmoWithoutWeapon ||
         !hasUnitContext ||
         item.category !== EquipmentCategory.AMMUNITION ||
+        needsNoLauncher(item) ||
         matchesMountedWeapon(item),
     )
     .sort((first, second) => compareEquipment(first, second, sort));

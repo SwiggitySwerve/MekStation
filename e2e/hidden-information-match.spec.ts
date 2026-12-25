@@ -414,7 +414,7 @@ test('three sides hide from each other, and the game master tells one', async ({
   try {
     identities.push(await identity(request, 'Game Master'));
     const roomCode = await hostMatch(master.page, 'Game Master', async () => {
-      await master.page.getByLabel('Match layout').selectOption('ffa-3');
+      await master.page.getByLabel('Team Size').selectOption('ffa-3');
       await both(master.page, 'three-create');
     });
     // The first seat is the host's until they leave it.
@@ -423,6 +423,10 @@ test('three sides hide from each other, and the game master tells one', async ({
         await master.page.getByRole('button', { name: 'Leave Seat' }).click();
       identities.push(await identity(request, `Player ${slot}`));
       await joinMatch(seat.page, roomCode);
+      // Seats go to whoever connects first, so the next one waits.
+      await expect(
+        seat.page.getByRole('button', { name: `${slot} Unit: ` }),
+      ).toBeVisible({ timeout: 30_000 });
     }
     for (const { seat, slot, design } of players) {
       await chooseUnit(seat.page, slot, design);
