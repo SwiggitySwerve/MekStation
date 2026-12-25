@@ -13,7 +13,7 @@ import { addCampaignDays } from '@/lib/campaign/campaignCalendar';
 import { generateAtBContracts } from '@/lib/campaign/contractMarket';
 import { wayToContract } from '@/lib/campaign/contracts/contractArrival';
 import {
-  refuseBattle,
+  declineBattle,
   refusedBattles,
 } from '@/lib/campaign/contracts/contractBattles';
 import {
@@ -499,7 +499,7 @@ it.each([
         (campaign.missions.get(CONTRACT) as IContract).battles ?? [];
       if (!battle) continue;
       offered += 1;
-      const refused = refuseBattle(
+      const refused = declineBattle(
         campaign.missions.get(CONTRACT) as IContract,
         battle.id,
         date,

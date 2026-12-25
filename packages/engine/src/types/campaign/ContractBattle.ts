@@ -46,4 +46,9 @@ export interface IContractBattle {
   readonly alliesLost?: number;
   /** The day it was declined or let pass. A result still replaces this. */
   readonly refusedOn?: string;
+  /**
+   * The player turned it down, so a result of the player's own no longer
+   * counts. Absent when its week passed, and on battles refused before this.
+   */
+  readonly declined?: true;
 }

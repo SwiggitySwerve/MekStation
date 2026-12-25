@@ -6,8 +6,13 @@ import type { ICampaignWithCommand } from '@/types/campaign/CampaignCommandExten
 import type { IContract } from '@/types/campaign/Mission';
 
 import { toast } from '@/components/shared/Toast';
-import { openBattles } from '@/lib/campaign/contracts/contractBattles';
+import {
+  linkBattleEncounter,
+  openBattles,
+  refusedBattles,
+} from '@/lib/campaign/contracts/contractBattles';
 import { recommendedVerdict } from '@/lib/campaign/contracts/contractCompletion';
+import { coopMissionMatchId } from '@/lib/campaign/coop/coopMissionMatchId';
 import { applyPreset } from '@/lib/campaign/presetService';
 import { registerBuiltinProcessors } from '@/lib/campaign/processors';
 import { loadStarMap } from '@/lib/starmap/starMap';
@@ -158,8 +163,8 @@ function fight(
   battleId: string,
   winner: GameSide,
   unitDeltas: readonly IUnitCombatDelta[] = [],
+  matchId = `match-${battleId}`,
 ): void {
-  const matchId = `match-${battleId}`;
   const outcome: ICombatOutcome = {
     version: COMBAT_OUTCOME_VERSION,
     matchId,
@@ -312,6 +317,53 @@ it('refuses a battle that is not fought within its week', () => {
   ).toBeDefined();
   untilEnd();
   expect(contract().status).toBe(MissionStatus.FAILED);
+});
+
+/** The contract's first battle with an encounter opened for it. */
+function opened() {
+  untilBattle();
+  const [battle] = openBattles(contract());
+  state().updateCampaign({
+    missions: new Map(state().campaign!.missions).set(
+      CONTRACT,
+      linkBattleEncounter(contract(), battle.id, 'enc-running'),
+    ),
+  });
+  return () => contract().battles!.find(({ id }) => id === battle.id)!;
+}
+
+it('counts a battle that ends after its week has passed', () => {
+  const battle = opened();
+  for (let day = 0; day < 8; day += 1) state().advanceDay();
+  expect(battle().refusedOn).toBeDefined();
+  expect(refusedBattles(contract())).toContainEqual(battle());
+
+  fight('enc-running', GameSide.Player, [], 'late');
+  expect(battle().matchId).toBe('late');
+  expect(refusedBattles(contract())).not.toContainEqual(battle());
+  expect(
+    contract().lifecycle?.results.filter(({ matchId }) => matchId === 'late'),
+  ).toHaveLength(1);
+});
+
+it('counts nothing of a battle the player declined, but a hosted one', () => {
+  const battle = opened();
+  declineContractBattle(CONTRACT, battle().id);
+  jest.mocked(toast).mockClear();
+  fight('enc-running', GameSide.Player, [], 'late');
+  expect(battle().matchId).toBeUndefined();
+  expect(refusedBattles(contract())).toContainEqual(battle());
+  expect(toast).toHaveBeenCalledWith(
+    expect.objectContaining({
+      message: expect.stringContaining('already settled or declined'),
+    }),
+  );
+
+  // The server counts a hosted mission whatever this page says.
+  const hosted = coopMissionMatchId(state().campaign!.id, 'session', CONTRACT);
+  fight('enc-running', GameSide.Player, [], hosted);
+  expect(battle().matchId).toBe(hosted);
+  expect(refusedBattles(contract())).not.toContainEqual(battle());
 });
 
 it('pays the whole contract when its battles are won', () => {
