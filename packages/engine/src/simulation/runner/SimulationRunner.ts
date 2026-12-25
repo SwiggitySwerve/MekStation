@@ -9,6 +9,7 @@ import {
   type IGameSession,
 } from '@/types/gameplay';
 import { GameSide } from '@/types/gameplay';
+import { weaponsAboard } from '@/utils/gameplay/aerospace/podWeapons';
 import { torsoResetEvents } from '@/utils/gameplay/gameSessionTorsoTwist';
 import { applyEvent } from '@/utils/gameplay/gameState';
 import { vehiclesSweepingINarcPods } from '@/utils/gameplay/iNarcPodSweep';
@@ -108,7 +109,7 @@ export class SimulationRunner {
   private readonly detectorConfig: IDetectorConfig;
   private readonly aiPlayerFactory: AIPlayerFactory;
   private readonly hydration: UnitHydrationMap | undefined;
-  private readonly weaponsByUnit: ReadonlyMap<string, readonly IWeapon[]>;
+  private readonly weaponsByUnit: Map<string, readonly IWeapon[]>;
   private readonly criticalSlotManifestSeedsByUnit: ReadonlyMap<
     string,
     CriticalSlotManifest
@@ -308,6 +309,10 @@ export class SimulationRunner {
 
     while (turn <= turnLimit) {
       currentState = { ...currentState, turn };
+      const weaponsByUnit = weaponsAboard(
+        this.weaponsByUnit,
+        currentState.units,
+      );
       const swept = vehiclesSweepingINarcPods(currentState, events, turn - 1);
       currentState = resetTurnState(currentState, swept);
       events.push(
@@ -349,7 +354,7 @@ export class SimulationRunner {
         violations,
         events,
         gameId,
-        weaponsByUnit: this.weaponsByUnit,
+        weaponsByUnit,
         movementCapabilitiesByUnit: this.movementCapabilitiesByUnit,
         random,
         manifestsByUnit,
@@ -383,7 +388,7 @@ export class SimulationRunner {
       currentState = runEarlyPhysicalAttackPhase({
         ...meleeContext,
         state: currentState,
-        weaponsByUnit: this.weaponsByUnit,
+        weaponsByUnit,
       });
       currentState = runCollapses(
         currentState,
@@ -409,7 +414,7 @@ export class SimulationRunner {
         events,
         gameId,
         random,
-        weaponsByUnit: this.weaponsByUnit,
+        weaponsByUnit,
         movementCapabilitiesByUnit: this.movementCapabilitiesByUnit,
         manifestsByUnit,
         optionalRules: settings.optionalRules,
@@ -474,7 +479,7 @@ export class SimulationRunner {
         events,
         gameId,
         random,
-        weaponsByUnit: this.weaponsByUnit,
+        weaponsByUnit,
         manifestsByUnit,
         optionalRules: settings.optionalRules,
       });

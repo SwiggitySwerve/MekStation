@@ -260,6 +260,7 @@
   "packages/engine/src/engine/__tests__/failedStandUpKnockout.test.ts",
   "packages/engine/src/engine/__tests__/fallMass.test.ts",
   "packages/engine/src/engine/__tests__/familyWeaponQuirks.scenario.test.ts",
+  "packages/engine/src/engine/__tests__/flightRanges.scenario.test.ts",
   "packages/engine/src/engine/__tests__/flightStrain.scenario.test.ts",
   "packages/engine/src/engine/__tests__/freeForAll.scenario.test.ts",
   "packages/engine/src/engine/__tests__/frenzyAttack.test.ts",

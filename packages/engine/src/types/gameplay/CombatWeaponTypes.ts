@@ -11,6 +11,9 @@ import type { VehicleArmorLocation } from './VehicleCombatInterfaces';
  * Simplified weapon interface for AI decision-making.
  * Contains only the fields needed to determine if a weapon can fire.
  */
+/** The last bracket a weapon fires in from an aircraft in flight. */
+export type AirReach = 'short' | 'medium' | 'long' | 'extreme';
+
 export interface IWeapon {
   /** How a platoon or a squad fires it; no other unit's weapon has this. */
   readonly smallUnit?: ISmallUnitWeaponFacts;
@@ -31,6 +34,12 @@ export interface IWeapon {
 
   /** Extreme range (hexes), when advanced range rules are enabled */
   readonly extremeRange?: number;
+
+  /** How far a gun of an aircraft reaches in the air. */
+  readonly airReach?: AirReach;
+
+  /** Set while the ranges are those of the air (`flightRanges.ts`). */
+  readonly inFlight?: boolean;
 
   /** Damage dealt on hit */
   readonly damage: number;
