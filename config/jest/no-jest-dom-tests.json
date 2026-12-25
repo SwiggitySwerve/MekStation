@@ -2386,6 +2386,7 @@
   "packages/server/src/__tests__/api/campaigns/campaignAssignedDesignRoute.test.ts",
   "packages/server/src/__tests__/api/campaigns/campaignAuthorityBlocked.test.ts",
   "packages/server/src/__tests__/api/campaigns/campaignBattleCorrection.test.ts",
+  "packages/server/src/__tests__/api/campaigns/campaignBattleValueRoute.test.ts",
   "packages/server/src/__tests__/api/campaigns/campaignCommandsRoute.rebuild.test.ts",
   "packages/server/src/__tests__/api/campaigns/campaignCommandsRoute.staleHead.test.ts",
   "packages/server/src/__tests__/api/campaigns/campaignCommandsRoute.test.ts",
