@@ -29,6 +29,7 @@ import { mintToken } from '@/lib/multiplayer/client/playerToken';
 import { createMatch } from '@/pages-modules/multiplayer/createMatch';
 import { usePlayerSession } from '@/pages-modules/multiplayer/usePlayerSession';
 import { hidesInformation } from '@/utils/gameplay/hiddenInformation';
+import { refusalText } from '@/utils/loadJson';
 
 // =============================================================================
 // Types
@@ -111,8 +112,9 @@ export default function MultiplayerHubPage(): React.ReactElement {
         throw new Error(`No active match with room code ${roomCode}`);
       }
       if (!res.ok) {
-        const data = (await res.json()) as { error?: string };
-        throw new Error(data.error ?? `HTTP ${res.status}`);
+        throw new Error(
+          await refusalText(res, 'The match could not be joined'),
+        );
       }
       // Invite endpoint returns matchId+status — we use the room code
       // the user typed as the lobby URL key (it's the human-friendly

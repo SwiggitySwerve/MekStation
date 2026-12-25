@@ -170,7 +170,9 @@ describe('usePilotStore', () => {
         await result.current.loadPilots();
       });
 
-      expect(result.current.error).toContain('Failed to load pilots');
+      expect(result.current.error).toBe(
+        'The pilots could not be loaded. Check that MekStation is running, then try again.',
+      );
       expect(result.current.isLoading).toBe(false);
     });
 
@@ -183,7 +185,9 @@ describe('usePilotStore', () => {
         await result.current.loadPilots();
       });
 
-      expect(result.current.error).toBe('Network error');
+      expect(result.current.error).toBe(
+        'The pilots could not be loaded. Check that MekStation is running, then try again.',
+      );
       expect(result.current.isLoading).toBe(false);
     });
   });
@@ -958,10 +962,7 @@ describe('pilot mutation refresh outcomes', () => {
       'returns failure after a saved mutation and %s reload failure',
       async (fault) => {
         mockFetchResponse({ success: true, id: 'new-pilot' });
-        const detail =
-          fault === 'http'
-            ? 'Failed to load pilots: Error'
-            : 'Reload unavailable';
+        const detail = 'Reload unavailable';
         if (fault === 'http') {
           mockFetchResponse({}, false, 503);
         } else if (fault === 'network') {
@@ -977,7 +978,7 @@ describe('pilot mutation refresh outcomes', () => {
         const state = usePilotStore.getState();
         // All creation modes must explicitly discourage repeating the saved write.
         expect(state.error).toBe(
-          `Pilot saved, but the list could not be refreshed. Reload to see it. ${detail}`,
+          'Pilot saved, but the list could not be refreshed. Reload to see it.',
         );
         expect(result).toBe(failure);
         expect(state.isLoading).toBe(false);

@@ -357,7 +357,11 @@ describe('CampaignsListPage multi-campaign backend list', () => {
     expect(
       await screen.findByTestId('campaigns-list-error'),
     ).toBeInTheDocument();
-    expect(screen.getByText(/server responded 500/)).toBeInTheDocument();
+    expect(
+      screen.getByText(
+        'The campaigns could not be loaded. Check that MekStation is running, then try again.',
+      ),
+    ).toBeInTheDocument();
     expect(
       screen.queryByTestId('campaigns-empty-state'),
     ).not.toBeInTheDocument();

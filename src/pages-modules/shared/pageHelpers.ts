@@ -3,6 +3,8 @@ import type {
   SharedItemsResponse,
 } from '@/services/vault/sharedItems';
 
+import { loadJson } from '@/utils/loadJson';
+
 interface SharedItemsLists {
   readonly sharedWithMe: ISharedItem[];
   readonly mySharedItems: ISharedItem[];
@@ -11,9 +13,10 @@ interface SharedItemsLists {
 export type ViewMode = 'received' | 'shared';
 
 export async function fetchSharedItemsList(): Promise<SharedItemsLists> {
-  const response = await fetch('/api/vault/shared');
-  if (!response.ok) throw new Error('Failed to fetch shared items');
-  const data = (await response.json()) as SharedItemsResponse;
+  const data = await loadJson<SharedItemsResponse>(
+    'The shared items could not be loaded',
+    '/api/vault/shared',
+  );
   return {
     sharedWithMe: data.sharedWithMe,
     mySharedItems: data.mySharedItems,

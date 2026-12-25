@@ -18,6 +18,7 @@ import {
 import { LocalSeatRequestError } from '@/lib/campaign/coop/localSeatCredentialStore';
 import { useCampaignMirrorStore } from '@/lib/p2p/campaignMirrorStore';
 import { CampaignType } from '@/types/campaign/CampaignType';
+import { refusalText } from '@/utils/loadJson';
 
 export const DEFAULT_COOP_FACTION_ID = CampaignType.MERCENARY;
 
@@ -38,8 +39,7 @@ async function resolveInviteIdentity(
     throw new Error(`No active co-op campaign with room code ${roomCode}`);
   }
   if (!res.ok) {
-    const data = (await res.json().catch(() => ({}))) as { error?: string };
-    throw new Error(data.error ?? `HTTP ${res.status}`);
+    throw new Error(await refusalText(res, 'The campaign could not be joined'));
   }
   const data = (await res.json()) as Record<string, unknown>;
   const { matchId, campaignId, status } = data;

@@ -34,6 +34,7 @@ import { useCampaignRosterStore } from '@/stores/campaign/useCampaignRosterStore
 import { useCampaignStore } from '@/stores/campaign/useCampaignStore';
 import { ICampaign } from '@/types/campaign/Campaign';
 import { formatCBills } from '@/types/campaign/Money';
+import { requestOk } from '@/utils/loadJson';
 
 interface CampaignListEntry {
   readonly solo?: ICampaignSummary['solo'];
@@ -253,10 +254,10 @@ export default function CampaignsListPage(): React.ReactElement {
     let cancelled = false;
     async function loadCampaignSummaries(): Promise<void> {
       try {
-        const response = await fetch('/api/campaigns');
-        if (!response.ok) {
-          throw new Error(`server responded ${response.status}`);
-        }
+        const response = await requestOk(
+          'The campaigns could not be loaded',
+          '/api/campaigns',
+        );
         const summaries = (await response.json()) as ICampaignSummary[];
         const omitted = readCampaignListOmissionsFromResponse(response);
         if (!cancelled) {
@@ -356,7 +357,7 @@ export default function CampaignsListPage(): React.ReactElement {
               }
               data-testid="campaigns-list-error"
             >
-              The server campaign list could not be loaded: {campaignListError}
+              {campaignListError}
             </Notice>
           ) : isEmpty ? (
             <EmptyState

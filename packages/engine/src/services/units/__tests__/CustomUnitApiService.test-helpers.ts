@@ -58,7 +58,9 @@ describe('CustomUnitApiService', () => {
         statusText: 'Internal Server Error',
       } as Response);
 
-      await expect(service.list()).rejects.toThrow('Failed to list units');
+      await expect(service.list()).rejects.toThrow(
+        'Your saved designs could not be loaded. Check that MekStation is running, then try again.',
+      );
     });
   });
 
@@ -118,7 +120,7 @@ describe('CustomUnitApiService', () => {
       } as Response);
 
       await expect(service.getById('custom-1')).rejects.toThrow(
-        'Failed to get unit',
+        'The saved design could not be loaded. Check that MekStation is running, then try again.',
       );
     });
   });
@@ -413,7 +415,7 @@ describe('CustomUnitApiService', () => {
       } as Response);
 
       await expect(service.getVersionHistory('custom-1')).rejects.toThrow(
-        'Failed to get version history: Server failure',
+        'The saved versions could not be loaded. Check that MekStation is running, then try again.',
       );
     });
   });
@@ -463,7 +465,7 @@ describe('CustomUnitApiService', () => {
       } as Response);
 
       await expect(service.getVersion('custom-1', 3)).rejects.toThrow(
-        'Failed to get version: Boom',
+        'The saved version could not be loaded. Check that MekStation is running, then try again.',
       );
     });
   });
@@ -536,7 +538,7 @@ describe('CustomUnitApiService', () => {
       } as Response);
 
       await expect(service.exportUnit('custom-1')).rejects.toThrow(
-        'Failed to export unit: Down',
+        'The design could not be exported. Check that MekStation is running, then try again.',
       );
     });
   });

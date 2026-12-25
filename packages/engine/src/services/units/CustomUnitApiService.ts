@@ -13,6 +13,7 @@ import {
   type IUnitOperationResult,
   UnitErrorCode,
 } from '@/types/persistence/UnitPersistence';
+import { loadJson, refusalText } from '@/utils/loadJson';
 
 import type { IFullUnit } from './CanonicalUnitService';
 
@@ -141,13 +142,10 @@ export class CustomUnitApiService implements ICustomUnitApiService {
    * List all custom units
    */
   list = async (): Promise<readonly ICustomUnitIndexEntry[]> => {
-    const response = await fetch(`${API_BASE}/custom`);
-
-    if (!response.ok) {
-      throw new Error(`Failed to list units: ${response.statusText}`);
-    }
-
-    const data = (await response.json()) as IUnitListResponse;
+    const data = await loadJson<IUnitListResponse>(
+      'Your saved designs could not be loaded',
+      `${API_BASE}/custom`,
+    );
     return data.units;
   };
 
@@ -164,7 +162,9 @@ export class CustomUnitApiService implements ICustomUnitApiService {
     }
 
     if (!response.ok) {
-      throw new Error(`Failed to get unit: ${response.statusText}`);
+      throw new Error(
+        await refusalText(response, 'The saved design could not be loaded'),
+      );
     }
 
     const data = parseCustomUnitDetailsResponse(await response.json());
@@ -381,7 +381,9 @@ export class CustomUnitApiService implements ICustomUnitApiService {
     );
 
     if (!response.ok) {
-      throw new Error(`Failed to get version history: ${response.statusText}`);
+      throw new Error(
+        await refusalText(response, 'The saved versions could not be loaded'),
+      );
     }
 
     const data = (await response.json()) as { versions: IVersionMetadata[] };
@@ -404,7 +406,9 @@ export class CustomUnitApiService implements ICustomUnitApiService {
     }
 
     if (!response.ok) {
-      throw new Error(`Failed to get version: ${response.statusText}`);
+      throw new Error(
+        await refusalText(response, 'The saved version could not be loaded'),
+      );
     }
 
     const data = (await response.json()) as {
@@ -486,7 +490,9 @@ export class CustomUnitApiService implements ICustomUnitApiService {
     }
 
     if (!response.ok) {
-      throw new Error(`Failed to export unit: ${response.statusText}`);
+      throw new Error(
+        await refusalText(response, 'The design could not be exported'),
+      );
     }
 
     return response.json() as Promise<ISerializedUnitEnvelope>;

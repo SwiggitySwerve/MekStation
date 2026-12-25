@@ -35,6 +35,7 @@ import {
 import { useGmRewindProducers } from '@/pages-modules/multiplayer/useGmRewindProducers';
 import { useLobbyBattleRoster } from '@/pages-modules/multiplayer/useLobbyMovementCapabilities';
 import { usePlayerSession } from '@/pages-modules/multiplayer/usePlayerSession';
+import { refusalText, requestOk } from '@/utils/loadJson';
 
 interface IInviteResolution {
   readonly matchId: string;
@@ -73,8 +74,9 @@ function useInviteResolution(roomCode: string | null): {
           return;
         }
         if (!res.ok) {
-          const data = (await res.json()) as { error?: string };
-          throw new Error(data.error ?? `HTTP ${res.status}`);
+          throw new Error(
+            await refusalText(res, 'The invite could not be opened'),
+          );
         }
         const data = (await res.json()) as IInviteResolution;
         setResolution(data);
@@ -117,13 +119,11 @@ function useAutoOccupySeat(
 
 /** Ends the lobby for everybody; only the server's host may. */
 async function endLobby(matchId: string, wireToken: string): Promise<void> {
-  const res = await fetch(
+  await requestOk(
+    'The lobby could not be ended',
     `/api/multiplayer/matches/${encodeURIComponent(matchId)}`,
     { method: 'DELETE', headers: { Authorization: `Bearer ${wireToken}` } },
   );
-  if (res.ok) return;
-  const data = (await res.json().catch(() => ({}))) as { error?: string };
-  throw new Error(data.error ?? `HTTP ${res.status}`);
 }
 
 function LobbyResolveError({

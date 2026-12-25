@@ -33,6 +33,7 @@ import { TechBase } from '@/types/enums/TechBase';
 import { EquipmentCategory } from '@/types/equipment';
 import { isOfTechBase } from '@/utils/equipment/equipmentTechSide';
 import { plural } from '@/utils/formatting/plural';
+import { loadJson } from '@/utils/loadJson';
 
 interface FilterState {
   search: string;
@@ -179,21 +180,14 @@ export default function EquipmentListPage(): React.ReactElement {
   useEffect(() => {
     async function fetchEquipment() {
       try {
-        const response = await fetch('/api/equipment/catalog');
-        const data = (await response.json()) as {
-          success: boolean;
-          data?: EquipmentEntry[];
-          error?: string;
-        };
-
-        if (data.success) {
-          setEquipment(data.data || []);
-          setFilteredEquipment(data.data || []);
-        } else {
-          setError(data.error || 'Failed to load equipment');
-        }
-      } catch {
-        setError('Failed to connect to server');
+        const { data = [] } = await loadJson<{ data?: EquipmentEntry[] }>(
+          'The equipment could not be loaded',
+          '/api/equipment/catalog',
+        );
+        setEquipment(data);
+        setFilteredEquipment(data);
+      } catch (cause) {
+        setError((cause as Error).message);
       } finally {
         setLoading(false);
       }

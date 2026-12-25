@@ -86,13 +86,15 @@ function installDeferredFetch(): IDeferredResponse[] {
       url,
       resolve: async (data) => {
         await act(async () => {
-          settle({ json: async () => ({ success: true, data }) });
+          settle({ ok: true, json: async () => ({ success: true, data }) });
           await promise;
         });
       },
       fail: async () => {
         await act(async () => {
           settle({
+            ok: false,
+            status: 500,
             json: async () => ({ success: false, error: 'Catalog down' }),
           });
           await promise;

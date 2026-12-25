@@ -32,6 +32,7 @@ import { AppIcon } from '@/components/ui/AppIcon';
 import { IUnitEntry } from '@/types/pages';
 import { isUnitFamily, UNIT_FAMILIES } from '@/types/unit/UnitIndex';
 import { battleValueInRange } from '@/utils/battleValueList';
+import { loadJson } from '@/utils/loadJson';
 import { unitNameIncludes } from '@/utils/unit/composeUnitName';
 
 /** A gun emplacement has no weight, class or Battle Value to show. */
@@ -143,15 +144,12 @@ async function fetchCatalog(
   url: string,
   signal: AbortSignal,
 ): Promise<IUnitEntry[]> {
-  let data: { success: boolean; data?: IUnitEntry[]; error?: string };
-  try {
-    const response = await fetch(url, { signal });
-    data = (await response.json()) as typeof data;
-  } catch {
-    throw new Error('Failed to connect to server');
-  }
-  if (!data.success) throw new Error(data.error || 'Failed to load units');
-  return data.data || [];
+  const { data } = await loadJson<{ data?: IUnitEntry[] }>(
+    'The units could not be loaded',
+    url,
+    { signal },
+  );
+  return data ?? [];
 }
 
 export default function CanonicalUnitsListPage(): React.ReactElement {

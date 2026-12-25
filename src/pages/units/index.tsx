@@ -130,19 +130,9 @@ export default function CustomUnitsListPage(): React.ReactElement {
   useEffect(() => {
     async function fetchUnits() {
       try {
-        const response = await fetch('/api/units/custom');
-        const data = (await response.json()) as {
-          units?: UnitEntry[];
-          error?: string;
-        };
-
-        if (data.units) {
-          setUnits(data.units);
-        } else {
-          setError(data.error || 'Failed to load units');
-        }
-      } catch {
-        setError('Failed to connect to server');
+        setUnits([...(await customUnitApiService.list())]);
+      } catch (cause) {
+        setError((cause as Error).message);
       } finally {
         setLoading(false);
       }

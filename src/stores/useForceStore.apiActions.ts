@@ -3,6 +3,7 @@ import type { StateCreator } from 'zustand';
 import type { ICreateForceRequest, IUpdateForceRequest } from '@/types/force';
 
 import { ForcePosition } from '@/types/force';
+import { loadJson } from '@/utils/loadJson';
 
 import type {
   AssignmentResponse,
@@ -34,11 +35,10 @@ function loadForcesAction(set: ForceSet): ForceStore['loadForces'] {
     await runLoadingStoreAction(
       loadingSetter(set),
       async () => {
-        const response = await fetch('/api/forces');
-        if (!response.ok) {
-          throw new Error('Failed to load forces');
-        }
-        const data = await readJson<ListForcesResponse>(response);
+        const data = await loadJson<ListForcesResponse>(
+          'The forces could not be loaded',
+          '/api/forces',
+        );
         set({ forces: data.forces, isLoading: false });
       },
       undefined,

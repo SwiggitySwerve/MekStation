@@ -388,8 +388,7 @@ describe('encounter mutation refresh outcomes', () => {
           ids: ['new-id'],
           gameSessionId: 'session-id',
         });
-        const detail =
-          fault === 'http' ? 'Failed to load encounters' : 'Reload unavailable';
+        const detail = 'Reload unavailable';
         if (fault === 'http') {
           mockFetchResponse({}, false, 503);
         } else if (fault === 'network') {
@@ -405,7 +404,7 @@ describe('encounter mutation refresh outcomes', () => {
         const state = useEncounterStore.getState();
         // This wording also covers creation: the server write must not be repeated.
         expect(state.error).toBe(
-          `Encounter saved, but the list could not be refreshed. Reload to see it. ${detail}`,
+          'Encounter saved, but the list could not be refreshed. Reload to see it.',
         );
         expect(result).toBe(failure);
         expect(state.isLoading).toBe(false);
@@ -443,7 +442,7 @@ describe('encounter mutation refresh outcomes', () => {
       useEncounterStore.getState().loadEncounters(),
     ).resolves.toBeUndefined();
     expect(useEncounterStore.getState().error).toBe(
-      'Failed to load encounters',
+      'The encounters could not be loaded. Check that MekStation is running, then try again.',
     );
     expect(useEncounterStore.getState().isLoading).toBe(false);
     expect(useEncounterStore.getState().encounters).toEqual([encounter]);

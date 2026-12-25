@@ -893,7 +893,7 @@ describe('Multiplayer lobby page — going away', () => {
       { method: 'DELETE', headers: { Authorization: `Bearer ${wireToken()}` } },
     );
     // The fake server answers 404: the reason shows and nobody is moved.
-    expect(dialog).toHaveTextContent('HTTP 404');
+    expect(dialog).toHaveTextContent('The lobby could not be ended.');
     expect(mockPush).not.toHaveBeenCalled();
   });
 

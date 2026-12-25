@@ -80,7 +80,7 @@ export async function createMatch(
   if (!res.ok) {
     const data = (await res.json()) as IRefusedMatch;
     if (data.units) return { refused: data.units };
-    throw new Error(data.error ?? `HTTP ${res.status}`);
+    throw new Error(data.error ?? 'The match could not be created. Try again.');
   }
   const data = (await res.json()) as ICreateMatchResponse;
   const roomCode = data.roomCode ?? data.meta.roomCode;
