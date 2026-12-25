@@ -12,10 +12,12 @@ import {
   openContextPage,
   seedIdentity,
 } from './helpers/gmTwoPlayerMatchFlow';
-import { picture } from './helpers/homeDoor';
+import { closeDoor, pickNetwork, picture } from './helpers/homeDoor';
 import { battleAdvance } from './helpers/sharedBattle';
 
 const PASSWORD = 'HomeDoorPassword123!';
+
+test.afterEach(({ request }) => closeDoor(request));
 
 test('a friend joins the battle over the home network with the code', async ({
   browser,
@@ -49,11 +51,9 @@ test('a friend joins the battle over the home network with the code', async ({
     await host.goto(`/multiplayer/lobby/${roomCode}`);
     await connectLobby(host, PASSWORD);
     const door = host.getByTestId('home-door-control');
-    await expect(door).toBeVisible({ timeout: 20_000 });
-    const network = door.getByLabel('Network');
     const open = door.getByRole('button', { name: 'Let a Friend Join' });
-    if (await network.isVisible()) await network.selectOption({ index: 1 });
-    test.skip(await open.isDisabled(), 'This computer has no home network.');
+    await expect(open).toBeVisible({ timeout: 20_000 });
+    await pickNetwork(door);
     await picture(host, info, 'door-closed');
     await open.click();
 
