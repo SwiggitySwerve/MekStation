@@ -28,6 +28,8 @@ export interface ContractPanelProps {
   readonly contractStatus?: MissionStatus | null;
   /** Resolved contract display name; null when not yet loaded. */
   readonly contractName?: string | null;
+  /** Names of the employer's units this battle cost the contract. */
+  readonly alliesLost?: readonly string[];
 }
 
 const STATUS_BADGES: Record<
@@ -61,6 +63,7 @@ export function ContractPanel({
   outcome,
   contractStatus = null,
   contractName = null,
+  alliesLost = [],
 }: ContractPanelProps): React.ReactElement | null {
   // Hide entirely when the outcome doesn't link to a contract — keeps
   // the layout from showing a placeholder for standalone skirmishes.
@@ -95,6 +98,22 @@ export function ContractPanel({
               >
                 {badge.label}
               </Badge>
+            </div>
+          )}
+          {alliesLost.length > 0 && (
+            <div
+              className="flex items-center justify-between gap-3"
+              data-testid="contract-allies-lost"
+            >
+              <span className="text-text-theme-secondary">
+                Employer’s Units Lost
+              </span>
+              <span className="text-text-theme-primary min-w-0 text-right">
+                {alliesLost.join(', ')}
+                <span className="text-text-theme-secondary block text-xs">
+                  Contract score −{alliesLost.length}
+                </span>
+              </span>
             </div>
           )}
         </div>

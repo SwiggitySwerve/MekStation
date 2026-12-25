@@ -14,6 +14,12 @@ import { expect, test, type Page } from '@playwright/test';
 
 import { saveCampaignInContext } from './fixtures/campaign';
 import { withBrowserDiagnostics } from './helpers/browserDiagnostics';
+import { goFirst } from './helpers/gmTwoPlayerTurns';
+import {
+  battleAdvance,
+  battlePhase,
+  declineActivation,
+} from './helpers/sharedBattle';
 
 interface CampaignContractSnapshot {
   readonly campaignId: string | null;
@@ -170,6 +176,64 @@ async function getCampaignContractSnapshot(
           .filter((name): name is string => typeof name === 'string') ?? [],
     };
   });
+}
+
+const ALLY = 'Griffin GRF-1N, played by the computer';
+
+/**
+ * Accepts the first contract and gives it a battle with one of the employer's
+ * 'Mechs. Contracts roll their battles on Mondays; this one is put there, so
+ * the test does not depend on the dice.
+ */
+async function offerBattle(page: Page, campaignId: string): Promise<void> {
+  await page.goto(`/gameplay/campaigns/${campaignId}/contract-market`);
+  await page.locator('[data-testid^="offer-accept-"]').first().click();
+  await page.evaluate(async () => {
+    type Contract = { targetId: string };
+    type Campaign = {
+      campaign: {
+        missions: Map<string, Contract>;
+        rootForceId: string;
+        currentDate: Date;
+      };
+      updateCampaign: (changes: object) => Promise<unknown>;
+    };
+    const state = (
+      window as unknown as {
+        __ZUSTAND_STORES__: { campaign: { getState: () => Campaign } };
+      }
+    ).__ZUSTAND_STORES__.campaign.getState();
+    const { campaign } = state;
+    const all = new Map(campaign.missions);
+    const [id, contract] = Array.from(all).at(-1)!;
+    const signed = {
+      ...contract,
+      battles: [
+        {
+          id: 'e2e-battle',
+          forceId: campaign.rootForceId,
+          role: 'frontline',
+          enemy: contract.targetId,
+          scenarioType: 'probe',
+          conditions: {
+            light: 'daylight',
+            weather: 'clear',
+            wind: 'none',
+            gravity: 1,
+            temperature: 20,
+            atmosphere: 'standard',
+          },
+          strengthPercent: 100,
+          allies: [{ unitRef: 'griffin-grf-1n', name: 'Griffin GRF-1N' }],
+          offeredOn: campaign.currentDate.toISOString().slice(0, 10),
+          dueOn: '3999-01-01',
+        },
+      ],
+    };
+    all.set(id, signed);
+    await state.updateCampaign({ missions: all });
+  });
+  await saveCampaignInContext(page);
 }
 
 test.describe('organic campaign contract acceptance', () => {
@@ -391,58 +455,10 @@ test.describe('organic campaign contract acceptance', () => {
     async ({ page }) => {
       const campaignId = await createCampaignViaWizard(page);
       const missions = `/gameplay/campaigns/${campaignId}/missions`;
-      await page.goto(`/gameplay/campaigns/${campaignId}/contract-market`);
-      await page.locator('[data-testid^="offer-accept-"]').first().click();
-
-      // Contracts roll their battles on Mondays. This one is put there, so the
-      // test does not depend on the dice.
-      await page.evaluate(async () => {
-        type Contract = { targetId: string };
-        type Campaign = {
-          campaign: {
-            missions: Map<string, Contract>;
-            rootForceId: string;
-            currentDate: Date;
-          };
-          updateCampaign: (changes: object) => Promise<unknown>;
-        };
-        const state = (
-          window as unknown as {
-            __ZUSTAND_STORES__: { campaign: { getState: () => Campaign } };
-          }
-        ).__ZUSTAND_STORES__.campaign.getState();
-        const { campaign } = state;
-        const all = new Map(campaign.missions);
-        const [id, contract] = Array.from(all).at(-1)!;
-        const signed = {
-          ...contract,
-          battles: [
-            {
-              id: 'e2e-battle',
-              forceId: campaign.rootForceId,
-              role: 'frontline',
-              enemy: contract.targetId,
-              scenarioType: 'probe',
-              conditions: {
-                light: 'daylight',
-                weather: 'clear',
-                wind: 'none',
-                gravity: 1,
-                temperature: 20,
-                atmosphere: 'standard',
-              },
-              strengthPercent: 100,
-              offeredOn: campaign.currentDate.toISOString().slice(0, 10),
-              dueOn: '3999-01-01',
-            },
-          ],
-        };
-        all.set(id, signed);
-        await state.updateCampaign({ missions: all });
-      });
-      await saveCampaignInContext(page);
+      await offerBattle(page, campaignId);
 
       await page.goto(missions);
+      await expect(page.getByText(ALLY)).toBeVisible();
       await page.getByTestId('contract-battle-settle-e2e-battle').click();
       await expect(page.getByText('Units to Send')).toBeVisible();
       await page.getByTestId('contract-battle-settle-confirm').click();
@@ -468,6 +484,47 @@ test.describe('organic campaign contract acceptance', () => {
         page.getByTestId('contract-battle-settle-e2e-battle'),
       ).toHaveCount(0);
       await expect(page.getByText('Probe', { exact: true })).toHaveCount(0);
+    },
+  );
+
+  test(
+    'fights beside a unit of the employer that the computer plays',
+    { tag: ['@campaign', '@strict'] },
+    async ({ page }) => {
+      const campaignId = await createCampaignViaWizard(page);
+      await offerBattle(page, campaignId);
+
+      await page.goto(`/gameplay/campaigns/${campaignId}/missions`);
+      await page.locator('[data-testid^="mission-launch-"]').click();
+      await expect(page.getByText(ALLY)).toBeVisible();
+      await page.getByTestId('launch-mission-direct').click();
+      await page.waitForURL(/\/gameplay\/encounters\//, { timeout: 30_000 });
+      await page.getByTestId('launch-encounter-btn').click();
+      const listed = page.getByTestId('ally-row');
+      await expect(listed).toContainText('Griffin GRF-1N');
+      await expect(listed).toContainText('Employer, played by the computer');
+      await page.getByTestId('play-manually-btn').click();
+      await page.waitForURL(/\/gameplay\/games\//, { timeout: 30_000 });
+
+      await expect(
+        page.getByRole('button', {
+          name: /^Focus on Griffin GRF-1N, allied, played by the computer/,
+        }),
+      ).toBeVisible();
+      const ally = page.getByRole('group', { name: /^Unit Griffin GRF-1N;/ });
+      const start = (await ally.getAttribute('aria-label'))!;
+      expect(start).toContain('position');
+      // Passing whatever is asked ends the round, and the Griffin has moved.
+      const choices = goFirst(page)
+        .or(declineActivation(page))
+        .or(battleAdvance(page));
+      await expect(async () => {
+        const status = await battlePhase(page).innerText();
+        if (!/round 2/i.test(status))
+          await choices.first().click({ timeout: 1_000 });
+        expect(status).toMatch(/round 2/i);
+      }).toPass({ timeout: 60_000, intervals: [100] });
+      await expect(ally).not.toHaveAttribute('aria-label', start);
     },
   );
 });

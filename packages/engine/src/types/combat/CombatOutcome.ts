@@ -103,6 +103,8 @@ export interface IUnitCombatDelta {
   readonly pilotRef?: string | null;
   /** Side the unit fought on. */
   readonly side: GameSide;
+  /** An ally the computer played (`IGameUnit.playedBy`), not the company's. */
+  readonly playedBy?: 'computer';
   /** True if the unit was destroyed during the session. */
   readonly destroyed: boolean;
   /**

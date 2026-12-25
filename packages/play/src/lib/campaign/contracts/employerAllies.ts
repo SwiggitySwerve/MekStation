@@ -1,0 +1,56 @@
+/**
+ * The employer's 'Mechs that fight beside the company in a contract battle,
+ * played by the computer. MekHQ e7adc2c AtBScenario.java:760-790 sends two
+ * under Integrated command and one under House command, light ones to a force
+ * on patrol or in training and medium ones to any other.
+ */
+import type {
+  IBattleAlly,
+  IContractBattle,
+} from '@/types/campaign/ContractBattle';
+import type { CommandRights, IContract } from '@/types/campaign/Mission';
+
+import { selectUnitFromRAT } from '@/constants/scenario/rats';
+import { CombatRole } from '@/types/campaign/scenario/scenarioTypes';
+import { getWeightClass, WeightClass } from '@/types/enums/WeightClass';
+import { isAirless } from '@/types/unit/CombatUnitFamily';
+
+import type { RandomFn } from '../utils/campaignRng';
+
+import { fieldedUnitTable } from '../factionUnitTables';
+
+const SENT: Readonly<Record<CommandRights, number>> = {
+  Integrated: 2,
+  House: 1,
+  // A Liaison's one unit is the player's to lead, which nothing here does yet.
+  Liaison: 0,
+  Independent: 0,
+};
+
+/**
+ * Empty for a contract without agreed terms, for a faction that builds nothing
+ * of the weight in that year, and on an airless world: some tables hold
+ * IndustrialMechs, which would die there. Needs the star map (loadStarMap).
+ */
+export function drawEmployerAllies(
+  contract: IContract,
+  { role, conditions }: Pick<IContractBattle, 'role' | 'conditions'>,
+  date: Date,
+  random: RandomFn,
+): readonly IBattleAlly[] {
+  const sent = contract.terms ? SENT[contract.commandRights] : 0;
+  if (sent === 0 || isAirless(conditions.atmosphere)) return [];
+  const weight =
+    role === CombatRole.PATROL || role === CombatRole.TRAINING
+      ? WeightClass.LIGHT
+      : WeightClass.MEDIUM;
+  const entries = fieldedUnitTable(
+    contract.employerId,
+    date.getUTCFullYear(),
+  ).entries.filter(({ tonnage }) => getWeightClass(tonnage) === weight);
+  if (entries.length === 0) return [];
+  return Array.from({ length: sent }, () => {
+    const drawn = selectUnitFromRAT({ entries }, undefined, random);
+    return { unitRef: drawn.sourceUnitId, name: drawn.designation };
+  });
+}

@@ -23,6 +23,8 @@ export interface INextStepInput {
   readonly advance: PhaseAdvanceControlProps | undefined;
   /** Resolves the enemy's choice where the enemy waits for the player. */
   readonly onOpponent?: () => void;
+  /** Who commands a unit of this side that is not this player's to order. */
+  readonly commandedBy: (unitId: string) => string | undefined;
   readonly onPass: (unitId: string) => void;
   readonly hasMeleeOption: (unitId: string) => boolean;
   readonly isHidden: (unitId: string) => boolean;
@@ -51,7 +53,11 @@ export function nextStep(input: INextStepInput): NextStep {
   if (!available) return 'waiting';
   const winner = pendingInitiativeWinner(session);
   if (winner) return winner === side ? 'choice' : (onOpponent ?? 'waiting');
-  if (activeUnitId && state.units[activeUnitId]?.side === side) {
+  if (
+    activeUnitId &&
+    state.units[activeUnitId]?.side === side &&
+    !input.commandedBy(activeUnitId)
+  ) {
     const empty =
       (attackPassReason(state, activeUnitId, side) !== null &&
         !choosesGhostTarget(session, activeUnitId)) ||

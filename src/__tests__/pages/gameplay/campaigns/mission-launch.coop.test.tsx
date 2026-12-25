@@ -33,6 +33,7 @@ import {
   _resetCoopRuntimeSessions,
   publishCoopParticipation,
 } from '@/lib/campaign/coop/coopRuntimeSession';
+import { setCoopAccessEnded } from '@/lib/campaign/coop/coopSessionEnded';
 import { getCanonicalUnitService } from '@/services/units/CanonicalUnitService';
 import { getNodeCanonicalUnitService } from '@/services/units/NodeCanonicalUnitService';
 import { createCampaign } from '@/types/campaign/Campaign';
@@ -397,6 +398,22 @@ describe('CoopMissionLaunchPage - staged participation sync', () => {
     ).toBeInTheDocument();
     expect(screen.getByTestId('coop-participation-picker')).toBeInTheDocument();
     expect(mockLaunchCoopMission).not.toHaveBeenCalled();
+  });
+
+  it('tells a guest that the host ended their access', async () => {
+    mockGetCampaign.mockReturnValue({
+      ...makeSoloLaunchCampaign('Ended access'),
+      coopSession: createGuestCoopSession('match-launch-1', 'ABC234'),
+    });
+    await act(async () => {
+      render(<CoopMissionLaunchPage />);
+    });
+    const said = () => screen.queryAllByText(/host ended your access/i);
+    expect(said()).toHaveLength(0);
+    act(() => setCoopAccessEnded('match-launch-1', true));
+    expect(said()).toHaveLength(1);
+    act(() => setCoopAccessEnded('match-launch-1', false));
+    expect(said()).toHaveLength(0);
   });
 
   it.each(['deploy', 'command-hq'] as const)(
@@ -1526,6 +1543,27 @@ describe('CoopMissionLaunchPage - creator binding and reseat (P2CG1G2)', () => {
     expect(launch).toBeEnabled();
   });
 
+  it("does not take what stood before for the answer to the host's own pick", async () => {
+    const { rootForce } = await mountHost();
+    const [socket] = sockets;
+    socket.open();
+    await act(async () => socket.inject(ownPick(rootForce.id, 'deploy')));
+    await act(async () => socket.inject(guestPick('deploy')));
+    const launch = screen.getByTestId('coop-launch-mission');
+    await waitFor(() => expect(launch).toBeEnabled());
+
+    const hq = screen.getByTestId('participation-command-hq');
+    fireEvent.click(hq);
+    // Another player's pick sends every record again, this one's old one too.
+    await act(async () => socket.inject(ownPick(rootForce.id, 'deploy')));
+    expect(hq).toHaveAttribute('aria-pressed', 'true');
+    expect(launch).toBeDisabled();
+
+    await act(async () => socket.inject(refusal('lost-race')));
+    expect(hq).toHaveAttribute('aria-pressed', 'false');
+    expect(launch).toBeEnabled();
+  });
+
   /** Launch is open: both play, and the host now sends the guest to Command HQ. */
   async function hostMovesGuestToCommandHq() {
     const { rootForce } = await mountHost();
@@ -1610,6 +1648,23 @@ describe('CoopMissionLaunchPage - creator binding and reseat (P2CG1G2)', () => {
       rejoined.inject({ ...ownPick(rootForce.id, 'deploy'), participation }),
     );
     expect(launch).toBeEnabled();
+  });
+
+  it('says the chosen ground again after a drop, for a server that restarted', async () => {
+    const { rootForce } = await mountHost();
+    const [socket] = sockets;
+    socket.open();
+    fireEvent.change(screen.getByLabelText('Terrain'), {
+      target: { value: 'heavy_woods' },
+    });
+    await act(async () => socket.inject(ownPick(rootForce.id, 'deploy')));
+    await act(async () => socket.close());
+    await waitFor(() => expect(sockets).toHaveLength(2), { timeout: 5_000 });
+    await act(async () => sockets[1].open());
+    // As a default, so a pick the server still holds stays.
+    expect(participations(sockets[1])).toEqual([
+      expect.objectContaining({ asDefault: true, ground: 'Heavy Woods' }),
+    ]);
   });
 
   it('sends nothing again after a drop when the server has answered', async () => {

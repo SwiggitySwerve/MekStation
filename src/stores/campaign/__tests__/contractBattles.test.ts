@@ -7,6 +7,7 @@ import type { IContract } from '@/types/campaign/Mission';
 
 import { toast } from '@/components/shared/Toast';
 import { openBattles } from '@/lib/campaign/contracts/contractBattles';
+import { recommendedVerdict } from '@/lib/campaign/contracts/contractCompletion';
 import { applyPreset } from '@/lib/campaign/presetService';
 import { registerBuiltinProcessors } from '@/lib/campaign/processors';
 import { loadStarMap } from '@/lib/starmap/starMap';
@@ -24,6 +25,9 @@ import {
   COMBAT_OUTCOME_VERSION,
   CombatEndReason,
   type ICombatOutcome,
+  type IUnitCombatDelta,
+  PilotFinalStatus,
+  UnitFinalStatus,
 } from '@/types/combat/CombatOutcome';
 import { GameSide } from '@/types/gameplay/GameSessionInterfaces';
 
@@ -122,7 +126,38 @@ function untilEnd(answer: () => void = () => undefined): void {
   }
 }
 
-function fight(battleId: string, winner: GameSide): void {
+/** What became of a unit of the employer that the computer played. */
+const ally = (
+  unitId: string,
+  change: Partial<IUnitCombatDelta>,
+): IUnitCombatDelta => ({
+  unitId,
+  unitRef: 'griffin-grf-1n',
+  side: GameSide.Player,
+  playedBy: 'computer',
+  destroyed: false,
+  finalStatus: UnitFinalStatus.Intact,
+  armorRemaining: {},
+  internalsRemaining: {},
+  destroyedLocations: [],
+  destroyedComponents: [],
+  heatEnd: 0,
+  ammoRemaining: {},
+  pilotState: {
+    conscious: true,
+    wounds: 0,
+    killed: false,
+    finalStatus: PilotFinalStatus.Active,
+  },
+  ...change,
+});
+const wreck = { destroyed: true, finalStatus: UnitFinalStatus.Destroyed };
+
+function fight(
+  battleId: string,
+  winner: GameSide,
+  unitDeltas: readonly IUnitCombatDelta[] = [],
+): void {
   const matchId = `match-${battleId}`;
   const outcome: ICombatOutcome = {
     version: COMBAT_OUTCOME_VERSION,
@@ -141,7 +176,7 @@ function fight(battleId: string, winner: GameSide): void {
       mvpUnitId: null,
       log: [],
     },
-    unitDeltas: [],
+    unitDeltas,
   };
   state().enqueueOutcome(outcome);
   state().retryOutcomeApplication(matchId);
@@ -182,6 +217,30 @@ it('counts a fought battle and closes it', () => {
   fight(battle.id, GameSide.Player);
   expect(openBattles(contract())).toEqual([]);
   expect(contract().lifecycle?.results).toMatchObject([{ result: 'victory' }]);
+});
+
+it('takes one point for each of the employer’s units destroyed', () => {
+  untilBattle();
+  const [battle] = openBattles(contract());
+  fight(battle.id, GameSide.Player, [
+    ally('ally-1', wreck),
+    ally('ally-2', wreck),
+    ally('ally-3', wreck),
+    // An abandoned 'Mech and one the company lost cost nothing.
+    ally('ally-4', {
+      exitReason: 'ejected',
+      finalStatus: UnitFinalStatus.Ejected,
+    }),
+    ally('unit-1', { ...wreck, playedBy: undefined }),
+  ]);
+  // Won, but three units lost: 2 - 3.
+  expect(recommendedVerdict(contract())).toMatchObject({
+    verdict: MissionStatus.FAILED,
+    score: -1,
+  });
+  state().saveCampaign();
+  resetCampaignStore();
+  expect(recommendedVerdict(contract())).toMatchObject({ score: -1 });
 });
 
 it('lets a declined battle count as lost, once', () => {

@@ -304,6 +304,7 @@ describe('shared projection cache key (perf P5)', () => {
         isSecondaryTarget: token.unitId === 'enemy-c',
         attackInfeasibleReason: 'no weapon in arc',
         isActiveUnit: token.unitId === 'enemy-b',
+        plannedTorso: Facing.South,
       })),
     };
 
@@ -322,6 +323,7 @@ describe('shared projection cache key (perf P5)', () => {
       unitId: 'enemy-renamed',
       name: 'Renamed',
       side: GameSide.Player,
+      playedBy: 'computer',
       position: { q: 1, r: -2 },
       lastKnownPosition: { q: 2, r: 1 },
       facing: Facing.North,
@@ -463,6 +465,7 @@ type InteractionFlag =
   | 'isActiveTarget'
   | 'isSecondaryTarget'
   | 'attackInfeasibleReason'
+  | 'plannedTorso'
   | 'isActiveUnit';
 type KeysOfUnion<T> = T extends unknown ? keyof T : never;
 type NonFlagTokenField = Exclude<KeysOfUnion<IUnitToken>, InteractionFlag>;

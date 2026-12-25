@@ -24,6 +24,7 @@ const UNIT_FIELDS = {
   piloting: 'public',
   crewSkills: 'public',
   arrivesOnTurn: 'public',
+  playedBy: 'public',
   // The usual start hexes are known to all, and so is the ground.
   startHex: 'public',
   pilotSpas: 'public',

@@ -47,6 +47,20 @@ it('shows what a running contract has done and when it pays next', () => {
   ).toBe('Next Payment: The rest, when the contract ends');
 });
 
+it('names the employer’s units lost once there are any', () => {
+  const lost = (...counts: (number | undefined)[]) =>
+    shown({
+      ...old,
+      ...newContractRules(old),
+      battles: counts.map(
+        (alliesLost, index) =>
+          ({ id: `b${index}`, matchId: `m${index}`, alliesLost }) as never,
+      ),
+    });
+  expect(lost(2, undefined, 1)).toContain('Employer’s Units Lost: 3');
+  expect(lost(undefined).join()).not.toContain('Units Lost');
+});
+
 it('tells the player what a battle will be fought in', () => {
   const facts = battleFacts(
     {
@@ -60,7 +74,7 @@ it('tells the player what a battle will be fought in', () => {
       offeredOn: '3025-01-03',
       dueOn: '3025-01-10',
     },
-    new Map(),
+    { forces: new Map() },
   );
   expect(facts).toContainEqual({
     label: 'Conditions',

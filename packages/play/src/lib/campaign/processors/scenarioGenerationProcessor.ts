@@ -42,6 +42,7 @@ import {
   offerBattle,
 } from '@/lib/campaign/contracts/contractBattles';
 import { recommendedVerdict } from '@/lib/campaign/contracts/contractCompletion';
+import { drawEmployerAllies } from '@/lib/campaign/contracts/employerAllies';
 import {
   type IDayEvent,
   type IDayProcessor,
@@ -63,6 +64,7 @@ import {
 } from '@/lib/campaign/scenario/scenarioConditions';
 import { selectScenarioType } from '@/lib/campaign/scenario/scenarioTypeSelection';
 import { createDailyRandom } from '@/lib/campaign/utils/campaignRng';
+import { CampaignType } from '@/types/campaign/CampaignType';
 import { ForceRole } from '@/types/campaign/enums';
 import {
   AtBMoraleLevel,
@@ -272,6 +274,7 @@ function runScenarioGeneration(
   random: RandomFn,
 ): IDayProcessorResult {
   const commandRoll = createDailyRandom(campaign, date, 'turning-points');
+  const allyRoll = createDailyRandom(campaign, date, 'employer-allies');
   const events: IDayEvent[] = [];
   let missions = campaign.missions;
 
@@ -348,6 +351,19 @@ function runScenarioGeneration(
         scenarioId,
       });
 
+      // MekHQ e7adc2c AtBScenario.setStandardScenarioForces: mercenaries only.
+      const alliesCome =
+        campaign.campaignType === CampaignType.MERCENARY &&
+        !campaign.coopSession;
+      const allies = !alliesCome
+        ? []
+        : drawEmployerAllies(
+            contract,
+            { role: team.role, conditions },
+            date,
+            allyRoll,
+          );
+
       offering = offerBattle(offering, {
         id: scenarioId,
         forceId: team.forceId,
@@ -362,6 +378,7 @@ function runScenarioGeneration(
         ...(contract.terms && {
           turningPoint: isTurningPoint(contract, commandRoll),
         }),
+        ...(allies.length > 0 && { allies }),
         offeredOn: campaignDay(date),
         dueOn: lastBattleDay(date),
       });

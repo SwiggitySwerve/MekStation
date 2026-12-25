@@ -21,6 +21,7 @@ import {
 } from '@/types/gameplay';
 import { isInFlight } from '@/utils/gameplay/aerospace/flightState';
 import { chooseC3Network } from '@/utils/gameplay/c3Network/order';
+import { isComputerPlayed } from '@/utils/gameplay/computerPlayed';
 import { defaultD6Roller } from '@/utils/gameplay/diceTypes';
 import { ejectionEvents } from '@/utils/gameplay/ejection';
 import { orderEquipmentSwitch } from '@/utils/gameplay/equipmentSwitch';
@@ -508,7 +509,8 @@ function handleTurnChoice(context: GameplayActionContext): void {
     if (
       !id ||
       payload?.unitId !== id ||
-      current.currentState.units[id].side !== GameSide.Player
+      current.currentState.units[id].side !== GameSide.Player ||
+      isComputerPlayed(current, id)
     )
       return;
     host.passActivation(id);

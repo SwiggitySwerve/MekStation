@@ -113,7 +113,11 @@ it('still fields one unit against a force lighter than any table entry', () => {
 });
 
 /** Launches BATTLE with so many Marauders, and what the server was asked. */
-async function launched(units: number, arrivals?: MissionArrivals) {
+async function launched(
+  units: number,
+  arrivals?: MissionArrivals,
+  battle: IContractBattle = BATTLE,
+) {
   const contract = createContract({
     id: 'contract-1',
     name: 'Border Raid',
@@ -159,7 +163,7 @@ async function launched(units: number, arrivals?: MissionArrivals) {
   const result = await materializeCampaignMissionEncounter({
     campaign: { ...campaign, refitOrders: [] },
     missionId: contract.id,
-    battle: BATTLE,
+    battle,
     arrivals,
     rosterUnits: Array.from({ length: units }, (_, index) => ({
       unitId: `u${index + 1}`,
@@ -218,6 +222,24 @@ it('sends a whole company, against more than twelve, on a larger map', async () 
     calls.find(({ url }) => url === '/api/encounters/enc-battle')?.body,
   ).toMatchObject({ mapConfig: { radius: 9 } });
 });
+
+it.each([0, 1])(
+  'makes room on the map for %i of the employer’s units, which bring no enemy',
+  async (count) => {
+    const allies = Array.from({ length: count }, () => ({
+      unitRef: 'griffin-grf-1n',
+      name: 'Griffin GRF-1N',
+    }));
+    const { calls } = await launched(9, undefined, { ...BATTLE, allies });
+    const alone = await launched(9);
+    expect(
+      calls.find(({ url }) => url === '/api/encounters/enc-battle')?.body,
+    ).toMatchObject({ mapConfig: { radius: 8 + count } });
+    const sent = (all: typeof calls) =>
+      all.filter(({ url }) => url.startsWith('/api/forces/assignments/'));
+    expect(sent(calls)).toEqual(sent(alone.calls));
+  },
+);
 
 it('stores when the late units arrive, and brings their share of the enemy later', async () => {
   const late = { turn: 7, delayed: false };

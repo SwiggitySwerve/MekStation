@@ -85,6 +85,9 @@ export class ServerMatchSocketLifecycle {
    */
   private readonly sockets = new Map<IMatchSocket, ISocketState>();
 
+  /** When the last socket left, or when this began. */
+  private emptySince = Date.now();
+
   constructor(private readonly deps: IServerMatchSocketLifecycleDeps) {}
 
   /**
@@ -200,6 +203,7 @@ export class ServerMatchSocketLifecycle {
     if (!state) return;
     clearInterval(state.heartbeatTimer);
     this.sockets.delete(socket);
+    this.emptySince = Date.now();
     this.deps.broadcaster.unregister(socket);
 
     const { playerId } = state;
@@ -226,6 +230,15 @@ export class ServerMatchSocketLifecycle {
     const state = this.sockets.get(socket);
     if (!state) return;
     state.lastInboundAt = Date.now();
+  };
+
+  /** For how long nobody has been connected; 0 while somebody is. */
+  emptyFor = (): number =>
+    this.sockets.size > 0 ? 0 : Date.now() - this.emptySince;
+
+  /** Count the wait from now, because somebody is about to connect. */
+  noteWanted = (): void => {
+    this.emptySince = Date.now();
   };
 
   /** Number of currently-attached sockets. */

@@ -340,6 +340,20 @@ describe('Post-battle review panels', () => {
     );
   });
 
+  it('ContractPanel names the employer’s units lost and what they cost', () => {
+    const { rerender } = render(<ContractPanel outcome={makeOutcome()} />);
+    expect(screen.queryByTestId('contract-allies-lost')).toBeNull();
+    rerender(
+      <ContractPanel
+        outcome={makeOutcome()}
+        alliesLost={['Griffin GRF-1N', 'Trebuchet TBT-5N']}
+      />,
+    );
+    expect(screen.getByTestId('contract-allies-lost')).toHaveTextContent(
+      'Employer’s Units LostGriffin GRF-1N, Trebuchet TBT-5NContract score −2',
+    );
+  });
+
   it('RepairPreviewPanel shows total hours and group rows', () => {
     const tickets = [
       makeRepairTicket({ ticketId: 't1', kind: 'armor', expectedHours: 4 }),

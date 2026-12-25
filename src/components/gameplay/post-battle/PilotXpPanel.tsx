@@ -178,7 +178,9 @@ export function PilotXpPanel({
   careerKills = {},
   options = createDefaultCampaignOptions(),
 }: PilotXpPanelProps): React.ReactElement {
-  const playerDeltas = outcome.unitDeltas.filter((d) => d.side === playerSide);
+  const playerDeltas = outcome.unitDeltas.filter(
+    (d) => d.side === playerSide && !d.playedBy,
+  );
 
   return (
     <Card data-testid="pilot-xp-panel">

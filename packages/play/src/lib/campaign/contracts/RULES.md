@@ -41,6 +41,13 @@ it is and no build that does not know it acts on it.
   units again as the player, and at least two more (`largestEnemy`, our own
   rule; MekHQ adds lances until the strength is met). A co-op mission with more
   than nine player units gets a larger map (`missionMapRadius`).
+- **The employer's units** (`employerAllies.ts`) are drawn when a mercenary
+  company is offered a battle and saved with it: one 'Mech under House command, two under
+  Integrated, medium ones, or light ones for a force on patrol or in training.
+  The computer plays them. They do not count towards the enemy's strength, and
+  nothing that happens to them reaches the roster, the pay or the salvage. Each one
+  destroyed takes 1 from the contract's score (`destroyedAllies`). In a
+  breakthrough they count among the units that must leave the map.
 - **An engagement of the player's own** can still be launched while no battle is
   open, and counts like any other.
 - **Enemy morale** is checked on the 1st of the month

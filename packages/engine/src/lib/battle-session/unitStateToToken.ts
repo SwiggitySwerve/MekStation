@@ -300,6 +300,7 @@ export interface IUnitTokenInfo {
   /** The design alone when the full label also identifies a pilot. */
   readonly designName?: string;
   readonly side: GameSide;
+  readonly playedBy?: 'computer';
   readonly unitType?: string;
   /** Session unit tonnage, used when the state carries none. */
   readonly tonnage?: number;
@@ -352,6 +353,7 @@ export function unitStateToToken(
     unitId,
     name: unitInfo.name,
     side: unitInfo.side,
+    ...(unitInfo.playedBy && { playedBy: unitInfo.playedBy }),
     position: state.position,
     facing: state.facing,
     ...torso,

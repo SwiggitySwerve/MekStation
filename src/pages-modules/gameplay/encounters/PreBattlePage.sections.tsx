@@ -2,6 +2,7 @@ import { useEffect, useMemo, useState } from 'react';
 
 import type { IForceReference, IMapConfiguration } from '@/types/encounter';
 import type { IForce } from '@/types/force';
+import type { IBriefedAlly } from '@/utils/gameplay/forceSummaryBuilder';
 
 import { BattleConditionsControls } from '@/components/gameplay/BattleConditionsControls';
 import { MAP_RADIUS_OPTIONS } from '@/components/gameplay/generatedEncounterMap';
@@ -70,57 +71,21 @@ function useCanonicalUnitNameById(
 
     let cancelled = false;
     const loadUnitNames = async () => {
-      const requestedRefSet = new Set(requestedUnitRefs);
-      try {
-        const { unitSearchService } =
-          await import('@/services/units/UnitSearchService');
-        await unitSearchService.initialize();
-        const nextUnitNameById = new Map<string, string>();
-        for (const ref of requestedUnitRefs) {
-          try {
-            const entry = unitSearchService.getUnitById(ref);
-            if (entry && entry.name.trim().length > 0) {
-              nextUnitNameById.set(ref, entry.name);
-            }
-          } catch {
-            // Skip invalid/unresolvable references without breaking valid siblings
-          }
-        }
-        if (!cancelled) {
-          setUnitNameById(nextUnitNameById);
-        }
-      } catch {
-        try {
-          const { getCanonicalUnitService } =
-            await import('@/services/units/CanonicalUnitService');
-          const canonicalUnits = await getCanonicalUnitService().getIndex({
-            family: 'all',
-          });
-          const nextUnitNameById = new Map<string, string>();
-          for (const entry of canonicalUnits) {
-            const canonicalRef = normalizeUnitReferenceSafe(
-              entry.id,
-              entry.family,
-            );
-            if (
-              canonicalRef &&
-              requestedRefSet.has(canonicalRef) &&
-              entry.name.trim().length > 0
-            ) {
-              nextUnitNameById.set(canonicalRef, entry.name);
-            }
-          }
-          if (!cancelled) {
-            setUnitNameById(nextUnitNameById);
-          }
-        } catch {
-          if (!cancelled) {
-            setUnitNameById(new Map());
-          }
-        }
-      }
+      const { unitSearchService } =
+        await import('@/services/units/UnitSearchService');
+      const labels = await unitSearchService.getLabels(requestedUnitRefs);
+      if (cancelled) return;
+      setUnitNameById(
+        new Map(
+          Array.from(labels, ([ref, { name }]) => [ref, name] as const).filter(
+            ([, name]) => name.trim().length > 0,
+          ),
+        ),
+      );
     };
-    void loadUnitNames();
+    loadUnitNames().catch(() => {
+      if (!cancelled) setUnitNameById(new Map());
+    });
     return () => {
       cancelled = true;
     };
@@ -134,6 +99,8 @@ interface ForceCardProps extends SlotArrivals {
   forceRef: IForceReference;
   force: IForce | undefined;
   side: 'player' | 'opponent';
+  /** Units the employer sends; `forceRef` counts them. */
+  allies?: readonly IBriefedAlly[];
 }
 
 export function ForceCard({
@@ -143,6 +110,7 @@ export function ForceCard({
   side,
   arrivals,
   onArrivals,
+  allies = [],
 }: ForceCardProps): React.ReactElement {
   const isOpponent = side === 'opponent';
   const accentColor = isOpponent ? 'red' : 'cyan';
@@ -219,6 +187,23 @@ export function ForceCard({
                   />
                 </div>
               ))}
+            {allies.map(({ name, battleValue }, index) => (
+              <div
+                key={`${name}-${index}`}
+                data-testid="ally-row"
+                className="border-border-theme flex flex-wrap items-center justify-between gap-2 rounded-lg border border-dashed p-2"
+              >
+                <div className="text-text-theme-primary min-w-0 flex-1 text-sm">
+                  {name}
+                  <span className="text-text-theme-muted block text-xs">
+                    Employer, played by the computer
+                  </span>
+                </div>
+                <div className="text-text-theme-muted text-xs">
+                  {battleValue.toLocaleString()} BV
+                </div>
+              </div>
+            ))}
             {onArrivals && <ArrivalNote />}
           </div>
         ) : (

@@ -25,6 +25,7 @@ function audience({
   const owns = (id: string): boolean => id.startsWith('own-');
   return {
     audience: GameSide.Player,
+    sides: [GameSide.Player, GameSide.Opponent],
     owns,
     sees: (id) => owns(id) || id in seen,
     saw: (id) => owns(id) || before.includes(id),

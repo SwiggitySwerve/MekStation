@@ -180,6 +180,11 @@ export interface IGameUnit {
    */
   readonly arrivesOnTurn?: number;
   /**
+   * Set for a unit that fights on a player's side but is the computer's to
+   * play. Recorded openings only. Owner: `utils/gameplay/computerPlayed.ts`.
+   */
+  readonly playedBy?: 'computer';
+  /**
    * Where this unit starts when its usual start hex is impossible for it; absent
    * when it is not, and in every battle recorded before this. Recorded openings
    * only. Owner: `utils/gameplay/startHexes.ts`.

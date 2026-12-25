@@ -77,14 +77,18 @@ export function battleResultSummary(
   outcome: ICombatOutcome,
 ): IBattleResultSummary {
   const lost = (side: GameSide) =>
-    outcome.unitDeltas.filter((delta) => delta.side === side && delta.destroyed)
-      .length;
+    outcome.unitDeltas.filter(
+      (delta) => delta.side === side && !delta.playedBy && delta.destroyed,
+    ).length;
   return {
     winner: outcome.report.winner,
     companyUnitsDestroyed: lost(GameSide.Player),
     enemyUnitsDestroyed: lost(GameSide.Opponent),
     pilotsKilled: outcome.unitDeltas.filter(
-      (delta) => delta.side === GameSide.Player && delta.pilotState.killed,
+      (delta) =>
+        delta.side === GameSide.Player &&
+        !delta.playedBy &&
+        delta.pilotState.killed,
     ).length,
   };
 }
