@@ -149,6 +149,8 @@ export interface IMapConfiguration {
   readonly radius: number;
   /** Terrain preset */
   readonly terrain: TerrainPreset;
+  /** Another map of the same terrain. Absent: the one every encounter had. */
+  readonly mapNumber?: number;
   /** Player deployment zone (edge hexes) */
   readonly playerDeploymentZone: 'north' | 'south' | 'east' | 'west';
   /** Opponent deployment zone (opposite of player) */

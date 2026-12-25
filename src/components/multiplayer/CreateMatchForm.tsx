@@ -197,7 +197,10 @@ export function CreateMatchForm({
             <DeploymentZonePreview
               radius={radius}
               preset={draft.terrain ?? TerrainPreset.Clear}
+              mapNumber={draft.mapNumber}
               board={board}
+              onNewMap={(mapNumber) => onChange({ mapNumber })}
+              disabled={busy}
             />
           )}
         </div>

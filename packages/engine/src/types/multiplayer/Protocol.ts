@@ -26,6 +26,8 @@ import {
   rosterUnitSchema,
 } from '@/types/campaign/campaignSyncSchemas';
 import { sharedRulesIntentSchema } from '@/types/campaign/SharedBattleRules';
+import { TerrainPreset } from '@/types/encounter';
+import { mapNumberSchema } from '@/types/gameplay/BattleLimits';
 import {
   AIMED_LOCATIONS,
   CALLED_SHOTS_DIRECTIONS,
@@ -1090,6 +1092,9 @@ export const LobbyUpdatedSchema = z.object({
   match: z
     .object({
       mapRadius: z.number(),
+      /** The ready-made terrain it is fought on; absent on open ground. */
+      terrain: z.enum(TerrainPreset).optional(),
+      mapNumber: mapNumberSchema.optional(),
       /** What decides the battle, in the words the battle uses. */
       goal: z.string(),
       /** The battle rules the host changed, by name. */

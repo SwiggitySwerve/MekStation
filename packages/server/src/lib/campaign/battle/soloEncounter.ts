@@ -209,6 +209,7 @@ async function launch(
       const grid = createEncounterGrid({
         radius: config.mapRadius,
         terrain: encounter.mapConfig.terrain,
+        mapNumber: encounter.mapConfig.mapNumber,
         board: encounter.mapConfig.board,
       });
       const battle = createCampaignBattle({

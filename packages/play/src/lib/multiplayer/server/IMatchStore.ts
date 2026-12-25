@@ -84,6 +84,8 @@ export interface IMatchConfig {
    * event records the hexes, and only that is read once it is stored.
    */
   readonly terrain?: TerrainPreset;
+  /** Another map of that terrain (`IMapConfiguration.mapNumber`). */
+  readonly mapNumber?: number;
   /** A loaded board; it replaces `terrain`. */
   readonly board?: IImportedBoard;
   readonly turnLimit: number;

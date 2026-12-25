@@ -1,24 +1,25 @@
 /**
  * DeploymentZonePreview
  *
- * Non-interactive hex grid preview for the pre-battle setup screen.
- * Colors each hex with the terrain `createEncounterGrid` gives it
- * (the function the battle builds its grid with; it takes no seed), and
- * marks, when told how many units a side brings, the hexes where the units of each side start (Player blue,
- * Opponent red), from the placement the battle itself uses.
+ * Non-interactive hex grid preview for the pre-battle setup screen. Colors
+ * each hex with the terrain `createEncounterGrid` gives it (the function the
+ * battle builds its grid with), and marks, when told how many units a side
+ * brings, the hexes where the units of each side start (Player blue, Opponent
+ * red), from the placement the battle itself uses.
  *
- * The preview is intentionally simple: it does not load tokens, does
- * not respond to clicks, and uses a self-contained SVG so it can sit
+ * The preview is intentionally simple: it does not load tokens, its map does
+ * not respond to clicks, and it uses a self-contained SVG so it can sit
  * beside the main `HexMapDisplay` without sharing interactive state.
  */
 
 import { useMemo, useState } from 'react';
 
-import { Card } from '@/components/ui';
+import { Button, Card } from '@/components/ui';
 import { hexToPixel as layoutHexToPixel } from '@/constants/hexMap';
 import { TERRAIN_COLORS } from '@/constants/terrain';
 import { TerrainPreset, type IImportedBoard } from '@/types/encounter';
 import { GameSide } from '@/types/gameplay';
+import { newMapNumber } from '@/types/gameplay/BattleLimits';
 import { TerrainType } from '@/types/gameplay/TerrainTypes';
 import { plural } from '@/utils/formatting/plural';
 import { deployPlacementsFor } from '@/utils/gameplay/deployPlacement';
@@ -36,6 +37,11 @@ export interface DeploymentZonePreviewProps {
   radius: number;
   /** Terrain preset selected by the user. */
   preset: TerrainPreset;
+  /** Another map of that terrain; absent: the usual one. */
+  mapNumber?: number;
+  /** Shows a button that asks for another map; open ground has only one. */
+  onNewMap?: (mapNumber: number) => void;
+  disabled?: boolean;
   /** A loaded board file, drawn instead of the preset. */
   board?: IImportedBoard | null;
   /** Units each side brings; each has its own start hex. Absent: the map only. */
@@ -102,6 +108,9 @@ function startHexes(
 export function DeploymentZonePreview({
   radius,
   preset,
+  mapNumber,
+  onNewMap,
+  disabled,
   board,
   unitsPerSide,
 }: DeploymentZonePreviewProps): React.ReactElement {
@@ -110,7 +119,12 @@ export function DeploymentZonePreview({
   const hexes = useMemo(
     () =>
       Array.from(
-        createEncounterGrid({ radius, terrain: preset, board }).hexes.values(),
+        createEncounterGrid({
+          radius,
+          terrain: preset,
+          mapNumber,
+          board,
+        }).hexes.values(),
         // A hex of a board can stack terrain; draw the topmost.
         (hex) => ({
           ...hex.coord,
@@ -119,7 +133,7 @@ export function DeploymentZonePreview({
             TerrainType.Clear,
         }),
       ),
-    [radius, preset, board],
+    [radius, preset, mapNumber, board],
   );
   const zones = useMemo(
     () =>
@@ -188,13 +202,23 @@ export function DeploymentZonePreview({
 
   const preview = (
     <>
-      <div className="mb-3 flex items-center justify-between">
+      <div className="mb-3 flex items-center justify-between gap-2">
         <h3 className="text-text-theme-secondary text-sm font-medium">
           {zones ? 'Deployment Preview' : 'Map Preview'}
         </h3>
         <span className="text-text-theme-muted text-xs">
           Radius {radius} · {plural(hexes.length, 'hex', 'hexes')}
         </span>
+        {onNewMap && !board && preset !== TerrainPreset.Clear && (
+          <Button
+            type="button"
+            variant="secondary"
+            disabled={disabled}
+            onClick={() => onNewMap(newMapNumber())}
+          >
+            New Map
+          </Button>
+        )}
       </div>
 
       <div className="grid grid-cols-1 gap-4 md:grid-cols-[1fr_auto]">

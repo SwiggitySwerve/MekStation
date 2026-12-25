@@ -26,6 +26,11 @@ function matchSetup(
   const { config, seats } = meta;
   return {
     mapRadius: config.mapRadius,
+    ...(!config.board &&
+      config.terrain && {
+        terrain: config.terrain,
+        mapNumber: config.mapNumber,
+      }),
     goal: battleGoal(currentState, config.turnLimit).label,
     rules: [
       terrainSummary(config),

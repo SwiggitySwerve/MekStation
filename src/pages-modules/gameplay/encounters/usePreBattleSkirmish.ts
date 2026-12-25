@@ -194,6 +194,7 @@ async function createInteractiveSkirmishSession(
   const grid = createEncounterGrid({
     radius: launchConfig.mapRadius,
     terrain: launchConfig.terrainPreset,
+    mapNumber: encounter.mapConfig.mapNumber,
     board: encounter.mapConfig.board,
   });
   const seed = resolveSkirmishLaunchSeed(seedOverride);

@@ -157,6 +157,7 @@ async function attemptLaunch(options: {
   readonly conditions?: IEncounter['mapConfig']['conditions'];
   readonly minefieldSetting?: IEncounter['mapConfig']['minefields'];
   readonly board?: IEncounter['mapConfig']['board'];
+  readonly mapNumber?: number;
 }) {
   mockScaffolds.length = 0;
   const base = makeEncounter(options.optionalRules ?? []);
@@ -167,6 +168,7 @@ async function attemptLaunch(options: {
       conditions: options.conditions,
       minefields: options.minefieldSetting,
       board: options.board,
+      mapNumber: options.mapNumber,
     },
     ...(options.victoryConditions && {
       victoryConditions: options.victoryConditions,
@@ -201,6 +203,7 @@ async function launch(options: {
   readonly conditions?: IEncounter['mapConfig']['conditions'];
   readonly minefieldSetting?: IEncounter['mapConfig']['minefields'];
   readonly board?: IEncounter['mapConfig']['board'];
+  readonly mapNumber?: number;
 }): Promise<{ live: IGameSession; scaffold: IGameSession }> {
   const { setInteractiveSession, showToast } = await attemptLaunch(options);
   expect(showToast).not.toHaveBeenCalledWith(
@@ -276,15 +279,18 @@ describe('skirmish launch opening', () => {
     expect(plain.live.currentState.minefields).toBeUndefined();
   });
 
-  it('records the launched grid terrain on both openings', async () => {
-    const { live, scaffold } = await launch({ seedOverride: 5 });
-    const expected = seedHexTerrainFromGrid(
-      createGridFromTerrainPreset(8, TerrainPreset.Rough),
-    );
-    expect(expected.length).toBeGreaterThan(0);
-    expect(opening(live).hexTerrain).toEqual(expected);
-    expect(opening(scaffold).hexTerrain).toEqual(expected);
-  });
+  it.each([undefined, 7])(
+    'records the launched grid terrain of map %s on both openings',
+    async (mapNumber) => {
+      const { live, scaffold } = await launch({ seedOverride: 5, mapNumber });
+      const expected = seedHexTerrainFromGrid(
+        createGridFromTerrainPreset(8, TerrainPreset.Rough, mapNumber),
+      );
+      expect(expected.length).toBeGreaterThan(0);
+      expect(opening(live).hexTerrain).toEqual(expected);
+      expect(opening(scaffold).hexTerrain).toEqual(expected);
+    },
+  );
 
   it('fights on the loaded board instead of the preset, and records it', async () => {
     const board = {

@@ -46,6 +46,7 @@ jest.mock('@/lib/p2p/matchLogStorage', () => {
 });
 
 const RADIUS = 8;
+type Ground = Pick<IMatchConfig, 'terrain' | 'mapNumber' | 'board'>;
 
 const board = (hexes: IImportedBoard['hexes']): IImportedBoard => ({
   name: 'Lake Front',
@@ -67,10 +68,7 @@ const deepWater = (coordinate: IHexCoordinate) => ({
 let battle: CrewBattle;
 afterEach(() => battle?.dispose());
 
-const open = async (
-  options: ICrewOptions,
-  ground: Pick<IMatchConfig, 'terrain' | 'board'>,
-) => {
+const open = async (options: ICrewOptions, ground: Ground) => {
   battle = await CrewBattle.open({
     ...options,
     mapRadius: RADIUS,
@@ -90,13 +88,18 @@ function openingSentTo({ frames }: CrewSocket): IGameCreatedPayload {
   return found[0]!;
 }
 
-it.each<[string, ICrewOptions, Pick<IMatchConfig, 'terrain' | 'board'>]>([
+it.each<[string, ICrewOptions, Ground]>([
   [
     'a match in heavy woods',
     { versus: true },
     { terrain: TerrainPreset.HeavyWoods },
   ],
   ['a co-op mission in a town', {}, { terrain: TerrainPreset.Urban }],
+  [
+    'a match on another map of the woods',
+    { versus: true },
+    { terrain: TerrainPreset.HeavyWoods, mapNumber: 7 },
+  ],
   [
     'a match on a loaded board',
     { versus: true },

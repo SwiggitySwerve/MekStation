@@ -30,15 +30,21 @@ export function createMinimalGrid(radius: number): IHexGrid {
 }
 
 /**
- * The board of a preset, the same for each radius: it takes no seed. Only a new
+ * The board of a preset, the same for each radius and map number. Only a new
  * battle and its preview call this; a battle that has opened reads its record.
  */
 export function createGridFromTerrainPreset(
   radius: number,
   preset: string | TerrainPreset | undefined,
+  mapNumber?: number,
 ): IHexGrid {
   const grid = createMinimalGrid(radius);
-  const ground = presetGround([...grid.hexes.values()], radius, preset);
+  const ground = presetGround(
+    [...grid.hexes.values()],
+    radius,
+    preset,
+    mapNumber,
+  );
   if (!ground) return grid;
   return {
     ...grid,
@@ -73,15 +79,17 @@ export function createGridFromHexTerrain(
 export function createEncounterGrid({
   radius,
   terrain,
+  mapNumber,
   board,
 }: {
   readonly radius: number;
   readonly terrain?: string | TerrainPreset;
+  readonly mapNumber?: number;
   readonly board?: IImportedBoard | null;
 }): IHexGrid {
   return board
     ? createGridFromHexTerrain(radius, board.hexes)
-    : createGridFromTerrainPreset(radius, terrain);
+    : createGridFromTerrainPreset(radius, terrain, mapNumber);
 }
 
 export function initialSessionTerrain(

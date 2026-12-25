@@ -12,7 +12,9 @@ import type { IMatchSeat } from '@/types/multiplayer/Lobby';
 import type { ILobbyUpdated } from '@/types/multiplayer/Protocol';
 
 import { reassignSeat } from '@/lib/multiplayer/server/lobby/lobbyStateMachine';
+import { TerrainPreset } from '@/types/encounter';
 import { defaultSeats } from '@/types/multiplayer/Lobby';
+import { createEncounterGrid } from '@/utils/gameplay/sessionTerrain';
 
 import { LobbyMenu } from '../LobbyMenu';
 import { LobbyPanel } from '../LobbyPanel';
@@ -214,6 +216,20 @@ describe('the match everybody is about to play', () => {
     const open = document.querySelector('[data-slot-id="alpha-2"]');
     expect(open).toHaveTextContent('Locust LCT-1V');
     expect(open).not.toHaveTextContent('Atlas');
+  });
+
+  it.each(['host', 'guest'])('shows its map to the %s', (player) => {
+    const ground = { terrain: TerrainPreset.HeavyWoods, mapNumber: 7 };
+    renderLobby(player, seats, { ...match, ...ground });
+    const shown = screen
+      .getAllByTestId(/^hex-/)
+      .map((hex) => hex.dataset.terrain);
+    const fought = createEncounterGrid({ radius: 8, ...ground });
+    expect(shown).toEqual(
+      Array.from(fought.hexes.values(), ({ terrain }) => terrain),
+    );
+    // Only the setup page draws another one.
+    expect(screen.queryByRole('button', { name: 'New Map' })).toBeNull();
   });
 
   it('counts the seats of a match that tells no more', () => {

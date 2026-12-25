@@ -78,7 +78,12 @@ export function MissionGroundControl({
           <DeploymentZonePreview
             radius={map.radius}
             preset={map.terrain}
+            mapNumber={map.mapNumber}
             board={map.board}
+            onNewMap={(mapNumber) =>
+              onChange({ terrain: map.terrain, mapNumber })
+            }
+            disabled={disabled}
           />
         </div>
       </Disclosure>

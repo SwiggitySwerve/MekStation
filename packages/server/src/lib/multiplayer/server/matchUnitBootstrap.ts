@@ -298,8 +298,13 @@ export async function buildMatchHostBootstrapFromMeta(
     .filter((entry) => entry.gameUnit.side !== GameSide.Player)
     .map((entry) => entry.adapted);
 
-  const { mapRadius, terrain, board } = meta.config;
-  const grid = createEncounterGrid({ radius: mapRadius, terrain, board });
+  const { mapRadius, terrain, mapNumber, board } = meta.config;
+  const grid = createEncounterGrid({
+    radius: mapRadius,
+    terrain,
+    mapNumber,
+    board,
+  });
   const sides = adapted.map(({ gameUnit }) => gameUnit);
   const deployRow = meta.config.fogOfWar
     ? hiddenDeployRow(mapRadius, battleSides(sides).length)

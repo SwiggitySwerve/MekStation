@@ -479,7 +479,10 @@ export default function PreBattlePage(): React.ReactElement {
             </p>
             <SkirmishLauncher
               encounterId={encounter.id}
-              mapConfig={encounter.mapConfig}
+              mapConfig={edited.mapConfig}
+              onNewMap={(mapNumber) =>
+                change({ mapConfig: { ...edited.mapConfig, mapNumber } })
+              }
               pilots={pilots}
               playerUnits={skirmishPlayerUnits}
               opponentUnits={skirmishOpponentUnits}

@@ -163,6 +163,20 @@ describe('EncounterRepository', () => {
       });
     });
 
+    it('keeps a map number only once one is chosen, and refuses a wrong one', () => {
+      const { id } = repository.createEncounter({ name: 'Numbered' });
+      const stored = () => repository.getEncounterById(id!)?.mapConfig;
+      repository.updateEncounter(id!, { mapConfig: { radius: 9 } });
+      expect(stored()).not.toHaveProperty('mapNumber');
+      repository.updateEncounter(id!, { mapConfig: { mapNumber: 7 } });
+      expect(stored()).toMatchObject({ radius: 9, mapNumber: 7 });
+      for (const mapNumber of [0, 1.5, 1_000_000])
+        expect(
+          repository.updateEncounter(id!, { mapConfig: { mapNumber } }),
+        ).toMatchObject({ success: false });
+      expect(stored()).toMatchObject({ mapNumber: 7 });
+    });
+
     it('keeps when late units arrive, until they are taken away', () => {
       const { id } = repository.createEncounter({ name: 'Late' });
       const store = (arrivals: Record<string, number> | null) => {

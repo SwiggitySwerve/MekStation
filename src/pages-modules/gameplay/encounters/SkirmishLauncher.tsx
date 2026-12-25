@@ -39,6 +39,8 @@ interface SkirmishLauncherProps {
   isLaunching?: boolean;
   /** A setting is still being saved: a battle would start with the old one. */
   isSaving?: boolean;
+  /** Fights on another map of the same terrain. */
+  onNewMap: (mapNumber: number) => void;
 }
 
 /**
@@ -64,6 +66,7 @@ export function SkirmishLauncher({
   onLaunch,
   isLaunching = false,
   isSaving = false,
+  onNewMap,
 }: SkirmishLauncherProps): React.ReactElement {
   const config: ISkirmishLaunchConfig = {
     encounterId,
@@ -135,7 +138,10 @@ export function SkirmishLauncher({
       <DeploymentZonePreview
         radius={mapConfig.radius}
         preset={mapConfig.terrain}
+        mapNumber={mapConfig.mapNumber}
         board={mapConfig.board}
+        onNewMap={onNewMap}
+        disabled={isLaunching}
         unitsPerSide={SLOTS_PER_SIDE}
       />
 

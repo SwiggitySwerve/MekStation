@@ -8,6 +8,17 @@ import { TerrainType } from '@/types/gameplay/TerrainTypes';
 import { coordToKey, hexNeighbors } from '../hexMath';
 import { getMovementStepCostBreakdown } from '../movement/calculations';
 import { createGridFromTerrainPreset } from '../sessionTerrain';
+import { createNoise } from '../terrainGenerator';
+
+jest.mock('../terrainGenerator', () => {
+  const actual = jest.requireActual<typeof import('../terrainGenerator')>(
+    '../terrainGenerator',
+  );
+  return { ...actual, createNoise: jest.fn(actual.createNoise) };
+});
+const { createNoise: realNoise } = jest.requireActual<
+  typeof import('../terrainGenerator')
+>('../terrainGenerator');
 
 const PRESETS = [
   TerrainPreset.LightWoods,
@@ -21,11 +32,31 @@ const RADII = [
   MAX_BATTLE_RADIUS,
 ];
 
+/** Map numbers a player can draw, from the first to the last. */
+const NUMBERS = [
+  ...Array.from({ length: 40 }, (_, index) => index + 1),
+  ...Array.from({ length: 20 }, (_, index) => 1 + index * 52_613),
+  999_999,
+];
+
 const boards = (preset: TerrainPreset, from = 1) =>
   RADII.filter((radius) => radius >= from).map((radius) => ({
     radius,
     grid: createGridFromTerrainPreset(radius, preset),
   }));
+
+/** Each number at two sizes, so that together they cover every size. */
+const numberedBoards = (preset: TerrainPreset) =>
+  NUMBERS.flatMap((mapNumber, index) =>
+    [index, index + 7].map((at) => {
+      const radius = RADII[at % RADII.length]!;
+      return {
+        radius,
+        mapNumber,
+        grid: createGridFromTerrainPreset(radius, preset, mapNumber),
+      };
+    }),
+  );
 
 const count = (grid: IHexGrid, terrain: TerrainType, half = 0) =>
   [...grid.hexes.values()].filter(
@@ -49,15 +80,46 @@ function reach(grid: IHexGrid, start: IHexCoordinate): ReadonlySet<string> {
 }
 
 it.each(PRESETS)('gives %s the same map every time', (preset) => {
-  expect(createGridFromTerrainPreset(8, preset)).toEqual(
-    createGridFromTerrainPreset(8, preset),
+  for (const mapNumber of [undefined, 7])
+    expect(createGridFromTerrainPreset(8, preset, mapNumber)).toEqual(
+      createGridFromTerrainPreset(8, preset, mapNumber),
+    );
+});
+
+it.each(PRESETS)('gives %s another map for every number', (preset) => {
+  const maps = [undefined, ...NUMBERS].map((mapNumber) =>
+    JSON.stringify([
+      ...createGridFromTerrainPreset(8, preset, mapNumber).hexes.values(),
+    ]),
+  );
+  expect(new Set(maps).size).toBe(new Set(NUMBERS).size + 1);
+});
+
+it('has one map of open ground', () => {
+  expect(createGridFromTerrainPreset(8, TerrainPreset.Clear, 7)).toEqual(
+    createGridFromTerrainPreset(8, TerrainPreset.Clear),
   );
 });
 
+it('stops looking when no pattern fits, and leaves the ground open', () => {
+  // Level noise puts all the woods on one side.
+  jest.mocked(createNoise).mockImplementation(() => () => 0);
+  try {
+    expect(createGridFromTerrainPreset(5, TerrainPreset.HeavyWoods, 7)).toEqual(
+      createGridFromTerrainPreset(5, TerrainPreset.Clear),
+    );
+  } finally {
+    jest.mocked(createNoise).mockImplementation(realNoise);
+  }
+});
+
 it.each(PRESETS)(
-  'lets a tank drive from every start hex of %s to the enemy, at every size',
+  'lets a tank drive from every start hex of %s to the enemy, at every size and number',
   (preset) => {
-    const stuck = boards(preset).flatMap(({ radius, grid }) => {
+    const stuck = [
+      ...boards(preset).map((board) => ({ ...board, mapNumber: 'none' })),
+      ...numberedBoards(preset),
+    ].flatMap(({ radius, mapNumber, grid }) => {
       const row = Math.min(5, radius);
       const starts = [...grid.hexes.values()].filter(
         ({ coord }) => Math.abs(coord.r) === row,
@@ -65,7 +127,9 @@ it.each(PRESETS)(
       const reached = reach(grid, starts[0]!.coord);
       return starts
         .filter(({ coord }) => !reached.has(coordToKey(coord)))
-        .map(({ coord }) => `radius ${radius}: ${coordToKey(coord)}`);
+        .map(
+          ({ coord }) => `${radius}, number ${mapNumber}: ${coordToKey(coord)}`,
+        );
     });
     expect(stuck).toEqual([]);
   },
@@ -79,7 +143,11 @@ it.each<[TerrainPreset, TerrainType, number]>([
 ])(
   'gives %s its share of %s, as much to each side',
   (preset, terrain, share) => {
-    for (const { grid } of boards(preset, 5)) {
+    for (const { grid } of [
+      ...boards(preset, 5),
+      // Below, the start rows turn a good part of the heavy woods into light.
+      ...numberedBoards(preset).filter(({ radius }) => radius >= 8),
+    ]) {
       const { size } = grid.hexes;
       expect(Math.abs(count(grid, terrain) / size - share)).toBeLessThan(0.06);
       expect(

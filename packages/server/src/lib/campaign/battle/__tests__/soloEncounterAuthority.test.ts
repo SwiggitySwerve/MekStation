@@ -310,7 +310,11 @@ it('keeps the map a battle opened with when the ready-made terrain is drawn anew
   const { access, selection } = setupSolo('snapshot');
   const service = getEncounterService();
   const { mapConfig } = service.getEncounter(selection.encounterId)!;
-  const ground = { radius: 5, terrain: TerrainPreset.HeavyWoods };
+  const ground = {
+    radius: 5,
+    terrain: TerrainPreset.HeavyWoods,
+    mapNumber: 7,
+  };
   service.updateEncounter(selection.encounterId, {
     mapConfig: { ...mapConfig, ...ground },
   });

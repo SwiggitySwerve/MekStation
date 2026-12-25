@@ -3,9 +3,10 @@
  *
  * Woods, rocks and hills follow the noise of the map generator, so they lie in
  * patches with clearings between them. The share of each terrain is fixed: the
- * hexes with the highest noise get it. A map depends on nothing but the preset
- * and the radius, so the picture shown before a battle is the map it is fought
- * on. A battle records its map when it opens and never works it out again.
+ * hexes with the highest noise get it. A map depends on nothing but the preset,
+ * the radius and the map number, so the picture shown before a battle is the
+ * map it is fought on. A battle records its map when it opens and never works
+ * it out again.
  */
 import type { IHex, IHexCoordinate } from '@/types/gameplay';
 
@@ -38,8 +39,6 @@ const NATURAL_GROUND: Partial<Record<string, INaturalGround>> = {
     levels: [[1, 0.3]],
   },
   [TerrainPreset.HeavyWoods]: {
-    // Not every pattern leaves a vehicle a way through; this one does at every
-    // size a battle can have.
     seed: 6,
     cover: [
       [TerrainType.HeavyWoods, 0.33],
@@ -60,6 +59,11 @@ const NATURAL_GROUND: Partial<Record<string, INaturalGround>> = {
 
 const TOWN_SEED = 53;
 const TOWN_BUILDING_SHARE = 0.25;
+
+/** Keeps the seeds of two map numbers apart at every size and preset. */
+const NUMBER_STEP = 1009;
+/** Patterns drawn for one map number before it gets the map without one. */
+const MAX_DRAWS = 1000;
 
 /** How far one hex moves through the noise: a patch is a few hexes wide. */
 const PATCH_SCALE = 0.22;
@@ -116,14 +120,49 @@ function isEven<Value>(
   });
 }
 
-/** The first pattern of this seed that favours neither side. */
+/** The first pattern that favours neither side and fits; none after a while. */
 function spread<Value>(
-  ...[hexes, radius, rng, bands]: Parameters<typeof layBands<Value>>
-): ReadonlyMap<IHex, Value> {
-  for (;;) {
+  hexes: readonly IHex[],
+  radius: number,
+  rng: SeededRandom,
+  bands: Bands<Value>,
+  fits: (values: ReadonlyMap<IHex, Value>) => boolean = () => true,
+): ReadonlyMap<IHex, Value> | undefined {
+  for (let draw = 0; draw < MAX_DRAWS; draw++) {
     const values = layBands(hexes, radius, rng, bands);
-    if (isEven(values, bands, hexes.length)) return values;
+    if (isEven(values, bands, hexes.length) && fits(values)) return values;
   }
+  return undefined;
+}
+
+/** Heavy woods stop a vehicle, so one that starts in them could not leave. */
+const onStartRow = (terrain: TerrainType | undefined) =>
+  terrain === TerrainType.HeavyWoods ? TerrainType.LightWoods : terrain;
+
+/** Whether a vehicle can drive between any two hexes of the start rows. */
+function isPassable(
+  hexes: readonly IHex[],
+  radius: number,
+  covers: ReadonlyMap<IHex, TerrainType>,
+): boolean {
+  const starts = hexes.filter(({ coord }) => isStartRow(coord, radius));
+  const open = new Map(
+    hexes
+      .filter(
+        (hex) =>
+          covers.get(hex) !== TerrainType.HeavyWoods ||
+          isStartRow(hex.coord, radius),
+      )
+      .map(({ coord }) => [coordToKey(coord), coord]),
+  );
+  const ahead = starts.slice(0, 1).map(({ coord }) => coord);
+  for (let at = ahead.pop(); at; at = ahead.pop()) {
+    open.delete(coordToKey(at));
+    ahead.push(
+      ...hexNeighbors(at).filter((next) => open.has(coordToKey(next))),
+    );
+  }
+  return !starts.some(({ coord }) => open.has(coordToKey(coord)));
 }
 
 /** Lowers hexes until no step between neighbours is higher than one level. */
@@ -142,10 +181,14 @@ function naturalGround(
   hexes: readonly IHex[],
   radius: number,
   { seed, cover, levels: heights }: INaturalGround,
-): ReadonlyMap<string, Ground> {
-  const rng = new SeededRandom(seed + radius);
-  const covers = spread(hexes, radius, rng, cover);
+  mapNumber: number,
+): ReadonlyMap<string, Ground> | undefined {
+  const rng = new SeededRandom(seed + radius + mapNumber * NUMBER_STEP);
+  const covers = spread(hexes, radius, rng, cover, (values) =>
+    isPassable(hexes, radius, values),
+  );
   const raised = spread(hexes, radius, rng, heights);
+  if (!covers || !raised) return undefined;
   const levels = new Map(
     hexes.map((hex) => [coordToKey(hex.coord), raised.get(hex) ?? 0]),
   );
@@ -156,12 +199,10 @@ function naturalGround(
       return [
         key,
         {
-          // A vehicle that starts in heavy woods could not leave them.
           terrain:
-            covers.get(hex) === TerrainType.HeavyWoods &&
-            isStartRow(hex.coord, radius)
-              ? TerrainType.LightWoods
-              : (covers.get(hex) ?? TerrainType.Clear),
+            (isStartRow(hex.coord, radius)
+              ? onStartRow(covers.get(hex))
+              : covers.get(hex)) ?? TerrainType.Clear,
           elevation: levels.get(key) ?? 0,
         },
       ];
@@ -173,6 +214,7 @@ function naturalGround(
 function town(
   hexes: readonly IHex[],
   radius: number,
+  mapNumber: number,
 ): ReadonlyMap<string, Ground> {
   const size = radius * 2 + 1;
   const lots = applyPresetFeatures(
@@ -188,7 +230,7 @@ function town(
         clusterSize: 1,
       },
     ],
-    new SeededRandom(TOWN_SEED + radius),
+    new SeededRandom(TOWN_SEED + radius + mapNumber * NUMBER_STEP),
     size,
     size,
   );
@@ -215,8 +257,13 @@ export function presetGround(
   hexes: readonly IHex[],
   radius: number,
   preset: string | undefined,
+  mapNumber = 0,
 ): ReadonlyMap<string, Ground> | undefined {
-  if (preset === TerrainPreset.Urban) return town(hexes, radius);
+  if (preset === TerrainPreset.Urban) return town(hexes, radius, mapNumber);
   const natural = preset === undefined ? undefined : NATURAL_GROUND[preset];
-  return natural && naturalGround(hexes, radius, natural);
+  return (
+    natural &&
+    (naturalGround(hexes, radius, natural, mapNumber) ??
+      naturalGround(hexes, radius, natural, 0))
+  );
 }
