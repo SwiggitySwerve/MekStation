@@ -20,6 +20,11 @@ import {
   type IHexAttackOrder,
   type IHexFireLog,
 } from '@/utils/gameplay/hexAttack';
+import {
+  declaredMovementHeatForUnit,
+  movementHeatWaits,
+  standUpTryHeat,
+} from '@/utils/gameplay/movement/declaredHeat';
 import { unitAltitudeLevels } from '@/utils/gameplay/physicalAttacks/elevation';
 import { getTwoD6HitProbability } from '@/utils/gameplay/toHit/forecast';
 import { isRepresentedUnitImmobile } from '@/utils/gameplay/unitImmobility';
@@ -51,14 +56,22 @@ interface IArtilleryChoice {
 /** What a mark of this turn says about one when a round lands later. */
 const LATER_MARK_WEIGHT = 1 / 2;
 
-/** Heat the unit can still take this turn after the fire it has declared. */
+/** Heat the unit can still take this turn after its move and the fire it has declared. */
 function heatRoom({ log, unitId }: IArtilleryChoice): number {
   const unit = log.currentState.units[unitId];
   if (!unit || !tracksHeat(unit)) return Infinity;
   const declared = [...declaredAttacksForTurn(log, unitId)]
     .flatMap(({ weaponAttacks }) => weaponAttacks ?? [])
     .reduce((sum, { heat }) => sum + heat, 0);
-  return heatDissipationForAI(unit) + SPARE_HEAT - unit.heat - declared;
+  const { currentState } = log;
+  const turnEvents = log.events.filter(
+    ({ turn }) => turn === currentState.turn,
+  );
+  const moved = movementHeatWaits(currentState)
+    ? (declaredMovementHeatForUnit(turnEvents, unitId) ?? 0)
+    : 0;
+  const made = moved + standUpTryHeat(turnEvents, unit) + declared;
+  return heatDissipationForAI(unit) + SPARE_HEAT - unit.heat - made;
 }
 
 /** What the unit's shells are worth on this enemy's hex or, for `flak`, on the

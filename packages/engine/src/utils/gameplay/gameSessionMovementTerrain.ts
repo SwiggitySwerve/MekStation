@@ -22,7 +22,10 @@ import {
 } from './gameSessionMidMoveChecks';
 import { minesMetOnTheWay } from './minefields/mineState';
 import { appendMovementMines } from './minefields/sessionMines';
-import { declaredMovementHeatForUnit } from './movement/declaredHeat';
+import {
+  declaredMovementHeatForUnit,
+  movementHeatWaits,
+} from './movement/declaredHeat';
 import {
   planDeclaredExtremeGravity,
   planInteractiveMovement,
@@ -62,14 +65,15 @@ function cancelConversion(session: IGameSession, unitId: string): IGameSession {
 }
 
 /**
- * The unit with the heat its order was priced at: without that of this turn's
- * moves, which MegaMek adds in the Heat phase (HeatResolver.java:88-107).
+ * The unit with the heat its order was priced at. An older battle has that of
+ * this turn's moves in the unit's heat already (`movementHeatWaits`).
  */
 function beforeItsHeat(
   session: IGameSession,
   unit: IUnitGameState,
 ): IUnitGameState {
   const { turn } = session.currentState;
+  if (movementHeatWaits(session.currentState)) return unit;
   const built =
     declaredMovementHeatForUnit(
       session.events.filter((event) => event.turn === turn),
