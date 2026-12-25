@@ -170,6 +170,7 @@ export function resolveArgs(
     toHitNumber?: number;
     projectileCount?: number;
     targetArmor?: Readonly<Record<string, number>>;
+    targetIsQuad?: boolean;
   } = {},
 ) {
   const currentState = makeState();
@@ -185,6 +186,7 @@ export function resolveArgs(
           ...(options.targetArmor
             ? { armor: { ...target.armor, ...options.targetArmor } }
             : {}),
+          ...(options.targetIsQuad ? { isQuad: true } : {}),
           ...(options.targetQuirks ? { unitQuirks: options.targetQuirks } : {}),
           ...(options.targetAbilities
             ? { abilities: options.targetAbilities }

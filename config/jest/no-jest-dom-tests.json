@@ -171,6 +171,7 @@
   "packages/engine/src/engine/__tests__/catalogProbeMines.scenario.test.ts",
   "packages/engine/src/engine/__tests__/catalogProbeWoods.scenario.test.ts",
   "packages/engine/src/engine/__tests__/catalogProneFire.scenario.test.ts",
+  "packages/engine/src/engine/__tests__/catalogQuadLegs.scenario.test.ts",
   "packages/engine/src/engine/__tests__/catalogQuirks.scenario.test.ts",
   "packages/engine/src/engine/__tests__/catalogQuirksBody.scenario.test.ts",
   "packages/engine/src/engine/__tests__/catalogQuirksCowl.scenario.test.ts",

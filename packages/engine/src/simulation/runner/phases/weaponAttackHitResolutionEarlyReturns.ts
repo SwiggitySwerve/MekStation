@@ -147,7 +147,8 @@ export function resolveWeaponHitEarlyReturn(
 function resolvePartialCoverLegHit(
   options: IResolveWeaponHitEarlyOptions,
 ): IGameState | undefined {
-  if (!options.partialCover || !isLegLocation(options.location, {})) {
+  const target = entryAt(options.currentState.units, options.targetId);
+  if (!options.partialCover || !isLegLocation(options.location, target)) {
     return undefined;
   }
 
