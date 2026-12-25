@@ -65,7 +65,6 @@ export interface IPostBattleApplied {
   readonly unitsUpdated: readonly string[];
   readonly contractUpdated: string | null;
   readonly skippedDuplicate: boolean;
-  readonly errors: readonly string[];
   /**
    * Delta locations not written because their value was not a finite
    * number (an engine-side gap; see `applyUnitDelta`). Empty when clean.
@@ -151,7 +150,6 @@ export function planBattleOutcome({
         unitsUpdated: [],
         contractUpdated: null,
         skippedDuplicate: true,
-        errors: [],
         skippedNonFiniteLocations: [],
       },
       events: [],
@@ -443,7 +441,6 @@ export function planBattleOutcome({
       unitsUpdated,
       contractUpdated: updatedContract?.id ?? null,
       skippedDuplicate: false,
-      errors,
       skippedNonFiniteLocations,
     },
     events,

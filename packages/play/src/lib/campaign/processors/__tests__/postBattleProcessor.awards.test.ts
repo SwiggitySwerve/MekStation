@@ -596,7 +596,6 @@ describe('PR3b P4 probe: does a guest-contributed pilot resolve on the host?', (
       campaignDayStores,
     );
 
-    expect(result.summary.errors).toEqual([]);
     expect(awardIds(VAULT)).toEqual(BATTLE_GRANTS);
     expect(awardIds(GUEST_DEPLOYED)).toEqual(BATTLE_GRANTS);
     expect(

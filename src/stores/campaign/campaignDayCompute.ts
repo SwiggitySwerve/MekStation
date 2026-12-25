@@ -28,7 +28,11 @@ import type { IDayAdvanceSnapshot } from './dayAdvanceSnapshot';
 import type { CampaignGet } from './useCampaignStore.types';
 
 import { campaignDayStores } from './campaignDayStores';
-import { recordPipelineWrites } from './dayAdvanceSnapshot';
+import {
+  captureDayAdvanceSnapshot,
+  recordPipelineWrites,
+  rollbackLastDay,
+} from './dayAdvanceSnapshot';
 import {
   snapshotRosterPilots,
   withBattleQueueAttached,
@@ -53,6 +57,28 @@ export interface ICampaignAdvance {
   ) => readonly IComputedDay[];
   /** Runs once the days are in the stores, before the save. */
   readonly arrive?: (days: readonly IComputedDay[]) => void;
+  /** Set when the days may be fewer than `days`: those before a stop count. */
+  readonly run?: IDayRun;
+}
+
+/** Days asked for together (startDayRun), saved in one step or a few. */
+export interface IDayRun {
+  /**
+   * Whether the step must be saved with `day` as its last. `stepStart` is the
+   * campaign its first day started from.
+   */
+  readonly endsStep: (day: IComputedDay, stepStart: ICampaign) => boolean;
+  /** Why the day after the step could not be computed, if it could not. */
+  failure?: unknown;
+  /** Gets one report per day once the step is saved. */
+  readonly saved: (reports: readonly DayReport[]) => void;
+  /** One report per saved day. */
+  readonly reports: readonly DayReport[];
+  /**
+   * Asked after a step was saved, when days are left: whether the run goes on.
+   * If not, the player is told why, once.
+   */
+  readonly mayGoOn: () => boolean;
 }
 
 export const ONE_DAY: ICampaignAdvance = { days: 1, name: 'day advance' };
@@ -136,7 +162,8 @@ type IDayStart = Pick<
  * Run the days of `advance` in turn, each from what the day before it left,
  * starting from the departed `campaign` and the store's battle queue. Writes
  * nothing to the campaign store. Throws when a day processor threw or the
- * advance refuses its days (`settle`).
+ * advance refuses its days (`settle`). A run keeps the days before one that
+ * threw, takes that one's writes back and notes why.
  */
 export function computeDays(
   get: CampaignGet,
@@ -153,11 +180,24 @@ export function computeDays(
     processedBattleIds,
     outcomeApplyErrors,
   };
+  const { run } = advance;
+  if (run) run.failure = undefined;
+  const stepStart = start.campaign;
   const days: IComputedDay[] = [];
-  for (let index = 0; index < advance.days; index += 1) {
-    const day = computeDay(start, snapshot);
+  while (days.length < advance.days) {
+    const dayStart = captureDayAdvanceSnapshot(get, start.campaign);
+    let day: IComputedDay;
+    try {
+      day = computeDay(start, snapshot);
+    } catch (error) {
+      if (!run || days.length === 0) throw error;
+      run.failure = error;
+      rollbackLastDay(snapshot, dayStart, start.campaign.missions);
+      break;
+    }
     days.push(day);
     start = day;
+    if (days.length < advance.days && run?.endsStep(day, stepStart)) break;
   }
   return advance.settle?.(days, snapshot) ?? days;
 }

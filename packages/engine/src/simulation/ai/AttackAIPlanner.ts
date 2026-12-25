@@ -11,6 +11,7 @@ import type { IAIUnitState, IWeapon } from './types';
 
 import { computeAmmoRunway } from './AIAmmoRunway';
 import { maximumWeaponRange } from './AILoadedWeapon';
+import { callsForCluster } from './AIRoundsByTarget';
 import {
   canHit,
   estimateAIAttackToHit,
@@ -201,8 +202,7 @@ export class AttackAI {
     > = {
       distance,
       pilot,
-      targetStructure: target.structureState,
-      targetEvading: target.isEvading,
+      callsForCluster: () => callsForCluster(target),
     };
     // Each weapon takes its heat from what the ones before it left. Without a
     // budget from the caller no mode is refused for its heat.

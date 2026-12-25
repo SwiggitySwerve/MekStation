@@ -148,7 +148,7 @@ it('lets hydrated special-mode weapons participate in AI mode selection', () => 
         distance: 5,
         heatHeadroom: 99,
         ammoTurnsRemaining: 20,
-        targetEvading: true,
+        callsForCluster: () => true,
       },
       true,
     ).modeId,

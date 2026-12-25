@@ -1,7 +1,7 @@
 /**
- * The computer loads an ATM for the distance (MegaMek 48fcb2f64a1b Princess
- * FireControl.java:3856-3943) by the feed order a player gives, in a player's
- * battle and in the simulator.
+ * The computer loads an ATM for the distance by the feed order a player gives,
+ * in a player's battle and in the simulator. The distances are those of a table
+ * MegaMek has but its bot does not use; see `atmRoundsAt`.
  */
 import { BotPlayer } from '@/simulation/ai/BotPlayer';
 import { SeededRandom } from '@/simulation/core';
@@ -108,6 +108,69 @@ describe('the round a computer-run ATM fires', () => {
       expect(new Set(rounds)).toEqual(new Set([round]));
     },
   );
+
+  type Item = { readonly id: string; readonly name: string };
+  const itemsOf = (unit: CatalogUnitFile) => unit.equipment as readonly Item[];
+
+  /** The unit with one bin of each round in place of its first three. */
+  const withEachRound = (unit: CatalogUnitFile): CatalogUnitFile => {
+    const rounds = ['', ' ER', ' HE'];
+    return {
+      ...unit,
+      equipment: itemsOf(unit).map((item) =>
+        /ammo-atm/.test(item.id)
+          ? {
+              ...item,
+              id: `${item.id}${(rounds[0] ?? '').toLowerCase().replace(' ', '-')}`,
+              name: `${item.name}${rounds.shift() ?? ''}`,
+            }
+          : item,
+      ),
+    } as CatalogUnitFile;
+  };
+
+  it.each([
+    [3, 'he'],
+    [5, 'standard'],
+    [12, 'er'],
+  ])('is chosen for an aircraft at %i hexes: %s', (distance, round) => {
+    const fighter = withEachRound(
+      readCatalogUnit('aerospace/Hydaspes (Algar)'),
+    );
+    const rounds = computerFires(fighter, distance);
+    expect(rounds.length).toBeGreaterThan(0);
+    expect(new Set(rounds)).toEqual(new Set([round]));
+  });
+
+  it.each([
+    [3, 'he'],
+    [5, 'standard'],
+    [12, 'er'],
+  ])('is chosen for a ProtoMech at %i hexes: %s', (distance, round) => {
+    // No published ProtoMech carries an ATM.
+    const proto = readCatalogUnit('protomechs/Basilisk 2');
+    const atm = { id: 'clatm3', name: 'CLATM3' };
+    const bin = {
+      id: 'clan-ammo-atm-3',
+      name: 'Clan Ammo ATM-3',
+      location: 'BODY',
+    };
+    const rounds = computerFires(
+      withEachRound({
+        ...proto,
+        mainGun: { weapons: [atm] },
+        equipment: [
+          { ...atm, location: 'MAIN_GUN' },
+          ...itemsOf(proto).filter(({ id }) => id === 'protomechjumpjet'),
+          bin,
+          bin,
+          bin,
+        ],
+      } as CatalogUnitFile),
+      distance,
+    );
+    expect(rounds).toEqual([round]);
+  });
 
   it('is the next best one when the best has run out', () => {
     expect(computerFires(without(HELLHOUND, /ATM-9 HE/), 6)).toEqual([

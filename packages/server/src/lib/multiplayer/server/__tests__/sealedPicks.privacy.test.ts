@@ -34,6 +34,10 @@ import battlesRoute from '@/pages/api/multiplayer/matches/[id]/battles';
 import damageRoute from '@/pages/api/multiplayer/matches/[id]/damage';
 import participantsRoute from '@/pages/api/multiplayer/matches/[id]/participants';
 import spectateRoute from '@/pages/api/multiplayer/matches/[id]/spectate';
+import {
+  getSQLiteService,
+  resetSQLiteService,
+} from '@/services/persistence/SQLiteService';
 import { getNodeCanonicalUnitService } from '@/services/units/NodeCanonicalUnitService';
 import { REPLAY_FIDELITY_READER_MAX_VERSION } from '@/types/gameplay/ReplayFidelityVersion';
 import { nowIso } from '@/types/multiplayer/Protocol';
@@ -50,6 +54,8 @@ import {
   bootstrapMultiplayerServer,
   getMatchHostRegistry,
 } from '../MatchHostRegistry';
+import { MAX_BUFFERED_BYTES } from '../ServerMatchBroadcaster';
+import { headOf, type IViewerHead } from './viewerHead.test-helpers';
 
 jest.mock('@/lib/multiplayer/server/auth', () => ({
   authenticateRequest: async (req: {
@@ -84,6 +90,7 @@ const GUESTS_CHOICE = /griffin|grf-1n|bo farrow/i;
 
 class Device extends EventEmitter {
   readyState = 1;
+  bufferedAmount = 0;
   readonly sent: string[] = [];
   send(text: string): void {
     this.sent.push(text);
@@ -261,6 +268,7 @@ async function send(
   device: Device,
   playerId: string,
   intent: IIntentPayload,
+  expectedHead?: IViewerHead,
 ): Promise<string | undefined> {
   const intentId = `order-${(order += 1)}`;
   device.emit(
@@ -272,6 +280,7 @@ async function send(
       playerId,
       intentId,
       intent,
+      expectedHead,
     }),
   );
   const answer = () =>
@@ -425,6 +434,87 @@ describe('before contact', () => {
     );
     expect((await store.getMatchMeta(matchId)).status).toBe('lobby');
     expect(await store.getEvents(matchId, 0)).toEqual([]);
+  });
+});
+
+/** The events a page holds after what it was sent, by delivery number. */
+function heldBy(device: Device): ReadonlyMap<number, unknown> {
+  const held = new Map<number, unknown>();
+  const hold = (event: unknown, number?: number) => {
+    expect(held.has(number!)).toBe(false);
+    held.set(number!, event);
+  };
+  for (const text of device.sent) {
+    const message = JSON.parse(text) as IServerMessage;
+    if (message.kind === 'ReplayStart' && message.replacesStream) held.clear();
+    if (message.kind === 'Event') hold(message.event, message.deliverySequence);
+    if (message.kind === 'ReplayChunk')
+      message.events.forEach((event, index) =>
+        hold(event, message.deliverySequences?.[index]),
+      );
+  }
+  return held;
+}
+
+const headOfPage = (device: Device) =>
+  headOf(device.sent.map((text) => JSON.parse(text) as unknown));
+
+describe('a slow connection at the launch', () => {
+  beforeEach(() => {
+    resetSQLiteService();
+    getSQLiteService({ path: path.join(directory, 'app.db') }).initialize();
+  });
+  afterEach(resetSQLiteService);
+
+  /** What a page holds is what one opened now is sent, in the same order. */
+  async function expectWhole(device: Device, playerId: string) {
+    const fresh = heldBy(await connect(playerId));
+    const inOrder = (events: ReadonlyMap<number, unknown>) =>
+      Array.from(events.keys())
+        .sort((a, b) => a - b)
+        .map((number) => events.get(number));
+    expect(inOrder(heldBy(device))).toEqual(inOrder(fresh));
+  }
+
+  it('gives the guest the battle once there is room, and no choice of the host', async () => {
+    await createLobby();
+    const host = await connect(HOST);
+    const guest = await connect(GUEST);
+    await send(guest, GUEST, { kind: 'OccupySeat', slotId: 'bravo-1' });
+    await pick(host, HOST, 'alpha-1', WARHAMMER);
+    await pick(guest, GUEST, 'bravo-1', GRIFFIN);
+    await ready(host, HOST, 'alpha-1');
+    await ready(guest, GUEST, 'bravo-1');
+
+    guest.bufferedAmount = MAX_BUFFERED_BYTES + 1;
+    expect(await send(host, HOST, { kind: 'LaunchMatch' })).toBeUndefined();
+    const opening = heldBy(guest).size;
+    // The roll for initiative.
+    expect(
+      await send(host, HOST, { kind: 'AdvancePhase' }, headOfPage(host)),
+    ).toBeUndefined();
+    expect(heldBy(host).size).toBeGreaterThan(opening);
+    expect(heldBy(guest).size).toBe(opening);
+
+    guest.bufferedAmount = 0;
+    // The page confirms what it holds.
+    guest.emit(
+      'message',
+      JSON.stringify({
+        kind: 'DeliveryAck',
+        matchId,
+        ts: nowIso(),
+        deliverySequence: opening - 1,
+        streamGeneration: headOfPage(guest).streamGeneration,
+      }),
+    );
+    await settled(() => heldBy(guest).size > opening);
+    await settled(
+      () => guest.messages('LobbyUpdated').at(-1)?.status === 'active',
+    );
+    expect(guest.sent.join('\n')).not.toMatch(HOSTS_CHOICE);
+    await expectWhole(guest, GUEST);
+    await expectWhole(host, HOST);
   });
 });
 
