@@ -150,6 +150,17 @@ export function runMovementPhase(
   return updatedSession;
 }
 
+/** AI view of every unit; gunnery defaults to 4 and weapons to none. */
+function toAIStates(
+  session: IGameSession,
+  weapons: ReadonlyMap<string, readonly IWeapon[]>,
+  gunnery: ReadonlyMap<string, number>,
+) {
+  return Object.entries(session.currentState.units).map(([id, unit]) =>
+    toAIUnitState(unit, weapons.get(id) ?? [], gunnery.get(id) ?? 4),
+  );
+}
+
 export function runAttackPhase(
   session: IGameSession,
   botPlayer: BotPlayer,
@@ -176,14 +187,7 @@ export function runAttackPhase(
     gunneryByUnit,
   );
 
-  const allAIUnits = Object.keys(updatedSession.currentState.units).map(
-    (uid) => {
-      const u = entryAt(updatedSession.currentState.units, uid);
-      const w = weaponsByUnit.get(uid) ?? [];
-      const g = gunneryByUnit.get(uid) ?? 4;
-      return toAIUnitState(u, w, g);
-    },
-  );
+  const allAIUnits = toAIStates(updatedSession, weaponsByUnit, gunneryByUnit);
 
   for (const unitId of homingGunsLast(
     Object.keys(updatedSession.currentState.units),
@@ -321,14 +325,7 @@ export function runPhysicalAttackPhase(input: {
   } = input;
   let updatedSession = session;
 
-  const allAIUnits = Object.keys(updatedSession.currentState.units).map(
-    (uid) => {
-      const u = entryAt(updatedSession.currentState.units, uid);
-      const w = weaponsByUnit.get(uid) ?? [];
-      const g = gunneryByUnit.get(uid) ?? 4;
-      return toAIUnitState(u, w, g);
-    },
-  );
+  const allAIUnits = toAIStates(updatedSession, weaponsByUnit, gunneryByUnit);
 
   for (const unitId of Object.keys(updatedSession.currentState.units)) {
     const unit = entryAt(updatedSession.currentState.units, unitId);

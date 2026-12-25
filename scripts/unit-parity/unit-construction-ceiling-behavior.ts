@@ -57,16 +57,13 @@ export {
   CEILING_GOAL_PINS,
   CEILING_RULE_PINS,
   classifyJavaCeil,
-  HANDLED_CEILING_CELLS,
   isDistinguishingRawInput,
   JAVA_CEIL_INCREMENTS,
   matchingJavaCeils,
-  probeCeilingCandidateMatrix,
   type CeilingProbeStatus,
   type ICeilingCellProbeResult,
   type ICeilingRulePin,
   type ICeilingStimulusObservation,
-  type IHandledCeilingCell,
   type JavaCeilIncrement,
   type ObserveCeilingFn,
 } from './unit-construction-ceiling-core';
@@ -295,7 +292,7 @@ export function probeAeroPatchworkArmorCeiling(
 // --- 3. battlemechs/TestMek :: getWeightCeilingPowerAmp ----------------------
 
 const MEK_POWER_AMP_OWNER =
-  'packages/engine/src/utils/construction/editorMechWeight.ts:81-95 getEditorMechWeight -> packages/engine/src/utils/construction/retainedSystemWeight.ts:29-52,125-134 getRetainedSystemWeight -> packages/engine/src/utils/construction/vehicle/powerAmplifier.ts:47-53 computePowerAmplifierWeight';
+  'packages/engine/src/utils/construction/editorMechWeight.ts:81-95 getEditorMechWeight -> packages/engine/src/utils/construction/retainedSystemWeight.ts:29-52,139-155 getRetainedSystemWeightBreakdown -> packages/engine/src/utils/construction/vehicle/powerAmplifier.ts:47-53 computePowerAmplifierWeight';
 
 function makeEnergyMount(
   instanceId: string,

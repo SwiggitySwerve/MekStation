@@ -46,7 +46,6 @@ export function thrashBlockingTerrainsForHexTerrain(
 }
 
 interface IThrashAttackEligibilityInput {
-  readonly friendlyFireEnabled?: boolean;
   readonly targetIsFriendly?: boolean;
   readonly attackerIsMek?: boolean;
   readonly attackerProne?: boolean;
@@ -76,7 +75,7 @@ function blocked(
 export function canThrash(
   input: IThrashAttackEligibilityInput,
 ): IThrashAttackEligibilityResult {
-  if (input.targetIsFriendly && input.friendlyFireEnabled !== true) {
+  if (input.targetIsFriendly) {
     return blocked(
       'A friendly unit cannot be the target of a direct thrash attack',
       'FriendlyTarget',

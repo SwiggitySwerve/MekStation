@@ -1,31 +1,8 @@
-import type { EquipmentFlag } from '@/types/enums/EquipmentFlag';
-import type { RulesLevel } from '@/types/enums/RulesLevel';
-import type { TechBase } from '@/types/enums/TechBase';
-import type { UnitType } from '@/types/unit/BattleMechInterfaces';
-
 export interface IEquipmentLoadResult {
   readonly success: boolean;
   readonly itemsLoaded: number;
   readonly errors: string[];
   readonly warnings: string[];
-}
-
-export interface IEquipmentValidationResult {
-  readonly isValid: boolean;
-  readonly errors: string[];
-  readonly warnings: string[];
-}
-
-export interface IEquipmentFilter {
-  readonly category?: string | string[];
-  readonly techBase?: TechBase | TechBase[];
-  readonly rulesLevel?: RulesLevel | RulesLevel[];
-  readonly maxYear?: number;
-  readonly minYear?: number;
-  readonly searchText?: string;
-  readonly unitType?: UnitType | UnitType[];
-  readonly hasFlags?: EquipmentFlag[];
-  readonly excludeFlags?: EquipmentFlag[];
 }
 
 export interface IEquipmentIndexData {

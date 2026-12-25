@@ -8,7 +8,6 @@ import { UnitType } from '@/types/unit';
 import {
   createEnteringWaterPSR,
   createDamagePSR,
-  createOutOfControlPSR,
   createRubblePSR,
   createSkiddingPSR,
   createSwampBogDownPSR,
@@ -51,7 +50,13 @@ describe('runPSRPhase behavior', () => {
   it('applies Maneuvering Ace to represented out-of-control PSR target numbers', () => {
     const unit = makeUnit({
       abilities: ['maneuvering-ace'],
-      pendingPSRs: [createOutOfControlPSR('player-1')],
+      pendingPSRs: [
+        {
+          ...createDamagePSR('player-1'),
+          reasonCode: PSRTrigger.OutOfControl,
+          triggerSource: PSRTrigger.OutOfControl,
+        },
+      ],
     });
     const state = makeState(unit);
     const events: IGameEvent[] = [];

@@ -53,15 +53,6 @@ export class MockShareLinkRepository {
     return null;
   };
 
-  getByItem = async (
-    scopeType: PermissionScopeType,
-    scopeId: string,
-  ): Promise<IShareLink[]> => {
-    return Array.from(this.links.values()).filter(
-      (l) => l.scopeType === scopeType && l.scopeId === scopeId,
-    );
-  };
-
   getActive = async (): Promise<IShareLink[]> => {
     return Array.from(this.links.values()).filter((l) => l.isActive);
   };
@@ -167,34 +158,6 @@ export class MockShareLinkRepository {
 
   delete = async (id: string): Promise<boolean> => {
     return this.links.delete(id);
-  };
-
-  deleteByItem = async (
-    scopeType: PermissionScopeType,
-    scopeId: string,
-  ): Promise<number> => {
-    let count = 0;
-    const entries = Array.from(this.links.entries());
-    for (const [id, link] of entries) {
-      if (link.scopeType === scopeType && link.scopeId === scopeId) {
-        this.links.delete(id);
-        count++;
-      }
-    }
-    return count;
-  };
-
-  cleanupExpired = async (): Promise<number> => {
-    const now = new Date().toISOString();
-    let count = 0;
-    const entries = Array.from(this.links.entries());
-    for (const [id, link] of entries) {
-      if (link.expiresAt && link.expiresAt < now) {
-        this.links.delete(id);
-        count++;
-      }
-    }
-    return count;
   };
 
   // Test helper

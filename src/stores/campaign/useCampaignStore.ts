@@ -30,7 +30,6 @@ import { registerCampaignStoreAccessor } from './campaignStoreAccessor';
 import { campaignWindowStorage } from './campaignWindowCopies';
 import { createCampaignStoreActions } from './useCampaignStore.actions';
 import {
-  dequeueCampaignOutcome,
   enqueueCampaignOutcome,
   isCampaignLinkedOutcome,
   markCampaignBattleReviewed,
@@ -59,8 +58,6 @@ function readCampaignCacheKey(value: unknown): ICampaignCacheKey | null {
   return { instanceId: key.instanceId ?? null, revision: key.revision };
 }
 
-export { CAMPAIGN_STORE_PERSIST_NAME };
-
 export function createCampaignStore(): StoreApi<CampaignStore> {
   return create<CampaignStore>()(
     persist(
@@ -88,7 +85,6 @@ export function createCampaignStore(): StoreApi<CampaignStore> {
         getForcesStore: () => get().forcesStore,
         getMissionsStore: () => get().missionsStore,
         enqueueOutcome: (outcome) => enqueueCampaignOutcome(get, set, outcome),
-        dequeueOutcome: (matchId) => dequeueCampaignOutcome(get, set, matchId),
         getPendingOutcomes: () => get().pendingBattleOutcomes,
         getPendingOutcomeCount: () => get().pendingBattleOutcomes.length,
         getProcessedBattleIds: () => get().processedBattleIds,
@@ -98,14 +94,9 @@ export function createCampaignStore(): StoreApi<CampaignStore> {
         },
         markBattleReviewed: (matchId) =>
           markCampaignBattleReviewed(get, set, matchId),
-        getReviewedAt: (matchId) => {
-          if (!matchId) return null;
-          return get().reviewedBattleIds[matchId] ?? null;
-        },
         getOutcomeApplyErrors: () => get().outcomeApplyErrors,
         retryOutcomeApplication: (matchId) =>
           retryCampaignOutcomeApplication(get, set, matchId),
-        getActivityLog: () => get().activityLog,
       }),
       {
         name: CAMPAIGN_STORE_PERSIST_NAME,

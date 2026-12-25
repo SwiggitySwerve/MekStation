@@ -23,6 +23,7 @@
 import { EquipmentCategory } from '@/types/equipment';
 
 import { isProtoEDPArmorMount } from './armorType';
+import { compactId } from './compactId';
 
 export interface ProtoMechCatalogCandidate {
   readonly category: EquipmentCategory;
@@ -49,8 +50,7 @@ const HIDDEN_FROM_LOADOUT =
  */
 export function isProtoMechLoadoutMount(equipmentId: string): boolean {
   return (
-    !HIDDEN_FROM_LOADOUT.test(
-      equipmentId.toLowerCase().replace(/[^a-z0-9]/g, ''),
-    ) && !isProtoEDPArmorMount(equipmentId)
+    !HIDDEN_FROM_LOADOUT.test(compactId(equipmentId)) &&
+    !isProtoEDPArmorMount(equipmentId)
   );
 }

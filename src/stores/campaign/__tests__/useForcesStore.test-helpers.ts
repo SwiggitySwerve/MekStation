@@ -125,26 +125,6 @@ describe('useForcesStore', () => {
       });
     });
 
-    describe('removeForce', () => {
-      it('should remove force from Map', () => {
-        const force = createTestForce();
-        store.getState().addForce(force);
-        expect(store.getState().forces.size).toBe(1);
-
-        store.getState().removeForce(force.id);
-        expect(store.getState().forces.size).toBe(0);
-        expect(store.getState().getForce(force.id)).toBeUndefined();
-      });
-
-      it('should handle non-existent ID (no-op)', () => {
-        const force = createTestForce();
-        store.getState().addForce(force);
-
-        store.getState().removeForce('non-existent-id');
-        expect(store.getState().forces.size).toBe(1);
-      });
-    });
-
     describe('updateForce', () => {
       it('should update existing force', () => {
         const force = createTestForce({ name: 'Original Name' });
@@ -283,49 +263,6 @@ describe('useForcesStore', () => {
   // ===========================================================================
 
   describe('Query Methods', () => {
-    describe('getSubForces', () => {
-      it('should return sub-forces of a parent', () => {
-        const parent = createTestForce({ id: 'parent', name: 'Parent' });
-        const child1 = createTestForce({
-          id: 'child-1',
-          name: 'Child 1',
-          parentForceId: 'parent',
-        });
-        const child2 = createTestForce({
-          id: 'child-2',
-          name: 'Child 2',
-          parentForceId: 'parent',
-        });
-        const unrelated = createTestForce({
-          id: 'unrelated',
-          name: 'Unrelated',
-        });
-
-        store.getState().addForce(parent);
-        store.getState().addForce(child1);
-        store.getState().addForce(child2);
-        store.getState().addForce(unrelated);
-
-        const subForces = store.getState().getSubForces('parent');
-        expect(subForces).toHaveLength(2);
-        expect(subForces).toContainEqual(child1);
-        expect(subForces).toContainEqual(child2);
-      });
-
-      it('should return empty array for no sub-forces', () => {
-        const force = createTestForce({ id: 'force-1' });
-        store.getState().addForce(force);
-
-        const subForces = store.getState().getSubForces('force-1');
-        expect(subForces).toEqual([]);
-      });
-
-      it('should return empty array for non-existent parent', () => {
-        const subForces = store.getState().getSubForces('non-existent');
-        expect(subForces).toEqual([]);
-      });
-    });
-
     describe('getRootForce', () => {
       it('should return force with no parent', () => {
         const root = createTestForce({
@@ -478,7 +415,6 @@ describe('useForcesStore', () => {
 
   describe('Edge Cases', () => {
     it('should return empty array for queries on empty store', () => {
-      expect(store.getState().getSubForces('parent')).toEqual([]);
       expect(store.getState().getRootForce()).toBeUndefined();
     });
 
@@ -510,9 +446,6 @@ describe('useForcesStore', () => {
 
       // Verify hierarchy
       expect(store.getState().getRootForce()).toEqual(regiment);
-      expect(store.getState().getSubForces('regiment')).toContainEqual(company);
-      expect(store.getState().getSubForces('company')).toContainEqual(lance);
-      expect(store.getState().getSubForces('lance')).toEqual([]);
     });
 
     it('should handle forces with units', () => {

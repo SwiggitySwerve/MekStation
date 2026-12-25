@@ -14,15 +14,8 @@ export interface IPendingOutcomeAddedPayload {
   readonly queueLength: number;
 }
 
-function appendWhenEnabled<T>(event: IBaseEvent<T>, emit: boolean): void {
-  if (emit) {
-    getEventStore().append(event);
-  }
-}
-
 export function emitPendingOutcomeAdded(
   params: IPendingOutcomeAddedPayload,
-  emit = true,
 ): IBaseEvent<IPendingOutcomeAddedPayload> {
   const event = createCampaignEvent(
     CampaignOutcomeEventTypes.PendingOutcomeAdded,
@@ -34,6 +27,6 @@ export function emitPendingOutcomeAdded(
     },
   );
 
-  appendWhenEnabled(event, emit);
+  getEventStore().append(event);
   return event;
 }

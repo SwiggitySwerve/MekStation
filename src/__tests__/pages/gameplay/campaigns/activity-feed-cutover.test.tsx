@@ -199,6 +199,20 @@ describe('campaign activity feed UI cutover', () => {
     expect(screen.queryByText(FIFO_MESSAGE)).not.toBeInTheDocument();
   });
 
+  it.each([
+    [[SERVER_ENTRY], '1 entry'],
+    [GUEST_ENTRIES, '2 entries'],
+  ])(
+    'the log heading counts its rows in words that agree',
+    (entries, count) => {
+      mockUseCampaignActivityFeed.mockReturnValue(readyFeed(entries));
+      render(<CampaignActivityLogPage />);
+      expect(
+        screen.getByText(`Feed Cutover Co. — ${count}`),
+      ).toBeInTheDocument();
+    },
+  );
+
   it('a guest sees exactly the feed rows with no client-side role filter', () => {
     seedCampaignWithFifo();
     mockUseCampaignActivityFeed.mockReturnValue(

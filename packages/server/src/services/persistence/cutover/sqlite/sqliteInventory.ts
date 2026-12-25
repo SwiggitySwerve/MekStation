@@ -23,6 +23,7 @@ import {
   encodeSqliteTuple,
   encodeSqliteValue,
   hashSortedLines,
+  quoteIdent,
   sha256Hex,
 } from './sqliteCanonical';
 
@@ -49,10 +50,6 @@ interface IForeignKeyRow {
 
 const INTERNAL_SCHEMA_TABLES = new Set(['sqlite_schema', 'sqlite_temp_schema']);
 const ROWID_ALIASES = ['rowid', 'oid', '_rowid_'];
-
-function quoteIdent(name: string): string {
-  return `"${name.replace(/"/g, '""')}"`;
-}
 
 function iterateRaw(
   db: Database.Database,

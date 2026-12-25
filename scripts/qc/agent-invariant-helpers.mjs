@@ -140,8 +140,11 @@ export const ICON_ARTWORK = [
 const OWN_DRAWING_RE = /<(?:svg|SvgIcon)\b|createElement\(\s*['"]svg['"]/;
 const TEXT_SIGN_RE = /[✓✔✕✖✗✘★☆●▲▼▾▸▶◀⊘＋↔]|\p{Extended_Pictographic}/u;
 
-/** Lines of a component that draw their own icon or use a text sign as one. */
-export function ownIconLines(relFile, content) {
+/**
+ * Lines of a component that draw their own icon or use a text sign as one.
+ * `code` is the file with its comments blanked and its line count kept.
+ */
+export function ownIconLines(relFile, code) {
   if (!relFile.endsWith('.tsx')) return [];
   if (
     ICON_ARTWORK.some((entry) =>
@@ -149,10 +152,6 @@ export function ownIconLines(relFile, content) {
     )
   )
     return [];
-  // Blank out comments but keep the line count.
-  const code = content
-    .replace(/\/\*[\s\S]*?\*\//g, (text) => text.replace(/[^\n]/g, ' '))
-    .replace(/(^|\s)\/\/.*$/gm, '$1');
   return code.split('\n').flatMap((line, index) => {
     if (OWN_DRAWING_RE.test(line))
       return [{ line: index + 1, what: 'drawing' }];

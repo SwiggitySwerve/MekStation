@@ -3,10 +3,8 @@ export type { IMovementCheckForecast } from '@/types/gameplay/TacticalMovementIn
 import type { IGameUnit, IPendingPSR, IUnitGameState } from '@/types/gameplay';
 
 import { DEFAULT_COMPONENT_DAMAGE } from '@/utils/gameplay/gameState/initialization';
-import {
-  calculatePSRModifiers,
-  isGyroDestroyed,
-} from '@/utils/gameplay/pilotingSkillRolls';
+import { isGyroDestroyedForType } from '@/utils/gameplay/gyroRules';
+import { calculatePSRModifiers } from '@/utils/gameplay/pilotingSkillRolls';
 import { legsCannotHold } from '@/utils/gameplay/pilotingSkillRolls/legModifiers';
 import { buildPsrUnitModifierInputs } from '@/utils/gameplay/pilotingSkillRolls/unitModifierInputs';
 
@@ -78,7 +76,7 @@ export function forecastPsrTargetNumber(
   // A QuadVee on its tracks or wheels needs no gyro (Entity.java:8874-8886).
   if (
     input.motiveDamage === undefined &&
-    isGyroDestroyed(input.componentDamage)
+    isGyroDestroyedForType(input.componentDamage, input.gyroType)
   )
     return undefined;
   if (legsCannotHold(input)) return undefined;

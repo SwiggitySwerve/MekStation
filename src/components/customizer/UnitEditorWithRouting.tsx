@@ -394,7 +394,6 @@ export function UnitEditorWithRouting({
                     selectedEquipmentId={selectedEquipmentId}
                     onSelectEquipment={handleSelectEquipment}
                     onNavigate={handleTabChange}
-                    workbench
                   />
                 </MechBuildContext.Provider>
               </div>

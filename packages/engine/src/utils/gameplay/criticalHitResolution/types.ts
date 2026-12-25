@@ -73,9 +73,13 @@ export interface ICriticalEffectOptions {
   readonly secondaryEffects?: boolean;
   /** The hit cockpit has a second seat whose occupant is still alive. */
   readonly secondSeatAlive?: boolean;
+  /** The hit unit's gyro; standard when left out. */
+  readonly gyroType?: string;
 }
 
 export interface ICriticalEdgeOptions {
+  /** The hit unit's gyro; standard when left out. */
+  readonly gyroType?: string;
   readonly pilotAbilities?: readonly string[];
   readonly edgePointsRemaining?: number;
   readonly turn?: number;

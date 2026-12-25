@@ -12,7 +12,6 @@ import {
   getContractPayMultiplier,
   getStartSupportPointsModifier,
   getPeriodicSupportPointsModifier,
-  getAllEffects,
 } from '../standingEffects';
 
 describe('Faction Standing Effects', () => {
@@ -311,108 +310,6 @@ describe('Faction Standing Effects', () => {
         expect(
           getPeriodicSupportPointsModifier(i as FactionStandingLevel),
         ).toBe(expected[i]);
-      }
-    });
-  });
-
-  describe('getAllEffects', () => {
-    it('should return complete FactionStandingEffects object', () => {
-      const effects = getAllEffects(FactionStandingLevel.LEVEL_4);
-      expect(effects).toHaveProperty('negotiation');
-      expect(effects).toHaveProperty('resupplyWeight');
-      expect(effects).toHaveProperty('commandCircuit');
-      expect(effects).toHaveProperty('outlawed');
-      expect(effects).toHaveProperty('batchallDisabled');
-      expect(effects).toHaveProperty('recruitment');
-      expect(effects).toHaveProperty('barracksCost');
-      expect(effects).toHaveProperty('unitMarketRarity');
-      expect(effects).toHaveProperty('contractPay');
-      expect(effects).toHaveProperty('startSupportPoints');
-      expect(effects).toHaveProperty('periodicSupportPoints');
-    });
-
-    it('should have correct structure at Level 0', () => {
-      const effects = getAllEffects(FactionStandingLevel.LEVEL_0);
-      expect(effects.negotiation).toBe(-4);
-      expect(effects.resupplyWeight).toBe(0.0);
-      expect(effects.commandCircuit).toBe(false);
-      expect(effects.outlawed).toBe(true);
-      expect(effects.batchallDisabled).toBe(true);
-      expect(effects.recruitment).toEqual({ tickets: 0, rollModifier: -3 });
-      expect(effects.barracksCost).toBe(3.0);
-      expect(effects.unitMarketRarity).toBe(-3);
-      expect(effects.contractPay).toBe(0.6);
-      expect(effects.startSupportPoints).toBe(-3);
-      expect(effects.periodicSupportPoints).toBe(-4);
-    });
-
-    it('should have correct structure at Level 4 (neutral)', () => {
-      const effects = getAllEffects(FactionStandingLevel.LEVEL_4);
-      expect(effects.negotiation).toBe(0);
-      expect(effects.resupplyWeight).toBe(1.0);
-      expect(effects.commandCircuit).toBe(false);
-      expect(effects.outlawed).toBe(false);
-      expect(effects.batchallDisabled).toBe(false);
-      expect(effects.recruitment).toEqual({ tickets: 3, rollModifier: 0 });
-      expect(effects.barracksCost).toBe(1.0);
-      expect(effects.unitMarketRarity).toBe(0);
-      expect(effects.contractPay).toBe(1.0);
-      expect(effects.startSupportPoints).toBe(0);
-      expect(effects.periodicSupportPoints).toBe(0);
-    });
-
-    it('should have correct structure at Level 8 (honored)', () => {
-      const effects = getAllEffects(FactionStandingLevel.LEVEL_8);
-      expect(effects.negotiation).toBe(4);
-      expect(effects.resupplyWeight).toBe(2.0);
-      expect(effects.commandCircuit).toBe(true);
-      expect(effects.outlawed).toBe(false);
-      expect(effects.batchallDisabled).toBe(false);
-      expect(effects.recruitment).toEqual({ tickets: 6, rollModifier: 3 });
-      expect(effects.barracksCost).toBe(0.75);
-      expect(effects.unitMarketRarity).toBe(3);
-      expect(effects.contractPay).toBe(1.2);
-      expect(effects.startSupportPoints).toBe(3);
-      expect(effects.periodicSupportPoints).toBe(3);
-    });
-
-    it('should return object with all properties defined', () => {
-      const effects = getAllEffects(FactionStandingLevel.LEVEL_4);
-      const keys = Object.keys(effects);
-      expect(keys).toContain('negotiation');
-      expect(keys).toContain('resupplyWeight');
-      expect(keys).toContain('commandCircuit');
-      expect(keys).toContain('outlawed');
-      expect(keys).toContain('batchallDisabled');
-      expect(keys).toContain('recruitment');
-      expect(keys).toContain('barracksCost');
-      expect(keys).toContain('unitMarketRarity');
-      expect(keys).toContain('contractPay');
-      expect(keys).toContain('startSupportPoints');
-      expect(keys).toContain('periodicSupportPoints');
-    });
-
-    it('should return consistent results for all levels', () => {
-      for (let i = 0; i <= 8; i++) {
-        const level = i as FactionStandingLevel;
-        const effects = getAllEffects(level);
-        expect(effects.negotiation).toBe(getNegotiationModifier(level));
-        expect(effects.resupplyWeight).toBe(getResupplyWeightModifier(level));
-        expect(effects.commandCircuit).toBe(hasCommandCircuitAccess(level));
-        expect(effects.outlawed).toBe(isOutlawed(level));
-        expect(effects.batchallDisabled).toBe(isBatchallDisabled(level));
-        expect(effects.recruitment).toEqual(getRecruitmentModifier(level));
-        expect(effects.barracksCost).toBe(getBarracksCostMultiplier(level));
-        expect(effects.unitMarketRarity).toBe(
-          getUnitMarketRarityModifier(level),
-        );
-        expect(effects.contractPay).toBe(getContractPayMultiplier(level));
-        expect(effects.startSupportPoints).toBe(
-          getStartSupportPointsModifier(level),
-        );
-        expect(effects.periodicSupportPoints).toBe(
-          getPeriodicSupportPointsModifier(level),
-        );
       }
     });
   });

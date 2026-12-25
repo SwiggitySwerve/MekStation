@@ -100,7 +100,7 @@ win:
   signExecutable: false
 
 nsis:
-  # Copies matches out of the old install folder before an update removes it.
+  # Copies matches and replays out of the old install folder before an update removes it.
   include: installer/preserve-matches.nsh
   oneClick: false
   perMachine: false
@@ -141,13 +141,8 @@ linux:
         - x64
 
 deb:
-  depends:
-    - gconf2
-    - gconf-service
-    - libnotify4
-    - libappindicator1
-    - libxtst6
-    - libnss3
+  # No `depends` list here: one would replace electron-builder's own, which
+  # names the libraries its Electron needs and recommends the tray library.
   afterInstall: scripts/linux/after-install.sh
   afterRemove: scripts/linux/after-remove.sh
 

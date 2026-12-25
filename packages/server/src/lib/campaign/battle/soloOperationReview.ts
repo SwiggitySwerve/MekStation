@@ -41,7 +41,6 @@ import { saveSoloProgress } from '../authority/soloProgress';
 import { assertSoloWorkspace } from '../authority/soloWorkspace';
 import { materializeSoloDeployment } from './materializeSoloDeployment';
 import { previewSoloEncounter, previewSoloDeployment } from './soloEncounter';
-export { matchReviewedLaunch } from '@/lib/campaign/battle/soloReviewedLaunch';
 export { launchSoloOperation } from './soloEncounter';
 import { soloContracts } from '@/lib/campaign/battle/soloOffers';
 import { buildPilotLookup } from '@/lib/campaign/utils/pilotLookup';

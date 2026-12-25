@@ -23,7 +23,7 @@ import {
   getProtoLocationSlotLimit,
   getProtoLocationWeightLimit,
   protoMountTakesSlot,
-  validateProtoMainGun,
+  getProtoPlacementErrors,
 } from '@/utils/construction/protomech';
 
 import fixture from './fixtures/main-gun-java-verdicts.json';
@@ -225,17 +225,18 @@ describe('pinned Java parity: Main Gun and arm placement', () => {
     const disagreements: string[] = [];
     for (const { key, state } of STATES) {
       const java = JAVA.get(key)!;
-      const result = validateProtoMainGun({
-        tonnage: state.tonnage,
-        chassisType: state.chassisType,
-        equipmentPlacements: state.equipment.map((mount) => ({
+      const errors = getProtoPlacementErrors(
+        state.tonnage,
+        state.chassisType === ProtoChassis.QUAD,
+        state.equipment.map((mount) => ({
           equipmentId: mount.equipmentId,
           location: mount.location,
         })),
-      });
-      if (result.passed === java.illegalEquipmentCombinations) {
+      );
+      const passed = errors.length === 0;
+      if (passed === java.illegalEquipmentCombinations) {
         disagreements.push(
-          `${key}: ours ${result.passed ? 'valid' : 'invalid'}, Java ${java.illegalEquipmentCombinations ? 'invalid' : 'valid'}: ${result.findings.map((f) => f.message).join('; ')}`,
+          `${key}: ours ${passed ? 'valid' : 'invalid'}, Java ${java.illegalEquipmentCombinations ? 'invalid' : 'valid'}: ${errors.join('; ')}`,
         );
       }
     }

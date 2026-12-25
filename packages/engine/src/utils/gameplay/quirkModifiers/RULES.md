@@ -78,8 +78,7 @@ ids do not stack; unknown or differently cased ids do not match.
 
 Session and runner consume this owner after the relevant damage. Normal
 determinations reuse the critical resolver, existing component/event owners,
-and injected dice. The runner's omitted `rollNumber` option keeps the
-forced-single path. Critical limb/head loss uses one shared event
+and injected dice. Critical limb/head loss uses one shared event
 adapter so the zero-damage location removal also survives replay; the extra
 check does not invent another physical damage amount.
 

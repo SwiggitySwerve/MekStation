@@ -153,11 +153,3 @@ export function getRetainedSystemWeightBreakdown(
     armoredComponents: markers.armoredComponents,
   };
 }
-
-export function getRetainedSystemWeight(
-  input: RetainedEquipmentWeightInput,
-): number {
-  const { miscEquipment, ammo, powerAmplifiers, armoredComponents } =
-    getRetainedSystemWeightBreakdown(input);
-  return miscEquipment + ammo + powerAmplifiers + armoredComponents;
-}

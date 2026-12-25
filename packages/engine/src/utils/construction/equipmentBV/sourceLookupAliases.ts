@@ -25,6 +25,10 @@ export const SOURCE_LOOKUP_ALIASES: Readonly<Record<string, string>> = {
   'hyper velocity auto cannon/2': 'hyper-velocity-auto-cannon-2',
   'hyper velocity auto cannon/5': 'hyper-velocity-auto-cannon-5',
   'hyper velocity auto cannon/10': 'hyper-velocity-auto-cannon-10',
+  // ISHVAC2.java:60, ISHVAC5.java:60, ISHVAC10.java:61.
+  ishvac2: 'hyper-velocity-auto-cannon-2',
+  ishvac5: 'hyper-velocity-auto-cannon-5',
+  ishvac10: 'hyper-velocity-auto-cannon-10',
   'binary laser (blazer) cannon': 'blazer-cannon',
   'tsemp cannon': 'tsemp-cannon',
   bajumpjet: 'jump-jet-ba',

@@ -8,4 +8,4 @@ export {
   applyHeatBudget,
 } from './AttackAIWeaponSelection';
 export type { IFireListEntry } from './AttackAIPlanner';
-export { AttackAI, __testing__ } from './AttackAIPlanner';
+export { AttackAI } from './AttackAIPlanner';

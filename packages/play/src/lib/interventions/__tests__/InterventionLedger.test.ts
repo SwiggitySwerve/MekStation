@@ -103,15 +103,6 @@ const combatImplementer: IInterventionLedgerImplementer<
       value: state.value + (record.domainPayload?.delta ?? 0),
     };
   },
-  projectPublic(record): TestPublicEffect {
-    return {
-      summary: record.publicEffect.summary,
-      changedStateRefs: record.publicEffect.changedStateRefs,
-    };
-  },
-  projectPrivate(record): TestPrivateMetadata {
-    return record.privateMetadata;
-  },
 };
 
 describe('InterventionLedger', () => {
@@ -250,21 +241,5 @@ describe('InterventionLedger', () => {
       /already holds intervention record "gm-int-1"/,
     );
     expect(ledger.getRecords()).toHaveLength(1);
-  });
-
-  it('projects the same record differently for public and private viewers', () => {
-    const ledger = new InterventionLedger<CounterState>().register(
-      combatImplementer,
-    );
-    const record = makeRecord();
-
-    expect(ledger.project<TestPublicEffect>(record, 'public')).toEqual({
-      summary: 'Unit armor corrected.',
-      changedStateRefs: ['unit-1'],
-    });
-    expect(ledger.project<TestPrivateMetadata>(record, 'private')).toEqual({
-      reason: 'Correct missed armor damage.',
-      hiddenNotes: 'NPC ambush remains hidden.',
-    });
   });
 });

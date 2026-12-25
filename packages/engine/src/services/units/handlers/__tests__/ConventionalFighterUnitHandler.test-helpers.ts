@@ -7,22 +7,7 @@
 
 import type { IBlkDocument } from '@/types/formats/BlkFormat';
 
-import { AerospaceLocation } from '@/types/construction/UnitLocation';
-import { RulesLevel } from '@/types/enums/RulesLevel';
-import { TechBase } from '@/types/enums/TechBase';
-import { WeightClass } from '@/types/enums/WeightClass';
-import {
-  ConventionalFighterEngineType,
-  AerospaceCockpitType,
-} from '@/types/unit/AerospaceInterfaces';
-import { AerospaceMotionType } from '@/types/unit/BaseUnitInterfaces';
 import { UnitType } from '@/types/unit/BattleMechInterfaces';
-import { ISerializedUnit } from '@/types/unit/UnitSerialization';
-
-import {
-  ConventionalFighterUnitHandler,
-  createConventionalFighterHandler,
-} from '../ConventionalFighterUnitHandler';
 
 // ============================================================================
 // Test Fixtures

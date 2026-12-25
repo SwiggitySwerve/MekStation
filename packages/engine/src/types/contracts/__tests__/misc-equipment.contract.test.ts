@@ -37,12 +37,12 @@ function loadMiscFile(fileName: string): IRawMiscFile {
 }
 
 const FIXTURES = [
-  { file: 'defensive.json', label: 'Defensive', knownDriftIds: [] },
-  { file: 'heat-sinks.json', label: 'Heat Sinks', knownDriftIds: [] },
-  { file: 'jump-jets.json', label: 'Jump Jets', knownDriftIds: [] },
-  { file: 'movement.json', label: 'Movement', knownDriftIds: [] },
-  { file: 'myomer.json', label: 'Myomer', knownDriftIds: [] },
-  { file: 'other.json', label: 'Other (catch-all)', knownDriftIds: [] },
+  { file: 'defensive.json', label: 'Defensive' },
+  { file: 'heat-sinks.json', label: 'Heat Sinks' },
+  { file: 'jump-jets.json', label: 'Jump Jets' },
+  { file: 'movement.json', label: 'Movement' },
+  { file: 'myomer.json', label: 'Myomer' },
+  { file: 'other.json', label: 'Other (catch-all)' },
 ] as const;
 
 describe('MiscEquipmentContract round-trip', () => {
@@ -55,31 +55,17 @@ describe('MiscEquipmentContract round-trip', () => {
         expect(file.items.length).toBeGreaterThan(0);
       });
 
-      it('parses every non-drifting misc item through MiscEquipmentContract', () => {
-        const knownDriftSet = new Set<string>(fixture.knownDriftIds);
+      it('parses every misc item through MiscEquipmentContract', () => {
         const failures: { index: number; id: unknown; issues: unknown }[] = [];
-        const unexpectedlyPassedDrift: unknown[] = [];
 
         file.items.forEach((item, index) => {
           const id = (item as { id?: unknown })?.id;
-          const isKnownDrift = typeof id === 'string' && knownDriftSet.has(id);
           const result = MiscEquipmentContract.safeParse(item);
-
-          if (isKnownDrift) {
-            if (result.success) unexpectedlyPassedDrift.push(id);
-            return;
-          }
           if (!result.success) {
             failures.push({ index, id, issues: result.error.issues });
           }
         });
 
-        if (unexpectedlyPassedDrift.length > 0) {
-          throw new Error(
-            `Items in \`knownDriftIds\` for ${fixture.file} now parse cleanly. ` +
-              `Remove them from \`knownDriftIds\`: ${unexpectedlyPassedDrift.join(', ')}`,
-          );
-        }
         if (failures.length > 0) {
           throw new Error(
             `MiscEquipmentContract.safeParse failed for ${failures.length} item(s) in ${fixture.file}:\n` +

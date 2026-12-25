@@ -4,10 +4,7 @@ import { useMemo } from 'react';
 
 import { GameplayLobbyPanel } from '@/components/gameplay/lobby';
 import { useToast } from '@/components/shared/Toast';
-import {
-  isModeLaunchDisabled,
-  isModeDisabled,
-} from '@/lib/multiplayer/modeAvailability';
+import { isModeDisabled } from '@/lib/multiplayer/modeAvailability';
 import { normalizeRoomCode } from '@/lib/p2p/roomCodes';
 import { useSyncRoomSelector } from '@/lib/p2p/useSyncRoomStore';
 import {
@@ -152,7 +149,7 @@ function AvailableGameplayLobbyPage(): React.ReactElement {
         onReadyChange={setLocalReady}
         onHostSideChange={setHostSide}
         onLaunch={() => {
-          if (isModeLaunchDisabled('p2p')) return;
+          if (isModeDisabled('p2p')) return;
           void launchLobbyMatch({
             launch,
             lobbyState,

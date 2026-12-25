@@ -143,7 +143,7 @@ export async function openLocked(
 }
 
 /** A journey is judged against the star map, which is a download of its own. */
-async function loadStarMapForJourney(
+export async function loadStarMapForJourney(
   intent: CampaignHostCommand,
 ): Promise<void> {
   if (intent.kind === 'AdvanceDay' && intent.payload.travelToSystemId) {
@@ -233,7 +233,6 @@ export async function applyHostIntentLocked(
 export async function creditSalvagePoolLocked(
   host: ICampaignMatchHostLockedContext,
   value: number,
-  reason: string,
 ): Promise<CampaignIntentResult> {
   if (host.isClosed()) return sessionClosed();
   if (!(value > 0) || !Number.isFinite(value)) {
@@ -243,7 +242,6 @@ export async function creditSalvagePoolLocked(
       reason: 'malformed-intent',
     };
   }
-  void reason;
   const outcome = await host.commitEvents([
     {
       type: 'SalvageAllocated',
@@ -267,7 +265,6 @@ export async function applyRosterUnitChangeLocked(
   campaignId: string,
   change: CampaignRosterChangeKind,
   unit: ICampaignRosterUnitChange,
-  intentTag: string,
 ): Promise<CampaignIntentResult> {
   if (host.isClosed()) return sessionClosed();
   if (campaignId !== host.campaignId) {
@@ -277,7 +274,6 @@ export async function applyRosterUnitChangeLocked(
       reason: 'campaign-mismatch',
     };
   }
-  void intentTag;
   const outcome = await host.commitEvents([
     {
       type: 'RosterUnitChanged',

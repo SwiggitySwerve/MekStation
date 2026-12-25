@@ -16,7 +16,6 @@ import {
   NeonOperatorDiagram,
   TacticalHUDDiagram,
   PremiumMaterialDiagram,
-  MegaMekDiagram,
 } from '../armor/variants';
 import { LAMArmorDiagram } from '../armor/variants/LAMArmorDiagram';
 import { QuadArmorDiagram } from '../armor/variants/QuadArmorDiagram';
@@ -143,16 +142,6 @@ export function ArmorDiagramPanel({
           {armorDiagramMode === 'silhouette' &&
             armorDiagramVariant === 'premium-material' && (
               <PremiumMaterialDiagram
-                armorData={armorData}
-                selectedLocation={selectedLocation}
-                unallocatedPoints={unallocatedPoints}
-                footerVisibility={footerVisibility}
-                onLocationClick={onLocationClick}
-              />
-            )}
-          {armorDiagramMode === 'silhouette' &&
-            armorDiagramVariant === 'megamek' && (
-              <MegaMekDiagram
                 armorData={armorData}
                 selectedLocation={selectedLocation}
                 unallocatedPoints={unallocatedPoints}

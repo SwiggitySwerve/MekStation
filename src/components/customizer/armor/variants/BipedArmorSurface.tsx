@@ -2,11 +2,7 @@ import React, { useId } from 'react';
 
 import type { ArmorDiagramVariant } from '@/stores/useCustomizerSettingsStore';
 
-import {
-  getArmorStatusColor,
-  lightenColor,
-  MEGAMEK_COLORS,
-} from '@/utils/armor/armorColors';
+import { getArmorStatusColor, lightenColor } from '@/utils/armor/armorColors';
 
 export const BIPED_ARMOR_INK = { primary: '#ffffff', secondary: '#e2e8f0' };
 
@@ -46,16 +42,13 @@ export function BipedArmorSurface({
   const isGlow = variant === 'neon-operator';
   const isHud = variant === 'tactical-hud';
   const isMetal = variant === 'premium-material';
-  const isPaper = variant === 'megamek';
-  const emptyColor = isPaper
-    ? '#1c1b18'
-    : isGlow
-      ? '#020b12'
-      : isHud
-        ? '#03131e'
-        : isMetal
-          ? '#101d2c'
-          : '#0b1620';
+  const emptyColor = isGlow
+    ? '#020b12'
+    : isHud
+      ? '#03131e'
+      : isMetal
+        ? '#101d2c'
+        : '#0b1620';
   const stroke = selected || focused ? 'var(--accent-primary)' : status;
 
   return (
@@ -105,22 +98,6 @@ export function BipedArmorSurface({
             />
           </pattern>
         )}
-        {isPaper && (
-          <pattern
-            id={textureId}
-            width="6"
-            height="6"
-            patternUnits="userSpaceOnUse"
-          >
-            <circle
-              cx="2"
-              cy="2"
-              r="0.65"
-              fill={MEGAMEK_COLORS.OUTLINE}
-              opacity="0.3"
-            />
-          </pattern>
-        )}
       </defs>
       <path
         data-armor-plate={location}
@@ -140,7 +117,7 @@ export function BipedArmorSurface({
           isGlow ? { filter: `drop-shadow(0 0 4px ${status})` } : undefined
         }
       />
-      {(isGlow || isHud || isMetal || isPaper) && (
+      {(isGlow || isHud || isMetal) && (
         <path
           d={path}
           fill={`url(#${textureId})`}

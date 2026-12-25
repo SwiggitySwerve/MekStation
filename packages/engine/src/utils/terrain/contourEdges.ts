@@ -60,8 +60,10 @@ function hexVertices(
  * Compute contour segments for the edges of hex `coord` given:
  * - `centerPixel`: the pixel position of `coord` (from `hexToPixel`).
  * - `ownElevation`: the elevation of `coord`.
- * - `neighborElevations`: elevations of `coord`'s 6 neighbors in the
- *   same ordering as `hexNeighbors` (N, NE, SE, S, SW, NW).
+ * - `neighborElevations`: per side of the hex, the elevation of the
+ *   neighbor across it. Side i runs between vertex i and vertex i+1; with y
+ *   down that is SE, S, SW, NW, N, NE. The caller puts its neighbors in this
+ *   order.
  *
  * Returns one segment per edge where |delta| >= 1.
  */
@@ -80,11 +82,6 @@ export function contourSegmentsFor(
 
   const segments: IContourSegment[] = [];
 
-  // `hexNeighbors` returns N, NE, SE, S, SW, NW. For a flat-top hex,
-  // edges 0..5 (between vertex i and i+1) correspond to neighbor
-  // directions in the same clockwise order starting from the right —
-  // we align them directly because both iterate 6-fold in the same
-  // rotation sense.
   for (const [edgeIndex, start] of verts.entries()) {
     const neighborElev = neighborElevations[edgeIndex];
     if (neighborElev == null) continue;

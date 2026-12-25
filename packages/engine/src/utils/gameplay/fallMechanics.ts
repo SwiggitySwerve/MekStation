@@ -26,6 +26,7 @@ import {
   rollD6,
 } from './hitLocation';
 import { hasPilotingAptitude, rollSkillDice } from './naturalAptitude';
+import { splitPhysicalDamageIntoClusters } from './physicalAttacks/physicalHitTable';
 
 // =============================================================================
 // Types
@@ -145,25 +146,6 @@ export function fallDamageParts(
     : { surface: halved(height - waterDepth), bottom: halved(waterDepth) };
 }
 
-/**
- * Split total damage into 5-point clusters.
- * Each cluster is applied to a separate hit location.
- *
- * Example: 18 damage = [5, 5, 5, 3]
- */
-export function splitIntoClusters(totalDamage: number): readonly number[] {
-  const clusters: number[] = [];
-  let remaining = totalDamage;
-
-  while (remaining > 0) {
-    const clusterSize = Math.min(5, remaining);
-    clusters.push(clusterSize);
-    remaining -= clusterSize;
-  }
-
-  return clusters;
-}
-
 // =============================================================================
 // Full Fall Resolution
 // =============================================================================
@@ -191,8 +173,8 @@ export function resolveFall(
   );
   let edgePointsRemaining = options.edge?.edgePointsRemaining;
   const clusters = [
-    ...splitIntoClusters(surface),
-    ...splitIntoClusters(bottom),
+    ...splitPhysicalDamageIntoClusters(surface),
+    ...splitPhysicalDamageIntoClusters(bottom),
   ].map((damage): IFallDamageCluster => {
     const hit = determineHitLocation(arc, diceRoller, {
       isTripod: options.isTripod,

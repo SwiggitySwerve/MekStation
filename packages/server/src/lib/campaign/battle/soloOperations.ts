@@ -34,7 +34,8 @@ import { soloOptionsOf } from '../authority/soloOptions';
 import { soloRecoveryQuotes } from '../authority/soloRecovery';
 import { assertSoloWorkspace } from '../authority/soloWorkspace';
 import { readSoloEncounterSnapshot } from './soloEncounter';
-import { matchReviewedLaunch, vaultSoloContracts } from './soloOperationReview';
+import { vaultSoloContracts } from './soloOperationReview';
+import { matchReviewedLaunch } from './soloReviewedLaunch';
 export {
   prepareSoloOperation,
   launchSoloOperation,

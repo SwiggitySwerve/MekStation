@@ -13,7 +13,6 @@ import type {
   HeatPhaseUnitContext,
 } from '../gameSessionHeat.types';
 
-import { buildDefaultCriticalSlotManifest } from '../criticalHitResolution';
 import { type DiceRoller } from '../diceTypes';
 import {
   createHeatGeneratedEvent,
@@ -154,7 +153,6 @@ function makeUnitContext(
 
 const DISABLED_CRITICAL_CONTEXT: HeatCriticalContext = {
   enabled: false,
-  getOrSeedCriticalManifest: () => buildDefaultCriticalSlotManifest(),
   heatCriticalD6Roller: () => 4,
   maxTechCriticalLocationRoller: () => 0,
 };

@@ -119,14 +119,13 @@ beforeEach(() => {
 afterEach(() => jest.restoreAllMocks());
 
 describe('useCampaignStore outcome queue persistence/events', () => {
-  it.each(['dequeue', 'review'])(
+  it.each(['review'])(
     'does not resurrect an outcome removed by %s when its campaign is loaded again',
-    (action) => {
+    () => {
       const store = createCampaignStore();
       store.getState().createCampaign('Drain Queue', 'mercenary');
       store.getState().enqueueOutcome(makeOutcome('drained'));
-      if (action === 'dequeue') store.getState().dequeueOutcome('drained');
-      else store.getState().markBattleReviewed('drained');
+      store.getState().markBattleReviewed('drained');
       // A restarted app: a new store rehydrates the saved campaign.
       const reloaded = createCampaignStore();
       expect(reloaded.getState().pendingBattleOutcomes).toEqual([]);

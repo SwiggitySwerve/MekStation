@@ -30,7 +30,6 @@ export interface ICoverShotCoverBadge {
   /** The known LOS blocker, else the target hex. */
   readonly anchor: IHexCoordinate;
   readonly at: 'blocker' | 'target';
-  readonly reason?: string;
 }
 
 export interface ICoverShotTerrainBadge {
@@ -39,7 +38,6 @@ export interface ICoverShotTerrainBadge {
   readonly kind: ShotCoverKind;
   readonly label: 'Woods' | 'Smoke' | 'Terrain';
   readonly anchor: IHexCoordinate;
-  readonly reason?: string;
 }
 
 export interface ICoverShotModel {
@@ -117,7 +115,6 @@ function coverBadge(combat: ICombatRangeHex): ICoverShotCoverBadge | undefined {
     kind,
     anchor: blocker ?? combat.hex,
     at: blocker ? 'blocker' : 'target',
-    reason: combat.targetHullDownReason ?? combat.targetCoverReason,
   };
 }
 

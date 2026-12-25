@@ -37,6 +37,7 @@ function OrderStep({
 }): React.ReactElement {
   const { session } = view;
   const phase = session.currentState.phase;
+  if (view.shellMode === 'gm') return <>Game Master Tools</>;
   if (phase === GamePhase.PhysicalAttack) return <>Melee orders</>;
   if (!decision) return <>Orders</>;
   const { nextStep, selected, affordableBudgets } = decision;
@@ -128,7 +129,8 @@ export function BattleControls({
   stepsFolded,
 }: IControls & {
   readonly history: React.ReactNode;
-  readonly passOnly: boolean;
+  /** Why the unit can only pass now, in a word or two. */
+  readonly passOnly: string | undefined;
   readonly passControl?: TacticalTurnRailProps['passControl'];
   readonly decision: MovementDecision;
   readonly facingHost: BattlePanelHost;
@@ -153,6 +155,7 @@ export function BattleControls({
   const local = commandsActiveUnit(view);
   const trigger = battlePanelTrigger(panel, show);
   const firingPhase = state.phase === GamePhase.WeaponAttack;
+  const gmTools = view.shellMode === 'gm';
   const moving = !!decision && !passOnly;
   const checks = moving ? decision.rollCount : 0;
   const warningLabel = `Review ${checks} piloting roll${checks === 1 ? '' : 's'}`;
@@ -161,7 +164,7 @@ export function BattleControls({
     desktop: surface?.desktop === true,
     choosing,
     shooting: !!shooting,
-    passOnly,
+    passOnly: !!passOnly,
   });
   return (
     <div
@@ -233,7 +236,7 @@ export function BattleControls({
             data-testid="compact-pass"
             className={styles.passTurn}
           >
-            {passOnly && <small>Evading</small>}
+            {passOnly && <small>{passOnly}</small>}
             <PassActivation control={passControl} />
           </div>
         )}
@@ -258,7 +261,7 @@ export function BattleControls({
           state.status !== GameStatus.Completed &&
           !choosing &&
           !shooting &&
-          (!firingPhase || (!!advance && !local)) &&
+          (gmTools || !firingPhase || (!!advance && !local)) &&
           (local || !advance ? (
             <button
               type="button"
@@ -296,7 +299,7 @@ export function BattleControls({
                 >
                   {passOnly ? (
                     <>
-                      Pass<small>Evading</small>
+                      Pass<small>{passOnly}</small>
                     </>
                   ) : (
                     <OrderStep view={view} decision={decision} />
@@ -308,11 +311,13 @@ export function BattleControls({
               ) : (
                 <AppIcon
                   name={
-                    state.phase === GamePhase.PhysicalAttack
-                      ? 'mech'
-                      : panel === 'orders'
-                        ? 'chevron-down'
-                        : 'chevron-up'
+                    gmTools
+                      ? 'edit'
+                      : state.phase === GamePhase.PhysicalAttack
+                        ? 'mech'
+                        : panel === 'orders'
+                          ? 'chevron-down'
+                          : 'chevron-up'
                   }
                   size="inline"
                 />

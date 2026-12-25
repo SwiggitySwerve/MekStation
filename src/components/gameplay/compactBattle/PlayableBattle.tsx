@@ -17,7 +17,10 @@ import { AutomaticStepsStrip } from '../automaticSteps/AutomaticStepsStrip';
 import { GameplayTopBand } from '../GameplayLayout.topBand';
 import { HotkeyHelpOverlay } from '../help/HotkeyHelpOverlay';
 import { movementDecision } from '../MovementIntentComposer/movementDecision';
-import { attackPassReason } from '../turnSequence/turnPresentation';
+import {
+  attackPassLabel,
+  attackPassReason,
+} from '../turnSequence/turnPresentation';
 import { BattleControls, passStandsInRow } from './BattleControls';
 import { BattlePanelContent } from './BattlePanelContent';
 import { BattleSurface } from './BattleSurface';
@@ -52,6 +55,10 @@ function BattleRoster({
   const { canFocus, focusUnit, inspect } = panels.surface;
   const selectFromRoster = (id: string | null) => {
     if (!id) return;
+    if (view.shellMode === 'gm') {
+      view.onUnitSelect(id);
+      return;
+    }
     if (canFocus(id)) focusUnit(id);
     else if (
       session.currentState.status === GameStatus.Active &&
@@ -161,7 +168,7 @@ export function PlayableBattle(game: IPlayableBattleProps): React.ReactElement {
       setFeedback={setFeedback}
       setSystems={setSystems}
       stepsFolded={stepsFolded}
-      passOnly={!!passReason}
+      passOnly={passReason ? attackPassLabel(passReason) : undefined}
       passControl={game.passControl}
       view={view}
       choosing={choosing}
@@ -176,6 +183,7 @@ export function PlayableBattle(game: IPlayableBattleProps): React.ReactElement {
         ...shots,
         hud,
         desktop: !compact,
+        gmTools: view.shellMode === 'gm',
         serverMode: view.serverBattle?.mode,
         commandGate: view.commandGate,
         fullscreen: game.fullscreen,

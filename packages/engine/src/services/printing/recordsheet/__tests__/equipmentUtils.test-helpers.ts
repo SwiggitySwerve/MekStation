@@ -9,13 +9,6 @@ import { RulesLevel } from '@/types/enums/RulesLevel';
 import { TechBase } from '@/types/enums/TechBase';
 import { WeaponCategory, type IWeapon } from '@/types/equipment';
 
-import {
-  getDamageCode,
-  formatMissileDamage,
-  lookupWeapon,
-  isUnhittableEquipmentName,
-} from '../equipmentUtils';
-
 /**
  * Helper to create a mock weapon for testing
  */

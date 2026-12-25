@@ -393,14 +393,3 @@ export function createAerospaceCombatState(params: {
     baseMaxThrust: params.maxThrust,
   };
 }
-
-/**
- * Clamp `currentSI` so it never exceeds `maxSI` (repair events, future).
- * Returns a new state object.
- */
-export function clampSI(state: IAerospaceCombatState): IAerospaceCombatState {
-  if (state.currentSI <= state.maxSI) {
-    return state;
-  }
-  return { ...state, currentSI: state.maxSI };
-}

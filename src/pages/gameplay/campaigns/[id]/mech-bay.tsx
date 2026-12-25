@@ -139,7 +139,7 @@ export default function MechBayPage(): React.ReactElement {
     readonly IUnitIndexEntry[]
   >([]);
   const [savedDesigns, setSavedDesigns] = useState<
-    readonly { id: string; tonnage: number; battleValue?: number }[]
+    readonly { id: string; tonnage: number }[]
   >([]);
 
   const [customBattleValues, setCustomBattleValues] =
@@ -180,9 +180,7 @@ export default function MechBayPage(): React.ReactElement {
         .then((rows) =>
           rows.flatMap((row) => {
             if (!row.id || row.tonnage <= 0) return [];
-            const battleValue =
-              'bv' in row && typeof row.bv === 'number' ? row.bv : undefined;
-            return [{ id: row.id, tonnage: row.tonnage, battleValue }];
+            return [{ id: row.id, tonnage: row.tonnage }];
           }),
         )
         .catch(() => []);
@@ -218,7 +216,6 @@ export default function MechBayPage(): React.ReactElement {
     campaign,
     authority: readinessAuthority,
     repairBay,
-    maxUnits: 4,
     baseCampaignHref: `/gameplay/campaigns/${encodeURIComponent(campaign.id)}`,
   });
   const readinessByUnitId = new Map(

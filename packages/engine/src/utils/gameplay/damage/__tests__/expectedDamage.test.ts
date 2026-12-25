@@ -5,7 +5,6 @@
 import type { IWeapon } from '@/simulation/ai/types';
 
 import {
-  clusterHitsVariance,
   clusterHitStats,
   expectedClusterHits,
   TWO_D6_PROBABILITY_MASS,
@@ -89,7 +88,12 @@ describe('expectedClusterHits cached table', () => {
 
   it('has positive variance for every cluster size (any rack with hit spread)', () => {
     for (const size of [2, 3, 4, 5, 6, 7, 8, 9, 10, 12, 15, 20]) {
-      expect(clusterHitsVariance[size]).toBeGreaterThan(0);
+      const rack = makeWeapon({
+        id: `lrm-${size}`,
+        name: `LRM ${size}`,
+        damage: size,
+      });
+      expect(clusterHitStats(rack).stddev).toBeGreaterThan(0);
     }
   });
 

@@ -6,7 +6,7 @@ import type {
 } from '@/types/gameplay';
 import type { IMovementCostContext } from '@/utils/gameplay/movement/costContext';
 
-import { GameEventType, GamePhase, MovementType } from '@/types/gameplay';
+import { GameEventType, MovementType } from '@/types/gameplay';
 import { missionExitEdge } from '@/utils/gameplay/objectives/battleMission';
 import { chooseBestPhysicalAttack } from '@/utils/gameplay/physicalAttacks';
 
@@ -64,7 +64,6 @@ import {
   computeMovementHeat,
   computeRetreatSignals,
   createVoluntaryGoProneEvent,
-  VITAL_COMPONENT_TYPES,
 } from './BotPlayerRetreatSignals';
 import {
   expectedVolleyDamage,
@@ -913,14 +912,3 @@ export class BotPlayer implements IAIPlayer {
  * than importing it to keep the BotPlayer module free of grid /
  * hex utility deps. Behavior must stay in sync with that helper.
  */
-
-/**
- * Per `wire-bot-ai-helpers-and-capstone`: re-export the phase enum and
- * vital-component constants so test suites can assert on them without
- * reaching into the private internals.
- */
-export const __testing__ = {
-  computeRetreatSignals,
-  VITAL_COMPONENT_TYPES,
-  GamePhase,
-};

@@ -583,7 +583,7 @@ describe('CampaignSaveStatusCard pending-write conflict', () => {
     expect(
       screen.getByRole('button', { name: 'Use Server Version' }),
     ).toBeInTheDocument();
-    act(() => store.getState().dequeueOutcome('conflicted-battle'));
+    act(() => store.getState().markBattleReviewed('conflicted-battle'));
     expect(
       screen.queryByTestId('campaign-conflict-battle-warning'),
     ).not.toBeInTheDocument();

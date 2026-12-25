@@ -10,6 +10,7 @@ import type {
 } from '@/types/gameplay';
 
 import { RangeBracket } from '@/types/gameplay';
+import { plural } from '@/utils/formatting/plural';
 import { getLiveWeaponLegality } from '@/utils/gameplay/attackLegality';
 import { projectCommittedAttack } from '@/utils/gameplay/combatProjection.committedAttack';
 import { weaponsWithArrays } from '@/utils/gameplay/machineGunArrays';
@@ -55,7 +56,7 @@ function readyNote(
     `${getTwoD6HitProbability(toHit, aptitude)}%`,
     ...(option.minimumRangePenalty ? ['Minimum range'] : []),
     ...(option.ammoRemaining !== undefined
-      ? [`${option.ammoRemaining} rounds`]
+      ? [plural(option.ammoRemaining, 'round')]
       : []),
   ].join(' · ');
 }

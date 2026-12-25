@@ -16,7 +16,7 @@ import {
   type UnitState,
 } from '@/unit-editor/unitState';
 import { calculateInternalStructure } from '@/utils/construction/constructionRules/components';
-import { calculateStructuralWeight as buildWeight } from '@/utils/construction/constructionRules/tonnage';
+import { getMechWeightBreakdown } from '@/utils/construction/constructionRules/tonnage';
 import { validateConstruction } from '@/utils/construction/constructionRules/validation';
 import { calculateStructureWeight } from '@/utils/construction/structureCalculations';
 
@@ -312,7 +312,11 @@ test('the construction step forwards context and preserves the owner mass', () =
 });
 
 test.each([
-  ['construction weight aggregate', buildWeight],
+  [
+    'construction weight aggregate',
+    (config: Parameters<typeof validateConstruction>[0]) =>
+      getMechWeightBreakdown(config, 0),
+  ],
   ['construction validation steps', validateConstruction],
 ] as const)('%s forwards the complete build context', (_name, calculate) => {
   const state = stateFor();
