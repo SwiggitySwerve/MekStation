@@ -33,6 +33,20 @@ export function canHideInformation(layout: TeamLayout): boolean {
   return hasTwoSides(layout);
 }
 
+/**
+ * Whether one player may hold these sides. With hidden information they would
+ * see what each of them knows, so there everyone holds one side at most.
+ */
+export function mayHoldSides(
+  sides: readonly string[],
+  hidesInformation: boolean,
+): boolean {
+  return !hidesInformation || new Set(sides).size < 2;
+}
+
+export const HIDDEN_INFORMATION_ONE_SIDE_EACH =
+  'With hidden information each player holds one side.';
+
 /** Whether a match set up like this hides anything. */
 export const hidesInformation = ({
   layout,

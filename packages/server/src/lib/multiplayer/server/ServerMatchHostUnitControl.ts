@@ -10,7 +10,9 @@
  * server and a replay both know who commanded what.
  *
  * In a hosted match a side whose last player is gone still concedes; with
- * more than one other side left they fight on without it. A seat given to the
+ * more than one other side left they fight on without it. When nobody else
+ * plays, the battle waits for the player instead: there is no one to win it.
+ * A seat given to the
  * computer is the computer's for good, which is recorded in the same way.
  */
 import { createHash } from 'node:crypto';
@@ -185,43 +187,47 @@ export class ServerMatchHostUnitControl {
     );
   };
 
-  /** The side the player brought units to. */
-  sideOf(playerId: string): GameSide | undefined {
-    const own = Array.from(this.crew?.owners ?? []).find(
-      ([, owner]) => owner === playerId,
+  /** The sides the player brought units to. */
+  private sidesOf(playerId: string): readonly GameSide[] {
+    const { units } = this.host.session().currentState;
+    return Array.from(
+      new Set(
+        Array.from(this.crew?.owners ?? []).flatMap(([unitId, owner]) => {
+          const side = owner === playerId ? units[unitId]?.side : undefined;
+          return side ? [side] : [];
+        }),
+      ),
     );
-    return own && this.host.session().currentState.units[own[0]]?.side;
-  }
-
-  /** Others who brought units to a side on which the player did. */
-  private teammatesOf(playerId: string): readonly string[] {
-    const side = this.sideOf(playerId);
-    return side
-      ? this.playersOf(side).filter((other) => other !== playerId)
-      : [];
   }
 
   /**
-   * The player is not waited for any longer. False when their units stay
-   * without a commander for good, so that the side has to concede: never in
-   * a mission, and in a hosted match when `mayReturn` holds for no teammate.
+   * The player is not waited for any longer. Returns the sides whose units
+   * stay without a commander for good, so that they have to concede: none in
+   * a mission or when nobody else plays, and in a hosted match those where
+   * `mayReturn` holds for no teammate. Null when the crew is unknown.
    */
   noteLost(
     playerId: string,
     mayReturn: (playerId: string) => boolean,
-  ): boolean {
-    if (!this.crew) return false;
+  ): readonly GameSide[] | null {
+    if (!this.crew) return null;
     const connected = this.host.connectedSince();
-    if (
-      this.crew.slots !== null &&
-      !connected.has(playerId) &&
-      !this.teammatesOf(playerId).some(
-        (other) => connected.has(other) || mayReturn(other),
-      )
-    )
-      return false;
-    if (!connected.has(playerId)) this.lost.add(playerId);
-    return true;
+    if (connected.has(playerId)) return [];
+    const others = this.commanders().filter((other) => other !== playerId);
+    const sides = this.sidesOf(playerId);
+    const alone =
+      this.crew.slots === null || others.length === 0
+        ? []
+        : sides.filter(
+            (side) =>
+              !this.playersOf(side).some(
+                (other) =>
+                  other !== playerId &&
+                  (connected.has(other) || mayReturn(other)),
+              ),
+          );
+    if (alone.length < sides.length) this.lost.add(playerId);
+    return alone;
   }
 
   /**
@@ -342,23 +348,20 @@ export class ServerMatchHostUnitControl {
   }
 
   /**
-   * Whether two or more other sides fight on when this player is gone for
-   * good. False when the concession ends the battle.
+   * Whether two or more sides fight on without these. False when their
+   * concession ends the battle.
    */
-  sideLeaving(playerId: string): boolean {
-    const side = this.sideOf(playerId);
+  fightsOnWithout(sides: readonly GameSide[]): boolean {
     const standing = sidesStanding(this.host.session().currentState);
-    return (
-      side !== undefined &&
-      standing.filter((other) => other !== side).length > 1
-    );
+    return standing.filter((side) => !sides.includes(side)).length > 1;
   }
 
   /** Commits that a side gives up. Runs inside the match queue. */
   async concede(side: GameSide): Promise<void> {
     const ctx = this.host.context();
-    const { status } = this.host.session().currentState;
-    if (ctx.closed || status !== GameStatus.Active) return;
+    const { currentState } = this.host.session();
+    if (ctx.closed || currentState.status !== GameStatus.Active) return;
+    if (!sidesStanding(currentState).includes(side)) return;
     await this.commit(ctx, side, (scratch) => scratch.concede(side));
   }
 

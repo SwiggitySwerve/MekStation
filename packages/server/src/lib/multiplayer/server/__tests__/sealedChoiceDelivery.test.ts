@@ -29,7 +29,7 @@ import {
   handleGraceTimeout,
   type IServerMatchHostReconnectContext,
 } from '@/lib/multiplayer/server/ServerMatchHostReconnectLifecycle';
-import { sideOfPlayer } from '@/lib/multiplayer/server/sideAssignments';
+import { sidesOfPlayer } from '@/lib/multiplayer/server/sideAssignments';
 import { readUnitOwners } from '@/lib/multiplayer/unitCommand';
 import spectateHandler from '@/pages/api/multiplayer/matches/[id]/spectate';
 import { SeededRandom } from '@/simulation/core/SeededRandom';
@@ -940,22 +940,18 @@ describe('same-side sealed declaration delivery', () => {
   });
 });
 
-describe('first player assignment compatibility', () => {
-  it('finds both teammates independently and preserves the first match for duplicate players', () => {
+describe('the sides of a player', () => {
+  it('finds teammates independently and every side of one who holds several', () => {
     const assignments = [
       { playerId: 'a', side: 'player' },
       { playerId: 'b', side: 'player' },
       { playerId: 'b', side: 'opponent' },
     ];
-    expect(sideOfPlayer(assignments, 'a')).toBe('player');
-    expect(sideOfPlayer(assignments, 'b')).toBe('player');
-    expect(sideOfPlayer([{ playerId: 'a', side: 'opponent' }], 'a')).toBe(
-      'opponent',
-    );
-    expect(sideOfPlayer(assignments, 'missing')).toBeUndefined();
-    expect(sideOfPlayer(undefined, 'a')).toBeUndefined();
-    expect(sideOfPlayer(null, 'a')).toBeUndefined();
-    expect(sideOfPlayer([], 'a')).toBeUndefined();
+    expect(sidesOfPlayer(assignments, 'a')).toEqual(['player']);
+    expect(sidesOfPlayer(assignments, 'b')).toEqual(['player', 'opponent']);
+    expect(sidesOfPlayer(assignments, 'missing')).toEqual([]);
+    expect(sidesOfPlayer(undefined, 'a')).toEqual([]);
+    expect(sidesOfPlayer(null, 'a')).toEqual([]);
   });
 });
 describe('mission membership modes', () => {

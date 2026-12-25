@@ -1,6 +1,6 @@
 /**
  * Planner capabilities for a hosted lobby match: the seat this identity
- * occupies names the side, and a lobby match records no campaign
+ * occupies names the side (several for a shared computer), and a lobby match records no campaign
  * assignments, so built-ins adapt as the host adapts them.
  */
 import { useMemo } from 'react';
@@ -12,7 +12,7 @@ import {
   NO_ASSIGNED_CATALOG_UNITS,
   type IHostedBattleRoster,
 } from '@/lib/multiplayer/hostedMovementCapabilities';
-import { localSideFromSeats } from '@/lib/multiplayer/turnOwnership';
+import { localSidesFromSeats } from '@/lib/multiplayer/turnOwnership';
 
 import { useHostedBattleRoster } from './useHostedMovementCapabilities';
 
@@ -22,7 +22,7 @@ export function useLobbyBattleRoster(
   playerId: string | undefined,
 ): IHostedBattleRoster | undefined {
   const viewer = useMemo(
-    () => (seats ? localSideFromSeats(seats, playerId) : null),
+    () => localSidesFromSeats(seats ?? [], playerId),
     [seats, playerId],
   );
   return useHostedBattleRoster({

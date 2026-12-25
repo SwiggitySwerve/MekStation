@@ -22,7 +22,10 @@
  *     Eligibility changes cannot move a numeric cursor past a pending actor.
  */
 
-import { battleSidesOfSeats } from '@/lib/multiplayer/server/sideAssignments';
+import {
+  sideAssignmentsOfSeats,
+  sidesOfPlayer,
+} from '@/lib/multiplayer/server/sideAssignments';
 import {
   GamePhase,
   GameSide,
@@ -62,11 +65,22 @@ export function localSideFromSeats(
   seats: readonly IMatchSeat[],
   playerId: string | null | undefined,
 ): GameSide | null {
-  if (!playerId) return null;
-  const playing = seats.filter(isPlayingSeat);
-  const ownSeat = playing.find((seat) => seat.occupant?.playerId === playerId);
-  if (!ownSeat) return null;
-  return battleSidesOfSeats(playing).get(ownSeat.side) ?? null;
+  return localSidesFromSeats(seats, playerId)[0] ?? null;
+}
+
+/**
+ * Every side the local player controls, in seat order: more than one for a
+ * host whose friends play at the same computer.
+ */
+export function localSidesFromSeats(
+  seats: readonly IMatchSeat[],
+  playerId: string | null | undefined,
+): readonly GameSide[] {
+  if (!playerId) return [];
+  return sidesOfPlayer(
+    sideAssignmentsOfSeats(seats.filter(isPlayingSeat)),
+    playerId,
+  );
 }
 
 // =============================================================================

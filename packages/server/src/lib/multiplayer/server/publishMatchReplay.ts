@@ -15,7 +15,7 @@ import type {
   GameSide,
 } from '@/types/gameplay';
 
-import { playerLabel } from '@/lib/multiplayer/playerLabel';
+import { seatPlayerLabel } from '@/lib/multiplayer/playerLabel';
 import { hasCommittedGameEnded } from '@/lib/multiplayer/server/matchTerminalEvent';
 import { battleSidesOfSeats } from '@/lib/multiplayer/server/sideAssignments';
 import { stampReplayBvTotal } from '@/lib/replay-library/eventMetadata';
@@ -153,7 +153,7 @@ function sideNames(
         seats
           .filter((seat) => sides.get(seat.side) === side)
           .map((seat) =>
-            seat.kind === 'ai' ? 'Computer' : playerLabel(seat.occupant),
+            seat.kind === 'ai' ? 'Computer' : seatPlayerLabel(seat, seats),
           ),
       ),
     ).join(' and ');

@@ -23,7 +23,10 @@ import type {
 } from '@/lib/multiplayer/server/ServerMatchHostIntent';
 import type { IServerMatchHostLobbyContext } from '@/lib/multiplayer/server/ServerMatchHostLobbyIntents';
 import type { IMatchSocket } from '@/lib/multiplayer/server/ServerMatchSocketTypes';
-import type { IGameEvent } from '@/types/gameplay/GameSessionInterfaces';
+import type {
+  GameSide,
+  IGameEvent,
+} from '@/types/gameplay/GameSessionInterfaces';
 import type { IPlayerRef } from '@/types/multiplayer/Player';
 import type {
   IEventMessage,
@@ -63,8 +66,8 @@ export interface IServerMatchHostInternals extends IServerMatchHostCaptureContex
   readonly closeMatch: () => Promise<void>;
   readonly maybeResume: () => boolean;
   /** Co-op missions: a teammate takes over instead of a concession. */
-  readonly takeOverUnits: (playerId: string) => boolean;
-  readonly leaveFreeForAll: (playerId: string) => boolean;
+  readonly takeOverUnits: (playerId: string) => readonly GameSide[] | null;
+  readonly leaveFreeForAll: (sides: readonly GameSide[]) => boolean;
   readonly takeOverSeat: IServerMatchHostLobbyContext['takeOverSeat'];
   readonly noteSeatReplaced: IServerMatchHostLobbyContext['noteSeatReplaced'];
   readonly commitConcession: IServerMatchHostLobbyContext['commitConcession'];

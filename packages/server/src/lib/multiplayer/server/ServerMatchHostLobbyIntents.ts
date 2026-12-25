@@ -2,7 +2,6 @@ import type { InteractiveSession } from '@/engine/InteractiveSession';
 import type {
   IMatchMeta,
   IMatchStore,
-  ISideAssignment,
 } from '@/lib/multiplayer/server/IMatchStore';
 import type { PendingPeerTracker } from '@/lib/multiplayer/server/reconnection/PendingPeerTracker';
 import type { IServerMatchHostCaptureContext } from '@/lib/multiplayer/server/ServerMatchHostCaptureContext';
@@ -29,8 +28,8 @@ import {
   type LobbyIntentKind,
 } from '@/lib/multiplayer/server/matchIntentKinds';
 import {
-  battleSidesOfSeats,
-  sideOfPlayer,
+  sideAssignmentsOfSeats,
+  sidesOfPlayer,
 } from '@/lib/multiplayer/server/sideAssignments';
 import {
   mayTakeOverSeat,
@@ -386,7 +385,7 @@ export async function handleLobbyIntent(
       return {
         seats: mutation.seats,
         playerIds: lobbyPlayerIds(mutation.seats),
-        sideAssignments: lobbySideAssignments(
+        sideAssignments: sideAssignmentsOfSeats(
           mutation.seats,
           battle?.units ?? meta.unitBootstrap,
         ),
@@ -482,20 +481,22 @@ function losingSides(
         | 'side-not-played'
         | 'forfeit-needs-the-rival-side-missing';
     } {
-  const hostSide = sideOfPlayer(meta.sideAssignments, meta.hostPlayerId);
+  const hostSides = sidesOfPlayer(
+    meta.sideAssignments,
+    meta.hostPlayerId,
+  ) as readonly GameSide[];
   if (meta.coopMission) {
-    if (hostSide === undefined) return { refusal: 'side-not-played' };
-    return { sides: [hostSide as GameSide] };
+    if (hostSides.length === 0) return { refusal: 'side-not-played' };
+    return { sides: hostSides };
   }
   const awaited = awaitedSlots(ctx);
-  const present = new Set<GameSide | undefined>([hostSide as GameSide]);
+  const present = new Set(hostSides);
   const missing = new Set<GameSide>();
   for (const { kind, occupant, slotId } of meta.seats ?? []) {
     if (kind !== 'human' || occupant === null) continue;
-    const side = sideOfPlayer(meta.sideAssignments, occupant.playerId);
-    if (side === undefined) continue;
-    if (awaited.includes(slotId)) missing.add(side as GameSide);
-    else present.add(side as GameSide);
+    const group = awaited.includes(slotId) ? missing : present;
+    for (const side of sidesOfPlayer(meta.sideAssignments, occupant.playerId))
+      group.add(side as GameSide);
   }
   const sides = Array.from(missing).filter((side) => !present.has(side));
   return sides.length > 0
@@ -657,23 +658,4 @@ function lobbyPlayerIds(seats: readonly IMatchSeat[]): string[] {
         .filter((playerId): playerId is string => Boolean(playerId)),
     ),
   );
-}
-
-function lobbySideAssignments(
-  seats: readonly IMatchSeat[],
-  units: IMatchMeta['unitBootstrap'],
-): ISideAssignment[] {
-  const battleSides = battleSidesOfSeats(seats, units);
-  const assignments: ISideAssignment[] = [];
-  const assigned = new Set<string>();
-
-  for (const seat of seats) {
-    const playerId = seat.kind === 'human' ? seat.occupant?.playerId : null;
-    const side = battleSides.get(seat.side);
-    if (!playerId || !side || assigned.has(playerId)) continue;
-    assigned.add(playerId);
-    assignments.push({ playerId, side });
-  }
-
-  return assignments;
 }

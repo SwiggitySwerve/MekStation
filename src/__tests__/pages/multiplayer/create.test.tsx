@@ -17,6 +17,7 @@ import {
   updateMatchDraft,
 } from '@/lib/multiplayer/client/matchDraft';
 import { buildHostGameUnitFromAdapted } from '@/lib/multiplayer/server/matchHostBootstrapSeeds';
+import { readMultiplayerMatchId } from '@/pages-modules/multiplayer/multiplayerAuthTokenStore';
 import ChooseUnitsPage from '@/pages/multiplayer/create';
 import { usePilotStore } from '@/stores/usePilotStore';
 import { TerrainPreset } from '@/types/encounter';
@@ -242,9 +243,40 @@ describe('Choose Units', () => {
         },
       ],
     });
+    expect(body.hostSlots).toBeUndefined();
+    expect(body.aiSlots).toBeUndefined();
     expect(body.config.optionalRules).toBeUndefined();
     expect(body.config.environmentalConditions).toBeUndefined();
     expect(router.push).toHaveBeenCalledWith('/multiplayer/lobby/ROOM01');
+  });
+
+  it('seats friends at this computer and lets the computer play a side', async () => {
+    await open({ layout: 'ffa-3' });
+    expect(
+      ['Alpha 1', 'Bravo 1', 'Charlie 1'].map(
+        (seat) => select(`${seat} Player`).selectedOptions[0]?.textContent,
+      ),
+    ).toEqual(['This Computer', 'Invite', 'Invite']);
+    pick('Bravo 1 Player', 'here');
+    pick('Charlie 1 Player', 'computer');
+    expect(await create()).toMatchObject({
+      hostSlots: ['alpha-1', 'bravo-1'],
+      aiSlots: ['charlie-1'],
+    });
+    // The match has begun, so its page finds it by the stored id.
+    expect(readMultiplayerMatchId('ROOM01')).toBe('m');
+  });
+
+  it('needs a person in at least one seat', async () => {
+    await open();
+    pick('Alpha 1 Player', 'computer');
+    pick('Bravo 1 Player', 'computer');
+    expect(screen.getByRole('button', { name: 'Create Match' })).toBeDisabled();
+    pick('Bravo 1 Player', 'invite');
+    expect(await create()).toMatchObject({
+      hostSlots: [],
+      aiSlots: ['alpha-1'],
+    });
   });
 
   it('sends the chosen terrain with the match, and says so', async () => {

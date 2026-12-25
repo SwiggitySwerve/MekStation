@@ -157,6 +157,10 @@
   width: min(28rem, 100% - 2 * (var(--edge) + var(--tool-step) + 4px));
   max-height: 40%;
   overflow: auto;
+  /* The map stays usable beside a narrow notice. */
+  pointer-events: none;
+}
+.serviceNotice > * {
   pointer-events: auto;
 }
 /* Below the camera buttons, so it covers none of them. */
