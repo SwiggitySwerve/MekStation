@@ -4,7 +4,10 @@ import type {
   AvailableLocation,
   LoadoutEquipmentItem,
 } from '@/components/customizer/equipment/GlobalLoadoutTray';
-import type { IMountedEquipmentInstance } from '@/types/equipment/MountedEquipment';
+import type {
+  ICriticalSlotPart,
+  IMountedEquipmentInstance,
+} from '@/types/equipment/MountedEquipment';
 import type { KeptCell } from '@/utils/construction/slotOperations';
 import type { ArmActuatorConfig } from '@/utils/construction/slotOperations/topology';
 
@@ -15,6 +18,7 @@ import { MechConfiguration } from '@/types/construction/MechConfigurationSystem'
 import { EquipmentCategory } from '@/types/equipment';
 import { JUMP_JETS } from '@/types/equipment/MiscEquipmentTypes';
 import { UnitType } from '@/types/unit/BattleMechInterfaces';
+import { getSlotParts } from '@/utils/construction/slotOperations/parts';
 import {
   PlacementBlock,
   singleLocationOptions,
@@ -47,6 +51,8 @@ interface UseUnitEditorLoadoutOptions {
     instanceId: string,
     location: MechLocation,
     slots: readonly number[],
+    splitSlots?: ICriticalSlotPart,
+    spreadSlots?: readonly ICriticalSlotPart[],
   ) => void;
 }
 
@@ -96,6 +102,9 @@ function toLoadoutEquipmentItem(
         : undefined,
     isAllocated,
     location: item.location,
+    otherLocations: getSlotParts(item)
+      .slice(1)
+      .map((part) => part.location),
     isRemovable: item.isRemovable,
     isOmniPodMounted: item.isOmniPodMounted,
     targetingComputerCompatible: countsTowardTargetingComputer(
@@ -243,7 +252,13 @@ export function useUnitEditorLoadout({
         (candidate) => candidate.location === location,
       );
       if (!option?.assignment) return;
-      updateEquipmentLocation(instanceId, location, option.assignment.slots);
+      updateEquipmentLocation(
+        instanceId,
+        location,
+        option.assignment.slots,
+        undefined,
+        option.assignment.spreadSlots,
+      );
       setSelectedEquipmentId(null);
     },
     [getAvailableLocationsForEquipment, updateEquipmentLocation],

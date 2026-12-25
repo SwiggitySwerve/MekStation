@@ -19,6 +19,7 @@ export interface UnitEquipmentActions {
     location: MechLocation,
     slots: readonly number[],
     splitSlots?: ICriticalSlotPart,
+    spreadSlots?: readonly ICriticalSlotPart[],
   ) => void;
   bulkUpdateEquipmentLocations: (updates: readonly SlotAssignment[]) => void;
   clearEquipmentLocation: (instanceId: string) => void;
