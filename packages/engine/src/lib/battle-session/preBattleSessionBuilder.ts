@@ -8,6 +8,7 @@ import type {
   BattleUnitManifest,
   BattleUnitManifestEntry,
 } from '@/types/campaign/BattleUnitManifest';
+import type { IBattleAlly } from '@/types/campaign/ContractBattle';
 import type { IForce } from '@/types/force';
 import type { IPilot } from '@/types/pilot';
 
@@ -15,6 +16,7 @@ import { DEFAULT_PILOT_SKILLS } from '@/constants/PilotConstants';
 import { adaptAssignedConstruction } from '@/engine/adapters/adaptAssignedDesign';
 import { adaptUnit } from '@/engine/adapters/CompendiumAdapter';
 import { detachCustomCombatSnapshot } from '@/engine/InteractiveSession.recovery';
+import { allyAssignments } from '@/lib/battle-session/allyAssignments';
 import { UNKNOWN_PILOT_REF } from '@/lib/campaign/pilotRefPlaceholder';
 import { refMatchesRecordedSource } from '@/lib/campaign/readiness/rosterDesignReference';
 import { getCanonicalUnitService } from '@/services/units/CanonicalUnitService';
@@ -68,6 +70,8 @@ interface IBuildPreparedBattleDataInput {
   campaignRoster?: readonly CampaignRosterBinding[] | null;
   /** The battle's optional rules; they decide whether pilots start with Edge. */
   readonly optionalRules?: readonly string[];
+  /** Units beside the player's force that the computer plays. */
+  readonly allies?: readonly IBattleAlly[];
   /** The encounter's late units (`IMapConfiguration.arrivals`). */
   readonly arrivals?: Readonly<Record<string, number>> | null;
 }
@@ -427,10 +431,16 @@ export async function buildPreparedBattleData({
   campaignRoster,
   campaignDefinitionReader,
   optionalRules,
+  allies = [],
   arrivals,
 }: IBuildPreparedBattleDataInput): Promise<IPreparedBattleData> {
-  const playerAssignments =
+  const forceAssignments =
     playerForce?.assignments.filter(hasAssignedUnit) ?? [];
+  // The allies come last, so the units of the force keep their ids.
+  const playerAssignments = [
+    ...forceAssignments,
+    ...allyAssignments(allies, forceAssignments.length),
+  ];
   const opponentAssignments =
     opponentForce?.assignments.filter(hasAssignedUnit) ?? [];
 
@@ -476,12 +486,22 @@ export async function buildPreparedBattleData({
     optionalRules,
     arrivals,
   );
+  const allyIds = new Set(
+    playerSessionAdapted.slice(forceAssignments.length).map(({ id }) => id),
+  );
 
   return {
     ...(assignedCatalogUnits.length ? { assignedCatalogUnits } : {}),
     playerAdapted: playerSessionAdapted,
     opponentAdapted: opponentSessionAdapted,
-    gameUnits,
-    unitManifest: buildPlayerUnitManifest(playerAssignments),
+    gameUnits: gameUnits.map((unit) =>
+      allyIds.has(unit.id) ? { ...unit, playedBy: 'computer' as const } : unit,
+    ),
+    unitManifest: {
+      ...buildPlayerUnitManifest(playerAssignments),
+      ...Object.fromEntries(
+        Array.from(allyIds, (id) => [id, { notOnRoster: true as const }]),
+      ),
+    },
   };
 }

@@ -27,6 +27,7 @@ import {
 } from '@/services/encounter/encounterBrokenRefs';
 import { IEncounter, SCENARIO_TEMPLATES } from '@/types/encounter';
 import { encounterDescription } from '@/utils/encounterDescription';
+import { encounterForceName } from '@/utils/encounterForceName';
 import { getStatusColor, getStatusLabel } from '@/utils/encounterStatus';
 
 export interface EncounterCardProps {
@@ -105,7 +106,7 @@ export function EncounterCard({
           </Badge>
         ) : encounter.playerForce ? (
           <Badge variant="muted" className={WRAPPING}>
-            Player: {encounter.playerForce.forceName || 'Set'}
+            Player: {encounterForceName(encounter, 'player') || 'Set'}
           </Badge>
         ) : (
           <Badge variant="warning">No Player Force</Badge>
@@ -122,7 +123,7 @@ export function EncounterCard({
           </Badge>
         ) : encounter.opponentForce ? (
           <Badge variant="muted" className={WRAPPING}>
-            Opponent: {encounter.opponentForce.forceName || 'Set'}
+            Opponent: {encounterForceName(encounter, 'opponent') || 'Set'}
           </Badge>
         ) : encounter.opForConfig ? (
           <Badge variant="muted">OpFor: Generated</Badge>

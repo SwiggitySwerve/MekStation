@@ -57,9 +57,10 @@ it.each([
     const unit = JSON.parse(fs.readFileSync(file, 'utf8'));
     mockQuery = { id: unit.id, family };
 
-    global.fetch = jest
-      .fn()
-      .mockResolvedValue({ json: async () => ({ success: true, data: unit }) });
+    global.fetch = jest.fn().mockResolvedValue({
+      ok: true,
+      json: async () => ({ success: true, data: unit }),
+    });
     render(<StockPage />);
     await screen.findByText('Movement');
     const stock = unitCards();

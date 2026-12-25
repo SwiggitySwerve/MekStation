@@ -52,6 +52,7 @@ export function buildLocationSlots(
       const slot: SlotContent = {
         index,
         type: 'equipment',
+        category: item.category,
         name: item.name,
         equipmentId: item.instanceId,
         isFirstSlot: offset === 0,

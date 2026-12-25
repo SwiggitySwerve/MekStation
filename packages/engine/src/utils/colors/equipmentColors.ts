@@ -19,7 +19,6 @@
 import { EquipmentCategory } from '@/types/equipment';
 
 import { detectAmmoSubType, getAmmoColors } from './equipmentColors.ammo';
-import { classifyEquipmentByName } from './equipmentColors.classification';
 import {
   EQUIPMENT_CATEGORY_COLORS,
   type CategoryColorDefinition,
@@ -28,13 +27,16 @@ import {
 // Re-export the shared type + map so existing consumers keep working.
 export { EQUIPMENT_CATEGORY_COLORS } from './equipmentColors.types';
 
-export { classifyEquipmentByName };
 export {
   getAmmoColors,
   detectAmmoSubType,
   MISSILE_AMMO_COLORS,
   BALLISTIC_AMMO_COLORS,
 } from './equipmentColors.ammo';
+/** Heat sinks have a colour of their own but no category of their own. */
+export const isHeatSinkName = (name: string): boolean =>
+  /heat ?sink/i.test(name);
+
 export const HEATSINK_COLORS: CategoryColorDefinition = {
   label: 'Heat Sink',
   badgeVariant: 'cyan',
@@ -82,7 +84,7 @@ export function getEquipmentAccentClasses(
   category: EquipmentCategory,
   name: string,
 ): string {
-  if (classifyEquipmentByName(name) === 'heatsink') {
+  if (isHeatSinkName(name)) {
     return HEATSINK_COLORS.accentBorder;
   }
   return category === EquipmentCategory.AMMUNITION
@@ -96,13 +98,4 @@ export function getEquipmentSurfaceClasses(
   name: string,
 ): string {
   return `bg-surface-raised border-border-theme border-l-4 text-text-theme-primary hover:bg-surface-base ${getEquipmentAccentClasses(category, name)}`;
-}
-
-/** Name-based counterpart for critical slots, which carry display names. */
-export function getEquipmentSurfaceClassesByName(name: string): string {
-  const category = classifyEquipmentByName(name);
-  return getEquipmentSurfaceClasses(
-    category === 'heatsink' ? EquipmentCategory.MISC_EQUIPMENT : category,
-    name,
-  );
 }

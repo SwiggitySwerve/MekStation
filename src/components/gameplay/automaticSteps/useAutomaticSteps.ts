@@ -162,7 +162,8 @@ export function useBattleAutomaticSteps(
     next: enabled ? nextStep(input) : 'choice',
     events,
     hiddenEnemyIds,
-    isMine: (unitId) => state.units[unitId]?.side === side,
+    isMine: (unitId) =>
+      state.units[unitId]?.side === side && !input.commandedBy(unitId),
     nameOf: (unitId) => names[unitId] ?? unitId,
   });
 }

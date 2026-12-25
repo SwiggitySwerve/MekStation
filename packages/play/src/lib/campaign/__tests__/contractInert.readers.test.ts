@@ -206,11 +206,15 @@ const ALLOWED: Record<string, string> = {
   'lib/campaign/encounter/missionArrivals.ts':
     'when the units of a battle its caller launches arrive; never writes',
   'lib/campaign/fastForward/fastForwardFixture.ts': 'test fixture builder',
+  'stores/campaign/contractBattleActions.ts':
+    'asks interdictionForces, which offers only for selectActiveContracts',
   'stores/campaign/rentFacilitiesAction.ts':
     'asks rentFacilities, which rents only for selectActiveContracts',
   'components/gameplay/post-battle/ContractPanel.tsx':
     'shows a badge for a status its caller read; never writes',
   'pages-modules/gameplay/campaigns/missionLaunchPage.launch.ts':
+    'asks the rules owner, which knows no rule of a newer contract',
+  'pages/gameplay/games/[id]/review.tsx':
     'asks the rules owner, which knows no rule of a newer contract',
 };
 

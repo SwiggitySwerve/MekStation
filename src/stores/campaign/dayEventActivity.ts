@@ -11,6 +11,7 @@ import type {
 } from '@/types/campaign/ActivityLog';
 
 import { INSTALLMENT_PAYMENT } from '@/lib/campaign/contracts/contractPaymentIds';
+import { TransactionType } from '@/types/campaign/enums/TransactionType';
 import { formatCBills } from '@/types/campaign/Money';
 
 import type { CampaignStore } from './useCampaignStore.types';
@@ -25,6 +26,12 @@ const LOGGED_ELSEWHERE: ReadonlySet<string> = new Set([
   'contract_payment',
   'contract_closed',
   'daily_costs',
+]);
+
+/** Bills the day's cost line names with their amounts. */
+const IN_DAY_COSTS: ReadonlySet<unknown> = new Set([
+  TransactionType.Salary,
+  TransactionType.Maintenance,
 ]);
 
 /** Daily work ticking along and markets restocking: nothing has happened. */
@@ -107,6 +114,8 @@ function* loggedEvents(
     if (!description || LOGGED_ELSEWHERE.has(type) || ROUTINE.has(type)) {
       continue;
     }
+    if (type === 'transaction' && IN_DAY_COSTS.has(event.data?.transactionType))
+      continue;
     const matchId = event.data?.matchId;
     if (type === BATTLE_APPLIED && matchId !== undefined) {
       yield [event, battleEntryId(campaignId, matchId)];
@@ -115,6 +124,8 @@ function* loggedEvents(
     const key = [type, matchId, description].filter(Boolean).join('-');
     const nth = seen.get(key) ?? 0;
     seen.set(key, nth + 1);
+    // One line a unit, however many of its repairs wait.
+    if (nth > 0 && STANDING.has(type)) continue;
     const when = STANDING.has(type) ? 'standing' : dayId;
     yield [event, `act-day-${campaignId}-${when}-${key}-${nth}`];
   }
