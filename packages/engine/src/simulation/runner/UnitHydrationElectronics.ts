@@ -6,6 +6,7 @@ import type {
   IActiveProbe,
 } from '@/utils/gameplay/electronicWarfare';
 
+import { normalizeEquipmentSignalKey } from '@/utils/equipment/equipmentNameKeys';
 import { hasSPA } from '@/utils/gameplay/spaModifiers';
 
 import type {
@@ -16,10 +17,7 @@ import type {
 
 import { equipmentSignalsFromFullUnit } from './UnitHydrationEquipment';
 import { hydratePilotAbilitiesFromFullUnit } from './UnitHydrationMovement';
-import {
-  normalizeCriticalSlotText,
-  normalizeEquipmentSignalKey,
-} from './UnitHydrationText';
+import { normalizeCriticalSlotText } from './UnitHydrationText';
 
 function normalizeECMMode(mode: string | undefined): ECMMode | undefined {
   if (mode === undefined) return undefined;

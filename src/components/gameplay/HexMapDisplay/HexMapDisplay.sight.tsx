@@ -44,7 +44,8 @@ export function MapSightLayers({
     hoverCombatInfo,
   } = board;
   const { mpLegend } = options;
-  const shooting = useBattleSurface()?.shooting;
+  const surface = useBattleSurface();
+  const shooting = surface?.shooting;
   const twist =
     shooting && shooting.id === observer?.unitId ? shooting.torso : undefined;
   const origin = plannedHex ?? selectedUnitPosition;
@@ -64,6 +65,7 @@ export function MapSightLayers({
         <LineOfSightArea origin={origin} hexes={hexes} sight={sight} />
       )}
       {interaction.showFiringArcOverlay &&
+        !surface?.gmTools &&
         observer &&
         origin &&
         !hasActiveMovementAnimation && (

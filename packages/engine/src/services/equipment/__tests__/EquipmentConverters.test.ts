@@ -12,10 +12,20 @@
  */
 
 import {
+  convertAmmunition,
+  convertElectronics,
+  convertMiscEquipment,
   convertWeapon,
   type IRawWeaponData,
 } from '@/services/equipment/EquipmentConverters';
 import { parseAmmoCategory } from '@/services/equipment/EquipmentParsers';
+import {
+  AmmoCategory,
+  AmmoVariant,
+  ElectronicsCategory,
+  MiscEquipmentCategory,
+  WeaponCategory,
+} from '@/types/equipment';
 
 function makeRawWeapon(
   overrides: Partial<IRawWeaponData> = {},
@@ -70,4 +80,63 @@ describe('convertWeapon — ranges boundary', () => {
 
 it('keeps the Energy ammunition category', () => {
   expect(parseAmmoCategory('Energy')).toBe('Energy');
+});
+
+describe('converter category and variant mapping', () => {
+  const base = {
+    id: 'item',
+    name: 'Item',
+    techBase: 'Inner Sphere',
+    rulesLevel: 'Standard',
+    weight: 1,
+    criticalSlots: 1,
+    costCBills: 0,
+    battleValue: 0,
+    introductionYear: 3025,
+  };
+  const ammo = (category: string, variant: string) =>
+    convertAmmunition({
+      ...base,
+      category,
+      variant,
+      compatibleWeaponIds: [],
+      shotsPerTon: 8,
+      costPerTon: 0,
+      isExplosive: true,
+    });
+
+  it('maps a physical weapon category and defaults an unknown one to energy', () => {
+    expect(
+      convertWeapon(makeRawWeapon({ category: 'Physical' })).category,
+    ).toBe(WeaponCategory.PHYSICAL);
+    expect(convertWeapon(makeRawWeapon({ category: 'Unknown' })).category).toBe(
+      WeaponCategory.ENERGY,
+    );
+  });
+
+  it('maps an ammunition category and defaults an unknown variant to standard', () => {
+    expect(ammo('Gauss', 'Precision').category).toBe(AmmoCategory.GAUSS);
+    expect(ammo('Unknown', 'Unknown Variant').variant).toBe(
+      AmmoVariant.STANDARD,
+    );
+  });
+
+  it('maps electronics categories and defaults an unknown one to targeting', () => {
+    expect(convertElectronics({ ...base, category: 'TAG' }).category).toBe(
+      ElectronicsCategory.TAG,
+    );
+    expect(convertElectronics({ ...base, category: 'Unknown' }).category).toBe(
+      ElectronicsCategory.TARGETING,
+    );
+  });
+
+  it('maps misc categories and keeps an unknown one as unknown', () => {
+    expect(
+      convertMiscEquipment({ ...base, category: 'Movement Enhancement' })
+        .category,
+    ).toBe(MiscEquipmentCategory.MOVEMENT);
+    expect(
+      convertMiscEquipment({ ...base, category: 'Unknown' }).category,
+    ).toBe(MiscEquipmentCategory.UNKNOWN);
+  });
 });

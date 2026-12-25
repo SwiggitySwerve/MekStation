@@ -131,31 +131,3 @@ export function getSecondaryVehicleTurretConfiguration(
     ? { type: TurretType.SINGLE, rotationArc: primary.rotationArc }
     : undefined;
 }
-
-// =============================================================================
-// Mount Result
-// =============================================================================
-
-// =============================================================================
-// Location Legality
-// =============================================================================
-
-// =============================================================================
-// Mount Validation
-// =============================================================================
-
-// =============================================================================
-// Equipment Weight Helpers
-// =============================================================================
-
-/**
- * Compute total weight of equipment mounted in the turret location.
- * Used to derive turret structure weight.
- */
-export function computeTurretEquipmentWeight(
-  equipment: ReadonlyArray<{ isTurretMounted: boolean; weight?: number }>,
-): number {
-  return equipment
-    .filter((e) => e.isTurretMounted)
-    .reduce((sum, e) => sum + (e.weight ?? 0), 0);
-}

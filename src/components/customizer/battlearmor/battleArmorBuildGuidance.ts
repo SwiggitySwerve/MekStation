@@ -8,14 +8,13 @@ import type { BattleArmorState } from '@/unit-editor/battleArmorState';
 
 import { BattleArmorLocation } from '@/types/construction/UnitLocation';
 import { SquadMotionType } from '@/types/unit/BaseUnitInterfaces';
-import { BAMovementType } from '@/types/unit/BattleArmorInterfaces';
 import { ValidationCategory } from '@/types/validation/rules/ValidationRuleInterfaces';
 import { validateArmor } from '@/utils/construction/battlearmor/armor';
 import { validateTrooperMass } from '@/utils/construction/battlearmor/mass';
 import {
   validateGroundMP,
   validateJumpMP,
-  validateMovementType,
+  validateVtolClass,
   validateUmuMP,
 } from '@/utils/construction/battlearmor/movement';
 import { battleArmorWeaponLimits } from '@/utils/construction/battlearmor/sourceCritical';
@@ -198,7 +197,7 @@ export function getBattleArmorBuildGuidance(
     ...result,
     ...issues(
       state.motionType === SquadMotionType.VTOL
-        ? validateMovementType(BAMovementType.VTOL, weightClass).errors
+        ? validateVtolClass(weightClass).errors
         : [],
       'error',
       'VAL-BA-MOVE-TYPE',

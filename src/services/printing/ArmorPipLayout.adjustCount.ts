@@ -1,3 +1,4 @@
+import { isMirroredGap } from './ArmorPipLayout.rows';
 import { Bounds } from './ArmorPipLayout.types';
 
 export function adjustCount(
@@ -20,11 +21,7 @@ export function adjustCount(
       rowCount[b] / (rows[b].width - gaps[b].width),
   );
 
-  const mirrored = rows.map(
-    (row, i) =>
-      gaps[i].width > 0 &&
-      Math.abs(gaps[i].left - row.left - (row.right - gaps[i].right)) < spacing,
-  );
+  const mirrored = rows.map((row, i) => isMirroredGap(row, gaps[i], spacing));
   const allMirrored = mirrored.every(Boolean);
 
   const rowDelta = staggered ? 2 : 1;

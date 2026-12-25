@@ -49,34 +49,6 @@ export function readCampaignSessionState(
   return row === undefined ? null : toState(row);
 }
 
-/**
- * Remember both restart fields. Used when a test (or a future writer)
- * needs to set the pair in one statement rather than two upserts.
- */
-export function writeCampaignSessionState(input: {
-  readonly campaignId: string;
-  readonly sessionId: string;
-  readonly readinessRevision: number;
-  readonly activeBranch: string | null;
-}): void {
-  getSQLiteService()
-    .getDatabase()
-    .prepare(
-      `INSERT INTO campaign_session
-         (campaign_id, session_id, readiness_revision, active_branch)
-       VALUES (?, ?, ?, ?)
-       ON CONFLICT (campaign_id, session_id) DO UPDATE SET
-         readiness_revision = excluded.readiness_revision,
-         active_branch = excluded.active_branch`,
-    )
-    .run(
-      input.campaignId,
-      input.sessionId,
-      input.readinessRevision,
-      input.activeBranch,
-    );
-}
-
 /** Persist a new readiness revision without clobbering the stored branch. */
 export function writeCampaignSessionReadinessRevision(input: {
   readonly campaignId: string;

@@ -55,6 +55,7 @@ function SupportFuelFields({ readOnly }: EngineSectionProps) {
           setPoints(event.currentTarget.valueAsNumber);
         }}
         aria-describedby={rateId}
+        data-testid="aerospace-support-fuel-points-input"
       />
       <Input
         variant="compact"

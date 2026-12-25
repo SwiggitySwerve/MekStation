@@ -40,43 +40,13 @@ export interface IDemoBoardTokenOptions {
   readonly omitId: string | null;
 }
 
-/**
- * Units the scenario showed earlier but this state no longer lists stay as
- * wrecks at their last scripted hex.
- */
-function droppedWrecks(
-  scenario: IDemoScenario,
-  step: IDemoStep,
-  current: readonly IDemoUnit[],
-  resolved: boolean,
-): readonly IDemoUnit[] {
-  const index = scenario.steps.findIndex((s) => s.id === step.id);
-  const history = index < 0 ? [step] : scenario.steps.slice(0, index + 1);
-  const lastSeen = new Map<string, IDemoUnit>();
-  for (const seen of history) {
-    const states =
-      seen === step && !resolved ? [seen.before] : [seen.before, seen.after];
-    for (const units of states) {
-      for (const unit of units) lastSeen.set(unit.token.unitId, unit);
-    }
-  }
-  const present = new Set(current.map((unit) => unit.token.unitId));
-  return [...lastSeen.values()]
-    .filter((unit) => !present.has(unit.token.unitId))
-    .map((unit) => ({
-      ...unit,
-      token: { ...unit.token, isDestroyed: true },
-    }));
-}
-
 export function demoBoardTokens(
-  scenario: IDemoScenario,
   step: IDemoStep,
   { resolved, selectedId, omitId }: IDemoBoardTokenOptions,
 ): readonly IMechToken[] {
   const frames = demoFrames(step);
   const current = resolved ? frames.after : frames.before;
-  return [...current, ...droppedWrecks(scenario, step, current, resolved)]
+  return current
     .filter((unit) => unit.token.unitId !== omitId)
     .map((unit) => {
       const destroyed = isDemoUnitDestroyed(unit);

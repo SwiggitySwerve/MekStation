@@ -1053,6 +1053,23 @@ describe('ForceRepository', () => {
       ).run(id, `Test Pilot ${id}`);
     }
 
+    it.each([
+      [
+        'an update',
+        () =>
+          repository.updateAssignment('assign-does-not-exist', {
+            unitId: 'atlas-as7-d',
+          }),
+      ],
+      ['a clear', () => repository.clearAssignment('assign-does-not-exist')],
+    ])('reports %s of an assignment that does not exist', (_label, write) => {
+      expect(write()).toEqual({
+        success: false,
+        error: 'Assignment not found',
+        errorCode: ForceErrorCode.NotFound,
+      });
+    });
+
     it('should update pilot ID', () => {
       // Create a test pilot first (FK constraint requires valid pilot)
       createTestPilot('pilot-123');

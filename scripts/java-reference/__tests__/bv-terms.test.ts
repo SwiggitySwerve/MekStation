@@ -130,6 +130,12 @@ describe('BV term reconstruction', () => {
       expect(reconstructionErrors([squad])).toHaveLength(1);
       t[key] = original;
     }
+    const baseBV = t['trooper.2.baseBV'] ?? 0;
+    t['trooper.2.baseBV'] = baseBV + 1;
+    expect(reconstructionErrors([squad])).toEqual([
+      { path: 'battlearmor/a.blk', error: 'reconstruction trooper.2.baseBV' },
+    ]);
+    t['trooper.2.baseBV'] = baseBV;
     for (const key of ['armorBV', 'defensiveValue', 'baseBV'])
       t[`trooper.2.${key}`] = (t[`trooper.2.${key}`] ?? 0) + 1;
     Object.assign(t, {

@@ -116,21 +116,11 @@ function populateStaticAliasMappings(nameToIdMap: Map<string, string>): void {
   nameToIdMap.set('clan-heavy-large-laser', 'large-heavy-laser');
   nameToIdMap.set('clan-heavy-small-laser', 'small-heavy-laser');
 
-  // ER flamer (doesn't exist - map to regular flamer or clan flamer)
-  nameToIdMap.set('er-flamer', 'flamer');
-  nameToIdMap.set('clan-er-flamer', 'clan-flamer');
-
   // Improved C3 (no separate improved-c3, use c3i which is improved C3)
   nameToIdMap.set('improved-c3', 'c3i');
 
-  // Plasma weapons
-  nameToIdMap.set('plasma-rifle', 'plasmarifle');
-  nameToIdMap.set('clan-plasma-cannon', 'plasmacannon');
-
   // Arrow IV variants
   nameToIdMap.set('clan-arrow-iv', 'clan-arrow-iv-launcher');
-  nameToIdMap.set('arrow-iv', 'arrow-iv-launcher');
-  nameToIdMap.set('arrow-iv-system', 'arrow-iv-launcher');
   nameToIdMap.set('arrowivsystem', 'arrow-iv-launcher');
 
   // ECM suite

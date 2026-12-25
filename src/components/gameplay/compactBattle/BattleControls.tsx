@@ -37,6 +37,7 @@ function OrderStep({
 }): React.ReactElement {
   const { session } = view;
   const phase = session.currentState.phase;
+  if (view.shellMode === 'gm') return <>Game Master Tools</>;
   if (phase === GamePhase.PhysicalAttack) return <>Melee orders</>;
   if (!decision) return <>Orders</>;
   const { nextStep, selected, affordableBudgets } = decision;
@@ -69,6 +70,48 @@ function OrderStep({
   );
 }
 
+/** Whether this player gives the orders of the unit whose turn it is. */
+function commandsActiveUnit({
+  phaseQueueProjection: queue,
+  playerSide,
+  serverBattle,
+}: IGameplayLayoutViewProps): boolean {
+  // A teammate's unit is on this side, but its orders are not this player's.
+  return (
+    queue.activeUnitId != null &&
+    !serverBattle?.watching &&
+    queue.activeSide === playerSide &&
+    !serverBattle?.commandedBy?.(queue.activeUnitId)
+  );
+}
+
+/**
+ * Whether Pass stands in the bottom row, where the open movement tools leave
+ * it room. The firing wheel owns Hold Fire and Undo. Show Pass as a fallback
+ * when the actor cannot shoot, and for movement and melee on desktop.
+ */
+export function passStandsInRow({
+  view,
+  desktop,
+  choosing,
+  shooting,
+  passOnly,
+}: {
+  readonly view: IGameplayLayoutViewProps;
+  readonly desktop: boolean;
+  readonly choosing: boolean;
+  readonly shooting: boolean;
+  readonly passOnly: boolean;
+}): boolean {
+  if (choosing || shooting) return false;
+  return (
+    desktop ||
+    (view.session.currentState.phase === GamePhase.WeaponAttack &&
+      commandsActiveUnit(view) &&
+      (passOnly || !!view.serverBattle?.missingProfile))
+  );
+}
+
 /** The commit and the Orders opener stay separate touch targets. */
 export function BattleControls({
   view,
@@ -83,6 +126,7 @@ export function BattleControls({
   facingHost,
   setFeedback,
   setSystems,
+  stepsFolded,
 }: IControls & {
   readonly history: React.ReactNode;
   /** Why the unit can only pass now, in a word or two. */
@@ -93,12 +137,13 @@ export function BattleControls({
   readonly commitHost?: BattlePanelHost;
   readonly setFeedback: BattlePanelHost;
   readonly setSystems: BattlePanelHost;
+  /** The strip of automatic steps stands folded beside the map key. */
+  readonly stepsFolded: boolean;
 }): React.ReactElement {
   const {
     session,
     phaseQueueProjection: queue,
     phaseAdvanceControl: advance,
-    playerSide,
   } = view;
   const state = session.currentState;
   const active = queue.activeUnitId;
@@ -107,30 +152,26 @@ export function BattleControls({
   const shooting = surface?.shooting;
   const summaryId = surface?.directSummaryId;
   const shots = surface?.volley?.shots.length ?? 0;
-  // A teammate's unit is on this side, but its orders are not this player's.
-  const local =
-    active != null &&
-    !watching &&
-    queue.activeSide === playerSide &&
-    !view.serverBattle?.commandedBy?.(active);
+  const local = commandsActiveUnit(view);
   const trigger = battlePanelTrigger(panel, show);
   const firingPhase = state.phase === GamePhase.WeaponAttack;
+  const gmTools = view.shellMode === 'gm';
   const moving = !!decision && !passOnly;
   const checks = moving ? decision.rollCount : 0;
   const warningLabel = `Review ${checks} piloting roll${checks === 1 ? '' : 's'}`;
-  // The firing wheel owns Hold Fire and Undo. Show Pass as a fallback
-  // when the actor cannot shoot, and for movement and melee on desktop.
-  const wide = surface?.desktop === true;
-  const showPass =
-    !choosing &&
-    !!passControl &&
-    !shooting &&
-    (wide ||
-      (firingPhase &&
-        local &&
-        (!!passOnly || !!view.serverBattle?.missingProfile)));
+  const showPass = passStandsInRow({
+    view,
+    desktop: surface?.desktop === true,
+    choosing,
+    shooting: !!shooting,
+    passOnly: !!passOnly,
+  });
   return (
-    <div className={styles.controls} data-testid="compact-controls">
+    <div
+      className={styles.controls}
+      data-testid="compact-controls"
+      data-steps-folded={stepsFolded || undefined}
+    >
       <BattleTopControls
         view={view}
         history={history}
@@ -220,7 +261,7 @@ export function BattleControls({
           state.status !== GameStatus.Completed &&
           !choosing &&
           !shooting &&
-          (!firingPhase || (!!advance && !local)) &&
+          (gmTools || !firingPhase || (!!advance && !local)) &&
           (local || !advance ? (
             <button
               type="button"
@@ -270,11 +311,13 @@ export function BattleControls({
               ) : (
                 <AppIcon
                   name={
-                    state.phase === GamePhase.PhysicalAttack
-                      ? 'mech'
-                      : panel === 'orders'
-                        ? 'chevron-down'
-                        : 'chevron-up'
+                    gmTools
+                      ? 'edit'
+                      : state.phase === GamePhase.PhysicalAttack
+                        ? 'mech'
+                        : panel === 'orders'
+                          ? 'chevron-down'
+                          : 'chevron-up'
                   }
                   size="inline"
                 />

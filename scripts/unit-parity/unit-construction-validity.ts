@@ -134,9 +134,6 @@ interface IValidityFamily {
   unjoined: number;
   nativeWeightMaps: number;
   nativeUnsupportedWeights: number;
-  weightCompared: number;
-  quantitiesCompared: number;
-  settingsCompared: number;
 }
 type IValidityRow = Pick<
   ReturnType<typeof buildDeltaReport>['rows'][number],
@@ -216,9 +213,6 @@ export function buildValidityReport(
           nativeUnsupportedWeights: group.filter(
             (row) => row.reference?.weightTermsStatus?.status === 'unsupported',
           ).length,
-          weightCompared: 0,
-          quantitiesCompared: 0,
-          settingsCompared: 0,
         },
       ] as const;
     }),

@@ -48,7 +48,6 @@ export interface EquipmentBrowserState {
   // Filters
   readonly search: string;
   readonly techBaseFilter: TechBase | null;
-  readonly categoryFilter: EquipmentCategory | null;
   readonly activeCategories: Set<EquipmentCategory>;
   readonly showAllCategories: boolean;
   readonly hidePrototype: boolean;
@@ -63,7 +62,6 @@ export interface EquipmentBrowserState {
   // Filter actions
   readonly setSearch: (search: string) => void;
   readonly setTechBaseFilter: (techBase: TechBase | null) => void;
-  readonly setCategoryFilter: (category: EquipmentCategory | null) => void;
   /** Select category - exclusive by default, multi-select with Ctrl+click */
   readonly selectCategory: (
     category: EquipmentCategory,
@@ -79,10 +77,6 @@ export interface EquipmentBrowserState {
   // Pagination actions
   readonly setPage: (page: number) => void;
   readonly setPageSize: (size: number) => void;
-  readonly goToFirstPage: () => void;
-  readonly goToLastPage: () => void;
-  readonly goToPreviousPage: () => void;
-  readonly goToNextPage: () => void;
 
   // Sort actions
   readonly setSort: (column: SortColumn) => void;
@@ -125,7 +119,6 @@ export function useEquipmentBrowser(
     setUnitContext,
     setSearch,
     setTechBaseFilter,
-    setCategoryFilter,
     selectCategory,
     showAllCategories,
     toggleHidePrototype,
@@ -256,21 +249,6 @@ export function useEquipmentBrowser(
     setPage,
   ]);
 
-  // Pagination helpers
-  const goToFirstPage = useCallback(() => setPage(1), [setPage]);
-  const goToLastPage = useCallback(
-    () => setPage(Math.max(1, totalPages)),
-    [setPage, totalPages],
-  );
-  const goToPreviousPage = useCallback(
-    () => setPage(Math.max(1, currentPage - 1)),
-    [setPage, currentPage],
-  );
-  const goToNextPage = useCallback(
-    () => setPage(Math.min(Math.max(1, totalPages), currentPage + 1)),
-    [setPage, currentPage, totalPages],
-  );
-
   return {
     // Data
     equipment,
@@ -294,7 +272,6 @@ export function useEquipmentBrowser(
     // Filters
     search: filters.search,
     techBaseFilter: filters.techBase,
-    categoryFilter: filters.category,
     activeCategories: filters.activeCategories,
     showAllCategories: filters.showAllCategories,
     hidePrototype: filters.hidePrototype,
@@ -309,7 +286,6 @@ export function useEquipmentBrowser(
     // Filter actions
     setSearch,
     setTechBaseFilter,
-    setCategoryFilter,
     selectCategory,
     showAll: showAllCategories,
     toggleHidePrototype,
@@ -321,10 +297,6 @@ export function useEquipmentBrowser(
     // Pagination actions
     setPage,
     setPageSize,
-    goToFirstPage,
-    goToLastPage,
-    goToPreviousPage,
-    goToNextPage,
 
     // Sort actions
     setSort,

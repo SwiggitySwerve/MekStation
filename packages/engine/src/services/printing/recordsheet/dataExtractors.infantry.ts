@@ -31,12 +31,12 @@ import type { IBaseRecordSheetUnitConfig } from './types';
 
 import { extractHeader } from './dataExtractors';
 
-type InfantryWeaponInput =
-  | string
-  | (Partial<IInfantryWeaponSheet> & {
-      readonly id?: string;
-      readonly weaponId?: string;
-    });
+type InfantryWeaponObjectInput = Partial<IInfantryWeaponSheet> & {
+  readonly id?: string;
+  readonly weaponId?: string;
+};
+
+type InfantryWeaponInput = string | InfantryWeaponObjectInput;
 
 type InfantrySecondaryWeaponInput = Partial<IInfantrySecondaryWeaponSheet> & {
   readonly id?: string;
@@ -50,11 +50,6 @@ type InfantryFieldGunInput =
         readonly equipmentId?: string;
       })
   | undefined;
-
-type InfantryWeaponObjectInput = Partial<IInfantryWeaponSheet> & {
-  readonly id?: string;
-  readonly weaponId?: string;
-};
 
 type InfantryWeaponCatalogEntry = IResolvedInfantryWeapon | undefined;
 

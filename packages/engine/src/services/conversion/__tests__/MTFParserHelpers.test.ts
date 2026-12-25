@@ -156,6 +156,12 @@ describe('MTFParserHelpers', () => {
   // parseCriticalSlots() — returns padded slot lists per location
   // ============================================================================
   describe('parseCriticalSlots()', () => {
+    it('reads a location header that has trailing whitespace', () => {
+      const slots = parseCriticalSlots(['Left Arm: ', 'Shoulder', 'PPC', '']);
+
+      expect(slots.LEFT_ARM?.slice(0, 2)).toEqual(['Shoulder', 'PPC']);
+    });
+
     it('returns 12 slots for arms/torsos and 6 for head/legs', () => {
       const lines = [
         'Left Arm:',

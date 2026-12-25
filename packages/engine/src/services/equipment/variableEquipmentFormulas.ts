@@ -179,12 +179,3 @@ export const VARIABLE_EQUIPMENT_FORMULAS: Readonly<
   flail: physical['flail'],
   'wrecking-ball': physical['wrecking-ball'],
 } as const;
-
-/**
- * Get variable formulas for an equipment ID
- */
-export function getVariableEquipmentFormulas(
-  equipmentId: string,
-): IVariableFormulas | undefined {
-  return VARIABLE_EQUIPMENT_FORMULAS[equipmentId];
-}

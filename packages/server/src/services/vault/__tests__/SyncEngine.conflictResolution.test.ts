@@ -18,7 +18,6 @@ import {
   getSyncEngine,
   resetSyncEngine,
   type ContentHashFn,
-  type ContentDataFn,
 } from '@/services/vault/SyncEngine';
 
 // =============================================================================

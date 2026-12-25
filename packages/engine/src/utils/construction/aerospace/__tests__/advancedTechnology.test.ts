@@ -133,16 +133,6 @@ const PINNED_TEST_FACTS: Readonly<
     minRulesLevelClan: 1,
     minRulesLevelAny: 1,
   },
-  ISSmallPulseLaser: {
-    name: 'Small Pulse Laser',
-    isAmmo: false,
-    techBase: 'IS',
-    introIS: 2604,
-    introClan: -1,
-    minRulesLevelIS: 1,
-    minRulesLevelClan: 1,
-    minRulesLevelAny: 1,
-  },
   CLSmallPulseLaser: {
     name: 'Small Pulse Laser',
     isAmmo: false,
@@ -202,16 +192,6 @@ const PINNED_TEST_FACTS: Readonly<
     minRulesLevelIS: 2,
     minRulesLevelClan: 2,
     minRulesLevelAny: 2,
-  },
-  'Autocannon/10': {
-    name: 'Autocannon/10',
-    isAmmo: false,
-    techBase: 'ALL',
-    introIS: 2443,
-    introClan: 2443,
-    minRulesLevelIS: 0,
-    minRulesLevelClan: 0,
-    minRulesLevelAny: 0,
   },
   ISLongTom: {
     name: 'Long Tom Artillery',

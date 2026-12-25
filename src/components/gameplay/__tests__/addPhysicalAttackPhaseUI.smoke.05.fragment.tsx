@@ -1,37 +1,10 @@
+import { PhysicalAttackIntentArrow } from '@/components/gameplay/overlays/PhysicalAttackIntentArrow';
+
 import * as H from './addPhysicalAttackPhaseUI.smoke.test-helpers';
 
-const {
-  ActuatorType,
-  EMPTY_DAMAGE,
-  GameEventType,
-  GamePhase,
-  GameSide,
-  MovementType,
-  PhysicalAttackPreview,
-  React,
-  buildAttackInput,
-  fireEvent,
-  render,
-  screen,
-  usePhysicalAttackPlanStore,
-  withActuator,
-} = H;
+const { GameSide, render, screen } = H;
 
-type IComponentDamageState = H.IComponentDamageState;
-type IGameSession = H.IGameSession;
-type IINarcPodState = H.IINarcPodState;
-type IPhysicalAttackDeclaredPayload = H.IPhysicalAttackDeclaredPayload;
-type IPhysicalAttackInput = H.IPhysicalAttackInput;
-type InteractiveSession = H.InteractiveSession;
-type PhysicalAttackType = H.PhysicalAttackType;
 describe('PhysicalAttackIntentArrow', () => {
-  // Inline require so the module isn't hoisted above the jest.mock calls
-  // earlier in the file (Zustand + catalog mocks).
-  // eslint-disable-next-line @typescript-eslint/no-var-requires
-  const {
-    PhysicalAttackIntentArrow,
-  } = require('@/components/gameplay/overlays/PhysicalAttackIntentArrow');
-
   it('renders the charge variant arrow', () => {
     render(
       <svg>

@@ -301,7 +301,6 @@ interface PinnedBlkRow {
 }
 
 export interface NativeWeightFixtureCase {
-  readonly label: string;
   readonly completeBlk: string;
   readonly unavailableBlk: string;
   readonly unavailablePattern: RegExp;
@@ -444,7 +443,6 @@ export const NATIVE_WEIGHT_CASES_BY_UNIT_TYPE: Partial<
 
   return {
     [UnitType.VEHICLE]: {
-      label: 'Ranger Armored Fighting Vehicle VV22.blk',
       completeBlk: tankBlk,
       unavailableBlk: replaceOnce(
         tankBlk,
@@ -454,7 +452,6 @@ export const NATIVE_WEIGHT_CASES_BY_UNIT_TYPE: Partial<
       unavailablePattern: UNRESOLVED_COMBAT_VEHICLE_WEIGHT,
     },
     [UnitType.VTOL]: {
-      label: 'Donar Assault Helicopter (Close Support).blk',
       completeBlk: vtolBlk,
       unavailableBlk: replaceOnce(
         vtolBlk,
@@ -464,7 +461,6 @@ export const NATIVE_WEIGHT_CASES_BY_UNIT_TYPE: Partial<
       unavailablePattern: UNRESOLVED_COMBAT_VEHICLE_WEIGHT,
     },
     [UnitType.SUPPORT_VEHICLE]: {
-      label: 'Hoverpod.blk',
       completeBlk: supportBlk,
       unavailableBlk: replaceOnce(
         supportBlk,
@@ -475,7 +471,6 @@ export const NATIVE_WEIGHT_CASES_BY_UNIT_TYPE: Partial<
         /Construction weight unavailable:.*UnresolvedSupportMount/,
     },
     [UnitType.AEROSPACE]: {
-      label: 'Tomahawk THK-63-EC.blk',
       completeBlk: aerospaceBlk,
       unavailableBlk: replaceOnce(
         aerospaceBlk,
@@ -486,7 +481,6 @@ export const NATIVE_WEIGHT_CASES_BY_UNIT_TYPE: Partial<
         /Construction weight unavailable:.*UnresolvedAeroMount/,
     },
     [UnitType.CONVENTIONAL_FIGHTER]: {
-      label: 'Boeing Jump Bomber.blk',
       completeBlk: BOEING_JUMP_BOMBER_BLK,
       unavailableBlk: replaceOnce(
         BOEING_JUMP_BOMBER_BLK,
@@ -497,14 +491,12 @@ export const NATIVE_WEIGHT_CASES_BY_UNIT_TYPE: Partial<
         /Construction weight unavailable:.*UnresolvedConvMount/,
     },
     [UnitType.SMALL_CRAFT]: {
-      label: 'Escape Pod.blk',
       completeBlk: smallCraftBlk,
       unavailableBlk: `${smallCraftBlk}\n<Nose Equipment>\nUnresolvedSmallCraftMount\n</Nose Equipment>\n`,
       unavailablePattern:
         /Construction weight unavailable:.*UnresolvedSmallCraftMount/,
     },
     [UnitType.BATTLE_ARMOR]: {
-      label: 'Achileus BA (Sqd 4) [David].blk',
       completeBlk: battleArmorBlk,
       unavailableBlk: replaceOnce(
         battleArmorBlk,
@@ -514,14 +506,12 @@ export const NATIVE_WEIGHT_CASES_BY_UNIT_TYPE: Partial<
       unavailablePattern: /Construction weight unavailable:.*UnresolvedBAMount/,
     },
     [UnitType.INFANTRY]: {
-      label: 'Clan Anti-Infantry Clan Jade Falcon Police.blk',
       completeBlk: infantryBlk,
       unavailableBlk: `${infantryBlk}\n<Field Guns Equipment>\nUnresolvedFieldGun\n</Field Guns Equipment>\n`,
       unavailablePattern:
         /Construction weight unavailable:.*UnresolvedFieldGun/,
     },
     [UnitType.PROTOMECH]: {
-      label: 'Svartalfa 3.blk',
       completeBlk: protoMechBlk,
       unavailableBlk: replaceOnce(
         protoMechBlk,
@@ -532,7 +522,6 @@ export const NATIVE_WEIGHT_CASES_BY_UNIT_TYPE: Partial<
         /Construction weight unavailable:.*UnresolvedProtoMount/,
     },
     [UnitType.DROPSHIP]: {
-      label: 'M3 Drone CASPAR.blk',
       completeBlk: dropShipBlk,
       unavailableBlk: replaceOnce(
         dropShipBlk,
@@ -543,7 +532,6 @@ export const NATIVE_WEIGHT_CASES_BY_UNIT_TYPE: Partial<
         /Construction weight unavailable:.*UnresolvedDropShipMount/,
     },
     [UnitType.WARSHIP]: {
-      label: 'Narukami Destroyer (Block I).blk',
       completeBlk: warShipBlk,
       unavailableBlk: replaceOnce(
         warShipBlk,
@@ -554,7 +542,6 @@ export const NATIVE_WEIGHT_CASES_BY_UNIT_TYPE: Partial<
         /Construction weight unavailable:.*UnresolvedWarShipMount/,
     },
     [UnitType.JUMPSHIP]: {
-      label: 'Quetzalcoatl-Scout JumpShip.blk',
       completeBlk: jumpShipBlk,
       unavailableBlk: replaceOnce(
         jumpShipBlk,
@@ -565,7 +552,6 @@ export const NATIVE_WEIGHT_CASES_BY_UNIT_TYPE: Partial<
         /Construction weight unavailable:.*UnresolvedJumpShipMount/,
     },
     [UnitType.SPACE_STATION]: {
-      label: 'Factory Small (2300).blk',
       completeBlk: spaceStationBlk,
       unavailableBlk: replaceOnce(
         spaceStationBlk,

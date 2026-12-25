@@ -310,6 +310,20 @@ export async function buildMatchHostBootstrapFromMeta(
       )
     : undefined;
 
+  // Each condition the match carries is its own token; a battle has them all.
+  const { crippleThreshold, forceRetreat, customObjective, mission } =
+    meta.config;
+  const victoryConditions = [
+    ...(crippleThreshold !== undefined
+      ? [crippleVictoryToken(crippleThreshold)]
+      : []),
+    ...(forceRetreat ? [RETREAT_VICTORY_TOKEN] : []),
+    ...(customObjective !== undefined
+      ? [customVictoryToken(customObjective)]
+      : []),
+    ...(mission ? [missionVictoryToken(mission)] : []),
+  ];
+
   return {
     sequencedTurns: true,
     ...(minefields && { minefields }),
@@ -332,18 +346,7 @@ export async function buildMatchHostBootstrapFromMeta(
     ),
     linkage: buildHostBootstrapLinkage(meta),
     optionalRules,
-    ...(meta.config.crippleThreshold !== undefined && {
-      victoryConditions: [crippleVictoryToken(meta.config.crippleThreshold)],
-    }),
-    ...(meta.config.forceRetreat && {
-      victoryConditions: [RETREAT_VICTORY_TOKEN],
-    }),
-    ...(meta.config.customObjective !== undefined && {
-      victoryConditions: [customVictoryToken(meta.config.customObjective)],
-    }),
-    ...(meta.config.mission && {
-      victoryConditions: [missionVictoryToken(meta.config.mission)],
-    }),
+    ...(victoryConditions.length > 0 && { victoryConditions }),
     ...(environmentalConditions !== undefined
       ? { environmentalConditions }
       : {}),

@@ -42,7 +42,6 @@ export type { VehicleArmorLocation, IVehicleArmorProfile } from './armorLimits';
 export function getVehicleArmorEditorLayout(profile: IVehicleArmorProfile): {
   locations: { location: VehicleArmorLocation; label: string }[];
   isSixSide: boolean;
-  canAutoAllocate: boolean;
 } {
   const isSixSide = hasSixSideVehicleArmor(profile);
   const locations = getVehicleArmoredLocations(profile).map((location) => ({
@@ -62,7 +61,7 @@ export function getVehicleArmorEditorLayout(profile: IVehicleArmorProfile): {
               ? 'Front Turret'
               : location,
   }));
-  return { locations, isSixSide, canAutoAllocate: true };
+  return { locations, isSixSide };
 }
 
 /**

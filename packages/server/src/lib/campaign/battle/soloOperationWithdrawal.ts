@@ -10,6 +10,7 @@ import type Database from 'better-sqlite3';
 
 import type { SavedSoloOperation } from '@/services/campaignPersistence/SoloOperationStore';
 
+import { pilotsNamedByCampaigns } from '@/services/campaignPersistence/CampaignRosterPilotReads';
 import {
   readSoloScenario,
   unbindSoloScenario,
@@ -21,17 +22,7 @@ import { getForceRepository } from '@/services/forces/ForceRepository';
 import { getPilotRepository } from '@/services/pilots/PilotRepository';
 import { EncounterStatus } from '@/types/encounter';
 
-import {
-  pilotsNamedByCampaigns,
-  forcesSeatingPilot,
-} from './soloWithdrawalReads';
-
-export interface ISoloWithdrawal {
-  readonly encounterRemoved: boolean;
-  readonly bindingDetached: boolean;
-  readonly forcesRemoved: readonly string[];
-  readonly pilotsRemoved: readonly string[];
-}
+import { forcesSeatingPilot } from './soloWithdrawalReads';
 
 /** The staged encounter is still unlaunched and bound to this scenario. */
 function abandonedEncounter(
@@ -64,7 +55,7 @@ export function withdrawSoloStaging(
   db: Database.Database,
   campaignId: string,
   stage: SavedSoloOperation,
-): ISoloWithdrawal {
+): void {
   if (!db.inTransaction)
     throw new Error('Withdrawal requires the cancel transaction');
   const encounters = getEncounterRepository();
@@ -111,5 +102,4 @@ export function withdrawSoloStaging(
   for (const pilotId of pilotsRemoved)
     if (!pilots.delete(pilotId).success)
       throw new Error('Cannot release opposing pilot');
-  return { encounterRemoved, bindingDetached, forcesRemoved, pilotsRemoved };
 }

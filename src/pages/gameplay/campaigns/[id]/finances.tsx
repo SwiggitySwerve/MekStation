@@ -37,8 +37,6 @@ export default function FinancesPage(): React.ReactElement {
   const shell = useCampaignPageShell('Finances & Loans');
   const pilots = useCampaignRosterStore((state) => state.pilots);
   const loadStatus = useCampaignLoadStatus();
-  const [, setActionTick] = useState(0);
-  const [isTakingLoan, setIsTakingLoan] = useState(false);
   const [actionError, setActionError] = useState<string | null>(null);
   // A planet's cost reduction in the daily costs is read from the star map.
   useStarMap(shell.campaign?.options.usePlanetaryCostReductions === true);
@@ -65,14 +63,11 @@ export default function FinancesPage(): React.ReactElement {
     termDays: number;
   }): void => {
     setActionError(null);
-    setIsTakingLoan(true);
     const result = takeLoan(params);
-    setIsTakingLoan(false);
     if (!result.applied) {
       setActionError(result.reason ?? 'The loan could not be processed.');
       return;
     }
-    setActionTick((tick) => tick + 1);
   };
 
   const feedback = renderCampaignCommandFeedback({
@@ -97,7 +92,6 @@ export default function FinancesPage(): React.ReactElement {
               : null
           }
           onTakeLoan={handleTakeLoan}
-          isTakingLoan={isTakingLoan}
         />
       )}
     </CampaignPageFrameFromShell>

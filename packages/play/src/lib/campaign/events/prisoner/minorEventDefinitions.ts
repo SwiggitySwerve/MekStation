@@ -123,8 +123,7 @@ export const MINOR_EVENT_DEFINITIONS: ReadonlyMap<
     {
       type: PrisonerEventType.PLOTTING,
       title: 'Plotting Overheard',
-      description:
-        'Guards overhear prisoners plotting something. Extra watch assigned.',
+      description: 'Guards overhear prisoners plotting something.',
       effects: [],
     },
   ],
@@ -133,8 +132,7 @@ export const MINOR_EVENT_DEFINITIONS: ReadonlyMap<
     {
       type: PrisonerEventType.LETTER,
       title: 'Letter Request',
-      description:
-        'A prisoner requests to write a letter to family. Permission granted.',
+      description: 'A prisoner requests to write a letter to family.',
       effects: [],
     },
   ],

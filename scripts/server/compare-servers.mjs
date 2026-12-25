@@ -40,6 +40,8 @@ const work = fs.mkdtempSync(path.join(os.tmpdir(), 'mekstation-compare-'));
 const APP_REPORTS = path.join(appDir, 'simulation-reports');
 const DATABASES = ['mekstation.db', 'matches.db'];
 const children = new Set();
+// True once main() has seen that APP_REPORTS did not exist before this run.
+let reportsAreOurs = false;
 
 // Records what the new server loads, to prove no Next or React module runs.
 const LOADED = path.join(work, 'loaded.json');
@@ -358,6 +360,7 @@ async function main() {
       throw new Error(`missing ${file}; build it first`);
   if (fs.existsSync(APP_REPORTS))
     throw new Error(`${APP_REPORTS} exists; this check would mix with it`);
+  reportsAreOurs = true;
   const dirs = Object.fromEntries(
     ['seed', 'app', 'api'].map((name) => [name, path.join(work, name)]),
   );
@@ -506,10 +509,6 @@ try {
 } finally {
   for (const child of children) child.kill('SIGKILL');
   fs.rmSync(work, { recursive: true, force: true });
-  // main() refuses to run when this existed, so it is this run's own output.
-  if (!process.exitCode || process.exitCode === 1)
-    fs.rmSync(path.join(appDir, 'simulation-reports'), {
-      recursive: true,
-      force: true,
-    });
+  // A refused run leaves the reports of earlier use of the app alone.
+  if (reportsAreOurs) fs.rmSync(APP_REPORTS, { recursive: true, force: true });
 }

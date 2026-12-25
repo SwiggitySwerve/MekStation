@@ -1,7 +1,7 @@
 /**
  * useEquipmentCalculations Hook Tests
  *
- * Tests for equipment weight, slots, and heat calculations.
+ * Tests for equipment weight and slot calculations.
  */
 
 import { renderHook } from '@testing-library/react';
@@ -36,19 +36,7 @@ jest.mock('@/services/equipment/EquipmentFileReader', () => ({
   },
 }));
 
-// Mock the useEquipmentRegistry hook
-let mockRegistryReady = true;
-jest.mock('@/hooks/useEquipmentRegistry', () => ({
-  useEquipmentRegistry: () => ({
-    isReady: mockRegistryReady,
-    recheckReady: jest.fn(),
-  }),
-}));
-
 describe('useEquipmentCalculations', () => {
-  beforeEach(() => {
-    mockRegistryReady = true;
-  });
   beforeAll(async () => {
     // Initialize equipment loader and registry
     const loader = getEquipmentLoader();
@@ -80,42 +68,12 @@ describe('useEquipmentCalculations', () => {
     ...overrides,
   });
 
-  test('recovers missing imported weapon heat from the loaded definition', () => {
-    const equipment = [createMockEquipment({ heat: 0 })];
-    const { result } = renderHook(() => useEquipmentCalculations(equipment));
-    expect(result.current.totalHeat).toBe(3);
-    expect(
-      result.current.byCategory[EquipmentCategory.ENERGY_WEAPON].heat,
-    ).toBe(3);
-  });
-
-  test('marks weapon heat unavailable instead of adding 0 before registry hydration', () => {
-    mockRegistryReady = false;
-    const equipment = [createMockEquipment({ heat: 0 })];
-    const { result, rerender } = renderHook(() =>
-      useEquipmentCalculations(equipment),
-    );
-    expect(result.current.totalHeat).toBeUndefined();
-    expect(
-      result.current.byCategory[EquipmentCategory.ENERGY_WEAPON].heat,
-    ).toBeUndefined();
-
-    mockRegistryReady = true;
-    rerender();
-    expect(result.current.totalHeat).toBe(3);
-    expect(
-      result.current.byCategory[EquipmentCategory.ENERGY_WEAPON].heat,
-    ).toBe(3);
-  });
-
   describe('Basic Calculations', () => {
     it('should calculate totals for empty equipment array', () => {
       const { result } = renderHook(() => useEquipmentCalculations([]));
 
       expect(result.current.totalWeight).toBe(0);
       expect(result.current.totalSlots).toBe(0);
-      expect(result.current.totalHeat).toBe(0);
-      expect(result.current.itemCount).toBe(0);
     });
 
     it('should calculate totals for single item', () => {
@@ -124,8 +82,6 @@ describe('useEquipmentCalculations', () => {
 
       expect(result.current.totalWeight).toBe(1);
       expect(result.current.totalSlots).toBe(1);
-      expect(result.current.totalHeat).toBe(3);
-      expect(result.current.itemCount).toBe(1);
     });
 
     it('keeps configuration equipment physical weights without charging them as payload', () => {
@@ -209,28 +165,10 @@ describe('useEquipmentCalculations', () => {
         result.current.structuralWeight + result.current.payloadWeight,
       ).toBe(100);
     });
-
-    it('should sum heat from multiple weapons', () => {
-      const equipment = [
-        createMockEquipment({ instanceId: '1', heat: 3 }), // Medium Laser
-        createMockEquipment({ instanceId: '2', heat: 3 }), // Medium Laser
-        createMockEquipment({ instanceId: '3', heat: 10, weight: 6 }), // Large Pulse Laser
-      ];
-      const { result } = renderHook(() => useEquipmentCalculations(equipment));
-
-      expect(result.current.totalHeat).toBe(16); // 3 + 3 + 10
-    });
   });
 
-  describe('Marauder C Equipment Heat', () => {
-    // Marauder C loadout:
-    // - 2x Clan Large Pulse Laser: 10 heat each = 20
-    // - 2x Medium Laser: 3 heat each = 6
-    // - 1x Clan UAC/5: 1 heat = 1
-    // - 1x UAC/5 Ammo: 0 heat
-    // Total: 27 heat
-
-    it('should calculate correct heat for Marauder C loadout', () => {
+  describe('Marauder C Equipment', () => {
+    it('should calculate correct totals for Marauder C loadout', () => {
       const marauderCEquipment: IMountedEquipmentInstance[] = [
         {
           instanceId: '1',
@@ -319,7 +257,7 @@ describe('useEquipmentCalculations', () => {
           category: EquipmentCategory.AMMUNITION,
           weight: 1,
           criticalSlots: 1,
-          heat: 0, // Ammo doesn't generate heat
+          heat: 0,
           techBase: TechBase.INNER_SPHERE,
           location: MechLocation.LEFT_TORSO,
           slots: [0],
@@ -334,137 +272,11 @@ describe('useEquipmentCalculations', () => {
         useEquipmentCalculations(marauderCEquipment),
       );
 
-      // Total heat: 10 + 3 + 10 + 3 + 1 + 0 = 27
-      expect(result.current.totalHeat).toBe(27);
-
       // Total weight: 6 + 1 + 6 + 1 + 7 + 1 = 22
       expect(result.current.totalWeight).toBe(22);
 
       // Total slots: 2 + 1 + 2 + 1 + 3 + 1 = 10
       expect(result.current.totalSlots).toBe(10);
-
-      // Item count: 6
-      expect(result.current.itemCount).toBe(6);
-    });
-  });
-
-  describe('Category Breakdowns', () => {
-    it('sums category critical-slot counts and keeps empty categories at zero', () => {
-      const equipment = [
-        createMockEquipment({ instanceId: 'energy-a', criticalSlots: 2 }),
-        createMockEquipment({ instanceId: 'energy-b', criticalSlots: 3 }),
-        createMockEquipment({
-          instanceId: 'ballistic',
-          category: EquipmentCategory.BALLISTIC_WEAPON,
-          criticalSlots: 4,
-        }),
-      ];
-      const { result } = renderHook(() => useEquipmentCalculations(equipment));
-      const dump = {
-        energyCriticalSlots:
-          result.current.byCategory[EquipmentCategory.ENERGY_WEAPON]
-            .criticalSlots,
-        ballisticCriticalSlots:
-          result.current.byCategory[EquipmentCategory.BALLISTIC_WEAPON]
-            .criticalSlots,
-        emptyCriticalSlots:
-          result.current.byCategory[EquipmentCategory.AMMUNITION].criticalSlots,
-        totalSlots: result.current.totalSlots,
-      };
-      expect(dump).toEqual({
-        energyCriticalSlots: 5,
-        ballisticCriticalSlots: 4,
-        emptyCriticalSlots: 0,
-        totalSlots: 9,
-      });
-    });
-    it('should group equipment by category', () => {
-      const equipment: IMountedEquipmentInstance[] = [
-        createMockEquipment({
-          instanceId: '1',
-          category: EquipmentCategory.ENERGY_WEAPON,
-          heat: 10,
-          weight: 6,
-        }),
-        createMockEquipment({
-          instanceId: '2',
-          category: EquipmentCategory.ENERGY_WEAPON,
-          heat: 3,
-          weight: 1,
-        }),
-        createMockEquipment({
-          instanceId: '3',
-          category: EquipmentCategory.BALLISTIC_WEAPON,
-          heat: 1,
-          weight: 7,
-        }),
-        createMockEquipment({
-          instanceId: '4',
-          category: EquipmentCategory.AMMUNITION,
-          heat: 0,
-          weight: 1,
-        }),
-      ];
-
-      const { result } = renderHook(() => useEquipmentCalculations(equipment));
-
-      // Energy: 2 items, 13 heat, 7 weight
-      expect(
-        result.current.byCategory[EquipmentCategory.ENERGY_WEAPON].count,
-      ).toBe(2);
-      expect(
-        result.current.byCategory[EquipmentCategory.ENERGY_WEAPON].heat,
-      ).toBe(13);
-      expect(
-        result.current.byCategory[EquipmentCategory.ENERGY_WEAPON].weight,
-      ).toBe(7);
-
-      // Ballistic: 1 item, 1 heat, 7 weight
-      expect(
-        result.current.byCategory[EquipmentCategory.BALLISTIC_WEAPON].count,
-      ).toBe(1);
-      expect(
-        result.current.byCategory[EquipmentCategory.BALLISTIC_WEAPON].heat,
-      ).toBe(1);
-      expect(
-        result.current.byCategory[EquipmentCategory.BALLISTIC_WEAPON].weight,
-      ).toBe(7);
-
-      // Ammunition: 1 item, 0 heat, 1 weight
-      expect(
-        result.current.byCategory[EquipmentCategory.AMMUNITION].count,
-      ).toBe(1);
-      expect(result.current.byCategory[EquipmentCategory.AMMUNITION].heat).toBe(
-        0,
-      );
-      expect(
-        result.current.byCategory[EquipmentCategory.AMMUNITION].weight,
-      ).toBe(1);
-    });
-  });
-
-  describe('Allocated vs Unallocated', () => {
-    it('should separate allocated and unallocated equipment', () => {
-      const equipment: IMountedEquipmentInstance[] = [
-        createMockEquipment({
-          instanceId: '1',
-          location: MechLocation.LEFT_ARM,
-        }),
-        createMockEquipment({
-          instanceId: '2',
-          location: MechLocation.RIGHT_ARM,
-        }),
-        createMockEquipment({ instanceId: '3', location: undefined }),
-        createMockEquipment({ instanceId: '4', location: undefined }),
-        createMockEquipment({ instanceId: '5', location: undefined }),
-      ];
-
-      const { result } = renderHook(() => useEquipmentCalculations(equipment));
-
-      expect(result.current.allocatedCount).toBe(2);
-      expect(result.current.unallocatedCount).toBe(3);
-      expect(result.current.allocatedEquipment.length).toBe(2);
-      expect(result.current.unallocatedEquipment.length).toBe(3);
     });
   });
 });

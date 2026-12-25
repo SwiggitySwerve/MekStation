@@ -9,7 +9,10 @@ import path from 'node:path';
 
 import type { ICampaignGrantDeliveryItem } from '@/lib/campaign/delivery/campaignDeliveryTypes';
 
-import { CAMPAIGN_REPLICA_STREAM_TYPE } from '@/lib/campaign/replica/campaignReplicaTypes';
+import {
+  CAMPAIGN_REPLICA_STREAM_TYPE,
+  campaignReplicaStreamId,
+} from '@/lib/campaign/replica/campaignReplicaTypes';
 import { SQLiteCampaignReplicaStore } from '@/lib/campaign/replica/SQLiteCampaignReplicaStore';
 import {
   getSQLiteService,
@@ -147,7 +150,10 @@ export function countJournalStream(
   return row.c;
 }
 
-/** Counts durable replica rows for the default stream id helper. */
-export function countReplicaRows(streamId: string): number {
-  return countJournalStream(CAMPAIGN_REPLICA_STREAM_TYPE, streamId);
+/** Counts the durable replica rows of one grant. */
+export function countReplicaRows(campaignId: string, grantId: string): number {
+  return countJournalStream(
+    CAMPAIGN_REPLICA_STREAM_TYPE,
+    campaignReplicaStreamId(campaignId, grantId),
+  );
 }

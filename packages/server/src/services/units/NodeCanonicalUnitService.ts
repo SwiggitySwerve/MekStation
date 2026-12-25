@@ -434,23 +434,6 @@ export class NodeCanonicalUnitService implements ICanonicalUnitService {
   };
 
   /**
-   * Bulk load units by id list. Returns only those that resolved successfully.
-   */
-  getByIds = async (
-    ids: string[],
-    options: UnitLookupOptions = {},
-  ): Promise<IFullUnit[]> => {
-    const results: IFullUnit[] = [];
-    for (const id of ids) {
-      const unit = await this.getById(id, options);
-      if (unit !== null) {
-        results.push(unit);
-      }
-    }
-    return results;
-  };
-
-  /**
    * Filter the index by the given criteria. Mirrors the fetch-based service's
    * query() so Phase 4's random force generator can swap implementations.
    */

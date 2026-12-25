@@ -36,11 +36,11 @@ describe('useLobbyStore', () => {
   beforeEach(() => {
     doc = new Y.Doc();
     lobbyMap = doc.getMap<unknown>(LOBBY_MAP_NAME);
-    useLobbyStore.getState().resetLobby();
+    useLobbyStore.getState().unbindChannel();
   });
 
   afterEach(() => {
-    useLobbyStore.getState().resetLobby();
+    useLobbyStore.getState().unbindChannel();
     doc.destroy();
   });
 

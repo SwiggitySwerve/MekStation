@@ -1,8 +1,5 @@
 import type { IUnitContract } from '@/types/contracts';
-import type {
-  IFieldGunCatalogEntry,
-  IInfantryFieldGun,
-} from '@/types/unit/InfantryInterfaces';
+import type { IInfantryFieldGun } from '@/types/unit/InfantryInterfaces';
 
 import { UnitContract } from '@/types/contracts';
 import { InfantryMotive } from '@/types/unit/InfantryInterfaces';
@@ -21,7 +18,6 @@ import {
   resolveEquipmentBV,
 } from '../equipmentBVResolver';
 import {
-  findFieldGunCatalogEntry,
   resolveFieldGunAssignmentIdentity,
   resolveFieldGunIdentity,
 } from './fieldGuns';
@@ -123,13 +119,6 @@ export function mapInfantryMountedInstallations(
       sourceRow: index,
     };
   });
-}
-
-/** The editor's field gun for a source mount; undefined when it has none. */
-export function fieldGunCatalogEntryFor(
-  mount: Pick<InfantryEquipmentRow, 'id' | 'name'>,
-): IFieldGunCatalogEntry | undefined {
-  return findFieldGunCatalogEntry(mount);
 }
 
 export const isInfantrySourceAmmo = (

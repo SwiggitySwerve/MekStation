@@ -10,16 +10,12 @@ import { filterEquipment } from '../useEquipmentStore.filters';
 const FILTERS: EquipmentFilters = {
   search: '',
   techBase: null,
-  category: null,
   activeCategories: new Set<EquipmentCategory>(),
   showAllCategories: true,
   hidePrototype: false,
   hideOneShot: false,
   hideUnavailable: false,
   hideAmmoWithoutWeapon: false,
-  maxWeight: null,
-  maxCriticalSlots: null,
-  maxYear: null,
 };
 const UNIT = { unitYear: null, unitTechBase: null, unitWeaponIds: [] };
 
@@ -42,22 +38,6 @@ const names = (
   sort: Parameters<typeof filterEquipment>[3],
   items: IEquipmentItem[],
 ) => filterEquipment(items, FILTERS, UNIT, sort).map((entry) => entry.name);
-
-it('matches catalog weights to a hundredth-ton limit without editing the item', () => {
-  const items = [
-    item('Tied', 0.1 + 0.2),
-    item('Fits', 0.304),
-    item('Excess', 0.305),
-    item('Unknown', Number.NaN),
-  ];
-  expect(
-    filterEquipment(items, { ...FILTERS, maxWeight: 0.3 }, UNIT, {
-      column: 'name',
-      direction: 'asc',
-    }),
-  ).toEqual([items[1], items[0]]);
-  expect(items[1].weight).toBe(0.304);
-});
 
 it('filters caller-local candidates without replacing or changing the default inventory', () => {
   const inventory = [item('AC/10'), item('AC/2')];
@@ -173,20 +153,18 @@ describe('catalog-compatible ammunition', () => {
     },
   );
 
-  it('keeps ammo-only search, category, weight and slot browsing independent of weapon presentation', () => {
+  it('keeps ammo-only search and category browsing independent of weapon presentation', () => {
     expect(
       filtered([ac10, ac10Ammo], {
         search: 'Ammo',
-        category: EquipmentCategory.AMMUNITION,
-        maxWeight: 1,
-        maxCriticalSlots: 1,
+        activeCategories: new Set([EquipmentCategory.AMMUNITION]),
+        showAllCategories: false,
       }),
     ).toEqual([ac10Ammo.id]);
     expect(
       filtered([{ ...ac10, criticalSlots: 7 }, ac10Ammo], {
         activeCategories: new Set([EquipmentCategory.AMMUNITION]),
         showAllCategories: false,
-        maxCriticalSlots: 1,
       }),
     ).toEqual([ac10Ammo.id]);
   });
@@ -200,7 +178,6 @@ describe('catalog-compatible ammunition', () => {
     expect(filtered(catalog, { hideUnavailable: true }, 3040)).toContain(
       ac10Ammo.id,
     );
-    expect(filtered(catalog, { maxYear: 3028 })).not.toContain(ac10Ammo.id);
     expect(filtered(catalog, { hideUnavailable: false }, 3028)).toContain(
       ac10Ammo.id,
     );

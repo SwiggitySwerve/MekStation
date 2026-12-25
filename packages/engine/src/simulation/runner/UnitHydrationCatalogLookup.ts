@@ -5,6 +5,10 @@ import {
   preferRegistryEquipment,
   NAME_MAPPINGS_DATA,
 } from '@/utils/construction/equipmentBVCatalogData';
+import {
+  normalizeEquipmentSignalKey,
+  normalizedWithoutTechPrefix,
+} from '@/utils/equipment/equipmentNameKeys';
 
 import type {
   AmmoLookup,
@@ -13,11 +17,7 @@ import type {
   WeaponLookup,
 } from './UnitHydrationTypes';
 
-import {
-  normalizeCriticalSlotText,
-  normalizeEquipmentSignalKey,
-  normalizedWithoutTechPrefix,
-} from './UnitHydrationText';
+import { normalizeCriticalSlotText } from './UnitHydrationText';
 
 const SOURCE_BACKED_WEAPON_LOOKUP_ALIASES = {
   'plasma-cannon': 'clan-plasma-cannon',

@@ -58,19 +58,3 @@ export const BATTLEMECH_QUADVEE_LAYOUT: MechLayoutConfig = layoutConfig({
   constraints: QUAD_CONSTRAINTS,
   minGap: 4,
 });
-
-// ============================================================================
-// All QuadVee Layouts
-// ============================================================================
-
-const QUADVEE_LAYOUTS: MechLayoutConfig[] = [
-  GEOMETRIC_QUADVEE_LAYOUT,
-  BATTLEMECH_QUADVEE_LAYOUT,
-];
-
-/**
- * Get a QuadVee layout by ID
- */
-export function getQuadVeeLayout(id: string): MechLayoutConfig | undefined {
-  return QUADVEE_LAYOUTS.find((layout) => layout.id === id);
-}

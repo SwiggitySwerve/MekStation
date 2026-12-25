@@ -17,6 +17,7 @@ import {
   operationSettings,
 } from '@/lib/campaign/battle/__tests__/soloOperationsFixture';
 import { loadSoloBattle } from '@/lib/campaign/battle/soloEncounter';
+import { SOLO_CAMPAIGN_CODE } from '@/lib/campaign/soloRoutes';
 import legacy from '@/pages/api/campaigns/[id]';
 import assignedDesign from '@/pages/api/campaigns/[id]/assigned-design';
 import handler from '@/pages/api/campaigns/[id]/solo';
@@ -194,6 +195,7 @@ it('binds one owner before a dropped creation response, protects ordinary saves 
     );
     expect(response.status).toBe(403);
     expect(response.body).not.toHaveProperty('current');
+    expect(response.body.code).toBe(SOLO_CAMPAIGN_CODE);
   }
   const design = await call(
     undefined,
