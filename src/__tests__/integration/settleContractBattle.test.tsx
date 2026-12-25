@@ -75,6 +75,7 @@ jest.mock('@/lib/campaign/readiness/canonicalCatalogAdmission', () => {
       actual.readyCanonicalCatalog([
         'atlas-as7-d',
         'marauder-mad-3r',
+        'vehicles:manticore-heavy-tank',
         'hunchback-hbk-4g',
         'locust-lct-1v',
       ]),
@@ -420,6 +421,43 @@ it('takes a contract battle to a result the campaign records', async () => {
   // Only the force assigned to the battle went.
   expect(own.map(({ unitRef }) => unitRef)).toEqual(['atlas-as7-d']);
 }, 120_000);
+
+it('keeps a tank home from toxic air and says why, here and at the launch', async () => {
+  const { campaignId, contract } = seedCampaign(2);
+  const battle: IContractBattle = {
+    ...BATTLE,
+    conditions: { ...BATTLE.conditions, taint: 'toxic' },
+  };
+  useCampaignRosterStore.setState(({ units }) => ({
+    units: units.map((unit) =>
+      unit.unitId === 'ff-roster-unit-2'
+        ? { ...unit, unitRef: 'vehicles:manticore-heavy-tank' }
+        : unit,
+    ),
+  }));
+  const store = useCampaignStore().getState();
+  store.switchCampaign({
+    ...store.campaign!,
+    missions: new Map([[contract.id, { ...contract, battles: [battle] }]]),
+  });
+  renderCard(campaignId, contract);
+  expect(screen.getByText(/Toxic Air/)).toBeInTheDocument();
+  await openSettle();
+  expect(unitBox(1)).toBeChecked();
+  expect(unitBox(2)).not.toBeChecked();
+  expect(
+    screen.getByText(/Cannot fight in toxic air: it has no environmental/),
+  ).toBeInTheDocument();
+  await expect(
+    prepareContractBattleSettlement({
+      campaign: useCampaignStore().getState().campaign!,
+      missionId: contract.id,
+      battle,
+      selectedRosterUnitIds: ['ff-roster-unit-2'],
+      router: { push: mockPush } as never,
+    }),
+  ).rejects.toThrow(/Cannot fight in toxic air/);
+});
 
 it('says so when nobody in the assigned force can deploy', async () => {
   const { campaignId, contract } = seedCampaign();

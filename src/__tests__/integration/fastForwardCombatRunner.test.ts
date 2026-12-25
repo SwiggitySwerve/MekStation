@@ -147,15 +147,18 @@ const CANONICAL_COMBAT_SHEETS: Record<
 // Initiative; this file runs the battle to completion, so an
 // unarmed unit would trip the task 4.1 guard's zero-damage condition
 // for a different (equally real) reason than the drift this comment
-// documents.
-function createTestWeapon(id: string): IWeapon {
+// documents. Most battles here only have to happen, so the weapon hits
+// harder than a medium laser and they end sooner.
+const SHORT_BATTLE_DAMAGE = 25;
+const MEDIUM_LASER_DAMAGE = 5;
+function createTestWeapon(id: string, damage: number): IWeapon {
   return {
     id,
     name: 'Medium Laser',
     shortRange: 3,
     mediumRange: 6,
     longRange: 9,
-    damage: 5,
+    damage,
     heat: 3,
     minRange: 0,
     ammoPerTon: -1,
@@ -163,7 +166,11 @@ function createTestWeapon(id: string): IWeapon {
   };
 }
 
-function makeAdaptedUnit(unitRef: string, side: GameSide): IAdaptedUnit | null {
+function makeAdaptedUnit(
+  unitRef: string,
+  side: GameSide,
+  damage = SHORT_BATTLE_DAMAGE,
+): IAdaptedUnit | null {
   // A drawn opponent can be any design; it fights with the Locust's sheet.
   const sheet =
     CANONICAL_COMBAT_SHEETS[unitRef] ??
@@ -194,7 +201,7 @@ function makeAdaptedUnit(unitRef: string, side: GameSide): IAdaptedUnit | null {
     hasRetreated: false,
     hasEjected: false,
     tonnage: sheet.tonnage,
-    weapons: [createTestWeapon(`${unitRef}-ml-1`)],
+    weapons: [createTestWeapon(`${unitRef}-ml-1`, damage)],
     walkMP: 4,
     runMP: 6,
     jumpMP: 0,
@@ -235,6 +242,15 @@ function resetWorld(): void {
   // No pilot API here: the vault in memory is the whole vault, loaded as it
   // stands (pilotVaultReadiness).
   usePilotStore.setState({ vaultLoaded: true });
+}
+
+/** Freezes plain data all the way down, so a test that reads it cannot change it. */
+function deepFreeze<T>(value: T): T {
+  if (value && typeof value === 'object' && !Object.isFrozen(value)) {
+    Object.freeze(value);
+    Object.values(value).forEach(deepFreeze);
+  }
+  return value;
 }
 
 /** One battle against the app's own stores. */
@@ -544,31 +560,102 @@ describe('runFastForwardBattle', () => {
     };
   }
 
-  describe('campaign battle rules', () => {
-    it('records the pinned campaign rules on the opening with the same derived seed', async () => {
-      const { scenarioId, bridgedEncounter, campaignMeta, campaign, rules } =
-        await bridgeOneScenario();
-      const detail = await runFastForwardBattle({
+  /**
+   * The real in-process fetch, with only the launch-authority call answered by
+   * the test. Everything else still runs the production handlers, so "nothing
+   * was created" is a real claim about real routes rather than about a stubbed
+   * world.
+   */
+  function fetchWithAuthority(answer: {
+    readonly status: number;
+    readonly body: unknown;
+  }) {
+    const real = createInProcessApiFetch();
+    const calls: string[] = [];
+    const impl = (async (input: unknown, init?: RequestInit) => {
+      const url = String(input);
+      calls.push(url);
+      if (url.endsWith('/launch-authority')) {
+        return {
+          ok: answer.status >= 200 && answer.status < 300,
+          status: answer.status,
+          json: async () => answer.body,
+        } as Response;
+      }
+      return real(input as RequestInfo, init);
+    }) as unknown as typeof fetch;
+    return { impl, calls };
+  }
+
+  const STALE = {
+    kind: 'refused',
+    code: 'STALE_REVISION',
+    reason: 'launch head is stale (STALE_REVISION)',
+    activeHead: { branchId: 'root', revision: 9, effectiveGeneration: 1 },
+    resyncAction: 'resync-to-active-head',
+  };
+
+  /**
+   * One ordinary battle of the established fixture, fought with no expected
+   * head against an authority that would refuse. It keeps only what the tests
+   * below read, copied out of the stores and mocks and frozen.
+   */
+  async function fightPlainBattle() {
+    const { scenarioId, bridgedEncounter, campaignMeta, campaign, rules } =
+      await bridgeOneScenario();
+    // Full length: the replay below is compared over every event of it.
+    adaptUnitMock.mockImplementation(async (unitRef, options) =>
+      makeAdaptedUnit(
+        unitRef,
+        options?.side ?? GameSide.Player,
+        MEDIUM_LASER_DAMAGE,
+      ),
+    );
+    const { impl, calls } = fetchWithAuthority({ status: 409, body: STALE });
+    const detail = await runFastForwardBattle(
+      {
         scenarioId,
         contractId: campaignMeta.contractId,
         encounterId: bridgedEncounter.id,
-      });
-      if (!detail) throw new Error('runFastForwardBattle returned null');
-      const opening = detail.session.events[0].payload as {
+      },
+      { fetchImpl: impl },
+    );
+    if (!detail) throw new Error('runFastForwardBattle returned null');
+    const stored = getEncounterRepository().getEncounterById(
+      detail.encounterId,
+    );
+    return deepFreeze({
+      session: detail.session,
+      rules,
+      campaignId: campaign.id,
+      seed: deriveBattleSeed(resolveCampaignSeed(campaign), scenarioId),
+      stored: { ...stored },
+      calls: [...calls],
+      playerReaders: adaptUnitMock.mock.calls
+        .filter(([, options]) => options?.side === GameSide.Player)
+        .map(([, , reader]) => typeof reader),
+    });
+  }
+  let plain: ReturnType<typeof fightPlainBattle> | undefined;
+  /** Fought by the first test that asks, in that test's fresh world. */
+  const plainBattle = () => (plain ??= fightPlainBattle());
+
+  describe('campaign battle rules', () => {
+    it('records the pinned campaign rules on the opening with the same derived seed', async () => {
+      const { session, rules, campaignId, seed } = await plainBattle();
+      const opening = session.events[0].payload as {
         config: { houseRules?: unknown; seed?: number; campaignId?: unknown };
       };
       expect(rules).toBeDefined();
       expect(opening.config.houseRules).toEqual(rules);
-      expect(detail.session.config.houseRules).toEqual(rules);
-      expect(opening.config.campaignId).toBe(campaign.id);
-      expect(opening.config.seed).toBe(
-        deriveBattleSeed(resolveCampaignSeed(campaign), scenarioId),
-      );
+      expect(session.config.houseRules).toEqual(rules);
+      expect(opening.config.campaignId).toBe(campaignId);
+      expect(opening.config.seed).toBe(seed);
       expect(opening).toMatchObject({
         replayFidelityVersion: LIVE_TURN_RELEASE.writer,
         turnSequence: 'alternating',
       });
-      const { id, events, currentState } = detail.session;
+      const { id, events, currentState } = session;
       expect(currentState.sequencedTurns).toBe(true);
       const replay = hydrateGameSessionFromEvents(
         id,
@@ -599,21 +686,9 @@ describe('runFastForwardBattle', () => {
 
   describe('encounter completion without a mounted page (S1b)', () => {
     it('links the materialized encounter to the fought session and completes it', async () => {
-      const { scenarioId, bridgedEncounter, campaignMeta } =
-        await bridgeOneScenario();
-
-      const detail = await runFastForwardBattle({
-        scenarioId,
-        contractId: campaignMeta.contractId,
-        encounterId: bridgedEncounter.id,
-      });
-      if (!detail) throw new Error('runFastForwardBattle returned null');
-
-      const stored = getEncounterRepository().getEncounterById(
-        detail.encounterId,
-      );
-      expect(stored?.status).toBe(EncounterStatus.Completed);
-      expect(stored?.gameSessionId).toBe(detail.session.id);
+      const { session, stored } = await plainBattle();
+      expect(stored.status).toBe(EncounterStatus.Completed);
+      expect(stored.gameSessionId).toBe(session.id);
     });
 
     it.each(['POST', 'PATCH'])(
@@ -652,60 +727,11 @@ describe('runFastForwardBattle', () => {
   });
 
   describe('launch authority gate (umbrella 10.3)', () => {
-    /**
-     * The real in-process fetch, with only the launch-authority call
-     * answered by the test. Everything else still runs the production
-     * handlers, so "nothing was created" is a real claim about real
-     * routes rather than about a stubbed world.
-     */
-    function fetchWithAuthority(answer: {
-      readonly status: number;
-      readonly body: unknown;
-    }) {
-      const real = createInProcessApiFetch();
-      const calls: string[] = [];
-      const impl = (async (input: unknown, init?: RequestInit) => {
-        const url = String(input);
-        calls.push(url);
-        if (url.endsWith('/launch-authority')) {
-          return {
-            ok: answer.status >= 200 && answer.status < 300,
-            status: answer.status,
-            json: async () => answer.body,
-          } as Response;
-        }
-        return real(input as RequestInfo, init);
-      }) as unknown as typeof fetch;
-      return { impl, calls };
-    }
-
-    const STALE = {
-      kind: 'refused',
-      code: 'STALE_REVISION',
-      reason: 'launch head is stale (STALE_REVISION)',
-      activeHead: { branchId: 'root', revision: 9, effectiveGeneration: 1 },
-      resyncAction: 'resync-to-active-head',
-    };
-
     it('never asks for authority when no head is supplied', async () => {
-      const { scenarioId, bridgedEncounter, campaignMeta } =
-        await bridgeOneScenario();
-      const { impl, calls } = fetchWithAuthority({
-        status: 409,
-        body: STALE,
-      });
-
       // No expectedHead means ungated - the pre-10.3 behaviour, kept
       // structurally. A refusing authority must not even be consulted.
-      await runFastForwardBattle(
-        {
-          scenarioId,
-          contractId: campaignMeta.contractId,
-          encounterId: bridgedEncounter.id,
-        },
-        { fetchImpl: impl },
-      );
-
+      const { calls } = await plainBattle();
+      expect(calls.length).toBeGreaterThan(0);
       expect(calls.filter((url) => url.endsWith('/launch-authority'))).toEqual(
         [],
       );
@@ -850,18 +876,9 @@ describe('runFastForwardBattle', () => {
     });
 
     it('passes no revision reader for canonical roster units', async () => {
-      const { scenarioId, bridgedEncounter, campaignMeta } =
-        await bridgeOneScenario();
-      await runFastForwardBattle({
-        scenarioId,
-        contractId: campaignMeta.contractId,
-        encounterId: bridgedEncounter.id,
-      });
-      const playerCalls = adaptUnitMock.mock.calls.filter(
-        ([, options]) => options?.side === GameSide.Player,
-      );
-      expect(playerCalls.length).toBeGreaterThan(0);
-      expect(playerCalls.every(([, , reader]) => reader === undefined)).toBe(
+      const { playerReaders } = await plainBattle();
+      expect(playerReaders.length).toBeGreaterThan(0);
+      expect(playerReaders.every((reader) => reader === 'undefined')).toBe(
         true,
       );
     });

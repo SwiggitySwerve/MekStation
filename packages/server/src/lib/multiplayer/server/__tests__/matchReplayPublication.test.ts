@@ -9,6 +9,7 @@ import path from 'node:path';
 import type { IMatchMeta } from '@/lib/multiplayer/server/IMatchStore';
 
 import { loadReplayLibraryNdjson } from '@/lib/events/replay/ReplayLibraryLoadPipeline';
+import { sideAssignmentsOfSeats } from '@/lib/multiplayer/server/sideAssignments';
 import { deleteReplay } from '@/lib/replay-library/deleteReplay';
 import { readReplayIndex } from '@/lib/replay-library/index-reader';
 import {
@@ -25,6 +26,7 @@ import { logger } from '@/utils/logger';
 
 import atlas from '../../../../../../../public/data/units/battlemechs/2-star-league/standard/Atlas AS7-D.json';
 import { DurableMatchStore } from '../DurableMatchStore';
+import { readMatchHistory } from '../matchHistory';
 import {
   buildDefaultMatchUnitBootstrap,
   buildMatchHostBootstrapFromMeta,
@@ -115,12 +117,29 @@ function useLibrary(): void {
   jest.spyOn(process, 'cwd').mockReturnValue(library);
 }
 
-/** Hosts the match and has Bob give up, which ends it. */
+/** The same match with Alice at both ends of the table. */
+function meta1Player(matchId: string): IMatchMeta {
+  const match = meta(matchId);
+  const seats = match.seats!.map((seat) => ({
+    ...seat,
+    occupant: { playerId: ALICE, displayName: 'Alice' },
+  }));
+  return {
+    ...match,
+    config: { ...match.config, fogOfWar: false },
+    playerIds: [ALICE],
+    seats,
+    sideAssignments: sideAssignmentsOfSeats(seats),
+  };
+}
+
+/** Hosts the match and has the second side give up, which ends it. */
 async function play(
   matchId: string,
   match = meta(matchId),
   beforeEnd?: () => void,
 ): Promise<void> {
+  const loser = match.seats![1]!.occupant!.playerId;
   await store.createMatch(match);
   const bootstrap = await buildMatchHostBootstrapFromMeta(match);
   const host = await createPersistedHost(() =>
@@ -129,20 +148,20 @@ async function play(
   hosts.push(host);
   useLibrary();
   const received: IWireFrame[] = [];
-  await host.sendReplay(recordingSocket(received), 0, BOB);
+  await host.sendReplay(recordingSocket(received), 0, loser);
   beforeEnd?.();
   await host.handleIntent(
     {
       kind: 'Intent',
       matchId,
       ts: nowIso(),
-      playerId: BOB,
+      playerId: loser,
       intentId: `concede-${matchId}`,
       intent: { kind: 'Concede', side: GameSide.Opponent },
       expectedHead: headOf(received),
     },
-    'bob-connection',
-    BOB,
+    'loser-connection',
+    loser,
   );
   expect((await store.getMatchMeta(matchId)).status).toBe('completed');
 }
@@ -170,6 +189,21 @@ it('files a finished match under PvP, naming both sides, with its BV', async () 
   expect(loaded.events).toHaveLength(
     (await store.getEvents('pvp-ended')).length,
   );
+});
+
+it('tells the sides of one player apart, in the library and the history', async () => {
+  await play('one-player', meta1Player('one-player'));
+
+  expect(await readReplayIndex()).toMatchObject([
+    { playerName: 'Alice (Alpha)', opponentName: 'Alice (Bravo)' },
+  ]);
+  const { matches } = await readMatchHistory(store, ALICE);
+  expect(matches).toMatchObject([
+    {
+      sides: [['Alice (Alpha)'], ['Alice (Bravo)']],
+      result: { kind: 'winner', players: ['Alice (Alpha)'] },
+    },
+  ]);
 });
 
 it('never writes a deleted replay again', async () => {

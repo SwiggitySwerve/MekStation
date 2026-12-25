@@ -31,7 +31,10 @@ import {
 } from '@/lib/campaign/battle/battleCondition';
 import { storedBombs } from '@/lib/campaign/battle/bombStores';
 import { learnMechCrews } from '@/lib/campaign/battle/learnMechCrews';
-import { opponentCanFight } from '@/lib/campaign/battle/opponentCanFight';
+import {
+  deployedAirRefusal,
+  opponentCanFight,
+} from '@/lib/campaign/battle/opponentCanFight';
 import { openBattles } from '@/lib/campaign/contracts/contractBattles';
 import { COOP_MISSION_UNIT_LIMIT } from '@/lib/campaign/coop/coopMissionMatchConfig';
 import { whyCampaignUnitStaysHome } from '@/lib/campaign/coop/missionForces';
@@ -363,6 +366,15 @@ export function admitCoopMission(
         'COOP_MISSION_UNIT_NOT_READY',
         blocker.message,
       );
+    const barred =
+      unit.unitRef &&
+      deployedAirRefusal(unit.unitRef, body.config?.environmentalConditions);
+    if (barred)
+      throw new CoopMissionRefusal(
+        409,
+        'COOP_MISSION_UNIT_NOT_READY',
+        `${unit.unitName} ${barred}.`,
+      );
     const pilot = storedRoster?.pilots.find(
       (entry) => entry.pilotId === unit.pilotId,
     );
@@ -482,9 +494,7 @@ export function admitCoopMission(
       ),
     playerBV,
     playerUnits: owners.size,
-    canFight: opponentCanFight(
-      body.config?.environmentalConditions?.atmosphere,
-    ),
+    canFight: opponentCanFight(body.config?.environmentalConditions),
     seed: battle
       ? mission.campaignId
       : [

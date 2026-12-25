@@ -64,7 +64,9 @@ export function projectMovementCheckForecast(
         additionalModifier: 0,
       };
     }
-    const { psr } = effect;
+    const psr = effect.kind === 'ice' ? effect.landing : effect.psr;
+    // Ice that may break under a step asks for no piloting roll.
+    if (!psr) return [];
     const targetNumber = forecastPsrTargetNumber(psr, {
       ...forecastUnit,
       ground: { grid, hex },

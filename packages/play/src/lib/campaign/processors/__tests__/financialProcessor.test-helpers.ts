@@ -248,6 +248,30 @@ describe('financialProcessor - loan payments', () => {
     expect(updatedLoans![0].paymentsRemaining).toBe(5);
   });
 
+  it('leaves a payment the balance cannot cover unpaid', () => {
+    const loan = createTestLoan();
+    const campaign = createTestCampaign({
+      finances: { transactions: [], balance: new Money(8_000), loans: [loan] },
+      options: {
+        ...createDefaultCampaignOptions(),
+        useRoleBasedSalaries: true,
+        useLoanSystem: true,
+        useTaxes: false,
+      },
+    });
+    const { events, campaign: after } = financialProcessor.process(
+      campaign,
+      new Date('3025-01-01T00:00:00Z'),
+    );
+    expect(events.map(({ type }) => type)).toContain('loan_missed');
+    expect(after.finances.loans).toEqual([loan]);
+    expect(
+      after.finances.transactions.some(
+        ({ type }) => type === TransactionType.LoanPayment,
+      ),
+    ).toBe(false);
+  });
+
   it('should skip paid-off loans', () => {
     const paidOffLoan = createTestLoan({
       paymentsRemaining: 0,

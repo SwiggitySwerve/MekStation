@@ -13,6 +13,10 @@ import {
 import { c3MasterComputers, hasUsableC3EquipmentForRole } from './equipment';
 import { c3MasterOf } from './state';
 
+/**
+ * A unit on its way out stays linked until it has left: MegaMek asks only for
+ * working gear, power, stealth and ECM (Entity.java:7961-8010).
+ */
 function isC3UnitActive(
   unit: IGameState['units'][string] | undefined,
 ): unit is IGameState['units'][string] {
@@ -21,7 +25,6 @@ function isC3UnitActive(
     !unit.destroyed &&
     !unit.hasEjected &&
     !unit.hasRetreated &&
-    !unit.isWithdrawing &&
     unit.shutdown !== true &&
     unit.isPassenger !== true
   );

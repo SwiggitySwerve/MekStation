@@ -13,14 +13,16 @@ import type {
   MatchPauseReason,
 } from '@/types/multiplayer/Protocol';
 
-import { sideOfPlayer } from '@/lib/multiplayer/server/sideAssignments';
+import { sidesOfPlayer } from '@/lib/multiplayer/server/sideAssignments';
 import { missionSlotId } from '@/lib/multiplayer/unitCommand';
 import { nowIso } from '@/types/multiplayer/Protocol';
 
-import type { IServerMatchHostLobbyContext } from './ServerMatchHostLobbyIntents';
-
 import { intentRefusalMessage } from './intentRefusal';
 import { markMatchCompleted } from './matchCompletion';
+import {
+  concedeSides,
+  type IServerMatchHostLobbyContext,
+} from './ServerMatchHostLobbyIntents';
 
 export interface IServerMatchHostReconnectContext extends IServerMatchHostCaptureContext {
   readonly matchId: string;
@@ -37,19 +39,20 @@ export interface IServerMatchHostReconnectContext extends IServerMatchHostCaptur
   /** Current pause snapshot across every cause; null when none is active. */
   readonly pauseSnapshot: () => IMatchPaused | null;
   /**
-   * Hand the missing player's units to a teammate instead of conceding.
-   * False when nobody is left on their side to do so.
+   * Hand the missing player's units to teammates. Returns their sides on
+   * which nobody is left to do so, which concede; null when the match names
+   * no unit owners, and then every side of the player concedes.
    */
-  readonly takeOverUnits?: (playerId: string) => boolean;
+  readonly takeOverUnits?: (playerId: string) => readonly GameSide[] | null;
   readonly commitConcession: IServerMatchHostLobbyContext['commitConcession'];
   readonly isConnected: IServerMatchHostLobbyContext['isConnected'];
   /** Run after the orders already accepted, on the current game. */
   readonly queueTimeout: (run: () => Promise<void>) => void;
   /**
-   * Take the missing player's side out of a free-for-all. False when its
-   * concession ends the battle.
+   * Take the sides out of a free-for-all. False when their concession ends
+   * the battle.
    */
-  readonly leaveFreeForAll?: (playerId: string) => boolean;
+  readonly leaveFreeForAll?: (sides: readonly GameSide[]) => boolean;
 }
 
 export interface IPauseCauses {
@@ -69,7 +72,7 @@ export interface IPauseCauses {
  */
 export function buildPauseSnapshot(causes: IPauseCauses): IMatchPaused | null {
   const missingSlots = [
-    ...causes.pending.map((p) => p.slotId),
+    ...causes.pending.flatMap((p) => p.slotIds),
     ...(causes.unattended ?? []),
   ];
   const reason: MatchPauseReason | null = causes.opponentFaulted
@@ -124,17 +127,17 @@ export async function maybeMarkPlayerPending(
     return;
   }
   if (meta.status !== 'active') return;
-  const seats = meta.seats ?? [];
-  const seat = seats.find(
-    (s) => s.kind === 'human' && s.occupant?.playerId === playerId,
-  );
-  const slotId =
-    seat?.slotId ??
-    (meta.coopMission && meta.playerIds.includes(playerId)
-      ? missionSlotId(playerId)
-      : null);
-  if (slotId === null) return;
-  ctx.pendingPeers.markPending(playerId, slotId, (entry) =>
+  const slotIds = (meta.seats ?? [])
+    .filter((s) => s.kind === 'human' && s.occupant?.playerId === playerId)
+    .map((s) => s.slotId);
+  if (
+    slotIds.length === 0 &&
+    meta.coopMission &&
+    meta.playerIds.includes(playerId)
+  )
+    slotIds.push(missionSlotId(playerId));
+  if (slotIds.length === 0) return;
+  ctx.pendingPeers.markPending(playerId, slotIds, (entry) =>
     handleGraceTimeout(ctx, entry),
   );
   broadcastPauseSnapshot(ctx);
@@ -145,17 +148,20 @@ export function handleGraceTimeout(
   entry: IPendingPeerEntry,
 ): void {
   if (ctx.closed) return;
-  if (ctx.takeOverUnits?.(entry.playerId)) return;
-  const msg: IServerMessage = {
-    kind: 'SeatTimedOut',
-    matchId: ctx.matchId,
-    ts: nowIso(),
-    slotId: entry.slotId,
-    playerId: entry.playerId,
-  };
-  ctx.broadcast(msg);
-  if (ctx.leaveFreeForAll?.(entry.playerId)) return;
-  ctx.queueTimeout(() => completeExpiredPendingMatch(ctx, entry.playerId));
+  const lost = ctx.takeOverUnits?.(entry.playerId) ?? null;
+  if (lost?.length === 0) return;
+  for (const slotId of entry.slotIds)
+    ctx.broadcast({
+      kind: 'SeatTimedOut',
+      matchId: ctx.matchId,
+      ts: nowIso(),
+      slotId,
+      playerId: entry.playerId,
+    });
+  if (lost && ctx.leaveFreeForAll?.(lost)) return;
+  ctx.queueTimeout(() =>
+    completeExpiredPendingMatch(ctx, entry.playerId, lost),
+  );
 }
 
 /**
@@ -202,12 +208,13 @@ function broadcastPauseSnapshot(ctx: IServerMatchHostReconnectContext): void {
  * A server-authoritative
  * match must NOT end via the legacy `reason: 'aborted'` abort path.
  * When the grace timer fires we complete the match cleanly through the
- * normal outcome path — the timed-out player's side is conceded so the
+ * normal outcome path — the timed-out player's sides are conceded so the
  * surviving players get a clean win and the `CombatOutcomeReady` bus
  * fires exactly as it would for any conceded match.
  *
- * `timedOutPlayerId` is the player whose grace expired; we resolve
- * their side from `meta.sideAssignments`. If the side cannot be
+ * `timedOutPlayerId` is the player whose grace expired and `lost` the
+ * sides that concede; without it they are all of the player's sides in
+ * `meta.sideAssignments`. If no side can be
  * resolved (corrupt meta) we fall back to `abortMatch` so the match
  * still reaches a terminal `GameEnded` event rather than hanging — a
  * documented last-resort, not the primary path.
@@ -215,26 +222,28 @@ function broadcastPauseSnapshot(ctx: IServerMatchHostReconnectContext): void {
 async function completeExpiredPendingMatch(
   ctx: IServerMatchHostReconnectContext,
   timedOutPlayerId: string,
+  lost: readonly GameSide[] | null,
 ): Promise<void> {
   if (ctx.closed) return;
   ctx.pendingPeers.clearAll();
   ctx.setPaused(false);
 
-  // Resolve which game side to concede so the surviving players win.
-  let concededSide: GameSide | null = null;
-  try {
-    const meta = await ctx.store.getMatchMeta(ctx.matchId);
-    const side = sideOfPlayer(meta.sideAssignments, timedOutPlayerId);
-    if (side !== undefined) {
-      concededSide = side as GameSide;
+  // Resolve which sides to concede so the surviving players win.
+  let conceded = lost ?? [];
+  if (lost === null)
+    try {
+      const meta = await ctx.store.getMatchMeta(ctx.matchId);
+      conceded = sidesOfPlayer(
+        meta.sideAssignments,
+        timedOutPlayerId,
+      ) as readonly GameSide[];
+    } catch {
+      conceded = [];
     }
-  } catch {
-    concededSide = null;
-  }
 
   const committed = await ctx.commitConcession(
     { playerId: 'server:reconnect-timeout' },
-    concededSide === null ? [] : [concededSide],
+    conceded,
   );
   if (committed !== null) {
     if (!committed.some((message) => message.kind === 'Error'))
@@ -247,13 +256,8 @@ async function completeExpiredPendingMatch(
 
   ctx.installFreshCapture();
   try {
-    if (concededSide != null) {
-      // Normal outcome path — concede the timed-out player's side.
-      ctx.session.concede(concededSide);
-    } else {
-      // Last resort only — meta could not be resolved.
-      ctx.session.abortMatch();
-    }
+    // Aborts only as a last resort, when meta could not be resolved.
+    concedeSides(ctx.session, conceded);
   } catch (e) {
     // A server-driven timeout has no submitting socket. Log its failure only.
     intentRefusalMessage(

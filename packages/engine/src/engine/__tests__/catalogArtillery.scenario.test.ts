@@ -14,6 +14,7 @@ import { createMinimalGrid } from '../GameEngine.helpers';
 import { catalogBattle, type ICatalogBattle } from './catalogBattle';
 
 const ATLAS_C3 = 'battlemechs/3-succession-wars/experimental/Atlas C 3';
+const ATLAS = 'battlemechs/2-star-league/standard/Atlas AS7-D';
 const LONG_TOM = 'vehicles/Mobile Long Tom Artillery LT-MOB-25';
 const FIELD_ARROW = 'infantry/field-artillery-arrow-iv';
 const CANNON = 'battlemechs/6-dark-age/standard/Orca OC-1X';
@@ -173,5 +174,74 @@ describe('artillery from the catalog', () => {
     );
     const events = shell(battle, [6, 6]);
     expect(damageTo(events, 'target')).toBe(shot?.damage);
+  });
+
+  describe('a cannon behind a hill', () => {
+    const behindHill = (friend?: string) => {
+      const battle = catalogBattle(CANNON, 8, undefined, [], {
+        friend,
+        hills: [{ q: -2, r: 1, level: 5 }],
+      });
+      battle.nextWeaponPhase();
+      const hex = { q: -2, r: -4 };
+      return {
+        battle,
+        hex,
+        guns: previewHexAttack({
+          session: battle.session.getSession(),
+          grid: battle.session.getGrid(),
+          attackerId: 'attacker',
+          hex,
+          targetKind: 'artillery',
+          unitWeapons: battle.attacker.weapons,
+        }).weapons.filter(({ weaponName }) => /cannon/i.test(weaponName)),
+      };
+    };
+
+    it('cannot fire while no friend sees the hex', () => {
+      const { guns } = behindHill();
+      expect(guns.map(({ blocked }) => blocked)).toContain(
+        'No line of sight to that hex',
+      );
+      expect(guns.some(({ shot }) => shot)).toBe(false);
+    });
+
+    it('lobs its shell with +1 where a friend sees it', () => {
+      const { battle, hex, guns } = behindHill(ATLAS);
+      const shot = guns.find((gun) => gun.shot)?.shot;
+      expect(shot?.mode).toBe('Indirect');
+      expect(shot?.modifiers).toContainEqual(
+        expect.objectContaining({ name: 'Indirect fire', value: 1 }),
+      );
+      expect(shot?.modifiers?.map(({ name }) => name)).not.toContain(
+        'Intervening terrain',
+      );
+
+      const { session } = battle;
+      const from = session.getSession().events.length;
+      session.applyHexAttack({
+        attackerId: 'attacker',
+        hex,
+        targetKind: 'artillery',
+        weaponIds: [shot!.weaponId],
+      });
+      battle.load([6, 6]);
+      session.advancePhase();
+      const events = session.getSession().events.slice(from);
+      const payload = (type: GameEventType) =>
+        events.find((event) => event.type === type)?.payload;
+      const declared = payload(
+        GameEventType.HexAttackDeclared,
+      ) as IHexAttackDeclaredPayload;
+      expect(declared.weaponAttacks[0]).toMatchObject({
+        toHitNumber: shot!.toHitNumber,
+        modifiers: shot!.modifiers,
+      });
+      expect(payload(GameEventType.HexAttackResolved)).toMatchObject({
+        hit: true,
+        damage: shot!.damage,
+        toHitNumber: shot!.toHitNumber,
+      });
+    });
   });
 });

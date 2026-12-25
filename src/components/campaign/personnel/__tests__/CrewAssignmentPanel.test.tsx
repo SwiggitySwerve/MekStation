@@ -6,8 +6,8 @@ import React from 'react';
 import type { IRosterUnitProjection } from '@/types/campaign/RosterUnitProjection';
 
 import { rememberMechCrew } from '@/lib/campaign/personnel/knownMechCrews';
+import { rosterWithoutUnit } from '@/lib/campaign/personnel/pilotSeats';
 import { assignCampaignPilot } from '@/stores/campaign/campaignPilotAssignment';
-import { rosterWithoutUnit } from '@/stores/campaign/unitMarketActions';
 import { useCampaignPersistenceStore } from '@/stores/campaign/useCampaignPersistenceStore';
 import { useCampaignRosterStore } from '@/stores/campaign/useCampaignRosterStore';
 import {

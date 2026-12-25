@@ -490,6 +490,12 @@ describe('toServerIntent — endPhase / concede', () => {
     expect(IntentPayloadSchema.safeParse(wire).success).toBe(true);
   });
 
+  it('concedes for a third side too', () => {
+    const wire = toServerIntent(concedeIntent(PEER, { side: GameSide.Third }));
+    expect(wire).toEqual({ kind: 'Concede', side: 'side-3' });
+    expect(IntentPayloadSchema.safeParse(wire).success).toBe(true);
+  });
+
   it('returns null for an unknown intent type', () => {
     const bogus = {
       type: 'notARealType',

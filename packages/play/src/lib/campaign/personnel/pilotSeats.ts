@@ -163,3 +163,18 @@ export function withoutGoneCrew<U extends ISeatUnit, P extends ISeatPilot>(
   });
   return gone.reduce(unseatPilot<U, P>, roster);
 }
+
+/** The roster without the unit; undefined when it is not on it. */
+export function rosterWithoutUnit<U extends ISeatUnit, P extends ISeatPilot>(
+  roster: ISeatRoster<U, P>,
+  unitId: string,
+): { units: U[]; pilots: P[] } | undefined {
+  if (!roster.units.some((one) => one.unitId === unitId)) return undefined;
+  let free = { units: [...roster.units], pilots: [...roster.pilots] };
+  for (const { pilotId, assignedUnitId } of roster.pilots)
+    if (assignedUnitId === unitId) free = unseatPilot(free, pilotId);
+  return {
+    units: free.units.filter((one) => one.unitId !== unitId),
+    pilots: free.pilots,
+  };
+}

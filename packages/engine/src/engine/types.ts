@@ -18,6 +18,7 @@ import type {
   IMovementCapability,
 } from '@/types/gameplay/HexGridInterfaces';
 import type { IBattleMissionSetting } from '@/types/scenario/BattleMission';
+import type { IAirDoom } from '@/types/unit/CombatUnitFamily';
 import type { UnitFamily } from '@/types/unit/UnitIndex';
 import type { IMinefieldSetting } from '@/utils/gameplay/minefields/minefieldSetting';
 
@@ -80,15 +81,13 @@ export type IVehiclePod = Pick<
   'id' | 'name' | 'heat' | 'destroyed' | 'vehicleMountLocation'
 > & { readonly name: 'B-Pod' | 'M-Pod' };
 
-export interface IAdaptedUnit extends IUnitGameState {
+export interface IAdaptedUnit extends IUnitGameState, IAirDoom {
   /** Seats of a multi-crew cockpit (`mekCrewType`); absent means one. */
   readonly crewSlots?: number;
   readonly vehicleInit?: IGameUnit['vehicleInit'];
   readonly vehiclePods?: readonly IVehiclePod[];
   readonly infantryInit?: IGameUnit['infantryInit'];
   readonly protoMechInit?: IGameUnit['protoMechInit'];
-  /** Why this unit would die in vacuum or trace air; absent when it lives. */
-  readonly vacuumDoom?: string;
   readonly battleArmorInit?: IGameUnit['battleArmorInit'];
   readonly bv?: number;
   /** Actual mounted bins, including an authoritative empty construction. */

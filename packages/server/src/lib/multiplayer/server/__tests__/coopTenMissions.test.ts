@@ -1,10 +1,15 @@
 /**
+ * @jest-environment node
+ *
  * Ten missions of one staged contract, one after another, on one campaign: a
  * game master and two players, real hosted matches from the create route,
  * ended by real intents and counted by the server, with dropped sockets and
  * restarts along the way. The game master deploys a force too and is the
  * only one who can concede; the enemy side cannot be conceded, so it is
  * beaten by fighting.
+ *
+ * Each mission is a test of its own and goes on where the one before it ended.
+ * They stay in one file, because loading the server costs more than they do.
  */
 import assert from 'node:assert/strict';
 
@@ -196,6 +201,12 @@ const PILOTS = Object.values(UNIT_OF).map((unit) => `pilot-${unit}`);
 
 let fixture: Fixture;
 let orders = 0;
+let seats: ReturnType<typeof seating>;
+/** The match ids of the missions counted so far, in order. */
+const played: string[] = [];
+const earned = new Map(PILOTS.map((id) => [id, 0]));
+let revision: number;
+let stale: ReturnType<typeof launchBody> | undefined;
 const sockets = new Map<string, ReturnType<typeof newSocket>>();
 
 const sessionEntry = () => {
@@ -691,6 +702,8 @@ beforeAll(async () => {
     );
   for (const pilotId of PILOTS)
     insert.run(pilotId, pilotId, nowIso(), nowIso());
+  seats = seating();
+  revision = launchRevision();
 });
 
 afterAll(async () => {
@@ -698,14 +711,14 @@ afterAll(async () => {
   jest.restoreAllMocks();
 });
 
-it('counts ten missions of one contract, each exactly once', async () => {
-  const seats = seating();
-  const played: string[] = [];
-  const earned = new Map(PILOTS.map((id) => [id, 0]));
-  let revision = launchRevision();
-  let stale: ReturnType<typeof launchBody> | undefined;
-
-  for (const mission of MISSIONS) {
+it.each(MISSIONS.map((mission, index) => ({ ...mission, number: index + 1 })))(
+  'counts mission $number, $name, exactly once',
+  async ({ number, ...mission }) => {
+    assert.equal(
+      played.length,
+      number - 1,
+      'an earlier mission was not counted',
+    );
     const { matchId, request } = await playMission(mission, stale);
     stale = request;
     played.push(matchId);
@@ -775,8 +788,10 @@ it('counts ten missions of one contract, each exactly once', async () => {
             : 'defeat',
       })),
     );
-  }
+  },
+);
 
+it('has counted ten different missions', async () => {
   expect(new Set(played).size).toBe(10);
   expect(await results()).toHaveLength(10);
 });
