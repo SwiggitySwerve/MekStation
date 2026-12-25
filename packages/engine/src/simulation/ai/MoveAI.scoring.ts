@@ -193,10 +193,9 @@ export function scoreDestination(move: IMove, ctx: IScoreMoveContext): number {
 
   score +=
     livingEnemies.length > 0
-      ? (ctx.rangeEstimates ?? new RangeEstimates(attacker)).score(
-          move.destination,
-          livingEnemies,
-        )
+      ? (ctx.rangeEstimates ?? new RangeEstimates(attacker, grid))
+          .endingAt(move.destination)
+          .score(move.destination, livingEnemies)
       : -100 * hexDistance(move.destination, lookingFor(attacker));
 
   score -= move.heatGenerated;

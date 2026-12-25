@@ -82,6 +82,7 @@ export function weaponRows(number: Gate, working: Gate): Field {
       calledShotDirection: WEAPON,
       guidance: WEAPON,
       mode: WEAPON,
+      onlyLegs: number,
       aimedLocation: number,
       weaponId: WEAPON,
       weaponName: WEAPON,

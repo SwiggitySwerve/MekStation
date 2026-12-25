@@ -305,6 +305,7 @@ describe('Simulation AI binding parity (Splices 1-4)', () => {
         damage: 12,
         heat: 4,
         isTorpedo: true,
+        underWater: 'fires',
       });
       const attacker: IUnitGameState = {
         ...createMinimalUnitState('player-1', GameSide.Player, { q: 0, r: 0 }),

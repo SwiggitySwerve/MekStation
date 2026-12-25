@@ -41,6 +41,12 @@ export interface IWeapon {
   /** Set while the ranges are those of the air (`flightRanges.ts`). */
   readonly inFlight?: boolean;
 
+  /**
+   * Set while the gun is under water (`underwaterGuns.ts`): it fires there,
+   * over the ranges it has below, or not at all.
+   */
+  readonly underWater?: 'fires' | 'silent';
+
   /** Damage dealt on hit */
   readonly damage: number;
 

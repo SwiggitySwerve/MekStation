@@ -44,6 +44,7 @@ function weaponAttackData(
     ...(weapon.calledShotDirection
       ? { calledShotDirection: weapon.calledShotDirection }
       : {}),
+    ...(weapon.onlyLegs ? { onlyLegs: true as const } : {}),
     ...(weapon.nemesisShots ? { nemesisShots: weapon.nemesisShots } : {}),
     ...toHit.weaponToHits?.[index],
   }));

@@ -262,7 +262,11 @@ function deriveSelectableWeaponTargetIds(
     optionalRules: config?.optionalRules,
     environmentalConditions: config?.environmentalConditions,
     grid,
-    unitWeapons: withWeaponsAboard(storeState.unitWeapons, currentState.units),
+    unitWeapons: withWeaponsAboard(
+      storeState.unitWeapons,
+      currentState.units,
+      grid,
+    ),
   });
 }
 
