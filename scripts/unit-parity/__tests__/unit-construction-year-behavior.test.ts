@@ -447,6 +447,11 @@ describe('exact year error attribution, non-circular margin discovery, and adver
       parseIntroYearError('Micro Pulse Laser (Clan) has intro date of 3054'),
     ).toEqual({ component: 'Micro Pulse Laser (Clan)', introYear: 3054 });
     expect(isIntroYearError('Fusion has intro date of 2100')).toBe(true);
+    expect(
+      parseIntroYearError(
+        'VAL-BM-011: ER Medium Laser exists from 3052, this design is from 3040',
+      ),
+    ).toEqual({ component: 'ER Medium Laser', introYear: 3052 });
 
     const nonYearErrors = [
       'VAL-UNIV-011: BehaviorProbe BP-1 not available in year -1 (introduced 3050)',

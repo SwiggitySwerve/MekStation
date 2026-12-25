@@ -25,6 +25,7 @@ import {
   composedJumpHexes,
   draftFacing,
   intentToMovementDeclaration,
+  moveWithOrder,
   isGearedDraft,
   plannedMovementDeclaration,
   selectLedgerTotalMpForMode,
@@ -75,6 +76,7 @@ import { getEnvironmentalMaxMP } from '@/utils/gameplay/movement/validation';
 
 export {
   intentToMovementDeclaration,
+  moveWithOrder,
   isProneTurnItem,
   isSameHexTurnItem,
   selectIntentWithoutSameHexTurn,

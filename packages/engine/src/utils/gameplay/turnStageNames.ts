@@ -13,5 +13,5 @@ export const TURN_STAGE_NAMES: Readonly<Record<GamePhase, string>> = {
   [GamePhase.WeaponAttack]: 'Shooting',
   [GamePhase.PhysicalAttack]: 'Melee',
   [GamePhase.Heat]: 'Heat',
-  [GamePhase.End]: 'End of turn',
+  [GamePhase.End]: 'End of Turn',
 };

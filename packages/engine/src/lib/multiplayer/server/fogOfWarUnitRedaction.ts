@@ -43,10 +43,10 @@ const UNIT_FIELDS = {
   hasSearchlight: 'public',
   // It decides which hexes the vehicle may enter.
   terrainGear: 'public',
+  troopRooms: 'public',
   armorByLocation: 'public',
   structureByLocation: 'public',
   armsFlipped: 'public',
-  isPassenger: 'public',
   isSwarming: 'public',
   isMakingDFA: 'public',
   isMakingDisplacementAttack: 'public',
@@ -74,6 +74,7 @@ const UNIT_FIELDS = {
 
   activeMASC: 'owner',
   activeProbes: 'owner',
+  mineDispensers: 'owner',
   activeSupercharger: 'owner',
   ammoConstruction: 'owner',
   apolloWeaponIds: 'owner',
@@ -103,6 +104,7 @@ const UNIT_FIELDS = {
   standsWithoutHeat: 'owner',
   structureTypeByLocation: 'owner',
   unlikeLegsModifier: 'owner',
+  airSeal: 'owner',
   hasMASC: 'owner',
   hasStealthArmor: 'owner',
   hasBlueShield: 'owner',
@@ -130,6 +132,7 @@ const UNIT_FIELDS = {
   superchargerFailureLevelIncreasedLastTurn: 'owner',
   superchargerTurnsUsed: 'owner',
   targetingComputerEquipment: 'owner',
+  transportMass: 'owner',
   unitQuirks: 'owner',
   clanSensors: 'owner',
   commandsForce: 'owner',
@@ -147,6 +150,7 @@ const VEHICLE_FIELDS = {
   altitude: 'public',
   engineType: 'owner',
   armoredMotiveSystem: 'owner',
+  thinArmor: 'owner',
   criticalAvailability: 'owner',
   hasCase: 'owner',
 } as const satisfies Record<keyof VehicleInit, Audience>;

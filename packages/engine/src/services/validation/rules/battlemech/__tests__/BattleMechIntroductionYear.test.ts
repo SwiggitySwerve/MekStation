@@ -1,5 +1,8 @@
 import type { IEquipmentItem } from '@/types/equipment/EquipmentItem';
-import type { IValidatableUnit } from '@/types/validation/UnitValidationInterfaces';
+import type {
+  IUnitValidationResult,
+  IValidatableUnit,
+} from '@/types/validation/UnitValidationInterfaces';
 
 import { initializeUnitValidationRules } from '@/services/validation/initializeUnitValidation';
 import { validateUnit } from '@/services/validation/UnitValidationOrchestrator';
@@ -45,6 +48,10 @@ function withEquipment(equipment = mace): Partial<DateUnit> {
     equipmentCatalog: [equipment],
   };
 }
+/** What the rule says about the design's own year; it only warns. */
+function yearWarnings(result: IUnitValidationResult) {
+  return result.results.find((r) => r.ruleId === 'VAL-BM-011')?.warnings ?? [];
+}
 function check(
   overrides: Partial<DateUnit>,
   campaignYear?: number,
@@ -60,10 +67,8 @@ function check(
     results: result.results,
     eraErrors:
       result.results.find((r) => r.ruleId === 'VAL-UNIV-011')?.errors ?? [],
-    introErrors:
-      result.results.find((r) => r.ruleId === 'VAL-BM-011')?.errors ?? [],
-    isValid:
-      result.results.find((r) => r.ruleId === 'VAL-BM-011')?.passed ?? true,
+    introWarnings: yearWarnings(result),
+    isValid: yearWarnings(result).length === 0,
   };
 }
 
@@ -89,9 +94,11 @@ describe('BattleMech component introduction years', () => {
       const rule = result.results.find(
         (entry) => entry.ruleId === 'VAL-BM-011',
       );
-      expect(rule?.errors).toContainEqual(
+      expect(rule?.warnings).toContainEqual(
         expect.objectContaining({
-          message: 'Triple Strength Myomer has intro date of 3023',
+          message: expect.stringContaining(
+            'Triple Strength Myomer exists from 3023, ',
+          ),
         }),
       );
     }
@@ -149,8 +156,10 @@ describe('BattleMech component introduction years', () => {
     (engineType, engineRating, techBase, date) => {
       const design = { engineType, engineRating, techBase };
       const early = check({ ...design, introductionYear: date - 6 });
-      expect(early.introErrors.map((error) => error.message)).toEqual([
-        expect.stringContaining(`has intro date of ${date}`),
+      expect(early.introWarnings.map((error) => error.message)).toEqual([
+        expect.stringContaining(
+          `exists from ${date}, this design is from ${date - 6}`,
+        ),
       ]);
       expect(check({ ...design, introductionYear: date - 5 }).isValid).toBe(
         true,
@@ -245,10 +254,11 @@ describe('BattleMech component introduction years', () => {
     };
     const res = check(withEquipment(baNiu));
     expect(res.isValid).toBe(false);
-    expect(res.introErrors).toContainEqual(
+    expect(res.introWarnings).toContainEqual(
       expect.objectContaining({
-        message:
-          'Direct Neural Interface Cockpit Modification has intro date of 3061',
+        message: expect.stringContaining(
+          'Direct Neural Interface Cockpit Modification exists from 3061, ',
+        ),
       }),
     );
   });
@@ -376,9 +386,9 @@ describe('BattleMech component introduction years', () => {
       isOmni: true,
     });
     expect(isFail.isValid).toBe(false);
-    expect(isFail.introErrors).toContainEqual(
+    expect(isFail.introWarnings).toContainEqual(
       expect.objectContaining({
-        message: 'Omni technology has intro date of 3052',
+        message: 'Omni technology exists from 3052, this design is from 3046',
       }),
     );
     expect(
@@ -396,9 +406,9 @@ describe('BattleMech component introduction years', () => {
       isOmni: true,
     });
     expect(clanFail.isValid).toBe(false);
-    expect(clanFail.introErrors).toContainEqual(
+    expect(clanFail.introWarnings).toContainEqual(
       expect.objectContaining({
-        message: 'Omni technology has intro date of 2849',
+        message: 'Omni technology exists from 2849, this design is from 2843',
       }),
     );
     expect(
@@ -460,14 +470,32 @@ describe('BattleMech component introduction years', () => {
       cockpitType: CockpitType.SMALL,
       introductionYear: 3025,
     });
-    const errors = (campaignPartLimits?: readonly string[]) =>
-      validateUnit(small, { campaignPartLimits })
-        .results.find(({ ruleId }) => ruleId === 'VAL-BM-011')
-        ?.errors.map(({ message }) => message);
+    const said = (campaignPartLimits?: readonly string[]) => {
+      const { errors = [], warnings = [] } =
+        validateUnit(small, { campaignPartLimits }).results.find(
+          ({ ruleId }) => ruleId === 'VAL-BM-011',
+        ) ?? {};
+      return [errors, warnings].map((list) =>
+        list.map(({ message }) => message),
+      );
+    };
     initializeUnitValidationRules();
-    expect(errors()).toHaveLength(1);
-    expect(errors([])).toEqual([]);
-    expect(errors(['No small cockpit.'])).toEqual(['No small cockpit.']);
+    expect(said()).toEqual([[], [expect.stringContaining('exists from')]]);
+    expect(said([])).toEqual([[], []]);
+    expect(said(['No small cockpit.'])).toEqual([['No small cockpit.'], []]);
+  });
+  it("names the year asked for, when that is not the design's", () => {
+    const early = check(
+      {
+        techBase: TechBase.INNER_SPHERE,
+        isOmni: true,
+        introductionYear: 3060,
+      },
+      3046,
+    );
+    expect(early.introWarnings.map(({ message }) => message)).toEqual([
+      'Omni technology exists from 3052, the check is for 3046',
+    ]);
   });
   it('does not apply the mech rule to vehicles', () => {
     expect(

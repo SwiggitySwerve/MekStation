@@ -12,12 +12,14 @@ import { Facing, GameEventType, GamePhase, GameStatus } from '@/types/gameplay';
 
 import { isSlotIntact } from './criticalHitResolution/resolverState';
 import { phaseLockedActors } from './gameSessionActivation';
+import { applyObjectiveProgress } from './gameState/objectiveReducer';
 import { gmAttackRefusal } from './gmAttackCorrection';
 import { damageRefusal, UNCHANGED, type Correction } from './gmDamageRules';
 import { gmEquipmentRefusal } from './gmEquipmentCorrection';
 import { coordToKey } from './hexMath';
 import { gridForForcedMovement } from './movement/occupancy';
 import { isGroundedDropShipOccupant } from './movement/stacking';
+import { evaluateObjectiveOutcome } from './objectives/objectiveEngine';
 import { getUnitOperability } from './unitOperability';
 
 /** Units held to another unit, which moving alone would leave half linked. */
@@ -25,7 +27,6 @@ function isLinked(state: IGameState, unit: IUnitGameState): boolean {
   return (
     unit.grappledUnitId !== undefined ||
     unit.isSwarming === true ||
-    unit.isPassenger === true ||
     unit.isMakingDFA === true ||
     unit.isMakingDisplacementAttack === true ||
     unit.targetedByDisplacementAttackerId !== undefined ||
@@ -77,9 +78,10 @@ function initiativeRefusal(
 }
 
 function objectiveRefusal(
-  state: IGameState,
-  { objectiveId, controlSide, holdProgress }: Correction<'objective'>,
+  { config, currentState: state }: IGameSession,
+  correction: Correction<'objective'>,
 ): string | undefined {
+  const { objectiveId, controlSide, holdProgress } = correction;
   const marker = Object.values(state.objectives ?? {}).find(
     (held) => held.id === objectiveId,
   );
@@ -91,9 +93,15 @@ function objectiveRefusal(
     holdProgress > most
   )
     return `Turns held must be a whole number, 0 to ${most}: a correction never itself wins the battle.`;
-  return controlSide === marker.controlSide &&
+  if (
+    controlSide === marker.controlSide &&
     holdProgress === marker.holdProgress
-    ? UNCHANGED
+  )
+    return UNCHANGED;
+  const decided = (held: IGameState): boolean =>
+    evaluateObjectiveOutcome(held, config.turnLimit) !== null;
+  return decided(applyObjectiveProgress(state, correction)) && !decided(state)
+    ? 'This would decide the battle, and a correction never itself wins it.'
     : undefined;
 }
 
@@ -198,7 +206,10 @@ export function getGmCorrectionRefusal(
   if (correction.family === 'initiative')
     return initiativeRefusal(session, correction);
   if (correction.family === 'objective')
-    return objectiveRefusal(state, correction);
+    return objectiveRefusal(session, correction);
+  // It says itself what became of a lost unit.
+  if (correction.family === 'equipment')
+    return gmEquipmentRefusal(session, correction);
   const unit = state.units[correction.unitId];
   if (!unit) return 'This unit is not in this battle.';
   if (!getUnitOperability(unit).onField)
@@ -209,9 +220,6 @@ export function getGmCorrectionRefusal(
 
   if (correction.family === 'attack')
     return gmAttackRefusal(session, correction);
-
-  if (correction.family === 'equipment')
-    return gmEquipmentRefusal(session, correction);
 
   if (correction.family === 'ammo')
     return ammoRefusal(session, unit, correction);

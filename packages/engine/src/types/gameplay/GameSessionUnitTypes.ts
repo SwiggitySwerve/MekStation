@@ -375,9 +375,13 @@ export interface IGameUnit {
   readonly hasRadicalHeatSinks?: IUnitGameState['hasRadicalHeatSinks'];
   readonly hasSearchlight?: IUnitGameState['hasSearchlight'];
   readonly terrainGear?: IUnitGameState['terrainGear'];
+  readonly airSeal?: IUnitGameState['airSeal'];
+  readonly troopRooms?: IUnitGameState['troopRooms'];
+  readonly transportMass?: IUnitGameState['transportMass'];
   readonly capacitorWeaponIds?: IUnitGameState['capacitorWeaponIds'];
   readonly ecmSuites?: IUnitGameState['ecmSuites'];
   readonly activeProbes?: IUnitGameState['activeProbes'];
+  readonly mineDispensers?: IUnitGameState['mineDispensers'];
   /** The mode a convertible unit starts the battle in. */
   readonly conversionMode?: IUnitGameState['conversionMode'];
   /**
@@ -463,11 +467,6 @@ export interface IGameUnit {
    * source-backed push declarations with rear-flipped arms.
    */
   readonly armsFlipped?: boolean;
-  /**
-   * Optional transport/passenger state copied into combat state. Explicit true
-   * blocks source-backed physical target declarations against this unit.
-   */
-  readonly isPassenger?: boolean;
   /**
    * Optional swarm-attack state copied into combat state. Explicit true blocks
    * source-backed physical target declarations against this unit.
@@ -629,6 +628,8 @@ export interface IGameUnit {
     readonly altitude?: number;
     /** Carries an armored motive system. */
     readonly armoredMotiveSystem?: true;
+    /** A support vehicle whose armor has a barrier rating (BAR) under 5. */
+    readonly thinArmor?: true;
     /** Mounts CASE, which a vehicle has once, in its body. */
     readonly hasCase?: true;
     readonly criticalAvailability?: IVehicleCriticalAvailabilityProfile;

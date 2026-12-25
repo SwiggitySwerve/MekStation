@@ -1,9 +1,9 @@
 /**
  * CommitMoveButton
  *
- * Per `add-combat-phase-ui-flows`: primary "lock in your move" button
- * for the Movement-phase action panel. Disabled until the player has
- * picked both a destination AND a facing on `plannedMovement`.
+ * Primary "lock in your move" button for the Movement-phase action panel.
+ * Disabled until the player has picked both a destination AND a facing on
+ * `plannedMovement`.
  *
  * Renders a `MovementHeatPreview` chip beside the button so the player
  * can sanity-check the heat impact before committing.

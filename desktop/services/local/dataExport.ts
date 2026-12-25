@@ -5,6 +5,7 @@ import * as path from 'path';
 
 import type { IDesktopSettings } from '../../types/BaseTypes';
 
+import { sqliteCode } from './pageDataFile';
 import { ZipFile } from './zipFile';
 
 export interface IExportDatabases {
@@ -16,8 +17,8 @@ export interface IExportDatabases {
 
 export interface IExportSources {
   readonly appVersion: string;
-  /** What the page keeps in browser storage, as text. */
-  readonly browserData: string;
+  /** A file with what the page keeps in browser storage, as text. */
+  readonly browserDataFile: string;
   readonly databases: IExportDatabases;
   readonly settings: IDesktopSettings;
   readonly userDataPath: string;
@@ -119,20 +120,23 @@ async function writeExport(
   const leftOut = [...ALWAYS_LEFT_OUT];
   const copy = path.join(staging, 'copy.db');
 
-  for (const [name, source] of [
-    ['mekstation.db', databases.main],
-    ['multiplayer-matches.db', databases.matches],
+  for (const [name, source, holds] of [
+    ['mekstation.db', databases.main, 'Campaigns, units and pilots'],
+    ['multiplayer-matches.db', databases.matches, 'Multiplayer matches'],
   ] as const) {
     // The server creates each database on first use.
     if (!(await exists(source))) {
-      leftOut.push(`${name}: nothing saved yet`);
+      leftOut.push(`${holds}: none saved yet`);
       continue;
     }
     try {
       await copyDatabase(source, copy);
     } catch (error) {
-      const reason = error instanceof Error ? error.message : String(error);
-      throw new Error(`${name} could not be copied: ${reason}`);
+      console.error(`Could not export ${name}:`, error);
+      if (!isDamaged(error)) throw error;
+      throw new Error(
+        `${holds} could not be read. The stored data may be damaged.`,
+      );
     }
     await zip.addFile(`databases/${name}`, copy);
   }
@@ -172,7 +176,7 @@ async function writeExport(
     ...settings
   } = sources.settings;
   await zip.addText('settings.json', JSON.stringify(settings, null, 2));
-  await zip.addText('browser-data.json', sources.browserData);
+  await zip.addFile('browser-data.json', sources.browserDataFile);
   await zip.addText(
     'export-info.json',
     JSON.stringify(
@@ -283,10 +287,23 @@ async function copyDatabase(source: string, target: string): Promise<void> {
   }
 }
 
+class DamagedError extends Error {}
+
+/** SQLite's own numbers for a damaged file and for one that is no database. */
+const SQLITE_DAMAGED: readonly (number | null)[] = [11, 26];
+
+function isDamaged(error: unknown): boolean {
+  return (
+    error instanceof DamagedError || SQLITE_DAMAGED.includes(sqliteCode(error))
+  );
+}
+
 export function assertIntact(database: DatabaseSync): void {
   const [result] = database.prepare('PRAGMA integrity_check').all();
   if (result?.integrity_check !== 'ok') {
-    throw new Error(`it is damaged (${String(result?.integrity_check)})`);
+    throw new DamagedError(
+      `it is damaged (${String(result?.integrity_check)})`,
+    );
   }
 }
 

@@ -31,6 +31,8 @@ import type {
   IUnitDestroyedPayload,
   IUnitEjectedPayload,
   IUnitArrivedPayload,
+  IUnitBoardedPayload,
+  IUnitGotOffPayload,
   IUnitRetreatedPayload,
   IUnitFellPayload,
   IUnitStoodPayload,
@@ -69,7 +71,7 @@ import {
 } from './useHexMapStateFromEvents.pips';
 import {
   accumulatorToToken,
-  applyPlatoonCount,
+  applyTrooperHit,
   seedAccumulator,
 } from './useHexMapStateFromEvents.tokens';
 import { createReplayStateReader } from './useSharedReplayPlayer.helpers';
@@ -125,6 +127,8 @@ const REPLAY_EVENT_HANDLERS: Readonly<
   [GameEventType.UnitDestroyed]: applyUnitWreckedEvent,
   [GameEventType.UnitEjected]: applyUnitWreckedEvent,
   [GameEventType.UnitArrived]: applyUnitArrivedEvent,
+  [GameEventType.UnitBoarded]: applyUnitBoardedEvent,
+  [GameEventType.UnitGotOff]: applyUnitGotOffEvent,
   [GameEventType.UnitRetreated]: applyUnitRetreatedEvent,
   [GameEventType.TrooperKilled]: applyTrooperKilledEvent,
   [GameEventType.UnitFell]: applyUnitFellEvent,
@@ -333,7 +337,7 @@ function applyDamageAppliedEvent(
   const acc = context.accumulators.get(payload.unitId);
   if (!acc) return;
 
-  applyPlatoonCount(acc, payload);
+  applyTrooperHit(acc, payload);
 
   if (acc.unitType === TokenUnitType.Mech) {
     acc.armorPipState = applyDamageAppliedToPips(
@@ -399,7 +403,33 @@ function applyUnitWreckedEvent(
 ): void {
   const payload = event.payload as IUnitDestroyedPayload | IUnitEjectedPayload;
   const acc = context.accumulators.get(payload.unitId);
-  if (acc) acc.isDestroyed = true;
+  if (!acc) return;
+  acc.isDestroyed = true;
+  // One lost inside its carrier lies where the carrier is.
+  const carrier = context.accumulators.get(acc.carrierId ?? '');
+  if (carrier) acc.position = carrier.position;
+  acc.carrierId = undefined;
+}
+
+function applyUnitBoardedEvent(
+  event: IGameEvent,
+  context: ReplayProjectionContext,
+): void {
+  const { unitId, carrierId } = event.payload as IUnitBoardedPayload;
+  const acc = context.accumulators.get(unitId);
+  if (acc) acc.carrierId = carrierId;
+}
+
+function applyUnitGotOffEvent(
+  event: IGameEvent,
+  context: ReplayProjectionContext,
+): void {
+  const { unitId, position, facing } = event.payload as IUnitGotOffPayload;
+  const acc = context.accumulators.get(unitId);
+  if (!acc) return;
+  acc.carrierId = undefined;
+  acc.position = position;
+  acc.facing = facing;
 }
 
 /** A reinforcement comes onto the map. */
@@ -605,8 +635,16 @@ function deriveTokens(
     applyReplayEvent(event, context);
   applyTurretsAndTorsos(events, currentSequence, context, stateAt);
 
+  const units = Array.from(context.accumulators.values());
   return {
-    tokens: Array.from(context.accumulators.values()).map(accumulatorToToken),
+    tokens: units
+      .filter(({ carrierId }) => carrierId === undefined)
+      .map((acc) =>
+        accumulatorToToken(
+          acc,
+          units.filter(({ carrierId }) => carrierId === acc.unitId).length,
+        ),
+      ),
     mapRadius: context.mapRadius,
   };
 }

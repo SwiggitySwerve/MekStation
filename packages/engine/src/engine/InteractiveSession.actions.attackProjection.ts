@@ -18,6 +18,7 @@ import { resolveSessionCombatLineOfSightContext } from '@/utils/gameplay/combatP
 import { combatStateWithRosterUnitTypes } from '@/utils/gameplay/combatProjection.state';
 import { deriveFoldedState } from '@/utils/gameplay/gameState';
 import { mapEventSuffix } from '@/utils/gameplay/gameState/foldRevision';
+import { isMortar } from '@/utils/gameplay/indirectFire';
 import { calculateOccupiedLOS } from '@/utils/gameplay/lineOfSight.occupied';
 import { modifiersEqual } from '@/utils/gameplay/toHit/aggregation';
 
@@ -356,7 +357,13 @@ export function attackPreResolutionForInteractiveAttack(params: {
     pilotSpasByUnitId: pilotSpasByUnitIdFromState(input.session),
     optionalRules: input.session.config.optionalRules,
   };
-  for (const { weaponId, weaponName } of usableWeaponAttacks) {
+  // A mortar's own line is no use to a launcher in the same volley.
+  const mortarsLast = [...usableWeaponAttacks].sort(
+    (a, b) =>
+      Number(isMortar(a.weaponId, a.weaponName)) -
+      Number(isMortar(b.weaponId, b.weaponName)),
+  );
+  for (const { weaponId, weaponName } of mortarsLast) {
     const result = computeIndirectFireContext({
       ...attack,
       weaponId,

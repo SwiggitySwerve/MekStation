@@ -2,7 +2,8 @@
  * Pilots API - Single Pilot Operations
  *
  * GET /api/pilots/[id] - Get a pilot by ID
- * PUT /api/pilots/[id] - Update a pilot. With `campaign`, for that campaign:
+ * PUT /api/pilots/[id] - Update a pilot; awards and battle records are added to
+ *   those they have, never replaced. With `campaign`, for that campaign:
  *   409 with its version to a page from before its last battle correction
  * DELETE /api/pilots/[id] - Delete a pilot
  */
@@ -26,6 +27,7 @@ import {
 import { pilotWriteCampaignSchema } from '@/lib/campaign/personnel/campaignPilotRecords';
 import { getSQLiteService } from '@/services/persistence/SQLiteService';
 import { getPilotService, IPilotOperationResult } from '@/services/pilots';
+import { updatePilotAddingRecords } from '@/services/pilots/addPilotRecords';
 import {
   type IOutdatedPage,
   writeForCampaign,
@@ -144,7 +146,7 @@ function handlePut(
     // Don't allow changing ID, type, or createdAt - extract only mutable fields
     const { id: _id, type: _type, createdAt: _createdAt, ...updates } = body;
 
-    const update = () => pilotService.updatePilot(id, updates);
+    const update = () => updatePilotAddingRecords(id, updates);
     const result = campaign.data
       ? writeForCampaign(db, campaign.data, update)
       : update();

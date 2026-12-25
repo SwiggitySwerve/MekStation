@@ -1,6 +1,7 @@
 import { z } from 'zod';
 
 import type { IFullUnit } from '@/services/units/CanonicalUnitService';
+import type { ITroopRoom } from '@/types/gameplay/GameSessionStateTypes';
 
 import { decodeNativeArmorType } from '@/services/conversion/BlkArmorCodes';
 import { UNIT_DEFINITION_FAMILIES } from '@/services/units/unitLoaderService/definitionTypes';
@@ -16,6 +17,7 @@ import {
 import { getEquipmentEntry } from '@/utils/construction/equipmentBVResolver';
 import { computeFlankMP } from '@/utils/construction/vehicle/engine';
 import { computeVehicleLocationStructurePoints } from '@/utils/construction/vehicle/structure';
+import { computeSupportTransportWeights } from '@/utils/construction/vehicle/supportTransport';
 import { ARMORED_MOTIVE_SYSTEM_IDS } from '@/utils/construction/vehicle/variableEquipmentMass';
 import { vehicleSixSideClass } from '@/utils/gameplay/vehicleSixSides';
 
@@ -35,6 +37,7 @@ type VehicleCombatConstruction = Pick<
   | 'runMP'
   | 'jumpMP'
   | 'unitHeight'
+  | 'troopRooms'
 > & {
   vehicleInit: NonNullable<IAdaptedUnit['vehicleInit']>;
   equipment: readonly AdaptableEquipmentItem[];
@@ -63,6 +66,44 @@ function vehicleArmorTypes(
         code === undefined ? undefined : decodeNativeArmorType(code, false);
       return [location, patch ?? vehicle.armorType];
     }),
+  );
+}
+
+/**
+ * The rooms infantry can ride in, from the vehicle's `transporters` lines. An
+ * infantry bay counts its tons (InfantryBay.java:72-76).
+ */
+function troopRooms(
+  transporters: readonly string[] | undefined,
+): readonly ITroopRoom[] {
+  return (transporters ?? []).flatMap((line): readonly ITroopRoom[] => {
+    const [type, amount] = line.toLowerCase().split(':');
+    switch (type) {
+      case 'troopspace':
+        return [{ kind: 'compartment', space: Number(amount) }];
+      case 'infantrybay':
+        return [
+          {
+            kind: 'infantryBay',
+            space: computeSupportTransportWeights([line], false).carryingSpace,
+          },
+        ];
+      case 'battlearmorbay':
+        return [{ kind: 'battleArmorBay', space: Number(amount) }];
+      default:
+        return [];
+    }
+  });
+}
+
+/** Armor that flechettes pierce (AreaEffectHelper.java:617-622); no patchwork. */
+function hasThinArmor(
+  vehicle: ReturnType<typeof contractVehicleToBVUnit>,
+): boolean {
+  return (
+    vehicle.unitType === UnitType.SUPPORT_VEHICLE &&
+    (vehicle.barRating ?? 10) < 5 &&
+    !Object.keys(vehicle.armorTypeByLocation).length
   );
 }
 
@@ -124,12 +165,14 @@ export function adaptVehicleConstruction(
     )
       ? { armoredMotiveSystem: true as const }
       : {}),
+    ...(hasThinArmor(vehicle) ? { thinArmor: true as const } : {}),
     ...(vehicle.equipment.some(({ equipmentId }) =>
       /^(is|cl)case\b/i.test(equipmentId),
     )
       ? { hasCase: true as const }
       : {}),
   };
+  const rooms = troopRooms(definition.transporters);
   const bv = calculateBattleValueForUnit(vehicle);
   if (bv?.kind !== 'vehicle' || !Number.isFinite(bv.breakdown.final))
     throw new Error(`Vehicle '${fullUnit.id}' has no finite vehicle BV`);
@@ -142,6 +185,7 @@ export function adaptVehicleConstruction(
     armorTypeByLocation: vehicleArmorTypes(vehicle),
     structure,
     vehicleInit,
+    ...(rooms.length > 0 && { troopRooms: rooms }),
     bv: bv.breakdown.final,
     walkMP: vehicle.movement.cruiseMP,
     runMP: vehicle.movement.flankMP,

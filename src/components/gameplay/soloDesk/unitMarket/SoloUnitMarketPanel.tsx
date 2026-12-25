@@ -7,10 +7,8 @@ import type { ReactElement } from 'react';
 import type { ISoloOperationDesk } from '@/types/campaign/SoloOperations';
 
 import { CampaignPanel } from '@/components/campaign/CampaignPanel';
-import {
-  UnitDeliveryList,
-  UnitOfferList,
-} from '@/components/campaign/command/UnitMarketPanel';
+import { UnitDeliveryList } from '@/components/campaign/command/UnitMarketPanel';
+import { UnitOfferList } from '@/components/campaign/command/UnitOfferList';
 import { Disclosure } from '@/components/ui/Disclosure';
 import {
   unitArrivalDay,

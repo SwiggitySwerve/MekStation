@@ -45,9 +45,9 @@ export async function importLoadAndValidate(
   });
   initializeUnitValidationRules();
   const validation = validateUnit(projected, options);
-  const introErrors = validation.results
+  const introWarnings = validation.results
     .filter((rule) => rule.ruleId === 'VAL-BM-011')
-    .flatMap((rule) => rule.errors);
+    .flatMap((rule) => rule.warnings);
   const eraErrors = validation.results
     .filter((rule) => rule.ruleId === 'VAL-UNIV-011')
     .flatMap((rule) => rule.errors);
@@ -57,7 +57,7 @@ export async function importLoadAndValidate(
     state,
     projected,
     validation,
-    introErrors,
+    introWarnings,
     eraErrors,
   };
 }

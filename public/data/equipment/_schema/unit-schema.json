@@ -976,7 +976,13 @@
         },
         "jumpJetType": {
           "type": "string",
-          "enum": ["STANDARD", "IMPROVED", "MECHANICAL", "UMU"],
+          "enum": [
+            "STANDARD",
+            "IMPROVED",
+            "PROTOTYPE_IMPROVED",
+            "MECHANICAL",
+            "UMU"
+          ],
           "description": "Jump jet type"
         },
         "enhancements": {

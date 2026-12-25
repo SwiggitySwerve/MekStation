@@ -18,8 +18,9 @@ import { appendBombBayFires } from './aerospace/bombBay';
 import { aerospaceControlChecks } from './aerospace/controlRoll';
 import { appendAircraftCrash, hasComeDown } from './aerospace/flightCrash';
 import { pendingExit } from './aerospace/flightState';
-import { createPSRResolvedEvent, createUnitRetreatedEvent } from './gameEvents';
+import { createPSRResolvedEvent } from './gameEvents';
 import { appendEvent } from './gameSessionEvents';
+import { appendUnitRetreat } from './unitRetreat';
 
 /** The side of the map each facing leads to. */
 const EXIT_EDGES = ['north', 'east', 'east', 'south', 'west', 'west'] as const;
@@ -51,16 +52,11 @@ export function rollSessionControlRolls<Log extends ICombatLog>(
   let current = session;
   for (const unit of Object.values(units)) {
     if (leaves(unit)) {
-      current = appendEvent(
+      current = appendUnitRetreat(
         current,
-        createUnitRetreatedEvent(
-          current.id,
-          current.events.length,
-          turn,
-          GamePhase.End,
-          unit.id,
-          EXIT_EDGES[unit.facing],
-        ),
+        unit.id,
+        EXIT_EDGES[unit.facing],
+        GamePhase.End,
       );
       continue;
     }

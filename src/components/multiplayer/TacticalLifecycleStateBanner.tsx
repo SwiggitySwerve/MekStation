@@ -60,10 +60,16 @@ export function TacticalLifecycleStateBanner({
     </p>
   );
   return (
-    <div className="bg-surface-deep flex items-center gap-2 rounded *:first:min-w-0 *:first:flex-1">
+    // On a phone the button goes below the text.
+    <div className="bg-surface-deep flex flex-col gap-2 rounded sm:flex-row sm:items-center sm:*:first:min-w-0 sm:*:first:flex-1">
       {message}
       {onReconnect && (
-        <Button variant="secondary" size="sm" onClick={onReconnect}>
+        <Button
+          variant="secondary"
+          size="sm"
+          className="max-sm:self-start"
+          onClick={onReconnect}
+        >
           Reconnect
         </Button>
       )}

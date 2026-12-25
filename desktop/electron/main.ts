@@ -20,6 +20,7 @@ import { app, Tray, protocol, session, shell } from 'electron';
 
 // Import our service layer
 import { LocalStorageService } from '../services/local/LocalStorageService';
+import { PageDataFile } from '../services/local/pageDataFile';
 import { RecentFilesService } from '../services/local/RecentFilesService';
 import { SettingsService } from '../services/local/SettingsService';
 import {
@@ -84,11 +85,13 @@ class MekStationApp {
 
   private readonly config: IDesktopAppConfig = createDesktopAppConfig();
 
+  private readonly pageData: PageDataFile;
   private readonly userDataPath: string;
   private readonly appPath: string;
 
   constructor() {
     this.userDataPath = app.getPath('userData');
+    this.pageData = new PageDataFile(this.userDataPath);
     this.appPath = app.getAppPath();
 
     this.initializeApp();
@@ -117,6 +120,8 @@ class MekStationApp {
       app.quit();
       return;
     }
+
+    await this.pageData.clear();
 
     // Initialize services
     await this.initializeServices();
@@ -412,15 +417,16 @@ class MekStationApp {
   private setupIpcHandlers(): void {
     setupIpcHandlers({
       checkForUpdates: () => this.checkForUpdates(),
-      exportData: async (browserData, ownerWindow) =>
+      exportData: async (browserDataFile, ownerWindow) =>
         exportData({
           appVersion: app.getVersion(),
-          browserData,
+          browserDataFile,
           databases: await serverDatabases(this.userDataPath),
           ownerWindow,
           settings: this.settingsService?.getAll() ?? null,
           userDataPath: this.userDataPath,
         }),
+      pageData: this.pageData,
       dataImport: new DataImport({
         appOrigin: PACKAGED_APP_ORIGIN,
         appVersion: app.getVersion(),

@@ -229,7 +229,7 @@ function resolveOneVehicleCritical(
     ...vehicleCriticalAvailabilityContext(
       input.targetDefinition,
       input.location,
-      unit.componentDamage,
+      unit,
     ),
     ...(jammable ? { hasJammableWeaponAtLocation: jammable.length > 0 } : {}),
   });
@@ -264,6 +264,7 @@ function resolveOneVehicleCritical(
     critResult.state.destroyed,
     gun,
     explosion,
+    unit.passengersAboard ? hit?.damage : undefined,
   );
 
   const after = {
@@ -610,7 +611,7 @@ function turretIsLocked(
   );
 }
 
-function emitVehicleCriticalEvents(
+export function emitVehicleCriticalEvents(
   output: INativeHitEventWriter,
   targetId: string,
   location: VehicleArmorLocation,
@@ -618,6 +619,8 @@ function emitVehicleCriticalEvents(
   destroyed: boolean,
   gun?: { readonly id: string; readonly name: string },
   explosion?: number,
+  /** What a passenger takes if this is a cargo hit. */
+  cargoDamage?: number,
 ): ICriticalHitResolvedPayload | undefined {
   if (crit.kind === 'none') {
     return undefined;
@@ -646,6 +649,7 @@ function emitVehicleCriticalEvents(
       ...(crit.kind === 'turret_jammed' ? { clearableTurretJam: true } : {}),
       ...(explosion ? { explosionDamage: explosion } : {}),
       ...(crit.kind === 'ammo_explosion' ? { blastFollows: true } : {}),
+      ...(crit.kind === 'cargo_hit' && cargoDamage ? { cargoDamage } : {}),
     },
   });
 

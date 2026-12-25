@@ -79,6 +79,8 @@ export const TURNOVER_MODIFIER_REGISTRY: readonly TurnoverModifierDefinition[] =
     {
       id: 'recentPromotion',
       displayName: 'Recent Promotion',
+      // MekHQ's switch for this is USE_TIME_IN_RANK (`:474`).
+      appliesTo: ({ options }) => options.useRecentPromotionModifier !== false,
       evaluate: getRecentPromotionModifier,
     },
     {

@@ -2,7 +2,7 @@
  * Market Processors - Day pipeline processors for campaign market systems
  *
  * Three processors that integrate market generation into the day pipeline:
- * - unitMarketProcessor: Monthly unit market refresh (AtB style)
+ * - createUnitMarketProcessor: Monthly unit market refresh (AtB style)
  * - personnelMarketProcessor: Daily personnel market generation
  * - contractMarketProcessor: Monthly contract market refresh (AtB style)
  *
@@ -28,6 +28,7 @@ import { buildPilotLookup } from '@/lib/campaign/utils/pilotLookup';
 import { itemAt } from '@/utils/indexed';
 
 import type { ICampaignDayStores } from '../campaignDayStores';
+import type { IContractCrew } from '../contracts/contractBase';
 
 import {
   type IDayProcessor,
@@ -36,6 +37,14 @@ import {
   type IDayEvent,
   isFirstOfMonth,
 } from '../dayPipeline';
+
+/** The company's people as the stores have them now. */
+export const crewOf = (
+  stores: Pick<ICampaignDayStores, 'roster' | 'vault'>,
+): IContractCrew => ({
+  entries: stores.roster.getState().pilots,
+  pilots: buildPilotLookup(stores.vault.getState().pilots),
+});
 
 /**
  * Whether processing `date` draws new units, which needs the factions' tables
@@ -53,8 +62,11 @@ export function refreshesUnitMarket(campaign: ICampaign, date: Date): boolean {
  * Only generates offers on the first day of the month using `isFirstOfMonth`.
  * The refresh REPLACES the previous pool (old offers expire at end of the
  * previous month by construction) and stores it on `campaign.unitMarket`.
+ * `crewNow` answers who the company's people are on the day.
  */
-export const unitMarketProcessor: IDayProcessor = {
+export const createUnitMarketProcessor = (
+  crewNow?: () => IContractCrew,
+): IDayProcessor => ({
   id: 'unit-market',
   phase: DayPhase.MARKETS,
   displayName: 'Unit Market Refresh',
@@ -69,6 +81,7 @@ export const unitMarketProcessor: IDayProcessor = {
     const offers = generateUnitOffers(
       campaign,
       createDailyRandom(campaign, date, 'unit-market'),
+      crewNow?.(),
     );
     const events: IDayEvent[] = [
       {
@@ -93,7 +106,7 @@ export const unitMarketProcessor: IDayProcessor = {
     const updated: ICampaignWithCommand = { ...campaign, unitMarket: offers };
     return { events, campaign: updated };
   },
-};
+});
 
 /**
  * Generates daily personnel market offers.
@@ -203,10 +216,7 @@ export const createContractMarketProcessor = (
       undefined,
       createDailyRandom(campaign, date, 'contract-market'),
       undefined,
-      stores && {
-        entries: stores.roster.getState().pilots,
-        pilots: buildPilotLookup(stores.vault.getState().pilots),
-      },
+      stores && crewOf(stores),
     );
     const events: IDayEvent[] = [
       {
