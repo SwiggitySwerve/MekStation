@@ -222,6 +222,7 @@ export async function launchCoopMission(
       config: {
         mapRadius: matchConfig.mapRadius,
         terrain: matchConfig.terrain,
+        mapNumber: matchConfig.mapNumber,
         board: matchConfig.board,
         turnLimit: matchConfig.turnLimit,
         ...(mission.hidden ?? { fogOfWar: false }),

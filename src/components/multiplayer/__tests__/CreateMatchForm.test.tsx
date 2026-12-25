@@ -5,6 +5,8 @@ import {
   NEW_MATCH_DRAFT,
   type IMatchDraft,
 } from '@/lib/multiplayer/client/matchDraft';
+import { TerrainPreset } from '@/types/encounter';
+import { mapNumberSchema } from '@/types/gameplay/BattleLimits';
 
 import { CreateMatchForm } from '../CreateMatchForm';
 
@@ -70,6 +72,23 @@ describe('CreateMatchForm', () => {
     expect(onChange).toHaveBeenLastCalledWith({ terrain: 'rough' });
   });
 
+  it('draws another map of the terrain, but of open ground or a board none', () => {
+    const newMap = () => screen.queryByText('New Map');
+    const { onChange, onSubmit, unmount } = renderForm({
+      terrain: TerrainPreset.HeavyWoods,
+    });
+    fireEvent.click(newMap()!);
+    expect(onSubmit).not.toHaveBeenCalled();
+    const [{ mapNumber }] = onChange.mock.lastCall;
+    expect(mapNumberSchema.parse(mapNumber)).toBe(mapNumber);
+    unmount();
+    for (const draft of [{}, { terrain: TerrainPreset.Rough, board: BOARD }]) {
+      const view = renderForm(draft);
+      expect(newMap()).toBeNull();
+      view.unmount();
+    }
+  });
+
   it('offers a board file in one closed line, and the board replaces radius and terrain', () => {
     const { unmount } = renderForm();
     expect(screen.getByText('Map Board')).toBeInTheDocument();
@@ -90,7 +109,7 @@ describe('CreateMatchForm', () => {
     expect(screen.getByText(/^Radius 5 /)).toBeInTheDocument();
     withBoard.unmount();
     renderForm({ mapRadius: 600 });
-    expect(screen.queryByText('Map Preview')).toBeNull();
+    expect(screen.queryByRole('img', { name: 'Map preview' })).toBeNull();
   });
 
   it('offers no, few or many minefields', () => {

@@ -2,12 +2,15 @@ import { useEffect, useMemo, useState } from 'react';
 
 import type { IForceReference, IMapConfiguration } from '@/types/encounter';
 import type { IForce } from '@/types/force';
+import type { EncounterMission } from '@/types/scenario/BattleMission';
 import type { IBriefedAlly } from '@/utils/gameplay/forceSummaryBuilder';
 
 import { BattleConditionsControls } from '@/components/gameplay/BattleConditionsControls';
+import { DeploymentZonePreview } from '@/components/gameplay/DeploymentZonePreview';
 import { MAP_RADIUS_OPTIONS } from '@/components/gameplay/generatedEncounterMap';
 import { MapBoardControl } from '@/components/gameplay/MapBoardControl';
 import { Badge, Card, Select } from '@/components/ui';
+import { Disclosure } from '@/components/ui/Disclosure';
 import {
   battleConditions,
   describeBattleConditions,
@@ -348,12 +351,18 @@ interface MapConfigEditorProps {
   mapConfig: IMapConfiguration;
   onChange: (next: Partial<IMapConfiguration>) => void;
   disabled?: boolean;
+  /** Set when no other part of the page draws the map. */
+  showMap?: boolean;
+  /** What the battle is about; a convoy has a road on the map. */
+  mission?: EncounterMission;
 }
 
 export function MapConfigEditor({
   mapConfig,
   onChange,
   disabled = false,
+  showMap = false,
+  mission,
 }: MapConfigEditorProps): React.ReactElement {
   const hexCount = (radius: number) => 1 + 3 * radius * (radius + 1);
 
@@ -396,7 +405,7 @@ export function MapConfigEditor({
         )}
         <div className="mt-4">
           <h4 className="text-text-theme-secondary mb-2 text-sm font-medium">
-            Map
+            Map Board
           </h4>
           <MapBoardControl
             board={mapConfig.board}
@@ -406,6 +415,22 @@ export function MapConfigEditor({
               onChange(board ? { board, radius: board.radius } : { board })
             }
           />
+          {showMap && (
+            <Disclosure
+              title="Map"
+              className="border-border-theme-subtle mt-3 max-w-xl rounded border"
+            >
+              <DeploymentZonePreview
+                radius={mapConfig.radius}
+                preset={mapConfig.terrain}
+                mapNumber={mapConfig.mapNumber}
+                board={mapConfig.board}
+                mission={mission}
+                onNewMap={(mapNumber) => onChange({ mapNumber })}
+                disabled={disabled}
+              />
+            </Disclosure>
+          )}
         </div>
         <div className="mt-4">
           <Select

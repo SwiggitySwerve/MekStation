@@ -1,3 +1,4 @@
+import type { TerrainPreset, IImportedBoard } from '@/types/encounter';
 import type {
   IGameCreatedPayload,
   IGameSession,
@@ -7,7 +8,6 @@ import type {
 import type { ICombatLog } from '@/types/gameplay/GameSessionStateTypes';
 import type { EncounterMission } from '@/types/scenario/BattleMission';
 
-import { TerrainPreset, type IImportedBoard } from '@/types/encounter';
 import { GameEventType } from '@/types/gameplay';
 import {
   TerrainType,
@@ -18,6 +18,7 @@ import {
 import { convoyDeployRow, convoyRoad } from './convoy/convoy';
 import { createHexGrid } from './hexGrid';
 import { coordToKey } from './hexMath';
+import { presetGround } from './presetGround';
 import {
   hasFeatureMetadata,
   terrainFeaturesFromString,
@@ -30,64 +31,32 @@ export function createMinimalGrid(radius: number): IHexGrid {
   return createHexGrid({ radius });
 }
 
-/** The board of a preset, the same for each radius: it takes no seed. */
+/**
+ * The board of a preset, the same for each radius and map number. Only a new
+ * battle and its preview call this; a battle that has opened reads its record.
+ */
 export function createGridFromTerrainPreset(
   radius: number,
   preset: string | TerrainPreset | undefined,
+  mapNumber?: number,
 ): IHexGrid {
   const grid = createMinimalGrid(radius);
-  const hexes = new Map(grid.hexes);
-
-  for (const [key, hex] of Array.from(hexes.entries())) {
-    const { q, r } = hex.coord;
-    const ring = Math.max(Math.abs(q), Math.abs(r), Math.abs(q + r));
-    const stripe = Math.abs(q - r);
-    let terrain = TerrainType.Clear;
-    let elevation = 0;
-
-    switch (preset) {
-      case TerrainPreset.LightWoods:
-        terrain =
-          (q * 17 + r * 31 + radius) % 5 === 0
-            ? TerrainType.LightWoods
-            : TerrainType.Clear;
-        elevation = ring % 4 === 0 ? 1 : 0;
-        break;
-      case TerrainPreset.HeavyWoods:
-        terrain =
-          (q * 13 + r * 19 + radius) % 3 === 0
-            ? TerrainType.HeavyWoods
-            : (q + r) % 4 === 0
-              ? TerrainType.LightWoods
-              : TerrainType.Clear;
-        elevation = ring % 3 === 0 ? 1 : 0;
-        break;
-      case TerrainPreset.Urban:
-        terrain =
-          q === 0 || r === 0 || q + r === 0
-            ? TerrainType.Road
-            : stripe % 4 === 0
-              ? TerrainType.Building
-              : TerrainType.Pavement;
-        elevation = terrain === TerrainType.Building ? 1 : 0;
-        break;
-      case TerrainPreset.Rough:
-        terrain =
-          ring % 2 === 0 || stripe % 5 === 0
-            ? TerrainType.Rough
-            : TerrainType.Clear;
-        elevation = Math.min(3, Math.floor(ring / 3));
-        break;
-      case TerrainPreset.Clear:
-      default:
-        terrain = TerrainType.Clear;
-        elevation = 0;
-    }
-
-    hexes.set(key, { ...hex, terrain, elevation });
-  }
-
-  return { config: { radius }, hexes };
+  const ground = presetGround(
+    [...grid.hexes.values()],
+    radius,
+    preset,
+    mapNumber,
+  );
+  if (!ground) return grid;
+  return {
+    ...grid,
+    hexes: new Map(
+      Array.from(grid.hexes, ([key, hex]) => [
+        key,
+        { ...hex, ...ground.get(key) },
+      ]),
+    ),
+  };
 }
 
 export function createGridFromHexTerrain(
@@ -115,17 +84,19 @@ export function createGridFromHexTerrain(
 export function createEncounterGrid({
   radius,
   terrain,
+  mapNumber,
   board,
   mission,
 }: {
   readonly radius: number;
   readonly terrain?: string | TerrainPreset;
+  readonly mapNumber?: number;
   readonly board?: IImportedBoard | null;
   readonly mission?: EncounterMission;
 }): IHexGrid {
   const grid = board
     ? createGridFromHexTerrain(radius, board.hexes)
-    : createGridFromTerrainPreset(radius, terrain);
+    : createGridFromTerrainPreset(radius, terrain, mapNumber);
   if (mission?.kind !== 'convoy') return grid;
   const hexes = new Map(grid.hexes);
   const road = convoyRoad(
