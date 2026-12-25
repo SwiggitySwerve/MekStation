@@ -14,19 +14,18 @@ jest.mock('child_process', () => ({
 const LIMIT_FILE = 'packages/server/src/lib/server/server.env';
 const LIMIT = `--env-file=${LIMIT_FILE}`;
 
-/** Most room, in MB, that Node takes for new objects while it creates many. */
-const PROBE = `
-  const v8 = require('node:v8');
-  const kept = [];
-  let most = 0;
-  for (let i = 0; i < 2e6; i++) {
-    kept[i % 60000] = { i, pair: [i, i] };
-    if (i % 20000) continue;
-    const space = v8.getHeapSpaceStatistics().find((s) => s.space_name === 'new_space');
-    most = Math.max(most, space.space_size / 1048576);
-  }
-  console.log(most);
-`;
+/** Heap limit in bytes that Node reports for these flags. It counts the room for new objects. */
+function heapLimit(...flags: string[]): number {
+  const env = { ...process.env };
+  delete env.NODE_OPTIONS;
+  const code = 'console.log(v8.getHeapStatistics().heap_size_limit)';
+  return Number(
+    execFileSync(process.execPath, [...flags, '-e', code], {
+      encoding: 'utf8',
+      env,
+    }),
+  );
+}
 
 describe('memory limit of the shipped server', () => {
   it('is in the start command of npm start and of the Docker image', () => {
@@ -55,14 +54,9 @@ describe('memory limit of the shipped server', () => {
     );
   });
 
-  it('keeps the room for new objects at two halves of 8 MB', () => {
-    const env = { ...process.env };
-    delete env.NODE_OPTIONS;
-    const most = execFileSync(process.execPath, [LIMIT, '-e', PROBE], {
-      encoding: 'utf8',
-      env,
-    });
-    expect(Number(most)).toBeGreaterThan(8);
-    expect(Number(most)).toBeLessThanOrEqual(16);
+  it('makes Node keep less room for new objects', () => {
+    const limited = heapLimit(LIMIT);
+    expect(limited).toBe(heapLimit('--max-semi-space-size=8'));
+    expect(limited).toBeLessThan(heapLimit());
   });
 });
