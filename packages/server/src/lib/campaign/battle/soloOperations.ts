@@ -27,6 +27,7 @@ import {
 } from '@/lib/campaign/prisoners/heldPeople';
 import { projectReadinessAuthority } from '@/lib/campaign/readiness/selectUnitReadiness';
 import { isActiveRepairTicket } from '@/lib/campaign/repair/repairTicketLifecycle';
+import { salvageReports } from '@/lib/campaign/salvage/storedSalvage';
 import { campaignRuleNotice } from '@/services/campaignPersistence/CampaignRuleMigrationStore';
 import {
   readSoloOperation,
@@ -220,7 +221,7 @@ export function soloOperationDesk(
           ...heldPeopleOf(body, saved),
         }),
         transactions: body.finances.transactions,
-        salvage: body.salvageReports ?? {},
+        salvage: salvageReports(body),
         receipts,
         operation,
         offers:

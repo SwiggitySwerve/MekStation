@@ -38,6 +38,7 @@ import { PageError } from '@/components/ui/PageLayout';
 import { writesPilotVault } from '@/lib/campaign/processors/pilotVaultReadiness';
 import { previewBattleSettlement } from '@/lib/campaign/processors/previewBattleSettlement';
 import { withDriversRolled } from '@/lib/campaign/processors/vehicleCrewFate';
+import { salvageReport } from '@/lib/campaign/salvage/storedSalvage';
 import { loadWreckDesigns } from '@/lib/campaign/salvage/wreckDesigns';
 import { isOutcomeApplied } from '@/stores/campaign/campaignBattleOutcomeState';
 import { campaignDayStores } from '@/stores/campaign/campaignDayStores';
@@ -401,7 +402,7 @@ export default function PostBattleReviewPage(): React.ReactElement {
   // What the campaign has recorded for this battle wins; until it has any, the
   // day's own steps are previewed on the campaign as it is.
   const campaign = store.getState().campaign;
-  const recordedReport = campaign?.salvageReports?.[outcome.matchId];
+  const recordedReport = campaign && salvageReport(campaign, outcome.matchId);
   const recordedTickets =
     campaign?.repairQueue?.filter(
       (ticket) => ticket.matchId === outcome.matchId,

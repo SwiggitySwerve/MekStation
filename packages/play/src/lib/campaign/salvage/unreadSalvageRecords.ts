@@ -8,12 +8,7 @@ import type { ISalvageCandidate } from '@/types/campaign/Salvage';
 
 import { toCanonicalJson } from '@/utils/events/hashUtils';
 
-/** The candidates without the wrecks' combat records. */
-export function withoutRecovery(
-  candidates: readonly ISalvageCandidate[],
-): readonly ISalvageCandidate[] {
-  return candidates.map(({ recovery: _record, ...candidate }) => candidate);
-}
+import { withoutRecovery } from './storedSalvage';
 
 /** Each wreck's record among the candidates, with the unit it is of. */
 const recordsIn = (candidates: readonly ISalvageCandidate[]): string[] =>
@@ -47,12 +42,12 @@ export function withoutUnreadRecords<C extends SalvageHolder>(campaign: C): C {
     found = true;
     salvageAllocations[matchId] = {
       ...allocation,
-      pool: { ...pool, candidates: withoutRecovery(pool.candidates) },
+      pool: { ...pool, candidates: pool.candidates.map(withoutRecovery) },
     };
     if (report)
       salvageReports[matchId] = {
         ...report,
-        candidates: withoutRecovery(report.candidates),
+        candidates: report.candidates.map(withoutRecovery),
       };
   }
   if (!found) return campaign;

@@ -5,6 +5,7 @@ import type {
   ISalvageReport,
 } from '@/types/campaign/Salvage';
 
+import { storedAllocation } from '../storedSalvage';
 import { withoutUnreadRecords } from '../unreadSalvageRecords';
 
 const wreck = (unitId: string, armor: number | null): ISalvageCandidate =>
@@ -80,4 +81,36 @@ it('keeps the record of a report whose battle has no awards', () => {
   });
   const campaign = { id: 'c', salvageReports } as unknown as ICampaign;
   expect(withoutUnreadRecords(campaign)).toBe(campaign);
+});
+
+/** `lists` as a battle counted now is stored: once, with the pool's order. */
+function storedOnce(lists: Parameters<typeof campaignWith>[0]) {
+  return storedAllocation(campaignWith(lists).salvageAllocations!.m);
+}
+
+it.each([
+  ['shared out', { pool: [1, 2], mercenary: [1, 2] }],
+  ['without a contract', { pool: [1], mercenary: [] }],
+])('leaves a battle stored once alone, %s', (_when, lists) => {
+  const stored = storedOnce(lists);
+  expect(stored.pool.order).toBeDefined();
+  const alone = { id: 'c', salvageAllocations: { n: stored } };
+  expect(withoutUnreadRecords(alone)).toBe(alone);
+
+  const old = campaignWith({ pool: [1], mercenary: [1], report: [1] });
+  const both = {
+    ...old,
+    salvageAllocations: { ...old.salvageAllocations, n: stored },
+  };
+  const lighter: ICampaign = withoutUnreadRecords(both);
+  expect(lighter.salvageAllocations!.n).toBe(stored);
+  expect(lighter).toStrictEqual({
+    ...both,
+    ...campaignWith({ pool: [null], mercenary: [1], report: [null] }),
+    salvageAllocations: {
+      ...campaignWith({ pool: [null], mercenary: [1] }).salvageAllocations,
+      n: stored,
+    },
+  });
+  expect(lighter.salvageAllocations!.m.pool).not.toHaveProperty('order');
 });
