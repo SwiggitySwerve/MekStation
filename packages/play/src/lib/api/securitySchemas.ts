@@ -1,6 +1,10 @@
 import { z } from 'zod';
 
-import { MISSION_DEPLOY_LIMIT } from '@/lib/campaign/coop/missionPlaces';
+import {
+  COOP_FORCE_UNIT_LIMIT,
+  COOP_MISSION_UNIT_LIMIT,
+  MISSION_DEPLOY_LIMIT,
+} from '@/lib/campaign/coop/missionPlaces';
 import { environmentalConditionsSchema } from '@/lib/events/replay/CombatLifecycleSharedSchemas';
 import { CUSTOM_OBJECTIVE_MAX_LENGTH, TerrainPreset } from '@/types/encounter';
 import {
@@ -288,7 +292,10 @@ export const CreateMultiplayerMatchBodySchema =
 
 export const CreateCoopMissionMatchBodySchema =
   CreateMultiplayerMatchObjectSchema.extend({
-    unitBootstrap: z.array(CoopUnitBootstrapEntrySchema).min(1).max(24),
+    unitBootstrap: z
+      .array(CoopUnitBootstrapEntrySchema)
+      .min(1)
+      .max(COOP_MISSION_UNIT_LIMIT),
     coopCampaign: z
       .object({
         campaignId: MultiplayerEntityIdSchema,
@@ -315,7 +322,9 @@ export const CreateCoopMissionMatchBodySchema =
               .object({
                 forceId: MultiplayerEntityIdSchema,
                 choice: z.enum(['deploy', 'command-hq']),
-                unitIds: z.array(MultiplayerEntityIdSchema).max(8),
+                unitIds: z
+                  .array(MultiplayerEntityIdSchema)
+                  .max(COOP_FORCE_UNIT_LIMIT),
               })
               .strict(),
           )

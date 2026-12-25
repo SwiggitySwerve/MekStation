@@ -36,8 +36,12 @@ it is and no build that does not know it acts on it.
   success; full pay for no fighting is what the option is there to end.
 - **The enemy** is sized at launch: the saved percentage of the units the player
   sends (`selectBattleOpponents`), from the enemy faction's table where there is
-  one. The percentage is the difficulty option times 85 to 120%, plus 5 points
-  for each level of enemy morale (our own rule).
+  one. It has at most half as many units again as the player, and at
+  least two more are allowed (`largestEnemy`, our own rule; MekHQ adds lances
+  until the strength is met). A co-op mission with more than nine player units
+  gets a larger map (`missionMapRadius`). The
+  percentage is the difficulty option times 85 to 120%, plus 5 points for each
+  level of enemy morale (our own rule).
 - **An engagement of the player's own** can still be launched while no battle is
   open, and counts like any other.
 - **Enemy morale** is checked on the 1st of the month

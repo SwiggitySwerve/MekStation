@@ -34,8 +34,8 @@ import {
   opponentCanFight,
 } from '@/lib/campaign/battle/opponentCanFight';
 import { openBattles } from '@/lib/campaign/contracts/contractBattles';
-import { COOP_MISSION_UNIT_LIMIT } from '@/lib/campaign/coop/coopMissionMatchConfig';
 import { whyCampaignUnitStaysHome } from '@/lib/campaign/coop/missionForces';
+import { COOP_MISSION_UNIT_LIMIT } from '@/lib/campaign/coop/missionPlaces';
 import {
   missionBattleTerms,
   selectBattleOpponents,
