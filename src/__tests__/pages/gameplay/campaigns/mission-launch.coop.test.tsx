@@ -1428,6 +1428,58 @@ describe('CoopMissionLaunchPage - creator binding and reseat (P2CG1G2)', () => {
     expect(launch).toBeEnabled();
   });
 
+  /** Launch is open: both play, and the host now sends the guest to Command HQ. */
+  async function hostMovesGuestToCommandHq() {
+    const { rootForce } = await mountHost();
+    const [socket] = sockets;
+    socket.open();
+    await act(async () => socket.inject(ownPick(rootForce.id, 'deploy')));
+    await act(async () => socket.inject(guestPick('deploy')));
+    const launch = screen.getByTestId('coop-launch-mission');
+    await waitFor(() => expect(launch).toBeEnabled());
+
+    fireEvent.change(screen.getByTestId('mission-force-pid-guest-1'), {
+      target: { value: 'command-hq' },
+    });
+    expect(launch).toBeDisabled();
+    return { socket, launch };
+  }
+
+  it('launches only once the server has answered a pick made for another player', async () => {
+    const { socket, launch } = await hostMovesGuestToCommandHq();
+
+    // What stood before says nothing about the pick on its way.
+    await act(async () => socket.inject(guestPick('deploy')));
+    expect(launch).toBeDisabled();
+    await act(async () => socket.inject(guestPick('command-hq')));
+    expect(launch).toBeEnabled();
+  });
+
+  it('opens launch again when the server refuses a pick made for another player', async () => {
+    const { socket, launch } = await hostMovesGuestToCommandHq();
+
+    await act(async () => socket.inject(refusal('lost-race')));
+    expect(launch).toBeEnabled();
+  });
+
+  it('sends an unanswered pick for another player again after the connection drops', async () => {
+    const { socket, launch } = await hostMovesGuestToCommandHq();
+
+    await act(async () => socket.close());
+    await waitFor(() => expect(sockets).toHaveLength(2), { timeout: 5_000 });
+    const rejoined = sockets[1];
+    await act(async () => rejoined.open());
+    expect(participations(rejoined)).toEqual([
+      expect.objectContaining({
+        forPlayerId: 'pid-guest-1',
+        participation: { missionId: 'mission-alpha', choice: 'command-hq' },
+      }),
+    ]);
+    expect(launch).toBeDisabled();
+    await act(async () => rejoined.inject(guestPick('command-hq')));
+    expect(launch).toBeEnabled();
+  });
+
   it('sends an unanswered pick again after the connection drops, so launch comes back', async () => {
     const { rootForce } = await mountHost();
     const [socket] = sockets;
