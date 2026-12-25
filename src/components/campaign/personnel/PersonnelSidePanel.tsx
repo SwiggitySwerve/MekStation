@@ -31,10 +31,10 @@ import {
 import { useCampaignRosterStore } from '@/stores/campaign/useCampaignRosterStore';
 import { usePilotById } from '@/stores/usePilotStore';
 
+import { CommandSkills } from './CommandSkills';
 import { CrewAssignmentPanel } from './CrewAssignmentPanel';
 import { DoctorAbilities } from './DoctorAbilities';
 import { ImplantShop } from './ImplantShop';
-import { LeadershipSkill } from './LeadershipSkill';
 import { ServicePanel } from './ServicePanel';
 
 // =============================================================================
@@ -108,7 +108,7 @@ export function PersonnelSidePanel({
       <>
         <PilotProgressionPanel pilot={pilot} campaignTerms={campaignTerms} />
         <div className="mt-4">
-          <LeadershipSkill pilotId={pilotId} />
+          <CommandSkills pilotId={pilotId} />
         </div>
       </>
     );

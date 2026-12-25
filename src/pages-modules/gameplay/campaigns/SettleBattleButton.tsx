@@ -178,7 +178,7 @@ export function SettleBattleButton({
         onConfirm={() => void settle()}
       >
         <p>
-          The computer fights both sides. Send up to four units of the force
+          The computer fights both sides. Send up to twelve units of the force
           assigned to this battle. The result is final.
         </p>
         {projection ? (

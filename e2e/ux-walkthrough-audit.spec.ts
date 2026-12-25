@@ -14,6 +14,7 @@
 
 import { expect, test } from '@playwright/test';
 
+import { placeOffers } from './helpers/offerPlace';
 import { createWalkthroughRecorder } from './helpers/uxWalkthrough';
 import { assertNoMekStationLoading } from './helpers/wait';
 
@@ -536,6 +537,7 @@ test.describe('ux walkthrough audit — desktop', () => {
         await expect(accept).toBeVisible({ timeout: 20_000 });
         const acceptTestId = await accept.getAttribute('data-testid');
         missionId = acceptTestId?.replace('offer-accept-', '') ?? '';
+        await placeOffers(page);
         await accept.click();
       });
 

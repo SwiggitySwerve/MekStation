@@ -24,6 +24,7 @@ import {
   getCustomUnitService,
   resetCustomUnitService,
 } from '@/services/units/CustomUnitService';
+import { LIFECYCLE_RULES_READER_MAX } from '@/types/campaign/ContractLifecycleRules';
 import {
   GameSide,
   type IGameEvent,
@@ -680,7 +681,12 @@ describe('semantic browser inventory', () => {
     const local = memoryStorage();
     const owner = createLifecycleAwareStorage(local, () => 42);
     const inert = campaignBody({
-      missions: [['m1', { id: 'm1', lifecycleRulesVersion: 3 }]],
+      missions: [
+        [
+          'm1',
+          { id: 'm1', lifecycleRulesVersion: LIFECYCLE_RULES_READER_MAX + 1 },
+        ],
+      ],
     });
     owner.setItem(`campaign-${CAMPAIGN}`, envelope(inert));
     expect(local.getItem(`campaign-${CAMPAIGN}.lifecycle`)).not.toBeNull();
@@ -727,7 +733,11 @@ describe('semantic browser inventory', () => {
     createLifecycleAwareStorage(local, () => 42).setItem(
       `campaign-${CAMPAIGN}`,
       envelope(
-        campaignBody({ missions: [['m1', { lifecycleRulesVersion: 3 }]] }),
+        campaignBody({
+          missions: [
+            ['m1', { lifecycleRulesVersion: LIFECYCLE_RULES_READER_MAX + 1 }],
+          ],
+        }),
       ),
     );
     local.setItem(`campaign-${CAMPAIGN}`, envelope(campaignBody()));

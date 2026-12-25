@@ -59,6 +59,8 @@ export function applyPreset(
     personnelMarketStyle: PersonnelMarketStyle.MEKHQ,
     // The same holds for weekly contract battles.
     useAtBScenarios: true,
+    // The same for units that arrive later.
+    reinforcementsArriveLater: true,
     // The same for maintenance and the unit market, which older saves never had.
     checkMaintenance: true,
     unitMarketMethod: 'atb_monthly',

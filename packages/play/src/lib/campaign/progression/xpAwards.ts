@@ -78,6 +78,7 @@ export function awardKillXP(
  * apply step and its review panel both read this. As MekHQ: the dead get no
  * scenario XP (`PersonStatus.getXP`, ResolveScenarioTracker.java:2667-2672)
  * and still get XP for their kills, whichever side won (`awardKillXP`).
+ * Whoever was still on the way when it ended gets nothing (2243).
  */
 export function battleXP(
   entry: Pick<ICampaignRosterEntry, 'pilotId' | 'campaignKills'>,
@@ -85,8 +86,10 @@ export function battleXP(
   battle: {
     readonly killed: boolean;
     readonly kills: number;
+    readonly neverArrived?: boolean;
   },
 ): number {
+  if (battle.neverArrived) return 0;
   const scenario = battle.killed ? null : awardScenarioXP(entry, options);
   const kill = awardKillXP(entry, Math.max(0, battle.kills), options);
   return (scenario?.amount ?? 0) + (kill?.amount ?? 0);

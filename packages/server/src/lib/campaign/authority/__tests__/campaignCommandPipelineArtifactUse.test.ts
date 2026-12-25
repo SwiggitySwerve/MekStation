@@ -226,6 +226,8 @@ describe('campaign command pipeline artifact use', () => {
         name: 'Artifact Use Fixture',
         factionId: 'mercenary',
         currentDate: '3025-01-03',
+        finances: { balance: 0, transactions: [] },
+        missions: [],
         contractMarket: { offers, declinedOfferIds: [] },
       };
       db.prepare(

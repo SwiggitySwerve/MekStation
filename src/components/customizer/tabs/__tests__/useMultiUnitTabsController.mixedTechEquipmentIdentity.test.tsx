@@ -51,6 +51,7 @@ import { ICreateUnitRequest } from '@/types/persistence/UnitPersistence';
 import { UnitType } from '@/types/unit/BattleMechInterfaces';
 import { getUnitLibraryFingerprint } from '@/unit-editor/unitEditSnapshot';
 import { UnitState } from '@/unit-editor/unitState';
+import { isFrameSlotId } from '@/utils/equipment/frameSlots';
 import { serializeCustomUnitState } from '@/utils/serialization/CustomUnitSerializer';
 import { getEraForYear } from '@/utils/temporal/eraUtils';
 
@@ -452,8 +453,12 @@ it.each([
     const loaded = store.getState();
     const expected = identities(loaded);
     const { id: customId, persisted } = await saveThroughDialog(loaded);
+    // A placed Endo Steel or Ferro-Fibrous slot is saved as its cell alone.
     expect(persisted.equipment?.map((item) => item.id).sort()).toEqual(
-      loaded.equipment.map((item) => item.equipmentId).sort(),
+      loaded.equipment
+        .map((item) => item.equipmentId)
+        .filter((equipmentId) => !isFrameSlotId(equipmentId))
+        .sort(),
     );
     expect(identities(store.getState())).toEqual(expected);
     clearAllStores(true);

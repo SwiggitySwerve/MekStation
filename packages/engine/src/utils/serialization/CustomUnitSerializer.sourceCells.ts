@@ -3,7 +3,7 @@ import type { IMountedEquipmentInstance } from '@/types/equipment/MountedEquipme
 import type { UnitState } from '@/unit-editor/unitState';
 
 import {
-  isSourceMarkerRemoved,
+  keptSourceCells,
   matchSourceMounts,
   type IMechBVContext,
 } from '@/services/construction/editableMechProjection';
@@ -206,16 +206,7 @@ export function preserveSourceOnlyCells(
   if (!context?.sourceOnlySlots?.length) return;
   const sameFrame = matchesFrame(state, context);
   const syncedDonors = !sameFrame && hasSyncedDonors(state, context);
-  for (const cell of context.sourceOnlySlots) {
-    if (
-      isSourceMarkerRemoved(
-        cell,
-        context.types,
-        state.armorType,
-        state.internalStructureType,
-      )
-    )
-      continue;
+  for (const cell of keptSourceCells(state)) {
     const { location, slot, text } = cell;
     const conflict = changedSlotSystem(cell, state, context);
     if (

@@ -26,6 +26,7 @@ import {
   type IRawForceIds,
 } from '@/services/encounter/encounterBrokenRefs';
 import { IEncounter, SCENARIO_TEMPLATES } from '@/types/encounter';
+import { encounterDescription } from '@/utils/encounterDescription';
 import { getStatusColor, getStatusLabel } from '@/utils/encounterStatus';
 
 export interface EncounterCardProps {
@@ -37,6 +38,9 @@ export interface EncounterCardProps {
    */
   readonly rawForceIds?: IRawForceIds | null;
 }
+
+/** A force name can be longer than the card: it wraps. */
+const WRAPPING = 'max-w-full !whitespace-normal [overflow-wrap:anywhere]';
 
 const EMPTY_RAW_IDS: IRawForceIds = {
   playerForceId: null,
@@ -50,6 +54,8 @@ export function EncounterCard({
   const template = encounter.template
     ? SCENARIO_TEMPLATES.find((t) => t.type === encounter.template)
     : null;
+
+  const description = encounterDescription(encounter);
 
   // Detect broken refs via the shared helper so the card and the detail
   // page banner agree on the predicate. When rawForceIds is unavailable
@@ -78,9 +84,9 @@ export function EncounterCard({
         </Badge>
       </div>
 
-      {encounter.description && (
+      {description && (
         <p className="text-text-theme-secondary mb-3 line-clamp-2 text-sm">
-          {encounter.description}
+          {description}
         </p>
       )}
 
@@ -98,7 +104,7 @@ export function EncounterCard({
             Player force missing
           </Badge>
         ) : encounter.playerForce ? (
-          <Badge variant="muted">
+          <Badge variant="muted" className={WRAPPING}>
             Player: {encounter.playerForce.forceName || 'Set'}
           </Badge>
         ) : (
@@ -115,7 +121,7 @@ export function EncounterCard({
             Opponent force missing
           </Badge>
         ) : encounter.opponentForce ? (
-          <Badge variant="muted">
+          <Badge variant="muted" className={WRAPPING}>
             Opponent: {encounter.opponentForce.forceName || 'Set'}
           </Badge>
         ) : encounter.opForConfig ? (

@@ -372,6 +372,16 @@ export default function PreBattlePage(): React.ReactElement {
   // Its units always need pilots of the vault.
   const offersSkirmish =
     !resolvedCampaign.campaignId && !resolvedCampaign.conflict;
+  const settingsLocked = isResolving || isSkirmishLaunching || !!retry;
+  const arrivalTurns = {
+    arrivals: edited.mapConfig.arrivals,
+    // A campaign works its arrivals out itself.
+    ...(offersSkirmish &&
+      !settingsLocked && {
+        onArrivals: (arrivals: Readonly<Record<string, number>>) =>
+          change({ mapConfig: { ...edited.mapConfig, arrivals } }),
+      }),
+  };
   const breadcrumbs = buildEncounterBreadcrumbs(encounter.name, {
     label: 'Pre-Battle',
     encounterHref,
@@ -404,12 +414,14 @@ export default function PreBattlePage(): React.ReactElement {
                 forceRef={encounter.playerForce}
                 force={playerForce}
                 side="player"
+                {...arrivalTurns}
               />
               <ForceCard
                 title="Opponent Force"
                 forceRef={encounter.opponentForce}
                 force={opponentForce}
                 side="opponent"
+                {...arrivalTurns}
               />
             </div>
 
@@ -433,7 +445,7 @@ export default function PreBattlePage(): React.ReactElement {
 
         <MapConfigEditor
           mapConfig={edited.mapConfig}
-          disabled={isResolving || isSkirmishLaunching || !!retry}
+          disabled={settingsLocked}
           onChange={(next) => {
             change({ mapConfig: { ...edited.mapConfig, ...next } });
           }}
@@ -447,7 +459,7 @@ export default function PreBattlePage(): React.ReactElement {
             <ScenarioRulesEditor
               victoryConditions={edited.victoryConditions}
               optionalRules={edited.optionalRules}
-              disabled={isResolving || isSkirmishLaunching || !!retry}
+              disabled={settingsLocked}
               onChange={change}
             />
           </div>
