@@ -22,6 +22,7 @@ import { ReplayReloadRequired } from '@/components/multiplayer/ReplayReloadRequi
 import { Button, LoadingState, Notice } from '@/components/ui';
 import { useMultiplayerSession } from '@/hooks/useMultiplayerSession';
 import { useHostConnection } from '@/lib/campaign/hooks/useHostConnection';
+import { SIGN_IN_EXPIRED } from '@/lib/multiplayer/client';
 import { buildWsUrl } from '@/lib/multiplayer/client/playerToken';
 import { useCoopAssignedCatalogUnits } from '@/pages-modules/multiplayer/coopAssignedCatalogUnits';
 import { useHostedBattleRoster } from '@/pages-modules/multiplayer/useHostedMovementCapabilities';
@@ -144,9 +145,7 @@ function CoopMissionTacticalSession({
     campaignId,
     credential.playerId === hostPlayerId ? credential.sessionId : null,
   );
-  const session = useMultiplayerSession(buildWsUrl(matchId), matchId, auth, {
-    maxReconnectAttempts: 2,
-  });
+  const session = useMultiplayerSession(buildWsUrl(matchId), matchId, auth);
   const rules = useMemo(
     () =>
       session.mirrorEvents.length > 0
@@ -179,13 +178,13 @@ function CoopMissionTacticalSession({
   if (session.status === 'reload-required') return <ReplayReloadRequired />;
   if (session.closedInfo?.code === 'MATCH_QUARANTINED')
     return <DamagedMatch matchId={matchId} wireToken={credential.wireToken} />;
-  if (
-    session.status === 'error' ||
-    session.closedInfo?.code === 'RECONNECT_LIMIT'
-  ) {
+  const signInExpired = session.closedInfo?.code === SIGN_IN_EXPIRED;
+  if (session.status === 'error' || signInExpired) {
     return (
       <CoopMissionRefusal
-        message={REFUSAL_MESSAGES.unavailable}
+        message={
+          REFUSAL_MESSAGES[signInExpired ? 'credential-expired' : 'unavailable']
+        }
         campaignId={campaignId}
         missionId={missionId}
         onRetry={onRetry}
@@ -223,6 +222,7 @@ function CoopMissionTacticalSession({
         status={session.status}
         pausedInfo={session.pausedInfo}
         closedInfo={session.closedInfo}
+        onReconnect={session.reconnectNow}
         intentError={session.intentError}
         onClearIntentError={session.clearIntentError}
         onSendGameIntent={session.sendGameIntent}

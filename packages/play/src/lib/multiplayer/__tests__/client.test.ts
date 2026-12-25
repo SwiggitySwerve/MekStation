@@ -15,15 +15,19 @@ import {
   RECORDED_BATTLE_RELEASE,
   REPLAY_FIDELITY_READER_MAX_VERSION,
 } from '@/types/gameplay/ReplayFidelityVersion';
-import { decodeTokenFromWire } from '@/types/multiplayer/Player';
+import {
+  decodeTokenFromWire,
+  encodeTokenForWire,
+} from '@/types/multiplayer/Player';
 import {
   HEARTBEAT_INTERVAL_MS,
   HEARTBEAT_TIMEOUT_MS,
   RECONNECT_INITIAL_MS,
+  RECONNECT_MAX_MS,
   REPLAY_CHUNK_SIZE,
 } from '@/types/multiplayer/Protocol';
 
-import { connect, type IClientWebSocket } from '../client';
+import { connect, SIGN_IN_EXPIRED, type IClientWebSocket } from '../client';
 import {
   credentialProtocols,
   fromBase64Url,
@@ -2238,7 +2242,7 @@ describe('multiplayer client', () => {
     client.close();
   });
 
-  it('schedules a reconnect on close (exponential backoff)', () => {
+  it('schedules a reconnect on close', () => {
     const f = makeMockSocketFactory();
     const reconnectAttempts: { attempt: number; delayMs: number }[] = [];
 
@@ -2257,7 +2261,6 @@ describe('multiplayer client', () => {
 
     expect(reconnectAttempts.length).toBe(1);
     expect(reconnectAttempts[0].attempt).toBe(1);
-    expect(reconnectAttempts[0].delayMs).toBeGreaterThanOrEqual(500);
 
     // Advance the timer to trigger reconnect.
     jest.advanceTimersByTime(reconnectAttempts[0].delayMs);
@@ -2285,7 +2288,12 @@ describe('multiplayer client', () => {
     expect(reconnectAttempts.length).toBe(0);
   });
 
-  it('treats a server Close envelope as terminal and does not reconnect', () => {
+  it.each([
+    [undefined, 'Match closed'],
+    ['AUTH_REJECTED', 'membership revoked'],
+    ['UNKNOWN_MATCH', 'unknown-match'],
+    ['MATCH_QUARANTINED', 'match-quarantined'],
+  ])('does not reconnect after a Close with %s %s', (code, reason) => {
     const f = makeMockSocketFactory();
     const reconnectAttempts: unknown[] = [];
     const closeEvents: unknown[] = [];
@@ -2304,49 +2312,144 @@ describe('multiplayer client', () => {
       kind: 'Close',
       matchId: 'm1',
       ts: new Date().toISOString(),
-      code: 'INTERNAL_ERROR',
-      reason: 'runtime-unavailable',
+      code,
+      reason,
     });
 
-    expect(closeEvents).toEqual([
-      {
-        code: 'INTERNAL_ERROR',
-        reason: 'runtime-unavailable',
-      },
-    ]);
+    expect(closeEvents).toEqual([{ code, reason }]);
+    jest.advanceTimersByTime(60_000);
     expect(reconnectAttempts).toHaveLength(0);
     expect(f.socketsCreated).toBe(1);
     client.close();
   });
 
-  it('emits a terminal close when reconnect attempts exceed the configured bound', () => {
+  /** A client that caught up once, then lost its connection. */
+  function droppedClient(token: string = 'tok') {
     const f = makeMockSocketFactory();
-    const reconnectAttempts: unknown[] = [];
-    const closeEvents: unknown[] = [];
+    const client = connect(
+      'ws://localhost/x',
+      'm1',
+      { playerId: 'p1', token },
+      { socketFactory: f.factory },
+    );
+    const closes: unknown[] = [];
+    client.on('close', (info) => closes.push(info));
+    f.lastSocket().fireOpen();
+    finishReplay(f);
+    f.lastSocket().fireClose();
+    return { f, client, closes };
+  }
 
+  it('goes on trying at a steady pace for as long as the server is away', () => {
+    const { f, client, closes } = droppedClient();
+    for (let failed = 1; failed <= 40; failed += 1) {
+      jest.advanceTimersByTime(RECONNECT_MAX_MS);
+      expect(f.socketsCreated).toBe(failed + 1);
+      f.lastSocket().fireClose();
+    }
+    expect(client.lifecycle().reconnectScheduled).toBe(true);
+    // Every drop is reported without a reason: none of them ends the match.
+    expect(closes.every((info) => info === null)).toBe(true);
+    client.close();
+    jest.advanceTimersByTime(RECONNECT_MAX_MS * 3);
+    expect(f.socketsCreated).toBe(41);
+  });
+
+  it('sends an unanswered order once more after many failed tries, under its own id', () => {
+    const f = makeMockSocketFactory();
     const client = connect(
       'ws://localhost/x',
       'm1',
       { playerId: 'p1', token: 'tok' },
-      {
-        socketFactory: f.factory,
-        reconnect: true,
-        maxReconnectAttempts: 1,
-      },
+      { socketFactory: f.factory },
     );
-    client.on('reconnect', (info) => reconnectAttempts.push(info));
-    client.on('close', (info) => closeEvents.push(info));
+    const first = f.lastSocket();
+    first.fireOpen();
+    finishReplay(f);
+    client.send({ kind: 'AdvancePhase' });
+    first.fireClose();
+    for (let failed = 1; failed <= 5; failed += 1) {
+      jest.advanceTimersByTime(RECONNECT_MAX_MS);
+      f.lastSocket().fireClose();
+    }
+    jest.advanceTimersByTime(RECONNECT_MAX_MS);
+    f.lastSocket().fireOpen();
+    const orders = (socket: { sentRaw: string[] }) =>
+      socket.sentRaw
+        .map((raw) => JSON.parse(raw) as { kind: string; intentId?: string })
+        .filter((frame) => frame.kind === 'Intent')
+        .map((frame) => frame.intentId);
+    // Not before the replay had its chance to answer it.
+    expect(orders(f.lastSocket())).toEqual([]);
+    finishReplay(f);
+    expect(orders(first)).toHaveLength(1);
+    expect(orders(f.lastSocket())).toEqual(orders(first));
+    client.close();
+  });
 
-    f.lastSocket().fireClose();
-    expect(reconnectAttempts).toHaveLength(1);
-    jest.advanceTimersByTime(
-      (reconnectAttempts[0] as { delayMs: number }).delayMs,
+  it('gives up a socket that hangs while connecting when the player asks', () => {
+    const { f, client } = droppedClient();
+    jest.advanceTimersByTime(RECONNECT_INITIAL_MS);
+    const hanging = f.lastSocket();
+    hanging.readyState = 0;
+    jest.advanceTimersByTime(5_000);
+    client.reconnectNow();
+    expect(f.socketsCreated).toBe(3);
+    expect(hanging.readyState).toBe(3);
+
+    // Open and catching up is left alone, and so is a working connection.
+    jest.advanceTimersByTime(5_000);
+    client.reconnectNow();
+    f.lastSocket().fireOpen();
+    finishReplay(f);
+    client.reconnectNow();
+    expect(f.socketsCreated).toBe(3);
+    expect(client.isReady()).toBe(true);
+    client.close();
+  });
+
+  it.each([
+    ['INTERNAL_ERROR', 'runtime-unavailable'],
+    ['INTERNAL_ERROR', 'membership verification unavailable'],
+    ['PROTOCOL_VIOLATION', 'session-join-timeout'],
+  ])('tries again after a Close with %s %s', (code, reason) => {
+    const f = makeMockSocketFactory();
+    const client = connect(
+      'ws://localhost/x',
+      'm1',
+      { playerId: 'p1', token: 'tok' },
+      { socketFactory: f.factory },
     );
-    f.lastSocket().fireClose();
-
-    expect(closeEvents).toContainEqual({
-      code: 'RECONNECT_LIMIT',
-      reason: 'Unable to reconnect to multiplayer session',
+    const closes: unknown[] = [];
+    client.on('close', (info) => closes.push(info));
+    f.lastSocket().fireOpen();
+    f.lastSocket().inject({
+      kind: 'Close',
+      matchId: 'm1',
+      ts: nowIsoForTest(),
+      code,
+      reason,
     });
+    jest.advanceTimersByTime(RECONNECT_INITIAL_MS);
+    expect(f.socketsCreated).toBe(2);
+    expect(closes).toEqual([null]);
+    client.close();
+  });
+
+  it('stops when the sign-in has expired, and says so', () => {
+    const token = encodeTokenForWire({
+      playerId: 'pid_2NEpo7TZRRrLZSi2U',
+      issuedAt: '2020-01-01T00:00:00.000Z',
+      expiresAt: '2020-01-02T00:00:00.000Z',
+      publicKey: 'key',
+      signature: 'signature',
+    });
+    const { f, closes } = droppedClient(token);
+    jest.advanceTimersByTime(RECONNECT_MAX_MS * 3);
+    expect(f.socketsCreated).toBe(1);
+    expect(closes).toEqual([
+      null,
+      { code: SIGN_IN_EXPIRED, reason: 'Your sign-in has expired.' },
+    ]);
   });
 });

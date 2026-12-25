@@ -402,9 +402,9 @@ describe('CoopMissionTacticalPanel', () => {
     ).toBeUndefined();
   });
 
-  it('shows a refused socket as a rejoin path instead of an empty map', async () => {
+  it('shows an expired sign-in as a rejoin path instead of an empty map', async () => {
     sessionStatus = 'closed';
-    sessionClosedInfo = { code: 'RECONNECT_LIMIT', reason: 'gave up' };
+    sessionClosedInfo = { code: 'SIGN_IN_EXPIRED', reason: 'expired' };
     renderPanel();
     expect(await screen.findByTestId('coop-mission-refusal')).toBeVisible();
     await waitFor(() =>

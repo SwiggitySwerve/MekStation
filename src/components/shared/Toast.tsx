@@ -255,9 +255,10 @@ function ToastContainer({
     return null;
   }
 
+  // Over a battle the messages start below the map buttons and notices.
   return (
     <div
-      className="pointer-events-none fixed top-[calc(4.25rem+env(safe-area-inset-top,0px))] right-3 left-3 z-50 flex flex-col gap-2 sm:top-[calc(4.75rem+env(safe-area-inset-top,0px))] sm:left-auto sm:w-96"
+      className="pointer-events-none fixed top-[calc(4.25rem+env(safe-area-inset-top,0px))] right-3 left-3 z-50 flex flex-col gap-2 sm:top-[calc(4.75rem+env(safe-area-inset-top,0px))] sm:left-auto sm:w-96 [body:has([data-battle-root])_&]:top-[calc(12.25rem+env(safe-area-inset-top,0px))]"
       role="region"
       aria-label="Notifications"
       data-testid="toast-container"
