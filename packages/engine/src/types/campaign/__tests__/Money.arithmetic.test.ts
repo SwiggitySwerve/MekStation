@@ -189,47 +189,4 @@ describe('Money', () => {
       expect(m.amount).toBe(100);
     });
   });
-
-  describe('divide', () => {
-    it('should divide by positive integer', () => {
-      const m = new Money(300);
-      const result = m.divide(3);
-      expect(result.amount).toBe(100);
-    });
-
-    it('should divide by decimal', () => {
-      const m = new Money(100);
-      const result = m.divide(2.5);
-      expect(result.amount).toBe(40);
-    });
-
-    it('should divide negative amount', () => {
-      const m = new Money(-100);
-      const result = m.divide(2);
-      expect(result.amount).toBe(-50);
-    });
-
-    it('should throw error when dividing by zero', () => {
-      const m = new Money(100);
-      expect(() => m.divide(0)).toThrow('Cannot divide Money by zero');
-    });
-
-    it('should handle division with rounding', () => {
-      const m = new Money(100);
-      const result = m.divide(3);
-      expect(result.amount).toBeCloseTo(33.33, 2);
-    });
-
-    it('should return new Money instance', () => {
-      const m = new Money(100);
-      const result = m.divide(2);
-      expect(result).not.toBe(m);
-    });
-
-    it('should not mutate original Money', () => {
-      const m = new Money(100);
-      m.divide(2);
-      expect(m.amount).toBe(100);
-    });
-  });
 });

@@ -7,6 +7,7 @@ export const CORE_LEG_DAMAGE = 'core_leg_damage';
 export const CORE_IMMOBILE_CHARGE = 'core_immobile_charge';
 export const CORE_SEATBELT = 'core_seatbelt';
 export const CORE_WATER = 'core_water';
+export const CORE_ARTILLERY = 'core_artillery';
 
 /** Whether a destroyed hip costs 1 MP and a 'Mech short a leg can still run. */
 export function usesCoreLegDamage(
@@ -27,6 +28,13 @@ export function usesCoreSeatbelt(
   optionalRules: readonly string[] | undefined,
 ): boolean {
   return optionalRules?.includes(CORE_SEATBELT) ?? false;
+}
+
+/** Whether artillery past one map sheet gets +4 to hit, as direct fire does. */
+export function usesCoreArtillery(
+  optionalRules: readonly string[] | undefined,
+): boolean {
+  return optionalRules?.includes(CORE_ARTILLERY) ?? false;
 }
 
 /** Whether the Core water rules apply. */

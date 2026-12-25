@@ -203,11 +203,8 @@ export async function launchCoopMission(
         error: 'Co-op campaign authorization is unavailable',
       };
     }
-    const selectedUnits = new Map(
-      (admission.selectedUnits ?? []).map((unit) => [unit.unitId, unit]),
-    );
     const unitBootstrap = composed.composition.coopSeats.map((seat) => {
-      const selected = selectedUnits.get(seat.unitId);
+      const selected = selectedById.get(seat.unitId);
       if (!selected?.unitRef) {
         throw new Error(
           `Co-op mission unit ${seat.unitId} has no unit reference`,

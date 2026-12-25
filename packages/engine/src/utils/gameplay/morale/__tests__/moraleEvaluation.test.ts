@@ -19,10 +19,7 @@ import { createGameSession, startGame } from '@/utils/gameplay/gameSession';
 import { appendEvent } from '@/utils/gameplay/gameSessionCore';
 import { deriveState } from '@/utils/gameplay/gameState';
 
-import {
-  buildMissingMoraleEvents,
-  deriveBattleMorale,
-} from '../moraleEvaluation';
+import { buildMissingMoraleEvents } from '../moraleEvaluation';
 import { applyMoralePass } from '../withdrawalProcessing';
 
 // ---------------------------------------------------------------------------
@@ -224,9 +221,6 @@ describe('Morale Shift Rules — replay determinism', () => {
     // Replay the full event log from scratch.
     const replayed = deriveState(session.id, session.events);
     expect(replayed.battleMorale).toEqual(original);
-
-    // `deriveBattleMorale` (the fold helper) agrees with the reducer.
-    expect(deriveBattleMorale(session.events)).toEqual(original);
   });
 });
 

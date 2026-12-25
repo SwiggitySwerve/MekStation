@@ -336,7 +336,6 @@ test('CLI prints the macOS infra message while staying red on an unacquired mac 
     },
     'static-checks': { result: 'success' },
     'engine-tests': { result: 'success' },
-    'play-tests': { result: 'success' },
     'server-tests': { result: 'success' },
     'web-tests': { result: 'success' },
     'catalog-and-model-tests': { result: 'success' },

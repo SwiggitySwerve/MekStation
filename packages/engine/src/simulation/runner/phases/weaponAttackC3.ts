@@ -1,5 +1,3 @@
-export { hasPlaytest3C3SpotterLineOfSightRule } from '@/utils/gameplay/c3Network/spotterRule';
-
 export { isFlightPathAffectedByINarcECM } from '@/utils/gameplay/missileGuidance';
 
 // Preserve the runner API while all live callers use the same C3 network.

@@ -48,17 +48,16 @@ const movementBeforeSkidModifiers: readonly (readonly [number, number])[] = [
  * `TWGameManager.java:9369`). Non-Mek vehicle terrain outcomes remain
  * unrepresented (`isBattleMechLikeUnitType`).
  *
- * MekStation checks the turn step in the hex it is made in, so a turn that
- * ends the move also rolls. MegaMek rolls on the next step that leaves that
- * hex (`isMoveAndTurn`, Entity.java:9512,9524-9527), so a final-facing turn never skids
- * there. This is the existing MekStation turn-step model.
+ * Only a turn that the unit then leaves the hex with skids (`isMoveAndTurn`,
+ * Entity.java:9512,9524-9527); a turn that ends the move rolls nothing. The
+ * check is shown and ordered on the turn step itself.
  *
  * Turns made before the first hex entered after standing up never skid
  * (`Entity.java:9479`; `GetUpStep.java:63` sets `hasJustStood`,
  * `MoveStep.java:1002` copies it through turns, `MoveStep.java:575` clears it
  * on the next hex entered).
  *
- * Producers 1-3 check every turn step. Producer 4 (`sequencedTurnSkids`)
+ * Producers 1-3 check every such turn step. Producer 4 (`sequencedTurnSkids`)
  * follows MegaMek more closely:
  * - The consecutive turn steps made in one hex take one check, on the last of
  *   them. `MovePathHandler.java:5164-5167` updates `prevFacing` only when the
@@ -74,6 +73,7 @@ export function planSkiddingPSRs(
   if (
     !context.canSkid ||
     context.step.kind !== 'turn' ||
+    !leavesHexAfter(context.steps, context.step) ||
     movementModeForPath(context.movementType) !== 'run' ||
     !isSkidTerrain(
       terrainFeaturesFromTag(terrainAt(context.grid, context.step.at)),
@@ -109,6 +109,16 @@ export function planSkiddingPSRs(
 function isHexEnteringStep(step: TerrainBearingMovementStep): boolean {
   return (
     step.kind === 'forward' || step.kind === 'lateral' || step.kind === 'jump'
+  );
+}
+
+/** A later step takes the unit out of the hex the step is made in. */
+function leavesHexAfter(
+  steps: readonly TerrainBearingMovementStep[],
+  step: TerrainBearingMovementStep,
+): boolean {
+  return steps.some(
+    (candidate) => candidate.index > step.index && isHexEnteringStep(candidate),
   );
 }
 

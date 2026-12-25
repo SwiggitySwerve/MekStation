@@ -29,6 +29,7 @@ import {
   buildQuickEntry,
   buildSwarmEntry,
 } from './backfill-scan.builders';
+import { replayLibraryRoot } from './libraryRoot';
 export type { IDerivedBaseFields, IFileSummary } from './backfill-scan.types';
 export interface IScanReplayDirectoryOptions {
   readonly cwd?: string;
@@ -36,7 +37,7 @@ export interface IScanReplayDirectoryOptions {
 export async function scanReplayDirectory(
   options: IScanReplayDirectoryOptions = {},
 ): Promise<readonly IReplayManifestEntry[]> {
-  const cwd = options.cwd ?? process.cwd();
+  const cwd = replayLibraryRoot(options.cwd);
   const reportsRoot = path.resolve(cwd, 'simulation-reports');
   try {
     await fs.access(reportsRoot);

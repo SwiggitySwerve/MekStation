@@ -1,7 +1,7 @@
 /**
  * terrainCover - partial-cover-from-terrain tests.
  *
- * `hexProvidesPartialCover` reads the source-pinned target-hex partial-cover
+ * `getHexCoverInfo` reads the source-pinned target-hex partial-cover
  * subset. Woods/smoke target terrain modifiers are intentionally kept out of
  * true partial cover so hit-location behavior stays rules-backed.
  */
@@ -14,15 +14,13 @@ import { calculateLOS } from '@/utils/gameplay/lineOfSight';
 import { terrainStringFromFeatures } from '@/utils/gameplay/terrainEncoding';
 
 import {
-  gameUnitUsesMekHorizontalCover,
-  gameUnitUsesMekWaterCover,
   getHexCoverInfo,
   getTargetCoverInfo,
-  hexProvidesPartialCover,
   targetCoverOptionsForUnitState,
   terrainTagOffersCover,
   tokenUsesMekHorizontalCover,
   tokenUsesMekWaterCover,
+  unitUsesMekCover,
 } from '../terrainCover';
 
 /** Build an `IHex` with the given terrain at the origin. */
@@ -51,10 +49,10 @@ function gridWith(hexes: readonly IHex[]): IHexGrid {
   };
 }
 
-describe('hexProvidesPartialCover', () => {
+describe('getHexCoverInfo().partialCover', () => {
   it('returns true for source-pinned target-hex partial-cover terrain', () => {
     for (const t of [TerrainType.Water, TerrainType.Building]) {
-      expect(hexProvidesPartialCover(hex(t))).toBe(true);
+      expect(getHexCoverInfo(hex(t)).partialCover).toBe(true);
     }
   });
 
@@ -72,14 +70,14 @@ describe('hexProvidesPartialCover', () => {
       TerrainType.LightWoods,
       TerrainType.Smoke,
     ]) {
-      expect(hexProvidesPartialCover(hex(t))).toBe(false);
+      expect(getHexCoverInfo(hex(t)).partialCover).toBe(false);
     }
   });
 
   it('reports no cover metadata for a swamp target hex (audit 2026-06-09 C-7)', () => {
     // Shared gate for both the to-hit +1 and the hit-location leg-hit
     // conversion: weaponAttack and InteractiveSession both route through
-    // getHexCoverInfo / hexProvidesPartialCover.
+    // getHexCoverInfo.
     expect(getHexCoverInfo(hex(TerrainType.Swamp))).toMatchObject({
       coverLevel: CoverLevel.None,
       partialCover: false,
@@ -89,15 +87,17 @@ describe('hexProvidesPartialCover', () => {
 
   it('returns false for full-cover terrain (Partial means partial, not full)', () => {
     // Heavy woods is Full cover - not Partial - so this helper reports false.
-    expect(hexProvidesPartialCover(hex(TerrainType.HeavyWoods))).toBe(false);
+    expect(getHexCoverInfo(hex(TerrainType.HeavyWoods)).partialCover).toBe(
+      false,
+    );
   });
 
   it('returns false for an unrecognised terrain string', () => {
-    expect(hexProvidesPartialCover(hex('asteroid_field'))).toBe(false);
+    expect(getHexCoverInfo(hex('asteroid_field')).partialCover).toBe(false);
   });
 
   it('returns false for an undefined hex', () => {
-    expect(hexProvidesPartialCover(undefined)).toBe(false);
+    expect(getHexCoverInfo(undefined).partialCover).toBe(false);
   });
 
   it('reads encoded multi-feature terrain when deriving target partial cover', () => {
@@ -106,7 +106,7 @@ describe('hexProvidesPartialCover', () => {
       { type: TerrainType.Building, level: 1 },
     ]);
 
-    expect(hexProvidesPartialCover(hex(tag))).toBe(true);
+    expect(getHexCoverInfo(hex(tag)).partialCover).toBe(true);
     expect(getHexCoverInfo(hex(tag))).toMatchObject({
       terrain: TerrainType.Building,
       partialCover: true,
@@ -120,11 +120,11 @@ describe('hexProvidesPartialCover', () => {
       { type: TerrainType.Water, level: 2 },
     ]);
 
-    expect(hexProvidesPartialCover(hex(deepWater))).toBe(false);
+    expect(getHexCoverInfo(hex(deepWater)).partialCover).toBe(false);
     expect(
-      hexProvidesPartialCover(hex(TerrainType.Water), {
+      getHexCoverInfo(hex(TerrainType.Water), {
         targetHexWaterCoverEligible: false,
-      }),
+      }).partialCover,
     ).toBe(false);
   });
 
@@ -134,7 +134,7 @@ describe('hexProvidesPartialCover', () => {
       { type: TerrainType.HeavyWoods, level: 1 },
     ]);
 
-    expect(hexProvidesPartialCover(hex(tag))).toBe(false);
+    expect(getHexCoverInfo(hex(tag)).partialCover).toBe(false);
     expect(terrainTagOffersCover(tag)).toBe(true);
   });
 });
@@ -401,29 +401,11 @@ describe('getTargetCoverInfo', () => {
 
 describe('horizontal-cover unit eligibility', () => {
   it('treats BattleMech-style units as horizontal-cover and water-cover eligible', () => {
-    expect(
-      gameUnitUsesMekHorizontalCover({ unitType: UnitType.BATTLEMECH }),
-    ).toBe(true);
-    expect(gameUnitUsesMekWaterCover({ unitType: UnitType.BATTLEMECH })).toBe(
-      true,
-    );
-    expect(
-      gameUnitUsesMekHorizontalCover({ unitType: UnitType.OMNIMECH }),
-    ).toBe(true);
-    expect(gameUnitUsesMekHorizontalCover({ unitType: undefined })).toBe(true);
-    expect(gameUnitUsesMekWaterCover({ unitType: undefined })).toBe(true);
-    expect(gameUnitUsesMekHorizontalCover({ unitType: UnitType.VEHICLE })).toBe(
-      false,
-    );
-    expect(gameUnitUsesMekWaterCover({ unitType: UnitType.VEHICLE })).toBe(
-      false,
-    );
-    expect(
-      gameUnitUsesMekHorizontalCover({ unitType: UnitType.BATTLE_ARMOR }),
-    ).toBe(false);
-    expect(gameUnitUsesMekWaterCover({ unitType: UnitType.BATTLE_ARMOR })).toBe(
-      false,
-    );
+    expect(unitUsesMekCover({ unitType: UnitType.BATTLEMECH })).toBe(true);
+    expect(unitUsesMekCover({ unitType: UnitType.OMNIMECH })).toBe(true);
+    expect(unitUsesMekCover({ unitType: undefined })).toBe(true);
+    expect(unitUsesMekCover({ unitType: UnitType.VEHICLE })).toBe(false);
+    expect(unitUsesMekCover({ unitType: UnitType.BATTLE_ARMOR })).toBe(false);
   });
 
   it('uses token discriminants for UI-side target eligibility', () => {

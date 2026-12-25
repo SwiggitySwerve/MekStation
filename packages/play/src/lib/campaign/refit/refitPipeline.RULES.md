@@ -45,6 +45,8 @@ use its predicates instead of repeating status classifications.
   preserve every order. The day processor pauses all orders for that unit,
   reports a warning and continues unrelated units. Explicit cancellation
   by order ID resolves the conflict without choosing a target implicitly.
+  The server refuses a save that opens a second refit for a unit
+  (`savedRefitRefusal`); duplicates it already stores stay savable.
 - Campaign actions refuse guest writes and stale campaign contexts before
   mutation. Host changes use the existing versioned campaign save path.
   Refits have no dedicated journal intent; no protocol is introduced here.

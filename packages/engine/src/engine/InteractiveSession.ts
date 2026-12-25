@@ -82,6 +82,7 @@ import {
   getActivePhaseUnitId,
 } from '@/utils/gameplay/gameSessionActivation';
 import { passPhaseActivation } from '@/utils/gameplay/gameSessionCore';
+import { withGhostTargetRolls } from '@/utils/gameplay/ghostTargetOrders';
 import { getGmCorrectionRefusal } from '@/utils/gameplay/gmCorrectionRules';
 import { coordToKey } from '@/utils/gameplay/hexMath';
 import { withHullBreaches } from '@/utils/gameplay/hullBreach';
@@ -402,12 +403,16 @@ export class InteractiveSession
       linkage: this.linkage,
       getSession: () => this.session,
       // Whatever a command or phase just did may have holed a location in thin
-      // air; those rolls join the same commit.
+      // air; those rolls join the same commit. So do the rolls for ghost
+      // targets, once the last unit has named its own.
       setSession: (session) =>
         adoptSession(
-          withHullBreaches(
-            session,
-            this.session.events.length,
+          withGhostTargetRolls(
+            withHullBreaches(
+              session,
+              this.session.events.length,
+              this.d6Roller ?? (() => this.random.nextInt(6) + 1),
+            ),
             this.d6Roller ?? (() => this.random.nextInt(6) + 1),
           ),
         ),
@@ -925,7 +930,7 @@ export class InteractiveSession
 
   /** Charge or let go a PPC capacitor, or switch the Blue Shield. */
   switchEquipment = (unitId: string, on: boolean, weaponId?: string): void => {
-    assertActiveUnit(this.session, unitId);
+    assertActiveUnit(this.session, unitId, { namesGhostTarget: true });
     this.assertActiveForAction();
     this.runtimeContext.setSession(
       orderEquipmentSwitch(this.session, unitId, on, weaponId),

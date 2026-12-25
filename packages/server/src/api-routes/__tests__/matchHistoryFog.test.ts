@@ -28,7 +28,6 @@ import exportHandler from '@/api-routes/matchHistoryExportRoute';
 import timelineHandler from '@/api-routes/matchHistoryTimelineRoute';
 import privatePreviewHandler from '@/api-routes/matchPrivatePreviewRoute';
 import { canonicalizeEventDigestV1 } from '@/lib/events/journal/EventJournalCanonicalizer';
-import { SQLiteEventHistoryBranchStore } from '@/lib/events/journal/SQLiteEventHistoryBranchStore';
 import { SQLiteEventJournal } from '@/lib/events/journal/SQLiteEventJournal';
 import { VALID_COMBAT_LIFECYCLE_EVENT_PAYLOADS } from '@/lib/events/replay/__fixtures__/CombatLifecycleBaselineSchemaPack.fixture';
 import { issuePlayerToken } from '@/lib/multiplayer/client/issuePlayerToken';
@@ -593,12 +592,6 @@ describe('fog of war on the HTTP match-history chain', () => {
         registry: registry(),
         matchMeta: store,
         seatMembership: new MatchSeatMembershipSource(store),
-        heads: {
-          branches: new SQLiteEventHistoryBranchStore(
-            getSQLiteService().getDatabase(),
-          ),
-          readEffectiveStreamHead: () => ({ branchId: 'main', revision: 1 }),
-        },
       });
       await expect(
         service.projectWithIdentities(await viewerFor(host), {
@@ -615,12 +608,6 @@ describe('fog of war on the HTTP match-history chain', () => {
         registry: registry(),
         matchMeta: store,
         seatMembership: new MatchSeatMembershipSource(store),
-        heads: {
-          branches: new SQLiteEventHistoryBranchStore(
-            getSQLiteService().getDatabase(),
-          ),
-          readEffectiveStreamHead: () => ({ branchId: 'main', revision: 1 }),
-        },
       });
       for (const holder of [host, opponent, spectator]) {
         await expect(
@@ -655,10 +642,6 @@ describe('fog of war on the HTTP match-history chain', () => {
         registry: registry(),
         matchMeta: store,
         seatMembership: new MatchSeatMembershipSource(store),
-        heads: {
-          branches: new SQLiteEventHistoryBranchStore(db),
-          readEffectiveStreamHead: () => ({ branchId: 'main', revision: 1 }),
-        },
       });
       const viewer = await viewerFor(host);
       configReads.mockClear();
@@ -688,10 +671,6 @@ describe('fog of war on the HTTP match-history chain', () => {
         registry: both,
         matchMeta: store,
         seatMembership: new MatchSeatMembershipSource(store),
-        heads: {
-          branches: new SQLiteEventHistoryBranchStore(db),
-          readEffectiveStreamHead: () => ({ branchId: 'main', revision: 1 }),
-        },
       });
       const projected = await service.project(await viewerFor(host), {
         streamType: 'history-proof',
@@ -714,10 +693,6 @@ describe('fog of war on the HTTP match-history chain', () => {
           seatMembership: {
             lookupMembership,
             currentMembershipRevision: async () => 0,
-          },
-          heads: {
-            branches: new SQLiteEventHistoryBranchStore(db),
-            readEffectiveStreamHead: () => ({ branchId: 'main', revision: 1 }),
           },
         });
       const request = { streamType: 'match', streamId: MATCH_ID } as const;
@@ -785,10 +760,6 @@ describe('fog of war on the HTTP match-history chain', () => {
         registry: registry(),
         matchMeta: store,
         seatMembership: new MatchSeatMembershipSource(store),
-        heads: {
-          branches: new SQLiteEventHistoryBranchStore(db),
-          readEffectiveStreamHead: () => ({ branchId: 'main', revision: 1 }),
-        },
       });
       for (const holder of [host, opponent, spectator]) {
         await expect(
@@ -806,19 +777,13 @@ describe('fog of war on the HTTP match-history chain', () => {
       await setUp(false);
     });
 
-    it('B14 known-off configuration needs no projection-head metadata; unknown configuration refuses', async () => {
+    it('B14 known-off configuration is served; unknown configuration refuses', async () => {
       const db = getSQLiteService().getDatabase();
       const m = await store.getMatchMeta(MATCH_ID);
       const deps = {
         journal: new SQLiteEventJournal(db),
         registry: registry(),
         seatMembership: new MatchSeatMembershipSource(store),
-        heads: {
-          branches: new SQLiteEventHistoryBranchStore(db),
-          readEffectiveStreamHead: () => {
-            throw Error('projection metadata unavailable');
-          },
-        },
       };
       const knownOff = new FogAwareMatchProjectionService({
         ...deps,
@@ -870,7 +835,10 @@ describe('fog of war on the HTTP match-history chain', () => {
       const parent = jest
         .spyOn(ViewerProjectionService.prototype, 'projectWithIdentities')
         .mockResolvedValue({
-          projection: { facts: facts.map((entry) => entry.fact) },
+          projection: {
+            streamId: MATCH_ID,
+            facts: facts.map((entry) => entry.fact),
+          },
           identifiedFacts: facts,
         } as never);
       for (const holder of [host, opponent, spectator]) {

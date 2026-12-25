@@ -159,10 +159,7 @@ async function walkReconciliationDoors(
   const salvageCredit =
     consequences.salvageValue + Math.max(0, consequences.fundsDelta);
   if (salvageCredit > 0) {
-    const result = await host.creditSalvagePool(
-      salvageCredit,
-      `Co-op battle salvage (${consequences.matchId})`,
-    );
+    const result = await host.creditSalvagePool(salvageCredit);
     if (!result.ok) {
       return {
         ok: false,
@@ -187,7 +184,6 @@ async function walkReconciliationDoors(
         designation: change.designation,
         status: change.status,
       },
-      `coop-recon-roster-${consequences.matchId}-${change.unitId}`,
     );
     if (!result.ok) {
       return {

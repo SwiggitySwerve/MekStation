@@ -4,10 +4,6 @@
  * Tests cover:
  * - IPaymentTerms interface structure
  * - calculateTotalPayout helper (all outcomes)
- * - calculateSalvageShare helper
- * - calculateMaxPayout / calculateMinPayout helpers
- * - hasSalvageRights / hasTransportCoverage / hasSupportCoverage helpers
- * - isPaymentTerms type guard
  * - createDefaultPaymentTerms / createPaymentTerms factories
  */
 
@@ -15,13 +11,6 @@ import { Money } from '../Money';
 import {
   type IPaymentTerms,
   calculateTotalPayout,
-  calculateSalvageShare,
-  calculateMaxPayout,
-  calculateMinPayout,
-  hasSalvageRights,
-  hasTransportCoverage,
-  hasSupportCoverage,
-  isPaymentTerms,
   createDefaultPaymentTerms,
   createPaymentTerms,
 } from '../PaymentTerms';
@@ -196,91 +185,6 @@ describe('PaymentTerms System', () => {
       const payout = calculateTotalPayout(terms, 'success');
 
       expect(payout.amount).toBe(82000000);
-    });
-  });
-
-  describe('calculateSalvageShare', () => {
-    it('should calculate 50% salvage share', () => {
-      const terms = createTestTerms({ salvagePercent: 50 });
-      const share = calculateSalvageShare(terms, new Money(1000000));
-
-      expect(share.amount).toBe(500000);
-    });
-
-    it('should calculate 100% salvage share', () => {
-      const terms = createTestTerms({ salvagePercent: 100 });
-      const share = calculateSalvageShare(terms, new Money(1000000));
-
-      expect(share.amount).toBe(1000000);
-    });
-
-    it('should calculate 0% salvage share', () => {
-      const terms = createTestTerms({ salvagePercent: 0 });
-      const share = calculateSalvageShare(terms, new Money(1000000));
-
-      expect(share.amount).toBe(0);
-    });
-
-    it('should calculate 25% salvage share', () => {
-      const terms = createTestTerms({ salvagePercent: 25 });
-      const share = calculateSalvageShare(terms, new Money(400000));
-
-      expect(share.amount).toBe(100000);
-    });
-
-    it('should handle zero salvage value', () => {
-      const terms = createTestTerms({ salvagePercent: 50 });
-      const share = calculateSalvageShare(terms, Money.ZERO);
-
-      expect(share.amount).toBe(0);
-    });
-
-    it('should return Money instance', () => {
-      const terms = createTestTerms();
-      const share = calculateSalvageShare(terms, new Money(1000000));
-
-      expect(share).toBeInstanceOf(Money);
-    });
-  });
-
-  describe('calculateMaxPayout', () => {
-    it('should return success payout', () => {
-      const terms = createTestTerms();
-      const max = calculateMaxPayout(terms);
-
-      expect(max.amount).toBe(850000);
-    });
-
-    it('should handle zero terms', () => {
-      const terms = createDefaultPaymentTerms();
-      const max = calculateMaxPayout(terms);
-
-      expect(max.amount).toBe(0);
-    });
-  });
-
-  describe('calculateMinPayout', () => {
-    it('should return failure payout', () => {
-      const terms = createTestTerms();
-      const min = calculateMinPayout(terms);
-
-      // base(500000) + failure(0) + transport(75000) + support(25000) = 600000
-      expect(min.amount).toBe(600000);
-    });
-
-    it('should handle zero terms', () => {
-      const terms = createDefaultPaymentTerms();
-      const min = calculateMinPayout(terms);
-
-      expect(min.amount).toBe(0);
-    });
-
-    it('should be less than or equal to max payout', () => {
-      const terms = createTestTerms();
-      const min = calculateMinPayout(terms);
-      const max = calculateMaxPayout(terms);
-
-      expect(min.amount).toBeLessThanOrEqual(max.amount);
     });
   });
 });

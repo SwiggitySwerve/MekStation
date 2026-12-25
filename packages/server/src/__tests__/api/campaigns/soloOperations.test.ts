@@ -46,6 +46,8 @@ async function call(
     method?: 'GET' | 'POST' | 'PUT' | 'DELETE';
     headers?: Record<string, string>;
     route?: Route;
+    /** Only the reply to the owner's own question holds the credential. */
+    mayHoldCredential?: boolean;
   } = {},
 ) {
   const { req, res } = createMocks<NextApiRequest, NextApiResponse>({
@@ -57,7 +59,8 @@ async function call(
   });
   await (options.route ?? handler)(req, res);
   const data = res._getData();
-  if (credential) expect(String(data)).not.toContain(credential);
+  if (credential && !options.mayHoldCredential)
+    expect(String(data)).not.toContain(credential);
   return {
     status: res.statusCode,
     body: data ? JSON.parse(data) : null,
@@ -233,6 +236,59 @@ it('sends the proven owner the cookie Begin issued again, and nobody else any', 
     expect(result.status).toBe(status);
     expect(result.cookie).toBeUndefined();
   }
+});
+it('gives the owner the sign-in for a recovery file, which signs in a browser that lost its cookie', async () => {
+  const credential = await create();
+  const before = readCampaign(id);
+  const asked = await call({ kind: 'ReadSignIn' }, credential, undefined, {
+    mayHoldCredential: true,
+  });
+  expect(asked).toMatchObject({
+    status: 200,
+    body: { campaignId: id, signIn: credential },
+    cache: 'private, no-store',
+  });
+  restart();
+  // No cookie at all, or one of somebody else.
+  for (const cookie of [undefined, 'b'.repeat(64)]) {
+    const signedIn = await call({ kind: 'SignIn', signIn: credential }, cookie);
+    expect(signedIn).toMatchObject({ status: 200, body: { campaignId: id } });
+    expect(signedIn.cookie).toBe(asked.cookie);
+    expect(JSON.stringify(signedIn.body)).not.toContain(credential);
+  }
+  // The owner's first browser stays signed in, and nothing was written.
+  expect((await call(undefined, credential)).status).toBe(200);
+  expect(readCampaign(id)).toEqual(before);
+});
+it('gives nobody else the sign-in, and refuses a wrong one, another campaign and another site', async () => {
+  const credential = await create();
+  const file = { kind: 'SignIn', signIn: credential };
+  const refusals = [
+    [403, await call({ kind: 'ReadSignIn' })],
+    [403, await call({ kind: 'ReadSignIn' }, 'a'.repeat(64))],
+    [403, await call({ kind: 'SignIn', signIn: 'a'.repeat(64) })],
+    // The right cookie does not make a wrong file right.
+    [403, await call({ kind: 'SignIn', signIn: 'a'.repeat(64) }, credential)],
+    [403, await call({ kind: 'SignIn', signIn: '' })],
+    [400, await call({ kind: 'SignIn', signIn: 'a'.repeat(65) })],
+    [400, await call({ kind: 'SignIn' }, credential)],
+    [403, await call(file, undefined, { id: 'other' })],
+    [
+      403,
+      await call(
+        file,
+        undefined,
+        { id },
+        { headers: { origin: 'https://other.invalid' } },
+      ),
+    ],
+  ] as const;
+  for (const [status, result] of refusals) {
+    expect(result.status).toBe(status);
+    expect(result.cookie).toBeUndefined();
+    expect(JSON.stringify(result.body)).not.toContain(credential);
+  }
+  expect(readCampaign('other').kind).toBe('not_found');
 });
 it('keeps owned workspaces and prior records available in production without granting anonymous access', async () => {
   const credential = await create();

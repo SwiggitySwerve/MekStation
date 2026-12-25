@@ -128,14 +128,18 @@ it('queues no PSR when a unit leaves water terrain', () => {
   expect(psrPayloads(events)).toEqual([]);
 });
 
-it('rolls skid PSRs on the way when a running unit changes facing on pavement', () => {
-  const target = { q: 0, r: -1 };
-  const grid = setTerrain(createMinimalGrid(3), target, TerrainType.Pavement);
+it('rolls skid PSRs on the way when a running unit turns on pavement and leaves the hex', () => {
+  const target = { q: 1, r: -1 };
+  const grid = setTerrain(
+    createMinimalGrid(3),
+    { q: 0, r: 0 },
+    TerrainType.Pavement,
+  );
 
   const { next, events } = runScriptedMove(
     grid,
     target,
-    {},
+    { facing: Facing.North, secondaryFacing: Facing.North },
     {
       movementType: MovementType.Run,
       facing: Facing.Northeast,

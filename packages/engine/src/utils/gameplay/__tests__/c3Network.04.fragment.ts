@@ -9,24 +9,13 @@ import type { IWeaponRangeProfile } from '../range';
 
 import {
   createC3MasterSlaveNetwork,
-  createC3iNetwork,
-  createC3NovaNetwork,
   createEmptyC3State,
   addC3Network,
-  removeC3Network,
   getUnitNetwork,
-  updateC3UnitPosition,
   updateC3UnitECMStatus,
-  updateC3UnitOperationalStatus,
-  destroyC3Unit,
   getC3TargetingBenefit,
   isBetterBracket,
   createC3Unit,
-  C3_MASTER_SLAVE_MAX_UNITS,
-  C3I_MAX_UNITS,
-  C3_NOVA_MAX_UNITS,
-  IC3NetworkUnit,
-  IC3Network,
 } from '../c3Network';
 import {
   createEmptyEWState,

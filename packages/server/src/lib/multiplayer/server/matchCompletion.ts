@@ -72,12 +72,9 @@ async function recordFinishedBattle(
  * matches; boot repair (`repairHostedEncounterCompletions`) and a hosted-link
  * retry finish it later.
  */
-function completeLinkedEncounterForMatch(
-  matchId: string,
-  db?: Database.Database,
-): void {
+function completeLinkedEncounterForMatch(matchId: string): void {
   try {
-    const database = db ?? openEncounterDatabase();
+    const database = openEncounterDatabase();
     if (database) completeHostedEncounter(database, matchId);
   } catch (error) {
     logger.error(
