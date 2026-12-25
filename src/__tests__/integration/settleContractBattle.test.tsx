@@ -453,7 +453,17 @@ it('takes a contract battle to a result the campaign records', async () => {
     .pilots.find(({ pilotName }) => pilotName === 'Fixture Pilot 1');
   // Damage, spent ammunition, wounds and the contract score are the battle's.
   expect(unit?.currentArmorPerLocation).toEqual(own[0].armorRemaining);
-  expect(unit?.ammoRemaining).toEqual(own[0].ammoRemaining);
+  // The rounds in a location the battle destroyed are lost with it.
+  expect(unit?.ammoRemaining).toEqual(
+    Object.fromEntries(
+      Object.entries(own[0].ammoRemaining).map(([bin, rounds]) => [
+        bin,
+        own[0].destroyedLocations.some((lost) => bin.startsWith(`${lost}-`))
+          ? 0
+          : rounds,
+      ]),
+    ),
+  );
   expect(pilot?.wounds).toBe(own[0].pilotState.wounds);
   expect(pilot?.campaignMissions).toBe(1);
   expect(useCampaignStore().getState().activityLog).toEqual(
