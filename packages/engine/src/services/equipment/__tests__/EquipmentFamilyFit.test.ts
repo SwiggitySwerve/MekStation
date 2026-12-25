@@ -149,3 +149,65 @@ it('keeps Taser Ammo for battle armor, which carries it in official units', () =
 it('still finds an item that a picker no longer offers', () => {
   expect(getEquipmentLookupService().getById('c3iunit')?.weight).toBe(2.5);
 });
+
+// Official units of these families carry them (mm-data 50f7efef).
+it.each([
+  ['case', [...GROUND, AEROSPACE, CONVENTIONAL_FIGHTER]],
+  ['modulararmor', [...GROUND, AEROSPACE, CONVENTIONAL_FIGHTER]],
+  ['artemisiv', [...GROUND, ...AERO]],
+  ['harjel', GROUND],
+  ['droneoperatingsystem', [...GROUND, AEROSPACE, CONVENTIONAL_FIGHTER]],
+  ['bulldozer', [VEHICLE, SUPPORT_VEHICLE]],
+  ['mast-mount', [VTOL, SUPPORT_VEHICLE]],
+  ['reconcamera', [BATTLEMECH, PROTOMECH, ...GROUND.slice(1), ...AERO]],
+  ['light-active-probe', [BATTLEMECH, PROTOMECH, ...GROUND.slice(1), ...AERO]],
+  ['parafoil', [BATTLE_ARMOR]],
+  ['camo-system-registry', [BATTLE_ARMOR]],
+  ['is-ba-ecm-registry', [BATTLE_ARMOR]],
+  ['angel-ecm', [BATTLEMECH, PROTOMECH, ...GROUND.slice(1), ...AERO]],
+])('offers %s to every family that can mount it', (id, families) => {
+  expect(offeredTo(id)).toEqual(families);
+});
+
+it.each([
+  // Another tab sets these.
+  'babasicmanipulator',
+  'jump-jet-ba',
+  'baapmount',
+  'protomek-myomer-booster',
+  'flotationhull',
+  'tracks',
+  // Armor is chosen by type.
+  'is-reflective-registry',
+  // The list offers this item under another id.
+  'cltargeting-computer-registry',
+  'industrial-triple-strength-myomer',
+])('keeps %s out of every equipment list', (id) => {
+  expect(offeredTo(id)).toEqual([]);
+});
+
+it.each([
+  // The customizer cannot spread or size these on a 'Mech yet.
+  ['blue-shield-particle-field-damper', BATTLEMECH],
+  ['liquid-storage', BATTLEMECH],
+  ['extended-fuel-tank', VEHICLE],
+  // The suit weight would find another record by the name of these.
+  ['baisangelecmsuite-registry', BATTLE_ARMOR],
+  ['cl-ba-ecm-registry', BATTLE_ARMOR],
+  // Its size cannot be set, and this round has no weight per shot.
+  ['mission-equipment-storage', BATTLE_ARMOR],
+  ['clan-torpedo-lrm5', BATTLE_ARMOR],
+  // TestTank.legalForMotiveType: not on a VTOL.
+  ['minesweeper', VTOL],
+])('does not offer %s to a %s', (id, family) => {
+  expect(offeredTo(id)).not.toContain(family);
+});
+
+it('offers a weapon that the catalog also keeps as a misc record once', () => {
+  const hatchets = getEquipmentLookupService()
+    .getBrowserEquipment(BATTLEMECH)
+    .filter((item) => item.id === 'hatchet');
+  expect(hatchets.map((item) => item.category)).toEqual([
+    EquipmentCategory.PHYSICAL_WEAPON,
+  ]);
+});
