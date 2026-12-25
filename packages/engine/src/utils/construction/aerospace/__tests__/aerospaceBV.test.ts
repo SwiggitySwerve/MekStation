@@ -1,18 +1,3 @@
-/**
- * Tests for Aerospace Battle Value calculator.
- *
- * Coverage matrix:
- *  - Speed factor formula (spec scenario: "Speed factor calculation")
- *  - Defensive BV: SI term (spec scenario: "SI BV")
- *  - Defensive BV: no thrust multiplier (parity delta: "Thrust does not scale defense")
- *  - Forward/rear group weighting (spec scenarios: "Primary arc contributes 100%", "Primary arc not Nose")
- *  - Fuselage weapons participate in the forward group
- *  - Conventional fighter neutral final multiplier (spec scenario: "Conventional fighter multiplier")
- *  - Small Craft inherited armor factor
- *  - Breakdown shape (spec scenario: "Breakdown shape")
- *  - Arc contributions exposed (spec scenario: "Arc contributions exposed")
- */
-
 import {
   AerospaceArc,
   AerospaceSubType,
@@ -40,14 +25,6 @@ function baseInput(
   };
 }
 
-// ============================================================================
-// Defensive BV
-// ============================================================================
-
-// ============================================================================
-// Arc Fire Pool
-// ============================================================================
-
 describe('calculateAerospaceOffensiveBV arc fire pool', () => {
   it('keeps all forward arcs full when LeftWing is primary', () => {
     const result = calculateAerospaceOffensiveBV(
@@ -74,14 +51,6 @@ describe('calculateAerospaceOffensiveBV arc fire pool', () => {
     expect(aft?.weight).toBe(0.5);
   });
 });
-
-// ============================================================================
-// Pilot Multiplier
-// ============================================================================
-
-// ============================================================================
-// Arc Location Normalization
-// ============================================================================
 
 describe('normalizeArcLocation', () => {
   const legacyArcCases: ReadonlyArray<readonly [string, AerospaceArc]> = [

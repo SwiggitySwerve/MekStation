@@ -44,10 +44,6 @@ import {
 import { isCapitalShipBVType } from './aerospaceBVTypes';
 import { aerospaceBVTerms } from './bvTrace';
 
-// ============================================================================
-// BV Helpers
-// ============================================================================
-
 /**
  * Compute the aerospace defensive pool without a thrust multiplier.
  * Pinned MegaMek AeroBVCalculator.java:137-138 leaves processDefensiveFactor
@@ -279,10 +275,6 @@ export function calculateAerospaceOffensiveBV(input: IAerospaceBVInput): {
       : {}),
   };
 }
-
-// ============================================================================
-// Public Entry Point
-// ============================================================================
 
 /**
  * Compute the complete aerospace BV breakdown for a unit.

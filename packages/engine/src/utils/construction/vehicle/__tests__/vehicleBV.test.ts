@@ -1,10 +1,3 @@
-/**
- * Movement and speed-factor coverage for the Vehicle Battle Value calculator.
- *
- * Broader defensive, offensive, final BV, and canonical scenario coverage lives
- * in sibling test files to keep each suite focused and under scanner limits.
- */
-
 import { GroundMotionType } from '@/types/unit/BaseUnitInterfaces';
 
 import { calculateVehicleSpeedFactor } from '../vehicleBV';

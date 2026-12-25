@@ -39,8 +39,7 @@ function buildAmmoLookup(): Map<string, { bv: number; weaponType: string }> {
   }
 
   // Force-override: catalog entries with known wrong BV values (UNOFFICIAL entries)
-  // These ALWAYS overwrite any catalog value, unlike the `hc` list above.
-
+  // These always replace the catalog value.
   for (const [id, bv, wt] of AMMO_BV_FORCE_OVERRIDES) {
     ammoLookup.set(id, { bv, weaponType: wt });
     const canon = id.replace(/[^a-z0-9]/g, '');

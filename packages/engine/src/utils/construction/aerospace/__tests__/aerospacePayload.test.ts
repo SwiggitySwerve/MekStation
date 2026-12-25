@@ -205,15 +205,8 @@ describe('aerospacePayload (pinned MegaMek 48fcb2f64)', () => {
   it('applies exact TestSmallCraft vs per-mount ceil TestAdvancedAerospace ammo rounding', () => {
     // IS Machine Gun Ammo - Half: weight = 0.5 t, shotsPerTon = 100
     // IS Ammo LRM-5: weight = 1 t, shotsPerTon = 24
-    // Let's use a 0.5 t bin with 1 slot + 1/4 t or 0.25 t? Better: pick a real ammo
-    // with fractional bin weight OR verify shots rounding:
-    // On SmallCraft/DropShip: 25 shots of LRM-5 (24/ton) = ceil(25/24) = 2 bins * 1 t = 2 t.
-    // On SmallCraft vs WarShip with fractional bin weight (e.g. IS Ammo MG - Half: 0.5 t -> same;
-    // wait: Capital / Aero ammo like Ammo NAC/10 or Half-ton bins):
-    // Let's check IS Ammo AC/20 (5 shots/ton, 1 t): 6 shots -> 2 bins = 2 t.
-    // And Ammo NAC/10: 50 shots/ton, 1 t -> 51 shots -> 2 bins = 2 t.
-    // And Screen Launcher Ammo or Sub-Capital Ammo (e.g. 0.5 t or 0.25 t): let's also test
-    // Ammo:0 -> 0 tons and un-suffixed ammo -> 1 bin.
+    // Shots round up to whole bins: 25 shots of LRM-5 are 2 bins. Small Craft and
+    // DropShips add the exact bin weight; larger craft round each mount up to 0.5 t.
     const dropShip = makeBlk({
       unitType: 'Dropship',
       mappedUnitType: UnitType.DROPSHIP,

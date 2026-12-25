@@ -1,15 +1,4 @@
 /**
- * Scoped proof for:
- * 1. Aerospace component armor tonnage cap separation (`isOverWeightCap` /
- *    `assessWeightCap`) vs whole-unit tonnage (`isUnitOverweight`) at
- *    `sourceValidation.ts:66,137` and `validationRules.ts:355` (valid `0` t
- *    armor cap when SI=0 or small capital craft vs invalid whole-unit `0` t).
- * 2. Live editor FixedWingSupport armor validation at `validationRules.ts:341`
- *    delegating to the shared FWS projection (`projectAerospaceEditorMassDocument`)
- *    and validation owner (`validateFixedWingSupportSourceArmor`) without
- *    duplicated math, repeated errors, defaulting missing facts to zero, or
- *    losing mixed tech, separate protection, BAR material, or armor side.
- *
  * Pinned upstream authority (`config/reference-policy/derivation.json` `goalPins`):
  * - `megamek`: `48fcb2f64a1b3f2d575707ce5653dad64927b587`
  *   - `TestSmallCraft.java:133-139,514-528` (`maxArmorWeight`, `correctArmor`: `armor > maxArmor`)

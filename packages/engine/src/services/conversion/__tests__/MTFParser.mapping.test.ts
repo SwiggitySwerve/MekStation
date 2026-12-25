@@ -25,9 +25,6 @@ import {
 } from '../MTFParser.mapping';
 
 describe('MTFParser.mapping', () => {
-  // ============================================================================
-  // mapEraFromYear() — era boundary table from BT canon
-  // ============================================================================
   describe('mapEraFromYear()', () => {
     it.each([
       [1900, 'EARLY_SPACEFLIGHT'],
@@ -57,9 +54,6 @@ describe('MTFParser.mapping', () => {
     });
   });
 
-  // ============================================================================
-  // mapTechBase()
-  // ============================================================================
   describe('mapTechBase()', () => {
     it('maps Inner Sphere to INNER_SPHERE', () => {
       expect(mapTechBase('Inner Sphere')).toBe('INNER_SPHERE');
@@ -87,9 +81,7 @@ describe('MTFParser.mapping', () => {
     });
   });
 
-  // ============================================================================
-  // mapEngineType() — order-sensitive: XXL beats XL, XL+clan beats XL alone
-  // ============================================================================
+  // Order matters: XXL beats XL, and XL with Clan beats XL alone.
   describe('mapEngineType()', () => {
     it('detects XXL before XL', () => {
       expect(mapEngineType('300 XXL Fusion Engine')).toBe('XXL');
@@ -131,9 +123,7 @@ describe('MTFParser.mapping', () => {
     });
   });
 
-  // ============================================================================
-  // mapStructureType() — order-sensitive: Endo Composite beats Endo+Composite
-  // ============================================================================
+  // Order matters: Endo-Composite beats Endo and Composite.
   describe('mapStructureType()', () => {
     it('maps Endo-Composite to ENDO_COMPOSITE (must beat Endo and Composite alone)', () => {
       expect(mapStructureType('Endo-Composite')).toBe('ENDO_COMPOSITE');
@@ -165,10 +155,7 @@ describe('MTFParser.mapping', () => {
     });
   });
 
-  // ============================================================================
-  // mapArmorType() — order-sensitive: stealth/reactive/reflective/hardened win
-  //                                    over generic ferro variants
-  // ============================================================================
+  // Order matters: stealth, reactive, reflective and hardened beat the ferro variants.
   describe('mapArmorType()', () => {
     it('maps Stealth (highest precedence)', () => {
       expect(mapArmorType('Stealth')).toBe('STEALTH');
@@ -208,9 +195,6 @@ describe('MTFParser.mapping', () => {
     });
   });
 
-  // ============================================================================
-  // normalizeLocation() — table for the canonical mech locations
-  // ============================================================================
   describe('normalizeLocation()', () => {
     it.each([
       ['Left Arm', 'LEFT_ARM'],
@@ -235,9 +219,6 @@ describe('MTFParser.mapping', () => {
     });
   });
 
-  // ============================================================================
-  // generateUnitId() — must match the ID slug pattern for unit lookups
-  // ============================================================================
   describe('generateUnitId()', () => {
     it('joins chassis and model with hyphen and lowercases', () => {
       expect(generateUnitId('Atlas', 'AS7-D')).toBe('atlas-as7-d');
