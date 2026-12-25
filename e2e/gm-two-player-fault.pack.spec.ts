@@ -2,16 +2,18 @@
  * Tactical persistence-failure browser acceptance (fault pack).
  *
  * E2E-13: WHEN a scoped one-shot append failure occurs THEN the actor
- * SHALL receive a typed failure, no client SHALL render success, and no
- * partial batch SHALL remain.
+ * SHALL receive a typed failure and no client SHALL render success.
+ * This spec reads no durable rows: that no partial batch remains is
+ * checked by E2E-63 in gm-two-player-failure.pack.spec.ts, which arms
+ * the same `append-head-update` fault and compares event and outbox
+ * rows.
  *
  * The fault is the store's explicit head-update crash seam, armed for
  * exactly one append through the run-token-guarded /api/e2e/fault route
  * (the arm is consumed at the throw - proven at unit level in
- * faultRoute.test.ts). The shipped failure contract is asserted
- * truthfully: the actor's socket carries the typed STORE_FAILURE Error
- * frame, and per `commitBatchThenPublishFromRows` the match closes -
- * this spec asserts THAT, not a recovery it does not have.
+ * faultRoute.test.ts). The actor's socket carries the typed
+ * STORE_FAILURE Error frame, the peer's does not, and the same order
+ * given again then moves both players to the next phase.
  *
  * Turn sequence v4 closes Movement only after every activation is
  * passed, so the passes finish BEFORE the arm: the one-shot fault then
