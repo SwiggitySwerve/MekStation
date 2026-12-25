@@ -22,7 +22,6 @@ import type {
   IAttackInvalidPayload,
   IAttackResolvedPayload,
   IGameConfig,
-  IGameEvent,
   IGameSession,
   IGameUnit,
   IHeatPayload,

@@ -168,9 +168,9 @@ export function hasAmmoForAI(
 ): boolean {
   if (requiresExplicitAmmo(weapon)) return isUsableRoundCount(remaining);
   return !(
-    (isAmmoDependent(weapon) || !isEnergyWeapon(weapon.name)) &&
     remaining !== undefined &&
-    remaining <= 0
+    remaining <= 0 &&
+    (isAmmoDependent(weapon) || !isEnergyWeapon(weapon.name))
   );
 }
 

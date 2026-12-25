@@ -1,12 +1,8 @@
-import { RangeBracket, MovementType, PSRTrigger } from '@/types/gameplay';
-import { IAttackerState, ITargetState } from '@/types/gameplay';
+import { MovementType } from '@/types/gameplay';
 
 import {
   UNIT_QUIRK_IDS,
   WEAPON_QUIRK_IDS,
-  calculateTargetingQuirkModifier,
-  hasLowProfile,
-  calculatePilotingQuirkPSRModifier,
   getBattleFistPunchToHitModifier,
   hasNoArms,
   isLowArmsRestricted,
@@ -21,15 +17,7 @@ import {
   getWeaponCoolingHeatModifier,
   getWeaponQuirks,
   parseWeaponQuirksFromMTF,
-  parseWeaponQuirksFromBLK,
-  calculateAttackerQuirkModifiers,
-  getQuirkCatalogSize,
-  getQuirksForPipeline,
-  getQuirksByCategory,
-  hasQuirk,
-  QUIRK_CATALOG,
 } from '../quirkModifiers';
-import { calculateToHit } from '../toHit';
 
 // =============================================================================
 // Targeting Quirks (Task 12.3)

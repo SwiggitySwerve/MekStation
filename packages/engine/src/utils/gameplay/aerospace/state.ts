@@ -119,6 +119,11 @@ export interface IAerospaceCombatState {
   readonly fuelRate?: 1 | 0.5;
   /** Bombs it may be loaded with before its first flight; absent for none. */
   readonly bombCapacity?: number;
+  /**
+   * Bombs left in the campaign's stores, which its side shares. Absent where
+   * bombs are not counted.
+   */
+  readonly bombStock?: IBombLoad;
   /** Bombs aboard. Absent until it is loaded. */
   readonly bombs?: IBombLoad;
   /** Running count of failed control rolls this battle. */
@@ -352,6 +357,7 @@ export function createAerospaceCombatState(params: {
   readonly dogfightWith?: string;
   readonly spheroid?: true;
   readonly bombCapacity?: number;
+  readonly bombStock?: IBombLoad;
 }): IAerospaceCombatState {
   const altitude = params.altitude ?? 1;
   const currentVelocity = params.currentVelocity ?? 0;
@@ -380,6 +386,9 @@ export function createAerospaceCombatState(params: {
     dogfightWith: params.dogfightWith,
     ...(params.spheroid ? { spheroid: true as const } : {}),
     ...(params.bombCapacity ? { bombCapacity: params.bombCapacity } : {}),
+    ...(params.bombCapacity && params.bombStock
+      ? { bombStock: params.bombStock }
+      : {}),
     baseSafeThrust: params.safeThrust,
     baseMaxThrust: params.maxThrust,
   };

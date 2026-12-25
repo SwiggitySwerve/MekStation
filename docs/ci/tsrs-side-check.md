@@ -35,7 +35,7 @@ use it.
 
 `scripts/qc/tsrs-side-check.mjs` is one step at the end of the Ubuntu
 `Simulation Checks and Linux Pack` job in `pr-checks.yml`. It runs on main
-pushes, on the nightly schedule, and on pull requests that change
+pushes that run the tests, on the daily schedule, and on pull requests that change
 `package.json`, `package-lock.json`, a `tsconfig*.json` or the script itself (the
 `compilers` gate in `scripts/ci/ci-changes.mjs`). Draft pull requests run it once they are marked
 ready. A failure fails that job, and so `Lint and Test`.

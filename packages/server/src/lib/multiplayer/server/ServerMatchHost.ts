@@ -84,6 +84,7 @@ import {
   digestRetainedMatchHistory,
   isLivePathBranchId,
 } from '@/lib/multiplayer/server/matchAuthorityBaseline';
+import { markMatchCompleted } from '@/lib/multiplayer/server/matchCompletion';
 import {
   getCombatJournalAuthorityMode,
   recordProcessShadowComparison,
@@ -1609,9 +1610,51 @@ export class ServerMatchHost {
 
   private queueCommand<T>(run: () => Promise<T>): Promise<T> {
     const queued = this.intentChain.then(run, run);
-    this.intentChain = queued.catch(() => undefined);
+    this.intentChain = queued.catch(() => this.sendUnsentLater());
     return queued;
   }
+
+  private unsentRetry?: ReturnType<typeof setTimeout>;
+  private unsentAttempts = 0;
+
+  /**
+   * A command that failed may have saved events it could not send, for want of
+   * a read. The next order would send them; this does not wait for one. The
+   * pause doubles with each failure, up to ten seconds.
+   */
+  private sendUnsentLater(): void {
+    if (this.closed || this.unsentRetry !== undefined) return;
+    const pause = Math.min(250 * 2 ** this.unsentAttempts, 10_000);
+    this.unsentAttempts += 1;
+    this.unsentRetry = setTimeout(() => {
+      this.unsentRetry = undefined;
+      void this.queueCommand(this.sendUnsent).catch((error) => {
+        logger.warn('[ServerMatchHost] saved events are still unsent', error);
+      });
+    }, pause);
+    this.unsentRetry.unref?.();
+  }
+
+  /** Sends what is saved and unsent, then does what follows an order. */
+  private sendUnsent = async (): Promise<void> => {
+    if (this.closed) return;
+    await this.retryPendingRewindRebuild();
+    if (this.pendingRewindRebuild) return;
+    await this.retryPendingPublication();
+    if (this.pendingJournalCommandId !== undefined)
+      throw new Error('A saved order still waits to be sent');
+    await this.resumePendingEventPublications();
+    await markMatchCompleted(
+      this.store,
+      this.matchId,
+      this.session.getSession().events,
+    );
+    if (this.journalAuthorityEnabled) await this.publishDurableCombatOutcome();
+    else this.tryPublishOutcome();
+    await this.settleUnitControl();
+    await this.driveOpponent();
+    this.unsentAttempts = 0;
+  };
 
   private async bindCampaignPause(sessionId: string): Promise<void> {
     if (this.campaignPause || this.closed) return;
@@ -1789,6 +1832,7 @@ export class ServerMatchHost {
   closeMatch = async (): Promise<void> => {
     if (this.closed) return;
     this.closed = true;
+    clearTimeout(this.unsentRetry);
     this.releaseCampaignPause?.();
     // Wave 4: cancel every pending grace timer so a finished match
     // doesn't keep Node alive (and so a delayed timer doesn't fire a
@@ -1819,6 +1863,7 @@ export class ServerMatchHost {
       error,
     );
     this.closed = true;
+    clearTimeout(this.unsentRetry);
     // Same teardown as closeMatch minus the store write: a socket that
     // dropped mid-save must not leave a grace timer behind.
     this.releaseCampaignPause?.();

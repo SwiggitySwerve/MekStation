@@ -1,36 +1,13 @@
-import {
-  HEAT_THRESHOLDS,
-  HEAT_TO_HIT_TABLE,
-  ENGINE_HIT_HEAT,
-  getShutdownTN,
-  getStartupTN,
-  getAmmoExplosionTN,
-  getHeatMovementPenalty,
-  getHeatToHitModifier,
-  getMaxTechHeatCriticalDamageAvoidTN,
-  getPilotHeatDamage,
-  getMaxTechPilotHeatDamageAvoidTN,
-} from '@/constants/heat';
 import { EngineType } from '@/types/construction/EngineType';
 import {
   GameEventType,
   GamePhase,
   GameSide,
-  GameStatus,
-  Facing,
-  MovementType,
-  LockState,
   type IGameEvent,
   type IGameUnit,
   type IAmmoExplosionPayload,
   type IDamageAppliedPayload,
-  type IComponentDamageState,
-  IShutdownCheckPayload,
-  IStartupAttemptPayload,
   type IPilotHitPayload,
-  IPSRTriggeredPayload,
-  IHeatPayload,
-  PSRTrigger,
 } from '@/types/gameplay';
 import { buildStructuralCriticalSlotManifest } from '@/utils/gameplay/criticalHitResolution/manifest';
 
@@ -53,20 +30,6 @@ function createDiceRoller(total: number): DiceRoller {
     isSnakeEyes: total === 2,
     isBoxcars: total === 12,
   });
-}
-
-function createSequentialDiceRoller(totals: number[]): DiceRoller {
-  let idx = 0;
-  return () => {
-    const total = totals[idx % totals.length];
-    idx++;
-    return {
-      dice: [Math.ceil(total / 2), Math.floor(total / 2)] as readonly number[],
-      total,
-      isSnakeEyes: total === 2,
-      isBoxcars: total === 12,
-    };
-  };
 }
 
 function createTestUnits(): IGameUnit[] {
@@ -167,66 +130,6 @@ function setUnitHeat(
   const currentState = deriveState(session.id, events);
 
   return { ...session, events, currentState };
-}
-
-/**
- * Injects component damage into a unit by appending CriticalHitResolved events.
- * This survives deriveState replay.
- */
-function setComponentDamage(
-  session: ReturnType<typeof setupGameAtHeatPhase>,
-  unitId: string,
-  damage: Partial<IComponentDamageState>,
-) {
-  let currentSession = session;
-
-  const damageEntries: Array<{ componentType: string; count: number }> = [];
-  if (damage.engineHits)
-    damageEntries.push({ componentType: 'engine', count: damage.engineHits });
-  if (damage.heatSinksDestroyed)
-    damageEntries.push({
-      componentType: 'heat_sink',
-      count: damage.heatSinksDestroyed,
-    });
-  if (damage.lifeSupport)
-    damageEntries.push({
-      componentType: 'life_support',
-      count: damage.lifeSupport,
-    });
-  if (damage.gyroHits)
-    damageEntries.push({ componentType: 'gyro', count: damage.gyroHits });
-  if (damage.sensorHits)
-    damageEntries.push({ componentType: 'sensor', count: damage.sensorHits });
-
-  for (const entry of damageEntries) {
-    for (let i = 0; i < entry.count; i++) {
-      const event: IGameEvent = {
-        id: `crit-inject-${unitId}-${entry.componentType}-${i}`,
-        gameId: currentSession.id,
-        sequence: currentSession.events.length,
-        timestamp: new Date().toISOString(),
-        type: GameEventType.CriticalHitResolved,
-        turn: currentSession.currentState.turn,
-        phase: GamePhase.Heat,
-        actorId: unitId,
-        payload: {
-          unitId,
-          location: 'center_torso',
-          slotIndex: i,
-          componentType: entry.componentType,
-          componentName: entry.componentType,
-          effect: `${entry.componentType}_hit`,
-          destroyed: false,
-        },
-      };
-      const events = [...currentSession.events, event];
-      const { deriveState } = require('../gameState');
-      const currentState = deriveState(currentSession.id, events);
-      currentSession = { ...currentSession, events, currentState };
-    }
-  }
-
-  return currentSession;
 }
 
 function seedUnitArmorStructure(

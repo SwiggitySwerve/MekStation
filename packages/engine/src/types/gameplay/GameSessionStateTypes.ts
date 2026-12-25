@@ -848,6 +848,8 @@ export interface IUnitGameState {
     readonly hex: IHexCoordinate;
     readonly turns: number;
   };
+  /** The phase it was recorded to sit out (`IPhaseChangedPayload.sittingOut`). */
+  readonly sitsOutPhase?: GamePhase;
   /** The crew clears them this turn and does not attack. */
   readonly clearingJams?: boolean;
   /** Weapons that are jammed (UAC/RAC jam mechanic) */

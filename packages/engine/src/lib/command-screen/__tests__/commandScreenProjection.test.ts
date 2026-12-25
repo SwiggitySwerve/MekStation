@@ -1,6 +1,5 @@
 import type {
   ICommandCommitResult,
-  ICommandPreview,
   ICommandReason,
   ICommandStateSummary,
   ICommandSubjectRef,
@@ -36,36 +35,6 @@ const reason = (
   severity,
   message: code,
   affectedRefs: [subject],
-});
-
-const makePreview = (
-  overrides: Partial<ICommandPreview> = {},
-): ICommandPreview => ({
-  previewId: 'preview-1',
-  commandId: 'movement.walk',
-  domain: 'combat',
-  authority: 'player',
-  subjectRefs: [subject],
-  status: 'ready',
-  isLegal: true,
-  reasons: [reason('path-legal', 'legal', 'info')],
-  before: summary('before'),
-  after: summary('after'),
-  costs: [
-    {
-      category: 'movement',
-      label: 'MP',
-      amount: 3,
-      unit: 'MP',
-    },
-  ],
-  warnings: [],
-  redaction: {
-    visibility: 'public',
-    publicSummary: 'Atlas walks to 0505.',
-  },
-  createdAt: '2026-06-30T00:00:00.000Z',
-  ...overrides,
 });
 
 const makeCommit = (

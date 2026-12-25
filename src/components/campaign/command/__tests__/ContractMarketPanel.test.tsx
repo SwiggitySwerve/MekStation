@@ -60,6 +60,21 @@ describe('ContractMarketPanel', () => {
     );
   });
 
+  it('marks only the follow-up of a finished contract', () => {
+    const [first, ...others] = SAMPLE_OFFERS;
+    render(
+      <ContractMarketPanel
+        offers={[{ ...first!, followUpOf: 'c1' }, ...others]}
+        onAccept={() => {}}
+        onDecline={() => {}}
+      />,
+    );
+    expect(screen.getAllByText('Follow-Up')).toHaveLength(1);
+    expect(screen.getByTestId(`offer-card-${first!.id}`)).toHaveTextContent(
+      'Follow-Up',
+    );
+  });
+
   it('accept calls onAccept with the offer id', () => {
     const onAccept = jest.fn();
     render(

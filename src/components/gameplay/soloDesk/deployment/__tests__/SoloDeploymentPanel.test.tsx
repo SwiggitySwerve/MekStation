@@ -140,6 +140,17 @@ function desk(
   };
 }
 
+it('marks the follow-up among the offered contracts', () => {
+  const [raid, garrison] = offers;
+  renderPanel(
+    desk(null, { offers: [raid!, { ...garrison!, followUp: true }] }),
+  );
+  expect(screen.getAllByText('Follow-Up')).toHaveLength(1);
+  expect(
+    screen.getByRole('radio', { name: /Garrison Duty\s*Follow-Up/ }),
+  ).toBeInTheDocument();
+});
+
 function renderPanel(deskValue: ISoloOperationDesk, busy = false) {
   const handlers = {
     onPrepare: jest.fn(),
