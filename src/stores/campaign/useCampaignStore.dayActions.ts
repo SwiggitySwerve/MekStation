@@ -6,6 +6,7 @@ import { addCampaignDays } from '@/lib/campaign/campaignCalendar';
 import { DayReport } from '@/lib/campaign/dayReportTypes';
 import { standingChangesHousingCost } from '@/lib/campaign/factionStanding/housingStanding';
 import { turnoverNeedsStarMap } from '@/lib/campaign/homeFaction';
+import { moraleNeedsStarMap } from '@/lib/campaign/processors/contractMoraleProcessor';
 import {
   refreshesContractMarket,
   refreshesUnitMarket,
@@ -167,6 +168,7 @@ function advanceOneDay(
       ).some(
         (day) =>
           refreshesContractMarket(campaign, day) ||
+          moraleNeedsStarMap(campaign, day) ||
           refreshesUnitMarket(campaign, day),
       )) &&
     !isStarMapLoaded()

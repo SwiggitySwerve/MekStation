@@ -30,9 +30,7 @@ const physical = physicalWeaponFormulas as Readonly<
 export const VARIABLE_EQUIPMENT_FORMULAS: Readonly<
   Record<string, IVariableFormulas>
 > = {
-  // ============================================================================
   // TARGETING COMPUTERS
-  // ============================================================================
 
   /**
    * Targeting Computer (Inner Sphere)
@@ -68,9 +66,7 @@ export const VARIABLE_EQUIPMENT_FORMULAS: Readonly<
     requiredContext: ['directFireWeaponTonnage'],
   },
 
-  // ============================================================================
   // MASC
-  // ============================================================================
 
   /**
    * MASC (Inner Sphere)
@@ -103,9 +99,7 @@ export const VARIABLE_EQUIPMENT_FORMULAS: Readonly<
     requiredContext: ['tonnage'],
   },
 
-  // ============================================================================
   // SUPERCHARGER
-  // ============================================================================
 
   /**
    * Supercharger
@@ -122,9 +116,7 @@ export const VARIABLE_EQUIPMENT_FORMULAS: Readonly<
     requiredContext: ['engineWeight'],
   },
 
-  // ============================================================================
   // PARTIAL WING
-  // ============================================================================
 
   /**
    * Mech Partial Wing: one record, equipment-tech overrides.
@@ -150,9 +142,7 @@ export const VARIABLE_EQUIPMENT_FORMULAS: Readonly<
     },
   },
 
-  // ============================================================================
   // TRIPLE STRENGTH MYOMER (TSM)
-  // ============================================================================
 
   /**
    * Triple Strength Myomer

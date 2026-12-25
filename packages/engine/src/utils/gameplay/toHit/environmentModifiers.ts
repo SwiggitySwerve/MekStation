@@ -9,6 +9,11 @@ import {
 } from '@/types/gameplay/TerrainTypes';
 import { GroundMotionType } from '@/types/unit/BaseUnitInterfaces';
 import {
+  foliageHeight,
+  foliageLevel,
+  isFoliageType,
+} from '@/utils/gameplay/foliage';
+import {
   isAirborneGameUnit,
   type AirborneGameUnitInput,
 } from '@/utils/gameplay/groundToGround';
@@ -18,7 +23,6 @@ import { terrainFeaturesFromString } from '@/utils/gameplay/terrainEncoding';
 
 import { HEAT_THRESHOLDS } from './constants';
 
-const STANDARD_WOODS_FOLIAGE_ELEVATION = 2;
 const STANDARD_SMOKE_HEIGHT = 2;
 const HEAVY_INDUSTRY = 'a heavy industrial zone';
 const HEAVY_INDUSTRY_MODIFIER = 1;
@@ -92,15 +96,16 @@ function targetSmokeModifier(feature: ITerrainFeature): number {
   return feature.level >= 2 ? 2 : 1;
 }
 
-function targetWoodsModifier(feature: ITerrainFeature): number {
-  if (feature.type === TerrainType.LightWoods) return 1;
-  if (feature.type === TerrainType.HeavyWoods) return 2;
-  return 0;
-}
+const FOLIAGE_NAMES = ['', 'light', 'heavy', 'ultra heavy'] as const;
 
-function describeWoodsAndSmoke(woods: number, smoke: number): string {
-  if (woods > 0 && smoke > 0) return 'woods and smoke';
-  if (woods > 0) return woods === 1 ? 'light woods' : 'heavy woods';
+function describeWoodsAndSmoke(
+  woods: number,
+  smoke: number,
+  jungle: boolean,
+): string {
+  const foliage = jungle ? 'jungle' : 'woods';
+  if (woods > 0 && smoke > 0) return `${foliage} and smoke`;
+  if (woods > 0) return `${FOLIAGE_NAMES[woods]} ${foliage}`;
   return smoke === 1 ? 'light smoke' : 'heavy smoke';
 }
 
@@ -217,17 +222,18 @@ export function targetTopHeight(target: TargetTerrainUnitContext): number {
 
 /**
  * MegaMek `Compute.getTargetTerrainModifier` (`48fcb2f64:Compute.java:3218-3224`):
- * - `isAboveWoods`: `relHeight() + 1 > FOLIAGE_ELEV` (standard 2 per `Board.java:594`)
+ * - `isAboveWoods`: `relHeight() + 1 > FOLIAGE_ELEV` (`foliageHeight`)
  *   or `entityTarget.isAirborne()` (`Aero.java:2504`).
  * - `isAboveSmoke`: `relHeight() + 1 > 2` (airborne aero uses effective elevation
  *   well above 2 per `Aero.java:2504`).
  */
 function isTargetAboveWoods(
   target: TargetTerrainUnitContext | undefined,
+  terrain: readonly ITerrainFeature[],
 ): boolean {
   if (!target) return false;
   if (isAirborneGameUnit(target)) return true;
-  return targetTopHeight(target) + 1 > STANDARD_WOODS_FOLIAGE_ELEVATION;
+  return targetTopHeight(target) + 1 > foliageHeight(terrain);
 }
 
 function isTargetAboveSmoke(
@@ -248,9 +254,9 @@ export function calculateTargetTerrainModifier(
   targetTerrain: readonly ITerrainFeature[],
   target?: TargetTerrainUnitContext,
 ): IToHitModifierDetail | null {
-  const woodsModifier = isTargetAboveWoods(target)
+  const woodsModifier = isTargetAboveWoods(target, targetTerrain)
     ? 0
-    : Math.max(0, ...targetTerrain.map(targetWoodsModifier));
+    : Math.max(0, ...targetTerrain.map(foliageLevel));
   const smokeModifier = isTargetAboveSmoke(target)
     ? 0
     : Math.max(0, ...targetTerrain.map(targetSmokeModifier));
@@ -269,7 +275,13 @@ export function calculateTargetTerrainModifier(
 
   const places = [
     ...(woodsModifier + smokeModifier > 0
-      ? [describeWoodsAndSmoke(woodsModifier, smokeModifier)]
+      ? [
+          describeWoodsAndSmoke(
+            woodsModifier,
+            smokeModifier,
+            has(TerrainType.Jungle),
+          ),
+        ]
       : []),
     ...(industrialModifier > 0 ? [HEAVY_INDUSTRY] : []),
     ...(fieldModifier > 0 ? ['planted fields'] : []),
@@ -325,7 +337,7 @@ export function calculateStrafingTerrainModifier(
 ): number {
   const terrain = terrainFeaturesFromString(hex?.terrain ?? '');
   return (
-    Math.max(0, ...terrain.map(targetWoodsModifier)) +
+    Math.max(0, ...terrain.map(foliageLevel)) +
     Math.max(0, ...terrain.map(targetSmokeModifier))
   );
 }
@@ -374,7 +386,7 @@ function formatTerrainName(terrain: string): string {
 }
 
 /**
- * Enhanced imaging takes one off each hex of heavy woods or heavy smoke, in the
+ * Enhanced imaging leaves 1 of each hex of woods, jungle or smoke, in the
  * target's hex and on the way (Compute.java:3262-3290,
  * LosEffects.java:1116-1140). `abilities` must be the shooter's.
  */
@@ -394,14 +406,14 @@ export function calculateEnhancedImagingTerrainModifier({
   if (!hasRepresentedActiveEI(abilities, neuralInterfaceActive)) return null;
 
   const heavy = (modifierOf: (feature: ITerrainFeature) => number) =>
-    targetTerrain.some((feature) => modifierOf(feature) >= 2) ? 1 : 0;
+    Math.max(0, ...targetTerrain.map((feature) => modifierOf(feature) - 1));
   const inTargetHex =
-    (isTargetAboveWoods(target) ? 0 : heavy(targetWoodsModifier)) +
+    (isTargetAboveWoods(target, targetTerrain) ? 0 : heavy(foliageLevel)) +
     (isTargetAboveSmoke(target) ? 0 : heavy(targetSmokeModifier));
   const onTheWay = interveningEffects.filter(
     ({ terrain, modifier }) =>
       modifier >= 2 &&
-      (terrain === TerrainType.HeavyWoods || terrain === TerrainType.Smoke),
+      (isFoliageType(terrain) || terrain === TerrainType.Smoke),
   ).length;
   const reduction = inTargetHex + onTheWay;
   if (reduction === 0) return null;

@@ -2,7 +2,7 @@
  * The to-hit relief of "Active Probes See Through Woods" (MegaMek
  * `tacops_bap`, TO:AR 6th p.97), MegaMek 48fcb2f64a1b
  * ComputeTerrainMods.java:311-336 and :400-409: -1 on a shot that runs
- * through woods, or at a target standing in woods, when the shooter or a
+ * through woods or jungle, or at a target standing in them, when the shooter or a
  * unit of its C3 network has a probe that reaches the target with no enemy
  * ECM on the line. The one owner for the preview, the declaration, the
  * computer and the simulator. It covers indirect fire, whose woods are those
@@ -16,7 +16,7 @@ import type {
 import type { ITerrainFeature } from '@/types/gameplay/TerrainTypes';
 import type { CriticalSlotManifest } from '@/utils/gameplay/criticalHitResolution/types';
 
-import { TerrainType } from '@/types/gameplay/TerrainTypes';
+import { isFoliage, isFoliageType } from '@/utils/gameplay/foliage';
 
 import type { ILOSInterveningTerrainEffect } from '../lineOfSight';
 
@@ -25,9 +25,6 @@ import { electronicWarfareFromUnits } from '../electronicWarfare/fromUnits';
 import { probeRange } from '../electronicWarfare/probe';
 import { isLineUnderECM } from '../electronicWarfare/status';
 import { weaponAttackDistance } from '../weaponAttackDistance';
-
-const isWoods = (terrain: TerrainType): boolean =>
-  terrain === TerrainType.LightWoods || terrain === TerrainType.HeavyWoods;
 
 export interface IProbeReliefShot {
   /** The battle as it stands; the rule is read from it. */
@@ -82,8 +79,8 @@ export function probeWoodsRelief({
   const target = state.units[targetId];
   if (!attacker || !target) return null;
   const woods =
-    interveningEffects.some(({ terrain }) => isWoods(terrain)) ||
-    targetTerrain.some(({ type }) => isWoods(type));
+    interveningEffects.some(({ terrain }) => isFoliageType(terrain)) ||
+    targetTerrain.some(isFoliage);
   if (!woods) return null;
 
   const ew = electronicWarfareFromUnits(state.units);

@@ -1,12 +1,12 @@
 /**
- * Checkpoint compatibility core (replay-safety PR 14, per design D6).
+ * Checkpoint compatibility core.
  *
  * A checkpoint is a DISPOSABLE VERIFIED CACHE, never authority. Its
  * immutable metadata binds the complete identity of the prefix it
  * accelerates: stream, fixed root branch, revision, the
  * schema-pipeline fingerprint (target-schema + upcaster identities
  * actually required by the prefix, from `fingerprintReplayPipeline`),
- * the projector ID/version pair (a SEPARATE identity - PR 13), the
+ * the projector ID/version pair (a SEPARATE identity), the
  * source-tail digest, and the state digest. Because the fingerprint
  * hashes schema/upcaster identities on its own axis, a target-schema
  * or upcaster change invalidates a prior checkpoint EVEN WHEN the
@@ -17,9 +17,6 @@
  * every mismatched binding and NO state of any kind - the caller's
  * only moves are an earlier compatible base or full replay, which
  * remains the authoritative reference path.
- *
- * Not wired to production replay/recovery; storage lands in PR 15A/B
- * and recovery integration in PR 19A/B.
  */
 
 import { sha256 } from 'js-sha256';
@@ -93,8 +90,8 @@ export function createReplayCheckpointMetadata(
 /**
  * The identity the CURRENT pipeline expects a compatible checkpoint to
  * bind. Digest expectations are optional at the metadata-comparison
- * stage (storage integrity verifies them against actual bytes in
- * PR 15A/B); when provided they are compared exactly.
+ * stage (verifying them against actual bytes is storage integrity's
+ * job); when provided they are compared exactly.
  */
 export interface IReplayCheckpointExpectation {
   readonly streamId: string;
@@ -113,8 +110,8 @@ export type ReplayCheckpointVerdict =
        * True only when BOTH digest expectations were supplied and
        * matched. Identity-only compatibility (absent digest
        * expectations) is NOT digest verification - storage integrity
-       * (PR 15A/B) and recovery (PR 19A/B) must refuse to treat a
-       * `digestsVerified: false` verdict as a verified cache.
+       * and recovery must refuse to treat a `digestsVerified: false`
+       * verdict as a verified cache.
        */
       readonly digestsVerified: boolean;
     }

@@ -6,9 +6,11 @@ import {
   type IAmmoConsumedPayload,
   type IDamageAppliedPayload,
   type IGameEvent,
+  type IGameSession,
   type IHexAttackResolvedPayload,
   type IHexCoordinate,
 } from '@/types/gameplay';
+import { createEventBase } from '@/utils/gameplay/gameEvents/base';
 import { previewHexAttack } from '@/utils/gameplay/hexAttack';
 
 import { createMinimalGrid } from '../GameEngine.helpers';
@@ -44,7 +46,12 @@ function options(
   }).weapons;
 }
 
-function order(battle: ICatalogBattle, hex: IHexCoordinate, homing?: true) {
+function order(
+  battle: ICatalogBattle,
+  hex: IHexCoordinate,
+  homing?: true,
+  homingTargetId?: string,
+) {
   battle.session.applyHexAttack({
     attackerId: 'attacker',
     hex,
@@ -53,6 +60,7 @@ function order(battle: ICatalogBattle, hex: IHexCoordinate, homing?: true) {
       options(battle, hex, homing).find(({ shot }) => shot)!.weaponId,
     ],
     ...(homing && { homing }),
+    ...(homingTargetId && { homingTargetId }),
   });
 }
 
@@ -67,6 +75,29 @@ function tagAndResolve(battle: ICatalogBattle, dice: readonly number[]) {
   battle.load(dice);
   session.advancePhase();
   return session.getSession().events.slice(from);
+}
+
+/** TAG marks the unit, by no gun of these battles. */
+function tagMark(log: IGameSession, targetId: string): IGameEvent {
+  const { turn } = log.currentState;
+  return {
+    ...createEventBase(
+      log.id,
+      log.events.length,
+      GameEventType.DesignatorMarkerApplied,
+      turn,
+      GamePhase.WeaponAttack,
+      'friend',
+    ),
+    payload: {
+      attackerId: 'friend',
+      targetId,
+      weaponId: 'tag',
+      marker: 'tag',
+      persistent: false,
+      turn,
+    },
+  };
 }
 
 const of = <Payload>(events: readonly IGameEvent[], type: GameEventType) =>
@@ -167,6 +198,40 @@ describe('homing Arrow IV', () => {
     const second = tagAndResolve(other, [6, 6, 6, 6]);
     expect(damageTo(second, 'target')).toBe(20);
     expect(damageTo(second, 'foe')).toBe(5);
+  });
+
+  // ArtilleryWeaponDistantHomingHandler.java:460-476 asks the player.
+  it.each([
+    ['nothing chosen', undefined, 'target'],
+    ['the farther unit chosen', 'foe', 'foe'],
+    ['a chosen unit that has no mark', 'foe', 'target', true],
+  ])(
+    'with two marks near and %s',
+    (_, chosen, followed, onlyTheTarget = false) => {
+      const battle = near({ foe: ATLAS });
+      const { session } = battle;
+      const hex = unit(battle).position;
+      order(battle, hex, true, chosen);
+      for (const id of onlyTheTarget ? ['target'] : ['target', 'foe']) {
+        const log = session.getSession();
+        session.appendEvent(tagMark(log, id));
+      }
+      battle.load([6, 6]);
+      const from = session.getSession().events.length;
+      session.advancePhase();
+      expect(shots(session.getSession().events.slice(from))).toEqual([
+        expect.objectContaining({ hit: true, homing: { targetId: followed } }),
+      ]);
+    },
+  );
+
+  it('refuses to follow a friend or a stranger', () => {
+    for (const id of ['friend', 'attacker', 'nobody']) {
+      const battle = near();
+      expect(() => order(battle, unit(battle).position, true, id)).toThrow(
+        /enemy/,
+      );
+    }
   });
 
   it('fired indirectly it waits for the TAG of the turn it lands', () => {

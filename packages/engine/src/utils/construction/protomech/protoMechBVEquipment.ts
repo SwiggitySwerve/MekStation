@@ -107,10 +107,6 @@ const OFFENSIVE_EQUIPMENT_HINTS: readonly string[] = [
   'tag',
 ];
 
-// =============================================================================
-// Helpers
-// =============================================================================
-
 function sumNumericRecord(rec: object | undefined): number {
   if (!rec) return 0;
   let sum = 0;

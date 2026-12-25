@@ -4,7 +4,7 @@
  * Pure functions, no IO. Morale is a linearly-ordered state machine
  * (`Mutinous → Unhappy → Steady → High → Elite`). `evaluateMoraleTransition`
  * inspects the enumerated `IMoraleSignals` for one day and returns at most
- * one step transition — up, down, or none (design D8). One step per day
+ * one step transition — up, down, or none. One step per day
  * keeps morale from swinging wildly.
  *
  * The signal tally is deterministic: the positive signal (victories) and the

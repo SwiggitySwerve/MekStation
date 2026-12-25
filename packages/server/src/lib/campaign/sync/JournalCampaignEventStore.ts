@@ -1,6 +1,5 @@
 /**
- * Journal-backed campaign event store (design-campaign-authority-and-sync
- * task 5.1 — absorbed adopt PR 1).
+ * Journal-backed campaign event store.
  *
  * Adapts the shared hash-chained event journal (`IEventJournal`) to the
  * `ICampaignEventStore` contract the campaign host already consumes, and
@@ -16,13 +15,12 @@
  * collision surfaces as the journal's typed revision conflict. That
  * equation is the default. An explicit `expectedRevision` overrides it
  * so a batch can land on a branch whose head is not the campaign
- * sequence (finding #70).
+ * sequence.
  *
- * Cutover flag: `CAMPAIGN_JOURNAL_AUTHORITY_ENABLED` is `true` (U35d, owner
- * decision OD-mvp-hard-cutover). `isCampaignJournalAuthorityEnabled`
- * answers it, so a campaign create or adoption appends its genesis and
- * journal-native marker. Explicit test/dev adapters remain available
- * either way.
+ * Cutover flag: `CAMPAIGN_JOURNAL_AUTHORITY_ENABLED` is `true`.
+ * `isCampaignJournalAuthorityEnabled` answers it, so a campaign create or
+ * adoption appends its genesis and journal-native marker. Explicit test/dev
+ * adapters remain available either way.
  */
 
 import type Database from 'better-sqlite3';
@@ -77,7 +75,7 @@ import {
 } from './campaignJournalReads';
 
 /**
- * Cutover flag, on in production with no override (U35d): the campaign
+ * Cutover flag, on in production with no override: the campaign
  * routes read it through `isCampaignJournalAuthorityEnabled`, so every
  * create and adoption appends its genesis and journal-native marker.
  */
@@ -95,7 +93,7 @@ export interface ICampaignJournalEnvelope {
   /** Stable identity of the client intent that produced this command. */
   readonly intentFingerprint: string | null;
   /**
-   * Journal-private source facts (D12, task 6.1) -- a SIBLING of
+   * Journal-private source facts -- a SIBLING of
    * `campaignEvent`, so `envelopeOf` cannot carry it to any wire read path.
    * OPTIONAL and conditionally constructed: a row with no admitted private
    * payload omits the key entirely, which is what keeps legacy canonical
@@ -198,7 +196,7 @@ export function toJournalBatch(input: {
   readonly expectedPostStateDigest: string | null;
   readonly intentFingerprint?: string | null;
   /**
-   * Journal-private source facts for this command (D12). Rides the
+   * Journal-private source facts for this command. Rides the
    * TERMINAL event, exactly like `expectedPostStateDigest`, so it commits
    * atomically with the batch. Absent leaves every payload byte-identical.
    */
@@ -253,10 +251,10 @@ export function toJournalBatch(input: {
 /**
  * Runs on a SQLite journal writer's handle inside a campaign command's or
  * combat outcome's append transaction, after the batch committed; a throw
- * rolls the append back. Server sites pass the saved-record rewrite (U35e,
- * U35g). A campaign command's call also hands it the committed batch: its
- * events and, for an ApplyGmIntervention, the intervention id (U97), or for a
- * journey its destination; a combat outcome's call hands it none.
+ * rolls the append back. Server sites pass the saved-record rewrite. A campaign
+ * command's call also hands it the committed batch: its events and, for an
+ * ApplyGmIntervention, the intervention id, or for a journey its destination; a
+ * combat outcome's call hands it none.
  */
 export type CampaignCommandCommitHook = (
   db: Database.Database,
@@ -319,7 +317,7 @@ async function appendControlledCampaignBatch(
     readonly events: readonly ICampaignEvent[];
     readonly expectedPostStateDigest: string | null;
     readonly intentFingerprint?: string | null;
-    /** Journal-private source facts for this command (D12); rides the terminal event. */
+    /** Journal-private source facts for this command; rides the terminal event. */
     readonly sourcePrivate?: ICampaignSourcePrivateEnvelope | null;
     /** An ApplyGmIntervention's intervention id, for `afterCommit` only. */
     readonly gmInterventionId?: string;
@@ -337,7 +335,7 @@ async function appendControlledCampaignBatch(
      * The journal revision this batch must land on. Absent, the first
      * event's sequence is used - today's value. Present, it is the
      * branch head the batch was aimed at, which diverges from sequence
-     * the moment a candidate is not root (finding #70).
+     * the moment a candidate is not root.
      */
     readonly expectedRevision?: number;
   },
@@ -471,7 +469,7 @@ export class JournalCampaignEventStore implements ICampaignEventStore {
   public constructor(
     private readonly journal: IEventJournal<ICampaignJournalEnvelope>,
     /**
-     * Where the stream's effective branch is read from (task 16.2).
+     * Where the stream's effective branch is read from.
      * ABSENT by default, and every production site constructs it that
      * way today: without it this store writes on genesis exactly as it
      * did before branches existed. Handed one, the branch id is derived
@@ -496,11 +494,10 @@ export class JournalCampaignEventStore implements ICampaignEventStore {
   }
 
   /**
-   * The D10 batch commit the host's command->append pipeline calls (task
-   * 1.2): one command's whole contiguous event batch plus its expected
-   * post-state digest, committed atomically at the expected head. A store a
-   * server binder gave `rewriteRecordAfterCommand` runs it in the append's
-   * transaction.
+   * The D10 batch commit the host's command->append pipeline calls: one
+   * command's whole contiguous event batch plus its expected post-state digest,
+   * committed atomically at the expected head. A store a server binder gave
+   * `rewriteRecordAfterCommand` runs it in the append's transaction.
    */
   appendCommandBatch = async (
     campaignId: string,
@@ -579,7 +576,7 @@ export class JournalCampaignEventStore implements ICampaignEventStore {
    * the SQLite journal's outcome inbox (throws on any other journal). A
    * store a server binder gave `rewriteRecordAfterCommand` passes it, so
    * the inbox rewrites the saved record in the append's transaction on the
-   * outcome's first receipt only (U35g).
+   * outcome's first receipt only.
    */
   appendCombatOutcomeBatch = async (
     campaignId: string,

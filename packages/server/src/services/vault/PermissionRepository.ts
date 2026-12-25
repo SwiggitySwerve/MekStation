@@ -19,10 +19,6 @@ import {
 import { getSQLiteService } from '@/services/persistence';
 import { VALID_VAULT_EXPIRY_SQL } from '@/services/vault/vaultExpiry';
 
-// =============================================================================
-// Repository
-// =============================================================================
-
 /**
  * Repository for vault permission persistence
  */
@@ -38,7 +34,6 @@ export class PermissionRepository {
     const sqlite = getSQLiteService();
     await sqlite.initialize();
 
-    // Create permissions table if not exists
     sqlite.getDatabase().exec(`
       CREATE TABLE IF NOT EXISTS vault_permissions (
         id TEXT PRIMARY KEY,
@@ -232,7 +227,6 @@ export class PermissionRepository {
 
     if (allPerm) return allPerm.level;
 
-    // Check for public permission
     if (granteeId !== 'public') {
       return this.checkPermission('public', scopeType, scopeId, category);
     }
@@ -240,9 +234,6 @@ export class PermissionRepository {
     return null;
   };
 
-  /**
-   * Update permission level
-   */
   readonly updateLevel = async (
     id: string,
     level: PermissionLevel,
@@ -285,9 +276,6 @@ export class PermissionRepository {
     return result.changes;
   };
 
-  /**
-   * Delete all permissions for an item
-   */
   readonly deleteByItem = async (
     scopeType: PermissionScopeType,
     scopeId: string,
@@ -321,10 +309,6 @@ export class PermissionRepository {
     };
   }
 }
-
-// =============================================================================
-// Singleton
-// =============================================================================
 
 const permissionRepositoryFactory: SingletonFactory<PermissionRepository> =
   createSingleton((): PermissionRepository => new PermissionRepository());

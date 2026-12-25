@@ -16,9 +16,7 @@ import { computeFlankMP } from '@/utils/construction/vehicle/engine';
 
 import { type D6Roller, dicePair, roll2d6 } from './diceTypes';
 
-// =============================================================================
 // Motive-Damage Table
-// =============================================================================
 
 /**
  * Roll 2d6 on the motive system damage table.
@@ -72,9 +70,7 @@ function motiveSeverity(roll: number): MotiveDamageSeverity {
   return roll <= 11 ? 'heavy' : 'immobilized';
 }
 
-// =============================================================================
 // Motion-Type Policies
-// =============================================================================
 
 /**
  * Flat movement-mode modifier applied before the motive-damage table lookup.
@@ -99,9 +95,7 @@ export function motiveRollModifierForMotionType(
   }
 }
 
-// =============================================================================
 // State Updates
-// =============================================================================
 
 /**
  * Apply a motive-damage roll outcome to the accumulated motive state.
@@ -167,9 +161,7 @@ export function createMotiveDamageState(
   };
 }
 
-// =============================================================================
 // Effective MP
-// =============================================================================
 
 /**
  * Effective cruise/flank MP after motive penalties.

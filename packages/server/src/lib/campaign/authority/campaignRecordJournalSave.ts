@@ -1,12 +1,11 @@
 /**
- * The journal owns the campaign record's transaction (roadmap unit U35b,
- * OD-mvp-hard-cutover). The genesis of a create under journal authority,
- * or the checkpoint of a whole-envelope PUT on a journal-native campaign,
- * commits in ONE immediate transaction the journal writer owns: `prepare`
- * plans the save and builds the snapshot of the record it would store,
- * reading only; `extend` writes the `campaigns` row on the writer's handle
- * and then appends. The writer forbids nesting `saveCampaign` there, so the
- * service exposes its plan and its row write separately.
+ * The journal owns the campaign record's transaction. The genesis of a create
+ * under journal authority, or the checkpoint of a whole-envelope PUT on a
+ * journal-native campaign, commits in ONE immediate transaction the journal
+ * writer owns: `prepare` plans the save and builds the snapshot of the record
+ * it would store, reading only; `extend` writes the `campaigns` row on the
+ * writer's handle and then appends. The writer forbids nesting `saveCampaign`
+ * there, so the service exposes its plan and its row write separately.
  */
 
 import type Database from 'better-sqlite3';

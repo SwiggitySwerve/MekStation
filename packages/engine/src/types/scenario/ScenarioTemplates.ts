@@ -4,9 +4,7 @@ import type {
   BiomeType,
 } from './ScenarioEnums';
 
-// =============================================================================
 // Victory Condition Interfaces
-// =============================================================================
 
 /**
  * Base victory condition definition.
@@ -79,9 +77,7 @@ export type VictoryCondition =
   | IDefendVictoryCondition
   | IMovementVictoryCondition;
 
-// =============================================================================
 // Scenario Template Interface
-// =============================================================================
 
 /**
  * Deployment zone configuration.

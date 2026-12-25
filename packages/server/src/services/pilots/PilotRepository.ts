@@ -227,9 +227,6 @@ export class PilotRepository implements IPilotRepository {
     }
   };
 
-  /**
-   * Get a pilot by ID
-   */
   getById = (id: string): IPilotWithHistory | null =>
     readPilot(getSQLiteService().getDatabase(), id);
 
@@ -343,9 +340,6 @@ export class PilotRepository implements IPilotRepository {
     }
   };
 
-  /**
-   * Remove an ability from a pilot
-   */
   removeAbility = (
     pilotId: string,
     abilityId: string,

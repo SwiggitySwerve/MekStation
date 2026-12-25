@@ -48,7 +48,7 @@ export function isPreviewBody(value: unknown): value is IPreviewBody {
 
 /**
  * The journal revision the effective branch answers at, read NAMING that
- * branch (finding #81). An unqualified read is exact only while a stream
+ * branch. An unqualified read is exact only while a stream
  * has one head row; a candidate then returns an arbitrary row.
  */
 export function readEffectiveRevision(
