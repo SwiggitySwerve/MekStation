@@ -19,8 +19,9 @@ import { createInventoryProjectionProcessor } from './inventoryProjectionProcess
 import { createLapsedCommanderProcessor } from './lapsedCommanderProcessor';
 import {
   createContractMarketProcessor,
+  createUnitMarketProcessor,
+  crewOf,
   personnelMarketProcessor,
-  unitMarketProcessor,
 } from './marketProcessors';
 import { moraleProcessor } from './moraleProcessor';
 import { createPostBattleProcessor } from './postBattleProcessor';
@@ -119,7 +120,7 @@ export function builtinProcessors(
     // with no dependency on the day's other EVENTS processors.
     createVocationalTrainingProcessor(stores),
     createRandomEventsProcessor(stores),
-    unitMarketProcessor,
+    createUnitMarketProcessor(() => crewOf(stores)),
     personnelMarketProcessor,
     createContractMarketProcessor(stores),
     // Scenario generation (phase EVENTS)

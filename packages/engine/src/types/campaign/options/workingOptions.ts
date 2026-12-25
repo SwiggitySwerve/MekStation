@@ -38,6 +38,7 @@ export interface ICampaignOptionField {
 export interface ICampaignOptionState extends ICampaignOptionField {
   /** What a new campaign has here. */
   readonly defaultValue: CampaignOptionValue;
+  /** Also true where the campaign is older than the option. */
   readonly isDefault: boolean;
   readonly about: readonly OptionSubject[];
   /** What to do first, while the option changes nothing. */
@@ -123,7 +124,9 @@ export function allCampaignOptionSections(
       return {
         ...field,
         defaultValue,
-        isDefault: field.value === defaultValue,
+        isDefault:
+          savedValue(current, option) === undefined ||
+          field.value === defaultValue,
         about: option.about ?? [],
         waitsFor: need?.waitsFor ?? [],
         unavailable: need?.text,
@@ -211,8 +214,8 @@ export function campaignOptionResetRefusal(
 
 /**
  * The options with the listed fields as a new campaign has them; fields
- * already so are not written. `PRICE_GROUPS_RESET_ID` removes every group
- * price.
+ * already so, or never saved, are not written. `PRICE_GROUPS_RESET_ID` removes
+ * every group price.
  */
 export function campaignOptionsReset(
   options: ICampaignOptions,

@@ -12,9 +12,8 @@ interface RangeBadgeProps {
   label: string;
   range: number;
   /**
-   * Per `add-attack-phase-ui` task 4.2: when `true`, the badge gets a
-   * high-contrast highlight so the player can spot the live range
-   * bracket without reading each value.
+   * When `true`, the badge gets a high-contrast highlight so the player can
+   * spot the live range bracket without reading each value.
    */
   active?: boolean;
 }

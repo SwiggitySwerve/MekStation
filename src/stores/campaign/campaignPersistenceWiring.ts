@@ -2,7 +2,7 @@
  * Campaign persistence wiring
  *
  * Bridges `useCampaignStore` mutations to `useCampaignPersistenceStore`'s
- * dirty tracking (tasks 4.5). Subscribing to the campaign store and
+ * dirty tracking. Subscribing to the campaign store and
  * calling `markDirty` whenever the live `campaign` object reference
  * changes means day advancement and any edit re-arm the auto-save
  * debounce without each mutation site having to know about persistence.
@@ -12,13 +12,12 @@
  * campaign object — so a reference-identity check is a reliable dirty
  * signal.
  *
- * The same install/uninstall pair owns the discard-time flush listeners
- * (task 1.6): `pagehide` and a hidden `visibilitychange` are where a
+ * The same install/uninstall pair owns the discard-time flush listeners:
+ * `pagehide` and a hidden `visibilitychange` are where a
  * document goes away, and the pending envelope has to reach the server
  * before it does. `beforeunload` is deliberately NOT registered - it
  * fires nowhere `pagehide` does not, and registering it disables bfcache
- * in some engines, which is a regression in a fix whose whole purpose is
- * not losing state.
+ * in some engines, which works against not losing state.
  *
  * The pair also owns the `online` listener that runs a waiting retry of a
  * failed save at once.
