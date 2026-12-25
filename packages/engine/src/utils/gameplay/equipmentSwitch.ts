@@ -30,9 +30,11 @@ import type { DiceRoller } from './diceTypes';
 import type { IOrderLog } from './orderLog';
 
 import { ammoFeedOrders } from './ammoFeedChoice';
+import { isCoolantPodBin } from './ammoTracking/state';
 import { armFlipOrders } from './armFlip';
 import { getLiveWeaponLegality } from './attackLegality';
 import { bloodStalkerOrders } from './bloodStalker';
+import { coolantPodOrders } from './coolantPods';
 import { crewSwapOrders } from './crewSeats';
 import { mountOrders } from './directionalTorsoMounts';
 import { createEventBase } from './gameEvents/base';
@@ -212,9 +214,11 @@ function ammoDumpOrders(unit: IUnitGameState): readonly IEquipmentOrder[] {
     : 'no running or jumping, no fire from this bin, and a rear torso hit explodes it.';
   return Object.values(unit.ammoState ?? {}).flatMap(
     (bin): IEquipmentOrder[] => {
-      // A one-shot round is part of its launcher.
+      // A one-shot round is part of its launcher, and a coolant pod is no
+      // ammunition bin (AmmoType.java:17210).
       if (
         bin.weaponId !== undefined ||
+        isCoolantPodBin(bin) ||
         bin.dump === 'dumping' ||
         bin.remainingRounds <= 0
       )
@@ -289,6 +293,7 @@ function activationOrders(
     ...ghostTargetSwitchOrders(log.currentState, unit),
     ...shield,
     ...radicalHeatSinkOrders(unit),
+    ...coolantPodOrders(unit),
     ...ammoDumpOrders(unit),
     ...shieldOrders(unit),
     ...capacitorOrders(log, unit),

@@ -116,6 +116,7 @@
   "packages/engine/src/engine/__tests__/catalogClusterDamage.scenario.test.ts",
   "packages/engine/src/engine/__tests__/catalogCombatSense.scenario.test.ts",
   "packages/engine/src/engine/__tests__/catalogConditions.scenario.test.ts",
+  "packages/engine/src/engine/__tests__/catalogCoolantPods.scenario.test.ts",
   "packages/engine/src/engine/__tests__/catalogCrewCockpits.scenario.test.ts",
   "packages/engine/src/engine/__tests__/catalogCrippledWeapons.scenario.test.ts",
   "packages/engine/src/engine/__tests__/catalogDesignators.scenario.test.ts",

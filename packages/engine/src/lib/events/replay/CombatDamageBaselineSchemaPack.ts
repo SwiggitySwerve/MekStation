@@ -93,6 +93,7 @@ const heatPayloadSchema = z
         waterBonus: finiteNumber,
         environmentalModifier: finiteNumber.optional(),
         heatGenerationReduction: finiteNumber.optional(),
+        coolantPod: finiteNumber.optional(),
       })
       .strict()
       .optional(),

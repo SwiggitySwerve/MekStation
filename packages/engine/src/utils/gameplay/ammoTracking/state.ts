@@ -227,6 +227,13 @@ export function isInfernoBin(bin: Pick<IAmmoSlotState, 'weaponType'>): boolean {
   return normalizeAmmoWeaponType(bin.weaponType) === 'srm-inferno';
 }
 
+/** A coolant pod, which no weapon draws from (`coolantPods.ts`). */
+export function isCoolantPodBin(
+  bin: Pick<IAmmoSlotState, 'weaponType'>,
+): boolean {
+  return bin.weaponType.includes('coolant-pod');
+}
+
 export type AtmRound = 'he' | 'er' | 'iiw' | 'imp';
 
 /**

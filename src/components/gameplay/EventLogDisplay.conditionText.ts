@@ -97,8 +97,13 @@ import {
   ammoFeedOrderText,
   isAmmoFeedOrder,
 } from '@/utils/gameplay/ammoFeedOrder';
+import { isCoolantPodBin } from '@/utils/gameplay/ammoTracking/state';
 import { ARM_FLIP_ORDER_ID, armFlipOrderText } from '@/utils/gameplay/armFlip';
 import { stalkedBy } from '@/utils/gameplay/bloodStalker';
+import {
+  coolantPodOrder,
+  type CoolantPodMode,
+} from '@/utils/gameplay/coolantPods';
 import {
   isMountOrder,
   mountOrderText,
@@ -381,6 +386,13 @@ function ghostTargetText(
       : `${maker} tries to ${act} ${target} with a ghost target${rolled}${GHOST_TARGET_RESULT[p.result]}${own}`;
 }
 
+const COOLANT_POD_TEXT: Readonly<Record<CoolantPodMode, string>> = {
+  dump: 'uses a coolant pod this turn',
+  safe: 'uses its coolant pods when it runs too hot',
+  efficient: 'uses its coolant pods only in full',
+  off: 'keeps its coolant pods',
+};
+
 /** What an equipment order says in the log. */
 function equipmentOrderText(
   p: IEquipmentSwitchedPayload,
@@ -413,6 +425,8 @@ function equipmentOrderText(
     }[shield.mode];
     return `${name(p.unitId)} ${held} (${humanLocation(shield.arm)})`;
   }
+  const coolant = coolantPodOrder(p.weaponId);
+  if (coolant) return `${name(p.unitId)} ${COOLANT_POD_TEXT[coolant]}`;
   if (p.weaponId === CREW_SWAP_ORDER_ID)
     return `${name(p.unitId)} ${p.on ? 'has its crew swap seats at the end of the turn' : 'keeps its crew seats as they are'}`;
   return ammoDumpOrderBin(p.weaponId) !== undefined
@@ -535,7 +549,10 @@ const CONDITIONS: Partial<Record<GameEventType, IConditionText>> = {
   ),
   [GameEventType.AmmoConsumed]: condition<IAmmoConsumedPayload>(
     'Ammo used',
-    (p) => `Used ${plural(p.roundsConsumed, 'round')} of ${p.weaponType} ammo`,
+    (p) =>
+      isCoolantPodBin(p)
+        ? 'Used a coolant pod'
+        : `Used ${plural(p.roundsConsumed, 'round')} of ${p.weaponType} ammo`,
   ),
   [GameEventType.AMSInterception]: condition<
     IRedactedAMSInterceptionPayload & Partial<IAMSInterceptionPayload>

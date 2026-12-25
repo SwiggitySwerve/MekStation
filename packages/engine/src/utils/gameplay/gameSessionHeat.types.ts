@@ -6,6 +6,7 @@ import type {
 } from '@/types/gameplay';
 
 import type { ITurnAttackLifecycle } from './attackResolutionLifecycle';
+import type { coolantPodUse } from './coolantPods';
 import type { D6Roller, DiceRoller } from './diceTypes';
 
 export interface IResolveHeatPhaseOptions {
@@ -59,5 +60,7 @@ export interface HeatDissipationBreakdown {
   readonly waterBonus: number;
   readonly environmentalModifier: number;
   readonly heatGenerationReduction: number;
+  /** The pod the unit spends this turn, if it does. */
+  readonly podUse?: ReturnType<typeof coolantPodUse>;
   readonly totalDissipation: number;
 }
