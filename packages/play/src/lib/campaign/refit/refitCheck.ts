@@ -12,6 +12,7 @@ import type { ICampaignRosterEntry } from '@/types/campaign/CampaignRosterEntry'
 import { RefitClass } from '@/types/campaign/Refit';
 import { campaignUnitQuirks, hasQuirk } from '@/utils/gameplay/quirkModifiers';
 
+import { eraCheckModifier } from '../maintenance/eraModifier';
 import { twoDice } from '../maintenance/maintenanceCheck';
 import { repairSite } from '../maintenance/repairSite';
 import { bestTechnicianTarget } from '../maintenance/technicians';
@@ -31,8 +32,10 @@ const DIFFICULTY: Partial<Readonly<Record<RefitClass, number>>> = {
 export const refitDifficulty = (refitClass: RefitClass): number | undefined =>
   DIFFICULTY[refitClass];
 
-/** What two dice must reach, with the repair site and the unit's upkeep
- * quirks (Refit.java:2809-2816). */
+/**
+ * What two dice must reach, with the repair site and the unit's upkeep quirks
+ * (Refit.java:2809-2816) and the faction's era modifier (Campaign.java:4667-4669).
+ */
 export function refitTarget(
   campaign: ICampaign,
   roster: readonly ICampaignRosterEntry[],
@@ -52,7 +55,8 @@ export function refitTarget(
     bestTechnicianTarget(roster) +
     difficulty +
     repairSite(campaign).modifier +
-    quirk
+    quirk +
+    eraCheckModifier(campaign, campaign.currentDate)
   );
 }
 

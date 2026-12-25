@@ -4,6 +4,7 @@ import {
   PHASE_ANALYZE,
   PHASE_DEVELOPMENT_SERVER,
   PHASE_PRODUCTION_BUILD,
+  PHASE_TEST,
 } from 'next/constants';
 import { execSync } from 'node:child_process';
 import { readFileSync } from 'node:fs';
@@ -181,7 +182,9 @@ const nextConfig = (phase: string): NextConfig => ({
     NEXT_PUBLIC_BUILD_NUMBER: buildNumber,
     NEXT_PUBLIC_BUILD_VERSION: buildVersion,
     NEXT_PUBLIC_GIT_SHA: gitSha,
-    ...buildIdentity(process.cwd()),
+    // A test run is no build. Jest loads this file on every start, and reading
+    // all sources and the whole catalog would delay each run.
+    ...(phase === PHASE_TEST ? {} : buildIdentity(process.cwd())),
   },
 });
 

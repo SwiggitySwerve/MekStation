@@ -107,7 +107,7 @@ export interface IMaintenanceCheckInput {
   readonly quirkModifier?: number;
   /** Where the unit is worked on (`repairSite.ts`). */
   readonly site?: IMaintenanceModifier;
-  /** The faction's era modifier (`eraMaintenanceModifier`). */
+  /** The faction's era modifier (`eraCheckModifier`). */
   readonly eraModifier?: number;
   readonly options?: MaintenanceCheckOptions;
 }
