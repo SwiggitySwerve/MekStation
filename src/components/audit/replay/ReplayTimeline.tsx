@@ -196,10 +196,12 @@ export function ReplayTimeline({
                 CATEGORY_HOVER_COLORS[category] ||
                 CATEGORY_HOVER_COLORS[EventCategory.Meta];
 
+              // Growing over time only under the pointer: each frame of it makes
+              // the browser sort the whole board into layers again.
               return (
                 <div
                   key={marker.id}
-                  className={`absolute w-1.5 cursor-pointer rounded-full transition-all duration-150 ${categoryColor} ${hoverColor} ${isCurrentEvent ? 'h-6 shadow-lg ring-2 ring-white/50' : 'h-3 opacity-70 hover:h-5 hover:opacity-100'} `}
+                  className={`absolute w-1.5 cursor-pointer rounded-full hover:transition-all hover:duration-150 ${categoryColor} ${hoverColor} ${isCurrentEvent ? 'h-6 shadow-lg ring-2 ring-white/50' : 'h-3 opacity-70 hover:h-5 hover:opacity-100'} `}
                   style={{
                     left: `${marker.position * 100}%`,
                     transform: 'translateX(-50%)',

@@ -13,6 +13,12 @@ import {
   resetEquipmentLoader,
 } from '../EquipmentLoaderService';
 
+jest.mock('@/services/equipment/EquipmentFileReader', () => ({
+  readJsonFile: jest.requireActual(
+    '@/__tests__/helpers/equipmentFetchReader.test-helpers',
+  ).fetchEquipmentJson,
+}));
+
 interface ControlledResponse {
   ok: boolean;
   status: number;
