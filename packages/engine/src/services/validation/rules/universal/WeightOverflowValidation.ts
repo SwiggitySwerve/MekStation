@@ -28,16 +28,11 @@ import {
   createEmptyRuleResult,
 } from '../ruleResults';
 
-const WEIGHT_OVERFLOW_VALIDATION_WEIGHT_CATEGORY = ValidationCategory.WEIGHT;
-
-/**
- * VAL-UNIV-014: Weight Overflow Validation
- */
 export const WeightOverflowValidation: IUnitValidationRuleDefinition = {
   id: 'VAL-UNIV-014',
   name: 'Weight Overflow Validation',
   description: 'Validate total weight does not exceed maximum tonnage',
-  category: WEIGHT_OVERFLOW_VALIDATION_WEIGHT_CATEGORY,
+  category: ValidationCategory.WEIGHT,
   applicableUnitTypes: 'ALL',
   priority: 14,
 

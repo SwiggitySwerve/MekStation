@@ -220,8 +220,6 @@ export interface IUnitValidationOptions extends IValidationOptions {
   readonly maxErrors?: number;
   /** Include only specific categories */
   readonly categories?: ValidationCategory[];
-  /** Include only specific unit categories */
-  readonly unitCategories?: UnitCategory[];
 }
 
 /**
@@ -240,10 +238,6 @@ export interface IUnitValidationRule {
   readonly priority: number;
   /** Which unit types this rule applies to, or 'ALL' for universal */
   readonly applicableUnitTypes: readonly UnitType[] | 'ALL';
-  /** ID of rule this overrides (if any) */
-  readonly overrides?: string;
-  /** ID of rule this extends (if any) */
-  readonly extends?: string;
 
   /** Execute the validation */
   validate(context: IUnitValidationContext): IUnitValidationRuleResult;
@@ -336,8 +330,6 @@ export interface IUnitValidationRuleDefinition {
   readonly category: ValidationCategory;
   readonly priority?: number;
   readonly applicableUnitTypes?: readonly UnitType[] | 'ALL';
-  readonly overrides?: string;
-  readonly extends?: string;
   readonly validate: (
     context: IUnitValidationContext,
   ) => IUnitValidationRuleResult;
@@ -366,7 +358,7 @@ export interface IUnitValidationRegistry {
   /** Unregister a rule by ID */
   unregister(ruleId: string): void;
 
-  /** Get all rules applicable to a unit type (resolved with inheritance) */
+  /** Get all rules applicable to a unit type, in execution order */
   getRulesForUnitType(unitType: UnitType): readonly IUnitValidationRule[];
 
   /** Get a specific rule by ID */

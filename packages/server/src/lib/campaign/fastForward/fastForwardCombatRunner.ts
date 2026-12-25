@@ -105,7 +105,7 @@ import { createInProcessApiFetch } from './inProcessApiRouter';
 
 type FetchImpl = typeof fetch;
 
-/** The campaign roster the runner reads and re-links to stored pilots. */
+/** The campaign roster the runner reads. */
 export interface IFastForwardRoster {
   readonly units: IRosterUnitProjection[];
   readonly pilots: ICampaignRosterEntry[];
@@ -118,7 +118,6 @@ export interface IFastForwardRoster {
 export interface IFastForwardCampaignStores {
   readonly getCampaign: () => ICampaign | null;
   readonly getRoster: () => IFastForwardRoster;
-  readonly setRoster: (roster: IFastForwardRoster) => void;
   readonly vault: Pick<IPilotVaultPort, 'getState'>;
   /** False when the campaign is no longer the live one. */
   readonly recordBattleUnitManifest: (
@@ -249,70 +248,31 @@ function resolveTeamRoster(
 }
 
 /**
- * Ensure every roster unit's `pilotId` resolves to a real SQLite
- * `PilotRepository` row.
- *
- * Verified during authoring: `PUT /api/forces/assignments/:id` →
- * `ForceService.assignPilotAndUnit` validates the assignment body's
- * `pilotId` against `getPilotRepository().getById(pilotId)` and rejects
- * with "Pilot not found" otherwise — the fixture's roster-store pilot
- * ids (`vault-pilot-NNN`) are a Zustand-only concept with no SQLite row
- * behind them, so materialization would fail without this step.
- *
- * Creates a real pilot row through the SAME repository the assignment
- * handler reads (`getPilotRepository().create`) — the exact precedent
- * `forceMultiAssignment.real.test.ts`'s `createPersistentPilot` helper
- * uses, cited by design D3 — then renames the roster store's pilotId
- * (both the roster entry AND the roster-unit projection) from the
- * fixture's placeholder id to the real SQLite-assigned one, so every
- * downstream lookup — the materializer's assignment body, task 3.2's D9
- * pilot-attribution resolution — references the SAME id consistently.
- * Idempotent: a roster unit whose `pilotId` already resolves in SQLite
- * (a prior call already remapped it) is left untouched.
+ * Stores every roster unit's pilot that has no row yet, because
+ * `ForceService.assignPilotAndUnit` refuses an unknown pilot. The row takes the
+ * id the roster already uses: injuries are rolled on the pilot's id, so a
+ * random one would hurt people differently in every run.
  */
 function ensureRealPilotIds(
-  stores: IFastForwardCampaignStores,
   rosterUnits: readonly IRosterUnitProjection[],
-): readonly IRosterUnitProjection[] {
+): void {
   const repo = getPilotRepository();
-  const remap = new Map<string, string>();
-
-  for (const unit of rosterUnits) {
-    const pilotId = unit.pilotId;
+  for (const { pilotId, unitId, unitName } of rosterUnits) {
     if (!pilotId || repo.exists(pilotId)) continue;
-    const created = repo.create({
-      identity: { name: unit.unitName },
-      type: PilotType.Persistent,
-      skills: { gunnery: 4, piloting: 5 },
-    });
-    if (!created.success || !created.id) {
+    const created = repo.create(
+      {
+        identity: { name: unitName },
+        type: PilotType.Persistent,
+        skills: { gunnery: 4, piloting: 5 },
+      },
+      pilotId,
+    );
+    if (!created.success) {
       throw new Error(
-        `fastForwardCombatRunner: failed to bootstrap a real SQLite pilot for roster unit ${unit.unitId} (fixture pilotId ${pilotId}): ${created.error ?? 'unknown error'}`,
+        `fastForwardCombatRunner: failed to bootstrap a real SQLite pilot for roster unit ${unitId} (pilotId ${pilotId}): ${created.error ?? 'unknown error'}`,
       );
     }
-    remap.set(pilotId, created.id);
   }
-
-  if (remap.size === 0) {
-    return rosterUnits;
-  }
-
-  const rosterState = stores.getRoster();
-  stores.setRoster({
-    pilots: rosterState.pilots.map((entry) => {
-      const nextId = remap.get(entry.pilotId);
-      return nextId ? { ...entry, pilotId: nextId } : entry;
-    }),
-    units: rosterState.units.map((unit) => {
-      const nextId = unit.pilotId ? remap.get(unit.pilotId) : undefined;
-      return nextId ? { ...unit, pilotId: nextId } : unit;
-    }),
-  });
-
-  return rosterUnits.map((unit) => {
-    const nextId = unit.pilotId ? remap.get(unit.pilotId) : undefined;
-    return nextId ? { ...unit, pilotId: nextId } : unit;
-  });
 }
 
 // =============================================================================
@@ -465,7 +425,7 @@ export async function runFastForwardBattle(
   }
   // Committed rules, read before any pilot, force or encounter write.
   const houseRules = readFastForwardBattleRules(campaign.id);
-  const launchRoster = ensureRealPilotIds(stores, rosterUnits);
+  ensureRealPilotIds(rosterUnits);
 
   // Design D2: synthesize a one-mission `CampaignMissionSource` view
   // (`Pick<ICampaign, 'id' | 'name' | 'missions'>`) keyed by the
@@ -510,7 +470,7 @@ export async function runFastForwardBattle(
   const materialized = await materializeCampaignMissionEncounter({
     campaign: campaignView,
     missionId,
-    rosterUnits: launchRoster,
+    rosterUnits,
     readinessContext: {
       campaign,
       authority,
@@ -563,7 +523,7 @@ export async function runFastForwardBattle(
     playerForce,
     opponentForce,
     pilots: withCrewSkills(pilots, roster.units, roster.pilots),
-    campaignRoster: launchRoster,
+    campaignRoster: rosterUnits,
     campaignDefinitionReader,
     readCampaignDesign,
     optionalRules: materializedEncounter.optionalRules,
@@ -605,6 +565,8 @@ export async function runFastForwardBattle(
       roster.units,
     ),
     linkage,
+    // Captures, injuries and salvage roll on the battle's id.
+    `match-${handoff.scenarioId}`,
   );
 
   // Task 3.3(f): derive + publish through the lib/engine layer (design

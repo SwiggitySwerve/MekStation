@@ -56,14 +56,6 @@ import {
 } from './intentRefusal';
 
 /**
- * What a client refused over persisted history corruption is told. Not
- * a recovery action: there is none it can take until the authority
- * repairs the branch tables.
- */
-export const HISTORY_INTEGRITY_BLOCKED_REASON =
-  INTENT_REFUSAL_REASONS.MATCH_QUARANTINED;
-
-/**
  * LAW-40: total Record over the live-path refusal codes. A new code
  * without a reason sentence fails compilation, and the count row
  * fails if a member is added or dropped silently.

@@ -87,7 +87,7 @@ export interface ICampaignCommandReceipt {
 }
 
 /**
- * Minimal structural result of the optional batch capability — the host
+ * Minimal structural result of the batch commit — the host
  * switches on `kind` only; richer implementations (the journal store's
  * receipt-carrying result) remain structurally assignable.
  */
@@ -217,7 +217,8 @@ export type CampaignCombatOutcomeInboxResult =
     >;
 
 /**
- * Optional branch / participant / cursor capabilities. Participant and
+ * The batch commit every store has, plus optional branch / participant /
+ * cursor capabilities. Participant and
  * cursor keys are campaign/session/grant, not matchId — this is a
  * facade so both store boundaries can carry the same ports.
  */
@@ -227,12 +228,12 @@ export interface ICampaignEventStore
     Partial<ICampaignSessionParticipantPort>,
     Partial<IParticipantDeliveryCursorPort> {
   /**
-   * Optional D10 batch capability (task 1.2): commit one command's whole
+   * The D10 batch commit (task 1.2): commit one command's whole
    * contiguous event batch plus its expected post-state digest atomically
    * at the expected head. Both the journal-backed and the in-memory
-   * stores provide it so client retry identity is adapter-compatible.
+   * stores provide it, so client retry identity is adapter-compatible.
    */
-  readonly appendCommandBatch?: (
+  readonly appendCommandBatch: (
     campaignId: string,
     input: ICampaignCommandBatchInput,
   ) => Promise<CampaignCommandBatchResult>;

@@ -48,7 +48,6 @@ export interface IMatchRecord {
   >;
   started: IMatchJournalAuthorityStarted | null;
   baseline: IMatchJournalAuthorityBaseline | null;
-  importedLegacy: boolean;
   // Set of sequences we've already stored — avoids O(n) scan on every
   // append for a duplicate-sequence check (matches can run hundreds of
   // events in a long fight).
