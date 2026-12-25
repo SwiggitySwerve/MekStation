@@ -21,6 +21,7 @@ import {
   setHumanSlot,
   setReady,
 } from '@/lib/multiplayer/server/lobby/lobbyStateMachine';
+import { addSpectatorSeat } from '@/lib/multiplayer/server/lobby/spectatorSeats';
 import {
   isLobbyIntentKind,
   lobbyIntentAllowedInStatus,
@@ -137,14 +138,24 @@ const LOBBY_INTENT_HANDLERS: LobbyIntentHandlers = {
       intent.ready,
     ),
   }),
-  LaunchMatch: (_ctx, seats) => {
+  LaunchMatch: (ctx, seats, envelope) => {
     const nextSeats = seats.slice();
     if (!canLaunch(nextSeats)) {
       throw new LobbyStateError(
         'Cannot launch: every seat must be filled and ready, with at least one player',
       );
     }
-    return { seats: nextSeats, status: 'active', clearRoomCode: true };
+    // A host who took no side runs the battle: the seat keeps them a member.
+    const leads = !nextSeats.some(
+      ({ occupant }) => occupant?.playerId === envelope.playerId,
+    );
+    return {
+      seats: leads
+        ? addSpectatorSeat(nextSeats, senderRef(ctx.playerRefs, envelope))
+        : nextSeats,
+      status: 'active',
+      clearRoomCode: true,
+    };
   },
   MarkSeatAi: (ctx, seats, _envelope, intent) => {
     const target = seats.find((s) => s.slotId === intent.slotId);
@@ -486,13 +497,14 @@ function handleOccupySeat(
   slotId: string,
   envelope: IIntent,
 ): IMatchSeat[] {
-  const ref =
-    playerRefs.get(envelope.playerId) ??
-    ({
-      playerId: envelope.playerId,
-      displayName: envelope.playerId,
-    } as IPlayerRef);
-  return occupySeat(seats, slotId, ref);
+  return occupySeat(seats, slotId, senderRef(playerRefs, envelope));
+}
+
+function senderRef(
+  playerRefs: ReadonlyMap<string, IPlayerRef>,
+  { playerId }: IIntent,
+): IPlayerRef {
+  return playerRefs.get(playerId) ?? { playerId, displayName: playerId };
 }
 
 function handleSetReady(

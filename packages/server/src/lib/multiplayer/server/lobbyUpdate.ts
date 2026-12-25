@@ -5,6 +5,7 @@ import type { ILobbyUpdated } from '@/types/multiplayer/Protocol';
 import { changedRuleLabels } from '@/constants/scenario/battleSetupRules';
 import { unitsOfSeats } from '@/lib/multiplayer/server/sideAssignments';
 import { nowIso } from '@/types/multiplayer/Protocol';
+import { hiddenInformationSummary } from '@/utils/gameplay/hiddenInformation';
 import { minefieldSummary } from '@/utils/gameplay/minefields/minefieldSetting';
 import { battleGoal } from '@/utils/gameplay/objectives/crippleVictory';
 
@@ -25,7 +26,9 @@ function matchSetup(
     rules: [
       ...changedRuleLabels(config.optionalRules),
       minefieldSummary(config.minefields),
+      hiddenInformationSummary(config),
     ].filter((label) => label !== undefined),
+    ...(config.fogOfWar && { hiddenInformation: true as const }),
     units: config.fogOfWar
       ? {}
       : Object.fromEntries(
