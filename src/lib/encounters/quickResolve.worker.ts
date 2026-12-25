@@ -1,24 +1,36 @@
-/** Plays Quick Resolve battles off the page's thread, one per message. */
+/** Plays automatic battles off the page's thread, one per message. */
+import type { IAutomaticBattle } from '@/engine/createLiveBattleEngine';
 import type { IBatchOutcome } from '@/simulation/batchOutcome';
 import type { IQuickResolveBattleConfig } from '@/simulation/QuickResolveService';
+import type { IGameSession } from '@/types/gameplay';
 
+import { playBattle } from '@/engine/createLiveBattleEngine';
 import { playRun } from '@/simulation/QuickResolveService';
 
-/** The batch comes first; every later message is the index of a run. */
+interface IBatchMessage {
+  readonly battle: IQuickResolveBattleConfig;
+  readonly baseSeed: number;
+}
+
+/**
+ * One whole battle, answered with its session. Or a batch: its battle first,
+ * then the index of each run, answered with that run's outcome.
+ */
 export type QuickResolveWorkerMessage =
-  | { readonly battle: IQuickResolveBattleConfig; readonly baseSeed: number }
+  | { readonly automatic: IAutomaticBattle }
+  | IBatchMessage
   | number;
 
 // The app compiles against the DOM types, which have no worker scope.
 const scope = globalThis as unknown as {
   onmessage: (event: MessageEvent<QuickResolveWorkerMessage>) => void;
-  postMessage: (outcome: IBatchOutcome) => void;
+  postMessage: (answer: IBatchOutcome | IGameSession) => void;
 };
 
 const COLLECT_AFTER_UNITS = 8;
 const COLLECT_BYTES = 100 * 1024 * 1024;
 
-let batch: Exclude<QuickResolveWorkerMessage, number>;
+let batch: IBatchMessage;
 let unitsPlayed = 0;
 
 /**
@@ -38,7 +50,8 @@ function collectGarbage(): void {
 
 scope.onmessage = ({ data }) => {
   if (typeof data !== 'number') {
-    batch = data;
+    if ('automatic' in data) scope.postMessage(playBattle(data.automatic));
+    else batch = data;
     return;
   }
   scope.postMessage(playRun(batch.battle, batch.baseSeed, data));

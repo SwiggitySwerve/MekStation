@@ -1,7 +1,11 @@
-import { campaignLogLine } from '../campaignLogLine';
+import { campaignLogLine, type ICampaignLogPart } from '../campaignLogLine';
+
+/** An icon as <kind>, a word seen beside it as <kind word>, and punctuation
+ * that is only read out as nothing. */
+const written = ({ text, kind, shown }: ICampaignLogPart): string =>
+  kind ? `<${kind}${shown ? ` ${shown}` : ''}>` : (shown ?? text);
 
 describe('campaignLogLine', () => {
-  // Each word an icon says is written as <kind>.
   it.each([
     [
       'personnel',
@@ -13,7 +17,7 @@ describe('campaignLogLine', () => {
       'personnel',
       'Ari Voss was wounded in battle (2/6)',
       'wounded',
-      'Ari Voss<wounded> (2/6)',
+      'Ari Voss<wounded wounded> (2/6)',
     ],
     [
       'finances',
@@ -31,7 +35,7 @@ describe('campaignLogLine', () => {
       'finances',
       'Daily costs: 5,400 C-bills',
       'moneyOut',
-      '<date>5,400 C-bills',
+      '<date Day>5,400 C-bills',
     ],
     [
       'finances',
@@ -43,19 +47,19 @@ describe('campaignLogLine', () => {
       'finances',
       'Loan payment (1.00 C-bills principal)',
       'moneyOut',
-      '<loan>(1.00 C-bills principal)',
+      '<loan>1.00 C-bills principal',
     ],
     [
       'finances',
       'Contract "Garrison" final payment: 9 C-bills',
       'moneyIn',
-      '<contract>"Garrison"<moneyIn> 9 C-bills',
+      '<contract>"Garrison"<moneyIn final payment>9 C-bills',
     ],
     [
       'finances',
       'Final payment for contract Garrison (success)',
       'moneyIn',
-      '<contract>Garrison (success)',
+      '<moneyIn final payment><contract>Garrison (success)',
     ],
     [
       'finances',
@@ -75,7 +79,12 @@ describe('campaignLogLine', () => {
       'hired',
       '<hired>Rook for 9 C-bills',
     ],
-    ['medical', 'Alex Mercer recovered', 'healed', 'Alex Mercer<healed>'],
+    [
+      'medical',
+      'Alex Mercer recovered',
+      'healed',
+      'Alex Mercer<healed recovered>',
+    ],
     [
       'battle',
       'Locust LCT-1V destroyed',
@@ -111,25 +120,25 @@ describe('campaignLogLine', () => {
       'finances',
       'Daily salaries for 5 personnel',
       'moneyOut',
-      '<date><salary> for 5<person>',
+      '<date Day><salary>5<person>',
     ],
     [
       'finances',
       'Monthly salaries for 5 personnel',
       'moneyOut',
-      'Monthly <salary> for 5<person>',
+      '<date Month><salary>5<person>',
     ],
     [
       'finances',
       'Daily maintenance for 3 units',
       'moneyOut',
-      '<date><maintenance> for 3<unit>',
+      '<date Day><maintenance>3<unit>',
     ],
     [
       'technical',
       'Salvage allocation match-1 corrected by the GM.',
       'salvage',
-      '<salvage>match-1<byHand> by the GM.',
+      '<salvage>match-1<byHand corrected> by the GM',
     ],
     // The same words inside a name or a reason stay text.
     [
@@ -147,11 +156,7 @@ describe('campaignLogLine', () => {
   ] as const)('%s: %s', (category, message, kind, shown) => {
     const line = campaignLogLine(category, message);
     expect(line.kind).toBe(kind);
-    expect(
-      line.parts
-        .map((part) => (part.kind ? `<${part.kind}>` : part.text))
-        .join(''),
-    ).toBe(shown);
+    expect(line.parts.map(written).join('')).toBe(shown);
     // Nothing is lost for a screen reader or a search.
     expect(line.parts.map(({ text }) => text).join('')).toBe(message);
   });
@@ -162,17 +167,21 @@ describe('campaignLogLine', () => {
     [
       'Monthly payment 2 for contract Salvage Rent',
       'moneyIn',
-      '<moneyIn>2 for contract Salvage Rent',
+      '<date Month>2<contract>Salvage Rent',
     ],
-    ['Monthly overhead (5% of salary)', 'overhead', '<overhead>(5% of salary)'],
-    ['Monthly food and housing costs', 'food', 'Monthly <food>'],
+    [
+      'Monthly overhead (5% of salary)',
+      'overhead',
+      '<date Month ·><overhead>5% of salary',
+    ],
+    ['Monthly food and housing costs', 'food', '<date Month><food>'],
     [
       'Contract market refreshed with 5 contracts',
       'contract',
       'Contract market refreshed with 5 contracts',
     ],
-    ['Taxes (10% on profits)', 'tax', '<tax>(10% on profits)'],
-    ['Loan disbursement: 9 C-bills', 'moneyIn', '<moneyIn>9 C-bills'],
+    ['Taxes (10% on profits)', 'tax', '<tax>10% on profits'],
+    ['Loan disbursement: 9 C-bills', 'moneyIn', '<loan>9 C-bills'],
     [
       'Acquisition successful: Rent Hired (2x)',
       'bought',
@@ -183,7 +192,7 @@ describe('campaignLogLine', () => {
     [
       'Maintenance check of Passed Out: rolled 5, needed 7 (tech +0). Failed; quality stays C.',
       'maintenance',
-      '<maintenance>Passed Out: <roll>5, <target>7 (tech +0). <failed>; quality stays C.',
+      '<maintenance>Passed Out<roll>5<target>7 (tech +0)<failed>quality stays C',
     ],
     [
       'Contract "Paid Rent" fulfilled (Partial Success)',
@@ -193,7 +202,7 @@ describe('campaignLogLine', () => {
     [
       'Contract "Closed" closed (Success); paid 9 C-bills',
       'contract',
-      '<contract>"Closed" closed (Success); <moneyIn>9 C-bills',
+      '<contract>"Closed" closed (Success)<moneyIn>9 C-bills',
     ],
     [
       'Contract "Completed" completed',
@@ -203,7 +212,7 @@ describe('campaignLogLine', () => {
     [
       'Contract "Morale": enemy morale Stalemate to Routed',
       'contract',
-      '<contract>"Morale": <morale>Stalemate to Routed',
+      '<contract>"Morale"<morale enemy morale>Stalemate to Routed',
     ],
     [
       'Standing with Rose Fell rose to 1.0 (Ally)',
@@ -213,23 +222,31 @@ describe('campaignLogLine', () => {
     [
       'Battle recorded: 2 pilots earned experience, contract paid 9 C-bills',
       'battle',
-      '<battle>2 pilots<experience>, <moneyIn>9 C-bills',
+      '<battle>2 pilots<experience><moneyIn>9 C-bills',
     ],
     [
       'Battle recorded for "Hired Guns": 2 pilots, 1 unit',
       'battle',
       '<battle>"Hired Guns": 2 pilots, 1 unit',
     ],
-    ['Launched mission Sold Out', 'mission', '<mission>Sold Out'],
+    ['Launched mission Sold Out', 'mission', '<mission launched>Sold Out'],
     [
       'Salvage divided: 2 for the company, 1 for the employer',
       'salvage',
-      '<salvage>2<company>, 1<employer>',
+      '<salvage>2<company company>1<employer employer>',
     ],
-    ['Rex Rent is tired and in need of a break.', 'tired', 'Rex Rent<tired>'],
-    ['Rex Rent has gone on leave.', 'left', 'Rex Rent<left>'],
-    ['Rex Rent has returned from leave.', 'intact', 'Rex Rent<intact>'],
-    ['Rex Rent is no longer fatigued.', 'healed', 'Rex Rent<healed>'],
+    [
+      'Rex Rent is tired and in need of a break.',
+      'tired',
+      'Rex Rent<tired tired>',
+    ],
+    ['Rex Rent has gone on leave.', 'left', 'Rex Rent<left on leave>'],
+    [
+      'Rex Rent has returned from leave.',
+      'intact',
+      'Rex Rent<intact back from leave>',
+    ],
+    ['Rex Rent is no longer fatigued.', 'healed', 'Rex Rent<healed rested>'],
     ['Delivered: Sold Out', 'delivered', '<delivered>Sold Out'],
     [
       'Bought Atlas, arrives 3025-02-03',
@@ -242,36 +259,36 @@ describe('campaignLogLine', () => {
       '<warning>Atlas, no unit delivered',
     ],
     ['Ordered 2 Rent', 'ordered', '<ordered>2 Rent'],
-    ['Cancelled 2 Rent', 'cancelled', '<cancelled>2 Rent'],
+    ['Cancelled 2 Rent', 'cancelled', '<cancelled cancelled>2 Rent'],
     ['Restocked 2 Rent', 'restocked', '<restocked>2 Rent'],
     [
       'Could not restock 2 Rent. No money.',
       'warning',
-      '<warning>2 Rent. No money.',
+      '<warning not restocked:>2 Rent. No money.',
     ],
     [
       'Paid 9 C-bills to Rex Rent on leaving',
       'moneyOut',
       '<moneyOut>9 C-bills to Rex Rent on leaving',
     ],
-    ['Retirement payout for Rex Rent', 'moneyOut', '<moneyOut>Rex Rent'],
-    ['Rex Retired has retired', 'left', 'Rex Retired<left>'],
+    ['Retirement payout for Rex Rent', 'moneyOut', '<left retirement>Rex Rent'],
+    ['Rex Retired has retired', 'left', 'Rex Retired<left retired>'],
     [
       'Rex Rent has deserted. Paid 9 C-bills on leaving.',
       'deserted',
-      'Rex Rent<deserted>. <moneyOut>9 C-bills on leaving.',
+      'Rex Rent<deserted deserted><moneyOut>9 C-bills on leaving',
     ],
-    ['1 enemy pilot taken prisoner', 'captured', '1<captured>'],
-    ['Ransom for 2 prisoners', 'moneyIn', '<moneyIn>2 prisoners'],
+    ['1 enemy pilot taken prisoner', 'captured', '1<captured enemy pilot>'],
+    ['Ransom for 2 prisoners', 'moneyIn', '<captured>2 prisoners'],
     [
       'Ransom paid for 2 of your people',
       'moneyOut',
-      '<moneyOut>2 of your people',
+      '<captured>2 of your people',
     ],
     [
       'Rex Rent earned the Medal of Valor.',
       'award',
-      'Rex Rent<award>Medal of Valor.',
+      'Rex Rent<award ·>Medal of Valor',
     ],
     [
       'Everyone earned 2 experience from the contract Sold.',
@@ -281,18 +298,30 @@ describe('campaignLogLine', () => {
     [
       'Rex Rent is now a veteran and gained Sniper.',
       'promoted',
-      'Rex Rent<promoted>Sniper.',
+      'Rex Rent<promoted veteran ·>Sniper',
     ],
     ['Rent for 2 × Hospital Bed', 'rent', '<rent>2 × Hospital Bed'],
-    ["First month's rent: 2 × Kitchen", 'rent', '<rent>2 × Kitchen'],
+    [
+      "First month's rent: 2 × Kitchen",
+      'rent',
+      '<rent first month ·>2 × Kitchen',
+    ],
     [
       'Profit shares (30%): Final payment for contract Sold',
       'company',
-      '<company>(30%): Final payment for contract Sold',
+      '<company profit shares>30%: Final payment for contract Sold',
     ],
-    ['Bonus on contract Sold', 'moneyIn', '<moneyIn>contract Sold'],
-    ['Pay held back on contract Sold', 'moneyOut', '<moneyOut>contract Sold'],
-    ['Battle loss compensation for Sold Out', 'moneyIn', '<moneyIn>Sold Out'],
+    ['Bonus on contract Sold', 'moneyIn', '<moneyIn bonus><contract>Sold'],
+    [
+      'Pay held back on contract Sold',
+      'moneyOut',
+      '<moneyOut held back><contract>Sold',
+    ],
+    [
+      'Battle loss compensation for Sold Out',
+      'moneyIn',
+      '<battle loss of>Sold Out',
+    ],
     [
       "The refit to Rent failed its technician's roll (4, needed 6) and starts over.",
       'refit',
@@ -301,22 +330,22 @@ describe('campaignLogLine', () => {
     [
       'Gunnery 3 training for Rex Rent',
       'experience',
-      'Gunnery 3<experience>Rex Rent',
+      'Gunnery 3<experience training ·>Rex Rent',
     ],
     [
       'Funds corrected by +2,500 C-bills.',
       'finances',
-      '<finances><byHand>by +2,500 C-bills.',
+      '<finances><byHand>+2,500 C-bills',
     ],
     [
       'Campaign funds adjusted by 9 C-bills.',
       'finances',
-      '<finances><byHand>by 9 C-bills.',
+      '<finances><byHand>9 C-bills',
     ],
     [
       'Campaign time corrected by 2 days, with a journey to Rent.',
       'date',
-      '<date><byHand>by 2 days<travel>Rent.',
+      '<date><byHand>2 days<travel>Rent',
     ],
     [
       'Campaign time advanced 1 day from 3025-01-01 to 3025-01-02. Campaign location changed from terra to sold.',
@@ -326,23 +355,23 @@ describe('campaignLogLine', () => {
     [
       'Repair of Sold Out completed by the GM.',
       'repair',
-      '<repair>Sold Out completed by the GM.',
+      '<repair>Sold Out completed by the GM',
     ],
-    ['Rex Rent set ready by the GM.', 'passed', 'Rex Rent <passed> by the GM.'],
+    [
+      'Rex Rent set ready by the GM.',
+      'passed',
+      'Rex Rent <passed ready> by the GM',
+    ],
     [
       'A unit was corrected by the GM.',
       'byHand',
-      'A unit was<byHand> by the GM.',
+      'A unit was<byHand corrected> by the GM',
     ],
     ['GM reversal of: Sold Rent', 'undone', '<undone>Sold Rent'],
   ] as const)('%s', (message, kind, shown) => {
     const line = campaignLogLine('technical', message);
     expect(line.kind).toBe(kind);
-    expect(
-      line.parts
-        .map((part) => (part.kind ? `<${part.kind}>` : part.text))
-        .join(''),
-    ).toBe(shown);
+    expect(line.parts.map(written).join('')).toBe(shown);
     expect(line.parts.map(({ text }) => text).join('')).toBe(message);
   });
 

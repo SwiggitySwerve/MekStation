@@ -203,13 +203,16 @@ export type LogKind = keyof typeof LOG_KINDS;
 export function KindSign({
   kind,
   word = LOG_KINDS[kind].word,
+  title = word,
 }: {
   readonly kind: LogKind;
+  /** Read out; empty when the text beside the icon says it. */
   readonly word?: string;
+  readonly title?: string;
 }): React.ReactElement {
   const { icon, className } = LOG_KINDS[kind];
   return (
-    <span title={word.replace(/:$/, '')}>
+    <span title={title.replace(/^[\s.,:;]+|[\s:;]+$/g, '')}>
       <LogSign icon={icon} word={word} className={className} />
     </span>
   );
