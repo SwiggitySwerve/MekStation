@@ -1,7 +1,7 @@
 /**
  * Infantry in a vehicle in a hosted match: the orders go through the server's
  * intent handling, and both players' mirrors follow the platoon aboard and out
- * again. A battle of a campaign takes no such order.
+ * again.
  */
 import type { ICargoOrder } from '@/types/gameplay/CargoOrder';
 
