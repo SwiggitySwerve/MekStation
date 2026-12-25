@@ -65,21 +65,6 @@ interface AttackTargetProjectionInput {
   readonly viewerTokens?: readonly IUnitToken[];
 }
 
-export function createMovementPlan(
-  movementType: MovementType,
-  selected: ISelectedUnitProjection | null,
-): IPlannedMovement | null {
-  if (!selected) return null;
-
-  return {
-    unitId: selected.id,
-    destination: selected.state.position,
-    facing: selected.state.facing,
-    movementType,
-    path: [],
-  };
-}
-
 export function isMovementPlanReady(
   plannedMovement: IPlannedMovement | null,
   selected: ISelectedUnitProjection | null,

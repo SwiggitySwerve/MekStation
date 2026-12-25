@@ -347,10 +347,6 @@ export function reduceCampaignSaveState(
         editSeq: state.editSeq + 1,
         campaignId: state.campaignId ?? event.liveCampaignId,
       });
-    case 'error-cleared':
-      return state.saveState === 'error'
-        ? { ...contextOf(state), ...idlePosture() }
-        : state;
     case 'launch-conflict-reported':
       return withContextPatch(state, { launchConflict: event.conflict });
     case 'launch-conflict-cleared':

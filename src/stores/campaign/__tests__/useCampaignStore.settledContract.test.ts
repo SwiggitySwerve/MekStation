@@ -7,7 +7,6 @@
  * stale ACTIVE copy back, and the next battle for that contract settled it
  * and paid it a second time.
  */
-import { toast } from '@/components/shared/Toast';
 import { applyPostBattle } from '@/lib/campaign/processors/postBattleProcessor';
 import { resetEventStore } from '@/lib/events/EventStoreService';
 import { campaignDayStores } from '@/stores/campaign/campaignDayStores';
@@ -114,7 +113,6 @@ function statusIn(
 }
 
 beforeEach(() => {
-  jest.mocked(toast).mockClear();
   localStorageMock.clear();
   resetEventStore();
   resetSequence(0);

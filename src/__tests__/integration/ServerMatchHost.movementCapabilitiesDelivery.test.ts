@@ -33,7 +33,6 @@
 import type { InteractiveSession } from '@/engine/InteractiveSession';
 import type { IMatchMeta } from '@/lib/multiplayer/server/IMatchStore';
 import type { Facing, IGameSession, IUnitToken } from '@/types/gameplay';
-import type { IServerMessage } from '@/types/multiplayer/Protocol';
 
 import {
   deriveHostedMovementCapabilities,
@@ -131,13 +130,10 @@ async function joinedViewer(
   return viewer;
 }
 
-/** A guest socket that only records, so the match has both seats live. */
+/** A guest socket that discards frames, so the match has both seats live. */
 function quietSocket(): IMatchSocket {
-  const sent: IServerMessage[] = [];
   return {
-    send(data: string) {
-      sent.push(JSON.parse(data) as IServerMessage);
-    },
+    send() {},
     close() {},
     readyState: 1,
   } as unknown as IMatchSocket;

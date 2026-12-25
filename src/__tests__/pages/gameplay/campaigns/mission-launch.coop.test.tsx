@@ -159,8 +159,6 @@ const mockRosterState = {
         status: CampaignPilotStatus.Active,
       }));
   },
-  getUnitsWithReadiness: () => mockRosterUnits,
-  getDeployableUnits: () => mockRosterUnits,
 };
 jest.mock('@/stores/campaign/useCampaignRosterStore', () => ({
   useCampaignRosterStore: Object.assign(

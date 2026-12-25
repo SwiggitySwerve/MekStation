@@ -31,11 +31,6 @@ interface UnlockIdentityResponse {
   error?: string;
 }
 
-interface UpdateIdentityResponse {
-  success: boolean;
-  error?: string;
-}
-
 // =============================================================================
 // Store Types
 // =============================================================================
@@ -73,9 +68,6 @@ interface IdentityActions {
   /** Lock the identity (clear private key from memory) */
   lockIdentity: () => void;
 
-  /** Update display name */
-  updateDisplayName: (displayName: string) => Promise<boolean>;
-
   /** Clear any error */
   clearError: () => void;
 }
@@ -86,7 +78,6 @@ type SetIdentityState = (
     | Partial<IdentityStore>
     | ((state: IdentityStore) => Partial<IdentityStore>),
 ) => void;
-type GetIdentityState = () => IdentityStore;
 
 function identityError(error: unknown, fallback: string): string {
   return error instanceof Error ? error.message : fallback;
@@ -193,54 +184,11 @@ async function unlockIdentityLogic(
   }
 }
 
-async function updateDisplayNameLogic(
-  set: SetIdentityState,
-  get: GetIdentityState,
-  displayName: string,
-): Promise<boolean> {
-  const { publicIdentity, isUnlocked } = get();
-  if (!isUnlocked || !publicIdentity) {
-    set({ error: 'No identity to update' });
-    return false;
-  }
-
-  set({ loading: true, error: null });
-
-  try {
-    const response = await fetch('/api/vault/identity', {
-      method: 'PATCH',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ displayName }),
-    });
-    const data = (await response.json()) as UpdateIdentityResponse;
-
-    if (response.ok && data.success) {
-      set({
-        publicIdentity: { ...publicIdentity, displayName },
-        loading: false,
-      });
-      return true;
-    }
-
-    set({
-      error: data.error ?? 'Failed to update display name',
-      loading: false,
-    });
-    return false;
-  } catch (error) {
-    set({
-      error: identityError(error, 'Failed to update display name'),
-      loading: false,
-    });
-    return false;
-  }
-}
-
 // =============================================================================
 // Store Implementation
 // =============================================================================
 
-export const useIdentityStore = create<IdentityStore>((set, get) => ({
+export const useIdentityStore = create<IdentityStore>((set) => ({
   // Initial state
   initialized: false,
   hasIdentity: false,
@@ -259,9 +207,6 @@ export const useIdentityStore = create<IdentityStore>((set, get) => ({
       isUnlocked: false,
     });
   },
-
-  updateDisplayName: (displayName) =>
-    updateDisplayNameLogic(set, get, displayName),
 
   clearError: () => {
     set({ error: null });

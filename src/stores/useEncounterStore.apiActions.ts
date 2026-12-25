@@ -3,14 +3,10 @@ import type { StateCreator } from 'zustand';
 import type {
   ICreateEncounterInput,
   IUpdateEncounterInput,
-  ScenarioTemplateType,
 } from '@/types/encounter';
 
 import { encounterPath } from '@/services/encounter/encounterApiPath';
-import {
-  linkEncounterSession,
-  completeEncounterSession,
-} from '@/services/encounter/encounterLifecycleClient';
+import { linkEncounterSession } from '@/services/encounter/encounterLifecycleClient';
 
 import type {
   EncounterResponse,
@@ -271,24 +267,6 @@ function seedSampleEncountersAction(
     );
 }
 
-function applyTemplateAction(
-  set: EncounterSet,
-  get: EncounterGet,
-): EncounterStore['applyTemplate'] {
-  return (encounterId: string, template: ScenarioTemplateType) =>
-    forceLinkAction(
-      set,
-      get,
-      () =>
-        fetch(`${encounterPath(encounterId)}/template`, {
-          method: 'PUT',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ template }),
-        }),
-      'Failed to apply template',
-    );
-}
-
 function validateEncounterAction(
   set: EncounterSet,
   get: EncounterGet,
@@ -380,12 +358,10 @@ export function createEncounterApiActions(
   | 'setOpponentForce'
   | 'clearOpponentForce'
   | 'seedSampleEncounters'
-  | 'applyTemplate'
   | 'validateEncounter'
   | 'launchEncounter'
   | 'cloneEncounter'
   | 'linkSession'
-  | 'completeSession'
 > {
   return {
     linkSession: (session) =>
@@ -393,15 +369,6 @@ export function createEncounterApiActions(
         loadingSetter(set),
         async () => {
           await linkEncounterSession(session);
-          return reloadEncountersAfterMutation(set, get);
-        },
-        false,
-      ),
-    completeSession: (session) =>
-      runLoadingStoreAction(
-        loadingSetter(set),
-        async () => {
-          await completeEncounterSession(session);
           return reloadEncountersAfterMutation(set, get);
         },
         false,
@@ -415,7 +382,6 @@ export function createEncounterApiActions(
     setOpponentForce: setOpponentForceAction(set, get),
     clearOpponentForce: clearOpponentForceAction(set, get),
     seedSampleEncounters: seedSampleEncountersAction(set, get),
-    applyTemplate: applyTemplateAction(set, get),
     validateEncounter: validateEncounterAction(set, get),
     launchEncounter: launchEncounterAction(set, get),
     cloneEncounter: cloneEncounterAction(set, get),

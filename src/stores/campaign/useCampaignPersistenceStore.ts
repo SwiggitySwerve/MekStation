@@ -238,7 +238,6 @@ interface CampaignPersistenceActions {
    * are still unsaved.
    */
   resyncToServer: () => Promise<boolean>;
-  clearError: () => void;
   reportLaunchConflict: (conflict: ICampaignLaunchConflict) => void;
   clearLaunchConflict: () => void;
   reset: () => void;
@@ -1922,9 +1921,6 @@ function createPersistenceActions(
     adoptLegacyCampaign: () => runAdoptLegacyCampaign(set, get),
     resolveConflictTakeServer: resolveConflictTakeServerAction(set, get),
     resyncToServer: resyncToServerAction(get),
-    clearError: () => {
-      dispatchSaveEvent(set, { type: 'error-cleared' });
-    },
     // A launch refusal is recorded, never thrown away into a message
     // string: the code and the active head are what let the surface offer
     // a resync instead of "something went wrong".

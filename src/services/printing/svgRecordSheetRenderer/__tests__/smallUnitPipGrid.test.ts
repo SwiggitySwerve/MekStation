@@ -9,7 +9,6 @@
 import {
   layoutBattleArmorPipGrid,
   layoutInfantryPlatoonPipGrid,
-  layoutPips,
 } from '../pipEngine';
 
 /** Build a parsed SVG document from markup. */
@@ -185,17 +184,5 @@ describe('layoutInfantryPlatoonPipGrid', () => {
     expect(layoutInfantryPlatoonPipGrid(doc, 0).renderedCount).toBe(0);
     expect(layoutInfantryPlatoonPipGrid(doc, -3).renderedCount).toBe(0);
     expect(doc.querySelectorAll('circle').length).toBe(0);
-  });
-});
-
-describe('per-location pip layout is unchanged by the Wave-2 additions', () => {
-  it('layoutPips still lays out pips in a single region group', () => {
-    // The Wave-1 per-location path: a single `<rect>` region group.
-    const doc = parseSvg(
-      '<svg xmlns="http://www.w3.org/2000/svg"><g id="armorPipsFR"><rect x="0" y="0" width="100" height="50"/></g></svg>',
-    );
-    const ran = layoutPips(doc, 'armorPipsFR', 12);
-    expect(ran).toBe(true);
-    expect(countCircles(doc, 'armorPipsFR')).toBe(12);
   });
 });

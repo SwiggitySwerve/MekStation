@@ -6,7 +6,6 @@
  * pipeline here is the real one the store runs, with the roster store seeded
  * so the daily-costs processor really charges salaries each day.
  */
-import { toast } from '@/components/shared/Toast';
 import { _resetDayPipeline } from '@/lib/campaign/dayPipeline';
 import { _resetBuiltinRegistration } from '@/lib/campaign/processors';
 import { resetEventStore } from '@/lib/events/EventStoreService';
@@ -105,7 +104,6 @@ function seedPilots(): void {
 }
 
 beforeEach(() => {
-  jest.mocked(toast).mockClear();
   localStorageMock.clear();
   resetEventStore();
   resetSequence(0);

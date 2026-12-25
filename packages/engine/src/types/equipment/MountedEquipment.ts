@@ -122,24 +122,3 @@ export function createMountedEquipment(
     isOmniPodMounted,
   };
 }
-
-/**
- * Get equipment count by category
- */
-export function getEquipmentByCategory(
-  equipment: readonly IMountedEquipmentInstance[],
-): Record<EquipmentCategory, IMountedEquipmentInstance[]> {
-  const result = {} as Record<EquipmentCategory, IMountedEquipmentInstance[]>;
-
-  // Initialize all categories with empty arrays
-  for (const category of Object.values(EquipmentCategory)) {
-    result[category] = [];
-  }
-
-  // Group equipment by category
-  for (const item of equipment) {
-    result[item.category].push(item);
-  }
-
-  return result;
-}

@@ -104,25 +104,9 @@ it('preserves resolved ammunition kind and owner shot counts for every colliding
   const weapons = new Set(lookup.getAllWeapons().map((w) => w.id));
   const ammunition = lookup.getAllAmmunition();
   const rows: { id: string; bins: number; differences: unknown[] }[] = [];
-  const diagnostics: unknown[] = [];
   for (const entry of catalog('vehicles')) {
     const raw = definition(entry);
     const state = mapToVehicleState(raw);
-    const sourceUnit = nativeUnit(raw);
-    const expectedBV = calculateBattleValueForUnit(sourceUnit);
-    const actualBV = computeVehicleBVFromState(state);
-    if (
-      expectedBV?.kind === 'vehicle' &&
-      expectedBV.breakdown.final !== actualBV.final
-    )
-      diagnostics.push({
-        id: raw.id,
-        source: raw,
-        sourceUnit,
-        expected: expectedBV.breakdown,
-        actual: actualBV,
-        state: toVehicleBVInput(state),
-      });
     const data = service.extractData(buildVehicleUnitObject(state));
     if (data.unitType !== 'vehicle') throw new Error('Wrong family');
     const row = { id: raw.id, bins: 0, differences: [] as unknown[] };
@@ -160,24 +144,6 @@ it('preserves resolved ammunition kind and owner shot counts for every colliding
     });
     if (row.bins) rows.push(row);
   }
-  if (process.env.RECORD_SHEET_AUDIT)
-    fs.writeFileSync(
-      path.join(process.env.RECORD_SHEET_AUDIT, 'ammo-kind.json'),
-      JSON.stringify(
-        {
-          units: rows.length,
-          bins: rows.reduce((sum, row) => sum + row.bins, 0),
-          rows,
-        },
-        null,
-        2,
-      ),
-    );
-  if (process.env.RECORD_SHEET_AUDIT)
-    fs.writeFileSync(
-      path.join(process.env.RECORD_SHEET_AUDIT, 'bv-projection-causes.json'),
-      JSON.stringify({ vehicles: diagnostics }, null, 2),
-    );
   expect(rows.length).toBeGreaterThan(0);
   expect(
     rows.flatMap((row) =>
@@ -242,26 +208,6 @@ it('retains ammo kind through custom save/reload without changing canonical iden
     ammoBV: owner.ammoBV,
     offensive: owner.offensive,
   });
-  if (
-    process.env.RECORD_SHEET_AUDIT &&
-    savedNative.breakdown.structureBV !== owner.structureBV
-  )
-    fs.writeFileSync(
-      path.join(process.env.RECORD_SHEET_AUDIT, 'saved-native-layout-gap.json'),
-      JSON.stringify(
-        {
-          id: state.id,
-          sourceArmor: saved.armor,
-          editorTurret: saved.vehicleEditor.turret,
-          expected: owner,
-          actual: savedNative.breakdown,
-          scope:
-            'pre-existing extra zero-valued turret location in the saved contract; ammo contributions agree',
-        },
-        null,
-        2,
-      ),
-    );
   const invalid = {
     ...saved,
     vehicleEditor: {

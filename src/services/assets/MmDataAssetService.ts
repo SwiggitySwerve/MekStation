@@ -4,14 +4,8 @@ import {
 } from '@/services/core/createSingleton';
 import { ServiceError } from '@/services/core/errors';
 import { MechLocation } from '@/types/construction/CriticalSlotAllocation';
-import { logger } from '@/utils/logger';
-import { getLocationsForConfigurationString } from '@/utils/mech/mechLocationRegistry';
 
-import {
-  hasBipedPipAsset,
-  LOCATION_TO_PIP_NAME,
-  PIPS_BASE_PATH,
-} from './bipedPipAssets';
+import { LOCATION_TO_PIP_NAME, PIPS_BASE_PATH } from './bipedPipAssets';
 import { offlineSheetLookup } from './offlineRecordSheet';
 
 export enum MechConfiguration {
@@ -164,21 +158,13 @@ class MmDataAssetService {
   };
 
   private async doLoadConfig(): Promise<MmDataAssetConfig> {
-    // Try multiple config paths in order of preference
-    const configPaths = [
-      '/config/mm-data-assets.json', // Public config path
-      '/mm-data-assets.json', // Root public path fallback
-    ];
-
-    for (const configPath of configPaths) {
-      try {
-        const response = await fetch(configPath);
-        if (response.ok) {
-          return (await response.json()) as MmDataAssetConfig;
-        }
-      } catch {
-        // Try next path
+    try {
+      const response = await fetch('/config/mm-data-assets.json');
+      if (response.ok) {
+        return (await response.json()) as MmDataAssetConfig;
       }
+    } catch {
+      // Fall through to the default config
     }
 
     // Return default config when no config file is available
@@ -335,74 +321,6 @@ class MmDataAssetService {
     // All sources failed - throw user-friendly error
     throw new AssetLoadError(path, attemptedSources, sourceErrors);
   }
-
-  loadArmorPipSVG = async (
-    location: MechLocation | string,
-    count: number,
-    isRear: boolean = false,
-  ): Promise<string> => {
-    const path = this.getArmorPipPath(location, count, isRear);
-    return this.loadSVG(path);
-  };
-
-  loadStructurePipSVG = async (
-    tonnage: number,
-    location: MechLocation | string,
-  ): Promise<string> => {
-    const path = this.getStructurePipPath(tonnage, location);
-    return this.loadSVG(path);
-  };
-
-  loadRecordSheetTemplate = async (
-    config: MechConfiguration,
-    paperSize: PaperSize = PaperSize.LETTER,
-  ): Promise<string> => {
-    const path = this.getRecordSheetTemplatePath(config, paperSize);
-    return this.loadSVG(path);
-  };
-
-  preloadConfiguration = async (
-    config: MechConfiguration,
-    tonnage: number,
-    paperSize: PaperSize = PaperSize.LETTER,
-  ): Promise<void> => {
-    const locations = this.getLocationsForConfiguration(config);
-
-    const templatePromise = this.loadRecordSheetTemplate(config, paperSize);
-
-    const structurePromises = locations
-      .filter(
-        (loc) =>
-          config === MechConfiguration.BIPED &&
-          hasBipedPipAsset(this.getStructurePipPath(tonnage, loc)),
-      )
-      .map((loc) =>
-        this.loadStructurePipSVG(tonnage, loc).catch((error) => {
-          logger.warn('Failed to load structure pip SVG', {
-            tonnage,
-            location: loc,
-            error,
-          });
-          return null;
-        }),
-      );
-
-    await Promise.all([templatePromise, ...structurePromises]);
-  };
-
-  getLocationsForConfiguration = (
-    config: MechConfiguration,
-  ): MechLocation[] => {
-    // Use centralized registry with string-based lookup
-    return getLocationsForConfigurationString(config);
-  };
-
-  parseSVGToPaths = (svgContent: string): string[] => {
-    const parser = new DOMParser();
-    const doc = parser.parseFromString(svgContent, 'image/svg+xml');
-    const paths = doc.querySelectorAll('path');
-    return Array.from(paths).map((p) => p.outerHTML);
-  };
 
   clearCache = (): void => {
     this.svgCache.clear();
