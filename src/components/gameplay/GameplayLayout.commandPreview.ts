@@ -1,13 +1,9 @@
 import type { buildPhysicalAttackOptionsByTargetId } from '@/lib/battle-session/planning/physicalAttackOptions';
 import type {
-  IEnvironmentalConditions,
   IGameSession,
-  IGameUnit,
   IHexCoordinate,
-  IHexGrid,
   IMovementRangeHex,
   IUnitToken,
-  IWeaponStatus,
 } from '@/types/gameplay';
 import type {
   PhysicalOrderLimb,
@@ -22,28 +18,15 @@ import type { ICommandPreviewInputs } from './TacticalActionDock';
 
 import { visibleUnitIds, viewerKnownTokenPosition } from './fogVisibility';
 
-/**
- * `events`, `unitBindings`, `mapRadius`, `grid`, `selectedWeaponIds`,
- * `optionalRules` and `environmentalConditions` are not read: the projection
- * frame and the option map the caller passes are already built from them.
- */
 export interface IBuildCommandPreviewInputsParams {
   readonly currentState: IGameSession['currentState'];
-  readonly events?: IGameSession['events'];
   readonly physicalAttackOptionsByTargetId: ReturnType<
     typeof buildPhysicalAttackOptionsByTargetId
   >;
   readonly selectedUnitId: string | null;
   readonly activeTargetId: string | null;
   readonly tokens: readonly IUnitToken[];
-  readonly unitBindings: readonly IGameUnit[];
-  readonly mapRadius: number;
-  readonly grid: IHexGrid | null;
-  readonly unitWeapons: Record<string, readonly IWeaponStatus[]>;
-  readonly selectedWeaponIds?: readonly string[];
   readonly hitChance: number | null | undefined;
-  readonly optionalRules?: readonly string[];
-  readonly environmentalConditions?: IEnvironmentalConditions;
   readonly physicalAttackTargetId?: string | null;
   readonly physicalAttackType?: PhysicalAttackType | null;
   readonly physicalAttackLimb?: PhysicalOrderLimb | null;
