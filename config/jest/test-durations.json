@@ -1314,6 +1314,7 @@
   "packages/engine/src/engine/__tests__/interactiveStuckRecovery.test.ts": 2570,
   "packages/engine/src/engine/__tests__/interactiveTerrainPsr.wiring.test.ts": 600,
   "packages/engine/src/engine/__tests__/movementBoosters.test.ts": 4000,
+  "packages/engine/src/engine/__tests__/pushedIntoBuilding.scenario.test.ts": 2500,
   "packages/engine/src/engine/__tests__/rangedFamilyAgreement.test.ts": 2170,
   "packages/engine/src/engine/__tests__/rangedGlancing.test.ts": 1340,
   "packages/engine/src/engine/__tests__/rangedGroundedDropShip.test.ts": 800,

@@ -15,6 +15,7 @@ import {
   createPSRTriggeredEvent,
 } from './gameEvents';
 import { appendEvent } from './gameSessionEvents';
+import { breakWallsOfShoves } from './gameSessionForcedWall';
 import { createDefaultComponentDamage } from './gameSessionPSRResolution';
 import { arcToward, slideKindOf } from './gameSessionSlideUnits';
 import { hexNeighbor } from './hexMath';
@@ -48,10 +49,10 @@ export function strikerFor({ unitId, grid, d6Roller }: ISlideBattle) {
     ).reduce(appendEvent, current);
 }
 
-/** The record of one unit charged or pushed, then its rolls. */
+/** The record of one unit charged or pushed, then its rolls and walls. */
 export function appendShove(
   session: IGameSession,
-  { unitId, grid }: ISlideBattle,
+  { unitId, grid, d6Roller }: ISlideBattle,
   targetId: string,
   outcome: {
     readonly roll: number;
@@ -98,7 +99,13 @@ export function appendShove(
       current = appendQueuedPsr(current, displacement.unitId, psr);
     }
   }
-  return current;
+  return breakWallsOfShoves(current, {
+    displacements: outcome.displacements,
+    moverId: unitId,
+    grid,
+    d6Roller,
+    phase: GamePhase.Movement,
+  });
 }
 
 /** A piloting roll the struck unit rolls at the end of the phase. */

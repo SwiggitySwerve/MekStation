@@ -346,7 +346,7 @@ describe('planMovementTerrainEffects (shared movement terrain PSR producer)', ()
     ).toHaveLength(1);
   });
 
-  it('T-X8 a jump onto a roof rolls when the tonnage is above the construction factor', () => {
+  it('T-X8 a roof gives way under a jump, without a roll, when the tonnage is above the construction factor', () => {
     const terrain = {
       [coordToKey(B)]: features({
         type: TerrainType.Building,
@@ -359,12 +359,13 @@ describe('planMovementTerrainEffects (shared movement terrain PSR producer)', ()
       movementType: MovementType.Jump,
       steps: [{ kind: 'jump', index: 0, from: A, to: B }],
     } as const;
-    expect(codes(plan({ ...jump, tonnage: 50 }))).toEqual([
-      PSRTrigger.BuildingCollapse,
-    ]);
+    expect(plan({ ...jump, tonnage: 50 })).toMatchObject([{ kind: 'roof' }]);
     expect(plan({ ...jump, tonnage: 40 })).toEqual([]);
     expect(plan(jump)).toEqual([]);
-    expect(plan({ ...jump, tonnage: 50, unitType: 'Tank' })).toEqual([]);
+    // A vehicle's weight brings it down as well.
+    expect(plan({ ...jump, tonnage: 50, unitType: 'Tank' })).toMatchObject([
+      { kind: 'roof' },
+    ]);
     // The ground floor carries anything (BuildingCollapseHandler.java:205-215);
     // walking in only breaks the wall.
     expect(

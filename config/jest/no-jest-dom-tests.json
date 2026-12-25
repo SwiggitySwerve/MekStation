@@ -272,6 +272,7 @@
   "packages/engine/src/engine/__tests__/platoonSwarmAttack.test.ts",
   "packages/engine/src/engine/__tests__/protoMechBattle.test.ts",
   "packages/engine/src/engine/__tests__/protoMechFire.test.ts",
+  "packages/engine/src/engine/__tests__/pushedIntoBuilding.scenario.test.ts",
   "packages/engine/src/engine/__tests__/quadVeeBattle.test.ts",
   "packages/engine/src/engine/__tests__/rangedFamilyAgreement.test.ts",
   "packages/engine/src/engine/__tests__/rangedGlancing.test.ts",

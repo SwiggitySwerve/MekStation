@@ -7,21 +7,19 @@
  */
 import {
   type Facing,
-  GamePhase,
   type IGameSession,
   type IHexCoordinate,
   type IHexGrid,
   type IMovementInterruptedPayload,
-  type IPendingPSR,
   type IPhysicalDisplacement,
 } from '@/types/gameplay';
 
 import type { D6Roller } from './diceTypes';
 import type { ISlideBattle } from './gameSessionSlideBattle';
 
-import { createPSRResolvedEvent, createPSRTriggeredEvent } from './gameEvents';
 import { createMovementInterruptedEvent } from './gameEvents/movementInterrupted';
 import { appendEvent } from './gameSessionEvents';
+import { appendRoll } from './gameSessionMoveRoll';
 import { applyConsequence } from './gameSessionSlideConsequences';
 import { appendMotiveRoll } from './gameSessionSlideDamage';
 import {
@@ -30,7 +28,6 @@ import {
   obstaclesFor,
 } from './gameSessionSlideUnits';
 import { pilotMovementFacts } from './movement/costContext';
-import { forecastPsrTargetNumber } from './movement/movementCheckForecast';
 import {
   gridForForcedMovement,
   unitsAfterDisplacements,
@@ -45,12 +42,10 @@ import {
   drivenVehicle,
   type IVehicleControlCheck,
 } from './movement/vehicleControlChecks';
-import { hasPilotingAptitude, rollSkillDice } from './naturalAptitude';
 import {
   computeDisplacementWithDominoChain,
   computeValidDisplacement,
 } from './physicalAttacks/displacement';
-import { projectPsrTriggerTarget } from './pilotingSkillRolls/eventTargets';
 import { unitMass } from './unitFall';
 
 /** One roll as the unit reaches it. */
@@ -124,81 +119,6 @@ function slideDistance(control: IVehicleControlCheck, margin: number): number {
   if (control.kind === 'skid') return Math.round(control.hexesBefore / 2);
   if (control.controlled) return 1;
   return Math.max(0, Math.min(margin, control.hexesBefore - 1));
-}
-
-/** The trigger and the result of one roll, neither of which drops a unit. */
-export function appendRoll(
-  session: IGameSession,
-  unitId: string,
-  psr: IPendingPSR,
-  d6Roller: D6Roller,
-): {
-  readonly session: IGameSession;
-  readonly passed: boolean;
-  readonly margin: number;
-} {
-  const state = session.currentState.units[unitId]!;
-  const unit = session.units?.find((entry) => entry.id === unitId);
-  const piloting = unit?.piloting ?? state.piloting;
-  const targetNumber = forecastPsrTargetNumber(psr, {
-    state,
-    unit,
-    optionalRules: session.config.optionalRules,
-  });
-  const { turn } = session.currentState;
-  const phase = GamePhase.Movement;
-  const triggered = appendEvent(
-    session,
-    createPSRTriggeredEvent({
-      gameId: session.id,
-      sequence: session.events.length,
-      turn,
-      phase,
-      unitId,
-      reason: psr.reason,
-      reasonCode: psr.reasonCode,
-      additionalModifier: psr.additionalModifier,
-      triggerSource: psr.triggerSource,
-      basePilotingSkill: piloting,
-      ...projectPsrTriggerTarget(psr),
-    }),
-  );
-  const roll =
-    targetNumber === undefined
-      ? 0
-      : rollSkillDice(d6Roller, hasPilotingAptitude(state.abilities)).total;
-  const passed = targetNumber !== undefined && roll >= targetNumber;
-  const common = {
-    gameId: session.id,
-    sequence: triggered.events.length,
-    turn,
-    phase,
-    unitId,
-    reason: psr.reason,
-    reasonCode: psr.reasonCode,
-    roll,
-  };
-  const resolved = appendEvent(
-    triggered,
-    createPSRResolvedEvent(
-      targetNumber === undefined
-        ? { ...common, automaticFailure: true, modifiers: 0, passed: false }
-        : {
-            ...common,
-            targetNumber,
-            modifiers: targetNumber - (piloting ?? 5),
-            passed,
-          },
-    ),
-  );
-  return {
-    session: resolved,
-    passed,
-    margin:
-      targetNumber === undefined
-        ? Number.MAX_SAFE_INTEGER
-        : targetNumber - roll,
-  };
 }
 
 /** Where a unit slides from, which way and how far. */
