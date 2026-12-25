@@ -56,6 +56,7 @@
   "scripts/__tests__/set-aside-previous-build.test.ts": 2260,
   "scripts/__tests__/standalone-hydration-path-safety.test.ts": 9890,
   "scripts/__tests__/tsrs-side-check.test.ts": 5620,
+  "scripts/__tests__/typecheck-projects.test.ts": 1500,
   "scripts/__tests__/typescript-toolchain.test.ts": 3070,
   "scripts/unit-parity/__tests__/unit-bv-aerospace-terms.test.ts": 660,
   "scripts/unit-parity/__tests__/unit-bv-ba-terms.test.ts": 1940,
