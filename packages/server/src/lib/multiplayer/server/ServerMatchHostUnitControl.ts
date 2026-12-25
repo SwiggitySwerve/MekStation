@@ -153,6 +153,8 @@ export class ServerMatchHostUnitControl {
   /** Only a mission's crew is final; seats and the host can still change. */
   private loaded = false;
   private readonly lost = new Set<string>();
+  /** Players who connected since this server opened the match. */
+  private readonly seen = new Set<string>();
   /** The phase the last settlement saw; a later phase hands units back. */
   private settledPhase: string | null = null;
 
@@ -288,6 +290,20 @@ export class ServerMatchHostUnitControl {
 
   noteReturned(playerId: string): void {
     this.lost.delete(playerId);
+    this.seen.add(playerId);
+  }
+
+  /** Whether the player connected since this server opened the match. */
+  hasBeenHere(playerId: string): boolean {
+    return this.seen.has(playerId);
+  }
+
+  /**
+   * No reconnect time runs for the player: a teammate stands in where there
+   * is one, and otherwise the battle waits until they return.
+   */
+  waitWithoutTime(playerId: string): void {
+    this.lost.add(playerId);
   }
 
   /** A player with no unit left on the field does not hold up the battle. */

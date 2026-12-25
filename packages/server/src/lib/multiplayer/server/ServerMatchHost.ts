@@ -1150,15 +1150,31 @@ export class ServerMatchHost {
    * Start the reconnect time of each absent commander who is due one and has
    * none running (see `unannouncedAbsentees`). A rewind drops the delivery
    * numbers, so after one everybody counts as having opened the battle.
+   *
+   * A friend from the home network has no way back after a restart until the
+   * host opens the home door again, so they are waited for without a time.
    */
   private async startMissingReconnectTimes(): Promise<void> {
+    let shutOut = false;
     for (const playerId of this.unitControl.unannouncedAbsentees(
       (id) =>
         this.rewindReplayCeiling !== null ||
         this.deliveryCursors.issued(id) > 0,
-    ))
-      if (!this.pendingPeers.isPending(playerId))
-        await this.maybeMarkPlayerPending(playerId);
+    )) {
+      if (this.pendingPeers.isPending(playerId)) continue;
+      if (
+        !this.unitControl.hasBeenHere(playerId) &&
+        this.store.homeGuests?.holds(this.matchId, playerId)
+      ) {
+        this.unitControl.waitWithoutTime(playerId);
+        shutOut = true;
+      } else await this.maybeMarkPlayerPending(playerId);
+    }
+    if (!shutOut) return;
+    await this.settleUnitControl();
+    if (this.unitControl.unattended().length === 0) return;
+    this.isPaused = true;
+    this.broadcastPauseState();
   }
 
   /**

@@ -577,6 +577,8 @@ export interface IHomeGuestBook {
   find(matchId: string, sessionDigest: string): IKeptGuest | undefined;
   /** Adds a guest, or updates the one with the same player id. */
   keep(matchId: string, guest: IKeptGuest): void;
+  /** Whether the player joined this game through the home door. */
+  holds(matchId: string, playerId: string): boolean;
 }
 
 /**

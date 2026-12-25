@@ -24,6 +24,7 @@ import { useMultiplayerSession } from '@/hooks/useMultiplayerSession';
 import { SIGN_IN_EXPIRED } from '@/lib/multiplayer/client';
 import { buildWsUrl, mintToken } from '@/lib/multiplayer/client/playerToken';
 import { MATCH_LOAD_FAILED_TEXTS } from '@/lib/multiplayer/tacticalLifecycleState';
+import { fieldCommands, matchUnitOwners } from '@/lib/multiplayer/unitCommand';
 import {
   LobbyMatchFrame,
   LobbyMatchHeader,
@@ -40,6 +41,7 @@ import {
 import { useGmRewindProducers } from '@/pages-modules/multiplayer/useGmRewindProducers';
 import { useLobbyBattleRoster } from '@/pages-modules/multiplayer/useLobbyMovementCapabilities';
 import { usePlayerSession } from '@/pages-modules/multiplayer/usePlayerSession';
+import { COMPUTER_CONTROLLER } from '@/types/gameplay/GameSessionInterfaces';
 import { readJson, requestOk, sendRequest } from '@/utils/loadJson';
 
 interface IInviteResolution {
@@ -370,6 +372,23 @@ function hasLaunched(lobby: ILobbyUpdated | null): boolean {
   return lobby !== null && lobby.status !== 'lobby';
 }
 
+/** Whether the battle waits for a player, or somebody stands in for one. */
+function isPlayerAway({
+  lobbyState,
+  pausedInfo,
+  mirrorSession,
+}: ReturnType<typeof useMultiplayerSession>): boolean {
+  if (pausedInfo && pausedInfo.pendingSlots.length > 0) return true;
+  if (!lobbyState || !mirrorSession) return false;
+  return fieldCommands(
+    matchUnitOwners(lobbyState, mirrorSession.units),
+    mirrorSession.currentState.units,
+  ).some(
+    ({ owner, commander }) =>
+      commander !== owner && commander !== COMPUTER_CONTROLLER,
+  );
+}
+
 /**
  * True when the server refused a player without a seat: a newcomer, or one the
  * host replaced. While the match is a lobby it does so only when no seat is open.
@@ -545,7 +564,12 @@ export default function LobbyPage(): React.ReactElement {
   if (hasLaunched(session.lobbyState)) {
     return (
       <LobbyMatchFrame notice={sessionNotice}>
-        <HomeDoorControl room={roomCode} auth={tokenState} session={session} />
+        <HomeDoorControl
+          matchId={resolution.matchId}
+          auth={tokenState}
+          session={session}
+          friendAway={isPlayerAway(session)}
+        />
         <NetworkedGameSurface
           roomHeader={
             <LobbyMatchHeader
@@ -635,7 +659,11 @@ export default function LobbyPage(): React.ReactElement {
             }
           />
         </MatchPageHeader>
-        <HomeDoorControl room={roomCode} auth={tokenState} session={session} />
+        <HomeDoorControl
+          matchId={resolution.matchId}
+          auth={tokenState}
+          session={session}
+        />
         {session.intentError?.reason && (
           <Notice
             className="mb-4"

@@ -12,7 +12,7 @@ import {
   openContextPage,
   seedIdentity,
 } from './helpers/gmTwoPlayerMatchFlow';
-import { closeDoor, pickNetwork, picture } from './helpers/homeDoor';
+import { closeDoor, openDoor, pickNetwork, picture } from './helpers/homeDoor';
 import { battleAdvance } from './helpers/sharedBattle';
 
 const PASSWORD = 'HomeDoorPassword123!';
@@ -46,7 +46,10 @@ test('a friend joins the battle over the home network with the code', async ({
       },
     });
     expect(created.status(), await created.text()).toBe(201);
-    const { roomCode } = (await created.json()) as { roomCode: string };
+    const { matchId, roomCode } = (await created.json()) as {
+      matchId: string;
+      roomCode: string;
+    };
 
     await host.goto(`/multiplayer/lobby/${roomCode}`);
     await connectLobby(host, PASSWORD);
@@ -111,6 +114,17 @@ test('a friend joins the battle over the home network with the code', async ({
     await host.getByRole('button', { name: 'Turn Off' }).click();
     await expect(host.getByRole('button', { name: 'Turn Off' })).toHaveCount(0);
     await expect(friend.request.get(url)).rejects.toThrow();
+
+    // The battle waits for the friend, so the host can let them back in.
+    const again = await openDoor(host);
+    await friend.goto(`${again.url}/?code=${again.code.replace(' ', '')}`);
+    await friend.getByLabel('Your Name').fill('Robin');
+    await friend.getByRole('button', { name: 'Join Game' }).tap();
+    await friend.waitForURL(new RegExp(`/multiplayer/lobby/${matchId}$`));
+    await expect(friend.getByTestId('networked-game-surface')).toBeVisible({
+      timeout: 60_000,
+    });
+    await expect(host.getByTestId('match-pause-overlay')).toHaveCount(0);
   } finally {
     await deleteIdentities(request, [id]);
     await Promise.all([host.context().close(), phone.close()]);

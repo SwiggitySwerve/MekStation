@@ -4,6 +4,7 @@
  */
 import '@/lib/p2p/__tests__/battleMatchLog.test-helpers';
 import type { IMatchMeta } from '@/lib/multiplayer/server/IMatchStore';
+import type { IServerMessage } from '@/types/multiplayer/Protocol';
 
 import { buildMatchRoster } from '@/lib/multiplayer/matchRoster';
 import { sideAssignmentsOfSeats } from '@/lib/multiplayer/server/sideAssignments';
@@ -255,6 +256,78 @@ it('is still theirs after a restart, on every side', async () => {
   const replay = crewSocket();
   await battle.host.sendReplay(replay, 0, 'host');
   expect(replay.kinds()).toContain('ReplayEnd');
+});
+
+/** Notes the guest as somebody who joined through the home door. */
+const guestIsFromHome = () =>
+  battle.store.homeGuests.keep(CREW_MATCH, {
+    playerId: 'guest',
+    displayName: 'guest',
+    publicKey: 'public',
+    privateKey: 'private',
+    sessionDigest: 'digest',
+  });
+
+describe('after a restart, until the host opens the home door again', () => {
+  /** The guest joined through the home door; then the server restarts. */
+  async function restartWithGuest(
+    layout: TeamLayout,
+    players: readonly string[],
+    fromHome = true,
+  ) {
+    await open(layout, players);
+    if (fromHome) guestIsFromHome();
+    await battle.restart();
+    return battle.join('host');
+  }
+  const pauses = (socket: { readonly frames: readonly IServerMessage[] }) =>
+    socket.frames.filter((frame) => frame.kind === 'MatchPaused');
+
+  it('waits for a friend from the home network without a time', async () => {
+    const host = await restartWithGuest('1v1', ['host', 'guest']);
+    expect(pauses(host).at(-1)).toMatchObject({ pendingSlots: ['bravo-1'] });
+    expect(pauses(host).at(-1)).not.toHaveProperty('pendingExpiresAtMs');
+    await battle.graceExpires();
+    expect(await battle.ended()).toBe(false);
+    expect(battle.host.isPausedForReconnect()).toBe(true);
+
+    await battle.join('guest');
+    expect(battle.host.isPausedForReconnect()).toBe(false);
+    // From now on a lost connection has its usual time.
+    await battle.lose('guest');
+    expect(await battle.ended()).toBe(true);
+    expect(winner()).toBe(Player);
+  });
+
+  it('gives anybody else the usual time', async () => {
+    const host = await restartWithGuest('1v1', ['host', 'guest'], false);
+    expect(pauses(host).at(-1)).toHaveProperty('pendingExpiresAtMs');
+    await battle.graceExpires();
+    expect(await battle.ended()).toBe(true);
+  });
+
+  it('lets the host give the seat to the computer instead', async () => {
+    await restartWithGuest('1v1', ['host', 'guest']);
+    const answer = await battle.order('host', {
+      kind: 'MarkSeatAi',
+      slotId: 'bravo-1',
+      aiProfile: 'basic',
+    });
+    expect(refusals(answer)).toEqual([]);
+    expect(battle.host.isPausedForReconnect()).toBe(false);
+  });
+
+  it('plays on while a teammate stands in for the friend', async () => {
+    await restartWithGuest('2v2', ['host', 'guest', 'ally', 'rival']);
+    await battle.join('ally');
+    await battle.join('rival');
+    await battle.idle();
+    expect(battle.commander('unit-2')).toBe('host');
+    expect(battle.host.isPausedForReconnect()).toBe(false);
+    await battle.join('guest');
+    await battle.graceExpires();
+    expect(await battle.ended()).toBe(false);
+  });
 });
 
 it('names the player once for each side in the record', async () => {
