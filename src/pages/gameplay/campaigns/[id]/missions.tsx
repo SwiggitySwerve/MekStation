@@ -190,9 +190,7 @@ export function MissionCard({
             ? [
                 {
                   label: 'Scenarios',
-                  value: battleOpen
-                    ? mission.scenarioIds.length
-                    : `${mission.scenarioIds.length} (deployment available)`,
+                  value: mission.scenarioIds.length,
                 },
               ]
             : []),

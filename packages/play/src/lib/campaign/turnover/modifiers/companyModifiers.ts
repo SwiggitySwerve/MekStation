@@ -57,7 +57,7 @@ export const professionOf = (role: Role | undefined): string | undefined =>
   role && PROFESSIONS[role];
 
 /** On the strength of the company: wounded people too, not the missing. */
-const isServing = (entry: ICampaignRosterEntry): boolean =>
+export const isServing = (entry: ICampaignRosterEntry): boolean =>
   isRosterPilotDeployable(entry) || isRosterPilotRecovering(entry);
 
 /**
