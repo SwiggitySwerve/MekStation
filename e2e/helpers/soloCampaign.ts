@@ -98,6 +98,17 @@ export interface IDesk {
     pointsToRestore?: number;
   }[];
   transactions: unknown[];
+  unitMarket?: {
+    offers: {
+      id: string;
+      unitId: string;
+      unitName: string;
+      marketType: string;
+      baseCost: number;
+      pricePercent: number;
+    }[];
+    onTheWay: { unitId: string; unitName: string; arrivesOn: string }[];
+  };
   rules: { recorded: IRules };
 }
 export function pilotOf(desk: IDesk, pilotId: string): IDesk['pilots'][number] {
@@ -155,6 +166,7 @@ type DeskRequest =
   | 'Cancel'
   | 'SetHouseRules'
   | 'Recover'
+  | 'Buy'
   | 'AssignPilot';
 type BattleRequest =
   | 'Battle'
