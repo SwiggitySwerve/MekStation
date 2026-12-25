@@ -37,7 +37,9 @@
  *          day advance (`liveDayAdvance`): it is refused `403` with code
  *          `CAMPAIGN_NOT_CONVERGED` while a guest is behind and
  *          `SYSTEM_CLOSED` for a jump into a closed system. Training paid for in the save takes the
- *          pilot's experience in the same transaction. Every refusal writes
+ *          pilot's experience in the same transaction, and the awards and
+ *          battle records a day gave its pilots (`pilotRecords`) are written
+ *          in it too (`saveDayPilotRecords`). Every refusal writes
  *          nothing and tells the live host nothing.
  * DELETE — removes the server record; `204`. Idempotent. While a live
  *          co-op host holds the campaign, everyone is refused: no usable
@@ -53,6 +55,7 @@
 
 import type { NextApiRequest, NextApiResponse, PageConfig } from 'next';
 
+import type { IDayPilotRecords } from '@/lib/campaign/personnel/dayPilotRecords';
 import type { SerializedCampaign } from '@/types/campaign/SerializedCampaign';
 
 import { isCampaignEnvelope } from '@/api-routes/campaignEnvelope';
@@ -84,6 +87,7 @@ import { saveOrdinaryCampaign } from '@/lib/campaign/authority/newCampaignRules'
 import { resolveCampaignAuthorityFromStores } from '@/lib/campaign/authority/resolveCampaignAuthorityFromStores';
 import { shareCountedBattles } from '@/lib/campaign/battle/countedBattles';
 import { savedMoneyRefusal } from '@/lib/campaign/finances/savedMoneyRefusal';
+import { dayPilotRecordsSchema } from '@/lib/campaign/personnel/dayPilotRecords';
 import { savedRefitRefusal } from '@/lib/campaign/refit/refitPipeline';
 import { SOLO_CAMPAIGN_CODE } from '@/lib/campaign/soloRoutes';
 import { isCampaignJournalAuthorityEnabled } from '@/lib/campaign/sync/campaignJournalAuthorityEnabled';
@@ -101,6 +105,7 @@ import { CampaignAssignmentError } from '@/services/campaignPersistence/captureA
 import { findSoloWorkspace } from '@/services/campaignPersistence/SoloWorkspaceStore';
 import { storedSalePrice } from '@/services/campaignPersistence/storedSalePrice';
 import { getSQLiteService } from '@/services/persistence/SQLiteService';
+import { saveDayPilotRecords } from '@/services/pilots/saveDayPilotRecords';
 import {
   SavedTrainingError,
   trainSavedPilots,
@@ -155,6 +160,8 @@ interface PutBody {
   readonly envelope: SerializedCampaign;
   readonly baseVersion: number;
   readonly foldSequence?: number;
+  /** What the day in this save gave its pilots. */
+  readonly pilotRecords?: readonly IDayPilotRecords[];
 }
 
 /**
@@ -173,6 +180,9 @@ function isValidPutBody(value: unknown): value is PutBody {
     body.foldSequence !== undefined &&
     !(Number.isSafeInteger(body.foldSequence) && body.foldSequence >= 0)
   ) {
+    return false;
+  }
+  if (!dayPilotRecordsSchema.optional().safeParse(body.pilotRecords).success) {
     return false;
   }
   return isCampaignEnvelope(body.envelope);
@@ -547,20 +557,22 @@ async function handler(
             : body.baseVersion === 0 && isCampaignJournalAuthorityEnabled()
               ? 'genesis'
               : null;
-        // Paid training takes its experience with the save or not at all.
-        const train = () => {
+        // Paid training takes its experience with the save or not at all, and
+        // a day gives its pilots what they gained the same way.
+        const writePilots = () => {
           if (stored.kind === 'ok')
             trainSavedPilots(
               stored.record.body,
               body.envelope.body,
               live !== null,
             );
+          saveDayPilotRecords(body.envelope.body, body.pilotRecords ?? []);
         };
         const saveWithTraining = getSQLiteService()
           .getDatabase()
           .transaction(() => {
             const saved = saveOrdinaryCampaign(body.envelope, body.baseVersion);
-            if (saved.kind === 'ok') train();
+            if (saved.kind === 'ok') writePilots();
             return saved;
           }).immediate;
         const save = async () => {
@@ -586,7 +598,7 @@ async function handler(
                   hostInstanceId: getOrCreateHostInstanceId(),
                   occurredAt: new Date().toISOString(),
                   origin: 'ordinary-put',
-                  alongside: train,
+                  alongside: writePilots,
                 },
               );
         };

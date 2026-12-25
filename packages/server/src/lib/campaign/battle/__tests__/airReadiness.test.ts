@@ -11,7 +11,7 @@ import { deserializeCampaignBody } from '@/lib/campaign/persistence/serializeCam
 import { serializeCampaign } from '@/lib/campaign/persistence/serializeCampaign';
 import { createScenarioGenerationProcessor } from '@/lib/campaign/processors/scenarioGenerationProcessor';
 import {
-  harmfulAir,
+  harmfulBattleAir,
   readAirRefusals,
 } from '@/lib/campaign/readiness/airReadiness';
 import { loadStarMap } from '@/lib/starmap/starMap';
@@ -63,12 +63,12 @@ it.each<[IScenarioConditions, readonly string[]]>([
   [{ atmosphere: 'tainted' }, []],
   [{ atmosphere: 'dense' }, []],
 ])('in %j these stay home: %j', async (conditions, home) => {
-  const air = harmfulAir(battleIn(conditions));
+  const air = harmfulBattleAir(battleIn(conditions));
   expect(Array.from((await readAirRefusals(UNITS, air)).keys())).toEqual(home);
 });
 
 it('says why in a sentence', async () => {
-  const air = harmfulAir(battleIn({ taint: 'toxic' }));
+  const air = harmfulBattleAir(battleIn({ taint: 'toxic' }));
   expect((await readAirRefusals(UNITS, air)).get('tank')).toBe(
     'Cannot fight in toxic air: it has no environmental sealing.',
   );
@@ -107,10 +107,10 @@ it('keeps an offer of an old save and takes the planet for the next one', () => 
   const [kept, offered] = (campaign.missions.get('contract-1') as IContract)
     .battles!;
   expect(kept).toEqual(old);
-  expect(harmfulAir(kept)).toBeUndefined();
+  expect(harmfulBattleAir(kept)).toBeUndefined();
   expect(battleSetup(kept).mapConfig.conditions).toMatchObject({
     atmosphere: 'standard',
   });
   expect(offered.conditions).toMatchObject({ taint: 'toxic' });
-  expect(harmfulAir(offered)).toMatchObject({ taint: 'toxic' });
+  expect(harmfulBattleAir(offered)).toMatchObject({ taint: 'toxic' });
 });

@@ -18,7 +18,6 @@ import {
   SERVER_RUNTIME_BUNDLE_DIR,
   SERVER_RUNTIME_BUNDLES,
 } from '../../packages/server/src/lib/server/serverRuntimeBundles.js';
-import { locate } from '../lib/package-roots.cjs';
 import { REPLAY_READER_VERSION } from '../lib/replay-reader-version.mjs';
 import { rulesFingerprintOf } from '../next/build-identity.mjs';
 
@@ -158,13 +157,6 @@ function assertHydratedStandaloneServer() {
   );
   const configPath = path.join(standaloneDir, 'server.next-config.json');
   const wsPath = path.join(standaloneDir, 'node_modules', 'ws');
-  const sourcePath = path.join(
-    standaloneDir,
-    locate(
-      standaloneDir,
-      'packages/server/src/lib/multiplayer/server/bindMultiplayerSocketConnection.ts',
-    ),
-  );
   const battleMechCatalogPath = path.join(
     standaloneDir,
     'public',
@@ -184,7 +176,6 @@ function assertHydratedStandaloneServer() {
     httpServerPath,
     configPath,
     wsPath,
-    sourcePath,
     battleMechCatalogPath,
     ...prebuiltRuntimePaths,
   ]) {

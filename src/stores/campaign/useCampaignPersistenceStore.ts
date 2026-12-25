@@ -9,6 +9,7 @@
 import { create, type StateCreator } from 'zustand';
 
 import type { ICampaignLaunchConflict } from '@/lib/campaign/encounter/requestLaunchAuthority';
+import type { IDayPilotRecords } from '@/lib/campaign/personnel/dayPilotRecords';
 import type { ICampaign } from '@/types/campaign/Campaign';
 import type { IRosterUnitProjection } from '@/types/campaign/RosterUnitProjection';
 import type {
@@ -162,6 +163,8 @@ export type CampaignPersistenceSaveResult =
 export interface ICampaignSaveOptions {
   /** The caller tells the player itself why a co-op save did not go through. */
   readonly quiet?: boolean;
+  /** What the day in this save gave its pilots; stored with it or not at all. */
+  readonly pilotRecords?: readonly IDayPilotRecords[];
 }
 
 interface CampaignPersistenceActions {
@@ -749,6 +752,7 @@ async function putLiveCampaign(
   campaignId: string,
   baseVersion: number,
   state: CampaignSaveSnapshot,
+  pilotRecords?: ICampaignSaveOptions['pilotRecords'],
 ): Promise<SaveAttemptResult> {
   const campaign = readLiveCampaign();
   if (!campaign) {
@@ -789,6 +793,7 @@ async function putLiveCampaign(
         campaign.coopSession?.mode === 'host'
           ? heldCampaignHostFoldRevision(campaign.id)
           : undefined,
+      pilotRecords,
     }),
   ).catch((error: unknown) => {
     throw new RetryableSaveError(
@@ -1073,7 +1078,12 @@ async function runSave(
 
   try {
     if (unopened !== null) throw new RetryableSaveError(unopened);
-    const attempt = await putLiveCampaign(campaignId, baseVersion, get());
+    const attempt = await putLiveCampaign(
+      campaignId,
+      baseVersion,
+      get(),
+      options?.pilotRecords,
+    );
     if (attempt.status === 'refused') {
       // Not rolled back and not cleared: the server holds nothing newer, so
       // the local change is still the player's and stays pending (dirty) for
