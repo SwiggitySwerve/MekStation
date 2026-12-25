@@ -269,6 +269,24 @@ export function isSourceMarkerRemoved(
   return false;
 }
 
+/** The source cells a save of this unit writes back; nothing may take them. */
+export function keptSourceCells(
+  state: Pick<UnitState, 'armorType' | 'internalStructureType'> & {
+    readonly bvContext?: IMechBVContext;
+  },
+): readonly ISourceOnlyCriticalSlot[] {
+  const context = state.bvContext;
+  return (context?.sourceOnlySlots ?? []).filter(
+    (cell) =>
+      !isSourceMarkerRemoved(
+        cell,
+        context!.types,
+        state.armorType,
+        state.internalStructureType,
+      ),
+  );
+}
+
 /**
  * A live value still equal to its loaded baseline is unedited, so it keeps the
  * source's own value (GetPut); an edited one, or a source without the value,

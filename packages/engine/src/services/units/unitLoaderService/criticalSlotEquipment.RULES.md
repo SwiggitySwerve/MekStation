@@ -145,6 +145,11 @@ only an unplaced one is listed. Fingerprints list both, so the receipt of a
 stored draft still matches. These mounts never reach the BV equipment list.
 A change of type, also through the tech base, replaces all of them.
 
+A Stealth pair keeps its place when it is taken out of its slots, so Reset and
+Auto-Fill return all six. Auto-Fill, Compact, Sort and quick placement leave the
+source-only cells (`keptSourceCells`) free; a save refuses a design that covers
+one.
+
 ## Source-only cells
 
 The final recognition result lists all cells without a corresponding mount.

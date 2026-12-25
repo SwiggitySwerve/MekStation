@@ -93,6 +93,11 @@ export function frameSlotTemplate(
   return frameSlotKinds().byId.get(equipmentId)?.template;
 }
 
+/** Whether each of these slot items has a place of its own, as Stealth's do. */
+export function hasFixedFrameSlots(equipmentId: string): boolean {
+  return frameSlotTemplate(equipmentId)?.location !== undefined;
+}
+
 /** The name a unit file gives a cell of this slot item. */
 export function frameSlotToken(equipmentId: string): string | undefined {
   return frameSlotKinds().byId.get(equipmentId)?.token;

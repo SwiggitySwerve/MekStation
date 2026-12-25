@@ -2,6 +2,7 @@ import type { IEquipmentItem } from '@/types/equipment/EquipmentItem';
 import type { IMountedEquipmentInstance } from '@/types/equipment/MountedEquipment';
 import type { UnitState } from '@/unit-editor/unitState';
 
+import { keptSourceCells } from '@/services/construction/editableMechProjection';
 import {
   getPlacementRule,
   getSplitEquipmentRule,
@@ -27,6 +28,9 @@ export type CatalogPlacementState = Pick<
   | 'configuration'
   | 'isOmni'
   | 'armActuators'
+  | 'armorType'
+  | 'internalStructureType'
+  | 'bvContext'
 >;
 
 export interface ICatalogEquipmentPlacement {
@@ -74,6 +78,10 @@ export function previewCatalogEquipmentPlacement(
         'This equipment uses split allocation. Add it unassigned, then allocate it in Critical Slots.',
     };
   }
-  const locations = singleLocationOptions(equipment, state, readOnly);
+  const locations = singleLocationOptions(
+    equipment,
+    { ...state, keptCells: keptSourceCells(state) },
+    readOnly,
+  );
   return { equipment, locations, weightChange };
 }

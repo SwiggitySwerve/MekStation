@@ -10,7 +10,7 @@ import type { IRawSerializedUnit } from '@/services/units/unitLoaderService/type
 import type { IUnrecoveredCriticalSlot } from '@/types/unit/UnitLoadDiagnostics';
 import type { UnitStore } from '@/unit-editor/unitState';
 
-import { isSourceMarkerRemoved } from '@/services/construction/editableMechProjection';
+import { keptSourceCells } from '@/services/construction/editableMechProjection';
 import { getEquipmentLookupService } from '@/services/equipment/EquipmentLookupService';
 import { getEquipmentRegistry } from '@/services/equipment/EquipmentRegistry';
 import { getArmorSaveDiagnostics } from '@/services/units/unitLoaderService/armorSaveLoss';
@@ -269,9 +269,12 @@ export function useUnitLoadDiagnostics(): {
       (entries === undefined || source === undefined) && isRefreshing,
     source,
     ...getArmorSaveDiagnostics(source, armorType, bvContext),
-    sourceOnlySlots: bvContext?.sourceOnlySlots?.filter(
-      (cell) =>
-        !isSourceMarkerRemoved(cell, bvContext.types, armorType, structureType),
-    ),
+    sourceOnlySlots:
+      bvContext?.sourceOnlySlots &&
+      keptSourceCells({
+        bvContext,
+        armorType,
+        internalStructureType: structureType,
+      }),
   };
 }
