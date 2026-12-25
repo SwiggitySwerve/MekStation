@@ -14,6 +14,7 @@ import {
   type IGameSession,
   type ICriticalHitResolvedPayload,
   type ILocationBreachedPayload,
+  type IPilotHitPayload,
   type IUnitGameState,
   type VehicleArmorLocation,
 } from '@/types/gameplay';
@@ -26,6 +27,7 @@ import type {
 import type { D6Roller } from './diceTypes';
 
 import { hitTrooper } from './battlearmor/swarmDislodge';
+import { burnedAgain } from './causticAir';
 import { buildDefaultComponentDamageState } from './componentDamage';
 import { applyActuatorHit } from './criticalHitResolution/actuatorEffects';
 import { ENGINE_DESTRUCTION_THRESHOLD } from './criticalHitResolution/constants';
@@ -97,7 +99,8 @@ function canBreach(unit: IUnitGameState, location: string): boolean {
 /**
  * The breach checks owed for the events from `fromEvent` on: every location
  * that took damage, and a HarJel system hit by a critical (no roll,
- * TWGameManager.java:20916). Draws no dice in air that does no harm there.
+ * TWGameManager.java:20916). With them comes the second wound of a pilot hit in
+ * the cockpit. Draws no dice in air that does no harm there.
  */
 export function withHullBreaches(
   session: IGameSession,
@@ -123,6 +126,8 @@ export function withHullBreaches(
         isHarJelEquipment(hit as unknown as ICriticalSlotEntry)
       )
         next = breach(next, hit.unitId, baseLocation(hit.location));
+    } else if (event.type === GameEventType.PilotHit) {
+      next = burnedAgain(next, event.payload as IPilotHitPayload, d6Roller);
     }
   }
   return next;

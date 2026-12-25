@@ -8,12 +8,16 @@ import type {
   AirTaintKind,
   IGameCreatedPayload,
   IGameSession,
+  IPilotHitPayload,
   IUnitDestroyedPayload,
 } from '@/types/gameplay';
 
 import { GameEventType } from '@/types/gameplay';
 import { createEnvironmentalConditions } from '@/utils/gameplay/environmentalModifiers';
-import { createDamageAppliedEvent } from '@/utils/gameplay/gameEvents';
+import {
+  createDamageAppliedEvent,
+  createPilotHitEvent,
+} from '@/utils/gameplay/gameEvents';
 import {
   appendEvent,
   hydrateGameSessionFromEvents,
@@ -27,8 +31,15 @@ import { expectReloads } from './expectReloads';
 const ATLAS = 'battlemechs/2-star-league/standard/Atlas AS7-D';
 const CAVALIER = 'battlearmor/Cavalier Battle Armor [Laser](Sqd4)';
 const ELEMENTAL = 'battlearmor/Elemental Battle Armor [Laser](Sqd5)';
+const FIGHTER = 'aerospace/Ahab AHB-443';
 /** May fight in toxic air. */
 const SEALED = 'vehicles/Rommel Tank (Sealed)';
+
+interface IWound {
+  readonly source?: IPilotHitPayload['source'];
+  readonly wounds?: number;
+  readonly die?: number;
+}
 
 const battle = (target: string, taint?: AirTaint, taintKind?: AirTaintKind) =>
   catalogBattle(ATLAS, 3, target, [], {
@@ -199,6 +210,84 @@ describe('a hit on a battle armor suit', () => {
     for (const trooper of [1, 2, 3, 4])
       session = struck(session, `trooper_${trooper}`, { die: 6 }).after;
     expect(session.currentState.units.target.destroyed).toBe(true);
+  });
+});
+
+describe('a wound taken in the cockpit', () => {
+  /** The pilot's wounds after a first one from `source`, and the dice drawn. */
+  const wounded = (
+    unit: string,
+    taint: AirTaint,
+    kind: AirTaintKind,
+    { source = 'head_hit', wounds = 1, die = 6 }: IWound = {},
+  ) => {
+    const session = battle(unit, taint, kind).session.getSession();
+    const from = session.events.length;
+    const { turn, phase } = session.currentState;
+    const hit = appendEvent(
+      session,
+      createPilotHitEvent({
+        gameId: session.id,
+        sequence: from,
+        turn,
+        phase,
+        unitId: 'target',
+        wounds,
+        totalWounds: wounds,
+        source,
+        consciousnessCheckRequired: false,
+      }),
+    );
+    let drawn = 0;
+    const after = withHullBreaches(hit, from, () => {
+      drawn++;
+      return die;
+    });
+    // Where an aircraft flies is set by hand, so its log does not say it.
+    if (unit !== FIGHTER) expectReloads(after);
+    const { target } = after.currentState.units;
+    return {
+      drawn,
+      wounds: target.pilotWounds,
+      conscious: target.pilotConscious,
+      destroyed: target.destroyed ?? false,
+      sources: after.events
+        .slice(from + 1)
+        .filter(({ type }) => type === GameEventType.PilotHit)
+        .map(({ payload }) => (payload as IPilotHitPayload).source),
+    };
+  };
+
+  it('is one more in caustic air', () => {
+    for (const taint of ['tainted', 'toxic'] as const) {
+      const hit = wounded(ATLAS, taint, 'caustic');
+      expect(hit.wounds).toBe(2);
+      expect(hit.sources).toEqual(['caustic_air']);
+      expect(hit.conscious).toBe(true);
+      expect(hit.drawn).toBe(2);
+      expect(wounded(ATLAS, taint, 'caustic', { die: 1 }).conscious).toBe(
+        false,
+      );
+      expect(wounded(ATLAS, taint, 'poison').wounds).toBe(1);
+    }
+  });
+
+  it('counts for a crew critical of an aircraft, and not for a fall', () => {
+    const fighter = (source: IPilotHitPayload['source']) =>
+      wounded(FIGHTER, 'tainted', 'caustic', { source }).wounds;
+    expect(fighter('crew_critical')).toBe(2);
+    expect(fighter('ammo_explosion')).toBe(1);
+    expect(
+      wounded(ATLAS, 'tainted', 'caustic', { source: 'fall' }).wounds,
+    ).toBe(1);
+  });
+
+  it('can be the last one, and does nothing to the dead', () => {
+    const last = wounded(ATLAS, 'tainted', 'caustic', { wounds: 5 });
+    expect([last.wounds, last.destroyed]).toEqual([6, true]);
+    expect(wounded(ATLAS, 'tainted', 'caustic', { wounds: 6 }).sources).toEqual(
+      [],
+    );
   });
 });
 
