@@ -7,6 +7,8 @@ import {
   criticalHitEvent,
   ammoExplosionEvent,
   pilotHitEvent,
+  createEvent,
+  GameEventType,
   type BattleState,
   type KeyMomentDetectorTestContext,
 } from './KeyMomentDetector.test-helpers';
@@ -119,9 +121,26 @@ export function runKeyMomentTier2Tests({
     });
 
     describe('pilot-kill', () => {
-      it('detects consciousness check failure', () => {
+      it('does not call a knocked-out pilot killed', () => {
         const state = createStandardBattleState();
         const events = [pilotHitEvent('timberwolf', false)];
+
+        const moments = getDetector().detect(events, state);
+
+        expect(moments.find((m) => m.type === 'pilot-kill')).toBeUndefined();
+      });
+
+      it('detects the sixth wound, which kills without a check', () => {
+        const state = createStandardBattleState();
+        const events = [
+          createEvent(GameEventType.PilotHit, {
+            unitId: 'timberwolf',
+            wounds: 1,
+            totalWounds: 6,
+            source: 'head_hit',
+            consciousnessCheckRequired: false,
+          }),
+        ];
 
         const moments = getDetector().detect(events, state);
 

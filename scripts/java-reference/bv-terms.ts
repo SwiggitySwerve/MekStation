@@ -235,9 +235,8 @@ function checkBattleArmor(terms: JsonObject, base: number): void {
     );
     const values = reconstruct(trooper, false);
     for (const [key, value] of Object.entries(values)) {
-      // Python joins the index, a number, to text here, so its own TypeError is the message.
       if (!isClose(value, numberOf(field(trooper, key))))
-        throw new CheckError('can only concatenate str (not "int") to str');
+        throw new CheckError(`reconstruction ${prefix}${key}`);
     }
     return values.baseBV ?? 0;
   });

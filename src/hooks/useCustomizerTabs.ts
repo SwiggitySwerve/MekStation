@@ -1,9 +1,9 @@
 /**
  * useCustomizerTabs hook
  *
- * Per-type tab state management for the customizer.  Wraps activeTab,
- * dirtyTabs, and validationError tracking so every per-type customizer stays
- * thin: it delegates all tab-state logic here.
+ * Per-type tab state management for the customizer.  Wraps activeTab and
+ * dirtyTabs tracking so every per-type customizer stays thin: it delegates all
+ * tab-state logic here.
  */
 
 import { useState, useCallback, useLayoutEffect, useRef } from 'react';
@@ -43,8 +43,8 @@ export interface UseCustomizerTabsResult<TState> {
   setActiveTab: (tabId: string) => void;
 
   /**
-   * Set of tab ids that have un-saved field changes.
-   * The tab bar renders a dirty marker (• or *) on each dirty tab.
+   * Set of tab ids that have un-saved field changes. Leaving such a tab asks
+   * for confirmation first.
    */
   dirtyTabs: Set<string>;
 
@@ -56,22 +56,6 @@ export interface UseCustomizerTabsResult<TState> {
 
   /** Clear all dirty state (call after unit-wide save) */
   clearAllDirty: () => void;
-
-  /**
-   * Map of tab ids whose fields currently fail validation to the rule code of
-   * the first failing constraint.  The tab bar renders an error dot on each
-   * errored tab with an ARIA label naming the rule code, satisfying Spec
-   * § Requirement: Validation Error Markers — "an ARIA label naming the
-   * failing rule (`VAL-VEHICLE-ARMOR-MAX`)".
-   */
-  errorTabs: Map<string, string>;
-
-  /**
-   * Replace the full map of tabs with validation errors.
-   * Call with a Map of tab ids → rule codes after each validation pass.
-   * Tabs not present in the map are considered error-free.
-   */
-  setErrorTabs: (tabErrors: Map<string, string>) => void;
 
   /**
    * True when the active tab id is not present in visibleSpecs (e.g. the
@@ -112,9 +96,6 @@ export function useCustomizerTabs<TState>({
 
   const [activeTab, setActiveTabRaw] = useState<string>(defaultTabId);
   const [dirtyTabs, setDirtyTabs] = useState<Set<string>>(new Set());
-  const [errorTabs, setErrorTabsState] = useState<Map<string, string>>(
-    new Map(),
-  );
 
   const { requestConfirmation } = useCustomizerConfirmation();
   const committed = useRef({
@@ -191,10 +172,6 @@ export function useCustomizerTabs<TState>({
     setDirtyTabs(new Set());
   }, []);
 
-  const setErrorTabs = useCallback((tabErrors: Map<string, string>) => {
-    setErrorTabsState(tabErrors);
-  }, []);
-
   const activeTabIsHidden = !visibleSpecs.some((s) => s.id === activeTab);
 
   return {
@@ -205,8 +182,6 @@ export function useCustomizerTabs<TState>({
     markDirty,
     clearDirty,
     clearAllDirty,
-    errorTabs,
-    setErrorTabs,
     activeTabIsHidden,
   };
 }

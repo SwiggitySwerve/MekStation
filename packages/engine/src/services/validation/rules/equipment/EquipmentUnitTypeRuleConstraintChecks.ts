@@ -41,11 +41,6 @@ const EQUIPMENT_INCOMPATIBILITIES: readonly IEquipmentIncompatibility[] = [
     reason: 'Standard TSM cannot be combined with Industrial TSM',
   },
   {
-    source: EquipmentBehaviorFlag.Stealth,
-    incompatibleWith: [EquipmentBehaviorFlag.HeatSink],
-    reason: 'Stealth armor has special heat sink requirements',
-  },
-  {
     source: EquipmentBehaviorFlag.C3s,
     incompatibleWith: [EquipmentBehaviorFlag.C3i],
     reason: 'C3 Slave cannot be combined with C3 Improved',

@@ -112,9 +112,6 @@ export function computeFixedWingSupportWeight(
         totalArmorPoints: fws.totalArmorPoints,
         barRating: fws.barRating,
         armorTechRating: fws.armorTechRating,
-        ...(fws.patchworkArmors !== undefined
-          ? { patchworkArmors: fws.patchworkArmors }
-          : {}),
         fuelTonnage,
         equipment: fws.equipment,
         transporters: fws.transporters,

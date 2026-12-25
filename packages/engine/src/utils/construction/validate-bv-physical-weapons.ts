@@ -102,12 +102,7 @@ function normalizePhysicalWeaponSlot(slotLower: string): string {
 }
 
 function classifyVibroblade(slot: string): PhysicalWeaponType | null {
-  if (
-    !slot.includes('vibroblade') &&
-    slot !== 'islargevibroblade' &&
-    slot !== 'ismediumvibroblade' &&
-    slot !== 'issmallvibroblade'
-  ) {
+  if (!slot.includes('vibroblade')) {
     return null;
   }
 

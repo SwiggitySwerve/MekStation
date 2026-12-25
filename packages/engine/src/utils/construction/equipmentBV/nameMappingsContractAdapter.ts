@@ -29,7 +29,7 @@
  *    retained from an earlier two-tier dictionary layout. The legacy
  *    block is dropped here so the adapter return matches the simpler
  *    `NameMappingsSource` shape `loadNameMappings` already expected.
- *  - On failure the adapter throws `NameMappingsContractParseError`
+ *  - On failure the adapter throws an `Error`
  *    with the first 5 Zod issue paths so a CI log can pinpoint the
  *    offending alias entry without re-running the parse.
  *
@@ -42,42 +42,10 @@ import { NameMappingsContract } from '@/types/contracts';
 import type { NameMappingsSource } from './types';
 
 /**
- * Thrown when `parseNameMappings` cannot validate input against
- * `NameMappingsContract`. Carries the Zod issue list (first 5) so test
- * output and CI logs can pinpoint the offending field without re-running
- * the parse.
- */
-class NameMappingsContractParseError extends Error {
-  /** First 5 Zod issues, preserved verbatim for debugging. */
-  readonly issues: ReadonlyArray<{
-    readonly path: string;
-    readonly message: string;
-  }>;
-
-  constructor(
-    issues: ReadonlyArray<{
-      readonly path: string;
-      readonly message: string;
-    }>,
-    sourceLabel: string,
-  ) {
-    const summary = issues
-      .slice(0, 5)
-      .map((issue) => `  ${issue.path || '<root>'}: ${issue.message}`)
-      .join('\n');
-    super(
-      `parseNameMappings: NameMappingsContract.safeParse failed for ${sourceLabel}:\n${summary}`,
-    );
-    this.name = 'NameMappingsContractParseError';
-    this.issues = issues;
-  }
-}
-
-/**
  * Parse arbitrary JSON through `NameMappingsContract` and return the
  * boundary-shape mapping usable by `loadNameMappings`.
  *
- * Throws `NameMappingsContractParseError` on validation failure.
+ * Throws an `Error` on validation failure.
  * Successful parses produce a value compatible with `NameMappingsSource`:
  * the Zod-inferred shape is structurally identical (optional `$schema`
  * plus a string-valued catchall), so the boundary is statically sound
@@ -94,11 +62,13 @@ export function parseNameMappings(
 ): NameMappingsSource {
   const result = NameMappingsContract.safeParse(json);
   if (!result.success) {
-    const issues = result.error.issues.map((issue) => ({
-      path: issue.path.join('.'),
-      message: issue.message,
-    }));
-    throw new NameMappingsContractParseError(issues, sourceLabel);
+    const summary = result.error.issues
+      .slice(0, 5)
+      .map((issue) => `  ${issue.path.join('.') || '<root>'}: ${issue.message}`)
+      .join('\n');
+    throw new Error(
+      `parseNameMappings: NameMappingsContract.safeParse failed for ${sourceLabel}:\n${summary}`,
+    );
   }
   // Strip the legacy nested `mappings` block — it's a `Record<string,
   // string>` and isn't assignable to NameMappingsSource's

@@ -18,10 +18,8 @@ import { useGameplayStore } from '@/stores/useGameplayStore';
 import { GamePhase, type ITacticalCommandContext } from '@/types/gameplay';
 
 import { CombatPlanningPanel } from '../CombatPlanningPanel';
-import {
-  buildCommandRegistry,
-  buildWeaponAttackCommands,
-} from '../TacticalActionDock';
+import { buildWeaponAttackCommands } from '../TacticalActionDock/commands/weaponAttackCommands';
+import { buildCommandRegistry } from '../TacticalActionDock/useCommandRegistry';
 
 function ctx(
   overrides: Partial<ITacticalCommandContext> = {},

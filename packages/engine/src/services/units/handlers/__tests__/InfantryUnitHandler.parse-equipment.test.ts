@@ -6,13 +6,10 @@
 
 import type { IBlkDocument } from '@/types/formats/BlkFormat';
 
-import { SquadMotionType } from '@/types/unit/BaseUnitInterfaces';
-import { UnitType } from '@/types/unit/BattleMechInterfaces';
 import {
   InfantryArmorKit,
   InfantrySpecialization,
 } from '@/types/unit/PersonnelInterfaces';
-import { calculateInfantryBVFromUnit } from '@/utils/construction/infantry';
 
 import {
   type InfantryUnitHandler,
@@ -22,7 +19,6 @@ import {
 import {
   createMockBlkDocument,
   createJumpInfantryDocument,
-  createMechanizedInfantryDocument,
   createFieldGunInfantryDocument,
   createAntiMechInfantryDocument,
   createAugmentedInfantryDocument,

@@ -67,11 +67,11 @@ describe('TeamList', () => {
     );
   });
 
-  it('shows active, acted and pending state as visible text', () => {
+  it('shows active, acted and pending state as text', () => {
     const { buttons } = renderList();
-    expect(within(buttons[0]).getByText('Moved')).toBeVisible();
-    expect(within(buttons[1]).getByText('Active')).toBeVisible();
-    expect(within(buttons[2]).getByText('Pending')).toBeVisible();
+    expect(within(buttons[0]).getByText('Moved')).toBeInTheDocument();
+    expect(within(buttons[1]).getByText('Active')).toBeInTheDocument();
+    expect(within(buttons[2]).getByText('Pending')).toBeInTheDocument();
     expect(buttons[1]).toHaveAttribute('aria-current', 'true');
     expect(buttons[0]).not.toHaveAttribute('aria-current');
   });

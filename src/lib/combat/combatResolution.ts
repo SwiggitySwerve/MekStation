@@ -84,16 +84,3 @@ export async function finalize(
   }
   return report;
 }
-
-// =============================================================================
-// Namespace export
-// =============================================================================
-
-/**
- * Namespace bundle so callers can write `combatResolution.finalize(...)`
- * matching the spec's wording. Pure cosmetic — the named export above
- * is the canonical entry point.
- */
-export const combatResolution = {
-  finalize,
-};

@@ -9,13 +9,13 @@ import type { SerializedCampaign } from '@/types/campaign/SerializedCampaign';
 
 import { CURRENT_CAMPAIGN_SCHEMA_VERSION } from '@/lib/campaign/persistence/campaignMigration';
 import { matchesAssignment } from '@/services/campaignPersistence/CampaignUnitConstructionStore';
+import { ENCOUNTER_OPENINGS_TABLE } from '@/services/encounter/EncounterOpeningReceipt';
 import { HOSTED_ENCOUNTER_LINKS_TABLE } from '@/services/encounter/HostedEncounterLink';
 import { parseRosterUnitSource } from '@/types/campaign/RosterUnitSource';
 import { itemAt } from '@/utils/indexed';
 
 import { canonicalJson, sha256Hex } from '../sqlite/sqliteCanonical';
 import { customDesignId, type IDesignIndex } from './designLinks';
-import { ENCOUNTER_OPENINGS_TABLE } from './encounterLinks';
 import {
   RULE_DECISIONS_TABLE,
   RULE_RECEIPTS_TABLE,

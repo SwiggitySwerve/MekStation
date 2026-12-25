@@ -1,14 +1,7 @@
 import * as H from './TacticalCommandShell.test-helpers';
 
-const {
-  ShellSlot,
-  TacticalCommandShell,
-  act,
-  render,
-  renderHook,
-  useShellSlotRegistryContext,
-  useTacticalShell,
-} = H;
+const { TacticalCommandShell, act, render, useTacticalShell } = H;
+
 describe('TacticalCommandShell — PR-C: state + updateState', () => {
   function ProbeState({
     probe,

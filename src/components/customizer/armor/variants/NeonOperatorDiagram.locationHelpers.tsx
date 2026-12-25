@@ -19,7 +19,6 @@ export interface NeonArmorValues {
 }
 
 export interface NeonGeometry {
-  frontSectionHeight: number;
   frontCenterY: number;
   rearCenterY: number;
   dividerY: number;
@@ -31,7 +30,6 @@ export interface NeonColors {
   frontColor: string;
   rearColor: string;
   glowColor: string;
-  fillOpacity: number;
   frontRingColor: string;
   rearRingColor: string;
 }
@@ -58,7 +56,6 @@ export function resolveNeonColors(
     frontColor,
     rearColor,
     glowColor,
-    fillOpacity: isHovered ? 0.4 : 0.25,
     frontRingColor: glowColor,
     rearRingColor: isHovered ? lightenColor(rearColor, 0.2) : rearColor,
   };
@@ -73,7 +70,6 @@ export function resolveNeonGeometry(
   const dividerY = position.y + frontSectionHeight;
 
   return {
-    frontSectionHeight,
     frontCenterY: position.y + frontSectionHeight / 2,
     rearCenterY: dividerY + rearSectionHeight / 2,
     dividerY,

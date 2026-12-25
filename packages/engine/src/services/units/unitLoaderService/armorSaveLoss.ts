@@ -21,25 +21,7 @@ export interface IArmorSaveLoss {
     readonly type: string;
   }[];
   readonly consequence: string;
-  readonly evidence?: {
-    readonly unit: string;
-    readonly source: string;
-    readonly testFile: string;
-    readonly testName: string;
-  };
 }
-
-const patchworkConsequence = {
-  consequence: 'BV can change after saving and reopening.',
-  evidence: {
-    unit: 'Zeus-X ZEU-X',
-    source: 'parity-R2/phase3-patchwork/SAVE-REOPEN.md',
-    testFile:
-      'src/components/customizer/shared/__tests__/armorSaveLoss.test.tsx',
-    testName:
-      'keeps Patchwork source identity and per-location types through save/reopen',
-  },
-} as const;
 
 export type IReadOnlyArmor = Pick<IArmorSaveLoss, 'sourceType' | 'locations'>;
 
@@ -77,9 +59,10 @@ export function getArmorSaveDiagnostics(
       sourceType: armor.type,
       message: `This draft cannot retain ${armor.type} armor. Saving will replace it with ${ArmorTypeEnum.STANDARD} armor. Displayed weight and BV may differ from the original.`,
       locations,
-      ...(armor.type === 'PATCHWORK'
-        ? patchworkConsequence
-        : { consequence: 'Effect on the unit not established.' }),
+      consequence:
+        armor.type === 'PATCHWORK'
+          ? 'BV can change after saving and reopening.'
+          : 'Effect on the unit not established.',
     },
   };
 }

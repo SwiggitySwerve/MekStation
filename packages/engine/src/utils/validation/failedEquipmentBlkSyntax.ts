@@ -84,7 +84,8 @@ function isSuperHeavyTank(document: IBlkDocument): boolean {
   if (motion === 'hover') return weight > 50;
   if (motion === 'naval' || motion === 'submarine') return weight > 300;
   if (motion === 'tracked') return weight > 100;
-  if (motion === 'wheeled' || motion === 'wige') return weight > 80;
+  // MegaMek reads "glider" as WiGE (EntityMovementMode.java, parseFromString).
+  if (['wheeled', 'wige', 'glider'].includes(motion)) return weight > 80;
   return false;
 }
 

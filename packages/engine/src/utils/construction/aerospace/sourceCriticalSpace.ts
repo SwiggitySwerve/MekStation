@@ -13,16 +13,14 @@
 
 import type { IBlkDocument } from '@/types/formats/BlkFormat';
 
-import { readBlkFieldLines } from '@/services/conversion/blkConstructionFields';
 import { parseJavaInt } from '@/services/conversion/BlkParserService.helpers';
-import { isClanSourceChassis } from '@/services/conversion/ValueMappings';
 import { JAVA_PRIMITIVE_FIGHTER_ARMOR_CODE } from '@/types/construction/ArmorIntroduction';
-import { isClanTechLevel } from '@/types/formats/ArmorTechSide';
 import { entryAt } from '@/utils/indexed';
 
 import { hasKnownChassisTechBase } from './aerospacePayloadLookup';
 import { getAerospaceSlotsPerArc } from './aerospaceVariableMass';
 import { computeAerospaceEngineRating } from './engineRating';
+import { readTagString, resolveUniformArmorClan } from './sourceArmor';
 import {
   resolveAerospaceChassisFamily,
   type AerospaceFighterChassisFamily,
@@ -129,44 +127,21 @@ const PATCHWORK_SLOTS_CV_FTR: Readonly<Record<number, number>> = {
   27: 1, // T_ARMOR_FERRO_ALUM_PROTO (:652)
 };
 
-function readTagString(
-  rawTags: Record<string, string | string[]>,
-  key: string,
-): string | undefined {
-  return readBlkFieldLines(rawTags, key)[0];
-}
-
+/** The shared tech side, but never guessed for an unknown chassis type. */
 function resolveUniformArmorClanSide(
   source: TestAeroArmorSpaceSource,
-):
-  | { readonly ok: true; readonly clan: boolean }
-  | { readonly ok: false; readonly reason: string } {
-  const rawLevel = readTagString(source.rawTags, 'armor_tech_level');
-  if (rawLevel !== undefined) {
-    const level = parseJavaInt(rawLevel);
-    return level === undefined
-      ? { ok: false, reason: `Invalid armor_tech_level tag: ${rawLevel}` }
-      : { ok: true, clan: isClanTechLevel(level) };
-  }
-  if (source.armorTech !== undefined) {
-    return Number.isInteger(source.armorTech)
-      ? { ok: true, clan: isClanTechLevel(source.armorTech) }
-      : { ok: false, reason: `Invalid armorTech value: ${source.armorTech}` };
-  }
-  const rawTech = readTagString(source.rawTags, 'armor_tech');
-  if (rawTech !== undefined) {
-    const level = parseJavaInt(rawTech);
-    return level === undefined
-      ? { ok: false, reason: `Invalid armor_tech tag: ${rawTech}` }
-      : { ok: true, clan: isClanTechLevel(level) };
-  }
-  if (!hasKnownChassisTechBase(source.type)) {
+): ReturnType<typeof resolveUniformArmorClan> {
+  const stated =
+    readTagString(source.rawTags, 'armor_tech_level') !== undefined ||
+    source.armorTech !== undefined ||
+    readTagString(source.rawTags, 'armor_tech') !== undefined;
+  if (!stated && !hasKnownChassisTechBase(source.type)) {
     return {
       ok: false,
       reason: `Cannot determine armor tech side for unknown chassis type "${source.type}"`,
     };
   }
-  return { ok: true, clan: isClanSourceChassis(source.type) };
+  return resolveUniformArmorClan(source);
 }
 
 function resolveArmorCode(

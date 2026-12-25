@@ -58,4 +58,4 @@ export {
 } from './systemFactories';
 
 // Phase checks
-export { checkPhaseDamagePSR, isGyroDestroyed } from './phaseChecks';
+export { checkPhaseDamagePSR } from './phaseChecks';

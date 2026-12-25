@@ -116,6 +116,15 @@ describe('campaign command pipeline', () => {
     expect(probe.state.balance).toBe(899_999);
   });
 
+  it('answers duplicate to a retry the campaign can no longer afford', async () => {
+    const first = await run(spend(1_000_000), 'cmd-all');
+    expect(first.kind).toBe('committed');
+
+    const retry = await run(spend(1_000_000), 'cmd-all');
+
+    expect(retry).toEqual({ kind: 'duplicate', commandId: 'cmd-all' });
+  });
+
   it('refuses to run at all on a blocked campaign', async () => {
     const result = await executeCampaignCommand(
       {

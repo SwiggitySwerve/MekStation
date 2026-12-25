@@ -11,6 +11,7 @@ import { GyroType } from '@/types/construction/GyroType';
 import { HeatSinkType } from '@/types/construction/HeatSinkType';
 import { InternalStructureType } from '@/types/construction/InternalStructureType';
 import { MechConfiguration } from '@/types/unit/BattleMechInterfaces';
+import { calculateArmorWeight } from '@/utils/construction/armorCalculations';
 import {
   calculateInternalStructure,
   calculateEngine,
@@ -21,9 +22,16 @@ import {
 import {
   validateTonnage,
   calculateArmor,
-  calculateStructuralWeight,
+  getMechWeightBreakdown,
 } from '@/utils/construction/constructionRules/tonnage';
 import { validateConstruction } from '@/utils/construction/constructionRules/validation';
+
+/** Structural mass of a build, from the breakdown the editor also reads. */
+const structuralWeight = (config: MechBuildConfig): number =>
+  getMechWeightBreakdown(
+    config,
+    calculateArmorWeight(config.totalArmorPoints, config.armorType),
+  ).weights.totalStructuralWeight;
 
 describe('Construction Rules', () => {
   /**
@@ -58,8 +66,8 @@ describe('Construction Rules', () => {
     (configuration, jumpMP, mass) => {
       const base = createValidConfig();
       const config = createValidConfig({ configuration, jumpMP });
-      const baseline = calculateStructuralWeight(base);
-      expect(calculateStructuralWeight(config)).toBe(baseline + mass);
+      const baseline = structuralWeight(base);
+      expect(structuralWeight(config)).toBe(baseline + mass);
       expect(validateConstruction(config).totalWeight).toBe(baseline + mass);
       expect(validateConstruction(config).remainingTonnage).toBe(
         base.tonnage - baseline - mass,
@@ -73,9 +81,7 @@ describe('Construction Rules', () => {
       const original = createValidConfig();
       const invalid = createValidConfig({ jumpMP });
       expect(validateConstruction(invalid).isValid).toBe(false);
-      expect(calculateStructuralWeight(invalid)).toBe(
-        calculateStructuralWeight(original),
-      );
+      expect(structuralWeight(invalid)).toBe(structuralWeight(original));
     },
   );
 
@@ -363,12 +369,12 @@ describe('Construction Rules', () => {
   });
 
   // ============================================================================
-  // calculateStructuralWeight
+  // Structural weight
   // ============================================================================
-  describe('calculateStructuralWeight', () => {
+  describe('structural weight', () => {
     it('should sum all structural component weights', () => {
       const config = createValidConfig();
-      const weight = calculateStructuralWeight(config);
+      const weight = structuralWeight(config);
 
       // Should be positive and reasonable for a 50-ton mech
       expect(weight).toBeGreaterThan(0);
@@ -381,8 +387,8 @@ describe('Construction Rules', () => {
       });
       const xlEngine = createValidConfig({ engineType: EngineType.XL_IS });
 
-      const standardWeight = calculateStructuralWeight(standardEngine);
-      const xlWeight = calculateStructuralWeight(xlEngine);
+      const standardWeight = structuralWeight(standardEngine);
+      const xlWeight = structuralWeight(xlEngine);
 
       expect(xlWeight).toBeLessThan(standardWeight);
     });
@@ -395,8 +401,8 @@ describe('Construction Rules', () => {
         internalStructureType: InternalStructureType.ENDO_STEEL_IS,
       });
 
-      const standardWeight = calculateStructuralWeight(standard);
-      const endoWeight = calculateStructuralWeight(endo);
+      const standardWeight = structuralWeight(standard);
+      const endoWeight = structuralWeight(endo);
 
       expect(endoWeight).toBeLessThan(standardWeight);
     });

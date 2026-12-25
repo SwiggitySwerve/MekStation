@@ -1,6 +1,9 @@
 import React from 'react';
 
-import { ArmorDiagramVariant } from '@/stores/useCustomizerSettingsStore';
+import {
+  ArmorDiagramVariant,
+  resolveArmorDiagramVariant,
+} from '@/stores/useCustomizerSettingsStore';
 import { MechLocation } from '@/types/construction';
 
 import type {
@@ -16,21 +19,19 @@ import {
 import {
   TacticalLocationContent,
   PremiumLocationContent,
-  MegaMekLocationContent,
 } from './LocationValidation';
 import { LocationPosition } from './MechSilhouette';
 
 export type { LocationArmorValues } from './LocationTypes';
 
 const LOCATION_CONTENT: Record<
-  ArmorDiagramVariant,
+  ReturnType<typeof resolveArmorDiagramVariant>,
   React.ComponentType<LocationContentProps>
 > = {
   'clean-tech': CleanTechLocationContent,
   'neon-operator': NeonLocationContent,
   'tactical-hud': TacticalLocationContent,
   'premium-material': PremiumLocationContent,
-  megamek: MegaMekLocationContent,
 };
 
 export interface VariantLocationProps {
@@ -59,7 +60,7 @@ export function VariantLocation({
   onHover,
 }: VariantLocationProps): React.ReactElement {
   const { current, maximum, rear = 0, rearMaximum = 1 } = data;
-  const LocationContent = LOCATION_CONTENT[variant];
+  const LocationContent = LOCATION_CONTENT[resolveArmorDiagramVariant(variant)];
   const interactionProps = {
     location,
     current,

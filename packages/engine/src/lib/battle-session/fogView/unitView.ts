@@ -248,6 +248,8 @@ const ROSTER_FIELDS = {
   unitType: 'contact',
   isAirborne: 'contact',
   boardId: 'contact',
+  // Like the start row, which every side knows.
+  startHex: 'contact',
   name: 'identified',
   unitRef: 'identified',
   tonnage: 'identified',

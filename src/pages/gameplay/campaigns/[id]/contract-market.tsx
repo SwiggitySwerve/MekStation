@@ -63,7 +63,6 @@ export default function ContractMarketPage(): React.ReactElement {
       (shellCampaign as ICampaignWithCommand).contractMarket === undefined,
   );
   const loadStatus = useCampaignLoadStatus();
-  const [, setActionTick] = useState(0);
   const [busyOfferId, setBusyOfferId] = useState<string | null>(null);
   const [actionError, setActionError] = useState<string | null>(null);
   const [negotiatingId, setNegotiatingId] = useState<string | null>(null);
@@ -97,7 +96,6 @@ export default function ContractMarketPage(): React.ReactElement {
     store.getState().updateCampaign({
       contractMarket: { offers, declinedOfferIds: [] },
     } as Partial<ICampaign>);
-    setActionTick((tick) => tick + 1);
   }, [isClient, shellCampaign, store, dayAdvanceInFlight, map]);
 
   const pendingPage = renderPendingCampaignPage(shell, CONTRACT_MARKET_LOADING);
@@ -145,7 +143,6 @@ export default function ContractMarketPage(): React.ReactElement {
       setActionError(coopAcceptRefusalMessage(refusal));
     }
     setBusyOfferId(null);
-    setActionTick((tick) => tick + 1);
   };
 
   const handleAccept = (offerId: string): void => {
@@ -155,14 +152,11 @@ export default function ContractMarketPage(): React.ReactElement {
       return;
     }
     setActionError(null);
-    setBusyOfferId(offerId);
     const result = acceptContractOffer(offerId);
-    setBusyOfferId(null);
     if (!result.applied) {
       setActionError(result.reason ?? 'The contract is no longer available.');
       return;
     }
-    setActionTick((tick) => tick + 1);
   };
 
   const handleDecline = async (offerId: string): Promise<void> => {
@@ -178,7 +172,6 @@ export default function ContractMarketPage(): React.ReactElement {
       setActionError(result.reason ?? 'The contract is no longer available.');
       return;
     }
-    setActionTick((tick) => tick + 1);
   };
 
   const feedback = renderCampaignCommandFeedback({

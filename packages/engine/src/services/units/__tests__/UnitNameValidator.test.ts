@@ -214,23 +214,6 @@ describe('UnitNameValidator', () => {
 
   describe('generateUniqueName', () => {
     it('should generate unique name by appending suffix', async () => {
-      mockCanonicalUnitService.getIndex.mockResolvedValue([
-        mockUnit({
-          id: 'canon-1',
-          chassis: 'Atlas',
-          variant: 'AS7-D',
-          name: 'Atlas AS7-D',
-        }),
-      ]);
-      mockCustomUnitService.list.mockResolvedValue([
-        mockUnit({
-          id: 'custom-1',
-          chassis: 'Atlas',
-          variant: 'AS7-D (2)',
-          name: 'Atlas AS7-D (2)',
-        }),
-      ]);
-
       // First two names are taken, third should be available
       let callCount = 0;
       mockCanonicalUnitService.getIndex.mockImplementation(() => {
@@ -273,41 +256,11 @@ describe('UnitNameValidator', () => {
     });
 
     it('should use timestamp fallback if many conflicts', async () => {
-      // Mock to always return conflicts
-      mockCanonicalUnitService.getIndex.mockResolvedValue([
-        mockUnit({
-          id: 'canon-1',
-          chassis: 'Atlas',
-          variant: 'AS7-D',
-          name: 'Atlas AS7-D',
-        }),
-      ]);
-      mockCustomUnitService.list.mockResolvedValue([
-        mockUnit({
-          id: 'custom-1',
-          chassis: 'Atlas',
-          variant: 'AS7-D (2)',
-          name: 'Atlas AS7-D (2)',
-        }),
-      ]);
-
-      // Mock validateUnitName to always return conflicts for first 100 attempts
-      const originalValidate =
-        unitNameValidator.validateUnitName.bind(unitNameValidator);
-      let attemptCount = 0;
-      jest
-        .spyOn(unitNameValidator, 'validateUnitName')
-        .mockImplementation(async (chassis, variant) => {
-          attemptCount++;
-          if (attemptCount < 100) {
-            return {
-              isValid: false,
-              isCanonicalConflict: true,
-              isCustomConflict: false,
-            };
-          }
-          return originalValidate(chassis, variant);
-        });
+      jest.spyOn(unitNameValidator, 'validateUnitName').mockResolvedValue({
+        isValid: false,
+        isCanonicalConflict: true,
+        isCustomConflict: false,
+      });
 
       const result = await unitNameValidator.generateUniqueName(
         'Atlas',

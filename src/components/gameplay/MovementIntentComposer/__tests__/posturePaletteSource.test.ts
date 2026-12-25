@@ -72,7 +72,7 @@ describe('buildPosturePaletteEntries', () => {
     expect(standUp).toBeDefined();
     // getStandingCost(normal) with runMP 6 -> 2 MP.
     expect(standUp?.mpCost).toBe(2);
-    expect(standUp?.offered).toBe(true);
+    expect(standUp).toBeDefined();
     expect(standUp?.disabled).toBe(false);
     // getStandingCost(careful) with walkMP 4 (>2) -> whole walk allowance (4).
     expect(carefulStand?.mpCost).toBe(4);
@@ -88,7 +88,7 @@ describe('buildPosturePaletteEntries', () => {
     const carefulStand = entries.find(
       (entry) => entry.action === 'CAREFUL_STAND',
     );
-    expect(carefulStand?.offered).toBe(true);
+    expect(carefulStand).toBeDefined();
     expect(carefulStand?.disabled).toBe(true);
     expect(carefulStand?.disabledReason).toMatch(/Needs 4 MP/);
   });

@@ -215,7 +215,6 @@ export function recoverCriticalSlotEntries(
       return [];
     case 'mobility':
       return recoverDistributedEnhancement(input);
-    case 'configuration-system':
     case 'unclassified':
       return [];
   }

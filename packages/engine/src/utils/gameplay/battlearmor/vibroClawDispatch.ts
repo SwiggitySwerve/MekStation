@@ -19,7 +19,10 @@
  * physical to-hit gate is a recorded parity delta for a future change.
  */
 
-import type { IGameSession } from '@/types/gameplay/GameSessionInterfaces';
+import type {
+  IGameSession,
+  IUnitGameState,
+} from '@/types/gameplay/GameSessionInterfaces';
 import type { D6Roller } from '@/utils/gameplay/diceTypes';
 
 import { type CombatLocation, FiringArc } from '@/types/gameplay';
@@ -64,13 +67,9 @@ interface IVibroClawDispatchInput {
 
 // Per-type combat-state kinds whose damage routes through their own
 // pipelines — out of v1 dispatch scope.
-const UNSUPPORTED_TARGET_KINDS = new Set([
-  'vehicle',
-  'proto',
-  'squad',
-  'aero',
-  'infantry',
-]);
+const UNSUPPORTED_TARGET_KINDS = new Set<
+  NonNullable<IUnitGameState['combatState']>['kind']
+>(['vehicle', 'proto', 'squad', 'aero', 'platoon']);
 
 /**
  * Validate, resolve, and apply one vibro-claw attack. Rejections return a
