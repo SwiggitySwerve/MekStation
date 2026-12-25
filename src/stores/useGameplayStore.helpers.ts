@@ -29,6 +29,7 @@ import {
   shouldWaitForAnimations,
   waitForAnimationQueueDrain,
 } from './useGameplayStore.phaseAnimation';
+import { withWeaponsAboard } from './weaponStatus';
 export {
   handleActionLogic,
   type IGameplayActionPayload,
@@ -258,7 +259,7 @@ function deriveSelectableWeaponTargetIds(
     optionalRules: config?.optionalRules,
     environmentalConditions: config?.environmentalConditions,
     grid,
-    unitWeapons: storeState.unitWeapons,
+    unitWeapons: withWeaponsAboard(storeState.unitWeapons, currentState.units),
   });
 }
 

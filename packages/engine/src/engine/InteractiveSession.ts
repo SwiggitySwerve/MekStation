@@ -62,6 +62,7 @@ import {
   type IUnitOrderChoice,
   type UnitOrder,
 } from '@/types/gameplay/GameSessionInterfaces';
+import { weaponsAboard } from '@/utils/gameplay/aerospace/podWeapons';
 import { chooseArrivalHex } from '@/utils/gameplay/arrivalHex';
 import {
   dispatchVibroClawAttack,
@@ -373,6 +374,8 @@ export class InteractiveSession
   }
 
   private createRuntimeContext(): IInteractiveSessionRuntimeContext {
+    const armedNow = () =>
+      weaponsAboard(this.weaponsByUnit, this.session.currentState.units);
     const adoptSession = (session: IGameSession): void => {
       const previousSession = this.session;
       this.session = this.localRandom
@@ -390,7 +393,10 @@ export class InteractiveSession
     };
     return {
       gameConfig: this.gameConfig,
-      weaponsByUnit: this.weaponsByUnit,
+      // An aircraft takes weapons aboard as it takes off.
+      get weaponsByUnit() {
+        return armedNow();
+      },
       movementByUnit: this.movementByUnit,
       gunneryByUnit: this.gunneryByUnit,
       pilotingByUnit: this.pilotingByUnit,

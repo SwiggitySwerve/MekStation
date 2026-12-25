@@ -29,7 +29,13 @@ beforeEach(() => {
 it('offers a bomb to no unit: it is stocked, never mounted', async () => {
   const service = getEquipmentLookupService();
   await service.initialize();
-  for (const id of ['bomb-he', 'bomb-cluster']) {
+  for (const id of [
+    'bomb-he',
+    'bomb-cluster',
+    'bomb-laser-guided',
+    'bomb-inferno',
+    'bomb-thunder',
+  ]) {
     expect(service.getById(id)?.category).toBe(EquipmentCategory.AMMUNITION);
     for (const type of Object.values(UnitType))
       expect(
