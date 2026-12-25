@@ -63,7 +63,7 @@ import {
   prepareEventForSerialization,
   UnreadableStoredEventError,
 } from '@/utils/gameplay/gameEvents/serialization';
-import { unitsAndReinforcements } from '@/utils/gameplay/gameState/reinforcementState';
+import { battleUnits } from '@/utils/gameplay/gameState/reinforcementState';
 import { closedToGmCorrections } from '@/utils/gameplay/gmCorrectionRules';
 import { pendingInitiativeWinner } from '@/utils/gameplay/turnSequence';
 
@@ -648,7 +648,7 @@ async function refuseForeignUnitCommand(
   if (verifiedPrincipalId === SERVER_INTERNAL_INTENT_CALLER) return null;
   const { intent } = envelope;
   const session = ctx.session.getSession();
-  const units = unitsAndReinforcements(session.currentState);
+  const units = battleUnits(session.currentState);
   const refuse = (diagnostic: string, shown?: string) =>
     // Match unknown-unit and engine refusals: ownership must not reveal a hidden unit's existence.
     rejectCommand(ctx, envelope, viewer, 'INVALID_INTENT', diagnostic, shown);
@@ -748,12 +748,27 @@ async function refuseForeignUnitCommand(
   }
 
   if (coopCampaign || actorUnitId === null) return null;
-  const allowed =
-    mayCommandUnit(owners, units, actorUnitId, verifiedPrincipalId) ??
-    (!coopMission &&
-      (callerSides.length === 0 ||
-        (unitSide !== undefined && callerSides.includes(unitSide))));
-  return allowed ? null : refuse('unit-not-owned');
+  const mayOrder = (unitId: string): boolean => {
+    const side = units[unitId]?.side;
+    return (
+      mayCommandUnit(owners, units, unitId, verifiedPrincipalId) ??
+      (!coopMission &&
+        (callerSides.length === 0 ||
+          (side !== undefined && callerSides.includes(side))))
+    );
+  };
+  // Getting on is an order to the infantry too: each player commands only
+  // their own units, or those they stand in for. MegaMek differs, any unit of
+  // the side gets on (MoveStep.java:3876, Entity.java:10103). Getting off is
+  // the vehicle's alone: a teammate's platoon that a stand-in took aboard must
+  // get out.
+  const boarding =
+    intent.kind === 'Move' && intent.cargo?.kind === 'load'
+      ? intent.cargo.unitIds
+      : [];
+  return [actorUnitId, ...boarding].every(mayOrder)
+    ? null
+    : refuse('unit-not-owned');
 }
 
 /** Whether a person plays the other side, and so can agree to a claim. */

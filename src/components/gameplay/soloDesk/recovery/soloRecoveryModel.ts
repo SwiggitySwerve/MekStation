@@ -78,11 +78,6 @@ export function costLabel(cost: number): string {
   return cost > 0 ? formatCBills(cost) : 'No charge';
 }
 
-/** Calendar day of a server ISO date, shown the way the desk subtitle shows it. */
-export function dayOf(iso: string): string {
-  return iso.slice(0, 10);
-}
-
 /** Orders whose saved title puts the person elsewhere, as "What · Who". */
 const ORDER_TITLES: readonly (readonly [RegExp, string])[] = [
   [/^Rest for (?:one day|\d+ days)$/, 'Rest'],

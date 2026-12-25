@@ -421,6 +421,27 @@ export interface IUnitArrivedPayload {
   readonly turn: number;
 }
 
+/** `UnitBoarded` payload: `room` is an index into the carrier's rooms. */
+export interface IUnitBoardedPayload {
+  readonly unitId: string;
+  readonly carrierId: string;
+  readonly room: number;
+  /** What it takes of that room for as long as it is aboard. */
+  readonly space: number;
+  readonly turn: number;
+}
+
+/** `UnitGotOff` payload: where the unit stands now. */
+export interface IUnitGotOffPayload {
+  readonly unitId: string;
+  readonly carrierId: string;
+  readonly position: IHexCoordinate;
+  readonly facing: Facing;
+  readonly turn: number;
+  /** The die that let it out of its destroyed carrier; absent for an order. */
+  readonly escapeRoll?: number;
+}
+
 /**
  * Pilot ejection removes a unit from active combat without damaging the
  * chassis. Reducers keep armor/structure intact and leave `destroyed=false`.
@@ -1046,6 +1067,8 @@ export type GameEventPayload =
   | IUnitRetreatedPayload
   | IArrivalHexChosenPayload
   | IUnitArrivedPayload
+  | IUnitBoardedPayload
+  | IUnitGotOffPayload
   | IUnitEjectedPayload
   | INeuralInterfaceStateChangedPayload
   | IMotiveDamagedPayload

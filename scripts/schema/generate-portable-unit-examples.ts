@@ -109,6 +109,25 @@ function savedDefinition(source: IUnitContract, family: UnitFamily) {
   }
 }
 
+/** The document as the repository's formatter prints it. */
+export function formatPortableUnitExample(
+  family: UnitFamily,
+  document: string,
+): string {
+  const formatted = spawnSync(
+    process.execPath,
+    [
+      path.join(process.cwd(), 'node_modules/oxfmt/bin/oxfmt'),
+      '--stdin-filepath',
+      `${family}.json`,
+    ],
+    { input: document, encoding: 'utf8' },
+  );
+  if (formatted.status !== 0)
+    throw new Error(formatted.stderr || 'Example formatting failed');
+  return formatted.stdout;
+}
+
 export async function generatePortableUnitExamples(): Promise<
   Record<UnitFamily, string>
 > {
@@ -128,24 +147,10 @@ export async function generatePortableUnitExamples(): Promise<
           sha256: createHash('sha256').update(bytes).digest('hex'),
         },
       };
-      const formatted = spawnSync(
-        process.execPath,
-        [
-          path.join(process.cwd(), 'node_modules/oxfmt/bin/oxfmt'),
-          '--stdin-filepath',
-          `${family}.json`,
-        ],
-        {
-          input: serializePortableUnitDocument(definition, {
-            id: source.id,
-            family,
-          }),
-          encoding: 'utf8',
-        },
-      );
-      if (formatted.status !== 0)
-        throw new Error(formatted.stderr || 'Example formatting failed');
-      return [family, formatted.stdout];
+      return [
+        family,
+        serializePortableUnitDocument(definition, { id: source.id, family }),
+      ];
     }),
   ) as Record<UnitFamily, string>;
 }
@@ -157,7 +162,7 @@ if (require.main === module) {
       const family = UNIT_FAMILIES.find((name) => name === process.argv[2]);
       if (!family)
         throw new Error(`Name one family: ${UNIT_FAMILIES.join(', ')}`);
-      process.stdout.write(examples[family]);
+      process.stdout.write(formatPortableUnitExample(family, examples[family]));
     })
     .catch((error: unknown) => {
       process.stderr.write(String(error) + '\n');

@@ -46,6 +46,8 @@ export interface UnitAccumulator {
   >;
   position: IHexCoordinate;
   facing: Facing;
+  /** The unit it rides in; it has no token of its own meanwhile. */
+  carrierId?: string;
   isDestroyed: boolean;
   prone: boolean;
   currentHeat: number;
@@ -194,7 +196,10 @@ export function correctTroopers(
     };
 }
 
-export function accumulatorToToken(acc: UnitAccumulator): IUnitToken {
+export function accumulatorToToken(
+  acc: UnitAccumulator,
+  passengersAboard: number,
+): IUnitToken {
   const base = {
     unitId: acc.unitId,
     name: acc.name,
@@ -228,6 +233,7 @@ export function accumulatorToToken(acc: UnitAccumulator): IUnitToken {
         ...base,
         unitType: TokenUnitType.Vehicle,
         ...acc.turrets,
+        ...(passengersAboard > 0 && { passengersAboard }),
       };
       return token;
     }

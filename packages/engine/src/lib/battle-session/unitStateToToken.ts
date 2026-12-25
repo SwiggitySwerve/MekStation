@@ -422,8 +422,14 @@ export function unitStateToToken(
           cs.state.motionType,
           cs.state.altitude,
         ),
-        // An observed-facing snapshot does not leak where a turret points now.
-        ...(fog.facing === undefined ? vehicleTurretFacings(state) : {}),
+        // An observed-facing snapshot does not leak where a turret points now,
+        // nor who got on or off since.
+        ...(fog.facing === undefined && {
+          ...vehicleTurretFacings(state),
+          ...(state.passengersAboard && {
+            passengersAboard: state.passengersAboard,
+          }),
+        }),
       };
     case 'platoon':
       return {

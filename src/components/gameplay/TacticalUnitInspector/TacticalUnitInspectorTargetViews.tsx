@@ -129,13 +129,13 @@ function TargetStatusFlags({
 export function TargetView({
   projection,
   smallUnit,
-  swarmLines = [],
+  statusLines = [],
 }: {
   readonly projection: TargetProjection;
   /** A platoon's or squad's troopers, shown to exact intel only. */
   readonly smallUnit?: React.ReactNode;
   /** Who it swarms or is swarmed by; the board shows both, at any intel. */
-  readonly swarmLines?: readonly string[];
+  readonly statusLines?: readonly string[];
 }): React.ReactElement {
   return (
     <div className="flex flex-col gap-2 p-3" data-testid="inspector-target">
@@ -147,9 +147,9 @@ export function TargetView({
         <TargetExactFields projection={projection} />
       )}
       <TargetStatusFlags projection={projection} />
-      {swarmLines.length > 0 && (
+      {statusLines.length > 0 && (
         <p className="text-xs font-medium" data-testid="inspector-swarm">
-          {swarmLines.join(' · ')}
+          {statusLines.join(' · ')}
         </p>
       )}
     </div>

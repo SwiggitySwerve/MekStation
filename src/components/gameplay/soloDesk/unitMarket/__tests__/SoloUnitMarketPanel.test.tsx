@@ -2,6 +2,7 @@ import { fireEvent, render, screen } from '@testing-library/react';
 
 import type { ISoloOperationDesk } from '@/types/campaign/SoloOperations';
 
+import { formatCampaignDate } from '@/lib/campaign/campaignCalendar';
 import { TransactionType } from '@/types/campaign/enums/TransactionType';
 import {
   UnitMarketType,
@@ -60,7 +61,7 @@ const market = {
 it('shows the price and arrival and sends only the offer id', () => {
   const { onBuy } = show(market);
   screen.getByText('900,000 C-bills (90% of new)');
-  screen.getByText('Arrives: 3025-01-04');
+  screen.getByText(`Arrives ${formatCampaignDate('3025-01-04')}`);
   fireEvent.click(screen.getByRole('button', { name: 'Buy' }));
   expect(onBuy.mock.calls).toEqual([['offer-atlas']]);
 });
