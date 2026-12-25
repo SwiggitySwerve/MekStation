@@ -7,10 +7,12 @@ import { useEffect, useRef, useState } from 'react';
 
 import type { IElectronAPI } from '@/components/settings/useElectron';
 
+import { MekStationBrand } from '@/components/common/MekStationBrand';
 import {
   importedPageData,
   type OnPercent,
 } from '@/components/settings/pageData';
+import { Button, Notice } from '@/components/ui';
 
 async function restore(api: IElectronAPI, onPercent: OnPercent): Promise<void> {
   const size = await api.getPendingPageData();
@@ -48,20 +50,69 @@ export default function DataRestorePage(): React.ReactElement {
     );
   }, []);
 
-  // The app could not even note how it went, as on a full disk. It takes the
-  // import up again at the next start.
-  if (stuck) {
-    return (
-      <p role="alert" className="text-text-theme-primary p-6 text-center">
-        The import could not be finished. Your earlier data is kept. Free some
-        disk space, then start MekStation again to continue.
-      </p>
-    );
-  }
-
   return (
-    <p role="status" className="text-text-theme-primary p-6 text-center">
-      Importing your data: {percent}%
-    </p>
+    <main className="bg-surface-deep text-text-theme-primary flex min-h-screen items-center justify-center p-6">
+      <div className="w-full max-w-md space-y-6">
+        <div className="flex justify-center">
+          <MekStationBrand />
+        </div>
+        {stuck ? <Stuck /> : <InProgress percent={percent} />}
+      </div>
+    </main>
+  );
+}
+
+function InProgress({
+  percent,
+}: {
+  readonly percent: number;
+}): React.ReactElement {
+  return (
+    <div className="space-y-3 text-center">
+      <h1 className="text-xl font-semibold">Importing Your Data</h1>
+      <div className="flex items-center gap-3">
+        <div
+          role="progressbar"
+          aria-label="Import"
+          aria-valuenow={percent}
+          aria-valuemin={0}
+          aria-valuemax={100}
+          className="bg-surface-raised h-2 flex-1 overflow-hidden rounded-full"
+        >
+          <div className="bg-accent h-full" style={{ width: `${percent}%` }} />
+        </div>
+        <span className="w-10 text-right text-sm tabular-nums">{percent}%</span>
+      </div>
+      <p className="text-text-theme-secondary text-sm">
+        MekStation opens when this is done.
+      </p>
+    </div>
+  );
+}
+
+/**
+ * The app could not even note how it went, as on a full disk. It takes the
+ * import up again at the next start.
+ */
+function Stuck(): React.ReactElement {
+  return (
+    <div className="space-y-3">
+      <Notice
+        title="The Import Is Not Finished"
+        asPageHeading
+        className="items-start"
+      >
+        <p>
+          Your earlier data is kept. MekStation goes on with the import at its
+          next start.
+        </p>
+        <p className="mt-2">If the disk is full, free some space first.</p>
+      </Notice>
+      <div className="flex justify-end">
+        <Button variant="primary" onClick={() => window.close()}>
+          Close MekStation
+        </Button>
+      </div>
+    </div>
   );
 }

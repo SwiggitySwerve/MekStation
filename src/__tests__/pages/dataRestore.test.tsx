@@ -2,7 +2,7 @@
  * The desktop restore page writes the imported browser storage and reports
  * how it went, so the app can keep or undo the import.
  */
-import { render, screen, waitFor } from '@testing-library/react';
+import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import React from 'react';
 
 import DataRestorePage from '@/pages/data-restore';
@@ -44,7 +44,14 @@ describe('data restore page', () => {
     );
     const api = show();
     // Read once to check it; writing it is the second half.
-    await screen.findByText('Importing your data: 50%');
+    await waitFor(() =>
+      expect(
+        screen.getByRole('progressbar').getAttribute('aria-valuenow'),
+      ).toBe('50'),
+    );
+    expect(
+      screen.getAllByRole('heading', { level: 1 }).map((h) => h.textContent),
+    ).toEqual(['Importing Your Data']);
     expect(seen).toEqual([...PENDING]);
     expect(api.finishPageData).not.toHaveBeenCalled();
     finish();
@@ -54,9 +61,15 @@ describe('data restore page', () => {
   it('says so when the app cannot note how it went', async () => {
     const api = show();
     api.finishPageData.mockRejectedValue(new Error('ENOSPC'));
+    const close = jest.spyOn(window, 'close').mockImplementation(() => {});
     expect((await screen.findByRole('alert')).textContent).toContain(
-      'The import could not be finished. Your earlier data is kept.',
+      'Your earlier data is kept. MekStation goes on with the import at its next start.',
     );
+    expect(
+      screen.getAllByRole('heading', { level: 1 }).map((h) => h.textContent),
+    ).toEqual(['The Import Is Not Finished']);
+    fireEvent.click(screen.getByRole('button', { name: 'Close MekStation' }));
+    expect(close).toHaveBeenCalled();
   });
 
   it('reports why the data could not be written', async () => {
