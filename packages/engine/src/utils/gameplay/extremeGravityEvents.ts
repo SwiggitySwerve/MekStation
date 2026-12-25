@@ -12,6 +12,7 @@ import { entryAt } from '@/utils/indexed';
 
 import type { IExtremeGravityCheck } from './movement/extremeGravity';
 
+import { lostThisPhase } from './criticalHitResolution/phaseLosses';
 import { resolveInternalDamage } from './damage';
 import { type D6Roller, roll2d6 } from './diceTypes';
 import { createPSRResolvedEvent, createPSRTriggeredEvent } from './gameEvents';
@@ -132,6 +133,7 @@ export function extremeGravityEvents(
       : (['left_leg', 'right_leg'] as const)) {
       const target = entryAt(current.currentState.units, unitId);
       if (target.destroyed) break;
+      const { criticalContext, ...state } = buildDamageStateFromUnit(target);
       current = appendPhysicalLocationDamage({
         session: current,
         turn,
@@ -140,7 +142,14 @@ export function extremeGravityEvents(
         sourceUnitId: unitId,
         d6Roller,
         damageResult: resolveInternalDamage(
-          { ...buildDamageStateFromUnit(target), turn },
+          {
+            ...state,
+            turn,
+            criticalContext: criticalContext && {
+              ...criticalContext,
+              lostThisPhase: lostThisPhase(current.events, unitId, turn, phase),
+            },
+          },
           location,
           damage,
           d6Roller,

@@ -37,7 +37,10 @@ it is and no build that does not know it acts on it.
 - **The enemy** is sized at launch: the saved percentage of the units the player
   sends (`selectBattleOpponents`), from the enemy faction's table where there is
   one. The percentage is the difficulty option times 85 to 120%, plus 5 points
-  for each level of enemy morale (our own rule).
+  for each level of enemy morale (our own rule). The enemy may have half as many
+  units again as the player, and at least two more (`largestEnemy`, our own
+  rule; MekHQ adds lances until the strength is met). A co-op mission with more
+  than nine player units gets a larger map (`missionMapRadius`).
 - **An engagement of the player's own** can still be launched while no battle is
   open, and counts like any other.
 - **Enemy morale** is checked on the 1st of the month
@@ -55,9 +58,9 @@ Solo operations close after one battle and keep the old rules.
 - **Ending early** (`endContract`) is a breach. Payments already received stay,
   nothing more is paid, and standing falls. It is final, and refused while a
   battle result of the contract waits to be applied.
-- **Gravity and air** of a battle are the planet's (`contractPlanetConditions`),
+- **Gravity, air and temperature** of a battle are the planet's (`contractPlanetConditions`),
   set when the battle is offered; one already offered keeps what it has. A unit
-  that would die in that air cannot be sent (`airRefusal`). The offer and the
+  that would die in that air, heat or cold cannot be sent (`airRefusal`). The offer and the
   solo campaign's deployment form show them too (`contractPlanet`).
 - **Monthly events** (`contractEventsProcessor.ts`) come on the 1st, on contracts
   with weekly battles whose enemy is not routed. Each kind in
@@ -76,6 +79,16 @@ Solo operations close after one battle and keep the old rules.
   The company may give up four steps on at most two terms, and two steps buy one
   raise, twice at most. One administrator may haggle once for each offer. A
   contract without `terms` keeps the salvage it was signed with.
+  - **Reputation** (`../reputation/companyReputation.ts`) pays for raises before
+    steps do: one for each point above 0, two at most, each on another term
+    (ContractNegotiationDialog.java:231-233, :1045-1065). The points are not
+    used up. MekHQ allows one raise for each term in all; here the raises paid
+    with steps may still go to one term. The option `reputationInBargaining` is
+    on in new campaigns and off in a save without it.
+  - The score is never saved. It is MekHQ's default system
+    (ChaosReputation.java), read from finished contracts, loans, noticed
+    executions and hire dates. A finished contract without a known result or
+    date counts for nothing, and the dashboard says so.
   - Each term of an offer is non-negotiable one time in four
     (AbstractContractGeneration.java:671-682): it can be neither raised nor
     lowered, and haggling does not move it. The one attempt can go to an

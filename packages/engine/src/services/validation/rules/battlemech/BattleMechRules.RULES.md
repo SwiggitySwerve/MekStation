@@ -59,7 +59,7 @@ Campaign refit does not consume these construction selections.
 OmniMechs. It compares each mounted ammunition definition's rules level with the
 unit's level through the existing enum comparison owner, and each illegal bin
 produces an error naming its ammunition. On an Inner Sphere design that is not
-mixed technology it also refuses Clan equipment, through
+mixed technology it also refuses Clan equipment and heat sinks, through
 `utils/construction/mixedTechnology.ts`. Missing definitions and
 non-Introductory units are outside this rule's scope. Source loading remains
 independent of construction validity.
@@ -68,7 +68,9 @@ That file owns the refusal for vehicles and aerospace craft too. At Standard and
 above MegaMek accepts the other side's equipment on a design that is not mixed,
 unless the declared level fails to cover the design for another reason
 (`TestEntity.java:1248-1303`); that whole tech-level check is not ported here.
-Engines, armor and other systems of the other side are not checked.
+A Clan engine, armor, structure, gyro or cockpit alone is accepted there too, as
+in MegaMek: such a part has no Inner Sphere date and so does not raise the
+design's lowest level (`CompositeTechLevel.java:237-269`; seen in 0.51.01.1).
 
 Pinned MegaMek `48fcb2f64`: `TestMek.java:766` calls
 `TestEntity.hasIllegalTechLevels`; `TestEntity.java:1271-1286` compares ammunition's

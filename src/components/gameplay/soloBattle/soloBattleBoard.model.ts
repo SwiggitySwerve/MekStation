@@ -18,7 +18,7 @@ import type { IPhysicalAttackOption } from '@/utils/gameplay/physicalAttacks/typ
 
 import { unitStateToToken } from '@/lib/battle-session/unitStateToToken';
 import { GameSide, MovementType } from '@/types/gameplay';
-import { isInFlight } from '@/utils/gameplay/aerospace/flightState';
+import { isInFlight } from '@/utils/gameplay/aerospace/flightStatus';
 import { hexDistance } from '@/utils/gameplay/hexMath';
 import {
   forecastAcceptedMove,

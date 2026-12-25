@@ -94,11 +94,18 @@ function reportDamage(
 
 /** Troopers a hit of `points` kills, never more than are left. */
 export function platoonLosses(
-  target: Pick<IUnitGameState, 'position' | 'abilities' | 'structure'>,
+  target: Pick<
+    IUnitGameState,
+    'position' | 'abilities' | 'structure' | 'airConditions'
+  >,
   { damageDivisor }: Pick<IInfantryCombatState, 'damageDivisor'>,
   points: number,
   grid: INativeAttackHit['grid'],
-  { areaEffect, gas }: Pick<INativeAttackHit, 'areaEffect' | 'gas'> = {},
+  {
+    areaEffect,
+    gas,
+    d6Roller,
+  }: Pick<INativeAttackHit, 'areaEffect' | 'gas' | 'd6Roller'>,
 ): number {
   const casualties = platoonCasualties({
     points,
@@ -114,6 +121,7 @@ export function platoonLosses(
         })),
     damageDivisor,
     areaEffect: areaEffect !== undefined,
+    air: { unit: target, gas, d6Roller },
   });
   return Math.min(casualties, target.structure[PLATOON_LOCATION] ?? 0);
 }

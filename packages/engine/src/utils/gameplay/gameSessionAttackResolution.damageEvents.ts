@@ -31,6 +31,7 @@ import {
   type resolveDamage as resolveDamagePipeline,
 } from './damage';
 import { mountJamRoll } from './directionalTorsoMounts';
+import { type firingArcToString } from './firingArc';
 import {
   createDamageAppliedEvent,
   createLocationDestroyedEvent,
@@ -46,7 +47,6 @@ import {
 import {
   appendUnitDestroyedEvent,
   emitCriticalEvents,
-  type firingArcToString,
 } from './gameSessionAttackResolutionHelpers';
 import { appendEvent } from './gameSessionCore';
 import { physicalCriticalLocationEvents } from './gameSessionPhysicalCriticals';
@@ -491,6 +491,7 @@ export function emitPilotAndDestructionEvents<Log extends ICombatLog>(input: {
         pilotDamage.conscious,
         {
           knockedOutRoles: pilotDamage.knockedOutRoles,
+          pilotExtraHits: pilotDamage.pilotExtraHits,
           edgeReroll: pilotDamage.edgeReroll,
           edgeSuperseded: pilotDamage.edgeSuperseded,
           edgeTrigger: pilotDamage.edgeTrigger,
@@ -512,14 +513,21 @@ export function emitPilotAndDestructionEvents<Log extends ICombatLog>(input: {
     phase: input.phase,
   });
 
-  if (input.damageResult.result.unitDestroyed) {
+  const target = currentSession.currentState.units[input.targetId];
+  // The last of a crew can die of a hit that was counted before its criticals.
+  const diedAlone =
+    target?.crewSkills !== undefined &&
+    target.destroyed &&
+    !input.session.currentState.units[input.targetId]?.destroyed;
+  if (input.damageResult.result.unitDestroyed || diedAlone) {
     currentSession = appendUnitDestroyedEvent(currentSession, {
       turn: input.turn,
       phase: input.phase ?? GamePhase.WeaponAttack,
       unitId: input.targetId,
       cause:
         (input.damageResult.result
-          .destructionCause as IUnitDestroyedPayload['cause']) ?? 'damage',
+          .destructionCause as IUnitDestroyedPayload['cause']) ??
+        (diedAlone ? 'pilot_death' : 'damage'),
     });
   }
 

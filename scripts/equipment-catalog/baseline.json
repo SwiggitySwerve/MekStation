@@ -34130,13 +34130,13 @@
     "file": "miscellaneous/other.json",
     "index": 69,
     "id": "claw",
-    "sha256": "ec7e5a4838eb8d7e50afa34fc90bcbaccaceed8aa677e51b921cbbf2a84d7fc0",
+    "sha256": "97e1829e5118f49288686ce730c7c0a1358806c9113dac98d2bfdaca30c8ba72",
     "item": {
       "id": "claw",
       "name": "Claw",
       "category": "Miscellaneous",
       "techBase": "BOTH",
-      "rulesLevel": "UNOFFICIAL",
+      "rulesLevel": "STANDARD",
       "weight": 0,
       "criticalSlots": 0,
       "vehicleSlots": {
@@ -34147,7 +34147,8 @@
       "battleValue": 0,
       "introductionYear": 3045,
       "clanIntroductionYear": 3090,
-      "special": ["Variable weight", "Variable critical slots"]
+      "special": ["Variable weight", "Variable critical slots"],
+      "allowedUnitTypes": ["BattleMech", "IndustrialMech"]
     }
   },
   {

@@ -260,6 +260,7 @@ export function applyPhysicalCriticalHits(options: {
         unitId: options.unitId,
         criticalHitModifier: options.criticalHitModifier,
         gyroType: unitBefore.gyroType,
+        crewSeats: unitBefore.crewSeats,
       },
     );
 

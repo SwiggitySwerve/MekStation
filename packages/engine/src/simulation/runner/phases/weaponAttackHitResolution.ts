@@ -493,6 +493,7 @@ export function resolveWeaponHit(options: {
         criticalHitModifier: criticalHitModifier + modifier,
         optionalRules,
         gyroType: targetBefore.gyroType,
+        crewSeats: damageStateAfterCriticals.crewSeats,
       },
     );
     manifestAfterCriticals = tacResult.updatedManifest;

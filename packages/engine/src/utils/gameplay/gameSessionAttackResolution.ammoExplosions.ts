@@ -288,6 +288,7 @@ function appendExplosionPilotDamage<Log extends ICombatLog>(
       consciousnessPassed,
       {
         knockedOutRoles: consciousnessCheck.knockedOutRoles,
+        pilotExtraHits: consciousnessCheck.pilotExtraHits,
         edgeReroll: consciousnessCheck.edgeReroll,
         edgeSuperseded: consciousnessCheck.edgeSuperseded,
         edgeTrigger: consciousnessCheck.edgeTrigger,

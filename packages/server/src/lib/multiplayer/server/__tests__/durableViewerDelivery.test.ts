@@ -23,6 +23,7 @@ import { connect, type IClientWebSocket } from '@/lib/multiplayer/client';
 import {
   hasViewerDeliveryStore,
   type IMatchMeta,
+  type IMatchStore,
   type IViewerDeliveryRecord,
 } from '@/lib/multiplayer/server/IMatchStore';
 import {
@@ -50,6 +51,7 @@ import { defaultSeats } from '@/types/multiplayer/Lobby';
 import { type IIntent, nowIso } from '@/types/multiplayer/Protocol';
 
 import { DurableMatchStore } from '../DurableMatchStore';
+import { bindViewerDeliveryPersist } from '../DurableMatchStore.viewerDelivery';
 import { InMemoryMatchStore } from '../InMemoryMatchStore';
 import { recoverActiveMatches } from '../MatchRecovery';
 import { ServerMatchHost } from '../ServerMatchHost';
@@ -639,6 +641,43 @@ describe('durable viewer delivery mapping', () => {
     expect(cursors.assign('p1', 9)).toBe(2);
     expect(cursors.issued('p1')).toBe(3);
     expect(cursors.firstMissedAuthoritySequence('p1', 0)).toBe(9);
+  });
+
+  it.each([
+    ['writes a lost row again before the next one', false, [2, 5, 9]],
+    ['drops a lost row when a rewind starts the numbers again', true, [3, 9]],
+  ])('%s', async (_, rewound, stored) => {
+    const rows = new Map<number, number>();
+    let failing = true;
+    const append = async (records: readonly IViewerDeliveryRecord[]) => {
+      if (failing) throw new Error('disk busy');
+      for (const row of records)
+        rows.set(row.deliverySequence, row.authoritySequence);
+    };
+    const cursors = new ViewerDeliveryCursors(
+      bindViewerDeliveryPersist('m-lost-row', {
+        appendViewerDeliveryRecord: async (row: IViewerDeliveryRecord) => {
+          // As in the table: one row alone replaces none.
+          if (rows.has(row.deliverySequence)) throw new Error('taken');
+          await append([row]);
+        },
+        appendViewerDeliveryRecords: append,
+        listViewerDeliveryRecords: async () => [],
+      } as unknown as IMatchStore),
+    );
+    cursors.assign('p1', 2);
+    cursors.assign('p1', 5);
+    await new Promise((resolve) => setTimeout(resolve));
+    failing = false;
+    if (rewound) {
+      cursors.discardAll();
+      cursors.assign('p1', 3);
+    }
+    cursors.assign('p1', 9);
+    await new Promise((resolve) => setTimeout(resolve));
+    expect([...rows].sort(([a], [b]) => a - b)).toEqual(
+      stored.map((authority, number) => [number, authority]),
+    );
   });
 
   it('pins the delivery-record primary key and match isolation', async () => {

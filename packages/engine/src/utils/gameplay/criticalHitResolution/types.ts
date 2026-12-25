@@ -10,6 +10,7 @@ import type {
   IPilotHitPayload,
   IPSRTriggeredPayload,
   IUnitDestroyedPayload,
+  IUnitGameState,
 } from '@/types/gameplay/GameSessionInterfaces';
 
 export type CriticalSlotComponentType =
@@ -92,6 +93,8 @@ export interface ICriticalEdgeOptions {
   readonly lostThisPhase?: import('./phaseLosses').LostThisPhase;
   readonly optionalRules?: readonly string[];
   readonly secondaryEffects?: boolean;
+  /** The hit unit's crew; one may have died without a hit on the cockpit. */
+  readonly crewSeats?: IUnitGameState['crewSeats'];
 }
 
 export interface ICriticalResolutionResult {

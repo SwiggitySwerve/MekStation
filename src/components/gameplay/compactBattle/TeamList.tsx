@@ -14,6 +14,7 @@ import {
   deriveUnitStatus,
   railStatusLabel,
 } from '../TacticalTurnRail/TacticalTurnRail.status';
+import { pilotInName } from '../unitDesignNames';
 import styles from './CompactBattle.module.css';
 import teamStyles from './TeamList.module.css';
 
@@ -93,7 +94,8 @@ export function TeamList({
 
   return (
     <ul ref={list} className={styles.teamList} onKeyDown={onKeyDown}>
-      {units.map(({ id, name, side }) => {
+      {units.map((unit) => {
+        const { id, name, side } = unit;
         const status = deriveUnitStatus(id, queue, session.currentState.units);
         const summary = railStatusLabel(
           { status, prone: session.currentState.units[id]?.prone === true },
@@ -101,6 +103,7 @@ export function TeamList({
         );
         const focused = focusedId === id;
         const short = labels.get(id);
+        const pilot = pilotInName(unit);
         const label =
           short && !name.includes(short) ? name + ' · ' + short : name;
         return (
@@ -126,7 +129,14 @@ export function TeamList({
                 name={focused ? 'location' : 'mech'}
                 className="size-5 shrink-0"
               />
-              <span>{short ?? name}</span>
+              <span>
+                {short ?? name}
+                {pilot && (
+                  <small className="text-text-theme-secondary block">
+                    {pilot}
+                  </small>
+                )}
+              </span>
               <span className="sr-only" data-status={status}>
                 {summary}
               </span>

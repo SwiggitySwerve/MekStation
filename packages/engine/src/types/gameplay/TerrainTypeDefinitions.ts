@@ -66,6 +66,9 @@ export interface ITerrainFeature {
   /** For fuel tanks: stable object identity for future damageable cover routing */
   readonly fuelTankId?: string;
 
+  /** For fuel tanks: the strength of the explosion (MegaMek FUEL_TANK_MAGN) */
+  readonly fuelTankMagnitude?: number;
+
   /** Whether this terrain is currently on fire */
   readonly isOnFire?: boolean;
 
