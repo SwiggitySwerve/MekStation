@@ -3,6 +3,7 @@
  * stream and refuses append (task 3.5).
  */
 
+import { appendCampaignEvent } from '@/lib/campaign/sync/__tests__/appendCampaignEvent.test-helpers';
 import { freezeCampaignEvent } from '@/lib/campaign/sync/campaignEventScope';
 import { InMemoryCampaignEventStore } from '@/lib/campaign/sync/InMemoryCampaignEventStore';
 import { CAMPAIGN_STREAM_TYPE } from '@/lib/campaign/sync/JournalCampaignEventStore';
@@ -16,7 +17,8 @@ const TS = '2026-08-22T16:30:00.000Z';
 describe('createHostCampaignEventJournal', () => {
   it('pages host-log events as stored campaign stream rows', async () => {
     const store = new InMemoryCampaignEventStore();
-    await store.appendEvent(
+    await appendCampaignEvent(
+      store,
       CAMPAIGN_ID,
       freezeCampaignEvent({
         type: 'CampaignDayAdvanced',

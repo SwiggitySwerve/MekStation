@@ -9,6 +9,8 @@
  * "IS "/"Clan " prefix the file loaders try. "LRT 10" is not such a name: a
  * Clan unit reads it as the Clan launcher. An item that is absent is read
  * correctly under its display name, or MegaMek has no such item.
+ * scripts/equipment-catalog/export-names.test.mjs holds all of this to what
+ * MegaMek was seen to read.
  *
  * A bin can share its id with a launcher, so the two have separate tables.
  */

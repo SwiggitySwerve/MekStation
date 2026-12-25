@@ -41,6 +41,10 @@ import {
   resolveRegistryId,
   techRouteId,
 } from '@/utils/construction/equipmentBVCatalogData';
+import {
+  ammunitionIdOfMegaMekName,
+  equipmentIdOfMegaMekName,
+} from '@/utils/construction/megaMekNames';
 import { isProtoEDPArmorMount } from '@/utils/construction/protomech/armorType';
 import { getProtoAmmo } from '@/utils/construction/protomech/protoMechAmmo';
 
@@ -234,6 +238,12 @@ function lookupExactCandidate(
     byId(nativeIdentityId(trimmed)) ??
     byId(lower);
   if (exactIdHit) return exactIdHit;
+
+  // 4a. The name an export writes, one item on every unit.
+  const exportedHit =
+    byId(equipmentIdOfMegaMekName(trimmed), false) ??
+    byId(ammunitionIdOfMegaMekName(trimmed), true);
+  if (exportedHit) return exportedHit;
 
   // 4b. Exact catalog display name (EquipmentType.java:888-896)
   const ammoNameIndex = getCatalogNameIndex(ammoCatalog);

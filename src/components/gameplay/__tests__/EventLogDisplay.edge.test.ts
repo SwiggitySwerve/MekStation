@@ -94,6 +94,25 @@ describe('battle history says when Edge was spent', () => {
     expect(text(GameEventType.PilotHit, wound)).not.toContain('Edge');
   });
 
+  it('says whether the hull held after a second roll', () => {
+    const check = {
+      unitId: 'u',
+      location: 'right_arm',
+      target: 10,
+      edgeTrigger: 'edge_when_breach',
+      edgePointsRemaining: 0,
+      edgeSupersededRoll: 10,
+    };
+    expect(
+      text(GameEventType.LocationBreached, { ...check, roll: 5, held: true }),
+    ).toMatch(
+      /Right Arm held \(rolled 5, needed 10\+\) · Edge reroll, 0 Edge left$/i,
+    );
+    expect(
+      text(GameEventType.LocationBreached, { ...check, roll: 11 }),
+    ).toMatch(/Right Arm breached .* · Edge reroll, 0 Edge left$/i);
+  });
+
   it('counts the points left after a MASC reroll', () => {
     const roll = {
       unitId: 'u',

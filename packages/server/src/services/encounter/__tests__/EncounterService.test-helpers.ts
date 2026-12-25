@@ -278,8 +278,6 @@ jest.mock('@/services/encounter/EncounterRepository', () => ({
     createEncounter: jest.fn(createMockEncounter),
     getEncounterById: (id: string) => mockEncounters.get(id) ?? null,
     getAllEncounters: () => Array.from(mockEncounters.values()),
-    getEncountersByStatus: (status: EncounterStatus) =>
-      Array.from(mockEncounters.values()).filter((e) => e.status === status),
     updateEncounter: jest.fn(updateMockEncounter),
     deleteEncounter: jest.fn((id: string): IEncounterOperationResult => {
       const encounter = mockEncounters.get(id);
@@ -583,38 +581,6 @@ describe('EncounterService', () => {
 
       expect(result).toEqual({ success: false, error: 'disk full' });
       expect(Array.from(mockEncounters.keys())).toEqual([sourceId]);
-    });
-  });
-
-  describe('Filter Methods', () => {
-    it('should get ready encounters', () => {
-      // Create an encounter that will become ready
-      const playerForce = createMockForce('force-1', 'Alpha Lance');
-      const opponentForce = createMockForce('force-2', 'Bravo Lance');
-
-      const result = service.createEncounter({
-        name: 'Ready Encounter',
-        template: ScenarioTemplateType.Skirmish,
-      });
-
-      // Set forces to make it ready
-      service.setPlayerForce(result.id!, playerForce.id);
-      service.setOpponentForce(result.id!, opponentForce.id);
-
-      // Create a draft encounter
-      service.createEncounter({ name: 'Draft Encounter' });
-
-      const readyEncounters = service.getReadyEncounters();
-      expect(readyEncounters).toHaveLength(1);
-      expect(readyEncounters[0].name).toBe('Ready Encounter');
-    });
-
-    it('should get draft encounters', () => {
-      service.createEncounter({ name: 'Draft 1' });
-      service.createEncounter({ name: 'Draft 2' });
-
-      const draftEncounters = service.getDraftEncounters();
-      expect(draftEncounters).toHaveLength(2);
     });
   });
 

@@ -252,6 +252,12 @@ export class MatchHostRegistry {
     typeof repairHostedEncounterCompletions
   > => repairHostedEncounterCompletions(this.store);
 
+  /** Puts finished co-op battles on the campaigns that still miss them. */
+  settleUnrecordedMissions = async (): Promise<void> => {
+    const { settleUnrecordedMissions } = await import('./coopBattleSettlement');
+    await settleUnrecordedMissions(this.store);
+  };
+
   /** Writes the replays of finished matches the library does not have yet. */
   retryUnsavedReplays = async (): Promise<void> => {
     const { retryUnsavedReplays } = await import('./publishMatchReplay');
@@ -368,7 +374,9 @@ export async function bootstrapMultiplayerServer(
   );
   // After recovery: it closes ended active matches; this finishes closed ones.
   await getMatchHostRegistry().repairHostedEncounters();
-  // After both: an ended match is closed and its encounter link settled.
+  // Before the replays: a stop in between leaves the replay unsaved.
+  await getMatchHostRegistry().settleUnrecordedMissions();
+  // After all: an ended match is closed and its encounter link settled.
   await getMatchHostRegistry().retryUnsavedReplays();
   if (result.recovered > 0 || result.failed > 0) {
     logger.info(

@@ -27,22 +27,6 @@ export enum ConnectionState {
 }
 
 /**
- * Sync state for an individual item.
- */
-export enum SyncState {
-  /** Item is fully synced */
-  Synced = 'synced',
-  /** Item has pending local changes */
-  Pending = 'pending',
-  /** Item is currently syncing */
-  Syncing = 'syncing',
-  /** Item has a conflict (manual resolution needed) */
-  Conflict = 'conflict',
-  /** Item is not enabled for sync */
-  Disabled = 'disabled',
-}
-
-/**
  * Information about a connected peer.
  */
 export interface IPeer {
@@ -86,67 +70,6 @@ export interface ISyncRoomOptions {
   signalingServers?: readonly string[];
   /** Maximum number of connections */
   maxConnections?: number;
-}
-
-// =============================================================================
-// Vault Sync Types
-// =============================================================================
-
-/**
- * Types of vault items that can be synced.
- *
- * BOUNDARY (`add-shared-campaign-state` CO1, design D7): this
- * enumeration is for the Yjs content vault ONLY — unit / pilot / force
- * *designs*. Campaign state (C-bill balance, roster, contracts, day
- * counter) is a transactional ledger and SHALL NOT be added here. A
- * CRDT `Y.Map` is last-writer-wins; it guarantees convergence, not the
- * `balance >= 0` ledger invariant. Campaign state is synchronized
- * instead through the server-authoritative `CampaignMatchHost`
- * `intent → validate → commit → broadcast` loop
- * (`packages/play/src/lib/multiplayer/server/CampaignMatchHost.ts`). Do NOT introduce
- * a `'campaign'` member — that reintroduces the ledger-corruption bug
- * the Council's DP2 decision ruled out.
- */
-export type SyncableItemType = 'unit' | 'pilot' | 'force';
-
-/**
- * A vault item that can be synchronized.
- */
-export interface ISyncableVaultItem {
-  /** Unique item identifier */
-  readonly id: string;
-  /** Type of vault item */
-  readonly type: SyncableItemType;
-  /** Display name */
-  readonly name: string;
-  /** The actual item data */
-  readonly data: unknown;
-  /** Whether sync is enabled for this item */
-  syncEnabled: boolean;
-  /** Current sync state */
-  readonly syncState: SyncState;
-  /** Last modified timestamp (local) */
-  readonly lastModified: number;
-  /** Last synced timestamp */
-  readonly lastSynced?: number;
-  /** ID of peer that last modified (for conflict resolution) */
-  readonly lastModifiedBy?: string;
-}
-
-/**
- * Sync metadata stored alongside vault items.
- */
-export interface ISyncMetadata {
-  /** Item ID */
-  readonly itemId: string;
-  /** Current sync state */
-  readonly syncState: SyncState;
-  /** Last synced timestamp */
-  readonly lastSynced?: number;
-  /** Version vector for conflict detection */
-  readonly version: number;
-  /** Peer ID that last modified */
-  readonly lastModifiedBy?: string;
 }
 
 // =============================================================================
