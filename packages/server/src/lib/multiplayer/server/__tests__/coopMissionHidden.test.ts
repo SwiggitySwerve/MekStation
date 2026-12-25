@@ -174,6 +174,7 @@ describe('the enemy of a hidden mission', () => {
         body.missions.find(([id]) => id === 'mission-1')?.[1],
         body.currentDate,
       ),
+      equipment: undefined,
       playerBV: fieldedBattleValue(
         CAMPAIGN,
         refs.map((unitRef) => ({ unitRef })),

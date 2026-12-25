@@ -40,6 +40,7 @@ import { openBattles } from '@/lib/campaign/contracts/contractBattles';
 import { whyCampaignUnitStaysHome } from '@/lib/campaign/coop/missionForces';
 import { COOP_MISSION_UNIT_LIMIT } from '@/lib/campaign/coop/missionPlaces';
 import {
+  enemyEquipmentOf,
   missionBattleTerms,
   selectBattleOpponents,
 } from '@/lib/campaign/encounter/battleOpponents';
@@ -515,6 +516,7 @@ export function admitCoopMission(
         stored,
         campaign.record.body.currentDate,
       ),
+    equipment: enemyEquipmentOf(stored),
     playerBV,
     playerUnits: owners.size,
     canFight: opponentCanFight(body.config?.environmentalConditions),
@@ -533,12 +535,23 @@ export function admitCoopMission(
       side: 'opponent',
     }),
   );
-  const unitBootstrap = [...playerUnits, ...opponents];
+  // The employer's units come from the saved battle, never from the request.
+  const allies = (battle?.allies ?? []).map(
+    ({ unitRef }, index): IMatchUnitBootstrapEntry => ({
+      unitId: `coop-ally:${createHash('sha256')
+        .update(JSON.stringify([mission.campaignId, battle?.id, index]))
+        .digest('hex')}`,
+      unitRef,
+      side: 'player',
+      playedBy: 'computer',
+    }),
+  );
+  const unitBootstrap = [...playerUnits, ...allies, ...opponents];
   if (unitBootstrap.length > COOP_MISSION_UNIT_LIMIT) {
     throw new CoopMissionRefusal(400, 'COOP_MISSION_ROSTER_LIMIT');
   }
   if (
-    opponents.some((unit) => state.rosterUnits[unit.unitId]) ||
+    [...allies, ...opponents].some((unit) => state.rosterUnits[unit.unitId]) ||
     new Set(unitBootstrap.map((unit) => unit.unitId)).size !==
       unitBootstrap.length
   ) {
@@ -568,6 +581,8 @@ export function coopUnitIdentity(unit: IMatchUnitBootstrapEntry): string {
     unit.gunnery,
     unit.piloting,
     unit.startHex ? [unit.startHex.q, unit.startHex.r] : null,
+    // Left out for the others, so a mission from before keeps its fingerprint.
+    ...(unit.playedBy ? [unit.playedBy] : []),
   ]);
 }
 
@@ -598,7 +613,9 @@ export function validatePersistedCoopRoster(
   body: CreateCoopMissionMatchBody,
   roster: readonly IMatchUnitBootstrapEntry[],
 ): void {
-  const players = roster.filter((unit) => unit.side === 'player');
+  const players = roster.filter(
+    (unit) => unit.side === 'player' && !unit.playedBy,
+  );
   const supplied = body.unitBootstrap.filter((unit) => unit.side === 'player');
   if (
     supplied.length !== players.length ||

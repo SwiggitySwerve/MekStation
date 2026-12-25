@@ -44,8 +44,8 @@ import {
   type IAITierResourceParameters,
   resolveTierParameters,
 } from './AITierRegistry';
-import { priceWalls } from './AIWalls';
-import { turnToWayOut, withWayOut } from './AIWayOut';
+import { iceCostOf, turnToWayOut, withWayOut } from './AIWayOut';
+import { priceWays } from './AIWays';
 import { collectWeaponModes } from './AIWeaponModeSelector';
 import { applyHeatBudget, AttackAI } from './AttackAI';
 import {
@@ -318,7 +318,7 @@ export class BotPlayer implements IAIPlayer {
       );
 
     const ownMoves = movesOn(grid);
-    const nonStationaryMoves = priceWalls(
+    const nonStationaryMoves = priceWays(
       ownMoves.filter(
         (m: IMove) =>
           m.destination.q !== unit.position.q ||
@@ -327,6 +327,13 @@ export class BotPlayer implements IAIPlayer {
       unit,
       grid,
       movesOn,
+      iceCostOf(
+        unit,
+        grid,
+        capability,
+        livingEnemiesForMovement,
+        movementContext,
+      ),
     );
 
     const turn = unit.isRetreating ? undefined : turnToWayOut(unit, ownMoves);
@@ -394,11 +401,13 @@ export class BotPlayer implements IAIPlayer {
     if (!selectedMove) {
       return null;
     }
-    // Where the mission wants it already, and every way leads further off.
+    // Where the mission wants it already, and every way leads further off. On
+    // the way round ice it may have to go further off first.
     const { missionGoal } = unit;
     if (
       missionGoal &&
       !unit.isRetreating &&
+      (selectedMove.wayCost ?? 0) >= 0 &&
       goalDistance(missionGoal, unit.position) <
         goalDistance(missionGoal, selectedMove.destination)
     ) {

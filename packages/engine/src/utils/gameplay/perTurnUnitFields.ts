@@ -80,11 +80,11 @@ export function resetPerTurnUnitFields(
     ...nextTurnSwitchedGear(unit),
     ...nextTurnImpHits(unit),
     ...(unit.clearingJams ? { clearingJams: undefined } : {}),
+    ...(unit.cameOffHost ? { cameOffHost: undefined } : {}),
     ...(unit.madeMovementAttackThisTurn
       ? { madeMovementAttackThisTurn: undefined }
       : {}),
     ...(unit.firedTag ? { firedTag: undefined } : {}),
-    ...(unit.gotOffThisTurn ? { gotOffThisTurn: undefined } : {}),
     // Mek.java:1270: a grapple made last round is this round's to keep.
     ...(unit.grappledThisRound ? { grappledThisRound: false } : {}),
     ...(explicit || unit.isLoadingOrUnloadingCargo !== undefined

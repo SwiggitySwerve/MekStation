@@ -7,6 +7,7 @@ import {
   factionForceEntries,
   isFactionForcesLoaded,
   loadFactionForces,
+  loadRatedForces,
 } from '../factionForces';
 import { encodeShare } from '../factionForcesFile';
 
@@ -64,11 +65,55 @@ it('runs in a straight line between data years and holds the ends', () => {
   expect(small.entries('NOBODY', 3000)).toEqual([]);
 });
 
+it('takes a rated table where one differs, else the ordinary one', () => {
+  const file = { notice: [], source: {}, years: [3000] };
+  const of = (...ids: string[]) => ({
+    ...file,
+    designs: ids.map((id) => [id, id, '', 50, 1000, 2900] as const),
+  });
+  const one = (design: number) => [[design, 0, encodeShare(10)]] as const;
+  const forces = createFactionForces(
+    { ...of('plain', 'guard'), factions: { PP: one(0), 'PP.G': one(1) } },
+    { ...of('poor', 'fine'), ratings: [{ PP: one(0) }, {}, { PP: one(1) }] },
+  );
+  const met = (code: string, rating?: number) =>
+    forces.entries(code, 3000, rating).map((e) => e.sourceUnitId);
+  expect([undefined, 0, 1, 2, 5].map((rating) => met('PP', rating))).toEqual([
+    ['plain'],
+    ['poor'],
+    ['plain'],
+    ['fine'],
+    ['fine'],
+  ]);
+  // The command's own table counts before its faction's rated one.
+  expect(met('PP.G', 0)).toEqual(['guard']);
+  expect(met('PP.X', 0)).toEqual(['poor']);
+});
+
 describe('the committed file', () => {
   beforeAll(async () => {
     expect(isFactionForcesLoaded()).toBe(false);
     expect(() => factionForceEntries('DC', 3025)).toThrow('not loaded');
     await loadFactionForces();
+    expect(() => factionForceEntries('DC', 3025, 0)).toThrow('not loaded');
+    await loadRatedForces();
+  });
+
+  it('arms a better rated Kurita of 3052 with more advanced designs', () => {
+    // Star League and Clan technology comes back to the best units first.
+    const modern = (rating: number): number => {
+      const entries = factionForceEntries('DC', 3052, rating);
+      const weight = (from: number): number =>
+        entries
+          .filter(({ introductionYear }) => (introductionYear ?? 0) >= from)
+          .reduce((sum, entry) => sum + entry.weight, 0);
+      return weight(3040) / weight(0);
+    };
+    expect(modern(0)).toBeLessThan(modern(2));
+    expect(modern(2)).toBeLessThan(modern(4));
+    expect(factionForceEntries('DC', 3052, 2)).toEqual(
+      factionForceEntries('DC', 3052),
+    );
   });
 
   it('gives Kurita of 3025 Dragons and no Clan or later design', () => {
@@ -118,12 +163,11 @@ describe('the committed file', () => {
   );
 
   it('names only units of the catalog', () => {
-    const file = JSON.parse(
-      fs.readFileSync(
-        path.join(__dirname, '../seed/faction-forces.json'),
-        'utf8',
-      ),
-    ) as { designs: [string][] };
-    expect(file.designs.filter(([id]) => !catalog.has(id))).toEqual([]);
+    for (const name of ['faction-forces.json', 'faction-forces-rated.json']) {
+      const file = JSON.parse(
+        fs.readFileSync(path.join(__dirname, '../seed', name), 'utf8'),
+      ) as { designs: [string][] };
+      expect(file.designs.filter(([id]) => !catalog.has(id))).toEqual([]);
+    }
   });
 });

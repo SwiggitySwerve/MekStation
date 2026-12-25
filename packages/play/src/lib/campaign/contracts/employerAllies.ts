@@ -19,10 +19,11 @@ import { isAirless } from '@/types/unit/CombatUnitFamily';
 
 import type { RandomFn } from '../utils/campaignRng';
 
+import { EMPLOYER_UNIT_LIMIT } from '../coop/missionPlaces';
 import { fieldedUnitTable } from '../factionUnitTables';
 
 const SENT: Readonly<Record<CommandRights, number>> = {
-  Integrated: 2,
+  Integrated: EMPLOYER_UNIT_LIMIT,
   House: 1,
   // A Liaison's one unit is the player's to lead, which nothing here does yet.
   Liaison: 0,
@@ -31,20 +32,19 @@ const SENT: Readonly<Record<CommandRights, number>> = {
 
 /**
  * Empty for a company that is no mercenary one (AtBScenario
- * setStandardScenarioForces), in co-op, for a contract without agreed terms,
+ * setStandardScenarioForces), for a contract without agreed terms,
  * for a faction that builds nothing of the weight in that year, and on an
  * airless world: some tables hold IndustrialMechs, which would die there.
  * Needs the star map (loadStarMap).
  */
 export function drawEmployerAllies(
-  campaign: Pick<ICampaign, 'campaignType' | 'coopSession'>,
+  campaign: Pick<ICampaign, 'campaignType'>,
   contract: IContract,
   { role, conditions }: Pick<IContractBattle, 'role' | 'conditions'>,
   date: Date,
   random: RandomFn,
 ): readonly IBattleAlly[] {
-  if (campaign.campaignType !== CampaignType.MERCENARY || campaign.coopSession)
-    return [];
+  if (campaign.campaignType !== CampaignType.MERCENARY) return [];
   const sent = contract.terms ? SENT[contract.commandRights] : 0;
   if (sent === 0 || isAirless(conditions.atmosphere)) return [];
   const weight =

@@ -112,7 +112,7 @@ export function applyUnitGotOff(
     facing,
     movementThisTurn: MovementType.Stationary,
     hexesMovedThisTurn: 0,
-    gotOffThisTurn: true,
+    cameOffHost: true,
   };
   return withPassengers(
     { ...state, units: { ...state.units, [unitId]: unit } },
