@@ -13,6 +13,7 @@ import { crewOf } from '@/lib/campaign/personnel/pilotSeats';
 import {
   isRosterPilotDeployable,
   isRosterPilotSalaryEligible,
+  statusForWounds,
 } from '@/lib/campaign/personnel/statusRules';
 import { secondJobsFor } from '@/lib/campaign/personnel/supportSkills';
 import {
@@ -117,7 +118,7 @@ export function setLeave(
   return changePerson(pilotId, (entry, { campaign }) => {
     if (!onLeave)
       return entry.status === CampaignPilotStatus.OnLeave
-        ? { status: CampaignPilotStatus.Active }
+        ? { status: statusForWounds(entry) }
         : 'They are not on leave.';
     return (
       leaveRefusal(entry, campaign) ?? {

@@ -23,6 +23,13 @@ export interface IUnitSaleValue {
   readonly quirks: readonly string[];
 }
 
+/** A sale price with what the player reads beside it. */
+export interface IUnitSaleQuote extends IUnitSaleValue {
+  readonly newPrice: number;
+  /** Parts nobody knows a price for; the sale pays nothing for them. */
+  readonly unpriced: readonly string[];
+}
+
 /** True when structure or a component of the unit still needs repair. */
 export function isUnitDamagedForSale(
   campaign: ICampaign,

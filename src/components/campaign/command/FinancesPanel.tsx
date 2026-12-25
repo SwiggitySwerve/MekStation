@@ -153,8 +153,11 @@ function OutstandingLoans({
             </>
           }
           actions={
-            <Badge variant="amber" className="capitalize">
-              {loan.status}
+            <Badge
+              variant={loan.overdue ? 'red' : 'amber'}
+              className="capitalize"
+            >
+              {loan.overdue ? 'overdue' : loan.status}
             </Badge>
           }
         />

@@ -5,6 +5,7 @@ import React from 'react';
 
 import type { IHexTerrain } from '@/types/gameplay';
 
+import { catalogBattle } from '@/engine/__tests__/catalogBattle';
 import {
   adjacent,
   depot,
@@ -127,6 +128,34 @@ it('offers the woods of a clicked hex and sends the order', () => {
 
   expect(declared(live)).toHaveLength(1);
   expect(screen.queryByText('Shoot at Woods')).not.toBeInTheDocument();
+});
+
+it('aims artillery at an aircraft over the hex or at the ground', () => {
+  const { session: live } = catalogBattle(
+    'battlemechs/3-succession-wars/experimental/Atlas C 3',
+    8,
+    'aerospace/Stuka STU-K5',
+  );
+  useGameplayStore.setState({
+    interactiveSession: live,
+    session: live.getSession(),
+  });
+  const hex = live.getSession().currentState.units.target.position;
+  render(<Screen live={live} grid={live.getGrid()} hex={hex} />);
+  fireEvent.click(screen.getByText('click hex'));
+
+  const ground = screen.getByRole('button', { name: 'The Ground' });
+  const aircraft = screen.getByRole('button', { name: 'target' });
+  expect(aircraft).toHaveAttribute('aria-pressed', 'true');
+  expect(screen.getByText(/To hit 6\+.*Flak -2/)).toBeInTheDocument();
+  fireEvent.click(ground);
+  expect(screen.queryByText(/Flak/)).not.toBeInTheDocument();
+  fireEvent.click(aircraft);
+  fireEvent.click(screen.getByTestId('hex-attack-fire'));
+
+  expect(declared(live)[0]?.payload).toMatchObject({
+    weaponAttacks: [expect.objectContaining({ flakTargetId: 'target' })],
+  });
 });
 
 it('sends nothing once every weapon is unchecked', () => {

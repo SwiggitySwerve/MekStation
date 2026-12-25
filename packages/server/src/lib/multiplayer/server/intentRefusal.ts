@@ -30,8 +30,15 @@ export const INTENT_REFUSAL_REASONS = {
   // Not a recovery action: a client refused over persisted history
   // corruption can take none until the authority repairs the tables.
   MATCH_QUARANTINED: 'history-integrity-blocked',
+  MATCH_SETTLING: 'The computer is fighting this battle.',
   CAMPAIGN_SESSION_ENDED: 'The host ended this session.',
 } as const satisfies Record<IErrorCode, string>;
+
+/** Why nobody is let into a battle the server is settling. */
+export const SETTLING_REFUSAL = {
+  code: 'MATCH_SETTLING',
+  reason: INTENT_REFUSAL_REASONS.MATCH_SETTLING,
+} as const;
 
 export type IntentRefusal = Extract<IServerMessage, { kind: 'Error' }>;
 

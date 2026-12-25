@@ -19,6 +19,7 @@ import {
 } from '@/types/campaign/SoloCampaign';
 import { soloLaunchSchema } from '@/types/campaign/SoloEncounter';
 import { soloEnrollmentSchema } from '@/types/campaign/SoloEnrollment';
+import { soloHeldPeopleSchema } from '@/types/campaign/SoloHeldPeople';
 import { soloHiringSchema } from '@/types/campaign/SoloHiring';
 import {
   soloOperationSchema,
@@ -27,6 +28,10 @@ import {
 import { soloOptionsSchema } from '@/types/campaign/SoloOptions';
 import { soloRecoverySchema } from '@/types/campaign/SoloRecovery';
 import { soloUnitPurchaseSchema } from '@/types/campaign/SoloUnitPurchase';
+import {
+  soloUnitSaleSchema,
+  soloWreckChoiceSchema,
+} from '@/types/campaign/SoloUnitSale';
 
 const position = {
   matchId: soloRequestIdSchema,
@@ -45,7 +50,10 @@ export const soloCommandSchema = z.discriminatedUnion('kind', [
   soloAssignmentSchema,
   soloUnassignmentSchema,
   soloHiringSchema,
+  soloHeldPeopleSchema,
   soloUnitPurchaseSchema,
+  soloUnitSaleSchema,
+  soloWreckChoiceSchema,
   soloOptionsSchema,
   soloRecoverySchema,
   z.strictObject({ kind: z.literal('Prepare'), input: soloOperationSchema }),

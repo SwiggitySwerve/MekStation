@@ -146,6 +146,22 @@ describe('a unit that breaks through a wall', () => {
     expectReplay(battle);
   });
 
+  it('leaves the building weaker on the map for whoever comes next', () => {
+    const battle = facing(40);
+    const hex = coordToKey(ahead(battle, 1));
+    walk(battle, 2, [3, 3]);
+    expect(
+      terrainFeaturesFromString(
+        battle.session.getGrid().hexes.get(hex)!.terrain,
+      ),
+    ).toEqual([
+      expect.objectContaining({
+        type: TerrainType.Building,
+        constructionFactor: 30,
+      }),
+    ]);
+  });
+
   it('still harms the building when it makes the roll', () => {
     const battle = facing(40);
     const events = walk(battle, 1, [3, 3]);

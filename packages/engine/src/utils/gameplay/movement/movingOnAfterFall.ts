@@ -52,8 +52,8 @@ export function cutShortMoveLabel(
 }
 
 /**
- * Why an order cannot follow a fall, a sideslip or a mine: it cannot jump, nor change
- * facing without moving. MegaMek refuses a jump while prone
+ * Why an order cannot follow a fall, a sideslip, a mine or found mines: it
+ * cannot jump, nor change facing without moving. MegaMek refuses a jump while prone
  * (MoveStep.java:2276) and gives no next turn after one (MovePathHandler.java:1882).
  */
 export function movingOnRefusal(

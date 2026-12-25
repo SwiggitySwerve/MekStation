@@ -24,11 +24,30 @@ jest.mock('@/lib/p2p/matchLogStorage', () => {
 
 let battle: CrewBattle;
 
-const open = async (options: ICrewOptions, custom = true) => {
+const open = async (
+  {
+    seats: players,
+    ...options
+  }: ICrewOptions & { readonly seats?: readonly string[] },
+  custom = true,
+) => {
   battle = await CrewBattle.open({
     ...options,
     meta: (meta) => ({
       ...meta,
+      ...(players && {
+        seats: meta.seats?.map((seat, index) => ({
+          ...seat,
+          occupant: {
+            playerId: players[index]!,
+            displayName: players[index]!,
+          },
+        })),
+        sideAssignments: [
+          { playerId: players[0]!, side: 'player' as const },
+          { playerId: players[1]!, side: 'opponent' as const },
+        ],
+      }),
       config: {
         ...meta.config,
         ...(custom ? { customObjective: 'Hold the gate.' } : {}),
@@ -75,6 +94,18 @@ describe.each([true, false])(
     });
   },
 );
+
+it('is proposed and answered by one player on both sides', async () => {
+  await open({
+    versus: true,
+    neverJoined: ['guest'],
+    seats: ['host', 'host'],
+  });
+  expect(refusals(await say('host', 'opponent', 'opponent'))).toEqual([]);
+  expect(await battle.ended()).toBe(false);
+  expect(refusals(await say('host', 'player', 'opponent'))).toEqual([]);
+  expect(battle.state.result).toMatchObject({ winner: 'opponent' });
+});
 
 describe('who may say it', () => {
   it.each<[string, ICrewOptions, string, Result['side'], Result['winner']]>([

@@ -243,7 +243,7 @@ describe('ServerMatchSocketLifecycle & ReconnectLifecycle exhaustive BFS model c
           () => undefined,
         );
         if (from.pendingP1) {
-          tracker.markPending('p1', 'alpha-1', () => undefined);
+          tracker.markPending('p1', ['alpha-1'], () => undefined);
         }
         let closed = from.closed;
         let isPaused = from.isPaused;
@@ -262,7 +262,7 @@ describe('ServerMatchSocketLifecycle & ReconnectLifecycle exhaustive BFS model c
         switch (action) {
           case 'mark-p1-pending':
             if (closed) return null;
-            tracker.markPending('p1', 'alpha-1', () => undefined);
+            tracker.markPending('p1', ['alpha-1'], () => undefined);
             isPaused = true;
             break;
           case 'clear-p1-pending':
@@ -328,7 +328,7 @@ describe('ServerMatchSocketLifecycle & ReconnectLifecycle exhaustive BFS model c
             };
             handleGraceTimeout(ctx, {
               playerId: 'p1',
-              slotId: 'alpha-1',
+              slotIds: ['alpha-1'],
               expiresAt: Date.now(),
             });
             break;
@@ -360,7 +360,7 @@ describe('ServerMatchSocketLifecycle & ReconnectLifecycle exhaustive BFS model c
             const snap = buildPauseSnapshot({
               matchId: 'm1',
               pending: s.pendingP1
-                ? [{ playerId: 'p1', slotId: 'alpha-1', expiresAt: 1000 }]
+                ? [{ playerId: 'p1', slotIds: ['alpha-1'], expiresAt: 1000 }]
                 : [],
               gmAbsent: s.gmAbsent,
               opponentFaulted: s.opponentFaulted,

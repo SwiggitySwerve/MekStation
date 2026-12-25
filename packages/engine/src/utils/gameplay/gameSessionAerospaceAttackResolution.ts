@@ -56,7 +56,8 @@ import { isDropShipUnit } from './unitFootprint';
  * Inferno missiles on a conventional fighter: every third one of the turn takes
  * a point of structure, past the armor and without a critical
  * (TWGameManager.java:7651-7689). No location is rolled there; the damage is
- * recorded on the nose, whose armor stays as it is.
+ * recorded on the nose, whose armor stays as it is. With the last point the
+ * pilot ejects, if the seat fires by itself.
  */
 function burnFighter(
   input: INativeAttackHit,
@@ -72,6 +73,15 @@ function burnFighter(
   const newSI = Math.max(0, state.currentSI - triples);
   const destroyed = newSI === 0;
   const unitId = input.targetId;
+  if (
+    destroyed &&
+    hasAutomaticSeat(input.targetState, recordedRules(output.history))
+  )
+    emitEjection(
+      input.targetState,
+      { diceRoller: input.d6Roller, grid: input.grid },
+      output,
+    );
   output.emit(
     createDamageAppliedEvent({
       gameId: output.gameId,

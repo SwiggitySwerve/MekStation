@@ -45,11 +45,13 @@ function buy(
 }
 
 export const buyEdge = (pilotId: string): ICommandActionResult =>
-  buy(pilotId, ({ edge = 0 }, { campaign }) =>
-    edge >= MAXIMUM_EDGE
+  buy(pilotId, ({ edge = 0 }, { campaign }) => {
+    if (!campaign.options.useSupportEdge)
+      return 'Edge For Doctors is off in the options.';
+    return edge >= MAXIMUM_EDGE
       ? 'They have all the Edge anyone can have.'
-      : { cost: edgeCost(campaign.options), gain: { edge: edge + 1 } },
-  );
+      : { cost: edgeCost(campaign.options), gain: { edge: edge + 1 } };
+  });
 
 export const buyDoctorAbility = (
   pilotId: string,

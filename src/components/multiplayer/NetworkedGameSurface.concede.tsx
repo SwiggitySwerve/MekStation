@@ -7,6 +7,8 @@ interface IConcedeControlProps {
   readonly describedBy?: string | undefined;
   /** Session and seat the forfeit is sent for; a change closes the dialog. */
   readonly authorityKey: string;
+  /** The side, by name, for a player who holds several. */
+  readonly sideName?: string | undefined;
   readonly onConcede: () => void;
 }
 
@@ -24,18 +26,23 @@ export function ConcedeControl({
   enabled,
   describedBy,
   authorityKey,
+  sideName,
   onConcede,
 }: IConcedeControlProps): React.ReactElement {
   return (
     <ConfirmedOrder
       testId="concede-button"
-      label="Concede"
+      label={sideName ? `Concede for ${sideName}` : 'Concede'}
       enabled={enabled}
       describedBy={describedBy}
       authorityKey={authorityKey}
-      title="Concede Match?"
-      body="Your forces withdraw and the battle ends as a loss for every unit on your side. This cannot be undone."
-      confirmLabel="Concede Match"
+      title={sideName ? `Concede for ${sideName}?` : 'Concede Match?'}
+      body={
+        sideName
+          ? `${sideName} loses and its units leave the battle. Your other sides are not affected. This cannot be undone.`
+          : 'Your forces withdraw and the battle ends as a loss for every unit on your side. This cannot be undone.'
+      }
+      confirmLabel={sideName ? `Concede for ${sideName}` : 'Concede Match'}
       triggerClassName={
         enabled
           ? 'min-h-11 rounded border border-rose-700 px-3 py-1.5 text-sm font-medium text-rose-300 hover:bg-rose-900/30'

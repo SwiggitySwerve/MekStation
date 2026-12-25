@@ -89,11 +89,16 @@ function day(
   entries: ICampaignRosterEntry[],
   random: number[],
   date = TUESDAY,
+  useSupportEdge = true,
 ) {
   let drawn = 0;
   const { patches, news } = processHealing({
     campaign: {
-      options: { ...createDefaultCampaignOptions(), medicalSystem },
+      options: {
+        ...createDefaultCampaignOptions(),
+        medicalSystem,
+        useSupportEdge,
+      },
     } as ICampaign,
     date,
     entries,
@@ -122,6 +127,14 @@ describe('a doctor with Edge', () => {
     );
     // A made check costs nothing.
     expect(day(STANDARD, entries, dice(3, 4)).doc?.edgeSpent).toBeUndefined();
+  });
+
+  it('uses none while the campaign has Edge off, as by default', () => {
+    expect(createDefaultCampaignOptions().useSupportEdge).toBe(false);
+    const entries = [patient([injury('a', 7)]), doctor({ edge: 1 })];
+    const off = day(STANDARD, entries, dice(3, 3), TUESDAY, false);
+    expect(off.doc?.edgeSpent).toBeUndefined();
+    expect(off.news).toEqual([]);
   });
 
   it('does not waste Edge on a check that cannot be made', () => {
