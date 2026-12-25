@@ -48,9 +48,10 @@ import {
   bombCount,
   bombLoad,
   bombsOf,
-  carriedBombs,
+  loadAboard,
 } from '@/utils/gameplay/aerospace/bombs';
 import { AerospaceEventType } from '@/utils/gameplay/aerospace/events';
+import { isPodRound } from '@/utils/gameplay/aerospace/podWeapons';
 import { arcArmorKey } from '@/utils/gameplay/aerospace/state';
 import { pilotHits } from '@/utils/gameplay/crewSeats';
 import { isUnitCrippled } from '@/utils/gameplay/crippledUnit';
@@ -328,14 +329,14 @@ function bombsLoaded({
   );
 }
 
-/** Bombs taken aboard that are not back; a lost aircraft brings none. */
+/** Bombs and pods taken aboard that are not back; a lost aircraft brings none. */
 function bombsUsed(
   loaded: IBombLoad | undefined,
   state: IUnitGameState | undefined,
 ): IBombLoad | undefined {
   if (!loaded) return undefined;
   const lost = state?.destroyed === true || state?.hasEjected === true;
-  const back = lost ? undefined : carriedBombs(state);
+  const back = lost ? undefined : loadAboard(state);
   const used = bombLoad((type) => bombsOf(loaded, type) - bombsOf(back, type));
   return bombCount(used) > 0 ? used : undefined;
 }
@@ -356,8 +357,9 @@ function unitToDelta(
   const ammoState = state?.ammoState ?? {};
   const exitReason = state ? getUnitExitReason(state) : null;
   const ammoRemaining: Record<string, number> = {};
+  // A pod goes back to the stores (`bombsUsed`), not to the unit's own bins.
   for (const [binId, slot] of Object.entries(ammoState)) {
-    ammoRemaining[binId] = slot.remainingRounds;
+    if (!isPodRound(slot)) ammoRemaining[binId] = slot.remainingRounds;
   }
 
   return {

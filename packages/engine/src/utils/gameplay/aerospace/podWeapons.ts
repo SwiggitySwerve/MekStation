@@ -9,11 +9,11 @@ import type { IAmmoSlotState } from '@/types/gameplay/GameSessionInterfaces';
 
 import { FiringArc } from '@/types/gameplay';
 
-import { bombsOf, POD_TYPES, type PodType } from './bombs';
+import { bombsOf, POD_TYPES, POD_ITEMS, type PodType } from './bombs';
 
 type PodWeapon = Pick<
   IWeapon,
-  'name' | 'shortRange' | 'mediumRange' | 'longRange' | 'damage'
+  'shortRange' | 'mediumRange' | 'longRange' | 'damage'
 >;
 
 /**
@@ -25,7 +25,6 @@ type PodWeapon = Pick<
 const PODS: Record<PodType, PodWeapon> = {
   // BombISRL10.java:54-85; like every launcher here, the damage of its rack.
   rocketPod: {
-    name: 'Rocket Launcher 10 Pod',
     shortRange: 6,
     mediumRange: 12,
     longRange: 12,
@@ -33,7 +32,6 @@ const PODS: Record<PodType, PodWeapon> = {
   },
   // ISBombTAG.java:53-70, WeaponType.java:834.
   tagPod: {
-    name: 'TAG Pod',
     shortRange: 6,
     mediumRange: 6,
     longRange: 6,
@@ -41,7 +39,6 @@ const PODS: Record<PodType, PodWeapon> = {
   },
   // ISAAAMissileWeapon.java:53-83.
   airToAirArrow: {
-    name: 'Air-to-Air Arrow Missile',
     shortRange: 12,
     mediumRange: 24,
     longRange: 24,
@@ -49,7 +46,6 @@ const PODS: Record<PodType, PodWeapon> = {
   },
   // ISLAAMissileWeapon.java:53-82.
   lightAirToAir: {
-    name: 'Light Air-to-Air Missile',
     shortRange: 12,
     mediumRange: 24,
     longRange: 24,
@@ -61,9 +57,11 @@ const PODS: Record<PodType, PodWeapon> = {
 export const isAirToAirMissile = (weaponName: string): boolean =>
   /air-to-air/i.test(weaponName);
 
-/** `rocketPod` as the ids of its weapons and rounds spell it: `rocket-pod`. */
-const podId = (type: PodType): string =>
-  type.replace(/[A-Z]/g, (letter) => `-${letter.toLowerCase()}`);
+const podId = (type: PodType): string => POD_ITEMS[type].weaponId;
+
+/** Whether these rounds are those of a pod, which no unit owns for good. */
+export const isPodRound = ({ weaponType }: IAmmoSlotState): boolean =>
+  POD_TYPES.some((type) => podId(type) === weaponType);
 
 const weaponId = (unitId: string, type: PodType, index: number): string =>
   `${unitId}-${podId(type)}-${index + 1}`;
@@ -151,6 +149,7 @@ export function podWeapons(unit: PodCarrier | undefined): readonly IWeapon[] {
       { length: count },
       (_, index): IWeapon => ({
         ...PODS[type],
+        name: POD_ITEMS[type].weaponName,
         id: weaponId(unit.id, type, index),
         heat: 0,
         minRange: 0,
