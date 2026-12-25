@@ -3,7 +3,10 @@ import React from 'react';
 import { useBattleArmorStore } from '@/stores/useBattleArmorStore';
 import { useInfantryStore } from '@/stores/useInfantryStore';
 import { useProtoMechStore } from '@/stores/useProtoMechStore';
-import { offeredBattleArmorQuirks } from '@/utils/serialization/designQuirkRules';
+import {
+  offeredBattleArmorQuirks,
+  offeredProtoMechQuirks,
+} from '@/utils/serialization/designQuirkRules';
 import { smallUnitQuirks } from '@/utils/serialization/smallUnitQuirks';
 
 import { QuirkEditorCard } from './QuirkEditorCard';
@@ -60,7 +63,6 @@ export function InfantryQuirksCard({
   );
 }
 
-/** A ProtoMech fights in no battle or campaign here, so no quirk is offered. */
 export function ProtoMechQuirksCard({
   readOnly,
 }: ISmallUnitQuirksCardProps): React.ReactElement | null {
@@ -77,6 +79,7 @@ export function ProtoMechQuirksCard({
       readOnly={readOnly}
       quirks={quirks}
       weaponQuirks={weaponQuirks}
+      offered={offeredProtoMechQuirks(quirks)}
       onAdd={addQuirk}
       onRemove={removeQuirk}
       onRemoveWeapon={removeWeaponQuirk}

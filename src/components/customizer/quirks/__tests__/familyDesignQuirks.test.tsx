@@ -313,6 +313,8 @@ describe('the quirks offered', () => {
         'easy_maintain',
         'obsolete',
         'poor_performance',
+        'poor_work',
+        'prototype',
         'sensor_ghosts',
       ].sort(),
     );
@@ -328,6 +330,8 @@ describe('the quirks offered', () => {
     'no_eject',
     'obsolete',
     'poor_performance',
+    'poor_work',
+    'prototype',
     'rugged_1',
     'rugged_2',
     'sensor_ghosts',
