@@ -120,24 +120,25 @@ it.each<[string, readonly Step[], (string | number)[]]>([
   expect(leftOf('left_arm', steps)).toEqual(left);
 });
 
+const slot = (slotIndex: number, name: string) => (session: IGameSession) =>
+  appendEvent(
+    session,
+    createCriticalHitResolvedEvent(
+      session.id,
+      session.events.length,
+      session.currentState.turn,
+      session.currentState.phase,
+      PLAYER,
+      'left_arm',
+      slotIndex,
+      'equipment',
+      name,
+      'equipment_destroyed',
+      true,
+    ),
+  );
+
 it('keeps what a hit broke before the arm came off', () => {
-  const slot = (slotIndex: number, name: string) => (session: IGameSession) =>
-    appendEvent(
-      session,
-      createCriticalHitResolvedEvent(
-        session.id,
-        session.events.length,
-        session.currentState.turn,
-        session.currentState.phase,
-        PLAYER,
-        'left_arm',
-        slotIndex,
-        'equipment',
-        name,
-        'equipment_destroyed',
-        true,
-      ),
-    );
   const { criticalHits, destroyedComponents } = deltaAfter([
     hit('left_arm', 0, 6),
     slot(3, 'Hatchet'),
@@ -145,6 +146,20 @@ it('keeps what a hit broke before the arm came off', () => {
     slot(1, 'Guardian ECM Suite'),
     slot(2, 'TAG'),
     ...blownOff,
+  ]);
+  expect(criticalHits?.map(({ componentName }) => componentName)).toEqual([
+    'Hatchet',
+  ]);
+  expect(destroyedComponents).toEqual(['Hatchet']);
+});
+
+it('keeps what a hit broke before the arm went with its side torso', () => {
+  const { criticalHits, destroyedComponents } = deltaAfter([
+    hit('left_arm', 0, 6),
+    slot(3, 'Hatchet'),
+    hit('left_torso', 0, 0),
+    lost('left_torso', { cascadedTo: 'left_arm' }),
+    lost('left_arm'),
   ]);
   expect(criticalHits?.map(({ componentName }) => componentName)).toEqual([
     'Hatchet',
