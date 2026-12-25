@@ -13,10 +13,7 @@ import type { ICampaignRosterEntry } from '@/types/campaign/CampaignRosterEntry'
 import type { IRepairTicket } from '@/types/campaign/RepairTicket';
 import type { ISalvageAllocation } from '@/types/campaign/Salvage';
 
-import {
-  projectCampaignInventory,
-  type ICampaignForInventory,
-} from '@/lib/campaign/inventory/projectCampaignInventory';
+import { projectCampaignInventory } from '@/lib/campaign/inventory/projectCampaignInventory';
 import { CampaignPilotStatus } from '@/types/campaign/CampaignPilotStatus';
 import { CampaignType } from '@/types/campaign/CampaignType';
 import { createDefaultCampaignOptions } from '@/types/campaign/createDefaultCampaignOptions';
@@ -25,9 +22,7 @@ import { Money } from '@/types/campaign/Money';
 
 const GENERATED_AT = '3025-06-15T00:00:00.000Z';
 
-function makeCampaign(
-  overrides?: Partial<ICampaignForInventory>,
-): ICampaignForInventory {
+function makeCampaign(overrides?: Partial<ICampaign>): ICampaign {
   const base: ICampaign = {
     id: 'campaign-inv-1',
     name: 'Inventory Test Co.',

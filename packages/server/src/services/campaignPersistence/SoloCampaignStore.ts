@@ -13,7 +13,7 @@ import {
 
 import type { ISoloCampaignAccess } from '@/types/campaign/SoloCampaign';
 
-import { tableExists } from '@/services/persistence/tableExists';
+import { tableExists } from '@/services/persistence/sqliteSchema';
 
 import { ensureRuleReceipts } from './CampaignRuleReceipts';
 

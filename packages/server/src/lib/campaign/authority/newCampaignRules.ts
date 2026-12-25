@@ -28,8 +28,8 @@ import {
   storedRuleCommandIds,
 } from '@/services/campaignPersistence/CampaignRuleReceipts';
 import { hasSoloBinding } from '@/services/campaignPersistence/SoloCampaignStore';
+import { tableExists } from '@/services/persistence/sqliteSchema';
 import { getSQLiteService } from '@/services/persistence/SQLiteService';
-import { tableExists } from '@/services/persistence/tableExists';
 import { setHouseRulesSchema } from '@/types/campaign/SoloCampaign';
 import {
   campaignHouseRulesSchema,
