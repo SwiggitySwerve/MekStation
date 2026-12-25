@@ -435,6 +435,7 @@ interface IBoardFit {
  * Zoom another heading must gain before the board turns to it. The shot panel
  * comes and goes with every order and shifts the best heading by a few percent;
  * without this the whole board is drawn anew for each turn there and back.
+ * A heading at zoom 1 fits nothing, so it is not worth keeping: north wins.
  */
 const TURN_GAIN = 1.05;
 
@@ -449,7 +450,7 @@ export function fitBoardCamera(
     : [input.layers.isometricRotationStep];
   let best: IBoardFit | null = null;
   const worth = ({ rotation, target }: IBoardFit): number =>
-    rotation === input.layers.isometricRotationStep
+    rotation === input.layers.isometricRotationStep && target.zoom > 1
       ? target.zoom * TURN_GAIN
       : target.zoom;
   for (const rotation of candidates) {
