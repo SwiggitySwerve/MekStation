@@ -54,7 +54,7 @@ export function useCoopBattles(
   const shownMatch = useRef<string | undefined>(undefined);
 
   // A failed read keeps the last list; the next one tries again. The answer
-  // for a session the page has left is dropped.
+  // for a session the page has left, or for a closed page, is dropped.
   const refresh = useMemo(
     () =>
       oneAtATime(
@@ -97,6 +97,9 @@ export function useCoopBattles(
     seen.current = null;
     setBattles([]);
     void refresh();
+    return () => {
+      shownMatch.current = undefined;
+    };
   }, [matchId, refresh]);
 
   const open = battles.some(({ state }) => state !== 'no-result');

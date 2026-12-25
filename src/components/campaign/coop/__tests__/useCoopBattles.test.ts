@@ -4,6 +4,7 @@ import type { CoopBattle } from '@/lib/campaign/coop/coopBattles';
 import type { IServerMessage } from '@/types/multiplayer/Protocol';
 
 import { storeCoopCampaignToken } from '@/lib/campaign/coop/coopCampaignAuthTokenStore';
+import { readGuestCampaignAgain } from '@/stores/campaign/coopCampaignProjection';
 import { createGuestCoopSession } from '@/types/campaign/CoopSession';
 
 import { promptsBattlesRead, useCoopBattles } from '../useCoopBattles';
@@ -137,6 +138,20 @@ it('drops an answer for a session the page has left', async () => {
   await pass(0);
   await act(async () => late(answer([LINKED])));
   expect(result.current.battles).toEqual([]);
+});
+
+it('reads nothing more once the page is closed', async () => {
+  let late: (response: Response) => void = () => undefined;
+  read.mockReturnValueOnce(new Promise((resolve) => (late = resolve)));
+  const { result, unmount } = open();
+  const news = result.current.refresh();
+  jest.mocked(readGuestCampaignAgain).mockClear();
+  unmount();
+  late(answer([]));
+  await news;
+  expect(read).toHaveBeenCalledTimes(1);
+  // It would bring back a campaign the player may have left.
+  expect(readGuestCampaignAgain).not.toHaveBeenCalled();
 });
 
 it.each([
