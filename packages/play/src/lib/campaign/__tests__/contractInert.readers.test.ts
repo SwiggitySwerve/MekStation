@@ -207,6 +207,8 @@ const ALLOWED: Record<string, string> = {
     'shows a badge for a status its caller read; never writes',
   'pages-modules/gameplay/campaigns/missionLaunchPage.launch.ts':
     'asks the rules owner, which knows no rule of a newer contract',
+  'pages/gameplay/games/[id]/review.tsx':
+    'asks the rules owner, which knows no rule of a newer contract',
 };
 
 function walk(dir: string, out: string[] = []): string[] {
