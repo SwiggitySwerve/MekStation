@@ -177,6 +177,7 @@ async function adaptBootstrapUnit(
       optionalRules,
     ),
     ...(entry.arrivesOnTurn && { arrivesOnTurn: entry.arrivesOnTurn }),
+    ...(entry.startAboard && { startAboard: entry.startAboard }),
   };
   // With campaign fatigue on, an opponent or ally is a rested crew that tires too.
   const tired: IGameUnit = fatigue

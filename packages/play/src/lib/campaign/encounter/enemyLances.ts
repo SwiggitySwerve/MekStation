@@ -17,16 +17,22 @@ import type { IEnvironmentalConditions } from '@/types/gameplay';
 import { enemyTraits } from '@/lib/campaign/contracts/enemySkill';
 import { factionCodesOf } from '@/lib/starmap/factionNames';
 import { Era, getEraDefinition } from '@/types/temporal/Era';
-import { isAirless } from '@/types/unit/CombatUnitFamily';
+import { isAirless, isHarmfulAir } from '@/types/unit/CombatUnitFamily';
 
 /** At this gravity or less nobody sends vehicles (:781-784). */
 const LEAST_GRAVITY = 0.2;
 
-/** How often a lance is of each kind, as weights. */
+/** How often a lance is of each kind, as weights, and what its vehicles carry. */
 export interface IEnemyLances {
   readonly mechs: number;
   readonly mixed: number;
   readonly vehicles: number;
+  /**
+   * Only battle armor rides in the vehicles, because the air harms people on
+   * foot. It only saves draws: `canFight` strikes them too. MekHQ gives them
+   * environment suits (:2540-2570), which are no design of their own.
+   */
+  readonly armoredTroopsOnly?: true;
 }
 
 export type EnemyUnitKind = 'mech' | 'vehicle';
@@ -49,7 +55,12 @@ export function enemyLancesOf(
     field?.taint === 'toxic' ||
     (field?.gravity ?? 1) <= LEAST_GRAVITY;
   return mixed + vehicles > 0 && !barred
-    ? { mechs, mixed, vehicles }
+    ? {
+        mechs,
+        mixed,
+        vehicles,
+        ...(field && isHarmfulAir(field) && { armoredTroopsOnly: true }),
+      }
     : undefined;
 }
 
@@ -57,6 +68,12 @@ export function enemyLancesOf(
 const VEHICLE_CLANS = ['CHH', 'CSL', 'CBS'];
 /** An ordinary Clan force; MekHQ's ratings run from F, 0, to A*, 5. */
 const CLAN_RATING = 4;
+/** Any other ordinary force: C. */
+const USUAL_RATING = 2;
+
+/** The rating of an enemy that has none of its own. */
+export const ordinaryRating = (faction: string): number =>
+  enemyTraits(faction || 'Pirates').isClan ? CLAN_RATING : USUAL_RATING;
 const CLAN_TARGET = 6;
 const VEHICLE_CLAN_TARGET = 8;
 

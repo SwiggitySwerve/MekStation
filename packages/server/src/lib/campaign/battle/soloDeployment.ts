@@ -162,7 +162,7 @@ export function readSoloDeployment(
   selected?: readonly string[],
 ): ISoloDeploymentPlan {
   const { campaignId } = source.record;
-  const { playerForce, opponentForce } =
+  const { encounter, playerForce, opponentForce } =
     'encounter' in input ? input : hydrateEncounter(input);
   if (!playerForce || !opponentForce || playerForce.id === opponentForce.id)
     throw new Error('An encounter needs two distinct, persisted forces');
@@ -258,8 +258,8 @@ export function readSoloDeployment(
         pilots,
         campaignRoster: selectedUnits,
         readCampaignDesign: designs.readCampaignDesign,
-        optionalRules: ('encounter' in input ? input.encounter : input)
-          .optionalRules,
+        optionalRules: encounter.optionalRules,
+        aboard: encounter.mapConfig.aboard,
         adaptUnbound: async (id, options) => {
           const design = opponents.get(id);
           if (!design) throw new Error('Unreviewed opponent construction');

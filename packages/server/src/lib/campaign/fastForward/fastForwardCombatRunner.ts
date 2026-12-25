@@ -518,6 +518,7 @@ export async function runFastForwardBattle(
     campaignDefinitionReader,
     readCampaignDesign,
     optionalRules: materializedEncounter.optionalRules,
+    aboard: materializedEncounter.mapConfig.aboard,
   });
 
   // Design D4: deterministic per-battle seed, keyed on the scenario's

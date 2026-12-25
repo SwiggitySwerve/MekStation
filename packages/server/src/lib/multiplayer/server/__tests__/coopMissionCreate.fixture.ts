@@ -56,8 +56,13 @@ export function expectedOpponents(
   readonly unitId: string;
   readonly unitRef: string;
   readonly side: 'opponent';
+  readonly startAboard?: string;
 }[] {
   const { missions, currentDate, options } = buildPopulatedCampaign();
+  const opponentId = (index: number) =>
+    `coop-opponent:${createHash('sha256')
+      .update(JSON.stringify([campaignId, missionId, index]))
+      .digest('hex')}`;
   return selectBattleOpponents({
     battle: missionBattleTerms(missionId, missions.get(missionId), currentDate),
     equipment: undefined,
@@ -69,11 +74,12 @@ export function expectedOpponents(
     playerUnits: playerRefs.length,
     seed: `${campaignId}:${missionId}`,
   }).map((unit, index) => ({
-    unitId: `coop-opponent:${createHash('sha256')
-      .update(JSON.stringify([campaignId, missionId, index]))
-      .digest('hex')}`,
+    unitId: opponentId(index),
     unitRef: unit.unitRef,
     side: 'opponent' as const,
+    ...(unit.ridesIn !== undefined && {
+      startAboard: opponentId(unit.ridesIn),
+    }),
   }));
 }
 

@@ -175,7 +175,11 @@ interface IUnitList {
   readonly entries: readonly IRATEntry[];
 }
 
-/** Units up to a Battle Value; `rat` may be another table for each place. */
+/**
+ * Units up to a Battle Value; `rat` may be another table for each place. What
+ * `carried` names for a unit comes with it and follows it in the list, as far
+ * as there is room.
+ */
 export function selectUnitsFromRAT(
   rat: IUnitList | ((place: number) => IUnitList),
   targetBV: number,
@@ -185,6 +189,7 @@ export function selectUnitsFromRAT(
     maxUnits?: number;
     bvTolerance?: number;
     randomFn?: () => number;
+    carried?: (unit: IRATEntry) => readonly IRATEntry[];
   } = {},
 ): readonly IRATEntry[] {
   const {
@@ -193,15 +198,17 @@ export function selectUnitsFromRAT(
     maxUnits = 12,
     bvTolerance = 0.1,
     randomFn = Math.random,
+    carried,
   } = options;
 
   const selected: IRATEntry[] = [];
   let currentBV = 0;
+  let place = 0;
   const bvFloor = targetBV * (1 - bvTolerance);
   const bvCeiling = targetBV * (1 + bvTolerance);
 
   while (selected.length < maxUnits) {
-    const { entries } = typeof rat === 'function' ? rat(selected.length) : rat;
+    const { entries } = typeof rat === 'function' ? rat(place) : rat;
     const remainingBV = targetBV - currentBV;
 
     const availableEntries = (
@@ -218,8 +225,12 @@ export function selectUnitsFromRAT(
       randomFn,
     );
 
-    selected.push(unit);
-    currentBV += unit.bv;
+    place += 1;
+    for (const next of [unit, ...(carried?.(unit) ?? [])]) {
+      if (selected.length === maxUnits) break;
+      selected.push(next);
+      currentBV += next.bv;
+    }
 
     if (currentBV >= bvFloor && selected.length >= minUnits) {
       break;

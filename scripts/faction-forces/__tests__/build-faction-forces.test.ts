@@ -164,6 +164,22 @@ it('writes a rated table only where it differs from the ordinary one', () => {
   ]);
 });
 
+it('leaves the general table empty, never pointing at itself', () => {
+  const { ordinary } = buildFactionForces({
+    commit: 'c',
+    notice: [],
+    source: source([chassis('one', 'FOE:6')]),
+    factions: ['IS', 'KID'].map((code) => ({
+      code,
+      fallback: 'IS',
+      leastRating: 0,
+    })),
+    firstYear: 3000,
+    design: (id) => [id, id, '', 50, 1000, 2900],
+  });
+  expect(ordinary.factions).toEqual({ IS: [], KID: 'IS' });
+});
+
 it('draws tanks and VTOLs for the vehicles, but no trailer, train or boat', () => {
   const vehicle = (id: string, motionType: string, cruiseMP = 4) => ({
     unit: {

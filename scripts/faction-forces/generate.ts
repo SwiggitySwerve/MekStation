@@ -155,7 +155,10 @@ function platoonTons(unit: ICatalogUnit): number {
   return weight.available ? weight.weightDesign : Infinity;
 }
 
-/** The tons of each troop space of the vehicles in `forces` that have one. */
+/**
+ * The tons of each troop space of the vehicles in `forces` that have one. A
+ * VTOL or WiGE is left out: it carries nobody in a battle (`carriesNobody`).
+ */
 function troopSpaceOf(forces: IWholeForcesFile): ITroopSpaceFile['vehicles'] {
   const { units } = readJson<{ units: readonly ICatalogUnit[] }>(
     path.join(CATALOG, 'vehicles', 'index.json'),
@@ -165,9 +168,11 @@ function troopSpaceOf(forces: IWholeForcesFile): ITroopSpaceFile['vehicles'] {
   );
   return Object.fromEntries(
     forces.designs.flatMap(([id]) => {
-      const { transporters = [] } = readJson<{
+      const { transporters = [], motionType } = readJson<{
         transporters?: readonly string[];
+        motionType: string;
       }>(path.join(CATALOG, 'vehicles', paths.get(id)!));
+      if (['VTOL', 'WiGE'].includes(motionType)) return [];
       const tons = transporters.flatMap((line) => {
         const [kind = '', size] = line.toLowerCase().split(':');
         return kind === 'troopspace' ? [Number(size)] : [];

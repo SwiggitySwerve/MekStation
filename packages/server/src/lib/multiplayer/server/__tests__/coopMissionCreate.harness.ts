@@ -53,6 +53,7 @@ export const MissionMetaSchema = z.object({
       unitRef: z.string(),
       side: z.enum(['player', 'opponent']),
       ownerPlayerId: z.string().optional(),
+      startAboard: z.string().optional(),
     }),
   ),
   coopMission: z.object({

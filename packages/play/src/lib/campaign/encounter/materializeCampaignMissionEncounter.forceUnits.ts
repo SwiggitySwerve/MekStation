@@ -9,6 +9,8 @@ export interface AssignedForceUnit {
   readonly rosterUnitId?: string;
   /** The turn it arrives; absent, it starts on the map. */
   readonly arrivesOnTurn?: number;
+  /** The place in the force of the vehicle it starts in. */
+  readonly ridesIn?: number;
 }
 
 export function rosterUnitsToForceUnits(

@@ -139,6 +139,34 @@ describe('co-op mission create through real auth, SQLite and combat hosts', () =
     expect(events).toEqual(host.getSessionForTests().events);
   });
 
+  it('starts the troops of an enemy vehicle inside it', async () => {
+    await loadVehicleForces();
+    const campaignId = Array.from(
+      { length: 200 },
+      (_, n) => `troops-${n}`,
+    ).find((id) =>
+      expectedOpponents(id, 'mission-1').some(({ startAboard }) => startAboard),
+    );
+    assert.ok(campaignId);
+    await fixture.close();
+    fixture = await openRouteFixture({ campaignId });
+    const response = await post(fixture.request, fixture.host);
+    assert.equal(response.status, 201, JSON.stringify(response.body));
+    const { matchId } = MissionReplySchema.parse(response.body);
+    const host = getMatchHostRegistry().get(matchId);
+    assert.ok(host);
+    const { units, currentState } = host.getSessionForTests();
+    const troops = expectedOpponents(campaignId, 'mission-1').filter(
+      ({ startAboard }) => startAboard,
+    );
+    for (const { unitId, startAboard } of troops) {
+      expect(units.find(({ id }) => id === unitId)?.aboard?.carrierId).toBe(
+        startAboard,
+      );
+      expect(currentState.passengers).toHaveProperty([unitId]);
+    }
+  });
+
   it('meets nobody who needs air in a vacuum', async () => {
     const fights = opponentCanFight({ atmosphere: 'vacuum' })!;
     // A campaign that would meet such an enemy in ordinary air.
