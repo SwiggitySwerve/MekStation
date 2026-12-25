@@ -534,18 +534,20 @@ describe('UnitRepository', () => {
         INSERT INTO custom_units (id, chassis, variant, tonnage, tech_base, era,
           rules_level, unit_type, data, created_at, updated_at)
         VALUES (?, 'Fact', ?, 150, 'Clan', 'stored era', 'standard', ?, ?, '', '')`);
-      for (const [name, path] of Object.entries(facts))
-        for (const unitType of unitTypes)
-          for (const value of values) {
-            const [outer, inner] = path.slice(2).split('.');
-            const fact = inner
-              ? `"${outer}":{"${inner}":${value}}`
-              : `"${outer}":${value}`;
-            const motion =
-              path === facts.motion_type ? '' : ',"motionType":"Rail"';
-            const id = `custom-${name}-${unitType}-${value}`;
-            insert.run(id, id, unitType, `{${fact}${motion}}`);
-          }
+      db.transaction(() => {
+        for (const [name, path] of Object.entries(facts))
+          for (const unitType of unitTypes)
+            for (const value of values) {
+              const [outer, inner] = path.slice(2).split('.');
+              const fact = inner
+                ? `"${outer}":{"${inner}":${value}}`
+                : `"${outer}":${value}`;
+              const motion =
+                path === facts.motion_type ? '' : ',"motionType":"Rail"';
+              const id = `custom-${name}-${unitType}-${value}`;
+              insert.run(id, id, unitType, `{${fact}${motion}}`);
+            }
+      })();
       const warn = jest.spyOn(logger, 'warn').mockImplementation(() => {});
 
       const expected = db
