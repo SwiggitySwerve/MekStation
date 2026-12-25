@@ -157,6 +157,8 @@ export default function CanonicalUnitsListPage(): React.ReactElement {
   const family = router.query.family ?? 'battlemechs';
   const [loadedUnits, setLoadedUnits] = useState<IUnitEntry[] | null>(null);
   const [error, setError] = useState<string | null>(null);
+  /** Counts the requests; Try Again starts another one. */
+  const [attempt, setAttempt] = useState(0);
   const [bvStatus, setBvStatus] = useState<BattleValueStatus>('pending');
   const [currentPage, setCurrentPage] = useState(1);
   const [filters, setFilters] = useState<FilterState>(EMPTY_FILTERS);
@@ -210,7 +212,7 @@ export default function CanonicalUnitsListPage(): React.ReactElement {
       },
     );
     return () => controller.abort();
-  }, [family, router.isReady]);
+  }, [family, router.isReady, attempt]);
 
   const loading = loadedUnits === null;
   const units = loadedUnits ?? EMPTY_UNITS;
@@ -265,6 +267,9 @@ export default function CanonicalUnitsListPage(): React.ReactElement {
         message={error}
         backLink="/compendium"
         backLabel="Back to Compendium"
+        onRetry={
+          isUnitFamily(family) ? () => setAttempt(attempt + 1) : undefined
+        }
       />
     );
   }

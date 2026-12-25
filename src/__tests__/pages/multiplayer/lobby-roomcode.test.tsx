@@ -671,6 +671,24 @@ describe('Multiplayer lobby page — surface swap on status', () => {
     expect(mockSession.sendIntent).not.toHaveBeenCalled();
   });
 
+  it.each([
+    [404, 'Lobby Not Found', 0],
+    [500, 'Could Not Open the Lobby', 1],
+  ])('after a %s for the invite says "%s"', async (status, title, tryAgain) => {
+    global.fetch = jest.fn(async () => ({
+      ok: false,
+      status,
+      json: async () => ({}),
+    })) as unknown as typeof fetch;
+    render(<LobbyPage />);
+    expect(
+      await screen.findByRole('heading', { name: title }),
+    ).toBeInTheDocument();
+    expect(screen.queryAllByRole('button', { name: 'Try Again' })).toHaveLength(
+      tryAgain,
+    );
+  });
+
   it('keeps the active-invite 404 fallback on the preserved match route after credential clearing', async () => {
     window.sessionStorage.setItem(
       'mekstation.multiplayer.token.ROOM01',

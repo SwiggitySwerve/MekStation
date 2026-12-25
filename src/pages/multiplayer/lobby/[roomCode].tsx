@@ -42,12 +42,18 @@ interface IInviteResolution {
   readonly status: 'lobby' | 'active' | 'completed';
 }
 
+interface IResolveError {
+  /** The server knows no such invite, so asking again changes nothing. */
+  readonly missing: boolean;
+  readonly message: string;
+}
+
 function useInviteResolution(roomCode: string | null): {
   readonly resolution: IInviteResolution | null;
-  readonly resolveError: string | null;
+  readonly resolveError: IResolveError | null;
 } {
   const [resolution, setResolution] = useState<IInviteResolution | null>(null);
-  const [resolveError, setResolveError] = useState<string | null>(null);
+  const [resolveError, setResolveError] = useState<IResolveError | null>(null);
 
   useEffect(() => {
     if (!roomCode) return;
@@ -70,7 +76,10 @@ function useInviteResolution(roomCode: string | null): {
             setResolution({ matchId: storedMatchId, status: 'active' });
             return;
           }
-          setResolveError('Invite code not found or expired');
+          setResolveError({
+            missing: true,
+            message: 'Invite code not found or expired',
+          });
           return;
         }
         if (!res.ok) {
@@ -82,9 +91,11 @@ function useInviteResolution(roomCode: string | null): {
         setResolution(data);
       } catch (e) {
         if (!cancelled) {
-          setResolveError(
-            e instanceof Error ? e.message : 'Failed to resolve invite',
-          );
+          setResolveError({
+            missing: false,
+            message:
+              e instanceof Error ? e.message : 'Failed to resolve invite',
+          });
         }
       }
     })();
@@ -128,13 +139,27 @@ async function endLobby(matchId: string, wireToken: string): Promise<void> {
 
 function LobbyResolveError({
   error,
+  onRetry,
 }: {
-  readonly error: string;
+  readonly error: IResolveError;
+  readonly onRetry: () => void;
 }): React.ReactElement {
   return (
     <div className="text-text-theme-primary mx-auto max-w-2xl px-4 pt-4 pb-8 md:pt-8">
-      <MatchPageHeader title="Lobby Not Found" />
-      <Notice>{error}</Notice>
+      <MatchPageHeader
+        title={error.missing ? 'Lobby Not Found' : 'Could Not Open the Lobby'}
+      />
+      <Notice
+        action={
+          !error.missing && (
+            <Button variant="primary" onClick={onRetry}>
+              Try Again
+            </Button>
+          )
+        }
+      >
+        {error.message}
+      </Notice>
     </div>
   );
 }
@@ -433,7 +458,9 @@ export default function LobbyPage(): React.ReactElement {
   }
 
   if (resolveError) {
-    return <LobbyResolveError error={resolveError} />;
+    return (
+      <LobbyResolveError error={resolveError} onRetry={() => router.reload()} />
+    );
   }
 
   if (!tokenState) {

@@ -269,3 +269,14 @@ it('sorts a unit without a Battle Value last in both directions', async () => {
   fireEvent.click(header);
   expect(rowNames()).toEqual(['Sparrowhawk', 'Locust', 'Atlas']);
 });
+
+it('asks for the catalog again on Try Again', async () => {
+  const pending = installDeferredFetch();
+  render(<ListPage />);
+  await pending[0].fail();
+  await pending[1].fail();
+  fireEvent.click(await screen.findByRole('button', { name: 'Try Again' }));
+  expect(loadingStatus()).toBeInTheDocument();
+  await pending[3].resolve([atlas]);
+  expect(screen.getAllByText(/Atlas/).length).toBeGreaterThan(0);
+});

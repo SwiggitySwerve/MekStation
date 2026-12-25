@@ -59,6 +59,14 @@ it('shows the connection failure and leaves loading when the list request reject
   render(<LibraryPage />);
   expect(await screen.findByText(NOT_LOADED)).toBeInTheDocument();
   expect(screen.queryByText('Loading custom units...')).not.toBeInTheDocument();
+
+  jest.spyOn(global, 'fetch').mockResolvedValue({
+    ok: true,
+    status: 200,
+    json: async () => ({ units: [] }),
+  } as Response);
+  await userEvent.click(screen.getByRole('button', { name: 'Try Again' }));
+  expect(await screen.findByText('No units yet')).toBeInTheDocument();
 });
 
 it('imports from the mounted library through the real client, refreshes, and hydrates a real persisted vehicle store', async () => {

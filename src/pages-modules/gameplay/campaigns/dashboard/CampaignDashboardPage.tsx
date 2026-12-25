@@ -340,7 +340,8 @@ export default function CampaignDashboardPage(): React.ReactElement {
           await response.json().catch(() => null),
         );
         throw new Error(
-          refusal?.message ?? `server responded ${response.status}`,
+          refusal?.message ??
+            `MekStation answered with error ${response.status}`,
         );
       }
 

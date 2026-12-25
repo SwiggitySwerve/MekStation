@@ -100,6 +100,10 @@ export default function SharedPage(): React.ReactElement {
         message={error}
         backLink="/"
         backLabel="Return Home"
+        onRetry={() => {
+          setLoading(true);
+          void fetchSharedItems();
+        }}
       />
     );
   }

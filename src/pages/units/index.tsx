@@ -127,19 +127,21 @@ export default function CustomUnitsListPage(): React.ReactElement {
   ].filter(Boolean).length;
   const hasActiveFilters = activeFilterCount > 0;
 
-  useEffect(() => {
-    async function fetchUnits() {
-      try {
-        setUnits([...(await customUnitApiService.list())]);
-      } catch (cause) {
-        setError((cause as Error).message);
-      } finally {
-        setLoading(false);
-      }
+  const fetchUnits = useCallback(async () => {
+    setError(null);
+    setLoading(true);
+    try {
+      setUnits([...(await customUnitApiService.list())]);
+    } catch (cause) {
+      setError((cause as Error).message);
+    } finally {
+      setLoading(false);
     }
-
-    fetchUnits();
   }, []);
+
+  useEffect(() => {
+    void fetchUnits();
+  }, [fetchUnits]);
 
   const refreshUnits = useCallback(() => {
     void customUnitApiService
@@ -188,7 +190,13 @@ export default function CustomUnitsListPage(): React.ReactElement {
   }
 
   if (error) {
-    return <PageError title="Error Loading Units" message={error} />;
+    return (
+      <PageError
+        title="Error Loading Units"
+        message={error}
+        onRetry={() => void fetchUnits()}
+      />
+    );
   }
 
   return (

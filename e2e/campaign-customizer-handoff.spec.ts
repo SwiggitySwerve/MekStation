@@ -605,7 +605,9 @@ test.describe('campaign customizer handoff @campaign @customizer', () => {
     await page.getByTestId('wizard-next-btn').click();
     await page.getByTestId('wizard-submit-btn').click();
     await expect(
-      page.getByTestId('toast-container').getByText('server responded 500'),
+      page
+        .getByTestId('toast-container')
+        .getByText('MekStation answered with error 500'),
     ).toBeVisible();
     phase = 'conflict';
     await page.getByTestId('wizard-submit-btn').click();
