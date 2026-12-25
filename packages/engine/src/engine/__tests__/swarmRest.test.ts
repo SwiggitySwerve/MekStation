@@ -6,8 +6,6 @@
 import type { IMovementEvent } from '@/simulation/ai/AIPlayerEvents';
 import type { IGameSession } from '@/types/gameplay';
 
-import { BotPlayer } from '@/simulation/ai/BotPlayer';
-import { SeededRandom } from '@/simulation/core';
 import {
   GameEventType,
   GamePhase,
@@ -414,9 +412,6 @@ describe("a computer driver's shake-off", () => {
         unitId: 'target',
         unit,
         capability,
-        botPlayer: new BotPlayer(new SeededRandom(1)),
-        weaponsByUnit: new Map(),
-        gunneryByUnit: new Map(),
       },
       moveEvent,
     );

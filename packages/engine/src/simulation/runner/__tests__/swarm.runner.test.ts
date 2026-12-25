@@ -9,9 +9,11 @@ import {
   GameStatus,
   type IGameEvent,
   type IGameState,
+  type IMovementDeclaredPayload,
   MovementType,
 } from '@/types/gameplay';
 import { swarmHostId } from '@/utils/gameplay/battlearmor/swarm';
+import { hexNeighbors } from '@/utils/gameplay/hexMath';
 
 import { BotPlayer } from '../../ai/BotPlayer';
 import { DEFAULT_BEHAVIOR } from '../../ai/types';
@@ -204,19 +206,41 @@ it('lets go when it leaves the battle', () => {
   expect(swarmHostId(after.units[SQUAD])).toBeUndefined();
 });
 
-it('is shaken off by a tank that spends its move on it', () => {
+it('is shaken off by a tank that drives on at flank speed', () => {
   const driven = (face: number) => {
-    const { move, of, random, state } = riding(SWARMER, TANK);
+    const { context, move, of, random, state } = riding(SWARMER, TANK);
     random.face = face;
+    const { position: from, facing } = state.units[HOST];
+    const ahead = hexNeighbors(hexNeighbors(from)[facing])[facing];
+    jest.spyOn(context.botPlayer, 'playMovementPhase').mockReturnValue({
+      type: GameEventType.MovementDeclared,
+      payload: {
+        unitId: HOST,
+        from,
+        to: ahead,
+        facing,
+        movementType: MovementType.Walk,
+        mpUsed: 2,
+        heatGenerated: 0,
+      },
+    });
     const after = move(state);
     expect(of(GameEventType.MovementDeclared)).toEqual([
       expect.objectContaining({
         unitId: HOST,
         movementType: MovementType.Run,
-        hexesMoved: 0,
         shakeOffSwarm: true,
       }),
     ]);
+    // It pays for the drive and, for the order, flank less cruise MP.
+    const [declared] = of(GameEventType.MovementDeclared) as [
+      IMovementDeclaredPayload,
+    ];
+    const { walkMP, runMP } = context.movementCapabilitiesByUnit.get(HOST)!;
+    expect(declared).toMatchObject({ to: ahead, hexesMoved: 2 });
+    expect(declared.mpUsed).toBe(2 + runMP - walkMP);
+    expect(after.units[HOST].position).toEqual(ahead);
+    expect(after.units[SQUAD].position).toEqual(ahead);
     return {
       attached: swarmHostId(after.units[SQUAD]) !== undefined,
       left: of(GameEventType.SwarmDismounted),
