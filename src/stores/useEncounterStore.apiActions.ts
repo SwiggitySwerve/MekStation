@@ -1,5 +1,3 @@
-import type { StateCreator } from 'zustand';
-
 import type {
   ICreateEncounterInput,
   IUpdateEncounterInput,
@@ -13,61 +11,18 @@ import type {
   EncounterStore,
   LaunchEncounterOptions,
   LaunchResponse,
-  ListEncountersResponse,
   SeedSamplesResponse,
   ValidationResponse,
 } from './useEncounterStoreTypes';
 
 import {
-  readJson,
-  runLoadingStoreAction,
-  type LoadingStorePatch,
-} from './utils/apiStoreActions';
-
-type EncounterSet = Parameters<StateCreator<EncounterStore>>[0];
-type EncounterGet = Parameters<StateCreator<EncounterStore>>[1];
-
-function loadingSetter(set: EncounterSet): (patch: LoadingStorePatch) => void {
-  return (patch) => set(patch);
-}
-
-function loadEncountersAction(
-  set: EncounterSet,
-): EncounterStore['loadEncounters'] {
-  return async () => {
-    await runLoadingStoreAction(
-      loadingSetter(set),
-      async () => {
-        const response = await fetch('/api/encounters');
-        if (!response.ok) {
-          throw new Error('Failed to load encounters');
-        }
-        const data = await readJson<ListEncountersResponse>(response);
-        set({
-          encounters: data.encounters,
-          rawForceIds: data.rawForceIds ?? {},
-          isLoading: false,
-        });
-      },
-      undefined,
-    );
-  };
-}
-
-/** A saved mutation cannot be retried safely just because its list reload failed. */
-async function reloadEncountersAfterMutation(
-  set: EncounterSet,
-  get: EncounterGet,
-): Promise<boolean> {
-  await get().loadEncounters();
-  const { error } = get();
-  if (error === null) return true;
-  set({
-    error: `Encounter saved, but the list could not be refreshed. Reload to see it. ${error}`,
-    isLoading: false,
-  });
-  return false;
-}
+  loadEncountersAction,
+  loadingSetter,
+  reloadEncountersAfterMutation,
+  type EncounterGet,
+  type EncounterSet,
+} from './useEncounterStore.loading';
+import { readJson, runLoadingStoreAction } from './utils/apiStoreActions';
 
 function createEncounterAction(
   set: EncounterSet,

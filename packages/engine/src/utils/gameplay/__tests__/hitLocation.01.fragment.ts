@@ -4,7 +4,7 @@
  * Tests for BattleTech hit location tables and damage location determination.
  */
 
-import { FiringArc, CombatLocation } from '@/types/gameplay';
+import { FiringArc } from '@/types/gameplay';
 
 import {
   FRONT_HIT_LOCATION_TABLE,
@@ -16,20 +16,6 @@ import {
   roll2d6,
   createDiceRoll,
   determineHitLocation,
-  determineHitLocationFromRoll,
-  isLegLocation,
-  isCriticalLocation,
-  isHeadHit,
-  usesRearArmor,
-  PUNCH_HIT_LOCATION_TABLE,
-  KICK_HIT_LOCATION_TABLE,
-  determinePunchLocation,
-  determineKickLocation,
-  distributeClusterHits,
-  groupHitsByLocation,
-  getLocationDisplayName,
-  getStandardLocations,
-  getAllLocations,
 } from '../hitLocation';
 
 // =============================================================================

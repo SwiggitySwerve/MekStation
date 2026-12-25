@@ -9,8 +9,6 @@ import {
   GameStatus,
   GameSide,
   LockState,
-  IGameEvent,
-  GameEventType,
 } from '@/types/gameplay';
 import { Facing, MovementType } from '@/types/gameplay';
 
@@ -19,9 +17,6 @@ import {
   checkHeatNonNegative,
   checkArmorBounds,
   checkDestroyedUnitsStayDestroyed,
-  checkPhaseTransitions,
-  checkSequenceMonotonicity,
-  checkTurnNonDecreasing,
 } from '../invariants/checkers';
 
 function createMinimalGameState(overrides?: Partial<IGameState>): IGameState {

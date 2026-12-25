@@ -20,8 +20,8 @@ const summary = (
     totalBV?: number;
     totalTonnage?: number;
     heatDissipation?: number;
-    avgGunnery?: number;
-    avgPiloting?: number;
+    avgGunnery?: number | null;
+    avgPiloting?: number | null;
     weaponDamagePerTurnPotential?: number;
   } = {},
 ) => ({
@@ -151,7 +151,7 @@ describe('compareForces', () => {
         summary(GameSide.Player, { avgGunnery: 3.0 }),
         summary(GameSide.Opponent, { avgGunnery: 4.2 }),
       );
-      expect(cmp.deltas.avgGunnery.severity).toBe('high');
+      expect(cmp.deltas.avgGunnery?.severity).toBe('high');
     });
 
     it('|piloting| delta around 0.6 → moderate', () => {
@@ -159,7 +159,7 @@ describe('compareForces', () => {
         summary(GameSide.Player, { avgPiloting: 4.0 }),
         summary(GameSide.Opponent, { avgPiloting: 4.6 }),
       );
-      expect(cmp.deltas.avgPiloting.severity).toBe('moderate');
+      expect(cmp.deltas.avgPiloting?.severity).toBe('moderate');
     });
 
     it('DPT delta of 30% vs max → high', () => {
@@ -251,12 +251,24 @@ describe('formatMetricValue', () => {
     expect(formatMetricValue('avgGunnery', 3.5)).toBe('3.5');
   });
 
-  it('em-dashes a zero gunnery (no units → no average)', () => {
-    expect(formatMetricValue('avgGunnery', 0)).toBe('—');
+  it('shows a dash for skills nobody knows, and an elite 0 as it is', () => {
+    expect(formatMetricValue('avgGunnery', null)).toBe('—');
+    expect(formatMetricValue('avgGunnery', 0)).toBe('0.0');
   });
 });
 
 describe('getDecisionHint', () => {
+  it('gives nobody the edge in skills that are not known', () => {
+    const cmp = compareForces(
+      summary(GameSide.Player, { avgGunnery: null, avgPiloting: null }),
+      summary(GameSide.Opponent),
+    );
+    expect(cmp.deltas.avgGunnery).toBeNull();
+    expect(cmp.deltas.avgPiloting).toBeNull();
+    expect(getHighestSeverity(cmp)).toBe('low');
+    expect(getDecisionHint(cmp)).toBe('Forces look evenly matched');
+  });
+
   it('returns "evenly matched" when all deltas are low', () => {
     const cmp = compareForces(
       summary(GameSide.Player),

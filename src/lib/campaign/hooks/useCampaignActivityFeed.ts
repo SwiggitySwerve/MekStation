@@ -295,7 +295,11 @@ export function useCampaignActivityFeed(
 
     const transport = getActiveCampaignSyncTransport(sessionId);
     const unsubscribe = transport?.onFrame((message: IServerMessage) => {
-      if (message.kind === 'CampaignEvent') run();
+      if (
+        message.kind === 'CampaignEvent' ||
+        message.kind === 'GameMasterActed'
+      )
+        run();
     });
 
     return () => {

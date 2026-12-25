@@ -1,14 +1,17 @@
 /**
  * The host's control for letting a friend on another computer at home join
- * this battle or co-op campaign: the address and code to read out, who is
- * connected, and Turn Off. It talks to `/api/multiplayer/home-door`, which only answers this
- * computer.
+ * this battle or co-op campaign: the address and code to read out or scan, who
+ * is connected, and Turn Off. It talks to `/api/multiplayer/home-door`, which
+ * only answers this computer.
  */
 import { useState } from 'react';
 
 import { Button, Notice } from '@/components/ui';
+import { scanLink } from '@/lib/multiplayer/homeDoorStatus';
+import { normalizeRoomCode } from '@/lib/p2p/roomCodes';
 
 import { HomeNetworkSelect, homeAddress } from './HomeNetworkSelect';
+import { PictureCode } from './PictureCode';
 import { useHomeDoor } from './useHomeDoor';
 
 export interface IHomeDoorControlProps {
@@ -42,8 +45,10 @@ export function HomeDoorPanel({
   const [picked, setPicked] = useState('');
   if (!state) return null;
   const { addresses, status } = state;
-  // Open for designs only is shut as far as a game goes.
-  const isOpen = status.open && status.roomCode !== '';
+  // Open for designs only is shut as far as a game goes, and the address and
+  // code of another game are of no use here.
+  const isOpen = status.open && status.roomCode === normalizeRoomCode(room);
+  const elsewhere = status.open && !isOpen && status.roomCode !== '';
   const designs = status.open ? status.designs.length : 0;
   if (inBattle && !isOpen) {
     // Nothing to offer here, but a door that closed itself still says why.
@@ -74,7 +79,6 @@ export function HomeDoorPanel({
       )}
       {isOpen ? (
         <div className="flex flex-wrap items-center gap-x-4 gap-y-1">
-          {status.roomCode !== room && <span>Open for another game.</span>}
           <span>
             Address{' '}
             <span className="text-text-theme-primary font-mono select-all">
@@ -108,9 +112,26 @@ export function HomeDoorPanel({
             </span>
           )}
           <Button onClick={turnOff}>Turn Off</Button>
+          {!inBattle && (
+            <figure className="mt-2 basis-full">
+              <PictureCode
+                text={scanLink(status.url, status.code)}
+                label="Picture code with the address and the code"
+              />
+              <figcaption className="mt-1">
+                Or scan this with a phone&rsquo;s camera.
+              </figcaption>
+            </figure>
+          )}
         </div>
       ) : (
         <div className="flex flex-wrap items-end gap-2">
+          {elsewhere && (
+            <span className="basis-full">
+              Your home network connection is still open for another game.
+              Letting a friend join here closes it there.
+            </span>
+          )}
           <HomeNetworkSelect
             addresses={addresses}
             picked={picked}

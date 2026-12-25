@@ -22,7 +22,7 @@ const LEAST_THRUST = 3;
 
 /**
  * The bombs the computer takes aboard: half of what leaves the aircraft enough
- * thrust, and on one aircraft of its side only. That is the low end of what
+ * thrust, or what a campaign's stores have, and on one aircraft of its side only. That is the low end of what
  * MegaMek draws at random, 50 to 90% on 10 to 30% of the bombers
  * (TeamLoadOutGenerator.java:2173-2226).
  */
@@ -39,8 +39,12 @@ export function chooseAIBombs(
   );
   if (bomber?.id !== unit.id) return undefined;
   const spare = effectiveSafeThrust(unit.combatState.state) - LEAST_THRUST;
-  const most = Math.min(bombsToLoad(unit), spare * BOMBS_PER_THRUST);
-  return most > 0 ? { he: Math.ceil(most / 2), cluster: 0 } : undefined;
+  const most = Math.min(
+    unit.combatState.state.bombCapacity ?? 0,
+    spare * BOMBS_PER_THRUST,
+  );
+  const he = Math.min(Math.ceil(most / 2), bombsToLoad(unit, 'he'));
+  return he > 0 ? { he, cluster: 0 } : undefined;
 }
 
 /**

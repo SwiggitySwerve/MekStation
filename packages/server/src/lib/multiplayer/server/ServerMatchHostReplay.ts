@@ -52,7 +52,12 @@ import {
 import { nowIso } from '@/types/multiplayer/Protocol';
 import { buildVisibilityState } from '@/utils/gameplay/visibility';
 
-import { fogAccess, fullRecordConfig, type FogFrames } from './fogFrames';
+import {
+  fogAccess,
+  fullRecordConfig,
+  leadsMatch,
+  type FogFrames,
+} from './fogFrames';
 import {
   peerChannelRefusal,
   refuseFogSocket,
@@ -603,6 +608,7 @@ async function sealedChoiceAudienceContext(ctx: IServerMatchHostReplayContext) {
       Number.MAX_SAFE_INTEGER,
       meta.seats ?? [],
       fullRecordConfig(meta.config),
+      (viewer) => leadsMatch(meta, viewer),
     );
   } catch {
     // Without seats nothing sealed is shown, and no dice of a mined battle.

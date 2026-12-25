@@ -37,7 +37,6 @@ import {
 import { WeaponCategory } from '@/types/equipment/weapons/interfaces';
 import {
   combatLocationToMechLocation,
-  Facing,
   FiringArc,
   GameEventType,
   GamePhase,
@@ -46,7 +45,6 @@ import {
   getTransferCombatLocation,
   getTransferLocation,
   isLimbLocation,
-  LockState,
   MovementType,
   PSRTrigger,
   RangeBracket,

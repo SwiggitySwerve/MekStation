@@ -60,7 +60,7 @@ import { buildCommandPreviewInputs } from './GameplayLayout.commandPreview';
 import { useGameplayLayoutControls } from './GameplayLayout.controls';
 import {
   useFogRedactedEvents,
-  withoutEnemyFireMissions,
+  withoutEnemySecrets,
 } from './GameplayLayout.fogEvents';
 import { useGameplayLayoutHover } from './GameplayLayout.hover';
 import { useGameplayLayoutPanelState } from './GameplayLayout.layoutState';
@@ -205,7 +205,7 @@ export function GameplayLayout({
   const visibleEvents = useMemo(
     () =>
       filterEventsForMovementAnimations(
-        withoutEnemyFireMissions(fogEvents, session.units, playerSide),
+        withoutEnemySecrets(fogEvents, session.units, playerSide),
         [...activeAnimations, ...queuedAnimations],
         session.id,
       ),

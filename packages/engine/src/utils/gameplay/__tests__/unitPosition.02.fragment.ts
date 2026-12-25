@@ -4,20 +4,9 @@
  * Tests for unit position management utilities.
  */
 
-import { Facing, IHexCoordinate, type IUnitPosition } from '@/types/gameplay';
+import { Facing, type IUnitPosition } from '@/types/gameplay';
 
 import {
-  createUnitPosition,
-  setPositionCoord,
-  setPositionFacing,
-  setPositionProne,
-  movePosition,
-  rotateFacingClockwise,
-  rotateFacingCounterClockwise,
-  getOppositeFacing,
-  getFacingDifference,
-  getFacingRotationDirection,
-  isUnitProne,
   isSameHex,
   getFacingName,
   getFacingAbbreviation,

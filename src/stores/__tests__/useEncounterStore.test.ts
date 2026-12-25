@@ -429,3 +429,30 @@ describe('encounter mutation refresh outcomes', () => {
     expect(useEncounterStore.getState().encounters).toEqual([encounter]);
   });
 });
+
+it('keeps the newer list when an older request answers last', async () => {
+  const answers: ((name: string) => void)[] = [];
+  mockFetch.mockImplementation(
+    () =>
+      new Promise((resolve) => {
+        answers.push((name) =>
+          resolve({
+            ok: true,
+            json: async () => ({ encounters: [makeEncounter('enc-1', name)] }),
+          } as Response),
+        );
+      }),
+  );
+  const { loadEncounters } = useEncounterStore.getState();
+  const older = loadEncounters();
+  const newer = loadEncounters();
+  answers[1]('Newer');
+  await newer;
+  answers[0]('Older');
+  await older;
+
+  expect(useEncounterStore.getState()).toMatchObject({
+    encounters: [{ name: 'Newer' }],
+    isLoading: false,
+  });
+});
