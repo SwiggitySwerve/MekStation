@@ -1,8 +1,6 @@
-import { sha256 } from 'js-sha256';
-
 import type { ICampaignAuthoritativeState } from '@/types/campaign/CampaignSync';
 
-import { canonicalizeJsonV1 } from '@/lib/events/journal/EventJournalCanonicalizer';
+import { viewerProjectionHash } from './campaignViewerProjection';
 
 /**
  * Deterministic digest of a campaign state projection — the digest the
@@ -13,5 +11,5 @@ import { canonicalizeJsonV1 } from '@/lib/events/journal/EventJournalCanonicaliz
 export function computeCampaignStateDigest(
   state: ICampaignAuthoritativeState,
 ): string {
-  return sha256(new TextEncoder().encode(canonicalizeJsonV1(state)));
+  return viewerProjectionHash(state);
 }
