@@ -12742,14 +12742,14 @@
     "file": "weapons/missile-other.json",
     "index": 42,
     "id": "rl3",
-    "sha256": "1af22a3976d3a5d18484557e7e060bcb4d5ccfcfbaed3793af6a5e816ba0fd36",
+    "sha256": "6fd64443a67ff30375952067b78ce1a1de1e8a64ac9b0502e7cfbe7029186df6",
     "item": {
       "id": "rl3",
       "name": "Rocket Launcher 3",
       "category": "Missile",
       "subType": "Missile",
       "techBase": "INNER_SPHERE",
-      "rulesLevel": "UNOFFICIAL",
+      "rulesLevel": "STANDARD",
       "damage": "1/missile",
       "heat": 0,
       "ranges": {
@@ -12767,7 +12767,7 @@
       },
       "costCBills": 4500,
       "battleValue": 4,
-      "introductionYear": 3064,
+      "introductionYear": 3045,
       "special": [],
       "allowedUnitTypes": ["Battle Armor"]
     }

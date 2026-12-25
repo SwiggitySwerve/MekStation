@@ -1144,7 +1144,7 @@
       "costPerTon": 150000,
       "battleValue": 8,
       "isExplosive": true,
-      "introductionYear": 3053,
+      "introductionYear": 3048,
       "special": [
         "https://github.com/MegaMek/megamek/blob/48fcb2f64a1b3f2d575707ce5653dad64927b587/megamek/src/megamek/common/equipment/AmmoType.java: IS Ammo Thunderbolt-5 Semi-Guided",
         "Java ammoType:rackSize TBOLT_5:1",
@@ -1165,7 +1165,7 @@
       "costPerTon": 150000,
       "battleValue": 16,
       "isExplosive": true,
-      "introductionYear": 3053,
+      "introductionYear": 3048,
       "special": [
         "https://github.com/MegaMek/megamek/blob/48fcb2f64a1b3f2d575707ce5653dad64927b587/megamek/src/megamek/common/equipment/AmmoType.java: IS Ammo Thunderbolt-10 Semi-Guided",
         "Java ammoType:rackSize TBOLT_10:1",
@@ -1186,7 +1186,7 @@
       "costPerTon": 150000,
       "battleValue": 29,
       "isExplosive": true,
-      "introductionYear": 3053,
+      "introductionYear": 3048,
       "special": [
         "https://github.com/MegaMek/megamek/blob/48fcb2f64a1b3f2d575707ce5653dad64927b587/megamek/src/megamek/common/equipment/AmmoType.java: IS Ammo Thunderbolt-15 Semi-Guided",
         "Java ammoType:rackSize TBOLT_15:1",
@@ -1207,7 +1207,7 @@
       "costPerTon": 150000,
       "battleValue": 38,
       "isExplosive": true,
-      "introductionYear": 3053,
+      "introductionYear": 3048,
       "special": [
         "https://github.com/MegaMek/megamek/blob/48fcb2f64a1b3f2d575707ce5653dad64927b587/megamek/src/megamek/common/equipment/AmmoType.java: IS Ammo Thunderbolt-20 Semi-Guided",
         "Java ammoType:rackSize TBOLT_20:1",
