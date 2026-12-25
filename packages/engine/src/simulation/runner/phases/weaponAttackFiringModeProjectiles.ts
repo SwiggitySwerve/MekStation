@@ -228,7 +228,7 @@ export function resolveAirHit(options: {
     glancing.damage,
     { ...amsContextFromCluster(clusterContext), d6Roller },
   );
-  const groups = attackValueGroups(damage, inAir.group);
+  const groups = attackValueGroups(damage, inAir.groups);
   return {
     weapon: { ...shotWeapon, damage },
     projectileCount: groups.length,

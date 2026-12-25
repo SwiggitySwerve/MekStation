@@ -18,6 +18,7 @@ import {
   attackValueGroups,
 } from '@/utils/gameplay/aerospace/airDamage';
 import { weaponImpactForStatus } from '@/utils/gameplay/combatProjection.weaponOptions';
+import { equipmentOrders } from '@/utils/gameplay/equipmentSwitch';
 import { applyDestroyedArtemisFcsToWeapons } from '@/utils/gameplay/fireControlLoss';
 
 import { catalogBattle, readCatalogUnit } from './catalogBattle';
@@ -87,6 +88,7 @@ it.each(VALUES)('foretells what %s deals', (_name, file, name, expected) => {
   const { units } = battle.session.getSession().currentState;
   const status = {
     ...weapon,
+    ...(/LB 10/.test(weapon.name) ? { mode: 'Cluster' } : {}),
     ranges: { short: 6, medium: 12, long: 20, extreme: 25 },
   } as unknown as IWeaponStatus;
   expect(
@@ -178,6 +180,69 @@ it('halves the value of a glancing hit on a Low Profile aircraft', () => {
   expect(blows(shoot([low, toHitNumber - low]))).toEqual([5, 1]);
 });
 
+it('halves a glancing burst of an Ultra cannon before it splits it', () => {
+  const target = { ...readCatalogUnit(STUKA), quirks: ['low_profile'] };
+  const shot = (dice: readonly number[]) => {
+    const battle = catalogBattle('aerospace/Eisensturm EST-OC', 18, target);
+    const { id } = battle.session
+      .getUnitWeapons('attacker')
+      .find(({ name }) => /Ultra/.test(name))!;
+    return battle.fire([id], dice).events;
+  };
+  const [{ toHitNumber }] = payloads<IAttackResolvedPayload>(
+    shot([6, 6]),
+    GameEventType.AttackResolved,
+  );
+  const low = Math.max(1, toHitNumber - 6);
+  // 7 becomes 3, which lands as 2 and 1 (UltraWeaponHandler.java:304-313).
+  expect(blows(shot([low, toHitNumber - low]))).toEqual([2, 1]);
+});
+
+it('keeps the 5 points of a charged PPC at an aircraft', () => {
+  const battle = catalogBattle('aerospace/Lucifer III C', 18, STUKA);
+  const ppc = battle.session
+    .getUnitWeapons('attacker')
+    .find(({ name }) => /ppc/i.test(name))!;
+  battle.session.passActivation('target');
+  const [order] = equipmentOrders(
+    battle.session.getSession(),
+    'attacker',
+  ).filter(({ weaponId }) => !weaponId?.startsWith('dump-ammo:'));
+  battle.session.switchEquipment('attacker', true, order.weaponId!);
+  battle.nextWeaponPhase();
+  const before = battle.session.getSession();
+  const { units } = before.currentState;
+  expect(units.attacker.ppcCapacitors?.[ppc.id]).toBeDefined();
+  const { damage } = weaponImpactForStatus(
+    {
+      ...battle.session
+        .getUnitWeapons('attacker')
+        .find(({ id }) => id === ppc.id)!,
+      capacitor: 'charged',
+      ranges: { short: 6, medium: 12, long: 20, extreme: 25 },
+    } as unknown as IWeaponStatus,
+    2,
+    units.target,
+    units.attacker,
+  );
+  expect(damage).toBe(ppc.damage + 5);
+  expect(blows(computerShot(battle, ppc.id))).toEqual([ppc.damage + 5]);
+  expect(blows(battle.fire([ppc.id], [6, 6]).events)).toEqual([ppc.damage + 5]);
+});
+
+it('gives a Thunderbolt its whole damage at any range in the air', () => {
+  const { battle, weapon } = battleOf(
+    'aerospace/Defiance DFC-OD',
+    /thunderbolt/i,
+    STUKA,
+    3,
+  );
+  expect(blows(battle.fire([weapon.id], [6, 6]).events)).toEqual([
+    weapon.damage,
+  ]);
+  expect(blows(computerShot(battle, weapon.id))).toEqual([weapon.damage]);
+});
+
 it('drops to the plain value once the Artemis system is destroyed', () => {
   const { weapon } = battleOf('aerospace/Eisensturm EST-OC', /^LRM 20/);
   expect(weapon.attackValues).toEqual([16, 16, 16, 0]);
@@ -220,5 +285,5 @@ it('changes the value of an ATM with its rounds', () => {
   expect(atmValues(standard, 'he')).toEqual([30, 0, 0, 0]);
   expect(atmValues(standard, 'er')).toEqual([10, 10, 10, 10]);
   expect(atmValues(standard, 'imp')).toEqual([10, 0, 0, 0]);
-  expect(attackValueGroups(0, 5)).toEqual([]);
+  expect(attackValueGroups(0, 'fives')).toEqual([]);
 });

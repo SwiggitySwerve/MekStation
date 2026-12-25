@@ -378,7 +378,12 @@ function resolveShotOnBoard(
   const shotWeapon = {
     ...oneShot,
     damage: ppcHitDamage(
-      damageAtRange(baseWeapon.name, oneShot.damage, distance),
+      damageAtRange(
+        baseWeapon.name,
+        oneShot.damage,
+        distance,
+        baseWeapon.inFlight,
+      ),
       baseWeapon.name,
       holdsCharge(currentState.units[unitId]?.ppcCapacitors?.[weaponId]),
       targetBefore,

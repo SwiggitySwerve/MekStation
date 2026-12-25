@@ -12,6 +12,7 @@ import type { ILiveWeaponCandidate } from './attackLegality';
 import type { calculateFiringArc } from './firingArc';
 
 import { airAttackValue, attackValueGroups } from './aerospace/airDamage';
+import { isInFlight } from './aerospace/flightStatus';
 import { isApolloGuided } from './apolloGuidance';
 import { isExplicitIndirectWeapon } from './attackResolutionLifecycle';
 import { isPopUpMineLauncher } from './battlearmor/popUpMines';
@@ -122,7 +123,12 @@ export function prepareWeaponHit(input: IResolveWeaponHitInput): {
   const weaponDamage = iNarcRoundDamage(
     input.ammoBinIdForResolved ?? undefined,
     ppcHitDamage(
-      damageAtRange(input.weaponName, input.weaponData.damage, distance),
+      damageAtRange(
+        input.weaponName,
+        input.weaponData.damage,
+        distance,
+        isInFlight(attacker),
+      ),
       input.weaponName,
       holdsCharge(attacker.ppcCapacitors?.[input.weaponId]),
       target,
@@ -327,7 +333,7 @@ export function prepareWeaponHit(input: IResolveWeaponHitInput): {
  */
 function prepareAirHit(
   input: IResolveWeaponHitInput,
-  { value, group }: NonNullable<ReturnType<typeof airAttackValue>>,
+  { value, groups }: NonNullable<ReturnType<typeof airAttackValue>>,
 ): ReturnType<typeof prepareWeaponHit> {
   const { damage } = resolveLowProfileGlancingHit({
     targetQuirks: input.targetState.unitQuirks,
@@ -347,7 +353,7 @@ function prepareAirHit(
     session: engaged?.session ?? input.session,
     prepared: {
       weaponData: { ...input.weaponData, damage: landed },
-      damageGroups: attackValueGroups(landed, group),
+      damageGroups: attackValueGroups(landed, groups),
       isClusterRack: true,
       isIndirectFire: false,
     },

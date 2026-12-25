@@ -67,7 +67,7 @@ export function weaponImpactForStatus(
       : undefined;
   const landsInAir =
     inAir &&
-    attackValueGroups(inAir.value, inAir.group).reduce(
+    attackValueGroups(inAir.value, inAir.groups).reduce(
       (sum, points) => sum + Math.max(0, points - shelter),
       0,
     );
@@ -75,6 +75,7 @@ export function weaponImpactForStatus(
     weapon.name,
     weaponDamageValue(weapon),
     distance,
+    weapon.inFlight,
   );
   const rated = {
     id: weapon.id,

@@ -1,10 +1,9 @@
 /**
- * What a gun of an aircraft in flight deals. In the air nothing rolls on the
- * cluster table: the gun has a fixed attack value in each bracket, and the
- * value of a rack, an autocannon burst or a cluster round lands in groups
- * (MegaMek 48fcb2f64 WeaponHandler.java:603-612, :1129-1140, :1466-1504,
- * :2103-2118). At a target on the ground only those weapons and missiles have
- * it (MissileWeaponHandler.java:877-881), every other gun its own damage.
+ * What a rack, an autocannon burst or a cluster round of an aircraft in flight
+ * deals. In the air nothing rolls on the cluster table: such a weapon has a
+ * fixed attack value in each bracket, which lands in groups (MegaMek 48fcb2f64
+ * WeaponHandler.java:603-612, :1129-1140, :1466-1504, :2103-2118). A gun that
+ * lands in one blow keeps its own damage, as on the ground (:1038).
  */
 import type { IUnitGameState, WeaponFireMode } from '@/types/gameplay';
 import type {
@@ -15,11 +14,13 @@ import type {
 
 import { weaponAttackValues } from '@/utils/construction/equipmentBV/weaponAttackValues';
 
-import { isSingleMissileWeapon } from '../amsEligibilityAssignment';
 import { isRotaryAutocannon, isUltraAutocannon } from '../autocannonModes';
 import { clusterRackSize } from '../clusterWeapons/missileRack';
 import { flightRanges } from './flightRanges';
 import { isInFlight } from './flightStatus';
+
+/** How a value lands: five points at a time, or in two halves. */
+type AirGroups = 'fives' | 'halves';
 
 const GROUP = 5;
 
@@ -98,16 +99,16 @@ interface IAirShot {
   readonly clusterRound: boolean;
 }
 
-/** How the value lands: undefined in one blow, or the points of a group. */
-function groupOf(shot: IAirShot, value: number): number | undefined {
+/** Undefined for a gun that lands in one blow. */
+function groupsOf(shot: IAirShot): AirGroups | undefined {
   const { weaponId, weaponName } = shot;
-  if (isRotaryAutocannon(weaponId, weaponName)) return GROUP;
+  if (isRotaryAutocannon(weaponId, weaponName)) return 'fives';
   // UltraWeaponHandler.java:300-312, whatever the number of shots; a rapid-fire
   // autocannon is one of them (RapidFireACWeaponHandler.java:141).
   if (isUltraAutocannon(weaponId, weaponName) || shot.shotsFired > 1)
-    return Math.ceil(value / 2);
+    return 'halves';
   return shot.clusterRound || clusterRackSize(weaponId, weaponName)
-    ? GROUP
+    ? 'fives'
     : undefined;
 }
 
@@ -121,34 +122,31 @@ function bracketAt(distance: number): AirReach {
 const INDEX = { short: 0, medium: 1, long: 2, extreme: 3 } as const;
 
 /**
- * The attack value of this shot and the points it lands in at a time;
- * undefined for a shot that deals damage as on the ground. A platoon takes
- * that from every weapon, and infernos and flamers set to heat go by their own
+ * The attack value of this shot and how it lands; undefined for a shot that
+ * deals damage as on the ground. A platoon on the ground takes that from every
+ * weapon (MissileWeaponHandler.java:877-881), and infernos and flamers set to heat go by their own
  * rules (SRMInfernoHandler.java, FlamerHandler.java).
  */
 export function airAttackValue(
   shot: IAirShot,
   target: Pick<IUnitGameState, 'combatState' | 'destroyed'>,
   distance: number,
-): { readonly value: number; readonly group: number } | undefined {
+): { readonly value: number; readonly groups: AirGroups } | undefined {
   if (!shot.attackValues || shot.mode === 'Heat') return undefined;
-  const value = shot.attackValues[INDEX[bracketAt(distance)]];
-  const group = groupOf(shot, value);
-  if (
-    !isInFlight(target) &&
-    (target.combatState?.kind === 'platoon' ||
-      (group === undefined &&
-        !isSingleMissileWeapon(shot.weaponId, shot.weaponName)))
-  )
+  if (!isInFlight(target) && target.combatState?.kind === 'platoon')
     return undefined;
-  return { value, group: group ?? value };
+  const groups = groupsOf(shot);
+  return (
+    groups && { value: shot.attackValues[INDEX[bracketAt(distance)]], groups }
+  );
 }
 
-/** `points` in groups; none when nothing is left of them. */
+/** `points`, what is left of the value, in groups; none for nothing. */
 export function attackValueGroups(
   points: number,
-  group: number,
+  groups: AirGroups,
 ): readonly number[] {
+  const group = groups === 'halves' ? Math.ceil(points / 2) : GROUP;
   return Array.from({ length: Math.ceil(points / group) || 0 }, (_, index) =>
     Math.min(group, points - index * group),
   );

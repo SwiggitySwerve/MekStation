@@ -281,13 +281,10 @@ export function resolveAttackValueAMS(
   readonly amsInterception?: IResolvedAMSInterception;
 } {
   if (!isAMSInterceptable(weapon.id, weapon.name)) return { damage };
-  const single = isSingleMissileWeapon(weapon.id, weapon.name);
-  const amsInterception = single
-    ? resolveSingleMissileAMSInterception(options)
-    : resolveAttackValueAMSInterception(damage, options);
-  if (!amsInterception) return { damage };
-  const left = amsInterception.projectilesRemaining;
-  return { damage: single ? damage * left : left, amsInterception };
+  const amsInterception = resolveAttackValueAMSInterception(damage, options);
+  return amsInterception
+    ? { damage: amsInterception.projectilesRemaining, amsInterception }
+    : { damage };
 }
 
 export function resolveSingleMissileAMSWeaponHit(
