@@ -27,6 +27,8 @@ import { waterDepthAtPosition } from '@/utils/gameplay/waterDepth';
 import type { IAIUnitState, IMove } from './types';
 
 import { longestWeaponRange } from './AILoadedWeapon';
+import { missionGoalScore } from './AIMissionGoal';
+import { distanceToEdge, RETREAT_STEP } from './RetreatAI';
 
 type InHex = (at: IHexCoordinate) => boolean;
 
@@ -107,6 +109,17 @@ function aimOf(
     !isThin(at) && targets.some((target) => hexDistance(at, target) <= range);
 }
 
+/** What the unit scores for a hex by the straight distance to its goal. */
+function straightScore(
+  { isRetreating, missionGoal, retreatTargetEdge }: IAIUnitState,
+  at: IHexCoordinate,
+  { config }: IHexGrid,
+): number {
+  return isRetreating && retreatTargetEdge
+    ? -RETREAT_STEP * distanceToEdge(at, retreatTargetEdge, config.radius)
+    : missionGoalScore(missionGoal, at);
+}
+
 /** What a move costs for the ice on this board. */
 export interface IIceCost {
   readonly cost: number;
@@ -122,9 +135,8 @@ export interface IIceCost {
  * that no way leads there keeps to the land; one without any moves freely.
  *
  * For a unit on its way out over a map edge, `missionGoalScore` counts that
- * same way already, so only the ice a move enters is added. The straight
- * distance a retreat or a point scores stays on top: such a unit crosses for a
- * somewhat shorter detour.
+ * same way already, so only the ice a move enters is added. A retreat and a
+ * point score the straight distance, which the way takes the place of.
  */
 export function iceCosts(
   unit: IAIUnitState,
@@ -141,7 +153,8 @@ export function iceCosts(
     'edge' in missionGoal &&
     missionGoal.way?.has(start) === true;
   let ways = waysTo(aimOf(unit, grid, enemies, isThin));
-  if (!ways.has(start)) ways = waysTo((at) => !isThin(at));
+  const leadsThere = ways.has(start);
+  if (!leadsThere) ways = waysTo((at) => !isThin(at));
   const ahead = ways.get(start)?.cost;
   return ({ destination, movementType, path }) => {
     const entered =
@@ -154,8 +167,13 @@ export function iceCosts(
     const left = wayIsScored
       ? ahead
       : (ways.get(coordToKey(destination))?.cost ?? ahead);
+    const straight =
+      leadsThere && !wayIsScored
+        ? straightScore(unit, destination, grid) -
+          straightScore(unit, unit.position, grid)
+        : 0;
     return {
-      cost: POINT * (ICE_DETOUR * entered + left - ahead),
+      cost: POINT * (ICE_DETOUR * entered + left - ahead) + straight,
       onIce: entered > 0,
     };
   };
