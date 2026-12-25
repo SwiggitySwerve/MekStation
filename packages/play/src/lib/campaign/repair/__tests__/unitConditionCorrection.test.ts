@@ -15,6 +15,7 @@ import { repairProgressProcessor } from '../../processors/repairProgressProcesso
 import {
   correctUnitCondition,
   type UnitConditionResult,
+  unitConditionValues,
 } from '../unitConditionCorrection';
 
 const BIN = 'left_torso-0-srm-4-ammo';
@@ -72,6 +73,25 @@ function done(result: UnitConditionResult) {
 }
 const refusal = (result: UnitConditionResult) =>
   'refusal' in result ? result.refusal : undefined;
+
+it('lists the places from the head down, whatever order is saved', () => {
+  const keys = (kind: string, max: IUnitMaxState): string[] =>
+    unitConditionValues(WHOLE, max).flatMap((value) =>
+      value.kind === kind ? [value.key] : [],
+    );
+  expect(keys('armor', MAX)).toEqual([
+    'head',
+    'center_torso',
+    'center_torso_rear',
+    'left_torso',
+    'left_torso_rear',
+    'left_arm',
+  ]);
+  const vehicle = { Turret: 9, Front: 12, Rear: 8 };
+  expect(keys('armor', { ...MAX, maxArmorPerLocation: vehicle })).toEqual(
+    Object.keys(vehicle),
+  );
+});
 
 const armorOrder = (more: Partial<IRepairTicket> = {}): IRepairTicket => ({
   ticketId: 'order-1',

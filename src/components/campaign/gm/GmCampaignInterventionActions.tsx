@@ -109,7 +109,8 @@ interface GmCampaignInterventionActionsProps {
   readonly onPreview: (request: GmCorrectionRequest) => void;
   /** Called on every edit, so a preview of older inputs is dropped. */
   readonly onInputsChanged: () => void;
-  readonly onApprove: () => void;
+  /** Answers whether the correction was applied. */
+  readonly onApprove: () => Promise<boolean>;
 }
 
 export function GmCampaignInterventionActions({
@@ -170,6 +171,11 @@ export function GmCampaignInterventionActions({
     apply();
     setError(null);
     onInputsChanged();
+  };
+
+  // What was typed is in the record once applied; it must not be asked again.
+  const handleApprove = async (): Promise<void> => {
+    if (await onApprove()) setDraft({});
   };
 
   // Check the inputs and hand one request to the preview, or say what is wrong.
@@ -399,7 +405,7 @@ export function GmCampaignInterventionActions({
         <Button
           type="button"
           variant={canApprove ? 'primary' : 'secondary'}
-          onClick={onApprove}
+          onClick={handleApprove}
           disabled={!canApprove}
           aria-describedby={canApprove ? undefined : reasonId}
           data-testid="gm-ledger-approve-btn"

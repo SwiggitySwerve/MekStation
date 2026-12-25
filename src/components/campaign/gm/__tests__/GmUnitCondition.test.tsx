@@ -126,8 +126,8 @@ it('previews and applies a destroyed location with its repairs', async () => {
   const shown = screen.getByTestId('gm-ledger-preview-condition');
   expect(shown).toHaveTextContent('Left Arm Armor: 6 -> 0');
   expect(shown).toHaveTextContent('Left Arm Structure: 11 -> 0');
-  expect(shown).toHaveTextContent('16 to restore, 1.6 hours left.');
-  expect(shown).toHaveTextContent('11 to restore, 5.5 hours left.');
+  expect(shown).toHaveTextContent('(16 to restore, 1.6 hours left)');
+  expect(shown).toHaveTextContent('(11 to restore, 5.5 hours left)');
   expect(shown).toHaveTextContent('nothing is paid again');
   expect(shown).not.toHaveTextContent('for good');
 
@@ -161,6 +161,27 @@ it('says that a lost frame is lost for good', () => {
   preview();
   expect(screen.getByTestId('gm-ledger-preview-condition')).toHaveTextContent(
     'This destroys the unit for good',
+  );
+});
+
+it('starts the next correction from what the last one left', async () => {
+  type('gm-ledger-condition-armor-left_arm', '9');
+  type(structure, '5');
+  preview();
+  await act(async () => {
+    fireEvent.click(screen.getByTestId('gm-ledger-approve-btn'));
+  });
+  type(structure, '0');
+  preview();
+  await act(async () => {
+    fireEvent.click(screen.getByTestId('gm-ledger-approve-btn'));
+  });
+  // The 9 typed for the first correction is not asked for again.
+  expect(screen.getByLabelText('Left Arm Armor')).toHaveValue('0');
+  type('gm-ledger-condition-structure-center_torso', '20');
+  preview();
+  expect(screen.getByTestId('gm-ledger-preview-condition')).toHaveTextContent(
+    'Center Torso Structure: 21 -> 20',
   );
 });
 

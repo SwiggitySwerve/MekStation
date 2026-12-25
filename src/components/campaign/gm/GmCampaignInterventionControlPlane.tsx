@@ -225,7 +225,8 @@ export function GmCampaignInterventionControlPlane({
    * (a duplicate or stale approve is refused here, before anything is
    * applied), `apply` makes the change, and only once it
    * applied does `record` run. A refusal, or a throw anywhere, is answered
-   * under the same token, so nothing escapes the click.
+   * under the same token, so nothing escapes the click. Answers whether the
+   * approval was applied.
    */
   const runApproval = async <TState extends GmCampaignUpdate>(
     token: number,
@@ -234,33 +235,35 @@ export function GmCampaignInterventionControlPlane({
       approved: IGmCascadePreparedApproval<TState>,
     ) => void | string | null | Promise<string | null | void>,
     record: (applied: IGmCascadePreparedApproval<TState>) => void,
-  ): Promise<void> => {
+  ): Promise<boolean> => {
     let prepared: GmCascadeApprovalPreparation<TState>;
     try {
       prepared = prepare();
     } catch (error) {
       dispatch({ type: 'approve-blocked', token, reason: messageOf(error) });
-      return;
+      return false;
     }
     if (prepared.status === 'blocked') {
       dispatch({ type: 'approve-blocked', token, reason: prepared.reason });
-      return;
+      return false;
     }
-    if (!dispatch({ type: 'approve-started', token })) return;
+    if (!dispatch({ type: 'approve-started', token })) return false;
     try {
       const refusal = await apply(prepared);
       if (typeof refusal === 'string') {
         dispatch({ type: 'approve-refused', token, reason: refusal });
-        return;
+        return false;
       }
       record(prepared);
       dispatch({ type: 'approve-applied', token });
+      return true;
     } catch (error) {
       dispatch({
         type: 'approve-failed',
         token,
         reason: messageOf(error),
       });
+      return false;
     }
   };
 
@@ -271,8 +274,10 @@ export function GmCampaignInterventionControlPlane({
    * without touching any ledger and run through `runApproval`; a time jump
    * is played by the campaign store, everything else is an update.
    */
-  const handleApprove = async (): Promise<void> => {
-    if (control.kind !== 'previewed' && control.kind !== 'refused') return;
+  const handleApprove = async (): Promise<boolean> => {
+    if (control.kind !== 'previewed' && control.kind !== 'refused') {
+      return false;
+    }
     const { token } = control;
     const approvedAt = now();
     const approval = {
@@ -280,7 +285,7 @@ export function GmCampaignInterventionControlPlane({
       interventionId: `${control.preview.interventionId}-${uniqueSuffix()}`,
     };
     if (approval.domain === 'time') {
-      await runApproval(
+      return runApproval(
         token,
         () =>
           prepareGmCascadeApproval<
@@ -306,10 +311,9 @@ export function GmCampaignInterventionControlPlane({
         },
         (prepared) => recordApplied(timeLedger, approval, prepared),
       );
-      return;
     }
 
-    await runApproval(
+    return runApproval(
       token,
       () =>
         prepareGmCascadeApproval<

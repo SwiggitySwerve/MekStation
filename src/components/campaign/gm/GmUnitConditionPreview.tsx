@@ -11,14 +11,14 @@ import { frameLost } from '@/lib/finances/beyondRepair';
 import { campaignLogLine } from '../campaignLogLine';
 import { CampaignLogWords, useReadableMessage } from '../CampaignLogRow';
 
-/** "12 points, 1.2 hours" of a repair as it will be. */
+/** The work left on a repair as it will be. */
 function workLeft(
   effect: Extract<IGmCampaignProjectedEffect, { family: 'repair-ticket' }>,
 ): string {
   const { after } = effect;
   if (!after || after.status === 'cancelled') return '';
   const hours = Math.round((after.remainingHours ?? after.expectedHours) * 10);
-  return ` ${after.pointsToRestore ?? 0} to restore, ${hours / 10} hours left.`;
+  return ` (${after.pointsToRestore ?? 0} to restore, ${hours / 10} hours left)`;
 }
 
 export function GmUnitConditionPreview({
@@ -45,9 +45,9 @@ export function GmUnitConditionPreview({
     >
       {changes.length > 0 ? (
         <ul className="grid list-disc gap-x-6 gap-y-1 pl-5 sm:grid-cols-2">
-          {changes.map(({ label, from, to }) => (
+          {changes.map(({ label, from, to }, index) => (
             <li
-              key={label}
+              key={index}
               className={to < from ? 'text-red-300' : 'text-emerald-300'}
             >
               {label}: {from} -&gt; {to}

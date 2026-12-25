@@ -18,6 +18,7 @@ import {
   isRearCombatLocation,
   torsoStructureMirror,
 } from '@/types/gameplay/CombatLocationHelpers';
+import { MEK_AIMED_LOCATIONS } from '@/types/gameplay/CombatLocationTypes';
 import { getArmForSideTorso } from '@/utils/gameplay/torsoLoss';
 
 import { isUnitInBattle } from '../battleUnitManifest';
@@ -73,6 +74,15 @@ function valueLabel(kind: UnitConditionKind, key: string): string {
   return `${place} ${kind === 'armor' ? 'Armor' : 'Structure'}`;
 }
 
+/** A 'Mech's places as a player reads them; others stay as they are saved. */
+function placeRank(key: string): number {
+  const rear = isRearCombatLocation(key);
+  const place = rear ? torsoStructureMirror(key) : key;
+  return (
+    MEK_AIMED_LOCATIONS.findIndex((each) => each === place) * 2 + Number(rear)
+  );
+}
+
 /** Everything the design gives a full amount for; a missing value is full. */
 export function unitConditionValues(
   state: IUnitCombatState,
@@ -81,7 +91,9 @@ export function unitConditionValues(
   if (!maxState) return [];
   return UNIT_CONDITION_KINDS.flatMap((kind) => {
     const [current, max] = VALUES[kind];
-    return Object.entries(maxState[max]).map(([key, full]) => ({
+    const all = Object.entries(maxState[max]);
+    if (kind !== 'ammo') all.sort(([a], [b]) => placeRank(a) - placeRank(b));
+    return all.map(([key, full]) => ({
       kind,
       key,
       label: valueLabel(kind, key),
