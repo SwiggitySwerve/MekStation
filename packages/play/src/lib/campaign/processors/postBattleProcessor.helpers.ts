@@ -47,11 +47,7 @@ import { transitionMissionStatus } from '../missionStatusMachine';
 import { battleXP } from '../progression/xpAwards';
 import { damagedPartsAfterRefit } from '../refit/refitDamagedParts';
 import { recoverWreck } from '../repair/beyondRepair';
-import {
-  hitsOnParts,
-  withNewHits,
-  withPartsLostIn,
-} from '../repair/damagedParts';
+import { withNewHits, withPartsLostIn } from '../repair/damagedParts';
 import { createDailyRandom } from '../utils/campaignRng';
 
 // Pilot Application
@@ -468,12 +464,7 @@ export function applyUnitDelta(
     destroyedComponents: [
       ...withNewHits(
         base.destroyedComponents,
-        hitsOnParts(
-          damaged.flatMap((component) => component.hits ?? []),
-          base,
-          newlyLost,
-          maxState,
-        ),
+        damaged.flatMap((component) => component.hits ?? []),
         matchId,
       ),
       ...damaged.filter((component) => !component.hits),

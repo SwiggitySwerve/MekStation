@@ -6,6 +6,7 @@ import type {
   IDestroyedComponent,
   IUnitCombatState,
   IUnitMaxState,
+  IUnitMountedPart,
 } from '@/types/campaign/UnitCombatState';
 import type { CarriedCriticalHit } from '@/types/gameplay/CampaignCondition';
 
@@ -70,27 +71,26 @@ export function withNewHits(
 }
 
 /**
- * A battle's hits without those that ask for nothing new in the locations it
- * cost the unit. Blowing a limb off hits every slot in it: a heat sink three
- * times, and structure as well. There each mounted part counts once, and only
- * if the record does not list it yet. Hits on a system of the whole unit stay.
+ * The record's parts without the entries of this battle that ask for nothing in
+ * the locations it cost the unit. Blowing a limb off hits every slot in it: a
+ * heat sink three times, and structure as well. There each mounted part is
+ * listed once. Systems of the whole unit stay, as does all from before.
  */
-export function hitsOnParts(
-  hits: readonly CarriedCriticalHit[],
-  state: IUnitCombatState,
+function listedOnce(
+  components: readonly IDestroyedComponent[],
   lost: readonly string[],
-  limits: IUnitMaxState | undefined,
-): readonly CarriedCriticalHit[] {
-  const mounted = limits?.mountedParts;
-  if (!mounted || lost.length === 0) return hits;
-  const listed = new Set(mounted.filter((part) => isBroken(state, part)));
-  return hits.filter((hit) => {
-    if (!lost.includes(hit.location) || WHOLE_UNIT_PARTS.has(hit.componentType))
-      return true;
+  mounted: readonly IUnitMountedPart[] | undefined,
+  matchId: string,
+): readonly IDestroyedComponent[] {
+  if (!mounted) return components;
+  const listed = new Set<IUnitMountedPart>();
+  return components.filter(({ hits, destroyedAt }) => {
+    const [hit] = hits ?? [];
+    if (!hit || WHOLE_UNIT_PARTS.has(hit.componentType)) return true;
     const part = mounted.find((one) => isHitOn(one, hit));
-    if (!part || listed.has(part)) return false;
-    listed.add(part);
-    return true;
+    const again = !part || listed.has(part);
+    if (part) listed.add(part);
+    return destroyedAt !== matchId || !lost.includes(hit.location) || !again;
   });
 }
 
@@ -123,7 +123,16 @@ export function withPartsLostIn(
   const places = new Set(lost.map((place) => place.toLowerCase()));
   return {
     ...state,
-    destroyedComponents: withNewHits(state.destroyedComponents, hits, matchId),
+    destroyedComponents: withNewHits(
+      listedOnce(
+        state.destroyedComponents,
+        lost,
+        limits?.mountedParts,
+        matchId,
+      ),
+      hits,
+      matchId,
+    ),
     ammoRemaining: Object.fromEntries(
       Object.entries(state.ammoRemaining).map(([bin, rounds]) => [
         bin,
