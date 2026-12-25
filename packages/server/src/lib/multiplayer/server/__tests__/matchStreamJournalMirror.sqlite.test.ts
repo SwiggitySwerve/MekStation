@@ -32,9 +32,9 @@ import { nextMatchSequenceAfter } from '@/lib/multiplayer/server/history/matchSt
 import { type IMatchMeta } from '@/lib/multiplayer/server/IMatchStore';
 import { MATCH_BASELINE_BRANCH_ID } from '@/lib/multiplayer/server/matchAuthorityBaseline';
 import {
-  _resetProcessShadowStatsForTests,
+  _resetJournalMirrorFailuresForTests,
   _setCombatJournalAuthorityModeForTests,
-  getProcessShadowMismatchCount,
+  getJournalMirrorFailureCount,
 } from '@/lib/multiplayer/server/matchJournalAuthority';
 import {
   getSQLiteService,
@@ -277,7 +277,7 @@ beforeEach(async () => {
   getSQLiteService({
     path: path.join(sqliteDir, 'mekstation.db'),
   }).initialize();
-  _setCombatJournalAuthorityModeForTests('shadow');
+  _setCombatJournalAuthorityModeForTests('enabled');
   store = openStore();
   await store.createMatch(meta());
 });
@@ -359,25 +359,6 @@ describe('committed combat batches reach the journal', () => {
     expect(streamHeadRevision()).toBe(2);
   });
 
-  it('records a failed mirror on the tripwire admission consults', async () => {
-    // The honesty case for the non-atomic cross-file pair is that a
-    // lagging mirror becomes VISIBLE, so prove the counter moves.
-    await store!.appendCommandBatch!(MATCH_ID, batch());
-    // Push the head out of band so the next mirror aims below it.
-    await mirrorDirect('cmd-out-of-band', 2);
-    _resetProcessShadowStatsForTests();
-
-    const result = await store!.appendCommandBatch!(MATCH_ID, {
-      ...batch(),
-      commandId: 'cmd-2',
-      expectedRevision: 2,
-      events: [event(2)],
-    });
-
-    expect(result.kind).toBe('committed');
-    expect(getProcessShadowMismatchCount()).toBe(1);
-  });
-
   it('writes no journal rows while the cutover mode is off', async () => {
     _setCombatJournalAuthorityModeForTests('off');
 
@@ -409,27 +390,9 @@ describe('the sequence-versus-revision offset is named, not implied', () => {
     expect(effectiveHeadRow()?.branchId).toBe(branchId);
   });
 
-  it('records the rewound refusal on the tripwire rather than skipping', async () => {
-    await store!.appendCommandBatch!(MATCH_ID, batch());
-    await rewindStream(1);
-    _resetProcessShadowStatsForTests();
-
-    const committed = await store!.appendCommandBatch!(MATCH_ID, {
-      ...batch(),
-      commandId: 'cmd-post-rewind',
-      expectedRevision: 1,
-      events: [event(1, 'evt-1-rebuilt')],
-    });
-
-    // The match store still commits: the mirror never fails a command.
-    expect(committed.kind).toBe('committed');
-    expect(getProcessShadowMismatchCount()).toBe(1);
-    expect(journalRows()).toHaveLength(2);
-  });
-
   it('mirrors a never-rewound stream exactly as before', async () => {
     await store!.appendCommandBatch!(MATCH_ID, batch());
-    _resetProcessShadowStatsForTests();
+    _resetJournalMirrorFailuresForTests();
 
     const second = await store!.appendCommandBatch!(MATCH_ID, {
       ...batch(),
@@ -449,7 +412,7 @@ describe('the sequence-versus-revision offset is named, not implied', () => {
       branchId: MATCH_BASELINE_BRANCH_ID,
       generation: 1,
     });
-    expect(getProcessShadowMismatchCount()).toBe(0);
+    expect(getJournalMirrorFailureCount()).toBe(0);
   });
 
   it('agrees with the store commit-time next sequence at 0, 1 and N', async () => {

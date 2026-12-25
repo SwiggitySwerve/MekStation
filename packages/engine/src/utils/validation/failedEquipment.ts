@@ -27,6 +27,7 @@ export {
   evaluateMtfFailedEquipment,
   extractMtfNoCritLines,
   findFailedMtfEquipment,
+  resolveMtfTechContext,
   unarmoredMtfCriticalSlotToken,
   type IMtfFailedEquipmentDocument,
 } from './failedEquipmentMtf';

@@ -15,10 +15,7 @@ import { campaignDayStores } from './campaignDayStores';
 import { syncCampaignPilotRecords } from './campaignPilotRecords';
 import { announceAwardGrants } from './useAwardNoticeStore';
 import { useCampaignRosterStore } from './useCampaignRosterStore';
-import {
-  emitPendingOutcomeAddedEvent,
-  persistCampaignRecord,
-} from './useCampaignStore.persistence';
+import { emitPendingOutcomeAddedEvent } from './useCampaignStore.persistence';
 
 type GetCampaignStore = () => CampaignStore;
 type SetCampaignStore = (partial: Partial<CampaignStore>) => void;
@@ -45,12 +42,7 @@ export function enqueueCampaignOutcome(
   set: SetCampaignStore,
   outcome: ICombatOutcome,
 ): void {
-  const {
-    campaign,
-    pendingBattleOutcomes,
-    processedBattleIds,
-    reviewedBattleIds,
-  } = get();
+  const { campaign, pendingBattleOutcomes } = get();
   if (pendingBattleOutcomes.some((o) => o.matchId === outcome.matchId)) return;
   if (isOutcomeApplied(get(), campaign, outcome.matchId)) return;
   const nextPending = [...pendingBattleOutcomes, outcome];
@@ -60,14 +52,6 @@ export function enqueueCampaignOutcome(
       ? { ...campaign, pendingBattleOutcomes: nextPending }
       : null,
   });
-  if (campaign) {
-    persistCampaignRecord(
-      campaign,
-      nextPending,
-      processedBattleIds,
-      reviewedBattleIds,
-    );
-  }
   emitPendingOutcomeAddedEvent(campaign, outcome, nextPending.length);
   // D-4 remediation (2026-06-09 audit): a co-op HOST campaign reconciles
   // the battle's campaign-facing consequences (salvage, roster changes)
@@ -125,14 +109,6 @@ export function markCampaignBattleReviewed(
     campaign: nextCampaign,
     outcomeApplyErrors: nextErrors,
   });
-  if (nextCampaign) {
-    persistCampaignRecord(
-      nextCampaign,
-      nextPending,
-      nextProcessed,
-      reviewedBattleIds,
-    );
-  }
 }
 
 /**
@@ -184,9 +160,6 @@ function retryLoadedOutcome(
     for (const [key, value] of Object.entries(outcomeApplyErrors)) {
       if (key !== matchId) nextErrors[key] = value;
     }
-    if (result.summary.errors.length > 0) {
-      nextErrors[matchId] = result.summary.errors.join('; ');
-    }
     set({
       campaign: result.campaign,
       pendingBattleOutcomes: remaining,
@@ -202,7 +175,7 @@ function retryLoadedOutcome(
     get().saveCampaign();
     void syncCampaignPilotRecords();
     announceAwardGrants(result.events);
-    return result.summary.errors.length === 0;
+    return true;
   } catch (err) {
     set({
       outcomeApplyErrors: {

@@ -17,11 +17,12 @@ import {
 import { infantryBVArmorFlags } from './infantryBVFactors';
 import { getInfantryKitDivisor } from './nativeArmorKits';
 
-const SPEC_COMBAT_ENGINEERS = 63;
+export const SPEC_COMBAT_ENGINEERS = 63; // bits 0..5
 const SPEC_BRIDGE_ENGINEERS = 1;
 const SPEC_MARINES = 64;
 const SPEC_MOUNTAIN_TROOPS = 128;
-const SPEC_PARATROOPS = 512;
+export const SPEC_PARAMEDICS = 256;
+export const SPEC_PARATROOPS = 512;
 export const SPEC_TAG_TROOPS = 1024;
 const SPEC_XCT = 2048;
 export const SPEC_SCUBA = 4096;

@@ -83,7 +83,10 @@ import type {
   IVictoryPointsScoredPayload,
   IVictoryProposalChangedPayload,
 } from './GameSessionObjectiveEvents';
-import type { IRepresentedMinefieldState } from './GameSessionStateTypes';
+import type {
+  INarcPodType,
+  IRepresentedMinefieldState,
+} from './GameSessionStateTypes';
 import type { Facing } from './HexGridInterfaces';
 import type { IHexCoordinate } from './HexGridInterfaces';
 // Indirect-fire dispatch events.
@@ -226,7 +229,7 @@ export interface IDesignatorMarkerAppliedPayload {
   readonly targetId: string;
   readonly weaponId: string;
   readonly marker: 'inarc' | 'narc' | 'tag';
-  readonly podType?: 'homing' | 'ecm' | 'haywire' | 'nemesis';
+  readonly podType?: INarcPodType;
   readonly persistent: boolean;
   readonly turn: number;
   readonly location?: string;
@@ -358,6 +361,9 @@ export interface ICriticalHitPayload {
   readonly count?: number;
 }
 
+/** A side of the map that a unit withdraws over. */
+export type MapEdge = 'north' | 'south' | 'east' | 'west';
+
 /**
  * Bot-controlled unit has crossed its retreat threshold and committed to
  * disengage. Carries the resolved concrete edge so subsequent move scoring (via
@@ -367,7 +373,7 @@ export interface ICriticalHitPayload {
  */
 export interface IRetreatTriggeredPayload {
   readonly unitId: string;
-  readonly edge: 'north' | 'south' | 'east' | 'west';
+  readonly edge: MapEdge;
   readonly reason: 'structural_threshold' | 'vital_crit';
 }
 
@@ -380,7 +386,7 @@ export interface IRetreatTriggeredPayload {
  */
 export interface IUnitRetreatedPayload {
   readonly unitId: string;
-  readonly retreatEdge: 'north' | 'south' | 'east' | 'west';
+  readonly retreatEdge: MapEdge;
   readonly turn: number;
 }
 
@@ -529,7 +535,7 @@ export interface IMoraleShiftedPayload {
  */
 export interface IWithdrawalDeclaredPayload {
   readonly unitId: string;
-  readonly edge: 'north' | 'south' | 'east' | 'west';
+  readonly edge: MapEdge;
   readonly declaredBy: 'player' | 'forced';
   readonly turn: number;
 }

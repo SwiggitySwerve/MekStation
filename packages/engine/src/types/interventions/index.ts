@@ -43,7 +43,6 @@ export type {
 export type {
   IGmTimeCascadeExternalEffectProjection,
   IGmTimeCascadeInterventionCommandPayload,
-  IGmTimeCascadeInterventionConflictInput,
   IGmTimeCascadeInterventionDomainPayload,
   IGmTimeCascadeInterventionState,
   IGmTimeCascadeProjectedEffect,

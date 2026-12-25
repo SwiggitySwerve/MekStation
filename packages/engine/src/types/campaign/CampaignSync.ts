@@ -753,11 +753,7 @@ export function campaignStaleHeadRefusal(
 
 export type CampaignIntentResult =
   | { readonly ok: true; readonly events: readonly ICampaignEvent[] }
-  | {
-      readonly ok: false;
-      readonly code: typeof INVALID_CAMPAIGN_INTENT;
-      readonly reason: CampaignIntentRejectionReason;
-    }
+  | ICampaignMechanicalRejection
   // ADDITIVE: every pre-existing refusal still carries
   // `INVALID_CAMPAIGN_INTENT`, so no existing construction site changes
   // shape. Only a lost race builds this one.
@@ -769,12 +765,7 @@ export type CampaignIntentResult =
  * `intentId` so the guest can correlate the rejection.
  */
 export type ICampaignIntentError =
-  | {
-      readonly ok: false;
-      readonly code: typeof INVALID_CAMPAIGN_INTENT;
-      readonly reason: CampaignIntentRejectionReason;
-      readonly intentId: string;
-    }
+  | (ICampaignMechanicalRejection & { readonly intentId: string })
   /**
    * The stale-head refusal, correlated to its intent.
    *

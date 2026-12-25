@@ -28,6 +28,7 @@ import type { IWeaponEquipmentFlags } from './specialWeaponMechanics';
 import { INDIRECT_FIRE_AIRBORNE_TARGET_REJECTION } from './aerospace/groundToAir';
 import {
   isIndirectFireCapable,
+  rejectedIndirectResult,
   resolveIndirectFireWithSemiGuided,
 } from './indirectFire';
 import {
@@ -82,13 +83,7 @@ function rejectedEvaluation({
   readonly losContext: IOccupiedLineOfSightContext;
   readonly directLosResult?: ILOSResult;
 }): IRepresentedIndirectFireEvaluation {
-  const result: IIndirectFireResult = {
-    permitted: false,
-    reason,
-    isIndirect: false,
-    spotterWalked: false,
-    toHitPenalty: 0,
-  };
+  const result = rejectedIndirectResult(reason);
   return {
     resolution: mapIndirectFireResultToResolution(result),
     result,

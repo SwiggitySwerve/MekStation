@@ -2,7 +2,7 @@ import type { ICampaignEvent } from '@/types/campaign/CampaignSync';
 
 import { experiencePatches } from '@/lib/campaign/coop/coopBattleResult';
 
-import { useCampaignPersistenceStore } from './useCampaignPersistenceStore';
+import { readGuestCampaignAgain } from './coopCampaignProjection';
 import { useCampaignRosterStore } from './useCampaignRosterStore';
 
 /**
@@ -16,5 +16,5 @@ export function applyBattleResult(event: ICampaignEvent): void {
   const roster = useCampaignRosterStore.getState();
   if (roster.campaignId !== event.campaignId) return;
   roster.applyPilotPatches(experiencePatches(event.payload));
-  void useCampaignPersistenceStore.getState().loadCampaign(event.campaignId);
+  void readGuestCampaignAgain(event.campaignId);
 }

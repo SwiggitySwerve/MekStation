@@ -29,12 +29,9 @@ export function createStandardTorsoLocationDefinitions(): ILocationDefinition[] 
   ];
 }
 
-export const BIPED_CONFIGURATION: IMechConfigurationDefinition = {
-  id: MechConfiguration.BIPED,
-  displayName: 'Biped',
-  description: 'Standard two-legged BattleMech with arms',
-  locations: [
-    ...createStandardTorsoLocationDefinitions(),
+/** The two arms and two legs that biped, LAM and tripod 'Mechs share. */
+export function createBipedLimbDefinitions(): ILocationDefinition[] {
+  return [
     createLocationDef(MechLocation.LEFT_ARM, 'Left Arm', 'LA', 12, {
       isLimb: true,
       actuators: ARM_ACTUATORS,
@@ -55,6 +52,16 @@ export const BIPED_CONFIGURATION: IMechConfigurationDefinition = {
       actuators: LEG_ACTUATORS,
       transfersTo: MechLocation.RIGHT_TORSO,
     }),
+  ];
+}
+
+export const BIPED_CONFIGURATION: IMechConfigurationDefinition = {
+  id: MechConfiguration.BIPED,
+  displayName: 'Biped',
+  description: 'Standard two-legged BattleMech with arms',
+  locations: [
+    ...createStandardTorsoLocationDefinitions(),
+    ...createBipedLimbDefinitions(),
   ],
   mountingRules: [],
   prohibitedEquipment: [],

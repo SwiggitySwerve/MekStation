@@ -4,6 +4,9 @@
  * the `ICombatOutcome`; `deriveCoopBattleConsequences` provides a
  * default derivation, but a richer campaign loop may supply its own.
  */
+
+import type { ICampaignRosterUnit } from './CampaignSync';
+
 export interface ICoopBattleConsequences {
   /** Campaign id the resolved co-op encounter belongs to. */
   readonly campaignId: string;
@@ -35,11 +38,7 @@ export interface ICoopBattleConsequences {
 /**
  * One roster-unit change produced by a co-op battle.
  */
-export interface ICoopRosterChange {
-  /** Stable unit id. */
-  readonly unitId: string;
-  /** Unit display designation. */
-  readonly designation: string;
-  /** The unit's coarse status after the battle. */
-  readonly status: 'operational' | 'damaged' | 'destroyed';
-}
+export type ICoopRosterChange = Pick<
+  ICampaignRosterUnit,
+  'unitId' | 'designation' | 'status'
+>;

@@ -10,17 +10,17 @@ import type {
   IUnitGameState,
 } from '@/types/gameplay';
 
-import { torsoStructureMirror } from '@/types/gameplay/CombatLocationHelpers';
+import {
+  getFrontCombatLocation,
+  torsoStructureMirror,
+} from '@/types/gameplay/CombatLocationHelpers';
 import { isAerospaceHitArc } from '@/types/unit/AerospaceArcTypes';
 import { PILOT_DEATH_WOUND_THRESHOLD } from '@/utils/gameplay/damage/constants';
 import { applyDestroyedLocationPhysicalEquipmentState } from '@/utils/gameplay/physicalAttacks/equipmentLifecycle';
 
 import { clearAttackLinks } from '../attackLinks';
 import { withCrewSeats, wokenPilot } from '../crewSeats';
-import {
-  markCriticalSlotManifestEntryDestroyed,
-  normalizeLocation,
-} from '../criticalHitResolution/manifest';
+import { markCriticalSlotManifestEntryDestroyed } from '../criticalHitResolution/manifest';
 import { addCowlDamage } from '../damage/cowl';
 import { withMountJam } from '../directionalTorsoMounts';
 import { withShieldHits } from '../shields';
@@ -269,7 +269,7 @@ export function applyCriticalHitResolved(
   // A rear torso hit names the rear arc; its slots are listed under the torso.
   // The automatic runner marks them there. Other logs keep their recorded fold.
   const slotLocation = state.directResolution
-    ? normalizeLocation(payload.location as CombatLocation)
+    ? getFrontCombatLocation(payload.location as CombatLocation)
     : payload.location;
 
   return {

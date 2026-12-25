@@ -14,7 +14,7 @@
 
 import type { IUnitIndexEntry } from '@/types/unit/UnitIndex';
 
-export type PrewarmSource = 'cache' | 'report' | 'fallback' | 'mixed';
+export type PrewarmSource = 'report' | 'fallback' | 'mixed';
 
 export function getPrewarmSource(
   reportHits: number,

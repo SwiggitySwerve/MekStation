@@ -13,6 +13,8 @@ import { gmCorrectionSchema } from '@/types/gameplay/GmCorrectionSchema';
 
 import type { IReplayEventSchemaRegistration } from './ReplaySchemaRegistry';
 
+import { baselinePack, combatBaselineSchemaId } from './baselinePack';
+
 export type CombatControlEventType =
   | GameEventType.UnitControlChanged
   | GameEventType.UnitRevealed
@@ -37,41 +39,11 @@ const unitRevealedSchema = z
   .strict();
 
 export const COMBAT_CONTROL_BASELINE_SCHEMA_PACK: readonly IReplayEventSchemaRegistration[] =
-  Object.freeze([
-    Object.freeze({
-      eventType: GameEventType.UnitControlChanged,
-      targetSchemaVersion: 1,
-      schemas: [
-        {
-          schemaVersion: 1,
-          schemaId: `combat.${GameEventType.UnitControlChanged}.v1`,
-          parse: (payload: unknown) => unitControlChangedSchema.parse(payload),
-        },
-      ],
-      transitions: [],
-    }),
-    Object.freeze({
-      eventType: GameEventType.UnitRevealed,
-      targetSchemaVersion: 1,
-      schemas: [
-        {
-          schemaVersion: 1,
-          schemaId: `combat.${GameEventType.UnitRevealed}.v1`,
-          parse: (payload: unknown) => unitRevealedSchema.parse(payload),
-        },
-      ],
-      transitions: [],
-    }),
-    Object.freeze({
-      eventType: GameEventType.GmCorrectionApplied,
-      targetSchemaVersion: 1,
-      schemas: [
-        {
-          schemaVersion: 1,
-          schemaId: `combat.${GameEventType.GmCorrectionApplied}.v1`,
-          parse: (payload: unknown) => gmCorrectionSchema.parse(payload),
-        },
-      ],
-      transitions: [],
-    }),
-  ]);
+  baselinePack(
+    {
+      [GameEventType.UnitControlChanged]: unitControlChangedSchema,
+      [GameEventType.UnitRevealed]: unitRevealedSchema,
+      [GameEventType.GmCorrectionApplied]: gmCorrectionSchema,
+    },
+    combatBaselineSchemaId,
+  );

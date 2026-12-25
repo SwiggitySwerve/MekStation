@@ -9,7 +9,7 @@ import { createMinimalGrid } from '@/engine/GameEngine.helpers';
 import { InteractiveSession } from '@/engine/InteractiveSession';
 import { genesisJournalAuthorityBaseline } from '@/lib/multiplayer/server/journalAuthorityAdmission';
 import {
-  _resetProcessShadowStatsForTests,
+  _resetJournalMirrorFailuresForTests,
   _setCombatJournalAuthorityModeForTests,
 } from '@/lib/multiplayer/server/matchJournalAuthority';
 import { foldMatchSession } from '@/lib/multiplayer/server/MatchSessionProjector';
@@ -286,14 +286,14 @@ beforeEach(async () => {
   campaignPath = path.join(dir, 'mekstation.db');
   resetSQLiteService();
   openCampaign();
-  _resetProcessShadowStatsForTests();
+  _resetJournalMirrorFailuresForTests();
   _setCombatJournalAuthorityModeForTests('enabled');
   store = openStore();
 });
 
 afterEach(async () => {
   _setCombatJournalAuthorityModeForTests(null);
-  _resetProcessShadowStatsForTests();
+  _resetJournalMirrorFailuresForTests();
   store.close();
   resetSQLiteService();
   await rm(dir, { recursive: true, force: true, maxRetries: 3 });

@@ -17,6 +17,8 @@ import { entryAt } from '@/utils/indexed';
 import type { IWeapon } from '../../ai/types';
 import type { SeededRandom } from '../../core/SeededRandom';
 
+import { applyRunnerHeatPilotDamage } from './heatPilotDamage';
+import { applyRunnerStartupAttempt } from './heatStartup';
 import {
   computeHeatAccounting,
   createHeatEmissionContext,
@@ -26,10 +28,8 @@ import {
   applyHeatAmmoExplosions,
   applyHeatBlueShield,
   applyHeatCriticalDamage,
-  applyHeatPilotDamage,
   applyHeatRadicalSinks,
   applyHeatShutdownCheck,
-  applyHeatStartup,
   commitHeatPhaseUnit,
   type CriticalSlotManifestsByUnit,
   wakePilotIfConsciousnessReturns,
@@ -102,13 +102,15 @@ export function runHeatPhase(options: {
       heatPhaseUnit,
       accounting.newHeat,
     );
-    heatPhaseUnit = applyHeatStartup({
+    heatPhaseUnit = applyRunnerStartupAttempt({
       unit: heatPhaseUnit,
       unitId,
       heat: accounting.newHeat,
       turn: currentState.turn,
+      events: emission?.events,
+      gameId: emission?.gameId,
+      d6Roller: emission?.d6Roller,
       hotDogTargetNumberModifier: accounting.hotDogTargetNumberModifier,
-      emission,
     });
 
     const shutdownResult =
@@ -140,15 +142,17 @@ export function runHeatPhase(options: {
     // An explosion's criticals add to the damage counted at the phase start.
     const componentDamage =
       ammoResult.unit.componentDamage ?? accounting.componentDamage;
-    heatPhaseUnit = applyHeatPilotDamage({
+    heatPhaseUnit = applyRunnerHeatPilotDamage({
       unit: ammoResult.unit,
       unitId,
       heat: accounting.newHeat,
+      lifeSupportHits: componentDamage.lifeSupport ?? 0,
       turn: currentState.turn,
-      componentDamage,
+      events: emission?.events,
+      gameId: emission?.gameId,
+      d6Roller: emission?.d6Roller,
       hotDogTargetNumberModifier: accounting.hotDogTargetNumberModifier,
       maxTechHeatScale,
-      emission,
     });
 
     currentState = applyHeatCriticalDamage({

@@ -49,6 +49,7 @@ import {
   calculateGroundPathTurningMpCost,
   facingForPathEnd,
 } from './eventPath';
+import { shortestRotation } from './groundTurnPricing';
 import {
   groundTurnOptionsKey,
   resolveGroundTurnRules,
@@ -331,7 +332,7 @@ function routeGroundLeg(
   if (!Number.isFinite(mpCost) || mpCost > remainingMp) return null;
 
   const finalFacing = facingForPathEnd(rawPath, from.facing);
-  const facingChange = facingChangeMagnitude(from.facing, finalFacing);
+  const facingChange = Math.abs(shortestRotation(from.facing, finalFacing));
   const legPath = rawPath.slice(1);
 
   return {
@@ -405,12 +406,6 @@ function movementCostContextKey(context: IMovementCostContext): string {
         ]
       : null,
   ]);
-}
-
-/** Shortest hexside rotation magnitude between two facings (0..3). */
-function facingChangeMagnitude(from: Facing, to: Facing): number {
-  const diff = Math.abs(from - to);
-  return Math.min(diff, 6 - diff);
 }
 
 // ---------------------------------------------------------------------------
