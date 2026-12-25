@@ -258,6 +258,7 @@ it.each([
         facingHost={jest.fn()}
         setFeedback={jest.fn()}
         setSystems={jest.fn()}
+        stepsFolded={false}
       />,
     );
     const pass = screen.queryAllByRole('button', { name: 'Pass activation' });

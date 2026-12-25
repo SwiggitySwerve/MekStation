@@ -145,27 +145,31 @@ export function GameplayMapPanel({
     turnsWhileProne(state.movementIntent),
   );
   const surface = useBattleSurface();
+  // The game master's tools on a small screen: a tap picks a unit to correct.
+  const gmTools = surface?.gmTools === true;
   const openMapMenu = useMapMenu()?.open;
   // The compact melee composer owns the selected actor. An empty map tap
   // has no melee command and must not reach legacy deselection.
   const onHexClick =
-    surface && session.currentState.phase === GamePhase.PhysicalAttack
+    gmTools ||
+    (surface && session.currentState.phase === GamePhase.PhysicalAttack)
       ? undefined
       : controls.handleHexClick;
-  const onUnitClick = surface
-    ? (id: string) => {
-        const target = mapTokens.find((token) => token.unitId === id);
-        if (
-          session.currentState.phase === GamePhase.WeaponAttack &&
-          target &&
-          !watching &&
-          target.side !== playerSide &&
-          surface.activeId
-        ) {
-          controls.handleTokenClick(id);
-        } else surface.inspect(id);
-      }
-    : controls.handleTokenClick;
+  const onUnitClick =
+    surface && !gmTools
+      ? (id: string) => {
+          const target = mapTokens.find((token) => token.unitId === id);
+          if (
+            session.currentState.phase === GamePhase.WeaponAttack &&
+            target &&
+            !watching &&
+            target.side !== playerSide &&
+            surface.activeId
+          ) {
+            controls.handleTokenClick(id);
+          } else surface.inspect(id);
+        }
+      : controls.handleTokenClick;
   /** The hex is the last waypoint, or the drawn range reaches it. */
   const hexTakesMove = (hex: IUnitToken['position']): boolean => {
     const last = intentComposer?.lastWaypointHex;

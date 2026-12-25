@@ -23,6 +23,8 @@ type MovementTool = 'ledger' | 'posture' | 'actions' | 'legend';
 export interface IBattlePanels {
   readonly surface: Omit<IBattleSurface, 'hud'>;
   readonly selected: string | null;
+  /** A question about an order stands beside the unit. */
+  readonly asking: boolean;
   readonly allies: ReadonlySet<string>;
   readonly dismiss: () => void;
   readonly show: (
@@ -88,6 +90,7 @@ export function useBattlePanels(
   const { turn, phase } = session.currentState;
   const active = queue.activeUnitId;
   const [turning, setTurning] = useState(false);
+  const [asking, setAsking] = useState(false);
   const [movementTool, setMovementTool] =
     useState<IBattlePanels['movementTool']>(null);
   const [panel, setPanel] = useState<BattlePanel | null>(null);
@@ -127,6 +130,18 @@ export function useBattlePanels(
   // Keep the map and draft mounted. Restore the menu on resume only if the
   // player has not moved focus elsewhere.
   const paused = !!view.serverBattle?.paused;
+  // The tools are what the game master came for: they open at once, and close
+  // with the mode.
+  const gmTools = view.shellMode === 'gm';
+  const hadGmTools = useRef(false);
+  useLayoutEffect(() => {
+    if (gmTools === hadGmTools.current) return;
+    hadGmTools.current = gmTools;
+    opener.current = null;
+    setTurning(false);
+    setInspectedUnit(null);
+    setPanel(gmTools ? 'orders' : null);
+  }, [gmTools]);
   const wasPaused = useRef(paused);
   useLayoutEffect(() => {
     if (paused) {
@@ -242,7 +257,7 @@ export function useBattlePanels(
     // A unit sheet opened for the previous activation is stale. Focus returns
     // to the opener only while it is still inside the closing panel.
     if (
-      panel !== 'orders' &&
+      (panel !== 'orders' || gmTools) &&
       panel !== 'menu' &&
       panel !== 'unit' &&
       panel !== 'checks'
@@ -253,7 +268,7 @@ export function useBattlePanels(
     );
     const held = document.activeElement;
     close(!held || held === document.body || owner?.contains(held) === true);
-  }, [identity, panel, close]);
+  }, [identity, panel, close, gmTools]);
   const group = panel === 'map' ? mapSection : null;
   useLayoutEffect(() => {
     if (!panel || panel === 'log' || paused) return;
@@ -316,6 +331,7 @@ export function useBattlePanels(
       legend,
       ledger,
       checks,
+      setAsking,
       inspect,
       activeId: active,
       focusUnit,
@@ -323,6 +339,7 @@ export function useBattlePanels(
       canFocus,
       movementActor,
     },
+    asking,
     selected: inspectedUnit ?? active ?? selectedUnitId,
     allies,
     dismiss,

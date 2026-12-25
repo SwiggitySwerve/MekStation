@@ -142,6 +142,8 @@ const EXEMPT: Record<string, string> = {
     'listen(0) for its own stub observer, not the app; OS ephemeral ranges exclude 3773',
   'scripts/server/compare-servers.mjs':
     'listen(0) picks the port of each server it starts; OS ephemeral ranges exclude 3773',
+  'scripts/playwright/run-ci-e2e.mjs':
+    'adds the lane number to MEKSTATION_E2E_PORT and passes it on to playwright.config.ts, which refuses 3773',
   'scripts/qc/gm-two-player-campaign-core.cjs':
     'derives 20000-29999 and passes it as MEKSTATION_E2E_PORT to playwright.config.ts',
 };

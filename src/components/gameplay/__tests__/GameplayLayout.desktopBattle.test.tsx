@@ -177,6 +177,8 @@ describe('Wide battle uses the shared edge controls', () => {
     expect(screen.getByTestId('compact-pass')).toHaveAttribute(
       'data-map-fit-inset',
     );
+    // The open movement tools leave Pass its place in the row.
+    expect(root()).toHaveAttribute('data-pass-beside');
     expect(orders).toHaveAttribute('data-move-step', 'plot-or-stay');
     expect(orders).toHaveAccessibleName(/Plot or stay/);
     expect(orders).toHaveAttribute('aria-expanded', 'false');
