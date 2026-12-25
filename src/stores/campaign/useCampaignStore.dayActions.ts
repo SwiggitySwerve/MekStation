@@ -7,6 +7,7 @@ import {
   daysAwaitPilotVault,
   loadPilotVaultForDays,
 } from '@/lib/campaign/processors/pilotVaultReadiness';
+import { outcomesAwaitingSalvage } from '@/lib/campaign/processors/salvageProcessor';
 import { loadWreckDesigns } from '@/lib/campaign/salvage/wreckDesigns';
 import { isStarMapLoaded } from '@/lib/starmap/starMap';
 import {
@@ -106,9 +107,10 @@ function advanceDayAction(
  * loads first; if that fails nothing changes, because the pilots would miss
  * these days' training, ageing and awards for good. `withoutPilotRecords` is
  * the player's choice to go on all the same: it loads nothing, and a queued
- * battle stays queued. The designs the wrecks of queued battles are named and
- * priced by load at the same time. A co-op campaign's save moves the shared clock (advanceCoopDay);
- * a host whose socket is not up then warns that guests may need to refetch.
+ * battle stays queued. The designs the wrecks are named and priced by load at
+ * the same time (outcomesAwaitingSalvage). A co-op campaign's save moves the
+ * shared clock (advanceCoopDay); a host whose socket is not up then warns that
+ * guests may need to refetch.
  * Days that need the star map (daysNeedStarMap) load it first. A campaign
  * opened while the map or the vault loads is left alone.
  */
@@ -149,7 +151,7 @@ function advanceOneDay(
     withoutPilotRecords
       ? null
       : loadPilotVaultForDays(campaign, campaignDayStores),
-    loadWreckDesigns(queued),
+    loadWreckDesigns(outcomesAwaitingSalvage(campaign, queued)),
   ].filter((load) => load !== null);
   if (loads.length > 0) {
     return Promise.all(loads).then(() => {

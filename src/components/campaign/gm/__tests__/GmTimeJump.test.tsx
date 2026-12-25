@@ -400,26 +400,39 @@ describe('a game master time jump', () => {
     ).toHaveTextContent('3025-01-20 → 3025-03-06 (45 days)');
   });
 
-  it('waits for the salvage of a battle that still counts on the next day', async () => {
-    open(company());
-    useCampaignStore().setState({ pendingBattleOutcomes: [WON_BATTLE] });
-    let arrive = (): void => undefined;
-    mockDesignsRead = new Promise((resolve) => (arrive = resolve));
-    render(<Ledger />);
-    previewJump('45');
-    expect(screen.getByTestId('gm-ledger-preview-missing')).toHaveTextContent(
-      'Loading the salvage of the last battle. The preview follows by itself.',
-    );
+  it.each([
+    ['still counts on the next day', [WON_BATTLE], {}],
+    [
+      'was applied on its review page',
+      [],
+      {
+        recentlyAppliedOutcomes: [WON_BATTLE],
+        processedBattleIds: [WON_BATTLE.matchId],
+      },
+    ],
+  ])(
+    'waits for the salvage of a battle that %s',
+    async (_, queued, applied) => {
+      open({ ...company(), ...applied });
+      useCampaignStore().setState({ pendingBattleOutcomes: queued });
+      let arrive = (): void => undefined;
+      mockDesignsRead = new Promise((resolve) => (arrive = resolve));
+      render(<Ledger />);
+      previewJump('45');
+      expect(screen.getByTestId('gm-ledger-preview-missing')).toHaveTextContent(
+        'Loading the salvage of the last battle. The preview follows by itself.',
+      );
 
-    await act(async () => arrive());
-    expect(
-      screen.getByTestId('gm-ledger-preview-time-effect'),
-    ).toHaveTextContent('3025-01-20 → 3025-03-06 (45 days)');
-    await approve();
-    expect(screen.getByTestId('gm-ledger-approval-status')).toHaveTextContent(
-      'Approved and applied to campaign state.',
-    );
-  });
+      await act(async () => arrive());
+      expect(
+        screen.getByTestId('gm-ledger-preview-time-effect'),
+      ).toHaveTextContent('3025-01-20 → 3025-03-06 (45 days)');
+      await approve();
+      expect(screen.getByTestId('gm-ledger-approval-status')).toHaveTextContent(
+        'Approved and applied to campaign state.',
+      );
+    },
+  );
 
   it('changes nothing when the company changed since the preview', async () => {
     open(company());

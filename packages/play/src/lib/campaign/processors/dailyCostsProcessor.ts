@@ -15,6 +15,7 @@ import {
   type IDayEvent,
 } from '../dayPipeline';
 import { payRent } from '../facilities/rentals';
+import { payBays } from '../facilities/repairBays';
 import { asEventDataRecord } from '../utils/processorHelpers';
 
 export function createDailyCostsProcessor(
@@ -26,14 +27,17 @@ export function createDailyCostsProcessor(
     displayName: 'Daily Costs',
 
     process(before: ICampaign, date: Date): IDayProcessorResult {
-      const { campaign, news } = payRent(before, date);
-      const rent: IDayEvent[] = news.map(({ text, amount }) => ({
-        type: 'transaction',
-        description: text,
-        severity:
-          amount === undefined ? ('warning' as const) : ('info' as const),
-        data: { transactionType: TransactionType.Rent, amount },
-      }));
+      const facilities = payRent(before, date);
+      const { campaign, news } = payBays(facilities.campaign, date);
+      const rent: IDayEvent[] = [...facilities.news, ...news].map(
+        ({ text, amount }) => ({
+          type: 'transaction',
+          description: text,
+          severity:
+            amount === undefined ? ('warning' as const) : ('info' as const),
+          data: { transactionType: TransactionType.Rent, amount },
+        }),
+      );
       const result = processDailyCosts(
         campaign,
         stores.roster.getState().pilots,

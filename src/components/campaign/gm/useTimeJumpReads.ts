@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import { useStore } from 'zustand';
 
 import type { IStarMap } from '@/lib/starmap/starMap';
@@ -9,6 +9,7 @@ import {
   daysAwaitPilotVault,
   loadPilotVaultForDays,
 } from '@/lib/campaign/processors/pilotVaultReadiness';
+import { outcomesAwaitingSalvage } from '@/lib/campaign/processors/salvageProcessor';
 import { loadWreckDesigns } from '@/lib/campaign/salvage/wreckDesigns';
 import { campaignDayStores } from '@/stores/campaign/campaignDayStores';
 import { useCampaignRosterStore } from '@/stores/campaign/useCampaignRosterStore';
@@ -23,10 +24,10 @@ export interface ITimeJumpWait {
 
 /**
  * Loads what the days of a time jump read besides the campaign: the star map,
- * the pilots' records and the designs of the wrecks of queued battles. Playing
- * the days loads them first too, so a preview made without them would show
- * other days. `wait` is null once all are there; `retry` reads again what
- * failed.
+ * the pilots' records and the designs of the wrecks whose salvage is still to
+ * be worked out. Playing the days loads them first too, so a preview made
+ * without them would show other days. `wait` is null once all are there;
+ * `retry` reads again what failed.
  */
 export function useTimeJumpReads(campaign: ICampaign): {
   readonly starMap: IStarMap | null;
@@ -52,19 +53,23 @@ export function useTimeJumpReads(campaign: ICampaign): {
     getCampaignStore(),
     (state) => state.pendingBattleOutcomes,
   );
-  const [read, setRead] = useState<typeof queued | null>(null);
+  const battles = useMemo(
+    () => outcomesAwaitingSalvage(campaign, queued),
+    [campaign, queued],
+  );
+  const [read, setRead] = useState<typeof battles | null>(null);
   useEffect(() => {
     let isCurrent = true;
     const done = (): void => {
-      if (isCurrent) setRead(queued);
+      if (isCurrent) setRead(battles);
     };
-    const load = loadWreckDesigns(queued);
+    const load = loadWreckDesigns(battles);
     if (load) void load.then(done);
     else done();
     return () => {
       isCurrent = false;
     };
-  }, [queued]);
+  }, [battles]);
 
   const retry = useCallback(() => {
     if (map === 'failed') retryStarMap();
@@ -75,7 +80,7 @@ export function useTimeJumpReads(campaign: ICampaign): {
   let wait: ITimeJumpWait | null = null;
   if (!starMap) wait = { what: 'star map', failed: map === 'failed' };
   else if (awaitsPilots) wait = { what: 'pilots', failed: pilotsFailed };
-  else if (queued.length > 0 && read !== queued)
+  else if (battles.length > 0 && read !== battles)
     wait = { what: 'salvage', failed: false };
   return { starMap, wait, retry };
 }

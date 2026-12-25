@@ -40,6 +40,7 @@ import {
   UNIT_DEFINITION_FAMILIES,
 } from './definitionTypes';
 import { mapEquipmentWithDiagnostics } from './equipmentMapping';
+import { wholeFrameSlots } from './frameSlotRecovery';
 import { loadUnitDefinition } from './loadUnitDefinition';
 import {
   installedMovementEnhancement,
@@ -307,7 +308,9 @@ export class UnitLoaderService {
             equipment,
             configuration.techBase,
           ),
-          equipment,
+          equipment: isCanonical
+            ? equipment
+            : wholeFrameSlots(equipment, configuration, sourceOnlySlots),
           bvContext: {
             ...configuration.bvContext,
             equipment,

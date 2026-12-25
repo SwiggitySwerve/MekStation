@@ -258,10 +258,11 @@ function sensorCrit(
   return (context.sensorHits ?? 0) < 4 ? 'sensor_hit' : undefined;
 }
 
+/** Only a vehicle with a unit aboard; else the next line (Tank.java:2137, 2221). */
 function cargoCrit(
   context: IVehicleCriticalTableContext,
 ): VehicleCritKind | undefined {
-  return context.hasCargoLoaded === false ? undefined : 'cargo_hit';
+  return context.hasCargoLoaded === true ? 'cargo_hit' : undefined;
 }
 
 function ammoCrit(

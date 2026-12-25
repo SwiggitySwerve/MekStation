@@ -19,7 +19,7 @@ import {
   buildPhysicalAttackOptionsByTargetId,
   deriveValidPhysicalTargetIds,
 } from '@/lib/battle-session/planning/physicalAttackOptions';
-import { useAnimationQueue } from '@/stores/useAnimationQueue';
+import { useMovementAnimations } from '@/stores/useAnimationQueue';
 import { useGameplaySelector } from '@/stores/useGameplayStore';
 import { usePhysicalAttackPlanStore } from '@/stores/useGameplayStore.combatFlows';
 import {
@@ -28,17 +28,11 @@ import {
   GameSide,
   type MovementType,
 } from '@/types/gameplay';
-import {
-  declaredAttacksForTurn,
-  declaredWeaponIdsForTurn,
-} from '@/utils/gameplay/attackLegality';
+import { declaredWeaponIdsForTurn } from '@/utils/gameplay/attackLegality';
 import { skillsInBattle } from '@/utils/gameplay/crewSeats';
 import { choosesGhostTarget } from '@/utils/gameplay/electronicWarfare/ghostTargets';
+import { heatToCome } from '@/utils/gameplay/heatToCome';
 import { hasPendingStandaloneStandUp } from '@/utils/gameplay/movement';
-import {
-  declaredMovementHeatForUnit,
-  standUpTryHeat,
-} from '@/utils/gameplay/movement/declaredHeat';
 import { filterEventsForMovementAnimations } from '@/utils/gameplay/movement/eventLogSync';
 import { hasGunneryAptitude } from '@/utils/gameplay/naturalAptitude';
 import { getTwoD6HitProbability } from '@/utils/gameplay/toHit/forecast';
@@ -90,6 +84,7 @@ import {
   advanceLabel,
   attackPassReason,
 } from './turnSequence/turnPresentation';
+import { useNamedBattle } from './unitDesignNames';
 
 export type { GameplayLayoutProps } from './GameplayLayout.types';
 
@@ -100,7 +95,7 @@ const NO_TARGETS: readonly string[] = [];
  * Main gameplay layout with split view.
  */
 export function GameplayLayout({
-  session,
+  session: recorded,
   serverBattle,
   planningPanel,
   selectedUnitId: orderedUnitId,
@@ -130,6 +125,7 @@ export function GameplayLayout({
   commandGate,
   className = '',
 }: GameplayLayoutProps): React.ReactElement {
+  const session = useNamedBattle(recorded);
   const { currentState, config, units } = session;
   const { compact, phoneLayout, battleLayout } = useBattlePresentation(
     session.id,
@@ -158,8 +154,8 @@ export function GameplayLayout({
     hoverMpCost,
     hoverUnreachable,
   } = useGameplayLayoutHover(gmTools ? undefined : resolveMovementHover);
-  const activeAnimations = useAnimationQueue((state) => state.active);
-  const queuedAnimations = useAnimationQueue((state) => state.queue);
+  const activeAnimations = useMovementAnimations('active');
+  const queuedAnimations = useMovementAnimations('queue');
   const activeTargetId = useGameplaySelector(
     (state) => state.attackPlan.targetUnitId,
   );
@@ -711,9 +707,6 @@ export function GameplayLayout({
     const unit = selectedUnitModel.selectedUnit;
     const attackerId = selectedUnitId ?? null;
     const sessionUnit = selectedUnitModel.selectedUnitFromSession;
-    const turnEvents = session.events.filter(
-      ({ turn }) => turn === currentState.turn,
-    );
     return {
       active: Boolean(
         currentState.phase === GamePhase.WeaponAttack &&
@@ -733,13 +726,7 @@ export function GameplayLayout({
         attackerId && unit && sessionUnit
           ? recordSheetHeatDissipation(heatSinks[attackerId], sessionUnit, unit)
           : 0,
-      movementHeat: unit
-        ? (declaredMovementHeatForUnit(turnEvents, unit.id) ?? 0) +
-          standUpTryHeat(turnEvents, unit) +
-          [...declaredAttacksForTurn(session, unit.id)]
-            .flatMap(({ weaponAttacks }) => weaponAttacks ?? [])
-            .reduce((sum, shot) => sum + shot.heat, 0)
-        : 0,
+      movementHeat: unit ? heatToCome(session, unit.id) : 0,
       viewerTokens: tokens,
       antiMekOptionsByTargetId: physicalAttackOptionsByTargetId,
     };
@@ -747,7 +734,6 @@ export function GameplayLayout({
     physicalAttackOptionsByTargetId,
     actionContext.activeUnitId,
     currentState.phase,
-    currentState.turn,
     isPlayerTurn,
     selectedUnitId,
     selectedUnitModel.selectedUnit,

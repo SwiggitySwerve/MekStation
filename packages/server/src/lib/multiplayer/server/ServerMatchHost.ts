@@ -1767,6 +1767,21 @@ export class ServerMatchHost {
     });
   }
 
+  private playOnQueued = false;
+
+  /** Queues the next step of a battle only computers fight, once. */
+  private playOn = (): void => {
+    if (this.playOnQueued) return;
+    this.playOnQueued = true;
+    void this.queueCommand(async () => {
+      this.playOnQueued = false;
+      await this.driveOpponent();
+      this.compareWithRecord();
+    }).catch((error) => {
+      logger.error('[ServerMatchHost] computers could not play on', error);
+    });
+  };
+
   private driveOpponent = (): Promise<readonly IServerMessage[]> => {
     const epoch = this.opponentEpoch;
     return driveCoopOpponent({
@@ -1779,6 +1794,8 @@ export class ServerMatchHost {
       connected: (playerId) =>
         this.lifecycle.snapshotConnectedSince().has(playerId),
       crewConnected: () => this.unitControl.crewConnected(),
+      onlyComputersFight: () => this.unitControl.onlyComputersFight(),
+      playOn: this.playOn,
       halt: () => {
         this.opponentFaulted = true;
         this.broadcastPauseState();
