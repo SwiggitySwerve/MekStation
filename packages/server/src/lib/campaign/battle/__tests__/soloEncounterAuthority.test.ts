@@ -581,12 +581,12 @@ it('validates persisted seed, terrain, limits and supported victory conditions b
           { type: VictoryConditionType.TurnLimit, turnLimit: 2 },
         ],
       },
-      /turn/i,
+      /duplicate/i,
     ],
     [
       {
         victoryConditions: [
-          { type: VictoryConditionType.Custom, description: 'Gather crates' },
+          { type: 'unknown' as VictoryConditionType.DestroyAll },
         ],
       },
       /unsupported/i,

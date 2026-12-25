@@ -1,5 +1,5 @@
 /**
- * CampaignGrantAck handler (task 5.5; design D4/D5).
+ * CampaignGrantAck handler.
  *
  * A participant reports the highest delivery sequence it has applied and
  * the server records it durably, so a later join can resume from where

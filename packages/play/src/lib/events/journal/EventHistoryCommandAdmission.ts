@@ -1,5 +1,5 @@
 /**
- * Rebuild refusal (add-authoritative-history-branches task 2.2; design D2).
+ * Rebuild refusal.
  *
  * One read, taken before a command is allowed to append: is a correction
  * rebuilding this stream right now?
@@ -74,7 +74,7 @@ export interface ILiveLeaseReader {
  * The lease id, owner, and epoch ride on the verdict because the authority
  * needs them - they are what a resuming owner or an operator matches
  * against. Player-facing serialization redacts identifiers a viewer may not
- * see (design D5); that projection is the wire layer's job, not this
+ * see; that projection is the wire layer's job, not this
  * function's.
  */
 export function readRebuildRefusal(

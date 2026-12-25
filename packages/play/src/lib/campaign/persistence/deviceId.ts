@@ -1,10 +1,10 @@
 /**
  * Device id
  *
- * Per design D6 / Open-Question resolution: the campaign envelope records
- * which device wrote a snapshot. The identity store does not expose a
- * stable device-scoped id (it is friend-code / public-key scoped), so we
- * mint a persisted UUID once per browser and reuse it.
+ * The campaign envelope records which device wrote a snapshot. The identity
+ * store does not expose a stable device-scoped id (it is friend-code /
+ * public-key scoped), so we mint a persisted UUID once per browser and reuse
+ * it.
  *
  * SSR-safe: on the server (no `localStorage`) a stable sentinel is
  * returned so server-side envelope builds never throw.

@@ -1,5 +1,5 @@
 /**
- * The shared per-viewer campaign projection contract (umbrella 12.1).
+ * The shared per-viewer campaign projection contract.
  *
  * `Visibility Is Equivalent Across Surfaces` asks that live, replay,
  * snapshot, cold recovery, timeline, and export expose equivalent
@@ -70,7 +70,7 @@ export interface ICampaignViewerProjection {
 export const CAMPAIGN_MIGRATION_AUTHOR_ID = 'migration';
 
 /**
- * The baseline law (umbrella 12.1, OD-umbrella-12-1-slice): may a stored
+ * The baseline law: may a stored
  * full-state `CampaignSnapshotPublished` the viewer's scope already admits
  * be folded for them? Both projection arms ask this and only this - the
  * legacy session through `campaignViewerVisibleEvents`, the grant channel

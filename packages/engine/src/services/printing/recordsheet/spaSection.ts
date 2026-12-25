@@ -15,15 +15,11 @@ import type { IPilotAbilityRef } from '@/types/pilot';
 import { getOwnedSPADefinition, spaNoEffect } from '@/lib/spa';
 import { formatSPALine } from '@/lib/spa/formatDesignation';
 
-// =============================================================================
-// Types
-// =============================================================================
-
 /**
- * One printable line for the Special Abilities block. `truncatedDescription`
- * is sized to fit a single SVG row at the section's font scale — Wave 3
- * MVP uses ~60 chars before ellipsis, which keeps the line under the
- * pilot panel width on Letter/A4.
+ * One printable line for the Special Abilities block. `truncatedDescription` is
+ * sized to fit a single SVG row at the section's font scale — about 60 chars
+ * before ellipsis, which keeps the line under the pilot panel width on
+ * Letter/A4.
  */
 export interface ISPASectionEntry {
   readonly abilityId: string;
@@ -45,10 +41,6 @@ export interface ISPASectionData {
   readonly hasContent: boolean;
 }
 
-// =============================================================================
-// Constants
-// =============================================================================
-
 /** Max printable description chars per line (single-line truncation). */
 const MAX_DESCRIPTION_CHARS = 60;
 
@@ -59,9 +51,7 @@ const MAX_DESCRIPTION_CHARS = 60;
  */
 export const MAX_PRINTABLE_SPA_ENTRIES = 6;
 
-// =============================================================================
 // Pure helpers
-// =============================================================================
 
 /**
  * Truncate `text` to `MAX_DESCRIPTION_CHARS` with an ellipsis. Returns

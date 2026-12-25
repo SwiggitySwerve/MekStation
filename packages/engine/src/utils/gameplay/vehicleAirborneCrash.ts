@@ -21,6 +21,7 @@ import { pilotingFatigueModifier } from './crewFatigue';
 import { type D6Roller } from './diceTypes';
 import { computeEffectiveMP } from './motiveDamage';
 import { hasPilotingAptitude, rollSkillDice } from './naturalAptitude';
+import { weatherPilotingModifiers } from './pilotingSkillRolls/weatherModifiers';
 import { terrainFeaturesAt } from './sessionTerrain';
 import { lowestAltitude } from './vehicleAltitude';
 import { vehicleDrivingModifier } from './vehicleDrivingModifier';
@@ -54,6 +55,7 @@ export interface IFlight {
 const VTOL_CANNOT_LAND: readonly TerrainType[] = [
   TerrainType.LightWoods,
   TerrainType.HeavyWoods,
+  TerrainType.Jungle,
   TerrainType.Mud,
   TerrainType.Rubble,
   TerrainType.Water,
@@ -62,6 +64,7 @@ const VTOL_CANNOT_LAND: readonly TerrainType[] = [
 const WIGE_CANNOT_LAND: readonly TerrainType[] = [
   TerrainType.LightWoods,
   TerrainType.HeavyWoods,
+  TerrainType.Jungle,
   TerrainType.HeavyIndustrial,
   TerrainType.Mud,
   TerrainType.PlantedField,
@@ -125,14 +128,23 @@ function canRollToLand(
 }
 
 /**
- * Driving skill, damage, VDNI and a tired crew, for the rolls that take nothing from
- * `calculatePSRModifiers`, which adds the crew's fatigue itself.
+ * Driving skill, damage, VDNI, a tired crew and the weather, for the rolls that
+ * take nothing from `calculatePSRModifiers`, which adds the last two itself
+ * (Entity.getBasePilotingRoll, Entity.java:8982-9062).
  */
 export function drivingTarget(struck: IStruckVehicle): number {
-  return (
-    (struck.unit.piloting ?? 5) +
-    vehicleDrivingModifier(struck) +
-    pilotingFatigueModifier(struck.unit)
+  const { unit, vehicle } = struck;
+  const weather = weatherPilotingModifiers(
+    unit.pilotingWeather,
+    unit.abilities ?? [],
+    unit.designatedEnvironment,
+    vehicle.motionType,
+  );
+  return weather.reduce(
+    (target, { value }) => target + value,
+    (unit.piloting ?? 5) +
+      vehicleDrivingModifier(struck) +
+      pilotingFatigueModifier(unit),
   );
 }
 

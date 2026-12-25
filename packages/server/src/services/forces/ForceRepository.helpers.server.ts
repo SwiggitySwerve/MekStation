@@ -1,3 +1,5 @@
+import type { CustomCombatSnapshot } from '@/types/contracts/CustomCombatSnapshot';
+
 import {
   type ICampaignUnitConstruction,
   readCampaignUnitConstruction,
@@ -8,6 +10,8 @@ import {
 } from '@/services/forces/ForceRepository.bvCache.server';
 import { getSQLiteService } from '@/services/persistence/SQLiteService';
 import { resolveDesignFamily } from '@/services/units/designFamily';
+import { readServerCustomCombatDefinition } from '@/services/units/serverCustomCombatDefinition';
+import { getVersionRepository } from '@/services/units/VersionRepository';
 import {
   parseUnitReference,
   unitFamilyKey,
@@ -15,6 +19,7 @@ import {
 } from '@/types/unit/UnitIndex';
 import { calculateUnitBV } from '@/utils/construction/bvAdapter';
 import { getEquipmentDependencyRevision } from '@/utils/construction/equipmentBV/catalogLoader';
+import { hashState } from '@/utils/events/hashUtils';
 
 import { getNodeCanonicalUnitService } from '../units/NodeCanonicalUnitService';
 import {
@@ -27,7 +32,9 @@ import {
   type CanonicalUnitStatsResolver,
   type MissingUnitStats,
   calculateSavedDesignStats,
+  calculateUnitStats,
   missingUnitStats,
+  readSavedDesigns,
   validateCalculatedStats,
 } from './ForceRepository.helpers';
 
@@ -120,26 +127,67 @@ function resolveAssignedUnitStats(
   return stats;
 }
 
+/** One unit sent to a battle, and which copy of its design it fights as. */
+interface IFieldedUnit {
+  readonly unitRef: string;
+  /** The campaign's own copy counts, where it holds one. */
+  readonly rosterUnitId?: string;
+  /** The library version it goes to battle with; the last one saved if absent. */
+  readonly libraryVersion?: number;
+  /**
+   * The design a finished battle recorded, null when it recorded none. The
+   * library then counts only while it still holds that design.
+   */
+  readonly launchedAs?: CustomCombatSnapshot | null;
+}
+
+/** The library's copy of the design this unit fights as; none when it is gone. */
+function fieldedDesign({
+  unitRef,
+  libraryVersion,
+  launchedAs,
+}: IFieldedUnit): ReturnType<typeof readSavedDesigns> {
+  const designs = readSavedDesigns([unitRef]);
+  const [design] = designs.values();
+  if (!design) return designs;
+  if (
+    launchedAs !== undefined &&
+    hashState(launchedAs) !==
+      hashState(readServerCustomCombatDefinition(unitRef))
+  )
+    return new Map();
+  if (libraryVersion === undefined) return designs;
+  const version = getVersionRepository().getVersion(design.id, libraryVersion);
+  return version
+    ? new Map([[design.id, { ...design, data: version.data }]])
+    : new Map();
+}
+
 /**
  * Battle Value of units sent to a battle: a campaign unit as it is built, any
- * other by its design. A unit without a value adds nothing.
+ * other by its design. Throws for a unit that cannot be found or measured.
  */
 export function fieldedBattleValue(
   campaignId: string,
-  units: readonly {
-    readonly unitRef: string;
-    readonly rosterUnitId?: string;
-  }[],
+  units: readonly IFieldedUnit[],
 ): number {
-  return units.reduce((sum, { rosterUnitId, unitRef }) => {
+  return units.reduce((sum, unit) => {
+    const { rosterUnitId, unitRef } = unit;
     const stats =
       (rosterUnitId === undefined
         ? null
         : resolveNodeCanonicalUnitStats(unitRef, {
             campaignId,
             rosterUnitId,
-          })) ?? resolveNodeCanonicalUnitStats(unitRef);
-    return sum + (stats?.bv ?? 0);
+          })) ??
+      calculateUnitStats(
+        unitRef,
+        { canonicalUnitStatsResolver: resolveNodeCanonicalUnitStats },
+        fieldedDesign(unit),
+      );
+    if ('missingUnit' in stats)
+      throw new Error(`No Battle Value for unit ${unitRef}`);
+    return sum + stats.bv;
   }, 0);
 }
 

@@ -256,11 +256,12 @@ export function gmAttackCorrection(
     );
   if (changes.length === 0) return { refusal: STANDS };
   for (const change of changes) {
-    const refusal = damageRefusal(session, unit, {
-      family: 'damage',
-      unitId: unit.id,
-      ...change,
-    });
+    const refusal = damageRefusal(
+      session,
+      unit,
+      { family: 'damage', unitId: unit.id, ...change },
+      true,
+    );
     if (refusal) return { refusal };
   }
   return {

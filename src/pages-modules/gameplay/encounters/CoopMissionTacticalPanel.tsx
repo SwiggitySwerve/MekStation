@@ -9,7 +9,14 @@
  * cannot verify ends in a refusal that names the way back in.
  */
 import Link from 'next/link';
-import { useMemo, type ComponentProps, type ReactElement } from 'react';
+import {
+  useCallback,
+  useEffect,
+  useMemo,
+  useRef,
+  type ComponentProps,
+  type ReactElement,
+} from 'react';
 
 import type { CoopMissionRefusalReason } from '@/lib/campaign/coop/coopMissionEntry';
 
@@ -128,6 +135,7 @@ function CoopMissionTacticalSession({
   campaignId,
   missionId,
   onRetry,
+  onGone,
   fetchImpl,
 }: IRejoinLinksProps & {
   readonly matchId: string;
@@ -136,6 +144,8 @@ function CoopMissionTacticalSession({
   readonly localSide: SurfaceProps['verifiedLocalSide'];
   readonly unitOwners: SurfaceProps['unitOwners'];
   readonly onRetry: () => void;
+  /** Called when the server says it does not run this battle. */
+  readonly onGone: () => void;
   readonly fetchImpl: typeof fetch;
 }): ReactElement {
   const auth = useMemo(
@@ -177,6 +187,11 @@ function CoopMissionTacticalSession({
     missionId,
     fetchImpl,
   });
+
+  const gone = session.closedInfo?.code === 'UNKNOWN_MATCH';
+  useEffect(() => {
+    if (gone) onGone();
+  }, [gone, onGone]);
 
   if (session.status === 'reload-required') return <ReplayReloadRequired />;
   if (session.closedInfo?.code === 'MATCH_QUARANTINED')
@@ -263,6 +278,16 @@ export function CoopMissionTacticalPanel(
   props: ICoopMissionEntryInput,
 ): ReactElement | null {
   const { state, retry } = useCoopMissionEntry(props);
+  // A battle that ended while this page was cut off is no longer run by the
+  // server, but its record says how it ended. Read once for each battle, so an
+  // answer that still calls it active cannot start this again.
+  const reread = useRef<string | null>(null);
+  const matchId = props.gameSessionId ?? null;
+  const rereadOnce = useCallback(() => {
+    if (reread.current === matchId) return;
+    reread.current = matchId;
+    retry();
+  }, [matchId, retry]);
   const campaignId = props.routeCampaignId ?? props.encounterCampaignId ?? null;
   const missionId = props.routeMissionId;
   const { fetchImpl } = props.ports ?? DEFAULT_COOP_MISSION_ENTRY_PORTS;
@@ -317,6 +342,7 @@ export function CoopMissionTacticalPanel(
           campaignId={campaignId}
           missionId={missionId}
           onRetry={retry}
+          onGone={rereadOnce}
           fetchImpl={fetchImpl}
         />
       );

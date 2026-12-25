@@ -1,7 +1,6 @@
 /**
- * Branch checkpoint cache - the production writer and reader
- * (umbrella task 15.1, satisfying `Checkpoints and Compaction Are
- * Cache-Only`).
+ * Branch checkpoint cache - the production writer and reader. A
+ * checkpoint is only ever a cache.
  *
  * The checkpoint CONTRACT has been on main since replay-safety: the
  * compatibility kernel decides whether a cached prefix may be trusted,

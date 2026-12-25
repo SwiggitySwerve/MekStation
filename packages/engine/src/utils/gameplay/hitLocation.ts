@@ -26,9 +26,7 @@ import {
   type EdgeBattleMechTriggerType,
 } from './spaModifiers/edgeTriggers';
 
-// =============================================================================
 // Hit Location Tables
-// =============================================================================
 
 /**
  * Front arc hit location table (standard biped mech).
@@ -126,9 +124,7 @@ export function getHitLocationTable(
   }
 }
 
-// =============================================================================
 // Dice Rolling (re-exported from diceTypes.ts — single source of truth)
-// =============================================================================
 
 /**
  * Create a dice roll result from a predetermined value (for testing/replays).
@@ -143,9 +139,7 @@ export function createDiceRoll(die1: number, die2: number): IDiceRoll {
   };
 }
 
-// =============================================================================
 // Hit Location Determination
-// =============================================================================
 
 /**
  * Resolve which leg a tripod BattleMech takes a leg hit on from a 1d6 roll
@@ -513,9 +507,7 @@ export function isHeadHit(location: CombatLocation): boolean {
   return location === 'head';
 }
 
-// =============================================================================
 // Punch and Kick Tables (Physical Attacks)
-// =============================================================================
 
 /**
  * Punch hit location table (1d6).
@@ -575,10 +567,6 @@ export function resolveKickHitFromRoll(
   if (arc === FiringArc.Right) return 'right_leg';
   return entryAt(KICK_HIT_LOCATION_TABLE, roll);
 }
-
-// =============================================================================
-// Utility Functions
-// =============================================================================
 
 /**
  * Get display name for a combat location.

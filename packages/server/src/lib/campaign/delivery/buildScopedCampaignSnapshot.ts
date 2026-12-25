@@ -1,5 +1,5 @@
 /**
- * Scoped CampaignSnapshotPublished builder (design D4, task 3.4).
+ * Scoped CampaignSnapshotPublished builder.
  *
  * Derives one grant's snapshot from projectCampaignStreamForGrant so
  * the scope predicate cannot drift from live delivery. The snapshot

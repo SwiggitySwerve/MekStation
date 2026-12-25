@@ -306,6 +306,8 @@ export const HexAttackIntentSchema = z.object({
   weaponIds: z.array(z.string().min(1)).min(1),
   /** Artillery fires rounds that follow a TAG mark. */
   homing: z.literal(true).optional(),
+  /** The enemy such a round follows if several are marked. */
+  homingTargetId: z.string().min(1).optional(),
   /** The unit's other weapons still get a target of their own. */
   keepsFiring: z.literal(true).optional(),
   /** Turn the torso or main turret, and a front turret, before firing. */
@@ -385,12 +387,12 @@ export const DeclareResultIntentSchema = z.object({
   winner: z.enum(['player', 'opponent', 'draw']).nullable(),
 });
 
-const EjectIntentSchema = z.object({
+export const EjectIntentSchema = z.object({
   kind: z.literal('Eject'),
   unitId: z.string().min(1),
 });
 
-const WithdrawIntentSchema = z.object({
+export const WithdrawIntentSchema = z.object({
   kind: z.literal('Withdraw'),
   unitId: z.string().min(1),
   edge: z.enum(['north', 'south', 'east', 'west']),

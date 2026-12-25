@@ -135,10 +135,20 @@ export function createBattleActions(
   get: GetFn,
 ): {
   startBattle: () => Promise<void>;
+  stopBattle: () => void;
   startSpectatorMode: () => Promise<void>;
   startInteractiveSkirmish: () => Promise<void>;
 } {
+  let playing: AbortController | undefined;
+
   return {
+    stopBattle: () => {
+      if (!playing) return;
+      playing.abort();
+      playing = undefined;
+      set({ isLoading: false });
+    },
+
     startBattle: async (): Promise<void> => {
       const { game, seedOverride } = get();
       if (!hasReadyQuickGameForces(game)) {
@@ -150,22 +160,21 @@ export function createBattleActions(
         return;
       }
 
+      // A second start replaces the first, so one battle is recorded once.
+      playing?.abort();
+      const controller = new AbortController();
+      playing = controller;
+      const { signal } = controller;
       set({ isLoading: true, error: null });
 
       try {
         const battle = await loadBattle();
         const setup = await battle.prepareQuickGameBattle(game);
-        const { playerAdapted, opponentAdapted } = setup;
-        const { engine, gameUnits } = battle.createEngineForQuickGame(
-          setup.game,
-          setup,
-          seedOverride,
+        const session = await battle.playBattleInWorker(
+          battle.automaticQuickGame(setup, seedOverride),
+          signal,
         );
-        const session = engine.runToCompletion(
-          playerAdapted,
-          opponentAdapted,
-          gameUnits,
-        );
+        if (!session) return;
 
         battle.useGameplayStore.getState().setSession(session);
 
@@ -184,11 +193,14 @@ export function createBattleActions(
           isDirty: true,
         });
       } catch (error) {
+        if (signal.aborted) return;
         set({
           error:
             error instanceof Error ? error.message : 'Failed to resolve battle',
           isLoading: false,
         });
+      } finally {
+        if (playing === controller) playing = undefined;
       }
     },
 
@@ -210,7 +222,6 @@ export function createBattleActions(
         const setup = await battle.prepareQuickGameBattle(game);
         const { playerAdapted, opponentAdapted } = setup;
         const { engine, gameUnits } = battle.createEngineForQuickGame(
-          setup.game,
           setup,
           seedOverride,
         );
@@ -272,7 +283,6 @@ export function createBattleActions(
         const setup = await battle.prepareQuickGameBattle(game);
         const { playerAdapted, opponentAdapted } = setup;
         const { engine, gameUnits } = battle.createEngineForQuickGame(
-          setup.game,
           setup,
           seedOverride,
         );

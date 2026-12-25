@@ -5,16 +5,25 @@ import { runAttackPhase } from '@/simulation/runner/phases/weaponAttackRunner';
 import {
   Facing,
   GameEventType,
+  GamePhase,
   type IDamageAppliedPayload,
+  type IGameSession,
   type IGameEvent,
   type IHexCoordinate,
   type IInfantryCombatState,
+  type IMinefieldChangedPayload,
+  type IRepresentedMinefieldState,
   type ITerrainChangedPayload,
 } from '@/types/gameplay';
 import {
   artilleryBlastEvents,
   unitsInBlast,
 } from '@/utils/gameplay/artillery/blastDamage';
+import { diceRollerFromD6 } from '@/utils/gameplay/diceTypes';
+import { createEventBase } from '@/utils/gameplay/gameEvents/base';
+import { appendEvent } from '@/utils/gameplay/gameSessionCore';
+import { deriveState } from '@/utils/gameplay/gameState';
+import { resolveLandedShells } from '@/utils/gameplay/hexAttackResolution';
 
 import { withArtilleryOrder } from '../aiArtillery';
 import { createMinimalGrid } from '../GameEngine.helpers';
@@ -189,5 +198,101 @@ describe('the computer', () => {
 
   it('holds its fire when no shell can reach', () => {
     expect(order(catalogBattle(ATLAS_C3, 4))).toEqual([]);
+  });
+});
+
+// ArtilleryWeaponDistantFireHandler.java:534-540, Minefield.java:62.
+describe('a shell that lands on a minefield', () => {
+  const FIELD: IRepresentedMinefieldState = {
+    damagePerLeg: 6,
+    density: 5,
+    source: 'scenario',
+  };
+  /** A shell on `at` with a field there; the target stands elsewhere. */
+  function land(
+    dice: readonly number[],
+    { field = FIELD, homing = false, aside = 0 } = {},
+  ) {
+    const scout = catalogBattle(ATLAS_C3, 10);
+    const { q, r } = positionOf(scout, 'target');
+    const at = { q: q - 6, r };
+    const battle = catalogBattle(ATLAS_C3, 10, undefined, [], {
+      minefields: { [`${at.q + aside},${at.r}`]: field },
+    });
+    const before = battle.session.getSession();
+    const shot: IGameSession = appendEvent(before, {
+      ...createEventBase(
+        before.id,
+        before.events.length,
+        GameEventType.HexAttackResolved,
+        before.currentState.turn,
+        GamePhase.WeaponAttack,
+        'attacker',
+      ),
+      payload: {
+        attackerId: 'attacker',
+        hex: at,
+        targetKind: 'artillery',
+        weaponId: 'arrow-iv',
+        weaponName: 'Arrow IV',
+        roll: 9,
+        toHitNumber: 4,
+        hit: !homing,
+        damage: 20,
+        heat: 10,
+        shotsFired: 1,
+        landed: at,
+        ...(homing && { homing: {} }),
+      },
+    });
+    let drawn = 0;
+    const after = resolveLandedShells(
+      shot,
+      before.events.length,
+      diceRollerFromD6(() => dice[drawn++] ?? 1),
+      createMinimalGrid(20),
+    );
+    return {
+      changes: after.events
+        .filter(({ type }) => type === GameEventType.MinefieldChanged)
+        .map(({ payload }) => payload as IMinefieldChangedPayload),
+      left: Object.keys(after.currentState.minefields ?? {}).length,
+      drawn,
+      at,
+      after,
+    };
+  }
+
+  it('clears it on a 10', () => {
+    const { changes, left, at, after } = land([5, 5]);
+    expect(changes).toEqual([
+      {
+        operation: 'remove',
+        hex: at,
+        minefield: FIELD,
+        reason: 'clearing',
+        sourceUnitId: 'attacker',
+      },
+    ]);
+    expect(left).toBe(0);
+    expect(deriveState(after.id, after.events).minefields).toEqual(
+      after.currentState.minefields,
+    );
+  });
+
+  it('leaves it on a 9', () => {
+    expect(land([5, 4])).toMatchObject({ changes: [], left: 1, drawn: 2 });
+  });
+
+  it.each([
+    ['the next hex', { aside: 1 }],
+    ['the hex a homing round splashes', { homing: true }],
+    ['a hex whose mines are spent', { field: { ...FIELD, detonated: true } }],
+  ])('rolls nothing for %s', (_, setting) => {
+    expect(land([6, 6], setting)).toMatchObject({
+      changes: [],
+      left: 1,
+      drawn: 0,
+    });
   });
 });

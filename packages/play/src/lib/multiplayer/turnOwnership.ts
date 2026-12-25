@@ -1,7 +1,7 @@
 /**
  * Turn-Ownership Gate — derive whether the local player may act.
  *
- * Per `complete-multiplayer-game-surface` D4: the networked game surface
+ * The networked game surface
  * enables intent-producing controls ONLY when the local player's side
  * is the active side for a phase that accepts that side's intents. At
  * all other times the surface renders a passive "waiting for opponent"
@@ -36,9 +36,7 @@ import { isPlayingSeat, type IMatchSeat } from '@/types/multiplayer/Lobby';
 import { getActivePhaseUnitId } from '@/utils/gameplay/gameSession';
 import { pendingInitiativeWinner } from '@/utils/gameplay/turnSequence';
 
-// =============================================================================
 // Local side
-// =============================================================================
 
 /**
  * The phases that accept a side's intents. Initiative is server-rolled,
@@ -83,9 +81,7 @@ export function localSidesFromSeats(
   );
 }
 
-// =============================================================================
 // Active side
-// =============================================================================
 
 /**
  * The side that may act in the mirror's current phase, or `null` when
@@ -93,7 +89,7 @@ export function localSidesFromSeats(
  * pre-`GameStarted` mirror, or a completed match).
  *
  * Derived purely from the mirror's `IGameState` — never from local
- * engine resolution (D2 / D3).
+ * engine resolution.
  */
 export function activeSideFromSession(
   session: IGameSession | null,
@@ -127,9 +123,7 @@ export function activeLocalOrderId(
   return id && session.currentState.units[id]?.side === viewer ? id : null;
 }
 
-// =============================================================================
 // Gate
-// =============================================================================
 
 /**
  * The resolved turn-ownership state the surface renders against.

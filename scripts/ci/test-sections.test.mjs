@@ -130,3 +130,59 @@ test('test:changed picks the tests that cover a file directly', () => {
   assert.deepEqual([...chosen.values()], ['changed itself']);
   assert.deepEqual(uncovered, [`${engine}/rules/lonely.ts`]);
 });
+
+test('a joined branch also gets the tests that name no changed file', () => {
+  const engine = 'packages/engine/src';
+  const sources = {
+    'src/pages-modules/battle/sections.tsx': '',
+    'src/pages-modules/battle/index.ts': "export * from './sections';",
+    'src/pages/battle.tsx': "import '@/pages-modules/battle';",
+    'src/__tests__/pages/links.test.tsx': "import '@/pages/battle';",
+    'src/__tests__/pages/other.test.tsx': "import '@/pages/other';",
+    'scripts/__tests__/callers.test.ts':
+      'readdirSync(dir).filter((name) => /\\.(ts|tsx)$/.test(name));',
+    'scripts/__tests__/data.test.ts': "readdirSync('public/data');",
+    [`${engine}/rules/fall.ts`]: '',
+    [`${engine}/engine/__tests__/fire.scenario.test.ts`]: '',
+    [`${engine}/engine/__tests__/catalogArmor.test.ts`]: '',
+    [`${engine}/engine/__tests__/session.test.ts`]: '',
+    [`${engine}/rules/__tests__/parts.test.ts`]: "import './parts.fragment';",
+    [`${engine}/rules/__tests__/parts.fragment.ts`]: "import '../fall';",
+    [`${engine}/rules/ruleTypes.ts`]:
+      "/** All rules. */\nexport { fall, type IFall } from './fall';\nexport * from './kick';",
+    [`${engine}/rules/__tests__/ruleTypes.test.ts`]: "import '../ruleTypes';",
+    [`${engine}/rules/__tests__/far.test.ts`]: "import '../ruleTypes';",
+    [`${engine}/rules/usesFall.ts`]:
+      "export * from './fall';\nexport const b = 1;",
+    [`${engine}/rules/__tests__/uses.test.ts`]: "import '../usesFall';",
+    [`${engine}/rules/__tests__/list.test.ts`]: "read('src/rules/fall.ts');",
+  };
+  const choose = (file, bundle) =>
+    [
+      ...chooseTests(
+        [file],
+        Object.keys(sources),
+        (name) => sources[name],
+        bundle,
+      ).chosen,
+    ].map(([name, why]) => [path.posix.basename(name), why]);
+  const page = 'src/pages-modules/battle/sections.tsx';
+  const readsSource = ['callers.test.ts', 'reads the source tree'];
+  assert.deepEqual(choose(page, false), []);
+  assert.deepEqual(choose(page, true), [
+    ['links.test.tsx', 'reaches sections.tsx through battle.tsx'],
+    readsSource,
+  ]);
+  const named = ['ruleTypes.test.ts', 'named after ruleTypes.ts'];
+  assert.deepEqual(choose(`${engine}/rules/fall.ts`, false), [named]);
+  assert.deepEqual(choose(`${engine}/rules/fall.ts`, true), [
+    named,
+    ['parts.test.ts', 'uses fall.ts through other files'],
+    ['far.test.ts', 'uses fall.ts through other files'],
+    readsSource,
+    ['list.test.ts', 'names fall.ts'],
+    ['fire.scenario.test.ts', 'an engine scenario'],
+    ['catalogArmor.test.ts', 'an engine scenario'],
+  ]);
+  assert.deepEqual(choose('README.md', true), []);
+});

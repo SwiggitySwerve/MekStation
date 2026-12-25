@@ -185,7 +185,7 @@ export function createCampaignBattle(
     gameUnits,
     deployment.playerAdapted,
     deployment.opponentAdapted,
-    undefined,
+    input.config.environmentalConditions?.temperature,
     input.config.environmentalConditions?.atmosphere,
   );
   const initial = createGameSession(input.config, units, {

@@ -4,7 +4,7 @@
  *
  * Covers: host open issues a room code; join receives a snapshot + the
  * full log; resync streams only the missing tail; large-gap resync
- * receives a fresh snapshot; host disconnect pauses the session.
+ * receives a fresh snapshot; the GM leaving pauses the session.
  */
 
 import type {
@@ -15,6 +15,7 @@ import type { ICampaignProgressionReaders } from '@/lib/multiplayer/server/Campa
 import type { ICoordinatedCorrectionSaga } from '@/lib/multiplayer/server/history/CoordinatedCorrectionSagaTypes';
 import type { ICampaignEvent } from '@/types/campaign/CampaignSync';
 
+import { appendCampaignEvent } from '@/lib/campaign/sync/__tests__/appendCampaignEvent.test-helpers';
 import { InMemoryCampaignEventStore } from '@/lib/campaign/sync/InMemoryCampaignEventStore';
 import { CampaignMatchHost } from '@/lib/multiplayer/server/CampaignMatchHost';
 import {
@@ -77,13 +78,14 @@ describe('CampaignSyncSession — host opens a shared campaign', () => {
     joined.disconnect();
   });
 
-  it('refuses a member on a session paused by the host leaving', async () => {
+  it('refuses a member while the GM is away', async () => {
     // "No live campaign to hydrate from" is a different answer from
     // "you are not a member", and it must not be silently conflated
     // with the expired-invite case above, which stays joinable.
     const { session } = newSession();
     await session.open('ABC234');
-    session.hostDisconnected();
+    session.noteGmConnected();
+    session.noteGmDisconnected();
 
     const refused = await session.joinMember(() => {});
     expect(refused.ok).toBe(false);
@@ -251,26 +253,21 @@ describe('CampaignSyncSession — guest resync', () => {
   });
 });
 
-describe('CampaignSyncSession — host disconnect', () => {
-  it('pauses the session and closes the host', async () => {
+describe('CampaignSyncSession — GM connection', () => {
+  it('pauses when the last GM connection goes and resumes on return', async () => {
     const { host, session } = newSession();
     await session.open();
+    session.noteGmConnected();
+    session.noteGmConnected();
+
+    session.noteGmDisconnected();
     expect(session.isPaused()).toBe(false);
-
-    session.hostDisconnected();
-
+    session.noteGmDisconnected();
     expect(session.isPaused()).toBe(true);
-    expect(host.isClosed()).toBe(true);
-    expect(session.getRoomCode()).toBeNull();
+    expect(host.isClosed()).toBe(false);
 
-    // An intent after disconnect is rejected — the session is frozen.
-    const result = await host.handleIntent({
-      kind: 'AdvanceDay',
-      campaignId: CAMPAIGN_ID,
-      intentId: 'after-disconnect',
-      payload: {},
-    });
-    expect(result.ok).toBe(false);
+    session.noteGmConnected();
+    expect(session.isPaused()).toBe(false);
   });
 });
 
@@ -958,7 +955,7 @@ describe('CampaignSyncSession — a checkpoint the viewer may not see', () => {
 
   async function migratedSessionWithGuest() {
     const store = new InMemoryCampaignEventStore();
-    await store.appendEvent(CAMPAIGN_ID, checkpoint(0, 'migration'));
+    await appendCampaignEvent(store, CAMPAIGN_ID, checkpoint(0, 'migration'));
     const host = new CampaignMatchHost({
       campaignId: CAMPAIGN_ID,
       hostPlayerId: HOST_ID,
@@ -971,7 +968,7 @@ describe('CampaignSyncSession — a checkpoint the viewer may not see', () => {
     await session.joinMember((e) => saw.push(e), 'guest');
     const save = (sequence: number) =>
       host.adoptSavedCheckpoint(() =>
-        store.appendEvent(CAMPAIGN_ID, checkpoint(sequence, 'system')),
+        appendCampaignEvent(store, CAMPAIGN_ID, checkpoint(sequence, 'system')),
       );
     return { host, session, saw, save };
   }

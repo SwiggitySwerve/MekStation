@@ -102,19 +102,25 @@ export function removePendingProposal(
 /** What the guest panel shows about its mirror. */
 export function guestMirrorSummaryOf(input: {
   readonly mirrorCampaign: ICampaignAuthoritativeState | null;
-  readonly mirrorPaused: boolean;
+  /** This window's own connection is being restored. */
+  readonly reconnecting: boolean;
+  /** The server said the game master is not connected. */
+  readonly gmAway: boolean;
   readonly mirrorLastSequence: number;
   readonly hasToken: boolean;
 }): NonNullable<CampaignCoopRouteSurfaceProps['guestMirrorSummary']> {
-  const { mirrorCampaign, mirrorPaused, hasToken } = input;
+  const { mirrorCampaign, hasToken } = input;
   return {
-    status: mirrorPaused
-      ? 'paused'
-      : mirrorCampaign
-        ? 'synced'
-        : hasToken
-          ? 'connecting'
-          : 'missing-token',
+    // Without a connection of its own the guest cannot know about the GM.
+    status: input.reconnecting
+      ? 'reconnecting'
+      : input.gmAway
+        ? 'paused'
+        : mirrorCampaign
+          ? 'synced'
+          : hasToken
+            ? 'connecting'
+            : 'missing-token',
     balance: mirrorCampaign?.balance,
     salvagePool: mirrorCampaign?.salvagePool,
     // Every unit of the company, destroyed ones included.
@@ -160,6 +166,12 @@ function rejectedProposal(
   };
 }
 
+/**
+ * Sends a proposal and answers with the GM's decision. One the server turned
+ * away because the GM is not connected is sent again when they are back, also
+ * across a lost connection of this window: the server never took it, and it
+ * says after every join whether the GM is there.
+ */
 export function submitGuestProposalOverTransport(
   transport: ICampaignSyncTransport,
   proposal: IGuestProposal,
@@ -174,6 +186,7 @@ export function submitGuestProposalOverTransport(
   submittedProposalIds.set(transport, ids);
   return new Promise((resolve) => {
     let settled = false;
+    let waitsForGm = false;
     let offFrame = (): void => undefined;
     let offError = (): void => undefined;
     let offClose = (): void => undefined;
@@ -193,6 +206,19 @@ export function submitGuestProposalOverTransport(
     try {
       offFrame = transport.onFrame((message) => {
         if (
+          message.kind === 'Error' &&
+          message.code === 'MATCH_PAUSED' &&
+          message.intentId === proposal.proposalId
+        ) {
+          waitsForGm = true;
+          return;
+        }
+        if (message.kind === 'MatchResumed' && waitsForGm) {
+          waitsForGm = false;
+          transport.sendProposal(proposal);
+          return;
+        }
+        if (
           message.kind !== 'CampaignDecision' ||
           message.proposalId !== proposal.proposalId ||
           isPendingProposalResult(message.result)
@@ -200,7 +226,9 @@ export function submitGuestProposalOverTransport(
           return;
         finish(message.result as GuestProposalResult);
       });
-      offError = transport.onError(disconnected);
+      offError = transport.onError(() => {
+        if (!waitsForGm) disconnected();
+      });
       offClose = transport.onClose?.(disconnected) ?? offClose;
       if (!settled) {
         offActive = subscribeActiveCampaignSyncTransport(

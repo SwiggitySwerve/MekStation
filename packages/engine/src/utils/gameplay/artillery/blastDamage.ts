@@ -12,17 +12,19 @@ import type {
 } from '@/types/gameplay';
 import type { ICombatLog } from '@/types/gameplay/GameSessionStateTypes';
 
-import { FiringArc, TerrainType } from '@/types/gameplay';
+import { FiringArc } from '@/types/gameplay';
 import { entryAt } from '@/utils/indexed';
 
+import type { IBlastCell } from '../blastShape';
 import type { D6Roller } from '../diceTypes';
+import type { IArtilleryWeapon } from './artilleryWeapons';
 
 import { computeBuildingDamageTerrainChange } from '../damageableCover';
 import { struckInGroupsEvents } from '../fallOnUnit';
 import { calculateFiringArc } from '../firingArc';
 import { createTerrainChangedEvent } from '../gameEvents';
 import { appendEvent } from '../gameSessionCore';
-import { coordToKey, hexDistance, hexEquals } from '../hexMath';
+import { coordToKey, hexEquals } from '../hexMath';
 import { damagedWoodsTerrain } from '../hexTarget';
 import { maximumBuildingHeight } from '../lineOfSight.terrain';
 import { splitPhysicalDamageIntoClusters } from '../physicalAttacks';
@@ -38,8 +40,7 @@ import {
 } from '../unitFootprint';
 import { getUnitOperability } from '../unitOperability';
 import { parseWaterDepth } from '../waterDepth';
-import { blastRadius, type IArtilleryWeapon } from './artilleryWeapons';
-import { blastCells, type IBlastCell } from './blast';
+import { shellBlast } from './blast';
 
 export interface IBlast {
   readonly shell: Pick<IArtilleryWeapon, 'damage' | 'falloff'>;
@@ -77,27 +78,13 @@ function occupies(unit: IUnitGameState, hex: IHexCoordinate): boolean {
     : hexEquals(unit.position, hex);
 }
 
-/** Damage to a building: more near the impact (TWGameManager.java:32170-32195). */
-function buildingDamage(
-  { shell, center }: IBlast,
-  cell: IBlastCell,
-  impactLevel: number,
-): number {
-  const away =
-    hexDistance(center, cell.hex) + Math.abs(cell.level - impactLevel);
-  if (blastRadius(shell) === 0) return cell.damage * (away === 0 ? 2 : 1);
-  return cell.damage * (away === 0 ? 3 : away === 1 ? 2 : 1);
-}
-
 /** What one cell of the blast does to the hex: woods take double. */
 function terrainChange(
-  blast: IBlast,
+  { sourceId }: IBlast,
   cell: IBlastCell,
   hex: IHex,
   grid: IHexGrid,
-  impactLevel: number,
 ): ITerrainChangedPayload | undefined {
-  const { sourceId } = blast;
   const height = maximumBuildingHeight(terrainFeaturesFromString(hex.terrain));
   if (height > 0) {
     // The blast below ground meets no basement here.
@@ -105,7 +92,7 @@ function terrainChange(
       ? computeBuildingDamageTerrainChange({
           grid,
           coord: cell.hex,
-          damage: buildingDamage(blast, cell, impactLevel),
+          damage: cell.damage * cell.toBuilding,
           attackerId: sourceId,
         })
       : undefined;
@@ -139,17 +126,14 @@ export function artilleryBlastEvents(
   const board = effectiveSessionGrid(log, grid);
   const impact = board?.hexes.get(coordToKey(center));
   if (!impact) return [];
-  const enclosed = terrainFeaturesFromString(impact.terrain).some(
-    ({ type }) => type === TerrainType.Building || type === TerrainType.Water,
-  );
   const struck = new Set<string>(spares ? [spares] : []);
   let current = log;
-  for (const cell of blastCells(shell, center, impact.elevation, enclosed)) {
+  for (const cell of shellBlast(shell, center, impact)) {
     const now = effectiveSessionGrid(current, grid);
     const hex = now?.hexes.get(coordToKey(cell.hex));
     if (!now || !hex) continue;
     const { turn, phase, units } = current.currentState;
-    const change = terrainChange(blast, cell, hex, now, impact.elevation);
+    const change = terrainChange(blast, cell, hex, now);
     if (change)
       current = appendEvent(
         current,
@@ -201,10 +185,7 @@ export function unitsInBlast(
 ): readonly { readonly unitId: string; readonly damage: number }[] {
   const impact = grid.hexes.get(coordToKey(center));
   if (!impact) return [];
-  const enclosed = terrainFeaturesFromString(impact.terrain).some(
-    ({ type }) => type === TerrainType.Building || type === TerrainType.Water,
-  );
-  const cells = blastCells(shell, center, impact.elevation, enclosed);
+  const cells = shellBlast(shell, center, impact);
   return Object.values(units).flatMap((unit) => {
     if (!mayBeStruck(unit)) return [];
     const cell = cells.find(({ hex: at, level }) => {

@@ -37,7 +37,7 @@ export function applyRunnerExtremeGravity(
     : null;
   return check
     ? applyRunnerCombatLog(state, context, unitId, (log) =>
-        extremeGravityEvents(log, { unitId, check, d6Roller }),
+        extremeGravityEvents(log, { unitId, check, d6Roller, grid }),
       )
     : state;
 }

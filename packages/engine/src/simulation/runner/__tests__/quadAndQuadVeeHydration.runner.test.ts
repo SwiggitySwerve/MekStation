@@ -223,6 +223,7 @@ describe('SimulationRunnerState & UnitHydration Quad/QuadVee hydration', () => {
     ).toBe(true);
     expect(
       projectStandUpPsr({
+        grid: undefined,
         unitState: { ...state, prone: true },
         unitPiloting: 5,
         movementCapability: capability,
@@ -280,6 +281,7 @@ describe('SimulationRunnerState & UnitHydration Quad/QuadVee hydration', () => {
     ).toBe(true);
     expect(
       projectStandUpPsr({
+        grid: undefined,
         unitState: { ...mekState, prone: true },
         unitPiloting: 5,
         movementCapability: capability,

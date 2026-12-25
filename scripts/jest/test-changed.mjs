@@ -5,11 +5,19 @@
  *   npm run test:changed                    changes since origin/main, open edits included
  *   npm run test:changed -- <file> ...      only these source or test files
  *   npm run test:changed -- --list          say what would run, run nothing
+ *   npm run test:changed -- --bundle        a joined branch: more tests, no limit
  *
  * A test covers a changed file when it is that file, has its name in the same
- * folder (or its __tests__), or imports it. When none does, tests that import
- * it through one index file or test helper count. A file that still has no test
+ * folder (or its __tests__), or imports it. A test named after a file that only
+ * re-exports the changed one counts too. When none does, tests that import it
+ * through one index file or test helper count. A file that still has no test
  * gets its section named, and a choice of more than LIMIT files runs nothing.
+ *
+ * `--bundle` is for several branches joined before a merge. It also takes the
+ * tests that turned main red without importing a changed file: tests that reach
+ * it through test helpers or files of re-exports, one import further out in
+ * src/, tests that name it or read the source tree, and, after a change to the
+ * engine, every engine scenario.
  */
 import { spawnSync } from 'node:child_process';
 import { existsSync, readFileSync } from 'node:fs';
@@ -36,10 +44,25 @@ const SOURCE = /\.[cm]?[jt]sx?$/;
 const TEST = /^(?!e2e\/|desktop\/).*\.(?:test|spec)\.[cm]?[jt]sx?$/;
 /** Files that `node --test` runs instead of Jest. */
 const NODE_TEST = /\.test\.[cm]js$/;
+const INDEX = /(?:^|\/)index\.tsx?$/;
+/** A helper, fixture or part of a test: it counts as the tests that use it. */
+const TEST_PART = /(?:^|\/)__tests__\/|\.test-|\.fragment\./;
+/** What a bundle may use: as much as three small runs at once. */
+const BUNDLE_WORKERS = 6;
+const ENGINE = /^packages\/engine\/src\//;
+/** Whole battles, which rest on code all over the engine. */
+const ENGINE_SCENARIO =
+  /^packages\/engine\/src\/engine\/__tests__\/(?:catalog|family|.*\.scenario\.test\.ts$)/;
+/** A test that lists folders and looks at source files. */
+const LISTS_FILES = /\b(?:readdirSync|globSync)\b|\bls-files\b/;
+const READS_SOURCE = /\.\(?\??:?[^\n]*\b(?:ts|tsx)\b|tsx\?/;
 const PASSES_ON = /(?:^|\/)index\.tsx?$|\.test-(?:helpers?|support)\.tsx?$/;
 /** import, export … from, import(), require() and jest.mock(); not `import type`. */
 const SPECIFIER =
   /(?:\b(?:import|export)\s+(?!type\b)(?:[\w$*{}\s,]+?from\s*)?|\b(?:import|require|mock|requireActual)(?:<[^>]*>)?\(\s*)['"]([^'"\n]+)['"]/g;
+const COMMENT = /\/\*[\s\S]*?\*\/|^\s*\/\/.*$/gm;
+const REEXPORT =
+  /export\s+(?:type\s+)?(?:\*(?:\s+as\s+\w+)?|\{[^}]*\})\s*from\s*(['"])[^'"]+\1;?/g;
 const SUFFIXES = ['', '.ts', '.tsx', '.js', '.mjs', '.cjs', '.json'].flatMap(
   (end) => (end ? [end, `/index${end}`] : [end]),
 );
@@ -59,22 +82,34 @@ function importsOf(file, text, known) {
   });
 }
 
+/** A file that only re-exports others, whatever its name. */
+function onlyReexports(text) {
+  if (!text.includes('export')) return false;
+  const code = text.replace(COMMENT, '');
+  return code.trim() !== '' && code.replace(REEXPORT, '').trim() === '';
+}
+
 const stem = (file) => path.posix.basename(file).replace(/\..*$/, '');
 const folder = (file) =>
   path.posix.dirname(file).replace(/(?:^|\/)__tests__$/, '');
 
 /**
  * The tests for `changed`: a Map of test file to the reason it was chosen, and
- * the changed code files no test covers directly.
+ * the changed code files no test covers directly. `bundle` chooses more: see the
+ * head of this file.
  */
-export function chooseTests(changed, files, read) {
+export function chooseTests(changed, files, read, bundle = false) {
   const known = new Set(files);
   const tests = files.filter((file) => TEST.test(file));
   const importers = new Map();
+  const reexports = new Set();
   for (const file of files) {
-    if (!TEST.test(file) && !PASSES_ON.test(file)) continue;
     if (!SOURCE.test(file)) continue;
-    for (const target of new Set(importsOf(file, read(file), known)))
+    const text = read(file);
+    if (!INDEX.test(file) && onlyReexports(text)) reexports.add(file);
+    const passesOn = PASSES_ON.test(file) || reexports.has(file);
+    if (!bundle && !TEST.test(file) && !passesOn) continue;
+    for (const target of new Set(importsOf(file, text, known)))
       importers.set(target, [...(importers.get(target) ?? []), file]);
   }
   const importing = (file) => importers.get(file) ?? [];
@@ -88,21 +123,24 @@ export function chooseTests(changed, files, read) {
     }
     if (!CODE.test(file)) continue;
     const name = path.posix.basename(file);
+    const named = [file, ...importing(file).filter((f) => reexports.has(f))];
     const found = [
-      ...tests
-        .filter(
-          (test) =>
-            stem(file) !== 'index' &&
-            stem(test) === stem(file) &&
-            folder(test) === folder(file),
-        )
-        .map((test) => [test, `named after ${name}`]),
+      ...named.flatMap((one) =>
+        tests
+          .filter(
+            (test) =>
+              stem(one) !== 'index' &&
+              stem(test) === stem(one) &&
+              folder(test) === folder(one),
+          )
+          .map((test) => [test, `named after ${path.posix.basename(one)}`]),
+      ),
       ...importing(file)
         .filter((test) => TEST.test(test))
         .map((test) => [test, `imports ${name}`]),
     ];
     if (found.length === 0)
-      for (const between of importing(file).filter((f) => !TEST.test(f)))
+      for (const between of importing(file).filter((f) => PASSES_ON.test(f)))
         for (const test of importing(between).filter((f) => TEST.test(f)))
           found.push([
             test,
@@ -112,12 +150,68 @@ export function chooseTests(changed, files, read) {
     for (const [test, why] of found)
       if (!chosen.has(test)) chosen.set(test, why);
   }
+  if (bundle)
+    for (const [test, why] of bundleTests({
+      changed,
+      tests,
+      importing,
+      reexports,
+      read,
+    }))
+      if (!chosen.has(test)) chosen.set(test, why);
   return { chosen, uncovered };
+}
+
+/** The tests a joined branch needs beyond those that cover its files directly. */
+function bundleTests({ changed, tests, importing, reexports, read }) {
+  const found = [];
+  /** Every test that uses `file`, also through test helpers and re-exports. */
+  const addTestsOf = (file, why) => {
+    const parts = new Set([file]);
+    for (const part of parts)
+      for (const by of importing(part))
+        if (TEST.test(by)) found.push([by, why]);
+        else if (TEST_PART.test(by) || reexports.has(by)) parts.add(by);
+  };
+  for (const file of changed) {
+    const name = path.posix.basename(file);
+    addTestsOf(file, `uses ${name} through other files`);
+    // In the engine one more step would reach nearly every test.
+    if (!file.startsWith('src/') || TEST_PART.test(file)) continue;
+    // An index file only passes the changed file on, so it is no step of its own.
+    const same = new Set([file]);
+    for (const one of same)
+      for (const by of importing(one)) if (INDEX.test(by)) same.add(by);
+    for (const by of new Set([...same, ...[...same].flatMap(importing)]))
+      if (by !== file && !TEST_PART.test(by))
+        addTestsOf(by, `reaches ${name} through ${path.posix.basename(by)}`);
+  }
+  const product = changed.filter(
+    (file) => CODE.test(file) && !TEST.test(file) && !TEST_PART.test(file),
+  );
+  const names = product
+    .map((file) => path.posix.basename(file))
+    .filter((name) => !INDEX.test(name));
+  if (product.length)
+    for (const test of tests) {
+      const text = read(test);
+      const name = names.find((one) => text.includes(`/${one}`));
+      if (name) found.push([test, `names ${name}`]);
+      else if (LISTS_FILES.test(text) && READS_SOURCE.test(text))
+        found.push([test, 'reads the source tree']);
+    }
+  if (product.some((file) => ENGINE.test(file)))
+    for (const test of tests)
+      if (ENGINE_SCENARIO.test(test)) found.push([test, 'an engine scenario']);
+  return found;
 }
 
 function main(args) {
   const named = args.filter((arg) => !arg.startsWith('-'));
-  const unknown = args.filter((arg) => arg.startsWith('-') && arg !== '--list');
+  const unknown = args.filter(
+    (arg) => arg.startsWith('-') && !['--list', '--bundle'].includes(arg),
+  );
+  const bundle = args.includes('--bundle');
   const missing = named.filter((file) => !existsSync(path.join(ROOT, file)));
   if (unknown.length || missing.length) {
     console.error(
@@ -129,15 +223,18 @@ function main(args) {
     ? named.map((file) => path.posix.normalize(file))
     : changedFiles();
   const files = repoFiles().filter((file) => existsSync(path.join(ROOT, file)));
-  const { chosen, uncovered } = chooseTests(changed, files, (file) =>
-    readFileSync(path.join(ROOT, file), 'utf8'),
+  const { chosen, uncovered } = chooseTests(
+    changed,
+    files,
+    (file) => readFileSync(path.join(ROOT, file), 'utf8'),
+    bundle,
   );
 
   console.log(
-    `${changed.length} changed files, ${chosen.size} test files cover them directly.`,
+    `${changed.length} changed files, ${chosen.size} test files ${bundle ? 'to run' : 'cover them directly'}.`,
   );
-  const tooMany = chosen.size > LIMIT;
-  if (!tooMany)
+  const tooMany = !bundle && chosen.size > LIMIT;
+  if (!tooMany || args.includes('--list'))
     for (const [test, why] of chosen) console.log(`  ${test}  (${why})`);
   const specs = changed.filter((file) => /^e2e\/.*\.spec\.ts$/.test(file));
   if (specs.length)
@@ -184,7 +281,7 @@ function main(args) {
         process.execPath,
         [
           path.join(ROOT, 'node_modules/jest/bin/jest.js'),
-          '--maxWorkers=2',
+          `--maxWorkers=${bundle ? BUNDLE_WORKERS : 2}`,
           '--runTestsByPath',
           ...jestTests,
         ],

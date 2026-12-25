@@ -16,10 +16,15 @@ import {
   getSQLiteService,
   resetSQLiteService,
 } from '@/services/persistence/SQLiteService';
+import {
+  getUnitRepository,
+  resetUnitRepository,
+} from '@/services/units/UnitRepository';
 import { GameSide, ReplaySource } from '@/types/gameplay';
 import { nowIso } from '@/types/multiplayer/Protocol';
 import { logger } from '@/utils/logger';
 
+import atlas from '../../../../../../../public/data/units/battlemechs/2-star-league/standard/Atlas AS7-D.json';
 import { DurableMatchStore } from '../DurableMatchStore';
 import { readMatchHistory } from '../matchHistory';
 import {
@@ -59,6 +64,7 @@ beforeEach(async () => {
   });
   library = await mkdtemp(path.join(tmpdir(), 'match-replay-'));
   resetSQLiteService();
+  resetUnitRepository();
   getSQLiteService({ path: path.join(library, 'app.db') }).initialize();
   store = new DurableMatchStore({
     path: ':memory:',
@@ -128,7 +134,11 @@ function meta1Player(matchId: string): IMatchMeta {
 }
 
 /** Hosts the match and has the second side give up, which ends it. */
-async function play(matchId: string, match = meta(matchId)): Promise<void> {
+async function play(
+  matchId: string,
+  match = meta(matchId),
+  beforeEnd?: () => void,
+): Promise<void> {
   const loser = match.seats![1]!.occupant!.playerId;
   await store.createMatch(match);
   const bootstrap = await buildMatchHostBootstrapFromMeta(match);
@@ -139,6 +149,7 @@ async function play(matchId: string, match = meta(matchId)): Promise<void> {
   useLibrary();
   const received: IWireFrame[] = [];
   await host.sendReplay(recordingSocket(received), 0, loser);
+  beforeEnd?.();
   await host.handleIntent(
     {
       kind: 'Intent',
@@ -239,3 +250,61 @@ it('logs a replay it cannot write and writes it on a later start', async () => {
   ]);
   expect(store.replayMarks.isSaved('pvp-blocked')).toBe(true);
 });
+
+/** Alice's Atlas from her own library against a stock one. */
+function savedAtlas(matchId: string): {
+  readonly design: string;
+  readonly match: IMatchMeta;
+} {
+  const saved = getUnitRepository().create({
+    chassis: 'Atlas',
+    variant: 'Workshop',
+    data: { ...atlas, variant: 'Workshop' },
+  });
+  if (!saved.success || !saved.data) throw new Error('not saved');
+  const design = saved.data.id;
+  const match = meta(matchId);
+  return {
+    design,
+    match: {
+      ...match,
+      unitBootstrap: match.unitBootstrap?.map((unit) => ({
+        ...unit,
+        unitRef: unit.side === GameSide.Player ? design : 'atlas-as7-d',
+      })),
+    },
+  };
+}
+
+it('files a match with a saved design with its BV', async () => {
+  const { match } = savedAtlas('pvp-saved-design');
+  await play('pvp-saved-design', match);
+
+  // An Atlas AS7-D is worth 1,897.
+  const [entry] = await readReplayIndex();
+  expect(entry!.bvTotal).toBe(2 * 1897);
+});
+
+it.each(['edited', 'deleted'])(
+  'shows no BV when a design was %s during the match',
+  async (change) => {
+    const { design, match } = savedAtlas('pvp-changed-design');
+    await play('pvp-changed-design', match, () => {
+      const units = getUnitRepository();
+      const { success } =
+        change === 'deleted'
+          ? units.delete(design)
+          : units.update(design, {
+              data: {
+                ...atlas,
+                variant: 'Workshop',
+                heatSinks: { type: 'SINGLE', count: 10 },
+              },
+            });
+      if (!success) throw new Error('not changed');
+    });
+
+    const [entry] = await readReplayIndex();
+    expect(entry).toMatchObject({ id: 'pvp-changed-design', bvTotal: null });
+  },
+);

@@ -1,7 +1,7 @@
 /**
  * AI electronic-warfare advisor — ECM positioning awareness.
  *
- * Per `add-ai-advanced-systems` design D2: the engine ships a complete
+ * The engine ships a complete
  * electronic-warfare module (`packages/engine/src/utils/gameplay/electronicWarfare/`) —
  * ECM bubbles and ECCM countering — and the bot consults
  * none of it. This advisor consumes that module (without modifying it) and
@@ -13,13 +13,13 @@
  *   - **coverage** — when the moving unit carries an ECM suite, a destination
  *     whose ECM bubble covers more lancemates earns a bonus.
  *
- * **Scope boundary (design D2 / proposal Non-Goals):** this advisor only
+ * **Scope boundary (proposal Non-Goals):** this advisor only
  * *reads* electronic-warfare state. It never writes the EW module and never
  * touches combat to-hit resolution. A missing core-engine ECM to-hit
  * modifier is a flagged separate change, not A4's concern.
  *
  * This module is a pure deterministic function of unit / EW state — it never
- * consumes `SeededRandom` (design D6).
+ * consumes `SeededRandom`.
  */
 
 import type { IHexCoordinate } from '@/types/gameplay';

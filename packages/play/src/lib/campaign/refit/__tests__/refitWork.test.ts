@@ -482,13 +482,46 @@ describe('parts from stores', () => {
       supply(after, lot(partId, quantity));
     const { fromStores, toBuy, parts } = rounds('ammo-ct-3-ammo-lrm-20', 4);
     expect(fromStores).toMatchObject([{ quantity: 4 }]);
-    // A ton holds 6, so a third of it is bought.
-    expect(toBuy[0].value).toBeCloseTo(parts[0].value / 3);
+    // Two are missing of a ton's 6, and only whole tons are sold.
+    expect(toBuy).toMatchObject([
+      { value: parts[0].value, stock: { quantity: 6 } },
+    ]);
     expect(rounds('ammo-ct-3-ammo-lrm-20', 10).toBuy).toEqual([]);
     expect(rounds('ammo-ct-3-ammo-lrm-15', 10).fromStores).toEqual([]);
   });
 
-  it('never a gyro, which does not say what it fits', () => {
+  it('leave ammunition to buy in whole tons, the rest for stores', () => {
+    const bin = (location: MechLocation, weight: number) =>
+      mount('ammo-lrm-20', 'LRM 20 Ammo', location, 1, {
+        category: EquipmentCategory.AMMUNITION,
+        weight,
+      });
+    const bins = {
+      equipment: [bin(LEFT_ARM, 1), bin(RIGHT_ARM, 1), bin(RIGHT_TORSO, 0.5)],
+    };
+    const ton = refitWork(base, { ...base, equipment: [bin(LEFT_ARM, 1)] })
+      .parts[0].value;
+    // 15 rounds in three bins, 6 a ton: one order of three tons.
+    const none = supply(bins);
+    expect(none.toBuy).toMatchObject([
+      { value: 3 * ton, stock: { quantity: 18 } },
+    ]);
+    expect(none.leftOver).toEqual([
+      {
+        partId: 'ammo-stores-0-ammo-lrm-20',
+        partName: 'LRM 20 Ammo Rounds',
+        quantity: 3,
+      },
+    ]);
+    // 3 in stores leave exactly two tons.
+    const some = supply(bins, lot('ammo-stores-0-ammo-lrm-20', 3));
+    expect(some.toBuy).toMatchObject([
+      { value: 2 * ton, stock: { quantity: 12 } },
+    ]);
+    expect(some.leftOver).toEqual([]);
+  });
+
+  it('never a gyro that does not say what it fits', () => {
     expect(
       supply({ gyroType: GyroType.XL }, lot('gyro', 3)).fromStores,
     ).toEqual([]);

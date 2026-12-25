@@ -85,8 +85,9 @@ export function isInfernoShot(shot: {
 export const DAMAGE_PER_INFERNO_MISSILE = 2;
 
 /**
- * What inferno missiles do to a battle armor squad or a ProtoMech: every third
- * one of the turn has an effect (TWGameManager.java:7690-7751). As there, the
+ * What inferno missiles do to a battle armor squad, a ProtoMech or a
+ * conventional fighter: every third one of the turn has an effect
+ * (TWGameManager.java:7651-7751). As there, the
  * heat waiting on the unit, which has no other use, counts the missiles until
  * the turn ends.
  */
@@ -141,9 +142,9 @@ export function infernoCasualties(
 
 /**
  * What a hit does to the target when the weapon's next bin holds infernos, for
- * previews and the computer: undefined for other rounds, and for a ProtoMech or
- * a conventional fighter, which take them as ordinary damage. A squad counts
- * the armor and life of the troopers a full salvo kills.
+ * previews and the computer: undefined for other rounds, and for a ProtoMech,
+ * whose forecast counts them as ordinary damage. A squad counts the armor and
+ * life of the troopers a full salvo kills, a conventional fighter its structure.
  */
 export function infernoDamage(
   weapon: { readonly id: string; readonly name: string },
@@ -166,6 +167,12 @@ export function infernoDamage(
           .filter(({ alive }) => alive)
           .slice(0, (missileRackSize(weapon.id, weapon.name) ?? 0) / 3)
           .reduce((sum, { armorRemaining }) => sum + armorRemaining + 1, 0);
+  if (
+    combatState?.kind === 'aero' &&
+    !isDropShipUnit(target) &&
+    !tracksHeat(target)
+  )
+    return Math.floor((missileRackSize(weapon.id, weapon.name) ?? 0) / 3);
   return combatState?.kind === 'vehicle' ||
     isDropShipUnit(target) ||
     tracksHeat(target)

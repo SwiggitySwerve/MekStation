@@ -12,7 +12,7 @@ import type { IGameplayEventContext } from './eventContext';
 import { createEventBase } from './base';
 
 /**
- * Per `wire-heat-generation-and-effects` task 11.4: emitted when an
+ * Emitted when an
  * explosive ammo bin detonates. `source` distinguishes heat-induced
  * (rolled during the heat phase) from crit-induced explosions.
  */

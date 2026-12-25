@@ -1,5 +1,5 @@
 /**
- * Application viewer projection service (authority-audit PR 6, design D2).
+ * Application viewer projection service.
  *
  * Requires a branded authorized viewer, authorizes the requested stream
  * against that viewer's own campaignSessionId/matchId, reads the journal
@@ -45,7 +45,7 @@ export interface IViewerProjectionServiceDeps {
 }
 
 /**
- * Server-internal pairing of a PR 6 viewer-safe fact with the durable
+ * Server-internal pairing of a viewer-safe fact with the durable
  * projectedEventIdentity used by delivery epochs.
  *
  * Identity choice: IStoredEvent.eventDigest (content digest), not
@@ -155,7 +155,7 @@ export class ViewerProjectionService {
    * (1) brand check, (2) stream scope vs viewer fields only, (3)
    * registry lookup, (4) journal read, (5) per-event audience apply.
    * Any projector throw or missing decision refuses with no partial
-   * facts and no delivery identity. Shape is unchanged from PR 6.
+   * facts and no delivery identity.
    */
   public async project(
     viewer: IAuthorizedViewer,

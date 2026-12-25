@@ -2,7 +2,7 @@
  * SPA Integration — Combat Modifier Aggregation
  * Combines all SPA modifiers for attacker/target into a single result.
  *
- * Wave 2b — Designation source of truth:
+ * Designation source of truth:
  *   The flat `designated*` fields on `IAttackerState` are now considered
  *   the WIRE format. `collectAttackerDesignations()` reads them from
  *   `pilot.abilities[i].designation` through the typed
@@ -10,7 +10,7 @@
  *   themselves continue to read flat fields — this keeps the regression
  *   suite green and contains the change.
  *
- * Phase 5 honour list (designation-aware SPAs wired today):
+ * Honour list (designation-aware SPAs wired today):
  *   - Weapon Specialist  (weapon_type)
  *   - Gunnery Specialist (weapon_category)
  *   - Blood Stalker      (target)

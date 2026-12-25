@@ -22,6 +22,8 @@ export interface IMovementEvent {
     movementType: MovementType;
     /** The unit walks there backwards. */
     backward?: true;
+    /** It takes the way round the buildings (`withoutBuildings`). */
+    avoidsBuildings?: true;
     mpUsed: number;
     heatGenerated: number;
     steps?: readonly IMovementStep[];
@@ -47,7 +49,7 @@ export interface IAttackEvent {
      */
     weaponTargets?: Readonly<Record<string, string>>;
     /**
-     * Per `add-ai-resource-planning` (A2) design D4: the firing mode the bot
+     * The firing mode the bot
      * selected for each declared weapon, keyed by weapon id. Present only
      * when the bot's tier enables `weaponModeSelection` and at least one
      * declared weapon is multi-mode; absent (and the combat engine resolves
@@ -86,7 +88,7 @@ export interface IRetreatEvent {
   payload: {
     unitId: string;
     edge: 'north' | 'south' | 'east' | 'west';
-    reason: 'structural_threshold' | 'vital_crit';
+    reason: 'crippled';
   };
 }
 

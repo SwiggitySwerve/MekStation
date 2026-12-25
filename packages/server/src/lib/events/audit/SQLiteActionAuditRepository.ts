@@ -1,11 +1,11 @@
 /**
- * SQLite action-audit repository (authority-audit PR 4, design D3).
+ * SQLite action-audit repository.
  *
  * Borrowed-handle adapter over the v11 `action_audit` table. Append-once:
  * plain INSERT (never REPLACE); a matching retry returns the stored row;
  * a conflicting retry is a typed error and leaves the row unchanged.
  *
- * Server-internal only (design D2): no IAuthorizedViewer in this API.
+ * Server-internal only: no IAuthorizedViewer in this API.
  */
 
 import type Database from 'better-sqlite3';

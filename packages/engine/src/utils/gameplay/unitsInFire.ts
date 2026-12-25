@@ -21,6 +21,7 @@ import type { INativeHitEventWriter } from './nativeAttackHitEvents';
 
 import { type D6Roller, roll2d6 } from './diceTypes';
 import { firesEntered } from './fireCrossing';
+import { createPSRResolvedEvent } from './gameEvents';
 import { appendEvent } from './gameSessionEvents';
 import { burnProtoMech } from './gameSessionProtoMechAttackResolution';
 import {
@@ -31,10 +32,14 @@ import { resolveVehicleCriticalRoll } from './gameSessionVehicleCriticalResoluti
 import { firesCanStart, isBurning } from './hexFire';
 import { buildNativeDamageBatch } from './nativeAttackHitEvents';
 import { effectiveSessionGrid, terrainFeaturesAt } from './sessionTerrain';
+import { rerollWithEdge } from './spaModifiers/edgeTriggers';
 import { getUnitLifecycle } from './unitOperability';
 
 /** The 2d6 a unit needs to come through a fire unharmed. */
 const SAFE_FROM_FIRE = 8;
+
+/** Names the roll in the event of a point of Edge spent on it. */
+export const FIRE_CHECK_REASON = 'Burning hex';
 
 /** Whether a fire can harm the unit: 'Mechs take heat instead. */
 export function canBurn(unit: IUnitGameState): boolean {
@@ -126,12 +131,39 @@ function burnOnce<Log extends ICombatLog>(
     .reduce(appendEvent, log);
 }
 
+/** Only the roll that Edge paid for is an event: it takes the point. */
+function appendFireReroll<Log extends ICombatLog>(
+  log: Log,
+  unitId: string,
+  reroll: NonNullable<ReturnType<typeof rerollWithEdge>> & {
+    readonly passed: boolean;
+  },
+): Log {
+  const { turn, phase } = log.currentState;
+  return appendEvent(
+    log,
+    createPSRResolvedEvent({
+      gameId: log.id,
+      sequence: log.events.length,
+      turn,
+      phase,
+      unitId,
+      targetNumber: SAFE_FROM_FIRE,
+      modifiers: 0,
+      reason: FIRE_CHECK_REASON,
+      edgeReroll: true,
+      ...reroll,
+    }),
+  );
+}
+
 /**
  * Each vehicle, ProtoMech and infantry unit rolls 2d6 for every burning hex it walked into
  * and once more where it stands (`doFlamingDamage`, TWGameManager.java:17570-
  * 17690, called from MovePathHandler.java:3990-4010 and `checkForFlamingDamage`,
  * :17950-17973). On less than 8 a vehicle takes a critical, a ProtoMech loses a
- * location and an infantry unit burns up.
+ * location and an infantry unit burns up; a point of Edge rolls once more
+ * (`applyFlamingDamageEdge`, :17517-17535).
  */
 export function burnUnitsInFire<Log extends ICombatLog>(
   log: Log,
@@ -154,6 +186,12 @@ export function burnUnitsInFire<Log extends ICombatLog>(
       const unit = next.currentState.units[id];
       if (!unit || !canBurn(unit)) break;
       if (d6() + d6() >= SAFE_FROM_FIRE) continue;
+      const again = rerollWithEdge(unit, 'edge_when_fire', d6);
+      if (again) {
+        const passed = again.roll >= SAFE_FROM_FIRE;
+        next = appendFireReroll(next, id, { ...again, passed });
+        if (passed) continue;
+      }
       const definition = created?.units.find((each) => each.id === id);
       next = burnOnce(next, id, unit, definition, d6);
     }

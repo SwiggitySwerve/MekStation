@@ -1,7 +1,7 @@
 /**
  * PendingPeerTracker — owns the per-pending-player grace timers.
  *
- * Wave 4 of Phase 4. When a socket closes, the host marks the player's
+ * When a socket closes, the host marks the player's
  * seat as `pending` and asks this tracker to start a 60s grace timer.
  * If the player reconnects before the timer fires, `clearPending`
  * cancels it. If the timer expires, the registered `onTimeout`
@@ -20,10 +20,6 @@
  */
 
 import { RECONNECT_GRACE_MS } from '@/types/multiplayer/Protocol';
-
-// =============================================================================
-// Types
-// =============================================================================
 
 /**
  * Public-facing snapshot of a pending entry. Returned by
@@ -50,9 +46,7 @@ interface IInternalEntry extends IPendingPeerEntry {
   readonly timer: NodeJS.Timeout;
 }
 
-// =============================================================================
 // Tracker
-// =============================================================================
 
 export class PendingPeerTracker {
   /**

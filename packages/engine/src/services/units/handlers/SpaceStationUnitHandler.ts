@@ -38,9 +38,7 @@ import {
   serializeConfigurationWithRulesLevel,
 } from './unitHandlerShared';
 
-// ============================================================================
 // Space Station Unit Handler
-// ============================================================================
 
 /**
  * Handler for Space Station units
@@ -185,9 +183,7 @@ export class SpaceStationUnitHandler extends AbstractUnitTypeHandler<ISpaceStati
   }
 }
 
-// ============================================================================
 // Registration Helper
-// ============================================================================
 
 /**
  * Create Space Station handler instance

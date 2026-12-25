@@ -23,7 +23,6 @@ import { createCampaign } from '@/types/campaign/Campaign';
 import { CampaignPilotStatus } from '@/types/campaign/CampaignPilotStatus';
 import { ForceRole, FormationLevel } from '@/types/campaign/enums';
 import { CampaignPersonnelRole } from '@/types/campaign/enums/CampaignPersonnelRole';
-import { createInjury } from '@/types/campaign/Person';
 
 import { GmCampaignInterventionControlPlane } from '../GmCampaignInterventionControlPlane';
 
@@ -83,14 +82,15 @@ function open(campaign: ICampaign): void {
     rankIndex: 0,
     hireDate: new Date('3024-01-01T00:00:00.000Z'),
     injuries: [
-      createInjury({
+      {
         id: 'injury-1',
         type: 'Concussion',
         location: 'Head',
         severity: 1,
         daysToHeal: 3,
+        permanent: false,
         acquired: START,
-      }),
+      },
     ],
   });
 }

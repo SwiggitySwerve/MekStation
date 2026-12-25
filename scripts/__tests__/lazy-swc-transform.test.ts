@@ -6,7 +6,7 @@ const { createTransformer } =
         source: string,
         file: string,
         options: object,
-      ) => { code: string };
+      ) => { code: string; map?: string };
       getCacheKey: (source: string, file: string, options: object) => string;
     };
   };
@@ -94,3 +94,18 @@ it('never shares a cached transform between the two forms', () => {
   );
   expect(product).not.toBe(test);
 });
+
+it.each(['owner.ts', 'owner.test.ts'])(
+  'keeps the source map of %s out of its code, except for coverage',
+  (name) => {
+    const file = `/repo/src/${name}`;
+    const plain = transformer.process(SOURCE, file, JEST);
+    expect(plain.code).not.toContain('sourceMappingURL');
+    expect(JSON.parse(plain.map ?? '')).toMatchObject({ sources: [file] });
+    const covered = transformer.process(SOURCE, file, {
+      ...JEST,
+      instrument: true,
+    });
+    expect(covered.code).toContain('sourceMappingURL=data:');
+  },
+);
