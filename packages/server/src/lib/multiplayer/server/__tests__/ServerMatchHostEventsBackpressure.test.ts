@@ -426,6 +426,30 @@ describe('per-viewer fact fan-out honours the bounded queue', () => {
     expect(sockA.sent.length).toBe(otherBefore);
   });
 
+  it('keeps the order when the receipt lands between two events of one command', async () => {
+    const { host, sockA, sockB, held } = await stalledViewer();
+    const sendToA = sockA.send;
+    let sent = 0;
+    let caughtUp: Promise<void> | undefined;
+    // pA's copy of an event goes out just before pB's is decided.
+    sockA.send = (data: string) => {
+      sendToA(data);
+      if ((JSON.parse(data) as { kind?: string }).kind !== 'Event') return;
+      sent += 1;
+      if (sent !== 2) return;
+      sockB.buffered = 0;
+      caughtUp = ack(host, held);
+    };
+    await advance(host, 2);
+    expect(caughtUp).toBeDefined();
+    await caughtUp;
+
+    const missed = deliveredSequences(sockB);
+    expect(missed.length).toBeGreaterThan(sent);
+    expect(missed).toEqual(missed.map((_, index) => held + 1 + index));
+    expect(host.viewerIssued('pB')).toBe(held + 1 + missed.length);
+  });
+
   it('does not attach a connection again that closed before its catch-up ran', async () => {
     const { host, sockB, held } = await stalledViewer();
     sockB.buffered = 0;
