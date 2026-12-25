@@ -950,6 +950,8 @@ export interface IUnitGameState {
    * latch); the player cannot cancel a declared withdrawal.
    */
   readonly isWithdrawing?: boolean;
+  /** The turn the unit ended crippled for the first time. */
+  readonly crippledInTurn?: number;
   /**
    * The player who commands this unit of a shared battle after the last
    * `UnitControlChanged` event. Absent until a first change; its owner

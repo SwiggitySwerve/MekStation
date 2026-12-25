@@ -35,18 +35,19 @@ import { Button, buttonClasses } from '@/components/ui/Button';
 import { LoadingState } from '@/components/ui/LoadingState';
 import { Notice } from '@/components/ui/Notice';
 import { PageError } from '@/components/ui/PageLayout';
-import {
-  loadPilotVaultFor,
-  writesPilotVault,
-} from '@/lib/campaign/processors/pilotVaultReadiness';
-import { applyPostBattle } from '@/lib/campaign/processors/postBattleProcessor';
+import { writesPilotVault } from '@/lib/campaign/processors/pilotVaultReadiness';
 import { previewBattleSettlement } from '@/lib/campaign/processors/previewBattleSettlement';
 import { withDriversRolled } from '@/lib/campaign/processors/vehicleCrewFate';
 import { loadWreckDesigns } from '@/lib/campaign/salvage/wreckDesigns';
 import { isOutcomeApplied } from '@/stores/campaign/campaignBattleOutcomeState';
-import { emitBattleActivityEntries } from '@/stores/campaign/campaignDayActivity';
 import { campaignDayStores } from '@/stores/campaign/campaignDayStores';
-import { announceAwardGrants } from '@/stores/campaign/useAwardNoticeStore';
+import { openCampaignFromServer } from '@/stores/campaign/campaignResultKeeping';
+import { isPromiseLike } from '@/stores/campaign/maybePromise';
+import {
+  applyReviewedOutcome,
+  findOutcome,
+  type ReviewedApplyResult,
+} from '@/stores/campaign/reviewedOutcome';
 import { useCampaignRosterStore } from '@/stores/campaign/useCampaignRosterStore';
 import { useCampaignStore } from '@/stores/campaign/useCampaignStore';
 import { GameSide } from '@/types/gameplay/GameSessionInterfaces';
@@ -215,24 +216,6 @@ export function PostBattleReviewScreen({
 // Page Wrapper
 // =============================================================================
 
-/**
- * The battle's result: waiting to be applied, or kept by the campaign since
- * it was. Null when neither has it — caller renders the empty state.
- */
-function findOutcome(
-  store: ReturnType<typeof useCampaignStore>,
-  matchId: string,
-): ICombatOutcome | null {
-  if (!matchId) return null;
-  const { campaign, getPendingOutcomes } = store.getState();
-  return (
-    [
-      ...getPendingOutcomes(),
-      ...(campaign?.recentlyAppliedOutcomes ?? []),
-    ].find((one) => one.matchId === matchId) ?? null
-  );
-}
-
 /** The roster's name for each unit's pilot; units without one are left out. */
 function rosterPilotNames(outcome: ICombatOutcome): Record<string, string> {
   const { pilots } = useCampaignRosterStore.getState();
@@ -274,13 +257,25 @@ export default function PostBattleReviewPage(): React.ReactElement {
     setIsClient(true);
   }, []);
 
+  // Whether the server was asked for a result this browser does not have.
+  const [asked, setAsked] = useState(false);
+
   // Snapshot of this match's outcome. Re-derived when matchId changes; we
   // don't subscribe to the full queue because we only care about this one
   // match's outcome existing.
   const outcome = useMemo<ICombatOutcome | null>(() => {
-    if (!isClient) return null;
+    // Read once more when the server's campaign is open.
+    if (!isClient && !asked) return null;
     return findOutcome(store, matchId);
-  }, [isClient, store, matchId]);
+  }, [isClient, store, matchId, asked]);
+
+  const missing = isClient && matchId !== '' && !outcome;
+  useEffect(() => {
+    if (!missing) return;
+    const opening = openCampaignFromServer();
+    if (opening) void opening.then(() => setAsked(true));
+    else setAsked(true);
+  }, [missing]);
 
   // Salvage names and prices wrecks from designs that load asynchronously, so
   // its preview waits for them, as the day advance does.
@@ -303,7 +298,7 @@ export default function PostBattleReviewPage(): React.ReactElement {
     null,
   );
 
-  if (!isClient) {
+  if (!isClient || (missing && !asked)) {
     return (
       <LoadingState
         fullPage
@@ -326,80 +321,33 @@ export default function PostBattleReviewPage(): React.ReactElement {
     );
   }
 
-  /**
-   * Apply the outcome to the campaign and mark it reviewed. Uses the
-   * processor's `applyPostBattle` so the same idempotency / status
-   * mapping logic the day pipeline runs is exercised here too.
-   * `markBattleReviewed` stamps the reviewed-at timestamp AND drains
-   * the pending queue so the dashboard banner stops surfacing it.
-   * A pilot vault that never loaded loads first (loadPilotVaultFor); if
-   * it fails, the apply below is refused like any other failed apply.
-   */
   const handleApply = (): void => {
-    const campaign = store.getState().campaign;
-    const vaultLoad = campaign
-      ? loadPilotVaultFor(campaign, [outcome], campaignDayStores)
-      : null;
-    if (!vaultLoad) {
-      applyOutcomeNow();
-      return;
-    }
     setIsApplying(true);
-    void vaultLoad.then(applyOutcomeNow);
+    const result = applyReviewedOutcome(store, outcome);
+    if (isPromiseLike(result)) void result.then(settleApply);
+    else settleApply(result);
   };
 
-  const applyOutcomeNow = (): void => {
-    setIsApplying(true);
-    try {
-      const state = store.getState();
-      const campaign = state.campaign;
-      if (!campaign) {
-        // No campaign loaded — fall back to just marking reviewed so
-        // the user isn't stuck. Real-world this branch is unreachable
-        // because the outcome could only have been enqueued against
-        // a loaded campaign.
-        state.markBattleReviewed(outcome.matchId);
-        setApplied(true);
-        return;
-      }
-      if (isOutcomeApplied(state, campaign, outcome.matchId)) return;
-      let result: ReturnType<typeof applyPostBattle>;
-      try {
-        result = applyPostBattle(outcome, campaign, campaignDayStores);
-      } catch (err) {
-        // T3: a failed apply commits nothing and leaves the outcome queued,
-        // so record the error and offer the retry instead of reviewing it.
-        const error = err instanceof Error ? err.message : String(err);
-        store.setState({
-          outcomeApplyErrors: {
-            ...store.getState().outcomeApplyErrors,
-            [outcome.matchId]: error,
-          },
-        });
-        setRetryFailureMessage(error);
-        return;
-      }
-      // The roster change has already updated the forces; keep those.
-      const { forces: _before, ...settled } = result.campaign;
-      state.updateCampaign(settled);
-      announceAwardGrants(result.events);
-      emitBattleActivityEntries(
-        state.appendActivityLogEntry,
-        result.campaign,
-        result.events,
-      );
-      state.markBattleReviewed(outcome.matchId);
-      setApplied(true);
-      // Per `wire-encounter-to-campaign-round-trip` Wave 5 (task 4.3):
-      // navigate to the campaign dashboard with `?pendingBattle=<matchId>`
-      // so the dashboard can highlight the just-applied outcome. The
-      // campaign id comes from the live store; falls back to the
-      // campaigns index when somehow the campaign disappeared mid-flow.
-      const target = `/gameplay/campaigns/${campaign.id}?pendingBattle=${outcome.matchId}`;
-      void router.push(target);
-    } finally {
-      setIsApplying(false);
+  const settleApply = (result: ReviewedApplyResult): void => {
+    setIsApplying(false);
+    if ('failure' in result) {
+      setRetryFailureMessage(result.failure);
+      return;
     }
+    setApplied(true);
+    if (result.applied) returnToCampaign();
+  };
+
+  /**
+   * Per `wire-encounter-to-campaign-round-trip` Wave 5 (task 4.3): the
+   * dashboard highlights the just-applied outcome named in `pendingBattle`.
+   */
+  const returnToCampaign = (): void => {
+    const campaign = store.getState().campaign;
+    if (!campaign) return;
+    void router.push(
+      `/gameplay/campaigns/${campaign.id}?pendingBattle=${outcome.matchId}`,
+    );
   };
 
   /**
@@ -424,11 +372,7 @@ export default function PostBattleReviewPage(): React.ReactElement {
     try {
       if (ok) {
         setApplied(true);
-        const campaign = store.getState().campaign;
-        if (campaign) {
-          const target = `/gameplay/campaigns/${campaign.id}?pendingBattle=${outcome.matchId}`;
-          void router.push(target);
-        }
+        returnToCampaign();
       } else {
         // The store stamps the latest error onto outcomeApplyErrors;
         // we surface a generic "still failing" hint here. The detailed

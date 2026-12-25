@@ -13,6 +13,7 @@ import {
   InfantryArmorKit,
   InfantrySpecialization,
 } from '@/types/unit/PersonnelInterfaces';
+import { platoonMovement } from '@/utils/construction/infantry/libraryMapping';
 import { HEAVY_WEAPON_MOTIVES } from '@/utils/construction/infantry/platoonComposition';
 import {
   getInfantryWeaponTable,
@@ -43,8 +44,7 @@ const SNEAK_KIT_VALUES = new Set<string>([
 export interface InfantryPlatoonControls {
   infantryMotive: InfantryMotive;
   platoonComposition: IPlatoonComposition;
-  groundMP: number;
-  jumpMP: number;
+  movement: ReturnType<typeof platoonMovement>;
   handleMotiveChange: (event: ChangeEvent<HTMLSelectElement>) => void;
   handleSquadsChange: (count: number) => void;
   handleTroopersPerSquadChange: (count: number) => void;
@@ -115,8 +115,8 @@ export function useInfantryPlatoonControls(
   const secondaryWeapon = useInfantryStore((s) => s.secondaryWeapon);
   const secondaryWeaponCount = useInfantryStore((s) => s.secondaryWeaponCount);
   const [troopersRefusal, setTroopersRefusal] = useState<string>();
-  const groundMP = useInfantryStore((s) => s.groundMP);
-  const jumpMP = useInfantryStore((s) => s.jumpMP);
+  const state = useInfantryStore((s) => s);
+  const movement = useMemo(() => platoonMovement(state), [state]);
   const setInfantryMotive = useInfantryStore((s) => s.setInfantryMotive);
   const setPlatoonComposition = useInfantryStore(
     (s) => s.setPlatoonComposition,
@@ -174,8 +174,7 @@ export function useInfantryPlatoonControls(
   return {
     infantryMotive,
     platoonComposition,
-    groundMP,
-    jumpMP,
+    movement,
     handleMotiveChange,
     handleSquadsChange,
     handleTroopersPerSquadChange,

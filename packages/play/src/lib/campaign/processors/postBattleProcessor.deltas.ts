@@ -19,8 +19,10 @@ import type { IPilot } from '@/types/pilot/PilotInterfaces';
 import type { IUnitReport } from '@/utils/gameplay/postBattleReport';
 
 import { readDeltaExitReason } from '@/lib/battle-session/outcome/deltaExitReason';
+import { mechCrewOf } from '@/lib/campaign/personnel/knownMechCrews';
 import { fightingCrew, seatState } from '@/lib/campaign/personnel/vehicleCrew';
 import { buildPilotLookup } from '@/lib/campaign/utils/pilotLookup';
+import { CampaignPersonnelRole } from '@/types/campaign/enums/CampaignPersonnelRole';
 import { PilotFinalStatus } from '@/types/combat/CombatOutcome';
 import { battleResultForSide } from '@/types/gameplay/BattleResult';
 import { GameSide } from '@/types/gameplay/GameSessionInterfaces';
@@ -228,9 +230,10 @@ export function applyOutcomeDeltas({
             units.find((unit) => unit.unitId === rosterUnitId),
             roster,
           ).map(({ pilotId }) => pilotId);
-    // Undefined for a vehicle; a 'Mech since refitted to one seat has null.
+    const limits = campaign.unitMaxStates?.[rosterUnitId];
     const isMech =
-      campaign.unitMaxStates?.[rosterUnitId]?.mechCrew !== undefined;
+      limits?.crewRole === CampaignPersonnelRole.PILOT ||
+      mechCrewOf(limits) !== undefined;
     for (const [place, memberId] of aboard.entries()) {
       const member = entriesByPilotId.get(memberId);
       if (!member || trackedIds.has(memberId)) continue;

@@ -8,14 +8,20 @@ import type {
 } from '@/types/gameplay';
 import type { ICombatLog } from '@/types/gameplay/GameSessionStateTypes';
 
-import { GameEventType, GameSide, type SideRecord } from '@/types/gameplay';
+import { GameEventType, GameSide } from '@/types/gameplay';
 
 import { artilleryWeapon } from './artilleryWeapons';
 
-/** The battle rules that give a side its battery; a third side has none. */
-export const SUPPORT_RULES: Readonly<SideRecord<string>> = {
+/** The battle rule that gives each side its battery. */
+export const SUPPORT_RULES: Readonly<Record<GameSide, string>> = {
   [GameSide.Player]: 'player_artillery_support',
   [GameSide.Opponent]: 'opponent_artillery_support',
+  [GameSide.Third]: 'side-3_artillery_support',
+  [GameSide.Fourth]: 'side-4_artillery_support',
+  [GameSide.Fifth]: 'side-5_artillery_support',
+  [GameSide.Sixth]: 'side-6_artillery_support',
+  [GameSide.Seventh]: 'side-7_artillery_support',
+  [GameSide.Eighth]: 'side-8_artillery_support',
 };
 
 /** The battery's gun as every order and event names it. */
@@ -27,7 +33,7 @@ export const SUPPORT_GUN = {
 export const SUPPORT_SHELLS = 6;
 export const SUPPORT_GUNNERY = 4;
 
-/** Whether either side of a battle with these rules has a battery. */
+/** Whether any side of a battle with these rules has a battery. */
 export const bringsSupport = (rules: readonly string[] | undefined): boolean =>
   Object.values(SUPPORT_RULES).some((rule) => rules?.includes(rule));
 

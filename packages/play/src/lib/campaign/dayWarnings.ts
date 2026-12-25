@@ -28,6 +28,7 @@ import {
 } from './contracts/contractBattles';
 import { isFirstOfMonth } from './dayPipeline';
 import { isPrisonerEventDay } from './events/prisoner/prisonerEventProcessor';
+import { openCaptiveOffer } from './prisoners/captives';
 import { openPrisonerDecision } from './prisoners/decisions';
 import { createDailyCostsProcessor } from './processors/dailyCostsProcessor';
 import { createFinancialProcessor } from './processors/financialProcessor';
@@ -206,7 +207,8 @@ function ransomWarnings(
     href: `/gameplay/campaigns/${campaign.id}/personnel`,
     linkLabel: 'Open Personnel',
   });
-  const { prisonerRansomOffer: theirs, capturedRansomOffer: ours } = campaign;
+  const theirs = campaign.prisonerRansomOffer;
+  const ours = openCaptiveOffer(campaign);
   return [
     ...(theirs && lapses(theirs.offeredOn)
       ? [

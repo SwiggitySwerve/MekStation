@@ -26,6 +26,11 @@ import type { IUnitMaxState } from '@/types/campaign/UnitCombatState';
 
 import { adaptAssignedConstruction } from '@/engine/adapters/adaptAssignedDesign';
 import { adaptUnit } from '@/engine/adapters/CompendiumAdapter';
+import {
+  lacksMechCrew,
+  rememberMechCrew,
+  withMechCrewAsSaved,
+} from '@/lib/campaign/personnel/knownMechCrews';
 import { isVehicleTrade } from '@/lib/campaign/personnel/vehicleCrew';
 import {
   designCrewSize,
@@ -36,7 +41,6 @@ import { refMatchesRecordedSource } from '@/lib/campaign/readiness/rosterDesignR
 import { getCanonicalUnitService } from '@/services/units/CanonicalUnitService';
 import { isCustomCombatReference } from '@/services/units/customCombatDefinition';
 import { customCombatVersionReader } from '@/services/units/customCombatVersionReader';
-import { CampaignPersonnelRole } from '@/types/campaign/enums/CampaignPersonnelRole';
 import { parseRosterUnitSource } from '@/types/campaign/RosterUnitSource';
 import { VTOLLocation } from '@/types/construction/UnitLocation';
 import { ammoCapacityByBin } from '@/types/gameplay/AmmoTypes';
@@ -271,8 +275,8 @@ async function movementOf(
 
 /**
  * A saved entry given the price, upkeep facts, 'Mech engine part, suit part
- * (with the part prices that go with it), crew trade, vehicle crew size,
- * 'Mech crew or design movement it lacks, else null.
+ * (with the part prices that go with it), crew trade, vehicle crew size or
+ * design movement it lacks, else null.
  * Limits and a saved price are kept; a saved custom version is read at that
  * version.
  */
@@ -293,17 +297,20 @@ async function withMissingFacts(
     (saved.upkeep.infantryMotion || !platoon);
   const still = lacksMovement(limits);
   const uncounted =
-    (isVehicleTrade(limits.crewRole) && limits.crewSize === undefined) ||
-    (limits.crewRole === CampaignPersonnelRole.PILOT &&
-      limits.mechCrew === undefined);
+    isVehicleTrade(limits.crewRole) && limits.crewSize === undefined;
   const unfed = lacksFacilities(limits);
-  if (!unitRef || (priced && limits.crewRole && !uncounted && !unfed && !still))
-    return null;
+  const whole = priced && limits.crewRole && !uncounted && !unfed && !still;
+  // The server cannot read an unlinked custom design, so none is seated here.
+  const seatsUnread = unit.unitSource !== 'custom' && lacksMechCrew(limits);
+  if (!unitRef || (whole && !seatsUnread)) return null;
   try {
     const design = await readUnitDesign({ unitRef, sourceVersion }, readCustom);
     await loadCrewCatalog(design);
     const { newPrice, crewRole, crewSize, mechCrew, ...facilities } =
       designFacts(design);
+    const seats = unit.unitSource === 'custom' ? undefined : mechCrew;
+    rememberMechCrew(limits, seats);
+    if (whole) return null;
     const { enginePart = saved?.enginePart, upkeep = saved?.upkeep } =
       newPrice ?? {};
     // Nothing new to add when neither can be read from the design.
@@ -328,21 +335,20 @@ async function withMissingFacts(
       ? await movementOf(unit, limits, readCustom)
       : undefined;
     const size = limits.crewSize === undefined ? crewSize : undefined;
-    const seats = limits.mechCrew === undefined ? mechCrew : undefined;
     const counted =
       lacksFacilities({ ...limits, crewRole: limits.crewRole ?? trade }) &&
       Object.keys(facilities).length > 0;
-    return price || trade || size || seats !== undefined || counted || movement
-      ? {
-          ...limits,
-          ...movement,
-          ...(price && { newPrice: price }),
-          ...(trade && { crewRole: trade }),
-          ...(size && { crewSize: size }),
-          ...(seats !== undefined && { mechCrew: seats }),
-          ...(counted && facilities),
-        }
-      : null;
+    if (!price && !trade && !size && !counted && !movement) return null;
+    const next: IUnitMaxState = {
+      ...limits,
+      ...movement,
+      ...(price && { newPrice: price }),
+      ...(trade && { crewRole: trade }),
+      ...(size && { crewSize: size }),
+      ...(counted && facilities),
+    };
+    rememberMechCrew(next, seats);
+    return next;
   } catch (error) {
     logger.warn('Could not read the price and trade of a campaign unit', {
       unitRef,
@@ -356,8 +362,8 @@ async function withMissingFacts(
  * Resolve maxima for every roster unit that has no entry yet.
  *
  * Returns newly resolved entries, and verified entries that lacked a new price,
- * a 'Mech engine part, a suit part, a crew trade, a vehicle's crew size, a
- * 'Mech's crew or the design's movement, with their maxima unchanged. Units that cannot be resolved are absent from the result.
+ * a 'Mech engine part, a suit part, a crew trade, a vehicle's crew size or the
+ * design's movement, with their maxima unchanged. Units that cannot be resolved are absent from the result.
  */
 export async function resolveMissingUnitMaxStates(
   units: readonly IMaxStateRosterUnit[],
@@ -471,11 +477,12 @@ async function nextAssignedLimits(
     return resolveUnitMaxState(unit);
   }
   if (answer.kind === 'bound') {
-    const next = await limitsFromAssignedCopy(unit, answer);
+    const read = await limitsFromAssignedCopy(unit, answer);
+    if (!read || !limits) return read;
+    const next = withMechCrewAsSaved(limits, read);
+    rememberMechCrew(limits, read.mechCrew);
     // Equal values need no write: a write on load moves the campaign head.
-    return next &&
-      limits &&
-      limits.unitId === unit.unitId &&
+    return limits.unitId === unit.unitId &&
       (!limits.assignedCopy ||
         (matchesAssignedMaxima(unit, limits) &&
           limits.assignedCopy.digest === answer.digest)) &&

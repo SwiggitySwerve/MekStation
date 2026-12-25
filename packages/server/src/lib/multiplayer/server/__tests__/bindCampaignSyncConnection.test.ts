@@ -1906,6 +1906,52 @@ describe('bindCampaignSyncConnection', () => {
     );
     expect(picks()).toMatchObject({ pid_guest: 'force-host' });
 
+    // The host's ground reaches everybody, with no pick changed; only the
+    // host's own pick can set it or take it back.
+    const heardGrounds = () =>
+      guestSocket.sent.flatMap((raw) => {
+        const frame = raw as { kind?: string; role?: string; ground?: string };
+        return frame.kind === 'CampaignParticipation'
+          ? [[frame.role, frame.ground]]
+          : [];
+      });
+    const said = async (
+      ...pick: Parameters<typeof send>
+    ): Promise<ReturnType<typeof heardGrounds>> => {
+      guestSocket.sent.length = 0;
+      await send(...pick);
+      return heardGrounds().sort();
+    };
+    const woods = [
+      ['guest', undefined],
+      ['host', 'Heavy Woods'],
+    ];
+    const byDefault = { asDefault: true };
+    expect(
+      await said(hostSocket, 'pid_host', 'force-guest', {
+        ...byDefault,
+        ground: 'Heavy Woods',
+      }),
+    ).toEqual(woods);
+    expect(
+      await said(guestSocket, 'pid_guest', undefined, {
+        ...byDefault,
+        ground: 'Clear',
+      }),
+    ).toEqual(woods);
+    await send(hostSocket, 'pid_host', 'force-host', {
+      forPlayerId: 'pid_guest',
+    });
+    expect(await said(guestSocket, 'pid_guest', undefined, byDefault)).toEqual(
+      woods,
+    );
+    expect(
+      await said(hostSocket, 'pid_host', 'force-guest', byDefault),
+    ).toEqual([
+      ['guest', undefined],
+      ['host', undefined],
+    ]);
+
     // Removing a player frees their force for the others.
     await registry.get('match-campaign')?.host.applyHostIntent({
       kind: 'RemoveParticipant',

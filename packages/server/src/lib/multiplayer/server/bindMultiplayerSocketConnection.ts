@@ -1,4 +1,7 @@
-import { intentRefusalMessage } from '@/lib/multiplayer/server/intentRefusal';
+import {
+  intentRefusalMessage,
+  SETTLING_REFUSAL,
+} from '@/lib/multiplayer/server/intentRefusal';
 import {
   ClientMessageSchema,
   HEARTBEAT_TIMEOUT_MS,
@@ -50,6 +53,8 @@ export interface IMatchHostRegistryLike {
    * is known and must close with MATCH_QUARANTINED.
    */
   isQuarantined?(matchId: string): boolean;
+  /** Whether the server is fighting this battle itself. */
+  isSettling?(matchId: string): boolean;
 }
 
 export interface IBindMultiplayerSocketConnectionDeps {
@@ -59,7 +64,7 @@ export interface IBindMultiplayerSocketConnectionDeps {
   diceSeed?: number;
   connectionKey?: string;
   registry?:
-    | Pick<MatchHostRegistry, 'getOrCreate' | 'isQuarantined'>
+    | Pick<MatchHostRegistry, 'getOrCreate' | 'isQuarantined' | 'isSettling'>
     | IMatchHostRegistryLike;
   logger?: Pick<Console, 'error' | 'warn' | 'log'>;
 }
@@ -373,13 +378,14 @@ async function dispatchEnvelope({
 }
 
 /**
- * WHAT: picks MATCH_QUARANTINED or UNKNOWN_MATCH when getOrCreate is null.
+ * WHAT: picks MATCH_SETTLING, MATCH_QUARANTINED or UNKNOWN_MATCH when getOrCreate is null.
  * WHY: a quarantined match is known and must not be described as missing.
  */
 function refusalForMissingHost(
   registry: IBindMultiplayerSocketConnectionDeps['registry'],
   matchId: string,
 ): { readonly code: IErrorCode; readonly reason: string } {
+  if (registry?.isSettling?.(matchId) === true) return SETTLING_REFUSAL;
   const check = registry?.isQuarantined;
   if (typeof check === 'function' && check(matchId)) {
     return { code: 'MATCH_QUARANTINED', reason: 'match-quarantined' };

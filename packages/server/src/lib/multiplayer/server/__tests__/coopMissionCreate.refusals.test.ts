@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
 import { z } from 'zod';
 
+import { battleConditions } from '@/constants/scenario/battleConditions';
 import * as selector from '@/lib/campaign/encounter/battleOpponents';
 import {
   readCampaign,
@@ -203,6 +204,34 @@ describe('co-op mission create refusals leave durable state unchanged', () => {
     });
     expect(fixture.census()).toEqual(before);
     expect(getMatchHostRegistry().size()).toBe(0);
+  });
+
+  it('refuses a tank in toxic air and says why', async () => {
+    await fixture.close();
+    fixture = await openRouteFixture({
+      firstUnitRef: 'vehicles:manticore-heavy-tank',
+    });
+    const inAir = (air: Parameters<typeof battleConditions>[0]) =>
+      post(
+        {
+          ...fixture.request,
+          config: {
+            ...fixture.request.config,
+            environmentalConditions: battleConditions(air),
+          },
+        },
+        fixture.host,
+      );
+    const response = await inAir({ taint: 'toxic' });
+    expect(response.status).toBe(409);
+    expect(response.body).toMatchObject({
+      code: 'COOP_MISSION_UNIT_NOT_READY',
+      error: expect.stringMatching(
+        /cannot fight in toxic air: it has no environmental sealing\.$/,
+      ),
+    });
+    expect(getMatchHostRegistry().size()).toBe(0);
+    expect((await inAir({ atmosphere: 'thin' })).status).toBe(201);
   });
 
   it('refuses a deploying unit with a broken cockpit and says why', async () => {

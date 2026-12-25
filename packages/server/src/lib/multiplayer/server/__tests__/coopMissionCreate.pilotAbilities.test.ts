@@ -8,6 +8,7 @@ import assert from 'node:assert/strict';
 import { getSQLiteService } from '@/services/persistence/SQLiteService';
 import { getPilotRepository } from '@/services/pilots';
 import { applyCampaignPilotRecords } from '@/services/pilots/campaignPilotRecords';
+import { CampaignPersonnelRole } from '@/types/campaign/enums/CampaignPersonnelRole';
 
 import { coopUnitIdentity } from '../coopMissionAdmission';
 import {
@@ -189,7 +190,7 @@ it('sends the pilots of a campaign with Toughness out with their score', async (
 it("sends the named seats of host's and guest's 'Mechs out with their own skills", async () => {
   const tripod = {
     unitRef: 'ares-ars-v1-zeus',
-    mechCrew: 'SUPERHEAVY_TRIPOD' as const,
+    crewRole: CampaignPersonnelRole.PILOT,
     recruit: { gunnery: 5, piloting: 2 },
   };
   fixture = await openRevisionFixture(() => ({

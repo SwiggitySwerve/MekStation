@@ -28,7 +28,8 @@ import { RECONNECT_GRACE_MS } from '@/types/multiplayer/Protocol';
  */
 export interface IPendingPeerEntry {
   readonly playerId: string;
-  readonly slotId: string;
+  /** Every seat of the player: several for friends at one computer. */
+  readonly slotIds: readonly string[];
   /** Wall-clock ms (from `Date.now()`) when this peer's grace expires. */
   readonly expiresAt: number;
 }
@@ -51,8 +52,7 @@ export class PendingPeerTracker {
   /**
    * Map keyed by `playerId` because reconnect lookup is always
    * "did this verified socket-identity have a pending seat?". A player
-   * is in at most one seat per match (the lobby state machine enforces
-   * uniqueness), so per-player keys are unambiguous.
+   * may hold several seats; they are awaited together, under one timer.
    */
   private readonly entries = new Map<string, IInternalEntry>();
 
@@ -78,7 +78,7 @@ export class PendingPeerTracker {
    */
   markPending = (
     playerId: string,
-    slotId: string,
+    slotIds: readonly string[],
     onTimeout: IPendingTimeoutHandler,
   ): IPendingPeerEntry => {
     const existing = this.entries.get(playerId);
@@ -95,7 +95,7 @@ export class PendingPeerTracker {
       try {
         onTimeout({
           playerId: entry.playerId,
-          slotId: entry.slotId,
+          slotIds: entry.slotIds,
           expiresAt: entry.expiresAt,
         });
       } catch {
@@ -108,12 +108,12 @@ export class PendingPeerTracker {
     }
     const entry: IInternalEntry = {
       playerId,
-      slotId,
+      slotIds,
       expiresAt,
       timer,
     };
     this.entries.set(playerId, entry);
-    return { playerId, slotId, expiresAt };
+    return { playerId, slotIds, expiresAt };
   };
 
   /**
@@ -148,7 +148,7 @@ export class PendingPeerTracker {
     for (const e of Array.from(this.entries.values())) {
       out.push({
         playerId: e.playerId,
-        slotId: e.slotId,
+        slotIds: e.slotIds,
         expiresAt: e.expiresAt,
       });
     }

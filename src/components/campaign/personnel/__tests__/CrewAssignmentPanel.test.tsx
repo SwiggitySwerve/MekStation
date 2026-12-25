@@ -1,12 +1,13 @@
 /** The Assignment tab over the live campaign roster. */
 import '@testing-library/jest-dom';
-import { fireEvent, render, screen } from '@testing-library/react';
+import { act, fireEvent, render, screen } from '@testing-library/react';
 import React from 'react';
 
 import type { IRosterUnitProjection } from '@/types/campaign/RosterUnitProjection';
 
+import { rememberMechCrew } from '@/lib/campaign/personnel/knownMechCrews';
+import { rosterWithoutUnit } from '@/lib/campaign/personnel/pilotSeats';
 import { assignCampaignPilot } from '@/stores/campaign/campaignPilotAssignment';
-import { rosterWithoutUnit } from '@/stores/campaign/unitMarketActions';
 import { useCampaignPersistenceStore } from '@/stores/campaign/useCampaignPersistenceStore';
 import { useCampaignRosterStore } from '@/stores/campaign/useCampaignRosterStore';
 import {
@@ -248,6 +249,32 @@ it('crews a vehicle: a second seat, the driver first, and taking one out', () =>
   ]);
 });
 
+it("offers an older 'Mech's seats as soon as its design is read", () => {
+  addUnit('console');
+  const limits = {
+    unitId: 'console',
+    maxArmorPerLocation: {},
+    maxStructurePerLocation: {},
+    maxAmmoPerBin: {},
+    crewRole: CampaignPersonnelRole.PILOT,
+  };
+  campaignStore()
+    .getState()
+    .updateCampaign({ unitMaxStates: { console: limits } });
+  roster().assignPilot('console', 'ann');
+  render(<CrewAssignmentPanel pilotId="bo" />);
+  expect(screen.queryByTestId('assign-button-console')).not.toBeInTheDocument();
+
+  act(() => rememberMechCrew(limits, 'COMMAND_CONSOLE'));
+  expect(screen.getByText('1 of 2 Seats Taken')).toBeInTheDocument();
+  fireEvent.click(screen.getByTestId('assign-button-console'));
+  expect(roster().units[0].crewIds).toEqual(['bo']);
+  render(<UnitPilotPicker unitId="console" />);
+  expect(screen.getByTestId('unit-crew')).toHaveTextContent(
+    /ann.*Pilot.*bo.*Commander/,
+  );
+});
+
 it("drops one person's refusal when the side panel shows the next", () => {
   addUnit('one');
   roster().applyPilotPatches(
@@ -267,4 +294,25 @@ it("drops one person's refusal when the side panel shows the next", () => {
     'true',
   );
   expect(screen.queryByText('ann cannot deploy.')).not.toBeInTheDocument();
+});
+
+it('names the free seats of an older ’Mech once its design has been read', () => {
+  addUnit('tripod');
+  const limits = {
+    unitId: 'tripod',
+    maxArmorPerLocation: {},
+    maxStructurePerLocation: { head: 4 },
+    maxAmmoPerBin: {},
+    crewRole: CampaignPersonnelRole.PILOT,
+  };
+  campaignStore()
+    .getState()
+    .updateCampaign({ unitMaxStates: { tripod: limits } });
+  roster().assignPilot('tripod', 'ann');
+  render(<UnitPilotPicker unitId="tripod" />);
+  expect(screen.getByText('ann is assigned to Atlas tripod.')).toBeVisible();
+  act(() => rememberMechCrew(limits, 'TRIPOD'));
+  expect(screen.getByTestId('unit-crew')).toHaveTextContent(
+    /Gunner\s*Empty: uses the pilot's skills/,
+  );
 });
