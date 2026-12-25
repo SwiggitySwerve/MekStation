@@ -1,6 +1,7 @@
 import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 
 import { HomeDoorControl } from '../HomeDoorControl';
+import { HomeNetworkSelect } from '../HomeNetworkSelect';
 
 const addresses = [
   { name: 'eno1', address: '192.168.1.20' },
@@ -89,6 +90,18 @@ describe('in a battle somebody else has become the host of', () => {
     }
     expect(fetchMock).not.toHaveBeenCalled();
   });
+});
+
+it('leaves no gap for the choice of network when there is only one', () => {
+  render(
+    <HomeNetworkSelect
+      addresses={addresses.slice(0, 1)}
+      picked=""
+      onPick={jest.fn()}
+      inRow
+    />,
+  );
+  expect(document.body.firstElementChild).toBeEmptyDOMElement();
 });
 
 it('asks which network when there are several, then shows the code', async () => {

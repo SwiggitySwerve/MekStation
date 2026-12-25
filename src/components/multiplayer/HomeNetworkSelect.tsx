@@ -26,7 +26,7 @@ export function HomeNetworkSelect({
   if (addresses.length === 0)
     return <span>This computer has no home network address.</span>;
   if (addresses.length === 1) return null;
-  return (
+  const select = (
     <Select
       {...(inRow
         ? { 'aria-label': 'Network', variant: 'compact' }
@@ -40,4 +40,5 @@ export function HomeNetworkSelect({
       }))}
     />
   );
+  return inRow ? <div className="w-72 max-w-full">{select}</div> : select;
 }
