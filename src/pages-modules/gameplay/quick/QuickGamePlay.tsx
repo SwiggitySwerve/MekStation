@@ -11,8 +11,8 @@ import { HeatSign } from '@/components/gameplay/HeatSign';
 import { Badge, Button, Card, LoadingState, Notice } from '@/components/ui';
 import { AppIcon } from '@/components/ui/AppIcon';
 import {
-  gameSessionHref,
   navigateToGameSession,
+  prefetchGameSession,
 } from '@/lib/battle-session/tacticalNavigation';
 import { GameSession } from '@/pages-modules/gameplay/games/GameSessionLoader';
 import { useGameplaySelector } from '@/stores/useGameplayStore';
@@ -191,11 +191,9 @@ export function QuickGamePlay(): React.ReactElement {
     };
     const open = async () => {
       const options = { spectator: tacticalSpectator };
-      // The page's files first: a route change that lasts longer than a few
-      // seconds turns into a full page load, which starts over.
-      await Promise.resolve(
-        router.prefetch(gameSessionHref(tacticalSessionId, options)),
-      ).catch(() => undefined);
+      await prefetchGameSession(tacticalSessionId, router, options).catch(
+        () => undefined,
+      );
       if (requestedRoute.current !== request) return;
       const navigated = await navigateToGameSession(
         tacticalSessionId,

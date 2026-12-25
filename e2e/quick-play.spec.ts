@@ -406,10 +406,6 @@ test.describe('Quick Play On A Slow Link', () => {
     { tag: ['@smoke', '@game'] },
     async ({ page }) => {
       test.setTimeout(120_000);
-      await page.route('**/_next/static/**/*.js', async (route) => {
-        await new Promise((resolve) => setTimeout(resolve, 3500));
-        await route.continue();
-      });
       const loads: string[] = [];
       page.on('request', (request) => {
         if (
@@ -418,7 +414,22 @@ test.describe('Quick Play On A Slow Link', () => {
         )
           loads.push(new URL(request.url()).pathname);
       });
-      await startInteractiveQuickSkirmish(page, [/Atlas AS7-D/i], 42);
+      await startInteractiveQuickSkirmish(
+        page,
+        [/Atlas AS7-D/i],
+        42,
+        async () => {
+          // Every request from here on takes longer than a route change may.
+          const session = await page.context().newCDPSession(page);
+          await session.send('Network.enable');
+          await session.send('Network.emulateNetworkConditions', {
+            offline: false,
+            latency: 3500,
+            downloadThroughput: -1,
+            uploadThroughput: -1,
+          });
+        },
+      );
       expect(loads).toEqual(['/gameplay/quick']);
     },
   );

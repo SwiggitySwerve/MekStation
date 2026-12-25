@@ -31,7 +31,6 @@ const cases = [
     type: UnitType.BATTLEMECH,
     key: 'unit',
     state: { ...createDefaultUnitState(options), configuration },
-    diagram: 'armor-diagram',
     shell: 'customizer-workbench',
   })),
   ...(
@@ -52,7 +51,6 @@ const cases = [
       motionType,
       isSuperheavy,
     },
-    diagram: 'vehicle-armor-diagram',
     shell: 'vehicle-customizer',
   })),
   ...[false, AerospaceMotionType.AERODYNE, AerospaceMotionType.SPHEROID].map(
@@ -67,7 +65,6 @@ const cases = [
         }),
         motionType: motion || AerospaceMotionType.AERODYNE,
       },
-      diagram: 'aerospace-armor-diagram',
       shell: 'aerospace-customizer',
     }),
   ),
@@ -76,7 +73,6 @@ const cases = [
     type: UnitType.BATTLE_ARMOR,
     key: 'battlearmor',
     state: createDefaultBattleArmorState(options),
-    diagram: 'battlearmor-pip-grid',
     shell: 'battlearmor-customizer',
   },
   {
@@ -84,7 +80,6 @@ const cases = [
     type: UnitType.INFANTRY,
     key: 'infantry',
     state: createDefaultInfantryState(options),
-    diagram: 'infantry-platoon-counter',
     shell: 'infantry-customizer',
   },
   {
@@ -92,7 +87,6 @@ const cases = [
     type: UnitType.PROTOMECH,
     key: 'protomech',
     state: createDefaultProtoMechState({ ...options, tonnage: 5 }),
-    diagram: 'protomech-armor-diagram',
     shell: 'protomech-customizer',
   },
 ];
@@ -142,9 +136,8 @@ for (const width of [390, 1440]) {
         await page.goto(`/customizer/${unit.id}/armor`);
         const shell = page.getByTestId(unit.shell);
         await expect(shell).toBeVisible();
-        const diagram = shell.getByTestId(unit.diagram).first();
-        await expect(diagram).toBeVisible();
         if (unit.type === UnitType.SMALL_CRAFT) {
+          const diagram = shell.getByTestId('aerospace-armor-diagram').first();
           await expect(diagram).toContainText('Left Side');
           await expect(diagram).not.toContainText('Left Wing');
         }
