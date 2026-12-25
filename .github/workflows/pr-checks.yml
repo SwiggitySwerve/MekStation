@@ -629,6 +629,9 @@ jobs:
     steps:
       - name: Checkout code
         uses: actions/checkout@v6
+        with:
+          # HEAD^1 is the base that the model tests are chosen against.
+          fetch-depth: 2
 
       - name: Setup Node + caches + install deps
         uses: ./.github/actions/setup-node-and-install
@@ -700,14 +703,22 @@ jobs:
       # Validation runs them (gallery-model-tests). No Actions cache: the pack
       # is 1.7 GB and the cache holds 10 GB for the whole repository. Last, so
       # nothing before it sees the pack.
-      - name: Fetch the miniature model pack
+      # A pull request runs the files its change can reach, often none, and then
+      # needs no pack. Every other run runs them all.
+      - name: Choose the miniature model tests
+        id: model-tests
         if: ${{ !cancelled() && needs.detect-changes.outputs.miniatures == 'true' }}
+        run: node scripts/ci/reached-model-tests.mjs --out "$RUNNER_TEMP/model-tests.txt"
+
+      - name: Fetch the miniature model pack
+        if: ${{ !cancelled() && needs.detect-changes.outputs.miniatures == 'true' && steps.model-tests.outputs.count != '0' }}
         run: npm run miniatures:fetch
 
       - name: Miniature model tests
-        if: ${{ !cancelled() && needs.detect-changes.outputs.miniatures == 'true' }}
+        if: ${{ !cancelled() && needs.detect-changes.outputs.miniatures == 'true' && steps.model-tests.outputs.count != '0' }}
         run: >-
           node scripts/ci/miniature-model-tests.mjs --part pr
+          --only "$RUNNER_TEMP/model-tests.txt"
           -- --ci --cacheDirectory=.jest-cache --maxWorkers=4
         # The same env as "Run package tests": these are unit files run a
         # second time with the model pack present.
