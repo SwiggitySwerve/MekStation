@@ -75,16 +75,14 @@ export const BIOWARE_SPAS: readonly ISPADefinition[] = [
   }),
   bioware({
     id: 'cyber_imp_audio',
-    missingSystem: 'sensors',
     displayName: 'Sensory Implant: Enhanced Audio',
-    description: 'Functions as a 2-hex active probe for infantry detection.',
+    description: 'Infantry: the platoon has an active probe of 2 hexes.',
     pipelines: ['sensors'],
   }),
   bioware({
     id: 'cyber_imp_visual',
-    missingSystem: 'sensors',
     displayName: 'Sensory Implant: IR/EM Optical',
-    description: 'Functions as a 2-hex active probe for infantry.',
+    description: 'Infantry: the platoon has an active probe of 2 hexes.',
     pipelines: ['sensors'],
   }),
   bioware({
