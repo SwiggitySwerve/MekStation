@@ -327,6 +327,7 @@ const ammoConstructionInitSchema = z
         'armor-piercing',
         'artemis-capable',
         'artemis-v-capable',
+        'fragmentation',
         'narc-capable',
         'semi-guided',
       ])

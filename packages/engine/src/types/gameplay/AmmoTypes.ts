@@ -12,6 +12,7 @@ export type AmmoMunition =
   | 'armor-piercing'
   | 'artemis-capable'
   | 'artemis-v-capable'
+  | 'fragmentation'
   | 'narc-capable'
   | 'semi-guided';
 
@@ -35,7 +36,7 @@ export interface IAmmoConstructionData {
   readonly isExplosive: boolean;
   /** The one-shot weapon this round belongs to. No other weapon can use it. */
   readonly weaponId?: string;
-  /** The guidance its missiles take. Absent on every other round. */
+  /** What its rounds are made to do. Absent on ordinary ones. */
   readonly munition?: AmmoMunition;
 }
 

@@ -4,7 +4,7 @@
  * `battlearmor/squadFire.ts` and `infantry/platoonDamage.ts`; this file picks
  * between them for battles, the simulator and the previews alike.
  */
-import type { IUnitGameState } from '@/types/gameplay';
+import type { IAmmoSlotState, IUnitGameState } from '@/types/gameplay';
 import type { ISmallUnitWeaponFacts } from '@/types/gameplay/SmallUnitWeaponTypes';
 
 import { RangeBracket } from '@/types/gameplay/HexGridInterfaces';
@@ -23,6 +23,7 @@ import {
 } from './clusterWeapons/missileRack';
 import { impDisabledTroopers } from './damage/improvedMagneticPulse';
 import { damageAtRange } from './damage/rangeDamage';
+import { isFragmentationBin } from './fragmentation';
 import { sameHexFire } from './infantry/closeCombat';
 import {
   platoonCasualties,
@@ -51,6 +52,8 @@ interface ISmallUnitShot {
     readonly shortRange?: number;
     readonly mediumRange?: number;
   };
+  /** The bin the shot draws from, where the weapon has one. */
+  readonly round?: IAmmoSlotState | null;
   readonly shotsFired: number;
   readonly clusterRound: boolean;
   readonly distance: number;
@@ -80,7 +83,8 @@ export function troopersAlive(unit: Combatant): number {
  * Damage groups of a hit, each with its own location. On a platoon a group is
  * the points before open terrain and armor (`gameSessionSmallUnitResolution`).
  * Undefined when neither side needs these rules, or for a field gun or a
- * marking weapon, which fire as on any other unit.
+ * marking weapon, which fire as on any other unit. Fragmentation missiles are
+ * settled here for every target: nothing of them needs a cluster roll or AMS.
  */
 export function smallUnitDamageGroups(
   shot: ISmallUnitShot,
@@ -148,6 +152,7 @@ export function smallUnitDamageGroups(
       : groups;
   }
 
+  if (isFragmentationBin(shot.round)) return [platoon ? shot.weapon.damage : 0];
   if (!platoon || shot.weapon.damage <= 0) return undefined;
   return [pointsOnPlatoon(shot, shot.weapon.damage * shot.shotsFired, platoon)];
 }

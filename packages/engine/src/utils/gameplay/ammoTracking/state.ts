@@ -222,7 +222,21 @@ export function hasBinFor(
   );
 }
 
-/** Loose inferno missiles, counted one by one, for any standard SRM rack. */
+/**
+ * Missiles that come loose, counted one by one, for any standard rack of their
+ * family: `srm-inferno`, `lrm-fragmentation`.
+ */
+const LOOSE_MISSILES = /^(lrm|srm)-(?:fragmentation|inferno)$/;
+
+/** The family of rack that fires the bin's loose missiles, `LRM` or `SRM`. */
+export function looseMissiles(
+  bin: Pick<IAmmoSlotState, 'weaponType'>,
+): string | undefined {
+  return LOOSE_MISSILES.exec(
+    normalizeAmmoWeaponType(bin.weaponType),
+  )?.[1]?.toUpperCase();
+}
+
 export function isInfernoBin(bin: Pick<IAmmoSlotState, 'weaponType'>): boolean {
   return normalizeAmmoWeaponType(bin.weaponType) === 'srm-inferno';
 }
@@ -249,10 +263,13 @@ export function atmRound(
   return round?.toLowerCase() as AtmRound | undefined;
 }
 
-/** Tubes of a standard SRM launcher; a Streak launcher fires no infernos. */
-function srmTubes(weaponType: string): number | undefined {
-  const tubes = /^SRM:(\d+)$/.exec(ammunitionTypeOf(weaponType).group)?.[1];
-  return tubes === undefined ? undefined : Number(tubes);
+/**
+ * Tubes of a standard launcher of this family; a Streak launcher fires none of
+ * the loose missiles.
+ */
+function tubesOf(family: string, weaponType: string): number | undefined {
+  const [type, tubes] = ammunitionTypeOf(weaponType).group.split(':');
+  return type === family && tubes ? Number(tubes) : undefined;
 }
 
 /** What one round of a weapon takes from this bin: a missile for each tube. */
@@ -260,7 +277,8 @@ function takenPerRound(
   bin: Pick<IAmmoSlotState, 'weaponType'>,
   weaponType: string,
 ): number {
-  return isInfernoBin(bin) ? (srmTubes(weaponType) ?? 1) : 1;
+  const family = looseMissiles(bin);
+  return family ? (tubesOf(family, weaponType) ?? 1) : 1;
 }
 
 /** Rounds a weapon can still fire from a bin; a part of a salvo is none. */
@@ -291,8 +309,8 @@ export function heldRound(binType: string): string | undefined {
 
 /** Whether the bin's ammunition fits the weapon. */
 function isSameAmmunition(weaponType: string, binType: string): boolean {
-  if (isInfernoBin({ weaponType: binType }))
-    return srmTubes(weaponType) !== undefined;
+  const family = looseMissiles({ weaponType: binType });
+  if (family) return tubesOf(family, weaponType) !== undefined;
   const a = ammunitionTypeOf(weaponType);
   const b = ammunitionTypeOf(binType);
   const held = heldRound(binType);
