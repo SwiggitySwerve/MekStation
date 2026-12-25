@@ -387,7 +387,8 @@ function strikeVehicle(
       ? LANCE_PIERCE_CRITICAL_MODIFIER
       : physical
         ? 0
-        : humanTroCriticalModifier(params.attackerState, unit),
+        : humanTroCriticalModifier(params.attackerState, unit) +
+          (params.glancingModifier ?? 0),
   });
 }
 

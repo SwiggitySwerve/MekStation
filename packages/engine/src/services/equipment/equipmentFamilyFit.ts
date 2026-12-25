@@ -68,11 +68,13 @@ const AMMO_EXCLUSIONS = byId([
     coolant-pod-registry
     `,
   ],
-  // A second record of narc-ammo.
+  // A second record of narc-ammo, and rounds that name no launcher size: they
+  // hold one number of shots for every size, and the catalog has each size.
   [
     [...GROUND, ...AERO, UnitType.PROTOMECH, UnitType.BATTLE_ARMOR],
     `
-    narc-pods
+    narc-pods atm-standard-ammo atm-er-ammo atm-he-ammo lrm-ammo mrm-ammo
+    srm-ammo streak-srm-ammo
     `,
   ],
   // Its record has no weight per shot, so a suit with it cannot be weighed.

@@ -588,6 +588,31 @@ test.describe('touch without shortcuts', () => {
     await expect(laser).toHaveCount(0);
   });
 
+  test('a long name ends before the unassign icon @customizer', async ({
+    page,
+  }) => {
+    const route = await loadStock(page, 'Kingfisher X', 'X');
+    await page.goto(`${route.split('/').slice(0, 3).join('/')}/criticals`);
+    const laser = page
+      .getByRole('gridcell', {
+        name: 'Slot 4: Improved Heavy Medium Laser (Clan)',
+      })
+      .locator('visible=true');
+    for (const viewport of [
+      { width: 390, height: 844 },
+      { width: 1440, height: 900 },
+    ]) {
+      await page.setViewportSize(viewport);
+      const icon = laser.getByRole('button', { name: /^Unassign / });
+      if (!(await icon.isVisible())) await laser.tap();
+      const text = (await laser
+        .getByTitle('Improved Heavy Medium Laser (Clan)')
+        .boundingBox())!;
+      const glyph = (await icon.locator('svg').boundingBox())!;
+      expect(text.x + text.width).toBeLessThanOrEqual(glyph.x);
+    }
+  });
+
   test('battle armor equipment is reached and mounted from the Squad section @customizer', async ({
     page,
   }) => {

@@ -322,6 +322,14 @@ async function expectGuestDashboardSynced(page: Page): Promise<void> {
   await expect(page.getByTestId('host-command-authority-private')).toHaveCount(
     0,
   );
+  await expect(
+    page.getByText('Only the host can advance the day.'),
+  ).toBeVisible();
+  await expect(
+    page.getByRole('button', {
+      name: /^(Advance|Generate Mission|Save Now|Delete Campaign)/,
+    }),
+  ).toHaveCount(0);
 }
 
 async function reviewSharedRules(host: Page, guest: Page): Promise<void> {

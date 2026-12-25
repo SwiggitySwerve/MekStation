@@ -25,6 +25,7 @@ export function withBattleFuel(
   )
     return state;
   const fuelRate = aerospaceInit?.fuelRate ?? 1;
+  if (fuelRate === 0) return state;
   return {
     ...state,
     combatState: { kind: 'aero', state: { ...combatState.state, fuelRate } },

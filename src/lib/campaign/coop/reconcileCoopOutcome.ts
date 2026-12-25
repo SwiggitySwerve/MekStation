@@ -21,7 +21,7 @@ import { GameSide } from '@/types/gameplay/GameSessionCoreTypes';
  * outcome, shows a warning, and returns a failed result.
  */
 export async function reconcileCoopOutcomeForCampaign(
-  campaign: Pick<ICampaign, 'id' | 'coopSession'> | null,
+  campaign: Pick<ICampaign, 'id' | 'rngSeed' | 'coopSession'> | null,
   outcome: ICombatOutcome,
   designations: Readonly<Record<string, string>> = {},
 ): Promise<ICoopReconciliationResult | null> {
@@ -34,7 +34,7 @@ export async function reconcileCoopOutcomeForCampaign(
   try {
     const consequences = deriveCoopBattleConsequences({
       outcome,
-      campaignId: campaign.id,
+      campaign,
       playerSide: GameSide.Player,
       missionPayout: 0,
       designations,

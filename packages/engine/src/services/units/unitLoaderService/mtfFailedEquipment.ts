@@ -11,6 +11,7 @@
  * - units/Entity.java:710,5186-5188
  */
 
+import { exportedSlotText } from '@/services/conversion/exportedItemName';
 import {
   getMTFCriticalSlotSystemIdentity,
   getMTFCriticalSlotSystemToken,
@@ -83,16 +84,23 @@ export function isNativeMtfWithCriticalSlots(
 }
 
 /**
- * Early portable saves wrote the editor label at each fixed limb position.
- * Translate only those cells for lookup. Native MTF parsing and the original
- * grid retain their own spellings (MtfFile.java:911-941,953-1003,1189-1203).
+ * A design saved in the editor holds the catalog's display names, "Claws" among
+ * them; they are looked up under the names its file would have. Early saves
+ * wrote the editor label at each fixed limb position. Translate only those
+ * cells for lookup. Native MTF parsing and the original grid retain their own
+ * spellings (MtfFile.java:911-941,953-1003,1189-1203).
  */
 function portableGridForLookup(
-  grid: IRawSerializedUnit['criticalSlots'],
+  serialized: IRawSerializedUnit,
 ): IRawSerializedUnit['criticalSlots'] {
+  const grid = serialized.criticalSlots;
   if (!grid) return grid;
+  const mounts = serialized.equipment ?? [];
   return Object.fromEntries(
-    Object.entries(grid).map(([key, slots]) => {
+    Object.entries(grid).map(([key, cells]) => {
+      const slots = cells.map((cell, index) =>
+        cell ? exportedSlotText(cell, { location: key, index }, mounts) : cell,
+      );
       const location = mapMechLocation(key);
       if (!location) return [key, slots];
       const fixed = getFixedLimbSlotNames(location);
@@ -136,7 +144,7 @@ export function resolveMechFailedEquipment(
     const doc: IMtfFailedEquipmentDocument = {
       criticalSlots: mtfSource
         ? serialized.criticalSlots
-        : portableGridForLookup(serialized.criticalSlots),
+        : portableGridForLookup(serialized),
       techBase: serialized.techBase,
       configuration: serialized.configuration,
       ...(hasMtfText || mtfSource?.configuration
