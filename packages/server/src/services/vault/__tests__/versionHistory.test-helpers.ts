@@ -81,6 +81,21 @@ export class MockVersionHistoryRepository {
     return versions[0] ?? null;
   };
 
+  getOldestVersion = async (
+    itemId: string,
+    contentType: ShareableContentType,
+  ): Promise<IVersionSnapshot | null> => {
+    const versions = await this.getVersions(itemId, contentType, Infinity);
+    return versions[versions.length - 1] ?? null;
+  };
+
+  getVersionCount = async (
+    itemId: string,
+    contentType: ShareableContentType,
+  ): Promise<number> => {
+    return (await this.getVersions(itemId, contentType, Infinity)).length;
+  };
+
   deleteVersion = async (id: string): Promise<boolean> => {
     return this.versions.delete(id);
   };

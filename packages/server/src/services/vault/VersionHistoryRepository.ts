@@ -194,6 +194,28 @@ export class VersionHistoryRepository {
   };
 
   /**
+   * Get the oldest version still kept for an item
+   */
+  readonly getOldestVersion = async (
+    itemId: string,
+    contentType: ShareableContentType,
+  ): Promise<IVersionSnapshot | null> => {
+    await this.initialize();
+    const db = getSQLiteService().getDatabase();
+
+    const row = db
+      .prepare(
+        `SELECT * FROM version_history 
+         WHERE item_id = ? AND content_type = ? 
+         ORDER BY version ASC 
+         LIMIT 1`,
+      )
+      .get(itemId, contentType) as IStoredVersionSnapshot | undefined;
+
+    return row ? this.rowToSnapshot(row) : null;
+  };
+
+  /**
    * Get version by ID
    */
   readonly getVersionById = async (
