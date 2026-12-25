@@ -144,6 +144,31 @@ export function ownsUnit(
   return unit.side === audience;
 }
 
+const seenBefore = new WeakMap<
+  IUnitGameState,
+  {
+    readonly detail: FogDetail;
+    readonly entry: IGameUnit | undefined;
+    readonly shown: IUnitGameState;
+  }
+>();
+
+/**
+ * What is seen of a state, worked out once: a state is never changed in place,
+ * and most events leave most units alone.
+ */
+function seenOnce(
+  unit: IUnitGameState,
+  detail: FogDetail,
+  entry: IGameUnit | undefined,
+): IUnitGameState {
+  const last = seenBefore.get(unit);
+  if (last?.detail === detail && last.entry === entry) return last.shown;
+  const shown = seenUnitState(unit, detail, entry);
+  seenBefore.set(unit, { detail, entry, shown });
+  return shown;
+}
+
 /** `contact` for a mark of an old place, `null` for a unit with no mark. */
 function unitOnBoard(
   unit: IUnitGameState,
@@ -151,7 +176,7 @@ function unitOnBoard(
   contact: IFogContact | undefined,
 ): IUnitGameState | null {
   if (!contact) return null;
-  if (contact.seen) return seenUnitState(unit, contact.detail, entry);
+  if (contact.seen) return seenOnce(unit, contact.detail, entry);
   return contact.lastKnown ? lostUnitState(unit, contact.lastKnown) : null;
 }
 
