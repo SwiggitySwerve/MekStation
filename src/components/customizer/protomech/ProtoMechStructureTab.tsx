@@ -9,6 +9,7 @@
 
 import React from 'react';
 
+import { ProtoMechQuirksCard } from '../quirks/SmallUnitQuirksCards';
 import {
   useProtoMechChassisControls,
   useProtoMechMovementControls,
@@ -41,6 +42,7 @@ export function ProtoMechStructureTab({
         readOnly={readOnly}
         controls={movementControls}
       />
+      <ProtoMechQuirksCard readOnly={readOnly} />
     </div>
   );
 }
