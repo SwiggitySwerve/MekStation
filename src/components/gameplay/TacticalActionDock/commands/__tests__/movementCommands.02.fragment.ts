@@ -1,22 +1,7 @@
 import * as H from './movementCommands.test-helpers';
 
-const {
-  ActuatorType,
-  GamePhase,
-  GroundMotionType,
-  LockState,
-  MovementType,
-  TerrainType,
-  buildMovementCommands,
-  makeComponentDamage,
-  makeCtx,
-  makeMovementProjection,
-  terrainStringFromFeatures,
-} = H;
+const { ActuatorType, buildMovementCommands, makeCtx } = H;
 
-type IComponentDamageState = H.IComponentDamageState;
-type IMovementRangeHex = H.IMovementRangeHex;
-type ITacticalCommandContext = H.ITacticalCommandContext;
 describe('movementCommands', () => {
   const commands = buildMovementCommands();
 

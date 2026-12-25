@@ -27,8 +27,6 @@ interface ForcesActions {
   // CRUD Operations
   /** Add a new force to the campaign */
   addForce: (force: IForce) => void;
-  /** Remove a force from the campaign */
-  removeForce: (id: string) => void;
   /** Update a force's data */
   updateForce: (id: string, updates: Partial<IForce>) => void;
   /** Get a force by ID */
@@ -37,10 +35,6 @@ interface ForcesActions {
   getAllForces: () => IForce[];
   /** Clear all forces */
   clear: () => void;
-
-  // Query Methods
-  /** Get all sub-forces of a parent force */
-  getSubForces: (parentId: string) => IForce[];
   /** Get the root force (force with no parent) */
   getRootForce: () => IForce | undefined;
 }
@@ -85,13 +79,6 @@ export function createForcesStore(campaignId: string): StoreApi<ForcesStore> {
             return { forces: newMap };
           }),
 
-        removeForce: (id) =>
-          set((state) => {
-            const newMap = new Map(state.forces);
-            newMap.delete(id);
-            return { forces: newMap };
-          }),
-
         updateForce: (id, updates) =>
           set((state) => {
             const force = state.forces.get(id);
@@ -111,15 +98,6 @@ export function createForcesStore(campaignId: string): StoreApi<ForcesStore> {
         getAllForces: () => Array.from(get().forces.values()),
 
         clear: () => set({ forces: new Map() }),
-
-        // =================================================================
-        // Query Methods
-        // =================================================================
-
-        getSubForces: (parentId) =>
-          Array.from(get().forces.values()).filter(
-            (f) => f.parentForceId === parentId,
-          ),
 
         getRootForce: () =>
           Array.from(get().forces.values()).find(

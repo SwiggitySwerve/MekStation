@@ -11,10 +11,7 @@ import {
 } from '@testing-library/react';
 import React from 'react';
 
-import {
-  ErrorBoundary,
-  useErrorBoundary,
-} from '@/components/common/ErrorBoundary';
+import { ErrorBoundary } from '@/components/common/ErrorBoundary';
 
 // Mock navigator.clipboard
 const mockClipboard = {
@@ -481,52 +478,5 @@ describe('ErrorBoundary', () => {
         screen.getByRole('button', { name: /Try Again/i }),
       ).toBeInTheDocument();
     });
-  });
-});
-
-describe('useErrorBoundary hook', () => {
-  const TestHookComponent = () => {
-    const { error, handleError, clearError, hasError } = useErrorBoundary();
-
-    return (
-      <div>
-        <span data-testid="has-error">{hasError.toString()}</span>
-        <span data-testid="error-message">{error?.message || 'No error'}</span>
-        <button
-          onClick={() =>
-            handleError(new Error('Hook error'), { componentStack: '' })
-          }
-        >
-          Trigger Error
-        </button>
-        <button onClick={clearError}>Clear Error</button>
-      </div>
-    );
-  };
-
-  it('should initialize with no error', () => {
-    render(<TestHookComponent />);
-
-    expect(screen.getByTestId('has-error').textContent).toBe('false');
-    expect(screen.getByTestId('error-message').textContent).toBe('No error');
-  });
-
-  it('should set error when handleError is called', () => {
-    render(<TestHookComponent />);
-
-    fireEvent.click(screen.getByRole('button', { name: 'Trigger Error' }));
-
-    expect(screen.getByTestId('has-error').textContent).toBe('true');
-    expect(screen.getByTestId('error-message').textContent).toBe('Hook error');
-  });
-
-  it('should clear error when clearError is called', () => {
-    render(<TestHookComponent />);
-
-    fireEvent.click(screen.getByRole('button', { name: 'Trigger Error' }));
-    expect(screen.getByTestId('has-error').textContent).toBe('true');
-
-    fireEvent.click(screen.getByRole('button', { name: 'Clear Error' }));
-    expect(screen.getByTestId('has-error').textContent).toBe('false');
   });
 });

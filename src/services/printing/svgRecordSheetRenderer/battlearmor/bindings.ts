@@ -10,7 +10,7 @@
  *
  * The Battle Armor sheet's pips are NOT per-location single-region
  * groups (the Wave-1 `PipFill` model) — they are a per-trooper column
- * grid. `pips` is therefore the typed per-trooper structure the
+ * grid. `pipCounts` is therefore the typed per-trooper structure the
  * `layoutBattleArmorPipGrid` pip-engine helper consumes directly; the
  * dispatch wrapper hands it straight to that helper rather than through
  * the shared `applyPips` path.

@@ -16,12 +16,10 @@ import {
   CEILING_RULE_PINS,
   ceilingBehaviorLocalSetting,
   classifyJavaCeil,
-  HANDLED_CEILING_CELLS,
   isDistinguishingRawInput,
   JAVA_CEIL_INCREMENTS,
   matchingJavaCeils,
   probeAeroPatchworkArmorCeiling,
-  probeCeilingCandidateMatrix,
   probeCeilingCell,
   probeMekGyroCeiling,
   probeMekPowerAmpCeiling,
@@ -79,7 +77,7 @@ describe('unit-construction-ceiling-behavior: cycle-free boundary & pins', () =>
   });
 
   test('covers all 6 remaining getWeightCeiling* gap cells with pinned Java citations', () => {
-    expect(HANDLED_CEILING_CELLS).toEqual([
+    const handledCells = [
       {
         key: 'getWeightCeilingStructure',
         family: 'vehicles',
@@ -110,8 +108,8 @@ describe('unit-construction-ceiling-behavior: cycle-free boundary & pins', () =>
         family: 'battlemechs',
         verifierClass: 'TestMek',
       },
-    ]);
-    for (const cell of HANDLED_CEILING_CELLS) {
+    ];
+    for (const cell of handledCells) {
       const pinKey = `${cell.verifierClass}:${cell.key}`;
       const pin = CEILING_RULE_PINS[pinKey];
       expect(pin).toBeDefined();
@@ -140,11 +138,12 @@ describe('Java Ceil candidate increment discrimination', () => {
       18 / 16 + 1 / 17.92,
     ]) {
       expect(isDistinguishingRawInput(raw)).toBe(true);
-      const matrix = probeCeilingCandidateMatrix(raw);
-      const uniqueOutputs = new Set(Object.values(matrix));
+      const uniqueOutputs = new Set(
+        JAVA_CEIL_INCREMENTS.map((step) => applyJavaCeil(raw, step)),
+      );
       expect(uniqueOutputs.size).toBe(JAVA_CEIL_INCREMENTS.length);
       for (const step of JAVA_CEIL_INCREMENTS) {
-        expect(classifyJavaCeil(raw, matrix[step])).toBe(step);
+        expect(classifyJavaCeil(raw, applyJavaCeil(raw, step))).toBe(step);
       }
     }
   });

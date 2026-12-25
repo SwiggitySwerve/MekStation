@@ -1,7 +1,4 @@
 /** @jest-environment jsdom */
-import fs from 'node:fs';
-import path from 'node:path';
-
 import type { IPlayerToken } from '@/types/multiplayer/Player';
 
 import {
@@ -10,14 +7,7 @@ import {
 } from '@/lib/campaign/coop/coopCampaignAuthTokenStore';
 import { encodeTokenForWire } from '@/types/multiplayer/Player';
 
-const leaf = path.resolve(
-  process.cwd(),
-  'src/lib/campaign/coop/localSeatCredentialStore.ts',
-);
-const absent = async () => undefined;
-const api = fs.existsSync(leaf)
-  ? require('../localSeatCredentialStore')
-  : { listLocalSeats: absent, writeLocalSeat: absent };
+const api = require('../localSeatCredentialStore');
 const mockFetch = jest.fn();
 const input = {
   action: 'provision',
@@ -48,8 +38,6 @@ const response = (
   headers: { get: () => retry },
 });
 
-// Absent features are callable no-ops for RED, so assertions reach observable
-// storage/request/results behavior rather than failing module resolution.
 function feature(name: string, ...args: unknown[]) {
   return typeof api[name] === 'function' ? api[name](...args) : undefined;
 }

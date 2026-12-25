@@ -146,10 +146,9 @@ async function parseActivityResponse(
 
 function isAbortError(error: unknown): boolean {
   return (
-    (error instanceof DOMException && error.name === 'AbortError') ||
-    (typeof error === 'object' &&
-      error !== null &&
-      Reflect.get(error, 'name') === 'AbortError')
+    typeof error === 'object' &&
+    error !== null &&
+    Reflect.get(error, 'name') === 'AbortError'
   );
 }
 

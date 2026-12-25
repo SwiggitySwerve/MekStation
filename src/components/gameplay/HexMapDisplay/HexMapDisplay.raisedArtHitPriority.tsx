@@ -33,8 +33,6 @@ import type { ITabletopProjection } from './tabletopProjection';
 
 import { useTabletopProjection, useTabletopSpacing } from './TabletopContext';
 
-/** The raised model group; the model owner draws it. */
-export const RAISED_ART_TEST_ID = 'tabletop-mech-model';
 /** Transparent silhouette that takes the model's hits while it yields. */
 export const RAISED_ART_HIT_PROXY_TEST_ID = 'tabletop-mech-hit-proxy';
 /** Radius of the hole over each covered legal centre, in local units. */

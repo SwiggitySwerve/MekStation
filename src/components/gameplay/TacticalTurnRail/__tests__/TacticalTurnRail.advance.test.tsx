@@ -12,7 +12,6 @@ function control(
     label: 'Lock Movement',
     hotkey: 'Enter',
     disabled: false,
-    blockerReasons: [],
     onAdvance: jest.fn(),
     ...overrides,
   };

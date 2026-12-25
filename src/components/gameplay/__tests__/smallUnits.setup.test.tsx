@@ -1,6 +1,6 @@
 /** Picking a platoon or a squad before a battle. */
 import '@testing-library/jest-dom';
-import { fireEvent, render, screen } from '@testing-library/react';
+import { render, screen } from '@testing-library/react';
 
 import type { IUnitIndexEntry } from '@/types/unit/UnitIndex';
 
@@ -123,5 +123,4 @@ it('shows no tonnage for a platoon or squad in the force unit list', () => {
   expect(screen.getByText('Battle Armor')).toBeInTheDocument();
   expect(screen.queryByText('0t')).toBeNull();
   expect(screen.queryByText('5t')).toBeNull();
-  fireEvent.click(screen.getByText('Foot'));
 });
