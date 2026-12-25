@@ -2753,6 +2753,7 @@
   "packages/server/src/lib/multiplayer/server/__tests__/hostedPilotAbilities.test.ts",
   "packages/server/src/lib/multiplayer/server/__tests__/hostedSmallUnits.test.ts",
   "packages/server/src/lib/multiplayer/server/__tests__/hostedSpotting.test.ts",
+  "packages/server/src/lib/multiplayer/server/__tests__/hostedTerrain.test.ts",
   "packages/server/src/lib/multiplayer/server/__tests__/hostedUnitCommand.test.ts",
   "packages/server/src/lib/multiplayer/server/__tests__/importLegacyMatchEvents.sqlite.test.ts",
   "packages/server/src/lib/multiplayer/server/__tests__/importLegacyMatchEvents.test.ts",
