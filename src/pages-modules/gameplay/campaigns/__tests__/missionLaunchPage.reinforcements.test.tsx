@@ -21,6 +21,7 @@ import {
   type ReinforcementRoll,
   reinforcementTerms,
 } from '@/lib/campaign/encounter/missionArrivals';
+import { readyCanonicalCatalog } from '@/lib/campaign/readiness/canonicalCatalogAdmission';
 import {
   buildMissionReadinessProjection,
   type IMissionReadinessProjection,
@@ -169,9 +170,18 @@ function openCampaign(
     });
   /** The units the page still sends of those chosen, and whether they can go. */
   const page = (chosen: readonly string[]) => {
-    const units = ['near-1', 'far-1'].map(
-      (unitId) => ({ unitId, readiness: 'Ready' }) as IRosterUnitProjection,
-    );
+    const roster = useCampaignRosterStore.getState();
+    const units =
+      roster.units.length > 0
+        ? roster.units
+        : ['near-1', 'far-1'].map(
+            (unitId) =>
+              ({
+                unitId,
+                unitRef: 'atlas-as7-d',
+                readiness: 'Ready',
+              }) as IRosterUnitProjection,
+          );
     const { result } = renderHook(() =>
       useReinforcementTerms(campaign, 'contract-1', battle(), units),
     );
@@ -179,6 +189,8 @@ function openCampaign(
       campaignId: campaign.id,
       mission: contract(),
       units,
+      pilots: roster.pilots,
+      catalog: readyCanonicalCatalog(['atlas-as7-d']),
       selectedRosterUnitIds: chosen,
       unreachable: result.current.unreachable,
       committed: result.current.committed,
@@ -264,6 +276,7 @@ describe('a force the enemy caught', () => {
           ({
             unitId: `${id}-1`,
             unitName: `${id} 'Mech`,
+            unitRef: 'atlas-as7-d',
             pilotId: `${id}-pilot`,
             readiness: 'Ready',
           }) as IRosterUnitProjection,
@@ -276,6 +289,7 @@ describe('a force the enemy caught', () => {
             rankIndex: 0,
             status: CampaignPilotStatus.Active,
             wounds: 0,
+            recoveryTime: 0,
           }) as ICampaignRosterEntry,
       ),
     });
@@ -326,6 +340,72 @@ describe('a force the enemy caught', () => {
     expect(fatigueOf('far-pilot')).toBe(fatigue);
     expect(fatigueOf('near-pilot')).toBeUndefined();
   });
+
+  it('tires them once and saves the roll when the browser storage is full', async () => {
+    const mission = openCampaign(
+      battleWhere(({ evaded }) => evaded === true),
+      { useFatigue: true },
+    );
+    const full = jest
+      .spyOn(Storage.prototype, 'setItem')
+      .mockImplementation(() => {
+        throw new DOMException('no room', 'QuotaExceededError');
+      });
+    try {
+      await mission.launch(['near-1', 'far-1']);
+      await mission.launch(['near-1', 'far-1']);
+    } finally {
+      full.mockRestore();
+    }
+    expect(fatigueOf('far-pilot')).toBe(1);
+    expect(mission.battle().reinforcements!.far).toMatchObject({
+      evaded: true,
+    });
+    expect(mission.router.push).toHaveBeenCalledTimes(1);
+  });
+
+  it('goes on without a crew whose escape sent it on leave', async () => {
+    const mission = openCampaign(
+      battleWhere(({ evaded }) => evaded === true),
+      { useFatigue: true, fatigueLeaveThreshold: 1 },
+    );
+    await mission.launch(['near-1', 'far-1']);
+    const after = mission.page(['near-1', 'far-1']);
+    expect(after.selectedRosterUnitIds).toEqual(['near-1']);
+    expect(after.unresolvedBlockers).toEqual([]);
+    render(
+      <ReinforcementResults
+        forces={['far']}
+        battle={mission.battle()}
+        campaign={mission.campaign()}
+        units={after.units}
+        canLaunch={after.canLaunch}
+        battleHref={(id) => id}
+        onClose={jest.fn()}
+        onLaunch={jest.fn()}
+      />,
+    );
+    expect(screen.getByRole('dialog')).toHaveTextContent(
+      /got away, and its crews are more tired.far 'Mech stays behind. far is on leave and cannot deploy./,
+    );
+    expect(screen.getByRole('button', { name: 'Go to Battle' })).toBeVisible();
+  });
+});
+
+it('lets only the caught force fight its battle, also once the option is off', () => {
+  const mission = openCampaign();
+  const battle: IContractBattle = {
+    ...mission.battle(),
+    interceptedFrom: { battleId: 'scn-0', unitIds: ['far-1'] },
+  };
+  const terms = reinforcementTerms(
+    { ...mission.campaign(), options: createCampaign('Off', 'x').options },
+    'contract-1',
+    battle,
+    commandRoster(),
+  );
+  expect(terms?.refusalOf('near-1')).toBeTruthy();
+  expect(terms?.refusalOf('far-1')).toBeUndefined();
 });
 
 it.each([
@@ -402,6 +482,7 @@ describe('what the player reads', () => {
           } as ICampaign
         }
         arrivalOf={() => ({ turn: 9, delayed: result.result === 'late' })}
+        units={[]}
         canLaunch={canLaunch}
         battleHref={(id) => `/launch?battle=${id}`}
         onClose={jest.fn()}

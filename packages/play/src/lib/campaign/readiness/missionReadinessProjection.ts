@@ -77,7 +77,10 @@ export interface BuildMissionReadinessProjectionInput {
   readonly present?: ReadonlySet<string>;
   /** Units that cannot reach this battle, and why. */
   readonly unreachable?: ReadonlyMap<string, string>;
-  /** Units already sent to this battle; they cannot be taken off. */
+  /**
+   * Units already sent to this battle. They cannot be taken off, and one that
+   * can no longer fight stays behind.
+   */
   readonly committed?: ReadonlySet<string>;
   readonly catalog?: CanonicalCombatCatalogSnapshot;
   /** Stored-copy verdicts for catalog misses (`useAssignedDesignAdmissions`). */
@@ -230,8 +233,16 @@ export function buildMissionReadinessProjection({
   const committedIds = ready
     .map(({ unit }) => unit.unitId)
     .filter((unitId) => committed?.has(unitId));
+  const staysBehind = new Set(
+    projected
+      .filter(
+        ({ unit, status }) =>
+          status === 'blocked' && committed?.has(unit.unitId),
+      )
+      .map(({ unit }) => unit.unitId),
+  );
   const selectedIds = uniqueIds([...chosenIds, ...committedIds]).filter(
-    (unitId) => !unreachable?.has(unitId),
+    (unitId) => !unreachable?.has(unitId) && !staysBehind.has(unitId),
   );
   const selectedIdSet = new Set(selectedIds);
   const unitProjections = projected.map((unit) => ({
