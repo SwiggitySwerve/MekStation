@@ -35,16 +35,19 @@ export async function revokeSharedItem(
   if (!response.ok) throw new Error('Failed to revoke sharing');
 }
 
-const SHARED_ITEM_PAGES: Record<ISharedItem['type'], string> = {
+/** Where each kind of shared item is shown. Folders have no page of their own. */
+const SHARED_ITEM_PAGES: Record<ISharedItem['type'], string | null> = {
   unit: '/units',
   pilot: '/gameplay/pilots',
   force: '/gameplay/forces',
   encounter: '/gameplay/encounters',
-  folder: '/folders',
+  folder: null,
 };
 
-export function sharedItemPath(item: ISharedItem): string {
-  return `${SHARED_ITEM_PAGES[item.type]}/${item.id}`;
+/** The page of a shared item, or null when it has none. */
+export function sharedItemPath(item: ISharedItem): string | null {
+  const page = SHARED_ITEM_PAGES[item.type];
+  return page && `${page}/${item.id}`;
 }
 
 export function withoutSharedItem(

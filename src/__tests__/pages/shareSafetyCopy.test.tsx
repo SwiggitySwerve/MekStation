@@ -74,7 +74,7 @@ describe('shared item view link', () => {
     'leads to the page of a shared %s',
     (type) => {
       const path = sharedItemPath({ type, id: 'abc' } as ISharedItem);
-      const page = path.replace(/abc$/, '[id].tsx');
+      const page = path!.replace(/abc$/, '[id].tsx');
       expect(existsSync(join(__dirname, '../../pages', page))).toBe(true);
     },
   );
