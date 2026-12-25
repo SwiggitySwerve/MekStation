@@ -192,3 +192,53 @@ describe('read-only cells', () => {
     },
   );
 });
+
+describe('Stealth set on an OmniMech: Alpha Wolf A', () => {
+  const withStealth = (): Store => {
+    const store = open('alpha-wolf-a');
+    expect(store.getState().isOmni).toBe(true);
+    store.getState().setArmorType(ArmorTypeEnum.STANDARD);
+    store.getState().setArmorType(ArmorTypeEnum.STEALTH);
+    return store;
+  };
+
+  it('is put into its six places by Auto-Fill, and stays there', () => {
+    const store = withStealth();
+    run(store, runFillAction);
+    expect(stealth(store)).toHaveLength(6);
+    expect(stealth(store)).toEqual(expect.arrayContaining(twoEach(BIPED)));
+    store.getState().resetEquipmentLocations();
+    expect(stealth(store)).toEqual(expect.arrayContaining(twoEach(BIPED)));
+  });
+
+  it('offers a waiting pair its own place', () => {
+    const state = withStealth().getState();
+    const pair = state.equipment.find(
+      ({ name, location }) => name === 'Stealth' && location === L.LEFT_ARM,
+    )!;
+    expect(
+      singleLocationOptions(pair, state)
+        .filter((option) => option.canFit)
+        .map((option) => option.location),
+    ).toEqual([L.LEFT_ARM]);
+  });
+
+  it('leaves other fixed equipment without slots fixed', () => {
+    const store = withStealth();
+    const item = {
+      ...store.getState().equipment.find(({ name }) => name === 'Stealth')!,
+      instanceId: 'fixed',
+      equipmentId: 'medium-laser',
+      name: 'Medium Laser',
+      criticalSlots: 0,
+      slots: [],
+    };
+    store.setState({ equipment: [...store.getState().equipment, item] });
+    store.getState().updateEquipmentLocation('fixed', L.RIGHT_LEG, [5]);
+    expect(
+      store
+        .getState()
+        .equipment.find(({ instanceId }) => instanceId === 'fixed'),
+    ).toEqual(item);
+  });
+});
