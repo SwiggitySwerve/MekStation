@@ -10,8 +10,10 @@ export async function startLoopbackRelay(target: string) {
   const { hostname, port } = new URL(target);
   const sockets = new Set<Socket>();
   let offline = false;
+  let refused = 0;
   const relay = createServer((client) => {
     if (offline) {
+      refused += 1;
       client.destroy();
       return;
     }
@@ -40,6 +42,8 @@ export async function startLoopbackRelay(target: string) {
   return {
     origin: `http://127.0.0.1:${address.port}`,
     setOffline,
+    /** Connections turned away while offline: proof that something was lost. */
+    refused: () => refused,
     close: async () => {
       setOffline(true);
       await new Promise<void>((resolve) => relay.close(() => resolve()));
