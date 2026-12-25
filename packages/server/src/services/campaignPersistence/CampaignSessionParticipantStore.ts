@@ -265,6 +265,22 @@ export function listActiveCampaignSessionParticipants(
   ).map(toMembership);
 }
 
+/** Every player seat this participant was given on a campaign, revoked too. */
+export function listCampaignPlayerSeats(
+  campaignId: string,
+  participantId: string,
+): readonly ICampaignSessionMembership[] {
+  return (
+    getSQLiteService()
+      .getDatabase()
+      .prepare(
+        `SELECT * FROM campaign_session_participant
+         WHERE campaign_id = ? AND participant_id = ? AND seat = 'player'`,
+      )
+      .all(campaignId, participantId) as IRow[]
+  ).map(toMembership);
+}
+
 /**
  * Revokes a membership. Idempotent, and never deletes. A seat given after
  * `revokedAt` stays: a campaign's record also holds the removals of its

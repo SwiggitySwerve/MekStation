@@ -19,7 +19,7 @@
  * can be exercised without a live server.
  */
 
-import React from 'react';
+import React, { useState } from 'react';
 
 import type { ICampaignGrant } from '@/lib/campaign/grants/ICampaignGrantStore';
 import type { CampaignAuthority } from '@/types/campaign/SerializedCampaign';
@@ -27,6 +27,7 @@ import type { CampaignAuthority } from '@/types/campaign/SerializedCampaign';
 import { CampaignPanel } from '@/components/campaign/CampaignPanel';
 import { CampaignRow } from '@/components/campaign/CampaignRow';
 import { campaignScopeLabel } from '@/components/campaign/campaignScopeLabels';
+import { RemovePlayerDialog } from '@/components/campaign/coop/RemovePlayerDialog';
 import { guestName } from '@/components/campaign/coop/useCoopParticipants';
 import { Badge, Button, Notice } from '@/components/ui';
 
@@ -39,8 +40,13 @@ export interface CampaignSharePanelProps {
   readonly authority: CampaignAuthority | null;
   /** Grants the server reported, newest first; revoked ones included. */
   readonly grants: readonly ICampaignGrant[];
-  /** Invoked when the owner withdraws a grant. */
-  readonly onRevoke: (grantId: string) => void;
+  /** Invoked when the owner withdraws a grant; false when it still stands. */
+  readonly onRevoke: (grantId: string) => Promise<boolean>;
+  /**
+   * The players in the running co-op session. The server removes them from it
+   * with their grant, so the panel asks first.
+   */
+  readonly playersInSession?: readonly string[];
   /**
    * True for a browser copy this server has never held (D8). Such a copy
    * is perfectly readable and is NOT an error, but it cannot be shared:
@@ -55,7 +61,7 @@ export interface CampaignSharePanelProps {
 function grantRow(
   grant: ICampaignGrant,
   playerName: (participantId: string) => string,
-  onRevoke: (grantId: string) => void,
+  onRevoke: (grant: ICampaignGrant) => void,
 ): React.ReactElement {
   const revoked = grant.revokedAt != null;
   return (
@@ -77,7 +83,7 @@ function grantRow(
           <Button
             variant="danger"
             data-testid={`share-grant-revoke-${grant.grantId}`}
-            onClick={() => onRevoke(grant.grantId)}
+            onClick={() => onRevoke(grant)}
           >
             Revoke
           </Button>
@@ -100,9 +106,11 @@ function grantRow(
 function GrantList({
   grants,
   onRevoke,
+  playersInSession,
 }: Required<
-  Pick<CampaignSharePanelProps, 'grants' | 'onRevoke'>
+  Pick<CampaignSharePanelProps, 'grants' | 'onRevoke' | 'playersInSession'>
 >): React.ReactElement {
+  const [leaving, setLeaving] = useState<ICampaignGrant | null>(null);
   if (grants.length === 0)
     return (
       <p
@@ -118,10 +126,23 @@ function GrantList({
   );
   const playerName = (participantId: string): string =>
     guestName(participantId, guestIds);
+  const revoke = (grant: ICampaignGrant): void => {
+    if (playersInSession.includes(grant.participantId)) setLeaving(grant);
+    else void onRevoke(grant.grantId);
+  };
   return (
-    <ul className="space-y-2">
-      {grants.map((grant) => grantRow(grant, playerName, onRevoke))}
-    </ul>
+    <>
+      <ul className="space-y-2">
+        {grants.map((grant) => grantRow(grant, playerName, revoke))}
+      </ul>
+      {leaving && (
+        <RemovePlayerDialog
+          playerName={playerName(leaving.participantId)}
+          onRemove={() => onRevoke(leaving.grantId)}
+          onClose={() => setLeaving(null)}
+        />
+      )}
+    </>
   );
 }
 
@@ -142,6 +163,7 @@ export function CampaignSharePanel(
     grants,
     legacyUnadopted = false,
     onRevoke,
+    playersInSession = [],
     children,
   } = props;
 
@@ -167,7 +189,13 @@ export function CampaignSharePanel(
           revoking are done by the campaign owner.
         </Notice>
       ) : (
-        authority && <GrantList grants={grants} onRevoke={onRevoke} />
+        authority && (
+          <GrantList
+            grants={grants}
+            onRevoke={onRevoke}
+            playersInSession={playersInSession}
+          />
+        )
       )}
       {children}
     </CampaignPanel>

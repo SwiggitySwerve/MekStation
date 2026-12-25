@@ -3777,7 +3777,6 @@
   "src/components/campaign/options/__tests__/priceExample.test.ts",
   "src/components/campaign/options/__tests__/pricesSection.test.ts",
   "src/components/campaign/personnel/__tests__/LearnTrade.test.tsx",
-  "src/components/campaign/share/__tests__/CampaignSharePanelConnected.test.tsx",
   "src/components/compendium/equipment/__tests__/weaponFacts.test.ts",
   "src/components/compendium/units/__tests__/UnitEquipmentCard.test.tsx",
   "src/components/customizer/__tests__/EditorBVProjectionOwner.test.tsx",
