@@ -10,7 +10,10 @@ import {
   newContractRules,
   recordContractResult,
 } from '@/lib/campaign/contracts/contractCompletion';
-import { fieldedUnitTable } from '@/lib/campaign/factionUnitTables';
+import {
+  fieldedUnitTable,
+  fieldedVehicleTable,
+} from '@/lib/campaign/factionUnitTables';
 import {
   readCampaign,
   saveCampaign,
@@ -160,10 +163,10 @@ it('sizes the enemy of a contract battle to the units both players send', async 
   const enemies = [...(await launchedUnits(store, matchId)).values()].filter(
     ({ side }) => side === GameSide.Opponent,
   );
-  const table = fieldedUnitTable(
-    battle.enemy,
-    Number(battle.offeredOn.slice(0, 4)),
-  ).entries;
+  const year = Number(battle.offeredOn.slice(0, 4));
+  const table = [fieldedUnitTable, fieldedVehicleTable].flatMap(
+    (fielded) => fielded(battle.enemy, year).entries,
+  );
   const enemyBV = enemies.reduce((sum, { unitRef }) => {
     const entry = table.find(({ sourceUnitId }) => sourceUnitId === unitRef);
     assert.ok(entry, `${unitRef} is not a Kurita unit`);

@@ -19,7 +19,10 @@ import type { IContractBattle } from '@/types/campaign/ContractBattle';
 import type { IMission } from '@/types/campaign/Mission';
 import type { IForce } from '@/types/force';
 
-import { loadRatedForces } from '@/constants/scenario/rats/factionForces';
+import {
+  loadRatedForces,
+  loadVehicleForces,
+} from '@/constants/scenario/rats/factionForces';
 import {
   type BattleAir,
   designAirRefusal,
@@ -221,7 +224,10 @@ export async function opponentsFor({
     throw new Error('The deployed force has no Battle Value.');
   // The tables of what a faction fields come with the map.
   await loadStarMap();
-  if (request.equipment !== undefined) await loadRatedForces();
+  await Promise.all([
+    request.equipment !== undefined && loadRatedForces(),
+    request.lances && loadVehicleForces(),
+  ]);
   // A design's file is read once it is drawn. One that would die in this air is
   // struck from the table and the enemy drawn again.
   const doomed = new Set<string>();

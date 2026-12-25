@@ -208,6 +208,42 @@ export const COMBAT_FORCE_OPTIONS: Record<string, ICampaignOptionMeta> = {
     step: 0.1,
     defaultValue: 1.0,
   },
+  enemyMechLances: {
+    key: 'enemyMechLances',
+    group: OptionGroupId.Combat,
+    label: "All-'Mech Enemy Lances",
+    description:
+      "How often an enemy lance is all 'Mechs, next to the two numbers below: 3, 2 and 1 make that three lances in six. A Clan before 3101 goes by its own custom and seldom brings vehicles.",
+    type: 'number',
+    min: 0,
+    max: 10,
+    step: 1,
+    defaultValue: defaults.enemyMechLances ?? 0,
+  },
+  enemyMixedLances: {
+    key: 'enemyMixedLances',
+    group: OptionGroupId.Combat,
+    label: 'Mixed Enemy Lances',
+    description:
+      "How often an enemy lance mixes 'Mechs and vehicles. The enemy stays as strong as before. With this and the next number at 0, enemies bring 'Mechs only.",
+    type: 'number',
+    min: 0,
+    max: 10,
+    step: 1,
+    defaultValue: defaults.enemyMixedLances ?? 0,
+  },
+  enemyVehicleLances: {
+    key: 'enemyVehicleLances',
+    group: OptionGroupId.Combat,
+    label: 'All-Vehicle Enemy Lances',
+    description:
+      'How often an enemy lance is all vehicles. Pirates and minor powers bring them more often than the numbers say.',
+    type: 'number',
+    min: 0,
+    max: 10,
+    step: 1,
+    defaultValue: defaults.enemyVehicleLances ?? 0,
+  },
   maxUnitsPerLance: {
     key: 'maxUnitsPerLance',
     group: OptionGroupId.ForceOrganization,

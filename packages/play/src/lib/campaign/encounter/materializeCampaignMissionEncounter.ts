@@ -34,7 +34,9 @@ import { logger } from '@/utils/logger';
 import type { OwnedForceMaterializationResult } from './campaignOwnedForceMaterialization';
 
 import { enemyEquipmentOf, missionBattleTerms } from './battleOpponents';
+import { battleSetup } from './buildEncounterFromScenario';
 import { ownedPlayerForceUnits } from './campaignOwnedForceMaterialization';
+import { enemyLancesOf } from './enemyLances';
 import {
   encounterExists,
   encounterFieldsUnits,
@@ -321,6 +323,10 @@ export async function materializeCampaignMissionEncounter({
           battle ??
           missionBattleTerms(missionId, mission, campaign.currentDate),
         equipment: enemyEquipmentOf(mission),
+        lances: enemyLancesOf(
+          campaign.options,
+          battle && battleSetup(battle).mapConfig.conditions,
+        ),
         playerForceId,
         playerUnits: playerUnits.length,
         // A contract's later engagements meet other units.

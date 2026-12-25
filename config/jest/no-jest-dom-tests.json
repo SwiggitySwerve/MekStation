@@ -2055,6 +2055,7 @@
   "packages/play/src/lib/campaign/delivery/__tests__/applyCampaignGrantDelivery.test.ts",
   "packages/play/src/lib/campaign/encounter/__tests__/contractBattleEncounter.test.ts",
   "packages/play/src/lib/campaign/encounter/__tests__/encounterApiLauncher.test.ts",
+  "packages/play/src/lib/campaign/encounter/__tests__/enemyLances.test.ts",
   "packages/play/src/lib/campaign/encounter/__tests__/launchCampaignEncounter.test.ts",
   "packages/play/src/lib/campaign/encounter/__tests__/materializeCampaignMissionEncounter.assignedDesign.test.ts",
   "packages/play/src/lib/campaign/encounter/__tests__/materializeCampaignMissionEncounter.test.ts",

@@ -303,6 +303,13 @@ export interface ICampaignOptions
   readonly ghostTargets?: boolean;
   readonly useAtBScenarios?: boolean;
   readonly difficultyMultiplier?: number;
+  /**
+   * How often an enemy lance is all 'Mechs, mixed or all vehicles, as weights
+   * (`enemyLances.ts`). Absent in older saves, whose enemies bring 'Mechs only.
+   */
+  readonly enemyMechLances?: number;
+  readonly enemyMixedLances?: number;
+  readonly enemyVehicleLances?: number;
 
   readonly maxUnitsPerLance: number;
   readonly maxLancesPerCompany: number;

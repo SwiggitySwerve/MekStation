@@ -26,6 +26,7 @@ import {
   missionBattleTerms,
   selectBattleOpponents,
 } from '@/lib/campaign/encounter/battleOpponents';
+import { enemyLancesOf } from '@/lib/campaign/encounter/enemyLances';
 import {
   opponentCount,
   type AssignedForceUnit,
@@ -128,6 +129,7 @@ function opponentUnits(
   return selectBattleOpponents({
     battle: missionBattleTerms(missionId, mission, body.currentDate),
     equipment: enemyEquipmentOf(mission),
+    lances: enemyLancesOf(body.options, conditions),
     playerBV: fieldedBattleValue(campaignId, player),
     playerUnits: player.length,
     unitLimit,

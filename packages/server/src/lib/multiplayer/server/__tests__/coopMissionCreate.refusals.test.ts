@@ -4,6 +4,7 @@ import { randomUUID } from 'node:crypto';
 import { z } from 'zod';
 
 import { battleConditions } from '@/constants/scenario/battleConditions';
+import { loadVehicleForces } from '@/constants/scenario/rats/factionForces';
 import { COOP_MISSION_UNIT_LIMIT } from '@/lib/campaign/coop/missionPlaces';
 import * as selector from '@/lib/campaign/encounter/battleOpponents';
 import {
@@ -40,6 +41,8 @@ jest.mock('@/lib/campaign/encounter/battleOpponents', () => ({
     typeof import('@/lib/campaign/encounter/battleOpponents')
   >('@/lib/campaign/encounter/battleOpponents'),
 }));
+
+beforeAll(loadVehicleForces);
 
 describe('co-op mission create refusals leave durable state unchanged', () => {
   let fixture: Awaited<ReturnType<typeof openRouteFixture>>;

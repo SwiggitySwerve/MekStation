@@ -43,6 +43,7 @@ import {
   missionBattleTerms,
   selectBattleOpponents,
 } from '@/lib/campaign/encounter/battleOpponents';
+import { enemyLancesOf } from '@/lib/campaign/encounter/enemyLances';
 import { deserializeRosterEntry } from '@/lib/campaign/persistence/rosterEntry';
 import { battleToughness } from '@/lib/campaign/personnel/toughness';
 import {
@@ -494,6 +495,10 @@ export function admitCoopMission(
         campaign.record.body.currentDate,
       ),
     equipment: enemyEquipmentOf(stored),
+    lances: enemyLancesOf(
+      campaign.record.body.options,
+      body.config?.environmentalConditions,
+    ),
     playerBV,
     playerUnits: owners.size,
     canFight: opponentCanFight(body.config?.environmentalConditions),
