@@ -17,7 +17,11 @@ import { readStl } from '../stl';
 /** Where the pinned STL of `body` is, or undefined when a test may skip it. */
 export function bodyFile(
   body: ISculptedBody,
-  env: Readonly<Record<string, string | undefined>> = process.env,
+  // Read by name: the jest-dom skip list refuses process.env as a whole.
+  env: Readonly<Record<string, string | undefined>> = {
+    MEKSTATION_MINIATURE_BODIES: process.env.MEKSTATION_MINIATURE_BODIES,
+    MEKSTATION_REQUIRE_MODELS: process.env.MEKSTATION_REQUIRE_MODELS,
+  },
 ): string | undefined {
   try {
     const folder = env.MEKSTATION_MINIATURE_BODIES;
