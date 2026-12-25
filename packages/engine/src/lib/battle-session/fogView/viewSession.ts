@@ -36,12 +36,17 @@ export function viewSession(
   view: IFogView,
   shown: readonly IGameEvent[],
 ): IGameSession {
-  return hydrateGameSessionFromEvents(
-    gameId,
-    [
-      knownOpening(gameId, view),
-      ...shown.map((event, index) => ({ ...event, sequence: index + 1 })),
-    ],
-    { view: view.state as unknown as IGameState },
-  );
+  const events = [
+    knownOpening(gameId, view),
+    ...shown.map((event, index) => ({ ...event, sequence: index + 1 })),
+  ];
+  const state = view.state as unknown as IGameState;
+  return hydrateGameSessionFromEvents(gameId, events, {
+    // The view leaves the turn's events out: they are among the shown ones.
+    // The melee rules read from them which of the two melee rounds it is.
+    view: {
+      ...state,
+      turnEvents: events.filter(({ turn }) => turn === state.turn),
+    },
+  });
 }

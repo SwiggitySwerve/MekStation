@@ -1,8 +1,17 @@
 /** A battle with hidden information on its page: nothing unseen is on it. */
 import '@/lib/p2p/localBattleHost';
 import '@testing-library/jest-dom';
-import { act, cleanup, render, waitFor } from '@testing-library/react';
+import {
+  act,
+  cleanup,
+  render,
+  renderHook,
+  waitFor,
+} from '@testing-library/react';
 
+import type { IGameSession } from '@/types/gameplay';
+
+import { usePhaseQueueProjection } from '@/hooks/gameplay/usePhaseQueueProjection';
 import { hiddenBattle } from '@/lib/battle-session/fogView/__tests__/fogBattle.test-helpers';
 import GameSessionPage from '@/pages-modules/gameplay/games/GameSessionPage';
 import { useAnimationQueue } from '@/stores/useAnimationQueue';
@@ -78,33 +87,65 @@ it('lets unseen enemies act, also one after another, and goes on', async () => {
   }
 });
 
-it('learns a unit and its record sheet only with the player', () => {
-  const battle = hiddenBattle();
+type Hidden = ReturnType<typeof hiddenBattle>;
+
+/** The computer plays both sides through the page's store, to the end. */
+function playOut(battle: Hidden, look: () => void): void {
   store().setInteractiveSession(battle);
-  let found = 0;
   for (let steps = 0; steps < 2000 && !battle.isGameOver(); steps++) {
-    const { session, interactiveSession, maxArmor, unitWeapons } = store();
+    look();
+    const { session, interactiveSession } = store();
     if (!session || !interactiveSession) throw new Error('No battle');
     const { fogView } = session.currentState;
-    for (const id of REDS) {
-      const contact = fogView?.contacts[id];
-      const known = contact?.seen === true && contact.detail === 'exact';
-      if (known) found++;
-      expect(id in unitWeapons).toBe(known);
-      if (!contact) expect(id in maxArmor).toBe(false);
-    }
     const winner = pendingInitiativeWinner(session);
     if (fogView?.activeSide === GameSide.Opponent) store().runAITurn();
     else {
       if (winner) interactiveSession.advancePhase(winner);
       else if (fogView?.activeSide)
         interactiveSession.runAITurn(GameSide.Player);
-      else {
-        interactiveSession.advancePhase();
-      }
+      else interactiveSession.advancePhase();
       store().setSession(interactiveSession.getSession());
     }
   }
   expect(battle.isGameOver()).toBe(true);
+}
+
+it('learns a unit and its record sheet only with the player', () => {
+  let found = 0;
+  playOut(hiddenBattle(), () => {
+    const { session, maxArmor, unitWeapons } = store();
+    for (const id of REDS) {
+      const contact = session?.currentState.fogView?.contacts[id];
+      const known = contact?.seen === true && contact.detail === 'exact';
+      if (known) found++;
+      expect(id in unitWeapons).toBe(known);
+      if (!contact) expect(id in maxArmor).toBe(false);
+    }
+  });
   expect(found).toBeGreaterThan(0);
 });
+
+it.each(['contact', 'exact'] as const)(
+  'waits for the same units as the battle itself, enemies known as "%s"',
+  (detail) => {
+    const battle = hiddenBattle(detail);
+    const phases = new Set<string>();
+    const waitingFor = (session: IGameSession) =>
+      renderHook(() => usePhaseQueueProjection(session)).result.current;
+    playOut(battle, () => {
+      const shown = waitingFor(store().session!);
+      const full = waitingFor(battle.getSession());
+      const own = (unitId: string) => unitId.startsWith('blue');
+      if (full.blockers.length > 0) phases.add(full.phase);
+      expect(shown.unresolvedUnits.filter(own)).toEqual(
+        full.unresolvedUnits.filter(own),
+      );
+      if (full.blockers.length === 0) expect(shown.blockers).toEqual([]);
+    });
+    expect([...phases].sort()).toEqual([
+      'movement',
+      'physical_attack',
+      'weapon_attack',
+    ]);
+  },
+);

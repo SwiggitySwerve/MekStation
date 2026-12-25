@@ -187,9 +187,13 @@ export function usePhaseQueueProjection(
     const unresolvedUnits: UnitId[] = [];
     const blockers: IPhaseBlocker[] = [];
 
-    for (const unitId of actionOrder) {
+    // A view lacks units, so whether anyone is left comes with it. Nobody
+    // knows whether a unit out of sight has acted.
+    const { fogView } = currentState;
+    const waiting = fogView && !fogView.activeSide ? [] : actionOrder;
+    for (const unitId of waiting) {
       const state = unitStates[unitId];
-      if (!state) continue;
+      if (!state || fogView?.contacts[unitId]?.seen === false) continue;
 
       if (!isActivationComplete(state)) {
         const resolvedSide = resolvedSideByUnitId.get(unitId);
@@ -210,7 +214,7 @@ export function usePhaseQueueProjection(
     // A view tells whose turn it is even when it cannot name the unit.
     const activeSide =
       (activeUnitId && resolvedSideByUnitId.get(activeUnitId)) ||
-      currentState.fogView?.activeSide ||
+      fogView?.activeSide ||
       firstMoverSide;
 
     return {
