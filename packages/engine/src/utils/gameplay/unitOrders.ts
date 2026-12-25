@@ -351,6 +351,8 @@ const SEARCHLIGHT_NAMES = {
 export function unitSystemStatus(unit: IUnitGameState): readonly string[] {
   const [suite] = intactECMSuites(unit);
   const lines: string[] = [...crewLosses(unit)];
+  if (unit.crewSwap === 'ordered')
+    lines.push('Crew swaps seats at the end of the turn');
   if (suite) {
     const pending = unit.pendingECMMode;
     lines.push(

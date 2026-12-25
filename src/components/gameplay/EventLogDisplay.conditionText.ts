@@ -81,6 +81,7 @@ import {
 } from '@/types/gameplay';
 import {
   ammoDumpOrderBin,
+  CREW_SWAP_ORDER_ID,
   RADICAL_HEAT_SINKS_ORDER_ID,
   shieldOrder,
   vibrobladeOrderArm,
@@ -398,6 +399,8 @@ function equipmentOrderText(
     }[shield.mode];
     return `${name(p.unitId)} ${held} (${humanLocation(shield.arm)})`;
   }
+  if (p.weaponId === CREW_SWAP_ORDER_ID)
+    return `${name(p.unitId)} ${p.on ? 'has its crew swap seats at the end of the turn' : 'keeps its crew seats as they are'}`;
   return ammoDumpOrderBin(p.weaponId) !== undefined
     ? `${name(p.unitId)} ${p.on ? 'orders ammunition dumped from next turn' : 'keeps the ammunition after all'}`
     : p.weaponId === RADICAL_HEAT_SINKS_ORDER_ID

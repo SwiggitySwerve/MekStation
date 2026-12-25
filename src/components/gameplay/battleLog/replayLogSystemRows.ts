@@ -29,6 +29,7 @@ import { clearedInTheOpen } from '@/lib/battle-session/hiddenMinefields';
 import { GameEventType } from '@/types/gameplay';
 import {
   ammoDumpOrderBin,
+  CREW_SWAP_ORDER_ID,
   RADICAL_HEAT_SINKS_ORDER_ID,
   shieldOrder,
   vibrobladeOrderArm,
@@ -222,6 +223,14 @@ function switchedRow(
     };
   if (ghostTargetSwitch(weaponId) !== undefined)
     return row('Ghost Targets', NEXT_TURN);
+  if (weaponId === CREW_SWAP_ORDER_ID)
+    return {
+      icon: 'status',
+      sign: 'swap',
+      actor,
+      text: on ? 'Crew seats' : 'Crew seats stay',
+      ...(on ? { result: NEXT_TURN } : {}),
+    };
   if (weaponId === RADICAL_HEAT_SINKS_ORDER_ID)
     return row('Radical heat sinks');
   return vibrobladeOrderArm(weaponId) ? row('Vibroblade') : undefined;
