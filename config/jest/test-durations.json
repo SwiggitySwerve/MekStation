@@ -2171,8 +2171,6 @@
   "packages/server/src/services/vault/__tests__/LocalSeatCredentialRepository.test.ts": 1240,
   "packages/server/src/services/vault/__tests__/LocalSeatCredentialService.test.ts": 4950,
   "packages/server/src/services/vault/__tests__/VaultService.test.ts": 620,
-  "packages/server/src/services/vault/__tests__/VersionHistoryRepository.get-latest-version.test.ts": 680,
-  "packages/server/src/services/vault/__tests__/VersionHistoryService.test.ts": 690,
   "packages/engine/src/simulation/__tests__/QuickResolveService.test.ts": 4080,
   "packages/engine/src/simulation/__tests__/addBotRetreatBehavior.compliance.test.ts": 1360,
   "packages/engine/src/simulation/__tests__/ai-injection.test.ts": 1020,
