@@ -119,13 +119,12 @@ function fillPairedLocations(
       );
       if (location === undefined) break;
 
-      const assigned = assignToLocation(
+      assignToLocation(
         itemAt(unhittables, unhittableIndex),
         location,
         availableByLocation,
         assignments,
       );
-      if (!assigned) break;
 
       unhittableIndex++;
       useLeft = !useLeft;

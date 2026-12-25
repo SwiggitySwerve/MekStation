@@ -118,25 +118,12 @@ export function calcTotalStructure(
       .filter((x) => x <= ton)
       .pop();
     if (k) {
-      const t2 = STRUCTURE_POINTS_TABLE[k] as {
-        head: number;
-        centerTorso: number;
-        sideTorso: number;
-        arm: number;
-        leg: number;
-      };
+      const t2 = STRUCTURE_POINTS_TABLE[k]!;
       return t2.head + t2.centerTorso + t2.sideTorso * 2 + limbIS(t2);
     }
     return 0;
   }
-  const st = t as {
-    head: number;
-    centerTorso: number;
-    sideTorso: number;
-    arm: number;
-    leg: number;
-  };
-  return st.head + st.centerTorso + st.sideTorso * 2 + limbIS(st);
+  return t.head + t.centerTorso + t.sideTorso * 2 + limbIS(t);
 }
 
 export function calcTotalArmor(a: UnitData['armor']['allocation']): number {
