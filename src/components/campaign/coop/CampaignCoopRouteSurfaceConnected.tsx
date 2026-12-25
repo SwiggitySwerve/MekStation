@@ -52,6 +52,7 @@ import {
   removePendingProposal,
   savedRowBehindBaseline,
   submitGuestProposalOverTransport,
+  tellsHostNothingNew,
   upsertPendingProposal,
 } from './campaignCoopSurfaceHelpers';
 import { useCoopAccessEnded } from './CoopAccessEndedNotice';
@@ -252,12 +253,21 @@ export function CampaignCoopRouteSurfaceConnected({
         // rejected frame re-projects nothing.
         const folded = foldCampaignFrame(hostFold.current, auditable);
         if (folded !== hostFold.current) {
+          const isOldNews =
+            message.kind === 'CampaignEvent' &&
+            tellsHostNothingNew(
+              auditable,
+              hostFold.current.state,
+              folded.state,
+              store.getState().campaign,
+            );
           hostFold.current = folded;
           hostFold.revision = foldedRevisionOf(auditable);
-          projectHostFoldToCampaign(
-            message.kind !== 'CampaignEvent' &&
-              !savedRowBehindBaseline(auditable),
-          );
+          if (!isOldNews)
+            projectHostFoldToCampaign(
+              message.kind !== 'CampaignEvent' &&
+                !savedRowBehindBaseline(auditable),
+            );
           // A committed event, never the CampaignSnapshot-kind baseline a
           // (re)connect hydrates with: on a journal-native campaign the
           // command behind it rewrote the saved record at the next row
