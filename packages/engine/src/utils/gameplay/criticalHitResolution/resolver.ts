@@ -193,6 +193,7 @@ function resolveBlownOffLocation(
       input.unitId,
       input.location,
       state.currentDamage,
+      { goneWithLimb: true },
     );
     applyCriticalResultToState(state, result);
   }

@@ -72,6 +72,12 @@ export interface ICriticalHitApplicationResult {
 export interface ICriticalEffectOptions {
   readonly optionalRules?: readonly string[];
   readonly secondaryEffects?: boolean;
+  /**
+   * The slot went with a limb that was blown off. The log names it as missing,
+   * not hit: it does not explode and no actuator asks for a roll (MegaMek
+   * 48fcb2f64 Entity.java:13861-13940).
+   */
+  readonly goneWithLimb?: boolean;
   /** The hit cockpit has a second seat whose occupant is still alive. */
   readonly secondSeatAlive?: boolean;
   /** The hit unit's gyro; standard when left out. */

@@ -18,7 +18,10 @@ export function applyCriticalHitEquipmentState(
   return applyDestroyedArtemisFcsState(
     applyGenericEquipmentDestroyedState(
       applyDamagedPhysicalEquipmentCritical(
-        withCockpitSeatKilled(applyJammedWeaponState(unit, payload), payload),
+        withCockpitSeatKilled(
+          withoutLostBin(applyJammedWeaponState(unit, payload), payload),
+          payload,
+        ),
         payload,
       ),
       payload,
@@ -34,6 +37,23 @@ function applyJammedWeaponState(
 ): IUnitGameState {
   return effect === 'weapon_jammed' && weaponId
     ? { ...unit, jammedWeapons: [...(unit.jammedWeapons ?? []), weaponId] }
+    : unit;
+}
+
+/** A bin that went with a blown-off limb feeds no weapon and burns no more. */
+export function withoutLostBin(
+  unit: IUnitGameState,
+  { ammoBinId, missing }: ICriticalHitResolvedPayload,
+): IUnitGameState {
+  const bin = missing && ammoBinId ? unit.ammoState?.[ammoBinId] : undefined;
+  return bin
+    ? {
+        ...unit,
+        ammoState: {
+          ...unit.ammoState,
+          [bin.binId]: { ...bin, remainingRounds: 0 },
+        },
+      }
     : unit;
 }
 
