@@ -28,6 +28,10 @@ Unknown definitions have no available date to test. No chassis exceptions
 or changes to catalog dates belong in this rule. In a campaign refit the
 campaign's own part limits (`campaignPartLimits`) take its place.
 
+A year error keeps its severity, as in MegaMek, but only informs: the save
+dialog (`MultiUnitTabs.tsx`) leaves this rule out, because the published
+Zeus-X ZEU-X (3054, CASE II of 3064) has the error too and must save as a copy.
+
 `packages/engine/src/utils/validation/mechValidationProjection.ts` is the React-free owner of
 editor construction selections and the full `IValidatableUnit` projection.
 `getMechConstructionSelections` retains configuration, FrankenMek section data,

@@ -22,6 +22,7 @@ import {
 import { useUnitLoadDiagnostics } from '@/hooks/useUnitLoadDiagnostics';
 import { useUnitValidation } from '@/hooks/useUnitValidation';
 import { getStoreForUnitType } from '@/services/units/unitLoaderService/definitionTypes';
+import { BattleMechIntroductionYear } from '@/services/validation/rules/battlemech/BattleMechIntroductionYear';
 import { getUnitStore } from '@/stores/unitStoreRegistry';
 import { useTabManagerStore } from '@/stores/useTabManagerStore';
 import { UnitStoreContext } from '@/stores/useUnitStore';
@@ -101,13 +102,19 @@ function withSaveCatalogGate(
   };
 }
 
+/**
+ * A year error informs and never refuses a save: published designs have one
+ * too (Zeus-X ZEU-X, 3054, carries CASE II of 3064) and must save as a copy.
+ */
+const SAVE_VALIDATION = { skipRules: [BattleMechIntroductionYear.id] };
+
 function StoreValidatedSaveUnitDialog({
   catalog,
   ...props
 }: TargetedSaveUnitDialogProps & {
   catalog: SaveCatalogGate;
 }): React.ReactElement {
-  const constructionValidation = useUnitValidation();
+  const constructionValidation = useUnitValidation(SAVE_VALIDATION);
   const { entries, isRefreshing, source, armorSaveLoss } =
     useUnitLoadDiagnostics();
   return (
