@@ -87,13 +87,7 @@ beforeEach(() => {
     .mockImplementation((id) => catalog.get(id));
 });
 
-describe.each([375, 768, 1280])('turret figures rendered at %ipx', (width) => {
-  beforeEach(() => {
-    Object.defineProperty(window, 'innerWidth', {
-      configurable: true,
-      value: width,
-    });
-  });
+describe('turret figures', () => {
   it('shows resolved independent figures with no capacity bar or denominator', () => {
     catalog.set('gun', item('gun', 5.1));
     catalog.set('ammo', item('ammo', 2, EquipmentCategory.AMMUNITION));

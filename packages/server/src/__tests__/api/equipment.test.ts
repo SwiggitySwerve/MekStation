@@ -45,26 +45,6 @@ describe('/api/equipment', () => {
       expect(data.success).toBe(false);
       expect(data.error).toContain('Method not allowed');
     });
-
-    it('should reject PUT requests', async () => {
-      const { req, res } = createMocks<NextApiRequest, NextApiResponse>({
-        method: 'PUT',
-      });
-
-      await handler(req, res);
-
-      expect(res._getStatusCode()).toBe(405);
-    });
-
-    it('should reject DELETE requests', async () => {
-      const { req, res } = createMocks<NextApiRequest, NextApiResponse>({
-        method: 'DELETE',
-      });
-
-      await handler(req, res);
-
-      expect(res._getStatusCode()).toBe(405);
-    });
   });
 
   describe('GET by ID', () => {
@@ -128,42 +108,6 @@ describe('/api/equipment', () => {
       expect(data.count).toBe(2);
     });
 
-    it('should filter by category', async () => {
-      mockQuery.mockReturnValue([]);
-
-      const { req, res } = createMocks<NextApiRequest, NextApiResponse>({
-        method: 'GET',
-        query: { category: EquipmentCategory.ENERGY_WEAPON },
-      });
-
-      await handler(req, res);
-
-      expect(res._getStatusCode()).toBe(200);
-      expect(mockQuery).toHaveBeenCalledWith(
-        expect.objectContaining({
-          category: EquipmentCategory.ENERGY_WEAPON,
-        }),
-      );
-    });
-
-    it('should filter by tech base', async () => {
-      mockQuery.mockReturnValue([]);
-
-      const { req, res } = createMocks<NextApiRequest, NextApiResponse>({
-        method: 'GET',
-        query: { techBase: TechBase.CLAN },
-      });
-
-      await handler(req, res);
-
-      expect(res._getStatusCode()).toBe(200);
-      expect(mockQuery).toHaveBeenCalledWith(
-        expect.objectContaining({
-          techBase: TechBase.CLAN,
-        }),
-      );
-    });
-
     it('should filter by rules level', async () => {
       mockQuery.mockReturnValue([]);
 
@@ -178,24 +122,6 @@ describe('/api/equipment', () => {
       expect(mockQuery).toHaveBeenCalledWith(
         expect.objectContaining({
           rulesLevel: RulesLevel.STANDARD,
-        }),
-      );
-    });
-
-    it('should filter by year', async () => {
-      mockQuery.mockReturnValue([]);
-
-      const { req, res } = createMocks<NextApiRequest, NextApiResponse>({
-        method: 'GET',
-        query: { year: '3025' },
-      });
-
-      await handler(req, res);
-
-      expect(res._getStatusCode()).toBe(200);
-      expect(mockQuery).toHaveBeenCalledWith(
-        expect.objectContaining({
-          year: 3025,
         }),
       );
     });

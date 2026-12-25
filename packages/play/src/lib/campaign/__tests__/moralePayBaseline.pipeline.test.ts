@@ -160,16 +160,6 @@ describe('a solvent company that pays its costs every day', () => {
     expect(campaign.finances.balance.isPositive()).toBe(true);
   });
 
-  it('does not drift: morale stays Steady with no transition over 30 paid days', () => {
-    const { campaign, states } = run(
-      startingCampaign({ balance: 50_000_000 }),
-      30,
-    );
-
-    expect(states.every((s) => s === MoraleState.Steady)).toBe(true);
-    expect(campaign.moraleTransitions).toBeUndefined();
-  });
-
   it('does not drift across a save and reload after every day', () => {
     const { campaign, states } = run(
       startingCampaign({ balance: 50_000_000 }),

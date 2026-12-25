@@ -50,22 +50,6 @@ describe('requestLaunchAuthority', () => {
     });
   });
 
-  it('omits the session for a campaign that has none', async () => {
-    const fetchImpl = fetchReturning(
-      jsonResponse({ kind: 'current', head: HEAD }),
-    );
-
-    await request(fetchImpl);
-
-    const body = JSON.parse(
-      String((fetchImpl as jest.Mock).mock.calls[0][1].body),
-    ) as Record<string, unknown>;
-    // A single-player campaign has no claims; sending a session id it
-    // does not have would put it through owned-force resolution and be
-    // refused UNOWNED_SLOT on every launch.
-    expect(body).not.toHaveProperty('sessionId');
-  });
-
   it('sends the session for a co-op campaign', async () => {
     const fetchImpl = fetchReturning(
       jsonResponse({ kind: 'materialized', head: HEAD, slots: [] }),

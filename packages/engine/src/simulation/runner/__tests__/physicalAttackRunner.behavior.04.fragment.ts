@@ -12,6 +12,7 @@ import {
   runPhase,
   damageEventsFor,
   resolvedPayload,
+  expectUnmoved,
 } from './physicalAttackRunner.behavior.test-helpers';
 
 it('uses target motion type for runner DFA reach against airborne WIGE vehicles', () => {
@@ -56,8 +57,7 @@ it('rejects injected physical declarations by evading attackers before side effe
   });
   expect(damageEventsFor(events, 'opponent-1')).toHaveLength(0);
   expect(result.units['opponent-1'].pendingPSRs).toHaveLength(0);
-  expect(result.units['opponent-1'].position).toEqual({ q: 1, r: 0 });
-  expect(result.units['player-1'].position).toEqual({ q: 0, r: 0 });
+  expectUnmoved(result);
 });
 
 it('rejects injected physical declarations by cargo-interacting attackers before side effects', () => {
@@ -75,8 +75,7 @@ it('rejects injected physical declarations by cargo-interacting attackers before
   });
   expect(damageEventsFor(events, 'opponent-1')).toHaveLength(0);
   expect(result.units['opponent-1'].pendingPSRs).toHaveLength(0);
-  expect(result.units['opponent-1'].position).toEqual({ q: 1, r: 0 });
-  expect(result.units['player-1'].position).toEqual({ q: 0, r: 0 });
+  expectUnmoved(result);
 });
 
 it('rejects injected physical declarations against different-board targets before side effects', () => {
@@ -95,8 +94,7 @@ it('rejects injected physical declarations against different-board targets befor
   });
   expect(damageEventsFor(events, 'opponent-1')).toHaveLength(0);
   expect(result.units['opponent-1'].pendingPSRs).toHaveLength(0);
-  expect(result.units['opponent-1'].position).toEqual({ q: 1, r: 0 });
-  expect(result.units['player-1'].position).toEqual({ q: 0, r: 0 });
+  expectUnmoved(result);
 });
 
 it('rejects source-backed push legality gates before displacement side effects', () => {
@@ -114,8 +112,7 @@ it('rejects source-backed push legality gates before displacement side effects',
   });
   expect(resolved.displacements).toBeUndefined();
   expect(result.units['opponent-1'].pendingPSRs).toHaveLength(0);
-  expect(result.units['opponent-1'].position).toEqual({ q: 1, r: 0 });
-  expect(result.units['player-1'].position).toEqual({ q: 0, r: 0 });
+  expectUnmoved(result);
 });
 
 it('keeps injected push declarations conservative when fired weapon locations are unknown', () => {
@@ -137,8 +134,7 @@ it('keeps injected push declarations conservative when fired weapon locations ar
   });
   expect(resolved.displacements).toBeUndefined();
   expect(result.units['opponent-1'].pendingPSRs).toHaveLength(0);
-  expect(result.units['opponent-1'].position).toEqual({ q: 1, r: 0 });
-  expect(result.units['player-1'].position).toEqual({ q: 0, r: 0 });
+  expectUnmoved(result);
 });
 
 it('rejects injected push declarations after hydrated arm-mounted weapon fire', () => {
@@ -163,8 +159,7 @@ it('rejects injected push declarations after hydrated arm-mounted weapon fire', 
   });
   expect(resolved.displacements).toBeUndefined();
   expect(result.units['opponent-1'].pendingPSRs).toHaveLength(0);
-  expect(result.units['opponent-1'].position).toEqual({ q: 1, r: 0 });
-  expect(result.units['player-1'].position).toEqual({ q: 0, r: 0 });
+  expectUnmoved(result);
 });
 
 it('allows injected push declarations after hydrated torso-mounted weapon fire', () => {
@@ -210,8 +205,7 @@ it('rejects injected push declarations when either attacker arm is missing', () 
   });
   expect(resolved.displacements).toBeUndefined();
   expect(result.units['opponent-1'].pendingPSRs).toHaveLength(0);
-  expect(result.units['opponent-1'].position).toEqual({ q: 1, r: 0 });
-  expect(result.units['player-1'].position).toEqual({ q: 0, r: 0 });
+  expectUnmoved(result);
 });
 
 it('rejects injected punch and kick declarations when source-required limbs are missing', () => {

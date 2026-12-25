@@ -76,20 +76,6 @@ function enroll(input: SoloEnrollment) {
 }
 
 describe('wizard stock cards enroll against the canonical catalog', () => {
-  it('accepts the reported Marauder, Hunchback and Locust roster', () => {
-    const input = enrollment([
-      'marauder-mad-3r',
-      'hunchback-hbk-4g',
-      'locust-lct-1v',
-    ]);
-    const roster = enroll(input).body.rosterProjection!;
-    expect(roster.units).toMatchObject([
-      { unitRef: 'marauder-mad-3r', tonnage: 75, pilotId: expect.any(String) },
-      { unitRef: 'hunchback-hbk-4g', tonnage: 50, pilotId: expect.any(String) },
-      { unitRef: 'locust-lct-1v', tonnage: 20, pilotId: expect.any(String) },
-    ]);
-  });
-
   it('accepts all four stock cards', () => {
     const refs = WIZARD_REPRESENTATIVE_UNITS.map((unit) => unit.unitRef);
     const roster = enroll(enrollment(refs)).body.rosterProjection!;

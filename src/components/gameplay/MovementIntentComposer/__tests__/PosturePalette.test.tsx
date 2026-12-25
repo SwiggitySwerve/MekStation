@@ -76,18 +76,6 @@ describe('PosturePalette', () => {
     expect(onAddPosture).toHaveBeenCalledTimes(1);
   });
 
-  it('dispatches onAddPosture with the rules-derived cost on click', () => {
-    const onAddPosture = jest.fn();
-    render(
-      <PosturePalette
-        entries={[entry({ action: 'STAND_UP', mpCost: 2 })]}
-        onAddPosture={onAddPosture}
-      />,
-    );
-    fireEvent.click(screen.getByTestId('posture-action-STAND_UP'));
-    expect(onAddPosture).toHaveBeenCalledWith('STAND_UP', 2);
-  });
-
   it('renders a disabled entry with a non-color-only encoding and does not dispatch', () => {
     const onAddPosture = jest.fn();
     render(

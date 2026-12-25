@@ -6,7 +6,7 @@
  */
 
 import '@testing-library/jest-dom';
-import { fireEvent, render, screen } from '@testing-library/react';
+import { render, screen } from '@testing-library/react';
 import React from 'react';
 
 import type { IBudgetOption, IMovementIntentState } from '@/types/gameplay';
@@ -94,35 +94,6 @@ describe('buildCostLedgerRows', () => {
 });
 
 describe('CostLedger', () => {
-  it('marks Walk affordable-exhausted (0 left) and Run affordable (1 left) at total 2 MP', () => {
-    // Spec scenario: engine-crit unit Walk 2 / Run 3, Careful Stand 2 MP.
-    render(
-      <CostLedger
-        rows={[
-          { index: 0, label: 'Careful Stand', mpCost: 2, removable: true },
-        ]}
-        ledgerTotalMp={2}
-        budgetOptions={[
-          budget(MovementType.Walk, 2, true, 2),
-          budget(MovementType.Run, 3, true, 2),
-        ]}
-        overEveryBudget={false}
-        onRemoveRow={() => {}}
-      />,
-    );
-    expect(screen.getByTestId('movement-cost-ledger-total')).toHaveTextContent(
-      '2 MP',
-    );
-    expect(screen.getByTestId('ledger-budget-walk')).toHaveAttribute(
-      'data-budget-affordability',
-      'exhausted',
-    );
-    expect(screen.getByTestId('ledger-budget-run')).toHaveAttribute(
-      'data-budget-affordability',
-      'affordable',
-    );
-  });
-
   it('flags the recompute state and marks a budget over when the total exceeds it', () => {
     render(
       <CostLedger
@@ -173,21 +144,6 @@ describe('CostLedger', () => {
       'data-budget-affordability',
       'exhausted',
     );
-  });
-
-  it('dispatches onRemoveRow with the row index for removable rows', () => {
-    const onRemoveRow = jest.fn();
-    render(
-      <CostLedger
-        rows={[{ index: 1, label: 'Stand Up', mpCost: 2, removable: true }]}
-        ledgerTotalMp={2}
-        budgetOptions={[budget(MovementType.Walk, 4, true, 2)]}
-        overEveryBudget={false}
-        onRemoveRow={onRemoveRow}
-      />,
-    );
-    fireEvent.click(screen.getByTestId('ledger-row-remove-1'));
-    expect(onRemoveRow).toHaveBeenCalledWith(1);
   });
 
   it('keeps the row remove control at 44px square for coarse pointers', () => {

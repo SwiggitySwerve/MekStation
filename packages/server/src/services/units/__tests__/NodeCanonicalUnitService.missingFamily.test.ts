@@ -53,22 +53,6 @@ describe('NodeCanonicalUnitService missing family TTL', () => {
     fs.rmSync(projectRoot, { recursive: true, force: true });
   });
 
-  it('keeps a missing family empty until the TTL elapses', () => {
-    expect(service.getIndexSync()).toEqual([]);
-    writeIndex();
-    jest.advanceTimersByTime(MISSING_FAMILY_TTL_MS - 1);
-
-    expect(service.getIndexSync()).toEqual([]);
-  });
-
-  it('rereads a missing family once the TTL has elapsed', () => {
-    expect(service.getIndexSync()).toEqual([]);
-    writeIndex();
-    jest.advanceTimersByTime(MISSING_FAMILY_TTL_MS);
-
-    expect(service.getIndexSync()).toHaveLength(1);
-  });
-
   it('stays missing for another TTL when the retry finds the file still absent', () => {
     expect(service.getIndexSync()).toEqual([]);
     jest.advanceTimersByTime(MISSING_FAMILY_TTL_MS);

@@ -1,22 +1,18 @@
 /** A conventional infantry platoon swarms a 'Mech in its own hex. */
-import type { IGameEvent, IGameSession } from '@/types/gameplay';
+import type { IGameSession } from '@/types/gameplay';
 
-import { acceptAttributedReplayEvent } from '@/lib/events/replay/ReplayEventAcceptance';
-import { bindLegacyJsonImage } from '@/lib/events/replay/ReplayLegacySourceAdapters';
 import { Facing, GameEventType, MovementType } from '@/types/gameplay';
 import { dislodgeByFall } from '@/utils/gameplay/battlearmor/swarmDislodge';
 import { resolveJumpShakeOff } from '@/utils/gameplay/battlearmor/swarmSession';
 import { DEFAULT_COMPONENT_DAMAGE } from '@/utils/gameplay/componentDamage';
 import { createMovementDeclaredEvent } from '@/utils/gameplay/gameEvents';
-import { prepareEventForSerialization } from '@/utils/gameplay/gameEvents/serialization';
 import { appendEvent } from '@/utils/gameplay/gameSession';
-import { deriveState } from '@/utils/gameplay/gameState';
 import { calculatePhysicalToHit } from '@/utils/gameplay/physicalAttacks';
 import { type ISwarmFacts } from '@/utils/gameplay/physicalAttacks/swarmAttack';
-import { isAdjacentEnemy } from '@/utils/gameplay/physicalTiming';
 
 import { chooseAntiMekOrder } from '../aiLegAttack';
 import { catalogBattle, type ICatalogBattle } from './catalogBattle';
+import { expectReloads } from './expectReloads';
 
 const PLATOON = 'infantry/clan-foot-point-anti-mech-flamer';
 
@@ -144,28 +140,7 @@ it('lets go when ordered, and its battle reads back from a saved log', () => {
   expect(units(battle).attacker.combatState).not.toHaveProperty(
     'state.swarmingUnitId',
   );
-  const { id, events, currentState } = battle.session.getSession();
-  const stored = events.map(
-    (event) =>
-      JSON.parse(
-        JSON.stringify(prepareEventForSerialization(event)),
-      ) as IGameEvent,
-  );
-  expect(deriveState(id, stored)).toEqual(currentState);
-  for (const event of stored) {
-    expect(() =>
-      acceptAttributedReplayEvent(
-        bindLegacyJsonImage('match-log-idb', 2, event),
-        'match-log-idb',
-      ),
-    ).not.toThrow();
-  }
-});
-
-// Matches take turns in order, which asks what the platoon can reach.
-it('can reach the Mech in its own hex when turns are sequenced', () => {
-  const { attacker, target } = units(catalogBattle(PLATOON, 0));
-  expect(isAdjacentEnemy(attacker, target)).toBe(true);
+  expectReloads(battle.session.getSession());
 });
 
 it('is what the computer picks over 4 points on a leg', () => {

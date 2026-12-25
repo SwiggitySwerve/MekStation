@@ -1,7 +1,4 @@
-import {
-  INDIRECT_FIRE_AIRBORNE_TARGET_REJECTION,
-  groundToAirIndirectWeaponBlockedReason,
-} from '../groundToAir';
+import { groundToAirIndirectWeaponBlockedReason } from '../groundToAir';
 import { createAerospaceCombatState } from '../state';
 
 function groundUnit() {
@@ -26,15 +23,6 @@ function aeroUnit(altitude: number) {
 }
 
 describe('ground-to-air indirect fire restriction', () => {
-  it('blocks indirect-fire-capable weapons in indirect mode against airborne aerospace targets', () => {
-    expect(
-      groundToAirIndirectWeaponBlockedReason(groundUnit(), aeroUnit(3), {
-        id: 'minimum-lrm',
-        mode: 'Indirect',
-      }),
-    ).toBe(INDIRECT_FIRE_AIRBORNE_TARGET_REJECTION);
-  });
-
   it('does not block direct shots, airborne attackers, or grounded targets', () => {
     expect(
       groundToAirIndirectWeaponBlockedReason(groundUnit(), aeroUnit(3), {

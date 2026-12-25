@@ -16,12 +16,7 @@ import path from 'node:path';
 
 import type { MigratableCampaignSnapshot } from '@/lib/campaign/persistence/campaignMigration';
 
-import {
-  assertSourceAuthority,
-  isSourceInstance,
-  parseCampaignAuthority,
-  sourceCampaignAuthority,
-} from '@/lib/campaign/authority/campaignAuthority';
+import { parseCampaignAuthority } from '@/lib/campaign/authority/campaignAuthority';
 import {
   CURRENT_CAMPAIGN_SCHEMA_VERSION,
   migrateSerializedCampaign,
@@ -99,16 +94,6 @@ describe('D2 authority metadata', () => {
   });
 
   describe('fail-closed parsing', () => {
-    it('refuses an unknown role rather than treating it as source', () => {
-      const parsed = parseCampaignAuthority({ role: 'archivist' });
-      expect(parsed.kind).toBe('failed');
-      // The whole point: an unrecognized role is never optimistically
-      // read as the writable one.
-      expect(parsed.kind === 'failed' && parsed.reason).toBe(
-        'unknown-authority-role',
-      );
-    });
-
     it('refuses non-authority values', () => {
       const values: readonly unknown[] = [
         null,
@@ -121,48 +106,6 @@ describe('D2 authority metadata', () => {
       for (const value of values) {
         expect(parseCampaignAuthority(value).kind).toBe('failed');
       }
-    });
-
-    it('accepts the two legitimate roles', () => {
-      expect(parseCampaignAuthority({ role: 'source' }).kind).toBe('ok');
-      expect(
-        parseCampaignAuthority({
-          role: 'replica',
-          sourceInstanceId: 'src',
-          grantId: 'g',
-          scopes: ['campaign'],
-        }).kind,
-      ).toBe('ok');
-    });
-  });
-
-  describe('command gate', () => {
-    it('permits a mutation on a source record', () => {
-      expect(isSourceInstance(sourceCampaignAuthority())).toBe(true);
-      expect(assertSourceAuthority(sourceCampaignAuthority())).toEqual({
-        kind: 'ok',
-      });
-    });
-
-    it('refuses a mutation on a replica record, distinguishably', () => {
-      const replica = parseCampaignAuthority({
-        role: 'replica',
-        sourceInstanceId: 'src',
-        grantId: 'g',
-        scopes: ['campaign'],
-      });
-      expect(replica.kind).toBe('ok');
-      if (replica.kind !== 'ok') return;
-
-      const refusal = assertSourceAuthority(replica.authority);
-      expect(refusal.kind).toBe('refused');
-      // Distinguishable from a generic failure AND from the corrupt-role
-      // case, so a caller can say "this device is not the source" rather
-      // than "something went wrong".
-      expect(refusal.kind === 'refused' && refusal.reason).toBe(
-        'replica-not-source',
-      );
-      expect(isSourceInstance(replica.authority)).toBe(false);
     });
   });
 

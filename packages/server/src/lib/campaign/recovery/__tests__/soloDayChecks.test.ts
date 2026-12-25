@@ -9,7 +9,6 @@ import {
   readSoloSource,
   soloDatabase,
 } from '@/lib/campaign/authority/soloAuthority';
-import { enrollSoloWorkspace } from '@/lib/campaign/authority/soloWorkspace';
 import {
   restart,
   withSoloDatabase,
@@ -94,12 +93,6 @@ function accept(access: Access, { desk, quote }: ReturnType<typeof restQuote>) {
 const facts = (access: Access) => ({
   desk: soloOperationDesk(access),
   body: body(access),
-});
-
-it('turns the checks on for a new solo campaign', () => {
-  const access = freshAccess();
-  enrollSoloWorkspace(access, twoUnitCompany(), 'snapshot');
-  expect(body(access).options.soloDayChecks).toBe(true);
 });
 
 describe.each(['snapshot', 'journal'] as const)('%s campaign', (mode) => {

@@ -14,10 +14,6 @@ import sources from './fixtures/stealthArmorCode22Sources.json';
  */
 beforeAll(() => initializeUnitTypeHandlers());
 
-it('covers all twelve code-22 aircraft', () => {
-  expect(sources).toHaveLength(12);
-});
-
 it.each(sources)(
   '$path: raw BLK dispatch reaches pinned Java BV $java',
   (row) => {

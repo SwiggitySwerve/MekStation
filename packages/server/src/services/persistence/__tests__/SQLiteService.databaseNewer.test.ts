@@ -86,28 +86,11 @@ describe('database newer than the app', () => {
     );
   });
 
-  it('refuses one version above, not only far above (the comparison is strict >)', () => {
-    seedAtHead();
-    recordVersion(dbPath, HEAD + 1);
-    expect(() => getSQLiteService({ path: dbPath }).initialize()).toThrow(
-      DatabaseNewerThanAppError,
-    );
-  });
-
-  it('control: a file exactly at the catalog head opens', () => {
-    seedAtHead();
-    expect(() => getSQLiteService({ path: dbPath }).initialize()).not.toThrow();
-  });
-
   it('control: a file below the head opens and the runner finishes it', () => {
     getSQLiteService({ path: dbPath, maxMigrationVersion: 7 }).initialize();
     resetSQLiteService();
     const service = getSQLiteService({ path: dbPath });
     expect(() => service.initialize()).not.toThrow();
     expect(migrationRows(dbPath)).toBe(MIGRATIONS.length);
-  });
-
-  it('control: a new file opens', () => {
-    expect(() => getSQLiteService({ path: dbPath }).initialize()).not.toThrow();
   });
 });

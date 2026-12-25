@@ -234,10 +234,8 @@ describe('GuestProposalSurface — rendering', () => {
     expect(
       screen.getByTestId('guest-command-authority-public-only'),
     ).toHaveTextContent('Public results');
-    expect(screen.queryByTestId('approve-proposal')).not.toBeInTheDocument();
-    expect(
-      screen.queryByTestId('gm-correction-proposal'),
-    ).not.toBeInTheDocument();
+    expect(screen.queryAllByTestId(/^approve-/)).toHaveLength(0);
+    expect(screen.queryAllByTestId(/^gm-correction-/)).toHaveLength(0);
   });
 
   it('renders a veto distinctly from a mechanical rejection', async () => {

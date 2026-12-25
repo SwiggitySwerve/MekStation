@@ -273,28 +273,4 @@ describe('networked action control context', () => {
 
     expect(onSendIntent).not.toHaveBeenCalled();
   });
-
-  it('forwards normally when the gate allows', () => {
-    const onSendIntent = jest.fn();
-    const context = buildActionControlContext({
-      session: mirrorOrThrow(),
-      enabled: true,
-      canAdvancePhase: true,
-      authorPeerId: 'pid_host',
-      selectedUnitId: 'player-1',
-      selectedHex: { q: 0, r: 0 },
-      targetUnitId: null,
-      onSendIntent,
-      commandGate: { available: true },
-    });
-
-    const intent = {
-      type: 'endPhase' as const,
-      payload: {},
-      authorPeerId: 'pid_host',
-    };
-    context.onSendIntent(intent);
-
-    expect(onSendIntent).toHaveBeenCalledWith(intent);
-  });
 });

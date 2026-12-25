@@ -38,11 +38,9 @@ import { UnitType } from '@/types/unit/BattleMechInterfaces';
 
 import {
   aerospaceEngineRatingForDesign,
-  aerospaceEngineTypeForEngine,
   aerospaceSafeThrustForRating,
   computeAerospaceEngineRating,
   computeAerospaceSafeThrustFromRating,
-  engineTypeForAerospaceEngine,
   normalizeAerospaceEngineRating,
 } from '../engineRating';
 import { aerospaceEngineTons } from '../engineTons';

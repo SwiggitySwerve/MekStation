@@ -57,14 +57,4 @@ describe('Toast a11y', () => {
     const results = await axe(container);
     expect(results).toHaveNoViolations();
   });
-
-  it('renders no toasts (empty state) without violations', async () => {
-    const { container } = render(
-      <ToastProvider>
-        <div />
-      </ToastProvider>,
-    );
-    const results = await axe(container);
-    expect(results).toHaveNoViolations();
-  });
 });

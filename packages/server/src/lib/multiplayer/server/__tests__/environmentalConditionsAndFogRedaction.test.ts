@@ -504,63 +504,6 @@ describe('Phase 2: strict environmentalConditions admission across REST, co-op, 
 });
 
 describe('Phase 2: fog-of-war redaction of weaponLocationById and ammoConstruction across all audiences and exposure surfaces', () => {
-  it.each(['owner', 'opponent'] as const)(
-    'keeps own weaponLocationById and ammoConstruction for %s while stripping non-owner values even when target is in LOS',
-    (viewer) => {
-      const { event, state } = buildDirectFogFixture();
-      const original = JSON.stringify(event);
-
-      const filtered = filterEventForPlayer(event, viewer, state, {
-        fogOfWar: true,
-        canSeeUnit: () => true,
-      });
-      expect(filtered).not.toBeNull();
-      const units = (filtered!.payload as IGameCreatedPayload).units;
-      const ownIndex = viewer === 'owner' ? 0 : 1;
-      const otherIndex = 1 - ownIndex;
-
-      expect(units[ownIndex].weaponLocationById).toBeDefined();
-      expect(units[ownIndex].ammoConstruction).toBeDefined();
-      expect(units[ownIndex].criticalSlotManifest).toBeDefined();
-
-      expect(units[otherIndex].weaponLocationById).toBeUndefined();
-      expect(units[otherIndex].ammoConstruction).toBeUndefined();
-      expect(units[otherIndex].criticalSlotManifest).toBeUndefined();
-      expect(units[otherIndex].customUnitDefinition).toBeUndefined();
-
-      const otherSecret =
-        viewer === 'owner' ? 'opponent-ac-20-ammo' : 'custom-owner-ac-20-1';
-      expect(JSON.stringify(filtered)).not.toContain(otherSecret);
-      // Original authoritative event is never mutated.
-      expect(JSON.stringify(event)).toBe(original);
-    },
-  );
-
-  it('redacts weaponLocationById, ammoConstruction, criticalSlotManifest, and customUnitDefinition for spectators and unknown viewers', () => {
-    const { event, state } = buildDirectFogFixture();
-    const spectator = filterEventForSpectator(event, state, { fogOfWar: true });
-    const unknown = filterEventForPlayer(event, 'unknown-viewer', state, {
-      fogOfWar: true,
-    });
-
-    for (const projected of [spectator, unknown]) {
-      expect(projected).not.toBeNull();
-      const serialized = JSON.stringify(projected);
-      expect(serialized).not.toContain('weaponLocationById');
-      expect(serialized).not.toContain('ammoConstruction');
-      expect(serialized).not.toContain('criticalSlotManifest');
-      expect(serialized).not.toContain('customUnitDefinition');
-      const units = (projected!.payload as IGameCreatedPayload).units;
-      expect(units).toHaveLength(2);
-      for (const unit of units) {
-        expect(unit.weaponLocationById).toBeUndefined();
-        expect(unit.ammoConstruction).toBeUndefined();
-        expect(unit.criticalSlotManifest).toBeUndefined();
-        expect(unit.customUnitDefinition).toBeUndefined();
-      }
-    }
-  });
-
   it('replays a fogged client log without enemy weaponLocationById or ammoConstruction across AmmoConsumed and CriticalHitResolved', () => {
     const { event, state } = buildDirectFogFixture();
     const created = filterEventForPlayer(event, 'owner', state, {

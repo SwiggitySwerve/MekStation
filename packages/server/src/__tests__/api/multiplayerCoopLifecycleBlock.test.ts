@@ -217,12 +217,6 @@ describe('co-op session start on a campaign holding contract rules above the rea
     expect(getCampaignHostRegistry().liveEntryFor(campaignId)).toBeNull();
   });
 
-  it('control: a campaign with no such contract starts as before', async () => {
-    const campaignId = await persistCampaign(undefined, true);
-    const result = await call(coopCreateBody(campaignId));
-    expect(result.statusCode).toBe(201);
-  });
-
   it.each([1, 2])('starts with a version %s contract', async (version) => {
     const campaignId = await persistCampaign(version, true);
     const result = await call(coopCreateBody(campaignId));

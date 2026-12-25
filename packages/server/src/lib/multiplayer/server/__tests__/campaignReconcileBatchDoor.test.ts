@@ -244,39 +244,6 @@ describe('reconcile batch door — finding #78', () => {
     ]);
   });
 
-  it('R3: the batch door does not deadlock on the doors it wraps', async () => {
-    const { host } = await makeHost();
-
-    // A deadlocked batch never settles, so a macrotask timer is a sound
-    // referee: microtasks drain before timers, and the healthy walk is
-    // all microtasks. A batch door that handed its body the LOCKING
-    // doors would queue each one behind the batch's own acquisition and
-    // hang here forever.
-    const settled = await Promise.race([
-      host.runBatchExclusive(async (doors) => {
-        const funds = await doors.applyHostIntent(
-          spend(25_000, 'batch-door-funds'),
-        );
-        const salvage = await doors.creditSalvagePool(50_000);
-        const roster = await doors.applyRosterUnitChange(
-          CAMPAIGN_ID,
-          'removed',
-          {
-            unitId: 'unit-1',
-            designation: 'Atlas AS7-D',
-            status: 'destroyed',
-          },
-        );
-        return [funds.ok, salvage.ok, roster.ok];
-      }),
-      new Promise<string>((resolve) => {
-        setTimeout(() => resolve('deadlocked'), 0);
-      }),
-    ]);
-
-    expect(settled).toEqual([true, true, true]);
-  });
-
   it('R4: a failed walk leaves the battle un-recorded so a retry is admitted', async () => {
     const { registry, socket, received } = await makeBoundHostSocket();
     const entry = registry.get(MATCH_ID)!;

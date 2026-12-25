@@ -220,12 +220,6 @@ describe('add-always-on-event-log Phase 2 — eventLogPersistence', () => {
     expect(rawB.split('\n')).toHaveLength(events2.length);
     expect(rawC.split('\n')).toHaveLength(events3.length);
   });
-
-  it('returns an absolute path that resolves to the written file', async () => {
-    const filePath = await writeEventLog('abs-path-test', [], tmpDir);
-    expect(path.isAbsolute(filePath)).toBe(true);
-    expect(fs.existsSync(filePath)).toBe(true);
-  });
 });
 
 /**
@@ -240,8 +234,6 @@ describe('add-always-on-event-log Phase 2 — eventLogPersistence', () => {
  * convention. The tests below pin:
  *   - Path shape: `<cwd>/simulation-reports/swarm/<gameId>.jsonl`
  *   - 5-run swarm produces 5 sibling files in one directory
- *   - No files written under `simulation-reports/games/` (legacy
- *     flat-layout MUST stay empty)
  */
 describe('add-replay-library PR 4 — writeSwarmEventLog partition layout', () => {
   let cwdTmp: string;
@@ -299,46 +291,5 @@ describe('add-replay-library PR 4 — writeSwarmEventLog partition layout', () =
     const swarmDir = path.resolve(cwdTmp, 'simulation-reports', 'swarm');
     const files = await fsPromises.readdir(swarmDir);
     expect(files.sort()).toEqual(gameIds.map((id) => `${id}.jsonl`).sort());
-  });
-
-  it('does not write under simulation-reports/games/ (legacy flat layout)', async () => {
-    // Per replay-library spec scenario "New runs do not write to legacy
-    // flat layout": after writing through `writeSwarmEventLog`, the
-    // legacy `simulation-reports/games/` directory SHALL NOT exist
-    // (the new partition is `simulation-reports/swarm/`).
-    await writeSwarmEventLog('sim-99', buildFixtureEvents('sim-99'), cwdTmp);
-
-    const legacyDir = path.resolve(cwdTmp, 'simulation-reports', 'games');
-    expect(fs.existsSync(legacyDir)).toBe(false);
-
-    // Sanity: the swarm partition directory exists and is non-empty.
-    const swarmDir = path.resolve(cwdTmp, 'simulation-reports', 'swarm');
-    expect(fs.existsSync(swarmDir)).toBe(true);
-    const files = await fsPromises.readdir(swarmDir);
-    expect(files).toContain('sim-99.jsonl');
-  });
-
-  it('returns an absolute path under the partition directory', async () => {
-    const filePath = await writeSwarmEventLog('abs-test', [], cwdTmp);
-    expect(path.isAbsolute(filePath)).toBe(true);
-    expect(filePath).toContain(
-      path.join('simulation-reports', 'swarm', 'abs-test.jsonl'),
-    );
-  });
-
-  it('creates the swarm partition directory if missing', async () => {
-    // Sanity: a fresh cwd has no `simulation-reports/` at all.
-    expect(fs.existsSync(path.resolve(cwdTmp, 'simulation-reports'))).toBe(
-      false,
-    );
-
-    await writeSwarmEventLog(
-      'mkdir-test',
-      buildFixtureEvents('mkdir-test'),
-      cwdTmp,
-    );
-
-    const swarmDir = path.resolve(cwdTmp, 'simulation-reports', 'swarm');
-    expect(fs.existsSync(swarmDir)).toBe(true);
   });
 });

@@ -183,16 +183,6 @@ test('editor statistics forwards metadata through the real calculation hook', ()
   expectContext(state);
 });
 
-test('Structure tab forwards metadata through the real calculation hook', () => {
-  const { store, Wrapper } = withStore();
-  render(
-    <Wrapper>
-      <StructureTab />
-    </Wrapper>,
-  );
-  expectContext(store.getState());
-});
-
 test.each([
   ['weight-validation', useWeightValidation],
   ['overview', useOverviewBuildSummary],

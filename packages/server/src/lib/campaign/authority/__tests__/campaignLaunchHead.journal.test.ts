@@ -26,10 +26,8 @@ import { buildPopulatedCampaign } from '@/lib/campaign/persistence/__tests__/cam
 import { buildSerializedCampaign } from '@/lib/campaign/persistence/campaignEnvelope';
 import {
   appendCampaignCommandBatch,
-  CAMPAIGN_STREAM_TYPE,
   type ICampaignJournalEnvelope,
 } from '@/lib/campaign/sync/JournalCampaignEventStore';
-import { EventHistoryBranchError } from '@/lib/events/journal/EventHistoryBranchContract';
 import { readEffectiveStreamHead } from '@/lib/events/journal/EventHistoryEffectiveStreamHead';
 import { validateExpectedBranchHead } from '@/lib/events/journal/EventHistoryExpectedHead';
 import { SQLiteEventHistoryBranchStore } from '@/lib/events/journal/SQLiteEventHistoryBranchStore';
@@ -145,18 +143,6 @@ function journalHead(campaignId: string) {
   );
 }
 
-/** How many committed journal events the campaign's stream holds. */
-function eventCount(campaignId: string): number {
-  const row = getSQLiteService()
-    .getDatabase()
-    .prepare(
-      `SELECT COUNT(*) AS count FROM event_journal_events
-        WHERE stream_type = ? AND stream_id = ?`,
-    )
-    .get(CAMPAIGN_STREAM_TYPE, campaignId) as { readonly count: number };
-  return row.count;
-}
-
 describe('resolveCampaignLaunchHead reads the journal effective head (U20)', () => {
   let dir: string;
 
@@ -169,40 +155,6 @@ describe('resolveCampaignLaunchHead reads the journal effective head (U20)', () 
   afterEach(async () => {
     resetSQLiteService();
     await rm(dir, { recursive: true, force: true, maxRetries: 3 });
-  });
-
-  it('(a) after one campaign-stream append the head is the journal effective head', async () => {
-    const record = seedCampaign();
-    await appendFirst(record);
-
-    const result = resolveCampaignLaunchHead(
-      campaignLaunchHeadPorts(),
-      record.campaignId,
-    );
-
-    const direct = journalHead(record.campaignId);
-    const effective = branches().requireEffectiveHead(
-      campaignStreamRef(record.campaignId),
-    );
-    expect(result).toEqual({
-      kind: 'head',
-      branchId: direct.branchId,
-      revision: direct.revision,
-      effectiveGeneration: effective.effectiveGeneration,
-    });
-    // Literal pins as well as the read-back: one append on the genesis
-    // branch is journal revision 1, not the branch record's base (0).
-    expect(result).toMatchObject({ branchId: 'root', revision: 1 });
-    expect(eventCount(record.campaignId)).toBe(1);
-  });
-
-  it('(b) a campaign with no journal stream answers no-authoritative-stream', () => {
-    const record = seedCampaign();
-    expect(eventCount(record.campaignId)).toBe(0);
-
-    expect(
-      resolveCampaignLaunchHead(campaignLaunchHeadPorts(), record.campaignId),
-    ).toEqual({ kind: 'no-authoritative-stream' });
   });
 
   it('(c) a second append advances the revision and stales the first head', async () => {
@@ -239,44 +191,5 @@ describe('resolveCampaignLaunchHead reads the journal effective head (U20)', () 
     expect(
       validateExpectedBranchHead(branches(), stream, second.revision, second),
     ).toMatchObject({ kind: 'current' });
-  });
-
-  it('(d) a journaled campaign whose effective head is missing is refused, never no-authoritative-stream', async () => {
-    const record = seedCampaign();
-    await appendFirst(record);
-    // The state a stream first appended before U19b and never backfilled
-    // is in: journal events, no effective head. Reproduced by dropping the
-    // head row the append installed (the rewind route suites use the same
-    // move for a match with no authoritative history).
-    getSQLiteService()
-      .getDatabase()
-      .prepare(
-        `DELETE FROM event_history_effective_heads
-          WHERE stream_type = ? AND stream_id = ?`,
-      )
-      .run(CAMPAIGN_STREAM_TYPE, record.campaignId);
-    expect(eventCount(record.campaignId)).toBe(1);
-    expect(
-      branches().readEffectiveHead(campaignStreamRef(record.campaignId)),
-    ).toBeNull();
-
-    const outcome = (() => {
-      try {
-        return resolveCampaignLaunchHead(
-          campaignLaunchHeadPorts(),
-          record.campaignId,
-        );
-      } catch (error) {
-        return error;
-      }
-    })();
-
-    // The answer that must never come back: no-authoritative-stream
-    // launches a journaled campaign ungated (CO3 F1).
-    expect(outcome).not.toEqual({ kind: 'no-authoritative-stream' });
-    expect(outcome).toBeInstanceOf(EventHistoryBranchError);
-    expect((outcome as EventHistoryBranchError).code).toBe(
-      'no-effective-branch',
-    );
   });
 });

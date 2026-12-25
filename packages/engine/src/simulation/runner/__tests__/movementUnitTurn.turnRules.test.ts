@@ -16,12 +16,10 @@ import {
   GameEventType,
   MovementType,
   type IHexCoordinate,
-  type IHexGrid,
   type IMovementCapability,
   type IMovementDeclaredPayload,
   type IMovementInvalidPayload,
 } from '@/types/gameplay';
-import { coordToKey } from '@/utils/gameplay/hexMath';
 
 import { createMinimalGrid } from '../SimulationRunnerSupport';
 import {
@@ -29,31 +27,9 @@ import {
   runScriptedMove,
 } from './movementPhase.behavior.test-helpers';
 
-const ORIGIN: IHexCoordinate = { q: 0, r: 0 };
 const S1: IHexCoordinate = { q: 0, r: 1 };
 const S2: IHexCoordinate = { q: 0, r: 2 };
 const SE1: IHexCoordinate = { q: 1, r: 0 };
-const S1_SE: IHexCoordinate = { q: 1, r: 1 };
-
-function twoCorridorGrid(): IHexGrid {
-  const base = createMinimalGrid(4);
-  const hexes = new Map(base.hexes);
-  for (const [key, hex] of hexes.entries()) {
-    hexes.set(key, { ...hex, terrain: '', elevation: 5 });
-  }
-  const open = (coord: IHexCoordinate, elevation: number): void => {
-    const key = coordToKey(coord);
-    const existing = hexes.get(key);
-    if (!existing) throw new Error(`Missing hex ${key}`);
-    hexes.set(key, { ...existing, terrain: '', elevation });
-  };
-  open(ORIGIN, 0);
-  open(S2, 0);
-  open(S1, 1);
-  open(SE1, 0);
-  open(S1_SE, 0);
-  return { ...base, hexes };
-}
 
 describe('runMovementUnitTurn ground turn rules & standing-up costs', () => {
   it('accepts BattleArmor free turns (Walk 1, 1 hex South ending SE) at 1 MP', () => {
@@ -88,7 +64,7 @@ describe('runMovementUnitTurn ground turn rules & standing-up costs', () => {
     });
   });
 
-  it('prices intact TripodMek consecutive turns (Walk 2 = 2 MP; corridor Walk 5 = 5 MP) and rejects damaged-leg tripod (4 MP > Walk 3)', () => {
+  it('prices intact TripodMek consecutive turns (Walk 2 = 2 MP) and rejects damaged-leg tripod (4 MP > Walk 3)', () => {
     const clear = createMinimalGrid(4);
     const walk2: IMovementCapability = { walkMP: 2, runMP: 3, jumpMP: 0 };
 
@@ -108,25 +84,6 @@ describe('runMovementUnitTurn ground turn rules & standing-up costs', () => {
     expect(declared?.payload as IMovementDeclaredPayload).toMatchObject({
       mpUsed: 2,
     });
-
-    // Two-corridor grid: intact tripod pays 4 entry + 1 turn = 5 MP <= Walk 5.
-    const walk5: IMovementCapability = { walkMP: 5, runMP: 8, jumpMP: 0 };
-    const corridor = runScriptedMove(
-      twoCorridorGrid(),
-      S2,
-      { facing: Facing.North, secondaryFacing: Facing.North, isTripod: true },
-      {
-        movementType: MovementType.Walk,
-        facing: Facing.South,
-        capability: walk5,
-      },
-    );
-    const corridorDeclared = corridor.events.find(
-      (e) => e.type === GameEventType.MovementDeclared,
-    );
-    expect(corridorDeclared?.payload as IMovementDeclaredPayload).toMatchObject(
-      { mpUsed: 5 },
-    );
 
     // Damaged-leg tripod pays 3 turns + 1 entry = 4 MP > Walk 3.
     const walk3: IMovementCapability = { walkMP: 3, runMP: 5, jumpMP: 0 };

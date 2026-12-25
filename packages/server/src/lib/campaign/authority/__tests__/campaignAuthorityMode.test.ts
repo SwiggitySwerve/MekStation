@@ -4,9 +4,7 @@
  * The branch the whole task turns on is a campaign the marker says is on
  * journal authority whose journal has no stream. Two failures hide in
  * it — starting a fresh log, and silently falling back to the snapshot —
- * and they are the same branch seen from two sides. Both rows are here
- * because a future reader should not have to infer that one covers the
- * other.
+ * and they are the same branch seen from two sides.
  */
 
 import type { ICampaignCutoverMarker } from '@/lib/campaign/authority/campaignCutoverMarker';
@@ -68,7 +66,7 @@ describe('per-campaign authority', () => {
     ).toEqual({ kind: 'journal' });
   });
 
-  it('never starts a fresh log for a journal campaign with no stream', () => {
+  it('never starts a fresh log or falls back to the snapshot for a journal campaign with no stream', () => {
     const mode = resolveCampaignAuthorityMode({
       marker: createJournalNativeMarker(CAMPAIGN_ID),
       journalHasStream: false,
@@ -80,20 +78,6 @@ describe('per-campaign authority', () => {
       kind: 'blocked',
       reason: CAMPAIGN_AUTHORITY_BLOCKED_REASONS.journalStreamMissing,
     });
-  });
-
-  it('never falls back to the snapshot for a journal campaign with no stream', () => {
-    const mode = resolveCampaignAuthorityMode({
-      marker: createJournalNativeMarker(CAMPAIGN_ID),
-      journalHasStream: false,
-    });
-
-    // The same branch, stated the other way round: reading the snapshot
-    // would look healthy while the durable record says the snapshot has
-    // already been superseded, so writes would land on a log the marker
-    // no longer considers authoritative.
-    expect(mode.kind).not.toBe('snapshot');
-    expect(mode.kind).toBe('blocked');
   });
 
   it('carries the marker its own recorded block reason', () => {

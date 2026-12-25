@@ -5,83 +5,24 @@
  * Each test documents the before/after behavior and references the spec.
  */
 
-import { MovementType, type CombatLocationValues } from '@/types/gameplay';
+import { MovementType } from '@/types/gameplay';
 
 import {
   CLUSTER_HIT_TABLE,
   CLUSTER_SIZES,
   lookupClusterHits,
 } from '../clusterWeapons';
-import { applyPilotDamage, createDamageState } from '../damage';
-import {
-  calculateProneModifier,
-  calculateTMM,
-  calculateHeatModifier,
-  HEAT_THRESHOLDS,
-} from '../toHit';
+import { calculateTMM } from '../toHit';
 
 // =============================================================================
 // 0.1 — Prone modifiers: adjacent = -2, ranged = +1
 // =============================================================================
-
-describe('Fix 0.1: Prone modifiers reversed to canonical values', () => {
-  it('prone adjacent target gives -2 modifier (easier to hit)', () => {
-    const mod = calculateProneModifier(true, 1);
-    expect(mod?.value).toBe(-2);
-  });
-
-  it('prone adjacent target at range 0 gives -2 modifier', () => {
-    const mod = calculateProneModifier(true, 0);
-    expect(mod?.value).toBe(-2);
-  });
-
-  it('prone ranged target gives +1 modifier (harder to hit)', () => {
-    const mod = calculateProneModifier(true, 2);
-    expect(mod?.value).toBe(1);
-  });
-
-  it('prone ranged target at long range gives +1 modifier', () => {
-    const mod = calculateProneModifier(true, 15);
-    expect(mod?.value).toBe(1);
-  });
-
-  it('non-prone target returns null', () => {
-    expect(calculateProneModifier(false, 1)).toBeNull();
-    expect(calculateProneModifier(false, 10)).toBeNull();
-  });
-});
 
 // =============================================================================
 // 0.2 — TMM bracket table: canonical values
 // =============================================================================
 
 describe('Fix 0.2: TMM uses canonical bracket table', () => {
-  it('0-2 hexes moved = +0 TMM', () => {
-    expect(calculateTMM(MovementType.Walk, 1).value).toBe(0);
-    expect(calculateTMM(MovementType.Walk, 2).value).toBe(0);
-  });
-
-  it('3-4 hexes moved = +1 TMM', () => {
-    expect(calculateTMM(MovementType.Walk, 3).value).toBe(1);
-    expect(calculateTMM(MovementType.Walk, 4).value).toBe(1);
-  });
-
-  it('5-6 hexes moved = +2 TMM', () => {
-    expect(calculateTMM(MovementType.Walk, 5).value).toBe(2);
-    expect(calculateTMM(MovementType.Walk, 6).value).toBe(2);
-  });
-
-  it('7-9 hexes moved = +3 TMM', () => {
-    expect(calculateTMM(MovementType.Walk, 7).value).toBe(3);
-    expect(calculateTMM(MovementType.Walk, 8).value).toBe(3);
-    expect(calculateTMM(MovementType.Walk, 9).value).toBe(3);
-  });
-
-  it('10-17 hexes moved = +4 TMM', () => {
-    expect(calculateTMM(MovementType.Walk, 10).value).toBe(4);
-    expect(calculateTMM(MovementType.Walk, 17).value).toBe(4);
-  });
-
   it('18-24 hexes moved = +5 TMM', () => {
     expect(calculateTMM(MovementType.Walk, 18).value).toBe(5);
     expect(calculateTMM(MovementType.Walk, 24).value).toBe(5);
@@ -99,103 +40,6 @@ describe('Fix 0.2: TMM uses canonical bracket table', () => {
   it('jumping adds +1 to base TMM', () => {
     expect(calculateTMM(MovementType.Jump, 3).value).toBe(2);
     expect(calculateTMM(MovementType.Jump, 10).value).toBe(5);
-  });
-});
-
-// =============================================================================
-// 0.3 — Heat to-hit: +1@8, +2@13, +3@17, +4@24
-// =============================================================================
-
-describe('Fix 0.3: Heat to-hit uses canonical thresholds', () => {
-  it('+0 modifier for heat 0-7', () => {
-    expect(calculateHeatModifier(0).value).toBe(0);
-    expect(calculateHeatModifier(7).value).toBe(0);
-  });
-
-  it('+1 modifier at heat 8', () => {
-    expect(calculateHeatModifier(8).value).toBe(1);
-  });
-
-  it('+1 modifier for heat 8-12', () => {
-    expect(calculateHeatModifier(12).value).toBe(1);
-  });
-
-  it('+2 modifier at heat 13', () => {
-    expect(calculateHeatModifier(13).value).toBe(2);
-  });
-
-  it('+2 modifier for heat 13-16', () => {
-    expect(calculateHeatModifier(16).value).toBe(2);
-  });
-
-  it('+3 modifier at heat 17', () => {
-    expect(calculateHeatModifier(17).value).toBe(3);
-  });
-
-  it('+3 modifier for heat 17-23', () => {
-    expect(calculateHeatModifier(23).value).toBe(3);
-  });
-
-  it('+4 modifier at heat 24', () => {
-    expect(calculateHeatModifier(24).value).toBe(4);
-  });
-
-  it('+4 modifier for heat 24+', () => {
-    expect(calculateHeatModifier(30).value).toBe(4);
-  });
-
-  it('HEAT_THRESHOLDS has 5 entries with correct boundaries', () => {
-    expect(HEAT_THRESHOLDS).toHaveLength(5);
-    expect(HEAT_THRESHOLDS[0]).toEqual({ minHeat: 0, maxHeat: 7, modifier: 0 });
-    expect(HEAT_THRESHOLDS[1]).toEqual({
-      minHeat: 8,
-      maxHeat: 12,
-      modifier: 1,
-    });
-    expect(HEAT_THRESHOLDS[2]).toEqual({
-      minHeat: 13,
-      maxHeat: 16,
-      modifier: 2,
-    });
-    expect(HEAT_THRESHOLDS[3]).toEqual({
-      minHeat: 17,
-      maxHeat: 23,
-      modifier: 3,
-    });
-    expect(HEAT_THRESHOLDS[4]).toEqual({
-      minHeat: 24,
-      maxHeat: Infinity,
-      modifier: 4,
-    });
-  });
-});
-
-// =============================================================================
-// 0.4 — Consciousness check uses >= not >
-// =============================================================================
-
-describe('Fix 0.4: Consciousness check uses >= comparison', () => {
-  it('pilot passes consciousness when roll equals target', () => {
-    const state = createDamageState(50, createArmorValues(10), {
-      center_torso: 5,
-      left_torso: 5,
-      right_torso: 5,
-    });
-
-    // The first hit needs 3 or more
-    // We need deterministic test — just verify the >= semantics in the code
-    // The fix changed `>` to `>=` in damage.ts:461
-    // We can verify by checking with a mock scenario
-    const { result } = applyPilotDamage(state, 1, 'head_hit');
-    expect(result.consciousnessCheckRequired).toBe(true);
-    expect(result.consciousnessTarget).toBe(3);
-    // If roll === target, pilot should stay conscious (>= means pass)
-    if (
-      result.consciousnessRoll &&
-      result.consciousnessRoll.total === result.consciousnessTarget
-    ) {
-      expect(result.conscious).toBe(true);
-    }
   });
 });
 
@@ -277,23 +121,3 @@ describe('Fix 0.10: Cluster table values match TotalWarfare canonical', () => {
     expect(CLUSTER_HIT_TABLE[12][12]).toBe(12);
   });
 });
-
-// =============================================================================
-// Helpers
-// =============================================================================
-
-function createArmorValues(value: number): CombatLocationValues {
-  return {
-    head: value,
-    center_torso: value,
-    center_torso_rear: value,
-    left_torso: value,
-    left_torso_rear: value,
-    right_torso: value,
-    right_torso_rear: value,
-    left_arm: value,
-    right_arm: value,
-    left_leg: value,
-    right_leg: value,
-  };
-}

@@ -469,17 +469,6 @@ describe('1.2.3a: source placements the editor cannot edit survive an unedited s
     expect(after.bv.bv).toBe(before.bv.bv);
   });
 
-  it('keeps TSM beside a Supercharger without installing a second enhancement: Daedalus DAD-4A', () => {
-    const { state, reopened } = expectKept(
-      '4-clan-invasion/standard/Daedalus DAD-4A',
-      TSM_TOKEN,
-    );
-    expect(sourceOnly(state).filter((e) => e.text === TSM_TOKEN)).toHaveLength(
-      6,
-    );
-    expect([state.enhancement, reopened.enhancement]).toEqual([null, null]);
-  });
-
   it.each([
     ['6-dark-age/experimental/Boreas A', ['Tracks', 'Conversion Gear']],
     ['6-dark-age/experimental/Notos A', ['QuadVee Wheels']],

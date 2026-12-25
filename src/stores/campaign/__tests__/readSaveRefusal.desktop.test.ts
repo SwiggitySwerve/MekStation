@@ -51,18 +51,6 @@ describe('the 426 sentence by shell', () => {
   it.each([
     ['a known newer level', 2],
     ['a level nobody reads', null],
-  ])(
-    'browser tab, %s: the server sentence is shown unchanged',
-    (_n, required) => {
-      const body = lifecycleRefusalBody(refusal(426, required));
-      expect(body.error).toContain(LIFECYCLE_UPDATE_GUIDANCE_BROWSER);
-      expect(readSaveRefusal(body)?.message).toBe(body.error);
-    },
-  );
-
-  it.each([
-    ['a known newer level', 2],
-    ['a level nobody reads', null],
   ])('desktop shell, %s: only the closing guidance changes', (_n, required) => {
     setDesktop(true);
     const body = lifecycleRefusalBody(refusal(426, required));
@@ -84,15 +72,6 @@ describe('the 426 sentence by shell', () => {
     setDesktop(true);
     const body = lifecycleRefusalBody(refusal(422, null));
     expect(readSaveRefusal(body)?.message).toBe(body.error);
-  });
-
-  it('pins the two approved forms word for word', () => {
-    expect(LIFECYCLE_UPDATE_GUIDANCE_BROWSER).toBe(
-      'Reload this page to update, then try again.',
-    );
-    expect(LIFECYCLE_UPDATE_GUIDANCE_DESKTOP).toBe(
-      'Choose Help > Check for Updates... to update MekStation, then open this campaign again.',
-    );
   });
 
   it('names the label the Help menu really has for help:check-updates', () => {

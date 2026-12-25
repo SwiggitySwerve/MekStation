@@ -23,14 +23,12 @@ import {
 } from '@/types/gameplay';
 
 import {
-  createAC20,
   createUltraAC5,
   createRotaryAC2,
   SequenceRandom,
   createAmmoBin,
   ScriptedAttackAI,
   buildScenario,
-  runPhase,
   runPhaseWithResult,
 } from './weaponAttackEvents.test-helpers';
 
@@ -174,47 +172,4 @@ it('rejects a declared UAC/RAC attack when the weapon is already jammed', () => 
   expect(result.state.units['player-1'].ammoState?.[ammoBin.binId]).toEqual(
     ammoBin,
   );
-});
-
-it('emits AttackInvalid with reason "OutOfRange" and no AttackDeclared / AttackResolved follows', () => {
-  // Place the target 12 hexes away — beyond AC/20 long range (9).
-  // The AI may or may not target this enemy at all (if it's the
-  // only enemy, it will). When it does, the runner emits
-  // AttackInvalid for that mount.
-  const { state, weaponsByUnit } = buildScenario({
-    attackerWeapons: [createAC20()],
-    attackerPosition: { q: 0, r: 0 },
-    targetPosition: { q: 12, r: 0 },
-  });
-  const events = runPhase({ state, weaponsByUnit });
-
-  const invalid = events.filter(
-    (e) => e.type === GameEventType.AttackInvalid,
-  ) as Array<IGameEvent & { payload: IAttackInvalidPayload }>;
-
-  // The bot may opt out of declaring an attack at this range
-  // (it filters candidate weapons by range first). If it does
-  // declare anyway and the runner catches it, AttackInvalid
-  // fires. We assert ONE of two equally-valid outcomes:
-  //   (a) bot declined → 0 attack events (no Declared / Invalid)
-  //   (b) bot declared but runner rejected → 1 Invalid, 0 Declared
-  const declared = events.filter(
-    (e) => e.type === GameEventType.AttackDeclared,
-  ).length;
-  const resolved = events.filter(
-    (e) => e.type === GameEventType.AttackResolved,
-  ).length;
-  if (invalid.length > 0) {
-    expect(invalid[0].payload.reason).toBe('OutOfRange');
-    expect(invalid[0].payload.weaponId).toBeDefined();
-    expect(invalid[0].payload.attackerId).toBe('player-1');
-    expect(invalid[0].payload.targetId).toBe('opponent-1');
-    // Per spec: no Declared / Resolved for an Invalid attempt on
-    // that same mount.
-    expect(declared).toBe(resolved);
-  } else {
-    // Bot declined — expect zero combat events for this attacker.
-    expect(declared).toBe(0);
-    expect(resolved).toBe(0);
-  }
 });

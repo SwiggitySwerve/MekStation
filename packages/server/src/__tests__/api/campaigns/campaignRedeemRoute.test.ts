@@ -26,6 +26,9 @@ import {
 } from '@/services/persistence/SQLiteService';
 import { generateKeyPair, signData } from '@/services/vault/IdentityService';
 
+import { seedRow } from './campaignLifecycleGateFixture';
+import { storedCampaign } from './campaignRouteFixture';
+
 const CAMPAIGN_ID = 'campaign-to-redeem';
 const SOURCE_INSTANCE = 'a-different-host-instance';
 
@@ -46,21 +49,7 @@ function storeCampaign(
   campaignId: string,
   authority: SerializedCampaign['authority'],
 ): void {
-  const record: SerializedCampaign = {
-    ...envelope(campaignId),
-    instanceId: 'local-host',
-    authority,
-  };
-  getSQLiteService()
-    .getDatabase()
-    .prepare(
-      `INSERT OR REPLACE INTO campaigns
-         (id, version, schema_version, name, faction_id, campaign_date,
-          balance, origin_device_id, saved_at, payload)
-       VALUES (?, 1, 2, ?, 'mercenary', '3025-01-01T00:00:00.000Z',
-               0, 'device-test', '2026-08-23T00:00:00.000Z', ?)`,
-    )
-    .run(campaignId, campaignId, JSON.stringify(record));
+  seedRow(storedCampaign(campaignId, authority));
 }
 
 async function call(body: Body): Promise<{ status: number; json: unknown }> {

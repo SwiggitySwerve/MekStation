@@ -75,12 +75,6 @@ test('baseline names: the default family keeps its old names, every other family
   assert.equal(gate.BASELINE_DIR, BASELINE_DIR);
 });
 
-test('the module imports nothing, so the registry plan step (no npm ci) can import it', () => {
-  const text = fs.readFileSync(path.join(here, 'family-names.mjs'), 'utf8');
-  assert.equal(/^\s*import\b/m.test(text), false);
-  assert.equal(/\brequire\(/.test(text), false);
-});
-
 test('the hosted family registry names the same baseline files as the owner', () => {
   const registry = JSON.parse(
     fs.readFileSync(

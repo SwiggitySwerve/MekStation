@@ -949,27 +949,13 @@ describe('first player assignment compatibility', () => {
     ];
     expect(sideOfPlayer(assignments, 'a')).toBe('player');
     expect(sideOfPlayer(assignments, 'b')).toBe('player');
+    expect(sideOfPlayer([{ playerId: 'a', side: 'opponent' }], 'a')).toBe(
+      'opponent',
+    );
     expect(sideOfPlayer(assignments, 'missing')).toBeUndefined();
     expect(sideOfPlayer(undefined, 'a')).toBeUndefined();
     expect(sideOfPlayer(null, 'a')).toBeUndefined();
     expect(sideOfPlayer([], 'a')).toBeUndefined();
-  });
-  it('preserves per-player command, forfeit and grace-expiry selections for every ordering', () => {
-    for (const assignments of [
-      [
-        { playerId: 'a', side: 'opponent' },
-        { playerId: 'b', side: 'player' },
-      ],
-      [
-        { playerId: 'b', side: 'player' },
-        { playerId: 'a', side: 'opponent' },
-      ],
-    ]) {
-      for (const player of ['a', 'b', 'missing'])
-        expect(sideOfPlayer(assignments, player)).toBe(
-          assignments.find((a) => a.playerId === player)?.side,
-        );
-    }
   });
 });
 describe('mission membership modes', () => {

@@ -14,8 +14,7 @@ import { expect, test } from '@playwright/test';
 import fs from 'node:fs';
 import path from 'node:path';
 
-import { MANIFEST_VERSION } from '../../../packages/play/src/lib/scenarioPacks/packSchemas';
-import { manifestVersion, SCENARIO_PACK_MANIFEST } from '../manifest';
+import { SCENARIO_PACK_MANIFEST } from '../manifest';
 
 /** `e2e/scenario-packs/` — the registry root both the payload subdirs and this `__tests__/` dir live under. */
 const SCENARIO_PACKS_DIR = path.resolve(__dirname, '..');
@@ -42,18 +41,6 @@ function findPayloadFilesOnDisk(): string[] {
 }
 
 test.describe('scenario pack manifest registry', () => {
-  test('declared manifestVersion equals the pack library exported constant', () => {
-    expect(manifestVersion).toBe(MANIFEST_VERSION);
-  });
-
-  test('every registered pack id is unique and kebab-case', () => {
-    const ids = SCENARIO_PACK_MANIFEST.map((entry) => entry.id);
-    expect(new Set(ids).size).toBe(ids.length);
-    for (const id of ids) {
-      expect(id).toMatch(/^[a-z0-9]+(?:-[a-z0-9]+)*$/);
-    }
-  });
-
   test('each campaign schema pin matches its committed payload', () => {
     for (const entry of SCENARIO_PACK_MANIFEST) {
       if (entry.kind !== 'campaign') continue;

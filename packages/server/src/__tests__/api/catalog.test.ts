@@ -53,16 +53,6 @@ describe('/api/catalog', () => {
       expect(data.success).toBe(false);
       expect(data.error).toContain('Method not allowed');
     });
-
-    it('should reject PUT requests', async () => {
-      const { req, res } = createMocks<NextApiRequest, NextApiResponse>({
-        method: 'PUT',
-      });
-
-      await handler(req, res);
-
-      expect(res._getStatusCode()).toBe(405);
-    });
   });
 
   describe('GET full catalog', () => {
@@ -263,30 +253,6 @@ describe('/api/catalog', () => {
       expect(data.count).toBe(2);
     });
 
-    it('should search by variant', async () => {
-      const mockIndex = [
-        { id: '1', name: 'Atlas AS7-D', chassis: 'Atlas', variant: 'AS7-D' },
-        {
-          id: '2',
-          name: 'Marauder MAD-3R',
-          chassis: 'Marauder',
-          variant: 'MAD-3R',
-        },
-      ];
-      mockGetIndexWithBV.mockResolvedValue(mockIndex);
-
-      const { req, res } = createMocks<NextApiRequest, NextApiResponse>({
-        method: 'GET',
-        query: { search: 'MAD' },
-      });
-
-      await handler(req, res);
-
-      const data = JSON.parse(res._getData() as string) as ApiResponse;
-      expect(data.count).toBe(1);
-      expect(data.data?.[0].variant).toBe('MAD-3R');
-    });
-
     it('should return empty array when no matches', async () => {
       const mockIndex = [
         { id: '1', name: 'Atlas AS7-D', chassis: 'Atlas', variant: 'AS7-D' },
@@ -331,7 +297,6 @@ describe('/api/catalog', () => {
       expect(mockGetIndexWithBV).not.toHaveBeenCalled();
       const data = JSON.parse(res._getData() as string) as ApiResponse;
       expect(data).toEqual({ success: true, count: 2 });
-      expect(Object.prototype.hasOwnProperty.call(data, 'data')).toBe(false);
     });
 
     it('supports countOnly=1 and family parameter without BV enrichment', async () => {

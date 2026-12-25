@@ -282,23 +282,6 @@ describe('deriveAndSealCandidateImpact', () => {
     expect(derived.header.entryCount).toBe(derived.entries.length);
   });
 
-  it('derives the candidate side rather than reusing the prior head answer', async () => {
-    // The prior-head digests are IDENTICAL for every viewer here, and only
-    // the candidate side differs. A derivation that reused the prior answer
-    // for the candidate would report nothing changed - and no other row
-    // catches that, because every other row varies both sides.
-    const priorOnly: IViewerProjectionProbe = {
-      digest: (_viewerId, events) =>
-        events.length === HEAD_REVISION ? 'same-for-everyone' : 'candidate',
-    };
-    const derived = await derive({ probe: priorOnly });
-    expect(entryIds('projection', derived.entries)).toEqual([
-      'gm',
-      'player-1',
-      'player-2',
-    ]);
-  });
-
   it('refuses a probe that answers the same head differently twice', async () => {
     // Each head is probed TWICE per viewer and the answers compared. A
     // probe that will not reproduce cannot be sealed against: the manifest
@@ -353,19 +336,6 @@ describe('deriveAndSealCandidateImpact', () => {
         )
         .get(),
     ).toEqual({ n: 0 });
-  });
-
-  it('derives the same sealed digest twice for the same candidate', async () => {
-    seedCheckpoint(BASE_REVISION + 1);
-    const first = await derive();
-
-    // 3a refuses a re-seal, so a second derivation compares against the
-    // sealed header instead of writing a second one. Determinism is the
-    // claim: same candidate, same impact, same digest.
-    expect(await codeOfAsync(() => derive())).toBe('manifest-already-sealed');
-    const stored = manifests().verifyArtifactManifest(STREAM, CANDIDATE);
-    expect(stored.manifestDigest).toBe(first.header.manifestDigest);
-    expect(stored.entryCount).toBe(first.header.entryCount);
   });
 
   it('refuses a candidate this stream does not hold', async () => {

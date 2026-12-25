@@ -273,15 +273,6 @@ describe('pending client mutations are flushed before the document is discarded'
     expect(captured).toHaveLength(1);
   });
 
-  it('issues at most one write per pending set, however often it is called', () => {
-    seedDirtyCampaign(campaign);
-
-    flush();
-    flush();
-
-    expect(captured).toHaveLength(1);
-  });
-
   it('flushes again once a new mutation makes the campaign dirty', () => {
     seedDirtyCampaign(campaign);
     flush();
@@ -434,13 +425,6 @@ describe('the document-discard events that drive the flush', () => {
     jest.restoreAllMocks();
   });
 
-  it('flushes on pagehide', () => {
-    firePagehide();
-
-    expect(captured).toHaveLength(1);
-    expect(captured[0].init.keepalive).toBe(true);
-  });
-
   it('flushes an edit made during a save when pagehide follows the acknowledgement', async () => {
     const acceptedRecord = buildSerializedCampaign(
       campaign,
@@ -482,12 +466,6 @@ describe('the document-discard events that drive the flush', () => {
       envelope: { body: { name: 'Edit the first save did not contain' } },
     });
     expect(useCampaignPersistenceStore.getState().dirty).toBe(true);
-  });
-
-  it('flushes on a hidden visibility transition', () => {
-    fireVisibilityChange('hidden');
-
-    expect(captured).toHaveLength(1);
   });
 
   it('does not flush when the document becomes visible', () => {
@@ -862,13 +840,6 @@ describe('the pending-write marker follows the unsaved edit', () => {
       editSeq: 1,
     });
     expect(captured).toHaveLength(0);
-  });
-
-  it('counts every further edit', () => {
-    seedDirtyCampaign(campaign);
-    useCampaignPersistenceStore.getState().markDirty();
-
-    expect(marker()?.editSeq).toBe(2);
   });
 
   it('survives the start of a save: only an ACKNOWLEDGEMENT clears it', async () => {

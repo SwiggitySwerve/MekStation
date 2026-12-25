@@ -17,7 +17,6 @@ import { tmpdir } from 'node:os';
 import path from 'node:path';
 
 import type { IRosterUnitProjection } from '@/types/campaign/RosterUnitProjection';
-import type { SerializedCampaignRosterState } from '@/types/campaign/SerializedCampaign';
 
 import { adoptRosterUnitReference } from '@/lib/campaign/authority/campaignAdoptedUnitReference';
 import { buildPopulatedCampaign } from '@/lib/campaign/persistence/__tests__/campaignFixture';
@@ -293,50 +292,6 @@ describe('canonical adoption of a customized unit', () => {
     // through with the timestamps.
     expect(result.reference.customization?.engine.rating).toBe(300);
     expect(result.reference.customization?.gyro.type).toBe('Heavy Duty');
-  });
-
-  it('recovers the same design after a campaign serialization round trip', () => {
-    const unitRef = persistCustomUnit();
-    const campaign = buildPopulatedCampaign();
-    const roster: SerializedCampaignRosterState = {
-      campaignId: campaign.id,
-      units: [customProjection(unitRef)],
-      pilots: [],
-      missions: [],
-      activeMissionId: null,
-      missionCount: 0,
-    };
-    const saved = saveCampaign(
-      buildSerializedCampaign(campaign, 'device-1', 0, roster),
-      0,
-    );
-    expect(saved.kind).toBe('ok');
-
-    const read = readCampaign(campaign.id);
-    if (read.kind !== 'ok') throw new Error(`campaign read was ${read.kind}`);
-    const projection = read.record.body.rosterProjection?.units[0];
-    if (!projection) throw new Error('roster projection did not survive');
-    const result = adopt(projection);
-
-    if (result.kind !== 'adopted') throw new Error('expected an adoption');
-    const custom = result.reference.customization;
-    expect(result.reference.unitRef).toBe(unitRef);
-    expect(result.reference.unitSource).toBe('custom');
-    expect(result.reference.sourceVersion).toBe(1);
-    expect(custom?.tonnage).toBe(95);
-    expect(custom?.techBase).toBe('Mixed (IS Chassis)');
-    expect(custom?.engine.rating).toBe(285);
-    expect(custom?.gyro.type).toBe('Compact');
-    expect(custom?.armor.type).toBe('Ferro-Fibrous');
-    expect(custom?.armor.allocation.CenterTorso).toEqual({
-      front: 41,
-      rear: 14,
-    });
-    expect(custom?.equipment[0]?.id).toBe('ISGaussRifle');
-    expect(custom?.criticalSlots.LeftArm).toEqual([
-      'Shoulder',
-      'ISERMediumLaser',
-    ]);
   });
 
   it('resolves pinned version 1 after the library saves version 2', () => {

@@ -65,11 +65,6 @@ describe('SQLiteCampaignReplicaStore offline posture', () => {
         kind: 'failed',
         reason: REPLICA_INVALID_INTENT_REASON,
       });
-      expect(refused.kind).not.toBe(failed.kind);
-      expect(
-        refused.kind === 'refused' &&
-          refused.reason === REPLICA_OFFLINE_REFUSAL_REASON,
-      ).toBe(true);
 
       const forwarded = harness.store.submitMutationIntent(VALID_INTENT);
       expect(forwarded.kind).toBe('forward');

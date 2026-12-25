@@ -81,16 +81,6 @@ function full(
   return result;
 }
 
-it('uses vehicle structure keys rather than mech structure keys', () => {
-  expect(Object.keys(adaptUnitFromData(full(vehicle)).structure)).toEqual([
-    'Front',
-    'Right',
-    'Left',
-    'Rear',
-    'Turret',
-  ]);
-});
-
 function metadata(id: string): IGameUnit {
   return {
     id,

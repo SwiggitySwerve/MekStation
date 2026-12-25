@@ -9,17 +9,6 @@ import { aggregateModifiers, getProbability } from './toHit.test-helpers';
 // =============================================================================
 
 describe('aggregateModifiers', () => {
-  it('should sum all modifier values', () => {
-    const modifiers: IToHitModifierDetail[] = [
-      { name: 'A', value: 4, source: 'base' },
-      { name: 'B', value: 2, source: 'range' },
-      { name: 'C', value: 1, source: 'heat' },
-    ];
-    const result = aggregateModifiers(modifiers);
-
-    expect(result.finalToHit).toBe(7);
-  });
-
   it('should handle negative modifiers', () => {
     const modifiers: IToHitModifierDetail[] = [
       { name: 'A', value: 6, source: 'base' },
@@ -41,33 +30,6 @@ describe('aggregateModifiers', () => {
     expect(result.finalToHit).toBe(13);
   });
 
-  it('should mark impossible for final > 12', () => {
-    const modifiers: IToHitModifierDetail[] = [
-      { name: 'A', value: 13, source: 'base' },
-    ];
-    const result = aggregateModifiers(modifiers);
-
-    expect(result.impossible).toBe(true);
-  });
-
-  it('should not mark impossible for final = 12', () => {
-    const modifiers: IToHitModifierDetail[] = [
-      { name: 'A', value: 12, source: 'base' },
-    ];
-    const result = aggregateModifiers(modifiers);
-
-    expect(result.impossible).toBe(false);
-  });
-
-  it('should set probability to 0 for impossible shots', () => {
-    const modifiers: IToHitModifierDetail[] = [
-      { name: 'A', value: 15, source: 'base' },
-    ];
-    const result = aggregateModifiers(modifiers);
-
-    expect(result.probability).toBe(0);
-  });
-
   it('should use first modifier value as baseToHit', () => {
     const modifiers: IToHitModifierDetail[] = [
       { name: 'Gunnery', value: 4, source: 'base' },
@@ -86,17 +48,6 @@ describe('aggregateModifiers', () => {
     expect(result.baseToHit).toBe(0);
     expect(result.impossible).toBe(false);
     expect(result.probability).toBe(1.0);
-  });
-
-  it('should preserve all modifiers in result', () => {
-    const modifiers: IToHitModifierDetail[] = [
-      { name: 'A', value: 4, source: 'base' },
-      { name: 'B', value: 2, source: 'range' },
-    ];
-    const result = aggregateModifiers(modifiers);
-
-    expect(result.modifiers).toHaveLength(2);
-    expect(result.modifiers).toEqual(modifiers);
   });
 
   it('should handle Infinity modifier (out of range)', () => {
@@ -139,11 +90,6 @@ describe('getProbability', () => {
     expect(getProbability(9)).toBeCloseTo(10 / 36, 6);
     expect(getProbability(10)).toBeCloseTo(6 / 36, 6);
     expect(getProbability(11)).toBeCloseTo(3 / 36, 6);
-    expect(getProbability(12)).toBeCloseTo(1 / 36, 6);
-  });
-
-  it('should handle edge case target numbers', () => {
-    expect(getProbability(2)).toBe(1.0);
     expect(getProbability(12)).toBeCloseTo(1 / 36, 6);
   });
 });

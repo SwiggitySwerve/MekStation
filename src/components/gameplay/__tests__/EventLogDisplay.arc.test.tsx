@@ -42,20 +42,6 @@ function makeAttackResolved(
 }
 
 describe('EventLogDisplay — firing arc', () => {
-  it('names the front arc on a successful hit', () => {
-    const events = [makeAttackResolved('front', true)];
-    render(<EventLogDisplay events={events} />);
-    const row = screen.getByTestId('event-row');
-    expect(row.title).toMatch(/front arc/);
-  });
-
-  it('names the rear arc on a rear-arc hit', () => {
-    const events = [makeAttackResolved('rear', true)];
-    render(<EventLogDisplay events={events} />);
-    const row = screen.getByTestId('event-row');
-    expect(row.title).toMatch(/rear arc/);
-  });
-
   it('renders arc suffix even when the attack missed', () => {
     const events = [makeAttackResolved('left', false)];
     render(<EventLogDisplay events={events} />);

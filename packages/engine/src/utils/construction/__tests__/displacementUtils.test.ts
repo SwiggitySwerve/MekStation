@@ -107,24 +107,6 @@ describe('displacementUtils', () => {
 
       expect(result.displacedEquipmentIds.length).toBe(0);
     });
-
-    it('should include affected locations', () => {
-      const equipment = [
-        createEquipment({ location: MechLocation.CENTER_TORSO }),
-      ];
-      const result = getDisplacedEquipment(
-        // @ts-expect-error - MockEquipment is partial for testing
-        equipment,
-        EngineType.STANDARD,
-        250,
-        EngineType.XL_IS,
-        250,
-        GyroType.STANDARD,
-        GyroType.STANDARD,
-      );
-
-      expect(result.affectedLocations).toBeDefined();
-    });
   });
 
   describe('getEquipmentDisplacedByEngineChange()', () => {

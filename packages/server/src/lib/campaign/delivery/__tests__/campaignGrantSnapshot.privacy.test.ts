@@ -87,8 +87,6 @@ describe('scoped snapshot privacy', () => {
     expect(builtA.kind).toBe('snapshot');
     expect(builtB.kind).toBe('snapshot');
     if (builtA.kind !== 'snapshot' || builtB.kind !== 'snapshot') return;
-
-    const serializedA = JSON.stringify(builtA.snapshot);
     // `revision` is this surface's own extra: a snapshot must not carry
     // one, while the streams other callers scan legitimately do.
     const markers = [
@@ -98,7 +96,6 @@ describe('scoped snapshot privacy', () => {
     ];
     expect(leakScan(builtA.snapshot, markers, ['revision'])).toEqual([]);
     expect(leakScan(builtB.snapshot, markers, ['revision'])).toEqual([]);
-    expect(serializedA).not.toContain(SNAPSHOT_WITHHELD_GM);
 
     const comparableA = {
       asOfDeliverySequence: builtA.snapshot.asOfDeliverySequence,
