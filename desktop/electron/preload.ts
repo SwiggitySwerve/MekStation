@@ -21,6 +21,8 @@ import type {
   IExportDataResult,
   IImportInspection,
   IImportStartResult,
+  IPageDataResult,
+  IPageDataStart,
   IRecentFile,
   ISettingsChangeEvent,
   PageMenuCommand,
@@ -112,22 +114,36 @@ const electronAPI: IElectronAPI = {
     return await ipcRenderer.invoke('service-call', method, ...args);
   },
 
+  // The page's own data, in parts
+  async beginPageData(): Promise<IPageDataStart> {
+    return await ipcRenderer.invoke('page-data:begin');
+  },
+  async addPageData(part: string): Promise<IPageDataResult> {
+    return await ipcRenderer.invoke('page-data:add', part);
+  },
+  async dropPageData(): Promise<void> {
+    return await ipcRenderer.invoke('page-data:drop');
+  },
+
   // Data export
-  async exportData(browserData: string): Promise<IExportDataResult> {
-    return await ipcRenderer.invoke('export-data', browserData);
+  async exportData(): Promise<IExportDataResult> {
+    return await ipcRenderer.invoke('export-data');
   },
 
   // Data import
   async inspectImport(): Promise<IImportInspection> {
     return await ipcRenderer.invoke('import-data:inspect');
   },
-  async applyImport(browserData: string): Promise<IImportStartResult> {
-    return await ipcRenderer.invoke('import-data:apply', browserData);
+  async readPageData(at: number): Promise<Uint8Array> {
+    return await ipcRenderer.invoke('import-data:read-page', at);
+  },
+  async applyImport(): Promise<IImportStartResult> {
+    return await ipcRenderer.invoke('import-data:apply');
   },
   async cancelImport(): Promise<void> {
     return await ipcRenderer.invoke('import-data:cancel');
   },
-  async getPendingPageData(): Promise<string | null> {
+  async getPendingPageData(): Promise<number | null> {
     return await ipcRenderer.invoke('import-data:pending-page');
   },
   async finishPageData(error: string | null): Promise<void> {

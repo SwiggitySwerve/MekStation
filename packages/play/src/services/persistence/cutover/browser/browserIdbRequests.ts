@@ -91,7 +91,7 @@ function keyPathOf(
   return [...keyPath];
 }
 
-export interface IRawStoreRead {
+export interface IStoreShape {
   readonly name: string;
   readonly keyPath: string | readonly string[] | null;
   readonly autoIncrement: boolean;
@@ -101,8 +101,87 @@ export interface IRawStoreRead {
     readonly unique: boolean;
     readonly multiEntry: boolean;
   }[];
+}
+
+export interface IRawStoreRead extends IStoreShape {
   readonly keys: readonly IDBValidKey[];
   readonly values: readonly unknown[];
+}
+
+export function storeShape(store: IDBObjectStore): IStoreShape {
+  return {
+    name: store.name,
+    keyPath: keyPathOf(store.keyPath),
+    autoIncrement: store.autoIncrement,
+    indexes: Array.from(store.indexNames).map((name) => {
+      const index = store.index(name);
+      return {
+        name,
+        keyPath: keyPathOf(index.keyPath) as string | readonly string[],
+        unique: index.unique,
+        multiEntry: index.multiEntry,
+      };
+    }),
+  };
+}
+
+/** The transaction is still usable right after this is awaited. */
+function requestResult<T>(request: IDBRequest<T>): Promise<T> {
+  return new Promise((resolve, reject) => {
+    request.onsuccess = () => resolve(request.result);
+    request.onerror = () =>
+      reject(request.error ?? new Error('A storage request failed'));
+  });
+}
+
+/** Records read at a time; about 60 KB of a battle. */
+const READ_BATCH = 100;
+
+/** Hands over a store's records in key order, a few at a time. */
+export async function readStoreInBatches(
+  store: IDBObjectStore,
+  take: (
+    keys: readonly IDBValidKey[],
+    values: readonly unknown[],
+  ) => Promise<void> | void,
+): Promise<void> {
+  let rest: IDBKeyRange | undefined;
+  for (;;) {
+    const [keys, values] = await Promise.all([
+      requestResult(store.getAllKeys(rest, READ_BATCH)),
+      requestResult(store.getAll(rest, READ_BATCH)),
+    ]);
+    await take(keys, values);
+    const last = keys[READ_BATCH - 1];
+    if (last === undefined) return;
+    rest = IDBKeyRange.lowerBound(last, true);
+  }
+}
+
+/**
+ * Waits for `work` without losing the transaction: one that has no request
+ * left ends, so small ones are made until the work is done.
+ */
+export async function holdOpen<T>(
+  store: IDBObjectStore,
+  work: Promise<T>,
+): Promise<T> {
+  let busy = true;
+  const settled = () => {
+    busy = false;
+  };
+  work.then(settled, settled);
+  while (busy) await requestResult(store.getKey(0));
+  return work;
+}
+
+/** Settles when the transaction is over, with the reason if it was undone. */
+export function transactionEnd(transaction: IDBTransaction): Promise<void> {
+  return new Promise((resolve, reject) => {
+    transaction.oncomplete = () => resolve();
+    transaction.onabort = () =>
+      reject(transaction.error ?? new Error('The transaction was aborted'));
+  });
 }
 
 /** Reads every store in ONE readonly transaction (a consistent snapshot). */
@@ -116,18 +195,7 @@ export function readAllStores(
     const reads = names.map((name) => {
       const store = transaction.objectStore(name);
       const read = {
-        name,
-        keyPath: keyPathOf(store.keyPath),
-        autoIncrement: store.autoIncrement,
-        indexes: Array.from(store.indexNames).map((indexName) => {
-          const index = store.index(indexName);
-          return {
-            name: indexName,
-            keyPath: keyPathOf(index.keyPath) as string | readonly string[],
-            unique: index.unique,
-            multiEntry: index.multiEntry,
-          };
-        }),
+        ...storeShape(store),
         keys: [] as IDBValidKey[],
         values: [] as unknown[],
       };
@@ -147,4 +215,14 @@ export function readAllStores(
     transaction.onerror = () =>
       reject(transaction.error ?? new Error('Read transaction failed'));
   });
+}
+
+export async function countDatabaseRecords(db: IDBDatabase): Promise<number> {
+  const names = Array.from(db.objectStoreNames);
+  if (names.length === 0) return 0;
+  const transaction = db.transaction(names, 'readonly');
+  const counts = await Promise.all(
+    names.map((name) => requestResult(transaction.objectStore(name).count())),
+  );
+  return counts.reduce((sum, count) => sum + count, 0);
 }
