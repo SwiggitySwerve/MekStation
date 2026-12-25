@@ -126,7 +126,9 @@ export function recordedCondition(
     ammo: pointsLeft(limits.maxAmmoPerBin, state?.ammoRemaining),
     ...(lost && { destroyedLocations: [lost, ...alsoLost] }),
     ...(hit && { criticalHits: [hit, ...otherHits] }),
-    ...(bombs && design.aerospaceInit?.bombCapacity && { bombs }),
+    ...(bombs &&
+      (design.aerospaceInit?.bombCapacity ||
+        design.aerospaceInit?.bayCapacity) && { bombs }),
   };
 }
 

@@ -328,7 +328,12 @@ function NetworkedBattle({
     spectator &&
     receivedSession?.config.fogOfWar === true &&
     !receivedSession.currentState.fogView;
-  const runsBattle = seesAll && hostPlayerId === playerId;
+  // A host who holds no side runs the battle: they may correct it, hidden
+  // information or not. The server asks again at every correction.
+  const runsBattle =
+    spectator &&
+    hostPlayerId === playerId &&
+    (seesAll || receivedSession?.config.fogOfWar !== true);
   const mirrorSession = useMemo(
     () =>
       seesAll && receivedSession
@@ -733,6 +738,8 @@ function NetworkedBattle({
       )}
     </>
   );
+  const playsAsHost =
+    authorityProjection.viewerRole === 'host-gm' && !spectator;
   const details = (
     <>
       {!roomHeader && (
@@ -744,20 +751,23 @@ function NetworkedBattle({
 
       {/* GM authority controls are gated by the PROJECTION's role, not by
             the raw player id - a spectator holding the host's id is still a
-            spectator - and the lobby route is their only mount. */}
-      {authorityProjection.viewerRole === 'host-gm' && !spectator && (
+            spectator, who may correct a value and nothing else. */}
+      {playsAsHost && (
         <>
           <NetworkedGmRewindControls rewind={rewind} paused={paused} />
           {!paused && results.ruling}
-          <NetworkedGmCorrection
-            session={mirrorSession}
-            unitNames={unitNames}
-            paused={paused || status !== 'ready'}
-            onCorrect={(corrections) =>
-              onSendGameIntent(gmCorrectionIntent(playerId, corrections))
-            }
-          />
         </>
+      )}
+      {(playsAsHost || (runsBattle && !completed)) && (
+        <NetworkedGmCorrection
+          session={mirrorSession}
+          unitNames={unitNames}
+          paused={paused || status !== 'ready'}
+          hidden={seesAll}
+          onCorrect={(corrections) =>
+            onSendGameIntent(gmCorrectionIntent(playerId, corrections))
+          }
+        />
       )}
 
       <NetworkedCommandResultFeed results={commandResults} />
@@ -801,9 +811,11 @@ function NetworkedBattle({
               )
             }
             detailsAction={
-              revealPanel && (
+              !completed &&
+              runsBattle && (
                 <>
-                  Reveal Units<small>Game Master</small>
+                  {revealPanel ? 'Reveal or Correct' : 'Correct a Value'}
+                  <small>Game Master</small>
                 </>
               )
             }

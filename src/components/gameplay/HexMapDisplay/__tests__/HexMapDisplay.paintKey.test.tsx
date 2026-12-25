@@ -12,6 +12,10 @@ import {
   type IUnitToken,
 } from '@/types/gameplay';
 
+import {
+  BattleSurface,
+  type IBattleSurface,
+} from '../../compactBattle/BattleSurface';
 import { HexMapDisplay } from '../HexMapDisplay';
 
 const actor: IUnitToken = {
@@ -149,6 +153,37 @@ describe('map key', () => {
       'false',
     );
   });
+});
+
+it('starts folded in a battle and keeps the choice from phase to phase', async () => {
+  const board = (moving: boolean) => (
+    <BattleSurface.Provider value={{} as IBattleSurface}>
+      <HexMapDisplay
+        radius={2}
+        tokens={[actor]}
+        selectedHex={null}
+        movementRange={[walk]}
+        {...(!moving && {
+          mpLegend: {
+            active: 'walk',
+            jumpAvailable: true,
+            keyOnly: true,
+            walkMP: 5,
+          },
+        })}
+      />
+    </BattleSurface.Provider>
+  );
+  const { rerender } = render(board(true));
+  await flush();
+  const button = () => screen.getByRole('button', { name: 'Map Key' });
+  expect(button()).toHaveAttribute('aria-expanded', 'false');
+  fireEvent.click(button());
+  rerender(board(false));
+  await flush();
+  rerender(board(true));
+  await flush();
+  expect(button()).toHaveAttribute('aria-expanded', 'true');
 });
 
 describe('movement key and map key over a small map', () => {

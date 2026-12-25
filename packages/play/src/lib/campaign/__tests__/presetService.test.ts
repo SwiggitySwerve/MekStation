@@ -64,7 +64,7 @@ describe('presetService', () => {
         CampaignPreset.CUSTOM,
         CampaignType.MERCENARY,
       );
-      // Hiring, weekly contract battles, maintenance and the unit market are on in
+      // Hiring, weekly contract battles, maintenance, the unit market and late arrivals are on in
       // every new campaign; a save without the settings reads the defaults, which are off.
       expect(options).toEqual({
         ...createDefaultCampaignOptions(),
@@ -72,6 +72,7 @@ describe('presetService', () => {
         useAtBScenarios: true,
         checkMaintenance: true,
         unitMarketMethod: 'atb_monthly',
+        reinforcementsArriveLater: true,
       });
     });
 

@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useState } from 'react';
 
 import type { HexMapDisplayProps } from './HexMapDisplay.types';
 
@@ -20,6 +20,8 @@ export function MapLegends({
   readonly viewportWidth?: number;
 }): React.ReactElement {
   const compact = useBattleSurface();
+  // Kept here: from phase to phase the key stands in another place.
+  const choice = useState<boolean>();
   // A phone's map is too small for both keys: one button opens them together.
   if (
     mpLegend?.keyOnly &&
@@ -31,6 +33,7 @@ export function MapLegends({
       <MapPaintKey
         svgRef={svgRef}
         viewportWidth={viewportWidth}
+        choice={choice}
         movementKey={<MapMovementPointLegend {...mpLegend} inMapKey />}
       />
     );
@@ -38,8 +41,10 @@ export function MapLegends({
     <MapPaintKey
       svgRef={svgRef}
       viewportWidth={viewportWidth}
+      choice={choice}
       inMovementLegend={Boolean(mpLegend)}
-      startsFolded={mpLegend !== undefined && !mpLegend.keyOnly}
+      // In a battle the open key lies on units; one press opens it.
+      startsFolded={!!compact || (!!mpLegend && !mpLegend.keyOnly)}
     />
   );
   if (!mpLegend) return <>{paintKey}</>;

@@ -1,5 +1,7 @@
 import { fireEvent, render, screen } from '@testing-library/react';
 
+import { EquipmentCategory } from '@/types/equipment';
+
 import type { SlotContent } from '../criticalSlotTypes';
 
 import { DoubleSlotRow } from '../DoubleSlotRow';
@@ -7,6 +9,7 @@ import { DoubleSlotRow } from '../DoubleSlotRow';
 const ammo = (index: number, name: string): SlotContent => ({
   index,
   type: 'equipment',
+  category: EquipmentCategory.AMMUNITION,
   name,
   equipmentId: name,
   totalSlots: 1,

@@ -108,7 +108,7 @@ it('ships what was found and keeps the rest waiting, sharing the price', () => {
   ]);
   expect(new Set(ids).size).toBe(2);
   expect(text).toEqual([
-    'Acquisition successful: Laser (2x). Ann rolled 12, 12, needed 5.',
+    'Acquisition successful: Laser (2x), arrives 3025-03-02. Ann rolled 12, 12, needed 5.',
     'Acquisition failed: Laser (1x). Ann rolled 2, needed 5.',
   ]);
 });
@@ -218,8 +218,8 @@ describe('on planets', () => {
       ['in_transit', 1, 40_000],
     ]);
     expect(text).toEqual([
-      'Acquisition successful: Laser (1x). Found on Home. Ann rolled 12, needed 5.',
-      'Acquisition successful: Laser (2x). Found on Galatea. Ann rolled 12, 12, needed 5.',
+      'Acquisition successful: Laser (1x), arrives 3025-01-22. Found on Home. Ann rolled 12, needed 5.',
+      'Acquisition successful: Laser (2x), arrives 3025-01-22. Found on Galatea. Ann rolled 12, 12, needed 5.',
     ]);
   });
 });

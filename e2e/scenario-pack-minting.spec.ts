@@ -179,7 +179,7 @@ async function captureCanonicalizeAndWrite(
     `/api/campaigns/${encodeURIComponent(campaignId)}`,
     // A new campaign uses contract rules 2, which the server shows only to a
     // reader that names them, as the app does.
-    { headers: { 'X-MekStation-Lifecycle-Rules': '2' } },
+    { headers: { 'X-MekStation-Lifecycle-Rules': '3' } },
   );
   if (!getResponse.ok()) {
     throw new Error(

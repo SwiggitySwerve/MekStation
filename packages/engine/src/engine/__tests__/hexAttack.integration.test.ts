@@ -164,11 +164,14 @@ describe('shooting at a hex in a battle', () => {
     },
   );
 
-  it('drops who stands on the ice that a flamer melts', () => {
+  it.each([
+    ['drops who stands on the ice', Ice, true],
+    ['drops nobody through snow alone', Snow, false],
+  ])('a flamer that melts a hex %s', (_, frozen, prone) => {
     const tile: IHexTerrain = {
       coordinate: target,
       elevation: 0,
-      features: [LightWoods, Ice, Water].map((type) => ({ type, level: 1 })),
+      features: [LightWoods, frozen, Water].map((type) => ({ type, level: 1 })),
     };
     const [{ weapons }] = units(1);
     const { live } = battle(
@@ -180,7 +183,12 @@ describe('shooting at a hex in a battle', () => {
     );
     live.applyHexAttack({ ...order('ignite'), hex: target });
     live.advancePhase();
-    expect(live.getSession().currentState.units.target.prone).toBe(true);
+    expect(changes(live.getSession()).map(({ reason }) => reason)).toEqual([
+      'melted',
+    ]);
+    expect(live.getSession().currentState.units.target.prone ?? false).toBe(
+      prone,
+    );
   });
 
   // WeaponHandler.java:1887-1899: 5 or less on 2d6, then the laser's 7 with 2

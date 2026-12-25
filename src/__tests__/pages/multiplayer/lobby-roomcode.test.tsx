@@ -736,6 +736,19 @@ describe('Multiplayer lobby page — surface swap on status', () => {
     [404, 'Lobby Not Found', 0],
     [500, 'Could Not Open the Lobby', 1],
   ])('after a %s for the invite says "%s"', async (status, title, tryAgain) => {
+    // The Multiplayer page keeps the sign-in before it opens a lobby.
+    const key = 'mekstation.multiplayer.token.ROOM01';
+    window.sessionStorage.setItem(
+      key,
+      JSON.stringify({
+        state: {
+          wireToken: 'wire',
+          token: { playerId: 'p1' },
+          displayName: 'Hana',
+        },
+        matchId: null,
+      }),
+    );
     global.fetch = jest.fn(async () => ({
       ok: false,
       status,
@@ -748,6 +761,7 @@ describe('Multiplayer lobby page — surface swap on status', () => {
     expect(screen.queryAllByRole('button', { name: 'Try Again' })).toHaveLength(
       tryAgain,
     );
+    expect(window.sessionStorage.getItem(key)).toBeNull();
   });
 
   it('asks for the invite again on Try Again, without a page reload', async () => {
