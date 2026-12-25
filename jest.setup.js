@@ -174,11 +174,11 @@ beforeEach(() => {
 // every selector, so pages of earlier tests stay in memory: a battle board is
 // about 45 MB. Start each test with an empty engine cache.
 beforeEach(() => {
-  if (typeof document === 'undefined') return;
+  if (!globalThis.document) return;
   const impl = Object.getOwnPropertySymbols(document).find(
     ({ description }) => description === 'impl',
   );
-  const { _nwsapi, _nwsapiDontThrow } = document[impl];
+  const { _nwsapi, _nwsapiDontThrow } = document[impl] ?? {}; // or a stand-in
   _nwsapi?.configure({}, true);
   _nwsapiDontThrow?.configure({}, true);
 });
