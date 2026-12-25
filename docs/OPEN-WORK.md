@@ -121,7 +121,6 @@ Take an item off when it is built. Add one when you leave something undone. "Dec
   - Weight rules still missing: patchwork armor is not measured against MegaMek on a support vehicle under 5 t, and a combat vehicle with patchwork, industrial, primitive, anti-penetrative, heat-dissipating or impact-resistant armor has no weight (none published).
   - In a campaign the next of a 'Mech's crew takes the seat of somebody wounded. The pilot's abilities count for every seat.
   - A critical hit on a vehicle's commander stuns the crew but hurts nobody afterwards. In MekHQ the commander rolls to survive it (`ResolveScenarioTracker.java:1017-1040`); here a crew does not say who commands. _Where:_ `packages/play/src/lib/campaign/processors/vehicleCrewFate.ts`.
-- **Two records for one Claw.** `claw` and `claws` are both MegaMek's ISClaw, and both can be mounted. An added `claws` is exported as "Claws", which MegaMek does not know (`MiscType.java:3982-3987`), so the item is lost there. Offer one record and keep the other for saved designs. _Where:_ `public/data/equipment/official/weapons/physical.json`, `miscellaneous/other.json`, `exportedItemName.ts`.
 
   _Where:_ `packages/engine/src/services/conversion/`, `packages/engine/src/services/units/`.
 
