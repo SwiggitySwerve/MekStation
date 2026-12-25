@@ -12,6 +12,11 @@
 
 import type { IUnitContract } from '@/types/contracts';
 
+import {
+  serializeTechBaseMode,
+  TechBaseMode,
+} from '@/types/construction/TechBaseConfiguration';
+import { TechBase } from '@/types/enums/TechBase';
 import { BAArmorType } from '@/types/unit/BattleArmorInterfaces';
 
 import {
@@ -166,17 +171,37 @@ export function resolveBattleArmorArmorSelection(
   return { armorTypeCode: normalizeCode(numeric), armorEdited: false };
 }
 
+/** Whether the squad still has the tech base of the design it came from. */
+function keepsSourceTechBase(
+  unit: IBattleArmorSourceArmorInput,
+  source: Pick<IUnitContract, 'techBase'>,
+): boolean {
+  const mode =
+    unit.techBaseMode === TechBaseMode.MIXED
+      ? TechBaseMode.MIXED
+      : unit.techBase === TechBase.CLAN
+        ? TechBaseMode.CLAN
+        : TechBaseMode.INNER_SPHERE;
+  return source.techBase === serializeTechBaseMode(mode);
+}
+
+export interface IBattleArmorSourceArmorInput {
+  readonly techBase: TechBase;
+  readonly techBaseMode?: TechBaseMode;
+  readonly sourceArmorTech?: number;
+  readonly librarySource?: Pick<IUnitContract, 'armor' | 'techBase'>;
+}
+
 /**
  * Resolve persisted source armor tech level (`BLKFile.java:973,1950-1989`).
  * Never reuses stale `sourceArmorTech` or `librarySource.armor.sourceTechLevel`
  * after an armor change, while preserving opposite-side armor tech on unrelated
- * edits (active or detached).
+ * edits (active or detached). A draft from before `sourceArmorTech` reads it
+ * from the design it came from, unless its armor or tech base differs from
+ * that design. `isModified` cannot decide this: a save clears it.
  */
 export function resolveBattleArmorSourceArmorTech(
-  unit: Pick<
-    BattleArmorArmorSelectionInput,
-    'sourceArmorTech' | 'isModified' | 'librarySource'
-  >,
+  unit: IBattleArmorSourceArmorInput,
   armorEdited: boolean,
 ): number | undefined {
   if (armorEdited) {
@@ -185,11 +210,8 @@ export function resolveBattleArmorSourceArmorTech(
   if (unit.sourceArmorTech !== undefined) {
     return unit.sourceArmorTech;
   }
-  if (
-    !unit.isModified &&
-    unit.librarySource?.armor?.sourceTechLevel !== undefined
-  ) {
-    return unit.librarySource.armor.sourceTechLevel;
-  }
-  return undefined;
+  const source = unit.librarySource;
+  return source && keepsSourceTechBase(unit, source)
+    ? source.armor?.sourceTechLevel
+    : undefined;
 }

@@ -195,13 +195,23 @@ function validateAsarArtifact(appAsarPath) {
     'setWindowOpenHandler',
     'Main window denies popup windows after evaluating safe external URLs.',
   );
-  assertContains(
+  // The one web address outside https is a friend's computer at home: a private
+  // network address with a one-time pass (HOME_DOOR_LINK).
+  addResult(
     results,
     artifact,
     'navigation:external-opener-limited',
-    mainWindow,
-    "parsed.protocol === 'https:' || parsed.protocol === 'mailto:'",
-    'External opening is limited to https and mailto schemes.',
+    /return \(protocol === 'https:' \|\|\s*protocol === 'mailto:' \|\|\s*HOME_DOOR_LINK\.test\(href\)\);/.test(
+      mainWindow,
+    ) &&
+      mainWindow.includes(
+        String.raw`HOME_DOOR_LINK = /^http:\/\/(10\.\d+|172\.(1[6-9]|2\d|3[01])|192\.168)\.\d+\.\d+:\d{4,5}\/door\/enter\?pass=[\w-]+$/;`,
+      ) &&
+      /if \(isAllowedExternalUrl\(url\)\) \{\s*void electron_1\.shell\.openExternal\(url\);/.test(
+        mainWindow,
+      ) &&
+      mainWindow.split('openExternal').length === 2,
+    'External opening is limited to https, mailto and the home game link.',
   );
   assertContains(
     results,
@@ -219,9 +229,10 @@ function validateAsarArtifact(appAsarPath) {
     "HOSTNAME: '127.0.0.1'",
     'Packaged Next server binds to loopback.',
   );
-  // The window may load only the built-in loading page, the development origin
-  // (`appOrigin`) and `startUrl`, which must come from the compiled constant:
-  // the default and the value passed in.
+  // A window may load only the built-in loading page, the development origin
+  // (`appOrigin`), `startUrl` and, in a further window, `url`. The last two
+  // must come from the compiled constant: by default, as the value passed in, or
+  // as an address checked to start with it.
   const loadedUrls = [...mainWindow.matchAll(/\.loadURL\(([^)]*)\)/g)].map(
     ([, argument]) => argument,
   );
@@ -234,9 +245,18 @@ function validateAsarArtifact(appAsarPath) {
       /startUrl: restoring\s*\? `\$\{exports\.PACKAGED_APP_ORIGIN\}\$\{RESTORE_PATH\}`\s*: exports\.PACKAGED_APP_ORIGIN,/.test(
         mainWindow,
       ) &&
+      mainWindow.includes('url = originOf(context.config)') &&
+      /return developmentMode \? '[^']*' : exports\.PACKAGED_APP_ORIGIN;/.test(
+        mainWindow,
+      ) &&
+      /if \(url\.startsWith\(`\$\{appOrigin\}\/`\)\) \{\s*void openAppWindow\(context, url\);/.test(
+        mainWindow,
+      ) &&
+      // Its declaration and that one checked call.
+      mainWindow.split('openAppWindow(').length === 3 &&
       loadedUrls.includes('startUrl') &&
       loadedUrls.every((url) =>
-        ['LOADING_PAGE_URL', 'appOrigin', 'startUrl'].includes(url),
+        ['LOADING_PAGE_URL', 'appOrigin', 'startUrl', 'url'].includes(url),
       ),
     'Packaged renderer loads the loopback app URL.',
   );

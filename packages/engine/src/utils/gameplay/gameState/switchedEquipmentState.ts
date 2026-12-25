@@ -14,6 +14,7 @@ import type {
 
 import {
   ammoDumpOrderBin,
+  CREW_SWAP_ORDER_ID,
   RADICAL_HEAT_SINKS_ORDER_ID,
   shieldOrder,
   vibrobladeOrderArm,
@@ -25,6 +26,7 @@ import type { ICriticalSlotEntry } from '../criticalHitResolution/types';
 import { isAmmoFeedOrder, withAmmoFeed } from '../ammoFeedOrder';
 import { ARM_FLIP_ORDER_ID, withArmsFlipped } from '../armFlip';
 import { stalkedBy } from '../bloodStalker';
+import { nextTurnCrewSwap } from '../crewSeats';
 import { isMountOrder, mountFacingsAfter } from '../directionalTorsoMounts';
 import {
   ghostTargetOrder,
@@ -318,6 +320,8 @@ export function applyEquipmentSwitched(
     // Radical heat sinks switch at once, for this turn (MiscType.java:7141).
     if (weaponId === RADICAL_HEAT_SINKS_ORDER_ID)
       return { ...unit, radicalHeatSinksOn: on };
+    if (weaponId === CREW_SWAP_ORDER_ID)
+      return { ...unit, crewSwap: on ? 'ordered' : undefined };
     // A vibroblade switches at once (MiscType.java:4347, Mounted.java:540).
     const arm = vibrobladeOrderArm(weaponId);
     if (arm) {
@@ -413,6 +417,7 @@ export function nextTurnSwitchedGear(
     ...(unit.armsFlipped ? { armsFlipped: undefined } : {}),
     ...nextTurnRadicalHeatSinks(unit),
     ...nextTurnAmmoDump(unit),
+    ...nextTurnCrewSwap(unit),
     ...(unit.ppcCapacitors
       ? {
           ppcCapacitors: Object.fromEntries(

@@ -49,7 +49,11 @@ import {
   MovementIntentComposer,
   type IMovementComposerContext,
 } from '../MovementIntentComposer';
-import { stealthArmorOrderFor, weaponJamOrdersFor } from '../unitSystemOrders';
+import {
+  detonationAmountFor,
+  stealthArmorOrderFor,
+  weaponJamOrdersFor,
+} from '../unitSystemOrders';
 import { isSpotTargetRefused } from './commands/utilityCommands';
 import { CommandDeck } from './TacticalActionDock.deck';
 import {
@@ -223,6 +227,10 @@ export function TacticalActionDock({
     () => (session ? availableUnitOrders(session, ctx.activeUnitId) : []),
     [session, ctx.activeUnitId],
   );
+  const detonation = useMemo(
+    () => detonationAmountFor(session, ctx.activeUnitId),
+    [session, ctx.activeUnitId],
+  );
   const effectiveCtx = useMemo<ITacticalCommandContext>(() => {
     const base: ITacticalCommandContext = {
       ...ctx,
@@ -235,6 +243,7 @@ export function TacticalActionDock({
         : {}),
       ...(gear.length > 0 ? { activeUnitEquipmentOrders: gear } : {}),
       ...(unitOrders.length > 0 ? { activeUnitOrders: unitOrders } : {}),
+      ...(detonation ? { activeUnitDetonation: detonation } : {}),
       ...(cannotEject ? { activeUnitCannotEject: true } : {}),
     };
     if (
@@ -273,6 +282,7 @@ export function TacticalActionDock({
     stealthArmorOrder,
     gear,
     unitOrders,
+    detonation,
     previewInputs?.movementInfo,
     previewInputs?.combatInfo,
     previewInputs?.combatInfoByTargetId,
