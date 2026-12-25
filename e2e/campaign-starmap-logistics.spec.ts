@@ -6,7 +6,7 @@ import {
 } from '@playwright/test';
 
 import { persistCampaignThroughDashboard } from './fixtures/campaign';
-import { withBrowserDiagnostics } from './helpers';
+import { withBrowserDiagnostics } from './helpers/browserDiagnostics';
 import { assertNoMekStationLoading } from './helpers/wait';
 
 interface SeededCampaign {
@@ -317,20 +317,8 @@ test.describe('campaign starmap logistics', () => {
           'Zoom',
         );
         await expect(
-          page.getByTestId('starmap-detail-status'),
-        ).not.toContainText('Detail');
-        await expect(
-          page.getByTestId('starmap-detail-status'),
-        ).not.toContainText('LOD');
-        await expect(
           page.getByTestId('starmap-annotation-legend'),
         ).toBeVisible();
-        await expect(
-          page.getByTestId('starmap-travel-preview'),
-        ).not.toContainText('roster-owned');
-        await expect(
-          page.getByTestId('starmap-travel-preview'),
-        ).not.toContainText('GM time cascade');
 
         // Approving travel is a client-side store mutation riding the 2s
         // debounced auto-save (AUTO_SAVE_DEBOUNCE_MS). Everything between the

@@ -43,10 +43,8 @@ import {
   type IIntent,
 } from '@/types/multiplayer/Protocol';
 
-import {
-  HISTORY_INTEGRITY_BLOCKED_REASON,
-  LIVE_BRANCH_ADMISSION_PHRASING,
-} from '../ServerMatchHostBranchAdmission';
+import { INTENT_REFUSAL_REASONS } from '../intentRefusal';
+import { LIVE_BRANCH_ADMISSION_PHRASING } from '../ServerMatchHostBranchAdmission';
 
 const AT = '2026-09-02T00:00:00.000Z';
 describe('ServerMatchHost live branch admission', () => {
@@ -257,7 +255,7 @@ describe('ServerMatchHost live branch admission', () => {
     const refusal = errorOf(frames, 'MATCH_QUARANTINED');
     expect(refusal).toMatchObject({
       code: 'MATCH_QUARANTINED',
-      reason: HISTORY_INTEGRITY_BLOCKED_REASON,
+      reason: INTENT_REFUSAL_REASONS.MATCH_QUARANTINED,
     });
     // No head can be trusted, so none is named: a conflictHead here
     // would invite a resync onto the corrupt row.
@@ -275,7 +273,7 @@ describe('ServerMatchHost live branch admission', () => {
     );
     expect(errorOf(again, 'MATCH_QUARANTINED')).toMatchObject({
       code: 'MATCH_QUARANTINED',
-      reason: HISTORY_INTEGRITY_BLOCKED_REASON,
+      reason: INTENT_REFUSAL_REASONS.MATCH_QUARANTINED,
     });
     expect((await store.getEvents(matchId)).length).toBe(before);
     expect(journalCount()).toBe(journalBefore);

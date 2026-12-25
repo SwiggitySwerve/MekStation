@@ -5,7 +5,6 @@
  */
 
 import {
-  COMBAT_JOURNAL_AUTHORITY_ENABLED,
   COMBAT_JOURNAL_AUTHORITY_MODE,
   _setCombatJournalAuthorityModeForTests,
   getCombatJournalAuthorityMode,
@@ -20,7 +19,6 @@ describe('combat journal-authority mode', () => {
 
   it('runs production with journal authority enabled', () => {
     expect(COMBAT_JOURNAL_AUTHORITY_MODE).toBe('enabled');
-    expect(COMBAT_JOURNAL_AUTHORITY_ENABLED).toBe(true);
     expect(getCombatJournalAuthorityMode()).toBe('enabled');
   });
 

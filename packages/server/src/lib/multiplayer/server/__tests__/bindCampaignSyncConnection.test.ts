@@ -1271,6 +1271,68 @@ describe('bindCampaignSyncConnection', () => {
     expect(rejected.sent.slice(afterRefusal)).toEqual([]);
   });
 
+  describe('a proposal from a socket that only knows the match id', () => {
+    const frame = (proposalId: string) => ({
+      kind: 'CampaignProposal' as const,
+      matchId: 'match-campaign',
+      ts: nowIso(),
+      playerId: 'pid_guest',
+      proposal: {
+        proposalId,
+        campaignId: 'campaign-sync',
+        proposingPlayerId: 'pid_guest',
+        ts: nowIso(),
+        intent: {
+          kind: 'SpendFunds',
+          campaignId: 'campaign-sync',
+          intentId: `intent-${proposalId}`,
+          payload: { amount: 1_000, reason: 'Ammo' },
+        },
+      },
+    });
+    const connect = async () => {
+      const registry = await makeRegistry('host-review');
+      const socket = new MockWireSocket();
+      await bindCampaignSyncConnection({
+        socket,
+        registry,
+        matchId: 'match-campaign',
+        verifiedPlayerId: 'pid_guest',
+        logger: quietLogger,
+        replicaStore: null,
+        membership: fakeMembership(),
+      });
+      const pending = () =>
+        registry.get('match-campaign')?.arbiter.getPendingProposals().length;
+      return { socket, pending };
+    };
+
+    it('is refused and never reaches the game master', async () => {
+      const { socket, pending } = await connect();
+      socket.inbound(frame('proposal-stranger'));
+      await flushAsyncHandlers();
+      expect(sawError(socket, 'AUTH_REJECTED', 'campaign-not-a-member')).toBe(
+        true,
+      );
+      expect(pending()).toBe(0);
+    });
+
+    it('is taken right behind the join that seats the player', async () => {
+      const { socket, pending } = await connect();
+      socket.inbound({
+        kind: 'CampaignJoin',
+        matchId: 'match-campaign',
+        ts: nowIso(),
+        playerId: 'pid_guest',
+        role: 'guest',
+        roomCode: 'ABC234',
+      });
+      socket.inbound(frame('proposal-member'));
+      await flushAsyncHandlers();
+      expect(pending()).toBe(1);
+    });
+  });
+
   it('refuses a proposal attributed to someone else', async () => {
     // The inbound guard proves `envelope.playerId`, but the proposal
     // carries its OWN `proposingPlayerId` one level down, and that was

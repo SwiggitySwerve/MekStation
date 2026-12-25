@@ -17,6 +17,7 @@ import {
   LockState,
   MovementType,
   PSRTrigger,
+  type ICoolingFlawCheckedPayload,
   type IDamageAppliedPayload,
   type IGameEvent,
   type IGameSession,
@@ -35,6 +36,7 @@ interface IForce {
   readonly damage?: number;
   readonly tonnage?: number;
   readonly location?: string;
+  readonly unitQuirks?: readonly string[];
 }
 
 function weapon(id: string, damage: number): IWeapon {
@@ -100,7 +102,11 @@ function adapted(
   };
 }
 
-function gameUnit(id: string, side: GameSide, tonnage?: number): IGameUnit {
+function gameUnit(
+  id: string,
+  side: GameSide,
+  { tonnage, unitQuirks }: IForce = {},
+): IGameUnit {
   return {
     id,
     name: id,
@@ -110,6 +116,7 @@ function gameUnit(id: string, side: GameSide, tonnage?: number): IGameUnit {
     gunnery: 4,
     piloting: 5,
     ...(tonnage !== undefined && { tonnage }),
+    ...(unitQuirks && { unitQuirks }),
   };
 }
 
@@ -121,8 +128,8 @@ function play(seed: number, mapRadius = 7, force: IForce = {}): IGameSession {
     [player],
     [opponent],
     [
-      gameUnit(player.id, player.side, force.tonnage),
-      gameUnit(opponent.id, opponent.side, force.tonnage),
+      gameUnit(player.id, player.side, force),
+      gameUnit(opponent.id, opponent.side, force),
     ],
   );
 }
@@ -296,6 +303,33 @@ describe('GameEngine.runToCompletion End-phase PSR drain', () => {
       });
     }
     expect(hits).toBeGreaterThan(0);
+  });
+
+  // TWPhaseEndManager.java:211: the weapon phase ends with the check.
+  it('checks a flawed cooling system after 20 damage in one phase', () => {
+    const force = { damage: 20, unitQuirks: ['flawed_cooling'] };
+    let owed = 0;
+    for (const seed of [1, 2, 3]) {
+      const { id, events } = play(seed, 1, force);
+      events.forEach((event, index) => {
+        if (event.type !== GameEventType.PhaseChanged) return;
+        const { fromPhase } = event.payload as IPhaseChangedPayload;
+        if (fromPhase !== GamePhase.WeaponAttack) return;
+        const before = events.slice(0, index);
+        for (const unit of Object.values(deriveState(id, before).units)) {
+          if (unit.destroyed || (unit.damageThisPhase ?? 0) < 20) continue;
+          owed++;
+          expect(
+            before.filter(
+              ({ type, payload }) =>
+                type === GameEventType.CoolingFlawChecked &&
+                (payload as ICoolingFlawCheckedPayload).unitId === unit.id,
+            ),
+          ).not.toHaveLength(0);
+        }
+      });
+    }
+    expect(owed).toBeGreaterThan(0);
   });
 
   it.each([7, 1])(

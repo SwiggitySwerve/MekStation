@@ -21,7 +21,7 @@ import type { InteractiveSession } from '@/engine/InteractiveSession';
 import type { usePhaseQueueProjection } from '@/hooks/gameplay/usePhaseQueueProjection';
 
 import { createDemoSession } from '@/__fixtures__/gameplay';
-import GameSessionPage from '@/pages/gameplay/games/[id]';
+import GameSessionPage from '@/pages-modules/gameplay/games/GameSessionPage';
 import { useGameplayStore } from '@/stores/useGameplayStore';
 import {
   GamePhase,
