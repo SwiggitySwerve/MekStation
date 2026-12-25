@@ -14,6 +14,7 @@ import {
   getAmmunitionEntry,
   getEquipmentEntry,
 } from '@/utils/construction/equipmentBVResolver';
+import { findInfantryWeapon } from '@/utils/construction/infantry/infantryWeaponResolver';
 import {
   isUnknownToMegaMek,
   megaMekAmmunitionName,
@@ -46,6 +47,23 @@ export function exportedItemName(equipmentId: string, name: string): string {
     if (native) return native;
   }
   return name;
+}
+
+/**
+ * A platoon's weapon as MegaMek reads it. The editor's own labels are not all
+ * infantry weapons there: "Flamer" is the 'Mech weapon and "Rifle" is nothing.
+ */
+export function exportedInfantryWeaponName(
+  name: string,
+  id: string | undefined,
+): string {
+  const catalogId = findInfantryWeapon({ id, name })?.editor?.catalogId;
+  if (!catalogId || getEquipmentEntry(name)?.id === catalogId) return name;
+  return (
+    megaMekEquipmentName(catalogId) ??
+    getEquipmentEntry(catalogId)?.name ??
+    name
+  );
 }
 
 /** The unit with each added item under the name the file needs. */

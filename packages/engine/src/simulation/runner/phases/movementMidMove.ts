@@ -17,7 +17,9 @@ import {
   type IMovementStep,
   type Facing,
 } from '@/types/gameplay';
+import { gravityRoll } from '@/utils/gameplay/extremeGravityEvents';
 import { walkMovementChecks } from '@/utils/gameplay/gameSessionMidMoveChecks';
+import { planExtremeGravityCheck } from '@/utils/gameplay/movement/extremeGravity';
 import {
   planMovementTerrainEffectSteps,
   type MovementTerrainEffect,
@@ -109,6 +111,17 @@ export function walkRunnerMovementChecks(
             environmentalConditions: options.environmentalConditions,
             optionalRules: options.optionalRules,
           },
+          gravity: gravityRoll(
+            unitId,
+            planExtremeGravityCheck({
+              ...declared,
+              unit,
+              grid,
+              capability: options.capability,
+            }),
+            d6Roller,
+            grid,
+          ),
         },
         planned,
       );

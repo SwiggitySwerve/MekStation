@@ -643,7 +643,7 @@ describe('GameEngine', () => {
         expect(digestReplayCheckpointState(strippedEvents)).toBe(
           seed === 42
             ? '31031938892397cd1d1b8ffd3c299659f46ba248b6fe882e7987589a1a846353'
-            : '502fe684b9ecb8cc2f72eac3c4d45bd630961f0e6f0658fbc2c1e3f75c639ff6',
+            : '13ae5d6b591540689462dcd4b9a2c89d8a32b7b5b4d6a2892c114fc3978d49ab',
         );
         const actual = {
           seed,
@@ -683,6 +683,9 @@ describe('GameEngine', () => {
         // a torso, and the two rule versions count its rear armor differently.
         // Both again: an engine hit asks for no piloting roll
         // (TWGameManager.java:21040-21063).
+        // Seed 108 again: in turn 3 a 'Mech falls as it tries to stand, and the
+        // computer moves it on with the MP it has left
+        // (MovePathHandler.java:1868-1900, :3037-3063).
         expect(actual).toEqual(
           {
             '42': {
@@ -696,12 +699,12 @@ describe('GameEngine', () => {
             },
             '108': {
               seed: 108,
-              declarations: 21,
+              declarations: 29,
               events:
-                '25f2b907d1d2d2cf873027fd5de0b3e8a13bcbdfdc8c40b33416b51b84115996',
-              outcome: { winner: 'opponent', reason: 'destruction', turns: 8 },
+                '807bd19a6b75f0e920ac7638fb00a7e2478964fe10f8f1cae1bfca59adffe3ad',
+              outcome: { winner: 'opponent', reason: 'destruction', turns: 10 },
               units:
-                'f2435e7c6c0f31b0f9e0c28aae48643c3de27ba63110857d7d34ba8571568a50',
+                'de4f8e6884bd9d3902e3fb6778da4df1cf8edd30d10bb8e387c6b851c78fddd2',
             },
           }[seed],
         );

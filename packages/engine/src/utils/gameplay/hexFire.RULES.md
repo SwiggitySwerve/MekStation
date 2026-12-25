@@ -19,6 +19,10 @@ does; `unitsInFire.ts` owns the harm to units that keep no heat. MegaMek
 - A shot that misses a unit on the ground may light its hex: 3 or less on 2d6,
   then the weapon's number +2; not with a building or snow there
   (`WeaponHandler.java:538-551`).
+- A hit meant to clear a hex with a building in it may light it by accident: 5
+  or less on 2d6, then the weapon's number +2, and it clears nothing if it
+  does. A strafing run takes this roll at every building it hits. A shot at the
+  building itself lights nothing (`WeaponHandler.java:1869-1903, 1223-1231`).
 - End of the turn (`FireProcessor.java:103-262`): smoke drifts and thins out,
   burning buildings lose 2, a fire with nothing left goes out, fires from
   earlier turns spread, every fire makes smoke in the three hexes downwind.

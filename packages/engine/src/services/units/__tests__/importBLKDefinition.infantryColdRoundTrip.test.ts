@@ -366,7 +366,7 @@ describe('Infantry cold BLK import, detached edits, motion identity, and custom 
       const exported = blkExporter.export(edited);
       expect(exported.success).toBe(true);
       const parsed = parseBlkOrThrow(exported.content!);
-      expect(parsed.secondary).toBe('SRM Launcher');
+      expect(parsed.secondary).toBe('SRM Launcher (Light)');
       expect(parsed.secondn).toBe(2);
 
       const projected = projectInfantryEditorDefinition(edited);
