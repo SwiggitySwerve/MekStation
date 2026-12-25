@@ -17,9 +17,14 @@ import { RulesLevel } from '@/types/enums/RulesLevel';
 
 import { getMaxArmorForLocation } from './armorCalculations/limits';
 import {
+  calculateJumpJetWeight,
+  type JumpJetType,
+} from './movementCalculations';
+import {
   defaultFrankenTonnage,
   frankenDonorTonnage,
   frankenDonorType,
+  frankenJumpJetTonnage,
   frankenLocationKey,
   isFrankenLegKey,
 } from './structureCalculations';
@@ -147,6 +152,28 @@ const MAIN_LEGS: ReadonlySet<MechLocation> = new Set([
   MechLocation.REAR_LEFT_LEG,
   MechLocation.REAR_RIGHT_LEG,
 ]);
+
+/** The weight of jump jets or UMUs at these locations, each by its location's
+ * donor tonnage in a FrankenMek (MiscType.java:496, 856-892). */
+export function placedJetWeight(
+  tonnage: number,
+  structure: ISerializedStructure | undefined,
+  locations: readonly MechLocation[],
+  type: JumpJetType,
+): number {
+  const donors = structure?.locationTonnage;
+  if (!donors) return calculateJumpJetWeight(tonnage, locations.length, type);
+  return locations.reduce(
+    (total, location) =>
+      total +
+      calculateJumpJetWeight(
+        frankenJumpJetTonnage(tonnage, donors, location),
+        1,
+        type,
+      ),
+    0,
+  );
+}
 
 const REAR_ARMOR_KEYS: Partial<Record<MechLocation, string>> = {
   [MechLocation.CENTER_TORSO]: 'centerTorsoRear',

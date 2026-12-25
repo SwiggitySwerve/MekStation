@@ -24,6 +24,7 @@ import {
   calculateEngineWeight,
   calculateRatedWalkMP,
 } from '../engineCalculations';
+import { placedJetWeight } from '../frankenMek';
 import { calculateGyroWeight } from '../gyroCalculations';
 import { getHeatSinkSummary } from '../heatSinkCalculations';
 import {
@@ -32,10 +33,7 @@ import {
   JumpJetType,
   validateJumpConfiguration,
 } from '../movementCalculations';
-import {
-  calculateStructureWeight,
-  frankenJumpJetTonnage,
-} from '../structureCalculations';
+import { calculateStructureWeight } from '../structureCalculations';
 
 /**
  * Determine if a unit is a Superheavy BattleMech based on tonnage.
@@ -143,27 +141,20 @@ export function calculateArmor(
   };
 }
 
-/** A FrankenMek's placed jump jets weigh by their location's donor tonnage
- * (MiscType.java:856-865); unplaced jets and boosters weigh by the whole 'Mech. */
+/** A FrankenMek's placed jump jets weigh by their location; unplaced jets and
+ * boosters weigh by the whole 'Mech. */
 function installedJumpJetWeight(
   config: StructuralComponents,
   installed: number,
   type: JumpJetType,
 ): number {
   const { tonnage, frankenStructure, jumpJetLocations = [] } = config;
-  const donors = frankenStructure?.locationTonnage;
-  if (!donors || type === JumpJetType.MECHANICAL)
+  if (!frankenStructure?.locationTonnage || type === JumpJetType.MECHANICAL)
     return calculateJumpJetWeight(tonnage, installed, type);
   const placed = jumpJetLocations.slice(0, installed);
-  return placed.reduce(
-    (total, location) =>
-      total +
-      calculateJumpJetWeight(
-        frankenJumpJetTonnage(tonnage, donors, location),
-        1,
-        type,
-      ),
-    calculateJumpJetWeight(tonnage, installed - placed.length, type),
+  return (
+    placedJetWeight(tonnage, frankenStructure, placed, type) +
+    calculateJumpJetWeight(tonnage, installed - placed.length, type)
   );
 }
 
