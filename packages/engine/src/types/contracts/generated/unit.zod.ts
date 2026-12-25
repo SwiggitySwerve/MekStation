@@ -763,7 +763,13 @@ export const UnitContract = z
             walk: z.number().int().gte(0).describe('Walking MP'),
             jump: z.number().int().gte(0).describe('Jumping MP'),
             jumpJetType: z
-              .enum(['STANDARD', 'IMPROVED', 'MECHANICAL', 'UMU'])
+              .enum([
+                'STANDARD',
+                'IMPROVED',
+                'PROTOTYPE_IMPROVED',
+                'MECHANICAL',
+                'UMU',
+              ])
               .describe('Jump jet type')
               .optional(),
             enhancements: z
@@ -1369,7 +1375,13 @@ export const UnitContract = z
             walk: z.number().int().gte(0).describe('Walking MP').optional(),
             jump: z.number().int().gte(0).describe('Jumping MP').optional(),
             jumpJetType: z
-              .enum(['STANDARD', 'IMPROVED', 'MECHANICAL', 'UMU'])
+              .enum([
+                'STANDARD',
+                'IMPROVED',
+                'PROTOTYPE_IMPROVED',
+                'MECHANICAL',
+                'UMU',
+              ])
               .describe('Jump jet type')
               .optional(),
             enhancements: z
