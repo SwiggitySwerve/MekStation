@@ -267,6 +267,7 @@
   "packages/engine/src/engine/__tests__/honor.scenario.test.ts",
   "packages/engine/src/engine/__tests__/iceBreak.scenario.test.ts",
   "packages/engine/src/engine/__tests__/iceUnderMover.scenario.test.ts",
+  "packages/engine/src/engine/__tests__/infantryInVehicles.test.ts",
   "packages/engine/src/engine/__tests__/interactiveRunningDamagePsr.wiring.test.ts",
   "packages/engine/src/engine/__tests__/interactiveSessionDeterminism.test.ts",
   "packages/engine/src/engine/__tests__/interactiveSideslipFlanking.wiring.test.ts",

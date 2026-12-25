@@ -271,6 +271,8 @@ export interface IPassenger {
   readonly carrierId: string;
   /** Index into the carrier's `troopRooms`. */
   readonly room: number;
+  /** What it takes of that room, by its strength when it went in. */
+  readonly space: number;
   readonly unit: IUnitGameState;
 }
 

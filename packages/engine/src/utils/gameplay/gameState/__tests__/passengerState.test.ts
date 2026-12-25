@@ -38,6 +38,7 @@ function aboard(): {
     unitId: 'attacker',
     carrierId: 'target',
     room: 0,
+    space: 2.5,
     turn: 1,
   });
   return { state, then };

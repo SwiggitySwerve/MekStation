@@ -51,6 +51,7 @@ const ENGINE_INTENT_HANDLERS: EngineIntentHandlers = {
       intent.backward ||
       intent.backwardHexes ||
       intent.shakeOffSwarm ||
+      intent.cargo ||
       intent.stayProne
     ) {
       session.applyMovement(
@@ -64,6 +65,7 @@ const ENGINE_INTENT_HANDLERS: EngineIntentHandlers = {
           backward: intent.backward,
           backwardHexes: intent.backwardHexes,
           shakeOffSwarm: intent.shakeOffSwarm,
+          cargo: intent.cargo,
           stayProne: intent.stayProne,
         },
       );

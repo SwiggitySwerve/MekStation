@@ -269,6 +269,7 @@ const COMBAT_MISSION_PAYLOAD_SCHEMAS = {
       unitId: z.string(),
       carrierId: z.string(),
       room: z.number().int().nonnegative(),
+      space: finiteNumber,
       turn: finiteNumber,
     })
     .strict(),

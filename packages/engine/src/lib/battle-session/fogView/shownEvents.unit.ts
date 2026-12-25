@@ -120,6 +120,7 @@ export const UNIT_RULES = {
       unitId: { unit: 'contact' },
       carrierId: { carrier: 'contact' },
       room: { carrier: 'owner' },
+      space: { carrier: 'owner' },
       turn: { unit: 'contact' },
     } satisfies Record<keyof IUnitBoardedPayload, Field>,
   ),

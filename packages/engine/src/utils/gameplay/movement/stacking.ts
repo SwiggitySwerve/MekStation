@@ -336,6 +336,10 @@ export function unitSightLevel(
   return { heldLevel, height, hovers, naval };
 }
 
+/** A support vehicle so large that units get on and off from beside it. */
+export const isLargeSupportTank = (unit: IUnitGameState): boolean =>
+  resolveUnit({ unit }, 0).isLargeSupportTank;
+
 /**
  * The unit that makes the hex one too many for `mover`, as
  * `Compute.stackingViolation` returns it. Of two friends already there it

@@ -40,13 +40,13 @@ function withPassengers(
 /** Takes a unit off the board and into its carrier. */
 export function applyUnitBoarded(
   state: IGameState,
-  { unitId, carrierId, room }: IUnitBoardedPayload,
+  { unitId, carrierId, room, space }: IUnitBoardedPayload,
 ): IGameState {
   const { [unitId]: unit, ...units } = state.units;
   if (!unit || !units[carrierId]) return state;
   return withPassengers(
     { ...state, units },
-    { ...state.passengers, [unitId]: { carrierId, room, unit } },
+    { ...state.passengers, [unitId]: { carrierId, room, space, unit } },
   );
 }
 

@@ -426,6 +426,8 @@ export interface IUnitBoardedPayload {
   readonly unitId: string;
   readonly carrierId: string;
   readonly room: number;
+  /** What it takes of that room for as long as it is aboard. */
+  readonly space: number;
   readonly turn: number;
 }
 

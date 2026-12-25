@@ -93,6 +93,7 @@ export const VALID_COMBAT_MISSION_EVENT_PAYLOADS: Readonly<
     unitId: 'player-3-foot-platoon',
     carrierId: 'player-2-maxim',
     room: 0,
+    space: 2.5,
     turn: 2,
   },
   unit_got_off: {
