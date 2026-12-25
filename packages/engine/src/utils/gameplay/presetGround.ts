@@ -10,12 +10,16 @@
 import type { IHex, IHexCoordinate } from '@/types/gameplay';
 
 import { TerrainPreset } from '@/types/encounter';
-import { TerrainType } from '@/types/gameplay/TerrainTypes';
+import { TerrainType, type IHexTerrain } from '@/types/gameplay/TerrainTypes';
 import { itemAt } from '@/utils/indexed';
 
 import { PLAYER_DEPLOY_ROW } from './deployRows';
 import { coordToKey, hexNeighbors } from './hexMath';
-import { applyPresetFeatures } from './terrainFeatures';
+import { terrainStringFromFeatures } from './terrainEncoding';
+import {
+  applyPresetFeatures,
+  assignBuildingComponents,
+} from './terrainFeatures';
 import { createNoise } from './terrainGenerator';
 import { SeededRandom } from './terrainGeneratorTypes';
 
@@ -60,6 +64,8 @@ const NATURAL_GROUND: Partial<Record<string, INaturalGround>> = {
 
 const TOWN_SEED = 53;
 const TOWN_BUILDING_SHARE = 0.25;
+/** What a medium building starts with (MegaMek BuildingType.java:45). */
+const TOWN_CONSTRUCTION_FACTOR = 40;
 
 /** How far one hex moves through the noise: a patch is a few hexes wide. */
 const PATCH_SCALE = 0.22;
@@ -71,6 +77,10 @@ const ROW_HEIGHT = 0.866;
 /** The two rows the sides deploy on, or the edges of a smaller board. */
 const isStartRow = ({ r }: IHexCoordinate, radius: number) =>
   Math.abs(r) === Math.min(PLAYER_DEPLOY_ROW, radius);
+
+/** The three straight roads through the middle of a town. */
+const isTownRoad = ({ q, r }: IHexCoordinate) =>
+  q === 0 || r === 0 || q + r === 0;
 
 /** Gives each hex the value of the band its noise falls in. */
 function layBands<Value>(
@@ -169,18 +179,28 @@ function naturalGround(
   );
 }
 
-/** Three straight roads through the middle, with buildings between them. */
+/**
+ * Three straight roads through the middle, with buildings between them. What
+ * the roads, the start rows and the edge leave of a block is one building for
+ * each connected part.
+ */
 function town(
   hexes: readonly IHex[],
   radius: number,
 ): ReadonlyMap<string, Ground> {
   const size = radius * 2 + 1;
-  const lots = applyPresetFeatures(
-    Array.from({ length: size * size }, (_, index) => ({
+  const indexOf = ({ q, r }: IHexCoordinate) =>
+    (r + radius) * size + q + radius;
+  const paved: readonly IHexTerrain[] = Array.from(
+    { length: size * size },
+    (_, index) => ({
       coordinate: { q: index % size, r: Math.floor(index / size) },
       elevation: 0,
       features: [{ type: TerrainType.Pavement, level: 0 }],
-    })),
+    }),
+  );
+  const drawn = applyPresetFeatures(
+    paved,
     [
       {
         type: TerrainType.Building,
@@ -192,19 +212,22 @@ function town(
     size,
     size,
   );
+  const lots = [...paved];
+  for (const { coord } of hexes)
+    if (!isTownRoad(coord) && !isStartRow(coord, radius))
+      lots[indexOf(coord)] = itemAt(drawn, indexOf(coord));
+  assignBuildingComponents(lots, size, size, () => TOWN_CONSTRUCTION_FACTOR);
   return new Map(
     hexes.map(({ coord }) => {
-      const { q, r } = coord;
-      const lot = itemAt(lots, (r + radius) * size + q + radius).features[0];
-      const terrain =
-        q === 0 || r === 0 || q + r === 0
-          ? TerrainType.Road
-          : lot?.type === TerrainType.Building && !isStartRow(coord, radius)
-            ? TerrainType.Building
-            : TerrainType.Pavement;
+      const { features } = itemAt(lots, indexOf(coord));
       return [
         coordToKey(coord),
-        { terrain, elevation: terrain === TerrainType.Building ? 1 : 0 },
+        {
+          terrain: isTownRoad(coord)
+            ? TerrainType.Road
+            : terrainStringFromFeatures(features),
+          elevation: features[0]?.type === TerrainType.Building ? 1 : 0,
+        },
       ];
     }),
   );
