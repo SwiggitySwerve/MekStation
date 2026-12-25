@@ -365,13 +365,13 @@
   }
   .orders
     [data-testid='networked-action-bar']
-    button:is([aria-label='Hold position'], [aria-label='Pass activation'])
+    button:is([aria-label='Hold Position'], [aria-label='Pass Activation'])
     span:first-child {
     display: inline;
   }
   .orders
     [data-testid='networked-action-bar']
-    button:is([aria-label='Hold position'], [aria-label='Pass activation'])
+    button:is([aria-label='Hold Position'], [aria-label='Pass Activation'])
     span:last-child {
     display: none;
   }
@@ -433,7 +433,7 @@
   }
   .orders
     [data-testid='networked-action-bar']
-    > button[aria-label='Pass activation'] {
+    > button[aria-label='Pass Activation'] {
     grid-column: 2;
     grid-row: 2;
   }
@@ -536,7 +536,7 @@
     [data-testid='networked-action-bar']:has(
       [data-testid='networked-move-inputs']
     )
-    > button[aria-label='Pass activation'] {
+    > button[aria-label='Pass Activation'] {
     grid-area: pass;
   }
   .orders
@@ -593,7 +593,7 @@
 }
 .dock:has([data-layout='bare-dial'])
   .orders
-  button[aria-label='Pass activation'] {
+  button[aria-label='Pass Activation'] {
   grid-area: pass;
 }
 .dock:has([data-layout='bare-dial'])
@@ -645,7 +645,7 @@
     .orders
     button:is(
       [data-testid='hold-position-button'],
-      [aria-label='Pass activation']
+      [aria-label='Pass Activation']
     ) {
     padding-inline: 3px;
   }

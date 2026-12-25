@@ -197,11 +197,11 @@ describe('networked action bar: immersive menu outlet', () => {
   it('keeps Pass, Hold and the move order in the bar', () => {
     const host = makeHost();
     const { bar } = renderBar({ menuHost: host });
-    for (const name of ['Pass activation', 'Hold position', 'Move to 0, 1']) {
+    for (const name of ['Pass Activation', 'Hold Position', 'Move to 0, 1']) {
       expect(within(bar).getByRole('button', { name })).toBeVisible();
     }
     expect(
-      within(host).queryByRole('button', { name: 'Pass activation' }),
+      within(host).queryByRole('button', { name: 'Pass Activation' }),
     ).toBeNull();
   });
 
@@ -210,7 +210,7 @@ describe('networked action bar: immersive menu outlet', () => {
     expect(screen.queryByTestId('concede-button')).toBeNull();
     expect(screen.queryByTestId('eject-button')).toBeNull();
     expect(
-      within(bar).getByRole('button', { name: 'Pass activation' }),
+      within(bar).getByRole('button', { name: 'Pass Activation' }),
     ).toBeVisible();
   });
 

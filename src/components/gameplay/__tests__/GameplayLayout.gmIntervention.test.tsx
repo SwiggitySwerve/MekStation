@@ -145,14 +145,15 @@ describe('GameplayLayout tactical GM intervention wiring', () => {
     ).toHaveAttribute('href', '/gameplay/games/battle-1');
   });
 
+  const width = window.innerWidth;
+  const resize = (value: number) =>
+    Object.defineProperty(window, 'innerWidth', {
+      configurable: true,
+      writable: true,
+      value,
+    });
+
   describe('on a phone', () => {
-    const width = window.innerWidth;
-    const resize = (value: number) =>
-      Object.defineProperty(window, 'innerWidth', {
-        configurable: true,
-        writable: true,
-        value,
-      });
     beforeEach(() => resize(390));
     afterEach(() => resize(width));
 
@@ -168,6 +169,14 @@ describe('GameplayLayout tactical GM intervention wiring', () => {
       renderLayout({ session: H.createDemoSession(), shellMode: 'gm' });
       expect(screen.queryByTestId('minimap')).not.toBeInTheDocument();
     });
+  });
+
+  describe.each([
+    ['a phone', 390, 'compact-battle'],
+    ['a wide screen', 1440, 'desktop-battle'],
+  ])('in the battle layout on %s', (_screen, size, battle) => {
+    beforeEach(() => resize(size));
+    afterEach(() => resize(width));
 
     it('clears the map of the range, the arcs and the key of the unit whose turn it is', () => {
       const demo = H.createDemoSession();
@@ -209,7 +218,7 @@ describe('GameplayLayout tactical GM intervention wiring', () => {
       const before = drawn();
       played.unmount();
       show('gm');
-      expect(screen.getByTestId('compact-battle')).toBeInTheDocument();
+      expect(screen.getByTestId(battle)).toBeInTheDocument();
       expect(before.length).toBeGreaterThan(1);
       expect(drawn()).toEqual([]);
     });
@@ -246,6 +255,10 @@ describe('GameplayLayout tactical GM intervention wiring', () => {
       ).toEqual(
         expect.not.arrayContaining([expect.not.stringMatching(/^gm\./)]),
       );
+      // The title says whose tools they are, so no button repeats it.
+      const damage = screen.getByTestId('command-btn-gm.set-damage');
+      expect(damage).toHaveTextContent(/^Set Damage$/);
+      expect(damage).toHaveAccessibleName('Set Damage (GM)');
       // A tap picks the unit to correct and leaves the player's selection.
       fireEvent.click(screen.getByTestId('unit-token-unit-opponent-1'));
       expect(onUnitSelect).not.toHaveBeenCalled();

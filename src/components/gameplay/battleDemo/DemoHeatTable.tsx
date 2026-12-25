@@ -7,7 +7,7 @@ export function DemoHeatTable({
 }): React.ReactElement {
   return (
     <table
-      aria-label="Heat by unit"
+      aria-label="Heat by Unit"
       className="w-full text-right text-[length:min(.875rem,max(13px,4.4cqi))] leading-[1.15] whitespace-nowrap tabular-nums"
     >
       <thead className="text-tactical-text-secondary text-[.9em]">

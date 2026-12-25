@@ -116,7 +116,7 @@ export function DemoAttackFacts({
           <StepIcon kind={stepKind(step)} size="control" />
           {impact === DemoImpact.Engine ? (
             <span>
-              <abbr className="no-underline" title="Center torso">
+              <abbr className="no-underline" title="Center Torso">
                 CT
               </abbr>{' '}
               destroyed
@@ -129,10 +129,10 @@ export function DemoAttackFacts({
       {review && details && (
         <span
           className="inline-flex items-center gap-[3px] whitespace-nowrap"
-          title="Shot review"
+          title="Shot Review"
         >
           <AppIcon name="list" size="control" />
-          <span className="sr-only">Shot review </span>
+          <span className="sr-only">Shot Review </span>
           <span>
             {review.number}/{review.count}
           </span>

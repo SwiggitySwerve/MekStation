@@ -229,7 +229,7 @@ describe('DemoInspector', () => {
         onSelect={jest.fn()}
       />,
     );
-    const picker = screen.getByRole('combobox', { name: 'Jump to effect' });
+    const picker = screen.getByRole('combobox', { name: 'Jump to Effect' });
     const labels = within(picker)
       .getAllByRole('option')
       .map((option) => option.textContent);

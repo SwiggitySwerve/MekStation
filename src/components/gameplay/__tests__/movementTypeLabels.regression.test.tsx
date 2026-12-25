@@ -78,7 +78,7 @@ describe('movement mode labels', () => {
     ).toBeInTheDocument();
   });
 
-  it('BudgetResolver keeps Hold position for a stationary lock-in', () => {
+  it('BudgetResolver keeps Hold Position for a stationary lock-in', () => {
     render(
       <BudgetResolver
         affordableBudgets={[]}
@@ -91,9 +91,9 @@ describe('movement mode labels', () => {
     );
     expect(
       screen.getByRole('button', {
-        name: 'Hold position (lock in as Stationary)',
+        name: 'Hold Position (lock in as Stationary)',
       }),
-    ).toHaveTextContent('Hold position');
+    ).toHaveTextContent('Hold Position');
   });
 
   it.each(FULL_NAMES)('MovementHeatPreview names %s as %s', (mode, name) => {
