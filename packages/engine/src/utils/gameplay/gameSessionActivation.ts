@@ -8,8 +8,10 @@ import {
   type IGameState,
   type IUnitGameState,
 } from '@/types/gameplay';
+import { UnitType } from '@/types/unit/BattleMechInterfaces';
 import { entryAt } from '@/utils/indexed';
 
+import { isInFlight } from './aerospace/flightState';
 import { alternatingOrder } from './alternatingOrder';
 import { battleSides } from './battleSides';
 import {
@@ -90,6 +92,30 @@ function phaseCommitments(
   return { locked, volleyStarted };
 }
 
+/** In the Movement phase: 0 for the ground, 1 for small craft, 2 for aircraft. */
+function moveClass(phase: GamePhase, unit: IUnitGameState | undefined) {
+  if (phase !== GamePhase.Movement || !isInFlight(unit)) return 0;
+  return unit?.unitType === UnitType.SMALL_CRAFT ? 1 : 2;
+}
+
+/**
+ * The sides in turn. In the Movement phase the ground units come first,
+ * then small craft in flight, then the other aircraft
+ * (TWGameManager.java:3202-3209 and 3340-3375, MegaMek 48fcb2f64).
+ */
+export function phaseAlternation(
+  { phase, units }: Pick<IGameState, 'phase' | 'units'>,
+  ...sides: readonly (readonly string[])[]
+): string[] {
+  return [0, 1, 2].flatMap((rank) =>
+    alternatingOrder(
+      ...sides.map((ids) =>
+        ids.filter((id) => moveClass(phase, units[id]) === rank),
+      ),
+    ),
+  );
+}
+
 /**
  * The sides in the order they act this turn. A game master can name another
  * first side; the others then keep their places behind it.
@@ -128,7 +154,7 @@ export function getPhaseActivationOrder(session: IActivationSource): string[] {
     const side = unit?.side ?? gameUnit.side ?? null;
     bySide.get(side)?.push(gameUnit.id);
   }
-  const order = alternatingOrder(...bySide.values());
+  const order = phaseAlternation(session.currentState, ...bySide.values());
   return order.filter((unitId) =>
     isPhaseActivationEligible(units[unitId], phase),
   );

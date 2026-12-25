@@ -19,7 +19,10 @@ import {
   type IGameSession,
   type IUnitGameState,
 } from '@/types/gameplay/GameSessionInterfaces';
+import { placeOf } from '@/utils/gameplay/aerospace/flightAttack';
+import { isInFlight } from '@/utils/gameplay/aerospace/flightState';
 import { swarmHostId } from '@/utils/gameplay/battlearmor/swarm';
+import { declareBombing } from '@/utils/gameplay/bombAttack';
 import { isHeldByChainWhip } from '@/utils/gameplay/chainWhipHold';
 import {
   createRetreatTriggeredEvent,
@@ -40,12 +43,14 @@ import { gridWithUnitOccupants } from '@/utils/gameplay/movement/occupancy';
 import { resolveRuntimeMovementCapability } from '@/utils/gameplay/movement/runtimeCapability';
 import { physicalAttackDeclarationsForTurn } from '@/utils/gameplay/physicalAttacks';
 import { physicalAttackLimit } from '@/utils/gameplay/physicalTiming';
+import { sessionFireChoice } from '@/utils/gameplay/sessionThroughFlight';
 import { viewerKnownSessionUnits } from '@/utils/gameplay/viewerVisibility';
 import { entryAt } from '@/utils/indexed';
 
 import type { IAntiMekOrder } from './aiLegAttack';
 
 import { declareAuthoritativeAIAttack } from './aiAttackDeclaration';
+import { chooseAIBombing } from './aiBombing';
 import { giveGearOrder } from './aiGearOrders';
 import { visibleOpponents } from './aiMovementPlanning';
 import { executeAuthoritativeAIMovement } from './aiMovementResolution';
@@ -225,16 +230,23 @@ function shooterAndEnemies(
   unit: IUnitGameState,
   { canTwist = true }: { readonly canTwist?: boolean } = {},
 ): { readonly shooter: IAIUnitState; readonly enemies: IAIUnitState[] } {
-  const session = context.getSession();
+  const { session, mayTarget } = sessionFireChoice(
+    context.getSession(),
+    unit.id,
+  );
+  const shown = session.currentState.units[unit.id] ?? unit;
   const aiUnit = {
     ...toAIUnitState(
-      { ...unit, shieldModes: undefined },
+      { ...unit, ...placeOf(shown), shieldModes: undefined },
       context.weaponsByUnit.get(unit.id) ?? [],
       context.gunneryByUnit.get(unit.id) ?? 4,
     ),
     ...(canTwist ? {} : { torsoTwistRange: undefined }),
   };
-  const enemies = buildEnemyAIUnits(context, context.side);
+  const enemies = buildEnemyAIUnits(
+    { ...context, getSession: () => session },
+    context.side,
+  ).filter(({ unitId }) => mayTarget(unitId));
   const shooter = withAttackSight(aiUnit, enemies, context.grid, {
     currentState: session.currentState,
     events: session.events,
@@ -333,6 +345,11 @@ function runInteractiveSessionWeaponAI(
     session = context.getSession();
     const refreshedUnit = session.currentState.units[unitId];
     if (!refreshedUnit || !canUnitAct(refreshedUnit)) {
+      continue;
+    }
+    const bombing = chooseAIBombing(session, unitId, context.grid);
+    if (bombing) {
+      setSession(declareBombing(session, bombing));
       continue;
     }
     const volley = chooseInteractiveWeaponAttack(context, refreshedUnit);
@@ -477,6 +494,8 @@ function emitUnitRetreatedIfNeeded(
   if (
     !postMoveUnit ||
     postMoveUnit.destroyed ||
+    // An aircraft leaves by its flight (gameSessionControlRolls.ts).
+    isInFlight(postMoveUnit) ||
     postMoveUnit.hasEjected ||
     !postMoveUnit.isRetreating ||
     postMoveUnit.hasRetreated ||

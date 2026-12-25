@@ -37,7 +37,9 @@ import {
 } from '@/types/gameplay';
 import { primaryTargetThisTurn } from '@/utils/gameplay/attackTargets';
 
+import { BombOrder } from '../BombOrder';
 import { useBattleSurface } from '../compactBattle/BattleSurface';
+import { StrafeOrder } from '../StrafeOrder';
 import { AimControl } from './AimControl';
 import { AntiMekOrders } from './AntiMekOrders';
 import {
@@ -194,33 +196,42 @@ export function AttackIntentComposer({
         ? null
         : `No legal assignment in the volley — adjust targets, fire mode or ${turrets?.length ? 'turret' : 'twist'}.`);
 
+  const airOrders = (
+    <>
+      <StrafeOrder context={context} disabled={blocked !== null} />
+      <BombOrder context={context} disabled={blocked !== null} />
+    </>
+  );
   if (compact && unit)
     return (
-      <CompactShooting
-        context={context}
-        unit={unit}
-        intent={attackIntent}
-        aim={aimControl}
-        rows={paletteRows}
-        ledger={ledgerModel}
-        groups={resolverGroups}
-        options={twistOptions}
-        onSetTwist={setComposedTwist}
-        turrets={turrets}
-        onSetTurret={setComposedTwist}
-        onToggle={toggleWeaponAssignment}
-        onMode={setAssignmentMode}
-        fireEnabled={fireEnabled}
-        fireHint={fireHint}
-        refusal={reason}
-        onFire={() => {
-          if (fireEnabled) submit(commitComposedVolley);
-        }}
-        onHold={() => submit(holdFire)}
-        onAntiMek={(targetId, attackType) =>
-          submit(() => commitAntiMekOrder(targetId, attackType))
-        }
-      />
+      <>
+        {airOrders}
+        <CompactShooting
+          context={context}
+          unit={unit}
+          intent={attackIntent}
+          aim={aimControl}
+          rows={paletteRows}
+          ledger={ledgerModel}
+          groups={resolverGroups}
+          options={twistOptions}
+          onSetTwist={setComposedTwist}
+          turrets={turrets}
+          onSetTurret={setComposedTwist}
+          onToggle={toggleWeaponAssignment}
+          onMode={setAssignmentMode}
+          fireEnabled={fireEnabled}
+          fireHint={fireHint}
+          refusal={reason}
+          onFire={() => {
+            if (fireEnabled) submit(commitComposedVolley);
+          }}
+          onHold={() => submit(holdFire)}
+          onAntiMek={(targetId, attackType) =>
+            submit(() => commitAntiMekOrder(targetId, attackType))
+          }
+        />
+      </>
     );
   return (
     // One horizontal planning band on desktop: weapons (with target and
@@ -250,6 +261,7 @@ export function AttackIntentComposer({
                 className={`border-tactical-border bg-tactical-surface text-tactical-text min-h-11 rounded border px-1 text-xs lg:pointer-fine:min-h-7 ${FOCUS_RING}`}
               />
             )}
+            {airOrders}
             <div className="ml-auto max-w-full min-w-0">
               {turrets
                 ? turrets.map((turret) => (

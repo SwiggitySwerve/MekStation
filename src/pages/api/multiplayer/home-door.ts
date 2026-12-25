@@ -2,7 +2,7 @@
  * The host's control of the home door, for this computer only.
  *
  * `GET`    - the home network addresses of this computer and the door's state.
- * `POST`   - open the door for one battle: `{address, roomCode}` with the
+ * `POST`   - open the door for one battle or co-op campaign: `{address, roomCode}` with the
  *            host's bearer token.
  * `DELETE` - close it and drop everyone who came through it.
  *
@@ -21,14 +21,14 @@ import { getDefaultMatchStore } from '@/lib/multiplayer/server/getDefaultMatchSt
 import { isValidRoomCode, normalizeRoomCode } from '@/lib/p2p/roomCodes';
 import { getHomeDoor } from '@/lib/server/homeDoorRegistry';
 
-const CO_OP_REFUSAL =
-  'Joining a co-op campaign from another computer is not possible yet.';
+const CO_OP_MISSION_REFUSAL =
+  'Let a friend join from the campaign page; its battles are included.';
 
 function state(door: IHomeDoor) {
   return { addresses: door.addresses(), status: door.status() };
 }
 
-/** Open the door for the battle whose host is asking. */
+/** Open the door for the game whose host is asking. */
 async function open(
   door: IHomeDoor,
   req: NextApiRequest,
@@ -57,14 +57,15 @@ async function open(
     res.status(403).json({ error: 'Only the host can let others join.' });
     return;
   }
-  if (meta.coopCampaign || meta.coopMission) {
-    res.status(409).json({ error: CO_OP_REFUSAL });
+  if (meta.coopMission) {
+    res.status(409).json({ error: CO_OP_MISSION_REFUSAL });
     return;
   }
   const opened = await door.open({
     address,
     matchId: meta.matchId,
     roomCode: code,
+    campaignId: meta.coopCampaign?.campaignId,
   });
   if (!opened.ok) {
     res.status(409).json({ error: opened.error });

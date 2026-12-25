@@ -1,5 +1,6 @@
 import { GamePhase, type IUnitGameState } from '@/types/gameplay';
 
+import { aircraftSitsOut } from './aerospace/flightState';
 import { swarmSitsOutPhase } from './battlearmor/swarm';
 import { chainWhipSitsOutPhase } from './chainWhipHold';
 import { demolitionSitsOutPhase } from './demolitionState';
@@ -121,6 +122,7 @@ export function isPhaseActivationEligible(
     ) &&
     !swarmSitsOutPhase(unit, phase) &&
     !demolitionSitsOutPhase(unit, phase) &&
-    !chainWhipSitsOutPhase(unit, phase),
+    !chainWhipSitsOutPhase(unit, phase) &&
+    !aircraftSitsOut(unit, phase),
   );
 }

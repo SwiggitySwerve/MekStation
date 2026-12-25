@@ -24,7 +24,7 @@ import { soloCommandSchema } from '@/lib/campaign/battle/soloCommand';
 import { SoloDeploymentCapacityError } from '@/lib/campaign/battle/soloDeploymentCapacity';
 import { StaleBattleReviewError } from '@/lib/campaign/battle/soloEncounter';
 import { soloOperationDesk } from '@/lib/campaign/battle/soloOperations';
-import { loadCrewEquipment } from '@/lib/campaign/personnel/vehicleCrew';
+import { loadCrewEquipment } from '@/lib/campaign/personnel/vehicleCrewSize';
 import { soloApiPath } from '@/lib/campaign/soloRoutes';
 import { loadStarMap } from '@/lib/starmap/starMap';
 import { readCampaign } from '@/services/campaignPersistence/CampaignPersistenceService';

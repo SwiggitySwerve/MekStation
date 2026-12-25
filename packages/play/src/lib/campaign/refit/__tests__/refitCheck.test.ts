@@ -1,6 +1,7 @@
 /** The number a refit's roll needs, and which rolls reach it. */
 import type { ICampaign } from '@/types/campaign/Campaign';
 
+import { CampaignType } from '@/types/campaign/CampaignType';
 import { CampaignPersonnelRole } from '@/types/campaign/enums/CampaignPersonnelRole';
 import { MarketExperienceLevel } from '@/types/campaign/markets/marketTypes';
 import { RefitClass } from '@/types/campaign/Refit';
@@ -58,6 +59,23 @@ it('counts the upkeep quirks unless the campaign plays without quirks', () => {
   expect(target('easy_maintain')).toBe(9);
   expect(target('difficult_maintain')).toBe(11);
   expect(target('difficult_maintain', true)).toBe(10);
+});
+
+it("adds the faction's era modifier when the option is on", () => {
+  const target = (useEraMods?: boolean) =>
+    refitTarget(
+      {
+        ...campaign(),
+        campaignType: CampaignType.MERCENARY,
+        factionId: 'mercenary',
+        currentDate: new Date('3025-01-01'),
+        options: { useEraMods },
+      } as unknown as ICampaign,
+      [],
+      'atlas',
+      3,
+    );
+  expect([target(), target(false), target(true)]).toEqual([10, 10, 12]);
 });
 
 it('passes on the number, and never on a two', () => {

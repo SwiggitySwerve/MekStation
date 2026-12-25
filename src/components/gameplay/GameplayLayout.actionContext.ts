@@ -11,6 +11,7 @@ import type {
 import type { IPhysicalAttackOption } from '@/utils/gameplay/physicalAttacks/types';
 
 import { ProtoChassis } from '@/types/unit/ProtoMechInterfaces';
+import { isInFlight } from '@/utils/gameplay/aerospace/flightState';
 import {
   infantryAltitudeControl,
   landingHexFull,
@@ -133,6 +134,9 @@ export function buildTacticalActionContext({
       ? { activeUnitSpotTargetRefused: true }
       : {}),
     ...(smallKind ? { activeUnitSmallKind: smallKind } : {}),
+    ...(isInFlight(selectedUnit ?? undefined)
+      ? { activeUnitInFlight: true }
+      : {}),
     activeUnitInfantryMounted: selectedUnit?.infantryMounted,
     activeUnitInfantryMountHeight: selectedUnit?.infantryMountHeight,
     activeUnitStandUpImpossibleReason: selectedStandUpImpossibleReason,

@@ -11,7 +11,7 @@
  *
  * In a hosted match a side whose last player is gone still concedes; with
  * more than one other side left they fight on without it. A seat given to the
- * computer is the computer's for good.
+ * computer is the computer's for good, which is recorded in the same way.
  */
 import { createHash } from 'node:crypto';
 
@@ -31,7 +31,10 @@ import {
   type ICommandedUnit,
   type UnitOwners,
 } from '@/lib/multiplayer/unitCommand';
-import { GameStatus } from '@/types/gameplay/GameSessionInterfaces';
+import {
+  COMPUTER_CONTROLLER,
+  GameStatus,
+} from '@/types/gameplay/GameSessionInterfaces';
 import { sidesStanding } from '@/utils/gameplay/battleSides';
 import { createUnitControlChangedEvent } from '@/utils/gameplay/gameEvents/unitControl';
 import { logger } from '@/utils/logger';
@@ -221,6 +224,43 @@ export class ServerMatchHostUnitControl {
     return true;
   }
 
+  /**
+   * The computer has the player's seat for the rest of the battle. Returns
+   * the step that writes it into the battle for each of their units. The
+   * seats already decide who plays the unit, so a failed write loses only the
+   * line in the log.
+   */
+  noteSeatReplaced = async (playerId: string): Promise<() => Promise<void>> => {
+    const units = this.commands().filter(({ owner }) => owner === playerId);
+    this.noteLost(playerId, () => true);
+    await this.load();
+    return async () => {
+      const ctx = this.host.context();
+      if (units.length === 0 || !this.mayChange(ctx)) return;
+      try {
+        await this.commitChanges(
+          ctx,
+          units.map(({ unitId }) => ({
+            unitId,
+            ownerPlayerId: playerId,
+            controllerPlayerId: COMPUTER_CONTROLLER,
+            reason: 'given-to-computer',
+          })),
+        );
+      } catch (cause) {
+        logger.error('[ServerMatchHostUnitControl] change not stored', cause);
+      }
+    };
+  };
+
+  private mayChange(ctx: IServerMatchHostIntentContext): boolean {
+    return (
+      !ctx.closed &&
+      !ctx.rollbackBlockReason &&
+      this.host.session().currentState.status === GameStatus.Active
+    );
+  }
+
   noteReturned(playerId: string): void {
     this.lost.delete(playerId);
   }
@@ -326,15 +366,8 @@ export class ServerMatchHostUnitControl {
   async settle(): Promise<readonly IServerMessage[]> {
     await this.load();
     const ctx = this.host.context();
-    const session = this.host.session();
-    const { status, turn, phase } = session.currentState;
-    if (
-      !this.crew ||
-      ctx.closed ||
-      ctx.rollbackBlockReason ||
-      status !== GameStatus.Active
-    )
-      return [];
+    if (!this.crew || !this.mayChange(ctx)) return [];
+    const { turn, phase } = this.host.session().currentState;
     const reached = `${turn}|${phase}`;
     const changes = planUnitControl({
       hostPlayerId: this.crew.hostPlayerId,
@@ -349,20 +382,7 @@ export class ServerMatchHostUnitControl {
       return [];
     }
     try {
-      const messages = await this.commit(ctx, changes, (scratch) => {
-        for (const change of changes) {
-          const { id, events, currentState } = scratch.getSession();
-          scratch.appendEvent(
-            createUnitControlChangedEvent({
-              ...change,
-              gameId: id,
-              sequence: events.length,
-              turn: currentState.turn,
-              phase: currentState.phase,
-            }),
-          );
-        }
-      });
+      const messages = await this.commitChanges(ctx, changes);
       if (!messages.some((message) => message.kind === 'Error'))
         this.settledPhase = reached;
       return messages;
@@ -371,6 +391,26 @@ export class ServerMatchHostUnitControl {
       logger.error('[ServerMatchHostUnitControl] change not stored', cause);
       return [];
     }
+  }
+
+  private commitChanges(
+    ctx: IServerMatchHostIntentContext,
+    changes: readonly IUnitControlChangedPayload[],
+  ): Promise<readonly IServerMessage[]> {
+    return this.commit(ctx, changes, (scratch) => {
+      for (const change of changes) {
+        const { id, events, currentState } = scratch.getSession();
+        scratch.appendEvent(
+          createUnitControlChangedEvent({
+            ...change,
+            gameId: id,
+            sequence: events.length,
+            turn: currentState.turn,
+            phase: currentState.phase,
+          }),
+        );
+      }
+    });
   }
 
   private async commit(

@@ -13,6 +13,7 @@ import {
 import type { D6Roller } from './diceTypes';
 import type { IOrderLog } from './orderLog';
 
+import { isInFlight } from './aerospace/flightState';
 import { clearableRotaryJams, mayWorkOnJam } from './autocannonJam';
 import { deriveTargetIsAirborne } from './combatAirborne';
 import { crewFatigueStatus } from './crewFatigue';
@@ -109,9 +110,9 @@ function mayOrderECMMode(unit: IUnitGameState, mode: ECMMode): boolean {
  * Whether the unit may be given `order` now: in its own activation.
  *
  * Shutting down and starting up are the unit's movement
- * (MovementDisplay.java:4172-4197); infantry has neither. In the air only a
- * VTOL or WiGE vehicle shuts down, and is forced to land: no other flyer's
- * crash is played. A dodge takes the place of the unit's physical attack, in
+ * (MovementDisplay.java:4172-4197); infantry has neither. In the air a VTOL
+ * or WiGE vehicle that shuts down is forced to land, and an aircraft is out of
+ * control; an AirMech cannot shut down there. A dodge takes the place of the unit's physical attack, in
  * either part of the physical phase.
  *
  * Clearing a jammed Rotary autocannon is ordered as the unit moves and takes
@@ -171,6 +172,7 @@ function mayOrderInActivation(
           combatStateKind: unit.combatState?.kind,
         }) &&
         (unit.combatState?.kind === 'vehicle' ||
+          isInFlight(unit) ||
           (deriveTargetIsAirborne(unit) !== true && unit.isAirborne !== true))
       );
     case 'start-up':
@@ -263,9 +265,11 @@ export function giveUnitOrder(
 ): IGameSession {
   if (!mayGiveUnitOrder(session, unitId, order)) return session;
   const unit = session.currentState.units[unitId];
+  // A shut-down aircraft drifts out of control (gameSessionControlRolls.ts).
   const flying =
     order === 'shut-down' &&
     unit !== undefined &&
+    !isInFlight(unit) &&
     deriveTargetIsAirborne(unit) === true;
   if (flying && !dice) return session;
   const acted =

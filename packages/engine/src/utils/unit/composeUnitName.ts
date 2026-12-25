@@ -1,6 +1,9 @@
-/** The model is optional. A chassis can already be a complete, multi-word name. */
+/**
+ * The model is optional. A chassis can already be a complete, multi-word name.
+ * The unit files say "Unknown" for the first version of many Clan designs.
+ */
 export function composeUnitName(chassis: string, model: string): string {
-  return model ? `${chassis} ${model}` : chassis;
+  return model && model !== 'Unknown' ? `${chassis} ${model}` : chassis;
 }
 
 /** The chassis with the Clan's own name behind it, as Entity.getFullChassis: Mad Cat (Timber Wolf). */

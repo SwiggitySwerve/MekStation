@@ -28,6 +28,7 @@ import {
   RoomCodeCollisionError,
   MatchNotFoundError,
   MatchStoreSequenceCollisionError,
+  type IHomeGuestBook,
   type IMatchMeta,
   type IMatchMetaPatch,
   type IMatchCombatOutcomeOutbox,
@@ -42,6 +43,7 @@ import { assertMatchCreateStatus } from '@/types/multiplayer/MatchStatus';
 import { itemAt } from '@/utils/indexed';
 import { logger } from '@/utils/logger';
 
+import { InMemoryHomeGuestBook } from './homeGuestBook';
 import {
   firstNonContiguousSequence,
   matchCommandFingerprint,
@@ -61,6 +63,7 @@ export class InMemoryMatchStore
   implements IMatchStore, IPublicationOutboxStore
 {
   private readonly records = new Map<string, IMatchRecord>();
+  readonly homeGuests: IHomeGuestBook = new InMemoryHomeGuestBook();
   /**
    * Wave 3b: secondary index `normalizedRoomCode -> matchId`. Updated
    * on every meta mutation that touches `roomCode`. Cleared when the
