@@ -207,11 +207,8 @@ export interface ICampaignRosterEntry {
   readonly traits?: IPersonTraits;
 
   /**
-   * Date of last promotion. Optional.
-   *
-   * Live bug: bridge omitted this field, so `rankService.isRecentlyPromoted`
-   * always returned `false` and the promotion-recency turnover modifier never
-   * fired.
+   * Date of last promotion. Optional. Read by the turnover modifier for a
+   * recent promotion.
    */
   readonly lastPromotionDate?: Date;
 
