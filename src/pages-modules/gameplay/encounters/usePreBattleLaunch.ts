@@ -291,12 +291,14 @@ export function usePreBattleLaunch(
       if (launchInFlightRef.current) return;
       launchInFlightRef.current = true;
       try {
-        const refusal =
-          mode === 'auto' &&
-          latest.current.linkage?.campaignId &&
-          !pending.current
-            ? await whyResultHasNoPlace()
-            : null;
+        // A battle that already started is finished, never refused.
+        let refusal: string | null = null;
+        if (latest.current.linkage?.campaignId && !pending.current) {
+          // It may have to save the campaign first.
+          latest.current.setIsResolving(true);
+          refusal = await whyResultHasNoPlace();
+          latest.current.setIsResolving(false);
+        }
         if (refusal) {
           latest.current.showToast({
             message: refusal,
