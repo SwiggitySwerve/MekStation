@@ -85,9 +85,10 @@ ammunition and its skills do not count. The number of shells is ours.
   rounds it takes. The number is always 4
   (`ArtilleryWeaponDistantHomingHandler.java`, `ComputeToHit.java`).
 - The round follows an enemy unit that TAG marked this turn within 8 hexes of
-  the aimed hex (`Compute.java:147`). Of several, MegaMek asks the player; here
-  it is the nearest to the aimed hex. Without a mark the round does nothing, but
-  it is spent.
+  the aimed hex (`Compute.java:147`). Of several, MegaMek asks the player
+  as the round lands (`ArtilleryWeaponDistantHomingHandler.java:369-476`); here
+  the order may name one, and otherwise it is the nearest to the aimed hex. The
+  computer names none. Without a mark the round does nothing, but it is spent.
 - TAG has no phase of its own here and resolves first in the weapon phase, so
   homing rounds resolve in the weapon phase too, after TAG: the direct shot in
   the phase it is fired, the indirect one in the turn it lands.

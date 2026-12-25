@@ -96,6 +96,7 @@ const weaponAttackDataSchema = z
     toHitNumber: finiteNumber.nullable().optional(),
     landsTurn: finiteNumber.optional(),
     homing: z.literal(true).optional(),
+    homingTargetId: z.string().optional(),
     modifiers: z.array(toHitModifierSchema).optional(),
     nemesisShots: z
       .array(

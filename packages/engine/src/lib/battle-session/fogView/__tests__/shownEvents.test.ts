@@ -342,6 +342,24 @@ describe('attacks', () => {
     expect(shown(GameEventType.HexAttackDeclared, own)).toEqual(own);
   });
 
+  it('tells only the owner which mark a homing round waits for', () => {
+    const homing = { weaponId: 'arrow-iv', homing: true };
+    const order = {
+      attackerId: 'foe-seen',
+      hex: hex(2),
+      targetKind: 'artillery',
+      range: 4,
+      weaponAttacks: [{ ...homing, homingTargetId: 'foe-seen' }],
+    };
+    const exact = audience({ seen: { 'foe-seen': 'exact' } });
+    expect(shown(GameEventType.HexAttackDeclared, order, exact)).toEqual({
+      ...order,
+      weaponAttacks: [homing],
+    });
+    const own = { ...order, attackerId: 'own-1' };
+    expect(shown(GameEventType.HexAttackDeclared, own)).toEqual(own);
+  });
+
   it('shows artillery being fired, not when it lands', () => {
     const fired = {
       attackerId: 'foe-seen',
