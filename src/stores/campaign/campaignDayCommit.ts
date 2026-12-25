@@ -89,14 +89,16 @@ export interface IAppliedDay {
    * day stands (persistDayAwardGrants), never from inside the pipeline.
    */
   readonly events: readonly IDayEvent[];
+  /** Runs once the save committed. */
+  readonly saved?: () => void;
 }
 
 /**
  * Run the days of `advance` through the day pipeline, store the result
  * (campaign, battle queue, outcome errors, missions, activity entries) and
- * save it once. Returns the last day's report once the save committed, or
- * null when it did not; a promise when the save is asynchronous (a co-op
- * campaign).
+ * save it once; a run may save fewer days (IDayRun). Returns the last day's
+ * report once the save committed, or null when it did not; a promise when the
+ * save is asynchronous (a co-op campaign).
  *
  * A day that is not saved - a day processor threw, the save refused, or a
  * throw anywhere after the stores were first written - is rolled back
@@ -173,6 +175,7 @@ export function commitDay(
     announceAwardGrants(day.events);
     void syncCampaignPilotRecords();
     if (!result.committed) return null;
+    day.saved?.();
     // Bought units that are due join once the day is saved.
     const saved = get().campaign;
     return saved && dueUnitDeliveries(saved).length > 0
@@ -268,8 +271,16 @@ export function installDays(
   );
   get().appendActivityLogEntry(...entries);
   advance.arrive?.(days);
+  const committedReport = { ...day.report, campaign };
   return {
-    committedReport: { ...day.report, campaign },
+    committedReport,
+    saved: () =>
+      advance.run?.saved([
+        ...days
+          .slice(0, -1)
+          .map((each) => ({ ...each.report, campaign: each.campaign })),
+        committedReport,
+      ]),
     outcomeErrorToasts: days.flatMap((each) => each.outcomeErrorToasts),
     events: days.flatMap((each) => each.events),
   };

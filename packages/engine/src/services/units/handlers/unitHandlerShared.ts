@@ -105,7 +105,6 @@ interface CommonUnitFieldOptions {
   readonly unitType: UnitType;
   readonly weightClass: WeightClass;
   readonly tonnage?: number;
-  readonly totalWeight?: number;
 }
 
 interface CombinedCommonUnitFieldOptions extends CommonUnitFieldOptions {
@@ -153,7 +152,6 @@ export function buildCommonUnitFields({
   unitType,
   weightClass,
   tonnage = commonFields.tonnage,
-  totalWeight = tonnage,
 }: CommonUnitFieldOptions): CommonUnitFields {
   const { techBase, rulesLevel } = commonFields.technology;
   return {
@@ -177,7 +175,7 @@ export function buildCommonUnitFields({
     role: commonFields.role,
     bv: 0,
     cost: 0,
-    totalWeight,
+    totalWeight: tonnage,
     remainingTonnage: 0,
     isValid: true,
     validationErrors: [],

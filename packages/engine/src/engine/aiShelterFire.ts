@@ -4,23 +4,36 @@
  * computer would fire otherwise does (`buildingOccupants.RULES.md`).
  */
 import type { IAttackEvent } from '@/simulation/ai/AIPlayerEvents';
-import type { BotPlayer } from '@/simulation/ai/BotPlayer';
+import type { IAIPlayer } from '@/simulation/ai/IAIPlayer';
 import type { IAIUnitState, IWeapon } from '@/simulation/ai/types';
 import type {
   IGameSession,
+  IGameState,
   IUnitGameState,
 } from '@/types/gameplay/GameSessionInterfaces';
-import type { IHexGrid } from '@/types/gameplay/HexGridInterfaces';
+import type {
+  IHexCoordinate,
+  IHexGrid,
+} from '@/types/gameplay/HexGridInterfaces';
 
+import {
+  holdsTorso,
+  type ITurnPlan,
+  turnPlanOf,
+  turnToBestVolley,
+} from '@/simulation/ai/AttackAI.twist';
+import { withArmsFlipped } from '@/utils/gameplay/armFlip';
 import { averageHarmInside } from '@/utils/gameplay/buildingCollapse';
 import { standingBuildingOf } from '@/utils/gameplay/buildingShelter';
 import { clusterRackSize } from '@/utils/gameplay/clusterWeapons';
 import { expectedClusterHitsForSize } from '@/utils/gameplay/damage/expectedDamage';
 import { damageAtRange } from '@/utils/gameplay/damage/rangeDamage';
 import {
+  declareHexAttack,
   drawHexShotAmmo,
   drawsInfernos,
   type IHexAttackOrder,
+  type IHexFireLog,
   previewHexAttack,
 } from '@/utils/gameplay/hexAttack';
 import { coordToKey } from '@/utils/gameplay/hexMath';
@@ -30,15 +43,17 @@ import { effectiveSessionGrid } from '@/utils/gameplay/sessionTerrain';
 import { averageSmallUnitDamage } from '@/utils/gameplay/smallUnitFire';
 import { getProbability } from '@/utils/gameplay/toHit/aggregation';
 
+import { withPlannedShotOrders } from './aiAttackDeclaration';
+
 interface IShelterFireChoice {
-  readonly session: IGameSession;
+  readonly session: IHexFireLog;
   readonly grid: IHexGrid | undefined;
   readonly unit: IUnitGameState;
   readonly weapons: readonly IWeapon[];
   /** The firing unit and the other side's, as the computer knows them. */
   readonly shooter: IAIUnitState;
   readonly enemies: readonly IAIUnitState[];
-  readonly botPlayer: BotPlayer;
+  readonly botPlayer: IAIPlayer;
   /** The volley the computer would fire instead. */
   readonly attack: IAttackEvent | null;
 }
@@ -69,97 +84,228 @@ function damageToBuilding(
     : (damage * expectedClusterHitsForSize(rack, 0)) / rack;
 }
 
-/** The order to shell the building, or undefined when the volley does more. */
-export function chooseShelterFire(
-  choice: IShelterFireChoice,
-): IHexAttackOrder | undefined {
-  const { attack, botPlayer, enemies, session, shooter, unit, weapons } =
-    choice;
-  const board = effectiveSessionGrid(session, choice.grid);
-  if (!board) return undefined;
-  const { units } = session.currentState;
-  const infantryByHex = new Map<string, IUnitGameState[]>();
+/** The other side's infantry in a building that still stands, by hex. */
+export function infantryInBuildings(
+  { units }: IGameState,
+  enemies: readonly IAIUnitState[],
+  board: IHexGrid,
+): ReadonlyMap<string, readonly IUnitGameState[]> {
+  const byHex = new Map<string, IUnitGameState[]>();
   for (const { unitId } of enemies) {
     const enemy = units[unitId];
     const kind = enemy?.combatState?.kind;
     if (!enemy || (kind !== 'platoon' && kind !== 'squad')) continue;
     const key = coordToKey(enemy.position);
     if (!standingBuildingOf(board.hexes.get(key)?.terrain)) continue;
-    infantryByHex.set(key, [...(infantryByHex.get(key) ?? []), enemy]);
+    byHex.set(key, [...(byHex.get(key) ?? []), enemy]);
   }
+  return byHex;
+}
+
+/** The firing unit as the battle would see it after the turns of `aimed`. */
+function withTurnsOf(
+  unit: IUnitGameState,
+  {
+    armsFlipped,
+    frontTurretFacing,
+    mountFacings,
+    secondaryFacing,
+  }: IAIUnitState,
+): IUnitGameState {
+  const flipped =
+    armsFlipped && !unit.armsFlipped ? withArmsFlipped(unit, true) : unit;
+  return {
+    ...flipped,
+    ...(secondaryFacing === undefined || flipped !== unit
+      ? {}
+      : { secondaryFacing }),
+    ...(frontTurretFacing === undefined
+      ? {}
+      : { frontTurretOffset: (frontTurretFacing - unit.facing + 6) % 6 }),
+    ...(mountFacings ? { mountFacings } : {}),
+  };
+}
+
+/** Where only one group of weapons fires, the group that does the most harm. */
+function ofBestGroup(
+  { oneGroupFires }: IAIUnitState,
+  weapons: readonly IWeapon[],
+): readonly IWeapon[] {
+  if (!oneGroupFires) return weapons;
+  const worth = new Map<string, number>();
+  for (const { damage, id } of weapons) {
+    const group = oneGroupFires.get(id);
+    if (group) worth.set(group, (worth.get(group) ?? 0) + damage);
+  }
+  // In a fixed order, so a tie goes the same way every time.
+  const best = [...worth.keys()]
+    .sort()
+    .reduce<string | undefined>(
+      (most, group) =>
+        most === undefined || (worth.get(group) ?? 0) > (worth.get(most) ?? 0)
+          ? group
+          : most,
+      undefined,
+    );
+  return weapons.filter(({ id }) => {
+    const group = oneGroupFires.get(id);
+    return group === undefined || group === best;
+  });
+}
+
+/** The guns `aimed` would fire at the building, and what they cost inside. */
+function fireAt(
+  { botPlayer, session, unit, weapons }: IShelterFireChoice,
+  board: IHexGrid,
+  hex: IHexCoordinate,
+  inside: readonly IUnitGameState[],
+  aimed: IAIUnitState,
+): { readonly weaponIds: readonly string[]; readonly worth: number } {
+  const shooter = withTurnsOf(unit, aimed);
+  const { currentState } = session;
+  const log: IHexFireLog = {
+    ...session,
+    currentState: {
+      ...currentState,
+      units: { ...currentState.units, [unit.id]: shooter },
+    },
+  };
+  const preview = previewHexAttack({
+    session: log,
+    grid: board,
+    attackerId: unit.id,
+    hex,
+    targetKind: 'building',
+    unitWeapons: weapons,
+  });
+  const allShotsHit = hexTargetAllShotsHit(
+    'building',
+    preview.range,
+    board.hexes.get(coordToKey(hex)),
+  );
+  const worthwhile = preview.weapons.flatMap(
+    ({ weaponId, weaponName, shot }) => {
+      const weapon = weapons.find(({ id }) => id === weaponId);
+      if (!shot || !weapon) return [];
+      // Infernos do not reach the infantry inside.
+      if (
+        drawsInfernos(
+          shooter,
+          drawHexShotAmmo(unit.id, shooter, weaponId, weaponName),
+        )
+      )
+        return [];
+      const blow = {
+        hex,
+        attackerId: unit.id,
+        damage: damageToBuilding(shooter, weapon, preview.range, allShotsHit),
+        weaponId,
+        weaponName,
+        board,
+      };
+      const harm = inside.reduce(
+        (sum, target) => sum + averageHarmInside(log, blow, target),
+        0,
+      );
+      const odds = getProbability(
+        shot.toHitNumber ?? 0,
+        hasGunneryAptitude(unit.abilities),
+      );
+      return harm * odds > 0
+        ? [{ ...weapon, damage: harm * odds, heat: shot.heat }]
+        : [];
+    },
+  );
+  const fired =
+    botPlayer.withinHeat?.(aimed, ofBestGroup(aimed, worthwhile)) ?? [];
+  return {
+    weaponIds: fired.map(({ id }) => id),
+    worth: fired.reduce((sum, { damage }) => sum + damage, 0),
+  };
+}
+
+/** A shot at a building and the arm flip or mount turns to order before it. */
+export interface IShelterFire {
+  readonly order: Omit<
+    IHexAttackOrder,
+    'frontTurretFacing' | 'secondaryFacing'
+  > &
+    Pick<ITurnPlan, 'frontTurretFacing' | 'secondaryFacing'>;
+  readonly turns: Pick<ITurnPlan, 'flipArms' | 'turnMounts'>;
+}
+
+/**
+ * The order to shell the building, or undefined when the volley does more. The
+ * unit turns for it as for any target (FireControl.java:3085-3155, MegaMek
+ * 48fcb2f64), and like there a building that would fall counts for nothing.
+ */
+export function chooseShelterFire(
+  choice: IShelterFireChoice,
+): IShelterFire | undefined {
+  const { attack, botPlayer, enemies, session, shooter, unit } = choice;
+  const board = effectiveSessionGrid(session, choice.grid);
+  if (!board) return undefined;
+  const infantryByHex = infantryInBuildings(
+    session.currentState,
+    enemies,
+    board,
+  );
   if (infantryByHex.size === 0) return undefined;
 
   let most = attack
-    ? botPlayer.volleyWorth(shooter, enemies, attack, board)
+    ? (botPlayer.volleyWorth?.(shooter, enemies, attack, board) ?? 0)
     : 0;
-  let best: IHexAttackOrder | undefined;
+  let best: IShelterFire | undefined;
   for (const [key, inside] of infantryByHex) {
     const hex = inside[0]?.position;
     // Its own infantry in there would suffer as much.
     if (
       !hex ||
-      Object.values(units).some(
+      Object.values(session.currentState.units).some(
         ({ destroyed, position, side }) =>
           !destroyed && side === unit.side && coordToKey(position) === key,
       )
     )
       continue;
-    const preview = previewHexAttack({
-      session,
-      grid: board,
-      attackerId: unit.id,
-      hex,
-      targetKind: 'building',
-      unitWeapons: weapons,
-    });
-    const allShotsHit = hexTargetAllShotsHit(
-      'building',
-      preview.range,
-      board.hexes.get(key),
-    );
-    const worthwhile = preview.weapons.flatMap(
-      ({ weaponId, weaponName, shot }) => {
-        const weapon = weapons.find(({ id }) => id === weaponId);
-        if (!shot || !weapon) return [];
-        // Infernos do not reach the infantry inside.
-        if (
-          drawsInfernos(
-            unit,
-            drawHexShotAmmo(unit.id, unit, weaponId, weaponName),
-          )
-        )
-          return [];
-        const blow = {
-          hex,
-          attackerId: unit.id,
-          damage: damageToBuilding(unit, weapon, preview.range, allShotsHit),
-          weaponId,
-          weaponName,
-          board,
-        };
-        const harm = inside.reduce(
-          (sum, target) => sum + averageHarmInside(session, blow, target),
-          0,
+    const aimed = holdsTorso(shooter)
+      ? shooter
+      : turnToBestVolley(
+          shooter,
+          (turned) => fireAt(choice, board, hex, inside, turned).worth,
         );
-        const odds = getProbability(
-          shot.toHitNumber ?? 0,
-          hasGunneryAptitude(unit.abilities),
-        );
-        return harm * odds > 0
-          ? [{ ...weapon, damage: harm * odds, heat: shot.heat }]
-          : [];
-      },
-    );
-    const fired = botPlayer.withinHeat(shooter, worthwhile);
-    const worth = fired.reduce((sum, { damage }) => sum + damage, 0);
+    const { weaponIds, worth } = fireAt(choice, board, hex, inside, aimed);
     if (worth <= most) continue;
     most = worth;
+    const { secondaryFacing, frontTurretFacing, ...turns } = turnPlanOf(
+      shooter,
+      aimed,
+    );
     best = {
-      attackerId: unit.id,
-      hex,
-      targetKind: 'building',
-      weaponIds: fired.map(({ id }) => id),
+      order: {
+        attackerId: unit.id,
+        hex,
+        targetKind: 'building',
+        weaponIds,
+        ...(secondaryFacing === undefined ? {} : { secondaryFacing }),
+        ...(frontTurretFacing === undefined ? {} : { frontTurretFacing }),
+      },
+      turns,
     };
   }
   return best;
+}
+
+/** Turn the unit as the choice asks and declare its shot; that ends its fire. */
+export function declareShelterFire(
+  session: IGameSession,
+  { order, turns }: IShelterFire,
+  weapons: readonly IWeapon[],
+  grid: IHexGrid,
+): IGameSession {
+  return declareHexAttack(
+    withPlannedShotOrders(session, order.attackerId, turns),
+    order,
+    weapons,
+    grid,
+  );
 }

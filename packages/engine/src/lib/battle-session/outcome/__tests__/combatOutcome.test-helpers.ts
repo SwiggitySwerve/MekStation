@@ -72,7 +72,7 @@ function compatibilityOutcomes(base: IGameSession): ICombatOutcome[] {
 
 /**
  * The whole outcome without what the current writer adds to the opening:
- * its version, the torso and melee rules, the seed and the house rules. By the torso
+ * its version, the torso, melee and mine rules, the seed and the house rules. By the torso
  * rule a destroyed unit's center torso also lists its rear armor, at 0.
  */
 function withoutOpeningAdditions(outcome: ICombatOutcome) {
@@ -81,6 +81,7 @@ function withoutOpeningAdditions(outcome: ICombatOutcome) {
     replayFidelityVersion: _version,
     wholeTorsoLoss: _torsos,
     meleeDamageOnce: _melee,
+    minesMetOnTheWay: _mines,
     ...payload
   } = opening.payload as IGameCreatedPayload;
   const { seed: _seed, houseRules: _rules, ...settings } = payload.config;

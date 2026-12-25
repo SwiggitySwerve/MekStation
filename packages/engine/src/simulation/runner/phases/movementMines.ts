@@ -13,8 +13,8 @@ import {
   enterMinedHex,
   enterMinedSteps,
   type IMineHost,
+  meetsMines,
 } from '@/utils/gameplay/minefields/mineEntry';
-import { minefieldAt } from '@/utils/gameplay/minefields/mineState';
 import { appendMineEffects } from '@/utils/gameplay/minefields/sessionMines';
 
 import { applyRunnerCombatLog } from './runnerUnitFall';
@@ -62,21 +62,6 @@ function runRunnerMines(
       ),
   );
   return { ...after, phase: currentState.phase };
-}
-
-/** Whether the battle has a field, or a step enters a hex marked as mined. */
-function meetsMines(
-  state: IGameState,
-  grid: IHexGrid | undefined,
-  steps: readonly MineBearingMovementStep[],
-): boolean {
-  if (Object.keys(state.minefields ?? {}).length > 0) return true;
-  if (!grid) return false;
-  return steps.some(
-    ({ to, terrainEntered }) =>
-      to !== undefined &&
-      minefieldAt(state, grid, to, { isGroundEntry: true, terrainEntered }),
-  );
 }
 
 export function applyMovementMinefieldEffects(

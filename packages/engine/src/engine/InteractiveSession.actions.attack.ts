@@ -11,6 +11,7 @@ import { GameEventType } from '@/types/gameplay/GameSessionCoreTypes';
 import { aimedLocationOf, askedAimOf } from '@/utils/gameplay/aimedShots';
 import { platoonAttackAmmoRemaining } from '@/utils/gameplay/ammoTracking/weapons';
 import { callableShots } from '@/utils/gameplay/calledShots';
+import { projectCommittedAttack } from '@/utils/gameplay/combatProjection.committedAttack';
 import { calculateFiringArc } from '@/utils/gameplay/firingArc';
 import { declareAttack, lockAttack } from '@/utils/gameplay/gameSession';
 import { isActivationComplete } from '@/utils/gameplay/gameSessionActivation';
@@ -41,7 +42,6 @@ import { buildSelectedAMSWeaponMounts } from './InteractiveSession.actions.attac
 import { withNemesisShots } from './InteractiveSession.actions.attackNemesis';
 import {
   attackPreResolutionForInteractiveAttack,
-  deriveCommittedAttackProjection,
   enrichAttackDeclaredEventFromProjection,
   indirectInterveningTerrainEffects,
 } from './InteractiveSession.actions.attackProjection';
@@ -205,7 +205,7 @@ function declareAttackGroup(
     attackerIsRepresentedVehicle,
     resolvedTargetHex,
   });
-  const committedAttackProjection = deriveCommittedAttackProjection({
+  const committedAttackProjection = projectCommittedAttack({
     input,
     weaponAttacks: usableWeaponAttacks,
     targetHex: resolvedTargetHex,

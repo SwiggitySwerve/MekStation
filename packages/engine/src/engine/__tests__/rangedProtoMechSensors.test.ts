@@ -9,12 +9,12 @@ import { withAttackSight } from '@/simulation/ai/AIAttackSight';
 import { selectPlannableWeapons } from '@/simulation/ai/AttackAIWeaponSelection';
 import { toAIUnitState } from '@/simulation/runner/SimulationRunnerSupport';
 import { GameEventType, RangeBracket } from '@/types/gameplay';
+import { projectCommittedAttack } from '@/utils/gameplay/combatProjection.committedAttack';
 import { declareAttack } from '@/utils/gameplay/gameSession';
 import { buildWeaponAttacks } from '@/utils/gameplay/weaponAttackBuilder';
 
 import { declareAuthoritativeAIAttack } from '../aiAttackDeclaration';
 import { applyInteractiveSessionAttack } from '../InteractiveSession.actions.attack';
-import { deriveCommittedAttackProjection } from '../InteractiveSession.actions.attackProjection';
 import { makeGrid, newEvents } from './attackSessionFixtures';
 import {
   declaration,
@@ -41,7 +41,7 @@ function projection(
   indirect = false,
 ) {
   const input = inputFor(session, weapons, grid);
-  return deriveCommittedAttackProjection({
+  return projectCommittedAttack({
     input,
     weaponAttacks: buildWeaponAttacks(
       input.weaponIds,

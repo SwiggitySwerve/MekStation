@@ -43,7 +43,10 @@ import type { ICombatOutcome } from '@/types/combat/CombatOutcome';
 import type { IPilot } from '@/types/pilot';
 
 import { usePilotStore } from '@/stores/usePilotStore';
-import { clearUnsavedPilotAwards } from '@/stores/usePilotStore.api';
+import {
+  clearUnsavedPilotAwards,
+  markUnsavedPilotAwards,
+} from '@/stores/usePilotStore.api';
 
 import type { CampaignGet, CampaignSet } from './useCampaignStore.types';
 
@@ -201,6 +204,23 @@ export function rollbackDayAdvance(
     .getState()
     .restoreDirtyAfterRollback(wasDirty || retainedPending);
   return failure;
+}
+
+/**
+ * Take back what one failed day wrote and keep the days of `attempt` before it.
+ * `dayStart` was captured before that day, `missions` are what it started from.
+ */
+export function rollbackLastDay(
+  attempt: IDayAdvanceSnapshot,
+  dayStart: IDayAdvanceSnapshot,
+  missions: ReadonlyMap<string, IMission>,
+): void {
+  recordPipelineWrites(dayStart, new Map());
+  restoreRoster(dayStart);
+  restoreVault(dayStart);
+  recordPipelineWrites(attempt, missions);
+  // A pilot the earlier days granted an award too still has that one to save.
+  markUnsavedPilotAwards(grantedPilotIds(attempt));
 }
 
 /** Each list only when nothing has written it since the attempt did. */

@@ -10,7 +10,7 @@ import {
 } from '@/types/gameplay/GameSessionInterfaces';
 import { itemAt } from '@/utils/indexed';
 
-import type { BattleState } from './types';
+import type { BasicBattleState } from '../shared/battleState';
 
 import {
   type BattleStateSnapshot,
@@ -55,7 +55,7 @@ export class StateCycleDetector {
    */
   detect(
     events: readonly IGameEvent[],
-    battleState: BattleState,
+    battleState: BasicBattleState,
     threshold: number = DEFAULT_STATE_CYCLE_THRESHOLD,
   ): IAnomaly[] {
     const state = this.initializeTrackingState();
@@ -79,7 +79,7 @@ export class StateCycleDetector {
 
   private processEvent(
     event: IGameEvent,
-    battleState: BattleState,
+    battleState: BasicBattleState,
     state: DetectorTrackingState,
     threshold: number,
   ): void {
@@ -91,7 +91,7 @@ export class StateCycleDetector {
 
   private processTurnEnded(
     event: IGameEvent,
-    battleState: BattleState,
+    battleState: BasicBattleState,
     state: DetectorTrackingState,
     threshold: number,
   ): void {
@@ -116,7 +116,7 @@ export class StateCycleDetector {
   private recordCycleAnomalyIfNeeded(
     event: IGameEvent,
     currentSnapshot: BattleStateSnapshot,
-    battleState: BattleState,
+    battleState: BasicBattleState,
     state: DetectorTrackingState,
     threshold: number,
   ): void {
@@ -145,7 +145,7 @@ export class StateCycleDetector {
 
   private countTrailingMatchingSnapshots(
     currentSnapshot: BattleStateSnapshot,
-    battleState: BattleState,
+    battleState: BasicBattleState,
     state: DetectorTrackingState,
   ): number {
     let cycleCount = 0;
