@@ -53,10 +53,6 @@ export function matchesFlushedCopy(
   const current = toCanonicalJson(serializeCampaign(live));
   const flushed = deserializeCampaignBody(stored);
   if (current === toCanonicalJson(serializeCampaign(flushed))) return true;
-  const rehydrated = readBrowserCopy(
-    writeBrowserCopy(flushed),
-    new Map(),
-    new Map(),
-  );
+  const rehydrated = readBrowserCopy(writeBrowserCopy(flushed));
   return current === toCanonicalJson(serializeCampaign(rehydrated));
 }

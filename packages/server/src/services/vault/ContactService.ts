@@ -61,23 +61,15 @@ export class ContactService {
     }
 
     // Check if adding self
-    try {
-      const identityRepo = getIdentityRepository();
-      const identity = await identityRepo.getActive();
-      if (
-        identity &&
-        identity.friendCode.toUpperCase() === friendCode.toUpperCase()
-      ) {
-        return {
-          success: false,
-          error: {
-            message: 'Cannot add yourself as a contact',
-            errorCode: 'SELF_ADD' as const,
-          },
-        };
-      }
-    } catch {
-      // Identity not initialized, allow adding contact
+    const identity = await getIdentityRepository().getActive();
+    if (identity?.friendCode.toUpperCase() === friendCode.toUpperCase()) {
+      return {
+        success: false,
+        error: {
+          message: 'Cannot add yourself as a contact',
+          errorCode: 'SELF_ADD' as const,
+        },
+      };
     }
 
     // Check if contact already exists

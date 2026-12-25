@@ -76,6 +76,16 @@ describe('ContactService', () => {
       }
     });
 
+    it('reports a database error instead of skipping the check for adding self', async () => {
+      mockIdentityRepo.getActive.mockRejectedValueOnce(
+        new Error('database is locked'),
+      );
+
+      await expect(
+        service.addContact({ friendCode: 'ABCD-EFGH-JKLM-NPQR' }),
+      ).rejects.toThrow('database is locked');
+    });
+
     it('should prevent adding duplicate contact', async () => {
       await service.addContact({ friendCode: 'ABCD-EFGH-JKLM-NPQR' });
 

@@ -44,6 +44,21 @@ describe('npm run typecheck -- <project...>', () => {
     });
   });
 
+  it('starts the other projects only when root has ended', () => {
+    const log = path.join(folder, 'log');
+    const compiler = path.join(folder, 'node_modules/tsrs/bin/tsrs');
+    fs.mkdirSync(path.dirname(compiler), { recursive: true });
+    fs.writeFileSync(
+      compiler,
+      `const note = (what) => require('node:fs').appendFileSync(${JSON.stringify(log)}, what + (process.argv.includes('-p') ? ' other\\n' : ' root\\n'));
+      note('start'); setTimeout(() => note('end'), 300);`,
+    );
+    expect(typecheck(folder).status).toBe(0);
+    const lines = fs.readFileSync(log, 'utf8').trim().split('\n');
+    expect(lines).toHaveLength(12);
+    expect(lines.slice(0, 2)).toEqual(['start root', 'end root']);
+  });
+
   it.each([[['engin']], [['engine', '--fast']], [['-p']]])(
     'checks nothing and lists the projects for %j',
     (args) => {
