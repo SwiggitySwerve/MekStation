@@ -512,8 +512,7 @@ function unitsBombed(
 ): ReturnType<typeof unitsUnderMicroBomb> {
   if (!weaponIds.length) return [];
   const units = viewerKnownSessionUnits(session, grid);
-  const seen = { ...session, currentState: { ...session.currentState, units } };
-  return unitsUnderMicroBomb(seen, attackerId, hex, grid);
+  return unitsUnderMicroBomb(units, attackerId, hex, grid);
 }
 
 /**

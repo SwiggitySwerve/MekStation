@@ -227,12 +227,14 @@ function levelsOf(
   return { low, high: low + height };
 }
 
+type UnitStates = ICombatLog['currentState']['units'];
+
 /** Everyone still in the battle who is on or just over the hex. */
 function unitsIn(
-  { currentState }: ICombatLog,
+  units: UnitStates,
   hex: IHexCoordinate,
 ): readonly IUnitGameState[] {
-  return Object.values(currentState.units).filter(
+  return Object.values(units).filter(
     (unit) =>
       hexEquals(unit.position, hex) &&
       !unit.destroyed &&
@@ -248,7 +250,7 @@ function unitsIn(
  * (TWGameManager.java:32355-32371).
  */
 function impactLevel(
-  session: ICombatLog,
+  units: UnitStates,
   sourceId: string,
   hex: IHexCoordinate,
   grid: IHexGrid,
@@ -257,9 +259,9 @@ function impactLevel(
     (it) => it.type === TerrainType.Building && !isFuelTankFeature(it),
   )?.level;
   if (roof === undefined) return undefined;
-  const side = session.currentState.units[sourceId]?.side;
+  const side = units[sourceId]?.side;
   const ground = grid.hexes.get(coordToKey(hex))?.elevation ?? 0;
-  const above = unitsIn(session, hex)
+  const above = unitsIn(units, hex)
     .filter((unit) => unit.side !== side)
     .map((unit) => targetHeights(unit).elevation)
     .find((elevation) => elevation <= roof + 1);
@@ -268,27 +270,27 @@ function impactLevel(
 
 /** Everyone in a hex the blast reaches, friends too, each of them once. */
 function reachedUnits(
-  session: ICombatLog,
+  units: UnitStates,
   { hex, level }: IBlastCell,
   grid: IHexGrid,
   struck: ReadonlySet<string>,
 ): readonly IUnitGameState[] {
-  return unitsIn(session, hex).filter((unit) => {
+  return unitsIn(units, hex).filter((unit) => {
     const { low, high } = levelsOf(unit, grid);
     return !struck.has(unit.id) && low <= level && level <= high;
   });
 }
 
-/** Whom a squad's bomb on this hex would harm, and how much. */
+/** Whom of `units` a squad's bomb on this hex would harm, and how much. */
 export function unitsUnderMicroBomb(
-  session: ICombatLog,
+  units: UnitStates,
   sourceId: string,
   hex: IHexCoordinate,
   grid: IHexGrid,
 ): readonly { readonly unitId: string; readonly damage: number }[] {
-  const from = impactLevel(session, sourceId, hex, grid);
+  const from = impactLevel(units, sourceId, hex, grid);
   return bombBlast('he', hex, grid, from).flatMap((place) =>
-    reachedUnits(session, place, grid, new Set()).map(({ id }) => ({
+    reachedUnits(units, place, grid, new Set()).map(({ id }) => ({
       unitId: id,
       damage: place.damage,
     })),
@@ -312,7 +314,12 @@ function explode<Log extends ICombatLog>(
   const struck = new Set<string>();
   let session = start;
   const board = () => effectiveSessionGrid(session, grid) ?? grid;
-  const from = impactLevel(session, sourceId, center, board());
+  const from = impactLevel(
+    session.currentState.units,
+    sourceId,
+    center,
+    board(),
+  );
   for (const place of bombBlast(type, center, board(), from)) {
     const { hex, level, damage, toBuilding } = place;
     const ground = board().hexes.get(coordToKey(hex));
@@ -346,7 +353,12 @@ function explode<Log extends ICombatLog>(
           ),
         );
     }
-    for (const unit of reachedUnits(session, place, board(), struck)) {
+    for (const unit of reachedUnits(
+      session.currentState.units,
+      place,
+      board(),
+      struck,
+    )) {
       struck.add(unit.id);
       const arc = d6Roller() <= 3 ? FiringArc.Front : FiringArc.Rear;
       session = struckInGroupsEvents(

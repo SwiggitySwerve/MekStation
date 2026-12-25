@@ -33,6 +33,11 @@ describe('HexMapDisplay combat projection', () => {
         selectedHex={null}
         hexTerrain={[
           {
+            coordinate: { q: 0, r: 0 },
+            elevation: 0,
+            features: [{ type: TerrainType.Water, level: 1 }],
+          },
+          {
             coordinate: { q: 2, r: 0 },
             elevation: 0,
             features: [{ type: TerrainType.Water, level: 1 }],
