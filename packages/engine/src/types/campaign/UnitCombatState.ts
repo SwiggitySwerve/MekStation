@@ -132,7 +132,7 @@ export interface IUnitNewPrice {
   readonly enginePart?: string;
   /**
    * What stores call a 'Mech's own gyro, cockpit and frames. Absent in older
-   * saves until a load fills it.
+   * saves, for which each load reads them again (`knownSpares.ts`).
    */
   readonly spares?: IUnitSpares;
   /**

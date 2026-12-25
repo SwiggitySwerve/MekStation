@@ -96,6 +96,8 @@ export interface IRefitSpare {
   /** What it was on the unit: a part damaged by then is not kept. */
   readonly system?: 'gyro' | 'cockpit' | 'frame' | 'engine' | 'item';
   readonly location?: string;
+  /** The slots an item filled there, which say which damage was its own. */
+  readonly slots?: readonly number[];
   /** Tons of the unit, for a part whose name does not say what it fits. */
   readonly unitTonnage?: number;
   /** Points of a whole frame. */

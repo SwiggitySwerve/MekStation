@@ -49,7 +49,7 @@ Part ids do not name the unit. A part bought at one unit's price fits any repair
 
 ## Spares off a refit
 
-A gyro, cockpit or frame that a refit took off has a name that says what it fits ([`spareSystem.ts`](../../../../../engine/src/lib/unit-cost/spareSystem.ts)). A repair ticket names the one its unit takes (`spare`, from `newPrice.spares`), and that is used before a part of no recorded kind ([`takeSpare`](../partsInventory.ts)). A frame replaces a location that is gone, in place of all its structure points; a damaged location still takes points. Open tickets of older saves name no spare. Left without a frame: a 'Mech built from several, and one whose myomer is not triple-strength.
+A gyro, cockpit or frame that a refit took off has a name that says what it fits ([`spareSystem.ts`](../../../../../engine/src/lib/unit-cost/spareSystem.ts)). A repair ticket names the one its unit takes (`spare`, from `newPrice.spares`; for a save without those names a load reads them from the design and writes nothing, [`knownSpares.ts`](../maxState/knownSpares.ts)), and that is used before a part of no recorded kind ([`takeSpare`](../partsInventory.ts)). A frame replaces a location that is gone, in place of all its structure points; a damaged location still takes points. Open tickets of older saves name no spare. Left without a frame: a 'Mech built from several, and one whose myomer is not triple-strength.
 
 ## Battle wrecks
 

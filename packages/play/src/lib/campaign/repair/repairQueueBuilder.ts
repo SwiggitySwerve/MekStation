@@ -221,8 +221,7 @@ export function buildTicketsFromUnitState(
             partId: structurePartOf(location, maxState.newPrice),
             quantity: lost,
             // Only a location that is gone is replaced whole.
-            ...(currentStructure <= 0 &&
-              spareFor('frame', maxState.newPrice, location)),
+            ...(currentStructure <= 0 && spareFor('frame', maxState, location)),
             matched: false,
           },
         ],
@@ -256,7 +255,7 @@ export function buildTicketsFromUnitState(
                   ? maxState.newPrice.enginePart
                   : component.name,
               quantity: 1,
-              ...spareFor(component.componentType, maxState.newPrice),
+              ...spareFor(component.componentType, maxState),
               matched: false,
             },
           ],

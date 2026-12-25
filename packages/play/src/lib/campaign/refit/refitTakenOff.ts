@@ -124,20 +124,22 @@ export function takenOff(
     partId: string,
     partName: string,
     location: string | undefined,
+    slots?: readonly number[],
   ): IRefitSpare => ({
     partId: partIdFor(partId),
     partName,
     quantity: 1,
     system: 'item',
     ...(location && { location }),
+    ...(slots?.length && { slots }),
     unitTonnage: before.tonnage,
   });
   const sink = getHeatSinkEquipment(before.heatSinkType);
   return [
     ...removed
       .filter(({ category }) => category !== EquipmentCategory.AMMUNITION)
-      .map(({ equipmentId, name, location }) =>
-        item(equipmentId, name, location),
+      .map(({ equipmentId, name, location, slots }) =>
+        item(equipmentId, name, location, slots),
       ),
     ...oldActuators.map(({ name, location }) => item(name, name, location)),
     // The sinks inside an engine are never hit themselves.
@@ -195,14 +197,34 @@ function damageTakenOff(
 }
 
 /**
+ * Whether this damage is the item's own. A slot text does not always lead to the
+ * item's id (`ISTargeting Computer`), so its slot counts as well as its name. An
+ * older battle names the part without its place.
+ */
+function isDamageOf(
+  { partId, partName, location, slots = [] }: IRefitSpare,
+  damage: IDestroyedComponent,
+): boolean {
+  const placed = damage.location !== 'unknown';
+  if (placed && placeKey(damage.location) !== placeKey(location ?? ''))
+    return false;
+  const at = damage.hits?.map(({ slotIndex }) => slotIndex) ?? [damage.slot];
+  return (
+    (placed && at.some((slot) => slots.includes(slot))) ||
+    [partId, partIdFor(partName)].includes(partIdFor(damage.name))
+  );
+}
+
+/**
  * Whether what the unit records says this part is whole. `gone` is the damage
  * that came off with the items; one entry explains one item.
  */
 function isWhole(
-  { system, partId, location, structure }: IRefitSpare,
+  spare: IRefitSpare,
   { state, limits }: IWornUnit,
   gone: IDestroyedComponent[],
 ): boolean {
+  const { system, location, structure } = spare;
   if (!state || !system || !location) return true;
   const place = placeKey(location);
   const held = state.currentStructurePerLocation?.[place];
@@ -210,10 +232,7 @@ function isWhole(
     held === 0 ||
     (state.destroyedLocations ?? []).some((one) => placeKey(one) === place);
   if (system === 'item') {
-    const hit = gone.findIndex(
-      (one) =>
-        placeKey(one.location) === place && partIdFor(one.name) === partId,
-    );
+    const hit = gone.findIndex((one) => isDamageOf(spare, one));
     if (hit >= 0) gone.splice(hit, 1);
     return hit < 0 && !blownOff;
   }

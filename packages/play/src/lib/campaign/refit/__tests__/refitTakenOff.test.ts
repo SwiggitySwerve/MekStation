@@ -1,5 +1,8 @@
 /** What a refit takes off, where it goes, and which later refit can use it. */
-import type { IUnitCombatState } from '@/types/campaign/UnitCombatState';
+import type {
+  IDestroyedComponent,
+  IUnitCombatState,
+} from '@/types/campaign/UnitCombatState';
 import type { UnitState } from '@/unit-editor/unitState';
 
 import { PartQuality } from '@/types/campaign/quality/PartQuality';
@@ -223,6 +226,42 @@ describe('weapons, heat sinks, actuators and the engine', () => {
     expect(
       counts(armed, bare, { currentStructurePerLocation: { right_arm: 0 } }),
     ).toEqual({ 'medium-laser': 1 });
+  });
+
+  it.each([
+    ['targeting-computer', 'ISTargeting Computer'],
+    ['clan-targeting-computer', 'CLTargeting Computer (OMNIPOD)'],
+    ['clan-light-active-probe', 'CLLightActiveProbe'],
+    ['clan-plasma-cannon', 'Plasma Cannon (Clan)'],
+    ['inarc', 'ISImprovedNarc'],
+  ])('leaves out a destroyed %s its slot calls %s', (id, name) => {
+    const unit = { ...base, equipment: [item(id, RIGHT_TORSO, 3)] };
+    const shot = (slot: number, slotIndex = slot) => ({
+      destroyedComponents: [
+        {
+          ...laser('RIGHT_TORSO', slot),
+          name,
+          hits: [
+            {
+              location: 'right_torso',
+              slotIndex,
+              componentName: name,
+              componentType: 'equipment' as const,
+            },
+          ] as unknown as IDestroyedComponent['hits'],
+        },
+      ],
+    });
+    expect(stored(unit, bare)).toHaveLength(1);
+    expect(stored(unit, bare, shot(3))).toEqual([]);
+    // A refit since then moved it; only its hits follow.
+    expect(stored(unit, bare, shot(0, 3))).toEqual([]);
+  });
+
+  it('counts a weapon an older battle named without its place', () => {
+    expect(
+      counts(armed, bare, { destroyedComponents: [laser('unknown', -1)] }),
+    ).toEqual({ 'medium-laser': 2 });
   });
 
   it('gives them to the next refit of any unit', () => {

@@ -99,7 +99,8 @@ keep their old class, price and time.
   engine, gyro, cockpit and frames. Engine, gyro, cockpit and frames are named
   for what they fit; items and actuators record the unit's weight. Not kept: a
   center torso, a limb with a bad hip or shoulder, what was in a lost location,
-  and anything damaged, as stores record no damage. The order lists the parts
+  and anything damaged, as stores record no damage
+  (an item is matched to damage by its slots, then by its name). The order lists the parts
   (`toStores`), so an older order puts there only what it lists.
 - A part is counted once. It enters stores only on the day the work ends, so a
   cancelled refit adds none; the lot is named by order and part, so adding it

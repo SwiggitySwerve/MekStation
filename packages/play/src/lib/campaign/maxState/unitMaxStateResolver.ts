@@ -46,6 +46,7 @@ import { logger } from '@/utils/logger';
 
 import { mountedPartsOf } from '../maintenance/maintenanceParts';
 import { crewTradeOf } from '../personnel/crewTrade';
+import { rememberSpares, sparesOf, withSparesAsSaved } from './knownSpares';
 import { readUnitDesign } from './readUnitDesign';
 import { facilitiesOf, lacksFacilities } from './unitFacilities';
 import { unitNewPrice } from './unitNewPrice';
@@ -260,7 +261,7 @@ async function movementOf(
 }
 
 /**
- * A saved entry given the price, upkeep facts, 'Mech engine and spares, suit part
+ * A saved entry given the price, upkeep facts, 'Mech engine part, suit part
  * (with the part prices that go with it), crew trade, vehicle crew size or
  * design movement it lacks, else null.
  * Limits and a saved price are kept; a saved custom version is read at that
@@ -278,31 +279,27 @@ async function withMissingFacts(
   const platoon = saved?.priceGroup === 'infantry';
   const priced =
     saved?.upkeep &&
-    ((saved.enginePart && saved.spares) || !mech) &&
+    (saved.enginePart || !mech) &&
     (saved.suitPart || !squad) &&
     (saved.upkeep.infantryMotion || !platoon);
   const still = lacksMovement(limits);
   const uncounted =
     isVehicleTrade(limits.crewRole) && limits.crewSize === undefined;
   const unfed = lacksFacilities(limits);
-  if (!unitRef || (priced && limits.crewRole && !uncounted && !unfed && !still))
-    return null;
+  const whole = priced && limits.crewRole && !uncounted && !unfed && !still;
+  if (!unitRef || (whole && (!mech || sparesOf(limits)))) return null;
   try {
     const design = await readUnitDesign({ unitRef, sourceVersion }, readCustom);
     await loadCrewCatalog(design);
     const { newPrice, crewRole, crewSize, ...facilities } = designFacts(design);
-    const {
-      enginePart = saved?.enginePart,
-      spares = saved?.spares,
-      upkeep = saved?.upkeep,
-    } = newPrice ?? {};
+    rememberSpares(limits, newPrice?.spares);
+    if (whole) return null;
+    const { enginePart = saved?.enginePart, upkeep = saved?.upkeep } =
+      newPrice ?? {};
     // Nothing new to add when neither can be read from the design.
     const suitPart = saved?.suitPart ? undefined : newPrice?.suitPart;
     const same =
-      enginePart === saved?.enginePart &&
-      spares === saved?.spares &&
-      upkeep === saved?.upkeep &&
-      !suitPart;
+      enginePart === saved?.enginePart && upkeep === saved?.upkeep && !suitPart;
     const price = !saved
       ? newPrice
       : same || priced
@@ -310,7 +307,6 @@ async function withMissingFacts(
         : {
             ...saved,
             ...(enginePart && { enginePart }),
-            ...(spares && { spares }),
             ...(upkeep && { upkeep }),
             ...(suitPart && {
               suitPart,
@@ -325,16 +321,17 @@ async function withMissingFacts(
     const counted =
       lacksFacilities({ ...limits, crewRole: limits.crewRole ?? trade }) &&
       Object.keys(facilities).length > 0;
-    return price || trade || size || counted || movement
-      ? {
-          ...limits,
-          ...movement,
-          ...(price && { newPrice: price }),
-          ...(trade && { crewRole: trade }),
-          ...(size && { crewSize: size }),
-          ...(counted && facilities),
-        }
-      : null;
+    if (!price && !trade && !size && !counted && !movement) return null;
+    const next: IUnitMaxState = {
+      ...limits,
+      ...movement,
+      ...(price && { newPrice: price }),
+      ...(trade && { crewRole: trade }),
+      ...(size && { crewSize: size }),
+      ...(counted && facilities),
+    };
+    rememberSpares(next, newPrice?.spares);
+    return withSparesAsSaved(limits, next);
   } catch (error) {
     logger.warn('Could not read the price and trade of a campaign unit', {
       unitRef,
@@ -464,9 +461,9 @@ async function nextAssignedLimits(
   }
   if (answer.kind === 'bound') {
     const next = await limitsFromAssignedCopy(unit, answer);
+    if (!next || !limits) return next;
     // Equal values need no write: a write on load moves the campaign head.
-    return next &&
-      limits &&
+    const same =
       limits.unitId === unit.unitId &&
       (!limits.assignedCopy ||
         (matchesAssignedMaxima(unit, limits) &&
@@ -484,8 +481,6 @@ async function nextAssignedLimits(
       next.mountedParts?.length === limits.mountedParts?.length &&
       next.newPrice?.cBills === limits.newPrice?.cBills &&
       next.newPrice?.enginePart === limits.newPrice?.enginePart &&
-      // Limits saved without the names of the spares take them on this load.
-      !next.newPrice?.spares === !limits.newPrice?.spares &&
       next.newPrice?.suitPart === limits.newPrice?.suitPart &&
       // A price saved without the facts of upkeep takes them on this load.
       !next.newPrice?.upkeep === !limits.newPrice?.upkeep &&
@@ -494,9 +489,10 @@ async function nextAssignedLimits(
       next.newPrice?.upkeep?.industrial ===
         limits.newPrice?.upkeep?.industrial &&
       next.newPrice?.upkeep?.infantryMotion ===
-        limits.newPrice?.upkeep?.infantryMotion
-      ? KEEP
-      : next;
+        limits.newPrice?.upkeep?.infantryMotion;
+    if (!same) return withSparesAsSaved(limits, next);
+    rememberSpares(limits, next.newPrice?.spares);
+    return KEEP;
   }
   logger.warn('Assigned design refused; repair limits withheld', {
     unitId: unit.unitId,

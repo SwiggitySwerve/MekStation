@@ -27,6 +27,7 @@ import {
   labelSoloSalvage,
   soloOpponentDesignations,
 } from '@/lib/campaign/battle/soloSalvageDesignation';
+import { withSparesAsSaved } from '@/lib/campaign/maxState/knownSpares';
 import {
   assignedIdentity,
   unitMaxStateFromAdapted,
@@ -142,7 +143,7 @@ export function attributeSoloDeployment(
     if (prior?.assignedCopy && prior.assignedCopy.digest !== digest)
       throw new Error('Assigned design changed since deployment');
     const newPrice = newPrices?.get(id) ?? prior?.newPrice;
-    unitMaxStates[id] = unitMaxStateFromAdapted(id, design, {
+    const next = unitMaxStateFromAdapted(id, design, {
       ...(newPrice && { newPrice }),
       ...(prior?.crewRole && { crewRole: prior.crewRole }),
       ...(prior?.crewSize && { crewSize: prior.crewSize }),
@@ -155,6 +156,7 @@ export function attributeSoloDeployment(
       ...(prior?.designRevision && { designRevision: prior.designRevision }),
       assignedCopy: { ...identity, digest },
     });
+    unitMaxStates[id] = prior ? withSparesAsSaved(prior, next) : next;
   }
   return { roster, unitMaxStates };
 }
