@@ -10,7 +10,7 @@ import { createDefaultCampaignOptions } from '@/types/campaign/Campaign';
 import { CampaignType } from '@/types/campaign/CampaignType';
 
 import { isUnobtainable, partAvailability } from '../partTechnology';
-import { searchModifiers } from '../searchPlaces';
+import { asOrdered, searchModifiers } from '../searchPlaces';
 
 /** The names of what changes the roll for a part with no extinct parts on. */
 function changes(
@@ -26,10 +26,10 @@ function changes(
     factionId,
     options: { ...createDefaultCampaignOptions(), noExtinctParts: true },
   } as unknown as ICampaign;
-  const request = {
+  const request = asOrdered(campaign, {
     partId,
     availability: AvailabilityRating.D,
-  } as IAcquisitionRequest;
+  } as IAcquisitionRequest);
   return searchModifiers(campaign, undefined, request, date).map(
     ({ name }) => name,
   );

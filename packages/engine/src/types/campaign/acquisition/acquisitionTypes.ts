@@ -110,6 +110,12 @@ export interface IAcquisitionRequest {
    */
   readonly rollPerItem?: boolean;
 
+  /**
+   * The campaign barred the part as extinct when this was ordered. Any other
+   * order is looked for even if the part is barred later: it was paid for.
+   */
+  readonly barredWhenOrdered?: true;
+
   /** The order these units were found for, when they left it on their own. */
   readonly splitFrom?: string;
 

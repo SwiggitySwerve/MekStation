@@ -116,7 +116,9 @@ keep their old class, price and time.
   when the refit is cancelled before work starts (the refund covers them).
   Orders saved before this have no such orders and go on as before.
 - In a campaign that bars extinct parts a refit can still order one and then
-  waits until it is cancelled, as in MekHQ. The refit bar names such parts before
+  waits until it is cancelled, as in MekHQ. Only a part barred on the day of the
+  order waits so (`barredWhenOrdered`): what was paid for while it could be had
+  is looked for to the end. The refit bar names such parts before
   the order (`barredParts`).
 - When the hours are done the best technician on duty rolls
   ([refitCheck](refitCheck.ts)): skill, the class's difficulty, the
