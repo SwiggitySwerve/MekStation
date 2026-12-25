@@ -23,7 +23,7 @@ import type { D6Roller } from './diceTypes';
 import type { IOrderLog } from './orderLog';
 
 import { appendCrewKilledByImplants, detonateCrew } from './crewImplants';
-import { structureIn } from './demolitionCharges';
+import { structureIn } from './demolitionOrders';
 import { damageStructure } from './fuelTankBlast';
 import { createDamageAppliedEvent } from './gameEvents';
 import { createEventBase } from './gameEvents/base';

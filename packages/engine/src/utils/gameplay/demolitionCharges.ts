@@ -4,73 +4,18 @@
  * work on a charge for up to six turns and do nothing else meanwhile. Once it is set,
  * their side can set it off at the end of any later turn.
  */
-import type {
-  IDemolitionCharge,
-  IGameSession,
-  IHexGrid,
-  IUnitGameState,
-  StructureKind,
-} from '@/types/gameplay';
+import type { IGameSession, IHexGrid } from '@/types/gameplay';
 
 import { GameEventType, GamePhase } from '@/types/gameplay';
 
 import type { D6Roller } from './diceTypes';
-import type { IOrderLog } from './orderLog';
 
-import { swarmHostId } from './battlearmor/swarm';
-import { airborneTerrainFeaturesFromSession } from './combatAirborneTerrain';
-import { isStandingBridge, isStandingFuelTank } from './damageableCover';
-import {
-  carriesCharges,
-  chargeDamage,
-  DEMOLITION_CHARGE_ID,
-  DEMOLITION_TURNS,
-  type DemolitionOrder,
-} from './demolitionState';
+import { structureIn } from './demolitionOrders';
+import { DEMOLITION_CHARGE_ID, DEMOLITION_TURNS } from './demolitionState';
 import { damageStructure } from './fuelTankBlast';
 import { createEventBase } from './gameEvents/base';
 import { appendEvent } from './gameSessionEvents';
 import { hexEquals } from './hexMath';
-import { isTargetableBuilding } from './hexTarget';
-
-/** What stands in the hex that a charge can damage. */
-export function structureIn(
-  log: Pick<IGameSession, 'events' | 'currentState'>,
-  hex: IDemolitionCharge['hex'],
-): 'building' | StructureKind | undefined {
-  const features = airborneTerrainFeaturesFromSession(log, hex);
-  if (features.some(isTargetableBuilding)) return 'building';
-  if (features.some(isStandingBridge)) return 'bridge';
-  return features.some(isStandingFuelTank) ? 'fuel-tank' : undefined;
-}
-
-/** Whether the unit may be given the order in its weapon phase turn. */
-export function mayOrderDemolition(
-  log: IOrderLog,
-  unit: IUnitGameState,
-  order: DemolitionOrder,
-): boolean {
-  if (log.currentState.phase !== GamePhase.WeaponAttack) return false;
-  switch (order) {
-    case 'lay-charges':
-      return (
-        !unit.layingCharges &&
-        carriesCharges(unit) &&
-        swarmHostId(unit) === undefined &&
-        structureIn(log, unit.position) !== undefined
-      );
-    case 'set-charges':
-      // Also when the building fell meanwhile, so the troopers are free again.
-      return chargeDamage(unit) > 0;
-    case 'detonate-charges':
-      return (log.currentState.demolitionCharges ?? []).some(
-        (charge) =>
-          charge.side === unit.side &&
-          !charge.setOffBy &&
-          structureIn(log, charge.hex) !== undefined,
-      );
-  }
-}
 
 /**
  * End of the turn (TWGameManager.java:16451-16595): a charge worked on for six
