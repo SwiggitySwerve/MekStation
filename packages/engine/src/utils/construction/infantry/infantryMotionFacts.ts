@@ -73,7 +73,7 @@ export function isScubaMotionDeclaration(motionType: string): boolean {
   return /\b(scuba|umu|inf_umu|submarine)\b/i.test(trimmed);
 }
 
-const normalizeFootToken = (raw: string): string =>
+export const normalizeFootToken = (raw: string): string =>
   raw.trim().toLowerCase() === 'foot' ? 'Leg' : raw.trim();
 
 export function hasExplicitInfantryCatalogFacts(

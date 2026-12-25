@@ -1,22 +1,7 @@
 /**
- * S4 of `adopt-combat-journal-cutover-and-gm-rewind` (task 1.4): the
- * ORDINARY restart-recovery path consults the journal head.
- *
- * Until this seam `recoverActiveMatches` had exactly two paths: a
- * rewound stream (`tryFoldActivatedRewindBranch`) and everything else,
- * rebuilt from `mp_match_events` with no journal read at all. That
- * second path is the one that must stop being "the
- * legacy event table alone".
- *
- * WHAT THIS SLICE READS FROM THE JOURNAL, AND WHAT IT DOES NOT. The
- * head decides whether the stream is journal-started, which branch
- * identity it answers on, and the revision the rebuild stops at. The
- * EVENT BYTES still come from the match store, because that is where a
- * live-path branch's events live: `matchStoreBranchSegmentReader`
- * refuses any branch but `root` by name, and the journal tail cannot be
- * complete for a match whose opening events `ServerMatchHost.create`
- * persisted through `appendEvent` (row 4 pins that, and the seeding it
- * would take is owed by task 1.7 — see `r4-s2-live-head-admission-review`).
+ * Ordinary restart recovery consults the journal head. The head decides
+ * whether the stream is journal-started, which branch it answers on, and the
+ * revision the rebuild stops at. The event bytes come from the match store.
  *
  * Real boundary only: two temp-file SQLite databases opened the way
  * production opens them (match db + campaign capability db), and every
@@ -141,10 +126,7 @@ function sessionFrom(events: readonly IGameEvent[]): InteractiveSession {
 /**
  * A real opening log (GameCreated + first phase), minted on a throwaway
  * in-memory store so the events are the host's own rather than a
- * hand-rolled shape hydration would reject. The JSON round-trip drops
- * `undefined` members, which the journal canonicalizer (JCS) refuses to
- * represent — the same round-trip the S3-b and checkpoint-door fixtures
- * take, and the reason `create`'s own events cannot be mirrored verbatim.
+ * hand-rolled shape hydration would reject.
  */
 async function openingEvents(): Promise<IGameEvent[]> {
   const scratch = new InMemoryMatchStore({ quiet: true });
@@ -303,16 +285,10 @@ describe('restart recovery rebuilds the live host from the journal head', () => 
     ]);
   });
 
-  it('stays on the legacy path for a created match, because its opening events never reach the mirror', async () => {
-    // The create path at the store boundary: `ServerMatchHost.create`
-    // persists opening events through `appendEvent`
-    // (`ServerMatchHostEvents`), which is not the batch path S1's mirror
-    // hooks. The first real command batch therefore lands on a journal
-    // that is already behind and mirrors `revision-conflict`, installing
-    // NO head. THE OWED GAP: closing it means seeding the mirror at
-    // creation, which task 1.7 (S6) owns because shadow parity is the
-    // promise it falsifies. S4 is correct without it precisely because
-    // "no head" is the legacy path, byte-identical to before.
+  it('stays on the legacy path for a match whose opening events were never seeded into the journal', async () => {
+    // Opening events appended without a seed never reach the mirror. The
+    // first command batch then meets a journal that is behind, mirrors
+    // `revision-conflict` and installs no head; no head is the legacy path.
     _setCombatJournalAuthorityModeForTests('shadow');
     const events = await openingEvents();
     for (const event of events) {

@@ -72,16 +72,4 @@ export abstract class BasePage {
   protected async isVisibleByTestId(testId: string): Promise<boolean> {
     return this.getByTestId(testId).isVisible();
   }
-
-  /**
-   * Wait for an element to be visible by test ID.
-   * @param testId - The test ID of the element
-   * @param timeout - Optional timeout in milliseconds
-   */
-  protected async waitForTestId(
-    testId: string,
-    timeout?: number,
-  ): Promise<void> {
-    await this.getByTestId(testId).waitFor({ state: 'visible', timeout });
-  }
 }

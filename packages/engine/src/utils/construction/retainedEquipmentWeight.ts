@@ -124,18 +124,6 @@ export function getRetainedEquipmentWeightBreakdown(
   readonly terms: RetainedEquipmentWeightBreakdown;
   readonly jets: { readonly count: number; readonly type: JumpJetType };
 } {
-  if (!input.sourceOnlySlots.length) {
-    const terms = getRetainedSystemWeightBreakdown(input);
-    return {
-      retainedEquipmentWeight:
-        terms.miscEquipment +
-        terms.ammo +
-        terms.powerAmplifiers +
-        terms.armoredComponents,
-      terms,
-      jets: { count: jumpMP, type: jumpJetType },
-    };
-  }
   const occupied = representedCriticalSlots(input.equipment);
   const retained = {
     ...input,

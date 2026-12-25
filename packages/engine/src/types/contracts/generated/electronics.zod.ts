@@ -2,8 +2,7 @@
 // Source: public/data/equipment/_schema/electronics-schema.json
 // Regeneration: `node scripts/schema/generate-zod-schemas.mjs` (see `scripts/schema/generate-zod-schemas.mjs`).
 //
-// PR-A1 ships only the weapon shape through round-trip tests + loader
-// validation; PR-A2 wires the rest. The schema-bridge CI job verifies
+// The schema-bridge CI job verifies
 // these files match the JSON Schema source via `--check` mode.
 
 import { z } from 'zod';

@@ -9,6 +9,7 @@ import {
   GameEventType,
   GameSide,
   type IGameEvent,
+  type IUnitDestroyedPayload,
 } from '@/types/gameplay/GameSessionInterfaces';
 
 import { getPayload } from '../utils/getPayload';
@@ -26,7 +27,6 @@ import {
   getUnitName,
 } from './types';
 
-type UnitDestroyedPayload = ReturnType<typeof unitDestroyedPayload>;
 type BattleUnit = BattleState['units'][number];
 
 interface UnitDestroyedContext {
@@ -34,7 +34,7 @@ interface UnitDestroyedContext {
   readonly battleState: BattleState;
   readonly state: DetectorTrackingState;
   readonly createMoment: MomentFactory;
-  readonly payload: UnitDestroyedPayload;
+  readonly payload: IUnitDestroyedPayload;
   readonly killerId: string | undefined;
 }
 
@@ -53,7 +53,7 @@ export function processUnitDestroyed(
   state: DetectorTrackingState,
   createMoment: MomentFactory,
 ): IKeyMoment[] {
-  const payload = unitDestroyedPayload(event);
+  const payload = getPayload(event, GameEventType.UnitDestroyed);
   const killerId = state.killerBySequence.get(event.sequence);
   trackDestroyedUnit(payload, killerId, state);
   const context: UnitDestroyedContext = {
@@ -80,12 +80,8 @@ export function processUnitDestroyed(
   ];
 }
 
-function unitDestroyedPayload(event: IGameEvent) {
-  return getPayload(event, GameEventType.UnitDestroyed);
-}
-
 function trackDestroyedUnit(
-  payload: UnitDestroyedPayload,
+  payload: IUnitDestroyedPayload,
   killerId: string | undefined,
   state: DetectorTrackingState,
 ): void {

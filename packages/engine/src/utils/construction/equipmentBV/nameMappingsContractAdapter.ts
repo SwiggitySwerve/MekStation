@@ -15,12 +15,9 @@
  *    releases or imports surface unmapped variants — the surface area
  *    is wide enough that drift is plausible without a parse-boundary
  *    check.
- *  - Previously the consumer cast the raw JSON `as unknown as
- *    NameMappingsData`, smuggling untyped JSON across the boundary. The
- *    cast was marked in `equipmentBVCatalogData.ts:99`. This
- *    adapter closes the gap by parsing through the canonical
- *    JSON-Schema-derived Zod contract, so any future drift fails loudly
- *    with a Zod issue path instead of a silent BV miscalculation.
+ *  - Parsing through the JSON-Schema-derived Zod contract makes drift
+ *    fail loudly with a Zod issue path instead of a silent BV
+ *    miscalculation.
  *
  * Design notes:
  *  - The adapter is permissive on the happy path: the Zod contract

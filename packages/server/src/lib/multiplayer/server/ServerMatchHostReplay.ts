@@ -391,12 +391,8 @@ export async function handleSessionJoin(
    * The FIRST authority sequence to send, not the last one the client
    * already holds.
    *
-   * It used to mean the latter and this function added one. Two callers'
-   * conventions then met here without either being named: a delivery
-   * cursor resolves to the first frame a viewer LACKS, and adding one to
-   * that skipped exactly the frame a gap recovery had asked for. Naming
-   * the convention is the fix — the caller knows which number it has, and
-   * this function no longer guesses.
+   * A delivery cursor already resolves to the first frame a viewer LACKS;
+   * adding one to it would skip the frame a gap recovery asked for.
    */
   fromSeq?: number,
   requestedMatchId = ctx.matchId,

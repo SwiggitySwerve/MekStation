@@ -145,7 +145,7 @@ it('still completes and recovers a legacy v3 turn when an ammo explosion invalid
   const ended = await findSoloBattle({
     needs:
       'an ammunition explosion that leaves a locked weapon out of rounds without ending the battle',
-    firstSeed: 3,
+    firstSeed: 53,
     seeds: 150,
     play: async (rngSeed) => {
       const access = freshAccess();

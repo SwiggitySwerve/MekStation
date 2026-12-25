@@ -24,7 +24,7 @@ import {
   type LocalSeatWriteResult,
 } from './LocalSeatCredentialRepository';
 
-/** Root-recommended defaults pending owner answers (CF-LSC0-15). */
+/** Attempt limits per window, the lockout after failures, and how long a credential lives. */
 export const LOCAL_SEAT_POLICY = {
   attemptWindowMs: 60_000,
   maxMintAttemptsPerWindow: 10,

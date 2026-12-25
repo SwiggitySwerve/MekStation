@@ -11,12 +11,9 @@
  * it falls back to the family's existing skeleton renderer and returns
  * that SVG, so a degraded environment never yields a blank PDF.
  *
- * As of Wave 2 the infantry and battle-armor families also render
- * through this module — `isTemplatedUnit()` returns `true` for them and
- * `renderTemplated`'s switch gains the two cases. They render through a
- * dedicated small-unit path (`renderViaSmallUnitTemplate`) because their
- * pips are a per-trooper / platoon grid rather than the Wave-1
- * per-location `PipFill` model.
+ * Infantry and battle armor render through a dedicated small-unit path
+ * (`renderViaSmallUnitTemplate`) because their pips are a per-trooper /
+ * platoon grid rather than the per-location `PipFill` model.
  */
 
 import type {
@@ -74,7 +71,9 @@ export type TemplatedUnitData =
   | IBattleArmorRecordSheetData;
 
 /** Paper-size directory segment for the asset path. */
-function paperDir(paperSize: PaperSize): 'templates_us' | 'templates_iso' {
+export function paperDir(
+  paperSize: PaperSize,
+): 'templates_us' | 'templates_iso' {
   return paperSize === PaperSize.A4 ? 'templates_iso' : 'templates_us';
 }
 
@@ -171,7 +170,7 @@ async function renderViaTemplate(
 export const CANONICAL_TEMPLATE_MARKER = 'data-template-source';
 
 /** The marker value the canonical small-unit template path stamps. */
-const CANONICAL_TEMPLATE_MARKER_VALUE = 'mm-data-canonical';
+export const CANONICAL_TEMPLATE_MARKER_VALUE = 'mm-data-canonical';
 
 /**
  * Render a Wave-2 small-unit family (infantry / battle armor) through
@@ -413,30 +412,6 @@ export async function renderTemplated(
     default:
       return assertNeverTemplatedVariant(data);
   }
-}
-
-/**
- * Whether a non-mech record-sheet payload is a templated family. The
- * dispatch layer uses this to choose `renderTemplated` over the
- * skeleton-only `renderRecordSheetSVG`.
- *
- * As of Wave 2 this covers vehicle / aerospace / protomech (Wave 1) and
- * infantry / battle armor (Wave 2) — every customizer-editable non-mech
- * unit type now renders through the canonical template path.
- *
- * Narrows the payload to `TemplatedUnitData` so callers can hand it
- * straight to `renderTemplated` without a cast.
- */
-export function isTemplatedUnit(data: {
-  unitType: string;
-}): data is TemplatedUnitData {
-  return (
-    data.unitType === 'vehicle' ||
-    data.unitType === 'aerospace' ||
-    data.unitType === 'protomech' ||
-    data.unitType === 'infantry' ||
-    data.unitType === 'battlearmor'
-  );
 }
 
 function assertNeverTemplatedVariant(data: never): never {

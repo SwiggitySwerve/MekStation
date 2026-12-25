@@ -73,6 +73,12 @@ export function queryStringParam(
   return typeof value === 'string' && value.length > 0 ? value : undefined;
 }
 
+/** The whole number a query value starts with, or undefined when there is none. */
+export function parseIntOrUndefined(value: string): number | undefined {
+  const parsed = parseInt(value, 10);
+  return isNaN(parsed) ? undefined : parsed;
+}
+
 export function rejectMissingQueryString(
   req: NextApiRequest,
   res: NextApiResponse,

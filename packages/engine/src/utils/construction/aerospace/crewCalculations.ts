@@ -10,19 +10,11 @@
 
 import type { ISmallCraftCrew } from '../../../types/unit/AerospaceInterfaces';
 
-// ============================================================================
-// Constants
-// ============================================================================
-
 /** Tonnage cost per standard-quarters crew member (includes life support share) */
 export const STANDARD_QUARTERS_TONS_PER_CREW = 5;
 
 /** Tonnage cost per steerage-quarters passenger or marine */
 export const STEERAGE_QUARTERS_TONS_PER_PERSON = 3;
-
-// ============================================================================
-// Minimum Crew Table
-// ============================================================================
 
 /**
  * Minimum crew required for a small craft by tonnage bracket.
@@ -45,10 +37,6 @@ export function minSmallCraftCrew(tonnage: number): number {
   // Fallback for very heavy craft (beyond 200t, out of scope but safe)
   return 6;
 }
-
-// ============================================================================
-// Weight Calculation
-// ============================================================================
 
 /**
  * Compute total quarters tonnage for a small craft crew configuration.

@@ -2,9 +2,8 @@
  * Salvage Types
  *
  * Salvage = the right to recover battlefield equipment after a contract
- * battle. Phase 3 Wave 3 (`add-salvage-rules-engine`) introduces the
- * canonical post-battle data shapes used by the salvage engine and the
- * day-pipeline `salvageProcessor`.
+ * battle. These are the post-battle data shapes used by the salvage engine
+ * and the day-pipeline `salvageProcessor`.
  *
  * Reading order:
  *

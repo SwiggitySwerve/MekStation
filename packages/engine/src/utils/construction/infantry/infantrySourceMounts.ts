@@ -62,8 +62,9 @@ export type InfantryEquipmentRow = Pick<
 const FIELD_GUNS: InfantryMountLocation = 'FIELD_GUNS';
 const TROOPERS: InfantryMountLocation = 'TROOPERS';
 
-// AntiMekGear.java:48-49, EquipmentTypeLookup.java:245 (MegaMek 48fcb2f64).
-const ANTI_MEK_GEAR_RE = /^anti-?mek\s*gear$/i;
+// The display and internal names, in any letter case: AntiMekGear.java:48-49,
+// EquipmentTypeLookup.java:245, EquipmentType.java:873-897 (MegaMek 48fcb2f64).
+const ANTI_MEK_GEAR_RE = /^(?:anti-mek gear|antimekgear)$/i;
 
 export const isAntiMekGearName = (name: string | undefined): boolean =>
   typeof name === 'string' && ANTI_MEK_GEAR_RE.test(name.trim());

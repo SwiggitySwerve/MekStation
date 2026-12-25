@@ -70,8 +70,15 @@ export const retreat =
     createUnitRetreatedEvent(...at(s), unitId, 'north');
 
 export function outcomeAfter(...steps: Step[]): ICombatOutcome {
+  return outcomeWonBy(GameSide.Player, ...steps);
+}
+
+export function outcomeWonBy(
+  winner: GameSide | 'draw',
+  ...steps: Step[]
+): ICombatOutcome {
   let session = startGame(createGameSession(config, units), GameSide.Player);
   for (const step of steps) session = appendEvent(session, step(session));
-  session = endGame(session, GameSide.Player, 'destruction');
+  session = endGame(session, winner, 'destruction');
   return deriveCombatOutcome(session, { capturedAt: '3025-01-01T00:00:00Z' });
 }

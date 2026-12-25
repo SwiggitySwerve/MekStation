@@ -33,10 +33,6 @@ import { normalizeArcLocation } from './aerospaceBVArcs';
 import { calculateAerospaceBV } from './aerospaceBVCalculator';
 import { assertAerospaceBVUnitInputs } from './aerospaceBVInputGuards';
 
-// ============================================================================
-// Unit → BV Adapter (used by `calculateBattleValueForUnit` dispatch)
-// ============================================================================
-
 /** Native aerospace sink codes retain the adapter's single-sink fallback. */
 export function resolveBlkAerospaceHeatSinkType(
   code: number | undefined,
