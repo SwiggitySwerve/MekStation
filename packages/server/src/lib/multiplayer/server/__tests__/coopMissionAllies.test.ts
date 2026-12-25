@@ -216,6 +216,8 @@ it.each([
     const battle = await openWithLent({ mapRadius: 6, turnLimit: 3 });
     try {
       await battle.nextPhase('host');
+      // They fall when everybody has had a turn, so the host can end the phase.
+      await battle.passUntil(() => battle.activeUnitId === null);
       for (const unitId of Object.keys(OWNERS))
         await battle.record((game, sequence) =>
           createUnitDestroyedEvent(
@@ -231,8 +233,10 @@ it.each([
       expect(battle.state.status).toBe(GameStatus.Active);
 
       for (const player of closed) await battle.drop(player);
-      const answer = await battle.order('host', { kind: 'AdvancePhase' });
-      if (closed.length === 0) expect(refusals(answer)).toEqual([]);
+      if (closed.length === 0) {
+        const answer = await battle.order('host', { kind: 'AdvancePhase' });
+        expect(refusals(answer)).toEqual([]);
+      }
       await battle.host.whenIdle();
 
       expect(battle.state.status).toBe(GameStatus.Completed);
