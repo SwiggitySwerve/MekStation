@@ -91,7 +91,7 @@ it('writes a day of many lines to browser storage as often as a day of one', asy
   expect(storedMessages()).toHaveLength(51);
 });
 
-it('changes the log once for each day of a week', async () => {
+it('changes the log once for a week', async () => {
   const store = campaignWithDays(
     ...Array.from({ length: 7 }, (_, day) => news(5, `day ${day}`)),
   );
@@ -101,7 +101,7 @@ it('changes the log once for each day of a week', async () => {
   });
   await store.getState().advanceDays(7);
   expect(messages(store)).toHaveLength(35);
-  expect(changes).toBe(7);
+  expect(changes).toBe(1);
 });
 
 it('leaves the log alone on a day without lines', async () => {

@@ -19,8 +19,11 @@ export async function loadReplayEvents(
     events = await createDemoRecording();
   } else {
     const hosted = isCoopMissionMatchId(gameId);
+    const id = encodeURIComponent(gameId);
     const response = await fetch(
-      `/api/${hosted ? 'replay-library/encounter' : 'matches'}/${encodeURIComponent(gameId)}?${REPLAY_FIDELITY_READER_MAX_QUERY}`,
+      hosted
+        ? `/api/replay-library/encounter/${id}?${REPLAY_FIDELITY_READER_MAX_QUERY}`
+        : `/api/matches/${id}?${REPLAY_FIDELITY_READER_MAX_QUERY}`,
     );
     if (response.status === 404) return null;
     if (!response.ok)

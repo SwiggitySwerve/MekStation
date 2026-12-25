@@ -5,6 +5,7 @@
 import React, { useEffect, useId, useState } from 'react';
 
 import { useBattleViewport } from '@/components/common/BattleViewport';
+import { AppIcon } from '@/components/ui/AppIcon';
 import { useGameplaySelector } from '@/stores/useGameplayStore';
 import { useTacticalSettingsStore } from '@/stores/useTacticalSettingsStore';
 import { GamePhase, GameStatus } from '@/types/gameplay';
@@ -228,9 +229,20 @@ export function PlayableBattle(game: IPlayableBattleProps): React.ReactElement {
                 {view.serverBattle.missingProfile && (
                   <p
                     role="status"
-                    className="bg-tactical-surface text-tactical-text rounded-md p-2 text-sm"
+                    className="bg-tactical-surface text-tactical-text flex items-center gap-2 rounded-md p-2 text-sm"
                   >
-                    Unit data unavailable. You can pass this activation.
+                    {view.serverBattle.missingProfile === 'loading' ? (
+                      <>
+                        <AppIcon
+                          name="loader"
+                          size="inline"
+                          className="text-accent animate-spin"
+                        />
+                        <span>Loading unit data</span>
+                      </>
+                    ) : (
+                      'Unit data unavailable. You can pass this activation.'
+                    )}
                   </p>
                 )}
               </div>

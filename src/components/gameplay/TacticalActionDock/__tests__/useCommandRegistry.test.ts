@@ -11,9 +11,9 @@
  *   - GM family is filtered out unless shellMode === 'gm'.
  */
 
-import { GM_TACTICAL_COMMAND_IDS } from '@/lib/interventions';
 import { GamePhase, type ITacticalCommandContext } from '@/types/gameplay';
 
+import { buildGmReferralCommands } from '../commands/gmReferralCommands';
 import {
   buildCommandRegistry,
   filterCommandsForEnemyToken,
@@ -135,8 +135,8 @@ describe('buildCommandRegistry', () => {
   it('GM family is included when shellMode === "gm"', () => {
     const commands = buildCommandRegistry(makeCtx(), 'gm');
     const ids = commands.map((c) => c.id);
-    for (const commandId of GM_TACTICAL_COMMAND_IDS) {
-      expect(ids).toContain(commandId);
+    for (const { id } of buildGmReferralCommands()) {
+      expect(ids).toContain(id);
     }
   });
 });

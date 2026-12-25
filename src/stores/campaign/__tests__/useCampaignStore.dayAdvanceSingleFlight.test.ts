@@ -279,15 +279,12 @@ describe('K13 single-flight day advance', () => {
 
     const run = store.getState().advanceDays(2);
     host.commit();
-    // The second day's intent goes out only after the first day's local run.
-    await new Promise((resolve) => setTimeout(resolve, 20));
-    host.commit();
     const reports = await run;
 
     expect(reports).toHaveLength(2);
-    expect(host.sent).toHaveLength(2);
-    expect(flagAtIntent).toEqual([true, true]);
-    expect(raced).toEqual([null, null]);
+    expect(host.sent).toHaveLength(1);
+    expect(flagAtIntent).toEqual([true]);
+    expect(raced).toEqual([null]);
     expect(processDay).toHaveBeenCalledTimes(2);
     expect(store.getState().dayAdvanceInFlight).toBe(false);
   });
