@@ -207,9 +207,10 @@ function seenPassenger(
 }
 
 function knownPassengers(
-  { session, contacts }: IFogViewSource,
+  { session, audience, contacts }: IFogViewSource,
   own: ReadonlySet<string>,
   entries: ReadonlyMap<string, IGameUnit>,
+  sides: readonly GameSide[],
 ): IGameState['passengers'] {
   const { passengers, units } = session.currentState;
   const known = Object.entries(passengers ?? {}).flatMap(
@@ -231,7 +232,17 @@ function knownPassengers(
         : [];
     },
   );
-  return orLeftOut(Object.fromEntries(known));
+  return orLeftOut(
+    Object.fromEntries(
+      known.map(([id, passenger]) => {
+        const unit = withKnownMarks(passenger.unit, audience, sides);
+        return [
+          id,
+          unit === passenger.unit ? passenger : { ...passenger, unit },
+        ];
+      }),
+    ),
+  );
 }
 
 /** The networks with a member of the audience's own, for its own eyes. */
@@ -404,7 +415,7 @@ export function buildFogView(
           ),
         ),
       ),
-      passengers: knownPassengers(source, own, entries),
+      passengers: knownPassengers(source, own, entries, sides),
       demolitionCharges: orLeftOut(
         (state.demolitionCharges ?? []).filter(({ side }) => side === audience),
       ),

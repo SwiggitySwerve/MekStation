@@ -37,17 +37,19 @@ const MARKS: Partial<IUnitGameState> = {
   ],
 };
 
-/** `red-1` with those marks, as `audience` knows it. */
+/** `red-1` with those marks, as `audience` knows it; `aboard`: inside `red-2`. */
 function known(
   record: readonly IGameEvent[],
   audience: FogAudience,
+  aboard = false,
 ): IUnitGameState {
   const session = hydrateGameSessionFromEvents(
     record[0]!.gameId,
     record.slice(0, 40),
   );
   const { currentState } = session;
-  const red = currentState.units['red-1']!;
+  const { 'red-1': red, ...others } = currentState.units;
+  const marked = { ...red!, ...MARKS };
   const contact: IFogContact = { detail: 'exact', seen: true, turn: 1 };
   const { state } = buildFogView({
     opening: record[0]!.payload as never,
@@ -55,37 +57,50 @@ function known(
       ...session,
       currentState: {
         ...currentState,
-        units: { ...currentState.units, 'red-1': { ...red, ...MARKS } },
+        units: aboard ? others : { ...others, 'red-1': marked },
+        ...(aboard && {
+          passengers: {
+            'red-1': { carrierId: 'red-2', room: 0, space: 1, unit: marked },
+          },
+        }),
       },
     },
     audience,
-    contacts: audience === Opponent ? {} : { 'red-1': contact },
+    contacts:
+      audience === Opponent ? {} : { 'red-1': contact, 'red-2': contact },
   });
-  return (state as unknown as IGameState).units['red-1']!;
+  const { units, passengers } = state as unknown as IGameState;
+  return aboard ? passengers!['red-1']!.unit : units['red-1']!;
 }
 
 describe('the marks on a unit', () => {
   const three = severalSidedBattle(3);
 
   it.each([
-    ['its owner', Opponent],
-    ['a side that knows it exactly', Player],
-    ['a watcher', 'watcher'],
-  ] as const)('do not tell %s which other side set them', (_, audience) => {
-    const unit = known(three, audience);
-    const own = audience === 'watcher' ? [] : [audience];
-    expect(unit.tagDesignated).toBe(true);
-    expect(unit.taggedBy).toEqual(own);
-    expect([...new Set(unit.narcedBy)].sort()).toEqual(
-      [...own, UNTOLD_TEAM].sort(),
-    );
-    const teams = [
-      ...(unit.narcPods ?? []),
-      ...(unit.iNarcPods ?? []),
-      ...(unit.pendingPods ?? []),
-    ].map(({ teamId }) => teamId);
-    expect(new Set(teams)).toEqual(new Set([...own, UNTOLD_TEAM]));
-  });
+    ['its owner', Opponent, false],
+    ['a side that knows it exactly', Player, false],
+    ['a watcher', 'watcher', false],
+    ['the owner of a passenger', Opponent, true],
+    ['a side that knows the passenger exactly', Player, true],
+    ['a watcher of the passenger', 'watcher', true],
+  ] as const)(
+    'do not tell %s which other side set them',
+    (_, audience, aboard) => {
+      const unit = known(three, audience, aboard);
+      const own = audience === 'watcher' ? [] : [audience];
+      expect(unit.tagDesignated).toBe(true);
+      expect(unit.taggedBy).toEqual(own);
+      expect([...new Set(unit.narcedBy)].sort()).toEqual(
+        [...own, UNTOLD_TEAM].sort(),
+      );
+      const teams = [
+        ...(unit.narcPods ?? []),
+        ...(unit.iNarcPods ?? []),
+        ...(unit.pendingPods ?? []),
+      ].map(({ teamId }) => teamId);
+      expect(new Set(teams)).toEqual(new Set([...own, UNTOLD_TEAM]));
+    },
+  );
 
   it('still say what sits where, and guide the own rounds', () => {
     const unit = known(three, Player);
