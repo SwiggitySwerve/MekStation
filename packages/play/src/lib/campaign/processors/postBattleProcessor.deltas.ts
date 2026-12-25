@@ -101,7 +101,7 @@ function crewState(
   delta: IUnitCombatDelta,
 ): IUnitCombatDelta['pilotState'] {
   const hits =
-    delta.destroyed || delta.pilotState.killed
+    delta.destroyed || (delta.crewState ?? delta.pilotState).killed
       ? rollWreckHits(
           createKeyedRandom(campaign, `wreck-crew:${matchId}:${pilotId}`),
           // Alternate counts as advanced here (`CampaignOptions.java:316`).
@@ -208,26 +208,25 @@ export function applyOutcomeDeltas({
     const initial = delta.openingCondition?.pilotWounds;
     // Only the pilot-credit calculation consumes an increment. The report,
     // career record, and applied outcome retain the actual final condition.
-    const pilotDelta =
+    const newHits = (
+      state: IUnitCombatDelta['pilotState'],
+    ): IUnitCombatDelta['pilotState'] =>
       initial === undefined
-        ? delta
+        ? state
         : {
-            ...delta,
-            pilotState: {
-              ...delta.pilotState,
-              wounds: delta.pilotState.wounds - initial,
-              finalStatus:
-                delta.pilotState.wounds === initial &&
-                delta.pilotState.finalStatus === PilotFinalStatus.Wounded
-                  ? PilotFinalStatus.Active
-                  : delta.pilotState.finalStatus,
-            },
+            ...state,
+            wounds: state.wounds - initial,
+            finalStatus:
+              state.wounds === initial &&
+              state.finalStatus === PilotFinalStatus.Wounded
+                ? PilotFinalStatus.Active
+                : state.finalStatus,
           };
     const pilotResult = applyPilotDelta({
       campaign,
       matchId: outcome.matchId,
       pilotId: resolvedPilotId,
-      delta: { ...pilotDelta, pilotState: seatState(pilotDelta.pilotState, 0) },
+      delta: { ...delta, pilotState: seatState(newHits(delta.pilotState), 0) },
       entry,
       pilot,
       killCount: reportUnitsById.get(delta.unitId)?.kills ?? 0,
@@ -275,7 +274,7 @@ export function applyOutcomeDeltas({
       const member = entriesByPilotId.get(memberId);
       if (!member || trackedIds.has(memberId)) continue;
       const state = isMech
-        ? seatState(pilotDelta.pilotState, place + 1)
+        ? seatState(newHits(delta.crewState ?? delta.pilotState), place + 1)
         : crewState(campaign, outcome.matchId, memberId, delta);
       crewDeltas.push({ ...delta, pilotRef: memberId, pilotState: state });
       const record = pilotsByPilotId.get(memberId) ?? null;

@@ -5,6 +5,7 @@
  */
 import type { MechCrewType } from '@/types/pilot/MechCrewType';
 
+import { correctedOutcome } from '@/lib/campaign/battle/battleCorrection';
 import { settledRoster } from '@/lib/campaign/battle/settledRoster';
 import { serializeRosterEntry } from '@/lib/campaign/persistence/rosterEntry';
 import { CampaignPilotStatus } from '@/types/campaign/CampaignPilotStatus';
@@ -42,10 +43,12 @@ function settle(
     mechCrew = 'SUPERHEAVY_TRIPOD',
     destroyed = false,
     openingWounds = 0,
+    correctedTo = [],
   }: {
     readonly mechCrew?: MechCrewType | null;
     readonly destroyed?: boolean;
     readonly openingWounds?: number;
+    readonly correctedTo?: readonly number[];
   } = {},
 ) {
   const roster = people.map((id) =>
@@ -54,6 +57,26 @@ function settle(
       wounds: id === 'pilot' ? openingWounds : 0,
     }),
   );
+  const fought = outcomeFixture({
+    unitDeltas: [
+      unitDelta('ares', {
+        pilotRef: 'pilot',
+        destroyed,
+        pilotState: {
+          conscious: true,
+          wounds: 0,
+          killed: false,
+          finalStatus: PilotFinalStatus.Active,
+          ...pilotState,
+        },
+        ...(openingWounds > 0 && {
+          openingCondition: { pilotWounds: openingWounds } as NonNullable<
+            IUnitCombatDelta['openingCondition']
+          >,
+        }),
+      }),
+    ],
+  });
   const plan = planBattleOutcome({
     campaign: campaignFixture({
       unitMaxStates: {
@@ -66,26 +89,15 @@ function settle(
         },
       },
     }),
-    outcome: outcomeFixture({
-      unitDeltas: [
-        unitDelta('ares', {
-          pilotRef: 'pilot',
-          destroyed,
-          pilotState: {
-            conscious: true,
-            wounds: 0,
-            killed: false,
-            finalStatus: PilotFinalStatus.Active,
-            ...pilotState,
-          },
-          ...(openingWounds > 0 && {
-            openingCondition: { pilotWounds: openingWounds } as NonNullable<
-              IUnitCombatDelta['openingCondition']
-            >,
-          }),
-        }),
-      ],
-    }),
+    outcome: correctedTo.reduce(
+      (outcome, hits) =>
+        correctedOutcome(
+          outcome,
+          { pilotHits: { [outcome.unitDeltas[0]!.unitId]: hits } },
+          {},
+        ),
+      fought,
+    ),
     roster,
     units,
     pilots: people.map(vaultPilot),
@@ -143,6 +155,33 @@ it('kills everybody with the whole crew', () => {
       finalStatus: PilotFinalStatus.KIA,
     }).ends,
   ).toEqual(people.map(() => [KIA, 6]));
+});
+
+it("corrects the pilot's hits and leaves the others as the battle did", () => {
+  const hurt = { wounds: 2, finalStatus: PilotFinalStatus.Wounded };
+  const others = [
+    [Wounded, 2],
+    [Wounded, 2],
+  ];
+  expect(settle(hurt, { correctedTo: [6] }).ends).toEqual([
+    [KIA, 6],
+    ...others,
+  ]);
+  // Corrected a second time, the crew still has the battle's own hits.
+  expect(settle(hurt, { correctedTo: [6, 0] }).ends).toEqual([
+    [CampaignPilotStatus.Active, 0],
+    ...others,
+  ]);
+  expect(
+    settle(
+      { ...hurt, wounds: 3, crewSeats: ['active', 'dead', 'active'] },
+      { openingWounds: 1, correctedTo: [1] },
+    ).ends,
+  ).toEqual([
+    [CampaignPilotStatus.Active, 1],
+    [KIA, 6],
+    [Wounded, 2],
+  ]);
 });
 
 it('gives a dead pilot the end of a dead pilot, and their seat to the next one', () => {

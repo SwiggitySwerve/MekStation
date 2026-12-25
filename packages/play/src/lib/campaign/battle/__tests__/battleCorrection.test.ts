@@ -146,11 +146,9 @@ it("corrects the pilot's hits and keeps who else died alone in their seat", () =
   expect(delta(next, 'ours').pilotState).toMatchObject({
     wounds: 1,
     killed: false,
-    crewSeats: ['active', 'dead', 'active'],
   });
+  expect(delta(next, 'ours').crewState).toMatchObject({ wounds: 2, crewSeats });
   expect(battleResultSummary(next).pilotsKilled).toBe(0);
-  const plain = correctedOutcome(outcome, { pilotHits: { ours: 1 } }, LIMITS);
-  expect(delta(plain, 'ours').pilotState).not.toHaveProperty('crewSeats');
 });
 
 // Older battles hold units no launch recorded; they counted without them.

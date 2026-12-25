@@ -201,7 +201,6 @@ function withPilotHits(
       `A pilot ends the battle with ${before} to ${MAX_WOUNDS} hits.`,
     );
   const killed = hits === MAX_WOUNDS;
-  const { crewSeats } = delta.pilotState;
   return {
     ...delta,
     pilotState: {
@@ -213,9 +212,8 @@ function withPilotHits(
         : hits > before
           ? PilotFinalStatus.Wounded
           : PilotFinalStatus.Active,
-      // The hits say how the pilot came out; the other seats stay as they were.
-      ...(crewSeats && { crewSeats: crewSeats.with(0, 'active') }),
     },
+    crewState: delta.crewState ?? delta.pilotState,
   };
 }
 
