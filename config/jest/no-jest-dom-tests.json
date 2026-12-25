@@ -1055,7 +1055,6 @@
   "packages/engine/src/types/campaign/quality/__tests__/PartQuality.test.ts",
   "packages/engine/src/types/campaign/ranks/__tests__/rankTypes.test.ts",
   "packages/engine/src/types/campaign/scenario/scenarioTypes.test.ts",
-  "packages/engine/src/types/campaign/skills/__tests__/attributes.test.ts",
   "packages/engine/src/types/campaign/skills/__tests__/skillCatalog.test.ts",
   "packages/engine/src/types/construction/__tests__/ArmorIntroduction.test.ts",
   "packages/engine/src/types/construction/__tests__/ArmorType.clanReactiveReflective.test.ts",

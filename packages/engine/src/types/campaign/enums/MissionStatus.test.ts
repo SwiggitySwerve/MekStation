@@ -1,5 +1,4 @@
 import {
-  ALL_MISSION_STATUSES,
   canTransitionMissionStatus,
   isTerminalMissionStatus,
   MISSION_TRANSITIONS,
@@ -51,7 +50,7 @@ describe('MISSION_TRANSITIONS', () => {
   };
 
   it('lists exactly the six statuses of the union', () => {
-    expect([...ALL_MISSION_STATUSES].sort()).toEqual(
+    expect([...Object.values(MissionStatus)].sort()).toEqual(
       Object.keys(EXPECTED).sort(),
     );
     expect(Object.keys(MISSION_TRANSITIONS).sort()).toEqual(
@@ -59,14 +58,17 @@ describe('MISSION_TRANSITIONS', () => {
     );
   });
 
-  it.each(ALL_MISSION_STATUSES)('%s has the characterized edges', (from) => {
-    expect([...MISSION_TRANSITIONS[from]]).toEqual([...EXPECTED[from]]);
-  });
+  it.each(Object.values(MissionStatus))(
+    '%s has the characterized edges',
+    (from) => {
+      expect([...MISSION_TRANSITIONS[from]]).toEqual([...EXPECTED[from]]);
+    },
+  );
 
-  it.each(ALL_MISSION_STATUSES)(
+  it.each(Object.values(MissionStatus))(
     'canTransitionMissionStatus agrees with the table from %s',
     (from) => {
-      for (const to of ALL_MISSION_STATUSES) {
+      for (const to of Object.values(MissionStatus)) {
         expect(canTransitionMissionStatus(from, to)).toBe(
           EXPECTED[from].includes(to),
         );
@@ -75,7 +77,7 @@ describe('MISSION_TRANSITIONS', () => {
   );
 
   it('derives terminal from an empty edge list, so a settled mission has no way out', () => {
-    for (const status of ALL_MISSION_STATUSES) {
+    for (const status of Object.values(MissionStatus)) {
       expect(isTerminalMissionStatus(status)).toBe(
         EXPECTED[status].length === 0,
       );
@@ -97,9 +99,12 @@ describe('missionPayoutOutcome', () => {
 });
 
 describe('parseMissionStatus (persisted-value shim)', () => {
-  it.each(ALL_MISSION_STATUSES)('passes the live value %s through', (s) => {
-    expect(parseMissionStatus(s)).toBe(s);
-  });
+  it.each(Object.values(MissionStatus))(
+    'passes the live value %s through',
+    (s) => {
+      expect(parseMissionStatus(s)).toBe(s);
+    },
+  );
 
   it.each(['Cancelled', 'Aborted'])(
     'maps the retired %s to FAILED, its old terminal failure payout',
