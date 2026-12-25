@@ -28,6 +28,7 @@ One part per job, in this folder. A screen composes parts; it does not draw its 
 | State, category or tech base of a thing          | `Badge`, `TechBaseBadge`, `WeightClassBadge`                    | `<Badge variant="red" size="sm">Destroyed</Badge>`                                      |
 | One number with its name                         | `StatCard`                                                      | `<StatCard label="Units" value={12} />`                                                 |
 | Several named values                             | `StatList`, `StatRow`                                           | `<StatRow label="Walk" value={4} />`                                                    |
+| Sections that a phone folds into one button      | `SectionPicker`                                                 | `<SectionPicker label="Armor" position={3} total={7}>{(list) => …}</SectionPicker>`     |
 | Titled box                                       | `CardSection` in a `Card`                                       | `<CardSection asCard title="Movement">`                                                 |
 | Steps of a wizard                                | `StepIndicator`                                                 | `<StepIndicator steps={['Type', 'Review']} current={0} />`                              |
 | Line that opens                                  | `Disclosure`                                                    | `<Disclosure title="Raw Data">`                                                         |

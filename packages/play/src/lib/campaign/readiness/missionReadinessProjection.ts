@@ -13,6 +13,7 @@ import { parseRosterUnitSource } from '@/types/campaign/RosterUnitSource';
 
 import type { AirRefusals } from './airReadiness';
 
+import { unstartedContractRefusal } from '../contracts/contractArrival';
 import {
   type IAssignedDesignAdmissions,
   assignedDesignVerdictFor,
@@ -66,6 +67,8 @@ export interface IMissionReadinessProjection {
 export interface BuildMissionReadinessProjectionInput {
   readonly campaignId: string;
   readonly mission: IMission | undefined;
+  /** The campaign's day, on which a contract may not have started yet. */
+  readonly today?: Date;
   readonly units: readonly IRosterUnitProjection[];
   readonly pilots?: readonly ICampaignRosterEntry[];
   readonly repairBay?: readonly IRepairBayItem[];
@@ -175,6 +178,7 @@ function buildUnitProjection({
 export function buildMissionReadinessProjection({
   campaignId,
   mission,
+  today,
   units,
   pilots = [],
   repairBay = [],
@@ -246,6 +250,13 @@ export function buildMissionReadinessProjection({
     );
 
   const unresolvedBlockers: IMissionReadinessReason[] = [];
+  const unstarted = today && unstartedContractRefusal(mission, today);
+  if (unstarted)
+    unresolvedBlockers.push({
+      code: 'contract_not_started',
+      severity: 'blocker',
+      message: unstarted,
+    });
   const unknownSelectedUnitIds = selectedIds.filter(
     (unitId) => !unitById.has(unitId),
   );

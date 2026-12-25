@@ -88,6 +88,14 @@ export function StarmapPreviewDetails({
         </Notice>
       ) : null}
 
+      {preview.contractsLeft?.length ? (
+        <Notice tone="warning" data-testid="starmap-contracts-left">
+          If you leave now, this contract stops:{' '}
+          {preview.contractsLeft.join(', ')}. It starts over, for its full
+          length, on the day you are back.
+        </Notice>
+      ) : null}
+
       <p className="text-text-theme-secondary text-xs">
         Repair: {plural(preview.progressSummary.repairProgressUnits, 'unit')}{' '}
         worked on,{' '}

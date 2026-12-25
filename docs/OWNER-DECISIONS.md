@@ -155,6 +155,7 @@ Answers of 25 December 2026.
 - **Faster campaign saves keep the check for damaged data** (#3972), even if they gain less speed.
 - **The match server is loaded only when somebody plays online.** Built.
 - **A sign-in token issued later than it expires is refused.** Built.
+- **Joining a lobby keeps the sign-in while the page changes:** the token, never the password, in this tab's storage only, from just before the change, and no longer than the token is valid. Known limit: if the server is gone at that moment, the token stays in the tab until the lobby is opened again or the tab is closed. Built.
 - **Copied sign-in and permission code is joined** without a change in behavior, in a pull request of its own with a separate review. Built.
 - **Unused sign-in, permission and migration helpers are removed, and so are the unused vault versions and public routes.** Their table and data stay. Built.
 - **Finished migrations may be tidied** if every old database still ends the same. Built once, for the database clean-up (#4035); the yes covered that change only.

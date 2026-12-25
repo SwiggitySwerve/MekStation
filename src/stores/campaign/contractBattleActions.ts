@@ -1,7 +1,7 @@
 /** What the player decides about weekly contract battles. */
 import type { ICampaign } from '@/types/campaign/Campaign';
 
-import { selectActiveContracts } from '@/lib/campaign/campaignCommandSelectors';
+import { selectSignedContracts } from '@/lib/campaign/campaignCommandSelectors';
 import {
   ALREADY_FOUGHT,
   openBattles,
@@ -116,7 +116,7 @@ function assignForce(
     };
     if (
       change.contractId !== undefined &&
-      !selectActiveContracts(campaign).some(({ id }) => id === contractId)
+      !selectSignedContracts(campaign).some(({ id }) => id === contractId)
     )
       return 'That contract is no longer running.';
     return {

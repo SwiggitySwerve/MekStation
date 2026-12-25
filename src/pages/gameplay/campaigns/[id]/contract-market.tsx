@@ -42,6 +42,7 @@ import {
 } from '@/stores/campaign/campaignCommandActions';
 import { useCampaignPersistenceStore } from '@/stores/campaign/useCampaignPersistenceStore';
 import { useCampaignRosterStore } from '@/stores/campaign/useCampaignRosterStore';
+import { withStarMap } from '@/stores/campaign/withStarMap';
 import { usePilotStore } from '@/stores/usePilotStore';
 import { plural } from '@/utils/formatting/plural';
 
@@ -145,18 +146,21 @@ export default function ContractMarketPage(): React.ReactElement {
     setBusyOfferId(null);
   };
 
-  const handleAccept = (offerId: string): void => {
+  const handleAccept = async (offerId: string): Promise<void> => {
     if (busyOfferId !== null) return;
     if (campaign.coopSession?.mode === 'host') {
       void handleCoopAccept(offerId);
       return;
     }
     setActionError(null);
-    const result = acceptContractOffer(offerId);
-    if (!result.applied) {
+    setBusyOfferId(offerId);
+    // The contract starts when the company can be there, which the map tells.
+    const result = await withStarMap(undefined, () =>
+      acceptContractOffer(offerId),
+    );
+    setBusyOfferId(null);
+    if (result && !result.applied)
       setActionError(result.reason ?? 'The contract is no longer available.');
-      return;
-    }
   };
 
   const handleDecline = async (offerId: string): Promise<void> => {
@@ -198,7 +202,7 @@ export default function ContractMarketPage(): React.ReactElement {
         <ContractMarketPanel
           offers={offers}
           campaign={campaign}
-          onAccept={handleAccept}
+          onAccept={(offerId) => void handleAccept(offerId)}
           onDecline={(offerId) => void handleDecline(offerId)}
           onNegotiate={
             campaign.coopSession?.mode === 'guest'

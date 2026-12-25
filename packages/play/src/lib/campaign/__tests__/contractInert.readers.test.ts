@@ -12,6 +12,7 @@ import type { ICombatOutcome } from '@/types/combat/CombatOutcome';
 
 import { selectActiveContracts } from '@/lib/campaign/campaignCommandSelectors';
 import { createCampaign } from '@/types/campaign/Campaign';
+import { LIFECYCLE_RULES_READER_MAX } from '@/types/campaign/ContractLifecycleRules';
 import { MissionStatus } from '@/types/campaign/enums/MissionStatus';
 import { createContract } from '@/types/campaign/Mission';
 import { Money } from '@/types/campaign/Money';
@@ -87,7 +88,7 @@ function outcome(): ICombatOutcome {
 
 // Newer rules and an unreadable value are inert; absent and 1 are not.
 const INERT = [
-  ['newer rules (3)', 3],
+  ['newer rules', LIFECYCLE_RULES_READER_MAX + 1],
   ['a far-future version', 9],
   ['an unreadable string', 'two'],
   ['an unreadable zero', 0],
@@ -194,6 +195,10 @@ const ALLOWED: Record<string, string> = {
     'pure owner with its own lifecycle policy',
   'lib/campaign/contracts/advanceContract.ts':
     'one contract of the day step; contractProcessor asks the predicate first',
+  'lib/campaign/contracts/contractArrival.ts':
+    'asks the rules owner, which knows no rule of a newer contract',
+  'lib/starmap/starmapTravelPreview.ts':
+    'warns about leaving a contract; asks the rules owner; never writes',
   'lib/campaign/authority/signedContractBody.ts':
     'signs an accepted offer; the accept command refuses an inert one, and co-op refuses a campaign that holds one',
   'lib/campaign/encounter/battleOpponents.ts':

@@ -2,6 +2,7 @@ import type { IRepairBayItem } from '@/types/campaign/CampaignInventory';
 import type { ICampaignRosterEntry } from '@/types/campaign/CampaignRosterEntry';
 import type { IRosterUnitProjection } from '@/types/campaign/RosterUnitProjection';
 
+import { stagedContract } from '@/lib/campaign/contracts/__tests__/contractCompletion.fixtures';
 import { readyCanonicalCatalog } from '@/lib/campaign/readiness/canonicalCatalogAdmission';
 import { buildMissionReadinessProjection } from '@/lib/campaign/readiness/missionReadinessProjection';
 import { CampaignPilotStatus } from '@/types/campaign/CampaignPilotStatus';
@@ -67,6 +68,35 @@ const mission = createMission({
 const readyCatalog = readyCanonicalCatalog(['atlas-as7-d']);
 
 describe('buildMissionReadinessProjection', () => {
+  it('launches nothing for a contract before its first day', () => {
+    const contract = {
+      ...stagedContract(),
+      systemId: 'Dieron',
+      lifecycleRulesVersion: 3,
+      startDate: '3025-01-19T00:00:00.000Z',
+    };
+    const on = (day: string) =>
+      buildMissionReadinessProjection({
+        campaignId: 'campaign-1',
+        mission: contract,
+        today: new Date(`${day}T00:00:00.000Z`),
+        units: [makeUnit()],
+        pilots: [makePilot()],
+        catalog: readyCatalog,
+      });
+    expect(on('3025-01-18')).toMatchObject({
+      canLaunch: false,
+      unresolvedBlockers: [
+        {
+          code: 'contract_not_started',
+          message:
+            'This contract has not started. Its battles come once the company is at Dieron.',
+        },
+      ],
+    });
+    expect(on('3025-01-19').canLaunch).toBe(true);
+  });
+
   it('leaves out who would die in the air, and waits until that is known', () => {
     const units = [makeUnit(), makeUnit({ unitId: 'tank' })];
     const project = (airRefusals: ReadonlyMap<string, string> | null) =>
