@@ -77,10 +77,10 @@ export function registerAppEvents({
     if (windows.length > 0) {
       if (quit === 'closing') return;
       quit = 'closing';
-      for (const window of windows) window.close();
       setTimeout(() => {
         for (const window of BrowserWindow.getAllWindows()) window.destroy();
       }, CLOSE_TIMEOUT_MS).unref?.();
+      for (const window of windows) window.close();
       return;
     }
     quit = 'stopping';
