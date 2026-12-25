@@ -1,6 +1,7 @@
 import React from 'react';
 
 import { MechLocation } from '@/types/construction';
+import { getLocationAbbreviation } from '@/types/construction/MechConfigurationSystem';
 import {
   getMegaMekStatusColor,
   getMegaMekFrontStatusColor,
@@ -14,7 +15,7 @@ import type { BaseArmorLocationProps } from '../shared/ArmorVariantRenderHelpers
 import type { ResolvedPosition } from '../shared/layout';
 
 import { ArmorLocationInteractionGroup } from '../shared/ArmorLocationInteractionGroup';
-import { getLocationLabel, hasTorsoRear } from '../shared/MechSilhouette';
+import { hasTorsoRear } from '../shared/MechSilhouette';
 
 type MegaMekLocationProps = BaseArmorLocationProps;
 
@@ -366,9 +367,8 @@ export function MegaMekLocation({
   isHovered,
   onClick,
   onHover,
-  configType = 'biped',
 }: MegaMekLocationProps): React.ReactElement {
-  const label = getLocationLabel(location, configType);
+  const label = getLocationAbbreviation(location);
   const showRear = hasTorsoRear(location);
   const isHead = location === MechLocation.HEAD;
   const values = resolveMegaMekArmorValues(data);
