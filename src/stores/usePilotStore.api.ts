@@ -332,6 +332,14 @@ export function markUnsavedPilotAwards(ids: Iterable<string>): void {
   for (const id of ids) awardChange(id).unsaved = true;
 }
 
+/** Waits for the award saves that are out; false when one failed. */
+export async function pilotAwardsSaved(): Promise<boolean> {
+  const saves = await Promise.all(
+    Array.from(awardSaves.values(), ({ save }) => save ?? true),
+  );
+  return saves.every(Boolean);
+}
+
 /** The day that granted these pilots awards was rolled back. */
 export function clearUnsavedPilotAwards(ids: Iterable<string>): void {
   for (const id of ids) {

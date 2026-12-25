@@ -31,6 +31,8 @@ import { useCampaignRosterStore } from '@/stores/campaign/useCampaignRosterStore
 import { useCampaignStore as getCampaignStore } from '@/stores/campaign/useCampaignStore';
 import { withBattleQueueAttached } from '@/stores/campaign/useCampaignStore.persistence';
 
+import { BattleCorrectionHistory } from './BattleCorrectionHistory';
+import { BattleCorrectionPanel } from './BattleCorrectionPanel';
 import {
   buildRepairCompletionCommand,
   buildSalvageProcessedCommand,
@@ -457,6 +459,11 @@ export function GmCampaignInterventionControlPlane({
 
       {view.manualTakeover ? (
         <ManualTakeoverPanel manualTakeover={view.manualTakeover} />
+      ) : null}
+
+      <BattleCorrectionPanel campaign={campaign} />
+      {campaign.battleCorrections?.length ? (
+        <BattleCorrectionHistory corrections={campaign.battleCorrections} />
       ) : null}
 
       <div className="grid grid-cols-1 gap-4 xl:grid-cols-2">

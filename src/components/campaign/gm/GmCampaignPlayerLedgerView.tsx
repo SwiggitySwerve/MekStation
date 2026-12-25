@@ -4,6 +4,7 @@ import type { ICampaign } from '@/types/campaign/Campaign';
 
 import { Card } from '@/components/ui';
 
+import { BattleCorrectionHistory } from './BattleCorrectionHistory';
 import {
   buildPersistedCampaignEventRows,
   GM_ACTOR_ID,
@@ -50,6 +51,10 @@ export function GmCampaignPlayerLedgerView({
           This mirror shows player-visible ledger effects only.
         </p>
       </Card>
+
+      {campaign.battleCorrections?.length ? (
+        <BattleCorrectionHistory corrections={campaign.battleCorrections} />
+      ) : null}
 
       <LedgerProjection
         title="Player Action Log"
