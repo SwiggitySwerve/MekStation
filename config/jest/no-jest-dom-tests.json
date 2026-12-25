@@ -4216,6 +4216,7 @@
   "src/lib/campaign/readiness/__tests__/useCombatCatalog.test.tsx",
   "src/lib/campaign/readiness/__tests__/useReadinessAuthority.test.tsx",
   "src/lib/encounters/__tests__/encounterRouteIdentity.test.ts",
+  "src/lib/encounters/__tests__/playRunsInWorker.test.ts",
   "src/lib/multiplayer/client/__tests__/commitGmCombatRewind.test.ts",
   "src/lib/multiplayer/client/__tests__/matchDraft.test.ts",
   "src/lib/multiplayer/client/__tests__/playerToken.test.ts",
