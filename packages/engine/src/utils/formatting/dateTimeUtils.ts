@@ -3,14 +3,10 @@
 /**
  * Format number with locale-specific thousands separators
  * @param num - Number to format
- * @param locale - Locale string (defaults to 'en-US')
  * @returns Formatted string with separators
  */
-export function formatNumberWithSeparators(
-  num: number,
-  locale = 'en-US',
-): string {
-  return num.toLocaleString(locale);
+export function formatNumberWithSeparators(num: number): string {
+  return num.toLocaleString('en-US');
 }
 
 // =============================================================================

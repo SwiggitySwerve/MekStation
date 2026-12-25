@@ -31,6 +31,8 @@ import {
 import { EngineType } from '@/types/construction/EngineType';
 import { TechBase } from '@/types/enums/TechBase';
 import { battleArmorEquipmentBlock } from '@/utils/construction/battlearmor/sourceEquipment';
+import { sidedEquipmentId } from '@/utils/construction/contractBVUnitAdapter';
+import { resolveVehicleTechSide } from '@/utils/construction/vehicle/introYear';
 import { isEquipmentLocationCode } from '@/utils/equipment/equipmentLocations';
 import { isPpcWeapon } from '@/utils/gameplay/gameState/switchedEquipmentState';
 import { WEAPON_QUIRK_IDS } from '@/utils/gameplay/quirkModifiers/catalog';
@@ -274,7 +276,8 @@ function rowIsIn(
 /**
  * On a vehicle, aircraft or squad the slot counts the unit file's equipment of
  * that location, and the row there must be the named weapon (Entity.java
- * `assignWeaponQuirk`). Battle weapons are numbered per weapon in row order.
+ * `assignWeaponQuirk`). Battle weapons are numbered per weapon in row order; a
+ * vehicle's LRT or SRT goes by the id of its own side's launcher.
  * A quirk the family cannot use is left out. Only aerospace fighters and Small
  * Craft keep heat (Entity.java:6046-6047, ConvFighter.java:85). Stable Weapon
  * eases only a ground run (ComputeAbilityMods.java:87-89), which a VTOL, a
@@ -290,6 +293,9 @@ function rowWeaponQuirks(
     (UNIT_DEFINITION_FAMILIES[family].unitTypes as readonly string[]).includes(
       fullUnit.unitType,
     );
+  const { clan } = resolveVehicleTechSide({
+    techBase: fullUnit.techBase ?? '',
+  });
   const byId = weaponQuirksById(fullUnit, ({ location, slot, weapon }) => {
     const row = rows.filter((entry) =>
       rowIsIn(entry, location, types('battlearmor')),
@@ -303,8 +309,10 @@ function rowWeaponQuirks(
         (entry) =>
           !entry.isAmmo && canonicalizeWeaponId(entry.id) === canonical,
       ).length;
-    const id = `${fullUnit.id}-${canonical}-${nth}`;
-    return weapons.some((candidate) => candidate.id === id) ? id : undefined;
+    const sided = canonicalizeWeaponId(sidedEquipmentId(row.id, clan));
+    return [canonical, sided]
+      .map((name) => `${fullUnit.id}-${name}-${nth}`)
+      .find((id) => weapons.some((candidate) => candidate.id === id));
   });
   const keepsHeat =
     types('aerospace') && !/conventional/i.test(fullUnit.unitType);

@@ -8,18 +8,11 @@ import type {
 } from './types';
 
 import {
-  applyDamageToLocationCore,
+  applyDamageToLocation,
   applyInternalDamageToLocation,
 } from './locationApplication';
 
-export function applyDamageToLocation(
-  state: IUnitDamageState,
-  location: CombatLocation,
-  damage: number,
-  hitKind?: ArmorHitKind,
-): ILocationDamageResult {
-  return applyDamageToLocationCore(state, location, damage, hitKind);
-}
+export { applyDamageToLocation };
 
 /** Apply damage location by location while the last one passes some on. */
 function applyWithTransfer(

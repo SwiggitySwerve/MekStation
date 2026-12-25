@@ -68,7 +68,6 @@ const FALLBACK_WEAPON_BV: Record<string, { bv: number; heat: number }> = {
   issmallxpulselaser: { bv: 21, heat: 3 },
   ismediumxpulselaser: { bv: 71, heat: 6 },
   islargexpulselaser: { bv: 178, heat: 14 },
-  // MOVED to CATALOG_BV_OVERRIDES (normalizeEquipmentId maps 'ppcp' → 'ppc', resolving with wrong heat=10)
   'heavy-rifle': { bv: 91, heat: 4 },
   isheavyrifle: { bv: 91, heat: 4 },
   'medium-rifle': { bv: 35, heat: 2 },

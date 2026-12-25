@@ -470,9 +470,5 @@ export function GmRewindPreviewDialog({
     </div>
   );
 
-  // Server render has no <body> to portal into; the dialog only opens after
-  // a click, so this branch is the SSR guard rather than a live layout.
-  return typeof document === 'undefined'
-    ? overlay
-    : createPortal(overlay, document.body);
+  return createPortal(overlay, document.body);
 }

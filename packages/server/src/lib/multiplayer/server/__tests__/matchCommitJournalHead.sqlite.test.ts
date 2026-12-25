@@ -42,9 +42,9 @@ import { SQLiteEventHistoryBranchStore } from '@/lib/events/journal/SQLiteEventH
 import { SQLiteEventHistoryCorrectionLeaseStore } from '@/lib/events/journal/SQLiteEventHistoryCorrectionLeaseStore';
 import { MATCH_BASELINE_BRANCH_ID as LIVE_BRANCH } from '@/lib/multiplayer/server/matchAuthorityBaseline';
 import {
-  _resetProcessShadowStatsForTests,
+  _resetJournalMirrorFailuresForTests,
   _setCombatJournalAuthorityModeForTests,
-  getProcessShadowMismatchCount,
+  getJournalMirrorFailureCount,
 } from '@/lib/multiplayer/server/matchJournalAuthority';
 import {
   getSQLiteService,
@@ -228,7 +228,7 @@ async function seedThenRewind(): Promise<string> {
   // Revision N is sequence N-1, so the kept revision is also the first
   // discarded sequence - the number the rebuild hands the store.
   await store!.supersedeFrom!(MATCH_ID, CUT_REVISION, AT);
-  _resetProcessShadowStatsForTests();
+  _resetJournalMirrorFailuresForTests();
   return activated.branchId;
 }
 
@@ -287,7 +287,7 @@ describe('the expected revision for a commit comes from the journal head', () =>
     expect(headRevisionOf(branchId)).toBe(2);
     // A mirrored batch is not a mismatch: the tripwire S6 consults must
     // stay clean or no parity claim is possible later.
-    expect(getProcessShadowMismatchCount()).toBe(0);
+    expect(getJournalMirrorFailureCount()).toBe(0);
   });
 
   it('appends at the head when the match log has run ahead of it', async () => {
@@ -296,7 +296,7 @@ describe('the expected revision for a commit comes from the journal head', () =>
     // log that never crossed the batch boundary the mirror hooks, so
     // the store's next sequence is 3 while the head is still at 2.
     await store!.appendEvent(MATCH_ID, event(2));
-    _resetProcessShadowStatsForTests();
+    _resetJournalMirrorFailuresForTests();
 
     const ahead = await store!.appendCommandBatch!(MATCH_ID, {
       ...batch(),
@@ -315,7 +315,7 @@ describe('the expected revision for a commit comes from the journal head', () =>
       [1, 2, 3].map((revision) => `${LIVE_BRANCH}@${revision}`),
     );
     expect(journalRows().at(-1)?.eventId).toBe('cmd-ahead:0');
-    expect(getProcessShadowMismatchCount()).toBe(0);
+    expect(getJournalMirrorFailureCount()).toBe(0);
   });
 });
 

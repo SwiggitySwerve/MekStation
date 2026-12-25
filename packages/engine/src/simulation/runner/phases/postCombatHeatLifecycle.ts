@@ -2,7 +2,6 @@ import { getShutdownTN, HEAT_THRESHOLDS } from '@/constants/heat';
 import {
   GameEventType,
   GamePhase,
-  type IComponentDamageState,
   type IGameState,
   type IUnitGameState,
 } from '@/types/gameplay';
@@ -28,9 +27,7 @@ import type { IWeapon } from '../../ai/types';
 import type { IHeatEmissionContext } from './postCombatHeatAccounting';
 
 import { applyHeatInducedAmmoExplosions } from './heatAmmoExplosions';
-import { applyRunnerHeatPilotDamage } from './heatPilotDamage';
 import { queueRunnerShutdownPSR } from './heatShutdownPsr';
-import { applyRunnerStartupAttempt } from './heatStartup';
 import { applyRunnerCombatLog } from './runnerUnitFall';
 import { createGameEvent } from './utils';
 import { createWeaponAttackManifestResolver } from './weaponAttackManifest';
@@ -57,29 +54,6 @@ export function wakePilotIfConsciousnessReturns(options: {
     );
     return roll.awake ? wokenPilot(now, roll.crewRole) : now;
   }, unit);
-}
-
-export function applyHeatStartup(options: {
-  readonly unit: IUnitGameState;
-  readonly unitId: string;
-  readonly heat: number;
-  readonly turn: number;
-  readonly hotDogTargetNumberModifier: number;
-  readonly emission: IHeatEmissionContext | undefined;
-}): IUnitGameState {
-  const { emission, heat, hotDogTargetNumberModifier, turn, unit, unitId } =
-    options;
-
-  return applyRunnerStartupAttempt({
-    unit,
-    unitId,
-    heat,
-    turn,
-    events: emission?.events,
-    gameId: emission?.gameId,
-    d6Roller: emission?.d6Roller,
-    hotDogTargetNumberModifier,
-  });
 }
 
 export function applyHeatShutdownCheck(options: {
@@ -195,41 +169,6 @@ export function applyHeatAmmoExplosions(options: {
     optionalRules: options.optionalRules,
   });
   return { state, unit: entryAt(state.units, unitId) };
-}
-
-export function applyHeatPilotDamage(options: {
-  readonly unit: IUnitGameState;
-  readonly unitId: string;
-  readonly heat: number;
-  readonly turn: number;
-  readonly componentDamage: IComponentDamageState;
-  readonly hotDogTargetNumberModifier: number;
-  readonly maxTechHeatScale?: boolean;
-  readonly emission: IHeatEmissionContext | undefined;
-}): IUnitGameState {
-  const {
-    componentDamage,
-    emission,
-    heat,
-    hotDogTargetNumberModifier,
-    maxTechHeatScale,
-    turn,
-    unit,
-    unitId,
-  } = options;
-
-  return applyRunnerHeatPilotDamage({
-    unit,
-    unitId,
-    heat,
-    lifeSupportHits: componentDamage.lifeSupport ?? 0,
-    turn,
-    events: emission?.events,
-    gameId: emission?.gameId,
-    d6Roller: emission?.d6Roller,
-    hotDogTargetNumberModifier,
-    maxTechHeatScale,
-  });
 }
 
 /** The critical hit of the advanced heat scale, as in a player's battle. */

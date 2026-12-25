@@ -21,7 +21,6 @@ import { EquipmentCategory } from '@/types/equipment';
 import { UnitType } from '@/types/unit/BattleMechInterfaces';
 import { FIELD_GUN_CATALOG } from '@/utils/construction/infantry/fieldGuns';
 import { getInfantryWeaponTable } from '@/utils/construction/infantry/weaponTable';
-import { isProtoMechCatalogEquipment } from '@/utils/construction/protomech/equipmentLegality';
 import { equipmentTechLabel } from '@/utils/equipment/equipmentTechSide';
 
 jest.mock('@/services/equipment/EquipmentFileReader', () => ({
@@ -83,11 +82,7 @@ describe('rows a player cannot tell apart', () => {
   ].map((unitType) => [unitType, 0]);
 
   it.each(browsers)('in the %s equipment browser', (unitType) => {
-    const offered = lookup.getBrowserEquipment(unitType);
-    const candidates =
-      unitType === UnitType.PROTOMECH
-        ? offered.filter(isProtoMechCatalogEquipment)
-        : offered;
+    const candidates = lookup.getBrowserEquipment(unitType);
     const rows = sharedNames(candidates);
     (useEquipmentBrowser as jest.Mock).mockReturnValue({
       candidates,

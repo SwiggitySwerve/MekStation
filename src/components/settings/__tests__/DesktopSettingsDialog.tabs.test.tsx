@@ -218,7 +218,27 @@ describe('settings the desktop app does not read', () => {
       screen.queryByLabelText('Default Save Directory'),
     ).not.toBeInTheDocument();
     expect(screen.queryByLabelText('Data Directory')).not.toBeInTheDocument();
-    expect(screen.queryByLabelText(/developer tools/i)).not.toBeInTheDocument();
+  });
+});
+
+describe('the developer tools setting', () => {
+  it.each([false, true])('shows and changes it from %s', (enableDevTools) => {
+    render(
+      <AdvancedTab
+        {...props}
+        localSettings={{ ...settings, enableDevTools }}
+      />,
+    );
+    const box = screen.getByRole<HTMLInputElement>('checkbox', {
+      name: /Developer Tools/,
+    });
+    expect(box.checked).toBe(enableDevTools);
+
+    fireEvent.click(box);
+    expect(props.updateLocalSetting).toHaveBeenCalledWith(
+      'enableDevTools',
+      !enableDevTools,
+    );
   });
 });
 

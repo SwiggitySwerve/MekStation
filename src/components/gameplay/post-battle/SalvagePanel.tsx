@@ -15,8 +15,8 @@ import React from 'react';
 
 import { Badge } from '@/components/ui/Badge';
 import { Card, CardSection } from '@/components/ui/Card';
-import { KindSign } from '@/components/ui/LogKind';
-import { wholeCBills } from '@/types/campaign/Money';
+import { KindSign, LogMoney } from '@/components/ui/LogKind';
+import { formatCBills } from '@/types/campaign/Money';
 import {
   DamageLevel,
   type ISalvageCandidate,
@@ -30,11 +30,7 @@ export interface SalvagePanelProps {
 
 /** A whole C-bill amount, with the C-bills sign beside it. */
 function Amount({ value }: { readonly value: number }): React.ReactElement {
-  return (
-    <>
-      {wholeCBills(value)} <KindSign kind="cbills" word="CB" />
-    </>
-  );
+  return <LogMoney text={formatCBills(value)} />;
 }
 
 function dispositionBadgeVariant(
@@ -108,8 +104,8 @@ function CandidateRow({
           <KindSign kind="salvage" word="recovery" />
         </div>
       </div>
-      <div className="text-right">
-        <div className="text-text-theme-primary font-mono text-sm">
+      <div className="shrink-0 text-right">
+        <div className="text-text-theme-primary text-sm whitespace-nowrap tabular-nums">
           <Amount value={candidate.recoveredValue} />
         </div>
         <Badge
@@ -165,7 +161,7 @@ export function SalvagePanel({
           <div className="bg-surface-raised/30 rounded-md p-3">
             <div className="text-text-theme-secondary text-xs">{COMPANY}</div>
             <div
-              className="mt-1 font-mono text-emerald-400"
+              className="mt-1 whitespace-nowrap text-emerald-400 tabular-nums"
               data-testid="salvage-total-mercenary"
             >
               <Amount value={report.totalValueMercenary} />
@@ -174,7 +170,7 @@ export function SalvagePanel({
           <div className="bg-surface-raised/30 rounded-md p-3">
             <div className="text-text-theme-secondary text-xs">{EMPLOYER}</div>
             <div
-              className="mt-1 font-mono text-cyan-400"
+              className="mt-1 whitespace-nowrap text-cyan-400 tabular-nums"
               data-testid="salvage-total-employer"
             >
               <Amount value={report.totalValueEmployer} />

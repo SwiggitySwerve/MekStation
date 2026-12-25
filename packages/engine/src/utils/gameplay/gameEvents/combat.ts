@@ -282,15 +282,8 @@ export function createAttackResolvedEvent(
   };
 }
 
-interface ICreateAttackInvalidEventInput extends ICombatEventContext {
-  readonly attackerId: string;
-  readonly targetId: string;
-  readonly reason: IAttackInvalidPayload['reason'];
-  readonly weaponId?: string;
-  readonly details?: string;
-}
-
-type AttackInvalidLegacyArgs = [
+export function createAttackInvalidEvent(
+  gameId: string,
   sequence: number,
   turn: number,
   attackerId: string,
@@ -298,42 +291,7 @@ type AttackInvalidLegacyArgs = [
   reason: IAttackInvalidPayload['reason'],
   weaponId?: string,
   details?: string,
-];
-
-function attackInvalidInput(
-  input: ICreateAttackInvalidEventInput | string,
-  legacy: [] | AttackInvalidLegacyArgs,
-): ICreateAttackInvalidEventInput {
-  if (typeof input !== 'string') return input;
-  const args = legacy as AttackInvalidLegacyArgs;
-  const [sequence, turn, attackerId, targetId, reason, weaponId, details] =
-    args;
-  return {
-    gameId: input,
-    sequence,
-    turn,
-    attackerId,
-    targetId,
-    reason,
-    weaponId,
-    details,
-  };
-}
-
-export function createAttackInvalidEvent(
-  input: ICreateAttackInvalidEventInput | string,
-  ...legacy: [] | AttackInvalidLegacyArgs
 ): IGameEvent {
-  const {
-    attackerId,
-    details,
-    gameId,
-    reason,
-    sequence,
-    targetId,
-    turn,
-    weaponId,
-  } = attackInvalidInput(input, legacy);
   const payload: IAttackInvalidPayload = {
     attackerId,
     targetId,

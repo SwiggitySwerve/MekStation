@@ -15,7 +15,6 @@ import {
 import { GameSide } from '@/types/gameplay/GameSessionInterfaces';
 
 import { campaignDayStores } from '../../__tests__/campaignDayStores.test-helpers';
-import { subscribeToContractFulfilled } from '../../contractFulfillmentBus';
 import { contractProcessor } from '../contractProcessor';
 import { applyPostBattle } from '../postBattleProcessor';
 import { applyContractDelta } from '../postBattleProcessor.helpers';
@@ -108,47 +107,39 @@ describe.each([
 
 it('settles FAILED once and ignores a later SUCCESS result with no second payment', () => {
   const contract = testContract();
-  const fulfilled = jest.fn();
-  const unsubscribe = subscribeToContractFulfilled(fulfilled);
-  try {
-    const failed = applyPostBattle(
-      outcome('match-loss', GameSide.Opponent),
-      campaignFor(contract),
-      campaignDayStores,
-    );
-    const settledContract = failed.campaign.missions.get(contract.id);
-    expect(settledContract?.status).toBe(MissionStatus.FAILED);
-    expect(failed.campaign.finances.balance.amount).toBe(450);
-    expect(failed.campaign.finances.transactions).toHaveLength(1);
-    expect(fulfilled).toHaveBeenCalledTimes(1);
+  const failed = applyPostBattle(
+    outcome('match-loss', GameSide.Opponent),
+    campaignFor(contract),
+    campaignDayStores,
+  );
+  const settledContract = failed.campaign.missions.get(contract.id);
+  expect(settledContract?.status).toBe(MissionStatus.FAILED);
+  expect(failed.campaign.finances.balance.amount).toBe(450);
+  expect(failed.campaign.finances.transactions).toHaveLength(1);
 
-    const laterWin = applyPostBattle(
-      outcome('match-win'),
-      failed.campaign,
-      campaignDayStores,
-    );
+  const laterWin = applyPostBattle(
+    outcome('match-win'),
+    failed.campaign,
+    campaignDayStores,
+  );
 
-    expect(laterWin.campaign.finances.balance.amount).toBe(450);
-    expect(laterWin.campaign.finances).toBe(failed.campaign.finances);
-    expect(laterWin.campaign.missions.get(contract.id)).toBe(settledContract);
-    expect(laterWin.campaign.missions.get(contract.id)?.status).toBe(
-      MissionStatus.FAILED,
-    );
-    expect(laterWin.campaign.processedFulfilledContractIds).toEqual([
-      contract.id,
-    ]);
-    expect(laterWin.campaign.processedBattleIds).toEqual([
-      'match-loss',
-      'match-win',
-    ]);
-    expect(laterWin.summary.skippedDuplicate).toBe(false);
-    expect(laterWin.events.map((event) => event.type)).toEqual([
-      'post_battle_applied',
-    ]);
-    expect(fulfilled).toHaveBeenCalledTimes(1);
-  } finally {
-    unsubscribe();
-  }
+  expect(laterWin.campaign.finances.balance.amount).toBe(450);
+  expect(laterWin.campaign.finances).toBe(failed.campaign.finances);
+  expect(laterWin.campaign.missions.get(contract.id)).toBe(settledContract);
+  expect(laterWin.campaign.missions.get(contract.id)?.status).toBe(
+    MissionStatus.FAILED,
+  );
+  expect(laterWin.campaign.processedFulfilledContractIds).toEqual([
+    contract.id,
+  ]);
+  expect(laterWin.campaign.processedBattleIds).toEqual([
+    'match-loss',
+    'match-win',
+  ]);
+  expect(laterWin.summary.skippedDuplicate).toBe(false);
+  expect(laterWin.events.map((event) => event.type)).toEqual([
+    'post_battle_applied',
+  ]);
 });
 
 /** Ends the contract from seed after seed; how often each led to an offer. */

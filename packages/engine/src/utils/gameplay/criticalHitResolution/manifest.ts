@@ -6,11 +6,7 @@ import { GyroType, getGyroDefinition } from '@/types/construction/GyroType';
 import { ActuatorType } from '@/types/construction/MechConfigurationSystem';
 import { getEngineCTSlots } from '@/utils/construction/engineCalculations';
 
-import type {
-  CombatLocation,
-  CriticalSlotManifest,
-  ICriticalSlotEntry,
-} from './types';
+import type { CriticalSlotManifest, ICriticalSlotEntry } from './types';
 
 /** Intact engine or gyro slots, numbered from `start`. */
 const fixedSlots = (
@@ -132,19 +128,6 @@ export function buildCriticalSlotManifest(
   }
 
   return result;
-}
-
-export function normalizeLocation(location: CombatLocation): string {
-  switch (location) {
-    case 'center_torso_rear':
-      return 'center_torso';
-    case 'left_torso_rear':
-      return 'left_torso';
-    case 'right_torso_rear':
-      return 'right_torso';
-    default:
-      return location;
-  }
 }
 
 /** The manifest with the slot a critical hit destroyed marked so. */

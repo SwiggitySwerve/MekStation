@@ -44,9 +44,9 @@ import { DurableMatchStore } from '@/lib/multiplayer/server/DurableMatchStore';
 import { type IMatchMeta } from '@/lib/multiplayer/server/IMatchStore';
 import { MATCH_BASELINE_BRANCH_ID } from '@/lib/multiplayer/server/matchAuthorityBaseline';
 import {
-  _resetProcessShadowStatsForTests,
+  _resetJournalMirrorFailuresForTests,
   _setCombatJournalAuthorityModeForTests,
-  getProcessShadowMismatchCount,
+  getJournalMirrorFailureCount,
 } from '@/lib/multiplayer/server/matchJournalAuthority';
 import { foldMatchSession } from '@/lib/multiplayer/server/MatchSessionProjector';
 import { recoverServerInteractiveSession } from '@/lib/multiplayer/server/matchUnitBootstrap';
@@ -153,13 +153,13 @@ describe('matchJournalBranchSegmentReader (U21)', () => {
       capabilityDb: () => getSQLiteService().getDatabase(),
     });
     _setCombatJournalAuthorityModeForTests('enabled');
-    _resetProcessShadowStatsForTests();
+    _resetJournalMirrorFailuresForTests();
   });
 
   afterEach(async () => {
     // Restored first so no later suite inherits the mode.
     _setCombatJournalAuthorityModeForTests(null);
-    _resetProcessShadowStatsForTests();
+    _resetJournalMirrorFailuresForTests();
     store.close();
     resetSQLiteService();
     await rm(dir, { recursive: true, force: true, maxRetries: 3 });
@@ -204,8 +204,8 @@ describe('matchJournalBranchSegmentReader (U21)', () => {
       branchId: MATCH_BASELINE_BRANCH_ID,
       revision: HEAD_REVISION,
     });
-    // A mirror refusal is recorded on the shadow tripwire, never thrown.
-    expect(getProcessShadowMismatchCount()).toBe(0);
+    // A mirror refusal here is counted, never thrown.
+    expect(getJournalMirrorFailureCount()).toBe(0);
     return store.getEvents(MATCH_ID);
   }
 
@@ -336,7 +336,7 @@ describe('matchJournalBranchSegmentReader (U21)', () => {
       });
 
       expect(next.kind).toBe('committed');
-      expect(getProcessShadowMismatchCount()).toBe(0);
+      expect(getJournalMirrorFailureCount()).toBe(0);
       expect(liveHead()).toMatchObject({
         branchId: result.activatedBranchId,
         revision: TARGET_REVISION + 1,

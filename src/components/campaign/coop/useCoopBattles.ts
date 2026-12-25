@@ -7,6 +7,7 @@ import {
   type CoopBattle,
 } from '@/lib/campaign/coop/coopBattles';
 import { readCoopCampaignToken } from '@/lib/campaign/coop/coopCampaignAuthTokenStore';
+import { readGuestCampaignAgain } from '@/stores/campaign/coopCampaignProjection';
 import { useCampaignPersistenceStore } from '@/stores/campaign/useCampaignPersistenceStore';
 import { getCoopMatchId } from '@/types/campaign/CoopSession';
 
@@ -47,8 +48,8 @@ export function useCoopBattles(
       );
       seen.current = next;
       setBattles(next);
-      const saved = useCampaignPersistenceStore.getState();
-      if (counted && !saved.dirty) await saved.loadCampaign(campaignId);
+      const { dirty } = useCampaignPersistenceStore.getState();
+      if (counted && !dirty) await readGuestCampaignAgain(campaignId);
     } catch {
       return;
     }

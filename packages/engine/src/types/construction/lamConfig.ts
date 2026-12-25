@@ -1,11 +1,9 @@
 import type { IMechConfigurationDefinition } from './MechConfigTypes';
 
-import { createStandardTorsoLocationDefinitions } from './bipedConfig';
 import {
-  createLocationDef,
-  ARM_ACTUATORS,
-  LEG_ACTUATORS,
-} from './mechConfigHelpers';
+  createBipedLimbDefinitions,
+  createStandardTorsoLocationDefinitions,
+} from './bipedConfig';
 import { MechConfiguration, MechLocation, LAMMode } from './MechConfigTypes';
 
 /** Native subtype shared by construction and BV; retain legacy exact matching. */
@@ -73,26 +71,7 @@ export const LAM_CONFIGURATION: IMechConfigurationDefinition = {
   description: 'Transformable BattleMech capable of flight (max 55 tons)',
   locations: [
     ...createStandardTorsoLocationDefinitions(),
-    createLocationDef(MechLocation.LEFT_ARM, 'Left Arm', 'LA', 12, {
-      isLimb: true,
-      actuators: ARM_ACTUATORS,
-      transfersTo: MechLocation.LEFT_TORSO,
-    }),
-    createLocationDef(MechLocation.RIGHT_ARM, 'Right Arm', 'RA', 12, {
-      isLimb: true,
-      actuators: ARM_ACTUATORS,
-      transfersTo: MechLocation.RIGHT_TORSO,
-    }),
-    createLocationDef(MechLocation.LEFT_LEG, 'Left Leg', 'LL', 6, {
-      isLimb: true,
-      actuators: LEG_ACTUATORS,
-      transfersTo: MechLocation.LEFT_TORSO,
-    }),
-    createLocationDef(MechLocation.RIGHT_LEG, 'Right Leg', 'RL', 6, {
-      isLimb: true,
-      actuators: LEG_ACTUATORS,
-      transfersTo: MechLocation.RIGHT_TORSO,
-    }),
+    ...createBipedLimbDefinitions(),
   ],
   mountingRules: [],
   prohibitedEquipment: [

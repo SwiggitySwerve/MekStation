@@ -92,3 +92,27 @@ it('names a closed contract', () => {
   );
   screen.getByText('Hold the Line');
 });
+
+it('shows the salvage of a day in whole C-bills', () => {
+  render(
+    <DailyBattleAuditFeed
+      entries={[
+        {
+          date: '3025-02-03',
+          matches: [],
+          matchesProcessed: 1,
+          totalXpAwarded: 0,
+          pilotsWounded: 0,
+          pilotsKia: 0,
+          pilotsMia: 0,
+          salvageValueSecured: 1234567.5,
+          repairTicketsCreated: 0,
+          contractsClosed: [],
+        },
+      ]}
+    />,
+  );
+  expect(screen.getByTestId('audit-entry-3025-02-03')).toHaveTextContent(
+    '1,234,568 C-bills',
+  );
+});

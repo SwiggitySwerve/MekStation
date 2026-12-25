@@ -37,7 +37,7 @@ const REFUSAL_LINE =
 
 /**
  * Every game master order ends with it. The corner panel says it once in its
- * title, and a phone has no room for ten of them.
+ * title, and a phone has no room to repeat it.
  */
 const GM_SUFFIX = ' (GM)';
 

@@ -60,6 +60,15 @@ it.each([
   },
 );
 
+// meks/Golden Century/Night Hawk NTK-2Q-EC.mtf: listed once, mounted once.
+it('reads a listed prototype laser and its slot as one mount', () => {
+  const { unit } = parse(
+    'Left Arm:\nCLERMediumLaserPrototype',
+    'Prototype ER Medium Laser (CP), Left Arm',
+  );
+  expect(unit?.equipment).toHaveLength(1);
+});
+
 it('loads one complete Cudgel Mace from criticals with no summary', () => {
   expect(
     parse(`Left Arm:\n${Array(8).fill('Mace').join('\n')}`).unit?.equipment,
@@ -151,7 +160,6 @@ it('gives a split weapon the slots of the location its list names', () => {
 
 // ISSRM4OS.java:50, CLStreakSRM4OS.java:62: battle armor and both technologies
 // have a launcher of the same name; the critical slot says which one it is.
-// Streak SRM 4 (OS) already names the Clan launcher, so its slot adds nothing.
 it.each([
   ['SRM 4 (OS)', 'ISSRM4OS', 'issrm4os-registry', { slots: [0] }],
   [
@@ -160,7 +168,7 @@ it.each([
     'isstreaksrm2os-registry',
     { slots: [0] },
   ],
-  ['Streak SRM 4 (OS)', 'CLStreakSRM4 (OS)', 'streaksrm4-os', {}],
+  ['Streak SRM 4 (OS)', 'CLStreakSRM4 (OS)', 'streaksrm4-os', { slots: [0] }],
   [
     'Streak SRM 2 (I-OS)',
     'CLStreakSRM2 (IOS)',
@@ -195,5 +203,11 @@ it('keeps cold-parser artillery and apostrophized mortar summary aliases', () =>
       'Left Arm:\nClan Mech Mortar-8\nClan Mech Mortar-8\nClan Mech Mortar-8',
       "'Mech Mortar 8, Left Arm",
     ).unit?.equipment,
-  ).toEqual([{ id: "'mech-mortar-8", location: 'LEFT_ARM' }]);
+  ).toEqual([
+    {
+      id: 'clan-mech-mortar-8-registry',
+      location: 'LEFT_ARM',
+      slots: [0, 1, 2],
+    },
+  ]);
 });

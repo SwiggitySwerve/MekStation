@@ -1,8 +1,8 @@
 import type { IMechConfigurationDefinition } from './MechConfigTypes';
 
 import { createStandardTorsoLocationDefinitions } from './bipedConfig';
-import { createLocationDef, LEG_ACTUATORS } from './mechConfigHelpers';
 import { MechConfiguration, MechLocation } from './MechConfigTypes';
+import { createQuadLegDefinitions } from './quadConfig';
 
 /**
  * QuadVee required equipment definitions
@@ -39,44 +39,7 @@ export const QUADVEE_CONFIGURATION: IMechConfigurationDefinition = {
   description: 'Transformable quad mech capable of vehicle mode',
   locations: [
     ...createStandardTorsoLocationDefinitions(),
-    createLocationDef(
-      MechLocation.FRONT_LEFT_LEG,
-      'Front Left Leg',
-      'FLL',
-      12,
-      {
-        isLimb: true,
-        actuators: LEG_ACTUATORS,
-        transfersTo: MechLocation.LEFT_TORSO,
-      },
-    ),
-    createLocationDef(
-      MechLocation.FRONT_RIGHT_LEG,
-      'Front Right Leg',
-      'FRL',
-      12,
-      {
-        isLimb: true,
-        actuators: LEG_ACTUATORS,
-        transfersTo: MechLocation.RIGHT_TORSO,
-      },
-    ),
-    createLocationDef(MechLocation.REAR_LEFT_LEG, 'Rear Left Leg', 'RLL', 12, {
-      isLimb: true,
-      actuators: LEG_ACTUATORS,
-      transfersTo: MechLocation.LEFT_TORSO,
-    }),
-    createLocationDef(
-      MechLocation.REAR_RIGHT_LEG,
-      'Rear Right Leg',
-      'RRL',
-      12,
-      {
-        isLimb: true,
-        actuators: LEG_ACTUATORS,
-        transfersTo: MechLocation.RIGHT_TORSO,
-      },
-    ),
+    ...createQuadLegDefinitions(),
   ],
   mountingRules: [],
   prohibitedEquipment: [],

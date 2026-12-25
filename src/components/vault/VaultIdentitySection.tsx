@@ -20,11 +20,7 @@ import {
 /**
  * Create identity form for first-time setup
  */
-function CreateIdentityForm({
-  onSuccess,
-}: {
-  onSuccess: () => void;
-}): React.ReactElement {
+function CreateIdentityForm(): React.ReactElement {
   const [displayName, setDisplayName] = useState('');
   const [password, setPassword] = useState('');
   const [confirmPassword, setConfirmPassword] = useState('');
@@ -57,19 +53,9 @@ function CreateIdentityForm({
         return;
       }
 
-      const success = await createIdentity(displayName.trim(), password);
-      if (success) {
-        onSuccess();
-      }
+      await createIdentity(displayName.trim(), password);
     },
-    [
-      displayName,
-      password,
-      confirmPassword,
-      createIdentity,
-      clearError,
-      onSuccess,
-    ],
+    [displayName, password, confirmPassword, createIdentity, clearError],
   );
 
   const displayError = localError || error;
@@ -132,10 +118,8 @@ function CreateIdentityForm({
  */
 function UnlockIdentityForm({
   displayName,
-  onSuccess,
 }: {
   displayName: string;
-  onSuccess: () => void;
 }): React.ReactElement {
   const [password, setPassword] = useState('');
   const reasonId = useId();
@@ -152,10 +136,9 @@ function UnlockIdentityForm({
       const success = await unlockIdentity(password);
       if (success) {
         setPassword('');
-        onSuccess();
       }
     },
-    [password, unlockIdentity, clearError, onSuccess],
+    [password, unlockIdentity, clearError],
   );
 
   return (
@@ -268,13 +251,7 @@ export function VaultIdentitySection(): React.ReactElement {
 
   // No identity - show create form
   if (!hasIdentity) {
-    return (
-      <CreateIdentityForm
-        onSuccess={() => {
-          // Identity created and unlocked
-        }}
-      />
-    );
+    return <CreateIdentityForm />;
   }
 
   // Has identity but locked - show unlock form
@@ -282,9 +259,6 @@ export function VaultIdentitySection(): React.ReactElement {
     return (
       <UnlockIdentityForm
         displayName={publicIdentity?.displayName || 'Unknown'}
-        onSuccess={() => {
-          // Identity unlocked
-        }}
       />
     );
   }

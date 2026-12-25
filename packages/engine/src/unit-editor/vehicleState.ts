@@ -442,19 +442,12 @@ export interface CreateVehicleOptions extends IVehicleAllowanceSourceContext {
 }
 
 /**
- * Generate a unique vehicle ID
- */
-export function generateVehicleId(): string {
-  return generateUUID();
-}
-
-/**
  * Create default vehicle state
  */
 export function createDefaultVehicleState(
   options: CreateVehicleOptions,
 ): VehicleState {
-  const id = options.id ?? generateVehicleId();
+  const id = options.id ?? generateUUID();
   const now = Date.now();
   const unitType = options.unitType ?? UnitType.VEHICLE;
   const motionType =

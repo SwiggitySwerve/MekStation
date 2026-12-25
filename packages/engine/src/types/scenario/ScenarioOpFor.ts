@@ -61,12 +61,6 @@ export interface IOpForGeneratorConfig {
   readonly minLanceSize: number;
   /** Maximum lance size */
   readonly maxLanceSize: number;
-  /** BV floor (stop if below this) */
-  readonly bvFloor: number;
-  /** BV ceiling (stop if above this) */
-  readonly bvCeiling: number;
-  /** Allow combined arms? */
-  readonly allowCombinedArms: boolean;
   /** Weight class restrictions */
   readonly weightClassRestrictions?: readonly string[];
   /** Excluded unit chassis */

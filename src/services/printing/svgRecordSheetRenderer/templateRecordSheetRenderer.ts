@@ -325,9 +325,7 @@ export class TemplateRecordSheetRenderer {
    *
    * Unmounts the off-screen container FIRST — `unmount()` restores the
    * SVG root into the parsed document, so serializing the document is
-   * correct whether or not the renderer was ever mounted. This keeps
-   * the output byte-identical to the pre-refactor mech path (which
-   * serialized `svgDoc` and never mounted).
+   * correct whether or not the renderer was ever mounted.
    */
   getSVGString = (): string => {
     const doc = this.document;

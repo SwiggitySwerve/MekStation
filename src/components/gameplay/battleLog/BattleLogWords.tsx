@@ -50,6 +50,7 @@ const OPENING_SIGNS: Readonly<Record<string, ISign>> = {
   'Ammo explosion': { icon: 'ammo-explosion', className: 'text-red-400' },
   'Minefield exploded': { icon: 'mine', className: 'text-orange-400' },
   Minefield: { icon: 'mine', className: 'text-orange-400' },
+  'Terrain damaged': { icon: 'terrain', className: 'text-orange-400' },
   Jam: { icon: 'jam', className: 'text-amber-400' },
   'Pilot ejected': LOG_KINDS.ejected,
   Withdrawing: LOG_KINDS.withdrawal,
@@ -58,6 +59,7 @@ const OPENING_SIGNS: Readonly<Record<string, ISign>> = {
   Skidded: { icon: 'skid', className: WARNING },
   Sideslipped: { icon: 'sideslip', className: WARNING },
   'Bogged down while moving': { icon: 'bogged', className: WARNING },
+  'Destroyed while moving': { icon: 'destroyed', className: DANGER },
   Stuck: { icon: 'bogged', className: WARNING },
   'Piloting check': { icon: 'pilot', className: MOVE },
   'Control roll': { icon: 'pilot', className: MOVE },
@@ -280,17 +282,19 @@ const SIGN_WORDS = new RegExp(
 export function openingSign(
   text: string,
 ): (ISign & { readonly word: string; readonly rest: string }) | undefined {
-  // Alone, before a colon, comma, dot, bracket, number, "toward" or
-  // "backwards": "Heat Sink destroyed" keeps its words.
+  // Alone, before a colon, comma, dot, bracket, number, hex, "toward"
+  // or "backwards": "Heat Sink destroyed" keeps its words.
   const word = Object.keys(OPENING_SIGNS).find(
     (start) =>
       text.startsWith(start) &&
-      /^(?:$|[:,]| · | \(| \d| toward | (?:partly )?backwards(?:$| · | \())/.test(
+      /^(?:$|[:,]| · | \(| \d| at -?\d| toward | (?:partly )?backwards(?:$| · | \())/.test(
         text.slice(start.length),
       ),
   );
   if (!word) return undefined;
-  const rest = text.slice(word.length).replace(/^(?:[:,]| ·)? /, '');
+  const rest = text
+    .slice(word.length)
+    .replace(/^(?:[:,]| ·| at(?= -?\d))? /, '');
   return { ...OPENING_SIGNS[word], word, rest };
 }
 

@@ -6,7 +6,6 @@ import { GameSide, type IGameSession, type IHexGrid } from '@/types/gameplay';
 
 import {
   buildSessionVisibilityState,
-  buildVisibilityState,
   canPlayerSeeUnit,
   getOwnerIdForSide,
   type VisibilitySessionSource,
@@ -42,42 +41,14 @@ export function buildUnitInfoLookup(
   return lookup;
 }
 
-function isVisibilitySessionSource(
-  value: IGameSession['currentState'] | VisibilitySessionSource,
-): value is VisibilitySessionSource {
-  return 'currentState' in value && 'config' in value;
-}
-
 export function buildGameplayVisibilityState(
   session: VisibilitySessionSource,
   combatGrid: IHexGrid | null,
-): GameplayVisibilityState;
-export function buildGameplayVisibilityState(
-  currentState: IGameSession['currentState'],
-  sideOwners: IGameSession['sideOwners'] | null | undefined,
-  combatGrid: IHexGrid | null,
-  optionalRules?: readonly string[],
-): GameplayVisibilityState;
-export function buildGameplayVisibilityState(
-  sessionOrState: IGameSession['currentState'] | VisibilitySessionSource,
-  sideOwnersOrGrid: IGameSession['sideOwners'] | IHexGrid | null | undefined,
-  combatGrid?: IHexGrid | null,
-  optionalRules?: readonly string[],
 ): GameplayVisibilityState {
-  if (isVisibilitySessionSource(sessionOrState)) {
-    return buildSessionVisibilityState(
-      sessionOrState,
-      (sideOwnersOrGrid as IHexGrid | null | undefined) ?? null,
-    ) as GameplayVisibilityState;
-  }
-
-  return buildVisibilityState(sessionOrState, {
-    sideOwners:
-      (sideOwnersOrGrid as IGameSession['sideOwners'] | null | undefined) ??
-      null,
-    ...(combatGrid ? { grid: combatGrid } : {}),
-    ...(optionalRules !== undefined ? { optionalRules } : {}),
-  }) as GameplayVisibilityState;
+  return buildSessionVisibilityState(
+    session,
+    combatGrid,
+  ) as GameplayVisibilityState;
 }
 
 export function resolveLocalFogPlayerId(

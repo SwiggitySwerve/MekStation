@@ -20,8 +20,10 @@ import {
   KindLogRow,
   KindSign,
   LOG_KINDS,
+  LogMoney,
   type LogKind,
 } from '@/components/ui/LogKind';
+import { formatCBills } from '@/types/campaign/Money';
 
 /** What a day added up to. Only what happened is shown. */
 const TOTALS: readonly (readonly [
@@ -109,7 +111,12 @@ export function DailyBattleAuditFeed({
               const value = total(entry);
               return value === 0 ? null : (
                 <span key={word}>
-                  <KindSign kind={kind} word={word} /> {value.toLocaleString()}
+                  <KindSign kind={kind} word={word} />{' '}
+                  {kind === 'salvage' ? (
+                    <LogMoney text={formatCBills(value)} />
+                  ) : (
+                    value.toLocaleString()
+                  )}
                 </span>
               );
             })}

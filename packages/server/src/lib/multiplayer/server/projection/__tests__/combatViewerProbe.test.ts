@@ -15,7 +15,7 @@
  */
 
 import type { IProjectableBranchEvent } from '@/lib/events/journal/EventHistoryCandidateVerification';
-import type { IShadowAudienceInput } from '@/lib/multiplayer/server/journalAuthorityShadow';
+import type { IMatchAudienceInput } from '@/lib/multiplayer/server/projection/audienceDigest';
 import type {
   IGameEvent,
   IGameState,
@@ -25,6 +25,7 @@ import {
   GameEventType,
   GamePhase,
 } from '@/types/gameplay/GameSessionInterfaces';
+import { MovementType } from '@/types/gameplay/HexGridInterfaces';
 
 import { combatViewerProbe } from '../combatViewerProbe';
 
@@ -32,7 +33,7 @@ const GM = 'pid_gm';
 const P1 = 'pid_one';
 const P2 = 'pid_two';
 
-const AUDIENCE: IShadowAudienceInput = {
+const AUDIENCE: IMatchAudienceInput = {
   gmPlayerId: GM,
   playerIds: [P1, P2],
   // Fog is OFF. `filterEventForPlayer` short-circuits, so per-player
@@ -117,6 +118,44 @@ describe('combatViewerProbe', () => {
     const subject = probe();
 
     expect(subject.digest('gm', events)).toBe(subject.digest('gm', events));
+  });
+
+  it('hides an unseen movement from a player digest when fog is on', () => {
+    const moved = [
+      projectable(
+        gameEvent({
+          type: GameEventType.MovementDeclared,
+          actorId: 'mine',
+          payload: {
+            unitId: 'mine',
+            from: { q: 0, r: 0 },
+            to: { q: 1, r: 0 },
+            movementType: MovementType.Walk,
+            mpUsed: 1,
+            steps: [],
+          },
+        } as Partial<IGameEvent>),
+      ),
+    ];
+    const state = {
+      phase: GamePhase.Movement,
+      sideAssignments: AUDIENCE.sideAssignments,
+      units: {
+        mine: { id: 'mine', side: 'player', position: { q: 1, r: 0 } },
+      },
+    } as unknown as IGameState;
+    const foggy = combatViewerProbe({
+      state,
+      audience: { ...AUDIENCE, config: { fogOfWar: true } },
+    });
+
+    // The rival has no unit that could see it, so the view equals an empty one.
+    expect(foggy.digest(`player:${P2}`, moved)).toBe(
+      foggy.digest(`player:${P2}`, []),
+    );
+    expect(foggy.digest(`player:${P1}`, moved)).not.toBe(
+      foggy.digest(`player:${P1}`, []),
+    );
   });
 
   it('refuses a viewer it cannot classify rather than guessing', () => {

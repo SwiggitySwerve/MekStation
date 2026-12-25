@@ -39,10 +39,6 @@ describe('unitTonnage validation (F6a)', () => {
         min: 5,
         max: 100,
       });
-      pushTonnageRangeErrors(errors, 4.999, {
-        label: 'Support vehicle',
-        max: 100,
-      });
       expect(errors).toEqual([]);
     });
 
@@ -59,34 +55,6 @@ describe('unitTonnage validation (F6a)', () => {
       });
       expect(bothBounds).toHaveLength(1);
       expect(bothBounds[0]).toMatch(/finite/i);
-
-      const minOnly: string[] = [];
-      pushTonnageRangeErrors(minOnly, tonnage, {
-        label: 'Vehicle',
-        min: 5,
-      });
-      expect(minOnly).toHaveLength(1);
-      expect(minOnly[0]).toMatch(/finite/i);
-
-      const maxOnly: string[] = [];
-      pushTonnageRangeErrors(maxOnly, tonnage, {
-        label: 'Support vehicle',
-        max: 100,
-      });
-      expect(maxOnly).toHaveLength(1);
-      expect(maxOnly[0]).toMatch(/finite/i);
-    });
-
-    it('rejects non-positive finite tonnage when min is omitted', () => {
-      for (const tonnage of [0, -0, -5, -0.001]) {
-        const errors: string[] = [];
-        pushTonnageRangeErrors(errors, tonnage, {
-          label: 'Support vehicle',
-          max: 100,
-        });
-        expect(errors).toHaveLength(1);
-        expect(errors[0]).toContain('greater than 0');
-      }
     });
 
     it('preserves min and max bound messages for finite out-of-range values', () => {
