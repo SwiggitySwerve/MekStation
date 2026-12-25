@@ -4,9 +4,7 @@
  * @module campaign/Person
  */
 
-// =============================================================================
 // Injury Interface
-// =============================================================================
 
 /**
  * Represents a physical injury sustained by a person.
@@ -73,10 +71,6 @@ export interface IInjury {
   /** Surgery fitted an implant that makes up for this permanent injury. */
   readonly hasProsthetic?: boolean;
 }
-
-// =============================================================================
-// Factory
-// =============================================================================
 
 /**
  * Creates a new injury instance.

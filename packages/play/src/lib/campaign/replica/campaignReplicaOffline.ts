@@ -1,10 +1,10 @@
 /**
- * Replica connection posture and mutation-intent rule (design D6).
+ * Replica connection posture and mutation-intent rule.
  *
  * Reads are always served from the local store. Mutation intents are
  * refused typed while disconnected and are never queued. A refusal is
  * a different `kind` from `failed` so the UI can say offline rather
- * than error. Connected `forward` does not send; task 3.5 owns the wire.
+ * than error. Connected `forward` does not send.
  *
  * Time is not read here; status is caller-supplied.
  */

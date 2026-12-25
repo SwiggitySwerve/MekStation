@@ -1,7 +1,7 @@
 /**
  * StandStillAIPlayer — no-op IAIPlayer stub for injection tests.
  *
- * Per `add-encounter-swarm-harness` task 3.8: returns null from every
+ * Returns null from every
  * movement / retreat / physical method so units never move, and returns
  * null from the attack method so no shots are fired. This lets injection
  * tests verify that the SimulationRunner correctly uses the injected

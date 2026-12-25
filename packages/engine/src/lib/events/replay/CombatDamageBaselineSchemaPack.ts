@@ -1,7 +1,6 @@
 import { z } from 'zod';
 /**
- * Combat damage, heat, and critical baseline schema pack (replay-safety
- * PR 7).
+ * Combat damage, heat, and critical baseline schema pack.
  *
  * Strict concrete v1 payload schemas for the thirteen damage/heat/critical
  * discriminants the frozen schema-pack-inventory row assigns to this

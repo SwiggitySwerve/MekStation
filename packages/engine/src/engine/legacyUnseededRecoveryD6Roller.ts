@@ -7,10 +7,9 @@ import { defaultD6Roller, type D6Roller } from '@/utils/gameplay/diceTypes';
  * injected roller, and `InteractiveSession.fromSessionAsync` is the only
  * caller (pinned by `legacyUnseededRecoveryD6Roller.test.ts`).
  *
- * It rolls exactly as `main` did for these sessions before C-1c PR 0: the
- * resolvers' ambient `Math.random` d6. Those games were never
- * reproducible, so a fixed seed here would only give every old save the
- * same dice from position zero on every load.
+ * It rolls with the resolvers' ambient `Math.random` d6. Those games were never
+ * reproducible, so a fixed seed here would only give every old save the same
+ * dice from position zero on every load.
  *
  * OPEN (D-8): seedless recovered sessions use an explicit unseeded
  * roller; resume design (b) assigns a fresh crypto seed at recovery and

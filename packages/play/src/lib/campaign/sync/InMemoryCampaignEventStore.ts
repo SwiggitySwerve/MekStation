@@ -1,12 +1,10 @@
 /**
- * Shared Campaign State — in-memory campaign event log (CO1).
+ * Shared Campaign State — in-memory campaign event log.
  *
  * The dev/test `ICampaignEventStore` implementation, backed by a
  * `Map<campaignId, ICampaignLog>`. The campaign-tier analogue of
- * `InMemoryMatchStore`. A production implementation persists the log
- * alongside the campaign save (through `add-campaign-persistence`'s
- * store); this in-memory store is what CO1 ships and what every CO1
- * test runs against.
+ * `InMemoryMatchStore`. A production implementation can persist the log
+ * alongside the campaign save.
  *
  * Why a class even though state is just a Map: lets multiple instances
  * coexist in tests so cross-test bleed is structurally impossible.

@@ -210,9 +210,7 @@ export interface IRecordSheetSPAEntry {
   readonly xpSpent?: number;
 }
 
-// =============================================================================
 // Discriminated union — per-type record sheet data
-// =============================================================================
 
 /**
  * Mech sub-type string used for template selection.

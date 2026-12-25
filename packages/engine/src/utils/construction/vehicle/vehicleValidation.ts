@@ -63,9 +63,7 @@ import {
 } from './turret';
 import { resolveVehicleChargedWeight } from './weightComposition';
 
-// =============================================================================
 // Validation Input
-// =============================================================================
 
 export interface VehicleValidationInput
   extends VehicleControlsLiftContext, IVehicleAllowanceSourceContext {
@@ -122,9 +120,7 @@ export interface VehicleValidationInput
   totalWeight?: number | null;
 }
 
-// =============================================================================
 // Validation Output
-// =============================================================================
 
 export interface VehicleValidationError {
   ruleId: string;
@@ -149,9 +145,7 @@ export interface VehicleValidationResult {
   };
 }
 
-// =============================================================================
 // Validation Pipeline
-// =============================================================================
 
 type TurretValidationContext = Omit<
   VehicleTurretMechanismContext,

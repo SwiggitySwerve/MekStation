@@ -1,7 +1,7 @@
 /**
  * Focus-fire coordination for AI lance tactics.
  *
- * Per `add-ai-coordination-tactics` design D2: a pure module that assigns
+ * A pure module that assigns
  * friendly units to targets so the lance concentrates damage rather than
  * spreading it. The objective is to **finish targets** — it prefers an
  * assignment where the combined expected damage of the units assigned to a
@@ -17,8 +17,7 @@
  *   3. When no target is finishable, the lance concentrates on the
  *      highest-aggregate-threat target the most units can engage.
  *
- * No `SeededRandom` is consumed — ties break on canonical unit-id order
- * (design D6).
+ * No `SeededRandom` is consumed — ties break on canonical unit-id order.
  */
 import { weaponAttackDistance } from '@/utils/gameplay/weaponAttackDistance';
 
@@ -132,8 +131,7 @@ const REFERENCE_DURABILITY = 150;
  *     accumulate their `expectedDamage`. As soon as the accumulated damage
  *     meets the target's `remainingDurability`, the target is recorded in
  *     `finishableTargets` and **no further units are assigned to it** — the
- *     surplus is released to the next-ranked target (design D2 risk
- *     mitigation: no dog-piling).
+ *     surplus is released to the next-ranked target (no dog-piling).
  *   - When the walk finishes with units still unassigned (no remaining
  *     target was finishable by them), each leftover unit is assigned to the
  *     highest-aggregate-threat target it can engage — concentrating residual
@@ -195,7 +193,7 @@ export function coordinateFire(
   // no finishable target took) concentrates on the highest-aggregate-threat
   // target it can engage. Targets already finishable are SKIPPED — they have
   // enough assigned firepower, so the surplus must go to the next-ranked
-  // threat rather than dog-piling (design D2 risk mitigation).
+  // threat rather than dog-piling.
   const finished = new Set(finishableTargets);
   for (const entry of threatMap) {
     if (finished.has(entry.enemyId)) continue;

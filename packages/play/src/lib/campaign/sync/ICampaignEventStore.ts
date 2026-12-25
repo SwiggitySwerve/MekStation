@@ -1,18 +1,14 @@
 /**
- * Shared Campaign State — campaign event log persistence contract (CO1).
+ * Shared Campaign State — campaign event log persistence contract.
  *
  * `ICampaignEventStore` is the campaign-tier analogue of the combat
  * `IMatchStore`: an ordered, gap-free, typed, transactionally-appended
- * event log. Per design D2 the campaign event log is a SEPARATE log
- * from the per-match combat event log; the two are linked by id, never
- * merged.
+ * event log. The campaign event log is a SEPARATE log from the per-match
+ * combat event log; the two are linked by id, never merged.
  *
  * The contract is deliberately small and async so a production
- * implementation can persist the log alongside the campaign save
- * (through `add-campaign-persistence`'s store) without leaking
- * persistence details into callers. CO1 ships an in-memory
- * implementation; wiring it to the durable campaign store is mechanical
- * and additive.
+ * implementation can persist the log alongside the campaign save without
+ * leaking persistence details into callers.
  *
  * Key invariants (mirror of `IMatchStore`):
  *   - `appendEvent` is transactional all-or-nothing — a sequence
@@ -221,7 +217,7 @@ export interface ICampaignEventStore
     Partial<ICampaignSessionParticipantPort>,
     Partial<IParticipantDeliveryCursorPort> {
   /**
-   * The D10 batch commit (task 1.2): commit one command's whole
+   * The D10 batch commit: commit one command's whole
    * contiguous event batch plus its expected post-state digest atomically
    * at the expected head. Both the journal-backed and the in-memory
    * stores provide it, so client retry identity is adapter-compatible.

@@ -27,10 +27,6 @@ import {
   withCountedEventsOnly,
 } from './aggregateBatchOutcomes';
 
-// =============================================================================
-// Constants
-// =============================================================================
-
 /** Default number of runs when caller omits `options.runs`. */
 export const DEFAULT_RUN_COUNT = 100;
 
@@ -47,9 +43,7 @@ const MAX_RUN_COUNT = 5000;
 const SYSTEMIC_ERROR_THRESHOLD = 0.2;
 const SYSTEMIC_ERROR_MIN_RUNS = 10;
 
-// =============================================================================
 // Public types
-// =============================================================================
 
 /** Per-side battle inputs handed to `runBatch`. */
 export interface IQuickResolveBattleConfig {
@@ -101,10 +95,6 @@ export interface IQuickResolveProgress {
   readonly totalRuns: number;
 }
 
-// =============================================================================
-// Helpers
-// =============================================================================
-
 /**
  * Yield control to the event loop, so that the page can draw progress and
  * take a click on Cancel before the next synchronous run.
@@ -133,9 +123,7 @@ function isAborted(signal: AbortSignal | undefined): boolean {
   return signal?.aborted === true;
 }
 
-// =============================================================================
 // Errors
-// =============================================================================
 
 export const ERR_INVALID_RUN_COUNT = 'Invalid run count';
 export const ERR_SYSTEMIC_FAILURE = 'Quick Resolve failed: engine errors';
@@ -214,10 +202,6 @@ export async function* playRunsHere(
     yield playRun(battle, baseSeed, i);
   }
 }
-
-// =============================================================================
-// Public API
-// =============================================================================
 
 /**
  * Run a single Monte Carlo batch and return the aggregated result.

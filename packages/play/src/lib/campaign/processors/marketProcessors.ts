@@ -101,7 +101,7 @@ export const unitMarketProcessor: IDayProcessor = {
  * Checks `campaign.options.personnelMarketStyle` — skips if 'disabled' or
  * undefined. Runs every day (personnel market refreshes daily). The day's
  * new candidates JOIN the existing pool on `campaign.personnelMarket`
- * (the surface the Personnel & Hiring page reads, CP2b design D2) after
+ * (the surface the Personnel & Hiring page reads) after
  * offers past their expiration date are pruned via `removeExpiredOffers`.
  */
 export const personnelMarketProcessor: IDayProcessor = {

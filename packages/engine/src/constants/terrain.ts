@@ -7,9 +7,7 @@
 
 import { TerrainType } from '../types/gameplay/TerrainTypes';
 
-// =============================================================================
 // Terrain Colors
-// =============================================================================
 
 /**
  * Color palette for terrain types.
@@ -39,9 +37,7 @@ export const TERRAIN_COLORS: Record<TerrainType, string> = {
   [TerrainType.Smoke]: '#737373', // neutral-500
 };
 
-// =============================================================================
 // Water Depth Colors
-// =============================================================================
 
 /**
  * Water depth colors (gradient by depth level).
@@ -55,9 +51,7 @@ export const WATER_DEPTH_COLORS: Record<number, string> = {
   3: '#1d4ed8', // blue-700 (depth 3+)
 };
 
-// =============================================================================
 // Terrain Layer Ordering
-// =============================================================================
 
 /**
  * Terrain render order (lower = rendered first, appears below).
@@ -97,9 +91,7 @@ export const TERRAIN_LAYER_ORDER: Record<TerrainType, number> = {
   [TerrainType.Fire]: 13,
 };
 
-// =============================================================================
 // Terrain Pattern Identifiers
-// =============================================================================
 
 /**
  * Terrain pattern identifiers for SVG pattern fills.

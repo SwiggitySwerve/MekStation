@@ -18,9 +18,7 @@ import { itemAt } from '@/utils/indexed';
 
 import { type RandomFn } from './battleChance';
 
-// =============================================================================
 // Condition Effects Interface
-// =============================================================================
 
 /**
  * Effects of scenario conditions on force composition.
@@ -51,9 +49,7 @@ export interface IConditionEffect {
   readonly description: string;
 }
 
-// =============================================================================
 // Condition Generation
-// =============================================================================
 
 /**
  * How often each condition comes up, in thousandths: MekHQ's odds on plains
@@ -177,9 +173,7 @@ export function generateRandomConditions(
   };
 }
 
-// =============================================================================
 // Condition Effects
-// =============================================================================
 
 /**
  * Determine force composition restrictions based on scenario conditions.

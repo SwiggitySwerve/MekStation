@@ -1,10 +1,10 @@
 /**
- * Controlled loopback performance fixture (harden-gm-two-player-campaign-sessions 23.1, 23.2).
+ * Controlled loopback performance fixture.
  *
- * The umbrella's performance letter is unusual: it gates on numbers, and
- * a number is only worth gating on if the way it was produced is fixed
- * in advance. So the configuration lives HERE, committed, rather than
- * inside the browser pack that happens to run it -
+ * This performance gate is unusual: it gates on numbers, and a number is
+ * only worth gating on if the way it was produced is fixed in advance. So
+ * the configuration lives HERE, committed, rather than inside the browser
+ * pack that happens to run it -
  *
  *   - the warm-up size and the measured population size, so a run cannot
  *     quietly shrink its sample until the tail behaves;

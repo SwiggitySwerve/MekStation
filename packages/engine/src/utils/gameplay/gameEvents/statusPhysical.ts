@@ -34,7 +34,7 @@ export function createPhysicalAttackLockedEvent(
 }
 
 /**
- * Per `implement-physical-attack-phase` task 2.4: emitted when a unit
+ * Emitted when a unit
  * declares a physical attack (punch / kick / charge / DFA / push / melee).
  */
 export function createPhysicalAttackDeclaredEvent(
@@ -78,9 +78,8 @@ export function createPhysicalAttackDeclaredEvent(
 }
 
 /**
- * Per `implement-physical-attack-phase` tasks 4-8: emitted when a
- * physical attack is resolved (hit or miss). On hit, `damage` and
- * `location` are set; on miss they're omitted.
+ * Emitted when a physical attack is resolved (hit or miss). On hit, `damage`
+ * and `location` are set; on miss they're omitted.
  */
 interface ICreatePhysicalAttackResolvedEventInput {
   readonly gameId: string;
@@ -232,7 +231,7 @@ export function createPhysicalAttackResolvedEvent(
 }
 
 /**
- * Per `wire-bot-ai-helpers-and-capstone`: emitted when a bot-controlled
+ * Emitted when a bot-controlled
  * unit crosses its retreat trigger. `edge` is the resolved concrete edge
  * (`'nearest'` is converted upstream by `resolveEdge`). `phase` carries
  * the phase at the time of trigger so replay consumers can show "X
@@ -266,7 +265,7 @@ export function createRetreatTriggeredEvent(
 }
 
 /**
- * Per `add-bot-retreat-behavior` § 7: emitted when a retreating unit's
+ * Emitted when a retreating unit's
  * movement places it on a hex along its locked `retreatTargetEdge`.
  * Pairs with a `MovementDeclared` event in the same turn; the reducer
  * (`applyUnitRetreated`) latches `hasRetreated = true` so the unit is

@@ -1,6 +1,6 @@
 /**
  * The one lifecycle vocabulary shared by the tactical, campaign, and GM
- * surfaces (umbrella 19.1).
+ * surfaces.
  *
  * Each surface used to name its own postures. That is fine until a
  * player moves between them: the same underlying condition - "the thing
@@ -17,10 +17,9 @@
  */
 
 /**
- * The nine degraded/decided postures the umbrella names, plus the
- * converged one. `live` is not in the letter's list because the letter
- * enumerates the states worth announcing; a surface still needs a name
- * for "nothing is wrong", and leaving it unnamed is how banners end up
+ * The nine degraded/decided postures, plus the converged one, `live`: a
+ * surface still needs a name for "nothing is wrong", and leaving it
+ * unnamed is how banners end up
  * rendering only on trouble.
  */
 export type LifecycleState =
@@ -36,11 +35,9 @@ export type LifecycleState =
   | 'live';
 
 /**
- * Typed signals owned by `add-authoritative-history-branches`. No
- * surface emits either one today. They are declared here so the branch
- * work can route its signal into an existing derivation instead of
- * inventing a posture and a locator at the same time - and so a test can
- * prove that no LIVE signal reaches them in the meantime.
+ * Typed branch projection signals, declared here so the campaign and
+ * tactical surfaces route them into one derivation instead of each
+ * inventing a posture and a locator.
  */
 export type LifecycleProjectionSignal =
   | 'PROJECTION_REWOUND'

@@ -32,9 +32,7 @@ import { aerospaceStructureTons } from './siCalculations';
 import { aerospaceBays } from './sourceBays';
 import { aerospaceControlsTons } from './sourceControls';
 
-// ============================================================================
 // Heat Sink Tonnage
-// ============================================================================
 
 /**
  * Aerospace baseline: 10 heat sinks are engine-integral and cost no tonnage.

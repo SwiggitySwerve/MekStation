@@ -1,6 +1,5 @@
 /**
- * Synchronization state a guest can actually act on (task 5.6; design
- * D5/D6, merging the 3.6 scoped-perspective seam).
+ * Synchronization state a guest can actually act on.
  *
  * The guest surface has, until now, offered its command controls
  * whenever it rendered. That is wrong in a way a player experiences

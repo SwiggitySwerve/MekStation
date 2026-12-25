@@ -447,9 +447,7 @@ function cacheKey(playerId: string, unitId: string): string {
   return `${playerId}\u0000${unitId}`;
 }
 
-// =============================================================================
-// Spectator audience (M3 - add-matchmaking-and-spectator, design D6)
-// =============================================================================
+// Spectator audience
 
 /**
  * Sentinel `playerId` used to filter events for a spectator audience.
@@ -460,7 +458,7 @@ function cacheKey(playerId: string, unitId: string): string {
 export const SPECTATOR_FOG_AUDIENCE = '__spectator__';
 
 /**
- * Filter an event for a spectator audience - design D6.
+ * Filter an event for a spectator audience.
  *
  * A spectator owns no game side, so it has no natural side-based
  * visibility. The defined scope is the most-redacted view: a spectator

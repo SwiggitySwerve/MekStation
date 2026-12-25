@@ -5,9 +5,7 @@
  * key pairs, storage, and content type aliases.
  */
 
-// =============================================================================
 // Identity Types
-// =============================================================================
 
 /**
  * Cryptographic identity for a vault user
@@ -63,18 +61,14 @@ export interface IKeyPair {
   privateKey: Uint8Array;
 }
 
-// =============================================================================
 // Content Type Aliases
-// =============================================================================
 
 /**
  * Content types that can be shared
  */
 export type ShareableContentType = 'unit' | 'pilot' | 'force' | 'encounter';
 
-// =============================================================================
 // Storage Types
-// =============================================================================
 
 /**
  * Encrypted storage wrapper for sensitive data

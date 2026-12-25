@@ -1,15 +1,15 @@
 /**
  * Per-lance turn planner for AI coordination tactics.
  *
- * Per `add-ai-coordination-tactics` design D4: `planTurn` runs once per side
- * per turn. It builds the lance-wide threat map (D1), the focus-fire
- * assignment (D2), and the lance centroid for movement cohesion (D3), and
+ * `planTurn` runs once per side
+ * per turn. It builds the lance-wide threat map, the focus-fire
+ * assignment, and the lance centroid for movement cohesion, and
  * returns them as a single immutable `ILanceTurnPlan`.
  *
  * Each unit's existing per-unit move/attack decision then runs *within* this
  * plan — `BotPlayer` reads the plan rather than recomputing per unit. The
  * plan is a pure deterministic function of the unit set and consumes no
- * `SeededRandom` (design D6), so a `SimulationRunner` seed sequence is
+ * `SeededRandom`, so a `SimulationRunner` seed sequence is
  * unaffected by whether the planner ran.
  */
 
@@ -44,7 +44,7 @@ export interface ILanceTurnPlan {
   /** Rounded centroid of the living friendly lance, for movement cohesion. */
   readonly lanceCentroid: IHexCoordinate;
   /**
-   * Per `add-ai-objective-awareness` (A3b) design D2: the optional objective
+   * The optional objective
    * layer. Present only when `planTurn` is called with the objective inputs
    * AND the bot's tier enables objective awareness AND the scenario is not
    * `Destroy`. When absent, the lance plays pure A3a coordinated combat —
@@ -54,7 +54,7 @@ export interface ILanceTurnPlan {
 }
 
 /**
- * Per `add-ai-objective-awareness` (A3b) design D2: the optional objective
+ * The optional objective
  * context a caller threads into `planTurn` so the lance plan gains its
  * objective layer.
  *
@@ -76,7 +76,7 @@ interface IObjectivePlanInput {
 }
 
 /**
- * Per `add-ai-coordination-tactics` design D4: the optional lance context a
+ * The optional lance context a
  * caller threads into `BotPlayer.playMovementPhase` / `playAttackPhase` so a
  * unit's per-unit decision runs *within* the shared lance plan.
  *
@@ -88,7 +88,7 @@ interface IObjectivePlanInput {
  *     penalty.
  *
  * When this context is omitted, `BotPlayer` runs the pre-change per-unit
- * decisions identically (design D4 / spec scenario "Omitting the lance
+ * decisions identically (spec scenario "Omitting the lance
  * context preserves per-unit behavior").
  */
 export interface IAILanceContext {
@@ -137,7 +137,7 @@ export function computeLanceCentroid(
  *   - `fireAssignment` — `coordinateFire(friendly, enemies, threatMap)`.
  *   - `lanceCentroid` — `computeLanceCentroid(friendly)`.
  *
- * Per `add-ai-objective-awareness` (A3b) design D2: when `objectiveInput` is
+ * When `objectiveInput` is
  * supplied, the plan also carries an `objectivePlan` — `planObjectives`
  * classifies the session's objective map for the bot's side and assigns each
  * friendly unit an objective role. The objective layer is attached ONLY when

@@ -9,7 +9,7 @@ import { itemAt } from '@/utils/indexed';
 /**
  * AI Weapon-Mode Selector — multi-mode weapon mode choice.
  *
- * Per `add-ai-resource-planning` design D4: multi-mode weapons (LB-X
+ * Multi-mode weapons (LB-X
  * cluster/slug, Ultra/Rotary rate-of-fire) always fire their default mode in
  * the legacy bot. This selector picks the mode that maximizes *expected
  * damage* given range and the remaining heat budget; ammunition is picked for
@@ -25,7 +25,7 @@ import { itemAt } from '@/utils/indexed';
  * mode" for legacy fixtures). The selected mode is recorded on the declared
  * attack so the combat engine resolves the chosen mode.
  *
- * Pure and deterministic — never consumes `SeededRandom` (design D6).
+ * Pure and deterministic — never consumes `SeededRandom`.
  */
 
 import type { IWeapon, IWeaponFiringMode } from './types';
@@ -279,7 +279,7 @@ export function selectWeaponMode(
 }
 
 /**
- * Per `add-ai-resource-planning` (A2) design D4: build the `weaponModes` map
+ * Build the `weaponModes` map
  * recorded on a declared attack — the selected firing mode of every
  * multi-mode weapon that survived the heat trim.
  *

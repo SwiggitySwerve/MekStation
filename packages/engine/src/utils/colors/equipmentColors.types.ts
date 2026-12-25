@@ -11,10 +11,6 @@
 
 import { EquipmentCategory } from '@/types/equipment';
 
-// =============================================================================
-// Types
-// =============================================================================
-
 export interface CategoryColorDefinition {
   readonly label: string;
   readonly badgeVariant: string;
@@ -31,9 +27,7 @@ export interface CategoryColorDefinition {
   readonly accentBorder: string;
 }
 
-// =============================================================================
 // SINGLE SOURCE OF TRUTH: Equipment Category Colors
-// =============================================================================
 
 /**
  * Color definitions for each equipment category.
@@ -50,9 +44,7 @@ export const EQUIPMENT_CATEGORY_COLORS: Record<
   EquipmentCategory,
   CategoryColorDefinition
 > = {
-  // -------------------------------------------------------------------------
   // WEAPON CATEGORIES - Each has a distinct color
-  // -------------------------------------------------------------------------
 
   [EquipmentCategory.ENERGY_WEAPON]: {
     label: 'Energy',
@@ -136,9 +128,7 @@ export const EQUIPMENT_CATEGORY_COLORS: Record<
     accentBorder: 'border-l-slate-300',
   },
 
-  // -------------------------------------------------------------------------
   // OTHER EQUIPMENT - Avoiding reserved system component colors
-  // -------------------------------------------------------------------------
 
   [EquipmentCategory.ELECTRONICS]: {
     label: 'Electronics',

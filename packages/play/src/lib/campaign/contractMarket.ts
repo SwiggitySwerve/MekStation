@@ -64,9 +64,7 @@ import {
 } from './markets/marketStandingIntegration';
 import { missionTransitionRefusal } from './missionStatusMachine';
 
-// =============================================================================
 // Core Functions
-// =============================================================================
 
 export function calculateAtBBasePayment(
   contractType: AtBContractType,

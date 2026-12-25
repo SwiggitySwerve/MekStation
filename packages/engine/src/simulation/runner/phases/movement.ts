@@ -31,7 +31,7 @@ export function runMovementPhase(options: {
   events: IGameEvent[];
   gameId: string;
   /**
-   * Per `add-combat-fidelity-suite` Phase 1: per-unit hydrated weapon list,
+   * Per-unit hydrated weapon list,
    * keyed by runner unit id. When the lookup misses, `toAIUnitState` falls
    * back to the synthetic single-medium-laser path. Optional so existing
    * non-swarm callers keep their current behavior.

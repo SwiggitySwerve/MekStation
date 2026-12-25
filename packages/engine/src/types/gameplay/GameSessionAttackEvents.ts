@@ -523,9 +523,7 @@ export interface IToHitModifier {
   readonly description?: string;
 }
 
-// =============================================================================
 // Extended Combat Event Payloads
-// =============================================================================
 
 export interface ICriticalHitResolvedPayload {
   readonly unitId: string;

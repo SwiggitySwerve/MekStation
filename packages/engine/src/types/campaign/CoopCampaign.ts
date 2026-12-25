@@ -18,9 +18,7 @@
 
 import type { ICampaignIntent } from './CampaignSync';
 
-// =============================================================================
 // Per-mission participation choice
-// =============================================================================
 
 /**
  * A per-mission, per-player participation choice.
@@ -37,9 +35,7 @@ import type { ICampaignIntent } from './CampaignSync';
  */
 export type CoopParticipationChoice = 'deploy' | 'command-hq';
 
-// =============================================================================
 // GM arbitration mode
-// =============================================================================
 
 /**
  * How the GM arbitrates guest proposals for this campaign.
@@ -56,9 +52,7 @@ export type CoopParticipationChoice = 'deploy' | 'command-hq';
  */
 export type GmArbitrationMode = 'auto-approve' | 'host-review';
 
-// =============================================================================
 // Guest proposal
-// =============================================================================
 
 /**
  * A guest campaign action awaiting GM arbitration.
@@ -81,9 +75,7 @@ export interface IGuestProposal {
   readonly intent: ICampaignIntent;
 }
 
-// =============================================================================
 // GM decision
-// =============================================================================
 
 /**
  * The GM's resolution of a guest proposal:
@@ -95,9 +87,7 @@ export interface IGuestProposal {
  */
 export type GmDecision = 'approve' | 'veto';
 
-// =============================================================================
 // Veto rejection
-// =============================================================================
 
 /**
  * The error code returned when the GM resolves a guest proposal with a
@@ -131,9 +121,7 @@ export interface IProposalVetoError {
   readonly reason?: 'host-review-timeout';
 }
 
-// =============================================================================
 // Proposal resolution
-// =============================================================================
 
 /**
  * The ways a guest proposal resolves, surfaced back to the guest so

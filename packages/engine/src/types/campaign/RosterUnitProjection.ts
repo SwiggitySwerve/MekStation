@@ -50,10 +50,6 @@ import {
   type IUnitMaxState,
 } from './UnitCombatState';
 
-// =============================================================================
-// Type
-// =============================================================================
-
 /**
  * Display projection for a single roster unit.
  *
@@ -113,10 +109,6 @@ export interface IRosterUnitProjection {
    */
   readonly readiness: 'Ready' | 'Damaged' | 'Destroyed';
 }
-
-// =============================================================================
-// Helpers
-// =============================================================================
 
 /**
  * Physical condition from canonical facts. Full-health evidence is required to

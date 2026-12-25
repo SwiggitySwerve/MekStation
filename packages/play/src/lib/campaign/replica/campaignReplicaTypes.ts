@@ -1,11 +1,10 @@
 /**
- * Replica durable-store types (design D6, task 2.3).
+ * Replica durable-store types.
  *
  * STRUCTURAL LAW: this folder records scoped delivery into local
  * `campaign-replica` journal streams only. It must never append to a
  * source `campaign` stream, never import a source-side campaign event
- * store, and never mutate a grant store. UI wiring is task 3.6;
- * transport is 3.3.
+ * store, and never mutate a grant store.
  */
 
 import type { ApplyCampaignGrantDeliveryResult } from '@/lib/campaign/delivery/applyCampaignGrantDelivery';
@@ -137,7 +136,7 @@ export interface ICampaignReplicaMutationIntent {
 
 /**
  * Mutation decision. `refused` is offline; `failed` is a real error;
- * `forward` means the caller may send (task 3.5/3.6 owns the wire).
+ * `forward` means the caller may send.
  */
 export type CampaignReplicaMutationResult =
   | {

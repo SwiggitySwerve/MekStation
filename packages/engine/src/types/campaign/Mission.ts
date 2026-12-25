@@ -18,9 +18,7 @@ import type { AtBMoraleLevel } from './scenario/scenarioTypes';
 import { MissionStatus } from './enums/MissionStatus';
 import { type IPaymentTerms, createDefaultPaymentTerms } from './PaymentTerms';
 
-// =============================================================================
 // Salvage Rights
-// =============================================================================
 
 /**
  * Salvage rights determine how battlefield salvage is divided.
@@ -31,9 +29,7 @@ import { type IPaymentTerms, createDefaultPaymentTerms } from './PaymentTerms';
  */
 export type SalvageRights = 'None' | 'Exchange' | 'Integrated';
 
-// =============================================================================
 // Command Rights
-// =============================================================================
 
 /**
  * Command rights determine who controls tactical decisions.
@@ -45,9 +41,7 @@ export type SalvageRights = 'None' | 'Exchange' | 'Integrated';
  */
 export type CommandRights = 'Independent' | 'House' | 'Liaison' | 'Integrated';
 
-// =============================================================================
 // Mission Interface
-// =============================================================================
 
 /**
  * Base mission interface.
@@ -108,9 +102,7 @@ export interface IMission {
   readonly updatedAt: string;
 }
 
-// =============================================================================
 // Contract Interface
-// =============================================================================
 
 /**
  * Contract interface extending Mission with employer and payment details.
@@ -196,10 +188,6 @@ export interface IRentedFacilities {
   readonly holdingCells?: number;
 }
 
-// =============================================================================
-// Helper Functions
-// =============================================================================
-
 /** The battles a running contract already counts, by match id. */
 export function contractBattleIds(
   mission: IMission | undefined,
@@ -208,10 +196,6 @@ export function contractBattleIds(
     ? (mission.lifecycle?.results.map(({ matchId }) => matchId) ?? [])
     : [];
 }
-
-// =============================================================================
-// Type Guards
-// =============================================================================
 
 /**
  * Type guard to check if a value is an IMission.
@@ -264,9 +248,7 @@ export function isContract(value: unknown): value is IContract {
   );
 }
 
-// =============================================================================
 // Factory Functions
-// =============================================================================
 
 /**
  * Creates a new mission with default values.

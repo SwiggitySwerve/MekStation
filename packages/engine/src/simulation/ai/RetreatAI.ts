@@ -43,7 +43,7 @@ export function distanceToEdge(
 }
 
 /**
- * Per task 2: returns true when either retreat trigger fires.
+ * Returns true when either retreat trigger fires.
  *
  * Trigger A — structural integrity threshold: caller passes the
  * destruction ratio (0..1). The unit retreats when the ratio exceeds
@@ -54,7 +54,7 @@ export function distanceToEdge(
  * for this unit at any point in the match.
  *
  * `'none'` retreat edge suppresses ALL retreat behavior regardless of
- * triggers (per task 2.5).
+ * triggers.
  */
 export function shouldRetreat(
   behavior: IBotBehavior,
@@ -68,7 +68,7 @@ export function shouldRetreat(
 }
 
 /**
- * Per task 3: pick the concrete edge to retreat toward. For explicit
+ * Pick the concrete edge to retreat toward. For explicit
  * edge names, returns that edge directly. For `'nearest'`, computes
  * the closest edge by axial distance to the unit's current hex; ties
  * resolve in the order south → east → north → west. For
@@ -99,7 +99,7 @@ export function resolveEdge(
 }
 
 /**
- * Per task 4: scoring weight when a retreating unit evaluates a move.
+ * Scoring weight when a retreating unit evaluates a move.
  * Pure helper — caller composes with the rest of MoveAI's scoring.
  *
  * Returns 1000 × progress + facing bonus + jump penalty, where:
@@ -148,7 +148,7 @@ export function heatBudgetBeforeSinks(
 }
 
 /**
- * Per task 5: pick the movement type for a retreating unit. Always
+ * Pick the movement type for a retreating unit. Always
  * Run when available, Walk when Run is disabled (e.g., leg actuator
  * damage), never Jump.
  */
