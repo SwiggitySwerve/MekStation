@@ -235,7 +235,7 @@ export function preserveSourceOnlyCells(
       // Transient conflicts must not break dirty checks or prevent draft recovery.
       if (purpose === 'fingerprint') continue;
       throw new SourceSlotConflict(
-        `The ${conflict ?? 'layout'} edit conflicts with read-only ${text} at ${location} [${slot}]. Your draft remains open.`,
+        `The ${conflict ?? 'layout'} edit conflicts with read-only ${text} at ${location}, slot ${slot + 1}. Your draft remains open.`,
       );
     }
     const slots = (result[location] ??= Array.from(
