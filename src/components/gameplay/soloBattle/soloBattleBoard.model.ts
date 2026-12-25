@@ -40,7 +40,6 @@ import { getUnitOperability } from '@/utils/gameplay/unitOperability';
 
 import { MOVEMENT_TYPE_LABEL } from '../movementTypeLabels';
 import { soloUnitPresentation, unitNames } from '../soloUnitDisplay';
-export { unitNames } from '../soloUnitDisplay';
 
 export type SoloActivationOwner = 'player' | 'opponent' | 'none';
 
@@ -282,13 +281,6 @@ export function enemyTargets(
         order(a.unitId).localeCompare(order(b.unitId)),
     );
 }
-
-export {
-  legalPhysicalOptions,
-  physicalOptionsByTarget,
-} from '@/lib/battle-session/planning/physicalAttackOptions';
-
-export { filterSealedChoices as publicEvents } from '@/lib/battle-session/sealedChoices';
 
 // Action proposals. The parent sends these; nothing here resolves them.
 

@@ -1,6 +1,6 @@
 /** One saved spelling of playtest 3 turns on every rule that belongs to it. */
 import { amsMaxShotsPerPhase } from '../amsEligibilityUsage';
-import { buildDefaultComponentDamageState } from '../gameSessionAttackResolutionHelpers';
+import { buildDefaultComponentDamageState } from '../componentDamage';
 import { isGyroDestroyedForType } from '../gyroRules';
 import { calculatePunchToHit } from '../physicalAttacks/toHitBasic';
 

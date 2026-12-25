@@ -4,8 +4,8 @@ import {
   aerospaceEngineTons,
   type AerospaceEngineTonsInput,
 } from '../engineTons';
+import { cockpitTons } from '../sourceControls';
 import {
-  cockpitTons,
   heatSinkExtraTons,
   aerospaceSourceWeight,
   measureAerospaceSourceWeight,

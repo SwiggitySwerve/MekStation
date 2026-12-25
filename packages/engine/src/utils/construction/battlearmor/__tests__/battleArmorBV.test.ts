@@ -12,11 +12,7 @@ import { join } from 'node:path';
 
 import { BlkParserService } from '@/services/conversion/BlkParserService';
 import { BattleArmorUnitHandler } from '@/services/units/handlers/BattleArmorUnitHandler';
-import {
-  BAArmorType,
-  BAManipulator,
-  BAWeightClass,
-} from '@/types/unit/BattleArmorInterfaces';
+import { BAArmorType, BAManipulator } from '@/types/unit/BattleArmorInterfaces';
 import { calculateBattleValueForUnit } from '@/utils/construction/battleValueCalculations';
 
 import {
@@ -66,7 +62,7 @@ describe('calculateBADefensiveBV', () => {
     expect(b.total).toBeCloseTo(17.55, 10);
     expect(b.total).toBeCloseTo(b.armorBV + b.moveBV + b.jumpBV, 10);
   });
-  it('uses the highest movement TMM and ignores weight class', () => {
+  it('uses the highest movement TMM', () => {
     const b = calculateBADefensiveBV(baseInput({ umuMP: 4 }));
     expect(b.total).toBeCloseTo(16.2, 10);
     expect(
@@ -74,7 +70,6 @@ describe('calculateBADefensiveBV', () => {
         baseInput({
           jumpMP: 2,
           umuMP: 4,
-          weightClass: BAWeightClass.ASSAULT,
         }),
       ).total,
     ).toBeCloseTo(b.total, 10);

@@ -509,5 +509,3 @@ function isLamFighterFallBlocked(
       : undefined);
   return normalizedConversionMode(unit.conversionMode, profile) === 'fighter';
 }
-
-export { isBattleMechLikeUnitType };

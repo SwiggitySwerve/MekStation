@@ -40,10 +40,7 @@ import {
   validateExistingEncounter,
 } from './materializeCampaignMissionEncounter.api';
 import { rosterUnitsToForceUnits } from './materializeCampaignMissionEncounter.forceUnits';
-import {
-  CampaignOwnedForceStaleError,
-  assertOwnedForcesCurrent,
-} from './materializeCampaignMissionEncounter.ownedForces';
+import { assertOwnedForcesCurrent } from './materializeCampaignMissionEncounter.ownedForces';
 import {
   attachEncounterForce,
   createAssignedForceWithUnits,
@@ -90,9 +87,6 @@ export interface MaterializeCampaignMissionEncounterResult {
   readonly reused: boolean;
   readonly missionScenarioIds: readonly string[];
 }
-
-// Re-exported so callers keep one import site for the launch surface.
-export { CampaignOwnedForceStaleError };
 
 const MATERIALIZER_LOG_SERVICE = 'campaign-encounter-materializer';
 

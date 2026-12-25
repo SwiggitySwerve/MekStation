@@ -1,8 +1,9 @@
 import { Era } from '@/types/temporal/Era';
+import { vehicleEditorSchema } from '@/types/unit/VehicleSerialization';
 import { getSecondaryVehicleTurretConfiguration } from '@/utils/construction/vehicle/equipmentMounts';
 import { serializeCustomVehicleState } from '@/utils/serialization/CustomUnitSerializer';
 
-import { mapToVehicleState, vehicleEditorSchema } from '../vehicleMapping';
+import { mapToVehicleState } from '../vehicleMapping';
 import {
   base,
   config,

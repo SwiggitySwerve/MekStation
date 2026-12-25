@@ -1,4 +1,4 @@
-import { CampaignPilotStatus } from '@/types/campaign/CampaignInterfaces';
+import { CampaignPilotStatus } from '@/types/campaign/CampaignPilotStatus';
 import { ForceRole, FormationLevel } from '@/types/campaign/enums';
 import { CampaignPersonnelRole } from '@/types/campaign/enums/CampaignPersonnelRole';
 import { DEFAULT_PILOT_SKILLS, PilotType } from '@/types/pilot';

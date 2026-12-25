@@ -240,7 +240,17 @@ describe('reducer orderings produce the pinned flag combinations', () => {
   const withdrawal: Factory = (s) =>
     createWithdrawalDeclaredEvent(...at(s), UNIT, 'south', 'forced');
   const shutdownCheck: Factory = (s) =>
-    createShutdownCheckEvent(...at(s), UNIT, 20, 8, 0, true);
+    createShutdownCheckEvent({
+      gameId: s.id,
+      sequence: s.events.length,
+      turn: s.currentState.turn,
+      phase: s.currentState.phase,
+      unitId: UNIT,
+      heatLevel: 20,
+      targetNumber: 8,
+      roll: 0,
+      shutdownOccurred: true,
+    });
   const startupSuccess: Factory = (s) =>
     createStartupAttemptEvent(...at(s), UNIT, 8, 12, true);
   const pilotKnockedOut: Factory = (s) =>

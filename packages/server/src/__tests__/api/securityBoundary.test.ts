@@ -55,6 +55,7 @@ jest.mock('@/services/vault/IdentityRepository', () => ({
 }));
 
 jest.mock('@/services/vault/IdentityService', () => ({
+  ...jest.requireActual('@/services/vault/IdentityService'),
   fromBase64: (...args: readonly unknown[]) => mockFromBase64(...args),
   signData: (...args: readonly unknown[]) => mockSignData(...args),
   unlockIdentity: (...args: readonly unknown[]) => mockUnlockIdentity(...args),

@@ -9,6 +9,7 @@
  */
 
 import { formatEvent } from '@/components/gameplay/EventLogDisplay.formatters';
+import { mountKey } from '@/lib/battle-session/battleWeaponNames';
 import {
   GameEventType,
   GamePhase,
@@ -16,7 +17,7 @@ import {
   type IGameEvent,
 } from '@/types/gameplay';
 
-import { attackSentence, mountKey } from '../shotSummary';
+import { attackSentence } from '../shotSummary';
 
 function event(
   type: GameEventType,

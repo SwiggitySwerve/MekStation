@@ -14,6 +14,7 @@ import { GameEventType } from '@/types/gameplay';
 import { TerrainType } from '@/types/gameplay/TerrainTypes';
 import { BiomeType } from '@/types/scenario/ScenarioInterfaces';
 import { hydrateGameSessionFromEvents } from '@/utils/gameplay/gameSessionCore';
+import { scenarioBiomeToTerrainBiome } from '@/utils/gameplay/scenarioTerrain';
 import {
   createGridFromHexTerrain,
   createMinimalGrid as createSessionMinimalGrid,
@@ -30,10 +31,7 @@ import {
   createDefaultTerrainWeights,
   createDefaultUnitWeights,
 } from '../../generator/ScenarioGenerator';
-import {
-  createGridFromMapPreset,
-  scenarioBiomeToTerrainBiome,
-} from '../../presetTerrain';
+import { createGridFromMapPreset } from '../../presetTerrain';
 import { SimulationRunner } from '../SimulationRunner';
 import {
   createMinimalGrid,

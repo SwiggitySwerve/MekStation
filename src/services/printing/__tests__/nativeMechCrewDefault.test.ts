@@ -4,8 +4,8 @@
  * QuadVee.java:164-166; MML 62bf193 PrintMek.java:343-348 picks the single,
  * dual or triple Warrior Data panel by slot count, named or not).
  */
-import type { IUnitConfig } from '@/services/printing/RecordSheetService';
 
+import { type IUnitConfig } from '@/services/printing/recordsheet/types';
 import { RecordSheetService } from '@/services/printing/RecordSheetService';
 import { RecordSheetDataSchema } from '@/types/printing';
 

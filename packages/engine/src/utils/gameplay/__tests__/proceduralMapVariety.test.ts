@@ -7,6 +7,8 @@
  * feature directives without loss.
  */
 
+import type { BiomeType } from '@/utils/gameplay/terrainGeneratorTypes';
+
 import {
   INDUSTRIAL_COMPLEX,
   LIGHT_FOREST,
@@ -15,11 +17,8 @@ import {
   OPEN_PLAINS,
 } from '@/constants/scenario/mapPresets';
 import { TerrainType, type IHexTerrain } from '@/types/gameplay/TerrainTypes';
-import {
-  generateTerrainMap,
-  presetFeaturesToDirectives,
-  type BiomeType,
-} from '@/utils/gameplay/terrainGenerator';
+import { presetFeaturesToDirectives } from '@/utils/gameplay/terrainFeatures';
+import { generateTerrainMap } from '@/utils/gameplay/terrainGenerator';
 
 // ---------------------------------------------------------------------------
 // Helpers

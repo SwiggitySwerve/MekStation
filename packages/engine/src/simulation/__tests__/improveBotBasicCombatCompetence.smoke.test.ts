@@ -14,7 +14,6 @@
 import { describe, it, expect } from '@jest/globals';
 
 import { AI_TIER_REGISTRY } from '@/simulation/ai/AITierRegistry';
-import { resolveResourceParameters } from '@/simulation/ai/AITierResolvers';
 import {
   AttackAI,
   applyHeatBudget,
@@ -180,7 +179,7 @@ describe('improve-bot-basic-combat-competence — smoke test', () => {
       const { weapons } = planVolley(attacker, target, {
         attackAI: new AttackAI(),
         behavior: DEFAULT_BEHAVIOR,
-        resource: resolveResourceParameters(AI_TIER_REGISTRY.Veteran),
+        resource: AI_TIER_REGISTRY.Veteran.resource,
       });
       expect(weapons.map((w) => w.id)).toEqual(['laser', 'mg']);
     });

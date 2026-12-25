@@ -9,7 +9,7 @@ import { performance } from 'node:perf_hooks';
 import type { IGameEvent, IUnitToken } from '@/types/gameplay';
 
 import { PersistentEffectsLayer } from '@/components/gameplay/effects/PersistentEffectsLayer';
-import { HexMapDisplay } from '@/components/gameplay/HexMapDisplay';
+import { HexMapDisplay } from '@/components/gameplay/HexMapDisplay/HexMapDisplay';
 import { FiringArcOverlay } from '@/components/gameplay/overlays/FiringArcOverlay';
 import { useAnimationQueue } from '@/stores/useAnimationQueue';
 import {

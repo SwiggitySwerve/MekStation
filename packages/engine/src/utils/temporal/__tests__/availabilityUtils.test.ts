@@ -1,6 +1,6 @@
-import { isAvailableInYear } from '@/utils/temporal/availabilityUtils';
+import { isAvailableInYear } from '@/types/core/ITemporalEntity';
 
-describe('availabilityUtils', () => {
+describe('isAvailableInYear', () => {
   /**
    * Create a mock temporal entity
    */

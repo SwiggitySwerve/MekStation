@@ -32,21 +32,12 @@ import {
   TA_PLACEHOLDER_ENGINE,
   type ISystemTechComponentFact,
 } from './advancedTechnologyFacts';
-import {
-  extractAdvancedAerospaceTechInputs,
-  isNativeAdvancedAerospaceSource,
-} from './advancedTechnologySource';
+import { extractAdvancedAerospaceTechInputs } from './advancedTechnologySource';
 import {
   isOppositeTechBase,
   scanAdvancedAerospaceStage2Violations,
   type IResolvedAdvancedAerospaceMount,
 } from './advancedTechnologyStage2';
-
-export { isNativeAdvancedAerospaceSource };
-export type {
-  AdvancedAerospaceEquipmentTechResolver,
-  IAdvancedAerospaceEquipmentTechFact,
-} from './advancedTechnology.types';
 
 const EQUIPMENT_FACT_REMAINING_NEED =
   'Pinned MegaMek 48fcb2f64 ITechnology facts (isAmmo, techBase, introIS, introClan, minRulesLevelIS, minRulesLevelClan, minRulesLevelAny) for mounted equipment/ammunition tokens via resolveEquipmentTech.';

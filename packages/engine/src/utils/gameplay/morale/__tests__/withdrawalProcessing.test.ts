@@ -64,16 +64,16 @@ function newSession(forcedWithdrawal = false): IGameSession {
 function breakSideMorale(session: IGameSession, side: GameSide): IGameSession {
   return appendEvent(
     session,
-    createMoraleShiftedEvent(
-      session.id,
-      session.events.length,
-      session.currentState.turn,
-      session.currentState.phase,
+    createMoraleShiftedEvent({
+      gameId: session.id,
+      sequence: session.events.length,
+      turn: session.currentState.turn,
+      phase: session.currentState.phase,
       side,
-      'STEADY',
-      'BROKEN',
-      'test',
-    ),
+      from: 'STEADY',
+      to: 'BROKEN',
+      cause: 'test',
+    }),
   );
 }
 

@@ -18,7 +18,7 @@ import type { IBattleArmorMountedEquipment } from '@/types/unit/PersonnelInterfa
 
 import { UnitType } from '@/types/unit/BattleMechInterfaces';
 import { battleArmorEquipmentBlock } from '@/utils/construction/battlearmor/sourceEquipment';
-import { getInfantryKitDivisor } from '@/utils/construction/infantry/infantryBVAdapter';
+import { getInfantryKitDivisor } from '@/utils/construction/infantry/nativeArmorKits';
 import { getSlotParts } from '@/utils/construction/slotOperations/parts';
 import { itemAt } from '@/utils/indexed';
 

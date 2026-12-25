@@ -29,16 +29,13 @@ import {
   GameEngine,
   InteractiveSession,
 } from '../../packages/engine/src/engine/GameEngine';
-import { createGridFromTerrainPreset } from '../../packages/engine/src/engine/GameEngine.helpers';
 import {
   InteractiveSessionRecoveryCorruptError,
   hydrateRecoverableSessionWithReport,
 } from '../../packages/engine/src/engine/InteractiveSession.persistence';
+import { REPLAY_SURFACE_REGISTRY } from '../../packages/engine/src/lib/events/replay/ReplayEventAcceptance';
 import { bindLegacyObjectEvent } from '../../packages/engine/src/lib/events/replay/ReplayLegacySourceAdapters';
-import {
-  REPLAY_SURFACE_REGISTRY,
-  gateReplaySurfaceHistory,
-} from '../../packages/engine/src/lib/events/replay/ReplaySurfaceGate';
+import { gateReplaySurfaceHistory } from '../../packages/engine/src/lib/events/replay/ReplaySurfaceGate';
 import {
   SeededD6Roller,
   SeededRandom,
@@ -53,6 +50,7 @@ import {
 } from '../../packages/engine/src/types/gameplay';
 import { hydrateGameSessionFromEvents } from '../../packages/engine/src/utils/gameplay/gameSession';
 import { deriveState } from '../../packages/engine/src/utils/gameplay/gameState';
+import { createGridFromTerrainPreset } from '../../packages/engine/src/utils/gameplay/sessionTerrain';
 import {
   deriveServerAdaptedUnits,
   recoverServerInteractiveSession,

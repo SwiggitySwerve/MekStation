@@ -8,7 +8,7 @@
 import type { ICampaignRosterEntry } from '@/types/campaign/CampaignRosterEntry';
 
 import { SKILL_CATALOG } from '@/constants/campaign/skillCatalog';
-import { CampaignPilotStatus } from '@/types/campaign/CampaignInterfaces.types';
+import { CampaignPilotStatus } from '@/types/campaign/CampaignPilotStatus';
 import { CampaignPersonnelRole } from '@/types/campaign/enums';
 
 import {

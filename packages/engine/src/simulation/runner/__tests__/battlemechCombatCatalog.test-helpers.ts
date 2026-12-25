@@ -15,7 +15,7 @@ import {
   javaCatalogAdditions,
   javaCatalogAdditionById,
 } from '@/__tests__/helpers/equipmentJavaAdditions.test-helpers';
-import { getWeaponData } from '@/engine/adapters/CompendiumAdapter';
+import { getWeaponData } from '@/engine/adapters/CompendiumAdapter.weaponData';
 import { WEAPON_DATABASE } from '@/engine/adapters/CompendiumWeaponData';
 import { getSPADefinition } from '@/lib/spa';
 import { GameSide } from '@/types/gameplay';

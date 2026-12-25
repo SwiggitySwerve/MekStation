@@ -46,7 +46,7 @@ import {
 import { AerospaceMotionType } from '@/types/unit/BaseUnitInterfaces';
 import { UnitType } from '@/types/unit/BattleMechInterfaces';
 import { BayType } from '@/types/unit/CapitalShipInterfaces';
-import { aerospaceEngineRatingForDesign } from '@/unit-editor/aerospaceState';
+import { aerospaceEngineRatingForDesign } from '@/utils/construction/aerospace/engineRating';
 import {
   getEditorSaveEra,
   serializeCustomAerospaceState,

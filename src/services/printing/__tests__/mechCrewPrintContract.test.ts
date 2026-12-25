@@ -1,6 +1,6 @@
-import type { IUnitConfig } from '@/services/printing/RecordSheetService';
 import type { IRecordSheetMechCrew } from '@/types/printing';
 
+import { type IUnitConfig } from '@/services/printing/recordsheet/types';
 import { RecordSheetService } from '@/services/printing/RecordSheetService';
 import { getMechCrewRoles } from '@/types/pilot';
 import { RecordSheetDataSchema } from '@/types/printing';

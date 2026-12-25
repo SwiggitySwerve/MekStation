@@ -18,7 +18,7 @@ import { toast } from '@/components/shared/Toast';
 import { storeCoopCampaignToken } from '@/lib/campaign/coop/coopCampaignAuthTokenStore';
 import { buildPopulatedCampaign } from '@/lib/campaign/persistence/__tests__/campaignFixture';
 import { buildSerializedCampaign } from '@/lib/campaign/persistence/campaignEnvelope';
-import { CampaignPilotStatus } from '@/types/campaign/CampaignInterfaces';
+import { CampaignPilotStatus } from '@/types/campaign/CampaignPilotStatus';
 import {
   createGuestCoopSession,
   createHostCoopSession,

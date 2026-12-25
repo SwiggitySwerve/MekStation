@@ -13,11 +13,9 @@ import {
   hasUnitStore,
   getStoreCount,
 } from '@/stores/unitStoreRegistry';
-import {
-  useTabManagerStore,
-  UNIT_TEMPLATES,
-} from '@/stores/useTabManagerStore';
+import { useTabManagerStore } from '@/stores/useTabManagerStore';
 import { TechBase } from '@/types/enums/TechBase';
+import { UNIT_TEMPLATES } from '@/unit-editor/unitTemplates';
 import { isValidUUID } from '@/utils/uuid';
 
 import { setupMockLocalStorage } from './storeTestHelpers';

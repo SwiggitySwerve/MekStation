@@ -146,16 +146,16 @@ describe('Morale Shift Rules — evaluation pass', () => {
     // Drive the player side to ROUTED, then destroy another unit.
     session = appendEvent(
       session,
-      createMoraleShiftedEvent(
-        session.id,
-        session.events.length,
-        1,
-        session.currentState.phase,
-        GameSide.Player,
-        'STEADY',
-        'ROUTED',
-        'test setup',
-      ),
+      createMoraleShiftedEvent({
+        gameId: session.id,
+        sequence: session.events.length,
+        turn: 1,
+        phase: session.currentState.phase,
+        side: GameSide.Player,
+        from: 'STEADY',
+        to: 'ROUTED',
+        cause: 'test setup',
+      }),
     );
     session = appendEvent(
       session,

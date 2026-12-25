@@ -20,13 +20,13 @@ import { criticalOutcome } from '@/components/gameplay/damageFeedback';
 import { isCompleteSentence } from '@/components/gameplay/EventLogDisplay.conditionText';
 import { rollComparison } from '@/components/gameplay/rollReadout';
 import { deriveLabelNames } from '@/components/gameplay/tabletop/labelNames';
-import { revealedWeaponNames } from '@/components/gameplay/turnSequence/shotSummary';
 import {
   battleOutcomeLabel,
   initiativeRerolls,
   initiativeScores,
   turnSideLabel,
 } from '@/components/gameplay/turnSequence/turnPresentation';
+import { revealedWeaponNames } from '@/lib/battle-session/battleWeaponNames';
 import {
   GameEventType,
   type GameSide,

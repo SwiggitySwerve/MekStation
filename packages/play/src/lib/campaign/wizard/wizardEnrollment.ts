@@ -5,7 +5,7 @@
  */
 import type { ICampaignRosterEntry } from '@/types/campaign/CampaignRosterEntry';
 
-import { CampaignPilotStatus } from '@/types/campaign/CampaignInterfaces';
+import { CampaignPilotStatus } from '@/types/campaign/CampaignPilotStatus';
 import { CampaignPersonnelRole } from '@/types/campaign/enums/CampaignPersonnelRole';
 import {
   DEFAULT_PILOT_SKILLS,

@@ -35,13 +35,13 @@ import {
   type IGameEvent,
 } from '@/types/gameplay/GameSessionInterfaces';
 
-import { STALE_LOBBY_AGE_MS, DurableMatchStore } from '../DurableMatchStore';
+import { DurableMatchStore } from '../DurableMatchStore';
+import { migrateMatchStoreSupersession } from '../DurableMatchStore.supersede';
+import { InMemoryMatchStore } from '../InMemoryMatchStore';
 import {
   EVENTS_SUPERSEDED_TABLE,
-  matchStoreNeedsSupersessionMigrate,
-  migrateMatchStoreSupersession,
-} from '../DurableMatchStore.supersede';
-import { InMemoryMatchStore } from '../InMemoryMatchStore';
+  STALE_LOBBY_AGE_MS,
+} from '../matchDatabaseFile';
 
 const AT = '2026-12-18T12:00:00.000Z';
 const REWOUND_AT = '2026-12-18T12:05:00.000Z';
@@ -579,9 +579,7 @@ describe('DurableMatchStore superseded combat result archive', () => {
     new DurableMatchStore({ path: dbPath }).close();
     withRaw((raw) => {
       raw.exec(`DROP TABLE ${OUTCOME_ARCHIVE_TABLE}`);
-      expect(matchStoreNeedsSupersessionMigrate(raw)).toBe(true);
       migrateMatchStoreSupersession(raw);
-      expect(matchStoreNeedsSupersessionMigrate(raw)).toBe(false);
       migrateMatchStoreSupersession(raw);
     });
     expect(tableExists(OUTCOME_ARCHIVE_TABLE)).toBe(true);

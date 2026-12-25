@@ -7,9 +7,9 @@ import { createMocks } from 'node-mocks-http';
 
 import handler from '@/pages/api/units';
 import { getCanonicalUnitService } from '@/services/units/CanonicalUnitService';
-import { Era } from '@/types/enums/Era';
 import { TechBase } from '@/types/enums/TechBase';
 import { WeightClass } from '@/types/enums/WeightClass';
+import { Era } from '@/types/temporal/Era';
 
 import { parseSuccessResponse, parseErrorResponse } from './apiTestHelpers';
 

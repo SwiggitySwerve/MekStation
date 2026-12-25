@@ -37,9 +37,9 @@ import {
   HEAT_SINK_DEFINITIONS,
   getHeatSinkDefinition,
 } from '@/types/construction/HeatSinkType';
-import { Era } from '@/types/enums/Era';
 import { RulesLevel } from '@/types/enums/RulesLevel';
 import { TechBase } from '@/types/enums/TechBase';
+import { Era } from '@/types/temporal/Era';
 import { UnitType } from '@/types/unit/BattleMechInterfaces';
 import { UnitCategory } from '@/types/validation/UnitValidationInterfaces';
 import { calculateGyroWeight } from '@/utils/construction/gyroCalculations';

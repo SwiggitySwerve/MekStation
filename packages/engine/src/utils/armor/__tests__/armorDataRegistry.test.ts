@@ -11,20 +11,19 @@ import {
   ARMOR_DATA_REGISTRY,
   getSampleArmorData,
   SAMPLE_BIPED_ARMOR_DATA,
-  SAMPLE_QUAD_ARMOR_DATA,
-  SAMPLE_TRIPOD_ARMOR_DATA,
-  SAMPLE_LAM_ARMOR_DATA,
-  SAMPLE_QUADVEE_ARMOR_DATA,
 } from '../armorDataRegistry';
+
+const {
+  quad: SAMPLE_QUAD_ARMOR_DATA,
+  tripod: SAMPLE_TRIPOD_ARMOR_DATA,
+  lam: SAMPLE_LAM_ARMOR_DATA,
+  quadvee: SAMPLE_QUADVEE_ARMOR_DATA,
+} = ARMOR_DATA_REGISTRY;
 
 describe('armorDataRegistry', () => {
   describe('ARMOR_DATA_REGISTRY', () => {
-    it('maps to the correct sample data arrays', () => {
+    it('maps biped to the sample data the settings preview shows', () => {
       expect(ARMOR_DATA_REGISTRY.biped).toBe(SAMPLE_BIPED_ARMOR_DATA);
-      expect(ARMOR_DATA_REGISTRY.quad).toBe(SAMPLE_QUAD_ARMOR_DATA);
-      expect(ARMOR_DATA_REGISTRY.tripod).toBe(SAMPLE_TRIPOD_ARMOR_DATA);
-      expect(ARMOR_DATA_REGISTRY.lam).toBe(SAMPLE_LAM_ARMOR_DATA);
-      expect(ARMOR_DATA_REGISTRY.quadvee).toBe(SAMPLE_QUADVEE_ARMOR_DATA);
     });
   });
 

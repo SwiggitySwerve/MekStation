@@ -15,18 +15,11 @@ import type {
   IWeaponFiringModes,
 } from '../ai/types';
 
-import {
-  resolveResourceParameters,
-  getTierParameters,
-} from '../ai/AITierRegistry';
+import { getTierParameters } from '../ai/AITierRegistry';
 import { AttackAI, scoreTarget, structuralExposure } from '../ai/AttackAI';
 
-const VETERAN_RESOURCE = resolveResourceParameters(
-  getTierParameters('Veteran'),
-);
-const REGULAR_RESOURCE = resolveResourceParameters(
-  getTierParameters('Regular'),
-);
+const VETERAN_RESOURCE = getTierParameters('Veteran').resource;
+const REGULAR_RESOURCE = getTierParameters('Regular').resource;
 
 function weapon(overrides: Partial<IWeapon> = {}): IWeapon {
   return {

@@ -170,16 +170,16 @@ export function buildMissingMoraleEvents(
   const result: IGameEvent[] = [];
   for (const shift of missing) {
     result.push(
-      createMoraleShiftedEvent(
+      createMoraleShiftedEvent({
         gameId,
         sequence,
         turn,
         phase,
-        shift.side,
-        shift.from,
-        shift.to,
-        shift.cause,
-      ),
+        side: shift.side,
+        from: shift.from,
+        to: shift.to,
+        cause: shift.cause,
+      }),
     );
     sequence += 1;
   }

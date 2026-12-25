@@ -16,19 +16,21 @@ import { useNamedReport } from '@/components/gameplay/post-battle/useNamedReport
 import { Button, Notice } from '@/components/ui';
 import { soloReplaySource } from '@/hooks/replay/soloReplayOpening';
 import { GameStatus } from '@/types/gameplay';
-import { battleResultForSide } from '@/types/gameplay/BattleResult';
+import {
+  BATTLE_RESULT_LABEL,
+  battleResultForSide,
+} from '@/types/gameplay/BattleResult';
 import { battleEndLabel } from '@/utils/gameplay/postBattleReport';
 import { scrollArrivalToTop } from '@/utils/scrollParent';
 
-import { unitNames } from '../soloUnitDisplay';
+import { panelClass, unitNames } from '../soloUnitDisplay';
 import { VolleyReview } from '../turnSequence/TurnReadout';
 import { SoloBattleReplay } from './SoloBattleReplay';
 import {
-  panelClass,
   SettlementReceiptPanel,
   UnitReportTable,
 } from './SoloBattleReview.sections';
-import { OUTCOME_LABEL, outcomeFor, winnerLabel } from './soloReviewModel';
+import { winnerLabel } from './soloReviewModel';
 import { readSoloReviewRules } from './soloReviewRules';
 
 export interface ISoloBattleReviewProps {
@@ -112,7 +114,7 @@ export function SoloBattleReview({
   openingState,
 }: ISoloBattleReviewProps): ReactElement {
   const named = useNamedReport(report);
-  const outcome = outcomeFor(report.winner);
+  const outcome = battleResultForSide(report.winner);
   const complete = session.currentState.status === GameStatus.Completed;
   const receiptMatches = !receipt || receipt.matchId === report.matchId;
   const canApply = complete && !receipt;
@@ -137,7 +139,7 @@ export function SoloBattleReview({
           data-testid="solo-review-outcome"
           data-outcome={outcome}
         >
-          {OUTCOME_LABEL[outcome]}
+          {BATTLE_RESULT_LABEL[outcome]}
         </p>
         <dl className="mt-3 grid gap-x-6 gap-y-2 sm:grid-cols-3">
           <div>

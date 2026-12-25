@@ -11,9 +11,9 @@ import {
   STORES,
 } from '@/services/persistence/IndexedDBService';
 import { CustomUnitService } from '@/services/units/CustomUnitService';
-import { Era } from '@/types/enums/Era';
 import { TechBase } from '@/types/enums/TechBase';
 import { WeightClass } from '@/types/enums/WeightClass';
+import { Era } from '@/types/temporal/Era';
 import { logger } from '@/utils/logger';
 
 // Mock the IndexedDB service

@@ -2,12 +2,6 @@ import type { IAttackResolvedPayload, IHitGroup } from '@/types/gameplay';
 
 import { shotWeaponName } from '@/lib/battle-session/battleWeaponNames';
 
-export {
-  mountKey,
-  revealedWeaponNames,
-  shotWeaponName,
-} from '@/lib/battle-session/battleWeaponNames';
-
 import { humanLocation } from '../damageFeedback';
 import { rollComparison } from '../rollReadout';
 import { ShotOutcomeKind, type IShotOutcome } from './shotOutcome';

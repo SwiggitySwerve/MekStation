@@ -12,7 +12,7 @@ export function generateEventId(): string {
 /**
  * The side an actor's id names (`player-1`), for every event a session or the
  * simulator writes. Undefined for an id without a side; a reader then falls
- * back to `MetricsCollector.sideFromUnitId`.
+ * back to `sideFromUnitId` (`simulation/core/sideFromActor`).
  */
 export function deriveSide(actorId: string | undefined): GameSide | undefined {
   if (!actorId) return undefined;

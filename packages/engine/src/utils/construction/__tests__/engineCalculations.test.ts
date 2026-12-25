@@ -8,7 +8,10 @@
  * Side-torso crit slots come from the engine definition (0 for std, 3 for IS XL, etc.).
  */
 
-import { EngineType } from '@/types/construction/EngineType';
+import {
+  EngineType,
+  getEngineSideTorsoSlots,
+} from '@/types/construction/EngineType';
 
 import {
   calculateEngineRating,
@@ -17,7 +20,6 @@ import {
   calculateWalkMP,
   getBaseEngineWeight,
   getEngineCTSlots,
-  getEngineSideTorsoSlots,
   validateEngineForTonnage,
   validateEngineRating,
 } from '../engineCalculations';

@@ -15,10 +15,10 @@ import { UnitType } from '@/types/unit/BattleMechInterfaces';
 import { TurretType } from '@/types/unit/VehicleInterfaces';
 import { createDefaultVehicleState } from '@/unit-editor/vehicleState';
 
+import { ceilSupportWeight } from '../supportRounding';
 import {
   computeSupportVehicleWeight,
   computeSupportStructureWeight,
-  ceilSupportWeight,
 } from '../supportWeight';
 import {
   computeVehicleWeightBreakdown,

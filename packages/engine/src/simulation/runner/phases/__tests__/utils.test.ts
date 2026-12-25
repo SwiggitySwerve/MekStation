@@ -22,7 +22,6 @@ import {
   GameSide,
   type IDamageAppliedPayload,
   type ITurnStartedPayload,
-  ReplaySource,
 } from '@/types/gameplay';
 
 import { createGameEvent } from '../utils';
@@ -80,27 +79,7 @@ describe('createGameEvent — side denormalization', () => {
 });
 
 describe('createGameEvent — replaySource discriminator', () => {
-  // Per add-replay-library (game-event-system delta — Event Envelope Replay
-  // Source Discriminator): the optional `replaySource` argument flows
-  // through to the envelope. Field is omitted from the serialized line
-  // when not provided so legacy NDJSON streams round-trip unchanged.
   const turnStarted: ITurnStartedPayload = {};
-
-  it('attaches replaySource=Swarm when caller passes it', () => {
-    const event = createGameEvent(
-      'swarm-1',
-      0,
-      GameEventType.TurnStarted,
-      1,
-      GamePhase.Initiative,
-      turnStarted,
-      undefined,
-      ReplaySource.Swarm,
-    );
-
-    expect(event.replaySource).toBe(ReplaySource.Swarm);
-    expect(JSON.stringify(event)).toContain('"replaySource":"swarm"');
-  });
 
   it('omits replaySource when not provided (legacy callers / back-compat)', () => {
     const event = createGameEvent(

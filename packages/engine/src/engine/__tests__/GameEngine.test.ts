@@ -52,14 +52,14 @@ import { endGame } from '@/utils/gameplay/gameSession';
 import { hydrateGameSessionFromEvents } from '@/utils/gameplay/gameSessionCore';
 import { deriveState } from '@/utils/gameplay/gameState';
 import { reviewHouseRules } from '@/utils/gameplay/houseRules';
+import {
+  createGridFromHexTerrain,
+  createGridFromTerrainPreset,
+} from '@/utils/gameplay/sessionTerrain';
 
 import type { IAdaptedUnit } from '../types';
 
 import { GameEngine, type InteractiveSession } from '../GameEngine';
-import {
-  createGridFromHexTerrain,
-  createGridFromTerrainPreset,
-} from '../GameEngine.helpers';
 import {
   runAttackPhase,
   runMovementPhase,

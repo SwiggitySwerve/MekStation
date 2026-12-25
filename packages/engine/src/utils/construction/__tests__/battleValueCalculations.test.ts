@@ -15,13 +15,13 @@ import {
   type IProtoMechUnit,
 } from '@/types/unit/ProtoMechInterfaces';
 
+import { calculateAerospaceBVFromUnit } from '../aerospace/aerospaceBV';
 import {
   calculateAdjustedBV,
-  calculateAerospaceBVFromUnit,
   calculateBattleValueForUnit,
-  calculateProtoMechBV,
 } from '../battleValueCalculations';
 import { calculateUnitBV as runtimeBV } from '../bvAdapter';
+import { calculateProtoMechBV } from '../protomech/protoMechBV';
 
 describe('calculateAdjustedBV', () => {
   describe('edge cases', () => {

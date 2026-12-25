@@ -1,10 +1,10 @@
 import { UnitType } from '@/types/unit/BattleMechInterfaces';
 
+import { buildDefaultComponentDamageState } from '../componentDamage';
 import {
   resolveCriticalHits,
   rollCriticalHits,
 } from '../criticalHitResolution';
-import { buildDefaultComponentDamageState } from '../gameSessionAttackResolutionHelpers';
 import { hydrateGameSessionFromEvents } from '../gameSessionCore';
 import { replayToSequence } from '../gameSessionReplay';
 import {

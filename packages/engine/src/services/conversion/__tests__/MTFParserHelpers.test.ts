@@ -10,12 +10,13 @@
  * and the discrete shape of quirk/fluff outputs.
  */
 
+import { parseMtfWeaponQuirkLines } from '@/utils/serialization/weaponQuirkParsing';
+
 import {
   parseCriticalSlots,
   parseFluff,
   parseHeader,
   parseQuirks,
-  parseWeaponQuirks,
   parseWeapons,
 } from '../MTFParserHelpers';
 
@@ -216,23 +217,23 @@ describe('MTFParserHelpers', () => {
   });
 
   // ============================================================================
-  // parseWeaponQuirks()
+  // parseMtfWeaponQuirkLines()
   // ============================================================================
-  describe('parseWeaponQuirks()', () => {
+  describe('parseMtfWeaponQuirkLines()', () => {
     it('groups weapon quirks by weapon name', () => {
       const lines = [
         'weapon_quirk:accurate:Medium Laser',
         'weapon_quirk:improved_cooling:Medium Laser',
         'weapon_quirk:jammable:LRM 20',
       ];
-      expect(parseWeaponQuirks(lines)).toEqual({
+      expect(parseMtfWeaponQuirkLines(lines)).toEqual({
         'Medium Laser': ['accurate', 'improved_cooling'],
         'LRM 20': ['jammable'],
       });
     });
 
     it('returns empty object when no weapon_quirk lines present', () => {
-      expect(parseWeaponQuirks(['chassis:Atlas'])).toEqual({});
+      expect(parseMtfWeaponQuirkLines(['chassis:Atlas'])).toEqual({});
     });
 
     it('skips malformed weapon_quirk lines (missing weapon name or quirk)', () => {
@@ -242,7 +243,7 @@ describe('MTFParserHelpers', () => {
         'weapon_quirk::Medium Laser',
         'weapon_quirk:accurate:',
       ];
-      expect(parseWeaponQuirks(lines)).toEqual({
+      expect(parseMtfWeaponQuirkLines(lines)).toEqual({
         'Medium Laser': ['accurate'],
       });
     });

@@ -12,7 +12,7 @@ import {
   parseUnit,
   UnitLoaderService,
 } from '@/services/units/unitLoaderService';
-import { getCriticalSlotsForLocation } from '@/services/units/unitLoaderService/criticalSlotEquipment';
+import { getCriticalSlotsForLocation } from '@/services/units/unitLoaderService/criticalSlotGrid';
 import { clearAllStores, registerStore } from '@/stores/unitStoreRegistry';
 import { createUnitStore } from '@/stores/useUnitStore';
 import { CockpitType } from '@/types/construction/CockpitType';

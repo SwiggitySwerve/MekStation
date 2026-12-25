@@ -7,13 +7,10 @@
 import {
   EngineType,
   getEngineDefinition,
-  getEngineSideTorsoSlots,
   isFusionEngineType,
   type VehicleEngineType,
 } from '../../types/construction/EngineType';
 import { ceilToHalfTon } from '../physical/weightUtils';
-
-export { getEngineSideTorsoSlots };
 
 /**
  * Standard engine weight table - engine weights by rating

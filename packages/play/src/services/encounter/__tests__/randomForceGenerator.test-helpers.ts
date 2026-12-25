@@ -18,9 +18,9 @@
 import type { IUnitIndexEntry } from '@/types/unit/UnitIndex';
 
 import { SeededRandom } from '@/simulation/core/SeededRandom';
-import { Era } from '@/types/enums/Era';
 import { TechBase } from '@/types/enums/TechBase';
 import { WeightClass } from '@/types/enums/WeightClass';
+import { Era } from '@/types/temporal/Era';
 import { UnitType } from '@/types/unit/BattleMechInterfaces';
 
 import {

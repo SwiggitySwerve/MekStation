@@ -9,16 +9,7 @@
 
 import type { AITierName } from '../ai/AITierRegistry';
 
-import {
-  INERT_ADVANCED_PARAMETERS,
-  INERT_COORDINATION_PARAMETERS,
-  INERT_RESOURCE_PARAMETERS,
-  getTierParameters,
-  resolveAdvancedParameters,
-  resolveCoordinationParameters,
-  resolveResourceParameters,
-  resolveTierParameters,
-} from '../ai/AITierRegistry';
+import { getTierParameters, resolveTierParameters } from '../ai/AITierRegistry';
 
 describe('AITierRegistry', () => {
   describe('getTierParameters — unknown tier throws', () => {
@@ -103,7 +94,7 @@ describe('AITierRegistry', () => {
     ] as const)(
       'tier %s has zeroed weights and no lookahead; picks fire modes: %s',
       (tier, picksModes) => {
-        const r = resolveResourceParameters(getTierParameters(tier));
+        const r = getTierParameters(tier).resource;
         expect(r.heatLookaheadTurns).toBe(0);
         expect(r.ammoConservationWeight).toBe(0);
         expect(r.critSeekingWeight).toBe(0);
@@ -116,7 +107,7 @@ describe('AITierRegistry', () => {
     it.each(['Veteran', 'Elite'] as const)(
       'tier %s has an active resource block',
       (tier) => {
-        const r = resolveResourceParameters(getTierParameters(tier));
+        const r = getTierParameters(tier).resource;
         expect(r.heatLookaheadTurns).toBeGreaterThan(0);
         expect(r.ammoConservationWeight).toBeGreaterThan(0);
         expect(r.critSeekingWeight).toBeGreaterThan(0);
@@ -125,8 +116,8 @@ describe('AITierRegistry', () => {
     );
 
     it('Elite weights every resource term at least as heavily as Veteran', () => {
-      const v = resolveResourceParameters(getTierParameters('Veteran'));
-      const e = resolveResourceParameters(getTierParameters('Elite'));
+      const v = getTierParameters('Veteran').resource;
+      const e = getTierParameters('Elite').resource;
       expect(e.heatLookaheadTurns).toBeGreaterThanOrEqual(v.heatLookaheadTurns);
       expect(e.ammoConservationWeight).toBeGreaterThanOrEqual(
         v.ammoConservationWeight,
@@ -135,21 +126,11 @@ describe('AITierRegistry', () => {
     });
   });
 
-  describe('resolveResourceParameters — fallback for pre-A2 records', () => {
-    it('returns the inert block when a record has no resource field', () => {
-      const legacyRecord = { tier: 'Veteran', movement: {} } as never;
-      const r = resolveResourceParameters(legacyRecord);
-      expect(r).toBe(INERT_RESOURCE_PARAMETERS);
-      expect(r.heatLookaheadTurns).toBe(0);
-      expect(r.weaponModeSelection).toBe(false);
-    });
-  });
-
   describe('coordination block — Green/Regular/Veteran are fully inert', () => {
     it.each(['Green', 'Regular', 'Veteran'] as const)(
       'tier %s disables coordination with zeroed weights',
       (tier) => {
-        const c = resolveCoordinationParameters(getTierParameters(tier));
+        const c = getTierParameters(tier).coordination;
         expect(c.lanceCoordination).toBe(false);
         expect(c.cohesionRadius).toBe(0);
         expect(c.cohesionWeight).toBe(0);
@@ -161,18 +142,16 @@ describe('AITierRegistry', () => {
       // Per design D5: `Veteran` must remain exactly the depth of the
       // movement + resource blocks, with no coordination behavior.
       const veteran = getTierParameters('Veteran');
-      expect(resolveCoordinationParameters(veteran).lanceCoordination).toBe(
-        false,
-      );
+      expect(veteran.coordination.lanceCoordination).toBe(false);
       // A1 + A2 blocks are still active on Veteran (proves "A1+A2 depth").
       expect(veteran.movement.pathfinderEnabled).toBe(true);
-      expect(resolveResourceParameters(veteran).heatLookaheadTurns).toBe(3);
+      expect(veteran.resource.heatLookaheadTurns).toBe(3);
     });
   });
 
   describe('coordination block — Elite is populated and active', () => {
     it('Elite enables lance coordination with active weights', () => {
-      const c = resolveCoordinationParameters(getTierParameters('Elite'));
+      const c = getTierParameters('Elite').coordination;
       expect(c.lanceCoordination).toBe(true);
       expect(c.cohesionRadius).toBeGreaterThan(0);
       expect(c.cohesionWeight).toBeGreaterThan(0);
@@ -180,20 +159,11 @@ describe('AITierRegistry', () => {
     });
   });
 
-  describe('resolveCoordinationParameters — fallback for pre-A3a records', () => {
-    it('returns the inert block when a record has no coordination field', () => {
-      const legacyRecord = { tier: 'Elite', movement: {} } as never;
-      const c = resolveCoordinationParameters(legacyRecord);
-      expect(c).toBe(INERT_COORDINATION_PARAMETERS);
-      expect(c.lanceCoordination).toBe(false);
-    });
-  });
-
   describe('advanced block — Green/Regular/Veteran are fully inert', () => {
     it.each(['Green', 'Regular', 'Veteran'] as const)(
       'tier %s disables advanced systems with zeroed weights',
       (tier) => {
-        const a = resolveAdvancedParameters(getTierParameters(tier));
+        const a = getTierParameters(tier).advanced;
         expect(a.advancedSystems).toBe(false);
         expect(a.jumpTacticsWeight).toBe(0);
         expect(a.ecmAvoidanceWeight).toBe(0);
@@ -205,21 +175,12 @@ describe('AITierRegistry', () => {
 
   describe('advanced block — Elite is populated and active', () => {
     it('Elite enables advanced systems with non-zero weights', () => {
-      const a = resolveAdvancedParameters(getTierParameters('Elite'));
+      const a = getTierParameters('Elite').advanced;
       expect(a.advancedSystems).toBe(true);
       expect(a.jumpTacticsWeight).toBeGreaterThan(0);
       expect(a.ecmAvoidanceWeight).toBeGreaterThan(0);
       expect(a.ecmCoverageWeight).toBeGreaterThan(0);
       expect(a.visionWeight).toBeGreaterThan(0);
-    });
-  });
-
-  describe('resolveAdvancedParameters — fallback for pre-A4 records', () => {
-    it('returns the inert block when a record has no advanced field', () => {
-      const legacyRecord = { tier: 'Elite', movement: {} } as never;
-      const a = resolveAdvancedParameters(legacyRecord);
-      expect(a).toBe(INERT_ADVANCED_PARAMETERS);
-      expect(a.advancedSystems).toBe(false);
     });
   });
 });

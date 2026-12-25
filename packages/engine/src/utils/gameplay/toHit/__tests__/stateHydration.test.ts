@@ -10,7 +10,7 @@ import { createMinimalUnitState } from '@/simulation/runner/SimulationRunnerSupp
  */
 import { ActuatorType } from '@/types/construction/MechConfigurationSystem';
 import { GameSide } from '@/types/gameplay';
-import { buildDefaultComponentDamageState } from '@/utils/gameplay/gameSessionAttackResolutionHelpers';
+import { buildDefaultComponentDamageState } from '@/utils/gameplay/componentDamage';
 
 import {
   buildWeaponAttackAttackerToHitState,

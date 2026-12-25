@@ -7,7 +7,7 @@ import {
   CriteriaType,
 } from '@/types/award/AwardInterfaces';
 import { AutoAwardCategory } from '@/types/campaign/awards/autoAwardTypes';
-import { CampaignPilotStatus } from '@/types/campaign/CampaignInterfaces.types';
+import { CampaignPilotStatus } from '@/types/campaign/CampaignPilotStatus';
 import { CampaignPersonnelRole } from '@/types/campaign/enums';
 import {
   type IPilot,

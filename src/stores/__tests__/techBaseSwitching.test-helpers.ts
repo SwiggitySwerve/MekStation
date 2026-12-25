@@ -12,14 +12,12 @@
 import { act } from '@testing-library/react';
 
 import { clearAllStores, getUnitStore } from '@/stores/unitStoreRegistry';
-import {
-  useTabManagerStore,
-  UNIT_TEMPLATES,
-} from '@/stores/useTabManagerStore';
+import { useTabManagerStore } from '@/stores/useTabManagerStore';
 import { EngineType } from '@/types/construction/EngineType';
 import { GyroType } from '@/types/construction/GyroType';
 import { TechBaseMode } from '@/types/construction/TechBaseConfiguration';
 import { TechBase } from '@/types/enums/TechBase';
+import { UNIT_TEMPLATES } from '@/unit-editor/unitTemplates';
 
 import {
   setupMockLocalStorage,

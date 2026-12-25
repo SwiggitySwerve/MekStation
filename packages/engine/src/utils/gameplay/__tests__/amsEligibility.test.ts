@@ -911,17 +911,17 @@ describe('Reactive AMS live eligibility (CJ-5)', () => {
           },
         ],
         defenderEvents: (s) => [
-          createDamageAppliedEvent(
-            s.id,
-            s.events.length,
-            s.currentState.turn,
-            'defender-1',
-            'left_torso',
-            20,
-            0,
-            0,
-            true,
-          ),
+          createDamageAppliedEvent({
+            gameId: s.id,
+            sequence: s.events.length,
+            turn: s.currentState.turn,
+            unitId: 'defender-1',
+            location: 'left_torso',
+            damage: 20,
+            armorRemaining: 0,
+            structureRemaining: 0,
+            locationDestroyed: true,
+          }),
         ],
       });
       expect(
@@ -958,17 +958,17 @@ describe('Reactive AMS live eligibility (CJ-5)', () => {
           },
         ],
         defenderEvents: (s) => [
-          createDamageAppliedEvent(
-            s.id,
-            s.events.length,
-            s.currentState.turn,
-            'defender-1',
-            'left_torso',
-            20,
-            0,
-            0,
-            true,
-          ),
+          createDamageAppliedEvent({
+            gameId: s.id,
+            sequence: s.events.length,
+            turn: s.currentState.turn,
+            unitId: 'defender-1',
+            location: 'left_torso',
+            damage: 20,
+            armorRemaining: 0,
+            structureRemaining: 0,
+            locationDestroyed: true,
+          }),
         ],
       });
       const resolved = resolveSelectedAMSCluster({

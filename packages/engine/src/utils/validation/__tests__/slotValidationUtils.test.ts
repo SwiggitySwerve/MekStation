@@ -2,6 +2,8 @@
  * Tests for Slot Validation Utilities
  */
 
+import type { IEquipmentSlotAllocation } from '@/types/equipment/MountedEquipment';
+
 import {
   MechLocation,
   LOCATION_SLOT_COUNTS,
@@ -12,14 +14,13 @@ import {
   getLocationsForConfiguration,
   getLocationDisplayName,
   LOCATION_DISPLAY_NAMES,
-  type IEquipmentSlotInfo,
 } from '@/utils/validation/slotValidationUtils';
 
 // Helper to create mock equipment (minimal interface for slot calculation)
 function createMockEquipment(
   location: MechLocation | undefined,
   slots: number[] | undefined,
-): IEquipmentSlotInfo {
+): IEquipmentSlotAllocation {
   return {
     location,
     slots,
@@ -132,7 +133,7 @@ describe('Slot Validation Utilities', () => {
     });
 
     it('should count equipment slots correctly', () => {
-      const equipment: IEquipmentSlotInfo[] = [
+      const equipment: IEquipmentSlotAllocation[] = [
         createMockEquipment(MechLocation.LEFT_ARM, [0, 1, 2]),
         createMockEquipment(MechLocation.LEFT_ARM, [3, 4]),
         createMockEquipment(MechLocation.RIGHT_ARM, [0]),
@@ -146,7 +147,7 @@ describe('Slot Validation Utilities', () => {
     });
 
     it('should ignore equipment with undefined location', () => {
-      const equipment: IEquipmentSlotInfo[] = [
+      const equipment: IEquipmentSlotAllocation[] = [
         createMockEquipment(undefined, [0, 1, 2]),
         createMockEquipment(MechLocation.LEFT_ARM, [0]),
       ];
@@ -157,7 +158,7 @@ describe('Slot Validation Utilities', () => {
     });
 
     it('should ignore equipment with undefined slots', () => {
-      const equipment: IEquipmentSlotInfo[] = [
+      const equipment: IEquipmentSlotAllocation[] = [
         createMockEquipment(MechLocation.LEFT_ARM, undefined),
         createMockEquipment(MechLocation.LEFT_ARM, [0]),
       ];

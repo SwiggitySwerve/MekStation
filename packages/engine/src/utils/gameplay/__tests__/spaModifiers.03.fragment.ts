@@ -2,7 +2,7 @@ import {
   createEdgeState,
   canUseEdge,
   deriveEdgePointCountFromPilotAbilities,
-  useEdge,
+  spendEdgePoint,
   resolveEdgeBattleMechTrigger,
   type IEdgeState,
   EDGE_TRIGGERS,
@@ -91,7 +91,7 @@ describe('spaModifiers', () => {
 
     it('consumes an edge point on use', () => {
       const state = createEdgeState(2);
-      const newState = useEdge(
+      const newState = spendEdgePoint(
         state,
         'edge_when_tac',
         1,
@@ -105,8 +105,8 @@ describe('spaModifiers', () => {
 
     it('tracks multiple edge uses', () => {
       let state = createEdgeState(3);
-      state = useEdge(state, 'edge_when_tac', 1, 'unit-1', 'TAC reroll');
-      state = useEdge(state, 'edge_when_ko', 2, 'unit-1', 'KO reroll');
+      state = spendEdgePoint(state, 'edge_when_tac', 1, 'unit-1', 'TAC reroll');
+      state = spendEdgePoint(state, 'edge_when_ko', 2, 'unit-1', 'KO reroll');
       expect(state.remainingPoints).toBe(1);
       expect(state.usageHistory).toHaveLength(2);
     });
@@ -118,7 +118,7 @@ describe('spaModifiers', () => {
         usageHistory: [],
       };
       expect(() =>
-        useEdge(state, 'edge_when_tac', 1, 'unit-1', 'test'),
+        spendEdgePoint(state, 'edge_when_tac', 1, 'unit-1', 'test'),
       ).toThrow('No Edge points remaining');
     });
 

@@ -20,7 +20,7 @@ import {
   createDefaultCampaignOptions,
   type ICampaignOptions,
 } from '@/types/campaign/Campaign';
-import { CampaignPilotStatus } from '@/types/campaign/CampaignInterfaces.types';
+import { CampaignPilotStatus } from '@/types/campaign/CampaignPilotStatus';
 import { CampaignType } from '@/types/campaign/CampaignType';
 import {
   MissionStatus,
@@ -35,12 +35,12 @@ import {
 } from '@/types/campaign/Mission';
 import { Money } from '@/types/campaign/Money';
 
+import { processContracts } from '../contractProcessing';
+import { processDailyCosts } from '../dailyCostsProcessing';
 import {
-  processContracts,
-  processDailyCosts,
   DEFAULT_DAILY_SALARY,
   DEFAULT_DAILY_MAINTENANCE,
-} from '../dayAdvancement';
+} from '../dayReportTypes';
 import {
   useCampaignRosterStore,
   usePilotStore,

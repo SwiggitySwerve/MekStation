@@ -16,8 +16,8 @@ function populateStaticAliasMappings(nameToIdMap: Map<string, string>): void {
   nameToIdMap.set('c3-master-with-tag', 'c3-master');
   nameToIdMap.set('c3-computer-master', 'c3-master');
   nameToIdMap.set('c3-master-boosted-with-tag', 'c3-boosted-master');
-  nameToIdMap.set('c3-boosted-system-master', 'boosted-c3-master');
-  nameToIdMap.set('improved-c3-computer', 'improved-c3');
+  nameToIdMap.set('c3-boosted-system-master', 'c3-boosted-master');
+  nameToIdMap.set('improved-c3-computer', 'c3i');
 
   // Light autocannons (alternate naming)
   nameToIdMap.set('light-auto-cannon-2', 'lac-2');
@@ -26,9 +26,9 @@ function populateStaticAliasMappings(nameToIdMap: Map<string, string>): void {
   nameToIdMap.set('light-autocannon-5', 'lac-5');
 
   // VSP lasers (short form)
-  nameToIdMap.set('medium-vsp', 'bamediumvsplaser');
-  nameToIdMap.set('large-vsp', 'largevsplaser');
-  nameToIdMap.set('small-vsp', 'basmallvsplaser');
+  nameToIdMap.set('medium-vsp', 'medium-vsp-laser');
+  nameToIdMap.set('large-vsp', 'large-vsp-laser');
+  nameToIdMap.set('small-vsp', 'small-vsp-laser');
 
   // Blazer cannon
   nameToIdMap.set('blazer-cannon', 'binary-laser-blazer-cannon');
@@ -75,10 +75,7 @@ function populateStaticAliasMappings(nameToIdMap: Map<string, string>): void {
   // Coolant Pod
   nameToIdMap.set('coolant-pod', 'coolant-pod');
 
-  // Rocket launchers with -pp suffix (prototype/primitive)
-  nameToIdMap.set('rocket-launcher-10-pp', 'rl10');
-  nameToIdMap.set('rocket-launcher-15-pp', 'rl15');
-  nameToIdMap.set('rocket-launcher-20-pp', 'rl20');
+  // Rocket launchers
   nameToIdMap.set('rocket-launcher-10', 'rl10');
   nameToIdMap.set('rocket-launcher-15', 'rl15');
   nameToIdMap.set('rocket-launcher-20', 'rl20');
@@ -101,9 +98,6 @@ function populateStaticAliasMappings(nameToIdMap: Map<string, string>): void {
 
   // Prototype weapons
   nameToIdMap.set('prototype-er-medium-laser', 'er-medium-laser');
-  nameToIdMap.set('prototype-rocket-launcher-10', 'rl10');
-  nameToIdMap.set('prototype-rocket-launcher-15', 'rl15');
-  nameToIdMap.set('prototype-rocket-launcher-20', 'rl20');
   nameToIdMap.set('er-large-laser-prototype', 'er-large-laser');
   nameToIdMap.set('prototype-er-large-laser', 'er-large-laser');
 

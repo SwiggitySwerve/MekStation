@@ -12,10 +12,6 @@ import type { IEncounter } from '@/types/encounter';
 import type { IGameSession } from '@/types/gameplay';
 
 import { GameEngine } from '@/engine/GameEngine';
-import {
-  createEncounterGrid,
-  createGridFromTerrainPreset,
-} from '@/engine/GameEngine.helpers';
 import { coopMissionMatchId } from '@/lib/campaign/coop/coopMissionMatchId';
 import { fetchAssignedDesign } from '@/lib/campaign/fetchAssignedDesign';
 import { buildPopulatedCampaign } from '@/lib/campaign/persistence/__tests__/campaignFixture';
@@ -40,10 +36,14 @@ import {
 import { DEFAULT_HOUSE_RULES } from '@/types/gameplay/HouseRules';
 import { TerrainType } from '@/types/gameplay/TerrainTypes';
 import { reviewHouseRules } from '@/utils/gameplay/houseRules';
+import {
+  createEncounterGrid,
+  createGridFromTerrainPreset,
+} from '@/utils/gameplay/sessionTerrain';
 
 import atlas from '../../../../../public/data/units/battlemechs/2-star-league/standard/Atlas AS7-D.json';
-import { useQuickResolveEncounterPrep } from '../encounterDetailPage.helpers';
 import { usePreparedQuickSimBattle } from '../quickSimPage.helpers';
+import { useQuickResolveEncounterPrep } from '../useQuickResolveEncounterPrep';
 
 jest.mock('@/services/units/CanonicalUnitService', () => ({
   getCanonicalUnitService: () => ({
@@ -620,7 +620,6 @@ describe('full Quick Sim page forecast', () => {
     const hook = renderHook(() =>
       usePreparedQuickSimBattle({
         ...props,
-        battle: null,
         isInitialized: true,
         pilots: [],
         showToast,

@@ -15,12 +15,8 @@ import type { ISkirmishUnitSelection } from '@/utils/gameplay/preBattleSessionBu
 
 import { Badge, Card } from '@/components/ui';
 
-import {
-  CatalogPicker,
-  filterCatalog,
-  type TonnageFilter,
-  useCanonicalUnitCatalog,
-} from './UnitPicker.parts';
+import { filterCatalog, type TonnageFilter } from './UnitPicker.catalog';
+import { CatalogPicker, useCanonicalUnitCatalog } from './UnitPicker.parts';
 import { SelectedUnitsList } from './UnitPicker.roster';
 import { SkirmishSavedDesigns } from './UnitPicker.saved';
 

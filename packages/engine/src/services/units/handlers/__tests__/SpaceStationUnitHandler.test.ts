@@ -13,8 +13,8 @@ import { UnitType } from '@/types/unit/BattleMechInterfaces';
 import {
   type SpaceStationUnitHandler,
   createSpaceStationHandler,
-  SpaceStationType,
 } from '../SpaceStationUnitHandler';
+import { SpaceStationType } from '../SpaceStationUnitHandler.types';
 
 // ============================================================================
 // Test Fixtures

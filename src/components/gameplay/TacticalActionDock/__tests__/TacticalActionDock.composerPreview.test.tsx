@@ -28,7 +28,6 @@ const {
   makeCtx,
   makeMovementInfo,
   makePhysicalOption,
-  makeWeapon,
   render,
   screen,
 } = H;

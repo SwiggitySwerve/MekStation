@@ -21,11 +21,11 @@ import {
   getVersionRepository,
   resetVersionRepository,
 } from '@/services/units/VersionRepository';
-import { Era } from '@/types/enums/Era';
 import { RulesLevel } from '@/types/enums/RulesLevel';
 import { TechBase } from '@/types/enums/TechBase';
 import { WeightClass } from '@/types/enums/WeightClass';
 import { UnitErrorCode } from '@/types/persistence/UnitPersistence';
+import { Era } from '@/types/temporal/Era';
 import { UnitType } from '@/types/unit/BattleMechInterfaces';
 
 // Test database path

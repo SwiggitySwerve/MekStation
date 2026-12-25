@@ -18,6 +18,11 @@ import {
   InfantryState,
   InfantryStore,
   CreateInfantryOptions,
+  createDefaultInfantryState,
+  infantryStateBVForDisplay,
+  normalizeInfantryState,
+} from '@/unit-editor/infantryState';
+import {
   buildInfantryAntiMechPatch,
   buildInfantryArmorKitPatch,
   buildInfantryAugmentedPatch,
@@ -26,10 +31,7 @@ import {
   buildInfantryMotionTypePatch,
   buildInfantryMotivePatch,
   buildInfantrySpecializationPatch,
-  createDefaultInfantryState,
-  infantryStateBVForDisplay,
-  normalizeInfantryState,
-} from '@/unit-editor/infantryState';
+} from '@/unit-editor/infantryStatePatches';
 import {
   pickPersistedInfantryState,
   withUnitLibraryReceipt,

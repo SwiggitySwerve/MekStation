@@ -57,7 +57,7 @@ function useTransportKeys(playback: IDemoPlayback, total: number): void {
       )
         return;
       const { playback: current, total: count } = latest.current;
-      if (event.key === ' ' || event.key === 'Spacebar') {
+      if (event.key === ' ') {
         event.preventDefault();
         current.toggle();
       } else if (event.key === 'ArrowRight') {

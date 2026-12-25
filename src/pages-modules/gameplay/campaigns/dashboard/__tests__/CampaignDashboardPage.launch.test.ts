@@ -15,7 +15,7 @@
 
 import type { CampaignLaunchHeadRead } from '@/lib/campaign/encounter/readCampaignLaunchHead';
 
-import { CampaignOwnedForceStaleError } from '@/lib/campaign/encounter/materializeCampaignMissionEncounter';
+import { CampaignOwnedForceStaleError } from '@/lib/campaign/encounter/materializeCampaignMissionEncounter.ownedForces';
 import { CampaignLaunchAuthorityUnavailableError } from '@/lib/campaign/encounter/requestLaunchAuthority';
 import {
   classifyLaunchFailure,

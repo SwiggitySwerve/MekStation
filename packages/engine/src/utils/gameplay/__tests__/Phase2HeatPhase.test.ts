@@ -22,6 +22,7 @@ import {
   type IStartupAttemptPayload,
 } from '@/types/gameplay';
 
+import { buildDefaultComponentDamageState } from '../componentDamage';
 import { type DiceRoller } from '../diceTypes';
 import { createPilotHitEvent, createShutdownCheckEvent } from '../gameEvents';
 import {
@@ -30,7 +31,6 @@ import {
   resolveHeatPhase,
   startGame,
 } from '../gameSession';
-import { buildDefaultComponentDamageState } from '../gameSessionAttackResolutionHelpers';
 import { appendEvent } from '../gameSessionCore';
 import { legHeatSinkCapacity } from '../heat';
 import { createShutdownPSR, resolvePSR } from '../pilotingSkillRolls';
@@ -136,17 +136,17 @@ function withComponentHit(
 function withShutDown(session: IGameSession): IGameSession {
   return withEvent(
     session,
-    createShutdownCheckEvent(
-      session.id,
-      session.events.length,
-      session.currentState.turn,
-      GamePhase.Heat,
-      UNIT_ID,
-      30,
-      Infinity,
-      0,
-      true,
-    ),
+    createShutdownCheckEvent({
+      gameId: session.id,
+      sequence: session.events.length,
+      turn: session.currentState.turn,
+      phase: GamePhase.Heat,
+      unitId: UNIT_ID,
+      heatLevel: 30,
+      targetNumber: Infinity,
+      roll: 0,
+      shutdownOccurred: true,
+    }),
   );
 }
 
@@ -476,13 +476,13 @@ describe('Phase 2.1 reactor-shutdown PSR', () => {
   ) => {
     const psr = createShutdownPSR(UNIT_ID);
     let i = 0;
-    return resolvePSR(
+    return resolvePSR({
       pilotingSkill,
       psr,
-      buildDefaultComponentDamageState(),
-      0,
-      () => dice[i++ % 2],
-    );
+      componentDamage: buildDefaultComponentDamageState(),
+      pilotWounds: 0,
+      diceRoller: () => dice[i++ % 2],
+    });
   };
 
   it('targets piloting + 3: piloting 5 fails on 7', () => {

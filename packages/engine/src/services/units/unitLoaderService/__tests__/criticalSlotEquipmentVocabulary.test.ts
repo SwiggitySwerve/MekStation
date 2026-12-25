@@ -11,11 +11,11 @@ import {
   isRegistryEquipment,
 } from '@/utils/construction/equipmentBVCatalogData';
 
-import { recognizeCriticalSlotEntries } from '../criticalSlotEquipment';
 import {
   classifyCriticalSlotNoticeIdentity,
   CriticalSlotRecoveryResponsibility,
 } from '../criticalSlotNoticeEffects';
+import { recognizeCriticalSlotEntries } from '../criticalSlotRecognition';
 
 jest.mock('@/services/equipment/EquipmentFileReader', () => ({
   readJsonFile: async (file: string) =>

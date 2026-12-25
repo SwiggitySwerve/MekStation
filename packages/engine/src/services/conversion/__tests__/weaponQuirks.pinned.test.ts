@@ -1,7 +1,7 @@
 import {
-  parseWeaponQuirksFromBLK,
-  parseWeaponQuirksFromMTF,
-} from '@/utils/gameplay/quirkModifiers';
+  parseBlkWeaponQuirkEntries,
+  parseMtfWeaponQuirkLines,
+} from '@/utils/serialization/weaponQuirkParsing';
 
 import { BlkParserService } from '../BlkParserService';
 import { MTFParserService } from '../MTFParserService';
@@ -50,13 +50,13 @@ describe('pinned native weapon quirk sources', () => {
       new MTFParserService().parse(withRequiredMtfLines(mtfHeader + line)).unit
         ?.weaponQuirks,
     ).toEqual(expected);
-    expect(parseWeaponQuirksFromMTF([line])).toEqual(expected);
+    expect(parseMtfWeaponQuirkLines([line])).toEqual(expected);
   });
 
   it.each(blk)('imports BLK %s', (line, mount, quirk) => {
     const expected = { [mount]: [quirk] };
     expect(parseBlk([line])).toEqual(expected);
-    expect(parseWeaponQuirksFromBLK([line])).toEqual(expected);
+    expect(parseBlkWeaponQuirkEntries([line])).toEqual(expected);
   });
 
   it('retains source order, multiple quirks and repeated entries on one MTF mount', () => {
@@ -105,7 +105,7 @@ describe('pinned native weapon quirk sources', () => {
 
   it('does not turn malformed native MTF locators into name-only quirks', () => {
     expect(
-      parseWeaponQuirksFromMTF([
+      parseMtfWeaponQuirkLines([
         'weaponquirk:accurate:RA:-1:Medium Laser',
         'weaponquirk:accurate:RA:1.5:Medium Laser',
         'weaponquirk:accurate:RA:bad:Medium Laser',

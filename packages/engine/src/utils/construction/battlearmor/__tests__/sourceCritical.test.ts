@@ -2,10 +2,10 @@ import { BlkParserService } from '@/services/conversion/BlkParserService';
 import { BattleArmorUnitHandler } from '@/services/units/handlers/BattleArmorUnitHandler';
 
 import {
-  getBattleArmorMountSlotCapacities,
   validateBattleArmorSourceCriticals,
   validateBattleArmorUnitCriticals,
 } from '../sourceCritical';
+import { getBattleArmorMountSlotCapacities } from '../sourceCriticalRules';
 import { validateBattleArmorSource } from '../validation';
 
 // Pinned MegaMek 48fcb2f64a1b3f2d575707ce5653dad64927b587 & mm-data 50f7efef0c9f775b0258f8283525ed4f906e1985.

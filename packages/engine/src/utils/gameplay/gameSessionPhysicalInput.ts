@@ -9,9 +9,9 @@ import { MovementType } from '@/types/gameplay';
 import type { IPhysicalAttackContext } from './gameSessionPhysicalHelpers';
 
 import { chainWhipInputFields } from './chainWhipHold';
+import { buildDefaultComponentDamageState } from './componentDamage';
 import { paysForSpotting } from './designatorMarkers';
 import { calculateFiringArc } from './firingArc';
-import { buildDefaultComponentDamageState } from './gameSessionAttackResolutionHelpers';
 import { buildTargetGeometryFields } from './gameSessionPhysicalInputGeometry';
 import {
   jumpJetAttackSelectedLegForLimb,

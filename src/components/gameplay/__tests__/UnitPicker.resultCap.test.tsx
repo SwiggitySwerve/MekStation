@@ -12,7 +12,7 @@ import { WeightClass } from '@/types/enums/WeightClass';
 import { UnitType } from '@/types/unit/BattleMechInterfaces';
 
 import { UnitPicker } from '../UnitPicker';
-import { filterCatalog } from '../UnitPicker.parts';
+import { filterCatalog } from '../UnitPicker.catalog';
 
 const mockGetIndex = jest.fn();
 jest.mock('@/services/units/CanonicalUnitService', () => ({

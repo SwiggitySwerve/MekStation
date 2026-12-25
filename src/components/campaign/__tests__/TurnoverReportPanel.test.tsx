@@ -1,7 +1,7 @@
 import { render, screen, fireEvent } from '@testing-library/react';
 import React from 'react';
 
-import type { TurnoverDepartureEvent } from '@/lib/campaign/dayAdvancement';
+import type { TurnoverDepartureEvent } from '@/lib/campaign/dayReportTypes';
 
 import { TurnoverReportPanel } from '../TurnoverReportPanel';
 

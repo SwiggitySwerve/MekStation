@@ -219,18 +219,18 @@ describe('phase damage PSR ownership', () => {
     let session = damage(weaponPhase(), 'target', 19);
     session = appendEvent(
       session,
-      createPSRTriggeredEvent(
-        session.id,
-        session.events.length,
-        session.currentState.turn,
-        GamePhase.WeaponAttack,
-        'target',
-        'Leg damage',
-        0,
-        'leg_damage',
-        5,
-        PSRTrigger.LegDamage,
-      ),
+      createPSRTriggeredEvent({
+        gameId: session.id,
+        sequence: session.events.length,
+        turn: session.currentState.turn,
+        phase: GamePhase.WeaponAttack,
+        unitId: 'target',
+        reason: 'Leg damage',
+        additionalModifier: 0,
+        triggerSource: 'leg_damage',
+        basePilotingSkill: 5,
+        reasonCode: PSRTrigger.LegDamage,
+      }),
     );
     session = checkAndQueueDamagePSRs(session);
     expect(thresholds(session)).toHaveLength(0);

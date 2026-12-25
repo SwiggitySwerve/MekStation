@@ -16,7 +16,7 @@ import {
   createC3Unit,
   createEmptyC3State,
 } from '../c3Network';
-import { buildDefaultComponentDamageState } from '../gameSessionAttackResolutionHelpers';
+import { buildDefaultComponentDamageState } from '../componentDamage';
 import {
   advancePhase,
   createGameSession,

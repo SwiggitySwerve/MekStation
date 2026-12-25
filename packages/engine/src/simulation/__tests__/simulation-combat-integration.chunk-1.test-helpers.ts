@@ -257,8 +257,11 @@ describe('Physical Attack Phase', () => {
         damage: number;
         armorRemaining: number;
         structureRemaining: number;
+        locationDestroyed: boolean;
       };
-      expect(payload.damage).toBeGreaterThan(0);
+      // A critical hit that tears a limb or head off is recorded without damage.
+      if (payload.damage === 0) expect(payload.locationDestroyed).toBe(true);
+      else expect(payload.damage).toBeGreaterThan(0);
       expect(payload.armorRemaining).toBeGreaterThanOrEqual(0);
       expect(payload.structureRemaining).toBeGreaterThanOrEqual(0);
     }

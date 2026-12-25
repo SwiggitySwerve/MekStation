@@ -38,7 +38,6 @@ import {
   AI_TIER_REGISTRY,
   INERT_OBJECTIVE_PARAMETERS,
   getTierParameters,
-  resolveObjectiveParameters,
 } from '../ai/AITierRegistry';
 
 // =============================================================================
@@ -138,7 +137,7 @@ function hexCost(u: IAIUnitState, hex: IHexCoordinate): number {
 describe('Objective-Awareness Tier Parameters', () => {
   it('Green / Regular / Veteran leave objective awareness inert', () => {
     for (const name of ['Green', 'Regular', 'Veteran'] as const) {
-      const objective = resolveObjectiveParameters(getTierParameters(name));
+      const objective = getTierParameters(name).objective;
       expect(objective.objectiveAwareness).toBe(false);
       expect(objective.objectiveSeekingWeight).toBe(0);
       expect(objective.objectiveHoldWeight).toBe(0);
@@ -146,7 +145,7 @@ describe('Objective-Awareness Tier Parameters', () => {
   });
 
   it('Elite populates the objective block with active values', () => {
-    const objective = resolveObjectiveParameters(AI_TIER_REGISTRY.Elite);
+    const objective = AI_TIER_REGISTRY.Elite.objective;
     expect(objective.objectiveAwareness).toBe(true);
     expect(objective.objectiveSeekingWeight).toBeGreaterThan(0);
     expect(objective.objectiveHoldWeight).toBeGreaterThan(0);
@@ -156,16 +155,6 @@ describe('Objective-Awareness Tier Parameters', () => {
     expect(INERT_OBJECTIVE_PARAMETERS.objectiveAwareness).toBe(false);
     expect(INERT_OBJECTIVE_PARAMETERS.objectiveSeekingWeight).toBe(0);
     expect(INERT_OBJECTIVE_PARAMETERS.objectiveHoldWeight).toBe(0);
-  });
-
-  it('a tier record without an objective block resolves to inert', () => {
-    const noBlock = {
-      tier: 'Veteran' as const,
-      movement: AI_TIER_REGISTRY.Veteran.movement,
-    };
-    expect(resolveObjectiveParameters(noBlock)).toBe(
-      INERT_OBJECTIVE_PARAMETERS,
-    );
   });
 });
 
