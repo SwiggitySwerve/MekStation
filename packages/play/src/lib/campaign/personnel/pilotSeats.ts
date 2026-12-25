@@ -1,6 +1,6 @@
 /**
- * Who sits in which unit. A unit names its driver in `pilotId` and a vehicle's
- * others in `crewIds`; each of them has `assignedUnitId` of that unit. Both
+ * Who sits in which unit. A unit names its driver or pilot in `pilotId` and the
+ * others aboard in `crewIds`; each of them has `assignedUnitId` of that unit. Both
  * sides always change together here. A pilot's cached `unitRef` describes the
  * unit, so it leaves with the seat.
  */

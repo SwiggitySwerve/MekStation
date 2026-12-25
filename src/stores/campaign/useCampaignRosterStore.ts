@@ -124,7 +124,7 @@ export const useCampaignRosterStore = create<CampaignRosterStore>()(
 
       applyPilotPatches: (patches) => {
         if (patches.size === 0) return;
-        // A vehicle's crew member who died or left gives up the seat.
+        // A crew member who died or left gives up the seat.
         set((state) => {
           const { units, pilots } = settleCrews({
             units: state.units,

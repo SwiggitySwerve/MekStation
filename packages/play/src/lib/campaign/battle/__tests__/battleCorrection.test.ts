@@ -131,6 +131,26 @@ it('kills a pilot at six hits and refuses more', () => {
   ).toThrow('stranger did not fight');
 });
 
+it("corrects the pilot's hits and keeps who else died alone in their seat", () => {
+  const [ours, ...others] = outcome.unitDeltas;
+  const crewSeats = ['dead', 'dead', 'active'] as const;
+  const crewed = {
+    ...outcome,
+    unitDeltas: [
+      { ...ours!, pilotState: { ...ours!.pilotState, crewSeats } },
+      ...others,
+    ],
+  };
+  expect(battleResultSummary(crewed).pilotsKilled).toBe(1);
+  const next = correctedOutcome(crewed, { pilotHits: { ours: 1 } }, LIMITS);
+  expect(delta(next, 'ours').pilotState).toMatchObject({
+    wounds: 1,
+    killed: false,
+  });
+  expect(delta(next, 'ours').crewState).toMatchObject({ wounds: 2, crewSeats });
+  expect(battleResultSummary(next).pilotsKilled).toBe(0);
+});
+
 // Older battles hold units no launch recorded; they counted without them.
 it('counts a battle again whose unit was never identified', () => {
   const { body } = buildSerializedCampaign(buildPopulatedCampaign(), 'here', 1);

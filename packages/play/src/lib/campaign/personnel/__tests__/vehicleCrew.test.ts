@@ -2,21 +2,30 @@ import fs from 'node:fs';
 import path from 'node:path';
 
 import type { ICampaignRosterEntry } from '@/types/campaign/CampaignRosterEntry';
+import type { IUnitMaxState } from '@/types/campaign/UnitCombatState';
+import type { MechCrewType } from '@/types/pilot/MechCrewType';
 
 import { CampaignPilotStatus as Status } from '@/types/campaign/CampaignPilotStatus';
 import { CampaignPersonnelRole as Role } from '@/types/campaign/enums/CampaignPersonnelRole';
 
 import {
   compositeCrewSkills,
+  crewAtLaunch,
   crewSeats,
   fightingCrew,
+  launchCrewSkills,
   mostTired,
   rollWreckHits,
   seatCount,
   seatFor,
-  vehicleCrewSkills,
+  seatName,
+  withoutSurplusCrew,
 } from '../vehicleCrew';
-import { designCrewSize, loadCrewCatalog } from '../vehicleCrewSize';
+import {
+  designCrewSize,
+  designMechCrew,
+  loadCrewCatalog,
+} from '../vehicleCrewSize';
 
 jest.mock('@/services/equipment/EquipmentFileReader', () => ({
   readJsonFile: async (file: string) =>
@@ -118,10 +127,15 @@ it('averages a crewed vehicle and leaves a lone driver alone', () => {
   const entries = [person('a'), person('b')];
   const skillsOf = (entry: ICampaignRosterEntry) => skills[entry.pilotId];
   expect(
-    vehicleCrewSkills({ pilotId: 'a', crewIds: ['b'] }, entries, skillsOf),
+    launchCrewSkills(
+      { pilotId: 'a', crewIds: ['b'] },
+      undefined,
+      entries,
+      skillsOf,
+    ),
   ).toEqual({ gunnery: 4, piloting: 5 });
   expect(
-    vehicleCrewSkills({ pilotId: 'a' }, entries, skillsOf),
+    launchCrewSkills({ pilotId: 'a' }, undefined, entries, skillsOf),
   ).toBeUndefined();
 });
 
@@ -143,4 +157,123 @@ it('wounds on 7 or more and kills below', () => {
   expect(rollWreckHits(faces(3, 4), false)).toBe(1);
   expect(rollWreckHits(faces(3, 3), false)).toBe(6);
   expect(rollWreckHits(faces(6, 6), true)).toBe(5);
+});
+
+describe("a 'Mech with several seats", () => {
+  const skills: Record<string, { gunnery: number; piloting: number }> = {
+    pilot: { gunnery: 5, piloting: 2 },
+    gunner: { gunnery: 1, piloting: 7 },
+    tech: { gunnery: 6, piloting: 6 },
+  };
+  const skillsOf = (entry: ICampaignRosterEntry) => skills[entry.pilotId];
+  const tripod = { pilotId: 'pilot', crewIds: ['gunner', 'tech'] };
+  const people = [person('pilot'), person('gunner'), person('tech')];
+  const limits = (mechCrew: MechCrewType | null) => ({
+    crewRole: Role.PILOT,
+    mechCrew,
+  });
+
+  it('has as many named seats as its cockpit, the pilot first', () => {
+    const superheavy = limits('SUPERHEAVY_TRIPOD');
+    expect(crewSeats(superheavy)).toBe(3);
+    expect([0, 1, 2].map((place) => seatName(superheavy, place))).toEqual([
+      'Pilot',
+      'Gunner',
+      'Tech Officer',
+    ]);
+    expect(seatName(limits('COMMAND_CONSOLE'), 1)).toBe('Commander');
+    expect(crewSeats(limits(null))).toBe(1);
+  });
+
+  it("fights with the gunner's gunnery and the pilot's piloting, not an average", () => {
+    expect(
+      launchCrewSkills(tripod, limits('SUPERHEAVY_TRIPOD'), people, skillsOf),
+    ).toEqual({
+      gunnery: 1,
+      piloting: 2,
+      crewSkills: [skills.pilot, skills.gunner, skills.tech],
+    });
+    expect(
+      launchCrewSkills(
+        { pilotId: 'pilot', crewIds: ['gunner'] },
+        limits('COMMAND_CONSOLE'),
+        people,
+        skillsOf,
+      ),
+    ).toEqual({
+      ...skills.pilot,
+      crewSkills: [skills.pilot, skills.gunner],
+    });
+  });
+
+  it("gives an empty seat the pilot's skills, and says nothing with nobody named", () => {
+    expect(
+      launchCrewSkills(
+        { pilotId: 'pilot', crewIds: ['gunner'] },
+        limits('SUPERHEAVY_TRIPOD'),
+        people,
+        skillsOf,
+      )?.crewSkills,
+    ).toEqual([skills.pilot, skills.gunner, skills.pilot]);
+    expect(
+      launchCrewSkills(
+        { pilotId: 'pilot' },
+        limits('SUPERHEAVY_TRIPOD'),
+        people,
+        skillsOf,
+      ),
+    ).toBeUndefined();
+  });
+
+  it('puts the next one in the seat of somebody wounded', () => {
+    const hurt = people.map((one) =>
+      one.pilotId === 'gunner' ? { ...one, wounds: 1, recoveryTime: 7 } : one,
+    );
+    expect(
+      launchCrewSkills(tripod, limits('SUPERHEAVY_TRIPOD'), hurt, skillsOf),
+    ).toMatchObject({ gunnery: 6 });
+    expect(crewAtLaunch(tripod, limits('SUPERHEAVY_TRIPOD'), hurt)).toEqual([
+      'tech',
+    ]);
+    expect(crewAtLaunch({}, limits('TRIPOD'), hurt)).toEqual([]);
+    expect(crewAtLaunch({}, limits(null), hurt)).toBeUndefined();
+  });
+
+  it('leaves whoever has no seat after a refit without a unit', () => {
+    const roster = {
+      units: [{ unitId: 'u', ...tripod }],
+      pilots: people.map((one) => ({ ...one, assignedUnitId: 'u' })),
+    };
+    const left = withoutSurplusCrew(roster, {
+      u: limits(null) as unknown as IUnitMaxState,
+    });
+    expect(left.units).toEqual([{ unitId: 'u', pilotId: 'pilot' }]);
+    expect(left.pilots.map((one) => one.assignedUnitId)).toEqual([
+      'u',
+      undefined,
+      undefined,
+    ]);
+    expect(
+      withoutSurplusCrew(roster, {
+        u: limits('SUPERHEAVY_TRIPOD') as unknown as IUnitMaxState,
+      }),
+    ).toBe(roster);
+  });
+
+  it("reads the crew from the design; other 'Mechs have one pilot", () => {
+    const mech = { unitType: 'BattleMech', tonnage: 60 };
+    expect(designMechCrew({ ...mech, configuration: 'Tripod' })).toBe('TRIPOD');
+    expect(designMechCrew({ ...mech, configuration: 'QuadVee' })).toBe(
+      'QUADVEE',
+    );
+    expect(
+      designMechCrew({
+        ...mech,
+        configuration: 'Biped',
+        cockpit: 'COMMAND_CONSOLE',
+      }),
+    ).toBe('COMMAND_CONSOLE');
+    expect(designMechCrew({ ...mech, configuration: 'Biped' })).toBeNull();
+    expect(designMechCrew({ unitType: 'Vehicle' })).toBeUndefined();
+  });
 });

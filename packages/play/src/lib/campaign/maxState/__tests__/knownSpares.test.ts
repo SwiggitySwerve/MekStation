@@ -6,6 +6,8 @@ import type { IFullUnit } from '@/services/units/CanonicalUnitService';
 import type { IUnitMaxState } from '@/types/campaign/UnitCombatState';
 
 import { adaptUnitFromData } from '@/engine/adapters/CompendiumAdapter';
+import { mechCrewOf } from '@/lib/campaign/personnel/knownMechCrews';
+import { getCanonicalUnitService } from '@/services/units/CanonicalUnitService';
 
 import galahad from '../../../../../../../public/data/units/battlemechs/1-age-of-war/advanced/Galahad GLH-1D.json';
 import { rememberSpares, sparesOf } from '../knownSpares';
@@ -70,3 +72,35 @@ it('keeps the names a new unit was saved with', async () => {
   rememberSpares(fresh, { gyro: 'Another' });
   expect(sparesOf(fresh)).toEqual(fresh.newPrice!.spares);
 });
+
+// Both are kept under the text of the limits, so neither may still be in it.
+it.each([
+  ['bound-old', copy],
+  ['unbound-old', { kind: 'unbound' as const }],
+])(
+  'writes neither names nor seats into %s limits, and knows both of what it writes',
+  async (unitId, answer) => {
+    jest.spyOn(getCanonicalUnitService(), 'getById').mockResolvedValue(design);
+    const read = async (saved: IUnitMaxState) =>
+      (
+        await reconcileAssignedUnitMaxStates(
+          [{ ...unit, unitId }],
+          { [unitId]: saved },
+          async () => Promise.resolve(answer as never),
+        )
+      ).get(unitId);
+    const { mechCrew: _seats, crewRole: _role, ...rest } = old(fresh);
+    const saved: IUnitMaxState = { ...rest, unitId };
+    const next = await read(saved);
+    expect(next).toMatchObject({ crewRole: fresh.crewRole });
+    expect(next).not.toHaveProperty('mechCrew');
+    expect(next!.newPrice).not.toHaveProperty('spares');
+    const reread = JSON.parse(JSON.stringify(next)) as IUnitMaxState;
+    for (const limits of [next!, reread]) {
+      expect(sparesOf(limits)).toEqual(fresh.newPrice!.spares);
+      expect(mechCrewOf(limits)).toBe(fresh.mechCrew);
+    }
+    expect(fresh.mechCrew).toBeDefined();
+    expect(await read(reread)).toBeUndefined();
+  },
+);

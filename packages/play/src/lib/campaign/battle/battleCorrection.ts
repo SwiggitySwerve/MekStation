@@ -26,6 +26,7 @@ import type {
 
 import { MAX_WOUNDS } from '@/constants/PilotConstants';
 import { readDeltaExitReason } from '@/lib/battle-session/outcome/deltaExitReason';
+import { seatState } from '@/lib/campaign/personnel/vehicleCrew';
 import { lostBattleIds } from '@/types/campaign/BattleCorrection';
 import {
   CombatEndReason,
@@ -84,7 +85,8 @@ export function battleResultSummary(
     companyUnitsDestroyed: lost(GameSide.Player),
     enemyUnitsDestroyed: lost(GameSide.Opponent),
     pilotsKilled: outcome.unitDeltas.filter(
-      (delta) => delta.side === GameSide.Player && delta.pilotState.killed,
+      (delta) =>
+        delta.side === GameSide.Player && seatState(delta.pilotState, 0).killed,
     ).length,
   };
 }

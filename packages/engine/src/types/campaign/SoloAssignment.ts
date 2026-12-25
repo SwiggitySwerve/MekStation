@@ -1,6 +1,6 @@
 /**
  * Owner proposals to seat a pilot in an existing roster unit, or to take one
- * of a vehicle's crew out. The server reads every pilot, unit and eligibility
+ * of a unit's crew out. The server reads every pilot, unit and eligibility
  * fact from the campaign.
  */
 import { z } from 'zod';

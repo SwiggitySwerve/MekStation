@@ -2,7 +2,7 @@
  * Who sits where, changed between operations: a reserve, or the survivor of a
  * destroyed unit, takes a seat of a roster unit that asks for their trade. A
  * vehicle with a serving driver and a free seat takes them as crew; any other
- * unit changes its pilot. One of a vehicle's crew can also be taken out.
+ * unit changes its pilot. One of a unit's crew can also be taken out.
  * Whoever leaves a seat stays on the roster and keeps every campaign and vault
  * record. Battles, injuries and XP are not touched. The roster, record and any
  * journal checkpoint commit together.

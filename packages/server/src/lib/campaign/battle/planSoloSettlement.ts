@@ -37,6 +37,7 @@ import {
   deserializeCampaignBody,
   serializeCampaign,
 } from '@/lib/campaign/persistence/serializeCampaign';
+import { rememberMechCrew } from '@/lib/campaign/personnel/knownMechCrews';
 import { fightingCrew } from '@/lib/campaign/personnel/vehicleCrew';
 import {
   planBattleOutcome,
@@ -54,7 +55,7 @@ interface ISoloDeployment {
 }
 
 /**
- * The vehicle crew who fought beside the deployed drivers. The roster cannot
+ * The crew who fought beside the deployed drivers. The roster cannot
  * change while an operation is open, so this is who deployed.
  */
 export function soloCrewAboard(
@@ -98,9 +99,8 @@ export function attributeSoloDeployment(
     const id = delta.rosterUnitId;
     const unit = units.get(id);
     const pilot = delta.pilotRef && pilots.get(delta.pilotRef);
-    const condition = battle.session.units.find(
-      (u) => u.id === delta.unitId,
-    )?.campaignCondition;
+    const fought = battle.session.units.find((u) => u.id === delta.unitId);
+    const condition = fought?.campaignCondition;
     const design = battle.deployment.playerAdapted.find(
       (u) => u.id === delta.unitId,
     );
@@ -122,7 +122,7 @@ export function attributeSoloDeployment(
     )
       throw new Error('Deployed unit or pilot no longer matches the roster');
     if (unit.crewIds?.some((one) => pilots.get(one)?.assignedUnitId !== id))
-      throw new Error('Vehicle crew no longer matches the roster');
+      throw new Error('The crew no longer matches the roster');
     const current = body.unitCombatStates[id];
     // What the stores held is no part of the unit's own condition.
     const { bombs: _stores, ...opening } = condition;
@@ -147,6 +147,7 @@ export function attributeSoloDeployment(
       ...(newPrice && { newPrice }),
       ...(prior?.crewRole && { crewRole: prior.crewRole }),
       ...(prior?.crewSize && { crewSize: prior.crewSize }),
+      ...(prior?.mechCrew !== undefined && { mechCrew: prior.mechCrew }),
       ...(prior?.fieldKitchens !== undefined && {
         fieldKitchens: prior.fieldKitchens,
       }),
@@ -157,6 +158,8 @@ export function attributeSoloDeployment(
       assignedCopy: { ...identity, digest },
     });
     unitMaxStates[id] = prior ? withSparesAsSaved(prior, next) : next;
+    // Not written: the settlement below reads who sat where.
+    rememberMechCrew(unitMaxStates[id], fought.crewType);
   }
   return { roster, unitMaxStates };
 }
