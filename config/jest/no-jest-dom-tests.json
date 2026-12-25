@@ -1984,6 +1984,7 @@
   "packages/play/src/lib/campaign/__tests__/contractInert.readers.test.ts",
   "packages/play/src/lib/campaign/__tests__/contractMarket.test.ts",
   "packages/play/src/lib/campaign/__tests__/dailyBattleAuditBuilder.test.ts",
+  "packages/play/src/lib/campaign/__tests__/dailyCostProjection.test.ts",
   "packages/play/src/lib/campaign/__tests__/dayAdvancement.test.ts",
   "packages/play/src/lib/campaign/__tests__/dayPipeline.test.ts",
   "packages/play/src/lib/campaign/__tests__/dayWarnings.test.ts",

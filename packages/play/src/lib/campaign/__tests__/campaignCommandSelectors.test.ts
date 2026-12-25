@@ -124,11 +124,13 @@ describe('campaignCommandSelectors', () => {
     });
 
     it('includes loan repayment in the daily-cost projection', () => {
-      const projection = selectDailyCostProjection(populated(), 0);
-      expect(projection.loanRepayment).toBeCloseTo(11_000);
-      expect(projection.total).toBeCloseTo(
-        projection.salaries + projection.maintenance + 11_000,
-      );
+      const projection = selectDailyCostProjection(populated(), [], new Map());
+      expect(projection.perDay).toContainEqual({
+        id: 'loan-repayment',
+        label: 'Loan Repayment',
+        amount: 11_000,
+      });
+      expect(projection.total).toBe(11_000);
     });
 
     it('hides declined offers from the visible contract market', () => {

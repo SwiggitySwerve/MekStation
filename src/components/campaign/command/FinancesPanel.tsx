@@ -40,19 +40,20 @@ interface BalanceSummaryProps {
   readonly dailyCost: IDailyCostProjection;
 }
 
-/** What falls due on the first, and how many units it leaves out. */
-function peacetimeLine({
-  total,
-  unknown,
-}: NonNullable<IDailyCostProjection['peacetime']>): string {
-  const line = `Peacetime running costs on the 1st of each month: ${new Money(total).format()}.`;
-  if (unknown === 0) return line;
-  return `${line} Not counted: ${unknown === 1 ? '1 unit' : `${unknown} units`} with unknown costs.`;
+const BILL_DAYS = [
+  { due: 'month', when: 'Charged on the 1st of each month' },
+  { due: 'week', when: 'Charged each Monday' },
+] as const;
+
+/** The costs by name, in one line. */
+function costLine(costs: IDailyCostProjection['perDay']): string {
+  return costs
+    .map(({ label, amount }) => `${label} ${new Money(amount).format()}`)
+    .join(' · ');
 }
 
 /**
- * The balance + daily-cost header. Shows the current C-bill balance and
- * the recurring daily drain (salary, maintenance, loan repayment).
+ * The balance, what an average day costs, and the bills that come in one go.
  */
 function BalanceSummary({
   balance,
@@ -71,27 +72,33 @@ function BalanceSummary({
       </CampaignPanel>
 
       <CampaignPanel
-        title="Daily Cost Projection"
+        title="Average Daily Cost"
         data-testid="finances-daily-cost"
       >
         <p className="text-text-theme-primary text-2xl font-semibold">
           {new Money(dailyCost.total).format()}
         </p>
         <p className="text-text-theme-secondary mt-1 text-xs">
-          Salaries {new Money(dailyCost.salaries).format()} · Maintenance{' '}
-          {new Money(dailyCost.maintenance).format()} · Loan repayment{' '}
-          <span data-testid="finances-daily-loan-repayment">
-            {new Money(dailyCost.loanRepayment).format()}
-          </span>
+          {costLine(dailyCost.perDay)}
         </p>
-        {dailyCost.peacetime ? (
-          <p
-            className="text-text-theme-secondary mt-1 text-xs"
-            data-testid="finances-monthly-peacetime"
-          >
-            {peacetimeLine(dailyCost.peacetime)}
+        {BILL_DAYS.map(({ due, when }) => {
+          const bills = dailyCost.bills.filter((bill) => bill.due === due);
+          return bills.length > 0 ? (
+            <p
+              key={due}
+              className="text-text-theme-secondary mt-1 text-xs"
+              data-testid={`finances-bills-${due}`}
+            >
+              {when}: {costLine(bills)}
+            </p>
+          ) : null;
+        })}
+        {dailyCost.unknownRunningCosts > 0 && (
+          <p className="text-text-theme-secondary mt-1 text-xs">
+            Not counted: {plural(dailyCost.unknownRunningCosts, 'unit')} with
+            unknown running costs.
           </p>
-        ) : null}
+        )}
       </CampaignPanel>
     </div>
   );

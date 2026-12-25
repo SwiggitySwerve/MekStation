@@ -13,10 +13,13 @@ import { useStarMap } from '@/components/campaign/useStarMap';
 import {
   selectActiveLoans,
   selectBalance,
-  selectBillablePilotCount,
   selectTransactionLedger,
 } from '@/lib/campaign/campaignCommandSelectors';
-import { selectDailyCostProjection } from '@/lib/campaign/dailyCostProjection';
+import {
+  costsNeedStarMap,
+  selectDailyCostProjection,
+} from '@/lib/campaign/dailyCostProjection';
+import { useVaultPilots } from '@/lib/campaign/hooks/useVaultPilots';
 import {
   CampaignPageFrameFromShell,
   getLoadedCampaign,
@@ -36,19 +39,18 @@ const FINANCES_LOADING = {
 export default function FinancesPage(): React.ReactElement {
   const shell = useCampaignPageShell('Finances & Loans');
   const pilots = useCampaignRosterStore((state) => state.pilots);
+  const vault = useVaultPilots();
   const loadStatus = useCampaignLoadStatus();
   const [actionError, setActionError] = useState<string | null>(null);
-  // A planet's cost reduction in the daily costs is read from the star map.
-  useStarMap(shell.campaign?.options.usePlanetaryCostReductions === true);
+  useStarMap(costsNeedStarMap(shell.campaign));
 
   const pendingPage = renderPendingCampaignPage(shell, FINANCES_LOADING);
   if (pendingPage) return pendingPage;
 
   const campaign = getLoadedCampaign(shell);
-  const billablePilotCount = selectBillablePilotCount(pilots);
   const balance = selectBalance(campaign);
   const transactions = selectTransactionLedger(campaign);
-  const dailyCost = selectDailyCostProjection(campaign, billablePilotCount);
+  const dailyCost = selectDailyCostProjection(campaign, pilots, vault);
   const activeLoans = selectActiveLoans(campaign);
   const frame = {
     title: 'Finances & Loans',

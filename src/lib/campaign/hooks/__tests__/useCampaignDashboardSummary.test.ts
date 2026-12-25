@@ -242,7 +242,7 @@ describe('campaign dashboard active-contract summary', () => {
 
     const { result } = renderHook(() => useCampaignDashboardSummary());
 
-    expect(result.current?.finances.runwayDays).toBe(0);
+    expect(result.current?.finances.dailyCost.runwayDays).toBe(0);
   });
 
   it('counts the battles fought for the active contract, each once', () => {
@@ -315,15 +315,14 @@ describe('campaign dashboard active-contract summary', () => {
     });
 
     const { result, unmount } = renderHook(() => useCampaignDashboardSummary());
-    const expected = selectDailyCostProjection(campaign, rosterPilots.length);
+    const expected = selectDailyCostProjection(
+      campaign,
+      rosterPilots,
+      new Map(),
+    );
 
-    expect(result.current?.finances.dailyTotalAmount).toBe(expected.total);
-    expect(result.current?.finances.dailySalariesAmount).toBe(
-      expected.salaries,
-    );
-    expect(result.current?.finances.dailyMaintenanceAmount).toBe(
-      expected.maintenance,
-    );
+    expect(expected.total).toBeGreaterThan(0);
+    expect(result.current?.finances.dailyCost).toEqual(expected);
 
     act(() => {
       useCampaignRosterStore.setState({
@@ -337,11 +336,13 @@ describe('campaign dashboard active-contract summary', () => {
         ],
       });
     });
-    const expectedWithKia = selectDailyCostProjection(campaign, 3);
-
-    expect(result.current?.finances.dailyTotalAmount).toBe(
-      expectedWithKia.total,
+    const expectedWithKia = selectDailyCostProjection(
+      campaign,
+      rosterPilots.slice(0, 3),
+      new Map(),
     );
+
+    expect(result.current?.finances.dailyCost).toEqual(expectedWithKia);
     unmount();
   });
 });

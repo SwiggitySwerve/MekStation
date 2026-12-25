@@ -54,9 +54,11 @@ function company(
 /** What the day charges, after checking both forecasts say the same. */
 function charged(campaign: ICampaign): number {
   const { maintenance } = processDailyCosts(campaign, []).costs;
-  expect(selectDailyCostProjection(campaign, 0).maintenance).toBe(
-    maintenance.amount,
-  );
+  expect(
+    selectDailyCostProjection(campaign, [], new Map()).perDay.find(
+      ({ id }) => id === 'maintenance',
+    )?.amount,
+  ).toBe(maintenance.amount);
   expect(maintenanceToday(campaign).costOf(['unit'], 1)).toBe(
     maintenance.amount,
   );

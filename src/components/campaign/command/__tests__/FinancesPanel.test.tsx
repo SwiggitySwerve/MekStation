@@ -23,10 +23,11 @@ import { FinancesPanel } from '../FinancesPanel';
 jest.mock('@/utils/downloadTextFile', () => ({ downloadTextFile: jest.fn() }));
 
 const EMPTY_DAILY = {
-  salaries: 0,
-  maintenance: 0,
-  loanRepayment: 0,
+  perDay: [],
   total: 0,
+  bills: [],
+  unknownRunningCosts: 0,
+  runwayDays: Infinity,
 };
 
 const CURRENT_DATE = new Date('3025-02-10T00:00:00.000Z');
@@ -231,10 +232,13 @@ describe('FinancesPanel', () => {
         onTakeLoan={() => {}}
       />,
     );
-    expect(screen.getByTestId('finances-daily-cost')).toBeInTheDocument();
-    expect(
-      screen.getByTestId('finances-daily-loan-repayment'),
-    ).toBeInTheDocument();
+    const costs = screen.getByTestId('finances-daily-cost');
+    expect(costs).toHaveTextContent('14,514 C-bills');
+    expect(costs).toHaveTextContent('Loan Repayment 3,014 C-bills');
+    expect(screen.getByTestId('finances-bills-month')).toHaveTextContent(
+      'Charged on the 1st of each month: Salaries 225,000 C-bills',
+    );
+    expect(screen.queryByTestId('finances-bills-week')).toBeNull();
   });
 
   it('marks a loan whose payment was missed', () => {
