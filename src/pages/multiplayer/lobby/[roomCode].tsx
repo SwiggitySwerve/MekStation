@@ -413,6 +413,11 @@ export default function LobbyPage(): React.ReactElement {
     if (!roomCode || !tokenState || !resolution) return;
     storeMultiplayerToken(roomCode, tokenState, resolution.matchId);
   }, [roomCode, tokenState, resolution]);
+  // A lobby that never opened leaves no sign-in behind in this tab.
+  useEffect(() => {
+    if (roomCode && resolveError && !readMultiplayerMatchId(roomCode))
+      clearMultiplayerTokenCredential(roomCode);
+  }, [roomCode, resolveError]);
   const [password, setPassword] = useState<string>('');
   const [authError, setAuthError] = useState<string | null>(null);
 

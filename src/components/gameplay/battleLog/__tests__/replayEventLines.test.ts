@@ -143,3 +143,35 @@ it('survives a recording with no opening', () => {
     ]),
   ).toEqual({});
 });
+
+it('names the bomb whose hits follow it', () => {
+  const shot = { attackerId: 'unit-player-1', weaponId: 'bomb-inferno' };
+  const bomb = event(
+    1,
+    GameEventType.HexAttackResolved,
+    GamePhase.WeaponAttack,
+    {
+      ...shot,
+      weaponName: 'Inferno Bomb',
+      hex: { q: 0, r: 0 },
+      hit: true,
+      roll: 9,
+      toHitNumber: 6,
+    },
+  );
+  const burned = event(
+    2,
+    GameEventType.AttackResolved,
+    GamePhase.WeaponAttack,
+    {
+      ...shot,
+      targetId: 'unit-opponent-1',
+      hit: true,
+      damage: 0,
+      targetHeat: 10,
+    },
+  );
+  expect(line([opening, bomb, burned], 2).text).toMatch(
+    /^Inferno Bomb hit Hunchback/,
+  );
+});

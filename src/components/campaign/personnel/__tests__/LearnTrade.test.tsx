@@ -19,7 +19,7 @@ import {
 import {
   chooseSecondJob,
   learnTrade,
-  trainLeadership,
+  trainCommandSkill,
 } from '@/stores/campaign/campaignPersonnelActions';
 import { useCampaignRosterStore } from '@/stores/campaign/useCampaignRosterStore';
 import { usePilotStore } from '@/stores/usePilotStore';
@@ -89,7 +89,7 @@ it('sends nothing for a co-op guest, who cannot pay for either', async () => {
   await act(async () => {
     const answers = [
       learnTrade(world.pilotId, Role.VEHICLE_DRIVER),
-      trainLeadership(world.pilotId),
+      trainCommandSkill(world.pilotId, 'leadership'),
     ];
     await drain(world.held);
     expect(await Promise.all(answers)).toMatchObject([

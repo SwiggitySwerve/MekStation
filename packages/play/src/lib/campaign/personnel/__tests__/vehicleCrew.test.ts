@@ -177,12 +177,12 @@ describe("a 'Mech with several seats", () => {
   it('has as many named seats as its cockpit, the pilot first', () => {
     const superheavy = limits('SUPERHEAVY_TRIPOD');
     expect(crewSeats(superheavy)).toBe(3);
-    expect([0, 1, 2].map((place) => seatName(superheavy, place))).toEqual([
+    expect([0, 1, 2].map((place) => seatName(superheavy, place, []))).toEqual([
       'Pilot',
       'Gunner',
       'Tech Officer',
     ]);
-    expect(seatName(limits('COMMAND_CONSOLE'), 1)).toBe('Commander');
+    expect(seatName(limits('COMMAND_CONSOLE'), 1, [])).toBe('Commander');
     expect(crewSeats(limits(null))).toBe(1);
   });
 

@@ -12,7 +12,7 @@ import { skipPauses } from '@/__tests__/integration/storeApi.test-helpers';
 import { edgeCost } from '@/lib/campaign/medical/doctorAbilities';
 import { tradeCost } from '@/lib/campaign/personnel/tradeTraining';
 import { outcomesAwaitPilotVault } from '@/lib/campaign/processors/pilotVaultReadiness';
-import { leadershipTraining } from '@/lib/campaign/turnover/leadership';
+import { commandSkillTraining } from '@/lib/campaign/turnover/commandSkills';
 import {
   getSQLiteService,
   resetSQLiteService,
@@ -168,9 +168,9 @@ const CHANGES: readonly [string, (ids: Ids) => Promise<unknown>][] = [
     (ids) =>
       pay(
         ids.Zulu,
-        'train-leadership',
-        { level: 0 },
-        leadershipTraining({}, {})!.cost,
+        'train-command-skill',
+        { skill: 'leadership', level: 0 },
+        commandSkillTraining('leadership', {}, {})!.cost,
       ),
   ],
   [

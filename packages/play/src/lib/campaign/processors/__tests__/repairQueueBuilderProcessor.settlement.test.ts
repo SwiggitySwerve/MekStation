@@ -246,6 +246,28 @@ describe('processSettlementRepairQueue', () => {
     ).toBe(day.repairQueue);
   });
 
+  it('the day processor cancels the work on a wreck left to the enemy', () => {
+    const first = duel1();
+    const [unitId, state] = Object.entries(first.campaign.unitCombatStates)[0];
+    const lost = (mark: Partial<typeof state>) =>
+      repairQueueBuilderProcessor.process(
+        {
+          ...first.campaign,
+          repairQueue: first.queue,
+          unitCombatStates: {
+            [unitId]: { ...state, combatReady: false, ...mark },
+          },
+        } as ICampaign,
+        DAY_2,
+      ).campaign as ICampaignWithBattleState;
+    const statuses = (campaign: ICampaignWithBattleState) =>
+      new Set(campaign.repairQueue?.map(({ status }) => status));
+    expect(statuses(lost({ leftOnField: true }))).toEqual(
+      new Set(['cancelled']),
+    );
+    expect(statuses(lost({}))).toEqual(new Set(['queued']));
+  });
+
   it('the day processor leaves a lone ticket whose damage no longer shows', () => {
     const first = duel1();
     const repaired = {

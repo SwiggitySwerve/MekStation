@@ -141,7 +141,7 @@ async function correctRecordsBeforeGuest(
     0,
   );
   const response = await guest.request.get(`/api/campaigns/${campaignId}`, {
-    headers: { 'X-MekStation-Lifecycle-Rules': '2' },
+    headers: { 'X-MekStation-Lifecycle-Rules': '3' },
   });
   const record = await response.text();
   expect(record).toContain('1,234');
@@ -310,7 +310,7 @@ test('a guest learns of a hidden enemy only when the game master reveals it', as
     const setting = host.getByTestId('coop-mission-hidden');
     await setting.locator('summary').click();
     await setting.getByRole('combobox').selectOption('identified');
-    await expect(setting).toContainText('cannot be corrected or rewound');
+    await expect(setting).toContainText('cannot be rewound');
     await setting.scrollIntoViewIfNeeded();
     await both(host, 'launch');
 

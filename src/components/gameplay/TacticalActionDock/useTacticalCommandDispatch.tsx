@@ -152,6 +152,12 @@ export function useTacticalCommandDispatch(
     );
   };
 
+  const label = pending?.command.label ?? '';
+  const words = pending?.command.confirmationWords;
+  const { title, confirm } = words ?? {
+    title: `${label}?`,
+    confirm: `Confirm ${label}`,
+  };
   const asked = pending?.command.confirmationAmount;
   const picker = asked && (
     <OrderAmount amount={asked} value={amount} onChange={setAmount} />
@@ -161,8 +167,8 @@ export function useTacticalCommandDispatch(
     pending && (inBattleMenu || askOnBoard) ? (
       <BattleOutlet into={askOnBoard ? 'systems' : 'menu'}>
         <InlineOrderConfirmation
-          title={`${pending.command.label}?`}
-          confirmLabel={`Confirm ${pending.command.label}`}
+          title={title}
+          confirmLabel={confirm}
           onCancel={dismiss}
           onDismiss={disarm}
           disabled={!available}
@@ -176,14 +182,14 @@ export function useTacticalCommandDispatch(
       <Dialog
         isOpen
         onClose={dismiss}
-        title={`${pending.command.label}?`}
+        title={title}
         footer={
           <>
             <Button variant="secondary" onClick={dismiss}>
               Cancel
             </Button>
             <Button disabled={!available} onClick={approve}>
-              Confirm {pending.command.label}
+              {confirm}
             </Button>
           </>
         }
@@ -192,7 +198,7 @@ export function useTacticalCommandDispatch(
           <p>{pending.command.confirmationDetail}</p>
         )}
         {picker}
-        <p>Confirm {pending.command.label.toLowerCase()}?</p>
+        {!words && <p>Confirm {label.toLowerCase()}?</p>}
       </Dialog>
     ) : null;
 

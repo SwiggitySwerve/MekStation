@@ -3,7 +3,10 @@ import { join } from 'node:path';
 
 import { getEquipmentLookupService } from '@/services/equipment/EquipmentLookupService';
 import { getEquipmentRegistry } from '@/services/equipment/EquipmentRegistry';
-import { sourceOnly } from '@/services/units/unitLoaderService/__tests__/criticalSlotSave.test-support';
+import {
+  draftBeforeFrameSlots,
+  sourceOnly,
+} from '@/services/units/unitLoaderService/__tests__/criticalSlotSave.test-support';
 import {
   loader,
   SCARECROW_LOSS,
@@ -71,7 +74,9 @@ it('retains the loader list through browser draft hydration without changing the
     state.unrecoveredCriticalSlots,
   );
   // 1.2.3a: the hydrated draft can still write its source-only cells back.
-  expect(sourceOnly(state)).toHaveLength(SCARECROW_LOSS.length);
+  expect(sourceOnly(draftBeforeFrameSlots(state))).toHaveLength(
+    SCARECROW_LOSS.length,
+  );
   expect(restored.bvContext?.sourceOnlySlots).toEqual(
     state.bvContext?.sourceOnlySlots,
   );

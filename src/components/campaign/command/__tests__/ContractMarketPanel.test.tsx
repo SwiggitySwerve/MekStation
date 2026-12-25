@@ -66,6 +66,31 @@ describe('ContractMarketPanel', () => {
     ).toBeInTheDocument();
   });
 
+  it('says how far the offer is and when it would start', async () => {
+    const campaign = createCampaign('Gray Dawn', 'mercenary');
+    const offer = SAMPLE_OFFERS[0]!;
+    const market = (systemId: string) => (
+      <ContractMarketPanel
+        offers={[{ ...offer, systemId }]}
+        campaign={{
+          ...campaign,
+          currentDate: new Date('3025-01-01T00:00:00.000Z'),
+          currentSystemId: 'terra',
+        }}
+        onAccept={() => {}}
+        onDecline={() => {}}
+      />
+    );
+    const { rerender } = render(market('Dieron'));
+    expect(
+      await screen.findByTestId(`offer-start-${offer.id}`),
+    ).toHaveTextContent(/^18 days of travel from here\. Sign today/);
+    rerender(market('Terra'));
+    expect(screen.getByTestId(`offer-start-${offer.id}`)).toHaveTextContent(
+      'Your company is there already, so the contract starts the day you sign.',
+    );
+  });
+
   it('renders a card for every contract offer', () => {
     render(
       <ContractMarketPanel

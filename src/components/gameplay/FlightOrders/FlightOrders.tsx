@@ -19,17 +19,13 @@ import {
 import { useGameplaySelector } from '@/stores/useGameplayStore';
 import { plural } from '@/utils/formatting/plural';
 import {
-  BOMB_TYPES,
-  bombCount,
-  bombsInStores,
-  bombsToLoad,
-} from '@/utils/gameplay/aerospace/bombs';
-import {
   MAX_ALTITUDE,
   SPHEROID_HEXES,
 } from '@/utils/gameplay/aerospace/flight';
 
 import { FACING_LABELS } from '../FacingPicker.model';
+import { BombLoads } from './BombLoads';
+import { Field } from './Field';
 import {
   clampOrders,
   defaultOrders,
@@ -56,26 +52,6 @@ export interface IFlightOrdersProps {
   readonly onCommit?: (orders: IAircraftOrders | null) => void;
 }
 
-const BOMB_LABELS = { he: 'HE Bombs', cluster: 'Cluster Bombs' } as const;
-
-/** A control under its drawn caption; the control names itself for readers. */
-function Field({
-  caption,
-  children,
-}: {
-  readonly caption: string;
-  readonly children: React.ReactNode;
-}): React.ReactElement {
-  return (
-    <div className="flex flex-col gap-0.5">
-      <span aria-hidden="true" className="text-tactical-text-secondary text-xs">
-        {caption}
-      </span>
-      {children}
-    </div>
-  );
-}
-
 /** Thrust, end altitude, the way off the map and whom the path flies over. */
 function Summary({
   summary,
@@ -84,8 +60,8 @@ function Summary({
   readonly summary: IFlightSummary;
   readonly leavesForGood: boolean;
 }): React.ReactElement {
-  const { thrust, safeThrust, maxThrust, controlRolls, strikes, passed } =
-    summary;
+  const { thrust, safeThrust, maxThrust, strikes, passed } = summary;
+  const { controlRolls, strainRolls } = summary;
   const aboveSafe = thrust > safeThrust;
   return (
     <>
@@ -102,9 +78,11 @@ function Summary({
         {passed && ` Flies over ${passed.names.join(', ')}. ${passed.reason}.`}
       </p>
       <Notice tone="warning">
-        {(aboveSafe || controlRolls.length > 0) && (
+        {(aboveSafe || controlRolls.length + strainRolls.length > 0) && (
           <>
             {aboveSafe && 'Above safe thrust. '}
+            {strainRolls.length > 0 &&
+              `Rolls during the flight: ${strainRolls.join('; ')}. `}
             {controlRolls.length > 0 &&
               `Control roll at the end of the turn: ${controlRolls.join(', ')}.`}
           </>
@@ -178,9 +156,6 @@ export function FlightOrders({
       position.r === orders.entry?.position.r,
   );
   const leavesForGood = orders.leaveForGood === true;
-  const bombPlaces = bombsToLoad(unit);
-  const stores = bombsInStores(unit);
-  const bombs = orders.bombs ?? { he: 0, cluster: 0 };
 
   return frame(
     <>
@@ -327,34 +302,12 @@ export function FlightOrders({
         </div>
       )}
 
-      {bombPlaces > 0 && (
-        <div className="flex flex-wrap items-end gap-x-4 gap-y-2">
-          {BOMB_TYPES.map((type) => (
-            <Field key={type} caption={BOMB_LABELS[type]}>
-              <Stepper
-                label={BOMB_LABELS[type]}
-                className="w-36"
-                value={bombs[type]}
-                min={0}
-                max={Math.min(
-                  bombsToLoad(unit, type),
-                  bombPlaces - bombCount(bombs) + bombs[type],
-                )}
-                disabled={disabled}
-                onChange={(count) =>
-                  change({ bombs: { ...bombs, [type]: count } })
-                }
-              />
-            </Field>
-          ))}
-          <p className="text-tactical-text-secondary text-xs">
-            {bombCount(bombs)} of {bombPlaces} bombs aboard, loaded before this
-            first flight only. Each 5 of them, or part of 5, cost 1 safe thrust.
-            {stores &&
-              ` The company's stores hold ${stores.he} HE and ${stores.cluster} cluster bombs.`}
-          </p>
-        </div>
-      )}
+      <BombLoads
+        unit={unit}
+        orders={orders}
+        disabled={disabled}
+        onChange={change}
+      />
 
       {plan.ok ? (
         <>
