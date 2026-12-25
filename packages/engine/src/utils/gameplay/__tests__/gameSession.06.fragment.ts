@@ -191,7 +191,7 @@ describe('declareMovement', () => {
     expect(moved.currentState.units['player-1'].hexesMovedThisTurn).toBe(8);
   });
 
-  it('should generate heat', () => {
+  it('should record the heat of the move, which waits for the Heat phase', () => {
     const session = createMovementPhaseSession();
     const initialHeat = session.currentState.units['player-1'].heat;
 
@@ -206,7 +206,8 @@ describe('declareMovement', () => {
       4,
     );
 
-    expect(moved.currentState.units['player-1'].heat).toBe(initialHeat + 4);
+    expect(moved.events.at(-1)?.payload).toMatchObject({ heatGenerated: 4 });
+    expect(moved.currentState.units['player-1'].heat).toBe(initialHeat);
   });
 
   it('should set lock state to Planning', () => {
