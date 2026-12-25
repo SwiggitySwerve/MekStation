@@ -41,6 +41,8 @@ type OverflowDecision = Extract<IPrisonerDecision, { kind: 'overflow' }>;
  * (FactionStandings.java:237,1510-1528, e7adc2c).
  */
 const REGARD_PER_EXECUTION = -0.1;
+/** Kept in the standing history; `companyReputation` finds executions by it. */
+export const EXECUTION_REASON = 'Prisoners of war executed';
 /** One intel breach roll covers this many freed, against a die of as many sides. */
 const BREACH_GROUP = 50;
 
@@ -193,7 +195,7 @@ function execute(
         standings[faction] ?? createDefaultStanding(faction),
         REGARD_PER_EXECUTION *
           victims.filter((one) => one.faction === faction).length,
-        'Prisoners of war executed',
+        EXECUTION_REASON,
         campaign.currentDate,
         regardChangeMultiplier ?? 1,
       );

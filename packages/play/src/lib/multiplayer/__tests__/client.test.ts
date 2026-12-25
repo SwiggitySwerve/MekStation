@@ -23,6 +23,7 @@ import {
   HEARTBEAT_INTERVAL_MS,
   HEARTBEAT_TIMEOUT_MS,
   MATCH_LOAD_FAILED,
+  MATCH_RECORD_UNREADABLE,
   RECONNECT_INITIAL_MS,
   RECONNECT_MAX_MS,
   REPLAY_CHUNK_SIZE,
@@ -2492,10 +2493,60 @@ describe('multiplayer client', () => {
       code: 'INTERNAL_ERROR',
       reason: MATCH_LOAD_FAILED,
     });
-    expect(client.lifecycle().loadFailed).toBe(true);
+    expect(client.lifecycle().loadFailed).toBe('retrying');
     jest.advanceTimersByTime(RECONNECT_INITIAL_MS);
     f.lastSocket().fireOpen();
-    expect(client.lifecycle().loadFailed).toBe(true);
+    expect(client.lifecycle().loadFailed).toBe('retrying');
+    finishReplay(f);
+    expect(client.isReady()).toBe(true);
+    expect(client.lifecycle().loadFailed).toBe(false);
+    client.close();
+  });
+
+  it('calls a match damaged after three unreadable answers in a row, and goes on trying', () => {
+    const f = makeMockSocketFactory();
+    const client = connect(
+      'ws://localhost/x',
+      'm1',
+      { playerId: 'p1', token: 'tok' },
+      { socketFactory: f.factory },
+    );
+    /** The server answers the newest try; the client then tries again. */
+    const answer = (reason: string) => {
+      const socket = f.lastSocket();
+      socket.fireOpen();
+      socket.inject({
+        kind: 'Close',
+        matchId: 'm1',
+        ts: nowIsoForTest(),
+        code: 'INTERNAL_ERROR',
+        reason,
+      });
+      const { loadFailed } = client.lifecycle();
+      jest.advanceTimersByTime(RECONNECT_MAX_MS);
+      expect(f.lastSocket()).not.toBe(socket);
+      return loadFailed;
+    };
+    expect(
+      [
+        MATCH_RECORD_UNREADABLE,
+        MATCH_RECORD_UNREADABLE,
+        MATCH_LOAD_FAILED,
+        MATCH_RECORD_UNREADABLE,
+        MATCH_RECORD_UNREADABLE,
+        MATCH_RECORD_UNREADABLE,
+        MATCH_RECORD_UNREADABLE,
+      ].map(answer),
+    ).toEqual([
+      'retrying',
+      'retrying',
+      'retrying',
+      'retrying',
+      'retrying',
+      'damaged',
+      'damaged',
+    ]);
+    f.lastSocket().fireOpen();
     finishReplay(f);
     expect(client.isReady()).toBe(true);
     expect(client.lifecycle().loadFailed).toBe(false);

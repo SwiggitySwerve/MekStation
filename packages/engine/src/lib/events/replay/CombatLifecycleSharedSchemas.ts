@@ -82,6 +82,7 @@ const terrainFeatureSchema = z
     buildingId: z.string().optional(),
     fuelTankElevation: finiteNumber.optional(),
     fuelTankId: z.string().optional(),
+    fuelTankMagnitude: finiteNumber.optional(),
     isOnFire: z.boolean().optional(),
     isFrozen: z.boolean().optional(),
     cliffTopExits: z.array(finiteInt).optional(),

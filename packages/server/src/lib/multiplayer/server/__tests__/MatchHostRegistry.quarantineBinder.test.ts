@@ -51,9 +51,15 @@ jest.mock('@/engine/adapters/CompendiumAdapter', () => {
   };
 });
 
+import Database from 'better-sqlite3';
+import { mkdtemp, rm } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import path from 'node:path';
+
 import type { IServerMessage } from '@/types/multiplayer/Protocol';
 
 import { bindMultiplayerSocketConnection } from '../bindMultiplayerSocketConnection';
+import { DurableMatchStore } from '../DurableMatchStore';
 import { InMemoryMatchStore } from '../InMemoryMatchStore';
 import { MatchHostRegistry } from '../MatchHostRegistry';
 import { buildDefaultMatchUnitBootstrap } from '../matchUnitBootstrap';
@@ -149,6 +155,67 @@ describe('a running match that is not in memory', () => {
       damaged,
     ]);
   });
+});
+
+describe('a stored event that is not JSON', () => {
+  let directory: string;
+  let store: DurableMatchStore;
+
+  beforeEach(async () => {
+    directory = await mkdtemp(path.join(tmpdir(), 'unreadable-event-'));
+    store = new DurableMatchStore({ path: path.join(directory, 'matches.db') });
+    await store.createMatch(isolationMatchMeta('match-healthy'));
+    const host = await isolationLiveHost('match-healthy', store);
+    await host.whenOpeningSaved();
+  });
+
+  afterEach(async () => {
+    store.close();
+    await rm(directory, { recursive: true, force: true });
+  });
+
+  /** Replaces the text of the first event; answers what stood there. */
+  function writeFirstEvent(text: string): string {
+    const db = new Database(path.join(directory, 'matches.db'));
+    try {
+      const where = "WHERE match_id = 'match-healthy' AND sequence = 0";
+      const before = db
+        .prepare(`SELECT event_json FROM mp_match_events ${where}`)
+        .pluck()
+        .get() as string;
+      db.prepare(`UPDATE mp_match_events SET event_json = ? ${where}`).run(
+        text,
+      );
+      return before;
+    } finally {
+      db.close();
+    }
+  }
+
+  it.each([false, true])(
+    'does not bar the match, which opens once it is repaired (server restarted: %s)',
+    async (restarted) => {
+      const registry = new MatchHostRegistry({ store });
+      const good = writeFirstEvent('{"id": ');
+      if (restarted) await registry.recoverActiveMatches();
+
+      for (let tries = 0; tries < 4; tries += 1) {
+        expect(await answerTo(registry, 'match-healthy')).toEqual({
+          bound: false,
+          frames: [
+            expect.objectContaining({
+              kind: 'Close',
+              code: 'INTERNAL_ERROR',
+              reason: 'match-record-unreadable',
+            }),
+          ],
+        });
+      }
+
+      writeFirstEvent(good);
+      expect((await answerTo(registry, 'match-healthy')).bound).toBe(true);
+    },
+  );
 });
 
 describe('MatchHostRegistry quarantine binder', () => {

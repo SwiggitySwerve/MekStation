@@ -67,6 +67,8 @@ export interface ICampaignOptions
   readonly rentedKitchenPrice?: number;
   /** Monthly price of a rented squad of guards; absent or 0 means none for rent. */
   readonly rentedGuardPrice?: number;
+  /** Weekly price of a maintenance bay for a unit; absent or 0 means none for rent. */
+  readonly rentedRepairBayPrice?: number;
   readonly xpPerMission: number;
   readonly xpPerKill: number;
   readonly xpCostMultiplier: number;
@@ -198,6 +200,8 @@ export interface ICampaignOptions
   readonly contractTransportMultiplier?: number;
   readonly contractSalvageMultiplier?: number;
   readonly useNonNegotiableTerms?: boolean;
+  /** The company's reputation pays for raises when bargaining. */
+  readonly reputationInBargaining?: boolean;
   readonly repaySalvageOverage?: boolean;
   readonly useClanSalvageClause?: boolean;
   /** A running contract makes parts harder or easier to find. */

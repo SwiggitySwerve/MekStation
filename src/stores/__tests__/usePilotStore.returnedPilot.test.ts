@@ -172,6 +172,7 @@ const CHANGES: readonly [string, (ids: Ids) => Promise<unknown>][] = [
         person: { primaryRole: CampaignPersonnelRole.PILOT },
       }),
   ],
+  ['payFromPilot, Edge', (ids) => pay(ids.Zulu, 'buy-edge', { edge: 0 })],
   ['deletePilot', (ids) => store().deletePilot(ids.Zulu)],
 ];
 
