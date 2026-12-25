@@ -43,6 +43,7 @@ import { arcArmorKey } from '@/utils/gameplay/aerospace/state';
 import { isUnitCrippled } from '@/utils/gameplay/crippledUnit';
 import { PILOT_DEATH_WOUND_THRESHOLD } from '@/utils/gameplay/damage/constants';
 import { derivePostBattleReport } from '@/utils/gameplay/postBattleReport';
+import { lostLocationsByName } from '@/utils/gameplay/torsoLoss';
 import { getUnitExitReason } from '@/utils/gameplay/unitOperability';
 
 /** Options consumed by `deriveCombatOutcome`. */
@@ -354,7 +355,7 @@ function unitToDelta(
       ]),
     ),
     internalsRemaining: { ...structure },
-    destroyedLocations: state?.destroyedLocations ?? [],
+    destroyedLocations: lostLocationsByName(state?.destroyedLocations ?? []),
     destroyedComponents: state?.destroyedEquipment ?? [],
     ...(unit.campaignCondition && {
       openingCondition: unit.campaignCondition,
