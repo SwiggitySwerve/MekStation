@@ -64,9 +64,9 @@ async function renameForce(
 /** What everybody has as a 'Mech pilot, their second trade, in the first mission. */
 const AS_MEK_PILOT = { gunnery: 2, piloting: 7 };
 
-/** Makes everybody a Vehicle Driver by first trade, as the host. Returns how many units there are. */
-async function giveSecondTrades(host: Page): Promise<number> {
-  const { status, units } = await host.evaluate(
+/** Makes everybody a Vehicle Driver by first trade, as the host. Returns the id of the first unit, which is the guest's force. */
+async function giveSecondTrades(host: Page): Promise<string> {
+  const { status, unitId } = await host.evaluate(
     async ({ gunnery, piloting }) => {
       const { campaign, campaignRoster, campaignPersistence } =
         window.__ZUSTAND_STORES__!;
@@ -89,12 +89,12 @@ async function giveSecondTrades(host: Page): Promise<number> {
       );
       campaignPersistence.getState().markDirty();
       const { status } = await campaignPersistence.getState().saveCampaign();
-      return { status, units: roster.units.length };
+      return { status, unitId: roster.units[0].unitId };
     },
     AS_MEK_PILOT,
   );
   expect(status).toBe('saved');
-  return units;
+  return unitId;
 }
 
 /** Notes the skills of every player unit the server tells this page of. */
@@ -221,17 +221,16 @@ test('two players launch a co-op mission, fight it and see it counted', async ({
     const { campaignId, launchPath, missionsPath } =
       await startCoopMissionCampaign(host, guest, request, 'Co-op Mission');
     await changeForceBeforeGuest(host, guest, campaignId);
-    const units = await giveSecondTrades(host);
+    const guestUnit = await giveSecondTrades(host);
     const told = [host, guest].map(notePlayerSkills);
     await pickForces(host, guest, launchPath);
     await cutLaunchShort(host, guest, missionsPath);
     await launchAndWatch(host);
     await takeFirstTurn(guest);
-    // Everybody, the guest's crew too, fights with the skills of the trade the
-    // 'Mechs ask for, on both screens.
-    expect(told[0].size).toBe(units);
-    for (const skills of told[0].values()) expect(skills).toEqual(AS_MEK_PILOT);
-    expect(told[1]).toEqual(told[0]);
+    // The host leads without units. The guest's crew fights with the skills of
+    // the trade a 'Mech asks for, on both screens.
+    for (const units of told)
+      expect([...units]).toEqual([[guestUnit, AS_MEK_PILOT]]);
 
     await expectOnlyHostCanConcede(guest);
     await concede(host);
