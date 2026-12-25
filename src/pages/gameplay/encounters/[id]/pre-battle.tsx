@@ -17,6 +17,7 @@ import { ForceComparisonPanel } from '@/components/gameplay/ForceComparisonPanel
 import { useToast } from '@/components/shared/Toast';
 import { Card, PageLayout, Notice } from '@/components/ui';
 import { useBattleWorkerEarly } from '@/hooks/useBattleWorkerEarly';
+import { isCoopMissionMatchId } from '@/lib/campaign/coop/coopMissionMatchId';
 import {
   buildPreBattleLaunchLinkage,
   resolveLaunchCampaign,
@@ -29,10 +30,6 @@ import {
 } from '@/lib/encounters/encounterRouteIdentity';
 import { isModeDisabled } from '@/lib/multiplayer/modeAvailability';
 import { useSyncRoomSelector } from '@/lib/p2p/useSyncRoomStore';
-import {
-  hasBattleBegun,
-  useIsContractBattle,
-} from '@/pages-modules/gameplay/encounters/campaignBattle';
 import {
   EncounterBattleRules,
   useEncounterBattleRules,
@@ -57,6 +54,7 @@ import { ScenarioRulesEditor } from '@/pages-modules/gameplay/encounters/Scenari
 import { ScenarioTemplateCard } from '@/pages-modules/gameplay/encounters/ScenarioTemplateCard';
 import { SkirmishLauncher } from '@/pages-modules/gameplay/encounters/SkirmishLauncher';
 import { useEncounterEdits } from '@/pages-modules/gameplay/encounters/useEncounterEdits';
+import { useIsContractBattle } from '@/pages-modules/gameplay/encounters/useIsContractBattle';
 import {
   usePreBattleLaunch,
   type ILaunchRetry,
@@ -68,31 +66,31 @@ import { useEncounterSelector } from '@/stores/useEncounterStore';
 import { useForceSelector } from '@/stores/useForceStore';
 import { useGameplaySelector } from '@/stores/useGameplayStore';
 import { usePilotSelector } from '@/stores/usePilotStore';
-import { SCENARIO_TEMPLATES } from '@/types/encounter';
+import { EncounterStatus, SCENARIO_TEMPLATES } from '@/types/encounter';
 import { buildPreBattleForceSummaries } from '@/utils/gameplay/forceSummaryBuilder';
 import { logger } from '@/utils/logger';
 
 /**
- * Loads what the page shows. A battle that had begun before the page opened
- * is `leave`d instead: nothing is set up here any more.
+ * Loads what the page shows. A battle that is over, or fought on the server,
+ * is `leave`d instead. One left unfinished stays, and can be started again.
  */
 function usePreBattleInitialization(
   loadEncounters: () => Promise<void> | void,
   loadForces: () => Promise<void> | void,
   loadPilots: () => Promise<void> | void,
-  hadBegun: () => boolean,
+  isOver: () => boolean,
   leave: () => void,
 ): boolean {
   const [isInitialized, setIsInitialized] = useState(false);
-  const latest = useRef({ hadBegun, leave });
-  latest.current = { hadBegun, leave };
+  const latest = useRef({ isOver, leave });
+  latest.current = { isOver, leave };
 
   useEffect(() => {
     let open = true;
     const initialize = async () => {
       await Promise.all([loadEncounters(), loadForces(), loadPilots()]);
       if (!open) return;
-      if (latest.current.hadBegun()) latest.current.leave();
+      if (latest.current.isOver()) latest.current.leave();
       else setIsInitialized(true);
     };
 
@@ -258,7 +256,10 @@ export default function PreBattlePage(): React.ReactElement {
     loadPilots,
     () => {
       const loaded = encounterId ? getEncounter(encounterId) : undefined;
-      return !!loaded && hasBattleBegun(loaded);
+      return (
+        loaded?.status === EncounterStatus.Completed ||
+        isCoopMissionMatchId(loaded?.gameSessionId)
+      );
     },
     () => void router.replace(encounterHref),
   );

@@ -589,17 +589,27 @@ describe('a battle of a campaign', () => {
     expect(screen.getByTestId('terrain-preset-select')).toBeEnabled();
   });
 
-  it.each([EncounterStatus.Launched, EncounterStatus.Completed])(
-    'opens the encounter instead of Pre-Battle once it is %s',
-    async (status) => {
-      routeTo('pre-battle', 'campaignId=camp+1');
-      await renderPage(PreBattlePage, { ...encounter, status });
-      expect(mockReplace).toHaveBeenCalledWith(
-        `${ENCOUNTER_PATH}?campaignId=camp+1`,
-      );
-      expect(screen.queryByTestId('mode-selection')).not.toBeInTheDocument();
-    },
-  );
+  it('opens the encounter instead of Pre-Battle once it is over', async () => {
+    routeTo('pre-battle', 'campaignId=camp+1');
+    await renderPage(PreBattlePage, {
+      ...encounter,
+      status: EncounterStatus.Completed,
+    });
+    expect(mockReplace).toHaveBeenCalledWith(
+      `${ENCOUNTER_PATH}?campaignId=camp+1`,
+    );
+    expect(screen.queryByTestId('mode-selection')).not.toBeInTheDocument();
+  });
+
+  it('can be started again from Pre-Battle while it is unfinished', async () => {
+    routeTo('pre-battle', 'campaignId=camp+1');
+    await renderPage(PreBattlePage, {
+      ...encounter,
+      status: EncounterStatus.Launched,
+    });
+    expect(mockReplace).not.toHaveBeenCalled();
+    expect(screen.getByTestId('auto-resolve-btn')).toBeEnabled();
+  });
 });
 
 describe('encounter link owners', () => {

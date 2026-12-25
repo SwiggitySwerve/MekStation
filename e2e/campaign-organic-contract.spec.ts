@@ -361,10 +361,6 @@ test.describe('organic campaign contract acceptance', () => {
         await expect(page.getByTestId('pre-battle-page')).toBeVisible({
           timeout: 20_000,
         });
-        // The contract sets the objective.
-        await expect(
-          page.getByTestId('victory-condition-select'),
-        ).toBeDisabled();
         await expect(page.getByTestId('auto-resolve-btn')).toBeEnabled({
           timeout: 20_000,
         });
@@ -564,6 +560,8 @@ test.describe('organic campaign contract acceptance', () => {
       await expect(page.getByTestId('auto-resolve-btn')).toBeEnabled({
         timeout: 20_000,
       });
+      // The contract sets the objective.
+      await expect(page.getByTestId('victory-condition-select')).toBeDisabled();
     },
   );
 

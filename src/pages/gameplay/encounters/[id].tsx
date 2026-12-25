@@ -22,10 +22,6 @@ import {
   encounterRouteIdentityFromRouter,
 } from '@/lib/encounters/encounterRouteIdentity';
 import { applyGeneratedScenario } from '@/pages-modules/gameplay/encounters/applyGeneratedScenario';
-import {
-  hasBattleBegun,
-  useIsContractBattle,
-} from '@/pages-modules/gameplay/encounters/campaignBattle';
 import { CoopMissionTacticalPanel } from '@/pages-modules/gameplay/encounters/CoopMissionTacticalPanel';
 import {
   EncounterDetailBody,
@@ -44,10 +40,12 @@ import {
   usePilotsMissing,
 } from '@/pages-modules/gameplay/encounters/PilotsNotLoadedNotice';
 import { encounterEditsStored } from '@/pages-modules/gameplay/encounters/useEncounterEdits';
+import { useIsContractBattle } from '@/pages-modules/gameplay/encounters/useIsContractBattle';
 import { useQuickResolveEncounterPrep } from '@/pages-modules/gameplay/encounters/useQuickResolveEncounterPrep';
 import { useEncounterSelector } from '@/stores/useEncounterStore';
 import { useForceSelector } from '@/stores/useForceStore';
 import { usePilotSelector } from '@/stores/usePilotStore';
+import { EncounterStatus } from '@/types/encounter';
 import { encounterDescription } from '@/utils/encounterDescription';
 import { logger } from '@/utils/logger';
 
@@ -239,7 +237,10 @@ export default function EncounterDetailPage(): React.ReactElement {
   // A hosted co-op mission is fought on the server; this page never sets up
   // or starts a local battle for it, whatever its local status says.
   const isHostedMission = isCoopMissionMatchId(encounter.gameSessionId);
-  const isBattleLocked = hasBattleBegun(encounter);
+  const isBattleLocked =
+    isHostedMission ||
+    encounter.status === EncounterStatus.Launched ||
+    encounter.status === EncounterStatus.Completed;
   const rawForceIds = getEncounterRawForceIds(encounterId);
 
   return (
