@@ -31,7 +31,6 @@ import {
   MountedEquipmentCard,
   MountedEquipmentRow,
 } from '../shared/MountedEquipment';
-import { BattleArmorPipGrid } from './BattleArmorPipGrid';
 import { BattleArmorWeaponLimits } from './BattleArmorWeaponLimits';
 
 const LOCATION_OPTIONS: { value: BattleArmorLocation; label: string }[] = [
@@ -202,8 +201,6 @@ export function BattleArmorSquadTab({
           );
         })}
       </MountedEquipmentCard>
-
-      <BattleArmorPipGrid />
     </div>
   );
 }

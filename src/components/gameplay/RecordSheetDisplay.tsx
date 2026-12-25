@@ -104,7 +104,7 @@ export interface RecordSheetDisplayProps {
    * stream. The record sheet projects it down to `DamageApplied` /
    * `CriticalHit` / `PilotHit` events for this `unitId` and feeds
    * them to the appropriate child components (pilot wound track,
-   * future armor-pip animation). The subscription is a pure
+   * armor and structure numbers). The subscription is a pure
    * `useMemo` over props, so it automatically tears down when the
    * selected unit changes (task 1.3).
    */

@@ -5,7 +5,7 @@ import { darkenColor } from '@/utils/armor/armorColors';
 import type { BaseArmorLocationProps } from '../shared/ArmorVariantRenderHelpers';
 
 import { ArmorLocationInteractionGroup } from '../shared/ArmorLocationInteractionGroup';
-import { DotIndicator, NumberBadge } from '../shared/LocationRenderer';
+import { NumberBadge } from '../shared/LocationRenderer';
 import {
   buildPremiumLocationModel,
   type PremiumLocationModel,
@@ -97,17 +97,6 @@ function PremiumFrontSection({
         size={model.frontBadgeSize}
       />
 
-      {model.showFrontDots && (
-        <DotIndicator
-          x={model.center.x}
-          y={pos.y + model.frontSectionHeight - 10}
-          fillPercent={model.frontPercent}
-          color={model.frontColor}
-          dots={model.frontDotCount}
-          dotSize={model.frontDotSize}
-        />
-      )}
-
       {model.cornerRivetPoints.map((point) => (
         <circle
           key={`${point.x}-${point.y}`}
@@ -196,15 +185,6 @@ function PremiumRearSection({
         value={model.rear}
         color={model.rearColor}
         size={model.rearBadgeSize}
-      />
-
-      <DotIndicator
-        x={model.center.x}
-        y={model.dividerY + model.rearSectionHeight - 8}
-        fillPercent={model.rearPercent}
-        color={model.rearColor}
-        dots={4}
-        dotSize={3}
       />
     </>
   );

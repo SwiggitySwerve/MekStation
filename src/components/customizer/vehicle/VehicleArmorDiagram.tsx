@@ -41,7 +41,7 @@ interface VehicleArmorDiagramProps {
 
 /**
  * Visual armor diagram for vehicles.
- * Displays all active locations with their pips and points.
+ * Displays all active locations with their points.
  */
 export function VehicleArmorDiagram({
   className = '',
@@ -185,12 +185,10 @@ export function VehicleArmorDiagram({
           return (
             <div key={key} className="flex flex-col gap-1">
               <ArmorLocationBlock
-                className="[&_span]:normal-case"
                 label={label}
                 current={current}
                 max={max}
                 accentClass={accentClass}
-                showPips={!layout.isSixSide}
               />
             </div>
           );
