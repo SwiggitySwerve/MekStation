@@ -53,6 +53,8 @@ export default function MultiplayerHubPage(): React.ReactElement {
   const draft = useMatchDraft();
   const [password, setPassword] = useState<string>('');
   const passwordField = useRef<HTMLInputElement>(null);
+  /** The path of the lobby that is opening, if any. */
+  const openingLobby = useRef<string | null>(null);
   const [busy, setBusy] = useState<Step | null>(null);
   const [failure, setFailure] = useState<{
     readonly step: Step;
@@ -97,26 +99,35 @@ export default function MultiplayerHubPage(): React.ReactElement {
    * Opens a lobby, with the sign-in kept for it first: Next.js loads the app
    * again when the files of the page take too long, which empties the memory.
    * The sign-in goes again when the player turns elsewhere meanwhile or the
-   * page fails.
+   * page fails. A second press for the lobby that is opening changes nothing.
    */
   async function openLobby(
     roomCode: string,
     auth: MultiplayerTokenState,
   ): Promise<void> {
+    const path = `/multiplayer/lobby/${encodeURIComponent(roomCode)}`;
+    if (openingLobby.current === path) return;
+    openingLobby.current = path;
     storeMultiplayerToken(roomCode, auth, readMultiplayerMatchId(roomCode));
     // `push` answers false for both; only this tells a player who turned
     // elsewhere from the app being loaded again at the lobby.
-    const onError = ({ cancelled }: { readonly cancelled?: boolean }): void => {
-      if (cancelled) clearMultiplayerTokenCredential(roomCode);
+    // Another lobby may be the one that was given up, so the path counts too.
+    const onError = (
+      { cancelled }: { readonly cancelled?: boolean },
+      failedPath: string,
+    ): void => {
+      if (cancelled && failedPath === path)
+        clearMultiplayerTokenCredential(roomCode);
     };
     router.events.on('routeChangeError', onError);
     try {
-      await router.push(`/multiplayer/lobby/${encodeURIComponent(roomCode)}`);
+      await router.push(path);
     } catch (error) {
       clearMultiplayerTokenCredential(roomCode);
       throw error;
     } finally {
       router.events.off('routeChangeError', onError);
+      if (openingLobby.current === path) openingLobby.current = null;
     }
   }
 
