@@ -171,7 +171,7 @@ it.each<Mode>(['create', 'overwrite', 'save-on-close'])(
       name: 'Critical-slot entries lost on save',
     });
     const expected = before.unrecoveredCriticalSlots?.map(
-      ({ text, location, slot }) => `${text} — ${location} [${slot}]`,
+      ({ text, location, slot }) => `${text} — ${location}, slot ${slot + 1}`,
     );
     expect(
       within(notice)
@@ -317,7 +317,7 @@ it('never lists Daedalus DAD-4A read-only Triple Strength Myomer among save loss
     expect(note).not.toHaveTextContent('Triple Strength Myomer');
   // The save dialog keeps showing losses only; placements stay in the editor.
   expect(
-    screen.queryByRole('note', { name: 'Source placements kept read-only' }),
+    screen.queryByRole('note', { name: 'Slots kept from the original file' }),
   ).toBeNull();
 });
 
