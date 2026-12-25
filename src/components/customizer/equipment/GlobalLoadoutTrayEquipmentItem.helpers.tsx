@@ -47,7 +47,7 @@ function getDisplayName(item: LoadoutEquipmentItem, isOmni: boolean): string {
 
 function getAccessibleLocation(item: LoadoutEquipmentItem): string {
   return item.isAllocated && item.location
-    ? item.location
+    ? [item.location, ...(item.otherLocations ?? [])].join(', ')
     : 'unallocated loadout';
 }
 
@@ -228,7 +228,13 @@ export function EquipmentItemSummary({
         {formatTons(item.weight)} · {item.criticalSlots} slot
         {item.criticalSlots !== 1 ? 's' : ''}
         {item.isAllocated && item.location && (
-          <> · {getLocationShorthand(item.location)}</>
+          <>
+            {' '}
+            ·{' '}
+            {[item.location, ...(item.otherLocations ?? [])]
+              .map(getLocationShorthand)
+              .join(' ')}
+          </>
         )}
         {!item.isAllocated && (
           <>

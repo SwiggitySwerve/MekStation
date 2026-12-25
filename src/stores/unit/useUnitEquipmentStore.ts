@@ -14,6 +14,7 @@ import type { UnitEquipmentActions } from '@/unit-editor/unitEquipmentTypes';
 import type { UnitState } from '@/unit-editor/unitState';
 import type { SlotAssignment } from '@/utils/construction/slotOperations';
 
+import { keptSourceCells } from '@/services/construction/editableMechProjection';
 import { MechLocation } from '@/types/construction/CriticalSlotAllocation';
 import { IEquipmentItem } from '@/types/equipment';
 import { createMountedEquipment } from '@/types/equipment/MountedEquipment';
@@ -34,6 +35,7 @@ import {
   isFixedOmniEquipment,
 } from '@/utils/construction/equipmentMutationPolicy';
 import { getSlotParts } from '@/utils/construction/slotOperations/parts';
+import { keptSlotsAt } from '@/utils/construction/slotOperations/queries';
 import { hasFixedFrameSlots } from '@/utils/equipment/frameSlots';
 import { logger } from '@/utils/logger';
 import { generateUUID } from '@/utils/uuid';
@@ -42,10 +44,19 @@ import type { UnitSliceGetFn, UnitSliceSetFn } from './unitSliceTypes';
 
 import { previewCatalogEquipmentPlacement } from './catalogEquipmentPlacement';
 
-function conflictsWithFixedMount(
+/** Whether it would cover a slot that is not free to take: a source cell the
+ * editor only reads, or fixed equipment of an OmniMech. */
+function coversKeptSlot(
   state: UnitState,
   allocation: IEquipmentSlotAllocation,
 ): boolean {
+  const kept = keptSourceCells(state);
+  if (
+    getSlotParts(allocation).some(({ location, slots }) =>
+      keptSlotsAt(kept, location).some((slot) => slots.includes(slot)),
+    )
+  )
+    return true;
   if (!state.isOmni) return false;
   const occupied = state.equipment.flatMap((item) =>
     getSlotParts(item).map((part) => ({ ...item, ...part })),
@@ -159,7 +170,7 @@ export function createEquipmentSlice(
         if (
           !item ||
           !canChangeEquipmentMount(state.isOmni, item) ||
-          conflictsWithFixedMount(state, {
+          coversKeptSlot(state, {
             location,
             slots,
             splitSlots,
@@ -190,7 +201,7 @@ export function createEquipmentSlice(
             return (
               update &&
               canChangeEquipmentMount(state.isOmni, item) &&
-              conflictsWithFixedMount(state, update)
+              coversKeptSlot(state, update)
             );
           })
         )

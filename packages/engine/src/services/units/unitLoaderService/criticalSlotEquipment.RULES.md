@@ -146,9 +146,11 @@ stored draft still matches. These mounts never reach the BV equipment list.
 A change of type, also through the tech base, replaces all of them.
 
 A Stealth pair keeps its place when it is taken out of its slots, so Reset and
-Auto-Fill return all six. Auto-Fill, Compact, Sort and quick placement leave the
-source-only cells (`keptSourceCells`) free; a save refuses a design that covers
-one.
+Auto-Fill return all six. Nothing may be placed on a source-only cell
+(`keptSourceCells`), because a save refuses a design that covers one: the slot
+grid shows it as taken, under its name in the file, placing by hand or
+automatically passes it over, and the store turns down an order that would cover
+it.
 
 ## Source-only cells
 

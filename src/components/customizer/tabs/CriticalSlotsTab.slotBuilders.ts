@@ -1,4 +1,5 @@
 import type { IMountedEquipmentInstance } from '@/types/equipment/MountedEquipment';
+import type { KeptCell } from '@/utils/construction/slotOperations';
 
 import { MechLocation, LOCATION_SLOT_COUNTS } from '@/types/construction';
 import { EngineType } from '@/types/construction/EngineType';
@@ -12,6 +13,10 @@ import {
 
 import type { SlotContent } from '../critical-slots';
 
+interface ReadOnlyCell extends KeptCell {
+  readonly text: string;
+}
+
 export function buildLocationSlots(
   location: MechLocation,
   engineType: EngineType,
@@ -21,6 +26,8 @@ export function buildLocationSlots(
   armActuators?: ArmActuatorConfig,
   cockpitType?: string,
   configuration?: MechConfiguration,
+  /** Source cells the editor only reads: taken, under their name in the file. */
+  keptCells: readonly ReadOnlyCell[] = [],
 ): SlotContent[] {
   const fixed = getFixedSlotNames(
     location,
@@ -30,6 +37,11 @@ export function buildLocationSlots(
     armActuators,
     cockpitType,
     configuration,
+  );
+  const kept = new Map(
+    keptCells
+      .filter((cell) => cell.location === location)
+      .map((cell) => [cell.slot, cell.text]),
   );
   const filled = new Map<number, SlotContent>();
   for (const item of equipment) {
@@ -58,10 +70,11 @@ export function buildLocationSlots(
   return Array.from(
     { length: LOCATION_SLOT_COUNTS[location] || 6 },
     (_, index) => {
-      const name = fixed.get(index);
+      const item = filled.get(index);
+      const name = fixed.get(index) ?? (item ? undefined : kept.get(index));
       return name
         ? { index, type: 'system', name }
-        : (filled.get(index) ?? { index, type: 'empty' });
+        : (item ?? { index, type: 'empty' });
     },
   );
 }

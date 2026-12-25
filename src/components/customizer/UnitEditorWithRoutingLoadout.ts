@@ -18,6 +18,7 @@ import { MechConfiguration } from '@/types/construction/MechConfigurationSystem'
 import { EquipmentCategory } from '@/types/equipment';
 import { JUMP_JETS } from '@/types/equipment/MiscEquipmentTypes';
 import { UnitType } from '@/types/unit/BattleMechInterfaces';
+import { getSlotParts } from '@/utils/construction/slotOperations/parts';
 import {
   PlacementBlock,
   singleLocationOptions,
@@ -101,6 +102,9 @@ function toLoadoutEquipmentItem(
         : undefined,
     isAllocated,
     location: item.location,
+    otherLocations: getSlotParts(item)
+      .slice(1)
+      .map((part) => part.location),
     isRemovable: item.isRemovable,
     isOmniPodMounted: item.isOmniPodMounted,
     targetingComputerCompatible: countsTowardTargetingComputer(

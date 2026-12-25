@@ -124,6 +124,7 @@ export function useCriticalSlotsTabLogic({
         armActuators,
         cockpitType,
         configuration,
+        keptCells,
       );
       return {
         location,
@@ -140,6 +141,7 @@ export function useCriticalSlotsTabLogic({
       armActuators,
       cockpitType,
       configuration,
+      keptCells,
       unitIsSuperheavy,
     ],
   );
