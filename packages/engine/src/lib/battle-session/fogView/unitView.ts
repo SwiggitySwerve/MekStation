@@ -80,7 +80,6 @@ const STATE_FIELDS = {
   isGrappleAttacker: 'identified',
   grappledThisRound: 'identified',
   cameOffHost: 'identified',
-  gotOffThisTurn: 'contact',
   grappleSide: 'identified',
   isChainWhipGrappled: 'identified',
   occupiedBuildingId: 'identified',

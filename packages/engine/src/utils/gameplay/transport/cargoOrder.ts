@@ -105,7 +105,7 @@ function getOnRefusal(
   )
     return 'That unit is not where the vehicle is';
   if (unit.hexesMovedThisTurn > 0) return 'That unit has moved this turn';
-  if (unit.gotOffThisTurn) return 'That unit got off this turn';
+  if (unit.cameOffHost) return 'That unit got off this turn';
   if (swarmHostId(unit) !== undefined) return 'That unit swarms an enemy';
   if (unit.layingCharges) return 'That unit is laying demolition charges';
   return freeRoomFor(state, carrier, unit)

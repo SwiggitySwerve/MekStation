@@ -56,7 +56,6 @@ const SOURCE = {
   airSeal: 'scenario',
   troopRooms: { unit: 'vehicles/Maxim Heavy Hover Transport' },
   transportMass: { unit: 'battlearmor/Elemental Battle Armor [Laser](Sqd5)' },
-  gotOffThisTurn: 'battle',
   passengersAboard: 'battle',
   initiativeHQBonus: 'nothing yet',
   initiativeCommandBonus: 'nothing yet',

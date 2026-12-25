@@ -346,8 +346,6 @@ export interface IUnitGameState {
   readonly grappledUnitId?: string;
   readonly isGrappleAttacker?: boolean;
   readonly grappledThisRound?: boolean;
-  /** Got off its carrier this turn: it neither moves nor shoots. */
-  readonly gotOffThisTurn?: true;
   readonly grappleSide?: 'left' | 'right' | 'both';
   readonly isChainWhipGrappled?: boolean;
   /** The tree, girder or limb the unit picked up and still holds. */
@@ -888,7 +886,10 @@ export interface IUnitGameState {
   };
   /** The phase it was recorded to sit out (`IPhaseChangedPayload.sittingOut`). */
   readonly sitsOutPhase?: GamePhase;
-  /** Infantry that came off a living host this turn does nothing more in it. */
+  /**
+   * Infantry that came off a living host, or got off its carrier, this turn does
+   * nothing more in it (one mark in MegaMek too, Entity.java:10801, 10976).
+   */
   readonly cameOffHost?: boolean;
   /** The crew clears them this turn and does not attack. */
   readonly clearingJams?: boolean;
