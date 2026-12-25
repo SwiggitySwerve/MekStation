@@ -2,6 +2,7 @@
 import type { ICampaign } from '@/types/campaign/Campaign';
 import type { ICampaignRosterEntry } from '@/types/campaign/CampaignRosterEntry';
 import type { IInjury } from '@/types/campaign/Person';
+import type { IPilot } from '@/types/pilot/PilotInterfaces';
 
 import { MedicalSystem } from '@/lib/campaign/medical/medicalTypes';
 import { createDefaultCampaignOptions } from '@/types/campaign/Campaign';
@@ -86,13 +87,18 @@ function day(
   dice: number[],
   date = TUESDAY,
   extra: Partial<ICampaign['options']> = {},
+  annsAbilities: string[] = [],
 ) {
   let drawn = 0;
+  const ann = {
+    id: 'ann',
+    abilities: annsAbilities.map((abilityId) => ({ abilityId })),
+  } as unknown as IPilot;
   const result = processHealing({
     campaign: { options: { ...options, ...extra } } as ICampaign,
     date,
     entries,
-    pilots: new Map(),
+    pilots: new Map([['ann', ann]]),
     random: () => die(dice[drawn++] ?? NaN),
   });
   expect(drawn).toBe(dice.length);
@@ -168,6 +174,35 @@ describe('a day of Alternate Medical', () => {
         .injuries![0]!.daysToHeal;
     expect(left([4, 4])).toBe(9);
     expect(left([3, 4])).toBe(10);
+  });
+
+  // Target 8 without an ability.
+  it.each([
+    ['nothing', [], 7, 10],
+    ['Fit', ['atow_fit'], 7, 9],
+    ['nothing', [], 8, 9],
+    ['Hypochondriac', ['unofficial_hypochondriac'], 8, 10],
+    ['both', ['atow_fit', 'unofficial_hypochondriac'], 8, 9],
+    ['Unfit', ['flaw_unfit'], 8, 9],
+  ])('with %s %j a roll of %i leaves %i days', (_name, own, roll, left) => {
+    const { patches } = day(
+      [patient([injury('a', 10)]), doctor],
+      [4, roll - 4],
+      TUESDAY,
+      {},
+      own,
+    );
+    expect(patches.get('ann')!.injuries![0]!.daysToHeal).toBe(left);
+  });
+
+  it('counts the abilities of a patient nobody treats', () => {
+    // Target 5 without an ability.
+    const left = (own: string[]) =>
+      day([patient([injury('a', 10)])], [2, 3], MONDAY, {}, own).patches.get(
+        'ann',
+      )!.injuries![0]!.daysToHeal;
+    expect(left([])).toBe(9);
+    expect(left(['unofficial_hypochondriac'])).toBe(10);
   });
 
   it('heals on the last day and counts a job for the doctor', () => {

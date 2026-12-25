@@ -147,13 +147,15 @@ export class ServerMatchSocketLifecycle {
         return;
       }
       try {
+        const ts = nowIso();
         socket.send(
           JSON.stringify({
             kind: 'Heartbeat',
             matchId: this.deps.matchId,
-            ts: nowIso(),
+            ts,
           }),
         );
+        this.deps.broadcaster.noteHeartbeatSent(socket, ts);
       } catch {
         // Socket is dead — the next idle check will reap it.
       }

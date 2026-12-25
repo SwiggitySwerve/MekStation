@@ -215,6 +215,8 @@ export interface IUnitTokenBase {
   readonly unitId: string;
   /** Unit name for display */
   readonly name: string;
+  /** The design alone, where `name` also tells the pilot. */
+  readonly designName?: string;
   /** Side (for coloring) */
   readonly side: GameSide;
   /** Current position */
@@ -230,6 +232,9 @@ export interface IUnitTokenBase {
    * resolution distinguishes torso/arm mounts from untwisted legs.
    */
   readonly secondaryFacing?: Facing;
+  /** Where the viewer is about to turn the torso of the unit they command;
+   * a choice on this screen that no other player hears of. */
+  readonly plannedTorso?: Facing;
   /** Hexsides each directional torso mount weapon is turned, by weapon id. */
   readonly mountFacings?: Readonly<Record<string, number>>;
   /** A 'Mech's arms are flipped to the rear. */
@@ -266,7 +271,7 @@ export interface IUnitTokenBase {
    * value is the rules-backed reason, surfaced on inspection.
    */
   readonly attackInfeasibleReason?: string;
-  /** Is this unit destroyed? */
+  /** Is this unit a wreck: destroyed, or left by its pilot? */
   readonly isDestroyed: boolean;
   /**
    * Is this unit prone? Projected by the replay reducer

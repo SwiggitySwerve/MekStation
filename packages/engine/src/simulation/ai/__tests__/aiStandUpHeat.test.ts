@@ -15,8 +15,11 @@ import { createUnitStoodEvent } from '@/utils/gameplay/gameEvents';
 import type { IAIUnitState } from '../types';
 
 import { makeMediumLaser } from '../../../engine/__tests__/attackSessionFixtures';
+import { catalogBattle } from '../../../engine/__tests__/catalogBattle';
+import { createMinimalGrid } from '../../../engine/GameEngine.helpers';
 import { withAttackSight } from '../AIAttackSight';
 import { resolveTierParameters } from '../AITierRegistry';
+import { chooseArtilleryOrder } from '../artilleryOrders';
 import { BotPlayer } from '../BotPlayer';
 import { selectMovementType } from '../BotPlayerMovementDecision';
 import { DEFAULT_BEHAVIOR } from '../types';
@@ -101,4 +104,44 @@ it('fires less after it stood up this turn', () => {
   };
   expect(fired([])).toBe(2);
   expect(fired([stoodFree])).toBe(1);
+});
+
+it('has less heat to spare for its artillery after it stood up', () => {
+  const { session, attacker } = catalogBattle(
+    'battlemechs/3-succession-wars/experimental/Atlas C 3',
+    10,
+  );
+  const log = session.getSession();
+  const { turn, phase, units } = log.currentState;
+  const stood = createUnitStoodEvent(
+    log.id,
+    log.events.length,
+    turn,
+    phase,
+    'attacker',
+    9,
+    5,
+    'four legs',
+  );
+  const fires = (heat: number, events: readonly IGameEvent[]) => {
+    const known = { ...units, attacker: { ...units.attacker!, heat } };
+    return (
+      chooseArtilleryOrder({
+        log: {
+          ...log,
+          events: [...log.events, ...events],
+          currentState: { ...log.currentState, units: known },
+        },
+        grid: createMinimalGrid(20),
+        unitId: 'attacker',
+        weapons: attacker.weapons,
+        known,
+      }) !== undefined
+    );
+  };
+  const hottest = Array.from({ length: 40 }, (_, heat) => heat).findLast(
+    (heat) => fires(heat, []),
+  )!;
+  expect(fires(hottest, [stood])).toBe(false);
+  expect(fires(hottest - 1, [stood])).toBe(true);
 });

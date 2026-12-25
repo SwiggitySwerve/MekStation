@@ -51,7 +51,7 @@ import {
   type IMovementCapability,
   MovementType,
 } from '@/types/gameplay';
-import { isInFlight } from '@/utils/gameplay/aerospace/flightState';
+import { isInFlight } from '@/utils/gameplay/aerospace/flightStatus';
 import { hasPendingStandaloneStandUp } from '@/utils/gameplay/movement';
 import { logger } from '@/utils/logger';
 

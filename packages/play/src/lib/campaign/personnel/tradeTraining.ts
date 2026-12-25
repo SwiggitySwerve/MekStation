@@ -47,7 +47,9 @@ const TRADE_SKILLS: ReadonlyMap<Role, readonly ITradeSkill[]> = new Map([
   [Role.PROTOMEK_PILOT, [gun('Proto'), drive('Proto', 7)]],
   [Role.BATTLE_ARMOUR, [gun('Battle Armor')]],
   [Role.SOLDIER, [gun('Small Arms')]],
+  // Vessel crew is hired only: its skill, Tech/Vessel, has no value here.
   [Role.VESSEL_PILOT, [drive('Spacecraft')]],
+  [Role.VESSEL_GUNNER, [gun('Spacecraft')]],
 ]);
 
 /** Every trade that crews a unit. */

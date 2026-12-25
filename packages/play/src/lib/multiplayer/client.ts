@@ -266,6 +266,8 @@ type ServerMessageHandlerContext = {
   readonly acknowledgeDelivery: () => void;
   /** Replay retries all lost writes. Heartbeats service confirmed commits only. */
   readonly resendPending: (scope?: 'committed') => void;
+  /** Send the server's own `Heartbeat` back to it. */
+  readonly answerHeartbeat: (ts: string) => void;
 };
 type ServerMessageHandler = (context: ServerMessageHandlerContext) => void;
 
@@ -480,7 +482,8 @@ const SERVER_MESSAGE_HANDLERS: Record<
     if (message.kind === 'IntentAck')
       settlePendingIntent(state, message.intentId);
   },
-  Heartbeat: ({ state, resendPending }) => {
+  Heartbeat: ({ message, state, resendPending, answerHeartbeat }) => {
+    answerHeartbeat(message.ts);
     if (
       state.ready &&
       !state.recoveringFromGap &&
@@ -1114,6 +1117,10 @@ function handleServerMessage(
       sendSessionJoin(runtime, socket);
     },
     acknowledgeDelivery: () => sendDeliveryAck(runtime),
+    answerHeartbeat: (ts) => {
+      const { socket } = runtime.state;
+      if (socket !== null) sendHeartbeat(runtime, socket, ts);
+    },
   });
   emitLifecycle(runtime);
 }
@@ -1507,24 +1514,38 @@ function startHeartbeat(
 ): void {
   stopHeartbeat(runtime);
   stopLiveness(runtime);
-  runtime.state.heartbeatTimer = setInterval(() => {
-    // Only while this socket is still the live one AND open. A
-    // reconnect swaps the socket out; writing to the old one would
-    // throw on every tick forever.
-    if (runtime.state.socket !== socket || socket.readyState !== 1) return;
-    try {
-      socket.send(
-        JSON.stringify({
-          kind: 'Heartbeat' as const,
-          matchId: runtime.matchId,
-          ts: nowIso(),
-        }),
-      );
-    } catch {
-      // A failed keepalive is not worth surfacing: the socket is
-      // already dying and `onclose` reports that properly.
-    }
-  }, HEARTBEAT_INTERVAL_MS);
+  runtime.state.heartbeatTimer = setInterval(
+    () => sendHeartbeat(runtime, socket, nowIso()),
+    HEARTBEAT_INTERVAL_MS,
+  );
+}
+
+/**
+ * The timer sends one with its own time, and each one of the server goes
+ * back with the server's. That answer leaves after the receipts for all that
+ * came before it, so the server can tell a busy page from lost receipts.
+ */
+function sendHeartbeat(
+  runtime: IClientRuntime,
+  socket: IClientWebSocket,
+  ts: string,
+): void {
+  // Only while this socket is still the live one AND open. A
+  // reconnect swaps the socket out; writing to the old one would
+  // throw on every tick forever.
+  if (runtime.state.socket !== socket || socket.readyState !== 1) return;
+  try {
+    socket.send(
+      JSON.stringify({
+        kind: 'Heartbeat' as const,
+        matchId: runtime.matchId,
+        ts,
+      }),
+    );
+  } catch {
+    // A failed keepalive is not worth surfacing: the socket is
+    // already dying and `onclose` reports that properly.
+  }
 }
 
 /**

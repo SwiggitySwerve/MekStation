@@ -297,7 +297,7 @@ describe('ForceDetailPage — live production search + detail integration', () =
 
     globalThis.fetch = jest.fn(async (input: RequestInfo | URL) => {
       const url = new URL(String(input), 'http://localhost').pathname;
-      if (String(input) === '/api/catalog?family=all&bvOnly=true') {
+      if (url === '/api/catalog') {
         return {
           ok: true,
           status: 200,
@@ -457,7 +457,7 @@ describe('ForceDetailPage — live production search + detail integration', () =
 
     // Unassigned canonical BattleMech (Atlas AS7-D) and unassigned custom Aerospace (Stuka Custom-A2) are both selectable
     expect(
-      within(dialogRoot).getAllByText('Atlas AS7-D').length,
+      (await within(dialogRoot).findAllByText('Atlas AS7-D')).length,
     ).toBeGreaterThanOrEqual(1);
     const stukaMatches = within(dialogRoot).getAllByText('Stuka Custom-A2');
     expect(stukaMatches.length).toBeGreaterThanOrEqual(1);
@@ -565,7 +565,7 @@ describe('ForceDetailPage — live production search + detail integration', () =
     const dialogRoot = dialogHeading.closest<HTMLElement>('[role="dialog"]')!;
 
     // Zero-BV infantry displays literal "0", while Atlas (absent BV) displays unavailable marker "—"
-    expect(within(dialogRoot).getByText('0')).toBeInTheDocument();
+    expect(await within(dialogRoot).findByText('0')).toBeInTheDocument();
     expect(
       within(dialogRoot).getByLabelText('Battle Value unavailable'),
     ).toBeInTheDocument();

@@ -26,7 +26,7 @@ interface BattleConditionsControlsProps {
   readonly disabled?: boolean;
   /** Offered for what the player leaves open, where something else decides. */
   readonly openLabel?: string;
-  /** Gravity and air in words where the planet sets them, not the player. */
+  /** Gravity, air and temperature in words where the planet sets them, not the player. */
   readonly planet?: string;
 }
 
@@ -86,6 +86,7 @@ export function BattleConditionsControls({
     gravity = 1,
     atmosphere,
     taint: _planetAir,
+    taintKind: _planetAirKind,
     temperature,
     ...weather
   } = conditions;
@@ -160,23 +161,25 @@ export function BattleConditionsControls({
         onChange={(value) => change({ wind: value || undefined })}
       />
       {!planet && (
-        <ConditionSelect
-          label="Air Pressure"
-          value={isOpen(atmosphere) ? '' : (atmosphere ?? 'standard')}
-          options={ATMOSPHERE_OPTIONS}
-          openLabel={openLabel}
-          disabled={disabled}
-          onChange={(value) => change({ atmosphere: value || undefined })}
-        />
+        <>
+          <ConditionSelect
+            label="Air Pressure"
+            value={isOpen(atmosphere) ? '' : (atmosphere ?? 'standard')}
+            options={ATMOSPHERE_OPTIONS}
+            openLabel={openLabel}
+            disabled={disabled}
+            onChange={(value) => change({ atmosphere: value || undefined })}
+          />
+          <ConditionSelect
+            label="Temperature"
+            value={isOpen(temperature) ? '' : (temperature ?? 'normal')}
+            options={TEMPERATURE_OPTIONS}
+            openLabel={openLabel}
+            disabled={disabled}
+            onChange={(value) => change({ temperature: value || undefined })}
+          />
+        </>
       )}
-      <ConditionSelect
-        label="Temperature"
-        value={isOpen(temperature) ? '' : (temperature ?? 'normal')}
-        options={TEMPERATURE_OPTIONS}
-        openLabel={openLabel}
-        disabled={disabled}
-        onChange={(value) => change({ temperature: value || undefined })}
-      />
       {planet ? (
         <p className="text-text-theme-secondary text-sm md:col-span-2">
           From the planet: {planet}

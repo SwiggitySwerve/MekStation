@@ -9,6 +9,7 @@ import {
   type IDamageAppliedPayload,
   type IGameEvent,
 } from '@/types/gameplay';
+import { TerrainType } from '@/types/gameplay/TerrainTypes';
 import {
   createDamageAppliedEvent,
   createPilotHitEvent,
@@ -83,6 +84,35 @@ describe('suicide implants', () => {
     expect(dealt).toBe(Math.round(men * 0.57));
     expect(units(battle).attacker.destroyed).toBe(true);
     expect(units(battle).attacker.structure.platoon).toBe(0);
+  });
+
+  it('explode the fuel tank the platoon stands on', () => {
+    const { q, r } = units(armed(PLATOON)).attacker.position;
+    const features = [
+      {
+        type: TerrainType.Building,
+        level: 1,
+        constructionFactor: 5,
+        fuelTankElevation: 1,
+        fuelTankMagnitude: 20,
+      },
+    ];
+    const battle = catalogBattle(PLATOON, 0, undefined, [], {
+      abilities,
+      terrain: [{ q, r, features }],
+    });
+    const men = units(battle).attacker.structure.platoon!;
+    const events = detonate(battle);
+    expect(
+      damageTo(events, 'target').reduce((sum, { damage }) => sum + damage, 0),
+    ).toBe(Math.round(men * 0.57) + 20);
+    expect(
+      events.filter(
+        ({ type, actorId }) =>
+          type === GameEventType.UnitDestroyed && actorId === 'attacker',
+      ),
+    ).toHaveLength(1);
+    expect(units(battle).attacker.destroyed).toBe(true);
   });
 
   it('do no damage at a distance', () => {
@@ -216,6 +246,8 @@ describe('suicide implants of a crew', () => {
   ])('of a %s take a point of structure and its life', (_kind, file, where) => {
     const battle = crewed(file);
     const before = units(battle).attacker;
+    // Every die is a 2, so no critical roll takes anything.
+    battle.load(Array<number>(60).fill(2));
     const events = detonate(battle);
     const after = units(battle).attacker;
     expect(damageTo(events, 'target')).toEqual([]);
@@ -227,7 +259,6 @@ describe('suicide implants of a crew', () => {
     expect(hurt.sort()).toEqual(where);
     for (const at of hurt)
       expect(after.structure[at]).toBe(before.structure[at] - 1);
-    // Every die is a 3, so no critical roll of 6 takes anything.
     const [delta] = deriveUnitCombatDeltas(battle.session.getSession());
     expect(delta.pilotState).toMatchObject({ killed: true, wounds: 6 });
     expectReloads(battle.session.getSession());

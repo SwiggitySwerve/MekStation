@@ -1,10 +1,11 @@
 /** The Assignment tab over the live campaign roster. */
 import '@testing-library/jest-dom';
-import { fireEvent, render, screen } from '@testing-library/react';
+import { act, fireEvent, render, screen } from '@testing-library/react';
 import React from 'react';
 
 import type { IRosterUnitProjection } from '@/types/campaign/RosterUnitProjection';
 
+import { rememberSeats } from '@/lib/campaign/personnel/knownSeats';
 import { rosterWithoutUnit } from '@/lib/campaign/personnel/pilotSeats';
 import { assignCampaignPilot } from '@/stores/campaign/campaignPilotAssignment';
 import { useCampaignPersistenceStore } from '@/stores/campaign/useCampaignPersistenceStore';
@@ -236,6 +237,11 @@ it('crews a vehicle: a second seat, the driver first, and taking one out', () =>
 
   render(<UnitPilotPicker unitId="tank" />);
   expect(screen.getByTestId('unit-crew')).toHaveTextContent(/ann.*Driver.*bo/);
+  useCampaignPersistenceStore.setState({ dirty: false });
+  fireEvent.click(screen.getByRole('button', { name: 'Swap bo to Driver' }));
+  expect(roster().units[0]).toMatchObject({ pilotId: 'bo', crewIds: ['ann'] });
+  expect(useCampaignPersistenceStore.getState().dirty).toBe(true);
+  fireEvent.click(screen.getByRole('button', { name: 'Swap ann to Driver' }));
   fireEvent.click(screen.getByRole('button', { name: 'Unassign ann' }));
   expect(roster().units[0]).toEqual(expect.objectContaining({ pilotId: 'bo' }));
   expect(roster().units[0]).not.toHaveProperty('crewIds');
@@ -246,6 +252,32 @@ it('crews a vehicle: a second seat, the driver first, and taking one out', () =>
     expect.not.objectContaining({ assignedUnitId: 'tank' }),
     expect.not.objectContaining({ assignedUnitId: 'tank' }),
   ]);
+});
+
+it("offers an older 'Mech's seats as soon as its design is read", () => {
+  addUnit('console');
+  const limits = {
+    unitId: 'console',
+    maxArmorPerLocation: {},
+    maxStructurePerLocation: {},
+    maxAmmoPerBin: {},
+    crewRole: CampaignPersonnelRole.PILOT,
+  };
+  campaignStore()
+    .getState()
+    .updateCampaign({ unitMaxStates: { console: limits } });
+  roster().assignPilot('console', 'ann');
+  render(<CrewAssignmentPanel pilotId="bo" />);
+  expect(screen.queryByTestId('assign-button-console')).not.toBeInTheDocument();
+
+  act(() => rememberSeats(limits, { mechCrew: 'COMMAND_CONSOLE' }));
+  expect(screen.getByText('1 of 2 Seats Taken')).toBeInTheDocument();
+  fireEvent.click(screen.getByTestId('assign-button-console'));
+  expect(roster().units[0].crewIds).toEqual(['bo']);
+  render(<UnitPilotPicker unitId="console" />);
+  expect(screen.getByTestId('unit-crew')).toHaveTextContent(
+    /ann.*Pilot.*bo.*Commander/,
+  );
 });
 
 it("drops one person's refusal when the side panel shows the next", () => {
@@ -267,4 +299,75 @@ it("drops one person's refusal when the side panel shows the next", () => {
     'true',
   );
   expect(screen.queryByText('ann cannot deploy.')).not.toBeInTheDocument();
+});
+
+it('names the free seats of an older ’Mech once its design has been read', () => {
+  addUnit('tripod');
+  const limits = {
+    unitId: 'tripod',
+    maxArmorPerLocation: {},
+    maxStructurePerLocation: { head: 4 },
+    maxAmmoPerBin: {},
+    crewRole: CampaignPersonnelRole.PILOT,
+  };
+  campaignStore()
+    .getState()
+    .updateCampaign({ unitMaxStates: { tripod: limits } });
+  roster().assignPilot('tripod', 'ann');
+  render(<UnitPilotPicker unitId="tripod" />);
+  expect(screen.getByText('ann is assigned to Atlas tripod.')).toBeVisible();
+  act(() => rememberSeats(limits, { mechCrew: 'TRIPOD' }));
+  expect(screen.getByTestId('unit-crew')).toHaveTextContent(
+    /Gunner\s*Empty: uses the pilot's skills/,
+  );
+});
+
+it('takes pilots and gunners into a small craft one person flies', () => {
+  const { VESSEL_PILOT, VESSEL_GUNNER } = CampaignPersonnelRole;
+  addUnit('escort');
+  const limits = {
+    unitId: 'escort',
+    maxArmorPerLocation: { NOSE: 5 },
+    maxStructurePerLocation: {},
+    maxAmmoPerBin: {},
+    crewRole: VESSEL_PILOT,
+  };
+  campaignStore()
+    .getState()
+    .updateCampaign({ unitMaxStates: { escort: limits } });
+  roster().applyPilotPatches(
+    new Map([
+      ['ann', { primaryRole: VESSEL_PILOT }],
+      ['bo', { primaryRole: VESSEL_GUNNER }],
+    ]),
+  );
+  // Nobody guns a craft that nobody flies.
+  expect(assignCampaignPilot('escort', 'bo').reason).toBe(
+    "bo's trade is Vessel Gunner. Atlas escort needs the trade Vessel Pilot.",
+  );
+  expect(assignCampaignPilot('escort', 'ann').applied).toBe(true);
+  render(<UnitPilotPicker unitId="escort" />);
+  // An older save, until the load has read the design.
+  expect(screen.getByText('ann is assigned to Atlas escort.')).toBeVisible();
+  act(() =>
+    rememberSeats(limits, {
+      vesselCrew: { pilots: 3, gunners: 1, crew: 0 },
+    }),
+  );
+  expect(screen.getByText('1 of 4 Seats Taken')).toBeVisible();
+  expect(screen.getByTestId('unit-crew')).toHaveTextContent(
+    /ann\s*Pilot.*2 Pilot Seats\s*Empty: .*1 Gunner Seat\s*Empty: /,
+  );
+  fireEvent.click(screen.getByTestId('assign-pilot-bo'));
+  expect(roster().units[0]).toMatchObject({ pilotId: 'ann', crewIds: ['bo'] });
+  expect(screen.getByTestId('unit-crew')).toHaveTextContent(/bo\s*Gunner/);
+  expect(screen.queryByText('1 Gunner Seat')).not.toBeInTheDocument();
+  expect(
+    screen.queryByRole('button', { name: /^Swap/ }),
+  ).not.toBeInTheDocument();
+  expect(screen.getByText(/No other Vessel Pilot is free/)).toBeVisible();
+  // The save's own limits stay as they were.
+  expect(
+    campaignStore().getState().campaign?.unitMaxStates?.escort,
+  ).not.toHaveProperty('vesselCrew');
 });

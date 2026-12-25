@@ -1,7 +1,10 @@
 import { MechLocation } from '@/types/construction/CriticalSlotAllocation';
 import { EngineType } from '@/types/construction/EngineType';
 import { GyroType } from '@/types/construction/GyroType';
+import { InternalStructureType } from '@/types/construction/InternalStructureType';
+import { TechBaseMode } from '@/types/construction/TechBaseConfiguration';
 import { MechConfiguration } from '@/types/unit/BattleMechInterfaces';
+import { createInternalStructureEquipmentList } from '@/utils/equipment/internalStructureSlotUtils';
 
 import {
   buildCriticalSlotsFromEquipment,
@@ -63,6 +66,39 @@ function equipmentAt(
 }
 
 describe('PreviewTab builders', () => {
+  // PrintMek.formatCritName of MegaMekLab: the base is named on mixed tech only.
+  it.each([
+    ['Inner Sphere', TechBaseMode.INNER_SPHERE, 'IS', 'Endo Steel'],
+    ['Clan', TechBaseMode.CLAN, 'CLAN', 'Endo Steel'],
+    ['Inner Sphere', TechBaseMode.MIXED, 'IS', 'Endo Steel'],
+    ['Inner Sphere', TechBaseMode.MIXED, 'CLAN', 'Endo Steel [Clan]'],
+    ['Clan', TechBaseMode.MIXED, 'IS', 'Endo Steel [IS]'],
+  ] as const)(
+    'names the structure slot of a %s %s design with %s Endo Steel "%s"',
+    (techBase, techBaseMode, kind, printed) => {
+      const [slot] = createInternalStructureEquipmentList(
+        InternalStructureType[`ENDO_STEEL_${kind}`],
+      );
+      const { criticalSlots } = buildPreviewUnitConfig(
+        {
+          ...baseState,
+          configuration: MechConfiguration.BIPED,
+          techBase,
+          techBaseMode,
+          equipment: [
+            { ...slot, location: MechLocation.LEFT_TORSO, slots: [0] },
+          ],
+        },
+        5,
+        8,
+        1000,
+      );
+      expect(criticalSlots?.[MechLocation.LEFT_TORSO]?.[0]?.content).toBe(
+        printed,
+      );
+    },
+  );
+
   it('projects the selected small cockpit head into Preview', () => {
     const result = buildPreviewUnitConfig(
       {

@@ -266,6 +266,13 @@ export const C3NetworkIntentSchema = z.object({
   peerId: z.string().min(1).nullable(),
 });
 
+/** Where a unit still on its way is to arrive; null leaves it to the rule. */
+export const ArrivalHexIntentSchema = z.object({
+  kind: z.literal('ChooseArrivalHex'),
+  unitId: z.string().min(1),
+  hex: orderHex.strict().nullable(),
+});
+
 export const SwitchEquipmentIntentSchema = z.object({
   kind: z.literal('SwitchEquipment'),
   unitId: z.string().min(1),
@@ -299,12 +306,19 @@ export const AttackIntentSchema = attackGroup.extend({
 });
 export type IAttackIntent = z.infer<typeof AttackIntentSchema>;
 
-/** Fire at the woods, the ice or the building in a hex or to light it, or artillery at the hex. */
+/** Fire at the woods, the ice or the building in a hex or to light it, artillery at the hex, or the bomb of a flying squad on its own. */
 export const HexAttackIntentSchema = z.object({
   kind: z.literal('HexAttack'),
   attackerId: z.string().min(1),
   hex: orderHex.strict(),
-  targetKind: z.enum(['woods', 'ice', 'building', 'ignite', 'artillery']),
+  targetKind: z.enum([
+    'woods',
+    'ice',
+    'building',
+    'ignite',
+    'artillery',
+    'micro-bomb',
+  ]),
   weaponIds: z.array(z.string().min(1)).min(1),
   /** Artillery fires rounds that follow a TAG mark. */
   homing: z.literal(true).optional(),
@@ -411,6 +425,7 @@ const RevealUnitIntentSchema = z.object({
   kind: z.literal('RevealUnit'),
   unitId: z.string().min(1),
   detail: z.enum(FOG_DETAILS),
+  toSide: z.enum(GameSide).optional(),
 });
 
 /**
@@ -531,6 +546,7 @@ export const IntentPayloadSchema = z.discriminatedUnion('kind', [
   UnitOrderIntentSchema,
   FlyIntentSchema,
   C3NetworkIntentSchema,
+  ArrivalHexIntentSchema,
   AttackIntentSchema,
   HexAttackIntentSchema,
   StrafeIntentSchema,
@@ -618,7 +634,9 @@ export const IntentSchema = z.object({
 export type IIntent = z.infer<typeof IntentSchema>;
 
 /**
- * Client and server send independent keepalives every 20 seconds.
+ * Client and server send independent keepalives every 20 seconds. The client
+ * also sends each of the server's back with its `ts`, once it has handled all
+ * that came before it.
  * A caught-up client also uses an inbound heartbeat to retry confirmed
  * orders whose journal publication is pending.
  */

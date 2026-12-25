@@ -1,8 +1,9 @@
 /**
  * PilotXpPanel
  *
- * Per-pilot summary card: name, wound state, KIA/MIA status and the XP that
- * applying the outcome will add under the campaign's options.
+ * Summary card for each person: name, wound state, KIA/MIA status and the XP
+ * that applying the outcome will add under the campaign's options. A unit with
+ * a crew of several people lists each with their seat.
  *
  * The processor writes the XP and wounds; this panel previews them. Wounds and
  * final status are the engine's, and XP comes from `battleXP`, which the
@@ -13,10 +14,13 @@
 
 import React from 'react';
 
+import type { IReviewedCrew } from '@/lib/campaign/processors/crewResults';
+
 import { Badge } from '@/components/ui/Badge';
 import { Card, CardSection } from '@/components/ui/Card';
 import { LogSign } from '@/components/ui/Log';
 import { KindSign } from '@/components/ui/LogKind';
+import { seatState } from '@/lib/campaign/personnel/vehicleCrew';
 import { battleXP } from '@/lib/campaign/progression/xpAwards';
 import {
   createDefaultCampaignOptions,
@@ -38,6 +42,8 @@ export interface PilotXpPanelProps {
   readonly pilotNames?: Readonly<Record<string, string>>;
   /** Each unit's pilot's career kills before this battle; 0 when left out. */
   readonly careerKills?: Readonly<Record<string, number>>;
+  /** The crews of several people, keyed by unit id. */
+  readonly crews?: Readonly<Record<string, IReviewedCrew>>;
   /** The campaign's options; its XP amounts default as the apply step's do. */
   readonly options?: ICampaignOptions;
 }
@@ -72,68 +78,101 @@ function pilotStatusBadge(status: PilotFinalStatus): {
   }
 }
 
-/** The XP applying the outcome will add for this delta's pilot (`battleXP`). */
-function xpGain(
-  outcome: ICombatOutcome,
-  delta: IUnitCombatDelta,
-  options: ICampaignOptions,
-  campaignKills: number,
-): number {
-  const kills = outcome.report.units.find(
-    (u) => u.unitId === delta.unitId,
-  )?.kills;
-  return battleXP(
-    { pilotId: delta.pilotRef ?? delta.unitId, campaignKills },
-    options,
-    {
-      killed: delta.pilotState.finalStatus === PilotFinalStatus.KIA,
-      kills: kills ?? 0,
-    },
-  );
-}
-
 function unnamedPilot(outcome: ICombatOutcome, delta: IUnitCombatDelta) {
   const unit = outcome.report.units.find((u) => u.unitId === delta.unitId);
   return unit ? `Pilot of ${unit.designation}` : 'Unnamed Pilot';
 }
 
-function PilotRow({
+/** The rows of a unit: its pilot, then the rest of its crew. */
+function UnitRows({
   outcome,
   delta,
-  pilotNames,
+  pilotName,
   careerKills,
+  crew,
   options,
 }: {
   readonly outcome: ICombatOutcome;
   readonly delta: IUnitCombatDelta;
-  readonly pilotNames: Readonly<Record<string, string>>;
-  readonly careerKills: Readonly<Record<string, number>>;
+  readonly pilotName: string | undefined;
+  readonly careerKills: number;
+  readonly crew: IReviewedCrew | undefined;
   readonly options: ICampaignOptions;
 }): React.ReactElement {
-  const { variant, label } = pilotStatusBadge(delta.pilotState.finalStatus);
-  const displayName = pilotNames[delta.unitId] ?? unnamedPilot(outcome, delta);
-  const xp = xpGain(outcome, delta, options, careerKills[delta.unitId] ?? 0);
-  const isKia = delta.pilotState.finalStatus === PilotFinalStatus.KIA;
+  const { unitId } = delta;
+  const report = outcome.report.units.find((u) => u.unitId === unitId);
+  const unitName = crew?.unitName;
+  const people = [
+    {
+      name: pilotName ?? unnamedPilot(outcome, delta),
+      seat: crew?.pilotSeat,
+      state: seatState(delta.pilotState, 0),
+      careerKills,
+    },
+    ...(crew?.others ?? []),
+  ];
+  return (
+    <>
+      {people.map(({ name, seat, state, careerKills: kills }, place) => (
+        <PersonRow
+          key={place}
+          rowId={place === 0 ? unitId : `${unitId}-${place}`}
+          name={name}
+          seat={seat && unitName ? `${seat} · ${unitName}` : seat}
+          state={state}
+          xp={battleXP(
+            // The amount does not depend on who it is.
+            { pilotId: unitId, campaignKills: kills },
+            options,
+            {
+              killed: state.finalStatus === PilotFinalStatus.KIA,
+              kills: report?.kills ?? 0,
+            },
+          )}
+        />
+      ))}
+    </>
+  );
+}
+
+function PersonRow({
+  rowId,
+  name,
+  seat,
+  state,
+  xp,
+}: {
+  readonly rowId: string;
+  readonly name: string;
+  readonly seat: string | undefined;
+  readonly state: IUnitCombatDelta['pilotState'];
+  readonly xp: number;
+}): React.ReactElement {
+  const { variant, label } = pilotStatusBadge(state.finalStatus);
+  const isKia = state.finalStatus === PilotFinalStatus.KIA;
   // Clamp wounds to the 0..6 tracker capacity so junk data never
   // produces 7+ filled dots.
-  const wounds = Math.min(6, Math.max(0, delta.pilotState.wounds));
+  const wounds = Math.min(6, Math.max(0, state.wounds));
 
   return (
     <li
       className="border-border-theme-subtle flex items-center justify-between border-b py-3 last:border-b-0"
-      data-testid={`pilot-row-${delta.unitId}`}
+      data-testid={`pilot-row-${rowId}`}
     >
       <div>
-        <div className="text-text-theme-primary font-medium">{displayName}</div>
+        <div className="text-text-theme-primary font-medium">{name}</div>
+        {seat && (
+          <div className="text-text-theme-secondary text-xs">{seat}</div>
+        )}
         <div
           className="mt-1 flex items-center gap-1"
           aria-label={`Wounds taken: ${wounds} of 6`}
-          data-testid={`pilot-wound-tracker-${delta.unitId}`}
+          data-testid={`pilot-wound-tracker-${rowId}`}
         >
           {Array.from({ length: 6 }).map((_, i) => (
             <span
               key={i}
-              data-testid={`pilot-wound-dot-${delta.unitId}-${i}`}
+              data-testid={`pilot-wound-dot-${rowId}-${i}`}
               data-filled={i < wounds ? 'true' : 'false'}
               className={
                 i < wounds
@@ -149,7 +188,7 @@ function PilotRow({
         {isKia && (
           <div
             className="mt-1 text-xs text-red-400"
-            data-testid={`pilot-kia-notice-${delta.unitId}`}
+            data-testid={`pilot-kia-notice-${rowId}`}
           >
             KIA, so no scenario XP. Kills still count.
           </div>
@@ -159,11 +198,7 @@ function PilotRow({
           <span className="text-emerald-400">+{xp}</span>
         </div>
       </div>
-      <Badge
-        variant={variant}
-        size="sm"
-        data-testid={`pilot-status-${delta.unitId}`}
-      >
+      <Badge variant={variant} size="sm" data-testid={`pilot-status-${rowId}`}>
         {label}
       </Badge>
     </li>
@@ -175,6 +210,7 @@ export function PilotXpPanel({
   playerSide = GameSide.Player,
   pilotNames = {},
   careerKills = {},
+  crews = {},
   options = createDefaultCampaignOptions(),
 }: PilotXpPanelProps): React.ReactElement {
   const playerDeltas = outcome.unitDeltas.filter((d) => d.side === playerSide);
@@ -192,12 +228,13 @@ export function PilotXpPanel({
         ) : (
           <ul className="divide-border-theme-subtle">
             {playerDeltas.map((delta) => (
-              <PilotRow
+              <UnitRows
                 key={delta.unitId}
                 outcome={outcome}
                 delta={delta}
-                pilotNames={pilotNames}
-                careerKills={careerKills}
+                pilotName={pilotNames[delta.unitId]}
+                careerKills={careerKills[delta.unitId] ?? 0}
+                crew={crews[delta.unitId]}
                 options={options}
               />
             ))}

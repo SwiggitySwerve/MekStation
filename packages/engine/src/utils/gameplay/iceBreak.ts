@@ -29,6 +29,11 @@ import { unitFallEvents } from './unitFall';
 const STAYS_UP =
   /^(hover|wige|hydrofoil|naval|submarine|umu|scuba|biped[ _]swim|quad[ _]swim)$/i;
 
+/** Whether the unit stays on top of open water, or lives in it. */
+export function staysUpInWater(unit: IUnitGameState): boolean {
+  return STAYS_UP.test(unit.motionType ?? '') || isDrivingQuadVee(unit);
+}
+
 /** Whether the water takes the unit once the ice under it is gone. */
 function fallsIn(unit: IUnitGameState): boolean {
   const combat = unit.combatState;
@@ -46,8 +51,7 @@ function fallsIn(unit: IUnitGameState): boolean {
     (combat?.kind !== 'squad' && combat?.kind !== 'platoon'
       ? true
       : combat.state.swarmingUnitId === undefined) &&
-    !STAYS_UP.test(unit.motionType ?? '') &&
-    !isDrivingQuadVee(unit)
+    !staysUpInWater(unit)
   );
 }
 

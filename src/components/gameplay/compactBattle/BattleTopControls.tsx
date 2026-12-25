@@ -167,10 +167,13 @@ export function BattleTopControls({
             <strong data-testid="phase-name" title={instruction}>
               {stage}
             </strong>{' '}
-            <small data-testid="battle-goal" title={goal.detail}>
-              {goal.label}
-            </small>
-            {goal.standing && (
+            {/* The open list has both in full. */}
+            {panel !== 'roster' && (
+              <small data-testid="battle-goal" title={goal.detail}>
+                {goal.label}
+              </small>
+            )}
+            {panel !== 'roster' && goal.standing && (
               <small data-testid="battle-standing" title={goal.standing}>
                 {goal.standing}
               </small>

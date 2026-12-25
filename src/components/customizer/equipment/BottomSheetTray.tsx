@@ -103,6 +103,7 @@ export function BottomSheetTray({
       ranges: item.ranges,
       isAllocated: item.isAllocated,
       location: item.location,
+      otherLocations: item.otherLocations,
       isRemovable: item.isRemovable,
       isOmniPodMounted: item.isOmniPodMounted,
       targetingComputerCompatible: item.targetingComputerCompatible,

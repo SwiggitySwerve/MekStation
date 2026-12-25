@@ -1390,6 +1390,33 @@ export class ServerMatchHost {
   };
 
   /**
+   * The client sent a `Heartbeat`. If it answers ours and the connection
+   * still lacks events, its page has handled all it was handed and no receipt
+   * has started its catch-up. With nothing left to confirm, the last receipt
+   * came while the queue still looked full: the answer starts the catch-up
+   * instead. Otherwise, if that stays so, the receipts are lost, and it
+   * resumes on a new connection.
+   */
+  noteHeartbeat = (socket: IMatchSocket, ts: string): void => {
+    if (!this.broadcaster.claimAnswer(socket, ts)) return;
+    const playerId = this.lifecycle
+      .attachedSockets()
+      .find((attached) => attached.socket === socket)?.playerId;
+    if (playerId === undefined) return;
+    const confirmed = this.confirmedThrough(playerId);
+    if ((this.broadcaster.deliveredCursor(socket) ?? -1) <= confirmed)
+      void this.catchUpLackingTabs(playerId);
+    else if (this.broadcaster.isMute(socket, confirmed))
+      this.lifecycle.detach(socket);
+  };
+
+  /** The last delivery number this player confirmed, or -1. */
+  private confirmedThrough = (playerId: string): number =>
+    this.deliveryCursors.issued(playerId) -
+    1 -
+    this.deliveryCursors.unacked(playerId);
+
+  /**
    * Stream the event history >= `fromSeq` to one socket. Delegates to
    * `ServerMatchHostReplay.sendReplay` (framing + fog filtering there).
    */
@@ -1756,6 +1783,21 @@ export class ServerMatchHost {
     });
   }
 
+  private playOnQueued = false;
+
+  /** Queues the next step of a battle only computers fight, once. */
+  private playOn = (): void => {
+    if (this.playOnQueued) return;
+    this.playOnQueued = true;
+    void this.queueCommand(async () => {
+      this.playOnQueued = false;
+      await this.driveOpponent();
+      this.compareWithRecord();
+    }).catch((error) => {
+      logger.error('[ServerMatchHost] computers could not play on', error);
+    });
+  };
+
   private driveOpponent = (): Promise<readonly IServerMessage[]> => {
     const epoch = this.opponentEpoch;
     return driveCoopOpponent({
@@ -1768,6 +1810,8 @@ export class ServerMatchHost {
       connected: (playerId) =>
         this.lifecycle.snapshotConnectedSince().has(playerId),
       crewConnected: () => this.unitControl.crewConnected(),
+      onlyComputersFight: () => this.unitControl.onlyComputersFight(),
+      playOn: this.playOn,
       halt: () => {
         this.opponentFaulted = true;
         this.broadcastPauseState();
@@ -2296,14 +2340,21 @@ export class ServerMatchHost {
         );
       }
     }
-    // Resume the same way a reconnect does, once little is unconfirmed and
-    // the connection has room. It starts after what this connection was
-    // handed, not after the receipt: the rest is still on its way, or the
-    // receipt is another tab's. A client that lost something on the way asks
-    // for it itself. A receipt for the last event a connection was handed
-    // resumes it however much is unconfirmed: no other receipt will follow.
+    await this.catchUpLackingTabs(playerId);
+  };
+
+  /**
+   * Resume this player's connections that lack events the same way a reconnect
+   * does, once little is unconfirmed and the connection has room. It starts
+   * after what the connection was handed, not after the last receipt: the rest
+   * is still on its way, or the receipt is another tab's. A client that lost
+   * something on the way asks for it itself. A connection whose last event is
+   * confirmed resumes however much is not: no other receipt will follow.
+   */
+  private async catchUpLackingTabs(playerId: string): Promise<void> {
     const fewUnconfirmed =
       this.deliveryCursors.unacked(playerId) < MAX_VIEWER_UNACKED;
+    const confirmed = this.confirmedThrough(playerId);
     const isolated = this.deliveryCursors.isIsolated(playerId);
     // Claimed together: a catch-up can publish the opponent's reply, which
     // must not overtake what this player's other tabs still lack.
@@ -2313,8 +2364,8 @@ export class ServerMatchHost {
         (attached) =>
           attached.playerId === playerId &&
           (fewUnconfirmed ||
-            this.broadcaster.deliveredCursor(attached.socket) ===
-              deliverySequence) &&
+            (this.broadcaster.deliveredCursor(attached.socket) ?? -1) <=
+              confirmed) &&
           this.broadcaster.claimCatchUp(attached.socket, isolated),
       );
     for (const { socket } of lacking) {
@@ -2340,7 +2391,7 @@ export class ServerMatchHost {
         this.tearDownRefusedJoin(socket);
       }
     }
-  };
+  }
 
   /**
    * A replay to one tab can number events that another tab of this player was

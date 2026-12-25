@@ -16,6 +16,8 @@ import { normalizedKey } from '@/utils/unit/mekUnitTypeTokens';
 
 import type { IWeaponIdentityCandidate } from '../criticalWeaponManifestStatus';
 
+import { isMicroBombRack } from '../battlearmor/microBombs';
+import { isPopUpMineLauncher } from '../battlearmor/popUpMines';
 import { hasSPA } from '../spaModifiers/canonicalize';
 import { hasEnhancedProsthetics } from './closeCombat';
 import { infantryKind } from './identity';
@@ -85,7 +87,8 @@ export function canFireInSameHex(
 
 /**
  * Whether a weapon fires without an ammunition bin: the small arms of a
- * platoon, and what suits carry except missiles, whose rounds are counted.
+ * platoon, and what suits carry except missiles, pop-up mines and bombs, which
+ * are counted.
  */
 export function isSelfSuppliedArm(
   unit: IFiringUnit & Pick<IUnitGameState, 'smallUnitWeaponsById'>,
@@ -94,7 +97,16 @@ export function isSelfSuppliedArm(
   const facts =
     weapon.smallUnit ??
     unit.smallUnitWeaponsById?.[weapon.id ?? weapon.weaponId ?? ''];
-  if (facts) return facts.carriedBy !== 'fieldGun' && !facts.isMissile;
+  if (facts) {
+    const id = weapon.id ?? weapon.weaponId;
+    const name = weapon.name ?? weapon.weaponName;
+    return (
+      facts.carriedBy !== 'fieldGun' &&
+      !facts.isMissile &&
+      !isPopUpMineLauncher(id, name) &&
+      !isMicroBombRack(id, name)
+    );
+  }
   return (
     firingInfantryKind(unit) === 'platoon' &&
     personalInfantryWeapon(weapon) !== undefined

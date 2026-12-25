@@ -189,7 +189,11 @@ export interface INetworkedGameSurfaceProps {
   /** Hand an awaited player's seat to the computer; only the host sees it. */
   readonly onMarkSeatAi?: (slotId: string) => void;
   /** Tell the other side about a unit; only a host without a side sees it. */
-  readonly onRevealUnit?: (unitId: string, detail: FogDetail) => void;
+  readonly onRevealUnit?: (
+    unitId: string,
+    detail: FogDetail,
+    toSide: GameSide,
+  ) => void;
   /**
    * Asks the authority what a rewind to a chosen revision would touch
    * (umbrella 19.3). The lobby page binds `previewGmCombatRewind`, which
@@ -765,13 +769,22 @@ function NetworkedBattle({
       <NetworkedCommandResultFeed results={commandResults} />
     </>
   );
+  const gate = networkedOrderAvailability(crew.gate, paused);
+  const revealPanel = seesAll &&
+    onRevealUnit &&
+    receivedSession &&
+    !completed && (
+      <GameMasterReveal
+        session={receivedSession}
+        sideNames={unitOwners ? MISSION_SIDE_NAMES : sideNamesOf(seats)}
+        disabled={!gate.available}
+        onReveal={onRevealUnit}
+      />
+    );
   if (playerSession && (localSide || sharedWatcher)) {
     const boardSide = localSide ?? GameSide.Player;
-    const gate = networkedOrderAvailability(crew.gate, paused);
     const peer = mirrorSession.sideOwners?.[boardSide] ?? boardSide;
     const quiet = quietBattleStatus(tacticalLifecycle);
-    const reveals =
-      seesAll && onRevealUnit && !completed ? receivedSession : null;
     return (
       <section
         data-testid="networked-game-surface"
@@ -794,7 +807,7 @@ function NetworkedBattle({
               )
             }
             detailsAction={
-              reveals && (
+              revealPanel && (
                 <>
                   Reveal Units<small>Game Master</small>
                 </>
@@ -824,16 +837,7 @@ function NetworkedBattle({
                   </p>
                 )}
                 {!completed && !spectator && orders(undefined, true)}
-                {reveals && (
-                  <GameMasterReveal
-                    session={reveals}
-                    sideNames={sideNamesOf(seats)}
-                    disabled={!gate.available}
-                    onReveal={(unitId, detail) =>
-                      onRevealUnit?.(unitId, detail)
-                    }
-                  />
-                )}
+                {revealPanel}
                 {details}
               </aside>
             }
@@ -1012,6 +1016,7 @@ function NetworkedBattle({
           className="flex min-w-0 flex-col gap-3 lg:max-h-[calc(100svh-6rem)] lg:overflow-y-auto"
         >
           {review}
+          {revealPanel}
           {details}
         </aside>
       </section>
@@ -1021,7 +1026,13 @@ function NetworkedBattle({
 
 const NO_EVENTS: readonly IGameEvent[] = [];
 
-/** What the lobby calls the two sides, for example Alpha and Bravo. */
+/** A mission has no lobby: the players are side by side against the computer. */
+const MISSION_SIDE_NAMES = {
+  [GameSide.Player]: 'Your Company',
+  [GameSide.Opponent]: 'The Enemy',
+};
+
+/** What the lobby calls the sides, for example Alpha and Bravo. */
 function sideNamesOf(
   seats: readonly IMatchSeat[],
 ): Readonly<Partial<Record<GameSide, string>>> {

@@ -6,6 +6,7 @@ import {
   normalizeEquipmentSignalKey,
   normalizedWithoutTechPrefix,
 } from '@/utils/equipment/equipmentNameKeys';
+import { isClawEquipment } from '@/utils/gameplay/physicalAttacks/equipmentLifecycle';
 import { deriveEdgePointCountFromPilotAbilities } from '@/utils/gameplay/spaModifiers';
 
 import type {
@@ -274,10 +275,7 @@ export function hydrateTalonStateFromFullUnit(
 export function hydrateClawStateFromFullUnit(
   fullUnit: IFullUnit,
 ): IHydratedClawState {
-  const limbs = limbsWith(
-    fullUnit,
-    (key) => key === 'isclaw' || key === 'claw',
-  );
+  const limbs = limbsWith(fullUnit, isClawEquipment);
   return {
     leftArmHasClaw: limbs.has('left_arm'),
     rightArmHasClaw: limbs.has('right_arm'),
