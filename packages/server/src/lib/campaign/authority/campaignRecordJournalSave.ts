@@ -86,7 +86,7 @@ function newBattles(
   if (stored.kind !== 'ok') return null;
   const results = newBattleResults(stored.record.body, record.body);
   if (results.length === 0) return null;
-  const counted = countedBattles(
+  const { events, salvagePool, writeReceipts } = countedBattles(
     db,
     stored.record.body,
     record,
@@ -94,13 +94,14 @@ function newBattles(
     sequence,
   );
   return {
-    ...counted,
+    salvagePool,
+    writeReceipts,
     events: [
-      ...counted.events,
+      ...events,
       ...results.map(
         (payload, index): ICampaignEvent =>
           freezeCampaignEvent({
-            sequence: sequence + counted.events.length + index,
+            sequence: sequence + events.length + index,
             campaignId: record.campaignId,
             ts,
             authorPlayerId: 'system',
