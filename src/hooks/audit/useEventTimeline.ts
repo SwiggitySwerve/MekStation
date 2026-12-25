@@ -3,7 +3,7 @@
  * Provides paginated event loading with filtering capabilities.
  */
 
-import { useState, useCallback, useMemo, useEffect, useRef } from 'react';
+import { useState, useCallback, useMemo, useEffect } from 'react';
 
 import {
   EventStoreService,
@@ -37,11 +37,6 @@ export interface ITimelineFilters {
     pilotId?: string;
     unitId?: string;
   };
-  /** Filter by time range */
-  timeRange?: {
-    from: string;
-    to: string;
-  };
   /** Filter by campaign date, as ISO days, both included */
   campaignDates?: {
     from?: string;
@@ -51,11 +46,6 @@ export interface ITimelineFilters {
   searchQuery?: string;
   /** Show only root events (no causedBy) */
   rootEventsOnly?: boolean;
-  /** Filter by sequence number range */
-  sequenceRange?: {
-    from: number;
-    to: number;
-  };
 }
 
 /**
@@ -123,8 +113,6 @@ export interface IUseEventTimelineOptions {
   infiniteScroll?: boolean;
   /** Custom event store (for testing) */
   eventStore?: EventStoreService;
-  /** Auto-refresh interval in ms (0 to disable) */
-  autoRefreshInterval?: number;
 }
 
 // =============================================================================
@@ -147,9 +135,7 @@ function toQueryFilters(filters: ITimelineFilters): IEventQueryFilters {
     types:
       filters.types && filters.types.length > 0 ? filters.types : undefined,
     context: filters.context,
-    timeRange: filters.timeRange,
     rootEventsOnly: filters.rootEventsOnly,
-    sequenceRange: filters.sequenceRange,
   };
 }
 
@@ -258,7 +244,6 @@ export function useEventTimeline(
     pageSize: initialPageSize = DEFAULT_PAGE_SIZE,
     infiniteScroll = false,
     eventStore = getEventStore(),
-    autoRefreshInterval = 0,
   } = options;
 
   // State
@@ -270,9 +255,6 @@ export function useEventTimeline(
   const [page, setPage] = useState(0);
   const [pageSize] = useState(initialPageSize);
   const [total, setTotal] = useState(0);
-
-  // Refs for cleanup
-  const autoRefreshRef = useRef<ReturnType<typeof setInterval> | null>(null);
 
   // Calculate pagination state
   const pagination: ITimelinePagination = useMemo(
@@ -359,21 +341,6 @@ export function useEventTimeline(
     // Note: allEvents will be set by loadEvents based on infiniteScroll mode
     loadEvents(filters, 0, pageSize, false);
   }, [filters, pageSize, loadEvents]);
-
-  // Auto-refresh
-  useEffect(() => {
-    if (autoRefreshInterval > 0) {
-      autoRefreshRef.current = setInterval(() => {
-        loadEvents(filters, page, pageSize, false);
-      }, autoRefreshInterval);
-    }
-
-    return () => {
-      if (autoRefreshRef.current) {
-        clearInterval(autoRefreshRef.current);
-      }
-    };
-  }, [autoRefreshInterval, filters, page, pageSize, loadEvents]);
 
   // Actions
   const setFilters = useCallback((newFilters: ITimelineFilters) => {

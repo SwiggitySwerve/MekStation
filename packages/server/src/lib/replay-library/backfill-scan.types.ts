@@ -3,7 +3,7 @@ import type { GameSide, IGameEvent } from '@/types/gameplay';
 export interface IFileSummary {
   readonly gameCreated: IGameEvent | null;
   readonly gameEnded: IGameEvent | null;
-  readonly lines: readonly string[];
+  readonly events: readonly IGameEvent[];
 }
 
 export interface IDerivedBaseFields {

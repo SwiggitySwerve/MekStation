@@ -8,7 +8,7 @@ import { UnitType } from '@/types/unit/BattleMechInterfaces';
 
 import { parseNumber, getText } from '../blk-fields';
 import { blkFamily } from '../catalog';
-import { equipmentId, unitId } from '../tables';
+import { unitId } from '../tables';
 import {
   lookUpConverter,
   lookUpFamilyFields,
@@ -27,7 +27,7 @@ const convert = lookUpConverter({
     armorPoints:
       parseNumber(getText(tags, 'armor')) ??
       reject('missing required <armor> tag'),
-    equipment: suffixedEquipment(tags, block, 'GUN', equipmentId),
+    equipment: suffixedEquipment(tags, block, 'GUN'),
   }),
 });
 

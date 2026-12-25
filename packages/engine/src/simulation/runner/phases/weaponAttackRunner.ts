@@ -22,7 +22,7 @@ import type { InvariantRunner } from '../../invariants/InvariantRunner';
 import type { IViolation } from '../../invariants/types';
 
 import { homingGunsLast } from '../../ai/AITagMarks';
-import { toAIUnitState } from '../SimulationRunnerSupport';
+import { recordedOpening, toAIUnitState } from '../SimulationRunnerSupport';
 import { applyRunnerImplantReactions } from './implantReactions';
 import {
   declareRunnerPhysicalAttack,
@@ -145,6 +145,7 @@ export function runAttackPhase(options: {
     manifestsByUnit,
     environmentalConditions,
   });
+  const opening = recordedOpening(events);
   for (const unitId of homingGunsLast(
     Object.keys(currentState.units),
     (id) => currentState.units[id],
@@ -153,7 +154,7 @@ export function runAttackPhase(options: {
     const { state: shown, mayTarget } = fireChoice(currentState, unitId);
     const allAIUnits = Object.values(shown.units)
       .filter(({ id }) => id === unitId || mayTarget(id))
-      .map((unit) => toAIUnitState(unit, weaponsByUnit?.get(unit.id)));
+      .map((unit) => toAIUnitState(unit, weaponsByUnit?.get(unit.id), opening));
     const declared = declareWeaponAttacksForUnit({
       currentState: shown,
       unitId,

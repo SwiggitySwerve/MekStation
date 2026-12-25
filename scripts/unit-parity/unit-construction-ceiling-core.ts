@@ -216,7 +216,7 @@ export function runDiscriminatingCeilingProbe(config: {
   readonly observeCeiling?: ObserveCeilingFn;
   readonly discriminating: readonly IDiscriminatingStimulusSpec[];
   readonly boundaries: readonly IBoundaryStimulusSpec[];
-  readonly extraControls?: (candidateStep: JavaCeilIncrement | undefined) => {
+  readonly extraControls?: () => {
     readonly stimuli: readonly ICeilingStimulusObservation[];
     readonly failureReason: string | null;
   };
@@ -339,7 +339,7 @@ export function runDiscriminatingCeilingProbe(config: {
   }
 
   if (config.extraControls) {
-    const extra = config.extraControls(candidateStep);
+    const extra = config.extraControls();
     stimuli.push(...extra.stimuli);
     if (extra.failureReason) failureReason ??= extra.failureReason;
   }

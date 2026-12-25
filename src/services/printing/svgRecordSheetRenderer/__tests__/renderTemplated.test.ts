@@ -2,8 +2,8 @@
  * Template-Primary Dispatch — unit + integration tests.
  *
  * Covers `renderTemplated` routing the three Wave-1 families through
- * the canonical template path, the `try/catch` skeleton fallback on
- * asset-load failure, and the `isTemplatedUnit` dispatch predicate.
+ * the canonical template path, and the `try/catch` skeleton fallback on
+ * asset-load failure.
  */
 
 import type {
@@ -16,7 +16,7 @@ import type {
 import { resetMmDataAssetService } from '@/services/assets/MmDataAssetService';
 import { PaperSize } from '@/types/printing';
 
-import { isTemplatedUnit, renderTemplated } from '../renderTemplated';
+import { renderTemplated } from '../renderTemplated';
 
 const mockFetch = jest.fn();
 global.fetch = mockFetch;
@@ -128,25 +128,6 @@ const PROTOMECH_FIXTURE: IProtoMechRecordSheetData = {
   jumpMP: 0,
   equipment: [],
 };
-
-describe('isTemplatedUnit', () => {
-  it('identifies the Wave-1 families', () => {
-    expect(isTemplatedUnit({ unitType: 'vehicle' })).toBe(true);
-    expect(isTemplatedUnit({ unitType: 'aerospace' })).toBe(true);
-    expect(isTemplatedUnit({ unitType: 'protomech' })).toBe(true);
-  });
-
-  it('identifies the Wave-2 small-unit families', () => {
-    // Wave 2 flips infantry / battle armor to the templated path — the
-    // inverse of the prior Wave-1 exclusion behaviour.
-    expect(isTemplatedUnit({ unitType: 'battlearmor' })).toBe(true);
-    expect(isTemplatedUnit({ unitType: 'infantry' })).toBe(true);
-  });
-
-  it('rejects the mech family (its own dedicated path)', () => {
-    expect(isTemplatedUnit({ unitType: 'mech' })).toBe(false);
-  });
-});
 
 describe('renderTemplated — template path', () => {
   beforeEach(() => {

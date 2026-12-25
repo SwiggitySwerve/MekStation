@@ -74,7 +74,7 @@ export enum ScenarioTemplateType {
 }
 
 /**
- * Terrain preset types (MVP: clear only).
+ * Terrain preset types.
  */
 export enum TerrainPreset {
   /** No terrain features */
@@ -193,11 +193,10 @@ export interface IOpForConfig {
  * Campaign linkage stamped on an encounter that was generated from a
  * campaign scenario.
  *
- * Per `add-campaign-combat-loop` D2: the scenario-event → encounter
- * bridge writes this so every downstream step (session launch,
- * post-battle attribution) can thread linkage back to the originating
- * contract and scenario. Standalone (non-campaign) encounters leave
- * `campaignMeta` undefined.
+ * The scenario-event → encounter bridge writes this so every downstream
+ * step (session launch, post-battle attribution) can thread linkage back
+ * to the originating contract and scenario. Standalone (non-campaign)
+ * encounters leave `campaignMeta` undefined.
  */
 export interface IEncounterCampaignMeta {
   /** Campaign that owns the originating scenario. */
@@ -270,7 +269,7 @@ export interface IEncounter {
   readonly gameSessionId?: string;
   /**
    * Campaign linkage — present only when the encounter was generated
-   * from a campaign scenario by the `add-campaign-combat-loop`
+   * from a campaign scenario by the
    * scenario-event → encounter bridge. Undefined for standalone
    * encounters authored outside a campaign.
    */

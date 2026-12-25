@@ -12,7 +12,7 @@ export const LOBBY_SIDES = ['host', 'guest'] as const;
 /**
  * Game-side identifier the host claims when launching a Networked 1v1.
  * `'player'` (default) maps host → Player side, guest → Opponent side.
- * `'opponent'` flips it. Per `add-p2p-game-session-sync` § 6.2.
+ * `'opponent'` flips it.
  */
 export const LOBBY_HOST_SIDE_OPTIONS = ['player', 'opponent'] as const;
 
@@ -78,8 +78,7 @@ export const LobbyStateSchema = z
     /**
      * Which game-side the HOST claims at launch. Defaults to `'player'`
      * (host owns Player side, guest owns Opponent side). The host can
-     * flip to `'opponent'` from the lobby UI per
-     * `add-p2p-game-session-sync` § 6.2. Optional in the schema so
+     * flip to `'opponent'` from the lobby UI. Optional in the schema so
      * older lobby states deserialise as if `hostSide === 'player'`.
      */
     hostSide: z.enum(LOBBY_HOST_SIDE_OPTIONS).optional(),

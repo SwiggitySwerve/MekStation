@@ -21,8 +21,8 @@
  *   that leaves the caller believing the write landed.
  * - **Creation is a capability, not a flag.** `createBranch` refuses
  *   unless it was constructed with a seam that permits it, and the default
- *   seam does not. Production surfaces stay genesis-only until PR 2's
- *   authorized build path exists.
+ *   seam does not. In production only `createCorrectionCandidateBranch`
+ *   supplies one that does.
  */
 
 import type Database from 'better-sqlite3';
@@ -258,9 +258,8 @@ export class SQLiteEventHistoryBranchStore {
 
   /**
    * Mint one branch. Refuses unless this store was constructed with a seam
-   * that permits creation - production holds one that does not, so no
-   * production surface can create a second branch before PR 2 lands the
-   * authorized build path.
+   * that permits creation; only `createCorrectionCandidateBranch` supplies
+   * one in production.
    */
   public createBranch(branch: IEventHistoryBranch): void {
     if (!this.seam.allowsBranchCreation) {

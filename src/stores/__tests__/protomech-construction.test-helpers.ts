@@ -220,21 +220,6 @@ describe('useProtoMechStore actions', () => {
     expect(store.getState().walkMP).toBe(6);
   });
 
-  // ---- setMainGunWeaponId ----
-
-  it('setMainGunWeaponId stores approved weapon ID', () => {
-    const store = makeStore(5);
-    store.getState().setMainGunWeaponId('clan-gauss-rifle');
-    expect(store.getState().mainGunWeaponId).toBe('clan-gauss-rifle');
-  });
-
-  it('setMainGunWeaponId(null) clears the weapon', () => {
-    const store = makeStore(5);
-    store.getState().setMainGunWeaponId('clan-ppc');
-    store.getState().setMainGunWeaponId(null);
-    expect(store.getState().mainGunWeaponId).toBeUndefined();
-  });
-
   // ---- setGlidingWings ----
 
   it('setGlidingWings(true) stores the flag', () => {

@@ -145,12 +145,8 @@ const BA_PIP_CLASS = 'pip ba-armor';
 export function layoutBattleArmorPipGrid(
   svgDoc: Document,
   troopers: readonly BattleArmorTrooperPips[],
-  options: PipLayoutOptions = {},
 ): BattleArmorPipGridResult {
   const renderedByColumn = new Map<number, number>();
-  const fill = options.fill ?? FILL_WHITE;
-  const strokeWidth = options.strokeWidth ?? BA_PIP_STROKE_WIDTH;
-  const className = options.className ?? BA_PIP_CLASS;
 
   for (const trooper of troopers) {
     // A real adapter never produces a negative column or armor count;
@@ -182,9 +178,9 @@ export function layoutBattleArmorPipGrid(
         cx,
         cy,
         radius,
-        p === 0 ? TROOPER_FILL : fill,
-        strokeWidth,
-        className,
+        p === 0 ? TROOPER_FILL : FILL_WHITE,
+        BA_PIP_STROKE_WIDTH,
+        BA_PIP_CLASS,
       );
       region.parentNode?.appendChild(pip);
     }
@@ -214,13 +210,8 @@ const INFANTRY_PLATOON_PIP_CLASS = 'pip platoon-trooper';
 export function layoutInfantryPlatoonPipGrid(
   svgDoc: Document,
   platoonSize: number,
-  options: PipLayoutOptions = {},
 ): InfantryPlatoonPipGridResult {
   const occupied = Math.min(platoonSize, INFANTRY_MAX_TROOPERS);
-  const fill = options.fill ?? FILL_WHITE;
-  const strokeWidth = options.strokeWidth ?? DEFAULT_PIP_STROKE;
-  const className = options.className ?? INFANTRY_PLATOON_PIP_CLASS;
-
   let renderedCount = 0;
   for (let slot = 1; slot <= INFANTRY_MAX_TROOPERS; slot++) {
     const slotId = `${INFANTRY_TEMPLATE_IDS.soldierPrefix}${slot}`;
@@ -239,7 +230,7 @@ export function layoutInfantryPlatoonPipGrid(
     if (empty) {
       empty.setAttribute('visibility', active ? 'hidden' : 'visible');
       if (active) {
-        slotElement.classList.add(...className.split(/\s+/).filter(Boolean));
+        slotElement.classList.add(...INFANTRY_PLATOON_PIP_CLASS.split(' '));
         renderedCount++;
       }
       continue;
@@ -252,9 +243,9 @@ export function layoutInfantryPlatoonPipGrid(
       bounds.left + bounds.width / 2,
       bounds.centerY,
       Math.min(bounds.width, bounds.height) * 0.18,
-      fill,
-      strokeWidth,
-      className,
+      FILL_WHITE,
+      DEFAULT_PIP_STROKE,
+      INFANTRY_PLATOON_PIP_CLASS,
     );
     slotElement.parentNode?.appendChild(pip);
     renderedCount++;

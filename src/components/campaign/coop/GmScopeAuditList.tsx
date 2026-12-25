@@ -26,10 +26,9 @@ import { guestName } from './useCoopParticipants';
 export interface GmScopeAuditListProps {
   /** Events in receipt order; the newest is rendered first. */
   readonly events: readonly ICampaignEvent[];
-  /** Cap on rendered rows so a long campaign cannot flood the panel. */
-  readonly limit?: number;
 }
 
+/** Cap on rendered rows so a long campaign cannot flood the panel. */
 const DEFAULT_LIMIT = 25;
 
 /** Distinct hues make a misfiled event stand out at a glance. */
@@ -74,9 +73,9 @@ function auditRow(
 export function GmScopeAuditList(
   props: GmScopeAuditListProps,
 ): React.ReactElement | null {
-  const { events, limit = DEFAULT_LIMIT } = props;
+  const { events } = props;
   if (events.length === 0) return null;
-  const rows = [...events].reverse().slice(0, limit);
+  const rows = [...events].reverse().slice(0, DEFAULT_LIMIT);
   // Players named in the stream, in the order it first names them.
   const guestIds = Array.from(
     new Set(

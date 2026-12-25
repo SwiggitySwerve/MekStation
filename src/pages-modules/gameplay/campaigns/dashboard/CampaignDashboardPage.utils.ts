@@ -2,10 +2,7 @@ import type { ICampaign } from '@/types/campaign/Campaign';
 
 import { isTerminalMissionStatus } from '@/types/campaign/enums/MissionStatus';
 
-import type {
-  CampaignMissionHistoryItem,
-  MissionResult,
-} from './CampaignDashboardPage.types';
+import type { CampaignMissionHistoryItem } from './CampaignDashboardPage.types';
 
 /**
  * How many missions are over: those of the roster's history with a result,
@@ -26,7 +23,7 @@ export function finishedMissionCount(
 }
 
 export function getMissionResultBadge(
-  result: MissionResult,
+  result: CampaignMissionHistoryItem['result'],
 ): 'success' | 'red' | 'warning' | 'muted' {
   switch (result) {
     case 'victory':

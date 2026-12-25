@@ -49,8 +49,9 @@ jobs:
   # themselves (about 2 s) to gate their steps.
   # Docs-only PRs no-op the build, browser, and code-only checks;
   # lint, format, the web package's tests (some read docs files) and
-  # desktop tests always run. `pr-desktop` limits the win/mac packaging legs to PRs
-  # that change desktop packaging inputs, and is 'false' outside pull
+  # desktop tests always run. `pr-desktop` limits the Windows build to PRs
+  # that change desktop packaging inputs, `pr-mac` the Mac build to PRs that
+  # change desktop/ or electron-builder.yml. Both are 'false' outside pull
   # requests: Desktop Packs (desktop-packs.yml) packs win/mac there, outside
   # this workflow's concurrency group. Linux packs with the `simulation` gate.
   # `packaging` is narrower: the full Linux installer (tar.gz, artifact name,
@@ -67,13 +68,15 @@ jobs:
   detect-changes:
     name: Detect Changes
     runs-on: ubuntu-latest
-    timeout-minutes: 2
+    # Seconds, plus the kept results on a push that repeats a run.
+    timeout-minutes: 4
     permissions:
       contents: read
       actions: read
     outputs:
       code: ${{ steps.filter.outputs.code }}
       pr-desktop: ${{ github.event_name == 'pull_request' && steps.filter.outputs.desktop || 'false' }}
+      pr-mac: ${{ github.event_name == 'pull_request' && steps.filter.outputs.mac || 'false' }}
       ready: ${{ github.event_name != 'pull_request' || !github.event.pull_request.draft }}
       # Whether this run runs tests at all: TESTS_ON in ci-changes.mjs, which
       # docs/ci/tests.md says how to turn on. A manual run always does. Off on
@@ -121,6 +124,68 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           BEFORE: ${{ github.event.before }}
         run: node scripts/ci/tested-tree.mjs repeat
+
+      # This push then runs no tests, so its Jest results come from that run:
+      # pull requests start from the results main saved last. Losing them costs
+      # time, not a check, so these steps may fail.
+      - name: Fetch that run's Jest reports
+        if: steps.repeat.outputs.repeat == 'true'
+        continue-on-error: true
+        uses: actions/download-artifact@v8
+        with:
+          run-id: ${{ steps.repeat.outputs.run }}
+          github-token: ${{ github.token }}
+          pattern: jest-results-*
+          path: jest-results
+          merge-multiple: true
+
+      - name: Keep the engine results
+        if: steps.repeat.outputs.repeat == 'true'
+        continue-on-error: true
+        uses: ./.github/actions/keep-jest-results
+        with:
+          name: engine-1
+          path: .jest-result-cache
+
+      - name: Keep the server results
+        if: steps.repeat.outputs.repeat == 'true'
+        continue-on-error: true
+        uses: ./.github/actions/keep-jest-results
+        with:
+          name: server-1
+          path: .jest-result-cache
+
+      - name: Keep the first web results
+        if: steps.repeat.outputs.repeat == 'true'
+        continue-on-error: true
+        uses: ./.github/actions/keep-jest-results
+        with:
+          name: web-1
+          path: .jest-result-cache
+
+      - name: Keep the second web results
+        if: steps.repeat.outputs.repeat == 'true'
+        continue-on-error: true
+        uses: ./.github/actions/keep-jest-results
+        with:
+          name: web-2
+          path: .jest-result-cache
+
+      - name: Keep the play results
+        if: steps.repeat.outputs.repeat == 'true'
+        continue-on-error: true
+        uses: ./.github/actions/keep-jest-results
+        with:
+          name: play-1
+          path: .jest-result-cache
+
+      - name: Keep the corpus results
+        if: steps.repeat.outputs.repeat == 'true'
+        continue-on-error: true
+        uses: ./.github/actions/keep-jest-results
+        with:
+          name: corpus
+          path: .jest-result-cache-corpus
 
   # ---------------------------------------------------------------
   # static-checks runs every short check on one runner, four at a time.
@@ -546,7 +611,7 @@ jobs:
           node scripts/jest/cached-tests.js --project unit
           --shard ${{ matrix.shard }}/${{ env.SHARDS }} --verify-hits 3
           ${{ (github.event_name == 'schedule' || github.event_name == 'workflow_dispatch') && '--uncached' || '' }}
-          --report jest-results-unit.json
+          --report jest-results-${{ env.TEST_PACKAGE }}-${{ matrix.shard }}.json
           -- --ci --cacheDirectory=.jest-cache --maxWorkers=4
         env:
           JEST_EXCLUDE_PERF_SENSITIVE: 'true'
@@ -685,7 +750,7 @@ jobs:
         run: >-
           node scripts/jest/cached-tests.js --project unit --verify-hits 3
           ${{ (github.event_name == 'schedule' || github.event_name == 'workflow_dispatch') && '--uncached' || '' }}
-          --report jest-results-unit.json
+          --report jest-results-play-1.json
           -- --ci --cacheDirectory=.jest-cache --maxWorkers=4
         env:
           TEST_PACKAGE: play
@@ -1011,6 +1076,7 @@ jobs:
         simulation-checks,
         web-build,
         build-test,
+        build-test-mac,
         build-test-mac-retry,
         e2e,
       ]
@@ -1033,11 +1099,11 @@ jobs:
           NEEDS_JSON: ${{ toJSON(needs) }}
           # Job id -> the detect-changes gates its `if:` requires; any one
           # 'false' allows a skip.
-          GATES_JSON: '{"simulation-checks":["simulation","ready","tests"],"engine-tests":["engine","ready","tests"],"server-tests":["server","ready","tests"],"web-tests":["web","ready","tests"],"catalog-and-model-tests":["suites","ready","tests"],"e2e":["browser","ready","tests"],"web-build":["pr-desktop","ready"],"build-test":["pr-desktop","ready"],"build-test-mac-retry":["pr-desktop","ready"]}'
+          GATES_JSON: '{"simulation-checks":["simulation","ready","tests"],"engine-tests":["engine","ready","tests"],"server-tests":["server","ready","tests"],"web-tests":["web","ready","tests"],"catalog-and-model-tests":["suites","ready","tests"],"e2e":["browser","ready","tests"],"web-build":["pr-desktop","ready"],"build-test":["pr-desktop","ready"],"build-test-mac":["pr-mac","ready"],"build-test-mac-retry":["pr-mac","ready"]}'
           # Retry job id -> the job it retries. The pair passes when the job
           # succeeds and its retry skips, or when the job was cancelled and
           # the retry succeeds; nothing else.
-          RETRIES_JSON: '{"build-test-mac-retry":"build-test"}'
+          RETRIES_JSON: '{"build-test-mac-retry":"build-test-mac"}'
           GH_TOKEN: ${{ github.token }}
         run: node scripts/ci/required-check.mjs
 
@@ -1059,7 +1125,7 @@ jobs:
           overwrite: true
 
   # web-build builds the production app and the Electron TypeScript for the
-  # win/mac Build Test legs, gated exactly like them, so they wait for this
+  # Windows and Mac builds, on whenever one of them is, so they wait for this
   # build alone instead of the whole Simulation job (D-prb-producer,
   # 2026-12-09). It is Desktop Packs' Web Build job; Linux packs its own build
   # in simulation-checks.
@@ -1106,9 +1172,9 @@ jobs:
           # this the artifact silently drops it (Lane C, run 41790472413).
           include-hidden-files: true
 
-  # build-test packs Windows and macOS (the slowest
-  # legs) on a pull request whose changes reach desktop packaging inputs;
-  # otherwise neither leg takes a runner. Linux packs in simulation-checks.
+  # build-test packs Windows on a pull request whose changes reach desktop
+  # packaging inputs, build-test-mac packs macOS when they touch desktop/ or
+  # electron-builder.yml; otherwise neither takes a runner. Linux packs in simulation-checks.
   # The daily and manual runs of Desktop Packs (desktop-packs.yml) pack
   # win/mac outside pull requests: a macOS leg waiting for a
   # runner held this workflow's main group, so every later main run queued
@@ -1124,17 +1190,13 @@ jobs:
         include:
           - os: windows-latest
             platform: win
-          # Pinned: since 2026-11-04 ~14:45Z no `macos-latest` job here was
-          # acquired by a hosted runner ("not acquired ... after multiple
-          # attempts"), which cancelled the leg and failed Lint and Test.
-          - os: macos-15
-            platform: mac
     timeout-minutes: 5
     env:
       electron_config_cache: ${{ github.workspace }}/.cache/electron
       ELECTRON_BUILDER_CACHE: ${{ github.workspace }}/.cache/electron-builder
 
-    # build-test-mac-retry reuses these steps through the anchor.
+    # build-test-mac and build-test-mac-retry reuse these steps through the
+    # anchor.
     steps: &build-test-steps
       - name: Checkout code
         uses: actions/checkout@v6
@@ -1223,22 +1285,41 @@ jobs:
           fi
           node ../scripts/ci/check-server-runtime.mjs --pack release --expect ../.next/standalone
 
+  build-test-mac:
+    name: Build Test / ${{ matrix.platform }}
+    needs: [detect-changes, web-build]
+    if: needs.detect-changes.outputs.pr-mac == 'true' && needs.detect-changes.outputs.ready == 'true'
+    runs-on: ${{ matrix.os }}
+    strategy:
+      matrix:
+        include:
+          # Pinned: since 2026-11-04 ~14:45Z no `macos-latest` job here was
+          # acquired by a hosted runner ("not acquired ... after multiple
+          # attempts"), which cancelled the leg and failed Lint and Test.
+          - os: macos-15
+            platform: mac
+    timeout-minutes: 5
+    env:
+      electron_config_cache: ${{ github.workspace }}/.cache/electron
+      ELECTRON_BUILDER_CACHE: ${{ github.workspace }}/.cache/electron-builder
+    steps: *build-test-steps
+
   # D-macretry option 1 (2026-12-09): GitHub's hosted macOS arm64 pool
   # sometimes assigns a machine that never comes online; the leg is
   # cancelled about 15 minutes later with no runner and no steps
   # (actions/runner-images#15291). This job packs the macOS leg once more in
-  # the same run, on the same arm64 image, only when Build Test was cancelled
+  # the same run, on the same arm64 image, only when that job was cancelled
   # (GitHub reports an unacquired leg's matrix job as `abandoned`, run
   # 48351185634) and its first step proves through the jobs API that Build
   # Test / win passed and Build Test / mac never got a runner. A real failure, a
   # timeout or a superseded run never retries. Lint and Test accepts a
-  # cancelled or abandoned build-test only with this job's success, so every
-  # merge is still arm64-tested. Its 4 minutes are
+  # cancelled or abandoned build-test-mac only with this job's success, so every
+  # merge that changes the desktop app is still arm64-tested. Its 4 minutes are
   # twice the median of 10 acquired mac legs (98 s), rounded up.
   build-test-mac-retry:
     name: Build Test / ${{ matrix.platform }} retry
-    needs: [detect-changes, build-test]
-    if: "!cancelled() && needs.detect-changes.outputs.pr-desktop == 'true' && needs.detect-changes.outputs.ready == 'true' && (needs.build-test.result == 'cancelled' || needs.build-test.result == 'abandoned')"
+    needs: [detect-changes, build-test, build-test-mac]
+    if: "!cancelled() && needs.detect-changes.outputs.pr-mac == 'true' && needs.detect-changes.outputs.ready == 'true' && (needs.build-test-mac.result == 'cancelled' || needs.build-test-mac.result == 'abandoned')"
     runs-on: ${{ matrix.os }}
     strategy:
       matrix:

@@ -22,7 +22,6 @@ import { isDeepStrictEqual } from 'node:util';
 
 import type { IAdaptedUnit } from '../../packages/engine/src/engine/types';
 import type { IReplaySurfaceBlockedEvent } from '../../packages/engine/src/lib/events/replay/ReplaySurfaceGate';
-import type { IHexGrid } from '../../packages/engine/src/types/gameplay/HexGridInterfaces';
 import type { D6Roller } from '../../packages/engine/src/utils/gameplay/diceTypes';
 
 import { adaptUnitFromData } from '../../packages/engine/src/engine/adapters/CompendiumAdapter';
@@ -178,10 +177,6 @@ function sideFor(index: number): GameSide {
   return index % 2 === 0 ? GameSide.Player : GameSide.Opponent;
 }
 
-export function gridFor(radius: number, terrain: TerrainPreset): IHexGrid {
-  return createGridFromTerrainPreset(radius, terrain);
-}
-
 /** Adapt the picks and open a session the way the launch paths do. */
 export function createLiveSession(config: IPlayConfig): InteractiveSession {
   const service = getNodeCanonicalUnitService();
@@ -214,7 +209,7 @@ export function createLiveSession(config: IPlayConfig): InteractiveSession {
     seed: config.seed,
     mapRadius: config.mapRadius,
     turnLimit: 200,
-    grid: gridFor(config.mapRadius, config.terrain),
+    grid: createGridFromTerrainPreset(config.mapRadius, config.terrain),
   });
   return engine.createInteractiveSession(
     adapted.filter((unit) => unit.side === GameSide.Player),

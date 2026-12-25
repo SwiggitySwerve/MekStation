@@ -44,7 +44,6 @@ import { calculateVolleyToHit } from './toHit/c3';
 import {
   calculateEnhancedImagingTerrainModifier,
   calculateInterveningTerrainModifier,
-  filterTargetTerrainModifierForTarget,
 } from './toHit/environmentModifiers';
 import { probeWoodsRelief } from './toHit/probeRelief';
 import {
@@ -133,7 +132,7 @@ export function buildAttackContextModifiers({
 }): readonly IToHitModifierDetail[] {
   return [
     calculateInterveningTerrainModifier(interveningTerrainEffects),
-    filterTargetTerrainModifierForTarget(targetTerrainModifier, targetUnit),
+    targetTerrainModifier,
     calculateEnhancedImagingTerrainModifier({
       abilities: unitAbilityIds(attackerUnit),
       neuralInterfaceActive: attackerUnit.neuralInterfaceActive,

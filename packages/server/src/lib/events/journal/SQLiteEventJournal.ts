@@ -12,7 +12,7 @@ import {
   type SQLiteEventRow,
 } from './SQLiteEventJournalWriter';
 
-/** Complete borrowed-handle adapter. It remains unwired from production authority. */
+/** Complete borrowed-handle journal adapter. */
 export class SQLiteEventJournal<TPayload = unknown>
   extends SQLiteEventJournalWriter<TPayload>
   implements Journal.IEventJournal<TPayload>

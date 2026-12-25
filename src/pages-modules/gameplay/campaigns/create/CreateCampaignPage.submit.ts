@@ -367,8 +367,6 @@ export async function submitCampaignCreation({
         pending = { campaignId, choices, pilots };
     }
 
-    if (!campaignId) return;
-
     await store.getState().saveCampaign();
     // No option any more: a 409 is never retried, so opting out of a
     // retry that cannot happen would be describing behaviour the store

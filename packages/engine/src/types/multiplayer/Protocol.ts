@@ -1,8 +1,7 @@
 /**
  * Multiplayer Transport Protocol
  *
- * Wave 1 of Phase 4 (multiplayer foundation). Defines the wire-level
- * envelopes exchanged between the WebSocket server (`ServerMatchHost`)
+ * Defines the wire-level envelopes exchanged between the WebSocket server (`ServerMatchHost`)
  * and any client (`packages/play/src/lib/multiplayer/client.ts`). Every message is
  * JSON-encoded and validated through the zod schemas exported below.
  *
@@ -14,8 +13,7 @@
  *   - `kind`, `matchId`, and `ts` (ISO timestamp) are present on EVERY
  *     envelope so any router/observability layer can correlate without
  *     parsing the payload.
- *   - The unions are *open for extension* (Wave 3b will add lobby
- *     intents, Wave 4 will add reconnect-resume framing). Adding a new
+ *   - The unions are *open for extension*. Adding a new
  *     variant is a non-breaking change for older clients only if the
  *     server keeps emitting the variants the older client already knows.
  */
@@ -61,10 +59,6 @@ export {
   CampaignGrantSnapshotSchema,
 } from './CampaignGrantProtocol';
 
-// =============================================================================
-// Shared envelope fragments
-// =============================================================================
-
 /**
  * Every envelope carries `kind`, `matchId`, and `ts`. The base schema is
  * a `z.object` factory so each discriminated variant can `.merge()` it
@@ -75,16 +69,12 @@ const tsSchema = z.string().min(1); // ISO-8601 timestamp; we don't validate for
 // Opaque per viewer and immutable branch. Never an authority revision.
 const streamGenerationSchema = z.string().regex(/^[0-9a-f]{32}$/);
 
-// =============================================================================
-// Client -> Server messages
-// =============================================================================
-
 /**
  * SessionJoin — first message a client sends after the WebSocket opens.
  * Server uses it to authenticate the player against the match's
  * participants list and to start replay streaming.
  *
- * `lastSeq` is optional in Wave 1 and used by Wave 4 (reconnect): if
+ * `lastSeq` is optional and used on reconnect: if
  * provided, the server streams events strictly AFTER `lastSeq`. If
  * omitted, the server streams from sequence 0.
  */
@@ -159,14 +149,6 @@ const DeliveryAckSchema = z.object({
  * Intent — a player's request to mutate the engine. The server validates
  * (out-of-phase, wrong side, unknown unit, etc.) and either applies +
  * broadcasts the resulting events or replies with an `Error` envelope.
- *
- * Wave 1 supports `Move`, `Stand`, `GoProne`, `ChangeAltitude`, `ActivateMovementEnhancement`,
- * `TorsoTwist`, `ClearTurretJam`,
- * `ClearWeaponJam`, `SwitchStealthArmor`, `SwitchEquipment`, `UnitOrder`, `Fly`, `Attack`, `HexAttack`, `Strafe`, `Bomb`,
- * `Physical`,
- * `Pass`, `AdvancePhase`, `Eject`, `Withdraw`, `RequestSpot`, `Concede`.
- * Lobby intents (`OccupySeat`, `LeaveSeat`, `Ready`, `LaunchMatch`) land in Wave 3b and slot in here as additional
- * discriminants.
  */
 const orderHex = z.object({ q: z.number().int(), r: z.number().int() });
 const bombLoad = z.object({
@@ -422,15 +404,11 @@ const RevealUnitIntentSchema = z.object({
   detail: z.enum(FOG_DETAILS),
 });
 
-// ---------------------------------------------------------------------------
-// Wave 3b lobby intents
-// ---------------------------------------------------------------------------
-
 /**
  * Lobby intents drive seat occupancy / readiness / launch. They share
  * the same `Intent` envelope as engine intents — the server's intent
- * dispatcher routes by `kind` to either the engine handler (Wave 1) or
- * the lobby handler (Wave 3b).
+ * dispatcher routes by `kind` to either the engine handler or
+ * the lobby handler.
  *
  * Authorization: `ReassignSeat`, `SetAiSlot`, `SetHumanSlot`, and
  * `LaunchMatch` are host-only and the host check happens in the
@@ -486,10 +464,6 @@ const PickUnitIntentSchema = z.object({
 const LaunchMatchIntentSchema = z.object({
   kind: z.literal('LaunchMatch'),
 });
-
-// ---------------------------------------------------------------------------
-// Wave 4 reconnection lobby intents
-// ---------------------------------------------------------------------------
 
 /**
  * MarkSeatAi — host-only intent to convert a `pending` (disconnected)
@@ -614,7 +588,7 @@ export function intentHasForbiddenDiceField(payload: unknown): boolean {
 /**
  * A deliberate order gets a new id. A retry keeps the id and viewer head.
  * Journal-backed hosts recognize exact retries by their durable receipts.
- * Legacy hosts retain the D7 duplicate refusal. The schema admits older
+ * Legacy hosts refuse duplicate ids. The schema admits older
  * clients without these fields only where the host requires no viewer head.
  */
 export const IntentSchema = z.object({
@@ -644,10 +618,6 @@ const HeartbeatSchema = z.object({
   matchId: matchIdSchema,
   ts: tsSchema,
 });
-
-// ---------------------------------------------------------------------------
-// Co-op campaign-sync frames
-// ---------------------------------------------------------------------------
 
 const CampaignSyncRoleSchema = z.enum(['host', 'guest']);
 const CampaignParticipationChoiceSchema = z.enum(['deploy', 'command-hq']);
@@ -840,18 +810,10 @@ export function isCampaignClientMessage(
   );
 }
 
-// =============================================================================
-// Server -> Client messages
-// =============================================================================
-
 /**
  * ReplayStart / ReplayChunk / ReplayEnd — the replay stream the server
  * sends right after a successful `SessionJoin`. The chunked shape lets
  * us stream large match histories without a single megabyte payload.
- *
- * Wave 1 always sends a single chunk because matches are short and
- * in-memory; Wave 4 (reconnect) MAY chunk by event count when matches
- * grow.
  */
 const ReplayStartSchema = z.object({
   kind: z.literal('ReplayStart'),
@@ -970,23 +932,23 @@ export const ErrorCodeSchema = z.enum([
   'AUTH_REJECTED',
   'STORE_FAILURE',
   'INTERNAL_ERROR',
-  // Wave 4: engine-mutating intent rejected because the match is
+  // Engine-mutating intent rejected because the match is
   // paused waiting for a pending peer to reconnect (or for the host
   // to override via MarkSeatAi / ForfeitMatch).
   'MATCH_PAUSED',
-  // harden-multiplayer-transport (M2) — intent integrity defenses.
+  // Intent integrity defenses.
   // RATE_LIMITED: the connection exceeded its per-connection
   //   token-bucket intent budget. Non-fatal — the connection stays
-  //   open and no event is appended (design D6).
+  //   open and no event is appended.
   // DUPLICATE_INTENT: an intent whose `intentId` the server has
   //   already accepted for this match was re-sent — a replayed
-  //   envelope cannot re-trigger an action (design D7).
+  //   envelope cannot re-trigger an action.
   'RATE_LIMITED',
   'DUPLICATE_INTENT',
   // Campaign progression refused until every retained participant has
   // acknowledged the campaign event-log head.
   'CAMPAIGN_NOT_CONVERGED',
-  // add-authoritative-history-branches (task 2.2) — an engine-mutating
+  // An engine-mutating
   // command arrived while a correction lease is rebuilding this match's
   // history. Retryable and non-fatal: the connection stays open, no
   // event is appended, and the stream reopens on lease expiry, release,
@@ -1087,7 +1049,7 @@ const CloseSchema = z.object({
 });
 
 /**
- * LobbyUpdated — Wave 3b. Broadcast to all sockets in the match
+ * LobbyUpdated — broadcast to all sockets in the match
  * whenever the seats array or status changes (occupy, leave, reassign,
  * AI toggle, ready, launch). Joiners haven't built an
  * `InteractiveSession` yet but still need to render the lobby grid, so
@@ -1143,10 +1105,6 @@ const OwnPicksSchema = z.object({
 });
 export type IOwnPicks = z.infer<typeof OwnPicksSchema>;
 
-// ---------------------------------------------------------------------------
-// Wave 4 reconnection envelopes
-// ---------------------------------------------------------------------------
-
 /**
  * Why the server paused a match. One code per pause cause:
  *   - `peer-pending`: a human seat disconnected and is inside its grace
@@ -1201,9 +1159,8 @@ const MatchResumedSchema = z.object({
 /**
  * SeatTimedOut — broadcast when the grace timer for a `pending` seat
  * expires without a reconnect. The host's UI promotes this to a modal
- * offering `MarkSeatAi` / `ForfeitMatch` (or "wait longer" — in Wave 4
- * "wait longer" is implicit; the timer simply restarts on host inaction
- * after the next intent).
+ * offering `MarkSeatAi` / `ForfeitMatch`. "Wait longer" is implicit; the
+ * timer simply restarts on host inaction after the next intent.
  */
 const SeatTimedOutSchema = z.object({
   kind: z.literal('SeatTimedOut'),
@@ -1215,8 +1172,7 @@ const SeatTimedOutSchema = z.object({
 export type ISeatTimedOut = z.infer<typeof SeatTimedOutSchema>;
 
 /**
- * HostMigrated — `harden-multiplayer-transport` (M2), design D4.
- * Broadcast when the player holding `hostPlayerId` loses their
+ * HostMigrated — broadcast when the player holding `hostPlayerId` loses their
  * connection and the server promotes a surviving connected human seat
  * to host so privileged operations remain available. The match does
  * NOT abort — authority always lived on the server, so this is a
@@ -1344,10 +1300,6 @@ export const ServerMessageSchema = z.discriminatedUnion('kind', [
 ]);
 export type IServerMessage = z.infer<typeof ServerMessageSchema>;
 
-// =============================================================================
-// Constants
-// =============================================================================
-
 /**
  * Heartbeat interval: server sends one every 20s.
  * Missed-heartbeat timeout: 60s without an inbound message = treat the
@@ -1365,9 +1317,8 @@ export const RECONNECT_MAX_MS = 30_000;
 export const RECONNECT_MULTIPLIER = 2;
 
 /**
- * Wave 4 — default grace window before a `pending` seat times out and
- * the host gets the SeatTimedOut prompt. Configurable per-match in a
- * follow-up; for now this is the constant the server uses.
+ * Grace window before a `pending` seat times out and
+ * the host gets the SeatTimedOut prompt.
  *
  * 60s is long enough for a
  * browser refresh or wifi roam, short enough that a hung match doesn't
@@ -1376,14 +1327,13 @@ export const RECONNECT_MULTIPLIER = 2;
 export const RECONNECT_GRACE_MS = 60_000;
 
 /**
- * Wave 4 — replay chunk size. Long matches can accrue thousands of
+ * Replay chunk size. Long matches can accrue thousands of
  * events; chunking the replay payload avoids one huge socket frame.
  */
 export const REPLAY_CHUNK_SIZE = 64;
 
 /**
- * harden-multiplayer-transport (M2), design D6 — per-connection intent
- * rate-limit budget (token bucket).
+ * Per-connection intent rate-limit budget (token bucket).
  *
  *   - `INTENT_RATE_LIMIT_CAPACITY` is the bucket size: the maximum
  *     burst of intents a connection may fire back-to-back.
@@ -1403,7 +1353,7 @@ export const INTENT_RATE_LIMIT_CAPACITY = 20;
 export const INTENT_RATE_LIMIT_REFILL_PER_SEC = 5;
 
 /**
- * harden-multiplayer-transport (M2), design D7 — bound on the
+ * Bound on the
  * per-match accepted-intent-id set used for replay-attack detection.
  * The set only needs to cover the window an attacker could realistically
  * replay within; once it exceeds this size the oldest ids are evicted
@@ -1411,10 +1361,6 @@ export const INTENT_RATE_LIMIT_REFILL_PER_SEC = 5;
  * meaningful attack — the game state has moved far past it).
  */
 export const INTENT_REPLAY_WINDOW = 2048;
-
-// =============================================================================
-// Helper builders
-// =============================================================================
 
 /**
  * Stamp `ts` once at the call site; helps tests inject a fixed clock

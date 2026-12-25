@@ -12,6 +12,11 @@ import {
 } from './capital/inventory';
 import { layoutPipsInGroup } from './pipEngine';
 import { writeNotesBlockQuirks } from './quirks';
+import {
+  CANONICAL_TEMPLATE_MARKER,
+  CANONICAL_TEMPLATE_MARKER_VALUE,
+  paperDir,
+} from './renderTemplated';
 import { TemplateRecordSheetRenderer } from './templateRecordSheetRenderer';
 export { bindCapital } from './capital/bindings';
 export { capitalInventory } from './capital/inventory';
@@ -68,8 +73,6 @@ export async function renderCapitalSheetPages(
   paperSize = PaperSize.LETTER,
 ): Promise<string[]> {
   const key = selectCapitalTemplate(data);
-  const directory =
-    paperSize === PaperSize.A4 ? 'templates_iso' : 'templates_us';
   const lines = capitalInventory(data);
   const pages: string[] = [];
   let next = 0;
@@ -78,7 +81,7 @@ export async function renderCapitalSheetPages(
     try {
       try {
         await renderer.loadTemplate(
-          `/record-sheets/${directory}/${pages.length ? 'advaero_reverse' : key}.svg`,
+          `/record-sheets/${paperDir(paperSize)}/${pages.length ? 'advaero_reverse' : key}.svg`,
           paperSize,
         );
       } catch (error) {
@@ -136,7 +139,10 @@ export async function renderCapitalSheetPages(
             className: fill.className,
           }),
         );
-      renderer.root.setAttribute('data-template-source', 'mm-data-canonical');
+      renderer.root.setAttribute(
+        CANONICAL_TEMPLATE_MARKER,
+        CANONICAL_TEMPLATE_MARKER_VALUE,
+      );
       renderer.root.setAttribute(
         'data-capital-template',
         pages.length ? 'advaero_reverse' : key,

@@ -1,22 +1,9 @@
 /**
- * The branch rule that replaced the journal's root pin (task 16.2).
+ * A command that names a branch must name the stream's current effective one.
  *
- * The journal held exactly one branch, pinned in three places: the
- * `EventBranchId` literal type, `z.literal(ROOT_EVENT_BRANCH_ID)` in the
- * append schema, and a storage CHECK on three tables. All three are gone,
- * so the journal will now STORE any non-empty branch id.
- *
- * What refuses an arbitrary one is this rule rather than a wall: a
- * command naming a branch is checked against the stream's CURRENT
- * EFFECTIVE branch and refused typed when they disagree. The only thing
- * that can move which id a stream accepts is therefore an activation
- * through the branches leaf - which is exactly the property the pin used
- * to provide by forbidding everything, and which it could not provide
- * without also forbidding the legitimate path.
- *
- * Extracted from `JournalCampaignEventStore` when that module crossed the
- * per-file line limit; the rule is its own concept and reads better here
- * than as two members of a storage adapter.
+ * The journal stores any non-empty branch id, so this rule is the only
+ * refusal of an arbitrary one. Only an activation through the branches leaf
+ * moves the branch a stream accepts.
  */
 
 import type { IEventHistoryStreamRef } from '@/lib/events/journal/EventHistoryBranchContract';

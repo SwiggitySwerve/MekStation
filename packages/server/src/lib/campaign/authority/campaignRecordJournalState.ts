@@ -58,20 +58,28 @@ const replayedSnapshots = new Map<string, string>();
  * so while the stored payloads up to the last snapshot an earlier call
  * replayed are unchanged, it starts there instead of at the first event. It
  * parses the stored payloads as they are and does not re-verify each event's
- * digest, as the journal's async reader does.
+ * digest, as the journal's async reader does. `through` is the last revision
+ * to read.
  */
 export function readCampaignJournalState(
   db: Database.Database,
   campaignId: string,
+  through = Number.MAX_SAFE_INTEGER,
 ): ICampaignAuthoritativeState {
   const payloads = db
     .prepare(
       `SELECT payload_json FROM event_journal_events
         WHERE stream_type = ? AND stream_id = ? AND branch_id = ?
+          AND stream_revision <= ?
         ORDER BY stream_revision`,
     )
     .pluck()
-    .all(CAMPAIGN_STREAM_TYPE, campaignId, ROOT_EVENT_BRANCH_ID) as string[];
+    .all(
+      CAMPAIGN_STREAM_TYPE,
+      campaignId,
+      ROOT_EVENT_BRANCH_ID,
+      through,
+    ) as string[];
   const hash = createHash('sha256');
   const hashUpTo = payloads.map((payload) =>
     hash.update(`${payload.length}:`).update(payload).copy().digest('hex'),

@@ -122,6 +122,10 @@ export interface IMechFrameFacts {
   readonly legs: readonly ILegGear[];
   /** The two arms; empty for a configuration without arms. */
   readonly arms: readonly IArmGear[];
+  /** MASC; a supercharger does not count. */
+  readonly masc: boolean;
+  /** Each kind of advanced myomer once, by its display name. */
+  readonly myomers: readonly string[];
 }
 
 /** One arm's optional actuators and the gear mounted in it. */
@@ -135,9 +139,6 @@ export interface IArmGear {
   }[];
 }
 
-/**
- * Single armor location entry with current and max values
- */
 export interface ICriticalSlotIssue {
   readonly instanceId: string;
   readonly location?: string;
@@ -145,6 +146,7 @@ export interface ICriticalSlotIssue {
   readonly severity: UnitValidationSeverity;
 }
 
+/** Single armor location entry with current and max values */
 export interface IArmorLocationEntry {
   readonly current: number;
   readonly max: number;

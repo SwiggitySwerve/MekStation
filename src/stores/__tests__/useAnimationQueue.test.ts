@@ -81,19 +81,16 @@ describe('useAnimationQueue', () => {
     ]);
   });
 
-  it('fires per-animation and subscribed completion callbacks', () => {
-    const animationComplete = jest.fn();
+  it('fires subscribed completion callbacks', () => {
     const storeComplete = jest.fn();
     const unsubscribe = useAnimationQueue.getState().onComplete(storeComplete);
 
-    useAnimationQueue.getState().enqueue({
-      ...movement('move-a', 'unit-a', [{ q: 0, r: 0 }]),
-      onComplete: animationComplete,
-    });
+    useAnimationQueue
+      .getState()
+      .enqueue(movement('move-a', 'unit-a', [{ q: 0, r: 0 }]));
     useAnimationQueue.getState().complete('move-a');
     unsubscribe();
 
-    expect(animationComplete).toHaveBeenCalledTimes(1);
     expect(storeComplete).toHaveBeenCalledTimes(1);
     expect(storeComplete).toHaveBeenCalledWith(
       expect.objectContaining({ id: 'move-a' }),
@@ -106,10 +103,9 @@ describe('useAnimationQueue', () => {
     const reset = jest.fn(() => {
       expect(useAnimationQueue.getState().isActive).toBe(false);
     });
-    useAnimationQueue.getState().enqueue({
-      ...movement('abandoned', 'unit-a', [{ q: 0, r: 0 }]),
-      onComplete: completed,
-    });
+    useAnimationQueue
+      .getState()
+      .enqueue(movement('abandoned', 'unit-a', [{ q: 0, r: 0 }]));
     useAnimationQueue.getState().onComplete(completed);
     useAnimationQueue.getState().onReset(reset);
 

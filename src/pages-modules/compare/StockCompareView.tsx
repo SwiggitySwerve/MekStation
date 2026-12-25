@@ -88,7 +88,12 @@ export function StockCompareView(): React.ReactElement {
         };
 
         if (data.success && data.data) {
-          setSelectedUnits((prev) => [...prev, data.data as IUnitDetails]);
+          // Other picks may have landed while this one loaded.
+          setSelectedUnits((prev) =>
+            prev.length >= MAX_COMPARE
+              ? prev
+              : [...prev, data.data as IUnitDetails],
+          );
         }
       } catch (err) {
         logger.error('Failed to load unit:', err);

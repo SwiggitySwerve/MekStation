@@ -41,10 +41,6 @@ import {
 } from '@/types/encounter';
 import { campaignOptionalRules } from '@/utils/gameplay/quirkModifiers';
 
-// =============================================================================
-// Scenario Event Payload
-// =============================================================================
-
 /**
  * The shape of the `scenario_generated` day-event `data` payload, as
  * emitted by `scenarioGenerationProcessor.createScenarioEventData`. We
@@ -69,10 +65,6 @@ export interface IScenarioGeneratedPayload {
   /** Deterministic scenario id (linkage key). */
   readonly scenarioId: string;
 }
-
-// =============================================================================
-// Scenario-Type → Victory Conditions
-// =============================================================================
 
 /**
  * Derive victory conditions from the AtB scenario type.
@@ -152,10 +144,6 @@ const VICTORY_CONDITIONS_BY_SCENARIO: Record<
   ],
 };
 
-// =============================================================================
-// Scenario Conditions → Map Config
-// =============================================================================
-
 /**
  * Derive the map terrain from scenario weather/atmosphere conditions.
  *
@@ -228,10 +216,6 @@ function deriveMapConfiguration(
   };
 }
 
-// =============================================================================
-// OpFor BV → OpFor Config
-// =============================================================================
-
 /**
  * Build the OpFor generation config. The force is BV-matched to the
  * scenario's `opForBV` (BV-matched force
@@ -244,10 +228,6 @@ function deriveOpForConfig(opForBV: number): IOpForConfig {
     pilotSkillTemplate: PilotSkillTemplate.Regular,
   };
 }
-
-// =============================================================================
-// Encounter Builder
-// =============================================================================
 
 /**
  * Build a launchable `IEncounter` from a `scenario_generated` event

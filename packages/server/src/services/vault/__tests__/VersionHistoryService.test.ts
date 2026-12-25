@@ -2,7 +2,7 @@
  * Version History Service Tests
  *
  * Tests for version history management including
- * tracking, diffing, and rollback functionality.
+ * tracking and diffing.
  */
 
 import {
@@ -14,10 +14,7 @@ import {
   VersionHistoryRepository,
   resetVersionHistoryRepository,
 } from '../VersionHistoryRepository';
-import {
-  VersionHistoryService,
-  type ApplyContentFn,
-} from '../VersionHistoryService';
+import { VersionHistoryService } from '../VersionHistoryService';
 import {
   MockVersionHistoryRepository,
   mockUnitContent,
@@ -278,108 +275,6 @@ describe('VersionHistoryService', () => {
 
       expect(diff).toBeDefined();
       expect(diff?.modifications).toHaveProperty('_raw');
-    });
-  });
-
-  // ===========================================================================
-  // Rollback
-  // ===========================================================================
-
-  describe('Rollback', () => {
-    it('refuses when nothing can apply the content, and records nothing', async () => {
-      await service.saveVersion('unit', 'unit-1', '{"v":1}', 'local');
-      await service.saveVersion('unit', 'unit-1', '{"v":2}', 'local');
-
-      await expect(
-        service.rollbackToVersion('unit-1', 'unit', 1, 'local'),
-      ).resolves.toEqual({
-        success: false,
-        error:
-          'Restoring a saved version is not supported; nothing was changed',
-      });
-      await expect(service.getHistory('unit-1', 'unit')).resolves.toHaveLength(
-        2,
-      );
-    });
-
-    it('should rollback to a previous version', async () => {
-      service.setApplyContentFn(async () => true);
-      await service.saveVersion('unit', 'unit-1', '{"v":1}', 'local');
-      await service.saveVersion('unit', 'unit-1', '{"v":2}', 'local');
-      await service.saveVersion('unit', 'unit-1', '{"v":3}', 'local');
-
-      const result = await service.rollbackToVersion(
-        'unit-1',
-        'unit',
-        1,
-        'local',
-      );
-
-      expect(result.success).toBe(true);
-      expect(result.restoredVersion).toBeDefined();
-      expect(result.restoredVersion?.version).toBe(4); // New version created
-      expect(result.restoredVersion?.content).toBe('{"v":1}');
-      expect(result.restoredVersion?.message).toBe('Rollback to version 1');
-    });
-
-    it('should fail rollback for non-existent version', async () => {
-      await service.saveVersion('unit', 'unit-1', '{"v":1}', 'local');
-
-      const result = await service.rollbackToVersion(
-        'unit-1',
-        'unit',
-        99,
-        'local',
-      );
-
-      expect(result.success).toBe(false);
-      expect(result.error).toContain('not found');
-    });
-
-    it('should call apply content function on rollback', async () => {
-      const applyFn: ApplyContentFn = jest.fn().mockResolvedValue(true);
-      service.setApplyContentFn(applyFn);
-
-      await service.saveVersion('unit', 'unit-1', '{"v":1}', 'local');
-      await service.saveVersion('unit', 'unit-1', '{"v":2}', 'local');
-
-      await service.rollbackToVersion('unit-1', 'unit', 1, 'local');
-
-      expect(applyFn).toHaveBeenCalledWith('unit-1', 'unit', '{"v":1}');
-    });
-
-    it('should fail rollback if apply function fails', async () => {
-      const applyFn: ApplyContentFn = jest.fn().mockResolvedValue(false);
-      service.setApplyContentFn(applyFn);
-
-      await service.saveVersion('unit', 'unit-1', '{"v":1}', 'local');
-      await service.saveVersion('unit', 'unit-1', '{"v":2}', 'local');
-
-      const result = await service.rollbackToVersion(
-        'unit-1',
-        'unit',
-        1,
-        'local',
-      );
-
-      expect(result.success).toBe(false);
-      expect(result.error).toContain('Failed to apply');
-    });
-
-    it('should rollback by version ID', async () => {
-      service.setApplyContentFn(async () => true);
-      const v1 = await service.saveVersion(
-        'unit',
-        'unit-1',
-        '{"v":1}',
-        'local',
-      );
-      await service.saveVersion('unit', 'unit-1', '{"v":2}', 'local');
-
-      const result = await service.rollbackToVersionById(v1!.id, 'local');
-
-      expect(result.success).toBe(true);
-      expect(result.restoredVersion?.content).toBe('{"v":1}');
     });
   });
 

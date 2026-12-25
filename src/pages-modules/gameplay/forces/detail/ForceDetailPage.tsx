@@ -128,6 +128,20 @@ export default function ForceDetailPage(): React.ReactElement {
     setUnitSelectorOpen(true);
   }, []);
 
+  const refresh = useCallback(
+    (saved: boolean) =>
+      refreshForceDetail({
+        saved,
+        forceId,
+        loadForces,
+        getForce,
+        validateForce,
+        setForce,
+        setValidation,
+      }),
+    [forceId, getForce, loadForces, validateForce],
+  );
+
   const handlePilotSelected = useCallback(
     async (pilotId: string) => {
       if (!selectedAssignmentId) {
@@ -135,15 +149,7 @@ export default function ForceDetailPage(): React.ReactElement {
       }
       await handleAssignmentResult(
         () => assignPilot(selectedAssignmentId, pilotId),
-        () =>
-          refreshForceDetail({
-            forceId,
-            loadForces,
-            getForce,
-            validateForce,
-            setForce,
-            setValidation,
-          }),
+        refresh,
         showToast,
         {
           success: 'Pilot assigned successfully',
@@ -151,15 +157,7 @@ export default function ForceDetailPage(): React.ReactElement {
         },
       );
     },
-    [
-      assignPilot,
-      forceId,
-      getForce,
-      loadForces,
-      selectedAssignmentId,
-      showToast,
-      validateForce,
-    ],
+    [assignPilot, refresh, selectedAssignmentId, showToast],
   );
 
   const handleUnitSelected = useCallback(
@@ -169,15 +167,7 @@ export default function ForceDetailPage(): React.ReactElement {
       }
       await handleAssignmentResult(
         () => assignUnit(selectedAssignmentId, unitId),
-        () =>
-          refreshForceDetail({
-            forceId,
-            loadForces,
-            getForce,
-            validateForce,
-            setForce,
-            setValidation,
-          }),
+        refresh,
         showToast,
         {
           success: 'Unit assigned successfully',
@@ -185,33 +175,18 @@ export default function ForceDetailPage(): React.ReactElement {
         },
       );
     },
-    [
-      assignUnit,
-      forceId,
-      getForce,
-      loadForces,
-      selectedAssignmentId,
-      showToast,
-      validateForce,
-    ],
+    [assignUnit, refresh, selectedAssignmentId, showToast],
   );
 
   const handleClearAssignment = useCallback(
     async (assignmentId: string) => {
       const success = await clearAssignment(assignmentId);
-      await refreshForceDetail({
-        forceId,
-        loadForces,
-        getForce,
-        validateForce,
-        setForce,
-        setValidation,
-      });
+      await refresh(success);
       if (success) {
         showToast({ message: 'Assignment cleared', variant: 'info' });
       }
     },
-    [clearAssignment, forceId, getForce, loadForces, showToast, validateForce],
+    [clearAssignment, refresh, showToast],
   );
 
   const handleSwapAssignments = useCallback(
@@ -219,15 +194,7 @@ export default function ForceDetailPage(): React.ReactElement {
       setIsSwapping(false);
       await handleAssignmentResult(
         () => swapAssignments(firstId, secondId),
-        () =>
-          refreshForceDetail({
-            forceId,
-            loadForces,
-            getForce,
-            validateForce,
-            setForce,
-            setValidation,
-          }),
+        refresh,
         showToast,
         {
           success: 'Assignments swapped successfully',
@@ -235,27 +202,19 @@ export default function ForceDetailPage(): React.ReactElement {
         },
       );
     },
-    [swapAssignments, forceId, loadForces, getForce, validateForce, showToast],
+    [swapAssignments, refresh, showToast],
   );
 
   const handleMakeLead = useCallback(
     async (assignmentId: string) => {
       await handleAssignmentResult(
         () => promoteToLead(assignmentId),
-        () =>
-          refreshForceDetail({
-            forceId,
-            loadForces,
-            getForce,
-            validateForce,
-            setForce,
-            setValidation,
-          }),
+        refresh,
         showToast,
         { success: 'Lead changed', error: 'Failed to make lead' },
       );
     },
-    [promoteToLead, forceId, loadForces, getForce, validateForce, showToast],
+    [promoteToLead, refresh, showToast],
   );
 
   // The store's loading flag swaps the page out, so a second click has no
@@ -294,7 +253,6 @@ export default function ForceDetailPage(): React.ReactElement {
         forceId,
         updates,
         updateForce,
-        loadForces,
         getForce,
         setForce,
         setIsSaving,
@@ -302,16 +260,11 @@ export default function ForceDetailPage(): React.ReactElement {
         showToast,
       });
     },
-    [forceId, getForce, loadForces, showToast, updateForce],
+    [forceId, getForce, showToast, updateForce],
   );
 
   if (!isInitialized || forceLoading) {
-    return (
-      <ForceLoadingState
-        forceLoading={forceLoading}
-        isInitialized={isInitialized}
-      />
-    );
+    return <ForceLoadingState />;
   }
 
   if (!force) {
@@ -321,16 +274,7 @@ export default function ForceDetailPage(): React.ReactElement {
         message={forceError}
         backLink="/gameplay/forces"
         backLabel="Back to Roster"
-        onRetry={() =>
-          void refreshForceDetail({
-            forceId,
-            loadForces,
-            getForce,
-            validateForce,
-            setForce,
-            setValidation,
-          })
-        }
+        onRetry={() => void refresh(false)}
       />
     ) : (
       <PageError

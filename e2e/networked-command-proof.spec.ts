@@ -163,9 +163,6 @@ test.describe('Networked command browser proof', () => {
     await expect(
       page.getByTestId('network-command-result-feed'),
     ).not.toContainText('Secret objective');
-    await expect(page.getByTestId('network-proof-intent-log')).toContainText(
-      'pid_guest:concede',
-    );
     await expect(concedeEntries).toHaveCount(1);
   });
 });

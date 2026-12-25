@@ -4,19 +4,11 @@
  * Used by processors that iterate the campaign roster and need each
  * iteration's vault `IPilot` resolved by `pilotId`. Built ONCE per pipeline
  * run and passed to per-entry helpers via `pilotLookup.get(entry.pilotId) ?? null`,
- * avoiding the N² `vault.find(p => p.id === entry.pilotId)` that the previous
- * god-type pattern paid per call.
- *
- * Mandated by Council #2 (Cluster E roster-employment hard-cutover, decision
- * 2026-05-02). The two-arg helper signature `(entry, pilot | null)` SHALL NOT
- * internally call `vault.find(...)` — helpers receive pre-resolved pilots.
+ * so that no helper searches the vault itself: a `(entry, pilot | null)` helper
+ * SHALL NOT call `vault.find(...)`, it receives the resolved pilot.
  */
 
 import type { IPilot } from '@/types/pilot/PilotInterfaces';
-
-// =============================================================================
-// Pre-join helper
-// =============================================================================
 
 /**
  * Build a `Map<pilotId, IPilot>` lookup over the vault pilot list.

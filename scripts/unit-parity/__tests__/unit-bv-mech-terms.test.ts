@@ -2,8 +2,8 @@ import type { UnitData } from '../../../packages/engine/src/utils/construction/v
 
 import { projectMechAmmoBVPools } from '../../../packages/engine/src/utils/construction/battleValueAmmo';
 import { mechBVTerms } from '../../../packages/engine/src/utils/construction/mechBV/bvTrace';
+import { calculateUnitBV } from '../../../packages/engine/src/utils/construction/mechBV/calculator';
 import { calculatePhysicalBVTotal } from '../../../packages/engine/src/utils/construction/validate-bv-physical-weapons';
-import { calculateUnitBV } from '../../validate-units/validate-bv-calculator';
 
 const unit: UnitData = {
   id: 'trace-probe',

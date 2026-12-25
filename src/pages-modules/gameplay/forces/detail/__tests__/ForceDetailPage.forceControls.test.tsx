@@ -97,6 +97,20 @@ it('offers Make Lead on filled slots that are not the lead', async () => {
   );
 });
 
+it('drops the edits of a cancelled Edit dialog', async () => {
+  render(<ForceDetailPage />);
+  const edit = async () =>
+    fireEvent.click(await screen.findByRole('button', { name: /^Edit/ }));
+  const name = () => screen.getByRole('textbox', { name: /^Name/ });
+
+  await edit();
+  fireEvent.change(name(), { target: { value: 'Cancelled Name' } });
+  fireEvent.click(screen.getByRole('button', { name: 'Cancel' }));
+  await edit();
+
+  expect((name() as HTMLInputElement).value).toBe('Alpha Lance');
+});
+
 it('says a force could not be loaded, not that it is missing', async () => {
   const { getForce } = forceState;
   Object.assign(forceState, {

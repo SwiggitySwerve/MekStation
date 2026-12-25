@@ -333,6 +333,7 @@ function appendActivityLogEntryAction(
       ...filtered,
       isOpenCampaign
         ? {
+            campaignId: campaign.id,
             campaignDate: campaign.currentDate.toISOString().slice(0, 10),
             ...entry,
           }

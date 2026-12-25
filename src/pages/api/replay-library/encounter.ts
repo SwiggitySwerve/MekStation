@@ -20,22 +20,19 @@
  *     the `gameId` already exists. Never invoke `persistEncounterGame()`
  *     twice for the same game.
  *
- * Validation pattern mirrors `quick.ts`:
- *   - inline runtime checks (no Zod — established convention in this
- *     directory; future consolidation is a separate sweep)
- *   - shared `ApiErrorResponse = { error, code? }` shape
- *   - `gameId` regex `^[A-Za-z0-9_-]+$` — same pattern, copied not
- *     imported (sibling route uses module-private const)
+ * The checks shared with `quick.ts` are in `replayPersistRequest`.
  *
- * Server-side only — `persistEncounterGame` is Node-only by design. The
- * shouldPersistToDisk three-gate guard inside it falls through cleanly
- * when called from this handler under `next dev` or production.
+ * Server-side only — `persistEncounterGame` is Node-only by design.
  */
 
 import type { NextApiRequest, NextApiResponse } from 'next';
 
-import type { IGameEvent } from '@/types/gameplay';
-
+import {
+  parsePersistedGame,
+  refuseReplayBody,
+  rejectOversizedReplay,
+  type ReplayBodyRefusal,
+} from '@/api-routes/replayPersistRequest';
 import {
   rejectUnexpectedMethod,
   initializeApiDatabase,
@@ -52,33 +49,14 @@ import {
   encounterSessionEvidenceError,
   encounterTransitionError,
 } from '@/services/encounter/EncounterLifecycle';
-import { ENCOUNTER_SESSION_MAX_BYTES } from '@/services/encounter/encounterLifecycleClient';
 import { getEncounterService } from '@/services/encounter/EncounterService';
 import { EncounterStatus } from '@/types/encounter';
 import { ScenarioTemplateType } from '@/types/encounter/EncounterInterfaces';
-import { isGameEvent } from '@/types/gameplay/GameSessionInterfaces';
 import { logger } from '@/utils/logger';
-
-// =============================================================================
-// Body-size ceiling (audit 2026-06-09 W5.2)
-// =============================================================================
-
-/**
- * 16 MiB request-body ceiling. Measured: the largest real replay in the
- * library is 1,105,638 bytes (2,614 events ≈ 423 B/event) — already
- * over Next's 1MB bodyParser default, which made long games silently
- * fail to persist. A worst-case long interactive game (~10-20k events)
- * models out to ~4-9 MB; 16 MiB gives 2-4x headroom on top of that.
- * Duplicated in the sibling `quick.ts` route per this directory's
- * copy-not-import convention.
- */
-const MAX_BODY_BYTES = ENCOUNTER_SESSION_MAX_BYTES;
 
 /**
  * Next pages-router override: lift the bodyParser limit from the 1MB
- * default to the measured ceiling. Next itself rejects anything larger
- * with a 413 before the handler runs; the in-handler Content-Length
- * guard below mirrors that with this route's JSON error shape.
+ * default to the ceiling `rejectOversizedReplay` explains.
  */
 export const config = {
   api: {
@@ -104,21 +82,6 @@ type SuccessResponse = {
 // Validation helpers
 // =============================================================================
 
-/**
- * Same regex as the sibling `quick.ts` and `[source]/[gameId].ts` routes.
- * Duplicated intentionally — the sibling consts are module-private and
- * cross-route imports for a 1-line regex would couple files harder than
- * copying. If we ever need a fourth reuse, lift to
- * `@/replay-library/validation`.
- */
-const GAME_ID_PATTERN = /^[A-Za-z0-9_-]+$/;
-
-const VALID_WINNERS: ReadonlySet<string> = new Set([
-  'player',
-  'opponent',
-  'draw',
-]);
-
 // Snapshot of every legal `templateType` literal so the body validator
 // can reject unknowns without depending on a runtime cast.
 const VALID_TEMPLATE_TYPES: ReadonlySet<string> = new Set(
@@ -135,91 +98,29 @@ function parseBody(
   body: unknown,
 ):
   | { ok: true; input: Omit<IPersistEncounterGameInput, 'cwd'> }
-  | { ok: false; error: ApiErrorResponse } {
-  if (body === null || typeof body !== 'object' || Array.isArray(body)) {
-    return {
-      ok: false,
-      error: { error: 'request body must be an object', code: 'BAD_BODY' },
-    };
-  }
-  const record = body as Record<string, unknown>;
-
+  | ReplayBodyRefusal {
+  const parsed = parsePersistedGame(body);
+  if (!parsed.ok) return parsed;
   const {
-    gameId,
-    events,
-    winner,
     encounterId,
     encounterName,
     templateType,
     playerForceSummary,
     opponentSummary,
-  } = record;
-
-  if (typeof gameId !== 'string' || !GAME_ID_PATTERN.test(gameId)) {
-    return {
-      ok: false,
-      error: { error: 'invalid gameId', code: 'BAD_GAME_ID' },
-    };
-  }
-
-  if (!Array.isArray(events)) {
-    return {
-      ok: false,
-      error: { error: 'events must be an array', code: 'BAD_EVENTS' },
-    };
-  }
-
-  // Validate every element against the canonical wire-shape guard
-  // BEFORE any persistence work (audit W5.2): a payload-less
-  // `game_created` used to pass the array-only check, get written to
-  // disk, then blow up in the manifest builder — orphan JSONL on disk.
-  // `isGameEvent` is the same guard the replay loader uses on read, so
-  // anything rejected here could never have been replayed anyway. The
-  // explicit null check closes the `typeof null === 'object'` hole.
-  const badIndex = events.findIndex(
-    (event) => !isGameEvent(event) || event.payload === null,
-  );
-  if (badIndex !== -1) {
-    return {
-      ok: false,
-      error: {
-        error: `events[${badIndex}] is not a valid game event (id/gameId/sequence/timestamp/type/turn/phase/payload required)`,
-        code: 'BAD_EVENTS',
-      },
-    };
-  }
-
-  // `winner` is `'player' | 'opponent' | 'draw' | null`. Allow the literal
-  // null (a timed-out / aborted encounter) and the three valid strings;
-  // reject everything else.
-  if (
-    winner !== null &&
-    (typeof winner !== 'string' || !VALID_WINNERS.has(winner))
-  ) {
-    return {
-      ok: false,
-      error: { error: 'invalid winner', code: 'BAD_WINNER' },
-    };
-  }
+  } = parsed.record;
 
   if (typeof encounterId !== 'string' || encounterId.length === 0) {
-    return {
-      ok: false,
-      error: {
-        error: 'encounterId must be a non-empty string',
-        code: 'BAD_ENCOUNTER_ID',
-      },
-    };
+    return refuseReplayBody(
+      'encounterId must be a non-empty string',
+      'BAD_ENCOUNTER_ID',
+    );
   }
 
   if (typeof encounterName !== 'string') {
-    return {
-      ok: false,
-      error: {
-        error: 'encounterName must be a string',
-        code: 'BAD_ENCOUNTER_NAME',
-      },
-    };
+    return refuseReplayBody(
+      'encounterName must be a string',
+      'BAD_ENCOUNTER_NAME',
+    );
   }
 
   // `templateType` is `ScenarioTemplateType | null`. Allow the literal
@@ -230,38 +131,27 @@ function parseBody(
     (typeof templateType !== 'string' ||
       !VALID_TEMPLATE_TYPES.has(templateType))
   ) {
-    return {
-      ok: false,
-      error: { error: 'invalid templateType', code: 'BAD_TEMPLATE_TYPE' },
-    };
+    return refuseReplayBody('invalid templateType', 'BAD_TEMPLATE_TYPE');
   }
 
   if (typeof playerForceSummary !== 'string') {
-    return {
-      ok: false,
-      error: {
-        error: 'playerForceSummary must be a string',
-        code: 'BAD_PLAYER_FORCE_SUMMARY',
-      },
-    };
+    return refuseReplayBody(
+      'playerForceSummary must be a string',
+      'BAD_PLAYER_FORCE_SUMMARY',
+    );
   }
 
   if (typeof opponentSummary !== 'string') {
-    return {
-      ok: false,
-      error: {
-        error: 'opponentSummary must be a string',
-        code: 'BAD_OPPONENT_SUMMARY',
-      },
-    };
+    return refuseReplayBody(
+      'opponentSummary must be a string',
+      'BAD_OPPONENT_SUMMARY',
+    );
   }
 
   return {
     ok: true,
     input: {
-      gameId,
-      events: events as readonly IGameEvent[],
-      winner: winner as IPersistEncounterGameInput['winner'],
+      ...parsed.game,
       encounterId,
       encounterName,
       templateType: templateType as ScenarioTemplateType | null,
@@ -292,19 +182,7 @@ export default async function handler(
 ): Promise<void> {
   if (rejectUnexpectedMethod(req, res, ['POST'])) return;
 
-  // Explicit over-ceiling rejection (audit W5.2). Next's bodyParser
-  // already 413s anything over the exported `sizeLimit` before this
-  // handler runs; this guard re-checks Content-Length so the rejection
-  // carries this route's JSON error shape and stays enforced for
-  // callers that bypass the Next parser (tests, custom servers).
-  const contentLength = Number(req.headers['content-length']);
-  if (Number.isFinite(contentLength) && contentLength > MAX_BODY_BYTES) {
-    res.status(413).json({
-      error: `request body exceeds the ${MAX_BODY_BYTES}-byte replay persist ceiling`,
-      code: 'PAYLOAD_TOO_LARGE',
-    });
-    return;
-  }
+  if (rejectOversizedReplay(req, res)) return;
 
   const parsed = parseBody(req.body);
   if (!parsed.ok) {

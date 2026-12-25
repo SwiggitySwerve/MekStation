@@ -7,8 +7,10 @@
 
 import type { NextApiRequest, NextApiResponse } from 'next';
 
-import type { IForceOperationResult } from '@/services/forces/ForceRepository';
-
+import {
+  withChangedForces,
+  type ForceChangeResponse,
+} from '@/api-routes/changedForces';
 import {
   assignmentsHoldSoloLink,
   forceHoldsSoloLink,
@@ -44,7 +46,7 @@ const FORCES_ASSIGNMENTS_ID_TS_FAILED_TO_CLEAR_ASSIGNMENT_6 =
 // Response Types
 // =============================================================================
 
-type OperationResponse = IForceOperationResult;
+type OperationResponse = ForceChangeResponse;
 
 // =============================================================================
 // Request Types
@@ -152,7 +154,7 @@ function handlePut(
         ...rosterUnitIdArg(body),
       );
       if (result.success) {
-        return res.status(200).json(result);
+        return res.status(200).json(withChangedForces(result, [assignmentId]));
       } else {
         sendAssignmentFailure(
           res,
@@ -167,7 +169,7 @@ function handlePut(
     if (body.pilotId !== undefined) {
       const result = forceService.assignPilot(assignmentId, body.pilotId);
       if (result.success) {
-        return res.status(200).json(result);
+        return res.status(200).json(withChangedForces(result, [assignmentId]));
       } else {
         sendAssignmentFailure(
           res,
@@ -186,7 +188,7 @@ function handlePut(
         ...rosterUnitIdArg(body),
       );
       if (result.success) {
-        return res.status(200).json(result);
+        return res.status(200).json(withChangedForces(result, [assignmentId]));
       } else {
         sendAssignmentFailure(
           res,
@@ -204,7 +206,7 @@ function handlePut(
         body.position,
       );
       if (result.success) {
-        return res.status(200).json(result);
+        return res.status(200).json(withChangedForces(result, [assignmentId]));
       } else {
         sendAssignmentFailure(
           res,
@@ -244,7 +246,7 @@ function handleDelete(
     const result = forceService.clearAssignment(assignmentId);
 
     if (result.success) {
-      return res.status(200).json(result);
+      return res.status(200).json(withChangedForces(result, [assignmentId]));
     } else {
       sendAssignmentFailure(
         res,

@@ -7,10 +7,6 @@
  * @module campaign/scenario/scenarioTypes
  */
 
-// =============================================================================
-// Combat Role Enum
-// =============================================================================
-
 /**
  * Combat roles for force organization in AtB scenarios.
  *
@@ -42,10 +38,6 @@ export enum CombatRole {
   /** Reserve forces - held in reserve, 0% battle chance */
   RESERVE = 'reserve',
 }
-
-// =============================================================================
-// Morale Level Enum
-// =============================================================================
 
 /**
  * AtB morale levels for contracts.
@@ -80,15 +72,7 @@ export enum AtBMoraleLevel {
   OVERWHELMING = 'overwhelming',
 }
 
-/**
- * Numeric values for morale levels.
- *
- * Used for calculations like battle type modifier:
- * `battleTypeMod = 1 + (STALEMATE.value - current.value) × 5`
- *
- * @example
- * const value = MORALE_VALUES[AtBMoraleLevel.ROUTED]; // -3
- */
+/** Numeric morale level, -3 routed to +3 overwhelming. */
 export const MORALE_VALUES: Record<AtBMoraleLevel, number> = {
   [AtBMoraleLevel.ROUTED]: -3,
   [AtBMoraleLevel.CRITICAL]: -2,
@@ -98,10 +82,6 @@ export const MORALE_VALUES: Record<AtBMoraleLevel, number> = {
   [AtBMoraleLevel.DOMINATING]: 2,
   [AtBMoraleLevel.OVERWHELMING]: 3,
 };
-
-// =============================================================================
-// Scenario Type Enum
-// =============================================================================
 
 /**
  * AtB scenario types for dynamic scenario generation.
@@ -141,10 +121,6 @@ export enum AtBScenarioType {
   RECON_RAID = 'recon_raid',
 }
 
-// =============================================================================
-// Combat Team Interface
-// =============================================================================
-
 /**
  * Combat team for AtB scenario generation.
  *
@@ -174,10 +150,6 @@ export interface ICombatTeam {
    */
   readonly contractId?: string;
 }
-
-// =============================================================================
-// Scenario Conditions Interface
-// =============================================================================
 
 /**
  * Environmental conditions for a scenario.

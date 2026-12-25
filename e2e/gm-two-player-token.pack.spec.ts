@@ -17,12 +17,7 @@
  * @tags @token-pack @E2E-16 @E2E-17
  */
 
-import {
-  expect,
-  test,
-  type APIRequestContext,
-  type Page,
-} from '@playwright/test';
+import { expect, test, type APIRequestContext } from '@playwright/test';
 
 import { createMatch } from './helpers/createMatch';
 import {

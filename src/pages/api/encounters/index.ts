@@ -7,6 +7,7 @@
 
 import type { NextApiRequest, NextApiResponse } from 'next';
 
+import type { IRawForceIds } from '@/services/encounter/encounterBrokenRefs';
 import type { IEncounter, ICreateEncounterInput } from '@/types/encounter';
 
 import { readableEncounters } from '@/api-routes/doorGuest';
@@ -27,25 +28,11 @@ import { getEncounterService } from '@/services/encounter/EncounterService';
 // Response Types
 // =============================================================================
 
-/**
- * Raw stored force-id strings keyed by encounter id, returned alongside the
- * hydrated encounter array so the list page can call `encounterBrokenRefs`
- * without an extra round-trip. Per the
- * `repair-broken-encounter-drafts → Encounter List Surfaces Broken-Reference State`
- * requirement.
- */
-export type RawForceIdsByEncounterId = Record<
-  string,
-  {
-    readonly playerForceId: string | null;
-    readonly opponentForceId: string | null;
-  }
->;
-
 type ListResponse = {
   encounters: readonly IEncounter[];
   count: number;
-  rawForceIds: RawForceIdsByEncounterId;
+  /** Raw stored force ids by encounter id, for `encounterBrokenRefs`. */
+  rawForceIds: Record<string, IRawForceIds>;
 };
 
 type CreateResponse = IEncounterOperationResult & {
@@ -109,7 +96,7 @@ function handleGet(
     // SQLite query, no service-layer hydration). Keyed by encounter id so
     // the list page can do `rawForceIds[encounter.id]` directly.
     const rows = getEncounterRepository().getAllEncountersWithRawIds();
-    const rawForceIds: RawForceIdsByEncounterId = {};
+    const rawForceIds: ListResponse['rawForceIds'] = {};
     for (const row of rows) {
       if (!mayRead(row.encounter.id)) continue;
       rawForceIds[row.encounter.id] = row.rawForceIds;

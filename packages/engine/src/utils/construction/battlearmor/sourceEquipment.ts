@@ -201,6 +201,29 @@ export function parseBattleArmorEquipmentLine(
   };
 }
 
+/** Every non-empty line of the squad (or Clan point) block, then of troopers 1 to `squadSize`. */
+export function parseSquadEquipmentLines(
+  equipmentByLocation: Readonly<Record<string, readonly string[]>> | undefined,
+  isClanChassis: boolean,
+  squadSize: number,
+): ParsedBAMountLine[] {
+  const blocks = new Map<string, readonly string[]>();
+  for (const [key, lines] of Object.entries(equipmentByLocation ?? {})) {
+    blocks.set(key.trim().toLowerCase(), lines);
+  }
+  const names = [isClanChassis ? 'point' : 'squad'];
+  for (let trooper = 1; trooper <= squadSize; trooper++) {
+    names.push(`trooper ${trooper}`);
+  }
+  return names
+    .flatMap((name, entityLocation) =>
+      (blocks.get(name) ?? []).map((rawLine) =>
+        parseBattleArmorEquipmentLine(rawLine, entityLocation),
+      ),
+    )
+    .filter((line) => line.equipName || line.parseError);
+}
+
 export interface BattleArmorContractMountSpec {
   readonly id: string;
   readonly name?: string;

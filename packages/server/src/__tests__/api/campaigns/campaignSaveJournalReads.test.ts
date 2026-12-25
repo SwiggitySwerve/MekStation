@@ -175,27 +175,27 @@ async function onOtherConnection(
   }
 }
 
-/** Runs `act` on `on` with every guard on stored events switched off. */
+/** Removes every guard on stored events from `on`, then runs `act` on it. */
 function pastTheGuards(
   on: Database.Database,
   act: (on: Database.Database) => void,
 ): void {
   const triggers = on
     .prepare(
-      "SELECT name, sql FROM sqlite_master WHERE type = 'trigger' AND name LIKE 'event_journal_%'",
+      "SELECT name FROM sqlite_master WHERE type = 'trigger' AND name LIKE 'event_journal_%'",
     )
-    .all() as { name: string; sql: string }[];
+    .all() as { name: string }[];
   on.pragma('foreign_keys = OFF');
   on.pragma('ignore_check_constraints = ON');
   for (const { name } of triggers) on.exec(`DROP TRIGGER ${name}`);
   act(on);
-  for (const { sql } of triggers) on.exec(sql);
 }
 
 /**
  * Damages the file under the server's open connection: `act` runs on a copy,
  * whose bytes then replace the file's. SQLite's own change counters, asserted
- * here, do not move.
+ * here, do not move. The copy must keep its length, which that connection
+ * remembers.
  */
 function damageUnseen(act: (on: Database.Database) => void): void {
   const counters = () =>
@@ -211,7 +211,9 @@ function damageUnseen(act: (on: Database.Database) => void): void {
   on.unsafeMode();
   on.pragma(`schema_version = ${String(before[1])}`);
   on.close();
-  writeFileSync(file(), readFileSync(copy), { flag: 'r+' });
+  const bytes = readFileSync(copy);
+  expect(bytes).toHaveLength(readFileSync(file()).length);
+  writeFileSync(file(), bytes, { flag: 'r+' });
   // Drops the pages the connection still holds in memory.
   db().pragma('shrink_memory');
   expect(counters()).toEqual(before);
@@ -376,6 +378,12 @@ describe('campaign saves and the length of the journal', () => {
       await expectRefused(saved);
     },
   );
+
+  it('accepts the next save when the file was replaced without damage', async () => {
+    const saved = await save(await create());
+    damageUnseen(() => undefined);
+    await save(saved);
+  });
 
   it('refuses the next save when the newest event was deleted on disk unseen', async () => {
     const saved = await save(await save(await create()));
@@ -604,6 +612,21 @@ describe('campaign saves and the length of the journal', () => {
         readCampaignJournalState(db(), ID);
       });
       expect(parsed).toBeLessThan(head());
+    });
+
+    it('reads up to an earlier revision after a later snapshot was replayed', async () => {
+      await create();
+      for (const body of [snapshot(1), ...commands, snapshot(9)])
+        await append(body);
+      const events = await new JournalCampaignEventStore(
+        new SQLiteEventJournal<ICampaignJournalEnvelope>(db()),
+      ).getEvents(ID, 0);
+      const latest = readCampaignJournalState(db(), ID);
+      for (let through = 1; through <= events.length; through += 1)
+        expect(readCampaignJournalState(db(), ID, through)).toEqual(
+          replayCampaignEvents(ID, events.slice(0, through)),
+        );
+      expect(readCampaignJournalState(db(), ID)).toEqual(latest);
     });
 
     it('replays a journal with no snapshot from its first event', async () => {

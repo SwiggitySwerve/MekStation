@@ -2,10 +2,6 @@
  * Contact Repository
  *
  * Handles persistence of vault contacts to SQLite.
- *
- * EXCLUDED REPOSITORIES (Not Pure CRUD):
- * - PilotRepository: Has domain-specific methods (addAbility, addXp)
- * - UnitRepository: Has versioning and snapshot logic (not standard CRUD)
  */
 
 import type { IContact, IStoredContact } from '@/types/vault';

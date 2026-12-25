@@ -19,10 +19,9 @@ const BV_IMBALANCE_WARNING_THRESHOLD = 0.2;
 
 /**
  * Per-side cap on units. Phase 1 spec § 2.1 fixes this at 2 per side
- * for the canonical 2v2 skirmish; the prop allows future scenarios to
- * widen it without rewriting the launcher.
+ * for the canonical 2v2 skirmish.
  */
-const DEFAULT_SLOTS_PER_SIDE = 2;
+const SLOTS_PER_SIDE = 2;
 
 interface SkirmishLauncherProps {
   encounterId: string;
@@ -40,8 +39,6 @@ interface SkirmishLauncherProps {
   isLaunching?: boolean;
   /** A setting is still being saved: a battle would start with the old one. */
   isSaving?: boolean;
-  /** Optional override for slots per side. Defaults to 2 (Phase 1). */
-  slotsPerSide?: number;
 }
 
 /**
@@ -67,7 +64,6 @@ export function SkirmishLauncher({
   onLaunch,
   isLaunching = false,
   isSaving = false,
-  slotsPerSide = DEFAULT_SLOTS_PER_SIDE,
 }: SkirmishLauncherProps): React.ReactElement {
   const config: ISkirmishLaunchConfig = {
     encounterId,
@@ -102,7 +98,7 @@ export function SkirmishLauncher({
         <UnitPicker
           side="player"
           title="Player Force Roster"
-          maxUnits={slotsPerSide}
+          maxUnits={SLOTS_PER_SIDE}
           selectedUnits={playerUnits}
           onAdd={onAddPlayerUnit}
           onRemove={onRemovePlayerUnit}
@@ -110,7 +106,7 @@ export function SkirmishLauncher({
         <UnitPicker
           side="opponent"
           title="Opponent Force Roster"
-          maxUnits={slotsPerSide}
+          maxUnits={SLOTS_PER_SIDE}
           selectedUnits={opponentUnits}
           onAdd={onAddOpponentUnit}
           onRemove={onRemoveOpponentUnit}
@@ -140,7 +136,7 @@ export function SkirmishLauncher({
         radius={mapConfig.radius}
         preset={mapConfig.terrain}
         board={mapConfig.board}
-        unitsPerSide={slotsPerSide}
+        unitsPerSide={SLOTS_PER_SIDE}
       />
 
       {showBvWarning && (
@@ -167,12 +163,7 @@ export function SkirmishLauncher({
       <div className="flex justify-end">
         <button
           type="button"
-          onClick={() => {
-            if (validationError || isLaunching) {
-              return;
-            }
-            onLaunch(config);
-          }}
+          onClick={() => onLaunch(config)}
           disabled={validationError !== null || isLaunching || isSaving}
           title={
             validationError

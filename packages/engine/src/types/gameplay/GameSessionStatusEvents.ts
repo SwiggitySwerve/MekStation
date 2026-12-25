@@ -1,6 +1,5 @@
 /**
  * Game session status and aggregate event payloads
- * Extracted from GameSessionInterfaces.ts to keep focused type modules under the lint line cap.
  */
 
 import type { MechCrewRole } from '@/types/pilot/MechCrewType';
@@ -87,8 +86,7 @@ import type {
 import type { IRepresentedMinefieldState } from './GameSessionStateTypes';
 import type { Facing } from './HexGridInterfaces';
 import type { IHexCoordinate } from './HexGridInterfaces';
-// Wave 8 PR-K4: indirect-fire dispatch events. Payloads extracted to
-// IndirectFireInterfaces.ts (PR-types-split G9).
+// Indirect-fire dispatch events.
 import type {
   IIndirectFireForwardObserverPayload,
   IIndirectFireNarcOverridePayload,
@@ -103,27 +101,21 @@ export interface IShutdownCheckPayload {
   readonly roll: number;
   readonly shutdownOccurred: boolean;
   /**
-   * Per `add-combat-fidelity-suite` Phase 4 (`combat-resolution` delta —
-   * Heat Lifecycle Events): `true` when `heatLevel >= 30` so consumers
-   * can distinguish auto-shutdown (no roll possible) from a 14-29 heat
-   * shutdown check that the pilot was given a chance to avoid. Optional
-   * for backward compat with pre-P4 emitters.
+   * `true` when `heatLevel >= 30` so consumers can distinguish auto-shutdown
+   * (no roll possible) from a 14-29 heat shutdown check that the pilot was
+   * given a chance to avoid. Optional for events recorded before it existed.
    */
   readonly automatic?: boolean;
-  /**
-   * Per `add-authoritative-roll-arbitration` (Wave 3a): the two d6 that
-   * compose `roll`. OPTIONAL.
-   */
+  /** The two d6 that compose `roll`. OPTIONAL. */
   readonly rolls?: readonly number[];
 }
 
 /**
- * Per `add-combat-fidelity-suite` Phase 4 (`combat-resolution` delta —
- * Heat Lifecycle Events): emitted when a unit's heat crosses one of
- * the canonical Total Warfare thresholds (5 / 8 / 13 / 14 / 15 / 17 /
- * 19 / 23 / 24 / 25 / 28 / 30). The runner emits one event per
- * threshold the unit's NEW heat meets, in ascending threshold order,
- * so consumers can render every effect that just became active.
+ * Emitted when a unit's heat crosses one of the canonical Total Warfare
+ * thresholds (5 / 8 / 13 / 14 / 15 / 17 / 19 / 23 / 24 / 25 / 28 / 30). The
+ * runner emits one event per threshold the unit's NEW heat meets, in ascending
+ * threshold order, so consumers can render every effect that just became
+ * active.
  *
  * `effect` is a coarse classification (movement penalty, attack
  * penalty, shutdown gates, pilot heat damage, ammo-explosion warning)
@@ -134,11 +126,6 @@ export interface IShutdownCheckPayload {
  * threshold was met. `HeatGenerated` and `HeatDissipated` still fire
  * unconditionally (per spec scenario "Heat phase events fire even
  * when heat is zero").
- *
- * Covers:
- *   Heat Lifecycle Events
- *     "`HeatEffectApplied { unitId, threshold, effect }` MUST fire
- *      when crossing thresholds at 5 / 10 / 15 / 20 / 25 / 30".
  */
 export interface IHeatEffectAppliedPayload {
   readonly unitId: string;
@@ -172,10 +159,7 @@ export interface IStartupAttemptPayload {
   readonly targetNumber: number;
   readonly roll: number;
   readonly success: boolean;
-  /**
-   * Per `add-authoritative-roll-arbitration` (Wave 3a): the two d6 that
-   * compose `roll`. OPTIONAL.
-   */
+  /** The two d6 that compose `roll`. OPTIONAL. */
   readonly rolls?: readonly number[];
 }
 
@@ -286,17 +270,15 @@ export interface ISpottingDeclaredPayload {
 }
 
 /**
- * Per `integrate-damage-pipeline`: a location's internal structure has
- * reached zero. `cascadedTo` is set when the destruction triggered a
- * linked-location destruction (e.g., LT destroyed → LA also destroyed).
+ * A location's internal structure has reached zero. `cascadedTo` is set when
+ * the destruction triggered a linked-location destruction (e.g., LT destroyed →
+ * LA also destroyed).
  *
- * Per `add-combat-fidelity-suite` Phase 2 (`combat-resolution` /
- * `damage-system` deltas): `viaTransfer` distinguishes direct
- * destruction (`false` — the shot landed on this location and zeroed
- * armor + structure) from cascade destruction (`true` — residual damage
- * flowed in from a previous destroyed location in the transfer chain).
- * Optional for backward compatibility with pre-P2 emitters; new
- * `weaponAttack.ts` emissions always populate it.
+ * `viaTransfer` distinguishes direct destruction (`false` — the shot landed on
+ * this location and zeroed armor + structure) from cascade destruction (`true`
+ * — residual damage flowed in from a previous destroyed location in the
+ * transfer chain). Optional for events recorded before it existed;
+ * new `weaponAttack.ts` emissions always populate it.
  */
 export interface ILocationDestroyedPayload {
   readonly unitId: string;
@@ -316,10 +298,9 @@ export interface ILocationBreachedPayload {
 }
 
 /**
- * Per `integrate-damage-pipeline`: damage has transferred from a
- * destroyed `fromLocation` to its canonical `toLocation`. Multiple
- * events may fire in sequence for a single shot (arm → side torso →
- * center torso, etc.).
+ * Damage has transferred from a destroyed `fromLocation` to its canonical
+ * `toLocation`. Multiple events may fire in sequence for a single shot (arm →
+ * side torso → center torso, etc.).
  */
 export interface ITransferDamagePayload {
   readonly unitId: string;
@@ -329,10 +310,9 @@ export interface ITransferDamagePayload {
 }
 
 /**
- * Per `integrate-damage-pipeline`: a critical-hit roll destroyed a
- * specific component at `slotIndex` in `location`. `componentType`
- * names the broad class (engine / gyro / weapon / heat sink / etc.)
- * so UI consumers can pick the right icon without parsing
+ * A critical-hit roll destroyed a specific component at `slotIndex` in
+ * `location`. `componentType` names the broad class (engine / gyro / weapon /
+ * heat sink / etc.) so UI consumers can pick the right icon without parsing
  * `componentName`.
  */
 export interface IComponentDestroyedPayload {
@@ -347,21 +327,11 @@ export interface IComponentDestroyedPayload {
 /**
  * `CriticalHit` event payload.
  *
- * Per `add-combat-fidelity-suite` Phase 3 (`combat-resolution` delta):
- * the runner emits one `CriticalHit` per resolved critical-hit slot
- * (carrying `component`, `count: 1`, `location`, plus the attacker
- * id as `sourceUnitId`). Legacy session-side emitters that surface
- * crits per component may continue to emit the same shape — the
- * payload's `component` and `count` fields are both optional so
- * either producer's omission stays compatible.
- *
- * Discriminated-union members tolerate either field combination per
- * P2's additive pattern; tests assert on the field they care about.
- *
- * Covers:
- *   Critical Hit Events Emitted by Runner
- *     "the event log MUST contain `CriticalHit { unitId, location: 'CT',
- *     count: 1 }`"
+ * The runner emits one `CriticalHit` per resolved critical-hit slot (carrying
+ * `component`, `count: 1`, `location`, plus the attacker id as `sourceUnitId`).
+ * Legacy session-side emitters that surface crits per component may continue to
+ * emit the same shape — the payload's `component` and `count` fields are both
+ * optional so either producer's omission stays compatible.
  */
 export interface ICriticalHitPayload {
   readonly unitId: string;
@@ -389,11 +359,11 @@ export interface ICriticalHitPayload {
 }
 
 /**
- * Per `wire-bot-ai-helpers-and-capstone`: bot-controlled unit has crossed
- * its retreat threshold and committed to disengage. Carries the resolved
- * concrete edge so subsequent move scoring (via `scoreRetreatMove`) can
- * compute progress toward it. `reason` distinguishes structural-loss
- * triggers from through-armor-crit triggers for replay / UI consumers.
+ * Bot-controlled unit has crossed its retreat threshold and committed to
+ * disengage. Carries the resolved concrete edge so subsequent move scoring (via
+ * `scoreRetreatMove`) can compute progress toward it. `reason` distinguishes
+ * structural-loss triggers from through-armor-crit triggers for replay / UI
+ * consumers.
  */
 export interface IRetreatTriggeredPayload {
   readonly unitId: string;
@@ -402,12 +372,11 @@ export interface IRetreatTriggeredPayload {
 }
 
 /**
- * Per `add-bot-retreat-behavior` § 7: a retreating bot unit has reached a
- * hex on its locked `retreatTargetEdge`. The unit withdraws from the
- * battlefield — victory-check treats it as no-longer-participating but
- * post-battle summaries can distinguish withdrawal from combat destruction
- * via the `hasRetreated` flag on `IUnitGameState`. `turn` is the game
- * turn on which the retreat completed, for replay consumers.
+ * A retreating bot unit has reached a hex on its locked `retreatTargetEdge`.
+ * The unit withdraws from the battlefield — victory-check treats it as
+ * no-longer-participating but post-battle summaries can distinguish withdrawal
+ * from combat destruction via the `hasRetreated` flag on `IUnitGameState`.
+ * `turn` is the game turn on which the retreat completed, for replay consumers.
  */
 export interface IUnitRetreatedPayload {
   readonly unitId: string;
@@ -458,9 +427,8 @@ export interface INeuralInterfaceStateChangedPayload {
 }
 
 /**
- * Per `add-vehicle-combat-behavior` §4: emitted when a vehicle hit
- * triggers a motive-damage roll. Carries the consumed 2d6, the severity
- * outcome, and the resulting MP penalty.
+ * Emitted when a vehicle hit triggers a motive-damage roll. Carries the
+ * consumed 2d6, the severity outcome, and the resulting MP penalty.
  */
 export interface IMotiveDamagedPayload {
   readonly unitId: string;
@@ -474,9 +442,9 @@ export interface IMotiveDamagedPayload {
 }
 
 /**
- * Per `add-vehicle-combat-behavior` §4: emitted after motive damage has
- * been applied to the running combat state. Consumers such as the move
- * pathfinder use this to invalidate cached reachability.
+ * Emitted after motive damage has been applied to the running combat state.
+ * Consumers such as the move pathfinder use this to invalidate cached
+ * reachability.
  */
 export interface IMotivePenaltyAppliedPayload {
   readonly unitId: string;
@@ -486,7 +454,7 @@ export interface IMotivePenaltyAppliedPayload {
 }
 
 /**
- * Per `add-vehicle-combat-behavior` §4/§5: vehicle has become immobilized
+ * Vehicle has become immobilized
  * (natural 12, Wheeled/Hover "heavy" aggravation, rotor kill, or two
  * engine hits).
  */
@@ -501,9 +469,8 @@ export interface IVehicleImmobilizedPayload {
 }
 
 /**
- * Per `add-vehicle-combat-behavior` §6: a vehicle turret has been locked
- * (either primary or secondary). A locked turret fires in the chassis
- * Front arc only.
+ * A vehicle turret has been locked (either primary or secondary). A locked
+ * turret fires in the chassis Front arc only.
  */
 export interface ITurretLockedPayload {
   readonly unitId: string;
@@ -511,8 +478,8 @@ export interface ITurretLockedPayload {
 }
 
 /**
- * Per `add-vehicle-combat-behavior` §6: Crew Stunned crit effect. The
- * vehicle skips `phasesStunned` upcoming phases (movement + weapon).
+ * Crew Stunned crit effect. The vehicle skips `phasesStunned` upcoming phases
+ * (movement + weapon).
  */
 export interface IVehicleCrewStunnedPayload {
   readonly unitId: string;
@@ -520,9 +487,8 @@ export interface IVehicleCrewStunnedPayload {
 }
 
 /**
- * Per `add-vehicle-combat-behavior` §7: VTOL rotor damage triggered a
- * crash check. Carries the altitude at the trigger time and the
- * resulting fall damage.
+ * VTOL rotor damage triggered a crash check. Carries the altitude at the
+ * trigger time and the resulting fall damage.
  *
  * Battles recorded before `result` existed reported 10 × altitude and applied
  * none of it; their events still change nothing.
@@ -542,11 +508,10 @@ export interface IVTOLCrashCheckPayload {
 }
 
 /**
- * Per `add-combat-morale-and-withdrawal` (D8): emitted when a side's
- * in-battle `battleMorale` changes. The shift is a deterministic, pure
- * function of the combat-event log, so replaying the log reconstructs
- * morale exactly. `cause` is a short human-readable label for replay /
- * UI consumers (e.g. `'enemy unit destroyed'`).
+ * Emitted when a side's in-battle `battleMorale` changes. The shift is a
+ * deterministic, pure function of the combat-event log, so replaying the log
+ * reconstructs morale exactly. `cause` is a short human-readable label for
+ * replay / UI consumers (e.g. `'enemy unit destroyed'`).
  */
 export interface IMoraleShiftedPayload {
   readonly side: GameSide;
@@ -557,11 +522,10 @@ export interface IMoraleShiftedPayload {
 }
 
 /**
- * Per `add-combat-morale-and-withdrawal` (D8): emitted when a unit is
- * flagged to withdraw. `declaredBy: 'player'` is a human-declared
- * withdrawal; `declaredBy: 'forced'` is the Forced Withdrawal rule
- * auto-withdrawing the unit. `edge` is the map edge the unit will
- * head toward and exit via the existing `UnitRetreated` machinery.
+ * Emitted when a unit is flagged to withdraw. `declaredBy: 'player'` is a
+ * human-declared withdrawal; `declaredBy: 'forced'` is the Forced Withdrawal
+ * rule auto-withdrawing the unit. `edge` is the map edge the unit will head
+ * toward and exit via the existing `UnitRetreated` machinery.
  */
 export interface IWithdrawalDeclaredPayload {
   readonly unitId: string;
@@ -571,11 +535,10 @@ export interface IWithdrawalDeclaredPayload {
 }
 
 /**
- * Per `add-combat-morale-and-withdrawal` (D8): emitted by the
- * end-of-phase Forced Withdrawal check for each unit it compels to
- * withdraw. `reason` distinguishes a broken-side-morale trigger from a
- * crippled-unit trigger. Always paired with a `WithdrawalDeclared`
- * event (`declaredBy: 'forced'`) for the same unit.
+ * Emitted by the end-of-phase Forced Withdrawal check for each unit it compels
+ * to withdraw. `reason` distinguishes a broken-side-morale trigger from a
+ * crippled-unit trigger. Always paired with a `WithdrawalDeclared` event
+ * (`declaredBy: 'forced'`) for the same unit.
  */
 export interface IForcedWithdrawalTriggeredPayload {
   readonly unitId: string;
@@ -992,7 +955,7 @@ export type GameEventPayload =
   | IUnitControlChangedPayload
   | IUnitRevealedPayload
   | IGmCorrectionAppliedPayload
-  // Wave 8 PR-K4: indirect-fire dispatch events.
+  // Indirect-fire dispatch events.
   | IIndirectFireSpotterSelectedPayload
   | IIndirectFireSpotterLostPayload
   | IIndirectFireForwardObserverPayload

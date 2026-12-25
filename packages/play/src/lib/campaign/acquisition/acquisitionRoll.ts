@@ -1,12 +1,3 @@
-/**
- * Acquisition Roll Calculator
- *
- * Core mechanics for acquisition rolls:
- * - Target number calculation with modifier stacking
- * - 2d6 roll generation with injectable random for testing
- * - Complete acquisition roll with success/failure determination
- */
-
 import {
   type AvailabilityRating,
   REGULAR_PART_TN,

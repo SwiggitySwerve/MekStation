@@ -167,6 +167,7 @@ describe('service record', () => {
       xp: 23,
     });
     openService('Bo');
+    expect(screen.getByText(/As in MekHQ/)).toBeInTheDocument();
     fireEvent.click(
       screen.getByRole('button', { name: 'Train to Regular (20 XP)' }),
     );

@@ -29,18 +29,11 @@ import {
 import { resolvePendingPSRs } from '@/utils/gameplay/gameSessionPSR';
 import { resolvePhysicalAttack } from '@/utils/gameplay/physicalAttacks/resolution';
 import { createRecoveredGridFromSession } from '@/utils/gameplay/sessionTerrain';
-import {
-  buildWeaponAttackAttackerToHitState,
-  buildWeaponAttackTargetToHitState,
-} from '@/utils/gameplay/toHit';
-import {
-  buildToHitForecast,
-  getTwoD6HitProbability,
-  weaponToForecastInput,
-} from '@/utils/gameplay/toHit/forecast';
+import { getTwoD6HitProbability } from '@/utils/gameplay/toHit/forecast';
 
 import { toAIUnitState } from '../GameEngine.helpers';
 import { catalogBattle } from './catalogBattle';
+import { composerPreview } from './composerPreview';
 import { recordEvent } from './recordEvent';
 import { hasFallen, hasShutDown } from './unitCircumstances';
 
@@ -180,12 +173,7 @@ describe('Natural Aptitude: Gunnery', () => {
     const odds = (pilot: object) => {
       const { battle, laser } = laserBattle(pilot);
       const { units } = battle.session.getSession().currentState;
-      const [row] = buildToHitForecast(
-        buildWeaponAttackAttackerToHitState(units.attacker, 4, laser),
-        buildWeaponAttackTargetToHitState(units.target, false),
-        [weaponToForecastInput(laser)],
-        3,
-      );
+      const row = composerPreview(battle, laser);
       const computer = estimateAIAttackToHit(
         toAIUnitState(units.attacker, battle.attacker.weapons, 4),
         toAIUnitState(units.target, battle.target.weapons, 4),
@@ -195,9 +183,9 @@ describe('Natural Aptitude: Gunnery', () => {
     };
     const plain = odds({});
     const better = odds(gunner);
-    const target = better.row.finalToHit;
+    const target = Number(better.row.toHit);
 
-    expect(better.row.finalToHit).toBe(plain.row.finalToHit);
+    expect(target).toBe(plain.row.toHit);
     expect(plain.row.hitProbability).toBe(getTwoD6HitProbability(target));
     expect(better.row.hitProbability).toBe(
       Math.round(bestTwoOfThree(target) * 100),
