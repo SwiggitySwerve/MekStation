@@ -27,7 +27,7 @@ export function SeatPilotDialog({
 }: {
   /** "Alpha 1". */
   readonly seat: string;
-  readonly row: IMatchRosterSeatRow;
+  readonly row: Pick<IMatchRosterSeatRow, 'savedPilot' | 'typed'>;
   readonly savedPilots: readonly IPilot[];
   /** Ids of the pilots other seats have. */
   readonly taken: ReadonlySet<string>;

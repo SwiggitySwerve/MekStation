@@ -1,5 +1,6 @@
 /**
- * What kind of battle it is. The units come on the next page, so this form
+ * What kind of battle it is. The units come on the next page, or in the lobby
+ * with hidden information, so this form
  * has the same height for every team size.
  *
  * Sizes come from the layout table the server seats players by, and the
@@ -33,6 +34,7 @@ import {
 } from '@/types/multiplayer/Lobby';
 import {
   canHideInformation,
+  hidesInformation,
   HIDDEN_INFORMATION_HELP,
   HIDDEN_INFORMATION_NEEDS_TWO_SIDES,
   HIDDEN_INFORMATION_OPTIONS,
@@ -56,7 +58,7 @@ import { teamSize } from './teamSize';
 export interface ICreateMatchFormProps {
   readonly draft: IMatchDraft;
   readonly onChange: (patch: Partial<IMatchDraft>) => void;
-  /** Goes on to the units. */
+  /** Goes on to the units, or creates the match when they come later. */
   readonly onSubmit: () => void;
   readonly busy?: boolean;
   readonly error?: string | null;
@@ -248,7 +250,7 @@ export function CreateMatchForm({
         fullWidth
         disabled={busy}
       >
-        Choose Units
+        {hidesInformation(draft) ? 'Create Match' : 'Choose Units'}
       </Button>
     </form>
   );

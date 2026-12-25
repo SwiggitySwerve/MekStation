@@ -97,12 +97,21 @@ describe('CreateMatchForm', () => {
     });
   });
 
+  it('creates the match at once when the players choose in the lobby', () => {
+    renderForm({ hiddenInformation: 'exact' });
+    expect(screen.getByRole('button', { name: 'Create Match' })).toBeEnabled();
+    expect(
+      screen.getByText(/Each player chooses their own unit in the lobby/),
+    ).toBeVisible();
+  });
+
   it('hides nothing in a free-for-all, and says so', () => {
     renderForm({ layout: 'ffa-3', hiddenInformation: 'exact' });
     const select = screen.getByLabelText('Hidden Information');
     expect(select).toBeDisabled();
     expect(select).toHaveValue('');
     expect(screen.getByText(/Not available in a free-for-all/)).toBeVisible();
+    expect(screen.getByRole('button', { name: 'Choose Units' })).toBeEnabled();
   });
 
   it('has no objective in a free-for-all, and says so', () => {

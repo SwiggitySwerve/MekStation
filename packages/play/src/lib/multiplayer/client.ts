@@ -530,6 +530,9 @@ const SERVER_MESSAGE_HANDLERS: Record<
     );
     emit('event', message);
   },
+  OwnPicks: ({ message, emit }) => {
+    emit('event', message);
+  },
   MatchPaused: ({ message, emit }) => {
     emit('event', message);
   },

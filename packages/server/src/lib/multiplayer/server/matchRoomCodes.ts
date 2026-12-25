@@ -37,6 +37,8 @@ export function patchMatchMeta(
           ? !isDeepStrictEqual(before.config, patch.config)
           : Object.hasOwn(patch.config, 'houseRules')))) ||
     (before.config.houseRules &&
+      // A lobby whose players choose their own units names them at the launch.
+      before.unitBootstrap !== undefined &&
       Object.hasOwn(patch, 'unitBootstrap') &&
       !isDeepStrictEqual(before.unitBootstrap, patch.unitBootstrap))
   )
