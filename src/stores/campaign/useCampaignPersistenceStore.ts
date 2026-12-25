@@ -141,6 +141,11 @@ export type CampaignPersistenceSaveResult =
        * later save can still persist them. Absent for every other error.
        */
       readonly refusal?: ICampaignSaveRefusal;
+      /**
+       * The server gave no answer, so it may have stored the save. The change
+       * is kept, and saving it again stores it at most once.
+       */
+      readonly unanswered?: boolean;
     };
 
 interface CampaignPersistenceActions {
@@ -606,6 +611,15 @@ function deserializeCampaignRecord(record: SerializedCampaign): ICampaign {
 /** A save that got no answer, or a status a later attempt can get past. */
 class RetryableSaveError extends Error {}
 
+/** No answer, or only a part of one: the server may have stored the save. */
+class UnansweredSaveError extends RetryableSaveError {}
+
+function saveUnanswered(error: unknown): never {
+  throw new UnansweredSaveError(
+    error instanceof Error ? error.message : 'save failed',
+  );
+}
+
 type SaveAttemptResult =
   | { readonly status: 'saved'; readonly record: SerializedCampaign }
   | { readonly status: 'refused'; readonly refusal: ICampaignSaveRefusal }
@@ -741,11 +755,7 @@ async function putLiveCampaign(
             : undefined,
       }),
     },
-  ).catch((error: unknown) => {
-    throw new RetryableSaveError(
-      error instanceof Error ? error.message : 'save failed',
-    );
-  });
+  ).catch(saveUnanswered);
   if (response.status === 409) {
     const { record, conflict } = readConflictBody(await response.json());
     // Another window saved this very change first: nothing is left to choose.
@@ -776,7 +786,7 @@ async function putLiveCampaign(
   }
   return {
     status: 'saved',
-    record: (await response.json()) as SerializedCampaign,
+    record: (await response.json().catch(saveUnanswered)) as SerializedCampaign,
   };
 }
 
@@ -1073,7 +1083,12 @@ async function runSave(
         );
       }
     }
-    return { status: 'error', errorMessage: message };
+    return {
+      status: 'error',
+      errorMessage: message,
+      ...(retries &&
+        error instanceof UnansweredSaveError && { unanswered: true }),
+    };
   }
 }
 

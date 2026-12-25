@@ -5,6 +5,7 @@
 import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 
 import ForceDetailPage from '@/pages-modules/gameplay/forces/detail/ForceDetailPage';
+import { resetEncounterRepository } from '@/services/encounter/EncounterRepository';
 import {
   getForceRepository,
   resetForceRepository,
@@ -25,7 +26,7 @@ import { useForceStore } from '@/stores/useForceStore';
 import { ForcePosition, ForceType, type IForce } from '@/types/force';
 import { DEFAULT_PILOT_SKILLS, PilotType } from '@/types/pilot';
 
-import { appFetch } from './storeApi.test-helpers';
+import { appFetch, cutNextChange, skipPauses } from './storeApi.test-helpers';
 
 const ATLAS = 'atlas-as7-d';
 const LOCUST = 'locust-lct-1v';
@@ -112,6 +113,7 @@ let ada: string;
 let bo: string;
 
 beforeEach(async () => {
+  resetEncounterRepository();
   resetForceService();
   resetForceRepository();
   resetPilotRepository();
@@ -133,46 +135,92 @@ beforeEach(async () => {
 });
 
 afterEach(() => {
+  jest.restoreAllMocks();
   global.fetch = realFetch;
   resetSQLiteService();
 });
 
+const slot = (force: IForce, index: number) => force.assignments[index].id;
+
+const CHANGES: readonly [string, () => Promise<boolean>][] = [
+  ['assign a pilot', () => store().assignPilot(slot(alpha, 1), bo)],
+  ['assign a unit', () => store().assignUnit(slot(alpha, 1), LOCUST)],
+  ['assign both', () => store().assignPilotAndUnit(slot(alpha, 1), bo, LOCUST)],
+  ['clear a slot', () => store().clearAssignment(slot(alpha, 0))],
+  [
+    'swap within a force',
+    () => store().swapAssignments(slot(alpha, 0), slot(alpha, 1)),
+  ],
+  [
+    'swap between two forces',
+    () => store().swapAssignments(slot(alpha, 0), slot(bravo, 1)),
+  ],
+  [
+    'set a position',
+    () =>
+      store().setAssignmentPosition(slot(alpha, 1), ForcePosition.Executive),
+  ],
+  ['make another slot lead', () => store().promoteToLead(slot(alpha, 1))],
+  ['rename', () => store().updateForce(alpha.id, { name: 'Alpha Prime' })],
+];
+
+describe('a change whose answer is lost', () => {
+  const MORE: readonly [string, () => Promise<unknown>][] = [
+    ...CHANGES,
+    [
+      'move to another parent',
+      () => store().updateForce(bravo.id, { parentId: null }),
+    ],
+    ['delete', () => store().deleteForce(bravo.id)],
+  ];
+
+  it.each(MORE)(
+    '%s: stored, so it is shown and not sent again',
+    async (_n, change) => {
+      const { changes } = cutNextChange(true);
+      const before = getForceService().getAllForces();
+      const result = await change();
+
+      expect(getForceService().getAllForces()).not.toEqual(before);
+      expect(result).toBeTruthy();
+      expect(changes).toHaveLength(1);
+      expect(store()).toMatchObject({ error: null, isLoading: false });
+      expectStoreIsFresh();
+    },
+  );
+
+  it.each(MORE)(
+    '%s: never arrived, so it can be made again',
+    async (_n, change) => {
+      const { changes } = cutNextChange(false);
+      const before = getForceService().getAllForces();
+
+      expect(await change()).toBeFalsy();
+      expect(getForceService().getAllForces()).toEqual(before);
+      expect(store().error).toMatch(/lost before the change was stored/);
+      expectStoreIsFresh();
+
+      expect(await change()).toBeTruthy();
+      expect(changes).toHaveLength(2);
+      expectStoreIsFresh();
+    },
+  );
+});
+
 describe('one change in the store', () => {
-  const slot = (force: IForce, index: number) => force.assignments[index].id;
+  it.each(CHANGES)(
+    '%s: no list request, nothing stale',
+    async (_name, change) => {
+      const before = store().forces;
 
-  it.each<[string, () => Promise<boolean>]>([
-    ['assign a pilot', () => store().assignPilot(slot(alpha, 1), bo)],
-    ['assign a unit', () => store().assignUnit(slot(alpha, 1), LOCUST)],
-    [
-      'assign both',
-      () => store().assignPilotAndUnit(slot(alpha, 1), bo, LOCUST),
-    ],
-    ['clear a slot', () => store().clearAssignment(slot(alpha, 0))],
-    [
-      'swap within a force',
-      () => store().swapAssignments(slot(alpha, 0), slot(alpha, 1)),
-    ],
-    [
-      'swap between two forces',
-      () => store().swapAssignments(slot(alpha, 0), slot(bravo, 1)),
-    ],
-    [
-      'set a position',
-      () =>
-        store().setAssignmentPosition(slot(alpha, 1), ForcePosition.Executive),
-    ],
-    ['make another slot lead', () => store().promoteToLead(slot(alpha, 1))],
-    ['rename', () => store().updateForce(alpha.id, { name: 'Alpha Prime' })],
-  ])('%s: no list request, nothing stale', async (_name, change) => {
-    const before = store().forces;
+      expect(await change()).toBe(true);
 
-    expect(await change()).toBe(true);
-
-    expect(listRequests()).toBe(0);
-    expect(store().forces).not.toEqual(before);
-    expect(store().isLoading).toBe(false);
-    expectStoreIsFresh();
-  });
+      expect(listRequests()).toBe(0);
+      expect(store().forces).not.toEqual(before);
+      expect(store().isLoading).toBe(false);
+      expectStoreIsFresh();
+    },
+  );
 
   it('changes the totals of the child force and not of its parent', async () => {
     const parentStats = store().getForce(alpha.id)!.stats;
@@ -358,13 +406,14 @@ describe('one change on the force page', () => {
       if (init?.method === 'PUT') throw new TypeError('Failed to fetch');
       return answer;
     });
+    skipPauses();
 
     await pickBoForSlotTwo();
 
     await waitFor(() =>
       expect(mockToast).toHaveBeenCalledWith({
-        message: 'Failed to assign pilot',
-        variant: 'error',
+        message: 'Pilot assigned successfully',
+        variant: 'success',
       }),
     );
     expect(screen.getByText('Bo')).toBeInTheDocument();
@@ -376,21 +425,28 @@ describe('one change on the force page', () => {
     connect(async () => {
       throw new TypeError('Failed to fetch');
     });
+    skipPauses();
     await pickBoForSlotTwo();
-    await waitFor(() => expect(mockToast).toHaveBeenCalled());
     expect(
-      screen.getByText(
-        'The forces could not be loaded. Check that MekStation is running, then try again.',
+      await screen.findByText(
+        'The server did not answer. Checking what was stored…',
       ),
     ).toBeInTheDocument();
     expect(screen.getByText('Ada')).toBeInTheDocument();
+    expect(mockToast).not.toHaveBeenCalled();
     expectStoreIsFresh();
 
     connect();
+    await waitFor(() =>
+      expect(mockToast).toHaveBeenCalledWith({
+        message: 'Failed to assign pilot',
+        variant: 'error',
+      }),
+    );
     await pickBoForSlotTwo();
 
     expect(await screen.findByText('Bo')).toBeInTheDocument();
-    expect(screen.queryByText('Failed to fetch')).not.toBeInTheDocument();
+    expect(screen.queryByText(/did not answer/)).not.toBeInTheDocument();
     expectStoreIsFresh();
   });
 });

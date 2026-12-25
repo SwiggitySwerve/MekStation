@@ -2,13 +2,18 @@
  * Commit a unit joining or leaving the campaign: roster, forces and campaign
  * change together, are saved, and all go back when the save is refused.
  */
+import { NoAnswerError, untilAnswered } from '@/utils/loadJson';
+
 import type {
   CampaignGet,
   CampaignSet,
   CampaignStore,
 } from './useCampaignStore.types';
 
-import { useCampaignPersistenceStore } from './useCampaignPersistenceStore';
+import {
+  type CampaignPersistenceSaveResult,
+  useCampaignPersistenceStore,
+} from './useCampaignPersistenceStore';
 import { useCampaignRosterStore } from './useCampaignRosterStore';
 
 function commitRosterChangeAction(
@@ -96,9 +101,20 @@ function commitRosterChangeAction(
       // Cache writes that can fail happen before the acknowledged server write.
       set({ campaign: nextCampaign });
       useCampaignPersistenceStore.getState().markDirty();
-      const result = await useCampaignPersistenceStore
-        .getState()
-        .saveCampaign();
+      // Without an answer the server may have stored the trade. Taking it back
+      // here would then leave the two with different money for good.
+      const result = await untilAnswered(
+        async (): Promise<CampaignPersistenceSaveResult> => {
+          if (get().campaign?.id !== expected.id) return { status: 'skipped' };
+          const saved = await useCampaignPersistenceStore
+            .getState()
+            .saveCampaign();
+          if (saved.status === 'error' && saved.unanswered)
+            throw new NoAnswerError('The campaign could not be saved');
+          return saved;
+        },
+        () => undefined,
+      );
       if (result.status !== 'saved') {
         rollback();
         return {

@@ -6,6 +6,7 @@ import '@testing-library/jest-dom';
 import { act, fireEvent, render, screen } from '@testing-library/react';
 import React from 'react';
 
+import { skipPauses } from '@/__tests__/integration/storeApi.test-helpers';
 import { getPilotRepository } from '@/services/pilots';
 import {
   drain,
@@ -25,7 +26,10 @@ import { CampaignPersonnelRole } from '@/types/campaign/enums/CampaignPersonnelR
 import { LeadershipSkill } from '../LeadershipSkill';
 
 beforeEach(resetDayWorld);
-afterEach(resetDayWorld);
+afterEach(() => {
+  jest.restoreAllMocks();
+  resetDayWorld();
+});
 
 const rosterEntry = (pilotId: string) =>
   useCampaignRosterStore
@@ -87,6 +91,7 @@ it('spends a pilot record’s experience for the next level', async () => {
 });
 
 it('gives the level when the record was charged but the answer was lost', async () => {
+  skipPauses();
   const world = await openWorld();
   getPilotRepository().addXp(world.pilotId, 100);
   await act(async () => {
@@ -106,9 +111,8 @@ it('gives the level when the record was charged but the answer was lost', async 
 
   let result: Awaited<ReturnType<typeof trainLeadership>> | undefined;
   await act(async () => {
-    const asked = trainLeadership(world.pilotId);
-    await drain(world.held);
-    result = await asked;
+    void trainLeadership(world.pilotId).then((given) => (result = given));
+    while (!result) await drain(world.held);
   });
 
   expect(result).toEqual({ applied: true });

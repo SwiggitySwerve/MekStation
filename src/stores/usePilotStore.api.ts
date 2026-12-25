@@ -20,7 +20,8 @@ import {
   PilotStatus,
   PilotType,
 } from '@/types/pilot';
-import { loadJson } from '@/utils/loadJson';
+import { loadJson, readJson, sendRequest } from '@/utils/loadJson';
+import { generateUUID } from '@/utils/uuid';
 
 import type {
   ListPilotsResponse,
@@ -40,6 +41,7 @@ import {
   keepUnsavedRecords,
   restoreUnsavedRecords,
 } from './unsavedPilotRecords';
+import { answerFrom, holds, sendOnce } from './utils/lostAnswer';
 
 /**
  * A pilot request not answered by then is aborted and fails like any other:
@@ -176,31 +178,30 @@ function showPilot(
 }
 
 /**
- * Read one pilot again and show them. False when the server could not be
- * asked. An answer that something overtook is not shown; the pilot is read
- * once more.
+ * Read one pilot again and show them; null when the server has none. Fails
+ * when the server does not answer. An answer that something overtook is not
+ * shown; the pilot is read once more.
  */
 async function readPilotAgain(
   id: string,
   set: PilotSetFn,
   get: PilotGetFn,
-): Promise<boolean> {
+): Promise<IPilot | null> {
+  const failed = 'The pilot could not be loaded';
   for (;;) {
     const before = findPilot(get, id);
     const read = startRead();
     try {
-      const response = await fetch(pilotPath(id), {
+      const response = await sendRequest(failed, pilotPath(id), {
         signal: AbortSignal.timeout(PILOT_REQUEST_TIMEOUT_MS),
       });
-      if (!response.ok && response.status !== 404) return false;
-      const pilot = response.ok
-        ? ((await response.json()) as { pilot: IPilot }).pilot
-        : null;
+      const pilot =
+        response.status === 404
+          ? null
+          : (await readJson<{ pilot: IPilot }>(failed, response)).pilot;
       if (findPilot(get, id) !== before) continue;
       showPilot(id, pilot, read, set, get);
-      return true;
-    } catch {
-      return false;
+      return pilot;
     } finally {
       readsInFlight.delete(read);
     }
@@ -216,12 +217,17 @@ export async function refreshPilotLogic(
   set: PilotSetFn,
   get: PilotGetFn,
 ): Promise<void> {
-  if (!(await readPilotAgain(id, set, get))) set({ error: NOT_REFRESHED });
+  await readPilotAgain(id, set, get).catch(() => set({ error: NOT_REFRESHED }));
 }
 
 /**
- * Send a change to one pilot and show the pilot the server returns. Throws
- * only when there is no answer; never because something failed after it.
+ * Send a change to one pilot and show the pilot the server returns. Fails only
+ * when nobody can say whether it was stored; never because something failed
+ * after it.
+ *
+ * When the answer is lost, the pilot is read again, as soon as the server
+ * answers, and `stored` tells whether the change is in it. The change itself
+ * is never sent twice.
  *
  * Nothing says in which order the server handled two requests that were out
  * together. So when anything touched the pilot in the vault while this one was
@@ -234,39 +240,64 @@ export async function refreshPilotLogic(
  * until it arrives `vaultLoaded` says the vault is not complete.
  */
 export async function sendPilotChange(
-  { id, path, init, removes = false }: IPilotChange,
+  { id, path, init, removes = false, stored }: IPilotChange,
   set: PilotSetFn,
   get: PilotGetFn,
 ): Promise<PilotChangeResponse> {
-  const before = id === undefined ? undefined : findPilot(get, id);
+  const before = findPilot(get, id);
   const read = startRead();
-  try {
+  let lost = false;
+  const send = async () => {
     const response = await fetch(path, init);
     const answer = (await response.json()) as PilotChangeResponse;
+    return { answer, status: response.status };
+  };
+  const readBack = async () => {
+    const now = await readPilotAgain(id, set, get);
+    const answer: PilotChangeResponse = answerFrom(stored(now, before));
+    return { answer, status: 200 };
+  };
+  try {
+    const { answer, status } = await sendOnce(send, readBack, (error) => {
+      lost = true;
+      set({ error });
+    });
+    if (lost) set({ error: null });
     const unknown =
-      response.status === 404 || answer.errorCode === PilotErrorCode.NotFound;
-    if (id !== undefined && unknown) {
-      await readPilotAgain(id, set, get);
+      status === 404 || answer.errorCode === PilotErrorCode.NotFound;
+    if (unknown) {
+      await readPilotAgain(id, set, get).catch(() => undefined);
       if (!findPilot(get, id))
         return { ...answer, error: 'This pilot has been deleted.' };
     }
-    const changedId = id ?? answer.id;
-    if (!answer.success || !changedId) return answer;
-    const held = findPilot(get, changedId);
-    const { pilot } = answer;
-    const overtaken = held !== before;
-    if (removes) showPilot(changedId, null, read, set, get);
-    else {
-      if (pilot && (!overtaken || (held && pilot.updatedAt > held.updatedAt)))
-        showPilot(changedId, pilot, read, set, get);
-      if (!pilot) await refreshPilotLogic(changedId, set, get);
-      else if (overtaken) await readPilotAgain(changedId, set, get);
-    }
+    if (!answer.success) return answer;
+    // What was read back is shown already.
+    if (!lost)
+      await showAnswer(answer, before, read, { id, removes }, set, get);
     if (!get().vaultLoaded && !listLoading()) void get().loadPilots();
     return answer;
   } finally {
     readsInFlight.delete(read);
   }
+}
+
+/** Show a stored change from its answer (see `sendPilotChange`). */
+async function showAnswer(
+  { id: answeredId, pilot }: PilotChangeResponse,
+  before: IPilot | undefined,
+  read: IPilotRead,
+  change: Pick<IPilotChange, 'id' | 'removes'>,
+  set: PilotSetFn,
+  get: PilotGetFn,
+): Promise<void> {
+  const id = answeredId ?? change.id;
+  if (change.removes) return showPilot(id, null, read, set, get);
+  const held = findPilot(get, id);
+  const overtaken = held !== before;
+  if (pilot && (!overtaken || (held && pilot.updatedAt > held.updatedAt)))
+    showPilot(id, pilot, read, set, get);
+  if (!pilot) await refreshPilotLogic(id, set, get);
+  else if (overtaken) await readPilotAgain(id, set, get).catch(() => undefined);
 }
 
 /**
@@ -282,7 +313,7 @@ export async function changePilot(
   set({ error: null });
   try {
     const answer = await sendPilotChange(change, set, get);
-    if (answer.success && (change.id ?? answer.id)) return answer;
+    if (answer.success) return answer;
     set({ error: answer.error || errorFallback });
   } catch (error) {
     set({ error: error instanceof Error ? error.message : errorFallback });
@@ -294,22 +325,29 @@ const pilotPath = (id: string): string => `/api/pilots/${id}`;
 
 /**
  * Shared POST-pilot helper. The three create flows (full / template /
- * random) only differ in the JSON body shape.
+ * random) only differ in the JSON body shape. The page names the new pilot,
+ * so it can ask for them when the answer is lost.
  */
 async function postCreatePilot(
-  body: unknown,
+  body: object,
   errorFallback: string,
   set: PilotSetFn,
   get: PilotGetFn,
 ): Promise<string | null> {
   set({ isLoading: true });
+  const newId = `pilot-${generateUUID()}`;
   const created = await changePilot(
-    { path: '/api/pilots', init: jsonRequest('POST', body) },
+    {
+      id: newId,
+      path: '/api/pilots',
+      init: jsonRequest('POST', { ...body, id: newId }),
+      stored: (now) => now !== null,
+    },
     errorFallback,
     set,
     get,
   );
-  const id = created?.id ?? null;
+  const id = created && (created.id ?? newId);
   set({ isLoading: listLoading(), ...(id && { selectedPilotId: id }) });
   return id;
 }
@@ -416,7 +454,12 @@ export async function updatePilotLogic(
   get: PilotGetFn,
 ): Promise<boolean> {
   const changed = await changePilot(
-    { id, path: pilotPath(id), init: jsonRequest('PUT', updates) },
+    {
+      id,
+      path: pilotPath(id),
+      init: jsonRequest('PUT', updates),
+      stored: (now) => holds(now, updates),
+    },
     'Failed to update pilot',
     set,
     get,
@@ -556,7 +599,13 @@ export async function deletePilotLogic(
   get: PilotGetFn,
 ): Promise<boolean> {
   const deleted = await changePilot(
-    { id, path: pilotPath(id), init: { method: 'DELETE' }, removes: true },
+    {
+      id,
+      path: pilotPath(id),
+      init: { method: 'DELETE' },
+      removes: true,
+      stored: (now) => now === null,
+    },
     'Failed to delete pilot',
     set,
     get,
