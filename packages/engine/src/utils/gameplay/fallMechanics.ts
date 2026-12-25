@@ -83,6 +83,10 @@ export function fallDirectionToArc(direction: FallDirection): FiringArc {
   }
 }
 
+/** The side a unit other than a 'Mech lands on, by its d6 roll. */
+export const fallArc = (roll: number): FiringArc =>
+  fallDirectionToArc(entryAt(FALL_DIRECTION_TABLE, roll));
+
 /**
  * New facing after a fall: the unit turns clockwise by the fall roll less one
  * (MegaMek TWRulesPSR.java:92-94), so a side fall turns one or two hexsides.

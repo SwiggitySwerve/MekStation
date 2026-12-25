@@ -397,6 +397,7 @@ function projectOrder(
         (outcome) => isWithinOutcomeRetention(outcome, date),
       ),
       ...(paid.loans && { loans: paid.loans }),
+      ...(campaign.rentedBays && { rentedBays: paid.rentedBays }),
       finances: serializeFinances({
         ...paid.finances,
         ...recordTransaction(paid.finances, {

@@ -23,6 +23,7 @@ import {
 } from '@/lib/campaign/battle/__tests__/soloOperationsFixture';
 import { soloOperationDesk } from '@/lib/campaign/battle/soloOperations';
 import { MedicalSystem } from '@/lib/campaign/medical/medicalTypes';
+import { getPilotRepository } from '@/services/pilots';
 import { CampaignPilotStatus } from '@/types/campaign/CampaignPilotStatus';
 import { CampaignPersonnelRole } from '@/types/campaign/enums/CampaignPersonnelRole';
 import { soloEnrollmentSchema } from '@/types/campaign/SoloEnrollment';
@@ -217,6 +218,30 @@ it('can end well or in a permanent injury, and says so', () => {
     if (status === CampaignPilotStatus.Active) ends.add('healed');
   }
   expect([...ends].sort()).toEqual(['healed', 'permanent']);
+});
+
+it('heals the Fit sooner than a Hypochondriac on the same dice', () => {
+  const left = (rngSeed: number, ability: string) => {
+    const access = enroll('snapshot', {
+      company: `${ability}-${rngSeed}`,
+      doctor: true,
+      rngSeed,
+    });
+    choose(access);
+    getPilotRepository().addAbility(patientOf(access).pilotId, ability);
+    rest(access, 1);
+    return patientOf(access).injuries!.reduce(
+      (days, { daysToHeal }) => days + daysToHeal,
+      0,
+    );
+  };
+  const later = Array.from(
+    { length: 12 },
+    (_, seed) =>
+      left(seed + 1, 'unofficial_hypochondriac') - left(seed + 1, 'atow_fit'),
+  );
+  expect(Math.min(...later)).toBe(0);
+  expect(Math.max(...later)).toBeGreaterThan(0);
 });
 
 /** Changes the second pilot's record. */

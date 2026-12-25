@@ -15,6 +15,7 @@ import type { ICampaignWithCommand } from '@/types/campaign/CampaignCommandExten
 import type { ICampaignOptions } from '@/types/campaign/CampaignOptions';
 import type { IPersonnelMarketOffer } from '@/types/campaign/markets/marketTypes';
 
+import { addCampaignDays } from '@/lib/campaign/campaignCalendar';
 import {
   createDailyRandom,
   resolveCampaignSeed,
@@ -350,15 +351,16 @@ export function initializePersonnelMarket(
     !isPersonnelMarketEnabled(campaign)
   )
     return campaign;
+  // The day before's applicants: the first day adds its own to them.
+  const eve = {
+    ...campaign,
+    currentDate: addCampaignDays(campaign.currentDate, -1),
+  };
   return {
     ...campaign,
     personnelMarket: generatePersonnelForDay(
-      campaign,
-      createDailyRandom(
-        campaign,
-        campaign.currentDate,
-        PERSONNEL_MARKET_STREAM_ID,
-      ),
+      eve,
+      createDailyRandom(eve, eve.currentDate, PERSONNEL_MARKET_STREAM_ID),
     ),
   };
 }

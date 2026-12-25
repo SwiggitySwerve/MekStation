@@ -1,3 +1,4 @@
+import type { ICampaignWithSalvageState } from '@/lib/campaign/processors/salvageProcessor';
 import type { ICombatOutcome } from '@/types/combat/CombatOutcome';
 import type { IGmTimeCascadeProjectedEffect } from '@/types/interventions';
 
@@ -112,7 +113,8 @@ function advanceDayAction(
  * When a queued battle needs the pilot vault and it never loaded, the vault
  * loads first (`loadVault`, loadPilotVaultFor by default); if that fails the
  * battle stays queued. The designs its wrecks are named and priced by load at
- * the same time. A co-op campaign's save moves the shared clock
+ * the same time, also for a battle applied on its review page, whose salvage
+ * is worked out by the day. A co-op campaign's save moves the shared clock
  * (advanceCoopDay); a host whose socket is not up then warns that guests may
  * need to refetch.
  * Days that need the star map (daysNeedStarMap) load it first. A campaign
@@ -151,9 +153,17 @@ function advanceOneDay(
     );
   }
   const queued = get().pendingBattleOutcomes;
-  const loads = [loadVault(campaign, queued), loadWreckDesigns(queued)].filter(
-    (load) => load !== null,
-  );
+  const { recentlyAppliedOutcomes = [], salvageReportedBattleIds = [] } =
+    campaign as ICampaignWithSalvageState;
+  const loads = [
+    loadVault(campaign, queued),
+    loadWreckDesigns([
+      ...queued,
+      ...recentlyAppliedOutcomes.filter(
+        ({ matchId }) => !salvageReportedBattleIds.includes(matchId),
+      ),
+    ]),
+  ].filter((load) => load !== null);
   if (loads.length > 0) {
     return Promise.all(loads).then(() => {
       const loaded = get().campaign;
