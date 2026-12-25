@@ -122,23 +122,47 @@ describe('idle board motion', () => {
     expect(moving(container)).toHaveLength(0);
   });
 
-  // Unclipped, a moving marker takes the board painted after it into layers.
-  it.each([
-    'active unit chevron',
-    'locked target ring',
-    'smoke',
-    'pending route',
-  ])('clips the moving parts of the %s', (name) => {
-    const { container } = render(<svg data-board="">{markers[name]}</svg>);
-    const parts = moving(container).filter(
-      (node) => !/pulse|fire/.test(node.getAttribute('class') ?? ''),
-    );
-    expect(parts.length).toBeGreaterThan(0);
-    for (const part of parts) {
-      const clip = part.parentElement?.closest('svg');
-      expect(clip).not.toHaveAttribute('data-board');
-      expect(clip).toHaveAttribute('overflow', 'hidden');
-    }
+  // An SVG element that moves by a transform repaints the whole board in every
+  // frame. Unclipped, it also takes the board painted after it into layers.
+  // Safari puts HTML inside an SVG at the wrong place, so it keeps the SVG.
+  describe.each([
+    ['carried by HTML', false, 'foreignObject', HTMLElement],
+    ['carried by SVG in Safari', true, 'svg', SVGElement],
+  ])('a marker that changes place, %s', (_browser, safari, clip, carrier) => {
+    beforeEach(() => {
+      if (safari) Object.assign(globalThis, { GestureEvent: class {} });
+    });
+    afterEach(() => {
+      Reflect.deleteProperty(globalThis, 'GestureEvent');
+    });
+
+    it.each([
+      'active unit chevron',
+      'locked target ring',
+      'smoke',
+      'pending route',
+    ])('clips the moving parts of the %s', (name) => {
+      const { container } = render(<svg data-board="">{markers[name]}</svg>);
+      const parts = moving(container).filter(
+        (node) => !/pulse|fire/.test(node.getAttribute('class') ?? ''),
+      );
+      expect(parts.length).toBeGreaterThan(0);
+      for (const part of parts) {
+        expect(part).toBeInstanceOf(carrier);
+        const box = part.parentElement?.closest(`${clip}, [data-board]`);
+        expect(box).not.toHaveAttribute('data-board');
+        expect(box).toHaveAttribute('overflow', 'hidden');
+      }
+    });
+  });
+
+  it('fades the heat glow by its opacity alone', () => {
+    const { container } = render(<svg>{markers['heat glow']}</svg>);
+    const faded = Array.from(
+      container.querySelectorAll<SVGElement>('[style*="transition"]'),
+    ).map((node) => node.style.transition);
+    expect(faded.length).toBeGreaterThan(0);
+    expect(new Set(faded)).toEqual(new Set(['opacity 300ms ease']));
   });
 
   it('asks for no animation frames while a battle waits for the player', () => {

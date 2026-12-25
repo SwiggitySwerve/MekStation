@@ -68,12 +68,12 @@ export function TokenStatusMarkers({
           y={chevronTipY - CHEVRON_HEIGHT - 6}
           width={2 * CHEVRON_HALF_WIDTH + 6}
           height={CHEVRON_HEIGHT + 9}
+          motion={reducedMotion ? undefined : motion.bob}
         >
           <g
             data-testid={`unit-active-marker-${token.unitId}`}
             data-side={token.side}
             data-reduced-motion={reducedMotion ? 'true' : undefined}
-            className={reducedMotion ? undefined : motion.bob}
           >
             <path
               d={`M ${-CHEVRON_HALF_WIDTH} ${chevronTipY - CHEVRON_HEIGHT} L 0 ${chevronTipY} L ${CHEVRON_HALF_WIDTH} ${chevronTipY - CHEVRON_HEIGHT} Z`}

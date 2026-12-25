@@ -18,6 +18,9 @@ import {
 } from './damageEffectHelpers';
 import { MotionClip } from './MotionClip';
 
+/** Holds both circles of a puff while they rise. */
+const PUFF_BOX = { x: -12, y: -21, width: 26, height: 34 };
+
 export interface SmokePuffProps {
   readonly unitId: string;
   readonly location?: string;
@@ -107,22 +110,28 @@ function SmokePuffVisual({
           : `Smoke venting from ${label} on ${unitId}`}
       </title>
       <g opacity={opacity}>
-        <MotionClip x={-12} y={-21} width={26} height={34}>
+        <MotionClip
+          {...PUFF_BOX}
+          motion={reducedMotion ? undefined : motion.smokeLow}
+        >
           <circle
             cx={-5}
             cy={2}
             r={6}
             fill="#9ca3af"
-            opacity={0.58}
-            className={reducedMotion ? undefined : motion.smokeLow}
+            opacity={reducedMotion ? 0.58 : undefined}
           />
+        </MotionClip>
+        <MotionClip
+          {...PUFF_BOX}
+          motion={reducedMotion ? undefined : motion.smokeHigh}
+        >
           <circle
             cx={5}
             cy={-2}
             r={8}
             fill="#6b7280"
-            opacity={0.42}
-            className={reducedMotion ? undefined : motion.smokeHigh}
+            opacity={reducedMotion ? 0.42 : undefined}
           />
         </MotionClip>
       </g>

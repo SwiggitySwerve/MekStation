@@ -73,17 +73,17 @@ export function RouteFlow({
               y={-width}
               width={visible}
               height={width * 2}
+              motion={styles.flow}
+              style={
+                {
+                  '--flow-period': `${period}px`,
+                  '--flow-seconds': `${seconds}s`,
+                } as React.CSSProperties
+              }
             >
               <line
-                className={styles.flow}
                 x1={fmt(-(start % period) - period)}
                 x2={fmt(length + width)}
-                style={
-                  {
-                    '--flow-period': `${period}px`,
-                    '--flow-seconds': `${seconds}s`,
-                  } as React.CSSProperties
-                }
               />
             </MotionClip>
           </g>

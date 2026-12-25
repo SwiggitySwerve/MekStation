@@ -5,12 +5,13 @@
  * - Move a marker only with transform or opacity. The compositor runs those
  *   without the main thread. An endless SVG <animate>, or an animated dash
  *   offset, radius or fill, repaints the whole board on every frame.
- * - Put a marker that moves by a transform inside a MotionClip.
+ * - Move a marker by a transform only through the MotionClip that carries it.
+ *   On an SVG element a transform repaints the board in every frame that the
+ *   main thread produces: every step, hover and pan while the marker moves.
  * - Never draw a moving marker through an SVG <use>: the copies move on the
  *   main thread.
- * - Nothing else on the battle page may ask for a frame while it is idle. The
- *   browser repaints a transformed SVG marker, and the board with it, in every
- *   frame that the main thread has to produce.
+ * - Nothing else on the battle page may ask for a frame while it is idle: every
+ *   frame of the main thread sorts the whole board into layers again.
  * - Whether a marker may move is decided by usePrefersReducedMotion in the
  *   component, which also knows the app's own settings. Leave the class out to
  *   hold a marker still.

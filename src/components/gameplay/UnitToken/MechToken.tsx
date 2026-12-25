@@ -93,6 +93,12 @@ export const MechToken = React.memo(function MechToken({
           y={-MECH_RING_RADIUS - 8}
           width={2 * (MECH_RING_RADIUS + 8)}
           height={2 * (MECH_RING_RADIUS + 8)}
+          motion={motion.targetPulse}
+          style={
+            {
+              '--pulse-scale': (MECH_RING_RADIUS + 5) / (MECH_RING_RADIUS + 2),
+            } as React.CSSProperties
+          }
         >
           <circle
             data-testid="unit-active-target-pulse"
@@ -102,13 +108,6 @@ export const MechToken = React.memo(function MechToken({
             strokeWidth={3}
             pointerEvents="none"
             aria-hidden="true"
-            className={motion.targetPulse}
-            style={
-              {
-                '--pulse-scale':
-                  (MECH_RING_RADIUS + 5) / (MECH_RING_RADIUS + 2),
-              } as React.CSSProperties
-            }
           />
         </MotionClip>
       )}

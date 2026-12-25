@@ -48,7 +48,7 @@ describe('TokenStatusMarkers', () => {
       'fill',
       HEX_COLORS.playerToken,
     );
-    expect(marker).toHaveClass('bob');
+    expect(marker?.closest('.bob')).not.toBeNull();
 
     const opponent = renderMarkers({
       isActiveUnit: true,
@@ -66,7 +66,7 @@ describe('TokenStatusMarkers', () => {
       '[data-testid="unit-active-marker-u1"]',
     );
     expect(marker?.querySelector('path')).not.toBeNull();
-    expect(marker).not.toHaveClass('bob');
+    expect(marker?.closest('.bob')).toBeNull();
   });
 
   it('tags a prone unit and lifts the chevron above the tag', () => {

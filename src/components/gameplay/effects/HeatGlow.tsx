@@ -35,9 +35,9 @@ export function HeatGlow({
   // brighter than the pulse shows when the pulse stops.
   const peak = Math.min(1, opacity + 0.16);
   const badge = heat >= BADGE_MIN_HEAT ? heatVisual.badge : null;
-  const transition = reducedMotion
-    ? 'none'
-    : 'opacity 300ms ease, stroke 300ms ease, stroke-width 300ms ease';
+  // Only the opacity fades: a stroke that changes over time repaints the whole
+  // board in every frame.
+  const transition = reducedMotion ? 'none' : 'opacity 300ms ease';
 
   return (
     <g
