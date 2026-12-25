@@ -142,7 +142,7 @@ export function assignSoloPilot(
     if (!isRosterPilotDeployable(pilot))
       throw new Error(`${pilot.pilotName} cannot deploy`);
     if (source.journalState && !source.journalState.rosterUnits[unitId])
-      throw new Error('Unit is missing from the authoritative roster');
+      throw new Error("This unit is no longer in the campaign's roster");
     if (isDestroyed(unitId)) throw new SoloOperationConflict('destroyed');
     const limits = soloSeats(db, campaignId, body, unit);
     const refusal = crewTradeRefusal(pilot, unit.unitName, limits.crewRole);

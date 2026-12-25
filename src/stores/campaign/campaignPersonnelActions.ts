@@ -267,12 +267,12 @@ export async function learnTrade(
   return record ? payFromRecord(pilotId, record) : result;
 }
 
-const priceTerms = (
+export const priceTerms = (
   { options }: ICampaign,
   { traits }: ICampaignRosterEntry,
 ) => ({ xpCostMultiplier: options.xpCostMultiplier, traits });
 
-interface ITrainingPrice {
+export interface ITrainingPrice {
   readonly cost: number;
   /** Under `/api/pilots/[id]/`. */
   readonly route: string;
@@ -287,7 +287,7 @@ interface ITrainingPrice {
  * Have the server take the price, then give the roster entry what it paid for
  * and save it.
  */
-async function payFromRecord(
+export async function payFromRecord(
   pilotId: string,
   { cost, route, request, gain, refused }: ITrainingPrice,
 ): Promise<ICommandActionResult> {

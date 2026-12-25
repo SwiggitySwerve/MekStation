@@ -9,6 +9,7 @@
 import type { IPilotAward } from '@/types/award/AwardInterfaces';
 
 import { skipPauses } from '@/__tests__/integration/storeApi.test-helpers';
+import { edgeCost } from '@/lib/campaign/medical/doctorAbilities';
 import { tradeCost } from '@/lib/campaign/personnel/tradeTraining';
 import { outcomesAwaitPilotVault } from '@/lib/campaign/processors/pilotVaultReadiness';
 import { leadershipTraining } from '@/lib/campaign/turnover/leadership';
@@ -189,6 +190,10 @@ const CHANGES: readonly [string, (ids: Ids) => Promise<unknown>][] = [
           {},
         ),
       ),
+  ],
+  [
+    'payFromPilot, Edge',
+    (ids) => pay(ids.Zulu, 'buy-edge', { edge: 0 }, edgeCost({})),
   ],
   ['deletePilot', (ids) => store().deletePilot(ids.Zulu)],
 ];
