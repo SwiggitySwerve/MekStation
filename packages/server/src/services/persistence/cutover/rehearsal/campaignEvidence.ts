@@ -7,7 +7,6 @@ import type Database from 'better-sqlite3';
 import { CAMPAIGN_REPLICA_STREAM_TYPE } from '@/lib/campaign/replica/campaignReplicaTypes';
 import { CAMPAIGN_STREAM_TYPE } from '@/lib/campaign/sync/JournalCampaignEventStore';
 import { replayRegistryForOpening } from '@/lib/events/replay/ReplayEventAcceptance';
-import { CAMPAIGN_COMBAT_OUTCOME_REPLACEMENT_TABLE } from '@/lib/multiplayer/server/history/CoordinatedOutcomeCorrectionTarget';
 import { parseStoredMatchLog } from '@/services/matchLog/MatchLogService';
 import { GameEventType } from '@/types/gameplay/GameSessionCoreTypes';
 import {
@@ -116,7 +115,7 @@ export function campaignEvidenceBlockers(
     'campaign_public_applied_view',
     'campaign_authority_migration',
     'campaign_unit_assignment',
-    CAMPAIGN_COMBAT_OUTCOME_REPLACEMENT_TABLE,
+    'campaign_combat_outcome_replacement',
     'solo_operation_reviews',
     'solo_operation_staging',
   ]) {

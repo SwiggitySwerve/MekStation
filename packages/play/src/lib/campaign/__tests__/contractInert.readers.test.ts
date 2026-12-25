@@ -194,6 +194,8 @@ const ALLOWED: Record<string, string> = {
     'pure owner with its own lifecycle policy',
   'lib/campaign/contracts/advanceContract.ts':
     'one contract of the day step; contractProcessor asks the predicate first',
+  'lib/campaign/authority/signedContractBody.ts':
+    'signs an accepted offer; the accept command refuses an inert one, and co-op refuses a campaign that holds one',
   'lib/campaign/encounter/battleOpponents.ts':
     'names the enemy of a mission its caller already launches; never writes',
   'lib/campaign/fastForward/fastForwardFixture.ts': 'test fixture builder',
