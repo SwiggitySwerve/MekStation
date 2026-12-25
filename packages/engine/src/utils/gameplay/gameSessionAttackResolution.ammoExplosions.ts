@@ -18,10 +18,10 @@ import {
   resolveBattleMechAmmoExplosionPilotDamage,
   resolveExplosionDamage,
 } from './ammoTracking';
-import { crewRoster } from './crewSeats';
 import {
   explosionPhaseDamageField,
   PILOT_DEATH_WOUND_THRESHOLD,
+  consciousnessOptions,
   resolvePilotConsciousnessCheck,
 } from './damage';
 import { ejectionEvents, hasAutomaticSeat } from './ejection';
@@ -107,7 +107,7 @@ function appendExplosionDamageCascade<Log extends ICombatLog>(
   const damageResult = resolveExplosionDamage({
     rollCriticals,
     unit,
-    damageState: buildDamageStateFromUnit(unit),
+    damageState: buildDamageStateFromUnit(unit, phase),
     location,
     totalDamage,
     d6Roller,
@@ -254,13 +254,7 @@ function appendExplosionPilotDamage<Log extends ICombatLog>(
     unit.abilities,
     d6Roller,
     unit.pilotToughness,
-    {
-      edgePointsRemaining: unit.edgePointsRemaining,
-      turn: session.currentState.turn,
-      unitId,
-      pilotConscious: unit.pilotConscious,
-      crew: crewRoster(unit),
-    },
+    consciousnessOptions(unit, session.currentState.turn, phase),
   );
   const consciousnessPassed =
     unit.pilotConscious &&

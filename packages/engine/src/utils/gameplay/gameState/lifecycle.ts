@@ -12,6 +12,7 @@ import { itemAt } from '@/utils/indexed';
 import { withBattleFuel } from '../aerospace/fuel';
 import { battleRuleEnabled } from '../battleOpening';
 import { buildConservativeC3NetworkStateFromUnits } from '../c3Network';
+import { withBattleCoreConsciousness } from '../coreRules';
 import { readBattleDeployment } from '../deployPlacement';
 import { seedGhostTargetsRule } from '../electronicWarfare/ghostTargets';
 import { seedEcmLineRule } from '../electronicWarfare/lineRule';
@@ -94,7 +95,10 @@ export function applyGameCreated(
     status: GameStatus.Setup,
     ...holdReinforcements(
       payload.units,
-      withBattleCoreLegDamage(weathered, payload.config?.optionalRules),
+      withBattleCoreConsciousness(
+        withBattleCoreLegDamage(weathered, payload.config?.optionalRules),
+        payload.config?.optionalRules,
+      ),
     ),
     // Seed the objective map from
     // the GameCreated payload so the derived state carries objectives

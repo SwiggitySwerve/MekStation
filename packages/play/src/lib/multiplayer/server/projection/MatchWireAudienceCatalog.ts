@@ -113,6 +113,7 @@ export const MATCH_WIRE_V2_DECISIONS = {
   [GameEventType.CommandResultPublished]: PUBLIC,
   [GameEventType.PilotHit]: PUBLIC,
   [GameEventType.PilotWakeUpRolled]: PUBLIC,
+  [GameEventType.ConsciousnessRolled]: PUBLIC,
   [GameEventType.UnitDestroyed]: PUBLIC,
   [GameEventType.TerrainChanged]: PUBLIC,
   [GameEventType.MinefieldChanged]: PUBLIC,

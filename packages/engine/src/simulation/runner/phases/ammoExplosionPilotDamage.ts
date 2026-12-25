@@ -53,7 +53,7 @@ export function applyAmmoExplosionPilotDamage(
   }
 
   const pilotDamage = applyPilotDamage(
-    buildDamageState(target),
+    buildDamageState(target, phase),
     wounds,
     'ammo_explosion',
     d6Roller,

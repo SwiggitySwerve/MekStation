@@ -377,6 +377,7 @@ export function resolveWeaponHit(options: {
   }
   const damageState = buildDamageState(
     targetBefore,
+    currentState.phase,
     currentState.units[unitId]?.position,
   );
 

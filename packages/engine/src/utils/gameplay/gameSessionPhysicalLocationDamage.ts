@@ -73,7 +73,11 @@ export function resolvePhysicalLocationDamage(
 ): PhysicalDamageResult {
   return resolveDamagePipeline(
     {
-      ...buildDamageStateFromUnit(unitState, attackerPosition),
+      ...buildDamageStateFromUnit(
+        unitState,
+        session.currentState.phase,
+        attackerPosition,
+      ),
       turn: session.currentState.turn,
     },
     location,

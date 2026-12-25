@@ -27,7 +27,6 @@ import type { D6Roller } from './diceTypes';
 
 import { dislodgeByFall } from './battlearmor/swarmDislodge';
 import { buildDefaultComponentDamageState } from './componentDamage';
-import { crewRoster } from './crewSeats';
 import {
   checkTACTrigger,
   processTAC,
@@ -38,6 +37,7 @@ import {
   hardenedCriticalModifier,
   PILOT_DEATH_WOUND_THRESHOLD,
   resolveDamage,
+  consciousnessOptions,
   resolvePilotConsciousnessCheck,
 } from './damage';
 import {
@@ -330,7 +330,7 @@ function appendFallCluster(
   });
   const struck = entryAt(session.currentState.units, unitId);
   if (struck.destroyed) return session;
-  const damageState = buildDamageStateFromUnit(struck);
+  const damageState = buildDamageStateFromUnit(struck, phase);
   const damageResult = resolveDamage(
     { ...damageState, turn },
     cluster.location,
@@ -461,13 +461,7 @@ export function appendPilotDamage(
     unit.abilities ?? [],
     d6Roller,
     unit.pilotToughness,
-    {
-      edgePointsRemaining: unit.edgePointsRemaining,
-      turn,
-      unitId,
-      pilotConscious: unit.pilotConscious,
-      crew: crewRoster(unit),
-    },
+    consciousnessOptions(unit, turn, phase),
   );
   const killed = totalWounds >= PILOT_DEATH_WOUND_THRESHOLD;
   const current = appendEvent(

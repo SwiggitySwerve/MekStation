@@ -13,6 +13,7 @@ import type { CriticalSlotManifest } from '@/utils/gameplay/criticalHitResolutio
 
 import { GameEventType } from '@/types/gameplay';
 import { getFrontCombatLocation } from '@/types/gameplay/CombatLocationHelpers';
+import { rollOwedConsciousness } from '@/utils/gameplay/coreConsciousness';
 import { type D6Roller, roll2d6 } from '@/utils/gameplay/diceTypes';
 import { checkFlawedCooling } from '@/utils/gameplay/flawedCooling';
 import { applyEvent } from '@/utils/gameplay/gameState';
@@ -181,6 +182,17 @@ export function checkRunnerCooling(
     checkFlawedCooling(log, () => roll2d6(d6Roller)).events.slice(
       log.events.length,
     ),
+  );
+}
+
+/** The rolls to stay conscious the end of a phase calls for, as in a player's battle. */
+export function rollRunnerConsciousness(
+  state: IGameState,
+  context: IRunnerFallContext,
+  d6Roller: D6Roller,
+): IGameState {
+  return applyRunnerCombatLog(state, context, Object.keys(state.units), (log) =>
+    rollOwedConsciousness(log, d6Roller).events.slice(log.events.length),
   );
 }
 

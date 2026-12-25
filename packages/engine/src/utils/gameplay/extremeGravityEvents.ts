@@ -140,7 +140,7 @@ export function extremeGravityEvents(
         sourceUnitId: unitId,
         d6Roller,
         damageResult: resolveInternalDamage(
-          { ...buildDamageStateFromUnit(target), turn },
+          { ...buildDamageStateFromUnit(target, phase), turn },
           location,
           damage,
           d6Roller,

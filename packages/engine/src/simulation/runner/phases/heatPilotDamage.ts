@@ -10,9 +10,10 @@ import {
   type IGameEvent,
   type IUnitGameState,
 } from '@/types/gameplay';
-import { crewRoster, withCrewHit } from '@/utils/gameplay/crewSeats';
+import { withCrewHit } from '@/utils/gameplay/crewSeats';
 import {
   PILOT_DEATH_WOUND_THRESHOLD,
+  consciousnessOptions,
   resolvePilotConsciousnessCheck,
 } from '@/utils/gameplay/damage';
 import { lifeSupportHeat } from '@/utils/gameplay/quirkModifiers';
@@ -72,19 +73,14 @@ export function applyRunnerHeatPilotDamage(
   }
 
   const pilotWounds = unit.pilotWounds + pilotHeatDamage;
+  const rollOptions = consciousnessOptions(unit, turn, GamePhase.Heat);
   const consciousnessCheck = resolvePilotConsciousnessCheck(
     pilotWounds,
     pilotHeatDamage,
     unit.abilities ?? [],
     d6Roller,
     unit.pilotToughness,
-    {
-      edgePointsRemaining: unit.edgePointsRemaining,
-      turn,
-      unitId,
-      pilotConscious: unit.pilotConscious,
-      crew: crewRoster(unit),
-    },
+    rollOptions,
   );
   const pilotConscious =
     pilotWounds < PILOT_DEATH_WOUND_THRESHOLD &&
@@ -105,7 +101,8 @@ export function applyRunnerHeatPilotDamage(
         wounds: pilotHeatDamage,
         totalWounds: pilotWounds,
         source: 'heat' as const,
-        consciousnessCheckRequired: unit.pilotConscious,
+        consciousnessCheckRequired:
+          unit.pilotConscious && rollOptions.coreRoll !== 'owed',
         consciousnessCheckPassed: pilotConscious,
         knockedOutRoles: consciousnessCheck.knockedOutRoles,
         pilotExtraHits: consciousnessCheck.pilotExtraHits,

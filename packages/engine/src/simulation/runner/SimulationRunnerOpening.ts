@@ -10,6 +10,7 @@ import type {
 
 import { RECORDED_BATTLE_RELEASE } from '@/types/gameplay/ReplayFidelityVersion';
 import { readBattleOpening } from '@/utils/gameplay/battleOpening';
+import { withBattleCoreConsciousness } from '@/utils/gameplay/coreRules';
 import { seedGhostTargetsRule } from '@/utils/gameplay/electronicWarfare/ghostTargets';
 import { seedEcmLineRule } from '@/utils/gameplay/electronicWarfare/lineRule';
 import { seedProbeWoodsRule } from '@/utils/gameplay/electronicWarfare/probeWoodsRule';
@@ -75,10 +76,13 @@ export function createRunnerOpening({
     ...initialState,
     ...seedTorsoLoss(opening),
     minesMetOnTheWay: true as const,
-    units: withBattleCoreLegDamage(
-      withBattleConditions(
-        withSearchlights(initialState.units, opening),
-        opening.config.environmentalConditions,
+    units: withBattleCoreConsciousness(
+      withBattleCoreLegDamage(
+        withBattleConditions(
+          withSearchlights(initialState.units, opening),
+          opening.config.environmentalConditions,
+        ),
+        opening.config.optionalRules,
       ),
       opening.config.optionalRules,
     ),

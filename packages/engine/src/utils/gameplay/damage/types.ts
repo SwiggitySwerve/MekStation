@@ -42,6 +42,12 @@ export interface ICriticalContext {
   readonly gyroType?: string;
 }
 
+/**
+ * How the Core rule (`coreConsciousness.ts`) rolls for a wound: once for all of
+ * them, or not yet, because the roll waits for the end of the phase.
+ */
+export type CoreRoll = 'once' | 'owed';
+
 export interface IUnitDamageState {
   readonly armor: Readonly<CombatLocationValues>;
   readonly rearArmor: Readonly<Record<RearArmorLocation, number>>;
@@ -71,6 +77,8 @@ export interface IUnitDamageState {
   readonly unitId?: string;
   /** Current turn used when trigger consumers record Edge usage history. */
   readonly turn?: number;
+  /** How the Core rule rolls for a wound; absent unless it is played. */
+  readonly coreRoll?: CoreRoll;
   readonly destroyed: boolean;
   readonly destructionCause?: UnitDestroyedCause;
   /**

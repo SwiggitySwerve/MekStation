@@ -8,6 +8,7 @@ import { CALLED_SHOTS } from '@/utils/gameplay/calledShotsId';
 import { ATM_GROUPS_OF_SIX } from '@/utils/gameplay/clusterWeapons/atmGroups';
 import {
   CORE_ARTILLERY,
+  CORE_CONSCIOUSNESS,
   CORE_IMMOBILE_CHARGE,
   CORE_LEG_DAMAGE,
   CORE_SEATBELT,
@@ -98,6 +99,13 @@ export const EASIER_ARTILLERY: IBattleSetupRule = {
     'Artillery fired at more than 17 hexes gets +4 to hit instead of +7, the same as at shorter range.',
 };
 
+export const ONE_CONSCIOUSNESS_ROLL: IBattleSetupRule = {
+  id: CORE_CONSCIOUSNESS,
+  label: 'One Consciousness Roll',
+  description:
+    'A wounded pilot rolls once at the end of the phase to stay conscious, against all wounds, instead of once for each wound. Wounds taken while moving are rolled for at once.',
+};
+
 export const BACKWARDS_BETWEEN_LEVELS: IBattleSetupRule = {
   id: WALK_BACKWARDS_LEVELS,
   label: 'Walk Backwards Between Levels',
@@ -133,6 +141,7 @@ export const CORE_RULES: readonly IBattleSetupRule[] = [
   SIMPLER_SEATBELT,
   EASIER_WATER,
   EASIER_ARTILLERY,
+  ONE_CONSCIOUSNESS_ROLL,
   BACKWARDS_BETWEEN_LEVELS,
   PRONE_ONE_ARM,
   ECM_ENDS_ONLY,

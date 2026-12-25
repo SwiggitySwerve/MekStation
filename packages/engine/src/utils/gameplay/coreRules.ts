@@ -3,11 +3,14 @@
  * `config.optionalRules`. Total Warfare applies without them.
  */
 
+import type { IUnitGameState } from '@/types/gameplay';
+
 export const CORE_LEG_DAMAGE = 'core_leg_damage';
 export const CORE_IMMOBILE_CHARGE = 'core_immobile_charge';
 export const CORE_SEATBELT = 'core_seatbelt';
 export const CORE_WATER = 'core_water';
 export const CORE_ARTILLERY = 'core_artillery';
+export const CORE_CONSCIOUSNESS = 'core_consciousness';
 
 /** Whether a destroyed hip costs 1 MP and a 'Mech short a leg can still run. */
 export function usesCoreLegDamage(
@@ -37,9 +40,30 @@ export function usesCoreArtillery(
   return optionalRules?.includes(CORE_ARTILLERY) ?? false;
 }
 
+/** Whether a wounded pilot rolls once at the end of the phase to stay awake. */
+export function usesCoreConsciousness(
+  optionalRules: readonly string[] | undefined,
+): boolean {
+  return optionalRules?.includes(CORE_CONSCIOUSNESS) ?? false;
+}
+
 /** Whether the Core water rules apply. */
 export function usesCoreWater(
   optionalRules: readonly string[] | undefined,
 ): boolean {
   return optionalRules?.includes(CORE_WATER) ?? false;
+}
+
+/** The units of a battle that plays the rule know it; the same ones otherwise. */
+export function withBattleCoreConsciousness(
+  units: Record<string, IUnitGameState>,
+  optionalRules: readonly string[] | undefined,
+): Record<string, IUnitGameState> {
+  if (!usesCoreConsciousness(optionalRules)) return units;
+  return Object.fromEntries(
+    Object.entries(units).map(([id, unit]) => [
+      id,
+      { ...unit, coreConsciousness: true as const },
+    ]),
+  );
 }

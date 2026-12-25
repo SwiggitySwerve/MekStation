@@ -42,6 +42,7 @@ import { runCollapses, runFires } from './phases/runnerFires';
 import {
   checkRunnerCooling,
   checkRunnerSearchlights,
+  rollRunnerConsciousness,
   searchRunnerMines,
 } from './phases/runnerUnitFall';
 import { runInitiativePhase } from './phases/turnOrder';
@@ -295,8 +296,16 @@ export class SimulationRunner {
       );
       lightsRolled = events.length;
     };
+    const rollConsciousness = () => {
+      currentState = rollRunnerConsciousness(
+        currentState,
+        fallContext,
+        coolingDice,
+      );
+    };
     const checkCooling = () => {
       checkLights();
+      rollConsciousness();
       currentState = checkRunnerCooling(currentState, fallContext, coolingDice);
     };
     let turn = 1;
@@ -496,6 +505,7 @@ export class SimulationRunner {
         state: currentState,
         random,
       });
+      rollConsciousness();
       currentState = runWithdrawalPhase(currentState, fallContext, settings);
       phaseStart = events.length;
       currentState = runFires(

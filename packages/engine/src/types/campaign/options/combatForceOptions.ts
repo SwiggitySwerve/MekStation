@@ -11,6 +11,7 @@ import {
   IMMOBILE_CHARGES,
   LIGHTER_LEG_DAMAGE,
   NARC_HELPS_TO_HIT,
+  ONE_CONSCIOUSNESS_ROLL,
   SIMPLER_SEATBELT,
   SPRINTING,
   PRONE_ONE_ARM,
@@ -138,6 +139,14 @@ export const COMBAT_FORCE_OPTIONS: Record<string, ICampaignOptionMeta> = {
     description: EASIER_ARTILLERY.description,
     type: 'boolean',
     defaultValue: defaults.coreArtillery ?? false,
+  },
+  coreConsciousness: {
+    key: 'coreConsciousness',
+    group: OptionGroupId.Combat,
+    label: ONE_CONSCIOUSNESS_ROLL.label,
+    description: ONE_CONSCIOUSNESS_ROLL.description,
+    type: 'boolean',
+    defaultValue: defaults.coreConsciousness ?? false,
   },
   walkBackwardsLevels: {
     key: 'walkBackwardsLevels',

@@ -193,7 +193,10 @@ function appendLancePierceEvents(
     d6Roller,
     criticalHitModifier: LANCE_PIERCE_CRITICAL_MODIFIER,
     damageResult: resolveInternalDamage(
-      { ...buildDamageStateFromUnit(target), turn: session.currentState.turn },
+      {
+        ...buildDamageStateFromUnit(target, session.currentState.phase),
+        turn: session.currentState.turn,
+      },
       location,
       LANCE_PIERCE_DAMAGE,
       d6Roller,

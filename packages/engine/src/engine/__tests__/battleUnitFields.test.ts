@@ -74,6 +74,7 @@ const SOURCE = {
   gravity: 'scenario',
   airConditions: 'scenario',
   coreLegDamage: 'scenario',
+  coreConsciousness: 'scenario',
   designatedClusterWeaponType: 'pilot',
   designatedUnitType: 'pilot',
   commandsForce: 'pilot',
