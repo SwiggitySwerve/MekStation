@@ -33,6 +33,7 @@ import {
   _resetCoopRuntimeSessions,
   publishCoopParticipation,
 } from '@/lib/campaign/coop/coopRuntimeSession';
+import { setCoopAccessEnded } from '@/lib/campaign/coop/coopSessionEnded';
 import { createCampaign } from '@/types/campaign/Campaign';
 import { CampaignPilotStatus } from '@/types/campaign/CampaignPilotStatus';
 import { createEmptyCampaignState } from '@/types/campaign/CampaignSync';
@@ -291,6 +292,22 @@ describe('CoopMissionLaunchPage - staged participation sync', () => {
     ).toBeInTheDocument();
     expect(screen.getByTestId('coop-participation-picker')).toBeInTheDocument();
     expect(mockLaunchCoopMission).not.toHaveBeenCalled();
+  });
+
+  it('tells a guest that the host ended their access', async () => {
+    mockGetCampaign.mockReturnValue({
+      ...makeSoloLaunchCampaign('Ended access'),
+      coopSession: createGuestCoopSession('match-launch-1', 'ABC234'),
+    });
+    await act(async () => {
+      render(<CoopMissionLaunchPage />);
+    });
+    const said = () => screen.queryAllByText(/host ended your access/i);
+    expect(said()).toHaveLength(0);
+    act(() => setCoopAccessEnded('match-launch-1', true));
+    expect(said()).toHaveLength(1);
+    act(() => setCoopAccessEnded('match-launch-1', false));
+    expect(said()).toHaveLength(0);
   });
 
   it.each(['deploy', 'command-hq'] as const)(

@@ -9,6 +9,7 @@ import { CampaignAvailabilityFooter } from '@/components/campaign/CampaignAvaila
 import { CampaignFactList } from '@/components/campaign/CampaignFactList';
 import { CampaignNavigation } from '@/components/campaign/CampaignNavigation';
 import { CampaignPanel } from '@/components/campaign/CampaignPanel';
+import { CoopAccessEndedNotice } from '@/components/campaign/coop/CoopAccessEndedNotice';
 import { SharedBattleRulesPanelConnected } from '@/components/campaign/coop/SharedBattleRulesPanelConnected';
 import { Button, Notice, PageLayout } from '@/components/ui';
 import { AppIcon } from '@/components/ui/AppIcon';
@@ -213,6 +214,7 @@ export function CoopMissionLaunchSurface({
         currentPage="missions"
         coopSession={loadedCampaign.coopSession}
       />
+      <CoopAccessEndedNotice coopSession={loadedCampaign.coopSession} />
 
       <div className="mt-6 space-y-4">
         {sessionId && (
