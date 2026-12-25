@@ -4,6 +4,7 @@ import { MechLocation, LOCATION_SLOT_COUNTS } from '@/types/construction';
 import { EngineType } from '@/types/construction/EngineType';
 import { GyroType } from '@/types/construction/GyroType';
 import { MechConfiguration } from '@/types/construction/MechConfigurationSystem';
+import { getSlotParts } from '@/utils/construction/slotOperations/parts';
 import {
   getFixedSlotNames,
   type ArmActuatorConfig,
@@ -32,16 +33,21 @@ export function buildLocationSlots(
   );
   const filled = new Map<number, SlotContent>();
   for (const item of equipment) {
-    if (item.location !== location) continue;
-    item.slots?.forEach((index, offset) => {
+    const here = getSlotParts(item)
+      .filter((part) => part.location === location)
+      .flatMap((part) => part.slots);
+    here.forEach((index, offset) => {
       const slot: SlotContent = {
         index,
         type: 'equipment',
         name: item.name,
         equipmentId: item.instanceId,
         isFirstSlot: offset === 0,
-        isLastSlot: offset === item.slots!.length - 1,
-        totalSlots: item.criticalSlots,
+        isLastSlot: offset === here.length - 1,
+        totalSlots:
+          item.splitSlots || item.spreadSlots
+            ? here.length
+            : item.criticalSlots,
         isOmniPodMounted: item.isOmniPodMounted,
       };
       // A superheavy slot can hold a second ammunition bin.

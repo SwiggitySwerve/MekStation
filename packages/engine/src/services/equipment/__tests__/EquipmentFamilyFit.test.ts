@@ -174,6 +174,10 @@ it.each([
   ['modulararmor', [...GROUND, AEROSPACE, CONVENTIONAL_FIGHTER]],
   ['artemisiv', [...GROUND, ...AERO]],
   ['harjel', GROUND],
+  [
+    'blue-shield-particle-field-damper',
+    [...GROUND, AEROSPACE, CONVENTIONAL_FIGHTER],
+  ],
   ['droneoperatingsystem', [...GROUND, AEROSPACE, CONVENTIONAL_FIGHTER]],
   ['bulldozer', [VEHICLE, SUPPORT_VEHICLE]],
   ['mast-mount', [VTOL, SUPPORT_VEHICLE]],
@@ -205,8 +209,7 @@ it.each([
 });
 
 it.each([
-  // The customizer cannot spread or size these on a 'Mech yet.
-  ['blue-shield-particle-field-damper', BATTLEMECH],
+  // The customizer cannot size these yet.
   ['liquid-storage', BATTLEMECH],
   ['extended-fuel-tank', VEHICLE],
   // The suit weight would find another record by the name of these.

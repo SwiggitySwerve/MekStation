@@ -4,7 +4,10 @@ import type {
   AvailableLocation,
   LoadoutEquipmentItem,
 } from '@/components/customizer/equipment/GlobalLoadoutTray';
-import type { IMountedEquipmentInstance } from '@/types/equipment/MountedEquipment';
+import type {
+  ICriticalSlotPart,
+  IMountedEquipmentInstance,
+} from '@/types/equipment/MountedEquipment';
 import type { ArmActuatorConfig } from '@/utils/construction/slotOperations/topology';
 
 import { MechLocation } from '@/types/construction';
@@ -44,6 +47,8 @@ interface UseUnitEditorLoadoutOptions {
     instanceId: string,
     location: MechLocation,
     slots: readonly number[],
+    splitSlots?: ICriticalSlotPart,
+    spreadSlots?: readonly ICriticalSlotPart[],
   ) => void;
 }
 
@@ -237,7 +242,13 @@ export function useUnitEditorLoadout({
         (candidate) => candidate.location === location,
       );
       if (!option?.assignment) return;
-      updateEquipmentLocation(instanceId, location, option.assignment.slots);
+      updateEquipmentLocation(
+        instanceId,
+        location,
+        option.assignment.slots,
+        undefined,
+        option.assignment.spreadSlots,
+      );
       setSelectedEquipmentId(null);
     },
     [getAvailableLocationsForEquipment, updateEquipmentLocation],

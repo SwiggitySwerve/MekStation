@@ -104,6 +104,7 @@ export function createEquipmentSlice(
         instanceId,
         location,
         slots: option.assignment.slots,
+        spreadSlots: option.assignment.spreadSlots,
       };
       set((state) => ({
         equipment: recalculateTargetingComputers([
@@ -136,13 +137,19 @@ export function createEquipmentSlice(
       location: MechLocation,
       slots: readonly number[],
       splitSlots?: ICriticalSlotPart,
+      spreadSlots?: readonly ICriticalSlotPart[],
     ) =>
       set((state) => {
         const item = state.equipment.find((e) => e.instanceId === instanceId);
         if (
           !item ||
           !canChangeEquipmentMount(state.isOmni, item) ||
-          conflictsWithFixedMount(state, { location, slots, splitSlots })
+          conflictsWithFixedMount(state, {
+            location,
+            slots,
+            splitSlots,
+            spreadSlots,
+          })
         )
           return state;
         return updateMountedEquipment(
@@ -154,7 +161,7 @@ export function createEquipmentSlice(
             location,
             slots,
             splitSlots,
-            spreadSlots: undefined,
+            spreadSlots,
           }),
         );
       }),

@@ -32,9 +32,11 @@ import { getCriticalSlotsForLocation } from './criticalSlotGrid';
 import {
   type ISerializedEquipmentPlacement,
   claim,
+  claimMount,
   takeTechTwinSlots,
   restoreSerializedHeatSink,
   restoreSerializedCategory,
+  withSpreadCells,
 } from './criticalSlotListedMounts';
 import {
   sourceOnlyCriticalSlotsOf,
@@ -158,6 +160,8 @@ export function restoreCriticalSlotEquipmentWithDiagnostics(
 
   const placed = normalizedMapped.map((item, index) => {
     const source = itemAt(serialized, index);
+    const spread = withSpreadCells(item, resolvedByLocation, systems);
+    if (spread) return claimMount(claimed, spread);
     if (
       source.slots !== undefined ||
       !item.location ||
@@ -296,11 +300,7 @@ export function restoreCriticalSlotEquipmentWithDiagnostics(
     for (const mount of recoverCriticalSlotEntries(
       recoveryInputFor(entry, [...placed, ...recovered]),
     )) {
-      for (const part of getSlotParts(mount)) {
-        const reserved = claimedSlotsFor(claimed, part.location);
-        part.slots.forEach((index) => reserved.add(index));
-      }
-      recovered.push(mount);
+      recovered.push(claimMount(claimed, mount));
     }
   }
 

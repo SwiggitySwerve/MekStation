@@ -12,6 +12,7 @@ import { isWeaponCategory } from '@/utils/equipment/ammunitionCompatibility';
 
 import type { SlotAssignment } from './types';
 
+import { spreadPlacement, spreadPlan } from './spreadAllocation';
 import { findContiguousSlotStarts } from './topology';
 
 /** Mek.getInnerLocation (Mek.java:489-496); quad legs map like arms. */
@@ -64,6 +65,19 @@ export function findEquipmentSlotAssignment(
     !isValidLocationForEquipment(item.equipmentId, location)
   )
     return undefined;
+  const plan = configuration && spreadPlan(item.equipmentId, configuration);
+  if (plan) {
+    const placement = spreadPlacement(plan, location, (part) => {
+      const [start] = findContiguousSlotStarts(
+        freeByLocation.get(part) ?? [],
+        plan.slotsEach,
+      );
+      return start === undefined
+        ? undefined
+        : Array.from({ length: plan.slotsEach }, (_, offset) => start + offset);
+    });
+    return placement && { instanceId: item.instanceId, ...placement };
+  }
   const free = freeByLocation.get(location) ?? [];
   const count = item.criticalSlots;
   const assignment = (start: number, size: number): SlotAssignment => ({
