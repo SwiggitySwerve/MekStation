@@ -15,7 +15,7 @@
  *  - 26 Manei Domini / proto DNI / suicide bioware
  *                              (catalog/biowareSPAs.ts)
  *  - 11 Unofficial / legacy     (catalog/unofficialSPAs.ts)
- *  - 11 Edge triggers           (catalog/edgeSPAs.ts)
+ *  - 14 Edge triggers           (catalog/edgeSPAs.ts)
  *  = 91 canonical entries.
  */
 

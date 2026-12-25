@@ -91,7 +91,7 @@ itWithModels(
         owner: S.LEFT_HAND,
         location: L.LEFT_ARM,
         equipmentId: 'hatchet',
-        instanceId: 'mount:recovered:hatchet:Left Arm@4,5,6,7',
+        instanceId: 'mount:Left Arm:hatchet:0',
         shell: 15,
         fastener: 31,
         modelId: reference,

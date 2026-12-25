@@ -47,7 +47,6 @@ import { gameUnitsWithAdaptedCombatSeeds } from '../../InteractiveSession.setup'
 import { adaptUnitFromData } from '../CompendiumAdapter';
 import { calculateMovement } from '../CompendiumAdapter.movement';
 import {
-  isQuadMekUnitData,
   isQuadVeeUnitData,
   isTripodUnitData,
   mekChassisIdentityFromUnitData,
@@ -212,25 +211,20 @@ describe('CompendiumAdapter & InteractiveSession.setup Quad/QuadVee hydration', 
     ) as unknown as Record<string, unknown>;
 
     expect(mekChassisIdentityFromUnitData(goliath)).toBe('quad');
-    expect(isQuadMekUnitData(goliath)).toBe(true);
     expect(isQuadVeeUnitData(goliath)).toBe(false);
     expect(isTripodUnitData(goliath)).toBe(false);
 
     expect(mekChassisIdentityFromUnitData(arion)).toBe('quadvee');
-    expect(isQuadMekUnitData(arion)).toBe(false);
     expect(isQuadVeeUnitData(arion)).toBe(true);
     expect(isTripodUnitData(arion)).toBe(false);
 
     expect(mekChassisIdentityFromUnitData(atlas)).toBe('biped');
-    expect(isQuadMekUnitData(atlas)).toBe(false);
 
     expect(mekChassisIdentityFromUnitData(ares)).toBe('tripod');
     expect(isTripodUnitData(ares)).toBe(true);
-    expect(isQuadMekUnitData(ares)).toBe(false);
 
     for (const nonMek of [carrier, buraq, basiliskQuad]) {
       expect(mekChassisIdentityFromUnitData(nonMek)).toBeUndefined();
-      expect(isQuadMekUnitData(nonMek)).toBe(false);
       expect(isQuadVeeUnitData(nonMek)).toBe(false);
       expect(isTripodUnitData(nonMek)).toBe(false);
     }
@@ -331,36 +325,35 @@ describe('CompendiumAdapter & InteractiveSession.setup Quad/QuadVee hydration', 
     expect(damagedStand.required).toBe(true);
   });
 
-  it('hydrates Arion (QuadVee) without inherent isQuad or quad stand-up leak, preserving Mek-mode lateral shift and blocking Vehicle/converting modes', () => {
+  it('hydrates Arion (QuadVee) with four legs, preserving Mek-mode lateral shift and blocking Vehicle/converting modes', () => {
     const arion = loadCatalogJson(ARION_PATH);
     const adapted = adaptUnitFromData(arion);
     const capability = toMovementCapability(adapted);
 
-    expect('isQuad' in adapted).toBe(false);
+    expect(adapted.isQuad).toBe(true);
     expect('isTripod' in adapted).toBe(false);
-    expect('conversionMode' in adapted).toBe(false);
+    expect(adapted.conversionMode).toBe('mek');
     expect(capability.unitHeight).toBe(1);
     expect(capability.unitHeightProfile).toEqual({
       kind: 'quadvee',
       standingHeight: 1,
     });
-    expect(capability.standUpCapability).toBeUndefined();
+    expect(capability.standUpCapability?.standUpLegProfile).toBe('quad');
 
-    // Explicit vehicle-mode conversionMode on unitData preserves vehicle height and conversionMode without encoding isQuad.
+    // Explicit vehicle-mode conversionMode on unitData preserves vehicle height and conversionMode.
     const adaptedTracked = adaptUnitFromData({
       ...arion,
       conversionMode: 'tracked',
     } as unknown as IFullUnit);
-    expect('isQuad' in adaptedTracked).toBe(false);
+    expect(adaptedTracked.isQuad).toBe(true);
     expect(adaptedTracked.conversionMode).toBe('tracked');
     expect(adaptedTracked.unitHeight).toBe(0);
-    expect(adaptedTracked.standUpCapability).toBeUndefined();
 
-    // Mek mode InteractiveSession: ordinary (+1 -> 2 MP) and MA (+0 -> 1 MP); stand-up PSR still required.
+    // Mek mode InteractiveSession: ordinary (+1 -> 2 MP) and MA (+0 -> 1 MP); it stands without a roll (QuadMek.java:318-320).
     const mekSession = createInteractiveSessionForUnit(arion);
     const mekUnit = mekSession.getState().units.p0;
     const mekCap = requiredMovementCapability(mekSession);
-    expect(mekUnit.isQuad).toBeUndefined();
+    expect(mekUnit.isQuad).toBe(true);
     expect(mekCap?.unitHeightProfile).toEqual({
       kind: 'quadvee',
       standingHeight: 1,
@@ -382,7 +375,7 @@ describe('CompendiumAdapter & InteractiveSession.setup Quad/QuadVee hydration', 
       unitPiloting: 5,
       movementCapability: mekCap,
     });
-    expect(mekStand.required).toBe(true);
+    expect(mekStand.required).toBe(false);
 
     // Vehicle mode via RuntimeMovementStateChanged: tracked capability, no mekLegProfile, lateral blocked even with MA.
     const vehicleSession = createInteractiveSessionForUnit(arion, {

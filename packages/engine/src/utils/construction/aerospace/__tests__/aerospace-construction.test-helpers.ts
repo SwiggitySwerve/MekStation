@@ -50,7 +50,6 @@ import {
   siWeightCost,
 } from '@/utils/construction/aerospace/siCalculations';
 import {
-  calculateSafeThrust,
   calculateMaxThrust,
   getMaxSafeThrust,
   isEngineLegalForSubType,
@@ -71,7 +70,6 @@ import {
 import {
   isWingHeavyWeapon,
   maxHeavyWeaponTonsPerWing,
-  canMountHeavyOnWing,
   heavyTonsByWing,
   validateWingHeavyWeapons,
 } from '@/utils/construction/aerospace/wingHeavyWeapons';
@@ -165,33 +163,7 @@ function seekerInput() {
 // ============================================================================
 
 describe('thrustCalculations', () => {
-  describe('calculateSafeThrust', () => {
-    it('Shilone: 65t × thrust 5 → engineRating 325 → safeThrust 5', () => {
-      // engineRating = 65 × 5 = 325; floor(325/65) = 5
-      expect(
-        calculateSafeThrust(325, 65, AerospaceSubType.AEROSPACE_FIGHTER),
-      ).toBe(5);
-    });
-
-    it('Stuka: 100t × thrust 4 → engineRating 400 → safeThrust 4', () => {
-      expect(
-        calculateSafeThrust(400, 100, AerospaceSubType.AEROSPACE_FIGHTER),
-      ).toBe(4);
-    });
-
-    it('Sparrowhawk: 30t × thrust 7 → engineRating 210 → safeThrust 7', () => {
-      expect(
-        calculateSafeThrust(210, 30, AerospaceSubType.CONVENTIONAL_FIGHTER),
-      ).toBe(7);
-    });
-
-    it('clamps safeThrust to sub-type cap (ASF cap=12)', () => {
-      // rating would give 15 thrust but capped at 12
-      expect(
-        calculateSafeThrust(1500, 100, AerospaceSubType.AEROSPACE_FIGHTER),
-      ).toBe(12);
-    });
-
+  describe('getMaxSafeThrust', () => {
     it('small craft cap is 6', () => {
       expect(getMaxSafeThrust(AerospaceSubType.SMALL_CRAFT)).toBe(6);
     });
@@ -910,68 +882,6 @@ describe('wingHeavyWeapons (Task 7.3)', () => {
       expect(maxHeavyWeaponTonsPerWing(100, AerospaceSubType.SMALL_CRAFT)).toBe(
         0,
       );
-    });
-  });
-
-  describe('canMountHeavyOnWing', () => {
-    it('Stuka left wing has 4t already, can add 6t (10t cap)', () => {
-      expect(
-        canMountHeavyOnWing(
-          AerospaceArc.LEFT_WING,
-          4,
-          6,
-          100,
-          AerospaceSubType.AEROSPACE_FIGHTER,
-        ),
-      ).toBe(true);
-    });
-
-    it('Stuka left wing has 7t already, cannot add 4t (would hit 11)', () => {
-      expect(
-        canMountHeavyOnWing(
-          AerospaceArc.LEFT_WING,
-          7,
-          4,
-          100,
-          AerospaceSubType.AEROSPACE_FIGHTER,
-        ),
-      ).toBe(false);
-    });
-
-    it('Nose arc has no wing cap (always allowed)', () => {
-      expect(
-        canMountHeavyOnWing(
-          AerospaceArc.NOSE,
-          99,
-          50,
-          50,
-          AerospaceSubType.AEROSPACE_FIGHTER,
-        ),
-      ).toBe(true);
-    });
-
-    it('Aft arc has no wing cap', () => {
-      expect(
-        canMountHeavyOnWing(
-          AerospaceArc.AFT,
-          0,
-          50,
-          50,
-          AerospaceSubType.AEROSPACE_FIGHTER,
-        ),
-      ).toBe(true);
-    });
-
-    it('Fuselage arc has no wing cap', () => {
-      expect(
-        canMountHeavyOnWing(
-          AerospaceArc.FUSELAGE,
-          99,
-          99,
-          50,
-          AerospaceSubType.AEROSPACE_FIGHTER,
-        ),
-      ).toBe(true);
     });
   });
 

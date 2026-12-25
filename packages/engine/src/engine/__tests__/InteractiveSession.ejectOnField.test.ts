@@ -45,6 +45,7 @@ function contextFor(
   const session = {
     id: 'g',
     events: [],
+    config: { mapRadius: 5 },
     currentState: {
       gameId: 'g',
       status,
@@ -55,7 +56,10 @@ function contextFor(
       turnEvents: [],
     },
   } as unknown as IGameSession;
-  return { getSession: () => session } as IInteractiveSessionRuntimeContext;
+  return {
+    getSession: () => session,
+    d6Roller: () => 6,
+  } as IInteractiveSessionRuntimeContext;
 }
 
 beforeEach(() => {

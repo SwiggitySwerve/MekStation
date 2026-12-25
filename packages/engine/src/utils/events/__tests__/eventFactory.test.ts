@@ -2,7 +2,7 @@
  * Tests for Event Factory Functions
  */
 
-import { EventCategory, isBaseEvent } from '@/types/events';
+import { EventCategory } from '@/types/events';
 
 // Jest globals are available
 import {
@@ -14,10 +14,6 @@ import {
   createEvent,
   createGameEvent,
   createCampaignEvent,
-  createPilotEvent,
-  createRepairEvent,
-  createAwardEvent,
-  createMetaEvent,
 } from '../eventFactory';
 
 describe('Event ID Generation', () => {
@@ -83,14 +79,13 @@ describe('createEvent', () => {
       context: { gameId: 'game-1' },
     });
 
-    expect(isBaseEvent(event)).toBe(true);
     expect(event.category).toBe(EventCategory.Game);
     expect(event.type).toBe('test_event');
     expect(event.payload).toEqual({ foo: 'bar' });
     expect(event.context.gameId).toBe('game-1');
     expect(event.sequence).toBe(1);
-    expect(event.id).toBeDefined();
-    expect(event.timestamp).toBeDefined();
+    expect(event.id).toEqual(expect.any(String));
+    expect(event.timestamp).toEqual(expect.any(String));
   });
 
   it('should include causedBy when provided', () => {
@@ -169,54 +164,6 @@ describe('Category-specific event factories', () => {
       expect(event.category).toBe(EventCategory.Campaign);
       expect(event.context.campaignId).toBe('camp-1');
       expect(event.context.missionId).toBe('miss-1');
-    });
-  });
-
-  describe('createPilotEvent', () => {
-    it('should create a pilot event', () => {
-      const event = createPilotEvent(
-        'skill_improved',
-        { skill: 'gunnery' },
-        'pilot-1',
-      );
-
-      expect(event.category).toBe(EventCategory.Pilot);
-      expect(event.context.pilotId).toBe('pilot-1');
-    });
-  });
-
-  describe('createRepairEvent', () => {
-    it('should create a repair event', () => {
-      const event = createRepairEvent(
-        'armor_repaired',
-        { location: 'CT' },
-        'unit-1',
-      );
-
-      expect(event.category).toBe(EventCategory.Repair);
-      expect(event.context.unitId).toBe('unit-1');
-    });
-  });
-
-  describe('createAwardEvent', () => {
-    it('should create an award event', () => {
-      const event = createAwardEvent(
-        'medal_earned',
-        { medal: 'bronze_star' },
-        'pilot-1',
-      );
-
-      expect(event.category).toBe(EventCategory.Award);
-      expect(event.context.pilotId).toBe('pilot-1');
-    });
-  });
-
-  describe('createMetaEvent', () => {
-    it('should create a meta event', () => {
-      const event = createMetaEvent('system_initialized', { version: '1.0' });
-
-      expect(event.category).toBe(EventCategory.Meta);
-      expect(event.context).toEqual({});
     });
   });
 });

@@ -15,7 +15,6 @@ import {
 import {
   initializeUnitTypeHandlers,
   resetHandlerInitialization,
-  getSupportedUnitTypes,
 } from '../initializeHandlers';
 // ============================================================================
 // Test Setup
@@ -105,7 +104,8 @@ describe('Handler Integration', () => {
     });
 
     it('should return correct supported unit types', () => {
-      const types = getSupportedUnitTypes();
+      initializeUnitTypeHandlers();
+      const types = getUnitTypeRegistry().getRegisteredTypes().map(String);
 
       expect(types).toContain('Vehicle');
       expect(types).toContain('VTOL');

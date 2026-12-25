@@ -72,6 +72,7 @@ it('shows a GM damage correction on the replay pips', () => {
   expect(leftArm(damage(2, 5, 17))).toMatchObject({ leftArm: 'partial' });
   expect(leftArm(damage(2, 0, 17))).toMatchObject({ leftArm: 'structure' });
   expect(leftArm(damage(2, 5, 9))).toMatchObject({ leftArm: 'structure' });
+  expect(leftArm(damage(2, 0, 0))).toMatchObject({ leftArm: 'destroyed' });
 });
 
 it('leaves tokens alone for a correction of no single unit', () => {

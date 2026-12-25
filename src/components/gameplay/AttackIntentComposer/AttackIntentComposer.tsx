@@ -36,8 +36,16 @@ import {
   type IAttackInvalidPayload,
 } from '@/types/gameplay';
 import { primaryTargetThisTurn } from '@/utils/gameplay/attackTargets';
+import {
+  attackerArcContextFromUnitState,
+  attackerSupportsTorsoTwist,
+  torsoTwistRange,
+} from '@/utils/gameplay/weaponMountFiringArc';
 
+import { ArtilleryOrderButton } from '../ArtilleryOrderButton';
+import { BombOrder } from '../BombOrder';
 import { useBattleSurface } from '../compactBattle/BattleSurface';
+import { StrafeOrder } from '../StrafeOrder';
 import { AimControl } from './AimControl';
 import { AntiMekOrders } from './AntiMekOrders';
 import {
@@ -57,6 +65,11 @@ import { HeatEffectLedger } from './HeatEffectLedger';
 import { TwistControl } from './TwistControl';
 import { VolleyResolver } from './VolleyResolver';
 import { WeaponPalette } from './WeaponPalette';
+
+/** A four-legged ProtoMech turns its main gun where others twist. */
+const MAIN_GUN_DIAL = { label: 'Main Gun', testId: 'twist' } as const;
+/** A QuadVee turns its torso all the way round, like a turret. */
+const QUADVEE_DIAL = { label: 'Turret', testId: 'twist' } as const;
 
 export interface AttackIntentComposerProps {
   readonly context: IAttackComposerContext;
@@ -127,6 +140,13 @@ export function AttackIntentComposer({
     context.session !== null &&
     context.attackerId !== null &&
     primaryTargetThisTurn(context.session, context.attackerId) !== undefined;
+  const twistRange = unit ? torsoTwistRange(unit) : 1;
+  const canTwist =
+    !!unit &&
+    attackerSupportsTorsoTwist(attackerArcContextFromUnitState(unit.id, unit));
+  const fullDial =
+    unit?.combatState?.kind === 'proto' ? MAIN_GUN_DIAL : QUADVEE_DIAL;
+  const dial = twistRange === 3 ? fullDial : undefined;
   const twistOptions = useMemo(
     () =>
       hasFired
@@ -134,8 +154,9 @@ export function AttackIntentComposer({
         : buildTwistOptions(
             unit?.facing ?? Facing.North,
             attackIntent.composedTwist,
+            twistRange,
           ),
-    [hasFired, unit?.facing, attackIntent.composedTwist],
+    [hasFired, unit?.facing, attackIntent.composedTwist, twistRange],
   );
   // A vehicle turns turrets where a 'Mech twists its torso.
   const turrets =
@@ -194,33 +215,43 @@ export function AttackIntentComposer({
         ? null
         : `No legal assignment in the volley — adjust targets, fire mode or ${turrets?.length ? 'turret' : 'twist'}.`);
 
+  const airOrders = (
+    <>
+      <StrafeOrder context={context} disabled={blocked !== null} />
+      <BombOrder context={context} disabled={blocked !== null} />
+    </>
+  );
   if (compact && unit)
     return (
-      <CompactShooting
-        context={context}
-        unit={unit}
-        intent={attackIntent}
-        aim={aimControl}
-        rows={paletteRows}
-        ledger={ledgerModel}
-        groups={resolverGroups}
-        options={twistOptions}
-        onSetTwist={setComposedTwist}
-        turrets={turrets}
-        onSetTurret={setComposedTwist}
-        onToggle={toggleWeaponAssignment}
-        onMode={setAssignmentMode}
-        fireEnabled={fireEnabled}
-        fireHint={fireHint}
-        refusal={reason}
-        onFire={() => {
-          if (fireEnabled) submit(commitComposedVolley);
-        }}
-        onHold={() => submit(holdFire)}
-        onAntiMek={(targetId, attackType) =>
-          submit(() => commitAntiMekOrder(targetId, attackType))
-        }
-      />
+      <>
+        {airOrders}
+        <CompactShooting
+          context={context}
+          unit={unit}
+          intent={attackIntent}
+          aim={aimControl}
+          rows={paletteRows}
+          ledger={ledgerModel}
+          groups={resolverGroups}
+          options={twistOptions}
+          turret={dial}
+          onSetTwist={setComposedTwist}
+          turrets={turrets}
+          onSetTurret={setComposedTwist}
+          onToggle={toggleWeaponAssignment}
+          onMode={setAssignmentMode}
+          fireEnabled={fireEnabled}
+          fireHint={fireHint}
+          refusal={reason}
+          onFire={() => {
+            if (fireEnabled) submit(commitComposedVolley);
+          }}
+          onHold={() => submit(holdFire)}
+          onAntiMek={(targetId, attackType) =>
+            submit(() => commitAntiMekOrder(targetId, attackType))
+          }
+        />
+      </>
     );
   return (
     // One horizontal planning band on desktop: weapons (with target and
@@ -250,24 +281,31 @@ export function AttackIntentComposer({
                 className={`border-tactical-border bg-tactical-surface text-tactical-text min-h-11 rounded border px-1 text-xs lg:pointer-fine:min-h-7 ${FOCUS_RING}`}
               />
             )}
+            <ArtilleryOrderButton
+              context={context}
+              targetId={attackIntent.focusedTargetId}
+              className={`border-tactical-border bg-tactical-surface-raised text-tactical-text min-h-11 rounded border px-2 text-xs font-semibold disabled:opacity-60 lg:pointer-fine:min-h-7 ${FOCUS_RING}`}
+            />
+            {airOrders}
             <div className="ml-auto max-w-full min-w-0">
-              {turrets
-                ? turrets.map((turret) => (
-                    <TwistControl
-                      key={turret.turret}
-                      turret={turret}
-                      options={turret.options}
-                      onSetTwist={(facing) =>
-                        setComposedTwist(facing, turret.turret)
-                      }
-                    />
-                  ))
-                : !hasFired && (
-                    <TwistControl
-                      options={twistOptions}
-                      onSetTwist={setComposedTwist}
-                    />
-                  )}
+              {turrets ? (
+                turrets.map((turret) => (
+                  <TwistControl
+                    key={turret.turret}
+                    turret={turret}
+                    options={turret.options}
+                    onSetTwist={(facing) =>
+                      setComposedTwist(facing, turret.turret)
+                    }
+                  />
+                ))
+              ) : canTwist && !hasFired ? (
+                <TwistControl
+                  turret={dial}
+                  options={twistOptions}
+                  onSetTwist={setComposedTwist}
+                />
+              ) : null}
             </div>
           </div>
           <WeaponPalette

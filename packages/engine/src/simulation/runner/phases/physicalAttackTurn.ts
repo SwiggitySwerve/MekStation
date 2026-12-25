@@ -24,6 +24,7 @@ import {
   type PhysicalAttackType,
   resolvePhysicalAttack,
 } from '@/utils/gameplay/physicalAttacks';
+import { limbsOfOrder } from '@/utils/gameplay/physicalAttacks/bothArms';
 import {
   chainWhipGripsToCheck,
   rollChainWhipHold,
@@ -54,6 +55,7 @@ import {
   isPronePhysicalAttackBlocked,
   physicalAttackEnemyUnits,
   physicalAttackMovementContext,
+  type PhysicalAttackOrder,
   type PhysicalAttackSelection,
   selectPhysicalAttack,
 } from './physicalAttackSelection';
@@ -129,10 +131,19 @@ function plainSelection(
   };
 }
 
-/** Choose and log this unit's blow, or nothing. No dice are rolled for it. */
+const blowsOf = (order: PhysicalAttackOrder): PhysicalAttackSelection[] =>
+  limbsOfOrder(order.declaredLimb).map((declaredLimb) => ({
+    ...order,
+    declaredLimb,
+  }));
+
+/**
+ * Choose and log this unit's attack: one blow, a punch with each arm, or
+ * nothing. No dice are rolled for it.
+ */
 export function declareRunnerPhysicalAttack(
   options: IRunnerPhysicalTurnOptions,
-): IRunnerPhysicalDeclaration | undefined {
+): readonly IRunnerPhysicalDeclaration[] {
   const state = options.currentState;
   const unit = unitNow(state, options.unitId, options.manifestsByUnit);
   // A swarming squad has no turn in the melee phase.
@@ -140,12 +151,12 @@ export function declareRunnerPhysicalAttack(
     isInactivePhysicalAttackUnit(unit) ||
     swarmSitsOutPhase(unit, state.phase)
   )
-    return undefined;
+    return [];
 
   const enemies = physicalAttackEnemyUnits(state, unit).filter(
     (target) => !options.early || isAdjacentEnemy(unit, target),
   );
-  if (enemies.length === 0) return undefined;
+  if (enemies.length === 0) return [];
 
   // A charge or Death From Above is made before shooting by whoever moved for
   // it; a Street Fighter may make any attack then (`physicalTiming.ts`).
@@ -201,15 +212,29 @@ export function declareRunnerPhysicalAttack(
         : undefined,
       toHitFor: (candidate) => {
         if (refused(candidate.attackType)) return null;
-        const { allowed, finalToHit } = calculatePhysicalToHit(
-          inputFor(candidate).attackInput,
+        const rolls = blowsOf(candidate).map((blow) =>
+          calculatePhysicalToHit(inputFor(blow).attackInput),
         );
-        return allowed ? finalToHit : null;
+        return rolls.every(({ allowed }) => allowed)
+          ? Math.max(...rolls.map(({ finalToHit }) => finalToHit))
+          : null;
       },
     });
-  if (!selection || refused(selection.attackType)) return undefined;
+  if (!selection || refused(selection.attackType)) return [];
+  return blowsOf(selection).map((blow) =>
+    logBlow(options, unit, blow, inputFor(blow), limbsUsedThisTurn),
+  );
+}
 
-  const built = inputFor(selection);
+/** Log one blow of the unit as declared. */
+function logBlow(
+  options: IRunnerPhysicalTurnOptions,
+  unit: IGameState['units'][string],
+  selection: PhysicalAttackSelection,
+  built: IRunnerPhysicalDeclaration['built'],
+  limbsUsedThisTurn: readonly PhysicalAttackLimb[],
+): IRunnerPhysicalDeclaration {
+  const { turn } = options.currentState;
   const selectedINarcPod =
     selection.attackType === 'brush-off'
       ? (selection.selectedINarcPod ?? selection.target.iNarcPods?.[0])
@@ -218,7 +243,7 @@ export function declareRunnerPhysicalAttack(
   emitPhysicalAttackDeclaredEvent({
     events: options.events,
     gameId: options.gameId,
-    turn: state.turn,
+    turn,
     attackerId: options.unitId,
     targetId: selection.target.id,
     attackType: selection.attackType,

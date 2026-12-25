@@ -384,6 +384,7 @@ describe('journal authority admission', () => {
   });
 
   it('OFF INERT: requested journalAuthority still enables the test seam without a baseline', async () => {
+    matchJournalAuthority._setCombatJournalAuthorityModeForTests('off');
     const { host, store } = await makeHost({
       matchId: 'match-admit-off',
       journalAuthority: true,

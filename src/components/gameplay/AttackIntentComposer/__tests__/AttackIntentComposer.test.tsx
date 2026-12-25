@@ -109,6 +109,7 @@ function enemyState(q: number, r: number): IUnitGameState {
 /** t1 two hexes toward base facing North (front arc); t2 one hex further. */
 function makeSession(): IGameSession {
   return {
+    config: { optionalRules: [] },
     units: [
       { id: 'a1', name: 'Attacker', side: GameSide.Player },
       { id: 't1', name: 'Enemy One', side: GameSide.Opponent },

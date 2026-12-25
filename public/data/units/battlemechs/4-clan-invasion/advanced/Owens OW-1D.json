@@ -178,5 +178,7 @@
   },
   "mulId": 2388,
   "role": "Scout",
-  "source": "TR:3058U,TR:CI"
+  "source": "TR:3058U,TR:CI",
+  "isOmni": true,
+  "baseChassisHeatSinks": 10
 }

@@ -13,6 +13,7 @@ import {
   LockState,
   MovementType,
 } from '@/types/gameplay';
+import { withStrike } from '@/utils/gameplay/aerospace/flightAttack';
 import {
   accumulatedAltitudeControlMovementPatch,
   clearPendingAltitudeControlMovementCost,
@@ -24,6 +25,7 @@ import {
 import { declaredMovementState } from '@/utils/gameplay/movement/declaredMovementState';
 import { applyJumpUnstick } from '@/utils/gameplay/movement/stuckState';
 
+import { armsAfterTwist } from '../armFlip';
 import { releaseChainWhipOnMove } from '../attackLinks';
 import { isTagDesignatorWeapon } from '../designatorMarkers';
 import { movingOnAfterOrder } from '../movement/movingOnAfterFall';
@@ -57,7 +59,7 @@ export function applyMovementDeclared(
   const prone =
     payload.hullDownEntryAttempt === true
       ? false
-      : goProneMovement
+      : goProneMovement || payload.stayProne === true
         ? true
         : payload.standUpAttempt === true
           ? payload.standUpSucceeded !== true
@@ -138,6 +140,7 @@ export function applyFacingChanged(
 
   const updatedUnit: IUnitGameState = {
     ...unit,
+    ...armsAfterTwist(unit, payload.secondaryFacing),
     facing,
     ...(secondaryFacing !== undefined ? { secondaryFacing } : {}),
     ...(payload.frontTurretFacing !== undefined
@@ -253,15 +256,16 @@ function applyVehicleAltitudeField(
     return target;
   }
   const combatState = target.combatState;
-  if (
-    !combatState ||
-    typeof combatState !== 'object' ||
-    (combatState as { readonly kind?: unknown }).kind !== 'vehicle'
-  ) {
+  const kind =
+    combatState && typeof combatState === 'object'
+      ? (combatState as { readonly kind?: unknown }).kind
+      : undefined;
+  // A squad or platoon that may land records its altitude in the same field.
+  if (kind !== 'vehicle' && kind !== 'squad' && kind !== 'platoon') {
     return target;
   }
   const vehicleState = combatState as {
-    readonly kind: 'vehicle';
+    readonly kind: 'vehicle' | 'squad' | 'platoon';
     readonly state: Record<string, unknown>;
   };
   return {
@@ -357,18 +361,24 @@ export function applyAttackDeclared(
     return state;
   }
 
+  const units = {
+    ...state.units,
+    [payload.attackerId]: {
+      ...unit,
+      lockState: lockStateAfter(state, unit, LockState.Planning),
+      ...(payload.weaponAttacks?.some((shot) =>
+        isTagDesignatorWeapon({ id: shot.weaponId, name: shot.weaponName }),
+      ) && { firedTag: true }),
+    },
+  };
   return {
     ...state,
-    units: {
-      ...state.units,
-      [payload.attackerId]: {
-        ...unit,
-        lockState: lockStateAfter(state, unit, LockState.Planning),
-        ...(payload.weaponAttacks?.some((shot) =>
-          isTagDesignatorWeapon({ id: shot.weaponId, name: shot.weaponName }),
-        ) && { firedTag: true }),
-      },
-    },
+    units: withStrike(
+      units,
+      payload.attackerId,
+      payload.targetId,
+      payload.strafing,
+    ),
   };
 }
 

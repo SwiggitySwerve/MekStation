@@ -32,6 +32,7 @@ import {
   type IGameEvent,
   type IGameSession,
   type IGameUnit,
+  type SideRecord,
 } from '@/types/gameplay/GameSessionInterfaces';
 import { Facing, MovementType } from '@/types/gameplay/HexGridInterfaces';
 import {
@@ -93,7 +94,7 @@ function fixtureConfig() {
   };
 }
 
-function fixtureSideOwners(): Readonly<Record<GameSide, string>> {
+function fixtureSideOwners(): Readonly<SideRecord<string>> {
   return {
     [GameSide.Player]: HOST_PEER,
     [GameSide.Opponent]: GUEST_PEER,
@@ -302,6 +303,7 @@ describe('§9.2 guest intent translates into a host-appended event', () => {
       concede: () => undefined,
       stand: () => undefined,
       goProne: () => undefined,
+      changeAltitude: () => undefined,
       activateMovementEnhancement: () => undefined,
       advancePhase: () => undefined,
       broadcastRejection: (rejection) => {
@@ -378,6 +380,7 @@ describe('§9.2 guest intent translates into a host-appended event', () => {
       },
       stand: () => undefined,
       goProne: () => undefined,
+      changeAltitude: () => undefined,
       activateMovementEnhancement: () => undefined,
       advancePhase: () => undefined,
       broadcastRejection: (rejection) => {
@@ -435,6 +438,7 @@ describe('§9.2 guest intent translates into a host-appended event', () => {
         standAttempts.push(unitId);
       },
       goProne: () => undefined,
+      changeAltitude: () => undefined,
       activateMovementEnhancement: () => undefined,
       advancePhase: () => undefined,
       broadcastRejection: (rejection) => {

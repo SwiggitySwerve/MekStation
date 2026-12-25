@@ -70,6 +70,16 @@
     {
       "id": "er-medium-laser",
       "location": "HEAD"
+    },
+    {
+      "id": "claw",
+      "location": "LEFT_ARM",
+      "slots": [3, 4]
+    },
+    {
+      "id": "claw",
+      "location": "RIGHT_ARM",
+      "slots": [3, 4]
     }
   ],
   "criticalSlots": {

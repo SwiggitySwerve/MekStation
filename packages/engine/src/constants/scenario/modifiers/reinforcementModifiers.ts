@@ -6,7 +6,7 @@ export const ENEMY_REINFORCEMENTS = defineBattleModifier({
   id: 'enemy_reinforcements',
   name: 'Enemy Reinforcements',
   descriptionParts: [
-    'Additional enemy units will arrive as reinforcements during the battle. They appear on turn 4 from the enemy edge.',
+    'More enemy units, worth a quarter of the enemy force, arrive on turn 4 from the enemy edge.',
   ],
   effect: ModifierEffect.Negative,
   applicability: {
@@ -34,7 +34,7 @@ export const ALLIED_REINFORCEMENTS = defineBattleModifier({
   id: 'allied_reinforcements',
   name: 'Allied Reinforcements',
   descriptionParts: [
-    'Friendly reinforcements will arrive to assist you. They appear on turn 5 from your deployment edge.',
+    'Allied units worth a fifth of your force arrive on turn 5 from your own edge. You command them.',
   ],
   effect: ModifierEffect.Positive,
   applicability: {

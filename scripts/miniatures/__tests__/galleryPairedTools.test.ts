@@ -131,8 +131,8 @@ for (const [reference, model, kind, count] of [
       const { job, recipes, directory } = exactGalleryPrint(reference);
       const prepared = await prepareBody(job, recipes, directory, false);
       const { record, row } = prepared;
-      const l = 'mount:recovered:' + kind + ':Left Arm@3,4',
-        r = 'mount:recovered:' + kind + ':Right Arm@3,4';
+      const l = 'mount:Left Arm:' + kind + ':0',
+        r = 'mount:Right Arm:' + kind + ':0';
       expect(record.modelId).toBe(model);
       expect(record.checks).toMatchObject({
         requested: count,
@@ -149,7 +149,7 @@ for (const [reference, model, kind, count] of [
         if (v.stockId === 'mantis-mts-l') {
           // Its torso lasers without a place take nothing from the lance.
           expect(v).toMatchObject({
-            heldTool: 'mount:recovered:lance:Right Arm@4,5',
+            heldTool: 'mount:Right Arm:lance:0',
             clear: !listed.includes(v.stockId),
           });
           expect(v.lance?.donorId).toBe(v.stockId);

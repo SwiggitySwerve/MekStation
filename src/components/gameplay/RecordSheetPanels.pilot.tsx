@@ -28,6 +28,8 @@ export interface PilotStatusProps {
    * track: a crew takes no pilot wounds.
    */
   crew?: readonly string[];
+  /** The wounds are those of a crew of several people. */
+  several?: boolean;
   /**
    * Per `add-damage-feedback-ui` task 1.1 + 5.1 + 5.2: monotonic
    * counter of `PilotHit` events consumed by the parent
@@ -49,6 +51,7 @@ export function PilotStatus({
   wounds,
   conscious,
   crew,
+  several = false,
   pilotHitCount = 0,
 }: PilotStatusProps): React.ReactElement {
   // Per task 5.2: pulse the wound track amber for 500ms whenever a
@@ -99,7 +102,9 @@ export function PilotStatus({
           role="alert"
         >
           <AppIcon name="warning" size="inline" aria-hidden="true" />
-          <span>Pilot unconscious — cannot act this turn</span>
+          <span>
+            {several ? 'Crew' : 'Pilot'} unconscious — cannot act this turn
+          </span>
         </div>
       )}
       <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1">

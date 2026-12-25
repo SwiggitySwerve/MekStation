@@ -29,8 +29,11 @@ import { FOCUS_RING, SECTION_LABEL } from './composer.theme';
 export interface TwistControlProps {
   readonly options: readonly ITwistOption[];
   readonly onSetTwist: (twist: Facing | null) => void;
-  /** A vehicle's turret in place of a torso. */
-  readonly turret?: Pick<ITurretControl, 'label' | 'testId'>;
+  /** A turret or a turning main gun in place of a torso. */
+  readonly turret?: {
+    readonly label: string;
+    readonly testId: ITurretControl['testId'] | 'twist';
+  };
 }
 
 export function TwistControl({

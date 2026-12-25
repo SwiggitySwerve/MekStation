@@ -18,6 +18,7 @@ import type { CombatLocation } from '@/types/gameplay/CombatLocationTypes';
 import type {
   IAttackDeclaredPayload,
   IAttackInvalidPayload,
+  IWeaponAttackData,
 } from '@/types/gameplay/GameSessionAttackEvents';
 import type { IHexAttackDeclaredPayload } from '@/types/gameplay/GameSessionHexAttackEvents';
 import type {
@@ -29,13 +30,17 @@ import type { WeaponFireMode } from '@/types/gameplay/IndirectFireInterfaces';
 import { getFrontCombatLocation } from '@/types/gameplay/CombatLocationHelpers';
 import { GameEventType } from '@/types/gameplay/GameSessionCoreTypes';
 
+import { flightAttackBlockedReason } from './aerospace/flightAttack';
 import { groundToAirIndirectWeaponBlockedReason } from './aerospace/groundToAir';
+import { isStrafing } from './aerospace/strafing';
+import { isSecondaryTarget } from './attackTargets';
 import { swarmHostId } from './battlearmor/swarm';
 import {
   chainWhipArm,
   chainWhipPartnerId,
   chainWhipTargetBlockedReason,
 } from './chainWhipHold';
+import { primaryTargetLimit } from './crewSeats';
 import {
   analyzeLegacyNameOnlyWeaponEntries,
   buildEffectiveRosterForWeapon,
@@ -574,6 +579,15 @@ export function* declaredAttacksForTurn(
   }
 }
 
+/** Artillery that lands on a later turn is fired apart from the turn's other fire. */
+export function landsLater({
+  weaponAttacks,
+}: {
+  readonly weaponAttacks?: readonly IWeaponAttackData[];
+}): boolean {
+  return !!weaponAttacks?.some(({ landsTurn }) => landsTurn !== undefined);
+}
+
 /** Every weapon the unit has declared this turn, in order. */
 export function declaredWeaponIdsForTurn(
   session: Pick<IGameSession, 'events' | 'currentState'>,
@@ -633,14 +647,24 @@ export function evaluateAttackDeclaration(input: {
   if (!targetOnField.onField) {
     return invalidTargetFailure(targetOnField.details!, input.weaponIds[0]);
   }
-  const [first] = declaredAttacksForTurn(input.session, input.attackerId);
+  // Every shot of a strafing run uses the same weapons and none is secondary.
+  const strafes = isStrafing(input.attackerUnit);
   const unavailable =
     chainWhipTargetBlockedReason(input.attackerUnit, input.targetId) ??
     nativeDamageTargetBlockedReason(input.targetUnit) ??
+    (input.targetUnit &&
+      flightAttackBlockedReason(input.attackerUnit, input.targetUnit)) ??
     stealthSecondaryTargetBlockedReason(
       input.targetUnit,
-      input.targetId,
-      first?.targetId,
+      isSecondaryTarget(
+        input.targetId,
+        strafes
+          ? []
+          : [...declaredAttacksForTurn(input.session, input.attackerId)]
+              .filter((fire) => !landsLater(fire))
+              .map(({ targetId }) => targetId),
+        primaryTargetLimit(input.attackerUnit),
+      ),
     );
   if (unavailable) return invalidTargetFailure(unavailable, input.weaponIds[0]);
   const [duplicateId] = findDuplicateWeaponIds(input.weaponIds);
@@ -650,11 +674,13 @@ export function evaluateAttackDeclaration(input: {
       duplicateId,
     );
   }
-  const [reusedId] = findAlreadyDeclaredWeaponIdsForTurn(
-    input.session,
-    input.attackerId,
-    input.weaponIds,
-  );
+  const [reusedId] = strafes
+    ? []
+    : findAlreadyDeclaredWeaponIdsForTurn(
+        input.session,
+        input.attackerId,
+        input.weaponIds,
+      );
   if (reusedId !== undefined) {
     return invalidTargetFailure(
       `Weapon '${reusedId}' has already been declared this turn`,

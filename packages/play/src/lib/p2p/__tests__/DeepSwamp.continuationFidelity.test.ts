@@ -179,6 +179,8 @@ function mapAtlasSecondLaser(
 const launchFacts: Record<string, Partial<IGameUnit>> = {
   'player-0': {
     tonnage: 100,
+    // Neither has CASE, so an explosion fires the seat (Game.java:1548).
+    autoEject: true,
     unitType: UnitType.BATTLEMECH,
     unitQuirks: [
       'battle_fists_la',
@@ -208,6 +210,7 @@ const launchFacts: Record<string, Partial<IGameUnit>> = {
   },
   'opponent-1': {
     tonnage: 75,
+    autoEject: true,
     unitType: UnitType.BATTLEMECH,
     unitQuirks: [
       'low_profile',
@@ -558,6 +561,9 @@ it('preserves all four interactive swamp draws and replays every later turn', as
         'rangedRules',
         deserialize(serialize(expectedRules.values)),
       );
+      // A new battle loses both armor arcs with a torso; the old log had none.
+      expect(mapped.state).not.toHaveProperty('wholeTorsoLoss');
+      Reflect.set(mapped.state, 'wholeTorsoLoss', true);
       expect(mapped.count).toBe(journalPendingCount(expected.eventsAfter));
       const wanted = mapInteractiveHexesMoved(
         mapped.state,
@@ -684,13 +690,15 @@ it('preserves all four interactive swamp draws and replays every later turn', as
           : source.phase,
     };
   });
-  // Only the producer stamp, its verified rule selection and the units'
-  // construction facts are new.
+  // Only the producer stamp, its verified rule selection, the torso rule and
+  // the units' construction facts are new.
   const stripped = JSON.parse(JSON.stringify(events)) as typeof events;
   const opening = stripped[0].payload as IGameCreatedPayload;
   expect(opening.replayFidelityVersion).toBe(3);
   expect(opening.config.houseRules).toStrictEqual(expectedRules);
+  expect(opening.wholeTorsoLoss).toBe(true);
   Reflect.deleteProperty(opening, 'replayFidelityVersion');
+  Reflect.deleteProperty(opening, 'wholeTorsoLoss');
   Reflect.deleteProperty(opening.config, 'houseRules');
   for (const unit of opening.units) {
     expect(unit).toMatchObject(launchFacts[unit.id]);

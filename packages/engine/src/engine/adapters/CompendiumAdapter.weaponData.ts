@@ -5,6 +5,7 @@ import {
   preferRegistryEquipment,
   WEAPON_CATALOG_FILES,
 } from '@/utils/construction/equipmentBVCatalogData';
+import { artilleryWeapon } from '@/utils/gameplay/artillery/artilleryWeapons';
 
 import type { IWeaponData } from '../types';
 
@@ -30,11 +31,19 @@ function getOfficialWeaponData(
   return catalogWeapon ? weaponDataFromCatalog(catalogWeapon) : undefined;
 }
 
+/**
+ * The Long Tom artillery piece (LongTom.java). The catalog's older `long-tom`
+ * is the Long Tom Cannon (LongTomCannon.java), another gun.
+ */
+const LONG_TOM_PIECE = /^islongtom(?:-registry)?(?::omni)?$/;
+const LONG_TOM_ID = 'islongtom-registry';
+
 export function canonicalizeWeaponId(equipmentId: string): string {
   if (!equipmentId) return equipmentId;
   const raw = equipmentId.toLowerCase().trim();
   const normalized = raw.replace(/[\s/]+/g, '-').replace(/-+/g, '-');
 
+  if (LONG_TOM_PIECE.test(normalized)) return LONG_TOM_ID;
   if (WEAPON_ID_ALIASES[normalized]) {
     return WEAPON_ID_ALIASES[normalized];
   }
@@ -111,9 +120,21 @@ export function getWeaponData(equipmentId: string): IWeaponData | undefined {
   );
   if (tag) return tag;
   const canonicalId = canonicalizeWeaponId(equipmentId);
+  if (canonicalId === LONG_TOM_ID) return getOfficialWeaponData(canonicalId);
   const legacy =
     getOfficialWeaponData(canonicalId, fallbackWeaponLookup) ??
     WEAPON_DATABASE[canonicalId];
   const imported = getOfficialWeaponData(equipmentId);
-  return preferRegistryEquipment(legacy, imported, equipmentId);
+  return withShellDamage(
+    preferRegistryEquipment(legacy, imported, equipmentId),
+  );
+}
+
+/** The catalog lists cruise missiles with damage 0; the shell knows its own. */
+function withShellDamage(
+  weapon: IWeaponData | undefined,
+): IWeaponData | undefined {
+  if (!weapon || weapon.damage) return weapon;
+  const shell = artilleryWeapon(weapon.id, weapon.name);
+  return shell ? { ...weapon, damage: shell.damage } : weapon;
 }

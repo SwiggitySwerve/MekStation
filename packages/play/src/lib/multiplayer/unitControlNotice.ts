@@ -12,6 +12,7 @@ import type { IMatchSeat } from '@/types/multiplayer/Lobby';
 
 import { GameEventType } from '@/types/gameplay/GameSessionInterfaces';
 
+import { playerLabel } from './playerLabel';
 import { fieldCommands, type UnitOwners } from './unitCommand';
 
 /** Shown in place of orders while a teammate's unit is the active one. */
@@ -26,9 +27,12 @@ export const COMMAND_RETURNS_REASON =
 export const seatedName = (
   seats: readonly IMatchSeat[],
   playerId: string,
-): string | undefined =>
-  seats.find(({ occupant }) => occupant?.playerId === playerId)?.occupant
-    ?.displayName;
+): string | undefined => {
+  const occupant = seats.find(
+    (seat) => seat.occupant?.playerId === playerId,
+  )?.occupant;
+  return occupant ? playerLabel(occupant) : undefined;
+};
 
 /** Who commands a unit, as a teammate reads it; null is the computer. */
 export const commanderName = (

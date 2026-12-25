@@ -211,6 +211,7 @@ function makeFakeInteractiveSession(grid: IHexGrid): InteractiveSession {
     getGrid: () => grid,
     isGameOver: () => false,
     getMovementCapability: () => null,
+    getSession: () => ({ currentState: { units: {} } }),
   } as unknown as InteractiveSession;
 }
 

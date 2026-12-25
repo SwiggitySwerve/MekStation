@@ -111,7 +111,7 @@ function armSight(input: {
 export function withPerWeaponToHitProjections({
   enabled,
   options,
-  primaryTargetId,
+  firedTargetIds,
   firingFacts,
   attacker,
   targetUnitId,
@@ -132,7 +132,7 @@ export function withPerWeaponToHitProjections({
   readonly options: readonly ICombatWeaponRangeOption[];
   readonly attacker: IUnitToken;
   readonly targetUnitId?: string;
-  readonly primaryTargetId?: string;
+  readonly firedTargetIds?: readonly string[];
   readonly firingFacts?: ToHitProjectionInput['firingFacts'];
   readonly combatState?: IGameState | null;
   readonly distance: number;
@@ -166,7 +166,7 @@ export function withPerWeaponToHitProjections({
     const projection = deriveToHitProjection({
       attacker,
       targetUnitId,
-      primaryTargetId,
+      firedTargetIds,
       firingFacts,
       combatState,
       rangeBracket: weaponBracketAtDistance(weapon, distance),

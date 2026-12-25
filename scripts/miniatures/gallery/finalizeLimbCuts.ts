@@ -22,6 +22,7 @@ import { mediumLegCuts } from './mediumLegCuts';
 import { orionCuts } from './orionCuts';
 import { refinedHipCuts } from './refinedHipCuts';
 import { refinedShoulderCuts } from './refinedShoulderCuts';
+import { valkyrieCuts } from './valkyrieCuts';
 import { waistTrimCuts } from './waistTrimCuts';
 import { warhammerLegCuts } from './warhammerLegCuts';
 import { warhammerShoulderCuts } from './warhammerShoulderCuts';
@@ -67,6 +68,7 @@ export function finalizeLimbCuts(
     orionCuts,
     jagermechTorsoCuts,
     jagermechWaistTrim,
+    valkyrieCuts,
     dervishTorsoCuts,
     cyclopsCuts,
   ])

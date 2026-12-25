@@ -38,7 +38,7 @@ jest.mock('@/services/equipment/EquipmentFileReader', () =>
 const reference = 'firestarter-fs9-o',
   carrierId = 'firestarter-fs9-or',
   donorId = 'firestarter-fs9-oe';
-const instance = 'mount:recovered:sword:Left Arm@4,5,6';
+const instance = 'mount:Left Arm:sword:0';
 
 itWithModels(
   'fits the real OE fist and sword at the OR elbow and rejects a displaced registration pin',

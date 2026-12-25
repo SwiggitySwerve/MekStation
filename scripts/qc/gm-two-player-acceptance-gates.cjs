@@ -18,9 +18,8 @@ const EXACT_MAIN_CONTRACT = Object.freeze({
 });
 
 // Gate tags a strict test.fail may carry, each with the work that removes it.
-const NAMED_GATES = Object.freeze({
-  '@until-journal-cutover': 'GM rewind in a live match',
-});
+// Empty: no row of the run may carry a test.fail mark.
+const NAMED_GATES = Object.freeze({});
 
 /** One frozen entry per id, all sharing a gate tag, a holder and a source. */
 const absent = (ids, gateTag, holder, source) =>
@@ -29,7 +28,7 @@ const absent = (ids, gateTag, holder, source) =>
 // Catalogue ids with no authored row, each with the open item that would add it.
 const GATED_ABSENT = Object.freeze([
   ...absent(
-    ['E2E-33', 'E2E-35', 'E2E-36', 'E2E-37', 'E2E-38', 'E2E-39', 'E2E-45'],
+    ['E2E-33', 'E2E-36', 'E2E-37', 'E2E-39', 'E2E-45'],
     '@until-combat-authority-and-outcomes',
     'Play ten co-op scenarios in a row',
     'docs/OPEN-WORK.md',
@@ -44,7 +43,6 @@ const GATED_ABSENT = Object.freeze([
       'E2E-51',
       'E2E-52',
       'E2E-53',
-      'E2E-54',
       'E2E-55',
       'E2E-56',
       'E2E-57',
@@ -57,7 +55,7 @@ const GATED_ABSENT = Object.freeze([
     'docs/OPEN-WORK.md',
   ),
   ...absent(
-    ['E2E-64', 'E2E-65', 'E2E-67', 'E2E-68', 'E2E-69'],
+    ['E2E-64', 'E2E-67', 'E2E-68', 'E2E-69'],
     '@until-failure-and-recovery',
     'Play ten co-op scenarios in a row',
     'docs/OPEN-WORK.md',

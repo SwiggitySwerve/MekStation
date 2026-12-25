@@ -41,6 +41,15 @@ export function attackerPhysicalStateRestriction(
     );
   }
 
+  // QuadVee.java:557-563 and LandAirMek.java:985-987. A charge is declared as a
+  // move, and what flies too fast to charge has a gate of its own.
+  if (input.attackerOutOfMekMode && input.attackType !== 'charge') {
+    return blocked(
+      "Physical attacks need a unit in its 'Mech mode",
+      'AttackerConverted',
+    );
+  }
+
   if (input.attackerLoadingOrUnloadingCargo) {
     return blocked(
       'Physical attacks cannot be made while loading or unloading cargo',

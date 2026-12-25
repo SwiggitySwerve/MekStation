@@ -14,7 +14,7 @@ jest.mock('@/services/equipment/EquipmentFileReader', () =>
 
 const carrier = 'mantis-sa-mn';
 const donor = 'mantis-mts-l';
-const instance = 'mount:recovered:lance:Right Arm@4,5';
+const instance = 'mount:Right Arm:lance:0';
 
 itWithModels(
   'exchanges the Mantis claw pair for the exact right lance without inventing a hand',

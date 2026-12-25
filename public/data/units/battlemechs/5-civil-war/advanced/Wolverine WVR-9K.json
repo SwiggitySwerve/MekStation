@@ -82,6 +82,11 @@
     {
       "id": "anti-battlearmor-pods-b-pods",
       "location": "RIGHT_TORSO"
+    },
+    {
+      "id": "sword",
+      "location": "LEFT_ARM",
+      "slots": [4, 5, 6, 7]
     }
   ],
   "criticalSlots": {

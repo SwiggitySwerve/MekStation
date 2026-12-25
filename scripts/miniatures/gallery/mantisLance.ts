@@ -28,7 +28,7 @@ import {
   sectionSubtree,
 } from '@/components/gameplay/miniatureHierarchy/sectionHierarchy';
 import { MechPartGroup as G } from '@/components/gameplay/tabletop/mechKitParts';
-import { recoveredMountInstanceId } from '@/services/units/unitLoaderService/mountInstanceId';
+import { createSourceMountIdAllocator } from '@/services/units/unitLoaderService/mountInstanceId';
 import { MechLocation as L } from '@/types/construction/CriticalSlotAllocation';
 import { MechConfiguration as C } from '@/types/unit/BattleMechInterfaces';
 
@@ -112,9 +112,7 @@ function match(body: IMiniatureBody, asset: IMiniatureAsset, stockId: string) {
   );
   if (slots?.length !== 2 || !cells?.RIGHT_ARM?.includes('Lower Arm Actuator'))
     return;
-  const instanceId = recoveredMountInstanceId('lance', [
-    { location: L.RIGHT_ARM, slots },
-  ]);
+  const instanceId = createSourceMountIdAllocator()(L.RIGHT_ARM, 'lance');
   return { donor, instanceId, slots };
 }
 type Match = NonNullable<ReturnType<typeof match>>;

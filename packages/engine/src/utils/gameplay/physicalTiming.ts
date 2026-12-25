@@ -169,13 +169,27 @@ export function phaseOfMeleeOrder(type: PhysicalAttackType): GamePhase {
     : GamePhase.PhysicalAttack;
 }
 
+/** Artillery leaves a unit its other orders, but not an anti-'Mech attack. */
+function shotAtHexThisTurn(state: IGameState, unitId: string): boolean {
+  return state.turnEvents.some(
+    ({ type, turn, actorId }) =>
+      type === GameEventType.HexAttackDeclared &&
+      turn === state.turn &&
+      actorId === unitId,
+  );
+}
+
 /** Whether the unit may give a melee order of this type in the current phase. */
 export function physicalTypeAllowed(
   state: IGameState,
   unit: IUnitGameState,
   type: PhysicalAttackType,
 ): boolean {
-  if (isAntiMekOrder(type)) return state.phase === GamePhase.WeaponAttack;
+  if (isAntiMekOrder(type))
+    return (
+      state.phase === GamePhase.WeaponAttack &&
+      !shotAtHexThisTurn(state, unit.id)
+    );
   if (state.phase === GamePhase.WeaponAttack) return false;
   if (!state.sequencedTurns) return true;
   return allowedInPhysicalWindow(

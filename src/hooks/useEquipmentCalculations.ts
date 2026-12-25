@@ -15,7 +15,6 @@ import { getEquipmentByCategory } from '@/types/equipment/MountedEquipment';
 import { countEquipmentSlots } from '@/utils/construction/slotOperations/placement';
 import { getEquipmentPayloadWeight } from '@/utils/equipment/equipmentWeightAccounting';
 import { getWeaponById } from '@/utils/equipment/weapons/utilities';
-import { tonnageDifference } from '@/utils/physical/tonnage';
 
 // =============================================================================
 // Types
@@ -179,40 +178,4 @@ export function useEquipmentCalculations(
       allocatedEquipment,
     };
   }, [equipment, registryReady]);
-}
-
-/**
- * Hook for calculating remaining capacity
- *
- * @param tonnage - Unit's total tonnage
- * @param usedStructuralWeight - Weight used by structural components
- * @param equipment - Array of mounted equipment instances
- * @returns Remaining weight and slots available
- */
-export function useRemainingCapacity(
-  tonnage: number,
-  usedStructuralWeight: number,
-  equipment: readonly IMountedEquipmentInstance[],
-): { remainingWeight: number | undefined; remainingSlots: number } {
-  return useMemo(() => {
-    const equipmentWeight = getEquipmentPayloadWeight(equipment);
-    const equipmentSlots = countEquipmentSlots(equipment);
-
-    // Total available slots is 78 minus actuators and fixed systems
-    // For simplicity, using approximate available slots
-    const totalAvailableSlots = 78;
-    const systemSlots = 16; // Approximate for actuators
-    const availableEquipmentSlots = totalAvailableSlots - systemSlots;
-
-    // Local contract: apply 0.01 t precision after summing raw contributions.
-    const totalUsedWeight = usedStructuralWeight + equipmentWeight;
-    const remainingWeight = tonnageDifference(tonnage, totalUsedWeight);
-
-    return {
-      remainingWeight: Number.isFinite(remainingWeight)
-        ? Math.max(0, remainingWeight)
-        : undefined,
-      remainingSlots: Math.max(0, availableEquipmentSlots - equipmentSlots),
-    };
-  }, [tonnage, usedStructuralWeight, equipment]);
 }

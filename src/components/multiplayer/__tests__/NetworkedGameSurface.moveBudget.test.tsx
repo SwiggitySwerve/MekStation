@@ -17,7 +17,10 @@ import {
   type NetworkedMovePreview,
 } from '@/lib/multiplayer/hostedMovementPlan';
 import { buildMirrorSession } from '@/lib/multiplayer/mirrorMatchSession';
+import { dispatchToEngine } from '@/lib/multiplayer/server/ServerMatchHostEngineDispatch';
 import { Facing, GameSide, MovementType } from '@/types/gameplay';
+import { createUnitFellEvent } from '@/utils/gameplay/gameEvents/statusChecksUnitState';
+import { appendEvent } from '@/utils/gameplay/gameSessionCore';
 
 import type { INetworkedMovePlanner } from '../NetworkedGameSurface.movePlanner';
 
@@ -397,6 +400,68 @@ describe('hosted move commit follows the drafted mode budget', () => {
       facing,
       movementType: MovementType.Run,
     });
+  });
+
+  it('offers Turn While Prone, which the host applies without standing', () => {
+    const host = hostedMovementSession();
+    // The mover lies in the hosted battle's own log.
+    const session = appendEvent(
+      host,
+      createUnitFellEvent({
+        gameId: host.id,
+        sequence: host.events.length,
+        turn: host.currentState.turn,
+        phase: host.currentState.phase,
+        unitId: 'player-1',
+        fallDamage: 0,
+        newFacing: host.currentState.units['player-1'].facing,
+        pilotDamage: 0,
+      }),
+    );
+    const send = jest.fn((_intent: IGameIntent) => true);
+    render(
+      <NetworkedGameSurface
+        mirrorSession={buildMirrorSession(session.events)!}
+        mirrorEvents={session.events}
+        seats={SEATS}
+        playerId="pid_host"
+        hostPlayerId="pid_host"
+        status="ready"
+        pausedInfo={null}
+        closedInfo={null}
+        intentError={null}
+        onClearIntentError={jest.fn()}
+        onSendGameIntent={send}
+        movementCapabilities={CAPABILITIES}
+      />,
+    );
+    const button = () => screen.getByTestId('turn-while-prone-button');
+    expect(button()).toBeDisabled();
+    expect(button()).toHaveAttribute(
+      'title',
+      'Choose a new facing to turn while prone',
+    );
+    const from = session.currentState.units['player-1'].facing;
+    const facing = FACING_ORDER.find((direction) => direction !== from)!;
+    fireEvent.click(screen.getByTestId('facing-' + facing));
+    fireEvent.click(button());
+
+    const wire = toServerIntent(send.mock.calls[0][0]);
+    expect(wire).toMatchObject({
+      kind: 'Move',
+      to: session.currentState.units['player-1'].position,
+      facing,
+      movementType: MovementType.Walk,
+      stayProne: true,
+    });
+    const applied: unknown[] = [];
+    dispatchToEngine(
+      {
+        applyMovement: (...args: unknown[]) => applied.push(args[6]),
+      } as never,
+      wire as never,
+    );
+    expect(applied).toEqual([expect.objectContaining({ stayProne: true })]);
   });
 
   it('leaves the server to decide when no capability was supplied', () => {

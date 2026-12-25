@@ -15,7 +15,6 @@ import {
   UnitValidationSeverity,
   createUnitValidationError,
   createUnitValidationRuleResult,
-  createPassingResult,
 } from '@/types/validation/UnitValidationInterfaces';
 
 import {
@@ -49,6 +48,10 @@ function createTestUnit(
     battleValue: 1000,
     ...overrides,
   };
+}
+
+function createPassingResult(ruleId: string, ruleName: string) {
+  return createUnitValidationRuleResult(ruleId, ruleName, [], [], [], 0);
 }
 
 function createPassingRule(

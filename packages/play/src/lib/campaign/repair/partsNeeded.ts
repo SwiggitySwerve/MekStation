@@ -78,7 +78,8 @@ export function partsNeeded(
   }
   const covered = new Map(countParts(inventory));
   for (const order of orders?.items ?? []) {
-    if (order.status === 'delivered') continue;
+    // A refit's part is spoken for.
+    if (order.status === 'delivered' || order.refitOrderId) continue;
     const partId = partIdFor(order.partId);
     covered.set(partId, (covered.get(partId) ?? 0) + order.quantity);
   }

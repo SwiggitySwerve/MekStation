@@ -1,23 +1,50 @@
 import type { IWeaponAttackData } from './GameSessionAttackEvents';
 import type { IHexCoordinate } from './HexGridInterfaces';
 
-/** What of a hex is shot at: its woods, its building, or either to set it alight. */
-export type HexTargetKind = 'woods' | 'building' | 'ignite';
+/**
+ * What of a hex is shot at: its woods, its building, or either to set it alight.
+ * Artillery lands on the hex and all in it.
+ */
+export type HexTargetKind = 'woods' | 'building' | 'ignite' | 'artillery';
 
-/** A unit's declared fire at a hex, with each weapon's target number. */
+/** How an aircraft drops bombs on a hex: out of a dive or in level flight. */
+export type BombingKind = 'dive-bomb' | 'altitude-bomb';
+
+/** High-explosive and cluster bombs. */
+export interface IBombLoad {
+  readonly he: number;
+  readonly cluster: number;
+}
+
+/**
+ * A unit's declared fire at a hex, with each weapon's target number. Of a
+ * bombing run there is one for each hex, with one shot for each bomb.
+ */
 export interface IHexAttackDeclaredPayload {
   readonly attackerId: string;
   readonly hex: IHexCoordinate;
-  readonly targetKind: HexTargetKind;
+  readonly targetKind: HexTargetKind | BombingKind;
   readonly range: number;
   readonly weaponAttacks: readonly IWeaponAttackData[];
+  /** Indirect artillery: the friends that see the hex now. */
+  readonly spotterIds?: readonly string[];
+}
+
+/** An indirect artillery shot: everyone learns of the shot, not of its hex. */
+export interface IArtilleryFiredPayload {
+  readonly attackerId: string;
+  readonly weaponId: string;
+  readonly weaponName: string;
+  readonly heat: number;
+  /** The shell comes down after this turn's movement. */
+  readonly landsTurn: number;
 }
 
 /** One weapon's shot at a hex; `damage` is what the hex took. */
 export interface IHexAttackResolvedPayload {
   readonly attackerId: string;
   readonly hex: IHexCoordinate;
-  readonly targetKind: HexTargetKind;
+  readonly targetKind: HexTargetKind | BombingKind;
   readonly weaponId: string;
   readonly weaponName: string;
   readonly roll: number;
@@ -26,6 +53,20 @@ export interface IHexAttackResolvedPayload {
   readonly damage: number;
   readonly heat: number;
   readonly shotsFired: number;
+  /**
+   * Where an artillery shell, or a bomb that missed, came down; absent when
+   * nothing landed on the map.
+   */
+  readonly landed?: IHexCoordinate;
+  /** The turn an indirect shell was fired; absent when it lands at once. */
+  readonly firedTurn?: number;
+  /** A homing round, with the unit marked by TAG that it followed, if any. */
+  readonly homing?: { readonly targetId?: string };
+  /** A friend watched the indirect shell land, so the next one is corrected. */
+  readonly spotter?: {
+    readonly forwardObserver?: true;
+    readonly commImplant?: true;
+  };
   /** The 2d6 to light the hex, and the number it needed; 0 always lights. */
   readonly ignitionRoll?: number;
   readonly ignitionNumber?: number;

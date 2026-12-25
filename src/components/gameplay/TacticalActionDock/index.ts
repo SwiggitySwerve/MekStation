@@ -6,6 +6,8 @@
  */
 
 export { TacticalActionDock } from './TacticalActionDock';
+export { ChoiceField } from './TacticalActionDock.gmFields';
+export { GmValueEntry } from './TacticalActionDock.gmValueEntry';
 export type {
   IGmTacticalCommandPreviewRequest,
   IGmTacticalInterventionApprovalResult,

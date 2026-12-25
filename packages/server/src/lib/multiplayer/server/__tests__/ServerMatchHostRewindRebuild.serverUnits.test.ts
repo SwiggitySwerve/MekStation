@@ -162,14 +162,20 @@ async function committedFixture(producer: 'current' | 'legacy' = 'current') {
     producer === 'current',
   );
   await store.createMatch(meta);
-  expect(
-    await store.appendCommandBatch(ID, {
-      commandId: 'opening-log',
-      actorId: 'host',
-      expectedRevision: 0,
-      events: stored,
-    }),
-  ).toMatchObject({ kind: 'committed' });
+  // Two orders, the first ending at the rewind target.
+  for (const [commandId, first, events] of [
+    ['opening-log', 0, prefix],
+    ['opening-log-rest', targetRevision, stored.slice(targetRevision)],
+  ] as const) {
+    expect(
+      await store.appendCommandBatch(ID, {
+        commandId,
+        actorId: 'host',
+        expectedRevision: first,
+        events,
+      }),
+    ).toMatchObject({ kind: 'committed' });
+  }
   const db = getSQLiteService().getDatabase(),
     branches = new SQLiteEventHistoryBranchStore(db),
     stream = matchStreamRef(ID);

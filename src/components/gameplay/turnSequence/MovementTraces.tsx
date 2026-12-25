@@ -1,5 +1,6 @@
 import React from 'react';
 
+import { AppIcon } from '@/components/ui/AppIcon';
 import { HEX_SIZE } from '@/constants/hexMap';
 import { usePrefersReducedMotion } from '@/hooks/useReducedMotion';
 import { coordToKey } from '@/utils/gameplay/hexMath';
@@ -16,6 +17,9 @@ import {
   type IMovementTrace,
   type MovementTraceGait,
   ARROW_OUTLINE_WIDTH,
+  BACKWARD_MARK_RADIUS,
+  backwardMarks,
+  distinctPoints,
   movementArrowScale,
   chevronOffsets,
   movementTraceGait,
@@ -48,18 +52,16 @@ const FLOW: Readonly<
   undecided: { dash: [6, 10], seconds: 1.6 },
 };
 
-function distinctPoints(points: readonly IPoint[]): readonly IPoint[] {
-  return points.filter(
-    (p, i) =>
-      !i || Math.hypot(p.x - points[i - 1].x, p.y - points[i - 1].y) >= 0.01,
-  );
-}
-
 /** Sideways reach of the lock badge from the first leg's midpoint: past the
  * hex corner, so it clears miniature bases on both hexes of the leg. */
 const LOCK_OFFSET = HEX_SIZE * 0.62;
 
+/** The dash of a leg walked backwards, in world units at 1:1. */
+const BACKWARD_DASH = [5, 4] as const;
+
 const fmt = (n: number) => Number(n.toFixed(2));
+const pointList = (points: readonly IPoint[]) =>
+  points.map((p) => fmt(p.x) + ',' + fmt(p.y)).join(' ');
 const angleOf = (a: IPoint, b: IPoint) =>
   (Math.atan2(b.y - a.y, b.x - a.x) * 180) / Math.PI;
 
@@ -97,10 +99,12 @@ function GroundArrow({
     y: end.y - (setback * y) / length,
   };
   const drawn = [...points.slice(0, -1), tip];
-  const line = drawn.map((p) => fmt(p.x) + ',' + fmt(p.y)).join(' ');
+  const line = pointList(drawn);
+  const backward = new Set(trace.backwardLegs);
+  const legs = drawn.slice(1).map((b, i) => ({ a: drawn[i], b }));
   const colour = traceColour(trace);
   const gait = movementTraceGait(trace);
-  const flowing = pending && !still;
+  const flowing = pending && !still && !backward.size;
   const from = coordToKey(trace.path[0]),
     to = coordToKey(trace.path[trace.path.length - 1]);
   const shaftDash =
@@ -110,11 +114,20 @@ function GroundArrow({
         ? dashOf([9, 7])
         : undefined;
   const chevrons = chevronOffsets(GAIT_CHEVRONS[gait]);
+  // One run of shaft per leg only when a leg is walked backwards.
+  const shafts = backward.size
+    ? legs.map(({ a, b }, i) => ({
+        leg: backward.has(i + 1) ? 'backward' : 'forward',
+        points: pointList([a, b]),
+        dash: backward.has(i + 1) ? dashOf(BACKWARD_DASH) : shaftDash,
+      }))
+    : [{ leg: undefined, points: line, dash: shaftDash }];
   // A mark needs room for its chevrons twice over, or it is clutter.
-  const marks = drawn
-    .slice(1)
-    .map((b, i) => ({ a: drawn[i], b }))
-    .filter(({ a, b }) => Math.hypot(b.x - a.x, b.y - a.y) >= 10 * k);
+  // On a leg walked backwards they would hide its dashes.
+  const marks = legs.filter(
+    ({ a, b }, i) =>
+      !backward.has(i + 1) && Math.hypot(b.x - a.x, b.y - a.y) >= 10 * k,
+  );
   const flow = FLOW[gait];
   const lift = Math.min(
     Math.hypot(tip.x - start.x, tip.y - start.y) * 0.35,
@@ -150,6 +163,11 @@ function GroundArrow({
     (trace.friendly ? 'Allied' : 'Enemy') +
     ' ' +
     (gait === 'undecided' ? 'move' : gait) +
+    (backward.size === 0
+      ? ''
+      : backward.size < legs.length
+        ? ' backwards in part'
+        : ' backwards') +
     (pending ? ' (pending)' : ' (locked)') +
     ' from ' +
     from +
@@ -173,13 +191,28 @@ function GroundArrow({
       strokeLinecap="round"
       opacity={pending ? 0.82 : 0.96}
     >
-      <g fill="none" strokeDasharray={shaftDash}>
-        <polyline
-          points={line}
-          stroke={OUTLINE}
-          strokeWidth={w(ARROW_OUTLINE_WIDTH)}
-        />
-        <polyline points={line} stroke={colour} strokeWidth={w(3.5)} />
+      <g fill="none">
+        {shafts.map((shaft, i) => (
+          <polyline
+            key={i}
+            points={shaft.points}
+            strokeDasharray={shaft.dash}
+            strokeLinecap={shaft.leg === 'backward' ? 'butt' : undefined}
+            stroke={OUTLINE}
+            strokeWidth={w(ARROW_OUTLINE_WIDTH)}
+          />
+        ))}
+        {shafts.map((shaft, i) => (
+          <polyline
+            key={i}
+            data-leg={shaft.leg}
+            points={shaft.points}
+            strokeDasharray={shaft.dash}
+            strokeLinecap={shaft.leg === 'backward' ? 'butt' : undefined}
+            stroke={colour}
+            strokeWidth={w(3.5)}
+          />
+        ))}
       </g>
       {gait === 'jump' && (
         <path
@@ -235,6 +268,24 @@ function GroundArrow({
             ))}
           </g>
         ))}
+      {backwardMarks(trace, points).map((at, i) => (
+        <g
+          key={i}
+          data-backward-mark=""
+          transform={
+            'translate(' + fmt(at.x) + ' ' + fmt(at.y) + ') scale(' + k + ')'
+          }
+        >
+          <circle r={BACKWARD_MARK_RADIUS} fill={OUTLINE} />
+          <AppIcon
+            name="backwards"
+            size="inline"
+            x={-8}
+            y={-8}
+            style={{ color: colour }}
+          />
+        </g>
+      ))}
       <circle
         cx={start.x}
         cy={start.y}
@@ -306,24 +357,28 @@ function GroundArrow({
           <rect x={-3} y={-0.8} width={6} height={4.4} rx={0.8} fill={colour} />
         </g>
       )}
-      <path
-        data-arrow-tip=""
-        transform={
-          'translate(' +
-          fmt(tip.x) +
-          ' ' +
-          fmt(tip.y) +
-          ') rotate(' +
-          fmt((Math.atan2(y, x) * 180) / Math.PI) +
-          ') scale(' +
-          fmt(k) +
-          ')'
-        }
-        d="M 4 0 L -12 -8 L -8 0 L -12 8 Z"
-        stroke={OUTLINE}
-        strokeWidth={2}
-        fill={colour}
-      />
+      {/* Its marker ends a drafted leg walked backwards; on a leg of one hex a
+          head would cover all of its dashes. */}
+      {!(pending && backward.has(legs.length)) && (
+        <path
+          data-arrow-tip=""
+          transform={
+            'translate(' +
+            fmt(tip.x) +
+            ' ' +
+            fmt(tip.y) +
+            ') rotate(' +
+            fmt((Math.atan2(y, x) * 180) / Math.PI) +
+            ') scale(' +
+            fmt(k) +
+            ')'
+          }
+          d="M 4 0 L -12 -8 L -8 0 L -12 8 Z"
+          stroke={OUTLINE}
+          strokeWidth={2}
+          fill={colour}
+        />
+      )}
     </g>
   );
   if (!flowing) return arrow;

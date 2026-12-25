@@ -162,7 +162,7 @@ function PrestigeList({
       {sorted.map((record) => (
         <CampaignRow
           key={record.unitId}
-          title={unitNames[record.unitId] ?? record.unitId}
+          title={unitNames[record.unitId] ?? 'Unknown Unit'}
           data-testid={`prestige-row-${record.unitId}`}
           actions={
             <>

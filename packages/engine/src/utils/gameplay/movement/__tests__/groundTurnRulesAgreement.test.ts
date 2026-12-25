@@ -1288,3 +1288,122 @@ describe('seeded preview / planning / validation / commit agreement invariants a
     },
   );
 });
+
+// An artillery platoon pays for its turns (TurnStep.java:76-79) and has 1 MP.
+// MoveStep.java:2489-2494: a first hex next to its own is a walk whatever it
+// costs, but each turn before it is a step of its own, legal only within the
+// walking MP.
+describe('an artillery platoon with 1 MP that turns first', () => {
+  const ARTILLERY: IMovementCapability = {
+    walkMP: 1,
+    runMP: 1,
+    jumpMP: 0,
+    movementMode: 'tracked',
+    pavementRoadBonusProfile: 'tacops_infantry',
+    movementHeatProfile: 'none',
+  };
+  const ON_FOOT: IMovementCapability = {
+    ...ARTILLERY,
+    movementMode: 'walk',
+    movementTerrainProfile: 'infantry',
+  };
+  const commit = (
+    grid: IHexGrid,
+    to: IHexCoordinate,
+    facing: Facing,
+    capability: IMovementCapability,
+    path?: readonly IHexCoordinate[],
+  ) =>
+    validateCommittedMovement({
+      grid,
+      unit: makeUnitAtOrigin(),
+      to,
+      facing,
+      movementType: MovementType.Walk,
+      capability,
+      ...(path ? { path } : {}),
+    });
+
+  it.each([
+    ['tracked', ARTILLERY],
+    ['on foot', ON_FOOT],
+  ])(
+    '%s: turns one hexside and enters the hex, spending its 1 MP',
+    (_, capability) => {
+      const grid = createHexGrid({ radius: 4 });
+      const unit = makeUnitAtOrigin();
+      const dest = NE(1);
+
+      expect(
+        deriveMovementRangeHexForDestination(
+          unit,
+          MovementType.Walk,
+          grid,
+          capability,
+          dest,
+        ),
+      ).toMatchObject({ reachable: true, mpCost: 1, path: [ORIGIN, dest] });
+      const reachable = deriveReachableHexes(
+        unit,
+        MovementType.Walk,
+        grid,
+        capability,
+      )
+        .filter((cell) => cell.reachable)
+        .map((cell) => coordToKey(cell.hex))
+        .sort();
+      // Ahead and one hexside to either side; two hexsides are out.
+      expect(reachable).toEqual(
+        [N(1), NE(1), { q: -1, r: 0 }].map(coordToKey).sort(),
+      );
+      for (const path of [undefined, [ORIGIN, dest]]) {
+        expect(
+          commit(grid, dest, Facing.Northeast, capability, path),
+        ).toMatchObject({ valid: true, mpCost: 1 });
+      }
+      expect(
+        routeLeg({
+          unitId: unit.id,
+          grid,
+          from: { hex: ORIGIN, facing: Facing.North },
+          to: dest,
+          mode: MovementType.Walk,
+          capability,
+          currentHeat: 0,
+          consumedMp: 0,
+          startsMove: true,
+        }),
+      ).toMatchObject({ mpCost: 1, path: [dest] });
+    },
+  );
+
+  it('goes no further: no second turn, no turn after, no second hex', () => {
+    const grid = createHexGrid({ radius: 4 });
+    expect(commit(grid, SE(1), Facing.Southeast, ARTILLERY).valid).toBe(false);
+    expect(commit(grid, NE(1), Facing.Southeast, ARTILLERY).valid).toBe(false);
+    expect(commit(grid, NE(2), Facing.Northeast, ARTILLERY).valid).toBe(false);
+  });
+
+  it('does not use the road bonus to go on after the turn', () => {
+    let grid = createHexGrid({ radius: 4 });
+    const road = terrainStringFromFeatures([
+      { type: TerrainType.Pavement, level: 1 },
+    ]);
+    for (const hex of [ORIGIN, NE(1), NE(2), N(1), N(2)]) {
+      grid = setHex(grid, hex, road, 0);
+    }
+    const optionalRules = ['tacops_inf_pave_bonus'];
+    const along = (to: IHexCoordinate, facing: Facing) =>
+      validateCommittedMovement({
+        grid,
+        unit: makeUnitAtOrigin(),
+        to,
+        facing,
+        movementType: MovementType.Walk,
+        capability: ARTILLERY,
+        optionalRules,
+      }).valid;
+    expect(along(N(2), Facing.North)).toBe(true);
+    expect(along(NE(2), Facing.Northeast)).toBe(false);
+  });
+});

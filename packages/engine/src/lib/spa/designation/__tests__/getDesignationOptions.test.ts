@@ -12,7 +12,6 @@ import { getSPADefinition } from '@/lib/spa';
 import {
   getDesignationOptions,
   getOptionsForKind,
-  isDeferredDesignationType,
 } from '@/lib/spa/designation/getDesignationOptions';
 import { isSameWeaponType } from '@/utils/gameplay/spaModifiers/weaponSpecialists';
 
@@ -157,13 +156,5 @@ describe('getDesignationOptions(spa)', () => {
     expect(set.options.map((o) => o.value)).not.toEqual(
       expect.arrayContaining(['vacuum', 'underground', 'low_gravity']),
     );
-  });
-});
-
-describe('isDeferredDesignationType', () => {
-  it('returns true only for target', () => {
-    expect(isDeferredDesignationType('target')).toBe(true);
-    expect(isDeferredDesignationType('weapon_type')).toBe(false);
-    expect(isDeferredDesignationType(undefined)).toBe(false);
   });
 });

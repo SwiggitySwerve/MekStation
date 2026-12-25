@@ -25,6 +25,7 @@ import { type IIntent, nowIso } from '@/types/multiplayer/Protocol';
 
 import { InMemoryMatchStore } from '../InMemoryMatchStore';
 import { ServerMatchHost } from '../ServerMatchHost';
+import { headOf } from './viewerHead.test-helpers';
 
 const MATCH = 'm-viewer-unacked-bound';
 const GM = 'gm';
@@ -189,6 +190,30 @@ async function seatedHost() {
   expect(await host.admitSocket(sockGm, GM)).not.toBeNull();
   expect(await host.admitSocket(sockP1, P1)).not.toBeNull();
   expect(await host.admitSocket(sockP2, P2)).not.toBeNull();
+  await host.handleSessionJoin(
+    sockGm,
+    GM,
+    undefined,
+    undefined,
+    undefined,
+    REPLAY_FIDELITY_READER_MAX_VERSION,
+  );
+  await host.handleSessionJoin(
+    sockP1,
+    P1,
+    undefined,
+    undefined,
+    undefined,
+    REPLAY_FIDELITY_READER_MAX_VERSION,
+  );
+  await host.handleSessionJoin(
+    sockP2,
+    P2,
+    undefined,
+    undefined,
+    undefined,
+    REPLAY_FIDELITY_READER_MAX_VERSION,
+  );
   return { host, sockGm, sockP1, sockP2 };
 }
 
@@ -226,11 +251,24 @@ async function advance(host: ServerMatchHost, step: number): Promise<void> {
   );
 }
 
-async function ackHealthy(host: ServerMatchHost): Promise<void> {
+/** A client's ack names the stream it read: the generation on its wire. */
+type Seated = Awaited<ReturnType<typeof seatedHost>>;
+
+async function ackHealthy({ host, sockGm, sockP1 }: Seated): Promise<void> {
   const gmLast = host.viewerIssued(GM) - 1;
   const p1Last = host.viewerIssued(P1) - 1;
-  if (gmLast >= 0) await host.handleDeliveryAck(GM, gmLast);
-  if (p1Last >= 0) await host.handleDeliveryAck(P1, p1Last);
+  if (gmLast >= 0)
+    await host.handleDeliveryAck(
+      GM,
+      gmLast,
+      headOf(sockGm.sent).streamGeneration,
+    );
+  if (p1Last >= 0)
+    await host.handleDeliveryAck(
+      P1,
+      p1Last,
+      headOf(sockP1.sent).streamGeneration,
+    );
 }
 
 type IsolationDrive = {
@@ -247,7 +285,8 @@ type IsolationDrive = {
  * crossed — or the previous positive burst when the isolating step
  * assigns nothing because the cap was already reached.
  */
-async function isolateP2(host: ServerMatchHost): Promise<IsolationDrive> {
+async function isolateP2(seated: Seated): Promise<IsolationDrive> {
+  const { host } = seated;
   let step = 0;
   let lastBurst = 0;
   let lastPositiveBurst = 0;
@@ -261,7 +300,7 @@ async function isolateP2(host: ServerMatchHost): Promise<IsolationDrive> {
     if (host.viewerIsolated(P1) || host.viewerIsolated(GM)) {
       throw new Error('a healthy viewer was isolated by the bound');
     }
-    await ackHealthy(host);
+    await ackHealthy(seated);
     const burst = host.viewerIssued(P2) - issuedBefore;
     if (burst > 0) {
       lastPositiveBurst = burst;
@@ -284,8 +323,9 @@ async function isolateP2(host: ServerMatchHost): Promise<IsolationDrive> {
 
 describe('ServerMatchHost per-viewer unacked bound', () => {
   it("withholding Player 2's acks for MAX_VIEWER_UNACKED frames isolates Player 2 while Player 1's issued keeps growing", async () => {
-    const { host } = await seatedHost();
-    const { step, lastBurst } = await isolateP2(host);
+    const seated = await seatedHost();
+    const { host } = seated;
+    const { step, lastBurst } = await isolateP2(seated);
     expect(host.viewerIsolated(P2)).toBe(true);
     // Issued is not always exactly 64: admit refuses the overflowing
     // frame so it is not counted, and a multi-event AdvancePhase can
@@ -297,28 +337,19 @@ describe('ServerMatchHost per-viewer unacked bound', () => {
 
     await advance(host, step);
     await advance(host, step + 1);
-    await ackHealthy(host);
+    await ackHealthy(seated);
 
     expect(host.viewerIssued(P2)).toBe(isolatedIssued);
     expect(host.viewerIssued(P1)).toBeGreaterThan(isolatedIssued);
   });
 
   it('one ack from the isolated viewer resumes it from firstMissedAuthoritySequence, not from the live head', async () => {
-    const { host, sockP2 } = await seatedHost();
-    // A production socket joins before it can be resumed; the resume
-    // replays with the reader maximum recorded at that join.
-    await host.handleSessionJoin(
-      sockP2,
-      P2,
-      undefined,
-      undefined,
-      undefined,
-      REPLAY_FIDELITY_READER_MAX_VERSION,
-    );
-    const { step } = await isolateP2(host);
+    const seated = await seatedHost();
+    const { host, sockP2 } = seated;
+    const { step } = await isolateP2(seated);
     await advance(host, step);
     await advance(host, step + 1);
-    await ackHealthy(host);
+    await ackHealthy(seated);
 
     const lastHeld = host.viewerIssued(P2) - 1;
     // Returns number | null. typeof null === 'object', which is what
@@ -332,7 +363,11 @@ describe('ServerMatchHost per-viewer unacked bound', () => {
     expect(firstMissed).not.toBe(liveHead);
 
     const sentBefore = sockP2.sent.length;
-    await host.handleDeliveryAck(P2, lastHeld);
+    await host.handleDeliveryAck(
+      P2,
+      lastHeld,
+      headOf(sockP2.sent).streamGeneration,
+    );
     const replayStart = sockP2.sent.slice(sentBefore).find((raw) => {
       return (raw as { kind?: string }).kind === 'ReplayStart';
     }) as
@@ -357,8 +392,9 @@ describe('ServerMatchHost per-viewer unacked bound', () => {
   });
 
   it("the GM is never isolated by another viewer's backlog", async () => {
-    const { host } = await seatedHost();
-    const { step } = await isolateP2(host);
+    const seated = await seatedHost();
+    const { host } = seated;
+    const { step } = await isolateP2(seated);
     const gmAtIsolation = host.viewerIssued(GM);
     const p2AtIsolation = host.viewerIssued(P2);
     expect(host.viewerIsolated(P2)).toBe(true);
@@ -366,7 +402,7 @@ describe('ServerMatchHost per-viewer unacked bound', () => {
     expect(host.viewerIsolated(P1)).toBe(false);
 
     await advance(host, step);
-    await ackHealthy(host);
+    await ackHealthy(seated);
     expect(host.viewerIsolated(GM)).toBe(false);
     expect(host.viewerIsolated(P1)).toBe(false);
     expect(host.viewerIssued(GM)).toBeGreaterThan(gmAtIsolation);

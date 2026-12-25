@@ -97,23 +97,26 @@ describe('runAttackPhase to-hit modifier integration', () => {
       }),
     );
 
-    // Local rule (aerospace/groundToAir.ts): low altitude (1) adds +1 Ground-to-air altitude
-    // alongside +1 Shaky Stick (4 base + 1 Shaky Stick + 1 Ground-to-air altitude = 6).
-    expect(groundToAirPayload.toHitNumber).toBe(6);
+    // MegaMek 48fcb2f64, Compute.java:2018-2065: range 3 + 2x1 = 5, medium.
+    // 4 gunnery + 2 range + 1 nose-on (ComputeTargetToHitMods.java:348-369)
+    // + 1 Shaky Stick = 8.
+    expect(groundToAirPayload.toHitNumber).toBe(8);
     expectModifier(groundToAirPayload, {
       name: 'Shaky Stick',
       value: 1,
       source: 'spa',
     });
     expectModifier(groundToAirPayload, {
-      name: 'Ground-to-air altitude',
+      name: 'Aircraft',
       value: 1,
       source: 'other',
     });
-    expect(airToAirPayload.toHitNumber).toBe(4);
-    expect(representedAirToAirPayload.toHitNumber).toBe(4);
+    // In the air 3 hexes are 1 of range: 4 + 1 nose-on.
+    expect(airToAirPayload.toHitNumber).toBe(5);
+    // The same with an attacker at altitude 1, which adds 2 more: 4 + 2 + 1.
+    expect(representedAirToAirPayload.toHitNumber).toBe(7);
     // Shaky Stick and VTOL hover each add one. MegaMek 48fcb2f64,
-    // Compute.java:3049-3053,3139-3145. No aerospace altitude penalty.
+    // Compute.java:3049-3053,3139-3145. No aircraft line and no added range.
     expect(groundToVtolPayload.toHitNumber).toBe(6);
     expectModifier(groundToVtolPayload, {
       name: 'Target Movement (TMM)',
@@ -127,29 +130,22 @@ describe('runAttackPhase to-hit modifier integration', () => {
     });
     expect(
       groundToVtolPayload.modifiers.some(
-        (modifier) => modifier.name === 'Ground-to-air altitude',
+        (modifier) => modifier.name === 'Aircraft',
       ),
     ).toBe(false);
     expect(groundedTargetPayload.toHitNumber).toBe(4);
-    expect(
-      airToAirPayload.modifiers.some(
-        (modifier) =>
-          modifier.name === 'Shaky Stick' ||
-          modifier.name === 'Ground-to-air altitude',
-      ),
-    ).toBe(false);
-    expect(
-      representedAirToAirPayload.modifiers.some(
-        (modifier) =>
-          modifier.name === 'Shaky Stick' ||
-          modifier.name === 'Ground-to-air altitude',
-      ),
-    ).toBe(false);
+    for (const payload of [airToAirPayload, representedAirToAirPayload]) {
+      expect(
+        payload.modifiers.some(
+          (modifier) =>
+            modifier.name === 'Shaky Stick' || modifier.name === 'Aircraft',
+        ),
+      ).toBe(false);
+    }
     expect(
       groundedTargetPayload.modifiers.some(
         (modifier) =>
-          modifier.name === 'Shaky Stick' ||
-          modifier.name === 'Ground-to-air altitude',
+          modifier.name === 'Shaky Stick' || modifier.name === 'Aircraft',
       ),
     ).toBe(false);
   });

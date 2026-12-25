@@ -65,6 +65,7 @@ export function useServerOrders(
           ...(move.backwardHexes
             ? { backwardHexes: [...move.backwardHexes] }
             : {}),
+          ...(move.stayProne ? { stayProne: true } : {}),
           ...order,
         });
       },
@@ -98,6 +99,11 @@ export function useServerOrders(
         });
       },
       holdFire: pass,
+      commitFlight: (unitId, orders) => {
+        if (unitId !== actor || state.phase !== GamePhase.Movement) return;
+        if (orders) send({ kind: 'Fly', unitId, orders });
+        else pass();
+      },
       commitAntiMekOrder: (targetId, attackType) => {
         if (!actor || state.phase !== GamePhase.WeaponAttack) return;
         send({ kind: 'Physical', attackerId: actor, targetId, attackType });
@@ -114,6 +120,30 @@ export function useServerOrders(
         });
         // The next target of a unit that keeps firing starts a new draft.
         store.setState({ attackIntent: INITIAL_ATTACK_INTENT_STATE });
+      },
+      commitStrafe: ({ attackerId, hexes, weaponIds }) => {
+        if (attackerId !== actor || state.phase !== GamePhase.WeaponAttack)
+          return;
+        send({
+          kind: 'Strafe',
+          attackerId,
+          hexes: hexes.map(({ q, r }) => ({ q, r })),
+          weaponIds: [...weaponIds],
+        });
+      },
+      commitBombing: ({ attackerId, bombing, drops }) => {
+        if (attackerId !== actor || state.phase !== GamePhase.WeaponAttack)
+          return;
+        send({
+          kind: 'Bomb',
+          attackerId,
+          bombing,
+          drops: drops.map(({ hex: { q, r }, he, cluster }) => ({
+            hex: { q, r },
+            he,
+            cluster,
+          })),
+        });
       },
     });
   }, [store, session, actor, send, weaponsOf, tonnageOf]);
