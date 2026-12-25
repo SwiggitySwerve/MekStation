@@ -120,7 +120,17 @@ export function AttackEntry({
         >
           {changes.map(({ location, armor, structure }) => (
             <li key={location}>
-              {`${unitLocationDisplayLabel(location)}: armor ${held.armor[location]} → ${armor}, structure ${held.structure[structureLocationOf(location)]} → ${structure}`}
+              {`${unitLocationDisplayLabel(location)}: ${[
+                ['armor', held.armor[location], armor],
+                [
+                  'structure',
+                  held.structure[structureLocationOf(location)],
+                  structure,
+                ],
+              ]
+                .filter(([, now, then]) => now !== then)
+                .map(([name, now, then]) => `${name} ${now} → ${then}`)
+                .join(', ')}`}
             </li>
           ))}
         </ul>
