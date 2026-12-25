@@ -30,7 +30,6 @@
 
 import type { NextApiRequest, NextApiResponse } from 'next';
 
-import type { IMatchMeta } from '@/lib/multiplayer/server/IMatchStore';
 import type { IRewindRebuildRequest } from '@/lib/multiplayer/server/ServerMatchHostRewindRebuild';
 import type { IGmAuthorityContext } from '@/types/interventions';
 
@@ -68,6 +67,10 @@ import { getDefaultMatchStore } from '@/lib/multiplayer/server/getDefaultMatchSt
 import { commitGmCombatRewind } from '@/lib/multiplayer/server/history/GmCombatRewindCommit';
 import { matchStreamRef } from '@/lib/multiplayer/server/history/GmCombatRewindPreview';
 import { GmPrivatePreviewRecordWriter } from '@/lib/multiplayer/server/history/GmPrivatePreviewRecordWriter';
+import {
+  isMatchNotFound,
+  type IMatchMeta,
+} from '@/lib/multiplayer/server/IMatchStore';
 import { getMatchHostRegistry } from '@/lib/multiplayer/server/MatchHostRegistry';
 import { getSQLiteService } from '@/services/persistence/SQLiteService';
 import { logger } from '@/utils/logger';
@@ -144,7 +147,8 @@ export default async function handler(
     let meta: IMatchMeta;
     try {
       meta = await store.getMatchMeta(matchId);
-    } catch {
+    } catch (error) {
+      if (!isMatchNotFound(error)) throw error;
       res.status(404).json({ error: 'unknown match', reason: 'unknown-match' });
       return;
     }

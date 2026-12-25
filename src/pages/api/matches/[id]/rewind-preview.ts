@@ -62,7 +62,6 @@
 
 import type { NextApiRequest, NextApiResponse } from 'next';
 
-import type { IMatchMeta } from '@/lib/multiplayer/server/IMatchStore';
 import type { IMatchJournalEnvelope } from '@/lib/multiplayer/server/MatchStreamJournalMirror';
 import type { IGmAuthorityContext } from '@/types/interventions';
 
@@ -102,6 +101,10 @@ import {
 } from '@/lib/multiplayer/server/history/GmCombatRewindPreview';
 import { GmPrivatePreviewRecordWriter } from '@/lib/multiplayer/server/history/GmPrivatePreviewRecordWriter';
 import { matchJournalBranchSegmentReader } from '@/lib/multiplayer/server/history/matchJournalBranchSegmentReader';
+import {
+  isMatchNotFound,
+  type IMatchMeta,
+} from '@/lib/multiplayer/server/IMatchStore';
 import { combatViewerProbe } from '@/lib/multiplayer/server/projection/combatViewerProbe';
 import { getSQLiteService } from '@/services/persistence/SQLiteService';
 import { nowIso } from '@/types/multiplayer/Protocol';
@@ -151,7 +154,8 @@ export default async function handler(
     let meta: IMatchMeta;
     try {
       meta = await store.getMatchMeta(matchId);
-    } catch {
+    } catch (error) {
+      if (!isMatchNotFound(error)) throw error;
       res.status(404).json({ error: 'unknown match', reason: 'unknown-match' });
       return;
     }
