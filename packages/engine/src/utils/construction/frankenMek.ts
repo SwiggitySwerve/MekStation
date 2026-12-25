@@ -8,6 +8,10 @@ import type { IArmorAllocation } from '@/types/construction/ArmorAllocation';
 import type { ISerializedStructure } from '@/types/unit/UnitSerialization';
 
 import {
+  getInternalStructureDefinition,
+  mapDonorStructureType,
+} from '@/types/construction/InternalStructureType';
+import {
   getLocationsForConfig,
   isLegLocation,
   MechConfiguration,
@@ -23,11 +27,13 @@ import {
 import {
   defaultFrankenTonnage,
   frankenDonorTonnage,
-  frankenDonorType,
+  frankenDonorTypeName,
   frankenJumpJetTonnage,
   frankenLocationKey,
   isFrankenLegKey,
 } from './structureCalculations';
+
+const OMNI_REFUSAL = 'An OmniMek cannot be a FrankenMek.';
 
 /** Why this design may not be a FrankenMek; undefined when it may. Mek.java:586
  * asks for Experimental or Unofficial, TestMek.java:617 refuses an OmniMek. */
@@ -36,10 +42,59 @@ export function frankenMekRefusal(unit: {
   readonly rulesLevel: RulesLevel;
   readonly unofficial: boolean;
 }): string | undefined {
-  if (unit.isOmni) return 'An OmniMek cannot be a FrankenMek.';
+  if (unit.isOmni) return OMNI_REFUSAL;
   if (unit.rulesLevel !== RulesLevel.EXPERIMENTAL && !unit.unofficial)
     return 'A FrankenMek needs the Experimental rules level. Pick it on the Overview tab.';
   return undefined;
+}
+
+/** One critical slot of structure and its type (`InternalStructureType`). */
+export interface IStructureSlot {
+  readonly location: MechLocation;
+  readonly type: string;
+}
+
+/** What MegaMek refuses in a finished FrankenMek (TestMek.java:589-644); empty
+ * for any other design. Clan Endo-Composite counts as Endo-Composite. */
+export function frankenMekFaults(
+  unit: {
+    readonly frankenStructure?: ISerializedStructure;
+    readonly tonnage: number;
+    readonly configuration: MechConfiguration;
+    readonly isOmni: boolean;
+  },
+  slots: readonly IStructureSlot[],
+): string[] {
+  const { frankenStructure: structure, tonnage, configuration, isOmni } = unit;
+  if (!structure) return [];
+  const donorTonnage = (location: MechLocation) =>
+    frankenDonorTonnage(tonnage, structure.locationTonnage ?? {}, location);
+  const center = donorTonnage(MechLocation.CENTER_TORSO);
+  const faults = isOmni ? [OMNI_REFUSAL] : [];
+  for (const location of getLocationsForConfig(configuration)) {
+    const donor = donorTonnage(location);
+    if (center <= 100 && donor > 100) {
+      faults.push(
+        `The ${location} comes from a ${donor}-ton 'Mech. With a center torso of 100 tons or less, 100 tons is the most.`,
+      );
+    }
+    if (isLegLocation(location) && donor < center) {
+      faults.push(
+        `The ${location} comes from a ${donor}-ton 'Mech. A leg cannot come from a 'Mech lighter than the center torso (${center} tons).`,
+      );
+    }
+    const type = mapDonorStructureType(
+      frankenDonorTypeName(structure, location),
+    );
+    const takesSlots = getInternalStructureDefinition(type)?.criticalSlots;
+    const here = slots.filter((slot) => slot.location === location);
+    if (takesSlots ? here.some((slot) => slot.type !== type) : here.length) {
+      faults.push(
+        `The structure slots in the ${location} do not match its structure type.`,
+      );
+    }
+  }
+  return faults;
 }
 
 /** Every location at the 'Mech's own tonnage and structure type
@@ -141,9 +196,18 @@ export function unlikeLegsModifier(
   const pair = legs.filter((leg) => MAIN_LEGS.has(leg)).map(donorTonnage);
   if (new Set(pair).size > 1) return 2;
   const kinds = legs.map(
-    (leg) => `${donorTonnage(leg)} ${frankenDonorType(structure, leg)}`,
+    (leg) => `${donorTonnage(leg)} ${donorKind(structure, leg)}`,
   );
   return new Set(kinds).size > 1 ? 1 : 0;
+}
+
+/** The structure type of a location, told apart by tech base. */
+function donorKind(
+  structure: ISerializedStructure,
+  location: MechLocation,
+): string {
+  const type = frankenDonorTypeName(structure, location);
+  return `${mapDonorStructureType(type)}${/clan/i.test(type) ? ' (Clan)' : ''}`;
 }
 
 const MAIN_LEGS: ReadonlySet<MechLocation> = new Set([

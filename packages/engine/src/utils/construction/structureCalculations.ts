@@ -87,20 +87,20 @@ export function frankenDonorTonnage(
     : Math.max(10, Math.ceil(declared));
 }
 
-/** The structure type a location came with, told apart by tech base; the
- * 'Mech's own where none is stated. */
-export function frankenDonorType(
+/** The structure type a location came with, as stated; the 'Mech's own where
+ * none is. */
+export function frankenDonorTypeName(
   structure: ISerializedStructure,
   location: MechLocation,
 ): string {
   const key = frankenLocationKey(location);
   const alias = QUAD_NATIVE_KEY_BY_ALIAS[key];
   const types = structure.typeByLocation ?? {};
-  const type =
+  return (
     types[key] ??
     (alias === undefined ? undefined : types[alias]) ??
-    structure.type;
-  return `${mapDonorStructureType(type)}${/clan/i.test(type) ? ' (Clan)' : ''}`;
+    structure.type
+  );
 }
 
 /** The tonnage that sets the weight of a jump jet in a FrankenMek location:
