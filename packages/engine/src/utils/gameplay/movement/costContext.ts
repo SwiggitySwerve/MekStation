@@ -134,14 +134,22 @@ export function isMinimalGroundMover(capability: IMovementCapability): boolean {
 }
 
 /**
- * The walking MP the battle's conditions and gravity leave, before heat.
+ * The walking MP the battle's conditions, gravity and heat leave. Heat slows
+ * only units that heat up by moving: of the others only aircraft keep a heat
+ * level, and theirs takes no thrust (MegaMek 48fcb2f64 Aero.java:471-520).
  */
 export function walkMPInConditions(
-  { walkMP, conditionsMPLost = 0, gravity = 1 }: IMovementCapability,
+  {
+    walkMP,
+    conditionsMPLost = 0,
+    gravity = 1,
+    movementHeatProfile,
+  }: IMovementCapability,
   heatPenalty = 0,
 ): number {
+  const heatLoss = movementHeatProfile === 'none' ? 0 : heatPenalty;
   return scaleMovementPoints(
-    Math.max(0, walkMP - Math.max(0, heatPenalty) - conditionsMPLost),
+    Math.max(0, walkMP - Math.max(0, heatLoss) - conditionsMPLost),
     gravity,
   );
 }
