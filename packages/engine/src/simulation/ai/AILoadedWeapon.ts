@@ -77,9 +77,9 @@ function chosenBin(
 
 /**
  * The bin `weapon` fires at `target` from: an ATM's by distance, Improved
- * Infernos in place of its standard rounds at a hot target
- * (FireControl.java:3927-3931), and an SRM launcher's infernos or ordinary
- * missiles by the target.
+ * Infernos in place of its standard rounds at a hot target (also from
+ * `getAtmAmmo`), and an SRM launcher's infernos or ordinary missiles by the
+ * target.
  */
 function binAgainst(
   attacker: Loader,
