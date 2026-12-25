@@ -71,7 +71,11 @@ function createTestModifiers(): readonly IToHitModifier[] {
 describe('Event Serialization', () => {
   describe('serializeEvent', () => {
     it('should serialize event to JSON string', () => {
-      const event = createGameCreatedEvent('game-1', createTestConfig(), []);
+      const event = createGameCreatedEvent({
+        gameId: 'game-1',
+        config: createTestConfig(),
+        units: [],
+      });
 
       const json = serializeEvent(event);
 
@@ -84,7 +88,7 @@ describe('Event Serialization', () => {
     it('should preserve all event properties', () => {
       const config = createTestConfig({ turnLimit: 5 });
       const units = [createTestUnit()];
-      const event = createGameCreatedEvent('game-1', config, units);
+      const event = createGameCreatedEvent({ gameId: 'game-1', config, units });
 
       const json = serializeEvent(event);
       const parsed = JSON.parse(json) as {
@@ -140,9 +144,11 @@ describe('Event Serialization', () => {
   describe('round-trip serialization', () => {
     it('should maintain event integrity through serialize/deserialize', () => {
       const events = [
-        createGameCreatedEvent('game-1', createTestConfig(), [
-          createTestUnit(),
-        ]),
+        createGameCreatedEvent({
+          gameId: 'game-1',
+          config: createTestConfig(),
+          units: [createTestUnit()],
+        }),
         createGameStartedEvent('game-1', 1, GameSide.Player),
         createInitiativeRolledEvent(
           'game-1',
@@ -175,18 +181,17 @@ describe('Event Serialization', () => {
           6,
           createTestModifiers(),
         ),
-        createDamageAppliedEvent(
-          'game-1',
-          5,
-          1,
-          'unit-2',
-          'ct',
-          5,
-          10,
-          15,
-          false,
-          undefined,
-        ),
+        createDamageAppliedEvent({
+          gameId: 'game-1',
+          sequence: 5,
+          turn: 1,
+          unitId: 'unit-2',
+          location: 'ct',
+          damage: 5,
+          armorRemaining: 10,
+          structureRemaining: 15,
+          locationDestroyed: false,
+        }),
         createHeatGeneratedEvent(
           'game-1',
           6,

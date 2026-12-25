@@ -17,23 +17,7 @@ import {
   type MoraleLevel,
 } from '@/types/gameplay';
 
-import type {
-  GameplayEventContextArgs,
-  IGameplayEventContext,
-} from './eventContext';
-
 import { createEventBase } from './base';
-
-type MoraleShiftedEventArgs = [
-  gameId: string,
-  sequence: number,
-  turn: number,
-  phase: GamePhase,
-  side: GameSide,
-  from: MoraleLevel,
-  to: MoraleLevel,
-  cause: string,
-];
 
 interface ICreateMoraleShiftedEventInput {
   readonly gameId: string;
@@ -46,26 +30,14 @@ interface ICreateMoraleShiftedEventInput {
   readonly cause: string;
 }
 
-type WithdrawalDeclaredEventArgs = [
-  ...GameplayEventContextArgs,
-  edge: 'north' | 'south' | 'east' | 'west',
-  declaredBy: 'player' | 'forced',
-];
-
-interface ICreateWithdrawalDeclaredEventInput extends IGameplayEventContext {
-  readonly edge: 'north' | 'south' | 'east' | 'west';
-  readonly declaredBy: 'player' | 'forced';
-}
-
 /**
  * Per `add-combat-morale-and-withdrawal` (D2 / D8): emitted when a
  * side's `battleMorale` changes. `from` / `to` make the event
  * self-describing so replay consumers need not re-fold the log.
  */
 export function createMoraleShiftedEvent(
-  ...args: [ICreateMoraleShiftedEventInput] | MoraleShiftedEventArgs
+  input: ICreateMoraleShiftedEventInput,
 ): IGameEvent {
-  const input = normalizeMoraleShiftedEventInput(args);
   const payload: IMoraleShiftedPayload = {
     side: input.side,
     from: input.from,
@@ -92,68 +64,30 @@ export function createMoraleShiftedEvent(
  * The reducer latches `isWithdrawing` and stores `retreatTargetEdge`.
  */
 export function createWithdrawalDeclaredEvent(
-  ...args: [ICreateWithdrawalDeclaredEventInput] | WithdrawalDeclaredEventArgs
+  gameId: string,
+  sequence: number,
+  turn: number,
+  phase: GamePhase,
+  unitId: string,
+  edge: 'north' | 'south' | 'east' | 'west',
+  declaredBy: 'player' | 'forced',
 ): IGameEvent {
-  const input = normalizeWithdrawalDeclaredEventInput(args);
   const payload: IWithdrawalDeclaredPayload = {
-    unitId: input.unitId,
-    edge: input.edge,
-    declaredBy: input.declaredBy,
-    turn: input.turn,
-  };
-  return {
-    ...createEventBase(
-      input.gameId,
-      input.sequence,
-      GameEventType.WithdrawalDeclared,
-      input.turn,
-      input.phase,
-      input.unitId,
-    ),
-    payload,
-  };
-}
-
-function normalizeMoraleShiftedEventInput(
-  args: [ICreateMoraleShiftedEventInput] | MoraleShiftedEventArgs,
-): ICreateMoraleShiftedEventInput {
-  if (typeof args[0] !== 'string') {
-    return args[0];
-  }
-
-  const [gameId, sequence, turn, phase, side, from, to, cause] =
-    args as MoraleShiftedEventArgs;
-
-  return {
-    gameId,
-    sequence,
-    turn,
-    phase,
-    side,
-    from,
-    to,
-    cause,
-  };
-}
-
-function normalizeWithdrawalDeclaredEventInput(
-  args: [ICreateWithdrawalDeclaredEventInput] | WithdrawalDeclaredEventArgs,
-): ICreateWithdrawalDeclaredEventInput {
-  if (typeof args[0] !== 'string') {
-    return args[0];
-  }
-
-  const [gameId, sequence, turn, phase, unitId, edge, declaredBy] =
-    args as WithdrawalDeclaredEventArgs;
-
-  return {
-    gameId,
-    sequence,
-    turn,
-    phase,
     unitId,
     edge,
     declaredBy,
+    turn,
+  };
+  return {
+    ...createEventBase(
+      gameId,
+      sequence,
+      GameEventType.WithdrawalDeclared,
+      turn,
+      phase,
+      unitId,
+    ),
+    payload,
   };
 }
 

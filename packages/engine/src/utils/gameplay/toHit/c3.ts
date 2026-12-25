@@ -1,14 +1,8 @@
-import type {
-  IAttackerState,
-  ITargetState,
-  IToHitCalculation,
-  IToHitModifierDetail,
-} from '@/types/gameplay';
+import type { IToHitCalculation, IToHitModifierDetail } from '@/types/gameplay';
 
 import { type IHexCoordinate, RangeBracket } from '@/types/gameplay';
 
 import type { IWeaponRangeProfile } from '../range';
-import type { ISemiGuidedTagToHitContext } from './semiGuidedTagModifiers';
 
 import {
   getC3TargetingBenefit,
@@ -37,28 +31,6 @@ interface IC3RangeBracketSelection {
 interface ICalculateToHitWithC3Input extends ICalculateToHitInput {
   readonly c3Input: IC3ToHitInput;
 }
-
-interface IResolvedCalculateToHitWithC3Input extends Omit<
-  ICalculateToHitWithC3Input,
-  'minRange'
-> {
-  readonly minRange: number;
-}
-
-type LegacyCalculateToHitWithC3Args = readonly [
-  attacker: IAttackerState,
-  target: ITargetState,
-  rangeBracket: RangeBracket,
-  range: number,
-  c3Input: IC3ToHitInput,
-  minRange?: number,
-  weaponId?: string,
-  semiGuidedTagContext?: ISemiGuidedTagToHitContext,
-];
-
-type CalculateToHitWithC3Args =
-  | readonly [input: ICalculateToHitWithC3Input]
-  | LegacyCalculateToHitWithC3Args;
 
 export function selectC3RangeBracket({
   attackerEntityId,
@@ -157,36 +129,6 @@ export function calculateVolleyToHit(
   };
 }
 
-function normalizeCalculateToHitWithC3Input(
-  args: CalculateToHitWithC3Args,
-): IResolvedCalculateToHitWithC3Input {
-  if (args.length === 1) {
-    const { minRange = 0, ...input } = args[0];
-    return { ...input, minRange };
-  }
-
-  const [
-    attacker,
-    target,
-    rangeBracket,
-    range,
-    c3Input,
-    minRange = 0,
-    weaponId,
-    semiGuidedTagContext,
-  ] = args;
-  return {
-    attacker,
-    target,
-    rangeBracket,
-    range,
-    c3Input,
-    minRange,
-    ...(weaponId !== undefined ? { weaponId } : {}),
-    ...(semiGuidedTagContext !== undefined ? { semiGuidedTagContext } : {}),
-  };
-}
-
 function buildBaseToHitInput(
   input: ICalculateToHitInput,
   effectiveBracket: RangeBracket,
@@ -217,9 +159,8 @@ const INDIRECT_FIRE_NO_C3: IC3TargetingResult = {
 };
 
 export function calculateToHitWithC3(
-  ...args: CalculateToHitWithC3Args
+  input: ICalculateToHitWithC3Input,
 ): IToHitCalculation & { readonly c3Result: IC3TargetingResult } {
-  const input = normalizeCalculateToHitWithC3Input(args);
   const { c3Input } = input;
   // MegaMek 48fcb2f64, Compute.java:1562-1564: no C3 when using indirect fire.
   const c3Result: IC3TargetingResult =

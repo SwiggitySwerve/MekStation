@@ -8,7 +8,7 @@ import {
   type IMechBVContext,
 } from '@/services/construction/editableMechProjection';
 import { getMTFCriticalSlotSystemIdentity } from '@/services/conversion/MTFVocabulary';
-import { getCriticalSlotsForLocation } from '@/services/units/unitLoaderService/criticalSlotEquipment';
+import { getCriticalSlotsForLocation } from '@/services/units/unitLoaderService/criticalSlotGrid';
 import { classifyCriticalSlotNoticeEntry } from '@/services/units/unitLoaderService/criticalSlotNoticeGroups';
 import { CriticalSlotEntrySubkind } from '@/services/units/unitLoaderService/criticalSlotNoticeTypes';
 import {

@@ -14,8 +14,8 @@ import {
   InfantrySpecialization,
 } from '@/types/unit/PersonnelInterfaces';
 
-import { getInfantryKitDivisor } from './infantryBVAdapter';
 import { infantryBVArmorFlags } from './infantryBVFactors';
+import { getInfantryKitDivisor } from './nativeArmorKits';
 
 const SPEC_COMBAT_ENGINEERS = 63;
 const SPEC_BRIDGE_ENGINEERS = 1;

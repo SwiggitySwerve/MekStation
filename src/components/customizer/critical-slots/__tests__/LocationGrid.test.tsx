@@ -2,6 +2,7 @@ import { render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import React from 'react';
 
+import { slotsToCritEntries } from '@/components/customizer/critical-slots/criticalSlotTypes';
 import { LocationGrid } from '@/components/customizer/critical-slots/LocationGrid';
 import { MechLocation } from '@/types/construction';
 
@@ -33,11 +34,13 @@ describe('LocationGrid', () => {
     data: {
       location: MechLocation.HEAD,
       slots: [] as { index: number; type: 'empty' | 'system' | 'equipment' }[],
-      entries: [] as {
-        index: number;
-        primary: { index: number; type: 'empty' | 'system' | 'equipment' };
-        isDoubleSlot: boolean;
-      }[],
+      // Six empty rows: every head slot.
+      entries: slotsToCritEntries(
+        Array.from({ length: 6 }, (_, index) => ({
+          index,
+          type: 'empty' as const,
+        })),
+      ),
       isSuperheavy: false,
     },
     assignableSlots: [],

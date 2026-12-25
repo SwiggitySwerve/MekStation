@@ -48,7 +48,7 @@ interface ILateralShiftEligibilityInput {
   readonly movementCapability?: IMovementCapability;
   readonly turnRules?: IGroundTurnRules;
   readonly startsAfterStanding?: boolean;
-  readonly movementContext?: IMovementCostContext;
+  readonly movementContext: IMovementCostContext;
 }
 
 /**
@@ -417,8 +417,7 @@ function hasForwardLateralGeometry(
  *
  * Returns `0` (MA QuadMek) or `1` (MA BipedMek, ordinary QuadMek, intact
  * TripodMek) when legal and strictly cheaper than normal turning, or `null`
- * otherwise. Historical callers omitting `movementContext` retain unexpanded
- * geometry + `mekLegProfile === 'quad' ? 0 : 1` fallback semantics.
+ * otherwise.
  */
 export function resolveSingleForwardLateralShiftSurcharge(
   input: ILateralShiftEligibilityInput,
@@ -429,16 +428,11 @@ export function resolveSingleForwardLateralShiftSurcharge(
     input.movementCapability,
     input.turnRules,
   );
-  const lateralSurcharge: LateralShiftSurcharge | null =
-    input.movementContext !== undefined
-      ? authoritativeLateralShiftRawSurcharge(
-          input.movementCapability,
-          turnRules,
-          input.movementContext,
-        )
-      : input.movementCapability?.mekLegProfile === 'quad'
-        ? 0
-        : 1;
+  const lateralSurcharge = authoritativeLateralShiftRawSurcharge(
+    input.movementCapability,
+    turnRules,
+    input.movementContext,
+  );
   if (lateralSurcharge === null) return null;
 
   const normalTurningCost =

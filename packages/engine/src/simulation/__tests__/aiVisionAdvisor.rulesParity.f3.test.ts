@@ -27,11 +27,7 @@ import { coordToKey } from '@/utils/gameplay/hexMath';
 
 import type { IAIUnitState } from '../ai/types';
 
-import {
-  resolveAdvancedParameters,
-  resolveResourceParameters,
-  resolveTierParameters,
-} from '../ai/AITierRegistry';
+import { resolveTierParameters } from '../ai/AITierRegistry';
 import { adviseDestination } from '../ai/AIVisionAdvisor';
 import { BotPlayer } from '../ai/BotPlayer';
 import { buildMoveScoreContext } from '../ai/BotPlayerMovementDecision';
@@ -424,8 +420,8 @@ describe('Phase 2 F3 AIVisionAdvisor & caller visibility rules parity (item 5)',
 
   describe('direct caller context forwarding (BotPlayerMovementDecision & BotPlayer)', () => {
     const eliteTier = resolveTierParameters('Elite');
-    const eliteAdvanced = resolveAdvancedParameters(eliteTier);
-    const eliteResource = resolveResourceParameters(eliteTier);
+    const eliteAdvanced = eliteTier.advanced;
+    const eliteResource = eliteTier.resource;
     const capability: IMovementCapability = {
       walkMP: 4,
       runMP: 6,

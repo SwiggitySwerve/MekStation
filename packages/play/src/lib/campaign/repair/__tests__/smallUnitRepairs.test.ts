@@ -9,6 +9,7 @@ import type { ICombatOutcome } from '@/types/combat/CombatOutcome';
 
 import { adaptUnitFromData } from '@/engine/adapters/CompendiumAdapter';
 import { soloWorkshopOrders } from '@/lib/campaign/recovery/soloWorkshop';
+import { isBeyondRepair } from '@/lib/finances/beyondRepair';
 import { createDefaultCampaignOptions } from '@/types/campaign/createDefaultCampaignOptions';
 import { createContract } from '@/types/campaign/Mission';
 import { createInitialCombatState } from '@/types/campaign/UnitCombatState';
@@ -23,7 +24,7 @@ import {
   designFacts,
   unitMaxStateFromAdapted,
 } from '../../maxState/unitMaxStateResolver';
-import { isBeyondRepair, recoverWreck } from '../beyondRepair';
+import { recoverWreck } from '../beyondRepair';
 import { buildTicketsFromUnitState } from '../repairQueueBuilder';
 import { subtractOutstandingRepairWork } from '../repairQueueBuilder.reconcile';
 import { completeRepairTicket } from '../repairTicketLifecycle';

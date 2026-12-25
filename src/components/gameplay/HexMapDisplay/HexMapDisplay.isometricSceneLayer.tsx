@@ -7,6 +7,7 @@ import {
   formatTacticalProjectionRuleReferences,
   formatTacticalProjectionSourceReferences,
 } from '@/utils/gameplay/tacticalMapProjection';
+import { getPrimaryTerrainFeature } from '@/utils/gameplay/terrainMovementCost';
 
 import type { HexMapDisplayState } from './HexMapDisplay.stateTypes';
 
@@ -17,7 +18,6 @@ import {
   joinNonEmpty,
 } from './HexMapDisplay.isometricSceneLabels';
 import { UnitTokensLayer } from './HexMapDisplay.layers';
-import { getPrimaryTerrainFeature } from './renderHelpers';
 
 export interface IsometricSceneLayerProps {
   readonly combatProjectionValidTargetUnitIds: HexMapDisplayState['combatProjectionValidTargetUnitIds'];

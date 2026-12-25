@@ -1,6 +1,5 @@
 import type { IMovementRangeHex } from '@/types/gameplay';
 
-import { formatMovementModeTitle } from './HexCell.movementBadges';
 import {
   movementOptionAltitudeControlMpCostsAttribute,
   movementOptionAltitudeControlStepCountsAttribute,
@@ -17,6 +16,7 @@ import {
   movementOptionTurningCostsAttribute,
   movementOptionsForBadge,
 } from './HexCell.movementOptionSummaries';
+import { formatMovementModeTitle } from './HexCell.movementReachBadge';
 
 export type MovementProjectionOverlayAttributes = Readonly<
   Record<string, string | number | undefined>

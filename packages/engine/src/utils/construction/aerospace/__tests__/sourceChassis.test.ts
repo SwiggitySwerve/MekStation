@@ -17,12 +17,14 @@ import {
 } from '../fuelCalculations';
 import { aerospaceStructureTons } from '../siCalculations';
 import {
-  aerospaceControlsTons,
   computeAerospaceSourceChassis,
-  isAerospaceSourcePrimitive,
-  resolveAerospaceChassisFamily,
   type AerospaceChassisSource,
 } from '../sourceChassis';
+import { aerospaceControlsTons } from '../sourceControls';
+import {
+  isAerospaceSourcePrimitive,
+  resolveAerospaceChassisFamily,
+} from '../sourceFamily';
 
 const baseSource = (
   overrides: Partial<AerospaceChassisSource> = {},

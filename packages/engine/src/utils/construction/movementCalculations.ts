@@ -242,24 +242,3 @@ export function validateJumpConfiguration(
 
   return { isValid: errors.length === 0, errors };
 }
-
-/**
- * @deprecated Use getMovementModifiersFromEquipment + calculateMaxRunMPWithModifiers instead
- */
-export function calculateEnhancedMaxRunMP(
-  walkMP: number,
-  enhancement: string | null | undefined,
-  hasBoth: boolean = false,
-  armorType?: string,
-): number | undefined {
-  if (!enhancement && !hasBoth) return undefined;
-
-  const equipmentNames = hasBoth
-    ? ['masc', 'supercharger']
-    : enhancement
-      ? [enhancement]
-      : [];
-
-  const modifiers = getMovementModifiersFromEquipment(equipmentNames);
-  return calculateMaxRunMPWithModifiers(walkMP, modifiers, armorType);
-}

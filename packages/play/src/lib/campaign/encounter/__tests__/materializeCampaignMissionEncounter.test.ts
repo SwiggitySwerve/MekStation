@@ -5,10 +5,8 @@ import type { ICampaign } from '@/types/campaign/Campaign';
 import type { IRefitOrder } from '@/types/campaign/Refit';
 import type { IRosterUnitProjection } from '@/types/campaign/RosterUnitProjection';
 
-import {
-  CampaignOwnedForceStaleError,
-  materializeCampaignMissionEncounter,
-} from '@/lib/campaign/encounter/materializeCampaignMissionEncounter';
+import { materializeCampaignMissionEncounter } from '@/lib/campaign/encounter/materializeCampaignMissionEncounter';
+import { CampaignOwnedForceStaleError } from '@/lib/campaign/encounter/materializeCampaignMissionEncounter.ownedForces';
 import { readyCanonicalCatalog } from '@/lib/campaign/readiness/canonicalCatalogAdmission';
 import { EXPECTED_HEAD_RESYNC_ACTION } from '@/lib/events/journal/EventHistoryExpectedHead';
 import { loadStarMap } from '@/lib/starmap/starMap';

@@ -27,9 +27,9 @@ import type {
   IUnitMaxState,
 } from '@/types/campaign/UnitCombatState';
 
+import { isBeyondRepair } from '@/lib/finances/beyondRepair';
 import { MOTIVE_SYSTEM } from '@/types/gameplay/CampaignCondition';
 
-import { isBeyondRepair } from './beyondRepair';
 import { armorPartOf, structurePartOf } from './locationParts';
 
 /**

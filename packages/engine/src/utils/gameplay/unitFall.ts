@@ -26,6 +26,7 @@ import { entryAt, itemAt } from '@/utils/indexed';
 import type { D6Roller } from './diceTypes';
 
 import { dislodgeByFall } from './battlearmor/swarmDislodge';
+import { buildDefaultComponentDamageState } from './componentDamage';
 import { crewRoster } from './crewSeats';
 import {
   checkTACTrigger,
@@ -63,7 +64,6 @@ import {
 import {
   appendUnitDestroyedEvent,
   buildDamageStateFromUnit,
-  buildDefaultComponentDamageState,
   emitCriticalEvents,
   firingArcToString,
 } from './gameSessionAttackResolutionHelpers';
@@ -120,16 +120,14 @@ export function pilotingTargetFor(
   psr: IPendingPSR,
   optionalRules?: readonly string[],
 ): number {
-  return calculatePSRModifiers(
+  return calculatePSRModifiers({
     psr,
-    unit.componentDamage ?? buildDefaultComponentDamageState(),
-    unit.pilotWounds,
-    {
-      ...buildPsrUnitModifierInputs(unit),
-      optionalRules,
-      pilotingSkill: piloting,
-    },
-  ).reduce((target, modifier) => target + modifier.value, piloting);
+    componentDamage: unit.componentDamage ?? buildDefaultComponentDamageState(),
+    pilotWounds: unit.pilotWounds,
+    ...buildPsrUnitModifierInputs(unit),
+    optionalRules,
+    pilotingSkill: piloting,
+  }).reduce((target, modifier) => target + modifier.value, piloting);
 }
 
 /** What a unit weighs: its state, else the roster, else the fallback. */

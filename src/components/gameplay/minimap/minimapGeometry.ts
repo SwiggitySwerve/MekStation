@@ -31,14 +31,8 @@ export interface IWorldBounds {
   readonly height: number;
 }
 
-/** Minimap pixel extent: a number is a square, as older callers pass. */
-export type MinimapSize =
-  | number
-  | { readonly width: number; readonly height: number };
-
-function frameOf(size: MinimapSize): { width: number; height: number } {
-  return typeof size === 'number' ? { width: size, height: size } : size;
-}
+/** Minimap pixel extent. */
+export type MinimapSize = { readonly width: number; readonly height: number };
 
 /**
  * The camera's world bounds: the main map's viewBox (`buildMapViewBox`,
@@ -131,9 +125,8 @@ export function minimapPixelToWorld(
   bounds: IWorldBounds,
   minimapSize: MinimapSize,
 ): { x: number; y: number } {
-  const frame = frameOf(minimapSize);
-  const worldX = bounds.minX + (pixel.x / frame.width) * bounds.width;
-  const worldY = bounds.minY + (pixel.y / frame.height) * bounds.height;
+  const worldX = bounds.minX + (pixel.x / minimapSize.width) * bounds.width;
+  const worldY = bounds.minY + (pixel.y / minimapSize.height) * bounds.height;
   return { x: worldX, y: worldY };
 }
 
@@ -146,9 +139,8 @@ export function worldToMinimapPixel(
   bounds: IWorldBounds,
   minimapSize: MinimapSize,
 ): { x: number; y: number } {
-  const frame = frameOf(minimapSize);
-  const px = ((world.x - bounds.minX) / bounds.width) * frame.width;
-  const py = ((world.y - bounds.minY) / bounds.height) * frame.height;
+  const px = ((world.x - bounds.minX) / bounds.width) * minimapSize.width;
+  const py = ((world.y - bounds.minY) / bounds.height) * minimapSize.height;
   return { x: px, y: py };
 }
 
@@ -209,11 +201,10 @@ export function clipRectToFrame(
   rect: { x: number; y: number; width: number; height: number },
   minimapSize: MinimapSize,
 ): { x: number; y: number; width: number; height: number } {
-  const frame = frameOf(minimapSize);
   const x = Math.max(0, rect.x);
   const y = Math.max(0, rect.y);
-  const right = Math.min(frame.width, rect.x + rect.width);
-  const bottom = Math.min(frame.height, rect.y + rect.height);
+  const right = Math.min(minimapSize.width, rect.x + rect.width);
+  const bottom = Math.min(minimapSize.height, rect.y + rect.height);
   return {
     x,
     y,

@@ -2,9 +2,8 @@ import type { NextRouter } from 'next/router';
 
 import '@/lib/p2p/localBattleHost';
 import { act, renderHook } from '@testing-library/react';
-import 'fake-indexeddb/auto';
 import { IDBFactory } from 'fake-indexeddb';
-
+import 'fake-indexeddb/auto';
 import type { IForce } from '@/types/force';
 
 import {
@@ -24,8 +23,8 @@ import {
 import {
   buildGameSessionRoute,
   publishAutoResolvedCampaignOutcome,
-  usePreBattleLaunch,
-} from '@/pages-modules/gameplay/encounters/usePreBattleLaunch';
+} from '@/pages-modules/gameplay/encounters/preBattleLaunchCommit';
+import { usePreBattleLaunch } from '@/pages-modules/gameplay/encounters/usePreBattleLaunch';
 import {
   GameEventType,
   GameSide,

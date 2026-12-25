@@ -18,9 +18,9 @@ import {
   generateContracts,
   generateAtBContracts,
   calculateAtBBasePayment,
-  type RandomFn,
-  EMPLOYER_FACTIONS,
 } from '../../contractMarket';
+import { EMPLOYER_FACTIONS } from '../../contracts/contractMarketConstants';
+import { type RandomFn } from '../../contracts/contractRandomHelpers';
 import { generateFollowupContract } from '../../contracts/followUpContract';
 
 // =============================================================================

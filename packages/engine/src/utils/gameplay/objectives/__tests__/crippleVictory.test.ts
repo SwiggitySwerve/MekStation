@@ -23,16 +23,16 @@ function opened(token = crippleVictoryToken(50)): IGameState {
     (side, index) => pilot(`${side}-${index}`, side),
   );
   return deriveState('g', [
-    createGameCreatedEvent(
-      'g',
-      {
+    createGameCreatedEvent({
+      gameId: 'g',
+      config: {
         mapRadius: 6,
         turnLimit: 0,
         victoryConditions: [token],
         optionalRules: [],
       },
       units,
-    ),
+    }),
   ]);
 }
 

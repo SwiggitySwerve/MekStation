@@ -35,12 +35,6 @@ import type {
 import { resolveAerospaceActiveEngineType } from './engineRating';
 import { isSmallCraftZeroQuartersProven } from './smallCraftQuarters';
 
-export {
-  resolveFighterArmor,
-  resolveSmallCraftArmor,
-  resolveSmallCraftArmorTag,
-} from './aerospaceArmorIdentity';
-
 // Aero.java:106-109 (48fcb2f64)
 export const COCKPIT_CODE_BY_TYPE: Readonly<
   Record<AerospaceCockpitType, number>

@@ -84,19 +84,19 @@ describe('movement heat and validator agreement (audit B-3/B-4)', () => {
 
     // validateMovement must path with the same motive mode and land on the
     // same MP cost + heat instead of charging Mek ground costs.
-    const validation = validateMovement(
+    const validation = validateMovement({
       grid,
-      {
+      position: {
         unitId: unit.id,
         coord: unit.position,
         facing: unit.facing,
         prone: false,
       },
-      { q: 0, r: -1 },
-      Facing.North,
-      MovementType.Walk,
+      destination: { q: 0, r: -1 },
+      newFacing: Facing.North,
+      movementType: MovementType.Walk,
       capability,
-    );
+    });
     expect(validation.valid).toBe(true);
     expect(validation.mpCost).toBe(projection?.mpCost);
     expect(validation.heatGenerated).toBe(projection?.heatGenerated);

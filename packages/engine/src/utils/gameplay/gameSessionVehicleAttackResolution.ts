@@ -516,13 +516,13 @@ export function emitLocationDamage(
 
     if (locationDamage.destroyed) {
       output.emit(
-        createLocationDestroyedEvent(
-          output.gameId,
-          output.nextSequence,
-          output.turn,
-          targetId,
-          locationDamage.location,
-        ),
+        createLocationDestroyedEvent({
+          gameId: output.gameId,
+          sequence: output.nextSequence,
+          turn: output.turn,
+          unitId: targetId,
+          location: locationDamage.location,
+        }),
       );
     }
   }

@@ -1,3 +1,4 @@
+import type { IAmmoConstructionData } from '@/types/gameplay/AmmoTypes';
 import type { IAmmoSlotState } from '@/types/gameplay/GameSessionInterfaces';
 
 import {
@@ -7,7 +8,6 @@ import {
   getTotalAmmo,
   findAvailableAmmoBin,
   normalizeAmmoWeaponType,
-  type IAmmoConstructionData,
 } from '../ammoTracking';
 
 // =============================================================================

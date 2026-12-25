@@ -22,7 +22,6 @@ import {
   calculateAerospaceDefensiveBV,
   calculateAerospaceOffensiveBV,
   calculateAerospaceSpeedFactor,
-  getAerospaceSubTypeMultiplier,
   getAerospacePilotMultiplier,
   normalizeArcLocation,
   type IAerospaceBVInput,
@@ -201,30 +200,6 @@ describe('calculateAerospaceOffensiveBV arc fire pool', () => {
     );
     // Fuselage BV stored separately, full contribution
     expect(result.fuselageWeaponBV).toBeGreaterThan(0);
-  });
-});
-
-// ============================================================================
-// Sub-Type Multiplier
-// ============================================================================
-
-describe('getAerospaceSubTypeMultiplier', () => {
-  it('Conventional Fighter = 1.0', () => {
-    expect(
-      getAerospaceSubTypeMultiplier(AerospaceSubType.CONVENTIONAL_FIGHTER),
-    ).toBe(1.0);
-  });
-
-  it('ASF baseline = 1.0', () => {
-    expect(
-      getAerospaceSubTypeMultiplier(AerospaceSubType.AEROSPACE_FIGHTER),
-    ).toBe(1.0);
-  });
-
-  it('Small Craft baseline = 1.0 (armor bonus lives in defensive block)', () => {
-    expect(getAerospaceSubTypeMultiplier(AerospaceSubType.SMALL_CRAFT)).toBe(
-      1.0,
-    );
   });
 });
 

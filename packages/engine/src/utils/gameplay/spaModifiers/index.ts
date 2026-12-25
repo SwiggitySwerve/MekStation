@@ -6,7 +6,7 @@ export {
   createEdgeState,
   deriveEdgePointCountFromPilotAbilities,
   resolveEdgeBattleMechTrigger,
-  useEdge,
+  spendEdgePoint,
 } from './edgeTriggers';
 export type { EdgeBattleMechTriggerType } from './edgeTriggers';
 export {

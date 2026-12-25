@@ -15,11 +15,4 @@ export {
   DEFAULT_TIER_NAME,
 } from './AITierDefaults';
 export { AI_TIER_REGISTRY } from './AITierCatalog';
-export {
-  getTierParameters,
-  resolveTierParameters,
-  resolveResourceParameters,
-  resolveCoordinationParameters,
-  resolveObjectiveParameters,
-  resolveAdvancedParameters,
-} from './AITierResolvers';
+export { getTierParameters, resolveTierParameters } from './AITierResolvers';

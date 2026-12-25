@@ -13,6 +13,7 @@
 
 import type { CriticalSlotManifest } from '@/utils/gameplay/criticalHitResolution/types';
 
+import { EVADE_HEAT_BONUS, RUN_HEAT, SPRINT_HEAT } from '@/constants/heat';
 import {
   Facing,
   GamePhase,

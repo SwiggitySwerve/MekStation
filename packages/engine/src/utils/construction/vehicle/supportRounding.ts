@@ -8,8 +8,6 @@ import {
 
 import { isSmallSupportVehicle } from './engine';
 
-export { roundWeightToNearestKg } from '@/utils/physical/weightUtils';
-
 /** TestSupportVehicle.java:754-764: only small support rounds away gram noise. */
 export function ceilSupportWeight(weight: number, tonnage: number): number {
   return isSmallSupportVehicle(tonnage)

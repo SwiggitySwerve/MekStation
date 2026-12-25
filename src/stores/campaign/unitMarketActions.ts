@@ -10,13 +10,15 @@ import { UNIT_MARKET_DESIGNS } from '@/lib/campaign/markets/unitMarketDesigns';
 import {
   sellUnitFromCampaign,
   unitSaleRefusal,
-  unitSaleValue,
-  type IUnitSaleValue,
 } from '@/lib/campaign/markets/unitSale';
 import {
   unseatPilot,
   type ISeatRoster,
 } from '@/lib/campaign/personnel/pilotSeats';
+import {
+  unitSaleValue,
+  type IUnitSaleValue,
+} from '@/lib/finances/unitSaleValue';
 import { createEquipmentPriceLookup } from '@/lib/unit-cost/priceLookup';
 import { calculateUnitCost } from '@/lib/unit-cost/unitCost';
 import { getEquipmentLoader } from '@/services/equipment/EquipmentLoaderService';

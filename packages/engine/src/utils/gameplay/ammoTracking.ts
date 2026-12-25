@@ -29,7 +29,6 @@ export { resolveBattleMechAmmoExplosionPilotDamage } from './ammoTracking/pilotD
 export { firesWithoutAmmo, isEnergyWeapon } from './ammoTracking/weapons';
 export type {
   CASEProtectionLevel,
-  IAmmoConstructionData,
   IAmmoConsumeResult,
   IAmmoExplosionResult,
 } from './ammoTracking/types';

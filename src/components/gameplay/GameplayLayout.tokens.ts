@@ -23,8 +23,6 @@ export interface GameplayFogContactMemory {
   readonly memory: Map<string, IFogContactObservation>;
 }
 
-export { buildGameplayVisibilityState } from '@/utils/gameplay/viewerVisibility';
-
 interface BuildGameplayTokenProjectionParams {
   readonly currentState: IGameSession['currentState'];
   readonly config: IGameSession['config'];

@@ -110,17 +110,15 @@ export function projectStandUpPsr({
   readonly optionalRules?: readonly string[];
 }): IStandUpPsrProjection {
   const psr = createStandingUpPSR(unitState.id);
-  const modifiers = calculatePSRModifiers(
+  const modifiers = calculatePSRModifiers({
     psr,
-    unitState.componentDamage ?? DEFAULT_COMPONENT_DAMAGE,
-    unitState.pilotWounds,
-    {
-      ...buildPsrUnitModifierInputs(unitState),
-      optionalRules,
-      unitType: unitState.unitType ?? unitType,
-      pilotingSkill: unitPiloting,
-    },
-  );
+    componentDamage: unitState.componentDamage ?? DEFAULT_COMPONENT_DAMAGE,
+    pilotWounds: unitState.pilotWounds,
+    ...buildPsrUnitModifierInputs(unitState),
+    optionalRules,
+    unitType: unitState.unitType ?? unitType,
+    pilotingSkill: unitPiloting,
+  });
   const playtest2Modifiers = playtest2TryingToStandModifiers(optionalRules);
   const representedStandUpModifiers = representedStandUpCapabilityModifiers(
     unitState,

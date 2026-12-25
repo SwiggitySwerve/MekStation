@@ -4,7 +4,7 @@ import { UnitType } from '@/types/unit/BattleMechInterfaces';
 import { hasBVDroneOS } from '../battleValueEquipment';
 import { calculateHeatDissipation } from '../heatSinkCalculations';
 import {
-  calculateAerospaceFinalBV as calculateDropShipFinalBV,
+  calculateAerospaceFinalBV,
   type IAerospaceFinalOptions as IDropShipFinalOptions,
 } from './aerospaceBVCalculations';
 import {
@@ -23,8 +23,6 @@ import {
 import { calculateLargeAerospaceFirePool } from './largeAerospaceFirePool';
 import { largeAerospaceBVTerms } from './largeBVTrace';
 
-export { calculateAerospaceFinalBV as calculateDropShipFinalBV } from './aerospaceBVCalculations';
-
 type Defense = Omit<
   IDropShipDefensiveBVBreakdown,
   'calculationScope' | 'offensive' | 'final'
@@ -36,7 +34,7 @@ export type ILargeAerospaceBVBreakdown =
     })
   | (Defense &
       ReturnType<typeof calculateLargeAerospaceFirePool> &
-      ReturnType<typeof calculateDropShipFinalBV> & {
+      ReturnType<typeof calculateAerospaceFinalBV> & {
         readonly calculationScope: 'complete';
         readonly unresolvedMounts: readonly [];
         readonly incompleteReasons: readonly [];
@@ -97,7 +95,7 @@ export function calculateLargeAerospaceBV(
     {
       ...defense,
       ...stage,
-      ...calculateDropShipFinalBV(defense.defensive, stage.offensive, {
+      ...calculateAerospaceFinalBV(defense.defensive, stage.offensive, {
         ...options,
         cockpit: unit.cockpit,
         hasDroneOperatingSystem: hasBVDroneOS(

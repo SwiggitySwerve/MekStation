@@ -9,7 +9,7 @@ import {
   type RawUnitIndexEntry,
 } from '@/services/units/unitIndexMapper';
 
-import { filterCatalog, type TonnageFilter } from '../UnitPicker.parts';
+import { filterCatalog, type TonnageFilter } from '../UnitPicker.catalog';
 
 function row(
   id: string,

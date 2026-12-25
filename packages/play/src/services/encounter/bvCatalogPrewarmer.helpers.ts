@@ -14,19 +14,6 @@
 
 import type { IUnitIndexEntry } from '@/types/unit/UnitIndex';
 
-export {
-  buildBVReportLookupFromJson,
-  buildBVReportLookupFromReport,
-  lookupReportedBV,
-  normalizeValidBV,
-  parseBVReportJson,
-  resolveCatalogEntryIdentity,
-  resolveExplicitReportPath,
-  type BVReportEntry,
-  type BVReportFile,
-  type ResolvedCatalogEntryIdentity,
-} from '@/services/units/catalogBVReport';
-
 export type PrewarmSource = 'cache' | 'report' | 'fallback' | 'mixed';
 
 export function getPrewarmSource(

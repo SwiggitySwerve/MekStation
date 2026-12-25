@@ -14,20 +14,6 @@ import { createEventBase } from './base';
 
 type MovementEventContext = Omit<IGameplayEventContext, 'phase'>;
 
-type MovementInvalidLegacyArgs = [
-  sequence: number,
-  turn: number,
-  unitId: string,
-  from: IHexCoordinate,
-  to: IHexCoordinate,
-  facing: Facing,
-  movementType: MovementType,
-  reason: IMovementInvalidPayload['reason'],
-  details?: string,
-  mpCost?: number,
-  heatGenerated?: number,
-];
-
 interface ICreateMovementInvalidEventInput extends MovementEventContext {
   readonly from: IHexCoordinate;
   readonly to: IHexCoordinate;
@@ -40,8 +26,7 @@ interface ICreateMovementInvalidEventInput extends MovementEventContext {
 }
 
 export function createMovementInvalidEvent(
-  input: ICreateMovementInvalidEventInput | string,
-  ...legacy: [] | MovementInvalidLegacyArgs
+  input: ICreateMovementInvalidEventInput,
 ): IGameEvent {
   const {
     details,
@@ -56,7 +41,7 @@ export function createMovementInvalidEvent(
     to,
     turn,
     unitId,
-  } = movementInvalidInput(input, legacy);
+  } = input;
   const payload: IMovementInvalidPayload = {
     unitId,
     from,
@@ -79,41 +64,5 @@ export function createMovementInvalidEvent(
       unitId,
     ),
     payload,
-  };
-}
-
-function movementInvalidInput(
-  input: ICreateMovementInvalidEventInput | string,
-  legacy: [] | MovementInvalidLegacyArgs,
-): ICreateMovementInvalidEventInput {
-  if (typeof input !== 'string') return input;
-
-  const [
-    sequence,
-    turn,
-    unitId,
-    from,
-    to,
-    facing,
-    movementType,
-    reason,
-    details,
-    mpCost,
-    heatGenerated,
-  ] = legacy as MovementInvalidLegacyArgs;
-
-  return {
-    gameId: input,
-    sequence,
-    turn,
-    unitId,
-    from,
-    to,
-    facing,
-    movementType,
-    reason,
-    details,
-    mpCost,
-    heatGenerated,
   };
 }

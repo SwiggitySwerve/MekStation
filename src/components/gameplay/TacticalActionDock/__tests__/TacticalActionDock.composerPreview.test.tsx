@@ -28,7 +28,6 @@ const {
   makeCtx,
   makeMovementInfo,
   makePhysicalOption,
-  makeWeapon,
   render,
   screen,
 } = H;
@@ -114,7 +113,6 @@ describe('TacticalActionDock movement preview under the composer', () => {
         onAction={jest.fn()}
         previewInputs={{
           combatInfo: makeCombatInfo(),
-          weaponStatuses: [makeWeapon()],
         }}
       />,
     );

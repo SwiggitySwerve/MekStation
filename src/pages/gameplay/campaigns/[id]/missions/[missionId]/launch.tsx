@@ -25,6 +25,10 @@ import {
 } from '@/components/campaign/coop/useCoopParticipants';
 import { selectRepairBay } from '@/lib/campaign/bays/campaignBaySelectors';
 import { battleToFight } from '@/lib/campaign/contracts/contractBattles';
+import {
+  coopLaunchReadiness,
+  hasCoopSession,
+} from '@/lib/campaign/coop/coopMissionLaunchAttempt';
 import { whyCampaignUnitStaysHome } from '@/lib/campaign/coop/missionForces';
 import { useDayAdvanceInFlight } from '@/lib/campaign/hooks/useDayAdvanceInFlight';
 import { useHostsCoopSession } from '@/lib/campaign/hooks/useHostsCoopSession';
@@ -47,8 +51,6 @@ import {
   missionKeyFromRouter,
 } from '@/pages-modules/gameplay/campaigns/missionLaunchPage.helpers';
 import {
-  coopLaunchReadiness,
-  hasCoopSession,
   launchMissionFromPage,
   missionForCampaign,
 } from '@/pages-modules/gameplay/campaigns/missionLaunchPage.launch';
