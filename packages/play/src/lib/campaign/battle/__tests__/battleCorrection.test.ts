@@ -89,6 +89,26 @@ it('gives a spared company unit back as its design has it', () => {
   expect(battleResultSummary(next).companyUnitsDestroyed).toBe(0);
 });
 
+it('takes back the roll of a driver whose vehicle is spared', () => {
+  const [ours, ...others] = outcome.unitDeltas;
+  const unhurt = {
+    conscious: true,
+    wounds: 0,
+    killed: false,
+    finalStatus: PilotFinalStatus.Active,
+  };
+  const next = correctedOutcome(
+    {
+      ...outcome,
+      unitDeltas: [{ ...ours!, isVehicle: true, crewState: unhurt }, ...others],
+    },
+    { units: { ours: 'spared' } },
+    LIMITS,
+  );
+  expect(next.unitDeltas[0]!.pilotState).toEqual(unhurt);
+  expect(next.unitDeltas[0]).not.toHaveProperty('crewState');
+});
+
 it('leaves a spared enemy neither wreck nor prisoner', () => {
   const next = correctedOutcome(outcome, { units: { foe: 'spared' } }, {});
   expect(delta(next, 'foe')).toMatchObject({
