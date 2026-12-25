@@ -40,6 +40,7 @@ import {
   rowToEncounter,
 } from './EncounterRepository.helpers';
 import { writeEncounterStatus } from './encounterStatusWrite';
+import { readLinkedEncounterId } from './hostedEncounterCompletion';
 import { isHostedEncounterLink } from './HostedEncounterLink';
 
 export { EncounterErrorCode };
@@ -103,16 +104,39 @@ export class EncounterRepository implements IEncounterRepository {
     input: ICreateEncounterInput,
   ): IEncounterOperationResult => {
     this.initialize();
-    const id = `encounter-${generateUUID()}`;
     const now = new Date().toISOString();
 
     try {
+      if (input.hostedMatchId)
+        return this.hostedEncounter(input, input.hostedMatchId, now);
+      const id = `encounter-${generateUUID()}`;
       insertEncounterRow(input, id, now);
       return { success: true, id };
     } catch (error) {
       return this.databaseError(error);
     }
   };
+
+  /**
+   * The one encounter of a hosted match: the one already linked to it, else
+   * the row whose id is derived from the match id, inserted if missing.
+   */
+  private hostedEncounter(
+    input: ICreateEncounterInput,
+    matchId: string,
+    now: string,
+  ): IEncounterOperationResult {
+    const db = getSQLiteService().getDatabase();
+    return db
+      .transaction((): IEncounterOperationResult => {
+        const linked = readLinkedEncounterId(db, matchId);
+        if (linked) return { success: true, id: linked };
+        const id = `encounter-${matchId}`;
+        if (!this.getRowById(id)) insertEncounterRow(input, id, now);
+        return { success: true, id };
+      })
+      .immediate();
+  }
 
   getEncounterById = (id: string): IEncounter | null => {
     const row = this.getRowById(id);

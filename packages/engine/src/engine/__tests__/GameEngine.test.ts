@@ -642,7 +642,7 @@ describe('GameEngine', () => {
         }
         expect(digestReplayCheckpointState(strippedEvents)).toBe(
           seed === 42
-            ? 'c3b45285fd121f960091f79889feda12263fafd933843191ab0f3df253f86f8c'
+            ? 'b1d9c224ec38a34e32145d9badab538622daf6c0df54e657c0c51768c6607ff3'
             : '27fc5acfda825ab36407bf1a7553175225ce64c3412313166f7cbb67de017db6',
         );
         const actual = {
@@ -669,20 +669,22 @@ describe('GameEngine', () => {
         // 'Mech does not punch and fires only with both arms, and the computer aims
         // at the weakest location of an immobile 'Mech.
         // Both again: each try to stand up adds one heat (TWRulesHeat.java:52).
+        // Seed 42 again: no punch at a prone 'Mech on the same level
+        // (PunchAttackAction.java:171-183).
         expect(actual).toEqual(
           {
             '42': {
               seed: 42,
-              declarations: 56,
+              declarations: 55,
               events:
-                'aee88d24a9a0e95e9dc52bcfb940d9d136c9e4775879cc7c2d0bf0639da3e33d',
+                '96fa1d1fac5c0cc5889cae37d624fd9cc9b5f89107ee4bb7266ba786fa8c8f91',
               outcome: {
-                winner: 'draw',
-                reason: 'turn_limit',
+                winner: 'player',
+                reason: 'destruction',
                 turns: 20,
               },
               units:
-                '83673b1ee7844741af8dcc7c5c9efb6dac9938f57bdc428ef9ed1da6316e8276',
+                '86f2be23af80240b3102afe99852089e90ab665b2b904b80b3669ec14e265128',
             },
             '111': {
               seed: 111,

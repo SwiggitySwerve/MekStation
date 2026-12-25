@@ -1,9 +1,13 @@
 /** Turns MegaMek's system and faction files into the star map's one file. */
 import type {
   IStarMapFile,
+  StarMapDiplomacyRow,
+  StarMapFactionFacts,
   StarMapFactionRow,
   StarMapWorldRow,
 } from '../../packages/play/src/lib/starmap/starMapFile';
+
+import { HiringHallLevel } from '../../packages/engine/src/types/starmap/StarSystem';
 
 /** Many fields are either a value or a value with the book it comes from. */
 type Sourced<T> = T | { readonly source?: string; readonly value: T };
@@ -13,6 +17,9 @@ interface ISourceEvent {
   readonly faction?: Sourced<string | readonly string[]>;
   readonly population?: Sourced<number>;
   readonly socioIndustrial?: Sourced<string>;
+  readonly hpg?: Sourced<string>;
+  /** A hall the source names, which the score below does not overrule. */
+  readonly hiringHall?: Sourced<string>;
 }
 
 interface ISourcePlanet {
@@ -45,12 +52,54 @@ export interface ISourceFaction {
   readonly capital?: string;
   readonly capitalChanges?: Readonly<Record<string, string>>;
   readonly tags?: readonly string[];
+  readonly yearsActive?: readonly {
+    readonly start?: number;
+    readonly end?: number;
+  }[];
+  readonly usesMercenaries?: Readonly<Record<string, boolean>>;
   readonly color?: {
     readonly red: number;
     readonly green: number;
     readonly blue: number;
   };
 }
+
+/** A day as the source writes it: text, or a date to YAML 1.1. */
+type SourceDay = string | Date;
+
+interface ISourceParty {
+  readonly factions: readonly string[];
+  readonly start?: SourceDay;
+  readonly end?: SourceDay;
+}
+
+interface ISourceConflict {
+  readonly start?: SourceDay;
+  readonly end?: SourceDay;
+  readonly parties: readonly ISourceParty[];
+}
+
+/** One file of universe/factionDiplomacy (FactionDiplomacyLoader.java:59-123). */
+export interface ISourceDiplomacy {
+  readonly wars?: readonly ISourceConflict[];
+  readonly alliances?: readonly ISourceConflict[];
+  readonly rivalries?: readonly ISourceParty[];
+  readonly neutralFactions?: readonly {
+    readonly faction: string;
+    readonly exceptions?: readonly ISourceParty[];
+  }[];
+  readonly containedFactions?: readonly {
+    readonly host: string;
+    readonly contained: string;
+    readonly start?: SourceDay;
+    readonly end?: SourceDay;
+    readonly fraction?: number;
+    readonly opponents?: readonly string[];
+  }[];
+}
+
+/** Factions the rules name that may hold no system. */
+const LANDLESS_SIDES = ['BAN', 'PIR', 'REB', 'MERC'];
 
 /**
  * Nothing older is kept. A campaign dated earlier shows the map of
@@ -240,6 +289,83 @@ function populationChanges(
   return kept;
 }
 
+/** What HPG stations and technology score (Planet.java:787-808). */
+const HPG_SCORE: Readonly<Record<string, number>> = { A: 5, B: 3, C: 1, D: 1 };
+const TECH_SCORE: Readonly<Record<string, number>> = {
+  V: 5,
+  A: 3,
+  B: 3,
+  C: 1,
+  D: 1,
+};
+
+/**
+ * A planet's hiring hall on the day its events have reached `now`
+ * (Planet.java:740-785): the one the source names, else by who holds the planet
+ * and what it scores.
+ */
+function hallOn(
+  now: ISourceEvent,
+  tagsOf: (code: string) => readonly string[],
+): HiringHallLevel {
+  const named = valueOf(now.hiringHall);
+  const stated = named ? HiringHallLevel[named as HallName] : undefined;
+  if (stated) return stated;
+  if (!valueOf(now.population)) return HiringHallLevel.NONE;
+  const owners = valueOf(now.faction) ?? [];
+  const tags = (typeof owners === 'string' ? [owners] : owners).flatMap(tagsOf);
+  if (tags.includes('PIRATE') || tags.includes('CHAOS'))
+    return HiringHallLevel.QUESTIONABLE;
+  if (tags.includes('CLAN') || tags.includes('INACTIVE'))
+    return HiringHallLevel.NONE;
+  const ratings = ratingsOf(valueOf(now.socioIndustrial) ?? '');
+  const score =
+    (HPG_SCORE[valueOf(now.hpg) ?? ''] ?? 0) +
+    (TECH_SCORE[ratings?.charAt(0) ?? ''] ?? 0);
+  // Planet.java:776-785.
+  return score > 9
+    ? HiringHallLevel.GREAT
+    : score > 6
+      ? HiringHallLevel.STANDARD
+      : score > 4
+        ? HiringHallLevel.MINOR
+        : HiringHallLevel.NONE;
+}
+
+type HallName = keyof typeof HiringHallLevel;
+
+/** The best hall of any of the system's planets (PlanetarySystem.java:605-613). */
+function hallChanges(
+  system: ISourceSystem,
+  tagsOf: (code: string) => readonly string[],
+): number[] {
+  const planets = (system.planet ?? []).map((planet) => {
+    let now: ISourceEvent = { date: '' };
+    return sortedEvents(planet).map((event) => {
+      now = { ...now, ...event };
+      return { day: dayNumber(event.date), hall: hallOn(now, tagsOf) };
+    });
+  });
+  const days = [...new Set(planets.flat().map(({ day }) => day))].sort(
+    (a, b) => a - b,
+  );
+  const changes = timeline(
+    days.map((day) => [
+      day,
+      Math.max(
+        HiringHallLevel.NONE,
+        ...planets.map(
+          (of) =>
+            of.findLast((change) => change.day <= day)?.hall ??
+            HiringHallLevel.NONE,
+        ),
+      ),
+    ]),
+  );
+  // "None" at the start needs no entry.
+  return changes[1] === HiringHallLevel.NONE ? changes.slice(2) : changes;
+}
+
 const systemId = (sourceId: string): string =>
   KEPT_NAMES[sourceId]?.id ?? systemSlug(sourceId);
 
@@ -248,6 +374,85 @@ const byYear = (changes: Readonly<Record<string, string>> = {}) =>
   Object.entries(changes)
     .map(([year, value]): [number, string] => [Number(year), value])
     .sort(([a], [b]) => a - b);
+
+function factsRow(faction: ISourceFaction): StarMapFactionFacts {
+  const years = faction.yearsActive ?? [];
+  return [
+    faction.key,
+    // MekHQ takes the first start and the last end (Faction.java, Faction2).
+    years[0]?.start ?? 0,
+    years.at(-1)?.end ?? 0,
+    faction.tags ?? [],
+    Object.entries(faction.usesMercenaries ?? {})
+      .map(([year, hires]): [number, 0 | 1] => [Number(year), hires ? 1 : 0])
+      .sort(([a], [b]) => a - b),
+  ];
+}
+
+/** A day as a number, 0 for no bound. */
+const boundOf = (day: SourceDay | undefined): number =>
+  day === undefined
+    ? 0
+    : dayNumber(
+        day instanceof Date ? day.toISOString().slice(0, 10) : String(day),
+      );
+
+/**
+ * The files' rows, in file order. A party's own dates override its entry's,
+ * and a code no faction file has is left out (FactionDiplomacyLoader.java:
+ * 193-258).
+ */
+function diplomacyRows(
+  files: readonly ISourceDiplomacy[],
+  isKnown: (code: string) => boolean,
+): readonly StarMapDiplomacyRow[] {
+  const rows: StarMapDiplomacyRow[] = [];
+  const add = (
+    kind: 'war' | 'alliance' | 'rivalry' | 'exception',
+    party: ISourceParty,
+    entry: { start?: SourceDay; end?: SourceDay } = {},
+    first: readonly string[] = [],
+  ): void => {
+    const codes = party.factions.filter(isKnown);
+    if (first.length + codes.length < 2) return;
+    rows.push([
+      kind,
+      boundOf(party.start ?? entry.start),
+      boundOf(party.end ?? entry.end),
+      [...first, ...codes],
+    ]);
+  };
+  for (const file of files) {
+    for (const war of file.wars ?? []) {
+      for (const party of war.parties) add('war', party, war);
+    }
+    for (const alliance of file.alliances ?? []) {
+      for (const party of alliance.parties) add('alliance', party, alliance);
+    }
+    for (const rivalry of file.rivalries ?? []) add('rivalry', rivalry);
+    for (const { faction, exceptions } of file.neutralFactions ?? []) {
+      if (!isKnown(faction)) continue;
+      rows.push(['neutral', 0, 0, [faction]]);
+      for (const party of exceptions ?? []) {
+        add('exception', party, {}, [faction]);
+      }
+    }
+    for (const entry of file.containedFactions ?? []) {
+      if (!isKnown(entry.host) || !isKnown(entry.contained)) continue;
+      const row = [
+        'contained',
+        boundOf(entry.start),
+        boundOf(entry.end),
+        [entry.host, entry.contained],
+        entry.fraction ?? 0,
+      ] as const;
+      rows.push(
+        entry.opponents ? [...row, entry.opponents.filter(isKnown)] : row,
+      );
+    }
+  }
+  return rows;
+}
 
 function factionRow(faction: ISourceFaction): StarMapFactionRow {
   const { red = 128, green = 128, blue = 128 } = faction.color ?? {};
@@ -279,6 +484,7 @@ export function buildStarMap(source: {
   readonly factions: readonly ISourceFaction[];
   readonly worlds: readonly ISourceSystem[];
   readonly jumpPoints: readonly ISourceSystem[];
+  readonly diplomacy: readonly ISourceDiplomacy[];
 }): IStarMapFile {
   const factionByCode = new Map(
     source.factions.map((faction) => [faction.key, faction]),
@@ -287,13 +493,17 @@ export function buildStarMap(source: {
   const owners = new Table<readonly number[]>();
   const ratings = new Table<string>();
 
-  const factionIndex = (code: string): number => {
+  const factionOf = (code: string): ISourceFaction => {
     // "PP.DRR" is a command of "PP".
     const known = FACTION_ALIASES[code] ?? code.split('.')[0];
     const faction = factionByCode.get(known);
     if (!faction) throw new Error(`Unknown faction ${code}`);
-    return factions.indexOf(factionRow(faction));
+    return faction;
   };
+  const factionIndex = (code: string): number =>
+    factions.indexOf(factionRow(factionOf(code)));
+  const tagsOf = (code: string): readonly string[] =>
+    factionOf(code).tags ?? [];
   const ownerIndex = (codes: readonly string[]): number =>
     owners.indexOf([...new Set(codes.map(factionIndex))]);
 
@@ -365,6 +575,19 @@ export function buildStarMap(source: {
     ),
   );
 
+  const diplomacy = diplomacyRows(source.diplomacy, (code) =>
+    factionByCode.has(code),
+  );
+  // Appended last: worlds point at the rows above by their place.
+  for (const code of [
+    ...LANDLESS_SIDES.filter((side) => factionByCode.has(side)),
+    ...diplomacy.flatMap(([kind, , , codes]) =>
+      kind === 'contained' ? codes : [],
+    ),
+  ]) {
+    factionIndex(code);
+  }
+
   const ids = new Set(worlds.map(([id]) => id));
   if (ids.size !== worlds.length) throw new Error('Two systems share an id');
   return {
@@ -374,6 +597,10 @@ export function buildStarMap(source: {
     factions: factions.entries,
     owners: owners.entries,
     ratings: ratings.entries,
+    factionFacts: factions.entries.map(([code]) =>
+      factsRow(factionByCode.get(code) as ISourceFaction),
+    ),
+    diplomacy,
     worlds,
     jumpPoints: source.jumpPoints.map((point) => [
       point.id,
@@ -381,5 +608,9 @@ export function buildStarMap(source: {
       point.ycood,
       starOf(point),
     ]),
+    halls: source.worlds.flatMap((system) => {
+      const levels = hallChanges(system, tagsOf);
+      return levels.length ? [[systemId(system.id), levels] as const] : [];
+    }),
   };
 }

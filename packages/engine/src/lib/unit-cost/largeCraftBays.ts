@@ -49,17 +49,36 @@ const BAY_PRICES: Readonly<Record<string, BayPrice>> = {
   ejectionseats: each(25_000),
 };
 
-type ITransporter = ReturnType<typeof transporters>[number];
+interface ITransporter {
+  readonly kind: string;
+  readonly arts: boolean;
+  /** The file's bay number; '' or -1 when it sets none. */
+  readonly bay: string;
+  readonly size: number;
+  readonly doors: number;
+  readonly platoon: string;
+  readonly flags: number;
+}
 
 /** A file's transporters, as "kind:size:doors:..." (BLKFile.java:1549-1558). */
-function transporters(unit: ILargeCraftUnit) {
+export function transporters(
+  unit: Pick<ILargeCraftUnit, 'transporters'>,
+): ITransporter[] {
   return (unit.transporters ?? []).map((line) => {
-    const [name = '', size = '', doors = '', , platoon = '', , flags = ''] =
-      line.toLowerCase().split(':');
+    const [
+      name = '',
+      size = '',
+      doors = '',
+      bay = '',
+      platoon = '',
+      ,
+      flags = '',
+    ] = line.toLowerCase().split(':');
     const kind = name.replace(/^arts/, '');
     return {
       kind,
       arts: kind !== name,
+      bay,
       size: Number(size) || 0,
       doors: Number(doors) || 0,
       platoon,

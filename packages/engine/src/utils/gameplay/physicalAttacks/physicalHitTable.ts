@@ -34,6 +34,8 @@ export function selectPhysicalHitTable(
   input: IPhysicalAttackInput,
 ): PhysicalHitTable {
   if (input.hitTableOverride) return input.hitTableOverride;
+  // Picking a club up strikes nothing, so the order records no table.
+  if (input.attackType === 'find-club') return 'normal';
   if (input.attackType === 'kick' || input.attackType === 'leg-attack')
     return 'kick';
   // ChargeAttackAction.java:364-381 and DfaAttackAction.java:398-406 (48fcb2f64).
@@ -55,18 +57,26 @@ export function selectPhysicalHitTable(
   )
     return 'normal';
 
-  if (input.attackType === 'punch') {
-    if (!input.attackerHullDown || !input.elevationContext) return 'punch';
-
-    return input.elevationContext.attackerArmElevation >
-      input.elevationContext.targetBaseElevation
-      ? 'punch'
-      : 'kick';
-  }
+  if (input.attackType === 'punch') return punchHitTable(input);
 
   if (isPhysicalWeaponAttack(input.attackType)) return weaponHitTable(input);
 
   return 'punch';
+}
+
+/**
+ * A target whose base is level with the arms is struck on the legs, or anywhere
+ * when it has no height; a hull-down attacker level with it or below strikes the
+ * legs. The table reads the arms before hull down lowers them
+ * (PunchAttackAction.java:237, 339-364).
+ */
+function punchHitTable(input: IPhysicalAttackInput): PhysicalHitTable {
+  const context = input.elevationContext;
+  if (!context) return 'punch';
+  const { attackerArmElevation: arm, targetBaseElevation: base } = context;
+  if (input.attackerHullDown) return arm > base ? 'punch' : 'kick';
+  if (arm !== base) return 'punch';
+  return context.targetTopElevation === base ? 'normal' : 'kick';
 }
 
 /**
