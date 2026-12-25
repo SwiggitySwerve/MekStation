@@ -535,14 +535,15 @@ it('keeps explicit FWS ammo identity when a catalog id is shared with a weapon',
   });
   expect(result.weaponFirePoolBV).toBe(112);
   expect(result.ammoBV).toBe(112);
+  const mounts = [
+    { id: 'mrm-20', location: 'Nose' },
+    { id: 'mrm-20', location: 'Aft', isAmmo: true },
+  ];
   expect(
     calculateAerospaceAmmoBVPools(
-      [
-        { id: 'mrm-20', location: 'Nose' },
-        { id: 'mrm-20', location: 'Aft', isAmmo: true },
-      ],
+      mounts,
       [{ id: 'mrm-20', weaponType: 'MRM 20 Ammo', bv: 200 }],
-      true,
+      mounts,
     ).total,
   ).toBe(112);
 });

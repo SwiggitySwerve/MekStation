@@ -25,6 +25,7 @@ import {
 } from '@/services/printing/recordsheet/spaSection';
 
 import { SVG_NS } from './constants';
+import { esc } from './stringRendererPrimitives';
 
 // =============================================================================
 // Layout constants
@@ -120,31 +121,17 @@ export function renderSPASection(
 /** Layout constants for the string-builder variant — non-mech renderers
  *  build SVG as flat strings rather than via `Document` nodes. We anchor
  *  the block to a configurable origin so each per-type renderer can drop
- *  it into whatever empty real-estate the sheet has left. Defaults match
- *  the MegaMek pilot-panel coordinates in `renderSPASection`. */
+ *  it into whatever empty real-estate the sheet has left. */
 const STRING_VARIANT_FONT_FAMILY =
   'Eurostile, "Century Gothic", "Trebuchet MS", Arial, sans-serif';
 
-/**
- * Escape minimal XML special characters for embedding inside an SVG
- * `<text>` node. Matches the per-renderer `esc()` helpers; defined here
- * so this module stays self-contained.
- */
-function escapeForSvgText(value: string): string {
-  return value
-    .replace(/&/g, '&amp;')
-    .replace(/</g, '&lt;')
-    .replace(/>/g, '&gt;')
-    .replace(/"/g, '&quot;');
-}
-
 export interface IBuildSPASectionStringOptions {
-  /** Top-left X coordinate of the block. Defaults to {@link BLOCK_X}. */
-  readonly x?: number;
-  /** Top-left Y coordinate of the block. Defaults to {@link BLOCK_Y}. */
-  readonly y?: number;
-  /** Block width — drives single-line truncation. Defaults to {@link BLOCK_WIDTH}. */
-  readonly width?: number;
+  /** Top-left X coordinate of the block. */
+  readonly x: number;
+  /** Top-left Y coordinate of the block. */
+  readonly y: number;
+  /** Block width — drives single-line truncation. */
+  readonly width: number;
 }
 
 /**
@@ -158,13 +145,9 @@ export interface IBuildSPASectionStringOptions {
  */
 export function buildSPASectionString(
   block: ISPASectionData,
-  options: IBuildSPASectionStringOptions = {},
+  { x, y, width }: IBuildSPASectionStringOptions,
 ): string {
   if (!block.hasContent) return '';
-
-  const x = options.x ?? BLOCK_X;
-  const y = options.y ?? BLOCK_Y;
-  const width = options.width ?? BLOCK_WIDTH;
 
   const printable = block.entries.slice(0, MAX_PRINTABLE_SPA_ENTRIES);
   const overflow = block.entries.length - printable.length;
@@ -185,7 +168,7 @@ export function buildSPASectionString(
         ? composed.slice(0, maxChars - 1).trimEnd() + '…'
         : composed;
     parts.push(
-      `<text x="${x}" y="${y + LINE_HEIGHT * (i + 1)}" font-size="${ENTRY_FONT_SIZE}">${escapeForSvgText(text)}</text>`,
+      `<text x="${x}" y="${y + LINE_HEIGHT * (i + 1)}" font-size="${ENTRY_FONT_SIZE}">${esc(text)}</text>`,
     );
   });
 

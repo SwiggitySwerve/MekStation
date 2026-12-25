@@ -241,7 +241,6 @@ export function calculateAerospaceOffensiveBV(input: IAerospaceBVInput): {
     ? calculateAerospaceAmmoBVPools(
         firingInput.equipment,
         input.ammo,
-        true,
         input.equipment,
       )
     : undefined;

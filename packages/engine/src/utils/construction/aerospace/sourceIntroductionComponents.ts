@@ -12,12 +12,10 @@
 
 import {
   findBlkField,
-  readBlkFieldLines,
   readBlkArmorTechLevel,
   readSupportArmorTechLevel,
   readBlkInteger,
 } from '@/services/conversion/blkConstructionFields';
-import { parseJavaInt } from '@/services/conversion/BlkParserService.helpers';
 import {
   JAVA_DATE_ES,
   JAVA_PATCHWORK_ARMOR_CODE,
@@ -41,6 +39,7 @@ import {
   INTRO_YEAR_MARGIN,
   isIntroducedByValidationYear,
 } from '../validationYear';
+import { resolvePatchworkArcClan } from './sourceArmor';
 
 export type AerospaceIntroYearFamily =
   | 'aerospaceFighter'
@@ -148,27 +147,6 @@ export function javaAerospaceCockpitIntroduction(
   return year === undefined ? undefined : { name: spec.name, year };
 }
 
-function resolvePatchworkLocationClan(
-  rawTags: Source['rawTags'],
-  label: string,
-  armorCode: number,
-): boolean {
-  const parsedLevel = parseJavaInt(
-    readBlkFieldLines(rawTags, `${label}_armor_tech_level`)[0] ?? '',
-  );
-  if (parsedLevel !== undefined) return isClanTechLevel(parsedLevel);
-
-  const rawTech = readBlkFieldLines(rawTags, `${label}_armor_tech`)[0];
-  if (rawTech !== undefined) {
-    const numeric = parseJavaInt(rawTech);
-    if (numeric !== undefined) return isClanTechLevel(numeric);
-    if (/^clan$/i.test(rawTech)) return true;
-    if (/^inner\s*sphere$/i.test(rawTech)) return false;
-  }
-  // BLKAeroSpaceFighterFile.java:163 copies `<Loc>_armor_type` into armorTechLevel.
-  return isClanTechLevel(armorCode);
-}
-
 function resolveUniformArmorClan(
   source: Source,
   family: AerospaceIntroYearFamily,
@@ -265,7 +243,7 @@ export function aerospaceArmorIntroErrors(
       const locClanArmor =
         family === 'fixedWingSupport'
           ? unitTech.clan // BLKFile.java:498
-          : resolvePatchworkLocationClan(source.rawTags, label, locCode.value);
+          : resolvePatchworkArcClan(source.rawTags, label, locCode.value);
       const intro = javaArmorIntroduction(
         locCode.value,
         locClanArmor,
