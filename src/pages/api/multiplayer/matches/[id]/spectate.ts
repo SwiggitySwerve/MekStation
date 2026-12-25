@@ -158,9 +158,13 @@ async function handler(
   }
 
   const seat = findSpectatorSeat(result.meta.seats ?? [], auth.playerId);
+  if (!seat) {
+    res.status(500).json({ error: 'Failed to add spectator seat' });
+    return;
+  }
 
   res.status(201).json({
-    slotId: seat?.slotId ?? '',
+    slotId: seat.slotId,
     matchId: id,
     wsUrl: matchSocketUrl(req, id),
   });
