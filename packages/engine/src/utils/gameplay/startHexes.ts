@@ -28,6 +28,7 @@ import type { IMovementCostContext } from './movement/costContext';
 
 import { isFreeForAll, battleSides } from './battleSides';
 import { readBattleDeployment } from './deployPlacement';
+import { PLAYER_DEPLOY_ROW } from './deployRows';
 import { nearestHex } from './freeForAllPlacement';
 import { createInitialUnitState } from './gameState/initialization';
 import { getHex } from './hexGrid';
@@ -137,7 +138,10 @@ function ranks(
 ): readonly IGameUnit[] {
   if (isFreeForAll(battleSides(units)) || units.some(isDropShipUnit))
     return units;
-  const board = hexesInRange({ q: 0, r: 0 }, payload.config.mapRadius);
+  const { mapRadius, deployRow = PLAYER_DEPLOY_ROW } = payload.config;
+  const board = hexesInRange({ q: 0, r: 0 }, mapRadius);
+  // The usual row, or the edge of a board that ends before it.
+  const row = Math.min(deployRow, mapRadius);
   const { placements, campaignDeployment } = readBattleDeployment({
     ...payload,
     units,
@@ -150,11 +154,9 @@ function ranks(
     );
     const rows = force.map((index) => itemAt(placements, index).position.r);
     if (new Set(rows).size <= 1) continue;
-    // The first unit always has its place on the row.
-    const row = Math.abs(itemAt(rows, 0));
     const depth = ({ r }: IHexCoordinate) => {
       const behind = r * side - row;
-      return behind >= 0 ? behind : payload.config.mapRadius - behind;
+      return behind >= 0 ? behind : mapRadius - behind;
     };
     const fromMiddle = ({ q, r }: IHexCoordinate) => Math.abs(q + r / 2);
     const places = board
