@@ -71,25 +71,11 @@ export function standardEquipmentCost(
 }
 
 /**
- * Equipment calculator service interface
- */
-export interface IEquipmentCalculatorService {
-  initialize(): Promise<void>;
-
-  calculateProperties(
-    equipmentId: string,
-    context: IVariableEquipmentContext,
-  ): ICalculatedEquipmentProperties;
-
-  isVariable(equipmentId: string): boolean;
-}
-
-/**
  * Equipment Calculator Service implementation
  *
  * Uses FormulaRegistry for formula definitions and FormulaEvaluator for evaluation.
  */
-export class EquipmentCalculatorService implements IEquipmentCalculatorService {
+export class EquipmentCalculatorService {
   private readonly registry: IFormulaRegistry;
   private readonly evaluator: IFormulaEvaluator;
 

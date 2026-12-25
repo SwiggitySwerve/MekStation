@@ -95,13 +95,7 @@ function capitalItem(sourceIndex: number, id: string, name: string) {
 }
 
 /** Project validated source facts and existing domain owners; no saved BV estimate. */
-export function extractCapitalData(
-  source: IUnitContract,
-): ICapitalRecordSheetData {
-  return projectCapitalData(source);
-}
-
-function projectCapitalData(source: IUnitContract) {
+export function extractCapitalData(source: IUnitContract) {
   const shipType = String(source.unitType);
   const motionType =
     typeof source.motionType === 'string' ? source.motionType : undefined;
@@ -208,4 +202,4 @@ function projectCapitalData(source: IUnitContract) {
   };
 }
 
-export type ICapitalRecordSheetData = ReturnType<typeof projectCapitalData>;
+export type ICapitalRecordSheetData = ReturnType<typeof extractCapitalData>;

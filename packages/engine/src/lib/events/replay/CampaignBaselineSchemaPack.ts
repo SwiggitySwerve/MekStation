@@ -23,6 +23,8 @@ import { campaignHouseRulesSchema } from '@/types/gameplay/HouseRules';
 
 import type { IReplayEventSchemaRegistration } from './ReplaySchemaRegistry';
 
+import { baselinePack } from './baselinePack';
+
 const campaignRosterUnit = z
   .object({
     unitId: z.string(),
@@ -193,24 +195,4 @@ function campaignSchemaId(eventType: CampaignEventType): string {
  * `ReplaySchemaRegistry`.
  */
 export const CAMPAIGN_BASELINE_SCHEMA_PACK: readonly IReplayEventSchemaRegistration[] =
-  Object.freeze(
-    (
-      Object.entries(CAMPAIGN_BASELINE_PAYLOAD_SCHEMAS) as readonly [
-        CampaignEventType,
-        z.ZodType,
-      ][]
-    ).map(([eventType, schema]) =>
-      Object.freeze({
-        eventType,
-        targetSchemaVersion: 1,
-        schemas: [
-          {
-            schemaVersion: 1,
-            schemaId: campaignSchemaId(eventType),
-            parse: (payload: unknown) => schema.parse(payload),
-          },
-        ],
-        transitions: [],
-      }),
-    ),
-  );
+  baselinePack(CAMPAIGN_BASELINE_PAYLOAD_SCHEMAS, campaignSchemaId);

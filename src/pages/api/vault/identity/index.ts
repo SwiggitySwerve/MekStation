@@ -37,7 +37,7 @@ export default async function handler(
 
   switch (req.method) {
     case 'GET':
-      return handleGet(req, res, repository);
+      return handleGet(res, repository);
     case 'POST':
       return handlePost(req, res, repository);
     case 'PATCH':
@@ -52,7 +52,6 @@ export default async function handler(
  * GET - Check if identity exists
  */
 async function handleGet(
-  _req: NextApiRequest,
   res: NextApiResponse,
   repository: ReturnType<typeof getIdentityRepository>,
 ) {

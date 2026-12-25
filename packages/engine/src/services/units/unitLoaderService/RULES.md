@@ -52,6 +52,8 @@ remain in the callable switch.
 supply them only when the summary relies on cells for placement, meaning
 some entry has a location and no slots, as in a catalog summary. An empty
 summary, unallocated entries and explicitly placed entries rely on nothing.
+A native MTF file and a catalog unit always take them from their cells
+(`cellsAreSource`), since their list never names a heat sink or a bin.
 A save lists the mounts recovered from an empty-summary source with their
 slots and writes its source-only heat sink cells back. So the reopen keeps
 those cells source-only instead of adding sinks

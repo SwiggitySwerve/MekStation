@@ -42,10 +42,6 @@ import {
   totalTroopers as calculateTotalTroopers,
 } from './platoonComposition';
 
-// ============================================================================
-// Individual rule validators
-// ============================================================================
-
 function isWholeNumber(value: unknown): value is number {
   return typeof value === 'number' && Number.isSafeInteger(value);
 }

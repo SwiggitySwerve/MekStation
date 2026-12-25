@@ -82,8 +82,6 @@ function emptyResult(baseSeed: number): IBatchResult {
 }
 
 function percentile(sorted: readonly number[], p: number): number {
-  if (sorted.length === 0) return 0;
-  if (sorted.length === 1) return sorted[0]!;
   const rank = (p / 100) * (sorted.length - 1);
   const lo = Math.floor(rank);
   const hi = Math.ceil(rank);
@@ -118,13 +116,10 @@ function reportHadDestroyed(
   report: IPostBattleReport,
   side: GameSide,
 ): boolean {
-  const sideByUnit = sideByUnitFromReport(report);
-  for (const event of report.log) {
-    if (event.type !== GameEventType.UnitDestroyed) continue;
-    const unitId = (event.payload as { unitId: string }).unitId;
-    if (sideByUnit.get(unitId) === side) return true;
-  }
-  return false;
+  const destroyed = destroyedUnitsFromReport(report);
+  return report.units.some(
+    (unit) => unit.side === side && destroyed.has(unit.unitId),
+  );
 }
 
 function destroyedUnitsFromReport(

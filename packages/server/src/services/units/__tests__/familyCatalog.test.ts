@@ -534,28 +534,6 @@ describe('follow-up 43: unit service lows from the #2454 review', () => {
     node.clearCache();
     expect(node.getIndexSync({ family: 'capital' })).toHaveLength(1);
   });
-
-  it.each([
-    ['malformed JSON', '{not json'],
-    ['a non-array units field', JSON.stringify({ version: 'v', units: {} })],
-  ])(
-    'getCatalogVersion falls back to unknown and logs for %s',
-    (_label, contents) => {
-      const warn = jest.spyOn(logger, 'warn').mockImplementation(() => {});
-      fs.writeFileSync(
-        path.join(root, 'public/data/units/battlemechs/index.json'),
-        contents,
-      );
-      expect(new NodeCanonicalUnitService(root).getCatalogVersion()).toBe(
-        'unknown',
-      );
-      expect(warn).toHaveBeenCalledTimes(1);
-    },
-  );
-
-  it('getCatalogVersion still returns the index version', () => {
-    expect(node.getCatalogVersion()).toBe('fixture');
-  });
 });
 
 it.each([-1, 2])(

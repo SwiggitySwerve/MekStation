@@ -8,6 +8,7 @@ import type { IPendingPSR } from '@/types/gameplay';
 import { itemAt } from '@/utils/indexed';
 
 import { hasOptionalRule } from '../optionalRuleKeys';
+import { movementStepTriggerSource } from './environmentFactories';
 import { PSRTrigger } from './types';
 
 const MASC_SUPERCHARGER_FAILURE_TARGET_NUMBERS = [
@@ -35,13 +36,6 @@ function selectMASCOrSuperchargerFailureTargetNumbers(
     return ALTERNATE_MASC_SUPERCHARGER_FAILURE_TARGET_NUMBERS;
   }
   return MASC_SUPERCHARGER_FAILURE_TARGET_NUMBERS;
-}
-
-function movementStepTriggerSource(
-  stepIndex: number | undefined,
-): string | null {
-  if (stepIndex === undefined) return null;
-  return `movement-step:${stepIndex}`;
 }
 
 export function getMASCOrSuperchargerFailureTargetNumber(

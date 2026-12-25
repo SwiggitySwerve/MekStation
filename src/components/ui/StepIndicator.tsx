@@ -44,7 +44,7 @@ export function StepIndicator({
               <span
                 ref={here ? currentRef : undefined}
                 aria-current={here ? 'step' : undefined}
-                className={`flex h-7 w-7 items-center justify-center rounded-full border text-xs font-bold ${
+                className={`flex h-7 w-7 scroll-mt-4 items-center justify-center rounded-full border text-xs font-bold ${
                   here
                     ? 'bg-accent text-on-accent border-accent'
                     : done

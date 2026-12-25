@@ -45,6 +45,7 @@ import {
   resolvePhysicalAttackDeclaration,
 } from './gameSessionPhysicalResolution';
 import {
+  appendInvalidPhysicalResolution,
   selectedINarcPodForBrushOff,
   weaponPhase,
 } from './gameSessionPhysicalSupport';
@@ -199,21 +200,11 @@ export function declarePhysicalAttack(
     (picksUpClub && priorPhysicalDeclarations.length > 0)
   ) {
     if (session.currentState.sequencedTurns) return session;
-    return appendEvent(
+    return appendInvalidPhysicalResolution(
       session,
-      createPhysicalAttackResolvedEvent(
-        session.id,
-        session.events.length,
-        session.currentState.turn,
-        attackerId,
-        targetId,
-        attackType,
-        0,
-        Infinity,
-        false,
-        undefined,
-        'PhysicalAttackLimitReached',
-      ),
+      session.currentState.turn,
+      { attackerId, targetId, attackType },
+      'PhysicalAttackLimitReached',
     );
   }
 

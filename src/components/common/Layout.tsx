@@ -99,13 +99,14 @@ const Layout: React.FC<LayoutProps> = ({
             </aside>
           )}
 
-          {/* Main content */}
+          {/* Main content. Positioned, so hidden text far down a page scrolls
+            with it instead of making the document longer. */}
           <main
             ref={mainRef}
             className={
               immersive
                 ? 'bg-surface-deep relative flex-1 overflow-hidden overscroll-none'
-                : 'bg-surface-deep flex-1 scroll-pb-[calc(5rem+env(safe-area-inset-bottom,0px))] overflow-auto pb-[calc(5rem+env(safe-area-inset-bottom,0px))] md:scroll-pb-0 md:pb-0'
+                : 'bg-surface-deep relative flex-1 scroll-pb-[calc(5rem+env(safe-area-inset-bottom,0px))] overflow-auto pb-[calc(5rem+env(safe-area-inset-bottom,0px))] md:scroll-pb-0 md:pb-0'
             }
           >
             <BattleViewportContext.Provider value={battleViewport}>

@@ -367,25 +367,31 @@ export function getHeatColorClass(heat: number): string {
 /**
  * The heat effects in force at a heat level, one of each kind: a higher step
  * replaces the lower ones. Pilot heat damage is listed only with a life support
- * hit.
+ * hit. Heat takes walking MP, and running follows it; jumping keeps its MP
+ * (MegaMek 48fcb2f64 Entity.java:3940, 3967-3986).
  *
  * @param heat - Current heat level
  * @param lifeSupportHits - Number of life support hits (0-2)
+ * @param slowed - Whether heat slows the unit; aircraft keep their thrust
+ *   (Aero.java:471-520)
  * @returns Array of effect descriptions
  */
 export function getActiveHeatEffects(
   heat: number,
   lifeSupportHits: number = 0,
+  slowed: boolean = true,
 ): string[] {
   const ammoTN = getAmmoExplosionTN(heat);
   const pilotDamage = getPilotHeatDamage(heat, lifeSupportHits);
   const toHit = getHeatToHitModifier(heat);
+  const lostMP = slowed ? getHeatMovementPenalty(heat) : 0;
   const automatic = heat >= HEAT_THRESHOLDS.AUTO_SHUTDOWN;
   return [
     automatic && 'Automatic shutdown',
     ammoTN > 0 && `Ammo explosion risk (TN ${ammoTN})`,
     pilotDamage > 0 &&
       `Pilot heat damage (${pilotDamage} ${pilotDamage === 1 ? 'pt' : 'pts'})`,
+    lostMP > 0 && `-${lostMP} walking MP`,
     toHit > 0 && `+${toHit} to-hit penalty`,
     !automatic && heat >= HEAT_THRESHOLDS.SHUTDOWN_CHECK && 'Shutdown check',
   ].filter((effect): effect is string => typeof effect === 'string');

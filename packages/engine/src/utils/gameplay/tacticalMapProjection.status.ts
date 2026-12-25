@@ -62,9 +62,9 @@ export function deriveProjectionStatus({
   const movementLegal = movementHasReachableOption(movement);
   const movementBlocked = movementHasBlockedOption(movement);
   const losBlocked = losBlockerHasBlockedRef(combatLosBlockerFor);
-  const losPartial =
-    combatLosBlockerFor.length > 0 &&
-    combatLosBlockerFor.some((ref) => ref.losState === 'partial');
+  const losPartial = combatLosBlockerFor.some(
+    (ref) => ref.losState === 'partial',
+  );
   const legal =
     movementLegal ||
     Boolean(combat?.attackable) ||
@@ -272,7 +272,6 @@ export function deriveCombatProjectionStatus({
 }
 
 function combatHasBlockedTargets(combat: ICombatRangeHex): boolean {
-  if (!combat.attackable) return false;
   if (combat.targetUnitIds.length > combat.validTargetUnitIds.length) {
     return true;
   }

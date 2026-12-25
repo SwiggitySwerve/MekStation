@@ -1,6 +1,6 @@
 import React, { useLayoutEffect, useRef, useState } from 'react';
 
-import { Button, Dialog, Input, Notice } from '@/components/ui';
+import { Button, Checkbox, Dialog, Input, Notice } from '@/components/ui';
 
 import type { TabContentProps } from './DesktopSettingsDialog.tabs';
 import type { IElectronAPI } from './useElectron';
@@ -132,6 +132,12 @@ export function AdvancedTab({
         />
       </div>
 
+      <Checkbox
+        label="Show Developer Tools in the View menu"
+        checked={localSettings.enableDevTools}
+        onChange={(checked) => updateLocalSetting('enableDevTools', checked)}
+      />
+
       <div className="border-border-theme-subtle space-y-3 border-t pt-4">
         <h4 className="text-text-theme-secondary text-sm font-medium">
           Cache Management
@@ -139,6 +145,7 @@ export function AdvancedTab({
         <div className="flex items-center gap-3">
           <Button
             variant="secondary"
+            className="shrink-0"
             disabled={!api || clearingCache}
             onClick={() => {
               const currentApi = committedApi.current;

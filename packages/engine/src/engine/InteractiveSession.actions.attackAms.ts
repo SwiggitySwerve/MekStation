@@ -14,13 +14,13 @@ import type { calculateFiringArc } from '@/utils/gameplay/firingArc';
 import { consumeAmmo, isEnergyWeapon } from '@/utils/gameplay/ammoTracking';
 import {
   checkReactiveAMSDefenderEligibility,
-  checkReactiveAMSMountLegality,
   countPriorAMSUsesThisTurn,
   hasAMSRemainingShotBudget,
   isAMSMount,
   resolveAMSAmmoWeaponType,
   usableAMSAmmoState,
 } from '@/utils/gameplay/amsEligibility';
+import { getLiveWeaponLegality } from '@/utils/gameplay/attackLegality';
 import { isMissileWeapon } from '@/utils/gameplay/specialWeaponMechanics';
 import { weaponMountCoversTargetArc } from '@/utils/gameplay/weaponMountArcs';
 import {
@@ -113,7 +113,7 @@ export function buildSelectedAMSWeaponMounts(input: {
         },
       };
     }
-    const mountLegality = checkReactiveAMSMountLegality(
+    const mountLegality = getLiveWeaponLegality(
       selectedWeapon,
       input.targetState,
       { roster: input.targetWeapons },

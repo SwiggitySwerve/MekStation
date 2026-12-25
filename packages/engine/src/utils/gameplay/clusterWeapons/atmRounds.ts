@@ -5,7 +5,7 @@
  * CLIATMHandler.java:93-103). Standard and Improved Inferno rounds are what
  * the launcher's own record says.
  */
-import type { IUnitGameState } from '@/types/gameplay';
+import type { IAmmoSlotState, IUnitGameState } from '@/types/gameplay';
 
 import { atmRound, findAvailableAmmoBin } from '../ammoTracking/state';
 import { missileRackSize } from './missileRack';
@@ -30,16 +30,19 @@ const ROUNDS = {
 };
 
 /**
- * What the next bin gives the launcher: its ranges and the damage of a full
- * salvo; undefined for another weapon and for rounds that change neither.
+ * What a bin, the next one when none is named, gives the launcher: its ranges
+ * and the damage of a full salvo; undefined for another weapon and for rounds
+ * that change neither.
  */
 export function atmLoad(
   weapon: { readonly id: string; readonly name: string },
   ammoState: IUnitGameState['ammoState'],
+  named?: IAmmoSlotState,
 ): (typeof HIGH_EXPLOSIVE_RANGES & { readonly damage: number }) | undefined {
   const rack = missileRackSize(weapon.id, weapon.name);
   if (rack === undefined) return undefined;
-  const bin = findAvailableAmmoBin(ammoState ?? {}, weapon.name, weapon.id);
+  const bin =
+    named ?? findAvailableAmmoBin(ammoState ?? {}, weapon.name, weapon.id);
   const round = bin && atmRound(bin);
   if (!round || round === 'iiw') return undefined;
   const { points, ...ranges } = ROUNDS[round];

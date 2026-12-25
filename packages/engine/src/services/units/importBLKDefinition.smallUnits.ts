@@ -24,8 +24,8 @@ import {
 
 import {
   BlkProjectionError,
-  CONTRACT_MAX_ENGINE_RATING,
   findRawTag,
+  isContractEngineRating,
   firstTagValue,
   parseStrictInt,
   parseStrictNonNegativeNumber,
@@ -100,9 +100,7 @@ export function projectProtoMechBlkDefinition(
     // BLKProtoMekFile.java:93-95: ProtoMeks always use fusion engines.
     engine: {
       type: 'FUSION',
-      ...(Number.isFinite(unit.engineRating) &&
-      unit.engineRating >= 0 &&
-      unit.engineRating <= CONTRACT_MAX_ENGINE_RATING
+      ...(isContractEngineRating(unit.engineRating)
         ? { rating: unit.engineRating }
         : {}),
     },

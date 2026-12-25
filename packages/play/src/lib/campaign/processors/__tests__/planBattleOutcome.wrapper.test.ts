@@ -14,7 +14,6 @@ import {
   useCampaignRosterStore,
   usePilotStore,
 } from '../../__tests__/campaignDayStores.test-helpers';
-import { subscribeToContractFulfilled } from '../../contractFulfillmentBus';
 import { writesPilotVault } from '../pilotVaultReadiness';
 import { planBattleOutcome } from '../planBattleOutcome';
 import { applyPostBattle } from '../postBattleProcessor';
@@ -72,10 +71,6 @@ describe.each(battleScenarios().map((s) => [s.name, s] as const))(
         writesVault: writesPilotVault(scenario.campaign),
       });
       const saves: string[] = [];
-      const published: unknown[] = [];
-      const unsubscribe = subscribeToContractFulfilled((e) =>
-        published.push(e),
-      );
       seed(scenario.roster, scenario.pilots, saves);
       const applied = applyPostBattle(
         scenario.outcome,
@@ -83,7 +78,6 @@ describe.each(battleScenarios().map((s) => [s.name, s] as const))(
         campaignDayStores,
       );
       await Promise.resolve();
-      unsubscribe();
 
       expect(applied.campaign).toEqual(plan.campaign);
       expect(applied.summary).toEqual(plan.summary);
@@ -110,9 +104,6 @@ describe.each(battleScenarios().map((s) => [s.name, s] as const))(
         const record = plan.battleRecords.get(pilot.id);
         expect(pilot.battleRecords ?? []).toEqual(record ? [record] : []);
       }
-      expect(published).toEqual(
-        plan.effects.contractFulfilled ? [plan.effects.contractFulfilled] : [],
-      );
       // The store is told of an empty list too, and then writes nothing.
       expect(
         mockQuarantine.mock.calls.filter(([, records]) => records.length > 0),

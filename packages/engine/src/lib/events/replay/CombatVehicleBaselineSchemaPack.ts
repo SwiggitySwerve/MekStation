@@ -26,6 +26,8 @@ import { Facing } from '@/types/gameplay/HexGridInterfaces';
 
 import type { IReplayEventSchemaRegistration } from './ReplaySchemaRegistry';
 
+import { baselinePack, combatBaselineSchemaId } from './baselinePack';
+
 /** The nine vehicle/system-state discriminants this pack owns. */
 export type CombatVehicleEventType =
   | GameEventType.ShutdownCheck
@@ -136,24 +138,4 @@ export const COMBAT_VEHICLE_EVENT_TYPES: readonly GameEventType[] =
  * for composition into a `ReplaySchemaRegistry`.
  */
 export const COMBAT_VEHICLE_BASELINE_SCHEMA_PACK: readonly IReplayEventSchemaRegistration[] =
-  Object.freeze(
-    (
-      Object.entries(COMBAT_VEHICLE_PAYLOAD_SCHEMAS) as readonly [
-        GameEventType,
-        z.ZodType,
-      ][]
-    ).map(([eventType, schema]) =>
-      Object.freeze({
-        eventType,
-        targetSchemaVersion: 1,
-        schemas: [
-          {
-            schemaVersion: 1,
-            schemaId: `combat.${eventType}.v1`,
-            parse: (payload: unknown) => schema.parse(payload),
-          },
-        ],
-        transitions: [],
-      }),
-    ),
-  );
+  baselinePack(COMBAT_VEHICLE_PAYLOAD_SCHEMAS, combatBaselineSchemaId);
