@@ -5,13 +5,15 @@
 import type {
   IDemolitionCharge,
   IGameState,
+  ITerrainChangedPayload,
   IUnitGameState,
   UnitOrder,
 } from '@/types/gameplay';
 
-import { GamePhase } from '@/types/gameplay';
+import { GamePhase, TerrainType } from '@/types/gameplay';
 
 import { hexEquals } from './hexMath';
+import { terrainFeaturesFromString } from './terrainEncoding';
 
 /** Further turns add nothing (LayExplosivesAttackAction.java:57). */
 export const DEMOLITION_TURNS = 6;
@@ -128,6 +130,47 @@ export function advanceDemolition(unit: IUnitGameState): IUnitGameState {
     layingCharges: hexEquals(work.hex, unit.position)
       ? { ...work, turns: work.turns + 1 }
       : undefined,
+  };
+}
+
+/**
+ * The battle once a hex's terrain is replaced: with the building gone, whoever
+ * worked on a charge in it is free again and the charges set there are lost
+ * (TWGameManager.java:16451-16468).
+ */
+export function withoutLostDemolition(
+  state: IGameState,
+  { hex, terrain }: Pick<ITerrainChangedPayload, 'hex' | 'terrain'>,
+): IGameState {
+  const here = (at: IDemolitionCharge['hex'] | undefined) =>
+    at !== undefined && hexEquals(at, hex);
+  const workers = Object.values(state.units).filter((unit) =>
+    here(unit.layingCharges?.hex),
+  );
+  const lost = (state.demolitionCharges ?? []).some((charge) =>
+    here(charge.hex),
+  );
+  if (
+    (workers.length === 0 && !lost) ||
+    terrainFeaturesFromString(terrain).some(
+      ({ type }) => type === TerrainType.Building,
+    )
+  ) {
+    return state;
+  }
+  return {
+    ...state,
+    units: {
+      ...state.units,
+      ...Object.fromEntries(
+        workers.map((unit) => [unit.id, { ...unit, layingCharges: undefined }]),
+      ),
+    },
+    ...(lost && {
+      demolitionCharges: state.demolitionCharges?.filter(
+        (charge) => !here(charge.hex),
+      ),
+    }),
   };
 }
 

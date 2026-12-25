@@ -10,8 +10,12 @@ import {
   GameSide,
   MovementType,
 } from '@/types/gameplay';
+import { TerrainType } from '@/types/gameplay/TerrainTypes';
 import { prepareEventForSerialization } from '@/utils/gameplay/gameEvents/serialization';
+import { createTerrainChangedEvent } from '@/utils/gameplay/gameEvents/status';
+import { appendEvent } from '@/utils/gameplay/gameSession';
 import { deriveState } from '@/utils/gameplay/gameState';
+import { terrainStringFromFeatures } from '@/utils/gameplay/terrainEncoding';
 import {
   availableUnitOrders,
   unitSystemStatus,
@@ -125,6 +129,35 @@ describe('demolition charges', () => {
     battle.nextWeaponPhase();
     expect(cfOf(battle)).toBe('clear');
     expect(demolitionOrders(battle)).toEqual([]);
+  });
+
+  // TWGameManager.java:16451-16468.
+  it('are given up when the building falls', () => {
+    const log = layFor(battleAt(40), 2).session.getSession();
+    const hit = (terrain: string) =>
+      appendEvent(
+        log,
+        createTerrainChangedEvent(
+          log.id,
+          log.events.length,
+          log.currentState.turn,
+          log.currentState.phase,
+          { hex: { q, r }, terrain, reason: 'weapons_fire' },
+        ),
+      ).currentState.units.attacker.layingCharges;
+    expect(hit('clear')).toBeUndefined();
+    expect(
+      hit(
+        terrainStringFromFeatures([
+          {
+            type: TerrainType.Building,
+            level: 1,
+            buildingId: `building-${q},${r}`,
+            constructionFactor: 10,
+          },
+        ]),
+      ),
+    ).toMatchObject({ turns: 2 });
   });
 
   it('leave a battle that reads back from its saved log', () => {
