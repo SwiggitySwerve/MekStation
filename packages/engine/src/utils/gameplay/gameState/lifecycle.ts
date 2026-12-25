@@ -16,7 +16,9 @@ import { readBattleDeployment } from '../deployPlacement';
 import { seedEcmLineRule } from '../electronicWarfare/lineRule';
 import { seedProbeWoodsRule } from '../electronicWarfare/probeWoodsRule';
 import { withBattleCoreLegDamage } from '../movement/runtimeLegDamage';
+import { seedBattleMission } from '../objectives/battleMission';
 import { seedCrippleVictory } from '../objectives/crippleVictory';
+import { seedCustomVictory } from '../objectives/customCondition';
 import { seedRetreatVictory } from '../objectives/retreatCondition';
 import { withBattleConditions } from '../pilotingSkillRolls/weatherModifiers';
 import { withBattleQuirks } from '../quirkModifiers/battleQuirks';
@@ -24,6 +26,7 @@ import { withSearchlights } from '../searchlights';
 import { seedTurnLimitByDamage } from '../turnLimitOutcome';
 import { applyCarriedDamage } from './carriedDamage';
 import { createInitialUnitState } from './initialization';
+import { holdReinforcements } from './reinforcementState';
 
 /**
  * Seeds every GameCreated unit at the placement deployPlacementsFor
@@ -75,11 +78,16 @@ export function applyGameCreated(
       : {}),
     ...seedCrippleVictory(payload.config?.victoryConditions, units),
     ...seedRetreatVictory(payload.config?.victoryConditions),
+    ...seedCustomVictory(payload.config?.victoryConditions),
+    ...seedBattleMission(payload.mission, units),
     ...seedTurnLimitByDamage(payload.config?.optionalRules, units),
     ...seedEcmLineRule(payload.config?.optionalRules),
     ...seedProbeWoodsRule(payload.config?.optionalRules),
     status: GameStatus.Setup,
-    units: withBattleCoreLegDamage(weathered, payload.config?.optionalRules),
+    ...holdReinforcements(
+      payload.units,
+      withBattleCoreLegDamage(weathered, payload.config?.optionalRules),
+    ),
     // Per `add-scenario-objective-engine`: seed the objective map from
     // the GameCreated payload so the derived state carries objectives
     // from sequence 0. Absent → markerless (destruction-only) scenario.

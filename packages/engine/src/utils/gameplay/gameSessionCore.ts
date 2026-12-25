@@ -99,6 +99,8 @@ export interface ICreateGameSessionOptions {
   readonly c3Network?: IC3NetworkState;
   readonly groundObjects?: IGameCreatedPayload['groundObjects'];
   readonly minefields?: IGameCreatedPayload['minefields'];
+  readonly objectives?: IGameCreatedPayload['objectives'];
+  readonly mission?: IGameCreatedPayload['mission'];
 }
 
 export function createGameSession(
@@ -120,6 +122,8 @@ export function createGameSession(
       c3Network: options.c3Network,
       groundObjects: options.groundObjects,
       minefields: options.minefields,
+      objectives: options.objectives,
+      mission: options.mission,
     }),
     options.quickMeta?.bvTotal,
   );

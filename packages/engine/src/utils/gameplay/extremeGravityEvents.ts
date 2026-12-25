@@ -144,7 +144,8 @@ export function extremeGravityEvents(
   return current.events.slice(log.events.length);
 }
 
-/** The roll: driving skill for a vehicle, a piloting roll for a 'Mech. */
+/** The roll: driving skill and the ground for a vehicle, a piloting roll for a
+ * 'Mech. */
 function rollCheck(
   {
     unit,
@@ -166,12 +167,11 @@ function rollCheck(
   const failed = { targetNumber: 0, roll: 0, modifiers: 0, passed: false };
   if (!unit.pilotConscious) return failed;
   if (unit.combatState?.kind === 'vehicle') {
-    const targetNumber = drivingTarget({
-      unit,
-      vehicle: unit.combatState.state,
-    });
+    const modifiers = psr.additionalModifier;
+    const targetNumber =
+      drivingTarget({ unit, vehicle: unit.combatState.state }) + modifiers;
     const roll = roll2d6(d6Roller).total;
-    return { targetNumber, roll, modifiers: 0, passed: roll >= targetNumber };
+    return { targetNumber, roll, modifiers, passed: roll >= targetNumber };
   }
   const componentDamage = unit.componentDamage;
   if (componentDamage && isGyroDestroyed(componentDamage)) return failed;

@@ -8,7 +8,6 @@ import type {
 
 import { withAttackSight } from '@/simulation/ai/AIAttackSight';
 import { homingGunsLast } from '@/simulation/ai/AITagMarks';
-import { hasReachedEdge } from '@/simulation/ai/RetreatAI';
 import { placeOf } from '@/utils/gameplay/aerospace/flightAttack';
 import { isInFlight } from '@/utils/gameplay/aerospace/flightState';
 import { swarmHostId } from '@/utils/gameplay/battlearmor/swarm';
@@ -31,6 +30,7 @@ import {
   phaseAlternation,
 } from '@/utils/gameplay/gameSessionActivation';
 import { declareHexAttack } from '@/utils/gameplay/hexAttack';
+import { hasReachedEdge } from '@/utils/gameplay/mapEdge';
 import { gridWithUnitOccupants } from '@/utils/gameplay/movement/occupancy';
 import { resolveRuntimeMovementCapability } from '@/utils/gameplay/movement/runtimeCapability';
 import { sessionFireChoice } from '@/utils/gameplay/sessionThroughFlight';

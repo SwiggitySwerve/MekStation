@@ -9,6 +9,7 @@ import {
   chooseC3NetworkIntent,
   concedeIntent,
   declareAttackIntent,
+  declareResultIntent,
   declareHexAttackIntent,
   declareMovementIntent,
   declarePhysicalIntent,
@@ -35,6 +36,10 @@ export function hostedBattleIntent(
       return passActivationIntent(peer, order.unitId);
     case 'Concede':
       return concedeIntent(peer, { side: order.side as GameSide });
+    case 'DeclareResult': {
+      const { kind: _, ...payload } = order;
+      return declareResultIntent(peer, payload);
+    }
     case 'RequestSpot': {
       const { unitId, targetId } = order;
       return requestSpotIntent(peer, { unitId, targetId });

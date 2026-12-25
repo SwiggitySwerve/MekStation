@@ -95,6 +95,8 @@ export interface INetworkedActionBarProps {
     ICrewCommand,
     'waitingFor' | 'concedeRefusal' | 'hidesConcede' | 'offline'
   >;
+  /** The custom objective's claim control, shown with Concede. */
+  readonly resultClaim?: React.ReactNode;
   /**
    * Server recoveryAction from a branch refusal, rendered verbatim.
    * Absent or empty means the bar names no recovery of its own.
@@ -146,6 +148,7 @@ export function NetworkedActionBar({
   moveDraft,
   commandGate,
   crew,
+  resultClaim,
   recoveryAction = null,
   menuHost,
   onSendIntent,
@@ -196,6 +199,7 @@ export function NetworkedActionBar({
     : activeLocalOrderId(session, ownership.localSide);
   const concede = crew?.hidesConcede ? null : (
     <>
+      {resultClaim}
       <ConcedeControl
         enabled={!paused && !offline && !concedeRefusal}
         describedBy={

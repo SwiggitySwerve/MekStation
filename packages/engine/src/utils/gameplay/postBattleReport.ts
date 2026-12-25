@@ -21,6 +21,8 @@ import type { BattleResult } from '@/types/gameplay/BattleResult';
 import { GameEventType } from '@/types/gameplay';
 import { battleSides, isFreeForAll } from '@/utils/gameplay/battleSides';
 import { crippleThreshold } from '@/utils/gameplay/objectives/crippleCondition';
+import { recordedCustomVictory } from '@/utils/gameplay/objectives/customCondition';
+import { missionResult } from '@/utils/gameplay/objectives/missionResult';
 import { isRetreatVictory } from '@/utils/gameplay/objectives/retreatCondition';
 
 import { strikesNobody } from './chainWhipHold';
@@ -174,13 +176,23 @@ export function derivePostBattleReport(
 
 type EndedReport = Pick<IPostBattleReport, 'reason' | 'winner' | 'log'>;
 
-/** How Cripple or Force Enemy Retreat ended the battle; null when neither did. */
+/** How the battle's own objective ended it; null when the plain reason says it. */
 export function crippleEndLabel(
   report: EndedReport,
   result: BattleResult = 'victory',
 ): string | null {
   const opening = report.log.find((e) => e.type === GameEventType.GameCreated)
     ?.payload as IGameCreatedPayload | undefined;
+  if (report.reason === 'objective' && opening?.mission)
+    return missionResult(
+      opening.mission,
+      report.winner,
+      // The reader's own result says which side they were on.
+      report.winner === 'draw' ||
+        (`${report.winner}` === 'player') === (result === 'victory')
+        ? 'player'
+        : 'opponent',
+    ).label;
   if (
     report.reason !== 'objective' ||
     Object.keys(opening?.objectives ?? {}).length > 0
@@ -189,6 +201,12 @@ export function crippleEndLabel(
   if (isRetreatVictory(opening?.config?.victoryConditions)) {
     if (report.winner === 'draw') return 'Both Forces Withdrew';
     return result === 'defeat' ? 'Your Force Withdrew' : 'Enemy Force Withdrew';
+  }
+  if (recordedCustomVictory(opening?.config?.victoryConditions)) {
+    if (report.winner === 'draw') return 'Declared a Draw';
+    return result === 'defeat'
+      ? 'Custom Objective Not Met'
+      : 'Custom Objective Met';
   }
   if (crippleThreshold(opening?.config?.victoryConditions) === undefined)
     return null;

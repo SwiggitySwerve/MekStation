@@ -117,6 +117,11 @@ const LAYOUT_SPECS: Readonly<
   'ffa-8': { sides: 8, seatsPerSide: 1 },
 };
 
+/** Whether the layout sets one side against one other. */
+export function hasTwoSides(layout: TeamLayout): boolean {
+  return seatLayoutSpec(layout).sides.length === 2;
+}
+
 /**
  * Resolve a layout to its side roster + per-side seat count. Throws on
  * unknown layouts — callers should rely on the `TeamLayoutSchema` to

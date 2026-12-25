@@ -1,6 +1,7 @@
 import type { ReactElement } from 'react';
 
 import { Card } from '@/components/ui';
+import { battleMissionNamed } from '@/lib/quick-game/quickGameScenarios';
 import { settingLabel } from '@/pages-modules/gameplay/encounters/settingLabel';
 import {
   VictoryConditionType,
@@ -23,6 +24,8 @@ function formatVictoryCondition(condition: IVictoryCondition): string {
       return condition.turnLimit
         ? `${condition.turnLimit} turn limit`
         : 'Turn limit';
+    case VictoryConditionType.Mission:
+      return battleMissionNamed(condition.mission)?.label ?? 'Mission';
     case VictoryConditionType.Custom:
       return condition.description?.trim() || 'Custom objective';
     case VictoryConditionType.DestroyAll:

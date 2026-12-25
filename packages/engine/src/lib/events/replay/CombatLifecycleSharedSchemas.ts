@@ -44,6 +44,7 @@ import { RangeBracket } from '@/types/gameplay/HexGridInterfaces';
 import { recordedHouseRulesSchema } from '@/types/gameplay/HouseRules';
 import { TerrainType } from '@/types/gameplay/TerrainTypeDefinitions';
 import { SPA_UNIT_TYPES } from '@/types/pilot/SPADesignation';
+import { BATTLE_MISSION_KINDS } from '@/types/scenario/BattleMission';
 import { Era } from '@/types/temporal/Era';
 import { AerospaceArc } from '@/types/unit/AerospaceArcTypes';
 import {
@@ -122,7 +123,7 @@ export const environmentalConditionsSchema = z
     blowingSand: z.boolean(),
     wind: z.enum(['none', 'moderate', 'strong']),
     gravity: finiteNumber,
-    atmosphere: z.enum(['standard', 'thin', 'trace', 'vacuum']),
+    atmosphere: z.enum(['standard', 'high', 'thin', 'trace', 'vacuum']),
     temperature: z.enum(['extreme_cold', 'normal', 'extreme_heat']),
   })
   .strict();
@@ -216,11 +217,24 @@ export const objectiveMarkerSchema = z
     objectiveType: z.enum(['capture', 'defend', 'breakthrough']),
     owningSide: z.enum(['player', 'opponent', 'neutral']),
     controlSide: z.enum(['player', 'opponent', 'neutral']),
-    controlRule: z.enum(['sole-occupancy']),
+    controlRule: z.enum(['sole-occupancy', 'majority']),
     holdTurnsRequired: finiteInt,
     holdProgress: finiteInt,
   })
   .strict();
+
+/** `IBattleMission`, what the battle is fought over. */
+export const battleMissionSchema = z.strictObject({
+  kind: z.enum(BATTLE_MISSION_KINDS),
+  attacker: z.enum(['player', 'opponent']),
+  exit: z
+    .strictObject({
+      edge: z.enum(['north', 'south']),
+      percent: finiteNumber.min(1).max(100),
+      unitIds: z.array(z.string()).min(1),
+    })
+    .optional(),
+});
 
 // =============================================================================
 // Ground objects and minefields
@@ -539,10 +553,12 @@ const infantryInitSchema = z
     beastMount: z.string().optional(),
     damageDivisor: finiteNumber.positive().optional(),
     sealedSuits: z.boolean().optional(),
+    temperatureProtection: z.enum(['heat', 'cold', 'both']).optional(),
     demolitionCharges: z.literal(true).optional(),
     hasPheromoneEffuser: z.boolean().optional(),
     isArmorEncumbering: z.boolean().optional(),
     isMountainTroops: z.boolean().optional(),
+    isXct: z.boolean().optional(),
     hasArmorKit: z.boolean().optional(),
     bvArmorFlags: z
       .array(z.enum(['dest', 'sneakcamo', 'sneakir', 'sneakecm']))

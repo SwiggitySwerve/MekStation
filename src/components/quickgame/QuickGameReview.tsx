@@ -8,116 +8,60 @@ import { AppIcon } from '@/components/ui/AppIcon';
 import { describeBattleConditions } from '@/constants/scenario/battleConditions';
 import { changedRuleLabels } from '@/constants/scenario/battleSetupRules';
 import { getAppliedModifiers } from '@/constants/scenario/modifiers';
-import { modifiersForForce } from '@/constants/scenario/modifiers/batteredForce';
 import { enemyFactionName } from '@/constants/scenario/rats';
+import { quickGameReinforcements } from '@/lib/quick-game/quickGameAsFought';
 import { resolveQuickGameEnemy } from '@/lib/quick-game/quickGameEnemyFaction';
 import { quickGameConditions } from '@/lib/quick-game/quickGameOpponent';
+import {
+  quickGameConvoySide,
+  quickGameScenario,
+  type IQuickGameScenario,
+} from '@/lib/quick-game/quickGameScenarios';
 import { useQuickGameSelector } from '@/stores/useQuickGameStore';
 import { type IQuickGameInstance } from '@/types/quickgame';
+import { missionGoal } from '@/utils/gameplay/objectives/battleMissionText';
 import { TURN_LIMIT_BY_DAMAGE } from '@/utils/gameplay/turnLimitOutcome';
 
 import { QuickGameForceBalance } from './QuickGameForceBalance';
-
-// =============================================================================
-// Force Display Component
-// =============================================================================
-
-interface ForceDisplayProps {
-  title: string;
-  force: {
-    name: string;
-    units: readonly {
-      instanceId: string;
-      name: string;
-      chassis: string;
-      variant: string;
-      bv: number;
-      tonnage: number;
-      gunnery: number;
-      piloting: number;
-      pilotName?: string;
-    }[];
-    totalBV: number;
-    totalTonnage: number;
-  };
-  isOpponent?: boolean;
-}
-
-function ForceDisplay({
-  title,
-  force,
-  isOpponent,
-}: ForceDisplayProps): React.ReactElement {
-  return (
-    <Card className={isOpponent ? 'border-red-500/30' : 'border-cyan-500/30'}>
-      <div className="border-border-theme border-b p-4">
-        <div className="flex items-center justify-between">
-          <h3
-            className={`font-medium ${isOpponent ? 'text-red-400' : 'text-cyan-400'}`}
-          >
-            {title}
-          </h3>
-          <div className="text-text-theme-muted text-sm">
-            <span
-              className={`font-medium ${isOpponent ? 'text-red-400' : 'text-cyan-400'}`}
-            >
-              {force.totalBV.toLocaleString()}
-            </span>{' '}
-            BV / {force.totalTonnage} tons
-          </div>
-        </div>
-      </div>
-
-      <div className="p-4">
-        <div className="space-y-2">
-          {force.units.map((unit) => (
-            <div
-              key={unit.instanceId}
-              className="bg-surface-base flex items-center justify-between rounded p-2"
-            >
-              <div>
-                <p className="text-text-theme-primary text-sm">{unit.name}</p>
-                <p className="text-text-theme-muted text-xs">
-                  {unit.pilotName && `${unit.pilotName} - `}
-                  {unit.gunnery}/{unit.piloting}
-                </p>
-              </div>
-              <div className="text-text-theme-muted text-right text-xs">
-                <p>{unit.tonnage}t</p>
-                <p>{unit.bv.toLocaleString()} BV</p>
-              </div>
-            </div>
-          ))}
-        </div>
-      </div>
-    </Card>
-  );
-}
+import { ForceDisplay } from './QuickGameForceDisplay';
 
 // =============================================================================
 // Modifier Display
 // =============================================================================
 
-/** The optional rules the player changed, by name. */
+/** The mission's goal as the player has it. */
+function objectiveTitle({ mission }: IQuickGameScenario): string {
+  return mission
+    ? missionGoal({ units: {} }, mission, 'player').label
+    : 'Destroy All Enemies';
+}
+
+/** The optional rules the player changed, by name. A mission decides its own
+ * last turn, so the damage rule does nothing there. */
 function chosenRules(
   { scenarioConfig }: IQuickGameInstance,
   turnLimit: number,
 ): readonly string[] {
   return changedRuleLabels(
     scenarioConfig.optionalRules?.filter(
-      (id) => id !== TURN_LIMIT_BY_DAMAGE || turnLimit > 0,
+      (id) =>
+        id !== TURN_LIMIT_BY_DAMAGE ||
+        (turnLimit > 0 && !quickGameScenario(scenarioConfig).mission),
     ),
   );
 }
 
 /**
- * What ends a Quick Game. The template's own objective is not used: no Quick
- * Game battle has a base, convoy or map edge to judge.
+ * What ends a Quick Game: its mission where it has one, which also decides the
+ * last turn, otherwise destroyed forces and the turn limit.
  */
 function quickGameVictoryConditions(
+  { summary, wipeOut }: IQuickGameScenario,
   turnLimit: number,
   byDamage: boolean,
 ): readonly string[] {
+  if (wipeOut)
+    return [summary, wipeOut, `The battle lasts ${turnLimit} turns.`];
   return [
     'Destroy every enemy unit or force it off the map.',
     ...(turnLimit > 0
@@ -132,12 +76,9 @@ function quickGameVictoryConditions(
 
 function ModifierDisplay(): React.ReactElement {
   const game = useQuickGameSelector((state) => state.game);
-  const modifiers = modifiersForForce(
-    getAppliedModifiers(
-      game?.scenario?.modifiers ?? [],
-      game?.scenario?.turnLimit ?? 0,
-    ),
-    game?.playerForce.units.map((unit) => unit.sourceUnitId) ?? [],
+  const modifiers = getAppliedModifiers(
+    game?.scenario?.modifiers ?? [],
+    game?.scenario?.turnLimit ?? 0,
   );
 
   if (modifiers.length === 0) {
@@ -242,6 +183,8 @@ export function QuickGameReview(): React.ReactElement {
   const scenario = game.scenario;
   const { faction, era } = resolveQuickGameEnemy(game.scenarioConfig);
   const rules = chosenRules(game, scenario.turnLimit);
+  const played = quickGameScenario(game.scenarioConfig);
+  const convoySide = quickGameConvoySide(game.scenarioConfig);
 
   return (
     <div className="mx-auto max-w-4xl p-4">
@@ -291,7 +234,9 @@ export function QuickGameReview(): React.ReactElement {
             </div>
             <div>
               <p className="text-text-theme-muted">Objective</p>
-              <p className="text-text-theme-primary">Destroy All Enemies</p>
+              <p className="text-text-theme-primary">
+                {objectiveTitle(played)}
+              </p>
               {rules.length > 0 && (
                 <p className="text-text-theme-muted text-xs">
                   {rules.join(', ')}
@@ -311,11 +256,18 @@ export function QuickGameReview(): React.ReactElement {
 
       {/* Forces comparison */}
       <div className="mb-6 grid gap-4 md:grid-cols-2">
-        <ForceDisplay title="Your Force" force={game.playerForce} />
+        <ForceDisplay
+          title="Your Force"
+          force={game.playerForce}
+          hasConvoy={convoySide === 'player'}
+          reinforcements={quickGameReinforcements(scenario, 'player')}
+        />
         <ForceDisplay
           title="Opposition"
           force={game.opponentForce}
           isOpponent
+          hasConvoy={convoySide === 'opponent'}
+          reinforcements={quickGameReinforcements(scenario, 'opponent')}
         />
       </div>
 
@@ -336,6 +288,7 @@ export function QuickGameReview(): React.ReactElement {
         <div className="p-4">
           <ul className="space-y-2">
             {quickGameVictoryConditions(
+              played,
               scenario.turnLimit,
               game.scenarioConfig.optionalRules?.includes(
                 TURN_LIMIT_BY_DAMAGE,

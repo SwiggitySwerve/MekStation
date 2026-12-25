@@ -453,32 +453,37 @@ export function IntentErrorToast({
   const informational =
     kind !== undefined && kind !== IntentNoticeKind.Rejection;
   return (
-    <Notice
-      tone={informational ? 'warning' : 'error'}
-      data-testid={informational ? 'intent-notice-toast' : 'intent-error-toast'}
-      className="!py-1"
-      action={
-        <IconButton
-          icon="close"
-          iconSize="inline"
-          label={informational ? 'Dismiss notice' : 'Dismiss rejected action'}
-          onClick={onDismiss}
-          // 44px touch target (WCAG 2.5.5) with any pointer.
-          className="-my-1 -mr-2 min-h-11 min-w-11"
-        />
-      }
-    >
-      <span data-code={code}>
-        {informational ? (
-          reason
-        ) : (
-          <>
-            {(code && REFUSAL_WORDS[code]) ??
-              reason ??
-              'The server refused that order.'}
-          </>
-        )}
-      </span>
-    </Notice>
+    // The board lies under this notice.
+    <div className="bg-tactical-surface rounded-lg">
+      <Notice
+        tone={informational ? 'warning' : 'error'}
+        data-testid={
+          informational ? 'intent-notice-toast' : 'intent-error-toast'
+        }
+        className="!py-1"
+        action={
+          <IconButton
+            icon="close"
+            iconSize="inline"
+            label={informational ? 'Dismiss notice' : 'Dismiss rejected action'}
+            onClick={onDismiss}
+            // 44px touch target (WCAG 2.5.5) with any pointer.
+            className="-my-1 -mr-2 min-h-11 min-w-11"
+          />
+        }
+      >
+        <span data-code={code}>
+          {informational ? (
+            reason
+          ) : (
+            <>
+              {(code && REFUSAL_WORDS[code]) ??
+                reason ??
+                'The server refused that order.'}
+            </>
+          )}
+        </span>
+      </Notice>
+    </div>
   );
 }

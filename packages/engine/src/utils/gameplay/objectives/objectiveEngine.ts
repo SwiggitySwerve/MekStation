@@ -20,6 +20,7 @@ import { coordToKey } from '@/utils/gameplay/hexMath';
 import { hasReachedTurnLimit } from '@/utils/gameplay/turnLimitOutcome';
 import { getUnitOperability } from '@/utils/gameplay/unitOperability';
 
+import { advanceMajorityControl, evaluateBattleMission } from './battleMission';
 import { evaluateCrippleVictory } from './crippleVictory';
 import { evaluateRetreatVictory } from './retreatVictory';
 
@@ -125,6 +126,21 @@ export function advanceObjectiveControl(
   state: IGameState,
 ): IObjectiveControlChange {
   const previousControlSide = marker.controlSide;
+  if (marker.controlRule === 'majority') {
+    const next = advanceMajorityControl(marker, state);
+    const changed = next.controlSide !== previousControlSide;
+    const lost = changed && previousControlSide !== 'neutral';
+    return {
+      marker: next,
+      captured: changed && next.controlSide !== 'neutral',
+      lost,
+      // Losing a point records a count of 0, but not that nobody holds it now.
+      progressChanged:
+        next.holdProgress !== (lost ? 0 : marker.holdProgress) ||
+        (changed && next.controlSide === 'neutral'),
+      previousControlSide,
+    };
+  }
   const { player, opponent } = occupantsByHex(state, marker.hexKey);
   const contested = player > 0 && opponent > 0;
 
@@ -185,7 +201,7 @@ const DEFENDER_SIDE: ObjectiveSide = 'opponent';
 
 /**
  * Resolves a markerless (Destroy) scenario: a side wins when every
- * enemy unit is destroyed or withdrawn. Mutual elimination is a draw
+ * enemy unit is destroyed or withdrawn and none is still to come. Mutual elimination is a draw
  * and returns `null` (the destruction fallback handles draw labelling).
  */
 function evaluateDestroy(state: IGameState): IObjectiveOutcome | null {
@@ -325,6 +341,7 @@ export function evaluateObjectiveOutcome(
   state: IGameState,
   turnLimit = 0,
 ): IObjectiveOutcome | null {
+  if (state.mission) return evaluateBattleMission(state, turnLimit);
   const markers = Object.values(state.objectives ?? {});
 
   const [firstMarker] = markers;

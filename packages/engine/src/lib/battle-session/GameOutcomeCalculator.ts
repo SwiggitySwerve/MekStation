@@ -24,6 +24,7 @@ import {
 import { damageCreditsByEvent } from '@/utils/gameplay/combatStatistics';
 import { criticalHitEventCount } from '@/utils/gameplay/criticalHitEventCount';
 import { deriveState } from '@/utils/gameplay/gameState';
+import { missionResult } from '@/utils/gameplay/objectives/missionResult';
 import { evaluateObjectiveOutcome } from '@/utils/gameplay/objectives/objectiveEngine';
 import {
   hasReachedTurnLimit,
@@ -148,6 +149,8 @@ function generateVictoryDescription(
   crippleThreshold: number | undefined,
   byDamage: boolean,
   byRetreat: boolean,
+  mission: IGameState['mission'],
+  byDeclaration: boolean,
 ): string {
   switch (reason) {
     case 'elimination':
@@ -174,6 +177,7 @@ function generateVictoryDescription(
       }
 
     case 'objective':
+      if (mission) return missionResult(mission, winner).sentence;
       if (crippleThreshold !== undefined) {
         const share = `At least ${crippleThreshold}% of`;
         const fate = 'force is crippled, destroyed or gone.';
@@ -188,6 +192,12 @@ function generateVictoryDescription(
         return winner === 'player'
           ? 'Victory! The enemy force was made to withdraw.'
           : 'Defeat. Your force was made to withdraw.';
+      }
+      if (byDeclaration) {
+        if (winner === 'draw') return 'Draw. The battle was declared a draw.';
+        return winner === 'player'
+          ? 'Victory! The custom objective was met.'
+          : 'Defeat. The custom objective was not met.';
       }
       if (winner === 'player') {
         return 'Victory! Objective completed.';
@@ -340,6 +350,8 @@ export function calculateGameOutcome(
     judged === 'cripple' ? state.crippleVictory?.threshold : undefined,
     state.pointsAtOpening !== undefined,
     judged === 'retreat',
+    state.mission,
+    state.customVictory !== undefined,
   );
 
   return {

@@ -132,49 +132,56 @@ export function UnitRoster({
 }: {
   session: IGameSession;
 }): React.ReactElement {
-  const { units, currentState } = session;
-  const sides = battleSides(units);
-
-  const getStatus = (unitId: string) => {
-    const state = currentState.units[unitId];
-    if (!state) return 'unknown';
-    if (state.destroyed) return 'destroyed';
-    return 'active';
-  };
-
+  const sides = battleSides(session.units);
   return (
     <div className="flex flex-col gap-3 p-3" data-testid="spectator-roster">
       {sides.map((side) => (
-        <div key={side}>
-          <h3
-            className={`mb-2 text-xs font-bold tracking-wider uppercase ${rosterHeadingClass(side)}`}
-          >
-            {sideName(side, sides)} Force
-          </h3>
-          <div className="space-y-1">
-            {units
-              .filter((u) => u.side === side)
-              .map((u) => {
-                const status = getStatus(u.id);
-                return (
-                  <div
-                    key={u.id}
-                    className={`flex items-center justify-between rounded px-2 py-1.5 text-xs ${
-                      status === 'destroyed'
-                        ? 'text-text-theme-muted bg-red-900/30 line-through'
-                        : 'bg-surface-base text-text-theme-primary'
-                    }`}
-                  >
-                    <span>{u.name}</span>
-                    <span className="text-text-theme-muted">
-                      {u.gunnery}/{u.piloting}
-                    </span>
-                  </div>
-                );
-              })}
-          </div>
-        </div>
+        <SideRoster key={side} session={session} side={side} sides={sides} />
       ))}
+    </div>
+  );
+}
+
+function SideRoster({
+  session: { units, currentState },
+  side,
+  sides,
+}: {
+  session: IGameSession;
+  side: GameSide;
+  sides: readonly GameSide[];
+}): React.ReactElement {
+  return (
+    <div>
+      <h3
+        className={`mb-2 text-xs font-bold tracking-wider uppercase ${rosterHeadingClass(side)}`}
+      >
+        {sideName(side, sides)} Force
+      </h3>
+      <div className="space-y-1">
+        {units
+          .filter((unit) => unit.side === side)
+          .map((unit) => {
+            const due = currentState.reinforcements?.[unit.id];
+            return (
+              <div
+                key={unit.id}
+                className={`flex items-center justify-between rounded px-2 py-1.5 text-xs ${
+                  currentState.units[unit.id]?.destroyed
+                    ? 'text-text-theme-muted bg-red-900/30 line-through'
+                    : 'bg-surface-base text-text-theme-primary'
+                }`}
+              >
+                <span>{unit.name}</span>
+                <span className="text-text-theme-muted">
+                  {due
+                    ? `Arrives Turn ${due.turn}`
+                    : `${unit.gunnery}/${unit.piloting}`}
+                </span>
+              </div>
+            );
+          })}
+      </div>
     </div>
   );
 }
