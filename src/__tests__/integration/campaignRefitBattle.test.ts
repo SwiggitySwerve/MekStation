@@ -62,7 +62,10 @@ import {
   resetCampaignStore,
   useCampaignStore as campaignStore,
 } from '@/stores/campaign/useCampaignStore';
-import { AvailabilityRating } from '@/types/campaign/acquisition/acquisitionTypes';
+import {
+  AvailabilityRating,
+  type IAcquisitionRequest,
+} from '@/types/campaign/acquisition/acquisitionTypes';
 import { Money } from '@/types/campaign/Money';
 import { RefitClass } from '@/types/campaign/Refit';
 import { createInitialCombatState } from '@/types/campaign/UnitCombatState';
@@ -516,6 +519,107 @@ describe('with a PPC in stores', () => {
     await startRefit();
     await cancelCampaignRefitOrder(live().id, placed!.id);
     expect(live().partsInventory).toEqual([ppcs(3)]);
+  });
+});
+
+describe('with PPCs on their way to stores', () => {
+  const need: IRefitWork = {
+    ...WORK,
+    parts: Array.from({ length: 2 }, () => ({
+      partId: 'ppc',
+      value: 200_000,
+      stock: { partId: 'ppc', name: 'PPC', quantity: 1 },
+    })),
+  };
+  const orders = () => live().shoppingList?.items ?? [];
+  const spare = (
+    quantity: number,
+    more: Partial<IAcquisitionRequest> = {},
+  ): IAcquisitionRequest => ({
+    id: 'req-ppc',
+    partId: 'ppc',
+    partName: 'PPC',
+    quantity,
+    availability: AvailabilityRating.C,
+    isConsumable: false,
+    price: quantity * 200_000,
+    status: 'in_transit',
+    deliveryDate: new Date(
+      live().currentDate.getTime() + 3 * 86_400_000,
+    ).toISOString(),
+    attempts: 1,
+    ...more,
+  });
+  const underway = (order: IAcquisitionRequest) =>
+    campaignStore()
+      .getState()
+      .updateCampaign({ shoppingList: { items: [order] } });
+
+  it('takes them instead of buying, waits for them and leaves the rest', async () => {
+    underway(spare(3));
+    expect(quoteRefit(need)).toMatchObject({
+      price: 0,
+      onTheWay: [{ name: 'PPC', quantity: 2 }],
+      toBuy: [],
+    });
+    const { order } = await orderRefit(saveRefitDesign(), need);
+    expect(order?.price).toBeUndefined();
+    expect(orders()).toMatchObject([
+      { id: 'req-ppc', quantity: 1, price: 200_000 },
+      { quantity: 2, price: 400_000, refitOrderId: order!.id },
+    ]);
+    expect(orders()[0]!.refitOrderId).toBeUndefined();
+    expect(refitWait(live(), order!.id)).toMatchObject({ parts: ['2 × PPC'] });
+    await workRefit();
+    // The one the refit did not need is all that reached stores.
+    expect(live().partsInventory).toMatchObject([
+      { partId: 'ppc', quantity: 1 },
+    ]);
+  });
+
+  it.each([
+    ['still looked for', { status: 'pending' as const }],
+    ['bought by another refit', { refitOrderId: 'refit-other' }],
+  ])('buys its own when they are %s', (_, more) => {
+    underway(spare(2, more));
+    expect(quoteRefit(need)).toMatchObject({ price: 400_000, onTheWay: [] });
+  });
+
+  it('gives them back when it is cancelled before work starts', async () => {
+    underway(spare(3));
+    const { order } = await orderRefit(saveRefitDesign(), need);
+    await cancelCampaignRefitOrder(live().id, order!.id);
+    expect(orders().map(({ quantity }) => quantity)).toEqual([1, 2]);
+    for (const one of orders()) {
+      expect(one.refitOrderId).toBeUndefined();
+      expect(one.takenOver).toBeUndefined();
+    }
+    expect(removeAcquisitionRequest(orders()[1]!.id)).toMatchObject({
+      applied: true,
+    });
+  });
+
+  it('puts them into stores when they came in before it was cancelled', async () => {
+    underway(spare(2));
+    const { order } = await orderRefit(saveRefitDesign(), {
+      ...need,
+      parts: [...need.parts, { partId: 'gyro', value: 1 }],
+    });
+    // The gyro has not been found, so no work has started.
+    campaignStore()
+      .getState()
+      .updateCampaign({
+        shoppingList: {
+          items: orders().map((one) =>
+            one.partId === 'ppc' ? { ...one, status: 'delivered' } : one,
+          ),
+        },
+      });
+    await cancelCampaignRefitOrder(live().id, order!.id);
+    expect(live().partsInventory).toMatchObject([
+      { partId: 'ppc', quantity: 2 },
+    ]);
+    expect(orders()).toMatchObject([{ id: 'req-ppc', status: 'delivered' }]);
   });
 });
 

@@ -300,6 +300,32 @@ it('takes the parts a refit ordered, and no order that drops its refit', async (
   expect((await put(envelope(freed), 2)).body.error).toMatch(/not paid/);
 });
 
+it('takes a paid order a refit took over in part and gave back', async () => {
+  const start = base();
+  const two = companyPartPrice(start, 'medium-laser', 2);
+  await put(envelope(start), 0);
+  const paid = ordered(two)(start);
+  await put(envelope(paid), 1);
+  const [whole] = paid.shoppingList!.items;
+  const id = batchId(whole!.id, start.currentDate, 1000, 0);
+  const split = (count: number, more: object) => ({
+    ...paid,
+    shoppingList: {
+      items: [
+        { ...whole!, quantity: 1 },
+        { ...whole!, id, quantity: count, splitFrom: whole!.id, ...more },
+      ],
+    },
+  });
+  const taken = { refitOrderId: 'refit-1', takenOver: true as const };
+  // More than was paid for is an order of its own, whoever holds it.
+  expect((await put(envelope(split(2, taken)), 2)).body.error).toMatch(
+    /not paid/,
+  );
+  expect((await put(envelope(split(1, taken)), 2)).status).toBe(200);
+  expect((await put(envelope(split(1, {})), 3)).status).toBe(200);
+});
+
 it('refunds an order of an earlier save once', async () => {
   const start = base();
   const two = companyPartPrice(start, 'medium-laser', 2);

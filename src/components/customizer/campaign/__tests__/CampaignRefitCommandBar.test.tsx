@@ -174,6 +174,7 @@ describe('CampaignRefitCommandBar', () => {
     jest.mocked(quoteRefit).mockReset().mockReturnValue({
       price: 85_000,
       fromStores: [],
+      onTheWay: [],
       toBuy: [],
       limits: [],
     });
@@ -306,7 +307,14 @@ describe('CampaignRefitCommandBar', () => {
     [1, 'must roll 3 or more on two dice'],
     [13, 'it has to be done twice'],
   ])('says what a roll of %i asks of the technician', (target, words) => {
-    const quote = { price: 0, fromStores: [], toBuy: [], limits: [], target };
+    const quote = {
+      price: 0,
+      fromStores: [],
+      onTheWay: [],
+      toBuy: [],
+      limits: [],
+      target,
+    };
     jest.mocked(quoteRefit).mockReturnValue(quote);
     renderCommandBar({ changed: true });
     expect(screen.getByTestId('campaign-refit-check')).toHaveTextContent(words);
@@ -316,12 +324,30 @@ describe('CampaignRefitCommandBar', () => {
     jest.mocked(quoteRefit).mockReturnValue({
       price: 85_000,
       fromStores: [],
+      onTheWay: [],
       toBuy: [{ partId: 'ppc', value: 85_000 }],
       limits: [],
     });
     renderCommandBar({ changed: true });
     expect(screen.getByTestId('campaign-refit-delivery')).toHaveTextContent(
       'Work starts when the parts you buy have arrived.',
+    );
+  });
+
+  it('names the ordered spares it takes, and waits for them too', () => {
+    jest.mocked(quoteRefit).mockReturnValue({
+      price: 0,
+      fromStores: [],
+      onTheWay: [{ partId: 'ppc', name: 'PPC', quantity: 2 }],
+      toBuy: [],
+      limits: [],
+    });
+    renderCommandBar({ changed: true });
+    expect(screen.getByTestId('campaign-refit-on-the-way')).toHaveTextContent(
+      'Already on the way to your stores: 2 × PPC.',
+    );
+    expect(screen.getByTestId('campaign-refit-delivery')).toHaveTextContent(
+      'Work starts when they have arrived.',
     );
   });
 
@@ -335,6 +361,7 @@ describe('CampaignRefitCommandBar', () => {
     jest.mocked(quoteRefit).mockReturnValue({
       price: 85_000,
       fromStores: [],
+      onTheWay: [],
       toBuy: [],
       limits: [],
       refusal,
@@ -352,6 +379,7 @@ describe('CampaignRefitCommandBar', () => {
     jest.mocked(quoteRefit).mockReturnValue({
       price: 85_000,
       fromStores: [],
+      onTheWay: [],
       toBuy: [],
       limits: [limit],
       refusal: limit,
@@ -381,6 +409,7 @@ describe('CampaignRefitCommandBar', () => {
     cleanup();
     jest.mocked(quoteRefit).mockReturnValue({
       price: 0,
+      onTheWay: [],
       toBuy: [],
       fromStores: [
         { partId: 'medium-laser', name: 'Medium Laser', quantity: 1 },
@@ -572,6 +601,7 @@ describe('CampaignRefitCommandBar loadout changes', () => {
       .mockImplementation((work) => ({
         price: refitPartsCost(createDefaultCampaignOptions(), work),
         fromStores: [],
+        onTheWay: [],
         toBuy: [],
         limits: [],
       }));

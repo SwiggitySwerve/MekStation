@@ -99,6 +99,11 @@ keep their old class, price and time.
   anything damaged, as stores record no damage. The order lists them
   (`toStores`), so an older order puts nothing there. Other parts it takes off
   are not kept yet.
+- What stores lack is taken next from orders on their way there
+  (`Refit.java` 1408-1446). The share of the order is set aside for the refit
+  (`takenOver`), is not paid for again and is waited for. Cancelled before work
+  starts, it is an ordinary order again, or a spare in stores if it has
+  arrived. An order still looked for is not taken.
 - The bought parts go on the campaign's shopping list, one order for each kind,
   rated as parts nothing else rates and marked with the refit
   ([refitDelivery](refitDelivery.ts)). They are searched for and delivered like
@@ -114,8 +119,8 @@ keep their old class, price and time.
   end needs no roll. The order records the difficulty, so older orders finish without a
   roll. Work done before a failed roll still counts as started: nothing is paid
   back.
-- Not taken over: renting a better repair site, a technician of the unit's own,
-  and using a spare that is already on its way to stores.
+- Not taken over: renting a better repair site, and a technician of the unit's
+  own.
 
 ## Pinned MekHQ
 

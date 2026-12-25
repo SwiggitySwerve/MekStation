@@ -270,7 +270,8 @@ function partSaleRefusal(
  * changed in the same save, so the lower of the two prices is enough. Orders
  * of a day that has passed since depend on that day and are not judged. Nor is
  * a refit's order, which the refit's price paid for; one that no longer names
- * its refit counts as new.
+ * its refit counts as new. A spare a refit took over was paid for by its own
+ * order, so it is new only as far as that order and its batches grow.
  */
 function orderRefusal(
   start: ICampaignWithCommand,
@@ -279,13 +280,23 @@ function orderRefusal(
   added: readonly SerializedTransaction[],
 ): string | undefined {
   if (stored.currentDate !== incoming.currentDate) return undefined;
-  const known = new Set(
-    stored.shoppingList?.items
-      .filter(({ refitOrderId }) => !refitOrderId)
-      .map(({ id }) => id),
-  );
-  const orders = (incoming.shoppingList?.items ?? []).filter(
-    ({ id, refitOrderId }) => !refitOrderId && !known.has(id),
+  const paidAlone = ({ shoppingList }: SerializedCampaignBody) =>
+    (shoppingList?.items ?? []).filter(
+      ({ refitOrderId, takenOver }) => !refitOrderId || takenOver,
+    );
+  const before = paidAlone(stored);
+  const now = paidAlone(incoming);
+  const known = new Set(before.map(({ id }) => id));
+  const countOf = (items: typeof now, { id, partId }: (typeof now)[number]) =>
+    items.reduce(
+      (sum, one) =>
+        orderOfBatch(one.id) === orderOfBatch(id) && one.partId === partId
+          ? sum + one.quantity
+          : sum,
+      0,
+    );
+  const orders = now.filter(
+    (one) => !known.has(one.id) && countOf(now, one) > countOf(before, one),
   );
   if (orders.length === 0) return undefined;
   const after = {

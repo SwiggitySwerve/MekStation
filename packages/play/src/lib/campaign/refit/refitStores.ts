@@ -31,6 +31,8 @@ export interface IRefitSupply {
     readonly quantity: number;
     readonly unitTonnage?: number;
   }[];
+  /** What orders on their way to stores supply, each part once. */
+  readonly onTheWay: IRefitSupply['fromStores'];
 }
 
 /** The lots that fit a unit of this weight; all lots when none is asked for. */
@@ -42,14 +44,35 @@ const fitting = (
     (lot) => unitTonnage === undefined || lot.unitTonnage === unitTonnage,
   );
 
-/** Split a refit's new parts into those in stores and those to buy. */
+/**
+ * Split a refit's new parts into those in stores, those on their way there
+ * (`incoming`, `sparesOnTheWay`) and those to buy (Refit.java:1373-1405).
+ */
 export function refitSupply(
   parts: readonly IRefitPart[],
   inventory: IPartsInventory | undefined,
+  incoming: IPartsInventory = [],
 ): IRefitSupply {
+  const stored = supplyFrom(parts, inventory);
+  const underway = supplyFrom(stored.rest, incoming);
+  return {
+    toBuy: underway.rest,
+    fromStores: stored.taken,
+    onTheWay: underway.taken,
+  };
+}
+
+/** What these lots supply, and what they do not. */
+function supplyFrom(
+  parts: readonly IRefitPart[],
+  inventory: IPartsInventory | undefined,
+): {
+  readonly rest: readonly IRefitPart[];
+  readonly taken: IRefitSupply['fromStores'];
+} {
   const pools = new Map<number | undefined, Map<string, number>>();
   const taken = new Map<string, IRefitSupply['fromStores'][number]>();
-  const toBuy = parts.flatMap((part) => {
+  const rest = parts.flatMap((part) => {
     const { stock, value } = part;
     if (!stock) return [part];
     const { name, unitTonnage } = stock;
@@ -86,7 +109,7 @@ export function refitSupply(
         ]
       : [];
   });
-  return { toBuy, fromStores: Array.from(taken.values()) };
+  return { rest, taken: Array.from(taken.values()) };
 }
 
 /** Take the parts out of stores. `lots` is what a cancelled order puts back. */
