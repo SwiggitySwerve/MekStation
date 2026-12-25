@@ -104,10 +104,13 @@ export function NegotiateDialog({
       setSteps(next);
     }
   };
-  // The dialog's buttons would cover what the employer answered.
+  // The dialog's buttons would cover a new answer. An old one can wait below.
   const about = useRef<HTMLParagraphElement>(null);
+  const answered = useRef(terms.haggle);
   useEffect(() => {
-    if (terms.haggle) about.current?.scrollIntoView?.({ block: 'nearest' });
+    if (terms.haggle && terms.haggle !== answered.current)
+      about.current?.scrollIntoView?.({ block: 'nearest' });
+    answered.current = terms.haggle;
   }, [terms.haggle]);
   const save = (result: ICommandActionResult): boolean => {
     setRefusal(result.applied ? undefined : result.reason);

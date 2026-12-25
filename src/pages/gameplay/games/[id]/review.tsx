@@ -36,6 +36,7 @@ import { Button, buttonClasses } from '@/components/ui/Button';
 import { LoadingState } from '@/components/ui/LoadingState';
 import { Notice } from '@/components/ui/Notice';
 import { PageError } from '@/components/ui/PageLayout';
+import { destroyedAllies } from '@/lib/campaign/contracts/contractBattles';
 import {
   reviewedUnitNames,
   type IReviewedCrew,
@@ -57,6 +58,8 @@ import {
 } from '@/stores/campaign/reviewedOutcome';
 import { useCampaignRosterStore } from '@/stores/campaign/useCampaignRosterStore';
 import { useCampaignStore } from '@/stores/campaign/useCampaignStore';
+import { hasContractLifecycleRule } from '@/types/campaign/ContractLifecycleRules';
+import { type IMission, isContract } from '@/types/campaign/Mission';
 import { GameSide } from '@/types/gameplay/GameSessionInterfaces';
 
 // =============================================================================
@@ -77,6 +80,7 @@ export interface PostBattleReviewScreenProps {
   /** Resolved contract metadata for the contract panel. */
   readonly contractName?: string | null;
   readonly contractStatus?: MissionStatus | null;
+  readonly alliesLost?: readonly string[];
   /** The roster's unit names, keyed by unit id. */
   readonly unitNames?: Readonly<Record<string, string>>;
   /** Pilot name lookup keyed by unit id. */
@@ -120,6 +124,7 @@ export function PostBattleReviewScreen({
   previewNote = null,
   contractName = null,
   contractStatus = null,
+  alliesLost,
   unitNames,
   pilotNames = {},
   careerKills,
@@ -176,6 +181,7 @@ export function PostBattleReviewScreen({
             outcome={outcome}
             contractStatus={contractStatus}
             contractName={contractName}
+            alliesLost={alliesLost}
           />
           <div className="lg:col-span-2">
             <RepairPreviewPanel tickets={repairTickets} />
@@ -248,6 +254,25 @@ function rosterPilotNames(outcome: ICombatOutcome): Record<string, string> {
     if (pilot) names[unitId] = pilot.pilotName;
   }
   return names;
+}
+
+/** The employer's units the battle cost a contract that keeps a score. */
+function alliesLostBy(
+  outcome: ICombatOutcome,
+  mission: IMission | undefined,
+): readonly string[] {
+  const scored =
+    mission &&
+    isContract(mission) &&
+    hasContractLifecycleRule(mission, 'stagedCompletion');
+  if (!scored) return [];
+  const { units } = outcome.report;
+  return destroyedAllies(outcome).map(
+    ({ unitId, unitRef }) =>
+      units.find((unit) => unit.unitId === unitId)?.designation ??
+      unitRef ??
+      unitId,
+  );
 }
 
 /** Each unit's pilot's kills before this battle, which counts once applied. */
@@ -474,6 +499,10 @@ export default function PostBattleReviewPage(): React.ReactElement {
             ? campaign?.missions.get(outcome.contractId ?? '')?.status
             : preview?.contractStatus
         }
+        alliesLost={alliesLostBy(
+          outcome,
+          campaign?.missions.get(outcome.contractId ?? ''),
+        )}
         unitNames={
           campaign
             ? reviewedUnitNames(

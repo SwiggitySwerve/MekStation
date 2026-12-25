@@ -1,6 +1,7 @@
 import type { StateCreator } from 'zustand';
 
 import type {
+  IAssignment,
   ICreateForceRequest,
   IForce,
   IUpdateForceRequest,
@@ -21,31 +22,31 @@ import type {
 
 import { readJson, runLoadingStoreAction } from './utils/apiStoreActions';
 import { createChangeOverlap } from './utils/changeOverlap';
+import { answerFrom, holds, sendOnce } from './utils/lostAnswer';
 
 type ForceSet = Parameters<StateCreator<ForceStore>>[0];
 type ForceGet = Parameters<StateCreator<ForceStore>>[1];
 
 const { sendChange, startList } = createChangeOverlap();
 
-function loadForcesAction(
-  set: ForceSet,
-  get: ForceGet,
-): ForceStore['loadForces'] {
-  return async () => {
-    await runLoadingStoreAction(
-      set,
-      async () => {
-        const isStale = startList();
-        const data = await loadJson<ListForcesResponse>(
-          'The forces could not be loaded',
-          '/api/forces',
-        );
-        // The list may have been read before a change that finished meanwhile.
-        if (isStale()) return get().loadForces();
-        set({ forces: data.forces, isLoading: false });
-      },
-      undefined,
+/** Loads every force and puts them in the store; fails when it cannot. */
+async function readForces(set: ForceSet): Promise<readonly IForce[]> {
+  for (;;) {
+    const isStale = startList();
+    const { forces } = await loadJson<ListForcesResponse>(
+      'The forces could not be loaded',
+      '/api/forces',
     );
+    // The list may have been read before a change that finished meanwhile.
+    if (isStale()) continue;
+    set({ forces, isLoading: false });
+    return forces;
+  }
+}
+
+function loadForcesAction(set: ForceSet): ForceStore['loadForces'] {
+  return async () => {
+    await runLoadingStoreAction(set, () => readForces(set), undefined);
   };
 }
 
@@ -77,23 +78,55 @@ function createForceAction(
     );
 }
 
+/** Whether a change was stored, by the forces as they are now and were before. */
+type WasStored = (now: readonly IForce[], before: readonly IForce[]) => boolean;
+
+type ChangeAnswer = ReturnType<typeof answerFrom>;
+
+/** Sends one change; when its answer is lost, the list tells what became of it. */
+function sendForceChange<T extends ChangeAnswer>(
+  set: ForceSet,
+  get: ForceGet,
+  request: () => Promise<Response>,
+  wasStored: WasStored,
+): Promise<{ data: T; overlapped: boolean }> {
+  const before = get().forces;
+  return sendChange(() =>
+    sendOnce<T>(
+      async () => readJson<T>(await request()),
+      async () => answerFrom(wasStored(await readForces(set), before)) as T,
+      (error) => set({ error, isLoading: false }),
+    ),
+  );
+}
+
+const slotOf = (
+  forces: readonly IForce[],
+  id: string,
+): IAssignment | undefined =>
+  forces.flatMap(({ assignments }) => assignments).find((one) => one.id === id);
+
 /**
  * Sends one change of existing forces. The answer carries the changed forces,
  * so only those are replaced; the whole list is loaded when the answer lacks
  * one, names one that is not in the list, or another change overlapped.
  */
-function changeForces<T extends { success: boolean; error?: string }>(
+function changeForces<T extends ChangeAnswer>(
   set: ForceSet,
   get: ForceGet,
   request: () => Promise<Response>,
+  wasStored: WasStored,
   changedForces: (data: T) => readonly IForce[],
   errorMessage: string,
 ): Promise<boolean> {
   return runLoadingStoreAction(
     set,
     async () => {
-      const { data, overlapped } = await sendChange(async () =>
-        readJson<T>(await request()),
+      const { data, overlapped } = await sendForceChange<T>(
+        set,
+        get,
+        request,
+        wasStored,
       );
       if (!data.success) {
         set({ error: data.error ?? errorMessage, isLoading: false });
@@ -130,6 +163,11 @@ function updateForceAction(
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify(request),
         }),
+      (now) =>
+        holds(
+          now.find((force) => force.id === id),
+          request,
+        ),
       // A new parent also changes the child lists of the old and new parent.
       ({ force }) => (force && request.parentId === undefined ? [force] : []),
       'Failed to update force',
@@ -144,8 +182,12 @@ function deleteForceAction(
     runLoadingStoreAction(
       set,
       async () => {
-        const response = await fetch(`/api/forces/${id}`, { method: 'DELETE' });
-        const data = await readJson<DeleteForceResponse>(response);
+        const { data } = await sendForceChange<DeleteForceResponse>(
+          set,
+          get,
+          () => fetch(`/api/forces/${id}`, { method: 'DELETE' }),
+          (now) => !now.some((force) => force.id === id),
+        );
         if (!data.success) {
           set({
             error: data.error ?? 'Failed to delete force',
@@ -167,28 +209,41 @@ function assignmentAction(
   set: ForceSet,
   get: ForceGet,
   request: () => Promise<Response>,
+  wasStored: WasStored,
   errorMessage: string,
 ): Promise<boolean> {
   return changeForces<AssignmentResponse>(
     set,
     get,
     request,
+    wasStored,
     (data) => data.forces ?? [],
     errorMessage,
   );
 }
 
+type SlotChange = Partial<Pick<IAssignment, 'pilotId' | 'unitId' | 'position'>>;
+
 /** One change to a slot, through the assignment route. */
-function updateAssignmentRequest(
+function changeSlot(
+  set: ForceSet,
+  get: ForceGet,
   assignmentId: string,
-  change: { pilotId?: string; unitId?: string; position?: ForcePosition },
-): () => Promise<Response> {
-  return () =>
-    fetch(`/api/forces/assignments/${assignmentId}`, {
-      method: 'PUT',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify(change),
-    });
+  change: SlotChange,
+  errorMessage: string,
+): Promise<boolean> {
+  return assignmentAction(
+    set,
+    get,
+    () =>
+      fetch(`/api/forces/assignments/${assignmentId}`, {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(change),
+      }),
+    (now) => holds(slotOf(now, assignmentId), change),
+    errorMessage,
+  );
 }
 
 function assignPilotAction(
@@ -196,12 +251,7 @@ function assignPilotAction(
   get: ForceGet,
 ): ForceStore['assignPilot'] {
   return (assignmentId: string, pilotId: string) =>
-    assignmentAction(
-      set,
-      get,
-      updateAssignmentRequest(assignmentId, { pilotId }),
-      'Failed to assign pilot',
-    );
+    changeSlot(set, get, assignmentId, { pilotId }, 'Failed to assign pilot');
 }
 
 function assignUnitAction(
@@ -209,12 +259,7 @@ function assignUnitAction(
   get: ForceGet,
 ): ForceStore['assignUnit'] {
   return (assignmentId: string, unitId: string) =>
-    assignmentAction(
-      set,
-      get,
-      updateAssignmentRequest(assignmentId, { unitId }),
-      'Failed to assign unit',
-    );
+    changeSlot(set, get, assignmentId, { unitId }, 'Failed to assign unit');
 }
 
 function assignPilotAndUnitAction(
@@ -222,17 +267,7 @@ function assignPilotAndUnitAction(
   get: ForceGet,
 ): ForceStore['assignPilotAndUnit'] {
   return (assignmentId: string, pilotId: string, unitId: string) =>
-    assignmentAction(
-      set,
-      get,
-      () =>
-        fetch(`/api/forces/assignments/${assignmentId}`, {
-          method: 'PUT',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ pilotId, unitId }),
-        }),
-      'Failed to assign',
-    );
+    changeSlot(set, get, assignmentId, { pilotId, unitId }, 'Failed to assign');
 }
 
 function clearAssignmentAction(
@@ -247,6 +282,8 @@ function clearAssignmentAction(
         fetch(`/api/forces/assignments/${assignmentId}`, {
           method: 'DELETE',
         }),
+      (now) =>
+        holds(slotOf(now, assignmentId), { pilotId: null, unitId: null }),
       'Failed to clear assignment',
     );
 }
@@ -265,6 +302,16 @@ function swapAssignmentsAction(
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({ assignmentId1, assignmentId2 }),
         }),
+      (now, before) => {
+        const has = (id: string, other: string): boolean => {
+          const was = slotOf(before, other);
+          const { pilotId, unitId } = was ?? {};
+          return !!was && holds(slotOf(now, id), { pilotId, unitId });
+        };
+        return (
+          has(assignmentId1, assignmentId2) && has(assignmentId2, assignmentId1)
+        );
+      },
       'Failed to swap assignments',
     );
 }
@@ -274,12 +321,7 @@ function setAssignmentPositionAction(
   get: ForceGet,
 ): ForceStore['setAssignmentPosition'] {
   return (assignmentId: string, position: ForcePosition) =>
-    assignmentAction(
-      set,
-      get,
-      updateAssignmentRequest(assignmentId, { position }),
-      'Failed to set position',
-    );
+    changeSlot(set, get, assignmentId, { position }, 'Failed to set position');
 }
 
 function promoteToLeadAction(
@@ -287,10 +329,11 @@ function promoteToLeadAction(
   get: ForceGet,
 ): ForceStore['promoteToLead'] {
   return (assignmentId: string) =>
-    assignmentAction(
+    changeSlot(
       set,
       get,
-      updateAssignmentRequest(assignmentId, { position: ForcePosition.Lead }),
+      assignmentId,
+      { position: ForcePosition.Lead },
       'Failed to make lead',
     );
 }
@@ -364,7 +407,7 @@ export function createForceApiActions(
   | 'cloneForce'
 > {
   return {
-    loadForces: loadForcesAction(set, get),
+    loadForces: loadForcesAction(set),
     createForce: createForceAction(set, get),
     updateForce: updateForceAction(set, get),
     deleteForce: deleteForceAction(set, get),

@@ -84,10 +84,10 @@ describe('ContractMarketPanel', () => {
     const { rerender } = render(market('Dieron'));
     expect(
       await screen.findByTestId(`offer-start-${offer.id}`),
-    ).toHaveTextContent(/^18 days of travel from here\. Sign today/);
+    ).toHaveTextContent(/^18 days of travel, starts \d/);
     rerender(market('Terra'));
     expect(screen.getByTestId(`offer-start-${offer.id}`)).toHaveTextContent(
-      'Your company is there already, so the contract starts the day you sign.',
+      'No travel, starts the day you sign',
     );
   });
 

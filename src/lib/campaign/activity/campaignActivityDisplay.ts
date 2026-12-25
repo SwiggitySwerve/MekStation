@@ -19,14 +19,45 @@ import type {
   IActivityLogEntry,
 } from '@/types/campaign/ActivityLog';
 
+import {
+  addCampaignDays,
+  formatCampaignDate,
+} from '@/lib/campaign/campaignCalendar';
 import { formatScenarioType } from '@/lib/campaign/encounter/buildEncounterFromScenario';
 import { ACTIVITY_LOG_CATEGORIES } from '@/types/campaign/ActivityLog';
 
 export interface ICampaignActivityDisplayRow {
   readonly id: string;
   readonly campaignDay: number;
+  /** The campaign date to show; missing where only the day's number is known. */
+  readonly date?: string;
   readonly category: ActivityLogCategory;
   readonly message: string;
+}
+
+/**
+ * The date of an entry, as an ISO day. One saved without it counts from the
+ * campaign's first day, and can be a day late: a finished day was counted as
+ * the next one.
+ */
+export function activityDateOf(
+  entry: { readonly campaignDate?: string; readonly campaignDay: number },
+  start?: Date,
+): string | undefined {
+  return (
+    entry.campaignDate ??
+    (start &&
+      addCampaignDays(start, entry.campaignDay).toISOString().slice(0, 10))
+  );
+}
+
+/** The date as a row's field, or nothing. */
+function shownDate(
+  entry: Parameters<typeof activityDateOf>[0],
+  start?: Date,
+): Pick<ICampaignActivityDisplayRow, 'date'> {
+  const day = activityDateOf(entry, start);
+  return day ? { date: formatCampaignDate(new Date(day)) } : {};
 }
 
 /** The categories to choose from: the game master's only when a row has it. */
@@ -66,25 +97,29 @@ function plainMessage(message: string): string {
     );
 }
 
-/** Authoritative journal row → the four fields the surfaces render. */
+/** Authoritative journal row → the fields the surfaces render. */
 export function toCampaignActivityDisplayRow(
   entry: ICampaignActivityEntry,
+  start?: Date,
 ): ICampaignActivityDisplayRow {
   return {
     id: String(entry.ordinal),
     campaignDay: entry.campaignDay,
+    ...shownDate(entry, start),
     category: entry.category,
     message: plainMessage(entry.message),
   };
 }
 
-/** Solo FIFO row → the same four fields, dropping timestamp and payload. */
+/** Solo FIFO row → the same fields, dropping timestamp and payload. */
 function toLocalActivityDisplayRow(
   entry: IActivityLogEntry,
+  start?: Date,
 ): ICampaignActivityDisplayRow {
   return {
     id: entry.id,
     campaignDay: entry.campaignDay,
+    ...shownDate(entry, start),
     category: entry.category,
     message: plainMessage(entry.message),
   };
@@ -96,14 +131,16 @@ function toLocalActivityDisplayRow(
  */
 export function toCampaignActivityDisplayRows(
   entries: readonly ICampaignActivityEntry[],
+  start?: Date,
 ): readonly ICampaignActivityDisplayRow[] {
-  return entries.map(toCampaignActivityDisplayRow);
+  return entries.map((entry) => toCampaignActivityDisplayRow(entry, start));
 }
 
 function toLocalActivityDisplayRows(
   entries: readonly IActivityLogEntry[],
+  start?: Date,
 ): readonly ICampaignActivityDisplayRow[] {
-  return entries.map(toLocalActivityDisplayRow);
+  return entries.map((entry) => toLocalActivityDisplayRow(entry, start));
 }
 
 const RESULT = /^Contract "(.*)" fulfilled \(([A-Za-z ]+)\)$/;
@@ -152,15 +189,17 @@ function joinContractEnds(
  */
 export function displayRowsFromCampaignActivityFeed(
   feed: CampaignActivityFeedState,
+  /** The campaign's first day, from which a day's number tells its date. */
+  start?: Date,
 ): readonly ICampaignActivityDisplayRow[] {
   if (feed.source === 'local') {
-    return joinContractEnds(toLocalActivityDisplayRows(feed.entries));
+    return joinContractEnds(toLocalActivityDisplayRows(feed.entries, start));
   }
   if (
     feed.source === 'authoritative' &&
     (feed.status === 'ready' || feed.status === 'error')
   ) {
-    return joinContractEnds(toCampaignActivityDisplayRows(feed.entries));
+    return joinContractEnds(toCampaignActivityDisplayRows(feed.entries, start));
   }
   return [];
 }

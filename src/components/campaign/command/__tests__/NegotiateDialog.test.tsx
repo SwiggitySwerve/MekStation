@@ -157,22 +157,26 @@ it('brings the answer to the haggling into view', () => {
       onClose={jest.fn()}
     />
   );
-  const { rerender } = render(dialog(offer.terms));
+  const haggled = {
+    ...offer.terms,
+    haggle: {
+      kind: 'haggle',
+      negotiator: 'Ada Quill',
+      margin: -1,
+      moved: ['pay'],
+    },
+  } as unknown as typeof offer.terms;
+  const { rerender, unmount } = render(dialog(offer.terms));
   expect(scrolled).not.toHaveBeenCalled();
-  rerender(
-    dialog({
-      ...offer.terms,
-      haggle: {
-        kind: 'haggle',
-        negotiator: 'Ada Quill',
-        margin: -1,
-        moved: ['pay'],
-      },
-    } as unknown as typeof offer.terms),
-  );
+  rerender(dialog(haggled));
   const answer = 'Ada Quill haggled and the employer cut its offer: Pay.';
   expect(screen.getByRole('status')).toHaveTextContent(answer);
   expect(scrolled).toHaveBeenCalledWith(answer);
+  // Opened again later, the dialog starts at its first term.
+  scrolled.mockClear();
+  unmount();
+  render(dialog(haggled));
+  expect(scrolled).not.toHaveBeenCalled();
   delete (Element.prototype as { scrollIntoView?: unknown }).scrollIntoView;
 });
 

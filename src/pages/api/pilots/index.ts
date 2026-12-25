@@ -19,6 +19,7 @@ import {
   ICreatePilotOptions,
   PilotExperienceLevel,
 } from '@/types/pilot';
+import { isValidUUID } from '@/utils/uuid';
 
 // =============================================================================
 // Response Types
@@ -38,6 +39,8 @@ type CreateResponse = IPilotOperationResult & {
 // =============================================================================
 
 interface CreatePilotBody {
+  /** The new pilot's id, so the page can ask for them if the answer is lost. */
+  id?: unknown;
   mode: 'full' | 'template' | 'random';
   // For 'full' mode
   options?: ICreatePilotOptions;
@@ -108,6 +111,11 @@ function handleGet(
   }
 }
 
+const isNewPilotId = (id: unknown): id is string =>
+  typeof id === 'string' &&
+  id.startsWith('pilot-') &&
+  isValidUUID(id.slice('pilot-'.length));
+
 /**
  * POST /api/pilots - Create a new pilot
  */
@@ -125,6 +133,11 @@ function handlePost(
       });
     }
 
+    const { id } = body;
+    if (id !== undefined && !isNewPilotId(id)) {
+      return res.status(400).json({ error: 'Invalid pilot id' });
+    }
+
     let result: IPilotOperationResult;
 
     switch (body.mode) {
@@ -134,7 +147,7 @@ function handlePost(
             error: 'Missing required field: options (for full mode)',
           });
         }
-        result = pilotService.createPilot(body.options);
+        result = pilotService.createPilot(body.options, id);
         break;
 
       case 'template':
@@ -144,7 +157,11 @@ function handlePost(
               'Missing required fields: template, identity (for template mode)',
           });
         }
-        result = pilotService.createFromTemplate(body.template, body.identity);
+        result = pilotService.createFromTemplate(
+          body.template,
+          body.identity,
+          id,
+        );
         break;
 
       case 'random':
@@ -167,12 +184,22 @@ function handlePost(
               error: 'Invalid skills: expected numeric gunnery and piloting',
             });
           }
-          result = pilotService.createRandom(body.identity, undefined, {
-            gunnery: skills.gunnery,
-            piloting: skills.piloting,
-          });
+          result = pilotService.createRandom(
+            body.identity,
+            undefined,
+            {
+              gunnery: skills.gunnery,
+              piloting: skills.piloting,
+            },
+            id,
+          );
         } else {
-          result = pilotService.createRandom(body.identity);
+          result = pilotService.createRandom(
+            body.identity,
+            undefined,
+            undefined,
+            id,
+          );
         }
         break;
 

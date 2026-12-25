@@ -2,6 +2,7 @@ import { useEffect, useMemo, useState } from 'react';
 
 import type { IForceReference, IMapConfiguration } from '@/types/encounter';
 import type { IForce } from '@/types/force';
+import type { IBriefedAlly } from '@/utils/gameplay/forceSummaryBuilder';
 
 import { BattleConditionsControls } from '@/components/gameplay/BattleConditionsControls';
 import { MAP_RADIUS_OPTIONS } from '@/components/gameplay/generatedEncounterMap';
@@ -95,18 +96,24 @@ function useCanonicalUnitNameById(
 
 interface ForceCardProps extends SlotArrivals {
   title: string;
+  /** The force's name beside its encounter; the stored one repeats the mission. */
+  name: string | undefined;
   forceRef: IForceReference;
   force: IForce | undefined;
   side: 'player' | 'opponent';
+  /** Units the employer sends; `forceRef` counts them. */
+  allies?: readonly IBriefedAlly[];
 }
 
 export function ForceCard({
   title,
+  name,
   forceRef,
   force,
   side,
   arrivals,
   onArrivals,
+  allies = [],
 }: ForceCardProps): React.ReactElement {
   const isOpponent = side === 'opponent';
   const accentColor = isOpponent ? 'red' : 'cyan';
@@ -136,7 +143,7 @@ export function ForceCard({
             className="text-text-theme-primary font-medium"
             data-testid={`${side}-force-name`}
           >
-            {forceRef.forceName}
+            {name}
           </p>
           <p
             className="text-text-theme-muted mt-1 text-sm"
@@ -183,6 +190,23 @@ export function ForceCard({
                   />
                 </div>
               ))}
+            {allies.map(({ name, battleValue }, index) => (
+              <div
+                key={`${name}-${index}`}
+                data-testid="ally-row"
+                className="border-border-theme flex flex-wrap items-center justify-between gap-2 rounded-lg border border-dashed p-2"
+              >
+                <div className="text-text-theme-primary min-w-0 flex-1 text-sm">
+                  {name}
+                  <span className="text-text-theme-muted block text-xs">
+                    Employer, played by the computer
+                  </span>
+                </div>
+                <div className="text-text-theme-muted text-xs">
+                  {battleValue.toLocaleString()} BV
+                </div>
+              </div>
+            ))}
             {onArrivals && <ArrivalNote />}
           </div>
         ) : (

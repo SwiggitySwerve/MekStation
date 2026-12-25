@@ -7,7 +7,7 @@ import { Disclosure } from '@/components/ui/Disclosure';
 import { IconButton } from '@/components/ui/IconButton';
 
 import { ResetConfirmationDialog } from '../dialogs/ResetConfirmationDialog';
-import { ColorLegend } from '../shared/ColorLegend';
+import { ColorLegend, type ColouredItem } from '../shared/ColorLegend';
 
 export interface CriticalSlotsToolbarProps {
   readonly autoFillUnhittables: boolean;
@@ -25,7 +25,7 @@ export interface CriticalSlotsToolbarProps {
   readonly onSelectIssue?: (id: string) => void;
   readonly notice?: string;
   readonly hasMoreLocationsBelow?: boolean;
-  readonly equipmentNames?: readonly string[];
+  readonly equipment?: readonly ColouredItem[];
   /** Small muted note about the grid's arrangement, shown in the toolbar row. */
   readonly caption?: string;
 }
@@ -46,7 +46,7 @@ export function CriticalSlotsToolbar({
   onSelectIssue,
   notice,
   hasMoreLocationsBelow = false,
-  equipmentNames = [],
+  equipment = [],
   caption,
 }: CriticalSlotsToolbarProps): React.ReactElement {
   const [open, setOpen] = useState(false);
@@ -162,10 +162,7 @@ export function CriticalSlotsToolbar({
           {caption}
         </span>
       )}
-      <ColorLegend
-        className="ml-auto min-w-0"
-        equipmentNames={equipmentNames}
-      />
+      <ColorLegend className="ml-auto min-w-0" equipment={equipment} />
       <ResetConfirmationDialog
         isOpen={resetOpen}
         onClose={() => setResetOpen(false)}

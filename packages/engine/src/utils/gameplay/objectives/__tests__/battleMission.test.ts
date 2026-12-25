@@ -16,6 +16,7 @@ import { applyEvent } from '@/utils/gameplay/gameState';
 import { createHexGrid } from '@/utils/gameplay/hexGrid';
 import { hexDistance, keyToCoord } from '@/utils/gameplay/hexMath';
 
+import { CONVOY_TRUCK } from '../../convoy/convoy';
 import { battleMissionOpening } from '../battleMission';
 import { missionStanding } from '../battleMissionStanding';
 import { battleGoal } from '../crippleVictory';
@@ -184,6 +185,68 @@ it('a convoy counts its trucks alone', () => {
   expect(
     missionResult(session.currentState.mission!, 'opponent').sentence,
   ).toBe('Defeat. Your convoy did not get through.');
+});
+
+describe('a convoy to interdict', () => {
+  const TRUCKS = [0, 1, 2, 3].map((n) => `truck-${n}`);
+  const units = [
+    ...FORCE,
+    ...TRUCKS.map((id) => ({ ...pilot(id, Opponent), unitRef: CONVOY_TRUCK })),
+  ];
+  const opened = () =>
+    createGameSession(
+      {
+        mapRadius: 12,
+        turnLimit: 0,
+        victoryConditions: ['destroy_all'],
+        optionalRules: [],
+      },
+      units,
+      battleMissionOpening(
+        { kind: 'convoy', attacker: 'opponent' },
+        createHexGrid({ radius: 12 }),
+        units,
+      ),
+    );
+  const dead = { destroyed: true };
+  const away = { hasRetreated: true, retreatTargetEdge: 'south' as const };
+
+  it('asks the player for three of the four trucks, by their design', () => {
+    const { currentState } = opened();
+    expect(currentState.mission?.exit?.unitIds).toEqual(TRUCKS);
+    expect(battleGoal(currentState, 0, 'player').detail).toBe(
+      'Destroy 3 of 4 trucks before they escape over the south edge.',
+    );
+  });
+
+  it('is won by the third truck destroyed', () => {
+    let session = withUnits(opened(), { 'truck-0': dead, 'truck-1': dead });
+    expect(outcome(session)).toBeNull();
+    expect(missionStanding(session.currentState, 'player')).toBe(
+      '2/3 Destroyed',
+    );
+    session = withUnits(session, { 'truck-2': dead });
+    expect(outcome(session)?.winningSide).toBe(Player);
+  });
+
+  it('is lost with the second truck over the far edge, and only that edge', () => {
+    const one = withUnits(opened(), { 'truck-0': away });
+    expect(outcome(one)).toBeNull();
+    expect(outcome(withUnits(one, { 'truck-1': away }))?.winningSide).toBe(
+      Opponent,
+    );
+    // Trucks that flee another way have not brought anything through.
+    const back = { ...away, retreatTargetEdge: 'north' as const };
+    expect(
+      outcome(
+        withUnits(opened(), {
+          'truck-0': back,
+          'truck-1': back,
+          'truck-2': back,
+        }),
+      )?.winningSide,
+    ).toBe(Player);
+  });
 });
 
 describe('control points', () => {

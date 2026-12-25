@@ -2,6 +2,7 @@ import { cleanup, render, screen, waitFor } from '@testing-library/react';
 import React from 'react';
 
 import type { IFullUnit } from '@/services/units/CanonicalUnitService';
+import type { IContractBattle } from '@/types/campaign/ContractBattle';
 import type { IEncounter } from '@/types/encounter';
 import type { IForce } from '@/types/force';
 
@@ -12,6 +13,7 @@ import { customUnitApiService } from '@/services/units/CustomUnitApiService';
 import { getNodeCanonicalUnitService } from '@/services/units/NodeCanonicalUnitService';
 import { mapToVehicleState } from '@/services/units/unitLoaderService/vehicleMapping';
 import { useCampaignRosterStore } from '@/stores/campaign/useCampaignRosterStore';
+import { createContract } from '@/types/campaign/Mission';
 import { TerrainPreset } from '@/types/encounter';
 import { ForcePosition, ForceStatus, ForceType } from '@/types/force';
 import { Era } from '@/types/temporal/Era';
@@ -20,6 +22,8 @@ import { serializeCustomVehicleState } from '@/utils/serialization/CustomUnitSer
 
 let mockEncounter: IEncounter;
 let mockForces: IForce[];
+const mockCampaign = { id: 'camp-1', missions: new Map<string, unknown>() };
+const mockCampaignState = { campaign: mockCampaign };
 
 const encounterState = {
   getEncounter: jest.fn(() => mockEncounter),
@@ -89,7 +93,8 @@ jest.mock('@/lib/campaign/fetchAssignedDesign', () => ({
 
 jest.mock('@/stores/campaign/useCampaignStore', () => ({
   useCampaignStore: () => ({
-    getState: () => ({ campaign: { id: 'camp-1', missions: new Map() } }),
+    getState: () => mockCampaignState,
+    getInitialState: () => mockCampaignState,
     subscribe: () => () => undefined,
   }),
 }));
@@ -259,6 +264,7 @@ describe('PreBattlePage caller — assigned campaign snapshots and custom units 
     cleanup();
     globalThis.fetch = originalFetch;
     jest.restoreAllMocks();
+    mockCampaign.missions.clear();
     useCampaignRosterStore.setState({ campaignId: null, units: [] });
     resetCanonicalUnitService();
   });
@@ -308,6 +314,50 @@ describe('PreBattlePage caller — assigned campaign snapshots and custom units 
         unitSource: 'custom',
         sourceVersion: 1,
       }),
+    );
+  });
+
+  it('counts the employer’s unit on the player’s side', async () => {
+    const ownBV = calculateUnitBV(assignedSnapshotVehicle);
+    const allyBV = calculateUnitBV(opponentCustomVehicle);
+    const battle = {
+      id: 'battle-1',
+      encounterId: 'enc-1',
+      allies: [{ unitRef: 'vehicles:custom-opfor-tank', name: 'Lent Carrier' }],
+    } as unknown as IContractBattle;
+    mockCampaign.missions.set('contract-1', {
+      ...createContract({
+        id: 'contract-1',
+        name: 'Garrison',
+        employerId: 'Federated Suns',
+        targetId: 'Capellan Confederation',
+      }),
+      battles: [battle],
+    });
+    jest.mocked(fetchAssignedDesign).mockResolvedValue({
+      kind: 'bound',
+      unitSource: 'custom',
+      design: assignedSnapshotVehicle as Record<string, unknown>,
+      digest: 'c'.repeat(64),
+    });
+    jest
+      .spyOn(customUnitApiService, 'getById')
+      .mockResolvedValue(opponentCustomVehicle);
+    jest.spyOn(customUnitApiService, 'list').mockResolvedValue([]);
+
+    render(<PreBattlePage />);
+
+    const row = await screen.findByTestId('ally-row');
+    expect(row).toHaveTextContent('Lent Carrier');
+    expect(row).toHaveTextContent('Employer, played by the computer');
+    expect(row).toHaveTextContent(`${allyBV.toLocaleString()} BV`);
+    const both = (ownBV + allyBV).toLocaleString();
+    expect(
+      screen.getByTestId('force-comparison-player-totalBV'),
+    ).toHaveTextContent(both);
+    // The force card and the balance bar show the same sum.
+    expect(screen.getAllByText(both, { exact: false }).length).toBeGreaterThan(
+      2,
     );
   });
 });

@@ -116,6 +116,7 @@ jest.mock('@/utils/gameplay/forceSummaryBuilder', () => ({
   buildPreBattleForceSummaries: jest.fn(async () => ({
     playerSummary: null,
     opponentSummary: null,
+    briefedAllies: [],
   })),
 }));
 
@@ -587,6 +588,21 @@ describe('a battle of a campaign', () => {
     expect(screen.getByTestId('victory-condition-select')).toBeDisabled();
     expect(screen.getByTestId('turn-limit-input')).toBeDisabled();
     expect(screen.getByTestId('terrain-preset-select')).toBeEnabled();
+  });
+
+  it('names the forces on Pre-Battle without repeating the mission', async () => {
+    routeTo('pre-battle', 'campaignId=camp+1');
+    await renderPage(PreBattlePage, {
+      ...encounter,
+      playerForce: { ...side('own'), forceName: 'Lanterns Night Raid Lance' },
+      opponentForce: { ...side('enemy'), forceName: 'Night Raid OpFor' },
+    });
+    expect(screen.getByTestId('player-force-name')).toHaveTextContent(
+      /^Lanterns$/,
+    );
+    expect(screen.getByTestId('opponent-force-name')).toHaveTextContent(
+      /^OpFor$/,
+    );
   });
 
   it('opens the encounter instead of Pre-Battle once it is over', async () => {
