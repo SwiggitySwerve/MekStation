@@ -48,11 +48,16 @@ export interface ICampaignSyncTransport {
   sendHostIntent(intent: CampaignHostCommand): void;
   /**
    * `forPlayerId`: the game master picks for that player. `asDefault`: keep
-   * the pick that stands, if there is one.
+   * the pick that stands, if there is one. `ground`: the words for the ground
+   * the game master chose for the mission, sent with their own pick.
    */
   sendParticipation(
     participation: ICampaignParticipationPayload,
-    options?: { readonly forPlayerId?: string; readonly asDefault?: boolean },
+    options?: {
+      readonly forPlayerId?: string;
+      readonly asDefault?: boolean;
+      readonly ground?: string;
+    },
   ): void;
   onFrame(handler: CampaignSyncFrameHandler): () => void;
   onError(handler: (error: unknown) => void): () => void;
