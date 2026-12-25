@@ -101,10 +101,13 @@ export function computeDamagePercent(
 ): number | null {
   let maxPoints = 0;
   let lostPoints = 0;
+  // A limb that was blown off keeps its points, but the unit is without it.
+  const held = (points: Record<string, number>, location: string) =>
+    combatState.destroyedLocations.includes(location) ? 0 : points[location];
 
   for (const [location, max] of Object.entries(maxState.maxArmorPerLocation)) {
     if (max <= 0) continue;
-    const current = combatState.currentArmorPerLocation[location] ?? max;
+    const current = held(combatState.currentArmorPerLocation, location) ?? max;
     maxPoints += max;
     lostPoints += Math.min(max, Math.max(0, max - current));
   }
@@ -113,7 +116,8 @@ export function computeDamagePercent(
     maxState.maxStructurePerLocation,
   )) {
     if (max <= 0) continue;
-    const current = combatState.currentStructurePerLocation[location] ?? max;
+    const current =
+      held(combatState.currentStructurePerLocation, location) ?? max;
     maxPoints += max;
     lostPoints += Math.min(max, Math.max(0, max - current));
   }

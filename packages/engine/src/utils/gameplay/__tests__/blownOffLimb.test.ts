@@ -89,6 +89,11 @@ const lostLocations = (events: readonly IGameEvent[]) =>
     .filter(({ type }) => type === GameEventType.LocationDestroyed)
     .map(({ payload }) => (payload as { location: string }).location);
 
+const takenOffWhole = (events: readonly IGameEvent[]) =>
+  events
+    .filter(({ type }) => type === GameEventType.LocationDestroyed)
+    .map(({ payload }) => (payload as { blownOff?: true }).blownOff);
+
 function shootInBattle(criticalRoll: readonly [number, number]) {
   const unit = (id: string, side: GameSide) => ({
     id,
@@ -150,6 +155,7 @@ function shootInBattle(criticalRoll: readonly [number, number]) {
   return {
     target: after.currentState.units.target,
     lost: lostLocations(after.events),
+    whole: takenOffWhole(after.events),
   };
 }
 
@@ -228,6 +234,10 @@ describe('a limb blown off by a weapon critical', () => {
     const damaged = shoot([3, 4]);
     expect(damaged.lost).toEqual([]);
     expect(damaged.target.structure.left_leg).toBe(16);
+  });
+
+  it('is marked as taken off whole in a battle', () => {
+    expect(shootInBattle([6, 6]).whole).toEqual([true]);
   });
 
   it('takes its armor along when an armor-piercing round finds it', () => {

@@ -30,11 +30,7 @@ import type {
 import { isBeyondRepair } from '@/lib/finances/beyondRepair';
 import { MOTIVE_SYSTEM } from '@/types/gameplay/CampaignCondition';
 
-import {
-  BLOWN_OFF_LIMB,
-  blownOffLimbs,
-  REATTACH_LIMB_HOURS,
-} from './blownOffLimb';
+import { blownOffLimbs, blownOffName, reattachHours } from './blownOffLimb';
 import { armorPartOf, spareFor, structurePartOf } from './locationParts';
 
 /**
@@ -247,8 +243,8 @@ export function buildTicketsFromUnitState(
       unitId: state.unitId,
       kind: 'component',
       location,
-      componentName: BLOWN_OFF_LIMB,
-      expectedHours: REATTACH_LIMB_HOURS,
+      componentName: blownOffName(location),
+      expectedHours: reattachHours(location),
       partsRequired: [],
       source: 'combat',
       matchId,

@@ -1,6 +1,6 @@
 /**
- * What was left of each limb a battle blew off whole. MegaMek 48fcb2f64 keeps
- * the armor and structure of such a limb (Entity.java:13871-13892), so the
+ * What was left of each limb or head a battle blew off whole. MegaMek
+ * 48fcb2f64 keeps its armor and structure (Entity.java:13871-13892), so the
  * workshop can put it back on. Its state in the battle has none, as for a limb
  * shot to nothing, so the log is asked.
  */
@@ -11,7 +11,7 @@ import {
   type IGmCorrectionAppliedPayload,
   type ILocationDestroyedPayload,
 } from '@/types/gameplay/GameSessionInterfaces';
-import { leavesLimb } from '@/utils/gameplay/gameState/improvisedClubs';
+import { takenOffWhole } from '@/utils/gameplay/gameState/improvisedClubs';
 
 interface IPoints {
   readonly armor: number;
@@ -70,7 +70,7 @@ export function blownOffLimbs({
           set(correction.unitId, location, points);
     } else if (type === GameEventType.LocationDestroyed) {
       const loss = payload as ILocationDestroyedPayload;
-      const limb = leavesLimb(loss) && (loss.cascadedTo ?? loss.location);
+      const limb = takenOffWhole(loss);
       const left = limb && held.get(loss.unitId)?.get(limb);
       if (limb && left && left.structure > 0) {
         const limbs = off.get(loss.unitId) ?? new Map<string, IPoints>();

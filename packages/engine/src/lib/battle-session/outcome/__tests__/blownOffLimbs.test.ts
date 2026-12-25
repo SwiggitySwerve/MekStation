@@ -1,4 +1,4 @@
-/** What an outcome says is left of a limb the battle took off. */
+/** What an outcome says is left of a limb or head the battle took off. */
 import { GameSide, type IGameSession } from '@/types/gameplay';
 import {
   createDamageAppliedEvent,
@@ -62,7 +62,7 @@ const givenBack: Step = (session) =>
     } as never),
   );
 
-function armAfter(...steps: readonly Step[]) {
+function leftOf(location: string, steps: readonly Step[]) {
   const session = steps.reduce(
     (held, step) => step(held),
     startGame(
@@ -70,8 +70,8 @@ function armAfter(...steps: readonly Step[]) {
         config,
         units.map((unit) => ({
           ...unit,
-          armorByLocation: { left_torso: 12, left_arm: 10 },
-          structureByLocation: { left_torso: 12, left_arm: 8 },
+          armorByLocation: { left_torso: 12, left_arm: 10, head: 9 },
+          structureByLocation: { left_torso: 12, left_arm: 8, head: 3 },
         })),
       ),
       GameSide.Player,
@@ -81,9 +81,9 @@ function armAfter(...steps: readonly Step[]) {
     ({ unitId }) => unitId === PLAYER,
   )!;
   return [
-    delta.destroyedLocations.includes('left_arm') ? 'off' : 'on',
-    delta.armorRemaining.left_arm,
-    delta.internalsRemaining.left_arm,
+    delta.destroyedLocations.includes(location) ? 'off' : 'on',
+    delta.armorRemaining[location],
+    delta.internalsRemaining[location],
   ];
 }
 
@@ -112,5 +112,14 @@ it.each<[string, readonly Step[], (string | number)[]]>([
     ['off', 0, 0],
   ],
 ])('an arm %s', (_what, steps, left) => {
-  expect(armAfter(...steps)).toEqual(left);
+  expect(leftOf('left_arm', steps)).toEqual(left);
+});
+
+it('a head blown off after a hit', () => {
+  const steps = [
+    hit('head', 4, 3),
+    hit('head', 0, 0),
+    lost('head', { blownOff: true }),
+  ];
+  expect(leftOf('head', steps)).toEqual(['off', 4, 3]);
 });

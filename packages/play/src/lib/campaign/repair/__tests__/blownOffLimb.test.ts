@@ -18,12 +18,12 @@ import { battleCondition } from '../../battle/battleCondition';
 import { unitMaxStateFromAdapted } from '../../maxState/unitMaxStateResolver';
 import { applyUnitDelta } from '../../processors/postBattleProcessor.helpers';
 import { classifyDamageLevel } from '../../salvage/salvageEngine';
-import { BLOWN_OFF_LIMB } from '../blownOffLimb';
 import { buildTicketsFromUnitState } from '../repairQueueBuilder';
 import { subtractOutstandingRepairWork } from '../repairQueueBuilder.reconcile';
 import { applyCompletedRepair } from '../repairTicketLifecycle';
 import { correctUnitCondition } from '../unitConditionCorrection';
 
+const BLOWN_OFF_LIMB = 'Blown-Off Limb';
 const NOW = '3025-01-05T00:00:00.000Z';
 const design = adaptUnitFromData(hunchback as never);
 const limits = unitMaxStateFromAdapted('unit-1', design);
@@ -87,6 +87,19 @@ it('goes back on in three hours without a part, its laser and actuators replaced
     'Hand Actuator',
     'Medium Laser',
   ]);
+});
+
+it('takes 200 minutes when it is the head', () => {
+  const { left_arm: _arm, ...others } = WHOLE.currentStructurePerLocation;
+  const state = after({
+    ...armOff(0),
+    internalsRemaining: { ...others, left_arm: STRUCTURE },
+    destroyedLocations: ['head'],
+  });
+  const ticket = named(ticketsFor(state), 'Blown-Off Head');
+  expect(ticket).toMatchObject({ location: 'head', partsRequired: [] });
+  expect(ticket.expectedHours * 60).toBeCloseTo(200);
+  expect(repaired(state, ticket).destroyedLocations).toEqual([]);
 });
 
 it('is rebuilt when the result says nothing is left of it', () => {

@@ -27,15 +27,20 @@ function withLimbs(
 }
 
 /**
- * A blown-off arm or leg stays in the hex, as does the arm a destroyed side
- * torso takes with it (TWGameManager.java:23362-23395,
- * TWDamageManager.java:1029-1056). A limb shot to nothing does not.
+ * The limb or head that came off whole: one that was blown off, or the arm a
+ * destroyed side torso takes with it (TWGameManager.java:23362-23395,
+ * TWDamageManager.java:1029-1056). Not one that was shot to nothing.
  */
-export const leavesLimb = ({
+export const takenOffWhole = ({
   blownOff,
   cascadedTo,
-}: ILocationDestroyedPayload): boolean =>
-  !!(blownOff || cascadedTo?.endsWith('_arm'));
+  location,
+}: ILocationDestroyedPayload): string | undefined =>
+  cascadedTo?.endsWith('_arm') ? cascadedTo : blownOff && location;
+
+/** An arm or leg that came off stays in the hex; a lost head is no club. */
+const leavesLimb = (payload: ILocationDestroyedPayload): boolean =>
+  /_(arm|leg)$/.test(takenOffWhole(payload) ?? '');
 
 export function applyLimbLeftInHex(
   state: IGameState,
