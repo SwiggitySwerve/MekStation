@@ -378,6 +378,7 @@ describe('registerBuiltinProcessors', () => {
         'repair-progress',
         'dailyCosts',
         'financial',
+        'financialYear',
         'restock',
         'acquisition',
         'random-events',
@@ -401,7 +402,7 @@ describe('registerBuiltinProcessors', () => {
     registerBuiltinProcessors(campaignDayStores);
 
     const processors = getDayPipeline().getProcessors();
-    expect(processors).toHaveLength(31);
+    expect(processors).toHaveLength(32);
   });
 
   it('should register processors in correct phase order', () => {
@@ -424,7 +425,7 @@ describe('registerBuiltinProcessors', () => {
     // adds repair-progress (UNITS=500). Expected order:
     //   PERSONNEL × 5, MARKETS × 3, post-battle, salvage, repair,
     //   contracts, contract-morale (MISSIONS+10), contract-events, maintenance,
-    //   repair-progress, refit (UNITS), service (FORCES), FINANCES × 3,
+    //   repair-progress, refit (UNITS), service (FORCES), FINANCES × 4,
     //   EVENTS × 7, EVENTS+10, CLEANUP.
     expect(processors[0].phase).toBe(DayPhase.PERSONNEL);
     expect(processors[1].phase).toBe(DayPhase.PERSONNEL);
@@ -446,16 +447,17 @@ describe('registerBuiltinProcessors', () => {
     expect(processors[16].phase).toBe(DayPhase.UNITS);
     expect(processors[17].id).toBe('service');
     expect(processors[18].phase).toBe(DayPhase.FINANCES);
-    expect(processors[19].phase).toBe(DayPhase.FINANCES);
+    expect(processors[19].id).toBe('financialYear');
     expect(processors[20].phase).toBe(DayPhase.FINANCES);
-    expect(processors[21].phase).toBe(DayPhase.EVENTS);
+    expect(processors[21].phase).toBe(DayPhase.FINANCES);
     expect(processors[22].phase).toBe(DayPhase.EVENTS);
     expect(processors[23].phase).toBe(DayPhase.EVENTS);
     expect(processors[24].phase).toBe(DayPhase.EVENTS);
     expect(processors[25].phase).toBe(DayPhase.EVENTS);
     expect(processors[26].phase).toBe(DayPhase.EVENTS);
     expect(processors[27].phase).toBe(DayPhase.EVENTS);
-    expect(processors[28].phase).toBe(DayPhase.EVENTS + 10);
-    expect(processors[29].phase).toBe(DayPhase.CLEANUP);
+    expect(processors[28].phase).toBe(DayPhase.EVENTS);
+    expect(processors[29].phase).toBe(DayPhase.EVENTS + 10);
+    expect(processors[30].phase).toBe(DayPhase.CLEANUP);
   });
 });

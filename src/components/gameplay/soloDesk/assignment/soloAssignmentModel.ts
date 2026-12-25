@@ -12,7 +12,13 @@ import {
 } from '@/lib/campaign/personnel/crewTrade';
 import { canTakeSeat, crewOf } from '@/lib/campaign/personnel/pilotSeats';
 import { isRosterPilotDeployable } from '@/lib/campaign/personnel/statusRules';
-import { seatCount, seatFor } from '@/lib/campaign/personnel/vehicleCrew';
+import {
+  crewSeats,
+  seatCount,
+  seatFor,
+  seatName,
+  seatSwap,
+} from '@/lib/campaign/personnel/vehicleCrew';
 
 export interface IAssignmentOption {
   readonly value: string;
@@ -24,8 +30,17 @@ export interface IAssignmentView {
   readonly pilots: readonly IAssignmentOption[];
   /** "2 of 4 Seats Taken" for a chosen vehicle. */
   readonly seats?: string;
-  /** The people of the chosen unit when it has more than one aboard. */
-  readonly aboard: readonly IAssignmentOption[];
+  /**
+   * The people of the chosen unit when it has more than one aboard, or is a
+   * 'Mech with several seats, whose seats are named.
+   */
+  readonly aboard: readonly (IAssignmentOption & {
+    readonly seat?: string;
+    /** The swap offered to this person; none for whoever drives. */
+    readonly swap?: ReturnType<typeof seatSwap>;
+  })[];
+  /** The seats of a 'Mech nobody is named for. */
+  readonly emptySeats: readonly string[];
   /** What assigning someone to the chosen unit does. */
   readonly seat: ReturnType<typeof seatFor>;
   /** The free people of another trade than the chosen unit's, or null. */
@@ -87,8 +102,31 @@ export function buildAssignmentView(
   const otherTrades = chosen
     ? otherTradesNote(free, chosen.unit.unitName, chosen.crewRole)
     : null;
+  const named = !!chosen?.mechCrew;
   const aboard =
-    crew.length > 1 ? crew.map((id) => ({ value: id, label: nameOf(id) })) : [];
+    crew.length > 1 || named
+      ? crew.map((id, place) => ({
+          value: id,
+          label: nameOf(id),
+          ...(named && { seat: seatName(chosen, place) }),
+          swap: chosen && seatSwap(chosen.unit, chosen, place),
+        }))
+      : [];
+  const emptySeats =
+    named && crew.length > 0
+      ? Array.from({ length: crewSeats(chosen) - crew.length }, (_, index) =>
+          seatName(chosen, crew.length + index),
+        )
+      : [];
   const seats = chosen && seatCount(chosen.unit, chosen);
-  return { units, pilots, seats, aboard, seat, otherTrades, blocked };
+  return {
+    units,
+    pilots,
+    seats,
+    aboard,
+    emptySeats,
+    seat,
+    otherTrades,
+    blocked,
+  };
 }

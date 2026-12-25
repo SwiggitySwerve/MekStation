@@ -78,7 +78,8 @@ export const PRESET_FULL: IPresetDefinition = {
     useLoanSystem: true,
     turnoverCheckFrequency: 'monthly',
     useAcquisitionSystem: true,
-    useFoodAndHousing: true,
+    payForFood: true,
+    payForHousing: true,
     startingFunds: PRESET_STARTING_FUNDS[CampaignPreset.FULL],
   },
 };
