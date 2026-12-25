@@ -30,6 +30,7 @@ import { fetchCanonicalCatalogSnapshot } from '@/lib/campaign/readiness/canonica
 import { selectedRosterUnitsForLaunch } from '@/lib/campaign/readiness/missionReadinessProjection';
 import { buildEncounterDetailHref } from '@/lib/encounters/encounterRouteIdentity';
 import { syncCampaignPilotRecords } from '@/stores/campaign/campaignPilotRecords';
+import { withRoomAdvice } from '@/stores/campaign/campaignStorageFull';
 import {
   recordCoopMissionOutcome,
   recordFinishedCoopMissions,
@@ -155,7 +156,7 @@ function surfacePageLaunchFailure(
     );
     return;
   }
-  setLaunchError(failure.message);
+  setLaunchError(withRoomAdvice(failure.message));
 }
 
 /** A battle reads skills from the pilot records, so recruits must be there. */
