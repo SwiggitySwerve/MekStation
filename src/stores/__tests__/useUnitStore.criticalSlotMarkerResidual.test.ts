@@ -127,9 +127,13 @@ describe('the number of placed slots stays what the type needs: Hermes HER-1S', 
     const { store, slots, placed } = open();
     expect(store.getState().isModified).toBe(false);
     expect(placed()).toBe(28);
-    for (const item of store.getState().equipment)
-      if (item.location)
-        store.getState().clearEquipmentLocation(item.instanceId);
+    const history = getUnitEditHistory(store);
+    store.getState().resetEquipmentLocations();
+    expect(placed()).toBe(0);
+    history.getState().undo();
+    expect(placed()).toBe(28);
+    expect(history.getState().canUndo).toBe(false);
+    history.getState().redo();
     expect(placed()).toBe(0);
     expect(slots('Endo Steel (IS)')).toHaveLength(14);
     expect(slots('Ferro-Fibrous (IS)')).toHaveLength(14);
@@ -148,7 +152,6 @@ describe('the number of placed slots stays what the type needs: Hermes HER-1S', 
     unit.bulkUpdateEquipmentLocations(assignments);
     expect(placed()).toBe(28);
 
-    const history = getUnitEditHistory(store);
     while (history.getState().canUndo) history.getState().undo();
     expect(placed()).toBe(28);
     expect(store.getState().isModified).toBe(false);

@@ -14,7 +14,6 @@ import type { LocationData } from '../critical-slots';
 import { slotsToCritEntries } from '../critical-slots';
 import { buildPlacementFingerprint } from './CriticalSlotsTab.auto';
 import {
-  resetEquipmentLocations,
   runCompactAction,
   runFillAction,
   runSortAction,
@@ -96,6 +95,9 @@ export function useCriticalSlotsTabLogic({
     (s) => s.bulkUpdateEquipmentLocations,
   );
   const clearEquipmentLocation = useUnitStore((s) => s.clearEquipmentLocation);
+  const resetEquipmentLocations = useUnitStore(
+    (s) => s.resetEquipmentLocations,
+  );
 
   const autoModeSettings = useCustomizerStore((s) => s.autoModeSettings);
   const toggleAutoFillUnhittables = useCustomizerStore(
@@ -210,8 +212,8 @@ export function useCriticalSlotsTabLogic({
   );
 
   const handleReset = useCallback(() => {
-    resetEquipmentLocations(readOnly, equipment, clearEquipmentLocation);
-  }, [readOnly, equipment, clearEquipmentLocation]);
+    if (!readOnly) resetEquipmentLocations();
+  }, [readOnly, resetEquipmentLocations]);
 
   /** What every fill, compact and sort action needs. */
   const assignment = useMemo(

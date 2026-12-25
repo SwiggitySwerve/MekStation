@@ -18,7 +18,6 @@ import { wouldAssignmentsChange } from './CriticalSlotsTab.auto';
 type AssignmentBatch = ReturnType<typeof fillUnhittableSlots>['assignments'];
 type AssignmentResult = { readonly assignments: AssignmentBatch };
 type BulkUpdateEquipmentLocations = (assignments: AssignmentBatch) => void;
-type ClearEquipmentLocation = (equipmentId: string) => void;
 type AutoRunningRef = MutableRefObject<boolean>;
 
 interface AutoModeSettingsView {
@@ -57,19 +56,6 @@ function applyAssignments(
 ): void {
   if (result.assignments.length > 0) {
     bulkUpdateEquipmentLocations(result.assignments);
-  }
-}
-
-export function resetEquipmentLocations(
-  readOnly: boolean,
-  equipment: EquipmentList,
-  clearEquipmentLocation: ClearEquipmentLocation,
-): void {
-  if (readOnly) return;
-  for (const eq of equipment) {
-    if (eq.location !== undefined) {
-      clearEquipmentLocation(eq.instanceId);
-    }
   }
 }
 

@@ -22,6 +22,8 @@ export interface UnitEquipmentActions {
   ) => void;
   bulkUpdateEquipmentLocations: (updates: readonly SlotAssignment[]) => void;
   clearEquipmentLocation: (instanceId: string) => void;
+  /** Unassigns every item that may move, as one undo step. */
+  resetEquipmentLocations: () => void;
   setEquipmentRearMounted: (instanceId: string, isRearMounted: boolean) => void;
   linkAmmo: (
     weaponInstanceId: string,
