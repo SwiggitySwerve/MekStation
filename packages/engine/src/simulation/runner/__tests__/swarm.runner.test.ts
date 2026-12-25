@@ -255,6 +255,37 @@ it('is shaken off by a tank that drives on at flank speed', () => {
   expect(driven(1)).toEqual({ attached: true, left: [] });
 });
 
+it('is shaken off by a tank that stays in its hex when it plans no move', () => {
+  const stayed = (face: number) => {
+    const { context, move, of, random, state } = riding(SWARMER, TANK);
+    random.face = face;
+    jest.spyOn(context.botPlayer, 'playMovementPhase').mockReturnValue(null);
+    const after = move(state);
+    const { walkMP, runMP } = context.movementCapabilitiesByUnit.get(HOST)!;
+    const { position, facing } = state.units[HOST];
+    expect(of(GameEventType.MovementDeclared)).toEqual([
+      expect.objectContaining({
+        unitId: HOST,
+        to: position,
+        facing,
+        hexesMoved: 0,
+        movementType: MovementType.Run,
+        mpUsed: runMP - walkMP,
+        shakeOffSwarm: true,
+      }),
+    ]);
+    expect(of(GameEventType.MovementInvalid)).toEqual([]);
+    expect(after.units[HOST].position).toEqual(position);
+    expect(after.units[SQUAD].position).toEqual(position);
+    return {
+      attached: swarmHostId(after.units[SQUAD]) !== undefined,
+      left: of(GameEventType.SwarmDismounted).length,
+    };
+  };
+  expect(stayed(6)).toEqual({ attached: false, left: 1 });
+  expect(stayed(1)).toEqual({ attached: true, left: 0 });
+});
+
 it('falls with a VTOL that the fire brings down, unless it flies', () => {
   const fallen = (squad: string) => {
     const { context, of, state } = riding(squad, VTOL);
