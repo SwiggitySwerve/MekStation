@@ -14,18 +14,10 @@ import type { ICampaign } from '@/types/campaign/Campaign';
 import type { MissionStatus } from '@/types/campaign/enums/MissionStatus';
 import type { Money } from '@/types/campaign/Money';
 
-// =============================================================================
-// Constants
-// =============================================================================
-
 export {
   DEFAULT_DAILY_MAINTENANCE,
   DEFAULT_DAILY_SALARY,
 } from '@/lib/finances/FinanceService';
-
-// =============================================================================
-// Report Types
-// =============================================================================
 
 /**
  * Event describing a person who completed healing.

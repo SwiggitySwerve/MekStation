@@ -32,10 +32,6 @@
 import type { ICampaignRosterEntry } from '@/types/campaign/CampaignRosterEntry';
 import type { ICombatOutcome } from '@/types/combat/CombatOutcome';
 
-// =============================================================================
-// (a) Monotonicity across the run
-// =============================================================================
-
 /**
  * Assert no roster entry's `xp` or `campaignXpEarned` is ever lower at a
  * later day snapshot than at an earlier one (spec scenario: "XP is
@@ -87,10 +83,6 @@ export function assertXpNonDecreasing(
   }
 }
 
-// =============================================================================
-// (b) Apply-once per outcome, keyed on match id
-// =============================================================================
-
 /**
  * Assert re-publishing an already-applied outcome (same match id) and
  * processing another day left every roster entry's XP-adjacent counters
@@ -126,10 +118,6 @@ export function assertXpApplicationUnchangedByDuplicate(
     }
   }
 }
-
-// =============================================================================
-// (c) Awards match participation
-// =============================================================================
 
 /**
  * Assert one applied outcome's mission/kill counters landed exactly on

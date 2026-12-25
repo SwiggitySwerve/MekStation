@@ -7,19 +7,11 @@ import { AutoAwardCategory } from '@/types/campaign/awards/autoAwardTypes';
 import { checkAwardCriteria } from './awardCriteria';
 import { derivePilotStats } from './derivePilotStats';
 
-// =============================================================================
-// Checker Context
-// =============================================================================
-
 export interface ICheckerContext {
   readonly currentDate: string;
   /** This person's battles in this campaign since they were hired, in order. */
   readonly battles: readonly IPilotBattleRecord[];
 }
-
-// =============================================================================
-// Helper Functions
-// =============================================================================
 
 function getAwardsForCategory(
   awards: readonly IAward[],
@@ -188,10 +180,6 @@ export function checkInjuryAwards(
   );
 }
 
-// =============================================================================
-// Categories Judged From Battle Records
-// =============================================================================
-
 /** Catalog awards for an event, by the `eventType` their criteria name. */
 const BATTLE_EVENTS: Readonly<
   Record<string, (battles: readonly IPilotBattleRecord[]) => boolean>
@@ -231,10 +219,6 @@ export function checkBattleRecordAwards(
       : checkAwardCriteria(stats, award).earned;
   });
 }
-
-// =============================================================================
-// Master Dispatcher
-// =============================================================================
 
 type AwardCategoryChecker = (
   entry: ICampaignRosterEntry,

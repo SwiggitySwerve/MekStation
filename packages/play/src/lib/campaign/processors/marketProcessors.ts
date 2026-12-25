@@ -47,10 +47,6 @@ import {
   isFirstOfMonth,
 } from '../dayPipeline';
 
-// =============================================================================
-// Unit Market Processor
-// =============================================================================
-
 /**
  * Whether processing `date` draws new units, which needs the factions' tables
  * (loadStarMap).
@@ -109,10 +105,6 @@ export const unitMarketProcessor: IDayProcessor = {
   },
 };
 
-// =============================================================================
-// Personnel Market Processor
-// =============================================================================
-
 /**
  * Generates daily personnel market offers.
  *
@@ -164,10 +156,6 @@ export const personnelMarketProcessor: IDayProcessor = {
     return { events, campaign: updated };
   },
 };
-
-// =============================================================================
-// Contract Market Processor
-// =============================================================================
 
 /**
  * Whether processing `date` draws new offers, which needs the star map

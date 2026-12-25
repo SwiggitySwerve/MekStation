@@ -14,10 +14,6 @@
 
 import type { IPilot } from '@/types/pilot/PilotInterfaces';
 
-// =============================================================================
-// Pre-join helper
-// =============================================================================
-
 /**
  * Build a `Map<pilotId, IPilot>` lookup over the vault pilot list.
  *

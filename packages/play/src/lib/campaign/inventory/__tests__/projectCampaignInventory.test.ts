@@ -23,10 +23,6 @@ import { createDefaultCampaignOptions } from '@/types/campaign/createDefaultCamp
 import { CampaignPersonnelRole } from '@/types/campaign/enums/CampaignPersonnelRole';
 import { Money } from '@/types/campaign/Money';
 
-// ---------------------------------------------------------------------------
-// Fixtures
-// ---------------------------------------------------------------------------
-
 const GENERATED_AT = '3025-06-15T00:00:00.000Z';
 
 function makeCampaign(
@@ -131,10 +127,6 @@ function makeAllocation(): ISalvageAllocation {
     processed: true,
   };
 }
-
-// ---------------------------------------------------------------------------
-// Tests
-// ---------------------------------------------------------------------------
 
 describe('projectCampaignInventory', () => {
   it('projects a processed mercenary award as pending until enrollment', () => {

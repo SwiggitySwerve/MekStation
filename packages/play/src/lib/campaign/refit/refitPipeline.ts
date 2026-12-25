@@ -30,10 +30,6 @@ import {
   type ISystemPart,
 } from '../acquisition/orderableParts';
 
-// =============================================================================
-// Daily Tech-Hour Budget
-// =============================================================================
-
 /**
  * Default tech-hours a campaign's tech pool can dedicate to refit work in
  * one day.
@@ -106,10 +102,6 @@ export function cancelRefitOrder(order: IRefitOrder): IRefitOrder {
   return isOpenRefitOrder(order) ? { ...order, status: 'cancelled' } : order;
 }
 
-// =============================================================================
-// Parts To Buy
-// =============================================================================
-
 /**
  * Why the campaign cannot buy what a refit still needs, one sentence a part;
  * empty when it can. Follows MekHQ e7adc2c6f RefitPurchaseCheck.java:102-113.
@@ -134,10 +126,6 @@ export function refitPartLimits(
   ];
   return Array.from(new Set(refusals.flatMap((refusal) => refusal ?? [])));
 }
-
-// =============================================================================
-// Order Creation
-// =============================================================================
 
 /**
  * Parameters for creating a refit order.
@@ -168,10 +156,6 @@ export interface ICreateRefitOrderParams {
 export function createRefitOrder(params: ICreateRefitOrderParams): IRefitOrder {
   return { ...params, hoursCompleted: 0, status: 'proposed' };
 }
-
-// =============================================================================
-// Construction Validation Gate
-// =============================================================================
 
 /**
  * Result of attempting to advance a refit order from `proposed`.
@@ -233,10 +217,6 @@ export function advanceRefitOrder(order: IRefitOrder): IRefitAdvanceResult {
     errors: [],
   };
 }
-
-// =============================================================================
-// Hour Advancement
-// =============================================================================
 
 /**
  * Result of applying a day's tech-hours to a refit order.
