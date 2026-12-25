@@ -266,10 +266,11 @@ export class UnitLoaderService {
    */
   mapToUnitState(
     serialized: IRawSerializedUnit,
-    _isCanonical: boolean,
+    isCanonical: boolean,
     sourceDefinition?: IUnitDefinitionReference,
   ): UnitState {
     const configuration = normalizeUnitConfiguration(serialized, []);
+    const isNativeMtf = isNativeMtfWithCriticalSlots(serialized);
     const {
       equipment,
       unrecoveredCriticalSlots,
@@ -284,7 +285,8 @@ export class UnitLoaderService {
       configuration.isOmni,
       configuration,
       {
-        ignoreUnresolvedSummary: isNativeMtfWithCriticalSlots(serialized),
+        ignoreUnresolvedSummary: isNativeMtf,
+        cellsAreSource: isNativeMtf || isCanonical,
       },
     );
     const failedEquipment = resolveMechFailedEquipment(

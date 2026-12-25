@@ -88,6 +88,17 @@ describe('MTFParserHelpers', () => {
       expect(weapons[2]).toEqual({ id: 'lrm-20', location: 'CENTER_TORSO' });
     });
 
+    // The converter's ids: a second record of the item must not be named.
+    it.each([
+      ['Anti-BattleArmor Pods (B-Pods)', 'anti-battlearmor-pods-b-pods'],
+      ['Improved ATM 3', 'iatm-3'],
+      ['LRT 15', 'lrt-15'],
+    ])('gives %s the id of the unit catalog', (name, id) => {
+      expect(parseWeapons(['Weapons:1', `${name}, Left Leg`, ''])).toEqual([
+        { id, location: 'LEFT_LEG' },
+      ]);
+    });
+
     it('flags omnipod-mounted weapons and strips the suffix from the id', () => {
       const lines = ['Weapons:1', 'Medium Laser (omnipod), Right Arm', ''];
       const weapons = parseWeapons(lines);

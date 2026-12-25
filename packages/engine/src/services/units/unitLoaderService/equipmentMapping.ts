@@ -39,6 +39,8 @@ export interface IMapEquipmentOptions {
    * (`MtfFile.java:803-810,1883-1885` skips the `Weapons:` summary section).
    */
   readonly ignoreUnresolvedSummary?: boolean;
+  /** The cells hold the whole load: a native MTF file or a catalog unit. */
+  readonly cellsAreSource?: boolean;
 }
 
 export interface IMapEquipmentResult extends ICriticalSlotEquipmentResult {
@@ -172,7 +174,7 @@ export function mapEquipmentWithDiagnostics(
     unitTechBaseMode,
     unitCriticalSlots,
     tonnage,
-    !summaryReliesOnCells(keptSerialized),
+    !options?.cellsAreSource && !summaryReliesOnCells(keptSerialized),
     isOmni,
     systems,
   );
@@ -186,7 +188,8 @@ export function mapEquipmentWithDiagnostics(
  * on them for placement: a located entry without slots, as in a catalog
  * summary, which omits those installations. An empty summary, unallocated
  * entries and explicitly placed entries rely on nothing; an editor document
- * places what it lists, so cells it writes back stay source cells.
+ * places what it lists, so cells it writes back stay source cells. A native
+ * MTF file has its whole load in the cells (`cellsAreSource`).
  */
 function summaryReliesOnCells(
   serialized: readonly ISerializedEquipmentInput[],

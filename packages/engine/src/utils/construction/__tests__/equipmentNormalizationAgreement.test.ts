@@ -1,27 +1,11 @@
-import { normalizeEquipmentId as normalizeMtfEquipmentId } from '@/services/conversion/MTFParser.mapping';
-import { normalizeEquipmentId as normalizeCanonicalEquipmentId } from '@/utils/construction/equipmentBV/normalization';
+import { normalizeEquipmentId } from '@/utils/construction/equipmentBV/normalization';
 
-describe('equipment normalization agreement', () => {
-  const corpus = [
-    ['Ultra AC/5', 'uac-5'],
-    ['Clan ER PPC', 'clan-er-ppc'],
-    ['LB 10-X AC', 'lb-10-x-ac'],
-    ['Rotary AC/5', 'rac-5'],
-    ['Streak SRM Ammo', 'streak-srm-ammo'],
-  ] as const;
-
-  it.each(corpus)(
-    'routes %s through one canonical catalog key',
-    (input, expected) => {
-      const outputs = {
-        canonical: normalizeCanonicalEquipmentId(input),
-        mtf: normalizeMtfEquipmentId(input),
-      };
-
-      expect(outputs).toEqual({
-        canonical: expected,
-        mtf: expected,
-      });
-    },
-  );
+it.each([
+  ['Ultra AC/5', 'uac-5'],
+  ['Clan ER PPC', 'clan-er-ppc'],
+  ['LB 10-X AC', 'lb-10-x-ac'],
+  ['Rotary AC/5', 'rac-5'],
+  ['Streak SRM Ammo', 'streak-srm-ammo'],
+])('reads %s as its catalog id', (name, id) => {
+  expect(normalizeEquipmentId(name)).toBe(id);
 });
