@@ -12,7 +12,6 @@ import { SquadMotionType } from '@/types/unit/BaseUnitInterfaces';
 import {
   InfantryMotive,
   type IPlatoonComposition,
-  type IInfantryMP,
   MOTIVE_MP,
 } from '@/types/unit/InfantryInterfaces';
 
@@ -33,15 +32,6 @@ import { getInfantryBVWeapon } from './infantryWeaponResolver';
  */
 export function totalTroopers(composition: IPlatoonComposition): number {
   return composition.squads * composition.troopersPerSquad;
-}
-
-/**
- * Return movement points derived from motive type.
- * The store may store these as editable overrides; this is the canonical
- * source of truth before any override.
- */
-function getMotiveMP(motive: InfantryMotive): IInfantryMP {
-  return MOTIVE_MP[motive];
 }
 
 /**
@@ -145,10 +135,10 @@ export function resolveInfantryOffenseSource(
     wheeled: InfantryMotive.MECHANIZED_WHEELED,
     hover: InfantryMotive.MECHANIZED_HOVER,
   };
-  let walk = getMotiveMP(mot[mode] ?? InfantryMotive.FOOT).groundMP;
+  let walk = MOTIVE_MP[mot[mode] ?? InfantryMotive.FOOT].groundMP;
   let jump = 0;
   if (mode === 'jump' || mode === 'inf_jump')
-    jump = getMotiveMP(InfantryMotive.JUMP).jumpMP;
+    jump = MOTIVE_MP[InfantryMotive.JUMP].jumpMP;
   if (mode === 'microcopter' || mode === 'micro-copter' || mode === 'vtol')
     jump = 5;
   if (mode === 'microlite') jump = 6;

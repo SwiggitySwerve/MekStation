@@ -22,25 +22,9 @@ import {
 
 const KG_PER_TON = 1000;
 
-export interface TrooperMassBreakdown {
-  /** Armor mass (kg) */
-  readonly armorMass: number;
-  /** Manipulator mass (kg) */
-  readonly manipulatorMass: number;
-  /** Weapon mass (kg) */
-  readonly weaponMass: number;
-  /** Equipment mass (kg) */
-  readonly equipmentMass: number;
-  /** Mass of movement points beyond the first */
-  readonly movementMass: number;
-  /** Total trooper mass (kg) */
-  readonly totalMass: number;
-}
-
 export interface MassValidationResult {
   readonly isValid: boolean;
   readonly errors: readonly string[];
-  readonly breakdown: TrooperMassBreakdown;
 }
 
 /**
@@ -85,8 +69,7 @@ export function assessTrooperMass(
  *
  * Emits VAL-BA-CLASS when mass exceeds the class maximum (strict excess at
  * whole kilograms via `assessWeightCap(..., 'kilogram')`) or when the
- * measurement is non-finite. Preserves actual measured kilograms in diagnostics
- * and breakdown.
+ * measurement is non-finite. Preserves actual measured kilograms in diagnostics.
  */
 export function validateTrooperMass(
   totalMassKg: number,
@@ -111,15 +94,5 @@ export function validateTrooperMass(
     );
   }
 
-  // Placeholder breakdown — callers supply the full breakdown separately
-  const breakdown: TrooperMassBreakdown = {
-    armorMass: 0,
-    manipulatorMass: 0,
-    weaponMass: 0,
-    equipmentMass: 0,
-    movementMass: 0,
-    totalMass: totalMassKg,
-  };
-
-  return { isValid: errors.length === 0, errors, breakdown };
+  return { isValid: errors.length === 0, errors };
 }

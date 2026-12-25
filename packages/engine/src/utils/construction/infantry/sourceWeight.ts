@@ -32,6 +32,11 @@ import {
   INFANTRY_BEAST_SIZE_SPECS,
   parseInfantryMount,
 } from './infantryMounts';
+import {
+  SPEC_COMBAT_ENGINEERS,
+  SPEC_PARAMEDICS,
+  SPEC_PARATROOPS,
+} from './libraryMappingHelpers';
 
 /** Parsed BLK document fields needed to derive infantry construction mass. */
 export type InfantryBlkWeightSource = Pick<
@@ -64,11 +69,6 @@ export interface IInfantrySourceConstructionUnavailable {
 export type InfantrySourceConstructionResult =
   | IInfantrySourceConstructionAvailable
   | IInfantrySourceConstructionUnavailable;
-
-// ConvInfantry.java:106-125 at 48fcb2f64.
-const SPEC_COMBAT_ENGINEERS = 63; // bits 0..5
-const SPEC_PARAMEDICS = 1 << 8; // 256
-const SPEC_PARATROOPS = 1 << 9; // 512
 
 // BLKFile.java:289-326 at 48fcb2f64: exact suffix strip order.
 const BLK_MOUNT_TRAILING_SUFFIXES = [

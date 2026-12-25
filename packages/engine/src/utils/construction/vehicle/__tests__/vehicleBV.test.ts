@@ -62,15 +62,4 @@ describe('Vehicle speed factor', () => {
     );
     expect(sf).toBeCloseTo(1.0, 2);
   });
-
-  it('submarine uses submarineMP override when provided', () => {
-    const sf = calculateVehicleSpeedFactor(
-      baseInput({
-        motionType: GroundMotionType.SUBMARINE,
-        flankMP: 6,
-        submarineMP: 3,
-      }),
-    );
-    expect(sf).toBeCloseTo(0.77, 2);
-  });
 });

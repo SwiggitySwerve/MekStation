@@ -13,7 +13,6 @@
 
 import { formatEvent } from '@/components/gameplay/EventLogDisplay.formatters';
 import {
-  classifyEventVisibility,
   filterEventForPlayer,
   filterEventForSpectator,
 } from '@/lib/multiplayer/server/fogOfWar';
@@ -33,6 +32,7 @@ import {
   createPSRTriggeredEvent,
   createUnitFellEvent,
 } from '@/utils/gameplay/gameEvents';
+import { classifyGameEventVisibility } from '@/utils/gameplay/gameEventVisibility';
 
 const OWNER = 'pid_owner';
 const RIVAL = 'pid_rival';
@@ -139,7 +139,7 @@ function deliver(
 
 describe('fog of war: piloting history delivery', () => {
   it('classifies every piloting history event as observer-visible', () => {
-    expect(PILOTING_EVENTS.map(classifyEventVisibility)).toEqual([
+    expect(PILOTING_EVENTS.map(classifyGameEventVisibility)).toEqual([
       'observer-visible',
       'observer-visible',
       'observer-visible',

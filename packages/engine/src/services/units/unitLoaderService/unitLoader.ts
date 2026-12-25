@@ -273,7 +273,7 @@ export class UnitLoaderService {
     const {
       equipment,
       unrecoveredCriticalSlots,
-      sourceOnlyCriticalSlots,
+      sourceOnlyCriticalSlots: sourceOnlySlots,
       unresolvedEquipmentIds,
     } = mapEquipmentWithDiagnostics(
       serialized.equipment,
@@ -292,11 +292,7 @@ export class UnitLoaderService {
       unresolvedEquipmentIds,
     );
     const originalBuildYear = resolveMechOriginalBuildYear(serialized);
-    // Only a loaded source can write source-only cells back; without one
-    // every unrecovered cell stays a loss.
-    const sourceOnlySlots = configuration.bvContext
-      ? sourceOnlyCriticalSlots
-      : [];
+    // The loaded source writes these cells back, so a save does not lose them.
     const sourceOnlyKeys = new Set(
       sourceOnlySlots.map(({ location, slot }) => `${location}\0${slot}`),
     );
@@ -310,13 +306,11 @@ export class UnitLoaderService {
             configuration.techBase,
           ),
           equipment,
-          bvContext: configuration.bvContext
-            ? {
-                ...configuration.bvContext,
-                equipment,
-                ...(sourceOnlySlots.length > 0 ? { sourceOnlySlots } : {}),
-              }
-            : undefined,
+          bvContext: {
+            ...configuration.bvContext,
+            equipment,
+            ...(sourceOnlySlots.length > 0 ? { sourceOnlySlots } : {}),
+          },
         },
         { id: generateUUID(), createdAt: Date.now() },
         sourceDefinition ?? serialized.sourceDefinition,

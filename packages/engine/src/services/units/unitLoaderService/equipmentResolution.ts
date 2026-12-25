@@ -106,11 +106,8 @@ interface IEquipmentVariantCandidates {
   clanDef: IEquipmentItem | undefined;
 }
 
-function normalizeMatchKey(value: string): string {
-  return value
-    .toLowerCase()
-    .replace(/[^a-z0-9]/g, '')
-    .trim();
+export function normalizeMatchKey(value: string): string {
+  return value.toLowerCase().replace(/[^a-z0-9]/g, '');
 }
 
 function stripTechMarkersFromName(name: string): string {
@@ -161,12 +158,7 @@ function stripTechPrefixFromNormalizedKey(
     return normalized;
   }
 
-  if (hint === 'is') {
-    if (normalized.startsWith('is')) return normalized.slice(2);
-    return normalized;
-  }
-
-  return normalized;
+  return normalized.startsWith('is') ? normalized.slice(2) : normalized;
 }
 
 function resolveCandidate(
@@ -358,18 +350,6 @@ export function inferPreferredTechBaseFromCriticalSlots(
 }
 
 /**
- * Normalize an equipment ID through the catalog-backed canonical resolver.
- * Unit tech base remains in the adapter signature because callers use this
- * module as the variant-resolution boundary.
- */
-export function normalizeEquipmentId(
-  id: string,
-  _unitTechBase: TechBase,
-): string {
-  return normalizeCatalogEquipmentId(id);
-}
-
-/**
  * Tech-dependent identities (follow-up 93): the list id and the crit token of one
  * mount resolve to the pinned Java item for the unit's side. Mixed-tech units use
  * the location's Clan/IS crit marker for that item, then the side whose target a
@@ -465,13 +445,7 @@ export function resolveEquipmentId(
   if (saved) return { equipmentDef: saved, resolvedId: saved.id };
   const ammo = slots === undefined ? resolveSlotlessAmmo(id) : null;
   if (ammo) return ammo;
-  const previous = resolveLegacyEquipmentId(
-    id,
-    unitTechBase,
-    mode,
-    slots,
-    placedSlots,
-  );
+  const previous = resolveLegacyEquipmentId(id, mode, slots, placedSlots);
   const target = normalizeCatalogEquipmentId(id);
   const lookup = getEquipmentLookupService();
   // Converted slugs can lose native punctuation. The retained name may recover
@@ -508,7 +482,6 @@ export function resolveEquipmentId(
 }
 function resolveLegacyEquipmentId(
   id: string,
-  _unitTechBase: TechBase,
   unitTechBaseMode: TechBaseMode,
   locationCriticalSlots: ReadonlyArray<string | null> | undefined,
   placedSlots?: readonly number[],
