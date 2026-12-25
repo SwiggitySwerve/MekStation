@@ -610,8 +610,8 @@ describe('GameEngine', () => {
               turn,
               payload: { unitId },
             });
-            // Standing up alone costs two.
-            expect(move.mpUsed).toBeGreaterThanOrEqual(2);
+            // Standing up alone costs two, or the last one a 'Mech has.
+            expect(move.mpUsed).toBeGreaterThan(0);
           } else {
             // A failed roll is a fall before any hex is entered.
             expect(move.hexesMoved).toBe(0);
