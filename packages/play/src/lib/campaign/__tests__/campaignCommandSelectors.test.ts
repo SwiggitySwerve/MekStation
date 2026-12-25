@@ -24,12 +24,12 @@ import {
   selectActiveLoans,
   selectBalance,
   selectBillablePilotCount,
-  selectDailyCostProjection,
   selectLoans,
   selectPersonnelMarket,
   selectTransactionLedger,
   selectVisibleContractOffers,
 } from '../campaignCommandSelectors';
+import { selectDailyCostProjection } from '../dailyCostProjection';
 
 describe('campaignCommandSelectors', () => {
   describe('fresh campaign — empty projections', () => {

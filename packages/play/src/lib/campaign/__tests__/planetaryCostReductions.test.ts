@@ -9,7 +9,7 @@ import { CampaignType } from '@/types/campaign/CampaignType';
 import { MissionStatus } from '@/types/campaign/enums/MissionStatus';
 import { createContract } from '@/types/campaign/Mission';
 
-import { selectDailyCostProjection } from '../campaignCommandSelectors';
+import { selectDailyCostProjection } from '../dailyCostProjection';
 import { planetaryCostShare } from '../planetaryCostReductions';
 
 const ON = {

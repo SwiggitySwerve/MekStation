@@ -10,12 +10,10 @@ import type {
   ICombatOutcome,
 } from '@/types/combat/CombatOutcome';
 
-import {
-  selectActiveContract,
-  selectDailyCostProjection,
-} from '@/lib/campaign/campaignCommandSelectors';
+import { selectActiveContract } from '@/lib/campaign/campaignCommandSelectors';
 import { stagedContract } from '@/lib/campaign/contracts/__tests__/contractCompletion.fixtures';
 import { rememberHostedCoopMatch } from '@/lib/campaign/coop/coopCampaignAuthTokenStore';
+import { selectDailyCostProjection } from '@/lib/campaign/dailyCostProjection';
 import {
   extractForceSnapshot,
   useCampaignDashboardSummary,

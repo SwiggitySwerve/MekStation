@@ -10,7 +10,7 @@ import { MissionStatus } from '@/types/campaign/enums/MissionStatus';
 import { createContract } from '@/types/campaign/Mission';
 import { Money } from '@/types/campaign/Money';
 
-import { selectDailyCostProjection } from '../../campaignCommandSelectors';
+import { selectDailyCostProjection } from '../../dailyCostProjection';
 import { processDailyCosts } from '../../dailyCostsProcessing';
 import { createMaintenanceProcessor } from '../maintenanceProcessor';
 

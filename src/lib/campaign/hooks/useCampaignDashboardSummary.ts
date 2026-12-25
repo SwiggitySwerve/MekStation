@@ -28,9 +28,9 @@ import { campaignDaysBetween } from '@/lib/campaign/campaignCalendar';
 import {
   selectActiveContract,
   selectBillablePilotCount,
-  selectDailyCostProjection,
 } from '@/lib/campaign/campaignCommandSelectors';
 import { campaignDay } from '@/lib/campaign/contracts/contractBattles';
+import { selectDailyCostProjection } from '@/lib/campaign/dailyCostProjection';
 import { battlesAwaitingAnswer } from '@/lib/campaign/dayWarnings';
 import { useHostsCoopSession } from '@/lib/campaign/hooks/useHostsCoopSession';
 import { isRosterPilotRecovering } from '@/lib/campaign/personnel/statusRules';

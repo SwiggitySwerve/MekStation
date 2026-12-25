@@ -15,7 +15,7 @@ import { usedPriceShare } from '@/types/campaign/options/usedPrices';
 import { allCampaignOptionSections } from '@/types/campaign/options/workingOptions';
 import { PartQuality } from '@/types/campaign/quality/PartQuality';
 
-import { selectDailyCostProjection } from '../../campaignCommandSelectors';
+import { selectDailyCostProjection } from '../../dailyCostProjection';
 import { processDailyCosts } from '../../dailyCostsProcessing';
 import { unitMaxStateFromAdapted } from '../../maxState/unitMaxStateResolver';
 import { unitNewPrice } from '../../maxState/unitNewPrice';

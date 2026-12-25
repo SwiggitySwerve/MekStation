@@ -10,7 +10,7 @@ import { unitRunningCosts } from '@/lib/unit-cost/runningCosts';
 import { createCampaign } from '@/types/campaign/Campaign';
 import { Money } from '@/types/campaign/Money';
 
-import { selectDailyCostProjection } from '../campaignCommandSelectors';
+import { selectDailyCostProjection } from '../dailyCostProjection';
 import { processDailyCosts } from '../dailyCostsProcessing';
 import { createDailyCostsProcessor } from '../processors/dailyCostsProcessor';
 import { useCampaignRosterStore } from './campaignDayStores.test-helpers';

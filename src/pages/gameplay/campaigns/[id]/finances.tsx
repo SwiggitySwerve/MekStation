@@ -14,9 +14,9 @@ import {
   selectActiveLoans,
   selectBalance,
   selectBillablePilotCount,
-  selectDailyCostProjection,
   selectTransactionLedger,
 } from '@/lib/campaign/campaignCommandSelectors';
+import { selectDailyCostProjection } from '@/lib/campaign/dailyCostProjection';
 import {
   CampaignPageFrameFromShell,
   getLoadedCampaign,
