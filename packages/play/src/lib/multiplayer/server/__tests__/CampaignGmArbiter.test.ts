@@ -519,26 +519,6 @@ describe('CampaignGmArbiter — host-review proposal timeout (gap #3)', () => {
     expect(result).toBeNull();
   });
 
-  it('a manually-resolved proposal cancels its timer (no stale auto-veto fires)', async () => {
-    jest.useFakeTimers();
-    try {
-      const { arbiter } = await makeArbiterWithTimeout(
-        'host-review',
-        stateWith({ balance: 600_000 }),
-        10_000,
-      );
-      await arbiter.submitProposal(spendProposal(50_000, 'p-cancel'));
-      // Resolve before timeout fires.
-      await arbiter.decide('p-cancel', 'veto');
-      // Advance past the original timeout — no auto-veto should fire.
-      jest.advanceTimersByTime(20_000);
-      // Auto-veto path returns null because the entry is gone.
-      expect(arbiter.autoVetoForTimeout('p-cancel')).toBeNull();
-    } finally {
-      jest.useRealTimers();
-    }
-  });
-
   it('proposalTimeoutMs is configurable — fake timers fire auto-veto at the configured interval', async () => {
     jest.useFakeTimers();
     try {

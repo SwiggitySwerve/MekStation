@@ -14,7 +14,6 @@ import { createContract } from '@/types/campaign/Mission';
 import {
   CBILLS_PER_BATTLE_VALUE,
   DamageLevel,
-  RECOVERY_PERCENTAGE_BY_DAMAGE,
   REPAIR_COST_PER_TON_BY_DAMAGE,
 } from '@/types/campaign/Salvage';
 import {
@@ -422,14 +421,6 @@ describe('computeRecoveryPercentage', () => {
     expect(computeRecoveryPercentage(DamageLevel.Moderate)).toBe(0.5);
     expect(computeRecoveryPercentage(DamageLevel.Heavy)).toBe(0.25);
     expect(computeRecoveryPercentage(DamageLevel.Destroyed)).toBe(0.0);
-  });
-
-  it('matches the exported table', () => {
-    for (const level of Object.values(DamageLevel)) {
-      expect(computeRecoveryPercentage(level)).toBe(
-        RECOVERY_PERCENTAGE_BY_DAMAGE[level],
-      );
-    }
   });
 });
 

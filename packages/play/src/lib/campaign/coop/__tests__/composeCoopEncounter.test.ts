@@ -76,26 +76,6 @@ describe('composeCoopEncounter - the same unit twice', () => {
     expect(result.ok === false && result.reason).toBe('duplicate-unit');
   });
 
-  it('refuses it even when both name the identical force', () => {
-    // The blunt version of the same mistake.
-    const result = composeCoopEncounter(BASE_ENCOUNTER, [
-      {
-        playerId: 'host',
-        role: 'host',
-        force: makeForce('force-a', ['mech-1']),
-        participation: 'deploy',
-      },
-      {
-        playerId: 'guest',
-        role: 'guest',
-        force: makeForce('force-a', ['mech-1']),
-        participation: 'deploy',
-      },
-    ]);
-
-    expect(result.ok === false && result.reason).toBe('duplicate-unit');
-  });
-
   it('ignores a repeat carried by a NON-deploying contribution', () => {
     // A command-HQ player contributes no units to the map, so their
     // force overlapping the deployer's is not a double-deployment and

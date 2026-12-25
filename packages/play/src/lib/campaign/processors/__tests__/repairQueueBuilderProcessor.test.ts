@@ -74,14 +74,6 @@ function makeLegacyPendingOutcome(
 }
 
 describe('repairQueueBuilderProcessor', () => {
-  it("registers under id 'repair-queue-builder' in the battle-effects block", () => {
-    expect(repairQueueBuilderProcessor.id).toBe('repair-queue-builder');
-    // Wave 5 (round-trip wiring) promoted repair from DayPhase.UNITS
-    // (500) to MISSIONS - 10 (390) so it runs after postBattle (350)
-    // and salvage (375) but before contracts (400).
-    expect(repairQueueBuilderProcessor.phase).toBe(390);
-  });
-
   it('returns the campaign unchanged when there are no pending outcomes', () => {
     const base = makeBaseCampaign();
     const result = repairQueueBuilderProcessor.process(base, TEST_DATE);

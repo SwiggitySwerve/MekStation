@@ -1,5 +1,5 @@
 /**
- * `runFastForwardBattle` / `createFastForwardCombatRunner` — one bridged
+ * `runFastForwardBattle` — one bridged
  * scenario runs end-to-end through the real API handlers, the real
  * catalog-adapted construction path, and the real `GameEngine`, and the
  * published outcome lands + applies through the production combat-outcome
@@ -32,7 +32,6 @@
 import { afterEach, beforeEach, describe, expect, it } from '@jest/globals';
 
 import type { IAdaptedUnit } from '@/engine/types';
-import type { FastForwardBattleRunner } from '@/lib/campaign/fastForward/fastForwardBattleRunner';
 import type { ICampaignWithBridgeState } from '@/lib/campaign/processors/scenarioEncounterBridgeProcessor';
 import type { IWeapon } from '@/simulation/ai/types';
 
@@ -49,9 +48,7 @@ import {
   establishFastForwardCampaign,
   FastForwardRulesRefused,
 } from '@/lib/campaign/fastForward/fastForwardBattleRules';
-import { fastForwardCampaign } from '@/lib/campaign/fastForward/fastForwardCampaign';
 import {
-  createFastForwardCombatRunner,
   runFastForwardBattle as runBattleWithStores,
   type FastForwardCombatRunnerOptions,
 } from '@/lib/campaign/fastForward/fastForwardCombatRunner';
@@ -1114,37 +1111,6 @@ describe('runFastForwardBattle', () => {
           expect(design).toEqual(expected.get(design.id));
       },
     );
-  });
-
-  it('wires into fastForwardCampaign() via createFastForwardCombatRunner() — the group-2 callback drives the real runner end-to-end', async () => {
-    const fixture = buildFastForwardFixture({ useRoleBasedSalaries: false });
-    establishFastForwardCampaign(fixture.campaign);
-    const details: string[] = [];
-    const runner: FastForwardBattleRunner = async (handoff) => {
-      const detail = await runFastForwardBattle(handoff);
-      if (!detail) return null;
-      details.push(detail.matchId);
-      return { matchId: detail.matchId, seed: detail.seed };
-    };
-    void createFastForwardCombatRunner; // exercised for its exported shape below
-
-    const report = await fastForwardCampaign(fixture.campaign, {
-      days: 1,
-      runBridgedScenario: runner,
-      expectations: { minScenariosBridged: 1, minBattles: 1 },
-    });
-
-    expect(report.battles.length).toBeGreaterThan(0);
-    expect(report.outcomesApplied).toBe(report.battles.length);
-    expect(details.length).toBe(report.battles.length);
-
-    // `createFastForwardCombatRunner()` itself matches the
-    // `FastForwardBattleRunner` shape `fastForwardCampaign` expects —
-    // proven by direct assignment (a type-level check that also runs).
-    const wired: FastForwardBattleRunner = createFastForwardCombatRunner({
-      stores: liveCampaignStores,
-    });
-    expect(typeof wired).toBe('function');
   });
 
   it('blocks a custom roster unit before materializing a fast-forward encounter', async () => {

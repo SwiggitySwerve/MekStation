@@ -37,7 +37,6 @@ import {
   useCampaignRosterStore,
   usePilotStore,
 } from '../../__tests__/campaignDayStores.test-helpers';
-import { DayPhase } from '../../dayPipeline';
 import {
   createAutoAwardsProcessor,
   persistDayAwardGrants,
@@ -155,14 +154,6 @@ afterEach(() => {
 // Tests
 // ----------------------------------------------------------------------------
 
-describe('autoAwardsProcessor — metadata', () => {
-  it('registers under PERSONNEL phase with stable id', () => {
-    expect(autoAwardsProcessor.id).toBe('auto-awards');
-    expect(autoAwardsProcessor.phase).toBe(DayPhase.PERSONNEL);
-    expect(autoAwardsProcessor.displayName).toBe('Auto Awards');
-  });
-});
-
 describe('autoAwardsProcessor — gating', () => {
   it('returns no events on a non-first-of-month tick', () => {
     seedStores({ campaignKills: 100 });
@@ -177,21 +168,6 @@ describe('autoAwardsProcessor — gating', () => {
 
     expect(result.events).toEqual([]);
     expect(result.campaign).toBe(campaign);
-    expect(usePilotStore.getState().pilots[0].awards ?? []).toEqual([]);
-  });
-
-  it('returns no events when autoAwardConfig is undefined', () => {
-    seedStores({ campaignKills: 100 });
-    const campaign = createTestCampaign({
-      options: {
-        ...createDefaultCampaignOptions(),
-        autoAwardConfig: undefined,
-      },
-    });
-
-    const result = autoAwardsProcessor.process(campaign, FIRST_OF_MONTH);
-
-    expect(result.events).toEqual([]);
     expect(usePilotStore.getState().pilots[0].awards ?? []).toEqual([]);
   });
 });

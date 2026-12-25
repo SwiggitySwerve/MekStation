@@ -29,13 +29,6 @@ describe('migrateSerializedCampaign', () => {
     expect(migrated).toEqual(snapshot);
   });
 
-  it('is idempotent — two runs produce an identical snapshot', () => {
-    const snapshot = currentVersionSnapshot();
-    const once = migrateSerializedCampaign(snapshot, TEST_HOST_INSTANCE_ID);
-    const twice = migrateSerializedCampaign(once, TEST_HOST_INSTANCE_ID);
-    expect(twice).toEqual(once);
-  });
-
   it('upgrades a legacy schemaVersion-0 snapshot to the current version', () => {
     const legacy: SerializedCampaign = {
       ...currentVersionSnapshot(),

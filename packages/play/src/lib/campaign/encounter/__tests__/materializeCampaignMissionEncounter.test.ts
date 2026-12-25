@@ -671,7 +671,6 @@ describe('materializeCampaignMissionEncounter', () => {
         rosterUnitId: 'wizard-unit-4',
       },
     ]);
-    expect(calls.at(-2)).toBeDefined();
     expect(requestBody(calls.at(-2)!)).toEqual({ forceId: 'force-1' });
     expect(requestBody(calls.at(-1)!)).toEqual({ forceId: 'force-2' });
     expect(getCapturedDiagnostics()).toEqual(

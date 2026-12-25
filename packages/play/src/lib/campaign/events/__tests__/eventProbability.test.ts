@@ -47,13 +47,6 @@ describe('eventProbability', () => {
   // ===========================================================================
 
   describe('selectRandomEvent', () => {
-    it('selects deterministically with seeded random', () => {
-      const random = createSeededRandom(42);
-      const events = ['a', 'b', 'c', 'd', 'e'];
-      const result = selectRandomEvent(events, random);
-      expect(events).toContain(result);
-    });
-
     it('returns the only element from single-element array', () => {
       const random = () => 0.5;
       expect(selectRandomEvent(['only'], random)).toBe('only');

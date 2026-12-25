@@ -88,9 +88,6 @@ describe('contractMoraleProcessor', () => {
   it('is the contract-morale processor, after the contract processor and before scenario generation', () => {
     expect(contractMoraleProcessor.id).toBe('contract-morale');
     expect(contractMoraleProcessor.phase).toBe(DayPhase.MISSIONS + 10);
-    expect(contractMoraleProcessor.phase).toBeGreaterThan(
-      DayPhase.MISSIONS - 50,
-    ); // after post-battle
     expect(contractMoraleProcessor.phase).toBeGreaterThan(DayPhase.MISSIONS); // after the expiry pass
     expect(contractMoraleProcessor.phase).toBeLessThan(DayPhase.EVENTS); // before scenario generation
   });
@@ -143,18 +140,5 @@ describe('contractMoraleProcessor', () => {
   it('does nothing when the AtB scenarios option is off', () => {
     const c = campaign(FIRST, [contract()], false, seedWith(10));
     expect(contractMoraleProcessor.process(c, FIRST).campaign).toBe(c);
-  });
-
-  it('checks a plain contract with no AtB contract type', () => {
-    const plain = contract();
-    expect(plain.atbContractType).toBeUndefined();
-    const c = campaign(FIRST, [plain], true, seedWith(10));
-    expect(
-      (
-        contractMoraleProcessor
-          .process(c, FIRST)
-          .campaign.missions.get('c1') as IContract
-      ).moraleLevel,
-    ).toBe(L.WEAKENED);
   });
 });

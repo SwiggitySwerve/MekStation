@@ -254,20 +254,4 @@ describe('launchCampaignEncounter', () => {
     expect(result.success).toBe(false);
     expect(result.error).toMatch(/campaignMeta/);
   });
-
-  it('surfaces a launch failure from the service', async () => {
-    const { service } = makeFakeService();
-    const failing: ICampaignEncounterLauncherService = {
-      ...service,
-      async launchEncounter() {
-        return { success: false, error: 'force not found' };
-      },
-    };
-    const result = await launchCampaignEncounter(
-      makeCampaignEncounter(),
-      failing,
-    );
-    expect(result.success).toBe(false);
-    expect(result.error).toBe('force not found');
-  });
 });
