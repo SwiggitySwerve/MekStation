@@ -16,6 +16,7 @@ import {
   isSplittable,
   splitPartners,
 } from '@/utils/construction/slotOperations/splitAllocation';
+import { mountedJumpJetWeight } from '@/utils/equipment/jumpJetUtils';
 import { itemAt } from '@/utils/indexed';
 
 import type {
@@ -134,7 +135,14 @@ export function restoreCriticalSlotEquipmentWithDiagnostics(
         : undefined;
     return {
       ...restored,
-      ...(sizing ? { weight: sizing.weight } : {}),
+      weight:
+        sizing?.weight ??
+        (tonnage === undefined
+          ? restored.weight
+          : mountedJumpJetWeight(
+              { id: restored.equipmentId, weight: restored.weight },
+              tonnage,
+            )),
       criticalSlots: entries(sizing?.criticalSlots ?? restored.criticalSlots),
     };
   });

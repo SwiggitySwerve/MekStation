@@ -75,6 +75,7 @@ describe('when the tech base of the engine alone changes', () => {
 describe.each([
   [JumpJetType.STANDARD, 5, 3],
   [JumpJetType.IMPROVED, 8, 5],
+  [JumpJetType.PROTOTYPE_IMPROVED, 8, 5],
 ])('%s jump jets', (type, before, after) => {
   it('lose the jump MP a smaller engine does not allow', () => {
     const store = newStore();
@@ -170,6 +171,26 @@ describe('the jump of a stock design', () => {
       change(store);
       expect(jumpOf(store)).toEqual([jumpMP, tons]);
     });
+  });
+
+  it('drops prototype improved jets to the run MP and keeps their type', () => {
+    const store = stockStore(
+      '3-succession-wars/standard/Super-Griffin GRF-2N-X',
+    );
+    setWalk(store, 3);
+    // Run 5: one critical slot and, as standard jets, one ton each.
+    expect(jumpOf(store)).toEqual([5, 5]);
+    const jets = store
+      .getState()
+      .equipment.filter(({ name }) => /jump jet/i.test(name));
+    expect(
+      jets.map(({ equipmentId, weight, criticalSlots }) => [
+        equipmentId,
+        weight,
+        criticalSlots,
+      ]),
+    ).toEqual(Array(5).fill(['prototype-improved-jump-jet', 1, 1]));
+    expect(store.getState().jumpJetType).toBe(JumpJetType.PROTOTYPE_IMPROVED);
   });
 
   it('stays with a faster engine', () => {
