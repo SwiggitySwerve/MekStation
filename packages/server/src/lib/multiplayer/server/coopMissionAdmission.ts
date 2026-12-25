@@ -37,6 +37,7 @@ import { openBattles } from '@/lib/campaign/contracts/contractBattles';
 import { COOP_MISSION_UNIT_LIMIT } from '@/lib/campaign/coop/coopMissionMatchConfig';
 import { whyCampaignUnitStaysHome } from '@/lib/campaign/coop/missionForces';
 import {
+  enemyEquipmentOf,
   missionBattleTerms,
   selectBattleOpponents,
 } from '@/lib/campaign/encounter/battleOpponents';
@@ -486,6 +487,7 @@ export function admitCoopMission(
         stored,
         campaign.record.body.currentDate,
       ),
+    equipment: enemyEquipmentOf(stored),
     playerBV,
     playerUnits: owners.size,
     canFight: opponentCanFight(body.config?.environmentalConditions),

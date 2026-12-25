@@ -36,7 +36,7 @@ it is and no build that does not know it acts on it.
   success; full pay for no fighting is what the option is there to end.
 - **The enemy** is sized at launch: the saved percentage of the units the player
   sends (`selectBattleOpponents`), from the enemy faction's table where there is
-  one. The percentage is the difficulty option times 85 to 120%, plus 5 points
+  one, at the contract's equipment rating. The percentage is the difficulty option times 85 to 120%, plus 5 points
   for each level of enemy morale (our own rule).
 - **An engagement of the player's own** can still be launched while no battle is
   open, and counts like any other.
@@ -49,6 +49,10 @@ it is and no build that does not know it acts on it.
   worse enemy breaks more easily and an Elite one less; minor powers, rebels,
   pirates and mercenaries break more easily, Clans less. A contract from before
   keeps 0. A follow-up keeps the skill of the contract it came from.
+- **The enemy's equipment** (same file) is rated with it, F to A\*, except that
+  attacking adds nothing and a Clan has no floor. A better rating draws newer and
+  rarer designs, not a stronger force: that is still sized by Battle Value. A
+  contract from before meets an ordinary force: C, or a Clan's front line.
 
 Solo operations close after one battle and keep the old rules.
 

@@ -22,6 +22,7 @@ import {
   soloFormationFor,
 } from '@/lib/campaign/battle/soloDeploymentCapacity';
 import {
+  enemyEquipmentOf,
   missionBattleTerms,
   selectBattleOpponents,
 } from '@/lib/campaign/encounter/battleOpponents';
@@ -123,12 +124,10 @@ function opponentUnits(
   // As many as still fit the map; the player's own count does already.
   let unitLimit = player.length;
   while (!soloDeploymentCapacityError(unitLimit + 1, radius)) unitLimit += 1;
+  const mission = body.missions.find(([id]) => id === missionId)?.[1];
   return selectBattleOpponents({
-    battle: missionBattleTerms(
-      missionId,
-      body.missions.find(([id]) => id === missionId)?.[1],
-      body.currentDate,
-    ),
+    battle: missionBattleTerms(missionId, mission, body.currentDate),
+    equipment: enemyEquipmentOf(mission),
     playerBV: fieldedBattleValue(campaignId, player),
     playerUnits: player.length,
     unitLimit,

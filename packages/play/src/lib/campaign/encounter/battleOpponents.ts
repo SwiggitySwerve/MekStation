@@ -33,8 +33,16 @@ export function missionBattleTerms(
   };
 }
 
+/** How well equipped a mission's enemy is; undefined for an ordinary one. */
+export const enemyEquipmentOf = (
+  mission: IMission | undefined,
+): number | undefined =>
+  mission && isContract(mission) ? mission.enemyEquipment : undefined;
+
+/** Needs `loadStarMap`, and `loadRatedForces` for an enemy with a rating. */
 export function selectBattleOpponents({
   battle,
+  equipment,
   playerBV,
   playerUnits,
   unitLimit = MAX_UNITS,
@@ -45,6 +53,8 @@ export function selectBattleOpponents({
     IContractBattle,
     'id' | 'enemy' | 'strengthPercent' | 'offeredOn'
   >;
+  /** `enemyEquipmentOf` the mission. */
+  readonly equipment: number | undefined;
   readonly playerBV: number;
   readonly playerUnits: number;
   /** The most units the map can hold, where that is fewer than a company. */
@@ -56,8 +66,8 @@ export function selectBattleOpponents({
   const target = (playerBV * battle.strengthPercent) / 100;
   const year = Number(battle.offeredOn.slice(0, 4));
   const fielded = (faction: string) =>
-    fieldedUnitTable(faction, year).entries.filter(({ sourceUnitId }) =>
-      canFight(sourceUnitId),
+    fieldedUnitTable(faction, year, equipment).entries.filter(
+      ({ sourceUnitId }) => canFight(sourceUnitId),
     );
   const table = { entries: fielded(battle.enemy) };
   const random = new SeededRandom(stableStringHash(`${seed}:${battle.id}`));
