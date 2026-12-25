@@ -2,7 +2,7 @@ import { type IUnitGameState, MovementType } from '@/types/gameplay';
 
 import type { IEligibilityContext } from './eligibilityContext';
 
-import { swarmHostId } from '../battlearmor/swarm';
+import { targetIsSwarmingInfantryOnAttacker } from '../battlearmor/swarm';
 import { chainWhipInputFields } from '../chainWhipHold';
 import { buildDefaultComponentDamageState } from '../componentDamage';
 import { paysForSpotting } from '../designatorMarkers';
@@ -23,26 +23,6 @@ import {
 } from './unitState';
 
 export type EligibilityBaseInput = Omit<IPhysicalAttackInput, 'attackType'>;
-
-function canonicalBrushOffTargetUnitType(
-  unit: IUnitGameState,
-): string | undefined {
-  if (unit.combatState?.kind === 'squad') return 'battlearmor';
-  return unit.unitType?.toLowerCase().replace(/[^a-z0-9]/g, '');
-}
-
-function targetIsSwarmingInfantryOnAttacker(
-  attackerId: string,
-  target: IUnitGameState,
-): boolean {
-  if (target.isSwarming !== true) return false;
-
-  const canonical = canonicalBrushOffTargetUnitType(target);
-  if (canonical !== 'infantry' && canonical !== 'battlearmor') return false;
-
-  const hostId = swarmHostId(target);
-  return hostId === undefined || hostId === attackerId;
-}
 
 function attackerAirborneVtolOrWige(
   attacker: IUnitGameState,

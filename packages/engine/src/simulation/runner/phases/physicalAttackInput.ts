@@ -1,7 +1,12 @@
 import type { IGameState, IHexGrid } from '@/types/gameplay';
 
+import { targetIsSwarmingInfantryOnAttacker } from '@/utils/gameplay/battlearmor/swarm';
 import { chainWhipInputFields } from '@/utils/gameplay/chainWhipHold';
 import { calculateFiringArc } from '@/utils/gameplay/firingArc';
+import {
+  isTargetDirectlyBehindFeet,
+  terrainAtPosition,
+} from '@/utils/gameplay/gameSessionPhysicalSupport';
 import { resolveWeaponsFiredForPhysicalAttack } from '@/utils/gameplay/gameSessionPhysicalWeaponUsage';
 import { hexDistance } from '@/utils/gameplay/hexMath';
 import { hasNativeHitTable } from '@/utils/gameplay/nativeAttackHitEvents';
@@ -27,6 +32,7 @@ import { hasMagneticClaws } from '@/utils/gameplay/physicalAttacks/unitState';
 import { raisedShieldArms } from '@/utils/gameplay/shields';
 import { waterDepthAtPosition } from '@/utils/gameplay/waterDepth';
 
+import type { PhysicalAttackUnit } from './physicalAttackResolutionTypes';
 import type { PhysicalAttackSelection } from './physicalAttackSelection';
 
 import {
@@ -37,13 +43,8 @@ import { elevationDifferenceBetween } from './physicalAttackDisplacement';
 import {
   armForPhysicalLimb,
   defaultPhysicalAttackLimb,
-  targetDirectlyBehindFeet,
   targetHasBrushOffINarcPods,
-  targetIsSwarmingInfantryOnAttacker,
-  terrainAtPosition,
 } from './physicalAttackHelpers';
-
-type PhysicalAttackUnit = IGameState['units'][string];
 
 interface BuiltPhysicalAttackInput {
   readonly attackInput: IPhysicalAttackInput;
@@ -165,7 +166,7 @@ export function buildPhysicalAttackInput(options: {
         unit.facing,
         target.position,
       ),
-      targetDirectlyBehindFeet: targetDirectlyBehindFeet(unit, target),
+      targetDirectlyBehindFeet: isTargetDirectlyBehindFeet(unit, target),
       isUnderwater: isPhysicalAttackUnderwater(grid, unit, target),
       attackerWaterDepth: physicalAttackWaterDepth(grid, unit),
       targetWaterDepth: physicalAttackWaterDepth(grid, target),
