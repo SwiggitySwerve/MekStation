@@ -2,7 +2,7 @@ import { CapitalArc } from '@/types/unit/CapitalShipInterfaces';
 import { calculateBattleValueForUnit } from '@/utils/construction/battleValueCalculations';
 import { contractUnitToBVUnit } from '@/utils/construction/contractBVUnitAdapter';
 
-import { resolveDropShipMountBV } from '../dropShipMountBV';
+import { resolveLargeAerospaceMountBV } from '../dropShipMountBV';
 import { calculateLargeAerospaceFirePool } from '../largeAerospaceFirePool';
 
 describe('DropShip raw mount valuation (MegaMek 48fcb2f64)', () => {
@@ -58,7 +58,7 @@ describe('DropShip raw mount valuation (MegaMek 48fcb2f64)', () => {
       offensive: 2339.75,
       final: 3972,
     });
-    const result = resolveDropShipMountBV(mounts);
+    const result = resolveLargeAerospaceMountBV(mounts);
     expect(result.unresolved).toEqual([]);
     expect(
       calculateLargeAerospaceFirePool({
@@ -74,7 +74,7 @@ describe('DropShip raw mount valuation (MegaMek 48fcb2f64)', () => {
   });
 
   it('counts bay-start weapons once and routes rear side weapons into aft arcs', () => {
-    const result = resolveDropShipMountBV([
+    const result = resolveLargeAerospaceMountBV([
       { equipmentId: 'b-ppc', location: 'NOSE' },
       { equipmentId: 'r-b-large-laser', location: 'LEFT_SIDE' },
       { equipmentId: 'r-medium-laser', location: 'RIGHT_SIDE' },
@@ -97,7 +97,7 @@ describe('DropShip raw mount valuation (MegaMek 48fcb2f64)', () => {
   });
 
   it('uses native integer multi-ton ratios, preserves depleted ammo and caps within arcs', () => {
-    const result = resolveDropShipMountBV([
+    const result = resolveLargeAerospaceMountBV([
       { equipmentId: 'b-autocannon-5', location: 'NOSE' },
       { equipmentId: 'is-ammo-ac-5:39', location: 'NOSE' },
       { equipmentId: 'is-ammo-ac-5:0', location: 'NOSE' },
@@ -123,7 +123,7 @@ describe('DropShip raw mount valuation (MegaMek 48fcb2f64)', () => {
   ])(
     'values %i AC/5 shots at %i before the excessive-ammo cap',
     (shots, bv) => {
-      const result = resolveDropShipMountBV([
+      const result = resolveLargeAerospaceMountBV([
         { equipmentId: `is-ammo-ac-5:${shots}`, location: 'NOSE' },
       ]);
       expect(result.unresolved).toEqual([]);
@@ -143,13 +143,13 @@ describe('DropShip raw mount valuation (MegaMek 48fcb2f64)', () => {
     ];
     const before = JSON.stringify(mounts);
     expect(
-      resolveDropShipMountBV(mounts).unresolved.map((x) => x.mountIndex),
+      resolveLargeAerospaceMountBV(mounts).unresolved.map((x) => x.mountIndex),
     ).toEqual([1, 2, 3, 4, 5, 6]);
     expect(JSON.stringify(mounts)).toBe(before);
   });
 
   it('excludes represented defensive equipment and AMS ammo from offensive facts', () => {
-    const result = resolveDropShipMountBV([
+    const result = resolveLargeAerospaceMountBV([
       { equipmentId: 'b-ISAntiMissileSystem', location: 'NOSE' },
       { equipmentId: 'ISAMS Ammo:240', location: 'NOSE' },
       { equipmentId: 'ISGuardianECMSuite', location: 'HULL' },

@@ -481,21 +481,3 @@ export function createUnitValidationRuleResult(
     executionTime,
   };
 }
-
-/**
- * Helper to create a passing rule result
- */
-export function createPassingResult(
-  ruleId: string,
-  ruleName: string,
-  executionTime: number = 0,
-): IUnitValidationRuleResult {
-  return createUnitValidationRuleResult(
-    ruleId,
-    ruleName,
-    [],
-    [],
-    [],
-    executionTime,
-  );
-}

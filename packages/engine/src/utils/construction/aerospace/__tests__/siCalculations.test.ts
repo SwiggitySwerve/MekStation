@@ -8,12 +8,7 @@
 
 import { AerospaceSubType } from '@/types/unit/AerospaceInterfaces';
 
-import {
-  defaultSI,
-  maxSI,
-  siExtraWeightTons,
-  siWeightCost,
-} from '../siCalculations';
+import { defaultSI, maxSI, siWeightCost } from '../siCalculations';
 
 describe('defaultSI (ceil(tonnage / 10))', () => {
   it('returns 1 for the smallest fighters (≤10 t)', () => {
@@ -64,10 +59,5 @@ describe('siWeightCost (extra-only formula)', () => {
     expect(siWeightCost(12, 100)).toBe(10);
     // 50 t default 5; +1 SI = 6; cost = 1 × 5 × 0.5 = 2.5 t
     expect(siWeightCost(6, 50)).toBe(2.5);
-  });
-
-  it('siExtraWeightTons mirrors siWeightCost (only the extra portion is charged)', () => {
-    expect(siExtraWeightTons(12, 100)).toBe(siWeightCost(12, 100));
-    expect(siExtraWeightTons(5, 50)).toBe(0);
   });
 });

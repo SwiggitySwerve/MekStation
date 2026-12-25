@@ -518,12 +518,3 @@ export function isEncounter(obj: unknown): obj is IEncounter {
     Array.isArray(enc.victoryConditions)
   );
 }
-
-/**
- * Type guard for IVictoryCondition.
- */
-export function isVictoryCondition(obj: unknown): obj is IVictoryCondition {
-  if (typeof obj !== 'object' || obj === null) return false;
-  const vc = obj as IVictoryCondition;
-  return typeof vc.type === 'string';
-}

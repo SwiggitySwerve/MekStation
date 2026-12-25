@@ -218,6 +218,11 @@ describe('/api/vault/sign', () => {
       expect(data.bundle.metadata.description).toBe('Test bundle');
       expect(data.bundle.metadata.tags).toEqual(['test']);
       expect(data.bundle.signature).toBe('mock-signature-base64');
+      // The importer verifies exactly this string.
+      expect(mockSignMessage).toHaveBeenCalledWith(
+        JSON.stringify(data.bundle.metadata) + data.bundle.payload,
+        mockUnlockedIdentity,
+      );
       expect(data.suggestedFilename).toBeDefined();
       expect(data.suggestedFilename).toContain('.mekbundle');
     });

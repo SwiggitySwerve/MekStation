@@ -8,9 +8,7 @@ import React from 'react';
 import {
   SkeletonInput,
   SkeletonSelect,
-  SkeletonNumberInput,
   SkeletonText,
-  SkeletonButton,
   SkeletonFormSection,
 } from '@/components/common/SkeletonLoader';
 
@@ -69,32 +67,6 @@ describe('SkeletonSelect', () => {
   });
 });
 
-describe('SkeletonNumberInput', () => {
-  it('should render with default props', () => {
-    const { container } = render(<SkeletonNumberInput />);
-
-    // Should have the input and step controls container
-    const wrapper = container.firstChild as HTMLElement;
-    expect(wrapper).toHaveClass('flex');
-    expect(wrapper).toHaveClass('items-center');
-  });
-
-  it('should apply custom width to input', () => {
-    const { container } = render(<SkeletonNumberInput width="w-32" />);
-
-    const input = container.querySelector('.w-32');
-    expect(input).toBeInTheDocument();
-  });
-
-  it('should render step controls', () => {
-    const { container } = render(<SkeletonNumberInput />);
-
-    // Should have step up/down buttons
-    const stepControls = container.querySelectorAll('.flex-col > div');
-    expect(stepControls.length).toBeGreaterThanOrEqual(2);
-  });
-});
-
 describe('SkeletonText', () => {
   it('should render with default props', () => {
     const { container } = render(<SkeletonText />);
@@ -116,37 +88,6 @@ describe('SkeletonText', () => {
 
     const skeleton = container.firstChild as HTMLElement;
     expect(skeleton).toHaveClass('text-skeleton');
-  });
-});
-
-describe('SkeletonButton', () => {
-  it('should render with default props', () => {
-    const { container } = render(<SkeletonButton />);
-
-    const skeleton = container.firstChild as HTMLElement;
-    expect(skeleton).toHaveClass('w-full');
-    expect(skeleton).toHaveClass('animate-pulse');
-  });
-
-  it('should apply custom width', () => {
-    const { container } = render(<SkeletonButton width="w-32" />);
-
-    const skeleton = container.firstChild as HTMLElement;
-    expect(skeleton).toHaveClass('w-32');
-  });
-
-  it('should apply custom className', () => {
-    const { container } = render(<SkeletonButton className="btn-skeleton" />);
-
-    const skeleton = container.firstChild as HTMLElement;
-    expect(skeleton).toHaveClass('btn-skeleton');
-  });
-
-  it('should have correct height', () => {
-    const { container } = render(<SkeletonButton />);
-
-    const skeleton = container.firstChild as HTMLElement;
-    expect(skeleton).toHaveStyle({ height: '32px' });
   });
 });
 
@@ -201,7 +142,7 @@ describe('SkeletonFormSection', () => {
       <SkeletonFormSection title="Loading Form">
         <SkeletonInput />
         <SkeletonSelect />
-        <SkeletonButton />
+        <SkeletonText />
       </SkeletonFormSection>,
     );
 
@@ -217,11 +158,9 @@ describe('Skeleton animation', () => {
     const { container: c1 } = render(<SkeletonInput />);
     const { container: c2 } = render(<SkeletonSelect />);
     const { container: c4 } = render(<SkeletonText />);
-    const { container: c5 } = render(<SkeletonButton />);
 
     expect(c1.firstChild as HTMLElement).toHaveClass('animate-pulse');
     expect(c2.firstChild as HTMLElement).toHaveClass('animate-pulse');
     expect(c4.firstChild as HTMLElement).toHaveClass('animate-pulse');
-    expect(c5.firstChild as HTMLElement).toHaveClass('animate-pulse');
   });
 });
