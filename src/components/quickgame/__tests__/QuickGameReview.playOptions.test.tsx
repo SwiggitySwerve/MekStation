@@ -85,7 +85,10 @@ const mockQuickGameState = {
       totalBV: 1041,
       totalTonnage: 50,
     },
-    scenarioConfig: {} as { enemyFaction?: string },
+    scenarioConfig: {} as {
+      enemyFaction?: string;
+      scenarioType?: 'ConvoyEscort';
+    },
     scenario: {
       opFor: {
         units: [],
@@ -191,6 +194,17 @@ describe('QuickGameReview play options', () => {
         'After turn 10 the battle is a draw if both sides still stand.',
       ),
     ).toBeInTheDocument();
+  });
+
+  it('shows the convoy trucks and how the mission is won', () => {
+    mockQuickGameState.game.scenarioConfig.scenarioType = 'ConvoyEscort';
+    render(<QuickGameReview />);
+    delete mockQuickGameState.game.scenarioConfig.scenarioType;
+
+    expect(screen.getByText('4 Convoy Trucks')).toBeInTheDocument();
+    expect(screen.getByText('Escort the Convoy')).toBeInTheDocument();
+    expect(screen.getByText(/3 of them must leave/)).toBeInTheDocument();
+    expect(screen.queryByText(/a draw if both sides/)).not.toBeInTheDocument();
   });
 
   it('starts auto-resolve only from the explicit user action', () => {

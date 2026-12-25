@@ -75,16 +75,14 @@ export const BIOWARE_SPAS: readonly ISPADefinition[] = [
   }),
   bioware({
     id: 'cyber_imp_audio',
-    missingSystem: 'sensors',
     displayName: 'Sensory Implant: Enhanced Audio',
-    description: 'Functions as a 2-hex active probe for infantry detection.',
+    description: 'Infantry: the platoon has an active probe of 2 hexes.',
     pipelines: ['sensors'],
   }),
   bioware({
     id: 'cyber_imp_visual',
-    missingSystem: 'sensors',
     displayName: 'Sensory Implant: IR/EM Optical',
-    description: 'Functions as a 2-hex active probe for infantry.',
+    description: 'Infantry: the platoon has an active probe of 2 hexes.',
     pipelines: ['sensors'],
   }),
   bioware({
@@ -108,7 +106,8 @@ export const BIOWARE_SPAS: readonly ISPADefinition[] = [
   bioware({
     id: 'comm_implant',
     displayName: 'Cybernetic Comm Implant',
-    description: '-1 LRM spotting; -1 mine spotting.',
+    description:
+      'As a spotter, 1 less on the roll of indirect LRM fire. Infantry with it sets mines off on a roll 1 higher.',
     pipelines: ['to-hit'],
   }),
   bioware({

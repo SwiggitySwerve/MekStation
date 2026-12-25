@@ -10,6 +10,7 @@ import type { CriticalSlotManifest } from '@/utils/gameplay/criticalHitResolutio
 
 import type { EngineType } from '../construction/EngineType';
 import type { SPAUnitType } from '../pilot/SPADesignation';
+import type { AerospaceArc } from '../unit/AerospaceArcTypes';
 import type { GroundMotionType } from '../unit/BaseUnitInterfaces';
 import type { TurretType } from '../unit/VehicleInterfaces';
 import type { IAmmoConstructionInit } from './AmmoTypes';
@@ -154,6 +155,12 @@ export interface IWeaponFirepower {
   readonly longRange: number;
   /** The ammunition it draws on; absent when it needs none. */
   readonly ammoType?: string;
+  /**
+   * An aircraft's gun only: its name and the arc it is mounted in, which a
+   * weapon critical needs to pick and explode it.
+   */
+  readonly name?: string;
+  readonly arc?: AerospaceArc;
 }
 
 /**
@@ -162,6 +169,11 @@ export interface IWeaponFirepower {
 export interface IGameUnit {
   /** Development opening only. Construction values below remain full maxima. */
   readonly campaignCondition?: CampaignCondition;
+  /**
+   * The turn this unit joins the battle; absent for one there from the start.
+   * Recorded openings only. Owner: `utils/gameplay/reinforcements.ts`.
+   */
+  readonly arrivesOnTurn?: number;
   /** Set only by a campaign with fatigue on (`CrewFatigue.ts`). */
   readonly crewFatigue?: ICrewFatigue;
   /** Unit ID */
@@ -225,6 +237,7 @@ export interface IGameUnit {
   readonly hasTSM?: boolean;
   readonly hasIndustrialTSM?: IUnitGameState['hasIndustrialTSM'];
   readonly hasIndustrialStructure?: IUnitGameState['hasIndustrialStructure'];
+  readonly standsWithoutHeat?: IUnitGameState['standsWithoutHeat'];
   /** MASC construction flag; active use is represented separately. */
   readonly hasMASC?: boolean;
   /** Supercharger construction flag; active use is represented separately. */
@@ -278,6 +291,10 @@ export interface IGameUnit {
   readonly designatedUnitType?: SPAUnitType;
   /** Unit and weapon quirk ids copied into combat state for modifier resolution. */
   readonly unitQuirks?: readonly string[];
+  /** Set on the unit whose pilot leads the force and rolls its initiative. */
+  readonly commandsForce?: true;
+  /** Set on a Clan unit with Improved Sensors, which reach a hex farther. */
+  readonly clanSensors?: true;
   readonly weaponQuirks?: Readonly<Record<string, readonly string[]>>;
   /**
    * Explicit source-backed per-unit HQ initiative bonus. MegaMek takes the
@@ -328,6 +345,8 @@ export interface IGameUnit {
   readonly hasStealthArmor?: IUnitGameState['hasStealthArmor'];
   readonly hasBlueShield?: IUnitGameState['hasBlueShield'];
   readonly hasRadicalHeatSinks?: IUnitGameState['hasRadicalHeatSinks'];
+  readonly hasSearchlight?: IUnitGameState['hasSearchlight'];
+  readonly terrainGear?: IUnitGameState['terrainGear'];
   readonly capacitorWeaponIds?: IUnitGameState['capacitorWeaponIds'];
   readonly ecmSuites?: IUnitGameState['ecmSuites'];
   readonly activeProbes?: IUnitGameState['activeProbes'];
@@ -378,6 +397,7 @@ export interface IGameUnit {
    * into interactive game sessions. Missing keys mean no CASE protection.
    */
   readonly caseProtection?: Readonly<Record<string, 'case' | 'case_ii'>>;
+  readonly autoEject?: IUnitGameState['autoEject'];
   /**
    * Construction-side `UnitType` (BattleMech / Aerospace / Infantry / Battle
    * Armor / ProtoMech / Vehicle / etc.). Per `wire-combat-behavior-dispatch`
@@ -507,6 +527,8 @@ export interface IGameUnit {
     readonly armorByArc: import('@/utils/gameplay/aerospace/state').IAerospaceArcArmor;
     readonly heatSinks: number;
     readonly fuelPoints: number;
+    /** A conventional fighter without a fusion engine burns half. */
+    readonly fuelRate?: 0.5;
     readonly safeThrust: number;
     readonly maxThrust: number;
     /** Initial altitude band; defaults to `1` (airborne) when omitted. */
@@ -519,8 +541,17 @@ export interface IGameUnit {
     readonly airborneState?: import('@/utils/gameplay/aerospace/state').AerospaceAirborneState;
     /** Dogfight opponent if the scenario starts mid-engagement. */
     readonly dogfightWith?: string;
+    /** A small craft that hovers instead of flying forwards. */
+    readonly spheroid?: true;
+    /** Bombs it can be loaded with; absent for none. */
+    readonly bombCapacity?: number;
   };
   readonly infantryInit?: import('@/types/unit/PersonnelInterfaces').IInfantry;
+  /**
+   * Altitude at the start of a squad or platoon that may land: 1 flying.
+   * Absent in a battle recorded before it, and for units that cannot land.
+   */
+  readonly infantryAltitude?: number;
   readonly protoMechInit?: {
     readonly chassisType: import('@/types/unit/ProtoMechInterfaces').ProtoChassis;
     readonly hasMainGun: boolean;

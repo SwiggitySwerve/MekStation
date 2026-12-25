@@ -5,16 +5,25 @@ import { z } from 'zod';
 
 import type { InteractiveSession } from '@/engine/InteractiveSession';
 
-import { GamePhase, GameStatus, type IGameSession } from '@/types/gameplay';
+import {
+  GamePhase,
+  type GameSide,
+  GameStatus,
+  type IGameSession,
+} from '@/types/gameplay';
 import { MovementType } from '@/types/gameplay/HexGridInterfaces';
 import {
   ActivateMovementEnhancementIntentSchema,
   AdvancePhaseIntentSchema,
+  ChangeAltitudeIntentSchema,
   AttackIntentSchema,
   HexAttackIntentSchema,
+  BombIntentSchema,
+  StrafeIntentSchema,
   ClearTurretJamIntentSchema,
   ClearWeaponJamIntentSchema,
   ConcedeIntentSchema,
+  DeclareResultIntentSchema,
   MoveIntentSchema,
   PassIntentSchema,
   PhysicalIntentSchema,
@@ -22,6 +31,7 @@ import {
   SwitchStealthArmorIntentSchema,
   SwitchEquipmentIntentSchema,
   UnitOrderIntentSchema,
+  FlyIntentSchema,
   C3NetworkIntentSchema,
 } from '@/types/multiplayer/Protocol';
 import { chooseC3Network } from '@/utils/gameplay/c3Network/order';
@@ -31,6 +41,10 @@ import {
   GameplayActionRefused as CampaignActionRefused,
 } from '@/utils/gameplay/gameSessionActivation';
 import { mayOrderMovementEnhancement } from '@/utils/gameplay/movement/movementBoosterState';
+import {
+  customResultRefusal,
+  type VictoryWinner,
+} from '@/utils/gameplay/objectives/customVictory';
 import { phaseOfMeleeOrder } from '@/utils/gameplay/physicalTiming';
 import { spotRefusal } from '@/utils/gameplay/spotRefusal';
 import {
@@ -50,18 +64,24 @@ export const campaignActionSchema = z.discriminatedUnion('kind', [
   }).strict(),
   AttackIntentSchema.strict(),
   HexAttackIntentSchema.strict(),
+  StrafeIntentSchema.strict(),
+  BombIntentSchema.strict(),
   PhysicalIntentSchema.strict(),
   RequestSpotIntentSchema.strict(),
   AdvancePhaseIntentSchema.strict(),
   ConcedeIntentSchema.strict(),
+  DeclareResultIntentSchema.strict(),
   PassIntentSchema.strict(),
   ClearTurretJamIntentSchema.strict(),
   ClearWeaponJamIntentSchema.strict(),
   SwitchStealthArmorIntentSchema.strict(),
   SwitchEquipmentIntentSchema.strict(),
   UnitOrderIntentSchema.strict(),
+  FlyIntentSchema.strict(),
   C3NetworkIntentSchema.strict(),
   ActivateMovementEnhancementIntentSchema.strict(),
+  // The engine refuses an order the unit may not give.
+  ChangeAltitudeIntentSchema.strict(),
 ]);
 
 export type CampaignAction = z.infer<typeof campaignActionSchema>;
@@ -93,6 +113,15 @@ export function parseCampaignAction(
   const action = parsed.data;
   const active = campaignActivation(session);
   if (action.kind === 'Concede') return action;
+  if (action.kind === 'DeclareResult') {
+    const refusal = customResultRefusal(
+      session.currentState,
+      action.side as GameSide | undefined,
+      action.winner as VictoryWinner | null,
+    );
+    if (refusal) throw new CampaignActionRefused(refusal);
+    return action;
+  }
   // Not part of an activation: any of the side's units may be chosen.
   if (action.kind === 'ChooseC3Network') {
     if (chooseC3Network(session, action.unitId, action.peerId) === session)
@@ -116,9 +145,15 @@ export function parseCampaignAction(
     throw new CampaignActionRefused('Expected the active campaign unit');
   const { phase, units } = session.currentState;
   if (
-    ((action.kind === 'Attack' || action.kind === 'HexAttack') &&
+    ((action.kind === 'Attack' ||
+      action.kind === 'HexAttack' ||
+      action.kind === 'Strafe' ||
+      action.kind === 'Bomb') &&
       phase !== GamePhase.WeaponAttack) ||
-    (action.kind === 'Move' && phase !== GamePhase.Movement) ||
+    ((action.kind === 'Move' ||
+      action.kind === 'Fly' ||
+      action.kind === 'ChangeAltitude') &&
+      phase !== GamePhase.Movement) ||
     (action.kind === 'Physical' &&
       phase !== phaseOfMeleeOrder(action.attackType))
   )

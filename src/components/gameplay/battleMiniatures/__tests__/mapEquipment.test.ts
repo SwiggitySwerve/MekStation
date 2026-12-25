@@ -17,10 +17,10 @@ type Mode = 'hosted' | 'campaign' | 'local';
 type Profiles = 'both' | 'own' | 'other' | 'none';
 type Current = 'kept' | 'swapped' | 'missing';
 
-const ids: Record<GameSide, string> = {
+const ids = {
   [GameSide.Player]: 'player-unit',
   [GameSide.Opponent]: 'opponent-unit',
-};
+} as Record<GameSide, string>;
 const other = (side: GameSide) =>
   side === GameSide.Player ? GameSide.Opponent : GameSide.Player;
 
@@ -53,7 +53,10 @@ function session(current: Current, fogOfWar?: boolean): IGameSession {
   } as unknown as IGameSession;
 }
 
-const tonnage = { [GameSide.Player]: 80, [GameSide.Opponent]: 20 };
+const tonnage = { [GameSide.Player]: 80, [GameSide.Opponent]: 20 } as Record<
+  GameSide,
+  number
+>;
 
 function source(
   mode: Mode,

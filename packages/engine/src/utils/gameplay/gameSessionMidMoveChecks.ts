@@ -30,6 +30,7 @@ import type { IPlannedMovementCheck } from './movement/vehicleControlChecks';
 import { fallOnUnitEvents } from './fallOnUnit';
 import { createPSRTriggeredEvent } from './gameEvents';
 import { createMovementInterruptedEvent } from './gameEvents/movementInterrupted';
+import { stayingBack } from './gameSessionBackingCheck';
 import { appendEvent } from './gameSessionEvents';
 import { slidingAfter } from './gameSessionMekSkid';
 import { resolvePSRNow } from './gameSessionPSRResolution';
@@ -257,7 +258,7 @@ export const MID_MOVE_CHECK_HANDLERS: Partial<
 > = {
   [PSRTrigger.EnteringWater]: rollWhereMet,
   [PSRTrigger.EnteringRubble]: rollWhereMet,
-  [PSRTrigger.BackwardLevelChange]: rollWhereMet,
+  [PSRTrigger.BackwardLevelChange]: stayingBack(rollWhereMet, walkedTo),
   [PSRTrigger.MovingOnIce]: rollWhereMet,
   [PSRTrigger.SwampBogDown]: rollWhereMet,
   [PSRTrigger.BuildingCollapse]: rollWhereMet,

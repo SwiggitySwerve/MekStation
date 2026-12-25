@@ -21,6 +21,7 @@ import { buildMissionReadinessProjection } from '@/lib/campaign/readiness/missio
 import { useAssignedDesignAdmissions } from '@/lib/campaign/readiness/useAssignedDesignAdmissions';
 import { useCombatCatalog } from '@/lib/campaign/readiness/useCombatCatalog';
 import { useReadinessAuthority } from '@/lib/campaign/readiness/useReadinessAuthority';
+import { refitWait } from '@/lib/campaign/refit/refitDelivery';
 import { orderRefund } from '@/lib/campaign/repair/orderPayment';
 import * as CampaignShell from '@/pages-modules/gameplay/campaigns/campaignPageShell';
 import { listCampaignSavedDesigns } from '@/services/units/listCampaignSavedDesigns';
@@ -296,6 +297,7 @@ export default function MechBayPage(): React.ReactElement {
       )}
       <RefitOrdersPanel
         key={campaign.id}
+        waitFor={(orderId) => refitWait(campaign, orderId)}
         orders={campaign.refitOrders ?? []}
         unitNames={new Map(units.map((u) => [u.unitId, u.unitName]))}
         readOnly={campaign.coopSession?.mode === 'guest'}

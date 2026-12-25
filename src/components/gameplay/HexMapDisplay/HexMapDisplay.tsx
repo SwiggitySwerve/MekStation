@@ -132,7 +132,11 @@ export function HexMapDisplay(props: HexMapDisplayProps): React.ReactElement {
     [tacticalMapProjectionLookup, props.waypoints?.legs],
   );
   usePausedSvgAnimations(interaction.svgRef, boardOverridden);
-  const layerAvailability = useLayerAvailability(objectives, orderedTokens);
+  const layerAvailability = useLayerAvailability(
+    objectives,
+    orderedTokens,
+    props.mission,
+  );
 
   const paintKey = !boardOverridden && (
     <MapPaintKey
@@ -317,6 +321,9 @@ export function HexMapDisplay(props: HexMapDisplayProps): React.ReactElement {
                 orderedTokens={orderedTokens}
                 friendlySide={friendlySide}
                 minefields={props.combatState?.minefields}
+                mission={props.mission}
+                radius={props.radius}
+                spectator={props.spectator}
                 hexTerrain={props.hexTerrain}
               />
 
@@ -353,6 +360,7 @@ export function HexMapDisplay(props: HexMapDisplayProps): React.ReactElement {
                 viewerSide={props.spectator ? null : friendlySide}
                 controlInsets={interaction.controlInsets}
                 waypoints={props.waypoints}
+                traces={props.movementTraces}
                 tokens={tokens}
                 moving={movementAnimationsByUnit}
                 targetUnitId={props.targetUnitId}

@@ -39,6 +39,7 @@ import { defaultSeats, type IMatchSeat } from '@/types/multiplayer/Lobby';
 
 import { InMemoryMatchStore } from '../InMemoryMatchStore';
 import { ServerMatchHost, type IMatchSocket } from '../ServerMatchHost';
+import { recordOnHost } from './viewerHead.test-helpers';
 
 function sealedDeclaration(
   type: GameEventType.MovementDeclared | GameEventType.AttackDeclared,
@@ -553,6 +554,7 @@ describe('fog containment at the combat host', () => {
       60,
     );
     await store.appendEvent(matchId, declaration);
+    recordOnHost(host, declaration);
     const original = store.getMatchMeta.bind(store);
     let calls = 0;
     const read = jest
@@ -591,6 +593,7 @@ describe('fog containment at the combat host', () => {
       host.highestSeq() + 1,
     );
     await store.appendEvent(matchId, declaration);
+    recordOnHost(host, declaration);
     for (const viewer of ['pid_host', 'pid_opp', 'pid_watcher']) {
       const live = makeSocket();
       host.attachSocket(live, viewer);

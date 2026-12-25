@@ -347,10 +347,14 @@ export interface IMovementCapability {
   readonly walkOnly?: true;
   /** The battle's gravity, unless it is 1 G. `getMaxMP` applies it. */
   readonly gravity?: number;
-  /** MP lost to thin air or extreme temperature. `getMaxMP` takes it off. */
+  /** MP lost to thin air, wind or extreme temperature. `getMaxMP` takes it off. */
   readonly conditionsMPLost?: number;
+  /** Jumping MP a platoon loses to the wind, after gravity. */
+  readonly windJumpMPLost?: number;
+  /** The unit's searchlight is on: no darkness MP but in pitch black. */
+  readonly searchlightOn?: true;
   /** The battle's air, where not standard: a partial wing lifts less. */
-  readonly atmosphere?: 'thin' | 'trace' | 'vacuum';
+  readonly atmosphere?: 'high' | 'thin' | 'trace' | 'vacuum';
   /** Walking MP */
   readonly walkMP: number;
   /**
@@ -358,6 +362,13 @@ export interface IMovementCapability {
    * spent on a step that does not lead from water to water.
    */
   readonly landMP?: number;
+  /**
+   * Ground MP of a squad or platoon whose `walkMP` is what it flies on and
+   * that may land (see `squadFlight.ts`).
+   */
+  readonly landedMP?: number;
+  /** Set while such a squad is on the ground. */
+  readonly landed?: true;
   /** Running MP (calculated: ceil(walkMP * 1.5), less 1 for hardened legs) */
   readonly runMP: number;
   /** Hardened leg armor: run and sprint MP are 1 lower, after any booster. */

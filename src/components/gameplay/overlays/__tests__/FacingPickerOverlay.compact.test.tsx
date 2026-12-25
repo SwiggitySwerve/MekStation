@@ -328,3 +328,34 @@ describe('FacingPickerOverlay compact bubble', () => {
     expect(screen.queryByRole('button', { name: 'Turn left' })).toBeNull();
   });
 });
+
+it('names a turn while prone and its next step, and takes it back', () => {
+  const onCancel = jest.fn();
+  const toggleTurning = jest.fn();
+  const picker = (mp: number, speedChosen: boolean) => (
+    <FacingPickerOverlay
+      anchorHex={HEX}
+      inPlace
+      proneTurn={{ mp, speedChosen, onCancel }}
+      selected={Facing.North}
+      onSelect={jest.fn()}
+    />
+  );
+  const surface = compact({ turning: true, toggleTurning });
+  const show = (node: React.ReactElement) => (
+    <BattleSurface.Provider value={surface}>{node}</BattleSurface.Provider>
+  );
+  const { rerender } = render(show(picker(0, false)));
+  const note = screen.getByRole('status');
+  expect(note).toHaveTextContent('Turn While ProneChoose a facing');
+  rerender(show(picker(1, false)));
+  expect(note).toHaveTextContent('1 MP. Choose a speed');
+  rerender(show(picker(1, true)));
+  expect(note).toHaveTextContent(/1 MP$/);
+
+  fireEvent.click(
+    screen.getByRole('button', { name: 'Cancel Turn While Prone' }),
+  );
+  expect(onCancel).toHaveBeenCalledTimes(1);
+  expect(toggleTurning).toHaveBeenCalledTimes(1);
+});

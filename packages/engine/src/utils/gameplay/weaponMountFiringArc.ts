@@ -45,9 +45,12 @@ import {
   type IWeaponIdentityCandidate,
 } from './criticalWeaponManifestStatus';
 import { calculateFiringArc, recordedTorsoTwistFacing } from './firingArc';
-import { determineArc } from './firingArcs';
+import { angleOffFacing, determineArc } from './firingArcs';
 import { hexEquals } from './hexMath';
-import { isLegMountedWeaponLocation } from './hullDownRestrictions';
+import {
+  isLegMountedWeaponLocation,
+  normalizeWeaponMountLocation,
+} from './hullDownRestrictions';
 import { canFireInSameHex } from './infantry/ranged';
 import { frontTurretFacingOf } from './vehicleFiringArc';
 import { weaponMountCoversTargetArc } from './weaponMountArcs';
@@ -60,6 +63,8 @@ export interface IAttackerArcContext {
   readonly secondaryFacing?: Facing;
   /** Turned directional torso mounts, in hexsides, by weapon id. */
   readonly mountFacings?: Readonly<Record<string, number>>;
+  /** A 'Mech's arms are flipped to the rear (`armFlip.ts`). */
+  readonly armsFlipped?: boolean;
   /** A dual-turret vehicle's front turret. */
   readonly frontTurretFacing?: Facing;
   /** A saved battle's label; only read when `secondaryFacing` is absent. */
@@ -142,6 +147,34 @@ function normalizeUnitTypeKey(
   return normalized.length > 0 ? normalized : undefined;
 }
 
+/** A previewed twist would bring flipped arms forward (`armFlip.ts`). */
+export function armsHeld(
+  unit: {
+    readonly armsFlipped?: boolean;
+    readonly facing: Facing;
+    readonly secondaryFacing?: Facing;
+  },
+  composedTwist?: Facing | null,
+): Pick<IAttackerArcContext, 'armsFlipped'> {
+  const torso = composedTwist ?? unit.secondaryFacing ?? unit.facing;
+  return unit.armsFlipped && torso === unit.facing ? { armsFlipped: true } : {};
+}
+
+/**
+ * The mount as the unit holds it: a weapon of a flipped arm fires into the rear
+ * arc (Mek.java:2664-2665, MegaMek 48fcb2f64), measured from the torso facing.
+ */
+export function mountAsHeld<T extends IWeaponMountArcProfile>(
+  armsFlipped: boolean | undefined,
+  location: string | null | undefined,
+  mount: T,
+): T | IWeaponMountArcProfile {
+  const at = normalizeWeaponMountLocation(location);
+  return armsFlipped && (at === 'left_arm' || at === 'right_arm')
+    ? { mountingArcs: [FiringArc.Rear] }
+    : mount;
+}
+
 export function attackerArcContextFromUnitState(
   unitId: string,
   unit: IUnitGameState,
@@ -156,6 +189,7 @@ export function attackerArcContextFromUnitState(
     facing: unit.facing,
     secondaryFacing: unit.secondaryFacing,
     ...(unit.mountFacings ? { mountFacings: unit.mountFacings } : {}),
+    ...armsHeld(unit, options?.composedTwist),
     frontTurretFacing: frontTurretFacingOf(unit),
     torsoTwist: unit.torsoTwist,
     composedTwist: options?.composedTwist,
@@ -184,6 +218,7 @@ export function attackerArcContextFromToken(
         }
       : { secondaryFacing: token.secondaryFacing }),
     ...(token.mountFacings ? { mountFacings: token.mountFacings } : {}),
+    ...armsHeld(token, options?.composedTwist),
     composedTwist: options?.composedTwist,
     prone: token.isProne === true,
     tokenUnitType: token.unitType,
@@ -377,6 +412,21 @@ export function resolveWeaponMountFacing(
 }
 
 /**
+ * A wing gun covers its own half of the arc, straight ahead and straight
+ * behind included (ComputeArc.java:287-321). Vehicles have mounts of their own.
+ */
+function wingCovers(
+  weapon: Pick<IWeaponMountFacingProfile, 'location' | 'vehicleMountLocation'>,
+  angle: number,
+): boolean {
+  if (weapon.vehicleMountLocation != null) return true;
+  const [, side] =
+    /^(left|right)_(?:wing|side)$/i.exec(weapon.location ?? '') ?? [];
+  if (!side || angle === 0 || Math.abs(angle) === 180) return true;
+  return side.toLowerCase() === 'left' ? angle < 0 : angle > 0;
+}
+
+/**
  * Evaluate a single weapon mount's effective facing, target arc, and arc
  * coverage against `targetPosition`. Only eligible infantry mounts can
  * use the front table at the origin.
@@ -409,16 +459,18 @@ export function evaluateWeaponMountArc(
     facing,
     prone: attacker.prone === true,
   };
+  const mount = mountAsHeld(attacker.armsFlipped, weapon.location, weapon);
+  const covers = (hex: IHexCoordinate) =>
+    weaponMountCoversTargetArc(mount, determineArc(origin, hex).arc) &&
+    wingCovers(weapon, angleOffFacing(origin, hex));
   const targetArc = determineArc(origin, targetPosition).arc;
   // The center labels the arc. Any occupied target hex may qualify the mount
   // from the attacker's center (48fcb2f64, ComputeArc.java:162-163,
   // UnitPosition.java:92-103, FacingArc.java:153-166).
   const inArc =
     attacker.chainWhipGripped === true ||
-    weaponMountCoversTargetArc(weapon, targetArc) ||
-    targetFootprint?.some((hex) =>
-      weaponMountCoversTargetArc(weapon, determineArc(origin, hex).arc),
-    ) === true;
+    covers(targetPosition) ||
+    targetFootprint?.some(covers) === true;
 
   return {
     facing,

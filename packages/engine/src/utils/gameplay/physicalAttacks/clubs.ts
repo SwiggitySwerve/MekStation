@@ -28,7 +28,7 @@ import { attackerPhysicalStateRestriction } from './restrictionAttackerState';
 import {
   anyPunchArmDestroyed,
   eitherArmCarryingCargo,
-  selectedArmActuatorDown,
+  armActuatorDown,
   zweihanderDeclarationRestriction,
 } from './restrictionLimbValidationHelpers';
 import { meleeWeaponElevationRestriction } from './restrictionMeleeWeaponValidationHelpers';
@@ -90,15 +90,6 @@ function hasClaw(input: IPhysicalAttackInput, arm: Arm): boolean {
   return arm === 'left'
     ? input.leftArmHasClaw === true
     : input.rightArmHasClaw === true;
-}
-
-/** An arm's actuator, destroyed or never built. */
-function armActuatorDown(
-  input: IPhysicalAttackInput,
-  arm: Arm,
-  actuator: ActuatorType,
-): boolean {
-  return selectedArmActuatorDown({ ...input, arm, limb: undefined }, actuator);
 }
 
 function mekFrameRestriction(

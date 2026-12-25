@@ -14,7 +14,7 @@ import type {
   IndirectFireResolutionInput,
 } from './gameSessionCore.attack.types';
 
-import { calculateGroundToAirAltitudeModifier } from './aerospace/groundToAir';
+import { flightAttackModifier } from './aerospace/flightAttack';
 import {
   buildSecondaryTargetState,
   primaryFireTargetThisTurn,
@@ -46,6 +46,7 @@ import {
   calculateEnhancedImagingTerrainModifier,
   filterTargetTerrainModifierForTarget,
 } from './toHit/environmentModifiers';
+import { probeWoodsRelief } from './toHit/probeRelief';
 import { applySemiGuidedTag } from './toHit/semiGuidedTagModifiers';
 import { sessionCombatState } from './unitRosterTypes';
 
@@ -85,7 +86,7 @@ function buildBaseToHit(
   indirectFireResolution: IIndirectFireResolution | undefined,
 ) {
   const primaryWeapon = context.weapons[0];
-  const groundToAirAltitudeModifier = calculateGroundToAirAltitudeModifier(
+  const flightModifier = flightAttackModifier(
     participants.attackerUnit,
     participants.targetUnit,
   );
@@ -134,7 +135,7 @@ function buildBaseToHit(
     },
   );
   const shotModifiers = [
-    ...(groundToAirAltitudeModifier ? [groundToAirAltitudeModifier] : []),
+    ...(flightModifier ? [flightModifier] : []),
     ...(primaryWeapon
       ? boardNarcPodModifiers(
           context.session.currentState.units,
@@ -242,6 +243,18 @@ function addTerrainModifiers(
   context: IDeclareAttackContext,
   { attackerUnit, targetUnit }: IAttackParticipants,
 ): void {
+  const probeRelief = probeWoodsRelief({
+    state: context.session.currentState,
+    attackerId: context.attackerId,
+    targetId: context.targetId,
+    interveningEffects: context.interveningTerrainEffects,
+    targetTerrain: airborneTerrainFeaturesFromSession(
+      context.session,
+      targetUnit.position,
+    ),
+  });
+  if (probeRelief) modifiers.push(probeRelief);
+
   modifiers.push(
     ...interveningTerrainModifiers(context.interveningTerrainEffects),
   );

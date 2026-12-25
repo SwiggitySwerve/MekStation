@@ -1,6 +1,9 @@
 import type { InteractiveSession } from '@/engine/InteractiveSession';
 import type { IAuthorizedViewer } from '@/lib/multiplayer/server/authorization/AuthorizedViewer';
-import type { IMatchStore } from '@/lib/multiplayer/server/IMatchStore';
+import type {
+  IMatchMeta,
+  IMatchStore,
+} from '@/lib/multiplayer/server/IMatchStore';
 import type {
   JournalAuthorityRecovery,
   ShadowComparisonRecord,
@@ -323,6 +326,29 @@ export async function handleIntent(
   }
 
   const admission = await admitMatchIntent(ctx, envelope);
+  // Two players may end the same phase at once. The second press has what it
+  // asked for: it is answered, and it does not end the next phase too. It was
+  // given on the head the first one moved, so it is stale only in position.
+  const samePhasePress =
+    admission.kind === 'fresh' ||
+    (admission.kind === 'refused' &&
+      admission.code === 'STALE_BRANCH' &&
+      ctx.viewerHead?.streamGeneration ===
+        envelope.expectedHead?.streamGeneration);
+  if (
+    samePhasePress &&
+    phaseAlreadyEnded(ctx.session.getSession(), envelope.intent)
+  ) {
+    if (envelope.intentId == null) return [];
+    const ack: IServerMessage = {
+      kind: 'IntentAck',
+      matchId: ctx.matchId,
+      ts: nowIso(),
+      intentId: envelope.intentId,
+    };
+    ctx.sendRefusal(ack);
+    return [ack];
+  }
   if (admission.kind === 'refused') {
     return rejectCommand(
       ctx,
@@ -340,20 +366,6 @@ export async function handleIntent(
       admission.receipt,
     );
     return result.messages;
-  }
-
-  // Two players may end the same phase at once. The second press has what it
-  // asked for: it is answered, and it does not end the next phase too.
-  if (phaseAlreadyEnded(ctx.session.getSession(), envelope.intent)) {
-    if (envelope.intentId == null) return [];
-    const ack: IServerMessage = {
-      kind: 'IntentAck',
-      matchId: ctx.matchId,
-      ts: nowIso(),
-      intentId: envelope.intentId,
-    };
-    ctx.sendRefusal(ack);
-    return [ack];
   }
 
   // Only a new decision depends on whose unit or initiative choice it is
@@ -627,8 +639,10 @@ async function refuseUnauthorizedCommand(
 
 /**
  * Refuses a command the caller may not give: an order for a unit someone
- * else commands, a concession for a side they do not play on, and a phase
- * advance from a caller who commands no unit. A mission is conceded only by
+ * else commands, a concession or result claim for a side they do not play on,
+ * a ruling by anyone but the host, and a phase advance from a caller who
+ * commands no unit. Only the host corrects the battle, on either side. A
+ * mission is conceded only by
  * its host; elsewhere not while a teammate still fights. Before the launch
  * every battle command is refused.
  *
@@ -662,6 +676,10 @@ async function refuseForeignUnitCommand(
 
   const meta = await ctx.store.getMatchMeta(ctx.matchId);
   if (awaitsLaunch(meta)) return refuse('match-not-launched');
+  if (intent.kind === 'GmCorrection')
+    return verifiedPrincipalId === meta.hostPlayerId
+      ? null
+      : refuse('not-host', 'Only the host can correct the battle.');
   if (intent.kind === 'RevealUnit')
     return leadsFoggedMatch(meta, verifiedPrincipalId)
       ? null
@@ -674,7 +692,8 @@ async function refuseForeignUnitCommand(
   if (
     actorUnitId === null &&
     intent.kind !== 'AdvancePhase' &&
-    intent.kind !== 'Concede'
+    intent.kind !== 'Concede' &&
+    intent.kind !== 'DeclareResult'
   )
     return null;
 
@@ -688,21 +707,43 @@ async function refuseForeignUnitCommand(
     (coopMission !== undefined || owners.size > 0) &&
     !commandsAnyUnit(owners, units, verifiedPrincipalId);
 
-  if (intent.kind === 'Concede') {
-    // Conceding for the other side would win the battle. A mission host who
-    // only leads holds no side there and speaks for the crew.
-    const played = coopCampaign
-      ? 'player'
-      : (callerSide ?? (coopMission ? 'player' : undefined));
-    if (played !== intent.side) return refuse('side-not-played');
+  // Conceding for the other side would win the battle. A mission host who
+  // only leads holds no side there and speaks for the crew.
+  const played = coopCampaign
+    ? 'player'
+    : (callerSide ?? (coopMission ? 'player' : undefined));
+  const refuseGivingUp = (side: string) => {
     // Only the host gives up a mission for everyone.
     if (coopMission)
       return verifiedPrincipalId === meta.hostPlayerId
         ? null
         : refuse('not-host', 'Only the host can concede this mission.');
-    return teammateStillFights(owners, units, intent.side, verifiedPrincipalId)
+    return teammateStillFights(owners, units, side, verifiedPrincipalId)
       ? refuse('teammate-still-fights')
       : null;
+  };
+  if (intent.kind === 'Concede') {
+    if (played !== intent.side) return refuse('side-not-played');
+    return refuseGivingUp(intent.side);
+  }
+  if (intent.kind === 'DeclareResult') {
+    // No side named: the game master's ruling, and the host is the game master.
+    if (intent.side === undefined)
+      return verifiedPrincipalId === meta.hostPlayerId
+        ? null
+        : refuse('not-game-master', 'Only the game master can rule.');
+    if (played !== intent.side) return refuse('side-not-played');
+    const { winner } = intent;
+    if (winner === null) return null;
+    // Naming the enemy is giving up.
+    if (winner !== 'draw' && winner !== intent.side)
+      return refuseGivingUp(intent.side);
+    return otherSideCanAnswer(meta, intent.side)
+      ? null
+      : refuse(
+          'nobody-to-answer',
+          'Nobody on the other side can answer. The game master decides.',
+        );
   }
   if (intent.kind === 'AdvancePhase') {
     if (commandsNothing) return refuse('no-unit-commanded');
@@ -717,6 +758,20 @@ async function refuseForeignUnitCommand(
     mayCommandUnit(owners, units, actorUnitId, verifiedPrincipalId) ??
     (!coopMission && (callerSide === undefined || callerSide === unitSide));
   return allowed ? null : refuse('unit-not-owned');
+}
+
+/** Whether a person plays the other side, and so can agree to a claim. */
+function otherSideCanAnswer(
+  { seats, sideAssignments }: IMatchMeta,
+  side: string,
+): boolean {
+  const rivals = (sideAssignments ?? []).filter((each) => each.side !== side);
+  if (!seats?.length) return rivals.length > 0;
+  return rivals.some(({ playerId }) =>
+    seats.some(
+      (seat) => seat.kind === 'human' && seat.occupant?.playerId === playerId,
+    ),
+  );
 }
 
 /**

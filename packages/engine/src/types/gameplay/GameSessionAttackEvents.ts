@@ -71,6 +71,8 @@ export interface IAttackDeclaredPayload {
    * compatibility.
    */
   readonly firingArc?: 'front' | 'left' | 'right' | 'rear';
+  /** Part of an aircraft's strafing run, which has one of these per target. */
+  readonly strafing?: true;
 }
 
 export interface ISelectedAMSWeaponMountData {
@@ -128,6 +130,10 @@ export interface IWeaponAttackData {
   readonly mediumRange?: number;
   /** Per-weapon override; absent legacy events use the volley target number. */
   readonly toHitNumber?: number;
+  /** Indirect artillery comes down after the movement of this turn. */
+  readonly landsTurn?: number;
+  /** An artillery round that follows a TAG mark. */
+  readonly homing?: true;
   /** Modifier details for a per-weapon target number. */
   readonly modifiers?: readonly IToHitModifier[];
   /** Friendly Nemesis-podded units these missiles go for first, in order. */
@@ -139,7 +145,10 @@ export interface IWeaponAttackData {
 }
 
 export type {
+  BombingKind,
   HexTargetKind,
+  IArtilleryFiredPayload,
+  IBombLoad,
   IHexAttackDeclaredPayload,
   IHexAttackResolvedPayload,
 } from './GameSessionHexAttackEvents';
@@ -316,6 +325,8 @@ export interface IDamageAppliedPayload extends IHitLocationEdgeSpend {
   readonly phaseDamage?: number;
   /** Damage a Cowl quirk stopped in front of the armor. */
   readonly cowlDamage?: number;
+  /** 2d6 against the location's directional mount; 9 or more jams it. */
+  readonly mountJamRoll?: number;
   /** What shields took of the hit; each costs its shield 1 capacity. */
   readonly shieldAbsorbed?: readonly import('./CombatDamageTypes').IShieldAbsorbedEntry[];
   /** Armor remaining after damage (hardened armor can keep a half point) */
@@ -415,10 +426,13 @@ export interface IPilotHitPayload {
   readonly source:
     | 'head_hit'
     | 'ammo_explosion'
+    | 'crew_critical'
     | 'mech_destruction'
     | 'fall'
     | 'heat'
-    | 'neural_feedback';
+    | 'neural_feedback'
+    | 'suffocation'
+    | 'ejection';
   /** Consciousness check required? */
   readonly consciousnessCheckRequired: boolean;
   /** Consciousness check result (if required) */
@@ -629,6 +643,8 @@ interface IPSRResolvedDetails {
   readonly edgePointsRemaining?: number;
   /** Set on an aircraft's control roll: how it flies after the roll. */
   readonly outOfControl?: boolean;
+  /** Altitudes an aircraft lost with its control. */
+  readonly altitudeLost?: number;
   /**
    * Per `add-authoritative-roll-arbitration` (Wave 3a): the two d6 that
    * compose `roll`. OPTIONAL — see `IInitiativeRolledPayload.rolls`.
@@ -775,6 +791,16 @@ export const PHYSICAL_ATTACK_LIMBS = [
   'rightTorso',
   'centerTorso',
 ] as const;
+
+/**
+ * What an order may name: a limb, or both arms for one punch with each
+ * (PunchAttackAction.BOTH). The record then holds a punch per arm.
+ */
+export const PHYSICAL_ORDER_LIMBS = [
+  ...PHYSICAL_ATTACK_LIMBS,
+  'bothArms',
+] as const;
+export type PhysicalOrderLimb = (typeof PHYSICAL_ORDER_LIMBS)[number];
 
 export type PhysicalAttackINarcPodSelection = Pick<
   IINarcPodState,

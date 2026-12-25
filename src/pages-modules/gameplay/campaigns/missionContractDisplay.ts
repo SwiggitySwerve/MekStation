@@ -1,3 +1,4 @@
+import type { ICampaign } from '@/types/campaign/Campaign';
 import type { IContractBattle } from '@/types/campaign/ContractBattle';
 import type { IForce } from '@/types/campaign/Force';
 import type { IContract } from '@/types/campaign/Mission';
@@ -15,6 +16,7 @@ import {
   formatScenarioType,
 } from '@/lib/campaign/encounter/buildEncounterFromScenario';
 import { RENTALS } from '@/lib/campaign/facilities/rentals';
+import { employerKeepsClanSalvage } from '@/lib/campaign/salvage/clanSalvageClause';
 import { resolveSalvagePercent } from '@/lib/campaign/salvage/salvageEngine.allocation';
 import { hasContractLifecycleRule } from '@/types/campaign/ContractLifecycleRules';
 import { Money } from '@/types/campaign/Money';
@@ -23,6 +25,7 @@ import {
   CombatRole,
 } from '@/types/campaign/scenario/scenarioTypes';
 import { TerrainPreset, VictoryConditionType } from '@/types/encounter';
+import { missionGoal } from '@/utils/gameplay/objectives/battleMissionText';
 
 export function formatContractSalvageShare(salvagePercent: number): string {
   if (salvagePercent <= 0) {
@@ -32,12 +35,16 @@ export function formatContractSalvageShare(salvagePercent: number): string {
   return `${Math.round(salvagePercent)}%`;
 }
 
-/** The salvage share the salvage engine will use for this contract. */
-export function contractSalvageShare(contract: IContract): string {
+/** The salvage share the salvage engine will use for this contract today. */
+export function contractSalvageShare(
+  contract: IContract,
+  campaign?: Pick<ICampaign, 'options' | 'currentDate'>,
+): string {
   const share = formatContractSalvageShare(resolveSalvagePercent(contract));
-  return contract.salvageRights === 'Exchange' && share !== 'None'
-    ? `${share} in Cash`
-    : share;
+  const inCash =
+    contract.salvageRights === 'Exchange' ||
+    (campaign && employerKeepsClanSalvage(campaign, contract));
+  return inCash && share !== 'None' ? `${share} in Cash` : share;
 }
 
 /** What the contract rents, as one line. */
@@ -87,12 +94,14 @@ export const FORCE_ROLES: readonly {
 
 function battleGoalLabel(battle: IContractBattle): string {
   return battleSetup(battle)
-    .victoryConditions.map(({ type, threshold, turnLimit }) =>
+    .victoryConditions.map(({ type, threshold, turnLimit, mission }) =>
       type === VictoryConditionType.TurnLimit
         ? `${turnLimit} Turns`
         : type === VictoryConditionType.Cripple
           ? `Cripple ${threshold}%`
-          : 'Destroy All',
+          : mission
+            ? missionGoal({ units: {} }, mission, 'player').label
+            : 'Destroy All',
     )
     .join(' · ');
 }

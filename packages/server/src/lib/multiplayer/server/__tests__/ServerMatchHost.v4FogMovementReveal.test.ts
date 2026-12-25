@@ -31,6 +31,7 @@ import { pendingInitiativeWinner } from '@/utils/gameplay/turnSequence';
 
 import { InMemoryMatchStore } from '../InMemoryMatchStore';
 import { ServerMatchHost, type IMatchSocket } from '../ServerMatchHost';
+import { quotingHead } from './viewerHead.test-helpers';
 
 const MATCH_ID = 'v4-fog-movement-reveal';
 
@@ -238,11 +239,15 @@ async function makeHost(scenario: 'reveal' | 'withdraw' = 'reveal') {
   return { host, store, playerOne, playerTwo, watcher };
 }
 
+/** What each player's device was sent, so its orders name what it saw. */
+const devices = new Map<string, IRecordedSocket>();
+
 async function join(
   host: ServerMatchHost,
   target: IRecordedSocket,
   playerId: string,
 ): Promise<void> {
+  devices.set(playerId, target);
   await host.admitSocket(target, playerId, `connection-${playerId}`);
   await host.handleSessionJoin(
     target,
@@ -261,14 +266,17 @@ async function intent(
   action: IIntent['intent'],
 ): Promise<readonly IServerMessage[]> {
   return host.handleIntent(
-    {
-      kind: 'Intent',
-      matchId: MATCH_ID,
-      ts: nowIso(),
-      playerId,
-      intentId,
-      intent: action,
-    },
+    quotingHead(
+      {
+        kind: 'Intent',
+        matchId: MATCH_ID,
+        ts: nowIso(),
+        playerId,
+        intentId,
+        intent: action,
+      },
+      devices.get(playerId)!.sent,
+    ),
     `connection-${playerId}`,
     playerId,
   );

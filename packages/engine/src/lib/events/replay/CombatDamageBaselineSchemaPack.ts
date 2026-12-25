@@ -7,7 +7,7 @@ import { z } from 'zod';
  * discriminants the frozen schema-pack-inventory row assigns to this
  * pack: `DamageApplied`, `HeatGenerated`, `HeatDissipated`,
  * `HeatEffectApplied`, `PilotHit`, `UnitDestroyed`, `AmmoExplosion`,
- * `CriticalHit`, `CriticalHitResolved`, `LocationDestroyed`,
+ * `CriticalHit`, `CriticalHitResolved`, `LocationDestroyed`, `LocationBreached`,
  * `TransferDamage`, `ComponentDestroyed` — registered at baseline v1
  * with no transitions, keyed by the RUNTIME `GameEventType` values.
  *
@@ -37,7 +37,7 @@ import {
   refineDamageAppliedAerospace,
 } from './CombatAerospaceDamageSchemas';
 
-/** The thirteen damage/heat/critical discriminants this pack owns. */
+/** The fourteen damage/heat/critical discriminants this pack owns. */
 export type CombatDamageEventType =
   | GameEventType.DamageApplied
   | GameEventType.HeatGenerated
@@ -50,6 +50,7 @@ export type CombatDamageEventType =
   | GameEventType.CriticalHit
   | GameEventType.CriticalHitResolved
   | GameEventType.LocationDestroyed
+  | GameEventType.LocationBreached
   | GameEventType.TransferDamage
   | GameEventType.ComponentDestroyed;
 
@@ -116,6 +117,7 @@ const COMBAT_DAMAGE_PAYLOAD_SCHEMAS = {
       damage: finiteNumber,
       phaseDamage: finiteNumber.optional(),
       cowlDamage: finiteNumber.optional(),
+      mountJamRoll: finiteNumber.optional(),
       shieldAbsorbed: z
         .array(
           z
@@ -165,10 +167,13 @@ const COMBAT_DAMAGE_PAYLOAD_SCHEMAS = {
       source: z.enum([
         'head_hit',
         'ammo_explosion',
+        'crew_critical',
         'mech_destruction',
         'fall',
         'heat',
         'neural_feedback',
+        'suffocation',
+        'ejection',
       ]),
       consciousnessCheckRequired: z.boolean(),
       consciousnessCheckPassed: z.boolean().optional(),
@@ -244,6 +249,14 @@ const COMBAT_DAMAGE_PAYLOAD_SCHEMAS = {
       cascadedTo: z.string().optional(),
       viaTransfer: z.boolean().optional(),
       blownOff: z.literal(true).optional(),
+    })
+    .strict(),
+  [GameEventType.LocationBreached]: z
+    .object({
+      unitId: z.string(),
+      location: z.string(),
+      roll: finiteNumber.optional(),
+      target: finiteNumber.optional(),
     })
     .strict(),
   [GameEventType.TransferDamage]: z

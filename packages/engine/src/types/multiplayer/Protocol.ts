@@ -33,9 +33,10 @@ import {
   CALLED_SHOTS_DIRECTIONS,
 } from '@/types/gameplay/CombatLocationTypes';
 import { FOG_DETAILS } from '@/types/gameplay/FogView';
-import { PHYSICAL_ATTACK_LIMBS } from '@/types/gameplay/GameSessionAttackEvents';
+import { PHYSICAL_ORDER_LIMBS } from '@/types/gameplay/GameSessionAttackEvents';
 import { GamePhase, GameSide } from '@/types/gameplay/GameSessionCoreTypes';
 import { UNIT_ORDERS } from '@/types/gameplay/GameSessionMovementEvents';
+import { gmCorrectionSchema } from '@/types/gameplay/GmCorrectionSchema';
 import { WEAPON_FIRE_MODES } from '@/types/gameplay/IndirectFireInterfaces';
 import { SUPPORTED_PHYSICAL_ATTACK_TYPES } from '@/utils/gameplay/physicalAttacks/types';
 
@@ -93,7 +94,7 @@ export const SessionJoinSchema = z.object({
   streamGeneration: streamGenerationSchema.optional(),
   /** Absent old tabs support only historical producer-rules version 1. */
   replayFidelityReaderMaxVersion: z.number().int().positive().optional(),
-  /** The rules this client was built with; absent in builds before them. */
+  /** The rules this client was built with. A server refuses one without. */
   rulesFingerprint: z.string().min(1).optional(),
   lastSeq: z.number().int().nonnegative().optional(),
   /**
@@ -155,15 +156,19 @@ const DeliveryAckSchema = z.object({
  * (out-of-phase, wrong side, unknown unit, etc.) and either applies +
  * broadcasts the resulting events or replies with an `Error` envelope.
  *
- * Wave 1 supports `Move`, `Stand`, `GoProne`, `ActivateMovementEnhancement`,
+ * Wave 1 supports `Move`, `Stand`, `GoProne`, `ChangeAltitude`, `ActivateMovementEnhancement`,
  * `TorsoTwist`, `ClearTurretJam`,
- * `ClearWeaponJam`, `SwitchStealthArmor`, `SwitchEquipment`, `UnitOrder`, `Attack`, `HexAttack`,
+ * `ClearWeaponJam`, `SwitchStealthArmor`, `SwitchEquipment`, `UnitOrder`, `Fly`, `Attack`, `HexAttack`, `Strafe`, `Bomb`,
  * `Physical`,
  * `Pass`, `AdvancePhase`, `Eject`, `Withdraw`, `RequestSpot`, `Concede`.
  * Lobby intents (`OccupySeat`, `LeaveSeat`, `Ready`, `LaunchMatch`) land in Wave 3b and slot in here as additional
  * discriminants.
  */
 const orderHex = z.object({ q: z.number().int(), r: z.number().int() });
+const bombLoad = z.object({
+  he: z.number().int().min(0).max(100),
+  cluster: z.number().int().min(0).max(100),
+});
 export const MoveIntentSchema = z.object({
   kind: z.literal('Move'),
   unitId: z.string().min(1),
@@ -177,6 +182,8 @@ export const MoveIntentSchema = z.object({
   backwardHexes: z.array(z.number().int().min(1)).max(100).optional(),
   /** A swarmed vehicle's driver shakes the squad off with this move. */
   shakeOffSwarm: z.literal(true).optional(),
+  /** A prone unit turns in its hex and does not get up. */
+  stayProne: z.literal(true).optional(),
   hullDownEntryAttempt: z.boolean().optional(),
 });
 
@@ -188,6 +195,13 @@ const StandIntentSchema = z.object({
 const GoProneIntentSchema = z.object({
   kind: z.literal('GoProne'),
   unitId: z.string().min(1),
+});
+
+/** Climb or descend one level. The server works out the altitude and cost. */
+export const ChangeAltitudeIntentSchema = z.object({
+  kind: z.literal('ChangeAltitude'),
+  unitId: z.string().min(1),
+  direction: z.enum(['up', 'down']),
 });
 
 export const ActivateMovementEnhancementIntentSchema = z.object({
@@ -223,6 +237,39 @@ export const UnitOrderIntentSchema = z.object({
   kind: z.literal('UnitOrder'),
   unitId: z.string().min(1),
   order: z.enum(UNIT_ORDERS),
+});
+
+/** The flight orders of an aircraft in the air (`IAircraftOrders`). */
+export const FlyIntentSchema = z.object({
+  kind: z.literal('Fly'),
+  unitId: z.string().min(1),
+  orders: z
+    .object({
+      velocity: z.number().int().min(0).max(100),
+      altitude: z.number().int().min(0).max(10),
+      turns: z
+        .array(
+          z
+            .object({
+              afterHexes: z.number().int().min(0).max(100),
+              direction: z.enum(['left', 'right']),
+            })
+            .strict(),
+        )
+        .max(100)
+        .readonly(),
+      hexes: z.number().int().min(0).max(100).optional(),
+      entry: z
+        .object({
+          position: orderHex.strict(),
+          facing: z.number().int().min(0).max(5),
+        })
+        .strict()
+        .optional(),
+      leaveForGood: z.literal(true).optional(),
+      bombs: bombLoad.strict().optional(),
+    })
+    .strict(),
 });
 
 export const C3NetworkIntentSchema = z.object({
@@ -264,15 +311,36 @@ export const AttackIntentSchema = attackGroup.extend({
 });
 export type IAttackIntent = z.infer<typeof AttackIntentSchema>;
 
-/** Fire at the woods or the building in a hex, or to light it; the unit fires at nothing else. */
+/** Fire at the woods or the building in a hex or to light it, or artillery at the hex. */
 export const HexAttackIntentSchema = z.object({
   kind: z.literal('HexAttack'),
   attackerId: z.string().min(1),
   hex: orderHex.strict(),
-  targetKind: z.enum(['woods', 'building', 'ignite']),
+  targetKind: z.enum(['woods', 'building', 'ignite', 'artillery']),
   weaponIds: z.array(z.string().min(1)).min(1),
+  /** Artillery fires rounds that follow a TAG mark. */
+  homing: z.literal(true).optional(),
   /** The unit's other weapons still get a target of their own. */
   keepsFiring: z.literal(true).optional(),
+});
+
+/** Fire energy weapons at everyone in hexes the aircraft flew over in a line. */
+export const StrafeIntentSchema = z.object({
+  kind: z.literal('Strafe'),
+  attackerId: z.string().min(1),
+  hexes: z.array(orderHex.strict()).min(1).max(5),
+  weaponIds: z.array(z.string().min(1)).min(1),
+});
+
+/** Drop bombs on hexes the aircraft flew over; it fires at nothing else. */
+export const BombIntentSchema = z.object({
+  kind: z.literal('Bomb'),
+  attackerId: z.string().min(1),
+  bombing: z.enum(['dive-bomb', 'altitude-bomb']),
+  drops: z
+    .array(bombLoad.extend({ hex: orderHex.strict() }).strict())
+    .min(1)
+    .max(100),
 });
 
 export const PhysicalIntentSchema = z.object({
@@ -280,7 +348,7 @@ export const PhysicalIntentSchema = z.object({
   attackerId: z.string().min(1),
   targetId: z.string().min(1),
   attackType: z.enum(SUPPORTED_PHYSICAL_ATTACK_TYPES),
-  limb: z.enum(PHYSICAL_ATTACK_LIMBS).optional(),
+  limb: z.enum(PHYSICAL_ORDER_LIMBS).optional(),
   /** Swung with both hands (Zweihander). */
   twoHandedZweihander: z.literal(true).optional(),
 });
@@ -309,7 +377,23 @@ export type IAdvancePhaseIntent = z.infer<typeof AdvancePhaseIntentSchema>;
 
 export const ConcedeIntentSchema = z.object({
   kind: z.literal('Concede'),
-  side: z.enum(['player', 'opponent']),
+  // Typed by its values: callers write the wire word, 'player'.
+  side: z.enum(GameSide) as z.ZodType<`${GameSide}`>,
+});
+
+/** GmCorrection: host only. Sets one value in the battle, on either side. */
+export const GmCorrectionIntentSchema = z.object({
+  kind: z.literal('GmCorrection'),
+  correction: gmCorrectionSchema,
+});
+
+/** A custom objective's result (`objectives/customVictory.ts`). */
+export const DeclareResultIntentSchema = z.object({
+  kind: z.literal('DeclareResult'),
+  /** The side answering. Absent: a game master's ruling, or one person alone. */
+  side: z.enum(['player', 'opponent']).optional(),
+  /** Null refuses the other side's claim or takes back one's own. */
+  winner: z.enum(['player', 'opponent', 'draw']).nullable(),
 });
 
 const EjectIntentSchema = z.object({
@@ -439,6 +523,7 @@ export const IntentPayloadSchema = z.discriminatedUnion('kind', [
   MoveIntentSchema,
   StandIntentSchema,
   GoProneIntentSchema,
+  ChangeAltitudeIntentSchema,
   ActivateMovementEnhancementIntentSchema,
   TorsoTwistIntentSchema,
   ClearTurretJamIntentSchema,
@@ -446,14 +531,19 @@ export const IntentPayloadSchema = z.discriminatedUnion('kind', [
   SwitchStealthArmorIntentSchema,
   SwitchEquipmentIntentSchema,
   UnitOrderIntentSchema,
+  FlyIntentSchema,
   C3NetworkIntentSchema,
   AttackIntentSchema,
   HexAttackIntentSchema,
+  StrafeIntentSchema,
+  BombIntentSchema,
   PhysicalIntentSchema,
   RequestSpotIntentSchema,
   AdvancePhaseIntentSchema,
   PassIntentSchema,
   ConcedeIntentSchema,
+  GmCorrectionIntentSchema,
+  DeclareResultIntentSchema,
   EjectIntentSchema,
   WithdrawIntentSchema,
   RevealUnitIntentSchema,

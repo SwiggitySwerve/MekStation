@@ -78,6 +78,8 @@ export interface ICampaignBattleInput {
   readonly encounterMeta?: IEncounterMeta;
   readonly hexTerrain?: readonly IHexTerrain[];
   readonly minefields?: IGameCreatedPayload['minefields'];
+  readonly mission?: IGameCreatedPayload['mission'];
+  readonly objectives?: IGameCreatedPayload['objectives'];
   readonly deployment: ICampaignDeployment & {
     readonly gameUnits: readonly IGameUnit[];
   };
@@ -184,6 +186,8 @@ export function createCampaignBattle(
     gameUnits,
     deployment.playerAdapted,
     deployment.opponentAdapted,
+    undefined,
+    input.config.environmentalConditions?.atmosphere,
   );
   const initial = createGameSession(input.config, units, {
     id: input.matchId,
@@ -192,6 +196,8 @@ export function createCampaignBattle(
     encounterMeta: input.encounterMeta,
     hexTerrain: input.hexTerrain,
     minefields: input.minefields,
+    mission: input.mission,
+    objectives: input.objectives,
   });
   const events = startGame(initial, GameSide.Player).events.map((event) =>
     recordedEvent(event, input.startedAt),
@@ -225,9 +231,12 @@ export function resolveCampaignAction(
     throw new CampaignActionRefused(
       'Only the initiative winner can choose the order',
     );
-  if (actor !== undefined && action.kind !== 'AdvancePhase') {
+  // One person against the computer decides a custom objective alone, so their
+  // ruling names no side.
+  const ruling = action.kind === 'DeclareResult' && action.side === undefined;
+  if (actor !== undefined && action.kind !== 'AdvancePhase' && !ruling) {
     const side =
-      action.kind === 'Concede'
+      action.kind === 'Concede' || action.kind === 'DeclareResult'
         ? action.side
         : entryAt(
             session.currentState.units,
@@ -236,7 +245,11 @@ export function resolveCampaignAction(
     if (actor !== side)
       throw new CampaignActionRefused('A player cannot act for the opponent');
   }
-  if (action.kind === 'Attack' || action.kind === 'HexAttack') {
+  if (
+    action.kind === 'Attack' ||
+    action.kind === 'HexAttack' ||
+    action.kind === 'Strafe'
+  ) {
     const shooter = [
       ...deployment.playerAdapted,
       ...deployment.opponentAdapted,

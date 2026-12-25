@@ -132,8 +132,11 @@ describe('tactical map combat scenarios', () => {
       combatScenario.tacticalMapAirborneAerospaceMinimumRangeCombatProjection,
     ).toMatchObject({
       hex: { q: 0, r: 0 },
-      distance: 1,
-      rangeBracket: 'short',
+      // 1 hex + 2 x altitude 1 = 3, the LRM's medium range.
+      distance: 3,
+      rangeBracket: 'medium',
+      // 4 gunnery + 2 range + 1 nose-on.
+      toHitNumber: 7,
       attackable: true,
       weaponIdsAvailable: ['minimum-lrm'],
     });
@@ -161,7 +164,7 @@ describe('tactical map combat scenarios', () => {
     ).toEqual(
       expect.arrayContaining([
         expect.objectContaining({
-          name: 'Ground-to-air altitude',
+          name: 'Aircraft',
           value: 1,
           source: 'other',
         }),
@@ -196,7 +199,7 @@ describe('tactical map combat scenarios', () => {
     expect(payload.modifiers).toEqual(
       expect.arrayContaining([
         expect.objectContaining({
-          name: 'Ground-to-air altitude',
+          name: 'Aircraft',
           value: 1,
           source: 'other',
         }),
@@ -213,8 +216,8 @@ describe('tactical map combat scenarios', () => {
       combatScenario.tacticalMapAirborneAerospaceIndirectCombatProjection,
     ).toMatchObject({
       hex: { q: 0, r: 0 },
-      distance: 1,
-      rangeBracket: 'short',
+      distance: 3,
+      rangeBracket: 'medium',
       attackable: false,
       weaponIdsAvailable: [],
       attackInvalidReason: 'InvalidTarget',
@@ -224,7 +227,7 @@ describe('tactical map combat scenarios', () => {
       weaponRangeOptions: [
         expect.objectContaining({
           weaponId: 'minimum-lrm',
-          rangeBracket: 'short',
+          rangeBracket: 'medium',
           inRange: true,
           inArc: true,
           environmentLegal: true,

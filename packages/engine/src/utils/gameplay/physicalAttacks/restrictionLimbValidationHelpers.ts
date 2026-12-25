@@ -128,6 +128,15 @@ export function selectedArmActuatorDown(
   );
 }
 
+/** One arm's actuator, destroyed or never built. */
+export function armActuatorDown(
+  input: IPhysicalAttackInput,
+  arm: 'left' | 'right',
+  actuator: ActuatorType,
+): boolean {
+  return selectedArmActuatorDown({ ...input, arm, limb: undefined }, actuator);
+}
+
 /** Hand actuator destroyed on either arm (Zweihander checks). */
 export function eitherZweihanderHandActuatorDestroyed(
   input: IPhysicalAttackInput,

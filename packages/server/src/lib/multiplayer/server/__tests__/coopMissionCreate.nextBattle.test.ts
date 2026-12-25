@@ -6,11 +6,11 @@ import assert from 'node:assert/strict';
 
 import type { IContractBattle } from '@/types/campaign/ContractBattle';
 
-import { Faction, getRAT } from '@/constants/scenario/rats';
 import {
   newContractRules,
   recordContractResult,
 } from '@/lib/campaign/contracts/contractCompletion';
+import { fieldedUnitTable } from '@/lib/campaign/factionUnitTables';
 import {
   readCampaign,
   saveCampaign,
@@ -18,7 +18,6 @@ import {
 import { createContract } from '@/types/campaign/Mission';
 import { CombatRole } from '@/types/campaign/scenario/scenarioTypes';
 import { GameSide } from '@/types/gameplay';
-import { Era } from '@/types/temporal/Era';
 
 import { getCampaignHostRegistry } from '../CampaignHostRegistry';
 import { missionRequest } from './coopMissionCreate.fixture';
@@ -91,7 +90,12 @@ it('starts a new match once the contract counts the last one', async () => {
   const second = await launch(next);
   expect(second).not.toBe(first);
   expect(await launch(next)).toBe(second);
-  expect((await launchedUnits(store, second)).size).toBe(4);
+  const sides = Array.from(
+    (await launchedUnits(store, second)).values(),
+    ({ side }) => side,
+  );
+  expect(sides.filter((side) => side === GameSide.Player)).toHaveLength(2);
+  expect(sides).toContain(GameSide.Opponent);
 });
 
 it('sizes the enemy of a contract battle to the units both players send', async () => {
@@ -153,7 +157,10 @@ it('sizes the enemy of a contract battle to the units both players send', async 
   const enemies = [...(await launchedUnits(store, matchId)).values()].filter(
     ({ side }) => side === GameSide.Opponent,
   );
-  const table = getRAT(Faction.DRACONIS_COMBINE, Era.CLAN_INVASION).entries;
+  const table = fieldedUnitTable(
+    battle.enemy,
+    Number(battle.offeredOn.slice(0, 4)),
+  ).entries;
   const enemyBV = enemies.reduce((sum, { unitRef }) => {
     const entry = table.find(({ sourceUnitId }) => sourceUnitId === unitRef);
     assert.ok(entry, `${unitRef} is not a Kurita unit`);

@@ -1,9 +1,9 @@
 /**
- * Aerospace Damage Resolver
- *
- * Armor-arc → SI damage chain. Unlike mech damage, aerospace damage never
- * transfers between arcs — excess damage converts to SI damage at 10% efficiency
- * (`floor(excess / 10)`), and SI destruction destroys the whole unit.
+ * Damage to an aircraft: the armor of the arc, then half of what is left off
+ * the structure, never another arc. It rolls for a critical after a 12 to hit,
+ * damage above the arc's threshold and damage to the structure, each by itself
+ * (MegaMek 48fcb2f64 TWDamageManager.java:1501-1642, TWGameManager.java:23091-
+ * 23133).
  */
 
 import type { AerospaceArc } from '../../../types/unit/AerospaceInterfaces';
@@ -11,8 +11,14 @@ import type { AerospaceArc } from '../../../types/unit/AerospaceInterfaces';
 import { absorbWithArmor, type ArmorHitKind } from '../damage/specialArmor';
 import { type D6Roller, defaultD6Roller } from '../diceTypes';
 import {
+  type IEdgeSpend,
+  spendAircraftEdge,
+} from '../spaModifiers/edgeTriggers';
+import {
   resolveAerospaceCriticalHit,
   type IAerospaceCriticalResult,
+  type IAerospaceLocationRoll,
+  type IStruckAircraft,
 } from './criticalHits';
 import {
   AerospaceEventType,
@@ -36,8 +42,10 @@ export interface IAerospaceDamageResult {
   readonly siLost: number;
   /** True when this damage event caused SI to reach 0. */
   readonly destroyedThisHit: boolean;
-  /** Resolved crit result, if TAC / SI-exposing damage triggered one. */
-  readonly critical?: IAerospaceCriticalResult;
+  /** The last point of Edge spent on this hit. */
+  readonly edge?: IEdgeSpend;
+  /** The critical rolls, in order. */
+  readonly criticals: readonly IAerospaceCriticalResult[];
   /** All events emitted by this damage event, in order. */
   readonly events: readonly AerospaceEvent[];
 }
@@ -59,11 +67,15 @@ export interface IAerospaceResolveDamageParams {
   readonly armorType?: string;
   /** What the hit is, where armor cares. */
   readonly hitKind?: ArmorHitKind;
+  /** The attack rolled a 12 and this is its first hit. */
+  readonly luckyHit?: boolean;
   /**
-   * True when the hit was a `TAC` (hit-location roll of 2 or 12).
-   * TAC ALWAYS triggers a critical-hit check.
+   * The hit location roll, which names what a critical strikes. Damage that
+   * no location roll placed has no critical.
    */
-  readonly isTAC?: boolean;
+  readonly location?: IAerospaceLocationRoll;
+  /** The struck unit's guns, pilot and CASE, for a critical. */
+  readonly unit?: IStruckAircraft;
   /** Injectable d6 roller for crit dice. */
   readonly diceRoller?: D6Roller;
 }
@@ -89,6 +101,7 @@ export function aerospaceResolveDamage(
       armorAbsorbed: 0,
       siLost: 0,
       destroyedThisHit: false,
+      criticals: [],
       events,
     };
   }
@@ -111,44 +124,62 @@ export function aerospaceResolveDamage(
     };
   }
 
-  // ---- 2. Convert excess to SI ----
-  let siLost = 0;
-  if (excess > 0) {
-    siLost = Math.floor(excess / 10);
-    if (siLost > 0) {
-      const previousSI = state.currentSI;
-      const newSI = Math.max(0, previousSI - siLost);
-      state = { ...state, currentSI: newSI };
-      const siEvent: ISIReducedEvent = {
-        type: AerospaceEventType.SI_REDUCED,
-        unitId,
-        previousSI,
-        newSI,
-        damageApplied: siLost,
-      };
-      events.push(siEvent);
-    }
+  // ---- 2. Half of the rest off the structure, at least 1 ----
+  const siLost = Math.round(excess / 2);
+  if (siLost > 0) {
+    const previousSI = state.currentSI;
+    const newSI = Math.max(0, previousSI - siLost);
+    state = { ...state, currentSI: newSI };
+    const siEvent: ISIReducedEvent = {
+      type: AerospaceEventType.SI_REDUCED,
+      unitId,
+      previousSI,
+      newSI,
+      damageApplied: siLost,
+      halvedFrom: excess,
+    };
+    events.push(siEvent);
   }
 
-  // ---- 3. Critical-hit check on TAC or SI-exposing damage ----
-  let critical: IAerospaceCriticalResult | undefined;
-  const siWasExposed = excess > 0; // armor was gone and damage bled into SI
-  if (params.isTAC || siWasExposed) {
-    critical = resolveAerospaceCriticalHit({
+  // ---- 3. The critical rolls ----
+  const criticals: IAerospaceCriticalResult[] = [];
+  let unit = params.unit ?? {};
+  // The threshold is a tenth of the full armor, rounded up (Aero.java:1728).
+  const threshold = Math.ceil(
+    getArcArmor({ ...state, armorByArc: state.armorByArcMax }, arc) / 10,
+  );
+  // Edge saves the pilot of a 12 from every critical of the hit, as MegaMek
+  // returns there (TWGameManager.java:23091-23106).
+  let edge =
+    params.luckyHit && params.location
+      ? spendAircraftEdge(unit, 'edge_when_aero_lucky_crit')
+      : undefined;
+  const causes = [
+    params.luckyHit === true,
+    armorAbsorbed + siLost > threshold,
+    siLost > 0,
+  ].filter(Boolean);
+  for (const _cause of params.location && !edge ? causes : []) {
+    if (state.destroyed || state.currentSI <= 0) break;
+    const critical = resolveAerospaceCriticalHit({
       unitId,
       arc,
       state,
+      location: params.location!,
+      unit,
       diceRoller: roller,
     });
     state = critical.state;
-    for (const evt of critical.events) {
-      events.push(evt);
-    }
+    criticals.push(critical);
+    events.push(...critical.events);
+    edge = critical.edge ?? edge;
+    unit = afterCritical(unit, critical);
   }
 
   // ---- 4. Destruction check ----
   let destroyedThisHit = false;
   if (!state.destroyed && state.currentSI <= 0) {
+    // A gun's explosion can take the last of the structure.
     state = { ...state, currentSI: 0, destroyed: true };
     destroyedThisHit = true;
     const ev: IUnitDestroyedEvent = {
@@ -157,8 +188,8 @@ export function aerospaceResolveDamage(
       cause: 'si_zero',
     };
     events.push(ev);
-  } else if (state.destroyed && critical) {
-    // The crit pipeline may have set `destroyed` via catastrophic.
+  } else if (state.destroyed && !params.state.destroyed) {
+    // A critical destroyed it: engine or fuel.
     destroyedThisHit = true;
   }
 
@@ -167,8 +198,23 @@ export function aerospaceResolveDamage(
     armorAbsorbed,
     siLost,
     destroyedThisHit,
-    critical,
+    criticals,
     events,
+    ...(edge && { edge }),
+  };
+}
+
+/** The aircraft as the next critical of the hit finds it. */
+function afterCritical(
+  unit: IStruckAircraft,
+  { edge, gun }: IAerospaceCriticalResult,
+): IStruckAircraft {
+  return {
+    ...unit,
+    ...(gun && {
+      destroyedEquipment: [...(unit.destroyedEquipment ?? []), gun.id],
+    }),
+    ...(edge && { edgePointsRemaining: edge.edgePointsRemaining }),
   };
 }
 

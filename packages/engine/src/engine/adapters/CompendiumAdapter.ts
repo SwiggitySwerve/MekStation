@@ -75,6 +75,7 @@ import {
   isRepresentedUnitType,
   mekChassisIdentityFromUnitData,
 } from './CompendiumAdapter.unitIdentity';
+import { vacuumDoom } from './CompendiumAdapter.vacuum';
 import {
   adaptVehicleConstruction,
   isVehicleDefinition,
@@ -102,6 +103,7 @@ function adaptedUnitOptionalState(
 ): Partial<IAdaptedUnit> {
   const {
     landMP,
+    landedMP,
     hardenedLegArmor,
     movementMode,
     movementHeatProfile,
@@ -117,6 +119,7 @@ function adaptedUnitOptionalState(
 
   return {
     ...(landMP !== undefined ? { landMP } : {}),
+    ...(landedMP !== undefined ? { landedMP } : {}),
     ...(hardenedLegArmor ? { hardenedLegArmor } : {}),
     ...(movementMode ? { movementMode } : {}),
     ...(movementHeatProfile ? { movementHeatProfile } : {}),
@@ -142,6 +145,15 @@ function adaptedUnitOptionalState(
 export function adaptUnitFromData(
   fullUnit: IFullUnit,
   options: IAdaptUnitOptions = {},
+): IAdaptedUnit {
+  const adapted = adaptConstruction(fullUnit, options);
+  const doom = vacuumDoom(fullUnit);
+  return doom ? { ...adapted, vacuumDoom: doom } : adapted;
+}
+
+function adaptConstruction(
+  fullUnit: IFullUnit,
+  options: IAdaptUnitOptions,
 ): IAdaptedUnit {
   assertCombatFamily(options.family);
   // A missing optional family selector is distinct from an unknown chassis.

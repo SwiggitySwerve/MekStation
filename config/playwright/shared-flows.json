@@ -513,6 +513,7 @@
         "e2e/gm-two-player-conflict.pack.spec.ts",
         "e2e/gm-two-player-evidence.pack.spec.ts",
         "e2e/gm-two-player-exactly-once.pack.spec.ts",
+        "e2e/free-for-all.spec.ts",
         "e2e/gm-two-player-failure.pack.spec.ts",
         "e2e/gm-two-player-fault.pack.spec.ts",
         "e2e/gm-two-player-fixture.smoke.spec.ts",
@@ -593,14 +594,29 @@
       "owner": "C4",
       "paths": [
         "packages/server/src/lib/server/homeDoor*.ts",
+        "packages/server/src/lib/server/awayGame/**",
+        "src/components/multiplayer/AwayGames.tsx",
+        "src/components/multiplayer/HomeNetworkSelect.tsx",
         "src/components/multiplayer/HomeDoorControl.tsx",
-        "src/pages-modules/multiplayer/HomeDoorGate.tsx",
+        "src/components/multiplayer/useHomeDoor.ts",
+        "src/components/units/ShareDesignLink.tsx",
+        "src/components/campaign/coop/CampaignHomeDoor.tsx",
+        "src/pages-modules/gameplay/campaigns/joinCoopCampaign.ts",
+        "src/pages-modules/multiplayer/HomeDoor*.tsx",
+        "src/pages/api/multiplayer/away-games.ts",
+        "src/pages/api/multiplayer/home-door-designs.ts",
         "src/pages/api/multiplayer/home-door.ts",
+        "src/pages/multiplayer/joined/**",
         "src/pages/multiplayer/lobby/**"
       ],
-      "specs": ["e2e/home-door.spec.ts"],
+      "specs": [
+        "e2e/home-door.spec.ts",
+        "e2e/home-door-campaign.spec.ts",
+        "e2e/home-door-design.spec.ts",
+        "e2e/home-door-own-mekstation.spec.ts"
+      ],
       "tier": "pr",
-      "notes": "A friend on another computer at home joins one battle. It skips itself where the runner has no private network address."
+      "notes": "A friend on another computer at home joins one battle, or a co-op campaign, in the browser or from their own MekStation. All skip themselves where the runner has no private network address."
     },
     {
       "id": "hidden-information",

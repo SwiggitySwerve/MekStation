@@ -1,11 +1,14 @@
 import type { IUnitGameState } from '@/types/gameplay/GameSessionInterfaces';
 
 import { BASE_HEAT_SINKS } from '@/constants/heat';
+import { MovementType } from '@/types/gameplay';
 import {
   ammoFromWeapons,
   selectedAmmoWeaponType,
 } from '@/utils/gameplay/ammoTracking/weapons';
 import { isAMSMount } from '@/utils/gameplay/amsEligibility';
+import { canFlipArms } from '@/utils/gameplay/armFlip';
+import { artilleryWeapon } from '@/utils/gameplay/artillery/artilleryWeapons';
 import { applyLiveWeaponLegalityToWeapons } from '@/utils/gameplay/attackLegality';
 import { chainWhipPartnerId } from '@/utils/gameplay/chainWhipHold';
 import { tracksHeat } from '@/utils/gameplay/damage/plasmaCannon';
@@ -14,6 +17,7 @@ import {
   iNarcLoadedStatus,
   isTagDesignatorWeapon,
 } from '@/utils/gameplay/designatorMarkers';
+import { mountTurns } from '@/utils/gameplay/directionalTorsoMounts';
 import { applyDestroyedArtemisFcsToWeapons } from '@/utils/gameplay/fireControlLoss';
 import {
   blueShieldActive,
@@ -27,8 +31,11 @@ import {
   narcPodTeams,
 } from '@/utils/gameplay/missileGuidance';
 import { pilotMovementFacts } from '@/utils/gameplay/movement/costContext';
+import { standUpHeatCost } from '@/utils/gameplay/movement/declaredHeat';
+import { planRunningWithDamagePSR } from '@/utils/gameplay/movement/runningDamagePsr';
 import { nativeDamageTargetBlockedReason } from '@/utils/gameplay/nativeDamageTarget';
 import { combatComputerCooling } from '@/utils/gameplay/quirkModifiers';
+import { isLit } from '@/utils/gameplay/searchlights';
 import {
   buildWeaponAttackAttackerToHitState,
   buildWeaponAttackTargetToHitState,
@@ -77,7 +84,7 @@ function applyUnitWeaponLocationsToWeapons(
  * Heat the working sinks remove each turn, less what engine damage and stealth
  * armor add. Below zero the unit heats up even when it holds its fire.
  */
-function heatDissipationForAI(unit: IUnitGameState): number {
+export function heatDissipationForAI(unit: IUnitGameState): number {
   return (
     workingHeatSinkCapacity(
       unit.heatSinks ?? BASE_HEAT_SINKS,
@@ -115,11 +122,18 @@ export function projectAIUnit(
     : supportsTorsoTwist && !unit.isBracing
       ? torsoTwistRange(unit)
       : 0;
-  const { animalMimicGait, environmentalSpecialty } = pilotMovementFacts(unit);
+  const { animalMimicGait, environmentalSpecialty, vehicleTerrain } =
+    pilotMovementFacts(unit);
   const attackerState = buildWeaponAttackAttackerToHitState(unit, gunnery);
   const targetState = buildWeaponAttackTargetToHitState(unit, false);
   const projectedAirborne = targetState.isAirborne ?? unit.isAirborne;
   const haywire = iNarcHaywireModifier(unit);
+  const liveWeapons = applyLiveWeaponLegalityToWeapons(unit, locatedWeapons);
+  const tagWeapons = applyLiveVehicleMountArcsToWeapons(
+    unit,
+    liveWeapons.filter(isTagDesignatorWeapon),
+  );
+  const turns = mountTurns(unit);
 
   const gripPartner = chainWhipPartnerId(unit);
   return {
@@ -134,6 +148,9 @@ export function projectAIUnit(
       ? { secondaryFacing: unit.secondaryFacing }
       : {}),
     ...(unit.mountFacings ? { mountFacings: unit.mountFacings } : {}),
+    ...(turns.length > 0 ? { mountTurns: turns } : {}),
+    ...(unit.armsFlipped ? { armsFlipped: true } : {}),
+    ...(canFlipArms(unit) ? { armsMayFlip: true } : {}),
     ...(frontTurretFacingOf(unit) !== undefined
       ? {
           frontTurretFacing: frontTurretFacingOf(unit),
@@ -159,10 +176,12 @@ export function projectAIUnit(
       unit,
       applyDestroyedArtemisFcsToWeapons(
         unit,
-        applyLiveWeaponLegalityToWeapons(unit, locatedWeapons)
+        liveWeapons
           // An anti-missile system only shoots down missiles.
           .filter((weapon) => !isAMSMount(weapon.id, weapon.name))
-          // It does no damage, and the computer does not plan around a mark.
+          // Artillery fires at hexes: `artilleryOrders.ts`.
+          .filter((weapon) => !artilleryWeapon(weapon.id, weapon.name))
+          // It does no damage: `tagWeapons`.
           .filter((weapon) => !isTagDesignatorWeapon(weapon))
           .map((weapon) => workingMachineGunArray(weapon, locatedWeapons, unit))
           .map((weapon) => iNarcLoadedStatus(weapon, unit.ammoState))
@@ -176,6 +195,7 @@ export function projectAIUnit(
           ),
       ),
     ),
+    ...(tagWeapons.length && { tagWeapons }),
     ammo:
       unit.ammoState && Object.keys(unit.ammoState).length > 0
         ? ammoFromWeapons(
@@ -200,7 +220,17 @@ export function projectAIUnit(
     ...(unit.combatState?.kind !== undefined
       ? { combatStateKind: unit.combatState.kind }
       : {}),
+    ...(unit.combatState?.kind === 'aero'
+      ? { combatState: unit.combatState }
+      : {}),
     ...(!tracksHeat(unit) && { tracksHeat: false }),
+    ...(standUpHeatCost(unit) === 0 && { heatPerStand: 0 }),
+    ...(planRunningWithDamagePSR({
+      unitId: unit.id,
+      unit,
+      movementType: MovementType.Run,
+      steps: [{ kind: 'forward', index: 0 }],
+    }) && { rollsWhenRunning: true }),
     ...(projectedAirborne !== undefined
       ? { isAirborne: projectedAirborne }
       : {}),
@@ -208,6 +238,7 @@ export function projectAIUnit(
     abilities: unit.abilities,
     ...(animalMimicGait && { animalMimicGait }),
     ...(environmentalSpecialty && { environmentalSpecialty }),
+    ...(vehicleTerrain && { vehicleTerrain }),
     estimatedShotContext: {
       attackerState,
       targetState,
@@ -215,7 +246,7 @@ export function projectAIUnit(
       terrainUnit: {
         combatState: unit.combatState,
         pilotSpas: unit.pilotSpas,
-        isIlluminated: unit.isIlluminated,
+        isIlluminated: isLit(unit) || undefined,
         destroyed: unit.destroyed,
         tonnage: unit.tonnage,
         motionType: unit.motionType,

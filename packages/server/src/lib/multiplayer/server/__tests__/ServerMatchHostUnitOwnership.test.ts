@@ -360,3 +360,40 @@ it('checks the authenticated seat before accepting an order or passing a unit', 
     read().events.some((e) => e.type === GameEventType.AttackResolved),
   ).toBe(false);
 });
+
+it('takes a correction from the host alone, for a unit on either side', async () => {
+  const { host, matchId } = await makeHost(false);
+  let serial = 0;
+  const correct = async (playerId: string, heat: number) => {
+    const frames = await host.handleIntent(
+      {
+        kind: 'Intent',
+        matchId,
+        ts: nowIso(),
+        playerId,
+        intentId: `gm-${serial++}`,
+        intent: {
+          kind: 'GmCorrection',
+          correction: { family: 'heat', unitId: 'unit-foe', heat },
+        },
+      },
+      `conn-${playerId}`,
+      playerId,
+    );
+    return frames.find((frame) => frame.kind === 'Error');
+  };
+  const heat = () =>
+    host.getSessionForTests().currentState.units['unit-foe']?.heat;
+
+  expect(await correct('pB', 7)).toMatchObject({ code: 'INVALID_INTENT' });
+  expect(heat()).toBe(0);
+
+  expect(await correct('pA', 7)).toBeUndefined();
+  expect(heat()).toBe(7);
+  expect(host.getSessionForTests().events.at(-1)?.type).toBe(
+    GameEventType.GmCorrectionApplied,
+  );
+
+  // The engine's own rules still decide which values fit.
+  expect(await correct('pA', 7)).toMatchObject({ code: 'INVALID_INTENT' });
+});

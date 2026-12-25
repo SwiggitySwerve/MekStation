@@ -11,7 +11,6 @@ import { parse } from 'yaml';
 import {
   CI_SUITES,
   NIGHTLY_DURATIONS,
-  NIGHTLY_GREP_INVERT,
   SNAPSHOT_ARGS,
   assertSameTests,
   assertShardNotEmpty,
@@ -581,13 +580,11 @@ test('PR invocations keep their exact Playwright argv and planner input', () => 
   const suites = suitesForDataSpecs(['e2e/zz-data.spec.ts']);
   // The expressions run-ci-e2e.mjs used inline before the suite-set planner.
   // Since the PR data path ran a screenshot spec against missing baselines (#3448),
-  // every PR listing and run also carries the snapshot rule Nightly uses, and
-  // leaves out the journal-armed privacy rows a PR shard cannot arm.
+  // every PR listing and run also carries the snapshot rule Nightly uses. No
+  // title filter is passed, so every row of a selected file runs.
   const legacyCensus = [
     ...suites.flatMap(({ files }) => files.map((f) => `e2e/${f}`)),
     '--ignore-snapshots',
-    '--grep-invert',
-    '@E2E-19|@E2E-25',
   ];
   const legacyTask = (suite, list) => [
     ...suite.files.map((f) => `e2e/${f}`),
@@ -596,8 +593,6 @@ test('PR invocations keep their exact Playwright argv and planner input', () => 
     `--workers=${suite.workers}`,
     ...suite.options,
     '--ignore-snapshots',
-    '--grep-invert',
-    '@E2E-19|@E2E-25',
     `--output=test-results/${suite.name}`,
   ];
   assert.deepEqual(prCensusArgs(suites), legacyCensus);
@@ -618,8 +613,6 @@ test('PR invocations keep their exact Playwright argv and planner input', () => 
       '--project=chromium',
       '--workers=4',
       '--ignore-snapshots',
-      '--grep-invert',
-      '@E2E-19|@E2E-25',
       '--output=test-results/library-smoke',
     ],
   );
@@ -634,8 +627,6 @@ test('PR invocations keep their exact Playwright argv and planner input', () => 
       '--project=chromium',
       '--workers=1',
       '--ignore-snapshots',
-      '--grep-invert',
-      '@E2E-19|@E2E-25',
       '--output=test-results/data',
     ],
   );
@@ -682,19 +673,12 @@ test('the Nightly suite lists each census file once, sorted, on one worker', () 
       files: ['a.spec.ts', 'b.spec.ts', 'nested/c.spec.ts'],
     },
   ]);
-  assert.deepEqual(nightlyCensusArgs(), [
-    '--ignore-snapshots',
-    '--grep-invert',
-    '@E2E-19|@E2E-25',
-  ]);
-  assert.equal(NIGHTLY_GREP_INVERT, '@E2E-19|@E2E-25');
+  assert.deepEqual(nightlyCensusArgs(), ['--ignore-snapshots']);
   assert.deepEqual(nightlyTaskArgs(nightlySuites(tests)[0], 'n.txt'), [
     '--test-list=n.txt',
     '--project=chromium',
     '--workers=1',
     '--ignore-snapshots',
-    '--grep-invert',
-    '@E2E-19|@E2E-25',
     '--output=test-results/nightly',
   ]);
 });
@@ -1076,28 +1060,27 @@ const nightlyJobs = () =>
       'utf8',
     ),
   ).jobs;
-const ARMED_STEP = 'Run journal-armed privacy rows (E2E-19, E2E-25)';
-
-test('NIGHTLY_GREP_INVERT is the armed step --grep, and the armed rows run once', () => {
-  const jobs = nightlyJobs();
-  const armed = jobs['e2e-full-shard'].steps.filter(
-    ({ name }) => name === ARMED_STEP,
+test('no Nightly step or suite argv filters by title, so every row runs in a shard', () => {
+  const steps = Object.values(nightlyJobs()).flatMap(({ steps = [] }) => steps);
+  assert.deepEqual(
+    steps.filter(({ run = '' }) => run.includes('--grep')),
+    [],
   );
-  assert.equal(armed.length, 1);
-  assert.equal(/--grep "([^"]+)"/.exec(armed[0].run)?.[1], NIGHTLY_GREP_INVERT);
-  assert.ok(armed[0].run.includes('e2e/gm-two-player-privacy.pack.spec.ts'));
-  assert.equal(
-    armed[0].env.MEKSTATION_E2E_COMBAT_JOURNAL_AUTHORITY_MODE,
-    'enabled',
+  // No step runs the privacy pack on its own beside the shards.
+  assert.deepEqual(
+    steps.filter(({ run = '' }) => run.includes('gm-two-player-privacy')),
+    [],
   );
-  // One matrix leg only, and no other step anywhere runs the armed rows.
-  assert.equal(armed[0].if, '${{ !cancelled() && matrix.shard == 1 }}');
-  const steps = Object.values(jobs).flatMap(({ steps = [] }) => steps);
-  assert.equal(
-    steps.filter(({ run = '' }) =>
-      run.includes(`--grep "${NIGHTLY_GREP_INVERT}"`),
-    ).length,
-    1,
+  const suites = suitesForDataSpecs([]);
+  const argv = [
+    nightlyCensusArgs(),
+    nightlyTaskArgs(nightlySuites(census())[0], 'n.txt'),
+    prCensusArgs(suites),
+    ...suites.map((suite) => prTaskArgs(suite, 'list.txt')),
+  ].flat();
+  assert.deepEqual(
+    argv.filter((arg) => arg.startsWith('--grep')),
+    [],
   );
 });
 

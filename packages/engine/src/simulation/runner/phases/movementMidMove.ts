@@ -46,6 +46,8 @@ interface IRunnerMidMoveOptions {
   readonly steps: readonly IMovementStep[];
   readonly capability: IMovementCapability;
   readonly convertingNow?: boolean;
+  /** The move began by standing up, so its first turns never skid. */
+  readonly startsAfterStanding?: boolean;
   readonly environmentalConditions?: IEnvironmentalConditions;
   readonly optionalRules?: readonly string[];
   readonly d6Roller: D6Roller;
@@ -90,6 +92,7 @@ export function walkRunnerMovementChecks(
     unitHeightProfile: options.capability.unitHeightProfile,
     convertingNow: options.convertingNow,
     optionalRules: options.optionalRules,
+    startsAfterStanding: options.startsAfterStanding,
     steps,
   });
   const planned = withVehicleControlChecks(

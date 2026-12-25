@@ -5,7 +5,6 @@
 import type { InteractiveSession } from '@/engine/InteractiveSession';
 import type { IIntent } from '@/types/multiplayer/Protocol';
 
-import { recordEvent } from '@/engine/__tests__/recordEvent';
 import { resetCanonicalUnitService } from '@/services/units/CanonicalUnitService';
 import { VehicleLocation } from '@/types/construction/UnitLocation';
 import {
@@ -48,7 +47,6 @@ async function deploy(
   phase: GamePhase = GamePhase.WeaponAttack,
 ): Promise<void> {
   battle = await CrewBattle.open({
-    authority: false,
     unitRefs: { 'unit-guest': design },
   });
   await battle.untilPhase(phase);
@@ -74,9 +72,8 @@ async function expectRefused(
 describe('clearing a jammed turret', () => {
   const clear = { kind: 'ClearTurretJam', unitId: 'unit-guest' } as const;
 
-  function jam(): void {
-    const session = Reflect.get(battle.host, 'session') as InteractiveSession;
-    recordEvent(session, ({ id, currentState: { turn } }, sequence) => {
+  async function jam(): Promise<void> {
+    await battle.record(({ id, currentState: { turn } }, sequence) => {
       const hit = createCriticalHitResolvedEvent(
         id,
         sequence,
@@ -102,7 +99,7 @@ describe('clearing a jammed turret', () => {
 
   it('frees the turret and ends the fire of the unit', async () => {
     await deploy(TANK);
-    jam();
+    await jam();
     await battle.untilActive('unit-guest');
     expect(jammed()).toBe(true);
     expect(refusals(await battle.order('guest', clear))).toEqual([]);
@@ -118,7 +115,7 @@ describe('clearing a jammed turret', () => {
 
   it("is refused for another player's unit", async () => {
     await deploy(TANK);
-    jam();
+    await jam();
     await battle.untilActive('unit-guest');
     await expectRefused('ally', clear, 'unit-not-owned');
     expect(jammed()).toBe(true);
@@ -134,9 +131,8 @@ describe('clearing a jammed gun', () => {
   } as const;
   const jammed = () => battle.state.units['unit-guest'].jammedWeapons;
 
-  function jam(): void {
-    const session = Reflect.get(battle.host, 'session') as InteractiveSession;
-    recordEvent(session, ({ id, currentState: { turn } }, sequence) =>
+  async function jam(): Promise<void> {
+    await battle.record(({ id, currentState: { turn } }, sequence) =>
       createCriticalHitResolvedEvent(
         id,
         sequence,
@@ -158,7 +154,7 @@ describe('clearing a jammed gun', () => {
 
   it('frees the gun and ends the fire of the unit', async () => {
     await deploy('vehicles:manticore-heavy-tank');
-    jam();
+    await jam();
     await battle.untilActive('unit-guest');
     expect(jammed()).toEqual([weaponId]);
     expect(refusals(await battle.order('guest', clear))).toEqual([]);
@@ -168,7 +164,7 @@ describe('clearing a jammed gun', () => {
 
   it("is refused for another player's unit", async () => {
     await deploy('vehicles:manticore-heavy-tank');
-    jam();
+    await jam();
     await battle.untilActive('unit-guest');
     await expectRefused('ally', clear, 'unit-not-owned');
     expect(jammed()).toEqual([weaponId]);
@@ -265,11 +261,12 @@ describe('ECM, shutdown and dodge orders', () => {
     await battle.nextPhase('host');
     while (battle.state.turn === turn) await battle.nextPhase('host');
     // Roll the next initiative; its winner says who moves first.
-    const session = Reflect.get(battle.host, 'session') as InteractiveSession;
+    // The host replaces its session after a committed order; read it anew.
+    const session = () => battle.host.getSessionForTests();
     for (let i = 0; i < 2 && battle.state.phase !== GamePhase.Movement; i += 1)
       await battle.order('host', {
         kind: 'AdvancePhase',
-        ...(pendingInitiativeWinner(session.getSession())
+        ...(pendingInitiativeWinner(session())
           ? { firstMover: GameSide.Player }
           : {}),
       });

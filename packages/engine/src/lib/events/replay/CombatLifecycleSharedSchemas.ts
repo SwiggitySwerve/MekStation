@@ -44,7 +44,9 @@ import { RangeBracket } from '@/types/gameplay/HexGridInterfaces';
 import { recordedHouseRulesSchema } from '@/types/gameplay/HouseRules';
 import { TerrainType } from '@/types/gameplay/TerrainTypeDefinitions';
 import { SPA_UNIT_TYPES } from '@/types/pilot/SPADesignation';
+import { BATTLE_MISSION_KINDS } from '@/types/scenario/BattleMission';
 import { Era } from '@/types/temporal/Era';
+import { AerospaceArc } from '@/types/unit/AerospaceArcTypes';
 import {
   GroundMotionType,
   SquadMotionType,
@@ -121,7 +123,7 @@ export const environmentalConditionsSchema = z
     blowingSand: z.boolean(),
     wind: z.enum(['none', 'moderate', 'strong']),
     gravity: finiteNumber,
-    atmosphere: z.enum(['standard', 'thin', 'trace', 'vacuum']),
+    atmosphere: z.enum(['standard', 'high', 'thin', 'trace', 'vacuum']),
     temperature: z.enum(['extreme_cold', 'normal', 'extreme_heat']),
   })
   .strict();
@@ -187,6 +189,7 @@ const c3NetworkUnitSchema = z
     position: hexCoordinateSchema,
     operational: z.boolean(),
     ecmDisrupted: z.boolean(),
+    masterId: z.string().optional(),
   })
   .strict();
 
@@ -214,11 +217,24 @@ export const objectiveMarkerSchema = z
     objectiveType: z.enum(['capture', 'defend', 'breakthrough']),
     owningSide: z.enum(['player', 'opponent', 'neutral']),
     controlSide: z.enum(['player', 'opponent', 'neutral']),
-    controlRule: z.enum(['sole-occupancy']),
+    controlRule: z.enum(['sole-occupancy', 'majority']),
     holdTurnsRequired: finiteInt,
     holdProgress: finiteInt,
   })
   .strict();
+
+/** `IBattleMission`, what the battle is fought over. */
+export const battleMissionSchema = z.strictObject({
+  kind: z.enum(BATTLE_MISSION_KINDS),
+  attacker: z.enum(['player', 'opponent']),
+  exit: z
+    .strictObject({
+      edge: z.enum(['north', 'south']),
+      percent: finiteNumber.min(1).max(100),
+      unitIds: z.array(z.string()).min(1),
+    })
+    .optional(),
+});
 
 // =============================================================================
 // Ground objects and minefields
@@ -385,6 +401,8 @@ const aerospaceInitSchema = z
       .strict(),
     heatSinks: finiteNumber,
     fuelPoints: finiteNumber,
+    fuelRate: z.literal(0.5).optional(),
+    bombCapacity: finiteNumber.optional(),
     safeThrust: finiteNumber,
     maxThrust: finiteNumber,
     altitude: finiteNumber.optional(),
@@ -394,6 +412,7 @@ const aerospaceInitSchema = z
       .enum(['grounded', 'taking-off', 'airborne', 'landing'])
       .optional(),
     dogfightWith: z.string().optional(),
+    spheroid: z.literal(true).optional(),
   })
   .strict();
 
@@ -534,10 +553,12 @@ const infantryInitSchema = z
     beastMount: z.string().optional(),
     damageDivisor: finiteNumber.positive().optional(),
     sealedSuits: z.boolean().optional(),
+    temperatureProtection: z.enum(['heat', 'cold', 'both']).optional(),
     demolitionCharges: z.literal(true).optional(),
     hasPheromoneEffuser: z.boolean().optional(),
     isArmorEncumbering: z.boolean().optional(),
     isMountainTroops: z.boolean().optional(),
+    isXct: z.boolean().optional(),
     hasArmorKit: z.boolean().optional(),
     bvArmorFlags: z
       .array(z.enum(['dest', 'sneakcamo', 'sneakir', 'sneakecm']))
@@ -736,6 +757,7 @@ export const gameUnitSchema = z
     hasTSM: z.boolean().optional(),
     hasIndustrialTSM: z.boolean().optional(),
     hasIndustrialStructure: z.boolean().optional(),
+    standsWithoutHeat: z.boolean().optional(),
     nonFusionEngine: z.boolean().optional(),
     hasMASC: z.boolean().optional(),
     hasSupercharger: z.boolean().optional(),
@@ -760,6 +782,8 @@ export const gameUnitSchema = z
     designatedClusterWeaponType: z.string().optional(),
     designatedUnitType: z.enum(SPA_UNIT_TYPES).optional(),
     unitQuirks: z.array(z.string()).optional(),
+    clanSensors: z.literal(true).optional(),
+    commandsForce: z.literal(true).optional(),
     weaponQuirks: z.record(z.string(), z.array(z.string())).optional(),
     initiativeHQBonus: finiteNumber.optional(),
     initiativeCommandBonus: finiteNumber.optional(),
@@ -774,6 +798,8 @@ export const gameUnitSchema = z
           damage: finiteNumber,
           longRange: finiteNumber,
           ammoType: z.string().optional(),
+          name: z.string().optional(),
+          arc: z.nativeEnum(AerospaceArc).optional(),
         }),
       )
       .optional(),
@@ -806,6 +832,7 @@ export const gameUnitSchema = z
       )
       .optional(),
     partialWingJumpBonus: finiteNumber.optional(),
+    autoEject: z.boolean().optional(),
     leftLegHasTalons: z.boolean().optional(),
     rightLegHasTalons: z.boolean().optional(),
     leftArmHasTalons: z.boolean().optional(),
@@ -815,6 +842,8 @@ export const gameUnitSchema = z
     hasStealthArmor: z.boolean().optional(),
     hasBlueShield: z.boolean().optional(),
     hasRadicalHeatSinks: z.boolean().optional(),
+    hasSearchlight: z.boolean().optional(),
+    terrainGear: z.array(z.enum(['bulldozer', 'cycle'])).optional(),
     capacitorWeaponIds: z.array(z.string()).optional(),
     ecmSuites: z.array(ecmSuiteMountSchema).optional(),
     activeProbes: z.array(activeProbeMountSchema).optional(),
@@ -853,6 +882,7 @@ export const gameUnitSchema = z
     boardId: z.string().optional(),
     aerospaceInit: aerospaceInitSchema.optional(),
     infantryInit: infantryInitSchema.optional(),
+    infantryAltitude: finiteNumber.optional(),
     protoMechInit: protoMechInitSchema.optional(),
     battleArmorInit: battleArmorInitSchema.optional(),
     vehicleInit: vehicleInitSchema.optional(),

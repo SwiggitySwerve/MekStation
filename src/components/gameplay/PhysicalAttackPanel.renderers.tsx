@@ -18,6 +18,7 @@ import {
   dealsNoDamage,
   needsNoRoll,
   REASON_COPY,
+  spikeDamageText,
 } from './PhysicalAttackPanel.helpers';
 import { RollText } from './RollText';
 
@@ -214,6 +215,12 @@ function optionTargetNumberLabel(option: IPhysicalAttackOption): string {
 
 /** The option's roll as a screen reader hears it, with what a hit does. */
 function optionSpokenFigures(option: IPhysicalAttackOption): string {
+  if (option.arms) {
+    return option.arms
+      .map(optionSpokenFigures)
+      .join(' and')
+      .replace(' and — ', ' and ');
+  }
   if (needsNoRoll(option.attackType, option.toHit.finalToHit)) return '';
   const roll = ` — ${optionTargetNumberLabel(option)}`;
   if (dealsNoDamage(option.attackType)) return roll;
@@ -237,6 +244,7 @@ function optionAriaLabel(
 
 /** The roll, then what a hit does; an attack without damage has only its roll. */
 function optionDamageSummary(option: IPhysicalAttackOption): string {
+  if (option.arms) return option.arms.map(optionDamageSummary).join(' + ');
   if (needsNoRoll(option.attackType, option.toHit.finalToHit)) return '';
   if (dealsNoDamage(option.attackType)) return optionTargetNumberLabel(option);
   const selfDamage =
@@ -245,9 +253,9 @@ function optionDamageSummary(option: IPhysicalAttackOption): string {
       : '';
   const missFall =
     option.selfRisk.onMiss === 'AttackerFalls' ? ' · fall on miss' : '';
-  const { targetDamage, damageOnSpikes } = option.damage;
-  const spikes =
-    damageOnSpikes === undefined ? '' : ` (${damageOnSpikes} on spikes)`;
+  const { targetDamage } = option.damage;
+  const onSpikes = spikeDamageText(option.damage);
+  const spikes = onSpikes === undefined ? '' : ` (${onSpikes} on spikes)`;
   const damage = targetDamage > 0 ? ` — ${targetDamage} dmg${spikes}` : '';
   return `${optionTargetNumberLabel(option)}${damage}${selfDamage}${missFall}`;
 }

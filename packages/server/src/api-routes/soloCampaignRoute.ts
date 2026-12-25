@@ -17,6 +17,7 @@ import { SoloEnrollmentError } from '@/lib/campaign/authority/soloEnrollment';
 import { SoloHiringRefused } from '@/lib/campaign/authority/soloHiring';
 import { SoloOperationConflict } from '@/lib/campaign/authority/soloOperationConflict';
 import { SoloRecoveryRefused } from '@/lib/campaign/authority/soloRecovery';
+import { SoloPurchaseRefused } from '@/lib/campaign/authority/soloUnitPurchase';
 import { assertSoloWorkspace } from '@/lib/campaign/authority/soloWorkspace';
 import { CampaignActionRefused } from '@/lib/campaign/battle/campaignAction';
 import { soloBattleView } from '@/lib/campaign/battle/soloBattleView';
@@ -24,7 +25,7 @@ import { soloCommandSchema } from '@/lib/campaign/battle/soloCommand';
 import { SoloDeploymentCapacityError } from '@/lib/campaign/battle/soloDeploymentCapacity';
 import { StaleBattleReviewError } from '@/lib/campaign/battle/soloEncounter';
 import { soloOperationDesk } from '@/lib/campaign/battle/soloOperations';
-import { loadCrewEquipment } from '@/lib/campaign/personnel/vehicleCrew';
+import { loadCrewEquipment } from '@/lib/campaign/personnel/vehicleCrewSize';
 import { soloApiPath } from '@/lib/campaign/soloRoutes';
 import { loadStarMap } from '@/lib/starmap/starMap';
 import { readCampaign } from '@/services/campaignPersistence/CampaignPersistenceService';
@@ -97,6 +98,10 @@ function reportFailure(res: NextApiResponse, error: unknown) {
     return res
       .status(422)
       .json({ code: 'HIRING_REFUSED', error: error.message });
+  if (error instanceof SoloPurchaseRefused)
+    return res
+      .status(422)
+      .json({ code: 'PURCHASE_REFUSED', error: error.message });
   if (error instanceof CampaignActionRefused) {
     // Invalid engine events can contain the rejected command and private rolls.
     const message = /^[A-Za-z][A-Za-z .'-]{1,120}$/.test(error.message)

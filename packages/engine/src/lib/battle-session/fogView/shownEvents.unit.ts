@@ -3,6 +3,7 @@
  * give away what is inside the unit, an enemy is told only from that step.
  */
 import type {
+  IAircraftCrashedPayload,
   IAmmoConsumedPayload,
   IAmmoExplosionPayload,
   IBlueShieldCheckedPayload,
@@ -12,6 +13,7 @@ import type {
   ICriticalHitResolvedPayload,
   IHeatEffectAppliedPayload,
   IHeatPayload,
+  ILocationBreachedPayload,
   ILocationDestroyedPayload,
   IMotiveDamagedPayload,
   IMotivePenaltyAppliedPayload,
@@ -21,12 +23,14 @@ import type {
   IPSRResolvedPayload,
   IPSRTriggeredPayload,
   IRadicalHeatSinksCheckedPayload,
+  ISearchlightCheckedPayload,
   IShutdownCheckPayload,
   ISquadEliminatedPayload,
   IStartupAttemptPayload,
   ITransferDamagePayload,
   ITrooperKilledPayload,
   ITurretLockedPayload,
+  IUnitArrivedPayload,
   IUnitDestroyedPayload,
   IUnitEjectedPayload,
   IUnitFellPayload,
@@ -41,6 +45,7 @@ import type {
 import { GameEventType } from '@/types/gameplay';
 import { PSRTrigger } from '@/types/gameplay/PSRTriggerCodes';
 
+import { displacements } from './shownEvents.movement';
 import {
   COMMAND_DICE,
   subjectRule,
@@ -75,6 +80,14 @@ const heat = unitRule(
 );
 
 export const UNIT_RULES = {
+  [GameEventType.AircraftCrashed]: unitRule({
+    unitId: 'contact',
+    position: 'contact',
+    landing: 'exact',
+    damage: 'exact',
+    displacements,
+    lost: 'contact',
+  } satisfies Record<keyof IAircraftCrashedPayload, Field>),
   [GameEventType.UnitDestroyed]: subjectRule(
     { unit: 'unitId', killer: 'killerUnitId' },
     'contact',
@@ -84,11 +97,28 @@ export const UNIT_RULES = {
       killerUnitId: { killer: 'contact' },
     } satisfies Record<keyof IUnitDestroyedPayload, Field>,
   ),
+  [GameEventType.UnitArrived]: unitRule({
+    unitId: 'contact',
+    position: 'contact',
+    facing: 'contact',
+    turn: 'contact',
+  } satisfies Record<keyof IUnitArrivedPayload, Field>),
   [GameEventType.UnitEjected]: unitRule({
     unitId: 'contact',
     turn: 'contact',
     reason: 'exact',
+    targetNumber: 'exact',
+    roll: 'exact',
+    edgeTrigger: 'exact',
+    edgePointsRemaining: 'exact',
+    edgeSupersededRoll: 'exact',
   } satisfies Record<keyof IUnitEjectedPayload, Field>),
+  [GameEventType.SearchlightChecked]: unitRule({
+    unitId: 'contact',
+    location: 'exact',
+    roll: 'exact',
+    destroyed: 'exact',
+  } satisfies Record<keyof ISearchlightCheckedPayload, Field>),
   [GameEventType.UnitFell]: unitRule({
     unitId: 'contact',
     edgeRerolls: 'exact',
@@ -144,6 +174,7 @@ export const UNIT_RULES = {
       edgeTrigger: 'exact',
       edgePointsRemaining: 'exact',
       outOfControl: 'exact',
+      altitudeLost: 'exact',
       rolls: COMMAND_DICE,
       reasonCode: 'exact',
     } satisfies Record<keyof IPSRResolvedPayload, Field>,
@@ -263,6 +294,15 @@ export const UNIT_RULES = {
       rolls: COMMAND_DICE,
     } satisfies Record<keyof ICriticalHitResolvedPayload, Field>,
     'exact',
+  ),
+  [GameEventType.LocationBreached]: unitRule(
+    {
+      unitId: 'contact',
+      location: 'identified',
+      roll: 'exact',
+      target: 'exact',
+    } satisfies Record<keyof ILocationBreachedPayload, Field>,
+    'identified',
   ),
   [GameEventType.LocationDestroyed]: unitRule(
     {

@@ -57,6 +57,7 @@ export function physicalAttackCircumstances(
     calculateAttackerMovementModifier(attacker.movementThisTurn, {
       unitType: attacker.unitType,
       combatStateKind: attacker.combatState?.kind,
+      skiddedThisTurn: attacker.skiddedThisTurn,
     }).value +
     (calculateJumpingJackModifier(
       attacker.abilities ?? [],

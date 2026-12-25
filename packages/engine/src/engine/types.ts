@@ -17,6 +17,7 @@ import type {
   IHexGrid,
   IMovementCapability,
 } from '@/types/gameplay/HexGridInterfaces';
+import type { IBattleMissionSetting } from '@/types/scenario/BattleMission';
 import type { UnitFamily } from '@/types/unit/UnitIndex';
 import type { IMinefieldSetting } from '@/utils/gameplay/minefields/minefieldSetting';
 
@@ -60,6 +61,8 @@ export interface IGameEngineConfig {
   readonly minefields?: IGameCreatedPayload['minefields'];
   /** Fields to lay from the seed, when `minefields` names none. */
   readonly minefieldSetting?: IMinefieldSetting | null;
+  /** What to fight over; absent means the enemy force alone. */
+  readonly mission?: IBattleMissionSetting | null;
   /** When present, stamp the match conditions into GameCreated for replay. */
   readonly environmentalConditions?: IGameConfig['environmentalConditions'];
 }
@@ -87,6 +90,8 @@ export interface IAdaptedUnit extends IUnitGameState {
   readonly vehicleInit?: IGameUnit['vehicleInit'];
   readonly vehiclePods?: readonly IVehiclePod[];
   readonly infantryInit?: IGameUnit['infantryInit'];
+  /** Why this unit would die in vacuum or trace air; absent when it lives. */
+  readonly vacuumDoom?: string;
   readonly battleArmorInit?: IGameUnit['battleArmorInit'];
   readonly bv?: number;
   /** Actual mounted bins, including an authoritative empty construction. */
@@ -99,6 +104,7 @@ export interface IAdaptedUnit extends IUnitGameState {
   /** Walking movement points */
   readonly walkMP: number;
   readonly landMP?: IMovementCapability['landMP'];
+  readonly landedMP?: IMovementCapability['landedMP'];
   /** Running movement points (ceil(walkMP * 1.5), less 1 for hardened legs) */
   readonly runMP: number;
   readonly hardenedLegArmor?: IMovementCapability['hardenedLegArmor'];

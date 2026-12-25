@@ -172,6 +172,7 @@ function buildSpotterCandidateFromUnit(
     teamId: unit.side as string,
     position: unit.position,
     movementType: unit.movementThisTurn ?? MovementType.Stationary,
+    skiddedThisTurn: unit.skiddedThisTurn,
     sprintedThisTurn: unit.sprintedThisTurn,
     madeMovementAttackThisTurn: unit.madeMovementAttackThisTurn,
     isEvading: unit.isEvading,

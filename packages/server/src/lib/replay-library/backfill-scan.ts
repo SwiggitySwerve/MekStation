@@ -18,6 +18,7 @@ import {
   replayBvTotal,
 } from '@/lib/replay-library/eventMetadata';
 import { GameSide, ReplaySource } from '@/types/gameplay';
+import { ALL_GAME_SIDES } from '@/utils/gameplay/battleSides';
 import { logger } from '@/utils/logger';
 
 import type { IDerivedBaseFields, IFileSummary } from './backfill-scan.types';
@@ -246,10 +247,7 @@ async function deriveBaseFields(
 function resolveWinner(gameEnded: IGameEvent | null): GameSide | null {
   if (!gameEnded) return null;
   const payload = gameEnded.payload as IGameEndedPayload;
-  if (payload.winner === 'draw') return null;
-  if (payload.winner === GameSide.Player) return GameSide.Player;
-  if (payload.winner === GameSide.Opponent) return GameSide.Opponent;
-  return null;
+  return ALL_GAME_SIDES.find((side) => side === payload.winner) ?? null;
 }
 function resolveTurns(summary: IFileSummary): number {
   const events: IGameEvent[] = [];

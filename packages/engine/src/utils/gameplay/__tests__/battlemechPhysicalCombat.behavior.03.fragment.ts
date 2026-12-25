@@ -38,7 +38,7 @@ describe('BattleMech physical combat behavior validation lane', () => {
       options.map((option) => [option.attackType, option]),
     );
 
-    expect(options).toHaveLength(8);
+    expect(options).toHaveLength(9);
     expect(byType.get('charge')?.restrictionsFailed).toContain(
       'TargetMakingDisplacementAttack',
     );
@@ -86,7 +86,7 @@ describe('BattleMech physical combat behavior validation lane', () => {
       options.map((option) => [option.attackType, option]),
     );
 
-    expect(options).toHaveLength(8);
+    expect(options).toHaveLength(9);
     expect(byType.get('push')?.restrictionsFailed).toContain(
       'TargetPushingAnotherMek',
     );

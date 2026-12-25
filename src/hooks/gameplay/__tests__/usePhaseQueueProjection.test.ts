@@ -131,6 +131,23 @@ describe('usePhaseQueueProjection', () => {
     expect(result.current.initiativeOrder).toEqual(['o1']);
     expect(result.current.activeUnitId).toBe('o1');
   });
+  it('leaves a reinforcement out of the order until it arrives', () => {
+    const base = buildSession({
+      phase: GamePhase.Movement,
+      unitLockStates: {},
+    });
+    const { o1, ...units } = base.currentState.units;
+    const session: IGameSession = {
+      ...base,
+      currentState: {
+        ...base.currentState,
+        units,
+        reinforcements: { o1: { turn: 4, unit: o1 } },
+      },
+    };
+    const { result } = renderHook(() => usePhaseQueueProjection(session));
+    expect(result.current.initiativeOrder).toEqual(['p1']);
+  });
   it('retains the roster without asking for any remaining orders after a battle ends', () => {
     const base = buildSession({
       phase: GamePhase.Movement,

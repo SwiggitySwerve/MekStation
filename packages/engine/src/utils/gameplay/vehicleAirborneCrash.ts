@@ -13,17 +13,17 @@ import type {
 } from '@/types/gameplay';
 import type { ITerrainFeature } from '@/types/gameplay/TerrainTypes';
 
-import { VTOLLocation } from '@/types/construction/UnitLocation';
 import { TerrainType } from '@/types/gameplay/TerrainTypes';
 import { GroundMotionType } from '@/types/unit/BaseUnitInterfaces';
 import { itemAt } from '@/utils/indexed';
 
 import { pilotingFatigueModifier } from './crewFatigue';
 import { type D6Roller } from './diceTypes';
-import { computeEffectiveMP, steeringPenalty } from './motiveDamage';
+import { computeEffectiveMP } from './motiveDamage';
 import { hasPilotingAptitude, rollSkillDice } from './naturalAptitude';
 import { terrainFeaturesAt } from './sessionTerrain';
 import { lowestAltitude } from './vehicleAltitude';
+import { vehicleDrivingModifier } from './vehicleDrivingModifier';
 
 /** A vehicle part way through a hit: its own state and the rest of the unit. */
 export interface IStruckVehicle {
@@ -125,32 +125,13 @@ function canRollToLand(
 }
 
 /**
- * What hits have added to a vehicle's driving rolls: steering damage, 1 with
- * the commander or copilot hit, 2 with the driver hit (Tank.java:1484-1493) and
- * 3 without the flight stabilizer.
- */
-export function vehicleDamageDrivingModifier({
-  unit,
-  vehicle,
-}: IStruckVehicle): number {
-  const rotor =
-    unit.componentDamage?.vehicleCriticalsByLocation?.[VTOLLocation.ROTOR];
-  return (
-    steeringPenalty(vehicle.motive) +
-    (vehicle.motive.commanderHits > 0 ? 1 : 0) +
-    (vehicle.motive.driverHits > 0 ? 2 : 0) +
-    (rotor?.flightStabilizerHit === true ? 3 : 0)
-  );
-}
-
-/**
- * Driving skill, damage and a tired crew, for the rolls that take nothing from
+ * Driving skill, damage, VDNI and a tired crew, for the rolls that take nothing from
  * `calculatePSRModifiers`, which adds the crew's fatigue itself.
  */
 export function drivingTarget(struck: IStruckVehicle): number {
   return (
     (struck.unit.piloting ?? 5) +
-    vehicleDamageDrivingModifier(struck) +
+    vehicleDrivingModifier(struck) +
     pilotingFatigueModifier(struck.unit)
   );
 }

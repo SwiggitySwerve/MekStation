@@ -21,6 +21,7 @@ import {
   normalizeLocation,
 } from '../criticalHitResolution/manifest';
 import { addCowlDamage } from '../damage/cowl';
+import { withMountJam } from '../directionalTorsoMounts';
 import { withShieldHits } from '../shields';
 import { applyCriticalHitComponentDamage } from './criticalHitComponentDamage';
 import { applyCriticalHitEquipmentState } from './criticalHitEquipmentState';
@@ -33,7 +34,8 @@ import {
   applyVehicleDestroyedToCombatState,
 } from './vehicleCombatStateUpdates';
 
-function getArmForSideTorso(location: string): string | null {
+/** The arm that goes with this side torso when it is destroyed. */
+export function getArmForSideTorso(location: string): string | null {
   if (location === 'left_torso' || location === 'left_torso_rear') {
     return 'left_arm';
   }
@@ -115,9 +117,11 @@ export function applyDamageApplied(
 
   const unitAfterDamage: IUnitGameState = {
     ...unit,
+    ...withMountJam(unit, payload.location, payload.mountJamRoll),
     armor: aerospace ? { ...aerospace.armorByArc } : newArmor,
     structure: aerospace ? { si: aerospace.currentSI } : newStructure,
-    ...(aerospace ? { destroyed: aerospace.destroyed } : {}),
+    // The aircraft's own state does not know of a pilot's death.
+    ...(aerospace ? { destroyed: unit.destroyed || aerospace.destroyed } : {}),
     startingInternalStructure: newStartingStructure,
     destroyedLocations: newDestroyedLocations,
     ...addCowlDamage(unit, [payload]),
@@ -208,7 +212,8 @@ export function applyPilotHit(
           pilotConscious: pilotDead ? false : conscious,
           edgePointsRemaining:
             payload.edgePointsRemaining ?? unit.edgePointsRemaining,
-          ...(pilotDead
+          // A pilot killed on the way out leaves the unit as it stood.
+          ...(pilotDead && payload.source !== 'ejection'
             ? {
                 destroyed: true as const,
                 destructionCause: 'pilot_death' as const,

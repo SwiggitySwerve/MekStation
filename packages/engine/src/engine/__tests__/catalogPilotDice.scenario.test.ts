@@ -408,7 +408,7 @@ describe('Natural Aptitude: Piloting', () => {
         { targetPilot },
       );
       session.applyRuntimeMovementState('target', {
-        source: 'altitude_control_action',
+        source: 'scenario_setup',
         vehicleAltitude: 3,
       });
       const laser = attacker.weapons.find((w) => /medium laser/i.test(w.name));

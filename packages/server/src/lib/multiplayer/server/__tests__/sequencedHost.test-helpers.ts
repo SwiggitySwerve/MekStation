@@ -30,10 +30,10 @@ import { InMemoryMatchStore } from '../InMemoryMatchStore';
 import { ServerMatchHost, type IMatchSocket } from '../ServerMatchHost';
 
 export const SEATS = ['pA', 'pB'] as const;
-export const SEAT_OF: Readonly<Record<GameSide, string>> = {
+export const SEAT_OF = {
   [GameSide.Player]: 'pA',
   [GameSide.Opponent]: 'pB',
-};
+} as Record<GameSide, string>;
 export const otherSeat = (playerId: string) =>
   playerId === 'pA' ? 'pB' : 'pA';
 
