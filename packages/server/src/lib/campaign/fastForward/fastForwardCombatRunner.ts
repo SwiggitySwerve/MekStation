@@ -228,11 +228,8 @@ function resolveTeamRoster(
   stores: IFastForwardCampaignStores,
   campaign: ICampaignWithBridgeState,
   bridged: IEncounter,
+  teamForceId: string,
 ): readonly IRosterUnitProjection[] {
-  const teamForceId = bridged.playerForce?.forceId;
-  if (!teamForceId) {
-    return [];
-  }
   const teamForce = campaign.forces.get(teamForceId);
   if (!teamForce) {
     throw new Error(
@@ -398,7 +395,8 @@ export async function runFastForwardBattle(
       `fastForwardCombatRunner: scenario ${handoff.scenarioId} has no bridged encounter on the current campaign snapshot`,
     );
   }
-  if (!bridged.playerForce?.forceId) {
+  const teamForceId = bridged.playerForce?.forceId;
+  if (!teamForceId) {
     // Draft-status bridged encounter — no resolvable force to fight
     // with. Skip rather than fabricate a force the bridge itself
     // couldn't resolve (design Open Questions).
@@ -422,7 +420,12 @@ export async function runFastForwardBattle(
           .rosterUnits
       : undefined,
   );
-  const readiness = resolveTeamRoster(stores, campaign, bridged).map((unit) =>
+  const readiness = resolveTeamRoster(
+    stores,
+    campaign,
+    bridged,
+    teamForceId,
+  ).map((unit) =>
     selectUnitReadiness({
       unit,
       campaign,
@@ -669,17 +672,13 @@ export async function runFastForwardBattle(
 }
 
 function loadBundledCanonicalIndex(): readonly { readonly id?: unknown }[] {
-  try {
-    const parsed = JSON.parse(
-      fs.readFileSync(
-        path.join(process.cwd(), 'public/data/units/battlemechs/index.json'),
-        'utf8',
-      ),
-    ) as { units?: readonly { readonly id?: unknown }[] };
-    return parsed.units ?? [];
-  } catch {
-    return [];
-  }
+  const parsed = JSON.parse(
+    fs.readFileSync(
+      path.join(process.cwd(), 'public/data/units/battlemechs/index.json'),
+      'utf8',
+    ),
+  ) as { units?: readonly { readonly id?: unknown }[] };
+  return parsed.units ?? [];
 }
 
 /**
