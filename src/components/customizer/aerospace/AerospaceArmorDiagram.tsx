@@ -41,7 +41,6 @@ export function AerospaceArmorDiagram({
 }: AerospaceArmorDiagramProps): React.ReactElement {
   const state = useAerospaceStore((s) => s);
   const {
-    tonnage,
     aerospaceSubType: subType,
     motionType,
     armorAllocation,
@@ -160,7 +159,7 @@ export function AerospaceArmorDiagram({
       <div className="grid grid-cols-2 gap-3">
         {getAerospaceArmorArcs(subType).map(({ arc, label }) => {
           const current = armorAllocation[arc] ?? 0;
-          const max = maxArcArmorPointsForLocation(arc, tonnage, subType);
+          const max = maxArcArmorPointsForLocation(arc, subType);
           return (
             <div key={arc} className="flex flex-col gap-1">
               <ArmorLocationBlock

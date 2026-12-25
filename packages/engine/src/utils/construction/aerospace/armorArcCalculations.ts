@@ -73,7 +73,6 @@ export function getArcsForSubType(
  */
 export function maxArcArmorPoints(
   arc: AerospaceArc,
-  _tonnage: number,
   subType: AerospaceSubType,
 ): number | null {
   // Pinned MML 62bf1936 UnitUtil.getMaxArmor:900-916 and MegaMek 48fcb2f64
@@ -139,14 +138,9 @@ export function mapAerospaceLocationToArc(
  */
 export function maxArcArmorPointsForLocation(
   loc: AerospaceLocation,
-  tonnage: number,
   subType: AerospaceSubType,
 ): number | null {
-  return maxArcArmorPoints(
-    mapAerospaceLocationToArc(loc, subType),
-    tonnage,
-    subType,
-  );
+  return maxArcArmorPoints(mapAerospaceLocationToArc(loc, subType), subType);
 }
 
 // ============================================================================

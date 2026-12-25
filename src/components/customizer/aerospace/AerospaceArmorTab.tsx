@@ -207,14 +207,14 @@ export function AerospaceArmorTab({
   const handleArcArmorChange = useCallback(
     (arc: AerospaceLocation, points: number) => {
       if (!Number.isFinite(points)) return;
-      const max = maxArcArmorPointsForLocation(arc, tonnage, subType);
+      const max = maxArcArmorPointsForLocation(arc, subType);
       const clamped = Math.max(
         0,
         max === null ? points : Math.min(max, points),
       );
       setArcArmor(arc, clamped);
     },
-    [setArcArmor, tonnage, subType],
+    [setArcArmor, subType],
   );
 
   const armorInput = useArmorTonnageInput(
@@ -305,7 +305,6 @@ export function AerospaceArmorTab({
         <div>
           <AerospaceArcAllocationSection
             subType={subType}
-            tonnage={tonnage}
             armorAllocation={armorAllocation}
             readOnly={readOnly}
             onArcArmorChange={handleArcArmorChange}

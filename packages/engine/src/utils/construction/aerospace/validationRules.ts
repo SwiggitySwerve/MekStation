@@ -223,7 +223,7 @@ function sumApplicableArcArmor(
     number | undefined,
   ][]) {
     if (points === undefined) continue;
-    if (maxArcArmorPoints(arcKey, tonnage, subType) === 0) continue;
+    if (maxArcArmorPoints(arcKey, subType) === 0) continue;
     total += points;
   }
   return total;
@@ -263,7 +263,7 @@ export function validateArcArmor(
     number,
   ][]) {
     if (points === undefined) continue;
-    const arcCap = maxArcArmorPoints(arcKey, tonnage, subType);
+    const arcCap = maxArcArmorPoints(arcKey, subType);
     if (arcCap === 0) continue; // Inapplicable arc for this sub-type.
     total += points;
     const ceiling = arcCap ?? maxTotal;
