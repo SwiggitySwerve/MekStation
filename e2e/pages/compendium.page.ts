@@ -190,18 +190,6 @@ export class UnitBrowserReadPage extends BasePage {
 
     return await this.page.locator('[data-testid^="unit-card-"]').count();
   }
-
-  async getSubtitleText(): Promise<string> {
-    // Subtitle reads "Browse {N} canonical units from all eras" — match the
-    // distinctive "canonical units" phrase rather than requiring the text to
-    // end with "units" (the trailing "from all eras" used to break this
-    // locator). PT-006.
-    const subtitleElement = this.page
-      .locator('p')
-      .filter({ hasText: /canonical units/i })
-      .first();
-    return (await subtitleElement.textContent()) || '';
-  }
 }
 
 /**
@@ -295,14 +283,6 @@ export class EquipmentBrowserPage extends BasePage {
  * Read-only helpers for the equipment browser page.
  */
 export class EquipmentBrowserReadPage extends BasePage {
-  async getDisplayedEquipmentCount(): Promise<number> {
-    // Try table rows first (default view), then cards
-    const tableCount = await this.page.locator('table tbody tr').count();
-    if (tableCount > 0) return tableCount;
-
-    return await this.page.locator('[data-testid^="equipment-card-"]').count();
-  }
-
   async getSubtitleText(): Promise<string> {
     // The subtitle shows the item count
     const subtitleElement = this.page

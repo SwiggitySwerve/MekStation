@@ -28,6 +28,10 @@ import {
 } from '@/types/combat/CombatOutcome';
 import { MOTIVE_SYSTEM } from '@/types/gameplay/CampaignCondition';
 import {
+  structureForConstruction,
+  sumLocationValues,
+} from '@/types/gameplay/CombatLocationHelpers';
+import {
   GameEventType,
   type ICriticalHitResolvedPayload,
   type IDamageAppliedPayload,
@@ -97,13 +101,16 @@ function toCombatEndReason(
 }
 
 /**
- * Classify a unit's end-of-combat damage state. Mirrors the rules in
- * the spec: any CT-internals-zero or `destroyed` flag → DESTROYED, any
- * non-CT location lost or >50% structure lost → CRIPPLED, any armor or
- * structure delta → DAMAGED, otherwise INTACT. EJECTED is reserved for
- * Wave 5 ejection wiring and never produced here.
+ * How badly the battle hurt a unit, against the armor and structure it entered
+ * with (`opening`). A lost location other than the center torso, or more than
+ * half the structure, is CRIPPLED; any other loss is DAMAGED. A battle that did
+ * not record the opening shows lost locations only. EJECTED is never produced
+ * here: see `exitReason`.
  */
-function computeUnitFinalStatus(state: IUnitGameState): UnitFinalStatus {
+function computeUnitFinalStatus(
+  state: IUnitGameState,
+  opening: Pick<IGameUnit, 'armorByLocation' | 'structureByLocation'>,
+): UnitFinalStatus {
   if (state.destroyed) return UnitFinalStatus.Destroyed;
 
   // Troopers are counted against the full strength, so one dead trooper of a
@@ -119,35 +126,21 @@ function computeUnitFinalStatus(state: IUnitGameState): UnitFinalStatus {
     return missing ? UnitFinalStatus.Damaged : UnitFinalStatus.Intact;
   }
 
-  // Any non-CT destroyed location bumps to CRIPPLED.
-  const nonCtDestroyed = state.destroyedLocations.some(
-    (loc) => loc !== 'CT' && loc !== 'CENTER_TORSO',
+  const locationLost =
+    state.destroyedLocations.some(
+      (loc) => loc !== 'CT' && loc !== 'CENTER_TORSO',
+    ) || Object.values(state.structure).some((left) => left <= 0);
+  const { armorByLocation = {}, structureByLocation = {} } = opening;
+  const fullStructure = sumLocationValues(structureByLocation);
+  const structure = sumLocationValues(
+    structureForConstruction(state.structure, structureByLocation),
   );
-  if (nonCtDestroyed) return UnitFinalStatus.Crippled;
-
-  // No armor or structure tracking? Treat as intact (defensive default).
-  const armorEntries = Object.entries(state.armor ?? {});
-  const structureEntries = Object.entries(state.structure ?? {});
-  const armorTouched = armorEntries.length === 0 ? false : false; // armor map is "remaining"; we can't know baseline → fall through
-
-  // We don't have baselines on `IUnitGameState`, so use the events as the
-  // authority for "did anything happen". Heuristic: if any structure entry
-  // is below a sensible max (we don't know max), default to DAMAGED whenever
-  // there is at least one structure or armor entry below the visible peak.
-  // To stay deterministic without baselines, treat any zero structure entry
-  // (= location destroyed) as CRIPPLED, and any armorEntries length > 0 as
-  // potentially damaged. The strongest signal we have without baselines is
-  // `destroyedLocations`; absence of those + no destroyed flag → INTACT.
-  if (structureEntries.some(([, v]) => v <= 0)) {
+  if (locationLost || structure < fullStructure / 2)
     return UnitFinalStatus.Crippled;
-  }
-
-  // If we got here, no destruction signals are visible. Default to INTACT.
-  // Damage detection without baselines is intentionally conservative; the
-  // Wave 2 consumer that has access to the unit catalog can re-classify if
-  // it needs the DAMAGED / CRIPPLED split.
-  void armorTouched;
-  return UnitFinalStatus.Intact;
+  return structure < fullStructure ||
+    sumLocationValues(state.armor) < sumLocationValues(armorByLocation)
+    ? UnitFinalStatus.Damaged
+    : UnitFinalStatus.Intact;
 }
 
 /**
@@ -384,7 +377,9 @@ function unitToDelta(
     // Omitted for a unit that stayed so outcomes without exits keep
     // their persisted bytes.
     ...(exitReason !== null ? { exitReason } : {}),
-    finalStatus: state ? computeUnitFinalStatus(state) : UnitFinalStatus.Intact,
+    finalStatus: state
+      ? computeUnitFinalStatus(state, unit)
+      : UnitFinalStatus.Intact,
     // A half-spent point of hardened armor is still a point (MegaMek 48fcb2f64
     // TWDamageManager.java:3646). A location without a recorded armor value
     // stays without one.

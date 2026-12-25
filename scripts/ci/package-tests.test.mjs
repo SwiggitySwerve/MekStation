@@ -181,7 +181,12 @@ test('the suites job runs the play tests and the corpus, combat and model suites
   });
   assert.equal(
     play.run,
-    shared.run.replace('--shard ${{ matrix.shard }}/${{ env.SHARDS }} ', ''),
+    shared.run
+      .replace('--shard ${{ matrix.shard }}/${{ env.SHARDS }} ', '')
+      .replace(
+        '${{ env.TEST_PACKAGE }}-${{ matrix.shard }}.json',
+        'play-1.json',
+      ),
   );
   // Full batch counts: nothing lowers them on this step.
   assert.equal(steps[at('Run full-size combat proofs')].env, undefined);

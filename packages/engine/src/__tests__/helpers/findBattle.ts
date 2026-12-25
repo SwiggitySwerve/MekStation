@@ -11,7 +11,8 @@ export interface IBattleSearch<T> {
 /**
  * Plays the battles of consecutive seeds and returns the first that contains
  * what the test needs. A rule change moves the dice, so a test names the battle
- * it needs here instead of trusting one seed to keep producing it.
+ * it needs here instead of trusting one seed to keep producing it. A search
+ * that played more than five battles prints the seed to start at.
  */
 export async function findBattle<T>({
   needs,
@@ -22,7 +23,14 @@ export async function findBattle<T>({
 }: IBattleSearch<T>): Promise<T> {
   for (let seed = firstSeed; seed < firstSeed + seeds; seed++) {
     const battle = await play(seed);
-    if (fits(battle)) return battle;
+    if (fits(battle)) {
+      // Straight to stderr, because CI runs Jest with --silent.
+      if (seed - firstSeed >= 5)
+        process.stderr.write(
+          `Slow battle search: set firstSeed ${firstSeed} to ${seed} for "${needs}"\n`,
+        );
+      return battle;
+    }
   }
   throw new Error(
     `No battle from seed ${firstSeed} to ${firstSeed + seeds - 1} has ${needs}`,

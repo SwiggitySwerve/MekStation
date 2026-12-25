@@ -1,24 +1,13 @@
 import type { ISimulationConfig } from '../core/types';
 import type { InvariantRunner } from '../invariants/InvariantRunner';
-import type {
-  IParticipant,
-  ISimulationRunResult,
-  ProgressCallback,
-} from './types';
+import type { ISimulationRunResult, ProgressCallback } from './types';
 
 import { SimulationRunner } from './SimulationRunner';
 
 export class BatchRunner {
   /**
    * Run `count` sequential simulations, each with a unique deterministic seed
-   * derived from baseConfig.seed + i.  Existing callers pass no participants
-   * and receive schemaVersion-1 results unchanged.
-   *
-   * When `participants` is supplied (D8 — Phase 4 swarm harness), each result
-   * is stamped with schemaVersion: 2 and the provided participant records so
-   * downstream analysis can correlate outcomes with force composition.
-   * The participants array is the same for every run in the batch (same force
-   * composition; only seed differs per run).
+   * derived from baseConfig.seed + i.
    *
    * When `invariantRunner` is supplied (audit 2026-06-09 E-7), it is threaded
    * into every per-run SimulationRunner so registered state invariants
@@ -32,7 +21,6 @@ export class BatchRunner {
     count: number,
     baseConfig: ISimulationConfig,
     onProgress?: ProgressCallback,
-    participants?: readonly IParticipant[],
     invariantRunner?: InvariantRunner,
   ): ISimulationRunResult[] {
     const results: ISimulationRunResult[] = [];
@@ -40,16 +28,7 @@ export class BatchRunner {
     for (let i = 0; i < count; i++) {
       const config = { ...baseConfig, seed: baseConfig.seed + i };
       const runner = new SimulationRunner(config.seed, invariantRunner);
-      const result = runner.run(config);
-
-      // Stamp participants when provided; leave result untouched otherwise
-      // so existing callers receive the same shape they always have.
-      const stamped: ISimulationRunResult =
-        participants !== undefined
-          ? { ...result, schemaVersion: 2, participants }
-          : result;
-
-      results.push(stamped);
+      results.push(runner.run(config));
 
       if (onProgress) {
         onProgress(i + 1, count);
