@@ -213,7 +213,8 @@ interface ICombatCredits {
  * A unit is also lost when its pilot ejects (TWGameManager.java:30278). A seat
  * that fires by itself during a hit is that hit's kill; an order gives nobody
  * one, since MegaMek removes the unit without `creditKill`. If the unit is
- * destroyed afterwards it stays one loss, with the killer it already had.
+ * destroyed afterwards it stays one loss, with the killer it already had; a
+ * destruction may still name one when the ejection had none.
  */
 function projectCombatCredits(events: readonly IGameEvent[]): ICombatCredits {
   const damage: IDamageCredit[] = [];
