@@ -50,6 +50,7 @@ export enum PSRTrigger {
   EnteringRubble = 'entering_rubble',
   RunningRoughTerrain = 'running_rough_terrain',
   MovingOnIce = 'moving_on_ice',
+  LandingOnIce = 'landing_on_ice',
   EnteringWater = 'entering_water',
   ExitingWater = 'exiting_water',
   Skidding = 'skidding',

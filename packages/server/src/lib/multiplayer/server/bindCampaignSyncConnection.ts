@@ -1483,9 +1483,15 @@ async function handleCampaignParticipation({
   });
   if (!chosen.ok)
     send(socket, errorFrame(matchId, 'INVALID_INTENT', chosen.reason));
+  // Only the host's own frame says anything about the ground.
+  const groundChanged =
+    verifiedPlayerId === entry.hostPlayerId &&
+    (envelope.forPlayerId ?? verifiedPlayerId) === verifiedPlayerId &&
+    entry.setMissionGround(missionId, envelope.ground);
+  const ground = entry.getMissionGround(missionId);
   // Every pick of the mission, because one pick can move another player's
   // force. When nothing changed only who asked hears what stands.
-  const changed = chosen.ok && !chosen.unchanged;
+  const changed = groundChanged || (chosen.ok && !chosen.unchanged);
   for (const record of entry.getParticipationRecords(missionId)) {
     const frame = {
       kind: 'CampaignParticipation' as const,
@@ -1493,6 +1499,7 @@ async function handleCampaignParticipation({
       ts: nowIso(),
       playerId: record.playerId,
       role: record.role,
+      ...(record.role === 'host' && ground !== undefined ? { ground } : {}),
       participation: {
         missionId,
         choice: record.choice,

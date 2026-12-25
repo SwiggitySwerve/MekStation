@@ -29,19 +29,12 @@ import {
   resolveEffectiveInfantryMotion,
   resolveEffectiveSpecializationMask,
 } from '@/utils/construction/infantry/infantryMotionFacts';
-import {
-  hasTroopersAntiMekGear,
-  infantryEditedEquipment,
-  isAntiMekGearName,
-} from '@/utils/construction/infantry/infantrySourceMounts';
+import { infantryEditedEquipment } from '@/utils/construction/infantry/infantrySourceMounts';
 import {
   EDITOR_ARMOR_KIT_TO_MEGAMEK,
   parseAugmentationTokens,
 } from '@/utils/construction/infantry/libraryMappingHelpers';
-import {
-  getInfantryKitDivisor,
-  resolveInfantryArmorFlags,
-} from '@/utils/construction/infantry/nativeArmorKits';
+import { resolveInfantryArmorFlags } from '@/utils/construction/infantry/nativeArmorKits';
 
 import type { IBlkExportResult } from './BlkExportServiceCore.types';
 
@@ -54,6 +47,7 @@ import {
   divisorOffsets,
   isNonUnitDivisor,
   resolveNativeHandlerFacts,
+  trooperLines,
   validateLines,
   type ResolvedInfantryBlkFacts,
 } from './BlkExportInfantry.native';
@@ -107,14 +101,6 @@ function resolveCatalogEditorFacts(
     ? effective.motion.motiveType
     : (errors.push(effective.motion.reason), 'Leg');
 
-  // Legacy `<antimek>4</antimek>` only when anti-Mek training is active without an
-  // explicit `AntiMekGear` mount (`BLKFile.java:1039-1041`, `BLKInfantryFile.java:248-260`).
-  const emitAntiMekTag =
-    effective.hasAntiMekGear &&
-    !hasTroopersAntiMekGear(
-      unit.mountedInstallations ?? unit.librarySource?.equipment,
-    );
-
   const fieldGuns: string[] = [];
   const troopers: string[] = [];
   for (const mount of effective.equipment) {
@@ -122,19 +108,10 @@ function resolveCatalogEditorFacts(
     validateBlkLine(name, 'Infantry equipment', errors);
     if (mount.location === 'FIELD_GUNS')
       fieldGuns.push(exportedItemName(mount.id, name));
-    else if (
-      mount.location === 'TROOPERS' &&
-      !(emitAntiMekTag && isAntiMekGearName(name))
-    )
-      troopers.push(name);
+    else if (mount.location === 'TROOPERS') troopers.push(name);
   }
-  if (
-    effective.armorKit &&
-    !troopers.some((l) => getInfantryKitDivisor(l) !== undefined)
-  ) {
+  if (effective.armorKit)
     validateBlkLine(effective.armorKit, 'Infantry armor kit', errors);
-    troopers.push(effective.armorKit);
-  }
 
   const armorFlags = new Set<string>();
   for (const flag of effective.armorFlags) {
@@ -154,7 +131,6 @@ function resolveCatalogEditorFacts(
       : undefined,
     armorFlags,
     specializationMask: effective.specializations,
-    emitAntiMekTag,
     augmentations: effective.augmentations,
     ...(effective.prostheticEnhancements
       ? validateProsthetics(
@@ -166,7 +142,11 @@ function resolveCatalogEditorFacts(
     disposableWeapon: effective.disposableWeapon,
     srmMunition: effective.srmMunition,
     fieldGuns,
-    troopers,
+    troopers: trooperLines(
+      troopers,
+      effective.armorKit,
+      effective.hasAntiMekGear,
+    ),
   };
 }
 
@@ -198,7 +178,7 @@ function resolveFreshDraftFacts(
     return isNonUnitDivisor(desired) ? desired : undefined;
   };
 
-  let armorKitTag: string | undefined;
+  let armorKit: string | undefined;
   let customDivisor: number | undefined;
   const armorFlags = new Set<string>();
   if (unit.armorKit !== InfantryArmorKit.NONE) {
@@ -224,7 +204,7 @@ function resolveFreshDraftFacts(
         Math.abs(unit.damageDivisor - protection.damageDivisor) > 1e-9
       )
         customDivisor = deriveCustom(unit.damageDivisor);
-      else armorKitTag = megamekKit;
+      else armorKit = megamekKit;
     }
   } else if (
     unit.damageDivisor !== undefined &&
@@ -236,7 +216,6 @@ function resolveFreshDraftFacts(
 
   return {
     motionStr,
-    armorKitTag,
     customDivisor,
     armorFlags,
     specializationMask: resolveEffectiveSpecializationMask(
@@ -245,12 +224,14 @@ function resolveFreshDraftFacts(
       motionStr,
       motion.ok ? motion.motiveChanged : false,
     ),
-    emitAntiMekTag:
-      unit.hasAntiMechTraining ||
-      unit.specialization === InfantrySpecialization.ANTI_MECH,
     augmentations,
     fieldGuns,
-    troopers: [],
+    troopers: trooperLines(
+      [],
+      armorKit,
+      unit.hasAntiMechTraining ||
+        unit.specialization === InfantrySpecialization.ANTI_MECH,
+    ),
   };
 }
 
@@ -306,7 +287,6 @@ export function exportInfantryUnit(
     if (facts.srmMunition) lines.push(tag('srmMunition', facts.srmMunition));
     lines.push('');
 
-    if (facts.armorKitTag) lines.push(tag('armorKit', facts.armorKitTag));
     if (facts.customArmorName)
       lines.push(tag('armor_name', facts.customArmorName));
     if (facts.customDivisor !== undefined)
@@ -316,7 +296,6 @@ export function exportInfantryUnit(
     }
     if (facts.specializationMask > 0)
       lines.push(tag('specialization', facts.specializationMask.toString()));
-    if (facts.emitAntiMekTag) lines.push(tag('antimek', '4'));
     if (facts.augmentations.length > 0)
       lines.push(tag('augmentation', facts.augmentations.join('\n')));
 

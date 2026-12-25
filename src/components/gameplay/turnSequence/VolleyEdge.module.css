@@ -35,7 +35,7 @@
   color: var(--tactical-allied);
   font-variant-numeric: tabular-nums;
 }
-.edge [data-shot-outcome] span {
+.edge [data-outcome-label] {
   color: var(--tactical-primary);
   font-weight: 700;
 }

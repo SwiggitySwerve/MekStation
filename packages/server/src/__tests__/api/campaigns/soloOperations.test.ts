@@ -444,7 +444,7 @@ it('explains the actual map limit before accepting a contract, without echoing r
     ).status,
   ).toBe(200);
 });
-it('says why a tank cannot be sent into vacuum, and lets the owner cancel', async () => {
+it('says why a tank cannot be sent into vacuum, and prepares nothing', async () => {
   const credential = await begin();
   const company = twoUnitCompany();
   const tank = {
@@ -475,8 +475,7 @@ it('says why a tank cannot be sent into vacuum, and lets the owner cancel', asyn
     },
     credential,
   );
-  const { request } = staged.body.desk.operation;
-  expect(await call({ kind: 'Launch', request }, credential)).toMatchObject({
+  expect(staged).toMatchObject({
     status: 422,
     body: {
       code: 'DEPLOYMENT_REFUSED',
@@ -485,10 +484,7 @@ it('says why a tank cannot be sent into vacuum, and lets the owner cancel', asyn
       ),
     },
   });
-  expect(
-    (await call({ kind: 'Cancel', launchId: 'airless' }, credential)).status,
-  ).toBe(200);
-  expect((await call(undefined, credential)).body.desk.operation).toBeNull();
+  expect((await call(undefined, credential)).body.desk).toEqual(desk);
 });
 it('keeps internal deployment failures out of a saved review and lets the owner cancel', async () => {
   const credential = await create();

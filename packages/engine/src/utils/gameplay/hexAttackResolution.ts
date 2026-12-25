@@ -23,6 +23,7 @@ import { isSupportShot } from './artillery/artillerySupport';
 import { artilleryWeapon, shellOfShot } from './artillery/artilleryWeapons';
 import { landingHex } from './artillery/blast';
 import { artilleryBlastEvents } from './artillery/blastDamage';
+import { flakAt } from './artillery/flak';
 import { HOMING_SPLASH } from './artillery/homing';
 import {
   landArtillery,
@@ -65,6 +66,7 @@ import {
   rollIgnition,
 } from './hexFire';
 import { coordToKey } from './hexMath';
+import { isHotGun, meltHex, rollMelting } from './hexMelting';
 import {
   computeHexTargetTerrainChange,
   hexTargetAllShotsHit,
@@ -248,6 +250,9 @@ function resolveHexShot<Log extends ICombatLog>(
     );
   }
   if (session !== intact) hit = false;
+  const flyer = shot.flakTargetId
+    ? start.currentState.units[shot.flakTargetId]
+    : undefined;
 
   const spends = hit || missSpendsAmmoAndHeat(weaponId, weaponName);
   const shell =
@@ -314,8 +319,12 @@ function resolveHexShot<Log extends ICombatLog>(
           attacker.smallUnitWeaponsById?.[weaponId],
         )
       : undefined;
+  const melts =
+    hit &&
+    (inferno || (lights && isHotGun(weaponId, weaponName))) &&
+    rollMelting(session, hex, inferno, d6, grid);
   const ignition =
-    number === undefined
+    number === undefined || melts
       ? undefined
       : accident
         ? rollAccidentalIgnition(session, hex, number, 5, d6, grid)
@@ -344,6 +353,7 @@ function resolveHexShot<Log extends ICombatLog>(
       heat: spends ? shot.heat : 0,
       shotsFired: 1,
       ...(landed && { landed }),
+      ...(flyer && { flak: flakAt(flyer) }),
       ...(ignition?.roll === undefined ? {} : { ignitionRoll: ignition.roll }),
       ...(ignition ? { ignitionNumber: ignition.needed } : {}),
     },
@@ -381,6 +391,7 @@ function resolveHexShot<Log extends ICombatLog>(
       { hex, attackerId, damage, weaponId, weaponName, board },
       d6,
     );
+  if (melts) return meltHex(session, hex, attackerId, { d6Roller: d6, grid });
   return ignition?.lit ? lightHex(session, hex, attackerId, grid) : session;
 }
 
@@ -418,6 +429,7 @@ export function resolveLandedShells<Log extends ICombatLog>(
         center: landed,
         sourceId: attackerId,
         ...(struck && { spares: struck }),
+        ...(payload.flak && { flak: payload.flak }),
       },
       { d6Roller, grid },
     ).reduce(appendEvent, direct);

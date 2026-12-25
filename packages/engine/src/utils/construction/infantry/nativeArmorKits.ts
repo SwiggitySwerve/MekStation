@@ -3,6 +3,7 @@
  * MegaMek 48fcb2f64, MiscType.java:2561-3899, ConvInfantry.java:1230-1266.
  * Only the deprecated suits at MiscType.java:3684-3716 lack registry entries.
  */
+import type { AirTaint } from '@/types/gameplay/EnvironmentalConditions';
 import type { IInfantry } from '@/types/unit/PersonnelInterfaces';
 
 import registry from '../../../../../../public/data/equipment/official/miscellaneous/java-registry.json';
@@ -65,6 +66,24 @@ export function infantryTemperatureProtection(
   const kit = kitName ? kitsByAlias.get(kitName.toLowerCase()) : undefined;
   if (kit) return KIT_TEMPERATURES[kit.name];
   return sealed || mechanized ? 'both' : undefined;
+}
+
+/**
+ * The worst air a kit lets its wearer live in (S_TAINTED_ATMOSPHERE and
+ * S_TOXIC_ATMOSPHERE, MegaMek 48fcb2f64 MiscType.java:2790-3301).
+ */
+const KIT_AIR: Readonly<Record<string, AirTaint>> = {
+  'Environment Suit, Light': 'tainted',
+  'Environment Suit, Hostile': 'toxic',
+  'Environment Suit, Marine': 'toxic',
+  'Aerospace Fighter Pilot Kit': 'toxic',
+  Spacesuit: 'toxic',
+  'Spacesuit, Combat': 'toxic',
+};
+
+export function kitAir(kitName: string | undefined): AirTaint | undefined {
+  const kit = kitName ? kitsByAlias.get(kitName.toLowerCase()) : undefined;
+  return kit && KIT_AIR[kit.name];
 }
 
 /** An installed kit supersedes custom properties, even if its own flag list is empty. */

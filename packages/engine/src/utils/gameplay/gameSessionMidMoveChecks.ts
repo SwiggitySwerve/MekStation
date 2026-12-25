@@ -31,10 +31,12 @@ import type {
 } from './movement/vehicleControlChecks';
 import type { IMovePricing } from './movement/walkedMp';
 
+import { skillsInBattle } from './crewSeats';
 import { createPSRTriggeredEvent } from './gameEvents';
 import { stayingBack } from './gameSessionBackingCheck';
 import { breakThroughWall } from './gameSessionBuildingEntry';
 import { appendEvent } from './gameSessionEvents';
+import { strainIce } from './gameSessionIceStep';
 import { slidingAfter } from './gameSessionMekSkid';
 import {
   type IMovesMines,
@@ -117,8 +119,7 @@ export function movementCheckEvent(
     reason: psr.reason,
     additionalModifier: psr.additionalModifier,
     triggerSource: psr.triggerSource,
-    basePilotingSkill: session.units.find((unit) => unit.id === unitId)
-      ?.piloting,
+    basePilotingSkill: skillsInBattle(session, unitId).piloting,
     reasonCode: psr.reasonCode,
     fallDrop: psr.fallDrop,
     // Only the water depth is read again, by Frogman.
@@ -274,6 +275,14 @@ function walkChecks(
       current = slid.session;
       if (slid.ended)
         return { session: current, ended: slid.ended, queued, reachedEnd };
+      continue;
+    }
+    if (effect.kind === 'ice') {
+      const { landing } = effect;
+      const trod = strainIce(current, { step, move, landing });
+      current = trod.session;
+      if (trod.ended)
+        return { session: current, ended: trod.ended, queued, reachedEnd };
       continue;
     }
     if (effect.kind === 'roof') {

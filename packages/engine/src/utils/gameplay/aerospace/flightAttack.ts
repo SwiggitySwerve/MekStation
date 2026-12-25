@@ -218,6 +218,18 @@ export function fireChoice(
   };
 }
 
+/** Why no fire from the ground reaches a target where it flies. */
+export function groundFireBlockedReason(
+  target: Pick<IUnitGameState, 'combatState'>,
+): string | undefined {
+  if (target.combatState?.kind !== 'aero') return undefined;
+  const { altitude, offMap } = target.combatState.state;
+  if (offMap) return 'The aircraft is off the map';
+  return altitude > GROUND_FIRE_ALTITUDE
+    ? `Fire from the ground reaches altitude ${GROUND_FIRE_ALTITUDE} at most`
+    : undefined;
+}
+
 /**
  * Why the attack cannot be made for the flight of either unit
  * (ComputeToHitIsImpossible.java:940-1110, 1620-1700, Compute.java:1551).
@@ -247,17 +259,13 @@ export function flightAttackBlockedReason(
       : undefined;
   }
   if (!strikes && !airTarget) return undefined;
-  if (airTarget) {
-    const altitude =
-      target.combatState?.kind === 'aero'
-        ? target.combatState.state.altitude
-        : 0;
-    if (altitude > GROUND_FIRE_ALTITUDE)
-      return `Fire from the ground reaches altitude ${GROUND_FIRE_ALTITUDE} at most`;
-    return isSmallUnit(attacker)
-      ? 'Infantry cannot shoot at aircraft in flight'
-      : undefined;
-  }
+  if (airTarget)
+    return (
+      groundFireBlockedReason(target) ??
+      (isSmallUnit(attacker)
+        ? 'Infantry cannot shoot at aircraft in flight'
+        : undefined)
+    );
   const flown = flightOf(attacker);
   // Battles recorded before aircraft flew hold no path.
   if (!flown)

@@ -4,9 +4,9 @@
  * `coopBattleResult.ts`; this reads the battle's events and the saved record,
  * and saves the answer as recorded campaign events.
  *
- * Safe to ask any number of times. The battle's match id decides both halves:
- * the campaign log takes one set of consequences per battle, and a record that
- * lists the battle as processed is not touched again.
+ * Safe to ask any number of times: a record that lists the battle's match id
+ * as processed is not touched again, and the save that counts it brings its
+ * salvage to the campaign log (`countedBattles`).
  */
 import type {
   IMatchMeta,
@@ -20,10 +20,6 @@ import { campaignStreamRef } from '@/lib/campaign/authority/campaignLaunchHead';
 import { saveCampaignRecordThroughJournal } from '@/lib/campaign/authority/campaignRecordJournalSave';
 import { creditBattlePilots } from '@/lib/campaign/battle/creditBattlePilots';
 import { planCoopBattle } from '@/lib/campaign/coop/coopBattleResult';
-import {
-  deriveCoopBattleConsequences,
-  reconcileCoopBattle,
-} from '@/lib/campaign/coop/reconcileCoopBattle';
 import { campaignPilotRecords } from '@/lib/campaign/personnel/campaignPilotRecords';
 import { isBattleOutcomeApplied } from '@/lib/campaign/processors/planBattleOutcome';
 import { SQLiteEventJournal } from '@/lib/events/journal/SQLiteEventJournal';
@@ -33,7 +29,6 @@ import { readCampaign } from '@/services/campaignPersistence/CampaignPersistence
 import { getSQLiteService } from '@/services/persistence/SQLiteService';
 import { applyCampaignPilotRecords } from '@/services/pilots/campaignPilotRecords';
 import { getPilotRepository } from '@/services/pilots/PilotRepository';
-import { GameSide } from '@/types/gameplay/GameSessionCoreTypes';
 import { logger } from '@/utils/logger';
 
 import type { ICampaignHostRegistryEntry } from './CampaignHostRegistry';
@@ -108,24 +103,6 @@ async function settle(
     { artifactKind: 'salvage', artifactId: outcome.matchId },
   );
   if (invalidated !== null) return false;
-  const reconciled = await reconcileCoopBattle(
-    host,
-    deriveCoopBattleConsequences({
-      outcome,
-      campaign: { id: campaignId, rngSeed: record.body.rngSeed },
-      playerSide: GameSide.Player,
-      missionPayout: 0,
-      designations: Object.fromEntries(
-        (record.body.rosterProjection?.units ?? []).map((unit) => [
-          unit.unitId,
-          unit.unitName,
-        ]),
-      ),
-    }),
-  );
-  // A battle that hurt nobody and left no wreck has no consequences to log.
-  if (!reconciled.ok && reconciled.error !== 'empty-outcome-consequences')
-    throw new Error(reconciled.error ?? 'The battle was not reconciled');
   return host.adoptSavedCheckpoint(
     () => saveBattle(campaignId, outcome),
     undefined,

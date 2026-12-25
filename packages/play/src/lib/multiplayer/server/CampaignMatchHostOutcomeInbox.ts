@@ -115,7 +115,7 @@ function applyAll(
  * included), or as sent when the ledger lacks it. A refused debit rejects
  * the whole outcome.
  */
-function deriveCombatOutcomeConsequences(
+export function deriveCombatOutcomeConsequences(
   host: Pick<OutcomeInboxHost, 'campaignId' | 'hostPlayerId' | 'readState'>,
   consequences: ICoopBattleConsequences,
 ):

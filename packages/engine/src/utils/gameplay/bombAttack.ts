@@ -37,6 +37,7 @@ import {
 } from './aerospace/bombs';
 import { dropInferno } from './aerospace/infernoBomb';
 import { airborneTerrainFeaturesFromSession } from './combatAirborneTerrain';
+import { skillsInBattle } from './crewSeats';
 import { isMarkedFor } from './designatorMarkers';
 import { d6RollerFromDice, type DiceRoller } from './diceTypes';
 import { struckInGroupsEvents } from './fallOnUnit';
@@ -64,7 +65,7 @@ import {
 } from './toHit';
 import { rangedTargetNumber } from './toHit/aggregation';
 import { calculateToHit } from './toHit/calculate';
-import { parseWaterDepth } from './waterDepth';
+import { standingWaterDepth } from './waterDepth';
 
 /** Hexes a Golden Goose takes off the drift (Scatter.java, CamOps p. 75). */
 const GOLDEN_GOOSE_DRIFT = 2;
@@ -182,9 +183,7 @@ export function planBombing(
 ): BombingPlan {
   const refused = (reason: string): BombingPlan => ({ ok: false, reason });
   const attacker = session.currentState.units[attackerId];
-  const gunnery =
-    session.units?.find(({ id }) => id === attackerId)?.gunnery ??
-    attacker?.gunnery;
+  const { gunnery } = skillsInBattle(session, attackerId);
   const idle = cannotFireReason(session, attackerId);
   if (idle || !attacker || gunnery === undefined)
     return refused(idle ?? 'This unit cannot fire');
@@ -259,7 +258,7 @@ function levelsOf(
   const low =
     (tile?.elevation ?? 0) +
     elevation -
-    (wades ? parseWaterDepth(tile?.terrain ?? '') : 0);
+    (wades ? standingWaterDepth(tile?.terrain ?? '') : 0);
   return { low, high: low + height };
 }
 

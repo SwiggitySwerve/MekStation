@@ -16,6 +16,7 @@ import type { ISlideBattle } from './gameSessionSlideBattle';
 
 import { shelterSessionBlows } from './buildingShelter';
 import { buildDefaultComponentDamageState } from './componentDamage';
+import { skillsInBattle } from './crewSeats';
 import { struckInGroupsEvents } from './fallOnUnit';
 import {
   createPhysicalAttackResolvedEvent,
@@ -128,8 +129,7 @@ function appendQueuedPsr(
       reasonCode: psr.reasonCode,
       additionalModifier: psr.additionalModifier,
       triggerSource: psr.triggerSource,
-      basePilotingSkill: session.units?.find((entry) => entry.id === unitId)
-        ?.piloting,
+      basePilotingSkill: skillsInBattle(session, unitId).piloting,
     }),
   );
 }

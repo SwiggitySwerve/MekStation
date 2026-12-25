@@ -221,6 +221,8 @@ export const UnitOrderIntentSchema = z.object({
   kind: z.literal('UnitOrder'),
   unitId: z.string().min(1),
   order: z.enum([...UNIT_ORDERS, ...MOVEMENT_STATE_ORDERS]),
+  /** With `detonate`: how many troopers go; all if absent. */
+  troopers: z.number().int().positive().optional(),
 });
 
 /** The flight orders of an aircraft in the air (`IAircraftOrders`). */
@@ -306,6 +308,8 @@ export const HexAttackIntentSchema = z.object({
   homing: z.literal(true).optional(),
   /** The enemy such a round follows if several are marked. */
   homingTargetId: z.string().min(1).optional(),
+  /** Artillery bursts at this enemy, which flies over the hex. */
+  flakTargetId: z.string().min(1).optional(),
   /** The unit's other weapons still get a target of their own. */
   keepsFiring: z.literal(true).optional(),
   /** Turn the torso or main turret, and a front turret, before firing. */
@@ -717,6 +721,9 @@ export type ICampaignParticipationPayload = z.infer<
   typeof CampaignParticipationPayloadSchema
 >;
 
+/** The words for the ground the host chose; a board name has up to 100. */
+const missionGroundWordsSchema = z.string().min(1).max(120).optional();
+
 export const CampaignParticipationSchema = z.object({
   kind: z.literal('CampaignParticipation'),
   matchId: matchIdSchema,
@@ -726,6 +733,8 @@ export const CampaignParticipationSchema = z.object({
   forPlayerId: z.string().min(1).optional(),
   /** Sent on opening the page: keeps the pick that already stands. */
   asDefault: z.boolean().optional(),
+  /** Counts only from the host, with their own pick. */
+  ground: missionGroundWordsSchema,
   participation: CampaignParticipationPayloadSchema,
 });
 
@@ -783,18 +792,7 @@ export const ClientMessageSchema = z.discriminatedUnion('kind', [
 export type IClientMessage = z.infer<typeof ClientMessageSchema>;
 export type ICampaignClientMessage = Extract<
   IClientMessage,
-  {
-    kind:
-      | 'Heartbeat'
-      | 'CampaignJoin'
-      | 'CampaignGrantJoin'
-      | 'CampaignGrantAck'
-      | 'CampaignProposal'
-      | 'CampaignDecision'
-      | 'CampaignHostIntent'
-      | 'CampaignParticipation'
-      | 'CampaignAck';
-  }
+  { kind: 'Heartbeat' | CampaignSyncClientKind }
 >;
 
 export function isCampaignClientMessage(
@@ -802,14 +800,7 @@ export function isCampaignClientMessage(
 ): message is ICampaignClientMessage {
   return (
     message.kind === 'Heartbeat' ||
-    message.kind === 'CampaignJoin' ||
-    message.kind === 'CampaignGrantJoin' ||
-    message.kind === 'CampaignGrantAck' ||
-    message.kind === 'CampaignProposal' ||
-    message.kind === 'CampaignDecision' ||
-    message.kind === 'CampaignHostIntent' ||
-    message.kind === 'CampaignParticipation' ||
-    message.kind === 'CampaignAck'
+    CampaignSyncClientKindSchema.safeParse(message.kind).success
   );
 }
 
@@ -972,6 +963,8 @@ export const ErrorCodeSchema = z.enum([
   // quarantined the session. Distinct from UNKNOWN_MATCH so a known
   // corrupt match is not described as missing.
   'MATCH_QUARANTINED',
+  // The server is fighting this battle itself, because its host settled it.
+  'MATCH_SETTLING',
   // The host ended this co-op campaign session. Final for the session: a
   // client leaves it instead of reconnecting. Distinct from UNKNOWN_MATCH
   // so a player who was away learns what happened.
@@ -1229,6 +1222,8 @@ const CampaignParticipationMessageSchema = z.object({
   ts: tsSchema,
   playerId: z.string().min(1),
   role: CampaignSyncRoleSchema,
+  /** On the host's pick only. */
+  ground: missionGroundWordsSchema,
   participation: CampaignParticipationPayloadSchema,
 });
 
