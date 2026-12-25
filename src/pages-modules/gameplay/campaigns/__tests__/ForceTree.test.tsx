@@ -9,6 +9,7 @@ import {
 } from '@testing-library/react';
 import { useStore } from 'zustand';
 
+import type { ICampaign } from '@/types/campaign/Campaign';
 import type { ICoopSession } from '@/types/campaign/CoopSession';
 
 import { useCampaignPersistenceStore } from '@/stores/campaign/useCampaignPersistenceStore';
@@ -22,6 +23,9 @@ import {
   createGuestCoopSession,
   createHostCoopSession,
 } from '@/types/campaign/CoopSession';
+import { MissionStatus } from '@/types/campaign/enums';
+import { createContract } from '@/types/campaign/Mission';
+import { CombatRole } from '@/types/campaign/scenario/scenarioTypes';
 
 import { AddForce } from '../AddForce';
 import { ForceTree } from '../ForceTree';
@@ -48,7 +52,10 @@ function Page() {
   );
 }
 
-function open(coopSession?: ICoopSession): string {
+function open(
+  coopSession?: ICoopSession,
+  change?: (base: ICampaign) => Partial<ICampaign>,
+): string {
   const store = getCampaignStore();
   const id = store.getState().createCampaign('Two Forces', 'mercenary');
   const base = store.getState().campaign!;
@@ -59,6 +66,7 @@ function open(coopSession?: ICoopSession): string {
     forces: new Map([
       [root.id, { ...root, unitIds: UNITS.map(({ unitId }) => unitId) }],
     ]),
+    ...change?.(base),
   });
   useCampaignRosterStore.setState({ campaignId: id, units: UNITS });
   render(<Page />);
@@ -298,4 +306,45 @@ it('lets a guest read the commander but not pick one', () => {
   expect(screen.getByText('Ada', { selector: 'span' })).toBeInTheDocument();
   expect(screen.queryByRole('combobox')).toBeNull();
   expect(screen.queryByRole('group')).toBeNull();
+});
+
+it.each([
+  ['its contract', ['Garrison', 'Raid'], 'Raid', 'Assigned To: Raid'],
+  [
+    'that it serves all',
+    ['Garrison', 'Raid'],
+    '',
+    'Assigned To: All Contracts',
+  ],
+  ['nothing of a single contract', ['Raid'], 'Raid', null],
+])('tells a guest %s', (_, names, assigned, text) => {
+  open(createGuestCoopSession('match-1', 'ABC234'), (base) => ({
+    options: { ...base.options, useAtBScenarios: true },
+    missions: new Map(
+      names.map((name) => [
+        name,
+        createContract({
+          id: name,
+          name,
+          employerId: 'davion',
+          targetId: 'kurita',
+          status: MissionStatus.ACTIVE,
+          startDate: '3020-01-01',
+          endDate: '3090-01-01',
+        }),
+      ]),
+    ),
+    combatTeams: [
+      {
+        forceId: base.rootForceId,
+        role: CombatRole.PATROL,
+        battleChance: 60,
+        contractId: assigned || undefined,
+      },
+    ],
+  }));
+  const line = screen.getByText(/^Role:/).parentElement!;
+  if (text) expect(line).toHaveTextContent(text);
+  else expect(line).not.toHaveTextContent('Assigned To');
+  expect(screen.queryByRole('combobox')).toBeNull();
 });

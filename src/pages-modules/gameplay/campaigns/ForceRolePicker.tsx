@@ -7,6 +7,7 @@ import { useState } from 'react';
 import type { ICommandActionResult } from '@/stores/campaign/campaignCommandActions';
 import type { ICampaign } from '@/types/campaign/Campaign';
 import type { IForce } from '@/types/campaign/Force';
+import type { IContract } from '@/types/campaign/Mission';
 import type { CombatRole } from '@/types/campaign/scenario/scenarioTypes';
 
 import { Notice, Select } from '@/components/ui';
@@ -24,11 +25,17 @@ import { FORCE_ROLES } from './missionContractDisplay';
 
 const FORCE_TYPES = [ForceRole.STANDARD, ForceRole.SECURITY] as const;
 
+/** What a force without a contract of its own is assigned to. */
+export const ALL_CONTRACTS = 'All Contracts';
+
 interface IForceDuty {
   readonly fights: boolean;
   readonly typed: boolean;
   readonly role: CombatRole;
-  readonly contractId?: string;
+  /** The contracts to choose from; none when there is no choice. */
+  readonly contracts: readonly IContract[];
+  /** The one contract the force is assigned to, else it serves all. */
+  readonly sentTo?: IContract;
 }
 
 /** What can be set for a force, and the contract role it has. */
@@ -39,14 +46,18 @@ export function forceDuty(campaign: ICampaign, force: IForce): IForceDuty {
   const team = campaign.combatTeams?.find(
     ({ forceId }) => forceId === force.id,
   );
+  const fights = campaign.options.useAtBScenarios === true && combat;
+  const signed = fights ? selectSignedContracts(campaign) : [];
+  const contracts = signed.length > 1 ? signed : [];
   return {
-    fights: campaign.options.useAtBScenarios === true && combat,
+    fights,
     // A security force stays listed, so that it can be turned back.
     typed:
       force.forceType === ForceRole.SECURITY ||
       (combat && campaign.options.usePrisonerEvents !== false),
     role: team?.role ?? DEFAULT_FORCE_ROLE,
-    contractId: team?.contractId,
+    contracts,
+    sentTo: contracts.find(({ id }) => id === team?.contractId),
   };
 }
 
@@ -59,10 +70,8 @@ export function ForceRolePicker({
 }): React.ReactElement | null {
   const [error, setError] = useState<string | null>(null);
   const security = force.forceType === ForceRole.SECURITY;
-  const { fights, typed, role, contractId } = forceDuty(campaign, force);
+  const { fights, typed, role, contracts, sentTo } = forceDuty(campaign, force);
   if (!fights && !typed) return null;
-  const contracts = selectSignedContracts(campaign);
-  const sentTo = contracts.find(({ id }) => id === contractId)?.id ?? '';
   const guest = campaign.coopSession?.mode === 'guest';
   const show = ({ applied, reason }: ICommandActionResult): void =>
     setError(applied ? null : (reason ?? null));
@@ -111,7 +120,7 @@ export function ForceRolePicker({
           />
         </div>
       )}
-      {fights && contracts.length > 1 && (
+      {contracts.length > 0 && (
         <div className="w-60 max-w-full">
           <Select
             variant="compact"
@@ -121,10 +130,10 @@ export function ForceRolePicker({
                 ? 'Meets only the enemy of this contract'
                 : 'Can meet the enemy of every contract'
             }
-            value={sentTo}
+            value={sentTo?.id ?? ''}
             disabled={guest}
             data-testid={`force-contract-${force.id}`}
-            placeholder="All Contracts"
+            placeholder={ALL_CONTRACTS}
             options={contracts.map(({ id, name }) => ({
               value: id,
               label: name,

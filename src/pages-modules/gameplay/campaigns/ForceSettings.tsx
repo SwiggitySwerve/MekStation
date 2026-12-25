@@ -1,4 +1,4 @@
-/** Commander, type and role of a force in one line that opens to change them. */
+/** What is set for a force, in one line that opens to change it. */
 import type { ICampaign } from '@/types/campaign/Campaign';
 import type { IForce } from '@/types/campaign/Force';
 
@@ -6,7 +6,7 @@ import { Disclosure } from '@/components/ui';
 import { ForceRole } from '@/types/campaign/enums';
 
 import { ForceCommand, useForceCommand } from './ForceCommand';
-import { forceDuty, ForceRolePicker } from './ForceRolePicker';
+import { ALL_CONTRACTS, forceDuty, ForceRolePicker } from './ForceRolePicker';
 import { FORCE_ROLES } from './missionContractDisplay';
 
 export function ForceSettings({
@@ -17,7 +17,7 @@ export function ForceSettings({
   readonly force: IForce;
 }): React.ReactElement | null {
   const { commander, picks, moves } = useForceCommand(campaign, force);
-  const { fights, typed, role } = forceDuty(campaign, force);
+  const { fights, typed, role, contracts, sentTo } = forceDuty(campaign, force);
   const facts = [
     ['Commander', commander],
     [
@@ -27,6 +27,7 @@ export function ForceSettings({
         : undefined,
     ],
     ['Role', fights && FORCE_ROLES.find(({ value }) => value === role)?.label],
+    ['Assigned To', contracts.length > 0 && (sentTo?.name ?? ALL_CONTRACTS)],
   ].filter(([, value]) => value);
   const line = (
     <span className="flex min-w-0 flex-wrap gap-x-4 text-sm font-normal">
