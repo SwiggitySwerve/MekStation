@@ -109,14 +109,6 @@ export function RunwayPanel({
   const { landing, takeOff = 'vertical', ...flight } = orders;
   return (
     <>
-      {!landing && (
-        <BombLoads
-          unit={unit}
-          orders={orders}
-          disabled={disabled}
-          onChange={(load) => onChange({ ...orders, ...load })}
-        />
-      )}
       {plan.ok ? (
         <p data-testid="runway-forecast">{plan.text}</p>
       ) : (
@@ -140,6 +132,14 @@ export function RunwayPanel({
           Back
         </Button>
       </div>
+      {!landing && (
+        <BombLoads
+          unit={unit}
+          orders={orders}
+          disabled={disabled}
+          onChange={(load) => onChange({ ...orders, ...load })}
+        />
+      )}
     </>
   );
 }
