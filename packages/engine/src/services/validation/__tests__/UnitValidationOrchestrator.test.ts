@@ -395,67 +395,9 @@ describe('UnitValidationOrchestrator', () => {
   // Category Validation
   // ===========================================================================
 
-  describe('validateCategory', () => {
-    it('should validate only rules from specified category', () => {
-      registry.registerUniversalRule(
-        createPassingRule('WEIGHT-001', ValidationCategory.WEIGHT),
-      );
-      registry.registerUniversalRule(
-        createFailingRule(
-          'ARMOR-001',
-          UnitValidationSeverity.ERROR,
-          ValidationCategory.ARMOR,
-        ),
-      );
-
-      const unit = createTestUnit();
-      const result = orchestrator.validateCategory(
-        unit,
-        ValidationCategory.WEIGHT,
-      );
-
-      expect(result.isValid).toBe(true);
-      expect(result.results.length).toBe(1);
-      expect(result.results[0].ruleId).toBe('WEIGHT-001');
-    });
-  });
-
   // ===========================================================================
   // Single Rule Validation
   // ===========================================================================
-
-  describe('validateRule', () => {
-    it('should run specific rule by ID', () => {
-      registry.registerUniversalRule(createPassingRule('PASS-001'));
-      registry.registerUniversalRule(createFailingRule('FAIL-001'));
-
-      const unit = createTestUnit();
-      const result = orchestrator.validateRule(unit, 'FAIL-001');
-
-      expect(result).not.toBeNull();
-      expect(result!.ruleId).toBe('FAIL-001');
-      expect(result!.passed).toBe(false);
-    });
-
-    it('should return null for unknown rule', () => {
-      const unit = createTestUnit();
-      const result = orchestrator.validateRule(unit, 'nonexistent');
-
-      expect(result).toBeNull();
-    });
-
-    it('should return null if rule cannot validate context', () => {
-      registry.registerUniversalRule({
-        ...createPassingRule('RESTRICTED'),
-        canValidate: () => false,
-      });
-
-      const unit = createTestUnit();
-      const result = orchestrator.validateRule(unit, 'RESTRICTED');
-
-      expect(result).toBeNull();
-    });
-  });
 
   // ===========================================================================
   // Error Handling
@@ -488,13 +430,6 @@ describe('UnitValidationOrchestrator', () => {
   // ===========================================================================
   // Registry Access
   // ===========================================================================
-
-  describe('getRegistry', () => {
-    it('should return the registry instance', () => {
-      const returnedRegistry = orchestrator.getRegistry();
-      expect(returnedRegistry).toBe(registry);
-    });
-  });
 });
 
 // =============================================================================

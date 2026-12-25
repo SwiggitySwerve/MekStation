@@ -177,3 +177,20 @@ it('shows only the wanted groups and the rows above them', () => {
     screen.queryByRole('button', { name: 'Close DropShips' }),
   ).not.toBeInTheDocument();
 });
+
+it('drops a refused number when a reset changes the stored one', () => {
+  const stored = { [priceCellId('dropShip', 'clan')]: { multiplier: 3 } };
+  const { rerender } = show(stored);
+  type('DropShips, Clan', '-1');
+  expect(screen.getByRole('alert')).toBeInTheDocument();
+
+  rerender(
+    <PriceGroupTable
+      options={createDefaultCampaignOptions()}
+      onChange={onChange}
+    />,
+  );
+  expect(number('DropShips, Clan')).toHaveValue(1);
+  expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+  expect(number('DropShips, Clan')).not.toHaveAttribute('aria-invalid');
+});

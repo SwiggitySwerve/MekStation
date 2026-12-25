@@ -3,6 +3,7 @@
  * is redrawn when the page hands its memoized `HexCell` a new prop, so the
  * count here is the count of cells with new props.
  */
+import { render } from '@testing-library/react';
 import '@testing-library/jest-dom';
 import type {
   IGameSession,
@@ -116,7 +117,7 @@ function leave(hex: IHexCoordinate): readonly string[] {
 
 describe('hexes redrawn by the play page in the movement phase', () => {
   it('redraws the hex the pointer left and the hex it entered', () => {
-    H.render(
+    render(
       <H.GameplayLayout
         {...shared}
         selectedUnitId="unit-player-1"
@@ -150,7 +151,7 @@ describe('hexes redrawn by the play page in the movement phase', () => {
       const { q, r } = session.currentState.units[id]!.position;
       return `${q},${r}`;
     };
-    const { rerender } = H.render(page('unit-player-1', range));
+    const { rerender } = render(page('unit-player-1', range));
 
     mockDrawn.length = 0;
     rerender(page('unit-opponent-1', [row(OUTSIDE, MovementType.Walk)]));
@@ -190,7 +191,7 @@ describe('hexes redrawn by the play page in the movement phase', () => {
       />
     );
     const { Movement, Heat } = H.GamePhase;
-    const { rerender } = H.render(page(Movement, 'walk'));
+    const { rerender } = render(page(Movement, 'walk'));
     for (const [phase, mode] of [
       [Movement, 'jump'],
       [Heat, 'jump'],
@@ -227,7 +228,7 @@ describe('hexes redrawn by the play page in the movement phase', () => {
       ...H.createDemoWeapons(),
       'unit-player-1': [H.createSmallLaser()],
     };
-    const { rerender } = H.render(page('first'));
+    const { rerender } = render(page('first'));
     mockDrawn.length = 0;
     rerender(page('second'));
     expect(mockDrawn).toEqual([]);

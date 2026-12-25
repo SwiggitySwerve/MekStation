@@ -7,51 +7,37 @@
 
 import { GroundMotionType } from '@/types/unit/BaseUnitInterfaces';
 
-import {
-  calculateVehicleSpeedFactor,
-  calculateVehicleTMM,
-  getVehicleEffectiveMP,
-} from '../vehicleBV';
+import { calculateVehicleSpeedFactor } from '../vehicleBV';
+import { calculateVehicleBVDefensiveTMM } from '../vehicleBVMovement';
 import { baseInput } from './vehicleBV.test.helpers';
 
 describe('Vehicle TMM', () => {
   it('tracked flank 6 -> TMM 2', () => {
-    const tmm = calculateVehicleTMM(
+    const tmm = calculateVehicleBVDefensiveTMM(
       baseInput({ motionType: GroundMotionType.TRACKED, flankMP: 6 }),
     );
     expect(tmm).toBe(2);
   });
 
   it('hover flank 12 -> TMM 4', () => {
-    const tmm = calculateVehicleTMM(
+    const tmm = calculateVehicleBVDefensiveTMM(
       baseInput({ motionType: GroundMotionType.HOVER, flankMP: 12 }),
     );
     expect(tmm).toBe(4);
   });
 
   it('VTOL flank 15 -> TMM 5 (4 base + 1 altitude)', () => {
-    const tmm = calculateVehicleTMM(
+    const tmm = calculateVehicleBVDefensiveTMM(
       baseInput({ motionType: GroundMotionType.VTOL, flankMP: 15 }),
     );
     expect(tmm).toBe(5);
   });
 
   it('tracked flank 2 -> TMM 0', () => {
-    const tmm = calculateVehicleTMM(
+    const tmm = calculateVehicleBVDefensiveTMM(
       baseInput({ motionType: GroundMotionType.TRACKED, flankMP: 2 }),
     );
     expect(tmm).toBe(0);
-  });
-
-  it('submarine uses submarineMP override when provided', () => {
-    const mp = getVehicleEffectiveMP(
-      baseInput({
-        motionType: GroundMotionType.SUBMARINE,
-        flankMP: 6,
-        submarineMP: 3,
-      }),
-    );
-    expect(mp).toBe(3);
   });
 });
 
@@ -75,5 +61,16 @@ describe('Vehicle speed factor', () => {
       baseInput({ motionType: GroundMotionType.TRACKED, flankMP: 5 }),
     );
     expect(sf).toBeCloseTo(1.0, 2);
+  });
+
+  it('submarine uses submarineMP override when provided', () => {
+    const sf = calculateVehicleSpeedFactor(
+      baseInput({
+        motionType: GroundMotionType.SUBMARINE,
+        flankMP: 6,
+        submarineMP: 3,
+      }),
+    );
+    expect(sf).toBeCloseTo(0.77, 2);
   });
 });

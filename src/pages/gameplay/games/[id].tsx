@@ -65,7 +65,6 @@ function useGameplayBindings() {
     advanceInteractivePhase: useGameplaySelector(
       (state) => state.advanceInteractivePhase,
     ),
-    fireWeapons: useGameplaySelector((state) => state.fireWeapons),
     runAITurn: useGameplaySelector((state) => state.runAITurn),
     skipPhase: useGameplaySelector((state) => state.skipPhase),
     checkGameOver: useGameplaySelector((state) => state.checkGameOver),
@@ -95,7 +94,6 @@ export default function GameSessionPage(): React.ReactElement {
     clearError,
     enterHullDownActiveUnit,
     error,
-    fireWeapons,
     goProneActiveUnit,
     handleAction,
     handleInteractiveHexClick,
@@ -246,7 +244,6 @@ export default function GameSessionPage(): React.ReactElement {
       goProneActiveUnit,
       applyRuntimeMovementState,
       runAITurn,
-      fireWeapons,
       advanceInteractivePhase,
       checkGameOver,
       clearError,

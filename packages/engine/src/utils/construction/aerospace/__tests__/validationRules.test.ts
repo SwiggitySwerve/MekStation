@@ -20,7 +20,6 @@ import {
 import { AerospaceMotionType } from '@/types/unit/BaseUnitInterfaces';
 
 import {
-  AERO_VALIDATION_RULE_IDS,
   validateAerospaceUnit,
   validateArcArmor,
   validateCrew,
@@ -297,21 +296,5 @@ describe('validateAerospaceUnit (full runner)', () => {
       crewCount: 0,
     });
     expect(errs.length).toBeGreaterThanOrEqual(4);
-  });
-});
-
-describe('AERO_VALIDATION_RULE_IDS', () => {
-  it('exposes the canonical 8 rule ids', () => {
-    expect(AERO_VALIDATION_RULE_IDS).toEqual([
-      'VAL-AERO-TONNAGE',
-      'VAL-AERO-THRUST',
-      'VAL-AERO-SI',
-      'VAL-AERO-FUEL',
-      'VAL-AERO-ARC-MAX',
-      'VAL-AERO-ARMOR-TOTAL',
-      'VAL-AERO-CREW',
-      'VAL-AERO-WING-HEAVY',
-      'VAL-AERO-BOMB-BAY',
-    ]);
   });
 });

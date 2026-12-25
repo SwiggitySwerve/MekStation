@@ -122,7 +122,6 @@ export {
   Facing,
   GamePhase,
   GameSide,
-  GameStatus,
   LockState,
   MovementType,
   act,
@@ -134,7 +133,6 @@ export {
   buildMovementPlan,
   buildMovementPlanningHookFixture,
   canProjectMovementForSelectedUnit,
-  createHexGrid,
   describe,
   expect,
   getEffectiveMovementMps,
@@ -150,9 +148,4 @@ export {
   useGameplayStore,
 };
 
-export type {
-  IGameSession,
-  IMovementCapability,
-  IMovementRangeHex,
-  InteractiveSession,
-};
+export type { IGameSession, IMovementRangeHex };

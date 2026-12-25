@@ -29,11 +29,12 @@ it('saves colors immediately while preserving unsaved font changes', () => {
     fontSize: 'medium',
   });
   state.revertAppearance();
-  expect(useAppearanceStore.getState().getEffectiveUITheme()).toBe('petrol');
-  expect(useAppearanceStore.getState().getEffectiveAccentColor()).toBe(
-    'violet',
-  );
-  expect(useAppearanceStore.getState().getEffectiveFontSize()).toBe('medium');
+  expect(useAppearanceStore.getState()).toMatchObject({
+    draftAppearance: null,
+    uiTheme: 'petrol',
+    accentColor: 'violet',
+    fontSize: 'medium',
+  });
 });
 
 it('restores the saved palette and accent before React starts', () => {

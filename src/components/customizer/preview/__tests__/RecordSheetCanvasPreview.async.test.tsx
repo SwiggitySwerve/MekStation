@@ -43,7 +43,6 @@ const mockRenderPreview = jest.fn(
     }),
 );
 const mockPrintRecordSheet = jest.fn(async () => undefined);
-const mockPrint = jest.fn();
 const mockExportPDF = jest.fn(async () => undefined);
 
 jest.mock('@/services/printing/RecordSheetService', () => ({
@@ -51,7 +50,6 @@ jest.mock('@/services/printing/RecordSheetService', () => ({
     extractData: mockExtractData,
     renderPreview: mockRenderPreview,
     printRecordSheet: mockPrintRecordSheet,
-    print: mockPrint,
     exportPDF: mockExportPDF,
   }),
 }));
@@ -102,7 +100,6 @@ describe('record sheet preview async rendering and print', () => {
     mockExtractData.mockClear();
     mockRenderPreview.mockClear();
     mockPrintRecordSheet.mockClear();
-    mockPrint.mockClear();
     mockExportPDF.mockClear();
   });
 
@@ -281,9 +278,6 @@ describe('record sheet preview async rendering and print', () => {
     mockRenderPreview.mockImplementation(async () => {
       order.push('renderPreview');
     });
-    mockPrint.mockImplementation(() => {
-      order.push('print');
-    });
 
     await printUnitRecordSheet(unit('print-me'), PaperSize.A4);
 
@@ -293,6 +287,5 @@ describe('record sheet preview async rendering and print', () => {
       PaperSize.A4,
     );
     expect(mockRenderPreview).not.toHaveBeenCalled();
-    expect(mockPrint).not.toHaveBeenCalled();
   });
 });

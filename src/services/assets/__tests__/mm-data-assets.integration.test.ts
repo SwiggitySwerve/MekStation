@@ -20,7 +20,6 @@ import {
   MechConfiguration,
   PaperSize,
 } from '@/services/assets/MmDataAssetService';
-import { MechLocation } from '@/types/construction/CriticalSlotAllocation';
 // Data extractors are tested in their own unit tests
 // This file focuses on asset loading and SVG validation
 
@@ -362,41 +361,25 @@ describeIfAssets('MmDataAssetService Path Generation', () => {
   // The paths should match the actual file structure
 
   it('should generate correct armor pip paths', () => {
-    const headPath = getMmDataAssetService().getArmorPipPath(
-      MechLocation.HEAD,
-      9,
-    );
+    const headPath = getMmDataAssetService().getArmorPipPath('HD', 9);
     expect(headPath).toBe(
       '/record-sheets/biped_pips/Armor_Head_9_Humanoid.svg',
     );
 
-    const ctPath = getMmDataAssetService().getArmorPipPath(
-      MechLocation.CENTER_TORSO,
-      35,
-    );
+    const ctPath = getMmDataAssetService().getArmorPipPath('CT', 35);
     expect(ctPath).toBe('/record-sheets/biped_pips/Armor_CT_35_Humanoid.svg');
 
-    const ctRearPath = getMmDataAssetService().getArmorPipPath(
-      MechLocation.CENTER_TORSO,
-      12,
-      true,
-    );
+    const ctRearPath = getMmDataAssetService().getArmorPipPath('CT', 12, true);
     expect(ctRearPath).toBe(
       '/record-sheets/biped_pips/Armor_CT_R_12_Humanoid.svg',
     );
   });
 
   it('should generate correct structure pip paths', () => {
-    const path50CT = getMmDataAssetService().getStructurePipPath(
-      50,
-      MechLocation.CENTER_TORSO,
-    );
+    const path50CT = getMmDataAssetService().getStructurePipPath(50, 'CT');
     expect(path50CT).toBe('/record-sheets/biped_pips/BipedIS50_CT.svg');
 
-    const path100HD = getMmDataAssetService().getStructurePipPath(
-      100,
-      MechLocation.HEAD,
-    );
+    const path100HD = getMmDataAssetService().getStructurePipPath(100, 'HD');
     expect(path100HD).toBe('/record-sheets/biped_pips/BipedIS100_HD.svg');
   });
 
@@ -424,10 +407,7 @@ describeIfAssets('MmDataAssetService Path Generation', () => {
     expect(fs.existsSync(fullPath)).toBe(true);
 
     // Get a pip path and verify the file exists
-    const pipPath = getMmDataAssetService().getArmorPipPath(
-      MechLocation.HEAD,
-      5,
-    );
+    const pipPath = getMmDataAssetService().getArmorPipPath('HD', 5);
     const fullPipPath = path.join(process.cwd(), 'public', pipPath);
     expect(fs.existsSync(fullPipPath)).toBe(true);
   });

@@ -82,8 +82,12 @@ export function useReplayKeyboardShortcuts({
   const handleKeyDown = useCallback(
     (event: KeyboardEvent) => {
       // Let the focused control own its keys, including a native Space click.
+      // Ctrl, Meta and Alt combinations belong to the browser.
       const { target } = event;
       if (
+        event.ctrlKey ||
+        event.metaKey ||
+        event.altKey ||
         event.defaultPrevented ||
         event.isComposing ||
         isInteractiveControl(target) ||

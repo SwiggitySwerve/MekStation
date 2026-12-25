@@ -7,7 +7,8 @@
  * --source        the data/mekfiles folder of the pinned mm-data checkout
  * --out           catalog: the folder that holds the family folders
  *                 strict and objects: the folder for the NDJSON file
- * --form          catalog (default), strict or objects
+ * --form          catalog (default), strict or objects; strict and objects
+ *                 hold only the families of strict-families.json
  * --check         write nothing; exit 1 when the files in --out differ
  * --generated-at  the time in index.json, an ISO 8601 date or date-time;
  *                 default now, with --check the committed one
@@ -133,7 +134,8 @@ export function isInside(folder: string, parent: string): boolean {
   let present = path.resolve(folder);
   while (!existsSync(present)) present = path.dirname(present);
   const relative = path.relative(realpathSync(parent), realpathSync(present));
-  return !relative.startsWith('..') && !path.isAbsolute(relative);
+  // Only a first part of exactly `..` leaves the parent: `..name` is a child.
+  return relative.split(path.sep)[0] !== '..' && !path.isAbsolute(relative);
 }
 
 function required(value: string | undefined, option: string): string {

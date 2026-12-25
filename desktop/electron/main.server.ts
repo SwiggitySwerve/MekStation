@@ -8,6 +8,9 @@ import type { IExportDatabases } from '../services/local/dataExport';
 export const SERVER_READY_MARKER = 'MEKSTATION_LISTENER_READY';
 export const SERVER_READY_TIMEOUT_MS = 120_000;
 
+/** The server's memory limit, in the folder it is started from. */
+const SERVER_ENV_FILE = 'packages/server/src/lib/server/server.env';
+
 const MATCH_DB_FILE = 'multiplayer-matches.db';
 
 /** Folders in userData where an update kept the matches of an older version. */
@@ -92,11 +95,18 @@ export class EmbeddedServer {
 
   private start(): ChildProcess {
     if (this.child) return this.child;
-    const child = spawn(process.execPath, [this.options.serverPath], {
-      cwd: this.options.cwd,
-      env: this.options.env,
-      windowsHide: true,
-    });
+    const child = spawn(
+      process.execPath,
+      [
+        `--env-file=${path.join(this.options.cwd, SERVER_ENV_FILE)}`,
+        this.options.serverPath,
+      ],
+      {
+        cwd: this.options.cwd,
+        env: this.options.env,
+        windowsHide: true,
+      },
+    );
     this.child = child;
     this.ready = false;
 

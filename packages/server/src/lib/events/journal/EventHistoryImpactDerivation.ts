@@ -53,6 +53,7 @@ import type {
   IProjectableBranchEvent,
 } from '@/lib/events/journal/EventHistoryCandidateVerification';
 
+import { checkpointStreamKey } from '@/lib/events/checkpoints/BranchCheckpointCache';
 import { EventHistoryBranchError } from '@/lib/events/journal/EventHistoryBranchContract';
 import {
   materializeBranchPath,
@@ -201,7 +202,7 @@ export function readStaleCheckpoints(
        FROM replay_checkpoints
        WHERE stream_id = ? AND revision > ?`,
     )
-    .all(stream.streamId, baseRevision) as Array<{
+    .all(checkpointStreamKey(stream), baseRevision) as Array<{
     readonly artifactId: string;
     readonly sourceRevision: number;
   }>;

@@ -251,6 +251,7 @@ export function applyPhysicalCriticalHits(options: {
         turn: currentState.turn,
         unitId: options.unitId,
         criticalHitModifier: options.criticalHitModifier,
+        gyroType: unitBefore.gyroType,
       },
     );
 

@@ -2,7 +2,6 @@
   /* Gap kept under the last row of a scrolling phone tab; full-height tabs
      extend into it so their lists reach the Loadout bar. */
   --workspace-bottom-gap: 16px;
-  --workbench-gap: 1rem;
   --workbench-control-height: 2.75rem;
   /* Calm inset field: between the page (surface-deep) and the card
      (surface-base) so fields read as recessed without going near-black. */
@@ -723,10 +722,6 @@
 
 .budgetFill[data-status='error'] {
   background: var(--color-red-400, #f87171);
-}
-
-.secondaryStat {
-  opacity: 0.92;
 }
 
 /* The strip of the other unit types: the same labels, numbers and bars as

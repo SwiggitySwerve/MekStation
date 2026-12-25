@@ -105,6 +105,8 @@ export function exportStrict(
 ): Files {
   const [only] = families;
   const scope = families.length === 1 && only ? only.strictName : undefined;
+  // Throws for a family with no strict folders, which would export no rows.
+  if (scope !== undefined) strictFolders(scope);
   const lines: string[] = [];
   for (const [name, familyFolders] of STRICT_FOLDERS) {
     const family = families.find((item) => item.strictName === name);

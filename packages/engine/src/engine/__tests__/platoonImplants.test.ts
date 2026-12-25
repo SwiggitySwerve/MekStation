@@ -238,7 +238,10 @@ describe('prosthetic wings', () => {
     const battle = catalogBattle(platoon, 10, undefined, [], {
       ...setting,
       hills: [
-        ...(from ? [{ q, r, level: from }] : []),
+        // Its neighbours too: nobody starts on a rock with no way down.
+        ...(from
+          ? [-1, 0, 1].map((dq) => ({ q: q + dq, r, level: from }))
+          : []),
         ...(to ? [{ ...goal, level: to }] : []),
       ],
     });

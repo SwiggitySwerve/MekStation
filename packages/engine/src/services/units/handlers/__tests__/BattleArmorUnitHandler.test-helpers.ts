@@ -8,19 +8,7 @@
 
 import type { IBlkDocument } from '@/types/formats/BlkFormat';
 
-import { BattleArmorLocation } from '@/types/construction/UnitLocation';
-import { SquadMotionType } from '@/types/unit/BaseUnitInterfaces';
 import { UnitType } from '@/types/unit/BattleMechInterfaces';
-import {
-  BattleArmorWeightClass,
-  BattleArmorChassisType,
-  ManipulatorType,
-} from '@/types/unit/PersonnelInterfaces';
-
-import {
-  BattleArmorUnitHandler,
-  createBattleArmorHandler,
-} from '../BattleArmorUnitHandler';
 
 // ============================================================================
 // Test Fixtures
@@ -293,28 +281,6 @@ export function createBAWithTurretDocument(): IBlkDocument {
     },
     rawTags: {
       turretmount: 'true',
-    },
-  });
-}
-
-/**
- * Create BA with AP mount equipment document
- */
-export function createBAWithAPMountDocument(): IBlkDocument {
-  return createMockBlkDocument({
-    name: 'Gnome',
-    model: 'Standard',
-    type: 'IS Level 2',
-    tonnage: 3,
-    weightClass: 2,
-    trooperCount: 4,
-    armor: [7],
-    equipmentByLocation: {
-      'Squad Equipment': ['BA Machine Gun'],
-      'AP Equipment': ['BA Light Machine Gun'],
-    },
-    rawTags: {
-      apmount: 'true',
     },
   });
 }

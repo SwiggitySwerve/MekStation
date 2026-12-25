@@ -137,10 +137,6 @@ const ARMOR_EXPORT_NAMES: Record<string, string> = Object.fromEntries(
   ARMOR_MTF_ROWS.map(({ tag, mtf }) => [tag, mtf.write]),
 );
 
-/** Canonical MTF armor identities; deliberate legacy aliases are separate. */
-export function getMTFArmorIdentities(): readonly string[] {
-  return Object.keys(ARMOR_EXPORT_NAMES);
-}
 // Deliberate legacy export aliases: the editor enum member key where it differs
 // from the wire tag (FERRO_FIBROUS_IS, LIGHT_FERRO, HEAVY_FERRO).
 const ARMOR_EXPORT_ALIASES: Record<string, string> = Object.fromEntries(

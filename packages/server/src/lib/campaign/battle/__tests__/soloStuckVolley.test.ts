@@ -16,7 +16,6 @@ import { playCampaignBattle } from '../campaignAutomation';
 import {
   campaignOutcome,
   resolveCampaignAction,
-  rewindCampaignBattle,
   saveCampaignBattle,
   type ICampaignBattle,
 } from '../campaignBattle';
@@ -26,7 +25,7 @@ import {
   prepareSoloOperation,
   soloOperationDesk,
 } from '../soloOperations';
-import { recoverNewBattle } from './replayCampaignBattle';
+import { recoverNewBattle, rewindCampaignBattle } from './replayCampaignBattle';
 import { findSoloBattle, restart, withSoloDatabase } from './soloFixture';
 import {
   enrollSeededPair,

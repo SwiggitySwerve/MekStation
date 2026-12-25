@@ -49,7 +49,6 @@ describe('production builder alias parity', () => {
             ...configTestEnv,
             CONFIG_TEST_PHASE: phase,
             NEXT_PUBLIC_E2E_MODE: e2e,
-            MEKSTATION_SKIP_NEXT_TYPECHECK: 'false',
           },
         },
       );

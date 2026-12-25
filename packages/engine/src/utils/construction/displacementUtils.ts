@@ -139,19 +139,17 @@ export function getDisplacedEquipment(
       continue;
     }
 
-    // Find equipment in this location that occupies newly required slots
+    // Find equipment with a part here (primary, split or spread) on a newly
+    // required slot
     for (const eq of equipment) {
-      if (eq.location !== location || !eq.slots) {
-        continue;
-      }
-
-      // Check if any of the equipment's slots overlap with newly required slots
-      for (const slot of eq.slots) {
-        if (newlyRequired.has(slot)) {
-          displacedIds.add(eq.instanceId);
-          affectedLocations.add(location);
-          break; // No need to check other slots of this equipment
-        }
+      const hit = getSlotParts(eq).some(
+        (part) =>
+          part.location === location &&
+          part.slots.some((slot) => newlyRequired.has(slot)),
+      );
+      if (hit) {
+        displacedIds.add(eq.instanceId);
+        affectedLocations.add(location);
       }
     }
   }
@@ -285,7 +283,13 @@ export function applyDisplacement(
 
   return equipment.map((eq) =>
     displacedSet.has(eq.instanceId)
-      ? { ...eq, location: undefined, slots: undefined }
+      ? {
+          ...eq,
+          location: undefined,
+          slots: undefined,
+          splitSlots: undefined,
+          spreadSlots: undefined,
+        }
       : eq,
   );
 }

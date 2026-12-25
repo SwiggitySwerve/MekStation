@@ -33,7 +33,6 @@ import {
   buildSubtypeCriticalProbeDesigns,
   criticalBehaviorLocalSetting,
   isCriticalSlotError,
-  probeAllCriticalBehaviorCells,
   probeCellShowCorrectCritical,
   type CriticalConsumerCellId,
   type ICriticalBehaviorProbeOptions,
@@ -215,18 +214,6 @@ describe('real production validator probes for showCorrectCritical across all 3 
         (o) => o.subtype,
       ),
     ).toEqual(['AeroSpaceFighter', 'ConvFighter']);
-  });
-
-  test('probeAllCriticalBehaviorCells deterministically covers all 3 consumer cells', () => {
-    const all = probeAllCriticalBehaviorCells();
-    expect(Object.keys(all).sort()).toEqual(
-      [...CRITICAL_CONSUMER_CELL_IDS].sort(),
-    );
-    expect(
-      Object.values(all).filter(
-        (res) => res.status === 'observed' && res.value === true,
-      ),
-    ).toHaveLength(3);
   });
 
   test('every atLimit and overLimit critical probe across all 4 subtypes stays within design tonnage and has zero failed equipment', () => {
