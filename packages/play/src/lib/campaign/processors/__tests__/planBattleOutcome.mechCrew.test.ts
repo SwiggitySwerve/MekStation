@@ -16,7 +16,9 @@ import {
   type IUnitCombatDelta,
   PilotFinalStatus,
 } from '@/types/combat/CombatOutcome';
+import { GameSide } from '@/types/gameplay/GameSessionInterfaces';
 
+import { reviewedCrews } from '../crewResults';
 import { planBattleOutcome } from '../planBattleOutcome';
 import {
   campaignFixture,
@@ -24,6 +26,7 @@ import {
   outcomeFixture,
   rosterEntry,
   unitDelta,
+  unitReport,
   vaultPilot,
 } from './planBattleOutcome.scenarios';
 
@@ -89,12 +92,9 @@ function settle(
       }),
     ],
   });
+  const campaign = campaignFixture({ unitMaxStates: { ares: limits } });
   const plan = planBattleOutcome({
-    campaign: campaignFixture({
-      unitMaxStates: {
-        ares: limits,
-      },
-    }),
+    campaign,
     outcome: correctedTo.reduce(
       (outcome, hits) =>
         correctedOutcome(
@@ -113,6 +113,8 @@ function settle(
   const patch = (id: string) => plan.pilotPatches.get(id);
   return {
     plan,
+    campaign,
+    outcome: fought,
     roster,
     ends: people.map((id) => [patch(id)?.status, patch(id)?.wounds]),
   };
@@ -227,4 +229,95 @@ it('gives a dead pilot the end of a dead pilot, and their seat to the next one',
     pilotId: 'gunner',
     crewIds: ['tech'],
   });
+});
+
+it('kills a pilot who came in wounded, and not those who did not', () => {
+  const { plan, ends } = settle(
+    {
+      wounds: 6,
+      finalStatus: PilotFinalStatus.Wounded,
+      crewSeats: ['dead', 'active', 'active'],
+    },
+    { openingWounds: 5 },
+  );
+  expect(ends).toEqual([
+    [KIA, 6],
+    [Wounded, 1],
+    [Wounded, 1],
+  ]);
+  expect(plan.battleRecords.get('pilot')?.survived).toBe(false);
+  expect(plan.battleRecords.get('gunner')?.survived).toBe(true);
+});
+
+it('reads the hits of a pilot who died before the rest of the crew', () => {
+  // The others took six; the pilot's own count goes on from the five before.
+  const allDead = {
+    conscious: false,
+    wounds: 11,
+    killed: true,
+    finalStatus: PilotFinalStatus.KIA,
+    crewSeats: ['dead', 'active', 'active'] as const,
+  };
+  expect(settle(allDead, { openingWounds: 5 }).ends).toEqual(
+    people.map(() => [KIA, 6]),
+  );
+  expect(settle(allDead, { openingWounds: 5, correctedTo: [5] }).ends).toEqual([
+    // No new hit, so nothing new to recover from.
+    [CampaignPilotStatus.Active, 5],
+    [KIA, 6],
+    [KIA, 6],
+  ]);
+});
+
+it('shows each of the crew on the review page as the settlement has them', () => {
+  const { campaign, outcome, roster } = settle(
+    {
+      wounds: 6,
+      finalStatus: PilotFinalStatus.Wounded,
+      crewSeats: ['dead', 'active', 'active'],
+    },
+    { openingWounds: 5 },
+  );
+  const [unitId] = outcome.unitDeltas.map((delta) => delta.unitId);
+  const seen = { campaign, outcome, roster, units };
+  expect(reviewedCrews({ ...seen, applied: false })[unitId!]).toMatchObject({
+    unitName: 'Ares',
+    pilotSeat: 'Pilot',
+    others: [
+      { name: roster[1]!.pilotName, seat: 'Gunner', state: { wounds: 1 } },
+      {
+        name: roster[2]!.pilotName,
+        seat: 'Tech Officer',
+        state: { wounds: 1 },
+      },
+    ],
+  });
+  // Who was aboard is not guessed from today's roster afterwards.
+  expect(reviewedCrews({ ...seen, applied: true })).toEqual({});
+});
+
+it('shows the crew who launched, with their kills from before the battle', () => {
+  const { campaign, outcome, roster } = settle({}, {});
+  const [delta] = outcome.unitDeltas;
+  const shown = (applied: boolean) =>
+    reviewedCrews({
+      campaign,
+      outcome: {
+        ...outcome,
+        unitManifest: {
+          [delta!.unitId]: { rosterUnitId: 'ares', crewIds: ['tech'] },
+        },
+        report: {
+          ...outcome.report,
+          units: [unitReport(delta!.unitId, GameSide.Player, 1)],
+        },
+      } as typeof outcome,
+      roster,
+      units,
+      applied,
+    })[delta!.unitId]!.others;
+  expect(shown(true)).toMatchObject([
+    { name: roster[2]!.pilotName, seat: 'Gunner' },
+  ]);
+  expect(shown(false)[0]!.careerKills - shown(true)[0]!.careerKills).toBe(1);
 });

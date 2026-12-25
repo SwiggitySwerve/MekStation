@@ -278,6 +278,55 @@ describe('Post-battle review panels', () => {
     );
   });
 
+  it('PilotXpPanel lists the rest of a crew with their own hits and XP', () => {
+    const outcome = makeOutcome();
+    const { kills } = outcome.report.units.find(
+      ({ unitId }) => unitId === 'unit-player-1',
+    )!;
+    expect(kills).toBeGreaterThan(0);
+    render(
+      <PilotXpPanel
+        outcome={outcome}
+        crews={{
+          'unit-player-1': {
+            rosterUnitId: 'ares',
+            unitName: 'Battle Ares',
+            pilotSeat: 'Pilot',
+            others: [
+              {
+                name: 'Gil Gunner',
+                seat: 'Gunner',
+                state: {
+                  conscious: false,
+                  wounds: 6,
+                  killed: true,
+                  finalStatus: PilotFinalStatus.KIA,
+                },
+                careerKills: 0,
+              },
+            ],
+          },
+        }}
+        options={{
+          ...createDefaultCampaignOptions(),
+          scenarioXP: 5,
+          killXPAward: 2,
+          killsForXP: 1,
+        }}
+      />,
+    );
+    expect(screen.getByTestId('pilot-row-unit-player-1')).toHaveTextContent(
+      'Pilot · Battle Ares',
+    );
+    const gunner = screen.getByTestId('pilot-row-unit-player-1-1');
+    expect(gunner).toHaveTextContent('Gil GunnerGunner · Battle Ares6/6');
+    // The dead get the XP for the kills alone.
+    expect(gunner).toHaveTextContent(`+${2 * kills}`);
+    expect(
+      screen.getByTestId('pilot-wound-tracker-unit-player-1'),
+    ).toHaveAccessibleName('Wounds taken: 1 of 6');
+  });
+
   it('PilotXpPanel previews the XP the campaign options give', () => {
     render(
       <PilotXpPanel

@@ -17,6 +17,7 @@ import Link from 'next/link';
 import { useRouter } from 'next/router';
 import { useEffect, useId, useMemo, useState } from 'react';
 
+import type { IReviewedCrew } from '@/lib/campaign/processors/crewResults';
 import type { ICampaignOptions } from '@/types/campaign/Campaign';
 import type { MissionStatus } from '@/types/campaign/enums/MissionStatus';
 import type { IRepairTicket } from '@/types/campaign/RepairTicket';
@@ -31,6 +32,7 @@ import {
   RepairPreviewPanel,
   SalvagePanel,
 } from '@/components/gameplay/post-battle';
+import { useReviewedCrews } from '@/components/gameplay/post-battle/useReviewedCrews';
 import { Button, buttonClasses } from '@/components/ui/Button';
 import { LoadingState } from '@/components/ui/LoadingState';
 import { Notice } from '@/components/ui/Notice';
@@ -72,6 +74,8 @@ export interface PostBattleReviewScreenProps {
   readonly pilotNames?: Readonly<Record<string, string>>;
   /** Career kills before this battle, keyed by unit id. */
   readonly careerKills?: Readonly<Record<string, number>>;
+  /** The crews of several people, keyed by unit id. */
+  readonly crews?: Readonly<Record<string, IReviewedCrew>>;
   /** Side this UI player controls. Defaults to Player. */
   readonly playerSide?: GameSide;
   /** The campaign's options, which the XP preview reads. */
@@ -108,6 +112,7 @@ export function PostBattleReviewScreen({
   contractStatus = null,
   pilotNames = {},
   careerKills,
+  crews,
   playerSide = GameSide.Player,
   campaignOptions,
   onApply,
@@ -146,6 +151,7 @@ export function PostBattleReviewScreen({
             playerSide={playerSide}
             pilotNames={pilotNames}
             careerKills={careerKills}
+            crews={crews}
             options={campaignOptions}
           />
           <SalvagePanel report={salvageReport} />
@@ -268,6 +274,8 @@ export default function PostBattleReviewPage(): React.ReactElement {
     if (!isClient && !asked) return null;
     return findOutcome(store, matchId);
   }, [isClient, store, matchId, asked]);
+
+  const crews = useReviewedCrews(outcome);
 
   const missing = isClient && matchId !== '' && !outcome;
   useEffect(() => {
@@ -451,6 +459,7 @@ export default function PostBattleReviewPage(): React.ReactElement {
         }
         pilotNames={rosterPilotNames(outcome)}
         careerKills={rosterCareerKills(outcome, outcomeApplied)}
+        crews={crews}
         campaignOptions={campaign?.options}
         onApply={handleApply}
         isApplying={isApplying}
