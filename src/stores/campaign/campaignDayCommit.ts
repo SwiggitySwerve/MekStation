@@ -71,7 +71,8 @@ export function toastNotSaved(
         ? `The ${what} did not happen, because this browser's storage is full. Nothing was lost: the campaign is as it was before. ${MAKE_ROOM} Then try again.`
         : `The ${what} was not saved (${reason}). The campaign was restored; try again.`,
     variant: 'error',
-    duration: 7000,
+    // Stays until it is closed: it tells the player what to do.
+    duration: isStorageFull(reason) ? 0 : 7000,
   });
 }
 

@@ -62,7 +62,8 @@ export const toastHostAdvancedNotSaved: DayNotSavedReporter = (
         ? `The host has advanced the day, but this browser's storage is full, so its costs, healing and repairs are still to be done here. Nothing was lost. ${MAKE_ROOM} Then advance the day again to finish it.`
         : `The day advance was not saved here (${reason}), but the host has advanced the day. Advance the day again to finish it.`,
     variant: 'error',
-    duration: 7000,
+    // Stays until it is closed: it tells the player what to do.
+    duration: isStorageFull(reason) ? 0 : 7000,
   });
 
 /**

@@ -373,7 +373,8 @@ async function saveBeforeComputingDay(get: CampaignGet): Promise<boolean> {
       ? `The day was not advanced, because this browser's storage is full. Nothing was lost, and nothing was sent to the host. ${MAKE_ROOM} Then try again.`
       : `The day was not advanced: the campaign could not be saved before asking the host (${reason}). Nothing was sent to the host; try again.`,
     variant: 'error',
-    duration: 7000,
+    // Stays until it is closed: it tells the player what to do.
+    duration: isStorageFull(reason) ? 0 : 7000,
   });
   return false;
 }

@@ -1136,6 +1136,9 @@ describe('a day the full browser storage refuses', () => {
     expect(messages[0]).toMatch(/[Nn]othing was lost/);
     expect(messages[0]).toMatch(/Keep this page open.*make room/);
     expect(messages[0]).not.toMatch(/restoring|quota/);
+    expect(toast).toHaveBeenCalledWith(
+      expect.objectContaining({ message: messages[0], duration: 0 }),
+    );
   }
 
   // The writer stamp in the storage differs in length from write to write, so
