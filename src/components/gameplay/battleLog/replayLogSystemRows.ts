@@ -140,17 +140,18 @@ function hexShotResult(p: IHexAttackResolvedPayload): string {
   if (isBombing(p.targetKind) && !p.hit)
     return p.landed ? `Fell at ${p.landed.q},${p.landed.r}` : 'Off the Map';
   if (!p.hit) return missText(p);
-  if (p.targetKind !== 'ignite') return `Damage ${p.damage}`;
   const { ignitionNumber, ignitionRoll } = p;
-  return ignitionNumber !== undefined &&
-    (ignitionRoll ?? ignitionNumber) >= ignitionNumber
-    ? 'Lit'
-    : 'No Fire';
+  const lit =
+    ignitionNumber !== undefined &&
+    (ignitionRoll ?? ignitionNumber) >= ignitionNumber;
+  if (p.targetKind === 'ignite') return lit ? 'Lit' : 'No Fire';
+  return `Damage ${p.damage}${lit ? ', Lit' : ''}`;
 }
 
 /** The ground a shot was aimed at, with its hex. */
 const GROUND_NAME = {
   woods: 'Woods',
+  ice: 'Ice',
   building: 'Building',
   ignite: 'Hex',
   artillery: 'Hex',
@@ -329,7 +330,8 @@ function buildRow(
         icon: p.hit ? 'attack' : 'miss',
         actor: unit(p.attackerId),
         text: p.weaponName,
-        target: unit(p.homing?.targetId) ?? ground(p.targetKind, p.hex),
+        target:
+          unit((p.homing ?? p.flak)?.targetId) ?? ground(p.targetKind, p.hex),
         // A demolition charge explodes without a roll.
         ...(p.toHitNumber > 0 && { roll: rolled(p.roll, p.toHitNumber) }),
         result: hexShotResult(p),

@@ -1,5 +1,5 @@
 /**
- * Pick the woods or the building of a clicked hex, or the hex itself for
+ * Pick the woods, the ice or the building of a clicked hex, or the hex itself for
  * artillery, as the selected unit's target. Every weapon, its target number and why it cannot fire come from
  * the engine's `previewHexAttack`, the same check the order goes through.
  */
@@ -24,6 +24,7 @@ import {
   shellOfShot,
 } from '@/utils/gameplay/artillery/artilleryWeapons';
 import { unitsInBlast } from '@/utils/gameplay/artillery/blastDamage';
+import { flakAt, flakTargets } from '@/utils/gameplay/artillery/flak';
 import {
   hasHomingRounds,
   HOMING_RADIUS,
@@ -47,6 +48,7 @@ import { REASON_COPY } from './PhysicalAttackPanel.helpers';
 
 const KIND_LABEL: Record<HexTargetKind, string> = {
   woods: 'Woods',
+  ice: 'Ice',
   building: 'Building',
   artillery: 'Hex',
   ignite: 'Set on Fire',
@@ -59,10 +61,13 @@ const ROUND_OPTIONS = [
 
 /** The answer that names no unit. */
 const NEAREST = '';
+/** The answer to burst on the ground, not at a unit in the air. */
+const GROUND = '';
 
 /** What the title and the button say. */
 const ORDER_LABEL: Record<HexTargetKind, { title: string; fire: string }> = {
   woods: { title: 'Shoot at Woods', fire: 'Fire at Woods' },
+  ice: { title: 'Shoot at Ice', fire: 'Fire at Ice' },
   building: { title: 'Shoot at Building', fire: 'Fire at Building' },
   ignite: { title: 'Set Hex on Fire', fire: 'Set on Fire' },
   artillery: { title: 'Shoot at Hex', fire: 'Fire at Hex' },
@@ -151,6 +156,7 @@ export function HexAttackDialog({
   const [left, setLeft] = useState<ReadonlySet<string>>(new Set());
   const [wantsHoming, setWantsHoming] = useState(false);
   const [chosenMark, setChosenMark] = useState(NEAREST);
+  const [chosenFlyer, setChosenFlyer] = useState<string | null>(null);
   const [chosenStrike, setChosenStrike] = useState<string | null>(null);
   const kind = chosenKind ?? kinds[0];
   if (!kind) return null;
@@ -158,6 +164,15 @@ export function HexAttackDialog({
     kind === 'artillery' &&
     hasHomingRounds(session.currentState.units[attackerId]?.ammoState);
   const homing = choosesRounds && wantsHoming;
+  const flyers =
+    kind === 'artillery' && !homing
+      ? enemiesOverhead(session, grid, hex, attackerId)
+      : [];
+  // A unit in the air is the likelier target than the ground below it.
+  const flakTargetId =
+    chosenFlyer === GROUND
+      ? undefined
+      : (flyers.find(([id]) => id === chosenFlyer) ?? flyers[0])?.[0];
   const marks = homing ? enemiesNear(session, grid, hex, attackerId) : [];
 
   const preview = previewHexAttack({
@@ -167,6 +182,7 @@ export function HexAttackDialog({
     hex,
     targetKind: kind,
     ...(homing && { homing }),
+    ...(flakTargetId && { flakTargetId }),
     unitWeapons,
     chosenWeaponIds: unitWeapons
       .map(({ id }) => id)
@@ -184,7 +200,7 @@ export function HexAttackDialog({
     .map((weapon) => weapon.weaponId);
   const struck =
     kind === 'artillery' && !homing
-      ? unitsStruck(session, grid, hex, preview, weaponIds)
+      ? unitsStruck(session, grid, hex, preview, weaponIds, flakTargetId)
       : [];
   const indirect = preview.weapons.some(
     ({ shot }) => shot?.landsTurn !== undefined,
@@ -209,6 +225,7 @@ export function HexAttackDialog({
       weaponIds: strike ? [...weaponIds, strike.id] : weaponIds,
       ...(homing && { homing }),
       ...(homing && chosenMark !== NEAREST && { homingTargetId: chosenMark }),
+      ...(flakTargetId && { flakTargetId }),
       ...(keepsFiring && { keepsFiring }),
     });
     onClose();
@@ -262,6 +279,14 @@ export function HexAttackDialog({
             options={ROUND_OPTIONS}
             chosen={homing ? 'homing' : 'standard'}
             onChoose={(each) => setWantsHoming(each === 'homing')}
+          />
+        )}
+        {flyers.length > 0 && (
+          <Choices
+            label="Aim At"
+            options={[...flyers, [GROUND, 'The Ground']]}
+            chosen={flakTargetId ?? GROUND}
+            onChoose={setChosenFlyer}
           />
         )}
         {marks.length > 1 && (
@@ -372,7 +397,7 @@ export function HexAttackDialog({
         <p className="text-text-theme-secondary text-xs">
           {weaponIds.length || strike
             ? kind === 'artillery'
-              ? `Heat ${heat}. ${homing ? homingHint(indirect) : indirect ? 'The shell lands after everyone has moved and hits whoever is there then.' : 'A miss lands nearby.'} The other weapons may still fire.`
+              ? `Heat ${heat}. ${homing ? homingHint(indirect) : indirect ? 'The shell lands after everyone has moved and hits whoever is there then.' : flakTargetId ? 'The shell bursts in the air and hits only units that fly at that height.' : 'A miss lands nearby.'} The other weapons may still fire.`
               : mayKeepFiring
                 ? `Heat ${heat}. ${ORDER_LABEL[kind].fire} ends this unit's fire. Keep Shooting lets its other weapons fire at a second target, at +1 or more.`
                 : `Heat ${heat}. This unit fires at nothing else this turn.`
@@ -409,6 +434,24 @@ function enemiesNear(
     ]);
 }
 
+/** The enemies the player sees in the air over this hex. */
+function enemiesOverhead(
+  session: IGameSession,
+  grid: IHexGrid,
+  hex: IHexCoordinate,
+  attackerId: string,
+): readonly (readonly [id: string, name: string])[] {
+  return flakTargets(
+    viewerKnownSessionUnits(session, grid),
+    session.currentState.units[attackerId]?.side,
+    hex,
+    grid.hexes.get(coordToKey(hex)),
+  ).map(({ id }) => [
+    id,
+    session.units.find((unit) => unit.id === id)?.name ?? id,
+  ]);
+}
+
 /** Artillery lists artillery and the other targets list the other guns. */
 function offered({ blocked }: IHexWeaponOption): boolean {
   return blocked !== NOT_ARTILLERY && blocked !== ARTILLERY_ONLY_AT_HEX;
@@ -421,14 +464,23 @@ function unitsStruck(
   hex: IHexCoordinate,
   preview: IHexAttackPreview,
   weaponIds: readonly string[],
+  flakTargetId?: string,
 ): readonly { readonly unitId: string; readonly damage: number }[] {
   const units = viewerKnownSessionUnits(session, grid);
+  const flyer = flakTargetId ? units[flakTargetId] : undefined;
+  const flak = flyer && flakAt(flyer);
   const total = new Map<string, number>();
   for (const { weaponId, weaponName, shot } of preview.weapons) {
     const weapon = artilleryWeapon(weaponId, weaponName);
     if (!weapon || !shot || !weaponIds.includes(weaponId)) continue;
     const shell = shellOfShot(weapon, shot.damage);
-    for (const { unitId, damage } of unitsInBlast(units, shell, hex, grid))
+    for (const { unitId, damage } of unitsInBlast(
+      units,
+      shell,
+      hex,
+      grid,
+      flak,
+    ))
       total.set(unitId, (total.get(unitId) ?? 0) + damage);
   }
   return [...total].map(([unitId, damage]) => ({ unitId, damage }));
@@ -436,7 +488,7 @@ function unitsStruck(
 
 /**
  * Open the dialog when the player, ordering `attackerId`, clicks a hex with
- * woods or a building, or any hex with a unit that carries artillery. The screen's own hex click still runs.
+ * woods, ice or a building, or any hex with a unit that carries artillery. The screen's own hex click still runs.
  */
 export function useHexAttackPick(input: {
   readonly session: IGameSession;

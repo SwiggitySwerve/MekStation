@@ -5,6 +5,7 @@ import type { IGameCreatedPayload } from '@/types/gameplay';
 import type { IBattleLaunchLinkage } from '@/types/gameplay/GameplaySessionPort';
 import type {
   IGameConfig,
+  IGameSession,
   IGameUnit,
 } from '@/types/gameplay/GameSessionInterfaces';
 import type { IHexGrid } from '@/types/gameplay/HexGridInterfaces';
@@ -21,6 +22,15 @@ import {
 import { SeededRandom } from '@/simulation/core/SeededRandom';
 
 import { CryptoDiceRoller } from './CryptoDiceRoller';
+
+/** A battle taken from its host, with all that fighting it on needs. */
+export interface IHandedOverBattle {
+  readonly session: IGameSession;
+  readonly playerUnits: readonly IAdaptedUnit[];
+  readonly opponentUnits: readonly IAdaptedUnit[];
+  /** The branch a rewound battle is played on. */
+  readonly servedBranchId?: string;
+}
 
 export interface IMatchHostBootstrap {
   readonly sequencedTurns?: boolean;

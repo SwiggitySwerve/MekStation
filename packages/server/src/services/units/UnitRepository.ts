@@ -67,6 +67,8 @@ function lookUpOnlyResult(data: unknown): IUnitOperationResult | undefined {
     : undefined;
 }
 
+type ListedCustomUnit = ICustomUnitIndexEntry & Pick<IUnitIndexEntry, 'family'>;
+
 /**
  * Unit Repository implementation
  */
@@ -340,40 +342,70 @@ export class UnitRepository {
   /**
    * List all custom units as index entries
    */
-  list = (): readonly (ICustomUnitIndexEntry &
-    Pick<IUnitIndexEntry, 'family'>)[] => {
+  list = (): readonly ListedCustomUnit[] =>
+    this.readListed('', mapCustomUnitRowToIndexEntry);
+
+  /** The entries of `list` with the stored design of each, from one read. */
+  listWithData = (): readonly (ListedCustomUnit &
+    Pick<ICustomUnitRecord, 'data'>)[] =>
+    this.readListed(', data', (row) => ({
+      ...mapCustomUnitRowToIndexEntry(row),
+      data: row.data,
+    }));
+
+  private readListed<Entry>(
+    extraColumn: '' | ', data',
+    map: (row: CustomUnitRow) => Entry,
+  ): Entry[] {
     const db = getSQLiteService().getDatabase();
 
-    // json_extract fails the whole query on data it cannot parse, so it reads
-    // `doc`, which is NULL for such a row; the row is then skipped below.
+    // Each json function parses the whole design again, so one call takes all
+    // facts out and the calls on `facts` read that short array. MATERIALIZED
+    // keeps SQLite from putting the long call back into every column. A row
+    // whose data json_extract could not parse has NULL facts and is skipped.
     const rows = db
       .prepare(`
-      SELECT id, chassis, variant, tonnage, tech_base, era, rules_level, 
-             unit_type, current_version, created_at, updated_at,
-             doc IS NULL AS unreadable,
-             json_extract(doc, '$.family') AS family,
-             json_extract(doc, '$.year') AS year,
-             json_extract(doc, '$.motionType') AS motion_type,
-             json_extract(doc, '$.weightClass') AS weight_class,
-             json_extract(doc, '$.smallUnitEditor.weightClass') AS editor_weight_class,
-             json_extract(doc, '$.subType') AS sub_type,
-             json_extract(doc, '$.aerospaceSubType') AS aerospace_sub_type,
-             json_extract(doc, '$.isFixedWingSupport') AS is_fixed_wing_support,
-             json_extract(doc, '$.aerospaceEditor.aerospaceSubType') AS editor_aerospace_sub_type,
-             json_extract(doc, '$.aerospaceEditor.isFixedWingSupport') AS editor_is_fixed_wing_support
-      FROM (
-        SELECT *, CASE WHEN json_valid(data) THEN data END AS doc
+      WITH found AS MATERIALIZED (
+        SELECT rowid AS source,
+               CASE WHEN json_valid(data) THEN json_extract(
+                 data,
+                 '$.family',
+                 '$.year',
+                 '$.motionType',
+                 '$.weightClass',
+                 '$.smallUnitEditor.weightClass',
+                 '$.subType',
+                 '$.aerospaceSubType',
+                 '$.isFixedWingSupport',
+                 '$.aerospaceEditor.aerospaceSubType',
+                 '$.aerospaceEditor.isFixedWingSupport'
+               ) END AS facts
         FROM custom_units
       )
+      SELECT id, chassis, variant, tonnage, tech_base, era, rules_level,
+             unit_type, current_version, created_at, updated_at,
+             facts IS NULL AS unreadable,
+             json_extract(facts, '$[0]') AS family,
+             json_extract(facts, '$[1]') AS year,
+             json_extract(facts, '$[2]') AS motion_type,
+             json_extract(facts, '$[3]') AS weight_class,
+             json_extract(facts, '$[4]') AS editor_weight_class,
+             json_extract(facts, '$[5]') AS sub_type,
+             json_extract(facts, '$[6]') AS aerospace_sub_type,
+             json_extract(facts, '$[7]') AS is_fixed_wing_support,
+             json_extract(facts, '$[8]') AS editor_aerospace_sub_type,
+             json_extract(facts, '$[9]') AS editor_is_fixed_wing_support
+             ${extraColumn}
+      FROM custom_units JOIN found ON custom_units.rowid = source
       ORDER BY chassis, variant
     `)
       .all() as (CustomUnitRow & { unreadable: number })[];
 
     return mapRowsSkippingFailures(rows, 'custom unit row', (row) => {
       if (row.unreadable) throw new Error('stored data is not readable JSON');
-      return mapCustomUnitRowToIndexEntry(row);
+      return map(row);
     });
-  };
+  }
 
   /**
    * Check if a name is already taken

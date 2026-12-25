@@ -3,6 +3,7 @@
  * and if not, the most any of them learns about an enemy unit.
  */
 import type { IGameConfig } from '@/types/gameplay/GameSessionUnitTypes';
+import type { IMatchSeat } from '@/types/multiplayer/Lobby';
 
 import { FOG_DETAILS, type FogDetail } from '@/types/gameplay/FogView';
 
@@ -25,6 +26,26 @@ export const HIDDEN_INFORMATION_OPTIONS: readonly {
 
 export const HIDDEN_INFORMATION_HELP =
   "Enemy units stay hidden until one of your side's units sees them. A unit first shows as a contact, and you learn more each phase it stays in sight. The sides start far apart at the map edge; on a small map they may still see each other at once. Each player chooses their own unit in the lobby, and nobody else sees it.";
+
+/**
+ * Why these seats cannot stand, or null when they can. With hidden information
+ * a player on two sides would see what each of them knows, so there everyone
+ * holds seats of one side at most.
+ */
+export function oneSideEachRefusal(
+  seats: readonly Pick<IMatchSeat, 'side' | 'occupant'>[],
+  { fogOfWar }: Pick<IGameConfig, 'fogOfWar'>,
+): string | null {
+  if (!fogOfWar) return null;
+  const sideOf = new Map<string, string>();
+  for (const { side, occupant } of seats) {
+    if (!occupant) continue;
+    if ((sideOf.get(occupant.playerId) ?? side) !== side)
+      return 'With hidden information each player holds one side.';
+    sideOf.set(occupant.playerId, side);
+  }
+  return null;
+}
 
 /** Whether a match set up like this hides anything. */
 export const hidesInformation = ({

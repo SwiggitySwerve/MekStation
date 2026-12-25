@@ -51,6 +51,7 @@ import {
   MoveIntentSchema,
   type IIntentPayload,
 } from '@/types/multiplayer/Protocol';
+import { ALL_GAME_SIDES } from '@/utils/gameplay/battleSides';
 import {
   type PhysicalOrderLimb,
   type PhysicalAttackType,
@@ -368,11 +369,13 @@ export function concedeIntent(
   return { type: 'concede', payload, authorPeerId };
 }
 
-/** A value the game master sets; the server takes it from the host alone. */
+/** What the game master sets; the server takes it from the host alone. */
 export function gmCorrectionIntent(
   authorPeerId: string,
-  payload: IGmCorrectionAppliedPayload,
+  corrections: readonly IGmCorrectionAppliedPayload[],
 ): IGameIntent {
+  // One value goes alone, as every server reads it.
+  const payload = corrections.length === 1 ? corrections[0] : corrections;
   return { type: 'gmCorrection', payload, authorPeerId };
 }
 
@@ -588,7 +591,6 @@ function toWithdrawIntent(payload: unknown): IIntentPayload | null {
 
 function toConcedeIntent(payload: unknown): IIntentPayload | null {
   if (!isRecord(payload)) return null;
-  const { side } = payload;
-  if (side !== GameSide.Player && side !== GameSide.Opponent) return null;
-  return { kind: 'Concede', side };
+  const side = ALL_GAME_SIDES.find((each) => each === payload.side);
+  return side ? { kind: 'Concede', side } : null;
 }

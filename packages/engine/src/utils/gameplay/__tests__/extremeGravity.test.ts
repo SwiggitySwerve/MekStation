@@ -6,7 +6,7 @@
 
 import { describe, expect, it } from '@jest/globals';
 
-import { applyRunnerExtremeGravity } from '@/simulation/runner/phases/movementExtremeGravity';
+import { walkRunnerMovementChecks } from '@/simulation/runner/phases/movementMidMove';
 import { EngineType } from '@/types/construction/EngineType';
 import { VehicleLocation } from '@/types/construction/UnitLocation';
 import {
@@ -18,6 +18,7 @@ import {
   type IHex,
   type IHexGrid,
   type IMovementCapability,
+  type IMovementDeclaredPayload,
 } from '@/types/gameplay';
 import { TerrainType } from '@/types/gameplay/TerrainTypes';
 import { GroundMotionType } from '@/types/unit/BaseUnitInterfaces';
@@ -36,6 +37,7 @@ import {
 import { createMovementDeclaredEvent } from '../gameEvents';
 import { appendEvent } from '../gameSessionCore';
 
+const ROAD = JSON.stringify([{ type: TerrainType.Road, level: 1 }]);
 const CAPABILITY: IMovementCapability = { walkMP: 4, runMP: 6, jumpMP: 0 };
 
 function grid(): IHexGrid {
@@ -173,6 +175,38 @@ describe('extreme gravity', () => {
     ]);
   });
 
+  // The road bonus spares it (TWGameManager.java:18303-18312).
+  it.each([
+    ['on the road all the way', 0, 0],
+    ['from open ground onto the road', 1, 1],
+  ])('damages a vehicle that drove %s or not', (_way, roadFrom, checks) => {
+    const session = ran(0.5, 7, vehicleOf(GroundMotionType.TRACKED));
+    const { position, facing } = session.currentState.units.m1;
+    const path = [0, 1, 2, 3].map((step) => ({
+      q: position.q,
+      r: position.r - step,
+    }));
+    const map = grid();
+    for (const hex of path.slice(roadFrom)) {
+      const key = `${hex.q},${hex.r}`;
+      map.hexes.set(key, { ...map.hexes.get(key)!, terrain: ROAD });
+    }
+    const declared = {
+      ...session.events[session.events.length - 1].payload,
+      path,
+    } as Parameters<typeof forecastMovementChecks>[1]['declared'];
+
+    expect(
+      forecastMovementChecks(session, {
+        grid: map,
+        declared,
+        fromFacing: facing,
+        mover: session.currentState.units.m1,
+        capability: { ...CAPABILITY, movementMode: 'tracked' },
+      })?.filter(({ reasonCode }) => reasonCode === 'extreme_gravity') ?? [],
+    ).toHaveLength(checks);
+  });
+
   // Terrain.java:342-387 by motion type; Tank.java:1494-1499 for thin snow.
   it.each([
     [GroundMotionType.TRACKED, TerrainType.Clear, 5],
@@ -195,18 +229,18 @@ describe('extreme gravity', () => {
   it('is rolled by the simulator too, whose log has no roster', () => {
     const session = ran(0.5, 9);
     const events = [...session.events];
-    const state = applyRunnerExtremeGravity(
-      session.currentState,
-      {
-        events,
-        gameId: session.id,
-        grid: grid(),
-        unitId: 'm1',
-        d6Roller: () => 1,
-        environmentalConditions: session.config.environmentalConditions,
-      },
-      { movementType: MovementType.Run, mpUsed: 9, capability: CAPABILITY },
-    );
+    const { state } = walkRunnerMovementChecks({
+      currentState: session.currentState,
+      events,
+      gameId: session.id,
+      grid: grid(),
+      declared: session.events.at(-1)!.payload as IMovementDeclaredPayload,
+      fromFacing: session.currentState.units.m1.facing,
+      steps: [],
+      capability: CAPABILITY,
+      d6Roller: () => 1,
+      environmentalConditions: session.config.environmentalConditions,
+    });
 
     expect(state.units.m1.structure.left_leg).toBe(5);
     expect(events.length).toBeGreaterThan(session.events.length);

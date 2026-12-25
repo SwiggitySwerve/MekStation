@@ -610,8 +610,8 @@ describe('GameEngine', () => {
               turn,
               payload: { unitId },
             });
-            // Standing up alone costs two.
-            expect(move.mpUsed).toBeGreaterThanOrEqual(2);
+            // Standing up alone costs two, or the last one a 'Mech has.
+            expect(move.mpUsed).toBeGreaterThan(0);
           } else {
             // A failed roll is a fall before any hex is entered.
             expect(move.hexesMoved).toBe(0);
@@ -642,8 +642,8 @@ describe('GameEngine', () => {
         }
         expect(digestReplayCheckpointState(strippedEvents)).toBe(
           seed === 42
-            ? '31031938892397cd1d1b8ffd3c299659f46ba248b6fe882e7987589a1a846353'
-            : '502fe684b9ecb8cc2f72eac3c4d45bd630961f0e6f0658fbc2c1e3f75c639ff6',
+            ? 'a355c1a05b8bcaa70c5f61acf7f4dc404481b3c39629a2134a4b596e51d0c6e5'
+            : '1ca37d742fad762bf13fd2f97d6fc9996614b1f7b21e5bda47d5d29170fc3b7d',
         );
         const actual = {
           seed,
@@ -683,25 +683,31 @@ describe('GameEngine', () => {
         // a torso, and the two rule versions count its rear armor differently.
         // Both again: an engine hit asks for no piloting roll
         // (TWGameManager.java:21040-21063).
+        // Seed 108 again: in turn 3 a 'Mech falls as it tries to stand, and the
+        // computer moves it on with the MP it has left
+        // (MovePathHandler.java:1868-1900, :3037-3063).
+        // Both again: initiative decides which side acts first. In that order
+        // the engine hit matters to seed 108 in turn 10, and in turn 11 of seed
+        // 42 a 'Mech runs on once it stood up.
         expect(actual).toEqual(
           {
             '42': {
               seed: 42,
-              declarations: 54,
+              declarations: 46,
               events:
-                '2d29bb1ae74fc181e3aca10608e7f6f8e7b50eeab2ad0fe170907f7e3aea4d37',
+                '8768af1420f8256b7c66974ea9bf6a87bffd0a60088f91c7469fb99fec2a4fc3',
               outcome: { winner: 'draw', reason: 'turn_limit', turns: 20 },
               units:
-                '3587a5ff1f8a0da768f6e08d081778d8479a69dabc1e794fbea1b828cc56bfc6',
+                'ab5a36b7ef3e1e224c89d3d6ed536b5de0dc3dceea8bfe0187c43ec8976f3d97',
             },
             '108': {
               seed: 108,
-              declarations: 21,
+              declarations: 56,
               events:
-                '25f2b907d1d2d2cf873027fd5de0b3e8a13bcbdfdc8c40b33416b51b84115996',
-              outcome: { winner: 'opponent', reason: 'destruction', turns: 8 },
+                '98b58afb93d1f8d7aa498276d0dea5120e1bc81d9349317ea8d969c2867a9605',
+              outcome: { winner: 'player', reason: 'destruction', turns: 16 },
               units:
-                'f2435e7c6c0f31b0f9e0c28aae48643c3de27ba63110857d7d34ba8571568a50',
+                'db0e9bebfeb50c5f53e9b79cbb7f2ac5f40209b73912e402061df8e2f91cf762',
             },
           }[seed],
         );

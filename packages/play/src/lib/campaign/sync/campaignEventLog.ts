@@ -64,13 +64,16 @@ export class CampaignEventLog {
 
   /**
    * Read the campaign event log from `fromSeq` (default 0), ordered
-   * ascending by `sequence`. The campaign-tier analogue of
-   * `IMatchStore.getEvents`. Spec scenario "Event log preserves order
-   * on read" — the underlying store guarantees the ordering and the
-   * gap-free property.
+   * ascending by `sequence`, at most `limit` events when one is given. The
+   * campaign-tier analogue of `IMatchStore.getEvents`. Spec scenario "Event
+   * log preserves order on read" — the underlying store guarantees the
+   * ordering and the gap-free property.
    */
-  async getCampaignEvents(fromSeq = 0): Promise<readonly ICampaignEvent[]> {
-    return this.store.getEvents(this.campaignId, fromSeq);
+  async getCampaignEvents(
+    fromSeq = 0,
+    limit?: number,
+  ): Promise<readonly ICampaignEvent[]> {
+    return this.store.getEvents(this.campaignId, fromSeq, limit);
   }
 
   /**

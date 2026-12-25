@@ -1,7 +1,10 @@
+import type { IUnitGameState } from '@/types/gameplay';
+
 import { hexDistance } from '@/utils/gameplay/hexMath';
 
 import { artilleryWeapon, blastRadius } from '../artilleryWeapons';
 import { scatterDistance, scatteredHex, shellBlast } from '../blast';
+import { flakBlast, isInFlak } from '../flak';
 
 const at = { q: 0, r: 0 };
 
@@ -76,6 +79,50 @@ describe('shellBlast', () => {
       [-1, 25],
       [-2, 13],
     ]);
+  });
+});
+
+describe('flakBlast', () => {
+  const hex = { coord: at, occupantId: null, terrain: 'clear', elevation: 1 };
+  const vtol = (altitude: number) =>
+    ({
+      id: 'vtol',
+      position: at,
+      destroyed: false,
+      combatState: {
+        kind: 'vehicle',
+        state: { motionType: 'VTOL', altitude },
+      },
+    }) as unknown as IUnitGameState;
+  const flak = { targetId: 'vtol', altitude: 3 };
+  const shell = { damage: 20, falloff: 10 };
+
+  it('reaches a VTOL, the levels around it and the next hexes', () => {
+    const cells = flakBlast(shell, at, hex, flak);
+    expect(
+      cells
+        .filter((cell) => hexDistance(cell.hex, at) === 0)
+        .map(({ level, damage }) => [level, damage]),
+    ).toEqual([
+      [4, 20],
+      [5, 10],
+      [3, 10],
+    ]);
+    const ring = cells.filter((cell) => hexDistance(cell.hex, at) === 1);
+    expect(ring).toHaveLength(6);
+    for (const cell of ring)
+      expect(cell).toMatchObject({ level: 4, damage: 10 });
+    expect(isInFlak(vtol(3), hex, { level: 4 }, flak)).toBe(true);
+    expect(isInFlak(vtol(2), hex, { level: 4 }, flak)).toBe(false);
+    expect(isInFlak(vtol(0), hex, { level: 1 }, flak)).toBe(false);
+  });
+
+  it('reaches one hex at one altitude when aimed at an aircraft', () => {
+    const aimed = { ...flak, aircraft: true as const };
+    expect(flakBlast(shell, at, hex, aimed)).toEqual([
+      expect.objectContaining({ hex: at, level: 3, damage: 20 }),
+    ]);
+    expect(isInFlak(vtol(3), hex, { level: 3 }, aimed)).toBe(false);
   });
 });
 

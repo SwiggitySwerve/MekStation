@@ -37,6 +37,7 @@ import {
   delivered,
   EYES,
   frameOf,
+  heldBy,
   hostOf,
   join,
   MATCH,
@@ -82,7 +83,7 @@ async function playedLive(until = RECORD.length) {
     mark();
     // A device confirms what it got, or the host stops sending.
     for (const id of MEMBERS)
-      await host.handleDeliveryAck(id, delivered(sockets[id]!).length - 1);
+      await host.handleDeliveryAck(id, heldBy(sockets[id]!) - 1);
   }
   return { store, host, sockets, marks };
 }
@@ -191,7 +192,7 @@ describe('a match with hidden information', () => {
         await host.handleDeliveryAck(id, held - 1);
         for (const event of RECORD.slice(falls + 40, END)) {
           await publish(host, store, event);
-          await host.handleDeliveryAck(id, delivered(slow).length - 1);
+          await host.handleDeliveryAck(id, heldBy(slow) - 1);
         }
         expect(delivered(slow)).toEqual(expected);
       }
@@ -468,11 +469,8 @@ describe('a host who runs the battle without a side', () => {
     for (const event of RECORD.slice(OPENING, END)) {
       session.appendEvent(event);
       await publish(host, store, event);
-      for (const [id, { sent }] of Object.entries(sockets))
-        await host.handleDeliveryAck(
-          id,
-          delivered({ sent } as never).length - 1,
-        );
+      for (const [id, each] of Object.entries(sockets))
+        await host.handleDeliveryAck(id, heldBy(each) - 1);
     }
     const ids = (from: IRecordedSocket) =>
       new Set(delivered(from).map(({ event }) => event.id));

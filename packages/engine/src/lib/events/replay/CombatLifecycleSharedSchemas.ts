@@ -716,6 +716,9 @@ export const gameUnitSchema = z
     pilotRef: z.string(),
     gunnery: finiteNumber,
     piloting: finiteNumber,
+    crewSkills: z
+      .array(z.object({ gunnery: finiteNumber, piloting: finiteNumber }))
+      .optional(),
     pilotSpas: z.array(z.string()).optional(),
     movementMode: z
       .enum([
@@ -829,7 +832,9 @@ export const gameUnitSchema = z
     hasBlueShield: z.boolean().optional(),
     hasRadicalHeatSinks: z.boolean().optional(),
     hasSearchlight: z.boolean().optional(),
-    terrainGear: z.array(z.enum(['bulldozer', 'cycle'])).optional(),
+    terrainGear: z
+      .array(z.enum(['bulldozer', 'cycle', 'amphibious']))
+      .optional(),
     capacitorWeaponIds: z.array(z.string()).optional(),
     ecmSuites: z.array(ecmSuiteMountSchema).optional(),
     activeProbes: z.array(activeProbeMountSchema).optional(),

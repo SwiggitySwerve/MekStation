@@ -266,7 +266,8 @@ describe('computeInfantryCarryingWeightFromState — pinned TestInfantry parity'
       }),
     ).toBe(3);
 
-    // Motorized + AC/5 field gun (28 × 0.195 + 8 = 13.46 -> 13.5 t)
+    // Motorized + AC/5 field gun and its bin, which TestInfantry.java:657-658
+    // adds (28 × 0.195 + 8 + 1 = 14.46 -> 14.5 t)
     const motorizedWithAc5: InfantryState = {
       ...base,
       infantryMotive: InfantryMotive.MOTORIZED,
@@ -276,8 +277,8 @@ describe('computeInfantryCarryingWeightFromState — pinned TestInfantry parity'
     const fgRes = computeInfantryCarryingWeightFromState(motorizedWithAc5);
     expect(fgRes.available).toBe(true);
     if (fgRes.available) {
-      expect(fgRes.weightExact).toBeCloseTo(28 * 0.195 + 8, 6);
-      expect(fgRes.weightDesign).toBe(13.5);
+      expect(fgRes.weightExact).toBeCloseTo(28 * 0.195 + 8 + 1, 6);
+      expect(fgRes.weightDesign).toBe(14.5);
     }
 
     // All 13 approved editor field guns resolve cleanly without fallback.
@@ -288,7 +289,10 @@ describe('computeInfantryCarryingWeightFromState — pinned TestInfantry parity'
       });
       expect(res.available).toBe(true);
       if (res.available) {
-        expect(res.weightExact).toBeCloseTo(28 * 0.085 + entry.tonnage, 6);
+        expect(res.weightExact).toBeCloseTo(
+          28 * 0.085 + entry.tonnage + (entry.ammoName ? 1 : 0),
+          6,
+        );
       }
     }
   });

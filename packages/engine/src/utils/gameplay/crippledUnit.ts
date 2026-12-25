@@ -284,3 +284,18 @@ export function isUnitCrippled(unit: IUnitGameState): boolean {
       return isMechCrippled(unit);
   }
 }
+
+/**
+ * What a new turn notes of a unit that ended the last one crippled. The
+ * computer reads it to judge who fired while crippled (`engine/aiHonor.ts`).
+ */
+export function crippledLastTurn(
+  unit: IUnitGameState,
+  lastTurn: number,
+): Pick<IUnitGameState, 'crippledInTurn'> {
+  return unit.crippledInTurn === undefined &&
+    !unit.destroyed &&
+    isUnitCrippled(unit)
+    ? { crippledInTurn: lastTurn }
+    : {};
+}

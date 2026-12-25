@@ -18,15 +18,9 @@ import type {
   IBattleArmor,
   IBattleArmorMountedEquipment,
 } from '@/types/unit/PersonnelInterfaces';
-import type { BattleArmorState } from '@/unit-editor/battleArmorState';
 
 import { BattleArmorLocation } from '@/types/construction/UnitLocation';
-import { standardArmorTechLevel } from '@/types/formats/ArmorTechSide';
 import { UnitType } from '@/types/unit/BattleMechInterfaces';
-import {
-  resolveBattleArmorArmorSelection,
-  resolveBattleArmorSourceArmorTech,
-} from '@/utils/construction/battlearmor/armorSelection';
 import { unmountedManipulators } from '@/utils/construction/battlearmor/manipulators';
 import { battleArmorEquipmentBlock } from '@/utils/construction/battlearmor/sourceEquipment';
 import { getInfantryKitDivisor } from '@/utils/construction/infantry/nativeArmorKits';
@@ -36,6 +30,8 @@ import {
 } from '@/utils/construction/megaMekNames';
 import { getSlotParts } from '@/utils/construction/slotOperations/parts';
 import { itemAt } from '@/utils/indexed';
+
+import { asWritten } from './unitDesignExportAsWritten';
 
 /** How many differences one caveat lists before counting the rest. */
 const MAX_LISTED = 6;
@@ -310,24 +306,9 @@ function shownValue(value: unknown): string | undefined {
   return undefined;
 }
 
-/** A suit's armor as the file has to name it, where a draft leaves it open. */
-function withWrittenArmor(state: object): Record<string, unknown> {
-  if (!('unitType' in state) || state.unitType !== UnitType.BATTLE_ARMOR)
-    return { ...state };
-  const suit = state as BattleArmorState;
-  const { armorTypeCode, armorEdited } = resolveBattleArmorArmorSelection(suit);
-  return {
-    ...suit,
-    armorType: armorTypeCode,
-    sourceArmorTech:
-      resolveBattleArmorSourceArmorTech(suit, armorEdited) ??
-      standardArmorTechLevel(suit.chassisTechBase ?? suit.techBase),
-  };
-}
-
 export function settingCaveats(saved: object, readBack: object): string[] {
-  const before = withWrittenArmor(saved);
-  const after = withWrittenArmor(readBack);
+  const before = asWritten(saved);
+  const after = asWritten(readBack);
   const names = [...new Set([...Object.keys(before), ...Object.keys(after)])];
   const changed = names.flatMap((name) => {
     if (name === 'equipment' || NOT_SETTINGS.has(name)) return [];

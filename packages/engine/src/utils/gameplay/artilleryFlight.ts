@@ -27,6 +27,7 @@ import {
   type IShellSpotter,
 } from './artillery/indirectFire';
 import { resolveSessionCombatLineOfSightContext } from './combatProjection.los';
+import { skillsInBattle } from './crewSeats';
 import { iNarcHaywireModifier } from './designatorMarkers';
 import { d6RollerFromDice, type DiceRoller } from './diceTypes';
 import { createEventBase } from './gameEvents/base';
@@ -106,10 +107,7 @@ function bestSpotter(
       const abilities = unit.abilities ?? [];
       const kind = unit.combatState?.kind;
       return {
-        gunnery:
-          log.units?.find(({ id }) => id === unit.id)?.gunnery ??
-          unit.gunnery ??
-          4,
+        gunnery: skillsInBattle(log, unit.id).gunnery ?? 4,
         forwardObserver: hasSPA(abilities, 'forward_observer'),
         commImplant:
           kind !== 'platoon' &&

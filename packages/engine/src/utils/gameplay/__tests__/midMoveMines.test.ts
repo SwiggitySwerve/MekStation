@@ -29,6 +29,7 @@ import {
   MovementType,
   PSRTrigger,
 } from '@/types/gameplay';
+import { DEFAULT_ENVIRONMENTAL_CONDITIONS } from '@/utils/gameplay/environmentalModifiers';
 import { deriveState } from '@/utils/gameplay/gameState';
 import { stampFoldRevision } from '@/utils/gameplay/gameState/foldRevision';
 import { gridWithUnitOccupants } from '@/utils/gameplay/movement/occupancy';
@@ -52,12 +53,15 @@ type Event = GameEventType;
 /** A Locust stopped before it moves, with `field` that many hexes ahead. */
 function scene({
   unit = LOCUST,
+  apart = 6,
   at = 1,
   field = FIELD,
   recordedBefore = false,
   setting = () => ({}),
 }: {
   readonly unit?: string;
+  /** Hexes to the target; at 10, as deployed, nobody walks first. */
+  readonly apart?: number;
   readonly at?: number;
   readonly field?: IRepresentedMinefieldState;
   /** Without what the opening says today. */
@@ -66,10 +70,10 @@ function scene({
     ahead: (hexes: number) => { q: number; r: number },
   ) => ICatalogBattleSetting;
 } = {}) {
-  const scout = catalogBattle(unit, 6);
+  const scout = catalogBattle(unit, apart);
   const start = scout.session.getSession().currentState.units.attacker.position;
   const ahead = (hexes: number) => ({ q: start.q, r: start.r - hexes });
-  const battle = catalogBattle(unit, 6, undefined, [], {
+  const battle = catalogBattle(unit, apart, undefined, [], {
     minefields: { [`${ahead(at).q},${ahead(at).r}`]: field },
     ...setting(ahead),
   });
@@ -275,6 +279,60 @@ it('makes another unit a vibrabomb catches roll at once too', () => {
   expect(mover().lockState).toBe(LockState.Locked);
 });
 
+// At half gravity an UrbanMech walks 4 MP; at 1 G it could run only 3.
+describe('the roll for extreme gravity', () => {
+  const light = {
+    unit: 'battlemechs/2-star-league/standard/UrbanMech UM-R60',
+    apart: 10,
+    field: { ...FIELD, damagePerLeg: 15 },
+  };
+  const half = {
+    conditions: { ...DEFAULT_ENVIRONMENTAL_CONDITIONS, gravity: 0.5 },
+  };
+  const ones = Array.from({ length: 60 }, () => 1);
+  const codes = (events: readonly IGameEvent[]) =>
+    of(events, GameEventType.PSRResolved).map(
+      ({ payload }) => (payload as { reasonCode?: string }).reasonCode,
+    );
+
+  it('comes after the blast in the last hex, before what the blast owes', () => {
+    const { go, mover, ahead } = scene({
+      ...light,
+      at: 4,
+      setting: () => half,
+    });
+    const events = go(4, [6, 6, ...ones]);
+
+    expect(codes(events).slice(0, 2)).toEqual([
+      PSRTrigger.ExtremeGravity,
+      PSRTrigger.LegDamage,
+    ]);
+    expect(at(events, GameEventType.MinefieldChanged)).toBeGreaterThan(-1);
+    expect(
+      codes(events).filter((code) => code === PSRTrigger.ExtremeGravity),
+    ).toHaveLength(1);
+    expect(mover()).toMatchObject({ prone: true, position: ahead(4) });
+  });
+
+  const wet = (hexes: number) =>
+    scene({
+      ...light,
+      at: 5,
+      setting: (ahead) => ({ ...half, water: [ahead(hexes)] }),
+    });
+
+  it('is still owed when the unit falls in its last hex', () => {
+    expect(codes(wet(3).go(3, ones))).toEqual([
+      PSRTrigger.EnteringWater,
+      PSRTrigger.ExtremeGravity,
+    ]);
+  });
+
+  it('is not owed when the unit falls before that', () => {
+    expect(codes(wet(2).go(3, ones))).toEqual([PSRTrigger.EnteringWater]);
+  });
+});
+
 it('keeps the order of a battle recorded before', () => {
   const { go, mover, ahead } = scene({ recordedBefore: true });
 
@@ -331,7 +389,15 @@ const CAPABILITY = { walkMP: 8, runMP: 12, jumpMP: 8 };
 function bothDrivers(
   made: ReturnType<typeof scene>,
   roll: readonly number[],
-  { capability = CAPABILITY, seed = 1 } = {},
+  {
+    capability = CAPABILITY,
+    seed = 1,
+    simulated: simulatorRoll = roll.slice(0, roll.length / 2),
+  }: {
+    readonly capability?: typeof CAPABILITY;
+    readonly seed?: number;
+    readonly simulated?: readonly number[];
+  } = {},
 ) {
   const movementByUnit = new Map([['attacker', capability]]);
   const grid = gridWithUnitOccupants(
@@ -368,7 +434,7 @@ function bothDrivers(
     events: simulated,
     gameId: session().id,
     movementCapabilitiesByUnit: movementByUnit,
-    d6Roller: dice(roll.slice(0, roll.length / 2)),
+    d6Roller: dice(simulatorRoll),
   });
   return {
     acted,
@@ -378,29 +444,80 @@ function bothDrivers(
   };
 }
 
-it('has the computer and the simulator stand up again after a fall', () => {
-  const made = scene({ field: LIGHTER });
-  const { acted, played, simulated, after } = bothDrivers(made, DOWN);
-
-  expect(stops(played)[0]).toMatchObject({
-    cause: 'fall',
-    at: made.ahead(1),
-    mpSpent: 1,
-  });
-  expect(stops(simulated)[0]).toEqual(stops(played)[0]);
-  const stood = { prone: false, position: made.ahead(1) };
-  expect(acted.currentState.units.attacker).toMatchObject({
-    ...stood,
-    lockState: LockState.Locked,
-  });
-  expect(after.units.attacker).toMatchObject(stood);
-  expect(after.units.attacker.movingOnAfterFall).toBeUndefined();
-});
-
 const orders = (events: readonly IGameEvent[]) =>
   of(events, GameEventType.MovementDeclared).map(
     (event) => event.payload as IMovementDeclaredPayload,
   );
+
+// A prone unit's paths begin with getting up (MovePath.java:1688-1701), and
+// staying down, only standing and going on are ranked in one list
+// (PathEnumerator.java:318-341, Princess.java:4005).
+it.each([1, 2, 3, 4, 5, 6, 7, 8])(
+  'has the computer and the simulator stand up and go on after a fall, seed %i',
+  (seed) => {
+    const made = scene({ field: LIGHTER });
+    const { acted, played, simulated, after } = bothDrivers(made, DOWN, {
+      seed,
+    });
+
+    expect(stops(played)[0]).toMatchObject({
+      cause: 'fall',
+      at: made.ahead(1),
+      mpSpent: 1,
+    });
+    expect(stops(simulated)[0]).toEqual(stops(played)[0]);
+    const [, second, ...more] = orders(played);
+    expect(more).toEqual([]);
+    expect(second).toMatchObject({
+      from: made.ahead(1),
+      standUpAttempt: true,
+      standUpSucceeded: true,
+      afterFall: true,
+    });
+    expect(second.to).not.toEqual(made.ahead(1));
+    // One MP before the fall and two to stand come out of the same MP.
+    expect(second.mpUsed).toBeGreaterThan(3);
+    expect(second.mpUsed).toBeLessThanOrEqual(
+      second.movementType === MovementType.Walk ? 8 : 12,
+    );
+
+    expect(orders(simulated)[1]).toMatchObject(second);
+    const ended = { prone: false, position: second.to };
+    expect(acted.currentState.units.attacker).toMatchObject({
+      ...ended,
+      lockState: LockState.Locked,
+    });
+    expect(after.units.attacker).toMatchObject(ended);
+    expect(after.units.attacker.movingOnAfterFall).toBeUndefined();
+  },
+);
+
+it('has both try again after a failed stand, with the MP it cost gone', () => {
+  const made = scene({ field: LIGHTER });
+  // The fall takes the sixes for its place and damage, then the try fails.
+  const sixes = (count: number) => Array<number>(count).fill(6);
+  const { played, simulated } = bothDrivers(
+    made,
+    [...DOWN, ...sixes(12), 1, 1, 1, 1],
+    { seed: 2, simulated: [1, 1, ...sixes(7), 1, 1] },
+  );
+
+  const [, failed, stood] = orders(played);
+  expect(failed).toMatchObject({
+    to: made.ahead(1),
+    standUpSucceeded: false,
+    // Whatever it stood up for, it has only walked (MovePathHandler.java:3053).
+    movementType: MovementType.Walk,
+    mpUsed: 3,
+  });
+  expect(stood).toMatchObject({
+    standUpSucceeded: true,
+    movementType: MovementType.Run,
+  });
+  expect(stood.to).not.toEqual(made.ahead(1));
+  expect(stood.mpUsed).toBeGreaterThan(5);
+  expect(orders(simulated).slice(1)).toMatchObject([failed, stood]);
+});
 
 // MegaMek gives the unit another turn, which its computer plays like any
 // other: BotClient.java:883-886, Princess.java:4005.

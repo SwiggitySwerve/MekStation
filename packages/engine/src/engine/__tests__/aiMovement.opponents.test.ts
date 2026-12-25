@@ -27,13 +27,18 @@ type Units = IGameSession['currentState']['units'];
 const PATHS: Record<string, (session: IGameSession, by: Profiles) => Units> = {
   'a live battle': (session, by) =>
     playLiveTurn(session, by).currentState.units,
+  // The enemy moves later here and stays put, or it would walk out of the arc.
   'auto-resolve': (session, by) =>
     runMovementPhase(
       session,
       grid,
       by.botPlayer,
       by.weaponsByUnit,
-      by.movementByUnit,
+      new Map(by.movementByUnit).set(TARGET, {
+        walkMP: 0,
+        runMP: 0,
+        jumpMP: 0,
+      }),
       by.gunneryByUnit,
     ).currentState.units,
   'the simulator': ({ id, currentState }, by) =>
@@ -50,7 +55,6 @@ const PATHS: Record<string, (session: IGameSession, by: Profiles) => Units> = {
     }).units,
 };
 
-/** Auto-resolve moves the enemy first, so read where it stands afterwards. */
 function outcome({ [MOVER]: mover, [TARGET]: target }: Units) {
   const { position: coord, facing, id: unitId } = mover;
   const at = { unitId, coord, facing, prone: false };
