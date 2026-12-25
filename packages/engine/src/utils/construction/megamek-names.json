@@ -384,6 +384,8 @@
     "bacl-ammo-lrm-3-registry": "BACL Ammo LRM-3",
     "bacl-ammo-lrm-4-registry": "BACL Ammo LRM-4",
     "bacl-ammo-lrm-5-registry": "BACL Ammo LRM-5",
+    "bomb-laser-guided": "LGBomb",
+    "bomb-thunder": "ThunderBomb",
     "cl-heavy-flamer-ammo-registry": "CL Heavy Flamer Ammo",
     "clan-ammo-lrm-10-clan-artemis-capable-registry": "Clan Ammo LRM-10 (Clan) Artemis-capable",
     "clan-ammo-lrm-10-clan-artemis-v-capable-registry": "Clan Ammo LRM-10 (Clan) Artemis V-capable",

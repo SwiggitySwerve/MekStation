@@ -520,9 +520,7 @@ test.describe('organic campaign contract acceptance', () => {
       // The offer tells before the player signs.
       await expect(
         page.locator('[data-testid^="offer-start-"]').first(),
-      ).toHaveText(
-        /^18 days of travel from here\. Sign today and the contract starts on/,
-      );
+      ).toHaveText(/^18 days of travel, starts \d/);
       const id = (await accept.getAttribute('data-testid'))!.replace(
         'offer-accept-',
         '',

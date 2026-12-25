@@ -16,7 +16,7 @@ import { arrivalTurnsSchema } from '@/utils/gameplay/arrivalTurn';
 
 import type { MissionArrivals } from '../missionArrivals';
 
-import { selectBattleOpponents } from '../battleOpponents';
+import { enemyForceName, selectBattleOpponents } from '../battleOpponents';
 import { battleSetup } from '../buildEncounterFromScenario';
 
 beforeAll(loadStarMap);
@@ -88,6 +88,17 @@ it.each([
     for (const { unitRef } of units)
       expect(built.get(unitRef)).toBeLessThanOrEqual(3025);
   }
+});
+
+it.each([
+  ['Kurita', 'House Kurita'],
+  ['kurita', 'House Kurita'],
+  ['Wolf', 'Clan Wolf'],
+  ['Word of Blake', 'Word of Blake'],
+  ['Pirates', 'Pirates'],
+  ['', 'Pirates'],
+])('names the force of the enemy "%s"', (enemy, name) => {
+  expect(enemyForceName(enemy)).toBe(name);
 });
 
 it('still fields the enemy of a campaign on a date before any unit was built', () => {
@@ -356,44 +367,47 @@ it.each([
       status: MissionStatus.ACTIVE,
       scenarioIds: ['enc-old'],
     });
-    const fetchImpl = jest.fn(async (input: RequestInfo | URL) => {
-      const url = String(input);
-      let payload: unknown = { success: true };
-      if (url === '/api/encounters/enc-old')
-        payload = {
-          encounter: {
-            playerForce: { forceId: 'force-old' },
-            mapConfig: turn ? { arrivals: { 'old-0': turn } } : {},
-          },
-        };
-      if (url === '/api/encounters/enc-old/validate')
-        payload = { validation: { valid: true, errors: [], warnings: [] } };
-      if (url === '/api/forces/force-old')
-        payload = {
-          force: {
-            assignments: held.map((rosterUnitId, index) => ({
-              id: `old-${index}`,
-              rosterUnitId,
-              unitId,
-            })),
-          },
-        };
-      if (url === '/api/forces')
-        payload = {
-          success: true,
-          id: 'force-new',
-          force: {
+    const fetchImpl = jest.fn(
+      async (input: RequestInfo | URL, _init?: RequestInit) => {
+        const url = String(input);
+        let payload: unknown = { success: true };
+        if (url === '/api/encounters/enc-old')
+          payload = {
+            encounter: {
+              playerForce: { forceId: 'force-old' },
+              mapConfig: turn ? { arrivals: { 'old-0': turn } } : {},
+            },
+          };
+        if (url === '/api/encounters/enc-old/validate')
+          payload = { validation: { valid: true, errors: [], warnings: [] } };
+        if (url === '/api/forces/force-old')
+          payload = {
+            force: {
+              assignments: held.map((rosterUnitId, index) => ({
+                id: `old-${index}`,
+                rosterUnitId,
+                unitId,
+              })),
+            },
+          };
+        if (url === '/api/forces')
+          payload = {
+            success: true,
             id: 'force-new',
-            assignments: Array.from({ length: 12 }, (_, i) => ({
-              id: `slot-${i}`,
-            })),
-          },
-        };
-      if (url === '/api/forces/force-new')
-        payload = { force: { stats: { totalBV: 1300 } } };
-      if (url === '/api/encounters') payload = { success: true, id: 'enc-new' };
-      return { ok: true, status: 200, json: async () => payload } as Response;
-    });
+            force: {
+              id: 'force-new',
+              assignments: Array.from({ length: 12 }, (_, i) => ({
+                id: `slot-${i}`,
+              })),
+            },
+          };
+        if (url === '/api/forces/force-new')
+          payload = { force: { stats: { totalBV: 1300 } } };
+        if (url === '/api/encounters')
+          payload = { success: true, id: 'enc-new' };
+        return { ok: true, status: 200, json: async () => payload } as Response;
+      },
+    );
 
     const result = await materializeCampaignMissionEncounter({
       campaign: {
@@ -422,6 +436,12 @@ it.each([
       reused,
       encounterId: reused ? 'enc-old' : 'enc-new',
     });
+    if (!reused)
+      expect(
+        fetchImpl.mock.calls
+          .filter(([url]) => url === '/api/forces')
+          .map(([, init]) => JSON.parse(String(init?.body)).name),
+      ).toEqual(['Gray Dawn Border Raid Lance', 'House Kurita']);
   },
 );
 

@@ -137,9 +137,16 @@ function vibrobladeOrders(unit: IUnitGameState): readonly IEquipmentOrder[] {
         weaponId: vibrobladeOrderId(location),
         on,
         label: `Vibroblade ${on ? 'On' : 'Off'} (${LOCATION_LABEL[location]})`,
-        detail: on
-          ? `Hits for ${blade.damage} at once. Makes ${blade.heat} heat a turn while on.`
-          : 'Swings as a sword again.',
+        detail: `${LOCATION_LABEL[location]}. ${
+          on
+            ? `Hits for ${blade.damage} at once. Makes ${blade.heat} heat a turn while on.`
+            : 'Swings as a sword again.'
+        }`,
+        question: {
+          title: `Turn ${on ? 'On' : 'Off'} Vibroblade?`,
+          confirm: `Turn ${on ? 'On' : 'Off'}`,
+          harmless: true,
+        },
       },
     ];
   });
