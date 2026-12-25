@@ -216,8 +216,6 @@ function forfeitDue(arrange?: (session: InteractiveSession) => void) {
 }
 function journal(): IJournalAuthorityHostHandle {
   return {
-    enabled: true,
-    shadow: false,
     decideDeps: {
       randomSeed: 42,
       diceSeed: 42,
@@ -230,7 +228,6 @@ function journal(): IJournalAuthorityHostHandle {
     setLastBroadcastSeq: () => {},
     publishDurableCombatOutcome: async () => {},
     recordRecovery: () => {},
-    recordShadowComparison: () => {},
   };
 }
 function branchPort(store: InMemoryMatchStore, corrupt = false) {

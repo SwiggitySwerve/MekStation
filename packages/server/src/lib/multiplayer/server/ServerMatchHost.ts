@@ -86,10 +86,8 @@ import {
 import { markMatchCompleted } from '@/lib/multiplayer/server/matchCompletion';
 import {
   getCombatJournalAuthorityMode,
-  recordProcessShadowComparison,
   type IMatchJournalAuthorityHead,
   type JournalAuthorityRecovery,
-  type ShadowComparisonRecord,
 } from '@/lib/multiplayer/server/matchJournalAuthority';
 import {
   selectMatchRollbackReader,
@@ -264,11 +262,7 @@ export class ServerMatchHost {
   private divergenceDetected = false;
   private lastJournalRecovery: JournalAuthorityRecovery | null = null;
   private pendingJournalCommandId?: string;
-  private lastShadowComparison: ShadowComparisonRecord | null = null;
-  private shadowComparisons = 0;
-  private shadowMismatches = 0;
   private journalAuthorityEnabled: boolean;
-  private readonly journalAuthorityShadow: boolean;
   private admissionRefusal: IJournalAuthorityAdmissionRefusal | null;
   private readonly rollbackBlockReason: MatchRollbackBlockedReason | null;
   /**
@@ -440,10 +434,6 @@ export class ServerMatchHost {
       this.admissionRefusal = resolved.refusal;
       this.rollbackBlockReason = null;
     }
-    this.journalAuthorityShadow =
-      !options.recovered &&
-      !this.journalAuthorityEnabled &&
-      getCombatJournalAuthorityMode() === 'shadow';
     this.journalRandomSeed = options.randomSeed ?? 0xc0ffee;
     this.journalDiceSeed = options.diceSeed ?? 0;
     this.journalPlayerUnits = options.playerUnits ?? [];
@@ -1455,7 +1445,7 @@ export class ServerMatchHost {
       return false;
     const ctx = buildIntentContext(this.internals());
     const journal = ctx.journalAuthority;
-    if (!journal?.enabled) return false;
+    if (!journal) return false;
     try {
       const receipt = await this.store.getCommandReceipt?.(this.matchId, id);
       if (
@@ -1992,19 +1982,6 @@ export class ServerMatchHost {
   getLastJournalRecovery = (): JournalAuthorityRecovery | null =>
     this.lastJournalRecovery;
 
-  /** Most recent shadow compare; null when mode is not shadow. */
-  getLastShadowComparison = (): ShadowComparisonRecord | null =>
-    this.lastShadowComparison;
-
-  /** Shadow compare counters for tests and the 4.2 cutover gate. */
-  getShadowComparisonStats = (): {
-    readonly comparisons: number;
-    readonly mismatches: number;
-  } => ({
-    comparisons: this.shadowComparisons,
-    mismatches: this.shadowMismatches,
-  });
-
   /** True when this match was admitted to the journal-authority path. */
   isJournalAuthorityEnabled = (): boolean => this.journalAuthorityEnabled;
 
@@ -2109,13 +2086,9 @@ export class ServerMatchHost {
       commandRejectionAudit: this.commandRejectionAudit ?? undefined,
       rollbackBlockReason: this.rollbackBlockReason ?? undefined,
       journalAuthority:
-        internalCommand ||
-        this.journalAuthorityEnabled ||
-        this.journalAuthorityShadow
+        internalCommand || this.journalAuthorityEnabled
           ? {
-              enabled: internalCommand || this.journalAuthorityEnabled,
               pendingCommandId: this.pendingJournalCommandId,
-              shadow: this.journalAuthorityShadow,
               decideDeps: {
                 randomSeed: this.journalRandomSeed,
                 diceSeed: this.journalDiceSeed,
@@ -2142,12 +2115,6 @@ export class ServerMatchHost {
                 if (recovery?.kind === 'mirror-pending')
                   this.pendingJournalCommandId = recovery.commandId;
                 this.lastJournalRecovery = recovery;
-              },
-              recordShadowComparison: (record) => {
-                this.lastShadowComparison = record;
-                this.shadowComparisons += 1;
-                if (!record.equal) this.shadowMismatches += 1;
-                recordProcessShadowComparison(record);
               },
             }
           : undefined,

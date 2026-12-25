@@ -1682,7 +1682,6 @@
   "packages/server/src/lib/multiplayer/server/__tests__/journalAuthorityPath.test.ts": 2710,
   "packages/server/src/lib/multiplayer/server/__tests__/journalAuthorityRecovery.test.ts": 2460,
   "packages/server/src/lib/multiplayer/server/__tests__/journalAuthorityRollbackProof.test.ts": 1420,
-  "packages/server/src/lib/multiplayer/server/__tests__/journalAuthorityShadow.test.ts": 1230,
   "packages/server/src/lib/multiplayer/server/__tests__/journalAuthorityStarted.sqlite.test.ts": 1480,
   "packages/server/src/lib/multiplayer/server/__tests__/journalAuthorityStartedDerived.sqlite.test.ts": 2350,
   "packages/server/src/lib/multiplayer/server/__tests__/journalMirrorFailClosed.sqlite.test.ts": 6290,

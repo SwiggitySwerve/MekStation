@@ -18,7 +18,7 @@
  * unequal ones were possible: the three viewer digests differ pairwise,
  * and the injected combat audience probe separates the GM from a player.
  *
- * The combat probe is `journalAuthorityShadow.audienceDigest`, consumed
+ * The combat probe is `projection/audienceDigest`, consumed
  * through injection and never edited - it belongs to the multiplayer
  * server. With fog disabled it separates viewer CLASSES (gm vs player)
  * but not the two players from each other; that is stated here rather
@@ -40,7 +40,7 @@ import { canonicalizeJsonV1 } from '@/lib/events/journal/EventJournalCanonicaliz
 import { runFullReplay } from '@/lib/events/replay/ReplayEquivalenceHarness';
 import { ReplayProjector } from '@/lib/events/replay/ReplayProjectorRegistry';
 import { ReplaySchemaRegistry } from '@/lib/events/replay/ReplaySchemaRegistry';
-import { audienceDigest } from '@/lib/multiplayer/server/journalAuthorityShadow';
+import { audienceDigest } from '@/lib/multiplayer/server/projection/audienceDigest';
 import {
   getSQLiteService,
   resetSQLiteService,
@@ -184,8 +184,8 @@ const history = {
 
 /**
  * The injected combat probe: the shipped audience digest, over events
- * derived from a recovered state. Nothing in `journalAuthorityShadow` is
- * modified - it is called exactly as the shadow comparison calls it.
+ * derived from a recovered state. `audienceDigest` is
+ * called unmodified.
  */
 const MINIMAL_GAME_STATE = {} as IGameState;
 

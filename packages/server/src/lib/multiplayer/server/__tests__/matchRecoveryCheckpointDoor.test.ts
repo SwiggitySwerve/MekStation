@@ -242,7 +242,7 @@ describe('match recovery checkpoint door', () => {
      */
     describe('and the stream is on the journal arm', () => {
       beforeEach(async () => {
-        _setCombatJournalAuthorityModeForTests('shadow');
+        _setCombatJournalAuthorityModeForTests('enabled');
         await store.seedJournalFromInitialEvents!(MATCH_ID, EVENTS);
         // The head is persisted state; recovery must not need the flag.
         _setCombatJournalAuthorityModeForTests('off');

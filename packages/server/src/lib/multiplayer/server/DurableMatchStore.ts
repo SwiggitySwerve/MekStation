@@ -98,7 +98,7 @@ import {
 import { isLivePathBranchId } from '@/lib/multiplayer/server/matchAuthorityBaseline';
 import {
   getCombatJournalAuthorityMode,
-  recordProcessShadowComparison,
+  recordJournalMirrorFailure,
 } from '@/lib/multiplayer/server/matchJournalAuthority';
 import { foldMatchSession } from '@/lib/multiplayer/server/MatchSessionProjector';
 import { normalizeRoomCode } from '@/lib/p2p/roomCodes';
@@ -1055,7 +1055,7 @@ export class DurableMatchStore
         !result.journalIdTaken &&
         getCombatJournalAuthorityMode() !== 'off'
       ) {
-        this.recordMirrorFailure(batch, 'command-identity-conflict');
+        recordJournalMirrorFailure();
       }
       return result;
     }
@@ -1093,37 +1093,19 @@ export class DurableMatchStore
     return result;
   };
 
-  private recordMirrorFailure = (
-    batch: IMatchCommandBatch,
-    reason: string,
-  ): string => {
-    const failure = `journal-mirror:${reason}`;
-    recordProcessShadowComparison({
-      intentId: batch.commandId,
-      equal: false,
-      eventCountLive: batch.events.length,
-      eventCountShadow: 0,
-      liveDigest: batch.expectedPostStateDigest ?? '',
-      shadowDigest: '',
-      reason: failure,
-    });
-    return failure;
-  };
-
   /**
    * Mirror a committed batch into the journal (S1 of the combat
    * cutover). Deliberately AFTER `tx()`: the journal lives in the
-   * campaign file and cannot join this transaction. Shadow mode records
-   * failures diagnostically; enabled mode throws so the host fails the
-   * already-durable command closed and can heal it on an exact retry.
+   * campaign file and cannot join this transaction. A failed
+   * journal command throws, so the host fails the already-durable command
+   * closed and can heal it on an exact retry; any other failure is counted.
    */
   private mirrorCommittedBatch = async (
     matchId: string,
     batch: IMatchCommandBatch,
     retry = false,
   ): Promise<void> => {
-    const mode = getCombatJournalAuthorityMode();
-    if (mode === 'off') return;
+    if (getCombatJournalAuthorityMode() === 'off') return;
     let reason: string;
     let retryable = true;
     try {
@@ -1136,7 +1118,6 @@ export class DurableMatchStore
         // The journal has no head, yet this order is not the first of the
         // battle: mirroring it would start a history in the middle.
         if (
-          mode === 'enabled' &&
           batch.expectedRevision > 0 &&
           readEffectiveStreamHead(
             db,
@@ -1187,9 +1168,12 @@ export class DurableMatchStore
     } catch (error) {
       reason = error instanceof Error ? error.message : 'mirror failed';
     }
-    const failure = this.recordMirrorFailure(batch, reason);
-    if (mode === 'enabled' && batch.journalAuthorityCommand) {
-      throw new CommittedMatchMirrorError(failure, retryable);
+    recordJournalMirrorFailure();
+    if (batch.journalAuthorityCommand) {
+      throw new CommittedMatchMirrorError(
+        `journal-mirror:${reason}`,
+        retryable,
+      );
     }
   };
 
@@ -1214,8 +1198,8 @@ export class DurableMatchStore
    * that rather than inventing the history it never saw.
    *
    * Reuses the commit path's mirror wholesale so the mode gate, the
-   * capability check, the expected-revision consult and the shadow
-   * tripwire are one implementation rather than two that can drift.
+   * capability check, the expected-revision consult and the failure
+   * count are one implementation rather than two that can drift.
    */
   seedJournalFromInitialEvents = async (
     matchId: string,

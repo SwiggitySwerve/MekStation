@@ -23,7 +23,7 @@ describe('combat journal-authority mode', () => {
   });
 
   it('lets the test override beat the constant in both directions', () => {
-    for (const mode of ['off', 'shadow', 'enabled'] as const) {
+    for (const mode of ['off', 'enabled'] as const) {
       _setCombatJournalAuthorityModeForTests(mode);
       expect(getCombatJournalAuthorityMode()).toBe(mode);
     }
@@ -34,9 +34,6 @@ describe('combat journal-authority mode', () => {
 
   it('derives the host bootstrap default from the runtime mode', () => {
     expect(resolveBootstrapJournalAuthority(undefined)).toBe(true);
-
-    _setCombatJournalAuthorityModeForTests('shadow');
-    expect(resolveBootstrapJournalAuthority(undefined)).toBe(false);
 
     _setCombatJournalAuthorityModeForTests('off');
     expect(resolveBootstrapJournalAuthority(undefined)).toBe(false);

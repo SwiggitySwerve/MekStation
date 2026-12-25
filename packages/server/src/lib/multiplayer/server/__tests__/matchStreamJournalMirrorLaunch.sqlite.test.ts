@@ -19,8 +19,8 @@
  * `JSON.parse` — so the store's own durable form of a launch event is
  * already the event MINUS its undefined properties. The mirror is the
  * only reader that sees the in-memory form, and it is the one that
- * refuses it. At mode 'shadow' every match's launch batch would miss
- * the mirror and bump the counter S6 consults before any promotion.
+ * refuses it. Without the round trip every match's launch batch would
+ * miss the mirror and be counted as a failure.
  *
  * WHAT THIS SUITE PINS. That a real launch batch mirrors; that its
  * mirrored payload is identical to the store's round-tripped form (so
@@ -43,9 +43,9 @@ import type { IGameCreatedPayload, IGameEvent } from '@/types/gameplay';
 import { InteractiveSession } from '@/engine/InteractiveSession';
 import { EventJournalCanonicalizationError } from '@/lib/events/journal/EventJournalCanonicalizer';
 import {
-  _resetProcessShadowStatsForTests,
+  _resetJournalMirrorFailuresForTests,
   _setCombatJournalAuthorityModeForTests,
-  getProcessShadowMismatchCount,
+  getJournalMirrorFailureCount,
 } from '@/lib/multiplayer/server/matchJournalAuthority';
 import {
   getSQLiteService,
@@ -192,9 +192,8 @@ beforeEach(async () => {
   resetSQLiteService();
   resetUnitRepository();
   getSQLiteService({ path: campaignPath }).initialize();
-  // 'shadow', never 'enabled': this slice mirrors, it does not cut over.
-  _setCombatJournalAuthorityModeForTests('shadow');
-  _resetProcessShadowStatsForTests();
+  _setCombatJournalAuthorityModeForTests('enabled');
+  _resetJournalMirrorFailuresForTests();
   unitRef = persistCustomUnit();
   store = new DurableMatchStore({
     path: path.join(sqliteDir, 'multiplayer-matches.db'),
@@ -205,7 +204,7 @@ beforeEach(async () => {
 
 afterEach(async () => {
   _setCombatJournalAuthorityModeForTests(null);
-  _resetProcessShadowStatsForTests();
+  _resetJournalMirrorFailuresForTests();
   store?.close();
   store = undefined;
   resetUnitRepository();
@@ -297,7 +296,7 @@ describe('the mirror can represent a real match launch', () => {
     );
   });
 
-  it('keeps the shadow mismatch counter clean for a committed launch batch', async () => {
+  it('keeps the mirror failure count at zero for a committed launch batch', async () => {
     const events = await launchEvents();
 
     const committed = await store!.appendCommandBatch!(MATCH_ID, {
@@ -309,9 +308,8 @@ describe('the mirror can represent a real match launch', () => {
     });
 
     expect(committed.kind).toBe('committed');
-    // F1's latency claim: the throw never failed the command, it landed
-    // on the tripwire S6 consults before any promotion.
-    expect(getProcessShadowMismatchCount()).toBe(0);
+    // A refused mirror does not fail this command, it is only counted.
+    expect(getJournalMirrorFailureCount()).toBe(0);
   });
 
   it('still refuses a genuinely non-representable value, typed', async () => {
