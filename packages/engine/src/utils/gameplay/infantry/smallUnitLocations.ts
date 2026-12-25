@@ -44,6 +44,16 @@ export function livingTroopers(
   );
 }
 
+/**
+ * How many may set their implants off at once: every trooper left, or a crew
+ * as one (SuicideImplantsAttackAction.java:262-270).
+ */
+export function mostDetonating(
+  unit: { readonly structure: Readonly<Record<string, number>> } | undefined,
+): number {
+  return Math.max(1, livingTroopers(unit?.structure ?? {}));
+}
+
 /** A platoon or trooper in words, or undefined for any other location. */
 export function trooperLocationName(location: string): string | undefined {
   if (location === PLATOON_LOCATION) return 'Troopers';

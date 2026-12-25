@@ -36,6 +36,9 @@ it.each([
       icon.getAttribute('data-icon-name'),
     ),
   ).toEqual(icons);
+  expect(row.querySelector('[title="Game Master"]')).toContainElement(
+    row.querySelector('[data-icon-name="lock"]'),
+  );
   // A name that holds a standard word stays as written.
   expect(row).toHaveTextContent(summary);
 });

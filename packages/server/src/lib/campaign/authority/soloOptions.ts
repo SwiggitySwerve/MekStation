@@ -1,8 +1,9 @@
 /**
- * Turn Advanced Medical and fatigue on or off between missions, as the options
+ * Choose the medical system and fatigue between missions, as the options
  * page of other campaigns does: only the options change. Stored injuries,
  * recovery counters and fatigue stay, and later days read them under the new
- * options.
+ * options. Alternate Medical heals only by a day's checks, so it needs the care
+ * that `soloDayCare` gives the days of an order.
  */
 import type { ICampaignOptions } from '@/types/campaign/CampaignOptions';
 import type { ISoloCampaignAccess } from '@/types/campaign/SoloCampaign';
@@ -26,13 +27,14 @@ import {
 import { saveSoloProgress } from './soloProgress';
 import { assertSoloWorkspace } from './soloWorkspace';
 
+/** Whether this campaign's days can run the checks Alternate Medical needs. */
+export const canUseAlternateMedical = (options: ICampaignOptions): boolean =>
+  options.soloDayChecks === true && options.soloDayCare === true;
+
 /** The two options as the day steps read them; absent reads as off. */
 export function soloOptionsOf(options: ICampaignOptions): ISoloOptions {
   return {
-    medicalSystem:
-      options.medicalSystem === MedicalSystem.ADVANCED
-        ? MedicalSystem.ADVANCED
-        : MedicalSystem.STANDARD,
+    medicalSystem: options.medicalSystem ?? MedicalSystem.STANDARD,
     useFatigue: fatigueOptions({ options }).useFatigue,
   };
 }
@@ -56,6 +58,12 @@ export function setSoloOptions(
     )
       return;
     assertSoloOperationHead(source.head, expected);
+    if (
+      medicalSystem === MedicalSystem.ALTERNATE &&
+      saved.medicalSystem !== medicalSystem &&
+      !canUseAlternateMedical(body.options)
+    )
+      throw new SoloOperationConflict('medical');
     if (!betweenSoloMissions(body, !!readSoloOperation(db, campaignId)))
       throw new SoloOperationConflict('pending');
     saveSoloProgress(db, access, source, {

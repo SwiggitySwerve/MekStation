@@ -633,9 +633,9 @@ test.describe('tactical pre-serialization privacy', () => {
 
       const liveReview = await reviewShots(second.page);
       const liveShot = (await liveReview.locator('p').first().textContent())!;
-      const liveOutcome = await liveReview
+      const liveOutcome = (await liveReview
         .getByTestId('shot-outcome')
-        .innerText();
+        .textContent())!;
       expect(liveShot).toMatch(/rolled \d+, needed \d+\+/);
       expect(liveOutcome.trim()).not.toBe('');
 

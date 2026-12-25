@@ -282,6 +282,51 @@ export async function launchSelectedRosterToPreBattle(
   };
 }
 
+/**
+ * The units both forces of a launched encounter hold. The player's side must
+ * be the `playerUnits` sent. The enemy is drawn by Battle Value with the
+ * campaign's id in the seed, so a new campaign meets one, two or more units.
+ */
+export async function launchedForces(
+  page: Page,
+  encounterId: string,
+  playerUnits: number,
+): Promise<{ readonly forceIds: readonly string[]; readonly units: number }> {
+  const read = async <T>(path: string): Promise<T> => {
+    const response = await page.request.get(path);
+    expect(
+      response.ok(),
+      `GET ${path} returned ${response.status()}`,
+    ).toBeTruthy();
+    return (await response.json()) as T;
+  };
+  const { encounter } = await read<{
+    readonly encounter: Record<
+      'playerForce' | 'opponentForce',
+      { readonly forceId: string }
+    >;
+  }>(`/api/encounters/${encodeURIComponent(encounterId)}`);
+  const forceIds = [
+    encounter.playerForce.forceId,
+    encounter.opponentForce.forceId,
+  ];
+  const [player, enemy] = await Promise.all(
+    forceIds.map(async (id) => {
+      const { force } = await read<{
+        readonly force: {
+          readonly assignments: readonly { readonly unitId: string | null }[];
+        };
+      }>(`/api/forces/${encodeURIComponent(id)}`);
+      return force.assignments.filter(({ unitId }) => unitId).length;
+    }),
+  );
+  expect(player, 'every selected unit is in the launched force').toBe(
+    playerUnits,
+  );
+  expect(enemy, 'the battle has an enemy').toBeGreaterThan(0);
+  return { forceIds, units: player + enemy };
+}
+
 function encounterIdFromUrl(page: Page): string {
   const match = page
     .url()
