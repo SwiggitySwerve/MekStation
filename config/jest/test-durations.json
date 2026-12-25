@@ -1877,6 +1877,7 @@
   "packages/server/src/services/forces/__tests__/ForceRepository.bvCache.server.test.ts": 3710,
   "packages/server/src/services/forces/__tests__/ForceRepository.helpers.server.test.ts": 1980,
   "packages/server/src/services/forces/__tests__/ForceRepository.helpers.test.ts": 900,
+  "packages/server/src/services/forces/__tests__/ForceRepository.lists.test.ts": 4000,
   "packages/server/src/services/forces/__tests__/ForceRepository.savedNonMechBV.test.ts": 1510,
   "packages/server/src/services/forces/__tests__/ForceRepository.test.ts": 6470,
   "packages/server/src/services/forces/__tests__/ForceService.pilotAssignmentLookup.test.ts": 2250,
