@@ -38,6 +38,7 @@ import {
   refuseFogSocket,
   socketRefusal,
 } from '@/lib/multiplayer/server/fogMatchAdmission';
+import { readWentBackTo } from '@/lib/multiplayer/server/history/activatedRewindPath';
 import {
   hasPublicationOutbox,
   hasViewerDeliveryAcknowledgementStore,
@@ -133,6 +134,7 @@ import {
   type IEventMessage,
   type IMatchPaused,
   type IServerMessage,
+  type IWentBackTo,
   nowIso,
 } from '@/types/multiplayer/Protocol';
 import { itemAt } from '@/utils/indexed';
@@ -319,6 +321,8 @@ export class ServerMatchHost {
    * this as the live path so post-rewind commands can extend it.
    */
   private liveServedBranchId: string | null = null;
+  /** Where the last rewind led; undefined in a battle never rewound. */
+  private wentBackTo: IWentBackTo | undefined;
   /**
    * A committed rewind whose live rebuild failed before the host
    * claimed the branch. The next command or join retries it; a restart
@@ -789,6 +793,11 @@ export class ServerMatchHost {
     if (this.liveServedBranchId !== branchId)
       this.pendingJournalCommandId = undefined;
     this.liveServedBranchId = branchId;
+    this.wentBackTo = readWentBackTo(
+      this.matchId,
+      branchId,
+      this.session.getSession().events,
+    );
   };
 
   d6ForTests = (): number => this.capture.d6();
@@ -2187,6 +2196,7 @@ export class ServerMatchHost {
       deliveryCursors: this.deliveryCursors,
       fogFrames: this.fogFrames,
       rewindReplayCeiling: this.rewindReplayCeiling,
+      wentBackTo: this.wentBackTo,
       servedBranchId: this.servedBranchId(),
       commandRejectionAudit: this.commandRejectionAudit ?? undefined,
       rollbackBlockReason: this.rollbackBlockReason ?? undefined,

@@ -29,7 +29,7 @@
 
 import { EXPECTED_HEAD_RESYNC_ACTION } from '@/lib/events/journal/EventHistoryExpectedHead';
 import { _setCombatJournalAuthorityModeForTests } from '@/lib/multiplayer/server/matchJournalAuthority';
-import { GameEventType } from '@/types/gameplay';
+import { GameEventType, GamePhase } from '@/types/gameplay';
 import { RECONNECT_MAX_MS } from '@/types/multiplayer/Protocol';
 
 import type { DurableMatchStore } from '../DurableMatchStore';
@@ -393,7 +393,18 @@ describe('combat reconnect over a loopback WebSocket', () => {
         replacesStream: true,
         newGeneration: true,
         generationChanged: true,
-        replaced: [{ matchId: MATCH_ID, clearedPendingIntentCount: 1 }],
+        replaced: [
+          {
+            matchId: MATCH_ID,
+            clearedPendingIntentCount: 1,
+            // It hears of the rewind it missed.
+            wentBackTo: {
+              turn: 1,
+              phase: GamePhase.Initiative,
+              at: expect.any(String),
+            },
+          },
+        ],
         pending: 0,
         // Only the original write: the cleared order is never resent.
         staleWrites: 1,

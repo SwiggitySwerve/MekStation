@@ -95,6 +95,7 @@ export interface IServerMatchHostInternals extends IServerMatchHostCaptureContex
   readonly fogFrames: FogFrames;
   /** Null until a rewind rebuild bounds ReplayChunk to the new head. */
   readonly rewindReplayCeiling: number | null;
+  readonly wentBackTo: IServerMatchHostReplayContext['wentBackTo'];
   /** Null = host still serves the root/baseline live-path identity. */
   readonly servedBranchId: string | null;
   /** Append-once sink for terminal command refusals. */
@@ -153,6 +154,7 @@ export function buildReplayContext(
     viewerResolver: host.viewerResolver,
     deliveryCursors: host.deliveryCursors,
     fogFrames: host.fogFrames,
+    wentBackTo: host.wentBackTo,
     // The match store can lead the journal while a mirror write is down.
     // Only applied events may receive viewer delivery numbers.
     rewindReplayCeiling:

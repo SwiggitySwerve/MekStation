@@ -58,6 +58,7 @@ export interface IServerBattleProps {
   readonly mode: IServerBattleControls['mode'];
   readonly viewerId?: string;
   readonly paused?: boolean;
+  readonly wentBackTo?: IServerBattleControls['wentBackTo'];
   /** Set for somebody who only watches: shown instead of the orders. */
   readonly watching?: React.ReactNode;
   readonly detailsAction?: React.ReactNode;
@@ -180,6 +181,7 @@ function ProjectedBattle({
   viewerId,
   mode,
   paused,
+  wentBackTo,
   watching,
   detailsAction,
   details,
@@ -310,6 +312,7 @@ function ProjectedBattle({
         paused,
         watching,
         detailsAction,
+        wentBackTo,
         source,
         details,
         detailsLabel: mode === 'hosted' ? 'Match Details' : 'Campaign',
