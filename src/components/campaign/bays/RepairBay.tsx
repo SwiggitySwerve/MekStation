@@ -38,6 +38,7 @@ import {
   IconButton,
 } from '@/components/ui';
 import { groupRepairBayByUnit } from '@/lib/campaign/bays/campaignBaySelectors';
+import { formatCampaignDate } from '@/lib/campaign/campaignCalendar';
 import { formatTechHours } from '@/lib/campaign/repair/techHours';
 import { plural } from '@/utils/formatting/plural';
 
@@ -112,9 +113,15 @@ function OrderArrows({
   );
 }
 
+/** The open tickets whose parts are on order, each with its arrival if known. */
+type OnOrder = ReadonlyMap<string, string | undefined>;
+
+const arrivalDay = (iso: string): string => formatCampaignDate(new Date(iso));
+
 interface RepairTicketRowProps {
   /** The repair-bay line item. */
   readonly ticket: IRepairBayItem;
+  readonly onOrder?: OnOrder;
   /** True when the campaign's stores can fill this ticket's parts. */
   readonly inStores: boolean;
   /** True when this is the first ticket of its location. */
@@ -128,10 +135,12 @@ interface RepairTicketRowProps {
 /**
  * One repair ticket, called by the part it replaces or else its kind of work;
  * its location stands above it. A ticket the stores can fill says so and
- * shows as queued rather than parts-needed, without changing what is saved.
+ * shows as queued rather than parts-needed, and one whose parts are on their
+ * way says when they arrive, without changing what is saved.
  */
 function RepairTicketRow({
   ticket,
+  onOrder,
   inStores,
   isFirst,
   isLast,
@@ -148,8 +157,11 @@ function RepairTicketRow({
       ? 'No Parts Needed'
       : ticket.partsReady
         ? 'Parts Ready'
-        : 'Parts Needed';
-  // The badge already says it: one "Parts Needed" per row is enough.
+        : onOrder?.has(ticket.ticketId)
+          ? 'On Order'
+          : 'Parts Needed';
+  const arrives = onOrder?.get(ticket.ticketId);
+  // The badge already says it: once per row is enough.
   const badgeSaysParts =
     status === 'parts-needed' && !ticket.partsReady && !ticket.needsNoParts;
   const partsTestId = `repair-ticket-parts-${ticket.ticketId}`;
@@ -157,6 +169,7 @@ function RepairTicketRow({
   return (
     <CampaignRow
       level={5}
+      inline
       data-testid={`repair-ticket-${ticket.ticketId}`}
       title={ticket.componentName ?? repairWorkLabel(ticket)}
       facts={
@@ -183,23 +196,40 @@ function RepairTicketRow({
               {partsText}
             </span>
           )}
+          {partsText === 'On Order' && (
+            <span className="text-amber-400">
+              {arrives
+                ? `Arrives ${arrivalDay(arrives)}`
+                : 'No Arrival Date Yet'}
+            </span>
+          )}
         </>
       }
       actions={
         <>
           <Badge
-            variant={STATUS_VARIANT[status]}
+            variant={
+              badgeSaysParts && partsText === 'On Order'
+                ? 'amber'
+                : STATUS_VARIANT[status]
+            }
             data-testid={badgeSaysParts ? partsTestId : undefined}
           >
-            {repairStatusDisplayLabel(status === 'done' ? 'completed' : status)}
+            {badgeSaysParts
+              ? partsText
+              : repairStatusDisplayLabel(
+                  status === 'done' ? 'completed' : status,
+                )}
           </Badge>
-          <OrderArrows
-            what="Repair"
-            isFirst={isFirst}
-            isLast={isLast}
-            onMove={onMove}
-            testId={(way) => `repair-ticket-${way}-${ticket.ticketId}`}
-          />
+          <span className="flex">
+            <OrderArrows
+              what="Repair"
+              isFirst={isFirst}
+              isLast={isLast}
+              onMove={onMove}
+              testId={(way) => `repair-ticket-${way}-${ticket.ticketId}`}
+            />
+          </span>
         </>
       }
     />
@@ -219,12 +249,13 @@ interface RepairUnitGroupProps {
   readonly tickets: readonly IRepairBayItem[];
   /** Ids of the tickets the campaign's stores can fill. */
   readonly inStores?: ReadonlySet<string>;
+  readonly onOrder?: OnOrder;
   /** Hours still to work, by ticket id, for tickets already started. */
   readonly hoursLeft?: ReadonlyMap<string, number>;
   /** The parts the unit lacks, to order together. */
   readonly order?: IUnitPartsOrder;
   readonly funds: number;
-  readonly onOrder: () => void;
+  readonly onOrderParts: () => void;
   /** True while an order is being saved. */
   readonly isOrdering: boolean;
   /** True to show the tickets without the player opening the row. */
@@ -238,7 +269,7 @@ interface RepairUnitGroupProps {
 
 /**
  * One unit's repair tickets under a row that opens and closes. The row sums
- * up the tickets, their hours and how many lack parts. Reorder swaps adjacent
+ * up the tickets, their hours, how many lack parts and what is on its way. Reorder swaps adjacent
  * tickets of a location, or adjacent locations, and hands the full new order
  * up to the page, which persists it.
  */
@@ -247,10 +278,11 @@ function RepairUnitGroup({
   unitName,
   tickets,
   inStores,
+  onOrder,
   hoursLeft,
   order,
   funds,
-  onOrder,
+  onOrderParts,
   isOrdering,
   open,
   onReorder,
@@ -261,7 +293,12 @@ function RepairUnitGroup({
   );
   const waiting = tickets.filter(
     (t) => !t.partsReady && !inStores?.has(t.ticketId),
-  ).length;
+  );
+  const ordered = waiting.filter((t) => onOrder?.has(t.ticketId));
+  const missing = waiting.length - ordered.length;
+  const [next] = ordered
+    .flatMap((t) => onOrder?.get(t.ticketId) ?? [])
+    .toSorted();
 
   const places = byLocation(tickets);
   const save = (next: typeof places): void =>
@@ -284,9 +321,14 @@ function RepairUnitGroup({
           <span className="text-text-theme-muted text-xs font-normal">
             {formatTechHours(hours)}h left
           </span>
-          {waiting > 0 && (
+          {missing > 0 && (
+            <span className="text-xs font-normal text-red-400">
+              {missing} without parts
+            </span>
+          )}
+          {ordered.length > 0 && (
             <span className="text-xs font-normal text-amber-400">
-              {waiting} waiting for parts
+              {ordered.length} on order{next && `, next ${arrivalDay(next)}`}
             </span>
           )}
         </span>
@@ -295,23 +337,23 @@ function RepairUnitGroup({
       {order && order.parts.length > 0 && (
         <HostOnly>
           <div className="mb-3 flex flex-wrap items-center justify-end gap-3">
-            <OrderPrice price={order.price} funds={funds} testId={priceId} />
+            <OrderPrice
+              price={order.price}
+              employerShare={order.employerShare}
+              funds={funds}
+              testId={priceId}
+            />
             <Button
               variant="primary"
               disabled={order.price > funds || isOrdering}
               aria-describedby={priceId}
-              onClick={onOrder}
+              onClick={onOrderParts}
               data-testid={`repair-order-parts-${unitId}`}
             >
               Order Missing Parts
             </Button>
           </div>
         </HostOnly>
-      )}
-      {order && order.parts.length === 0 && waiting > order.barred.length && (
-        <p className="text-text-theme-secondary mb-3 text-sm">
-          All missing parts are on order.
-        </p>
       )}
       {order && order.barred.length > 0 && (
         <p className="text-text-theme-secondary mb-3 text-sm">
@@ -343,6 +385,7 @@ function RepairUnitGroup({
                 <RepairTicketRow
                   key={ticket.ticketId}
                   ticket={ticket}
+                  onOrder={onOrder}
                   inStores={inStores?.has(ticket.ticketId) ?? false}
                   isFirst={index === 0}
                   isLast={index === list.length - 1}
@@ -376,6 +419,7 @@ export interface RepairBayProps {
   readonly units: readonly Pick<IRosterUnitProjection, 'unitId' | 'unitName'>[];
   /** Ids of the tickets the campaign's stores can fill. */
   readonly inStores?: ReadonlySet<string>;
+  readonly onOrder?: OnOrder;
   /** Hours still to work, by ticket id, for tickets already started. */
   readonly hoursLeft?: ReadonlyMap<string, number>;
   /** The parts a unit lacks. Without it nothing can be ordered here. */
@@ -408,6 +452,7 @@ export function RepairBay({
   repairBay,
   units,
   inStores,
+  onOrder,
   hoursLeft,
   orderFor,
   onOrderParts,
@@ -470,10 +515,11 @@ export function RepairBay({
           unitName={units.find((unit) => unit.unitId === unitId)?.unitName}
           tickets={grouped.get(unitId) ?? []}
           inStores={inStores}
+          onOrder={onOrder}
           hoursLeft={hoursLeft}
           order={orderFor?.(unitId)}
           funds={funds}
-          onOrder={() => onOrderParts?.(unitId)}
+          onOrderParts={() => onOrderParts?.(unitId)}
           isOrdering={isOrdering}
           open={unitIds.length === 1 || unitId === focusUnitId}
           onReorder={onReorder}
