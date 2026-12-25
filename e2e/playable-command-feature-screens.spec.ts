@@ -364,7 +364,7 @@ async function captureMissionReadinessScreens(
       page.getByTestId(
         `mission-readiness-action-${ATLAS_AS7_D_E2E_UNIT_ID}-pilot_unassigned`,
       ),
-    ).toContainText('Assign pilot');
+    ).toContainText('Assign Pilot');
     await expect(
       page.getByTestId('mission-readiness-panel').getByRole('alert'),
     ).toContainText('No pilot assigned. Assign one before launch.');

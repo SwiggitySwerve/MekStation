@@ -3,6 +3,7 @@ import { useId, type ReactElement } from 'react';
 
 import type { ISoloRosterUnit } from '@/types/campaign/SoloOperations';
 
+import { ReadinessReasonText } from '@/components/campaign/ReadinessReasonText';
 import { Checkbox } from '@/components/ui';
 
 import { variantSuffix } from '../roster/soloRosterModel';
@@ -46,17 +47,10 @@ export function UnitChoice({
         }
       />
       {unit.reasons.length > 0 && (
-        <ul id={reasonsId} className="mt-1 ml-10 space-y-0.5 text-xs">
+        <ul id={reasonsId} className="mt-1 ml-9 space-y-0.5">
           {unit.reasons.map((reason) => (
-            <li
-              key={reason.code}
-              className={
-                reason.severity === 'blocker'
-                  ? 'text-red-400'
-                  : 'text-text-theme-secondary'
-              }
-            >
-              {`${reason.severity === 'blocker' ? 'Blocker' : 'Note'}: ${reason.message}`}
+            <li key={reason.code}>
+              <ReadinessReasonText {...reason} />
             </li>
           ))}
         </ul>

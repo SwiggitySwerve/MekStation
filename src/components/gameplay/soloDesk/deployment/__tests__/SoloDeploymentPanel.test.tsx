@@ -349,7 +349,8 @@ describe('SoloDeploymentPanel — preparing an operation', () => {
     expect(screen.queryByLabelText('Gravity (G)')).toBeNull();
     expect(screen.queryByLabelText('Air Pressure')).toBeNull();
 
-    await user.click(screen.getByRole('checkbox', { name: /Locust/ }));
+    // The first unit that can go there is chosen instead.
+    expect(screen.getByRole('checkbox', { name: /Locust/ })).toBeChecked();
     await user.click(screen.getByRole('button', { name: 'Review Deployment' }));
     expect(onPrepare.mock.calls[0][0]).toMatchObject({
       rosterUnitIds: ['unit-locust'],
