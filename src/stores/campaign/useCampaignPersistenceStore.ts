@@ -47,6 +47,7 @@ import {
 import { deserializeRosterEntry } from '@/lib/campaign/persistence/rosterEntry';
 import { normalizeRosterPilotDeparture } from '@/lib/campaign/personnel/statusRules';
 import { backfillLegacyRosterUnitRefs } from '@/lib/campaign/wizard/legacyRosterUnitBackfill';
+import { writeIfRoom } from '@/stores/utils/clientSafeStorage';
 import { sha256Sync, toCanonicalJson } from '@/utils/events/hashUtils';
 
 import type { CampaignPendingOutcomeSource } from './campaignBattleOutcomeState';
@@ -528,7 +529,9 @@ function rosterUnitsOf(
  * ordinary edits after the load, so autosave persists them.
  */
 async function updateLoadedCampaign(): Promise<void> {
-  if (updateSeatTrades()) useCampaignPersistenceStore.getState().markDirty();
+  let traded = false;
+  if (!writeIfRoom(() => (traded = updateSeatTrades())) || traded)
+    useCampaignPersistenceStore.getState().markDirty();
   await ensureCampaignCombatStateMigration();
 }
 
@@ -541,6 +544,7 @@ function ensureRosterOwner(
     restoreRosterProjection(campaignId, projection);
 }
 
+/** The server has this roster, so it is shown although its copy does not fit. */
 function restoreRosterProjection(
   campaignId: string,
   rosterProjection: SerializedCampaignRosterState | undefined,
@@ -549,12 +553,12 @@ function restoreRosterProjection(
   if (!rosterProjection) {
     const roster = useCampaignRosterStore.getState();
     if (roster.campaignId !== campaignId) {
-      roster.initRoster(campaignId);
+      writeIfRoom(() => roster.initRoster(campaignId));
     }
     return;
   }
 
-  useCampaignRosterStore.setState({
+  const roster = {
     campaignId,
     units: units ?? rosterUnitsOf(campaignId, rosterProjection),
     pilots: rosterProjection.pilots.map((entry) =>
@@ -566,7 +570,8 @@ function restoreRosterProjection(
     })),
     activeMissionId: rosterProjection.activeMissionId,
     missionCount: rosterProjection.missionCount,
-  });
+  };
+  writeIfRoom(() => useCampaignRosterStore.setState(roster));
 }
 
 /**

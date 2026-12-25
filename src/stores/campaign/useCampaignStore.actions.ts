@@ -2,6 +2,7 @@ import { createCampaignRootForce } from '@/lib/campaign/campaignRootForce';
 import { applyAuthoritativeStateToGuestCampaign } from '@/lib/campaign/coop/campaignMirrorProjection';
 import { initializePersonnelMarket } from '@/lib/campaign/markets/personnelMarket';
 import { reconcileMissionCopy } from '@/lib/campaign/missionStatusMachine';
+import { writeIfRoom } from '@/stores/utils/clientSafeStorage';
 import {
   ACTIVITY_LOG_MAX_ENTRIES,
   type IActivityLogEntry,
@@ -76,7 +77,8 @@ function initializeChildStores(campaignId: string, rootForce: IForce) {
 /**
  * The campaign's forces and missions as stores, added to what this browser
  * stored for it. A server install replaces that instead: the browser's copy can
- * hold a force or mission the server refused.
+ * hold a force or mission the server refused. A copy that does not fit in the
+ * browser storage is left out: the campaign holds them too.
  */
 function initializeChildStoresFromCampaign(
   campaign: ICampaign,
@@ -89,10 +91,10 @@ function initializeChildStoresFromCampaign(
     missionsStore.getState().clear();
   }
   campaign.forces.forEach((force) => {
-    forcesStore.getState().addForce(force);
+    writeIfRoom(() => forcesStore.getState().addForce(force));
   });
   campaign.missions.forEach((mission) => {
-    missionsStore.getState().addMission(mission);
+    writeIfRoom(() => missionsStore.getState().addMission(mission));
   });
   return { forcesStore, missionsStore };
 }
@@ -195,6 +197,11 @@ function createGuestMirrorCampaignAction(
   };
 }
 
+/**
+ * Installs a campaign that something else already keeps: the server's record,
+ * or the one a refused change started from. So it is opened although its copy
+ * does not fit in the browser storage.
+ */
 function switchCampaignAction(
   set: CampaignSet,
   get: CampaignGet,
@@ -204,11 +211,13 @@ function switchCampaignAction(
       campaign,
       pendingSource,
     );
-    set({
-      ...hydrateCampaignBattleState(campaign, get(), pendingSource),
-      forcesStore,
-      missionsStore,
-    });
+    writeIfRoom(() =>
+      set({
+        ...hydrateCampaignBattleState(campaign, get(), pendingSource),
+        forcesStore,
+        missionsStore,
+      }),
+    );
   };
 }
 

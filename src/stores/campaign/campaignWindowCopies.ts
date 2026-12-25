@@ -20,7 +20,10 @@ import {
 
 import { CAMPAIGN_STORE_PERSIST_NAME } from '@/lib/campaign/persistence/lifecycleStorage';
 import { CAMPAIGN_ROSTER_STORE_NAME } from '@/services/persistence/browserStoreNames';
-import { clientSafeStorage } from '@/stores/utils/clientSafeStorage';
+import {
+  clientSafeStorage,
+  writeIfRoom,
+} from '@/stores/utils/clientSafeStorage';
 import { lifecycleAwareStorage } from '@/stores/utils/lifecycleAwareStorage';
 import { logger } from '@/utils/logger';
 
@@ -204,6 +207,33 @@ export function restoreUnsavedCopy(
   forgetUnsavedCopy(campaignId);
   rehydrate();
   return true;
+}
+
+/**
+ * The open campaign owes the server nothing any more, but does not fit in the
+ * browser storage, which still holds an older copy of it that says it does.
+ * Takes that claim out of the older copy, so that the next page opens the
+ * server's campaign instead of asking which of the two to keep. Only for a copy
+ * this window wrote or started from: its edits are in the open campaign.
+ */
+export function clearStoredClaim(campaignId: string): void {
+  const writer = read<IWriter>(WRITER_KEY);
+  if (!writer || !isOwn(writer) || writer.campaignId !== campaignId) return;
+  const raw = lifecycleAwareStorage.getItem(CAMPAIGN_STORE_PERSIST_NAME) as
+    | string
+    | null;
+  const copy = JSON.parse(raw ?? 'null') as {
+    state?: IPersistedCampaign;
+  } | null;
+  if (!copy?.state?.pendingWrite || copy.state.campaign?.id !== campaignId)
+    return;
+  writeIfRoom(() => {
+    lifecycleAwareStorage.setItem(
+      CAMPAIGN_STORE_PERSIST_NAME,
+      JSON.stringify({ ...copy, state: { ...copy.state, pendingWrite: null } }),
+    );
+    write(WRITER_KEY, { ...writer, unsaved: false });
+  });
 }
 
 /** Deletes the copy put aside for a campaign. */

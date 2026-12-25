@@ -1,0 +1,203 @@
+/**
+ * A battle result while the browser storage is full: it goes to the server, it
+ * counts as taken only once one of the two has it, and it counts once.
+ */
+import 'fake-indexeddb/auto';
+import type { SerializedCampaign } from '@/types/campaign/SerializedCampaign';
+
+import { publishCombatOutcome } from '@/engine/combatOutcomeBus';
+import {
+  installCampaignPersistenceWiring,
+  uninstallCampaignPersistenceWiring,
+} from '@/stores/campaign/campaignPersistenceWiring';
+import { useCampaignPersistenceStore } from '@/stores/campaign/useCampaignPersistenceStore';
+import { useCampaignRosterStore } from '@/stores/campaign/useCampaignRosterStore';
+import {
+  resetCampaignStore,
+  useCampaignStore as getCampaignStore,
+} from '@/stores/campaign/useCampaignStore';
+import {
+  CombatEndReason,
+  COMBAT_OUTCOME_VERSION,
+  type ICombatOutcome,
+} from '@/types/combat/CombatOutcome';
+import { GameSide } from '@/types/gameplay/GameSessionInterfaces';
+
+jest.mock('@/components/shared/Toast', () => ({ toast: jest.fn() }));
+
+const MATCH = 'match-full';
+
+const outcome: ICombatOutcome = {
+  version: COMBAT_OUTCOME_VERSION,
+  matchId: MATCH,
+  contractId: 'contract-full',
+  scenarioId: null,
+  endReason: CombatEndReason.Destruction,
+  report: {
+    version: 1,
+    matchId: MATCH,
+    winner: GameSide.Player,
+    reason: 'destruction',
+    turnCount: 1,
+    units: [],
+    mvpUnitId: null,
+    log: [],
+  },
+  unitDeltas: [],
+  capturedAt: '3025-06-15T12:00:00Z',
+};
+
+interface IServer {
+  record: SerializedCampaign | null;
+  /** Requests get no answer. */
+  down: boolean;
+  puts: number;
+}
+let server: IServer;
+
+const answer = (status: number, body: unknown): Response =>
+  ({
+    ok: status < 300,
+    status,
+    json: async () => structuredCloneOf(body),
+  }) as Response;
+
+const structuredCloneOf = (body: unknown): unknown =>
+  JSON.parse(JSON.stringify(body));
+
+/** The campaign record route with its version check. */
+function serve(): void {
+  global.fetch = jest.fn(async (url: unknown, init?: RequestInit) => {
+    if (server.down) throw new TypeError('network down');
+    if (!String(url).startsWith('/api/campaigns/')) return answer(404, {});
+    if (init?.method !== 'PUT')
+      return server.record ? answer(200, server.record) : answer(404, {});
+    server.puts += 1;
+    const { envelope, baseVersion } = JSON.parse(String(init.body)) as {
+      envelope: SerializedCampaign;
+      baseVersion: number;
+    };
+    const version = server.record?.version ?? 0;
+    if (baseVersion !== version)
+      return answer(409, { kind: 'conflict', current: server.record });
+    server.record = { ...envelope, version: version + 1 };
+    return answer(200, server.record);
+  }) as unknown as typeof fetch;
+}
+
+/** Browser storage with room for `free` more characters. */
+function limitStorage(free: number): jest.SpyInstance {
+  const used = (): number =>
+    Object.keys(localStorage).reduce(
+      (sum, key) => sum + key.length + localStorage.getItem(key)!.length,
+      0,
+    );
+  const room = used() + free;
+  const write = Storage.prototype.setItem;
+  return jest
+    .spyOn(Storage.prototype, 'setItem')
+    .mockImplementation(function (this: Storage, key, value) {
+      const old = this.getItem(key);
+      const freed = old === null ? 0 : key.length + old.length;
+      if (used() - freed + key.length + value.length > room)
+        throw new DOMException('exceeded the quota', 'QuotaExceededError');
+      write.call(this, key, value);
+    });
+}
+
+const persistence = () => useCampaignPersistenceStore.getState();
+const campaignStore = () => getCampaignStore().getState();
+
+/** A saved campaign, open on a page that saves it by itself. */
+async function openSavedCampaign(): Promise<string> {
+  const id = campaignStore().createCampaign('Full Storage Co.', 'mercenary');
+  useCampaignRosterStore.getState().initRoster(id);
+  installCampaignPersistenceWiring();
+  await persistence().saveCampaign();
+  campaignStore().updateCampaign({ name: 'Full Storage Company' });
+  await persistence().saveCampaign();
+  expect(server.record?.version).toBe(2);
+  return id;
+}
+
+/** A new page of the same browser: only what is stored is left. */
+function reload(): void {
+  const stored = Object.keys(localStorage).map(
+    (key) => [key, localStorage.getItem(key)!] as const,
+  );
+  uninstallCampaignPersistenceWiring();
+  persistence().reset();
+  resetCampaignStore();
+  // The resets write too; a page that goes away does not.
+  localStorage.clear();
+  stored.forEach(([key, value]) => localStorage.setItem(key, value));
+  getCampaignStore();
+}
+
+const publish = (): boolean =>
+  publishCombatOutcome({ matchId: MATCH, outcome });
+const matchIds = (results: readonly { matchId: string }[] = []): string[] =>
+  results.map(({ matchId }) => matchId);
+const onServer = (): string[] =>
+  matchIds(server.record?.body.pendingBattleOutcomes);
+
+beforeEach(() => {
+  localStorage.clear();
+  server = { record: null, down: false, puts: 0 };
+  serve();
+});
+afterEach(() => {
+  reload();
+  uninstallCampaignPersistenceWiring();
+  jest.restoreAllMocks();
+  jest.useRealTimers();
+});
+
+describe('saving and opening a campaign while the browser storage is full', () => {
+  it('opens the newer campaign the server has, with the result in it', async () => {
+    const id = await openSavedCampaign();
+    limitStorage(100);
+    publish();
+    await persistence().saveCampaign();
+    expect(onServer()).toEqual([MATCH]);
+
+    reload();
+    expect(campaignStore().pendingBattleOutcomes).toEqual([]);
+
+    expect(await persistence().loadCampaign(id)).toBe(true);
+    expect(persistence().saveState).toBe('saved');
+    expect(matchIds(campaignStore().pendingBattleOutcomes)).toEqual([MATCH]);
+  });
+
+  it('opens it without a false conflict when an edit was stored just before', async () => {
+    const id = await openSavedCampaign();
+    // Stored with the note that the server does not have it yet.
+    campaignStore().updateCampaign({ name: 'Renamed Company' });
+    limitStorage(100);
+    publish();
+    await persistence().saveCampaign();
+
+    reload();
+
+    expect(await persistence().loadCampaign(id)).toBe(true);
+    expect(persistence().saveState).toBe('saved');
+    expect(campaignStore().campaign?.name).toBe('Renamed Company');
+    expect(matchIds(campaignStore().pendingBattleOutcomes)).toEqual([MATCH]);
+  });
+
+  it('keeps the note of an unsaved edit while the server has not taken it', async () => {
+    const id = await openSavedCampaign();
+    campaignStore().updateCampaign({ name: 'Renamed Company' });
+    limitStorage(100);
+    server.down = true;
+    publish();
+    await persistence().saveCampaign();
+
+    reload();
+    server.down = false;
+
+    expect(await persistence().loadCampaign(id)).toBe(true);
+    expect(campaignStore().campaign?.name).toBe('Renamed Company');
+    expect(persistence().dirty).toBe(true);
+  });
+});
