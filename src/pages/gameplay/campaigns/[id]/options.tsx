@@ -4,6 +4,7 @@ import React, { useState } from 'react';
 import type { ICommandActionResult } from '@/stores/campaign/campaignCommandActions';
 import type { CampaignOptionValue } from '@/types/campaign/options/workingOptions';
 
+import { CampaignBackupPanel } from '@/components/campaign/CampaignBackupNotice';
 import { CampaignOptionsPanel } from '@/components/campaign/command/CampaignOptionsPanel';
 import { CampaignPresetFileControls } from '@/components/campaign/command/CampaignPresetFileControls';
 import { HomeFactionPanel } from '@/components/campaign/command/HomeFactionPanel';
@@ -87,6 +88,7 @@ export default function CampaignOptionsPage(): React.ReactElement {
           <CampaignPresetFileControls />
         </div>
       )}
+      {loaded && <CampaignBackupPanel campaignId={campaign.id} />}
     </CampaignPageFrameFromShell>
   );
 }

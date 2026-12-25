@@ -3,7 +3,6 @@ import React, { useEffect, useState } from 'react';
 import type {
   CorrectedUnitFate,
   IBattleCorrection,
-  IBattleCorrectionLoss,
   ICorrectableBattlesResponse,
   ICorrectableUnit,
 } from '@/types/campaign/BattleCorrection';
@@ -18,18 +17,16 @@ import {
   Notice,
   Select,
 } from '@/components/ui';
-import { LogMoney } from '@/components/ui/LogKind';
 import { MAX_WOUNDS } from '@/constants/PilotConstants';
 import {
   correctCountedBattle,
   loadCorrectableBattles,
 } from '@/stores/campaign/correctCountedBattle';
-import { Money } from '@/types/campaign/Money';
 import { GameSide } from '@/types/gameplay';
 
-import { CampaignFactList } from '../CampaignFactList';
 import { changesOf, hitsLabel, type IDraft } from './BattleCorrectionChanges';
 import { ForceSign, WINNERS, winnerOf } from './BattleCorrectionHistory';
+import { LossList } from './LossList';
 
 const day = (iso: string): string => iso.slice(0, 10);
 const messageOf = (error: unknown): string =>
@@ -149,52 +146,6 @@ function UnitRow({
         <div className="hidden min-w-[7rem] flex-1 sm:block" />
       )}
     </li>
-  );
-}
-
-/** What going back takes away: the first thing the question says. */
-function LossList({
-  lost,
-}: {
-  readonly lost: IBattleCorrectionLoss;
-}): React.ReactElement {
-  const change = new Money(lost.balanceChange);
-  const names = (label: string, list: readonly string[]) =>
-    list.length > 0 ? [{ label, value: list.join(', ') }] : [];
-  return (
-    <CampaignFactList
-      data-testid="battle-correction-loss"
-      facts={[
-        {
-          label: 'Campaign Day',
-          value: `${day(lost.from)} → ${day(lost.backTo)}`,
-        },
-        {
-          label: 'Balance',
-          value: (
-            <LogMoney
-              text={`${lost.balanceChange > 0 ? '+' : ''}${change.format()}`}
-            />
-          ),
-        },
-        { label: 'Transactions Lost', value: lost.transactions },
-        {
-          label: 'Later Battles That No Longer Count',
-          value: lost.battleIds.length,
-        },
-        ...(lost.recountedBattleIds.length > 0
-          ? [
-              {
-                label: 'Battles Of The Same Day, Counted Again',
-                value: lost.recountedBattleIds.length,
-              },
-            ]
-          : []),
-        ...names('Pilots Gone Again', lost.pilots),
-        ...names('Units Gone Again', lost.units),
-        ...names('Missions Gone Again', lost.missions),
-      ]}
-    />
   );
 }
 

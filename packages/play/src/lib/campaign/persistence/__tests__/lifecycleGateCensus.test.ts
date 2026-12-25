@@ -62,8 +62,10 @@ const NO_BODY_CALLS: Record<string, readonly string[]> = {
   'lib/campaign/encounter/readCampaignLaunchHead.ts': ['/head`'],
   // The index reads summaries only.
   'pages/gameplay/campaigns/index.tsx': ["'/api/campaigns',"],
-  // A list of counted battles out, one battle's correction in.
-  'stores/campaign/correctCountedBattle.ts': ['/battle-corrections`'],
+  // Counted battles or the backup's facts out, a correction or restore in.
+  'stores/campaign/correctCountedBattle.ts': ['/${route}`'],
+  // Asks for the shared log; the backup's path comes back.
+  'stores/campaign/campaignSharedLog.ts': ['/shared-log`'],
   // BattleRulesRequest in, parsed SharedRulesView out.
   'components/campaign/coop/sharedBattleRulesClient.ts': [
     '/battle-rules?sessionId=',

@@ -1,0 +1,56 @@
+import React from 'react';
+
+import type { IBattleCorrectionLoss } from '@/types/campaign/BattleCorrection';
+
+import { LogMoney } from '@/components/ui/LogKind';
+import { Money } from '@/types/campaign/Money';
+
+import { CampaignFactList } from '../CampaignFactList';
+
+const day = (iso: string): string => iso.slice(0, 10);
+
+/** What going back takes away: the first thing the question says. */
+export function LossList({
+  lost,
+}: {
+  readonly lost: IBattleCorrectionLoss;
+}): React.ReactElement {
+  const change = new Money(lost.balanceChange);
+  const names = (label: string, list: readonly string[]) =>
+    list.length > 0 ? [{ label, value: list.join(', ') }] : [];
+  return (
+    <CampaignFactList
+      data-testid="battle-correction-loss"
+      facts={[
+        {
+          label: 'Campaign Day',
+          value: `${day(lost.from)} → ${day(lost.backTo)}`,
+        },
+        {
+          label: 'Balance',
+          value: (
+            <LogMoney
+              text={`${lost.balanceChange > 0 ? '+' : ''}${change.format()}`}
+            />
+          ),
+        },
+        { label: 'Transactions Lost', value: lost.transactions },
+        {
+          label: 'Later Battles That No Longer Count',
+          value: lost.battleIds.length,
+        },
+        ...(lost.recountedBattleIds.length > 0
+          ? [
+              {
+                label: 'Battles Of The Same Day, Counted Again',
+                value: lost.recountedBattleIds.length,
+              },
+            ]
+          : []),
+        ...names('Pilots Gone Again', lost.pilots),
+        ...names('Units Gone Again', lost.units),
+        ...names('Missions Gone Again', lost.missions),
+      ]}
+    />
+  );
+}

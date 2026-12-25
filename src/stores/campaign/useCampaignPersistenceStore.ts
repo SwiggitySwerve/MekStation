@@ -82,6 +82,7 @@ import {
   reduceCampaignSaveState,
 } from './campaignSaveState';
 import { updateSeatTrades } from './campaignSeatTrades';
+import { addMissingSharedLog } from './campaignSharedLog';
 import {
   getCampaignStoreForRoster,
   installServerCampaign,
@@ -1401,6 +1402,7 @@ async function runLoad(
         // The row is now the token's base, so the ordinary save is owed.
         armAutoSaveTimer(set, get);
         await updateLoadedCampaign();
+        void addMissingSharedLog(id, response);
         return true;
       }
       // Task 1.3: the cache is keyed, so "is this copy the same thing?"
@@ -1496,6 +1498,7 @@ async function runLoad(
         keepsUnsaved: (refresh && cacheStands) || editedSinceInstall,
       });
       if (current()) await updateLoadedCampaign();
+      void addMissingSharedLog(id, response);
       return true;
     } catch (error) {
       const message = error instanceof Error ? error.message : 'load failed';

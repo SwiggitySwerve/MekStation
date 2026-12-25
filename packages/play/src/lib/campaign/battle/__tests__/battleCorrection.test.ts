@@ -14,6 +14,7 @@ import { GameSide } from '@/types/gameplay';
 import {
   battleResultSummary,
   campaignBeforeBattle,
+  campaignFromBackup,
   canSpare,
   correctedOutcome,
 } from '../battleCorrection';
@@ -188,5 +189,31 @@ it('counts a battle again whose unit was never identified', () => {
   expect(plan.errors).toEqual([]);
   expect(plan.unapplied.map(({ delta: { unitId } }) => unitId)).toEqual([
     'ours',
+  ]);
+});
+
+it('lets a result that waited in the backup wait again, and closes later battles', () => {
+  const { body } = buildSerializedCampaign(buildPopulatedCampaign(), 'here', 1);
+  const manifest = { units: {}, complete: false, recordedOn: body.currentDate };
+  const saved = {
+    ...body,
+    processedBattleIds: ['before'],
+    pendingBattleOutcomes: [outcome],
+    battleUnitManifests: { 'match-1': manifest, launched: manifest },
+  };
+  const next = campaignFromBackup({
+    saved,
+    current: {
+      ...saved,
+      processedBattleIds: ['before', 'match-1', 'launched', 'later'],
+      pendingBattleOutcomes: [],
+    },
+    nowIso: '2026-12-25T00:00:00.000Z',
+  });
+  expect(next.pendingBattleOutcomes).toEqual([outcome]);
+  expect(next.processedBattleIds).toEqual(['before', 'launched', 'later']);
+  expect(Object.keys(next.battleUnitManifests ?? {})).toEqual(['match-1']);
+  expect(next.battleCorrections).toMatchObject([
+    { lost: { battleIds: ['launched', 'later'], recountedBattleIds: [] } },
   ]);
 });

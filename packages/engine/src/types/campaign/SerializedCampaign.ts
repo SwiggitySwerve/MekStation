@@ -8,7 +8,7 @@
  * detection.
  */
 
-import type { IBattleCorrectionRecord } from '@/types/campaign/BattleCorrection';
+import type { CampaignGoneBack } from '@/types/campaign/BattleCorrection';
 import type { BattleResult } from '@/types/gameplay/BattleResult';
 import type { CampaignHouseRules } from '@/types/gameplay/HouseRules';
 import type { MechBuildConfig } from '@/utils/construction/constructionRules/types';
@@ -264,8 +264,8 @@ export interface SerializedCampaignBody {
   readonly rentedBays?: IRentedBays;
   /** Wrecks the employer offers money for, until the player chooses. */
   readonly battleLossOffers?: readonly IBattleLossOffer[];
-  /** Results the game master replaced after they had counted, oldest first. */
-  readonly battleCorrections?: readonly IBattleCorrectionRecord[];
+  /** Each time the campaign went back to an earlier save, oldest first. */
+  readonly battleCorrections?: readonly CampaignGoneBack[];
   /** Company morale state. */
   readonly moraleState?: MoraleState;
   /** Company morale transition history. */

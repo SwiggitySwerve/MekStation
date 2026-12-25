@@ -76,6 +76,7 @@ const PINNED_ROUTE_URLS: readonly string[] = [
   '/api/campaigns/[id]/launch-authority',
   '/api/campaigns/[id]/replica-sync',
   '/api/campaigns/[id]/rewind-preview',
+  '/api/campaigns/[id]/shared-log',
   '/api/campaigns/[id]/solo',
   '/api/campaigns/redeem',
   '/api/catalog',

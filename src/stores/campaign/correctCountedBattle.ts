@@ -1,5 +1,6 @@
 /**
- * Correcting a battle that has already counted, from the browser: save, let
+ * Going back to an earlier save, from the browser. Correcting a battle that
+ * has already counted: save, let
  * the server go back to the save before the battle, load that save and count
  * the corrected result. The rules are in
  * `packages/play/src/lib/campaign/battle/battleCorrection.ts`.
@@ -8,6 +9,10 @@ import type {
   IBattleCorrection,
   ICorrectableBattlesResponse,
 } from '@/types/campaign/BattleCorrection';
+import type {
+  ICampaignBackupInfo,
+  ICampaignBackupResponse,
+} from '@/types/campaign/CampaignBackup';
 
 import { usePilotStore } from '@/stores/usePilotStore';
 import { pilotAwardsSaved } from '@/stores/usePilotStore.api';
@@ -27,10 +32,14 @@ const REQUEST_TIMEOUT_MS = 30_000;
 const ANSWER_LOST =
   'The server gave no clear answer, so the campaign may have gone back already. Reload the page before you try again.';
 
-async function request<T>(campaignId: string, body?: unknown): Promise<T> {
+async function request<T>(
+  campaignId: string,
+  route: 'battle-corrections' | 'shared-log',
+  body?: unknown,
+): Promise<T> {
   const { campaign } = getCampaignStore().getState();
   const response = await fetch(
-    `/api/campaigns/${encodeURIComponent(campaignId)}/battle-corrections`,
+    `/api/campaigns/${encodeURIComponent(campaignId)}/${route}`,
     {
       headers: {
         // While a co-op session is open the server knows its host by this.
@@ -61,7 +70,7 @@ export async function loadCorrectableBattles(
 ): Promise<ICorrectableBattlesResponse> {
   const unsaved = await saveBeforeTrade();
   if (unsaved) throw new Error(unsaved);
-  return request(campaignId);
+  return request(campaignId, 'battle-corrections');
 }
 
 /**
@@ -80,21 +89,55 @@ export async function correctCountedBattle(
     readonly correction: IBattleCorrection;
   },
 ): Promise<string | null> {
-  // What the pilots got from the lost battles must not arrive after going back.
-  await usePilotStore.getState().loadPilots();
-  if (!(await syncCampaignPilotRecords()) || !(await pilotAwardsSaved()))
-    throw new Error("The pilots' records could not be saved. Try again.");
-  await request(campaignId, correction);
-  if (!(await useCampaignPersistenceStore.getState().loadCampaign(campaignId)))
-    return 'The campaign went back, but this page could not load it. Reload the page.';
-  forgetLostDays();
-  await usePilotStore.getState().loadPilots();
+  if (!(await goBack(campaignId, 'battle-corrections', correction)))
+    return NOT_LOADED;
   try {
     await settleQueuedBattles();
     return null;
   } catch (error) {
     return error instanceof Error ? error.message : String(error);
   }
+}
+
+const NOT_LOADED =
+  'The campaign went back, but this page could not load it. Reload the page.';
+
+/** Lets the server go back and loads what it went back to; false if it cannot. */
+async function goBack(
+  campaignId: string,
+  route: 'battle-corrections' | 'shared-log',
+  body: unknown,
+): Promise<boolean> {
+  // What the pilots got from the lost battles must not arrive after going back.
+  await usePilotStore.getState().loadPilots();
+  if (!(await syncCampaignPilotRecords()) || !(await pilotAwardsSaved()))
+    throw new Error("The pilots' records could not be saved. Try again.");
+  await request(campaignId, route, body);
+  if (!(await useCampaignPersistenceStore.getState().loadCampaign(campaignId)))
+    return false;
+  forgetLostDays();
+  await usePilotStore.getState().loadPilots();
+  return true;
+}
+
+/** The backup from before the campaign got its shared log, null without one. */
+export async function loadCampaignBackup(
+  campaignId: string,
+): Promise<ICampaignBackupInfo | null> {
+  const unsaved = await saveBeforeTrade();
+  if (unsaved) throw new Error(unsaved);
+  return (await request<ICampaignBackupResponse>(campaignId, 'shared-log'))
+    .backup;
+}
+
+/** Go back to that backup. Throws with a sentence when it did not work. */
+export async function restoreCampaignBackup(
+  campaignId: string,
+  baseVersion: number,
+): Promise<void> {
+  const body = { action: 'restore', baseVersion };
+  if (!(await goBack(campaignId, 'shared-log', body)))
+    throw new Error(NOT_LOADED);
 }
 
 /** Take the days that were lost out of this browser's activity log. */
