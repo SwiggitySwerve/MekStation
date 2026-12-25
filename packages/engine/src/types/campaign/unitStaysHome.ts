@@ -19,7 +19,7 @@
  * - an aircraft's safe thrust, by 2 for each engine hit, or by 1 on a small
  *   craft (Aero.java:477-481).
  * Limits saved without the value are not judged by it. A small craft takes six
- * engine hits (SmallCraft.java:809), but a battle here destroys it at three.
+ * engine hits (SmallCraft.java:809).
  * ProtoMechs (torso gone in MekHQ) cannot fight in a campaign, so they have no
  * record.
  *

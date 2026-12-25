@@ -17,6 +17,7 @@ import {
 import '@testing-library/jest-dom';
 import React from 'react';
 
+import { loadFactionForces } from '@/constants/scenario/rats/factionForces';
 import { useQuickGameStore } from '@/stores/useQuickGameStore';
 import { GameStatus, GamePhase } from '@/types/gameplay';
 import {
@@ -157,6 +158,8 @@ it('plays a Quick Game without quirks when the player says so', () => {
   expect(rules()).toEqual([]);
 });
 
+beforeAll(loadFactionForces);
+
 describe('ScenarioConfigStep — accessible controls and force summary', () => {
   beforeEach(() => {
     seedGameWithStep();
@@ -195,19 +198,23 @@ describe('ScenarioConfigStep — accessible controls and force summary', () => {
     );
   });
 
-  it('offers only the factions that have a unit list for the era', () => {
+  it('offers the factions of the era, Pirates and Mercenary first', () => {
     render(<ScenarioConfigStep />);
 
     const select = screen.getByRole('combobox', { name: 'Enemy Faction' });
-    expect(
-      within(select)
-        .getAllByRole('option')
-        .map((option) => option.textContent),
-    ).toEqual(['Lyran Commonwealth', 'Draconis Combine', 'Pirates']);
+    const names = within(select)
+      .getAllByRole('option')
+      .map((option) => option.textContent);
+    expect(names.slice(0, 2)).toEqual(['Pirates', 'Mercenary']);
+    expect(names.slice(2)).toEqual(
+      [...names.slice(2)].sort((a, b) => a!.localeCompare(b!, 'en')),
+    );
+    expect(names).toContain('Free Worlds League');
+    expect(names).not.toContain('Word of Blake');
   });
 
-  it('shows a stored faction without a unit list as the Pirates it is played as', () => {
-    useQuickGameStore.getState().setScenarioConfig({ enemyFaction: 'FWL' });
+  it('shows a stored faction the era does not have as the Pirates it is played as', () => {
+    useQuickGameStore.getState().setScenarioConfig({ enemyFaction: 'WOB' });
     render(<ScenarioConfigStep />);
 
     expect(
@@ -215,7 +222,7 @@ describe('ScenarioConfigStep — accessible controls and force summary', () => {
     ).toHaveDisplayValue('Pirates');
   });
 
-  it('counts a single player unit in the singular', () => {
+  it('counts a single player unit in the singular', async () => {
     render(<ScenarioConfigStep />);
 
     expect(screen.getByText(/^1 unit, 1,897 BV$/)).toBeInTheDocument();
@@ -234,7 +241,7 @@ describe('ScenarioConfigStep generates the selected scenario and opposing pilots
     jest.useRealTimers();
   });
 
-  function configureForce(unitCount: number, difficulty = 1) {
+  function configureForce(unitCount: number, difficulty = 1, unitBV = 432) {
     const game = useQuickGameStore.getState().game;
     if (!game) throw new Error('The test requires an active Quick Game.');
     const units = Array.from({ length: unitCount }, () =>
@@ -243,7 +250,7 @@ describe('ScenarioConfigStep generates the selected scenario and opposing pilots
         name: 'Locust LCT-1V',
         chassis: 'Locust',
         variant: 'LCT-1V',
-        bv: 432,
+        bv: unitBV,
         tonnage: 20,
         gunnery: 4,
         piloting: 5,
@@ -257,7 +264,7 @@ describe('ScenarioConfigStep generates the selected scenario and opposing pilots
         playerForce: {
           name: 'Player Force',
           units,
-          totalBV: unitCount * 432,
+          totalBV: unitCount * unitBV,
           totalTonnage: unitCount * 20,
         },
         scenarioConfig: {
@@ -269,9 +276,16 @@ describe('ScenarioConfigStep generates the selected scenario and opposing pilots
     });
   }
 
-  function generate() {
+  /** Presses Generate Scenario and lets the draw finish. */
+  async function press(): Promise<void> {
     fireEvent.click(screen.getByTestId('generate-scenario-btn'));
-    act(() => jest.runOnlyPendingTimers());
+    await act(async () => {
+      await jest.runOnlyPendingTimersAsync();
+    });
+  }
+
+  async function generate() {
+    await press();
     const { game, error, isLoading } = useQuickGameStore.getState();
     expect(error).toBeNull();
     expect(isLoading).toBe(false);
@@ -290,15 +304,15 @@ describe('ScenarioConfigStep generates the selected scenario and opposing pilots
     return slider;
   }
 
-  it('rejects the single 20-ton Elite half-difficulty empty force and allows a valid retry', () => {
-    configureForce(1, 0.5);
+  it('rejects the single 20-ton Elite half-difficulty empty force and allows a valid retry', async () => {
+    // Half of 200 BV buys nothing Pirates own; the whole of it would.
+    configureForce(1, 0.5, 200);
     render(<ScenarioConfigStep />);
     fireEvent.change(screen.getByTestId('quick-game-ai-tier-select'), {
       target: { value: 'Elite' },
     });
 
-    fireEvent.click(screen.getByTestId('generate-scenario-btn'));
-    act(() => jest.runOnlyPendingTimers());
+    await press();
 
     const failed = useQuickGameStore.getState();
     expect(failed.error).toMatch(/BV.*difficulty.*tier/i);
@@ -309,23 +323,22 @@ describe('ScenarioConfigStep generates the selected scenario and opposing pilots
     expect(failed.isLoading).toBe(false);
 
     fireEvent.change(difficultySlider(), { target: { value: '2' } });
-    const retried = generate();
+    const retried = await generate();
     expect(retried.opponent.units.length).toBeGreaterThan(0);
     expect(retried.game.step).toBe(QuickGameStep.Review);
   });
 
-  it('retains the previous valid scenario without advancing on a failed regeneration', () => {
-    configureForce(1, 2);
+  it('retains the previous valid scenario without advancing on a failed regeneration', async () => {
+    configureForce(1, 2, 200);
     render(<ScenarioConfigStep />);
     fireEvent.change(screen.getByTestId('quick-game-ai-tier-select'), {
       target: { value: 'Elite' },
     });
-    const previous = generate();
+    const previous = await generate();
     act(() => useQuickGameStore.getState().previousStep());
     fireEvent.change(difficultySlider(), { target: { value: '0.5' } });
 
-    fireEvent.click(screen.getByTestId('generate-scenario-btn'));
-    act(() => jest.runOnlyPendingTimers());
+    await press();
 
     const failed = useQuickGameStore.getState();
     expect(failed.game?.scenario).toBe(previous.scenario);
@@ -343,7 +356,7 @@ describe('ScenarioConfigStep generates the selected scenario and opposing pilots
     ['Breakthrough', 4, ScenarioObjectiveType.Breakthrough, 54321],
   ] as const)(
     'generates %s for %i selected player units',
-    (selection, unitCount, expectedObjective, seed) => {
+    async (selection, unitCount, expectedObjective, seed) => {
       jest.setSystemTime(seed);
       configureForce(unitCount);
       render(<ScenarioConfigStep />);
@@ -351,7 +364,7 @@ describe('ScenarioConfigStep generates the selected scenario and opposing pilots
         target: { value: selection },
       });
 
-      const { game, scenario } = generate();
+      const { game, scenario } = await generate();
 
       expect(game.scenarioConfig.scenarioType).toBe(selection);
       expect(scenario.template.objectiveType).toBe(expectedObjective);
@@ -364,11 +377,11 @@ describe('ScenarioConfigStep generates the selected scenario and opposing pilots
     },
   );
 
-  it('generates the visible Annihilation default without a selector change for four units', () => {
+  it('generates the visible Annihilation default without a selector change for four units', async () => {
     configureForce(4);
     render(<ScenarioConfigStep />);
 
-    const { scenario } = generate();
+    const { scenario } = await generate();
 
     expect(scenario.template.objectiveType).toBe(ScenarioObjectiveType.Destroy);
     expect(scenario.turnLimit).toBe(0);
@@ -381,14 +394,14 @@ describe('ScenarioConfigStep generates the selected scenario and opposing pilots
     ['Elite', 0.5, 2, 3, 4],
   ] as const)(
     'uses selected %s pilot skills even at difficulty %s',
-    (selection, difficulty, gunnery, piloting, unitCount) => {
+    async (selection, difficulty, gunnery, piloting, unitCount) => {
       configureForce(unitCount, difficulty);
       render(<ScenarioConfigStep />);
       fireEvent.change(screen.getByTestId('quick-game-ai-tier-select'), {
         target: { value: selection },
       });
 
-      const { game, scenario, opponent } = generate();
+      const { game, scenario, opponent } = await generate();
 
       expect(game.scenarioConfig.aiTier).toBe(selection);
       expect(scenario.opFor.units.length).toBeGreaterThan(0);
@@ -408,11 +421,11 @@ describe('ScenarioConfigStep generates the selected scenario and opposing pilots
     [4, 1.5],
   ] as const)(
     'uses the visible Regular default for %i units at difficulty %s without a selector change',
-    (unitCount, difficulty) => {
+    async (unitCount, difficulty) => {
       configureForce(unitCount, difficulty);
       render(<ScenarioConfigStep />);
 
-      const { scenario, opponent } = generate();
+      const { scenario, opponent } = await generate();
 
       expect(scenario.opFor.units.length).toBeGreaterThan(0);
       for (const unit of scenario.opFor.units) {

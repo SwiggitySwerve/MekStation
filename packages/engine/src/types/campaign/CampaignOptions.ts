@@ -177,6 +177,7 @@ export interface ICampaignOptions
   readonly contractBattleLossMultiplier?: number;
   readonly contractTransportMultiplier?: number;
   readonly contractSalvageMultiplier?: number;
+  readonly useNonNegotiableTerms?: boolean;
   readonly repaySalvageOverage?: boolean;
   readonly useClanSalvageClause?: boolean;
   /** A running contract makes parts harder or easier to find. */
@@ -326,8 +327,10 @@ export interface ICampaignOptions
 
   readonly trackFactionStanding: boolean;
   readonly regardChangeMultiplier: number;
-  /** Outlawed, the company may not travel through; absent means on. */
+  /** Outlaw status and war close systems to the company; absent means on. */
   readonly standingClosesSystems?: boolean;
+  /** A liked employer's command circuit shortens recharges; absent means on. */
+  readonly standingCommandCircuit?: boolean;
 
   readonly autoAwardConfig?: IAutoAwardConfig;
 

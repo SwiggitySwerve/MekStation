@@ -9,6 +9,8 @@ import type { ISoloOffer } from '@/types/campaign/SoloOperations';
 import { calculateTotalPayout } from '@/types/campaign/PaymentTerms';
 import { hashState } from '@/utils/events/hashUtils';
 
+import type { IContractCrew } from '../contracts/contractBase';
+
 import { generateAtBContracts } from '../contractMarket';
 import { deserializeRosterEntry } from '../persistence/rosterEntry';
 import { deserializeCampaignBody } from '../persistence/serializeCampaign';
@@ -17,6 +19,7 @@ import { createDailyRandom } from '../utils/campaignRng';
 
 export function soloContracts(
   body: SerializedCampaignBody,
+  pilots: IContractCrew['pilots'],
 ): readonly IContract[] {
   const campaign = deserializeCampaignBody(body);
   const round = body.rosterProjection?.missionCount ?? 0;
@@ -29,12 +32,12 @@ export function soloContracts(
     undefined,
     random,
     String,
-    // The server has no pilot vault: each entry's own record sets its pay.
+    // The same crew the contract market page counts: roster and vault.
     {
       entries: (body.rosterProjection?.pilots ?? []).map(
         deserializeRosterEntry,
       ),
-      pilots: new Map(),
+      pilots,
     },
   ).map((contract) => ({
     ...contract,

@@ -252,7 +252,6 @@ export class ScenarioGeneratorService {
         difficultyMultiplier: effectiveDifficulty,
         faction: config.faction,
         era: config.era,
-        year: config.year,
         unitTypeMix: {
           [UnitTypeCategory.BattleMech]: 100,
         },

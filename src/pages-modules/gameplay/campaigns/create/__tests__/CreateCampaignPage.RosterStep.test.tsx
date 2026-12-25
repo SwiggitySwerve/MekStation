@@ -16,6 +16,7 @@ const CATALOG: Record<string, readonly object[]> = {
       variant: 'Rifle',
       name: 'Foot Platoon Rifle',
       tonnage: 0,
+      year: 2400,
     },
   ],
   battlearmor: [
@@ -26,6 +27,16 @@ const CATALOG: Record<string, readonly object[]> = {
       variant: '(Sqd5)',
       name: 'Elemental (Sqd5)',
       tonnage: 5,
+      year: 2868,
+    },
+    {
+      id: 'elemental-later',
+      family: 'battlearmor',
+      chassis: 'Elemental',
+      variant: 'Later',
+      name: 'Elemental Later',
+      tonnage: 5,
+      year: 3069,
     },
   ],
 };
@@ -67,6 +78,7 @@ describe('CreateCampaignPage RosterStep', () => {
 
     render(
       <RosterStep
+        startDate="3025-01-01"
         selectedUnits={[
           {
             id: 'unit-existing',
@@ -99,6 +111,7 @@ describe('CreateCampaignPage RosterStep', () => {
       'custom-whm-6r-saved',
       'custom',
       3,
+      undefined,
     );
     expect(screen.getByTestId('roster-unit-unit-existing')).toHaveAttribute(
       'data-unit-ref',
@@ -126,6 +139,7 @@ describe('CreateCampaignPage RosterStep', () => {
 
     render(
       <RosterStep
+        startDate="3025-01-01"
         selectedUnits={[]}
         selectedPilots={[]}
         pilotAssignments={{}}
@@ -157,6 +171,7 @@ describe('CreateCampaignPage RosterStep', () => {
 
     render(
       <RosterStep
+        startDate="3025-01-01"
         selectedUnits={[]}
         selectedPilots={[]}
         pilotAssignments={{}}
@@ -206,6 +221,7 @@ describe('CreateCampaignPage RosterStep', () => {
         unitRef,
         'canonical',
         1,
+        expect.any(Number),
       );
     }
     await screen.findByText('No saved designs');
@@ -215,6 +231,7 @@ describe('CreateCampaignPage RosterStep', () => {
     const onAddTemplateUnit = jest.fn();
     render(
       <RosterStep
+        startDate="3025-01-01"
         selectedUnits={[]}
         selectedPilots={[]}
         pilotAssignments={{}}
@@ -244,6 +261,10 @@ describe('CreateCampaignPage RosterStep', () => {
       fireEvent.click(add);
       fireEvent.click(add);
     }
+    // Not built until 3069.
+    expect(
+      screen.queryByRole('button', { name: 'Add Elemental Later' }),
+    ).toBeNull();
 
     const platoon = [
       'Foot Platoon Rifle',
@@ -251,6 +272,7 @@ describe('CreateCampaignPage RosterStep', () => {
       'infantry:foot-rifle',
       'canonical',
       1,
+      2400,
     ];
     const squad = [
       'Elemental (Sqd5)',
@@ -258,6 +280,7 @@ describe('CreateCampaignPage RosterStep', () => {
       'battlearmor:elemental-sqd5',
       'canonical',
       1,
+      2868,
     ];
     expect(onAddTemplateUnit.mock.calls).toEqual([
       platoon,
@@ -272,6 +295,7 @@ describe('CreateCampaignPage RosterStep', () => {
     let fail = true;
     render(
       <RosterStep
+        startDate="3025-01-01"
         selectedUnits={[]}
         selectedPilots={[]}
         pilotAssignments={{}}
@@ -314,6 +338,7 @@ describe('CreateCampaignPage RosterStep', () => {
       'locust-lct-1v',
       'canonical',
       1,
+      2499,
     );
     expect(onAddTemplateUnit).toHaveBeenNthCalledWith(
       2,
@@ -322,15 +347,74 @@ describe('CreateCampaignPage RosterStep', () => {
       'custom-whm-6r-saved',
       'custom',
       undefined,
+      undefined,
     );
     expect(screen.getByText('Stock Templates')).toBeTruthy();
     expect(screen.getByText('1 saved design unavailable')).toBeTruthy();
+  });
+
+  it('offers only what is built by the start year, and names a chosen unit that is not', async () => {
+    const saved = (id: string, year?: number) => ({
+      id,
+      name: id,
+      tonnage: 50,
+      unitType: UnitType.BATTLEMECH,
+      currentVersion: 1,
+      year,
+    });
+    listSavedDesignsMock.mockResolvedValue([
+      saved('old-design', 2700),
+      saved('new-design', 3060),
+      saved('undated-design'),
+    ]);
+
+    render(
+      <RosterStep
+        startDate="2781-01-01"
+        onSelectTrade={noop}
+        selectedUnits={[
+          {
+            id: 'unit-late',
+            name: 'Marauder MAD-3R',
+            tonnage: 75,
+            year: 2819,
+          },
+        ]}
+        selectedPilots={[]}
+        pilotAssignments={{}}
+        onAddTemplateUnit={noop}
+        onRemoveUnit={noop}
+        onAddPilot={noop}
+        onRemovePilot={noop}
+        onAssignPilot={noop}
+      />,
+    );
+
+    expect(
+      await screen.findByRole('button', {
+        name: 'Add saved design old-design',
+      }),
+    ).toBeInTheDocument();
+    expect(
+      screen.getByRole('button', { name: 'Add saved design undated-design' }),
+    ).toBeInTheDocument();
+    expect(
+      screen.queryByRole('button', { name: 'Add saved design new-design' }),
+    ).toBeNull();
+    expect(screen.queryByTestId('add-unit-heavy-mech')).toBeNull();
+    expect(screen.getByTestId('add-unit-assault-mech')).toBeInTheDocument();
+    expect(
+      screen.getByText(
+        'Marauder MAD-3R is not built until 2819, so remove it or choose a later start date.',
+      ),
+    ).toBeInTheDocument();
   });
 
   it('asks only a reserve for a trade', () => {
     const onSelectTrade = jest.fn();
     render(
       <RosterStep
+        startDate="3025-01-01"
         selectedUnits={[{ id: 'mech', name: 'Locust LCT-1V', tonnage: 20 }]}
         selectedPilots={[
           { id: 'crew', name: 'MechWarrior 1' },

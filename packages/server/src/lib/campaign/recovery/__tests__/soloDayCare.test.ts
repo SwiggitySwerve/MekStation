@@ -20,7 +20,7 @@ import {
   saveProgress,
   twoUnitCompany,
 } from '@/lib/campaign/battle/__tests__/soloOperationsFixture';
-import { soloContracts } from '@/lib/campaign/battle/soloOffers';
+import { vaultSoloContracts } from '@/lib/campaign/battle/soloOperationReview';
 import { soloOperationDesk } from '@/lib/campaign/battle/soloOperations';
 import { MedicalSystem } from '@/lib/campaign/medical/medicalTypes';
 import { CampaignPilotStatus } from '@/types/campaign/CampaignPilotStatus';
@@ -66,7 +66,7 @@ function enroll(
     const roster = saved.rosterProjection!;
     const { soloDayCare: _soloDayCare, ...options } = saved.options;
     const [first] = roster.pilots;
-    const contract = soloContracts(saved)[0]!;
+    const contract = vaultSoloContracts(saved)[0]!;
     const pilots = roster.pilots.map((entry) =>
       entry.pilotId !== patient
         ? entry
