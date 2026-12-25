@@ -21,7 +21,7 @@ export function MissionHiddenControl({
     >
       <Select
         id="coop-hidden-information"
-        label="Hidden Information"
+        aria-label="Hidden Information"
         variant="compact"
         disabled={disabled}
         value={hidden}

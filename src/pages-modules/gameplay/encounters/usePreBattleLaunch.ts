@@ -172,6 +172,7 @@ export async function launchPreBattle(
       opponentForce,
       pilots,
       resolved: resolvedCampaign,
+      encounterId: linkage?.encounterId,
       mapConfig,
       gameConfig,
       reviewedRules: (id) =>

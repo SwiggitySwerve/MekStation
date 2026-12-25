@@ -45,6 +45,7 @@ import {
   resolveTierParameters,
 } from './AITierRegistry';
 import { priceWalls } from './AIWalls';
+import { turnToWayOut, withWayOut } from './AIWayOut';
 import { collectWeaponModes } from './AIWeaponModeSelector';
 import { applyHeatBudget, AttackAI } from './AttackAI';
 import {
@@ -79,6 +80,7 @@ import {
 } from './BotPlayerVolley';
 import { MoveAI } from './MoveAI';
 import { withBackwardWalks } from './MoveAI.movement';
+import { movementDeclared } from './movementDeclared';
 import { heatBudgetBeforeSinks, resolveEdge } from './RetreatAI';
 import { DEFAULT_BEHAVIOR } from './types';
 import { createVoluntaryGoProneEvent } from './voluntaryGoProne';
@@ -231,7 +233,7 @@ export class BotPlayer implements IAIPlayer {
 
   /** The move it makes, standing up for it first when it is prone. */
   private pickMove(
-    unit: IAIUnitState,
+    mover: IAIUnitState,
     grid: IHexGrid,
     capability: IMovementCapability,
     allUnits?: readonly IAIUnitState[],
@@ -239,9 +241,10 @@ export class BotPlayer implements IAIPlayer {
     advancedContext?: IAIAdvancedContext,
     movementContext?: IMovementCostContext,
   ): IMovementEvent | null {
-    if (unit.destroyed) {
+    if (mover.destroyed) {
       return null;
     }
+    const unit = withWayOut(mover, grid, capability, movementContext);
 
     // Per `add-ai-objective-awareness` (A3b) design D3: a capture- or
     // hold-role unit already standing ON its objective hex stays planted —
@@ -314,8 +317,9 @@ export class BotPlayer implements IAIPlayer {
         ...moveInputs,
       );
 
+    const ownMoves = movesOn(grid);
     const nonStationaryMoves = priceWalls(
-      movesOn(grid).filter(
+      ownMoves.filter(
         (m: IMove) =>
           m.destination.q !== unit.position.q ||
           m.destination.r !== unit.position.r,
@@ -325,7 +329,9 @@ export class BotPlayer implements IAIPlayer {
       movesOn,
     );
 
+    const turn = unit.isRetreating ? undefined : turnToWayOut(unit, ownMoves);
     if (nonStationaryMoves.length === 0) {
+      if (turn) return movementDeclared(unit, turn);
       if (
         this.behavior.voluntaryGoProneWhenStationary === true &&
         unit.prone !== true &&
@@ -396,23 +402,10 @@ export class BotPlayer implements IAIPlayer {
       goalDistance(missionGoal, unit.position) <
         goalDistance(missionGoal, selectedMove.destination)
     ) {
-      return null;
+      return turn ? movementDeclared(unit, turn) : null;
     }
 
-    return {
-      type: GameEventType.MovementDeclared,
-      payload: {
-        unitId: unit.unitId,
-        from: unit.position,
-        to: selectedMove.destination,
-        facing: selectedMove.facing,
-        movementType: selectedMove.movementType,
-        ...(selectedMove.backward ? { backward: true } : {}),
-        ...(selectedMove.avoidsBuildings ? { avoidsBuildings: true } : {}),
-        mpUsed: selectedMove.mpCost,
-        heatGenerated: selectedMove.heatGenerated,
-      },
-    };
+    return movementDeclared(unit, selectedMove);
   }
 
   /**

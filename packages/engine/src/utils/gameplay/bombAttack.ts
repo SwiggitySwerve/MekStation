@@ -32,10 +32,17 @@ import {
   BOMBS,
   bombingBlockedReason,
   bombsOf,
+  isFuelAir,
   type BombType,
   type IBombDrop,
 } from './aerospace/bombs';
+import {
+  fuelAirAftermath,
+  fuelAirShare,
+  killInfantryByFuelAir,
+} from './aerospace/fuelAirBomb';
 import { dropInferno } from './aerospace/infernoBomb';
+import { builtClass } from './buildingShelter';
 import { airborneTerrainFeaturesFromSession } from './combatAirborneTerrain';
 import { skillsInBattle } from './crewSeats';
 import { isMarkedFor } from './designatorMarkers';
@@ -332,7 +339,9 @@ export function unitsUnderMicroBomb(
 /**
  * The bomb goes off: woods and buildings first, then every unit from the front
  * or the back, in groups of 5; each trooper of a squad takes all of it
- * (TWGameManager.java:32093-32262, AreaEffectHelper.java:479-745).
+ * (TWGameManager.java:32093-32262, AreaEffectHelper.java:479-745). A building
+ * built light takes half as much again from a fuel-air bomb, and that bomb lights
+ * hexes, clears mines and kills infantry.
  */
 function explode<Log extends ICombatLog>(
   start: Log,
@@ -352,13 +361,21 @@ function explode<Log extends ICombatLog>(
     center,
     board(),
   );
+  const fuelAir = isFuelAir(type);
+  const share = fuelAir ? fuelAirShare(session) : 1;
+  const seared = new Set<string>();
   for (const place of bombBlast(type, center, board(), from)) {
-    const { hex, level, damage, toBuilding } = place;
+    const { hex, level, toBuilding } = place;
+    const damage = Math.ceil(place.damage * share);
     const ground = board().hexes.get(coordToKey(hex));
     if (!ground) continue;
     const features = terrainAt(board(), hex);
     const building = features.find((it) => it.type === TerrainType.Building);
     const step = level - ground.elevation;
+    const factor = building?.constructionFactor;
+    const builtLight =
+      factor !== undefined && builtClass(session.events, hex, factor) === 1;
+    const againstBuilding = fuelAir && builtLight ? 1.5 : 1;
     for (const kind of ['woods', 'ice', 'building'] as const) {
       const reached =
         kind === 'building'
@@ -370,7 +387,9 @@ function explode<Log extends ICombatLog>(
           grid: board(),
           hex,
           kind,
-          damage: damage * (kind === 'building' ? toBuilding : 2),
+          damage: Math.ceil(
+            damage * (kind === 'building' ? toBuilding * againstBuilding : 2),
+          ),
           attackerId: sourceId,
         });
       if (change)
@@ -413,8 +432,21 @@ function explode<Log extends ICombatLog>(
         { d6Roller, grid: board() },
       ).reduce(appendEvent, session);
     }
+    if (fuelAir && !seared.has(coordToKey(hex))) {
+      seared.add(coordToKey(hex));
+      session = fuelAirAftermath(session, hex, sourceId, board(), d6Roller);
+    }
   }
-  return session;
+  return fuelAir
+    ? killInfantryByFuelAir(
+        session,
+        center,
+        from ?? board().hexes.get(coordToKey(center))?.elevation ?? 0,
+        sourceId,
+        board(),
+        d6Roller,
+      )
+    : session;
 }
 
 /** The roll for a bomb. */
@@ -537,6 +569,7 @@ function burst<Log extends ICombatLog>(
 ): Log {
   const { roll, toHitNumber, hit, type, fell } = bomb;
   const landed = grid.hexes.has(coordToKey(fell)) ? fell : undefined;
+  const share = isFuelAir(type) ? fuelAirShare(start) : 1;
   const session = appendEvent(start, {
     ...createEventBase(
       start.id,
@@ -555,13 +588,13 @@ function burst<Log extends ICombatLog>(
       roll,
       toHitNumber,
       hit,
-      damage: landed ? shot.damage : 0,
+      damage: landed ? Math.ceil(shot.damage * share) : 0,
       heat: 0,
       shotsFired: 1,
       ...(!hit && landed ? { landed: { q: landed.q, r: landed.r } } : {}),
     },
   });
-  if (!landed) return session;
+  if (!landed || share === 0) return session;
   if (type === 'inferno')
     return dropInferno(
       session,

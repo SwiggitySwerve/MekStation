@@ -10,6 +10,7 @@ import {
   type IStartupAttemptPayload,
 } from '@/types/gameplay';
 
+import { withoutSpentPods } from '../aerospace/podWeapons';
 import { addPendingPod } from '../designatorMarkers';
 import { updateUnitState } from './unitStatePatch';
 
@@ -77,7 +78,7 @@ export function applyAmmoConsumed(
       return undefined;
     }
 
-    return {
+    return withoutSpentPods({
       ...unit,
       ammoState: {
         ...ammoState,
@@ -86,7 +87,7 @@ export function applyAmmoConsumed(
           remainingRounds: payload.roundsRemaining,
         },
       },
-    };
+    });
   });
 }
 

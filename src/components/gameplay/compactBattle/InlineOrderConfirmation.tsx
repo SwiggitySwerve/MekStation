@@ -9,6 +9,8 @@ interface IInlineOrderConfirmationProps {
   readonly title: string;
   readonly children?: React.ReactNode;
   readonly confirmLabel: string;
+  /** Nothing is lost by the order, so its button does not warn. */
+  readonly harmless?: boolean;
   readonly disabled?: boolean;
   readonly testId?: string;
   readonly onConfirm: () => void;
@@ -21,6 +23,7 @@ export function InlineOrderConfirmation({
   title,
   children,
   confirmLabel,
+  harmless = false,
   disabled,
   testId,
   onConfirm,
@@ -79,7 +82,7 @@ export function InlineOrderConfirmation({
           type="button"
           disabled={disabled}
           data-testid={testId && testId + '-confirm'}
-          className="border-tactical-danger bg-tactical-danger/15 text-tactical-danger focus-visible:outline-tactical-primary min-h-11 flex-auto rounded-md border px-2 py-1 font-semibold focus-visible:outline-2 disabled:opacity-50"
+          className={`${harmless ? 'border-tactical-primary bg-tactical-primary/15 text-tactical-primary' : 'border-tactical-danger bg-tactical-danger/15 text-tactical-danger'} focus-visible:outline-tactical-primary min-h-11 flex-auto rounded-md border px-2 py-1 font-semibold focus-visible:outline-2 disabled:opacity-50`}
           onClick={onConfirm}
         >
           {confirmLabel}

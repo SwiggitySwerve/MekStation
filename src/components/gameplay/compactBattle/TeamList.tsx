@@ -95,7 +95,7 @@ export function TeamList({
   return (
     <ul ref={list} className={styles.teamList} onKeyDown={onKeyDown}>
       {units.map((unit) => {
-        const { id, name, side } = unit;
+        const { id, name, side, playedBy } = unit;
         const status = deriveUnitStatus(id, queue, session.currentState.units);
         const summary = railStatusLabel(
           { status, prone: session.currentState.units[id]?.prone === true },
@@ -119,6 +119,7 @@ export function TeamList({
               aria-label={
                 (focused ? 'Show battlefield from ' : 'Focus on ') +
                 label +
+                (playedBy ? ', played by the computer' : '') +
                 ', ' +
                 summary
               }
@@ -131,6 +132,7 @@ export function TeamList({
               />
               <span>
                 {short ?? name}
+                {playedBy && ' (AI)'}
                 {pilot && (
                   <small className="text-text-theme-secondary block">
                     {pilot}

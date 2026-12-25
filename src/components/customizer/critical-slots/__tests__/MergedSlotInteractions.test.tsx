@@ -1,6 +1,7 @@
 import { fireEvent, render, screen } from '@testing-library/react';
 
 import { MechLocation } from '@/types/construction';
+import { EquipmentCategory } from '@/types/equipment';
 
 import { type SlotContent, slotsToCritEntries } from '../criticalSlotTypes';
 import { LocationGrid } from '../LocationGrid';
@@ -9,6 +10,7 @@ it('keeps every row in a merged block individually named, selectable, removable 
   const slots: SlotContent[] = Array.from({ length: 10 }, (_, index) => ({
     index,
     type: 'equipment',
+    category: EquipmentCategory.BALLISTIC_WEAPON,
     name: 'AC/20',
     equipmentId: 'ac20',
     totalSlots: 10,
