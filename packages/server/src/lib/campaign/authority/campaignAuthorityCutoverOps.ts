@@ -1,5 +1,5 @@
 /**
- * Operator-driven cutover and rollback for one campaign (task 5.7, D10).
+ * Operator-driven cutover and rollback for one campaign.
  *
  * The state machine, the parity gate and the rollback law all shipped in
  * 5.2/5.7 and all three are correct. What never existed is anything that

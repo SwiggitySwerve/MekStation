@@ -2,7 +2,7 @@
  * Repair Queue Builder Processor — day-pipeline integration
  *
  * Reads `pendingBattleOutcomes` and per-unit `unitCombatStates` from
- * the campaign (Wave 2 owns persistence of both), runs the pure
+ * the campaign, runs the pure
  * `buildTicketsFromUnitState` helper for every unit/outcome pair that
  * has not been processed yet, and persists the resulting tickets on
  * `campaign.repairQueue`.
@@ -12,8 +12,8 @@
  * also track processed `(matchId, unitId)` pairs implicitly by checking
  * existing ticket IDs before insertion.
  *
- * Phase: UNITS — runs alongside maintenance/repair work, after the
- * post-battle processor and the salvage processor (Sub-Branch 3a).
+ * Phase: MISSIONS - 10 — runs after the post-battle processor and the
+ * salvage processor.
  *
  * @module lib/campaign/processors/repairQueueBuilderProcessor
  */
@@ -40,9 +40,7 @@ import {
   subtractOutstandingRepairWork,
 } from '../repair/repairQueueBuilder.reconcile';
 
-// =============================================================================
 // Processor Implementation
-// =============================================================================
 
 /**
  * Build a Set of existing ticket IDs for fast idempotency lookup.
@@ -86,15 +84,12 @@ function processOutcomeUnit(
  * Day-pipeline processor: walks all pending outcomes, generates
  * tickets per unit, and appends them to `campaign.repairQueue`.
  *
- * Runs in DayPhase.UNITS (alongside repair/maintenance work). Wave 5
- * (final integration) may re-order relative to other Wave 2/3a/3b
- * processors: this one is order-tolerant as long as `unitCombatStates` is
- * populated by the time it runs.
+ * Runs at `DayPhase.MISSIONS - 10`. Order-tolerant as long as
+ * `unitCombatStates` is populated by the time it runs.
  */
 export const repairQueueBuilderProcessor: IDayProcessor = {
   id: 'repair-queue-builder',
-  // Per `wire-encounter-to-campaign-round-trip` Wave 5 spec
-  // ("Day Advancement Applies Pending Outcomes"): repair queue building
+  // Repair queue building
   // MUST run before `contractProcessor` so the contract panel can
   // reference the freshly-created tickets when computing closure costs.
   // Sit just after salvage (MISSIONS - 25) and before contracts at
@@ -142,7 +137,7 @@ export function processSettlementRepairQueue(
   campaign: ICampaign,
   date: Date,
 ): IDayProcessorResult {
-  // Per `wire-encounter-to-campaign-round-trip`: the canonical source
+  // The canonical source
   // is `recentlyAppliedOutcomes` (postBattleProcessor stages outcomes
   // here as it drains the pending queue). Fall back to the raw queue
   // for defensive cases where postBattle didn't run first.

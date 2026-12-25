@@ -225,9 +225,7 @@ export function resolveLargeAerospaceChassisFact(params: {
   }
 }
 
-// ---------------------------------------------------------------------------
 // Pinned System TechAdvancement specs (MegaMek 48fcb2f64)
-// ---------------------------------------------------------------------------
 
 /** `Engine.STANDARD_FUSION_TA` (`Engine.java:808-813`) for placeholder `new Engine(400, 0, 0)`. */
 export const TA_PLACEHOLDER_ENGINE = buildSystemFact({

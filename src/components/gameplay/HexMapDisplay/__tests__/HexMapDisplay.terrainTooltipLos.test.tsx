@@ -20,6 +20,7 @@ describe('terrain tooltip line of sight', () => {
     [[[TerrainType.Clear, 0]], 'LOS: clear'],
     [[[TerrainType.LightWoods, 1]], 'LOS: +1 woods/smoke (blocks at 3)'],
     [[[TerrainType.HeavyWoods, 1]], 'LOS: +2 woods/smoke (blocks at 3)'],
+    [[[TerrainType.Jungle, 3]], 'LOS: +3 woods/smoke (blocks at 3)'],
     [
       [
         [TerrainType.LightWoods, 1],

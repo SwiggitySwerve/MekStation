@@ -1,12 +1,11 @@
 /**
  * IMatchStore — pluggable match persistence contract.
  *
- * Wave 1 ships an `InMemoryMatchStore` that satisfies this interface so
- * the rest of the multiplayer stack can be built and tested without a
- * production database. A future change (out of scope for Phase 4) swaps
- * in SQLite / Postgres / Redis. The contract is deliberately small and
- * async so that future implementations can be transactional /
- * network-backed without leaking persistence details into callers.
+ * `InMemoryMatchStore` satisfies this interface so the rest of the
+ * multiplayer stack can be built and tested without a production
+ * database. The contract is deliberately small and async so that
+ * implementations can be transactional / network-backed without leaking
+ * persistence details into callers.
  *
  * Key invariants:
  *   - `appendEvent` is all-or-nothing: a sequence collision MUST throw
@@ -54,9 +53,7 @@ import type { PilotAbilityProjection } from '@/utils/gameplay/pilotAbilityProjec
 
 import type { IMatchJournalAuthorityStarted } from './matchJournalAuthority';
 
-// =============================================================================
 // Match metadata
-// =============================================================================
 
 /**
  * Match lifecycle states, `lobby` -> `active` -> `completed`. The union and
@@ -66,9 +63,8 @@ import type { IMatchJournalAuthorityStarted } from './matchJournalAuthority';
 export type { MatchStatus };
 
 /**
- * Player <-> side assignment. Wave 1 keeps this simple — Wave 3b's
- * `add-multiplayer-lobby-and-matchmaking-2-8` extends with full
- * `IMatchSeat` (team, ready flag, AI vs human kind, etc.).
+ * Player <-> side assignment. The full seat record (team, ready flag, AI
+ * vs human kind, etc.) is `IMatchSeat`.
  */
 export interface ISideAssignment {
   readonly playerId: string;
@@ -199,11 +195,11 @@ export interface IMatchMeta {
   readonly updatedAt: string;
   readonly config: IMatchConfig;
   /**
-   * Wave 3b additions — lobby/matchmaking. `roomCode` is the 6-char
-   * shareable invite code (case-insensitive); `layout` drives seat
-   * generation; `seats` is the live lobby state. Optional on the
-   * interface so Wave 1 fixtures stay backwards-compatible, but
-   * Wave 3b match creation always populates them.
+   * Lobby/matchmaking fields. `roomCode` is the 6-char shareable invite
+   * code (case-insensitive); `layout` drives seat generation; `seats` is
+   * the live lobby state. Optional on the interface so older fixtures
+   * stay backwards-compatible, but lobby match creation always populates
+   * them.
    */
   readonly roomCode?: string;
   readonly layout?: TeamLayout;
@@ -268,9 +264,7 @@ export type MatchMetaUpdateResult =
   | { readonly kind: 'applied'; readonly meta: IMatchMeta }
   | { readonly kind: 'conflict'; readonly meta: IMatchMeta };
 
-// =============================================================================
 // Durable publication outbox
-// =============================================================================
 
 /**
  * One durable publication record: "this committed event has not yet
@@ -344,9 +338,7 @@ export interface IPublicationOutboxStore {
   ): Promise<void>;
 }
 
-// =============================================================================
 // Terminal combat outcome outbox
-// =============================================================================
 
 /**
  * The durable combat-to-campaign authority boundary. The canonical outcome
@@ -363,8 +355,8 @@ export interface IMatchCombatOutcomeOutbox {
 }
 
 /**
- * Narrow store port used by post-verify and restart outcome publication
- * (umbrella task 13.1). Optional on `IMatchStore` like `appendCommandBatch`;
+ * Narrow store port used by post-verify and restart outcome publication.
+ * Optional on `IMatchStore` like `appendCommandBatch`;
  * capable stores write `batch.combatOutcome` in that same transaction, then
  * expose only read/mark operations to publication.
  */
@@ -386,9 +378,7 @@ export function hasCombatOutcomeOutbox(
   );
 }
 
-// =============================================================================
 // History-rebuild admission
-// =============================================================================
 
 /**
  * Narrow store port answering one question about a match's authoritative
@@ -445,9 +435,7 @@ export function hasPublicationOutbox(
   );
 }
 
-// =============================================================================
 // Per-viewer delivery mapping
-// =============================================================================
 
 /**
  * One slot in a viewer's delivery record. `deliverySequence` is the
@@ -517,9 +505,7 @@ export function hasViewerDeliveryAcknowledgementStore(
   );
 }
 
-// =============================================================================
 // Errors
-// =============================================================================
 
 /**
  * Thrown when an `appendEvent` call uses a sequence number that already
@@ -563,10 +549,6 @@ export class MatchNotFoundError extends Error {
 export function isMatchNotFound(error: unknown): error is MatchNotFoundError {
   return error instanceof Error && error.name === 'MatchNotFoundError';
 }
-
-// =============================================================================
-// Interface
-// =============================================================================
 
 export type JournalBatchRecovery =
   | { readonly kind: 'unchanged' | 'recovered' }
@@ -650,7 +632,7 @@ export interface IMatchStore
   getMatchMeta(matchId: string): Promise<IMatchMeta>;
 
   /**
-   * Wave 3b: resolve a 6-char invite room code to the underlying
+   * Resolve a 6-char invite room code to the underlying
    * match meta. Returns `null` if no match has that code (or the
    * match's `roomCode` was cleared on launch). Implementations MUST
    * normalise input to upper-case and ignore separator characters
@@ -689,8 +671,7 @@ export interface IMatchStore
    * Enumerate the metadata of every match the store currently tracks,
    * optionally filtered by `status`.
    *
-   * Added by `add-matchmaking-and-spectator` (M3, design D2): the
-   * joinable-lobby query reads `status: 'lobby'` matches and the
+   * The joinable-lobby query reads `status: 'lobby'` matches and the
    * spectatable-match query reads `status: 'active'` matches through
    * this one method. No separate index structure is introduced — the
    * durable store already keeps a `status` column index, and the
@@ -701,8 +682,7 @@ export interface IMatchStore
   }): Promise<readonly IMatchMeta[]>;
 
   /**
-   * Append one command's events as a single atomic, contiguous batch
-   * (adopt-combat-event-journal-authority PR 1).
+   * Append one command's events as a single atomic, contiguous batch.
    *
    * OPTIONAL on the interface so a store can be adapted without every
    * implementation moving at once - the capability is a structural flag
@@ -722,8 +702,7 @@ export interface IMatchStore
 
   /**
    * Mirror a freshly created match's opening events into the journal so
-   * the stream has a head before any command batch commits (task 1.7
-   * preparation, S7-a).
+   * the stream has a head before any command batch commits.
    *
    * WHY IT IS A SEPARATE ENTRY POINT. The opening events are persisted
    * one at a time through `appendEvent`, which is not the batch
@@ -824,6 +803,4 @@ export interface IMatchStore
   listPendingOutcomeMatchIds?(): Promise<readonly string[]>;
 }
 
-// =============================================================================
 // Factory type (so production stores can swap in transparently)
-// =============================================================================

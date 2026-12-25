@@ -221,14 +221,16 @@ describe('CampaignReplicaSyncClient & campaignSyncUxState exhaustive BFS model c
               [5, 3],
               [5, 5],
             ] as const) {
-              inputs.push({
-                connection,
-                refusedReason,
-                awaitingRebaseline,
-                deliveredSequence,
-                appliedSequence,
-                joinCompleted,
-              });
+              for (const gmAway of [false, true])
+                inputs.push({
+                  connection,
+                  gmAway,
+                  refusedReason,
+                  awaitingRebaseline,
+                  deliveredSequence,
+                  appliedSequence,
+                  joinCompleted,
+                });
             }
           }
         }
@@ -244,6 +246,8 @@ describe('CampaignReplicaSyncClient & campaignSyncUxState exhaustive BFS model c
         expect(posture.state).toBe('resyncing');
       } else if (input.connection === 'disconnected') {
         expect(posture.state).toBe('retrying');
+      } else if (input.gmAway) {
+        expect(posture.state).toBe('paused');
       } else if (input.connection === 'connecting' || !input.joinCompleted) {
         expect(posture.state).toBe('catching-up');
       } else if (input.appliedSequence < input.deliveredSequence) {

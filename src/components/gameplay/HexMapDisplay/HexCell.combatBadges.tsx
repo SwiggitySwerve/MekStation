@@ -78,6 +78,8 @@ function formatLOSBlockerTerrainLabel(
     case TerrainType.LightWoods:
     case TerrainType.HeavyWoods:
       return 'WDS';
+    case TerrainType.Jungle:
+      return 'JGL';
     case TerrainType.Smoke:
       return 'SMK';
     default:

@@ -14,9 +14,7 @@ import type { ICampaignRosterEntry } from '@/types/campaign/CampaignRosterEntry'
 import type { IXPAwardEvent } from '@/types/campaign/progression/progressionTypes';
 import type { IPilot } from '@/types/pilot/PilotInterfaces';
 
-// =============================================================================
 // Scenario XP
-// =============================================================================
 
 /**
  * Awards XP for scenario participation.
@@ -44,9 +42,7 @@ export function awardScenarioXP(
   };
 }
 
-// =============================================================================
 // Kill XP
-// =============================================================================
 
 /**
  * XP for a pilot's kills: `killXPAward` for every `killsForXP`-th kill of the
@@ -75,9 +71,7 @@ export function awardKillXP(
   };
 }
 
-// =============================================================================
 // Battle XP
-// =============================================================================
 
 /**
  * What one applied battle adds to a player's crew member; the post-battle
@@ -98,9 +92,7 @@ export function battleXP(
   return (scenario?.amount ?? 0) + (kill?.amount ?? 0);
 }
 
-// =============================================================================
 // Vocational XP
-// =============================================================================
 
 /**
  * Awards XP for vocational training.
