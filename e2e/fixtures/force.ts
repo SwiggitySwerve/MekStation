@@ -14,17 +14,6 @@ export type ForceType =
   | 'custom';
 
 /**
- * Force position enum values
- */
-export type ForcePosition =
-  | 'commander'
-  | 'executive'
-  | 'lead'
-  | 'member'
-  | 'scout'
-  | 'fire_support';
-
-/**
  * Options for creating a test force
  */
 export interface TestForceOptions {
@@ -38,17 +27,6 @@ export interface TestForceOptions {
   parentId?: string;
   /** Force description */
   description?: string;
-}
-
-/**
- * Assignment to add to a force
- */
-export interface TestAssignment {
-  pilotId: string | null;
-  unitId: string | null;
-  position: ForcePosition;
-  slot: number;
-  notes?: string;
 }
 
 /**
@@ -129,66 +107,6 @@ export async function createTestLance(
     forceType: 'lance',
     affiliation,
   });
-}
-
-/**
- * Creates a star (5-unit Clan force) with default values.
- *
- * @param page - Playwright page object
- * @param name - Star name
- * @param affiliation - Force affiliation (typically a Clan)
- * @returns The created force ID or null
- */
-export async function createTestStar(
-  page: Page,
-  name?: string,
-  affiliation?: string,
-): Promise<string | null> {
-  return createTestForce(page, {
-    name: name || `Test Star ${Date.now()}`,
-    forceType: 'star',
-    affiliation,
-  });
-}
-
-/**
- * Creates a company (3 lances/12 units) with child lances.
- *
- * @param page - Playwright page object
- * @param companyName - Company name
- * @param lanceNames - Names for the 3 child lances
- * @returns Object with company ID and lance IDs
- */
-export async function createTestCompany(
-  page: Page,
-  companyName: string,
-  lanceNames: [string, string, string] = [
-    'Alpha Lance',
-    'Beta Lance',
-    'Gamma Lance',
-  ],
-): Promise<{ companyId: string | null; lanceIds: (string | null)[] }> {
-  const companyId = await createTestForce(page, {
-    name: companyName,
-    forceType: 'company',
-    description: 'E2E test company with 3 lances',
-  });
-
-  if (!companyId) {
-    return { companyId: null, lanceIds: [] };
-  }
-
-  const lanceIds: (string | null)[] = [];
-  for (const lanceName of lanceNames) {
-    const lanceId = await createTestForce(page, {
-      name: lanceName,
-      forceType: 'lance',
-      parentId: companyId,
-    });
-    lanceIds.push(lanceId);
-  }
-
-  return { companyId, lanceIds };
 }
 
 /**
@@ -281,38 +199,6 @@ export async function assignPilotAndUnit(
     },
     { assignmentId, pilotId, unitId },
   );
-}
-
-/**
- * Clears an assignment slot.
- *
- * @param page - Playwright page object
- * @param assignmentId - The assignment slot ID to clear
- * @returns True if successful
- */
-export async function clearAssignment(
-  page: Page,
-  assignmentId: string,
-): Promise<boolean> {
-  return page.evaluate(async (id) => {
-    const stores = (
-      window as unknown as {
-        __ZUSTAND_STORES__?: {
-          force?: {
-            getState: () => {
-              clearAssignment: (id: string) => Promise<boolean>;
-            };
-          };
-        };
-      }
-    ).__ZUSTAND_STORES__;
-
-    if (!stores?.force) {
-      throw new Error('Force store not exposed');
-    }
-
-    return stores.force.getState().clearAssignment(id);
-  }, assignmentId);
 }
 
 /**

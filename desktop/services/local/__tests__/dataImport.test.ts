@@ -236,6 +236,78 @@ describe('data import', () => {
     expect(units(path.join(mine, 'previous-data'))).toEqual([{ id: 'locust' }]);
   });
 
+  /** A replay library holding these files, each with its owner's name. */
+  async function saveReplays(userData: string, names: readonly string[]) {
+    for (const name of names) {
+      const file = path.join(userData, 'simulation-reports', name);
+      await fs.mkdir(path.dirname(file), { recursive: true });
+      await fs.writeFile(file, path.basename(userData));
+    }
+  }
+
+  const COPIED_LIST = 'older-replays-copied.json';
+
+  it('replaces the replays, keeps the old ones aside and can go back', async () => {
+    const from = await profile('from', 'atlas', 's');
+    const exported = [
+      'replay-index.json',
+      path.join('quick', 'theirs.jsonl'),
+      path.join('games', '2026-05-01T10-00-00', 'swarm_1.jsonl'),
+    ];
+    await saveReplays(from, [
+      ...exported,
+      COPIED_LIST,
+      'replay-index.json.tmp',
+    ]);
+    await exportUserData(sourcesOf(from), zip);
+    const mine = await profile('mine', 'locust', 's');
+    await saveReplays(mine, [
+      'replay-index.json',
+      path.join('quick', 'mine.jsonl'),
+      COPIED_LIST,
+    ]);
+    const library = path.join(mine, 'simulation-reports');
+    const before = await snapshot(library);
+
+    const staged = await stageImport(zip, stagingOf(mine), {
+      versionRefusal: anyVersion,
+    });
+    expect(staged.counts.replays).toBe(2);
+    expect((await countStored(mine)).replays).toBe(1);
+    const journal = await journalFor(mine);
+    await swapIn(mine, journal);
+
+    const text = (name: string) => Buffer.from(name).toString('base64');
+    const after = {
+      ...Object.fromEntries(exported.map((name) => [name, text('from')])),
+      // What this computer already copied is not copied again.
+      [COPIED_LIST]: text('mine'),
+    };
+    expect(await snapshot(library)).toEqual(after);
+    expect(
+      await snapshot(path.join(mine, 'previous-data', 'simulation-reports')),
+    ).toEqual(before);
+    // A second run after a crash changes nothing.
+    await swapIn(mine, journal);
+    expect(await snapshot(library)).toEqual(after);
+
+    await swapBack(mine, journal);
+    expect(await snapshot(library)).toEqual(before);
+  });
+
+  it('leaves the replays alone when the file holds none', async () => {
+    const from = await profile('from', 'atlas', 's');
+    await exportUserData(sourcesOf(from), zip);
+    const mine = await profile('mine', 'locust', 's');
+    await saveReplays(mine, [path.join('quick', 'mine.jsonl')]);
+
+    await stageImport(zip, stagingOf(mine), { versionRefusal: anyVersion });
+    await swapIn(mine, await journalFor(mine));
+
+    expect(units(mine)).toEqual([{ id: 'atlas' }]);
+    expect((await countStored(mine)).replays).toBe(1);
+  });
+
   it('keeps the keys of friends for a game both sides hold', async () => {
     // The same game on both sides, as after playing on from an export.
     const from = await profile('from', 'atlas', 's');
@@ -316,6 +388,11 @@ describe('data import', () => {
     `files/desktop-settings-${'a'.repeat(32)}.json`,
     'files/.metadata/index.json',
     'databases/other.db',
+    'replays/../escape.txt',
+    'replays/quick/../../escape.jsonl',
+    'replays/quick/nul.jsonl',
+    'replays/quick/notes.txt',
+    'replays/older-replays-copied.json',
     'surprise.txt',
   ])('refuses the entry %s and changes nothing', async (name) => {
     const mine = await profile('mine', 'locust', 's');

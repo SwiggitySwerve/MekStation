@@ -7,7 +7,6 @@ import type { IViolation } from '../invariants/types';
 import type { IDetectorConfig } from './types';
 
 import { HeatSuicideDetector } from '../detectors/HeatSuicideDetector';
-import { KeyMomentDetector } from '../detectors/KeyMomentDetector';
 import { LongGameDetector } from '../detectors/LongGameDetector';
 import { NoProgressDetector } from '../detectors/NoProgressDetector';
 import { PassiveUnitDetector } from '../detectors/PassiveUnitDetector';
@@ -94,10 +93,6 @@ export function buildAnomalyBattleState(state: IGameState): AnomalyBattleState {
     side: unit.side,
   }));
   return { units };
-}
-
-export function createKeyMomentDetector(): KeyMomentDetector {
-  return new KeyMomentDetector();
 }
 
 export function createAnomalyDetectors(): IAnomalyDetectors {

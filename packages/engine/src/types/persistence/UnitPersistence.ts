@@ -98,14 +98,7 @@ export interface ICreateUnitRequest {
   readonly notes?: string;
 }
 
-/**
- * Update unit request
- *
- * Note: `data` is intentionally typed as Record<string, unknown> because:
- * - It represents a serialized unit from various sources
- * - The actual structure varies by unit type
- * - Runtime validation is performed before persisting
- */
+/** Update unit request */
 export interface IUpdateUnitRequest {
   /** Serialized unit data (ISerializedUnit) - validated at runtime */
   readonly data: Record<string, unknown>;
@@ -178,10 +171,6 @@ export interface ICloneNameSuggestion {
  * - Format must remain flexible for backward/forward compatibility
  * - Strict validation happens during the import process
  * - Type safety is enforced at the service layer, not the file format layer
- *
- * Persistence keeps a dedicated alias because `src/types/index.ts`
- * namespaces the persistence barrel (`export * as persistence`) to avoid
- * collision with the typed `unit` re-exports at the top-level barrel.
  */
 export type ISerializedUnitEnvelope = ISerializedUnitEnvelopeGeneric<
   Record<string, unknown>
