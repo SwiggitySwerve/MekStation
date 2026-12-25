@@ -37,6 +37,7 @@ import { prepareWeaponSight } from '@/utils/gameplay/weaponSight';
 import type { IAIUnitState, IWeapon } from './types';
 
 import { weaponAsFiredAt } from './AILoadedWeapon';
+import { targetsToMark } from './AITagMarks';
 
 interface IAIIndirectSight {
   readonly penalty: number;
@@ -108,13 +109,15 @@ export function withAttackSight(
     attacker.unitId
   ];
   const narcRule = narcHelpsToHit(optionalRules);
+  const marks = targetsToMark(attacker, targets, currentState, events);
   const calledRule = optionalRules?.includes(CALLED_SHOTS) === true;
   const shooter =
     firingFacts ||
     environmentalConditions ||
     currentState.rangedRules ||
     narcRule ||
-    calledRule
+    calledRule ||
+    marks
       ? {
           ...attacker,
           ...(currentState.rangedRules && {
@@ -122,6 +125,7 @@ export function withAttackSight(
           }),
           ...(environmentalConditions && { environmentalConditions }),
           ...(narcRule && { narcHelpsToHit: true }),
+          ...(marks && { targetsToMark: marks }),
           ...(calledRule && { calledShots: true }),
           ...(firingFacts && { firingFacts }),
         }

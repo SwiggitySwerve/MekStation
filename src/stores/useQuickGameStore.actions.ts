@@ -8,12 +8,19 @@ import {
   createMinimalGrid,
 } from '@/engine/GameEngine.helpers';
 import { persistInteractiveLaunchRecoveryLog } from '@/engine/InteractiveSession.persistence';
+import { asFought } from '@/lib/quick-game/quickGameAsFought';
+import { withConvoyRoad } from '@/lib/quick-game/quickGameConvoyRoad';
 import {
   quickGameConditions,
   quickGameMinefields,
+  quickGameRules,
   quickGameOpponentForce,
   quickGameScenarioRequest,
 } from '@/lib/quick-game/quickGameOpponent';
+import {
+  quickGameMission,
+  quickGameScenario,
+} from '@/lib/quick-game/quickGameScenarios';
 import { scenarioGenerator } from '@/services/generators';
 import { useGameplayStore } from '@/stores/useGameplayStore';
 import {
@@ -51,7 +58,14 @@ function createEngineForQuickGame(
 ): { engine: GameEngine; gameUnits: readonly IGameUnit[] } {
   const mapRadius = game.scenario?.mapPreset.radius ?? 7;
   const grid = game.scenario?.generatedMap
-    ? createGridFromGeneratedMap(mapRadius, game.scenario.generatedMap)
+    ? createGridFromGeneratedMap(
+        mapRadius,
+        withConvoyRoad(
+          game.scenario.generatedMap,
+          mapRadius,
+          game.scenarioConfig,
+        ),
+      )
     : undefined;
 
   const seed = seedOverride ?? Date.now();
@@ -61,7 +75,8 @@ function createEngineForQuickGame(
     turnLimit: game.scenario?.turnLimit,
     grid,
     environmentalConditions: quickGameConditions(game),
-    optionalRules: game.scenarioConfig.optionalRules,
+    optionalRules: quickGameRules(game),
+    mission: quickGameMission(game),
     minefields: quickGameMinefields(
       game,
       grid ?? createMinimalGrid(mapRadius),
@@ -88,14 +103,17 @@ type GetFn = () => QuickGameStore;
 type AdaptedQuickGameUnits = Awaited<ReturnType<typeof adaptUnits>>;
 
 interface QuickGameBattleSetup {
+  /** The game as fought, with a convoy's trucks and the reinforcements. */
+  readonly game: IQuickGameInstance;
   readonly playerAdapted: AdaptedQuickGameUnits;
   readonly opponentAdapted: AdaptedQuickGameUnits;
   readonly gameUnits: IGameUnit[];
 }
 
 async function prepareQuickGameBattle(
-  game: IQuickGameInstance,
+  setupGame: IQuickGameInstance,
 ): Promise<QuickGameBattleSetup> {
+  const game = asFought(setupGame);
   const playerAdapted = await adaptUnits(
     game.playerForce.units,
     GameSide.Player,
@@ -106,6 +124,7 @@ async function prepareQuickGameBattle(
   );
 
   return {
+    game,
     playerAdapted,
     opponentAdapted,
     gameUnits: [
@@ -127,6 +146,9 @@ function buildGameUnits(
     pilotRef: unit.pilotName ?? 'Unknown',
     gunnery: unit.gunnery,
     piloting: unit.piloting,
+    ...(unit.arrivesOnTurn === undefined
+      ? {}
+      : { arrivesOnTurn: unit.arrivesOnTurn }),
   }));
 }
 
@@ -185,9 +207,15 @@ export function createScenarioActions(
       void drawFor(
         game.id,
         (game) => {
-          const scenario = scenarioGenerator.generate(
+          const drawn = scenarioGenerator.generate(
             quickGameScenarioRequest(game, Date.now()),
           );
+          // A mission is named as the setup names it (Convoy Raid shares the
+          // escort scenario).
+          const { label, mission } = quickGameScenario(game.scenarioConfig);
+          const scenario = mission
+            ? { ...drawn, template: { ...drawn.template, name: label } }
+            : drawn;
           const opponentForce = quickGameOpponentForce(scenario.opFor);
           const generatedGame = { ...game, scenario, opponentForce };
           return hasReadyQuickGameForces(generatedGame)
@@ -252,7 +280,7 @@ export function createBattleActions(
         const setup = await prepareQuickGameBattle(game);
         const { playerAdapted, opponentAdapted } = setup;
         const { engine, gameUnits } = createEngineForQuickGame(
-          game,
+          setup.game,
           setup,
           seedOverride,
         );
@@ -267,7 +295,7 @@ export function createBattleActions(
         set({
           game: {
             ...completeQuickGame(
-              game,
+              setup.game,
               quickGameWinner(session.currentState.result?.winner),
               session.currentState.result?.reason ?? 'Battle concluded',
               new Date().toISOString(),
@@ -304,7 +332,7 @@ export function createBattleActions(
         const setup = await prepareQuickGameBattle(game);
         const { playerAdapted, opponentAdapted } = setup;
         const { engine, gameUnits } = createEngineForQuickGame(
-          game,
+          setup.game,
           setup,
           seedOverride,
         );
@@ -324,7 +352,7 @@ export function createBattleActions(
 
         set({
           game: {
-            ...game,
+            ...setup.game,
             status: GameStatus.Active,
             step: QuickGameStep.Playing,
             activeTacticalSession: {
@@ -363,7 +391,7 @@ export function createBattleActions(
         const setup = await prepareQuickGameBattle(game);
         const { playerAdapted, opponentAdapted } = setup;
         const { engine, gameUnits } = createEngineForQuickGame(
-          game,
+          setup.game,
           setup,
           seedOverride,
         );
@@ -379,7 +407,7 @@ export function createBattleActions(
 
         set({
           game: {
-            ...game,
+            ...setup.game,
             status: GameStatus.Active,
             step: QuickGameStep.Playing,
             turn: 1,

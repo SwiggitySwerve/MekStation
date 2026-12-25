@@ -11,7 +11,7 @@ import {
   chooseGearOrders,
   type GearOrder,
 } from '@/simulation/ai/AISwitchedGear';
-import { hasReachedEdge } from '@/simulation/ai/RetreatAI';
+import { homingGunsLast } from '@/simulation/ai/AITagMarks';
 import {
   GamePhase,
   type GameSide,
@@ -39,6 +39,7 @@ import {
 } from '@/utils/gameplay/gameSessionCore';
 import { declareHexAttack } from '@/utils/gameplay/hexAttack';
 import { isSmallUnit } from '@/utils/gameplay/infantry/identity';
+import { hasReachedEdge } from '@/utils/gameplay/mapEdge';
 import { gridWithUnitOccupants } from '@/utils/gameplay/movement/occupancy';
 import { resolveRuntimeMovementCapability } from '@/utils/gameplay/movement/runtimeCapability';
 import {
@@ -52,6 +53,7 @@ import { entryAt } from '@/utils/indexed';
 
 import type { IAntiMekOrder } from './aiLegAttack';
 
+import { withArtilleryOrder } from './aiArtillery';
 import { declareAuthoritativeAIAttack } from './aiAttackDeclaration';
 import { chooseAIBombing } from './aiBombing';
 import { giveGearOrder } from './aiGearOrders';
@@ -137,8 +139,9 @@ function runInteractiveSessionMovementAI(
 ): void {
   let session = context.getSession();
   const setSession = (next: IGameSession): void => {
-    session = next;
     context.setSession(next);
+    // The commit may have added events of its own.
+    session = context.getSession();
   };
 
   for (const [unitId, unit, unitSide] of sortedEntries) {
@@ -318,11 +321,15 @@ function runInteractiveSessionWeaponAI(
 ): void {
   let session = context.getSession();
   const setSession = (next: IGameSession): void => {
-    session = next;
     context.setSession(next);
+    // The commit may have added events of its own.
+    session = context.getSession();
   };
 
-  for (const [unitId, unit, unitSide] of sortedEntries) {
+  for (const [unitId, unit, unitSide] of homingGunsLast(
+    sortedEntries,
+    ([, entry]) => entry,
+  )) {
     if (
       unitSide !== context.side ||
       !canUnitAct(unit) ||
@@ -398,7 +405,17 @@ function runInteractiveSessionWeaponAI(
         }),
       );
     }
-    setSession((atkEvt ? lockAttack : lockHeldFire)(session, unitId));
+    const shelled = withArtilleryOrder({
+      session,
+      unitId,
+      weapons,
+      weaponsByUnit: context.weaponsByUnit,
+      grid: context.grid,
+      known: viewerKnownSessionUnits(session, context.grid, context.side),
+    });
+    const fires = atkEvt || shelled !== session;
+    if (shelled !== session) setSession(shelled);
+    setSession((fires ? lockAttack : lockHeldFire)(session, unitId));
   }
 }
 
@@ -408,8 +425,9 @@ function runInteractiveSessionPhysicalAI(
 ): void {
   let session = context.getSession();
   const setSession = (next: IGameSession): void => {
-    session = next;
     context.setSession(next);
+    // The commit may have added events of its own.
+    session = context.getSession();
   };
 
   for (const [unitId, unit, unitSide] of sortedEntries) {

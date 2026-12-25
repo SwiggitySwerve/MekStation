@@ -267,13 +267,19 @@ export function TacticalTurnRail({
               </span>
             </div>
             {goal && (
-              <span
-                className="text-tactical-text-muted text-[11px] font-medium whitespace-nowrap"
-                data-testid="battle-goal"
-                title={goal.detail}
-              >
-                {goal.label}
-              </span>
+              <div className="text-tactical-text-muted flex flex-col text-[11px] font-medium whitespace-nowrap">
+                <span data-testid="battle-goal" title={goal.detail}>
+                  {goal.label}
+                </span>
+                {goal.standing && (
+                  <span
+                    className="text-tactical-text-strong tabular-nums"
+                    data-testid="battle-standing"
+                  >
+                    {goal.standing}
+                  </span>
+                )}
+              </div>
             )}
             {isReplayMode && (
               <span

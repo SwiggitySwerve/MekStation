@@ -84,15 +84,26 @@ describe('ScenarioConfigStep — Scenario Type + AI Tier selectors', () => {
     seedGameWithStep();
   });
 
-  it('renders the scenario-type selector with the four archetypes and defaults to Annihilation', () => {
+  it('renders the scenario-type selector with every scenario type and how it is won', () => {
     render(<ScenarioConfigStep />);
     const select = screen.getByTestId(
       'quick-game-scenario-select',
     ) as HTMLSelectElement;
     expect(select).toBeInTheDocument();
     expect(select.value).toBe('Annihilation');
-    // four options
-    expect(select.querySelectorAll('option')).toHaveLength(4);
+    expect(
+      Array.from(select.querySelectorAll('option'), (o) => o.textContent),
+    ).toEqual([
+      'Annihilation',
+      'Base Assault',
+      'Base Defense',
+      'Breakthrough',
+      'Control Points',
+      'Convoy Escort',
+      'Convoy Raid',
+    ]);
+    fireEvent.change(select, { target: { value: 'ConvoyRaid' } });
+    expect(screen.getByText(/The enemy gets 4 Convoy Trucks/)).toBeVisible();
   });
 
   it('renders the AI-tier selector with the four tiers and defaults to Regular', () => {
@@ -353,6 +364,9 @@ describe('ScenarioConfigStep generates the selected scenario and opposing pilots
     ['Defend', 2, ScenarioObjectiveType.Defend, 2000],
     ['Annihilation', 4, ScenarioObjectiveType.Destroy, 54321],
     ['CTF', 4, ScenarioObjectiveType.Capture, 2000],
+    ['ControlPoints', 4, ScenarioObjectiveType.Custom, 54321],
+    ['ConvoyEscort', 4, ScenarioObjectiveType.Escort, 2000],
+    ['ConvoyRaid', 1, ScenarioObjectiveType.Escort, 54321],
     ['Breakthrough', 4, ScenarioObjectiveType.Breakthrough, 54321],
   ] as const)(
     'generates %s for %i selected player units',

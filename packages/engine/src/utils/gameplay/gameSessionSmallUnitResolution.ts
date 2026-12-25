@@ -34,6 +34,7 @@ import {
   trooperLocation,
 } from './infantry/smallUnitLocations';
 import { terrainFeaturesAt } from './sessionTerrain';
+import { thinAirDamage } from './thinAir';
 
 /** Record that the shot hit, where, and what it did there. */
 function reportHit(
@@ -214,7 +215,7 @@ function hitTrooper(
   survivors: number,
 ): boolean {
   const { armor } = input.targetState;
-  const { damage } = input.weaponData;
+  const damage = thinAirDamage(input.targetState, input.weaponData.damage);
   const plate = armor[location] ?? 0;
   const killed = damage > plate;
   reportHit(input, output, location, damage);

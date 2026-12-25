@@ -2,6 +2,7 @@ import { z } from 'zod';
 
 import { MISSION_DEPLOY_LIMIT } from '@/lib/campaign/coop/missionPlaces';
 import { environmentalConditionsSchema } from '@/lib/events/replay/CombatLifecycleSharedSchemas';
+import { CUSTOM_OBJECTIVE_MAX_LENGTH } from '@/types/encounter';
 import {
   battleRadiusSchema,
   battleTurnLimitSchema,
@@ -9,12 +10,17 @@ import {
 import { FOG_DETAILS } from '@/types/gameplay/FogView';
 import { GameSide } from '@/types/gameplay/GameSessionCoreTypes';
 import { RangeBracket } from '@/types/gameplay/HexGridInterfaces';
-import { seatLayoutSpec, TeamLayoutSchema } from '@/types/multiplayer/Lobby';
+import {
+  hasTwoSides,
+  seatLayoutSpec,
+  TeamLayoutSchema,
+} from '@/types/multiplayer/Lobby';
 import { MultiplayerEntityIdSchema } from '@/types/multiplayer/MultiplayerEntityId';
 import { SPA_UNIT_TYPES } from '@/types/pilot/SPADesignation';
 import { ALL_GAME_SIDES } from '@/utils/gameplay/battleSides';
 import { canHideInformation } from '@/utils/gameplay/hiddenInformation';
 import { minefieldSettingSchema } from '@/utils/gameplay/minefields/minefieldSetting';
+import { encounterMissionSchema } from '@/utils/gameplay/objectives/missionCondition';
 
 const PASSWORD_MAX_LENGTH = 512;
 const DISPLAY_NAME_MAX_LENGTH = 64;
@@ -129,6 +135,8 @@ const MatchConfigSchema = z
     turnLimit: battleTurnLimitSchema(1),
     crippleThreshold: z.number().int().min(1).max(100).optional(),
     forceRetreat: z.literal(true).optional(),
+    customObjective: z.string().max(CUSTOM_OBJECTIVE_MAX_LENGTH).optional(),
+    mission: encounterMissionSchema.optional(),
     fogOfWar: z.boolean().optional(),
     fogDetail: z.enum(FOG_DETAILS).optional(),
     optionalRules: z.array(z.string().trim().min(1).max(80)).max(32).optional(),
@@ -254,6 +262,16 @@ export const CreateMultiplayerMatchBodySchema =
       {
         message: 'Hidden information needs exactly two sides',
         path: ['config', 'fogOfWar'],
+      },
+    )
+    .refine(
+      ({ layout, config }) =>
+        (!config.mission && config.customObjective === undefined) ||
+        !layout ||
+        hasTwoSides(layout),
+      {
+        message: 'An objective needs exactly two sides',
+        path: ['config'],
       },
     );
 

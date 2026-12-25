@@ -113,6 +113,7 @@ export enum GameEventType {
   SpottingDeclared = 'spotting_declared',
   HexAttackDeclared = 'hex_attack_declared',
   HexAttackResolved = 'hex_attack_resolved',
+  ArtilleryFired = 'artillery_fired',
 
   // Indirect-fire events (Wave 8 PR-K4)
   IndirectFireSpotterSelected = 'indirect_fire_spotter_selected',
@@ -177,6 +178,8 @@ export enum GameEventType {
    * → arm cascade).
    */
   LocationDestroyed = 'location_destroyed',
+  /** A location was holed in air too thin to breathe; what it mounts is dead. */
+  LocationBreached = 'location_breached',
   /**
    * Per `integrate-damage-pipeline`: fired when damage transfers from one
    * destroyed location to its canonical transfer target (arms → side
@@ -210,6 +213,8 @@ export enum GameEventType {
    * the unit on the edge hex.
    */
   UnitRetreated = 'unit_retreated',
+  /** A reinforcement came onto the board. */
+  UnitArrived = 'unit_arrived',
   /**
    * Fired when a pilot ejects from a unit. The unit leaves active combat
    * immediately without being marked destroyed and without mutating
@@ -346,6 +351,10 @@ export enum GameEventType {
    * scenarios advance toward `holdTurnsRequired`).
    */
   ObjectiveProgress = 'objective_progress',
+  /** A side was paid for the control points it held in an End Phase. */
+  VictoryPointsScored = 'victory_points_scored',
+  /** A side claimed a custom objective's result, or the claim was withdrawn. */
+  VictoryProposalChanged = 'victory_proposal_changed',
 
   // Combat morale and withdrawal events
   /**
@@ -406,6 +415,9 @@ export enum GameSide {
   Seventh = 'side-7',
   Eighth = 'side-8',
 }
+
+/** A side of a battle between two, the only kind with a mission or a custom objective. */
+export type DuelSide = GameSide.Player | GameSide.Opponent;
 
 /** One value a side: always for the first two, for the others when they fight. */
 export type SideRecord<T> = Record<GameSide.Player | GameSide.Opponent, T> &
@@ -474,6 +486,7 @@ export const GAME_INTENT_TYPES = [
   'withdraw',
   'concede',
   'gmCorrection',
+  'declareResult',
 ] as const;
 
 export type GameIntentType = (typeof GAME_INTENT_TYPES)[number];

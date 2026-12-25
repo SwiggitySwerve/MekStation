@@ -14,39 +14,56 @@ import type { IObjectiveOutcome } from '@/types/scenario/ScenarioInterfaces';
 import { sidesStanding } from '../battleSides';
 import { isUnitCrippled } from '../crippledUnit';
 import { getUnitOperability } from '../unitOperability';
+import { missionGoal } from './battleMissionText';
 import { crippleThreshold } from './crippleCondition';
+import { customVictoryGoal } from './customVictory';
 
 /** What decides a battle, for its screen: a short label and the full rule. */
 export function battleGoal(
   state: Pick<
     IGameState,
-    'crippleVictory' | 'objectives' | 'pointsAtOpening' | 'retreatVictory'
+    | 'crippleVictory'
+    | 'customVictory'
+    | 'mission'
+    | 'objectives'
+    | 'pointsAtOpening'
+    | 'retreatVictory'
+    | 'units'
+    | 'victoryPoints'
   >,
   turnLimit: number,
+  viewer?: `${GameSide}`,
 ): { readonly label: string; readonly detail: string } {
+  const mission = state.mission && missionGoal(state, state.mission, viewer);
   const share = state.crippleVictory?.threshold;
-  const [label, detail] =
-    Object.keys(state.objectives ?? {}).length > 0
-      ? ['Objective', 'The scenario objective decides the battle.']
-      : share !== undefined
-        ? [
-            `Cripple ${share}%`,
-            `A side loses once ${share}% of its units are crippled, destroyed or gone.`,
-          ]
-        : state.retreatVictory
+  const custom = state.customVictory && customVictoryGoal(state.customVictory);
+  const [label, detail] = mission
+    ? [mission.label, mission.detail]
+    : custom
+      ? [custom.label, custom.detail]
+      : Object.keys(state.objectives ?? {}).length > 0
+        ? ['Objective', 'The scenario objective decides the battle.']
+        : share !== undefined
           ? [
-              'Force Retreat',
-              'A side loses once all of its units are withdrawing, destroyed or gone.',
+              `Cripple ${share}%`,
+              `A side loses once ${share}% of its units are crippled, destroyed or gone.`,
             ]
-          : ['Destroy All', 'The last side with a unit on the field wins.'];
+          : state.retreatVictory
+            ? [
+                'Force Retreat',
+                'A side loses once all of its units are withdrawing, destroyed or gone.',
+              ]
+            : ['Destroy All', 'The last side with a unit on the field wins.'];
   if (turnLimit <= 0) return { label, detail };
   return {
     // A no-break space: a narrow screen must not leave "Turns" on its own.
     label: `${label} · ${turnLimit}\u00a0Turns`,
     detail: `${detail} After turn ${turnLimit} ${
-      state.pointsAtOpening
-        ? 'the side that dealt more damage wins; equal damage is a draw'
-        : 'the battle is a draw'
+      mission
+        ? mission.atLimit
+        : state.pointsAtOpening
+          ? 'the side that dealt more damage wins; equal damage is a draw'
+          : 'the battle is a draw'
     }.`,
   };
 }
@@ -94,13 +111,18 @@ export function evaluateCrippleVictory(
 
   const isCrippled = (side: GameSide) => {
     const units = Object.values(state.units).filter((u) => u.side === side);
+    // Units on their way belong to the force and are fit.
+    const waiting = Object.values(state.reinforcements ?? {}).filter(
+      ({ unit }) => unit.side === side,
+    ).length;
     const fit = units.filter(
       (u) =>
         getUnitOperability(u).onField &&
         (condition.crippledAtStart.includes(u.id) || !isUnitCrippled(u)),
     );
     return (
-      (units.length - fit.length) * 100 >= condition.threshold * units.length
+      (units.length - fit.length) * 100 >=
+      condition.threshold * (units.length + waiting)
     );
   };
   const winningSide = lastSideHolding(state, isCrippled);

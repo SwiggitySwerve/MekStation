@@ -14,6 +14,7 @@ import type {
 } from '@/types/gameplay';
 
 import { projectComposerAssignments } from '@/lib/battle-session/planning/attackForecast';
+import { getSPADefinition, isOfferedSPA } from '@/lib/spa';
 import { withAttackSight } from '@/simulation/ai/AIAttackSight';
 import { estimateAIAttackToHit } from '@/simulation/ai/AITargetToHitEstimate';
 import { BotPlayer } from '@/simulation/ai/BotPlayer';
@@ -107,6 +108,11 @@ const shot = (
   setting?: IShotSetting,
 ) => declared(battleWith(shooter, rules, setting));
 
+const offered = (id: string) => {
+  const spa = getSPADefinition(id);
+  return spa !== null && isOfferedSPA(spa);
+};
+
 describe('how far a probe reaches', () => {
   const range = (name: string, abilities?: readonly string[]) => {
     const state = stateOf(catalogBattle(unit(name), 10)).units.attacker;
@@ -129,6 +135,20 @@ describe('how far a probe reaches', () => {
       10,
     );
     expect(probeRange(stateOf(squad).units.attacker)).toBe(2);
+  });
+
+  // Entity.java:6923-6949.
+  it('is what the sensory implants of a platoon give', () => {
+    const platoon = stateOf(catalogBattle('infantry/foot-platoon-rifle', 10))
+      .units.attacker;
+    const reach = (...abilities: string[]) =>
+      probeRange({ ...platoon, abilities });
+    expect(reach()).toBe(0);
+    expect(reach('cyber_imp_audio')).toBe(2);
+    expect(reach('cyber_imp_visual')).toBe(2);
+    expect(reach('mm_implants')).toBe(2);
+    expect(reach('enh_mm_implants')).toBe(3);
+    expect(['cyber_imp_audio', 'cyber_imp_visual'].every(offered)).toBe(true);
   });
 
   it('gains a hex from Eagle Eyes, which alone reaches one', () => {

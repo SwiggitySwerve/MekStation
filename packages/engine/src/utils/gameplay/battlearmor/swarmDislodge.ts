@@ -25,6 +25,7 @@ import {
   trooperIndexOf,
 } from '../infantry/smallUnitLocations';
 import { hasSPA } from '../spaModifiers/canonicalize';
+import { thinAirDamage } from '../thinAir';
 import { swarmHostId } from './swarm';
 
 function livingTroopers(log: ICombatLog, squadId: string): string[] {
@@ -41,10 +42,11 @@ function hitTrooper<Log extends ICombatLog>(
   session: Log,
   squadId: string,
   location: string,
-  damage: number,
+  hit: number,
 ): Log {
   const squad = session.currentState.units[squadId];
-  if (!squad || damage <= 0) return session;
+  if (!squad || hit <= 0) return session;
+  const damage = thinAirDamage(squad, hit);
   const { phase, turn } = session.currentState;
   const plate = squad.armor[location] ?? 0;
   const killed = damage > plate;

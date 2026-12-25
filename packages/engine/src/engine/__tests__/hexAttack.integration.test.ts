@@ -9,6 +9,7 @@ import { deriveTurnWeaponUsage } from '@/utils/gameplay/attackResolutionLifecycl
 import { deriveState } from '@/utils/gameplay/gameState/gameStateReducer';
 import { START_FIRES } from '@/utils/gameplay/hexFireId';
 import { coordToKey, hexNeighbor } from '@/utils/gameplay/hexMath';
+import { physicalAttackLimit } from '@/utils/gameplay/physicalTiming';
 import {
   createGridFromHexTerrain,
   createRecoveredGridFromSession,
@@ -298,6 +299,8 @@ describe('shooting at a hex in a battle', () => {
       ...order('building', ['ml-0', 'strike:punch:leftArm']),
       hex,
     });
+    const { currentState: ordered } = live.getSession();
+    expect(physicalAttackLimit(ordered, ordered.units.attacker)).toBe(0);
     live.advancePhase();
     // The laser takes 5 of the 12; the fist waits.
     expect(changes(live.getSession())).toHaveLength(1);

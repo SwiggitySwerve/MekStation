@@ -13,6 +13,8 @@ import { entryAt } from '@/utils/indexed';
 import { logger } from '@/utils/logger';
 
 import type {
+  HeatDissipationBreakdown,
+  HeatSourceTotals,
   HeatPhaseUnit,
   HeatPhaseUnitContext,
   HeatPhaseUnitState,
@@ -21,7 +23,10 @@ import type {
 import { analyzeTurnAttackLifecycle } from './attackResolutionLifecycle';
 import { isRepresentedAerospaceAirborne } from './combatAirborne';
 import { tracksHeat } from './damage/plasmaCannon';
-import { externalHeatTaken } from './damage/targetHeat';
+import {
+  externalHeatTaken,
+  hasIntactHeatDissipatingArmor,
+} from './damage/targetHeat';
 import { empInterferenceHeat } from './empInterference';
 import { calculateEnvironmentalHeatModifier } from './environmentalModifiers';
 import { fireCrossingHeat } from './fireCrossing';
@@ -57,25 +62,6 @@ import {
   radicalHeatSinkDamageHeat,
 } from './radicalHeatSinks';
 
-interface HeatSourceTotals {
-  readonly heatFromMovement: number;
-  readonly heatFromWeapons: number;
-  readonly heatFromEngine: number;
-  readonly heatFromStealthArmor: number;
-  readonly heatFromEmpInterference: number;
-  readonly heatFromFlawedCooling: number;
-  readonly heatFromEnvironment: number;
-  readonly heatFromOutside: number;
-}
-
-interface HeatDissipationBreakdown {
-  readonly baseDissipation: number;
-  readonly waterBonus: number;
-  readonly environmentalModifier: number;
-  readonly heatGenerationReduction: number;
-  readonly totalDissipation: number;
-}
-
 function applyWeaponCoolingQuirks(
   baseHeat: number,
   weaponId: string,
@@ -95,7 +81,10 @@ function applyWeaponCoolingQuirks(
 }
 
 function weaponAttackHeat(
-  weaponAttack: NonNullable<IAttackDeclaredPayload['weaponAttacks']>[number],
+  weaponAttack: Pick<
+    NonNullable<IAttackDeclaredPayload['weaponAttacks']>[number],
+    'heat' | 'weaponId' | 'weaponName'
+  >,
   unitState: HeatPhaseUnitState,
   unit: HeatPhaseUnit,
 ): number {
@@ -193,10 +182,14 @@ function firingHeatForUnit(
   for (const event of turnEvents) {
     if (
       event.turn !== context.turn ||
-      event.type !== GameEventType.HexAttackResolved
+      (event.type !== GameEventType.HexAttackResolved &&
+        event.type !== GameEventType.ArtilleryFired)
     )
       continue;
-    const shot = event.payload as IHexAttackResolvedPayload;
+    const shot = event.payload as Pick<
+      IHexAttackResolvedPayload,
+      'attackerId' | 'weaponId' | 'weaponName' | 'heat'
+    >;
     if (shot.attackerId === context.unitId && shot.heat > 0)
       heatFromWeapons += weaponAttackHeat(
         shot,
@@ -241,7 +234,7 @@ function collectHeatSourceTotals(
   const unitPosition = context.unitState.position;
   // Nothing on the ground reaches an aircraft in the air
   // (HeatResolver.java:253-258).
-  const heatFromEnvironment = isRepresentedAerospaceAirborne(context.unitState)
+  const groundHeat = isRepresentedAerospaceAirborne(context.unitState)
     ? 0
     : Math.max(
         0,
@@ -250,6 +243,10 @@ function collectHeatSourceTotals(
           unitPosition,
         ) ?? 0,
       );
+  // HeatResolver.java:416-427.
+  const heatFromEnvironment = hasIntactHeatDissipatingArmor(context.unitState)
+    ? Math.floor(groundHeat / 2)
+    : groundHeat;
 
   return {
     heatFromMovement:
@@ -391,6 +388,7 @@ function calculateHeatDissipation(
   );
   const environmentalModifier = calculateEnvironmentalHeatModifier(
     context.options?.environmentalConditions ?? battleConditions,
+    hasIntactHeatDissipatingArmor(context.unitState),
   );
   const heatGenerationReduction = combatComputerCooling(
     context.unitState,

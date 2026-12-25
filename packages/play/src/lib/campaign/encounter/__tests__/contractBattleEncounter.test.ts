@@ -191,6 +191,32 @@ it('opens a new encounter with the battle’s map, goal and enemy', async () => 
 });
 
 it.each([
+  ['base_attack', true, { kind: 'base', attacker: 'player' }],
+  ['base_attack', false, { kind: 'base', attacker: 'opponent' }],
+  ['breakthrough', true, { kind: 'breakthrough', attacker: 'player' }],
+])(
+  'fights a %s (attacking: %s) for its mission',
+  (scenarioType, isAttacker, mission) => {
+    const { victoryConditions } = battleSetup({
+      ...BATTLE,
+      scenarioType,
+      isAttacker,
+    });
+    expect(victoryConditions).toEqual([
+      { type: 'mission', mission },
+      { type: 'turn_limit', turnLimit: expect.any(Number) },
+    ]);
+  },
+);
+
+it('keeps the goal of a base attack offered before missions', () => {
+  expect(
+    battleSetup({ ...BATTLE, scenarioType: 'base_attack' })
+      .victoryConditions[0],
+  ).toEqual({ type: 'cripple', threshold: 50 });
+});
+
+it.each([
   ['the same units', ['u1'], 'marauder-mad-3r', true],
   ['fewer units', ['u1', 'u2'], 'marauder-mad-3r', false],
   ['other units', ['u2'], 'marauder-mad-3r', false],

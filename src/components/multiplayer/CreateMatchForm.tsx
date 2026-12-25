@@ -8,6 +8,7 @@
 import type { IMatchDraft } from '@/lib/multiplayer/client/matchDraft';
 import type { TeamLayout } from '@/types/multiplayer/Lobby';
 
+import { BattleConditionsControls } from '@/components/gameplay/BattleConditionsControls';
 import { Button, Checkbox, Input, Notice, Select } from '@/components/ui';
 import { Disclosure } from '@/components/ui/Disclosure';
 import {
@@ -20,7 +21,12 @@ import {
   type IBattleSetupRule,
 } from '@/constants/scenario/battleSetupRules';
 import { MAX_SPECTATORS_PER_MATCH } from '@/lib/multiplayer/server/lobby/spectatorSeats';
-import { defaultSeats, HOSTED_LAYOUTS } from '@/types/multiplayer/Lobby';
+import { CUSTOM_OBJECTIVE_MAX_LENGTH } from '@/types/encounter';
+import {
+  defaultSeats,
+  hasTwoSides,
+  HOSTED_LAYOUTS,
+} from '@/types/multiplayer/Lobby';
 import {
   canHideInformation,
   HIDDEN_INFORMATION_HELP,
@@ -32,6 +38,13 @@ import {
   MINEFIELD_OPTIONS,
 } from '@/utils/gameplay/minefields/minefieldSetting';
 
+import {
+  CUSTOM_OBJECTIVE,
+  OBJECTIVE_NEEDS_TWO_SIDES,
+  OBJECTIVE_OPTIONS,
+  objectiveSummary,
+  playedObjective,
+} from './matchObjective';
 import { teamSize } from './teamSize';
 
 export interface ICreateMatchFormProps {
@@ -73,6 +86,7 @@ export function CreateMatchForm({
 }: ICreateMatchFormProps): React.ReactElement {
   const { layout, mapRadius, turnLimit, optionalRules } = draft;
   const canHide = canHideInformation(layout);
+  const objective = playedObjective(draft);
   const ruleBox = (rule: IBattleSetupRule) => (
     <Checkbox
       key={rule.id}
@@ -135,6 +149,34 @@ export function CreateMatchForm({
         />
       </div>
       <Select
+        id="cm-objective"
+        label="Objective"
+        description={
+          <span className="text-sm">
+            {hasTwoSides(layout)
+              ? objectiveSummary(objective)
+              : OBJECTIVE_NEEDS_TWO_SIDES}
+          </span>
+        }
+        variant="compact"
+        disabled={!hasTwoSides(layout)}
+        value={objective}
+        onChange={(e) => onChange({ objective: e.target.value })}
+        options={OBJECTIVE_OPTIONS}
+      />
+      {objective === CUSTOM_OBJECTIVE && (
+        <Input
+          id="cm-customObjective"
+          label="Objective Description"
+          variant="compact"
+          type="text"
+          required
+          maxLength={CUSTOM_OBJECTIVE_MAX_LENGTH}
+          value={draft.customObjective ?? ''}
+          onChange={(e) => onChange({ customObjective: e.target.value })}
+        />
+      )}
+      <Select
         id="cm-minefields"
         label="Minefields"
         description={<span className="text-sm">{MINEFIELD_HELP}</span>}
@@ -143,6 +185,12 @@ export function CreateMatchForm({
         onChange={(e) => onChange({ minefields: e.target.value })}
         options={[...MINEFIELD_OPTIONS]}
       />
+      <Disclosure title="Battle Conditions">
+        <BattleConditionsControls
+          conditions={draft.conditions}
+          onChange={(conditions) => onChange({ conditions })}
+        />
+      </Disclosure>
       <Select
         id="cm-hiddenInformation"
         label="Hidden Information"

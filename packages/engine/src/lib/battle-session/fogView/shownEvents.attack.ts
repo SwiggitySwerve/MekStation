@@ -11,8 +11,6 @@ import type {
   IAttacksRevealedPayload,
   IDamageAppliedPayload,
   IDesignatorMarkerAppliedPayload,
-  IHexAttackDeclaredPayload,
-  IHexAttackResolvedPayload,
   IIndirectFireForwardObserverPayload,
   IIndirectFireNarcOverridePayload,
   IIndirectFireSpotterLostPayload,
@@ -47,14 +45,14 @@ import {
   type IRule,
 } from './shownEvents.rule';
 
-const SHOOTER = { attacker: 'attackerId' } as const;
+export const SHOOTER = { attacker: 'attackerId' } as const;
 const PARTIES = { attacker: 'attackerId', target: 'targetId' } as const;
 const SQUAD = { attacker: 'unitId', target: 'targetUnitId' } as const;
 
 // Facts of the attacker, by how much of it they give away.
-const BY: Gate = { attacker: 'contact' };
-const WEAPON: Gate = { attacker: 'identified' };
-const SHEET: Gate = { attacker: 'exact' };
+export const BY: Gate = { attacker: 'contact' };
+export const WEAPON: Gate = { attacker: 'identified' };
+export const SHEET: Gate = { attacker: 'exact' };
 // Facts of the target.
 const ON: Gate = { target: 'contact' };
 const ON_SHEET: Gate = { target: 'exact' };
@@ -78,7 +76,7 @@ const nemesisShot: IRule = {
  * The guns of a declaration. `number` and `working` gate the to-hit figures,
  * which locate a target unit; a shot at a hex has none to locate.
  */
-function weaponRows(number: Gate, working: Gate): Field {
+export function weaponRows(number: Gate, working: Gate): Field {
   return each(
     publicRule({
       calledShotDirection: WEAPON,
@@ -87,6 +85,8 @@ function weaponRows(number: Gate, working: Gate): Field {
       aimedLocation: number,
       weaponId: WEAPON,
       weaponName: WEAPON,
+      landsTurn: WEAPON,
+      homing: WEAPON,
       damage: WEAPON,
       heat: SHEET,
       shortRange: WEAPON,
@@ -257,29 +257,6 @@ export const ATTACK_RULES = {
     } satisfies Record<keyof IAttackInvalidPayload, Field>,
     PARTIES,
   ),
-  [GameEventType.HexAttackDeclared]: subjectRule(SHOOTER, 'contact', {
-    attackerId: BY,
-    hex: BY,
-    targetKind: BY,
-    range: BY,
-    weaponAttacks: weaponRows(WEAPON, SHEET),
-  } satisfies Record<keyof IHexAttackDeclaredPayload, Field>),
-  [GameEventType.HexAttackResolved]: subjectRule(SHOOTER, 'contact', {
-    attackerId: BY,
-    hex: BY,
-    targetKind: BY,
-    weaponId: WEAPON,
-    weaponName: WEAPON,
-    roll: BY,
-    toHitNumber: WEAPON,
-    hit: BY,
-    damage: WEAPON,
-    heat: SHEET,
-    shotsFired: WEAPON,
-    ignitionRoll: BY,
-    ignitionNumber: WEAPON,
-    landed: BY,
-  } satisfies Record<keyof IHexAttackResolvedPayload, Field>),
   [GameEventType.IndirectFireSpotterSelected]: indirectRule(
     indirectFields,
     'contact',

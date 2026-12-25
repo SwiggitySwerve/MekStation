@@ -21,6 +21,7 @@ import type { SeededRandom } from '../../core/SeededRandom';
 import type { InvariantRunner } from '../../invariants/InvariantRunner';
 import type { IViolation } from '../../invariants/types';
 
+import { homingGunsLast } from '../../ai/AITagMarks';
 import { toAIUnitState } from '../SimulationRunnerSupport';
 import { applyRunnerImplantReactions } from './implantReactions';
 import {
@@ -31,6 +32,10 @@ import {
 import { applyRunnerSwarmDamage, dropRunnerRiders } from './swarmTurn';
 import { createD6Roller, resetPhaseDamage } from './utils';
 import { assignRunnerAMS } from './weaponAttackAMS';
+import {
+  declareRunnerArtillery,
+  resolveRunnerArtillery,
+} from './weaponAttackArtillery';
 import { clearRunnerJams } from './weaponAttackJams';
 import { createWeaponAttackManifestResolver } from './weaponAttackManifest';
 import {
@@ -140,7 +145,10 @@ export function runAttackPhase(options: {
     manifestsByUnit,
     environmentalConditions,
   });
-  for (const unitId of Object.keys(currentState.units)) {
+  for (const unitId of homingGunsLast(
+    Object.keys(currentState.units),
+    (id) => currentState.units[id],
+  )) {
     // An aircraft fires, and is fired at, where it passes.
     const { state: shown, mayTarget } = fireChoice(currentState, unitId);
     const allAIUnits = Object.values(shown.units)
@@ -162,6 +170,9 @@ export function runAttackPhase(options: {
       optionalRules,
     });
     currentState = withPlacesOf(currentState, declared.state);
+    // An anti-'Mech order is the unit's only one of the turn.
+    if (!declared.antiMek)
+      currentState = declareRunnerArtillery(currentState, options, unitId);
     shots.push(...declared.shots);
     if (declared.antiMek) {
       const orders = inWeaponPhase(events, () =>
@@ -205,6 +216,7 @@ export function runAttackPhase(options: {
     ...currentState,
     units: afterStrikes(currentState.units, shots),
   };
+  currentState = resolveRunnerArtillery(currentState, options, d6Roller);
   currentState = dropRunnerRiders(
     beforeFire,
     currentState,

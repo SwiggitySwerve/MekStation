@@ -6,7 +6,7 @@ import type { IGameConfig } from '@/types/gameplay/GameSessionUnitTypes';
 import type { TeamLayout } from '@/types/multiplayer/Lobby';
 
 import { FOG_DETAILS, type FogDetail } from '@/types/gameplay/FogView';
-import { seatLayoutSpec } from '@/types/multiplayer/Lobby';
+import { hasTwoSides } from '@/types/multiplayer/Lobby';
 
 const LABELS: Readonly<Record<FogDetail, string>> = {
   exact: 'On: Everything About Units You Find',
@@ -30,7 +30,7 @@ export const HIDDEN_INFORMATION_HELP =
 
 /** What each side knows is worked out for two sides, never for more. */
 export function canHideInformation(layout: TeamLayout): boolean {
-  return seatLayoutSpec(layout).sides.length === 2;
+  return hasTwoSides(layout);
 }
 
 export const HIDDEN_INFORMATION_NEEDS_TWO_SIDES =

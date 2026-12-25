@@ -26,6 +26,7 @@ import type {
   IIndirectFireResolution,
   WeaponFireMode,
 } from '@/types/gameplay/IndirectFireInterfaces';
+import type { IBattleMissionSetting } from '@/types/scenario/BattleMission';
 import type { IAircraftOrders } from '@/utils/gameplay/aerospace/flightState';
 import type { IBombOrder } from '@/utils/gameplay/bombAttack';
 import type { D6Roller } from '@/utils/gameplay/diceTypes';
@@ -75,11 +76,15 @@ import {
 } from '@/utils/gameplay/gameSessionActivation';
 import { passPhaseActivation } from '@/utils/gameplay/gameSessionCore';
 import { getGmCorrectionRefusal } from '@/utils/gameplay/gmCorrectionRules';
+import { withHullBreaches } from '@/utils/gameplay/hullBreach';
 import {
   altitudeOrderPatch,
   checkedMovementStatePatch,
   type AltitudeDirection,
 } from '@/utils/gameplay/movement/altitudeOrder';
+import { battleMissionOpening } from '@/utils/gameplay/objectives/battleMission';
+import { type VictoryWinner } from '@/utils/gameplay/objectives/customVictory';
+import { recordedMission } from '@/utils/gameplay/objectives/missionCondition';
 import { cloneRecoveredGameConfig } from '@/utils/gameplay/recoveredGameConfig';
 import { orderStealthArmor } from '@/utils/gameplay/stealthArmorSwitch';
 import { giveUnitOrder } from '@/utils/gameplay/unitOrders';
@@ -132,6 +137,7 @@ import {
   abortInteractiveSession,
   advanceInteractiveSession,
   concedeInteractiveSession,
+  declareInteractiveResult,
   getInteractiveSessionOutcome,
   getInteractiveSessionResult,
   hasInteractiveSessionPublishedOutcome,
@@ -198,6 +204,7 @@ type InteractiveSessionConstructorArgs = [
     readonly suppressOutcomePublication?: boolean;
     readonly houseRules?: IGameConfig['houseRules'];
     readonly minefields?: IGameCreatedPayload['minefields'];
+    readonly mission?: IBattleMissionSetting | null;
     readonly hidden?: Pick<IGameConfig, 'fogOfWar' | 'fogDetail' | 'deployRow'>;
   },
   // Local GameEngine battles only: stamps the random each batch consumed.
@@ -336,12 +343,18 @@ export class InteractiveSession
       playerUnits,
       opponentUnits,
       config.environmentalConditions?.temperature,
+      config.environmentalConditions?.atmosphere,
     );
 
     this.session = createGameSession(config, gameUnitsWithCombatSeeds, {
       id: opening?.id,
       sequencedTurns: opening?.sequencedTurns,
       minefields: opening?.minefields,
+      ...battleMissionOpening(
+        opening?.mission ?? recordedMission(victoryConditions),
+        this.grid,
+        gameUnits,
+      ),
       encounterMeta: linkage.encounterMeta,
       quickMeta: linkage.quickMeta,
       hexTerrain: seedHexTerrainFromGrid(this.grid),
@@ -352,6 +365,21 @@ export class InteractiveSession
   }
 
   private createRuntimeContext(): IInteractiveSessionRuntimeContext {
+    const adoptSession = (session: IGameSession): void => {
+      const previousSession = this.session;
+      this.session = this.localRandom
+        ? this.localRandom.adopt(
+            previousSession,
+            session,
+            !this.deferCommandEffects,
+          )
+        : session;
+      if (!this.suppressOutcomePublication && !this.deferCommandEffects)
+        persistNewInteractiveSessionEvents(
+          this.runtimeContext,
+          previousSession,
+        );
+    };
     return {
       gameConfig: this.gameConfig,
       weaponsByUnit: this.weaponsByUnit,
@@ -365,21 +393,17 @@ export class InteractiveSession
       startedAt: this.startedAt,
       linkage: this.linkage,
       getSession: () => this.session,
-      setSession: (session) => {
-        const previousSession = this.session;
-        this.session = this.localRandom
-          ? this.localRandom.adopt(
-              previousSession,
-              session,
-              !this.deferCommandEffects,
-            )
-          : session;
-        if (!this.suppressOutcomePublication && !this.deferCommandEffects)
-          persistNewInteractiveSessionEvents(
-            this.runtimeContext,
-            previousSession,
-          );
-      },
+      // Whatever a command or phase just did may have holed a location in thin
+      // air; those rolls join the same commit.
+      setSession: (session) =>
+        adoptSession(
+          withHullBreaches(
+            session,
+            this.session.events.length,
+            this.d6Roller ?? (() => this.random.nextInt(6) + 1),
+          ),
+        ),
+      adoptSession: (session) => adoptSession(session),
       outcomeJournal: this.outcomeJournal,
       getOutcomePublicationStorage: () => this.outcomePublicationStorage,
       getSuppressOutcomePublication: () => this.suppressOutcomePublication,
@@ -1117,6 +1141,14 @@ export class InteractiveSession
    */
   concede = (side: GameSide): void => {
     concedeInteractiveSession(this.runtimeContext, side);
+  };
+
+  /** Claims, agrees, refuses or rules a custom objective's result. */
+  declareResult = (
+    by: GameSide | undefined,
+    winner: VictoryWinner | null,
+  ): void => {
+    declareInteractiveResult(this.runtimeContext, by, winner);
   };
 
   /**

@@ -10,6 +10,7 @@ import {
   type IGameEvent,
   type IGameState,
   type IGameUnit,
+  type IHexCoordinate,
   type IHexGrid,
   type IPhysicalDisplacement,
   type IUnitGameState,
@@ -230,6 +231,8 @@ export function struckInGroupsEvents(
     readonly arc: FiringArc;
     /** The blow lands on the front side, whatever the source's hex. */
     readonly fromFront?: boolean;
+    /** Where the blow comes from when it is not the source's own hex. */
+    readonly from?: IHexCoordinate;
     readonly table: PhysicalHitTable;
     readonly areaEffect?: INativeAttackHit['areaEffect'];
   },
@@ -251,7 +254,7 @@ export function struckInGroupsEvents(
         history: current.events,
         roster: current.units,
         attackerId: sourceId,
-        attackerPosition: units[sourceId]?.position,
+        attackerPosition: blow.from ?? units[sourceId]?.position,
         targetState: target,
         damage,
         hitArc: arc,
@@ -283,6 +286,8 @@ export function struckInGroupsEvents(
         location,
         damage,
         d6Roller,
+        blow.areaEffect ? 'area-effect' : 'physical',
+        blow.from,
       ),
     });
   }

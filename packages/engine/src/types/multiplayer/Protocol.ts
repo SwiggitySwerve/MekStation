@@ -311,13 +311,15 @@ export const AttackIntentSchema = attackGroup.extend({
 });
 export type IAttackIntent = z.infer<typeof AttackIntentSchema>;
 
-/** Fire at the woods or the building in a hex, or to light it; the unit fires at nothing else. */
+/** Fire at the woods or the building in a hex or to light it, or artillery at the hex. */
 export const HexAttackIntentSchema = z.object({
   kind: z.literal('HexAttack'),
   attackerId: z.string().min(1),
   hex: orderHex.strict(),
-  targetKind: z.enum(['woods', 'building', 'ignite']),
+  targetKind: z.enum(['woods', 'building', 'ignite', 'artillery']),
   weaponIds: z.array(z.string().min(1)).min(1),
+  /** Artillery fires rounds that follow a TAG mark. */
+  homing: z.literal(true).optional(),
   /** The unit's other weapons still get a target of their own. */
   keepsFiring: z.literal(true).optional(),
 });
@@ -383,6 +385,15 @@ export const ConcedeIntentSchema = z.object({
 export const GmCorrectionIntentSchema = z.object({
   kind: z.literal('GmCorrection'),
   correction: gmCorrectionSchema,
+});
+
+/** A custom objective's result (`objectives/customVictory.ts`). */
+export const DeclareResultIntentSchema = z.object({
+  kind: z.literal('DeclareResult'),
+  /** The side answering. Absent: a game master's ruling, or one person alone. */
+  side: z.enum(['player', 'opponent']).optional(),
+  /** Null refuses the other side's claim or takes back one's own. */
+  winner: z.enum(['player', 'opponent', 'draw']).nullable(),
 });
 
 const EjectIntentSchema = z.object({
@@ -532,6 +543,7 @@ export const IntentPayloadSchema = z.discriminatedUnion('kind', [
   PassIntentSchema,
   ConcedeIntentSchema,
   GmCorrectionIntentSchema,
+  DeclareResultIntentSchema,
   EjectIntentSchema,
   WithdrawIntentSchema,
   RevealUnitIntentSchema,

@@ -22,6 +22,10 @@ import {
 } from '@/utils/gameplay/battleSides';
 import { endGame } from '@/utils/gameplay/gameSession';
 import { withdrawSide } from '@/utils/gameplay/morale/withdrawalProcessing';
+import {
+  declareCustomResult,
+  type VictoryWinner,
+} from '@/utils/gameplay/objectives/customVictory';
 
 import type { IInteractiveSessionRuntimeContext } from './InteractiveSession.runtime';
 
@@ -213,6 +217,15 @@ export function concedeInteractiveSession(
   if (winner && others.length === 1)
     context.setSession(endGame(session, winner, 'concede'));
   else context.setSession(withdrawSide(session, side));
+  tryFinalizeAndPublishInteractiveSession(context);
+}
+
+export function declareInteractiveResult(
+  context: IInteractiveSessionRuntimeContext,
+  by: GameSide | undefined,
+  winner: VictoryWinner | null,
+): void {
+  context.setSession(declareCustomResult(context.getSession(), by, winner));
   tryFinalizeAndPublishInteractiveSession(context);
 }
 

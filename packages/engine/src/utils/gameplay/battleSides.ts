@@ -2,6 +2,7 @@ import type { IGameState } from '@/types/gameplay/GameSessionStateTypes';
 
 import { GameSide } from '@/types/gameplay/GameSessionCoreTypes';
 
+import { hasReinforcementsComing } from './gameState/reinforcementState';
 import { getUnitOperability } from './unitOperability';
 
 /** Every side a battle can have, in seat order. */
@@ -31,22 +32,25 @@ export function isFreeForAll(sides: readonly GameSide[]): boolean {
 
 /**
  * The sides that still have a unit in the fight, in seat order. A unit that
- * withdrew or ejected does not count, though it is not `destroyed`.
+ * withdrew or ejected does not count, though it is not `destroyed`; one still
+ * on its way does.
  */
 export function sidesStanding(
-  state: Pick<IGameState, 'units'>,
+  state: Pick<IGameState, 'units' | 'reinforcements'>,
 ): readonly GameSide[] {
   const standing = new Set(
     Object.values(state.units)
       .filter((unit) => getUnitOperability(unit).onField)
       .map(({ side }) => side),
   );
-  return battleSides(state.units).filter((side) => standing.has(side));
+  return battleSides(state.units).filter(
+    (side) => standing.has(side) || hasReinforcementsComing(state, side),
+  );
 }
 
 /** The last side with a unit in the fight, a draw when none is left, else null. */
 export function lastSideStanding(
-  state: Pick<IGameState, 'units'>,
+  state: Pick<IGameState, 'units' | 'reinforcements'>,
 ): GameSide | 'draw' | null {
   const [side, ...others] = sidesStanding(state);
   return others.length > 0 ? null : (side ?? 'draw');

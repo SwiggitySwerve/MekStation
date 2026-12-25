@@ -35,6 +35,7 @@ export const MATCH_INTENT_KINDS = {
   AdvancePhase: { route: 'engine' },
   Concede: { route: 'engine' },
   GmCorrection: { route: 'engine' },
+  DeclareResult: { route: 'engine' },
   Eject: { route: 'engine' },
   Withdraw: { route: 'engine' },
   RevealUnit: { route: 'engine' },

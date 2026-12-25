@@ -1,8 +1,16 @@
-import type { IGameCreatedPayload, IUnitGameState } from '@/types/gameplay';
+import type {
+  IGameCreatedPayload,
+  IGameState,
+  IUnitGameState,
+} from '@/types/gameplay';
 import type { FogDetail, IFogContact } from '@/types/gameplay/FogView';
 
 import { GameSide } from '@/types/gameplay';
 import { deriveState } from '@/utils/gameplay/gameState';
+import {
+  missionGoal,
+  missionStanding,
+} from '@/utils/gameplay/objectives/battleMissionText';
 
 import { buildFogView } from '../stateView';
 import { fogBattle } from './fogBattle.test-helpers';
@@ -224,5 +232,65 @@ describe('what lies on the map', () => {
       limbsInHex: {},
       demolitionCharges: [],
     });
+  });
+});
+
+describe('a mission', () => {
+  const state = (audience: GameSide | 'watcher') =>
+    buildFogView({
+      opening,
+      session: {
+        ...session,
+        currentState: {
+          ...session.currentState,
+          mission: {
+            kind: 'breakthrough',
+            attacker: 'opponent',
+            crippledAtStart: ['red-2'],
+            exit: { edge: 'south', percent: 50, unitIds: ['red-1', 'red-2'] },
+          },
+          victoryPoints: { player: 1, opponent: 2 },
+          reinforcements: Object.fromEntries(
+            session.units.map((unit) => [
+              unit.id,
+              { turn: 3, unit: session.currentState.units[unit.id] },
+            ]),
+          ) as never,
+        },
+      },
+      audience,
+      // Known, so that only the mission's own rule can hold them back.
+      contacts: {
+        'red-1': contact('exact', true),
+        'red-2': contact('exact', true),
+      },
+    }).state as unknown as IGameState;
+
+  it('tells the other side the goal, not the units or their number', () => {
+    const shown = state(GameSide.Player);
+    expect(shown.mission).toEqual({
+      kind: 'breakthrough',
+      attacker: 'opponent',
+      crippledAtStart: [],
+      exit: { edge: 'south', percent: 50, unitIds: [] },
+    });
+    expect(shown.victoryPoints).toEqual({ player: 1, opponent: 2 });
+    expect(missionGoal(shown, shown.mission!, 'player').detail).toContain(
+      '50% of their units',
+    );
+    expect(missionStanding(shown, 'player')).toBeUndefined();
+  });
+
+  it('is whole for the side that has to leave', () => {
+    const shown = state(GameSide.Opponent);
+    expect(shown.mission?.exit?.unitIds).toEqual(['red-1', 'red-2']);
+    expect(missionStanding(shown, 'opponent')).toBe('0/1 Through');
+  });
+
+  it('names only the units of the own side that are still coming', () => {
+    const coming = (audience: GameSide | 'watcher') =>
+      Object.keys(state(audience).reinforcements ?? {});
+    expect(coming(GameSide.Player)).toEqual(['blue-1', 'blue-2']);
+    expect(coming('watcher')).toEqual([]);
   });
 });

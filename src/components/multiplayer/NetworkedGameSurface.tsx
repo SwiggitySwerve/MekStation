@@ -129,6 +129,7 @@ import {
   useCrewCommand,
 } from './NetworkedGameSurface.unitControl';
 import { MenuOutlet } from './NetworkedMenuOutlet';
+import { networkedResultControls } from './NetworkedResultControls';
 import {
   quietBattleStatus,
   TacticalLifecycleStateBanner,
@@ -627,6 +628,16 @@ function NetworkedBattle({
       unitName={(unitId) => unitNames.get(unitId)?.full ?? 'a unit'}
     />
   );
+  const results = networkedResultControls({
+    session: mirrorSession,
+    playerId,
+    side: spectator ? null : localSide,
+    seats,
+    mission: !!unitOwners,
+    enabled: !paused && !crew.offline,
+    concedeRefusal: crew.concedeRefusal,
+    onSend: onSendGameIntent,
+  });
   const orders = (menuHost?: HTMLElement | null, detailsOnly = false) => (
     <>
       {spectator ? (
@@ -643,6 +654,7 @@ function NetworkedBattle({
                   )
                 }
               />
+              {results.ruling}
             </MenuOutlet>
           )}
         </>
@@ -663,10 +675,12 @@ function NetworkedBattle({
           paused={paused}
           commandGate={crew.gate}
           crew={crew}
+          resultClaim={results.claim}
           recoveryAction={tacticalLifecycle.recoveryAction ?? null}
           onSendIntent={onSendGameIntent}
         />
       )}
+      {!detailsOnly && results.notice}
       {!alternating && !spectator && (
         <SelectionSummary
           selectedUnitId={selectedUnitId}
@@ -691,6 +705,7 @@ function NetworkedBattle({
       {authorityProjection.viewerRole === 'host-gm' && !spectator && (
         <>
           <NetworkedGmRewindControls rewind={rewind} paused={paused} />
+          {!paused && results.ruling}
           <NetworkedGmCorrection
             session={mirrorSession}
             unitNames={unitNames}
@@ -782,6 +797,7 @@ function NetworkedBattle({
                   <TacticalLifecycleStateBanner posture={tacticalLifecycle} />
                 </div>
                 {crewNotice}
+                {results.notice}
                 {/* The board and Match Details share a single description.
                     The live banner already announces stream interruptions. */}
                 {!gate.available && !spectator && (
@@ -857,6 +873,8 @@ function NetworkedBattle({
           radius={hexMapState.mapRadius > 0 ? hexMapState.mapRadius : 8}
           tokens={mapTokens}
           hexTerrain={hexMapState.hexTerrain}
+          objectives={state.objectives}
+          mission={state.mission}
           events={mirrorEvents}
           movementRange={planner.context ? planner.range : undefined}
           svgOverlayChildren={

@@ -3,6 +3,7 @@ import type { IIntent } from '@/types/multiplayer/Protocol';
 
 import { weaponOptions } from '@/lib/battle-session/soloBattleWeaponForecast';
 import {
+  type DuelSide,
   GameSide,
   type IGameEvent,
 } from '@/types/gameplay/GameSessionInterfaces';
@@ -226,6 +227,12 @@ const ENGINE_INTENT_HANDLERS: EngineIntentHandlers = {
   },
   GmCorrection: (session, intent) => {
     session.applyGmCorrection(intent.correction);
+  },
+  DeclareResult: (session, intent) => {
+    session.declareResult(
+      intent.side as GameSide | undefined,
+      intent.winner as DuelSide | 'draw' | null,
+    );
   },
 };
 

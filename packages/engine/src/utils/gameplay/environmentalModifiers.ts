@@ -668,12 +668,19 @@ export function calculateEnvironmentalModifiers(
 /**
  * The change to heat dissipation from the battle's conditions (positive = more
  * cooling). Only temperature counts: MegaMek's heat phase reads no atmosphere
- * (48fcb2f64 HeatResolver.java:1365-1396).
+ * (48fcb2f64 HeatResolver.java:1365-1396). Heat-dissipating armor halves what
+ * hot air costs, rounded down, and leaves the cold alone (:1376-1381).
  */
 export function calculateEnvironmentalHeatModifier(
   conditions:
     | Partial<Pick<IEnvironmentalConditions, 'temperature'>>
     | undefined,
+  heatDissipatingArmor = false,
 ): number {
-  return getTemperatureHeatModifier(conditions?.temperature ?? 'normal');
+  const modifier = getTemperatureHeatModifier(
+    conditions?.temperature ?? 'normal',
+  );
+  return heatDissipatingArmor && modifier < 0
+    ? -Math.floor(-modifier / 2)
+    : modifier;
 }

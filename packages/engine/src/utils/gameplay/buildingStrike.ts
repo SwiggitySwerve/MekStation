@@ -146,7 +146,8 @@ function buildingAsTarget(
 
 /** What a 'Mech can do in melee to the building in `hex`; empty for others. */
 export function buildingStrikes(input: {
-  readonly session: Pick<IGameSession, 'currentState' | 'units' | 'config'>;
+  readonly session: Pick<IGameSession, 'currentState' | 'config'> &
+    Partial<Pick<IGameSession, 'units'>>;
   readonly grid: IHexGrid;
   readonly attackerId: string;
   readonly hex: IHexCoordinate;
@@ -158,7 +159,7 @@ export function buildingStrikes(input: {
   const { attackerId, grid, hex, session, tonnage } = input;
   const attacker = session.currentState.units[attackerId];
   const tile = grid.hexes.get(coordToKey(hex));
-  const roster = session.units.find(({ id }) => id === attackerId);
+  const roster = session.units?.find(({ id }) => id === attackerId);
   const height = tile
     ? maximumBuildingHeight(terrainFeaturesFromString(tile.terrain))
     : 0;

@@ -19,6 +19,8 @@ import type {
   ITurnStartedPayload,
   IUnitControlChangedPayload,
   IUnitRevealedPayload,
+  IVictoryPointsScoredPayload,
+  IVictoryProposalChangedPayload,
 } from '@/types/gameplay';
 
 import { GameEventType, GameSide } from '@/types/gameplay';
@@ -160,6 +162,15 @@ export const BATTLE_RULES = {
     to: 'contact',
     reason: 'contact',
   } satisfies Record<keyof IGroundObjectDroppedPayload, Field>),
+  [GameEventType.VictoryPointsScored]: publicRule({
+    side: 'open',
+    points: 'open',
+    turn: 'open',
+  } satisfies Record<keyof IVictoryPointsScoredPayload, Field>),
+  [GameEventType.VictoryProposalChanged]: publicRule({
+    by: 'open',
+    winner: 'open',
+  } satisfies Record<keyof IVictoryProposalChangedPayload, Field>),
   [GameEventType.GameEnded]: publicRule({
     winner: 'open',
     reason: 'open',

@@ -30,6 +30,7 @@ import {
   createInitialGameState,
   createInitialUnitState,
 } from './initialization';
+import { hasReinforcementsComing } from './reinforcementState';
 
 export { applyEvent };
 
