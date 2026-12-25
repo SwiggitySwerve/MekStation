@@ -9,6 +9,8 @@
  * - A result that is stored with its plain log keeps it.
  * - A packed log that cannot be read is never taken for an empty one: the
  *   result says so (`unreadableLog`) and is not counted (`planBattleOutcome`).
+ *   The server's copy takes its place where it can be read, and is never
+ *   replaced by it (`withReadableLogs`).
  */
 import type { ICombatOutcome } from '@/types/combat/CombatOutcome';
 
@@ -63,6 +65,30 @@ export function unpackWaitingLogs<T extends Outcomes | undefined>(
       ? withLog(outcome, log)
       : { ...withLog(outcome, []), unreadableLog: packed };
   });
+}
+
+/**
+ * The results with every log as a list, where one that cannot be read gives
+ * way to the same battle's result in `other`, if that one can be read. The
+ * same array if nothing changed.
+ */
+export function withReadableLogs<T extends Outcomes | undefined>(
+  outcomes: T,
+  other: Outcomes | undefined,
+): T | Outcomes {
+  const own = unpackWaitingLogs(outcomes);
+  if (!own?.some(({ unreadableLog }) => unreadableLog !== undefined))
+    return own;
+  const readable = new Map(
+    unpackWaitingLogs(other)
+      ?.filter(({ unreadableLog }) => unreadableLog === undefined)
+      .map((outcome) => [outcome.matchId, outcome]),
+  );
+  return own.map((outcome) =>
+    outcome.unreadableLog === undefined
+      ? outcome
+      : (readable.get(outcome.matchId) ?? outcome),
+  );
 }
 
 export interface IWaitingLogPacker {

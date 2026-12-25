@@ -92,6 +92,11 @@ function largeOutcome(matchId: string): ICombatOutcome {
 
 const FIRST = largeOutcome('first');
 const SECOND = largeOutcome('second-battle');
+/** Small enough for the save of a closing page. */
+const SMALL: ICombatOutcome = {
+  ...FIRST,
+  report: { ...FIRST.report, log: FIRST.report.log.slice(0, 40) },
+};
 
 let record: SerializedCampaign | null;
 
@@ -264,5 +269,74 @@ describe('the log of a waiting battle result', () => {
     );
     expect(campaignStore().processedBattleIds).toEqual([]);
     expect(same(storedLogs(), [damaged])).toBe(true);
+  });
+
+  /** The page's stored log can no longer be read; the server's is whole. */
+  async function damageAndReload(edit: () => void = () => {}): Promise<string> {
+    const id = await openCampaign();
+    publish(SMALL);
+    await persistence().saveCampaign();
+    edit();
+    storeLog(String(storedLogs()[0]).slice(0, -10));
+    reload();
+    expect(campaignStore().pendingBattleOutcomes[0].unreadableLog).toBeTruthy();
+    installCampaignPersistenceWiring();
+    return id;
+  }
+
+  const rename = () => campaignStore().updateCampaign({ name: 'New Name' });
+  const settled = () => new Promise((done) => setTimeout(done, 0));
+
+  /** The server and this page have the whole result, and the edit is saved. */
+  function expectWhole(name?: string): void {
+    expect(same(record?.body.pendingBattleOutcomes, [SMALL])).toBe(true);
+    expect(same(campaignStore().pendingBattleOutcomes, [SMALL])).toBe(true);
+    if (name) expect(record?.body.name).toBe(name);
+  }
+
+  it("comes back from the server's record, which the next save keeps", async () => {
+    const id = await damageAndReload();
+
+    expect(await persistence().loadCampaign(id)).toBe(true);
+    expect(persistence().dirty).toBe(false);
+    expect(same(campaignStore().campaign?.pendingBattleOutcomes, [SMALL])).toBe(
+      true,
+    );
+    rename();
+    await persistence().saveCampaign();
+
+    expectWhole('New Name');
+    reload();
+    expect(same(campaignStore().pendingBattleOutcomes, [SMALL])).toBe(true);
+  });
+
+  it('comes back when the reloaded page still owes the server an edit', async () => {
+    const id = await damageAndReload(rename);
+
+    expect(await persistence().loadCampaign(id)).toBe(true);
+    expect(persistence().dirty).toBe(true);
+    await persistence().saveCampaign();
+
+    expectWhole('New Name');
+  });
+
+  it('comes back when an edit is saved before the campaign was read', async () => {
+    await damageAndReload();
+
+    rename();
+    await persistence().saveCampaign();
+
+    expectWhole('New Name');
+  });
+
+  it('stays whole on the server when the page closes at once', async () => {
+    const id = await damageAndReload();
+    await persistence().loadCampaign(id);
+
+    rename();
+    persistence().flushPendingMutations();
+    await settled();
+
+    expectWhole('New Name');
   });
 });
