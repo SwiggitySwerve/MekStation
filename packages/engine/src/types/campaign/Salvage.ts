@@ -146,7 +146,10 @@ export interface ISalvageUnitRecovery {
 export interface ISalvageCandidate {
   /** Source classification. */
   readonly source: SalvageCandidateSource;
-  /** Whole-unit recovery only. Legacy candidates may have no recorded facts. */
+  /**
+   * Whole-unit recovery only, and stored only in the awards. Older saves may
+   * have no recorded facts, or repeat them in the pool and the report.
+   */
   readonly recovery?: ISalvageUnitRecovery;
   /** Stable identifier for the unit this candidate came from. */
   readonly unitId: string;

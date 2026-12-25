@@ -5,6 +5,7 @@
 import type { IRosterUnitProjection } from '@/types/campaign/RosterUnitProjection';
 import type { IAppliedCombatOutcome } from '@/types/combat/CombatOutcome';
 
+import { correctedOutcome } from '@/lib/campaign/battle/battleCorrection';
 import { settledRoster } from '@/lib/campaign/battle/settledRoster';
 import { serializeRosterEntry } from '@/lib/campaign/persistence/rosterEntry';
 import { captureOwnPeople } from '@/lib/campaign/prisoners/captives';
@@ -142,6 +143,24 @@ it('wounds or kills each of a destroyed vehicle, the same way every time', () =>
   expect(plan.pilotPatches.get('driver')).toMatchObject({ wounds: 0 });
   expect(planBattleOutcome(input(true)).pilotPatches).toEqual(
     plan.pilotPatches,
+  );
+});
+
+it('hurts nobody else when a correction kills the driver', () => {
+  const base = input(false);
+  const [tank] = base.outcome.unitDeltas;
+  const plan = planBattleOutcome({
+    ...base,
+    outcome: correctedOutcome(
+      base.outcome,
+      { pilotHits: { [tank!.unitId]: 6 } },
+      {},
+    ),
+  });
+  const status = (id: string) => plan.pilotPatches.get(id)?.status;
+  expect(status('driver')).toBe(CampaignPilotStatus.KIA);
+  expect(new Set(crewIds.map(status))).toEqual(
+    new Set([CampaignPilotStatus.Active]),
   );
 });
 

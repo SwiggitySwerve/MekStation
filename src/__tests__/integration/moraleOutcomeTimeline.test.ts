@@ -24,6 +24,7 @@ import { _resetBuiltinRegistration } from '@/lib/campaign/processors';
 import { pruneTerminalRepairTickets } from '@/lib/campaign/repair/repairTicketLifecycle';
 import { resetEventStore } from '@/lib/events/EventStoreService';
 import { loadStarMap } from '@/lib/starmap/starMap';
+import { useCampaignPersistenceStore } from '@/stores/campaign/useCampaignPersistenceStore';
 import { useCampaignRosterStore } from '@/stores/campaign/useCampaignRosterStore';
 import { createCampaignStore } from '@/stores/campaign/useCampaignStore';
 import { Money } from '@/types/campaign/Money';
@@ -114,6 +115,8 @@ function battle(result: 'victory' | 'defeat'): ICombatOutcome {
 
 beforeEach(() => {
   jest.mocked(toast).mockClear();
+  // An applied outcome is saved at once; that save must not reach the next test.
+  useCampaignPersistenceStore.getState().reset();
   localStorageMock.clear();
   resetEventStore();
   resetSequence(0);

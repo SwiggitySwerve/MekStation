@@ -25,6 +25,7 @@ import {
 } from '@/types/combat/CombatOutcome';
 import { GameSide } from '@/types/gameplay/GameSessionInterfaces';
 
+import { useCampaignPersistenceStore } from '../useCampaignPersistenceStore';
 import {
   createCampaignStore,
   useCampaignStore,
@@ -161,6 +162,8 @@ describe('useCampaignStore', () => {
   beforeEach(() => {
     forceIdCounter = 0;
     missionIdCounter = 0;
+    // An applied outcome is saved at once; that save must not reach the next test.
+    useCampaignPersistenceStore.getState().reset();
     localStorageMock.clear();
     resetCampaignStore();
     store = createCampaignStore();

@@ -32,6 +32,7 @@ import {
 import { whyCampaignUnitStaysHome } from '@/lib/campaign/coop/missionForces';
 import { useDayAdvanceInFlight } from '@/lib/campaign/hooks/useDayAdvanceInFlight';
 import { useHostsCoopSession } from '@/lib/campaign/hooks/useHostsCoopSession';
+import { harmfulBattleAir } from '@/lib/campaign/readiness/airReadiness';
 import { buildMissionReadinessProjection } from '@/lib/campaign/readiness/missionReadinessProjection';
 import { useAirRefusals } from '@/lib/campaign/readiness/useAirRefusals';
 import { useAssignedDesignAdmissions } from '@/lib/campaign/readiness/useAssignedDesignAdmissions';
@@ -118,7 +119,7 @@ export default function CoopMissionLaunchPage(): React.ReactElement {
   );
   const mission = missionForCampaign(campaign, missionKey);
   const battle = battleToFight(mission, battleKey);
-  const airRefusals = useAirRefusals(rosterUnits, battle);
+  const airRefusals = useAirRefusals(rosterUnits, harmfulBattleAir(battle));
   const [selectedRosterUnitIds, setSelectedRosterUnitIds] = useState<
     readonly string[] | null
   >(null);
