@@ -964,7 +964,15 @@ export function main(argv = process.argv.slice(2), deps = {}) {
         'RUN_INCOMPLETE',
         `${runDir} has no receipt.json and ${FACTS_FILE}`,
       );
-    const receipt = JSON.parse(receiptText);
+    let receipt;
+    try {
+      receipt = JSON.parse(receiptText);
+    } catch (error) {
+      throw new GateError(
+        'RUN_INCOMPLETE',
+        `receipt.json is not JSON: ${error.message}`,
+      );
+    }
     if (receipt.measure !== measure)
       throw new GateError(
         'RUN_INCOMPLETE',
