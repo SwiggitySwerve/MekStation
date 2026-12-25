@@ -447,6 +447,27 @@ describe('Choose Units', () => {
     expect(screen.getByRole('button', { name: 'Create Match' })).toBeEnabled();
     expect(router.push).not.toHaveBeenCalled();
   });
+
+  it.each([
+    ['no connection', () => Promise.reject(new TypeError('Failed to fetch'))],
+    [
+      'a crash',
+      async () => ({
+        ok: false,
+        status: 500,
+        json: async () => ({ error: 'SQLITE_CORRUPT' }),
+      }),
+    ],
+  ])('says what to do after %s', async (_, respond) => {
+    fetchMock.mockImplementation(respond);
+    await open();
+    await create();
+    expect(
+      await screen.findByText(
+        'The match could not be created. Check that MekStation is running, then try again.',
+      ),
+    ).toBeVisible();
+  });
 });
 
 describe('the pilot of a seat', () => {

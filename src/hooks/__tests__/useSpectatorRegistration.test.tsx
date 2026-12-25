@@ -125,7 +125,9 @@ describe('useSpectatorRegistration', () => {
     act(() => result.current.reRegister());
 
     await waitFor(() =>
-      expect(result.current.registerError).toBe('network down'),
+      expect(result.current.registerError).toBe(
+        'You could not join as a spectator. Check that MekStation is running, then try again.',
+      ),
     );
     expect(fetchMock).toHaveBeenCalledTimes(2);
   });

@@ -63,11 +63,12 @@ function MatchEnd({ text }: { readonly text: string }): React.ReactElement {
   );
 }
 
+/** How many of the newest entries the card shows. */
+const MAX_ENTRIES = 5;
+
 export interface DailyBattleAuditFeedProps {
   /** Newest-first list of audit entries from the campaign ledger. */
   readonly entries: readonly IDailyBattleAuditEntry[];
-  /** Maximum number of entries to show before collapsing into a "more" link. */
-  readonly maxEntries?: number;
   /** The campaign's contracts, for the names of the closed ones. */
   readonly contracts?: ReadonlyMap<string, { readonly name: string }>;
 }
@@ -78,14 +79,13 @@ export interface DailyBattleAuditFeedProps {
  */
 export function DailyBattleAuditFeed({
   entries,
-  maxEntries = 5,
   contracts,
 }: DailyBattleAuditFeedProps): React.ReactElement | null {
   if (entries.length === 0) return null;
 
   // Newest-first slice for surface area control. The ledger itself is
   // append-only chronological so we reverse + cap.
-  const visible = [...entries].reverse().slice(0, maxEntries);
+  const visible = [...entries].reverse().slice(0, MAX_ENTRIES);
 
   return (
     <div
@@ -155,7 +155,7 @@ export function DailyBattleAuditFeed({
           )}
         </div>
       ))}
-      {entries.length > maxEntries && (
+      {entries.length > MAX_ENTRIES && (
         <p className="text-text-theme-secondary mt-3 text-xs">
           Showing {visible.length} of {entries.length} entries.
         </p>

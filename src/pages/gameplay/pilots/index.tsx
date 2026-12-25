@@ -157,7 +157,7 @@ export default function PilotRosterPage(): React.ReactElement {
       headerContent={
         isReady && (
           <Button
-            variant="primary"
+            variant={loadFailed ? 'secondary' : 'primary'}
             onClick={() => router.push('/gameplay/pilots/create')}
             leftIcon={<AppIcon name="add" size="inline" />}
           >
@@ -198,7 +198,9 @@ export default function PilotRosterPage(): React.ReactElement {
             className="mb-6"
             action={
               loadFailed && (
-                <Button onClick={() => void loadPilots()}>Try Again</Button>
+                <Button variant="primary" onClick={() => void loadPilots()}>
+                  Try Again
+                </Button>
               )
             }
           >

@@ -599,7 +599,7 @@ describe('CampaignCoopEntryPanel onboarding affordances', () => {
     mockGetCampaign.mockReturnValue({ id: 'campaign-host' });
     mockSaveCampaign.mockResolvedValue({
       status: 'error' as const,
-      errorMessage: 'server responded 500',
+      errorMessage: 'MekStation answered with error 500',
       retriedConflict: false,
     } as never);
     mockFetch.mockImplementation(async (url: string) => {
@@ -620,7 +620,7 @@ describe('CampaignCoopEntryPanel onboarding affordances', () => {
     fireEvent.click(screen.getByTestId('create-coop-campaign-btn'));
 
     const errorNotice = await screen.findByTestId('create-coop-unavailable');
-    expect(errorNotice).toHaveTextContent('server responded 500');
+    expect(errorNotice).toHaveTextContent('MekStation answered with error 500');
     expect(
       mockFetch.mock.calls.some(([url]) => url === '/api/multiplayer/matches'),
     ).toBe(false);

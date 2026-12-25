@@ -10,15 +10,11 @@
  *
  * Deprecation notes:
  *   - `STUB_DESIGNATION_OPTIONS` was removed; the live registry lives in
- *     `@/lib/spa/designation/getDesignationOptions.ts`.
- *   - `getDesignationOptions` is re-exported from this module pointing to
- *     the real registry so existing imports keep resolving.
+ *     `@/lib/spa/designation`.
  */
 
 import type { ISPADesignation } from '@/types/pilot/SPADesignation';
 import type { ISPADefinition, SPASource } from '@/types/spa/SPADefinition';
-
-import { getDesignationOptions as getRealDesignationOptions } from '@/lib/spa/designation';
 
 /**
  * Typed designation payload — the picker now emits the real
@@ -52,17 +48,6 @@ export interface SPAPickerProps {
    *  flaws and origin-only abilities. `browse` shows everything. */
   mode?: SPAPickerMode;
 }
-
-// =============================================================================
-// Designation option registry — re-export of the live Wave 2b registry
-// =============================================================================
-
-/**
- * Returns the typed option set for the SPA's `designationType`. Thin
- * re-export of `@/lib/spa/designation/getDesignationOptions` so existing
- * picker code keeps the same import path.
- */
-export const getDesignationOptions = getRealDesignationOptions;
 
 // =============================================================================
 // Category UI metadata

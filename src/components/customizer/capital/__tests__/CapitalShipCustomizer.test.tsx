@@ -410,7 +410,7 @@ it('reads a ship without generating paper and keeps it readable if paper fails',
     expect(pages).toHaveBeenCalledTimes(1);
     pages.mockResolvedValueOnce(['<svg xmlns="http://www.w3.org/2000/svg"/>']);
     await userEvent.click(
-      screen.getByRole('button', { name: 'Retry paper preview' }),
+      screen.getByRole('button', { name: 'Try Again: Paper Preview' }),
     );
     expect(
       await screen.findByRole('img', {

@@ -340,7 +340,7 @@ describe('UnitFolderBar', () => {
     ).not.toBeInTheDocument();
 
     server.down = false;
-    await act(async () => press('Retry'));
+    await act(async () => press('Try Again'));
 
     expect(
       await screen.findByRole('button', { name: 'Lance 1' }),
