@@ -12,6 +12,7 @@ import {
   isAirborneGameUnit,
   type AirborneGameUnitInput,
 } from '@/utils/gameplay/groundToGround';
+import { infantryKind } from '@/utils/gameplay/infantry/identity';
 import { terrainFeaturesFromString } from '@/utils/gameplay/terrainEncoding';
 
 import { HEAT_THRESHOLDS } from './constants';
@@ -94,18 +95,40 @@ function targetWoodsModifier(feature: ITerrainFeature): number {
   return 0;
 }
 
-function formatTargetTerrainDescription(
-  woodsModifier: number,
-  smokeModifier: number,
-  value: number,
-): string {
-  if (woodsModifier > 0 && smokeModifier > 0) {
-    return `Target in woods and smoke: +${value}`;
+function describeWoodsAndSmoke(woods: number, smoke: number): string {
+  if (woods > 0 && smoke > 0) return 'woods and smoke';
+  if (woods > 0) return woods === 1 ? 'light woods' : 'heavy woods';
+  return smoke === 1 ? 'light smoke' : 'heavy smoke';
+}
+
+/** How far a feature rises above its hex (MegaMek 48fcb2f64 Terrains.java:656-671). */
+function featureHeight({ type, level }: ITerrainFeature): number {
+  switch (type) {
+    case TerrainType.HeavyIndustrial:
+    case TerrainType.Building:
+      return level;
+    case TerrainType.LightWoods:
+    case TerrainType.HeavyWoods:
+      return STANDARD_WOODS_FOLIAGE_ELEVATION;
+    default:
+      return 0;
   }
-  if (woodsModifier === 1) return 'Target in light woods: +1';
-  if (woodsModifier === 2) return 'Target in heavy woods: +2';
-  if (smokeModifier === 1) return 'Target in light smoke: +1';
-  return 'Target in heavy smoke: +2';
+}
+
+/**
+ * Whether the unit's top is above everything standing in its hex. MegaMek's
+ * `isAboveStructures` (48fcb2f64 Compute.java:3228-3230) compares a height above
+ * the hex with an absolute level; on level 0 that is this rule.
+ */
+function isTargetAboveStructures(
+  targetTerrain: readonly ITerrainFeature[],
+  target: TargetTerrainUnitContext | undefined,
+): boolean {
+  if (!target) return false;
+  if (isAirborneGameUnit(target)) return true;
+  return (
+    targetTopHeight(target) > Math.max(...targetTerrain.map(featureHeight))
+  );
 }
 
 function targetRelativeElevation(target: TargetTerrainUnitContext): number {
@@ -222,23 +245,11 @@ function isTargetAboveSmoke(
   return targetTopHeight(target) + 1 > STANDARD_SMOKE_HEIGHT;
 }
 
-export function filterTargetTerrainModifierForTarget(
-  modifier: IToHitModifierDetail | null | undefined,
-  target: TargetTerrainUnitContext | undefined,
-): IToHitModifierDetail | null {
-  if (!modifier) return null;
-  if (isTargetAboveWoods(target) && isTargetAboveSmoke(target)) {
-    return null;
-  }
-  return modifier;
-}
-
 /**
- * MegaMek separates target-hex woods/smoke terrain modifiers from true
- * partial cover. Source pins: `Compute.getTargetTerrainModifier` applies
- * target woods/smoke to-hit modifiers when the target is not above woods/smoke
- * (`48fcb2f64:Compute.java:3218-3295`), while `LosEffects.targetCover` drives
- * partial-cover to-hit and hit-location behavior.
+ * What the target's hex adds to a shot: woods and smoke the target does not
+ * stand above, 1 for a heavy industrial zone it does not stand above, and 1 for
+ * infantry in planted fields. They add up (MegaMek 48fcb2f64
+ * Compute.java:3218-3336). Partial cover is a rule of its own.
  */
 export function calculateTargetTerrainModifier(
   targetTerrain: readonly ITerrainFeature[],
@@ -250,19 +261,58 @@ export function calculateTargetTerrainModifier(
   const smokeModifier = isTargetAboveSmoke(target)
     ? 0
     : Math.max(0, ...targetTerrain.map(targetSmokeModifier));
-  const value = woodsModifier + smokeModifier;
+  const has = (type: TerrainType) =>
+    targetTerrain.some((feature) => feature.type === type);
+  const industrialModifier =
+    has(TerrainType.HeavyIndustrial) &&
+    !isTargetAboveStructures(targetTerrain, target)
+      ? 1
+      : 0;
+  const fieldModifier =
+    has(TerrainType.PlantedField) && isInfantryTarget(target) ? 1 : 0;
+  const value =
+    woodsModifier + smokeModifier + industrialModifier + fieldModifier;
   if (value <= 0) return null;
 
+  const places = [
+    ...(woodsModifier + smokeModifier > 0
+      ? [describeWoodsAndSmoke(woodsModifier, smokeModifier)]
+      : []),
+    ...(industrialModifier > 0 ? ['a heavy industrial zone'] : []),
+    ...(fieldModifier > 0 ? ['planted fields'] : []),
+  ];
   return {
     name: 'Target Terrain',
     value,
     source: 'terrain',
-    description: formatTargetTerrainDescription(
-      woodsModifier,
-      smokeModifier,
-      value,
-    ),
+    description: `Target in ${places.join(' and ')}: +${value}`,
   };
+}
+
+/** Platoons and battle armor (`Infantry` in MegaMek, BattleArmor.java:69). */
+function isInfantryTarget(
+  target: TargetTerrainUnitContext | undefined,
+): boolean {
+  return (
+    infantryKind({
+      unitType: target?.unitType,
+      combatStateKind: target?.combatState?.kind,
+    }) !== undefined
+  );
+}
+
+/**
+ * What the hex a low strafing run comes from adds: its woods and smoke only
+ * (MegaMek 48fcb2f64 Compute.java:3339-3405, `getStrafingTerrainModifier`).
+ */
+export function calculateStrafingTerrainModifier(
+  hex: Pick<IHex, 'terrain'> | undefined,
+): number {
+  const terrain = terrainFeaturesFromString(hex?.terrain ?? '');
+  return (
+    Math.max(0, ...terrain.map(targetWoodsModifier)) +
+    Math.max(0, ...terrain.map(targetSmokeModifier))
+  );
 }
 
 export function calculateTargetTerrainModifierFromHex(

@@ -293,6 +293,7 @@
   "packages/engine/src/engine/__tests__/swarmAttack.test.ts",
   "packages/engine/src/engine/__tests__/swarmRest.test.ts",
   "packages/engine/src/engine/__tests__/swarmVehicle.test.ts",
+  "packages/engine/src/engine/__tests__/targetHexTerrain.test.ts",
   "packages/engine/src/engine/__tests__/thinAir.scenario.test.ts",
   "packages/engine/src/engine/__tests__/torsoLoss.scenario.test.ts",
   "packages/engine/src/engine/__tests__/vehicleCrewStun.test.ts",
