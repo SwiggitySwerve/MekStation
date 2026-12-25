@@ -443,7 +443,7 @@ describe('CampaignDashboardPage reactivity', () => {
       materializeInput?.missionId,
     );
     expect(mockRouterPush).toHaveBeenCalledWith(
-      `/gameplay/encounters/encounter-ready?campaignId=${mockRouteCampaignId}&missionId=${materializeInput?.missionId}`,
+      `/gameplay/encounters/encounter-ready/pre-battle?campaignId=${mockRouteCampaignId}&missionId=${materializeInput?.missionId}`,
     );
     expect(mockPersistCampaign).toHaveBeenCalledTimes(1);
     expect(mockPersistCampaign.mock.invocationCallOrder[0]).toBeLessThan(
@@ -493,10 +493,12 @@ describe('CampaignDashboardPage reactivity', () => {
     const missionId =
       mockMaterializeCampaignMissionEncounter.mock.calls[0]?.[0]?.missionId;
     expect(mockRouterPush).toHaveBeenCalledWith(
-      `/gameplay/encounters/enc%2F1%20%23a%26b?${new URLSearchParams({
-        campaignId: mockRouteCampaignId,
-        missionId,
-      }).toString()}`,
+      `/gameplay/encounters/enc%2F1%20%23a%26b/pre-battle?${new URLSearchParams(
+        {
+          campaignId: mockRouteCampaignId,
+          missionId,
+        },
+      ).toString()}`,
     );
   });
 

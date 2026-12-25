@@ -1,4 +1,3 @@
-import Link from 'next/link';
 import React from 'react';
 
 import {
@@ -8,6 +7,7 @@ import {
   Notice,
   PageLayout,
 } from '@/components/ui';
+import { type EncounterHome } from '@/lib/encounters/encounterRouteIdentity';
 
 interface PreBattleLoadingProps {
   backLink: string;
@@ -53,23 +53,17 @@ export function PreBattleLoadError({
   );
 }
 
-export function PreBattleNotFound(): React.ReactElement {
+export function PreBattleNotFound({
+  home,
+}: {
+  readonly home: EncounterHome;
+}): React.ReactElement {
   return (
-    <PageLayout
-      title="Encounter Not Found"
-      backLink="/gameplay/encounters"
-      backLabel="Back to Encounters"
-    >
+    <PageLayout title="Encounter Not Found" {...home}>
       <Card>
         <p className="text-text-theme-secondary">
           The requested encounter could not be found.
         </p>
-        <Link
-          href="/gameplay/encounters"
-          className="text-accent mt-4 inline-block hover:underline"
-        >
-          Return to Encounters
-        </Link>
       </Card>
     </PageLayout>
   );

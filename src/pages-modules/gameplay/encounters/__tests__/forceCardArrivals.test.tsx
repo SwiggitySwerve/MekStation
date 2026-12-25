@@ -34,6 +34,7 @@ function Card({ onChange }: { readonly onChange: (next: object) => void }) {
   return (
     <ForceCard
       title="Player Force"
+      name={forceRef.forceName}
       forceRef={forceRef}
       force={force}
       side="player"
@@ -94,6 +95,7 @@ it('only names the late units where the turns are not to be changed', () => {
   render(
     <ForceCard
       title="Player Force"
+      name={forceRef.forceName}
       forceRef={forceRef}
       force={force}
       side="player"

@@ -208,6 +208,7 @@ describe('pre-battle ForceCard — family-qualified identity and missing referen
     render(
       <ForceCard
         title="Player Force"
+        name={forceRef.forceName}
         forceRef={forceRef}
         force={force}
         side="player"
@@ -292,6 +293,7 @@ describe('pre-battle ForceCard — family-qualified identity and missing referen
     render(
       <ForceCard
         title="Player Force"
+        name={forceRef.forceName}
         forceRef={forceRef}
         force={force}
         side="player"
@@ -356,6 +358,7 @@ describe('pre-battle ForceCard — family-qualified identity and missing referen
     render(
       <ForceCard
         title="Player Force"
+        name={forceRef.forceName}
         forceRef={forceRef}
         force={force}
         side="player"
