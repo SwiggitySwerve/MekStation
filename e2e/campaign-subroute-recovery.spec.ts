@@ -16,7 +16,7 @@ import {
   request as playwrightRequest,
 } from '@playwright/test';
 
-import { deleteCampaign, saveCampaignInContext } from './fixtures/campaign';
+import { saveCampaignInContext } from './fixtures/campaign';
 import { withBrowserDiagnostics } from './helpers';
 import { clearLiveCampaignClientState } from './helpers/campaignClientState';
 

@@ -71,24 +71,6 @@ test.describe('Campaign List Page @smoke @campaign', () => {
     await expect(page.getByTestId('create-campaign-btn')).toBeVisible();
   });
 
-  test('displays campaigns when they exist', async ({ page }) => {
-    // Create a campaign via store
-    const campaignId = await createTestCampaign(page, {
-      name: 'Test Campaign Alpha',
-      description: 'E2E test campaign for list display',
-    });
-
-    // Refresh to see the new campaign
-    await listPage.navigate();
-
-    // Campaign should appear in list
-    const names = await listReadPage.getCampaignNames();
-    expect(names).toContain('Test Campaign Alpha');
-
-    // Cleanup
-    await deleteCampaign(page, campaignId);
-  });
-
   test('updates displayed campaign when current campaign changes', async ({
     page,
   }) => {

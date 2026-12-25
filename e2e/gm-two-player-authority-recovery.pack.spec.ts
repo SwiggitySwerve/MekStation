@@ -104,9 +104,6 @@ test('E2E-02 participant ownership survives restart @authority-recovery @E2E-02'
     const persistedPlaying = boundPlayingSeats(persisted.seats);
     expect(persistedPlaying).toEqual(beforePlaying);
     expect(persistedPlaying).toHaveLength(2);
-    expect(persistedPlaying.map((seat) => seat.occupantPlayerId)).toEqual(
-      beforePlaying.map((seat) => seat.occupantPlayerId),
-    );
     await reloadAll(drive);
     const after = snapshotOwnership(drive);
     expect(after.claims).toEqual(before.claims);

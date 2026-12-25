@@ -578,29 +578,6 @@ export async function setUnitIsOmni(
 }
 
 /**
- * Resets an OmniMech chassis, removing all pod-mounted equipment
- */
-export async function resetOmniChassis(
-  page: Page,
-  unitId: string,
-): Promise<void> {
-  await page.evaluate((id) => {
-    const registry = window.__UNIT_REGISTRY__;
-
-    if (!registry) {
-      throw new Error('Unit registry not exposed');
-    }
-
-    const store = registry.getUnitStore(id);
-    if (!store) {
-      throw new Error(`Unit store not found for ID: ${id}`);
-    }
-
-    store.getState().resetChassis();
-  }, unitId);
-}
-
-/**
  * Sets base chassis heat sinks for an OmniMech
  */
 export async function setBaseChassisHeatSinks(
@@ -718,15 +695,12 @@ export async function createQuadMech(
 
 /**
  * Creates a LAM (Land-Air Mech) unit in the customizer
- * Note: LAMs are limited to 55 tons max
  */
 export async function createLAM(
   page: Page,
   options: Omit<CreateExoticMechOptions, 'configuration'> = {},
 ): Promise<string> {
-  // LAMs are limited to 55 tons
-  const tonnage = Math.min(options.tonnage ?? 50, 55);
-  return createExoticMech(page, { ...options, tonnage, configuration: 'LAM' });
+  return createExoticMech(page, { ...options, configuration: 'LAM' });
 }
 
 /**
@@ -860,66 +834,4 @@ export async function setLAMMode(
     },
     { id: unitId, mode: lamMode },
   );
-}
-
-/**
- * Gets the locations available for a mech configuration
- * Uses MechLocation enum string values
- */
-export function getConfigurationLocations(
-  configuration: MechConfigurationType,
-): string[] {
-  const coreLocations = ['Head', 'Center Torso', 'Left Torso', 'Right Torso'];
-
-  switch (configuration) {
-    case 'Biped':
-      return [
-        ...coreLocations,
-        'Left Arm',
-        'Right Arm',
-        'Left Leg',
-        'Right Leg',
-      ];
-    case 'Quad':
-      return [
-        ...coreLocations,
-        'Front Left Leg',
-        'Front Right Leg',
-        'Rear Left Leg',
-        'Rear Right Leg',
-      ];
-    case 'Tripod':
-      return [
-        ...coreLocations,
-        'Left Arm',
-        'Right Arm',
-        'Left Leg',
-        'Right Leg',
-        'Center Leg',
-      ];
-    case 'LAM':
-      return [
-        ...coreLocations,
-        'Left Arm',
-        'Right Arm',
-        'Left Leg',
-        'Right Leg',
-      ];
-    case 'QuadVee':
-      return [
-        ...coreLocations,
-        'Front Left Leg',
-        'Front Right Leg',
-        'Rear Left Leg',
-        'Rear Right Leg',
-      ];
-    default:
-      return [
-        ...coreLocations,
-        'Left Arm',
-        'Right Arm',
-        'Left Leg',
-        'Right Leg',
-      ];
-  }
 }

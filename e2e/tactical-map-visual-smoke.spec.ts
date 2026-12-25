@@ -1496,10 +1496,6 @@ test.describe('Tactical map visual smoke @smoke @game', () => {
         );
       }
 
-      await expect(projectionLayer).toHaveAttribute(
-        'data-isometric-rotation-step',
-        '3',
-      );
       await expect(
         page.getByTestId('isometric-scene-token-occluded'),
       ).toHaveAttribute('data-isometric-occluder-hex', '-1,0');

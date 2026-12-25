@@ -324,37 +324,6 @@ export async function setEncounterMapConfig(
 }
 
 /**
- * Launches an encounter (transitions from draft/ready to launched).
- *
- * @param page - Playwright page object
- * @param encounterId - The encounter ID to launch
- */
-export async function launchEncounter(
-  page: Page,
-  encounterId: string,
-): Promise<void> {
-  await page.evaluate(async (id) => {
-    const stores = (
-      window as unknown as {
-        __ZUSTAND_STORES__?: {
-          encounter?: {
-            getState: () => {
-              launchEncounter: (id: string) => Promise<void>;
-            };
-          };
-        };
-      }
-    ).__ZUSTAND_STORES__;
-
-    if (!stores?.encounter) {
-      throw new Error('Encounter store not exposed');
-    }
-
-    await stores.encounter.getState().launchEncounter(id);
-  }, encounterId);
-}
-
-/**
  * Deletes an encounter by ID.
  *
  * @param page - Playwright page object

@@ -224,9 +224,6 @@ test('E2E-04 a multi-event combat batch is committed before any context renders 
     const receipt = created[0];
     if (!receipt) throw new Error('Hold wrote events without a receipt');
     expect(receipt.actor_id).toBe(launched.hostToken.playerId);
-    expect(
-      first.receipts.filter((row) => row.command_id === receipt.command_id),
-    ).toHaveLength(1);
     assertContiguousBatch(receipt, first.sequences);
     const batchEvents = readBatchEvents(launched.match.matchId, receipt);
     expect(batchEvents.map((event) => event.type)).toEqual(

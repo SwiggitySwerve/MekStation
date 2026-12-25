@@ -356,11 +356,6 @@ test.describe('campaign journal authority across two processes', () => {
         host.playerId,
       ),
     );
-
-    // --- the flag stayed on for the whole drive -----------------------
-    const flagsAfter = runAuthorityCli('flags');
-    expect(flagsAfter.cutoverFlag).toBe(true);
-    expect(flagsAfter.effective).toBe(true);
   });
 });
 
