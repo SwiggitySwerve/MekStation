@@ -179,6 +179,22 @@ describe('building a FrankenMek', () => {
     expect(store.getState().frankenStructure).toEqual(uniform.frankenStructure);
   });
 
+  it("fits the armor to the 'Mech again when one main structure type is chosen, and undo brings the donors back", () => {
+    const store = createUnitStore(experimental());
+    store.getState().setFrankenMek(true);
+    store.getState().setFrankenDonorTonnage(MechLocation.LEFT_LEG, 100);
+    store.getState().setLocationArmor(MechLocation.LEFT_LEG, 42);
+    const donors = store.getState().frankenStructure;
+    expect(store.getState().armorAllocation[MechLocation.LEFT_LEG]).toBe(42);
+    store.getState().setInternalStructureType(ENDO_STEEL_IS);
+    expect(store.getState().frankenStructure).toBeUndefined();
+    // A 50t leg has 12 internal structure, so 24 armor at most.
+    expect(store.getState().armorAllocation[MechLocation.LEFT_LEG]).toBe(24);
+    getUnitEditHistory(store).getState().undo();
+    expect(store.getState().frankenStructure).toEqual(donors);
+    expect(store.getState().armorAllocation[MechLocation.LEFT_LEG]).toBe(42);
+  });
+
   it('keeps auto-allocated armor within each donor limit', () => {
     const store = createUnitStore(experimental());
     store.getState().setFrankenMek(true);
