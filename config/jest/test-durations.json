@@ -1720,6 +1720,8 @@
   "packages/server/src/lib/multiplayer/server/__tests__/sharedBattleRules.notice.socket.test.ts": 1670,
   "packages/server/src/lib/multiplayer/server/__tests__/sharedBattleRules.socket.test.ts": 1240,
   "packages/server/src/lib/multiplayer/server/__tests__/sharedBattleRules.test.ts": 3870,
+  "packages/server/src/lib/multiplayer/server/__tests__/slowViewerOverlaps.test.ts": 7500,
+  "packages/server/src/lib/multiplayer/server/__tests__/slowViewerSealedOrders.test.ts": 6500,
   "packages/server/src/lib/multiplayer/server/__tests__/socketTokenScope.test.ts": 1170,
   "packages/server/src/lib/multiplayer/server/__tests__/spectatorBootSweep.test.ts": 950,
   "packages/server/src/lib/multiplayer/server/__tests__/transportConsolidation.test.ts": 910,

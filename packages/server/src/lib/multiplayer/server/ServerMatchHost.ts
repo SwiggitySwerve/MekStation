@@ -75,7 +75,10 @@ import {
   type MatchRollbackBlockedReason,
   type MatchRollbackReaderDecision,
 } from '@/lib/multiplayer/server/matchRollbackReaderSelection';
-import { ViewerDeliveryCursors } from '@/lib/multiplayer/server/projection/ViewerDeliveryCursors';
+import {
+  MAX_VIEWER_UNACKED,
+  ViewerDeliveryCursors,
+} from '@/lib/multiplayer/server/projection/ViewerDeliveryCursors';
 import { publishDurableCombatOutcome } from '@/lib/multiplayer/server/publishDurableCombatOutcome';
 import { AcceptedIntentTracker } from '@/lib/multiplayer/server/reconnection/AcceptedIntentTracker';
 import {
@@ -89,7 +92,10 @@ import {
 import { IntentRateLimiter } from '@/lib/multiplayer/server/reconnection/IntentRateLimiter';
 import { PendingPeerTracker } from '@/lib/multiplayer/server/reconnection/PendingPeerTracker';
 import { SeededDiceRoller } from '@/lib/multiplayer/server/RollCapture';
-import { ServerMatchBroadcaster } from '@/lib/multiplayer/server/ServerMatchBroadcaster';
+import {
+  isSaturated,
+  ServerMatchBroadcaster,
+} from '@/lib/multiplayer/server/ServerMatchBroadcaster';
 import {
   buildIntentContext,
   buildLobbyContext,
@@ -827,6 +833,7 @@ export class ServerMatchHost {
       },
       discardViewerDeliveries: () => {
         this.deliveryCursors.discardAll();
+        this.broadcaster.forgetDelivered();
         this.fogFrames.reset();
       },
       markViewersForResync: this.markViewersForResync,
@@ -1327,6 +1334,11 @@ export class ServerMatchHost {
     this.lifecycle.noteInbound(socket);
   };
 
+  /** The connection answered a ping: what was sent before it arrived. */
+  notePong = (socket: IMatchSocket, data: unknown): void => {
+    this.broadcaster.notePong(socket, data);
+  };
+
   /**
    * Stream the event history >= `fromSeq` to one socket. Delegates to
    * `ServerMatchHostReplay.sendReplay` (framing + fog filtering there).
@@ -1438,7 +1450,8 @@ export class ServerMatchHost {
   /**
    * Handle a `SessionJoin`: replay history, re-bind seat metadata, and
    * broadcast `LobbyUpdated`/`MatchResumed` (delegates to replay
-   * module).
+   * module). `catchUp`: our own replay for a connection claimed in
+   * `handleDeliveryAck`, not a client's request.
    */
   handleSessionJoin = async (
     socket: IMatchSocket,
@@ -1449,8 +1462,19 @@ export class ServerMatchHost {
     replayFidelityReaderMaxVersion?: number,
     heldGeneration?: string,
     rulesFingerprint?: string,
+    catchUp = false,
   ): Promise<void> =>
     this.queueCommand(async () => {
+      if (catchUp) {
+        // The client asked by itself meanwhile and was served, or it left.
+        if (!this.broadcaster.isCatchingUp(socket)) return;
+      } else if (isSaturated(socket)) {
+        // Each answer to a client that does not read would add a whole
+        // replay to its queue. Closed, it comes back with its cursor on an
+        // empty one.
+        this.tearDownRefusedJoin(socket);
+        return;
+      }
       // A replay and the assignment of its delivery numbers must belong to
       // one branch, even if a rewind is queued while authorization awaits.
       const previousBranch = this.liveServedBranchId;
@@ -1458,19 +1482,25 @@ export class ServerMatchHost {
       await this.retryPendingPublication();
       const view = this.viewerHead(playerId);
       const streamGeneration = view?.streamGeneration;
+      // A catch-up goes on from what this connection was handed. Read only
+      // now: a rewind that came first has already sent the new stream.
+      const heldCursor = catchUp
+        ? this.broadcaster.deliveredCursor(socket)
+        : deliveryCursor;
+      const heldStream = catchUp ? streamGeneration : heldGeneration;
       // A restart may have lost the best-effort delivery map. The client
       // must then admit a new numbering from zero, even on the same branch.
       const missingDeliveries =
         view !== undefined &&
-        heldGeneration === view.streamGeneration &&
-        deliveryCursor !== undefined &&
-        deliveryCursor > view.deliveryCursor;
+        heldStream === view.streamGeneration &&
+        heldCursor !== undefined &&
+        heldCursor > view.deliveryCursor;
       // A cursor from an older host has no generation. Its delivery
       // numbers cannot be interpreted as positions on this branch.
       const unmarkedResume =
         view !== undefined &&
-        heldGeneration === undefined &&
-        (deliveryCursor !== undefined ||
+        heldStream === undefined &&
+        (heldCursor !== undefined ||
           (lastSeq !== undefined && this.rewindResyncViewers.has(playerId)));
       const otherStream =
         (await this.fogStreamChanges.changed(playerId)) &&
@@ -1481,14 +1511,14 @@ export class ServerMatchHost {
         unmarkedResume ||
         missingDeliveries ||
         previousBranch !== this.liveServedBranchId ||
-        (heldGeneration !== undefined && heldGeneration !== streamGeneration);
+        (heldStream !== undefined && heldStream !== streamGeneration);
       // A legacy lastSeq names the last event held. A delivery cursor is
       // viewer-local, so walk its missing suffix for the inclusive authority
       // start and omit any held events interleaved with a late reveal.
       // A rewind invalidates both cursors and the entire old receipt set.
       const fullReplay =
-        this.rewindResyncViewers.has(playerId) || replacesStream;
-      const cursor = fullReplay ? undefined : deliveryCursor;
+        (!catchUp && this.rewindResyncViewers.has(playerId)) || replacesStream;
+      const cursor = fullReplay ? undefined : heldCursor;
       const firstMissed =
         cursor === undefined
           ? null
@@ -1496,6 +1526,7 @@ export class ServerMatchHost {
       const resumeFrom = fullReplay
         ? 0
         : (firstMissed ?? (lastSeq != null ? lastSeq + 1 : 0));
+      let catchesUp = false;
       const joined = await handleSessionJoin(
         {
           ...buildReplayContext(this.internals()),
@@ -1519,18 +1550,36 @@ export class ServerMatchHost {
               socket,
               replayFidelityReaderMaxVersion,
             );
+          catchesUp = this.broadcaster.resume(socket);
+          // One that closed while this join waited its turn stays detached.
           if (
+            socket.readyState === 1 &&
             !this.lifecycle
               .attachedSockets()
               .some((entry) => entry.socket === socket)
           )
             this.attachSocket(socket, playerId);
+          // The cursor a client joins with is a receipt too: it does not
+          // repeat one that was lost, and an empty replay asks for none.
+          // A catch-up's cursor is only what was sent.
+          if (
+            !catchesUp &&
+            cursor !== undefined &&
+            cursor < this.deliveryCursors.issued(playerId)
+          ) {
+            this.deliveryCursors.acknowledge(playerId, cursor);
+            this.broadcaster.noteHeld(socket, cursor);
+          }
         },
         rulesFingerprint,
       );
       if (!joined) this.tearDownRefusedJoin(socket);
       if (joined) {
-        this.rewindResyncViewers.delete(playerId);
+        if (!catchUp) this.rewindResyncViewers.delete(playerId);
+        // What this player missed has its numbers now.
+        if (catchesUp || this.deliveryCursors.mayResume(playerId))
+          this.deliveryCursors.resume(playerId);
+        this.holdBackLackingTabs(playerId);
         if (socket.readyState !== 1) return;
         // A player's first socket ends their absence; a second one changes
         // nothing for the others.
@@ -2132,7 +2181,6 @@ export class ServerMatchHost {
       deliverySequence >= this.deliveryCursors.issued(playerId)
     )
       return;
-    const wasIsolated = this.deliveryCursors.isIsolated(playerId);
     this.deliveryCursors.acknowledge(playerId, deliverySequence);
     if (hasViewerDeliveryAcknowledgementStore(this.store)) {
       try {
@@ -2148,24 +2196,67 @@ export class ServerMatchHost {
         );
       }
     }
-    if (!wasIsolated || this.deliveryCursors.isIsolated(playerId)) return;
-    // Isolation cleared: resume the same way a reconnect does. The
-    // delivery cursor is the last applied frame;
-    // firstMissedAuthoritySequence is the replay start. Do not start
-    // from the live head — that would skip the gap this viewer was owed.
-    for (const attached of this.lifecycle.attachedSockets()) {
-      if (attached.playerId !== playerId) continue;
-      await this.handleSessionJoin(
-        attached.socket,
-        playerId,
-        undefined,
-        this.matchId,
-        deliverySequence,
-        this.socketReaderMaxVersions.get(attached.socket),
-        streamGeneration,
+    // Resume the same way a reconnect does, once little is unconfirmed and
+    // the connection has room. It starts after what this connection was
+    // handed, not after the receipt: the rest is still on its way, or the
+    // receipt is another tab's. A client that lost something on the way asks
+    // for it itself. A receipt for the last event a connection was handed
+    // resumes it however much is unconfirmed: no other receipt will follow.
+    const fewUnconfirmed =
+      this.deliveryCursors.unacked(playerId) < MAX_VIEWER_UNACKED;
+    const isolated = this.deliveryCursors.isIsolated(playerId);
+    // Claimed together: a catch-up can publish the opponent's reply, which
+    // must not overtake what this player's other tabs still lack.
+    const lacking = this.lifecycle
+      .attachedSockets()
+      .filter(
+        (attached) =>
+          attached.playerId === playerId &&
+          (fewUnconfirmed ||
+            this.broadcaster.deliveredCursor(attached.socket) ===
+              deliverySequence) &&
+          this.broadcaster.claimCatchUp(attached.socket, isolated),
       );
+    for (const { socket } of lacking) {
+      try {
+        await this.handleSessionJoin(
+          socket,
+          playerId,
+          undefined,
+          this.matchId,
+          undefined,
+          this.socketReaderMaxVersions.get(socket),
+          undefined,
+          undefined,
+          true,
+        );
+      } catch (error) {
+        // Thrown on, it would close the connection that sent the receipt.
+        // Closed, the one that lacks events comes back and resumes.
+        logger.warn(
+          '[ServerMatchHost] catching a connection up failed; it resumes when it reconnects',
+          error,
+        );
+        this.tearDownRefusedJoin(socket);
+      }
     }
   };
+
+  /**
+   * A replay to one tab can number events that another tab of this player was
+   * not sent: held-back ones, or a saved order whose sending failed. That tab
+   * is behind: its next live event would leave a gap, and its catch-up would
+   * start after that gap.
+   */
+  private holdBackLackingTabs(playerId: string): void {
+    const newest = this.deliveryCursors.issued(playerId) - 1;
+    for (const { socket, playerId: owner } of this.lifecycle.attachedSockets())
+      if (
+        owner === playerId &&
+        (this.broadcaster.deliveredCursor(socket) ?? -1) < newest
+      )
+        this.broadcaster.fallBehind(socket);
+  }
 
   /**
    * Drain publications a previous run committed but never sent
