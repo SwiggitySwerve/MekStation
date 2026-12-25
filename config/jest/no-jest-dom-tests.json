@@ -4629,7 +4629,6 @@
   "src/stores/campaign/__tests__/contractEnding.test.ts",
   "src/stores/campaign/__tests__/contractMarketStarMap.test.ts",
   "src/stores/campaign/__tests__/contractTerms.test.ts",
-  "src/stores/campaign/__tests__/coopBattleReconciliationWiring.test.ts",
   "src/stores/campaign/__tests__/coopMissionOutcomes.test.ts",
   "src/stores/campaign/__tests__/correctCountedBattle.test.ts",
   "src/stores/campaign/__tests__/criticalRoundTrip.test.ts",
