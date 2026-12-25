@@ -39,7 +39,10 @@ import {
   determineCalledHitLocation,
   determineHitLocation,
 } from '@/utils/gameplay/hitLocation';
-import { getPrototypeCriticalHitModifier } from '@/utils/gameplay/quirkModifiers';
+import {
+  getPrototypeCriticalHitModifier,
+  resolveLowProfileGlancingHit,
+} from '@/utils/gameplay/quirkModifiers';
 import { criticalSlotsNow } from '@/utils/gameplay/weaponExplosion';
 import { entryAt } from '@/utils/indexed';
 
@@ -190,9 +193,19 @@ export function resolveWeaponHit(options: {
     currentState = sheltered.state;
     return sheltered.damages[0] ?? damage;
   };
-  const native = entryAt(currentState.units, targetId).combatState;
-  const reaching = native ? shelter(weapon.damage) : weapon.damage;
-  if (native && reaching === 0 && weapon.damage > 0) {
+  const { combatState: native, unitQuirks } = entryAt(
+    currentState.units,
+    targetId,
+  );
+  const glancing = resolveLowProfileGlancingHit({
+    targetQuirks: unitQuirks,
+    attackRoll,
+    toHitNumber,
+    damage: weapon.damage,
+    projectileResolved: projectileCount !== undefined,
+  });
+  const reaching = native ? shelter(glancing.damage) : weapon.damage;
+  if (native && reaching === 0 && glancing.damage > 0) {
     appendAttackResolvedEvent({
       events,
       gameId,
@@ -224,6 +237,7 @@ export function resolveWeaponHit(options: {
     ...options,
     currentState,
     weapon: { ...weapon, damage: reaching },
+    glancingModifier: glancing.criticalHitModifier,
   });
   if (nativeState) return nativeState;
 

@@ -127,6 +127,7 @@ export function emitAerospaceAttackHit(
           ),
       luckyHit: input.attackRollTotal === 12 && !input.laterHit,
       location: { direction: hit.direction, total: hit.roll.total },
+      criticalModifier: input.glancingModifier,
       unit: input.targetState,
       grid: input.grid,
       diceRoller,

@@ -55,6 +55,8 @@ export interface INativeAttackHit {
   readonly weaponData: IWeaponAttackData;
   readonly attackRollTotal: number;
   readonly toHitNumber: number;
+  /** What a glancing blow adds to the critical rolls. */
+  readonly glancingModifier?: number;
   /** A later group of a shot whose first group has hit already. */
   readonly laterHit?: boolean;
   readonly attackDirection: VehicleAttackDirection;
