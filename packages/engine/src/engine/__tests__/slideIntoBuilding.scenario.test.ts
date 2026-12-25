@@ -198,11 +198,49 @@ describe('a slide into a building', () => {
     expect(harm(events, 'attacker')).toEqual([10]);
   });
 
-  it('is slid over when the roof is no higher than the unit', () => {
-    const { session, events, ahead } = slide({ cf: 40, ledge: 2, distance: 1 });
+  it('is slid over when the roof is no higher than the unit and bears it', () => {
+    const { session, events, ahead } = slide({ cf: 60, ledge: 2, distance: 1 });
     expect(at(session)).toEqual(ahead);
     expect(factors(events)).toEqual([]);
     expect(harm(events, 'attacker')).toEqual([]);
+  });
+
+  it('gives way under a vehicle that slides onto a weak roof', () => {
+    const { session, events, ahead } = slide({ cf: 59, ledge: 2 });
+    expect(at(session)).toEqual(ahead);
+    expect(factors(events)).toEqual([0]);
+    // The roof counts as the top floor: a tenth of 59, rounded up, in fives.
+    // Then two levels down: 6 points for 60 tons, three times.
+    expect(harm(events, 'attacker')).toEqual([5, 1, 5, 5, 5, 3]);
+    expectReplay(session);
+  });
+
+  it("gives way under a sliding 'Mech, which falls with it", () => {
+    const { session, events, ahead } = slide({
+      unit: ATLAS,
+      mode: 'walk',
+      cf: 99,
+      ledge: 2,
+    });
+    expect(at(session)).toEqual(ahead);
+    expect(factors(events)).toEqual([0]);
+    // Two levels down: 10 points for 100 tons, three times.
+    expect(
+      of<{ fallDamage: number }>(events, GameEventType.UnitFell),
+    ).toMatchObject([{ fallDamage: 30 }]);
+    expectReplay(session);
+  });
+
+  it('comes down on whoever is inside', () => {
+    const { events } = slide({
+      cf: 59,
+      ledge: 2,
+      target: PLATOON,
+      targetAt: 1,
+    });
+    expect(of(events, GameEventType.UnitDestroyed)).toMatchObject([
+      { unitId: 'target' },
+    ]);
   });
 
   it('stops a flyer, which strikes it and crashes in front of it', () => {
