@@ -313,6 +313,17 @@ describe('units asked for together', () => {
       }),
     ],
     [
+      "refused by the home door's own page",
+      async () => ({
+        status: 403,
+        json: async () => JSON.parse('<!doctype html><h1>Not Available Here'),
+      }),
+    ],
+    ...[401, 403, 405].map((status): [string, () => Promise<unknown>] => [
+      `refused with ${status} by something other than this route`,
+      async () => ({ status, json: async () => ({ error: 'Forbidden' }) }),
+    ]),
+    [
       'short of an answer',
       async () => ({
         status: 200,
@@ -327,5 +338,20 @@ describe('units asked for together', () => {
       'bound',
     ]);
     expect(fetchMock).toHaveBeenCalledTimes(4);
+  });
+
+  it('asks for each unit alone on a page opened through the home door', async () => {
+    document.cookie = 'mekstation_door=1; Path=/';
+    try {
+      const fetchMock = thenAlone(() => Promise.reject(new Error('refused')));
+      for (const answer of await ask()) expect(answer.kind).toBe('bound');
+      expect(fetchMock.mock.calls.map(([, init]) => init.method)).toEqual([
+        'GET',
+        'GET',
+        'GET',
+      ]);
+    } finally {
+      document.cookie = 'mekstation_door=; Max-Age=0; Path=/';
+    }
   });
 });

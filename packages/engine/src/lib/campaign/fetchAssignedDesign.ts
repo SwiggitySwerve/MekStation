@@ -25,6 +25,7 @@ import type {
 import { matchesAssignedConstruction } from '@/lib/campaign/assignedDesignIdentity';
 import { lifecycleRulesRequestHeaders } from '@/lib/campaign/persistence/lifecycleReaderGate';
 import { parseRosterUnitSource } from '@/types/campaign/RosterUnitSource';
+import { isAtHomeDoor } from '@/utils/browserPage';
 
 function refused(message: string): AssignedDesignResult {
   return { kind: 'refused', message };
@@ -172,8 +173,9 @@ function readRow(
 
 /**
  * Every unit's answer, in order, or null when the request was cut off, the
- * server failed or found it too large, or the answer does not cover the units
- * asked for. A refusal of the campaign itself holds for every unit.
+ * server failed or found it too large, something other than this route refused
+ * it, or the answer does not cover the units asked for. The route's own refusal
+ * is of the campaign itself and holds for every unit.
  */
 async function askTogether(
   campaignId: string,
@@ -188,10 +190,8 @@ async function askTogether(
     if (response.status >= 500 || response.status === 413) return null;
     const payload: unknown = await response.json();
     if (response.status !== 200) {
-      const message =
-        refusalMessage(payload, response.status) ??
-        `assigned design request returned ${response.status}`;
-      return asked.map(() => refused(message));
+      const message = refusalMessage(payload, response.status);
+      return message === null ? null : asked.map(() => refused(message));
     }
     if (!isRecord(payload)) return null;
     const { designs, units } = payload;
@@ -213,13 +213,19 @@ async function askTogether(
   }
 }
 
-/** A shared request that failed is asked again unit by unit, so each fails alone. */
+/**
+ * A shared request that failed is asked again unit by unit, so each fails
+ * alone. The home door lets its guests ask only unit by unit
+ * (homeDoorCampaign.ts).
+ */
 async function send(
   campaignId: string,
   asked: readonly IWaiting[],
 ): Promise<void> {
   const answers =
-    asked.length > 1 ? await askTogether(campaignId, asked) : null;
+    asked.length > 1 && !isAtHomeDoor()
+      ? await askTogether(campaignId, asked)
+      : null;
   await Promise.all(
     asked.map(async (one, index) =>
       one.settle(answers?.[index] ?? (await askAlone(campaignId, one))),
