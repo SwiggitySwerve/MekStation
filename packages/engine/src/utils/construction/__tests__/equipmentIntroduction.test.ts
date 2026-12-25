@@ -21,6 +21,7 @@ import {
   isRetrofittableIntroExemptEquipment,
   resolveEquipmentIntroYear,
   resolveValidationYears,
+  unitTechSideFromIdentity,
 } from '../equipmentIntroduction';
 import {
   decodeBlkUnitTechnology,
@@ -156,8 +157,10 @@ describe('tech-base classification and BOTH / mixed-tech rules (TestEntity.java:
     expect(
       equipmentIntroductionErrors({
         equipment: ['CLERMediumLaser'],
-        unitYear: 2800,
-        technology: decodeBlkUnitTechnology('Mixed (IS Chassis)', 2800),
+        years: [2800],
+        ...unitTechSideFromIdentity(
+          decodeBlkUnitTechnology('Mixed (IS Chassis)', 2800),
+        ),
       }),
     ).toEqual(['ER Medium Laser (Clan) has intro date of 2817']);
 
@@ -175,8 +178,10 @@ describe('tech-base classification and BOTH / mixed-tech rules (TestEntity.java:
     expect(
       equipmentIntroductionErrors({
         equipment: ['ISChaffPod'],
-        unitYear: 3060,
-        technology: decodeMtfUnitTechnology('Mixed (Clan Chassis)', '3'),
+        years: [3060],
+        ...unitTechSideFromIdentity(
+          decodeMtfUnitTechnology('Mixed (Clan Chassis)', '3'),
+        ),
       }),
     ).toEqual(['Chaff Pod has intro date of 3069']);
   });
@@ -216,7 +221,7 @@ describe('rocket launchers, which have no Clan date (RocketLauncher10.java:87-92
   const check = (clan: boolean, mixed: boolean) =>
     equipmentIntroductionErrors({
       equipment: ['rl10', 'rl15', 'rl20'],
-      unitYear: 2900,
+      years: [2900],
       clan,
       mixed,
     });
@@ -391,49 +396,23 @@ describe('ammunition exclusion (TestEntity.java:1490)', () => {
   });
 });
 
-describe('validationYear, originalBuildYear, decorators, deduplication, and structured output', () => {
-  it('resolves validationYear, campaignYear fallback, sentinels, and originalBuildYear', () => {
+describe('years, decorators, deduplication, and structured output', () => {
+  it('accepts any of the years, once per item, within the margin', () => {
     // Chaff Pod intro = 3069 -> needs year >= 3064 with margin 5.
-    // Explicit validationYear = -1 must honor unitYear (3050), NOT campaignYear (3080).
     expect(
       equipmentIntroductionErrors({
         equipment: ['(R) ISChaffPod:OMNI', '(B) ISChaffPod'],
-        unitYear: 3050,
-        validationYear: -1,
-        campaignYear: 3080,
+        years: [3050],
         clan: false,
         mixed: false,
       }),
     ).toEqual(['Chaff Pod has intro date of 3069']);
 
-    // Positive validationYear overrides unitYear
-    expect(
-      equipmentIntroductionErrors({
-        equipment: ['ISChaffPod'],
-        unitYear: 3050,
-        validationYear: 3064,
-        clan: false,
-        mixed: false,
-      }),
-    ).toEqual([]);
-
     // Positive originalBuildYear satisfies component intro date
     expect(
       equipmentIntroductionErrors({
         equipment: ['ISChaffPod'],
-        unitYear: 3050,
-        originalBuildYear: 3064,
-        clan: false,
-        mixed: false,
-      }),
-    ).toEqual([]);
-
-    // Omitted validationYear honors positive campaignYear fallback
-    expect(
-      equipmentIntroductionErrors({
-        equipment: ['ISChaffPod'],
-        unitYear: 3050,
-        campaignYear: 3064,
+        years: [3050, 3064],
         clan: false,
         mixed: false,
       }),
@@ -443,7 +422,7 @@ describe('validationYear, originalBuildYear, decorators, deduplication, and stru
     expect(
       equipmentIntroductionErrors({
         equipment: ['ISChaffPod'],
-        unitYear: 3068,
+        years: [3068],
         margin: 0,
         clan: false,
         mixed: false,
@@ -455,7 +434,7 @@ describe('validationYear, originalBuildYear, decorators, deduplication, and stru
     expect(
       checkEquipmentIntroductionYears({
         equipment: ['CLBAERMicroLaser:RA:DWP', 'CLBAERMicroLaser:LA'],
-        unitYear: 2860,
+        years: [2860],
         clan: true,
         mixed: false,
       }),

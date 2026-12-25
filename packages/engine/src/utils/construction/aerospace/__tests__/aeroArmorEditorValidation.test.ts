@@ -38,10 +38,7 @@ import { AerospaceMotionType } from '@/types/unit/BaseUnitInterfaces';
 import { UnitType } from '@/types/unit/BattleMechInterfaces';
 import { createDefaultAerospaceState } from '@/unit-editor/aerospaceState';
 
-import type {
-  AerospaceEditorMassState,
-  AerospaceEditorSourceOnlyFacts,
-} from '../editorMassTypes';
+import type { AerospaceEditorMassState } from '../editorMassTypes';
 import type { Source } from '../sourceWeight';
 
 import { projectAerospaceEditorMassDocument } from '../editorMassDocument';
@@ -91,7 +88,6 @@ function makeFwsState(
 
 function fwsValidationInputFromState(
   state: AerospaceEditorMassState,
-  sourceOnly?: AerospaceEditorSourceOnlyFacts,
 ): AerospaceValidationInput {
   return {
     tonnage: state.tonnage,
@@ -113,7 +109,6 @@ function fwsValidationInputFromState(
     crewCount: 0,
     fixedWingSupport: {
       state,
-      ...(sourceOnly ? { sourceOnly } : {}),
     },
   };
 }
@@ -718,7 +713,7 @@ describe('Live editor FixedWingSupport armor validation (validationRules.ts:341)
       ]);
     });
 
-    it('preserves explicit mixed tech, opposite armor side, sourceOnly overrides, and refuses unknown mixed chassisTechBase', () => {
+    it('preserves explicit mixed tech, opposite armor side, and refuses unknown mixed chassisTechBase', () => {
       const armoredChassisMount = {
         id: 'acm-1',
         equipmentId: 'Armored Chassis',
@@ -785,23 +780,6 @@ describe('Live editor FixedWingSupport armor validation (validationRules.ts:341)
       ).toEqual([
         'Armor allocated (8) exceeds the 7 points its armor tonnage provides',
       ]);
-
-      // sourceOnly armorTypeCode + armorTechLevel preserved until armorType diverges from baseline.
-      expect(
-        armorErrors(
-          fwsValidationInputFromState(
-            {
-              ...mixedIsWithClanFf,
-              armorType: ArmorTypeEnum.FERRO_FIBROUS_IS,
-            },
-            {
-              armorTypeCode: 1,
-              armorTechLevel: 2, // Clan FF via sourceOnly
-              baselineArmorType: ArmorTypeEnum.FERRO_FIBROUS_IS,
-            },
-          ),
-        ),
-      ).toEqual([]);
 
       // Mixed tech missing chassisTechBase fails honestly (does not default to IS or Clan) AND checks max armor.
       const mixedUnknownChassis = makeFwsState({

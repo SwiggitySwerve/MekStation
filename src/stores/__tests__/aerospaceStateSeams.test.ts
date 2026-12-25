@@ -363,7 +363,7 @@ describe('aerospace state seams: mapper, duplicate, custom save/reload, and mass
   });
 
   describe('Source armor type/tech where typed across ASF, Mixed-tech, Primitive, and Patchwork', () => {
-    it('maps IS Ferro-Aluminum (Ahab AHB-443b) to typed FERRO_FIBROUS_IS with exact 90.0t live mass without sourceOnly, and tracks armor/payload edits', () => {
+    it('maps IS Ferro-Aluminum (Ahab AHB-443b) to typed FERRO_FIBROUS_IS with exact 90.0t live mass, and tracks armor/payload edits', () => {
       const def = loadCatalogDefinition('Ahab AHB-443b.json');
       const original = mapAerospaceDefinitionToState(def);
 
