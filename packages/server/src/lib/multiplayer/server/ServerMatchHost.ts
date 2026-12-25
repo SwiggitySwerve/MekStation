@@ -1463,7 +1463,10 @@ export class ServerMatchHost {
               socket,
               replayFidelityReaderMaxVersion,
             );
+          this.broadcaster.resume(socket);
+          // One that closed while this join waited its turn stays detached.
           if (
+            socket.readyState === 1 &&
             !this.lifecycle
               .attachedSockets()
               .some((entry) => entry.socket === socket)
@@ -2060,6 +2063,10 @@ export class ServerMatchHost {
       return;
     const wasIsolated = this.deliveryCursors.isIsolated(playerId);
     this.deliveryCursors.acknowledge(playerId, deliverySequence);
+    // Read before the wait below: a client acknowledges every event of a
+    // replay, and only the receipt that ended the isolation may resume.
+    const isolationEnded =
+      wasIsolated && !this.deliveryCursors.isIsolated(playerId);
     if (hasViewerDeliveryAcknowledgementStore(this.store)) {
       try {
         await this.store.acknowledgeViewerDelivery({
@@ -2074,19 +2081,29 @@ export class ServerMatchHost {
         );
       }
     }
-    if (!wasIsolated || this.deliveryCursors.isIsolated(playerId)) return;
     // Isolation cleared: resume the same way a reconnect does. The
     // delivery cursor is the last applied frame;
     // firstMissedAuthoritySequence is the replay start. Do not start
     // from the live head — that would skip the gap this viewer was owed.
+    // A connection that fell behind resumes from what IT was given (the
+    // receipt may be another tab's), and only once its queue has drained.
     for (const attached of this.lifecycle.attachedSockets()) {
       if (attached.playerId !== playerId) continue;
+      const behind = this.broadcaster.isBehind(attached.socket);
+      if (
+        behind
+          ? !this.broadcaster.claimCatchUp(attached.socket)
+          : !isolationEnded
+      )
+        continue;
       await this.handleSessionJoin(
         attached.socket,
         playerId,
         undefined,
         this.matchId,
-        deliverySequence,
+        behind
+          ? this.broadcaster.deliveredCursor(attached.socket)
+          : deliverySequence,
         this.socketReaderMaxVersions.get(attached.socket),
         streamGeneration,
       );

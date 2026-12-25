@@ -148,12 +148,12 @@ describe('ServerMatchSocketLifecycle', () => {
     expect(onLastSocketDropped).toHaveBeenCalledWith('p1');
   });
 
-  it('reaps a connection the broadcaster gave up on', () => {
-    // A behind connection has been receiving nothing since it went
-    // behind. Leaving it attached is the worst of both worlds - it
-    // holds a seat and hears nothing - so the tick that reaps dead
-    // sockets reaps this one too, and the client reconnects and
-    // replays from its own cursor.
+  it('gives a behind connection the full timeout to drain, then reaps it', () => {
+    // A long replay on a slow link takes more than one heartbeat to
+    // arrive. Closing it mid-way would start the same replay again, so
+    // it gets as long as a silent connection does. The limit is also
+    // what keeps a link that never copes from reconnecting in a loop:
+    // the client waits only 500 ms before it comes back.
     const { broadcaster, lifecycle, onLastSocketDropped } = makeLifecycle();
     const socket = makeMockSocket(MAX_BUFFERED_BYTES + 1);
 
@@ -167,10 +167,16 @@ describe('ServerMatchSocketLifecycle', () => {
     } as IServerMessage);
     expect(broadcaster.isBehind(socket)).toBe(true);
 
-    // One tick, well inside the idle timeout: this is the backpressure
-    // reap, not the idle reap.
-    jest.advanceTimersByTime(HEARTBEAT_INTERVAL_MS);
+    // The client's own heartbeats keep arriving: this is the
+    // backpressure reap, not the idle reap.
+    for (let waited = 0; waited < HEARTBEAT_TIMEOUT_MS; ) {
+      jest.advanceTimersByTime(HEARTBEAT_INTERVAL_MS);
+      lifecycle.noteInbound(socket);
+      waited += HEARTBEAT_INTERVAL_MS;
+    }
+    expect(lifecycle.count()).toBe(1);
 
+    jest.advanceTimersByTime(HEARTBEAT_INTERVAL_MS);
     expect(lifecycle.count()).toBe(0);
     expect(socket.closeCount).toBe(1);
     expect(onLastSocketDropped).toHaveBeenCalledWith('p1');

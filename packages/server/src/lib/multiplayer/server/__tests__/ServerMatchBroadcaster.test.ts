@@ -16,12 +16,13 @@ import {
   ServerMatchBroadcaster,
 } from '../ServerMatchBroadcaster';
 
-function eventFrame(sequence: number): IServerMessage {
+function eventFrame(deliverySequence: number): IServerMessage {
   return {
     kind: 'Event',
     matchId: 'match-bp',
     ts: new Date().toISOString(),
-    event: { sequence },
+    event: {},
+    deliverySequence,
   } as IServerMessage;
 }
 
@@ -95,6 +96,35 @@ describe('ServerMatchBroadcaster backpressure', () => {
     broadcaster.broadcast(eventFrame(6));
 
     expect(broadcaster.deliveredCursor(socket)).toBe(5);
+  });
+
+  it('counts replayed events, and starts over when a replay replaces the stream', () => {
+    const broadcaster = new ServerMatchBroadcaster();
+    const socket = bufferedSocket(0);
+    const send = (frame: object) =>
+      broadcaster.safeSend(socket, {
+        matchId: 'match-bp',
+        ts: new Date().toISOString(),
+        ...frame,
+      } as IServerMessage);
+
+    // A late reveal has a high number but comes early in the replay.
+    send({ kind: 'ReplayStart', fromSeq: 0, totalEvents: 3 });
+    send({
+      kind: 'ReplayChunk',
+      events: [{}, {}, {}],
+      deliverySequences: [0, 9, 1],
+    });
+    expect(broadcaster.deliveredCursor(socket)).toBe(9);
+
+    send({
+      kind: 'ReplayStart',
+      fromSeq: 0,
+      totalEvents: 1,
+      replacesStream: true,
+    });
+    send({ kind: 'ReplayChunk', events: [{}], deliverySequences: [0] });
+    expect(broadcaster.deliveredCursor(socket)).toBe(0);
   });
 
   it('does not advance the cursor on unsequenced frames', () => {

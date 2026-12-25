@@ -135,7 +135,7 @@ function ackingStore() {
   return withAck;
 }
 
-async function seatedHost() {
+async function seatedHost({ p2Joins = true } = {}) {
   const store = ackingStore();
   const now = new Date().toISOString();
   await store.createMatch({
@@ -188,7 +188,7 @@ async function seatedHost() {
   const sockP2 = makeSocket();
   expect(await host.admitSocket(sockGm, GM)).not.toBeNull();
   expect(await host.admitSocket(sockP1, P1)).not.toBeNull();
-  expect(await host.admitSocket(sockP2, P2)).not.toBeNull();
+  if (p2Joins) expect(await host.admitSocket(sockP2, P2)).not.toBeNull();
   return { host, sockGm, sockP1, sockP2 };
 }
 
@@ -354,6 +354,43 @@ describe('ServerMatchHost per-viewer unacked bound', () => {
       expect(missedTail[0]?.sequence).toBe(firstMissed);
       expect(missedTail[0]?.sequence).not.toBe(liveHead);
     }
+  });
+
+  it('answers the receipts of one long replay with a single resume', async () => {
+    // P2 opens a long match late: the replay alone passes the bound, so
+    // the next live event isolates them. Their client then acknowledges
+    // event by event, without waiting for an answer.
+    const { host, sockP2: joined } = await seatedHost({ p2Joins: false });
+    let step = 0;
+    while (host.highestSeq() < MAX_VIEWER_UNACKED * 2 && step < 400) {
+      await advance(host, step);
+      await ackHealthy(host);
+      step += 1;
+    }
+    await host.handleSessionJoin(
+      joined,
+      P2,
+      undefined,
+      undefined,
+      undefined,
+      REPLAY_FIDELITY_READER_MAX_VERSION,
+    );
+    const lastHeld = host.viewerIssued(P2) - 1;
+    expect(lastHeld).toBeGreaterThan(MAX_VIEWER_UNACKED + 1);
+    await advance(host, step);
+    expect(host.viewerIsolated(P2)).toBe(true);
+
+    joined.sent.length = 0;
+    await Promise.all(
+      Array.from({ length: lastHeld + 1 }, (_, sequence) =>
+        host.handleDeliveryAck(P2, sequence),
+      ),
+    );
+    expect(
+      (joined.sent as { kind?: string }[]).filter(
+        (frame) => frame.kind === 'ReplayStart',
+      ),
+    ).toHaveLength(1);
   });
 
   it("the GM is never isolated by another viewer's backlog", async () => {

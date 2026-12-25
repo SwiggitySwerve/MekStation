@@ -39,10 +39,16 @@ export class ServerMatchBroadcaster {
    */
   private readonly sockets = new Set<IMatchSocket>();
 
-  /** Connections whose outbound buffer passed `MAX_BUFFERED_BYTES`. */
-  private readonly behind = new Set<IMatchSocket>();
+  /**
+   * Connections whose outbound buffer passed `MAX_BUFFERED_BYTES`: when
+   * that happened, and whether a catch-up is already on its way.
+   */
+  private readonly behind = new Map<
+    IMatchSocket,
+    { readonly since: number; catchingUp: boolean }
+  >();
 
-  /** Last event sequence each connection actually received. */
+  /** Highest viewer delivery number handed to each connection. */
   private readonly deliveredSeq = new Map<IMatchSocket, number>();
 
   /**
@@ -70,17 +76,39 @@ export class ServerMatchBroadcaster {
    * True once this connection's outbound buffer passed the cap. A
    * behind connection receives no further live frames: resuming
    * mid-stream would leave a HOLE in its event sequence, which is
-   * worse than a gap it knows about. The lifecycle reaps it on the
-   * next heartbeat tick, and the client reconnects and replays from
-   * its cursor.
+   * worse than a gap it knows about. Once its buffer has drained, the
+   * viewer's next receipt replays it from `deliveredCursor`. The
+   * lifecycle reaps one that never gets that far.
    */
   isBehind = (socket: IMatchSocket): boolean => {
     return this.behind.has(socket);
   };
 
+  /** When this connection fell behind, or undefined when it has not. */
+  behindSince = (socket: IMatchSocket): number | undefined => {
+    return this.behind.get(socket)?.since;
+  };
+
+  /**
+   * Claim the catch-up of a behind connection whose buffer has drained.
+   * True once per time it falls behind: a client acknowledges every event
+   * on its own, and each of those receipts asks here.
+   */
+  claimCatchUp = (socket: IMatchSocket): boolean => {
+    const state = this.behind.get(socket);
+    if (!state || state.catchingUp || isSaturated(socket)) return false;
+    state.catchingUp = true;
+    return true;
+  };
+
+  /** Live frames may follow again: a replay of what it lacks goes out now. */
+  resume = (socket: IMatchSocket): void => {
+    this.behind.delete(socket);
+  };
+
   /** Sockets currently in the behind state. */
   behindSockets = (): readonly IMatchSocket[] => {
-    return Array.from(this.behind);
+    return Array.from(this.behind.keys());
   };
 
   /**
@@ -105,16 +133,16 @@ export class ServerMatchBroadcaster {
   admitForSend = (socket: IMatchSocket): boolean => {
     if (this.behind.has(socket)) return false;
     if (isSaturated(socket)) {
-      this.behind.add(socket);
+      this.behind.set(socket, { since: Date.now(), catchingUp: false });
       return false;
     }
     return true;
   };
 
   /**
-   * The last event sequence this connection actually received - the
-   * durable cursor a resynchronization resumes from. Undefined when
-   * no sequenced event has reached it yet.
+   * The highest delivery number handed to this connection, live or in a
+   * replay - the cursor its catch-up resumes from. Undefined when no
+   * numbered event was handed to it yet.
    */
   deliveredCursor = (socket: IMatchSocket): number | undefined => {
     return this.deliveredSeq.get(socket);
@@ -141,7 +169,6 @@ export class ServerMatchBroadcaster {
    */
   broadcast = (message: IServerMessage): void => {
     const payload = JSON.stringify(message);
-    const sequence = sequenceOf(message);
     this.sockets.forEach((socket) => {
       // One slow consumer must not grow the server's memory, and must
       // not delay anyone else. The bound itself lives in `admitForSend`
@@ -149,9 +176,7 @@ export class ServerMatchBroadcaster {
       if (!this.admitForSend(socket)) return;
       try {
         socket.send(payload);
-        // Recorded AFTER a successful send: the cursor is what this
-        // connection actually received, not what we tried to give it.
-        if (sequence !== null) this.deliveredSeq.set(socket, sequence);
+        this.noteDelivered(socket, message);
       } catch {
         // Socket is dead — let the heartbeat / close handler clean up.
       }
@@ -176,6 +201,7 @@ export class ServerMatchBroadcaster {
       traceSendAttempt(message, socket, payload.length);
       if (process.env.MULTIPLAYER_SOCKET_TRACE !== '1') {
         socket.send(payload);
+        this.noteDelivered(socket, message);
         return;
       }
       const callbackSocket = socket as IMatchSocket & {
@@ -184,10 +210,25 @@ export class ServerMatchBroadcaster {
       callbackSocket.send(payload, (error?: Error) => {
         traceSendResult(message, socket, error);
       });
+      this.noteDelivered(socket, message);
     } catch (error) {
       traceSendFailure(message, socket, error, 'send');
     }
   };
+
+  /**
+   * Called AFTER a send that did not throw: the cursor is what this
+   * connection was given, not what we tried to give it. A replay that
+   * replaces the stream numbers it from the start again. A replay may
+   * carry a late reveal's high number first, so the highest one counts.
+   */
+  private noteDelivered(socket: IMatchSocket, message: IServerMessage): void {
+    if (message.kind === 'ReplayStart' && message.replacesStream)
+      this.deliveredSeq.delete(socket);
+    for (const sequence of deliverySequencesOf(message))
+      if (sequence > (this.deliveredSeq.get(socket) ?? -1))
+        this.deliveredSeq.set(socket, sequence);
+  }
 }
 
 function traceSendAttempt(
@@ -245,16 +286,10 @@ function isSaturated(socket: IMatchSocket): boolean {
   return typeof buffered === 'number' && buffered > MAX_BUFFERED_BYTES;
 }
 
-/**
- * The sequence an `Event` frame carries, or null for frames outside the
- * sequenced stream. Mirrors the client's own reading of
- * `event.sequence` - the cursor only means something if both ends
- * count the same thing.
- */
-function sequenceOf(message: IServerMessage): number | null {
-  if (message.kind !== 'Event') return null;
-  const event = message.event;
-  if (typeof event !== 'object' || event === null) return null;
-  const sequence = (event as { sequence?: unknown }).sequence;
-  return typeof sequence === 'number' ? sequence : null;
+/** The viewer delivery numbers a frame carries; none for other frames. */
+function deliverySequencesOf(message: IServerMessage): readonly number[] {
+  if (message.kind === 'ReplayChunk') return message.deliverySequences ?? [];
+  return message.kind === 'Event' && message.deliverySequence !== undefined
+    ? [message.deliverySequence]
+    : [];
 }
