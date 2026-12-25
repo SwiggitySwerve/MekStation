@@ -286,7 +286,7 @@ export function UnitSelector({
                 </Button>
               }
             >
-              Check your connection and try again.
+              Check your connection.
             </Notice>
           ) : filteredUnits.length === 0 ? (
             <EmptyState
