@@ -143,10 +143,17 @@ export type CampaignPersistenceSaveResult =
       readonly refusal?: ICampaignSaveRefusal;
     };
 
+export interface ICampaignSaveOptions {
+  /** The caller tells the player itself why a co-op save did not go through. */
+  readonly quiet?: boolean;
+}
+
 interface CampaignPersistenceActions {
   loadCampaign: (id: string) => Promise<boolean>;
   adoptLegacyCampaign: () => Promise<boolean>;
-  saveCampaign: () => Promise<CampaignPersistenceSaveResult>;
+  saveCampaign: (
+    options?: ICampaignSaveOptions,
+  ) => Promise<CampaignPersistenceSaveResult>;
   /** Run a waiting retry of a failed save now; nothing when none waits. */
   retryFailedSaveNow: () => void;
   markDirty: () => void;
@@ -908,8 +915,9 @@ function notifyFailedSave(message: string): void {
 function performSave(
   set: PersistenceSet,
   get: PersistenceGet,
+  options?: ICampaignSaveOptions,
 ): Promise<CampaignPersistenceSaveResult> {
-  const queued = saveChain.then(() => runSave(set, get));
+  const queued = saveChain.then(() => runSave(set, get, options));
   // The chain must survive a rejected write, or one failure would wedge every
   // later save. `runSave` resolves its own errors, so this is belt-and-braces.
   saveChain = queued.catch(() => undefined);
@@ -927,6 +935,7 @@ function performSave(
 async function runSave(
   set: PersistenceSet,
   get: PersistenceGet,
+  options?: ICampaignSaveOptions,
   mayResend = true,
 ): Promise<CampaignPersistenceSaveResult> {
   // A load in flight is about to replace `baseVersion`; writing before it
@@ -1017,7 +1026,7 @@ async function runSave(
       generation === loadGeneration &&
       adoptOwnRefusingRow(set, campaignId, attempt.conflictServerRecord)
     ) {
-      return runSave(set, get, false);
+      return runSave(set, get, options, false);
     }
 
     noteEditsRefused(campaignId);
@@ -1045,9 +1054,10 @@ async function runSave(
       // rendering a change the server refused is telling its player
       // something untrue.
       rollbackCoopCampaign(set, get, attempt.conflictServerRecord);
-      notifyFailedSave(
-        'Co-op campaign save was refused: the campaign changed elsewhere. Your local change was rolled back.',
-      );
+      if (!options?.quiet)
+        notifyFailedSave(
+          'Co-op campaign save was refused: the campaign changed elsewhere. Your local change was rolled back.',
+        );
     }
     return {
       status: 'conflict',
@@ -1058,9 +1068,10 @@ async function runSave(
     const message = error instanceof Error ? error.message : 'save failed';
     if (isCoopCampaign(campaign)) {
       rollbackCoopCampaign(set, get);
-      notifyFailedSave(
-        `Co-op campaign save failed: ${message}. Your local change was rolled back.`,
-      );
+      if (!options?.quiet)
+        notifyFailedSave(
+          `Co-op campaign save failed: ${message}. Your local change was rolled back.`,
+        );
     }
     // A co-op change was just rolled back, so it has nothing left to send.
     const retries =
@@ -1414,10 +1425,10 @@ function saveCampaignAction(
   set: PersistenceSet,
   get: PersistenceGet,
 ): CampaignPersistenceStore['saveCampaign'] {
-  return async () => {
+  return async (options) => {
     clearAutoSaveTimer();
     retryCount = 0;
-    return performSave(set, get);
+    return performSave(set, get, options);
   };
 }
 

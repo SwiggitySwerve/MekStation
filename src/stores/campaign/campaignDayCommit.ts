@@ -76,9 +76,7 @@ export function toastNotSaved(
 
 /**
  * Reports a day that was not saved, after its rollback: `restoreFailure` is
- * the message of the first restore that failed. A local day tells the player
- * the campaign was restored; the co-op host, whose host may already hold the
- * day, says that instead.
+ * the message of the first restore that failed.
  */
 export type DayNotSavedReporter = (
   reason: string,
@@ -139,7 +137,8 @@ export function advanceDayLocally(
  * Write a day to the stores (`install`) and save it, then enrol the bought
  * units that are due. Returns the day report
  * once the save committed, or null; a day that is not saved is rolled back
- * to `snapshot` and reported with a toast.
+ * to `snapshot` and reported with a toast. `save` puts the campaign in the
+ * store as it is sent before it first waits.
  */
 export function commitDay(
   set: CampaignSet,
@@ -147,6 +146,7 @@ export function commitDay(
   snapshot: IDayAdvanceSnapshot,
   install: () => IAppliedDay,
   notSaved: DayNotSavedReporter,
+  save: () => MaybePromise<CampaignCommitResult> = () => get().saveCampaign(),
 ): MaybePromise<DayReport | null> {
   const fail = (reason: string): null => {
     notSaved(reason, rollbackDayAdvance(set, get, snapshot));
@@ -157,7 +157,7 @@ export function commitDay(
   try {
     day = install();
     try {
-      saveResult = get().saveCampaign();
+      saveResult = save();
     } finally {
       recordStoredCampaign(snapshot, get().campaign);
     }
