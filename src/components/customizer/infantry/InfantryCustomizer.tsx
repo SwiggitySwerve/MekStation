@@ -27,6 +27,7 @@ import {
   calculatePlatoonStrength,
   computeInfantryStateCarryingWeight,
 } from '@/unit-editor/infantryState';
+import { platoonMovement } from '@/utils/construction/infantry/libraryMapping';
 import { formatTons } from '@/utils/formatting';
 
 import { focusFamilyBuildField } from '../shared/familyBuildGuidance';
@@ -95,6 +96,7 @@ function InfantryCustomizerInner({
     visibleSpecs.find((s) => s.id === activeTab) ?? visibleSpecs[0];
   const TabComponent = activeSpec?.component;
   const carryingWeight = computeInfantryStateCarryingWeight(state);
+  const movement = useMemo(() => platoonMovement(state), [state]);
   const [bvDialogOpen, setBvDialogOpen] = useState(false);
   const fieldGunsTabVisible = visibleSpecs.some(
     (spec) => spec.id === 'fieldGuns',
@@ -121,7 +123,7 @@ function InfantryCustomizerInner({
         <StatusItem label="Protection" value={state.damageDivisor} />
         <StatusItem
           label="Movement"
-          value={`${state.groundMP}/${state.jumpMP}J/${state.umuMP ?? 0}U`}
+          value={`${movement.groundMP}/${movement.jumpMP}J/${movement.umuMP}U`}
         />
         {state.bvBreakdown ? (
           <button
