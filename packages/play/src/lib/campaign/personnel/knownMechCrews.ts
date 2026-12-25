@@ -13,21 +13,24 @@ type CrewLimits = Pick<IUnitMaxState, 'crewRole' | 'mechCrew'> | undefined;
 const known = new Map<string, MechCrewType | null>();
 const listeners = new Set<() => void>();
 
+/** A 'Mech's limits, or older ones that do not name a trade either. */
+const mayBeMech = (limits: CrewLimits): limits is IUnitMaxState =>
+  limits !== undefined &&
+  (limits.crewRole ?? CampaignPersonnelRole.PILOT) ===
+    CampaignPersonnelRole.PILOT;
+
 /** Null for one pilot; undefined for other units and while nobody has read it. */
 export function mechCrewOf(
   limits: CrewLimits,
 ): MechCrewType | null | undefined {
   if (limits?.mechCrew !== undefined) return limits.mechCrew;
   // By content, because a refresh reads the same limits as new objects.
-  return limits?.crewRole === CampaignPersonnelRole.PILOT
-    ? known.get(JSON.stringify(limits))
-    : undefined;
+  return mayBeMech(limits) ? known.get(JSON.stringify(limits)) : undefined;
 }
 
-/** Whether these are a 'Mech's limits whose seats still have to be read. */
+/** Whether these can be a 'Mech's limits whose seats still have to be read. */
 export const lacksMechCrew = (limits: CrewLimits): boolean =>
-  limits?.crewRole === CampaignPersonnelRole.PILOT &&
-  mechCrewOf(limits) === undefined;
+  mayBeMech(limits) && mechCrewOf(limits) === undefined;
 
 export function rememberMechCrew(
   limits: IUnitMaxState,

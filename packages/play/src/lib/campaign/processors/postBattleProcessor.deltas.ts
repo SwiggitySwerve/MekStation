@@ -20,6 +20,7 @@ import type { IUnitReport } from '@/utils/gameplay/postBattleReport';
 
 import { readDeltaExitReason } from '@/lib/battle-session/outcome/deltaExitReason';
 import { MedicalSystem } from '@/lib/campaign/medical/medicalTypes';
+import { mechCrewOf } from '@/lib/campaign/personnel/knownMechCrews';
 import {
   fightingCrew,
   rollWreckHits,
@@ -268,9 +269,10 @@ export function applyOutcomeDeltas({
             units.find((unit) => unit.unitId === rosterUnitId),
             roster,
           ).map(({ pilotId }) => pilotId);
+    const limits = campaign.unitMaxStates?.[rosterUnitId];
     const isMech =
-      campaign.unitMaxStates?.[rosterUnitId]?.crewRole ===
-      CampaignPersonnelRole.PILOT;
+      limits?.crewRole === CampaignPersonnelRole.PILOT ||
+      mechCrewOf(limits) !== undefined;
     for (const [place, memberId] of aboard.entries()) {
       const member = entriesByPilotId.get(memberId);
       if (!member || trackedIds.has(memberId)) continue;

@@ -17,6 +17,7 @@ import {
   otherTradesNote,
 } from '@/lib/campaign/personnel/crewTrade';
 import {
+  mechCrewOf,
   mechCrewsKnown,
   subscribeMechCrews,
 } from '@/lib/campaign/personnel/knownMechCrews';
@@ -141,7 +142,7 @@ export function UnitPilotPicker({
                     />
                   ))}
                   {/* A 'Mech's free seats are named: each does its own work. */}
-                  {limits?.mechCrew &&
+                  {mechCrewOf(limits) &&
                     crew.length > 0 &&
                     Array.from({ length: seats - crew.length }, (_, index) => (
                       <CampaignRow

@@ -295,3 +295,24 @@ it("drops one person's refusal when the side panel shows the next", () => {
   );
   expect(screen.queryByText('ann cannot deploy.')).not.toBeInTheDocument();
 });
+
+it('names the free seats of an older ’Mech once its design has been read', () => {
+  addUnit('tripod');
+  const limits = {
+    unitId: 'tripod',
+    maxArmorPerLocation: {},
+    maxStructurePerLocation: { head: 4 },
+    maxAmmoPerBin: {},
+    crewRole: CampaignPersonnelRole.PILOT,
+  };
+  campaignStore()
+    .getState()
+    .updateCampaign({ unitMaxStates: { tripod: limits } });
+  roster().assignPilot('tripod', 'ann');
+  render(<UnitPilotPicker unitId="tripod" />);
+  expect(screen.getByText('ann is assigned to Atlas tripod.')).toBeVisible();
+  act(() => rememberMechCrew(limits, 'TRIPOD'));
+  expect(screen.getByTestId('unit-crew')).toHaveTextContent(
+    /Gunner\s*Empty: uses the pilot's skills/,
+  );
+});

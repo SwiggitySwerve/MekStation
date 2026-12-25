@@ -3,11 +3,13 @@
  * (`ResolveScenarioTracker.java:979-989`), and a hit on the cockpit can kill
  * one of them alone.
  */
+import type { IUnitMaxState } from '@/types/campaign/UnitCombatState';
 import type { MechCrewType } from '@/types/pilot/MechCrewType';
 
 import { correctedOutcome } from '@/lib/campaign/battle/battleCorrection';
 import { settledRoster } from '@/lib/campaign/battle/settledRoster';
 import { serializeRosterEntry } from '@/lib/campaign/persistence/rosterEntry';
+import { rememberMechCrew } from '@/lib/campaign/personnel/knownMechCrews';
 import { CampaignPilotStatus } from '@/types/campaign/CampaignPilotStatus';
 import { CampaignPersonnelRole } from '@/types/campaign/enums/CampaignPersonnelRole';
 import {
@@ -43,11 +45,20 @@ function settle(
   {
     mechCrew = 'SUPERHEAVY_TRIPOD',
     destroyed = false,
+    limits = {
+      unitId: 'ares',
+      maxArmorPerLocation: {},
+      maxStructurePerLocation: {},
+      maxAmmoPerBin: {},
+      crewRole: CampaignPersonnelRole.PILOT,
+      mechCrew,
+    },
     openingWounds = 0,
     correctedTo = [],
   }: {
     readonly mechCrew?: MechCrewType | null;
     readonly destroyed?: boolean;
+    readonly limits?: IUnitMaxState;
     readonly openingWounds?: number;
     readonly correctedTo?: readonly number[];
   } = {},
@@ -81,14 +92,7 @@ function settle(
   const plan = planBattleOutcome({
     campaign: campaignFixture({
       unitMaxStates: {
-        ares: {
-          unitId: 'ares',
-          maxArmorPerLocation: {},
-          maxStructurePerLocation: {},
-          maxAmmoPerBin: {},
-          crewRole: CampaignPersonnelRole.PILOT,
-          mechCrew,
-        },
+        ares: limits,
       },
     }),
     outcome: correctedTo.reduce(
@@ -129,6 +133,15 @@ it("does not roll for the crew of a wrecked 'Mech as for a vehicle's", () => {
   expect(settle({}, { destroyed: true }).ends).toEqual(whole);
   // Refitted to one seat while the battle was fought.
   expect(settle({}, { destroyed: true, mechCrew: null }).ends).toEqual(whole);
+  // A save from before the trade was kept, whose seats the launch has read.
+  const limits = {
+    unitId: 'ares',
+    maxArmorPerLocation: {},
+    maxStructurePerLocation: {},
+    maxAmmoPerBin: {},
+  };
+  rememberMechCrew(limits, 'SUPERHEAVY_TRIPOD');
+  expect(settle({}, { destroyed: true, limits }).ends).toEqual(whole);
 });
 
 it('kills the holder of a dead seat alone', () => {

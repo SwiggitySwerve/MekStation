@@ -36,6 +36,7 @@ import {
   deserializeCampaignBody,
   serializeCampaign,
 } from '@/lib/campaign/persistence/serializeCampaign';
+import { rememberMechCrew } from '@/lib/campaign/personnel/knownMechCrews';
 import { fightingCrew } from '@/lib/campaign/personnel/vehicleCrew';
 import {
   planBattleOutcome,
@@ -97,9 +98,8 @@ export function attributeSoloDeployment(
     const id = delta.rosterUnitId;
     const unit = units.get(id);
     const pilot = delta.pilotRef && pilots.get(delta.pilotRef);
-    const condition = battle.session.units.find(
-      (u) => u.id === delta.unitId,
-    )?.campaignCondition;
+    const fought = battle.session.units.find((u) => u.id === delta.unitId);
+    const condition = fought?.campaignCondition;
     const design = battle.deployment.playerAdapted.find(
       (u) => u.id === delta.unitId,
     );
@@ -156,6 +156,8 @@ export function attributeSoloDeployment(
       ...(prior?.designRevision && { designRevision: prior.designRevision }),
       assignedCopy: { ...identity, digest },
     });
+    // Not written: the settlement below reads who sat where.
+    rememberMechCrew(unitMaxStates[id], fought.crewType);
   }
   return { roster, unitMaxStates };
 }

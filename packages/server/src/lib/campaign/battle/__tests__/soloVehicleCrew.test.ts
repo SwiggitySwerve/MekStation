@@ -7,6 +7,7 @@ import {
   soloDatabase,
 } from '@/lib/campaign/authority/soloAuthority';
 import { saveSoloProgress } from '@/lib/campaign/authority/soloProgress';
+import { mechCrewOf } from '@/lib/campaign/personnel/knownMechCrews';
 import { crewOf } from '@/lib/campaign/personnel/pilotSeats';
 import { toughnessScore } from '@/lib/campaign/personnel/toughness';
 import { getPilotRepository } from '@/services/pilots/PilotRepository';
@@ -92,9 +93,13 @@ it('fights with the crew and credits each of them once', async () => {
   expect(getPilotRepository().getById(mate)!.battleRecords).toHaveLength(1);
 });
 
-it.each([true, false])(
-  "fights a Tripod with its seats' own skills only when somebody is named (%s)",
-  async (named) => {
+it.each([
+  [true, CampaignPersonnelRole.PILOT],
+  [true, undefined],
+  [false, CampaignPersonnelRole.PILOT],
+])(
+  "fights a Tripod with its seats' own skills only when somebody is named (%s, saved trade %s)",
+  async (named, crewRole) => {
     const { access, selection, unitId } = setupSolo(
       'snapshot',
       undefined,
@@ -115,8 +120,9 @@ it.each([true, false])(
             maxArmorPerLocation: {},
             maxStructurePerLocation: {},
             maxAmmoPerBin: {},
-            // Saved before the seats were kept: the design has them.
-            crewRole: CampaignPersonnelRole.PILOT,
+            // Saved before the seats, or even the trade, were kept: the design
+            // has them.
+            ...(crewRole && { crewRole }),
           },
         },
         rosterProjection: {
@@ -146,5 +152,13 @@ it.each([true, false])(
     expect(unit?.crewSkills).toEqual(
       named ? [evelyn, { gunnery: 6, piloting: 4 }, evelyn] : undefined,
     );
+    const { id } = opened.session;
+    simulateSoloBattle(access, id, opened.session.events.length);
+    applySoloBattle(access, id);
+    // The settlement needs the seats too, and does not write them.
+    const { [unitId]: limits } = readSoloSource(db, access).record.body
+      .unitMaxStates!;
+    expect(limits).not.toHaveProperty('mechCrew');
+    expect(mechCrewOf(limits)).toBe('SUPERHEAVY_TRIPOD');
   },
 );
