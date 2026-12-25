@@ -460,7 +460,7 @@ describe('campaignLogLine', () => {
     [
       'The checks during these days found nothing to report.',
       'passed',
-      '<passed nothing to report>',
+      '<passed Nothing to report>',
     ],
     ['Rest for 11 days · 11 days', 'date', 'Rest · 11 days'],
   ] as const)('%s', (message, kind, shown) => {

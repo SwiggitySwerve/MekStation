@@ -399,7 +399,7 @@ const WORD_KINDS: readonly (readonly [RegExp, LogKind | undefined, string?])[] =
     [
       /^The checks during these days found nothing to report\.$/,
       'passed',
-      'nothing to report',
+      'Nothing to report',
     ],
     [/ was killed in battle$/, 'killed'],
     [/ was wounded in battle(?= \()/, 'wounded', 'wounded'],
