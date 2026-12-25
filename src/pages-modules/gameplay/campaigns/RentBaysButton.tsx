@@ -8,6 +8,7 @@ import { Button, Dialog, Notice, Select } from '@/components/ui';
 import {
   bayPrice,
   bayRefusal,
+  needsNoBay,
   REPAIR_BAYS,
   rentedBay,
   weeklyBill,
@@ -32,11 +33,12 @@ export function RentBaysButton({
   const [refusal, setRefusal] = useState<string>();
   if (!campaign || campaign.coopSession?.mode === 'guest') return null;
   const { options } = campaign;
-  if (!bayPrice(options, 'maintenance') || units.length === 0) return null;
+  const housed = units.filter(({ unitId }) => !needsNoBay(campaign, unitId));
+  if (!bayPrice(options, 'maintenance') || housed.length === 0) return null;
 
   const unavailable = bayRefusal(campaign);
   const bays = Object.values(REPAIR_BAYS);
-  const rows = units.map(({ unitId, unitName }) => {
+  const rows = housed.map(({ unitId, unitName }) => {
     const now = rentedBay(campaign, unitId)?.kind ?? null;
     const next = unitId in wanted ? wanted[unitId] : now;
     return { unitId, unitName, now, next };
@@ -64,6 +66,23 @@ export function RentBaysButton({
         title="Rent Repair Bays"
         footer={
           <>
+            <Notice className="mr-auto">{refusal}</Notice>
+            {!unavailable && !refusal && (
+              <p className="text-text-theme-secondary mr-auto flex flex-wrap gap-x-4 text-sm">
+                <span>
+                  Due now:{' '}
+                  <strong className="text-text-theme-primary whitespace-nowrap">
+                    {cost(changed)}
+                  </strong>
+                </span>
+                <span>
+                  Every Monday:{' '}
+                  <strong className="text-text-theme-primary whitespace-nowrap">
+                    {cost(rows)}
+                  </strong>
+                </span>
+              </p>
+            )}
             <Button variant="ghost" onClick={close}>
               Cancel
             </Button>
@@ -101,12 +120,13 @@ export function RentBaysButton({
                     <Select
                       aria-label={`Repair Bay for ${unitName}`}
                       value={next ?? ''}
-                      onChange={({ target }) =>
+                      onChange={({ target }) => {
+                        setRefusal(undefined);
                         setWanted((before) => ({
                           ...before,
                           [unitId]: (target.value || null) as RepairBayKind,
-                        }))
-                      }
+                        }));
+                      }}
                       options={[
                         { value: '', label: 'Usual Site' },
                         ...bays.map(({ kind, label, modifier }) => ({
@@ -119,23 +139,8 @@ export function RentBaysButton({
                 </li>
               ))}
             </ul>
-            <p className="text-text-theme-secondary mt-3 flex flex-wrap gap-x-4 text-sm">
-              <span>
-                Due now:{' '}
-                <strong className="text-text-theme-primary whitespace-nowrap">
-                  {cost(changed)}
-                </strong>
-              </span>
-              <span>
-                Every Monday:{' '}
-                <strong className="text-text-theme-primary whitespace-nowrap">
-                  {cost(rows)}
-                </strong>
-              </span>
-            </p>
           </>
         )}
-        <Notice className="mt-2">{refusal}</Notice>
       </Dialog>
     </>
   );

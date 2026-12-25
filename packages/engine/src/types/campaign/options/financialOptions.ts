@@ -85,7 +85,7 @@ export const FINANCIAL_OPTIONS: Record<string, ICampaignOptionMeta> = {
     group: OptionGroupId.Financial,
     label: 'Rented Repair Bay A Week',
     description:
-      'What a better bay costs for each unit, for easier maintenance and refits. Factory conditions cost 20 times as much. Rent them in the Mech Bay. 0 offers none.',
+      'What a better bay costs for each unit, for easier maintenance and refits. Factory conditions cost 20 times as much. At 0 there are no bays for rent; 1,000 is a good start. Then rent them in the Mech Bay.',
     type: 'number',
     min: 0,
     step: 100,

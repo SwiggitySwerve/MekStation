@@ -5,6 +5,7 @@ import { AtBContractType } from '@/types/campaign/contracts/contractTypes';
 import { MissionStatus } from '@/types/campaign/enums/MissionStatus';
 import { createContract } from '@/types/campaign/Mission';
 import { Money } from '@/types/campaign/Money';
+import { createInitialCombatState } from '@/types/campaign/UnitCombatState';
 
 import { repairSite } from '../../maintenance/repairSite';
 import { campaignWithoutUnit } from '../../markets/unitDeparture';
@@ -138,9 +139,32 @@ it('is left behind on a journey or when a contract starts, not when one ends', (
     expect(campaign.rentedBays).toBeUndefined();
     expect(campaign.finances).toBe(rented.finances);
     expect(news.map(({ text }) => text)).toEqual([
-      'The rented repair bays were left behind.',
+      'The rental of the repair bays has ended.',
     ]);
   }
+});
+
+it('is not paid for a unit beyond repair, but is for a wreck in the workshop', () => {
+  const rented = rent(company(), { atlas: 'maintenance', wolf: 'factory' });
+  const wreck = {
+    ...createInitialCombatState({
+      unitId: 'wolf',
+      armorPerLocation: {},
+      structurePerLocation: { center_torso: 10 },
+      ammoPerBin: {},
+    }),
+    combatReady: false,
+  };
+  const after = (state: object): ICampaign =>
+    payBays(
+      { ...rented, unitCombatStates: { wolf: { ...wreck, ...state } } },
+      MONDAY,
+    ).campaign;
+  expect(Object.keys(after({}).rentedBays!.units)).toEqual(['atlas']);
+  expect(after({}).finances.balance.amount).toBe(10_000 - 2100 - 100);
+  expect(
+    Object.keys(after({ wreckRecovered: true }).rentedBays!.units),
+  ).toEqual(['atlas', 'wolf']);
 });
 
 it('leaves with its unit, and an old campaign has none', () => {

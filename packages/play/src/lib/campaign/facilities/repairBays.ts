@@ -16,6 +16,7 @@ import type {
   RepairBayKind,
 } from '@/types/campaign/RentedBays';
 
+import { isBeyondRepair } from '@/lib/finances/beyondRepair';
 import { recordTransaction } from '@/lib/finances/FinanceService';
 import { CONTRACT_TYPE_DEFINITIONS } from '@/types/campaign/contracts/contractTypes';
 import { TransactionType } from '@/types/campaign/enums/TransactionType';
@@ -80,7 +81,13 @@ export function bayRefusal(campaign: ICampaign): string | undefined {
 const dayOf = ({ currentDate }: ICampaign): string =>
   currentDate.toISOString().slice(0, 10);
 
-/** The rented bays, unless the company has moved on since. */
+/** A unit nobody can repair any more needs no bay. */
+export function needsNoBay(campaign: ICampaign, unitId: string): boolean {
+  const state = campaign.unitCombatStates?.[unitId];
+  return !!state && isBeyondRepair(state, campaign.unitMaxStates?.[unitId]);
+}
+
+/** The rented bays of units worth one, unless the company has moved on since. */
 function standingBays(campaign: ICampaign): IRentedBays['units'] {
   const { rentedBays, currentSystemId } = campaign;
   if (
@@ -92,7 +99,11 @@ function standingBays(campaign: ICampaign): IRentedBays['units'] {
     )
   )
     return {};
-  return rentedBays.units;
+  return Object.fromEntries(
+    Object.entries(rentedBays.units).filter(
+      ([unitId]) => !needsNoBay(campaign, unitId),
+    ),
+  );
 }
 
 /** The bay a unit stands in; undefined at the usual site. */
@@ -168,8 +179,8 @@ export function changeBays(
 
 /**
  * Pays every rented bay on a Monday, unit by unit: a unit whose week cannot be
- * paid goes back to the usual site. Bays the company has left behind end on
- * any day.
+ * paid goes back to the usual site, and the bay of a unit beyond repair is no
+ * longer paid. When no bay stands any more the rental ends, on any day.
  */
 export function payBays(
   campaign: ICampaign,
@@ -184,7 +195,7 @@ export function payBays(
     return {
       campaign: { ...campaign, rentedBays: undefined },
       news: Object.keys(campaign.rentedBays.units).length
-        ? [{ text: 'The rented repair bays were left behind.' }]
+        ? [{ text: 'The rental of the repair bays has ended.' }]
         : [],
     };
   if (date.getUTCDay() !== MONDAY) return { campaign, news: [] };

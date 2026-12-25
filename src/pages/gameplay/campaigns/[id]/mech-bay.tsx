@@ -93,9 +93,9 @@ export default function MechBayPage(): React.ReactElement {
     state.getActiveMission(),
   );
   const loadStatus = CampaignShell.useCampaignLoadStatus();
-  const [canonicalUnitIndex, setCanonicalUnitIndex] = useState<
-    readonly IUnitIndexEntry[]
-  >([]);
+  // Undefined until the catalog is read.
+  const [canonicalUnitIndex, setCanonicalUnitIndex] =
+    useState<readonly IUnitIndexEntry[]>();
   const [savedDesigns, setSavedDesigns] = useState<
     readonly { id: string; tonnage: number }[]
   >([]);
@@ -188,7 +188,7 @@ export default function MechBayPage(): React.ReactElement {
     units,
     unitConfigurations: campaign.unitConfigurations,
     unitMaxStates: campaign.unitMaxStates,
-    canonicalIndex: canonicalUnitIndex,
+    canonicalIndex: canonicalUnitIndex ?? [],
     savedDesigns,
     customBattleValues,
   });
@@ -224,6 +224,7 @@ export default function MechBayPage(): React.ReactElement {
             unitBattleValueById={unitBattleValueById}
             unresolvedUnitIds={unresolvedUnitIds}
             customBvAvailableIds={customBvAvailableIds}
+            loadingValues={canonicalUnitIndex === undefined}
             maintenanceByUnitId={
               campaign.options.checkMaintenance
                 ? (campaign.unitMaintenance ?? {})
