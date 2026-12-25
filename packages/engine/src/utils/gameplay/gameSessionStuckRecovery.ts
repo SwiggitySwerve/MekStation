@@ -3,10 +3,10 @@ import type { IGameSession, IHexGrid } from '@/types/gameplay';
 import { GamePhase } from '@/types/gameplay';
 import { entryAt } from '@/utils/indexed';
 
+import { buildDefaultComponentDamageState } from './componentDamage';
 import { type D6Roller, defaultD6Roller } from './diceTypes';
 import { createPSRResolvedEvent, createPSRTriggeredEvent } from './gameEvents';
 import { appendEvent } from './gameSessionEvents';
-import { createDefaultComponentDamage } from './gameSessionPSRResolution';
 import {
   createStuckRecoveryPSR,
   rollStuckRecoveryPSR,
@@ -55,7 +55,8 @@ export function rollSessionStuckRecovery(
       unit,
       psr,
       piloting: gameUnit.piloting,
-      componentDamage: unit.componentDamage ?? createDefaultComponentDamage(),
+      componentDamage:
+        unit.componentDamage ?? buildDefaultComponentDamageState(),
       d6Roller,
       grid,
       optionalRules: next.config.optionalRules,

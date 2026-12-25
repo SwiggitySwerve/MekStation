@@ -12,6 +12,7 @@ import type {
 
 import { entryAt, itemAt } from '@/utils/indexed';
 
+import { buildDefaultComponentDamageState } from './componentDamage';
 import { type D6Roller, type DiceRoller } from './diceTypes';
 import { createPSRResolvedEvent, createUnitStuckEvent } from './gameEvents';
 import { appendEvent } from './gameSessionCore';
@@ -166,24 +167,10 @@ function createPsrUnitResolutionContext(
     unit,
     pendingPSRs,
     componentDamage:
-      unitState.componentDamage ?? createDefaultComponentDamage(),
+      unitState.componentDamage ?? buildDefaultComponentDamageState(),
     d6Roller,
     grid,
     ground: { grid: effectiveSessionGrid(session, grid) },
-  };
-}
-
-export function createDefaultComponentDamage(): IComponentDamageState {
-  return {
-    engineHits: 0,
-    gyroHits: 0,
-    sensorHits: 0,
-    lifeSupport: 0,
-    cockpitHit: false,
-    actuators: {},
-    weaponsDestroyed: [],
-    heatSinksDestroyed: 0,
-    jumpJetsDestroyed: 0,
   };
 }
 
