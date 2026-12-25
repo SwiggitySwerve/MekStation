@@ -150,6 +150,15 @@ function assertGenesisProjection(campaign: ICampaign): void {
   ).not.toThrow();
 }
 
+/**
+ * Lets waiting timers run. jsdom keeps the old and the new text of every
+ * localStorage write in a timer, and each write here is a whole campaign of up
+ * to 3 MB. The days below never let a timer run, so without this the texts pile
+ * up to 2 GB.
+ */
+const letTimersRun = (): Promise<void> =>
+  new Promise((resolve) => setTimeout(resolve, 0));
+
 function primeWorld(): void {
   resetWorld();
   // These suites reuse one campaign id. Resetting store singletons does
@@ -304,6 +313,7 @@ async function fightAndDrainMaintenanceFixture(
   );
 
   async function advanceOneDayAndBridge(): Promise<void> {
+    await letTimersRun();
     const outcome = await store.getState().advanceDay();
     if (!outcome) {
       throw new Error(
@@ -888,12 +898,12 @@ describe('a minted pack carries no retained-outcome history, and loses nothing d
    * day 5, so the morale logic has something to do after the load), and
    * record morale each day.
    */
-  function advanceAndTrace(
+  async function advanceAndTrace(
     campaign: ICampaign,
     roster: { readonly units: unknown; readonly pilots: unknown },
     originalMatchIds: ReadonlySet<string>,
     days: number,
-  ): IDayTrace[] {
+  ): Promise<IDayTrace[]> {
     useCampaignRosterStore.setState({
       units: roster.units,
       pilots: roster.pilots,
@@ -902,6 +912,7 @@ describe('a minted pack carries no retained-outcome history, and loses nothing d
     store.getState().switchCampaign(campaign);
     const trace: IDayTrace[] = [];
     for (let day = 1; day <= days; day++) {
+      await letTimersRun();
       if (day === 5) {
         store.getState().enqueueOutcome(playerWin('equivalence-win'));
       }
@@ -980,7 +991,7 @@ describe('a minted pack carries no retained-outcome history, and loses nothing d
     );
 
     // Unstripped: the live in-memory campaign, advanced through the production pipeline.
-    const unstripped = advanceAndTrace(
+    const unstripped = await advanceAndTrace(
       result.campaign,
       roster,
       originalIds,
@@ -989,7 +1000,7 @@ describe('a minted pack carries no retained-outcome history, and loses nothing d
 
     // Stripped: the minted pack, loaded as the loader does, advanced the same way.
     primeWorld();
-    const stripped = advanceAndTrace(
+    const stripped = await advanceAndTrace(
       deserializeCampaignBody(payload.body as never),
       roster,
       originalIds,
