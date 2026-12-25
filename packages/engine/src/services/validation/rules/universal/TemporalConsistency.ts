@@ -13,16 +13,11 @@ import {
 
 import { addRuleDiagnostic, createRuleResult } from '../ruleResults';
 
-const TEMPORAL_CONSISTENCY_ERA_CATEGORY = ValidationCategory.ERA;
-
-/**
- * VAL-UNIV-007: Temporal Consistency
- */
 export const TemporalConsistency: IUnitValidationRuleDefinition = {
   id: 'VAL-UNIV-007',
   name: 'Temporal Consistency',
   description: 'Extinction year must be after introduction year',
-  category: TEMPORAL_CONSISTENCY_ERA_CATEGORY,
+  category: ValidationCategory.ERA,
   applicableUnitTypes: 'ALL',
   priority: 7,
 

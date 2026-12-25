@@ -13,17 +13,11 @@ import {
 
 import { createRuleResult, addRuleDiagnostic } from '../ruleResults';
 
-const ENTITY_ID_REQUIRED_CONSTRUCTION_CATEGORY =
-  ValidationCategory.CONSTRUCTION;
-
-/**
- * VAL-UNIV-001: Entity ID Required
- */
 export const EntityIdRequired: IUnitValidationRuleDefinition = {
   id: 'VAL-UNIV-001',
   name: 'Entity ID Required',
   description: 'All units must have non-empty id',
-  category: ENTITY_ID_REQUIRED_CONSTRUCTION_CATEGORY,
+  category: ValidationCategory.CONSTRUCTION,
   applicableUnitTypes: 'ALL',
   priority: 1,
 

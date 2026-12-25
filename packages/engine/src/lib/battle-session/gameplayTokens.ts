@@ -52,7 +52,7 @@ export interface IBuildGameplayTokensParams extends IViewerVisibility {
   readonly validPhysicalTargetIds?: readonly string[];
   readonly activePhysicalTargetId?: string | null;
   /**
-   * Composed-volley secondary targets (attack-phase-intent-composer, D6):
+   * Composed-volley secondary targets:
    * enemies carrying at least one weapon assignment beyond the primary.
    * The primary rides `activeTargetId` (the caller rebinds it to the
    * composer's primary while the composer is active).
@@ -64,7 +64,7 @@ export interface IBuildGameplayTokensParams extends IViewerVisibility {
    */
   readonly attackInfeasibleReasonByUnitId?: Readonly<Record<string, string>>;
   /**
-   * Audit 2026-06-09 G (W5.1a): per-session fog contact memory,
+   * Per-session fog contact memory,
    * threaded in by the host component (GameplayLayout keeps it in a
    * ref keyed by session id). While a fogged enemy is VISIBLE its
    * position and facing are recorded here; once it drops out of
@@ -223,10 +223,6 @@ export function buildGameplayTokens(
         params.unitInfoLookup[unitId],
         state,
       );
-      // Fog contact memory (audit 2026-06-09 G, W5.1a): record the
-      // position of every currently-visible fogged enemy; when the
-      // contact is later hidden, freeze the ghost at the last OBSERVED
-      // hex. A never-observed contact shows its deploy placement.
       recordVisibleFogContact(params, unitId, state, visibility);
       const fog = buildFogProjection(
         params,
