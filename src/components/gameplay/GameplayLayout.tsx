@@ -19,7 +19,6 @@ import {
   buildPhysicalAttackOptionsByTargetId,
   deriveValidPhysicalTargetIds,
 } from '@/lib/battle-session/planning/physicalAttackOptions';
-import { computeMovementHeat } from '@/simulation/runner/phases/heatPhaseCalculations';
 import { useAnimationQueue } from '@/stores/useAnimationQueue';
 import { useGameplaySelector } from '@/stores/useGameplayStore';
 import { usePhysicalAttackPlanStore } from '@/stores/useGameplayStore.combatFlows';
@@ -37,7 +36,10 @@ import { isComputerPlayed } from '@/utils/gameplay/computerPlayed';
 import { skillsInBattle } from '@/utils/gameplay/crewSeats';
 import { choosesGhostTarget } from '@/utils/gameplay/electronicWarfare/ghostTargets';
 import { hasPendingStandaloneStandUp } from '@/utils/gameplay/movement';
-import { standUpTryHeat } from '@/utils/gameplay/movement/declaredHeat';
+import {
+  declaredMovementHeatForUnit,
+  standUpTryHeat,
+} from '@/utils/gameplay/movement/declaredHeat';
 import { filterEventsForMovementAnimations } from '@/utils/gameplay/movement/eventLogSync';
 import { hasGunneryAptitude } from '@/utils/gameplay/naturalAptitude';
 import { getTwoD6HitProbability } from '@/utils/gameplay/toHit/forecast';
@@ -719,6 +721,9 @@ export function GameplayLayout({
     const unit = selectedUnitModel.selectedUnit;
     const attackerId = selectedUnitId ?? null;
     const sessionUnit = selectedUnitModel.selectedUnitFromSession;
+    const turnEvents = session.events.filter(
+      ({ turn }) => turn === currentState.turn,
+    );
     return {
       active: Boolean(
         currentState.phase === GamePhase.WeaponAttack &&
@@ -739,11 +744,8 @@ export function GameplayLayout({
           ? recordSheetHeatDissipation(heatSinks[attackerId], sessionUnit, unit)
           : 0,
       movementHeat: unit
-        ? computeMovementHeat(unit) +
-          standUpTryHeat(
-            session.events.filter(({ turn }) => turn === currentState.turn),
-            unit,
-          ) +
+        ? (declaredMovementHeatForUnit(turnEvents, unit.id) ?? 0) +
+          standUpTryHeat(turnEvents, unit) +
           [...declaredAttacksForTurn(session, unit.id)]
             .flatMap(({ weaponAttacks }) => weaponAttacks ?? [])
             .reduce((sum, shot) => sum + shot.heat, 0)

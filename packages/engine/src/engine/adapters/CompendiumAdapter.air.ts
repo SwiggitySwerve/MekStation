@@ -5,9 +5,9 @@
  * aerospace fighters are built sealed. Vehicles need the sealing in vacuum and
  * toxic air, IndustrialMechs only in vacuum, where both also need an engine
  * that does not breathe. Platoons need a suit rated for bad air and the
- * training to live in it, and in extreme heat or cold a kit made for it, a
- * sealed suit or a ride (ConvInfantry.java:1209-1227); none fights in vacuum here, although MegaMek lets
- * those in space suits (docs/OPEN-WORK.md).
+ * training to live in it, in vacuum a space suit and no rotors
+ * (ConvInfantry.java:1204), and in extreme heat or cold a kit made for it, a
+ * sealed suit or a ride (ConvInfantry.java:1209-1227).
  */
 import type { IFullUnit } from '@/services/units/CanonicalUnitService';
 import type { IAirDoom } from '@/types/unit/CombatUnitFamily';
@@ -17,11 +17,13 @@ import {
   isInfantryDefinition,
   platoonSurvivesAir,
   platoonTemperatures,
+  platoonWithoutAir,
 } from './CompendiumAdapter.smallUnits';
 import { isVehicleDefinition } from './CompendiumAdapter.vehicle';
 import { engineNeedsAir, isSealed } from './CompendiumAdapter.waterGear';
 
 const NOT_SEALED = 'it has no environmental sealing';
+const NO_LIFT = 'it has nothing to push against';
 
 export function airDoom(fullUnit: IFullUnit): IAirDoom {
   if (isInfantryDefinition(fullUnit)) return platoonDoom(fullUnit);
@@ -38,8 +40,14 @@ export function airDoom(fullUnit: IFullUnit): IAirDoom {
 function platoonDoom(fullUnit: IFullUnit): IAirDoom {
   const survives = platoonSurvivesAir(fullUnit);
   const withstands = platoonTemperatures(fullUnit);
+  const { sealedSuits, flies } = platoonWithoutAir(fullUnit);
+  const vacuum = flies
+    ? NO_LIFT
+    : sealedSuits
+      ? undefined
+      : 'its troops have no space suits';
   return {
-    vacuumDoom: 'its troops have no space suits',
+    ...(vacuum && { vacuumDoom: vacuum }),
     ...(survives !== 'toxic' && {
       taintDoom: {
         from: survives ? 'toxic' : 'tainted',
@@ -73,8 +81,7 @@ function vacuumDoom(fullUnit: IFullUnit): string | undefined {
 
   const vehicle = isVehicleDefinition(fullUnit);
   const motion = stringField(unit, 'motionType', 'movementType') ?? '';
-  if (vehicle && /hover|vtol|wige/i.test(motion))
-    return 'it has nothing to push against';
+  if (vehicle && /hover|vtol|wige/i.test(motion)) return NO_LIFT;
   const industrial = /industrial/i.test(
     stringField(recordField(unit.structure), 'type') ?? '',
   );

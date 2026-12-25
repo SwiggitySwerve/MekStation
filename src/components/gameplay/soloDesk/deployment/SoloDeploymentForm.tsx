@@ -342,6 +342,7 @@ export function SoloDeploymentForm({
             gravity: _gravity,
             atmosphere: _atmosphere,
             taint: _taint,
+            taintKind: _taintKind,
             temperature: _temperature,
             ...own
           }) => setOwnConditions(own)}

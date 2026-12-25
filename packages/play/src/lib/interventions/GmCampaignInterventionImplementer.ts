@@ -89,7 +89,7 @@ export function createGmCampaignInterventionImplementer(
         privateMetadata: command.payload.privateMetadata,
         publicEffect: {
           summary: command.payload.publicSummary ?? projected.summary,
-          family: command.payload.correction.family,
+          family: projected.effect.family,
           changedStateRefs: projected.changedStateRefs,
           visibleToPlayerIds: command.payload.visibleToPlayerIds,
         },
@@ -152,6 +152,7 @@ function isCampaignCommandPayload(
     payload.correction.family === 'repair-ticket' ||
     payload.correction.family === 'funds-transaction' ||
     payload.correction.family === 'inventory-lot' ||
-    payload.correction.family === 'base-unit-state'
+    payload.correction.family === 'base-unit-state' ||
+    payload.correction.family === 'unit-condition'
   );
 }

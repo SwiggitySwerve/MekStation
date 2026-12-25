@@ -76,15 +76,6 @@ jest.mock('@/stores/campaign/campaignRefitActions', () => ({
   refitNeedsStarMap: () => false,
 }));
 
-const mockSaveCampaign = jest.fn();
-
-jest.mock('@/stores/campaign/useCampaignPersistenceStore', () => ({
-  hasUnsettledCampaignPersistence: () => false,
-  useCampaignPersistenceStore: {
-    getState: () => ({ saveCampaign: mockSaveCampaign }),
-  },
-}));
-
 const mockCommitRefitOrder = commitRefitOrder as jest.MockedFunction<
   typeof commitRefitOrder
 >;
@@ -170,7 +161,6 @@ describe('CampaignRefitCommandBar', () => {
   beforeEach(() => {
     mockPush.mockReset();
     mockNavigateToCampaignCustomizerReturn.mockReset();
-    mockSaveCampaign.mockReset().mockResolvedValue({ status: 'saved' });
     jest.mocked(quoteRefit).mockReset().mockReturnValue({
       price: 85_000,
       fromStores: [],
@@ -249,7 +239,6 @@ describe('CampaignRefitCommandBar', () => {
         work: expect.objectContaining({ refitClass: RefitClass.C }),
       }),
     );
-    await waitFor(() => expect(mockSaveCampaign).toHaveBeenCalledTimes(1));
     await waitFor(() => {
       expect(mockNavigateToCampaignCustomizerReturn).toHaveBeenCalledWith(
         expect.objectContaining({ push: mockPush }),
@@ -258,49 +247,24 @@ describe('CampaignRefitCommandBar', () => {
     });
   });
 
-  it('stays in the customizer when the server refuses the refit save', async () => {
-    mockSaveCampaign.mockResolvedValue({
-      status: 'conflict',
-      conflictServerRecord: {},
-      conflict: null,
-    });
-    renderCommandBar({ changed: true });
-
-    fireEvent.click(screen.getByTestId('campaign-refit-save'));
-
-    expect(
-      await screen.findByTestId('campaign-refit-save-error'),
-    ).toHaveTextContent('Campaign changed on another client');
-    expect(mockNavigateToCampaignCustomizerReturn).not.toHaveBeenCalled();
-  });
-
-  it('retries persistence of the same order instead of committing a duplicate', async () => {
-    mockSaveCampaign.mockResolvedValueOnce({
-      status: 'error',
-      errorMessage: 'Save failed.',
-    });
-    renderCommandBar({ changed: true });
-    fireEvent.click(screen.getByTestId('campaign-refit-save'));
-    expect(await screen.findByRole('alert')).toHaveTextContent('Save failed.');
-    fireEvent.click(screen.getByTestId('campaign-refit-save'));
-    await waitFor(() =>
-      expect(mockNavigateToCampaignCustomizerReturn).toHaveBeenCalledTimes(1),
-    );
-    expect(mockCommitRefitOrder).toHaveBeenCalledTimes(1);
-    expect(mockSaveCampaign).toHaveBeenCalledTimes(2);
-  });
-
-  it('surfaces an open-order rejection without attempting a save', async () => {
-    mockCommitRefitOrder.mockResolvedValue({
+  it('stays in the customizer with the edit when the order is refused, and can order again', async () => {
+    mockCommitRefitOrder.mockResolvedValueOnce({
       applied: false,
-      reason: 'This unit already has an open refit order.',
+      reason: 'The refit was not paid for in full.',
     });
     renderCommandBar({ changed: true });
     fireEvent.click(screen.getByTestId('campaign-refit-save'));
     expect(await screen.findByRole('alert')).toHaveTextContent(
-      'This unit already has an open refit order.',
+      'The refit was not paid for in full.',
     );
-    expect(mockSaveCampaign).not.toHaveBeenCalled();
+    expect(mockNavigateToCampaignCustomizerReturn).not.toHaveBeenCalled();
+    expect(screen.getByTestId('campaign-refit-change-count')).toHaveTextContent(
+      '1 change to this unit',
+    );
+    fireEvent.click(screen.getByTestId('campaign-refit-save'));
+    await waitFor(() =>
+      expect(mockNavigateToCampaignCustomizerReturn).toHaveBeenCalledTimes(1),
+    );
   });
 
   it.each([

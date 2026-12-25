@@ -74,6 +74,7 @@ export default function AcquisitionsPage(): React.ReactElement {
     title: 'Acquisitions',
     subtitle: 'Order parts and see when they arrive.',
     currentPage: 'acquisitions',
+    coopRouteId: 'acquisitions',
   } as const;
 
   const handleAddRequest = async (

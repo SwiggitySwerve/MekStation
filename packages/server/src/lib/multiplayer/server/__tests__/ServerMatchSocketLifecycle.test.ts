@@ -231,6 +231,30 @@ describe('ServerMatchSocketLifecycle', () => {
     expect(lifecycle.count()).toBe(0);
   });
 
+  it('counts no fraction between two pings as an answer', () => {
+    const { broadcaster, lifecycle } = makeLifecycle();
+    const socket = Object.assign(makeMockSocket(), {
+      bufferedAmount: 0,
+      ping: () => undefined,
+    });
+    lifecycle.attach(socket, 'p1');
+    broadcaster.safeSend(socket, {
+      kind: 'ReplayChunk',
+      matchId: 'match-lifecycle',
+      ts: new Date().toISOString(),
+      events: [],
+    });
+    socket.bufferedAmount = MAX_BUFFERED_BYTES + 1;
+    expect(broadcaster.admitForSend(socket)).toBe(false);
+    const limit = HEARTBEAT_TIMEOUT_MS / HEARTBEAT_INTERVAL_MS;
+    for (let tick = 1; tick <= limit + 1; tick += 1) {
+      broadcaster.notePong(socket, `${1 - 1 / (tick + 1)}`);
+      jest.advanceTimersByTime(HEARTBEAT_INTERVAL_MS);
+      lifecycle.noteInbound(socket);
+    }
+    expect(lifecycle.count()).toBe(0);
+  });
+
   it('survives indefinitely on the client heartbeat cadence alone', () => {
     // The two halves of the contract, joined. The row above proves ONE
     // refresh keeps a socket alive; this drives the cadence the client

@@ -13,6 +13,7 @@ import { contractProcessor } from './contractProcessor';
 import { createDailyCostsProcessor } from './dailyCostsProcessor';
 import { factionStandingProcessor } from './factionStandingProcessor';
 import { createFinancialProcessor } from './financialProcessor';
+import { financialYearProcessor } from './financialYearProcessor';
 import { createHealingProcessor } from './healingProcessor';
 import { createInventoryProjectionProcessor } from './inventoryProjectionProcessor';
 import { createLapsedCommanderProcessor } from './lapsedCommanderProcessor';
@@ -83,6 +84,8 @@ export function builtinProcessors(
     contractEventsProcessor,
     createServiceProcessor(stores),
     createProfitShareProcessor(stores),
+    // Before the day's own charges, which belong to the next year.
+    financialYearProcessor,
     createDailyCostsProcessor(stores),
     // Per audit finding D-2 (2026-06-09): the role-based financial
     // processor (phase FINANCES, same as dailyCosts) was shipped and

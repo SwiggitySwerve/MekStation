@@ -9,7 +9,7 @@ import type {
   PilotDamageSource,
 } from './types';
 
-import { crewRoster, type CrewRoster, withCrewSeats } from '../crewSeats';
+import { crewRoster, type CrewRoster, withCrewHit } from '../crewSeats';
 import { roll2d6 } from '../hitLocation';
 import { hasSPA } from '../spaModifiers';
 import {
@@ -39,6 +39,8 @@ interface IPilotConsciousnessCheckResult {
   readonly consciousnessTarget?: number;
   readonly conscious?: boolean;
   readonly knockedOutRoles?: readonly MechCrewRole[];
+  /** What the pilot of a crew has on top of the crew's hits. */
+  readonly pilotExtraHits?: number;
   readonly edgeReroll?: boolean;
   readonly edgeSuperseded?: boolean;
   readonly edgeTrigger?: PilotKoEdgeTrigger;
@@ -92,9 +94,9 @@ export function resolvePilotConsciousnessCheck(
 ): IPilotConsciousnessCheckResult {
   const { crew, ...ofOne } = edgeOptions;
   if (crew?.length) {
-    return rollEachSeat(crew, ofOne, (options) =>
+    return rollEachSeat(crew, totalWounds, ofOne, (seatWounds, options) =>
       resolvePilotConsciousnessCheck(
-        totalWounds,
+        seatWounds,
         woundsInflicted,
         pilotAbilities,
         roller,
@@ -134,21 +136,32 @@ export function resolvePilotConsciousnessCheck(
   return result;
 }
 
-/** One check for each crew member awake, in seat order (TWGameManager.java:19012). */
+/**
+ * One check for each crew member awake, in seat order and by their own hits
+ * (TWGameManager.java:19005-19067). Whoever reaches the sixth hit dies without
+ * a roll.
+ */
 function rollEachSeat(
   crew: CrewRoster,
+  totalWounds: number,
   options: IPilotConsciousnessEdgeOptions,
   check: (
+    seatWounds: number,
     options: IPilotConsciousnessEdgeOptions,
   ) => IPilotConsciousnessCheckResult,
 ): IPilotConsciousnessCheckResult {
   let result: IPilotConsciousnessCheckResult = {
     consciousnessCheckRequired: false,
   };
+  // Everybody is dead.
+  if (totalWounds >= PILOT_DEATH_WOUND_THRESHOLD) return result;
   const awake = crew.filter(({ status }) => status === 'active');
   const knockedOutRoles: MechCrewRole[] = [];
-  for (const { role } of awake) {
-    const roll = check({
+  let dying = 0;
+  for (const { role, extraHits = 0 } of awake) {
+    const seatWounds = totalWounds + extraHits;
+    if (seatWounds >= PILOT_DEATH_WOUND_THRESHOLD) dying += 1;
+    const roll = check(seatWounds, {
       ...options,
       pilotConscious: true,
       edgePointsRemaining:
@@ -157,13 +170,15 @@ function rollEachSeat(
     if (roll.conscious === false) knockedOutRoles.push(role);
     result = { ...result, ...roll };
   }
-  return result.consciousnessCheckRequired
-    ? {
-        ...result,
-        conscious: knockedOutRoles.length < awake.length,
-        knockedOutRoles,
-      }
-    : result;
+  const pilotExtraHits = crew.find(({ extraHits }) => extraHits)?.extraHits;
+  return {
+    ...result,
+    ...(pilotExtraHits && { pilotExtraHits }),
+    ...((result.consciousnessCheckRequired || dying > 0) && {
+      conscious: knockedOutRoles.length + dying < awake.length,
+      knockedOutRoles,
+    }),
+  };
 }
 
 function rollConsciousnessForHit(
@@ -279,11 +294,7 @@ export function applyPilotDamage(
   let newDestroyed = state.destroyed;
   let newDestructionCause = state.destructionCause;
 
-  if (consciousnessCheck.consciousnessCheckRequired) {
-    if (!consciousnessCheck.conscious) {
-      newPilotConscious = false;
-    }
-  }
+  if (consciousnessCheck.conscious === false) newPilotConscious = false;
 
   if (dead) {
     newPilotConscious = false;
@@ -292,7 +303,7 @@ export function applyPilotDamage(
   }
 
   const newState: IUnitDamageState = {
-    ...withCrewSeats(state, consciousnessCheck.knockedOutRoles, 'unconscious'),
+    ...withCrewHit(state, newPilotWounds, consciousnessCheck.knockedOutRoles),
     pilotWounds: newPilotWounds,
     pilotConscious: newPilotConscious,
     edgePointsRemaining:
@@ -312,6 +323,7 @@ export function applyPilotDamage(
       consciousnessTarget: consciousnessCheck.consciousnessTarget,
       conscious: consciousnessCheck.conscious,
       knockedOutRoles: consciousnessCheck.knockedOutRoles,
+      pilotExtraHits: consciousnessCheck.pilotExtraHits,
       edgeReroll: consciousnessCheck.edgeReroll,
       edgeSuperseded: consciousnessCheck.edgeSuperseded,
       edgeTrigger: consciousnessCheck.edgeTrigger,

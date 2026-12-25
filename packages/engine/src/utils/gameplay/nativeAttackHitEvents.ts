@@ -25,14 +25,12 @@ import {
 import { groundedDropshipTarget } from './aerospace/groundedDropshipTarget';
 import { calledFacing } from './calledShots';
 import { type D6Roller, type DiceRoller, roll2d6 } from './diceTypes';
+import { firingArcToString } from './firingArc';
 import {
   emitAerospaceAttackHit,
   emitAerospaceDamage,
 } from './gameSessionAerospaceAttackResolution';
-import {
-  buildUnitDestroyedEventOnce,
-  firingArcToString,
-} from './gameSessionAttackResolutionHelpers';
+import { buildUnitDestroyedEventOnce } from './gameSessionAttackResolutionHelpers';
 import { emitProtoMechAttackHit } from './gameSessionProtoMechAttackResolution';
 import {
   emitPlatoonAttackHit,

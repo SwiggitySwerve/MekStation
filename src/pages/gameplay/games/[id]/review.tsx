@@ -38,6 +38,7 @@ import { PageError } from '@/components/ui/PageLayout';
 import { destroyedAllies } from '@/lib/campaign/contracts/contractBattles';
 import { writesPilotVault } from '@/lib/campaign/processors/pilotVaultReadiness';
 import { previewBattleSettlement } from '@/lib/campaign/processors/previewBattleSettlement';
+import { withDriversRolled } from '@/lib/campaign/processors/vehicleCrewFate';
 import { loadWreckDesigns } from '@/lib/campaign/salvage/wreckDesigns';
 import { isOutcomeApplied } from '@/stores/campaign/campaignBattleOutcomeState';
 import { campaignDayStores } from '@/stores/campaign/campaignDayStores';
@@ -455,7 +456,7 @@ export default function PostBattleReviewPage(): React.ReactElement {
         <title>Post-Battle Review — MekStation</title>
       </Head>
       <PostBattleReviewScreen
-        outcome={outcome}
+        outcome={campaign ? withDriversRolled(campaign, outcome) : outcome}
         playerSide={GameSide.Player}
         salvageReport={recordedReport ?? previewReport}
         repairTickets={

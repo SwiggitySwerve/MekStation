@@ -1,6 +1,6 @@
 /** The player's pilot assignments on the live campaign roster. */
 import { crewTradeRefusal } from '@/lib/campaign/personnel/crewTrade';
-import { crewOf } from '@/lib/campaign/personnel/pilotSeats';
+import { crewOf, isCrewOf } from '@/lib/campaign/personnel/pilotSeats';
 import { isRosterPilotDeployable } from '@/lib/campaign/personnel/statusRules';
 import { seatFor } from '@/lib/campaign/personnel/vehicleCrew';
 
@@ -70,6 +70,22 @@ export function unassignCampaignPilot(pilotId: string): ICommandActionResult {
   const refusal = rosterRefusal();
   if (refusal) return { applied: false, reason: refusal };
   useCampaignRosterStore.getState().unassignPilot(pilotId);
+  useCampaignPersistenceStore.getState().markDirty();
+  return { applied: true };
+}
+
+/** Give the people aboard a unit other seats, the first of them driving. */
+export function reseatCampaignCrew(
+  unitId: string,
+  crew: readonly string[],
+): ICommandActionResult {
+  const refusal = rosterRefusal();
+  if (refusal) return { applied: false, reason: refusal };
+  const roster = useCampaignRosterStore.getState();
+  const unit = roster.units.find((entry) => entry.unitId === unitId);
+  if (!unit || !isCrewOf(unit, crew))
+    return { applied: false, reason: 'The crew of that unit has changed.' };
+  roster.reseatCrew(unitId, crew);
   useCampaignPersistenceStore.getState().markDirty();
   return { applied: true };
 }

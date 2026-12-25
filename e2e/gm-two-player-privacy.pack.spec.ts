@@ -468,9 +468,12 @@ test.describe('tactical pre-serialization privacy', () => {
       expect(payloadOfEventId(second.tap.frames, eventId(move))).toEqual(
         payloadOfEvent(move),
       );
-      expect(frameCountOfType(second.tap, MOVEMENT_LOCKED)).toBeGreaterThan(
-        movesLockedBefore,
-      );
+      // The lock is an event of its own, and may arrive after the move.
+      await expect
+        .poll(() => frameCountOfType(second.tap, MOVEMENT_LOCKED), {
+          timeout: 15_000,
+        })
+        .toBeGreaterThan(movesLockedBefore);
       for (const page of [first.page, second.page]) {
         const token = page.getByTestId(`unit-token-${first.unitId}`);
         await expect(token).toHaveCount(1);

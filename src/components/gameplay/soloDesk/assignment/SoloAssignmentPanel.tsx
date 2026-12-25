@@ -1,6 +1,7 @@
 /**
  * Compact control to seat a reserve pilot, or the survivor of a
- * destroyed unit, in a roster unit, and to take one of a vehicle's crew out.
+ * destroyed unit, in a roster unit, to take one of a unit's crew out
+ * and to let the crew swap seats.
  * Whoever leaves a seat stays on the roster. The caller sends the proposal
  * and reloads the desk on any refusal.
  */
@@ -17,6 +18,7 @@ import type { ISoloOperationDesk } from '@/types/campaign/SoloOperations';
 import { CampaignPanel } from '@/components/campaign/CampaignPanel';
 import { CampaignRow } from '@/components/campaign/CampaignRow';
 import { Button, Select } from '@/components/ui';
+import { EMPTY_SEAT } from '@/lib/campaign/personnel/vehicleCrew';
 
 import { buildAssignmentView } from './soloAssignmentModel';
 
@@ -25,6 +27,8 @@ export interface ISoloAssignmentPanelProps {
   readonly busy: boolean;
   readonly onAssign: (unitId: string, pilotId: string) => void;
   readonly onUnassign: (pilotId: string) => void;
+  /** The whole crew in its new seats. */
+  readonly onReseat: (unitId: string, crew: string[]) => void;
 }
 
 export function SoloAssignmentPanel({
@@ -32,6 +36,7 @@ export function SoloAssignmentPanel({
   busy,
   onAssign,
   onUnassign,
+  onReseat,
 }: ISoloAssignmentPanelProps): ReactElement {
   const noteId = useId();
   const [unitChoice, setUnitChoice] = useState('');
@@ -129,21 +134,44 @@ export function SoloAssignmentPanel({
             Aboard: {view.seats}
           </p>
           <ul className="space-y-2">
-            {view.aboard.map(({ value, label }) => (
+            {view.aboard.map(({ value, label, seat, swap }) => (
               <CampaignRow
                 key={value}
                 inline
                 title={label}
+                facts={seat && <span>{seat}</span>}
                 actions={
-                  <Button
-                    variant="secondary"
-                    disabled={busy}
-                    aria-label={`Unassign ${label}`}
-                    onClick={() => onUnassign(value)}
-                  >
-                    Unassign
-                  </Button>
+                  view.aboard.length > 1 && (
+                    <>
+                      {swap && (
+                        <Button
+                          variant="secondary"
+                          disabled={busy}
+                          aria-label={`Swap ${label} to ${swap.seat}`}
+                          onClick={() => onReseat(unitId, swap.crew)}
+                        >
+                          Swap to {swap.seat}
+                        </Button>
+                      )}
+                      <Button
+                        variant="secondary"
+                        disabled={busy}
+                        aria-label={`Unassign ${label}`}
+                        onClick={() => onUnassign(value)}
+                      >
+                        Unassign
+                      </Button>
+                    </>
+                  )
                 }
+              />
+            ))}
+            {view.emptySeats.map((seat) => (
+              <CampaignRow
+                key={seat}
+                inline
+                title={seat}
+                facts={<span>{EMPTY_SEAT}</span>}
               />
             ))}
           </ul>
