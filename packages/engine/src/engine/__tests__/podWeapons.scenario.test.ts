@@ -168,35 +168,44 @@ it('never drops a weapon as a bomb', () => {
   ).toThrow(/that many/);
 });
 
-it('shoots an air-to-air missile at an aircraft in one blow of 20', () => {
-  const foe = adapted('aerospace/Stuka STU-K5', GameSide.Opponent, 'foe');
-  const hits = [1, 2, 3, 4, 5, 6].flatMap((seed) => {
+/** What the shots of one pod at an enemy aircraft do, over a few battles. */
+const hitsInTheAir = (weaponId: string): readonly (number | undefined)[] =>
+  [1, 2, 3, 4, 5, 6, 7, 8].flatMap((seed) => {
     const battle = new GameEngine({
       seed,
       mapRadius: 8,
       turnLimit: 8,
     }).createInteractiveSession(
       [fighter],
-      [foe],
+      [adapted('aerospace/Stuka STU-K5', GameSide.Opponent, 'foe')],
       [pilot('fighter', GameSide.Player), pilot('foe', GameSide.Opponent)],
     );
     while (battle.getState().phase !== GamePhase.Movement)
       battle.advancePhase();
-    place(battle, { fighter: { q: 0, r: 8 }, foe: { q: 0, r: -8 } });
-    const north = { velocity: 1, altitude: 5, turns: [] };
-    battle.fly('fighter', { ...north, bombs: LOAD });
+    const places = { fighter: { q: 0, r: 8 }, foe: { q: 0, r: -8 } };
+    place(battle, places);
+    battle.fly('fighter', {
+      velocity: 1,
+      altitude: 5,
+      turns: [],
+      bombs: LOAD,
+    });
     battle.advancePhase();
-    if (battle.getState().phase !== GamePhase.WeaponAttack)
-      throw new Error('No weapon phase');
-    place(battle, { fighter: { q: 0, r: 8 }, foe: { q: 0, r: -8 } });
-    return fired(battle, ARROW).events.flatMap(({ type, payload }) =>
-      type === GameEventType.AttackResolved && (payload as { hit: boolean }).hit
-        ? [(payload as { damage?: number }).damage]
-        : [],
-    );
+    place(battle, places);
+    return fired(battle, weaponId).events.flatMap(({ type, payload }) => {
+      const shot = payload as { hit?: boolean; damage?: number };
+      return type === GameEventType.AttackResolved && shot.hit
+        ? [shot.damage]
+        : [];
+    });
   });
-  expect(hits.length).toBeGreaterThan(0);
-  expect(new Set(hits)).toEqual(new Set([20]));
+
+it('hits with one missile of 20, or with 3 to 10 rockets of 1', () => {
+  expect(new Set(hitsInTheAir(ARROW))).toEqual(new Set([20]));
+  const rockets = hitsInTheAir(ROCKETS);
+  expect(rockets.length).toBeGreaterThan(0);
+  // The row of 10 on the cluster table.
+  for (const damage of rockets) expect([3, 4, 6, 8, 10]).toContain(damage);
 });
 
 it('is stored and rebuilt with its weapons', () => {

@@ -23,13 +23,13 @@ type PodWeapon = Pick<
  * the bracket of the weapon (Compute.java:1546-1555): TAG short, others medium.
  */
 const PODS: Record<PodType, PodWeapon> = {
-  // BombISRL10.java:54-85.
+  // BombISRL10.java:54-85; like every launcher here, the damage of its rack.
   rocketPod: {
     name: 'Rocket Launcher 10 Pod',
     shortRange: 6,
     mediumRange: 12,
     longRange: 12,
-    damage: 1,
+    damage: 10,
   },
   // ISBombTAG.java:53-70, WeaponType.java:834.
   tagPod: {
