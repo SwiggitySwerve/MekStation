@@ -15,6 +15,7 @@ import type { DataColumn } from '@/components/ui/DataTable';
 import { BattleSidesProvider } from '@/components/gameplay/battleSidesContext';
 import { MvpDisplay } from '@/components/gameplay/MvpDisplay';
 import {
+  battleEndKind,
   battleResultBanner,
   freeForAllWinner,
 } from '@/components/gameplay/post-battle/battleResultBanner';
@@ -27,6 +28,7 @@ import { useNamedReport } from '@/components/gameplay/post-battle/useNamedReport
 import { AppIcon } from '@/components/ui/AppIcon';
 import { DataTable } from '@/components/ui/DataTable';
 import { LoadingState } from '@/components/ui/LoadingState';
+import { KindSign } from '@/components/ui/LogKind';
 import { PageError } from '@/components/ui/PageLayout';
 import { REPLAY_FIDELITY_READER_MAX_QUERY } from '@/types/gameplay/ReplayFidelityVersion';
 import { assertReadableBattleHistory } from '@/utils/gameplay/battleOpening';
@@ -42,6 +44,14 @@ const BattleLosses = dynamic(
       (module) => module.BattleLosses,
     ),
   { loading: () => <LoadingState message="Counting the losses..." /> },
+);
+
+const ReportEventLog = dynamic(
+  () =>
+    import('@/components/gameplay/post-battle/ReportEventLog').then(
+      (module) => module.ReportEventLog,
+    ),
+  { loading: () => <LoadingState message="Loading event log..." /> },
 );
 
 interface FetchState {
@@ -74,6 +84,7 @@ function MatchReportHeader({
 }): React.ReactElement {
   const outcome = battleResultBanner(report.winner);
   const winnerName = freeForAllWinner(report);
+  const reasonText = battleEndLabel(report, outcome.result);
 
   return (
     <div className="mb-8 text-center">
@@ -88,14 +99,27 @@ function MatchReportHeader({
         className="text-text-theme-secondary mt-3 text-lg"
         data-testid="match-report-reason"
       >
-        {battleEndLabel(report, outcome.result)}
-        {winnerName && <> &middot; {winnerName}</>}
+        <KindSign
+          kind={battleEndKind(reasonText, report.reason, outcome.result)}
+          word=""
+        />
+        <span className="ml-1.5">{reasonText}</span>
+        {winnerName && (
+          <>
+            {' '}
+            &middot; {winnerName} <KindSign kind="victory" word="Wins" />
+          </>
+        )}
       </p>
       <p
         className="text-text-theme-secondary mt-1 text-sm"
         data-testid="match-report-turn-count"
       >
-        {report.turnCount} {report.turnCount === 1 ? 'turn' : 'turns'} played
+        {report.turnCount}{' '}
+        <KindSign
+          kind="turns"
+          word={report.turnCount === 1 ? 'turn played' : 'turns played'}
+        />
       </p>
     </div>
   );
@@ -189,20 +213,12 @@ function EventLogSection({
         />
       </button>
       {eventLogOpen ? (
+        // Positioned, or the rows' hidden words would stretch the page.
         <div
-          className="border-border-theme bg-surface-deep mt-2 max-h-[400px] overflow-y-auto rounded-lg border p-4 font-mono text-xs"
+          className="border-border-theme bg-surface-deep relative mt-2 max-h-[400px] overflow-y-auto rounded-lg border p-2"
           data-testid="match-report-log"
         >
-          <ul className="text-text-theme-secondary space-y-1">
-            {report.log.map((event) => (
-              <li key={event.id} data-testid={`match-report-log-${event.id}`}>
-                <span className="text-text-theme-muted">
-                  T{event.turn}/{event.phase}
-                </span>{' '}
-                <span className="text-amber-300">{event.type}</span>
-              </li>
-            ))}
-          </ul>
+          <ReportEventLog report={report} />
         </div>
       ) : null}
     </div>

@@ -1,11 +1,9 @@
 import React, { useEffect, useState } from 'react';
 
 import type {
-  BattleWinner,
   CorrectedUnitFate,
   IBattleCorrection,
   IBattleCorrectionLoss,
-  ICorrectableBattle,
   ICorrectableBattlesResponse,
   ICorrectableUnit,
 } from '@/types/campaign/BattleCorrection';
@@ -20,52 +18,24 @@ import {
   Notice,
   Select,
 } from '@/components/ui';
+import { LogMoney } from '@/components/ui/LogKind';
 import { MAX_WOUNDS } from '@/constants/PilotConstants';
 import {
   correctCountedBattle,
   loadCorrectableBattles,
 } from '@/stores/campaign/correctCountedBattle';
 import { Money } from '@/types/campaign/Money';
-import { plural } from '@/utils/formatting/plural';
+import { GameSide } from '@/types/gameplay';
 
 import { CampaignFactList } from '../CampaignFactList';
-import { WINNERS, winnerOf } from './BattleCorrectionHistory';
+import { changesOf, hitsLabel, type IDraft } from './BattleCorrectionChanges';
+import { ForceSign, WINNERS, winnerOf } from './BattleCorrectionHistory';
 
 const day = (iso: string): string => iso.slice(0, 10);
 const messageOf = (error: unknown): string =>
   error instanceof Error ? error.message : String(error);
 
-/** The choices of one battle; what is left out stays as it was recorded. */
-interface IDraft {
-  readonly winner?: BattleWinner;
-  readonly units: Readonly<Record<string, CorrectedUnitFate>>;
-  readonly pilotHits: Readonly<Record<string, number>>;
-}
 const AS_RECORDED: IDraft = { units: {}, pilotHits: {} };
-
-const hitsLabel = (hits: number): string =>
-  hits >= MAX_WOUNDS ? 'Killed' : plural(hits, 'hit');
-
-/** What the game master changes, in words. */
-function changesOf(battle: ICorrectableBattle, draft: IDraft): string[] {
-  const units = battle.units.flatMap((unit) => {
-    const fate = draft.units[unit.unitId];
-    const hits = draft.pilotHits[unit.unitId];
-    return [
-      ...(fate
-        ? [
-            `${unit.name}: ${fate === 'destroyed' ? 'destroyed' : unit.company ? 'as it entered the battle' : 'got away'}`,
-          ]
-        : []),
-      ...(hits !== undefined
-        ? [`${unit.pilotName ?? unit.name}: ${hitsLabel(hits).toLowerCase()}`]
-        : []),
-    ];
-  });
-  return draft.winner === undefined
-    ? units
-    : [winnerOf(draft.winner).label, ...units];
-}
 
 function correctionOf({ winner, units, pilotHits }: IDraft): IBattleCorrection {
   return {
@@ -106,7 +76,13 @@ function UnitRow({
       <p className="text-text-theme-primary w-full text-sm sm:w-auto sm:min-w-[12rem] sm:flex-1">
         {unit.name}
         <span className="text-text-theme-secondary block text-xs">
-          {company ? (pilotName ?? 'Your company') : 'Enemy'}
+          {!company ? (
+            <ForceSign side={GameSide.Opponent} word="Enemy" />
+          ) : (
+            (pilotName ?? (
+              <ForceSign side={GameSide.Player} word="Your company" />
+            ))
+          )}
         </span>
       </p>
       <div className="min-w-[9rem] flex-1">
@@ -195,7 +171,11 @@ function LossList({
         },
         {
           label: 'Balance',
-          value: `${lost.balanceChange > 0 ? '+' : ''}${change.format()}`,
+          value: (
+            <LogMoney
+              text={`${lost.balanceChange > 0 ? '+' : ''}${change.format()}`}
+            />
+          ),
         },
         { label: 'Transactions Lost', value: lost.transactions },
         {
@@ -426,8 +406,8 @@ export function BattleCorrectionPanel({
                 The Battle Then Counts Again As
               </p>
               <ul className="list-disc pl-5">
-                {changes.map((change) => (
-                  <li key={change}>{change}</li>
+                {changes.map(({ key, line }) => (
+                  <li key={key}>{line}</li>
                 ))}
               </ul>
             </div>

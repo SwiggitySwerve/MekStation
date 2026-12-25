@@ -51,6 +51,10 @@ export interface ICampaignOptions
   readonly medicalSystem: MedicalSystem;
   /** Standard medical checks get harder with each injury beyond two. Absent in older saves, which means on. */
   readonly tougherHealing?: boolean;
+  /** Everyone has a Toughness score (`personnel/toughness.ts`). */
+  readonly useToughness?: boolean;
+  /** Doctors buy and use Edge (`medical/doctorAbilities.ts`); absent means off. */
+  readonly useSupportEdge?: boolean;
   readonly maxPatientsPerDoctor: number;
   readonly doctorsUseAdministration: boolean;
   /** On contract, doctors need MASH theatres for their patients; absent means off. */
@@ -361,4 +365,6 @@ export interface ICampaignOptions
   readonly awardVeterancyAbilities?: boolean;
   /** People leave sooner when there are too few administrators. */
   readonly useHRStrain?: boolean;
+  /** Reasons to leave that come from factions count; absent means they do. */
+  readonly useFactionModifiers?: boolean;
 }

@@ -13,6 +13,7 @@ import {
   type IMovementDeclaredPayload,
   type IMovementInvalidPayload,
   type IPSRTriggeredPayload,
+  LockState,
   MovementType,
   PSRTrigger,
 } from '@/types/gameplay';
@@ -291,6 +292,51 @@ describe('other ground units backing up a level', () => {
       cause: 'backing',
       at: before.position,
       hexesMoved: 0,
+    });
+  });
+
+  // MovePathHandler.java:1874-1882 and :4103: the blast gives it another turn.
+  // Stopped after one hex, a flank move counts as a cruise, also after that.
+  it.each([
+    ['at cruise', 'vehicles/Vedette Medium Tank', MovementType.Walk],
+    ['at flank', 'vehicles/Sekhmet Assault Vehicle', MovementType.Run],
+  ])('acts again after a mine and a failed climb %s', (_name, tank, speed) => {
+    const { position } = unit(mover({}, [], tank, 10));
+    const behind = (hexes: number) => ({
+      q: position.q,
+      r: position.r + hexes,
+    });
+    const battle = mover(
+      {
+        hills: [{ ...behind(2), level: 1 }],
+        minefields: {
+          [`${position.q},${position.r + 1}`]: {
+            type: 'conventional',
+            density: 5,
+            damagePerLeg: 0,
+          },
+        },
+      },
+      [WALK_BACKWARDS_LEVELS],
+      tank,
+      10,
+    );
+    // The field goes off; no lasting harm, and the driving roll fails.
+    battle.load([6, 6, ...Array.from({ length: 20 }, () => 1)]);
+    order(battle, 0, 2, Facing.North, speed);
+
+    expect(
+      battle.session
+        .getSession()
+        .events.filter(({ type }) => type === GameEventType.MovementInterrupted)
+        .map(({ payload }) => (payload as { cause: string }).cause),
+    ).toEqual(['backing', 'mine']);
+    expect(unit(battle)).toMatchObject({
+      position: behind(1),
+      hexesMovedThisTurn: 1,
+      movementThisTurn: MovementType.Walk,
+      lockState: LockState.Planning,
+      movingOnAfterFall: { mpSpent: 1, hexesMoved: 1, mine: true },
     });
   });
 

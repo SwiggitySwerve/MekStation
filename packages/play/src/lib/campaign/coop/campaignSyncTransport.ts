@@ -20,7 +20,6 @@ import {
   isCampaignWireEvent,
   type CampaignHostCommand,
   type ICampaignEvent,
-  type ICampaignReconcileBattleIntent,
 } from '@/types/campaign/CampaignSync';
 import {
   encodeTokenForWire,
@@ -46,9 +45,7 @@ export interface ICampaignSyncTransport {
   readonly campaignId?: string;
   sendProposal(proposal: IGuestProposal): void;
   sendDecision(proposalId: string, decision: GmDecision): void;
-  sendHostIntent(
-    intent: CampaignHostCommand | ICampaignReconcileBattleIntent,
-  ): void;
+  sendHostIntent(intent: CampaignHostCommand): void;
   /**
    * `forPlayerId`: the game master picks for that player. `asDefault`: keep
    * the pick that stands, if there is one. `ground`: the words for the ground
@@ -264,9 +261,7 @@ export function connectCampaignSyncTransport(
         decision,
       });
     },
-    sendHostIntent: (
-      intent: CampaignHostCommand | ICampaignReconcileBattleIntent,
-    ) => {
+    sendHostIntent: (intent: CampaignHostCommand) => {
       sendEnvelope({
         kind: 'CampaignHostIntent',
         matchId: options.matchId,

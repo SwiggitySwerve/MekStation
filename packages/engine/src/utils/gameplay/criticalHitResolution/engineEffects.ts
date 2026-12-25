@@ -27,19 +27,8 @@ export function applyEngineHit(
   const newHits = componentDamage.engineHits + 1;
   const updatedDamage = { ...componentDamage, engineHits: newHits };
 
-  // MekStation keeps EngineHit as a local PSR trigger even though MegaMek's
-  // engine-critical path handles counters, heat/destruction, and explosion
-  // checks without queuing a normal fall PSR.
-  events.push({
-    type: 'psr_triggered',
-    payload: {
-      unitId,
-      reason: 'Engine hit',
-      additionalModifier: 0,
-      triggerSource: PSRTrigger.EngineHit,
-      reasonCode: PSRTrigger.EngineHit,
-    },
-  });
+  // No piloting roll: MegaMek 48fcb2f64 TWGameManager.java:21040-21063 asks
+  // for none.
 
   if (newHits >= ENGINE_DESTRUCTION_THRESHOLD) {
     events.push({

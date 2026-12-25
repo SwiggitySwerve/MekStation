@@ -96,6 +96,21 @@ function day(
 }
 
 describe('a day of Advanced Medical', () => {
+  it('treats somebody on leave, who stays on leave when healed', () => {
+    const away = {
+      ...patient(injury('a', 2)),
+      status: CampaignPilotStatus.OnLeave,
+    };
+    const first = day([away, doctor], [50]).patches.get('ann')!;
+    expect(first.injuries).toMatchObject([{ daysToHeal: 1, treated: true }]);
+    const last = day([{ ...away, ...first }, doctor], []).patches.get('ann');
+    expect(last).toMatchObject({
+      status: CampaignPilotStatus.OnLeave,
+      wounds: 0,
+      recoveryTime: 0,
+    });
+  });
+
   it('treats every injury once, and heals them side by side', () => {
     const first = day(
       [patient(injury('a', 3), injury('b', 5)), doctor],

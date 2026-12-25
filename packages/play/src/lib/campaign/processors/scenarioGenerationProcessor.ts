@@ -58,7 +58,7 @@ import {
 } from '@/lib/campaign/scenario/battleChance';
 import { calculateOpForBV } from '@/lib/campaign/scenario/opForGeneration';
 import {
-  contractGravity,
+  contractPlanetConditions,
   generateRandomConditions,
 } from '@/lib/campaign/scenario/scenarioConditions';
 import { selectScenarioType } from '@/lib/campaign/scenario/scenarioTypeSelection';
@@ -330,7 +330,7 @@ function runScenarioGeneration(
       // Generate conditions
       const conditions = generateRandomConditions(
         random,
-        contractGravity(contract, date),
+        contractPlanetConditions(contract, date),
       );
 
       // Stamp the scenario with a stable id so the

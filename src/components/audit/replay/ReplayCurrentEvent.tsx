@@ -22,10 +22,10 @@ export function ReplayCurrentEvent({
       className="bg-surface-base border-border-theme rounded-lg border p-3"
     >
       <div className="text-text-theme-primary flex items-start gap-2 text-sm leading-5">
-        <ReplayEventIcon icon={line.icon} />
+        <ReplayEventIcon line={line} />
         <div className="min-w-0 break-words">
           <p>
-            <ReplayEventText line={line} />
+            <ReplayEventText line={line} signed />
           </p>
           {line.detail && (
             <p className="text-text-theme-secondary mt-1">{line.detail}</p>

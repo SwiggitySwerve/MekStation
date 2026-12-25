@@ -25,6 +25,14 @@ export const megaMekEquipmentName = (id: string): string | undefined =>
 export const megaMekAmmunitionName = (id: string): string | undefined =>
   ammunition[id];
 
+/**
+ * Whether MegaMek has no item for this catalog record. `name` is the mount's:
+ * an item from a loaded file has that file's name, which MegaMek may know.
+ */
+const unknown: Readonly<Record<string, string>> = NAMES.unknown;
+export const isUnknownToMegaMek = (id: string, name: string): boolean =>
+  unknown[id] === name;
+
 /** The first catalog id listed for each name, as MegaMek matches it: without case. */
 const idsByName = (names: Readonly<Record<string, string>>) => {
   const ids = new Map<string, string>();

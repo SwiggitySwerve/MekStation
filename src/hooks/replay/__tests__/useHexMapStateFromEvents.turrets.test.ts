@@ -1,4 +1,4 @@
-/** The replayed and hosted board draws a turret where the battle has it. */
+/** The replayed and hosted board turns turrets and torsos as the battle does. */
 import { describe, expect, it } from '@jest/globals';
 
 import { catalogBattle } from '@/engine/__tests__/catalogBattle';
@@ -24,5 +24,29 @@ describe('a Vedette on the replayed board', () => {
     expect(tokens.find((t) => t.unitId === 'target')).not.toHaveProperty(
       'turretFacing',
     );
+  });
+});
+
+describe("a 'Mech on the replayed board", () => {
+  it('has its torso where it was turned, from the turn on', () => {
+    const { session } = catalogBattle(
+      'battlemechs/2-star-league/standard/Atlas AS7-D',
+      3,
+    );
+    const { facing } = session.getSession().currentState.units.attacker;
+    const turned = ((facing + 1) % 6) as Facing;
+    const tokenAt = (sequence: number) =>
+      deriveHexMapStateFromEvents(
+        session.getSession().events,
+        sequence,
+      ).tokens.find((t) => t.unitId === 'attacker');
+    const before = session.getSession().events.at(-1)!.sequence;
+    session.torsoTwist('attacker', turned);
+
+    expect(tokenAt(Infinity)).toMatchObject({
+      facing,
+      secondaryFacing: turned,
+    });
+    expect(tokenAt(before)).not.toHaveProperty('secondaryFacing');
   });
 });

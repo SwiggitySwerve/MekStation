@@ -80,8 +80,24 @@ after them.
 - One still up walks the rest of its route (`md.clear()` empties the path, but
   the loop runs over a copy). If the blast came before its last step and it
   used less than its run MP, it acts again: `MovementInterrupted` with the cause
-  `mine`. The computer and the simulator end the move there.
+  `mine`. A vehicle that then fails to back over a level stays put, but acts
+  again all the same.
+- With the advanced probe rule the unit searches for hidden mines from every hex
+  it enters, before the mines of that hex. A find does not stop it either: it
+  walks on and acts again (`:4042`, `:1888`), with the cause `probe`. MegaMek
+  also gives that turn after a jump, and then counts the whole turn as a walk or
+  run, so the heat and the to-hit penalty of the jump are gone. Decided on 25
+  December 2026: that is a side effect, not a rule, so here a jump ends the
+  unit's movement.
+- An EMP mine makes no hovercraft or WiGE skid. MegaMek adds the roll
+  (`EMPMineEffectResolver.java:321-351`), but `resolveControl` returns at once
+  for every vehicle (`TWGameManager.java:18636-18643`), so it is never made.
 - A jump meets only the mine it lands on, and its rolls wait.
+- The extreme gravity roll is owed once the unit is in its last hex, even if it
+  falls there (`:4022`). A blast in that hex rolls it at once, before the rolls
+  for the blast (`TWGameManager.java:18246-18258`); otherwise it is rolled when
+  the move is over. MegaMek rolls it once for a unit that acts again; here each
+  of its moves that spends too much rolls.
 
 Every battle says `minesMetOnTheWay` in its opening. One recorded before that
 keeps the old order, all mines after the move. The field is on battles without
@@ -101,9 +117,14 @@ callers pass the unit's motive mode when they know it.
 The rules follow MegaMek 48fcb2f64: a water roll for every step into a water
 hex (`Entity.checkWaterMove`, no exit roll), `+1` for ultra-rubble (rubble
 level above 5), and ice as reckless movement (`Entity.checkRecklessMove`): one
-roll per non-jump step taken in an ice hex. There is no running-through-rough
+roll per non-jump step taken in an ice hex. Ice over water may also break under
+any unit but infantry (`iceStep.ts`, `../gameSessionIceStep.ts`): on a 6 for a
+step, after the mines of that hex, and on 4 or more for a jump that lands on it.
+When it holds under a jump, a 'Mech rolls to keep its feet, 4 harder for the
+ice, and if it falls the ice breaks on a 6 (`MovePathHandler.java:1580-1612`,
+`:4193-4225`). The order forecast shows only the piloting roll. There is no running-through-rough
 roll. `planDisplacementTerrainPSRs` is the single producer for a unit forced
-into a hex (domino today): building collapse, bog-down and water entry only
+into a hex (domino today): bog-down and water entry only
 (`TWGameManager.java:9694-9971`), with no movement-step stamp.
 
 The runner applies the effects in `queueMovementTerrainPSRs`. Interactive paths
@@ -143,3 +164,9 @@ In an alternating battle (producer 4) every unit ends its move on ground free of
 `acceptedMoveForecast.ts` projects the validated movement payload and state fold. The route's defensive modifier uses the engine's entered-hex count. The map's dark lines use displacement from the starting hex. Turning costs movement points without adding distance.
 
 `interactiveMovementCheckPlan.ts` serves the forecast and the actual declaration. `skidPsr.ts` groups consecutive turns into one skid check in an alternating battle. A running turn on pavement, a paved road or a bridge rolls only when the unit then leaves the hex, in every battle; a turn that ends the move does not. A turn before entering the first hex after standing is exempt, in every battle. See MegaMek `48fcb2f64`, `Entity.java:9479-9481,9512,9524-9527`, `Hex.java:528-545`, `MoveStep.java:575,1002,1122-1127` and `MovePathHandler.java:3621-3632,5164-5167`. The existing batched checks still resolve as falls at the destination, without a simulated skid slide. Earlier matches and the runner check each turn step, apart from those made right after standing.
+
+## Road bonus
+
+`roadBonus.ts` owns the 1 MP a move gains on pavement and road. Every hex counts, the one the move starts in included (MegaMek `48fcb2f64`, `MoveStep.java:1121-1142`). The order check, the reachable range, a move cut short and the extreme gravity check all ask it. Neighbouring paved hexes always connect here, as they do in MegaMek on a board that names no road exits.
+
+A dirt or gravel road gives no bonus. MegaMek's own rule looks unfinished there: its check of the starting hex lets a hover unit on dirt, and a hover or tracked unit on gravel, keep the bonus (`MoveStep.java:1130-1136`), but every step then needs paved hexes on both sides (`Compute.java:6338-6383`), so nobody ever gets it. We follow what its code does.

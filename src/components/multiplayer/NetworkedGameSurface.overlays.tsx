@@ -422,9 +422,11 @@ function closedText(info: IMatchClosedInfo): {
         text: 'The server refused the connection, because you have no seat in this match.',
       };
     case 'UNKNOWN_MATCH':
+      // The server says the same of a battle that ended while this page was
+      // cut off and of one that was deleted.
       return {
-        title: 'Match Not Found',
-        text: 'This match is no longer on the server.',
+        title: 'Match Closed',
+        text: 'The server no longer runs this match. If the battle ended while you were disconnected, Match History shows the result.',
       };
     default:
       return {

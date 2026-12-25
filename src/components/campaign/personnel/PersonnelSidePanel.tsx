@@ -4,7 +4,8 @@
  * Mounts within the campaign personnel page when a pilot row is clicked.
  * Surfaces four tabs:
  *   - Progression — wraps the existing PilotProgressionPanel
- *   - Abilities   — wraps the existing PilotAbilitiesPanel, then ImplantShop
+ *   - Abilities   — wraps the existing PilotAbilitiesPanel, then ImplantShop;
+ *                   DoctorAbilities for a doctor without a pilot record
  *   - Assignment  — CrewAssignmentPanel, over this campaign's roster
  *   - Service     — ServicePanel: rank, time in rank and shares
  *
@@ -22,11 +23,13 @@ import { CampaignPanel } from '@/components/campaign/CampaignPanel';
 import { PilotAbilitiesPanel } from '@/components/pilots/PilotAbilitiesPanel';
 import { PilotProgressionPanel } from '@/components/pilots/PilotProgressionPanel';
 import { Button, TabPanel, Tabs } from '@/components/ui';
+import { isFullTimeDoctor } from '@/lib/campaign/medical/doctorAbilities';
 import { supportSkillText } from '@/lib/campaign/personnel/supportSkills';
 import { useCampaignRosterStore } from '@/stores/campaign/useCampaignRosterStore';
 import { usePilotById } from '@/stores/usePilotStore';
 
 import { CrewAssignmentPanel } from './CrewAssignmentPanel';
+import { DoctorAbilities } from './DoctorAbilities';
 import { ImplantShop } from './ImplantShop';
 import { LeadershipSkill } from './LeadershipSkill';
 import { ServicePanel } from './ServicePanel';
@@ -90,7 +93,7 @@ export function PersonnelSidePanel({
   const noRecord = (
     <p className="text-text-theme-secondary p-4 text-sm">
       {skill
-        ? `${entry.primaryRole}, ${skill}. Skills and abilities can be bought for combat crew only.`
+        ? `${entry.primaryRole}, ${skill}. ${isFullTimeDoctor(entry) ? 'Training is on the Service tab, abilities on the Abilities tab.' : 'Skills and abilities can be bought for combat crew only.'}`
         : 'Pilot not found in vault — this campaign may reference a deleted pilot.'}
     </p>
   );
@@ -110,7 +113,12 @@ export function PersonnelSidePanel({
 
   const renderAbilities = (): React.ReactElement => {
     if (readOnlyReason) return renderReadOnly();
-    if (!pilot) return noRecord;
+    if (!pilot)
+      return entry && isFullTimeDoctor(entry) ? (
+        <DoctorAbilities pilotId={pilotId} />
+      ) : (
+        noRecord
+      );
     return (
       <>
         <PilotAbilitiesPanel pilot={pilot} isCreationFlow={false} />

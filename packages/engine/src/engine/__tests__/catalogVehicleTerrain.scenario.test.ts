@@ -301,6 +301,7 @@ describe('a sliding vehicle', () => {
         vehicleTerrain: { motive: 'wheeled' },
       },
       tonnage: 40,
+      wallDamage: 0,
       altitude: 0,
       start: START,
       direction: Facing.North,

@@ -23,6 +23,7 @@ import { GroundMotionType } from '@/types/unit/BaseUnitInterfaces';
 
 import type { D6Roller } from '../diceTypes';
 
+import { skillsInBattle } from '../crewSeats';
 import { createPSRResolvedEvent } from '../gameEvents';
 import { appendEvent } from '../gameSessionEvents';
 import { getMaxMP } from '../movement/calculations';
@@ -151,10 +152,7 @@ export function shakeOffSwarmTargetNumber(
   if (!unit || !vehicle || squadId === undefined) return undefined;
   const squad = session.currentState.units[squadId]?.combatState;
   const board = effectiveSessionGrid(session, grid);
-  const piloting =
-    unit.piloting ??
-    session.units?.find(({ id }) => id === unitId)?.piloting ??
-    5;
+  const { piloting = 5 } = skillsInBattle(session, unitId);
   return (
     drivingTarget({ unit: { ...unit, piloting }, vehicle }) +
     drivingGroundModifier(
@@ -222,10 +220,7 @@ export function appendShakeOffSwarm<Log extends ICombatLog>(
       targetNumber,
       roll,
       modifiers:
-        targetNumber -
-        (session.units?.find(({ id }) => id === unit.id)?.piloting ??
-          unit.piloting ??
-          5),
+        targetNumber - (skillsInBattle(session, unit.id).piloting ?? 5),
       passed,
       reason,
     }),

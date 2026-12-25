@@ -174,6 +174,11 @@ export interface IMatchCoopMission {
    * construction. Absent on matches launched before it or with none bound.
    */
   readonly assignedCatalogUnits?: readonly IAssignedCatalogUnit[];
+  /**
+   * The crew besides the driver of each deployed vehicle, by roster unit id.
+   * Absent on matches launched before it or without a vehicle.
+   */
+  readonly crewIds?: Readonly<Record<string, readonly string[]>>;
 }
 
 /**

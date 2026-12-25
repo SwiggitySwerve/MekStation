@@ -1,13 +1,15 @@
 import type { IWeapon } from '@/simulation/ai/types';
 /**
  * A strafing run: an aircraft fires its energy weapons at everyone in up to
- * five hexes it flew over in a line, friends too. Each weapon rolls against
- * each unit and heats the aircraft once. The screen's preview and the order
- * are the same declaration. MegaMek 48fcb2f64, FiringDisplay.java:1480-1560.
+ * five hexes it flew over in a line, friends too, and at the woods and the
+ * building there. Each weapon rolls against each of them and heats the aircraft
+ * once. The screen's preview and the order are the same declaration. MegaMek
+ * 48fcb2f64, FiringDisplay.java:1480-1560.
  */
 import type {
   IAttackDeclaredPayload,
   IAttackInvalidPayload,
+  IHexAttackDeclaredPayload,
   IGameSession,
   IHexCoordinate,
   IHexGrid,
@@ -15,6 +17,7 @@ import type {
 } from '@/types/gameplay';
 
 import { GameEventType, GamePhase } from '@/types/gameplay';
+import { unitsOverHex } from '@/utils/gameplay/aerospace/flightAttack';
 import {
   hexBefore,
   strafeBlockedReason,
@@ -30,9 +33,12 @@ import {
 } from '@/utils/gameplay/gameSessionActivation';
 import { appendThroughView } from '@/utils/gameplay/gameSessionEvents';
 import { isAirborneGameUnit } from '@/utils/gameplay/groundToGround';
+import { appendHexAttack, previewHexAttack } from '@/utils/gameplay/hexAttack';
 import { coordToKey, hexEquals } from '@/utils/gameplay/hexMath';
 import { hexTargetKinds } from '@/utils/gameplay/hexTarget';
 import { isSmallUnit } from '@/utils/gameplay/infantry/identity';
+import { maximumBuildingHeight } from '@/utils/gameplay/lineOfSight.terrain';
+import { terrainFeaturesFromString } from '@/utils/gameplay/terrainEncoding';
 import {
   calculateStrafingTerrainModifier,
   targetTopHeight,
@@ -70,18 +76,18 @@ type StrafeResult =
       readonly session: IGameSession;
       /** One declaration for each unit its side sees in the hexes. */
       readonly shots: readonly IAttackDeclaredPayload[];
+      /** One each for the woods, the ice and the building of each hex. */
+      readonly terrain: readonly IHexAttackDeclaredPayload[];
     }
   | { readonly ok: false; readonly reason: string };
 
 /** Whom a run over `hexes` fires at (FiringDisplay.java:1488-1500). */
 function unitsInRun(
-  { session, grid, attackerId }: IStrafeView,
+  view: IStrafeView,
   hex: IHexCoordinate,
 ): readonly IUnitGameState[] {
-  const sheltered = hexTargetKinds(
-    grid.hexes.get(coordToKey(hex)),
-    session.config.optionalRules,
-  ).includes('building');
+  const { session, attackerId } = view;
+  const sheltered = terrainInRun(view, hex).includes('building');
   return Object.values(session.currentState.units).filter(
     (unit) =>
       unit.id !== attackerId &&
@@ -92,6 +98,20 @@ function unitsInRun(
       !isAirborneGameUnit(unit) &&
       swarmHostId(unit) === undefined &&
       !(sheltered && isSmallUnit(unit)),
+  );
+}
+
+/** The woods, the ice and the building a run over the hex fires at. */
+export function terrainInRun(
+  { session, grid }: IStrafeView,
+  hex: IHexCoordinate,
+): readonly ('woods' | 'ice' | 'building')[] {
+  const kinds = hexTargetKinds(
+    grid.hexes.get(coordToKey(hex)),
+    session.config.optionalRules,
+  );
+  return (['woods', 'ice', 'building'] as const).filter((kind) =>
+    kinds.includes(kind),
   );
 }
 
@@ -136,13 +156,60 @@ export function planStrafe(input: IStrafeInput): StrafeResult {
     attacker.combatState.state.altitude === 1;
   const viewer = buildViewerVisibility(session, grid, attacker.side);
   const shots: IAttackDeclaredPayload[] = [];
+  const terrainShots: IHexAttackDeclaredPayload[] = [];
   let declared = session;
   let refusal: string | undefined;
   for (const hex of hexes) {
     const before = low ? hexBefore(attacker, hex) : undefined;
     const from = before && grid.hexes.get(coordToKey(before));
     const terrain = calculateStrafingTerrainModifier(from);
-    const ground = grid.hexes.get(coordToKey(hex))?.elevation ?? 0;
+    const tile = grid.hexes.get(coordToKey(hex));
+    const ground = tile?.elevation ?? 0;
+    for (const kind of terrainInRun(input, hex)) {
+      const height =
+        kind === 'building'
+          ? maximumBuildingHeight(
+              terrainFeaturesFromString(tile?.terrain ?? ''),
+            )
+          : 0;
+      if (from && from.elevation - ground - height > 2) continue;
+      const flown = declared.currentState.units[attackerId] ?? attacker;
+      const units = {
+        ...declared.currentState.units,
+        [attackerId]: withStrafing(flown, terrain),
+      };
+      const shot = { attackerId, hex, targetKind: kind, weaponIds };
+      let silent: string | undefined;
+      const next = appendThroughView(
+        declared,
+        {
+          ...declared.currentState,
+          units: unitsOverHex(units, attackerId, hex),
+        },
+        (session) => {
+          const preview = previewHexAttack({
+            ...shot,
+            session,
+            grid,
+            unitWeapons: weapons,
+          });
+          silent =
+            preview.blocked ??
+            preview.weapons.find(
+              ({ weaponId, blocked }) =>
+                blocked !== undefined && weaponIds.includes(weaponId),
+            )?.blocked;
+          return silent === undefined
+            ? appendHexAttack(session, shot, weapons, grid)
+            : session;
+        },
+      );
+      const added = next.events.at(-1);
+      if (silent !== undefined) refusal ??= silent;
+      else if (added?.type === GameEventType.HexAttackDeclared)
+        terrainShots.push(added.payload as IHexAttackDeclaredPayload);
+      declared = next;
+    }
     for (const target of unitsInRun(input, hex)) {
       // A unit the pilot does not see is hit as well, but no refusal names it.
       const seen = !isUnitHiddenFromViewer(viewer, target.id);
@@ -188,8 +255,9 @@ export function planStrafe(input: IStrafeInput): StrafeResult {
     }
   }
   if (refusal) return refused(refusal);
-  if (shots.length === 0) return refused('No unit is seen in these hexes');
-  return { ok: true, session: declared, shots };
+  if (shots.length + terrainShots.length === 0)
+    return refused('No unit, woods, ice or building is seen in these hexes');
+  return { ok: true, session: declared, shots, terrain: terrainShots };
 }
 
 /** Declare the run and lock the aircraft: it fires at nothing else. */

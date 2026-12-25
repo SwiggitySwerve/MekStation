@@ -14,6 +14,8 @@ import {
   type IUnitGameState,
   type MovementType,
 } from '@/types/gameplay';
+import { declaredMovementHeatForUnit } from '@/utils/gameplay/movement/declaredHeat';
+import { movementAsMade } from '@/utils/gameplay/movement/movementAsMade';
 import {
   calculateAttackerMovementModifier,
   calculateTMM,
@@ -81,13 +83,13 @@ function lastMoveThisTurn(
   events: readonly IGameEvent[],
   unitId: string,
   turn: number,
-): IMovementDeclaredPayload | undefined {
+): IGameEvent | undefined {
   for (let i = events.length - 1; i >= 0; i--) {
     const event = events[i];
     if (event.turn !== turn || event.type !== GameEventType.MovementDeclared)
       continue;
     const payload = event.payload as IMovementDeclaredPayload;
-    if (payload.unitId === unitId) return payload;
+    if (payload.unitId === unitId) return event;
   }
   return undefined;
 }
@@ -106,10 +108,12 @@ function appliedEffects(
   unit: IUnitGameState,
 ): IFocusedMovementEffects | null {
   const { currentState } = view.session;
-  const move = lastMoveThisTurn(view.visibleEvents, unit.id, currentState.turn);
-  // A move the state no longer reflects (undone or replaced) is stale.
-  if (!move || move.movementType !== unit.movementThisTurn) return null;
+  const { turn } = currentState;
+  const events = view.visibleEvents;
   const mode = unit.movementThisTurn;
+  const move = lastMoveThisTurn(events, unit.id, turn);
+  // A move the state no longer reflects (undone or replaced) is stale.
+  if (!move || movementAsMade(events, move).movementType !== mode) return null;
   const target = buildWeaponAttackTargetToHitState(
     unit,
     false,
@@ -117,7 +121,11 @@ function appliedEffects(
   );
   return {
     mode,
-    heatGenerated: move.heatGenerated,
+    heatGenerated:
+      declaredMovementHeatForUnit(
+        events.filter((event) => event.turn === turn),
+        unit.id,
+      ) ?? 0,
     attackerToHitModifier: calculateAttackerMovementModifier(mode, target)
       .value,
     evasion: calculateTMM(mode, unit.hexesMovedThisTurn, target).value,

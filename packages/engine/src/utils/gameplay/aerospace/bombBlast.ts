@@ -48,10 +48,18 @@ export function bombBlast(
   type: BombType,
   center: IHexCoordinate,
   grid: IHexGrid,
+  /** The level it goes off at; the ground when left out. */
+  level?: number,
 ): readonly IBlastCell[] {
   const tile = grid.hexes.get(coordToKey(center));
   if (!tile) return [];
   const rings = type === 'cluster' ? [hexNeighbors(center)] : [];
   const { damage } = BOMBS[type];
-  return blastCells({ center, damage, rings, falloff: 0 }, tile);
+  return blastCells(
+    { center, damage, rings, falloff: 0 },
+    {
+      ...tile,
+      elevation: level ?? tile.elevation,
+    },
+  );
 }
