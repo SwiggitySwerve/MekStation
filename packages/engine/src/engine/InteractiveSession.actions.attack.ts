@@ -2,10 +2,7 @@ import type { IWeaponAttack } from '@/types/gameplay/CombatInterfaces';
 import type { AimedLocation } from '@/types/gameplay/CombatLocationTypes';
 import type { IAttackInvalidPayload } from '@/types/gameplay/GameSessionAttackEvents';
 import type { IGameSession } from '@/types/gameplay/GameSessionInterfaces';
-import type {
-  IIndirectFireResolution,
-  WeaponFireMode,
-} from '@/types/gameplay/IndirectFireInterfaces';
+import type { WeaponFireMode } from '@/types/gameplay/IndirectFireInterfaces';
 
 import { GameEventType } from '@/types/gameplay/GameSessionCoreTypes';
 import { aimedLocationOf, askedAimOf } from '@/utils/gameplay/aimedShots';
@@ -210,15 +207,11 @@ function declareAttackGroup(
     weaponAttacks: usableWeaponAttacks,
     targetHex: resolvedTargetHex,
   });
-  const attackPreResolution = attackPreResolutionForInteractiveAttack({
+  const indirectFireResolution = attackPreResolutionForInteractiveAttack({
     input,
     committedAttackProjection,
     usableWeaponAttacks,
   });
-  const indirectFireResolution: IIndirectFireResolution | undefined =
-    attackPreResolution?.kind === 'indirect'
-      ? attackPreResolution.resolution
-      : undefined;
   if (weaponsInRange.length === 0) {
     return appendAttackInvalid(
       input.session,
@@ -338,7 +331,7 @@ function declareAttackGroup(
     declaredWeapons,
     attackRange,
     attackRangeBracket,
-    attackPreResolution,
+    indirectFireResolution,
     resolvedTargetHex,
     targetPartialCover,
     directLos?.hasLOS

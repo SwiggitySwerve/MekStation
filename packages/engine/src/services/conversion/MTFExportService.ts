@@ -6,6 +6,7 @@ import {
 } from '@/services/core/createSingleton';
 import { resolveMechOriginalBuildYear } from '@/utils/construction/validationYear';
 
+import { exportedSlotText } from './exportedItemName';
 import {
   MTF_SLOTS_PER_LOCATION,
   formatArmorType,
@@ -194,17 +195,21 @@ export class MTFExportService {
         if (!slotsByLocation.has(normalizeLocation(key)))
           slotsByLocation.set(normalizeLocation(key), cells);
       }
+      const placed = unit.equipment.map((item) => ({
+        ...item,
+        location: normalizeLocation(item.location),
+      }));
       const locationOrder = getLocationOrder(unit.configuration);
       for (const location of locationOrder) {
         lines.push(`${getLocationDisplayName(location)}:`);
         const slots = slotsByLocation.get(location) ?? [];
 
-        for (const slot of slots) {
-          if (slot === null) {
-            lines.push('-Empty-');
-          } else {
-            lines.push(slot);
-          }
+        for (const [index, slot] of slots.entries()) {
+          lines.push(
+            slot === null
+              ? '-Empty-'
+              : exportedSlotText(slot, { location, index }, placed),
+          );
         }
 
         for (let i = slots.length; i < MTF_SLOTS_PER_LOCATION; i++) {

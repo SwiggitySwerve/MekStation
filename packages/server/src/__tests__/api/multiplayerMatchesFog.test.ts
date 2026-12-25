@@ -61,6 +61,37 @@ describe('POST /api/multiplayer/matches fog config', () => {
     _resetRateLimitBucketsForTests();
   });
 
+  it('stores a sound board and refuses a broken one in plain words', async () => {
+    const board = {
+      name: 'Lakes',
+      radius: 8,
+      width: 16,
+      height: 17,
+      hexesOutside: 0,
+      hexes: [{ coordinate: { q: 1, r: 0 }, elevation: 2, features: [] }],
+      leftOut: [],
+      simplified: [],
+    };
+    const send = async (sent: unknown) => {
+      const { req, res, result } = createCall({
+        config: { mapRadius: 8, turnLimit: 20, board: sent },
+        layout: '1v1',
+        displayName: 'Host',
+      });
+      await handler(req, res);
+      return result;
+    };
+
+    expect(createdMeta(await send(board)).config.board).toEqual(board);
+
+    const outside = [{ ...board.hexes[0], coordinate: { q: 9, r: 0 } }];
+    const refused = await send({ ...board, hexes: outside });
+    expect(refused.statusCode).toBe(400);
+    expect(refused.body).toEqual({
+      error: 'The board cannot be used (hexes: a hex lies outside the map).',
+    });
+  });
+
   it('seats a tactical host in the first human seat and adds no spectator', async () => {
     const { req, res, result } = createCall({
       config: { mapRadius: 8, turnLimit: 20 },

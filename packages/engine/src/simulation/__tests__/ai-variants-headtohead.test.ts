@@ -65,15 +65,8 @@ describe('AI behavior variant head-to-head', () => {
     it('default preset is byte-identical to DEFAULT_BEHAVIOR', () => {
       // Per spec: "Default preset preserves existing behavior."
       const def = BEHAVIOR_VARIANTS['default'];
-      expect(def.retreatThreshold).toBe(0.3);
       expect(def.safeHeatThreshold).toBe(13);
       expect(def.retreatEdge).toBe('nearest');
-    });
-
-    it('aggressive preset has higher retreatThreshold than default', () => {
-      expect(BEHAVIOR_VARIANTS['aggressive'].retreatThreshold).toBeGreaterThan(
-        BEHAVIOR_VARIANTS['default'].retreatThreshold,
-      );
     });
 
     it('defensive preset has lower safeHeatThreshold than default', () => {
@@ -105,14 +98,7 @@ describe('AI behavior variant head-to-head', () => {
     // winners) is validated at scale in Phase 6 task 6.9 (200-run H2H swarm).
     // Here we assert the structural preconditions that guarantee divergence
     // will occur when unit counts / heat budgets are large enough to exercise
-    // the retreat and heat-management code paths.
-
-    it('aggressive and defensive have different retreatThreshold values', () => {
-      // Aggressive stays in combat longer; defensive retreats sooner.
-      expect(BEHAVIOR_VARIANTS['aggressive'].retreatThreshold).not.toBe(
-        BEHAVIOR_VARIANTS['defensive'].retreatThreshold,
-      );
-    });
+    // the heat-management code paths.
 
     it('aggressive and defensive have different safeHeatThreshold values', () => {
       // Aggressive fires more heat-intensive weapons; defensive sheds heat
@@ -149,16 +135,6 @@ describe('AI behavior variant head-to-head', () => {
       expect(result1.turns).toBe(result2.turns);
       expect(result1.winner).toBe(result2.winner);
       expect(result1.events.length).toBe(result2.events.length);
-    });
-  });
-
-  describe('skirmisher vs aggressive', () => {
-    it('skirmisher retreats earlier (lower retreatThreshold than aggressive)', () => {
-      // This is a structural invariant test — not a live simulation check.
-      // Skirmisher 0.4 < aggressive 0.7 → skirmisher exits combat earlier.
-      expect(BEHAVIOR_VARIANTS['skirmisher'].retreatThreshold).toBeLessThan(
-        BEHAVIOR_VARIANTS['aggressive'].retreatThreshold,
-      );
     });
   });
 });

@@ -93,14 +93,12 @@ function makeUnit(
 }
 
 const ELITE: IBotBehavior = {
-  retreatThreshold: 0.3,
   retreatEdge: 'nearest',
   safeHeatThreshold: 13,
   tier: 'Elite',
 };
 
 const VETERAN: IBotBehavior = {
-  retreatThreshold: 0.3,
   retreatEdge: 'nearest',
   safeHeatThreshold: 13,
   tier: 'Veteran',

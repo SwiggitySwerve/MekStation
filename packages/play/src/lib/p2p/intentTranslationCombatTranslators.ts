@@ -190,6 +190,7 @@ export function translateDeclareMovement(
         capability,
         'normal',
         session.config.optionalRules,
+        grid,
       )
     : undefined;
   const requiresStandUpDiceRoll =

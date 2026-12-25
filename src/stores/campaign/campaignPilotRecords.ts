@@ -15,14 +15,18 @@ import { isVeteranAbility } from '@/lib/spa/random';
 import { usePilotSelector, usePilotStore } from '@/stores/usePilotStore';
 import { logger } from '@/utils/logger';
 
-import { getCampaignStoreForRoster } from './campaignStoreAccessor';
+import { hearCampaignSave } from './campaignSaveAnnouncements';
+import {
+  getCampaignStoreForRoster,
+  pilotWriteCampaign,
+} from './campaignStoreAccessor';
 import { useCampaignRosterStore } from './useCampaignRosterStore';
 
 const REQUEST_TIMEOUT_MS = 15_000;
 
 /**
- * The last roster the server took, so an unchanged one is not sent again. It
- * is once more after a corrected battle, which took the experience back.
+ * The last request the server took, so an unchanged roster is not sent again.
+ * It is after a corrected battle, whose number is part of the request.
  */
 let lastSent = '';
 /** The request being answered, and the one call waiting for its turn. */
@@ -32,7 +36,8 @@ let waiting: Promise<boolean> | null = null;
 /**
  * Send the open campaign's roster and show the pilots it changed. False when
  * it did not arrive; nothing is lost, because the counts stay on the roster
- * and the next call sends them. A co-op guest sends nothing: the host owns
+ * and the next call sends them. False as well when the page is older than the
+ * campaign's last battle correction: it then reads the campaign again. A co-op guest sends nothing: the host owns
  * the campaign. One request runs at a time; calls made while it runs share
  * the next one, which reads the roster as it is by then.
  */
@@ -63,9 +68,11 @@ async function sendRoster(): Promise<boolean> {
       implants?.length ||
       veteranAbility,
   );
-  const body = JSON.stringify({ ...records, pilots });
-  const sent = `${campaign.battleCorrections?.length ?? 0} ${body}`;
-  if (pilots.length === 0 || sent === lastSent) return true;
+  const body = JSON.stringify({
+    ...pilotWriteCampaign(),
+    pilots,
+  });
+  if (pilots.length === 0 || body === lastSent) return true;
   try {
     const response = await fetch('/api/pilots/campaign-roster', {
       method: 'POST',
@@ -73,9 +80,16 @@ async function sendRoster(): Promise<boolean> {
       body,
       signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS),
     });
+    if (response.status === 409) {
+      // A battle was corrected elsewhere and took experience back.
+      const { version } = (await response.json()) as { version?: number };
+      hearCampaignSave({ campaignId: campaign.id, version });
+      void usePilotStore.getState().loadPilots();
+      return false;
+    }
     if (!response.ok) throw new Error(`HTTP ${response.status}`);
     const answer = (await response.json()) as { pilots?: readonly IPilot[] };
-    lastSent = sent;
+    lastSent = body;
     showChangedPilots(answer.pilots ?? []);
     return true;
   } catch (error) {

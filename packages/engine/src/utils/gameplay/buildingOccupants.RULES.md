@@ -40,7 +40,8 @@ or a hovering AirMek is on the ground floor and nobody falls with the building. 
 floor is not checked against the weight on it. Fuel tanks do none of this.
 Inferno rounds do not reach infantry inside. The damage a forecast shows and the
 computer counts is what the building lets through (`shelterAbsorption`), with
-ATM salvos in groups of five; the computer does not weigh it when it moves. In
+ATM salvos in groups of five; the computer does not weigh it when it moves, and
+neither does Princess (`BasicPathRanker.java:595-600`). In
 every kind of battle the computer shoots at the building instead when that costs
 the infantry inside more than its best volley costs anyone
 (`aiShelterFire.ts`, `Princess.java:3952-3975`). It turns its torso, turrets,
@@ -50,6 +51,7 @@ Princess does not either.
 A unit pushed into a building breaks no wall (`TWGameManager.java:9751-9771`).
 The computer weighs the walls on its way when it picks where to go
 (`simulation/ai/AIWalls.ts`): the chance to fail, the damage and a building it
-brings down on itself. It does not look for another way to the same hex, does
-not count the infantry inside, and takes a building damaged earlier for the
+brings down on itself. Where its MP reach the same hex and facing round the
+buildings, it goes that way (`LongestPathFinder.java:160-260`). It does not
+count the infantry inside, and takes a building damaged earlier for the
 class it is now.

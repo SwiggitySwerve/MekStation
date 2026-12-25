@@ -666,13 +666,13 @@ describe('F3 item 6: direct & spotter LOS through grounded DropShip occupied hex
     expect(blockedProjection?.attackable).toBe(false);
     expect(blockedProjection?.attackInvalidReason).toBe('NoLineOfSight');
 
-    // Fallback prepareAttackContext path (committedAttackProjection === undefined) also rejects blocked spotter.
+    // Without a projection the attack also rejects blocked spotter.
     const fallbackPreRes = attackPreResolutionForInteractiveAttack({
       input: blockedInput,
       committedAttackProjection: undefined,
       usableWeaponAttacks: buildWeaponAttacks([LRM_10.id], [LRM_10], 'a1'),
     });
-    expect(fallbackPreRes).toEqual({ kind: 'direct' });
+    expect(fallbackPreRes).toBeUndefined();
 
     const rejected = declareInteractiveSessionAttackGroup(blockedInput);
     const invalidPayload = newEvents(blockedOnlySession, rejected).find(
@@ -736,6 +736,17 @@ describe('F3 item 6: direct & spotter LOS through grounded DropShip occupied hex
     expect(fallbackProjection?.indirectFireSpotterId).toBe('s-clear');
     expect(fallbackProjection?.indirectFireToHitPenalty).toBe(2);
     expect(fallbackProjection?.toHitNumber).toBe(6);
+    const withoutProjection = (targetId: string) =>
+      attackPreResolutionForInteractiveAttack({
+        input: { ...fallbackInput, targetId },
+        committedAttackProjection: undefined,
+        usableWeaponAttacks: buildWeaponAttacks([LRM_10.id], [LRM_10], 'a1'),
+      });
+    expect(withoutProjection('t1')).toMatchObject({
+      spotterId: 's-clear',
+      toHitPenalty: 2,
+    });
+    expect(withoutProjection('missing')).toBeUndefined();
 
     const declaredSession = declareInteractiveSessionAttackGroup(fallbackInput);
     const appended = newEvents(fallbackSpotterSession, declaredSession);
