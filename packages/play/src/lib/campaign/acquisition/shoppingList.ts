@@ -58,6 +58,8 @@ export function createAcquisitionRequest(
     | 'isConsumable'
     | 'price'
     | 'unitTonnage'
+    | 'ratedAs'
+    | 'unitsPerRoll'
   >,
 ): IAcquisitionRequest {
   return {

@@ -13,7 +13,10 @@
  */
 import type { ICampaign } from '@/types/campaign/Campaign';
 import type { ICampaignOptions } from '@/types/campaign/CampaignOptions';
-import type { RepairTicketKind } from '@/types/campaign/RepairTicket';
+import type {
+  IRepairTicket,
+  RepairTicketKind,
+} from '@/types/campaign/RepairTicket';
 import type { IUnitNewPrice } from '@/types/campaign/UnitCombatState';
 
 import { partPriceMultiplier } from '@/lib/finances/equipmentPrice';
@@ -22,13 +25,14 @@ import {
   RECRUIT_SALARY_MONTHS,
 } from '@/lib/finances/salaryRoles';
 import { catalogPrice } from '@/lib/unit-cost/catalogPrice';
+import { ratedActuatorPrice } from '@/lib/unit-cost/ratedActuator';
 import { ratedEnginePrice } from '@/lib/unit-cost/ratedEngine';
 import {
   isSuit,
   isSuitArmor,
   REPLACEMENT_TROOPER,
 } from '@/lib/unit-cost/smallUnitParts';
-import { spareSystemPrice } from '@/lib/unit-cost/spareSystem';
+import { isArmorPoints, spareSystemPrice } from '@/lib/unit-cost/spareSystem';
 import {
   systemPartCost,
   type IPartDesign,
@@ -114,7 +118,11 @@ export type SupplyKind = keyof typeof SUPPLY_RATES;
  */
 export function supplyKindOf(part: string): SupplyKind {
   const partId = partIdFor(part);
-  if (partId === partIdFor('standard-armor-pt') || isSuitArmor(partId))
+  if (
+    partId === partIdFor('standard-armor-pt') ||
+    isArmorPoints(partId) ||
+    isSuitArmor(partId)
+  )
     return 'armor';
   if (
     partId.startsWith('internal-structure-') ||
@@ -136,11 +144,14 @@ function knownPrice(
     const bin = binOf(BIN_PART.exec(partId)?.[1] ?? '');
     return bin && bin.price / bin.rounds;
   }
-  // An engine, gyro, cockpit or frame out of stores is priced by its own name.
+  if (isArmorPoints(partId)) return spareSystemPrice(partId);
+  // An engine, gyro, cockpit, frame or actuator of known weight is priced by
+  // its own name.
   const listed =
     kind === 'component'
       ? (catalogPrice(partId, 'equipment') ??
         ratedEnginePrice(partId) ??
+        ratedActuatorPrice(partId) ??
         spareSystemPrice(partId))
       : undefined;
   return listed || (design && systemPartCost(partId, design));
@@ -254,7 +265,11 @@ export interface IUnitPartOrder {
   readonly refusal?: string;
 }
 
-const needingTickets = ({ repairQueue }: Orderer, partId: string) =>
+/** The open repairs that lack this part. */
+export const needingTickets = (
+  { repairQueue }: Orderer,
+  partId: string,
+): readonly IRepairTicket[] =>
   (repairQueue ?? []).filter(
     (ticket) =>
       isActiveRepairTicket(ticket) &&
@@ -267,9 +282,10 @@ const needingTickets = ({ repairQueue }: Orderer, partId: string) =>
   );
 
 /**
- * The tons an ordered actuator is for, which a refit asks a stored one for
- * (MekHQ e7adc2c6f MekActuator.java:130-133): those of the unit that prices it
- * or, where the campaign pays nothing, of the heaviest that needs it.
+ * The tons an actuator is for that is ordered without them, as tickets of older
+ * saves ask for one (MekHQ e7adc2c6f MekActuator.java:130-133): those of the unit
+ * that prices it or, where the campaign pays nothing, of the heaviest that needs
+ * it.
  */
 export function forUnitOf(
   campaign: Orderer,

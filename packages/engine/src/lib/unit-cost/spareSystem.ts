@@ -73,6 +73,10 @@ export function spareArmorName(type: ArmorTypeEnum): string | undefined {
   return name && `${name} Armor Points`;
 }
 
+/** Points of an armor other than standard, by their part id. */
+export const isArmorPoints = (partId: string): boolean =>
+  partId.endsWith('-armor-points');
+
 /** The armor of a unit file; undefined for patchwork and an unknown type. */
 function armorName(source: string | undefined, side: string) {
   if (!source || /patchwork/i.test(source)) return undefined;

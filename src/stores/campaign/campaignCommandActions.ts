@@ -61,6 +61,7 @@ import {
   personnelOfferRefusal,
 } from '@/lib/campaign/markets/offerLifecycle';
 import { partIdFor } from '@/lib/campaign/partIdentity';
+import { orderRating } from '@/lib/campaign/repair/orderedKind';
 import {
   orderPriceRefusal,
   payForOrder,
@@ -203,13 +204,16 @@ export function addAcquisitionRequest(
       result = { applied: false, reason: refusal };
       return null;
     }
+    const { ratedAs } = orderRating(campaign, partId);
     const request = asOrdered(
       campaign,
       createAcquisitionRequest({
         partId,
         partName,
         quantity: params.quantity,
+        // The rating the form showed, which for a rated part is this one too.
         availability: params.availability,
+        ...(ratedAs && { ratedAs }),
         isConsumable: params.isConsumable,
         ...(price > 0 ? { price } : {}),
         ...forUnitOf(campaign, partId),

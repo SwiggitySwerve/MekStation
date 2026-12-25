@@ -30,7 +30,12 @@ import type {
 import { isBeyondRepair } from '@/lib/finances/beyondRepair';
 import { MOTIVE_SYSTEM } from '@/types/gameplay/CampaignCondition';
 
-import { armorPartOf, spareFor, structurePartOf } from './locationParts';
+import {
+  armorPartOf,
+  componentPartOf,
+  spareFor,
+  structurePartOf,
+} from './locationParts';
 
 /**
  * Damage that is put right without a spare part. MekHQ e7adc2c6f
@@ -189,6 +194,7 @@ export function buildTicketsFromUnitState(
           {
             partId: armorPartOf(location),
             quantity: lost,
+            ...spareFor('armor', maxState),
             matched: false,
           },
         ],
@@ -247,13 +253,7 @@ export function buildTicketsFromUnitState(
         ? []
         : [
             {
-              // A 'Mech asks for its own engine when its rating is known.
-              partId:
-                (component.componentType === 'engine' ||
-                  component.name === 'Engine') &&
-                maxState.newPrice?.enginePart
-                  ? maxState.newPrice.enginePart
-                  : component.name,
+              partId: componentPartOf(component, maxState.newPrice),
               quantity: 1,
               ...spareFor(component.componentType, maxState),
               matched: false,

@@ -18,11 +18,11 @@ import { supplyPlanets, type ISupplyPlanet } from './supplyPlanets';
 /** Availability X, or out of use this year (MekHQ Campaign.java:4860-4864). */
 const isExtinct = (
   campaign: ICampaign,
-  { partId, availability }: IAcquisitionRequest,
+  { partId, ratedAs = partId, availability }: IAcquisitionRequest,
   date: Date,
 ): boolean =>
-  isUnobtainable(campaign, partId, availability, date.getUTCFullYear()) ||
-  isOutOfUse(campaign, partId, date.getUTCFullYear());
+  isUnobtainable(campaign, ratedAs, availability, date.getUTCFullYear()) ||
+  isOutOfUse(campaign, ratedAs, date.getUTCFullYear());
 
 /** The campaign's options bar a new order for the part on this day. */
 const isBarredAsExtinct = (

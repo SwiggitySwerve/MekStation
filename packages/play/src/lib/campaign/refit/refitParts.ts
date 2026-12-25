@@ -5,11 +5,10 @@ import {
   partPriceMultiplier,
   type IDesignTechnology,
 } from '@/lib/finances/equipmentPrice';
+import { ratedActuatorName } from '@/lib/unit-cost/ratedActuator';
 import { ratedEngineName } from '@/lib/unit-cost/ratedEngine';
-import {
-  ARMOR_DEFINITIONS,
-  ArmorTypeEnum,
-} from '@/types/construction/ArmorType';
+import { spareArmorName, spareFrameName } from '@/lib/unit-cost/spareSystem';
+import { ARMOR_DEFINITIONS } from '@/types/construction/ArmorType';
 import {
   COCKPIT_DEFINITIONS,
   getCockpitIntroductionYear,
@@ -46,16 +45,14 @@ export interface IRefitPart {
   readonly quantity?: number;
   /**
    * What fills it from stores. Absent when a stored part does not say which
-   * unit it is for: armor other than standard, a frame of unusual myomer and
-   * equipment made to the unit's weight.
+   * unit it is for: a frame of unusual myomer and equipment made to the unit's
+   * weight.
    */
   readonly stock?: {
     readonly partId: string;
     readonly name: string;
     readonly quantity: number;
-    /** Only a lot that came off a unit of this weight fits. */
-    readonly unitTonnage?: number;
-    /** Rounds in a bin of ammunition, which is bought by the bin. */
+    /** Rounds in a bin of ammunition or points in a lot of armor, bought whole. */
     readonly soldBy?: number;
   };
 }
@@ -67,6 +64,34 @@ const oneOf = (partId: string, name: string) => ({
 /** One of a part whose name says what it fits. */
 const namedAs = (name: string | undefined) =>
   name === undefined ? {} : oneOf(name, name);
+
+/**
+ * The armor a refit buys, in lots of five tons (MekHQ e7adc2c6f Refit.java:
+ * 1273-1290, Armor.java:150-153). A lot costs its five tons although its points
+ * are whole.
+ */
+function newArmor(
+  { armorType }: UnitState,
+  points: number,
+  pointPrice: number,
+): IRefitPart {
+  const type = ARMOR_DEFINITIONS.find((one) => one.type === armorType);
+  const lotOf = 5 * (type?.pointsPerTon ?? 16);
+  const soldBy = Math.round(lotOf);
+  const partId = spareArmorName(armorType) ?? 'standard-armor-pt';
+  return {
+    partId: 'standard-armor-pt',
+    name: 'Armor Points',
+    quantity: points,
+    value: (points * pointPrice * lotOf) / soldBy,
+    stock: {
+      partId,
+      name: partId === 'standard-armor-pt' ? 'Armor Points' : partId,
+      quantity: points,
+      soldBy,
+    },
+  };
+}
 
 /** The parts a refit fits that the unit did not have, at their list price. */
 export function newParts(after: UnitState, fitted: IRefitDiff): IRefitPart[] {
@@ -113,12 +138,7 @@ export function newParts(after: UnitState, fitted: IRefitDiff): IRefitPart[] {
     // MekActuator.java:130-133: the same actuator off a unit of this weight.
     ...fitted.newActuators.map(({ name }) => ({
       ...component(name),
-      stock: {
-        partId: name,
-        name,
-        quantity: 1,
-        unitTonnage: after.tonnage,
-      },
+      ...namedAs(ratedActuatorName(name, after.tonnage)),
     })),
     ...(['engine', 'gyro', 'cockpit'] as const)
       .filter((system) => fitted[system])
@@ -158,21 +178,11 @@ export function newParts(after: UnitState, fitted: IRefitDiff): IRefitPart[] {
     }),
     ...(fitted.armorBought > 0
       ? [
-          {
-            partId: 'standard-armor-pt',
-            name: 'Armor Points',
-            quantity: fitted.armorBought,
-            value:
-              fitted.armorBought *
-              listPrice('armor', 'standard-armor-pt', design),
-            ...(after.armorType === ArmorTypeEnum.STANDARD && {
-              stock: {
-                partId: 'standard-armor-pt',
-                name: 'Armor Point',
-                quantity: fitted.armorBought,
-              },
-            }),
-          },
+          newArmor(
+            after,
+            fitted.armorBought,
+            listPrice('armor', 'standard-armor-pt', design),
+          ),
         ]
       : []),
   ];
@@ -186,8 +196,12 @@ export function newSystems(
   const { techBase, techBaseMode } = after;
   const system = <T>(
     partId: string,
+    ratedAs: string | undefined,
     isNew: boolean,
-    definitions: readonly (Omit<ISystemPart, 'partId' | 'technology'> & {
+    definitions: readonly (Omit<
+      ISystemPart,
+      'partId' | 'ratedAs' | 'technology'
+    > & {
       readonly type: T;
       readonly techBase: TechBase;
     })[],
@@ -201,13 +215,35 @@ export function newSystems(
       part.techBase === TechBase.CLAN
         ? { techBase: TechBase.CLAN }
         : { techBase, techBaseMode };
-    return [{ partId, name, rulesLevel, introductionYear, technology }];
+    return [
+      {
+        partId,
+        ...(ratedAs && { ratedAs }),
+        name,
+        rulesLevel,
+        introductionYear,
+        technology,
+      },
+    ];
   };
   return [
-    ...system('engine', fitted.engine, ENGINE_DEFINITIONS, after.engineType),
-    ...system('gyro', fitted.gyro, GYRO_DEFINITIONS, after.gyroType),
+    ...system(
+      'engine',
+      ratedEngineName(designFile(after)),
+      fitted.engine,
+      ENGINE_DEFINITIONS,
+      after.engineType,
+    ),
+    ...system(
+      'gyro',
+      gyroOf(after),
+      fitted.gyro,
+      GYRO_DEFINITIONS,
+      after.gyroType,
+    ),
     ...system(
       'cockpit',
+      cockpitOf(after),
       fitted.cockpit,
       COCKPIT_DEFINITIONS,
       after.cockpitType,
@@ -221,12 +257,19 @@ export function newSystems(
     })),
     ...system(
       'structure',
+      spareFrameName({
+        location: MechLocation.HEAD,
+        tonnage: after.tonnage,
+        structure: after.internalStructureType,
+        tripleStrength: false,
+      }),
       fitted.frames.length > 0,
       INTERNAL_STRUCTURE_DEFINITIONS,
       after.internalStructureType,
     ),
     ...system(
       'standard-armor-pt',
+      spareArmorName(after.armorType),
       fitted.armorBought > 0,
       ARMOR_DEFINITIONS,
       after.armorType,

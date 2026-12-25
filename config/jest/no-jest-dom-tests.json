@@ -2236,6 +2236,7 @@
   "packages/play/src/lib/campaign/refit/__tests__/refitTechnicians.test.ts",
   "packages/play/src/lib/campaign/refit/__tests__/refitWork.test.ts",
   "packages/play/src/lib/campaign/repair/__tests__/beyondRepair.test.ts",
+  "packages/play/src/lib/campaign/repair/__tests__/orderedKind.test.ts",
   "packages/play/src/lib/campaign/repair/__tests__/partDisplayName.test.ts",
   "packages/play/src/lib/campaign/repair/__tests__/ratedEngine.test.ts",
   "packages/play/src/lib/campaign/repair/__tests__/repairQueueBuilder.reconcile.test.ts",

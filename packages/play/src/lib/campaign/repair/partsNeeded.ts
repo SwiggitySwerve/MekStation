@@ -6,11 +6,12 @@ import type {
   IRepairTicket,
 } from '@/types/campaign/RepairTicket';
 
+import { ratedActuator } from '@/lib/unit-cost/ratedActuator';
 import { ratedEngine } from '@/lib/unit-cost/ratedEngine';
 import { isSuitArmor } from '@/lib/unit-cost/smallUnitParts';
 import { isTrooperLocation } from '@/utils/gameplay/infantry/smallUnitLocations';
 
-import { partIdFor } from '../partIdentity';
+import { partIdFor, stockIdOf } from '../partIdentity';
 import {
   consumeRequiredParts,
   countParts,
@@ -42,8 +43,9 @@ function partName(ticket: IRepairTicket, fallback: string): string {
     case 'ammo':
       return displayPartNames(`Ammo Rounds (${ticket.ammoBinId ?? 'Any'})`);
     case 'component':
-      // A rated engine is ordered and stored under the name that says which.
-      return ratedEngine(fallback)
+      // A rated engine or actuator is ordered and stored under the name that
+      // says which.
+      return (ratedEngine(fallback) ?? ratedActuator(fallback))
         ? fallback
         : (ticket.componentName ?? fallback);
     case 'heat-recovery':
@@ -101,7 +103,7 @@ export function partsNeeded(
   for (const order of orders?.items ?? []) {
     // A refit's part is spoken for.
     if (order.status === 'delivered' || order.refitOrderId) continue;
-    const partId = partIdFor(order.partId);
+    const partId = stockIdOf(order);
     covered.set(partId, (covered.get(partId) ?? 0) + order.quantity);
   }
   for (const { ticket, part } of needsBesideSpares(queue, covered)) {

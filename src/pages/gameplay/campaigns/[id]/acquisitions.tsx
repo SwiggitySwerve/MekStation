@@ -7,7 +7,6 @@ import { useStarMap } from '@/components/campaign/useStarMap';
 import { deliveryEstimate } from '@/lib/campaign/acquisition/deliveryEstimate';
 import { shownArrival } from '@/lib/campaign/acquisition/heldDeliveries';
 import { orderableParts } from '@/lib/campaign/acquisition/orderableParts';
-import { partAvailability } from '@/lib/campaign/acquisition/partTechnology';
 import { searchOdds } from '@/lib/campaign/acquisition/searchOdds';
 import { nextSearchDate } from '@/lib/campaign/acquisition/shoppingList';
 import {
@@ -20,6 +19,7 @@ import {
   partSaleRefusal,
   storedParts,
 } from '@/lib/campaign/markets/partSale';
+import { orderRating } from '@/lib/campaign/repair/orderedKind';
 import { orderRefund } from '@/lib/campaign/repair/orderPayment';
 import { partsNeeded } from '@/lib/campaign/repair/partsNeeded';
 import {
@@ -133,11 +133,7 @@ export default function AcquisitionsPage(): React.ReactElement {
         <AcquisitionsPanel
           parts={parts}
           availabilityOf={(partId) =>
-            partAvailability(
-              campaign,
-              partId,
-              campaign.currentDate.getUTCFullYear(),
-            )
+            orderRating(campaign, partId).availability
           }
           shoppingList={{
             items: shoppingList.items.map((item) =>

@@ -85,18 +85,22 @@ keep their old class, price and time.
 - Quirks, and other slots inside the same location, need no work. A refit that
   changes nothing else is refused, as MekHQ grades it as no change.
 - A new engine, gyro, cockpit, armor or structure obeys the same limits as a
-  part order: price groups, technology, level and year. The bar says so before
+  part order: price groups, technology, level and year. With the matching
+  options the level follows the year and the year follows the faction, by
+  MegaMek's facts of that type (`systemTechnology.ts`). The bar says so before
   the order.
 - Parts in stores go in first and are not paid for ([refitStores](refitStores.ts),
   `Refit.java` 1373-1405); the part limits ask only about what is bought. The
   order takes them out of stores at once and puts them back when it is
   cancelled before work starts. A stored part must say that it fits: equipment,
-  heat sinks, standard armor, an engine with its rating and tons, a gyro with its
-  type and tons, a cockpit with its type, a frame with its location, unit tons,
-  structure and myomer, an actuator
-  taken off or bought for a unit of the same weight, and rounds of the same ammunition
-  from any bin (never converted from another kind). An ordered actuator records the
-  weight of the unit whose repair prices it; older ones record none.
+  heat sinks, armor points of the type, an engine with its rating and tons, a
+  gyro with its type and tons, a cockpit with its type, a frame with its
+  location, unit tons, structure and myomer, an actuator of a unit of the same
+  weight, and rounds of the same ammunition from any bin (never converted from
+  another kind).
+- A repair asks for an actuator of the unit's weight
+  (`MekActuator.java` 130-133). One of unknown weight, from an older save, still
+  fits and is used last; a ticket of an older save takes any weight.
 - What a refit takes off goes into stores when it is done
   ([refitTakenOff](refitTakenOff.ts), `Refit.java` 2207-2289): weapons and
   other items, actuators, heat sinks (also those out of the engine), the
@@ -116,11 +120,13 @@ keep their old class, price and time.
   (`takenOver`), is not paid for again and is waited for. Cancelled before work
   starts, it is an ordinary order again, or a spare in stores if it has
   arrived. An order still looked for is not taken.
-- Ammunition that is still missing is bought in whole tons of each kind. The
-  rounds the new bins do not hold go into stores with the finished refit, as in
-  MekHQ (`Refit.java` 1229-1237, 2358-2363).
+- Ammunition that is still missing is bought in whole tons of each kind, and
+  armor in lots of five tons. What the unit does not hold goes into stores with
+  the finished refit, as in MekHQ (`Refit.java` 1229-1237, 1273-1290,
+  2358-2363). Armor other than standard is kept under its type; a repair of a
+  unit with that type uses it first where it covers the whole location.
 - The bought parts go on the campaign's shopping list, one order for each kind,
-  rated as parts nothing else rates and marked with the refit
+  rated by its own technology and marked with the refit
   ([refitDelivery](refitDelivery.ts)). They are searched for and delivered like
   other orders; a failed search is tried again. No hour is worked until all
   have arrived, and what arrives goes to the refit, not to stores. Their orders
