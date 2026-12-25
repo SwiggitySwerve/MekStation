@@ -2,6 +2,7 @@ import type { IEquipmentItem } from '@/types/equipment/EquipmentItem';
 import type { IMountedEquipmentInstance } from '@/types/equipment/MountedEquipment';
 import type { UnitState } from '@/unit-editor/unitState';
 
+import { keptSourceCells } from '@/services/construction/editableMechProjection';
 import {
   getPlacementRule,
   getSplitEquipmentRule,
@@ -10,6 +11,7 @@ import {
   createCalculatedEquipment,
   recalculateTargetingComputers,
 } from '@/unit-editor/unitEquipmentAddition';
+import { mayAddToFrame } from '@/utils/construction/industrialEquipment';
 import {
   singleLocationOptions,
   type IEquipmentPlacementOption,
@@ -27,6 +29,9 @@ export type CatalogPlacementState = Pick<
   | 'configuration'
   | 'isOmni'
   | 'armActuators'
+  | 'armorType'
+  | 'internalStructureType'
+  | 'bvContext'
 >;
 
 export interface ICatalogEquipmentPlacement {
@@ -43,6 +48,12 @@ export function previewCatalogEquipmentPlacement(
 ): ICatalogEquipmentPlacement {
   if (readOnly)
     return { locations: [], weightChange: 0, error: 'This unit is read-only.' };
+  if (!mayAddToFrame(item.id, state.internalStructureType))
+    return {
+      locations: [],
+      weightChange: 0,
+      error: 'Only an IndustrialMech can mount this equipment.',
+    };
   let equipment: IMountedEquipmentInstance;
   try {
     equipment = createCalculatedEquipment(
@@ -74,6 +85,10 @@ export function previewCatalogEquipmentPlacement(
         'This equipment uses split allocation. Add it unassigned, then allocate it in Critical Slots.',
     };
   }
-  const locations = singleLocationOptions(equipment, state, readOnly);
+  const locations = singleLocationOptions(
+    equipment,
+    { ...state, keptCells: keptSourceCells(state) },
+    readOnly,
+  );
   return { equipment, locations, weightChange };
 }

@@ -10,6 +10,7 @@ import {
   type IMountedEquipmentInstance,
 } from '@/types/equipment/MountedEquipment';
 import { MechConfiguration } from '@/types/unit/BattleMechInterfaces';
+import { fitSpreadItem } from '@/utils/construction/slotOperations/spreadAllocation';
 import { targetingComputerBasis } from '@/utils/construction/targetingComputerMass';
 import { sizeByUnitTonnage } from '@/utils/construction/unitTonnageMount';
 import { TARGETING_COMPUTER_IDS } from '@/utils/equipment/equipmentConstants';
@@ -21,7 +22,19 @@ import {
 type CalculationContext = Pick<UnitState, 'tonnage' | 'equipment'> &
   Partial<Pick<UnitState, 'configuration'>>;
 
+/** The item at the weight and slot count that this unit gives it. */
 export function createCalculatedEquipment(
+  item: IEquipmentItem,
+  instanceId: string,
+  state: CalculationContext,
+): IMountedEquipmentInstance {
+  return fitSpreadItem(
+    sizeForUnit(item, instanceId, state),
+    state.configuration ?? MechConfiguration.BIPED,
+  );
+}
+
+function sizeForUnit(
   item: IEquipmentItem,
   instanceId: string,
   state: CalculationContext,

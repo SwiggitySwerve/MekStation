@@ -1,11 +1,10 @@
 import type { IMountedEquipmentInstance } from '@/types/equipment/MountedEquipment';
 
 import {
-  ARMOR_SLOTS_EQUIPMENT_ID,
   HEAT_SINK_EQUIPMENT_IDS,
-  INTERNAL_STRUCTURE_EQUIPMENT_ID,
   JUMP_JET_EQUIPMENT_IDS,
 } from './equipmentConstants';
+import { isFrameSlotId } from './frameSlots';
 
 /**
  * Returns true when the mounted record represents a component whose weight is
@@ -23,8 +22,7 @@ export function isComponentWeightManagedEquipment(
   return (
     HEAT_SINK_EQUIPMENT_IDS.includes(item.equipmentId) ||
     JUMP_JET_EQUIPMENT_IDS.includes(item.equipmentId) ||
-    item.equipmentId.startsWith(INTERNAL_STRUCTURE_EQUIPMENT_ID) ||
-    item.equipmentId.startsWith(ARMOR_SLOTS_EQUIPMENT_ID)
+    isFrameSlotId(item.equipmentId)
   );
 }
 

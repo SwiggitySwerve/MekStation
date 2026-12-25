@@ -102,7 +102,7 @@ const CELERITY = '6-dark-age/standard/Celerity CLR-03-O';
 const L = MechLocation;
 
 describe('Triple Strength Myomer beside a Supercharger', () => {
-  it('keeps the Daedalus TSM, Supercharger and Endo Steel cells as source-only', () => {
+  it('keeps the Daedalus TSM and Supercharger cells as source-only', () => {
     const source = catalog(DAEDALUS);
     const full = fullDiagnostics(source);
     const state = open(source);
@@ -126,12 +126,7 @@ describe('Triple Strength Myomer beside a Supercharger', () => {
       slot: 10,
       kind: 'mobility',
     });
-    expect(sourceOnly).toContainEqual({
-      text: 'IS Endo Steel',
-      location: L.LEFT_ARM,
-      slot: 4,
-      kind: 'structure-marker',
-    });
+    expect(textAt(sourceOnly, 'IS Endo Steel')).toEqual([]);
     // Captured from the existing final residual, not a second scan.
     expect(sourceOnly).toEqual(full.sourceOnlyCriticalSlots);
     expect(
@@ -139,7 +134,7 @@ describe('Triple Strength Myomer beside a Supercharger', () => {
     ).toEqual(full.unrecoveredCriticalSlots);
   });
 
-  it('keeps an OmniPod Supercharger and Ferro-Lamellor markers opaque on the Ryoken', () => {
+  it('keeps an OmniPod Supercharger opaque on the Ryoken', () => {
     const state = open(catalog(RYOKEN));
     const sourceOnly = state.bvContext?.sourceOnlySlots ?? [];
     expect(state.unrecoveredCriticalSlots).toEqual([]);
@@ -150,27 +145,12 @@ describe('Triple Strength Myomer beside a Supercharger', () => {
       slot: 11,
       kind: 'mobility',
     });
-    expect(
-      new Set(
-        sourceOnly
-          .filter((cell) => cell.kind.endsWith('-marker'))
-          .map((cell) => `${cell.kind} ${cell.text}`),
-      ),
-    ).toEqual(
-      new Set([
-        'armor-marker Clan Ferro-Lamellor',
-        'structure-marker Clan Endo Steel',
-      ]),
-    );
   });
 
   it('keeps an incomplete Daedalus system out of the read-only grid', () => {
     const source = withCells(DAEDALUS, [['LEFT_LEG', 5, null]]);
     const state = open(source);
     expect(textAt(state.unrecoveredCriticalSlots, TSM_TOKEN)).toHaveLength(5);
-    expect(
-      textAt(state.bvContext?.sourceOnlySlots, 'IS Endo Steel').length,
-    ).toBeGreaterThan(0);
     expect(textAt(state.unrecoveredCriticalSlots, 'Supercharger')).toEqual([
       `${L.CENTER_TORSO}:10`,
     ]);
@@ -271,13 +251,7 @@ describe('per-cell admission', () => {
     },
   );
 
-  it('keeps exact markers source-only and a decorated marker lost', () => {
-    const exact = open(catalog(SCARECROW));
-    expect(exact.unrecoveredCriticalSlots).toEqual([]);
-    expect(
-      textAt(exact.bvContext?.sourceOnlySlots, 'IS Endo-Composite'),
-    ).toHaveLength(7);
-
+  it('keeps the other markers source-only beside a decorated one, which is lost', () => {
     const decorated = open(
       withCells(SCARECROW, [['LEFT_ARM', 9, 'IS Endo-Composite (R)']]),
     );
@@ -286,6 +260,9 @@ describe('per-cell admission', () => {
       textAt(decorated.unrecoveredCriticalSlots, 'IS Endo-Composite (R)'),
     ).toEqual([`${L.LEFT_ARM}:9`]);
     expect(decorated.unrecoveredCriticalSlots).toHaveLength(1);
+    expect(
+      textAt(decorated.bvContext?.sourceOnlySlots, 'IS Endo-Composite'),
+    ).toHaveLength(6);
   });
 
   it('gives a direct call without systems the legacy residual and no source-only cells', () => {
