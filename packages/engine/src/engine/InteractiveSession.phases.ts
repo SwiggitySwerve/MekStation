@@ -25,6 +25,7 @@ import {
   LockState,
   type IGameSession,
 } from '@/types/gameplay/GameSessionInterfaces';
+import { resolveAirExposure } from '@/utils/gameplay/airExposure';
 import { resolveSwarmsAfterMovement } from '@/utils/gameplay/battlearmor/swarmAfterMove';
 import { collapseBuildings } from '@/utils/gameplay/buildingCollapse';
 import { resolveDemolition } from '@/utils/gameplay/demolitionCharges';
@@ -341,6 +342,10 @@ export function advanceInteractiveSessionPhase(
       context.d6RollerForResolvers() ?? missingDiceRoller,
     );
     session = resolveSuffocation(
+      session,
+      context.d6RollerForResolvers() ?? missingDiceRoller,
+    );
+    session = resolveAirExposure(
       session,
       context.d6RollerForResolvers() ?? missingDiceRoller,
     );

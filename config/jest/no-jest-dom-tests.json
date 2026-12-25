@@ -66,6 +66,7 @@
   "packages/engine/src/engine/__tests__/aiDesignatorEstimate.scenario.test.ts",
   "packages/engine/src/engine/__tests__/aiMovement.opponents.test.ts",
   "packages/engine/src/engine/__tests__/aiMovementPlanning.pendingReserves.test.ts",
+  "packages/engine/src/engine/__tests__/airExposure.scenario.test.ts",
   "packages/engine/src/engine/__tests__/aircraftBattles.scenario.test.ts",
   "packages/engine/src/engine/__tests__/aircraftFuel.scenario.test.ts",
   "packages/engine/src/engine/__tests__/artillerySupport.scenario.test.ts",

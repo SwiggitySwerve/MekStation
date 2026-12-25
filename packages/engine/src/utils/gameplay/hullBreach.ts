@@ -320,7 +320,7 @@ function breach(
 }
 
 /** The crew critical that harmful air brings (TaintedAtmosphereHandler.java). */
-function harmCrew(
+export function harmCrew(
   session: IGameSession,
   unitId: string,
   location: VehicleArmorLocation,

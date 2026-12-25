@@ -42,10 +42,13 @@ export function airDoom(fullUnit: IFullUnit): IAirDoom {
 
 /**
  * Clan suits close their own holes, unless an exoskeleton gave that up
- * (BattleArmor.java:1864-1870). No catalog squad mounts a HarJel system.
+ * (BattleArmor.java:1864-1870). No catalog squad mounts a HarJel system. A
+ * vehicle without sealing lets the air in slowly.
  */
 export function airSeal(fullUnit: IFullUnit): Pick<IUnitGameState, 'airSeal'> {
   const unit = fullUnit as Record<string, unknown>;
+  if (isVehicleDefinition(fullUnit))
+    return isAirtight(fullUnit) ? {} : { airSeal: 'none' };
   return isBattleArmorDefinition(fullUnit) &&
     squadLoad(unit).clan &&
     !(unit.isExoskeleton === true && unit.clanExoWithoutHarJel === true)

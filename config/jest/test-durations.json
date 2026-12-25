@@ -13,6 +13,7 @@
   "packages/server/src/lib/multiplayer/server/__tests__/secretGhostTargets.test.ts": 4000,
   "packages/engine/src/engine/__tests__/battleMission.scenario.test.ts": 7000,
   "packages/engine/src/engine/__tests__/catalogGhostTargets.scenario.test.ts": 3000,
+  "packages/engine/src/engine/__tests__/airExposure.scenario.test.ts": 5000,
   "packages/engine/src/engine/__tests__/badAirHoles.scenario.test.ts": 3000,
   "packages/engine/src/engine/__tests__/platoonAir.scenario.test.ts": 3000,
   "packages/engine/src/engine/__tests__/thinAir.scenario.test.ts": 1200,
