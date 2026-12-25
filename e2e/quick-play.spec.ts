@@ -72,6 +72,7 @@ async function waitForStoreReady(page: Page): Promise<void> {
     () => {
       return window.__ZUSTAND_STORES__?.gameplay !== undefined;
     },
+    undefined,
     { timeout: 15000 },
   );
 }

@@ -41,6 +41,7 @@ async function waitForStoreReady(page: Page): Promise<void> {
       };
       return win.__ZUSTAND_STORES__?.encounter !== undefined;
     },
+    undefined,
     { timeout: 10000 },
   );
 }

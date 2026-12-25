@@ -112,6 +112,7 @@ async function waitForQuickGameStoreReady(page: Page): Promise<void> {
       };
       return win.__ZUSTAND_STORES__?.quickGame !== undefined;
     },
+    undefined,
     { timeout: 15_000 },
   );
 }

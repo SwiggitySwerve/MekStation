@@ -41,6 +41,7 @@ async function waitForCampaignStoresReady(page: Page): Promise<void> {
         win.__ZUSTAND_STORES__?.campaignRoster,
       );
     },
+    undefined,
     { timeout: 15_000 },
   );
 }
