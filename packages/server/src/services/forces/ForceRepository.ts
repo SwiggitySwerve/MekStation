@@ -191,6 +191,7 @@ export class ForceRepository implements IForceRepository {
   getForcesByIds = (
     ids: readonly string[],
   ): ReadonlyMap<string, ForceEntity> => {
+    if (ids.length === 0) return new Map();
     this.initialize();
 
     const rows = getSQLiteService()

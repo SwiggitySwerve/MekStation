@@ -239,6 +239,7 @@ interface SavedDesignRow {
 export function readSavedDesigns(
   unitIds: readonly string[],
 ): ReadonlyMap<string, SavedDesignRow> {
+  if (unitIds.length === 0) return new Map();
   try {
     const rows = getSQLiteService()
       .getDatabase()

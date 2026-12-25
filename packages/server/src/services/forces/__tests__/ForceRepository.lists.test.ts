@@ -256,3 +256,19 @@ it('keeps slots and child forces with their own force and in order', () => {
     [2, 'atlas-as7-d'],
   ]);
 });
+
+it('asks the database nothing when no force or unit is named', () => {
+  const prepare = jest.spyOn(getSQLiteService().getDatabase(), 'prepare');
+
+  expect(getForceRepository().getForcesByIds([])).toEqual(new Map());
+  expect(prepare).not.toHaveBeenCalled();
+  prepare.mockRestore();
+
+  const { id } = getForceRepository().createForce({
+    name: 'Empty',
+    forceType: ForceType.Lance,
+  });
+  const reads = countReads();
+  expect(getForceRepository().getForceById(id!)!.stats.totalBV).toBe(0);
+  expect(reads.designs).toBe(0);
+});
