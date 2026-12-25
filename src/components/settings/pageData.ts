@@ -12,6 +12,9 @@ function percentOf(done: number, total: number): number {
   return Math.floor((share * 100) / STEP) * STEP;
 }
 
+/** The app gathers one copy per page, so a second would mix with the first. */
+let sending = false;
+
 /**
  * Hands the desktop app what this page keeps in browser storage, in parts, or
  * throws why it could not.
@@ -20,6 +23,20 @@ export async function sendPageData(
   api: IElectronAPI,
   onPercent: OnPercent,
 ): Promise<void> {
+  if (sending) {
+    throw new Error(
+      'Your data is already being read. Try again when that is done.',
+    );
+  }
+  sending = true;
+  try {
+    await sendAll(api, onPercent);
+  } finally {
+    sending = false;
+  }
+}
+
+async function sendAll(api: IElectronAPI, onPercent: OnPercent): Promise<void> {
   const { captureBrowserStores, countBrowserRecords } =
     await import('@/services/persistence/cutover/browser');
   const handles = {

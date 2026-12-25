@@ -1,4 +1,10 @@
-import { fireEvent, render, screen, waitFor } from '@testing-library/react';
+import {
+  cleanup,
+  fireEvent,
+  render,
+  screen,
+  waitFor,
+} from '@testing-library/react';
 import React from 'react';
 
 import type { TabContentProps } from '../DesktopSettingsDialog.tabs';
@@ -129,6 +135,29 @@ describe('Export Data', () => {
     await waitFor(() =>
       expect(screen.queryByRole('status')).not.toBeInTheDocument(),
     );
+  });
+
+  it('sends one copy at a time, also after the dialog was closed and opened again', async () => {
+    let finish!: () => void;
+    mockCapture.mockImplementationOnce(async ({ write }: ICaptureCall) => {
+      await write('{"units":');
+      await new Promise<void>((resolve) => (finish = resolve));
+      await write('["atlas"]}');
+      return { ok: true };
+    });
+    const first = show({ status: 'cancelled' });
+    await waitFor(() => expect(finish).toBeDefined());
+    cleanup();
+
+    const second = show({ status: 'cancelled' }, first.page);
+    expect(await screen.findByRole('alert')).toHaveTextContent(
+      'The export failed. Your data is already being read. Try again when that is done.',
+    );
+    finish();
+    await waitFor(() =>
+      expect(first.exported).toEqual(['{"units":["atlas"]}']),
+    );
+    expect(second.exportData).not.toHaveBeenCalled();
   });
 
   it('exports nothing when a part could not be stored', async () => {
