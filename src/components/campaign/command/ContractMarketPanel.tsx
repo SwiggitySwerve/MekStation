@@ -29,6 +29,7 @@ import {
   planetWords,
 } from '@/lib/campaign/contracts/contractPlanet';
 import {
+  contractPayTotals,
   contractSalvageShare,
   contractTermFacts,
 } from '@/pages-modules/gameplay/campaigns/missionContractDisplay';
@@ -208,6 +209,11 @@ export function OfferCard({
         <Term label="Base Pay" testId={`offer-pay-${offer.id}`} strong>
           {offer.paymentTerms.basePayment.format()}
         </Term>
+        {contractPayTotals(offer).map(({ label, value }) => (
+          <Term key={label} label={label}>
+            {value}
+          </Term>
+        ))}
         <Term label="Duration" testId={`offer-duration-${offer.id}`}>
           {formatDuration(offer)}
         </Term>
