@@ -116,7 +116,7 @@ export function StructureTabFrankenMek({
                   )}
                   <Select
                     variant="compact"
-                    aria-label={`${location} structure`}
+                    aria-label={`${location} Structure`}
                     disabled={readOnly}
                     value={type}
                     onChange={(e) =>

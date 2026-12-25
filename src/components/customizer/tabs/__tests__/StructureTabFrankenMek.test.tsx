@@ -58,7 +58,9 @@ it('turns a design into a FrankenMek and changes a donor tonnage', () => {
   expect(
     screen.queryByRole('spinbutton', { name: 'Center Torso' }),
   ).not.toBeInTheDocument();
-  expect(screen.getByLabelText('Structure')).toBeDisabled();
+  // The one type for the whole 'Mech gives way to the types above.
+  expect(screen.queryByLabelText('Structure')).not.toBeInTheDocument();
+  expect(screen.getByText('Set for each location above.')).toBeInTheDocument();
 
   fireEvent.click(
     screen.getByRole('button', { name: 'Decrease Left Arm tonnage' }),
@@ -78,7 +80,7 @@ it('turns a design into a FrankenMek and changes a donor tonnage', () => {
 it('changes the structure type of one location', () => {
   const store = renderTab({ rulesLevel: RulesLevel.EXPERIMENTAL });
   fireEvent.click(frankenSwitch());
-  const arm = screen.getByLabelText('Left Arm structure');
+  const arm = screen.getByLabelText('Left Arm Structure');
   const names = () =>
     Array.from(arm.querySelectorAll('option'), (option) => option.textContent);
   expect(arm).toHaveValue(InternalStructureType.STANDARD);
@@ -92,6 +94,16 @@ it('changes the structure type of one location', () => {
     MechLocation.LEFT_ARM,
     MechLocation.LEFT_ARM,
   ]);
+  const cost = () =>
+    screen.getByText('Set for each location above.').nextSibling?.textContent;
+  expect(cost()).toMatch(/ 2 slots$/);
+  // A slot that has no place yet still has to go somewhere.
+  act(() =>
+    store.setState(({ equipment: [first, ...rest] }) => ({
+      equipment: [{ ...first, location: undefined, slots: [] }, ...rest],
+    })),
+  );
+  expect(cost()).toMatch(/ 2 slots$/);
 
   // A mixed design may use the other tech base's types.
   act(() => store.setState({ techBaseMode: TechBaseMode.MIXED }));

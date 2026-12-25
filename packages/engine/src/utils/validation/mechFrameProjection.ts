@@ -103,6 +103,19 @@ function structureSlots(
   ];
 }
 
+/** How many critical slots the structure of this design takes, with those that
+ * have no place yet. */
+export function structureSlotCount(
+  state: Parameters<typeof structureSlots>[0],
+): number {
+  const unplaced = state.equipment.filter(
+    ({ equipmentId, location }) =>
+      !location &&
+      equipmentId.startsWith(`${INTERNAL_STRUCTURE_EQUIPMENT_ID}-`),
+  );
+  return structureSlots(state).length + unplaced.length;
+}
+
 /**
  * Count track and talon cells per leg and name MASC and the myomers. Talons
  * are mounts; the editor does not model the tracks, MASC and most myomers a
