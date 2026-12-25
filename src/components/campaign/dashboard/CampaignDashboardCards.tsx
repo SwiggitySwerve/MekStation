@@ -12,3 +12,5 @@ export {
   FinancesCard,
   ForceCounts,
 } from './CampaignDashboardSummaryCards';
+
+export { ReputationCard } from './ReputationCard';
