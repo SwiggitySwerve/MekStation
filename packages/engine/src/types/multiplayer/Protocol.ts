@@ -93,7 +93,7 @@ export const SessionJoinSchema = z.object({
   streamGeneration: streamGenerationSchema.optional(),
   /** Absent old tabs support only historical producer-rules version 1. */
   replayFidelityReaderMaxVersion: z.number().int().positive().optional(),
-  /** The rules this client was built with; absent in builds before them. */
+  /** The rules this client was built with. A server refuses one without. */
   rulesFingerprint: z.string().min(1).optional(),
   lastSeq: z.number().int().nonnegative().optional(),
   /**
@@ -157,13 +157,17 @@ const DeliveryAckSchema = z.object({
  *
  * Wave 1 supports `Move`, `Stand`, `GoProne`, `ChangeAltitude`, `ActivateMovementEnhancement`,
  * `TorsoTwist`, `ClearTurretJam`,
- * `ClearWeaponJam`, `SwitchStealthArmor`, `SwitchEquipment`, `UnitOrder`, `Attack`, `HexAttack`,
+ * `ClearWeaponJam`, `SwitchStealthArmor`, `SwitchEquipment`, `UnitOrder`, `Fly`, `Attack`, `HexAttack`, `Strafe`, `Bomb`,
  * `Physical`,
  * `Pass`, `AdvancePhase`, `Eject`, `Withdraw`, `RequestSpot`, `Concede`.
  * Lobby intents (`OccupySeat`, `LeaveSeat`, `Ready`, `LaunchMatch`) land in Wave 3b and slot in here as additional
  * discriminants.
  */
 const orderHex = z.object({ q: z.number().int(), r: z.number().int() });
+const bombLoad = z.object({
+  he: z.number().int().min(0).max(100),
+  cluster: z.number().int().min(0).max(100),
+});
 export const MoveIntentSchema = z.object({
   kind: z.literal('Move'),
   unitId: z.string().min(1),
@@ -234,6 +238,39 @@ export const UnitOrderIntentSchema = z.object({
   order: z.enum(UNIT_ORDERS),
 });
 
+/** The flight orders of an aircraft in the air (`IAircraftOrders`). */
+export const FlyIntentSchema = z.object({
+  kind: z.literal('Fly'),
+  unitId: z.string().min(1),
+  orders: z
+    .object({
+      velocity: z.number().int().min(0).max(100),
+      altitude: z.number().int().min(0).max(10),
+      turns: z
+        .array(
+          z
+            .object({
+              afterHexes: z.number().int().min(0).max(100),
+              direction: z.enum(['left', 'right']),
+            })
+            .strict(),
+        )
+        .max(100)
+        .readonly(),
+      hexes: z.number().int().min(0).max(100).optional(),
+      entry: z
+        .object({
+          position: orderHex.strict(),
+          facing: z.number().int().min(0).max(5),
+        })
+        .strict()
+        .optional(),
+      leaveForGood: z.literal(true).optional(),
+      bombs: bombLoad.strict().optional(),
+    })
+    .strict(),
+});
+
 export const C3NetworkIntentSchema = z.object({
   kind: z.literal('ChooseC3Network'),
   unitId: z.string().min(1),
@@ -284,6 +321,25 @@ export const HexAttackIntentSchema = z.object({
   keepsFiring: z.literal(true).optional(),
 });
 
+/** Fire energy weapons at everyone in hexes the aircraft flew over in a line. */
+export const StrafeIntentSchema = z.object({
+  kind: z.literal('Strafe'),
+  attackerId: z.string().min(1),
+  hexes: z.array(orderHex.strict()).min(1).max(5),
+  weaponIds: z.array(z.string().min(1)).min(1),
+});
+
+/** Drop bombs on hexes the aircraft flew over; it fires at nothing else. */
+export const BombIntentSchema = z.object({
+  kind: z.literal('Bomb'),
+  attackerId: z.string().min(1),
+  bombing: z.enum(['dive-bomb', 'altitude-bomb']),
+  drops: z
+    .array(bombLoad.extend({ hex: orderHex.strict() }).strict())
+    .min(1)
+    .max(100),
+});
+
 export const PhysicalIntentSchema = z.object({
   kind: z.literal('Physical'),
   attackerId: z.string().min(1),
@@ -318,7 +374,8 @@ export type IAdvancePhaseIntent = z.infer<typeof AdvancePhaseIntentSchema>;
 
 export const ConcedeIntentSchema = z.object({
   kind: z.literal('Concede'),
-  side: z.enum(['player', 'opponent']),
+  // Typed by its values: callers write the wire word, 'player'.
+  side: z.enum(GameSide) as z.ZodType<`${GameSide}`>,
 });
 
 const EjectIntentSchema = z.object({
@@ -456,9 +513,12 @@ export const IntentPayloadSchema = z.discriminatedUnion('kind', [
   SwitchStealthArmorIntentSchema,
   SwitchEquipmentIntentSchema,
   UnitOrderIntentSchema,
+  FlyIntentSchema,
   C3NetworkIntentSchema,
   AttackIntentSchema,
   HexAttackIntentSchema,
+  StrafeIntentSchema,
+  BombIntentSchema,
   PhysicalIntentSchema,
   RequestSpotIntentSchema,
   AdvancePhaseIntentSchema,

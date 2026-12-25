@@ -511,3 +511,129 @@ test('an Atlas dumps an ammunition bin from its unit actions @game', async ({
     )
     .toContain('ordered');
 });
+
+test('a Stuka turns, flies its orders and takes no ground moves @game', async ({
+  page,
+}, info) => {
+  await startMovement(page, 'aerospace:stuka-stu-k5', 'Stuka STU-K5');
+  const flight = page.getByRole('group', { name: 'Flight Orders' });
+  const fly = flight.getByRole('button', { name: 'Fly', exact: true });
+  await onBothScreens(page, info, 'flight', async () => {
+    await openOrders(page);
+    await expect(flight).toBeVisible();
+    await fly.scrollIntoViewIfNeeded();
+    await expect(fly).toBeInViewport({ ratio: 1 });
+    await expect(fly).toBeEnabled();
+    // The ground movement panel stays away.
+    await expect(page.getByText(/Commit Move/)).toHaveCount(0);
+    await expect(
+      page.getByRole('button', { name: 'Pass activation', exact: true }),
+    ).toHaveCount(0);
+  });
+  await flight.getByRole('button', { name: 'Turn Left' }).click();
+  await flight.getByRole('button', { name: 'Increase Altitude' }).click();
+  await onBothScreens(page, info, 'flight-turned', async () => {
+    await openOrders(page);
+    await expect(
+      flight.getByRole('list', { name: 'Ordered Turns' }),
+    ).toBeVisible();
+    await expect(fly).toBeEnabled();
+  });
+  const before = await playerUnit(page);
+  await fly.click();
+  await expect
+    .poll(async () => (await playerUnit(page)).position)
+    .not.toEqual(before.position);
+  await onBothScreens(page, info, 'flown', async () => {});
+});
+
+test('a Stuka strafes the enemy under its path @game', async ({
+  page,
+}, info) => {
+  await startMovement(page, 'aerospace:stuka-stu-k5', 'Stuka STU-K5');
+  await openOrders(page);
+  const flight = page.getByRole('group', { name: 'Flight Orders' });
+  const lower = flight.getByRole('button', { name: 'Decrease Altitude' });
+  for (const altitude of [4, 3]) {
+    await lower.click();
+    await expect(flight.getByTestId('flight-summary')).toContainText(
+      `altitude ${altitude}`,
+    );
+  }
+  await flight.getByRole('button', { name: 'Fly', exact: true }).click();
+  await expect
+    .poll(async () => (await playerUnit(page)).lockState)
+    .not.toBe('pending');
+  await holdUntilShooting(page);
+
+  await page.setViewportSize(DESKTOP);
+  await page.getByRole('button', { name: 'Strafe', exact: true }).click();
+  const dialog = page.getByTestId('strafe-dialog');
+  await onBothScreens(page, info, 'strafe', async () => {
+    await expect(dialog).toBeVisible();
+    await expect(dialog.getByText(/To hit \d+\+/)).toBeVisible();
+    await expect(dialog.getByTestId('strafe-fire')).toBeInViewport({
+      ratio: 1,
+    });
+  });
+  await dialog.getByTestId('strafe-fire').click();
+  await expect
+    .poll(() =>
+      page.evaluate(() =>
+        window
+          .__ZUSTAND_STORES__!.gameplay.getState()
+          .interactiveSession!.getSession()
+          .events.some(
+            ({ type, payload }) =>
+              type === 'attack_declared' && 'strafing' in payload,
+          ),
+      ),
+    )
+    .toBe(true);
+});
+
+test('a Stuka takes bombs aboard and drops them out of a dive @game', async ({
+  page,
+}, info) => {
+  await startMovement(page, 'aerospace:stuka-stu-k5', 'Stuka STU-K5');
+  await openOrders(page);
+  const flight = page.getByRole('group', { name: 'Flight Orders' });
+  await flight.getByRole('button', { name: 'Increase HE Bombs' }).click();
+  await flight.getByRole('button', { name: 'Increase Cluster Bombs' }).click();
+  const fly = flight.getByRole('button', { name: 'Fly', exact: true });
+  await onBothScreens(page, info, 'bombs-loaded', async () => {
+    await openOrders(page);
+    await fly.scrollIntoViewIfNeeded();
+    await expect(fly).toBeInViewport({ ratio: 1 });
+    await expect(flight.getByText(/2 of \d+ bombs aboard/)).toBeVisible();
+  });
+  await fly.click();
+  await expect
+    .poll(async () => (await playerUnit(page)).lockState)
+    .not.toBe('pending');
+  await holdUntilShooting(page);
+
+  await page.setViewportSize(DESKTOP);
+  await page.getByRole('button', { name: 'Drop Bombs', exact: true }).click();
+  const dialog = page.getByTestId('bomb-dialog');
+  await onBothScreens(page, info, 'bombs', async () => {
+    await expect(dialog.getByText(/to hit \d+\+/)).toBeVisible();
+    await expect(dialog.getByTestId('bomb-drop')).toBeInViewport({ ratio: 1 });
+  });
+  await dialog.getByTestId('bomb-drop').click();
+  await expect
+    .poll(() =>
+      page.evaluate(() =>
+        window
+          .__ZUSTAND_STORES__!.gameplay.getState()
+          .interactiveSession!.getSession()
+          .events.some(
+            ({ type, payload }) =>
+              type === 'hex_attack_declared' &&
+              'targetKind' in payload &&
+              payload.targetKind === 'dive-bomb',
+          ),
+      ),
+    )
+    .toBe(true);
+});

@@ -13,8 +13,11 @@ import {
   declareMovementIntent,
   declarePhysicalIntent,
   endPhaseIntent,
+  flyIntent,
   passActivationIntent,
   requestSpotIntent,
+  bombIntent,
+  strafeIntent,
   switchStealthArmorIntent,
   switchEquipmentIntent,
   unitOrderIntent,
@@ -31,9 +34,7 @@ export function hostedBattleIntent(
     case 'Pass':
       return passActivationIntent(peer, order.unitId);
     case 'Concede':
-      return concedeIntent(peer, {
-        side: order.side === 'player' ? GameSide.Player : GameSide.Opponent,
-      });
+      return concedeIntent(peer, { side: order.side as GameSide });
     case 'RequestSpot': {
       const { unitId, targetId } = order;
       return requestSpotIntent(peer, { unitId, targetId });
@@ -56,6 +57,10 @@ export function hostedBattleIntent(
     case 'ChooseC3Network': {
       const { unitId, peerId } = order;
       return chooseC3NetworkIntent(peer, { unitId, peerId });
+    }
+    case 'Fly': {
+      const { unitId, orders } = order;
+      return flyIntent(peer, { unitId, orders });
     }
     case 'UnitOrder': {
       const { unitId, order: given } = order;
@@ -80,6 +85,14 @@ export function hostedBattleIntent(
     case 'HexAttack': {
       const { kind: _, ...payload } = order;
       return declareHexAttackIntent(peer, payload);
+    }
+    case 'Strafe': {
+      const { kind: _, ...payload } = order;
+      return strafeIntent(peer, payload);
+    }
+    case 'Bomb': {
+      const { kind: _, ...payload } = order;
+      return bombIntent(peer, payload);
     }
     case 'Attack': {
       const { kind: _, secondaryTargets, ...payload } = order;

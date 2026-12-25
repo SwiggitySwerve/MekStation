@@ -66,8 +66,11 @@ export interface IServerMatchHostLobbyContext extends IServerMatchHostCaptureCon
   readonly takeOverSeat: (
     playerId: string,
   ) => Promise<readonly IServerMessage[]>;
-  /** The computer has the player's seat; units they stood in for do not. */
-  readonly noteSeatReplaced: (playerId: string) => Promise<void>;
+  /**
+   * The computer has the player's seat; units they stood in for do not. What
+   * is returned writes it into the battle, once everyone knows the new seats.
+   */
+  readonly noteSeatReplaced: (playerId: string) => Promise<() => Promise<void>>;
   /** Seats past their reconnect time with nobody to stand in yet. */
   readonly unattendedSlots: readonly string[];
   /** Whether the player has an open connection to this match. */
@@ -321,7 +324,10 @@ export async function handleLobbyIntent(
       return {
         seats: mutation.seats,
         playerIds: lobbyPlayerIds(mutation.seats),
-        sideAssignments: lobbySideAssignments(mutation.seats),
+        sideAssignments: lobbySideAssignments(
+          mutation.seats,
+          meta.unitBootstrap,
+        ),
         status: mutation.status ?? current.status,
         ...(mutation.clearRoomCode ? { roomCode: null } : {}),
       };
@@ -360,9 +366,11 @@ export async function handleLobbyIntent(
       'Lobby update conflicted with concurrent changes; retry',
     );
   }
-  if (attempt.mutation?.clearPendingFor !== undefined) {
-    ctx.pendingPeers.clearPending(attempt.mutation.clearPendingFor);
-    await ctx.noteSeatReplaced(attempt.mutation.clearPendingFor);
+  const replaced = attempt.mutation?.clearPendingFor;
+  let recordReplaced: (() => Promise<void>) | undefined;
+  if (replaced !== undefined) {
+    ctx.pendingPeers.clearPending(replaced);
+    recordReplaced = await ctx.noteSeatReplaced(replaced);
   }
 
   const update = lobbyUpdate(
@@ -373,6 +381,7 @@ export async function handleLobbyIntent(
   );
   ctx.broadcast(update);
   out.push(update);
+  await recordReplaced?.();
   ctx.maybeResume();
   return out;
 }
@@ -383,20 +392,19 @@ type ForfeitMeta = Pick<
 >;
 
 /**
- * The side that loses by `ForfeitMatch`, or why the order is refused.
+ * The sides that lose by `ForfeitMatch`, or why the order is refused.
  *
- * Between players it is the side facing the host, and only while that side
- * is missing: it has a human seat and the battle waits for every one of
- * them. A rival who is there never loses for an absent teammate, as when a
+ * Between players it is every side facing the host that is missing: it has
+ * a human seat and the battle waits for every one of them. A rival who is there never loses for an absent teammate, as when a
  * reconnect time runs out and a teammate takes over instead.
  *
  * In a mission the other side is the server, so it is the host's own side.
  */
-function losingSide(
+function losingSides(
   ctx: IServerMatchHostLobbyContext,
   meta: ForfeitMeta,
 ):
-  | { readonly side: GameSide }
+  | { readonly sides: readonly GameSide[] }
   | {
       readonly refusal:
         | 'side-not-played'
@@ -405,30 +413,26 @@ function losingSide(
   const hostSide = sideOfPlayer(meta.sideAssignments, meta.hostPlayerId);
   if (meta.coopMission) {
     if (hostSide === undefined) return { refusal: 'side-not-played' };
-    return {
-      side: hostSide === 'opponent' ? GameSide.Opponent : GameSide.Player,
-    };
+    return { sides: [hostSide as GameSide] };
   }
-  const rivalSide = hostSide === 'opponent' ? 'player' : 'opponent';
   const awaited = awaitedSlots(ctx);
-  const rivals = (meta.seats ?? []).filter(
-    ({ kind, occupant }) =>
-      kind === 'human' &&
-      occupant !== null &&
-      sideOfPlayer(meta.sideAssignments, occupant.playerId) === rivalSide,
-  );
-  if (
-    rivals.length === 0 ||
-    !rivals.every((seat) => awaited.includes(seat.slotId))
-  )
-    return { refusal: 'forfeit-needs-the-rival-side-missing' };
-  return {
-    side: rivalSide === 'opponent' ? GameSide.Opponent : GameSide.Player,
-  };
+  const present = new Set<GameSide | undefined>([hostSide as GameSide]);
+  const missing = new Set<GameSide>();
+  for (const { kind, occupant, slotId } of meta.seats ?? []) {
+    if (kind !== 'human' || occupant === null) continue;
+    const side = sideOfPlayer(meta.sideAssignments, occupant.playerId);
+    if (side === undefined) continue;
+    if (awaited.includes(slotId)) missing.add(side as GameSide);
+    else present.add(side as GameSide);
+  }
+  const sides = Array.from(missing).filter((side) => !present.has(side));
+  return sides.length > 0
+    ? { sides }
+    : { refusal: 'forfeit-needs-the-rival-side-missing' };
 }
 
 /**
- * End the game by making one side lose (see `losingSide`). A refusal
+ * Make the missing sides lose, which ends the game unless others fight on (see `losingSides`). A refusal
  * leaves the reconnect times and the session as they are.
  */
 async function handleMissingSideForfeit(
@@ -437,7 +441,7 @@ async function handleMissingSideForfeit(
   intentId?: string,
 ): Promise<readonly IServerMessage[]> {
   const out: IServerMessage[] = [];
-  const forfeit = losingSide(ctx, meta);
+  const forfeit = losingSides(ctx, meta);
   if ('refusal' in forfeit) {
     const err = intentRefusalMessage(
       ctx.matchId,
@@ -449,10 +453,12 @@ async function handleMissingSideForfeit(
     return [err];
   }
 
-  ctx.pendingPeers.clearAll();
   ctx.installFreshCapture();
   try {
-    ctx.session.concede(forfeit.side);
+    // The first concession can end the battle for the others.
+    forfeit.sides.forEach((side, index) => {
+      if (index === 0 || !ctx.session.isGameOver()) ctx.session.concede(side);
+    });
   } catch (e) {
     const err = intentRefusalMessage(
       ctx.matchId,
@@ -487,7 +493,14 @@ async function handleMissingSideForfeit(
     await ctx.broadcastEvent(envelopeOut);
     out.push(envelopeOut);
   }
-  await markMatchCompleted(ctx.store, ctx.matchId, newEvents);
+  if (await markMatchCompleted(ctx.store, ctx.matchId, newEvents))
+    ctx.pendingPeers.clearAll();
+  else {
+    for (const { playerId, side } of meta.sideAssignments)
+      if (forfeit.sides.includes(side as GameSide))
+        ctx.pendingPeers.clearPending(playerId);
+    ctx.maybeResume();
+  }
   return out;
 }
 
@@ -536,8 +549,11 @@ function lobbyPlayerIds(seats: readonly IMatchSeat[]): string[] {
   );
 }
 
-function lobbySideAssignments(seats: readonly IMatchSeat[]): ISideAssignment[] {
-  const battleSides = battleSidesOfSeats(seats);
+function lobbySideAssignments(
+  seats: readonly IMatchSeat[],
+  units: IMatchMeta['unitBootstrap'],
+): ISideAssignment[] {
+  const battleSides = battleSidesOfSeats(seats, units);
   const assignments: ISideAssignment[] = [];
   const assigned = new Set<string>();
 

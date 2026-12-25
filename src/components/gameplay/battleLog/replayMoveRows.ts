@@ -1,4 +1,5 @@
 import type {
+  IAircraftCrashedPayload,
   IGameEvent,
   ILegAttackResolvedPayload,
   IMotiveDamagedPayload,
@@ -104,7 +105,11 @@ export function moveRowParts(
           ? `${movedText(move)} · chain whip lets go`
           : movedText(move),
         ...(freed && { target: unit(freed) }),
-        result: move.mpUsed > 0 ? `${move.mpUsed} MP` : undefined,
+        result: move.flight
+          ? `Velocity ${move.flight.velocity} Altitude ${move.flight.altitude}`
+          : move.mpUsed > 0
+            ? `${move.mpUsed} MP`
+            : undefined,
       };
     }
     case GameEventType.MovementInterrupted: {
@@ -132,10 +137,34 @@ export function moveRowParts(
         text: boosterCheckName(check.reasonCode)
           ? name.replace(/ check$/, '')
           : name,
-        result: [roll, check.passed ? 'Passed' : 'Failed']
+        result: [
+          roll,
+          check.passed ? 'Passed' : 'Failed',
+          check.altitudeLost ? `Altitude -${check.altitudeLost}` : '',
+        ]
           .filter(Boolean)
           .join(' '),
         muted: check.passed,
+      };
+    }
+    case GameEventType.AircraftCrashed: {
+      const crash = event.payload as IAircraftCrashedPayload;
+      if (!finite(crash.damage)) return undefined;
+      const { landing } = crash;
+      const damage = crash.damage > 0 ? `Damage ${crash.damage}` : '';
+      return {
+        icon: 'movement',
+        actor: unit(crash.unitId),
+        text: landing?.passed ? 'Landed' : 'Crashed',
+        result:
+          [
+            landing
+              ? rollComparison(landing.roll, landing.targetNumber).trim()
+              : '',
+            crash.lost ? 'destroyed' : damage,
+          ]
+            .filter(Boolean)
+            .join(' ') || undefined,
       };
     }
     case GameEventType.UnitStood: {

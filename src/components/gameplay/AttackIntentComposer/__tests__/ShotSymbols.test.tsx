@@ -13,7 +13,9 @@ const ranged = [
   'Accurate Weapon',
   'Actuator Damage',
   'Aerospace Pilot Hits',
+  'Aircraft',
   'Anti-Air Targeting',
+  'Attack from the air',
   'Attacker Movement',
   'Attacker Prone',
   'Attacker Spotting',
@@ -34,7 +36,6 @@ const ranged = [
   'Environmental Specialist (Wind)',
   'Fog',
   'Forest Ranger',
-  'Ground-to-air altitude',
   'Grounded Small Craft',
   'Gunnery Skill',
   'Gunnery Specialist',
@@ -143,6 +144,8 @@ it('uses the actual projection detail for terrain and weather without guessing w
 
 it('keeps a readable fallback for extension modifiers and never treats a property name as a symbol', () => {
   for (const name of [
+    // Saved replays may hold this line of a removed rule.
+    'Ground-to-air altitude',
     'Custom benefit',
     'constructor',
     'toString',

@@ -10,6 +10,7 @@ import type {
   ISecondaryTarget,
 } from '@/types/gameplay';
 
+import { isStrafing } from './aerospace/strafing';
 import { declaredAttacksForTurn } from './attackLegality';
 import { isTagDesignatorWeapon } from './designatorMarkers';
 import {
@@ -91,7 +92,9 @@ export function buildSecondaryTargetState(
 ): ISecondaryTarget | undefined {
   const unit = state.units[attackerId],
     target = state.units[targetId];
-  if (!unit || !target) return undefined;
+  // A strafing run has no secondary targets
+  // (ComputeAeroAttackerToHitMods.java:120-121).
+  if (!unit || !target || isStrafing(unit)) return undefined;
   return secondaryTargetForPosition(
     attackerArcContextFromUnitState(attackerId, unit),
     target.position,

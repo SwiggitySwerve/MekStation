@@ -1065,7 +1065,7 @@ describe('concession side selection compatibility', () => {
         broadcastEvent: async () => undefined,
         maybeResume: jest.fn(),
         takeOverSeat: async () => [],
-        noteSeatReplaced: async () => undefined,
+        noteSeatReplaced: async () => async () => undefined,
         unattendedSlots: ['bravo-1'],
         isConnected: () => false,
         installFreshCapture: jest.fn(),

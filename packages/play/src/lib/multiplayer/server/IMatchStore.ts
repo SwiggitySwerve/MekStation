@@ -23,12 +23,14 @@ import type {
   IEventHistoryBranchPort,
   IParticipantDeliveryCursorPort,
 } from '@/lib/events/storeCapabilityPorts';
+import type { DoorRecordAnswer } from '@/lib/multiplayer/homeDoorGame';
 import type {
   IMatchCommandBatch,
   IMatchCommandReceipt,
   MatchBatchAppendResult,
 } from '@/lib/multiplayer/server/matchCommandBatchTypes';
 import type {
+  IIntactMatchPart,
   IMatchRecordState,
   MatchRecordCheck,
 } from '@/lib/multiplayer/server/matchRecordTypes';
@@ -38,6 +40,7 @@ import type { GmArbitrationMode } from '@/types/campaign/CoopCampaign';
 import type { ICombatOutcome } from '@/types/combat/CombatOutcome';
 import type { IEnvironmentalConditions } from '@/types/gameplay/EnvironmentalConditions';
 import type { FogDetail } from '@/types/gameplay/FogView';
+import type { GameSide } from '@/types/gameplay/GameSessionCoreTypes';
 import type { IGameEvent } from '@/types/gameplay/GameSessionInterfaces';
 import type { IHexCoordinate } from '@/types/gameplay/HexGridInterfaces';
 import type { RecordedHouseRules } from '@/types/gameplay/HouseRules';
@@ -66,7 +69,7 @@ export type { MatchStatus };
  */
 export interface ISideAssignment {
   readonly playerId: string;
-  readonly side: 'player' | 'opponent';
+  readonly side: `${GameSide}`;
 }
 
 /**
@@ -144,6 +147,8 @@ export interface IMatchCoopMission {
   };
   readonly requestFingerprint: string;
   readonly deployingPlayerIds?: readonly string[];
+  /** Names by player id at the launch; a mission has no seats to hold them. */
+  readonly playerNames?: Readonly<Record<string, string>>;
   /**
    * Roster identity and assigned-copy digest of each bound player built-in,
    * so recovery reads the server's copy instead of today's catalog. Never
@@ -516,6 +521,25 @@ export type JournalBatchRecovery =
       readonly retryable?: true;
     };
 
+/** A friend who joined through the home door, as the store keeps them. */
+export interface IKeptGuest {
+  readonly playerId: string;
+  readonly displayName: string;
+  /** Ed25519 public key (32 bytes raw), base64. */
+  readonly publicKey: string;
+  /** The matching private key, pkcs8 PEM. */
+  readonly privateKey: string;
+  /** SHA-256, in hex, of the newest session secret; the secret is not kept. */
+  readonly sessionDigest: string;
+}
+
+/** The home door guests of each game. */
+export interface IHomeGuestBook {
+  find(matchId: string, sessionDigest: string): IKeptGuest | undefined;
+  /** Adds a guest, or updates the one with the same player id. */
+  keep(matchId: string, guest: IKeptGuest): void;
+}
+
 /**
  * `IMatchStore` — the persistence boundary for the multiplayer server.
  *
@@ -532,6 +556,9 @@ export interface IMatchStore
     Partial<IEventHistoryBranchPort>,
     Partial<ICampaignSessionParticipantPort>,
     Partial<IParticipantDeliveryCursorPort> {
+  /** Kept home door guests; a store without it forgets them. */
+  readonly homeGuests?: IHomeGuestBook;
+
   /**
    * Persist a brand-new match. Implementations MUST reject if a match
    * with the same `matchId` already exists.
@@ -716,6 +743,15 @@ export interface IMatchStore
    * store that forgets its matches with the process has nothing to check.
    */
   checkMatchRecord?(matchId: string): MatchRecordCheck;
+
+  /** The part before the damage; null when the record is not damaged. */
+  intactMatchPart?(matchId: string): IIntactMatchPart | null;
+
+  /** One page of the record, as the home door gives it to a friend's device. */
+  matchRecordPage?(matchId: string, from: number): DoorRecordAnswer;
+
+  /** The public key this computer signs its records with. */
+  recordKey?(): string;
 
   /** The state digest recorded with the newest entry, if there is one. */
   readMatchRecordState?(matchId: string): IMatchRecordState | null;

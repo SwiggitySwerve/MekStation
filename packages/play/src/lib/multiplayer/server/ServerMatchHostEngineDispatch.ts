@@ -120,6 +120,9 @@ const ENGINE_INTENT_HANDLERS: EngineIntentHandlers = {
   UnitOrder: (session, intent) => {
     session.giveUnitOrder(intent.unitId, intent.order);
   },
+  Fly: (session, intent) => {
+    session.fly(intent.unitId, intent.orders);
+  },
   Attack: (session, intent) => {
     assertDeclarationOpen(session, intent.attackerId);
     if (
@@ -170,6 +173,14 @@ const ENGINE_INTENT_HANDLERS: EngineIntentHandlers = {
     // The engine checks the hex and every weapon, and throws on a refusal.
     session.applyHexAttack(intent);
   },
+  Strafe: (session, intent) => {
+    assertDeclarationOpen(session, intent.attackerId);
+    session.strafe(intent);
+  },
+  Bomb: (session, intent) => {
+    assertDeclarationOpen(session, intent.attackerId);
+    session.bomb(intent);
+  },
   Physical: (session, intent) => {
     assertDeclarationOpen(session, intent.attackerId);
     const before = session.getSession();
@@ -211,8 +222,7 @@ const ENGINE_INTENT_HANDLERS: EngineIntentHandlers = {
     session.revealUnit(intent.unitId, intent.detail);
   },
   Concede: (session, intent) => {
-    const side = intent.side === 'player' ? GameSide.Player : GameSide.Opponent;
-    session.concede(side);
+    session.concede(intent.side as GameSide);
   },
 };
 

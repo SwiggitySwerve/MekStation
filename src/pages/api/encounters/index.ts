@@ -9,6 +9,7 @@ import type { NextApiRequest, NextApiResponse } from 'next';
 
 import type { IEncounter, ICreateEncounterInput } from '@/types/encounter';
 
+import { readableEncounters } from '@/api-routes/doorGuest';
 import {
   initializeApiDatabase,
   sendCaughtApiError,
@@ -65,7 +66,7 @@ export default async function handler(
 
   switch (req.method) {
     case 'GET':
-      return handleGet(encounterService, res);
+      return handleGet(encounterService, req, res);
     case 'POST':
       return handlePost(encounterService, req, res);
     default:
@@ -96,16 +97,21 @@ export default async function handler(
  */
 function handleGet(
   encounterService: ReturnType<typeof getEncounterService>,
+  req: NextApiRequest,
   res: NextApiResponse<ListResponse | ApiErrorResponse>,
 ) {
   try {
-    const encounters = encounterService.getAllEncounters();
+    const mayRead = readableEncounters(req);
+    const encounters = encounterService
+      .getAllEncounters()
+      .filter((encounter) => mayRead(encounter.id));
     // Build the raw-force-ids map by reading the rows again (cheap — same
     // SQLite query, no service-layer hydration). Keyed by encounter id so
     // the list page can do `rawForceIds[encounter.id]` directly.
     const rows = getEncounterRepository().getAllEncountersWithRawIds();
     const rawForceIds: RawForceIdsByEncounterId = {};
     for (const row of rows) {
+      if (!mayRead(row.encounter.id)) continue;
       rawForceIds[row.encounter.id] = row.rawForceIds;
     }
     return res.status(200).json({

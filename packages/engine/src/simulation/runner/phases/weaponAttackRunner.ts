@@ -8,6 +8,12 @@ import {
   type IHexGrid,
   type IMovementCapability,
 } from '@/types/gameplay';
+import {
+  afterStrikes,
+  fireChoice,
+  throughFlight,
+  withPlacesOf,
+} from '@/utils/gameplay/aerospace/flightAttack';
 
 import type { IAIPlayer } from '../../ai/IAIPlayer';
 import type { IWeapon } from '../../ai/types';
@@ -135,11 +141,13 @@ export function runAttackPhase(options: {
     environmentalConditions,
   });
   for (const unitId of Object.keys(currentState.units)) {
-    const allAIUnits = Object.values(currentState.units).map((unit) =>
-      toAIUnitState(unit, weaponsByUnit?.get(unit.id)),
-    );
+    // An aircraft fires, and is fired at, where it passes.
+    const { state: shown, mayTarget } = fireChoice(currentState, unitId);
+    const allAIUnits = Object.values(shown.units)
+      .filter(({ id }) => id === unitId || mayTarget(id))
+      .map((unit) => toAIUnitState(unit, weaponsByUnit?.get(unit.id)));
     const declared = declareWeaponAttacksForUnit({
-      currentState,
+      currentState: shown,
       unitId,
       botPlayer,
       allAIUnits,
@@ -153,7 +161,7 @@ export function runAttackPhase(options: {
       environmentalConditions,
       optionalRules,
     });
-    currentState = declared.state;
+    currentState = withPlacesOf(currentState, declared.state);
     shots.push(...declared.shots);
     if (declared.antiMek) {
       const orders = inWeaponPhase(events, () =>
@@ -187,9 +195,16 @@ export function runAttackPhase(options: {
   currentState = clearRunnerJams(currentState, events, gameId, d6Roller);
   const beforeFire = { currentState, events: [...events] };
   currentState = assignRunnerAMS(currentState, shots).reduce(
-    resolveDeclaredWeaponShot,
+    (board, shot) =>
+      throughFlight(board, shot.attackerId, shot.targetId, (shown) =>
+        resolveDeclaredWeaponShot(shown, shot),
+      ),
     currentState,
   );
+  currentState = {
+    ...currentState,
+    units: afterStrikes(currentState.units, shots),
+  };
   currentState = dropRunnerRiders(
     beforeFire,
     currentState,

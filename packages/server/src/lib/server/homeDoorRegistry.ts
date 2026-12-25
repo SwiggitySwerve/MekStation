@@ -6,14 +6,20 @@
 
 import type { IHomeDoorStatus } from '@/lib/multiplayer/homeDoorStatus';
 
+import type { IShelvedDesign } from './homeDoorDesigns';
+import type { IDoorGame } from './homeDoorPolicy';
+
+type Outcome = { ok: true } | { ok: false; error: string };
+
 export interface IHomeDoor {
   addresses(): readonly { readonly name: string; readonly address: string }[];
   status(): IHomeDoorStatus;
-  open(input: {
-    readonly address: string;
-    readonly matchId: string;
-    readonly roomCode: string;
-  }): Promise<{ ok: true } | { ok: false; error: string }>;
+  /** Open for one game. Shared designs stay shared. */
+  open(input: IDoorGame & { readonly address: string }): Promise<Outcome>;
+  /** Give a design a link; a closed door opens at `address` for it. */
+  share(design: IShelvedDesign, address: string): Promise<Outcome>;
+  /** End a design's link. A door with nothing left to offer closes. */
+  unshare(unitId: string): Promise<void>;
   close(): Promise<void>;
 }
 

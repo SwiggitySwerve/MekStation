@@ -127,14 +127,14 @@ function cell(testId: string): string | null {
 describe('aircraft rows', () => {
   it('lists a fighter armor arcs and one Structural Integrity', () => {
     // 2d6 of 7 from the front strikes the nose.
-    const { state, events } = hit(fighter(), 35, 3, 4);
+    const { state, events } = hit(fighter(), 22, 3, 4);
     expect(damagedLocations(events)).toEqual(['Nose']);
     render(sheet(state));
 
     expect(rowNames()).toEqual(['Nose', 'Left Wing', 'Right Wing', 'Aft']);
     expect(cell('location-armor-Nose')).toBe('0/20');
     expect(cell('location-armor-LeftWing')).toBe('15/15');
-    // 15 points past the armor cost 1 SI (Structural Integrity).
+    // Half of the 2 points past the armor: 1 SI (Structural Integrity).
     expect(screen.getByTestId('structural-integrity')).toHaveTextContent(
       'Structural Integrity7/8',
     );

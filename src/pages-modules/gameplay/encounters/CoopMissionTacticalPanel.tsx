@@ -15,6 +15,7 @@ import type { CoopMissionRefusalReason } from '@/lib/campaign/coop/coopMissionEn
 
 import { BattleRulesSummary } from '@/components/gameplay/campaignRules/BattleRulesSummary';
 import { readSoloReviewRules } from '@/components/gameplay/soloReview/soloReviewRules';
+import { DamagedMatch } from '@/components/multiplayer/DamagedMatch';
 import { ModeAvailabilityNotice } from '@/components/multiplayer/ModeAvailabilityNotice';
 import { NetworkedGameSurface } from '@/components/multiplayer/NetworkedGameSurfaceLoader';
 import { ReplayReloadRequired } from '@/components/multiplayer/ReplayReloadRequired';
@@ -176,6 +177,8 @@ function CoopMissionTacticalSession({
   });
 
   if (session.status === 'reload-required') return <ReplayReloadRequired />;
+  if (session.closedInfo?.code === 'MATCH_QUARANTINED')
+    return <DamagedMatch matchId={matchId} wireToken={credential.wireToken} />;
   if (
     session.status === 'error' ||
     session.closedInfo?.code === 'RECONNECT_LIMIT'

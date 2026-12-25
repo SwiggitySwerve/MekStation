@@ -21,7 +21,9 @@ const NORTH = { q: -2, r: -5 };
 const NORTH_TOO = { q: 2, r: -5 };
 const TOP = { q: -2, r: 1 };
 
-type Placed = Partial<Pick<IUnitGameState, 'position' | 'destroyed'>> &
+type Placed = Partial<
+  Pick<IUnitGameState, 'position' | 'destroyed' | 'combatState'>
+> &
   Partial<Pick<IUnitGameState, 'hasRetreated' | 'facing'>>;
 
 /** One blue unit and one red one, placed as given. */
@@ -128,6 +130,20 @@ describe('what a side knows of an enemy unit', () => {
           look(NO_KNOWLEDGE, { position: TOP, ...lost }, { position: NORTH }),
         ),
       ).toBeUndefined();
+  });
+
+  it('neither sees an aircraft off the map nor sees through it', () => {
+    const away = {
+      combatState: { kind: 'aero', state: { offMap: true } },
+    } as Placed;
+    const left = look(met, { position: TOP }, { position: NORTH, ...away });
+    expect(seenByBlue(left)).toMatchObject({ seen: false });
+    const blind = look(
+      NO_KNOWLEDGE,
+      { position: TOP, ...away },
+      { position: NORTH },
+    );
+    expect(seenByBlue(blind)).toBeUndefined();
   });
 
   describe('when the game master reveals a unit', () => {

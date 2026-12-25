@@ -27,8 +27,13 @@ import {
   initiativeScores,
   turnSideLabel,
 } from '@/components/gameplay/turnSequence/turnPresentation';
-import { GameEventType, GameSide, UNSEEN_SPOTTER_NAME } from '@/types/gameplay';
+import {
+  GameEventType,
+  type GameSide,
+  UNSEEN_SPOTTER_NAME,
+} from '@/types/gameplay';
 import { plural } from '@/utils/formatting/plural';
+import { ALL_GAME_SIDES } from '@/utils/gameplay/battleSides';
 import {
   PLATOON_LOCATION,
   trooperIndexOf,
@@ -38,6 +43,11 @@ import {
   physicalAttackTypeLabel,
 } from '@/utils/gameplay/physicalAttacks/types';
 
+import {
+  actingOrderAfter,
+  freeForAllInitiativeLine,
+} from '../turnSequence/initiativeLine';
+import { recordedSides } from './recordedSides';
 import {
   replayEventLine,
   replayUnitNames,
@@ -147,7 +157,7 @@ function mapUnits(
 }
 
 const isSide = (side: unknown): side is GameSide =>
-  side === GameSide.Player || side === GameSide.Opponent;
+  ALL_GAME_SIDES.includes(side as GameSide);
 
 /** An event's text without the unit's own name, which the row
  * leads with. */
@@ -173,6 +183,11 @@ function rowParts(
       return { icon: 'status', text: 'Forces deployed' };
     case GameEventType.InitiativeRolled: {
       const roll = event.payload as IInitiativeRolledPayload;
+      if (roll.sideRolls)
+        return {
+          icon: 'status',
+          text: `Initiative · ${freeForAllInitiativeLine(roll, actingOrderAfter(events, index))}`,
+        };
       const { player, opponent } = initiativeScores(roll);
       return {
         icon: 'status',
@@ -342,7 +357,7 @@ function rowParts(
       if (!reason || (winner !== 'draw' && !isSide(winner))) return undefined;
       return {
         icon: 'status',
-        text: `Game ended · ${battleOutcomeLabel(winner)}`,
+        text: `Game ended · ${battleOutcomeLabel(winner, recordedSides(events))}`,
         result: reason.replace(/_/g, ' '),
       };
     }
@@ -456,7 +471,7 @@ export function replayLog(
       row.last = i;
       row.index = i;
       row.eventId = event.id;
-      row.result = `${turnSideLabel(firstMover)} first`;
+      row.result = `${turnSideLabel(firstMover, recordedSides(events))} first`;
       continue;
     }
     const heat = isHeat(event) ? heatRun(events, i) : undefined;

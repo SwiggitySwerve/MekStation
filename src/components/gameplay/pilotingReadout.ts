@@ -75,7 +75,10 @@ export function pilotingResultText(check: IPSRResolvedPayload): string {
     : check.edgeReroll
       ? `Edge reroll ${verdict}`
       : verdict;
-  const flight = check.outOfControl ? ' · out of control' : '';
+  const lost = check.altitudeLost
+    ? `, ${plural(check.altitudeLost, 'altitude')} lost`
+    : '';
+  const flight = check.outOfControl ? ` · out of control${lost}` : '';
   return checkLabel(check, label + rollComparison(roll, targetNumber) + flight);
 }
 
