@@ -206,15 +206,6 @@ export function isPlayingSeat(seat: Pick<IMatchSeat, 'kind'>): boolean {
 }
 
 /**
- * Count the playing (`human` + `ai`) seats in a seat array — the
- * layout's player-seat budget. Spectator seats are excluded, so a
- * `1v1` match with any number of spectators still reports `2`.
- */
-export function playingSeatCount(seats: readonly IMatchSeat[]): number {
-  return seats.reduce((n, seat) => (isPlayingSeat(seat) ? n + 1 : n), 0);
-}
-
-/**
  * Build the canonical `slotId` for a `(side, seatNumber)` pair. Side is
  * lowercased so the wire format is stable regardless of how the side
  * name was capitalised at construction time.
@@ -272,13 +263,4 @@ export function defaultSeatsWithSpectatorHost(
   layout: TeamLayout,
 ): IMatchSeat[] {
   return [...defaultSeats(layout), emptySpectatorSeat(1)];
-}
-
-/**
- * Compute the total seat count for a layout. Used by the `MATCH_FULL`
- * gate when a sixth player tries to join a `2v2` and similar checks.
- */
-export function totalSeatCount(layout: TeamLayout): number {
-  const { sides, seatsPerSide } = seatLayoutSpec(layout);
-  return sides.length * seatsPerSide;
 }

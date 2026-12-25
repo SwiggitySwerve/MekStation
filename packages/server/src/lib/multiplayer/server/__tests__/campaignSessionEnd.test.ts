@@ -191,6 +191,21 @@ describe('the host ends a co-op campaign session', () => {
     expect(await registry.endSession(MATCH_ID)).toBe('ended');
   });
 
+  it('waits for a battle launched while it records the finished ones', async () => {
+    const { registry, store } = await openSession();
+    const list = store.listMatches;
+    jest.spyOn(store, 'listMatches').mockImplementation(async (filter) => {
+      const found = await list(filter);
+      // Read to find what is still to be recorded.
+      if (filter?.status === 'completed')
+        await store.createMatch(battleMeta('active'));
+      return found;
+    });
+
+    expect(await registry.endSession(MATCH_ID)).toBe('battle-in-progress');
+    expect((await store.getMatchMeta(MATCH_ID)).status).toBe('lobby');
+  });
+
   it('still reopens a session whose match was closed for age, not ended', async () => {
     const { registry, store } = await openSession();
     registry.dispose(MATCH_ID);

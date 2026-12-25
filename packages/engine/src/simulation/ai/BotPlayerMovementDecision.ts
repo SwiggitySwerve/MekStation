@@ -111,8 +111,13 @@ export function resolveAIMoveTurnOptions(
     return undefined;
   }
 
-  const { turnRules, standingCost, startsAfterStanding } =
-    resolveAIMovementPostureOptions(unit, capability, movementType);
+  const {
+    turnRules,
+    standingCost: posture,
+    startsAfterStanding,
+  } = resolveAIMovementPostureOptions(unit, capability, movementType);
+  // What a move cut short had used is gone too (MoveStep.java:1053).
+  const standingCost = posture + (unit.mpSpent ?? 0);
 
   const ownTurnRules =
     turnRules.turnsAreFree ||
@@ -170,7 +175,13 @@ export function selectMovementType(
   input: IMovementTypeInput & { readonly heatBudget: number },
 ): MovementType {
   const { unit, capability, heatBudget } = input;
-  const rolled = rollMovementType(input);
+  const { mpSpent = 0 } = unit;
+  // It runs already, so its heat is paid.
+  if (mpSpent > capability.walkMP) return MovementType.Run;
+  const first = rollMovementType(input);
+  // With its walk used up only a run goes on.
+  const rolled =
+    mpSpent > 0 && mpSpent === capability.walkMP ? MovementType.Run : first;
   // A try to get up this turn, past or to come, builds its own heat.
   const standUpHeat = (type: MovementType): number =>
     getsUpForOrder(unit, type) ||
@@ -234,7 +245,9 @@ function rollMovementType({
   }
 
   const canJump =
-    capability.jumpMP > 0 && !jumpPostureBlockedReason(unit, unit.hasJustStood);
+    capability.jumpMP > 0 &&
+    !unit.mpSpent &&
+    !jumpPostureBlockedReason(unit, unit.hasJustStood);
   if (advanced.advancedSystems && canJump) {
     const evaluation = evaluateJump(unit, grid, capability, enemies, {
       heatDissipation: unit.heatDissipation,

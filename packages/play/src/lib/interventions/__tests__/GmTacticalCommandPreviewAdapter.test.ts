@@ -223,7 +223,7 @@ describe('GmTacticalCommandPreviewAdapter', () => {
         correction: { family: 'turn-order', phase: GamePhase.Initiative },
       });
       expect(preview.publicEffect?.summary).toBe(
-        'GM rolled initiative. The winning side chooses who acts first.',
+        'Initiative is rolled. The winning side then chooses who acts first.',
       );
     });
 
@@ -294,7 +294,7 @@ describe('GmTacticalCommandPreviewAdapter', () => {
       'Fix phase after table adjudication.',
     );
     expect(preview.publicEffect?.summary).toBe(
-      'GM advanced the battle to the next phase.',
+      'The battle moves on to the next phase.',
     );
   });
 
@@ -408,8 +408,6 @@ describe('GmTacticalCommandPreviewAdapter', () => {
     });
 
     expect(preview.status).toBe('rejected');
-    expect(preview.reason).toBe(
-      'Only the owning GM can request GM intervention previews.',
-    );
+    expect(preview.reason).toBe('Only the game master can do this.');
   });
 });

@@ -6,9 +6,10 @@
 npm run test:changed                 # everything changed since origin/main, open edits included
 npm run test:changed -- <file> ...   # only these files, for example the ones you just edited
 npm run test:changed -- --list       # say what it would run
+npm run test:changed -- --bundle     # several branches joined before a merge: more tests, no limit
 ```
 
-It runs the tests named after a changed file and the tests that import it, and says why it picked each one. When that is more than 25 files it runs nothing and names the sections to pick from. It does not find a test that reaches your change only through other modules. For such a change, also run the section it belongs to.
+It runs the tests named after a changed file and the tests that import it, and says why it picked each one. When that is more than 25 files it runs nothing and names the sections to pick from. It does not find a test that reaches your change only through other modules. For such a change, also run the section it belongs to. `--bundle` finds more of them: tests whose helpers use a changed file, one import further out in `src/`, tests that read the source tree, and every engine scenario after a change to the engine.
 
 On your own machine, a whole package or everything needs `--all`. Without it the command lists the sections. At most three test runs work at once on one machine, and further ones wait. CI has none of these limits, because it sets `CI`. A bare `npx jest` that would run every test is refused too ([`jest.config.js`](../../jest.config.js)); it takes no slot, so prefer `npm run test:changed`. Name test files before `--selectProjects`: Jest reads the words after it as project names.
 

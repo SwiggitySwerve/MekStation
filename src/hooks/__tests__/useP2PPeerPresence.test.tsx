@@ -29,12 +29,6 @@ jest.mock('@/lib/p2p/gameSessionRoles', () => ({
   ),
   getGameSessionAwarenessStates: jest.fn(() => []),
 }));
-jest.mock('@/lib/p2p/SyncProvider', () => ({
-  ...jest.requireActual<typeof import('@/lib/p2p/SyncProvider')>(
-    '@/lib/p2p/SyncProvider',
-  ),
-  getConnectedPeerCount: jest.fn(() => 0),
-}));
 jest.mock('@/lib/p2p/useSyncRoomStore', () => ({
   ...jest.requireActual<typeof import('@/lib/p2p/useSyncRoomStore')>(
     '@/lib/p2p/useSyncRoomStore',

@@ -12,7 +12,6 @@ import {
   seatLayoutSpec,
   SIDE_NAMES,
   SPECTATOR_SIDE,
-  totalSeatCount,
   type TeamLayout,
 } from '../Lobby';
 
@@ -58,7 +57,6 @@ describe('defaultSeats', () => {
     { layout: 'ffa-8', expected: 8 },
   ])('$layout produces $expected seats', ({ layout, expected }) => {
     expect(defaultSeats(layout)).toHaveLength(expected);
-    expect(totalSeatCount(layout)).toBe(expected);
   });
 
   it('starts every seat empty + human + not ready', () => {

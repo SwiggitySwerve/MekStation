@@ -164,8 +164,6 @@ describe('CampaignMatchHost single-writer serialization', () => {
     let poisoned = true;
     const brittle = {
       ...store,
-      appendEvent: (campaignId: string, event: ICampaignEvent) =>
-        store.appendEvent(campaignId, event),
       getEvents: (campaignId: string, fromSeq?: number) =>
         store.getEvents(campaignId, fromSeq),
       highestSequence: (campaignId: string) =>
