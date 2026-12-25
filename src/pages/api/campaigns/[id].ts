@@ -82,6 +82,7 @@ import {
   getCampaignHostRegistry,
   type ICampaignHostRegistryEntry,
 } from '@/lib/multiplayer/server/CampaignHostRegistry';
+import { announceForceDetails } from '@/lib/multiplayer/server/campaignNotices';
 import { readCampaignMigrationMarker } from '@/services/campaignPersistence/CampaignMigrationMarkerStore';
 import {
   deleteCampaign,
@@ -630,6 +631,8 @@ export default async function handler(
           });
           return;
         }
+        if (live !== null && stored.kind === 'ok')
+          announceForceDetails(live, stored.record.body, result.record.body);
         res.status(200).json(result.record);
       } catch (error) {
         if (error === sessionChanged && live !== null) {

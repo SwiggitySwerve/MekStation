@@ -1,7 +1,9 @@
 /**
  * Bare live notices to the members of a campaign: its public battle rules
  * changed or a member reviewed them (`announceRulesReview`), its public
- * forces changed, or the game master acted in private.
+ * forces changed, or the game master acted in private. The names and roles of
+ * the forces are in the saved record only, so the save itself announces them
+ * (`announceForceDetails`).
  *
  * Rules and forces are saved in a whole-state `CampaignSnapshotPublished`,
  * and the wire gate withholds that snapshot from a player who was withheld an
@@ -21,6 +23,7 @@ import type {
   CampaignEventScope,
   ICampaignEvent,
 } from '@/types/campaign/CampaignSync';
+import type { SerializedCampaignBody } from '@/types/campaign/SerializedCampaign';
 import type { CampaignHouseRules } from '@/types/gameplay/HouseRules';
 
 import { privateActKey } from '@/lib/campaign/sync/campaignPrivateActs';
@@ -205,4 +208,29 @@ export function campaignNoticeHub(
  */
 export function announceRulesReview(owner: object): void {
   hubs.get(owner)?.announce('CampaignRulesChanged');
+}
+
+/** What the record alone says of a force: its name, size, type and role. */
+function forceDetails({ forces, combatTeams }: SerializedCampaignBody) {
+  return {
+    forces: forces.map(([id, { name, forceType, formationLevel }]) => ({
+      id,
+      name,
+      forceType,
+      formationLevel,
+    })),
+    teams: combatTeams ?? [],
+  };
+}
+
+/** The host saved `after` over `before`: tells the guests if force details moved. */
+export function announceForceDetails(
+  owner: object,
+  before: SerializedCampaignBody,
+  after: SerializedCampaignBody,
+): void {
+  if (
+    JSON.stringify(forceDetails(before)) !== JSON.stringify(forceDetails(after))
+  )
+    hubs.get(owner)?.announce('CampaignForcesChanged');
 }

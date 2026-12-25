@@ -62,6 +62,7 @@ import {
   getCampaignHostRegistry,
   type ICampaignHostRegistryEntry,
 } from '@/lib/multiplayer/server/CampaignHostRegistry';
+import { campaignNoticeHub } from '@/lib/multiplayer/server/campaignNotices';
 import { useCampaignMirrorStore } from '@/lib/p2p/campaignMirrorStore';
 import CampaignDashboardPage from '@/pages-modules/gameplay/campaigns/dashboard/CampaignDashboardPage';
 import { readCampaign } from '@/services/campaignPersistence/CampaignPersistenceService';
@@ -72,6 +73,7 @@ import {
   resetCampaignStore,
   useCampaignStore,
 } from '@/stores/campaign/useCampaignStore';
+import { CombatRole } from '@/types/campaign/scenario/scenarioTypes';
 
 let routeCampaignId = 'lw-page-a';
 jest.mock('@/lib/multiplayer/server/auth', () => {
@@ -242,6 +244,40 @@ describe('CAMPAIGN-LIVE-WRITE-1 who may save or delete a campaign a live co-op h
       'CampaignSnapshotPublished',
       'CampaignSnapshotPublished',
     ]);
+  });
+
+  it('tells the guests when a save renames a force or gives it a role, and not otherwise', async () => {
+    const { record, entry } = await liveHost('lw-names', 'match-lw-names');
+    const notify = jest.fn();
+    campaignNoticeHub(entry, {
+      subscribe: entry.host.subscribe,
+      readHistory: () => entry.host.getEventLog().getCampaignEvents(0),
+    }).admit({}, { admitted: () => true, notify });
+    const save = async (
+      from: SerializedCampaign,
+      body: Partial<SerializedCampaign['body']>,
+    ) => {
+      const put = await putRecord(
+        { ...from, body: { ...from.body, ...body } },
+        hostClaim('match-lw-names'),
+        hostBearer.wire,
+      );
+      expect(put.status).toBe(200);
+      return put.json as unknown as SerializedCampaign;
+    };
+    const plain = await save(record, {});
+    expect(notify).not.toHaveBeenCalled();
+
+    const [[forceId, force], ...others] = plain.body.forces;
+    const renamed = await save(plain, {
+      forces: [[forceId, { ...force, name: 'Night Lance' }], ...others],
+    });
+    expect(notify.mock.calls).toEqual([['CampaignForcesChanged']]);
+
+    await save(renamed, {
+      combatTeams: [{ forceId, role: CombatRole.PATROL, battleChance: 60 }],
+    });
+    expect(notify).toHaveBeenCalledTimes(2);
   });
 
   it('(LW02) the host in a NEW window has no session token: refused 401 HOST_SESSION_REQUIRED, nothing written, nothing sent, even with a host-shaped co-op session in the body', async () => {
