@@ -58,12 +58,12 @@ import { buildInteractiveMovementTerrainEvents } from '@/utils/gameplay/gameSess
 import { createHexGrid } from '@/utils/gameplay/hexGrid';
 import { coordToKey } from '@/utils/gameplay/hexMath';
 import { validateCommittedMovement } from '@/utils/gameplay/movement/commitValidation';
-import {
-  decomposeMovementSteps,
-  lateralShiftMpSurcharge,
-} from '@/utils/gameplay/movement/eventPathDecomposition';
+import { decomposeMovementSteps } from '@/utils/gameplay/movement/eventPathDecomposition';
 import { groundTurnRulesForUnit } from '@/utils/gameplay/movement/groundTurnRules';
-import { lateralShiftUnitContextForUnit } from '@/utils/gameplay/movement/lateralShift';
+import {
+  lateralShiftUnitContextForUnit,
+  resolveSingleForwardLateralShiftSurcharge,
+} from '@/utils/gameplay/movement/lateralShift';
 import {
   getValidDestinations,
   planMovement,
@@ -242,7 +242,7 @@ describe('G1: Non-Mek Maneuvering Ace lateral exclusion (MovePath.java:271-292, 
       };
 
       expect(
-        lateralShiftMpSurcharge({
+        resolveSingleForwardLateralShiftSurcharge({
           from: ORIGIN,
           to: LATERAL_RIGHT,
           fromFacing: Facing.North,
@@ -1228,7 +1228,7 @@ describe('G4: TripodMek intact (+1 even with MA) vs damaged TripodMek (blocked e
       // The lost leg leaves 1 MP, so no commit can show the price: ask the
       // side-step owner.
       expect(
-        lateralShiftMpSurcharge({
+        resolveSingleForwardLateralShiftSurcharge({
           from: ORIGIN,
           to: LATERAL_RIGHT,
           fromFacing: Facing.North,
@@ -1326,7 +1326,7 @@ describe('G4: TripodMek intact (+1 even with MA) vs damaged TripodMek (blocked e
       standUpCapability: { standUpLegProfile: 'tripod' },
     };
     expect(
-      lateralShiftMpSurcharge({
+      resolveSingleForwardLateralShiftSurcharge({
         from: ORIGIN,
         to: LATERAL_RIGHT,
         fromFacing: Facing.North,
@@ -1434,7 +1434,7 @@ describe('G5: Out-of-scope backward gates, occupancy/terrain/explicit-path invar
         mpCost: expectedThreeHexMp,
       });
       expect(
-        lateralShiftMpSurcharge({
+        resolveSingleForwardLateralShiftSurcharge({
           from: ORIGIN,
           to: LATERAL_LEFT,
           fromFacing: Facing.North,

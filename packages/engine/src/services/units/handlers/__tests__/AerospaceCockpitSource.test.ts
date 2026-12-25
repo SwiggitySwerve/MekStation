@@ -5,7 +5,7 @@ import { AerospaceCockpitType } from '@/types/unit/AerospaceInterfaces';
 import { calculateAerospaceBVFromUnit } from '@/utils/construction/aerospace/aerospaceBVUnitAdapter';
 
 import { createAerospaceHandler } from '../AerospaceUnitHandler';
-import { createConventionalFighterHandler } from '../ConventionalFighterUnitHandler';
+import { ConventionalFighterUnitHandler } from '../ConventionalFighterUnitHandler';
 import { createSmallCraftHandler } from '../SmallCraftUnitHandler';
 import fixtures from './fixtures/aerospace-cockpit-source.json';
 
@@ -104,7 +104,7 @@ it.each([
 ] as const)(
   'preserves conventional-fighter compatibility for code %i',
   (code, expected) => {
-    const parsed = createConventionalFighterHandler().parse(
+    const parsed = new ConventionalFighterUnitHandler().parse(
       document(source('ConvFighter', code)),
     );
     if (!parsed.success) throw new Error(JSON.stringify(parsed.error));

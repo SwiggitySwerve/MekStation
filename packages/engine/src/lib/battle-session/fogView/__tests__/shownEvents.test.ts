@@ -671,6 +671,35 @@ describe('facts of the whole battle', () => {
         heat: 3,
       }),
     ).toBeNull();
+    const attack = {
+      family: 'attack',
+      unitId: 'foe-unseen',
+      attackerId: 'own-1',
+      attackSequence: 40,
+      weaponId: 'laser',
+      hit: true,
+      location: 'head',
+      damage: 5,
+      changes: [{ location: 'head', armor: 4, structure: 3 }],
+    };
+    const told = (value: object, seen: Record<string, FogDetail>): unknown =>
+      shown(GameEventType.GmCorrectionApplied, value, audience({ seen }));
+    expect(told(attack, {})).toBeNull();
+    expect(
+      told({ ...attack, unitId: 'foe-seen' }, { 'foe-seen': 'contact' }),
+    ).toEqual({
+      family: 'attack',
+      unitId: 'foe-seen',
+      attackerId: 'own-1',
+      weaponId: 'laser',
+    });
+    // Its own unit, hit by somebody it does not see.
+    const { attackSequence: _number, ...known } = attack;
+    const own = { ...known, unitId: 'own-1' };
+    const { attackerId: _by, weaponId: _with, ...struck } = own;
+    expect(
+      told({ ...own, attackerId: 'foe-unseen', attackSequence: 40 }, {}),
+    ).toEqual(struck);
     const won = { family: 'initiative', winner: 'player', firstMover: 'x' };
     expect(shown(GameEventType.GmCorrectionApplied, won)).toEqual(won);
   });

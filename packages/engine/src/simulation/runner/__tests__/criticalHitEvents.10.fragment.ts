@@ -14,6 +14,7 @@
  */
 
 import {
+  FiringArc,
   GameEventType,
   type IGameEvent,
   type IGameState,
@@ -77,7 +78,7 @@ it('runner removes talon kick modifiers when a talons equipment critical resolve
     weapon: createCritProbeWeapon('talons-crit-probe'),
     attackRoll: 12,
     toHitNumber: 2,
-    firingArc: 'front',
+    firingArc: FiringArc.Front,
     partialCover: false,
     // hit location 2+3 = right leg, crit trigger 4+4 = one crit,
     // slot-selection 1 = the talons equipment slot.
@@ -152,7 +153,7 @@ it('runner reduces Partial Wing jump bonus when a partial-wing equipment critica
     weapon: createCritProbeWeapon('partial-wing-crit-probe'),
     attackRoll: 12,
     toHitNumber: 2,
-    firingArc: 'front',
+    firingArc: FiringArc.Front,
     partialCover: false,
     // hit location 3+3 = right torso, crit trigger 4+4 = one crit,
     // slot-selection 1 = the Partial Wing equipment slot.

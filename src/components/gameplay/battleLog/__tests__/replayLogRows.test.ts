@@ -74,6 +74,50 @@ it('puts a cluster volley and all its damage on one row', () => {
   expect(rows(events)).toEqual(['LRM 10: 5 LA, 4 RT', 'Damaged: 5 LA']);
 });
 
+it('shows a corrected attack as a shot marked GM, beside the shot as rolled', () => {
+  const events = [
+    opening,
+    event(1, T.AttackDeclared, declared),
+    event(2, T.AttackResolved, { ...shot, damage: 9, location: 'left_arm' }),
+  ];
+  const ruled = {
+    family: 'attack',
+    unitId: 'o1',
+    attackerId: 'p1',
+    attackSequence: 2,
+    weaponId: 'm',
+    changes: [{ location: 'left_arm', armor: 9, structure: 5 }],
+  };
+  events.push(event(3, T.GmCorrectionApplied, { ...ruled, hit: false }));
+  events.push(
+    event(4, T.GmCorrectionApplied, {
+      ...ruled,
+      hit: true,
+      location: 'right_leg',
+      damage: 4,
+    }),
+  );
+  expect(rows(events)).toEqual([
+    'LRM 10: 9 LA',
+    'LRM 10 (GM): Miss',
+    'LRM 10 (GM): 4 RL',
+  ]);
+  const corrected = replayLog(events).at(-1)!.rows.at(-2)!;
+  expect(corrected).toMatchObject({
+    icon: 'miss',
+    actor: { id: 'p1' },
+    target: { id: 'o1' },
+  });
+  // A viewer who was not told what it did reads only that it was corrected.
+  const cut = event(3, T.GmCorrectionApplied, {
+    family: 'attack',
+    unitId: 'o1',
+  });
+  expect(rows([...events.slice(0, 3), cut]).at(-1)).toBe(
+    'Attack corrected (GM)',
+  );
+});
+
 it('shows a declared volley until its results arrive', () => {
   const events = [opening, event(1, T.AttackDeclared, declared)];
   expect(rows(events)).toEqual([

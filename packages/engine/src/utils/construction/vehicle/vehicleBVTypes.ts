@@ -65,8 +65,6 @@ export interface VehicleOffensiveEquipmentMount {
   location: string;
   /** BV override — omit to resolve via equipment catalog. */
   bvOverride?: number;
-  /** Flag the item as a targeting computer — activates +25% direct-fire multiplier. */
-  isTargetingComputer?: boolean;
 }
 
 /**

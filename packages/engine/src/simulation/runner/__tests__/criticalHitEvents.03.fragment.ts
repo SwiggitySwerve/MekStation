@@ -16,6 +16,7 @@
 import type { CriticalSlotManifest } from '@/utils/gameplay/criticalHitResolution/types';
 
 import {
+  FiringArc,
   GameEventType,
   type IAmmoExplosionPayload,
   type IComponentDestroyedPayload,
@@ -101,7 +102,7 @@ it('ammo criticals target the exact hydrated bin before same-location fallback',
       weapon: createCritProbeWeapon('ammo-crit-probe'),
       attackRoll: 12,
       toHitNumber: 2,
-      firingArc: 'front',
+      firingArc: FiringArc.Front,
       partialCover: false,
       // Hit location 3+3 = right_torso, crit trigger 4+4 = one crit.
       d6Roller: scriptedRoller([3, 3, 4, 4, ...slotSelectionDice]),
@@ -187,7 +188,7 @@ it('cascades represented charged PPC Capacitor critical explosions through runne
     weapon: createCritProbeWeapon('capacitor-crit-probe'),
     attackRoll: 12,
     toHitNumber: 2,
-    firingArc: 'front',
+    firingArc: FiringArc.Front,
     partialCover: false,
     // Hit location 3+3 = right_torso, crit trigger 4+4 = one crit.
     d6Roller: scriptedRoller([3, 3, 4, 4, 1]),

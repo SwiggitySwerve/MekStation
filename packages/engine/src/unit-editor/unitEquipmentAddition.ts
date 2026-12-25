@@ -10,8 +10,8 @@ import {
   type IMountedEquipmentInstance,
 } from '@/types/equipment/MountedEquipment';
 import { MechConfiguration } from '@/types/unit/BattleMechInterfaces';
-import { sizeRoboticControl } from '@/utils/construction/roboticControl';
 import { targetingComputerBasis } from '@/utils/construction/targetingComputerMass';
+import { sizeByUnitTonnage } from '@/utils/construction/unitTonnageMount';
 import { TARGETING_COMPUTER_IDS } from '@/utils/equipment/equipmentConstants';
 import {
   calculateTargetingComputerWeight,
@@ -28,7 +28,7 @@ export function createCalculatedEquipment(
 ): IMountedEquipmentInstance {
   const mounted = createMountedEquipment(item, instanceId);
   if (!item.variableEquipmentId)
-    return sizeRoboticControl(mounted, state.tonnage);
+    return sizeByUnitTonnage(mounted, state.tonnage);
   if (
     item.variableEquipmentId === VARIABLE_EQUIPMENT.TARGETING_COMPUTER_IS ||
     item.variableEquipmentId === VARIABLE_EQUIPMENT.TARGETING_COMPUTER_CLAN

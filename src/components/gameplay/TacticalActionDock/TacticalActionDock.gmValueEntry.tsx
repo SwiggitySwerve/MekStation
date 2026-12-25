@@ -10,18 +10,22 @@ import type { ObjectiveSide } from '@/types/scenario/ScenarioInterfaces';
 
 import { unitLocationDisplayLabel } from '@/components/campaign/campaignStatusLabels';
 import { ammoBinLabel } from '@/lib/campaign/repair/partDisplayName';
-import { heldDamageValues, structureLocationOf } from '@/lib/interventions';
 import { Facing, GameSide } from '@/types/gameplay';
 import { battleSides } from '@/utils/gameplay/battleSides';
 import {
   correctableAmmoBins,
   tracksHeat,
 } from '@/utils/gameplay/gmCorrectionRules';
+import {
+  heldDamageValues,
+  structureLocationOf,
+} from '@/utils/gameplay/gmDamageRules';
 
 import type { IGmTacticalCommandPreviewRequest } from './TacticalActionDock.gmIntervention';
 
 import { FACING_LABELS, FACING_ORDER } from '../FacingPicker.model';
 import { turnSideLabel } from '../turnSequence/turnPresentation';
+import { AttackEntry } from './TacticalActionDock.gmAttackEntry';
 import { ChoiceField, NumberField, whole } from './TacticalActionDock.gmFields';
 
 type OnChange = (correction: GmCombatInterventionCorrection) => void;
@@ -363,6 +367,8 @@ function entryFor({
   const unit = unitId ? session.currentState.units[unitId] : undefined;
   if (commandId === 'gm.set-initiative')
     return <InitiativeEntry session={session} onChange={onChange} />;
+  if (commandId === 'gm.correct-attack')
+    return <AttackEntry session={session} onChange={onChange} />;
   if (commandId === 'gm.set-objective')
     return Object.keys(session.currentState.objectives ?? {}).length > 0 ? (
       <ObjectiveEntry session={session} onChange={onChange} />

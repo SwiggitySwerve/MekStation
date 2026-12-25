@@ -16,7 +16,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 
-import { getBlkExportService } from '@/services/conversion/BlkExportService';
+import { getBlkExportService } from '@/services/conversion/BlkExportServiceCore';
 import { BlkParserService } from '@/services/conversion/BlkParserService';
 import { createUMUBADocument } from '@/services/units/handlers/__tests__/BattleArmorUnitHandler.test-helpers';
 import { createBattleArmorHandler } from '@/services/units/handlers/BattleArmorUnitHandler';

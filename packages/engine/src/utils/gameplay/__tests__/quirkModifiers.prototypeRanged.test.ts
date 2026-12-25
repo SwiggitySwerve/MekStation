@@ -91,7 +91,6 @@ describe('native Prototype BattleMech ranged critical determination', () => {
         buildDefaultComponentDamageState(),
         roller,
         1,
-        undefined,
         { criticalHitModifier: getPrototypeCriticalHitModifier(quirks) },
       );
       expect(result.hits).toHaveLength(1);

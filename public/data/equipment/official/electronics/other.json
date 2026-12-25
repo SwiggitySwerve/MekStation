@@ -17,7 +17,17 @@
       "battleValue": 0,
       "introductionYear": 3047,
       "special": ["-1 to-hit for direct fire weapons"],
-      "variableEquipmentId": "targeting-computer-is"
+      "variableEquipmentId": "targeting-computer-is",
+      "allowedUnitTypes": [
+        "BattleMech",
+        "OmniMech",
+        "IndustrialMech",
+        "Vehicle",
+        "VTOL",
+        "Support Vehicle",
+        "Aerospace",
+        "Conventional Fighter"
+      ]
     },
     {
       "id": "clan-targeting-computer",
@@ -31,7 +41,17 @@
       "battleValue": 0,
       "introductionYear": 2845,
       "special": ["-1 to-hit for direct fire weapons"],
-      "variableEquipmentId": "targeting-computer-clan"
+      "variableEquipmentId": "targeting-computer-clan",
+      "allowedUnitTypes": [
+        "BattleMech",
+        "OmniMech",
+        "IndustrialMech",
+        "Vehicle",
+        "VTOL",
+        "Support Vehicle",
+        "Aerospace",
+        "Conventional Fighter"
+      ]
     },
     {
       "id": "tag",
@@ -171,7 +191,22 @@
       "costCBills": 0,
       "battleValue": 0,
       "introductionYear": 1950,
-      "special": ["Variable weight", "Variable critical slots"]
+      "special": ["Variable weight", "Variable critical slots"],
+      "allowedUnitTypes": [
+        "BattleMech",
+        "OmniMech",
+        "IndustrialMech",
+        "Vehicle",
+        "VTOL",
+        "Support Vehicle",
+        "Aerospace",
+        "Conventional Fighter",
+        "Small Craft",
+        "DropShip",
+        "JumpShip",
+        "WarShip",
+        "Space Station"
+      ]
     }
   ]
 }

@@ -299,7 +299,7 @@ export function ForceComparisonPanel({
         <button
           type="button"
           onClick={() => setCollapsed(!collapsed)}
-          className="text-text-theme-muted hover:text-text-theme-primary text-xs"
+          className="text-text-theme-muted hover:text-text-theme-primary text-xs pointer-coarse:min-h-11"
           data-testid="force-comparison-toggle"
           aria-expanded={!collapsed}
           aria-controls="force-comparison-body"

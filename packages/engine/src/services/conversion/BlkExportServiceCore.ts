@@ -53,8 +53,8 @@ import {
   exportProtoMech,
 } from './BlkExportServiceCore.exporters';
 
-// Re-export leaf types so existing consumers (BlkExportService.ts shim,
-// exporters.ts file, and downstream importers) keep working unchanged.
+// Re-export leaf types so existing consumers (exporters.ts file and downstream
+// importers) keep working unchanged.
 export type { ExportableBlkUnit } from './BlkExportServiceCore.types';
 
 /**

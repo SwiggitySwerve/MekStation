@@ -7,6 +7,7 @@ import {
   type PointerEvent as ReactPointerEvent,
 } from 'react';
 
+import type { MapCameraActions } from './useMapInteraction.actions';
 import type { CameraPoint } from './useMapInteraction.camera';
 import type { MapGesturePreview } from './useMapInteraction.gesturePreview';
 import type { MapInteractionHandlers } from './useMapInteraction.handlers';
@@ -18,6 +19,7 @@ export function usePointerHandlers({
   isPanningRef,
   panStartRef,
   clampPan,
+  pointerInPanUnits,
 }: {
   readonly preview: MapGesturePreview;
   readonly panRef: MutableRefObject<CameraPoint>;
@@ -25,6 +27,7 @@ export function usePointerHandlers({
   readonly isPanningRef: MutableRefObject<boolean>;
   readonly panStartRef: MutableRefObject<CameraPoint>;
   readonly clampPan: (next: CameraPoint, currentZoom: number) => CameraPoint;
+  readonly pointerInPanUnits: MapCameraActions['pointerInPanUnits'];
 }): Pick<
   MapInteractionHandlers,
   | 'handlePointerDown'
@@ -57,12 +60,13 @@ export function usePointerHandlers({
       preview.cancelPendingCommit();
       isPanningRef.current = true;
       downPointRef.current = { x: e.clientX, y: e.clientY };
+      const at = pointerInPanUnits(e);
       panStartRef.current = {
-        x: e.clientX - panRef.current.x,
-        y: e.clientY - panRef.current.y,
+        x: at.x - panRef.current.x,
+        y: at.y - panRef.current.y,
       };
     },
-    [isPanningRef, panRef, panStartRef, preview],
+    [isPanningRef, panRef, panStartRef, pointerInPanUnits, preview],
   );
 
   // Every end path (mouseup, leave, pointercancel, lostpointercapture,
@@ -91,9 +95,10 @@ export function usePointerHandlers({
         downPointRef,
         pointerIdRef,
       );
+      const at = pointerInPanUnits(e);
       const next = {
-        x: e.clientX - panStartRef.current.x,
-        y: e.clientY - panStartRef.current.y,
+        x: at.x - panStartRef.current.x,
+        y: at.y - panStartRef.current.y,
       };
       panRef.current = clampPan(next, zoomRef.current);
       preview.show();
@@ -104,6 +109,7 @@ export function usePointerHandlers({
       isPanningRef,
       panRef,
       panStartRef,
+      pointerInPanUnits,
       preview,
       zoomRef,
     ],

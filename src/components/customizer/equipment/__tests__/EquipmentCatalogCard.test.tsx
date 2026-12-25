@@ -5,13 +5,16 @@ import React from 'react';
 import { RulesLevel } from '@/types/enums/RulesLevel';
 import { TechBase } from '@/types/enums/TechBase';
 import { EquipmentCategory, type IEquipmentItem } from '@/types/equipment';
+import { UnitType } from '@/types/unit/BattleMechInterfaces';
 
 import { EquipmentCatalogCard } from '../EquipmentCatalogCard';
 
 jest.mock('@/services/equipment/EquipmentLoaderService', () => ({
   getEquipmentLoader: () => ({
     getAmmunitionById: (id: string) =>
-      id === 'ac-2-ammo' ? { shotsPerTon: 45 } : null,
+      ({ 'ac-2-ammo': { shotsPerTon: 45 }, 'ba-srm2': { shotsPerTon: 1 } })[
+        id
+      ] ?? null,
     getElectronicsById: (id: string) =>
       id === 'loaded-comms'
         ? { special: ['Variable weight', 'Variable critical slots'] }
@@ -111,6 +114,22 @@ it('shows no combat line for equipment without weapon data', () => {
   expect(stats).toHaveTextContent('0.5 t · 1 slot');
   for (const label of ['Damage', 'Range', 'Min', 'Heat'])
     expect(stats).not.toHaveTextContent(label);
+});
+
+it('counts battle armor rounds by the shot', () => {
+  setup({
+    equipment: {
+      ...laser,
+      id: 'ba-srm2',
+      name: 'BA SRM 2 Ammo',
+      category: EquipmentCategory.AMMUNITION,
+      allowedUnitTypes: [UnitType.BATTLE_ARMOR],
+      weight: 0.02,
+    },
+  });
+  expect(screen.getByTestId('equipment-catalog-stats')).toHaveTextContent(
+    '1 shot · 0.02 t · 1 slot',
+  );
 });
 
 it('keeps damage for weapons and shows ammunition capacity as its own field', () => {

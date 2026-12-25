@@ -17,7 +17,6 @@ import {
   resolveAmmoExplosion,
   resolveBattleMechAmmoExplosionPilotDamage,
   resolveExplosionDamage,
-  type CASEProtectionLevel,
 } from './ammoTracking';
 import { crewRoster } from './crewSeats';
 import {
@@ -230,7 +229,6 @@ function appendExplosionPilotDamage<Log extends ICombatLog>(
   session: Log,
   unitId: string,
   totalExplosionDamage: number,
-  caseProtection: CASEProtectionLevel,
   phase: GamePhase,
   d6Roller: D6Roller,
 ): { readonly session: Log; readonly pilotDestroyed: boolean } {
@@ -242,7 +240,6 @@ function appendExplosionPilotDamage<Log extends ICombatLog>(
 
   const wounds = resolveBattleMechAmmoExplosionPilotDamage({
     totalDamage: totalExplosionDamage,
-    caseProtection,
     pilotAbilities: unit.abilities,
     optionalRules: session.config.optionalRules,
   });
@@ -369,7 +366,6 @@ export function appendAmmoBinExplosionEvents<Log extends ICombatLog>(input: {
     unitId,
     explosion.location,
     explosion.totalDamage,
-    explosion.caseProtection,
     phase,
     d6Roller,
   );
@@ -408,21 +404,13 @@ function appendInternalExplosion<Log extends ICombatLog>(
   unitId: string,
   location: string,
   totalDamage: number,
-  caseProtection: CASEProtectionLevel,
   phase: GamePhase,
   d6Roller: D6Roller,
   rollCriticals = true,
 ): Log {
   const turn = session.currentState.turn;
   const hurt = (log: Log) =>
-    appendExplosionPilotDamage(
-      log,
-      unitId,
-      totalDamage,
-      caseProtection,
-      phase,
-      d6Roller,
-    );
+    appendExplosionPilotDamage(log, unitId, totalDamage, phase, d6Roller);
   const seatFires = ejectsWhenExploding(
     entryAt(session.currentState.units, unitId),
     session.config.optionalRules,
@@ -482,7 +470,6 @@ export function appendCritInducedAmmoExplosionEvents<
         input.targetId,
         location,
         explosionDamage,
-        caseProtectionForLocation(unit, location),
         input.phase ?? GamePhase.WeaponAttack,
         input.d6Roller,
         // TWGameManager.java:24643-24646: a pulse module's blast does damage

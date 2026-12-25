@@ -387,6 +387,32 @@ test.describe('Touch Interactions @mobile-touch', () => {
     hasTouch: true,
   });
 
+  test('draws every control of a page at least 44 px high', async ({
+    page,
+  }) => {
+    for (const path of [
+      '/compendium/units',
+      '/compendium/rules',
+      '/gameplay',
+      '/units',
+    ]) {
+      await page.goto(path);
+      await waitForHydration(page);
+      const controls = page.locator('main').locator('a[href], button');
+      await expect(controls.first()).toBeVisible();
+      const small = await controls.evaluateAll((all) =>
+        all
+          .filter((control) => control.checkVisibility())
+          .map((control) => ({
+            name: control.getAttribute('aria-label') ?? control.textContent,
+            height: Math.round(control.getBoundingClientRect().height),
+          }))
+          .filter(({ height }) => height < 44),
+      );
+      expect.soft(small, path).toEqual([]);
+    }
+  });
+
   test('should respond to tap on hamburger menu', async ({ page }) => {
     await page.goto('/settings');
     await waitForHydration(page);

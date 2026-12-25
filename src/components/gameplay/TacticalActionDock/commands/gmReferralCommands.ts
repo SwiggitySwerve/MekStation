@@ -17,10 +17,6 @@ import {
 
 import { ALL_GAME_PHASES, alwaysAvailable } from './commandDescriptorHelpers';
 
-/**
- * Correct Attack, Reload Unit and Grant Resource are left out: the interventions
- * code knows their ids, but nothing in a battle carries them out yet.
- */
 export function buildGmReferralCommands(): readonly ITacticalCommand[] {
   return [
     GmAdvancePhaseCommand,
@@ -29,6 +25,7 @@ export function buildGmReferralCommands(): readonly ITacticalCommand[] {
     GmSetHeatAmmoCommand,
     GmSetInitiativeCommand,
     GmSetLifecycleCommand,
+    GmCorrectAttackCommand,
     GmSetObjectiveCommand,
   ];
 }
@@ -97,6 +94,17 @@ const GmSetLifecycleCommand: ITacticalCommand = {
   undoable: true,
   availability: selectedOrActiveUnitAvailability,
   commit: commitGmPreviewIntent('gm.set-lifecycle'),
+};
+
+const GmCorrectAttackCommand: ITacticalCommand = {
+  id: 'gm.correct-attack',
+  category: 'gm',
+  label: 'Correct Attack (GM)',
+  phaseConstraints: ALL_GAME_PHASES,
+  requiresConfirmation: true,
+  undoable: true,
+  availability: alwaysAvailable,
+  commit: commitGmPreviewIntent('gm.correct-attack'),
 };
 
 const GmSetObjectiveCommand: ITacticalCommand = {

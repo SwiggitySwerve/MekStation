@@ -206,7 +206,7 @@ function buildFakeSession(): {
     getResult: () => null,
     advancePhase: () => undefined,
     runAITurn: () => undefined,
-    getAvailableActions: () => ({ validMoves: [], validTargets: [] }),
+    getAvailableActions: () => ({ validTargets: [] }),
     concede: () => undefined,
   };
   return { session: fake, calls };
