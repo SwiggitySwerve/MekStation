@@ -1,7 +1,7 @@
 /**
  * The pure model of the flight orders panel and of the flight path on the map.
  * What may be flown, rolled for and struck is always asked of the engine
- * (`planFlight`, `aerospaceControlChecks`, `aircraftNewRound`,
+ * (`planFlight`, `strainChecks`, `aerospaceControlChecks`, `aircraftNewRound`,
  * `flightAttackBlockedReason`); nothing here repeats a flight rule.
  */
 import type { IAircraftOrders } from '@/utils/gameplay/aerospace/flightState';
@@ -37,6 +37,7 @@ import {
   planFlight,
   straightOnOrders,
 } from '@/utils/gameplay/aerospace/flightState';
+import { strainChecks } from '@/utils/gameplay/aerospace/flightStrain';
 import { isAirborneGameUnit } from '@/utils/gameplay/groundToGround';
 import { isInBounds } from '@/utils/gameplay/hexGrid';
 import { hexDistance, hexEquals, hexNeighbor } from '@/utils/gameplay/hexMath';
@@ -221,6 +222,8 @@ export interface IFlightSummary {
   readonly fuel: { readonly burnt: number; readonly held: number } | null;
   /** What the End phase will roll for because of this flight. */
   readonly controlRolls: readonly string[];
+  /** What is rolled for during the flight, for the thrust in one hex. */
+  readonly strainRolls: readonly string[];
   readonly leftMap: boolean;
   /** Null when it stays over the map or does not come back. */
   readonly returnTurn: number | null;
@@ -301,6 +304,9 @@ export function flightPlan(
         [],
         () => 6,
       ).map(({ reason }) => reason),
+      strainRolls: strainChecks(flown, flight.thrustByHex).map(
+        ({ reason }) => reason,
+      ),
       leftMap: flight.leftMap,
       returnTurn:
         flight.leftMap && !orders.leaveForGood

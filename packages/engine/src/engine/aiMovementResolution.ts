@@ -296,12 +296,15 @@ export function executeAuthoritativeAIMovement(
 ): IGameSession {
   const { grid, unitId, unit, capability } = input;
   if (isInFlight(unit)) {
+    const d6Roller = input.d6Roller ?? missingDiceRoller;
     const orders = chooseAIFlight(input.session, unitId, grid);
-    const flown = orders && flyAircraft(input.session, unitId, orders, grid);
+    const flown =
+      orders && flyAircraft(input.session, unitId, orders, grid, d6Roller);
     return lockMovementOrFlyOn(
       flown?.ok ? flown.log : input.session,
       unitId,
       grid,
+      d6Roller,
     );
   }
   if (shouldClearRotaryJams(unit, input.weaponsByUnit.get(unitId) ?? [])) {

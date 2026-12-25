@@ -812,6 +812,7 @@ export class InteractiveSession
         unitId,
         orders,
         this.getGrid(),
+        this.d6Roller ?? (() => this.random.nextInt(6) + 1),
       ),
     );
     tryFinalizeAndPublishInteractiveSession(this.runtimeContext);
@@ -1129,7 +1130,12 @@ export class InteractiveSession
     const { phase } = this.session.currentState;
     const flown =
       phase === GamePhase.Movement
-        ? flyStraightOn(this.session, unitId, this.getGrid())
+        ? flyStraightOn(
+            this.session,
+            unitId,
+            this.getGrid(),
+            this.d6Roller ?? (() => this.random.nextInt(6) + 1),
+          )
         : this.session;
     this.runtimeContext.setSession(passPhaseActivation(flown, unitId));
   };

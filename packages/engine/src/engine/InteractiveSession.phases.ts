@@ -179,7 +179,12 @@ export function advanceInteractiveSessionPhase(
     // Lock any units that haven't been locked yet
     if (!sequencedTurns)
       session = lockStragglers(session, (board, unitId) =>
-        lockMovementOrFlyOn(board, unitId, context.grid?.()),
+        lockMovementOrFlyOn(
+          board,
+          unitId,
+          context.grid?.(),
+          context.d6RollerForResolvers() ?? missingDiceRoller,
+        ),
       );
     // Swarmed units that jumped or dropped may be rid of their squads.
     session = resolveSwarmsAfterMovement(session, {

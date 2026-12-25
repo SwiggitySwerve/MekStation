@@ -67,6 +67,9 @@ export enum PSRTrigger {
   ControlledSideslip = 'controlled_sideslip',
   FlankingAndTurning = 'flanking_and_turning',
   OutOfControl = 'out_of_control',
+  // An aircraft's thrust in one hex, on its structure and on its pilot
+  StructuralStress = 'structural_stress',
+  GForces = 'g_forces',
 
   // Collapse/failure triggers
   BuildingCollapse = 'building_collapse',

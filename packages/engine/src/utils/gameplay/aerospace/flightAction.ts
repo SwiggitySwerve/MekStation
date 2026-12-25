@@ -1,12 +1,14 @@
 /**
  * The move of an aircraft in the air, for a player, the computer and the
- * simulator alike. Its rolls come in the End phase (gameSessionControlRolls).
+ * simulator alike. Hard flying is rolled for at once (flightStrain), the rest
+ * in the End phase (gameSessionControlRolls).
  */
 import type { IBombLoad, IHexGrid, IUnitGameState } from '@/types/gameplay';
 import type { ICombatLog } from '@/types/gameplay/GameSessionStateTypes';
 
 import { MovementType } from '@/types/gameplay';
 
+import type { D6Roller } from '../diceTypes';
 import type { IFlight } from './flight';
 
 import { createMovementDeclaredEvent } from '../gameEvents/movementDeclared';
@@ -21,24 +23,26 @@ import {
   straightOnOrders,
   type IAircraftOrders,
 } from './flightState';
+import { appendFlightStrain } from './flightStrain';
 
 export type FlownLog<Log> =
   | { readonly ok: true; readonly log: Log }
   | { readonly ok: false; readonly reason: string };
 
-/** The recorded move of a planned flight. */
+/** The recorded move of a planned flight, and what it did to the aircraft. */
 function appendFlight<Log extends ICombatLog>(
   log: Log,
   unitId: string,
   flight: IFlight,
   orders: IAircraftOrders,
+  d6Roller: D6Roller,
 ): Log {
   const { path, facings } = flight;
   const [from] = path;
   const to = path.at(-1);
   const facing = facings.at(-1);
   if (!from || !to || facing === undefined) return log;
-  return appendEvent(
+  const flown = appendEvent(
     log,
     createMovementDeclaredEvent({
       gameId: log.id,
@@ -58,6 +62,7 @@ function appendFlight<Log extends ICombatLog>(
       },
     }),
   );
+  return appendFlightStrain(flown, unitId, flight.thrustByHex, d6Roller);
 }
 
 /** Fly `unitId` by `orders`, or say why it cannot. */
@@ -66,13 +71,17 @@ export function flyAircraft<Log extends ICombatLog>(
   unitId: string,
   orders: IAircraftOrders,
   grid: IHexGrid,
+  d6Roller: D6Roller,
 ): FlownLog<Log> {
   const unit = log.currentState.units[unitId];
   if (!unit) return { ok: false, reason: 'Unknown unit' };
   if (hasFlown(unit)) return { ok: false, reason: 'It has flown this turn' };
   const planned = planFlight(unit, orders, grid);
   return planned.ok
-    ? { ok: true, log: appendFlight(log, unitId, planned.flight, orders) }
+    ? {
+        ok: true,
+        log: appendFlight(log, unitId, planned.flight, orders, d6Roller),
+      }
     : planned;
 }
 
@@ -94,12 +103,19 @@ export function flyStraightOn<Log extends ICombatLog>(
   log: Log,
   unitId: string,
   grid: IHexGrid,
+  d6Roller: D6Roller,
 ): Log {
   const unit = log.currentState.units[unitId];
   if (!unit || !isInFlight(unit) || isOffMap(unit) || hasFlown(unit))
     return log;
   if (aircraftSitsOut(unit, log.currentState.phase)) return log;
-  const flown = flyAircraft(log, unitId, straightOnOrders(unit, grid), grid);
+  const flown = flyAircraft(
+    log,
+    unitId,
+    straightOnOrders(unit, grid),
+    grid,
+    d6Roller,
+  );
   return flown.ok ? flown.log : log;
 }
 
@@ -108,13 +124,13 @@ export function flyByComputer<Log extends ICombatLog>(
   log: Log,
   unitId: string,
   enemies: readonly IUnitGameState[],
-  grid: IHexGrid,
+  { d6Roller, grid }: { readonly d6Roller: D6Roller; readonly grid: IHexGrid },
   /** What it takes aboard before its first flight. */
   bombs?: IBombLoad,
 ): Log {
   const unit = log.currentState.units[unitId];
   if (!unit || aircraftSitsOut(unit, log.currentState.phase)) return log;
   const orders = chooseFlight(unit, enemies, grid, bombs);
-  const flown = orders && flyAircraft(log, unitId, orders, grid);
-  return flown?.ok ? flown.log : flyStraightOn(log, unitId, grid);
+  const flown = orders && flyAircraft(log, unitId, orders, grid, d6Roller);
+  return flown?.ok ? flown.log : flyStraightOn(log, unitId, grid, d6Roller);
 }

@@ -1,5 +1,6 @@
 import type { IGameSession, IHexGrid } from '@/types/gameplay';
 import type { IAircraftOrders } from '@/utils/gameplay/aerospace/flightState';
+import type { D6Roller } from '@/utils/gameplay/diceTypes';
 
 import { MovementType } from '@/types/gameplay';
 import {
@@ -18,10 +19,11 @@ export function applyInteractiveSessionFlight(
   unitId: string,
   orders: IAircraftOrders,
   grid: IHexGrid,
+  d6Roller: D6Roller,
 ): IGameSession {
   const unit = session.currentState.units[unitId];
   if (!unit || isActivationComplete(unit)) return session;
-  const flown = flyAircraft(session, unitId, orders, grid);
+  const flown = flyAircraft(session, unitId, orders, grid, d6Roller);
   if (flown.ok) return lockMovement(flown.log, unitId);
   return appendInteractiveMovementInvalid({
     session,
@@ -45,10 +47,11 @@ export function lockMovementOrFlyOn(
   session: IGameSession,
   unitId: string,
   grid: IHexGrid | undefined,
+  d6Roller: D6Roller,
 ): IGameSession {
   const flown =
     grid && isInFlight(session.currentState.units[unitId])
-      ? flyStraightOn(session, unitId, grid)
+      ? flyStraightOn(session, unitId, grid, d6Roller)
       : session;
   return lockMovement(flown, unitId);
 }
