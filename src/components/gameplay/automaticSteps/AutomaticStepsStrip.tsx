@@ -6,6 +6,7 @@ import React, { useId, useLayoutEffect, useMemo, useState } from 'react';
 
 import { AppIcon } from '@/components/ui/AppIcon';
 import { LogHeading } from '@/components/ui/Log';
+import { KindSign } from '@/components/ui/LogKind';
 import { useTacticalSettingsStore } from '@/stores/useTacticalSettingsStore';
 import { plural } from '@/utils/formatting/plural';
 
@@ -17,6 +18,41 @@ import { getPhaseDisplayName } from '../EventLogDisplay.helpers';
 
 const BUTTON =
   'text-tactical-text hover:bg-tactical-surface-hover focus-visible:outline-tactical-primary min-h-11 min-w-11 rounded-md px-3 text-xs font-semibold focus-visible:outline-2';
+
+/** One stop reason, "name: what", with the icon of a standard "what". The name
+ * is never read for words. */
+function StopReason({
+  reason,
+}: {
+  readonly reason: string;
+}): React.ReactElement {
+  const cut = reason.lastIndexOf(': ') + 2;
+  const name = reason.slice(0, cut);
+  const what = reason.slice(cut);
+  if (what === 'Unit destroyed')
+    return (
+      <>
+        {name}
+        <KindSign kind="destroyed" word={what} />
+      </>
+    );
+  if (what === 'Pilot wounded')
+    return (
+      <>
+        {name}
+        <KindSign kind="wounded" word={what} />
+      </>
+    );
+  if (what.endsWith(' lost'))
+    return (
+      <>
+        {name}
+        {what.slice(0, -' lost'.length)}{' '}
+        <KindSign kind="destroyed" word="lost" />
+      </>
+    );
+  return <>{reason}</>;
+}
 
 export function AutomaticStepsStrip({
   steps,
@@ -81,7 +117,9 @@ export function AutomaticStepsStrip({
             </p>
             <ul>
               {stoppedBy.map((reason) => (
-                <li key={reason}>{reason}</li>
+                <li key={reason}>
+                  <StopReason reason={reason} />
+                </li>
               ))}
             </ul>
           </div>

@@ -1,6 +1,7 @@
 import type { CriticalSlotManifest } from '@/utils/gameplay/criticalHitResolution';
 
 import { getHeatMovementPenalty } from '@/constants/heat';
+import { chooseAIBombs } from '@/engine/aiBombing';
 import {
   type Facing,
   GameEventType,
@@ -101,8 +102,9 @@ export function runMovementUnitTurn(
     const enemies = Object.values(currentState.units).filter(
       ({ side }) => side !== unit?.side,
     );
+    const bombs = chooseAIBombs({ currentState }, unit);
     return applyRunnerCombatLog(currentState, options, unitId, (log) =>
-      flyByComputer(log, unitId, enemies, options.grid).events.slice(
+      flyByComputer(log, unitId, enemies, options.grid, bombs).events.slice(
         log.events.length,
       ),
     );

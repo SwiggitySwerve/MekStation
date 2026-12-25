@@ -11,6 +11,7 @@ import React, { useState } from 'react';
 import { useStore } from 'zustand';
 
 import { CampaignRow } from '@/components/campaign/CampaignRow';
+import { HostOnly } from '@/components/campaign/coop/HostOnly';
 import { Button, buttonClasses, Notice } from '@/components/ui';
 import {
   hasCrewTrade,
@@ -99,27 +100,32 @@ export function CrewAssignmentPanel({
           {currentSeats && (
             <p className="text-text-theme-secondary text-sm">{currentSeats}</p>
           )}
-          <Button
-            variant="secondary"
-            onClick={() =>
-              setError(unassignCampaignPilot(pilotId).reason ?? null)
-            }
-            data-testid="unassign-button"
-          >
-            Unassign
-          </Button>
-          {crewHref && (
-            <Link
-              prefetch={false}
-              href={crewHref}
-              className={`${buttonClasses('primary')} ml-2`}
+          <HostOnly to="assign pilots">
+            <Button
+              variant="secondary"
+              onClick={() =>
+                setError(unassignCampaignPilot(pilotId).reason ?? null)
+              }
+              data-testid="unassign-button"
             >
-              Manage Crew
-            </Link>
-          )}
+              Unassign
+            </Button>
+            {crewHref && (
+              <Link
+                prefetch={false}
+                href={crewHref}
+                className={`${buttonClasses('primary')} ml-2`}
+              >
+                Manage Crew
+              </Link>
+            )}
+          </HostOnly>
         </div>
       ) : (
-        <p className="text-text-theme-secondary text-sm">Unassigned</p>
+        <>
+          <p className="text-text-theme-secondary text-sm">Unassigned</p>
+          <HostOnly to="assign pilots" />
+        </>
       )}
       {survivor && (
         <p className="text-text-theme-secondary text-sm">
@@ -148,19 +154,21 @@ export function CrewAssignmentPanel({
                   title={unit.unitName}
                   facts={unit.seats && <span>{unit.seats}</span>}
                   actions={
-                    <Button
-                      variant="primary"
-                      aria-label={`Assign to ${unit.unitName}`}
-                      onClick={() =>
-                        setError(
-                          assignCampaignPilot(unit.unitId, pilotId).reason ??
-                            null,
-                        )
-                      }
-                      data-testid={`assign-button-${unit.unitId}`}
-                    >
-                      Assign
-                    </Button>
+                    <HostOnly>
+                      <Button
+                        variant="primary"
+                        aria-label={`Assign to ${unit.unitName}`}
+                        onClick={() =>
+                          setError(
+                            assignCampaignPilot(unit.unitId, pilotId).reason ??
+                              null,
+                          )
+                        }
+                        data-testid={`assign-button-${unit.unitId}`}
+                      >
+                        Assign
+                      </Button>
+                    </HostOnly>
                   }
                 />
               ))}

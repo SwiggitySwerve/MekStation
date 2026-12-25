@@ -4,6 +4,7 @@
  */
 import type { MissionReadinessUnitStatus } from '@/lib/campaign/readiness/selectUnitReadiness';
 import type {
+  ISoloEditedBattle,
   ISoloOperationDesk,
   ISoloRosterUnit,
   SoloOperation,
@@ -16,6 +17,7 @@ import {
 } from '@/constants/scenario/battleConditions';
 import { soloDeploymentCapacityError } from '@/lib/campaign/battle/soloDeploymentCapacity';
 import { representativeUnitByRef } from '@/lib/campaign/wizard/representativeUnits';
+import { victoryConditionLabel } from '@/lib/encounters/victoryConditionLabel';
 import {
   battleMissionNamed,
   BATTLE_MISSIONS,
@@ -27,7 +29,10 @@ import {
   battleRadiusSchema,
   battleTurnLimitSchema,
 } from '@/types/gameplay/BattleLimits';
-import { minefieldSettingOf } from '@/utils/gameplay/minefields/minefieldSetting';
+import {
+  minefieldSettingOf,
+  type IMinefieldSetting,
+} from '@/utils/gameplay/minefields/minefieldSetting';
 
 export type SoloPrepareInput = Omit<SoloOperation, 'expected' | 'commandId'>;
 
@@ -140,6 +145,35 @@ export function objectiveLabel({
   return customObjective
     ? `${CUSTOM_LABEL}: ${customObjective}`
     : (battleMissionNamed(mission)?.label ?? DESTROY_ALL);
+}
+
+/** What the battle under review is now: as proposed, or as edited since. */
+export function reviewedBattle(
+  settings: SoloOperation,
+  edited?: ISoloEditedBattle,
+): Pick<SoloOperation, 'radius' | 'terrain' | 'conditions'> & {
+  readonly minefields?: IMinefieldSetting | null;
+  readonly mapName?: string;
+  readonly objective: string;
+  readonly turnLimit?: number;
+} {
+  if (!edited) return { ...settings, objective: objectiveLabel(settings) };
+  const { mapConfig, mapName, victoryConditions } = edited;
+  const limit = ({ type }: { type: VictoryConditionType }) =>
+    type === VictoryConditionType.TurnLimit;
+  return {
+    ...mapConfig,
+    mapName,
+    turnLimit: victoryConditions.find(limit)?.turnLimit,
+    objective: victoryConditions
+      .filter((condition) => !limit(condition))
+      .map((condition) =>
+        condition.type === VictoryConditionType.Custom && condition.description
+          ? objectiveLabel({ customObjective: condition.description })
+          : victoryConditionLabel(condition),
+      )
+      .join(', '),
+  };
 }
 
 /** Whether a custom objective was chosen but not described. */

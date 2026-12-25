@@ -113,6 +113,23 @@ it('queues represented terrain and building PSR fallout for domino displacement 
       reasonCode: PSRTrigger.EnteringRubble,
     }),
   );
+  // The last one goes through the building's wall.
+  expect(
+    events
+      .filter((event) => event.type === GameEventType.PSRResolved)
+      .map((event) => event.payload),
+  ).toContainEqual(
+    expect.objectContaining({
+      unitId: 'domino-tail',
+      reasonCode: PSRTrigger.EnteringBuilding,
+    }),
+  );
+  expect(events).toContainEqual(
+    expect.objectContaining({
+      type: GameEventType.TerrainChanged,
+      payload: expect.objectContaining({ hex: { q: 1, r: 3 } }),
+    }),
+  );
   // The ground floor of a building carries any load.
   expect(physicalPsrPayloads).not.toContainEqual(
     expect.objectContaining({

@@ -94,7 +94,7 @@ function baseDays(type: string, severity: number): number {
 function advancedInjury(
   type: string,
   location: string,
-  { id, date, abilities, random }: INewInjury,
+  { id, date, abilities, toughness, random }: INewInjury,
   severity = 1,
 ): IInjury {
   const extra = type === 'Laceration' ? roll1d6(random) : 0;
@@ -102,6 +102,7 @@ function advancedInjury(
     baseDays(type, severity) + extra,
     abilities,
     random,
+    toughness,
   );
   let percent = 100;
   const swing = percentile(random);
@@ -109,7 +110,9 @@ function advancedInjury(
   const time = first + (EXTRA_DIE.has(type) ? roll1d6(random) : 0);
   const days = Math.max(
     1,
-    Math.round((time * percent * abilityTimePercent(abilities)) / 10_000),
+    Math.round(
+      (time * percent * abilityTimePercent(abilities, toughness)) / 10_000,
+    ),
   );
   const permanent = PERMANENT.has(type);
   return {

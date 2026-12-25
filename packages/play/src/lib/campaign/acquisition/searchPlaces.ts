@@ -24,6 +24,15 @@ const isExtinct = (
   isUnobtainable(campaign, partId, availability, date.getUTCFullYear()) ||
   isOutOfUse(campaign, partId, date.getUTCFullYear());
 
+/** The campaign's options leave the part out of every search on this day. */
+export const isBarredAsExtinct = (
+  campaign: ICampaign,
+  request: IAcquisitionRequest,
+  date: Date,
+): boolean =>
+  Boolean(campaign.options.noExtinctParts) &&
+  isExtinct(campaign, request, date);
+
 /** GrayMonday.java:207-211: the twelve months after the day it begins. */
 function isGrayMonday(date: Date): boolean {
   const { year, month, day } = GRAY_MONDAY.START;
@@ -73,13 +82,13 @@ function campaignModifiers(
   request: IAcquisitionRequest,
   date: Date,
 ): readonly IAcquisitionModifier[] {
-  const { noExtinctParts, simulateGrayMonday } = campaign.options;
+  const { simulateGrayMonday } = campaign.options;
   const contract = campaign.options.restrictPartsByMission
     ? contractPartModifier(campaign)
     : 0;
   return [
     ...(contract ? [{ name: 'Running Contract', value: contract }] : []),
-    ...(noExtinctParts && isExtinct(campaign, request, date)
+    ...(isBarredAsExtinct(campaign, request, date)
       ? [{ name: 'Extinct', value: IMPOSSIBLE }]
       : []),
     ...(simulateGrayMonday && isGrayMonday(date)

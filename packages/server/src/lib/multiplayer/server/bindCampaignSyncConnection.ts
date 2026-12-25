@@ -602,8 +602,11 @@ async function dispatchCampaignEnvelope({
       // Refuse before dispatch so a proposal cannot commit into a rebuilding
       // stream.
       if (
-        refusedWhileCampaignRebuilding(entry.campaignId, matchId, (message) =>
-          send(socket, message),
+        refusedWhileCampaignRebuilding(
+          entry.campaignId,
+          matchId,
+          (message) => send(socket, message),
+          readStringField(envelope.proposal, 'proposalId') ?? undefined,
         )
       ) {
         return;

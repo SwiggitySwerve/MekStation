@@ -26,6 +26,7 @@ import type {
 
 import { MAX_WOUNDS } from '@/constants/PilotConstants';
 import { readDeltaExitReason } from '@/lib/battle-session/outcome/deltaExitReason';
+import { lostBattleIds } from '@/types/campaign/BattleCorrection';
 import {
   CombatEndReason,
   PilotFinalStatus,
@@ -259,6 +260,22 @@ function openSince(
 }
 
 /**
+ * The battles that stop counting, when `current` goes back to `saved` and the
+ * battles `counted` count again. One an earlier correction lost is among them:
+ * its result must still find the campaign closed to it.
+ */
+export function battlesGone(
+  saved: SerializedCampaignBody,
+  current: SerializedCampaignBody,
+  counted: readonly string[],
+): readonly string[] {
+  return [
+    ...newlyCountedBattles(saved, current),
+    ...openSince(saved, current),
+  ].filter((id) => !counted.includes(id));
+}
+
+/**
  * What going from `current` back to `saved` takes away, when the battles
  * `counted` (the corrected one, `matchId`, among them) count again.
  */
@@ -268,7 +285,7 @@ export function battleCorrectionLoss(
   counted: readonly string[],
   matchId: string,
 ): IBattleCorrectionLoss {
-  const again = new Set(counted);
+  const lostBefore = new Set(lostBattleIds(current));
   const names = <T>(
     now: readonly T[] | undefined,
     then: readonly T[] | undefined,
@@ -282,10 +299,9 @@ export function battleCorrectionLoss(
   return {
     backTo: saved.currentDate,
     from: current.currentDate,
-    battleIds: [
-      ...newlyCountedBattles(saved, current),
-      ...openSince(saved, current),
-    ].filter((id) => !again.has(id)),
+    battleIds: battlesGone(saved, current, counted).filter(
+      (id) => !lostBefore.has(id),
+    ),
     recountedBattleIds: counted.filter((id) => id !== matchId),
     balanceChange: saved.finances.balance - current.finances.balance,
     transactions: current.finances.transactions.filter(
@@ -392,7 +408,7 @@ export function campaignBeforeBattle(input: {
     ...(current.coopSession && { coopSession: current.coopSession }),
     processedBattleIds: [
       ...(saved.processedBattleIds ?? []),
-      ...lost.battleIds,
+      ...battlesGone(saved, current, counted),
     ],
     pendingBattleOutcomes: [
       ...waitingAgain.outcomes,

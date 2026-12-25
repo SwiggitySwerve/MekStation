@@ -8,6 +8,7 @@ import {
 } from '@/lib/campaign/authority/soloAuthority';
 import { saveSoloProgress } from '@/lib/campaign/authority/soloProgress';
 import { crewOf } from '@/lib/campaign/personnel/pilotSeats';
+import { toughnessScore } from '@/lib/campaign/personnel/toughness';
 import { getPilotRepository } from '@/services/pilots/PilotRepository';
 import { CampaignPilotStatus } from '@/types/campaign/CampaignPilotStatus';
 import { GameSide } from '@/types/gameplay';
@@ -33,8 +34,15 @@ it('fights with the crew and credits each of them once', async () => {
     const { body } = source.record;
     const roster = body.rosterProjection!;
     const [driver] = roster.pilots;
+    // The driver has a Toughness score of 1, so the search is for a seed.
+    const options = { ...body.options, useToughness: true };
+    let rngSeed = 0;
+    while (toughnessScore({ ...body, options, rngSeed }, pilotId) !== 1)
+      rngSeed += 1;
     saveSoloProgress(db, access, source, {
       ...body,
+      options,
+      rngSeed,
       rosterProjection: {
         ...roster,
         units: roster.units.map((unit) => ({ ...unit, crewIds: [mate] })),
@@ -59,7 +67,12 @@ it('fights with the crew and credits each of them once', async () => {
   // Gunnery 2 and 6 average to 4; the driver alone would shoot at 2.
   expect(
     opened.session.units.find((unit) => unit.side === GameSide.Player),
-  ).toMatchObject({ pilotRef: pilotId, gunnery: 4, piloting: 4 });
+  ).toMatchObject({
+    pilotRef: pilotId,
+    gunnery: 4,
+    piloting: 4,
+    pilotToughness: 1,
+  });
   const { id } = opened.session;
   simulateSoloBattle(access, id, opened.session.events.length);
   const receipt = applySoloBattle(access, id);

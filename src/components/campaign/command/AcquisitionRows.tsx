@@ -6,7 +6,9 @@ import type { IAcquisitionRequest } from '@/types/campaign/acquisition/acquisiti
 import type { IPartsInventoryItem } from '@/types/campaign/PartsInventory';
 
 import { CampaignFact, CampaignRow } from '@/components/campaign/CampaignRow';
+import { HostOnly } from '@/components/campaign/coop/HostOnly';
 import { Badge, Button } from '@/components/ui';
+import { KindSign, type LogKind } from '@/components/ui/LogKind';
 import { displayPartNames } from '@/lib/campaign/repair/partDisplayName';
 import { formatCBills } from '@/types/campaign/Money';
 
@@ -17,6 +19,25 @@ const STATUS_VARIANT = {
   pending: 'slate',
   rolling: 'amber',
 } as const;
+
+const STATUS_KIND: Readonly<Record<keyof typeof STATUS_VARIANT, LogKind>> = {
+  delivered: 'delivered',
+  failed: 'failed',
+  in_transit: 'travel',
+  pending: 'ordered',
+  rolling: 'roll',
+};
+
+/** How an order stands, as its icon; a status of another version as text. */
+function StatusSign({
+  status,
+}: {
+  readonly status: IAcquisitionRequest['status'];
+}): React.ReactElement {
+  const word = status.replace('_', ' ');
+  const kind: LogKind | undefined = STATUS_KIND[status];
+  return kind ? <KindSign kind={kind} word={word} /> : <>{word}</>;
+}
 
 function formatDate(value: string): string {
   return new Date(value).toISOString().slice(0, 10);
@@ -84,10 +105,9 @@ export function AcquisitionRequestRow({
         <>
           <Badge
             variant={STATUS_VARIANT[request.status] ?? 'slate'}
-            className="capitalize"
             data-testid={`acquisition-status-${request.id}`}
           >
-            {request.status.replace('_', ' ')}
+            <StatusSign status={request.status} />
           </Badge>
           {request.price && request.status !== 'delivered' ? (
             <span
@@ -97,19 +117,21 @@ export function AcquisitionRequestRow({
               Refund: {formatCBills(refundOf(request.price))}
             </span>
           ) : null}
-          <Button
-            type="button"
-            variant="ghost"
-            aria-describedby={
-              request.price && request.status !== 'delivered'
-                ? `acquisition-refund-${request.id}`
-                : undefined
-            }
-            onClick={() => onRemove(request.id)}
-            data-testid={`acquisition-remove-${request.id}`}
-          >
-            {request.status === 'delivered' ? 'Remove' : 'Cancel Order'}
-          </Button>
+          <HostOnly>
+            <Button
+              type="button"
+              variant="ghost"
+              aria-describedby={
+                request.price && request.status !== 'delivered'
+                  ? `acquisition-refund-${request.id}`
+                  : undefined
+              }
+              onClick={() => onRemove(request.id)}
+              data-testid={`acquisition-remove-${request.id}`}
+            >
+              {request.status === 'delivered' ? 'Remove' : 'Cancel Order'}
+            </Button>
+          </HostOnly>
         </>
       }
     >
