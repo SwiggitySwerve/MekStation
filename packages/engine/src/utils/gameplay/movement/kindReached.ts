@@ -41,12 +41,14 @@ function countedAs(
   from: MovementType,
   to: MovementType,
   hexesMoved: number,
-  { capability }: IMovePricing,
+  { unit, capability }: IMovePricing,
 ): Counted {
   if (from === to) return {};
+  // A QuadVee on its tracks makes no heat (QuadVee.java:321-343).
+  const mover = capability && maxMPNow(unit, capability).legs;
   const heatChange =
-    calculateMovementHeat(to, hexesMoved, capability) -
-    calculateMovementHeat(from, hexesMoved, capability);
+    calculateMovementHeat(to, hexesMoved, mover) -
+    calculateMovementHeat(from, hexesMoved, mover);
   return { movementType: to, ...(heatChange !== 0 ? { heatChange } : {}) };
 }
 

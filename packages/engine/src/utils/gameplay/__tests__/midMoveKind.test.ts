@@ -35,6 +35,7 @@ import {
 } from '@/utils/gameplay/gameSession';
 import { deriveState } from '@/utils/gameplay/gameState';
 import { declaredMovementHeatForUnit } from '@/utils/gameplay/movement/declaredHeat';
+import { countedWhenStopped } from '@/utils/gameplay/movement/kindReached';
 import { movementAsMade } from '@/utils/gameplay/movement/movementAsMade';
 
 const RUBBLE = JSON.stringify([{ type: TerrainType.Rubble, level: 1 }]);
@@ -254,6 +255,29 @@ describe('a move cut short by a fall', () => {
     expect(simulated.units.m1!.movementThisTurn).toBe(MovementType.Walk);
     expect(heatOf(live)).toBe(1);
     expect(declaredMovementHeatForUnit(events, 'm1')).toBe(1);
+  });
+
+  it('takes no heat off a QuadVee on its tracks, which makes none', () => {
+    const { session } = run({ rubbleAt: 1 });
+    const pricing = {
+      unit: { ...m1(session), conversionMode: 'tracked' as const },
+      capability: {
+        walkMP: 4,
+        runMP: 6,
+        jumpMP: 0,
+        movementHeatProfile: 'mek' as const,
+        unitHeightProfile: { kind: 'quadvee' as const, standingHeight: 1 },
+      },
+    };
+
+    // MegaMek 48fcb2f64 QuadVee.java:321-334.
+    expect(
+      countedWhenStopped(
+        { movementType: MovementType.Run, mpUsed: 6 },
+        { mpSpent: 2, hexesMoved: 1 },
+        pricing,
+      ),
+    ).toEqual({ movementType: MovementType.Walk });
   });
 
   it('measures the walk MP with the heat from before the order', () => {
