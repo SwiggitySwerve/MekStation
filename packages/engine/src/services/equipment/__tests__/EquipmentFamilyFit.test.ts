@@ -119,6 +119,29 @@ it.each([
   expect(offeredTo(id, true)).toEqual(families);
 });
 
+// The catalog's own special rounds: no MegaMek name leads to these ids.
+it.each([
+  'ac-2-ap-ammo',
+  'ac-5-ap-ammo',
+  'ac-2-precision-ammo',
+  'lb-2-x-ammo',
+  'lb-5-x-ammo',
+  'lrm-fragmentation-ammo',
+  'lrm-swarm-ammo',
+  'lrm-thunder-ammo',
+  'srm-fragmentation-ammo',
+  'srm-inferno-ammo',
+  'srm-tandem-charge-ammo',
+])('offers the special round %s to no aerospace unit', (id) => {
+  expect(offeredTo(id, true)).toEqual([
+    BATTLEMECH,
+    PROTOMECH,
+    VEHICLE,
+    VTOL,
+    SUPPORT_VEHICLE,
+  ]);
+});
+
 it('keeps Taser Ammo for battle armor, which carries it in official units', () => {
   expect(offeredTo('taser-ammo-registry', true)).toContain(BATTLE_ARMOR);
 });
