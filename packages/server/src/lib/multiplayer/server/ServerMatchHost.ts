@@ -1334,17 +1334,21 @@ export class ServerMatchHost {
     this.lifecycle.noteInbound(socket);
   };
 
-  /**
-   * The connection answered a ping: what was sent before it arrived. If the
-   * ping had no number and the connection still lacks events, all it was
-   * handed has arrived and no receipt has started its catch-up. With nothing
-   * left to confirm, the last receipt came while the queue still looked full:
-   * the answer starts the catch-up instead. Otherwise the receipts are lost,
-   * and it resumes on a new connection.
-   */
+  /** The connection answered a ping: what was sent before it arrived. */
   notePong = (socket: IMatchSocket, data: unknown): void => {
     this.broadcaster.notePong(socket, data);
-    if (String(data) !== '' || !this.broadcaster.isBehind(socket)) return;
+  };
+
+  /**
+   * The client sent a `Heartbeat`. If it answers ours and the connection
+   * still lacks events, its page has handled all it was handed and no receipt
+   * has started its catch-up. With nothing left to confirm, the last receipt
+   * came while the queue still looked full: the answer starts the catch-up
+   * instead. Otherwise, if that stays so, the receipts are lost, and it
+   * resumes on a new connection.
+   */
+  noteHeartbeat = (socket: IMatchSocket, ts: string): void => {
+    if (!this.broadcaster.claimAnswer(socket, ts)) return;
     const playerId = this.lifecycle
       .attachedSockets()
       .find((attached) => attached.socket === socket)?.playerId;

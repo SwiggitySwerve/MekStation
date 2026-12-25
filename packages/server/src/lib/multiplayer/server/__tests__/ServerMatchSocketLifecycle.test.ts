@@ -196,8 +196,7 @@ describe('ServerMatchSocketLifecycle', () => {
     const pings: string[] = [];
     const socket = Object.assign(makeMockSocket(), {
       bufferedAmount: 0,
-      // Those without a number only ask whether everything has arrived.
-      ping: (data: string) => void (data !== '' && pings.push(data)),
+      ping: (data: string) => void pings.push(data),
     });
     lifecycle.attach(socket, 'p1');
     const chunks = 6;

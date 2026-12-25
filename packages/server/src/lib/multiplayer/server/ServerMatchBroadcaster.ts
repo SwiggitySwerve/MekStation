@@ -12,7 +12,6 @@
 import type { IMatchSocket } from '@/lib/multiplayer/server/ServerMatchSocketTypes';
 import type { IServerMessage } from '@/types/multiplayer/Protocol';
 
-import { HEARTBEAT_INTERVAL_MS } from '@/types/multiplayer/Protocol';
 import { logger } from '@/utils/logger';
 
 /**
@@ -34,8 +33,10 @@ interface IBehind {
   queued: number;
   /** A catch-up is already on its way. */
   catchingUp: boolean;
-  /** How far its viewer had confirmed when `isMute` first saw that, and when. */
-  confirmed?: { readonly through: number; readonly at: number };
+  /** `ts` of the first unanswered `Heartbeat` sent since it fell behind. */
+  asked?: string;
+  /** What it was handed and had confirmed at its last answer: see `isMute`. */
+  answered?: { readonly delivered: number; readonly confirmed: number };
 }
 
 export class ServerMatchBroadcaster {
@@ -125,22 +126,38 @@ export class ServerMatchBroadcaster {
     if (state) state.since = Date.now();
   };
 
+  /** A `Heartbeat` with this `ts` was sent. The answer to it is awaited. */
+  noteHeartbeatSent = (socket: IMatchSocket, ts: string): void => {
+    const state = this.behind.get(socket);
+    if (state) state.asked ??= ts;
+  };
+
   /**
-   * Whether a behind connection confirms nothing although all it was handed
-   * has arrived. Ask when it answers a ping without a number, with the last
-   * number its viewer confirmed. Receipts it had already sent come before the
-   * answer, however slow the link is. It is asked once more half a heartbeat
-   * later, so that a device busy with what arrived has time to confirm it.
+   * Whether this `Heartbeat` of a behind connection answers the one that is
+   * awaited. The page's own code answers, message after message, so it has
+   * then handled all it was handed before. A pong shows only that this
+   * arrived: the browser sends it while the page is busy.
    */
-  isMute = (socket: IMatchSocket, through: number): boolean => {
+  claimAnswer = (socket: IMatchSocket, ts: string): boolean => {
+    const state = this.behind.get(socket);
+    if (state?.asked !== ts) return false;
+    delete state.asked;
+    return true;
+  };
+
+  /**
+   * Whether a behind connection confirms nothing although its page handles
+   * what it is handed. Ask at each answer, with the last number its viewer
+   * confirmed. Receipts the page had sent come before the answer, so true
+   * from the second answer on if nothing was handed or confirmed in between.
+   */
+  isMute = (socket: IMatchSocket, confirmed: number): boolean => {
     const state = this.behind.get(socket);
     if (!state) return false;
-    const wait = HEARTBEAT_INTERVAL_MS / 2;
-    if (state.confirmed?.through === through)
-      return Date.now() - state.confirmed.at >= wait;
-    state.confirmed = { through, at: Date.now() };
-    setTimeout(() => socket.ping?.(''), wait).unref?.();
-    return false;
+    const last = state.answered;
+    const delivered = this.deliveredCursor(socket) ?? -1;
+    state.answered = { delivered, confirmed };
+    return last?.delivered === delivered && last.confirmed === confirmed;
   };
 
   /**
@@ -203,9 +220,6 @@ export class ServerMatchBroadcaster {
     if (this.behind.has(socket)) return false;
     if (isSaturated(socket)) {
       this.fallBehind(socket);
-      // The answer tells when all it was handed has arrived. The heartbeat
-      // asks again, so this ping has no number either: see `isMute`.
-      socket.ping?.('');
       return false;
     }
     return true;

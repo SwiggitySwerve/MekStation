@@ -891,6 +891,28 @@ describe('multiplayer client', () => {
     expect(deliveryAcksOn(f.lastSocket())).toEqual([0, 1]);
   });
 
+  it('sends the heartbeat of the server back after the receipts for what came before it', () => {
+    const f = makeMockSocketFactory();
+    const client = connect(
+      'ws://localhost/x',
+      'm1',
+      { playerId: 'p1', token: 'tok' },
+      { socketFactory: f.factory, reconnect: false },
+    );
+    f.lastSocket().fireOpen();
+    finishReplay(f);
+    f.lastSocket().sentRaw.length = 0;
+
+    liveDeliveredEvent(f, 0, 10, 'evt-0');
+    const ts = '3025-01-01T00:00:00.000Z';
+    f.lastSocket().inject({ kind: 'Heartbeat', matchId: 'm1', ts });
+
+    const sent = f.lastSocket().sentRaw.map((raw) => JSON.parse(raw));
+    expect(sent.map(({ kind }) => kind)).toEqual(['DeliveryAck', 'Heartbeat']);
+    expect(sent[1].ts).toBe(ts);
+    client.close();
+  });
+
   it('does not acknowledge a delivery whose projected reducer fails', () => {
     const f = makeMockSocketFactory();
     const errors: unknown[] = [];
@@ -1818,9 +1840,11 @@ describe('multiplayer client', () => {
         expect(client.lifecycle().pendingIntentCount).toBe(2);
       }
       heartbeat();
-      expect(socket.sentRaw.map((wire) => JSON.parse(wire))).toEqual([
-        original,
-      ]);
+      expect(
+        socket.sentRaw
+          .map((wire) => JSON.parse(wire))
+          .filter(({ kind }) => kind !== 'Heartbeat'),
+      ).toEqual([original]);
       expect(errors).toEqual([]);
       if (finish === 'ack')
         socket.inject({ ...common, kind: 'IntentAck', intentId });

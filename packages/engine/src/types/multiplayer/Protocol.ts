@@ -614,7 +614,9 @@ export const IntentSchema = z.object({
 export type IIntent = z.infer<typeof IntentSchema>;
 
 /**
- * Client and server send independent keepalives every 20 seconds.
+ * Client and server send independent keepalives every 20 seconds. The client
+ * also sends each of the server's back with its `ts`, once it has handled all
+ * that came before it.
  * A caught-up client also uses an inbound heartbeat to retry confirmed
  * orders whose journal publication is pending.
  */

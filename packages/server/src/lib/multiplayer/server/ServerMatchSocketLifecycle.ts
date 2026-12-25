@@ -144,16 +144,15 @@ export class ServerMatchSocketLifecycle {
         return;
       }
       try {
+        const ts = nowIso();
         socket.send(
           JSON.stringify({
             kind: 'Heartbeat',
             matchId: this.deps.matchId,
-            ts: nowIso(),
+            ts,
           }),
         );
-        // The answer shows that all a behind connection was handed arrived.
-        // It is no progress by itself, so it has no number.
-        if (stuckSince !== undefined) socket.ping?.('');
+        this.deps.broadcaster.noteHeartbeatSent(socket, ts);
       } catch {
         // Socket is dead — the next idle check will reap it.
       }
