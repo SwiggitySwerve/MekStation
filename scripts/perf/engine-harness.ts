@@ -74,6 +74,7 @@ interface IArgs {
   readonly freshLogs: boolean;
   readonly seed: number;
   readonly callCounts: boolean;
+  readonly repeats: number;
   readonly allConfigurations: boolean;
   readonly uncheckedAttacks: boolean;
   /** Run only this scenario (a repro command); null runs the whole plan. */
@@ -91,7 +92,7 @@ const DEFAULT_SEED = 20261118;
  */
 const MIN_SAMPLES = 30;
 
-/** Repetitions of each repeated command row (`*-repeat`): MIN_SAMPLES. */
+/** Default repetitions of each repeated command row (`*-repeat`). */
 const COMMAND_REPEATS = MIN_SAMPLES;
 
 /**
@@ -200,6 +201,8 @@ Usage: node --expose-gc --import tsx scripts/perf/engine-harness.ts [options]
   --no-cache           Play every prior log now (10,000 events takes about 11 minutes)
   --fresh-logs         Replay and overwrite cached logs
   --seed=N             Base seed (default 20261118)
+  --repeats=N          Repetitions of each command (default ${COMMAND_REPEATS}; fewer
+                       than ${MIN_SAMPLES} is a trial run, INSUFFICIENT for --check)
   --no-call-counts     Skip the V8 precise-coverage call-count pass
   --all-configurations Pick quad, tripod and LAM BattleMechs too (default: Biped;
                        quads currently fail the replay gate, see the report)
@@ -220,6 +223,7 @@ function parseArgs(argv = process.argv.slice(2)): IArgs {
   let freshLogs = false;
   let seed = DEFAULT_SEED;
   let callCounts = true;
+  let repeats = COMMAND_REPEATS;
   let allConfigurations = false;
   let uncheckedAttacks = false;
   let scenario: string | null = null;
@@ -263,6 +267,11 @@ function parseArgs(argv = process.argv.slice(2)): IArgs {
         if (!Number.isSafeInteger(seed))
           throw new Error('--seed must be an integer');
         break;
+      case '--repeats':
+        repeats = Number(value());
+        if (!Number.isSafeInteger(repeats) || repeats < 0)
+          throw new Error('--repeats must be a whole number');
+        break;
       case '--no-call-counts':
         callCounts = false;
         break;
@@ -293,6 +302,7 @@ function parseArgs(argv = process.argv.slice(2)): IArgs {
     freshLogs,
     seed,
     callCounts,
+    repeats,
     allConfigurations,
     uncheckedAttacks,
     scenario,
@@ -419,6 +429,7 @@ function reproCommand(args: IArgs, scenario: string): string {
   if (args.allConfigurations) parts.push('--all-configurations');
   if (args.uncheckedAttacks) parts.push('--unchecked-attacks');
   if (!args.callCounts) parts.push('--no-call-counts');
+  if (args.repeats !== COMMAND_REPEATS) parts.push(`--repeats=${args.repeats}`);
   if (args.cacheDir === null) parts.push('--no-cache');
   else if (args.cacheDir !== defaultCacheDir())
     parts.push(`--cache-dir=${args.cacheDir}`);
@@ -653,7 +664,7 @@ async function runLog(
       rows,
       countCallsEnabled: args.callCounts,
       uncheckedAttacks: args.uncheckedAttacks,
-      repeats: COMMAND_REPEATS,
+      repeats: args.repeats,
       fork,
     };
     if (gateRefusal) {
@@ -1068,7 +1079,7 @@ async function main(): Promise<number> {
     toleratedUndefinedKeys: {},
     warnings: [],
     minSamplesPerSide: MIN_SAMPLES,
-    commandRepeats: COMMAND_REPEATS,
+    commandRepeats: args.repeats,
   };
   console.log(
     `engine harness: ${args.mode}, seed ${args.seed}, ${commit.slice(0, 9)}, free ${meta.freeMemGbAtStart} GB, gc ${meta.gcExposed}`,

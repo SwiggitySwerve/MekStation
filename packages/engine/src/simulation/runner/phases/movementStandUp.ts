@@ -299,7 +299,10 @@ export function resolveRunnerStandUps(
 }
 
 /** Forget the MP a finished move had used. */
-function endRunnerMovingOn(state: IGameState, unitId: string): IGameState {
+export function endRunnerMovingOn(
+  state: IGameState,
+  unitId: string,
+): IGameState {
   const unit = state.units[unitId];
   if (!unit?.movingOnAfterFall) return state;
   const { movingOnAfterFall: _ended, ...rest } = unit;

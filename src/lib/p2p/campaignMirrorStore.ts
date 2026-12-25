@@ -7,16 +7,9 @@
  * solely by host-broadcast `ICampaignEvent`s through the single
  * `applyCampaignEvent` reducer.
  *
- * The "guest cannot append" contract: any local code path that tries to
- * mutate campaign state on the guest fails loudly with a structured
- * rejection. A guest "spend" button must instead send an
- * `ICampaignIntent` to the host and wait for the resulting broadcast
- * event — CO1 ships the transport; CO2 wires the button.
- *
- * Mirror identification: the campaign is a
- * mirror when a host peer is recorded, a local guest peer is recorded,
- * and they differ. A solo campaign records no host peer and is never a
- * mirror — its local mutations proceed normally.
+ * The store has no action that spends, hires or edits: a guest button
+ * sends an `ICampaignIntent` to the host and waits for the resulting
+ * broadcast event.
  */
 
 import { create } from 'zustand';
@@ -45,90 +38,6 @@ export interface ICampaignMirrorPeers {
   readonly hostPeerId: string;
   /** The local guest peer's id. */
   readonly guestPeerId: string;
-}
-
-/**
- * True when the local peer is the GUEST in a shared campaign — a host
- * peer is recorded, a guest peer is recorded, they differ, and the
- * local peer is the guest. A solo campaign (no peers recorded) returns
- * false, so this helper is safe to call on any campaign.
- */
-export function isCampaignMirror(
-  peers: ICampaignMirrorPeers | null | undefined,
-  localPeerId: string | null | undefined,
-): boolean {
-  if (!peers || !localPeerId) return false;
-  if (!peers.hostPeerId || !peers.guestPeerId) return false;
-  if (peers.hostPeerId === peers.guestPeerId) return false;
-  if (peers.hostPeerId === localPeerId) return false;
-  return peers.guestPeerId === localPeerId;
-}
-
-// =============================================================================
-// Mirror append guard
-// =============================================================================
-
-/**
- * Reasons a campaign mirror rejects a local append/mutation attempt.
- * Stable strings for tests and the guest UI's `peer-rejected` surface.
- */
-export type CampaignMirrorRejection = 'mirror-readonly' | 'no-campaign';
-
-/**
- * Thrown by `assertCampaignMirrorWritable` when a local code path tries
- * to mutate a guest mirror directly. Carries the structured `reason` so
- * a consumer can `try / catch` and surface a `peer-rejected` toast
- * without leaking unstructured strings. The campaign-tier analogue of
- * `MirrorAppendForbiddenError`.
- */
-export class CampaignMirrorForbiddenError extends Error {
-  readonly reason: CampaignMirrorRejection;
-
-  constructor(reason: CampaignMirrorRejection, message?: string) {
-    super(message ?? `Campaign mirror cannot be mutated locally: ${reason}`);
-    this.name = 'CampaignMirrorForbiddenError';
-    this.reason = reason;
-  }
-}
-
-/**
- * Decision helper: returns `null` when the local peer is allowed to
- * mutate campaign state (solo campaign, or the host), or a structured
- * rejection when the mutation would corrupt a guest mirror. Read-only —
- * it does not throw, so the UI can swap a "Spend" button for "Send to
- * host" rather than crash.
- *
- * The campaign-tier analogue of `describeMirrorAppendRejection`.
- */
-export function describeCampaignMirrorRejection(input: {
-  readonly campaign: ICampaignAuthoritativeState | null;
-  readonly peers: ICampaignMirrorPeers | null | undefined;
-  readonly localPeerId: string | null | undefined;
-}): CampaignMirrorRejection | null {
-  if (!input.campaign) return 'no-campaign';
-  if (!isCampaignMirror(input.peers, input.localPeerId)) return null;
-  return 'mirror-readonly';
-}
-
-/**
- * Hard guard for any local campaign-mutation path on a co-op campaign.
- * Call this at the top of a local commit path; it throws
- * `CampaignMirrorForbiddenError` when the campaign is a guest mirror so
- * the mutation fails loudly (spec scenario "Guest-side local mutation
- * is rejected"). A solo campaign passes the guard silently (spec
- * scenario "Solo campaign is not a mirror").
- *
- * The campaign-tier analogue of `assertMirrorAppendForbidden`.
- */
-export function assertCampaignMirrorWritable(input: {
-  readonly campaign: ICampaignAuthoritativeState | null;
-  readonly peers: ICampaignMirrorPeers | null | undefined;
-  readonly localPeerId: string | null | undefined;
-}): void {
-  const reason = describeCampaignMirrorRejection(input);
-  if (reason !== null) {
-    throw new CampaignMirrorForbiddenError(reason);
-  }
 }
 
 // =============================================================================

@@ -187,7 +187,8 @@ export function isLoanPaidOff(loan: ILoan): boolean {
 /**
  * Calculates the default penalty for a loan.
  *
- * Penalty is 10% of the remaining principal balance.
+ * Penalty is 10% of the remaining principal balance. Not connected: the
+ * monthly payment is always booked, so none is ever missed.
  *
  * @param loan - The loan to calculate penalty for
  * @returns Penalty amount as Money

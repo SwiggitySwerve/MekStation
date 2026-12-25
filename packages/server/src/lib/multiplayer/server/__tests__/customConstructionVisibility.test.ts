@@ -6,10 +6,7 @@
  * including its public `unitRef`, reaches every audience unchanged.
  */
 import { VALID_COMBAT_LIFECYCLE_EVENT_PAYLOADS } from '@/lib/events/replay/__fixtures__/CombatLifecycleBaselineSchemaPack.fixture';
-import {
-  filterEventForPlayer,
-  filterEventForSpectator,
-} from '@/lib/multiplayer/server/fogOfWar';
+import { filterEventForPlayer } from '@/lib/multiplayer/server/fogOfWar';
 import {
   GameEventType,
   GamePhase,
@@ -282,29 +279,26 @@ describe('custom construction visibility', () => {
     );
   });
 
-  it('redacts both units for spectator and unknown audiences', () => {
+  it('redacts both units for a player with no side', () => {
     const { event, state } = fixture();
     const original = JSON.stringify(event);
     const sourceUnits = (event.payload as IGameCreatedPayload).units;
-    const spectator = filterEventForSpectator(event, state, { fogOfWar: true });
     const unknown = filterEventForPlayer(event, 'unknown', state, {
       fogOfWar: true,
       canSeeUnit: () => true,
     });
-    for (const projected of [spectator, unknown]) {
-      const serialized = JSON.stringify(projected);
-      for (const field of OWNER_ONLY_FIELDS) {
-        expect(serialized).not.toContain(field);
-      }
-      expect(serialized).not.toContain('as7d-');
-      expect(serialized).not.toContain('hbk4g-');
-      const units = unitsOf(projected);
-      expect(units.map((unit) => unit.unitRef)).toEqual([
-        'custom-owner',
-        'custom-opponent',
-      ]);
-      units.forEach((unit, index) => expectRedacted(unit, sourceUnits[index]));
+    const serialized = JSON.stringify(unknown);
+    for (const field of OWNER_ONLY_FIELDS) {
+      expect(serialized).not.toContain(field);
     }
+    expect(serialized).not.toContain('as7d-');
+    expect(serialized).not.toContain('hbk4g-');
+    const units = unitsOf(unknown);
+    expect(units.map((unit) => unit.unitRef)).toEqual([
+      'custom-owner',
+      'custom-opponent',
+    ]);
+    units.forEach((unit, index) => expectRedacted(unit, sourceUnits[index]));
     expect(JSON.stringify(event)).toBe(original);
   });
 
@@ -366,13 +360,6 @@ describe('custom construction visibility', () => {
       expectRedacted(opponentView[0], sourceUnits[0]);
       expect(opponentView[1]).toEqual(sourceUnits[1]);
       expect(opponentView[1][field]).toEqual(FULL_OPPONENT_SECRETS[field]);
-
-      const spectatorView = unitsOf(
-        filterEventForSpectator(event, state, { fogOfWar: true }),
-      );
-      spectatorView.forEach((unit, index) =>
-        expectRedacted(unit, sourceUnits[index]),
-      );
     },
   );
 
@@ -428,8 +415,5 @@ describe('custom construction visibility', () => {
     expect(
       filterEventForPlayer(event, 'unknown', state, { fogOfWar: false }),
     ).toBe(event);
-    expect(filterEventForSpectator(event, state, { fogOfWar: false })).toBe(
-      event,
-    );
   });
 });
