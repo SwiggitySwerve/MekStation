@@ -174,6 +174,12 @@ export interface IContract extends IMission {
    */
   readonly enemySkill?: number;
 
+  /**
+   * How well equipped the enemy is, F 0 to A* 5; absent on a contract from
+   * before it was rated, whose enemy is an ordinary force.
+   */
+  readonly enemyEquipment?: number;
+
   /** The contract whose success led to this one; absent on any other. */
   readonly followUpOf?: string;
 

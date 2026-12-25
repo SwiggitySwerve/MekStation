@@ -3,7 +3,8 @@
  *
  * Such a day is taken back here although the server may have stored it, and
  * its pilots' awards and battle records with it. The vault is then behind the
- * server, and a pilot saved from it would lose them. So the pilots are read
+ * server, which only adds what a pilot saved from it carries
+ * (updatePilotAddingRecords). So that the page has them too, the pilots are read
  * again once the page holds a later record of the campaign, and before a day is
  * computed on it. When that record is the very save, what the day wrote is put
  * back, sent and announced instead; a pilot never has it twice.

@@ -53,6 +53,44 @@ function matches(record: CampaignRecord, put: CapturedCampaignPut): boolean {
   return comparison.bodyMatches && comparison.savedAtMatches;
 }
 
+/** The write seen outside the page is this request of the page itself. */
+function isWriteOf(
+  write: ContextCampaignWrite,
+  put: CapturedCampaignPut,
+): boolean {
+  return (
+    !write.serviceWorker &&
+    write.method === 'PUT' &&
+    write.url === put.url &&
+    write.postData === put.postData
+  );
+}
+
+/**
+ * The ordinary saves that left just before the flush, at the same base, when
+ * the poll saw the flush stored at base + 1 with its exact body and savedAt.
+ * The server takes one write per base, so it took none of these. They are no
+ * part of the chain. One the stored row could also be stays in it.
+ */
+function savesTheFlushBeat(
+  {
+    puts,
+    before,
+  }: { puts: readonly CapturedCampaignPut[]; before: CampaignRecord },
+  flush: CapturedCampaignPut | undefined,
+  stored: CampaignRecord | undefined,
+): readonly CapturedCampaignPut[] {
+  if (!flush || !stored || putBaseVersion(flush.postData) !== before.version)
+    return [];
+  return puts
+    .slice(0, puts.indexOf(flush))
+    .filter(
+      (put) =>
+        putBaseVersion(put.postData) === before.version &&
+        !matches(stored, put),
+    );
+}
+
 /** Payload dispatches are not receipts. CAS chain inference requires an exact
  * successor for every captured PUT, no duplicate base, no unexplained observed
  * revision, and context/page agreement. Worker writes are kept as potential
@@ -71,8 +109,8 @@ export function classifyUnloadDelivery(input: {
     'expectedDate' | 'expectedMatchId' | 'pagehideMs'
   >;
 }): DeliveryResult {
-  const { puts, before, after, poll, contextWrites } = input;
-  const flushes = puts.filter((put) => put.keepalive);
+  const { before, after, poll } = input;
+  const flushes = input.puts.filter((put) => put.keepalive);
   const flush = flushes.length === 1 ? flushes[0] : undefined;
   const observed = flush
     ? poll?.versions.find(
@@ -80,6 +118,14 @@ export function classifyUnloadDelivery(input: {
           record.version === before.version + 1 && matches(record, flush),
       )
     : undefined;
+  const lost = savesTheFlushBeat(input, flush, observed?.record);
+  const puts = input.puts.filter((put) => !lost.includes(put));
+  const contextWrites = input.contextWrites && [...input.contextWrites];
+  for (const put of lost) {
+    // It may be missing there: a closing page can cut it off on its way.
+    const index = contextWrites?.findIndex((write) => isWriteOf(write, put));
+    if (index !== undefined && index >= 0) contextWrites?.splice(index, 1);
+  }
   const chainVersions = puts.map((_, index) => before.version + index + 1);
   const pollMissedVersions = chainVersions.filter(
     (version) =>
@@ -144,13 +190,7 @@ export function classifyUnloadDelivery(input: {
             carriesEdit &&
             record.version === before.version + 1 &&
             matches(record, put) &&
-            contextWrites?.some(
-              (write) =>
-                !write.serviceWorker &&
-                write.method === 'PUT' &&
-                write.url === put.url &&
-                write.postData === put.postData,
-            ) &&
+            contextWrites?.some((write) => isWriteOf(write, put)) &&
             puts.filter((candidate) => matches(record, candidate)).length === 1
           );
         }),
@@ -173,13 +213,7 @@ export function classifyUnloadDelivery(input: {
   if (contextWrites) {
     const remaining = [...contextWrites];
     for (const put of puts) {
-      const index = remaining.findIndex(
-        (write) =>
-          !write.serviceWorker &&
-          write.method === 'PUT' &&
-          write.url === put.url &&
-          write.postData === put.postData,
-      );
+      const index = remaining.findIndex((write) => isWriteOf(write, put));
       if (index < 0)
         return result(
           'unattributable',

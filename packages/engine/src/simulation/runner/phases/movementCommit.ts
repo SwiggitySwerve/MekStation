@@ -1,6 +1,6 @@
 import type { CriticalSlotManifest } from '@/utils/gameplay/criticalHitResolution';
 
-import { withoutBuildings } from '@/simulation/ai/AIWalls';
+import { boardAsPlanned } from '@/simulation/ai/AIWays';
 import {
   type Facing,
   GameEventType,
@@ -187,7 +187,7 @@ function resolveRunnerLegContext(options: {
   };
 }
 
-/** A leg as planned (see `backwardMove.ts` and `AIWalls.ts`). */
+/** A leg as planned (see `backwardMove.ts` and `AIWays.ts`). */
 function plannedLeg<
   T extends {
     readonly grid: IHexGrid;
@@ -198,9 +198,10 @@ function plannedLeg<
   },
 >(order: T): T {
   const { payload, unit, validationCapability } = order;
-  const leg = payload.avoidsBuildings
-    ? { ...order, grid: withoutBuildings(order.grid, unit.position) }
-    : order;
+  const leg = {
+    ...order,
+    grid: boardAsPlanned(order.grid, unit.position, payload),
+  };
   if (!payload.backward) return leg;
   const { backward: _, ...planned } = payload;
   return {

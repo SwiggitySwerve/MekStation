@@ -234,7 +234,7 @@ describe('GM damage correction', () => {
       /Structure must be .* 1 to .*only an arm or a leg/,
     ],
     [damage('a', 'left_torso', 0, 0), /only an arm or a leg/],
-    [damage('c', VehicleLocation.FRONT, 0, 0), /only an arm or a leg/],
+    [damage('c', VehicleLocation.FRONT, 0, 0), /does not destroy the unit/],
     [damage('a', 'left_arm', 10, 11), /Structure must be/],
     [damage('a', 'turret', 1, 1), /no .*location/],
     [damage('c', VehicleLocation.FRONT, 21, 5), /0 to 20/],
@@ -611,7 +611,7 @@ describe('GM rescue', () => {
   });
 });
 
-async function withObjective() {
+async function withObjective(objectiveType = 'capture') {
   const session = battle();
   const events = session.getSession().events.map((event) =>
     event.type === GameEventType.GameCreated
@@ -623,7 +623,7 @@ async function withObjective() {
               '1,0': {
                 id: 'objective-1',
                 hexKey: '1,0',
-                objectiveType: 'capture',
+                objectiveType,
                 owningSide: 'neutral',
                 controlSide: 'neutral',
                 controlRule: 'sole-occupancy',
@@ -666,6 +666,21 @@ describe('GM objective correction', () => {
     [{ ...marker('player', 1), objectiveId: 'nowhere' }, /no such objective/i],
   ])('refuses %j', async (correction, reason) => {
     expectRefused(await withObjective(), correction, reason);
+  });
+
+  // The attacker of a Defend mission wins with every marker, held or not.
+  it('gives no side the marker that decides the battle', async () => {
+    expectRefused(
+      await withObjective('defend'),
+      marker('player', 0),
+      /would decide the battle/,
+    );
+    const session = await withObjective('defend');
+    session.applyGmCorrection({
+      ...marker('player', 1),
+      controlSide: 'opponent',
+    });
+    expect(session.getState().objectives?.['1,0'].controlSide).toBe('opponent');
   });
 });
 

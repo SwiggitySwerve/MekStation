@@ -71,10 +71,10 @@ describe('a unit aboard another', () => {
     expect(off.units.attacker).toMatchObject({
       position: { q: 3, r: -1 },
       facing: 2,
-      gotOffThisTurn: true,
+      cameOffHost: true,
     });
     const next = then(off, GameEventType.TurnStarted, {}, off.turn + 1);
-    expect(next.units.attacker?.gotOffThisTurn).toBeUndefined();
+    expect(next.units.attacker?.cameOffHost).toBeUndefined();
   });
 
   it('starts a new turn like a unit on the board', () => {

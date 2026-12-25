@@ -2,7 +2,10 @@
 import type { ICampaign } from '@/types/campaign/Campaign';
 import type { IContractBattle } from '@/types/campaign/ContractBattle';
 
-import { factionForceEntries } from '@/constants/scenario/rats/factionForces';
+import {
+  factionForceEntries,
+  loadRatedForces,
+} from '@/constants/scenario/rats/factionForces';
 import { coopMissionMatchConfig } from '@/lib/campaign/coop/coopMissionMatchConfig';
 import { materializeCampaignMissionEncounter } from '@/lib/campaign/encounter/materializeCampaignMissionEncounter';
 import { readyCanonicalCatalog } from '@/lib/campaign/readiness/canonicalCatalogAdmission';
@@ -54,6 +57,7 @@ it.each([
 ])('sizes a %s enemy to %i Battle Value', (enemy, playerBV, playerUnits) => {
   const request = {
     battle: { ...BATTLE, enemy },
+    equipment: undefined,
     playerBV,
     playerUnits,
     seed: 'c',
@@ -81,6 +85,7 @@ it.each([
   for (let game = 0; game < 25; game += 1) {
     const units = selectBattleOpponents({
       battle: { ...BATTLE, enemy },
+      equipment: undefined,
       playerBV: 5200,
       playerUnits: 4,
       seed: `game-${game}`,
@@ -88,6 +93,27 @@ it.each([
     for (const { unitRef } of units)
       expect(built.get(unitRef)).toBeLessThanOrEqual(3025);
   }
+});
+
+it('draws a well equipped enemy from other designs than a poor one', async () => {
+  await loadRatedForces();
+  const met = (equipment: number) => {
+    const fielded = new Set(
+      factionForceEntries('DC', 3052, equipment).map((e) => e.sourceUnitId),
+    );
+    const units = Array.from({ length: 20 }, (_, game) =>
+      selectBattleOpponents({
+        battle: { ...BATTLE, enemy: 'Kurita', offeredOn: '3052-01-01' },
+        equipment,
+        playerBV: 5200,
+        playerUnits: 4,
+        seed: `game-${game}`,
+      }),
+    ).flat();
+    expect(units.filter(({ unitRef }) => !fielded.has(unitRef))).toEqual([]);
+    return units;
+  };
+  expect(met(0)).not.toEqual(met(5));
 });
 
 it.each([
@@ -105,6 +131,7 @@ it('still fields the enemy of a campaign on a date before any unit was built', (
   expect(
     selectBattleOpponents({
       battle: { ...BATTLE, offeredOn: '2026-12-24' },
+      equipment: undefined,
       playerBV: 5200,
       playerUnits: 4,
       seed: 'c',
@@ -116,6 +143,7 @@ it('still fields one unit against a force lighter than any table entry', () => {
   expect(
     selectBattleOpponents({
       battle: { ...BATTLE, enemy: 'Wolf' },
+      equipment: undefined,
       playerBV: 100,
       playerUnits: 1,
       seed: 'c',
