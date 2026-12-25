@@ -13,6 +13,7 @@ import { applyWithdrawalEdgeExits } from '@/utils/gameplay/morale/withdrawalProc
 import type { IAIPlayer } from '../../ai/IAIPlayer';
 
 import { type IRunnerFallContext, runnerCombatLog } from './runnerUnitFall';
+import { resetPhaseDamage } from './utils';
 
 /** The state after what `rule` adds to the battle's log. */
 function afterRule(
@@ -58,7 +59,10 @@ export function runRetreatTriggers(
   botPlayer: IAIPlayer,
   battle: Parameters<typeof withAbandonedUnits>[1] = {},
 ): IGameState {
-  return afterRule({ ...state, phase }, context, config, (log) =>
+  const { length } = context.events;
+  const after = afterRule({ ...state, phase }, context, config, (log) =>
     withAbandonedUnits(withRetreats(log, botPlayer), battle),
   );
+  // Its first event opens the phase, so the damage of the last one is over.
+  return context.events.length > length ? resetPhaseDamage(after) : after;
 }
