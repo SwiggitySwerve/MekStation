@@ -31,6 +31,7 @@ const CLAWS = `${MECHS}3-succession-wars/experimental/Crusader CRD-3R (Crael)`;
 const TALONS = `${MECHS}6-dark-age/experimental/Caesar CES-5D`;
 const JUMPER = `${MECHS}1-age-of-war/advanced/Guillotine GLT-3N`;
 const COMPUTER = `${MECHS}3-succession-wars/advanced/Dasher D`;
+const QUAD = `${MECHS}1-age-of-war/standard/Scorpion SCP-1N`;
 const TANK = "vehicles/Manticore Heavy Tank 'The Ballista'";
 
 const target = (session: InteractiveSession): IUnitGameState =>
@@ -380,6 +381,26 @@ describe('GM correction of a critical hit', () => {
     expectKept(session);
   });
 
+  it("keeps a leg hit after a fall, in a quad's front legs too", () => {
+    const { session } = catalogBattle(ATLAS, 3, QUAD);
+    const hits = Object.entries(target(session).criticalSlotManifest!).flatMap(
+      ([location, slots]) =>
+        slots
+          .filter(({ componentType }) => componentType === 'actuator')
+          .map(({ slotIndex }) => recordHit(session, location, slotIndex)),
+    );
+    // Hip, upper leg, lower leg and foot of four legs.
+    expect(hits).toHaveLength(16);
+    expect(offered(session)).toEqual(hits);
+    recordPayload(session, GameEventType.UnitFell, {
+      unitId: 'target',
+      newFacing: 0,
+    });
+    expect(offered(session)).toEqual([]);
+    for (const hit of hits)
+      expect(refusal(session, hit)).toMatch(/has fallen since/);
+  });
+
   it('keeps a hit something followed from, and says what', () => {
     const { UnitFell, ShutdownCheck, PilotHit, AmmoExplosion, UnitDestroyed } =
       GameEventType;
@@ -389,6 +410,7 @@ describe('GM correction of a critical hit', () => {
       ['gyro', '', UnitFell, { newFacing: 0 }, /has fallen/],
       ['actuator', 'leg', UnitFell, { newFacing: 0 }, /has fallen/],
       ['engine', '', ShutdownCheck, shutdown, /has shut down/],
+      ['heat_sink', '', ShutdownCheck, shutdown, /has shut down/],
       [
         'engine',
         '',

@@ -847,6 +847,8 @@ describe('CoopMissionLaunchPage - staged participation sync', () => {
     const setting = () => screen.getByLabelText('Hidden Information');
     await open();
     expect(setting()).toHaveValue('');
+    // The fold's title already says it, so the list has a name for screen readers only.
+    expect(screen.getAllByText(/Hidden Information/)).toHaveLength(1);
     expect(screen.getByTestId('coop-mission-hidden')).toHaveTextContent(
       /it cannot be rewound/,
     );

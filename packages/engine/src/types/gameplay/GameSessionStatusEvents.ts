@@ -806,6 +806,7 @@ export interface IMinefieldChangedPayload {
   readonly detectingSide?: GameSide;
   readonly reason?:
     | 'scenario_setup'
+    | 'laid'
     | 'movement_detonation'
     | 'detection'
     | 'clearing'

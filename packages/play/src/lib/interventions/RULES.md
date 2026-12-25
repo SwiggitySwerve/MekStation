@@ -54,8 +54,8 @@ successful approvals.
   for the log; hidden information cuts it with the rest.
 - A critical hit on a 'Mech, or on a vehicle's gun, can be taken back while
   nothing followed from it. It stays, and the form says why, after a cockpit hit;
-  after a gyro or leg hit when the unit has fallen since; after an engine hit when
-  heat has shut the unit down, set off ammunition or wounded the pilot, or the
+  after a gyro or leg hit when the unit has fallen since; after an engine or heat
+  sink hit when heat has shut the unit down, set off ammunition or wounded the pilot, or the
   unit was lost with its engine; after a life support hit when the pilot was
   wounded for want of it; and when the ammunition or equipment exploded. A
   piloting roll the hit asked for and nobody made yet is dropped with it. The correction names the hit and holds the

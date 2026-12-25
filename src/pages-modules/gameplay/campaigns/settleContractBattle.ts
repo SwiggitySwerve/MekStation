@@ -59,6 +59,7 @@ export async function readSettlementRoster(
     buildMissionReadinessProjection({
       campaignId: campaign.id,
       mission: campaign.missions.get(missionId),
+      today: campaign.currentDate,
       units: assigned,
       pilots,
       campaign,

@@ -1,10 +1,10 @@
 /**
- * Bombs of a campaign's aircraft. They lie in the stores as loose rounds of the
- * catalog ammunition `bomb-he` and `bomb-cluster`, ordered and sold like any
- * other. A launch tells each aircraft what the stores hold, the battle shares
- * that out (`aerospace/bombs.ts`), and its settlement takes out what was not
- * brought back. MekHQ e7adc2c6f does the same with its warehouse
- * (unit/BombRearmer.java, unit/BombUnloader.java).
+ * Bombs, pods and missiles for the bomb points of a campaign's aircraft. They
+ * lie in the stores as loose rounds of the catalog ammunition that `LOADS`
+ * names, ordered and sold like any other. A launch tells each aircraft what the
+ * stores hold, the battle shares that out (`aerospace/bombs.ts`), and its
+ * settlement takes out what was not brought back. MekHQ e7adc2c6f does the same
+ * with its warehouse (unit/BombRearmer.java, unit/BombUnloader.java).
  */
 import type { ICampaign } from '@/types/campaign/Campaign';
 import type { IPartsInventory } from '@/types/campaign/PartsInventory';
@@ -13,27 +13,27 @@ import type { IBombLoad } from '@/types/gameplay';
 
 import { GameSide } from '@/types/gameplay';
 import {
-  BOMB_TYPES,
-  BOMBS,
   bombCount,
-  type BombType,
+  bombLoad,
+  bombsOf,
+  LOAD_TYPES,
+  LOADS,
+  type LoadType,
 } from '@/utils/gameplay/aerospace/bombs';
 
 import { looseRoundsId } from '../partIdentity';
 import { consumeRequiredParts, countParts } from '../partsInventory';
 
-/** The stores' name of a bomb. */
-export const bombPartId = (type: BombType): string =>
-  looseRoundsId(BOMBS[type].weaponId);
+/** The stores' name of a bomb or pod. */
+export const bombPartId = (type: LoadType): string =>
+  looseRoundsId(LOADS[type].weaponId);
 
 /** Bombs the company's aircraft took into these battles and did not bring back. */
 function usedIn(deltas: readonly IUnitCombatDelta[]): IBombLoad {
-  const used = { he: 0, cluster: 0 };
-  for (const { side, bombsUsed } of deltas) {
-    if (side !== GameSide.Player || !bombsUsed) continue;
-    for (const type of BOMB_TYPES) used[type] += bombsUsed[type];
-  }
-  return used;
+  const own = deltas.filter(({ side }) => side === GameSide.Player);
+  return bombLoad((type) =>
+    own.reduce((sum, { bombsUsed }) => sum + bombsOf(bombsUsed, type), 0),
+  );
 }
 
 /** The stores less the bombs of a finished battle, never below none. */
@@ -45,10 +45,10 @@ export function withoutUsedBombs(
   if (bombCount(used) === 0) return inventory;
   return consumeRequiredParts(
     inventory,
-    BOMB_TYPES.map((type) => ({
+    LOAD_TYPES.map((type) => ({
       partId: bombPartId(type),
-      partName: BOMBS[type].weaponName,
-      quantity: used[type],
+      partName: LOADS[type].weaponName,
+      quantity: bombsOf(used, type),
       matched: false,
     })),
   );
@@ -70,9 +70,6 @@ export function storedBombs({
       pendingBattleOutcomes.flatMap(({ unitDeltas }) => unitDeltas),
     ),
   );
-  const bombs = {
-    he: counts.get(bombPartId('he')) ?? 0,
-    cluster: counts.get(bombPartId('cluster')) ?? 0,
-  };
+  const bombs = bombLoad((type) => counts.get(bombPartId(type)) ?? 0);
   return bombCount(bombs) > 0 ? bombs : undefined;
 }

@@ -8,12 +8,15 @@ import {
   getLocationSlotCount,
   MechConfiguration,
 } from '@/types/construction/MechConfigurationSystem';
+import { hasFixedFrameSlots } from '@/utils/equipment/frameSlots';
 import { itemAt } from '@/utils/indexed';
 
 import type { ArmActuatorConfig } from './topology';
-import type { SlotAssignment, SlotOperationResult } from './types';
+import type { KeptCell, SlotAssignment, SlotOperationResult } from './types';
 
 import { getAvailableSlotIndices, isUnhittableEquipment } from './queries';
+import { isSamePlace } from './splitAllocation';
+import { findContiguousSlotStarts } from './topology';
 
 const FILL_LOCATION_PAIRS: readonly (readonly [MechLocation, MechLocation])[] =
   [
@@ -36,7 +39,10 @@ export function getUnallocatedUnhittables(
   equipment: readonly IMountedEquipmentInstance[],
 ): IMountedEquipmentInstance[] {
   return equipment.filter(
-    (eq) => eq.location === undefined && isUnhittableEquipment(eq),
+    (eq) =>
+      isUnhittableEquipment(eq) &&
+      (eq.location === undefined ||
+        (hasFixedFrameSlots(eq.equipmentId) && !eq.slots?.length)),
   );
 }
 
@@ -48,6 +54,7 @@ function createAvailableSlotsByLocation(
   configuration: MechConfiguration,
   armActuators?: ArmActuatorConfig,
   cockpitType?: string,
+  keptCells?: readonly KeptCell[],
 ): AvailableSlotsByLocation {
   const availableByLocation: AvailableSlotsByLocation = new Map();
   for (const location of getLocationsForConfig(configuration)) {
@@ -63,6 +70,7 @@ function createAvailableSlotsByLocation(
         armActuators,
         cockpitType,
         configuration,
+        keptCells,
       ).filter((index) => index < slotCount),
     );
   }
@@ -97,6 +105,39 @@ function choosePairedLocation(
   return preferred.find(
     (location) => (availableByLocation.get(location) || []).length > 0,
   );
+}
+
+/** Stealth takes a pair of slots in each arm, leg and side torso (on a
+ * four-legged 'Mech each leg and side torso). A pair returns to its own place;
+ * one from an older save without a place takes one that has none. */
+function fillFixedPlaces(
+  unhittables: readonly IMountedEquipmentInstance[],
+  equipment: readonly IMountedEquipmentInstance[],
+  configuration: MechConfiguration,
+  availableByLocation: AvailableSlotsByLocation,
+  assignments: SlotAssignment[],
+): void {
+  const held = equipment.flatMap((eq) =>
+    eq.location && hasFixedFrameSlots(eq.equipmentId) ? [eq.location] : [],
+  );
+  for (const eq of unhittables) {
+    const location = getLocationsForConfig(configuration).find((candidate) =>
+      eq.location
+        ? isSamePlace(eq.location, candidate)
+        : !FILL_SINGLE_LOCATIONS.includes(candidate) &&
+          !held.some((place) => isSamePlace(place, candidate)),
+    );
+    if (!location) continue;
+    const available = availableByLocation.get(location) ?? [];
+    const start = findContiguousSlotStarts(available, eq.criticalSlots)[0];
+    if (start === undefined) continue;
+    held.push(location);
+    assignments.push({
+      instanceId: eq.instanceId,
+      location,
+      slots: available.splice(available.indexOf(start), eq.criticalSlots),
+    });
+  }
 }
 
 function fillPairedLocations(
@@ -167,11 +208,12 @@ export function fillUnhittableSlots(
   configuration: MechConfiguration = MechConfiguration.BIPED,
   armActuators?: ArmActuatorConfig,
   cockpitType?: string,
+  keptCells?: readonly KeptCell[],
 ): SlotOperationResult {
   const assignments: SlotAssignment[] = [];
 
-  const unhittables = getUnallocatedUnhittables(equipment);
-  if (unhittables.length === 0) {
+  const unallocated = getUnallocatedUnhittables(equipment);
+  if (unallocated.length === 0) {
     return { assignments, unassigned: [] };
   }
 
@@ -183,7 +225,20 @@ export function fillUnhittableSlots(
     configuration,
     armActuators,
     cockpitType,
+    keptCells,
   );
+  const isFixed = (eq: IMountedEquipmentInstance) =>
+    hasFixedFrameSlots(eq.equipmentId);
+  const fixed = unallocated.filter(isFixed);
+  fillFixedPlaces(
+    fixed,
+    equipment,
+    configuration,
+    availableByLocation,
+    assignments,
+  );
+  const placed = new Set(assignments.map(({ instanceId }) => instanceId));
+  const unhittables = unallocated.filter((eq) => !isFixed(eq));
   const pairedIndex = fillPairedLocations(
     unhittables,
     0,
@@ -196,7 +251,10 @@ export function fillUnhittableSlots(
     availableByLocation,
     assignments,
   );
-  const unassigned = unhittables.slice(filledIndex).map((eq) => eq.instanceId);
+  const unassigned = [
+    ...fixed.filter((eq) => !placed.has(eq.instanceId)),
+    ...unhittables.slice(filledIndex),
+  ].map((eq) => eq.instanceId);
 
   return { assignments, unassigned };
 }

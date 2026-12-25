@@ -19,9 +19,13 @@ import { itemAt } from '@/utils/indexed';
 
 import type { ICriticalSlotRecoveryInput } from './criticalSlotRecognitionTypes';
 
-import { criticalSlotEquipmentRows } from './criticalSlotRecognition';
+import {
+  criticalSlotEquipmentRows,
+  sourceOnlyCriticalSlotsOf,
+} from './criticalSlotRecognition';
 import { HEAT_SINK_TYPE_BY_ID } from './criticalSlotResolution';
 import { recoverDistributedEnhancement } from './distributedEnhancementRecovery';
+import { recoverFrameSlots } from './frameSlotRecovery';
 import { recoveredMountInstanceId } from './mountInstanceId';
 import { takeSourceWeaponSlots as takeMatchingSlots } from './sourceWeaponMounts';
 
@@ -209,9 +213,11 @@ export function recoverCriticalSlotEntries(
     }
     case 'armor-marker':
     case 'structure-marker':
-      // Marker cells stay in the residual and notice exactly as on main until
-      // the marker PR. Recognition does not grant recovery or hydration.
-      return [];
+      return recoverFrameSlots(
+        input,
+        (cells) =>
+          sourceOnlyCriticalSlotsOf(cells, input).length === cells.length,
+      );
     case 'mobility':
       return recoverDistributedEnhancement(input);
     case 'unclassified':

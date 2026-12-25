@@ -18,7 +18,7 @@ import {
   unitCrewFatigue,
 } from '@/lib/campaign/battle/battleCondition';
 import { storedBombs } from '@/lib/campaign/battle/bombStores';
-import { learnMechCrews } from '@/lib/campaign/battle/learnMechCrews';
+import { learnSeats } from '@/lib/campaign/battle/learnSeats';
 import {
   selectSoloUnitReadiness,
   soloDeploymentBlocker,
@@ -171,7 +171,7 @@ export function readSoloDeployment(
   const people = (source.record.body.rosterProjection?.pilots ?? []).map(
     deserializeRosterEntry,
   );
-  learnMechCrews(campaignId, selectedUnits, source.record.body.unitMaxStates);
+  learnSeats(campaignId, selectedUnits, source.record.body.unitMaxStates);
   const repository = getPilotRepository();
   const crew = selectedUnits.flatMap((unit) => fightingCrew(unit, people));
   // A crewed unit fights with its crew's skills.

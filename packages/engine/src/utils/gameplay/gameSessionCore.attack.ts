@@ -3,6 +3,7 @@ import type { IGameSession, IGameUnit } from '@/types/gameplay';
 import { GamePhase } from '@/types/gameplay';
 import { itemAt } from '@/utils/indexed';
 
+import { spheroidGunBlockedReason } from './aerospace/spheroidGuns';
 import { amsAsWeaponBlockedReason } from './amsEligibility';
 import { artilleryAsGunBlockedReason } from './artillery/artilleryWeapons';
 import {
@@ -152,7 +153,9 @@ function getAttackParticipants(
         amsReason,
         weapon.weaponId,
       );
-    const prone = volleyFireBlockedReason(attackerUnit, weapon, proneFire);
+    const prone =
+      volleyFireBlockedReason(attackerUnit, weapon, proneFire) ??
+      spheroidGunBlockedReason(attackerUnit, targetUnit, weapon);
     if (prone)
       return appendAttackInvalid(
         session,

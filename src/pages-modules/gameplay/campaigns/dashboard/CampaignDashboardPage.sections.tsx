@@ -63,6 +63,16 @@ interface CampaignHeaderContentProps {
   isAdvancing?: boolean;
 }
 
+/** On a phone the first button, Advance Day, says it for all three. */
+function AdvanceLabel({ by }: { by: 'Week' | 'Month' }): React.ReactElement {
+  return (
+    <span>
+      <span className="max-sm:sr-only">Advance </span>
+      {by}
+    </span>
+  );
+}
+
 export function CampaignHeaderContent({
   currentDate,
   onAdvanceDay,
@@ -71,10 +81,12 @@ export function CampaignHeaderContent({
   isAdvancing = false,
 }: CampaignHeaderContentProps): React.ReactElement {
   return (
-    <div className="flex flex-wrap items-center gap-4">
-      <div className="flex items-baseline gap-2 sm:block sm:text-right">
-        <p className="text-text-theme-secondary text-sm">Current Date</p>
-        <p className="text-text-theme-primary text-lg font-semibold">
+    <div className="flex flex-wrap items-center gap-4 max-sm:w-full max-sm:justify-between max-sm:gap-2">
+      <div className="sm:text-right">
+        <p className="text-text-theme-secondary text-sm max-sm:sr-only">
+          Current Date
+        </p>
+        <p className="text-text-theme-primary text-lg font-semibold max-sm:text-base">
           <time
             dateTime={currentDate.toISOString().slice(0, 10)}
             data-testid="day-advance-current-date"
@@ -89,9 +101,10 @@ export function CampaignHeaderContent({
             variant="secondary"
             onClick={onAdvanceMonth}
             disabled={isAdvancing}
+            className="max-sm:order-last"
             data-testid="advance-month-btn"
           >
-            Advance Month
+            <AdvanceLabel by="Month" />
           </Button>
           <Button
             variant="secondary"
@@ -99,12 +112,13 @@ export function CampaignHeaderContent({
             disabled={isAdvancing}
             data-testid="advance-week-btn"
           >
-            Advance Week
+            <AdvanceLabel by="Week" />
           </Button>
           <Button
             variant="primary"
             onClick={onAdvanceDay}
             disabled={isAdvancing}
+            className="max-sm:order-first"
             data-testid="advance-day-btn"
           >
             Advance Day

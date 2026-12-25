@@ -202,7 +202,7 @@ export function parseCampaignAction(
     action.kind === 'UnitOrder' &&
     // The session itself refuses a change of mode or altitude, with the reason.
     !isMovementStateOrder(action.order) &&
-    !mayGiveUnitOrder(session, unitId, action.order, action.troopers)
+    !mayGiveUnitOrder(session, unitId, action.order, action)
   )
     throw new CampaignActionRefused('That order cannot be given now');
   if (

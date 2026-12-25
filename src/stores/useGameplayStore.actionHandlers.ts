@@ -17,10 +17,12 @@ import {
   MovementType,
   type IAttackIntentState,
   type MovementEnhancementActivationKind,
+  type IUnitOrderChoice,
   type UnitOrder,
 } from '@/types/gameplay';
 import { isInFlight } from '@/utils/gameplay/aerospace/flightStatus';
 import { chooseC3Network } from '@/utils/gameplay/c3Network/order';
+import { isComputerPlayed } from '@/utils/gameplay/computerPlayed';
 import { defaultD6Roller } from '@/utils/gameplay/diceTypes';
 import { ejectionEvents } from '@/utils/gameplay/ejection';
 import { orderEquipmentSwitch } from '@/utils/gameplay/equipmentSwitch';
@@ -62,7 +64,7 @@ import {
 } from './useGameplayStore.phaseGuard';
 import { usePhysicalAttackPlanStore } from './useGameplayStore.physicalAttackPlan';
 
-export interface IGameplayActionPayload {
+export interface IGameplayActionPayload extends IUnitOrderChoice {
   readonly firstMover?: GameSide;
   readonly direction?: 'left' | 'right';
   readonly secondaryFacing?: Facing;
@@ -73,7 +75,6 @@ export interface IGameplayActionPayload {
   readonly weaponId?: string;
   readonly on?: boolean;
   readonly order?: UnitOrder;
-  readonly troopers?: number;
   readonly peerId?: string | null;
   readonly hex?: IHexCoordinate | null;
 }
@@ -359,8 +360,9 @@ function handleChooseArrivalHex(context: GameplayActionContext): void {
 function handleUnitOrderAction(context: GameplayActionContext): void {
   const { session, interactiveSession: host, payload } = context;
   const unitId = getActivePhaseUnitId(session);
-  const { order, troopers } = payload ?? {};
-  if (!unitId || !order || !mayGiveUnitOrder(session, unitId, order, troopers))
+  const { order, troopers, charge } = payload ?? {};
+  const choice = { troopers, charge };
+  if (!unitId || !order || !mayGiveUnitOrder(session, unitId, order, choice))
     return;
   if (!host) {
     // A flying shutdown rolls for its forced landing, so it needs dice.
@@ -369,11 +371,11 @@ function handleUnitOrderAction(context: GameplayActionContext): void {
       grid: createRecoveredGridFromSession(session),
     };
     context.set({
-      session: giveUnitOrder(session, unitId, order, dice, troopers),
+      session: giveUnitOrder(session, unitId, order, dice, choice),
     });
     return;
   }
-  host.giveUnitOrder(unitId, order, troopers);
+  host.giveUnitOrder(unitId, order, choice);
   setSessionFromInteractive(context);
   if (getActivePhaseUnitId(host.getSession()) === unitId) return;
   // The order ended the unit's activation.
@@ -508,7 +510,8 @@ function handleTurnChoice(context: GameplayActionContext): void {
     if (
       !id ||
       payload?.unitId !== id ||
-      current.currentState.units[id].side !== GameSide.Player
+      current.currentState.units[id].side !== GameSide.Player ||
+      isComputerPlayed(current, id)
     )
       return;
     host.passActivation(id);

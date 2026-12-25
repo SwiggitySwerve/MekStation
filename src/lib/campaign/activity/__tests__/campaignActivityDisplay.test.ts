@@ -1,11 +1,14 @@
 import type { ICampaignActivityEntry } from '@/lib/campaign/activity/campaignActivityProjection';
 import type { IActivityLogEntry } from '@/types/campaign/ActivityLog';
 
+import { formatCampaignDate } from '@/lib/campaign/campaignCalendar';
+
 import {
   campaignActivityFeedNotice,
   displayRowsFromCampaignActivityFeed,
   SHARED_ACTIVITY_LOG_EMPTY_MESSAGE,
   activityCategoriesFor,
+  activityDateOf,
   toCampaignActivityDisplayRow,
   toCampaignActivityDisplayRows,
 } from '../campaignActivityDisplay';
@@ -82,6 +85,30 @@ describe('toCampaignActivityDisplayRows', () => {
         (row) => row.campaignDay,
       ),
     ).toEqual([2, 5]);
+  });
+});
+
+describe('the date of a row', () => {
+  const start = new Date('3025-01-01T00:00:00.000Z');
+
+  it('is the saved one, else counted from the first day, else missing', () => {
+    expect(activityDateOf({ campaignDate: '3025-03-01', campaignDay: 5 })).toBe(
+      '3025-03-01',
+    );
+    expect(activityDateOf({ campaignDay: 5 }, start)).toBe('3025-01-06');
+    expect(activityDateOf({ campaignDay: 5 })).toBeUndefined();
+  });
+
+  it("is shown in the reader's own format", () => {
+    const [row] = displayRowsFromCampaignActivityFeed(
+      {
+        source: 'local',
+        entries: [{ ...LOCAL, campaignDay: 5 }],
+        sourceLabel: '',
+      } as never,
+      start,
+    );
+    expect(row.date).toBe(formatCampaignDate(new Date('3025-01-06')));
   });
 });
 

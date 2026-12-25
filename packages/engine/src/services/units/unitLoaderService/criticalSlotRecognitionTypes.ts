@@ -17,7 +17,12 @@ export type CriticalSlotSystemContext = Pick<
   UnitState,
   'engineType' | 'engineRating' | 'gyroType' | 'armActuators' | 'cockpitType'
 > &
-  Partial<Pick<UnitState, 'configuration' | 'enhancement'>>;
+  Partial<
+    Pick<
+      UnitState,
+      'configuration' | 'enhancement' | 'armorType' | 'internalStructureType'
+    >
+  >;
 
 export type CriticalEntryKind =
   | 'armor-marker'

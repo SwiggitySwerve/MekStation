@@ -40,8 +40,11 @@ export function shortUnitLabels(
     // configuration ends the chassis, so a callsign can span several words.
     if (words.length > 1 && /^\d+$/.test(words.at(-1)!)) words.pop();
     const last = words.at(-1)!;
+    // "(Sappers 2315+)": the end of a longer bracket is no model.
+    const inBracket = /^[^(]*\)$/.test(last);
     const hasModel =
       words.length > 1 &&
+      !inBracket &&
       (/^(?:\(?prime\)?|[a-z])$/i.test(last) || /\d/.test(last));
     const model = hasModel ? words.pop()! : '';
     const chassis = words.join(' ');
