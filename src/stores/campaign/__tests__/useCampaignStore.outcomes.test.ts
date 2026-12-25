@@ -325,19 +325,18 @@ describe('useCampaignStore outcome queue persistence/events', () => {
 
   it('persists pending battle outcomes with the campaign record', () => {
     const store = createCampaignStore();
-    const campaignId = store
-      .getState()
-      .createCampaign('Outcome Queue Co.', 'mercenary');
+    store.getState().createCampaign('Outcome Queue Co.', 'mercenary');
 
     store.getState().enqueueOutcome(makeOutcome('match-persist'));
 
-    const stored = localStorageMock.getItem(`campaign-${campaignId}`);
+    const stored = localStorageMock.getItem('campaign-store');
     expect(stored).toBeTruthy();
     const parsed = JSON.parse(stored!) as {
-      state: { pendingBattleOutcomes: ICombatOutcome[] };
+      state: { campaign: { pendingBattleOutcomes: ICombatOutcome[] } };
     };
-    expect(parsed.state.pendingBattleOutcomes).toHaveLength(1);
-    expect(parsed.state.pendingBattleOutcomes[0].matchId).toBe('match-persist');
+    const { pendingBattleOutcomes } = parsed.state.campaign;
+    expect(pendingBattleOutcomes).toHaveLength(1);
+    expect(pendingBattleOutcomes[0].matchId).toBe('match-persist');
 
     const hydrated = createCampaignStore();
     expect(hydrated.getState().getPendingOutcomes()[0].matchId).toBe(

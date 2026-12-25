@@ -216,7 +216,11 @@ function seed(): void {
     missionCount: 0,
   });
   saves = jest.fn(() => Promise.resolve(true));
-  usePilotStore.setState({ pilots: [vaultPilot()], savePilotAwards: saves });
+  usePilotStore.setState({
+    pilots: [vaultPilot()],
+    vaultLoaded: true,
+    savePilotAwards: saves,
+  });
 }
 
 const records = (): readonly IPilotBattleRecord[] =>
@@ -410,7 +414,7 @@ describe('F1: an empty vault that no load has filled refuses the apply (review r
   beforeEach(() => {
     seed();
     // A campaign page opened fresh: the pilot store is not persisted.
-    usePilotStore.setState({ pilots: [] });
+    usePilotStore.setState({ pilots: [], vaultLoaded: false });
   });
 
   it('the day pipeline keeps the outcome queued with its error; nothing moves', () => {

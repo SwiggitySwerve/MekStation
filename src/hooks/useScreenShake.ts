@@ -5,6 +5,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type { IGameEvent, IUnitToken } from '@/types/gameplay';
 
 import { isDamageAppliedEvent } from '@/components/gameplay/effects/damageEffectHelpers';
+import { usePastEvents } from '@/components/gameplay/effects/pastEvents';
 import { visibleUnitIds } from '@/components/gameplay/fogVisibility';
 import { usePrefersReducedMotion } from '@/hooks/useReducedMotion';
 
@@ -61,6 +62,8 @@ export function useScreenShake(
   const randomRef = useRef(options.random ?? Math.random);
   const timerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const seenEventIdsRef = useRef<Set<string>>(new Set());
+
+  const isPast = usePastEvents();
 
   const [offset, setOffset] = useState<ShakeOffset>(ZERO_OFFSET);
   const [isShaking, setIsShaking] = useState(false);
@@ -119,6 +122,7 @@ export function useScreenShake(
     for (const event of events) {
       if (seenEventIdsRef.current.has(event.id)) continue;
       seenEventIdsRef.current.add(event.id);
+      if (isPast(event.id)) continue;
       if (!isDamageAppliedEvent(event)) continue;
       if (!viewerUnitIds.has(event.payload.unitId)) continue;
 
@@ -127,7 +131,7 @@ export function useScreenShake(
         shake(intensity, SCREEN_SHAKE_DURATION_MS);
       }
     }
-  }, [options.events, shake, viewerUnitIds]);
+  }, [isPast, options.events, shake, viewerUnitIds]);
 
   useEffect(
     () => () => {
