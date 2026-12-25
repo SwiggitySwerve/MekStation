@@ -67,20 +67,6 @@ interface CampaignRecord {
 }
 
 /**
- * Pre-existing noise this spec observes rather than introduces: the
- * equipment catalogue loader reports an ABORTED static read as "missing,
- * unreadable, or malformed", so any navigation within about a second of a
- * campaign page load logs a console error that has nothing to do with
- * campaign persistence. Allowed by its exact source, never by widening the
- * gate — anything else from the app still fails the test.
- */
-function isAbortedEquipmentRead(event: BrowserDiagnosticEvent): boolean {
-  return event.type === 'console'
-    ? event.text.startsWith('[EquipmentOfficialLoader]')
-    : event.type === 'requestfailed' && event.url.includes('/data/equipment/');
-}
-
-/**
  * The sibling diagnostics gate, scoped to the measured window (seeding runs
  * before it) and minus one event the discard case EXPECTS: a keepalive PUT
  * issued as the document goes away is reported `net::ERR_ABORTED` even when
@@ -100,7 +86,6 @@ async function withGate(
     const fatal = diagnostics.events.filter(
       (event) =>
         isFatalBrowserDiagnosticEvent(event) &&
-        !isAbortedEquipmentRead(event) &&
         !(
           allowDiscardedPut &&
           event.type === 'requestfailed' &&

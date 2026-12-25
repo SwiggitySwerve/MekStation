@@ -164,10 +164,12 @@ export function ReplayTimeline({
             {markers.map((marker) => {
               const isCurrentEvent = marker.sequence === currentSequence;
 
+              // Growing over time only under the pointer: each frame of it makes
+              // the browser sort the whole board into layers again.
               return (
                 <div
                   key={marker.id}
-                  className={`absolute w-1.5 cursor-pointer rounded-full bg-amber-500 transition-all duration-150 hover:bg-amber-400 ${isCurrentEvent ? 'h-6 shadow-lg ring-2 ring-white/50' : 'h-3 opacity-70 hover:h-5 hover:opacity-100'} `}
+                  className={`absolute w-1.5 cursor-pointer rounded-full bg-amber-500 hover:bg-amber-400 hover:transition-all hover:duration-150 ${isCurrentEvent ? 'h-6 shadow-lg ring-2 ring-white/50' : 'h-3 opacity-70 hover:h-5 hover:opacity-100'} `}
                   style={{
                     left: `${marker.position * 100}%`,
                     transform: 'translateX(-50%)',

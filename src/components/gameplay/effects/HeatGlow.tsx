@@ -3,6 +3,8 @@ import React from 'react';
 import { usePrefersReducedMotion } from '@/hooks/useReducedMotion';
 import { getHeatVisualMap } from '@/utils/effects/heatVisualMap';
 
+import { PulseGroup } from './PulseGroup';
+
 export interface HeatGlowProps {
   readonly heat: number;
   readonly idSuffix?: string;
@@ -29,10 +31,13 @@ export function HeatGlow({
   const opacity = round(0.18 + heatVisual.intensity * 0.64);
   const strokeWidth = round(2 + heatVisual.intensity * 5);
   const shouldPulse = heatVisual.pulse && !reducedMotion;
+  // The halo holds the peak and its group fades it down, so that nothing
+  // brighter than the pulse shows when the pulse stops.
+  const peak = Math.min(1, opacity + 0.16);
   const badge = heat >= BADGE_MIN_HEAT ? heatVisual.badge : null;
-  const transition = reducedMotion
-    ? 'none'
-    : 'opacity 300ms ease, stroke 300ms ease, stroke-width 300ms ease';
+  // Only the opacity fades: a stroke that changes over time repaints the whole
+  // board in every frame.
+  const transition = reducedMotion ? 'none' : 'opacity 300ms ease';
 
   return (
     <g
@@ -68,29 +73,27 @@ export function HeatGlow({
         </filter>
       </defs>
 
-      <circle
-        data-testid="heat-glow-halo"
-        cx="0"
-        cy="0"
-        r={radius}
-        fill="none"
-        stroke={heatVisual.color}
-        strokeWidth={strokeWidth}
-        opacity={opacity}
-        filter={`url(#${filterId})`}
-        style={{ transition }}
-        pointerEvents="none"
+      <PulseGroup
+        active={shouldPulse}
+        from={opacity / peak}
+        to={1}
+        seconds={1.5}
+        testId="heat-glow-pulse"
       >
-        {shouldPulse && (
-          <animate
-            data-testid="heat-glow-pulse"
-            attributeName="opacity"
-            values={`${opacity};${round(Math.min(1, opacity + 0.16))};${opacity}`}
-            dur="1.5s"
-            repeatCount="indefinite"
-          />
-        )}
-      </circle>
+        <circle
+          data-testid="heat-glow-halo"
+          cx="0"
+          cy="0"
+          r={radius}
+          fill="none"
+          stroke={heatVisual.color}
+          strokeWidth={strokeWidth}
+          opacity={shouldPulse ? round(peak) : opacity}
+          filter={`url(#${filterId})`}
+          style={{ transition }}
+          pointerEvents="none"
+        />
+      </PulseGroup>
 
       {heatVisual.threshold === 'critical' && (
         <circle

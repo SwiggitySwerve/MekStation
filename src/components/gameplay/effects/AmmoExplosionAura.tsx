@@ -3,6 +3,8 @@ import React from 'react';
 import { usePrefersReducedMotion } from '@/hooks/useReducedMotion';
 import { isAmmoExplosionDangerHeat } from '@/utils/effects/heatVisualMap';
 
+import { PulseGroup } from './PulseGroup';
+
 export interface AmmoExplosionAuraProps {
   readonly active?: boolean;
   readonly heat?: number;
@@ -61,33 +63,31 @@ export function AmmoExplosionAura({
         </filter>
       </defs>
 
-      <circle
-        data-testid="ammo-explosion-aura-halo"
-        cx="0"
-        cy="0"
-        r={radius}
-        fill="none"
-        stroke={AURA_PURPLE}
-        strokeWidth="5"
-        opacity={reducedMotion ? 0.82 : 0.58}
-        filter={`url(#${filterId})`}
-        style={{
-          transition: reducedMotion
-            ? 'none'
-            : 'opacity 300ms ease, stroke 300ms ease',
-        }}
-        pointerEvents="none"
+      <PulseGroup
+        active={shouldPulse}
+        from={0.45}
+        to={0.84}
+        seconds={1}
+        testId="ammo-explosion-aura-pulse"
       >
-        {shouldPulse && (
-          <animate
-            data-testid="ammo-explosion-aura-pulse"
-            attributeName="opacity"
-            values="0.45;0.84;0.45"
-            dur="1s"
-            repeatCount="indefinite"
-          />
-        )}
-      </circle>
+        <circle
+          data-testid="ammo-explosion-aura-halo"
+          cx="0"
+          cy="0"
+          r={radius}
+          fill="none"
+          stroke={AURA_PURPLE}
+          strokeWidth="5"
+          opacity={reducedMotion ? 0.82 : 1}
+          filter={`url(#${filterId})`}
+          style={{
+            transition: reducedMotion
+              ? 'none'
+              : 'opacity 300ms ease, stroke 300ms ease',
+          }}
+          pointerEvents="none"
+        />
+      </PulseGroup>
 
       <circle
         data-testid="ammo-explosion-aura-red-ring"
