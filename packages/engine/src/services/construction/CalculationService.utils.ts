@@ -4,20 +4,20 @@
  * Helper functions for type checking and string normalization.
  */
 
-import { HeatSinkType } from '@/types/construction/HeatSinkType';
+import {
+  HEAT_SINK_DEFINITIONS,
+  type HeatSinkType,
+} from '@/types/construction/HeatSinkType';
 
 /**
- * Check if a heat sink type is a double heat sink variant
+ * Whether one heat sink of this type dissipates 2, as HEAT_SINK_DEFINITIONS
+ * says (Laser Heat Sinks do). A name the table lacks counts as double when it
+ * contains "double".
  */
 export function isDoubleHeatSink(heatSinkType: HeatSinkType | string): boolean {
-  if (
-    heatSinkType === HeatSinkType.DOUBLE_IS ||
-    heatSinkType === HeatSinkType.DOUBLE_CLAN
-  ) {
-    return true;
-  }
-  if (typeof heatSinkType === 'string') {
-    return heatSinkType.toLowerCase().includes('double');
-  }
-  return false;
+  const definition = HEAT_SINK_DEFINITIONS.find(
+    ({ type }) => type === heatSinkType,
+  );
+  if (definition) return definition.dissipation === 2;
+  return heatSinkType.toLowerCase().includes('double');
 }
