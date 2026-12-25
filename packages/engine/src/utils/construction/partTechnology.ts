@@ -20,6 +20,8 @@ export type PartTechnology = readonly [
   reintroduced: number,
   clanExtinct: number,
   clanReintroduced: number,
+  /** Who had the prototype | production | reintroduction. */
+  factions?: string,
 ];
 type Table = Readonly<Record<string, PartTechnology>>;
 

@@ -126,13 +126,9 @@ export const sparesOnTheWay = (
     .filter(
       ({ status, refitOrderId }) => status === 'in_transit' && !refitOrderId,
     )
-    .map(({ id, partId, partName, quantity }) => ({
-      inventoryId: id,
-      partId,
-      partName,
-      quantity,
-      source: 'acquisition',
-      acquiredAt: '',
+    .map((order) => ({
+      ...deliveredLot(order, new Date(0)),
+      inventoryId: order.id,
     }));
 
 /** Batch ids count searches from 0; a refit's share of an order starts here. */

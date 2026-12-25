@@ -9,8 +9,20 @@ import { AvailabilityRating } from '@/types/campaign/acquisition/acquisitionType
 import { createDefaultCampaignOptions } from '@/types/campaign/Campaign';
 import { CampaignType } from '@/types/campaign/CampaignType';
 
-import { isUnobtainable, partAvailability } from '../partTechnology';
+import {
+  factionIntroductionYear,
+  isUnobtainable,
+  partAvailability,
+} from '../partTechnology';
 import { asOrdered, searchModifiers } from '../searchPlaces';
+import { techFactionCodes } from '../techFaction';
+
+const ownersOf = (factionId: string) =>
+  techFactionCodes({
+    campaignType: CampaignType.HOUSE_COMMAND,
+    factionId,
+    options: { factionIntroductionYears: true },
+  }) ?? [];
 
 /** The names of what changes the roll for a part with no extinct parts on. */
 function changes(
@@ -18,13 +30,18 @@ function changes(
   year: number,
   campaignType = CampaignType.MERCENARY,
   factionId: string = campaignType,
+  factionIntroductionYears = false,
 ): string[] {
   const date = new Date(Date.UTC(year, 5, 1));
   const campaign = {
     currentDate: date,
     campaignType,
     factionId,
-    options: { ...createDefaultCampaignOptions(), noExtinctParts: true },
+    options: {
+      ...createDefaultCampaignOptions(),
+      noExtinctParts: true,
+      factionIntroductionYears,
+    },
   } as unknown as ICampaign;
   const request = asOrdered(campaign, {
     partId,
@@ -60,6 +77,52 @@ describe('years out of use', () => {
     expect(
       changes('case', 3000, CampaignType.MERCENARY, 'comstar'),
     ).not.toContain('Extinct');
+  });
+});
+
+/** MegaMek 48fcb2f64 TechAdvancement.java:535-715. */
+describe('years by faction', () => {
+  const HOUSE = CampaignType.HOUSE_COMMAND;
+  const first = (partId: string, factionId: string, campaignType = HOUSE) =>
+    factionIntroductionYear(
+      { campaignType, factionId, options: { factionIntroductionYears: true } },
+      partId,
+    );
+
+  it('returns a lost part first to the faction that recovered it', () => {
+    // CASE: the Combine had it back in 3036, everybody when common in 3045.
+    const lost = (year: number, faction: string) =>
+      changes('case', year, HOUSE, faction, true).includes('Extinct');
+    expect(lost(3035, 'Kurita')).toBe(true);
+    expect(lost(3036, 'Kurita')).toBe(false);
+    expect(lost(3044, 'Davion')).toBe(true);
+    expect(lost(3045, 'Davion')).toBe(false);
+    // Without the option it is back for everybody in 3036.
+    expect(changes('case', 3036, HOUSE, 'Davion')).not.toContain('Extinct');
+  });
+
+  it('goes by production or the common year where the prototype never spreads', () => {
+    // Clan ER medium laser: Jade Falcon 2817 and 2824, common in 2830.
+    const { CLAN } = CampaignType;
+    expect(first('clan-er-medium-laser', 'Jade Falcon', CLAN)).toBe(2817);
+    expect(first('clan-er-medium-laser', 'Wolf', CLAN)).toBe(2830);
+    // Light PPC: the Combine 3064; made by the League too from 3067.
+    expect(first('light-ppc', 'Kurita')).toBe(3064);
+    expect(first('light-ppc', 'Marik')).toBe(3067);
+    expect(first('light-ppc', 'Davion')).toBe(3068);
+  });
+
+  it('knows a faction by its full name without the star map, and mercenaries', () => {
+    // MML 5: mercenaries and the Word of Blake 3062, common in 3073.
+    expect(first('mml-5', 'mercenary', CampaignType.MERCENARY)).toBe(3062);
+    expect(first('mml-5', 'Taurian Concordat')).toBe(3072);
+    expect(
+      ownersOf('Taurian Concordat').concat(ownersOf("Clan Hell's Horses")),
+    ).toEqual(['TC', 'CHH']);
+  });
+
+  it('leaves the catalog year to a part whose makers are not known', () => {
+    expect(first('armor-points', 'Davion')).toBeUndefined();
   });
 });
 
