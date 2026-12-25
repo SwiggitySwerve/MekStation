@@ -175,11 +175,13 @@ async function broadcastEventInMode(
   // Only alternating movement releases a declaration at its own unit lock.
   // The lock is already committed. Check its audience at that boundary, but
   // number the move before its lock, just as reconnect reads the two rows.
+  // The end of the battle likewise comes after the orders it opens.
   // Phase-wide reveals keep their existing publication order.
-  const releaseAtLock =
-    revealEvent.type === GameEventType.MovementLocked &&
+  const declarationsFirst =
+    (revealEvent.type === GameEventType.MovementLocked ||
+      revealEvent.type === GameEventType.GameEnded) &&
     declarations.length > 0;
-  if (!releaseAtLock) await publishEvent(ctx, ctx.message, onlyUndelivered);
+  if (!declarationsFirst) await publishEvent(ctx, ctx.message, onlyUndelivered);
   for (const declaration of declarations) {
     await publishEvent(
       ctx,
@@ -188,7 +190,7 @@ async function broadcastEventInMode(
       revealEvent.sequence,
     );
   }
-  if (releaseAtLock) await publishEvent(ctx, ctx.message, onlyUndelivered);
+  if (declarationsFirst) await publishEvent(ctx, ctx.message, onlyUndelivered);
 }
 
 async function publishEvent(

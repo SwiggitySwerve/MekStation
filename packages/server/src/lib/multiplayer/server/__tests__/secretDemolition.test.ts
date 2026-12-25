@@ -21,14 +21,17 @@ import {
   GameSide,
   TerrainType,
 } from '@/types/gameplay';
+import { REPLAY_FIDELITY_READER_MAX_VERSION } from '@/types/gameplay/ReplayFidelityVersion';
 import { getActivePhaseUnitId } from '@/utils/gameplay/gameSessionCore';
 import { coordToKey } from '@/utils/gameplay/hexMath';
 import { terrainStringFromFeatures } from '@/utils/gameplay/terrainEncoding';
 import { pendingInitiativeWinner } from '@/utils/gameplay/turnSequence';
 
+import { DurableMatchStore } from '../DurableMatchStore';
 import {
   CREW_MATCH,
   CrewBattle,
+  crewSocket,
   refusals,
 } from './coopUnitControl.test-helpers';
 import { publicCatalogFetch } from './publicCatalogFetch.test-helpers';
@@ -227,6 +230,90 @@ it.each([
     }
   },
 );
+
+it('tells everyone of the charges when the battle ends, and copies its record in full', async () => {
+  await open(true);
+  await nextWeaponPhase();
+  await order('lay-charges');
+  await nextWeaponPhase();
+  await order('set-charges');
+  const recordFor = (store: DurableMatchStore) => {
+    const page = battle.store.matchRecordPage(CREW_MATCH, 0);
+    if (page.kind !== 'copy') throw new Error(page.message);
+    const result = store.adoptMatchRecord({
+      header: page.header,
+      entries: page.entries,
+      expectedSigner: page.entries[0]!.signer!,
+      keptFrom: 'home',
+    });
+    expect(result).toMatchObject({ kind: 'accepted', stateDiffersAt: null });
+    return store.getEvents(CREW_MATCH);
+  };
+  const isOrder = ({ type }: IGameEvent) =>
+    type === GameEventType.UnitOrderGiven;
+  const friend = new DurableMatchStore({ path: ':memory:' });
+  try {
+    expect((await recordFor(friend)).filter(isOrder)).toEqual([]);
+    expect(ordersOn('host')).toEqual([]);
+
+    expect(
+      refusals(await battle.order('host', { kind: 'Concede', side: 'player' })),
+    ).toEqual([]);
+    const all = await recordFor(friend);
+    expect(all).toEqual(await battle.store.getEvents(CREW_MATCH));
+    expect(all.filter(isOrder)).toHaveLength(2);
+  } finally {
+    friend.close();
+  }
+  // Told once each, and before the end: that stays the last word.
+  for (const playerId of ['host', 'guest', 'gm']) {
+    expect([playerId, ordersOn(playerId)]).toEqual([
+      playerId,
+      ['lay-charges', 'set-charges'],
+    ]);
+    expect(
+      screen(playerId).events.findLast(
+        ({ type }) =>
+          type === GameEventType.GameEnded ||
+          type === GameEventType.UnitOrderGiven,
+      )?.type,
+    ).toBe(GameEventType.GameEnded);
+  }
+});
+
+it('tells a player who was away of the charges when they come back after the end', async () => {
+  await open(true);
+  await nextWeaponPhase();
+  await order('lay-charges');
+  const { frames } = battle.sockets.get('host')!;
+  const last = frames.flatMap((frame) =>
+    frame.kind === 'Event' ? [frame.deliverySequence ?? -1] : [],
+  );
+  await battle.drop('host');
+  expect(refusals(await battle.order('gm', { kind: 'ForfeitMatch' }))).toEqual(
+    [],
+  );
+
+  const socket = crewSocket();
+  await battle.host.admitSocket(socket, 'host');
+  await battle.host.handleSessionJoin(
+    socket,
+    'host',
+    undefined,
+    CREW_MATCH,
+    Math.max(...last),
+    REPLAY_FIDELITY_READER_MAX_VERSION,
+  );
+  const missed = socket.frames.flatMap((frame) =>
+    frame.kind === 'ReplayChunk' ? (frame.events as IGameEvent[]) : [],
+  );
+  expect(missed.map(({ type }) => type)).toEqual(
+    expect.arrayContaining([
+      GameEventType.UnitOrderGiven,
+      GameEventType.GameEnded,
+    ]),
+  );
+});
 
 it('still tells the other player of every other order', async () => {
   await open(true);
