@@ -49,8 +49,8 @@ export interface IRatedForcesFile extends IForcesHead {
 }
 
 /**
- * The vehicles, the infantry or the battle armor: the ordinary tables, and what
- * differs for each rating.
+ * The vehicles, the infantry, the battle armor or the aircraft: the ordinary
+ * tables, and what differs for each rating.
  */
 export type IWholeForcesFile = IFactionForcesFile & IRatedForcesFile;
 

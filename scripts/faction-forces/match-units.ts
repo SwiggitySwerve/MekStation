@@ -71,8 +71,9 @@ function hasAdvancedTech(
   );
 }
 
-const isTroops = ({ unitType }: IUnitFile): boolean =>
-  unitType === 'Infantry' || unitType === 'BattleArmor';
+/** Only 'Mechs and vehicles are balanced by their technology. */
+const isBalanced = ({ unitType = '' }: IUnitFile): boolean =>
+  !['Infantry', 'BattleArmor', 'Aerospace'].includes(unitType);
 
 /**
  * How the vehicles of a table move (IUnitGenerator.MIXED_TANK_VTOL): no rails
@@ -84,7 +85,8 @@ const NOT_FOR_INFANTRY = ['SUBMARINE', 'VTOL'];
 
 /** Whether MekHQ draws a unit that moves like this one. */
 function movesRight({ unitType, motionType }: IUnitFile): boolean {
-  if (!motionType || unitType === 'BattleArmor') return true;
+  if (!motionType || ['BattleArmor', 'Aerospace'].includes(unitType ?? ''))
+    return true;
   return unitType === 'Infantry'
     ? !NOT_FOR_INFANTRY.includes(motionType)
     : GROUND_AND_VTOL.includes(motionType);
@@ -159,9 +161,10 @@ export function createUnitMatcher(input: {
         introYear: unit.year,
         tonnage: unit.tonnage,
         clanOrMixed: unit.techBase !== 'INNER_SPHERE',
-        // It only serves the balance of technologies, which leaves troops out.
         starLeague:
-          !clan && !isTroops(file) && hasAdvancedTech(file, input.introductory),
+          !clan &&
+          isBalanced(file) &&
+          hasAdvancedTech(file, input.introductory),
         ...((file.movement?.cruiseMP === 0 ||
           unit.tonnage > (input.mostTons ?? Infinity)) && { neverDrawn: true }),
       };

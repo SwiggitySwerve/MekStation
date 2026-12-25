@@ -7,10 +7,12 @@ import { UnitTypeCategory } from '@/types/scenario';
 import {
   createFactionForces,
   factionForceEntries,
+  factionAircraftEntries,
   factionVehicleEntries,
   isFactionForcesLoaded,
   loadFactionForces,
   loadRatedForces,
+  loadAircraftForces,
   loadVehicleForces,
 } from '../factionForces';
 import { encodeShare } from '../factionForcesFile';
@@ -185,6 +187,31 @@ describe('the committed file', () => {
         entries.filter(
           ({ unitType, bv, introductionYear }) =>
             unitType !== UnitTypeCategory.Vehicle ||
+            bv <= 0 ||
+            (introductionYear ?? 0) > year,
+        ),
+      ).toEqual([]);
+    }
+  });
+
+  it('gives aerospace fighters, and nothing else that flies', async () => {
+    expect(() => factionAircraftEntries('DC', 3025)).toThrow('not loaded');
+    await loadAircraftForces();
+    const chassis = factionAircraftEntries('DC', 3025).map((e) => e.chassis);
+    expect(chassis).toContain('Sabre');
+    for (const [code, year] of [
+      ['DC', 3025],
+      ['PIR', 3025],
+      ['CJF', 3052],
+      ['MERC', 3140],
+    ] as const) {
+      const entries = factionAircraftEntries(code, year, 2);
+      expect(entries.length).toBeGreaterThan(10);
+      expect(
+        entries.filter(
+          ({ sourceUnitId, unitType, bv, introductionYear }) =>
+            !sourceUnitId.startsWith('aerospace:') ||
+            unitType !== UnitTypeCategory.Aerospace ||
             bv <= 0 ||
             (introductionYear ?? 0) > year,
         ),

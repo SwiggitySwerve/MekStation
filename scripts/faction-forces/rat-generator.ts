@@ -177,6 +177,8 @@ function calcAvailability(
  */
 export const MECH_WEIGHTS = [19, 35, 55, 75, 100];
 export const VEHICLE_WEIGHTS = [0, 39, 59, 79, 100];
+/** No aircraft is ultra-light either, and none is above heavy (:100). */
+export const AIRCRAFT_WEIGHTS = [0, 45, 70, 100];
 /** Infantry has no weight classes: all of it is in the first. */
 export const TROOP_WEIGHTS = [0];
 

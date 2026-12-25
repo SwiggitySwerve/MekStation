@@ -5,6 +5,7 @@ import { buildFactionForces, sharesOf } from '../build-faction-forces';
 import { createUnitMatcher } from '../match-units';
 import {
   createRatGenerator,
+  AIRCRAFT_WEIGHTS,
   TROOP_WEIGHTS,
   type IRatChassis,
   type IRatEraFaction,
@@ -264,4 +265,49 @@ it('draws infantry as the source has it, but none too heavy to carry', () => {
   );
   const shares = sharesOf(generator, generator.getFaction('IS')!, 3000);
   expect(Object.fromEntries(shares)).toEqual({ Foot: 100 });
+});
+
+it('draws aerospace fighters by weight, and no conventional ones', () => {
+  const craft = (id: string, tonnage: number, unitType: string) => ({
+    id,
+    chassis: id,
+    model: '',
+    tonnage,
+    techBase: 'INNER_SPHERE',
+    year: 2900,
+    path: unitType,
+  });
+  const { match } = createUnitMatcher({
+    catalog: [
+      craft('Light', 45, 'Aerospace'),
+      craft('Medium', 70, 'Aerospace'),
+      craft('Jet', 30, 'Conventional Fighter'),
+    ],
+    nameChanges: '',
+    readUnit: ({ path }) => ({
+      unitType: path,
+      engine: { type: 'XL' },
+      armor: { type: 'FERRO_ALUMINUM' },
+      motionType: 'AERODYNE',
+      equipment: [],
+    }),
+    introductory: new Set(),
+    kind: 'Aircraft',
+  });
+  const unit = (name: string, unitType: string) =>
+    `<chassis name="${name}" unitType="${unitType}"><availability>IS:6</availability><model name=""><availability>IS:8</availability></model></chassis>`;
+  const root = new DOMParser().parseFromString(
+    `<ratgen><factions><faction key="IS"><pctOmni>50,50,50,50,50</pctOmni><weightDistribution era="3000" unitType="Mek">0,0,0,1</weightDistribution><weightDistribution era="3000" unitType="AeroSpaceFighter">1,3,1</weightDistribution></faction></factions><units>${unit('Light', 'AeroSpaceFighter')}${unit('Medium', 'AeroSpaceFighter')}${unit('Jet', 'Conventional Fighter')}</units></ratgen>`,
+    'text/xml',
+  ).documentElement as Element;
+  const era = readEra(3000, root, match, 'aircraft');
+  expect(era.factions).toEqual({ IS: { weightDistribution: [1, 3, 1] } });
+  const generator = createRatGenerator(
+    { factions: [faction('IS')], eras: [era] },
+    AIRCRAFT_WEIGHTS,
+  );
+  const shares = sharesOf(generator, generator.getFaction('IS')!, 3000);
+  const { Light: light = 0, Medium: medium = 0 } = Object.fromEntries(shares);
+  expect([...shares.keys()].toSorted()).toEqual(['Light', 'Medium']);
+  expect(medium / light).toBeCloseTo(3, 1);
 });

@@ -44,5 +44,6 @@ packages/engine/src/constants/scenario/rats/seed/faction-forces-rated.json
 packages/engine/src/constants/scenario/rats/seed/faction-forces-vehicles.json
 packages/engine/src/constants/scenario/rats/seed/faction-forces-infantry.json
 packages/engine/src/constants/scenario/rats/seed/faction-forces-battle-armor.json
+packages/engine/src/constants/scenario/rats/seed/faction-forces-aircraft.json
 packages/engine/src/constants/scenario/rats/seed/troop-space.json
 packages/engine/src/constants/scenario/rats/seed/enemy-factions.json

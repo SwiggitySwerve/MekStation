@@ -7,6 +7,7 @@
 import type { IRATEntry } from '@/constants/scenario/rats/ratTypes';
 
 import {
+  factionAircraftEntries,
   factionForceEntries,
   factionVehicleEntries,
 } from '@/constants/scenario/rats/factionForces';
@@ -59,6 +60,15 @@ export const fieldedVehicleTable = (
   kind?: Parameters<typeof factionVehicleEntries>[3],
 ): IUnitTable => ({
   entries: factionVehicleEntries(fieldedCode(faction), year, rating, kind),
+});
+
+/** The same for its aircraft (loadAircraftForces). */
+export const fieldedAircraftTable = (
+  faction: string,
+  year: number,
+  rating?: number,
+): IUnitTable => ({
+  entries: factionAircraftEntries(fieldedCode(faction), year, rating),
 });
 
 /** The table a market sells from in a faction's name; undefined without one. */

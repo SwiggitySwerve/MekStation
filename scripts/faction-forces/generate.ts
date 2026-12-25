@@ -1,6 +1,6 @@
 /**
- * Writes which faction fields which 'Mech, vehicle, infantry and battle armor in
- * which year, how many tons of troops a vehicle carries, and which factions a
+ * Writes which faction fields which 'Mech, vehicle, infantry, battle armor and
+ * aircraft in which year, how many tons of troops a vehicle carries, and which factions a
  * player may fight, from MegaMek's data repository (mm-data) and our
  * unit catalog:
  *
@@ -33,7 +33,12 @@ import { calculateUnitBV } from '../../packages/engine/src/utils/construction/bv
 import { computeInfantryCarryingWeightFromContract } from '../../packages/engine/src/utils/construction/infantry/carryingWeight';
 import { buildFactionForces, type IForceFaction } from './build-faction-forces';
 import { createUnitMatcher, type ICatalogUnit } from './match-units';
-import { MECH_WEIGHTS, TROOP_WEIGHTS, VEHICLE_WEIGHTS } from './rat-generator';
+import {
+  AIRCRAFT_WEIGHTS,
+  MECH_WEIGHTS,
+  TROOP_WEIGHTS,
+  VEHICLE_WEIGHTS,
+} from './rat-generator';
 import {
   readEra,
   readFaction,
@@ -51,6 +56,7 @@ const RATED_OUTPUT = path.join(SEED, 'faction-forces-rated.json');
 const VEHICLES_OUTPUT = path.join(SEED, 'faction-forces-vehicles.json');
 const INFANTRY_OUTPUT = path.join(SEED, 'faction-forces-infantry.json');
 const BATTLE_ARMOR_OUTPUT = path.join(SEED, 'faction-forces-battle-armor.json');
+const AIRCRAFT_OUTPUT = path.join(SEED, 'faction-forces-aircraft.json');
 const TROOP_SPACE_OUTPUT = path.join(SEED, 'troop-space.json');
 const ENEMIES_OUTPUT = path.join(SEED, 'enemy-factions.json');
 const CATALOG = path.join(REPO, 'public/data/units');
@@ -355,12 +361,19 @@ function main(): void {
     TROOP_WEIGHTS,
     mostTons,
   );
+  const { whole: aircraft } = forcesOf(
+    'aircraft',
+    'aerospace',
+    'Aircraft',
+    AIRCRAFT_WEIGHTS,
+  );
   const outputs: readonly (readonly [string, string])[] = [
     [OUTPUT, format(ordinary)],
     [RATED_OUTPUT, format(rated)],
     [VEHICLES_OUTPUT, format(vehicles)],
     [INFANTRY_OUTPUT, format(infantry)],
     [BATTLE_ARMOR_OUTPUT, format(battleArmor)],
+    [AIRCRAFT_OUTPUT, format(aircraft)],
     [
       TROOP_SPACE_OUTPUT,
       `{\n"vehicles": {\n${Object.entries(troopSpace)
