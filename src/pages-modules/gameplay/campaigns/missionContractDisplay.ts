@@ -17,6 +17,7 @@ import {
   battleSetup,
   formatScenarioType,
 } from '@/lib/campaign/encounter/buildEncounterFromScenario';
+import { bringsAirSupport } from '@/lib/campaign/encounter/enemyAirSupport';
 import { RENTALS } from '@/lib/campaign/facilities/rentals';
 import { employerKeepsClanSalvage } from '@/lib/campaign/salvage/clanSalvageClause';
 import { resolveSalvagePercent } from '@/lib/campaign/salvage/salvageEngine.allocation';
@@ -117,6 +118,7 @@ function battleGoalLabel(battle: IContractBattle): string {
 export function battleFacts(
   battle: IContractBattle,
   campaign: Pick<ICampaign, 'coopSession'> & {
+    readonly options?: ICampaign['options'];
     readonly forces: ReadonlyMap<string, Pick<IForce, 'name'>>;
   },
   /** The words for the ground, where it is not simply the battle's own. */
@@ -147,6 +149,9 @@ export function battleFacts(
         convoyTrucksIn(battle).length > 0 ? ', and the trucks' : ''
       }`,
     },
+    ...(bringsAirSupport(battle, campaign.options)
+      ? [{ label: 'Enemy Aircraft', value: 'Fighters seen nearby' }]
+      : []),
     { label: 'Goal', value: battleGoalLabel(battle) },
     { label: 'Ground', value: groundText(titleWords(terrain)) },
     { label: 'Conditions', value: describeBattleConditions(conditions) },

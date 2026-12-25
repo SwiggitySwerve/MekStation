@@ -44,6 +44,7 @@ import {
   missionBattleTerms,
   selectBattleOpponents,
 } from '@/lib/campaign/encounter/battleOpponents';
+import { bringsAirSupport } from '@/lib/campaign/encounter/enemyAirSupport';
 import { enemyLancesOf } from '@/lib/campaign/encounter/enemyLances';
 import { deserializeRosterEntry } from '@/lib/campaign/persistence/rosterEntry';
 import { battleToughness } from '@/lib/campaign/personnel/toughness';
@@ -522,6 +523,7 @@ export function admitCoopMission(
       campaign.record.body.options,
       body.config?.environmentalConditions,
     ),
+    airSupport: bringsAirSupport(battle, campaign.record.body.options),
     playerBV,
     playerUnits: owners.size,
     canFight: opponentCanFight(body.config?.environmentalConditions),

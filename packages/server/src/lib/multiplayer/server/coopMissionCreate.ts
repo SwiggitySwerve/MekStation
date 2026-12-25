@@ -12,6 +12,7 @@ import type {
 import {
   loadRatedForces,
   loadVehicleForces,
+  loadAircraftForces,
 } from '@/constants/scenario/rats/factionForces';
 import { samePinnedCustomVersions } from '@/lib/multiplayer/server/coopMissionCustomRevision';
 import { isMatchNotFound } from '@/lib/multiplayer/server/IMatchStore';
@@ -80,8 +81,13 @@ export async function createCoopMissionMatch(
     throw new CoopMissionRefusal(403, 'COOP_MISSION_HOST_REQUIRED');
   }
   // Admission draws the enemy from the tables that come with the map, or from
-  // those of its rating and its vehicles.
-  await Promise.all([loadStarMap(), loadRatedForces(), loadVehicleForces()]);
+  // those of its rating, its vehicles and its aircraft.
+  await Promise.all([
+    loadStarMap(),
+    loadRatedForces(),
+    loadVehicleForces(),
+    loadAircraftForces(),
+  ]);
   const store = getDefaultMatchStore();
   const config = { ...body.config, fogOfWar: body.config.fogOfWar ?? false };
   const created = await entry.host.runBatchExclusive(async () => {

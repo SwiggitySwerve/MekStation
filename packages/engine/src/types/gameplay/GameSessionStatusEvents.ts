@@ -386,7 +386,11 @@ export interface IRetreatTriggeredPayload {
   readonly unitId: string;
   readonly edge: MapEdge;
   /** Battles before December 2026 name the two reasons used until then. */
-  readonly reason: 'crippled' | 'structural_threshold' | 'vital_crit';
+  readonly reason:
+    | 'crippled'
+    | 'air_support_over'
+    | 'structural_threshold'
+    | 'vital_crit';
 }
 
 /**

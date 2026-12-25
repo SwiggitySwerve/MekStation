@@ -2,6 +2,7 @@ import {
   newContractRules,
   recordContractResult,
 } from '@/lib/campaign/contracts/contractCompletion';
+import { createDefaultCampaignOptions } from '@/types/campaign/createDefaultCampaignOptions';
 import { createContract, type IContract } from '@/types/campaign/Mission';
 import { Money } from '@/types/campaign/Money';
 import { createPaymentTerms } from '@/types/campaign/PaymentTerms';
@@ -80,6 +81,29 @@ it('tells the player what a battle will be fought in', () => {
     label: 'Conditions',
     value: 'Moonless Night, Clear, Moderate Gale, 0.8 G',
   });
+});
+
+it('warns of enemy aircraft before the player picks units', () => {
+  const labels = (enemyAirSupport: number) =>
+    battleFacts(
+      {
+        id: 'b',
+        forceId: 'f',
+        role: CombatRole.PATROL,
+        enemy: 'Liao',
+        scenarioType: 'probe',
+        conditions: {},
+        strengthPercent: 100,
+        offeredOn: '3025-01-03',
+        dueOn: '3025-01-10',
+      },
+      {
+        forces: new Map(),
+        options: { ...createDefaultCampaignOptions(), enemyAirSupport },
+      },
+    ).map(({ label }) => label);
+  expect(labels(100)).toContain('Enemy Aircraft');
+  expect(labels(0)).not.toContain('Enemy Aircraft');
 });
 
 it('says what stopping a convoy takes, and that the trucks come on top', () => {

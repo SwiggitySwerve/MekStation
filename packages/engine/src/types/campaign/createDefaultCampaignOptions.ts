@@ -211,6 +211,7 @@ export function createDefaultCampaignOptions(): ICampaignOptions {
     enemyMechLances: 3,
     enemyMixedLances: 2,
     enemyVehicleLances: 1,
+    enemyAirSupport: 0,
 
     maxUnitsPerLance: 4,
     maxLancesPerCompany: 3,

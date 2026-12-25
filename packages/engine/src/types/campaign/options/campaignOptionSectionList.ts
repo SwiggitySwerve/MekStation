@@ -219,6 +219,7 @@ export const CAMPAIGN_OPTION_SECTIONS: readonly IOptionSection[] = [
       { key: 'enemyMechLances', whenAbsent: 1, ...on.enemyVehicles },
       { key: 'enemyMixedLances', whenAbsent: 0 },
       { key: 'enemyVehicleLances', whenAbsent: 0 },
+      { key: 'enemyAirSupport', whenAbsent: 0 },
       { key: 'useContractEvents', ...on.weeklyBattles },
       { key: 'usePrisonerEvents' },
       { key: 'allowPilotCapture', ...on.prisoners },

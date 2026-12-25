@@ -7,6 +7,7 @@ import type { ICombatLog } from '@/types/gameplay/GameSessionStateTypes';
 import type { IMovementCostContext } from '@/utils/gameplay/movement/costContext';
 
 import { GameEventType, MovementType } from '@/types/gameplay';
+import { airSupportIsOver } from '@/utils/gameplay/aerospace/airSupport';
 import { DEFAULT_COMPONENT_DAMAGE } from '@/utils/gameplay/componentDamage';
 import { isUnitCrippled } from '@/utils/gameplay/crippledUnit';
 import { hexDistance } from '@/utils/gameplay/hexMath';
@@ -156,7 +157,13 @@ export class BotPlayer implements IAIPlayer {
     if (unit.destroyed || unit.isRetreating) return null;
     if (this.behavior.retreatEdge === 'none') return null;
     const sessionUnit = currentState.units[unit.unitId];
-    if (!sessionUnit || !isUnitCrippled(sessionUnit)) return null;
+    if (!sessionUnit) return null;
+    const reason = isUnitCrippled(sessionUnit)
+      ? 'crippled'
+      : airSupportIsOver(currentState, sessionUnit)
+        ? 'air_support_over'
+        : undefined;
+    if (!reason) return null;
 
     const edge =
       missionExitEdge(currentState, unit.unitId) ??
@@ -164,7 +171,7 @@ export class BotPlayer implements IAIPlayer {
     if (!edge) return null;
     return {
       type: GameEventType.RetreatTriggered,
-      payload: { unitId: unit.unitId, edge, reason: 'crippled' },
+      payload: { unitId: unit.unitId, edge, reason },
     };
   }
 

@@ -90,7 +90,7 @@ export interface IRetreatEvent {
   payload: {
     unitId: string;
     edge: 'north' | 'south' | 'east' | 'west';
-    reason: 'crippled';
+    reason: 'crippled' | 'air_support_over';
   };
 }
 
