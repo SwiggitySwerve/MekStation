@@ -5,8 +5,8 @@ import {
   type ITerrainFeature,
 } from '@/types/gameplay/TerrainTypes';
 import { coordToKey } from '@/utils/gameplay/hexMath';
-import { parseTerrainFeatures } from '@/utils/gameplay/lineOfSight';
 import { ULTRA_RUBBLE_MINIMUM_LEVEL } from '@/utils/gameplay/pilotingSkillRolls/environmentFactories';
+import { terrainFeaturesFromString } from '@/utils/gameplay/terrainEncoding';
 
 /**
  * What the ground adds to a 'Mech's piloting check in its own hex (MegaMek
@@ -71,7 +71,7 @@ export function terrainFeaturesFromTag(
   tag: string | undefined,
 ): readonly ITerrainFeature[] {
   if (!tag) return [];
-  return parseTerrainFeatures(tag);
+  return terrainFeaturesFromString(tag);
 }
 
 export function hasTerrainFeature(

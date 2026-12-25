@@ -3,7 +3,7 @@ import { BlkParserService } from '@/services/conversion/BlkParserService';
 import { AerospaceLocation } from '@/types/construction/UnitLocation';
 
 import { createAerospaceHandler } from '../AerospaceUnitHandler';
-import { createConventionalFighterHandler } from '../ConventionalFighterUnitHandler';
+import { ConventionalFighterUnitHandler } from '../ConventionalFighterUnitHandler';
 import { createSmallCraftHandler } from '../SmallCraftUnitHandler';
 
 // MegaMek 48fcb2f6 BLKAeroSpaceFighterFile:63-66,186-189,
@@ -35,7 +35,7 @@ it.each(['Aero', 'AeroSpaceFighter', 'ConvFighter'])(
     const doc = document(family);
     const result =
       family === 'ConvFighter'
-        ? createConventionalFighterHandler().parse(doc)
+        ? new ConventionalFighterUnitHandler().parse(doc)
         : createAerospaceHandler().parse(doc);
     if (!result.success) throw new Error(JSON.stringify(result.error));
     expect(result.data.unit.armorByArc).toEqual({

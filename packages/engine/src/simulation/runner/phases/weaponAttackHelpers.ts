@@ -3,7 +3,7 @@ export { weaponTypeFromMountId };
 import type { IToHitModifier } from '@/types/gameplay';
 import type { IAmmoSlotState } from '@/types/gameplay/GameSessionInterfaces';
 
-import { FiringArc, RangeBracket } from '@/types/gameplay';
+import { RangeBracket } from '@/types/gameplay';
 import { explosionDamagePerRound } from '@/utils/gameplay/ammoTracking/roundDamage';
 
 import type { IWeapon } from '../../ai/types';
@@ -51,21 +51,6 @@ export function modifiersToPayload(
     value: m.value,
     source: m.source,
   }));
-}
-
-export function toFiringArc(
-  arc: 'front' | 'left' | 'right' | 'rear',
-): FiringArc {
-  switch (arc) {
-    case 'front':
-      return FiringArc.Front;
-    case 'left':
-      return FiringArc.Left;
-    case 'right':
-      return FiringArc.Right;
-    case 'rear':
-      return FiringArc.Rear;
-  }
 }
 
 /**

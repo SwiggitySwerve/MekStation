@@ -9,10 +9,8 @@ import type {
   IUnitUpkeepFacts,
 } from '@/types/campaign/UnitCombatState';
 
-import {
-  campaignUnitQuirks,
-  maintenanceCycleMultiplier,
-} from '@/utils/gameplay/quirkModifiers/campaignQuirks';
+import { campaignUnitQuirks } from '@/utils/gameplay/quirkModifiers/campaignQuirks';
+import { getRuggedMaintenanceMultiplier } from '@/utils/gameplay/quirkModifiers/defensiveQuirks';
 
 import { unitPriceMultiplier } from './equipmentPrice';
 import { unitSaleValue } from './unitSaleValue';
@@ -162,7 +160,7 @@ export function unitQuietDay(
         ? undefined
         : (valuedAt(campaign, unitId, price) * share) / 52;
   if (weekly === undefined) return same;
-  const rugged = maintenanceCycleMultiplier(
+  const rugged = getRuggedMaintenanceMultiplier(
     campaignUnitQuirks(options, limits.maintenanceQuirks),
   );
   return {

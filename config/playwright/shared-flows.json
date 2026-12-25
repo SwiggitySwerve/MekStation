@@ -446,7 +446,6 @@
       "owner": "C4",
       "paths": [
         "packages/engine/src/utils/gameplay/movement/**",
-        "packages/engine/src/utils/gameplay/movement.ts",
         "packages/engine/src/utils/gameplay/hexGrid.ts",
         "packages/engine/src/utils/gameplay/hexMath.ts",
         "packages/engine/src/utils/gameplay/terrainMovementCost.ts",

@@ -131,8 +131,6 @@ export interface IAdaptedUnit extends IUnitGameState {
  * Available actions for a unit in the current phase.
  */
 export interface IAvailableActions {
-  /** Valid movement destinations */
-  readonly validMoves: readonly IHexCoordinate[];
   /** Valid attack targets with selectable weapons */
   readonly validTargets: readonly {
     readonly unitId: string;

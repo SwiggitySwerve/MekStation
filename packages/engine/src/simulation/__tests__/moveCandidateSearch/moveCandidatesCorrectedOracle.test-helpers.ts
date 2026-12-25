@@ -5,11 +5,9 @@ import type {
   IMovementCapability,
   IUnitPosition,
   MovementMotiveMode,
+  MovementTravelMode,
 } from '@/types/gameplay';
-import type {
-  IMovementCostContext,
-  UnitMovementType,
-} from '@/utils/gameplay/movement';
+import type { IMovementCostContext } from '@/utils/gameplay/movement';
 
 import { AXIAL_DIRECTION_DELTAS, MovementType } from '@/types/gameplay';
 import { TerrainType } from '@/types/gameplay/TerrainTypes';
@@ -88,7 +86,7 @@ export interface ICorrectedOracleResult {
   readonly turnAwareImproved: boolean;
 }
 
-const WATER_RUN_EXEMPT_MODES: ReadonlySet<UnitMovementType> = new Set([
+const WATER_RUN_EXEMPT_MODES: ReadonlySet<MovementTravelMode> = new Set([
   'hover',
   'naval',
   'hydrofoil',
@@ -156,14 +154,14 @@ function isRunningDeclaration(movementType: MovementType | undefined): boolean {
 }
 
 /**
- * Independent pinned-MegaMek resolution of `UnitMovementType` (R1-safe):
+ * Independent pinned-MegaMek resolution of `MovementTravelMode` (R1-safe):
  * non-`'walk'` motive modes are preserved; `'walk'` and `undefined` map
  * `Run`/`Sprint`/`Evade` to `'run'` and `Walk`/`Stationary` to `'walk'`.
  */
 export function resolveIndependentGroundMode(
   movementType: MovementType,
   capability: IMovementCapability,
-): UnitMovementType {
+): MovementTravelMode {
   if (movementType === MovementType.Jump) return 'jump';
   if (
     capability.movementMode !== undefined &&
@@ -322,7 +320,7 @@ function independentGuardedStepCost(
   grid: IHexGrid,
   from: IHexCoordinate,
   to: IHexCoordinate,
-  groundMode: UnitMovementType,
+  groundMode: MovementTravelMode,
   context: IMovementCostContext,
   isOriginStep: boolean,
 ): number {
@@ -391,7 +389,7 @@ function independentEntryOnlySearch(
   start: IHexCoordinate,
   end: IHexCoordinate,
   maxMP: number,
-  groundMode: UnitMovementType,
+  groundMode: MovementTravelMode,
   context: IMovementCostContext,
   stepCostCache: Map<string, number>,
 ): readonly IHexCoordinate[] | null {
@@ -498,7 +496,7 @@ function cachedStepCost(
   fromKey: string,
   dir: number,
   to: IHexCoordinate,
-  groundMode: UnitMovementType,
+  groundMode: MovementTravelMode,
   context: IMovementCostContext,
   isOriginStep: boolean,
 ): number {
@@ -531,7 +529,7 @@ function bucketDijkstraMinCostByState(
   start: IHexCoordinate,
   fromFacing: Facing,
   maxMP: number,
-  groundMode: UnitMovementType,
+  groundMode: MovementTravelMode,
   context: IMovementCostContext,
   stepCostCache: Map<string, number>,
 ): ReadonlyMap<string, number> {
@@ -641,7 +639,7 @@ function priceEntryOnlyPath(
   path: readonly IHexCoordinate[],
   fromFacing: Facing,
   toFacing: Facing,
-  groundMode: UnitMovementType,
+  groundMode: MovementTravelMode,
   context: IMovementCostContext,
   stepCostCache: Map<string, number>,
 ): number {

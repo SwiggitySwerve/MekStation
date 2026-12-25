@@ -333,6 +333,7 @@ describe('physical UI/store/engine callers weapon/limb usage wiring', () => {
       physicalAttackPlan: plan,
       selectedTargetIsINarcPod: false,
       attackerTonnage: 100,
+      targetTonnage: 65,
       physicalGrid: null,
     });
     expect(
@@ -347,6 +348,7 @@ describe('physical UI/store/engine callers weapon/limb usage wiring', () => {
       physicalAttackPlan: plan,
       selectedTargetIsINarcPod: false,
       attackerTonnage: 100,
+      targetTonnage: 65,
       physicalGrid: null,
     });
     expect(ctForecast?.weaponsFiredFromArm).toEqual([]);
@@ -365,6 +367,7 @@ describe('physical UI/store/engine callers weapon/limb usage wiring', () => {
       physicalAttackPlan: { ...plan, limb: 'leftArm' },
       selectedTargetIsINarcPod: false,
       attackerTonnage: 100,
+      targetTonnage: 65,
       physicalGrid: null,
     });
     const laRightForecast = buildPhysicalAttackForecastInput({
@@ -374,6 +377,7 @@ describe('physical UI/store/engine callers weapon/limb usage wiring', () => {
       physicalAttackPlan: { ...plan, limb: 'rightArm' },
       selectedTargetIsINarcPod: false,
       attackerTonnage: 100,
+      targetTonnage: 65,
       physicalGrid: null,
     });
     expect(laLeftForecast?.arm).toBe('left');
@@ -405,6 +409,7 @@ describe('physical UI/store/engine callers weapon/limb usage wiring', () => {
         usePhysicalAttackPlanStore.getState().physicalAttackPlan,
       interactiveSession: fakeInteractive,
       attackerTonnage: 100,
+      targetTonnage: 65,
       commitPhysicalAttack:
         usePhysicalAttackPlanStore.getState().commitPhysicalAttack,
       selectedMeleeTarget: {
@@ -430,6 +435,8 @@ describe('physical UI/store/engine callers weapon/limb usage wiring', () => {
       interactiveSession: fakeInteractive,
       attackerId: 'p1',
       attackerPiloting: 5,
+      attackerTonnage: 65,
+      targetTonnage: 65,
     });
     expect(applyPhysicalAttack).toHaveBeenCalledTimes(1);
     expect(applyPhysicalAttack.mock.calls[0]![4].weaponsFiredFromArm).toEqual(
@@ -444,6 +451,8 @@ describe('physical UI/store/engine callers weapon/limb usage wiring', () => {
       interactiveSession: fakeInteractive,
       attackerId: 'p1',
       attackerPiloting: 5,
+      attackerTonnage: 65,
+      targetTonnage: 65,
     });
     expect(applyPhysicalAttack).toHaveBeenCalledTimes(1);
     expect(applyPhysicalAttack.mock.calls[0]![4].weaponsFiredFromArm).toEqual([

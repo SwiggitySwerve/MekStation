@@ -11,10 +11,8 @@ import {
   type ITerrainFeature,
 } from '@/types/gameplay/TerrainTypes';
 import { coordToKey } from '@/utils/gameplay/hexMath';
-import {
-  calculateLOS,
-  parseTerrainFeatures,
-} from '@/utils/gameplay/lineOfSight';
+import { calculateLOS } from '@/utils/gameplay/lineOfSight';
+import { terrainFeaturesFromString } from '@/utils/gameplay/terrainEncoding';
 
 function createHex(
   q: number,
@@ -42,13 +40,13 @@ function createGrid(hexes: IHex[]): IHexGrid {
 }
 
 describe('lineOfSight', () => {
-  describe('parseTerrainFeatures()', () => {
+  describe('terrainFeaturesFromString()', () => {
     it('should return empty array for empty string', () => {
-      expect(parseTerrainFeatures('')).toEqual([]);
+      expect(terrainFeaturesFromString('')).toEqual([]);
     });
 
     it('should parse simple terrain type string', () => {
-      const features = parseTerrainFeatures(TerrainType.HeavyWoods);
+      const features = terrainFeaturesFromString(TerrainType.HeavyWoods);
       expect(features).toHaveLength(1);
       expect(features[0].type).toBe(TerrainType.HeavyWoods);
       expect(features[0].level).toBe(1);
@@ -58,14 +56,14 @@ describe('lineOfSight', () => {
       const featureArray: ITerrainFeature[] = [
         { type: TerrainType.Building, level: 3, constructionFactor: 40 },
       ];
-      const features = parseTerrainFeatures(JSON.stringify(featureArray));
+      const features = terrainFeaturesFromString(JSON.stringify(featureArray));
       expect(features).toHaveLength(1);
       expect(features[0].type).toBe(TerrainType.Building);
       expect(features[0].level).toBe(3);
     });
 
     it('should return empty array for unknown terrain', () => {
-      expect(parseTerrainFeatures('unknown_terrain')).toEqual([]);
+      expect(terrainFeaturesFromString('unknown_terrain')).toEqual([]);
     });
   });
 

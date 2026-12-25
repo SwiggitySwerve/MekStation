@@ -148,7 +148,7 @@ it('captures unchanged BattleMech editor bytes', async () => {
 });
 
 it('UL-10 resolves the family-less mech and explicit aerospace Tomahawks independently', async () => {
-  const mech = await loadUnitDefinition('tomahawk-c');
+  const mech = await loadUnitDefinition('battlemechs', 'tomahawk-c');
   const fighter = await loadUnitDefinition('aerospace', 'tomahawk-c');
   expect(mech).toMatchObject({
     success: true,

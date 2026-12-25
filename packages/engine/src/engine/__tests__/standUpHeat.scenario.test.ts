@@ -4,6 +4,7 @@
  * Getting up from hull-down is such a try (Entity.java:9074-9110). An
  * IndustrialMech on a combustion or fuel cell engine pays nothing.
  */
+import { SeededRandom } from '@/simulation/core/SeededRandom';
 import { runHeatPhase } from '@/simulation/runner/phases/postCombatHeat';
 import { createMinimalUnitState } from '@/simulation/runner/SimulationRunnerSupport';
 import {
@@ -239,6 +240,8 @@ it('adds it to the move in a simulated battle too', () => {
     runHeatPhase({
       state: { ...currentState, gameId: 'g', turn: 1, units: { m: unit } },
       events: tries,
+      gameId: 'g',
+      random: new SeededRandom(1),
     }).units.m!.heat;
 
   expect(heatAfter([tried(false), tried(true), stood()])).toBe(

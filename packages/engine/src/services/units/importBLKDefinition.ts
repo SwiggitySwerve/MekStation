@@ -30,7 +30,7 @@ import type { importMTFDefinition } from './importMTFDefinition';
 import { createAerospaceHandler } from './handlers/AerospaceUnitHandler';
 import { createBattleArmorHandler } from './handlers/BattleArmorUnitHandler';
 import { getUnitSourceTechnology } from './handlers/blkUnitTechnology';
-import { createConventionalFighterHandler } from './handlers/ConventionalFighterUnitHandler';
+import { ConventionalFighterUnitHandler } from './handlers/ConventionalFighterUnitHandler';
 import { createDropShipHandler } from './handlers/DropShipUnitHandler';
 import { FixedWingSupportUnitHandler } from './handlers/FixedWingSupportUnitHandler';
 import { createInfantryHandler } from './handlers/InfantryUnitHandler';
@@ -166,7 +166,7 @@ function parseSupportedDocument(document: IBlkDocument) {
         document,
         fixedWingSupport.canHandle(document)
           ? fixedWingSupport
-          : createConventionalFighterHandler(),
+          : new ConventionalFighterUnitHandler(),
       );
     }
     case UnitType.SMALL_CRAFT:

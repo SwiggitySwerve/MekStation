@@ -8,7 +8,7 @@ import * as path from 'node:path';
 
 import type { VehicleState } from '@/unit-editor/vehicleState';
 
-import { getBlkExportService } from '@/services/conversion/BlkExportService';
+import { getBlkExportService } from '@/services/conversion/BlkExportServiceCore';
 import { getEquipmentLookupService } from '@/services/equipment/EquipmentLookupService';
 import { getEquipmentRegistry } from '@/services/equipment/EquipmentRegistry';
 import { importBLKDefinition } from '@/services/units/importBLKDefinition';
