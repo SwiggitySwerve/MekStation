@@ -25,7 +25,7 @@ import {
   isEmergencyCoolantSystemEquipment,
   isHarJelEquipment,
   isHarJelSecondaryCriticalEquipment,
-  isPlaytest3FirstAutocannonCritical,
+  isFirstAutocannonCritical,
   isRiscLaserPulseModuleLinkedCritical,
   isShieldEquipment,
   isSuperCooledMyomerEquipment,
@@ -147,10 +147,8 @@ function resolveWeaponCriticalSlot(
     effectOptions,
   );
 
-  if (
-    isPlaytest3FirstAutocannonCritical(slot, componentDamage, effectOptions)
-  ) {
-    return createPlaytestAutocannonFirstCritResolution(slot, componentDamage);
+  if (isFirstAutocannonCritical(slot, componentDamage, effectOptions)) {
+    return createAutocannonHeldResolution(slot, componentDamage);
   }
 
   // A gun explodes once, whichever of its slots is hit first
@@ -196,12 +194,10 @@ function resolveEquipmentCriticalSlot(
     effectOptions,
   );
 
-  if (
-    isPlaytest3FirstAutocannonCritical(slot, componentDamage, effectOptions)
-  ) {
+  if (isFirstAutocannonCritical(slot, componentDamage, effectOptions)) {
     return withArtemisLinkedWeapon(
       slot,
-      createPlaytestAutocannonFirstCritResolution(slot, componentDamage),
+      createAutocannonHeldResolution(slot, componentDamage),
     );
   }
 
@@ -269,7 +265,7 @@ function resolveEquipmentCriticalSlot(
   );
 }
 
-function createPlaytestAutocannonFirstCritResolution(
+function createAutocannonHeldResolution(
   slot: ICriticalSlotEntry,
   componentDamage: IComponentDamageState,
 ): CriticalSlotEffectResolution {

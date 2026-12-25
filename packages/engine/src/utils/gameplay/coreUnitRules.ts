@@ -1,24 +1,35 @@
 import type { IUnitGameState } from '@/types/gameplay';
 
-import { usesCoreLegDamage, usesCoreLeglessImmobile } from './coreRules';
+import {
+  usesCoreAutocannonHits,
+  usesCoreFlamers,
+  usesCoreJamClearing,
+  usesCoreLegDamage,
+  usesCoreLeglessImmobile,
+} from './coreRules';
+
+/** The Core house rules that readers with only the unit follow. */
+const UNIT_RULES = {
+  coreLegDamage: usesCoreLegDamage,
+  coreLeglessImmobile: usesCoreLeglessImmobile,
+  coreJamClearing: usesCoreJamClearing,
+  coreAutocannonHits: usesCoreAutocannonHits,
+  coreFlamers: usesCoreFlamers,
+} as const;
 
 /**
- * The units of a battle know the Core house rules it plays about their own
- * legs, so every reader that has only the unit follows them. The same units
- * otherwise.
+ * The units of a battle know which of these rules it plays. The same units
+ * when it plays none.
  */
 export function withBattleCoreUnitRules(
   units: Record<string, IUnitGameState>,
   optionalRules: readonly string[] | undefined,
 ): Record<string, IUnitGameState> {
-  const rules = {
-    ...(usesCoreLegDamage(optionalRules)
-      ? { coreLegDamage: true as const }
-      : {}),
-    ...(usesCoreLeglessImmobile(optionalRules)
-      ? { coreLeglessImmobile: true as const }
-      : {}),
-  };
+  const rules = Object.fromEntries(
+    Object.entries(UNIT_RULES).flatMap(([mark, uses]) =>
+      uses(optionalRules) ? [[mark, true as const]] : [],
+    ),
+  );
   if (Object.keys(rules).length === 0) return units;
   return Object.fromEntries(
     Object.entries(units).map(([id, unit]) => [id, { ...unit, ...rules }]),

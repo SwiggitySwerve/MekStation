@@ -29,7 +29,11 @@ import {
   popUpMineCriticalModifier,
   weaponHitKind,
 } from './damage/specialArmor';
-import { hitEffect, infernoMissileGroups } from './damage/targetHeat';
+import {
+  hitEffect,
+  infernoMissileGroups,
+  withFlames,
+} from './damage/targetHeat';
 import { iNarcRoundDamage } from './designatorMarkers';
 import { d6RollerFromDice, type D6Roller, type DiceRoller } from './diceTypes';
 import { createAttackResolvedEvent } from './gameEvents';
@@ -525,7 +529,11 @@ function applyHitGroup(
       : shelterWeaponHit(currentSession, input, glancing.damage);
   if (shelter) currentSession = shelter.session;
   const { damage, targetHeat } = hitEffect(
-    { ...resolvedWeaponData, damage: shelter?.damage ?? glancing.damage },
+    withFlames(
+      currentSession.currentState.units[input.attackerId],
+      { ...resolvedWeaponData, damage: shelter?.damage ?? glancing.damage },
+      glancing.damage,
+    ),
     input.targetState,
     location,
     d6RollerFromDice(input.diceRoller),

@@ -42,7 +42,11 @@ import {
   popUpMineCriticalModifier,
   weaponHitKind,
 } from '@/utils/gameplay/damage/specialArmor';
-import { hitEffect, withTargetHeat } from '@/utils/gameplay/damage/targetHeat';
+import {
+  hitEffect,
+  withFlames,
+  withTargetHeat,
+} from '@/utils/gameplay/damage/targetHeat';
 import {
   determineCalledHitLocation,
   determineHitLocation,
@@ -335,12 +339,16 @@ export function resolveWeaponHit(options: {
 
   const targetBefore = entryAt(currentState.units, targetId);
   const { damage, targetHeat } = hitEffect(
-    {
-      weaponId: weapon.id,
-      weaponName: weapon.name,
-      damage: damageReaching,
-      mode: options.mode,
-    },
+    withFlames(
+      currentState.units[unitId],
+      {
+        weaponId: weapon.id,
+        weaponName: weapon.name,
+        damage: damageReaching,
+        mode: options.mode,
+      },
+      shotDamage,
+    ),
     targetBefore,
     location,
     d6Roller,

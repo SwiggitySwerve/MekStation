@@ -15,6 +15,7 @@ import type { IUnitGameState } from '@/types/gameplay';
 
 import type { AerospaceArc } from '../../../types/unit/AerospaceInterfaces';
 
+import { autocannonHolds } from '../autocannonHolds';
 import { selectSlotFromLocation } from '../criticalHitResolution/selection';
 import {
   defaultD6Roller,
@@ -56,6 +57,7 @@ export type IStruckAircraft = Partial<
     | 'ammoState'
     | 'caseProtection'
     | 'componentDamage'
+    | 'coreAutocannonHits'
     | 'destroyedEquipment'
     | 'edgePointsRemaining'
     | 'jammedWeapons'
@@ -71,11 +73,13 @@ export interface IAerospaceCriticalResult {
   readonly dice: readonly [number, number];
   readonly category: AerospaceCritCategory;
   readonly events: readonly AerospaceEvent[];
-  /** The gun destroyed, with the structure its explosion took. */
+  /** The gun struck, with the structure its explosion took. */
   readonly gun?: {
     readonly id: string;
     readonly name: string;
     readonly explosion?: number;
+    /** It takes the hit and still works. */
+    readonly holds?: true;
   };
   /** Edge spent on another roll. */
   readonly edge?: IEdgeSpend;
@@ -367,22 +371,25 @@ export function resolveAerospaceCriticalHit(
   const fuel = category === 'fuel' ? fuelBlast(unit, roller) : undefined;
   const { gun, edge = fuel?.edge }: Partial<ReturnType<typeof strikeGun>> =
     category === 'weapon' ? strikeGun(unit, arc, roller) : {};
-  const events: AerospaceEvent[] = [
-    {
-      type: AerospaceEventType.COMPONENT_DESTROYED,
-      unitId,
-      component: category,
-      arc,
-      ...(gun && { weaponId: gun.id, weaponName: gun.name }),
-      ...(category === 'controlSurfaces' && {
-        noLastingDamage: true as const,
-      }),
-    },
-  ];
+  const holds = !!gun && autocannonHolds(unit, gun);
+  const events: AerospaceEvent[] = holds
+    ? []
+    : [
+        {
+          type: AerospaceEventType.COMPONENT_DESTROYED,
+          unitId,
+          component: category,
+          arc,
+          ...(gun && { weaponId: gun.id, weaponName: gun.name }),
+          ...(category === 'controlSurfaces' && {
+            noLastingDamage: true as const,
+          }),
+        },
+      ];
 
   let pilotHit = category === 'crew' ? crewHit(unit) : undefined;
   let explosion: number | undefined;
-  const damage = gun ? explosionDamageNow(gun.id, gun.name, unit) : 0;
+  const damage = gun && !holds ? explosionDamageNow(gun.id, gun.name, unit) : 0;
   if (damage > 0) {
     explosion = structureLost(damage, unit);
     // TWGameManager.java:24640-24662: the pilot is hit whatever CASE saves.
@@ -416,7 +423,11 @@ export function resolveAerospaceCriticalHit(
     state,
     events,
     ...(gun && {
-      gun: { ...gun, ...(explosion !== undefined && { explosion }) },
+      gun: {
+        ...gun,
+        ...(explosion !== undefined && { explosion }),
+        ...(holds && { holds }),
+      },
     }),
     ...(edge && { edge }),
     ...(pilotHit && { pilotHit }),

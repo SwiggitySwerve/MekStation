@@ -296,6 +296,10 @@ export interface ICampaignOptions
   readonly coreStrikeProne?: boolean;
   readonly coreLargeInMelee?: boolean;
   readonly coreShieldBlows?: boolean;
+  readonly coreJamClearing?: boolean;
+  readonly coreAutocannonHits?: boolean;
+  readonly coreFlamers?: boolean;
+  readonly coreAntiMissile?: boolean;
   readonly walkBackwardsLevels?: boolean;
   /** Set to let 'Mechs sprint (TacOps, see `movement/sprint.ts`). */
   readonly tacopsSprint?: boolean;

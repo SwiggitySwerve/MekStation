@@ -14,6 +14,10 @@ export const CORE_LEGLESS_IMMOBILE = 'core_legless_immobile';
 export const CORE_STRIKE_PRONE = 'core_strike_prone';
 export const CORE_LARGE_IN_MELEE = 'core_large_in_melee';
 export const CORE_SHIELD_BLOWS = 'core_shield_blows';
+export const CORE_JAM_CLEARING = 'core_jam_clearing';
+export const CORE_AUTOCANNON_HITS = 'core_autocannon_hits';
+export const CORE_FLAMERS = 'core_flamers';
+export const CORE_ANTI_MISSILE = 'core_anti_missile';
 
 /** Whether a destroyed hip costs 1 MP and a 'Mech short a leg can still run. */
 export function usesCoreLegDamage(
@@ -83,6 +87,34 @@ export function usesCoreShieldBlows(
   optionalRules: readonly string[] | undefined,
 ): boolean {
   return optionalRules?.includes(CORE_SHIELD_BLOWS) ?? false;
+}
+
+/** Whether a unit that clears a jammed Rotary autocannon may still attack. */
+export function usesCoreJamClearing(
+  optionalRules: readonly string[] | undefined,
+): boolean {
+  return optionalRules?.includes(CORE_JAM_CLEARING) ?? false;
+}
+
+/** Whether the first critical hit on an autocannon leaves it working. */
+export function usesCoreAutocannonHits(
+  optionalRules: readonly string[] | undefined,
+): boolean {
+  return optionalRules?.includes(CORE_AUTOCANNON_HITS) ?? false;
+}
+
+/** Whether a flamer heats its target besides damaging it. */
+export function usesCoreFlamers(
+  optionalRules: readonly string[] | undefined,
+): boolean {
+  return optionalRules?.includes(CORE_FLAMERS) ?? false;
+}
+
+/** Whether an anti-missile system stops two salvos a turn. */
+export function usesCoreAntiMissile(
+  optionalRules: readonly string[] | undefined,
+): boolean {
+  return optionalRules?.includes(CORE_ANTI_MISSILE) ?? false;
 }
 
 /** Whether the Core water rules apply. */

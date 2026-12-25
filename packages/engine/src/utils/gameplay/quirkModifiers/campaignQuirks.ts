@@ -13,8 +13,12 @@ import { AUTO_EJECT_OFF } from '../autoEjectOff';
 import { CALLED_SHOTS } from '../calledShotsId';
 import { ATM_GROUPS_OF_SIX } from '../clusterWeapons/atmGroups';
 import {
+  CORE_ANTI_MISSILE,
   CORE_ARTILLERY,
+  CORE_AUTOCANNON_HITS,
+  CORE_FLAMERS,
   CORE_IMMOBILE_CHARGE,
+  CORE_JAM_CLEARING,
   CORE_LARGE_IN_MELEE,
   CORE_LEG_DAMAGE,
   CORE_LEG_ROLLS,
@@ -61,6 +65,10 @@ const RULE_OF_OPTION = {
   coreStrikeProne: CORE_STRIKE_PRONE,
   coreLargeInMelee: CORE_LARGE_IN_MELEE,
   coreShieldBlows: CORE_SHIELD_BLOWS,
+  coreJamClearing: CORE_JAM_CLEARING,
+  coreAutocannonHits: CORE_AUTOCANNON_HITS,
+  coreFlamers: CORE_FLAMERS,
+  coreAntiMissile: CORE_ANTI_MISSILE,
   walkBackwardsLevels: WALK_BACKWARDS_LEVELS,
   tacopsSprint: TACOPS_SPRINT,
   proneFireWithOneArm: PRONE_FIRE_ONE_ARM,

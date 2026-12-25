@@ -216,6 +216,9 @@ export function TacticalActionDock({
   const cannotEject =
     ctx.activeUnitId !== null &&
     !hasEjectionSystem(session?.currentState.units[ctx.activeUnitId]);
+  const attacksWhileClearing =
+    ctx.activeUnitId !== null &&
+    session?.currentState.units[ctx.activeUnitId]?.coreJamClearing;
   const weaponJams = useMemo(
     () => weaponJamOrdersFor(session, ctx.activeUnitId),
     [session, ctx.activeUnitId],
@@ -250,6 +253,7 @@ export function TacticalActionDock({
       ...(unitOrders.length > 0 ? { activeUnitOrders: unitOrders } : {}),
       ...(charges.length > 0 ? { activeUnitCharges: charges } : {}),
       ...(detonation ? { activeUnitDetonation: detonation } : {}),
+      ...(attacksWhileClearing ? { activeUnitAttacksWhileClearing: true } : {}),
       ...(cannotEject ? { activeUnitCannotEject: true } : {}),
     };
     if (
@@ -290,6 +294,7 @@ export function TacticalActionDock({
     unitOrders,
     charges,
     detonation,
+    attacksWhileClearing,
     previewInputs?.movementInfo,
     previewInputs?.combatInfo,
     previewInputs?.combatInfoByTargetId,

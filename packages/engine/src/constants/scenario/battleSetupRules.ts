@@ -7,8 +7,12 @@ import { CAPPED_AMMO_EXPLOSIONS } from '@/utils/gameplay/ammoTracking/cappedExpl
 import { CALLED_SHOTS } from '@/utils/gameplay/calledShotsId';
 import { ATM_GROUPS_OF_SIX } from '@/utils/gameplay/clusterWeapons/atmGroups';
 import {
+  CORE_ANTI_MISSILE,
   CORE_ARTILLERY,
+  CORE_AUTOCANNON_HITS,
+  CORE_FLAMERS,
   CORE_IMMOBILE_CHARGE,
+  CORE_JAM_CLEARING,
   CORE_LARGE_IN_MELEE,
   CORE_LEG_DAMAGE,
   CORE_LEG_ROLLS,
@@ -146,6 +150,34 @@ export const SHIELD_BLOWS: IBattleSetupRule = {
     'A working shield adds 1, 2 or 3 damage by its size to punches of its arm, and a raised shield takes the damage its own charge does to the charger.',
 };
 
+export const FIGHT_WHILE_CLEARING: IBattleSetupRule = {
+  id: CORE_JAM_CLEARING,
+  label: 'Attack While Clearing a Jam',
+  description:
+    'A unit that clears a jammed Rotary autocannon may still fire its other weapons and make physical attacks. It still cannot run or jump that turn.',
+};
+
+export const TOUGHER_AUTOCANNONS: IBattleSetupRule = {
+  id: CORE_AUTOCANNON_HITS,
+  label: 'Tougher Autocannons',
+  description:
+    'The first critical hit on an autocannon only damages it, and it goes on firing. The second one destroys it.',
+};
+
+export const HOTTER_FLAMERS: IBattleSetupRule = {
+  id: CORE_FLAMERS,
+  label: 'Flamers Heat and Damage',
+  description:
+    'Flamers damage and heat a target at once, so there is no choice between the two. Infantry flamers still choose.',
+};
+
+export const TWO_SALVO_AMS: IBattleSetupRule = {
+  id: CORE_ANTI_MISSILE,
+  label: 'Anti-Missile Systems Fire Twice',
+  description:
+    'An anti-missile system stops up to two missile salvos a turn, not one. Each costs ammunition and heat.',
+};
+
 export const BACKWARDS_BETWEEN_LEVELS: IBattleSetupRule = {
   id: WALK_BACKWARDS_LEVELS,
   label: 'Walk Backwards Between Levels',
@@ -187,6 +219,10 @@ export const CORE_RULES: readonly IBattleSetupRule[] = [
   STRIKE_PRONE,
   LARGE_IN_MELEE,
   SHIELD_BLOWS,
+  FIGHT_WHILE_CLEARING,
+  TOUGHER_AUTOCANNONS,
+  HOTTER_FLAMERS,
+  TWO_SALVO_AMS,
   BACKWARDS_BETWEEN_LEVELS,
   PRONE_ONE_ARM,
   ECM_ENDS_ONLY,

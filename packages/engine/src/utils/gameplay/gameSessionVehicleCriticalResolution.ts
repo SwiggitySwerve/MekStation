@@ -24,6 +24,7 @@ import type { INativeHitEventWriter } from './nativeAttackHitEvents';
 import type { IStruckVehicle } from './vehicleAirborneCrash';
 
 import { armorPiercingCriticalModifier } from './armorPiercing';
+import { autocannonHolds, GUN_DAMAGED } from './autocannonHolds';
 import { selectSlotFromLocation } from './criticalHitResolution/selection';
 import {
   armorNegatedHit,
@@ -245,8 +246,12 @@ function resolveOneVehicleCritical(
         : undefined;
   // A weapon that explodes does so as it is destroyed (TWGameManager.java:
   // 22634-22637), a charged PPC for 15 (TWRulesExplosions.java:163-173).
+  const holds =
+    critResult.applied.kind === 'weapon_destroyed' &&
+    gun !== undefined &&
+    autocannonHolds(unit, gun);
   const explosion =
-    critResult.applied.kind === 'weapon_destroyed' && gun
+    critResult.applied.kind === 'weapon_destroyed' && gun && !holds
       ? holdsCharge(unit.ppcCapacitors?.[gun.id])
         ? 15
         : explosionDamageNow(gun.id, gun.name, unit)
@@ -262,6 +267,7 @@ function resolveOneVehicleCritical(
     critResult.state.destroyed,
     gun,
     explosion,
+    holds,
   );
 
   const after = {
@@ -616,6 +622,8 @@ function emitVehicleCriticalEvents(
   destroyed: boolean,
   gun?: { readonly id: string; readonly name: string },
   explosion?: number,
+  /** The gun takes the hit and still works. */
+  holds = false,
 ): ICriticalHitResolvedPayload | undefined {
   if (crit.kind === 'none') {
     return undefined;
@@ -631,8 +639,9 @@ function emitVehicleCriticalEvents(
     0,
     vehicleCritComponentTypes[crit.kind],
     gun?.name ?? vehicleCritComponentNames[crit.kind],
-    crit.kind,
-    destroyed || (crit.kind === 'weapon_destroyed' && gun !== undefined),
+    holds ? GUN_DAMAGED : crit.kind,
+    !holds &&
+      (destroyed || (crit.kind === 'weapon_destroyed' && gun !== undefined)),
     undefined,
     undefined,
     gun?.id,
@@ -677,7 +686,7 @@ function emitVehicleCriticalEvents(
     );
   }
 
-  if (crit.kind === 'weapon_destroyed') {
+  if (crit.kind === 'weapon_destroyed' && !holds) {
     output.emit(
       createComponentDestroyedEvent(
         output.gameId,

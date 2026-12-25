@@ -185,6 +185,8 @@ export interface ITacticalCommandContext {
   readonly activeUnitCharges?: readonly IChargeOrder[];
   /** How many may set off their suicide implants, and what each number does. */
   readonly activeUnitDetonation?: ICommandAmount;
+  /** Clearing a jam leaves this unit its attacks (Core house rule). */
+  readonly activeUnitAttacksWhileClearing?: true;
   /** Map cursor selection — used only by preview, never by availability. */
   readonly selectedUnitId: string | null;
   /** Target the player is aiming at (attack commands). */

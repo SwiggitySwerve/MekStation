@@ -62,6 +62,7 @@ import {
   isIndirectFireCapable,
   needsIndirectAskedFor,
 } from './indirectFire';
+import { clearingTakesAttacks } from './movement/jamClearingMove';
 import { nativeDamageTargetBlockedReason } from './nativeDamageTarget';
 import { sensorsDestroyedReason } from './sensorDamage';
 import { isRearMountedWeapon, raisedShieldsCovering } from './shields';
@@ -89,7 +90,9 @@ interface ITargetOnFieldCheck {
 export type LiveWeaponLegalityUnitState = Partial<
   Pick<
     IUnitGameState,
+    | 'combatState'
     | 'componentDamage'
+    | 'coreFlamers'
     | 'destroyedLocations'
     | 'destroyedEquipment'
     | 'jammedWeapons'
@@ -175,7 +178,7 @@ export function checkAttackerOperability(
   attacker: IUnitGameState,
 ): IAttackerOperabilityCheck {
   if (getUnitOperability(attacker).canAct) {
-    if (!attacker.clearingJams) return { canAttack: true };
+    if (!clearingTakesAttacks(attacker)) return { canAttack: true };
     return {
       canAttack: false,
       inoperableReason: 'clearing_jam',
