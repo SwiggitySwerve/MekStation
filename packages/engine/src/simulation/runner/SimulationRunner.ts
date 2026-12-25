@@ -589,7 +589,7 @@ export class SimulationRunner {
     });
 
     const keyMomentBattleState = buildKeyMomentBattleState(
-      currentState,
+      state,
       this.weaponsByUnit,
     );
     const anomalyBattleState = buildAnomalyBattleState(currentState);
