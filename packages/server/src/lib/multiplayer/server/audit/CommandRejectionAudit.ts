@@ -37,7 +37,7 @@ import type {
 } from '@/lib/events/audit/IActionAuditRepository';
 import type { IAuthorizedViewer } from '@/lib/multiplayer/server/authorization/AuthorizedViewer';
 
-import { isActionAuditError } from '@/lib/events/audit/IActionAuditRepository';
+import { ActionAuditError } from '@/lib/events/audit/IActionAuditRepository';
 import { SQLiteActionAuditRepository } from '@/lib/events/audit/SQLiteActionAuditRepository';
 import { getSQLiteService } from '@/services/persistence/SQLiteService';
 
@@ -160,7 +160,7 @@ class ActionAuditCommandRejectionPort implements ICommandRejectionAuditPort {
       // A typed audit refusal (conflicting reuse of a command id, or a
       // row the closed-set guards reject) must not escalate a clean
       // command refusal into an internal error.
-      if (isActionAuditError(error)) return 'conflict';
+      if (error instanceof ActionAuditError) return 'conflict';
       throw error;
     }
   }
