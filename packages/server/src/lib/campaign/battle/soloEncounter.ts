@@ -168,6 +168,10 @@ function admitLaunch(
   } as const;
 }
 
+/**
+ * Launches without an open review. Only tests call it: the game goes through
+ * `launchSoloOperation`, which requires one.
+ */
 export function launchSoloEncounter(
   access: ISoloCampaignAccess,
   input: unknown,

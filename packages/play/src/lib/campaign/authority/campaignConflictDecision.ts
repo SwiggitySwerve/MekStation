@@ -1,5 +1,5 @@
 /**
- * The command-based campaign conflict decision (umbrella task 8.4).
+ * The command-based campaign conflict decision.
  *
  * `Campaign Conflict Resolution Is Command-Based`: "Disjoint commands
  * SHALL revalidate and serialize; same-field stale commands SHALL

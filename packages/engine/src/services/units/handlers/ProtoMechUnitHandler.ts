@@ -63,10 +63,6 @@ import {
   withConstructionDiagnostics,
 } from './unitHandlerShared';
 
-// ============================================================================
-// Constants
-// ============================================================================
-
 /**
  * Location string to enum mapping
  */
@@ -85,9 +81,7 @@ const LOCATION_MAP: Record<string, ProtoMechLocation> = {
   'legs equipment': ProtoMechLocation.LEGS,
 };
 
-// ============================================================================
 // ProtoMech Unit Handler
-// ============================================================================
 
 /**
  * Handler for ProtoMech units

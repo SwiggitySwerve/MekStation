@@ -131,7 +131,7 @@ export function applyCampaignEvent(
 
 /**
  * Reconstruct campaign state by replaying an ordered event log from
- * sequence 0 into a fresh empty state. Per design D2 / spec scenario
+ * sequence 0 into a fresh empty state. Spec scenario
  * "Replaying the log reconstructs campaign state".
  *
  * The events MUST be ordered ascending by `sequence` (the campaign

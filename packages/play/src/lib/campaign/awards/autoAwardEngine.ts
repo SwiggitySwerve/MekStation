@@ -11,8 +11,8 @@ import { evaluateAutoAwards } from './planAutoAwards';
 /**
  * Process auto-awards for all eligible personnel.
  *
- * Reads the roster and the vault from `stores`
- * (PR3 task 5.5) and evaluates them with the store-free
+ * Reads the roster and the vault from `stores` and evaluates them with
+ * the store-free
  * `evaluateAutoAwards` (planAutoAwards.ts), which owns the rules.
  *
  * NPC behavior: SKIP — each category checker short-circuits when pilot===null.
@@ -32,7 +32,7 @@ export function processAutoAwards(
     participantPilotIds?: readonly string[];
   },
 ): IAwardGrantEvent[] {
-  // Per PR4 of `wire-iperson-hard-cutover`: roster store is the canonical
+  // Roster store is the canonical
   // entry source — no personnel-Map fallback.
   return evaluateAutoAwards({
     campaign,

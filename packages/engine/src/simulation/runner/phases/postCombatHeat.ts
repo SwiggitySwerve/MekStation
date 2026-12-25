@@ -42,7 +42,7 @@ export function runHeatPhase(options: {
   gameId: string;
   random: SeededRandom;
   /**
-   * Per `add-combat-fidelity-suite` Phase 1: per-unit hydrated weapon
+   * Per-unit hydrated weapon
    * list, keyed by runner unit id. When supplied, weapon heat is
    * sourced from the catalog per mount; without it, the legacy
    * synthetic-laser fallback fires.
@@ -80,7 +80,7 @@ export function runHeatPhase(options: {
       unitId,
       declaredMovementHeat: declaredMovementHeatForUnit(turnEvents, unitId),
       standUpHeat: standUpTryHeat(turnEvents, unit),
-      fireCrossingHeat: fireCrossingHeat(turnEvents, unitId, grid),
+      fireCrossingHeat: fireCrossingHeat(turnEvents, unit, grid),
       pulsedWeaponIds: pulsedWeaponIds(turnEvents, unitId),
       weaponsByUnit,
       grid,

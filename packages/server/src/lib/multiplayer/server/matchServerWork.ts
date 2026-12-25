@@ -11,11 +11,12 @@ import {
   STALE_LOBBY_AGE_MS,
   STALE_LOBBY_SQL,
 } from './matchDatabaseFile';
+import { listUnrecordedMissions } from './unrecordedMissions';
 
 /**
  * Whether `bootstrapMultiplayerServer` would find anything to do: a running
- * match to recover, a stale lobby to remove, a hosted encounter to finish or a
- * replay to save. Asks for exactly what those steps read, and changes nothing.
+ * match to recover, a stale lobby to remove, a hosted encounter to finish, a
+ * co-op battle to put on its campaign or a replay to save. Asks for exactly what those steps read, and changes nothing.
  * A database of another version, or one that cannot be read, counts as work:
  * the store then opens it at start, and migrates or refuses it as always.
  */
@@ -38,7 +39,8 @@ export function matchServerHasWork(mainDatabase: Database.Database): boolean {
         .get() !== undefined ||
       matches.prepare(STALE_LOBBY_SQL).get(cutoff) !== undefined ||
       matches.prepare(UNCHECKED_SQL).get() !== undefined ||
-      listUnfinishedHostedEncounterMatchIds(mainDatabase).length > 0
+      listUnfinishedHostedEncounterMatchIds(mainDatabase).length > 0 ||
+      listUnrecordedMissions(matches, mainDatabase).length > 0
     );
   } catch {
     return true;

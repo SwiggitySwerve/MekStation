@@ -9,7 +9,9 @@ import { AvailabilityRating } from '@/types/campaign/acquisition/acquisitionType
 import { createCampaign } from '@/types/campaign/Campaign';
 
 import { addCampaignDays } from '../../campaignCalendar';
-import { acquisitionProcessor } from '../acquisitionProcessor';
+import { createAcquisitionProcessor } from '../acquisitionProcessor';
+
+const acquisitionProcessor = createAcquisitionProcessor();
 
 const ORDERED = new Date('3025-01-15T12:00:00.000Z');
 /** Highest dice: the acquisition roll succeeds and the transit 1d6 is a 6. */

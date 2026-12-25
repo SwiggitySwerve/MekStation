@@ -156,7 +156,7 @@ export async function bindMultiplayerSocketConnection({
     host.releaseConnection(connectionKey);
   };
 
-  // Authority-audit PR 2: membership-gated admission. No baseline,
+  // Membership-gated admission. No baseline,
   // replay, or event payload flows before the resolver returns an
   // active viewer; refusal already sent typed AUTH_REJECTED + Close.
   const viewer = await host.admitSocket(
@@ -374,8 +374,7 @@ async function dispatchEnvelope({
 
 /**
  * WHAT: picks MATCH_QUARANTINED or UNKNOWN_MATCH when getOrCreate is null.
- * WHY: null used to mean only "unknown"; a quarantined match is known
- * and must not be described as missing.
+ * WHY: a quarantined match is known and must not be described as missing.
  */
 function refusalForMissingHost(
   registry: IBindMultiplayerSocketConnectionDeps['registry'],

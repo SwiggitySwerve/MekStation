@@ -2,15 +2,14 @@
  * Campaign Command Selectors
  *
  * Typed read selectors over the command-tier campaign state consumed by
- * the command UI (CP2b — `add-campaign-command-ui`): the personnel-market
- * hiring pool, the `campaign-finances` ledger, the contract-market offers,
- * and the loan ledger.
+ * the command UI: the personnel-market hiring pool, the `campaign-finances`
+ * ledger, the contract-market offers, and the loan ledger.
  *
  * These are PURE functions of an `ICampaign` — no store subscription, no
  * mutation. Command pages call them against `getCampaign()`. Every
  * selector degrades gracefully to an empty projection so a fresh campaign
  * (no market generated, no transactions, no loans) renders an empty state
- * rather than crashing (design D7).
+ * rather than crashing.
  *
  * @module lib/campaign/campaignCommandSelectors
  */
@@ -58,7 +57,7 @@ const EMPTY_CONTRACT_MARKET: ICampaignContractMarket = Object.freeze({
 
 /**
  * Project the personnel-market hiring pool. Returns an empty array when
- * the campaign has no market this cycle (design D7 — empty, not error).
+ * the campaign has no market this cycle (empty, not error).
  *
  * @param campaign - the live campaign, or `null` when none is loaded
  */
@@ -102,7 +101,7 @@ export function selectTransactionLedger(
  * A daily-cost projection — the recurring C-bill drain the player faces
  * each day. Mirrors `processDailyCosts`: salary per billable pilot,
  * maintenance per unit, plus the summed daily repayment of active loans
- * (design D4 — loan repayment flows through the daily-cost pipeline).
+ * (loan repayment flows through the daily-cost pipeline).
  */
 export interface IDailyCostProjection {
   /** Daily salary cost in C-bills. */
@@ -131,7 +130,7 @@ export function selectBillablePilotCount(
 
 /**
  * Sum the `dailyRepayment` of every active loan on the campaign. This is
- * the figure the daily-cost pipeline adds to the daily drain (design D4).
+ * the figure the daily-cost pipeline adds to the daily drain.
  *
  * @param campaign - the live campaign
  */
@@ -189,7 +188,7 @@ export function selectDailyCostProjection(
 
 /**
  * Project the campaign's loan ledger. Returns an empty array for a
- * campaign that has never taken a loan (design D7).
+ * campaign that has never taken a loan.
  *
  * @param campaign - the live campaign
  */
@@ -268,7 +267,7 @@ export function selectActiveContract(
 /**
  * Project the full contract-market state — offers plus declined-offer
  * ids. Returns a frozen empty market for a campaign with no market this
- * cycle (design D7).
+ * cycle.
  *
  * @param campaign - the live campaign
  */
@@ -282,7 +281,7 @@ function selectContractMarketState(
 
 /**
  * Project the contract-market offers the player can still act on — the
- * market offers with declined offers filtered out (design D5: a declined
+ * market offers with declined offers filtered out (a declined
  * offer is hidden until the next refresh).
  *
  * @param campaign - the live campaign

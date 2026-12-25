@@ -325,6 +325,13 @@ export function appendPhysicalAttackPsrEvents(
       ),
       basePilotingSkill: options.attackerBasePilotingSkill,
     });
+    if (result.attackerGripPSR)
+      currentSession = appendPhysicalPsrEvent(currentSession, {
+        turn: options.turn,
+        unitId: payload.attackerId,
+        descriptor: attackerMissPsrDescriptor(payload.attackType, 0),
+        basePilotingSkill: options.attackerBasePilotingSkill,
+      });
   }
 
   return appendDisplacedUnitChecks(currentSession, {

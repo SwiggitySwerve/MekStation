@@ -30,6 +30,10 @@ const TERRAIN_DESCRIPTIONS: readonly [string, ShotCoverKind, string][] = [
   ['woods and smoke', ShotCoverKind.WoodsAndSmoke, 'Woods and smoke'],
   ['light woods', ShotCoverKind.LightWoods, 'Light woods'],
   ['heavy woods', ShotCoverKind.HeavyWoods, 'Heavy woods'],
+  ['jungle and smoke', ShotCoverKind.WoodsAndSmoke, 'Jungle and smoke'],
+  ['light jungle', ShotCoverKind.LightWoods, 'Light jungle'],
+  ['heavy jungle', ShotCoverKind.HeavyWoods, 'Heavy jungle'],
+  ['ultra heavy jungle', ShotCoverKind.HeavyWoods, 'Ultra heavy jungle'],
   ['light smoke', ShotCoverKind.Smoke, 'Light smoke'],
   ['heavy smoke', ShotCoverKind.Smoke, 'Heavy smoke'],
 ];

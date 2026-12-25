@@ -30,9 +30,7 @@ export {
   SKIRMISH_UNIT_FAMILIES,
 } from '@/types/unit/CombatUnitFamily';
 
-// =============================================================================
 // Public Types
-// =============================================================================
 
 /** Side identifier mirroring the pickers' Player / Opponent split. */
 export type SkirmishSide = 'player' | 'opponent';
@@ -127,9 +125,7 @@ const SKIRMISH_VICTORY_CONDITIONS: readonly string[] = ['elimination'];
 
 export { resolveBattleSeed as resolveSkirmishLaunchSeed } from './identitySeed';
 
-// =============================================================================
 // Validation
-// =============================================================================
 
 /**
  * Validate a config and throw a precise error string the UI can show.
@@ -170,7 +166,7 @@ function validateSkirmishConfig(config: ISkirmishLaunchConfig): void {
  *
  * Reuses `validateSkirmishConfig` so the UI and the launch path stay in
  * lock-step — there is exactly one source of truth for "is this config
- * launchable?".
+ * launchable?"
  */
 export function getSkirmishConfigError(
   config: ISkirmishLaunchConfig,
@@ -183,9 +179,7 @@ export function getSkirmishConfigError(
   }
 }
 
-// =============================================================================
 // Game Unit Construction
-// =============================================================================
 
 /**
  * Convert one picker selection into the engine's `IGameUnit` shape.
@@ -217,10 +211,6 @@ function toGameUnit(
     ...projectSkirmishPilotAbilities(pilot),
   };
 }
-
-// =============================================================================
-// Public API
-// =============================================================================
 
 /**
  * Build a starting `IGameSession` from a skirmish launch config.
@@ -277,9 +267,7 @@ export function buildFromSkirmishConfig(
   });
 }
 
-// =============================================================================
 // Force Balance Helpers
-// =============================================================================
 
 /**
  * Compute the per-side BV totals — the UI uses this to display the

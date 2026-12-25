@@ -1,6 +1,5 @@
 /**
- * Authoritative history branch storage (add-authoritative-history-branches
- * task 1.1 / 1.2; design D1).
+ * Authoritative history branch storage.
  *
  * Three additive tables. They record LINEAGE, never events: per D1 branch
  * metadata is separate from domain events. Migration 26 lifted the journal's

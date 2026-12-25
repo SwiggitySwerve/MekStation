@@ -49,7 +49,7 @@ export interface PilotAbilityRow {
   ability_id: string;
   acquired_date: string;
   acquired_game_id: string | null;
-  // Phase 5 Wave 2a — nullable on legacy rows.
+  // Nullable on legacy rows.
   designation_kind: string | null;
   designation_value: string | null;
   xp_spent: number | null;
@@ -199,14 +199,10 @@ function rowToPilot(
   };
 }
 
-// =============================================================================
-// Designation encode/decode (Wave 2b)
-// =============================================================================
-//
 // Storage convention: `designation_kind` stays in its own column so we
 // can index/filter on it without a JSON extract; `designation_value`
 // stores a JSON-encoded payload of the variant's body (everything except
-// `kind`). When the column predates Wave 2b we fall back to the legacy
+// `kind`). When the column holds an older row we fall back to the legacy
 // `{ kind: string, value: string }` migrator so the row decodes cleanly.
 
 /**
@@ -239,7 +235,7 @@ function decodeDesignation(
 ): ISPADesignation | undefined {
   if (!kind || !value) return undefined;
 
-  // Try the Wave 2b JSON body first.
+  // Try the JSON body first.
   try {
     const body = JSON.parse(value) as Record<string, unknown>;
     // The body must be a non-array object. Arrays / primitives are legacy.

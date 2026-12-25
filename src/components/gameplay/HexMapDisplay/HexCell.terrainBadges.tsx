@@ -62,6 +62,7 @@ const TERRAIN_BADGES_BY_TYPE: Readonly<Record<string, string>> = {
   clear: 'CLR',
   light_woods: 'LWD',
   heavy_woods: 'HWD',
+  jungle: 'JGL',
   building: 'BLDG',
   pavement: 'PAV',
   road: 'RD',

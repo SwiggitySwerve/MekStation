@@ -47,7 +47,7 @@ function size(width: number, height: number) {
 // These tests press each step themselves.
 beforeEach(() => size(1380, 860));
 function reach(phase: GamePhase, actor = playerId) {
-  let battle = open({ sequencedTurns: true, damaged: false, mapRadius: 5 });
+  let battle = open({ sequencedTurns: true, damaged: false, mapRadius: 4 });
   for (let i = 0; i < 30; i++) {
     const active = campaignActivation(battle.session);
     if (battle.session.currentState.phase === phase && active === actor)

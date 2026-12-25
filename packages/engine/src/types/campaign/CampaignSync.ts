@@ -24,9 +24,7 @@ import type { ICoopBattleConsequences } from '@/types/campaign/CoopBattleConsequ
 import type { CoopParticipationChoice } from '@/types/campaign/CoopCampaign';
 import type { CampaignHouseRules } from '@/types/gameplay/HouseRules';
 
-// =============================================================================
 // Authoritative campaign state — the ledger projection
-// =============================================================================
 
 /**
  * One owned roster unit in the shared-campaign ledger projection. The
@@ -142,9 +140,7 @@ export function createEmptyCampaignState(
   };
 }
 
-// =============================================================================
 // Campaign event payloads
-// =============================================================================
 
 /**
  * The set of ledger-mutating campaign event types. Each carries a
@@ -353,9 +349,7 @@ export interface ICampaignEventPayloadMap {
   readonly CampaignSnapshotPublished: ICampaignSnapshotPublishedPayload;
 }
 
-// =============================================================================
 // Campaign event
-// =============================================================================
 
 /**
  * The fields every campaign event carries regardless of type. Merged
@@ -484,9 +478,7 @@ export function isCampaignEventType(value: string): value is CampaignEventType {
   return CAMPAIGN_EVENT_TYPE_SET.has(value);
 }
 
-// =============================================================================
 // Campaign intents
-// =============================================================================
 
 /**
  * The kinds of campaign intent a guest may send. The host validates
@@ -644,9 +636,7 @@ export type CampaignHostCommand =
   | ICampaignIntent
   | ICampaignApplyGmInterventionIntent;
 
-// =============================================================================
 // Campaign intent result
-// =============================================================================
 
 /**
  * The error code returned for a rejected campaign intent. A single
@@ -758,20 +748,3 @@ export type CampaignIntentResult =
   // `INVALID_CAMPAIGN_INTENT`, so no existing construction site changes
   // shape. Only a lost race builds this one.
   | ICampaignStaleHeadRefusal;
-
-/**
- * A typed error envelope for a rejected campaign intent — the campaign
- * analogue of the combat `Error` server message. Carries the originating
- * `intentId` so the guest can correlate the rejection.
- */
-export type ICampaignIntentError =
-  | (ICampaignMechanicalRejection & { readonly intentId: string })
-  /**
-   * The stale-head refusal, correlated to its intent.
-   *
-   * The head and the action ride ALL the way to the wire. Dropping them
-   * here would still compile - both arms carry `reason` - and the client
-   * would be told only that something went wrong, which is the shape
-   * this whole task exists to replace.
-   */
-  | (ICampaignStaleHeadRefusal & { readonly intentId: string });
