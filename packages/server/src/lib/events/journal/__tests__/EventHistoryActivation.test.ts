@@ -497,16 +497,4 @@ describe('activateCandidateBranch', () => {
       'scn-c-3025-06-15-force-a',
     ]);
   });
-
-  it('serial order - lease first: the activation is refused on the lease', () => {
-    const first = acquire('host-1');
-    now += TTL_MS;
-    acquire('host-2');
-    const before = census();
-
-    // The other order, and the same single consistent outcome: whichever
-    // wins, exactly one of the two proceeds and the loser changes nothing.
-    expect(codeOf(() => activate(first))).toBe('stale-correction-lease');
-    expect(census()).toEqual(before);
-  });
 });

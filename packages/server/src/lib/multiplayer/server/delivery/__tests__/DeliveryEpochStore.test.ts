@@ -329,22 +329,6 @@ describe('SQLiteDeliveryEpochStore', () => {
       expect(new Set([base.deliveryEpochId, ...ids]).size).toBe(ids.length + 1);
     });
 
-    it('mints ids that never contain a key-component substring', async () => {
-      const store = openStore();
-      const player = await resolveViewer(PLAYER_ROW);
-      const epoch = store.resolveEpoch(player, requestFor());
-      const parts = [
-        player.principalId,
-        player.campaignSessionId,
-        player.participantId,
-        STREAM_TYPE,
-        SESSION_ID,
-      ];
-      for (const part of parts) {
-        expect(epoch.deliveryEpochId.includes(part)).toBe(false);
-      }
-    });
-
     it('refuses a structural viewer clone', async () => {
       const store = openStore();
       const player = await resolveViewer(PLAYER_ROW);

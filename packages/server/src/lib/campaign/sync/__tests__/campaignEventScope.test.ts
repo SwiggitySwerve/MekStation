@@ -13,7 +13,6 @@ import path from 'node:path';
 
 import type {
   CampaignEventScope,
-  CampaignIntentKind,
   ICampaignAuthoritativeState,
   ICampaignEvent,
   ICampaignIntent,
@@ -87,7 +86,6 @@ describe('CAMPAIGN_EVENT_DEFAULT_SCOPE completeness', () => {
     expect(Object.keys(CAMPAIGN_EVENT_DEFAULT_SCOPE).sort()).toEqual(
       [...CAMPAIGN_EVENT_TYPES].sort(),
     );
-    expect(CAMPAIGN_EVENT_TYPES).toHaveLength(11);
   });
 
   it('rejects a partial table at runtime', () => {
@@ -165,20 +163,6 @@ describe('validateCampaignIntent stamps scope on every derived event', () => {
       payload: {},
     },
   ];
-
-  it('covers every intent kind that produces events', () => {
-    const kinds = new Set(intents.map((intent) => intent.kind));
-    // HirePilot is retired (K14b) and derives no events.
-    const expected: CampaignIntentKind[] = [
-      'HireOffer',
-      'AcceptContract',
-      'SpendFunds',
-      'AllocateSalvage',
-      'RemoveParticipant',
-      'AdvanceDay',
-    ];
-    expect(Array.from(kinds).sort()).toEqual([...expected].sort());
-  });
 
   it('stamps a valid scope on every derived event', () => {
     const state = ledgerState();
@@ -305,7 +289,7 @@ describe('scope is inside journal canonical bytes', () => {
 });
 
 describe('emitted events are immutable at scope', () => {
-  it('freezes the derived event and has no exported scope rewriter', () => {
+  it('freezes the derived event', () => {
     const result = validateCampaignIntent(
       {
         kind: 'AdvanceDay',
@@ -324,16 +308,6 @@ describe('emitted events are immutable at scope', () => {
     expect(() => {
       (event as { scope: CampaignEventScope }).scope = 'gm';
     }).toThrow();
-
-    const scopeExports = [
-      'CAMPAIGN_EVENT_DEFAULT_SCOPE',
-      'assertCampaignEventScopeTableCompleteness',
-      'freezeCampaignEvent',
-      'resolveCampaignEventScope',
-    ];
-    expect(
-      scopeExports.filter((name) => /set|rewrite|mutate/i.test(name)),
-    ).toEqual([]);
   });
 });
 

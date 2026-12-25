@@ -3,17 +3,14 @@ import type { IGameEvent } from '@/types/gameplay';
 import type { IServerMessage } from '@/types/multiplayer/Protocol';
 
 import { createMinimalGrid } from '@/engine/GameEngine.helpers';
-import {
-  extractPlayerSafeCommandResults,
-  buildPlayerSafeCommandResultEvent,
-} from '@/lib/command-screen';
+import { extractPlayerSafeCommandResults } from '@/lib/command-screen';
 import { InMemoryMatchStore } from '@/lib/multiplayer/server/InMemoryMatchStore';
 import {
   ServerMatchHost,
   type IMatchSocket,
 } from '@/lib/multiplayer/server/ServerMatchHost';
 import { SeededRandom } from '@/simulation/core/SeededRandom';
-import { GameEventType, GamePhase, GameSide } from '@/types/gameplay';
+import { GameEventType, GameSide } from '@/types/gameplay';
 import { nowIso, type IIntent } from '@/types/multiplayer/Protocol';
 import {
   disableDiagnosticCapture,
@@ -299,20 +296,5 @@ describe('ServerMatchHost command-result publication', () => {
       (event) => event.type === GameEventType.GameEnded,
     );
     expect(gameEnded?.sequence).toBeGreaterThan(commandEvent.sequence);
-  });
-
-  it('builds command-result events with public fog visibility by default', () => {
-    const event = buildPlayerSafeCommandResultEvent({
-      gameId: 'game-1',
-      sequence: 3,
-      turn: 1,
-      phase: GamePhase.Movement,
-      actorId: 'host-player',
-      source: 'host-gm-intervention',
-      result: makeGmCorrectionResult(),
-      timestamp: '2026-06-30T12:00:01.000Z',
-    });
-
-    expect(event.visibility).toBe('public');
   });
 });

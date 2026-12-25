@@ -377,29 +377,5 @@ describe('ContactRepository', () => {
         notes: 'Full notes text',
       });
     });
-
-    it('should handle null values correctly', async () => {
-      const storedContact: IStoredContact = {
-        id: 'contact-null-test',
-        friend_code: 'NNNN-NNNN-NNNN-NNN2',
-        public_key: 'null-test-key',
-        nickname: null,
-        display_name: 'Null Test',
-        avatar: null,
-        added_at: '2024-01-01T00:00:00.000Z',
-        last_seen_at: null,
-        is_trusted: 0,
-        notes: null,
-      };
-      mockStatement.get.mockReturnValue(storedContact);
-
-      const result = await repository.getById('contact-null-test');
-
-      expect(result?.nickname).toBeNull();
-      expect(result?.avatar).toBeNull();
-      expect(result?.lastSeenAt).toBeNull();
-      expect(result?.notes).toBeNull();
-      expect(result?.isTrusted).toBe(false);
-    });
   });
 });

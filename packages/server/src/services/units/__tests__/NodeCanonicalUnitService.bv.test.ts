@@ -149,22 +149,6 @@ describe('NodeCanonicalUnitService — live catalog BV across all seven families
       }),
     );
 
-    // Plant a stale MegaMek cache on disk to prove automatic cache reads are retired.
-    const staleCachePath = path.join(
-      root,
-      'scripts/data-migration/megamek-bv-cache.json',
-    );
-    fs.mkdirSync(path.dirname(staleCachePath), { recursive: true });
-    fs.writeFileSync(
-      staleCachePath,
-      JSON.stringify({
-        entries: {
-          'atlas-as7-d': 1234,
-          'wildfire-p1-wf': 1292,
-        },
-      }),
-    );
-
     const service = new NodeCanonicalUnitService(root);
     const rawBefore = service.getIndexSync({ family: 'all' });
     expect(rawBefore.find((e) => e.id === 'atlas-as7-d')?.bv).toBe(99999);

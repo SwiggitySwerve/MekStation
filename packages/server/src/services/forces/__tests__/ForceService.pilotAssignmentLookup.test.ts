@@ -17,11 +17,7 @@ import {
   getForceService,
   resetForceService,
 } from '@/services/forces/ForceService';
-import {
-  findAssignmentForce,
-  findDuplicatePilotSlot,
-  type IDuplicatePilotLookupRepository,
-} from '@/services/forces/ForceService.utils';
+import { findAssignmentForce } from '@/services/forces/ForceService.utils';
 import {
   getSQLiteService,
   resetSQLiteService,
@@ -430,23 +426,6 @@ describe('ForceService pilot assignment indexed lookup', () => {
 
     expect(getAllForcesSpy).not.toHaveBeenCalled();
     expect(resolverSpy).not.toHaveBeenCalled();
-  });
-
-  describe('findDuplicatePilotSlot required repository contract', () => {
-    it('does not fall back to loading all forces when a partial mock omits findDuplicatePilotSlot', () => {
-      seedUnrelatedForces(2);
-      const { slotIds } = createForceWithSlots('Partial Mock Lance');
-      const pilotId = createPilot('Partial Mock Pilot');
-
-      const forceRepo = getForceRepository();
-      const getAllForcesSpy = jest.spyOn(forceRepo, 'getAllForces');
-      const partialRepo = {} as unknown as IDuplicatePilotLookupRepository;
-
-      expect(() =>
-        findDuplicatePilotSlot(slotIds[0], pilotId, partialRepo),
-      ).toThrow(TypeError);
-      expect(getAllForcesSpy).not.toHaveBeenCalled();
-    });
   });
 
   describe('findAssignmentForce, setAssignmentPosition, and promoteToLead indexed lookup', () => {

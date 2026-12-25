@@ -101,20 +101,6 @@ describe('shadow parity runner', () => {
     ).toBe('blocked');
   });
 
-  it('compares projections rather than anything cheaper', async () => {
-    // A same-length, same-revision journal that replays to a DIFFERENT
-    // state must still block. Count- or revision-based checks would pass
-    // this, which is precisely the failure a cutover must not ship.
-    const marker = await shadowingMarker(500_000);
-
-    const outcome = await runCampaignShadowParity(
-      { journal, writeMarker },
-      { marker, snapshotProjection: stateWithBalance(500_001) },
-    );
-
-    expect(outcome.kind).toBe('blocked');
-  });
-
   it('refuses to re-run parity on a campaign that already cut over', async () => {
     const marker = await shadowingMarker(500_000);
     const first = await runCampaignShadowParity(

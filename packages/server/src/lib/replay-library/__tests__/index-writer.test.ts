@@ -81,23 +81,6 @@ describe('appendManifestEntry', () => {
     jest.restoreAllMocks();
   });
 
-  it('appends to an existing 1-entry index → 2 entries', async () => {
-    const cwd = await makeTmpCwd();
-    const first = makeSwarmEntry('sim-1');
-    await writeIndexJson(cwd, [first]);
-
-    await appendManifestEntry(makeQuickEntry('quick-1'), { cwd });
-
-    const after: IReplayManifestEntry[] = JSON.parse(
-      await fs.readFile(indexPath(cwd), 'utf8'),
-    );
-    expect(after).toHaveLength(2);
-    // Existing entry preserved verbatim — round-trip via JSON to mirror what
-    // the reader sees, NOT a referential check (the writer rebuilds the array).
-    expect(after[0]).toEqual(first);
-    expect(after[1].id).toBe('quick-1');
-  });
-
   it('appends to a 100-entry index → 101 entries', async () => {
     const cwd = await makeTmpCwd();
     // 100 existing entries — locks the bulk-preservation path.

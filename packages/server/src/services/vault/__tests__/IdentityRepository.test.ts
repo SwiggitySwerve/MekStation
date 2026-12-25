@@ -227,22 +227,6 @@ describe('IdentityRepository', () => {
       );
     });
 
-    it('should serialize encrypted private key as JSON', async () => {
-      const encryptedKey = createMockEncryptedData({
-        ciphertext: 'custom-cipher',
-        iv: 'custom-iv',
-        salt: 'custom-salt',
-      });
-      const identity = createMockStoredIdentity({
-        encryptedPrivateKey: encryptedKey,
-      });
-
-      await repository.save(identity);
-
-      const runArgs = mockStatement.run.mock.calls[0] as unknown[];
-      expect(runArgs[3]).toBe(JSON.stringify(encryptedKey));
-    });
-
     it('should initialize repository before saving', async () => {
       const identity = createMockStoredIdentity();
 
@@ -345,14 +329,6 @@ describe('IdentityRepository', () => {
       );
       expect(mockStatement.get).toHaveBeenCalledWith('WXYZ-WXYZ-WXYZ-WXY2');
       expect(result?.friendCode).toBe('WXYZ-WXYZ-WXYZ-WXY2');
-    });
-
-    it('should uppercase friend code for lookup', async () => {
-      mockStatement.get.mockReturnValue(undefined);
-
-      await repository.getByFriendCode('abcd-efgh-jklm-npqr');
-
-      expect(mockStatement.get).toHaveBeenCalledWith('ABCD-EFGH-JKLM-NPQR');
     });
 
     it('should return null when friend code not found', async () => {

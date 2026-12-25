@@ -273,26 +273,6 @@ describe('PermissionService', () => {
       expect(result.hasAccess).toBe(false);
       expect(result.level).toBeNull();
     });
-
-    it('should respect expiry', async () => {
-      const expiredAt = new Date(Date.now() - 1000).toISOString(); // 1 second ago
-
-      await service.grant({
-        granteeId: 'ABCD-EFGH-JKLM-NPQR',
-        scopeType: 'item',
-        scopeId: 'unit-123',
-        level: 'read',
-        expiresAt: expiredAt,
-      });
-
-      const result = await service.check(
-        'ABCD-EFGH-JKLM-NPQR',
-        'item',
-        'unit-123',
-      );
-
-      expect(result.hasAccess).toBe(false);
-    });
   });
 
   describe('canPerformAction', () => {

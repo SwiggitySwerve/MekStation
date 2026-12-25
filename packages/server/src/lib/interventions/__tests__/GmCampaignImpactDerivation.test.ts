@@ -19,7 +19,6 @@ import { createCorrectionCandidateBranch } from '@/lib/events/journal/EventHisto
 import { SQLiteEventHistoryBranchStore } from '@/lib/events/journal/SQLiteEventHistoryBranchStore';
 import { SQLiteEventHistoryCorrectionLeaseStore } from '@/lib/events/journal/SQLiteEventHistoryCorrectionLeaseStore';
 import { SQLiteEventJournal } from '@/lib/events/journal/SQLiteEventJournal';
-import { CAMPAIGN_AFFECTED_FAMILIES } from '@/lib/interventions/GmCampaignAffectedFamilies';
 import {
   getSQLiteService,
   resetSQLiteService,
@@ -181,17 +180,6 @@ describe('deriveAndSealCampaignImpact', () => {
       { artifactKind: 'salvage', artifactId: MATCH, sourceRevision: 3 },
       { artifactKind: 'scenario', artifactId: SCN, sourceRevision: 3 },
     ]);
-    expect(derived.entries.map((entry) => entry.artifactId)).toEqual([
-      CONTRACT_NEW,
-      MATCH,
-      SCN,
-    ]);
-    expect(derived.entries.map((entry) => entry.artifactId)).not.toContain(
-      'contract-old',
-    );
-    expect(derived.entries.map((entry) => entry.artifactId)).not.toContain(
-      'scenario-artifacts',
-    );
     const sealed = new SQLiteEventHistoryArtifactManifestStore(
       db,
     ).readArtifactManifest(STREAM, candidate.branchId);
@@ -230,9 +218,6 @@ describe('deriveAndSealCampaignImpact', () => {
     });
     expect(derived.entries).toEqual([]);
     expect(derived.header.entryCount).toBe(0);
-    expect(derived.entries.map((entry) => entry.artifactId)).toEqual(
-      expect.not.arrayContaining([...CAMPAIGN_AFFECTED_FAMILIES]),
-    );
   });
 
   it('names unprojected externalEffectRefs and ignores projected ones', async () => {

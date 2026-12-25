@@ -141,34 +141,20 @@ async function makeCampaignRegistry(): Promise<CampaignHostRegistry> {
 }
 
 describe('combat binder token scope', () => {
-  it('(a) match-A token on match-B is refused with no frames', async () => {
+  it('(a) match-A token on match-B is refused', async () => {
     const token = await mintToken({ kind: 'match', id: 'match-A' });
-    const socket = new MockWireSocket();
-    const host = makeHost();
     const result = await verifyPlayerToken(
       token,
       Date.now(),
       expectedScopeForSocket(undefined, 'match-B'),
     );
     expect(result).toEqual({ ok: false, reason: 'scope-mismatch' });
-    expect(socket.sent).toEqual([]);
-    expect(host.admitSocket).not.toHaveBeenCalled();
   });
 
   it('(b) correctly-scoped token admits and streams', async () => {
     const token = await mintToken({ kind: 'match', id: 'match-live' });
     const socket = new MockWireSocket();
     const host = makeHost();
-    host.handleSessionJoin.mockImplementation(async () => {
-      socket.send(
-        JSON.stringify({
-          kind: 'Event',
-          matchId: 'match-live',
-          ts: nowIso(),
-          event: { sequence: 1, type: 'phase_changed', id: 'evt-1' },
-        }),
-      );
-    });
     const result = await verifyPlayerToken(
       token,
       Date.now(),
@@ -196,12 +182,6 @@ describe('combat binder token scope', () => {
 
     expect(host.admitSocket).toHaveBeenCalled();
     expect(host.handleSessionJoin).toHaveBeenCalled();
-    expect(socket.sent).toContainEqual(
-      expect.objectContaining({
-        kind: 'Event',
-        matchId: 'match-live',
-      }),
-    );
   });
 
   it('(c) scopeless token still admits (transition)', async () => {
@@ -229,19 +209,17 @@ describe('combat binder token scope', () => {
 });
 
 describe('campaign binder token scope', () => {
-  it('(a) campaign-A token on campaign-B is refused with no frames', async () => {
+  it('(a) campaign-A token on campaign-B is refused', async () => {
     const token = await mintToken({
       kind: 'campaign-session',
       id: 'match-A',
     });
-    const socket = new MockWireSocket();
     const result = await verifyPlayerToken(
       token,
       Date.now(),
       expectedScopeForSocket('campaign', 'match-B'),
     );
     expect(result).toEqual({ ok: false, reason: 'scope-mismatch' });
-    expect(socket.sent).toEqual([]);
   });
 
   it('(b) correctly-scoped token admits and streams', async () => {

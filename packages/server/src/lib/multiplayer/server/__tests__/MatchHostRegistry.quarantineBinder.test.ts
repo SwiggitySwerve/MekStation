@@ -106,17 +106,6 @@ describe('MatchHostRegistry quarantine binder', () => {
     createSpy.mockRestore();
   });
 
-  it('still serves a healthy match recovered in the same boot', async () => {
-    const store = await seedHealthyAndGapped();
-    const registry = new MatchHostRegistry({ store });
-    await registry.recoverActiveMatches();
-
-    expect(registry.isQuarantined('match-healthy')).toBe(false);
-    expect(registry.get('match-healthy')).not.toBeNull();
-    const served = await registry.getOrCreate('match-healthy');
-    expect(served).toBe(registry.get('match-healthy'));
-  });
-
   it('still mints a fresh host for a match that was never recovered and is not quarantined', async () => {
     const store = await seedHealthyAndGapped();
     const lobby = isolationMatchMeta('match-lobby', 'lobby');

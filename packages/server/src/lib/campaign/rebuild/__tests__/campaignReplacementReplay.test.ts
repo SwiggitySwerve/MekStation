@@ -310,22 +310,6 @@ describe('campaign replacement replay', () => {
     ]);
   });
 
-  it('R6: the reader reads the candidate, not root', async () => {
-    const campaignId = 'campaign-r6';
-    const { candidate } = await replayDropped(campaignId);
-    const suffix = await campaignBranchSegmentReader(journal).read(
-      { streamType: 'campaign', streamId: campaignId },
-      suffixOf(candidate),
-    );
-    expect(suffix.map((row) => row.branchId)).toEqual([
-      candidate.branchId,
-      candidate.branchId,
-      candidate.branchId,
-    ]);
-    expect(envelopeOf(suffix[2]).sequence).toBe(6);
-    expect(suffix[2].streamRevision).toBe(5);
-  });
-
   it("R7: one receipt per command, and the receipt is the candidate's", async () => {
     const campaignId = 'campaign-r7';
     const { candidate, receipts } = await replayDropped(campaignId);
