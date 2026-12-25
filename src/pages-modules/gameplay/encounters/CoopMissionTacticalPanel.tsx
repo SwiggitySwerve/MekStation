@@ -35,6 +35,7 @@ import {
   type ICoopMissionCredential,
 } from './useCoopMissionEntry';
 import { useRecordCoopMissionOutcome } from './useRecordCoopMissionOutcome';
+import { useReloadFinishedEncounter } from './useReloadFinishedEncounter';
 
 type SurfaceProps = ComponentProps<typeof NetworkedGameSurface>;
 
@@ -167,9 +168,11 @@ function CoopMissionTacticalSession({
     viewer: localSide ?? null,
     assigned,
   });
+  const finished =
+    session.mirrorSession?.currentState.status === GameStatus.Completed;
+  useReloadFinishedEncounter(finished, matchId);
   useRecordCoopMissionOutcome({
-    finished:
-      session.mirrorSession?.currentState.status === GameStatus.Completed,
+    finished,
     campaignId,
     missionId,
     fetchImpl,
@@ -235,11 +238,16 @@ function CoopMissionTacticalSession({
   );
 }
 
-function FinishedCoopMission(props: {
+function FinishedCoopMission({
+  matchId,
+  ...props
+}: {
+  readonly matchId: string | null | undefined;
   readonly campaignId: string | null;
   readonly missionId: string | null;
   readonly fetchImpl: typeof fetch;
 }): ReactElement {
+  useReloadFinishedEncounter(true, matchId);
   useRecordCoopMissionOutcome({ finished: true, ...props });
   return (
     <section className={panelClass} data-testid="coop-mission-completed">
@@ -292,6 +300,7 @@ export function CoopMissionTacticalPanel(
     case 'completed':
       return (
         <FinishedCoopMission
+          matchId={props.gameSessionId}
           campaignId={campaignId}
           missionId={missionId}
           fetchImpl={fetchImpl}
