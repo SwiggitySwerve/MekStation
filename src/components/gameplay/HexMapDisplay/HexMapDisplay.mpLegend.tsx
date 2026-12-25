@@ -23,6 +23,8 @@ interface MapMovementPointLegendProps extends MapMovementPointLegendState {
   readonly onMovementModeSelect?: (mode: MapMovementKind) => void;
   /** The map's paint key, folded into this panel instead of a second one. */
   readonly paintKey?: React.ReactNode;
+  /** Shown inside the map key, which has the panel and the button. */
+  readonly inMapKey?: boolean;
 }
 
 interface MovementLegendKindConfig extends ILegendTile {
@@ -165,13 +167,13 @@ function MovementLegendButton({
  * takes pointer input so it cannot cover map controls.
  */
 function MapMovementKey({
+  inMapKey,
   jumpAvailable,
   movementMode,
   movementModeLabel,
   mpByKind,
   paintKey,
-}: {
-  readonly paintKey?: React.ReactNode;
+}: Pick<MapMovementPointLegendProps, 'inMapKey' | 'paintKey'> & {
   readonly jumpAvailable: boolean;
   readonly movementMode?: string;
   readonly movementModeLabel?: string;
@@ -179,7 +181,11 @@ function MapMovementKey({
 }): React.ReactElement {
   return (
     <div
-      className="bg-surface-base/80 text-text-theme-secondary pointer-events-none absolute bottom-20 left-2 flex max-w-[calc(100%-12rem)] flex-wrap items-center gap-x-2 gap-y-0.5 rounded px-1.5 py-1 text-[11px] leading-tight shadow lg:bottom-2 lg:max-w-none"
+      className={`flex flex-wrap items-center gap-x-2 gap-y-0.5 ${
+        inMapKey
+          ? ''
+          : 'bg-surface-base/80 text-text-theme-secondary pointer-events-none absolute bottom-20 left-2 max-w-[calc(100%-12rem)] rounded px-1.5 py-1 text-[11px] leading-tight shadow lg:bottom-2 lg:max-w-none'
+      }`}
       data-testid="mp-legend"
       data-legend-presentation="key"
       data-non-color-encodings={NON_COLOR_ENCODINGS}
@@ -240,6 +246,7 @@ function MapMovementKey({
 
 export function MapMovementPointLegend({
   active,
+  inMapKey,
   jumpAvailable,
   keyOnly = false,
   movementMode,
@@ -261,6 +268,7 @@ export function MapMovementPointLegend({
   if (keyOnly) {
     return (
       <MapMovementKey
+        inMapKey={inMapKey}
         jumpAvailable={jumpAvailable}
         movementMode={movementMode}
         movementModeLabel={movementModeLabel}
