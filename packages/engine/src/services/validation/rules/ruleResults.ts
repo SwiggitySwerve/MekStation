@@ -41,12 +41,6 @@ export function createRuleResult(
   );
 }
 
-export function createEmptyRuleResult(
-  rule: RuleIdentity,
-): IUnitValidationRuleResult {
-  return createRuleResult(rule);
-}
-
 export function createRuleError(
   rule: RuleWithCategory,
   severity: UnitValidationSeverity,

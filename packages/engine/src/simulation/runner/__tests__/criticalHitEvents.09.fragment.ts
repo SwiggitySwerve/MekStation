@@ -16,6 +16,7 @@
 import type { CriticalSlotManifest } from '@/utils/gameplay/criticalHitResolution/types';
 
 import {
+  FiringArc,
   GameEventType,
   type ICriticalHitResolvedPayload,
   type IGameEvent,
@@ -63,7 +64,7 @@ it('runner queues a pending LegDamage PSR when leg structure takes damage', () =
     weapon: createCritProbeWeapon('leg-probe'),
     attackRoll: 12,
     toHitNumber: 2,
-    firingArc: 'front',
+    firingArc: FiringArc.Front,
     partialCover: false,
     // hit location 4+5 = left leg, crit trigger 1+1 = no crit.
     d6Roller: scriptedRoller([4, 5, 1, 1]),
@@ -111,7 +112,7 @@ it('runner queues no piloting roll when an engine crit resolves', () => {
     weapon: createCritProbeWeapon(),
     attackRoll: 12,
     toHitNumber: 2,
-    firingArc: 'front',
+    firingArc: FiringArc.Front,
     partialCover: false,
     // hit location 3+4 = CT, crit trigger 4+4 = one crit,
     // slot-selection 1 = first CT slot (engine).
@@ -169,7 +170,7 @@ it('runner removes claw punch modifiers when a claw equipment critical resolves'
     weapon: createCritProbeWeapon('claw-crit-probe'),
     attackRoll: 12,
     toHitNumber: 2,
-    firingArc: 'front',
+    firingArc: FiringArc.Front,
     partialCover: false,
     // hit location 1+2 = right arm, crit trigger 4+4 = one crit,
     // slot-selection 1 = the claw equipment slot.

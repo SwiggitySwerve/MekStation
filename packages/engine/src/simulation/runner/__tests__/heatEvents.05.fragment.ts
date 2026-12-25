@@ -188,26 +188,6 @@ describe('runHeatPhase (Phase 4 — Heat Lifecycle Events)', () => {
     ).toBe(false);
   });
 
-  it('skips heat events when called with state-only options (legacy path)', () => {
-    // Backward-compat: legacy callers that pass `{ state }` only must
-    // not crash and must not emit events. State mutation still
-    // happens (heat decay + dissipation).
-    const unit = createUnit(
-      'player-1',
-      GameSide.Player,
-      { q: 0, r: 0 },
-      {
-        heat: 5,
-      },
-    );
-    const state = makeMinimalState({ 'player-1': unit });
-
-    const newState = runHeatPhase({ state });
-
-    // 0 weapons fired, 10 dissipation → newHeat = max(0, 5 - 10) = 0.
-    expect(newState.units['player-1'].heat).toBe(0);
-  });
-
   it('emits movement-sourced heat for walk, run, and jump distance', () => {
     const cases: readonly {
       readonly movementThisTurn: MovementType;

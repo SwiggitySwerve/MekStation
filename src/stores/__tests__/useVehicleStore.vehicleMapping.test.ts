@@ -14,7 +14,7 @@ import { mapToVehicleState } from '@/services/units/unitLoaderService/vehicleMap
 import { createVehicleStore } from '@/stores/useVehicleStore';
 import { VehicleOnlyEngineType } from '@/types/construction/EngineType';
 import { UnitType } from '@/types/unit/BattleMechInterfaces';
-import { selectVehicleWeightClass } from '@/unit-editor/vehicleSelectors';
+import { getVehicleWeightClass } from '@/utils/construction/vehicle/weightClass';
 import { computeVehicleWeightBreakdown } from '@/utils/construction/vehicle/weightComposition';
 
 jest.mock('@/services/equipment/EquipmentFileReader', () => ({
@@ -58,7 +58,9 @@ it.each(supported)(
           : new VehicleUnitHandler().parse(doc);
     if (!result.success) throw new Error(JSON.stringify(result.error));
     const unit = result.data.unit;
-    expect(selectVehicleWeightClass(state)).toBe(unit.weightClass);
+    expect(
+      getVehicleWeightClass(state.tonnage, state.unitType, state.motionType),
+    ).toBe(unit.weightClass);
     expect(state.motionType).toBe(unit.motionType);
     expect(state.cruiseMP).toBe(unit.movement.cruiseMP);
     expect(state.flankMP).toBe(unit.movement.flankMP);

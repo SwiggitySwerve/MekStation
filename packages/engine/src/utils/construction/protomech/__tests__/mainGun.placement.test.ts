@@ -220,6 +220,18 @@ describe('weapon legality (F_PROTO_WEAPON through the catalog)', () => {
     ).toEqual([]);
   });
 
+  // MegaMek refuses the first two (TestProtoMek.java:314-320); a saved design
+  // that carries one stays legal here.
+  it.each([
+    ['bulldozer', []],
+    ['harjel', []],
+    ['partial-wing', ['"partial-wing" is not a legal ProtoMech weapon.']],
+  ])('judges the miscellaneous item %s as before', (equipmentId, errors) => {
+    expect(
+      check(5, ProtoChassis.BIPED, [{ equipmentId, location: P.TORSO }]),
+    ).toEqual(errors);
+  });
+
   it('does not reject a weapon the catalog does not describe', () => {
     // Most plain catalog entries carry no allowedUnitTypes. Java accepts every
     // canonical unit's weapons, so an absent flag is unknown, never illegal.

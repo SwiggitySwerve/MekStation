@@ -63,6 +63,33 @@ function withLocation(
   };
 }
 
+/** No structure left: the location is lost as any damage would take it. */
+function applyLocationValues(
+  state: IGameState,
+  unitId: string,
+  {
+    location,
+    armor,
+    structure,
+  }: Pick<
+    Extract<IGmCorrectionAppliedPayload, { family: 'damage' }>,
+    'location' | 'armor' | 'structure'
+  >,
+): IGameState {
+  return structure === 0
+    ? applyDamageApplied(state, {
+        unitId,
+        location,
+        damage: 0,
+        armorRemaining: 0,
+        structureRemaining: 0,
+        locationDestroyed: true,
+      })
+    : updateUnitState(state, unitId, (unit) =>
+        withLocation(unit, location, armor, structure),
+      );
+}
+
 /**
  * Sets the values a GM correction names. A unit that changes hex leaves
  * hull-down, as it does when it moves. A rescued unit leaves the battle by
@@ -90,21 +117,14 @@ export function applyGmCorrectionApplied(
   const unit = state.units[payload.unitId];
   if (!unit) return state;
 
-  if (payload.family === 'damage') {
-    // No structure left: the location is lost as any damage would take it.
-    if (payload.structure === 0)
-      return applyDamageApplied(state, {
-        unitId: payload.unitId,
-        location: payload.location,
-        damage: 0,
-        armorRemaining: 0,
-        structureRemaining: 0,
-        locationDestroyed: true,
-      });
-    return updateUnitState(state, payload.unitId, () =>
-      withLocation(unit, payload.location, payload.armor, payload.structure),
+  if (payload.family === 'damage')
+    return applyLocationValues(state, payload.unitId, payload);
+  // The list is absent where hidden information cut it.
+  if (payload.family === 'attack')
+    return (payload.changes ?? []).reduce(
+      (held, change) => applyLocationValues(held, payload.unitId, change),
+      state,
     );
-  }
 
   if (payload.family === 'heat') {
     return applyHeatChange(state, {

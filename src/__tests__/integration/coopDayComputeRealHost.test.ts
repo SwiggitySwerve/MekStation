@@ -45,6 +45,7 @@ import {
   registerBuiltinProcessors,
   _resetBuiltinRegistration,
 } from '@/lib/campaign/processors';
+import { appendCampaignEvent } from '@/lib/campaign/sync/__tests__/appendCampaignEvent.test-helpers';
 import { bindCampaignSyncConnection } from '@/lib/multiplayer/server/bindCampaignSyncConnection';
 import { CampaignHostRegistry } from '@/lib/multiplayer/server/CampaignHostRegistry';
 import { useCampaignMirrorStore } from '@/lib/p2p/campaignMirrorStore';
@@ -412,7 +413,7 @@ describe('a dirty co-op host advances the day with a joined guest', () => {
         const response = await recordPut(input, init);
         const log = entry.host.getEventLog();
         const sequence = await log.nextSequence();
-        await log.append({
+        await appendCampaignEvent(log['store'], campaign.id, {
           type: 'CampaignSnapshotPublished',
           sequence,
           campaignId: campaign.id,

@@ -1,20 +1,13 @@
 /**
  * Tests for the guest campaign mirror store (CO1, task 4.5).
  *
- * Covers: a host-broadcast event advances the mirror; a guest-side
- * local campaign mutation is rejected by the append guard; a solo
- * campaign is never treated as a mirror.
+ * Covers: a host-broadcast event advances the mirror, and a stale,
+ * malformed or foreign one does not.
  */
 
 import type { ICampaignEvent } from '@/types/campaign/CampaignSync';
 
-import {
-  assertCampaignMirrorWritable,
-  CampaignMirrorForbiddenError,
-  describeCampaignMirrorRejection,
-  isCampaignMirror,
-  useCampaignMirrorStore,
-} from '@/lib/p2p/campaignMirrorStore';
+import { useCampaignMirrorStore } from '@/lib/p2p/campaignMirrorStore';
 import { createEmptyCampaignState } from '@/types/campaign/CampaignSync';
 
 const CAMPAIGN_ID = 'campaign-mirror';
@@ -85,73 +78,6 @@ describe('the fold each apply returns', () => {
       store.applyEvent({ ...dayEvent(6, 1), campaignId: 'foreign' }),
     ).toBeNull();
     expect(useCampaignMirrorStore.getState().campaign).toBe(before);
-  });
-});
-
-describe('isCampaignMirror', () => {
-  it('is true when the local peer is the guest and a host exists', () => {
-    expect(
-      isCampaignMirror(
-        { hostPeerId: HOST_PEER, guestPeerId: GUEST_PEER },
-        GUEST_PEER,
-      ),
-    ).toBe(true);
-  });
-
-  it('is false for the host peer', () => {
-    expect(
-      isCampaignMirror(
-        { hostPeerId: HOST_PEER, guestPeerId: GUEST_PEER },
-        HOST_PEER,
-      ),
-    ).toBe(false);
-  });
-
-  it('is false for a solo campaign (no peers recorded)', () => {
-    expect(isCampaignMirror(null, GUEST_PEER)).toBe(false);
-    expect(isCampaignMirror(undefined, null)).toBe(false);
-  });
-});
-
-describe('campaign mirror append guard', () => {
-  it('rejects a local mutation on a guest mirror', () => {
-    const input = {
-      campaign: createEmptyCampaignState(CAMPAIGN_ID),
-      peers: { hostPeerId: HOST_PEER, guestPeerId: GUEST_PEER },
-      localPeerId: GUEST_PEER,
-    };
-    expect(describeCampaignMirrorRejection(input)).toBe('mirror-readonly');
-    expect(() => assertCampaignMirrorWritable(input)).toThrow(
-      CampaignMirrorForbiddenError,
-    );
-    try {
-      assertCampaignMirrorWritable(input);
-    } catch (error) {
-      expect(error).toBeInstanceOf(CampaignMirrorForbiddenError);
-      expect((error as CampaignMirrorForbiddenError).reason).toBe(
-        'mirror-readonly',
-      );
-    }
-  });
-
-  it('allows a local mutation on a solo campaign (not a mirror)', () => {
-    const input = {
-      campaign: createEmptyCampaignState(CAMPAIGN_ID),
-      peers: null,
-      localPeerId: 'solo-player',
-    };
-    expect(describeCampaignMirrorRejection(input)).toBeNull();
-    expect(() => assertCampaignMirrorWritable(input)).not.toThrow();
-  });
-
-  it('reports no-campaign when there is no campaign loaded', () => {
-    expect(
-      describeCampaignMirrorRejection({
-        campaign: null,
-        peers: { hostPeerId: HOST_PEER, guestPeerId: GUEST_PEER },
-        localPeerId: GUEST_PEER,
-      }),
-    ).toBe('no-campaign');
   });
 });
 

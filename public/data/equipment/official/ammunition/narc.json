@@ -32,7 +32,23 @@
       "costPerTon": 7500,
       "battleValue": 0,
       "isExplosive": true,
-      "introductionYear": 3062
+      "introductionYear": 3062,
+      "allowedUnitTypes": [
+        "BattleMech",
+        "OmniMech",
+        "IndustrialMech",
+        "ProtoMech",
+        "Vehicle",
+        "VTOL",
+        "Support Vehicle",
+        "Aerospace",
+        "Conventional Fighter",
+        "Small Craft",
+        "DropShip",
+        "JumpShip",
+        "WarShip",
+        "Space Station"
+      ]
     },
     {
       "id": "narc-pods",
@@ -52,7 +68,23 @@
       "clanIntroductionYear": 2818,
       "special": [],
       "extinctionYear": 2795,
-      "reintroductionYear": 3035
+      "reintroductionYear": 3035,
+      "allowedUnitTypes": [
+        "BattleMech",
+        "OmniMech",
+        "IndustrialMech",
+        "ProtoMech",
+        "Vehicle",
+        "VTOL",
+        "Support Vehicle",
+        "Aerospace",
+        "Conventional Fighter",
+        "Small Craft",
+        "DropShip",
+        "JumpShip",
+        "WarShip",
+        "Space Station"
+      ]
     },
     {
       "id": "narc-explosivepods",
@@ -69,7 +101,16 @@
       "battleValue": 0,
       "isExplosive": true,
       "introductionYear": 3060,
-      "special": []
+      "special": [],
+      "allowedUnitTypes": [
+        "BattleMech",
+        "OmniMech",
+        "IndustrialMech",
+        "ProtoMech",
+        "Vehicle",
+        "VTOL",
+        "Support Vehicle"
+      ]
     },
     {
       "id": "inarc-ecm-pods",
@@ -86,7 +127,16 @@
       "battleValue": 0,
       "isExplosive": true,
       "introductionYear": 3062,
-      "special": []
+      "special": [],
+      "allowedUnitTypes": [
+        "BattleMech",
+        "OmniMech",
+        "IndustrialMech",
+        "ProtoMech",
+        "Vehicle",
+        "VTOL",
+        "Support Vehicle"
+      ]
     },
     {
       "id": "inarc-explosive-pods",
@@ -103,7 +153,16 @@
       "battleValue": 0,
       "isExplosive": true,
       "introductionYear": 3062,
-      "special": []
+      "special": [],
+      "allowedUnitTypes": [
+        "BattleMech",
+        "OmniMech",
+        "IndustrialMech",
+        "ProtoMech",
+        "Vehicle",
+        "VTOL",
+        "Support Vehicle"
+      ]
     },
     {
       "id": "inarc-haywire-pods",
@@ -120,7 +179,16 @@
       "battleValue": 0,
       "isExplosive": true,
       "introductionYear": 3062,
-      "special": []
+      "special": [],
+      "allowedUnitTypes": [
+        "BattleMech",
+        "OmniMech",
+        "IndustrialMech",
+        "ProtoMech",
+        "Vehicle",
+        "VTOL",
+        "Support Vehicle"
+      ]
     },
     {
       "id": "inarc-nemesis-pods",
@@ -137,7 +205,16 @@
       "battleValue": 0,
       "isExplosive": true,
       "introductionYear": 3062,
-      "special": []
+      "special": [],
+      "allowedUnitTypes": [
+        "BattleMech",
+        "OmniMech",
+        "IndustrialMech",
+        "ProtoMech",
+        "Vehicle",
+        "VTOL",
+        "Support Vehicle"
+      ]
     },
     {
       "id": "compact-narc-ammo",
@@ -156,7 +233,8 @@
       "isExplosive": false,
       "introductionYear": 3060,
       "clanIntroductionYear": 2865,
-      "special": []
+      "special": [],
+      "allowedUnitTypes": ["Battle Armor"]
     }
   ],
   "$schema": "../_schema/ammunition-schema.json"

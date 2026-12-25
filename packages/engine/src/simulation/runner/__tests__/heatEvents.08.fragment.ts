@@ -78,6 +78,8 @@ describe('C10 KO startup', () => {
         unitId: unit.id,
         heat: 13,
         turn: 1,
+        events: [],
+        gameId: 'c10-ko',
         d6Roller,
       }).shutdown,
     ).toBe(false);

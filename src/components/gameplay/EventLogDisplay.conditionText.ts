@@ -248,8 +248,9 @@ const COMMAND_CHANGED_BY: Record<IUnitControlChangedPayload['reason'], string> =
   };
 
 /** What a game master set, without saying who or why. */
-function gmCorrectionText(
+export function gmCorrectionText(
   p: IGmCorrectionAppliedPayload,
+  unitName: UnitName,
   sides: readonly GameSide[],
 ): string {
   switch (p.family) {
@@ -276,6 +277,14 @@ function gmCorrectionText(
       return 'Rescued from the battlefield';
     case 'objective':
       return `Objective: ${objectiveSide(p.controlSide)} holds it, ${plural(p.holdProgress, 'turn')} held`;
+    case 'attack': {
+      const by = p.attackerId ? ` by ${unitName(p.attackerId)}` : '';
+      // Hidden information can cut what the attack did.
+      if (p.hit === false) return `Attack${by}: Miss`;
+      return p.location && p.damage !== undefined
+        ? `Attack${by}: ${p.damage} damage to ${humanLocation(p.location)}`
+        : `Attack${by} corrected`;
+    }
   }
 }
 
@@ -555,7 +564,7 @@ const CONDITIONS: Partial<Record<GameEventType, IConditionText>> = {
   [GameEventType.LocationBreached]: condition<ILocationBreachedPayload>(
     'Hull breach',
     (p) =>
-      `${humanLocation(p.location)} breached${p.roll === undefined ? '' : rollComparison(p.roll, p.target)}`,
+      `${humanLocation(p.location)} ${p.held ? 'held' : 'breached'}${p.roll === undefined ? '' : rollComparison(p.roll, p.target)}`,
   ),
   [GameEventType.TransferDamage]: condition<ITransferDamagePayload>(
     'Damage carried inward',
@@ -612,7 +621,7 @@ const CONDITIONS: Partial<Record<GameEventType, IConditionText>> = {
     ),
   [GameEventType.GmCorrectionApplied]: condition<IGmCorrectionAppliedPayload>(
     'GM correction',
-    (p, _unitName, sides) => `${gmCorrectionText(p, sides)} (GM)`,
+    (p, unitName, sides) => `${gmCorrectionText(p, unitName, sides)} (GM)`,
   ),
   [GameEventType.UnitControlChanged]: condition<IUnitControlChangedPayload>(
     'Command changed',

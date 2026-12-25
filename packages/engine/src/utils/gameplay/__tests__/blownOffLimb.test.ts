@@ -9,6 +9,7 @@ import type { IGameEvent, IUnitGameState } from '@/types/gameplay';
 import { resolveWeaponHit } from '@/simulation/runner/phases/weaponAttackHitResolution';
 import { createMinimalUnitState } from '@/simulation/runner/SimulationRunnerSupport';
 import {
+  FiringArc,
   Facing,
   GameEventType,
   GamePhase,
@@ -190,7 +191,7 @@ function shootInSimulator(options: {
     weapon: LASER,
     attackRoll: 8,
     toHitNumber: 6,
-    firingArc: 'front',
+    firingArc: FiringArc.Front,
     partialCover: false,
     hullDown: false,
     ...(options.armorPiercing && {

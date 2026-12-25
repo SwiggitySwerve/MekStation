@@ -26,9 +26,11 @@ import {
   openCampaignDeliveryHarness,
 } from '@/lib/campaign/delivery/__tests__/grantProjectionHarness';
 import { SQLiteCampaignReplicaStore } from '@/lib/campaign/replica/SQLiteCampaignReplicaStore';
+import { appendCampaignEvent } from '@/lib/campaign/sync/__tests__/appendCampaignEvent.test-helpers';
 import { freezeCampaignEvent } from '@/lib/campaign/sync/campaignEventScope';
 import { bindCampaignSyncConnection } from '@/lib/multiplayer/server/bindCampaignSyncConnection';
 import { CampaignHostRegistry } from '@/lib/multiplayer/server/CampaignHostRegistry';
+import { selectCampaignEventStore } from '@/lib/multiplayer/server/getCampaignEventStore';
 import { _resetRoomCodeGuestIssuerForTest } from '@/lib/multiplayer/server/handleRoomCodeGuestJoin';
 import { getSQLiteService } from '@/services/persistence/SQLiteService';
 import { createEmptyCampaignState } from '@/types/campaign/CampaignSync';
@@ -385,7 +387,9 @@ async function appendRulesSave(
   houseRules: CampaignHouseRules | undefined,
 ): Promise<void> {
   const sequence = await target.getEventLog().nextSequence();
-  await target.getEventLog().append(
+  await appendCampaignEvent(
+    selectCampaignEventStore().store,
+    CAMPAIGN_ID,
     freezeCampaignEvent({
       type: 'CampaignSnapshotPublished',
       sequence,
@@ -415,7 +419,9 @@ async function appendGmFunds(
   balance: number,
 ): Promise<void> {
   const sequence = await target.getEventLog().nextSequence();
-  await target.getEventLog().append(
+  await appendCampaignEvent(
+    selectCampaignEventStore().store,
+    CAMPAIGN_ID,
     freezeCampaignEvent({
       type: 'FundsChanged',
       sequence,

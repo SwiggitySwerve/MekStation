@@ -1,17 +1,29 @@
 import type { InteractiveSession } from '@/engine/InteractiveSession';
 import type { GmTacticalCommandId } from '@/lib/interventions';
-import type { IGameSession, ITacticalCommandContext } from '@/types/gameplay';
+import type {
+  IGameSession,
+  IGmCorrectionAppliedPayload,
+  ITacticalCommandContext,
+} from '@/types/gameplay';
 import type { GmCombatInterventionCorrection } from '@/types/interventions';
 
+import { gmCorrectionText } from '@/components/gameplay/EventLogDisplay.conditionText';
 import {
-  heldDamageValues,
-  structureLocationOf,
-  toGmCorrectionPayload,
-} from '@/lib/interventions';
+  NO_ATTACK,
+  uncorrectedAttack,
+} from '@/components/gameplay/TacticalActionDock/gmAttackChoices';
+import { toGmCorrectionPayloads } from '@/lib/interventions';
+import { battleSides } from '@/utils/gameplay/battleSides';
+import { correctableAttacks } from '@/utils/gameplay/gmAttackCorrection';
 import {
   correctableAmmoBins,
   tracksHeat,
 } from '@/utils/gameplay/gmCorrectionRules';
+import {
+  heldDamageValues,
+  structureLocationOf,
+  UNCHANGED,
+} from '@/utils/gameplay/gmDamageRules';
 
 export interface IPreviewedCommand {
   readonly commandId: GmTacticalCommandId;
@@ -28,6 +40,7 @@ const NOTHING_TO_SET: Partial<Record<GmTacticalCommandId, string>> = {
   'gm.set-lifecycle': 'Select a unit first.',
   'gm.set-initiative': 'Initiative has not been rolled for this turn.',
   'gm.set-objective': 'This battle has no objectives.',
+  'gm.correct-attack': NO_ATTACK,
 };
 
 /**
@@ -46,6 +59,10 @@ export function currentValueCorrection(
       initiativeWinner: state.initiativeWinner,
       firstMover: state.firstMover,
     };
+  }
+  if (commandId === 'gm.correct-attack') {
+    const latest = correctableAttacks(session).at(-1);
+    return latest && uncorrectedAttack(latest);
   }
   if (commandId === 'gm.set-objective') {
     const marker = Object.values(state.objectives ?? {})[0];
@@ -104,20 +121,57 @@ export function currentValueCorrection(
   }
 }
 
-/** Why the live battle cannot record this value, or undefined. */
-export function correctionEventRefusal(
-  commandId: GmTacticalCommandId,
-  correction: GmCombatInterventionCorrection | undefined,
+/** What an approval does, in the words of its row in the battle log. */
+export function correctionSummary(
+  { units, currentState }: IGameSession,
+  payloads: readonly IGmCorrectionAppliedPayload[],
+): string | undefined {
+  const [first] = payloads;
+  if (!first) return undefined;
+  const name = (id: string): string =>
+    units.find((unit) => unit.id === id)?.name ?? 'A unit';
+  const sides = battleSides(currentState.units);
+  return [
+    ...('unitId' in first ? [name(first.unitId)] : []),
+    ...payloads.map((payload) => gmCorrectionText(payload, name, sides)),
+  ].join(' · ');
+}
+
+interface IPlannedCorrection {
+  /** The values that change something, each an event of its own. */
+  readonly payloads: readonly IGmCorrectionAppliedPayload[];
+  /** Why the live battle records none of them. */
+  readonly refusal?: string;
+}
+
+/**
+ * What the live battle would record for this value. A value that stays as it
+ * is does not stop the other one, but a wrong one stops both. Heat and rounds
+ * do not depend on each other, so what is allowed here still is after the
+ * first of them is applied.
+ */
+export function plannedCorrection(
+  { commandId, correction }: IPreviewedCommand,
   interactiveSession: InteractiveSession | null,
   networked: boolean,
-): string | undefined {
+): IPlannedCorrection {
+  const refused = (refusal: string) => ({ payloads: [], refusal });
   const nothingToSet = NOTHING_TO_SET[commandId];
-  if (!nothingToSet) return undefined;
+  if (!nothingToSet) return { payloads: [] };
   if (networked)
-    return 'Corrections work only in a battle played on this device.';
-  if (!interactiveSession) return NOT_IN_PLAY;
-  const payload = correction && toGmCorrectionPayload(correction);
-  return payload
-    ? interactiveSession.getGmCorrectionRefusal(payload)
-    : nothingToSet;
+    return refused('Corrections work only in a battle played on this device.');
+  if (!interactiveSession) return refused(NOT_IN_PLAY);
+  const asked = (correction ? toGmCorrectionPayloads(correction) : []).map(
+    (payload) => ({
+      payload,
+      refusal: interactiveSession.getGmCorrectionRefusal(payload),
+    }),
+  );
+  if (asked.length === 0) return refused(nothingToSet);
+  const changing = asked.filter(({ refusal }) => refusal !== UNCHANGED);
+  if (changing.length === 0) return refused(UNCHANGED);
+  const wrong = changing.find(({ refusal }) => refusal)?.refusal;
+  return wrong
+    ? refused(wrong)
+    : { payloads: changing.map(({ payload }) => payload) };
 }

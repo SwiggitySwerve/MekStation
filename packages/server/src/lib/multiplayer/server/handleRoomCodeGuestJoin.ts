@@ -159,10 +159,6 @@ export async function handleRoomCodeGuestJoin(
 
   const grant = resolved.grant;
   const replica = deps.replicaStore;
-  replica.setConnectionStatus('connected');
-  deps.cleanupFns.add(function () {
-    replica.setConnectionStatus('disconnected');
-  });
 
   const projectDeps = projectDepsOverHostLog(channel.projectDeps, deps.entry);
   const principal = mintVerifiedPrincipal(grant.participantId);

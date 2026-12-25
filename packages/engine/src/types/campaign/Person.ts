@@ -73,39 +73,3 @@ export interface IInjury {
   /** Surgery fitted an implant that makes up for this permanent injury. */
   readonly hasProsthetic?: boolean;
 }
-
-// =============================================================================
-// Factory
-// =============================================================================
-
-/**
- * Creates a new injury instance.
- *
- * @param params - Injury parameters
- * @returns A new IInjury instance
- */
-export function createInjury(params: {
-  id: string;
-  type: string;
-  location: string;
-  severity: number;
-  daysToHeal: number;
-  permanent?: boolean;
-  acquired?: Date;
-  description?: string;
-  skillModifier?: number;
-  attributeModifier?: number;
-}): IInjury {
-  return {
-    id: params.id,
-    type: params.type,
-    location: params.location,
-    severity: params.severity,
-    daysToHeal: params.daysToHeal,
-    permanent: params.permanent ?? false,
-    acquired: params.acquired ?? new Date(),
-    description: params.description,
-    skillModifier: params.skillModifier,
-    attributeModifier: params.attributeModifier,
-  };
-}

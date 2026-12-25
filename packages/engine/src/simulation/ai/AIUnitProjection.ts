@@ -39,6 +39,7 @@ import {
 } from '@/utils/gameplay/missileGuidance';
 import { pilotMovementFacts } from '@/utils/gameplay/movement/costContext';
 import { standUpHeatCost } from '@/utils/gameplay/movement/declaredHeat';
+import { mpSpentBeforeFall } from '@/utils/gameplay/movement/movingOnAfterFall';
 import { planRunningWithDamagePSR } from '@/utils/gameplay/movement/runningDamagePsr';
 import { nativeDamageTargetBlockedReason } from '@/utils/gameplay/nativeDamageTarget';
 import { combatComputerCooling } from '@/utils/gameplay/quirkModifiers';
@@ -272,6 +273,7 @@ export function projectAIUnit(
     movementType: unit.movementThisTurn,
     hexesMoved: unit.hexesMovedThisTurn,
     prone: unit.prone ?? false,
+    ...(mpSpentBeforeFall(unit) > 0 && { mpSpent: mpSpentBeforeFall(unit) }),
     ...(unit.hullDown === true ? { hullDown: true } : {}),
     ...(unit.isTripod === true ? { isTripod: true } : {}),
     ...(unit.destroyedLocations?.length > 0

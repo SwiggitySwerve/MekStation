@@ -16,6 +16,7 @@
 import type { CriticalSlotManifest } from '@/utils/gameplay/criticalHitResolution/types';
 
 import {
+  FiringArc,
   GameEventType,
   type IAmmoExplosionPayload,
   type ICriticalHitResolvedPayload,
@@ -75,7 +76,7 @@ it('cascades represented Extended Fuel Tank critical explosions through runner d
     weapon: createCritProbeWeapon('extended-fuel-tank-crit-probe'),
     attackRoll: 12,
     toHitNumber: 2,
-    firingArc: 'front',
+    firingArc: FiringArc.Front,
     partialCover: false,
     // Hit location 3+3 = right_torso, crit trigger 4+4 = one crit.
     d6Roller: scriptedRoller([3, 3, 4, 4, 1]),
@@ -162,7 +163,7 @@ it('routes represented RISC Laser Pulse Module criticals to the linked laser and
     weapon: createCritProbeWeapon('risc-lpm-crit-probe'),
     attackRoll: 12,
     toHitNumber: 2,
-    firingArc: 'front',
+    firingArc: FiringArc.Front,
     partialCover: false,
     d6Roller: scriptedRoller([3, 3, 4, 4, 1]),
     getOrSeedManifest: () => manifest,

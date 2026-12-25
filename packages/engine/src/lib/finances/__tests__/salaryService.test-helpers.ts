@@ -1,6 +1,7 @@
 import type { ICampaignRosterEntry } from '@/types/campaign/CampaignRosterEntry';
 import type { IPilot } from '@/types/pilot/PilotInterfaces';
 
+import { isRosterPilotPaid } from '@/lib/campaign/personnel/statusRules';
 import { CampaignPilotStatus } from '@/types/campaign/CampaignPilotStatus';
 import { CampaignPersonnelRole } from '@/types/campaign/enums/CampaignPersonnelRole';
 import { PilotStatus, PilotType } from '@/types/pilot/PilotInterfaces';
@@ -9,7 +10,6 @@ import {
   getExperienceLevel,
   calculatePersonSalary,
   calculateTotalMonthlySalary,
-  isEligibleForSalary,
   type SalaryOptions,
 } from '../salaryService';
 import { oldCampaignOptions } from './oldCampaignOptions.test-support';
@@ -422,7 +422,7 @@ describe('departed payroll exclusion', () => {
     'excludes legacy Active departureReason=%s from monthly payroll',
     (departureReason) => {
       const entry = makeRosterEntry({ departureReason });
-      expect(isEligibleForSalary(entry)).toBe(false);
+      expect(isRosterPilotPaid(entry)).toBe(false);
       const breakdown = calculateTotalMonthlySalary(
         [entry],
         new Map(),

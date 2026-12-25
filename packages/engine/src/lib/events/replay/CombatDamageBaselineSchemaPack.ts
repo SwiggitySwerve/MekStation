@@ -262,6 +262,10 @@ const COMBAT_DAMAGE_PAYLOAD_SCHEMAS = {
       location: z.string(),
       roll: finiteNumber.optional(),
       target: finiteNumber.optional(),
+      edgeTrigger: z.string().optional(),
+      edgePointsRemaining: finiteNumber.optional(),
+      edgeSupersededRoll: finiteNumber.optional(),
+      held: z.literal(true).optional(),
     })
     .strict(),
   [GameEventType.TransferDamage]: z

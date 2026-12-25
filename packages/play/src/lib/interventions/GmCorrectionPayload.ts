@@ -1,64 +1,40 @@
-import type {
-  IGmCorrectionAppliedPayload,
-  IUnitGameState,
-} from '@/types/gameplay';
+import type { IGmCorrectionAppliedPayload } from '@/types/gameplay';
 import type { GmCombatInterventionCorrection } from '@/types/interventions';
 
-import {
-  getFrontCombatLocation,
-  isRearCombatLocation,
-} from '@/types/gameplay/CombatLocationHelpers';
-
-/** A rear location shares the structure of its front. */
-export function structureLocationOf(location: string): string {
-  return isRearCombatLocation(location)
-    ? getFrontCombatLocation(location)
-    : location;
-}
+import { structureLocationOf } from '@/utils/gameplay/gmDamageRules';
 
 /**
- * The armor and structure a unit has by location, read where the engine reads
- * them. Only BattleMechs and vehicles keep both.
+ * The battle events' payloads for a correction, one for each value it sets;
+ * none when it has no event. Heat, the rounds of one ammunition bin, a hex with
+ * a facing, armor and structure at one location, winner with first mover, a
+ * rescue, an attack, and an objective's controller with its turns held have one.
  */
-export function heldDamageValues(unit: IUnitGameState):
-  | {
-      readonly armor: Readonly<Record<string, number>>;
-      readonly structure: Readonly<Record<string, number>>;
-    }
-  | undefined {
-  const combat = unit.combatState;
-  if (!combat) return unit;
-  return combat.kind === 'vehicle'
-    ? (combat.state as Pick<IUnitGameState, 'armor' | 'structure'>)
-    : undefined;
-}
-
-/**
- * The battle event payload for a correction, or undefined when the correction
- * has none: heat alone, the rounds of one ammunition bin, a hex with a facing,
- * armor and structure at one location, winner with first mover, a rescue, and
- * an objective's controller with its turns held do.
- */
-export function toGmCorrectionPayload(
+export function toGmCorrectionPayloads(
   correction: GmCombatInterventionCorrection,
-): IGmCorrectionAppliedPayload | undefined {
-  if (correction.family === 'heat-ammo') {
-    const { unitId, heat, ammo, ammoState } = correction;
-    // Counts by weapon (`ammo`) name no bin, so they have no event.
-    if (ammo) return undefined;
-    if (!ammoState)
-      return heat === undefined ? undefined : { family: 'heat', unitId, heat };
-    // One event sets one value: the rounds of one bin, with no heat.
-    const [bin, ...others] = Object.entries(ammoState);
-    return heat !== undefined || !bin || others.length
-      ? undefined
-      : {
-          family: 'ammo',
-          unitId,
-          binId: bin[0],
-          remainingRounds: bin[1].remainingRounds,
-        };
+): readonly IGmCorrectionAppliedPayload[] {
+  if (correction.family !== 'heat-ammo') {
+    const payload = onePayload(correction);
+    return payload ? [payload] : [];
   }
+  const { unitId, heat, ammo, ammoState } = correction;
+  const bins = Object.entries(ammoState ?? {});
+  // Counts by weapon (`ammo`) name no bin, so they have no event.
+  if (ammo || bins.length > 1) return [];
+  return [
+    ...(heat === undefined ? [] : [{ family: 'heat', unitId, heat } as const]),
+    ...bins.map(
+      ([binId, { remainingRounds }]) =>
+        ({ family: 'ammo', unitId, binId, remainingRounds }) as const,
+    ),
+  ];
+}
+
+function onePayload(
+  correction: Exclude<
+    GmCombatInterventionCorrection,
+    { readonly family: 'heat-ammo' }
+  >,
+): IGmCorrectionAppliedPayload | undefined {
   if (correction.family === 'reposition-facing') {
     const { unitId, position, facing, secondaryFacing } = correction;
     return position && facing !== undefined
@@ -96,6 +72,9 @@ export function toGmCorrectionPayload(
           structure: front,
         };
   }
+  // One that changes nothing goes too, so that the engine says why.
+  if (correction.family === 'attack-resolution')
+    return { ...correction, family: 'attack' };
   if (correction.family === 'turn-order') {
     const { initiativeWinner, firstMover, ...rest } = correction;
     // An order that also sets a phase or an activation has no event.

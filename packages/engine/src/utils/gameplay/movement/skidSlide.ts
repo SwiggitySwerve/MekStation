@@ -3,13 +3,18 @@
  * 48fcb2f64 TWGameManager.processSkid, :4730-5520). It plans: it draws only
  * the dice of the units in the way, and applies no damage.
  */
-import type { Facing, IHex, IHexCoordinate, IHexGrid } from '@/types/gameplay';
+import type {
+  Facing,
+  IHex,
+  IHexCoordinate,
+  IHexGrid,
+  MovementTravelMode,
+} from '@/types/gameplay';
 
 import { TerrainType } from '@/types/gameplay/TerrainTypes';
 import { coordToKey, hexEquals, hexNeighbor } from '@/utils/gameplay/hexMath';
 
 import type { pilotMovementFacts } from './costContext';
-import type { UnitMovementType } from './types';
 
 import { standingBuildingOf } from '../buildingShelter';
 import { computeBuildingDamageTerrainChange } from '../damageableCover';
@@ -37,7 +42,7 @@ export interface ISlideObstacle {
 
 export interface ISlideInput {
   readonly grid: IHexGrid;
-  readonly mode: UnitMovementType;
+  readonly mode: MovementTravelMode;
   /** A 'Mech takes skid damage for every hex it slides. */
   readonly isMek: boolean;
   readonly tonnage: number;

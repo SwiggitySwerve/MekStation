@@ -60,7 +60,7 @@ type AttackLocationDamage =
 
 export type CriticalEdgeOptionsFactory = () => Parameters<
   typeof resolveCriticalHits
->[7];
+>[6];
 
 /**
  * A head hit's knock-out reroll is recorded with the wound, after the
@@ -269,7 +269,6 @@ export function emitDamageCriticalEvents(input: {
         targetComponentDamage,
         input.d6Roller,
         undefined,
-        undefined,
         criticalEdgeOptions(),
       );
       slotHits.push(...criticalResult.events);
@@ -314,7 +313,6 @@ export function emitDamageCriticalEvents(input: {
       manifest,
       targetComponentDamage,
       input.d6Roller,
-      undefined,
       {
         ...edgeOptions,
         criticalHitModifier: (edgeOptions?.criticalHitModifier ?? 0) + modifier,

@@ -1,9 +1,10 @@
 import { describe, expect, it } from '@jest/globals';
 
+import type { MovementTravelMode } from '@/types/gameplay';
+
 import type {
   IHexCoordinate,
   IHexGrid,
-  UnitMovementType,
 } from './battlemechMovementTerrain.test-helpers';
 
 import {
@@ -31,7 +32,10 @@ describe('MegaMek per-motive terrain entry costs (audit 2026-06-09 C-3/C-4)', ()
     return { ...grid, hexes };
   }
 
-  function costFor(terrainTag: string, movementType: UnitMovementType): number {
+  function costFor(
+    terrainTag: string,
+    movementType: MovementTravelMode,
+  ): number {
     let grid = createHexGrid({ radius: 3 });
     grid = setHexTag(grid, { q: 1, r: 0 }, terrainTag);
     return getHexMovementCost(grid, { q: 1, r: 0 }, movementType, {

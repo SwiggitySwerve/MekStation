@@ -36,7 +36,7 @@ import { getUnitTypeRegistry } from '../../UnitTypeRegistry';
 import { createAerospaceHandler } from '../AerospaceUnitHandler';
 import { createBattleArmorHandler } from '../BattleArmorUnitHandler';
 import { getUnitSourceTechnology } from '../blkUnitTechnology';
-import { createConventionalFighterHandler } from '../ConventionalFighterUnitHandler';
+import { ConventionalFighterUnitHandler } from '../ConventionalFighterUnitHandler';
 import { initializeUnitTypeHandlers } from '../initializeHandlers';
 import { createSmallCraftHandler } from '../SmallCraftUnitHandler';
 import { createSupportVehicleHandler } from '../SupportVehicleUnitHandler';
@@ -425,7 +425,7 @@ describe('P2 native BLK source technology (BLKFile.java:654-742)', () => {
         });
       }
 
-      const cfRes = createConventionalFighterHandler().parse(
+      const cfRes = new ConventionalFighterUnitHandler().parse(
         createSparseConvFighterDoc({ type: 'Unknown' }),
       );
       expect(cfRes.success).toBe(true);

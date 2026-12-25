@@ -28,7 +28,6 @@ import {
 } from './lineOfSight.geometry';
 import {
   occupantStateForHex,
-  parseTerrainFeatures,
   sharedEndpointBuildingContext,
 } from './lineOfSight.terrain';
 import { calculateLOSForInterveningHexes } from './lineOfSight.trace';
@@ -50,7 +49,6 @@ export type {
   LOSDamageableBuildingClass,
   LOSDamageableCoverSide,
 } from './lineOfSight.types';
-export { parseTerrainFeatures };
 
 export function lineOfSightOptionsFromOptionalRules(
   optionalRules: readonly string[] | undefined,

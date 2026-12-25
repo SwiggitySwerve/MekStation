@@ -57,4 +57,27 @@ export const gmCorrectionSchema = z.discriminatedUnion('family', [
       holdProgress: z.number().int().nonnegative(),
     })
     .strict(),
+  z
+    .object({
+      family: z.literal('attack'),
+      unitId: z.string().min(1),
+      attackerId: z.string().min(1),
+      attackSequence: z.number().int().nonnegative(),
+      weaponId: z.string().min(1).optional(),
+      attackType: z.string().min(1).optional(),
+      hit: z.boolean(),
+      location: z.string().min(1).optional(),
+      damage: z.number().int().positive().optional(),
+      changes: z.array(
+        z
+          .object({
+            location: z.string().min(1),
+            // What support lasers leave is not always whole.
+            armor: z.number().nonnegative(),
+            structure: z.number().nonnegative(),
+          })
+          .strict(),
+      ),
+    })
+    .strict(),
 ]);

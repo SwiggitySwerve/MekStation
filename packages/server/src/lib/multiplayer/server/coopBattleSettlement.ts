@@ -37,9 +37,11 @@ import { GameSide } from '@/types/gameplay/GameSessionCoreTypes';
 import { logger } from '@/utils/logger';
 
 import type { ICampaignHostRegistryEntry } from './CampaignHostRegistry';
+import type { DurableMatchStore } from './DurableMatchStore';
 
 import { getCampaignHostRegistry } from './CampaignHostRegistry';
 import { readCoopMissionOutcome } from './coopMissionOutcome';
+import { listUnrecordedMissions } from './unrecordedMissions';
 
 /**
  * The co-op record as saved, or null when this server cannot put a battle on
@@ -70,8 +72,14 @@ async function saveBattle(
   );
   const settled = planCoopBattle(record, outcome, pilots, now);
   // Before the save, like the browser: a retry finds each pilot's record of
-  // this battle already held, so a save that never lands credits nobody twice.
+  // this battle already held and their experience already counted, so a save
+  // that never lands credits nobody twice. After it, a stop in between would
+  // leave them without: a campaign that has the battle is not settled again.
   creditBattlePilots(repository, pilots, settled.plan, settled.roster);
+  applyCampaignPilotRecords(
+    db,
+    campaignPilotRecords(campaignId, settled.roster),
+  );
   const saved = await saveCampaignRecordThroughJournal(
     new SQLiteEventJournal(db, () => new Date().toISOString()),
     {
@@ -84,10 +92,6 @@ async function saveBattle(
   );
   if (saved.kind !== 'ok')
     throw new Error(`The campaign was not saved: ${saved.kind}`);
-  applyCampaignPilotRecords(
-    db,
-    campaignPilotRecords(campaignId, settled.roster),
-  );
   return true;
 }
 
@@ -180,6 +184,35 @@ export async function settleSessionMissions(
   } catch (error) {
     logger.error(
       `[coopBattleSettlement] the battles of ${sessionId} were not read`,
+      error,
+    );
+  }
+}
+
+/**
+ * Settles, at the server's start, every finished mission its campaign still
+ * waits for. A session opened for this is let go again: an open one makes the
+ * campaign count as being played (`liveEntryFor`). Never throws.
+ */
+export async function settleUnrecordedMissions(
+  store: IMatchStore,
+): Promise<void> {
+  // Only the durable store has matches from before this start.
+  const matches = (
+    store as Partial<Pick<DurableMatchStore, 'getDatabase'>>
+  ).getDatabase?.();
+  if (!matches || !getSQLiteService().isInitialized()) return;
+  try {
+    const registry = getCampaignHostRegistry();
+    const main = getSQLiteService().getDatabase();
+    for (const waiting of listUnrecordedMissions(matches, main)) {
+      const wasOpen = registry.get(waiting.sessionId) !== null;
+      await settleCoopMission(store, await store.getMatchMeta(waiting.matchId));
+      if (!wasOpen) registry.releaseUnattended(waiting.sessionId);
+    }
+  } catch (error) {
+    logger.error(
+      '[coopBattleSettlement] the waiting battles were not read',
       error,
     );
   }

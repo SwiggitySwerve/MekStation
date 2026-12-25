@@ -7,12 +7,11 @@ import type {
   IHexCoordinate,
   IHexGrid,
   PerFacing,
+  MovementTravelMode,
 } from '@/types/gameplay';
 
 import { FACINGS } from '@/types/gameplay';
 import { terrainFeaturesFromString } from '@/utils/gameplay/terrainEncoding';
-
-import type { UnitMovementType } from './types';
 
 import { isInBounds, isOccupied } from '../hexGrid';
 import { hexDistance, hexEquals, hexNeighbors, coordToKey } from '../hexMath';
@@ -39,7 +38,7 @@ export interface IFindPathRequest {
   readonly start: IHexCoordinate;
   readonly end: IHexCoordinate;
   readonly maxCost?: number;
-  readonly movementType?: UnitMovementType;
+  readonly movementType?: MovementTravelMode;
   readonly context?: IMovementCostContext;
   readonly options?: IFindPathOptions;
   /** As `calculatePathMovementCost`'s `startsMove`; defaults to true. */
@@ -53,7 +52,7 @@ type FindPathArgs =
       start: IHexCoordinate,
       end: IHexCoordinate,
       maxCost?: number,
-      movementType?: UnitMovementType,
+      movementType?: MovementTravelMode,
       context?: IMovementCostContext,
       options?: IFindPathOptions,
     ];
@@ -105,7 +104,7 @@ class PathSearchSpace {
   constructor(
     readonly grid: IHexGrid,
     readonly start: IHexCoordinate,
-    readonly movementType: UnitMovementType,
+    readonly movementType: MovementTravelMode,
     private readonly context: IMovementCostContext,
     private readonly startsMove: boolean,
   ) {
@@ -198,7 +197,7 @@ export type { PathSearchSpace as IPathSearchSpace, SearchHex as ISearchHex };
 export function createPathSearchSpace(
   grid: IHexGrid,
   start: IHexCoordinate,
-  movementType: UnitMovementType,
+  movementType: MovementTravelMode,
   context: IMovementCostContext,
   startsMove = true,
 ): PathSearchSpace {
@@ -264,7 +263,7 @@ type NeighbourEntry = 'blocked' | 'endOnly' | 'passOnly' | 'open';
 export function classifyNeighbourEntry(
   grid: IHexGrid,
   neighbor: IHexCoordinate,
-  movementType: UnitMovementType,
+  movementType: MovementTravelMode,
   options: IFindPathOptions,
 ): NeighbourEntry {
   if (!isInBounds(grid, neighbor)) return 'blocked';
@@ -503,7 +502,7 @@ function normalizeFindPathRequest(args: FindPathArgs): IFindPathRequest {
 export function hexHasPavementRoadBonusSurface(
   grid: IHexGrid,
   coord: IHexCoordinate,
-  movementType: UnitMovementType,
+  movementType: MovementTravelMode,
 ): boolean {
   const hex = grid.hexes.get(coordToKey(coord));
   if (!hex) return false;
