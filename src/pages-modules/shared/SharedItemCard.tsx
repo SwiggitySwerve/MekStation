@@ -100,12 +100,15 @@ export function SharedItemCard({
         </div>
 
         <div className="border-border-theme-subtle/50 mt-4 flex items-center justify-end gap-2 border-t pt-4">
-          <IconButton
-            icon="eye"
-            label="View item"
-            onClick={onView}
-            disabled={isProcessing}
-          />
+          {/* A folder has no page of its own. */}
+          {item.type !== 'folder' && (
+            <IconButton
+              icon="eye"
+              label="View item"
+              onClick={onView}
+              disabled={isProcessing}
+            />
+          )}
           <IconButton
             icon="trash"
             label={
