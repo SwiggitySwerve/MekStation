@@ -21,7 +21,6 @@ import {
   _resetCombatOutcomeBus,
   publishCombatOutcome,
 } from '@/engine/combatOutcomeBus';
-import { _resetContractFulfilledBus } from '@/lib/campaign/contractFulfillmentBus';
 import {
   _resetDayPipeline,
   DayPhase,
@@ -65,7 +64,6 @@ function resetWorld(): void {
   // test's fixture contract before scenario generation runs.
   localStorage.clear();
   _resetCombatOutcomeBus();
-  _resetContractFulfilledBus();
   _resetDayPipeline();
   _resetBuiltinRegistration();
   useCampaignRosterStore.getState().reset();
