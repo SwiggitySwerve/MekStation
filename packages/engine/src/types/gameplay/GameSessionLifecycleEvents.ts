@@ -81,6 +81,12 @@ export interface IGameCreatedPayload {
    * battle recorded before this counts the attack's total as well.
    */
   readonly meleeDamageOnce?: true;
+  /**
+   * A ground move sets its mines off hex by hex (`gameSessionMoveMines.ts`). In
+   * a battle recorded before this they go off after the whole move. Every
+   * battle says so, mined or not: the field must not tell of hidden mines.
+   */
+  readonly minesMetOnTheWay?: true;
   /** Game configuration */
   readonly config: IGameConfig;
   /** Participating units */

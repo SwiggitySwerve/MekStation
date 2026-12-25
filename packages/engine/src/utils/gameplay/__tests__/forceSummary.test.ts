@@ -2,11 +2,10 @@
  * Tests for forceSummary utilities.
  */
 
+import { DEFAULT_GUNNERY, DEFAULT_PILOTING } from '@/constants/PilotConstants';
 import { GameSide } from '@/types/gameplay';
 
 import {
-  DEFAULT_GUNNERY,
-  DEFAULT_PILOTING,
   deriveForceSummary,
   type IForceSummaryUnitInput,
 } from '../forceSummary';

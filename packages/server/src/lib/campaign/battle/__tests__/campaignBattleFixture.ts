@@ -1,5 +1,5 @@
 import { adaptUnitFromData } from '@/engine/adapters/CompendiumAdapter';
-import { GameSide } from '@/types/gameplay';
+import { GameSide, type IHexTerrain } from '@/types/gameplay';
 
 import locust from '../../../../../../../public/data/units/battlemechs/1-age-of-war/standard/Locust LCT-1V.json';
 import awesome from '../../../../../../../public/data/units/battlemechs/2-star-league/standard/Awesome AWS-8Q.json';
@@ -15,6 +15,7 @@ export function open({
   matchId = 'campaign-match-A',
   damaged = true,
   opponentDesign = locust as { id: string },
+  hexTerrain = undefined as readonly IHexTerrain[] | undefined,
 } = {}) {
   const player = {
     ...adaptUnitFromData(JSON.parse(JSON.stringify(awesome))),
@@ -48,6 +49,7 @@ export function open({
   }));
   return createCampaignBattle({
     sequencedTurns,
+    hexTerrain,
     matchId,
     startedAt: '2026-12-14T00:00:00.000Z',
     config: {

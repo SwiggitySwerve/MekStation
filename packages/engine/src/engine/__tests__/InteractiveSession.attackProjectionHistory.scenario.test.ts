@@ -24,6 +24,7 @@ import {
   type IGameUnit,
 } from '@/types/gameplay';
 import { TerrainType } from '@/types/gameplay/TerrainTypes';
+import { projectCommittedAttack } from '@/utils/gameplay/combatProjection.committedAttack';
 import {
   advancePhase,
   createGameSession,
@@ -35,7 +36,6 @@ import { buildWeaponAttacks } from '@/utils/gameplay/weaponAttackBuilder';
 import type { IApplyAttackInput } from '../InteractiveSession.actions.attackTypes';
 
 import { declareInteractiveSessionAttackGroup } from '../InteractiveSession.actions.attack';
-import { deriveCommittedAttackProjection } from '../InteractiveSession.actions.attackProjection';
 
 const LASER = {
   id: 'w1',
@@ -178,7 +178,7 @@ describe('attack projection enrichment never rewrites history (F2)', () => {
     // attackable, but the engine rejects it as an invalid target and appends
     // no AttackDeclared.
     const retry = placeUnits(first, 10, { hasRetreated: true });
-    const retryProjection = deriveCommittedAttackProjection({
+    const retryProjection = projectCommittedAttack({
       input: attackInput(retry),
       weaponAttacks: buildWeaponAttacks(['w1'], [LASER], 'a1'),
       targetHex: retry.currentState.units.t1.position,
