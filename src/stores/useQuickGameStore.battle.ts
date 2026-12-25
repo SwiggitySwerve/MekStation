@@ -24,6 +24,7 @@ import { quickGameMission } from '@/lib/quick-game/quickGameScenarios';
 import { GameSide, type IGameUnit } from '@/types/gameplay';
 import { IQuickGameForce, IQuickGameInstance } from '@/types/quickgame';
 import { resolveBattleSeed } from '@/utils/gameplay/identitySeed';
+import { loadTogether } from '@/utils/loadTogether';
 
 import { adaptUnits } from './useQuickGameStore.units';
 
@@ -45,13 +46,12 @@ export async function prepareQuickGameBattle(
   setupGame: IQuickGameInstance,
 ): Promise<QuickGameBattleSetup> {
   const game = asFought(setupGame);
-  const playerAdapted = await adaptUnits(
-    game.playerForce.units,
-    GameSide.Player,
-  );
-  const opponentAdapted = await adaptUnits(
-    game.opponentForce?.units ?? [],
-    GameSide.Opponent,
+  const [playerAdapted, opponentAdapted] = await loadTogether(
+    [
+      [game.playerForce.units, GameSide.Player],
+      [game.opponentForce?.units ?? [], GameSide.Opponent],
+    ] as const,
+    ([units, side]) => adaptUnits(units, side),
   );
 
   return {

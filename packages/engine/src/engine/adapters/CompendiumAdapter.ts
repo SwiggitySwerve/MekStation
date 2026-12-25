@@ -43,6 +43,7 @@ import {
 } from '@/types/unit/UnitIndex';
 import { ammoFromWeapons } from '@/utils/gameplay/ammoTracking/weapons';
 import { mekCrewType } from '@/utils/gameplay/crewFatigue';
+import { sharePending } from '@/utils/loadTogether';
 
 import type {
   CustomUnitDefinitionReader,
@@ -453,9 +454,10 @@ export function adaptCustomCombatDesign(
   };
 }
 
-function defaultReadCustom(id: string): Promise<unknown> {
-  return customUnitApiService.getById(id);
-}
+/** Units of one design loaded together read the saved design once. */
+const defaultReadCustom = sharePending((id: string) =>
+  customUnitApiService.getById(id),
+);
 
 /**
  * Single custom-boundary conversion into the catalog adapter view.
