@@ -11,10 +11,10 @@
  * (each cluster rolls its own hit location downstream — the MegaMek
  * `min(vibroClaws, remaining)` damage loop).
  *
- * The earlier deterministic `1 + ceil(0.5 × troopers)` per-claw formula
- * (archived `add-battlearmor-combat-behavior` § 8) was NOT MegaMek parity —
- * it coincidentally matched at 4 troopers under average rolls. The living
- * `battle-armor-combat` spec's cluster-table requirement is canonical.
+ * A deterministic `1 + ceil(0.5 × troopers)` per-claw formula is NOT
+ * MegaMek parity — it only coincidentally matches at 4 troopers under
+ * average rolls. The `battle-armor-combat` spec's cluster-table
+ * requirement is canonical.
  */
 
 import type {

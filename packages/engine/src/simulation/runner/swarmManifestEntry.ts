@@ -1,20 +1,19 @@
 /**
  * Swarm manifest entry builder.
  *
- * Per `add-replay-library` PR 4 (replay-library spec — IReplayManifestEntry
- * Discriminated Union; quick-session spec — Per-Game Event Log Persistence
- * MODIFIED): every successful swarm run SHALL produce an
- * `ISwarmReplayManifestEntry` and append it to the central
- * `simulation-reports/replay-index.json` index. The fields are derived
- * from the run's IGameEvent log + a few caller-supplied bits that are
- * not on the events themselves (configName, runSeed, batchTimestamp).
+ * Replay-library spec "IReplayManifestEntry Discriminated Union" and
+ * quick-session spec "Per-Game Event Log Persistence": every successful swarm
+ * run SHALL produce an `ISwarmReplayManifestEntry` and append it to the central
+ * `simulation-reports/replay-index.json` index. The fields are derived from the
+ * run's IGameEvent log + a few caller-supplied bits that are not on the events
+ * themselves (configName, runSeed, batchTimestamp).
  *
  * This module is the pure derivation function. Side effects (writing
  * the JSONL, calling `appendManifestEntry`) live at the call site in
  * `scripts/simulation/run-simulation.ts`. Keeping the derivation pure means we
  * can unit-test it without spinning up filesystem fixtures.
  *
- * `bvTotal` resolution (Momus MUST RESOLVE #1 from the design Council):
+ * `bvTotal` resolution:
  *   IGameUnit has no `bv` field for cheap access — so the writer cannot
  *   sum from `GameCreated.payload.units`. The cleanest answer in the
  *   swarm-runner context is to use the actual force totals from the
@@ -119,10 +118,9 @@ export function buildSwarmManifestEntry(
     }
   }
 
-  // Turns: GameEnded.turns if present; else count of turn_started
-  // events; else 0. Same fallback ladder used by the backfill scan
-  // (PR 3) so manifest entries built at write time match those
-  // reconstructed from disk.
+  // Turns: GameEnded.turns if present; else count of turn_started events; else
+  // 0. Same fallback ladder used by the backfill scan so manifest entries built
+  // at write time match those reconstructed from disk.
   let turns = 0;
   if (endEvent !== undefined) {
     const payload = endEvent.payload as IGameEndedPayload;

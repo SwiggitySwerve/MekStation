@@ -62,7 +62,12 @@ function bindCampaignQuietWatch(
 
   return {
     consume: (message) => {
-      if (!active || !campaignEventFromMessage(message)) return;
+      // A server waiting for its game master may send no campaign yet.
+      if (
+        !active ||
+        (message.kind !== 'MatchPaused' && !campaignEventFromMessage(message))
+      )
+        return;
       heardAt.set(transport, transport.lastSeq());
       stop();
     },

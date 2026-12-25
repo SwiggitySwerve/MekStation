@@ -5,12 +5,11 @@
  * `useCampaignMirrorStore` and the GM/host's own browser surface —
  * advances its held `ICampaignAuthoritativeState` through THESE
  * functions. There is deliberately no second, host-flavoured reducer:
- * design D9 ("GM view is a grant property, not a hosting property —
- * same mechanism, no special path") makes the host just another
- * all-scopes viewer of the stream it publishes, and the
- * authority design rejects
- * "duplicating the guest mirror machinery" as the way to close the
- * host-view-staleness residual.
+ * the GM view is a grant property, not a hosting property (same
+ * mechanism, no special path), so the host is just another all-scopes
+ * viewer of the stream it publishes. "Duplicating the guest mirror
+ * machinery" is rejected as the way to close the host-view-staleness
+ * residual.
  *
  * The functions are pure: a fold is `{ state, lastSequence }` in and
  * out, and a frame that must be

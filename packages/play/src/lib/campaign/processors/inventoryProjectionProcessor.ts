@@ -1,7 +1,7 @@
 /**
  * Inventory Projection Processor
  *
- * Per `add-campaign-combat-loop` D5: a `CLEANUP`-phase day processor
+ * A `CLEANUP`-phase day processor
  * that runs `projectCampaignInventory` after the battle-effects
  * processor block (`postBattleProcessor` → `salvageProcessor` →
  * `repairQueueBuilderProcessor`) has drained, and attaches the frozen
@@ -39,7 +39,7 @@ import {
 export interface IInventoryCampaignExtensions {
   /**
    * The frozen post-battle inventory aggregate. Derived
-   * and recomputed each day; CP2a (`add-campaign-bay-ui`) renders it.
+   * and recomputed each day; CP2a renders it.
    */
   readonly campaignInventory?: ICampaignInventory;
 }

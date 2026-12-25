@@ -25,9 +25,7 @@ import type { IAerospaceBVBreakdown } from './BVBreakdownTypes';
 
 import { UnitType, type IUnitMetadata } from './BattleMechInterfaces';
 
-// ============================================================================
 // Base Unit Interface
-// ============================================================================
 
 /**
  * Base interface for all unit types
@@ -122,9 +120,7 @@ export interface ISystemManufacturer {
   readonly targetingAndTracking?: string;
 }
 
-// ============================================================================
 // Ground Unit Interface
-// ============================================================================
 
 /**
  * Motion type for ground vehicles
@@ -189,9 +185,7 @@ export interface IGroundUnit extends IBaseUnit {
   readonly armorLayoutError?: string;
 }
 
-// ============================================================================
 // Aerospace Unit Interface
-// ============================================================================
 
 /**
  * Aerospace motion type
@@ -263,9 +257,7 @@ export interface IAerospaceUnit extends IBaseUnit {
   readonly bvBreakdown?: IAerospaceBVBreakdown;
 }
 
-// ============================================================================
 // Squad Unit Interface
-// ============================================================================
 
 /**
  * Squad motion type
@@ -314,10 +306,6 @@ export interface ISquadUnit extends IBaseUnit {
   /** Armor per trooper/soldier */
   readonly armorPerTrooper: number;
 }
-
-// ============================================================================
-// Type Guards
-// ============================================================================
 
 /**
  * Check if unit is a mech (BattleMech, OmniMech, IndustrialMech)

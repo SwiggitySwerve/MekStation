@@ -17,9 +17,7 @@ import {
 } from '../validation/UnitValidationInterfaces';
 import { UnitType } from './BattleMechInterfaces';
 
-// ============================================================================
 // Handler Result Types
-// ============================================================================
 
 export interface IUnitParseData<T extends IBaseUnit = IBaseUnit> {
   readonly unit: T;
@@ -68,9 +66,7 @@ export interface IUnitValidateResult {
   readonly infos: readonly string[];
 }
 
-// ============================================================================
 // Unit Type Handler Interface
-// ============================================================================
 
 /**
  * Handler for a specific unit type

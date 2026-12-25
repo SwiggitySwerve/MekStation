@@ -1,7 +1,7 @@
 /**
  * getDefaultMatchStore — environment-aware `IMatchStore` selection.
  *
- * Per `harden-multiplayer-transport` design D1: the production code
+ * The production code
  * paths (`MatchHostRegistry`, the REST routes, the WebSocket upgrade
  * handler) depend only on `IMatchStore`. This factory picks the
  * concrete implementation:

@@ -1,5 +1,5 @@
 /**
- * Fenced source materialization of the `campaigns` row (task 6.1 / P0b).
+ * Fenced source materialization of the `campaigns` row.
  *
  * The write itself, split out of `CampaignPersistenceService` so that module
  * keeps describing the whole-envelope PUT path — the `baseVersion` CAS, the

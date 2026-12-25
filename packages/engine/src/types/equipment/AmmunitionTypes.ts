@@ -105,6 +105,4 @@ export interface IAmmunition extends Pick<
  */
 export const ALL_AMMUNITION: readonly IAmmunition[] = [] as const;
 
-// ============================================================================
 // CASE PROTECTION - Kept as these are structural, not equipment
-// ============================================================================

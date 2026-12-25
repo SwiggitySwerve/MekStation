@@ -1,8 +1,7 @@
 /**
  * Joinable-lobby + spectatable-match queries over the match store.
  *
- * `add-matchmaking-and-spectator` (M3), design D2 / D7. The match
- * browser is a *query* over the durable store plus a list UI — no
+ * The match browser is a *query* over the durable store plus a list UI — no
  * separate index structure. A joinable lobby is a match in
  * `status: 'lobby'` with at least one open `kind: 'human'` seat; a
  * spectatable match is any match in `status: 'active'`.
@@ -17,9 +16,7 @@ import { isPlayingSeat, type TeamLayout } from '@/types/multiplayer/Lobby';
 
 import type { IMatchMeta, IMatchStore } from './IMatchStore';
 
-// =============================================================================
 // Projections
-// =============================================================================
 
 /**
  * Seat-occupancy summary for a browser row. `humanSeats` is the layout
@@ -80,14 +77,10 @@ export interface ISpectatableMatch {
   readonly createdAt: string;
 }
 
-// =============================================================================
-// Helpers
-// =============================================================================
-
 /**
  * Resolve the host's display name from a match meta. The host's
  * `IPlayerRef` lives on whichever seat the host occupies; fall back to
- * the raw host id when no seat carries a display name (e.g. a Wave 1
+ * the raw host id when no seat carries a display name (e.g. a
  * roster-only match with no seat grid).
  */
 function hostDisplayName(meta: IMatchMeta): string {
@@ -150,16 +143,14 @@ function isJoinable(meta: IMatchMeta): boolean {
   return seats.some((s) => s.kind === 'human' && !s.occupant);
 }
 
-// =============================================================================
 // Queries
-// =============================================================================
 
 /**
  * Query the match store for every joinable lobby. Returns the compact
  * `IJoinableLobby` projection per match, newest first (so a browser
  * shows fresh lobbies at the top).
  *
- * Per design D2 this is a filtered read over existing `IMatchMeta` — no
+ * This is a filtered read over existing `IMatchMeta` — no
  * new index. A full lobby (every human seat occupied) and a launched
  * match (`status: 'active'`) are both excluded by `isJoinable`.
  */

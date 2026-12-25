@@ -11,6 +11,7 @@ import {
   DROP_ON_SWARM_REASON,
   SHAKE_OFF_SWARM_REASON,
 } from '@/utils/gameplay/battlearmor/swarmShakeOff';
+import { FIRE_CHECK_REASON } from '@/utils/gameplay/unitsInFire';
 
 import { rollComparison } from './rollReadout';
 
@@ -34,6 +35,7 @@ export function boosterCheckName(reasonCode?: string): string | undefined {
 export function checkName(reasonCode?: string, reason?: string): string {
   if (reason === SHAKE_OFF_SWARM_REASON) return 'Shake off swarm';
   if (reason === DROP_ON_SWARM_REASON) return 'Drop on swarm';
+  if (reason === FIRE_CHECK_REASON) return 'Fire check';
   if (reasonCode === PSRTrigger.OutOfControl) return 'Control roll';
   return boosterCheckName(reasonCode) ?? 'Piloting check';
 }

@@ -1,5 +1,5 @@
 /**
- * Pure rollback reader selection from immutable cutover facts (task 4.3).
+ * Pure rollback reader selection from immutable cutover facts.
  *
  * This module deliberately performs no store reads and never mutates facts.
  * Recovery supplies the recorded and freshly refolded heads; selection only

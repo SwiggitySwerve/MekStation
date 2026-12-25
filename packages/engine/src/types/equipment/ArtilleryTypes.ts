@@ -31,9 +31,7 @@ enum CapitalWeaponType {
   MASS_DRIVER = 'Mass Driver',
 }
 
-// ============================================================================
 // ARTILLERY WEAPONS
-// ============================================================================
 
 /**
  * Standard Artillery
@@ -188,9 +186,7 @@ export const ARTILLERY_WEAPONS: readonly IWeapon[] = [
   ...MORTARS,
 ] as const;
 
-// ============================================================================
 // CAPITAL WEAPONS (for Aerospace/Naval)
-// ============================================================================
 
 /**
  * Naval Lasers

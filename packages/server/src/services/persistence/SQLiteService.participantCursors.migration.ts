@@ -1,5 +1,5 @@
 /**
- * Durable participant delivery cursors (design D4/D5, task 5.5).
+ * Durable participant delivery cursors.
  *
  * One row per (campaign, grant, participant): the highest per-grant
  * delivery sequence that participant has reported applying, plus the

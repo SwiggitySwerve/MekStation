@@ -2,23 +2,23 @@
  * AI objective planner — reads the scenario objective map and turns it into
  * a plan the bot can act on.
  *
- * Per `add-ai-objective-awareness` design D1 / D2 / D3: where the objective
- * engine (`add-scenario-objective-engine`) supplies the spatial objective
+ * Where the objective
+ * engine supplies the spatial objective
  * system — `IObjectiveMarker` records on `state.objectives`, control
  * detection, victory evaluation — and A3a's `AILancePlanner` supplies the
  * per-side per-turn combat plan, this module is the connector. It:
  *
  *   1. `classifyObjectives` — reads `session.currentState.objectives` and the
  *      scenario objective type and classifies each marker for the bot's side
- *      as `take`, `hold`, or `deny` (D1).
+ *      as `take`, `hold`, or `deny`.
  *   2. `assignObjectiveRoles` — assigns each friendly unit an objective role
  *      (`capture`, `hold`, `screen`) and the hex it works toward / holds,
  *      producing the `IObjectiveLancePlan` that rides on A3a's
- *      `ILanceTurnPlan` (D2 / D3).
+ *      `ILanceTurnPlan`.
  *
  * Everything here is a pure deterministic function of the objective map and
  * the unit set — no `SeededRandom` is consumed, role ties break on canonical
- * unit-id order (design D6). The planner only *reads* the objective markers;
+ * unit-id order. The planner only *reads* the objective markers;
  * it never writes them — placement, control detection, and victory
  * evaluation stay owned by the objective engine.
  */
@@ -39,7 +39,7 @@ import {
 import type { IAIUnitState } from './types';
 
 /**
- * What the bot must do with an objective marker (design D1):
+ * What the bot must do with an objective marker:
  *
  *   - `take` — a marker the bot must control to win (an attacker's `capture`
  *     marker; a `breakthrough` exit hex it must reach).
@@ -57,7 +57,7 @@ interface IClassifiedObjective {
 }
 
 /**
- * The objective role a single friendly unit plays this turn (design D2):
+ * The objective role a single friendly unit plays this turn:
  *
  *   - `capture` — the unit closest to a `take` marker; it moves onto it.
  *   - `hold` — a unit on (or nearest) a `hold` marker; it stays planted.
@@ -111,7 +111,7 @@ export type ObjectiveCostFn = (
  * a `Destroy` scenario and yields no classified objectives, so the bot falls
  * through to pure coordinated combat.
  *
- * Classification (design D1), keyed by the bot's attacker / defender role —
+ * Classification, keyed by the bot's attacker / defender role —
  * generated scenarios make the `player` side the attacker:
  *
  *   - `capture` / `breakthrough` — the attacker must reach the marker, so
@@ -185,7 +185,7 @@ interface UnitCost {
 
 /**
  * Assign objective roles to a friendly lance from a set of classified
- * objectives (design D2 / D3).
+ * objectives.
  *
  *   - For every `take` (and `deny`) marker, the single closest *living*
  *     friendly unit by `costFn` receives the `capture` role with that

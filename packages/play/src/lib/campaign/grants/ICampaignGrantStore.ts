@@ -1,8 +1,7 @@
 /**
- * Source-instance campaign grant contract (design D5, task 2.1).
+ * Source-instance campaign grant contract.
  *
- * A grant is the durable authorization fact task 3.2 filters by and
- * task 3.3 authenticates with. Scopes are a closed set of
+ * A grant is a durable authorization fact. Scopes are a closed set of
  * CampaignEventScope values; they are canonicalized (sort + dedupe)
  * before persist and sign so the stored row and the signed bytes agree.
  */
@@ -17,10 +16,9 @@ import type { CampaignEventScope } from '@/types/campaign/CampaignSync';
 export type CampaignGrantScopes = readonly CampaignEventScope[];
 
 /**
- * Base GM/all-scopes set: gm AND campaign. Team/player members are
- * added by createGmGrantScopes; membership stays exact-string (no
- * prefix wildcards). Task 3.2 enumerates extra scopes at issue time
- * when the GM needs the raw stream over known teams/players.
+ * Base GM/all-scopes set: gm AND campaign. Membership is exact-string (no
+ * prefix wildcards), so a GM who needs the raw stream over known
+ * teams/players needs those scopes listed as well.
  */
 export const GM_GRANT_BASE_SCOPES: readonly CampaignEventScope[] =
   Object.freeze(['campaign', 'gm']);
@@ -51,7 +49,7 @@ export class CampaignGrantError extends Error {
 
 /**
  * Durable grant row. participantId is the participant identity the
- * grant is issued to (task 2.1 participantIdentity). revokedAt is
+ * grant is issued to. revokedAt is
  * null while active; a signature cannot un-sign, so verifiers MUST
  * read this field from the store, never from the token.
  */
@@ -91,7 +89,7 @@ export interface IIssueCampaignGrant {
 
 /**
  * Unlocked vault key material used to sign a grant token. Matches the
- * publicKey/privateKey pair unlockIdentity returns. Routes (task 2.2)
+ * publicKey/privateKey pair unlockIdentity returns. Routes
  * unlock in-process; this seam never holds a password.
  */
 export interface ICampaignGrantSigner {

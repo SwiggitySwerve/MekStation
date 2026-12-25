@@ -1,5 +1,5 @@
 /**
- * Which log is authoritative for ONE campaign (task 5.7; design D10).
+ * Which log is authoritative for ONE campaign.
  *
  * Campaigns migrate one at a time: a global switch would also move the ones
  * whose parity has not been proven. Authority is therefore read per campaign

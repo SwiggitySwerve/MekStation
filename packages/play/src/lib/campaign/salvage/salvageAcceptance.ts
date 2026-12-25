@@ -73,7 +73,7 @@ export function salvageLotId({
   return `salvage-${candidate.destroyedFromBattle}-${itemId}`;
 }
 
-/** An award still needs the player's acceptance (D6), for units and parts. */
+/** An award still needs the player's acceptance, for units and parts. */
 export function salvageAcceptanceStatus(
   campaign: Pick<ICampaign, 'id' | 'forces' | 'partsInventory'>,
   entry: Pick<ISalvageBayEntry, 'itemId' | 'candidate'>,

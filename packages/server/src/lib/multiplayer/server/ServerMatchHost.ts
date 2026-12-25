@@ -2259,8 +2259,7 @@ export class ServerMatchHost {
   }
 
   /**
-   * Drain publications a previous run committed but never sent
-   * (umbrella 7.1). The registry bootstrap calls this after recovery
+   * Drain publications a previous run committed but never sent. The registry bootstrap calls this after recovery
    * restores the viewer delivery cursors - the cursors are what let the
    * undelivered-only broadcast skip viewers who already hold a frame.
    * Safe to call any time; a store without the outbox is a no-op.

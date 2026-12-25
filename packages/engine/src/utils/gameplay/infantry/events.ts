@@ -6,9 +6,7 @@
  * value; the combat engine is expected to fan them out to its event bus.
  */
 
-// ============================================================================
 // Event tag enum
-// ============================================================================
 
 export enum InfantryEventType {
   /** A morale check was resolved. */
@@ -21,9 +19,7 @@ export enum InfantryEventType {
   FIELD_GUN_FIRED = 'FieldGunFired',
 }
 
-// ============================================================================
 // Event payloads
-// ============================================================================
 
 export interface IInfantryMoraleCheckEvent {
   readonly type: InfantryEventType.INFANTRY_MORALE_CHECK;

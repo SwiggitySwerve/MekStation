@@ -1,5 +1,5 @@
 /**
- * The source command pipeline for one campaign (task 1.2; design D4/D10).
+ * The source command pipeline for one campaign.
  *
  * command → validate → append (fsync) → acknowledge → project, in one
  * place, for campaigns whose authority is the journal.
@@ -121,7 +121,7 @@ export type CampaignCommandResult =
       readonly reason: string;
     }
   | {
-      /** Authority says no log is safe to write (task 5.7). */
+      /** Authority says no log is safe to write. */
       readonly kind: 'blocked';
       readonly reason: string;
       /**
@@ -173,7 +173,7 @@ export type CampaignCommandResult =
   | {
       /**
        * The named offer is not in the contract market the persisted source
-       * record holds (task 6.2a; design D13).
+       * record holds.
        *
        * A KIND of its own, not another `rejected` reason string, because it
        * is not a rules refusal: the campaign may well be able to take this
@@ -211,7 +211,7 @@ export type CampaignRebuildReader = (
 
 export interface ICampaignCommandDeps {
   readonly journal: IEventJournal<ICampaignJournalEnvelope>;
-  /** Per-campaign authority (task 5.7). Commands run only where a log is. */
+  /** Per-campaign authority. Commands run only where a log is. */
   readonly authority: CampaignAuthorityMode;
   /**
    * Seam for a caller that wants to answer the rebuild question itself.
@@ -330,7 +330,7 @@ function resolveCommandBase(
 }
 
 /**
- * Report a committed command to the campaign's cutover marker (D10).
+ * Report a committed command to the campaign's cutover marker.
  *
  * The rollback law has two guards, and the first one - "no journal-authority
  * command has committed" - reads a field only this call writes. Without it a
@@ -469,7 +469,7 @@ export async function executeCampaignCommand(
     return { kind: 'duplicate', commandId: request.commandId };
   }
 
-  // The command-based conflict decision (task 8.4). A refusal returns
+  // The command-based conflict decision. A refusal returns
   // here, BEFORE anything is derived or appended - which is how "SHALL
   // append nothing" is structural rather than remembered. `current` and
   // `revalidate` both fall through to the validation below, and that

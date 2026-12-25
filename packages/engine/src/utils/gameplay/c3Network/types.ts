@@ -4,10 +4,6 @@ import type {
   RangeBracket,
 } from '@/types/gameplay';
 
-// =============================================================================
-// Types
-// =============================================================================
-
 /** C3 network type */
 type C3NetworkType = 'master-slave' | 'improved' | 'nova';
 
@@ -122,10 +118,6 @@ export interface IC3TargetingOptions {
   /** Caller-provided LOS predicate for the candidate C3 spotter. */
   readonly spotterHasTargetLineOfSight?: (spotter: IC3NetworkUnit) => boolean;
 }
-
-// =============================================================================
-// Constants
-// =============================================================================
 
 /** Maximum units in a C3 Master/Slave network */
 export const C3_MASTER_SLAVE_MAX_UNITS = 4;
