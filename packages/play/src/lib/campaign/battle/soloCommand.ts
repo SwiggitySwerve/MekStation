@@ -9,7 +9,10 @@ import type { ISoloBattleView } from '@/lib/campaign/battle/soloBattleContract';
 import type { SoloSettlementReceipt } from '@/types/campaign/SoloSettlement';
 
 import { campaignActionSchema } from '@/lib/campaign/battle/campaignAction';
-import { soloAssignmentSchema } from '@/types/campaign/SoloAssignment';
+import {
+  soloAssignmentSchema,
+  soloUnassignmentSchema,
+} from '@/types/campaign/SoloAssignment';
 import {
   setHouseRulesSchema,
   soloRequestIdSchema,
@@ -36,6 +39,7 @@ export const soloCommandSchema = z.discriminatedUnion('kind', [
   }),
   setHouseRulesSchema,
   soloAssignmentSchema,
+  soloUnassignmentSchema,
   soloHiringSchema,
   soloOptionsSchema,
   soloRecoverySchema,

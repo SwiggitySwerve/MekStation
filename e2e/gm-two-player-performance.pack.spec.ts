@@ -268,16 +268,9 @@ test('E2E-71/72/73 controlled loopback latency, catch-up and memory stay inside 
       // composition is not a measured statistic - only its DEPTH is - so
       // the mix belongs to the measured set, not here.
       //
-      // STILL ONE AT A TIME, and this is a PRODUCT FINDING rather than a
-      // harness preference. Two host intents in flight on one campaign
-      // connection race in `CampaignMatchHost.applyHostIntent`: both read
-      // the same next sequence, the second commit throws
-      // `CampaignEventSequenceCollisionError`, and
-      // `bindCampaignSyncConnection` answers by closing the GM's socket
-      // with `dispatch-failed`. MEASURED here at 50 unwaited intents: the
-      // authority dropped the host connection at sequence 222. A GM who
-      // double-clicks fast enough reaches the same state, so the tail
-      // builder waits for each commit rather than papering over it.
+      // One at a time, so a refused or lost command fails here by its own
+      // id. Host commands in flight together are covered by
+      // campaignHostSerialization.test.ts.
       for (let batch = 0; batch < 50; batch += 1, ordinal += 1) {
         const before = await readHighestSequence(gm.page);
         const intentId = await issueCommand(

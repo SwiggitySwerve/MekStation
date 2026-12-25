@@ -411,6 +411,7 @@ const EVENT_HANDLERS: Partial<Record<GameEventType, EventHandler>> = {
   [GameEventType.AmmoExplosion]: noStateChange,
   [GameEventType.ForcedWithdrawalTriggered]: noStateChange,
   [GameEventType.UnitControlChanged]: applyUnitControlChanged,
+  [GameEventType.UnitRevealed]: noStateChange,
   [GameEventType.GmCorrectionApplied]: applyGmCorrectionApplied,
 };
 

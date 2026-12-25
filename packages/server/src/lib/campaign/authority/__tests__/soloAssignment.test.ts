@@ -103,6 +103,33 @@ it('accepts only the closed AssignPilot proposal', () => {
 });
 
 describe.each(['snapshot', 'journal'] as const)('%s campaign', (mode) => {
+  it('forgets a chosen force commander whose seat is given away', () => {
+    const { access, alphaPilot, reserve } = enroll(mode);
+    const chosen = () =>
+      readSoloSource(soloDatabase(), access)
+        .record.body.forces.filter(([, force]) =>
+          force.unitIds.includes('alpha'),
+        )
+        .map(([, force]) => force.commanderId);
+    const db = soloDatabase();
+    db.transaction(() => {
+      const source = readSoloSource(db, access);
+      saveSoloProgress(db, access, source, {
+        ...source.record.body,
+        forces: source.record.body.forces.map(([id, force]) => [
+          id,
+          force.unitIds.includes('alpha')
+            ? { ...force, commanderId: alphaPilot }
+            : force,
+        ]),
+      });
+    }).immediate();
+    expect(chosen()).toEqual([alphaPilot]);
+
+    assign(access, 'alpha', reserve);
+    expect(chosen()).toEqual([undefined]);
+  });
+
   it('seats a reserve after a settled battle, survives restart and deploys the new pilot next', async () => {
     const { access, alphaPilot, reserve, bravoPilot } = enroll(mode);
     const first = await fight(access, 'op-one');

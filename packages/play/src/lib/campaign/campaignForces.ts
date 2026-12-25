@@ -10,6 +10,7 @@ import type { ICampaignRosterEntry } from '@/types/campaign/CampaignRosterEntry'
 import type { IForce } from '@/types/campaign/Force';
 import type { IPilot } from '@/types/pilot';
 
+import { crewOf } from '@/lib/campaign/personnel/pilotSeats';
 import { isRosterPilotSalaryEligible } from '@/lib/campaign/personnel/statusRules';
 import { experienceRank } from '@/lib/campaign/personnel/supportSkills';
 import { CampaignPilotStatus } from '@/types/campaign/CampaignPilotStatus';
@@ -67,6 +68,7 @@ export interface ICommandRoster {
   readonly units: readonly {
     readonly unitId: string;
     readonly pilotId?: string;
+    readonly crewIds?: readonly string[];
   }[];
   readonly pilots: readonly ICampaignRosterEntry[];
   /** The vault record that holds a player character's skills. */
@@ -86,46 +88,61 @@ const canCommand = (entry: ICampaignRosterEntry): boolean =>
   isRosterPilotSalaryEligible(entry);
 
 /**
- * Who commands a force and who else could. The people in the force's own
- * units are eligible; when none are, the commanders of its sub-forces are
- * (MekHQ Formation.java:851-875 at e7adc2c). The player's choice stands while
- * it is eligible (Formation.java:1018-1028). Otherwise the higher rank
- * commands, then the more experienced (Person.java:5837-5858). MekHQ picks at
- * random between full equals; here the first in unit order commands, so the
- * screen and the rules always agree.
+ * Who commands a force and who else could. The senior person of each of the
+ * force's own units is eligible (Unit.java:5867-5896), or the one of its crew
+ * the player chose, so that a crewmate's promotion takes no command away. When
+ * nobody is, the commanders of its sub-forces are (MekHQ
+ * Formation.java:851-875 at e7adc2c). The player's choice stands while it is
+ * eligible (Formation.java:1018-1028). Otherwise the higher rank commands,
+ * then the more experienced (Person.java:5837-5858). MekHQ picks at random
+ * between full equals; here the first in unit order commands, so the screen
+ * and the rules always agree.
  */
 export function forceCommand(
   forces: ICampaign['forces'],
   force: IForce,
   roster: ICommandRoster,
 ): IForceCommand {
+  const experience = (entry: ICampaignRosterEntry): number =>
+    experienceRank(entry, roster.vaultPilot?.(entry.pilotId) ?? null);
+  const senior = (
+    people: readonly ICampaignRosterEntry[],
+  ): ICampaignRosterEntry | undefined =>
+    [...people].sort(
+      (left, right) =>
+        right.rankIndex - left.rankIndex ||
+        experience(right) - experience(left),
+    )[0];
   let eligible = force.unitIds.flatMap((unitId) => {
-    const seat = roster.units.find((unit) => unit.unitId === unitId)?.pilotId;
-    const entry = roster.pilots.find((pilot) => pilot.pilotId === seat);
-    return entry && canCommand(entry) ? [entry] : [];
+    const unit = roster.units.find((one) => one.unitId === unitId);
+    const crew = unit ? crewOf(unit) : [];
+    const able = crew.flatMap(
+      (id) =>
+        roster.pilots.find(
+          (pilot) => pilot.pilotId === id && canCommand(pilot),
+        ) ?? [],
+    );
+    return (
+      able.find(({ pilotId }) => pilotId === force.commanderId) ??
+      senior(able) ??
+      []
+    );
   });
   if (eligible.length === 0)
     eligible = force.subForceIds.flatMap((id) => {
       const sub = forces.get(id);
       return sub ? (forceCommand(forces, sub, roster).commander ?? []) : [];
     });
-  const experience = (entry: ICampaignRosterEntry): number =>
-    experienceRank(entry, roster.vaultPilot?.(entry.pilotId) ?? null);
   const commander =
     eligible.find((entry) => entry.pilotId === force.commanderId) ??
-    [...eligible].sort(
-      (left, right) =>
-        right.rankIndex - left.rankIndex ||
-        experience(right) - experience(left),
-    )[0];
+    senior(eligible);
   return { eligible, commander };
 }
 
 /**
  * The forces with every chosen commander who is no longer eligible forgotten
- * (MekHQ Formation.java:1028 at e7adc2c). Run at each change to the forces, so
- * one who is back before the next change commands again. The same map when
- * nothing lapsed.
+ * (MekHQ Formation.java:1028 at e7adc2c). Run wherever the forces, a person's
+ * status or a seat changes. The same map when nothing lapsed.
  */
 export function withoutLapsedCommanders(
   forces: ICampaign['forces'],

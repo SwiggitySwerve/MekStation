@@ -66,6 +66,11 @@
     {
       "id": "streak-srm-6",
       "location": "LEFT_TORSO"
+    },
+    {
+      "id": "lance",
+      "location": "LEFT_ARM",
+      "slots": [4, 5]
     }
   ],
   "criticalSlots": {

@@ -28,6 +28,7 @@ import {
 } from '@/types/unit/UnitReference';
 import { compareBattleValues } from '@/utils/battleValueList';
 import { infantryKind } from '@/utils/gameplay/infantry/identity';
+import { unitNameIncludes } from '@/utils/unit/composeUnitName';
 
 // =============================================================================
 // Types
@@ -39,6 +40,7 @@ export interface UnitInfo {
   unitType?: string;
   name: string;
   chassis: string;
+  clanName?: string;
   model: string;
   tonnage: number;
   bv?: number;
@@ -127,9 +129,7 @@ export function UnitSelector({
         const query = searchQuery.toLowerCase();
         const matchesSearch =
           !searchQuery ||
-          unit.name.toLowerCase().includes(query) ||
-          unit.chassis.toLowerCase().includes(query) ||
-          unit.model.toLowerCase().includes(query) ||
+          unitNameIncludes({ ...unit, variant: unit.model }, query) ||
           (unit.unitType?.toLowerCase().includes(query) ?? false) ||
           (unit.family?.toLowerCase().includes(query) ?? false);
 
@@ -277,6 +277,7 @@ export function UnitSelector({
                         <span className="flex flex-wrap items-center gap-2">
                           <span className="text-text-theme-primary font-medium">
                             {unit.name}
+                            {unit.clanName && ` (${unit.clanName})`}
                           </span>
                           {unit.family && unit.family !== 'battlemechs' && (
                             <Badge variant="slate" size="sm">

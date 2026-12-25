@@ -62,6 +62,11 @@
     {
       "id": "mml-9",
       "location": "LEFT_TORSO"
+    },
+    {
+      "id": "rock-cutter",
+      "location": "RIGHT_ARM",
+      "slots": [3, 4, 5, 6, 7]
     }
   ],
   "criticalSlots": {

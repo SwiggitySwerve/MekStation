@@ -269,3 +269,31 @@ describe.each(SHOWN_ONLY)('$family quirks', ({ file, open }) => {
     expect(screen.queryByRole('heading', { name: 'Quirks' })).toBeNull();
   });
 });
+
+describe('a battle armor weapon quirk follows its weapon', () => {
+  const mounted = (store: ReturnType<typeof battleArmor>, name: string) =>
+    store.getState().equipment.find((mount) => mount.name === name)!.id;
+
+  it('leaves with the weapon', () => {
+    const store = battleArmor();
+    expect(save(store.getState()).weaponQuirks).toEqual(carried.weaponQuirks);
+    store.getState().removeEquipment(mounted(store, 'CLBALightMG'));
+    expect(save(store.getState()).weaponQuirks ?? {}).toEqual({});
+  });
+
+  it('moves up when a weapon in front of it is removed', () => {
+    const store = battleArmor();
+    store.getState().removeEquipment(mounted(store, 'ISBAMagshotGaussRifle'));
+    const saved = save(store.getState());
+    expect(saved.weaponQuirks).toEqual({ 'Squad:0:CLBALightMG': ['accurate'] });
+    expect(save(load('battlearmor', saved)).weaponQuirks).toEqual(
+      saved.weaponQuirks,
+    );
+  });
+
+  it('leaves when the equipment is cleared', () => {
+    const store = battleArmor();
+    store.getState().clearAllEquipment();
+    expect(save(store.getState()).weaponQuirks ?? {}).toEqual({});
+  });
+});
