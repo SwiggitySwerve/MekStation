@@ -12,14 +12,11 @@
  * The same holds inside one window that opens another campaign while edits of
  * the last one are unsaved.
  */
-import {
-  createJSONStorage,
-  type PersistStorage,
-  type StateStorage,
-} from 'zustand/middleware';
+import type { PersistStorage, StateStorage } from 'zustand/middleware';
 
 import { CAMPAIGN_STORE_PERSIST_NAME } from '@/lib/campaign/persistence/lifecycleStorage';
 import { CAMPAIGN_ROSTER_STORE_NAME } from '@/services/persistence/browserStoreNames';
+import { changedStateStorage } from '@/stores/utils/changedStateStorage';
 import { clientSafeStorage } from '@/stores/utils/clientSafeStorage';
 import { lifecycleAwareStorage } from '@/stores/utils/lifecycleAwareStorage';
 import { logger } from '@/utils/logger';
@@ -135,11 +132,15 @@ function dropOwnUnsavedCopy(campaignId: string): void {
   }
 }
 
-/** The campaign store's storage: `lifecycleAwareStorage`, with writers noted. */
+/**
+ * The campaign store's storage: `changedStateStorage`, with writers noted. The
+ * writer is noted on every `set`, also when the campaign needs no write: that
+ * is where a storage that takes nothing more shows before a day starts.
+ */
 export function campaignWindowStorage<S extends IPersistedCampaign>():
   | PersistStorage<S>
   | undefined {
-  const storage = createJSONStorage<S>(() => lifecycleAwareStorage);
+  const storage = changedStateStorage<S>();
   return (
     storage && {
       ...storage,
