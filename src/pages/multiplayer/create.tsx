@@ -7,7 +7,6 @@
 import { useRouter } from 'next/router';
 import { useEffect, useState } from 'react';
 
-import type { MatchDraftSeat } from '@/lib/multiplayer/client/matchDraft';
 import type { IMatchRosterSeatRow } from '@/lib/multiplayer/matchRoster';
 import type { UnitFamily } from '@/types/unit/UnitIndex';
 
@@ -28,6 +27,8 @@ import { Button, LoadingState, Notice } from '@/components/ui';
 import { describeBattleConditions } from '@/constants/scenario/battleConditions';
 import { changedRuleLabels } from '@/constants/scenario/battleSetupRules';
 import {
+  type MatchDraftSeat,
+  seatPlayer,
   updateMatchDraft,
   useMatchDraft,
 } from '@/lib/multiplayer/client/matchDraft';
@@ -41,6 +42,7 @@ import {
   matchConfigOf,
 } from '@/pages-modules/multiplayer/createMatch';
 import { MatchPageHeader } from '@/pages-modules/multiplayer/LobbyMatchFrame';
+import { storeMultiplayerToken } from '@/pages-modules/multiplayer/multiplayerAuthTokenStore';
 import { usePlayerSession } from '@/pages-modules/multiplayer/usePlayerSession';
 import { usePilotSelector } from '@/stores/usePilotStore';
 import { defaultSeats } from '@/types/multiplayer/Lobby';
@@ -68,9 +70,11 @@ export default function ChooseUnitsPage(): React.ReactElement {
   const router = useRouter();
   const [session] = usePlayerSession();
   const draft = useMatchDraft();
-  const { layout, mapRadius, turnLimit, optionalRules, seats } = draft;
+  const { layout, turnLimit, optionalRules, seats } = draft;
   const {
+    mapRadius,
     terrain,
+    board,
     minefields,
     environmentalConditions: conditions,
     customObjective,
@@ -125,6 +129,10 @@ export default function ChooseUnitsPage(): React.ReactElement {
   );
   const rows = buildRosterSeatRows(layout, inputs);
   const edited = rows.find((row) => row.slotId === editing);
+  const playerOf = (slotId: string) => seatPlayer(draft, slotId);
+  const nobodyPlays = rows.every(
+    ({ slotId }) => playerOf(slotId) === 'computer',
+  );
 
   /** Changes these seats, keeping what else was set for them. */
   const changeSeats = (
@@ -164,6 +172,8 @@ export default function ChooseUnitsPage(): React.ReactElement {
         setBusy(false);
         return;
       }
+      // A match without invitations has begun, so its code finds no lobby.
+      storeMultiplayerToken(result.roomCode, session, result.matchId);
       await router.push(
         `/multiplayer/lobby/${encodeURIComponent(result.roomCode)}`,
       );
@@ -181,7 +191,7 @@ export default function ChooseUnitsPage(): React.ReactElement {
           facts={[
             teamSize(defaultSeats(layout)),
             `Map Radius ${mapRadius} Hexes`,
-            ...(terrain ? [terrainSummary(terrain) ?? ''] : []),
+            ...[terrainSummary({ terrain, board }) ?? []].flat(),
             `${turnLimit} Turns`,
             objectiveLabel(playedObjective(draft)),
             ...(customObjective ? [customObjective] : []),
@@ -202,16 +212,25 @@ export default function ChooseUnitsPage(): React.ReactElement {
                 setPicking({ slotIds, title, side: side[0].side })
               }
               onEditPilot={setEditing}
+              playerOf={playerOf}
+              onChoosePlayer={(slotId, playedBy) =>
+                changeSeats([slotId], { playedBy })
+              }
             />
           ))}
         </div>
+        {nobodyPlays && (
+          <Notice tone="info">
+            The computer plays every seat. Give at least one to a person.
+          </Notice>
+        )}
         <Notice>{error}</Notice>
         {awaitsPilots && pilotsError && <PilotsNotLoadedNotice />}
         <MatchActionBar bare>
           <Button
             variant="primary"
             className="flex-1 md:ml-auto md:flex-none"
-            disabled={busy || awaitsPilots}
+            disabled={busy || awaitsPilots || nobodyPlays}
             onClick={() => void create()}
           >
             {busy ? 'Creating…' : 'Create Match'}

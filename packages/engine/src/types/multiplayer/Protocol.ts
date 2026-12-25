@@ -387,12 +387,12 @@ export const DeclareResultIntentSchema = z.object({
   winner: z.enum(['player', 'opponent', 'draw']).nullable(),
 });
 
-const EjectIntentSchema = z.object({
+export const EjectIntentSchema = z.object({
   kind: z.literal('Eject'),
   unitId: z.string().min(1),
 });
 
-const WithdrawIntentSchema = z.object({
+export const WithdrawIntentSchema = z.object({
   kind: z.literal('Withdraw'),
   unitId: z.string().min(1),
   edge: z.enum(['north', 'south', 'east', 'west']),
@@ -719,6 +719,9 @@ export type ICampaignParticipationPayload = z.infer<
   typeof CampaignParticipationPayloadSchema
 >;
 
+/** The words for the ground the host chose; a board name has up to 100. */
+const missionGroundWordsSchema = z.string().min(1).max(120).optional();
+
 export const CampaignParticipationSchema = z.object({
   kind: z.literal('CampaignParticipation'),
   matchId: matchIdSchema,
@@ -728,6 +731,8 @@ export const CampaignParticipationSchema = z.object({
   forPlayerId: z.string().min(1).optional(),
   /** Sent on opening the page: keeps the pick that already stands. */
   asDefault: z.boolean().optional(),
+  /** Counts only from the host, with their own pick. */
+  ground: missionGroundWordsSchema,
   participation: CampaignParticipationPayloadSchema,
 });
 
@@ -1236,6 +1241,8 @@ const CampaignParticipationMessageSchema = z.object({
   ts: tsSchema,
   playerId: z.string().min(1),
   role: CampaignSyncRoleSchema,
+  /** On the host's pick only. */
+  ground: missionGroundWordsSchema,
   participation: CampaignParticipationPayloadSchema,
 });
 
@@ -1320,10 +1327,11 @@ export const HEARTBEAT_INTERVAL_MS = 20_000;
 export const HEARTBEAT_TIMEOUT_MS = 60_000;
 
 /**
- * Reconnect backoff: capped exponential. Used by `client.ts`.
+ * Reconnect waits: they double up to the steady pace of RECONNECT_MAX_MS.
+ * Used by `reconnector.ts`.
  */
 export const RECONNECT_INITIAL_MS = 500;
-export const RECONNECT_MAX_MS = 30_000;
+export const RECONNECT_MAX_MS = 10_000;
 export const RECONNECT_MULTIPLIER = 2;
 
 /**

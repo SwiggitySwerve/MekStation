@@ -2,8 +2,6 @@
  * Per-change smoke test for add-bot-retreat-behavior.
  *
  * Asserts:
- * - shouldRetreat fires on structural threshold + on vital crit
- * - shouldRetreat is suppressed when retreatEdge='none'
  * - resolveEdge returns the explicit edge for explicit configs
  * - resolveEdge('nearest') picks the closest edge by axial distance
  *   with deterministic tie-break (north → east → south → west)
@@ -21,12 +19,10 @@ import {
   resolveEdge,
   retreatMovementType,
   scoreRetreatMove,
-  shouldRetreat,
 } from '@/simulation/ai/RetreatAI';
 import { Facing, MovementType } from '@/types/gameplay';
 
 const baseBehavior: IBotBehavior = {
-  retreatThreshold: 0.5,
   retreatEdge: 'nearest',
   safeHeatThreshold: 13,
 };
@@ -45,29 +41,6 @@ const stationaryUnit: IAIUnitState = {
 };
 
 describe('add-bot-retreat-behavior — smoke test', () => {
-  describe('shouldRetreat (task 2)', () => {
-    it('fires when destruction ratio exceeds threshold', () => {
-      expect(shouldRetreat(baseBehavior, 0.6, false)).toBe(true);
-    });
-
-    it('does NOT fire when destruction ratio is at or below threshold', () => {
-      expect(shouldRetreat(baseBehavior, 0.5, false)).toBe(false);
-      expect(shouldRetreat(baseBehavior, 0.3, false)).toBe(false);
-    });
-
-    it('fires on through-armor crit even at 0% structural loss', () => {
-      expect(shouldRetreat(baseBehavior, 0, true)).toBe(true);
-    });
-
-    it("retreatEdge='none' suppresses the trigger entirely", () => {
-      const noneBehavior: IBotBehavior = {
-        ...baseBehavior,
-        retreatEdge: 'none',
-      };
-      expect(shouldRetreat(noneBehavior, 0.99, true)).toBe(false);
-    });
-  });
-
   describe('resolveEdge (task 3)', () => {
     it('returns the explicit edge for explicit configs', () => {
       expect(

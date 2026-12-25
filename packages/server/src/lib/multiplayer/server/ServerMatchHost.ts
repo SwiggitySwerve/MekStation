@@ -775,6 +775,7 @@ export class ServerMatchHost {
       this.liveServedBranchId,
       this.journalAuthorityEnabled,
       this.deliveryCursors,
+      this.fogStreamChanges.last(playerId),
     );
   }
 
@@ -899,7 +900,7 @@ export class ServerMatchHost {
     const attached = this.lifecycle.attachedSockets();
     for (const playerId of new Set(attached.map((entry) => entry.playerId)))
       if (
-        this.fogStreamChanges.knows(playerId) &&
+        this.fogStreamChanges.last(playerId) !== undefined &&
         (await this.fogStreamChanges.changed(playerId))
       )
         changed.add(playerId);
@@ -1064,12 +1065,15 @@ export class ServerMatchHost {
   });
 
   /**
-   * The reconnect time of `playerId` ran out. A teammate takes over inside
-   * the match queue; false when their side has nobody left and concedes.
+   * The reconnect time of `playerId` ran out. Teammates take over inside the
+   * match queue. Returns the sides with nobody left, which concede.
    */
-  private takeOverUnits = (playerId: string): boolean => {
-    if (!this.unitControl.noteLost(playerId, this.pendingPeers.isPending))
-      return false;
+  private takeOverUnits = (playerId: string): readonly GameSide[] | null => {
+    const lost = this.unitControl.noteLost(
+      playerId,
+      this.pendingPeers.isPending,
+    );
+    if (lost === null || lost.length > 0) return lost;
     void this.queueCommand(async () => {
       await this.settleUnitControl();
       // A rewind may have left nothing to hand over: then play on. While the
@@ -1080,7 +1084,7 @@ export class ServerMatchHost {
     }).catch((error) => {
       logger.error('[ServerMatchHost] unit takeover failed', error);
     });
-    return true;
+    return lost;
   };
 
   /** Commit a server-made end of the game like any other order. */
@@ -1105,14 +1109,14 @@ export class ServerMatchHost {
 
   /**
    * The reconnect time of a player ran out and nobody stands in: with two or
-   * more other sides left, theirs leaves and the battle goes on.
+   * more other sides left, theirs leave and the battle goes on.
    */
-  private leaveFreeForAll = (playerId: string): boolean => {
-    if (!this.unitControl.sideLeaving(playerId)) return false;
+  private leaveFreeForAll = (sides: readonly GameSide[]): boolean => {
+    if (!this.unitControl.fightsOnWithout(sides)) return false;
     void this.queueCommand(async () => {
       // Orders queued before this one may have thinned the field.
-      const side = this.unitControl.sideOf(playerId);
-      if (side) await this.unitControl.concede(side);
+      for (const side of sides) await this.unitControl.concede(side);
+      await this.settleUnitControl();
       if (!this.maybeResume() && this.isPaused && !this.closed)
         this.broadcastPauseState();
       await this.driveOpponent();
@@ -1508,6 +1512,19 @@ export class ServerMatchHost {
       const previousBranch = this.liveServedBranchId;
       await this.retryPendingRewindRebuild(socket);
       await this.retryPendingPublication();
+      const streamNoted = this.fogStreamChanges.last(playerId) !== undefined;
+      const otherStream =
+        (await this.fogStreamChanges.changed(playerId)) &&
+        this.deliveryCursors.issued(playerId) > 0;
+      if (otherStream) {
+        this.deliveryCursors.forget(playerId);
+        // Only this join noticed: tabs that got the old stream start again too.
+        if (streamNoted)
+          await this.replayRebuiltStreamToAttachedViewers(
+            socket,
+            new Set([playerId]),
+          );
+      }
       const view = this.viewerHead(playerId);
       const streamGeneration = view?.streamGeneration;
       // A catch-up goes on from what this connection was handed. Read only
@@ -1530,10 +1547,6 @@ export class ServerMatchHost {
         heldStream === undefined &&
         (heldCursor !== undefined ||
           (lastSeq !== undefined && this.rewindResyncViewers.has(playerId)));
-      const otherStream =
-        (await this.fogStreamChanges.changed(playerId)) &&
-        this.deliveryCursors.issued(playerId) > 0;
-      if (otherStream) this.deliveryCursors.forget(playerId);
       const replacesStream =
         otherStream ||
         unmarkedResume ||
@@ -1996,10 +2009,11 @@ export class ServerMatchHost {
 
   /** Test/observability: snapshot pending peers (slot+player). */
   getPendingPeersForTests = (): ReadonlyArray<PendingPeerSnapshot> =>
-    this.pendingPeers.getAllPending().map((p) => ({
-      playerId: p.playerId,
-      slotId: p.slotId,
-    }));
+    this.pendingPeers
+      .getAllPending()
+      .flatMap(({ playerId, slotIds }) =>
+        slotIds.map((slotId) => ({ playerId, slotId })),
+      );
 
   /**
    * Assemble the `IServerMatchHostInternals` port the context builders

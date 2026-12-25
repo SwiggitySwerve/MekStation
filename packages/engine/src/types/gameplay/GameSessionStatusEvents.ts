@@ -385,7 +385,8 @@ export type MapEdge = 'north' | 'south' | 'east' | 'west';
 export interface IRetreatTriggeredPayload {
   readonly unitId: string;
   readonly edge: MapEdge;
-  readonly reason: 'structural_threshold' | 'vital_crit';
+  /** Battles before December 2026 name the two reasons used until then. */
+  readonly reason: 'crippled' | 'structural_threshold' | 'vital_crit';
 }
 
 /**

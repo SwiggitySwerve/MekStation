@@ -46,6 +46,7 @@ interface MultiplayerSetters {
   readonly setLastSeq: Dispatch<SetStateAction<number>>;
   readonly setLobbyState: Dispatch<SetStateAction<ILobbyUpdated | null>>;
   readonly setMirrorLog: Dispatch<SetStateAction<readonly unknown[]>>;
+  readonly setOffersReconnect: Dispatch<SetStateAction<boolean>>;
   readonly setOwnPicks: Dispatch<SetStateAction<IOwnPicks | null>>;
   readonly setPausedInfo: Dispatch<SetStateAction<IMatchPausedInfo | null>>;
   readonly setProjectionSignal: Dispatch<
@@ -79,6 +80,7 @@ export function resetMultiplayerConnectionState(
     | 'setError'
     | 'setIntentError'
     | 'setMirrorLog'
+    | 'setOffersReconnect'
     | 'setPausedInfo'
     | 'setProjectionSignal'
     | 'setStatus'
@@ -88,6 +90,7 @@ export function resetMultiplayerConnectionState(
   clearMatchPause(setters);
   setters.setIntentError(null);
   setters.setClosedInfo(null);
+  setters.setOffersReconnect(false);
   // A reconnect re-reads history from the server; whatever rebuild the
   // previous connection was told about is not this connection's fact.
   setters.setProjectionSignal(null);
@@ -116,7 +119,6 @@ export function connectMultiplayerSession(
 ): () => void {
   const client = connect(params.url, params.matchId, params.auth, {
     reconnect: params.options.reconnect ?? true,
-    maxReconnectAttempts: params.options.maxReconnectAttempts,
     socketFactory: params.options.socketFactory,
   });
   params.clientRef.current = client;
@@ -125,6 +127,7 @@ export function connectMultiplayerSession(
 
   const unsubReady = client.on('ready', () => {
     handleMatchResumed(params);
+    params.setOffersReconnect(false);
     params.setLastSeq(client.lastSeq());
     // The rejected command can already be behind our applied cursor.
     // A successful empty resync also releases the stale-branch posture.
@@ -146,6 +149,14 @@ export function connectMultiplayerSession(
     handleClientError(payload, params),
   );
   const unsubClose = client.on('close', createClientCloseHandler(params));
+  // Follows the `close` of a dropped connection: it is not the match's end.
+  const unsubReconnect = client.on('reconnect', (payload) => {
+    params.setStatus('connecting');
+    params.setClosedInfo(null);
+    params.setOffersReconnect(
+      (payload as { offersButton: boolean }).offersButton,
+    );
+  });
   const unsubLifecycle = client.on('lifecycle', () => {
     params.setClientLifecycle(client.lifecycle());
   });
@@ -162,6 +173,7 @@ export function connectMultiplayerSession(
     unsubEvent();
     unsubError();
     unsubClose();
+    unsubReconnect();
     unsubLifecycle();
     unsubStreamReplaced();
     const ownsConnection = params.clientRef.current === client;
@@ -451,10 +463,12 @@ function handleClientError(
 }
 
 function createClientCloseHandler(
-  setters: MatchLifecycleSetters & Pick<MultiplayerSetters, 'setClosedInfo'>,
+  setters: MatchLifecycleSetters &
+    Pick<MultiplayerSetters, 'setClosedInfo' | 'setOffersReconnect'>,
 ): (payload: unknown) => void {
   return (payload) => {
     setters.setStatus('closed');
+    setters.setOffersReconnect(false);
     clearMatchPause(setters);
     setters.setClosedInfo(getClosedInfo(payload));
   };

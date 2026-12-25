@@ -19,10 +19,13 @@ import {
 import { getCoopMatchId } from '@/lib/campaign/coop/coopRuntimeSession';
 import { buildCampaignCustomizerHref } from '@/lib/campaign/customizer/campaignCustomizerRoute';
 import { RulesLevel } from '@/types/enums/RulesLevel';
+import { titleWords } from '@/utils/formatting/titleWords';
 import { generateUUID } from '@/utils/uuid';
 
 import { MissionReadinessPanel } from '../../../components/campaign/missionLaunchReadinessPanel';
 import { battleFacts } from './missionContractDisplay';
+import { groundWords, MissionGroundControl } from './MissionGroundControl';
+import { type MissionGround, missionMap } from './missionLaunchPage.helpers';
 import { MissionRefitReturnStatus } from './MissionRefitReturnStatus';
 
 interface ISinglePlayerMissionLaunchSurfaceProps {
@@ -42,6 +45,11 @@ interface ISinglePlayerMissionLaunchSurfaceProps {
 
 interface ICoopMissionLaunchSurfaceProps {
   readonly battle?: IContractBattle;
+  /** The ground the host chose; null: the mission's own. */
+  readonly ground: MissionGround | null;
+  readonly onGroundChange: (ground: MissionGround | null) => void;
+  /** For a guest: the words of the ground the host chose, if any. */
+  readonly hostGround?: string;
   readonly breadcrumbs: BreadcrumbItem[];
   readonly isLaunching: boolean;
   readonly dayAdvanceInFlight: boolean;
@@ -172,6 +180,9 @@ export function SinglePlayerMissionLaunchSurface({
 
 export function CoopMissionLaunchSurface({
   battle,
+  ground,
+  onGroundChange,
+  hostGround,
   breadcrumbs,
   isLaunching,
   dayAdvanceInFlight,
@@ -189,6 +200,11 @@ export function CoopMissionLaunchSurface({
   const { allChosen, canLaunch, noDeploy, tooManyDeploy } = readiness;
   const sessionId = getCoopMatchId(loadedCampaign.coopSession);
   const guest = loadedCampaign.coopSession.mode === 'guest';
+  const ownGround = titleWords(missionMap(battle).terrain);
+  const chosenGround = guest ? hostGround : ground && groundWords(ground);
+  const groundText =
+    chosenGround ??
+    (guest ? `${ownGround}, Unless the Host Changes It` : ownGround);
   const disabled =
     isLaunching ||
     (!guest && (!canLaunch || dayAdvanceInFlight || participationUnconfirmed));
@@ -218,7 +234,23 @@ export function CoopMissionLaunchSurface({
           <CampaignFactList
             className="max-w-xl"
             data-testid="coop-launch-battle"
-            facts={battleFacts(battle, loadedCampaign.forces)}
+            facts={battleFacts(battle, loadedCampaign.forces, () => groundText)}
+          />
+        )}
+        {guest && !battle && (
+          <p
+            data-testid="coop-guest-ground"
+            className="border-border-theme-subtle text-text-theme-secondary max-w-xl rounded border px-3 py-2 text-sm font-medium"
+          >
+            Ground · {groundText}
+          </p>
+        )}
+        {!guest && (
+          <MissionGroundControl
+            ground={ground}
+            own={ownGround}
+            disabled={isLaunching}
+            onChange={onGroundChange}
           />
         )}
         {children}

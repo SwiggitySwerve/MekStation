@@ -15,7 +15,7 @@ import type {
   GameSide,
 } from '@/types/gameplay';
 
-import { playerLabel } from '@/lib/multiplayer/playerLabel';
+import { seatPlayerLabel } from '@/lib/multiplayer/playerLabel';
 import { hasCommittedGameEnded } from '@/lib/multiplayer/server/matchTerminalEvent';
 import { battleSidesOfSeats } from '@/lib/multiplayer/server/sideAssignments';
 import { stampReplayBvTotal } from '@/lib/replay-library/eventMetadata';
@@ -47,7 +47,8 @@ function replayMarks(
 /**
  * The total of the battle's designs, or undefined when any of them has none:
  * a part of the total would read as the whole. A co-op unit is read as its
- * campaign holds it.
+ * campaign holds it, any other saved design only while it is still the one that
+ * fought.
  */
 function designBattleValue(
   meta: IMatchMeta,
@@ -56,9 +57,13 @@ function designBattleValue(
   const campaignId = meta.coopMission?.campaignId;
   try {
     let total = 0;
-    for (const { id, unitRef } of units) {
+    for (const { id, unitRef, customUnitDefinition } of units) {
       const value = fieldedBattleValue(campaignId ?? '', [
-        { unitRef, ...(campaignId ? { rosterUnitId: id } : {}) },
+        {
+          unitRef,
+          launchedAs: customUnitDefinition ?? null,
+          ...(campaignId ? { rosterUnitId: id } : {}),
+        },
       ]);
       if (value <= 0) return undefined;
       total += value;
@@ -153,7 +158,7 @@ function sideNames(
         seats
           .filter((seat) => sides.get(seat.side) === side)
           .map((seat) =>
-            seat.kind === 'ai' ? 'Computer' : playerLabel(seat.occupant),
+            seat.kind === 'ai' ? 'Computer' : seatPlayerLabel(seat, seats),
           ),
       ),
     ).join(' and ');

@@ -1,5 +1,8 @@
 {
+  "packages/server/src/lib/multiplayer/server/__tests__/oneComputer.test.ts": 8000,
+  "src/components/multiplayer/__tests__/NetworkedGameSurface.sharedScreen.test.tsx": 3000,
   "src/components/customizer/vehicle/__tests__/VehicleStatusBar.equipmentWeight.test.tsx": 1360,
+  "packages/server/src/lib/multiplayer/server/__tests__/drawnComputerUnit.test.ts": 5500,
   "packages/server/src/lib/multiplayer/server/__tests__/failedReadDelivery.test.ts": 8000,
   "packages/server/src/lib/multiplayer/server/__tests__/hostReturns.test.ts": 14000,
   "packages/server/src/lib/multiplayer/server/__tests__/sealedDetonation.test.ts": 3500,

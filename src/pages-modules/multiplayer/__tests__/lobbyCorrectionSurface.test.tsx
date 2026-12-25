@@ -193,6 +193,7 @@ function activeSession(): IUseMultiplayerSessionResult {
     sendGameIntent: jest.fn(() => true),
     intentError: null,
     ownPicks: null,
+    reconnectNow: null,
     clearIntentError: jest.fn(),
     pausedInfo: null,
     closedInfo: null,

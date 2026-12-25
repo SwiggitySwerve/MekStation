@@ -44,6 +44,8 @@ import {
   type IMission,
 } from '@/types/campaign/Mission';
 
+import type { MissionGround } from './missionLaunchPage.helpers';
+
 import { coopMissionFailureText } from './coopMissionRefusalWords';
 import { syncLaunchedMission } from './missionLaunchPage.checkpoint';
 import {
@@ -61,6 +63,8 @@ export interface ILaunchMissionInput {
   /** The contract battle picked on the Missions page. */
   readonly battleKey?: string | null;
   readonly matchId: string | null;
+  /** Co-op: the ground the host chose; absent, the weather's. */
+  readonly ground?: MissionGround | null;
   /** Every player who brings a force, when all players have picked. */
   readonly contributions?: readonly ICoopForceContribution[];
   readonly localChoice: CoopParticipationChoice;
@@ -69,6 +73,8 @@ export interface ILaunchMissionInput {
   readonly store: CampaignPageStore;
   readonly setLaunchError: (error: string | null) => void;
   readonly setIsLaunching: (isLaunching: boolean) => void;
+  /** Co-op: the battle is on the server and the host is on their way to it. */
+  readonly onLaunched?: () => void;
 }
 
 export interface ICoopLaunchMissionInput extends ILaunchMissionInput {
@@ -211,6 +217,9 @@ async function launchCoopMissionFromPage(
       ...contractBattleIds(latest.campaign.missions.get(missionKey)),
       ...lostBattleIds(latest.campaign),
       ...(battle ? [battle.id] : []),
+      // Another ground is another request. One that started already is found
+      // on the server first.
+      ...(input.ground ? [JSON.stringify(input.ground)] : []),
     ],
     prepare: async () => {
       // The server starts each unit from its saved record.
@@ -271,7 +280,10 @@ async function launchCoopMissionFromPage(
     if (outcome.error instanceof CoopMissionLaunchRefusal) {
       setLaunchError(coopMissionFailureText(outcome.error.message));
     } else surfacePageLaunchFailure(outcome.error, setLaunchError);
-  } else if (outcome.kind === 'complete') setLaunchError(null);
+  } else if (outcome.kind === 'complete') {
+    setLaunchError(null);
+    input.onLaunched?.();
+  }
 }
 
 async function launchSinglePlayerMissionFromPage({

@@ -234,7 +234,7 @@ const COMBAT_MISSION_PAYLOAD_SCHEMAS = {
     .object({
       unitId: z.string(),
       edge: mapEdgeSchema,
-      reason: z.enum(['structural_threshold', 'vital_crit']),
+      reason: z.enum(['crippled', 'structural_threshold', 'vital_crit']),
     })
     .strict(),
   [GameEventType.UnitRetreated]: z

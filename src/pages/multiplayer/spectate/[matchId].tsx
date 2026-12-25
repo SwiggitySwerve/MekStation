@@ -7,6 +7,7 @@ import { ReplayReloadRequired } from '@/components/multiplayer/ReplayReloadRequi
 import { Button, Input, LoadingState, Notice } from '@/components/ui';
 import { useMultiplayerSession } from '@/hooks/useMultiplayerSession';
 import { useSpectatorRegistration } from '@/hooks/useSpectatorRegistration';
+import { SIGN_IN_EXPIRED } from '@/lib/multiplayer/client';
 import { buildWsUrl, mintToken } from '@/lib/multiplayer/client/playerToken';
 import { recallRunningMatch } from '@/lib/multiplayer/client/runningMatches';
 import {
@@ -14,6 +15,7 @@ import {
   LobbyMatchHeader,
   MatchPageHeader,
   sessionErrorNotice,
+  SIGN_IN_EXPIRED_TEXT,
 } from '@/pages-modules/multiplayer/LobbyMatchFrame';
 import { usePlayerSession } from '@/pages-modules/multiplayer/usePlayerSession';
 
@@ -132,6 +134,12 @@ export default function SpectatePage(): React.ReactElement {
   useEffect(() => {
     if (admissionRefused) reRegister();
   }, [admissionRefused, reRegister]);
+  const signInExpired = session.closedInfo?.code === SIGN_IN_EXPIRED;
+  useEffect(() => {
+    if (!signInExpired) return;
+    setTokenState(null);
+    setAuthError(SIGN_IN_EXPIRED_TEXT);
+  }, [signInExpired, setTokenState]);
   useEffect(() => {
     if (session.status === 'ready') markBound();
   }, [session.status, markBound]);
@@ -184,6 +192,7 @@ export default function SpectatePage(): React.ReactElement {
         status={session.status}
         pausedInfo={session.pausedInfo}
         closedInfo={session.closedInfo}
+        onReconnect={session.reconnectNow}
         intentError={session.intentError}
         onClearIntentError={session.clearIntentError}
         onSendGameIntent={session.sendGameIntent}

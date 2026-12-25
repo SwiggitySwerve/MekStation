@@ -45,9 +45,16 @@ import {
   type IMissionPlayer,
   MissionForcesPanel,
 } from '@/pages-modules/gameplay/campaigns/MissionForcesPanel';
+import { groundWords } from '@/pages-modules/gameplay/campaigns/MissionGroundControl';
+import {
+  missionGroundKey,
+  readMissionGround,
+  saveMissionGround,
+} from '@/pages-modules/gameplay/campaigns/missionGroundDraft';
 import {
   battleKeyFromRouter,
   customizerResultFromRouter,
+  type MissionGround,
   missionKeyFromRouter,
 } from '@/pages-modules/gameplay/campaigns/missionLaunchPage.helpers';
 import {
@@ -77,6 +84,8 @@ export default function CoopMissionLaunchPage(): React.ReactElement {
   const dayAdvanceInFlight = useDayAdvanceInFlight();
   const campaign = shell.campaign;
   const readinessAuthority = useReadinessAuthority(campaign?.id, campaign);
+  const groundKey = missionGroundKey(campaignKey, missionKey, battleKey);
+  const [ground, setGround] = useState<MissionGround | null>(null);
   const {
     matchId,
     localPlayerId,
@@ -86,7 +95,11 @@ export default function CoopMissionLaunchPage(): React.ReactElement {
     unconfirmed,
     rulesPrompts,
     choose,
-  } = useMissionForces(campaign, missionKey);
+  } = useMissionForces(
+    campaign,
+    missionKey,
+    ground ? groundWords(ground) : undefined,
+  );
   useGuestForces(campaign);
   const isGameMaster = useHostsCoopSession(campaign?.coopSession);
   const { list: members } = useCoopParticipants(
@@ -138,7 +151,8 @@ export default function CoopMissionLaunchPage(): React.ReactElement {
 
   useEffect(() => {
     setSelectedRosterUnitIds(null);
-  }, [campaignKey, missionKey]);
+    setGround(readMissionGround(groundKey));
+  }, [groundKey]);
 
   const handleToggleRosterUnit = useCallback(
     (unitId: string) => {
@@ -194,6 +208,14 @@ export default function CoopMissionLaunchPage(): React.ReactElement {
     [campaign, localPick, localPlayerId, others, readiness.allChosen],
   );
 
+  const changeGround = useCallback(
+    (next: MissionGround | null) => {
+      setGround(next);
+      saveMissionGround(groundKey, next);
+    },
+    [groundKey],
+  );
+
   const handleLaunch = useCallback(async () => {
     await launchMissionFromPage({
       campaign,
@@ -203,11 +225,14 @@ export default function CoopMissionLaunchPage(): React.ReactElement {
       matchId,
       missionKey,
       battleKey,
+      ground,
       readinessProjection,
       router,
       setIsLaunching,
       setLaunchError,
       store,
+      // A contract's next battle can have the same link, and its own ground.
+      onLaunched: () => changeGround(null),
     });
   }, [
     campaign,
@@ -217,6 +242,8 @@ export default function CoopMissionLaunchPage(): React.ReactElement {
     matchId,
     missionKey,
     battleKey,
+    ground,
+    changeGround,
     readinessProjection,
     router,
     store,
@@ -252,6 +279,12 @@ export default function CoopMissionLaunchPage(): React.ReactElement {
   return (
     <CoopMissionLaunchSurface
       battle={battleToFight(mission, battleKey)}
+      ground={ground}
+      onGroundChange={(next) => {
+        setLaunchError(null);
+        changeGround(next);
+      }}
+      hostGround={records.find((record) => record.role === 'host')?.ground}
       breadcrumbs={shell.breadcrumbs}
       isLaunching={isLaunching}
       dayAdvanceInFlight={dayAdvanceInFlight}
