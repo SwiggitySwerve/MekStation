@@ -23,6 +23,8 @@ const UNIT_FIELDS = {
   gunnery: 'public',
   piloting: 'public',
   arrivesOnTurn: 'public',
+  // The usual start hexes are known to all, and so is the ground.
+  startHex: 'public',
   pilotSpas: 'public',
   abilities: 'owner',
   unitType: 'public',

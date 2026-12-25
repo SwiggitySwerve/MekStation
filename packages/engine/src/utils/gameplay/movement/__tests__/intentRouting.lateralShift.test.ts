@@ -36,6 +36,7 @@ import {
   routeLeg,
   routeLegMemoized,
   routeLegMemoKey,
+  withSingleStepForwardLateralEnvelopeHexes,
   type IRouteLegRequest,
 } from '@/utils/gameplay/movement/intentRouting';
 import { lateralShiftUnitContextForUnit } from '@/utils/gameplay/movement/lateralShift';
@@ -266,5 +267,39 @@ describe('intentRouting single-step forward lateral shift parity (G1)', () => {
 
     expect(routeLegMemoized(quadReq, cache)).toMatchObject({ mpCost: 1 });
     expect(routeLegMemoized(bipedReq, cache)).toBeNull();
+  });
+});
+
+describe('range display of a lateral shift after a fall', () => {
+  it('counts the MP the move had used when the unit fell', () => {
+    const grid = createHexGrid({ radius: 3 });
+    const fallen = (mpSpent: number) =>
+      makeMaQuad({ movingOnAfterFall: { mpSpent, hexesMoved: 1 } });
+    const shiftTo = (mpSpent: number, capability: IMovementCapability) => {
+      const unit = fallen(mpSpent);
+      const shown = withSingleStepForwardLateralEnvelopeHexes({
+        envelope: [],
+        unit,
+        mode: MovementType.Walk,
+        grid,
+        capability,
+      }).find(({ hex }) => coordToKey(hex) === coordToKey(NE));
+      const order = validateCommittedMovement({
+        grid,
+        unit,
+        to: NE,
+        facing: Facing.North,
+        movementType: MovementType.Walk,
+        capability,
+        path: [ORIGIN, NE],
+      });
+      return { shown: shown?.mpCost, accepted: order.valid && order.mpCost };
+    };
+
+    expect(shiftTo(2, quadCap(2, 3))).toEqual({
+      shown: undefined,
+      accepted: false,
+    });
+    expect(shiftTo(2, quadCap(3, 5))).toEqual({ shown: 3, accepted: 3 });
   });
 });
