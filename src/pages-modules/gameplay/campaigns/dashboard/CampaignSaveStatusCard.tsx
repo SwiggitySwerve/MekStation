@@ -309,7 +309,7 @@ export function CampaignSaveStatusCard({
             Server Version opens it and drops them; then make them again.
           </Notice>
         )}
-        {saveState === 'conflict' && (
+        {saveState === 'conflict' && conflictServerRecord && (
           <ConflictBattles serverRecord={conflictServerRecord} />
         )}
         {launchConflict && (

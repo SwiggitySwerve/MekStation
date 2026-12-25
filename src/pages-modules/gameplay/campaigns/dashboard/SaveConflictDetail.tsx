@@ -3,13 +3,16 @@
  * conflict: what each holds, which one changed last, and which one has the
  * results of battles the other lacks.
  */
-import React from 'react';
+import React, { useMemo } from 'react';
 import { useStore } from 'zustand';
 
 import type { useCampaignPersistenceStore } from '@/stores/campaign/useCampaignPersistenceStore';
 
 import { Notice } from '@/components/ui';
+import { battlesOnlyHere } from '@/lib/campaign/battle/battlesOnlyHere';
 import { formatCampaignDate } from '@/lib/campaign/campaignCalendar';
+import { mergeBattleOutcomeState } from '@/stores/campaign/campaignBattleOutcomeState';
+import { deserializeCampaignRecord } from '@/stores/campaign/useCampaignPersistenceStore';
 import { useCampaignStore } from '@/stores/campaign/useCampaignStore';
 
 type PersistenceState = ReturnType<typeof useCampaignPersistenceStore.getState>;
@@ -62,48 +65,58 @@ export function PendingWriteConflictDetail({
       </p>
       <p>
         Your changes stay in this window until you choose. Using the
-        server&apos;s version discards them for good.
+        server&apos;s version discards them for good, except battle results it
+        can still take.
       </p>
     </Notice>
   );
 }
 
-/** The battles a copy has, waiting for review or applied. */
-const battlesOf = (
-  waiting: readonly { readonly matchId: string }[] = [],
-  applied: readonly string[] = [],
-): Set<string> => new Set([...waiting.map((one) => one.matchId), ...applied]);
-
 const resultsOf = (count: number): string =>
   count === 1 ? 'the result of 1 battle' : `the results of ${count} battles`;
 
 /**
- * Which copy has battle results the other lacks. Taking the server's version
- * discards the ones only this browser has, so that is a warning.
+ * Which copy has battle results the other lacks, and what Use Server Version
+ * does with the ones only this browser has.
  */
 export function ConflictBattles({
   serverRecord,
 }: {
-  serverRecord: ServerRecord;
+  serverRecord: NonNullable<ServerRecord>;
 }): React.ReactElement | null {
   const store = useCampaignStore();
-  const waiting = useStore(store, (s) => s.pendingBattleOutcomes);
-  const applied = useStore(store, (s) => s.processedBattleIds);
-  const here = battlesOf(waiting, applied);
-  const body = serverRecord?.body;
-  const there = battlesOf(
-    body?.pendingBattleOutcomes,
-    body?.processedBattleIds,
+  const campaign = useStore(store, (s) => s.campaign);
+  const pendingBattleOutcomes = useStore(store, (s) => s.pendingBattleOutcomes);
+  const processedBattleIds = useStore(store, (s) => s.processedBattleIds);
+  const server = useMemo(
+    () => deserializeCampaignRecord(serverRecord),
+    [serverRecord],
   );
-  const onlyHere = Array.from(here).filter((id) => !there.has(id)).length;
-  const onlyThere = Array.from(there).filter((id) => !here.has(id)).length;
+  if (!campaign) return null;
+  const here = {
+    ...campaign,
+    ...mergeBattleOutcomeState(campaign, {
+      pendingBattleOutcomes,
+      processedBattleIds,
+    }),
+  };
+  const { kept, lost } = battlesOnlyHere(here, server);
+  const there = battlesOnlyHere(server, here);
+  const onlyThere = there.kept.length + there.lost.length;
   return (
     <>
-      {onlyHere > 0 && (
+      {kept.length > 0 && (
+        <Notice tone="info" data-testid="campaign-conflict-kept-battles">
+          Only this browser has {resultsOf(kept.length)}. Use Server Version
+          keeps {kept.length === 1 ? 'it' : 'them'}, to be reviewed and applied
+          again on that version. It discards your other local changes.
+        </Notice>
+      )}
+      {lost.length > 0 && (
         <Notice data-testid="campaign-conflict-battle-warning">
-          Only this browser has {resultsOf(onlyHere)}. Nothing is changed until
-          you choose. Use Server Version discards these battle results along
-          with your other local changes.
+          Use Server Version discards {resultsOf(lost.length)} that only this
+          browser counts: the server&apos;s version has another result for the
+          same battle, or this browser no longer keeps the full result.
         </Notice>
       )}
       {onlyThere > 0 && (

@@ -20,6 +20,7 @@ import type {
 import { isElectron } from '@/components/settings/useElectron';
 import { toast } from '@/components/shared/Toast';
 import { evaluateCampaignAdoptionOffer } from '@/lib/campaign/authority/campaignAdoptionOffer';
+import { withBattlesOnlyHere } from '@/lib/campaign/battle/battlesOnlyHere';
 import { heldCampaignHostFoldRevision } from '@/lib/campaign/coop/campaignHostFoldStore';
 import { readCoopCampaignToken } from '@/lib/campaign/coop/coopCampaignAuthTokenStore';
 import { getCoopMatchId } from '@/lib/campaign/coop/coopRuntimeSession';
@@ -59,6 +60,7 @@ import type {
 } from './campaignSaveState';
 import type { IFailedLoadAnswer } from './campaignSaveState.types';
 
+import { mergeBattleOutcomeState } from './campaignBattleOutcomeState';
 import { ensureCampaignCombatStateMigration } from './campaignCombatStateMigration';
 import {
   isSameCampaignContent,
@@ -221,7 +223,8 @@ interface CampaignPersistenceActions {
    * version, which is an overwrite of whatever the other writer had just
    * committed - the strategy umbrella 8.3 removes. A stale envelope
    * cannot be rebased, because nothing on this boundary knows which
-   * fields it changed.
+   * fields it changed. Battle results only this browser has are the
+   * exception: they wait for review again on the record, and are saved.
    */
   resolveConflictTakeServer: () => Promise<boolean>;
   /**
@@ -496,8 +499,8 @@ function writeLiveCampaign(
   pendingSource?: CampaignPendingOutcomeSource,
 ): void {
   const campaign = preserveGuestCoopSession(record, readLiveCampaign());
-  if (pendingSource === 'server') {
-    installServerCampaign(campaign);
+  if (pendingSource === 'server' || pendingSource === 'server-only') {
+    installServerCampaign(campaign, pendingSource);
     return;
   }
   const store = getCampaignStoreForRoster();
@@ -625,7 +628,9 @@ function migrateClientRecord(record: SerializedCampaign): SerializedCampaign {
   return migrateSerializedCampaign(record, record.instanceId ?? getDeviceId());
 }
 
-function deserializeCampaignRecord(record: SerializedCampaign): ICampaign {
+export function deserializeCampaignRecord(
+  record: SerializedCampaign,
+): ICampaign {
   return deserializeCampaignBody(migrateClientRecord(record).body);
 }
 
@@ -1921,6 +1926,17 @@ function markDirtyAction(
   };
 }
 
+/** The open campaign with the results its store holds, waiting and applied. */
+function openCampaignWithBattles(): ICampaign | null {
+  const state = getCampaignStoreForRoster()?.getState();
+  return state?.campaign
+    ? {
+        ...state.campaign,
+        ...mergeBattleOutcomeState(state.campaign, state),
+      }
+    : null;
+}
+
 function resolveConflictTakeServerAction(
   set: PersistenceSet,
   get: PersistenceGet,
@@ -1932,7 +1948,12 @@ function resolveConflictTakeServerAction(
     }
     const migrated = migrateClientRecord(serverRecord);
     const serverCampaign = deserializeCampaignRecord(migrated);
-    writeLiveCampaign(serverCampaign, 'server');
+    const here = openCampaignWithBattles();
+    const taken =
+      here?.id === serverCampaign.id && here.coopSession?.mode !== 'guest'
+        ? withBattlesOnlyHere(serverCampaign, here)
+        : serverCampaign;
+    writeLiveCampaign(taken, 'server-only');
     restoreRosterProjection(
       migrated.campaignId,
       migrated.body.rosterProjection,
@@ -1943,6 +1964,10 @@ function resolveConflictTakeServerAction(
       record: migrated,
       campaign: serverCampaign,
     });
+    if (taken !== serverCampaign) {
+      get().markDirty();
+      void get().saveCampaign();
+    }
     return true;
   };
 }
