@@ -188,7 +188,6 @@ describe('AI factory injection', () => {
       // Per design D3: DEFAULT_BEHAVIOR is threaded through the factory so
       // callers that accept a behavior preset can apply it directly.
       expect(capturedBehavior).toMatchObject({
-        retreatThreshold: 0.3,
         safeHeatThreshold: 13,
       });
     });

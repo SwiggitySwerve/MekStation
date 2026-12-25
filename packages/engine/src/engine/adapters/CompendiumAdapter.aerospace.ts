@@ -4,6 +4,7 @@
 import type { IFullUnit } from '@/services/units/CanonicalUnitService';
 import type { IAerospaceArcArmor } from '@/utils/gameplay/aerospace/state';
 
+import { blkEngineCode } from '@/services/conversion/blkEngineIdentity';
 import { aerospaceStructuralIntegrity } from '@/services/conversion/BlkParserService.helpers';
 import { mapHeatSinkType } from '@/services/conversion/ValueMappings';
 import { UNIT_DEFINITION_FAMILIES } from '@/services/units/unitLoaderService/definitionTypes';
@@ -20,6 +21,10 @@ import {
 } from '@/types/unit/AerospaceInterfaces';
 import { UnitType } from '@/types/unit/BattleMechInterfaces';
 import { normalizeArcLocation } from '@/utils/construction/aerospace/aerospaceBV';
+import {
+  equipmentHasPropChassisMod,
+  fixedWingSupportRequiresFuel,
+} from '@/utils/construction/aerospace/fixedWingSupportFuel';
 import { calculateMaxThrust } from '@/utils/construction/aerospace/thrustCalculations';
 import { calculateBattleValueForUnit } from '@/utils/construction/battleValueCalculations';
 import {
@@ -60,6 +65,31 @@ function bombPlaces(
     ? (equipment ?? []).filter(({ id }) => id === 'external-stores-hardpoint')
         .length
     : Math.round(tonnage / 5);
+}
+
+/**
+ * What a flight burns when that is not the full amount: nothing for a
+ * propeller aircraft with a fusion or fission engine (IAero.java:981,
+ * FixedWingSupport.java:193-197), half for any other conventional fighter
+ * without a fusion engine (ConvFighter.java:107).
+ */
+function fuelRate(
+  { engine, equipment, subType }: ReturnType<typeof UnitContract.parse>,
+  unitType: UnitType,
+): { readonly fuelRate?: 0 | 0.5 } {
+  if (unitType !== UnitType.CONVENTIONAL_FIGHTER) return {};
+  if (
+    subType === 'FixedWingSupport' &&
+    (engine?.type === 'FUSION' || engine?.type === 'FISSION') &&
+    fixedWingSupportRequiresFuel({
+      engineCode: blkEngineCode(engine.type),
+      hasPropChassisMod: equipmentHasPropChassisMod(
+        (equipment ?? []).map(({ id }) => id),
+      ),
+    }) === false
+  )
+    return { fuelRate: 0 };
+  return engine?.type === 'FUSION' ? {} : { fuelRate: 0.5 };
 }
 
 export function tryAdaptAerospaceUnit(
@@ -133,11 +163,7 @@ export function tryAdaptAerospaceUnit(
       heatSinks.count,
     ),
     fuelPoints: definition.fuel,
-    // ConvFighter.java:107 asks for a fusion engine.
-    ...(unitType === UnitType.CONVENTIONAL_FIGHTER &&
-    definition.engine?.type !== 'FUSION'
-      ? { fuelRate: 0.5 as const }
-      : {}),
+    ...fuelRate(definition, unitType),
     safeThrust,
     maxThrust,
     // Aero.java:3154 (MegaMek 48fcb2f64): an aircraft starts at altitude 5.
@@ -218,6 +244,8 @@ export function tryAdaptAerospaceUnit(
     hasEjected: false,
     lockState: LockState.Pending,
     tonnage,
+    // Large craft have no such seat (SmallCraft.java:148, Jumpship.java:292).
+    ...(unitType !== UnitType.SMALL_CRAFT && { autoEject: true as const }),
     unitHeight: unitHeightFromUnitData(fullUnit),
     weapons: battleWeapons(weapons),
     // A weapon critical picks a gun of the struck arc and explodes it by name.

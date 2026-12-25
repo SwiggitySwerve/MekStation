@@ -48,7 +48,7 @@ it('rolls depth-aware entering-water PSRs on the way from complex terrain featur
   );
 });
 
-it('rolls when a jump lands on a roof that cannot carry the unit', () => {
+it('brings down a roof that cannot carry the unit that jumps onto it', () => {
   const target = { q: 1, r: 0 };
   const grid = setTerrainFeatures(createMinimalGrid(3), target, [
     { type: TerrainType.Building, level: 2, constructionFactor: 40 },
@@ -66,18 +66,13 @@ it('rolls when a jump lands on a roof that cannot carry the unit', () => {
       capability: { walkMP: 4, runMP: 6, jumpMP: 4 },
     },
   );
-  const payloads = psrPayloads(events);
 
-  expect(next.units['player-1'].position).toEqual(target);
-  expect(next.units['player-1'].pendingPSRs).toMatchObject([
-    { reasonCode: PSRTrigger.BuildingCollapse },
-  ]);
-  expect(payloads).toContainEqual(
-    expect.objectContaining({
-      unitId: 'player-1',
-      reasonCode: PSRTrigger.BuildingCollapse,
-      triggerSource: expect.stringMatching(/^movement-step:/),
-    }),
+  expect(next.units['player-1']).toMatchObject({
+    position: target,
+    prone: true,
+  });
+  expect(events.map((event) => event.type)).toContain(
+    GameEventType.TerrainChanged,
   );
 });
 

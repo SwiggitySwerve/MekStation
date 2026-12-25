@@ -26,7 +26,7 @@ import {
 import { RecordSheetBody } from '@/components/gameplay/GameplayLayout.sections';
 import { vehicleCrewState } from '@/components/gameplay/recordSheetLiveFacts';
 import { GroundMotionType } from '@/types/unit/BaseUnitInterfaces';
-import { createDefaultComponentDamage } from '@/utils/gameplay/gameSessionPSRResolution';
+import { buildDefaultComponentDamageState } from '@/utils/gameplay/componentDamage';
 import { createVehicleCombatState } from '@/utils/gameplay/vehicleDamage';
 
 import {
@@ -120,7 +120,7 @@ function renderSheet(
 describe('attack preview and record sheet share working dissipation', () => {
   const damaged = {
     componentDamage: {
-      ...createDefaultComponentDamage(),
+      ...buildDefaultComponentDamageState(),
       heatSinksDestroyed: 3,
     },
   };

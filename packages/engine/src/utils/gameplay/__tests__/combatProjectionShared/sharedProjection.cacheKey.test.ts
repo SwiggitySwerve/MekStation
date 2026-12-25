@@ -50,6 +50,15 @@ const coreProjection = deriveCombatRangeHexes as jest.MockedFunction<
 
 const RADIUS = 6;
 
+/** Jest's own comparison of a whole map is slow, so Node's goes first. */
+function expectSameHexes(
+  actual: readonly ICombatRangeHex[],
+  expected: readonly ICombatRangeHex[],
+): void {
+  if (!isDeepStrictEqual(actual, expected))
+    expect(actual).toStrictEqual(expected);
+}
+
 function unit(unitId: string, side: GameSide, q: number, r: number): IUnitSpec {
   return {
     unitId,
@@ -270,14 +279,14 @@ describe('shared projection cache key (perf P5)', () => {
     (name) => {
       const base = baseInput();
       const primed = deriveSharedCombatRangeHexes(base);
-      expect(primed).toStrictEqual(referenceDeriveCombatRangeHexes(base));
+      expectSameHexes(primed, referenceDeriveCombatRangeHexes(base));
 
       const changed = CHANGES[name](base);
       const expected: readonly ICombatRangeHex[] =
         referenceDeriveCombatRangeHexes(changed);
       const actual = deriveSharedCombatRangeHexes(changed);
 
-      expect(actual).toStrictEqual(expected);
+      expectSameHexes(actual, expected);
       // The change matters on this board, so a stale hit would be caught.
       expect(isDeepStrictEqual(expected, primed)).toBe(false);
     },
@@ -300,7 +309,7 @@ describe('shared projection cache key (perf P5)', () => {
 
     const shared = deriveSharedCombatRangeHexes(flagged);
     expect(shared).toBe(primed);
-    expect(shared).toStrictEqual(referenceDeriveCombatRangeHexes(flagged));
+    expectSameHexes(shared, referenceDeriveCombatRangeHexes(flagged));
   });
 
   describe('same state object, one non-flag token field changed (C4 S1)', () => {
@@ -393,7 +402,7 @@ describe('shared projection cache key (perf P5)', () => {
           ([input]) => input.hexes.length === changed.hexes.length,
         ),
       ).toHaveLength(1);
-      expect(actual).toStrictEqual(referenceDeriveCombatRangeHexes(changed));
+      expectSameHexes(actual, referenceDeriveCombatRangeHexes(changed));
       return { primed, actual };
     }
 

@@ -188,9 +188,8 @@ export enum GameEventType {
    */
   ComponentDestroyed = 'component_destroyed',
   /**
-   * Fired when a bot-controlled unit crosses its retreat threshold (structural
-   * integrity or through-armor crit on cockpit/gyro/engine) and commits to
-   * disengage toward a chosen edge. Once emitted for a unit, that unit's
+   * Fired when a bot-controlled unit is crippled and commits to disengage
+   * toward a chosen edge. Once emitted for a unit, that unit's
    * `isRetreating` flag stays true for the rest of the match (no toggling back
    * to combat). Carries the resolved edge so the move AI can score subsequent
    * moves against it.

@@ -41,7 +41,10 @@ function playersOf({ sides }: IMatchHistoryRow): string {
   return sides.map((players) => players.join(', ')).join(' vs ');
 }
 
-/** The result as its shared icon; a player without a side gets the winners. */
+/**
+ * The result as its shared icon. A player without a side gets the battle icon;
+ * the winners are named beside the trophy below.
+ */
 function ResultSign({
   result,
 }: {
@@ -49,12 +52,8 @@ function ResultSign({
 }): React.ReactElement {
   if (result.kind === 'draw') return <KindSign kind="draw" />;
   if (result.kind === 'lost') return <KindSign kind="defeat" />;
-  return (
-    <KindSign
-      kind="victory"
-      word={result.kind === 'winner' ? 'Winner' : undefined}
-    />
-  );
+  if (result.kind === 'winner') return <KindSign kind="battle" />;
+  return <KindSign kind="victory" />;
 }
 
 /** One finished battle with its actions; they wrap below on a narrow screen. */
@@ -80,13 +79,16 @@ function MatchRow({
         </p>
         {match.result.kind === 'winner' && (
           <p className="text-text-theme-secondary text-xs [overflow-wrap:anywhere]">
-            Winner: {match.result.players.join(', ')}
+            <KindSign kind="victory" word="Winner:" />{' '}
+            {match.result.players.join(', ')}
           </p>
         )}
         <p className="text-text-theme-secondary text-xs tabular-nums">
-          {match.layout
-            ? teamSize(defaultSeats(match.layout))
-            : 'Campaign Mission'}{' '}
+          {match.layout ? (
+            teamSize(defaultSeats(match.layout))
+          ) : (
+            <KindSign kind="campaign" word="Campaign Mission" />
+          )}{' '}
           · {ended}
         </p>
       </div>

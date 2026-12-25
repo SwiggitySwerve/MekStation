@@ -142,7 +142,12 @@ type ProtoDestructionCause = 'damage' | 'pilot_death';
 /** What damage to a ProtoMech reads, whether a weapon did it or a fire. */
 type BurningProtoMech = Pick<
   INativeAttackHit,
-  'targetId' | 'attackerId' | 'targetState' | 'd6Roller' | 'diceRoller'
+  | 'targetId'
+  | 'attackerId'
+  | 'targetState'
+  | 'glancingModifier'
+  | 'd6Roller'
+  | 'diceRoller'
 >;
 
 interface IResolutionContext {
@@ -288,7 +293,7 @@ function resolveCriticals(
   const roll = roll2d6(input.d6Roller);
   const applied = applyProtoCriticalHits({
     location,
-    hits: protoCriticalHitCount(roll.total),
+    hits: protoCriticalHitCount(roll.total + (input.glancingModifier ?? 0)),
     critsHit: live.critsHit[location] ?? 0,
     pilotDamageTaken: pilotDamageTaken(live, location),
   });

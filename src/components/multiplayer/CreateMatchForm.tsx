@@ -10,6 +10,7 @@ import type { IMatchDraft } from '@/lib/multiplayer/client/matchDraft';
 import type { TeamLayout } from '@/types/multiplayer/Lobby';
 
 import { BattleConditionsControls } from '@/components/gameplay/BattleConditionsControls';
+import { MapBoardControl } from '@/components/gameplay/MapBoardControl';
 import { Button, Checkbox, Input, Notice, Select } from '@/components/ui';
 import { Disclosure } from '@/components/ui/Disclosure';
 import { describeBattleConditions } from '@/constants/scenario/battleConditions';
@@ -106,7 +107,7 @@ export function CreateMatchForm({
   defaultName = 'MechWarrior',
   secondary,
 }: ICreateMatchFormProps): React.ReactElement {
-  const { layout, mapRadius, turnLimit, optionalRules } = draft;
+  const { layout, mapRadius, board, turnLimit, optionalRules } = draft;
   const canHide = canHideInformation(layout);
   const objective = playedObjective(draft);
   const ruleBox = (rule: IBattleSetupRule) => (
@@ -156,7 +157,8 @@ export function CreateMatchForm({
           variant="compact"
           type="number"
           {...MAP_RADIUS}
-          value={mapRadius}
+          disabled={!!board}
+          value={board?.radius ?? mapRadius}
           onChange={(e) => onChange({ mapRadius: Number(e.target.value) })}
         />
         <Input
@@ -174,10 +176,25 @@ export function CreateMatchForm({
         id="cm-terrain"
         label="Terrain"
         variant="compact"
+        disabled={!!board}
         value={draft.terrain ?? TerrainPreset.Clear}
         onChange={(e) => onChange({ terrain: e.target.value as TerrainPreset })}
         options={TERRAIN_OPTIONS}
       />
+      <Disclosure
+        title={['Map Board', ...(board ? [board.name] : [])].join(' · ')}
+      >
+        <div className="space-y-2">
+          <p className="text-text-theme-secondary text-sm">
+            A MegaMek board replaces the map radius and the terrain.
+          </p>
+          <MapBoardControl
+            board={board}
+            disabled={!!busy}
+            onChange={(next) => onChange({ board: next ?? undefined })}
+          />
+        </div>
+      </Disclosure>
       <Select
         id="cm-objective"
         label="Objective"

@@ -25,6 +25,7 @@ interface IPhysicalPsrDescriptor {
   readonly additionalModifier: number;
   readonly triggerSource: string;
   readonly reasonCode?: PSRTrigger;
+  readonly noGround?: true;
 }
 
 interface IAppendPhysicalAttackPsrEventsOptions {
@@ -183,6 +184,7 @@ function appendPhysicalPsrEvent(
       triggerSource: options.descriptor.triggerSource,
       basePilotingSkill: options.basePilotingSkill,
       reasonCode: options.descriptor.reasonCode,
+      ...(options.descriptor.noGround ? { noGround: true } : {}),
     }),
   );
 }

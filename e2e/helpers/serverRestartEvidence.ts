@@ -111,23 +111,11 @@ export async function killAndRelaunchServer(
   await awaitServerRestart(request, startedBefore);
 }
 
-/**
- * A slow restart can outlast the lobby's automatic retries. Use the
- * saved-seat action when offered. A stale map alone cannot prove recovery.
- */
+/** The page reconnects by itself, however long the restart took. */
 export async function resumeSeatAfterRestart(page: Page): Promise<void> {
-  const active = page.locator(
-    '[data-testid="tactical-lifecycle-state"][data-commands-enabled="true"]',
-  );
-  const terminal = page.getByTestId('multiplayer-unavailable-panel');
-  await expect(active.or(terminal)).toBeAttached({ timeout: 60_000 });
-  if (await terminal.isVisible()) {
-    const retry = terminal.getByRole('button', {
-      name: 'Reconnect',
-      exact: true,
-    });
-    await expect(retry).toBeVisible();
-    await retry.click();
-  }
-  await expect(active).toBeAttached({ timeout: 60_000 });
+  await expect(
+    page.locator(
+      '[data-testid="tactical-lifecycle-state"][data-commands-enabled="true"]',
+    ),
+  ).toBeAttached({ timeout: 60_000 });
 }

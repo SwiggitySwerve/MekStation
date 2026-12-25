@@ -93,12 +93,10 @@ interface GmCampaignInterventionActionsProps {
   /** False while an approval is in flight: no new preview until it answers. */
   readonly canGenerate: boolean;
   readonly canApprove: boolean;
-  readonly canTakeManualControl: boolean;
   readonly onPreview: (request: GmCorrectionRequest) => void;
   /** Called on every edit, so a preview of older inputs is dropped. */
   readonly onInputsChanged: () => void;
   readonly onApprove: () => void;
-  readonly onManualTakeover: () => void;
 }
 
 export function GmCampaignInterventionActions({
@@ -108,11 +106,9 @@ export function GmCampaignInterventionActions({
   fixTargets,
   canGenerate,
   canApprove,
-  canTakeManualControl,
   onPreview,
   onInputsChanged,
   onApprove,
-  onManualTakeover,
 }: GmCampaignInterventionActionsProps): React.ReactElement {
   const entries = transactions
     .filter((entry) => entryEffectCents(entry) !== 0)
@@ -154,9 +150,7 @@ export function GmCampaignInterventionActions({
     ? null
     : !canGenerate
       ? 'Applying the approved correction...'
-      : canTakeManualControl
-        ? 'This preview conflicts with the campaign. Take manual control or change the inputs.'
-        : 'Preview a correction to approve it.';
+      : 'Preview a correction to approve it.';
 
   const edit = (apply: () => void): void => {
     apply();
@@ -357,21 +351,10 @@ export function GmCampaignInterventionActions({
         </p>
       )}
       <div className="flex w-full flex-wrap justify-end gap-2">
-        {canTakeManualControl ? (
-          <Button
-            type="button"
-            variant="danger"
-            className="mr-auto"
-            onClick={onManualTakeover}
-            data-testid="gm-ledger-manual-btn"
-          >
-            Take Manual Control
-          </Button>
-        ) : null}
         {/* One primary per state: preview first, then the resolution. */}
         <Button
           type="button"
-          variant={canApprove || canTakeManualControl ? 'secondary' : 'primary'}
+          variant={canApprove ? 'secondary' : 'primary'}
           onClick={handleGenerateCorrection}
           disabled={!canGenerate}
           aria-describedby={canGenerate ? undefined : reasonId}
