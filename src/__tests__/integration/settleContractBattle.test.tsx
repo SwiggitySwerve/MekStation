@@ -548,6 +548,7 @@ it('gives the reason when the only unit became unable to go', async () => {
 it('settles nothing when the player leaves mid-battle, and once on the next try', async () => {
   const { campaignId, contract } = seedCampaign();
   await useCampaignPersistenceStore.getState().loadCampaign(campaignId);
+  const started = jest.fn();
   const postMessage = jest.fn();
   const terminate = jest.fn();
   const original = Object.getOwnPropertyDescriptor(globalThis, 'Worker');
@@ -557,15 +558,23 @@ it('settles nothing when the player leaves mid-battle, and once on the next try'
     value: class {
       postMessage = postMessage;
       terminate = terminate;
+      constructor() {
+        started();
+      }
     },
   });
   try {
     renderCard(campaignId, contract);
+    expect(started).not.toHaveBeenCalled();
+    // The question loads the worker that then plays the battle.
     await openSettle();
+    expect(started).toHaveBeenCalledTimes(1);
     fireEvent.click(confirmButton());
     await waitFor(() => expect(postMessage).toHaveBeenCalled(), {
       timeout: 60_000,
     });
+    expect(started).toHaveBeenCalledTimes(1);
+    expect(terminate).not.toHaveBeenCalled();
     cleanup();
     await waitFor(() => expect(terminate).toHaveBeenCalled());
   } finally {

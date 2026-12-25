@@ -22,7 +22,7 @@ import type {
   IQuickResolveProgress,
 } from '@/simulation/QuickResolveService';
 
-import { loadWorkerEarly } from '@/lib/encounters/battleWorker';
+import { useBattleWorkerEarly } from '@/hooks/useBattleWorkerEarly';
 import { playRunsInWorker } from '@/lib/encounters/playRunsInWorker';
 import {
   DEFAULT_RUN_COUNT,
@@ -112,7 +112,7 @@ export function useQuickResolve(
   }, []);
 
   // The engine loads while the player picks a batch size.
-  useEffect(loadWorkerEarly, []);
+  useBattleWorkerEarly(true);
 
   const reset = useCallback(() => {
     abortRef.current?.abort();

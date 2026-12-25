@@ -16,6 +16,7 @@ import type { IForceSummary } from '@/utils/gameplay/forceSummary';
 import { ForceComparisonPanel } from '@/components/gameplay/ForceComparisonPanel';
 import { useToast } from '@/components/shared/Toast';
 import { Card, PageLayout, Notice } from '@/components/ui';
+import { useBattleWorkerEarly } from '@/hooks/useBattleWorkerEarly';
 import {
   buildPreBattleLaunchLinkage,
   resolveLaunchCampaign,
@@ -310,6 +311,11 @@ export default function PreBattlePage(): React.ReactElement {
     showToast: showLaunchToast,
     seedOverride,
   });
+
+  // Not tied to the rules check, which starts again with every edit.
+  useBattleWorkerEarly(
+    Boolean(playerForce && opponentForce) && !retry && !pilotsMissing,
+  );
 
   const startAutoResolve = useCallback(() => {
     void launchBattle('auto');
