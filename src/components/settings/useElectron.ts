@@ -20,6 +20,7 @@ export type {
   IExportDataResult,
   IImportInspection,
   IImportStartResult,
+  IPageDataResult,
   IRecentFile,
   ISettingsChangeEvent,
   PageMenuCommand,

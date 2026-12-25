@@ -3,17 +3,24 @@
  * it writes the imported browser storage, reports back and goes to the app.
  * `_app.tsx` runs no services or screens beside it.
  */
-import { useEffect, useRef } from 'react';
+import { useEffect, useRef, useState } from 'react';
 
 import type { IElectronAPI } from '@/components/settings/useElectron';
 
-async function restore(api: IElectronAPI): Promise<void> {
-  const text = await api.getPendingPageData();
-  if (text === null) return;
+import {
+  importedPageData,
+  type OnPercent,
+} from '@/components/settings/pageData';
+
+async function restore(api: IElectronAPI, onPercent: OnPercent): Promise<void> {
+  const size = await api.getPendingPageData();
+  if (size === null) return;
   try {
-    const { readImportableSnapshot, replaceBrowserStores } =
+    const { replaceBrowserStores } =
       await import('@/services/persistence/cutover/browser');
-    await replaceBrowserStores(readImportableSnapshot(text), {
+    // Read once to check it and once to write it.
+    const source = importedPageData(api, { size, passes: 2 }, onPercent);
+    await replaceBrowserStores(source, {
       localStorage: window.localStorage,
       indexedDB: window.indexedDB,
     });
@@ -28,19 +35,20 @@ async function restore(api: IElectronAPI): Promise<void> {
 
 export default function DataRestorePage(): React.ReactElement {
   const started = useRef(false);
+  const [percent, setPercent] = useState(0);
 
   useEffect(() => {
     if (started.current) return;
     started.current = true;
     const api = window.electronAPI;
-    void (api ? restore(api) : Promise.resolve()).then(() =>
+    void (api ? restore(api, setPercent) : Promise.resolve()).then(() =>
       window.location.replace('/'),
     );
   }, []);
 
   return (
     <p role="status" className="text-text-theme-primary p-6 text-center">
-      Importing your data...
+      Importing your data: {percent}%
     </p>
   );
 }

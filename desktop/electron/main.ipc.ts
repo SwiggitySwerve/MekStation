@@ -2,6 +2,7 @@ import { BrowserWindow, ipcMain } from 'electron';
 
 import type { DataImport } from './main.import';
 
+import { PageDataFile } from '../services/local/pageDataFile';
 import {
   IAddRecentFileParams,
   RecentFilesService,
@@ -21,12 +22,18 @@ import {
 interface IMainIpcContext {
   readonly checkForUpdates: () => Promise<void>;
   readonly exportData: (
-    browserData: unknown,
+    browserDataFile: string | null,
     owner: BrowserWindow | null,
   ) => Promise<IExportDataResult>;
+  readonly pageData: PageDataFile;
   readonly dataImport: Pick<
     DataImport,
-    'inspect' | 'apply' | 'cancel' | 'pendingPageData' | 'finishPageData'
+    | 'inspect'
+    | 'apply'
+    | 'cancel'
+    | 'pendingPageData'
+    | 'readPageData'
+    | 'finishPageData'
   >;
   readonly getRecentFilesService: () => RecentFilesService | null;
   readonly getSettingsService: () => SettingsService | null;
@@ -58,6 +65,7 @@ function isRecentFileParams(value: unknown): value is IAddRecentFileParams {
 export function setupIpcHandlers({
   checkForUpdates,
   exportData,
+  pageData,
   dataImport,
   getRecentFilesService,
   getSettingsService,
@@ -164,16 +172,30 @@ export function setupIpcHandlers({
     }
   });
 
-  ipcMain.handle('export-data', async (event, browserData: unknown) => {
-    return await exportData(browserData, senderWindow(event));
-  });
+  // Only the page that began adds parts, and only it can use them.
+  ipcMain.handle('page-data:begin', ({ sender }) => pageData.begin(sender.id));
+  ipcMain.handle('page-data:add', ({ sender }, part: unknown) =>
+    pageData.add(sender.id, part),
+  );
+  ipcMain.handle('page-data:drop', ({ sender }) => pageData.drop(sender.id));
+
+  ipcMain.handle('export-data', (event) =>
+    pageData.use(event.sender.id, (file) =>
+      exportData(file, senderWindow(event)),
+    ),
+  );
 
   // The page never names a file here; the main process asks the player.
   ipcMain.handle('import-data:inspect', (event) =>
     dataImport.inspect(senderWindow(event)),
   );
-  ipcMain.handle('import-data:apply', (event, browserData: unknown) =>
-    dataImport.apply(browserData, senderWindow(event)),
+  ipcMain.handle('import-data:read-page', (event, at: unknown) =>
+    dataImport.readPageData(at, senderWindow(event)),
+  );
+  ipcMain.handle('import-data:apply', (event) =>
+    pageData.use(event.sender.id, (file) =>
+      dataImport.apply(file, senderWindow(event)),
+    ),
   );
   ipcMain.handle('import-data:cancel', () => dataImport.cancel());
   ipcMain.handle('import-data:pending-page', () =>

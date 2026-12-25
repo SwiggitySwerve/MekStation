@@ -10,6 +10,7 @@ import type {
   IExportDataResult,
   IImportInspection,
   IImportStartResult,
+  IPageDataResult,
   IRecentFile,
   ISettingsChangeEvent,
   PageMenuCommand,
@@ -35,14 +36,24 @@ export interface IElectronAPI {
   // Service operations
   serviceCall(method: string, ...args: unknown[]): Promise<IServiceResult>;
 
+  // What this page keeps in browser storage, handed over in parts: a long
+  // history does not fit in one text. `exportData` and `applyImport` use the
+  // parts added since the last begin.
+  beginPageData(): Promise<IPageDataResult>;
+  addPageData(part: string): Promise<IPageDataResult>;
+  dropPageData(): Promise<void>;
+
   // Data export
-  exportData(browserData: string): Promise<IExportDataResult>;
+  exportData(): Promise<IExportDataResult>;
 
   // Data import
   inspectImport(): Promise<IImportInspection>;
-  applyImport(browserData: string): Promise<IImportStartResult>;
+  /** Bytes of the inspected or pending page data from `at` on; none at its end. */
+  readPageData(at: number): Promise<Uint8Array>;
+  applyImport(): Promise<IImportStartResult>;
   cancelImport(): Promise<void>;
-  getPendingPageData(): Promise<string | null>;
+  /** The size of the page data an import still has to write, or null. */
+  getPendingPageData(): Promise<number | null>;
   finishPageData(error: string | null): Promise<void>;
 
   // Event listeners

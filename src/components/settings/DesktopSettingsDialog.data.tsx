@@ -1,25 +1,28 @@
 import React, { useState } from 'react';
 
-import { Button, Notice } from '@/components/ui';
+import { Button, LoadingState, Notice } from '@/components/ui';
 
 import type { TabContentProps } from './DesktopSettingsDialog.tabs';
 import type { IExportDataResult } from './useElectron';
 
 import { ImportData } from './DesktopSettingsDialog.import';
-import { readBrowserData } from './readBrowserData';
+import { sendPageData } from './pageData';
 
 type Outcome = Exclude<IExportDataResult, { status: 'cancelled' }>;
 
 export function DataTab({ api }: TabContentProps): React.ReactElement {
   const [exporting, setExporting] = useState(false);
+  const [percent, setPercent] = useState(0);
   const [outcome, setOutcome] = useState<Outcome | null>(null);
 
   const exportData = async () => {
     if (!api) return;
     setExporting(true);
+    setPercent(0);
     setOutcome(null);
     try {
-      const result = await api.exportData(await readBrowserData());
+      await sendPageData(api, setPercent);
+      const result = await api.exportData();
       if (result.status !== 'cancelled') setOutcome(result);
     } catch (error) {
       setOutcome({
@@ -47,6 +50,16 @@ export function DataTab({ api }: TabContentProps): React.ReactElement {
       >
         {exporting ? 'Exporting...' : 'Export Data'}
       </Button>
+
+      {exporting && (
+        <LoadingState
+          message={
+            percent < 100
+              ? `Reading your data: ${percent}%`
+              : 'Writing the file. A long history takes a while.'
+          }
+        />
+      )}
 
       {outcome?.status === 'failed' && (
         <Notice>The export failed. {outcome.error}</Notice>

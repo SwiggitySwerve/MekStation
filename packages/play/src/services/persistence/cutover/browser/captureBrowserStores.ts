@@ -6,21 +6,28 @@
  * versions and exact values. Nothing is migrated, parsed into domain types or
  * written. Anything that cannot be reproduced exactly is refused, never
  * skipped: the whole capture fails and lists every refusal.
+ *
+ * With `write` the snapshot leaves as text while it is read, so its size does
+ * not matter. The text is the one `serializeBrowserSnapshot` makes.
  */
 
 import {
+  countDatabaseRecords,
+  holdOpen,
   openExistingDatabase,
-  readAllStores,
-  type IRawStoreRead,
+  readStoreInBatches,
+  storeShape,
+  transactionEnd,
 } from './browserIdbRequests';
 import { encodeStructuredValue } from './browserSnapshotCodec';
 import {
   databaseProof,
   localStorageProof,
   snapshotProof,
-  storeProof,
+  startStoreProof,
   valueProof,
 } from './browserSnapshotProofs';
+import { SnapshotText, type WritePart } from './browserSnapshotText';
 import {
   classifyLocalStorageKey,
   declaredVersions,
@@ -49,6 +56,20 @@ export interface ICaptureOptions {
    */
   readonly databaseNames?: Readonly<Record<string, string>>;
   readonly now?: () => string;
+  /**
+   * Takes the snapshot as text, in parts. The snapshot returned then holds no
+   * records. Parts written before a refusal are worthless.
+   */
+  readonly write?: WritePart;
+  /** Told how many records have been read so far. */
+  readonly onProgress?: (records: number) => void;
+}
+
+/** What the readers of one capture share. */
+interface ICapture {
+  readonly refusals: IBrowserRefusal[];
+  readonly text: SnapshotText | null;
+  readonly countRecords: (added: number) => void;
 }
 
 /** Code-unit order, independent of the host locale. */
@@ -105,23 +126,23 @@ function captureLocalStorage(
   return { present: true, entries, proof: localStorageProof(true, entries) };
 }
 
-function captureStore(
+async function captureStore(
   dbName: string,
   spec: IDatabaseSpec,
-  raw: IRawStoreRead,
-  refusals: IBrowserRefusal[],
-): ICapturedStore | null {
-  const location = `${dbName}/${raw.name}`;
-  const category = spec.stores[raw.name];
+  store: IDBObjectStore,
+  { refusals, text, countRecords }: ICapture,
+): Promise<ICapturedStore | null> {
+  const location = `${dbName}/${store.name}`;
+  const category = spec.stores[store.name];
   if (!category) {
     refusals.push({
       code: BrowserRefusalCode.UnrecognizedObjectStore,
       location,
-      detail: `No owner in this build declares store "${raw.name}"`,
+      detail: `No owner in this build declares store "${store.name}"`,
     });
     return null;
   }
-  if (raw.autoIncrement) {
+  if (store.autoIncrement) {
     refusals.push({
       code: BrowserRefusalCode.AutoIncrementStore,
       location,
@@ -129,55 +150,74 @@ function captureStore(
     });
     return null;
   }
-  if (raw.keys.length !== raw.values.length) {
-    refusals.push({
-      code: BrowserRefusalCode.CaptureInterrupted,
-      location,
-      detail: `${raw.keys.length} keys but ${raw.values.length} values`,
-    });
-    return null;
-  }
+  const { name, keyPath, autoIncrement, indexes } = storeShape(store);
+  const head = {
+    name,
+    category,
+    keyPath,
+    autoIncrement,
+    indexes: [...indexes].sort(byName),
+  };
+  const proof = startStoreProof(head);
   const records: ICapturedRecord[] = [];
-  raw.keys.forEach((rawKey, i) => {
-    const key = encodeStructuredValue(rawKey, '$key');
-    const value = encodeStructuredValue(raw.values[i]);
-    const failed = !key.ok ? key : !value.ok ? value : null;
-    if (failed && !failed.ok) {
-      refusals.push({
-        code: BrowserRefusalCode.UnsupportedValue,
-        location,
-        key: key.ok ? key.encoded : `#${i}`,
-        detail: `${failed.reason} at ${failed.path}`,
-      });
-      return;
+  let read = 0;
+  text?.open(head, 'records');
+  await readStoreInBatches(store, async (keys, values) => {
+    if (keys.length !== values.length) {
+      throw new Error(`${keys.length} keys but ${values.length} values`);
     }
-    if (key.ok && value.ok) {
-      records.push({
+    keys.forEach((rawKey, i) => {
+      const key = encodeStructuredValue(rawKey, '$key');
+      const value = encodeStructuredValue(values[i]);
+      const failed = !key.ok ? key : !value.ok ? value : null;
+      if (failed && !failed.ok) {
+        refusals.push({
+          code: BrowserRefusalCode.UnsupportedValue,
+          location,
+          key: key.ok ? key.encoded : `#${read + i}`,
+          detail: `${failed.reason} at ${failed.path}`,
+        });
+        return;
+      }
+      if (!key.ok || !value.ok) return;
+      const record = {
         key: key.encoded,
         value: value.encoded,
         proof: valueProof(value.encoded),
-      });
-    }
+      };
+      proof.add(record);
+      if (text) text.item(record);
+      else records.push(record);
+    });
+    read += keys.length;
+    countRecords(keys.length);
+    const writing = text?.writeFull();
+    if (writing) await holdOpen(store, writing);
   });
-  const store = {
-    name: raw.name,
-    category,
-    keyPath: raw.keyPath,
-    autoIncrement: raw.autoIncrement,
-    indexes: [...raw.indexes].sort(byName),
-    records,
-  };
-  return { ...store, proof: storeProof(store) };
+  const captured = { ...head, records, proof: proof.finish() };
+  text?.close(captured.proof);
+  return captured;
 }
 
 async function captureDatabase(
   factory: IDBFactory | null,
   spec: IDatabaseSpec,
   dbName: string,
-  refusals: IBrowserRefusal[],
+  capture: ICapture,
 ): Promise<ICapturedDatabase> {
-  const absent = { name: spec.name, present: false, version: null, stores: [] };
-  if (!factory) return { ...absent, proof: databaseProof(absent) };
+  const { refusals, text } = capture;
+  const absent = (): ICapturedDatabase => {
+    const database = {
+      name: spec.name,
+      present: false,
+      version: null,
+      stores: [],
+    };
+    const captured = { ...database, proof: databaseProof(database) };
+    text?.item(captured);
+    return captured;
+  };
+  if (!factory) return absent();
   let db: IDBDatabase | null;
   try {
     db = await openExistingDatabase(factory, dbName);
@@ -187,9 +227,9 @@ async function captureDatabase(
       location: dbName,
       detail: errorText(error),
     });
-    return { ...absent, proof: databaseProof(absent) };
+    return absent();
   }
-  if (!db) return { ...absent, proof: databaseProof(absent) };
+  if (!db) return absent();
   try {
     if (db.version > spec.maxVersion) {
       refusals.push({
@@ -198,28 +238,60 @@ async function captureDatabase(
         detail: `Version ${db.version} is newer than ${spec.maxVersion}`,
       });
     }
-    const raws = await readAllStores(db);
-    const stores = raws
-      .map((raw) => captureStore(dbName, spec, raw, refusals))
-      .filter((store): store is ICapturedStore => store !== null)
-      .sort(byName);
-    const captured = {
-      name: spec.name,
-      present: true,
-      version: db.version,
-      stores,
-    };
-    return { ...captured, proof: databaseProof(captured) };
+    const head = { name: spec.name, present: true, version: db.version };
+    const names = Array.from(db.objectStoreNames).sort();
+    const stores: ICapturedStore[] = [];
+    text?.open(head, 'stores');
+    if (names.length > 0) {
+      // One transaction, so that all stores are read as of the same moment.
+      const transaction = db.transaction(names, 'readonly');
+      const ended = transactionEnd(transaction);
+      // A failed read is reported by the read itself.
+      ended.catch(() => undefined);
+      for (const name of names) {
+        const store = await captureStore(
+          dbName,
+          spec,
+          transaction.objectStore(name),
+          capture,
+        );
+        if (store) stores.push(store);
+      }
+      await ended;
+    }
+    const proof = databaseProof({ ...head, stores });
+    text?.close(proof);
+    return { ...head, stores, proof };
   } catch (error) {
+    if (text?.failed) throw error;
     refusals.push({
       code: BrowserRefusalCode.CaptureInterrupted,
       location: dbName,
       detail: errorText(error),
     });
-    return { ...absent, proof: databaseProof(absent) };
+    return absent();
   } finally {
     db.close();
   }
+}
+
+/** How many records a capture would hold. */
+export async function countBrowserRecords({
+  localStorage,
+  indexedDB,
+}: IBrowserStoreHandles): Promise<number> {
+  let records = localStorage?.length ?? 0;
+  if (!indexedDB) return records;
+  for (const { name } of DEFAULT_BROWSER_DATABASES) {
+    const db = await openExistingDatabase(indexedDB, name);
+    if (!db) continue;
+    try {
+      records += await countDatabaseRecords(db);
+    } finally {
+      db.close();
+    }
+  }
+  return records;
 }
 
 export async function captureBrowserStores(
@@ -230,22 +302,33 @@ export async function captureBrowserStores(
   const specs = options.databases ?? DEFAULT_BROWSER_DATABASES;
   const localStorage = captureLocalStorage(handles.localStorage, refusals);
   const databases: ICapturedDatabase[] = [];
+  const text = options.write ? new SnapshotText(options.write) : null;
+  let records = 0;
+  const countRecords = (added: number) => {
+    records += added;
+    options.onProgress?.(records);
+  };
+  countRecords(localStorage.entries.length);
+  const head = {
+    format: BROWSER_SNAPSHOT_FORMAT,
+    formatVersion: BROWSER_SNAPSHOT_FORMAT_VERSION,
+    capturedAt: (options.now ?? (() => new Date().toISOString()))(),
+    localStorage,
+  } as const;
+  text?.open(head, 'databases');
   for (const spec of specs) {
     const dbName = options.databaseNames?.[spec.name] ?? spec.name;
     databases.push(
-      await captureDatabase(handles.indexedDB, spec, dbName, refusals),
+      await captureDatabase(handles.indexedDB, spec, dbName, {
+        refusals,
+        text,
+        countRecords,
+      }),
     );
   }
   if (refusals.length > 0) return { ok: false, refusals };
-  return {
-    ok: true,
-    snapshot: {
-      format: BROWSER_SNAPSHOT_FORMAT,
-      formatVersion: BROWSER_SNAPSHOT_FORMAT_VERSION,
-      capturedAt: (options.now ?? (() => new Date().toISOString()))(),
-      localStorage,
-      databases,
-      proof: snapshotProof(localStorage, databases),
-    },
-  };
+  const proof = snapshotProof(localStorage, databases);
+  text?.close(proof);
+  await text?.writeRest();
+  return { ok: true, snapshot: { ...head, databases, proof } };
 }

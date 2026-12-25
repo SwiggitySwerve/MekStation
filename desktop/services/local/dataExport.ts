@@ -16,8 +16,8 @@ export interface IExportDatabases {
 
 export interface IExportSources {
   readonly appVersion: string;
-  /** What the page keeps in browser storage, as text. */
-  readonly browserData: string;
+  /** A file with what the page keeps in browser storage, as text. */
+  readonly browserDataFile: string;
   readonly databases: IExportDatabases;
   readonly settings: IDesktopSettings;
   readonly userDataPath: string;
@@ -172,7 +172,7 @@ async function writeExport(
     ...settings
   } = sources.settings;
   await zip.addText('settings.json', JSON.stringify(settings, null, 2));
-  await zip.addText('browser-data.json', sources.browserData);
+  await zip.addFile('browser-data.json', sources.browserDataFile);
   await zip.addText(
     'export-info.json',
     JSON.stringify(

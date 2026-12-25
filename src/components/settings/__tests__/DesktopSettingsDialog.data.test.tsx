@@ -6,46 +6,82 @@ import type {
   IElectronAPI,
   IExportDataResult,
   IImportInspection,
+  IPageDataResult,
 } from '../useElectron';
 
 import { DataTab } from '../DesktopSettingsDialog.tabs';
 
+interface ICaptureCall {
+  readonly write: (part: string) => Promise<void>;
+  readonly onProgress: (records: number) => void;
+}
+
 const mockCapture = jest.fn();
+const mockRead = jest.fn();
 jest.mock('@/services/persistence/cutover/browser', () => ({
-  captureBrowserStores: (...args: unknown[]) => mockCapture(...args),
-  serializeBrowserSnapshot: (snapshot: unknown) => JSON.stringify(snapshot),
-  readImportableSnapshot: () => ({
-    localStorage: { entries: [] },
-    databases: [],
-  }),
+  captureBrowserStores: (_: unknown, options: ICaptureCall) =>
+    mockCapture(options),
+  countBrowserRecords: async () => 200,
+  readBrowserSnapshot: (source: (at: number) => Promise<Uint8Array>) =>
+    mockRead(source),
 }));
 
-function show(result: IExportDataResult) {
-  const exportData = jest
-    .fn<Promise<IExportDataResult>, [string]>()
-    .mockResolvedValue(result);
-  const api: Partial<IElectronAPI> = { exportData };
+/** The desktop side: keeps the parts and says what an export would hold. */
+function pageData() {
+  let parts: string[] | null = null;
+  return {
+    sent: () => parts?.join('') ?? null,
+    api: {
+      beginPageData: jest.fn(async (): Promise<IPageDataResult> => {
+        parts = [];
+        return { success: true };
+      }),
+      addPageData: jest.fn(async (part: string): Promise<IPageDataResult> => {
+        parts?.push(part);
+        return { success: true };
+      }),
+      dropPageData: jest.fn(async () => {
+        parts = null;
+      }),
+    },
+  };
+}
+
+function captures(...parts: readonly string[]) {
+  return async ({ write }: ICaptureCall) => {
+    for (const part of parts) await write(part);
+    return { ok: true };
+  };
+}
+
+function show(result: IExportDataResult, page = pageData()) {
+  const exported: (string | null)[] = [];
+  const exportData = jest.fn(async () => {
+    exported.push(page.sent());
+    return result;
+  });
+  const api: Partial<IElectronAPI> = { ...page.api, exportData };
   render(<DataTab {...({ api } as TabContentProps)} />);
   fireEvent.click(screen.getByRole('button', { name: 'Export Data' }));
-  return exportData;
+  return { exported, exportData, page };
 }
 
 describe('Export Data', () => {
   beforeEach(() => {
-    mockCapture.mockResolvedValue({ ok: true, snapshot: { units: ['atlas'] } });
+    mockCapture.mockImplementation(captures('{"units":', '["atlas"]}'));
   });
 
   it('sends what the page stores and says where the file is and what it lacks', async () => {
-    const exportData = show({
+    const { exported } = show({
       status: 'saved',
       filePath: '/home/pilot/mine.zip',
       leftOut: ['Share link codes'],
     });
-    expect(await screen.findByRole('status')).toHaveTextContent(
-      'Your data was saved to /home/pilot/mine.zip',
-    );
+    expect(
+      await screen.findByText('Your data was saved to /home/pilot/mine.zip'),
+    ).toBeInTheDocument();
     expect(screen.getByText('Share link codes')).toBeInTheDocument();
-    expect(exportData).toHaveBeenCalledWith('{"units":["atlas"]}');
+    expect(exported).toEqual(['{"units":["atlas"]}']);
   });
 
   it('claims nothing after a cancelled save dialog', async () => {
@@ -69,9 +105,41 @@ describe('Export Data', () => {
       ok: false,
       refusals: [{ location: 'mekstation/pilots', detail: 'unsupported Blob' }],
     });
-    const exportData = show({ status: 'cancelled' });
+    const { exportData, page } = show({ status: 'cancelled' });
     expect(await screen.findByRole('alert')).toHaveTextContent(
       'mekstation/pilots could not be read: unsupported Blob',
+    );
+    expect(exportData).not.toHaveBeenCalled();
+    expect(page.api.dropPageData).toHaveBeenCalled();
+  });
+
+  it('says how far it is while a long history is read', async () => {
+    let finish!: () => void;
+    mockCapture.mockImplementation(async ({ onProgress }: ICaptureCall) => {
+      onProgress(90);
+      await new Promise<void>((resolve) => (finish = resolve));
+      return { ok: true };
+    });
+    show({ status: 'cancelled' });
+    expect(
+      await screen.findByText('Reading your data: 45%'),
+    ).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Exporting...' })).toBeDisabled();
+    finish();
+    await waitFor(() =>
+      expect(screen.queryByRole('status')).not.toBeInTheDocument(),
+    );
+  });
+
+  it('exports nothing when a part could not be stored', async () => {
+    const page = pageData();
+    page.api.addPageData.mockResolvedValue({
+      success: false,
+      error: 'The disk is full.',
+    });
+    const { exportData } = show({ status: 'cancelled' }, page);
+    expect(await screen.findByRole('alert')).toHaveTextContent(
+      'The export failed. The disk is full.',
     );
     expect(exportData).not.toHaveBeenCalled();
   });
@@ -89,10 +157,21 @@ describe('Import Data', () => {
   };
 
   function open(inspection: IImportInspection) {
-    mockCapture.mockResolvedValue({ ok: true, snapshot: { now: true } });
+    mockCapture.mockImplementation(captures('{"now":true}'));
+    mockRead.mockImplementation(async () => ({ records: 7 }));
+    const page = pageData();
+    const applied: (string | null)[] = [];
     const api = {
+      ...page.api,
+      applied,
+      readPageData: jest.fn(async (at: number) =>
+        new Uint8Array(100).slice(at, at + 50),
+      ),
       inspectImport: jest.fn(async () => inspection),
-      applyImport: jest.fn(async () => ({ status: 'restarting' as const })),
+      applyImport: jest.fn(async () => {
+        applied.push(page.sent());
+        return { status: 'restarting' as const };
+      }),
       cancelImport: jest.fn(async () => undefined),
     };
     render(<DataTab {...({ api } as unknown as TabContentProps)} />);
@@ -105,7 +184,7 @@ describe('Import Data', () => {
     fileName: 'mine.zip',
     appVersion: '1.0.0',
     exportedAt: '2026-12-23T00:00:00.000Z',
-    browserData: '{}',
+    pageDataSize: 100,
     incoming: counts,
     current: { ...counts, campaigns: 5 },
     soloCampaigns: 0,
@@ -128,17 +207,18 @@ describe('Import Data', () => {
     expect(
       await screen.findByRole('row', { name: 'Campaigns 2 5' }),
     ).toBeInTheDocument();
+    expect(
+      screen.getByRole('row', { name: 'Window Storage Records 7 200' }),
+    ).toBeInTheDocument();
     expect(api.applyImport).not.toHaveBeenCalled();
     expect(
       screen.getByText(/every MekStation window closes/),
     ).toBeInTheDocument();
 
     // Another window can write between the review and the answer.
-    mockCapture.mockResolvedValue({ ok: true, snapshot: { later: true } });
+    mockCapture.mockImplementation(captures('{"later":true}'));
     fireEvent.click(screen.getByRole('button', { name: 'Replace Everything' }));
-    await waitFor(() =>
-      expect(api.applyImport).toHaveBeenCalledWith('{"later":true}'),
-    );
+    await waitFor(() => expect(api.applied).toEqual(['{"later":true}']));
   });
 
   it('says before the import that solo campaigns go separate ways', async () => {
@@ -170,5 +250,41 @@ describe('Import Data', () => {
     expect(await screen.findByRole('alert')).toHaveTextContent(
       'Nothing was imported. The file is damaged.',
     );
+  });
+
+  it('says how far the check of the file is, and drops a damaged one', async () => {
+    let finish!: () => void;
+    mockRead.mockReset();
+    const api = open(ready);
+    mockRead.mockImplementation(
+      async (source: (at: number) => Promise<Uint8Array>) => {
+        await source(0);
+        await new Promise<void>((resolve) => (finish = resolve));
+        throw new Error('The page data in the file is damaged.');
+      },
+    );
+    expect(
+      await screen.findByText('Checking the file: 50%'),
+    ).toBeInTheDocument();
+    finish();
+    expect(await screen.findByRole('alert')).toHaveTextContent(
+      'Nothing was imported. The page data in the file is damaged.',
+    );
+    expect(api.cancelImport).toHaveBeenCalled();
+  });
+
+  it('changes nothing when the backup cannot be written', async () => {
+    const api = open(ready);
+    api.addPageData.mockResolvedValue({
+      success: false,
+      error: 'The disk is full.',
+    });
+    fireEvent.click(
+      await screen.findByRole('button', { name: 'Replace Everything' }),
+    );
+    expect(await screen.findByRole('alert')).toHaveTextContent(
+      'Nothing was imported. The disk is full.',
+    );
+    expect(api.applyImport).not.toHaveBeenCalled();
   });
 });

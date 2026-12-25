@@ -19,7 +19,7 @@ import type {
   IImportInspection,
 } from './useElectron';
 
-import { readBrowserData } from './readBrowserData';
+import { importedPageData, sendPageData, type OnPercent } from './pageData';
 
 type Ready = Extract<IImportInspection, { status: 'ready' }>;
 
@@ -29,7 +29,8 @@ interface ICounted extends IDataCounts {
 }
 
 type State =
-  | { readonly step: 'idle' | 'checking' | 'starting' }
+  | { readonly step: 'idle' }
+  | { readonly step: 'checking' | 'starting'; readonly percent: number | null }
   | {
       readonly step: 'review';
       readonly fileName: string;
@@ -75,28 +76,26 @@ function message(error: unknown): string {
   return error instanceof Error ? error.message : String(error);
 }
 
-async function review(picked: Ready): Promise<State> {
-  const { readImportableSnapshot } =
+async function review(
+  api: IElectronAPI,
+  picked: Ready,
+  onPercent: OnPercent,
+): Promise<State> {
+  const { countBrowserRecords, readBrowserSnapshot } =
     await import('@/services/persistence/cutover/browser');
-  const pageData = await readBrowserData();
-  const records = (text: string): number => {
-    const snapshot = readImportableSnapshot(text);
-    return snapshot.databases
-      .flatMap((database) => database.stores)
-      .reduce(
-        (sum, store) => sum + store.records.length,
-        snapshot.localStorage.entries.length,
-      );
-  };
+  const { records } = await readBrowserSnapshot(
+    importedPageData(api, { size: picked.pageDataSize }, onPercent),
+  );
+  const stored = await countBrowserRecords({
+    localStorage: window.localStorage,
+    indexedDB: window.indexedDB,
+  });
   return {
     step: 'review',
     fileName: picked.fileName,
     exportedAt: picked.exportedAt,
-    incoming: {
-      ...picked.incoming,
-      windowRecords: records(picked.browserData),
-    },
-    current: { ...picked.current, windowRecords: records(pageData) },
+    incoming: { ...picked.incoming, windowRecords: records },
+    current: { ...picked.current, windowRecords: stored },
     soloCampaigns: picked.soloCampaigns,
   };
 }
@@ -110,11 +109,14 @@ export function ImportData({
 
   const choose = async () => {
     if (!api) return;
-    setState({ step: 'checking' });
+    setState({ step: 'checking', percent: null });
     try {
       const picked = await api.inspectImport();
-      if (picked.status === 'ready') setState(await review(picked));
-      else if (picked.status === 'failed') {
+      if (picked.status === 'ready') {
+        const onPercent = (percent: number) =>
+          setState({ step: 'checking', percent });
+        setState(await review(api, picked, onPercent));
+      } else if (picked.status === 'failed') {
         setState({ step: 'failed', error: picked.error });
       } else setState({ step: 'idle' });
     } catch (error) {
@@ -125,10 +127,13 @@ export function ImportData({
 
   const replace = async () => {
     if (!api) return;
-    setState({ step: 'starting' });
+    const onPercent = (percent: number) =>
+      setState({ step: 'starting', percent });
+    onPercent(0);
     try {
       // Read again: other windows share this storage and may have written.
-      const result = await api.applyImport(await readBrowserData());
+      await sendPageData(api, onPercent);
+      const result = await api.applyImport();
       if (result.status === 'failed') {
         setState({ step: 'failed', error: result.error });
       }
@@ -162,8 +167,18 @@ export function ImportData({
         <Notice>Nothing was imported. {state.error}</Notice>
       )}
 
+      {state.step === 'checking' && state.percent !== null && (
+        <LoadingState message={`Checking the file: ${state.percent}%`} />
+      )}
+
       {state.step === 'starting' && (
-        <LoadingState message="Saving a backup, then MekStation restarts." />
+        <LoadingState
+          message={
+            state.percent !== null && state.percent < 100
+              ? `Reading your data for a backup: ${state.percent}%`
+              : 'Saving a backup, then MekStation restarts.'
+          }
+        />
       )}
 
       {state.step === 'review' && (

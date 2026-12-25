@@ -3,11 +3,12 @@ import { BrowserWindow, dialog } from 'electron';
 import type { IDesktopSettings, IExportDataResult } from '../types/BaseTypes';
 
 import { exportUserData, IExportDatabases } from '../services/local/dataExport';
+import { failureText } from '../services/local/pageDataFile';
 
 interface IExportDataContext {
   readonly appVersion: string;
-  /** Sent by the page, so its type is not trusted. */
-  readonly browserData: unknown;
+  /** The file the page's parts went to, or null when it sent none. */
+  readonly browserDataFile: string | null;
   /** Null while the server that owns the databases is not running. */
   readonly databases: IExportDatabases | null;
   /** The window that asked; the save dialog opens over it. */
@@ -23,7 +24,7 @@ let running = false;
  * the file, so it cannot use the export to write somewhere else.
  */
 export async function exportData({
-  browserData,
+  browserDataFile,
   databases,
   ownerWindow,
   settings,
@@ -33,7 +34,7 @@ export async function exportData({
   if (!ownerWindow || !databases || !settings) {
     return failed('MekStation is still starting. Try again in a moment.');
   }
-  if (typeof browserData !== 'string') {
+  if (browserDataFile === null) {
     return failed('The page data could not be read.');
   }
 
@@ -46,13 +47,13 @@ export async function exportData({
     });
     if (canceled || !filePath) return { status: 'cancelled' };
     const { leftOut } = await exportUserData(
-      { ...sources, browserData, databases, settings },
+      { ...sources, browserDataFile, databases, settings },
       filePath,
     );
     return { status: 'saved', filePath, leftOut };
   } catch (error) {
     console.error('Data export failed:', error);
-    return failed(error instanceof Error ? error.message : String(error));
+    return failed(failureText(error));
   } finally {
     running = false;
   }

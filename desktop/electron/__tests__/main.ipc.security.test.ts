@@ -1,3 +1,7 @@
+import * as fs from 'fs/promises';
+import * as os from 'os';
+import * as path from 'path';
+
 const mockIpcHandle = jest.fn();
 const mockFromWebContents = jest.fn();
 
@@ -8,6 +12,7 @@ jest.mock('electron', () => ({
   },
 }));
 
+import { PageDataFile } from '../../services/local/pageDataFile';
 import { setupIpcHandlers } from '../main.ipc';
 
 type Handler = (
@@ -28,11 +33,13 @@ function setupHandlers(
   setupIpcHandlers({
     checkForUpdates: jest.fn(),
     exportData: jest.fn(async () => ({ status: 'cancelled' as const })),
+    pageData: new PageDataFile(os.tmpdir()),
     dataImport: {
       inspect: jest.fn(async () => ({ status: 'cancelled' as const })),
       apply: jest.fn(async () => ({ status: 'restarting' as const })),
       cancel: jest.fn(async () => undefined),
       pendingPageData: jest.fn(async () => null),
+      readPageData: jest.fn(async () => new Uint8Array()),
       finishPageData: jest.fn(async () => undefined),
     },
     setPageCommands: jest.fn(),
@@ -63,15 +70,27 @@ describe('desktop file access from the page', () => {
     },
   );
 
-  it('hands page data to the export', async () => {
-    const exportData = jest.fn(async () => ({ status: 'cancelled' as const }));
-    setupHandlers({ exportData });
+  it('gives an export only the parts of the page that asks, once', async () => {
+    const folder = await fs.mkdtemp(path.join(os.tmpdir(), 'mekstation-ipc-'));
+    const exported: (string | null)[] = [];
+    const exportData = jest.fn(async (file: string | null) => {
+      exported.push(file && (await fs.readFile(file, 'utf8')));
+      return { status: 'cancelled' as const };
+    });
+    setupHandlers({ exportData, pageData: new PageDataFile(folder) });
     mockFromWebContents.mockReturnValue(null);
+    const page = { sender: { id: 1 } };
+    const other = { sender: { id: 2 } };
 
-    await expect(
-      handlerFor('export-data')({ sender: {} }, '{}'),
-    ).resolves.toEqual({ status: 'cancelled' });
-    expect(exportData).toHaveBeenCalledWith('{}', null);
+    await handlerFor('page-data:begin')(page);
+    await handlerFor('page-data:add')(page, '{"a"');
+    await handlerFor('page-data:add')(page, ':1}');
+    await handlerFor('export-data')(other);
+    await handlerFor('export-data')(page);
+    await handlerFor('export-data')(page);
+
+    expect(exported).toEqual([null, '{"a":1}', null]);
+    await fs.rm(folder, { recursive: true });
   });
 });
 

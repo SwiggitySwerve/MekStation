@@ -32,6 +32,8 @@ async function readZip(file: string): Promise<Map<string, Buffer>> {
   return entries;
 }
 
+const PAGE_DATA = '{"format":"browser"}';
+
 describe('exportUserData', () => {
   let root: string;
   let userDataPath: string;
@@ -64,7 +66,7 @@ describe('exportUserData', () => {
     destination = path.join(root, 'mine.zip');
     sources = {
       appVersion: '1.2.3',
-      browserData: '{"format":"browser"}',
+      browserDataFile: path.join(root, 'page', 'page.json'),
       databases: {
         main: path.join(userDataPath, 'data', 'mekstation.db'),
         matches: path.join(userDataPath, 'matches', 'multiplayer-matches.db'),
@@ -73,6 +75,8 @@ describe('exportUserData', () => {
       settings: { ...DEFAULT_DESKTOP_SETTINGS, maxRecentFiles: 33 },
       userDataPath,
     };
+    await fs.mkdir(path.join(root, 'page'));
+    await fs.writeFile(sources.browserDataFile, PAGE_DATA);
     await liveDatabase(
       sources.databases.main,
       "CREATE TABLE custom_units (id TEXT); INSERT INTO custom_units VALUES ('atlas');",
@@ -127,7 +131,7 @@ describe('exportUserData', () => {
       'settings.json',
     ]);
     expect(zip.get('files/units/Größe.mtf')?.toString()).toBe('mech');
-    expect(zip.get('browser-data.json')?.toString()).toBe(sources.browserData);
+    expect(zip.get('browser-data.json')?.toString()).toBe(PAGE_DATA);
     const settings = JSON.parse(String(zip.get('settings.json')));
     expect(settings.maxRecentFiles).toBe(33);
     for (const key of ['windowBounds', 'defaultSaveDirectory', 'dataDirectory'])
@@ -296,6 +300,7 @@ describe('exportUserData', () => {
     expect((await fs.readdir(root)).sort()).toEqual([
       'broken',
       'mine.zip',
+      'page',
       'userData',
     ]);
     expect(await fs.readdir(userDataPath)).not.toContain('export-staging');

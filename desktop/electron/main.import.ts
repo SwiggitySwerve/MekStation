@@ -40,6 +40,7 @@ import {
   swapIn,
   writeJournal,
 } from '../services/local/dataSwap';
+import { failureText, readFilePart } from '../services/local/pageDataFile';
 import {
   countOwnableCampaigns,
   ISoloCookie,
@@ -130,7 +131,7 @@ export class DataImport {
         fileName: path.basename(filePaths[0]),
         appVersion: staged.appVersion,
         exportedAt: staged.exportedAt,
-        browserData: staged.browserData,
+        pageDataSize: staged.browserDataSize,
         incoming: staged.counts,
         current: await countStored(userDataPath),
         soloCampaigns: await this.ownableCampaigns(main),
@@ -138,12 +139,27 @@ export class DataImport {
     });
   }
 
+  /** The next bytes of the checked file's page data, or of the pending one. */
+  async readPageData(
+    at: unknown,
+    window: BrowserWindow | null,
+  ): Promise<Uint8Array> {
+    const inspected = window !== null && this.inspected === window;
+    const file =
+      (await pendingPageDataFile(this.context.userDataPath)) ??
+      (inspected ? path.join(this.staging, STAGED_BROWSER_DATA) : null);
+    if (file === null || typeof at !== 'number' || !Number.isSafeInteger(at)) {
+      throw new Error('There is no page data to read.');
+    }
+    return readFilePart(file, at);
+  }
+
   /**
-   * The player said to replace everything. `browserData` is the page's
-   * current storage, for the backup and for undoing.
+   * The player said to replace everything. The file holds the page's current
+   * storage, for the backup and for undoing.
    */
   async apply(
-    browserData: unknown,
+    browserDataFile: string | null,
     window: BrowserWindow | null,
   ): Promise<IImportStartResult> {
     return this.once(async () => {
@@ -153,7 +169,7 @@ export class DataImport {
       if (!window || this.inspected !== window) {
         throw new Error('Choose the file to import again.');
       }
-      if (typeof browserData !== 'string' || !settings) {
+      if (browserDataFile === null || !settings) {
         throw new Error('The page data could not be read.');
       }
 
@@ -165,13 +181,13 @@ export class DataImport {
         const stamp = new Date().toISOString().replace(/[:.]/g, '-');
         const backup = path.join(folder, `before-import-${stamp}.zip`);
         await exportUserData(
-          { appVersion, browserData, databases, settings, userDataPath },
+          { appVersion, browserDataFile, databases, settings, userDataPath },
           backup,
           { ownBackup: true },
         );
-        await fs.writeFile(
+        await fs.rename(
+          browserDataFile,
           path.join(this.staging, OLD_BROWSER_DATA),
-          browserData,
         );
         await writeJournal(userDataPath, {
           state: 'apply',
@@ -195,9 +211,10 @@ export class DataImport {
     await fs.rm(this.staging, { recursive: true, force: true });
   }
 
-  /** The browser storage the restore page has to write, or null. */
-  async pendingPageData(): Promise<string | null> {
-    return pendingPageData(this.context.userDataPath);
+  /** How much browser storage the restore page has to write, or null. */
+  async pendingPageData(): Promise<number | null> {
+    const file = await pendingPageDataFile(this.context.userDataPath);
+    return file === null ? null : (await fs.stat(file)).size;
   }
 
   /** The restore page is done; `error` says why it could not write. */
@@ -319,7 +336,7 @@ export class DataImport {
       console.error('Data import failed:', error);
       return {
         status: 'failed',
-        error: error instanceof Error ? error.message : String(error),
+        error: failureText(error),
       };
     } finally {
       this.busy = false;
@@ -377,7 +394,8 @@ export async function undoImport(
   return true;
 }
 
-export async function pendingPageData(
+/** The browser storage the restore page still has to write, or null. */
+export async function pendingPageDataFile(
   userDataPath: string,
 ): Promise<string | null> {
   const state = (await readJournal(userDataPath))?.state;
@@ -387,9 +405,7 @@ export async function pendingPageData(
       : state === 'old-page-data'
         ? OLD_BROWSER_DATA
         : null;
-  return file
-    ? fs.readFile(path.join(userDataPath, STAGING_DIR, file), 'utf8')
-    : null;
+  return file ? path.join(userDataPath, STAGING_DIR, file) : null;
 }
 
 function reportFailedImport({ error, backup }: IImportJournal): void {
