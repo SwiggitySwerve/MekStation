@@ -100,6 +100,10 @@ export class PassiveUnitDetector {
       this.processAttack(event, state),
     [GameEventType.UnitDestroyed]: (event, _battleState, state) =>
       this.processUnitDestroyed(event, state),
+    [GameEventType.ShutdownCheck]: (event, _battleState, state) =>
+      this.processShutdownCheck(event, state),
+    [GameEventType.StartupAttempt]: (event, _battleState, state) =>
+      this.processStartupAttempt(event, state),
   };
 
   /**
@@ -176,11 +180,11 @@ export class PassiveUnitDetector {
   ): void {
     // Check each unit for inactivity
     for (const unit of battleState.units) {
-      // Skip destroyed or shutdown units
-      if (
-        state.destroyedUnits.has(unit.id) ||
-        state.shutdownUnits.has(unit.id)
-      ) {
+      if (state.destroyedUnits.has(unit.id)) continue;
+
+      // A turn spent shut down is not inactivity, also after the restart.
+      if (state.shutdownUnits.has(unit.id)) {
+        state.lastActiveByUnit.set(unit.id, event.turn);
         continue;
       }
 
@@ -236,6 +240,24 @@ export class PassiveUnitDetector {
   ): void {
     const payload = getPayload(event, GameEventType.UnitDestroyed);
     state.destroyedUnits.add(payload.unitId);
+  }
+
+  /** Marks a unit as shut down when its shutdown check shuts it down. */
+  private processShutdownCheck(
+    event: IGameEvent,
+    state: DetectorTrackingState,
+  ): void {
+    const payload = getPayload(event, GameEventType.ShutdownCheck);
+    if (payload.shutdownOccurred) state.shutdownUnits.add(payload.unitId);
+  }
+
+  /** Ends the shutdown when a startup attempt succeeds. */
+  private processStartupAttempt(
+    event: IGameEvent,
+    state: DetectorTrackingState,
+  ): void {
+    const payload = getPayload(event, GameEventType.StartupAttempt);
+    if (payload.success) state.shutdownUnits.delete(payload.unitId);
   }
 
   // ===========================================================================
