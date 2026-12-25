@@ -1749,6 +1749,7 @@
   "packages/engine/src/utils/gameplay/__tests__/terrainMovementCost.test.ts",
   "packages/engine/src/utils/gameplay/__tests__/terrainState.recovery.test.ts",
   "packages/engine/src/utils/gameplay/__tests__/toHit.test.ts",
+  "packages/engine/src/utils/gameplay/__tests__/townHeights.test.ts",
   "packages/engine/src/utils/gameplay/__tests__/tripodCenterLeg.test.ts",
   "packages/engine/src/utils/gameplay/__tests__/tripodSelfDamageAndPsr.test.ts",
   "packages/engine/src/utils/gameplay/__tests__/turnWeaponUsage.test.ts",
