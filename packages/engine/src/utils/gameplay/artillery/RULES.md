@@ -82,7 +82,9 @@ deploys such a gun as a unit off the board; here any unit of the side that may
 fire calls the shell in with an artillery order. It is an indirect shot like any
 other: number 11 before adjustment, on the map after the next turn's movement,
 and corrected by whoever saw the last one land. The caller spends no heat or
-ammunition and its skills do not count. The number of shells is ours.
+ammunition and its skills do not count. The number of shells is ours. Each of
+the eight sides has a rule for its battery (`SUPPORT_RULES`); no screen offers
+those of side 3 and up yet.
 
 ## At units in the air
 
