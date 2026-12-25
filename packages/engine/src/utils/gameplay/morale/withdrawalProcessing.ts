@@ -206,7 +206,7 @@ export function withdrawSide<Log extends ICombatLog>(
 
 function nearestEdge(session: ICombatLog, unit: IUnitGameState) {
   return resolveEdge(
-    { retreatEdge: 'nearest' } as Parameters<typeof resolveEdge>[0],
+    { retreatEdge: 'nearest' },
     unit.position,
     session.config.mapRadius,
   );

@@ -351,6 +351,7 @@ describe('prebuilt standalone server runtime', () => {
       bootstrapMultiplayerServer: 'function',
       clearStaleE2EFaultSentinels: 'function',
       createCampaignSessionMembershipPort: 'function',
+      finishHostedWork: 'function',
       getSQLiteService: 'function',
     });
   }, 180_000);

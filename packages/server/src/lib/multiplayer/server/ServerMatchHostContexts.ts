@@ -154,7 +154,7 @@ export function buildReplayContext(
     // Only applied events may receive viewer delivery numbers.
     rewindReplayCeiling:
       host.rewindReplayCeiling ??
-      (host.journalAuthority?.enabled
+      (host.journalAuthority
         ? (host.session.getSession().events.at(-1)?.sequence ?? -1)
         : null),
   };

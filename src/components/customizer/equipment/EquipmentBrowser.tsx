@@ -43,8 +43,6 @@ export interface EquipmentBrowserProps {
   className?: string;
   readOnly?: boolean;
   addHint?: string;
-  /** Restricts the catalog to what the unit family accepts; stable function. */
-  catalogFilter?: (equipment: IEquipmentItem) => boolean;
 }
 
 export function EquipmentBrowser(
@@ -63,11 +61,10 @@ function EquipmentBrowserContent({
   className = '',
   readOnly = false,
   addHint = 'Added to the unit.',
-  catalogFilter,
   unitType,
   viewOwner,
 }: EquipmentBrowserProps): React.ReactElement {
-  const browser = useEquipmentBrowser({ catalogFilter, unitType, viewOwner });
+  const browser = useEquipmentBrowser({ unitType, viewOwner });
   const unit = useContext(EquipmentBrowserUnitContext);
   const twins = useMemo(
     () => techTwinIds(browser.candidates),

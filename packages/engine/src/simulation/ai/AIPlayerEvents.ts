@@ -38,6 +38,8 @@ export interface IAttackEvent {
     flipArms?: true;
     /** Present when the plan turns directional torso mounts first. */
     turnMounts?: readonly { readonly weaponId: string; readonly on: boolean }[];
+    /** The feed orders that load the rounds the plan counts on. */
+    ammoFeeds?: readonly string[];
     /**
      * Optional per-weapon target override for multi-target fire. When absent,
      * every declared weapon uses `targetId`, preserving the legacy single-target

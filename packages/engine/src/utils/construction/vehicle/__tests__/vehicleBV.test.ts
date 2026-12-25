@@ -1,10 +1,3 @@
-/**
- * Movement and speed-factor coverage for the Vehicle Battle Value calculator.
- *
- * Broader defensive, offensive, final BV, and canonical scenario coverage lives
- * in sibling test files to keep each suite focused and under scanner limits.
- */
-
 import { GroundMotionType } from '@/types/unit/BaseUnitInterfaces';
 
 import { calculateVehicleSpeedFactor } from '../vehicleBV';
@@ -61,16 +54,5 @@ describe('Vehicle speed factor', () => {
       baseInput({ motionType: GroundMotionType.TRACKED, flankMP: 5 }),
     );
     expect(sf).toBeCloseTo(1.0, 2);
-  });
-
-  it('submarine uses submarineMP override when provided', () => {
-    const sf = calculateVehicleSpeedFactor(
-      baseInput({
-        motionType: GroundMotionType.SUBMARINE,
-        flankMP: 6,
-        submarineMP: 3,
-      }),
-    );
-    expect(sf).toBeCloseTo(0.77, 2);
   });
 });

@@ -53,8 +53,6 @@ import { calculateUnitBV } from '@/utils/construction/bvAdapter';
 // =============================================================================
 
 export interface PrewarmOptions {
-  /** @deprecated Disk BV caches are ignored; retained for call compatibility. */
-  readonly cacheFilePath?: string;
   /** Explicit BV report path override; automatic prewarming never reads disk reports. */
   readonly bvReportPath?: string;
   /** Progress callback fired every `progressEveryN` units processed. */
@@ -70,9 +68,7 @@ export interface PrewarmResult {
   readonly populated: number;
   /** Number of entries whose BV was unavailable (missing definition or invalid value). */
   readonly skipped: number;
-  /** True when the result came from the on-disk cache. */
-  readonly fromCache: boolean;
-  /** Source attribution for telemetry: 'cache' | 'report' | 'fallback' | 'mixed'. */
+  /** Source attribution for telemetry: 'report' | 'fallback' | 'mixed'. */
   readonly source: PrewarmSource;
 }
 
@@ -95,13 +91,11 @@ export interface PrewarmResult {
  *                  New entry copies are returned, never mutating the input array.
  * @param catalogService - Service used to load each unit's family-qualified
  *                         definition for live `calculateUnitBV` computation.
- * @param _catalogVersion - Retained for caller compatibility (disk caches removed).
  * @param options - Optional explicit report override and progress callbacks.
  */
 export async function prewarmCatalogBV(
   catalog: readonly IUnitIndexEntry[],
   catalogService: ICanonicalUnitService,
-  _catalogVersion: string,
   options: PrewarmOptions = {},
 ): Promise<PrewarmResult> {
   const explicitReportPath = resolveExplicitReportPath(options.bvReportPath);
@@ -157,7 +151,6 @@ export async function prewarmCatalogBV(
     catalog: enriched,
     populated,
     skipped,
-    fromCache: false,
     source: getPrewarmSource(reportHits, fallbackHits),
   };
 }

@@ -602,18 +602,10 @@ export function getStandingCost(
   return capability.runMP === 1 ? 1 : 2;
 }
 
-export interface IGetValidDestinationsInput {
-  readonly grid: IHexGrid;
-  readonly position: IUnitPosition;
-  readonly movementType: MovementType;
-  readonly capability: IMovementCapability;
-  readonly currentHeat?: number;
-  readonly environmentalConditions?: IEnvironmentalConditions;
-  readonly movementContext?: IMovementCostContext;
-  readonly turnRules?: IGroundTurnRules;
-  readonly startsAfterStanding?: boolean;
-  readonly reservedCost?: number;
-}
+export type IGetValidDestinationsInput = Omit<
+  IValidateMovementInput,
+  'destination' | 'newFacing'
+>;
 
 type GetValidDestinationsArgs =
   | readonly [input: IGetValidDestinationsInput]

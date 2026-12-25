@@ -11,6 +11,8 @@
  * existed.
  */
 
+import { isDeepStrictEqual } from 'node:util';
+
 import type { ICampaignGrantDeliveryItem } from '@/lib/campaign/delivery/campaignDeliveryTypes';
 import type { ICampaignAuthoritativeState } from '@/types/campaign/CampaignSync';
 import type { CampaignHouseRules } from '@/types/gameplay/HouseRules';
@@ -329,7 +331,7 @@ async function drainUntilRules(
   while (Date.now() < deadline) {
     await drain();
     current = (await replicaRead()).state.houseRules;
-    if (JSON.stringify(current) === JSON.stringify(expected)) return;
+    if (isDeepStrictEqual(current, expected)) return;
   }
   expect(current).toEqual(expected);
 }

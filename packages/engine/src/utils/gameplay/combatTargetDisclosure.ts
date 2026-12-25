@@ -25,10 +25,10 @@ interface ICombatTargetDisclosure {
 export function discloseCombatTargets(
   combat: CombatTargetIds,
 ): ICombatTargetDisclosure {
-  const visible = new Set(combat.visibleTargetUnitIds ?? []);
+  const visible = new Set(combat.visibleTargetUnitIds);
   const disclosedUnitIds: string[] = [];
   let unknownContactCount = 0;
-  for (const unitId of combat.targetUnitIds ?? []) {
+  for (const unitId of combat.targetUnitIds) {
     if (visible.has(unitId)) {
       disclosedUnitIds.push(unitId);
     } else {

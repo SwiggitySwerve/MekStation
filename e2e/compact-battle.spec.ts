@@ -1341,7 +1341,14 @@ test('widening the window under the game master tools loses neither the selectio
   await page.setViewportSize({ width: 720, height: 320 });
   await expect(title).toContainText(enemy.name);
   await page.setViewportSize({ width: 1440, height: 900 });
-  await expect(page.getByTestId('compact-battle')).toHaveCount(0);
+  // The wide battle keeps its map and shows the same tools for the same unit.
+  await expect(page.getByTestId('desktop-battle')).toBeVisible();
+  await expect(title).toContainText(enemy.name);
+  await expect(page.getByTestId('command-btn-gm.set-damage')).toBeInViewport({
+    ratio: 1,
+  });
+  await expect(page.getByTestId('movement-lock-in-btn')).toHaveCount(0);
+  await page.screenshot({ path: info.outputPath('tools-wide.png') });
   await close.click();
   await expect(page).not.toHaveURL(/mode=gm/);
   await expect.poll(selected).toBe(active);

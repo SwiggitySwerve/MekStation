@@ -345,7 +345,6 @@ describe('slotOperations', () => {
         GyroType.STANDARD,
       );
 
-      // Only check biped locations since fillUnhittableSlots only works with biped mechs
       const expectedCapacity = BIPED_LOCATIONS.reduce<
         Partial<Record<MechLocation, number>>
       >((acc, location) => {

@@ -115,24 +115,3 @@ export function pickPersistedUnitIdentity<
     rulesLevel: state.rulesLevel,
   };
 }
-
-export function pickPersistedUnitIdentityWithClanName<
-  TState extends PersistedUnitIdentityState & { clanName: string },
->(
-  state: TState,
-): Pick<
-  TState,
-  | 'id'
-  | 'name'
-  | 'chassis'
-  | 'model'
-  | 'mulId'
-  | 'year'
-  | 'rulesLevel'
-  | 'clanName'
-> {
-  return {
-    ...pickPersistedUnitIdentity(state),
-    clanName: state.clanName,
-  };
-}

@@ -24,7 +24,7 @@ import { matchJournalBranchSegmentReader } from '@/lib/multiplayer/server/histor
 import { type IMatchMeta } from '@/lib/multiplayer/server/IMatchStore';
 import {
   _setCombatJournalAuthorityModeForTests,
-  _resetProcessShadowStatsForTests,
+  _resetJournalMirrorFailuresForTests,
 } from '@/lib/multiplayer/server/matchJournalAuthority';
 import { type IMatchJournalEnvelope } from '@/lib/multiplayer/server/MatchStreamJournalMirror';
 import {
@@ -528,7 +528,7 @@ describe('real launch-path production writer/read contract', () => {
     resetSQLiteService();
     getSQLiteService({ path: path.join(cwd, 'journal.db') }).initialize();
     _setCombatJournalAuthorityModeForTests('enabled');
-    _resetProcessShadowStatsForTests();
+    _resetJournalMirrorFailuresForTests();
     const store = new DurableMatchStore({
       path: path.join(cwd, 'matches.db'),
       capabilityDb: () => getSQLiteService().getDatabase(),
@@ -631,7 +631,7 @@ describe('real launch-path production writer/read contract', () => {
       await host?.closeMatch();
       store.close();
       _setCombatJournalAuthorityModeForTests(null);
-      _resetProcessShadowStatsForTests();
+      _resetJournalMirrorFailuresForTests();
       resetSQLiteService();
     }
   }, 120_000);

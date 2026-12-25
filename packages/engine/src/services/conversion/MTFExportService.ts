@@ -83,8 +83,6 @@ export class MTFExportService {
       }
 
       const extendedUnit = unit as ISerializedUnit & {
-        mulId?: number;
-        role?: string;
         source?: string;
         lamType?: string;
       };

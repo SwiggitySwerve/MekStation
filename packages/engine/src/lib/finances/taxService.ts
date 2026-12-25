@@ -60,28 +60,6 @@ export const FOOD_AND_HOUSING_COSTS = {
 } as const;
 
 // =============================================================================
-// Officer Role Detection
-// =============================================================================
-
-/**
- * Roles that qualify as officers for food/housing cost purposes
- */
-const OFFICER_ROLES = new Set<CampaignPersonnelRole>([
-  CampaignPersonnelRole.ADMIN_COMMAND,
-]);
-
-/**
- * Checks if a roster entry is an officer for food/housing cost purposes.
- * Officers are those with ADMIN_COMMAND role (commander/second-in-command).
- *
- * @param entry - The roster entry to check
- * @returns True if entry is an officer
- */
-function isOfficer(entry: ICampaignRosterEntry): boolean {
-  return OFFICER_ROLES.has(entry.primaryRole);
-}
-
-// =============================================================================
 // Tax Calculation
 // =============================================================================
 
@@ -224,7 +202,12 @@ export function calculateFoodAndHousing(
     }
 
     // Determine cost tier: officer or enlisted (no prisoner tier — no POW status)
-    total += FOOD_AND_HOUSING_COSTS[isOfficer(entry) ? 'officer' : 'enlisted'];
+    total +=
+      FOOD_AND_HOUSING_COSTS[
+        entry.primaryRole === CampaignPersonnelRole.ADMIN_COMMAND
+          ? 'officer'
+          : 'enlisted'
+      ];
   }
 
   return new Money(total * standingMultiplier);

@@ -205,34 +205,15 @@ export function movementDeclaredPayload(
   };
 }
 
-type GoProneMovementDeclaredLegacyArgs = [
+export function createGoProneMovementDeclaredEvent(
+  gameId: string,
   sequence: number,
   turn: number,
   unitId: string,
   at: IHexCoordinate,
   facing: Facing,
-  mpCost?: number,
-];
-
-interface ICreateGoProneMovementDeclaredEventInput extends MovementEventContext {
-  readonly at: IHexCoordinate;
-  readonly facing: Facing;
-  readonly mpCost?: number;
-}
-
-export function createGoProneMovementDeclaredEvent(
-  input: ICreateGoProneMovementDeclaredEventInput | string,
-  ...legacy: [] | GoProneMovementDeclaredLegacyArgs
+  mpCost = 1,
 ): IGameEvent {
-  const {
-    at,
-    facing,
-    gameId,
-    mpCost = 1,
-    sequence,
-    turn,
-    unitId,
-  } = goProneMovementDeclaredInput(input, legacy);
   const step: IGoProneStep = {
     kind: 'goProne',
     index: 0,
@@ -317,26 +298,6 @@ function movementDeclaredInput(
     heatGenerated,
     path,
     options,
-  };
-}
-
-function goProneMovementDeclaredInput(
-  input: ICreateGoProneMovementDeclaredEventInput | string,
-  legacy: [] | GoProneMovementDeclaredLegacyArgs,
-): ICreateGoProneMovementDeclaredEventInput {
-  if (typeof input !== 'string') return input;
-
-  const [sequence, turn, unitId, at, facing, mpCost] =
-    legacy as GoProneMovementDeclaredLegacyArgs;
-
-  return {
-    gameId: input,
-    sequence,
-    turn,
-    unitId,
-    at,
-    facing,
-    mpCost,
   };
 }
 

@@ -12,6 +12,7 @@ import { hexDistance } from '@/utils/gameplay/hexMath';
 import { calculateMovementHeat } from '@/utils/gameplay/movement';
 import { missionExitEdge } from '@/utils/gameplay/objectives/battleMission';
 import { chooseBestPhysicalAttack } from '@/utils/gameplay/physicalAttacks';
+import { weaponAttackDistance } from '@/utils/gameplay/weaponAttackDistance';
 
 import type { IAILanceContext } from './AILancePlanner';
 import type {
@@ -30,6 +31,7 @@ import type { IBotBehavior, IAIUnitState, IMove, IWeapon } from './types';
 import { SeededRandom } from '../core/SeededRandom';
 import { chooseAim } from './AIAimedShot';
 import { chooseCalledShots } from './AICalledShot';
+import { ammoFeedsAt } from './AILoadedWeapon';
 import { goalDistance } from './AIMissionGoal';
 import { sprintWhenItCostsNothing } from './AISprint';
 import { tagShotAt } from './AITagMarks';
@@ -510,6 +512,11 @@ export class BotPlayer implements IAIPlayer {
     const indirectWeaponIds = indirect?.size
       ? weapons.filter((id) => indirect.has(id))
       : undefined;
+    const ammoFeeds = ammoFeedsAt(
+      aimed,
+      volley,
+      weaponAttackDistance(aimed, target),
+    );
     const shot = { attacker: aimed, target, volley, weaponModes, grid };
     const aim = chooseAim(shot);
     // A volley with a point to aim at calls no shot (Princess.java:1933-1936).
@@ -536,6 +543,7 @@ export class BotPlayer implements IAIPlayer {
         ...(aimed.armsFlipped && !arcAttacker.armsFlipped
           ? { flipArms: true }
           : {}),
+        ...(ammoFeeds.length ? { ammoFeeds } : {}),
         ...(aimed.turnedMounts
           ? {
               turnMounts: aimed.turnedMounts.map(({ weaponId, on }) => ({

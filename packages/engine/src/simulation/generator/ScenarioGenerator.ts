@@ -101,7 +101,7 @@ export class ScenarioGenerator {
         unit,
         position,
         facing,
-        this.findTemplateByName(unit.name),
+        itemAt(allUnits, index).template,
       );
     });
 
@@ -229,38 +229,12 @@ export class ScenarioGenerator {
     });
   }
 
-  private findTemplateByName(name: string): IUnitTemplate | null {
-    return UNIT_TEMPLATES.find((t) => t.name === name) || null;
-  }
-
   private createUnitGameState(
     unit: IGameUnit,
     position: IHexCoordinate,
     facing: Facing,
-    template: IUnitTemplate | null,
+    template: IUnitTemplate,
   ): IUnitGameState {
-    const defaultArmor: Record<string, number> = {
-      head: 9,
-      center_torso: 31,
-      left_torso: 22,
-      right_torso: 22,
-      left_arm: 17,
-      right_arm: 17,
-      left_leg: 21,
-      right_leg: 21,
-    };
-
-    const defaultStructure: Record<string, number> = {
-      head: 3,
-      center_torso: 21,
-      left_torso: 14,
-      right_torso: 14,
-      left_arm: 11,
-      right_arm: 11,
-      left_leg: 14,
-      right_leg: 14,
-    };
-
     return {
       id: unit.id,
       side: unit.side,
@@ -270,8 +244,8 @@ export class ScenarioGenerator {
       heat: 0,
       movementThisTurn: MovementType.Stationary,
       hexesMovedThisTurn: 0,
-      armor: template ? { ...template.armor } : defaultArmor,
-      structure: template ? { ...template.structure } : defaultStructure,
+      armor: { ...template.armor },
+      structure: { ...template.structure },
       destroyedLocations: [],
       destroyedEquipment: [],
       ammo: {},

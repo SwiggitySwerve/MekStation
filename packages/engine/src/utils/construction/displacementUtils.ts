@@ -15,10 +15,6 @@ import { MechLocation } from '@/types/construction/CriticalSlotAllocation';
 import { getSlotParts } from '@/utils/construction/slotOperations/parts';
 import { getFixedSlotNames } from '@/utils/construction/slotOperations/topology';
 
-// =============================================================================
-// Types
-// =============================================================================
-
 /**
  * Result of displacement detection
  */
@@ -28,10 +24,6 @@ export interface DisplacementResult {
   /** Locations where displacement occurred */
   readonly affectedLocations: readonly MechLocation[];
 }
-
-// =============================================================================
-// Slot Calculation Helpers
-// =============================================================================
 
 /**
  * Get the slot indices that will be occupied by system components for a given configuration.
@@ -85,25 +77,12 @@ function getNewlyRequiredSlots(
   return newlyRequired;
 }
 
-// =============================================================================
-// Displacement Detection
-// =============================================================================
-
 /**
  * Find equipment that will be displaced when changing the engine type or rating
  * and/or the gyro type.
  *
  * Equipment is displaced if it occupies slots that the new configuration requires
  * for system components (engine, gyro) that weren't required by the old configuration.
- *
- * @param equipment - Current equipment list
- * @param oldEngineType - Current engine type
- * @param oldEngineRating - Current engine rating
- * @param newEngineType - New engine type to switch to
- * @param newEngineRating - New engine rating
- * @param oldGyroType - Current gyro type
- * @param newGyroType - New gyro type to switch to
- * @returns Displacement result with affected equipment IDs and locations
  */
 export function getDisplacedEquipment(
   equipment: readonly IMountedEquipmentInstance[],
@@ -162,14 +141,6 @@ export function getDisplacedEquipment(
 
 /**
  * Find equipment displaced by a change of engine type or rating.
- *
- * @param equipment - Current equipment list
- * @param oldEngineType - Current engine type
- * @param oldEngineRating - Current engine rating
- * @param newEngineType - New engine type to switch to
- * @param newEngineRating - New engine rating
- * @param gyroType - Current gyro type (unchanged)
- * @returns Displacement result
  */
 export function getEquipmentDisplacedByEngineChange(
   equipment: readonly IMountedEquipmentInstance[],
@@ -192,13 +163,6 @@ export function getEquipmentDisplacedByEngineChange(
 
 /**
  * Find equipment displaced specifically by a gyro type change.
- *
- * @param equipment - Current equipment list
- * @param engineType - Current engine type (unchanged)
- * @param engineRating - Current engine rating (unchanged)
- * @param oldGyroType - Current gyro type
- * @param newGyroType - New gyro type to switch to
- * @returns Displacement result
  */
 export function getEquipmentDisplacedByGyroChange(
   equipment: readonly IMountedEquipmentInstance[],

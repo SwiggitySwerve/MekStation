@@ -2,37 +2,14 @@
  * Enum Parser Registry
  *
  * Provides map-based parsing for BattleTech enum types.
- * Replaces switch statements with extensible registry pattern.
  */
 
-import type { WeightClass } from '@/types/enums/WeightClass';
-
-import {
-  createSingleton,
-  type SingletonFactory,
-} from '@/services/core/createSingleton';
 import { RulesLevel } from '@/types/enums/RulesLevel';
 import { TechBase } from '@/types/enums/TechBase';
 import { ALL_ERAS, Era, isYearInEra } from '@/types/temporal/Era';
 
-import { getUnitIndexWeightClass } from './unitWeightClass';
-
 // =============================================================================
-// Type Definitions
-// =============================================================================
-
-/**
- * Registry for enum parsers
- */
-interface IEnumParserRegistry {
-  parseTechBase(value: string): TechBase;
-  parseRulesLevel(value: string): RulesLevel;
-  parseEra(value: string): Era;
-  getWeightClass(tonnage: number): WeightClass;
-}
-
-// =============================================================================
-// Parsing Maps (Open for extension via registration)
+// Parsing Maps
 // =============================================================================
 
 /**
@@ -105,57 +82,17 @@ function parseFromMap<T>(
 }
 
 // =============================================================================
-// Registry Implementation
-// =============================================================================
-
-/**
- * Enum Parser Registry implementation
- * Uses map-based lookups instead of switch statements (OCP compliant)
- */
-class EnumParserRegistryImpl implements IEnumParserRegistry {
-  parseTechBase = (value: string): TechBase => {
-    return parseFromMap(value, TECH_BASE_MAP, TechBase.INNER_SPHERE);
-  };
-
-  parseRulesLevel = (value: string): RulesLevel => {
-    return parseFromMap(value, RULES_LEVEL_MAP, RulesLevel.STANDARD);
-  };
-
-  parseEra = (value: string): Era => {
-    return findEra(value) ?? Era.LATE_SUCCESSION_WARS;
-  };
-
-  getWeightClass = (tonnage: number): WeightClass => {
-    return getUnitIndexWeightClass(tonnage);
-  };
-}
-
-// =============================================================================
-// Singleton Export
-// =============================================================================
-
-const enumParserRegistryFactory: SingletonFactory<EnumParserRegistryImpl> =
-  createSingleton((): EnumParserRegistryImpl => new EnumParserRegistryImpl());
-
-function getEnumParserRegistry(): IEnumParserRegistry {
-  return enumParserRegistryFactory.get();
-}
-
-// =============================================================================
-// Convenience Exports (direct parser functions)
+// Parser Functions
 // =============================================================================
 
 export const parseTechBase = (value: string): TechBase =>
-  getEnumParserRegistry().parseTechBase(value);
+  parseFromMap(value, TECH_BASE_MAP, TechBase.INNER_SPHERE);
 
 export const parseRulesLevel = (value: string): RulesLevel =>
-  getEnumParserRegistry().parseRulesLevel(value);
-
-const parseEra = (value: string): Era =>
-  getEnumParserRegistry().parseEra(value);
+  parseFromMap(value, RULES_LEVEL_MAP, RulesLevel.STANDARD);
 
 /**
- * The era a stored era string names, or undefined (where `parseEra` defaults).
+ * The era a stored era string names, or undefined.
  * The catalog's `SUCCESSION_WARS` spans two eras, so the unit's year picks
  * Early Succession Wars (through 2900, `ERA_DEFINITIONS`) or Late.
  */
@@ -170,6 +107,3 @@ export function findEra(value: string, year?: number): Era | undefined {
   }
   return ERA_MAP.get(key);
 }
-
-export const getWeightClass = (tonnage: number): WeightClass =>
-  getEnumParserRegistry().getWeightClass(tonnage);

@@ -6,6 +6,14 @@
  */
 
 import {
+  BIPED_LOCATIONS,
+  getLocationsForConfiguration,
+  QUAD_LOCATIONS,
+  TRIPOD_LOCATIONS,
+} from '@/utils/mech/mechLocationRegistry';
+
+import { LOCATION_SLOT_COUNTS } from './CriticalSlotAllocation';
+import {
   MechLocation,
   MechConfiguration,
   ActuatorType,
@@ -62,69 +70,18 @@ export const LEG_ACTUATORS: readonly IActuatorSlot[] = [
   ...LEG_ACTUATOR_SPECS.map(createActuator),
 ];
 
-export const BIPED_LOCATIONS: MechLocation[] = [
-  MechLocation.HEAD,
-  MechLocation.CENTER_TORSO,
-  MechLocation.LEFT_TORSO,
-  MechLocation.RIGHT_TORSO,
-  MechLocation.LEFT_ARM,
-  MechLocation.RIGHT_ARM,
-  MechLocation.LEFT_LEG,
-  MechLocation.RIGHT_LEG,
-];
-
-export const QUAD_LOCATIONS: MechLocation[] = [
-  MechLocation.HEAD,
-  MechLocation.CENTER_TORSO,
-  MechLocation.LEFT_TORSO,
-  MechLocation.RIGHT_TORSO,
-  MechLocation.FRONT_LEFT_LEG,
-  MechLocation.FRONT_RIGHT_LEG,
-  MechLocation.REAR_LEFT_LEG,
-  MechLocation.REAR_RIGHT_LEG,
-];
-
-export const TRIPOD_LOCATIONS: MechLocation[] = [
-  MechLocation.HEAD,
-  MechLocation.CENTER_TORSO,
-  MechLocation.LEFT_TORSO,
-  MechLocation.RIGHT_TORSO,
-  MechLocation.LEFT_ARM,
-  MechLocation.RIGHT_ARM,
-  MechLocation.LEFT_LEG,
-  MechLocation.RIGHT_LEG,
-  MechLocation.CENTER_LEG,
-];
-
-/**
- * Get locations for a specific configuration
- *
- * Note: This function delegates to the centralized mechLocationRegistry
- * but maintains special handling for QuadVee -> Quad mapping.
- */
-export function getLocationsForConfig(
-  config: MechConfiguration,
-): MechLocation[] {
-  if (config === MechConfiguration.QUADVEE) {
-    return QUAD_LOCATIONS;
-  }
-
-  const locationMap: Record<MechConfiguration, MechLocation[]> = {
-    [MechConfiguration.BIPED]: BIPED_LOCATIONS,
-    [MechConfiguration.QUAD]: QUAD_LOCATIONS,
-    [MechConfiguration.TRIPOD]: TRIPOD_LOCATIONS,
-    [MechConfiguration.LAM]: BIPED_LOCATIONS,
-    [MechConfiguration.QUADVEE]: QUAD_LOCATIONS,
-  };
-
-  return locationMap[config] ?? BIPED_LOCATIONS;
-}
+export {
+  BIPED_LOCATIONS,
+  QUAD_LOCATIONS,
+  TRIPOD_LOCATIONS,
+  getLocationsForConfiguration as getLocationsForConfig,
+};
 
 export function isValidLocationForConfig(
   location: MechLocation,
   config: MechConfiguration,
 ): boolean {
-  const validLocations = getLocationsForConfig(config);
+  const validLocations = getLocationsForConfiguration(config);
   return validLocations.includes(location);
 }
 
@@ -168,46 +125,7 @@ export function getLocationSlotCount(
   location: MechLocation,
   _config: MechConfiguration,
 ): number {
-  if (location === MechLocation.HEAD) {
-    return 6;
-  }
-
-  if (
-    [
-      MechLocation.CENTER_TORSO,
-      MechLocation.LEFT_TORSO,
-      MechLocation.RIGHT_TORSO,
-    ].includes(location)
-  ) {
-    return 12;
-  }
-
-  if ([MechLocation.LEFT_ARM, MechLocation.RIGHT_ARM].includes(location)) {
-    return 12;
-  }
-
-  if (
-    [
-      MechLocation.LEFT_LEG,
-      MechLocation.RIGHT_LEG,
-      MechLocation.CENTER_LEG,
-    ].includes(location)
-  ) {
-    return 6;
-  }
-
-  if (
-    [
-      MechLocation.FRONT_LEFT_LEG,
-      MechLocation.FRONT_RIGHT_LEG,
-      MechLocation.REAR_LEFT_LEG,
-      MechLocation.REAR_RIGHT_LEG,
-    ].includes(location)
-  ) {
-    return 6;
-  }
-
-  return 0;
+  return LOCATION_SLOT_COUNTS[location] ?? 0;
 }
 
 export function isLegLocation(location: MechLocation): boolean {

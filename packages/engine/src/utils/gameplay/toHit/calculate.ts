@@ -536,7 +536,7 @@ function collectSourceBackedModifiers({
   rangeBracket,
   weaponId,
 }: IResolvedCalculateToHitInput): IToHitModifierDetail[] {
-  const rangeModValue = RANGE_MODIFIERS[rangeBracket] ?? 0;
+  const rangeModValue = RANGE_MODIFIERS[rangeBracket];
   return [
     ...calculateAttackerSPAModifiers(
       attacker,
