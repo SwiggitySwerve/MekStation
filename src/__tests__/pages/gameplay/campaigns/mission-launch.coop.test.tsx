@@ -1378,6 +1378,9 @@ describe('CoopMissionLaunchPage - creator binding and reseat (P2CG1G2)', () => {
     const launch = screen.getByTestId('coop-launch-mission');
     await waitFor(() => expect(launch).toBeEnabled());
 
+    fireEvent.change(screen.getByLabelText('Terrain'), {
+      target: { value: 'heavy_woods' },
+    });
     fireEvent.click(screen.getByTestId('participation-command-hq'));
     await act(async () => socket.close());
     await waitFor(() => expect(sockets).toHaveLength(2), { timeout: 5_000 });
@@ -1389,8 +1392,9 @@ describe('CoopMissionLaunchPage - creator binding and reseat (P2CG1G2)', () => {
       rejoined.sent.map((raw) => (JSON.parse(raw) as { kind: string }).kind),
     ).toEqual(['CampaignJoin', 'CampaignParticipation']);
     const participation = { missionId: 'mission-alpha', choice: 'command-hq' };
+    // With the ground: a host's pick without it takes the ground back.
     expect(participations(rejoined)).toEqual([
-      expect.objectContaining({ participation }),
+      expect.objectContaining({ participation, ground: 'Heavy Woods' }),
     ]);
     expect(launch).toBeDisabled();
     await act(async () =>

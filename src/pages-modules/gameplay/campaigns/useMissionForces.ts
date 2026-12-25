@@ -168,10 +168,10 @@ export function useMissionForces(
           // Sent now, it waits and goes out right behind the rejoin.
           const offReconnecting = transport.onReconnecting?.((dropped) => {
             if (dropped && askedRef.current)
-              transport.sendParticipation({
-                missionId,
-                ...localPickRef.current,
-              });
+              transport.sendParticipation(
+                { missionId, ...localPickRef.current },
+                { ground: groundRef.current },
+              );
           });
           const offFrame = transport.onFrame((message) => {
             if (promptsRulesRead(message, matchId))
