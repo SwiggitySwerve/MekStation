@@ -76,7 +76,7 @@ import {
  */
 export type MultiplayerStatus =
   | 'idle' // hook hasn't connected yet (SSR / pre-mount)
-  | 'connecting' // socket open in flight or replay streaming
+  | 'connecting' // first connection or a lost one being replaced
   | 'ready' // replay drained; live events flowing
   | 'paused' // server reported MatchPaused
   | 'closed' // server sent Close OR socket closed by caller
@@ -123,8 +123,6 @@ export interface IUseMultiplayerSessionOptions {
    * set this to `false` for deterministic teardown.
    */
   readonly reconnect?: boolean;
-  /** Optional reconnect-attempt cap before surfacing a terminal close. */
-  readonly maxReconnectAttempts?: number;
   /**
    * Override the WebSocket factory (tests inject a mock socket here so
    * the React hook doesn't need a real WS server).
@@ -173,6 +171,11 @@ export interface IUseMultiplayerSessionResult {
    * until an error arrives; cleared by `clearIntentError`.
    */
   readonly intentError: IMultiplayerError | null;
+  /**
+   * Try to reconnect now. Offered once the quick tries have failed; the client
+   * goes on trying by itself. Null at any other time.
+   */
+  readonly reconnectNow: (() => void) | null;
   /** Clear the non-fatal `intentError` (e.g. after the toast dismisses). */
   readonly clearIntentError: () => void;
   /** `MatchPaused` payload while the match is paused; `null` otherwise. */
@@ -226,6 +229,7 @@ export function useMultiplayerSession(
   );
   const [pausedInfo, setPausedInfo] = useState<IMatchPausedInfo | null>(null);
   const [closedInfo, setClosedInfo] = useState<IMatchClosedInfo | null>(null);
+  const [offersReconnect, setOffersReconnect] = useState(false);
   const [clientLifecycle, setClientLifecycle] = useState<IClientLifecycleState>(
     EMPTY_CLIENT_LIFECYCLE,
   );
@@ -256,6 +260,7 @@ export function useMultiplayerSession(
       setClosedInfo,
       setClientLifecycle,
       setMirrorLog,
+      setOffersReconnect,
       setProjectionSignal,
     });
 
@@ -273,6 +278,7 @@ export function useMultiplayerSession(
       setLastSeq,
       setLobbyState,
       setMirrorLog,
+      setOffersReconnect,
       setOwnPicks,
       setPausedInfo,
       setProjectionSignal,
@@ -333,6 +339,10 @@ export function useMultiplayerSession(
     return true;
   }, []);
 
+  const reconnectNow = useCallback(() => {
+    clientRef.current?.reconnectNow();
+  }, []);
+
   const clearIntentError = useCallback(() => {
     setIntentError(null);
   }, []);
@@ -361,6 +371,7 @@ export function useMultiplayerSession(
     mirrorBlocked,
     sendGameIntent,
     intentError,
+    reconnectNow: offersReconnect ? reconnectNow : null,
     clearIntentError,
     pausedInfo,
     closedInfo,

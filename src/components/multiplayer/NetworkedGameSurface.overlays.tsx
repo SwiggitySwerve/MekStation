@@ -20,6 +20,7 @@ import type { IMatchSeat } from '@/types/multiplayer/Lobby';
 
 import { AppIcon, Button, IconButton, Notice } from '@/components/ui';
 import { IntentNoticeKind } from '@/hooks/useMultiplayerSession';
+import { SIGN_IN_EXPIRED } from '@/lib/multiplayer/client';
 import { MATCH_PAUSE_MESSAGES } from '@/lib/multiplayer/matchPauseCopy';
 import { playerLabel } from '@/lib/multiplayer/playerLabel';
 import {
@@ -38,7 +39,12 @@ import {
  * `GameCreated` event has rebuilt the mirror. Task 3.3 — the board is
  * committed in one render once the mirror is ready.
  */
-export function MatchLoadingState(): React.ReactElement {
+export function MatchLoadingState({
+  onReconnect,
+}: {
+  /** Set while the server does not answer. */
+  readonly onReconnect?: (() => void) | null;
+}): React.ReactElement {
   return (
     <section
       data-testid="networked-game-loading"
@@ -53,8 +59,15 @@ export function MatchLoadingState(): React.ReactElement {
         Loading match…
       </h2>
       <p className="text-text-theme-secondary mt-1 text-xs">
-        Rebuilding the board from the match event stream.
+        {onReconnect
+          ? 'The server does not answer. Trying again...'
+          : 'Rebuilding the board from the match event stream.'}
       </p>
+      {onReconnect && (
+        <Button variant="secondary" className="mt-4" onClick={onReconnect}>
+          Reconnect
+        </Button>
+      )}
     </section>
   );
 }
@@ -374,6 +387,35 @@ export interface IMatchClosedPanelProps {
   readonly info: IMatchClosedInfo;
 }
 
+/** The end of a connection in the player's words, by the code it ended with. */
+function closedText(info: IMatchClosedInfo): {
+  readonly title: string;
+  readonly text: string;
+} {
+  switch (info.code) {
+    case SIGN_IN_EXPIRED:
+      return {
+        title: 'Signed Out',
+        text: 'Your sign-in has expired. Sign in again to return to the match.',
+      };
+    case 'AUTH_REJECTED':
+      return {
+        title: 'No Seat in This Match',
+        text: 'The server refused the connection, because you have no seat in this match.',
+      };
+    case 'UNKNOWN_MATCH':
+      return {
+        title: 'Match Not Found',
+        text: 'This match is no longer on the server.',
+      };
+    default:
+      return {
+        title: 'Match ended',
+        text: info.reason ?? 'The match has been closed by the server.',
+      };
+  }
+}
+
 /**
  * Terminal panel rendered on `Close` (D6). Offers a route back to the
  * multiplayer hub — the surface is no longer playable once the server
@@ -382,18 +424,14 @@ export interface IMatchClosedPanelProps {
 export function MatchClosedPanel({
   info,
 }: IMatchClosedPanelProps): React.ReactElement {
+  const { title, text } = closedText(info);
   return (
     <section
       data-testid="match-closed-panel"
       className="border-border-theme bg-surface-deep/60 flex min-h-[480px] flex-col items-center justify-center rounded-lg border p-8 text-center"
     >
-      <h2 className="text-text-theme-primary text-xl font-semibold">
-        Match ended
-      </h2>
-      <p className="text-text-theme-secondary mt-2 max-w-sm text-sm">
-        {info.reason ?? 'The match has been closed by the server.'}
-        {info.code ? ` (${info.code})` : ''}
-      </p>
+      <h2 className="text-text-theme-primary text-xl font-semibold">{title}</h2>
+      <p className="text-text-theme-secondary mt-2 max-w-sm text-sm">{text}</p>
       <Link
         href="/multiplayer"
         data-testid="match-closed-hub-link"
