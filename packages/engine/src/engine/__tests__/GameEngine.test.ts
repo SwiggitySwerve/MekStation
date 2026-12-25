@@ -642,8 +642,8 @@ describe('GameEngine', () => {
         }
         expect(digestReplayCheckpointState(strippedEvents)).toBe(
           seed === 42
-            ? '8f7b03be393d5f9517fc55f42fe61bc1266885d23353da58cdf174d95073fbd4'
-            : '8239f9da271c678ff278b848092770c1fcca07a6eb18eac79f9fd63f96801a8d',
+            ? '24f9633962aa2bd608f8b2cb14212f01d7f0a139d6e13df62eb50f5f4fac2b9c'
+            : 'f29053b0c2f1def30e2a7e45355f851e9f1cb57816e1584a26efb5c6af6b1684',
         );
         const actual = {
           seed,
@@ -681,25 +681,26 @@ describe('GameEngine', () => {
         // one hit in a vital part no longer makes a 'Mech leave, so it fights on
         // to the turn limit. Seed 108 took the place of 111, which now loses
         // a torso, and the two rule versions count its rear armor differently.
+        // Both again on 2026-12-25: initiative decides which side acts first.
         expect(actual).toEqual(
           {
             '42': {
               seed: 42,
-              declarations: 54,
+              declarations: 45,
               events:
-                'da919251f9081ad94f44dd2dbef46f7ecbcf784c8f7aac2b21d562cc333a3cec',
-              outcome: { winner: 'draw', reason: 'turn_limit', turns: 20 },
+                '25240958fa0aa05aacd1ca84033ae14bb8d26fa3a67b7c97781ba144688b78e2',
+              outcome: { winner: 'player', reason: 'destruction', turns: 18 },
               units:
-                '882a63f16ee37a490ca0c2d96a5518db6268f0beab6ffb13828d2beeda8488f1',
+                '640e7fb0271b7d1e1c2f1747aa50201fdb7bf499aa38274417374c2739ba88d0',
             },
             '108': {
               seed: 108,
-              declarations: 21,
+              declarations: 38,
               events:
-                '3bbd03c09b0d5d8d543de794eddee20e7f890e8cfd1f18f1dee2610aab160659',
-              outcome: { winner: 'opponent', reason: 'destruction', turns: 8 },
+                'b08ac4f21f5673188e30cc7ae6226192bf08c63215e2af0de3c488ed8dcf9459',
+              outcome: { winner: 'player', reason: 'destruction', turns: 20 },
               units:
-                'f2435e7c6c0f31b0f9e0c28aae48643c3de27ba63110857d7d34ba8571568a50',
+                '01a159d6311ea70800ae834c2bc7db2b70d1b55ea02f15c8ffb197a66202ebf7',
             },
           }[seed],
         );
