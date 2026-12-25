@@ -39,7 +39,6 @@ import {
 import { getMaxJumpMP } from '@/utils/construction/movementCalculations';
 import { sizeRoboticControl } from '@/utils/construction/roboticControl';
 import {
-  createJumpJetEquipmentList,
   filterOutJumpJets,
   resizeJumpJetEquipment,
   createInternalStructureEquipmentList,
@@ -383,6 +382,7 @@ export function applyTonnageChange({
 }: TonnageChangeInput): {
   equipment: readonly IMountedEquipmentInstance[];
   engineRating: number;
+  jumpMP: number;
 } {
   // Keep the walk: read it with the cockpit rule (Mek.java:1720-1734), then size the
   // engine for the new tonnage the way MegaMekLab does (BMStructureTab.java:618-622).
@@ -419,19 +419,23 @@ export function applyTonnageChange({
     engineWeight,
   );
 
-  // Recreate jump jet equipment (weight varies by tonnage class)
-  const jumpJetEquipment = createJumpJetEquipmentList(
+  // Recreate jump jet equipment (weight varies by tonnage class), with the jump
+  // held to what the new walk allows.
+  const jump = applyJumpMPChange(
+    [
+      ...updatedEquipment.map((item) => sizeRoboticControl(item, newTonnage)),
+      ...enhancementEquipment,
+    ],
     newTonnage,
-    jumpMP,
+    newEngineRating,
     jumpJetType,
+    jumpMP,
+    cockpitType,
   );
 
   return {
-    equipment: [
-      ...updatedEquipment.map((item) => sizeRoboticControl(item, newTonnage)),
-      ...enhancementEquipment,
-      ...jumpJetEquipment,
-    ],
+    equipment: jump.equipment,
     engineRating: newEngineRating,
+    jumpMP: jump.jumpMP,
   };
 }

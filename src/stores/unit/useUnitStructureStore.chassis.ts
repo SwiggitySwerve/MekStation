@@ -73,7 +73,7 @@ export function createChassisActions(set: UnitSliceSetFn): ChassisActions {
   return {
     setTonnage: (tonnage) =>
       set((state) => {
-        const { equipment, engineRating } = applyTonnageChange({
+        const { equipment, engineRating, jumpMP } = applyTonnageChange({
           equipment: state.equipment,
           oldTonnage: state.tonnage,
           newTonnage: tonnage,
@@ -111,6 +111,7 @@ export function createChassisActions(set: UnitSliceSetFn): ChassisActions {
                 ? GyroType.STANDARD
                 : state.gyroType,
           engineRating,
+          jumpMP,
           // The new engine may hold more or fewer heat sinks.
           equipment: fitHeatSinks(
             equipment,
