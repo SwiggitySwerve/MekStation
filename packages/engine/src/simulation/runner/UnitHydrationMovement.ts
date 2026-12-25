@@ -15,6 +15,7 @@ import {
 } from './UnitHydrationEquipment';
 import { runnerCriticalLocationFromCatalogLocation } from './UnitHydrationLocations';
 import {
+  isStandardTSMName,
   normalizeCriticalSlotText,
   normalizeEquipmentSignalKey,
   normalizedWithoutTechPrefix,
@@ -82,14 +83,13 @@ export function hydrateEdgePointsFromFullUnit(
   return deriveEdgePointCountFromPilotAbilities(abilities, explicitEdgePoints);
 }
 
-/** The names of standard myomer (MegaMek 48fcb2f64 MiscType.java:10038-10042);
- * industrial myomer is its own item (MiscType.java:10073-10076). */
-const TSM_KEYS = ['tsm', 'triplestrengthmyomer'];
+/** The names of industrial myomer (MegaMek 48fcb2f64 MiscType.java:10073-10076). */
 const INDUSTRIAL_TSM_KEYS = ['industrialtsm', 'industrialtriplestrengthmyomer'];
 
-function hasMountedItem(fullUnit: IFullUnit, keys: readonly string[]): boolean {
-  const isItem = (id: string) =>
-    keys.includes(normalizedWithoutTechPrefix(normalizeEquipmentSignalKey(id)));
+function hasMountedItem(
+  fullUnit: IFullUnit,
+  isItem: (id: string) => boolean,
+): boolean {
   return (
     movementEnhancementsContainSignal(fullUnit, isItem) ||
     equipmentSignalsFromFullUnit(fullUnit).some(({ id }) => isItem(id))
@@ -98,13 +98,19 @@ function hasMountedItem(fullUnit: IFullUnit, keys: readonly string[]): boolean {
 
 export function hydrateHasTSMFromFullUnit(fullUnit: IFullUnit): boolean {
   const movement = (fullUnit as { movement?: { hasTSM?: boolean } }).movement;
-  return movement?.hasTSM === true || hasMountedItem(fullUnit, TSM_KEYS);
+  return (
+    movement?.hasTSM === true || hasMountedItem(fullUnit, isStandardTSMName)
+  );
 }
 
 export function hydrateHasIndustrialTSMFromFullUnit(
   fullUnit: IFullUnit,
 ): boolean {
-  return hasMountedItem(fullUnit, INDUSTRIAL_TSM_KEYS);
+  return hasMountedItem(fullUnit, (id) =>
+    INDUSTRIAL_TSM_KEYS.includes(
+      normalizedWithoutTechPrefix(normalizeEquipmentSignalKey(id)),
+    ),
+  );
 }
 
 function movementEnhancementsContainSignal(

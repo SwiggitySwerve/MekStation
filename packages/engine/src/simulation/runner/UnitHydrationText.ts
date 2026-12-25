@@ -33,6 +33,17 @@ export function normalizedWithoutTechPrefix(normalized: string): string {
   return normalized.replace(/^(is|clan|cl)/, '');
 }
 
+/** The names of standard Triple Strength Myomer (MegaMek 48fcb2f64
+ * MiscType.java:10038-10042); industrial and prototype myomer are their own
+ * items (MiscType.java:10070-10076). */
+const TSM_KEYS = ['tsm', 'triplestrengthmyomer'];
+
+export function isStandardTSMName(name: string): boolean {
+  return TSM_KEYS.includes(
+    normalizedWithoutTechPrefix(normalizeEquipmentSignalKey(name)),
+  );
+}
+
 export function runtimeWeaponCatalogId(weaponId: string): string {
   return weaponId.replace(/-\d+$/, '');
 }
