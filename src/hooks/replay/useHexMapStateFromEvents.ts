@@ -16,6 +16,7 @@ import type {
   ICriticalHitResolvedPayload,
   IDamageAppliedPayload,
   IGameCreatedPayload,
+  IGmCorrectionAppliedPayload,
   IGameEvent,
   IGameState,
   IGameUnit,
@@ -515,6 +516,12 @@ const OBJECTIVE_EVENTS: ReadonlySet<GameEventType> = new Set([
   GameEventType.ObjectiveLost,
 ]);
 
+/** Whether this event sets an objective; a game master's correction may. */
+const setsObjectives = ({ type, payload }: IGameEvent): boolean =>
+  OBJECTIVE_EVENTS.has(type) ||
+  (type === GameEventType.GmCorrectionApplied &&
+    (payload as IGmCorrectionAppliedPayload).family === 'objective');
+
 /** The mission of the opening, and who holds its points, from the engine's fold. */
 function replayedMission(
   events: readonly IGameEvent[],
@@ -525,8 +532,7 @@ function replayedMission(
   const { mission, objectives } = opening.payload as IGameCreatedPayload;
   if (!objectives) return mission ? { mission } : {};
   const told = events.filter(
-    ({ sequence, type }) =>
-      sequence <= currentSequence && OBJECTIVE_EVENTS.has(type),
+    (event) => event.sequence <= currentSequence && setsObjectives(event),
   );
   return {
     mission,
@@ -594,22 +600,19 @@ function withVerifiedOpening(
   );
 }
 
-const setsTerrain = (type: GameEventType): boolean =>
+const setsTerrain = ({ type }: IGameEvent): boolean =>
   TERRAIN_EVENT_HANDLERS[type] !== undefined;
 
-const setsObjectives = (type: GameEventType): boolean =>
-  OBJECTIVE_EVENTS.has(type);
-
-/** The last event at or before the cursor of the types asked for. */
+/** The last event at or before the cursor that is one of those asked for. */
 function lastSequenceOf(
   events: readonly IGameEvent[],
   currentSequence: number,
-  wanted: (type: GameEventType) => boolean,
+  wanted: (event: IGameEvent) => boolean,
 ): number {
   let last = -Infinity;
-  for (const { sequence, type } of events) {
-    if (sequence > currentSequence) break;
-    if (wanted(type)) last = sequence;
+  for (const event of events) {
+    if (event.sequence > currentSequence) break;
+    if (wanted(event)) last = event.sequence;
   }
   return last;
 }

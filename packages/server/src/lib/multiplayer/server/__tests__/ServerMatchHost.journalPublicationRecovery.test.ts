@@ -281,7 +281,7 @@ describe('ServerMatchHost stream generation across rewinds', () => {
         intent: { kind: 'Concede', side: 'player' },
         expectedHead: {
           streamGeneration,
-          deliveryCursor: host.viewerDeliveryIssuedForTests(GM) - 1,
+          deliveryCursor: host.viewerIssued(GM) - 1,
         },
       } as const;
       const offline = jest

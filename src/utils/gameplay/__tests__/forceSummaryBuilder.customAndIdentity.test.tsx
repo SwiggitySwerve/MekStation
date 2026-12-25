@@ -22,7 +22,6 @@ import React from 'react';
 
 import type { IFullUnit } from '@/services/units/CanonicalUnitService';
 import type { AssignedDesignUnit } from '@/types/campaign/AssignedDesign';
-import type { IEncounter } from '@/types/encounter';
 import type { IAssignment, IForce } from '@/types/force';
 
 import { ForceComparisonPanel } from '@/components/gameplay/ForceComparisonPanel';
@@ -777,6 +776,3 @@ describe('forceSummaryBuilder — custom units, family isolation, assigned snaps
     expect(lookupSource).not.toMatch(serverImportPattern);
   });
 });
-
-// Keep type-only import referenced to avoid unused warnings while documenting caller contract
-export type _EncounterCheck = IEncounter;

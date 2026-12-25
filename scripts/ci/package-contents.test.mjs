@@ -7,6 +7,7 @@ import { test } from 'node:test';
 import { gzipSync } from 'node:zlib';
 import tar from 'tar-stream';
 
+import { imageSourceFiles } from '../next/deployment-files.mjs';
 import { verifyInstaller } from './package-contents.mjs';
 
 const source = process.cwd();
@@ -21,6 +22,8 @@ async function fixture(fn) {
   try {
     write('.next/standalone/server.js', 'server');
     write('.next/standalone/.next/BUILD_ID', 'build');
+    for (const file of imageSourceFiles)
+      write(`.next/standalone/${file}`, 'source');
     write('.next/static/hidden.js', 'static');
     write('desktop/dist/electron/main.js', 'desktop');
     write('public/record-sheets/sheet.svg', 'sheet');
@@ -99,6 +102,23 @@ test('the web check refuses unknown arguments, a missing file and a changed publ
     fs.unlinkSync(path.join(root, 'public/new.json'));
     fs.unlinkSync(path.join(root, '.next/static/hidden.js'));
     assert.match(check(root, 'web'), /Empty build folder: \.next\/static/);
+  }));
+
+test('the web check refuses a source file nobody listed and a missing listed one', () =>
+  fixture((root, write) => {
+    const extra = '.next/standalone/src/data/table.json';
+    write(extra, '{}');
+    assert.match(
+      check(root, 'web'),
+      /Unlisted source files in the build: src\/data\/table\.json/,
+    );
+    fs.unlinkSync(path.join(root, extra));
+    assert.equal(check(root, 'web'), null);
+    fs.unlinkSync(path.join(root, '.next/standalone', imageSourceFiles[0]));
+    assert.match(
+      check(root, 'web'),
+      /Missing from the build: .*devClientMiddlewareManifest\.js/,
+    );
   }));
 
 test('installer members cannot traverse, repeat, leave the root or be special files', () =>

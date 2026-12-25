@@ -50,16 +50,13 @@ import type { IEventHistoryStreamRef } from '@/lib/events/journal/EventHistoryBr
 import type { IEventHistoryEffectiveStreamHead } from '@/lib/events/journal/EventHistoryBranchContract';
 import type { SerializedCampaign } from '@/types/campaign/SerializedCampaign';
 
-import { CAMPAIGN_STREAM_TYPE } from '@/lib/campaign/sync/JournalCampaignEventStore';
+import { campaignStreamRef } from '@/lib/campaign/sync/campaignBranchRule';
 import { readEffectiveStreamHead } from '@/lib/events/journal/EventHistoryEffectiveStreamHead';
 import { SQLiteEventHistoryBranchStore } from '@/lib/events/journal/SQLiteEventHistoryBranchStore';
 import { readCampaign } from '@/services/campaignPersistence/CampaignPersistenceService';
 import { getSQLiteService } from '@/services/persistence/SQLiteService';
 
-/** The stream a campaign's authoritative history lives on. */
-export function campaignStreamRef(campaignId: string): IEventHistoryStreamRef {
-  return { streamType: CAMPAIGN_STREAM_TYPE, streamId: campaignId };
-}
+export { campaignStreamRef };
 
 export type CampaignLaunchHeadResult =
   | ICampaignLaunchHead

@@ -11,6 +11,7 @@ import type Database from 'better-sqlite3';
 import {
   encodeSqliteTuple,
   hashSortedLines,
+  quoteIdent,
   sha256Hex,
 } from '../sqlite/sqliteCanonical';
 import {
@@ -64,10 +65,6 @@ export function parseJsonObject<T>(value: string | null): T | null {
   } catch {
     return null;
   }
-}
-
-function quoteIdent(name: string): string {
-  return `"${name.replace(/"/g, '""')}"`;
 }
 
 /** Integers inside the safe range read as numbers; larger stay exact. */

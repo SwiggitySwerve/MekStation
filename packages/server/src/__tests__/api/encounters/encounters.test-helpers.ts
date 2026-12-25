@@ -1220,7 +1220,7 @@ describe('DELETE /api/encounters/[id]/player-force', () => {
     expect(mockEncounterService.updateEncounter).toHaveBeenCalledWith(
       'encounter-1',
       {
-        playerForceId: undefined,
+        playerForceId: null,
       },
     );
     expect(res.status).toHaveBeenCalledWith(200);

@@ -86,17 +86,12 @@ const TALON_FLAG_BY_LOCATION: Readonly<Record<string, PhysicalEquipmentFlag>> =
     right_leg: 'rightLegHasTalons',
   };
 
-function physicalEquipmentFlagForPayload(
-  payload: ICriticalHitResolvedPayload,
+function physicalEquipmentFlag(
+  componentName: string,
+  location: string,
 ): PhysicalEquipmentFlag | undefined {
-  if (isClawEquipment(payload.componentName)) {
-    return CLAW_FLAG_BY_LOCATION[payload.location];
-  }
-
-  if (isTalonEquipment(payload.componentName)) {
-    return TALON_FLAG_BY_LOCATION[payload.location];
-  }
-
+  if (isClawEquipment(componentName)) return CLAW_FLAG_BY_LOCATION[location];
+  if (isTalonEquipment(componentName)) return TALON_FLAG_BY_LOCATION[location];
   return undefined;
 }
 
@@ -133,23 +128,8 @@ function unitHasRepresentedPhysicalEquipment(
   location: string,
   componentName: string,
 ): boolean {
-  if (isClawEquipment(componentName)) {
-    return (
-      (location === 'left_arm' && unit.leftArmHasClaw === true) ||
-      (location === 'right_arm' && unit.rightArmHasClaw === true)
-    );
-  }
-
-  if (isTalonEquipment(componentName)) {
-    return (
-      (location === 'left_arm' && unit.leftArmHasTalons === true) ||
-      (location === 'right_arm' && unit.rightArmHasTalons === true) ||
-      (location === 'left_leg' && unit.leftLegHasTalons === true) ||
-      (location === 'right_leg' && unit.rightLegHasTalons === true)
-    );
-  }
-
-  return false;
+  const flag = physicalEquipmentFlag(componentName, location);
+  return flag !== undefined && unit[flag] === true;
 }
 
 function lifecycleEffectForSourceMount(slot: ICriticalSlotEntry): string {
@@ -209,7 +189,7 @@ export function applyDamagedPhysicalEquipmentCritical(
     return unit;
   }
 
-  const flag = physicalEquipmentFlagForPayload(payload);
+  const flag = physicalEquipmentFlag(payload.componentName, payload.location);
   if (flag) {
     return clearPhysicalEquipmentFlag(unit, flag);
   }
@@ -238,52 +218,9 @@ export function applyDestroyedLocationPhysicalEquipmentState(
     ) {
       nextUnit = loseTargetingComputer(nextUnit);
     }
-    if (location === 'left_arm') {
-      const updates: {
-        leftArmHasClaw?: boolean;
-        leftArmHasTalons?: boolean;
-      } = {};
-      if (nextUnit.leftArmHasClaw === true) {
-        updates.leftArmHasClaw = false;
-      }
-      if (nextUnit.leftArmHasTalons === true) {
-        updates.leftArmHasTalons = false;
-      }
-      if (
-        updates.leftArmHasClaw !== undefined ||
-        updates.leftArmHasTalons !== undefined
-      ) {
-        nextUnit = { ...nextUnit, ...updates };
-      }
-      continue;
-    }
-
-    if (location === 'right_arm') {
-      const updates: {
-        rightArmHasClaw?: boolean;
-        rightArmHasTalons?: boolean;
-      } = {};
-      if (nextUnit.rightArmHasClaw === true) {
-        updates.rightArmHasClaw = false;
-      }
-      if (nextUnit.rightArmHasTalons === true) {
-        updates.rightArmHasTalons = false;
-      }
-      if (
-        updates.rightArmHasClaw !== undefined ||
-        updates.rightArmHasTalons !== undefined
-      ) {
-        nextUnit = { ...nextUnit, ...updates };
-      }
-      continue;
-    }
-
-    if (location === 'left_leg' && nextUnit.leftLegHasTalons === true) {
-      nextUnit = { ...nextUnit, leftLegHasTalons: false };
-      continue;
-    }
-    if (location === 'right_leg' && nextUnit.rightLegHasTalons === true) {
-      nextUnit = { ...nextUnit, rightLegHasTalons: false };
+    for (const flags of [CLAW_FLAG_BY_LOCATION, TALON_FLAG_BY_LOCATION]) {
+      const flag = flags[location];
+      if (flag) nextUnit = clearPhysicalEquipmentFlag(nextUnit, flag);
     }
   }
 

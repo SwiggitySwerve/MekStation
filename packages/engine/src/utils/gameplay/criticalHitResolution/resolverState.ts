@@ -94,6 +94,7 @@ export function getSlotsForLocation(
   return manifest[normalizeLocation(location)] ?? [];
 }
 
+/** A critical hit can still find this slot. */
 export function isSlotCriticalEffectCandidate(
   slot: ICriticalSlotEntry,
 ): boolean {

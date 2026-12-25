@@ -26,8 +26,6 @@ import type {
 } from '@/types/campaign/SerializedCampaign';
 
 import { buildCampaignSourcePrivateEnvelope } from '@/lib/campaign/authority/campaignSourcePrivateEnvelope';
-import { newContractRules } from '@/lib/campaign/contracts/contractCompletion';
-import { standingsAfterAccept } from '@/lib/campaign/factionStanding/contractStanding';
 import { authoritativeContractOfferOf } from '@/lib/campaign/markets/authoritativeOffers';
 import { rehydrateContractMarket } from '@/lib/campaign/persistence/missionSerialization';
 import { replayCampaignEvents } from '@/lib/campaign/sync/applyCampaignEvent';
@@ -38,7 +36,6 @@ import { ROOT_EVENT_BRANCH_ID } from '@/lib/events/journal/EventJournalContract'
 import { validateCampaignIntent } from '@/lib/multiplayer/server/CampaignMatchHostIntent';
 import { applyCampaignSourceRow } from '@/services/campaignPersistence/campaignSourceMaterialization';
 import { isContractInert } from '@/types/campaign/ContractLifecycleRules';
-import { MissionStatus } from '@/types/campaign/enums/MissionStatus';
 import { isContract, type IContract } from '@/types/campaign/Mission';
 
 import type {
@@ -50,6 +47,7 @@ import {
   toJournalBatch,
   type ICampaignJournalEnvelope,
 } from '../sync/JournalCampaignEventStore';
+import { bodyWithSignedContract } from './signedContractBody';
 import { asRecord, readStoredSourceRecord } from './storedSourceRecord';
 
 /**
@@ -120,8 +118,6 @@ export function lostRaceConflict(
   };
 }
 
-/** One `[missionId, mission]` pair as the serialized body stores them. */
-type StoredMissionEntry = readonly unknown[];
 /** A stored offer, still in its JSON form - never rehydrated. */
 type StoredOffer = Readonly<Record<string, unknown>>;
 
@@ -146,28 +142,23 @@ export interface ICampaignSourceMarketRead {
   /** The stored envelope, parsed - everything outside `body` rides along. */
   readonly storedRecord: Readonly<Record<string, unknown>>;
   readonly storedBody: Readonly<Record<string, unknown>>;
-  readonly storedMarket: Readonly<Record<string, unknown>>;
   readonly storedOffers: readonly StoredOffer[];
-  readonly storedMissions: readonly StoredMissionEntry[];
 }
 
 /**
- * The stored `missions` map, or `null` when the body does not hold one.
+ * Whether the stored `missions` map can be read.
  *
  * Absent is tolerated (`rehydrateMissionMap` already treats it as empty),
  * but a `missions` that is not an array of pair arrays is NOT: the row write
  * below indexes every entry's key, and a body that cannot answer "which
  * mission is this" is a body this command must refuse rather than rewrite.
  */
-function storedMissionsOf(
-  body: Readonly<Record<string, unknown>>,
-): readonly StoredMissionEntry[] | null {
-  const missions = body.missions;
-  if (missions === undefined) return [];
-  if (!Array.isArray(missions)) return null;
-  return missions.every((entry) => Array.isArray(entry))
-    ? (missions as readonly StoredMissionEntry[])
-    : null;
+function missionsAreReadable(body: Readonly<Record<string, unknown>>): boolean {
+  const { missions } = body;
+  return (
+    missions === undefined ||
+    (Array.isArray(missions) && missions.every((entry) => Array.isArray(entry)))
+  );
 }
 
 /**
@@ -272,8 +263,7 @@ export function readCampaignSourceMarket(
   if (!Array.isArray(rawOffers)) return null;
   const storedOffers = rawOffers.map((one) => asRecord(one));
   if (storedOffers.some((one) => one === null)) return null;
-  const storedMissions = storedMissionsOf(storedBody);
-  if (storedMissions === null) return null;
+  if (!missionsAreReadable(storedBody)) return null;
   const market = rehydrateContractMarket(
     storedBody.contractMarket as ICampaignContractMarket,
   );
@@ -284,27 +274,8 @@ export function readCampaignSourceMarket(
     market,
     storedRecord,
     storedBody,
-    storedMarket,
     storedOffers: storedOffers as readonly StoredOffer[],
-    storedMissions,
   };
-}
-
-/** The stored standings once this offer is signed; nothing without a clock. */
-function storedStandingsAfterAccept(
-  body: Readonly<Record<string, unknown>>,
-  offer: IContract,
-): Pick<Partial<SerializedCampaignBody>, 'factionStandings'> {
-  const { options, factionStandings } =
-    body as unknown as Partial<SerializedCampaignBody>;
-  const date = storedCampaignDate(body);
-  if (!date || !options) return {};
-  const next = standingsAfterAccept(
-    { factionStandings: factionStandings ?? {}, options },
-    offer,
-    date,
-  );
-  return next === undefined ? {} : { factionStandings: next };
 }
 
 /**
@@ -312,14 +283,7 @@ function storedStandingsAfterAccept(
  *
  * Built from the RAW stored offer rather than the rehydrated one, so the
  * mission the row gains is byte-for-byte the offer it already held plus what
- * acceptance adds - `status: ACTIVE` and the contract rules, exactly what the
- * client's `acceptContractOffer` writes through `acceptContract`. The market loses
- * that offer and keeps everything else, including `declinedOfferIds`.
- *
- * Any prior entry under this id is dropped before the accepted one is
- * appended: the serialized `missions` is a Map's entries, so two entries
- * under one key is a shape no reader expects, and a body that somehow
- * carried one must not be turned into two by this write.
+ * signing adds (`bodyWithSignedContract`).
  *
  * `version` advances because that column IS the whole-envelope PUT's
  * compare-and-swap token, and it lives in two places a client can see - the
@@ -335,44 +299,23 @@ function storedStandingsAfterAccept(
  */
 function nextSourceRecordAfterAccept(
   source: ICampaignSourceMarketRead,
-  contractId: string,
   acceptedOffer: StoredOffer,
-  offer: IContract,
 ): {
   readonly expectedRowVersion: number;
   readonly version: number;
   readonly record: SerializedCampaign;
 } {
   const version = source.sourceRowVersion + 1;
-  const nextBody = {
-    ...source.storedBody,
-    missions: [
-      ...source.storedMissions.filter((entry) => entry[0] !== contractId),
-      [
-        contractId,
-        {
-          ...acceptedOffer,
-          ...newContractRules(
-            acceptedOffer,
-            asRecord(source.storedBody.options) ?? undefined,
-          ),
-          status: MissionStatus.ACTIVE,
-        },
-      ],
-    ],
-    contractMarket: {
-      ...source.storedMarket,
-      offers: source.storedOffers.filter((one) => one.id !== contractId),
-    },
-    ...storedStandingsAfterAccept(source.storedBody, offer),
-  };
   return {
     expectedRowVersion: source.sourceRowVersion,
     version,
     record: {
       ...source.storedRecord,
       version,
-      body: nextBody,
+      body: bodyWithSignedContract(
+        source.storedBody as unknown as SerializedCampaignBody,
+        acceptedOffer as unknown as IContract,
+      ),
     } as unknown as SerializedCampaign,
   };
 }
@@ -566,12 +509,7 @@ export async function appendDurableAcceptContract(
           // Computed here, where the source read is in hand, and APPLIED
           // below only once the append has committed - `prepare` stays
           // read-only, and the row never moves for a command that did not.
-          sourceRecord: nextSourceRecordAfterAccept(
-            source,
-            contractId,
-            storedOffer,
-            offer,
-          ),
+          sourceRecord: nextSourceRecordAfterAccept(source, storedOffer),
         },
         raw: toJournalBatch({
           campaignId: request.campaignId,

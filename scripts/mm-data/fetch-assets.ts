@@ -10,12 +10,19 @@
  *   --force          Re-download even if files exist
  *   --dry-run        Show what would be downloaded without downloading
  *   --prefer-local   Use local ../mm-data repo if available
+ *
+ * Files already present are kept unless mm-data-version.json names another
+ * version than the one being fetched; then they are all fetched again.
  */
 
 import * as fs from 'fs';
 import * as path from 'path';
 
-import { getExpectedAssets } from './asset-list.mjs';
+import {
+  getExpectedAssets,
+  readManifestVersion,
+  versionMismatchWarning,
+} from './asset-list.mjs';
 
 interface AssetConfig {
   version: string;
@@ -55,13 +62,13 @@ async function downloadFile(
   assetPath: string,
   config: AssetConfig,
   version: string,
+  refetch: boolean,
 ): Promise<{ success: boolean; source: string; error?: string }> {
   const cdnUrl = `${config.cdnBase}/${config.repository}@${version}/${config.basePath}/${assetPath}`;
   const rawUrl = `${config.rawBase}/${config.repository}/${version}/${config.basePath}/${assetPath}`;
   const outputPath = path.join(OUTPUT_DIR, assetPath);
 
-  // Check if file exists and not forcing
-  if (!FORCE && fs.existsSync(outputPath)) {
+  if (!refetch && fs.existsSync(outputPath)) {
     return { success: true, source: 'cached' };
   }
 
@@ -104,6 +111,7 @@ async function downloadFile(
 // Copy from local mm-data repo
 async function copyFromLocal(
   assetPath: string,
+  refetch: boolean,
 ): Promise<{ success: boolean; source: string; error?: string }> {
   const sourcePath = path.join(LOCAL_MM_DATA, assetPath);
   const outputPath = path.join(OUTPUT_DIR, assetPath);
@@ -112,7 +120,7 @@ async function copyFromLocal(
     return { success: false, source: 'local', error: 'File not found' };
   }
 
-  if (!FORCE && fs.existsSync(outputPath)) {
+  if (!refetch && fs.existsSync(outputPath)) {
     return { success: true, source: 'cached' };
   }
 
@@ -139,7 +147,13 @@ async function main() {
   console.log(`Version: ${version}`);
   console.log(`Source: ${useLocal ? 'Local mm-data repo' : 'jsDelivr CDN'}`);
   console.log(`Output: ${OUTPUT_DIR}`);
+  // Files of another version must not be kept and stamped as this one.
+  const stale =
+    versionMismatchWarning(version, readManifestVersion(OUTPUT_DIR)).length > 0;
+  const refetch = FORCE || stale;
+
   console.log(`Force: ${FORCE}`);
+  if (stale) console.log('Files are from another version: fetching all again');
   console.log(`Dry run: ${DRY_RUN}`);
   console.log('');
 
@@ -165,11 +179,14 @@ async function main() {
     const results = await Promise.all(
       batch.map(async (assetPath) => {
         if (useLocal) {
-          return { path: assetPath, result: await copyFromLocal(assetPath) };
+          return {
+            path: assetPath,
+            result: await copyFromLocal(assetPath, refetch),
+          };
         }
         return {
           path: assetPath,
-          result: await downloadFile(assetPath, config, version),
+          result: await downloadFile(assetPath, config, version, refetch),
         };
       }),
     );
@@ -244,4 +261,7 @@ async function main() {
   }
 }
 
-main().catch(console.error);
+main().catch((error) => {
+  console.error(error);
+  process.exitCode = 1;
+});

@@ -1,22 +1,7 @@
-import type {
-  IEnvironmentalConditions,
-  LightCondition,
-} from '../environmentalModifiers';
-
 import {
   DEFAULT_ENVIRONMENTAL_CONDITIONS,
   createEnvironmentalConditions,
-  calculateLightModifier,
-  calculatePrecipitationModifier,
-  calculateFogModifier,
-  calculateBlowingSandModifier,
-  calculateWindMissileModifier,
-  scaleFallDamage,
-  getTemperatureHeatModifier,
-  calculateEnvironmentalModifiers,
   calculateEnvironmentalHeatModifier,
-  calculateEnvironmentalSpecialistPhysicalToHitModifier,
-  calculateEnvironmentalSpecialistRangedToHitModifier,
 } from '../environmentalModifiers';
 
 // =============================================================================

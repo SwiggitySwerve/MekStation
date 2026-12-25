@@ -3,7 +3,7 @@
  *
  * The activity route binds a feed to a durable membership row. That row
  * is keyed by (sessionId, participantId). A role label is not a key:
- * `getCoopLocalPlayerId` returns `host` or `guest`, which name a chair
+ * The session's mode is `host` or `guest`, which name a chair
  * in the room, not the person sitting in it. Sending those strings as
  * participantId would either 403 or collide with a real participant.
  * The campaign owner, hostPlayerId, and grant tokens are the same class

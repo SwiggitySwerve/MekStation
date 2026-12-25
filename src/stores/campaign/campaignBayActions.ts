@@ -40,63 +40,46 @@ import { declineIsFinal } from '@/lib/campaign/salvage/salvageRepayment';
 
 import type { MaybePromise } from './useCampaignStore.types';
 
+import { applyCampaignMutation } from './campaignCommandActions';
 import { getCampaignStoreForRoster } from './campaignStoreAccessor';
 import {
   enrollSalvageUnit,
   type ISalvageEnrollmentResult,
 } from './salvageUnitEnrollment';
-import { useCampaignPersistenceStore } from './useCampaignPersistenceStore';
-import { useCampaignRosterStore } from './useCampaignRosterStore';
 // Importing the campaign-store module registers the store accessor as a
 // side effect (`registerCampaignStoreAccessor` runs at module load), so
 // `getCampaignStoreForRoster()` resolves without this module calling the
 // `useCampaignStore` accessor (which the React-hooks lint rule forbids
 // outside a component).
 import './useCampaignStore';
+import { useCampaignRosterStore } from './useCampaignRosterStore';
 
 // =============================================================================
 // Campaign Mutation Surface
 // =============================================================================
 
 /**
- * Apply a campaign mutation through the live campaign store and mark the
- * campaign dirty so the persistence store's debounced auto-save fires
- * (design D6). Shared by every bay action.
+ * Apply a bay mutation and re-project the inventory with it. The projection
+ * is normally recomputed by the day step's `inventoryProjectionProcessor`;
+ * without this the bays and the running salvage total would show the change
+ * only after the next day (design D5).
  *
  * @param mutate - pure transform producing the next campaign extension fields
  */
-function applyCampaignMutation(
+function applyBayMutation(
   mutate: (campaign: ICampaign) => Partial<ICampaign>,
 ): void {
-  const store = getCampaignStoreForRoster();
-  if (!store) return;
-  const campaign = store.getState().campaign;
-  if (!campaign) return;
-
-  const updates = mutate(campaign);
-  // Merge the mutation onto the campaign so the inventory re-projection
-  // below sees the new `repairQueue` / `salvageAllocations` state.
-  const mutated = { ...campaign, ...updates };
-
-  // The frozen `ICampaignInventory` is a derived projection — it is
-  // normally recomputed by the day-advancement `inventoryProjectionProcessor`.
-  // A bay mutation between days must re-project so the bay surfaces and the
-  // running salvage-value total reflect the change immediately rather than
-  // waiting for the next day (design D5 — the total is a pure projection).
-  const rosterPilots = useCampaignRosterStore.getState().pilots;
-  const inventory = projectCampaignInventory(
-    mutated,
-    rosterPilots,
-    new Date().toISOString(),
-  );
-
-  store.getState().updateCampaign({
-    ...updates,
-    campaignInventory: inventory,
-  } as Partial<ICampaign>);
-  // Route through the persistence store so the debounced auto-save picks
-  // up the change (design D6). No direct server write.
-  useCampaignPersistenceStore.getState().markDirty();
+  applyCampaignMutation((campaign) => {
+    const updates = mutate(campaign);
+    return {
+      ...updates,
+      campaignInventory: projectCampaignInventory(
+        { ...campaign, ...updates },
+        useCampaignRosterStore.getState().pilots,
+        new Date().toISOString(),
+      ),
+    } as Partial<ICampaign>;
+  });
 }
 
 // =============================================================================
@@ -130,7 +113,7 @@ export function reorderRepairTicketPriority(
 ): IReorderResult {
   let applied = false;
 
-  applyCampaignMutation((campaign) => {
+  applyBayMutation((campaign) => {
     const queue = campaign.repairQueue ?? [];
     // Map ticket id → its new ordinal. Tickets absent from the request
     // keep whatever priority they already carried.
@@ -310,7 +293,7 @@ export function setSalvageItemStatus(
     pendingSalvageDecisions.set(key, result);
     return result;
   }
-  applyCampaignMutation(mutate);
+  applyBayMutation(mutate);
 
   return { applied: true };
 }

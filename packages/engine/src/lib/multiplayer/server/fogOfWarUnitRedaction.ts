@@ -23,6 +23,8 @@ const UNIT_FIELDS = {
   gunnery: 'public',
   piloting: 'public',
   arrivesOnTurn: 'public',
+  // The usual start hexes are known to all, and so is the ground.
+  startHex: 'public',
   pilotSpas: 'public',
   abilities: 'owner',
   unitType: 'public',
@@ -152,6 +154,7 @@ const CONDITION_FIELDS = {
   destroyedLocations: 'public',
   ammo: 'owner',
   criticalHits: 'owner',
+  bombs: 'owner',
 } as const satisfies Record<keyof CampaignCondition, Audience>;
 
 /** `value` without its owner fields; the same object when it has none. */

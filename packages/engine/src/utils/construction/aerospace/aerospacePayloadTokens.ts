@@ -274,11 +274,7 @@ export function isAerospaceBombAmmo(item: {
  * Adapt BV catalog category strings to the `EquipmentCategory` enum required by
  * shared owners (`countsTowardTargetingComputer`, `isPowerAmplifierEnergyWeapon`).
  */
-export function toEquipmentCategory(
-  category: string,
-  isAmmo: boolean,
-): EquipmentCategory {
-  if (isAmmo) return EquipmentCategory.AMMUNITION;
+export function toEquipmentCategory(category: string): EquipmentCategory {
   switch (category) {
     case 'Energy':
     case EquipmentCategory.ENERGY_WEAPON:

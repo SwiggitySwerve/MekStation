@@ -9,6 +9,7 @@ import { TokenUnitType, VehicleMotionType } from '@/types/gameplay';
 import {
   battleArmorPassengerHostId,
   battleArmorPassengerSlot,
+  formatTokenHex,
 } from './BattleArmorPassengerBadges';
 import { tokenCombatProjectionData } from './UnitTokenForType.state';
 
@@ -268,10 +269,6 @@ function formatVehicleMotionTypeLabel(
     default:
       return null;
   }
-}
-
-function formatTokenHex(hex: IHexCoordinate): string {
-  return `${hex.q},${hex.r}`;
 }
 
 function completeAnimation(movementAnimationId: string | undefined): void {

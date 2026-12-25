@@ -1,5 +1,3 @@
-import { SqliteLinkReader } from '../links/sqliteLinkReader';
-import { SqliteLinkStore } from '../links/sqliteLinkTypes';
 /**
  * Read-only evidence for copied SQLite histories: journal streams with
  * their branches and rewinds, hosted match logs and metadata, and solo
@@ -13,6 +11,8 @@ import { SqliteLinkStore } from '../links/sqliteLinkTypes';
  *
  * @see packages/server/src/services/persistence/cutover/RULES.md (Phase 5)
  */
+import { SqliteLinkReader } from '../links/sqliteLinkReader';
+import { SqliteLinkStore } from '../links/sqliteLinkTypes';
 import { compareText } from '../sqlite/sqliteCanonical';
 import { tally } from '../tally';
 import { digestOf, SqliteHistoryCollector } from './historyCollector';

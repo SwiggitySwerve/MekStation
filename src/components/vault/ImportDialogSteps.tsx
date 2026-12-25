@@ -16,7 +16,6 @@ interface ImportDialogStepsProps {
   preview: BundlePreview | null;
   conflicts: IImportConflict[];
   result: IImportResult | null;
-  importing: boolean;
   fileInputRef: React.RefObject<HTMLInputElement | null>;
   onSelectFile: (file: File) => void | Promise<void>;
   onClearFile: () => void;
@@ -29,7 +28,6 @@ export function ImportDialogSteps({
   preview,
   conflicts,
   result,
-  importing,
   fileInputRef,
   onSelectFile,
   onClearFile,
@@ -48,7 +46,6 @@ export function ImportDialogSteps({
       return preview ? (
         <PreviewStep
           preview={preview}
-          importing={importing}
           onClearFile={onClearFile}
           onImport={onImport}
         />
@@ -126,14 +123,12 @@ function FileSelectionStep({
 
 interface PreviewStepProps {
   preview: BundlePreview;
-  importing: boolean;
   onClearFile: () => void;
   onImport: () => void | Promise<void>;
 }
 
 function PreviewStep({
   preview,
-  importing,
   onClearFile,
   onImport,
 }: PreviewStepProps): React.ReactElement {
@@ -190,13 +185,8 @@ function PreviewStep({
         <Button onClick={onClearFile} className="flex-1">
           Select Different File
         </Button>
-        <Button
-          variant="primary"
-          onClick={onImport}
-          isLoading={importing}
-          className="flex-1"
-        >
-          {importing ? 'Importing...' : 'Import'}
+        <Button variant="primary" onClick={onImport} className="flex-1">
+          Import
         </Button>
       </div>
     </div>

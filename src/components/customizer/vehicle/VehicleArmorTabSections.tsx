@@ -6,6 +6,7 @@ import React, { type InputHTMLAttributes } from 'react';
 
 import { Select } from '@/components/ui/Input';
 import { ArmorTypeEnum } from '@/types/construction/ArmorType';
+import { plural } from '@/utils/formatting/plural';
 
 import type {
   VehicleArmorEditorFigures,
@@ -177,7 +178,7 @@ export function VehicleArmorSummary({
       )}
       {view.hasPoints && wastedPoints > 0 && (
         <p className="mt-2 text-xs text-amber-400">
-          {wastedPoints} points wasted (exceeds maximum)
+          {plural(wastedPoints, 'point')} wasted (exceeds maximum)
         </p>
       )}
       {view.unavailableReason && (

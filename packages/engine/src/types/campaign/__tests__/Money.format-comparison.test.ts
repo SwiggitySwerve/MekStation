@@ -168,55 +168,6 @@ describe('Money', () => {
     });
   });
 
-  describe('isPositiveOrZero', () => {
-    it('should return true for positive amount', () => {
-      const m = new Money(100);
-      expect(m.isPositiveOrZero()).toBe(true);
-    });
-
-    it('should return true for zero', () => {
-      const m = new Money(0);
-      expect(m.isPositiveOrZero()).toBe(true);
-    });
-
-    it('should return false for negative amount', () => {
-      const m = new Money(-100);
-      expect(m.isPositiveOrZero()).toBe(false);
-    });
-  });
-
-  describe('absolute', () => {
-    it('should return same value for positive amount', () => {
-      const m = new Money(100);
-      const result = m.absolute();
-      expect(result.amount).toBe(100);
-    });
-
-    it('should return positive for negative amount', () => {
-      const m = new Money(-100);
-      const result = m.absolute();
-      expect(result.amount).toBe(100);
-    });
-
-    it('should return zero for zero', () => {
-      const m = new Money(0);
-      const result = m.absolute();
-      expect(result.amount).toBe(0);
-    });
-
-    it('should return new Money instance', () => {
-      const m = new Money(-100);
-      const result = m.absolute();
-      expect(result).not.toBe(m);
-    });
-
-    it('should not mutate original Money', () => {
-      const m = new Money(-100);
-      m.absolute();
-      expect(m.amount).toBe(-100);
-    });
-  });
-
   describe('ZERO constant', () => {
     it('should have zero value', () => {
       expect(Money.ZERO.amount).toBe(0);
@@ -291,12 +242,6 @@ describe('Money', () => {
       const m3 = new Money(25);
       const result = m1.add(m2).add(m3);
       expect(result.amount).toBe(175);
-    });
-
-    it('should handle division and multiplication round-trip', () => {
-      const m = new Money(100);
-      const result = m.divide(3).multiply(3);
-      expect(result.amount).toBeCloseTo(100, 1);
     });
   });
 });

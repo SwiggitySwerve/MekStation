@@ -221,68 +221,6 @@ describe('ChangeLogRepository', () => {
     });
   });
 
-  describe('getHistoryForItem', () => {
-    it('should return all changes for an item in ascending order', async () => {
-      const history = [
-        createMockStoredEntry({ version: 1 }),
-        createMockStoredEntry({ version: 2 }),
-        createMockStoredEntry({ version: 3 }),
-      ];
-      mockStatement.all.mockReturnValue(history);
-
-      const result = await repository.getHistoryForItem('unit-123', 'unit');
-
-      expect(mockDb.prepare).toHaveBeenCalledWith(
-        expect.stringContaining('WHERE item_id = ? AND content_type = ?'),
-      );
-      expect(mockDb.prepare).toHaveBeenCalledWith(
-        expect.stringContaining('ORDER BY version ASC'),
-      );
-      expect(result).toHaveLength(3);
-    });
-
-    it('should return empty array for non-existent item', async () => {
-      mockStatement.all.mockReturnValue([]);
-
-      const result = await repository.getHistoryForItem('non-existent', 'unit');
-
-      expect(result).toEqual([]);
-    });
-  });
-
-  describe('pruneOldChanges', () => {
-    it('should delete old synced changes keeping specified count', async () => {
-      mockStatement.run.mockReturnValue({ changes: 50 });
-
-      const result = await repository.pruneOldChanges(1000);
-
-      expect(mockDb.prepare).toHaveBeenCalledWith(
-        expect.stringContaining('DELETE FROM vault_change_log'),
-      );
-      expect(mockDb.prepare).toHaveBeenCalledWith(
-        expect.stringContaining('WHERE synced = 1'),
-      );
-      expect(mockStatement.run).toHaveBeenCalledWith(1000);
-      expect(result).toBe(50);
-    });
-
-    it('should use default keepCount of 1000', async () => {
-      mockStatement.run.mockReturnValue({ changes: 0 });
-
-      await repository.pruneOldChanges();
-
-      expect(mockStatement.run).toHaveBeenCalledWith(1000);
-    });
-
-    it('should return 0 when nothing to prune', async () => {
-      mockStatement.run.mockReturnValue({ changes: 0 });
-
-      const result = await repository.pruneOldChanges(1000);
-
-      expect(result).toBe(0);
-    });
-  });
-
   describe('recordConflict', () => {
     it('should record a sync conflict', async () => {
       mockStatement.run.mockReturnValue({ changes: 1 });

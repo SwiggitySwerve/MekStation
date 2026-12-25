@@ -34,6 +34,7 @@ import { determinePhysicalHitLocation } from '@/utils/gameplay/physicalAttacks';
 import { createLegDamagePSR } from '@/utils/gameplay/pilotingSkillRolls';
 import { hasSPA } from '@/utils/gameplay/spaModifiers';
 import { entryAt } from '@/utils/indexed';
+import { isBattleMechLikeUnitType } from '@/utils/unit/mekUnitTypeTokens';
 
 import { isSmallUnit } from '../infantry/identity';
 import { setOffEmp } from './empPulse';
@@ -100,18 +101,6 @@ const MINE_CLUSTER = 5;
 /** `Minefield.HOVER_WIGE_DETONATION_TARGET` (Minefield.java). */
 const HOVER_WIGE_DETONATION_TARGET = 12;
 
-export function isBattleMechLikeUnitType(
-  unitType: string | undefined,
-): boolean {
-  if (unitType === undefined) return true;
-  const canonical = unitType.toLowerCase().replace(/[^a-z0-9]/g, '');
-  return (
-    canonical === 'battlemech' ||
-    canonical === 'omnimech' ||
-    canonical === 'industrialmech'
-  );
-}
-
 /** A 'Mech on its own damage tables: vehicles and others carry `combatState`. */
 function isMineableMech(unit: IUnitGameState | undefined): boolean {
   return (
@@ -168,19 +157,12 @@ export function enterMinedHex(
     isGroundEntry: entry.isGroundEntry ?? true,
     terrainEntered: entry.terrainEntered,
   });
-  if (!minefield || infantryFlies(unit)) return;
+  // A unit in the air trips nothing (TWGameManager.java:7961-7964).
+  if (!minefield || infantryFlies(unit) || isFlying(unit)) return;
   // Any kind of unit sets an EMP mine off.
   if (minefield.effect === 'emp-effect') {
-    // A unit in the air sets nothing off (MovePathHandler.java:2286-2288).
     if (!minefield.stateMinefield) return;
-    if (unit.isAirborne || isFlyingNative(unit)) return;
-    setOffEmp(
-      host,
-      unit,
-      to,
-      minefield.stateMinefield,
-      isBattleMechLikeUnitType,
-    );
+    setOffEmp(host, unit, to, minefield.stateMinefield);
     return;
   }
   if (hasOwnMineTable(unit)) {
@@ -257,7 +239,6 @@ function enterMinedHexByNative(
   to: IHexCoordinate,
   minefield: RepresentedMinefieldEntry,
 ): void {
-  if (isFlyingNative(unit)) return;
   if (minefield.effect === 'active-ground-suppressed') return;
   const burns = minefield.effect === 'inferno-external-heat';
   const triggered = skimsTheGround(unit)
@@ -332,8 +313,12 @@ function skimsTheGround({ combatState }: IUnitGameState): boolean {
   );
 }
 
-/** A VTOL is flying unless it is recorded as landed; a glider by its altitude. */
-function isFlyingNative(unit: IUnitGameState): boolean {
+/**
+ * A VTOL is flying unless it is recorded as landed; a glider and an AirMek by
+ * their altitude.
+ */
+function isFlying(unit: IUnitGameState): boolean {
+  if (unit.isAirborne || (unit.lamAirMekAltitude ?? 0) > 0) return true;
   if (unit.combatState?.kind === 'proto')
     return (unit.combatState.state.altitude ?? 0) > 0;
   if (unit.combatState?.kind !== 'vehicle') return false;
@@ -484,7 +469,7 @@ function fireVibrabombs(
   fired: Set<string>,
 ): void {
   const unit = host.state().units[unitId];
-  if (!unit || !isMineableMech(unit)) return;
+  if (!unit || !isMineableMech(unit) || isFlying(unit)) return;
   const tonnage = Math.trunc(host.tonnageOf(unitId) ?? Number.NaN);
   if (!Number.isFinite(tonnage)) return;
 
@@ -552,9 +537,8 @@ function vibrabombTargets(
   for (const [id, unit] of Object.entries(state.units)) {
     if (
       unit.destroyed ||
-      unit.isAirborne ||
       !(isMineableMech(unit) || hasOwnMineTable(unit) || isSmallUnit(unit)) ||
-      isFlyingNative(unit) ||
+      isFlying(unit) ||
       infantryFlies(unit) ||
       (id === movingUnitId && !movingUnitInMineHex) ||
       !hexEquals(unit.position, mineCoord)

@@ -8,7 +8,6 @@
 
 import type { IBlkDocument } from '@/types/formats/BlkFormat';
 import type { ISerializedUnit } from '@/types/unit/UnitSerialization';
-import type { IUnitParseResult } from '@/types/unit/UnitTypeHandler';
 
 import { blkEngineCode } from '@/services/conversion/blkEngineIdentity';
 import {
@@ -35,10 +34,7 @@ import { calculateMaxThrust } from '@/utils/construction/aerospace/thrustCalcula
 import { validateSmallCraftSourceLimits } from '@/utils/construction/aerospace/validationRules';
 import { getAerospaceWeightClass } from '@/utils/construction/aerospace/weightClass';
 
-import {
-  AbstractUnitTypeHandler,
-  createFailureResult,
-} from './AbstractUnitTypeHandler';
+import { AbstractUnitTypeHandler } from './AbstractUnitTypeHandler';
 import {
   type UnitFieldParseMessages,
   type UnitValidationMessages,
@@ -303,15 +299,6 @@ export class SmallCraftUnitHandler extends AbstractUnitTypeHandler<ISmallCraft> 
       String(unit.motionType),
       unit.rulesLevel,
     );
-  }
-
-  /**
-   * Deserialize from standard format
-   */
-  deserialize(_serialized: ISerializedUnit): IUnitParseResult<ISmallCraft> {
-    return createFailureResult([
-      'Small Craft deserialization not yet implemented',
-    ]);
   }
 
   /**

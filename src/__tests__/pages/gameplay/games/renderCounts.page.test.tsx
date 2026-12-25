@@ -259,29 +259,15 @@ function hexAheadOfPlayer(): string {
   return `hex-${unit.position.q}-${unit.position.r - 2}`;
 }
 
-/**
- * What the page shows: the map tooltip text, and an FNV-1a hash of the whole
- * page DOM so a run on main and a run on the branch can be compared exactly.
- */
-function pageOutput(): { readonly tooltip: string; readonly domHash: string } {
-  // Random per-run ids (UUIDs, terrain clip ids) are masked.
-  const html = screen
-    .getByTestId('game-session')
-    .outerHTML.replace(/[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}/g, 'uuid')
-    .replace(/terrain-clip-[a-z0-9]+/g, 'terrain-clip');
-  let hash = 0x811c9dc5;
-  for (let i = 0; i < html.length; i++) {
-    hash = Math.imul(hash ^ html.charCodeAt(i), 0x01000193) >>> 0;
-  }
+/** What the page shows: the map tooltip text. */
+function pageOutput(): { readonly tooltip: string } {
   const tooltip = Array.from(
     document.querySelectorAll('[data-testid$="-tooltip"]'),
   )
     .map((node) => node.textContent)
     .join(' | ');
-  return { tooltip, domHash: `${html.length}:${hash.toString(16)}` };
+  return { tooltip };
 }
-
-const results: Record<string, unknown> = {};
 
 beforeEach(() => {
   matchLogStorage.close();
@@ -300,11 +286,6 @@ afterEach(async () => {
   matchLogStorage.close();
 });
 
-afterAll(() => {
-  // eslint-disable-next-line no-console
-  console.log(`P2 render counts ${JSON.stringify(results, null, 2)}`);
-});
-
 describe('play page renders per event and per hover (perf P2)', () => {
   it('(a) renders the page once and only the new log row for one appended event', async () => {
     await mountPage(GamePhase.Movement);
@@ -312,7 +293,6 @@ describe('play page renders per event and per hover (perf P2)', () => {
     act(() => appendEvents(1, 'p2-a'));
     await settle();
     const counts = snapshot();
-    results.appendOneEvent = { ...counts, ...pageOutput() };
     expect(counts).toMatchObject({ commits: 1, page: 1, eventRow: 1 });
   });
 
@@ -320,8 +300,6 @@ describe('play page renders per event and per hover (perf P2)', () => {
     await mountPage(GamePhase.Movement);
     expect(pageOutput().tooltip).toBe('');
     const counts = await hoverHex(hexAheadOfPlayer());
-    const after = pageOutput();
-    results.hoverMovement = { ...counts, ...after };
     // The default tabletop reading shows both available modes for this hex.
     const tooltip = screen.getByTestId('hex-movement-tooltip');
     expect(tooltip.getAttribute('data-tooltip-density')).toBe('compact');
@@ -344,7 +322,6 @@ describe('play page renders per event and per hover (perf P2)', () => {
     await mountPage(GamePhase.WeaponAttack);
     const counts = await hoverHex(hexAheadOfPlayer());
     const after = pageOutput();
-    results.hoverAttack = { ...counts, ...after };
     expect(after.tooltip).toContain('In range');
     expect(counts).toMatchObject({
       commits: 1,
@@ -377,7 +354,6 @@ describe('play page renders per event and per hover (perf P2)', () => {
         appendCommits: append.commits,
         hoverRowRenders: hover.eventRow,
       };
-      results[`log${total}`] = row;
       // The drawer fills its CSS viewport. Without layout measurements in
       // jsdom, the window starts at the 240px estimate from GameplayEventLogSlot.
       const drawer = screen.getByTestId('event-log-drawer');

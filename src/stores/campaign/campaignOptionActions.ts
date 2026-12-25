@@ -14,16 +14,13 @@ import {
 
 import type { ICommandActionResult } from './campaignCommandActions';
 
+import { hostChoiceRefusal } from './hostChoiceRefusal';
 import { useCampaignPersistenceStore } from './useCampaignPersistenceStore';
 import { useCampaignStore as getCampaignStore } from './useCampaignStore';
 
 /** Options decide what is charged and paid, so only the owner sets them. */
 export function optionChangeRefusal(campaign: ICampaign): string | undefined {
-  if (campaign.coopSession?.mode === 'guest')
-    return 'Only the host can change the options.';
-  return getCampaignStore().getState().dayAdvanceInFlight
-    ? 'Wait for the campaign clock to finish advancing.'
-    : undefined;
+  return hostChoiceRefusal(campaign, 'Only the host can change the options.');
 }
 
 /** `id` is a field of the Options page: an option's key, or one of its parts. */

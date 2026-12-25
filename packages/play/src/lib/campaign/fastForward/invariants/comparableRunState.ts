@@ -11,26 +11,19 @@
  * suites compare on the literal same field set by construction, rather
  * than risking two hand-rolled comparisons drifting apart.
  *
- * Identifier hygiene (design R3 + the matchId finding made during
- * authoring): three kinds of identifiers are NEVER safe to compare
- * literally across two independent runs and are deliberately excluded
- * from every field below:
+ * Identifier hygiene (design R3): these identifiers are not safe to compare
+ * literally between a fast-forward run and the live-equivalent one, and are
+ * deliberately excluded from every field below:
  *  - wall-clock-bearing fields (design's documented exclusion list) —
  *    transaction ids (`tx-contract-close-<contractId>-<nowIso>`,
  *    `contractClosure.ts:44`) and repair-ticket `createdAt`/`updatedAt`.
- *  - `ICombatOutcome.matchId` (`session.id`) — `createGameSession`
- *    (`gameSessionCore.ts:103`) stamps `uuidv4()` when no `options.id` is
- *    supplied, and `GameEngine.runToCompletion` never supplies one, so
- *    `matchId` is cryptographically random, not seed-derived. Battles are
- *    therefore correlated across runs by `scenarioId` (deterministic —
- *    `buildScenarioId`, `scenarioGenerationProcessor.ts:149-156`), never
+ *  - `ICombatOutcome.matchId` (`session.id`) — random unless the caller of
+ *    `GameEngine.runToCompletion` names the battle, as the fast-forward
+ *    runner does and the live-equivalent run does not. Battles are
+ *    correlated by `scenarioId` (deterministic — `buildScenarioId`), never
  *    by `matchId`.
- *  - SQLite `PilotRepository` ids (`pilot-${uuidv4()}`,
- *    `PilotRepository.ts:98`) — `ensureRealPilotIds`
- *    (`fastForwardCombatRunner.ts`) mints a fresh random SQLite pilot id
- *    per run, so two runs' roster entries for "the same" fixture pilot
- *    have DIFFERENT `pilotId` strings. XP counters are therefore
- *    correlated by the STABLE roster-projection `unitId`
+ *  - SQLite `PilotRepository` ids — the live-equivalent run stores its
+ *    pilots under random ids. XP counters are correlated by the STABLE roster-projection `unitId`
  *    (`ff-roster-unit-N`, fixed by the fixture), resolving each run's
  *    CURRENT `pilotId` for that unit at snapshot time rather than
  *    comparing `pilotId` literals.

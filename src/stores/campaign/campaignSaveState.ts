@@ -15,6 +15,7 @@ import type {
   ICampaignSaveConflict,
   ICampaignSaveContext,
   ICampaignSaveRefusal,
+  IFailedLoadAnswer,
   IRecordAdoption,
 } from './campaignSaveState.types';
 
@@ -76,10 +77,14 @@ function savedPosture(): Extract<CampaignSavePosture, { saveState: 'saved' }> {
   };
 }
 
+/** The error message when the server does not have the campaign. */
+export const CAMPAIGN_NOT_FOUND = 'campaign not found';
+
 function errorPosture(
   errorMessage: string,
   saveRefusal: ICampaignSaveRefusal | null,
   retriesFailedSave = false,
+  failedLoad?: IFailedLoadAnswer,
 ): Extract<CampaignSavePosture, { saveState: 'error' }> {
   return {
     saveState: 'error',
@@ -88,6 +93,7 @@ function errorPosture(
     saveConflict: null,
     saveRefusal,
     retriesFailedSave,
+    failedLoad,
   };
 }
 
@@ -142,6 +148,7 @@ function withContextPatch(
           state.errorMessage,
           state.saveRefusal,
           state.retriesFailedSave,
+          state.failedLoad,
         ),
       };
     case 'conflict':
@@ -273,7 +280,7 @@ export function reduceCampaignSaveState(
     case 'operation-failed':
       return {
         ...contextOf(state),
-        ...errorPosture(event.message, null, event.retries),
+        ...errorPosture(event.message, null, event.retries, event.failedLoad),
       };
     case 'record-missing':
       return event.adoptable
@@ -284,7 +291,7 @@ export function reduceCampaignSaveState(
           }
         : {
             ...contextOf(state),
-            ...errorPosture('campaign not found', null),
+            ...errorPosture(CAMPAIGN_NOT_FOUND, null),
           };
     case 'record-loaded': {
       const loaded = acknowledgedClean(state, event, {
@@ -347,10 +354,6 @@ export function reduceCampaignSaveState(
         editSeq: state.editSeq + 1,
         campaignId: state.campaignId ?? event.liveCampaignId,
       });
-    case 'error-cleared':
-      return state.saveState === 'error'
-        ? { ...contextOf(state), ...idlePosture() }
-        : state;
     case 'launch-conflict-reported':
       return withContextPatch(state, { launchConflict: event.conflict });
     case 'launch-conflict-cleared':

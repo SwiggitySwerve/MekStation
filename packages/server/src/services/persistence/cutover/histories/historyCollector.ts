@@ -23,6 +23,11 @@ function severityOf(code: SqliteHistoryIssueCode): SqliteHistorySeverity {
     : SqliteHistorySeverity.Blocking;
 }
 
+/** Only the error class: owner messages can quote stored content. */
+export function refusedBy(error: unknown): string {
+  return error instanceof Error ? error.name : typeof error;
+}
+
 /** An owner's refusal, by class and message. Owners name ids, not content. */
 export function refusal(error: unknown): string {
   if (error instanceof Error) return `${error.name}: ${error.message}`;

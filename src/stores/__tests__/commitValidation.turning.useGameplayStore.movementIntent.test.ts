@@ -5,6 +5,7 @@ import {
   selectBudgetOptions,
   setFinalFacingReducer,
 } from '@/lib/battle-session/planning/movementIntent';
+import { finalFacingTurningMpCost } from '@/lib/battle-session/planning/movementIntentRoutes';
 import { type ILocomotionLeg } from '@/types/gameplay';
 import { hexDistance, hexEquals } from '@/utils/gameplay/hexMath';
 import {
@@ -20,10 +21,7 @@ import {
   validateCommittedMovement,
   type IHexCoordinate,
 } from '@/utils/gameplay/movement/__tests__/reachable.test-helpers';
-import {
-  calculateFinalFacingTurningMpCost,
-  facingForPathEnd,
-} from '@/utils/gameplay/movement/eventPath';
+import { facingForPathEnd } from '@/utils/gameplay/movement/eventPath';
 import { routeLeg } from '@/utils/gameplay/movement/intentRouting';
 
 describe('Lock In agrees with the projection on its own cheapest path', () => {
@@ -65,20 +63,18 @@ describe('Lock In agrees with the projection on its own cheapest path', () => {
         modes: readonly MovementType[],
       ): number => {
         const path = [unit.position, ...leg.path];
-        const facingMp = calculateFinalFacingTurningMpCost({
-          path,
-          fromFacing: unit.facing,
-          toFacing: finalFacing,
-        });
-        const intent = setFinalFacingReducer(
-          appendWaypointReducer(
-            resetCompositionReducer(),
-            leg,
-            facingForPathEnd(path, unit.facing),
-          ),
-          finalFacing,
-          facingMp,
+        const composed = appendWaypointReducer(
+          resetCompositionReducer(),
+          leg,
+          facingForPathEnd(path, unit.facing),
         );
+        const facingMp = finalFacingTurningMpCost(
+          composed,
+          unit,
+          capability,
+          finalFacing,
+        );
+        const intent = setFinalFacingReducer(composed, finalFacing, facingMp);
         const budgets = selectBudgetOptions(intent, {
           capability,
           currentHeat: 0,

@@ -29,7 +29,7 @@ export class SqliteLinkCollector {
   readonly links: ISqliteLink[] = [];
   readonly findings: ISqliteLinkFinding[] = [];
 
-  link(request: ILinkRequest): SqliteLinkStatus {
+  link(request: ILinkRequest): void {
     const { targets, required } = request;
     const status =
       request.checked === false
@@ -65,7 +65,6 @@ export class SqliteLinkCollector {
         `${request.kind}: ${request.field} names ${request.targetId}, which ${targets.length} records hold`,
       );
     }
-    return status;
   }
 
   finding(

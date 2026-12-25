@@ -15,7 +15,6 @@ import {
   storeCoopCampaignToken,
   readCoopCampaignToken,
 } from '@/lib/campaign/coop/coopCampaignAuthTokenStore';
-import { _resetActiveCoopHosts } from '@/lib/campaign/coop/coopHostRegistry';
 import { aggregateSalvageCandidates } from '@/lib/campaign/salvage/salvageEngine';
 import {
   _resetCampaignHostRegistry,
@@ -165,7 +164,6 @@ afterEach(() => {
   useCampaignRosterStore.getState().reset();
   global.fetch = originalFetch;
   _resetCampaignHostRegistry();
-  _resetActiveCoopHosts();
 });
 
 async function seed(coop = false): Promise<ICampaign> {

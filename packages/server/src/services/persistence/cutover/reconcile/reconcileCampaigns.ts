@@ -12,6 +12,7 @@ import {
 import { hashState } from '@/utils/events/hashUtils';
 
 import { type ICampaignIdentity } from '../links';
+import { indexBy } from '../links/sqliteLinkCollector';
 import { text } from '../links/sqliteLinkReader';
 import { compareText } from '../sqlite/sqliteCanonical';
 import {
@@ -256,11 +257,9 @@ export function joinCampaigns(ctx: IJoinContext): ICampaignJoin[] {
   const identities = new Map(
     ctx.sqlite.campaigns.map((c) => [c.campaignId, c]),
   );
-  const bodies = new Map<string, IBrowserInventoryItem[]>();
-  for (const item of ctx.inventory.items) {
-    if (!BODY_PATHS.has(item.kind) || !item.id) continue;
-    bodies.set(item.id, [...(bodies.get(item.id) ?? []), item]);
-  }
+  const bodies = indexBy(ctx.inventory.items, (item) =>
+    BODY_PATHS.has(item.kind) && item.id ? item.id : null,
+  );
   const joins = [...bodies]
     .sort(([a], [b]) => compareText(a, b))
     .map(([id, items]) => joinCampaign(ctx, id, items, identities.get(id)));

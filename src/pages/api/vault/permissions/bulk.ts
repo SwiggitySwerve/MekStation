@@ -127,7 +127,8 @@ export default async function handler(
       case 'share_items_with_contact':
         return handleShareItemsWithContact(body, res, vaultService);
       case 'share_folder_contents':
-        return handleShareFolderContents(body, res, vaultService);
+        // Awaited so a refused folder grant reaches the catch below.
+        return await handleShareFolderContents(body, res, vaultService);
       case 'share_category_with_contacts':
         return handleShareCategoryWithContacts(body, res, vaultService);
       case 'revoke_all_for_contact':

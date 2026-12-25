@@ -5,29 +5,35 @@ import type {
   IPermissionGrant,
 } from '@/types/vault';
 
-import type { PermissionService } from './PermissionService';
+import type {
+  IGrantPermissionOptions,
+  PermissionService,
+} from './PermissionService';
 import type { VaultFolderRepository } from './VaultFolderRepository';
 
 import { getContactRepository } from './ContactRepository';
 
-/** Grants under the contact's nickname, display name or, unknown, their code. */
+/**
+ * Grant a scope to a friend code, under the contact's own name if known.
+ * Throws the reason when the service refuses the grant.
+ */
 async function grantToContact(
   permissionService: PermissionService,
-  contactFriendCode: string,
-  grant: Omit<
-    Parameters<PermissionService['grant']>[0],
-    'granteeId' | 'granteeName'
+  friendCode: string,
+  level: PermissionLevel,
+  scope: Pick<
+    IGrantPermissionOptions,
+    'scopeType' | 'scopeId' | 'scopeCategory'
   >,
 ): Promise<void> {
-  const contact =
-    await getContactRepository().getByFriendCode(contactFriendCode);
-  await permissionService.grant({
-    ...grant,
-    granteeId: contactFriendCode,
-    granteeName: contact
-      ? contact.nickname || contact.displayName
-      : contactFriendCode,
+  const contact = await getContactRepository().getByFriendCode(friendCode);
+  const result = await permissionService.grant({
+    granteeId: friendCode,
+    granteeName: contact ? contact.nickname || contact.displayName : friendCode,
+    ...scope,
+    level,
   });
+  if (!result.success) throw new Error(result.error);
 }
 
 export async function shareFolderWithContact(
@@ -37,13 +43,11 @@ export async function shareFolderWithContact(
   contactFriendCode: string,
   level: PermissionLevel,
 ): Promise<boolean> {
-  await folderRepo.setFolderShared(folderId, true);
-
-  await grantToContact(permissionService, contactFriendCode, {
+  await grantToContact(permissionService, contactFriendCode, level, {
     scopeType: 'folder',
     scopeId: folderId,
-    level,
   });
+  await folderRepo.setFolderShared(folderId, true);
 
   return true;
 }
@@ -55,10 +59,9 @@ export async function shareItemWithContact(
   contactFriendCode: string,
   level: PermissionLevel,
 ): Promise<boolean> {
-  await grantToContact(permissionService, contactFriendCode, {
+  await grantToContact(permissionService, contactFriendCode, level, {
     scopeType: 'item',
     scopeId: `${itemType}:${itemId}`,
-    level,
   });
 
   return true;
@@ -70,10 +73,9 @@ export async function shareCategoryWithContact(
   contactFriendCode: string,
   level: PermissionLevel,
 ): Promise<boolean> {
-  await grantToContact(permissionService, contactFriendCode, {
+  await grantToContact(permissionService, contactFriendCode, level, {
     scopeType: 'category',
     scopeCategory: category,
-    level,
   });
 
   return true;

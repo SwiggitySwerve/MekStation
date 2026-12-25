@@ -18,6 +18,10 @@ import {
   GameSide,
   MovementType,
 } from '@/types/gameplay';
+import {
+  mountFacingsAfter,
+  mountOrders,
+} from '@/utils/gameplay/directionalTorsoMounts';
 import { equipmentOrders } from '@/utils/gameplay/equipmentSwitch';
 import {
   attackerArcContextFromToken,
@@ -123,6 +127,31 @@ describe('a directional torso mount', () => {
   it('turns any hexside on a four-legged unit, and is not offered without the quirk', () => {
     expect(turns(turnedAway(unit(BARGHEST)))).toHaveLength(5);
     expect(turns(turnedAway(plain(BARGHEST)))).toEqual([]);
+  });
+
+  it('turns straight back to the front beside a weapon that only turns two ways', () => {
+    const slot = (slotIndex: number, weaponId: string) => ({
+      slotIndex,
+      componentType: 'weapon' as const,
+      componentName: 'Medium Laser',
+      weaponId,
+      destroyed: false,
+    });
+    const quad = {
+      isQuad: true,
+      criticalSlotManifest: {
+        left_torso: [slot(0, 'two-way'), slot(1, 'all-round')],
+      },
+      weaponQuirks: {
+        'two-way': ['direct_torso_mount'],
+        'all-round': ['direct_torso_mount_quad'],
+      },
+    };
+    const mountFacings = mountFacingsAfter(quad, 'mount:left_torso:1', true);
+    expect(mountFacings).toEqual({ 'all-round': 1 });
+    expect(
+      mountOrders({ ...quad, mountFacings }, []).map((o) => o.weaponId),
+    ).toEqual([0, 2, 3, 4, 5].map((facing) => `mount:left_torso:${facing}`));
   });
 
   it('turns front or rear only for a weapon quirk on two legs', () => {

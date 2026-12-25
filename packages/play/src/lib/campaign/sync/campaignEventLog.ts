@@ -121,17 +121,3 @@ export class CampaignEventLog {
     return verdict.state;
   }
 }
-
-/**
- * Module-level convenience wrapper around an `ICampaignEventStore`,
- * mirroring the `IMatchStore.getEvents` free-function shape. Exposed so
- * the sync-session resync path can read a tail without holding a
- * `CampaignEventLog` instance.
- */
-export async function getCampaignEvents(
-  store: ICampaignEventStore,
-  campaignId: string,
-  fromSeq = 0,
-): Promise<readonly ICampaignEvent[]> {
-  return store.getEvents(campaignId, fromSeq);
-}

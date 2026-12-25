@@ -17,7 +17,6 @@ import { getNodeCanonicalUnitService } from '@/services/units/NodeCanonicalUnitS
 import { GamePhase, GameSide, MovementType } from '@/types/gameplay';
 import { canAdvancePhase } from '@/utils/gameplay/gameSession';
 import { getActivePhaseUnitId } from '@/utils/gameplay/gameSessionActivation';
-import { generateGameLog } from '@/utils/gameplay/gameSessionReplay';
 import { pendingInitiativeWinner } from '@/utils/gameplay/turnSequence';
 
 it('exposes the raw pre-existing stamp residue while actual display, activation and command digests agree', async () => {
@@ -126,7 +125,6 @@ it('exposes the raw pre-existing stamp residue while actual display, activation 
     expect(replay.events.map((event) => formatEvent(event))).toEqual(
       live.events.map((event) => formatEvent(event)),
     );
-    expect(generateGameLog(replay)).toBe(generateGameLog(live));
     expect(getActivePhaseUnitId(replay)).toBe(getActivePhaseUnitId(live));
     expect(canAdvancePhase(replay)).toBe(canAdvancePhase(live));
     expect(digestCommandPostState(replay)).toBe(digestCommandPostState(live));

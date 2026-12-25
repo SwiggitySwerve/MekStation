@@ -10,6 +10,8 @@
 // first (both run, whatever the first one's result). `wait` blocks until the
 // check has finished, prints its output and exits with its exit code. A check
 // that was never started, or does not finish in time, fails its wait.
+// GitHub reads a step's summary file when that step ends, so a background check
+// gets a summary file of its own, and `wait` adds it to the waiting step's.
 // State lives in $BACKGROUND_STEP_DIR (default $RUNNER_TEMP/background-steps).
 
 import { spawn } from 'node:child_process';
@@ -34,6 +36,7 @@ function files(dir, name) {
     log: path.join(dir, `${name}.log`),
     rc: path.join(dir, `${name}.rc`),
     started: path.join(dir, `${name}.started`),
+    summary: path.join(dir, `${name}.summary`),
   };
 }
 
@@ -56,6 +59,7 @@ export function start(name, command, { after, dir = stateDir() } = {}) {
   fs.writeFileSync(own.started, `${new Date().toISOString()}\n${command}\n`);
   const child = spawn('bash', ['-c', script], {
     detached: true,
+    env: { ...process.env, GITHUB_STEP_SUMMARY: own.summary },
     stdio: 'ignore',
   });
   child.unref();
@@ -72,6 +76,7 @@ export async function wait(
     dir = stateDir(),
     out = process.stdout,
     pollMs = 500,
+    summary = process.env.GITHUB_STEP_SUMMARY,
   } = {},
 ) {
   const own = files(dir, name);
@@ -91,6 +96,8 @@ export async function wait(
     await sleep(pollMs);
   }
   if (fs.existsSync(own.log)) out.write(fs.readFileSync(own.log, 'utf8'));
+  if (summary && fs.existsSync(own.summary))
+    fs.appendFileSync(summary, fs.readFileSync(own.summary));
   const code = Number.parseInt(fs.readFileSync(own.rc, 'utf8').trim(), 10);
   return Number.isInteger(code) ? code : 1;
 }

@@ -54,10 +54,6 @@ function generateLifeEventId(): string {
   return `life-evt-${Date.now()}-${++lifeEventCounter}`;
 }
 
-export function _resetLifeEventCounter(): void {
-  lifeEventCounter = 0;
-}
-
 /**
  * The life events of a day: one for each calendar celebration (New Year's,
  * Commander's Day, Freedom Day, Winter Holiday) that falls on it.

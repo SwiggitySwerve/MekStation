@@ -17,6 +17,7 @@ import { CampaignPilotStatus } from '@/types/campaign/CampaignPilotStatus';
 import { CampaignPersonnelRole } from '@/types/campaign/enums/CampaignPersonnelRole';
 
 import { CrewAssignmentPanel } from '../CrewAssignmentPanel';
+import { PersonnelSidePanel } from '../PersonnelSidePanel';
 import { UnitPilotPicker } from '../UnitPilotPicker';
 
 const roster = () => useCampaignRosterStore.getState();
@@ -245,4 +246,25 @@ it('crews a vehicle: a second seat, the driver first, and taking one out', () =>
     expect.not.objectContaining({ assignedUnitId: 'tank' }),
     expect.not.objectContaining({ assignedUnitId: 'tank' }),
   ]);
+});
+
+it("drops one person's refusal when the side panel shows the next", () => {
+  addUnit('one');
+  roster().applyPilotPatches(
+    new Map([['ann', { status: CampaignPilotStatus.Wounded }]]),
+  );
+  const panel = (pilotId: string) => (
+    <PersonnelSidePanel pilotId={pilotId} isOpen onClose={jest.fn()} />
+  );
+  const { rerender } = render(panel('ann'));
+  fireEvent.click(screen.getByRole('tab', { name: 'Assignment' }));
+  fireEvent.click(screen.getByTestId('assign-button-one'));
+  expect(screen.getByRole('alert')).toHaveTextContent('ann cannot deploy.');
+
+  rerender(panel('bo'));
+  expect(screen.getByRole('tab', { name: 'Assignment' })).toHaveAttribute(
+    'aria-selected',
+    'true',
+  );
+  expect(screen.queryByText('ann cannot deploy.')).not.toBeInTheDocument();
 });

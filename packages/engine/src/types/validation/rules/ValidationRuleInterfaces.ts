@@ -23,9 +23,6 @@ export enum ValidationCategory {
  * Validation options
  */
 export interface IValidationOptions {
-  readonly strictMode?: boolean;
-  readonly includeWarnings?: boolean;
-  readonly includeInfos?: boolean;
   readonly categories?: ValidationCategory[];
   readonly skipRules?: string[];
   readonly maxErrors?: number;

@@ -46,9 +46,6 @@ export interface DesktopSettingsDialogState {
   readonly handleClose: () => void;
   readonly handleReset: () => Promise<void>;
   readonly handleSave: () => Promise<void>;
-  readonly handleSelectDirectory: (
-    key: 'defaultSaveDirectory' | 'dataDirectory',
-  ) => Promise<void>;
 }
 
 export function useDesktopSettingsDialogState({
@@ -350,22 +347,6 @@ export function useDesktopSettingsDialogState({
     }
   }, [decision, invalidateDecision, refreshDraft]);
 
-  const handleSelectDirectory = useCallback(
-    async (key: 'defaultSaveDirectory' | 'dataDirectory') => {
-      if (!api) return;
-
-      try {
-        const result = await api.selectDirectory();
-        if (!result.canceled && result.filePaths.length > 0) {
-          updateLocalSetting(key, result.filePaths[0]);
-        }
-      } catch (error) {
-        logger.error('Failed to select directory:', error);
-      }
-    },
-    [api, updateLocalSetting],
-  );
-
   return {
     api,
     activeTab,
@@ -385,6 +366,5 @@ export function useDesktopSettingsDialogState({
     handleClose,
     handleReset,
     handleSave,
-    handleSelectDirectory,
   };
 }

@@ -33,6 +33,7 @@ import {
 } from '@/lib/replay-library/eventMetadata';
 import { GameSide, ReplaySource, type IGameEvent } from '@/types/gameplay';
 
+import { replayLibraryRoot } from './libraryRoot';
 import { shouldPersistToDisk } from './shouldPersistToDisk';
 
 /**
@@ -52,7 +53,7 @@ export interface IPersistQuickGameInput {
   /**
    * Optional override for the working directory. Tests inject a
    * tmpdir; production callers omit and we fall back to
-   * `process.cwd()`. Browser callers SHOULD pass `undefined` so the
+   * `replayLibraryRoot()`. Browser callers SHOULD pass `undefined` so the
    * `typeof window` branch fires before any `process` access.
    */
   readonly cwd?: string;
@@ -177,7 +178,7 @@ export async function persistQuickGame(
 
   const stampedEvents = stampQuickReplaySource(input.events, input.bvTotal);
   const partitionDir = path.resolve(
-    input.cwd ?? process.cwd(),
+    replayLibraryRoot(input.cwd),
     'simulation-reports',
     'quick',
   );

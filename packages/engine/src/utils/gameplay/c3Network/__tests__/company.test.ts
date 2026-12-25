@@ -322,6 +322,30 @@ describe('a company under fire', () => {
     );
   });
 
+  it('keeps a C3i network of the peers that are left', () => {
+    const peers = ['p1', 'p2', 'p3'].map((id) => unit(id, 'c3i'));
+    const all = Object.fromEntries(peers.map((each) => [each.id, each]));
+    const first = assignC3Network(all, { networks: [] }, 'p1', 'p2');
+    if ('refusal' in first) throw new Error(first.refusal);
+    const three = assignC3Network(all, first.state, 'p3', 'p1');
+    if ('refusal' in three) throw new Error(three.refusal);
+    const left = (...dead: string[]) =>
+      members(
+        hydrateC3NetworkStateFromGameState({
+          units: Object.fromEntries(
+            peers.map((each) => [
+              each.id,
+              { ...each, destroyed: dead.includes(each.id) },
+            ]),
+          ),
+          c3Network: three.state,
+        } as unknown as IGameState)!,
+      );
+
+    expect(left('p1')).toHaveLength(1);
+    expect(left('p1', 'p2')).toEqual([]);
+  });
+
   it('leaves the lances working when the head is destroyed', () => {
     const state = battle(
       spread({ hq: { destroyed: true }, a1: at(8), a2: at(2), b1: at(1) }),

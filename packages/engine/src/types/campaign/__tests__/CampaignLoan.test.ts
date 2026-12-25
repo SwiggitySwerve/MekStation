@@ -9,7 +9,6 @@ import {
   computeDailyRepayment,
   computeTotalRepayable,
   createCampaignLoan,
-  isCampaignLoan,
 } from '../CampaignLoan';
 
 describe('CampaignLoan math', () => {
@@ -42,24 +41,5 @@ describe('createCampaignLoan', () => {
     expect(loan.dailyRepayment).toBeCloseTo(11_000);
     expect(loan.status).toBe('active');
     expect(loan.principal).toBe(1_000_000);
-  });
-});
-
-describe('isCampaignLoan', () => {
-  it('accepts a well-formed loan', () => {
-    const loan = createCampaignLoan({
-      id: 'loan-1',
-      principal: 100_000,
-      interestRate: 0.05,
-      termDays: 50,
-      takenOnDate: '3025-01-01T00:00:00.000Z',
-    });
-    expect(isCampaignLoan(loan)).toBe(true);
-  });
-
-  it('rejects a non-loan value', () => {
-    expect(isCampaignLoan(null)).toBe(false);
-    expect(isCampaignLoan({ id: 'x' })).toBe(false);
-    expect(isCampaignLoan({ ...{}, status: 'bad' })).toBe(false);
   });
 });

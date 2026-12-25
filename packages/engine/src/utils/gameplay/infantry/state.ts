@@ -187,14 +187,8 @@ export function createInfantryCombatState(
  */
 export function createInfantryCombatStateFromUnit(
   unit: IInfantry,
-  overrides?: {
-    readonly fieldGunCrew?: number;
-    readonly fieldGunAmmo?: number;
-  },
 ): IInfantryCombatState {
   const gun = unit.fieldGuns[0];
-  const crew = overrides?.fieldGunCrew ?? gun?.crew ?? 0;
-  const ammo = overrides?.fieldGunAmmo ?? (gun !== undefined ? 10 : 0);
   const created = createInfantryCombatState({
     startingTroopers: unit.platoonStrength,
     mechanized: MECHANIZED_MOTION.has(unit.motionType),
@@ -206,8 +200,8 @@ export function createInfantryCombatStateFromUnit(
     mountainTroops: unit.isMountainTroops ? true : undefined,
     motion: SPECIAL_MOTION[unit.motionType],
     damagePerTrooper: unit.damagePerTrooper,
-    fieldGunCrew: crew,
-    fieldGunAmmo: ammo,
+    fieldGunCrew: gun?.crew,
+    fieldGunAmmo: gun && 10,
   });
   return {
     ...created,

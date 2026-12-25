@@ -1,15 +1,10 @@
-import { RangeBracket, MovementType, PSRTrigger } from '@/types/gameplay';
-import { IAttackerState, ITargetState } from '@/types/gameplay';
+import { MovementType } from '@/types/gameplay';
 
 import {
   UNIT_QUIRK_IDS,
   WEAPON_QUIRK_IDS,
-  calculateTargetingQuirkModifier,
-  hasLowProfile,
-  calculatePilotingQuirkPSRModifier,
   getBattleFistPunchToHitModifier,
   hasNoArms,
-  isLowArmsRestricted,
   calculateInitiativeQuirkModifier,
   calculateSensorGhostsModifier,
   calculateMultiTracModifier,
@@ -21,15 +16,7 @@ import {
   getWeaponCoolingHeatModifier,
   getWeaponQuirks,
   parseWeaponQuirksFromMTF,
-  parseWeaponQuirksFromBLK,
-  calculateAttackerQuirkModifiers,
-  getQuirkCatalogSize,
-  getQuirksForPipeline,
-  getQuirksByCategory,
-  hasQuirk,
-  QUIRK_CATALOG,
 } from '../quirkModifiers';
-import { calculateToHit } from '../toHit';
 
 // =============================================================================
 // Targeting Quirks (Task 12.3)
@@ -72,16 +59,6 @@ describe('Physical Quirks', () => {
   it('No Arms: prevents punching', () => {
     expect(hasNoArms([UNIT_QUIRK_IDS.NO_ARMS])).toBe(true);
     expect(hasNoArms([])).toBe(false);
-  });
-
-  it('Low Arms: stays no-op until a source-backed combat resolver exists', () => {
-    expect(isLowArmsRestricted([UNIT_QUIRK_IDS.LOW_ARMS], 1)).toBe(false);
-    expect(isLowArmsRestricted([UNIT_QUIRK_IDS.LOW_ARMS], 0)).toBe(false);
-    expect(isLowArmsRestricted([UNIT_QUIRK_IDS.LOW_ARMS], -1)).toBe(false);
-  });
-
-  it('Low Arms: no restriction without quirk', () => {
-    expect(isLowArmsRestricted([], 1)).toBe(false);
   });
 });
 

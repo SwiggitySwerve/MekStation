@@ -63,54 +63,6 @@ export interface IForce {
 }
 
 /**
- * Get all parent forces up to root
- *
- * Traverses up the force hierarchy from the given force to the root,
- * collecting all parent forces along the way.
- *
- * @param force - Starting force
- * @param forceMap - Map of all forces by ID
- * @returns Array of parent forces (immediate parent first, root last)
- *
- * @example
- * ```typescript
- * // Lance → Company → Battalion
- * const parents = getAllParents(lance, forceMap);
- * // Returns: [company, battalion]
- * ```
- */
-export function getAllParents(
-  force: IForce,
-  forceMap: Map<string, IForce>,
-): IForce[] {
-  const parents: IForce[] = [];
-  let currentForce = force;
-
-  // Prevent infinite loops with visited set
-  const visited = new Set<string>([force.id]);
-
-  while (currentForce.parentForceId) {
-    const parent = forceMap.get(currentForce.parentForceId);
-
-    if (!parent) {
-      // Parent not found in map, stop traversal
-      break;
-    }
-
-    if (visited.has(parent.id)) {
-      // Circular reference detected, stop traversal
-      break;
-    }
-
-    parents.push(parent);
-    visited.add(parent.id);
-    currentForce = parent;
-  }
-
-  return parents;
-}
-
-/**
  * Get all sub-forces recursively
  *
  * Traverses down the force hierarchy from the given force,
@@ -197,34 +149,4 @@ export function getAllUnits(
   }
 
   return unitIds;
-}
-
-/**
- * Get hierarchical name "Lance 1, Company A, Battalion 3"
- *
- * Builds a full hierarchical name by traversing up the force tree
- * and joining force names with commas.
- *
- * @param force - Starting force
- * @param forceMap - Map of all forces by ID
- * @returns Full hierarchical name (child → parent → grandparent)
- *
- * @example
- * ```typescript
- * const fullName = getFullName(lance, forceMap);
- * // Returns: "Alpha Lance, 1st Company, 3rd Battalion"
- * ```
- */
-export function getFullName(
-  force: IForce,
-  forceMap: Map<string, IForce>,
-): string {
-  const names: string[] = [force.name];
-
-  const parents = getAllParents(force, forceMap);
-  for (const parent of parents) {
-    names.push(parent.name);
-  }
-
-  return names.join(', ');
 }

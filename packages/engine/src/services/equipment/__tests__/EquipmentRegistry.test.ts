@@ -189,35 +189,21 @@ describe('EquipmentRegistry', () => {
     expect(registry.lookup('Laser').alternateIds).toEqual(laser);
   });
 
-  it('should get registry statistics', async () => {
+  it('should look up a weapon by ID', async () => {
     const registry = getEquipmentRegistry();
     await registry.initialize();
 
-    const stats = registry.getStats();
+    const weapon = registry.lookup('medium-laser').equipment;
 
-    expect(stats.weapons).toBe(3);
-    expect(stats.ammunition).toBe(1);
-    expect(stats.electronics).toBe(1);
-    expect(stats.miscellaneous).toBe(2);
-  });
-
-  it('should get weapon by ID', async () => {
-    const registry = getEquipmentRegistry();
-    await registry.initialize();
-
-    const weapon = registry.getWeapon('medium-laser');
-
-    expect(weapon).toBeDefined();
     expect(weapon?.name).toBe('Medium Laser');
   });
 
-  it('should get ammunition by ID', async () => {
+  it('should look up ammunition by ID', async () => {
     const registry = getEquipmentRegistry();
     await registry.initialize();
 
-    const ammo = registry.getAmmunition('ac-5-ammo');
+    const ammo = registry.lookup('ac-5-ammo').equipment;
 
-    expect(ammo).toBeDefined();
     expect(ammo?.name).toBe('AC/5 Ammo');
   });
 
@@ -225,7 +211,7 @@ describe('EquipmentRegistry', () => {
     const registry = getEquipmentRegistry();
     await registry.initialize();
 
-    const id = registry.resolveEquipmentName('Medium Laser');
+    const id = registry.lookup('Medium Laser').equipment?.id;
 
     expect(id).toBe('medium-laser');
   });
@@ -234,9 +220,10 @@ describe('EquipmentRegistry', () => {
     const registry = getEquipmentRegistry();
     await registry.initialize();
 
-    const id = registry.resolveEquipmentName('Unknown Weapon');
+    const result = registry.lookup('Unknown Weapon');
 
-    expect(id).toBeNull();
+    expect(result.found).toBe(false);
+    expect(result.equipment).toBeNull();
   });
 
   it('should reset registry', async () => {

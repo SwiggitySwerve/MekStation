@@ -134,13 +134,7 @@ export function staffTraining(
     step < SUPPORT_SKILL_LEVEL[level];
     step++
   )
-    cost += getSkillImprovementCostWithTraits(
-      skill,
-      step,
-      entry,
-      null,
-      options,
-    );
+    cost += getSkillImprovementCostWithTraits(skill, step, entry);
   return {
     level,
     cost: Math.max(1, Math.round(cost * (options.xpCostMultiplier ?? 1))),

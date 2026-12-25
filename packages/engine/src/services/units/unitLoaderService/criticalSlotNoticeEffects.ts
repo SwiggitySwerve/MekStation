@@ -326,19 +326,16 @@ export const CRITICAL_SLOT_NOTICE_RULES: readonly INoticeKindRule[] = [
         'unestablished head turret: Quickdraw QKD-8X',
         /headturret/,
       ),
-      {
-        ...effect(
-          CriticalSlotEntrySubkind.LAM_FUEL_TANK,
-          'LAM Fuel Tank',
-          CriticalSlotRecoveryResponsibility.O3B,
-          unestablished,
-          'UrbanMech LAM UM-A07',
-          'unestablished LAM fuel tank: UrbanMech LAM UM-A07',
-          /lamfueltank/,
-        ),
-        prerequisite:
-          'Missing equipment definition for LAM Fuel Tank (C3/C2 metadata/resolution).',
-      },
+      // Missing equipment definition for LAM Fuel Tank (C3/C2 metadata/resolution).
+      effect(
+        CriticalSlotEntrySubkind.LAM_FUEL_TANK,
+        'LAM Fuel Tank',
+        CriticalSlotRecoveryResponsibility.O3B,
+        unestablished,
+        'UrbanMech LAM UM-A07',
+        'unestablished LAM fuel tank: UrbanMech LAM UM-A07',
+        /lamfueltank/,
+      ),
       effect(
         CriticalSlotEntrySubkind.WEAPON_CONTROL,
         'Thumper placements',

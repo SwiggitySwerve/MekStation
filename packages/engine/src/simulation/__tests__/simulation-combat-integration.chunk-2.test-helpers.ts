@@ -1,5 +1,3 @@
-import type { IGameEvent } from '@/types/gameplay';
-
 import { GameEventType } from '@/types/gameplay';
 
 import type { ISimulationConfig } from '../core/types';

@@ -20,7 +20,6 @@ import {
   type IEncounterRepository,
   type IEncounterWithRawForceIds,
 } from '@/services/encounter/EncounterRepository.types';
-import { setEncounterCascadeHook } from '@/services/forces/ForceRepository.cascade';
 import { EncounterStatus } from '@/types/encounter';
 import { generateUUID } from '@/utils/uuid';
 
@@ -431,13 +430,7 @@ export class EncounterRepository implements IEncounterRepository {
 }
 
 const encounterRepositoryFactory: SingletonFactory<EncounterRepository> =
-  createSingleton((): EncounterRepository => {
-    const repo = new EncounterRepository();
-    setEncounterCascadeHook((forceId: string) => {
-      repo.clearForceReference(forceId);
-    });
-    return repo;
-  });
+  createSingleton((): EncounterRepository => new EncounterRepository());
 
 export function getEncounterRepository(): EncounterRepository {
   return encounterRepositoryFactory.get();

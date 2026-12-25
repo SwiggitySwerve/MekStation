@@ -5,65 +5,13 @@
  */
 
 import {
-  FiringArc,
-  type IWeaponAttack,
-  type CombatLocation,
-  WeaponCategory,
-} from '@/types/gameplay';
-
-import {
   CLUSTER_HIT_TABLE,
   CLUSTER_SIZES,
   getNearestClusterSize,
   lookupClusterHits,
-  rollClusterHits,
-  determineClusterHitLocations,
-  resolveClusterAttack,
   CLUSTER_WEAPON_SIZES,
   getClusterSizeForWeapon,
-  isStreakWeapon,
-  resolveStreakAttack,
-  groupClusterHitsByLocation,
-  formatClusterResult,
 } from '../clusterWeapons';
-
-// =============================================================================
-// Test Fixtures
-// =============================================================================
-
-function createClusterWeapon(
-  overrides: Partial<IWeaponAttack> = {},
-): IWeaponAttack {
-  return {
-    weaponId: 'lrm-10',
-    weaponName: 'LRM-10',
-    damage: 1,
-    heat: 4,
-    category: WeaponCategory.MISSILE,
-    minRange: 6,
-    shortRange: 7,
-    mediumRange: 14,
-    longRange: 21,
-    isCluster: true,
-    clusterSize: 10,
-    ...overrides,
-  };
-}
-
-function createNonClusterWeapon(): IWeaponAttack {
-  return {
-    weaponId: 'medium-laser',
-    weaponName: 'Medium Laser',
-    damage: 5,
-    heat: 3,
-    category: WeaponCategory.ENERGY,
-    minRange: 0,
-    shortRange: 3,
-    mediumRange: 6,
-    longRange: 9,
-    isCluster: false,
-  };
-}
 
 // =============================================================================
 // Cluster Hit Table Tests
@@ -183,125 +131,6 @@ describe('lookupClusterHits', () => {
   });
 });
 
-describe('rollClusterHits', () => {
-  it('should return a roll and hit count', () => {
-    const result = rollClusterHits(10);
-
-    expect(result.roll).toBeDefined();
-    expect(result.roll.dice).toHaveLength(2);
-    expect(result.roll.total).toBeGreaterThanOrEqual(2);
-    expect(result.roll.total).toBeLessThanOrEqual(12);
-    expect(result.hits).toBeGreaterThanOrEqual(1);
-    expect(result.hits).toBeLessThanOrEqual(10);
-  });
-
-  it('should return hits consistent with the roll', () => {
-    // Run multiple times to verify consistency
-    for (let i = 0; i < 10; i++) {
-      const result = rollClusterHits(20);
-      const expectedHits = lookupClusterHits(result.roll.total, 20);
-      expect(result.hits).toBe(expectedHits);
-    }
-  });
-});
-
-// =============================================================================
-// Cluster Hit Location Tests
-// =============================================================================
-
-describe('determineClusterHitLocations', () => {
-  it('should return correct number of hit locations', () => {
-    const locations = determineClusterHitLocations(FiringArc.Front, 5, 1);
-
-    expect(locations).toHaveLength(5);
-  });
-
-  it('should have correct damage per hit', () => {
-    const locations = determineClusterHitLocations(FiringArc.Front, 3, 2);
-
-    for (const hit of locations) {
-      expect(hit.damage).toBe(2);
-    }
-  });
-
-  it('should have valid hit locations', () => {
-    const validLocations: CombatLocation[] = [
-      'head',
-      'center_torso',
-      'left_torso',
-      'right_torso',
-      'left_arm',
-      'right_arm',
-      'left_leg',
-      'right_leg',
-    ];
-    const locations = determineClusterHitLocations(FiringArc.Front, 10, 1);
-
-    for (const hit of locations) {
-      expect(validLocations).toContain(hit.location);
-    }
-  });
-
-  it('should return empty array for 0 hits', () => {
-    const locations = determineClusterHitLocations(FiringArc.Front, 0, 1);
-    expect(locations).toHaveLength(0);
-  });
-
-  it('should include roll information for each hit', () => {
-    const locations = determineClusterHitLocations(FiringArc.Front, 3, 1);
-
-    for (const hit of locations) {
-      expect(hit.roll).toBeDefined();
-      expect(hit.roll.total).toBeGreaterThanOrEqual(2);
-      expect(hit.roll.total).toBeLessThanOrEqual(12);
-    }
-  });
-});
-
-// =============================================================================
-// Cluster Attack Resolution Tests
-// =============================================================================
-
-describe('resolveClusterAttack', () => {
-  it('should throw for non-cluster weapon', () => {
-    const weapon = createNonClusterWeapon();
-
-    expect(() => resolveClusterAttack(weapon, FiringArc.Front)).toThrow(
-      'is not a cluster weapon',
-    );
-  });
-
-  it('should return complete cluster result', () => {
-    const weapon = createClusterWeapon({ clusterSize: 10, damage: 1 });
-    const result = resolveClusterAttack(weapon, FiringArc.Front);
-
-    expect(result.weapon).toBe(weapon);
-    expect(result.clusterRoll).toBeDefined();
-    expect(result.hitsScored).toBeGreaterThanOrEqual(1);
-    expect(result.hitsScored).toBeLessThanOrEqual(10);
-    expect(result.damagePerHit).toBe(1);
-    expect(result.totalDamage).toBe(result.hitsScored * result.damagePerHit);
-    expect(result.hitDistribution).toHaveLength(result.hitsScored);
-  });
-
-  it('should calculate total damage correctly', () => {
-    const weapon = createClusterWeapon({ clusterSize: 6, damage: 2 });
-    const result = resolveClusterAttack(weapon, FiringArc.Front);
-
-    expect(result.totalDamage).toBe(result.hitsScored * 2);
-  });
-
-  it('should work with different firing arcs', () => {
-    const weapon = createClusterWeapon();
-
-    const frontResult = resolveClusterAttack(weapon, FiringArc.Front);
-    const rearResult = resolveClusterAttack(weapon, FiringArc.Rear);
-
-    expect(frontResult.hitDistribution.length).toBeGreaterThanOrEqual(1);
-    expect(rearResult.hitDistribution.length).toBeGreaterThanOrEqual(1);
-  });
-});
-
 // =============================================================================
 // Cluster Weapon Definitions Tests
 // =============================================================================
@@ -344,7 +173,3 @@ describe('getClusterSizeForWeapon', () => {
     expect(getClusterSizeForWeapon('unknown-weapon')).toBeUndefined();
   });
 });
-
-// =============================================================================
-// Streak Weapon Tests
-// =============================================================================

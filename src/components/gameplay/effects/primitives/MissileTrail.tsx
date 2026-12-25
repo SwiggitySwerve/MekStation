@@ -3,10 +3,8 @@ import React from 'react';
 import {
   attackAnimationStyle,
   lineGeometry,
-  ReducedMotionLine,
   stableSvgId,
   type LineEffectProps,
-  useEffectiveReducedMotion,
 } from './shared';
 
 export function MissileTrail({
@@ -20,23 +18,8 @@ export function MissileTrail({
   projectileCount = 1,
   staggerMs = 30,
   testId = 'attack-effect-missile',
-  reducedMotion,
 }: LineEffectProps): React.ReactElement {
-  const prefersReducedMotion = useEffectiveReducedMotion(reducedMotion);
   const delay = delayMs + projectileIndex * staggerMs;
-
-  if (prefersReducedMotion) {
-    return (
-      <ReducedMotionLine
-        start={start}
-        end={end}
-        color={color}
-        opacity={opacity}
-        delayMs={delay}
-        testId={testId}
-      />
-    );
-  }
 
   const geometry = lineGeometry(start, end);
   const markerId = stableSvgId(`${testId}-arrow-${projectileIndex}`);

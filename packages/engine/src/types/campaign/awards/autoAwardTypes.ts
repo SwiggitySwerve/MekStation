@@ -53,17 +53,6 @@ export type AutoAwardTrigger =
   | 'post_promotion'
   | 'manual';
 
-/**
- * All valid auto-award trigger values.
- */
-export const ALL_AUTO_AWARD_TRIGGERS: readonly AutoAwardTrigger[] = [
-  'monthly',
-  'post_mission',
-  'post_scenario',
-  'post_promotion',
-  'manual',
-] as const;
-
 const EVERY_AUTO_AWARD_CATEGORY: readonly AutoAwardCategory[] =
   Object.values(AutoAwardCategory);
 
@@ -219,77 +208,4 @@ export function createDefaultAutoAwardConfig(): IAutoAwardConfig {
     enabledCategories,
     enablePosthumous: true,
   };
-}
-
-// =============================================================================
-// Type Guards
-// =============================================================================
-
-/**
- * Type guard for AutoAwardCategory.
- */
-export function isAutoAwardCategory(
-  value: unknown,
-): value is AutoAwardCategory {
-  return (
-    typeof value === 'string' &&
-    Object.values(AutoAwardCategory).includes(value as AutoAwardCategory)
-  );
-}
-
-/**
- * Type guard for AutoAwardTrigger.
- */
-export function isAutoAwardTrigger(value: unknown): value is AutoAwardTrigger {
-  return (
-    typeof value === 'string' &&
-    ALL_AUTO_AWARD_TRIGGERS.includes(value as AutoAwardTrigger)
-  );
-}
-
-/**
- * Type guard for IAutoAwardConfig.
- */
-export function isAutoAwardConfig(value: unknown): value is IAutoAwardConfig {
-  if (typeof value !== 'object' || value === null) return false;
-  const config = value as IAutoAwardConfig;
-  return (
-    typeof config.enableAutoAwards === 'boolean' &&
-    typeof config.bestAwardOnly === 'boolean' &&
-    typeof config.enabledCategories === 'object' &&
-    config.enabledCategories !== null &&
-    typeof config.enablePosthumous === 'boolean'
-  );
-}
-
-/**
- * Type guard for IAutoGrantCriteria.
- */
-export function isAutoGrantCriteria(
-  value: unknown,
-): value is IAutoGrantCriteria {
-  if (typeof value !== 'object' || value === null) return false;
-  const criteria = value as IAutoGrantCriteria;
-  return (
-    isAutoAwardCategory(criteria.category) &&
-    typeof criteria.threshold === 'number' &&
-    typeof criteria.thresholdType === 'string' &&
-    typeof criteria.stackable === 'boolean'
-  );
-}
-
-/**
- * Type guard for IAwardGrantEvent.
- */
-export function isAwardGrantEvent(value: unknown): value is IAwardGrantEvent {
-  if (typeof value !== 'object' || value === null) return false;
-  const event = value as IAwardGrantEvent;
-  return (
-    typeof event.personId === 'string' &&
-    typeof event.awardId === 'string' &&
-    typeof event.awardName === 'string' &&
-    isAutoAwardCategory(event.category) &&
-    isAutoAwardTrigger(event.trigger) &&
-    typeof event.timestamp === 'string'
-  );
 }

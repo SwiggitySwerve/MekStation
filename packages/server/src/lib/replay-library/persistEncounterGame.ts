@@ -53,6 +53,7 @@ import {
 import { ReplaySource, type IGameEvent } from '@/types/gameplay';
 import { ALL_GAME_SIDES } from '@/utils/gameplay/battleSides';
 
+import { replayLibraryRoot } from './libraryRoot';
 import { shouldPersistToDisk } from './shouldPersistToDisk';
 
 /**
@@ -78,7 +79,7 @@ export interface IPersistEncounterGameInput {
   /**
    * Optional override for the working directory. Tests inject a
    * tmpdir; production callers omit and we fall back to
-   * `process.cwd()`. Browser callers SHOULD pass `undefined` so the
+   * `replayLibraryRoot()`. Browser callers SHOULD pass `undefined` so the
    * `typeof window` branch fires before any `process` access.
    */
   readonly cwd?: string;
@@ -215,7 +216,7 @@ export async function persistEncounterGame(
 
   const stampedEvents = stampEncounterReplaySource(input.events);
   const partitionDir = path.resolve(
-    input.cwd ?? process.cwd(),
+    replayLibraryRoot(input.cwd),
     'simulation-reports',
     'encounter',
   );

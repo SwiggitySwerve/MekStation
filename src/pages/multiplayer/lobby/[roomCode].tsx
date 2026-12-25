@@ -607,11 +607,23 @@ export default function LobbyPage(): React.ReactElement {
           </div>
         )}
         <HomeDoorControl room={roomCode} auth={tokenState} session={session} />
+        {session.intentError?.reason && (
+          <Notice
+            className="mb-4"
+            tone={session.intentError.kind ? 'info' : 'warning'}
+          >
+            {session.intentError.reason}
+          </Notice>
+        )}
         <LobbyPanel
           lobbyState={session.lobbyState}
+          ownPicks={session.ownPicks}
           myPlayerId={playerId}
           offline={reconnecting}
-          onIntent={session.sendIntent}
+          onIntent={(intent) => {
+            session.clearIntentError();
+            session.sendIntent(intent);
+          }}
           onLeave={() => {
             const ownSeat = lobbySeats.find(
               (seat) => seat.occupant?.playerId === playerId,

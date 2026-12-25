@@ -45,12 +45,6 @@ function assertHandles(input: ICopiedDeliveryInput): void {
     if (db && !db.open) throw new Error('Every supplied handle must be open');
 }
 
-export async function verifyCopiedDelivery(
-  input: ICopiedDeliveryInput,
-): Promise<ICopiedDeliveryVerification> {
-  return inventoryAndVerifyDelivery(input).delivery;
-}
-
 /** Keep the inventory and the delivery proof bound to the same handles. */
 export function inventoryAndVerifyDelivery(input: ICopiedDeliveryInput): {
   readonly links: ISqliteLinkInventory | null;

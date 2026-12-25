@@ -2,7 +2,7 @@
  * Aerospace Structural Integrity (SI) Calculations
  *
  * Default SI = ceil(tonnage / 10).
- * Additional SI above default costs extra tonnage.
+ * Structural mass follows the pinned MegaMek rule (`aerospaceStructureTons`).
  * Each sub-type has a hard maximum.
  *
  * Requirement: Structural Integrity Calculation
@@ -43,21 +43,6 @@ export function defaultSI(tonnage: number): number {
  */
 export function maxSI(subType: AerospaceSubType): number {
   return SI_MAX_BY_SUBTYPE[subType];
-}
-
-/**
- * Compute the tonnage cost of structural integrity.
- * Default SI is free. Each additional point above default costs:
- *   additionalSIPoints × (tonnage / 10) × 0.5 tons
- *
- * The formula is derived from TechManual: SI bar weight = SI × (tonnage/10) × 0.5,
- * then subtract the default-SI weight to find the extra cost.
- */
-export function siWeightCost(si: number, tonnage: number): number {
-  const def = defaultSI(tonnage);
-  const extra = Math.max(0, si - def);
-  // Each SI point above default costs (tonnage/10) × 0.5 tons
-  return extra * (tonnage / 10) * 0.5;
 }
 
 // ============================================================================

@@ -32,6 +32,8 @@ import type {
 } from '@/lib/multiplayer/server/history/GmCombatRewindResult';
 import type { GmCombatRewindPreviewResult } from '@/lib/multiplayer/server/history/GmCombatRewindResult';
 
+import { plural } from '@/utils/formatting/plural';
+
 /**
  * A preview the surface could not get an answer to at all: the request
  * threw, or the route replied with a transport error carrying no `kind`.
@@ -131,7 +133,7 @@ export function describeRewindCommitted(result: CommitOk): string {
   const count = result.invalidations.length;
   return count === 0
     ? 'The battle was taken back.'
-    : `The battle was taken back. ${pluralize(count, 'saved record')} of it ${count === 1 ? 'is' : 'are'} now out of date.`;
+    : `The battle was taken back. ${plural(count, 'saved record')} of it ${count === 1 ? 'is' : 'are'} now out of date.`;
 }
 
 /** What a GM reads when nothing came back at all. */
@@ -142,10 +144,6 @@ export function describePreviewUnavailable(): string {
 export interface IRewindBlastRadius {
   /** One sentence covering both halves of the radius. */
   readonly summary: string;
-}
-
-function pluralize(count: number, noun: string): string {
-  return count === 1 ? `1 ${noun}` : `${count} ${noun}s`;
 }
 
 /**
@@ -166,7 +164,7 @@ export function describeRewindBlastRadius(
   const artifactClause =
     artifactCount === 0
       ? 'No saved record of this battle is affected.'
-      : `${pluralize(artifactCount, 'saved record')} of this battle will be out of date.`;
+      : `${plural(artifactCount, 'saved record')} of this battle will be out of date.`;
   const viewerClause =
     viewerCount === 0
       ? 'Nobody will see a difference.'

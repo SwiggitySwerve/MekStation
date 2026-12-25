@@ -17,6 +17,7 @@ import { serializeEvent } from '@/utils/gameplay/gameEvents/serialization';
 import { itemAt } from '@/utils/indexed';
 
 import { isReplayId } from './deleteReplay';
+import { replayLibraryRoot } from './libraryRoot';
 import { persistEncounterGame } from './persistEncounterGame';
 import { shouldPersistToDisk } from './shouldPersistToDisk';
 
@@ -73,7 +74,7 @@ export async function publishPvPReplay(
   const { appendManifestEntry } =
     await import('@/lib/replay-library/index-writer');
   const folder = path.resolve(
-    process.cwd(),
+    replayLibraryRoot(),
     'simulation-reports',
     ReplaySource.PvP,
   );

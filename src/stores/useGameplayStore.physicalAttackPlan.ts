@@ -79,6 +79,27 @@ const EMPTY_PHYSICAL_PLAN: IPhysicalAttackPlan = {
   twoHandedZweihander: false,
 };
 
+/** The plan with another attack: only a brush-off keeps its iNarc pod. */
+function planWithAttack(
+  plan: IPhysicalAttackPlan,
+  attackType: PhysicalAttackType | null,
+  limb: PhysicalOrderLimb | null,
+): IPhysicalAttackPlan {
+  const { selectedINarcPod, ...basePlan } = plan;
+  return {
+    ...basePlan,
+    attackType,
+    limb,
+    twoHandedZweihander:
+      limb !== 'bothArms' &&
+      isZweihanderPhysicalAttackType(attackType) &&
+      plan.twoHandedZweihander,
+    ...(attackType === 'brush-off' && selectedINarcPod !== undefined
+      ? { selectedINarcPod }
+      : {}),
+  };
+}
+
 export const usePhysicalAttackPlanStore = create<IPhysicalAttackPlanState>(
   (set) => ({
     physicalAttackPlan: EMPTY_PHYSICAL_PLAN,
@@ -96,51 +117,21 @@ export const usePhysicalAttackPlanStore = create<IPhysicalAttackPlanState>(
       }),
 
     setPhysicalAttackType: (attackType, limb = null) =>
-      set((state) => {
-        const { selectedINarcPod, ...basePlan } = state.physicalAttackPlan;
-        const nextPlan: IPhysicalAttackPlan = {
-          ...basePlan,
+      set((state) => ({
+        physicalAttackPlan: planWithAttack(
+          state.physicalAttackPlan,
           attackType,
           limb,
-          twoHandedZweihander:
-            limb !== 'bothArms' &&
-            isZweihanderPhysicalAttackType(attackType) &&
-            state.physicalAttackPlan.twoHandedZweihander,
-        };
-        if (attackType === 'brush-off' && selectedINarcPod !== undefined) {
-          return {
-            physicalAttackPlan: {
-              ...nextPlan,
-              selectedINarcPod,
-            },
-          };
-        }
-        return { physicalAttackPlan: nextPlan };
-      }),
+        ),
+      })),
 
     stagePhysicalAttackCommand: (targetUnitId, attackType, limb = null) =>
-      set((state) => {
-        const { selectedINarcPod, ...basePlan } = state.physicalAttackPlan;
-        const nextPlan: IPhysicalAttackPlan = {
-          ...basePlan,
+      set((state) => ({
+        physicalAttackPlan: {
+          ...planWithAttack(state.physicalAttackPlan, attackType, limb),
           targetUnitId,
-          attackType,
-          limb,
-          twoHandedZweihander:
-            limb !== 'bothArms' &&
-            isZweihanderPhysicalAttackType(attackType) &&
-            state.physicalAttackPlan.twoHandedZweihander,
-        };
-        if (attackType === 'brush-off' && selectedINarcPod !== undefined) {
-          return {
-            physicalAttackPlan: {
-              ...nextPlan,
-              selectedINarcPod,
-            },
-          };
-        }
-        return { physicalAttackPlan: nextPlan };
-      }),
+        },
+      })),
 
     setPhysicalAttackTwoHandedZweihander: (enabled) =>
       set((state) => ({

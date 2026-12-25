@@ -28,6 +28,7 @@ import { getThrashAttackDamageForWeight } from './thrashEligibility';
 import {
   attackerHasActiveTsm,
   normalizedUnitType,
+  selectedPunchArmHasClaw,
 } from './toHitValidationCommon';
 import {
   type IPhysicalAttackInput,
@@ -81,10 +82,6 @@ export function applyUnderwaterModifier(
 
 function physicalDamageBonus(input: IPhysicalAttackInput): number {
   return getMeleeSpecialistDamageBonus(input.pilotAbilities ?? []);
-}
-
-function punchDamageBonus(input: IPhysicalAttackInput): number {
-  return physicalDamageBonus(input);
 }
 
 export function isTwoHandedZweihanderAttack(
@@ -159,24 +156,30 @@ function againstPlatoon(input: IPhysicalAttackInput, damage: number): number {
     : damage;
 }
 
-function footActuatorWorksForLeg(
-  input: IPhysicalAttackInput,
-  limb: 'leftLeg' | 'rightLeg',
-): boolean {
-  if (input.componentDamage.actuators[ActuatorType.FOOT]) return false;
-  if (input.footActuatorPresent === false) return false;
-  if (limb === 'leftLeg') return input.leftFootActuatorPresent !== false;
-  return input.rightFootActuatorPresent !== false;
-}
+const FOOT_PRESENT = {
+  leftLeg: 'leftFootActuatorPresent',
+  rightLeg: 'rightFootActuatorPresent',
+  leftArm: 'leftArmFootActuatorPresent',
+  rightArm: 'rightArmFootActuatorPresent',
+} as const;
 
-function footActuatorWorksForArmLeg(
+const TALONS = {
+  leftLeg: 'leftLegHasTalons',
+  rightLeg: 'rightLegHasTalons',
+  leftArm: 'leftArmHasTalons',
+  rightArm: 'rightArmHasTalons',
+} as const;
+
+/** A quad's front feet are on its arm locations. */
+function footActuatorWorks(
   input: IPhysicalAttackInput,
-  limb: 'leftArm' | 'rightArm',
+  limb: keyof typeof FOOT_PRESENT,
 ): boolean {
-  if (input.componentDamage.actuators[ActuatorType.FOOT]) return false;
-  if (input.footActuatorPresent === false) return false;
-  if (limb === 'leftArm') return input.leftArmFootActuatorPresent !== false;
-  return input.rightArmFootActuatorPresent !== false;
+  return (
+    !input.componentDamage.actuators[ActuatorType.FOOT] &&
+    input.footActuatorPresent !== false &&
+    input[FOOT_PRESENT[limb]] !== false
+  );
 }
 
 function talonLocationForKick(
@@ -189,30 +192,9 @@ function talonLocationForKick(
 
 function talonLocationHasWorkingTalons(
   input: IPhysicalAttackInput,
-  location: 'leftLeg' | 'rightLeg' | 'leftArm' | 'rightArm',
+  location: keyof typeof TALONS,
 ): boolean {
-  if (location === 'leftLeg') {
-    return (
-      input.leftLegHasTalons === true &&
-      footActuatorWorksForLeg(input, 'leftLeg')
-    );
-  }
-  if (location === 'rightLeg') {
-    return (
-      input.rightLegHasTalons === true &&
-      footActuatorWorksForLeg(input, 'rightLeg')
-    );
-  }
-  if (location === 'leftArm') {
-    return (
-      input.leftArmHasTalons === true &&
-      footActuatorWorksForArmLeg(input, 'leftArm')
-    );
-  }
-  return (
-    input.rightArmHasTalons === true &&
-    footActuatorWorksForArmLeg(input, 'rightArm')
-  );
+  return input[TALONS[location]] === true && footActuatorWorks(input, location);
 }
 
 function legHasWorkingTalons(
@@ -244,7 +226,7 @@ function nonBipedDfaArmLocationsHaveTalons(
   // MegaMek gates the non-biped arm-location DFA branch on a right-arm talon
   // mount, then accepts either the right-arm foot or the paired left arm.
   return (
-    footActuatorWorksForArmLeg(input, 'rightArm') ||
+    footActuatorWorks(input, 'rightArm') ||
     talonLocationHasWorkingTalons(input, 'leftArm')
   );
 }
@@ -258,16 +240,6 @@ function dfaHasWorkingTalons(input: IPhysicalAttackInput): boolean {
   return legTalons || nonBipedDfaArmLocationsHaveTalons(input);
 }
 
-function selectedPunchArmHasClaw(input: IPhysicalAttackInput): boolean {
-  if (input.arm === 'left' || input.limb === 'leftArm') {
-    return input.leftArmHasClaw === true;
-  }
-  if (input.arm === 'right' || input.limb === 'rightArm') {
-    return input.rightArmHasClaw === true;
-  }
-  return input.rightArmHasClaw === true || input.leftArmHasClaw === true;
-}
-
 export function calculatePunchDamage(input: IPhysicalAttackInput): number {
   const base =
     (selectedPunchArmHasClaw(input)
@@ -277,7 +249,7 @@ export function calculatePunchDamage(input: IPhysicalAttackInput): number {
   let multiplier = tsmMultiplier(input);
   if (selectedArmActuatorDown(input, ActuatorType.UPPER_ARM)) multiplier /= 2;
   if (selectedArmActuatorDown(input, ActuatorType.LOWER_ARM)) multiplier /= 2;
-  const damage = Math.floor(base * multiplier) + punchDamageBonus(input);
+  const damage = Math.floor(base * multiplier) + physicalDamageBonus(input);
 
   return againstPlatoon(input, wetBlow(input, damage, 'arm'));
 }
@@ -299,9 +271,7 @@ export function calculateKickDamage(input: IPhysicalAttackInput): number {
 }
 
 /** A punch that does its full damage to infantry too (BrushOffAttackAction.java). */
-export function calculateBrushOffAttackDamage(
-  input: IPhysicalAttackInput,
-): number {
+export function calculateBrushOffDamage(input: IPhysicalAttackInput): number {
   return calculatePunchDamage({ ...input, targetUnitType: undefined });
 }
 
@@ -522,8 +492,4 @@ export function calculateJumpJetAttackDamage(
     leftLegWet: input.leftLegWet,
     rightLegWet: input.rightLegWet,
   });
-}
-
-export function calculateBrushOffDamage(input: IPhysicalAttackInput): number {
-  return calculateBrushOffAttackDamage(input);
 }

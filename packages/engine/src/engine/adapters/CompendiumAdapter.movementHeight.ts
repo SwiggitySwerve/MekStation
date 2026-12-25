@@ -1,5 +1,7 @@
 import type { MovementUnitHeightProfile } from '@/types/gameplay/HexGridInterfaces';
 
+import { INFANTRY_SAMPLE_MOUNTS } from '@/utils/construction/infantry/infantryMounts';
+
 import {
   lamConversionModeFromUnitData,
   quadVeeConversionModeFromUnitData,
@@ -81,19 +83,13 @@ const MEGAMEK_INFANTRY_BEAST_SIZE_HEIGHT: Readonly<Record<string, number>> = {
   monstrous: 1,
 };
 
-const MEGAMEK_SAMPLE_INFANTRY_MOUNT_SIZE: Readonly<Record<string, string>> = {
-  donkey: 'large',
-  coventrykangaroo: 'large',
-  horse: 'large',
-  camel: 'large',
-  branth: 'large',
-  odessanraxx: 'large',
-  tabiranth: 'large',
-  tariq: 'large',
-  elephant: 'verylarge',
-  orca: 'verylarge',
-  hipposaur: 'monstrous',
-};
+const SAMPLE_INFANTRY_MOUNT_SIZE: ReadonlyMap<string | undefined, string> =
+  new Map(
+    INFANTRY_SAMPLE_MOUNTS.map((mount) => [
+      normalizedKey(mount.name),
+      mount.size,
+    ]),
+  );
 
 export function unitHeightFromUnitData(
   unitData: Record<string, unknown>,
@@ -165,7 +161,7 @@ function convertibleUnitHeightFromUnitData(
   }
   if (isQuadVeeUnitData(unitData)) {
     const mode = quadVeeConversionModeFromUnitData(unitData);
-    return mode === 'vehicle' ? 0 : standingMekHeight(unitData);
+    return mode === 'mek' ? standingMekHeight(unitData) : 0;
   }
   return undefined;
 }
@@ -289,8 +285,9 @@ function infantryMountHeightFromString(value: unknown): number | undefined {
   }
 
   const withoutPrefix = value.trim().replace(/^Beast:/i, '');
-  const sampleSize =
-    MEGAMEK_SAMPLE_INFANTRY_MOUNT_SIZE[normalizedKey(withoutPrefix)];
+  const sampleSize = SAMPLE_INFANTRY_MOUNT_SIZE.get(
+    normalizedKey(withoutPrefix),
+  );
   if (sampleSize) {
     return infantryMountHeightFromSizeValue(sampleSize);
   }

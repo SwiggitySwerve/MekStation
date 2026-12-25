@@ -142,6 +142,7 @@ export function wireViewer(
     setLastSeq: cell(-1).set,
     setLobbyState: ignoreState,
     setMirrorLog: mirrorLog.set,
+    setOwnPicks: ignoreState,
     setPausedInfo: ignoreState,
     setProjectionSignal: ignoreState,
     setStatus: ignoreState,
