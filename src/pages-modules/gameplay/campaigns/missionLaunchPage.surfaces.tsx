@@ -152,6 +152,7 @@ export function SinglePlayerMissionLaunchSurface({
       subtitle={`${loadedCampaign.name} - ${missionDisplayName}`}
       maxWidth="wide"
       breadcrumbs={breadcrumbs}
+      hideBreadcrumbsOnPhone
     >
       <CampaignNavigation
         campaignId={loadedCampaign.id}
@@ -204,7 +205,7 @@ export function SinglePlayerMissionLaunchSurface({
                       },
                     ]
                   : []),
-                ...(battle ? battleFacts(battle, loadedCampaign.forces) : []),
+                ...(battle ? battleFacts(battle, loadedCampaign) : []),
               ]}
             />
             <ArrivalNotes
@@ -294,6 +295,7 @@ export function CoopMissionLaunchSurface({
       subtitle={`${loadedCampaign.name} - ${missionDisplayName}`}
       maxWidth="wide"
       breadcrumbs={breadcrumbs}
+      hideBreadcrumbsOnPhone
     >
       <CampaignNavigation
         campaignId={loadedCampaign.id}
@@ -314,7 +316,7 @@ export function CoopMissionLaunchSurface({
           <CampaignFactList
             className="max-w-xl"
             data-testid="coop-launch-battle"
-            facts={battleFacts(battle, loadedCampaign.forces, () => groundText)}
+            facts={battleFacts(battle, loadedCampaign, () => groundText)}
           />
         )}
         {guest && !battle && (

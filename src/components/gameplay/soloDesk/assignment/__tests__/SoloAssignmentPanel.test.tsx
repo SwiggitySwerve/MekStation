@@ -168,6 +168,42 @@ describe('SoloAssignmentPanel', () => {
     expect(full.onReseat).toHaveBeenCalledWith('u-locust', ['p-gil', 'p-tom']);
   });
 
+  it('names the seats of a small craft and who can still join', async () => {
+    const user = userEvent.setup();
+    const { VESSEL_PILOT, VESSEL_GUNNER } = CampaignPersonnelRole;
+    setup({
+      units: desk.units.map((unit) =>
+        unit.unit.unitId === 'u-atlas'
+          ? {
+              ...unit,
+              crewRole: VESSEL_PILOT,
+              vesselCrew: { pilots: 3, gunners: 1, crew: 0 },
+            }
+          : unit,
+      ),
+      pilots: desk.pilots.map((one) =>
+        one.pilotName === 'Ana Ruiz'
+          ? { ...one, primaryRole: VESSEL_PILOT }
+          : one.pilotId === 'p-rio'
+            ? { ...one, primaryRole: VESSEL_GUNNER }
+            : one,
+      ),
+    });
+    await user.selectOptions(unitSelect(), 'u-atlas');
+    expect(optionLabels(screen.getByLabelText('Available Person'))).toEqual([
+      'Choose a person',
+      'Rio Tan',
+    ]);
+    expect(screen.getByText('Aboard: 1 of 4 Seats Taken')).toBeInTheDocument();
+    expect(
+      screen.getAllByRole('listitem').map((row) => row.textContent),
+    ).toEqual([
+      'Ana RuizPilot',
+      '2 Pilot SeatsEmpty: the crew aboard does this work',
+      '1 Gunner SeatEmpty: the crew aboard does this work',
+    ]);
+  });
+
   it('locks every control while a send is running', () => {
     setup({}, true);
     expect(unitSelect()).toBeDisabled();

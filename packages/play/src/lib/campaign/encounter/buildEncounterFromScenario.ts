@@ -41,6 +41,7 @@ import {
   VictoryConditionType,
 } from '@/types/encounter';
 import { extremeTemperature } from '@/types/gameplay/EnvironmentalConditions';
+import { CONVOY_INTERDICTION } from '@/utils/gameplay/convoy/convoy';
 import { campaignOptionalRules } from '@/utils/gameplay/quirkModifiers';
 
 /**
@@ -80,6 +81,14 @@ function deriveVictoryConditions(
   scenarioType: string,
   isAttacker?: boolean,
 ): readonly IVictoryCondition[] {
+  if (scenarioType === CONVOY_INTERDICTION)
+    // As in MekHQ, no turn limit: the convoy gets away or it does not.
+    return [
+      {
+        type: VictoryConditionType.Mission,
+        mission: { kind: 'convoy', attacker: 'opponent' },
+      },
+    ];
   const mission = MISSION_BY_SCENARIO[scenarioType];
   if (mission && isAttacker !== undefined)
     return [
@@ -329,6 +338,9 @@ export function missionMapRadius(playerUnits: number): number {
 export const isCrowded = (radius: number, playerUnits: number): boolean =>
   radius < roomyRadius(playerUnits);
 
+/** A shorter road leaves no time to stop a convoy. */
+const CONVOY_RADIUS = 12;
+
 /** The map and the goal of a contract battle. */
 export function battleSetup(
   {
@@ -342,7 +354,10 @@ export function battleSetup(
   return {
     mapConfig: {
       ...deriveMapConfiguration(conditions, 0),
-      radius: missionMapRadius(playerUnits),
+      radius: Math.max(
+        missionMapRadius(playerUnits),
+        scenarioType === CONVOY_INTERDICTION ? CONVOY_RADIUS : 0,
+      ),
     },
     victoryConditions: deriveVictoryConditions(scenarioType, isAttacker),
   };

@@ -6,7 +6,8 @@ import type { NextRouter } from 'next/router';
 
 import Head from 'next/head';
 import { useRouter } from 'next/router';
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useStore } from 'zustand';
 
 import type { IEncounter } from '@/types/encounter';
 import type { IForce } from '@/types/force';
@@ -17,6 +18,7 @@ import { ForceComparisonPanel } from '@/components/gameplay/ForceComparisonPanel
 import { useToast } from '@/components/shared/Toast';
 import { Card, PageLayout, Notice } from '@/components/ui';
 import { useBattleWorkerEarly } from '@/hooks/useBattleWorkerEarly';
+import { encounterAllies } from '@/lib/campaign/contracts/contractBattles';
 import {
   buildPreBattleLaunchLinkage,
   resolveLaunchCampaign,
@@ -59,12 +61,17 @@ import {
 import { usePreBattleSkirmish } from '@/pages-modules/gameplay/encounters/usePreBattleSkirmish';
 import { buildGameConfigFromEncounter } from '@/services/encounter/encounterToGameSession';
 import { useCampaignRosterStore } from '@/stores/campaign/useCampaignRosterStore';
+import { useCampaignStore } from '@/stores/campaign/useCampaignStore';
 import { useEncounterSelector } from '@/stores/useEncounterStore';
 import { useForceSelector } from '@/stores/useForceStore';
 import { useGameplaySelector } from '@/stores/useGameplayStore';
 import { usePilotSelector } from '@/stores/usePilotStore';
 import { SCENARIO_TEMPLATES } from '@/types/encounter';
-import { buildPreBattleForceSummaries } from '@/utils/gameplay/forceSummaryBuilder';
+import {
+  buildPreBattleForceSummaries,
+  type IBriefedAlly,
+} from '@/utils/gameplay/forceSummaryBuilder';
+import { recordedMission } from '@/utils/gameplay/objectives/missionCondition';
 import { logger } from '@/utils/logger';
 
 function usePreBattleInitialization(
@@ -91,14 +98,17 @@ function useForceSummaries({
   opponentForce,
   pilots,
   campaignId,
+  encounterId,
 }: {
   readonly playerForce: IForce | undefined;
   readonly opponentForce: IForce | undefined;
   readonly pilots: readonly IPilot[];
   readonly campaignId?: string | null;
+  readonly encounterId: string | undefined;
 }): {
   readonly playerSummary: IForceSummary | null;
   readonly opponentSummary: IForceSummary | null;
+  readonly briefedAllies: readonly IBriefedAlly[];
 } {
   const rosterCampaignId = useCampaignRosterStore((state) => state.campaignId);
   const rosterUnits = useCampaignRosterStore((state) => state.units);
@@ -109,6 +119,18 @@ function useForceSummaries({
     null,
   );
 
+  const [briefedAllies, setBriefedAllies] = useState<readonly IBriefedAlly[]>(
+    [],
+  );
+  const campaign = useStore(useCampaignStore(), (state) => state.campaign);
+  const allies = useMemo(
+    () =>
+      encounterId && campaign && campaign.id === campaignId
+        ? encounterAllies(campaign, encounterId)
+        : [],
+    [campaign, campaignId, encounterId],
+  );
+
   useEffect(() => {
     let cancelled = false;
     void buildPreBattleForceSummaries({
@@ -116,10 +138,12 @@ function useForceSummaries({
       opponentForce,
       pilots,
       campaignId,
-    }).then(({ playerSummary: nextPlayer, opponentSummary: nextOpponent }) => {
+      allies,
+    }).then((next) => {
       if (cancelled) return;
-      setPlayerSummary(nextPlayer);
-      setOpponentSummary(nextOpponent);
+      setPlayerSummary(next.playerSummary);
+      setOpponentSummary(next.opponentSummary);
+      setBriefedAllies(next.briefedAllies);
     });
     return () => {
       cancelled = true;
@@ -129,11 +153,12 @@ function useForceSummaries({
     opponentForce,
     pilots,
     campaignId,
+    allies,
     rosterCampaignId,
     rosterUnits,
   ]);
 
-  return { playerSummary, opponentSummary };
+  return { playerSummary, opponentSummary, briefedAllies };
 }
 
 /**
@@ -286,12 +311,22 @@ export default function PreBattlePage(): React.ReactElement {
     seedOverride,
   });
 
-  const { playerSummary, opponentSummary } = useForceSummaries({
+  const { playerSummary, opponentSummary, briefedAllies } = useForceSummaries({
     playerForce,
     opponentForce,
     pilots,
     campaignId: launchLinkage?.campaignId,
+    encounterId: encounter?.id,
   });
+  // For display: the enemy was measured against the force alone.
+  const playerSide = encounter?.playerForce && {
+    ...encounter.playerForce,
+    unitCount: encounter.playerForce.unitCount + briefedAllies.length,
+    totalBV: briefedAllies.reduce(
+      (sum, { battleValue }) => sum + battleValue,
+      encounter.playerForce.totalBV,
+    ),
+  };
 
   const launchBattle = usePreBattleLaunch({
     playerForce,
@@ -403,7 +438,7 @@ export default function PreBattlePage(): React.ReactElement {
       >
         {template && <ScenarioTemplateCard template={template} />}
 
-        {hasBothForces && encounter.playerForce && encounter.opponentForce && (
+        {hasBothForces && playerSide && encounter.opponentForce && (
           <>
             <div
               className="mb-6 grid grid-cols-1 gap-4 md:grid-cols-2"
@@ -411,9 +446,10 @@ export default function PreBattlePage(): React.ReactElement {
             >
               <ForceCard
                 title="Player Force"
-                forceRef={encounter.playerForce}
+                forceRef={playerSide}
                 force={playerForce}
                 side="player"
+                allies={briefedAllies}
                 {...arrivalTurns}
               />
               <ForceCard
@@ -427,7 +463,7 @@ export default function PreBattlePage(): React.ReactElement {
 
             <div className="mb-6">
               <BVComparison
-                playerBV={encounter.playerForce.totalBV}
+                playerBV={playerSide.totalBV}
                 opponentBV={encounter.opponentForce.totalBV}
               />
             </div>
@@ -484,6 +520,7 @@ export default function PreBattlePage(): React.ReactElement {
               onNewMap={(mapNumber) =>
                 change({ mapConfig: { ...edited.mapConfig, mapNumber } })
               }
+              mission={recordedMission(launchGameConfig?.victoryConditions)}
               pilots={pilots}
               playerUnits={skirmishPlayerUnits}
               opponentUnits={skirmishOpponentUnits}

@@ -1,4 +1,6 @@
 {
+  "packages/server/src/services/forces/__tests__/ForceRepository.bvSequences.test.ts": 8000,
+  "src/__tests__/pages/lostConnection.test.tsx": 3500,
   "packages/server/src/lib/multiplayer/server/__tests__/computersFightOn.test.ts": 9000,
   "packages/server/src/lib/campaign/authority/__tests__/soloHeldPeople.test.ts": 6000,
   "packages/server/src/lib/campaign/authority/__tests__/soloUnitSale.test.ts": 14000,
@@ -542,6 +544,7 @@
   "packages/engine/src/engine/__tests__/phase1Capstone.test.ts": 3000,
   "src/__tests__/integration/phase3RoundTrip.test.ts": 650,
   "src/__tests__/integration/phase4CampaignRoundTrip.test.ts": 1130,
+  "packages/server/src/lib/multiplayer/server/__tests__/fogStreams.corrections.test.ts": 8000,
   "packages/server/src/lib/multiplayer/server/__tests__/fogStreams.test.ts": 7600,
   "packages/server/src/lib/multiplayer/server/__tests__/fogStreams.freeForAll.test.ts": 20000,
   "packages/server/src/lib/multiplayer/server/__tests__/phase4Multiplayer.test.ts": 1110,
@@ -992,6 +995,7 @@
   "src/components/gameplay/__tests__/GameplayLayout.mapTools.focus.test.tsx": 1400,
   "src/components/gameplay/__tests__/GameplayLayout.overlayToggles.test.tsx": 3890,
   "src/components/gameplay/__tests__/GameplayLayout.p2pCommandGate.test.tsx": 4850,
+  "src/components/gameplay/__tests__/GameplayLayout.shotRedraw.test.tsx": 3100,
   "src/components/gameplay/__tests__/GameplayLayout.tacticalProjection.hoverMovement.test.ts": 590,
   "src/components/gameplay/__tests__/GameplayLayout.tacticalProjectionFrame.test.tsx": 1750,
   "src/components/gameplay/__tests__/GameplayLayout.tokens.hiddenDropShip.test.ts": 1410,

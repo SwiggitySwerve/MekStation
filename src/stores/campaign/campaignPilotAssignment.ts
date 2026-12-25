@@ -2,7 +2,7 @@
 import { crewTradeRefusal } from '@/lib/campaign/personnel/crewTrade';
 import { crewOf, isCrewOf } from '@/lib/campaign/personnel/pilotSeats';
 import { isRosterPilotDeployable } from '@/lib/campaign/personnel/statusRules';
-import { seatFor } from '@/lib/campaign/personnel/vehicleCrew';
+import { seatFor, seatTrade } from '@/lib/campaign/personnel/vehicleCrew';
 
 import type { ICommandActionResult } from './campaignCommandActions';
 
@@ -45,13 +45,13 @@ export function assignCampaignPilot(
   if (roster.getUnitReadiness(unitId) === 'Destroyed')
     return { applied: false, reason: 'That unit is destroyed.' };
   const limits = getCampaignStore().getState().campaign?.unitMaxStates;
+  if (crewOf(unit).includes(pilotId)) return { applied: true };
   const wrongTrade = crewTradeRefusal(
     pilot,
     unit.unitName,
-    limits?.[unitId]?.crewRole,
+    seatTrade(unit, limits?.[unitId], roster.pilots),
   );
   if (wrongTrade) return { applied: false, reason: wrongTrade };
-  if (crewOf(unit).includes(pilotId)) return { applied: true };
   const seat = seatFor(
     unit,
     roster.pilots.find((entry) => entry.pilotId === unit.pilotId),

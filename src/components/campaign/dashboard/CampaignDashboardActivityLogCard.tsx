@@ -107,7 +107,7 @@ export function ActivityLogCard({
                   data-testid={`activity-log-entry-${entry.id}`}
                   result={
                     <>
-                      <KindSign kind="date" /> {entry.campaignDay}
+                      <KindSign kind="date" /> {entry.date ?? entry.campaignDay}
                     </>
                   }
                 />

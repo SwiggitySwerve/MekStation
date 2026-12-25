@@ -200,7 +200,10 @@ it('sends a hired recruit into battle with the skills of the offer', async () =>
     ],
   } as unknown as IForce;
   const { units } = buildGameUnitsFromEncounter(
-    { playerForce: { forceId: 'force' } } as unknown as IEncounter,
+    {
+      playerForce: { forceId: 'force' },
+      mapConfig: {},
+    } as unknown as IEncounter,
     {
       getForceById: () => force,
       getPilotById: (id) => vaultPilot(id) ?? null,

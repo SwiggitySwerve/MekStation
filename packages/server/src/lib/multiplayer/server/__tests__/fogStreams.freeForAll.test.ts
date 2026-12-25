@@ -1,13 +1,8 @@
 /** Hidden information between several sides, from the server to each device. */
 import type { FogDetail } from '@/types/gameplay/FogView';
 
-import {
-  framesFor,
-  hostedFogBattle,
-  severalSidedBattle,
-} from '@/lib/battle-session/fogView/__tests__/fogBattle.test-helpers';
+import { framesFor } from '@/lib/battle-session/fogView/__tests__/fogBattle.test-helpers';
 import { buildMirrorSessionGated } from '@/lib/multiplayer/mirrorMatchSession';
-import { addSpectatorSeat } from '@/lib/multiplayer/server/lobby/spectatorSeats';
 import {
   GameEventType,
   GamePhase,
@@ -25,47 +20,17 @@ import {
   heldBy,
   hostOf,
   join,
+  ledByWatcher,
   MATCH,
-  NOW,
+  ordered,
   publish,
   RED,
   storeWith,
-  type IFogSeating,
   type IRecordedSocket,
+  battleOf,
 } from './fogStreams.test-helpers';
 
 const OPENING = 2;
-const GOLD = 'gold-player';
-const SEATS = [
-  [BLUE, GameSide.Player, 'alpha-1'],
-  [RED, GameSide.Opponent, 'bravo-1'],
-  [GREEN, GameSide.Third, 'charlie-1'],
-  [GOLD, GameSide.Fourth, 'delta-1'],
-] as const;
-
-function battleOf(sides: 3 | 4) {
-  const seats = SEATS.slice(0, sides);
-  const record = hostedFogBattle(MATCH, severalSidedBattle(sides));
-  const seating: IFogSeating = {
-    layout: `ffa-${sides}`,
-    players: seats.map(([playerId, side, slotId]) => ({
-      playerId,
-      side,
-      slotId,
-    })),
-  };
-  return {
-    record,
-    seating,
-    storeOf: (steps: number) =>
-      storeWith(record.slice(0, steps), 'active', seating),
-    audiences: [
-      ...seats.map(([id, side]) => [id, side] as const),
-      [EYES, 'watcher'] as const,
-    ],
-  };
-}
-
 const changesOf = (socket: IRecordedSocket) =>
   delivered(socket).map((item) => frameOf(item).changes);
 
@@ -221,43 +186,17 @@ describe('a hidden minefield between three sides', () => {
 
 describe('what the game master tells one side of three', () => {
   const { storeOf } = battleOf(3);
-  const MASTER = 'game-master';
   const UNSEEN = 'red-1';
 
   async function told(toSide?: string, detail: FogDetail = 'identified') {
     const store = await storeOf(OPENING);
-    const { seats } = await store.getMatchMeta(MATCH);
-    await store.updateMatchMeta(MATCH, {
-      hostPlayerId: MASTER,
-      seats: addSpectatorSeat(seats!, {
-        playerId: MASTER,
-        displayName: MASTER,
-      }),
-    });
-    const host = await hostOf(store);
-    const sockets = Object.fromEntries(
-      await Promise.all(
-        [BLUE, RED, GREEN, EYES].map(
-          async (id) => [id, await join(host, id)] as const,
-        ),
-      ),
-    );
-    const before = Object.fromEntries(
-      Object.entries(sockets).map(([id, { sent }]) => [id, sent.length]),
-    );
-    const answer = await host.handleIntent(
-      {
-        kind: 'Intent',
-        matchId: MATCH,
-        ts: NOW,
-        playerId: MASTER,
-        intentId: `reveal-to-${toSide}`,
-        intent: { kind: 'RevealUnit', unitId: UNSEEN, detail, toSide } as never,
-      },
-      MASTER,
-      MASTER,
-    );
-    const news = (id: string) => sockets[id]!.sent.slice(before[id]).join('\n');
+    await ledByWatcher(store);
+    const { answer, news } = await ordered(store, [BLUE, RED, GREEN, EYES], {
+      kind: 'RevealUnit',
+      unitId: UNSEEN,
+      detail,
+      toSide,
+    } as never);
     return { store, answer, news };
   }
 
@@ -267,8 +206,8 @@ describe('what the game master tells one side of three', () => {
       type: GameEventType.UnitRevealed,
       payload: { unitId: UNSEEN, detail: 'identified', toSide: 'side-3' },
     });
-    expect(news(GREEN)).toContain('Design of red-1');
-    for (const id of [BLUE, RED, EYES]) expect(news(id)).toBe('');
+    expect(news(GREEN).sent.join()).toContain('Design of red-1');
+    for (const id of [BLUE, RED, EYES]) expect(news(id).sent).toEqual([]);
   });
 
   it('is refused for the side of the unit or one that does not play', async () => {

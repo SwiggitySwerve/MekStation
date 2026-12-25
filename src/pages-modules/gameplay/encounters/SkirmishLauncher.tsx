@@ -2,6 +2,7 @@ import React from 'react';
 
 import type { IMapConfiguration } from '@/types/encounter';
 import type { IPilot } from '@/types/pilot';
+import type { EncounterMission } from '@/types/scenario/BattleMission';
 import type {
   ISkirmishLaunchConfig,
   ISkirmishUnitSelection,
@@ -26,6 +27,7 @@ const SLOTS_PER_SIDE = 2;
 interface SkirmishLauncherProps {
   encounterId: string;
   mapConfig: IMapConfiguration;
+  mission?: EncounterMission;
   pilots: readonly IPilot[];
   playerUnits: readonly ISkirmishUnitSelection[];
   opponentUnits: readonly ISkirmishUnitSelection[];
@@ -54,6 +56,7 @@ interface SkirmishLauncherProps {
 export function SkirmishLauncher({
   encounterId,
   mapConfig,
+  mission,
   pilots,
   playerUnits,
   opponentUnits,
@@ -143,6 +146,7 @@ export function SkirmishLauncher({
         onNewMap={onNewMap}
         disabled={isLaunching}
         unitsPerSide={SLOTS_PER_SIDE}
+        mission={mission}
       />
 
       {showBvWarning && (

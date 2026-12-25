@@ -3,7 +3,10 @@
  * database: the page must hold what a freshly loaded list holds.
  */
 import { resetEncounterRepository } from '@/services/encounter/EncounterRepository';
-import { resetEncounterService } from '@/services/encounter/EncounterService';
+import {
+  getEncounterService,
+  resetEncounterService,
+} from '@/services/encounter/EncounterService';
 import {
   getForceRepository,
   resetForceRepository,
@@ -17,7 +20,7 @@ import { sendEncounterEditsOnLeave } from '@/stores/useEncounterStore.apiActions
 import { VictoryConditionType } from '@/types/encounter';
 import { ForceType } from '@/types/force';
 
-import { appFetch } from './storeApi.test-helpers';
+import { appFetch, cutNextChange } from './storeApi.test-helpers';
 
 let lists: number;
 
@@ -127,4 +130,52 @@ it('keeps what a page sent last when an earlier save arrives after it', async ()
   });
   await store().updateEncounter(id, limit(20));
   expect(store().getEncounter(id)).toMatchObject(limit(20));
+});
+
+describe('a change whose answer is lost', () => {
+  const stored = () => getEncounterService().getAllEncounters();
+  const CHANGES: readonly [string, () => Promise<unknown>][] = [
+    ['player force', () => store().setPlayerForce(id, force)],
+    ['opponent force', () => store().setOpponentForce(id, force)],
+    ['cleared opponent force', () => store().clearOpponentForce(id)],
+    ['delete', () => store().deleteEncounter(id)],
+  ];
+
+  async function expectStoreIsFresh(): Promise<void> {
+    const { encounters, rawForceIds } = store();
+    await store().loadEncounters();
+    expect(encounters).toEqual(store().encounters);
+    expect(rawForceIds).toEqual(store().rawForceIds);
+  }
+
+  it.each(CHANGES)(
+    '%s: stored, so it is shown and not sent again',
+    async (_n, change) => {
+      const { changes } = cutNextChange(true);
+      const before = stored();
+      const result = await change();
+
+      expect(stored()).not.toEqual(before);
+      expect(result).toBeTruthy();
+      expect(changes).toHaveLength(1);
+      expect(store()).toMatchObject({ error: null, isLoading: false });
+      await expectStoreIsFresh();
+    },
+  );
+
+  it.each(CHANGES)(
+    '%s: never arrived, so it can be made again',
+    async (_n, change) => {
+      const { changes } = cutNextChange(false);
+      const before = stored();
+
+      expect(await change()).toBeFalsy();
+      expect(stored()).toEqual(before);
+      expect(store().error).toMatch(/lost before the change was stored/);
+
+      expect(await change()).toBeTruthy();
+      expect(changes).toHaveLength(2);
+      await expectStoreIsFresh();
+    },
+  );
 });

@@ -53,7 +53,7 @@ export function ContractBattleList({
         {battles.map((battle, index) => {
           const [name, ...facts] = battleFacts(
             battle,
-            campaign?.forces ?? new Map(),
+            campaign ?? { forces: new Map() },
           );
           // A fought battle offers only its result, which the settle button
           // links to.

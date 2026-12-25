@@ -92,6 +92,16 @@ export function missionGoal(
   }
   const needed = exitsNeeded(mission.exit);
   const total = mission.exit?.unitIds.length ?? 0;
+  if (mission.kind === 'convoy' && role === 'defender')
+    return {
+      label,
+      detail: `Destroy ${
+        countIsHidden(state, mission, viewer)
+          ? `${101 - (mission.exit?.percent ?? 0)}% of the trucks`
+          : `${total - needed + 1} of ${total} trucks`
+      } before they escape over the ${mission.exit?.edge} edge.`,
+      atLimit: 'the side stopping the convoy wins',
+    };
   const units = mission.kind === 'convoy' ? 'trucks' : 'units';
   const share = countIsHidden(state, mission, viewer)
     ? `${mission.exit?.percent}% of their ${units}`

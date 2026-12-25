@@ -18,6 +18,7 @@ import { buildGameConfigFromEncounter } from '@/services/encounter/encounterToGa
 import { EncounterStatus, type IEncounter } from '@/types/encounter';
 import { GameSide, type IGameUnit } from '@/types/gameplay';
 import { sameNormalizedUnitIdentity } from '@/types/unit/UnitReference';
+import { recordedMission } from '@/utils/gameplay/objectives/missionCondition';
 import {
   projectAssignedPilotAbilities,
   projectSkirmishPilotAbilities,
@@ -196,6 +197,7 @@ async function createInteractiveSkirmishSession(
     terrain: launchConfig.terrainPreset,
     mapNumber: encounter.mapConfig.mapNumber,
     board: encounter.mapConfig.board,
+    mission: recordedMission(launchConfig.victoryConditions),
   });
   const seed = resolveSkirmishLaunchSeed(seedOverride);
   const session = buildFromSkirmishConfig(launchConfig, { seed, grid });

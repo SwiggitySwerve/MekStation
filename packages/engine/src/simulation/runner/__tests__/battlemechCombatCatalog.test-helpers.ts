@@ -148,6 +148,9 @@ const EXPECTED_BATTLEMECH_AMMO_GAP_IDS = {
     // Aircraft drop these; no weapon fires them.
     'bomb-cluster',
     'bomb-he',
+    'bomb-inferno',
+    'bomb-laser-guided',
+    'bomb-thunder',
   ],
   'unsupported-rotary-ac-10-20-ammo': ['rotaryac10', 'rotaryac20'],
   'duplicate-runtime-id': [

@@ -126,6 +126,7 @@ function advanceFromInitiative(
     d6RollerForResolvers: () => d6,
     diceRollerForResolvers: () => undefined,
     physicalContextByUnit: () => new Map(),
+    movementByUnit: new Map(),
     grid: () => grid,
     environmentHeatEffectAt: () => 0,
     isGameOver: () => false,

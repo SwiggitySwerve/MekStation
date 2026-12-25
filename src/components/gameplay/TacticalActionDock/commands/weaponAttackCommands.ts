@@ -56,7 +56,7 @@ const WeaponFocusTargetCommand: ITacticalCommand = {
     const unavailable = activeUnitTurnAvailability(ctx);
     if (!unavailable.available) return unavailable;
     if (!ctx.targetUnitId) {
-      return { available: false, reason: 'Select an enemy target first.' };
+      return { available: false, reason: 'Choose a target first.' };
     }
     return { available: true };
   },
@@ -83,7 +83,7 @@ const WeaponDeclareAttackCommand: ITacticalCommand = {
       // Disabled-with-reason — the command stays visible so the player
       // learns the gating fact. Spec: `Disabled command explains
       // invalidity` scenario.
-      return { available: false, reason: 'Select an enemy target first.' };
+      return { available: false, reason: 'Choose a target first.' };
     }
     return { available: true };
   },

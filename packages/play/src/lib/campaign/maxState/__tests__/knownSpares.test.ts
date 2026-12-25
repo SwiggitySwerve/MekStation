@@ -6,7 +6,7 @@ import type { IFullUnit } from '@/services/units/CanonicalUnitService';
 import type { IUnitMaxState } from '@/types/campaign/UnitCombatState';
 
 import { adaptUnitFromData } from '@/engine/adapters/CompendiumAdapter';
-import { mechCrewOf } from '@/lib/campaign/personnel/knownMechCrews';
+import { mechCrewOf } from '@/lib/campaign/personnel/knownSeats';
 import { getCanonicalUnitService } from '@/services/units/CanonicalUnitService';
 
 import galahad from '../../../../../../../public/data/units/battlemechs/1-age-of-war/advanced/Galahad GLH-1D.json';

@@ -7,6 +7,7 @@ import {
   victoryReasonLabel,
   type IPostBattleReport,
 } from '@/utils/gameplay/postBattleReport';
+import { loadJson, untilAnswered } from '@/utils/loadJson';
 
 /** A finished match as the games list shows it. */
 export interface GameSummary {
@@ -27,7 +28,7 @@ export interface GameSummary {
 export type MatchHistory =
   | { readonly status: 'loading' }
   | { readonly status: 'ready'; readonly games: readonly GameSummary[] }
-  | { readonly status: 'error' };
+  | { readonly status: 'error'; readonly message: string };
 
 function winnerLabel(winner: string | null | undefined): string {
   switch (winner) {
@@ -78,28 +79,27 @@ export function useMatchHistory(): MatchHistory {
   const [load, setLoad] = useState<MatchHistory>({ status: 'loading' });
 
   useEffect(() => {
-    let active = true;
-    async function fetchMatches(): Promise<void> {
-      try {
-        const response = await fetch('/api/matches');
-        // Read the body before looking at the status: an unread body leaves
-        // the request open and the page never goes network-idle.
-        const body = (await response.json()) as {
-          matches?: readonly MatchLogSummary[];
-        };
-        if (!response.ok || !body.matches) {
-          throw new Error(`match list request failed: ${response.status}`);
-        }
-        const games = body.matches.map(mapMatchLogToGame);
-        if (active) setLoad({ status: 'ready', games });
-      } catch {
-        if (active) setLoad({ status: 'error' });
-      }
-    }
-    void fetchMatches();
-    return () => {
-      active = false;
-    };
+    const controller = new AbortController();
+    const { signal } = controller;
+    const fail = (message: string) => setLoad({ status: 'error', message });
+    untilAnswered(
+      () =>
+        loadJson<{ matches: readonly MatchLogSummary[] }>(
+          'The games could not be loaded',
+          '/api/matches',
+          { signal },
+        ),
+      fail,
+      signal,
+    )
+      .then(({ matches }) => {
+        const games = matches.map(mapMatchLogToGame);
+        if (!signal.aborted) setLoad({ status: 'ready', games });
+      })
+      .catch((error: Error) => {
+        if (!signal.aborted) fail(error.message);
+      });
+    return () => controller.abort();
   }, []);
 
   return load;

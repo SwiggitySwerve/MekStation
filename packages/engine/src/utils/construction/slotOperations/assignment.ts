@@ -10,10 +10,10 @@ import {
 } from '@/types/construction/MechConfigurationSystem';
 import { isFixedOmniEquipment } from '@/utils/construction/equipmentMutationPolicy';
 
-import type { SlotAssignment, SlotOperationResult } from './types';
+import type { KeptCell, SlotAssignment, SlotOperationResult } from './types';
 
 import { getSlotParts } from './parts';
-import { getFixedSlotIndices } from './queries';
+import { getFixedSlotIndices, keptSlotsAt } from './queries';
 import { findContiguousSlotStarts, type ArmActuatorConfig } from './topology';
 
 type EquipmentComparator = (
@@ -31,6 +31,7 @@ function createLocationAssignments(
   isOmni: boolean,
   armActuators?: ArmActuatorConfig,
   cockpitType?: string,
+  keptCells: readonly KeptCell[] = [],
 ): SlotOperationResult {
   const totalSlots = getLocationSlotCount(location, configuration);
   const fixedSlots = getFixedSlotIndices(
@@ -42,6 +43,7 @@ function createLocationAssignments(
     cockpitType,
     configuration,
   );
+  for (const slot of keptSlotsAt(keptCells, location)) fixedSlots.add(slot);
   for (const item of locationEquipment) {
     if (isFixedOmniEquipment(isOmni, item)) {
       for (const slot of item.slots ?? []) fixedSlots.add(slot);
@@ -106,6 +108,7 @@ function organizeEquipment(
   isOmni: boolean,
   armActuators?: ArmActuatorConfig,
   cockpitType?: string,
+  keptCells: readonly KeptCell[] = [],
 ): SlotOperationResult {
   const assignments: SlotAssignment[] = [];
   const unassigned: string[] = [];
@@ -137,6 +140,7 @@ function organizeEquipment(
       isOmni,
       armActuators,
       cockpitType,
+      keptCells,
     );
     assignments.push(...result.assignments);
     unassigned.push(...result.unassigned);
@@ -191,6 +195,7 @@ export function compactEquipmentSlots(
   isOmni = false,
   armActuators?: ArmActuatorConfig,
   cockpitType?: string,
+  keptCells: readonly KeptCell[] = [],
 ): SlotOperationResult {
   return organizeEquipment(
     equipment,
@@ -206,6 +211,7 @@ export function compactEquipmentSlots(
     isOmni,
     armActuators,
     cockpitType,
+    keptCells,
   );
 }
 
@@ -218,6 +224,7 @@ export function sortEquipmentBySize(
   isOmni = false,
   armActuators?: ArmActuatorConfig,
   cockpitType?: string,
+  keptCells: readonly KeptCell[] = [],
 ): SlotOperationResult {
   return organizeEquipment(
     equipment,
@@ -234,5 +241,6 @@ export function sortEquipmentBySize(
     isOmni,
     armActuators,
     cockpitType,
+    keptCells,
   );
 }

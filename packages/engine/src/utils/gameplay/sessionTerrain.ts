@@ -6,6 +6,7 @@ import type {
   IHexGrid,
 } from '@/types/gameplay';
 import type { ICombatLog } from '@/types/gameplay/GameSessionStateTypes';
+import type { EncounterMission } from '@/types/scenario/BattleMission';
 
 import { GameEventType } from '@/types/gameplay';
 import {
@@ -14,6 +15,7 @@ import {
   type ITerrainFeature,
 } from '@/types/gameplay/TerrainTypes';
 
+import { convoyDeployRow, convoyRoad } from './convoy/convoy';
 import { createHexGrid } from './hexGrid';
 import { coordToKey } from './hexMath';
 import { presetGround } from './presetGround';
@@ -75,21 +77,40 @@ export function createGridFromHexTerrain(
   return grid;
 }
 
-/** The grid an encounter is fought on: its loaded board, else its preset. */
+/**
+ * The grid an encounter is fought on: its loaded board, else its preset. A
+ * convoy gets its road over either.
+ */
 export function createEncounterGrid({
   radius,
   terrain,
   mapNumber,
   board,
+  mission,
 }: {
   readonly radius: number;
   readonly terrain?: string | TerrainPreset;
   readonly mapNumber?: number;
   readonly board?: IImportedBoard | null;
+  readonly mission?: EncounterMission;
 }): IHexGrid {
-  return board
+  const grid = board
     ? createGridFromHexTerrain(radius, board.hexes)
     : createGridFromTerrainPreset(radius, terrain, mapNumber);
+  if (mission?.kind !== 'convoy') return grid;
+  const hexes = new Map(grid.hexes);
+  const road = convoyRoad(
+    mission.attacker,
+    radius,
+    (hex) => hexes.get(coordToKey(hex))?.elevation,
+    convoyDeployRow(mission, radius),
+  );
+  for (const { hex, elevation } of road) {
+    const key = coordToKey(hex);
+    const tile = hexes.get(key);
+    if (tile) hexes.set(key, { ...tile, terrain: TerrainType.Road, elevation });
+  }
+  return { ...grid, hexes };
 }
 
 export function initialSessionTerrain(

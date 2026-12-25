@@ -14,6 +14,8 @@
 
 import { useMemo, useState } from 'react';
 
+import type { EncounterMission } from '@/types/scenario/BattleMission';
+
 import { Button, Card } from '@/components/ui';
 import { hexToPixel as layoutHexToPixel } from '@/constants/hexMap';
 import { TERRAIN_COLORS } from '@/constants/terrain';
@@ -22,6 +24,7 @@ import { GameSide } from '@/types/gameplay';
 import { newMapNumber } from '@/types/gameplay/BattleLimits';
 import { TerrainType } from '@/types/gameplay/TerrainTypes';
 import { plural } from '@/utils/formatting/plural';
+import { convoyDeployRow } from '@/utils/gameplay/convoy/convoy';
 import { deployPlacementsFor } from '@/utils/gameplay/deployPlacement';
 import { coordToKey } from '@/utils/gameplay/hexMath';
 import { createEncounterGrid } from '@/utils/gameplay/sessionTerrain';
@@ -46,6 +49,8 @@ export interface DeploymentZonePreviewProps {
   board?: IImportedBoard | null;
   /** Units each side brings; each has its own start hex. Absent: the map only. */
   unitsPerSide?: number;
+  /** What the battle is about; a convoy has a road and its own start rows. */
+  mission?: EncounterMission;
 }
 
 // =============================================================================
@@ -83,6 +88,7 @@ function hexPolygonPoints(cx: number, cy: number): string {
 function startHexes(
   unitsPerSide: number,
   radius: number,
+  mission: EncounterMission | undefined,
 ): {
   player: Set<string>;
   opponent: Set<string>;
@@ -90,8 +96,9 @@ function startHexes(
   const units = [GameSide.Player, GameSide.Opponent].flatMap((side) =>
     Array.from({ length: unitsPerSide }, () => ({ side })),
   );
-  const placements = deployPlacementsFor(units, radius);
-  const ranks = rankHexes(placements, radius);
+  const deployRow = convoyDeployRow(mission, radius);
+  const placements = deployPlacementsFor(units, radius, undefined, deployRow);
+  const ranks = rankHexes(placements, radius, deployRow);
   const keys = placements.map(({ position }, index) =>
     coordToKey(ranks.get(index) ?? position),
   );
@@ -113,6 +120,7 @@ export function DeploymentZonePreview({
   disabled,
   board,
   unitsPerSide,
+  mission,
 }: DeploymentZonePreviewProps): React.ReactElement {
   // Recompute everything when radius, preset or board changes — this guarantees
   // the spec's "preview updates within the same frame" requirement holds.
@@ -124,6 +132,7 @@ export function DeploymentZonePreview({
           terrain: preset,
           mapNumber,
           board,
+          mission,
         }).hexes.values(),
         // A hex of a board can stack terrain; draw the topmost.
         (hex) => ({
@@ -133,12 +142,14 @@ export function DeploymentZonePreview({
             TerrainType.Clear,
         }),
       ),
-    [radius, preset, mapNumber, board],
+    [radius, preset, mapNumber, board, mission],
   );
   const zones = useMemo(
     () =>
-      unitsPerSide === undefined ? null : startHexes(unitsPerSide, radius),
-    [unitsPerSide, radius],
+      unitsPerSide === undefined
+        ? null
+        : startHexes(unitsPerSide, radius, mission),
+    [unitsPerSide, radius, mission],
   );
   // Terrain types on this map, in `TerrainType` declaration order.
   const terrains = useMemo(() => {

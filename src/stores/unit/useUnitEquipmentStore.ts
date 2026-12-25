@@ -8,11 +8,13 @@
 import type {
   ICriticalSlotPart,
   IEquipmentSlotAllocation,
+  IMountedEquipmentInstance,
 } from '@/types/equipment/MountedEquipment';
 import type { UnitEquipmentActions } from '@/unit-editor/unitEquipmentTypes';
 import type { UnitState } from '@/unit-editor/unitState';
 import type { SlotAssignment } from '@/utils/construction/slotOperations';
 
+import { keptSourceCells } from '@/services/construction/editableMechProjection';
 import { MechLocation } from '@/types/construction/CriticalSlotAllocation';
 import { IEquipmentItem } from '@/types/equipment';
 import { createMountedEquipment } from '@/types/equipment/MountedEquipment';
@@ -33,6 +35,8 @@ import {
   isFixedOmniEquipment,
 } from '@/utils/construction/equipmentMutationPolicy';
 import { getSlotParts } from '@/utils/construction/slotOperations/parts';
+import { keptSlotsAt } from '@/utils/construction/slotOperations/queries';
+import { hasFixedFrameSlots } from '@/utils/equipment/frameSlots';
 import { logger } from '@/utils/logger';
 import { generateUUID } from '@/utils/uuid';
 
@@ -40,10 +44,19 @@ import type { UnitSliceGetFn, UnitSliceSetFn } from './unitSliceTypes';
 
 import { previewCatalogEquipmentPlacement } from './catalogEquipmentPlacement';
 
-function conflictsWithFixedMount(
+/** Whether it would cover a slot that is not free to take: a source cell the
+ * editor only reads, or fixed equipment of an OmniMech. */
+function coversKeptSlot(
   state: UnitState,
   allocation: IEquipmentSlotAllocation,
 ): boolean {
+  const kept = keptSourceCells(state);
+  if (
+    getSlotParts(allocation).some(({ location, slots }) =>
+      keptSlotsAt(kept, location).some((slot) => slots.includes(slot)),
+    )
+  )
+    return true;
   if (!state.isOmni) return false;
   const occupied = state.equipment.flatMap((item) =>
     getSlotParts(item).map((part) => ({ ...item, ...part })),
@@ -56,6 +69,19 @@ function conflictsWithFixedMount(
       part.slots,
     ),
   );
+}
+
+/** A Stealth pair keeps its place, so it can only return there. */
+function withoutLocation(
+  item: IMountedEquipmentInstance,
+): IMountedEquipmentInstance {
+  return {
+    ...item,
+    location: hasFixedFrameSlots(item.equipmentId) ? item.location : undefined,
+    slots: undefined,
+    splitSlots: undefined,
+    spreadSlots: undefined,
+  };
 }
 
 export function createEquipmentSlice(
@@ -104,6 +130,7 @@ export function createEquipmentSlice(
         instanceId,
         location,
         slots: option.assignment.slots,
+        spreadSlots: option.assignment.spreadSlots,
       };
       set((state) => ({
         equipment: recalculateTargetingComputers([
@@ -136,13 +163,19 @@ export function createEquipmentSlice(
       location: MechLocation,
       slots: readonly number[],
       splitSlots?: ICriticalSlotPart,
+      spreadSlots?: readonly ICriticalSlotPart[],
     ) =>
       set((state) => {
         const item = state.equipment.find((e) => e.instanceId === instanceId);
         if (
           !item ||
           !canChangeEquipmentMount(state.isOmni, item) ||
-          conflictsWithFixedMount(state, { location, slots, splitSlots })
+          coversKeptSlot(state, {
+            location,
+            slots,
+            splitSlots,
+            spreadSlots,
+          })
         )
           return state;
         return updateMountedEquipment(
@@ -154,7 +187,7 @@ export function createEquipmentSlice(
             location,
             slots,
             splitSlots,
-            spreadSlots: undefined,
+            spreadSlots,
           }),
         );
       }),
@@ -168,7 +201,7 @@ export function createEquipmentSlice(
             return (
               update &&
               canChangeEquipmentMount(state.isOmni, item) &&
-              conflictsWithFixedMount(state, update)
+              coversKeptSlot(state, update)
             );
           })
         )
@@ -202,14 +235,24 @@ export function createEquipmentSlice(
           state,
           instanceId,
           (e) => e.instanceId,
-          (e) => ({
-            ...e,
-            location: undefined,
-            slots: undefined,
-            splitSlots: undefined,
-            spreadSlots: undefined,
-          }),
+          withoutLocation,
         );
+      }),
+
+    resetEquipmentLocations: () =>
+      set((state) => {
+        const moves = (item: IMountedEquipmentInstance) =>
+          item.location !== undefined &&
+          (item.slots !== undefined || !hasFixedFrameSlots(item.equipmentId)) &&
+          canChangeEquipmentMount(state.isOmni, item);
+        if (!state.equipment.some(moves)) return state;
+        return {
+          equipment: state.equipment.map((item) =>
+            moves(item) ? withoutLocation(item) : item,
+          ),
+          isModified: true,
+          lastModifiedAt: Date.now(),
+        };
       }),
 
     setEquipmentRearMounted: (instanceId: string, isRearMounted: boolean) =>
