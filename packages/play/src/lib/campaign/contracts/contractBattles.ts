@@ -11,7 +11,9 @@ import type {
 } from '@/types/campaign/ContractBattle';
 import type { IContract, IMission } from '@/types/campaign/Mission';
 
+import { isCoopMissionMatchId } from '@/lib/campaign/coop/coopMissionMatchId';
 import { isContractInert } from '@/types/campaign/ContractLifecycleRules';
+import { MissionStatus } from '@/types/campaign/enums/MissionStatus';
 import { isContract } from '@/types/campaign/Mission';
 import {
   CombatEndReason,
@@ -33,6 +35,10 @@ export function lastBattleDay(offeredOn: Date): string {
 
 const isOpen = (battle: IContractBattle): boolean =>
   battle.matchId === undefined && battle.refusedOn === undefined;
+
+/** Whether a result can still decide it: one let pass was perhaps begun. */
+const takesResult = (battle: IContractBattle): boolean =>
+  battle.matchId === undefined && !battle.declined;
 
 /** The battles still waiting for an answer, the most urgent first. */
 export function openBattles(
@@ -121,7 +127,8 @@ export function orderBattle(
     battles: [
       ...others,
       // The encounter opened for it stays its own, and so do its rolls. For
-      // another force others are the reinforcements, so those roll anew.
+      // another force others are the reinforcements, so its rolls are dropped; a
+      // force that comes again gets the same dice, against the target of that day.
       {
         ...battle,
         ...(before?.encounterId && { encounterId: before.encounterId }),
@@ -133,16 +140,25 @@ export function orderBattle(
   };
 }
 
-/** Unchanged when the battle is not open. */
-export function refuseBattle<T extends IMission>(
+const refuseBattle = <T extends IMission>(
+  mission: T,
+  battleId: string,
+  change: Partial<IContractBattle>,
+): T =>
+  openBattles(mission).some(({ id }) => id === battleId)
+    ? updateBattle(mission, battleId, change)
+    : mission;
+
+/** The player turns a battle down. Unchanged when it is not open. */
+export const declineBattle = <T extends IMission>(
   mission: T,
   battleId: string,
   today: Date,
-): T {
-  return openBattles(mission).some(({ id }) => id === battleId)
-    ? updateBattle(mission, battleId, { refusedOn: campaignDay(today) })
-    : mission;
-}
+): T =>
+  refuseBattle(mission, battleId, {
+    refusedOn: campaignDay(today),
+    declined: true,
+  });
 
 /** As `today` closes, refuses every open battle that had to be fought by it. */
 export function refuseOverdueBattles(
@@ -157,7 +173,8 @@ export function refuseOverdueBattles(
   );
   return {
     contract: overdue.reduce(
-      (current, { id }) => refuseBattle(current, id, today),
+      (current, { id }) =>
+        refuseBattle(current, id, { refusedOn: campaignDay(today) }),
       contract,
     ),
     missed: overdue,
@@ -174,25 +191,30 @@ export const isBattleEncounter = (
   !!mission.battles?.some((battle) => battle.encounterId === encounterId);
 
 /**
- * The employer's units in a battle. None in a co-op campaign, whose missions
- * have no place for them, not even in a battle offered before it was shared.
+ * Whether the mission still waits for the battle fought in this encounter: it
+ * is active, and a battle the contract offered was neither declined nor
+ * counted. One whose week passed while it was played still is.
  */
-export const battleAllies = (
-  campaign: Pick<ICampaign, 'coopSession'>,
-  battle: IContractBattle | undefined,
-): readonly IBattleAlly[] =>
-  campaign.coopSession ? [] : (battle?.allies ?? []);
+export const awaitsBattle = (
+  mission: IMission | undefined,
+  encounterId: string,
+): boolean =>
+  mission?.status === MissionStatus.ACTIVE &&
+  (!isContract(mission) ||
+    !mission.battles?.some(
+      (battle) => battle.encounterId === encounterId && !takesResult(battle),
+    ));
 
 /** The employer's units in the battle an encounter was opened for. */
 export function encounterAllies(
-  campaign: Pick<ICampaign, 'coopSession' | 'missions'>,
+  campaign: Pick<ICampaign, 'missions'>,
   encounterId: string,
 ): readonly IBattleAlly[] {
   for (const mission of campaign.missions.values()) {
     const battle =
       isContract(mission) &&
       mission.battles?.find((one) => one.encounterId === encounterId);
-    if (battle) return battleAllies(campaign, battle);
+    if (battle) return battle.allies ?? [];
   }
   return [];
 }
@@ -239,6 +261,26 @@ export const waitingResult = <T extends { readonly scenarioId: string | null }>(
   pending: readonly T[],
 ): T | undefined =>
   pending.find(({ scenarioId }) => isResultOf(battle, scenarioId));
+
+/**
+ * Whether the contract battle a result names was decided without it: another
+ * result of it was applied or waits, or the player declined it. A hosted battle
+ * always counts, as on the server.
+ */
+export function wasDecidedOtherwise(
+  mission: IMission | undefined,
+  outcome: { readonly matchId: string; readonly scenarioId: string | null },
+  pending: readonly { readonly scenarioId: string | null }[],
+): boolean {
+  const battle = battleOfResult(mission, outcome);
+  if (
+    !battle ||
+    battle.matchId === outcome.matchId ||
+    isCoopMissionMatchId(outcome.matchId)
+  )
+    return false;
+  return !takesResult(battle) || waitingResult(battle, pending) !== undefined;
+}
 
 /** Why a battle with a waiting result can be neither fought nor declined. */
 export const ALREADY_FOUGHT =

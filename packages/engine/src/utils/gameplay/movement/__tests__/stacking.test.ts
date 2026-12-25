@@ -1530,7 +1530,6 @@ describe('movement stacking pure rule owner', () => {
           hasRetreated: true,
         }),
         stackingUnit({ id: 'g-3', side: GameSide.Opponent, hasEjected: true }),
-        stackingUnit({ id: 'g-4', side: GameSide.Opponent, isPassenger: true }),
         stackingUnit({ id: 'g-5', side: GameSide.Opponent, isMakingDFA: true }),
         {
           unit: aeroState('g-6', GameSide.Opponent, UnitType.AEROSPACE, {

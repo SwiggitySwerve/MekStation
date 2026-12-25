@@ -180,7 +180,6 @@ export function reinforcementTerms(
   const contract = missionId ? campaign.missions.get(missionId) : undefined;
   const force = battle && forceAtBattle(campaign, battle);
   if (
-    !campaign.options.reinforcementsArriveLater ||
     campaign.coopSession ||
     !contract ||
     !isContract(contract) ||
@@ -189,7 +188,9 @@ export function reinforcementTerms(
   )
     return undefined;
   const { interceptedFrom } = battle;
+  // Only the force that was caught fights here, also after the option is off.
   if (interceptedFrom) return interceptionTerms(interceptedFrom.unitIds);
+  if (!campaign.options.reinforcementsArriveLater) return undefined;
   const { moraleLevel = AtBMoraleLevel.STALEMATE } = contract;
   const roadOf = (group: string): IRoadTerms => {
     const from = campaign.forces.get(group);
@@ -285,6 +286,34 @@ function interceptionTerms(unitIds: readonly string[]): IReinforcementTerms {
         : 'Only the force that was caught fights this battle.',
     roll: () => ({ result: 'onTime' }),
   };
+}
+
+export interface IEarlierLaunches {
+  /** Units that cannot reach the battle, and why. */
+  readonly unreachable: ReadonlyMap<string, string>;
+  /** Units that were sent and are on their way: they cannot be taken off. */
+  readonly committed: ReadonlySet<string>;
+}
+
+/** What earlier launches of the battle decided for these units. */
+export function earlierLaunches(
+  terms: IReinforcementTerms | undefined,
+  battle: IContractBattle | undefined,
+  unitIds: Iterable<string>,
+): IEarlierLaunches {
+  const unreachable = new Map<string, string>();
+  const committed = new Set<string>();
+  if (terms)
+    for (const unitId of unitIds) {
+      if (terms.present.has(unitId)) continue;
+      const refusal = terms.refusalOf(unitId);
+      const kept = battle?.reinforcements?.[terms.groupOf(unitId)];
+      if (refusal) unreachable.set(unitId, refusal);
+      // One that fought its way out may come, and does not have to.
+      else if (kept?.result !== 'intercepted' && kept?.unitIds.includes(unitId))
+        committed.add(unitId);
+    }
+  return { unreachable, committed };
 }
 
 /** The units of a selection that come from elsewhere, by force. */

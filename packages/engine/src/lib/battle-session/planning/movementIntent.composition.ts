@@ -14,6 +14,7 @@ import {
   type IIntentItem,
   type ILocomotionLeg,
   type IMovementIntentState,
+  type IUnitGameState,
 } from '@/types/gameplay';
 import { oppositeFacing } from '@/utils/gameplay/movement/backwardMove';
 import { jumpLegMpCost } from '@/utils/gameplay/movement/intentRouting';
@@ -237,6 +238,23 @@ export function intentToMovementDeclaration(
     ...(gears.kind === 'backward' ? { backward: true } : {}),
     ...(gears.kind === 'mixed' ? { backwardHexes: gears.backwardHexes } : {}),
   };
+}
+
+/**
+ * The move that carries an extra order: the drafted drive in this mode, or with
+ * nothing drafted one that stays in the hex.
+ */
+export function moveWithOrder(
+  drafted: IComposedMovementDeclaration | null,
+  unit: Pick<IUnitGameState, 'position' | 'facing'>,
+  movementType: MovementType,
+): IComposedMovementDeclaration {
+  const stays = {
+    destination: unit.position,
+    facing: unit.facing,
+    path: [unit.position],
+  };
+  return { ...(drafted ?? stays), movementType };
 }
 
 /**

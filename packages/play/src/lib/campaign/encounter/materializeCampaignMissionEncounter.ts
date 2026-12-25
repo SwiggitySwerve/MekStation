@@ -34,7 +34,7 @@ import { logger } from '@/utils/logger';
 import type { OwnedForceMaterializationResult } from './campaignOwnedForceMaterialization';
 import type { MissionArrivals } from './missionArrivals';
 
-import { battleAllies, isBattleEncounter } from '../contracts/contractBattles';
+import { isBattleEncounter } from '../contracts/contractBattles';
 import {
   enemyEquipmentOf,
   enemyForceName,
@@ -334,7 +334,6 @@ export async function materializeCampaignMissionEncounter({
       // plus mission is stable by then, and a true repeat launch has already
       // returned through the reuse of the existing scenario above.
       battle: terms,
-      equipment: enemyEquipmentOf(mission),
       ...(await forceToAnswer({
         campaignId: campaign.id,
         playerForceId,
@@ -342,6 +341,7 @@ export async function materializeCampaignMissionEncounter({
         ownLance: rosterUnitsToForceUnits(ownLance),
         fetchImpl,
       })),
+      equipment: enemyEquipmentOf(mission),
       // A contract's later engagements meet other units.
       seed: battle
         ? campaign.id
@@ -363,7 +363,7 @@ export async function materializeCampaignMissionEncounter({
       missionId,
       battle,
       // The employer's units need room on the map too.
-      playerUnits: playerUnits.length + battleAllies(campaign, battle).length,
+      playerUnits: playerUnits.length + (battle?.allies?.length ?? 0),
       arrivals: ownArrivals,
       fetchImpl,
     });

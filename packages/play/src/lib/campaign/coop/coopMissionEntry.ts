@@ -59,7 +59,11 @@ const coopMissionMetaSchema = z.object({
   status: z.enum(['lobby', 'active', 'completed']),
   unitBootstrap: z
     .array(
-      z.object({ unitId: z.string(), ownerPlayerId: z.string().optional() }),
+      z.object({
+        unitId: z.string(),
+        ownerPlayerId: z.string().optional(),
+        playedBy: z.literal('computer').optional(),
+      }),
     )
     .optional(),
   coopMission: z

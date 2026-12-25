@@ -28,6 +28,7 @@ import {
   type LogKind,
   LogMoney,
 } from '@/components/ui/LogKind';
+import { formatCampaignDate } from '@/lib/campaign/campaignCalendar';
 import { TRANSACTION_TYPE_SIGN } from '@/lib/finances/transactionSign';
 import { formatCBills } from '@/types/campaign/Money';
 import { DamageLevel } from '@/types/campaign/Salvage';
@@ -170,7 +171,7 @@ export function SoloCampaignHistory({
                   text={
                     <>
                       <span className="text-text-theme-secondary tabular-nums">
-                        {row.date.slice(0, 10)}
+                        {formatCampaignDate(row.date)}
                       </span>{' '}
                       <CampaignLogWords
                         parts={

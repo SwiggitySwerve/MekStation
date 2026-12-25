@@ -42,6 +42,7 @@ import {
 import { encounterEditsStored } from '@/pages-modules/gameplay/encounters/useEncounterEdits';
 import { useIsContractBattle } from '@/pages-modules/gameplay/encounters/useIsContractBattle';
 import { useQuickResolveEncounterPrep } from '@/pages-modules/gameplay/encounters/useQuickResolveEncounterPrep';
+import { useRunningBattles } from '@/pages-modules/gameplay/games/useUnfinishedBattles';
 import { useEncounterSelector } from '@/stores/useEncounterStore';
 import { useForceSelector } from '@/stores/useForceStore';
 import { usePilotSelector } from '@/stores/usePilotStore';
@@ -88,6 +89,7 @@ export default function EncounterDetailPage(): React.ReactElement {
     useState<IBatchResult | null>(null);
 
   const encounter = encounterId ? getEncounter(encounterId) : null;
+  const battles = useRunningBattles(encounter ? [encounter] : []);
   const validation = encounterId
     ? (validations.get(encounterId) ?? null)
     : null;
@@ -254,6 +256,7 @@ export default function EncounterDetailPage(): React.ReactElement {
         <EncounterDetailHeaderActions
           encounterStatus={encounter.status}
           gameSessionId={encounter.gameSessionId}
+          battleHref={battles.get(encounter.id)?.href}
           canLaunch={canLaunch}
           isPreparingBattle={quickResolve.isPreparingBattle}
           isBattleLocked={isBattleLocked}

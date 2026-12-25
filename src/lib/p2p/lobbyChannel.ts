@@ -54,19 +54,19 @@ export interface ILobbyChannel {
   readonly setHostSide: (hostSide: LobbyHostSide) => ILobbyChannelResult;
   readonly launch: (matchId?: string) => ILobbyChannelResult;
   /**
-   * Per `add-game-session-invite-and-lobby-1v1` § 9: react to a peer
-   * disappearing from the sync room before the match has launched.
+   * React to a peer disappearing from the sync room before the match has
+   * launched.
    *
    * - If the disconnected peer was the host: marks the lobby `closed`
-   *   so the guest UI can route back to the landing page (§ 9.2).
+   *   so the guest UI can route back to the landing page.
    * - If the disconnected peer was the guest: clears `guestPeerId` and
    *   resets `guestReady` so the host falls back to "Waiting for
-   *   opponent..." until a new guest joins (§ 9.3).
-   * - In every case: resets the disconnected peer's `ready` flag to
-   *   `false` so a re-join doesn't inherit stale readiness (§ 9.1).
+   *   opponent..." until a new guest joins.
+   * - In both cases: resets both `ready` flags to `false` so a re-join
+   *   doesn't inherit stale readiness.
    *
    * No-op once `matchId` is set — at that point the match has already
-   * launched and the in-game reconnect grace window (Wave 4) takes
+   * launched and the in-game reconnect grace window takes
    * over.
    */
   readonly handlePeerDisconnect: (peerId: string) => ILobbyChannelResult;

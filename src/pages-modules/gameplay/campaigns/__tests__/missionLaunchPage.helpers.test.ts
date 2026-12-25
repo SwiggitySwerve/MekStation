@@ -1,7 +1,11 @@
+import type { ICampaign } from '@/types/campaign/Campaign';
+
+import { createContract } from '@/types/campaign/Mission';
 import { CombatRole } from '@/types/campaign/scenario/scenarioTypes';
 import { TerrainPreset, type IImportedBoard } from '@/types/encounter';
 
 import {
+  buildLaunchEncounter,
   missionMap,
   missionRouteIdFromPath,
   routeParam,
@@ -84,5 +88,41 @@ describe('missionLaunchPage.helpers', () => {
     expect(missionMap(battle, null, 16)).toEqual({ ...own, radius: 11 });
     expect(missionMap(undefined, null, 24).radius).toBe(13);
     expect(missionMap(battle, { board }, 24).radius).toBe(5);
+  });
+
+  it('gives the employer’s units room on the map', () => {
+    const radius = (sent: number, allies: number) => {
+      const battle = {
+        id: 'b',
+        forceId: 'f',
+        role: CombatRole.PATROL,
+        enemy: 'Liao',
+        scenarioType: 'probe',
+        conditions: {},
+        strengthPercent: 100,
+        offeredOn: '3025-01-03',
+        dueOn: '3025-01-10',
+        allies: Array(allies).fill({ unitRef: 'griffin-grf-1n', name: 'G' }),
+      };
+      const contract = {
+        ...createContract({
+          id: 'c',
+          name: 'Raid',
+          employerId: 'Davion',
+          targetId: 'Liao',
+        }),
+        battles: [battle],
+      };
+      const campaign = {
+        id: 'camp',
+        missions: new Map([['c', contract]]),
+        options: {},
+      } as unknown as ICampaign;
+      return buildLaunchEncounter(campaign, 'c', 'b', null, sent).mapConfig
+        .radius;
+    };
+    expect(radius(9, 0)).toBe(8);
+    expect(radius(9, 2)).toBe(radius(11, 0));
+    expect(radius(9, 2)).toBeGreaterThan(8);
   });
 });

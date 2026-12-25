@@ -1,3 +1,4 @@
+import Link from 'next/link';
 import { useId } from 'react';
 
 import type { IBatchResult } from '@/simulation/batchOutcome';
@@ -8,7 +9,13 @@ import { GenerateScenarioModal } from '@/components/gameplay/GenerateScenarioMod
 import { QuickResolveLauncher } from '@/components/gameplay/quickResolve/QuickResolveLauncher';
 import { QuickSimResultSummary } from '@/components/gameplay/QuickSimResultSummary';
 import { useToast } from '@/components/shared/Toast';
-import { Badge, Button, ConfirmDialog, Notice } from '@/components/ui';
+import {
+  Badge,
+  Button,
+  buttonClasses,
+  ConfirmDialog,
+  Notice,
+} from '@/components/ui';
 import {
   EncounterActionsFooter,
   EncounterScenarioGeneratorSection,
@@ -52,6 +59,7 @@ export function findForceById(
 export function EncounterDetailHeaderActions({
   encounterStatus,
   gameSessionId,
+  battleHref,
   canLaunch,
   isPreparingBattle,
   isBattleLocked,
@@ -61,6 +69,8 @@ export function EncounterDetailHeaderActions({
 }: {
   readonly encounterStatus: EncounterStatus;
   readonly gameSessionId: string | undefined;
+  /** The running battle, when this browser holds one. */
+  readonly battleHref?: string;
   readonly canLaunch: boolean;
   readonly isPreparingBattle: boolean;
   readonly isBattleLocked: boolean;
@@ -84,6 +94,16 @@ export function EncounterDetailHeaderActions({
       <EncounterWatchReplayButton
         gameSessionId={hasReplay ? gameSessionId : undefined}
       />
+
+      {battleHref && (
+        <Link
+          prefetch={false}
+          href={battleHref}
+          className={buttonClasses('primary')}
+        >
+          Continue Battle
+        </Link>
+      )}
 
       {!isBattleLocked && (
         <>

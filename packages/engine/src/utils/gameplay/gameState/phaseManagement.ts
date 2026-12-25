@@ -5,6 +5,7 @@ import {
   type IInitiativeOrderSetPayload,
   type IInitiativeRolledPayload,
   type IPhaseChangedPayload,
+  type IUnitGameState,
   LockState,
 } from '@/types/gameplay';
 import { afterStrike } from '@/utils/gameplay/aerospace/flightAttack';
@@ -23,6 +24,19 @@ import { advanceVehicleCrewStun } from '@/utils/gameplay/vehicleCrewStun';
 
 import { advanceDemolition, chargesAfterFire } from '../demolitionState';
 
+/**
+ * Drops what lasts for one phase. Taking fields off copies the whole unit
+ * several times slower than a plain spread, so a unit without them is kept.
+ */
+function withoutPhaseMarks(
+  unit: IUnitGameState,
+  keepsDodge: boolean,
+): IUnitGameState {
+  if (!('isDodging' in unit) && !('sitsOutPhase' in unit)) return unit;
+  const { isDodging, sitsOutPhase: _satOut, ...rest } = unit;
+  return isDodging && keepsDodge ? { ...rest, isDodging } : rest;
+}
+
 export function applyPhaseChanged(
   state: IGameState,
   event: IGameEvent,
@@ -40,19 +54,15 @@ export function applyPhaseChanged(
     const kept = withoutSearchlightGlare(
       withoutLostQuarry(held, phaseState.units),
     );
-    const {
-      isDodging,
-      sitsOutPhase: _satOut,
-      ...rest
-    } = state.phase === GamePhase.WeaponAttack ? afterStrike(kept) : kept;
+    const struck =
+      state.phase === GamePhase.WeaponAttack ? afterStrike(kept) : kept;
     // A dodge lasts for the turn's physical attacks (TWGameManager.java:1578),
     // which shooting may split in two.
-    const unit =
-      isDodging &&
-      (payload.toPhase === GamePhase.WeaponAttack ||
-        payload.toPhase === GamePhase.PhysicalAttack)
-        ? { ...rest, isDodging }
-        : rest;
+    const unit = withoutPhaseMarks(
+      struck,
+      payload.toPhase === GamePhase.WeaponAttack ||
+        payload.toPhase === GamePhase.PhysicalAttack,
+    );
     units[unitId] = entersMovement
       ? clearPendingMovementCosts({
           ...unit,
@@ -147,7 +157,11 @@ export function applyTurnStarted(
     units[unitId] = {
       ...units[unitId],
       ...(held.crewFatigue && {
-        crewFatigue: { ...held.crewFatigue, round: event.turn },
+        crewFatigue: {
+          ...held.crewFatigue,
+          round:
+            (held.crewFatigue.round ?? state.turn) + event.turn - state.turn,
+        },
       }),
       ...crippledLastTurn(held, state.turn),
     };
