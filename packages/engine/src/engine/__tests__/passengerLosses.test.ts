@@ -7,6 +7,7 @@ import type {
 import type { ICargoField } from '@/utils/gameplay/transport/cargoOrder';
 
 import {
+  Facing,
   GameEventType,
   GamePhase,
   GameStatus,
@@ -27,15 +28,18 @@ const session = ({ session: battle }: ICatalogBattle): IGameSession =>
   battle.getSession();
 const state = (battle: ICatalogBattle) => session(battle).currentState;
 
-/** An Awesome about to fire at an APC (`target`) with a platoon (`foe`) aboard. */
-function awesomeAndLoadedApc(): ICatalogBattle {
+/**
+ * An Awesome about to fire at an APC (`target`) with a platoon (`foe`) aboard.
+ * The APC shows its front unless it turned to `facing` as it moved.
+ */
+function awesomeAndLoadedApc(facing?: Facing): ICatalogBattle {
   const battle = catalogBattle(AWESOME, 10, APC, [], { foe: PLATOON });
   do battle.session.advancePhase();
   while (state(battle).phase !== GamePhase.Movement);
   battle.session.applyMovement(
     'target',
     state(battle).units.foe.position,
-    state(battle).units.target.facing,
+    facing ?? state(battle).units.target.facing,
     MovementType.Walk,
     undefined,
     undefined,
@@ -103,14 +107,13 @@ const ofType = (events: readonly IGameEvent[], type: GameEventType) =>
     .map(({ payload }) => payload as unknown as Record<string, unknown>);
 
 it('passes the damage of a cargo hit on to the platoon', () => {
-  const battle = awesomeAndLoadedApc();
+  // From behind: through the armor, and the cargo.
+  const battle = awesomeAndLoadedApc(Facing.North);
   const troopers = () => {
     const { foe } = state(battle).passengers ?? {};
     return Object.values(foe.unit.structure).reduce((sum, men) => sum + men, 0);
   };
   const before = troopers();
-  // From behind: through the armor, and the cargo.
-  change(battle, () => ({ facing: 0, secondaryFacing: 0 }));
   const events = shoot(battle, 1, 1, 3, 4, 3, 4);
   expect(ofType(events, GameEventType.CriticalHitResolved)).toEqual([
     expect.objectContaining({ componentType: 'cargo', cargoDamage: 10 }),
