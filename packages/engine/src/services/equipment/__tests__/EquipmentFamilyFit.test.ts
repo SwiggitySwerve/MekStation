@@ -3,6 +3,10 @@ import { join } from 'node:path';
 
 import { EquipmentCategory } from '@/types/equipment';
 import { UnitType } from '@/types/unit/BattleMechInterfaces';
+import {
+  createAmmoWeaponMatcher,
+  isWeaponCategory,
+} from '@/utils/equipment/ammunitionCompatibility';
 
 import { getEquipmentLoader } from '../EquipmentLoaderService';
 import {
@@ -210,4 +214,31 @@ it('offers a weapon that the catalog also keeps as a misc record once', () => {
   expect(hatchets.map((item) => item.category)).toEqual([
     EquipmentCategory.PHYSICAL_WEAPON,
   ]);
+});
+
+describe('battle armor rounds', () => {
+  const offered = () =>
+    getEquipmentLookupService().getBrowserEquipment(BATTLE_ARMOR);
+
+  // The browser hides a round when no weapon on the list fires it.
+  it('each have a launcher on the battle armor list', () => {
+    const items = offered();
+    const fires = createAmmoWeaponMatcher(
+      items.filter((i) => isWeaponCategory(i.category)).map((i) => i.id),
+      getEquipmentLookupService().getAllEquipment(),
+    );
+    const rounds = items.filter(
+      (i) => i.category === EquipmentCategory.AMMUNITION,
+    );
+    expect(rounds.length).toBeGreaterThan(20);
+    expect(rounds.filter((i) => !fires(i)).map((i) => i.id)).toEqual([]);
+  });
+
+  // AmmoType.java:14724-14737 (48fcb2f64): one 10 kg shot, not a ton.
+  it.each([
+    ['ba-srm1', 0.01],
+    ['isbatubeartilleryammo-registry', 0.03],
+  ])('show the weight of a new bin of %s', (id, tons) => {
+    expect(offered().find((i) => i.id === id)?.weight).toBeCloseTo(tons, 5);
+  });
 });

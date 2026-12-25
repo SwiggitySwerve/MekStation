@@ -70,6 +70,8 @@ export interface IAmmunition extends Pick<
   readonly rulesLevel: RulesLevel;
   readonly compatibleWeaponIds: readonly string[];
   readonly shotsPerTon: number;
+  /** Kilograms of one shot, where MegaMek counts rounds by the shot. */
+  readonly kgPerShot?: number;
   readonly weight: number;
   readonly criticalSlots: number;
   readonly costPerTon: number;
