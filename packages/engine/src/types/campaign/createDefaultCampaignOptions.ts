@@ -14,6 +14,11 @@ export function createDefaultCampaignOptions(): ICampaignOptions {
     tougherHealing: true,
     maxPatientsPerDoctor: 25,
     doctorsUseAdministration: false,
+    useMASHTheatres: false,
+    mashTheatreCapacity: 25,
+    rentedHospitalPrice: 0,
+    rentedKitchenPrice: 0,
+    rentedGuardPrice: 0,
     xpPerMission: 1,
     xpPerKill: 1,
     xpCostMultiplier: 1.0,
@@ -218,6 +223,10 @@ export function createDefaultCampaignOptions(): ICampaignOptions {
 
     useFatigue: false,
     fatigueRate: 1,
+    fatigueLeaveThreshold: 13,
+    fatigueUndeploymentThreshold: 9,
+    fieldKitchenCapacity: 150,
+    fieldKitchenIgnoreNonCombatants: true,
 
     trackFactionStanding: true,
     regardChangeMultiplier: 1.0,

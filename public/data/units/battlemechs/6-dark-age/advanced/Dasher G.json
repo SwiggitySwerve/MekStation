@@ -182,5 +182,8 @@
   },
   "mulId": 6946,
   "role": "Striker",
-  "source": "RG08"
+  "source": "RG08",
+  "isOmni": true,
+  "baseChassisHeatSinks": 8,
+  "clanName": "Fire Moth"
 }

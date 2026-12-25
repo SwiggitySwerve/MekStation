@@ -198,5 +198,8 @@
   },
   "mulId": 6573,
   "role": "Missile Boat",
-  "source": "TR:3145:Merc,TR:DA"
+  "source": "TR:3145:Merc,TR:DA",
+  "isOmni": true,
+  "baseChassisHeatSinks": 15,
+  "clanName": "Savage Wolf"
 }

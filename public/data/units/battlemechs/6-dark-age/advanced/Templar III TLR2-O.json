@@ -193,5 +193,7 @@
   },
   "mulId": 6353,
   "role": "Brawler",
-  "source": "TR:3145:FS,TR:3150"
+  "source": "TR:3145:FS,TR:3150",
+  "isOmni": true,
+  "baseChassisHeatSinks": 13
 }

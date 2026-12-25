@@ -139,6 +139,7 @@ function mapInjuryLevel(
     case CampaignPilotStatus.KIA:
       return 'kia';
     case CampaignPilotStatus.Active:
+    case CampaignPilotStatus.OnLeave:
     default:
       return 'none';
   }
@@ -148,8 +149,8 @@ function mapInjuryLevel(
  * Project the campaign-roster pilot injury state into frozen
  * `IMedicalBayItem`s.
  *
- * Only non-`Active` pilots enter the medical bay. A wounded pilot with
- * 3+ wounds is escalated from `light` to `serious`. `daysToRecover`
+ * Pilots who are `Active` or on leave do not enter the medical bay. A wounded pilot
+ * with 3+ wounds is escalated from `light` to `serious`. `daysToRecover`
  * comes from the roster entry's `recoveryTime`.
  *
  * @param rosterPilots - roster entries from `useCampaignRosterStore`
@@ -161,6 +162,7 @@ function projectMedicalBay(
   for (const entry of rosterPilots) {
     if (
       entry.status === CampaignPilotStatus.Active ||
+      entry.status === CampaignPilotStatus.OnLeave ||
       isRosterPilotDeparted(entry)
     )
       continue;

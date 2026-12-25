@@ -183,5 +183,8 @@
   },
   "mulId": 8351,
   "role": "Sniper",
-  "source": "RG21"
+  "source": "RG21",
+  "isOmni": true,
+  "baseChassisHeatSinks": 9,
+  "clanName": "Arctic Cheetah"
 }

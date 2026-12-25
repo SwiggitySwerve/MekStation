@@ -5,6 +5,7 @@
   "packages/engine/src/engine/__tests__/catalogAutocannonModes.scenario.test.ts": 3700,
   "packages/engine/src/engine/__tests__/computerFireChoices.scenario.test.ts": 1000,
   "packages/engine/src/engine/__tests__/catalogAimedShots.scenario.test.ts": 1040,
+  "packages/server/src/lib/campaign/authority/__tests__/soloTankCrew.test.ts": 5000,
   "packages/server/src/lib/campaign/battle/__tests__/campaignComputerFire.test.ts": 3050,
   "src/components/gameplay/AttackIntentComposer/__tests__/AimControl.test.tsx": 1450,
   "packages/engine/src/engine/__tests__/catalogMmlFire.scenario.test.ts": 1800,
