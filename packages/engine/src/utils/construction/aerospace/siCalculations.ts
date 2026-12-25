@@ -12,9 +12,7 @@ import { ceilToHalfTon } from '@/utils/physical/weightUtils';
 
 import { AerospaceSubType } from '../../../types/unit/AerospaceInterfaces';
 
-// ============================================================================
 // SI Maximums by Sub-Type
-// ============================================================================
 
 /**
  * Maximum allowable SI per aerospace sub-type.
@@ -26,9 +24,7 @@ const SI_MAX_BY_SUBTYPE: Record<AerospaceSubType, number> = {
   [AerospaceSubType.SMALL_CRAFT]: 30,
 };
 
-// ============================================================================
 // SI Calculation Functions
-// ============================================================================
 
 /**
  * Compute the default structural integrity for a given tonnage.
@@ -45,9 +41,7 @@ export function maxSI(subType: AerospaceSubType): number {
   return SI_MAX_BY_SUBTYPE[subType];
 }
 
-// ============================================================================
 // Pinned MegaMek Source Structure Mass (48fcb2f64)
-// ============================================================================
 
 export type AerospaceStructureInput =
   | { readonly family: 'aerospaceFighter' | 'conventionalFighter' }

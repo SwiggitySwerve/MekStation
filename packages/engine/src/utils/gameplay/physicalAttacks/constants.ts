@@ -24,7 +24,7 @@ export const LANCE_TO_HIT_MODIFIER = 1;
 export const FLAIL_TO_HIT_MODIFIER = 0;
 export const WRECKING_BALL_TO_HIT_MODIFIER = 1;
 
-// Per task 6.4 / 7.4: charge + DFA damage splits into 5-point clusters
+// Charge + DFA damage splits into 5-point clusters
 // before hit-location resolution. Damage under 5 is a single cluster.
 export const PHYSICAL_CLUSTER_SIZE = 5;
 export const UPPER_ARM_PUNCH_MODIFIER = 2;

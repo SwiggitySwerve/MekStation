@@ -1,6 +1,5 @@
 /**
- * Water depth lookup for `wire-heat-generation-and-effects` task 5
- * (water cooling) + decisions.md "Water cooling integration point".
+ * Water depth lookup for water cooling.
  *
  * `IHex.terrain` is a plain `string` at runtime — no structured
  * depth. Callers that want water cooling tag a hex as `'water'`,

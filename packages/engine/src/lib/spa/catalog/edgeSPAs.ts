@@ -54,6 +54,11 @@ export const EDGE_SPAS: readonly ISPADefinition[] = [
     description: 'Reroll a roll that breaches the hull.',
   }),
   edge({
+    id: 'edge_when_fire',
+    displayName: 'Edge: Burning Hex',
+    description: 'Reroll a failed roll to come through a fire unharmed.',
+  }),
+  edge({
     id: 'edge_when_aero_alt_loss',
     displayName: 'Edge: Aero Altitude Loss',
     description: 'Reroll an altitude loss that would crash the aircraft.',

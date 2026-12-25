@@ -4,9 +4,7 @@ import { type IBALegAttackSquadDef } from '@/utils/gameplay/battlearmor/baCombat
 import { createLegAttackResolvedEvent } from '@/utils/gameplay/gameEvents/battleArmor';
 import { appendEvent } from '@/utils/gameplay/gameSession';
 
-// =============================================================================
 // PR-L3 §3 — BA leg-attack action handler (Mek + Vehicle targets)
-// =============================================================================
 
 /**
  * Inputs for `applyInteractiveSessionLegAttack`. The action handler is

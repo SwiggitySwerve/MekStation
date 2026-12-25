@@ -129,7 +129,7 @@ function groundModifier({ unit, path, grid }: IExtremeGravityMove): number {
   const end = path?.[path.length - 1] ?? unit.position;
   const features = terrainFeaturesFromTag(terrainAt(grid, end));
   if (unit.combatState?.kind !== 'vehicle')
-    return terrainPilotingModifier(features);
+    return terrainPilotingModifier(features, unit.abilities);
   const { motionType, altitude = 0 } = unit.combatState.state;
   if (altitude > 0) return 0;
   const thinSnow =
@@ -140,7 +140,10 @@ function groundModifier({ unit, path, grid }: IExtremeGravityMove): number {
   const floats =
     motionType === GroundMotionType.HOVER ||
     motionType === GroundMotionType.WIGE;
-  return vehicleTerrainModifier(features, floats) + (thinSnow ? 1 : 0);
+  return (
+    vehicleTerrainModifier(features, floats, unit.abilities) +
+    (thinSnow ? 1 : 0)
+  );
 }
 
 /** Every hex of the path has a paved surface. */

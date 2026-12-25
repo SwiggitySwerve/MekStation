@@ -1,5 +1,5 @@
 /**
- * Room-code guest join via grant channel + durable replica (task 3.5).
+ * Room-code guest join via grant channel + durable replica.
  *
  * After the host has admitted the principal (valid room code), the
  * source resolves-or-issues a campaign-scope grant, hydrates through
@@ -181,9 +181,8 @@ export async function handleRoomCodeGuestJoin(
   /**
    * Holds live frames until the client baseline is published so
    * applyEvent cannot run against an empty mirror. Only the unified
-   * live sink below feeds this gate: the grant channel stopped
-   * emitting client frames when live delivery was unified (finding
-   * #12), so nothing else can slip past the baseline.
+   * live sink below feeds this gate: the grant channel emits
+   * no client frames, so nothing else can slip past the baseline.
    */
   const sendAfterSnapshot = function (message: IServerMessage): void {
     if (!snapshotReleased) {

@@ -237,6 +237,7 @@ function turnChecks(
         : vehicleTerrainModifier(
             terrainFeaturesFromTag(terrainAt(grid, at)),
             false,
+            input.unit.abilities,
           );
     checks.push({
       ...shared,
