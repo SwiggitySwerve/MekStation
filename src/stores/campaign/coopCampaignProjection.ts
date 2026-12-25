@@ -46,9 +46,12 @@ export function projectStateOntoCampaignStore(
  * is put back on top. A state from before the read is not: a guest from whom a
  * private act was withheld is sent no later one, and the record is newer.
  */
-async function readOnce(campaignId: string): Promise<void> {
+async function readOnce(
+  campaignId: string,
+  signal: AbortSignal,
+): Promise<void> {
   const before = useCampaignMirrorStore.getState().campaign;
-  await useCampaignPersistenceStore.getState().loadCampaign(campaignId);
+  await useCampaignPersistenceStore.getState().loadCampaign(campaignId, signal);
   const { campaign: after } = useCampaignMirrorStore.getState();
   if (after !== before)
     projectStateOntoCampaignStore(getCampaignStore(), campaignId, after);
@@ -59,11 +62,16 @@ const readers = new Map<string, () => Promise<void>>();
 
 /**
  * Read the host's saved record again for a guest, one read at a time: an older
- * answer that came last would put the older campaign back.
+ * answer that came last would put the older campaign back. No other read
+ * follows it once the player has opened another campaign.
  */
 export function readGuestCampaignAgain(campaignId: string): Promise<void> {
   const reader =
-    readers.get(campaignId) ?? oneAtATime(() => readOnce(campaignId));
+    readers.get(campaignId) ??
+    oneAtATime(
+      (signal) => readOnce(campaignId, signal),
+      () => getCampaignStore().getState().campaign?.id === campaignId,
+    );
   readers.set(campaignId, reader);
   return reader();
 }

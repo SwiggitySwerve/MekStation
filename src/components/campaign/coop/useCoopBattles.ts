@@ -57,32 +57,38 @@ export function useCoopBattles(
   // for a session the page has left is dropped.
   const refresh = useMemo(
     () =>
-      oneAtATime(async (): Promise<void> => {
-        const token = matchId ? readCoopCampaignToken(matchId) : null;
-        if (!campaignId || !matchId || !token) return;
-        try {
-          const response = await fetch(
-            `/api/multiplayer/matches/${encodeURIComponent(matchId)}/battles`,
-            { headers: { Authorization: `Bearer ${token.wireToken}` } },
-          );
-          if (!response.ok) return;
-          const parsed = coopBattlesSchema.safeParse(await response.json());
-          if (!parsed.success || shownMatch.current !== matchId) return;
-          const next = parsed.data.battles;
-          const counted =
-            !seen.current ||
-            seen.current.some(
-              (battle) =>
-                !next.some(({ matchId: id }) => id === battle.matchId),
+      oneAtATime(
+        async (signal): Promise<void> => {
+          const token = matchId ? readCoopCampaignToken(matchId) : null;
+          if (!campaignId || !matchId || !token) return;
+          try {
+            const response = await fetch(
+              `/api/multiplayer/matches/${encodeURIComponent(matchId)}/battles`,
+              {
+                headers: { Authorization: `Bearer ${token.wireToken}` },
+                signal,
+              },
             );
-          seen.current = next;
-          setBattles(next);
-          const { dirty } = useCampaignPersistenceStore.getState();
-          if (counted && !dirty) await readGuestCampaignAgain(campaignId);
-        } catch {
-          return;
-        }
-      }),
+            if (!response.ok) return;
+            const parsed = coopBattlesSchema.safeParse(await response.json());
+            if (!parsed.success || shownMatch.current !== matchId) return;
+            const next = parsed.data.battles;
+            const counted =
+              !seen.current ||
+              seen.current.some(
+                (battle) =>
+                  !next.some(({ matchId: id }) => id === battle.matchId),
+              );
+            seen.current = next;
+            setBattles(next);
+            const { dirty } = useCampaignPersistenceStore.getState();
+            if (counted && !dirty) await readGuestCampaignAgain(campaignId);
+          } catch {
+            return;
+          }
+        },
+        () => shownMatch.current === matchId,
+      ),
     [campaignId, matchId],
   );
 

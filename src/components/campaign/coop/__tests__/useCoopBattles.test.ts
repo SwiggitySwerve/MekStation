@@ -20,7 +20,7 @@ const STARTED: CoopBattle = {
 const LINKED: CoopBattle = { ...STARTED, encounterId: 'enc-1' };
 const answer = (battles: readonly CoopBattle[]) =>
   ({ ok: true, json: async () => ({ battles }) }) as Response;
-const read = jest.fn<Promise<Response>, []>();
+const read = jest.fn<Promise<Response>, Parameters<typeof fetch>>();
 const pass = (ms: number) => act(() => jest.advanceTimersByTimeAsync(ms));
 const usual = global.fetch;
 
@@ -92,6 +92,28 @@ it('keeps the first answer when the read after it fails', async () => {
   const news = result.current.refresh();
   await act(async () => {
     first(answer([LINKED]));
+    await news;
+  });
+  expect(read).toHaveBeenCalledTimes(2);
+  expect(result.current.battles).toEqual([LINKED]);
+});
+
+it('gives up a read that never gets an answer, and asks again', async () => {
+  const limit = new AbortController();
+  jest.spyOn(AbortSignal, 'timeout').mockReturnValueOnce(limit.signal);
+  read.mockImplementationOnce(
+    (_url, init) =>
+      new Promise<never>((_done, fail) => {
+        init?.signal?.addEventListener('abort', () => fail(new Error('late')));
+      }),
+  );
+  const { result } = open();
+  read.mockResolvedValue(answer([LINKED]));
+  const news = result.current.refresh();
+  await pass(0);
+  expect(read).toHaveBeenCalledTimes(1);
+  await act(async () => {
+    limit.abort();
     await news;
   });
   expect(read).toHaveBeenCalledTimes(2);
