@@ -75,6 +75,11 @@ it.each<[GameEventType, unknown, string]>([
     '<sensors> Atlas Ghost target → Locust',
   ],
   [
+    T.EquipmentSwitched,
+    { ...unit, on: true, weaponId: 'ghost:ecm:?' },
+    '<sensors> Atlas Ghost target Chosen',
+  ],
+  [
     T.GhostTargetRolled,
     {
       ...unit,
