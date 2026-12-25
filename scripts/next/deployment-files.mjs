@@ -42,6 +42,19 @@ export const deploymentTraceExcludes = [
   ...nativeOutputs.map(({ root }) => `**/${root}/**`),
 ];
 
+/**
+ * Every file an image may hold under src/ and packages/: what server.js
+ * requires directly. All other code is in the Next build or in server-runtime/.
+ * Hydration copies these and package-contents.mjs refuses any other.
+ */
+export const imageSourceFiles = [
+  'devClientMiddlewareManifest.js',
+  'multiplayerHttpServer.js',
+  'reservedPorts.js',
+  'serverRuntimeBundles.js',
+  'socketCredential.js',
+].map((name) => `packages/server/src/lib/server/${name}`);
+
 const excluded = picomatch(deploymentTraceExcludes, { dot: true });
 
 /** @param {string} relative */
