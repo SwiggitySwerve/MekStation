@@ -50,35 +50,45 @@
 .controls:has(.systems:not([hidden]) button),
 .field
   [data-testid='map-paint-key']:has(~ .controls .systems:not([hidden]) button) {
-  --systems-space: calc(48px + var(--refusal-space, 0px));
+  --systems-space: calc(
+    48px + var(--refusal-space, 0px) + var(--list-space, 0px)
+  );
 }
 .controls:has(.systems:not([hidden]) > :nth-child(2)),
 .field
   [data-testid='map-paint-key']:has(
     ~ .controls .systems:not([hidden]) > :nth-child(2)
   ) {
-  --systems-space: calc(96px + var(--refusal-space, 0px));
+  --systems-space: calc(
+    96px + var(--refusal-space, 0px) + var(--list-space, 0px)
+  );
 }
 .controls:has(.systems:not([hidden]) > :nth-child(3)),
 .field
   [data-testid='map-paint-key']:has(
     ~ .controls .systems:not([hidden]) > :nth-child(3)
   ) {
-  --systems-space: calc(144px + var(--refusal-space, 0px));
+  --systems-space: calc(
+    144px + var(--refusal-space, 0px) + var(--list-space, 0px)
+  );
 }
 .controls:has(.systems:not([hidden]) > :nth-child(4)),
 .field
   [data-testid='map-paint-key']:has(
     ~ .controls .systems:not([hidden]) > :nth-child(4)
   ) {
-  --systems-space: calc(192px + var(--refusal-space, 0px));
+  --systems-space: calc(
+    192px + var(--refusal-space, 0px) + var(--list-space, 0px)
+  );
 }
 .controls:has(.systems:not([hidden]) > :nth-child(5)),
 .field
   [data-testid='map-paint-key']:has(
     ~ .controls .systems:not([hidden]) > :nth-child(5)
   ) {
-  --systems-space: calc(240px + var(--refusal-space, 0px));
+  --systems-space: calc(
+    240px + var(--refusal-space, 0px) + var(--list-space, 0px)
+  );
 }
 /* An order that is refused has its reason on a line of its own. */
 .controls:has(.systems:not([hidden]) [data-refusal]),
@@ -87,6 +97,14 @@
     ~ .controls .systems:not([hidden]) [data-refusal]
   ) {
   --refusal-space: 24px;
+}
+/* From the fourth charge on their orders scroll in one part, 120px high. */
+.controls:has(.systems:not([hidden]) [data-charge-list]),
+.field
+  [data-testid='map-paint-key']:has(
+    ~ .controls .systems:not([hidden]) [data-charge-list]
+  ) {
+  --list-space: 76px;
 }
 /* So does the key above the chips of what the unit's movement did. */
 @container battle (orientation: landscape) {
@@ -938,7 +956,9 @@ section.panel[data-battle-panel='orders'] {
         > [data-icon-order]:not([open])
         ~ [data-icon-order]:not([open])
     ) {
-    --systems-space: calc(48px + var(--refusal-space, 0px));
+    --systems-space: calc(
+      48px + var(--refusal-space, 0px) + var(--list-space, 0px)
+    );
   }
   .controls:has(
       .systems:not([hidden])
@@ -952,7 +972,9 @@ section.panel[data-battle-panel='orders'] {
         > [data-icon-order]:not([open])
         ~ [data-icon-order]:not([open])
     ):has(~ .controls .systems > :is(:not([data-icon-order]), [open])) {
-    --systems-space: calc(96px + var(--refusal-space, 0px));
+    --systems-space: calc(
+      96px + var(--refusal-space, 0px) + var(--list-space, 0px)
+    );
   }
   .controls:has(
       .systems:not([hidden])
@@ -975,7 +997,9 @@ section.panel[data-battle-panel='orders'] {
         > :is(:not([data-icon-order]), [open])
         ~ :is(:not([data-icon-order]), [open])
     ) {
-    --systems-space: calc(144px + var(--refusal-space, 0px));
+    --systems-space: calc(
+      144px + var(--refusal-space, 0px) + var(--list-space, 0px)
+    );
   }
 }
 .systems [data-order-confirmation] {
