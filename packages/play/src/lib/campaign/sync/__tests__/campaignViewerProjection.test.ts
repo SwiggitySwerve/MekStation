@@ -202,6 +202,30 @@ describe('campaignBaselineReachesViewer - the baseline law', () => {
 });
 
 describe('projectCampaignForViewer - the fold of exactly that set', () => {
+  it('reads the digests of the moment it was made after more events commit', () => {
+    const log = [
+      snapshot(0, 500_000),
+      hire(1, 'gm', 'pilot-gm-only'),
+      hire(2, 'campaign', 'pilot-shared'),
+    ];
+    const digests = () => {
+      const { factsDigest, stateDigest, digest } = projectCampaignForViewer(
+        CAMPAIGN_ID,
+        log,
+        admitsAll,
+      );
+      return { factsDigest, stateDigest, digest };
+    };
+    const before = digests();
+    const held = projectCampaignForViewer(CAMPAIGN_ID, log, admitsAll);
+    log.push(hire(3, 'campaign', 'pilot-later'), snapshot(4, 1));
+    expect(digests().factsDigest).not.toBe(before.factsDigest);
+    expect(digests().stateDigest).not.toBe(before.stateDigest);
+    expect(held.factsDigest).toBe(before.factsDigest);
+    expect(held.stateDigest).toBe(before.stateDigest);
+    expect(held.digest).toBe(before.digest);
+  });
+
   it('serializes no fact for a caller that reads only the state', () => {
     let serialized = 0;
     const counted = {
