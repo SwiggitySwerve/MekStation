@@ -151,6 +151,7 @@ export function laterTrades(
         { name, rating, value, cost: stepCost(rating, base, value, terms) },
       ];
     });
+    steps.sort((a, b) => a.rating.localeCompare(b.rating));
     return trade === person.primaryRole && steps.length === 0
       ? []
       : [{ trade, skills: skillsInTrade(person, trade, record, terms), steps }];
