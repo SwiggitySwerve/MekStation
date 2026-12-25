@@ -15,9 +15,10 @@
  *
  * `--bundle` is for several branches joined before a merge. It also takes the
  * tests that turned main red without importing a changed file: tests that reach
- * it through test helpers or files of re-exports, one import further out in
- * src/ (Map.layers.tsx counts as part of Map.tsx), tests that name it or read
- * the source tree, and, after a change to the engine, every engine scenario.
+ * it through test helpers or files of re-exports, one import further out
+ * except from the engine (Map.layers.tsx counts as part of Map.tsx), tests that
+ * name it or read the source tree, and, after a change to the engine, every
+ * engine scenario.
  */
 import { spawnSync } from 'node:child_process';
 import { existsSync, readFileSync } from 'node:fs';
@@ -192,7 +193,7 @@ function bundleTests({ changed, tests, importing, reexports, read }) {
     const name = path.posix.basename(file);
     addTestsOf(file, `uses ${name} through other files`);
     // In the engine one more step would reach nearly every test.
-    if (!file.startsWith('src/') || TEST_PART.test(file)) continue;
+    if (ENGINE.test(file) || TEST_PART.test(file)) continue;
     const same = asOneModule([file], importing);
     const users = asOneModule([...same].flatMap(importing), importing);
     for (const by of new Set([...same, ...users]))

@@ -142,6 +142,9 @@ test('a joined branch also gets the tests that name no changed file', () => {
     'scripts/__tests__/callers.test.ts':
       'readdirSync(dir).filter((name) => /\\.(ts|tsx)$/.test(name));',
     'scripts/__tests__/data.test.ts': "readdirSync('public/data');",
+    'packages/play/src/readiness.ts': '',
+    'packages/server/src/deploy.ts': "import '@/readiness';",
+    'packages/server/src/__tests__/casualty.test.ts': "import '../deploy';",
     [`${engine}/rules/fall.ts`]: '',
     [`${engine}/engine/__tests__/fire.scenario.test.ts`]: '',
     [`${engine}/engine/__tests__/catalogArmor.test.ts`]: '',
@@ -171,6 +174,11 @@ test('a joined branch also gets the tests that name no changed file', () => {
   assert.deepEqual(choose(page, false), []);
   assert.deepEqual(choose(page, true), [
     ['links.test.tsx', 'reaches sections.tsx through battle.tsx'],
+    readsSource,
+  ]);
+  // From one package into the next.
+  assert.deepEqual(choose('packages/play/src/readiness.ts', true), [
+    ['casualty.test.ts', 'reaches readiness.ts through deploy.ts'],
     readsSource,
   ]);
   const named = ['ruleTypes.test.ts', 'named after ruleTypes.ts'];
