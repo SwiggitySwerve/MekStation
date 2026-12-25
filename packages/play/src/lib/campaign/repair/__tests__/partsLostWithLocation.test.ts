@@ -191,6 +191,29 @@ it('asks for one weapon when both locations it is split over are lost', () => {
   ).toHaveLength(1);
 });
 
+it.each(['right_torso', 'right_arm'])(
+  'takes a weapon split over two locations when only the %s is lost',
+  (place) => {
+    const { limits } = designOf(catapult);
+    // As a save gives the limits back; it names one location alone.
+    const saved = JSON.parse(JSON.stringify(limits)) as IUnitMaxState;
+    const launcher = saved.mountedParts!.filter(({ componentName }) =>
+      /Arrow/.test(componentName),
+    );
+    expect(launcher.map(({ location }) => location)).toEqual(['right_torso']);
+    expect(
+      partsAsked(battle(saved, [place]), saved).filter((part) =>
+        /Arrow/.test(part),
+      ),
+    ).toHaveLength(1);
+    expect(
+      partsAsked(battle(saved, ['left_arm']), saved).filter((part) =>
+        /Arrow/.test(part),
+      ),
+    ).toHaveLength(0);
+  },
+);
+
 it('takes the guns of a lost turret and no others', () => {
   const { design, limits } = designOf(manticore);
   const state = battle(limits, ['Turret']);

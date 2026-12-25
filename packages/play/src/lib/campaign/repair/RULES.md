@@ -36,7 +36,7 @@ A location destroyed in a battle takes everything mounted in it ([`withPartsLost
 - MegaMek marks the mounts of a destroyed location destroyed and those of a limb that was blown off missing (`MULParser.java:3454-3512`); MekHQ wants a new part for both (`EquipmentPart.java:459-491`). It re-attaches a blown-off limb without a new one in 180 minutes (`MekLocation.java:494-500`). A battle result does not say how a limb was lost, so here it is always rebuilt.
 - A part already on the list is not added again, and a location lost before the battle adds nothing. Units damaged before 25 December 2026 therefore keep the shorter list they have.
 - Repairing the location brings back its structure only. A rebuilt arm has no laser until the laser is replaced.
-- A weapon split between two locations (118 catalog 'Mechs) is recorded under the inner one, so losing only the outer one does not cost it.
+- A weapon split between two locations (118 catalog 'Mechs) is lost with either of them. The save names only the inner one; the other is read from the design at each load and settlement and kept in memory ([`partsMountedIn`](../maintenance/maintenanceParts.ts)).
 - A wreck taken as salvage joins with the same losses and with repair orders for all of its damage ([`salvageUnitEnrollment.ts`](../../../../../../src/stores/campaign/salvageUnitEnrollment.ts)). Its salvage value and the employer's share go by its damage level, which counts lost locations and no single parts.
 
 ## Lost troopers

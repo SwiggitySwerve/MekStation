@@ -141,6 +141,34 @@ export function vehicleSystemsLeft(
   ];
 }
 
+/**
+ * The further locations of the weapons a part list names by their first one.
+ * The list is saved and this is not: each load, and each settlement on the
+ * server, reads the design again and keeps it here, in memory only.
+ */
+const splitWeapons = new Map<string, ReadonlyMap<string, readonly string[]>>();
+
+/** One key for a list as built and as read back from a save. */
+const weaponsKey = (parts: readonly IUnitMountedPart[]): string =>
+  parts
+    .flatMap(({ weaponId, location }) =>
+      weaponId === undefined ? [] : [`${weaponId}@${location}`],
+    )
+    .join();
+
+/** The parts of this list with a slot in one of these locations. */
+export function partsMountedIn(
+  parts: readonly IUnitMountedPart[],
+  places: readonly string[],
+): readonly IUnitMountedPart[] {
+  const split = splitWeapons.get(weaponsKey(parts));
+  return parts.filter(({ location, weaponId }) =>
+    [location, ...(split?.get(weaponId ?? '') ?? [])].some((place) =>
+      places.includes(place),
+    ),
+  );
+}
+
 export function mountedPartsOf({
   criticalSlotManifest: manifest,
   vehicleInit,
@@ -151,7 +179,8 @@ export function mountedPartsOf({
 >): readonly IUnitMountedPart[] {
   if (vehicleInit) return vehicleWeaponsOf(mounted);
   const parts: IUnitMountedPart[] = [];
-  const weapons = new Set<string>();
+  const weapons = new Map<string, string>();
+  const split = new Map<string, readonly string[]>();
   for (const [location, slots] of Object.entries(manifest ?? {})) {
     let open: (IUnitMountedPart & { slotCount: number }) | undefined;
     for (const slot of [...slots].sort((a, b) => a.slotIndex - b.slotIndex)) {
@@ -166,8 +195,14 @@ export function mountedPartsOf({
         continue;
       // A weapon's id names it, wherever its slots are.
       if (weaponId !== undefined) {
-        if (weapons.has(weaponId)) continue;
-        weapons.add(weaponId);
+        const first = weapons.get(weaponId);
+        if (first !== undefined) {
+          const others = split.get(weaponId) ?? [];
+          if (first !== location && !others.includes(location))
+            split.set(weaponId, [...others, location]);
+          continue;
+        }
+        weapons.set(weaponId, location);
       } else if (
         open?.location === location &&
         open.componentName === componentName &&
@@ -194,5 +229,6 @@ export function mountedPartsOf({
       parts.push(open);
     }
   }
+  if (split.size > 0) splitWeapons.set(weaponsKey(parts), split);
   return parts;
 }

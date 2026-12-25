@@ -13,6 +13,7 @@ import { VehicleLocation } from '@/types/construction/UnitLocation';
 import { MOTIVE_SYSTEM } from '@/types/gameplay/CampaignCondition';
 
 import { hitOn, isBroken } from '../maintenance/maintenanceDamage';
+import { partsMountedIn } from '../maintenance/maintenanceParts';
 import { ammoBinPlace } from './partDisplayName';
 
 /**
@@ -76,10 +77,8 @@ export function withNewHits(
  * (EquipmentPart.java:459-491, HeatSink.java:85-103, JumpJet.java:127-145,
  * MekActuator.java:203-217, AmmoBin.java:612-625). A part already on the list
  * is not added again. `mountedParts` holds what can be broken, so structure
- * such as Endo Steel is never listed.
- *
- * A weapon split over two locations is listed under the inner one alone, so
- * it is not lost when only the outer one goes.
+ * such as Endo Steel is never listed. A weapon split over two locations goes
+ * with either of them.
  */
 export function withPartsLostIn(
   state: IUnitCombatState,
@@ -93,8 +92,8 @@ export function withPartsLostIn(
     limits && VehicleLocation.FRONT in limits.maxStructurePerLocation
       ? 'weapon_destroyed'
       : 'Location lost';
-  const hits = (limits?.mountedParts ?? [])
-    .filter((part) => lost.includes(part.location) && !isBroken(state, part))
+  const hits = partsMountedIn(limits?.mountedParts ?? [], lost)
+    .filter((part) => !isBroken(state, part))
     .map((part) => hitOn(part, effect));
   const places = new Set(lost.map((place) => place.toLowerCase()));
   return {
