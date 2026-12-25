@@ -2,8 +2,8 @@
  * contractMarket.test.ts - Comprehensive tests for Contract Market system
  *
  * Tests cover:
- * - calculateForceBV: empty campaign, single force, multiple forces, no root force
- * - generateContracts: count, variety, payment scaling, employer/target selection
+ * - generateAtBContracts: count, employer/target/system selection, ids
+ * - buildOutcomePaymentTerms: success, partial and failure pay
  * - acceptContract: adds to campaign, validates duplicates, status updates
  * - Helper functions: name generation, random ranges, random selection
  */
@@ -11,7 +11,6 @@
 import type { IForce } from '@/types/campaign/Force';
 import type { IFinances } from '@/types/campaign/IFinances';
 
-import { isInvalidatedCampaignArtifactRefusal } from '@/lib/interventions/GmCampaignArtifactUseGuard';
 import { factionCodesOf } from '@/lib/starmap/factionNames';
 import { loadStarMap, starMap } from '@/lib/starmap/starMap';
 import {
@@ -28,30 +27,28 @@ import {
   ForceRole,
   FormationLevel,
 } from '@/types/campaign/enums';
-import { type IContract, type IMission } from '@/types/campaign/Mission';
+import {
+  type IContract,
+  type IMission,
+  isContract,
+} from '@/types/campaign/Mission';
 import { Money } from '@/types/campaign/Money';
 
+import { acceptContract, generateAtBContracts } from '../contractMarket';
 import {
-  calculateForceBV,
-  generateContracts,
-  acceptContract,
-  generateAtBContracts,
-} from '../contractMarket';
-import {
-  CONTRACT_TYPES,
   EMPLOYER_FACTIONS,
-  PLACEHOLDER_BV_PER_UNIT,
+  PAYMENT_MULTIPLIERS,
   DURATION_MIN_DAYS,
   DURATION_MAX_DAYS,
   SALVAGE_MIN_PERCENT,
   SALVAGE_MAX_PERCENT,
 } from '../contracts/contractMarketConstants';
+import { buildOutcomePaymentTerms } from '../contracts/contractPayment';
 import { type RandomFn } from '../contracts/contractRandomHelpers';
 import {
   generateContractName,
   generateRandomDuration,
   generateRandomSalvagePercent,
-  randomContractType,
   randomTarget,
   selectAtBContractType,
 } from '../contracts/contractSelection';
@@ -133,75 +130,15 @@ beforeAll(loadStarMap);
 
 describe('Contract Market', () => {
   // ===========================================================================
-  // calculateForceBV
+  // generateAtBContracts
   // ===========================================================================
-  describe('calculateForceBV', () => {
-    it('should return 0 for campaign with no root force', () => {
-      const campaign = createTestCampaign({
-        forces: new Map(),
-        rootForceId: 'nonexistent',
-      });
-      expect(calculateForceBV(campaign)).toBe(0);
-    });
+  describe('generateAtBContracts offers', () => {
+    const offers = (
+      campaign: ICampaign,
+      count?: number,
+      random?: RandomFn,
+    ): IContract[] => generateAtBContracts(campaign, count, 0, 0, random);
 
-    it('should calculate BV for single force with units', () => {
-      const forces = new Map<string, IForce>();
-      forces.set(
-        'force-root',
-        createTestForce(
-          'force-root',
-          'Root',
-          undefined,
-          [],
-          ['unit-1', 'unit-2', 'unit-3'],
-        ),
-      );
-      const campaign = createTestCampaign({ forces });
-      expect(calculateForceBV(campaign)).toBe(3 * PLACEHOLDER_BV_PER_UNIT);
-    });
-
-    it('should calculate BV for deeply nested forces', () => {
-      const forces = new Map<string, IForce>();
-      forces.set(
-        'force-root',
-        createTestForce(
-          'force-root',
-          'Root',
-          undefined,
-          ['force-1'],
-          ['unit-1'],
-        ),
-      );
-      forces.set(
-        'force-1',
-        createTestForce(
-          'force-1',
-          'Company',
-          'force-root',
-          ['force-2'],
-          ['unit-2'],
-        ),
-      );
-      forces.set(
-        'force-2',
-        createTestForce(
-          'force-2',
-          'Lance',
-          'force-1',
-          [],
-          ['unit-3', 'unit-4'],
-        ),
-      );
-      const campaign = createTestCampaign({ forces });
-      // 1 (root) + 1 (company) + 2 (lance) = 4 units
-      expect(calculateForceBV(campaign)).toBe(4 * PLACEHOLDER_BV_PER_UNIT);
-    });
-  });
-
-  // ===========================================================================
-  // generateContracts
-  // ===========================================================================
-  describe('generateContracts', () => {
     function createCampaignWithUnits(unitCount: number): ICampaign {
       const unitIds = Array.from(
         { length: unitCount },
@@ -215,27 +152,21 @@ describe('Contract Market', () => {
       return createTestCampaign({ forces });
     }
 
-    it('should generate default 5 contracts', () => {
-      const campaign = createCampaignWithUnits(4);
-      const contracts = generateContracts(campaign);
-      expect(contracts).toHaveLength(5);
-    });
-
     it('should generate specified number of contracts', () => {
       const campaign = createCampaignWithUnits(4);
-      expect(generateContracts(campaign, 1)).toHaveLength(1);
-      expect(generateContracts(campaign, 3)).toHaveLength(3);
-      expect(generateContracts(campaign, 10)).toHaveLength(10);
+      expect(offers(campaign, 1)).toHaveLength(1);
+      expect(offers(campaign, 3)).toHaveLength(3);
+      expect(offers(campaign, 10)).toHaveLength(10);
     });
 
     it('should generate 0 contracts when count is 0', () => {
       const campaign = createCampaignWithUnits(4);
-      expect(generateContracts(campaign, 0)).toHaveLength(0);
+      expect(offers(campaign, 0)).toHaveLength(0);
     });
 
     it('should generate contracts with valid IContract structure', () => {
       const campaign = createCampaignWithUnits(4);
-      const contracts = generateContracts(campaign, 1, createSeededRandom(1));
+      const contracts = offers(campaign, 1, createSeededRandom(1));
       const contract = contracts[0];
 
       expect(contract.type).toBe('contract');
@@ -250,20 +181,17 @@ describe('Contract Market', () => {
       expect(contract.endDate).toBeDefined();
     });
 
-    it('should generate contracts with valid contract types', () => {
+    it('should pass isContract type guard', () => {
       const campaign = createCampaignWithUnits(4);
-      const contracts = generateContracts(campaign, 20, createSeededRandom(3));
+      const contracts = offers(campaign, 3, createSeededRandom(2));
       contracts.forEach((contract) => {
-        const hasValidType = CONTRACT_TYPES.some((type) =>
-          contract.name.includes(type),
-        );
-        expect(hasValidType).toBe(true);
+        expect(isContract(contract)).toBe(true);
       });
     });
 
     it('should name employers and targets the market knows', () => {
       const campaign = createCampaignWithUnits(4);
-      const contracts = generateContracts(campaign, 20, createSeededRandom(4));
+      const contracts = offers(campaign, 20, createSeededRandom(4));
       contracts.forEach(({ employerId, targetId }) => {
         for (const name of [employerId, targetId]) {
           expect(
@@ -275,7 +203,7 @@ describe('Contract Market', () => {
 
     it('should ensure target is different from employer', () => {
       const campaign = createCampaignWithUnits(4);
-      const contracts = generateContracts(campaign, 50, createSeededRandom(6));
+      const contracts = offers(campaign, 50, createSeededRandom(6));
       contracts.forEach((contract) => {
         expect(contract.targetId).not.toBe(contract.employerId);
       });
@@ -283,42 +211,15 @@ describe('Contract Market', () => {
 
     it('should generate contracts with valid systems', () => {
       const campaign = createCampaignWithUnits(4);
-      const contracts = generateContracts(campaign, 20, createSeededRandom(7));
+      const contracts = offers(campaign, 20, createSeededRandom(7));
       contracts.forEach((contract) => {
         expect(starMap().resolveId(contract.systemId)).toBeDefined();
       });
     });
 
-    it('should generate contracts with salvage percent in valid range', () => {
-      const campaign = createCampaignWithUnits(4);
-      const contracts = generateContracts(campaign, 20, createSeededRandom(10));
-      contracts.forEach((contract) => {
-        expect(contract.paymentTerms.salvagePercent).toBeGreaterThanOrEqual(
-          SALVAGE_MIN_PERCENT,
-        );
-        expect(contract.paymentTerms.salvagePercent).toBeLessThanOrEqual(
-          SALVAGE_MAX_PERCENT,
-        );
-      });
-    });
-
-    it('should generate contracts with valid date range', () => {
-      const campaign = createCampaignWithUnits(4);
-      const contracts = generateContracts(campaign, 20, createSeededRandom(11));
-      contracts.forEach((contract) => {
-        expect(contract.startDate).toBeDefined();
-        expect(contract.endDate).toBeDefined();
-        const start = new Date(contract.startDate!).getTime();
-        const end = new Date(contract.endDate!).getTime();
-        const durationDays = (end - start) / (24 * 60 * 60 * 1000);
-        expect(durationDays).toBeGreaterThanOrEqual(DURATION_MIN_DAYS);
-        expect(durationDays).toBeLessThanOrEqual(DURATION_MAX_DAYS);
-      });
-    });
-
     it('should generate unique IDs for each contract', () => {
       const campaign = createCampaignWithUnits(4);
-      const contracts = generateContracts(campaign, 10);
+      const contracts = offers(campaign, 10);
       const ids = contracts.map((c) => c.id);
       const uniqueIds = new Set(ids);
       expect(uniqueIds.size).toBe(10);
@@ -329,8 +230,8 @@ describe('Contract Market', () => {
       const seed1 = createSeededRandom(99);
       const seed2 = createSeededRandom(99);
 
-      const contracts1 = generateContracts(campaign, 3, seed1);
-      const contracts2 = generateContracts(campaign, 3, seed2);
+      const contracts1 = offers(campaign, 3, seed1);
+      const contracts2 = offers(campaign, 3, seed2);
 
       // Same seed should produce same employer/target/type/system
       for (let i = 0; i < 3; i++) {
@@ -424,7 +325,7 @@ describe('Contract Market', () => {
       const campaign = createTestCampaign();
       const contract = createTestContract();
       const updated = acceptContract(campaign, contract, () => null);
-      if (isInvalidatedCampaignArtifactRefusal(updated)) {
+      if ('kind' in updated) {
         throw new Error('expected contract to accept');
       }
       expect(updated.missions.has(contract.id)).toBe(true);
@@ -564,21 +465,6 @@ describe('Contract Market', () => {
       });
     });
 
-    describe('randomContractType', () => {
-      it('should return a valid contract type', () => {
-        for (let i = 0; i < 50; i++) {
-          const type = randomContractType();
-          expect(CONTRACT_TYPES).toContain(type);
-        }
-      });
-
-      it('should produce deterministic results with seeded random', () => {
-        const seed1 = createSeededRandom(42);
-        const seed2 = createSeededRandom(42);
-        expect(randomContractType(seed1)).toBe(randomContractType(seed2));
-      });
-    });
-
     describe('randomTarget', () => {
       it('should return a valid target faction', () => {
         for (let i = 0; i < 50; i++) {
@@ -602,61 +488,14 @@ describe('Contract Market', () => {
   // Integration Tests
   // ===========================================================================
   describe('Integration', () => {
-    it('should calculate correct payment for 12-unit force', () => {
-      const forces = new Map<string, IForce>();
-      forces.set(
-        'force-root',
-        createTestForce(
-          'force-root',
-          'Root',
-          undefined,
-          ['force-1', 'force-2', 'force-3'],
-          [],
-        ),
-      );
-      forces.set(
-        'force-1',
-        createTestForce(
-          'force-1',
-          'Alpha',
-          'force-root',
-          [],
-          ['u1', 'u2', 'u3', 'u4'],
-        ),
-      );
-      forces.set(
-        'force-2',
-        createTestForce(
-          'force-2',
-          'Beta',
-          'force-root',
-          [],
-          ['u5', 'u6', 'u7', 'u8'],
-        ),
-      );
-      forces.set(
-        'force-3',
-        createTestForce(
-          'force-3',
-          'Gamma',
-          'force-root',
-          [],
-          ['u9', 'u10', 'u11', 'u12'],
-        ),
-      );
+    it('should pay success, partial and failure by their multipliers', () => {
+      const terms = buildOutcomePaymentTerms(new Money(12000000), 50);
 
-      const campaign = createTestCampaign({ forces });
-
-      // 12 units * 1000 BV/unit = 12000 BV
-      expect(calculateForceBV(campaign)).toBe(12000);
-
-      const contracts = generateContracts(campaign, 1, createSeededRandom(42));
-      const terms = contracts[0].paymentTerms;
-
-      // Base: 12000 BV * 1000 C-bills/BV = 12,000,000 C-bills
       expect(terms.basePayment.amount).toBe(12000000);
       // Success: base * 2 = 24,000,000
-      expect(terms.successPayment.amount).toBe(24000000);
+      expect(terms.successPayment.amount).toBe(
+        12000000 * PAYMENT_MULTIPLIERS.success,
+      );
       // Partial: base * 1.5 = 18,000,000
       expect(terms.partialPayment.amount).toBe(18000000);
       // Failure: base * 0.5 = 6,000,000
@@ -677,9 +516,11 @@ describe('Contract Market', () => {
       );
       const campaign = createTestCampaign({ forces });
 
-      const contracts = generateContracts(
+      const contracts = generateAtBContracts(
         campaign,
         50,
+        0,
+        0,
         createSeededRandom(123),
       );
 

@@ -866,29 +866,6 @@ describe('EncounterService', () => {
         true,
       );
     });
-
-    describe('canLaunch', () => {
-      it('should return true for valid encounter', () => {
-        const playerForce = createMockForce('force-p', 'Player');
-        const opponentForce = createMockForce('force-o', 'Opponent');
-        const createResult = service.createEncounter({
-          name: 'Launchable',
-          template: ScenarioTemplateType.Skirmish,
-        });
-        service.setPlayerForce(createResult.id!, playerForce.id);
-        service.setOpponentForce(createResult.id!, opponentForce.id);
-
-        expect(service.canLaunch(createResult.id!)).toBe(true);
-      });
-
-      it('should return false for invalid encounter', () => {
-        const createResult = service.createEncounter({
-          name: 'Not Launchable',
-        });
-
-        expect(service.canLaunch(createResult.id!)).toBe(false);
-      });
-    });
   });
 
   // ===========================================================================

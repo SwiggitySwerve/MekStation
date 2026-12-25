@@ -13,10 +13,7 @@ import type { EventHistoryCorrectionLeaseErrorCode } from '../EventHistoryCorrec
 
 import { activateCandidateBranch } from '../EventHistoryActivation';
 import { SQLiteEventHistoryArtifactManifestStore } from '../EventHistoryArtifactManifest';
-import {
-  createCorrectionCandidateBranch,
-  readCandidateLeaseRef,
-} from '../EventHistoryCandidateBuild';
+import { createCorrectionCandidateBranch } from '../EventHistoryCandidateBuild';
 import { EventHistoryCorrectionLeaseError } from '../EventHistoryCorrectionLeaseContract';
 import { SQLiteEventHistoryBranchStore } from '../SQLiteEventHistoryBranchStore';
 import { SQLiteEventHistoryCorrectionLeaseStore } from '../SQLiteEventHistoryCorrectionLeaseStore';
@@ -357,14 +354,8 @@ describe('createCorrectionCandidateBranch', () => {
     // The reason is not prose. An abandoned candidate has to answer which
     // lease stranded it, and a sentence somebody wrote would not survive
     // that question.
-    expect(readCandidateLeaseRef(candidate)).toEqual({
-      leaseId: held.leaseId,
-      fencingEpoch: held.fencingEpoch,
-    });
-    expect(candidate.reason).toContain('authorized rewind to turn 3');
-    // A branch nobody built by correction names no lease.
-    expect(
-      readCandidateLeaseRef(branches().requireBranch(STREAM, 'root')),
-    ).toBe(null);
+    expect(candidate.reason).toBe(
+      `correction-rebuild:${held.leaseId}:${held.fencingEpoch}:authorized rewind to turn 3`,
+    );
   });
 });

@@ -30,7 +30,6 @@ import {
   _resetDefaultMatchStore,
   _setDefaultMatchStoreForTests,
 } from '@/lib/multiplayer/server/getDefaultMatchStore';
-import { isGmLineageTransition } from '@/lib/multiplayer/server/history/ViewerHistoryLineage';
 import { viewerTimelineDigest } from '@/lib/multiplayer/server/history/viewerTimelineDigest';
 import {
   getSQLiteService,
@@ -272,7 +271,7 @@ describe('GET /api/matches/:id/timeline and /export lineage', () => {
       ),
     );
     const transition = body.lineage.transitions[0];
-    if (transition === undefined || !isGmLineageTransition(transition)) {
+    if (transition === undefined || !('reason' in transition)) {
       throw new Error('expected a GM lineage transition');
     }
     expect(transition.reason).toBe(REASON);

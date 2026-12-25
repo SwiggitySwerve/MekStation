@@ -54,7 +54,6 @@ export {
   applyHostileTerritoryModifier,
   resolveSalvagePercent,
   splitByContract,
-  splitForCash,
 } from './salvageEngine.allocation';
 export interface IUnitValueMetadata extends IDesignTechnology {
   readonly unitType?: string;

@@ -9,16 +9,15 @@
  */
 
 import {
-  ForceErrorCode,
   getForceRepository,
   resetForceRepository,
   setForceRepositoryCanonicalStatsResolver,
 } from '@/services/forces/ForceRepository';
+import { ForceErrorCode } from '@/services/forces/ForceRepository.types';
 import {
   getForceService,
   resetForceService,
 } from '@/services/forces/ForceService';
-import { findAssignmentForce } from '@/services/forces/ForceService.utils';
 import {
   getSQLiteService,
   resetSQLiteService,
@@ -428,8 +427,8 @@ describe('ForceService pilot assignment indexed lookup', () => {
     expect(resolverSpy).not.toHaveBeenCalled();
   });
 
-  describe('findAssignmentForce, setAssignmentPosition, and promoteToLead indexed lookup', () => {
-    it('findAssignmentForce fetches only the owning force via PK lookup and preserves resolver freshness', () => {
+  describe('getForceByAssignmentId, setAssignmentPosition, and promoteToLead indexed lookup', () => {
+    it('getForceByAssignmentId fetches only the owning force via PK lookup and preserves resolver freshness', () => {
       seedUnrelatedForces(5);
       const { forceId, slotIds } = createForceWithSlots('Owning Force');
       const forceRepo = getForceRepository();
@@ -456,7 +455,7 @@ describe('ForceService pilot assignment indexed lookup', () => {
         return originalPrepare(sql);
       }) as typeof db.prepare);
 
-      const found = findAssignmentForce(slotIds[2]);
+      const found = forceRepo.getForceByAssignmentId(slotIds[2]);
 
       expect(found).not.toBeNull();
       expect(found!.id).toBe(forceId);
@@ -491,10 +490,38 @@ describe('ForceService pilot assignment indexed lookup', () => {
         bv: 1750,
         tonnage: 65,
       }));
-      const fresh = findAssignmentForce(slotIds[2]);
+      const fresh = forceRepo.getForceByAssignmentId(slotIds[2]);
       expect(fresh).not.toBeNull();
       expect(fresh!.stats.totalBV).toBe(7000);
       expect(fresh!.stats.totalTonnage).toBe(260);
+    });
+
+    it('getForceByAssignmentId returns null for an unknown assignment id without hydrating any force', () => {
+      seedUnrelatedForces(5);
+      const resolverSpy = jest.fn(() => ({ bv: 1200, tonnage: 55 }));
+      setForceRepositoryCanonicalStatsResolver(resolverSpy);
+
+      const forceRepo = getForceRepository();
+      const getAllForcesSpy = jest.spyOn(forceRepo, 'getAllForces');
+      const getForceByIdSpy = jest.spyOn(forceRepo, 'getForceById');
+
+      const db = getSQLiteService().getDatabase();
+      const preparedSql: string[] = [];
+      const originalPrepare = db.prepare.bind(db);
+      jest.spyOn(db, 'prepare').mockImplementation(((sql: string) => {
+        preparedSql.push(sql);
+        return originalPrepare(sql);
+      }) as typeof db.prepare);
+
+      expect(
+        forceRepo.getForceByAssignmentId('assign-does-not-exist'),
+      ).toBeNull();
+      expect(getAllForcesSpy).not.toHaveBeenCalled();
+      expect(getForceByIdSpy).not.toHaveBeenCalled();
+      expect(resolverSpy).not.toHaveBeenCalled();
+      expect(preparedSql.some((sql) => /FROM\s+forces\b/i.test(sql))).toBe(
+        false,
+      );
     });
 
     it('setAssignmentPosition hydrates only the owning force and handles invalid positions and unknown ids without scanning all forces', () => {

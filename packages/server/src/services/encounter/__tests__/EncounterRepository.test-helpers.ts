@@ -306,8 +306,11 @@ describe('EncounterRepository', () => {
     it('should filter by different statuses', () => {
       const result = repository.createEncounter({ name: 'Status Test' });
 
-      // Set status to Ready
-      repository.setEncounterStatus(result.id!, EncounterStatus.Ready);
+      // Two forces make it Ready
+      repository.updateEncounter(result.id!, {
+        playerForceId: 'force-1',
+        opponentForceId: 'force-2',
+      });
 
       const draftEncounters = repository.getEncountersByStatus(
         EncounterStatus.Draft,
@@ -612,7 +615,10 @@ describe('EncounterRepository', () => {
 
     it('should allow deleting Ready encounter', () => {
       const createResult = repository.createEncounter({ name: 'Ready Delete' });
-      repository.setEncounterStatus(createResult.id!, EncounterStatus.Ready);
+      repository.updateEncounter(createResult.id!, {
+        playerForceId: 'force-1',
+        opponentForceId: 'force-2',
+      });
 
       const result = repository.deleteEncounter(createResult.id!);
 
@@ -629,52 +635,6 @@ describe('EncounterRepository', () => {
       const result = repository.deleteEncounter(createResult.id!);
 
       expect(result.success).toBe(true);
-    });
-  });
-
-  // ===========================================================================
-  // Set Encounter Status Tests
-  // ===========================================================================
-  describe('setEncounterStatus', () => {
-    it('should set status to Ready', () => {
-      const createResult = repository.createEncounter({
-        name: 'Status Ready Test',
-      });
-      const result = repository.setEncounterStatus(
-        createResult.id!,
-        EncounterStatus.Ready,
-      );
-
-      expect(result.success).toBe(true);
-      expect(result.id).toBe(createResult.id);
-
-      const encounter = repository.getEncounterById(createResult.id!);
-      expect(encounter?.status).toBe(EncounterStatus.Ready);
-    });
-
-    it('should launch before completing', () => {
-      const createResult = repository.createEncounter({
-        name: 'Status Completed Test',
-      });
-      repository.linkGameSession(createResult.id!, 'fixture-game');
-      repository.completeEncounter(createResult.id!, 'fixture-game');
-
-      const encounter = repository.getEncounterById(createResult.id!);
-      expect(encounter?.status).toBe(EncounterStatus.Completed);
-    });
-
-    it('should update updatedAt when status changes', () => {
-      const createResult = repository.createEncounter({
-        name: 'Status Timestamp Test',
-      });
-      const later = new Date(Date.now() + 60_000);
-      jest.useFakeTimers({ now: later });
-      repository.setEncounterStatus(createResult.id!, EncounterStatus.Ready);
-      jest.useRealTimers();
-
-      expect(repository.getEncounterById(createResult.id!)?.updatedAt).toBe(
-        later.toISOString(),
-      );
     });
   });
 
@@ -894,35 +854,19 @@ describe('S1a guarded encounter persistence', () => {
   });
   afterEach(() => resetSQLiteService());
 
-  it('rejects missing rows instead of reporting a successful link/status write', () => {
+  it('rejects missing rows instead of reporting a successful link', () => {
     expect(repo.linkGameSession('missing', 'game-a').success).toBe(false);
-    expect(
-      repo.setEncounterStatus('missing', EncounterStatus.Ready).success,
-    ).toBe(false);
-    const id = repo.createEncounter({ name: 'No bypass' }).id!;
-    expect(repo.setEncounterStatus(id, EncounterStatus.Launched).success).toBe(
-      false,
-    );
-    expect(repo.setEncounterStatus(id, EncounterStatus.Completed).success).toBe(
-      false,
-    );
   });
   it('does not reassign a launched session or reopen terminal history', () => {
     const id = repo.createEncounter({ name: 'Guarded' }).id!;
     expect(repo.linkGameSession(id, 'game-a').success).toBe(true);
     const launched = repo.getEncounterById(id);
     expect(repo.linkGameSession(id, 'game-b').success).toBe(false);
-    expect(repo.setEncounterStatus(id, EncounterStatus.Draft).success).toBe(
-      false,
-    );
     expect(repo.getEncounterById(id)).toEqual(launched);
     expect(repo.completeEncounter(id, 'game-b').success).toBe(false);
     expect(repo.completeEncounter(id, 'game-a').success).toBe(true);
     const completed = repo.getEncounterById(id);
     expect(repo.linkGameSession(id, 'game-b').success).toBe(false);
-    expect(repo.setEncounterStatus(id, EncounterStatus.Ready).success).toBe(
-      false,
-    );
     expect(repo.getEncounterById(id)).toEqual(completed);
     expect(repo.deleteEncounter(id).success).toBe(true);
   });

@@ -153,7 +153,7 @@ function withGuestAbilities(
 
 function authority(): IIntentTranslationAuthorityContext {
   return {
-    movementGrid: createHexGrid({ radius: 8 }),
+    grid: createHexGrid({ radius: 8 }),
     movementByUnit: new Map([
       [
         'guest-0',

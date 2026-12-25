@@ -3,14 +3,16 @@
  * count, and a snapshot built for one grant is refused for another.
  */
 
+import {
+  SNAPSHOT_CUT_PAST_HEAD_REASON,
+  SNAPSHOT_GRANT_MISMATCH_REASON,
+} from '@/lib/campaign/delivery/campaignGrantSnapshotTypes';
 import { canonicalizeCampaignJson } from '@/lib/campaign/delivery/foldCampaignGrantDelivery';
 import { leakScan } from '@/lib/multiplayer/server/__tests__/campaignGrantChannel.test-helpers';
 import { CampaignGrantSnapshotSchema } from '@/types/multiplayer/Protocol';
 
 import { createGmGrantScopes } from '../../grants/campaignGrantGuards';
 import {
-  SNAPSHOT_CUT_PAST_HEAD_REASON,
-  SNAPSHOT_GRANT_MISMATCH_REASON,
   buildScopedCampaignSnapshot,
   serveScopedCampaignSnapshot,
 } from '../buildScopedCampaignSnapshot';

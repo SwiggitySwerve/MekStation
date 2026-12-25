@@ -20,10 +20,11 @@ import { createDefaultCampaignOptions } from '@/types/campaign/createDefaultCamp
 import { Money } from '@/types/campaign/Money';
 import { GameSide } from '@/types/gameplay/GameSessionInterfaces';
 
+import type { ICampaignWithBattleState } from '../planBattleOutcome';
+
 import {
   processSettlementRepairQueue,
   repairQueueBuilderProcessor,
-  type ICampaignWithBattleState,
 } from '../repairQueueBuilderProcessor';
 
 const DAY_1 = new Date('3025-01-02T00:00:00.000Z');

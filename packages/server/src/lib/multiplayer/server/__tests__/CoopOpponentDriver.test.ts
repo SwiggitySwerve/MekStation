@@ -940,6 +940,26 @@ describe.each([
       expect(await store.getEvents(MATCH)).toEqual(before);
     });
 
+    it('moves the opponent when the campaign session cannot be read once, and asks again', async () => {
+      await fixture(enabled);
+      await intent({ kind: 'AdvancePhase' }, 'start-movement');
+      const read = store.getMatchMeta;
+      let sessionReads = 0;
+      jest.spyOn(store, 'getMatchMeta').mockImplementation(async (matchId) => {
+        if (matchId === 'campaign-vessel' && ++sessionReads === 1)
+          throw new Error('database is locked');
+        return read(matchId);
+      });
+
+      const frames = await playerMove();
+
+      expect(frames.filter((frame) => frame.kind === 'Error')).toEqual([]);
+      expect(await opponentCommandEvents()).not.toEqual([]);
+      expect(host!.isPausedForReconnect()).toBe(false);
+      await advance('after-failed-read');
+      expect(sessionReads).toBeGreaterThan(1);
+    });
+
     it('advances player -> opponent -> player through the serialized host', async () => {
       const { hostSocket, guestSocket } = await fixture(enabled);
       const advance = await intent({ kind: 'AdvancePhase' }, 'start-movement');

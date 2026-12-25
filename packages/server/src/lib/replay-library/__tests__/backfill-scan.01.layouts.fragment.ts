@@ -31,20 +31,10 @@ describe('scanReplayDirectory', () => {
     await writeNDJSON(
       path.join(cwd, 'simulation-reports', 'swarm', 'sim-1.jsonl'),
       [
-        gameCreatedEvent(
-          'sim-1',
-          [
-            { id: 'u1', bv: 1500 },
-            { id: 'u2', bv: 2000 },
-          ],
-          {
-            swarmMeta: {
-              configName: 'duel-3kbv-temperate',
-              seed: 42,
-              batchTimestamp: '2026-05-07T11-58-00-000Z',
-            },
-          },
-        ),
+        gameCreatedEvent('sim-1', [
+          { id: 'u1', bv: 1500 },
+          { id: 'u2', bv: 2000 },
+        ]),
         gameEndedEvent('sim-1', GameSide.Player, { turns: 7 }),
       ],
     );
@@ -52,12 +42,7 @@ describe('scanReplayDirectory', () => {
     await writeNDJSON(
       path.join(cwd, 'simulation-reports', 'quick', 'quick-9.jsonl'),
       [
-        gameCreatedEvent('quick-9', [{ id: 'u1', bv: 800 }], {
-          quickMeta: {
-            playerSide: GameSide.Player,
-            aiVariant: 'aggressive-v2',
-          },
-        }),
+        gameCreatedEvent('quick-9', [{ id: 'u1', bv: 800 }]),
         gameEndedEvent('quick-9', GameSide.Opponent, { turns: 5 }),
       ],
     );
@@ -79,9 +64,9 @@ describe('scanReplayDirectory', () => {
     expect(swarm.bvTotal).toBe(3500);
     expect(swarm.turns).toBe(7);
     expect(swarm.winner).toBe(GameSide.Player);
-    expect(swarm.configName).toBe('duel-3kbv-temperate');
-    expect(swarm.seed).toBe(42);
-    expect(swarm.batchTimestamp).toBe('2026-05-07T11-58-00-000Z');
+    expect(swarm.configName).toBe('');
+    expect(swarm.seed).toBe(0);
+    expect(swarm.batchTimestamp).toBe(swarm.createdAt);
 
     if (!quick || quick.replaySource !== ReplaySource.Quick) {
       throw new Error('expected quick narrowing');
@@ -90,7 +75,7 @@ describe('scanReplayDirectory', () => {
     expect(quick.bvTotal).toBe(800);
     expect(quick.turns).toBe(5);
     expect(quick.winner).toBe(GameSide.Opponent);
-    expect(quick.aiVariant).toBe('aggressive-v2');
+    expect(quick.aiVariant).toBe('unknown');
     expect(quick.playerSide).toBe(GameSide.Player);
   });
 

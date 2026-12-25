@@ -757,6 +757,20 @@ describe('POST /api/campaigns/:id/launch-authority', () => {
     },
   );
 
+  it('does not pass the gate when the session seats cannot be read', () => {
+    getSQLiteService()
+      .getDatabase()
+      .exec('ALTER TABLE campaign_session_participant RENAME TO unreadable');
+    expect(() =>
+      evaluateCampaignLaunchProgression({
+        campaignId: 'campaign-never-persisted',
+        sessionId: SESSION_ID,
+        requiredRevision: 1,
+        readers: undefined,
+      }),
+    ).toThrow('campaign_session_participant');
+  });
+
   it('with SQLite uninitialized answers exactly what it answers today', async () => {
     resetSQLiteService();
     expect(getSQLiteService().isInitialized()).toBe(false);

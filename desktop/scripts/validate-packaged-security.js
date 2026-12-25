@@ -125,7 +125,6 @@ function validateAsarArtifact(appAsarPath) {
     'dist/electron/main.js',
     'dist/electron/main.window.js',
     'dist/electron/main.ipc.js',
-    'dist/electron/pathSandbox.js',
     'dist/electron/preload.js',
     'dist/electron/securityPolicy.js',
   ];
@@ -142,7 +141,6 @@ function validateAsarArtifact(appAsarPath) {
 
   const mainWindow = readAsarText(appAsarPath, 'dist/electron/main.window.js');
   const mainIpc = readAsarText(appAsarPath, 'dist/electron/main.ipc.js');
-  const pathSandbox = readAsarText(appAsarPath, 'dist/electron/pathSandbox.js');
   const preload = readAsarText(appAsarPath, 'dist/electron/preload.js');
   const securityPolicy = readAsarText(
     appAsarPath,
@@ -300,22 +298,17 @@ function validateAsarArtifact(appAsarPath) {
     'Preload bundle does not import child_process directly.',
   );
 
-  assertContains(
-    results,
-    artifact,
-    'ipc:read-file-sandboxed',
-    mainIpc,
-    "ipcMain.handle('read-file'",
-    'IPC read-file handler exists in packaged main process.',
-  );
-  assertContains(
-    results,
-    artifact,
-    'ipc:write-file-sandboxed',
-    mainIpc,
-    "ipcMain.handle('write-file'",
-    'IPC write-file handler exists in packaged main process.',
-  );
+  // The page gets no channel that reads or writes a file it names.
+  for (const channel of ['read-file', 'write-file']) {
+    assertNotContains(
+      results,
+      artifact,
+      `ipc:no-${channel}`,
+      mainIpc,
+      `'${channel}'`,
+      `Packaged main process has no ${channel} handler.`,
+    );
+  }
   assertContains(
     results,
     artifact,
@@ -324,39 +317,6 @@ function validateAsarArtifact(appAsarPath) {
     "ipcMain.handle('export-data'",
     'IPC export-data handler exists in packaged main process.',
   );
-  assertContains(
-    results,
-    artifact,
-    'ipc:uses-path-sandbox',
-    mainIpc,
-    'resolveWithinSandbox',
-    'File IPC handlers call the path sandbox.',
-  );
-  assertContains(
-    results,
-    artifact,
-    'sandbox:realpath-containment',
-    pathSandbox,
-    'fs.realpath',
-    'Path sandbox resolves real paths before containment decisions.',
-  );
-  assertContains(
-    results,
-    artifact,
-    'sandbox:relative-containment',
-    pathSandbox,
-    'path.relative',
-    'Path sandbox validates resolved paths with relative containment.',
-  );
-  assertContains(
-    results,
-    artifact,
-    'sandbox:outside-error',
-    pathSandbox,
-    'Path outside sandbox root',
-    'Path sandbox returns the shared outside-root error.',
-  );
-
   assertContains(
     results,
     artifact,

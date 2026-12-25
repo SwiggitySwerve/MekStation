@@ -165,6 +165,21 @@ describe('campaign redeem route', () => {
     ).toBe('replica');
   });
 
+  it('replaces its own replica on a second redeem', async () => {
+    const grant = issueGrantFor(CAMPAIGN_ID);
+    const redeem = {
+      token: await tokenFor(grant),
+      sourceInstanceId: SOURCE_INSTANCE,
+      body: envelope(CAMPAIGN_ID).body,
+    };
+    expect((await call(redeem)).status).toBe(201);
+
+    const second = await call(redeem);
+
+    expect(second.status).toBe(201);
+    expect(second.json).toMatchObject({ version: 2 });
+  });
+
   it('refuses to redeem over a campaign this host sources', async () => {
     const grant = issueGrantFor(CAMPAIGN_ID);
     storeCampaign(CAMPAIGN_ID, { role: 'source' });

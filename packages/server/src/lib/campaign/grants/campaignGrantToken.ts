@@ -28,6 +28,7 @@ import type {
 } from '@/lib/campaign/grants/ICampaignGrantStore';
 import type { CampaignEventScope } from '@/types/campaign/CampaignSync';
 
+import { isNonempty } from '@/lib/events/audit/actionAuditGuards';
 import {
   fromBase64,
   signData,
@@ -38,7 +39,6 @@ import {
 import {
   canonicalizeGrantScopes,
   isCanonicalScopeArray,
-  isNonempty,
   isOpaqueGrantId,
   serializeGrantScopes,
 } from './campaignGrantGuards';

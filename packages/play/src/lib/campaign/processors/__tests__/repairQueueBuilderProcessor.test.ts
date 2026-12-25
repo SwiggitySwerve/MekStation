@@ -15,10 +15,9 @@ import { createDefaultCampaignOptions } from '@/types/campaign/createDefaultCamp
 import { Money } from '@/types/campaign/Money';
 import { GameSide } from '@/types/gameplay/GameSessionInterfaces';
 
-import {
-  repairQueueBuilderProcessor,
-  type ICampaignWithBattleState,
-} from '../repairQueueBuilderProcessor';
+import type { ICampaignWithBattleState } from '../planBattleOutcome';
+
+import { repairQueueBuilderProcessor } from '../repairQueueBuilderProcessor';
 
 const TEST_DATE = new Date('2026-04-17T00:00:00.000Z');
 const TEST_MATCH_ID = 'match-1';
