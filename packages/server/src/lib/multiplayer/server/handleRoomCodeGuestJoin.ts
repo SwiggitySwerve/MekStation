@@ -1,19 +1,21 @@
 /**
- * Room-code guest join via grant channel + durable replica.
+ * Room-code guest join via the grant channel.
  *
  * After the host has admitted the principal (valid room code), the
- * source resolves-or-issues a campaign-scope grant, hydrates through
- * snapshot-plus-tail (seeded from host-log genesis so a restricted
- * grant does not start empty), persists into the replica, and keeps
- * the client's CampaignSnapshot / CampaignEvent kinds so the existing
+ * source resolves-or-issues a campaign-scope grant and composes the
+ * guest's baseline from the host log (seeded from its genesis so a
+ * restricted grant does not start empty). First join and rejoin are the
+ * same read; nothing about the guest's state is stored. The client's
+ * CampaignSnapshot / CampaignEvent kinds are kept so the existing
  * intent, veto, and arbitration frames stay on the same socket.
  */
 
-import type { ICampaignGrantLiveSource } from '@/lib/campaign/delivery/campaignGrantChannelSession';
 import type { IProjectCampaignStreamDeps } from '@/lib/campaign/delivery/projectCampaignStreamForGrant';
 import type { ICampaignGrantSigner } from '@/lib/campaign/grants/ICampaignGrantStore';
-import type { SQLiteCampaignReplicaStore } from '@/lib/campaign/replica/SQLiteCampaignReplicaStore';
-import type { ICampaignAuthoritativeState } from '@/types/campaign/CampaignSync';
+import type {
+  ICampaignAuthoritativeState,
+  ICampaignEvent,
+} from '@/types/campaign/CampaignSync';
 import type {
   ICampaignClientMessage,
   IErrorCode,
@@ -22,15 +24,11 @@ import type {
 
 import { resolveOrIssueRoomCodeGuestGrant } from '@/lib/campaign/coop/resolveOrIssueRoomCodeGuestGrant';
 import {
-  buildRoomCodeGuestHydration,
-  foldRoomCodeGuestReplica,
-  grantCursorFromReplicaCursor,
+  composeRoomCodeGuestState,
   roomCodeGuestClientSnapshotEvent,
 } from '@/lib/campaign/coop/roomCodeGuestHydration';
-import {
-  buildScopedCampaignSnapshot,
-  projectedHeadDeliverySequence,
-} from '@/lib/campaign/delivery/buildScopedCampaignSnapshot';
+import { buildScopedCampaignSnapshot } from '@/lib/campaign/delivery/buildScopedCampaignSnapshot';
+import { isCampaignGrantActive } from '@/lib/campaign/delivery/CampaignGrantMembershipSource';
 import { campaignGrantPageView } from '@/lib/campaign/delivery/projectCampaignStreamForGrant';
 import { grantAllowsScope } from '@/lib/campaign/grants/campaignGrantGuards';
 import { createHostCampaignEventJournal } from '@/lib/campaign/sync/hostCampaignEventJournal';
@@ -44,8 +42,6 @@ import type { ICampaignSessionMembershipPort } from './bindCampaignSyncConnectio
 import type { ICampaignHostRegistryEntry } from './CampaignHostRegistry';
 import type { ICampaignGrantChannelDeps } from './handleCampaignGrantJoin';
 
-import { attachRoomCodeGuestLiveSession } from './roomCodeGuestLiveFanout';
-
 export type RoomCodeGuestJoinOutcome = 'served' | 'fallback' | 'rejected';
 
 export interface IHandleRoomCodeGuestJoinDeps {
@@ -55,8 +51,6 @@ export interface IHandleRoomCodeGuestJoinDeps {
   readonly verifiedPlayerId: string;
   readonly cleanupFns: Set<() => void>;
   readonly grantChannel: ICampaignGrantChannelDeps | null;
-  readonly replicaStore: SQLiteCampaignReplicaStore | null;
-  readonly liveSource: ICampaignGrantLiveSource;
   readonly send: (message: IServerMessage) => void;
   readonly closeTyped: (code: IErrorCode, reason: string) => void;
   readonly issuer?: ICampaignGrantSigner;
@@ -103,14 +97,14 @@ export function roomCodeAdmitsGuest(
 }
 
 /**
- * Serves a room-code guest through grants + replica. Returns fallback
- * when grant/replica deps are missing so existing in-memory tests keep
- * the joinGuest path. rejected means the room code was wrong.
+ * Serves a room-code guest through its grant. Returns fallback when the
+ * grant deps are missing so existing in-memory tests keep the joinGuest
+ * path. rejected means the room code was wrong.
  */
 export async function handleRoomCodeGuestJoin(
   deps: IHandleRoomCodeGuestJoinDeps,
 ): Promise<RoomCodeGuestJoinOutcome> {
-  if (deps.grantChannel == null || deps.replicaStore == null) {
+  if (deps.grantChannel == null) {
     return 'fallback';
   }
   if (!roomCodeAdmitsGuest(deps.entry, deps.envelope.roomCode)) {
@@ -158,11 +152,9 @@ export async function handleRoomCodeGuestJoin(
   }
 
   const grant = resolved.grant;
-  const replica = deps.replicaStore;
 
   const projectDeps = projectDepsOverHostLog(channel.projectDeps, deps.entry);
   const principal = mintVerifiedPrincipal(grant.participantId);
-  const lastCursor = await replica.lastCursor(grant.campaignId, grant.grantId);
 
   const pendingLive: IServerMessage[] = [];
   const replayedLaunches = new Set<number>();
@@ -181,8 +173,8 @@ export async function handleRoomCodeGuestJoin(
   /**
    * Holds live frames until the client baseline is published so
    * applyEvent cannot run against an empty mirror. Only the unified
-   * live sink below feeds this gate: the grant channel emits
-   * no client frames, so nothing else can slip past the baseline.
+   * live sink below feeds this gate, so nothing else can slip past the
+   * baseline.
    */
   const sendAfterSnapshot = function (message: IServerMessage): void {
     if (!snapshotReleased) {
@@ -196,9 +188,7 @@ export async function handleRoomCodeGuestJoin(
   // a commit landing mid-hydration cannot fall between "not in the
   // snapshot" and "not yet subscribed"; the gate above buffers it until
   // the baseline is out, and re-applying an event the snapshot already
-  // folded is safe because campaign payloads are absolute. The grant
-  // channel below keeps the durable replica caught up; it no longer
-  // carries the client wire.
+  // folded is safe because campaign payloads are absolute.
   //
   // Retention FIRST, then attach, so the delivered watermark the attach
   // records cannot land on a participant the session does not know yet.
@@ -217,13 +207,13 @@ export async function handleRoomCodeGuestJoin(
   const detachLive = deps.entry.syncSession.attachLiveParticipant(function (
     event,
   ) {
+    if (!grantStillActive(deps, channel, grant.grantId)) return;
     sendAfterSnapshot(
       campaignEventWireFrame(deps.matchId, event, channel.nowIso()),
     );
   }, deps.verifiedPlayerId);
   deps.cleanupFns.add(detachLive);
-  // Read AFTER attaching: joinHead predates the subscription, and the
-  // replica's projectorHead is a different (delivery) sequence space.
+  // Read AFTER attaching: joinHead predates the subscription.
   const history = await deps.entry.host.getEventLog().getCampaignEvents(0);
   const launches = selectCampaignMissionLaunches(
     history,
@@ -237,56 +227,42 @@ export async function handleRoomCodeGuestJoin(
     snapshotReleased = true;
     flushPendingLive(pendingLive, sendOnce);
   };
-  const fanout = liveFanoutDeps(
+
+  const state = await composeGuestBaseline({
     deps,
-    channel,
-    grant.campaignId,
-    grant.grantId,
-    principal,
+    grantId: grant.grantId,
     projectDeps,
-    replica,
-  );
-
-  if (lastCursor === null) {
-    const hydrated = await hydrateFirstJoin({
-      deps,
-      replica,
-      grantId: grant.grantId,
-      projectDeps,
-      principal,
-      nowIso,
-    });
-    if (!hydrated) return 'rejected';
-    await attachRoomCodeGuestLiveSession(fanout, {
-      deliveryEpochId: hydrated.deliveryEpochId,
-      afterSequence: hydrated.projectorHead,
-    });
-    sendGuestSnapshot(deps, grant.campaignId, hydrated.state, joinHead, nowIso);
-    releaseSnapshot();
-    return 'served';
-  }
-
-  await attachRoomCodeGuestLiveSession(
-    fanout,
-    grantCursorFromReplicaCursor(lastCursor),
-  );
-  // Rejoin: the baseline comes from replica state. The grant channel started
-  // from the persisted cursor, so history is not re-sent.
-  const read = await replica.readReplicaState(
-    grant.campaignId,
-    grant.grantId,
-    foldRoomCodeGuestReplica,
-  );
-  sendGuestSnapshot(
-    deps,
-    grant.campaignId,
-    read.state,
-    Math.max(0, read.lastDeliverySequence - 1),
-    channel.nowIso(),
-  );
-  // Preserve all buffered frames; only launch replay/live overlap is deduped.
+    principal,
+    nowIso,
+    history,
+  });
+  if (state === null) return 'rejected';
+  sendGuestSnapshot(deps, grant.campaignId, state, joinHead, nowIso);
   releaseSnapshot();
   return 'served';
+}
+
+/**
+ * False once the game master withdrew the guest's grant, or it cannot be
+ * read; the socket is then closed with the refusal the page does not retry.
+ */
+function grantStillActive(
+  deps: IHandleRoomCodeGuestJoinDeps,
+  channel: ICampaignGrantChannelDeps,
+  grantId: string,
+): boolean {
+  let grant;
+  try {
+    grant = channel.projectDeps.grantStore.getGrant(grantId);
+  } catch {
+    deps.closeTyped('INTERNAL_ERROR', 'grant-store-unavailable');
+    return false;
+  }
+  if (grant !== null && isCampaignGrantActive(grant, channel.nowIso())) {
+    return true;
+  }
+  deps.closeTyped('AUTH_REJECTED', 'no-active-membership');
+  return false;
 }
 
 /**
@@ -310,26 +286,20 @@ function projectDepsOverHostLog(
   };
 }
 
-interface IFirstJoinHydration {
-  readonly deliveryEpochId: string;
-  readonly projectorHead: number;
-  readonly state: ICampaignAuthoritativeState;
-}
-
 /**
- * Snapshot-plus-tail first join: compose genesis-seeded state and ingest
- * it into the replica. The CampaignSnapshot frame is sent after live
- * attach so a join waiter that keys off the snapshot also has fan-out.
+ * The guest's baseline state: the genesis the baseline law admits, the
+ * grant's projected items folded over it, and the page's public committed
+ * rules. Null means the socket was closed with a typed error.
  */
-async function hydrateFirstJoin(args: {
+async function composeGuestBaseline(args: {
   readonly deps: IHandleRoomCodeGuestJoinDeps;
-  readonly replica: SQLiteCampaignReplicaStore;
   readonly grantId: string;
   readonly projectDeps: IProjectCampaignStreamDeps;
   readonly principal: ReturnType<typeof mintVerifiedPrincipal>;
   readonly nowIso: string;
-}): Promise<IFirstJoinHydration | null> {
-  const { deps, replica, grantId, projectDeps, principal, nowIso } = args;
+  readonly history: readonly ICampaignEvent[];
+}): Promise<ICampaignAuthoritativeState | null> {
+  const { deps, grantId, projectDeps, principal, nowIso, history } = args;
   let built;
   try {
     built = await buildScopedCampaignSnapshot(projectDeps, {
@@ -350,30 +320,10 @@ async function hydrateFirstJoin(args: {
     return null;
   }
 
-  const hostEvents = await deps.entry.host.getEventLog().getCampaignEvents(0);
-  const hydration = buildRoomCodeGuestHydration(
-    deps.entry.campaignId,
-    hostEvents,
-    built.page.items,
-    nowIso,
-    deps.entry.hostPlayerId,
-    (state) => campaignGrantPageView(built.page, state),
+  return campaignGrantPageView(
+    built.page,
+    composeRoomCodeGuestState(deps.entry.campaignId, history, built.page.items),
   );
-  const ingested = await replica.ingest(deps.entry.campaignId, grantId, {
-    deliveryEpochId: built.page.deliveryEpochId,
-    items: hydration.replicaItems,
-  });
-  if (ingested.kind !== 'applied' && ingested.kind !== 'duplicate') {
-    deps.closeTyped('INTERNAL_ERROR', ingested.reason);
-    return null;
-  }
-
-  const projectorHead = projectedHeadDeliverySequence(built.page.items);
-  return {
-    deliveryEpochId: built.page.deliveryEpochId,
-    projectorHead,
-    state: hydration.state,
-  };
 }
 
 /**
@@ -404,7 +354,7 @@ function sendGuestSnapshot(
 
 /**
  * Flushes live frames that arrived while the snapshot was unpublished.
- * Both join branches preserve these commits across hydration.
+ * These commits are preserved across the baseline read.
  */
 function flushPendingLive(
   pending: readonly IServerMessage[],
@@ -413,35 +363,6 @@ function flushPendingLive(
   for (const message of pending) {
     send(message);
   }
-}
-
-/**
- * Packs live-session deps around the grant channel that
- * handleRoomCodeGuestJoin found present. Ingest-only since the delivery
- * unification: the session keeps the durable replica caught up and
- * never carries the client wire.
- */
-function liveFanoutDeps(
-  joinDeps: IHandleRoomCodeGuestJoinDeps,
-  channel: ICampaignGrantChannelDeps,
-  campaignId: string,
-  grantId: string,
-  principal: ReturnType<typeof mintVerifiedPrincipal>,
-  projectDeps: IProjectCampaignStreamDeps,
-  replica: SQLiteCampaignReplicaStore,
-) {
-  return {
-    matchId: joinDeps.matchId,
-    campaignId,
-    grantId,
-    principal,
-    projectDeps,
-    liveSource: joinDeps.liveSource,
-    replica,
-    cleanupFns: joinDeps.cleanupFns,
-    nowIso: channel.nowIso,
-    closeTyped: joinDeps.closeTyped,
-  };
 }
 
 /**

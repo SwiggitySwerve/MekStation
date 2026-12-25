@@ -19,6 +19,7 @@ import {
   GameSide,
   LockState,
   MovementType,
+  type IGameCreatedPayload,
   type IGameEvent,
   type IGameUnit,
 } from '@/types/gameplay';
@@ -168,13 +169,21 @@ const OWNER: Readonly<Record<string, string>> = {
  * withdraw out of contact and unit-two advances and regains contact with
  * unit-one. The seeded opening moves unit-one, unit-two, unit-far.
  */
-async function makeHost(scenario: 'reveal' | 'withdraw' = 'reveal') {
+async function makeHost(
+  scenario: 'reveal' | 'withdraw' = 'reveal',
+  minefields?: IGameCreatedPayload['minefields'],
+) {
   // In the duel, both units withdraw beyond contact. The mover has enough
   // MP to reach the other unit on turn two, even after turning around.
   const duel = scenario === 'withdraw';
   const radius = duel ? 14 : 12;
   const mover = adaptedUnit('unit-one', GameSide.Player, { q: 0, r: 0 });
-  const playerUnits = [duel ? { ...mover, walkMP: 16, runMP: 24 } : mover];
+  const legs = { left_leg: 20, right_leg: 20 };
+  const playerUnits = [
+    duel
+      ? { ...mover, walkMP: 16, runMP: 24, armor: legs, structure: legs }
+      : mover,
+  ];
   const opponentUnits = (duel ? ['unit-far'] : ['unit-two', 'unit-far']).map(
     (id) => adaptedUnit(id, GameSide.Opponent, { q: 0, r: 0 }),
   );
@@ -226,6 +235,7 @@ async function makeHost(scenario: 'reveal' | 'withdraw' = 'reveal') {
     ),
     diceSeed: 11,
     sequencedTurns: true,
+    minefields,
     hidden: { fogOfWar: true },
   });
   await Promise.resolve();
@@ -539,6 +549,84 @@ describe('version-4 fog-on movement reveal through a real host', () => {
     expect(delivered).not.toContain(`${hidden}-pilot`);
     for (const key of ['"armor"', '"structure"', '"heat"', '"ammo"']) {
       expect(delivered).not.toContain(key);
+    }
+  });
+
+  it('tells the other side only the field when a unit it cannot see walks over a mine and goes on', async () => {
+    const { host, playerOne, playerTwo } = await makeHost('withdraw', {
+      '-2,8': {
+        type: 'conventional',
+        density: 30,
+        damagePerLeg: 1,
+        hidden: true,
+      },
+    });
+    const mover = 'unit-one';
+    await driveToMovement(host);
+    await moveActive(host);
+    await moveActive(host);
+    await driveToMovement(host, 2);
+    const { units } = host.getSessionForTests().currentState;
+    expect(units[mover]!.position).toEqual({ q: -2, r: 6 });
+    // Hidden before it moves, and it only goes further away.
+    expect(
+      hexDistance(units[mover]!.position, units['unit-far']!.position),
+    ).toBeGreaterThan(10);
+
+    const walk = async (id: string, r: number) => {
+      const told = frames(playerTwo).length;
+      const view = viewOf(playerTwo);
+      const reply = await intent(host, 'player-one', id, {
+        kind: 'Move',
+        unitId: mover,
+        to: { q: -2, r },
+        facing: Facing.South,
+        movementType: 'walk',
+      });
+      expect(errors(reply)).toEqual([]);
+      return { view, sent: frames(playerTwo).slice(told) };
+    };
+
+    const first = await walk('over-the-mine', 9);
+    expect(shown(playerOne).map(({ type }) => type)).toContain(
+      GameEventType.MovementInterrupted,
+    );
+    expect(
+      host.getSessionForTests().currentState.units[mover]!.movingOnAfterFall,
+    ).toMatchObject({ mine: true });
+    expect(
+      first.sent.flatMap(({ frame }) => frame.events as IGameEvent[]),
+    ).toEqual([
+      expect.objectContaining({ type: GameEventType.MinefieldChanged }),
+    ]);
+    const { state: before, ...restBefore } = first.view;
+    const { state: after, ...restAfter } = viewOf(playerTwo);
+    expect(restAfter).toEqual(restBefore);
+    expect(after).toEqual({ ...before, minefields: after.minefields });
+    expect(after.minefields).toHaveProperty(['-2,8']);
+
+    const second = await walk('and-on', 11);
+    expect(
+      host.getSessionForTests().currentState.units[mover]!.position,
+    ).toEqual({ q: -2, r: 11 });
+    expect(
+      second.sent.flatMap(({ frame }) => frame.events as IGameEvent[]),
+    ).toEqual([]);
+    // Whose turn it is now is no secret.
+    const { fogView, ...rest } = viewOf(playerTwo).state;
+    const { fogView: earlier, ...restEarlier } = second.view.state;
+    expect(rest).toEqual(restEarlier);
+    expect(fogView).toEqual({
+      ...(earlier as object),
+      activeSide: GameSide.Opponent,
+      activeUnitId: 'unit-far',
+    });
+
+    const told = JSON.stringify([...first.sent, ...second.sent]);
+    expect(told).not.toContain(mover);
+    for (const again of await rejoin(host, 'player-two')) {
+      expect(shown(again)).toEqual(shown(playerTwo));
+      expect(viewOf(again)).toEqual(viewOf(playerTwo));
     }
   });
 });
