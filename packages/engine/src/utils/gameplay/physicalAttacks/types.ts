@@ -374,6 +374,8 @@ export interface IPhysicalAttackResult {
   readonly targetPSR: boolean;
   readonly attackerPSR: boolean;
   readonly attackerPSRModifier: number;
+  /** A missed two-handed mace swing owes this second roll, at no modifier. */
+  readonly attackerGripPSR?: true;
   readonly hitLocation?: CombatLocation;
   /** The Edge reroll that chose `hitLocation`. */
   readonly hitLocationEdge?: IHitLocationEdgeSpend;
