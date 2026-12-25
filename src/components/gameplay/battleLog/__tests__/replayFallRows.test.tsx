@@ -239,6 +239,11 @@ it.each<[GameEventType, object, string]>([
   ],
   [T.UnitStuck, {}, '<bogged>'],
   [
+    T.TerrainChanged,
+    { reason: 'weapons_fire', hex: { q: -3, r: 5 } },
+    '<terrain> -3,5',
+  ],
+  [
     T.MovementDeclared,
     {
       movementType: 'walk',
