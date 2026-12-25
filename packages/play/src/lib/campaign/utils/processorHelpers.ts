@@ -1,12 +1,5 @@
 /**
- * Shared utilities for the campaign day-pipeline processors.
- *
- * Consolidates type-narrowing helpers that were previously duplicated
- * across each processor module (`healingProcessor`, `dailyCostsProcessor`,
- * `contractProcessor`) and the legacy compatibility shim in
- * `dayAdvancement.ts` (`castEventData`). Centralising the helpers here
- * removes the duplicated `(data: any)` casts and lets every processor
- * share a single, properly-typed `unknown` → narrow helper.
+ * Typed access to `IDayEvent.data` for the campaign day processors.
  */
 
 /**
@@ -19,9 +12,6 @@
  *
  * Returns an empty record for `null`, non-object, or array inputs so
  * downstream property access never throws on bad data.
- *
- * Replaces the four inline `castToRecord(data: any)` duplicates that
- * previously lived in each processor module.
  */
 export function asEventDataRecord(data: unknown): Record<string, unknown> {
   if (data === null || typeof data !== 'object' || Array.isArray(data)) {
@@ -40,9 +30,6 @@ export function asEventDataRecord(data: unknown): Record<string, unknown> {
  * type they are reading — this helper exists purely to centralise the
  * single cast site so it can be replaced wholesale once the event-data
  * generics are tightened.
- *
- * Replaces the local `castEventData<T>(data: any): T` previously inlined
- * inside `dayAdvancement.ts`.
  */
 export function asEventDataShape<T>(data: unknown): T {
   return data as T;

@@ -3,8 +3,7 @@
  *
  * Holds the frozen lookup tables (contract types, employers) and the
  * numeric tuning constants (payment rates, duration/salvage ranges, group
- * weights) used across the contract market. Extracted from contractMarket.ts
- * so the generation logic stays small and these magic numbers live in one place.
+ * weights) used across the contract market.
  *
  * @module lib/campaign/contracts/contractMarketConstants
  */

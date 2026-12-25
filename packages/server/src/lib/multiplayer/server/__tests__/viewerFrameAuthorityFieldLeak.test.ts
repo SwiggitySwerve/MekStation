@@ -18,12 +18,6 @@
  * concealment class, read only by `fogOfWar.ts` (server side, before the
  * send) and by the emission helper that stamps it. No client reads it.
  *
- * These rows do NOT claim the removal conceals anything. `visibility` is
- * a pure function of `type`, which the wire keeps, so a recipient can
- * recompute it; what is proved here is that the REMOVAL MECHANISM
- * reaches the wire on all three surfaces. The member with real
- * information content is `sequence`, still deferred.
- *
  * These rows are each other's controls. The first proves the field is
  * gone from what a player receives WHILE the authority log still has it,
  * so the removal happened at the wire rather than at the emitter. The

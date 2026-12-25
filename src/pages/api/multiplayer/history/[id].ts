@@ -10,7 +10,10 @@
 import type { NextApiRequest, NextApiResponse } from 'next';
 
 import { refuseNewerMatchData } from '@/api-routes/refuseNewerMatchData';
-import { rejectMissingQueryString } from '@/api-routes/routeHelpers';
+import {
+  rejectMissingQueryString,
+  rejectUnexpectedMethod,
+} from '@/api-routes/routeHelpers';
 import { authenticateRequest } from '@/lib/multiplayer/server/auth';
 import { getDefaultMatchStore } from '@/lib/multiplayer/server/getDefaultMatchStore';
 import { MatchNotFoundError } from '@/lib/multiplayer/server/IMatchStore';
@@ -31,11 +34,7 @@ async function handler(
     'Missing or invalid match id',
   );
   if (!id) return;
-  if (req.method !== 'DELETE') {
-    res.setHeader('Allow', ['DELETE']);
-    res.status(405).json({ error: `Method ${req.method} Not Allowed` });
-    return;
-  }
+  if (rejectUnexpectedMethod(req, res, ['DELETE'])) return;
 
   const auth = await authenticateRequest(req);
   if (!auth.ok) {

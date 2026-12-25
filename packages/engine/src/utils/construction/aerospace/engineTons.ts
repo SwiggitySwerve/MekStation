@@ -1,12 +1,12 @@
 import {
   EngineType,
+  isFusionEngineType,
   getEngineDefinition,
 } from '@/types/construction/EngineType';
 import { ceilToHalfTon, roundToHalfTon } from '@/utils/physical/weightUtils';
 
 import {
   calculateEngineWeight,
-  isFusionEngine,
   validateEngineRating,
 } from '../engineCalculations';
 import { computeAerospaceEngineRating } from './engineRating';
@@ -114,7 +114,7 @@ export function aerospaceEngineTons(
   // Decline that unsupported result until the shared rule is corrected.
   if (engineType === EngineType.FISSION && tons < 5) return undefined;
   return input.family === 'conventionalFighter' &&
-    (isFusionEngine(engineType) || engineType === EngineType.FISSION)
+    (isFusionEngineType(engineType) || engineType === EngineType.FISSION)
     ? ceilToHalfTon(tons * 1.5)
     : tons;
 }

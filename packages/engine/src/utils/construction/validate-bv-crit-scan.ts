@@ -354,7 +354,6 @@ export function scanCrits(unit: UnitData, unitId?: string): CritScan {
           lo,
           loc,
           ml,
-          unitTechBase: unit.techBase,
         });
 
         // ISC3Sensors — ammo for C3 Remote Sensor Launcher (crit name "ISC3Sensors",
@@ -642,12 +641,8 @@ export function scanCrits(unit: UnitData, unitId?: string): CritScan {
             lo === 'clbpod' ||
             lo.includes('m-pod') ||
             lo === 'ismpod' ||
-            lo === 'clmpod') &&
-          !lo.includes('ammo')
-        )
-          r.defEquipIds.push(clean);
-        else if (
-          (lo.includes('a-pod') ||
+            lo === 'clmpod' ||
+            lo.includes('a-pod') ||
             lo.includes('antipersonnel') ||
             lo === 'isapod' ||
             lo === 'clapod') &&

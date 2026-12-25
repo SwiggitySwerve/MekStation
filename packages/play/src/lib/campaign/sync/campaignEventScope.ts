@@ -14,9 +14,9 @@ import type {
 } from '@/types/campaign/CampaignSync';
 
 /**
- * Default scope for each of the eight ledger event types.
+ * Default scope for each ledger event type.
  *
- * All eight current types are shared-ledger facts (day, funds, roster,
+ * All current types are shared-ledger facts (day, funds, roster,
  * contract, pilot, salvage, and the full-state snapshot). They default
  * to `campaign` so every participant granted the campaign scope can
  * replay them. None of the current types is a GM-hidden fact; a future

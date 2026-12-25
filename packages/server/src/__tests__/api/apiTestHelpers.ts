@@ -150,15 +150,6 @@ export function parseImportResponse(res: MockResponseLike): ImportResponse {
 /**
  * Creates a type-safe mock that implements the required interface methods.
  * This avoids the need for `as unknown as T` double casting.
- *
- * Usage:
- * ```typescript
- * const mockService = createMockImplementation<SQLiteService>({
- *   initialize: jest.fn(),
- *   getDatabase: jest.fn(),
- *   // other required methods...
- * });
- * ```
  */
 export type MockImplementation<T> = {
   [K in keyof T]: T[K] extends (...args: infer A) => infer R

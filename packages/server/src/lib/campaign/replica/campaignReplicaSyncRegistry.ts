@@ -40,11 +40,16 @@ export function registerReplicaSyncClient(
   campaignId: string,
   grantId: string,
   client: CampaignReplicaSyncClient,
-): { readonly kind: 'registered' | 'already-running' } {
+):
+  | { readonly kind: 'registered' }
+  | {
+      readonly kind: 'already-running';
+      readonly client: CampaignReplicaSyncClient;
+    } {
   const key = keyFor(campaignId, grantId);
   const existing = running.get(key);
   if (existing && existing.status() !== 'disconnected') {
-    return { kind: 'already-running' };
+    return { kind: 'already-running', client: existing };
   }
   running.set(key, client);
   return { kind: 'registered' };

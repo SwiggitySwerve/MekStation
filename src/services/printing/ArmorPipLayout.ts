@@ -14,7 +14,6 @@ const MML_MULTISECTION = 'mml-multisection';
 
 export interface PipOptions {
   fitBiped?: boolean;
-  pipRadius?: number;
   strokeWidth?: number;
   fill?: string;
   className?: string;

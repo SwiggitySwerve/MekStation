@@ -33,10 +33,6 @@ import {
 } from '@/types/campaign/Prestige';
 import { plural } from '@/utils/formatting/plural';
 
-// =============================================================================
-// Signal Weighting
-// =============================================================================
-
 /**
  * Net morale pressure from a day's signals. A positive score pushes
  * morale up, a negative score pushes it down, zero holds.
@@ -55,10 +51,6 @@ function scoreSignals(signals: IMoraleSignals): number {
   score -= signals.desertions;
   return score;
 }
-
-// =============================================================================
-// Transition Evaluation
-// =============================================================================
 
 /**
  * The outcome of evaluating one day's morale signals.

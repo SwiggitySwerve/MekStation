@@ -108,7 +108,6 @@ export function validateTonnage(tonnage: number): ConstructionStepResult {
 export function calculateArmor(
   armorType: ArmorTypeEnum,
   totalArmorPoints: number,
-  _tonnage: number,
 ): ConstructionStepResult {
   const errors: string[] = [];
   const warnings: string[] = [];

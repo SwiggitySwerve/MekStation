@@ -3,9 +3,7 @@
  *
  * Client storage is a cache, never a source. A cache needs an identity,
  * or "is this copy the same thing the server has?" can only be guessed
- * at. Until now the guess was a session-level proxy - a copy that had not
- * been validated this session got refetched - which is right about WHEN
- * to check but says nothing about WHAT the copy is.
+ * at.
  *
  * The identity is the D2 pair: the hosting instance that wrote the copy,
  * and the revision it was at. Both are needed. Revision alone is
