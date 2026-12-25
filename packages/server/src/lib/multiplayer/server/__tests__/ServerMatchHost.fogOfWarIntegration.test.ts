@@ -5,6 +5,7 @@ import type { IMatchMeta } from '@/lib/multiplayer/server/IMatchStore';
 import type { IFogFramePayload, IFogView } from '@/types/gameplay/FogView';
 import type {
   IEventMessage,
+  IIntent,
   IServerMessage,
 } from '@/types/multiplayer/Protocol';
 
@@ -21,7 +22,6 @@ import {
   MovementType,
   type IGameEvent,
   type IGameUnit,
-  type IGmCorrectionAppliedPayload,
   type IUnitGameState,
 } from '@/types/gameplay';
 import { defaultSeats } from '@/types/multiplayer/Lobby';
@@ -579,7 +579,7 @@ describe('ServerMatchHost fog-of-war: hidden construction between catalog units'
   });
 
   const position = { q: 0, r: 0 };
-  it.each<IGmCorrectionAppliedPayload>([
+  it.each<Extract<IIntent['intent'], { kind: 'GmCorrection' }>['correction']>([
     {
       family: 'attack',
       unitId: 'o-exter',
