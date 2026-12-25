@@ -96,7 +96,9 @@ describe('BattleMech component introduction years', () => {
       );
       expect(rule?.warnings).toContainEqual(
         expect.objectContaining({
-          message: 'Triple Strength Myomer has intro date of 3023',
+          message: expect.stringContaining(
+            'Triple Strength Myomer exists from 3023, ',
+          ),
         }),
       );
     }
@@ -155,7 +157,9 @@ describe('BattleMech component introduction years', () => {
       const design = { engineType, engineRating, techBase };
       const early = check({ ...design, introductionYear: date - 6 });
       expect(early.introWarnings.map((error) => error.message)).toEqual([
-        expect.stringContaining(`has intro date of ${date}`),
+        expect.stringContaining(
+          `exists from ${date}, this design is from ${date - 6}`,
+        ),
       ]);
       expect(check({ ...design, introductionYear: date - 5 }).isValid).toBe(
         true,
@@ -252,8 +256,9 @@ describe('BattleMech component introduction years', () => {
     expect(res.isValid).toBe(false);
     expect(res.introWarnings).toContainEqual(
       expect.objectContaining({
-        message:
-          'Direct Neural Interface Cockpit Modification has intro date of 3061',
+        message: expect.stringContaining(
+          'Direct Neural Interface Cockpit Modification exists from 3061, ',
+        ),
       }),
     );
   });
@@ -383,7 +388,7 @@ describe('BattleMech component introduction years', () => {
     expect(isFail.isValid).toBe(false);
     expect(isFail.introWarnings).toContainEqual(
       expect.objectContaining({
-        message: 'Omni technology has intro date of 3052',
+        message: 'Omni technology exists from 3052, this design is from 3046',
       }),
     );
     expect(
@@ -403,7 +408,7 @@ describe('BattleMech component introduction years', () => {
     expect(clanFail.isValid).toBe(false);
     expect(clanFail.introWarnings).toContainEqual(
       expect.objectContaining({
-        message: 'Omni technology has intro date of 2849',
+        message: 'Omni technology exists from 2849, this design is from 2843',
       }),
     );
     expect(
@@ -475,9 +480,22 @@ describe('BattleMech component introduction years', () => {
       );
     };
     initializeUnitValidationRules();
-    expect(said()).toEqual([[], [expect.stringContaining('intro date')]]);
+    expect(said()).toEqual([[], [expect.stringContaining('exists from')]]);
     expect(said([])).toEqual([[], []]);
     expect(said(['No small cockpit.'])).toEqual([['No small cockpit.'], []]);
+  });
+  it("names the year asked for, when that is not the design's", () => {
+    const early = check(
+      {
+        techBase: TechBase.INNER_SPHERE,
+        isOmni: true,
+        introductionYear: 3060,
+      },
+      3046,
+    );
+    expect(early.introWarnings.map(({ message }) => message)).toEqual([
+      'Omni technology exists from 3052, the check is for 3046',
+    ]);
   });
   it('does not apply the mech rule to vehicles', () => {
     expect(

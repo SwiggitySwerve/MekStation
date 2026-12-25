@@ -115,7 +115,8 @@ describe('MTF original era, validationYear, and custom design integration', () =
     expect(noOrig.projected.originalBuildYear).toBeUndefined();
     expect(noOrig.introWarnings).toContainEqual(
       expect.objectContaining({
-        message: 'Medium X-Pulse Laser has intro date of 3057',
+        message:
+          'Medium X-Pulse Laser exists from 3057, this design is from 3051',
       }),
     );
 
@@ -135,7 +136,8 @@ describe('MTF original era, validationYear, and custom design integration', () =
     expect(origFail.projected.originalBuildYear).toBe(3051);
     expect(origFail.introWarnings).toContainEqual(
       expect.objectContaining({
-        message: 'Medium X-Pulse Laser has intro date of 3057',
+        message:
+          'Medium X-Pulse Laser exists from 3057, this design is from 3051',
       }),
     );
   });
@@ -186,7 +188,7 @@ describe('MTF original era, validationYear, and custom design integration', () =
     expect(failRun.projected.isOmni).toBe(true);
     expect(failRun.introWarnings).toContainEqual(
       expect.objectContaining({
-        message: 'Omni technology has intro date of 2849',
+        message: 'Omni technology exists from 2849, this design is from 2843',
       }),
     );
 

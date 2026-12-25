@@ -40,7 +40,7 @@ const yearErrors = (equipmentId: string, introductionYear: number) => {
   }).warnings.map(({ message }) => message);
 };
 
-it("lists every item the 'Mech picker offers, and each id once", () => {
+it("lists every item the 'Mech picker offers, and adds each id once", () => {
   const ids = lookup.getDesignEquipment().map(({ id }) => id);
   const known = new Set(ids);
   expect(
@@ -73,7 +73,7 @@ it.each([
   ['spikes', 'Spikes', 3051],
 ])('%s is too new for a design before its first year', (id, name, year) => {
   expect(yearErrors(id, year - 6)).toEqual([
-    `${name} has intro date of ${year}`,
+    `${name} exists from ${year}, this design is from ${year - 6}`,
   ]);
   expect(yearErrors(id, year - 5)).toEqual([]);
 });

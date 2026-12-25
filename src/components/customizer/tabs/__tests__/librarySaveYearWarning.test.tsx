@@ -56,9 +56,9 @@ jest.mock('@/components/shared/Toast', () => ({
   useToast: () => ({ showToast: jest.fn() }),
 }));
 
-const YEAR_WARNINGS = [
-  'Warning: CASE II has intro date of 3064',
-  'Warning: Composite has intro date of 3061',
+const yearWarnings = (year: number) => [
+  `Warning: CASE II exists from 3064, this design is from ${year}`,
+  `Warning: Composite exists from 3061, this design is from ${year}`,
 ];
 
 function EditorMessages(): React.ReactElement {
@@ -139,15 +139,15 @@ afterEach(() => {
 
 it('saves a copy of the Zeus-X, opens it, changes it and saves it again', async () => {
   const published = open(zeusX, true);
-  expect(messages()).toEqual(YEAR_WARNINGS);
+  expect(messages()).toEqual(yearWarnings(3054));
   const copy = await save();
   published.unmount();
   clearAllStores();
 
   const own = open(copy, false);
-  expect(messages()).toEqual(YEAR_WARNINGS);
+  expect(messages()).toEqual(yearWarnings(3054));
   act(() => own.store.getState().setYear(3055));
-  expect(messages()).toEqual(YEAR_WARNINGS);
+  expect(messages()).toEqual(yearWarnings(3055));
   expect(await save()).toMatchObject({ year: 3055 });
 });
 

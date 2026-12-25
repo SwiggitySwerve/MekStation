@@ -192,8 +192,11 @@ export const BattleMechIntroductionYear: IUnitValidationRuleDefinition = {
       unit.originalBuildYear,
       effectiveValidationYear,
     );
-    const maxAllowedIntroYear =
-      Math.max(...validationYears) + INTRO_YEAR_MARGIN;
+    const latestYear = Math.max(...validationYears);
+    const compared =
+      effectiveValidationYear === undefined
+        ? 'this design is from'
+        : 'the check is for';
     const warnings = getMechComponentIntroductionDates(unit)
       .filter(
         (e): e is { name: string; introductionYear: number } =>
@@ -208,10 +211,10 @@ export const BattleMechIntroductionYear: IUnitValidationRuleDefinition = {
         createRuleError(
           this,
           UnitValidationSeverity.WARNING,
-          `${e.name} has intro date of ${e.introductionYear}`,
+          `${e.name} exists from ${e.introductionYear}, ${compared} ${latestYear}`,
           {
             field: 'introductionYear',
-            expected: `<= ${maxAllowedIntroYear}`,
+            expected: `<= ${latestYear + INTRO_YEAR_MARGIN}`,
             actual: String(e.introductionYear),
           },
         ),

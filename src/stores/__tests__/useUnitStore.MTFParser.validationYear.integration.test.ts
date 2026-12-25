@@ -99,7 +99,7 @@ describe('MTF original era, validationYear, and custom design integration', () =
       resFail.results.find((r) => r.ruleId === 'VAL-BM-011')?.warnings,
     ).toContainEqual(
       expect.objectContaining({
-        message: 'Omni technology has intro date of 3052',
+        message: 'Omni technology exists from 3052, this design is from 3046',
       }),
     );
 
@@ -138,7 +138,8 @@ describe('MTF original era, validationYear, and custom design integration', () =
         ?.warnings,
     ).toContainEqual(
       expect.objectContaining({
-        message: 'Anti-BattleArmor Pods (B-Pods) has intro date of 3060',
+        message:
+          'Anti-BattleArmor Pods (B-Pods) exists from 3060, this design is from 3054',
       }),
     );
     // Raising validationYear to 3055 makes it pass without VAL-UNIV-011 issues
