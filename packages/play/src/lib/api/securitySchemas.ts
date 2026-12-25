@@ -23,8 +23,7 @@ import {
 import { ALL_GAME_SIDES } from '@/utils/gameplay/battleSides';
 import {
   canHideInformation,
-  HIDDEN_INFORMATION_ONE_SIDE_EACH,
-  mayHoldSides,
+  oneSideEachRefusal,
 } from '@/utils/gameplay/hiddenInformation';
 import { importedBoardSchema } from '@/utils/gameplay/importedBoard';
 import { minefieldSettingSchema } from '@/utils/gameplay/minefields/minefieldSetting';
@@ -270,17 +269,18 @@ export const CreateMultiplayerMatchBodySchema =
         path: ['hostSlots'],
       },
     )
-    .refine(
-      ({ layout, hostSlots = [], config }) =>
-        layout === undefined ||
-        mayHoldSides(
-          defaultSeats(layout).flatMap(({ slotId, side }) =>
-            hostSlots.includes(slotId) ? [side] : [],
-          ),
-          config.fogOfWar === true,
+    .superRefine(({ layout, hostSlots = [], config }, ctx) => {
+      if (layout === undefined) return;
+      const host = { playerId: 'host', displayName: 'Host' };
+      const message = oneSideEachRefusal(
+        defaultSeats(layout).map((seat) =>
+          hostSlots.includes(seat.slotId) ? { ...seat, occupant: host } : seat,
         ),
-      { message: HIDDEN_INFORMATION_ONE_SIDE_EACH, path: ['hostSlots'] },
-    )
+        config,
+      );
+      if (message)
+        ctx.addIssue({ code: 'custom', message, path: ['hostSlots'] });
+    })
     .refine(
       ({ layout, unitBootstrap = [] }) => {
         const count = layout ? seatLayoutSpec(layout).sides.length : 2;

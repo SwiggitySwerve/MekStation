@@ -43,6 +43,7 @@ import {
 } from '@/types/gameplay/GameSessionInterfaces';
 import { InvalidMatchStatusTransitionError } from '@/types/multiplayer/MatchStatus';
 import { nowIso } from '@/types/multiplayer/Protocol';
+import { oneSideEachRefusal } from '@/utils/gameplay/hiddenInformation';
 import { logger } from '@/utils/logger';
 
 import {
@@ -240,6 +241,8 @@ function deriveLobbyMutation(
     intent as never,
     meta,
   );
+  const refusal = oneSideEachRefusal(mutation.seats, meta.config);
+  if (refusal) throw new LobbyRefusal(refusal);
   // A battle that starts without a player would only wait for them. Whoever
   // sent this order is here.
   const isHere = (playerId: string) =>

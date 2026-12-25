@@ -3,7 +3,7 @@
  * and if not, the most either learns about an enemy unit.
  */
 import type { IGameConfig } from '@/types/gameplay/GameSessionUnitTypes';
-import type { TeamLayout } from '@/types/multiplayer/Lobby';
+import type { IMatchSeat, TeamLayout } from '@/types/multiplayer/Lobby';
 
 import { FOG_DETAILS, type FogDetail } from '@/types/gameplay/FogView';
 import { hasTwoSides } from '@/types/multiplayer/Lobby';
@@ -34,18 +34,24 @@ export function canHideInformation(layout: TeamLayout): boolean {
 }
 
 /**
- * Whether one player may hold these sides. With hidden information they would
- * see what each of them knows, so there everyone holds one side at most.
+ * Why these seats cannot stand, or null when they can. With hidden information
+ * a player on two sides would see what each of them knows, so there everyone
+ * holds seats of one side at most.
  */
-export function mayHoldSides(
-  sides: readonly string[],
-  hidesInformation: boolean,
-): boolean {
-  return !hidesInformation || new Set(sides).size < 2;
+export function oneSideEachRefusal(
+  seats: readonly Pick<IMatchSeat, 'side' | 'occupant'>[],
+  { fogOfWar }: Pick<IGameConfig, 'fogOfWar'>,
+): string | null {
+  if (!fogOfWar) return null;
+  const sideOf = new Map<string, string>();
+  for (const { side, occupant } of seats) {
+    if (!occupant) continue;
+    if ((sideOf.get(occupant.playerId) ?? side) !== side)
+      return 'With hidden information each player holds one side.';
+    sideOf.set(occupant.playerId, side);
+  }
+  return null;
 }
-
-export const HIDDEN_INFORMATION_ONE_SIDE_EACH =
-  'With hidden information each player holds one side.';
 
 /** Whether a match set up like this hides anything. */
 export const hidesInformation = ({
