@@ -2987,6 +2987,7 @@
   "packages/server/src/services/persistence/cutover/sqlite/__tests__/sqliteVerificationScope.test.ts",
   "packages/server/src/services/pilots/__tests__/PilotRepository.awards.test.ts",
   "packages/server/src/services/pilots/__tests__/PilotRepository.battleRecords.test.ts",
+  "packages/server/src/services/pilots/__tests__/PilotRepository.lists.test.ts",
   "packages/server/src/services/pilots/__tests__/PilotRepository.test.ts",
   "packages/server/src/services/pilots/__tests__/PilotService.spaEditor.test.ts",
   "packages/server/src/services/pilots/__tests__/PilotService.test.ts",
