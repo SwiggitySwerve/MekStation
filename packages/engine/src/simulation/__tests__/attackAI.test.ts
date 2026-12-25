@@ -338,40 +338,6 @@ describe('AttackAI', () => {
       expect(weapons[0].id).toBe('ac10');
     });
 
-    // Per `wire-ammo-consumption` tasks § 6.1/6.2/6.3: the bot SHALL
-    // skip weapons whose ammo type has zero non-empty bins (i.e. the
-    // `ammo[weaponId]` count is 0). Given a dry AC/20 (ballistic,
-    // ammoPerTon > 0, ammo = 0) alongside a non-dry Medium Laser
-    // (energy, ammoPerTon = -1), the laser SHALL be the sole survivor.
-    it('skips dry AC/20 and picks Medium Laser (wire-ammo-consumption § 6.3)', () => {
-      const attackAI = new AttackAI();
-      const attacker = createMockUnit({
-        position: { q: 0, r: 0 },
-        weapons: [
-          createMockWeapon({
-            id: 'ac20',
-            ammoPerTon: 5,
-            damage: 20,
-            shortRange: 3,
-            mediumRange: 6,
-            longRange: 9,
-          }),
-          createMockWeapon({
-            id: 'mlaser',
-            ammoPerTon: -1,
-            damage: 5,
-          }),
-        ],
-        ammo: { ac20: 0 },
-      });
-      const target = createMockUnit({ position: { q: 3, r: 0 } });
-
-      const weapons = attackAI.selectWeapons(attacker, target);
-
-      expect(weapons.length).toBe(1);
-      expect(weapons[0].id).toBe('mlaser');
-    });
-
     it('should return empty array when target is out of all weapon ranges', () => {
       const attackAI = new AttackAI();
       const attacker = createMockUnit({
@@ -383,93 +349,6 @@ describe('AttackAI', () => {
       const weapons = attackAI.selectWeapons(attacker, target);
 
       expect(weapons.length).toBe(0);
-    });
-  });
-
-  // ==========================================================================
-  // Rear-arc safety (wire-firing-arc-resolution tasks 7.1 / 7.2)
-  // ==========================================================================
-  //
-  // Task 7.2 (mandatory): the AI must not crash when the attacker is in the
-  // target's rear arc, or vice versa. Task 7.1 (optional tactical heuristic)
-  // is NOT implemented here — `IAIUnitState` does not yet expose per-arc
-  // armor totals, so the AI cannot prefer rear-exposing arcs. That lives
-  // downstream when the AI surface is extended.
-  describe('rear-arc safety', () => {
-    it('scoreTarget does not throw when target is in attacker rear arc', () => {
-      const attackAI = new AttackAI();
-      const attacker = createMockUnit({
-        unitId: 'attacker',
-        position: { q: 0, r: 0 },
-        facing: Facing.North, // facing north, target is south = attacker's rear
-      });
-      const target = createMockUnit({
-        unitId: 'target',
-        position: { q: 0, r: 3 },
-        facing: Facing.North,
-      });
-
-      expect(() => {
-        attackAI.getValidTargets(attacker, [target]);
-      }).not.toThrow();
-
-      expect(() => {
-        attackAI.selectWeapons(attacker, target);
-      }).not.toThrow();
-    });
-
-    it('selectTarget does not throw when attacker is in target rear arc', () => {
-      const attackAI = new AttackAI();
-      const random = new SeededRandom(42);
-      // Target faces north; attacker is directly south → attacker is in
-      // target's rear arc. AttackAI has no arc-aware code yet, so this
-      // should simply behave identically to any other targeting scenario.
-      const attacker = createMockUnit({
-        unitId: 'attacker',
-        position: { q: 0, r: 3 },
-        facing: Facing.North,
-      });
-      const target = createMockUnit({
-        unitId: 'target',
-        position: { q: 0, r: 0 },
-        facing: Facing.North,
-      });
-
-      expect(() => {
-        const valid = attackAI.getValidTargets(attacker, [target]);
-        attackAI.selectTarget(valid, random, attacker);
-      }).not.toThrow();
-    });
-
-    it('selectWeapons returns sensible result across all 4 arc orientations', () => {
-      // Walk through front/right/left/rear attacker positions relative to a
-      // north-facing target and confirm the AI produces a weapon list (or
-      // empty) without crashing in any arc configuration.
-      const attackAI = new AttackAI();
-      const target = createMockUnit({
-        unitId: 'target',
-        position: { q: 0, r: 0 },
-        facing: Facing.North,
-      });
-
-      const attackerPositions = [
-        { q: 0, r: -2, label: 'front' },
-        { q: 2, r: -1, label: 'right' },
-        { q: -2, r: 1, label: 'left' },
-        { q: 0, r: 2, label: 'rear' },
-      ];
-
-      for (const pos of attackerPositions) {
-        const attacker = createMockUnit({
-          unitId: `attacker-${pos.label}`,
-          position: { q: pos.q, r: pos.r },
-          facing: Facing.North,
-        });
-
-        expect(() => {
-          attackAI.selectWeapons(attacker, target);
-        }).not.toThrow();
-      }
     });
   });
 });

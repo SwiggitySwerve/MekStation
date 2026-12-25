@@ -1252,16 +1252,6 @@ function officialUnitArtemisAllocationAudit(): {
   return { nonTorpedoFailures, torpedoResiduals };
 }
 
-function countBy<T extends string>(values: readonly T[]): Record<T, number> {
-  return values.reduce(
-    (counts, value) => ({
-      ...counts,
-      [value]: (counts[value] ?? 0) + 1,
-    }),
-    {} as Record<T, number>,
-  );
-}
-
 function ammoCompatibilityGapClass(
   ammo: IAmmoCatalogEntry & Record<string, unknown>,
 ): AmmoCompatibilityGapClass | null {
@@ -1373,25 +1363,10 @@ function withAddedAmmoGroups(
     ]),
   );
 }
-function withAddedAmmoCounts(
-  previous: Record<string, number>,
-): Record<string, number> {
-  const result = { ...previous };
-  for (const row of javaCatalogAdditions.filter(
-    (row) => row.kind === 'ammunition',
-  )) {
-    if (!isAmmoEntry(row.values))
-      throw Error('Incomplete Java ammo fixture: ' + row.native);
-    const group = ammoCompatibilityGapClass(row.values);
-    if (group) result[group] = (result[group] ?? 0) + 1;
-  }
-  return result;
-}
 
 export {
   addedAmmoIds,
   withAddedAmmoGroups,
-  withAddedAmmoCounts,
   EXPECTED_BATTLEMECH_AMMO_GAP_IDS,
   EXPECTED_BATTLEMECH_COMPATIBLE_AMMO_IDS,
   EXPECTED_DESIGNATOR_DEFENSIVE_SPECIAL_FAMILY_IDS,
@@ -1412,7 +1387,6 @@ export {
   ammoIdsByGapClass,
   ammoItems,
   consumeAmmo,
-  countBy,
   createMinimalUnitState,
   electronicsItems,
   familyItems,

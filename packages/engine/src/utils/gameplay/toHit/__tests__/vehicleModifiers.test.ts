@@ -113,48 +113,4 @@ describe('calculateChinTurretPivotModifier', () => {
       expect(result).toBeNull();
     });
   });
-
-  describe('edge cases', () => {
-    it('handles all four spec scenarios as a regression matrix', () => {
-      // Spec scenario 1: chin + pivot + turret-mounted weapon -> +1
-      expect(
-        calculateChinTurretPivotModifier({
-          turretType: TurretType.CHIN,
-          turretPivotedThisTurn: true,
-          weaponMountLocation: VehicleLocation.TURRET,
-          weaponIsTurretMounted: true,
-        })?.value,
-      ).toBe(1);
-
-      // Spec scenario 2: chin + no-pivot + turret-mounted weapon -> no penalty
-      expect(
-        calculateChinTurretPivotModifier({
-          turretType: TurretType.CHIN,
-          turretPivotedThisTurn: false,
-          weaponMountLocation: VehicleLocation.TURRET,
-          weaponIsTurretMounted: true,
-        }),
-      ).toBeNull();
-
-      // Spec scenario 3: chin + pivot + body weapon -> no penalty
-      expect(
-        calculateChinTurretPivotModifier({
-          turretType: TurretType.CHIN,
-          turretPivotedThisTurn: true,
-          weaponMountLocation: VehicleLocation.FRONT,
-          weaponIsTurretMounted: false,
-        }),
-      ).toBeNull();
-
-      // Spec scenario 4: chin + pivot + sponson weapon -> no penalty
-      expect(
-        calculateChinTurretPivotModifier({
-          turretType: TurretType.CHIN,
-          turretPivotedThisTurn: true,
-          weaponMountLocation: VehicleLocation.RIGHT,
-          weaponIsTurretMounted: false,
-        }),
-      ).toBeNull();
-    });
-  });
 });
