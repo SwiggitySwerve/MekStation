@@ -62,6 +62,89 @@ describe('VersionHistoryService', () => {
       expect(version?.content).toBe(mockUnitContent);
     });
 
+    it('should save version with message', async () => {
+      const version = await service.saveVersion(
+        'unit',
+        'unit-atlas-1',
+        mockUnitContent,
+        'local',
+        { message: 'Initial commit' },
+      );
+
+      expect(version?.message).toBe('Initial commit');
+    });
+
+    it('should increment version number for same item', async () => {
+      await service.saveVersion(
+        'unit',
+        'unit-atlas-1',
+        mockUnitContent,
+        'local',
+      );
+      const v2 = await service.saveVersion(
+        'unit',
+        'unit-atlas-1',
+        mockUnitContentV2,
+        'local',
+      );
+
+      expect(v2?.version).toBe(2);
+    });
+
+    it('should skip unchanged content when requested', async () => {
+      await service.saveVersion(
+        'unit',
+        'unit-atlas-1',
+        mockUnitContent,
+        'local',
+      );
+
+      // Same content, should skip
+      const v2 = await service.saveVersion(
+        'unit',
+        'unit-atlas-1',
+        mockUnitContent,
+        'local',
+        { skipIfUnchanged: true },
+      );
+
+      expect(v2).toBeNull();
+    });
+
+    it('should not skip when content changes', async () => {
+      await service.saveVersion(
+        'unit',
+        'unit-atlas-1',
+        mockUnitContent,
+        'local',
+      );
+
+      const v2 = await service.saveVersion(
+        'unit',
+        'unit-atlas-1',
+        mockUnitContentV2,
+        'local',
+        { skipIfUnchanged: true },
+      );
+
+      expect(v2).toBeDefined();
+      expect(v2?.version).toBe(2);
+    });
+
+    it('should get version history', async () => {
+      await service.saveVersion('unit', 'unit-1', '{"v":1}', 'local');
+      await service.saveVersion('unit', 'unit-1', '{"v":2}', 'local');
+      await service.saveVersion('unit', 'unit-1', '{"v":3}', 'local');
+
+      const history = await service.getHistory('unit-1', 'unit');
+
+      expect(history).toHaveLength(3);
+      // Should be newest first
+      expect(history[0].version).toBe(3);
+      expect(history[1].version).toBe(2);
+      expect(history[2].version).toBe(1);
+    });
+
     it('should get history with limit', async () => {
       await service.saveVersion('unit', 'unit-1', '{"v":1}', 'local');
       await service.saveVersion('unit', 'unit-1', '{"v":2}', 'local');
@@ -85,6 +168,11 @@ describe('VersionHistoryService', () => {
       expect(v1?.content).toBe('{"v":1}');
       expect(v2?.version).toBe(2);
       expect(v2?.content).toBe('{"v":2}');
+    });
+
+    it('should return null for non-existent version', async () => {
+      const v = await service.getVersion('unit-1', 'unit', 99);
+      expect(v).toBeNull();
     });
 
     it('should get version by ID', async () => {
@@ -111,6 +199,11 @@ describe('VersionHistoryService', () => {
       expect(latest?.version).toBe(2);
       expect(latest?.content).toBe('{"v":2}');
     });
+
+    it('should return null for item with no versions', async () => {
+      const latest = await service.getLatestVersion('non-existent', 'unit');
+      expect(latest).toBeNull();
+    });
   });
 
   // ===========================================================================
@@ -132,6 +225,18 @@ describe('VersionHistoryService', () => {
       expect(diff?.changedFields).toContain('notes'); // New field
     });
 
+    it('should detect additions in diff', async () => {
+      const v1Content = JSON.stringify({ name: 'Test' });
+      const v2Content = JSON.stringify({ name: 'Test', added: 'new' });
+
+      await service.saveVersion('unit', 'unit-1', v1Content, 'local');
+      await service.saveVersion('unit', 'unit-1', v2Content, 'local');
+
+      const diff = await service.diffVersions('unit-1', 'unit', 1, 2);
+
+      expect(diff?.additions).toHaveProperty('added', 'new');
+    });
+
     it('should detect deletions in diff', async () => {
       const v1Content = JSON.stringify({ name: 'Test', removed: 'old' });
       const v2Content = JSON.stringify({ name: 'Test' });
@@ -142,6 +247,19 @@ describe('VersionHistoryService', () => {
       const diff = await service.diffVersions('unit-1', 'unit', 1, 2);
 
       expect(diff?.deletions).toHaveProperty('removed', 'old');
+    });
+
+    it('should detect modifications in diff', async () => {
+      const v1Content = JSON.stringify({ value: 1 });
+      const v2Content = JSON.stringify({ value: 2 });
+
+      await service.saveVersion('unit', 'unit-1', v1Content, 'local');
+      await service.saveVersion('unit', 'unit-1', v2Content, 'local');
+
+      const diff = await service.diffVersions('unit-1', 'unit', 1, 2);
+
+      expect(diff?.modifications).toHaveProperty('value');
+      expect(diff?.modifications.value).toEqual({ from: 1, to: 2 });
     });
 
     it('should return null for non-existent versions', async () => {
@@ -270,6 +388,22 @@ describe('VersionHistoryService', () => {
   // ===========================================================================
 
   describe('History Summary', () => {
+    it('should get history summary', async () => {
+      await service.saveVersion('unit', 'unit-1', '{"v":1}', 'local');
+      await service.saveVersion('unit', 'unit-1', '{"v":2}', 'local');
+      await service.saveVersion('unit', 'unit-1', '{"v":3}', 'local');
+
+      const summary = await service.getHistorySummary('unit-1', 'unit');
+
+      expect(summary.itemId).toBe('unit-1');
+      expect(summary.contentType).toBe('unit');
+      expect(summary.currentVersion).toBe(3);
+      expect(summary.totalVersions).toBe(3);
+      expect(summary.totalSizeBytes).toBeGreaterThan(0);
+      expect(summary.oldestVersion).toBeDefined();
+      expect(summary.newestVersion).toBeDefined();
+    });
+
     it('should return zero values for item with no versions', async () => {
       const summary = await service.getHistorySummary('non-existent', 'unit');
 
@@ -284,6 +418,19 @@ describe('VersionHistoryService', () => {
   // ===========================================================================
 
   describe('Multi-Item Isolation', () => {
+    it('should isolate versions by item ID', async () => {
+      await service.saveVersion('unit', 'unit-1', '{"id":"unit-1"}', 'local');
+      await service.saveVersion('unit', 'unit-2', '{"id":"unit-2"}', 'local');
+
+      const history1 = await service.getHistory('unit-1', 'unit');
+      const history2 = await service.getHistory('unit-2', 'unit');
+
+      expect(history1).toHaveLength(1);
+      expect(history1[0].itemId).toBe('unit-1');
+      expect(history2).toHaveLength(1);
+      expect(history2[0].itemId).toBe('unit-2');
+    });
+
     it('should isolate versions by content type', async () => {
       await service.saveVersion('unit', 'item-1', '{"type":"unit"}', 'local');
       await service.saveVersion('pilot', 'item-1', '{"type":"pilot"}', 'local');

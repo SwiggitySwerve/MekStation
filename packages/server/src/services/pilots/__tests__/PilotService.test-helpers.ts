@@ -388,6 +388,19 @@ describe('PilotService', () => {
         },
       );
 
+      it('should create a random pilot', () => {
+        // Mock Math.random for deterministic results
+        const mockRandom = jest.spyOn(Math, 'random');
+        mockRandom.mockReturnValue(0.5); // Should give piloting=5, gunnery=5, no ability
+
+        const result = service.createRandom(createMockIdentity('Random Pilot'));
+
+        expect(result.success).toBe(true);
+        expect(mockRepository.create).toHaveBeenCalledTimes(1);
+
+        mockRandom.mockRestore();
+      });
+
       it('should create pilots with weighted skill distribution', () => {
         const mockRandom = jest.spyOn(Math, 'random');
 
@@ -484,6 +497,20 @@ describe('PilotService', () => {
     });
 
     describe('getPilot', () => {
+      it('should get a pilot by ID', () => {
+        service.createPilot({
+          identity: createMockIdentity('Get Test'),
+          type: PilotType.Persistent,
+          skills: { gunnery: 4, piloting: 5 },
+        });
+        const id = 'pilot-1';
+
+        const pilot = service.getPilot(id);
+
+        expect(pilot).not.toBeNull();
+        expect(pilot?.name).toBe('Get Test');
+      });
+
       it('should return null for non-existent pilot', () => {
         const pilot = service.getPilot('non-existent');
 
@@ -707,4 +734,10 @@ describe('PilotService', () => {
       });
     });
   });
+
+  // ===========================================================================
+  // XP Operations
+  // ===========================================================================
+
+  describe('XP Operations', () => {});
 });

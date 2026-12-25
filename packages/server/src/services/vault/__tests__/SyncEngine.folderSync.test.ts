@@ -109,6 +109,23 @@ describe('SyncEngine', () => {
   // ===========================================================================
 
   describe('getFolderChangesForPeer', () => {
+    it('should get folder changes since last sync with peer', async () => {
+      const folderChange = createMockChangeLogEntry({
+        contentType: 'folder',
+        itemId: 'folder-123',
+        version: 5,
+      });
+      mockGetChangesSince.mockResolvedValue([folderChange]);
+
+      const result = await syncEngine.getFolderChangesForPeer(
+        'folder-123',
+        'PEER-456',
+      );
+
+      expect(mockGetChangesSince).toHaveBeenCalledWith(0, expect.any(Number));
+      expect(result).toHaveLength(1);
+    });
+
     it('should use peer sync state for fromVersion', async () => {
       // Set up sync state for peer
       mockGetLatestForItem.mockResolvedValue(null);
@@ -178,6 +195,31 @@ describe('SyncEngine', () => {
       );
 
       expect(result.applied).toHaveLength(1);
+    });
+
+    it('should handle conflicts in folder changes', async () => {
+      const remoteChange = createMockChangeLogEntry({
+        contentType: 'folder',
+        itemId: 'folder-123',
+        version: 10,
+        contentHash: 'remote-hash',
+      });
+      const localChange = createMockChangeLogEntry({
+        version: 5,
+        contentHash: 'local-hash',
+        synced: false,
+      });
+
+      mockGetLatestForItem.mockResolvedValue(localChange);
+      mockRecordConflict.mockResolvedValue('conflict-folder');
+
+      const result = await syncEngine.applyFolderChanges(
+        'folder-123',
+        'PEER-456',
+        [remoteChange],
+      );
+
+      expect(result.conflicts).toHaveLength(1);
     });
   });
 
@@ -264,6 +306,14 @@ describe('SyncEngine', () => {
 
       expect(result).toHaveLength(0);
     });
+
+    it('should return empty array when no unsynced changes', async () => {
+      mockGetUnsynced.mockResolvedValue([]);
+
+      const result = await syncEngine.getFoldersWithUnsyncedChanges();
+
+      expect(result).toEqual([]);
+    });
   });
 
   // ===========================================================================
@@ -308,6 +358,17 @@ describe('SyncEngine', () => {
       );
 
       expect(result.lastSyncAt).not.toBeNull();
+    });
+
+    it('should return 0 pending when no changes for folder', async () => {
+      mockGetChangesSince.mockResolvedValue([]);
+
+      const result = await syncEngine.getFolderSyncStatus(
+        'folder-123',
+        'PEER-456',
+      );
+
+      expect(result.pendingOutbound).toBe(0);
     });
   });
 

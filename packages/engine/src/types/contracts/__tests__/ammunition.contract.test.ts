@@ -88,6 +88,29 @@ describe('AmmunitionContract round-trip', () => {
         }
         expect(failures).toHaveLength(0);
       });
+
+      it('first item parses as a typed contract instance', () => {
+        const result = AmmunitionContract.safeParse(file.items[0]);
+        expect(result.success).toBe(true);
+        if (result.success) {
+          expect(typeof result.data.id).toBe('string');
+          expect(typeof result.data.name).toBe('string');
+          // `category` is one of the enum values from the JSON Schema.
+          expect([
+            'Autocannon',
+            'Gauss',
+            'Machine Gun',
+            'LRM',
+            'SRM',
+            'MRM',
+            'ATM',
+            'NARC',
+            'Artillery',
+            'AMS',
+            'Energy',
+          ]).toContain(result.data.category);
+        }
+      });
     });
   }
 

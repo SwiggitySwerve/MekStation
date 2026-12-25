@@ -449,4 +449,22 @@ describe('Equipment Unit Type Rules', () => {
   // ===========================================================================
   // Rule Metadata Tests
   // ===========================================================================
+
+  describe('Rule Metadata', () => {
+    it('IncompatibleEquipmentCheck should have correct metadata', () => {
+      expect(IncompatibleEquipmentCheck.id).toBe('VAL-EQUIP-UNIT-004');
+      expect(IncompatibleEquipmentCheck.name).toBe(
+        'Incompatible Equipment Check',
+      );
+      expect(IncompatibleEquipmentCheck.applicableUnitTypes).toBe('ALL');
+      expect(IncompatibleEquipmentCheck.priority).toBe(103);
+    });
+
+    it('RequiredEquipmentCheck should have correct metadata', () => {
+      expect(RequiredEquipmentCheck.id).toBe('VAL-EQUIP-UNIT-005');
+      expect(RequiredEquipmentCheck.name).toBe('Required Equipment Check');
+      expect(RequiredEquipmentCheck.applicableUnitTypes).toBe('ALL');
+      expect(RequiredEquipmentCheck.priority).toBe(104);
+    });
+  });
 });

@@ -94,6 +94,17 @@ describe('useServiceWorker', () => {
     useCampaignPersistenceStore.setState({ dirty: false, saveState: 'saved' });
   });
 
+  describe('Service Worker Support Detection', () => {
+    it('should detect service worker support when available', async () => {
+      // This test verifies the hook initializes correctly
+      // when serviceWorker is supported
+      const { result } = await mountServiceWorker();
+
+      expect(result.current.isSupported).toBe(true);
+      expect(result.current).toBeDefined();
+    });
+  });
+
   describe('Service Worker Registration', () => {
     it('stays uninstalled if the browser blocks registration without rejecting', async () => {
       mockNavigator.serviceWorker.register.mockResolvedValueOnce(undefined);
@@ -238,6 +249,19 @@ describe('useServiceWorker', () => {
         );
       },
     );
+    it('should attempt to register service worker on mount', async () => {
+      await mountServiceWorker();
+
+      expect(mockNavigator.serviceWorker.register).toHaveBeenCalledWith(
+        '/service-worker.js',
+      );
+    });
+
+    it('should call serviceWorker.register only once', async () => {
+      await mountServiceWorker();
+
+      expect(mockNavigator.serviceWorker.register).toHaveBeenCalledTimes(1);
+    });
 
     it('keeps registration stable after asynchronous state updates and rerenders', async () => {
       const { rerender, unmount } = await mountServiceWorker();
@@ -245,6 +269,17 @@ describe('useServiceWorker', () => {
       await act(async () => undefined);
       expect(mockNavigator.serviceWorker.register).toHaveBeenCalledTimes(1);
       unmount();
+    });
+  });
+
+  describe('Controller Detection', () => {
+    it('should set up controllerchange event listener', async () => {
+      await mountServiceWorker();
+
+      expect(mockNavigator.serviceWorker.addEventListener).toHaveBeenCalledWith(
+        'controllerchange',
+        expect.any(Function),
+      );
     });
   });
 
@@ -496,6 +531,14 @@ describe('useServiceWorker', () => {
   });
 
   describe('Edge Cases', () => {
+    it('can unmount before registration resolves', () => {
+      const { unmount } = renderHook(() => useServiceWorker());
+
+      expect(() => {
+        unmount();
+      }).not.toThrow();
+    });
+
     it('should handle multiple hook instances', async () => {
       const { result: result1 } = await mountServiceWorker();
       const { result: result2 } = await mountServiceWorker();

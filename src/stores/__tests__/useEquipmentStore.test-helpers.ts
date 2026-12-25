@@ -93,7 +93,53 @@ describe('useEquipmentStore', () => {
     });
   });
 
+  describe('Initial State', () => {
+    it('should have empty equipment initially', () => {
+      const { result } = renderHook(() => useEquipmentStore());
+      expect(result.current.equipment).toEqual([]);
+    });
+
+    it('should not be loading initially', () => {
+      const { result } = renderHook(() => useEquipmentStore());
+      expect(result.current.isLoading).toBe(false);
+    });
+
+    it('should have no error initially', () => {
+      const { result } = renderHook(() => useEquipmentStore());
+      expect(result.current.error).toBeNull();
+    });
+
+    it('should have default filters', () => {
+      const { result } = renderHook(() => useEquipmentStore());
+      expect(result.current.filters.search).toBe('');
+      expect(result.current.filters.techBase).toBeNull();
+      expect(result.current.filters.showAllCategories).toBe(true);
+    });
+
+    it('should have default pagination', () => {
+      const { result } = renderHook(() => useEquipmentStore());
+      expect(result.current.pagination.currentPage).toBe(1);
+      expect(result.current.pagination.pageSize).toBe(25);
+    });
+
+    it('should have default sort', () => {
+      const { result } = renderHook(() => useEquipmentStore());
+      expect(result.current.sort.column).toBe('name');
+      expect(result.current.sort.direction).toBe('asc');
+    });
+  });
+
   describe('Equipment Data', () => {
+    it('should set equipment', () => {
+      const { result } = renderHook(() => useEquipmentStore());
+
+      act(() => {
+        result.current.setEquipment(mockEquipment);
+      });
+
+      expect(result.current.equipment).toHaveLength(5);
+    });
+
     it('should update total items when equipment is set', () => {
       const { result } = renderHook(() => useEquipmentStore());
 
@@ -126,6 +172,19 @@ describe('useEquipmentStore', () => {
   });
 
   describe('Unit Context', () => {
+    it('should set unit context', () => {
+      const { result } = renderHook(() => useEquipmentStore());
+
+      act(() => {
+        result.current.setUnitContext(3025, TechBase.INNER_SPHERE);
+      });
+
+      expect(result.current.unitContext.unitYear).toBe(3025);
+      expect(result.current.unitContext.unitTechBase).toBe(
+        TechBase.INNER_SPHERE,
+      );
+    });
+
     it('should reset page when unit context changes', () => {
       const { result } = renderHook(() => useEquipmentStore());
 
@@ -139,6 +198,16 @@ describe('useEquipmentStore', () => {
   });
 
   describe('Search Filter', () => {
+    it('should set search filter', () => {
+      const { result } = renderHook(() => useEquipmentStore());
+
+      act(() => {
+        result.current.setSearch('laser');
+      });
+
+      expect(result.current.filters.search).toBe('laser');
+    });
+
     it('should reset page when search changes', () => {
       const { result } = renderHook(() => useEquipmentStore());
 
@@ -149,9 +218,45 @@ describe('useEquipmentStore', () => {
 
       expect(result.current.pagination.currentPage).toBe(1);
     });
+
+    it('should filter equipment by search', () => {
+      const { result } = renderHook(() => useEquipmentStore());
+
+      act(() => {
+        result.current.setEquipment(mockEquipment);
+        result.current.setSearch('laser');
+      });
+
+      const filtered = result.current.getFilteredEquipment();
+      expect(
+        filtered.every((e) => e.name.toLowerCase().includes('laser')),
+      ).toBe(true);
+    });
   });
 
   describe('Tech Base Filter', () => {
+    it('should set tech base filter', () => {
+      const { result } = renderHook(() => useEquipmentStore());
+
+      act(() => {
+        result.current.setTechBaseFilter(TechBase.CLAN);
+      });
+
+      expect(result.current.filters.techBase).toBe(TechBase.CLAN);
+    });
+
+    it('should filter equipment by tech base', () => {
+      const { result } = renderHook(() => useEquipmentStore());
+
+      act(() => {
+        result.current.setEquipment(mockEquipment);
+        result.current.setTechBaseFilter(TechBase.CLAN);
+      });
+
+      const filtered = result.current.getFilteredEquipment();
+      expect(filtered.every((e) => e.techBase === TechBase.CLAN)).toBe(true);
+    });
+
     it('should clear tech base filter', () => {
       const { result } = renderHook(() => useEquipmentStore());
 
@@ -165,6 +270,21 @@ describe('useEquipmentStore', () => {
   });
 
   describe('Category Selection (Multi-Select)', () => {
+    it('should select single category (exclusive mode)', () => {
+      const { result } = renderHook(() => useEquipmentStore());
+
+      act(() => {
+        result.current.selectCategory(EquipmentCategory.ENERGY_WEAPON, false);
+      });
+
+      expect(
+        result.current.filters.activeCategories.has(
+          EquipmentCategory.ENERGY_WEAPON,
+        ),
+      ).toBe(true);
+      expect(result.current.filters.showAllCategories).toBe(false);
+    });
+
     it('should toggle category (multi-select mode)', () => {
       const { result } = renderHook(() => useEquipmentStore());
 
@@ -183,6 +303,21 @@ describe('useEquipmentStore', () => {
           EquipmentCategory.BALLISTIC_WEAPON,
         ),
       ).toBe(true);
+    });
+
+    it('should remove category when toggled again', () => {
+      const { result } = renderHook(() => useEquipmentStore());
+
+      act(() => {
+        result.current.selectCategory(EquipmentCategory.ENERGY_WEAPON, true);
+        result.current.selectCategory(EquipmentCategory.ENERGY_WEAPON, true);
+      });
+
+      expect(
+        result.current.filters.activeCategories.has(
+          EquipmentCategory.ENERGY_WEAPON,
+        ),
+      ).toBe(false);
     });
 
     it('should show all categories', () => {
@@ -209,6 +344,18 @@ describe('useEquipmentStore', () => {
       });
 
       expect(result.current.filters.hidePrototype).toBe(true);
+    });
+
+    it('should toggle hideOneShot', () => {
+      const { result } = renderHook(() => useEquipmentStore());
+
+      expect(result.current.filters.hideOneShot).toBe(false);
+
+      act(() => {
+        result.current.toggleHideOneShot();
+      });
+
+      expect(result.current.filters.hideOneShot).toBe(true);
     });
 
     it('should toggle hideUnavailable', () => {
@@ -254,6 +401,26 @@ describe('useEquipmentStore', () => {
   });
 
   describe('Pagination', () => {
+    it('should set page', () => {
+      const { result } = renderHook(() => useEquipmentStore());
+
+      act(() => {
+        result.current.setPage(3);
+      });
+
+      expect(result.current.pagination.currentPage).toBe(3);
+    });
+
+    it('should set page size', () => {
+      const { result } = renderHook(() => useEquipmentStore());
+
+      act(() => {
+        result.current.setPageSize(50);
+      });
+
+      expect(result.current.pagination.pageSize).toBe(50);
+    });
+
     it('should reset page when page size changes', () => {
       const { result } = renderHook(() => useEquipmentStore());
 
@@ -267,6 +434,16 @@ describe('useEquipmentStore', () => {
   });
 
   describe('Sorting', () => {
+    it('should set sort column', () => {
+      const { result } = renderHook(() => useEquipmentStore());
+
+      act(() => {
+        result.current.setSort('weight');
+      });
+
+      expect(result.current.sort.column).toBe('weight');
+    });
+
     it('should toggle direction when clicking same column twice', () => {
       const { result } = renderHook(() => useEquipmentStore());
 
@@ -298,6 +475,21 @@ describe('useEquipmentStore', () => {
 
       expect(result.current.sort.column).toBe('name');
       expect(result.current.sort.direction).toBe('asc');
+    });
+
+    it('should sort equipment by name ascending', () => {
+      const { result } = renderHook(() => useEquipmentStore());
+
+      act(() => {
+        result.current.setEquipment(mockEquipment);
+        result.current.toggleHideUnavailable(); // Disable so we get all items
+      });
+
+      const filtered = result.current.getFilteredEquipment();
+      // Verify sorted order by checking names are in order
+      const names = filtered.map((e) => e.name.toLowerCase());
+      const sortedNames = [...names].sort();
+      expect(names).toEqual(sortedNames);
     });
 
     it('should sort equipment by weight', () => {

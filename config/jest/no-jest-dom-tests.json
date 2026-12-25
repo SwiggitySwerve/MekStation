@@ -853,6 +853,7 @@
   "packages/engine/src/simulation/__tests__/combat-fidelity-damage-transfer.test.ts",
   "packages/engine/src/simulation/__tests__/combat-fidelity-heat-math.test.ts",
   "packages/engine/src/simulation/__tests__/combat-fidelity-hit-location.test.ts",
+  "packages/engine/src/simulation/__tests__/combat-fidelity-to-hit.test.ts",
   "packages/engine/src/simulation/__tests__/defaultInvariantRunner.test.ts",
   "packages/engine/src/simulation/__tests__/improveBotBasicCombatCompetence.behavior.test.ts",
   "packages/engine/src/simulation/__tests__/improveBotBasicCombatCompetence.smoke.test.ts",

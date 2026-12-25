@@ -66,6 +66,17 @@ describe('ContactService', () => {
       }
     });
 
+    it('should reject friend code with invalid characters', async () => {
+      const result = await service.addContact({
+        friendCode: 'ABCD-EFGH-JKLO-NPQR', // O is not in alphabet
+      });
+
+      expect(result.success).toBe(false);
+      if (!result.success) {
+        expect(result.error.errorCode).toBe('INVALID_CODE');
+      }
+    });
+
     it('should prevent adding self as contact', async () => {
       mockIdentityRepo.getActive.mockResolvedValue({
         friendCode: 'ABCD-EFGH-JKLM-NPQR',
@@ -136,6 +147,11 @@ describe('ContactService', () => {
   // ===========================================================================
 
   describe('getAllContacts', () => {
+    it('should return empty array when no contacts', async () => {
+      const contacts = await service.getAllContacts();
+      expect(contacts).toHaveLength(0);
+    });
+
     it('should return all contacts sorted by name', async () => {
       await service.addContact({ friendCode: 'ZZZZ-ZZZZ-ZZZZ-ZZZ2' });
       await service.addContact({ friendCode: 'AAAA-AAAA-AAAA-AAA2' });
