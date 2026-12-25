@@ -6,9 +6,8 @@
  * seam invariant set (design D4): unit survival sets, per-unit
  * armor/structure deltas, balance delta, transaction types+amounts, XP
  * counters, scenario/contract statuses, repair-ticket counts/kinds — with
- * wall-clock-bearing fields (and the non-wall-clock-but-still-random
- * `matchId`/SQLite-`pilotId` identifiers, see `comparableRunState.ts`'s
- * module doc) excluded by construction.
+ * wall-clock-bearing fields excluded by construction. The prisoners taken
+ * and the injuries suffered are compared whole.
  *
  * No golden values: this suite never asserts an expected literal outcome
  * for the pinned seed — only that two independent runs of it agree with
@@ -17,6 +16,8 @@
  */
 
 import { afterEach, beforeEach, describe, expect, it } from '@jest/globals';
+
+import type { ICampaign } from '@/types/campaign/Campaign';
 
 import { adaptUnit } from '@/engine/adapters/CompendiumAdapter';
 import { establishFastForwardCampaign } from '@/lib/campaign/fastForward/fastForwardBattleRules';
@@ -62,7 +63,13 @@ function primeWorld(): void {
  * every call (no per-run randomization) — the "identical fixture" design
  * D4 requires.
  */
-async function runOnceAndSnapshot(): Promise<ComparableRunState> {
+async function runOnceAndSnapshot(): Promise<{
+  readonly state: ComparableRunState;
+  readonly people: {
+    readonly prisoners: ICampaign['prisoners'];
+    readonly injuries: readonly (readonly [string, unknown])[];
+  };
+}> {
   const fixture = buildFastForwardFixture({ useRoleBasedSalaries: false });
   establishFastForwardCampaign(fixture.campaign);
   const store = useCampaignStore();
@@ -82,13 +89,22 @@ async function runOnceAndSnapshot(): Promise<ComparableRunState> {
     );
   }
 
-  return buildComparableRunState({
-    campaign: finalCampaign,
-    startingBalanceCents,
-    battleOutcomes: captured,
-    rosterUnits: useCampaignRosterStore.getState().units,
-    rosterPilots: useCampaignRosterStore.getState().pilots,
-  });
+  const { units, pilots } = useCampaignRosterStore.getState();
+  return {
+    state: buildComparableRunState({
+      campaign: finalCampaign,
+      startingBalanceCents,
+      battleOutcomes: captured,
+      rosterUnits: units,
+      rosterPilots: pilots,
+    }),
+    people: {
+      prisoners: finalCampaign.prisoners,
+      injuries: pilots.flatMap(({ pilotId, injuries }) =>
+        injuries?.length ? [[pilotId, injuries] as const] : [],
+      ),
+    },
+  };
 }
 
 describe('fastForwardCampaign — determinism: run-twice invariant-level equality', () => {
@@ -102,11 +118,11 @@ describe('fastForwardCampaign — determinism: run-twice invariant-level equalit
   });
 
   it('two independent runs of the identical fixture + day count produce equal invariant-level end states', async () => {
-    const snapshotA = await runOnceAndSnapshot();
+    const { state: snapshotA, people: peopleA } = await runOnceAndSnapshot();
 
     primeWorld();
 
-    const snapshotB = await runOnceAndSnapshot();
+    const { state: snapshotB, people: peopleB } = await runOnceAndSnapshot();
 
     // A degenerate "both runs did nothing" pass would prove nothing about
     // determinism — confirm real combat + economy activity happened
@@ -120,5 +136,10 @@ describe('fastForwardCampaign — determinism: run-twice invariant-level equalit
       consequenceMessage:
         'A non-wall-clock divergence here is a real determinism bug to trace to the offending RNG consumer (design R3) — never mask it by widening the comparator.',
     });
+
+    // The dice for these are keyed by the ids of the battle and the pilot.
+    expect(peopleA.prisoners?.length).toBeGreaterThan(0);
+    expect(peopleA.injuries.length).toBeGreaterThan(0);
+    expect(peopleB).toEqual(peopleA);
   });
 });
