@@ -50,10 +50,16 @@ function commitResultFromPersistence(
     return {
       committed: false,
       reason: result.errorMessage,
-      ...(result.refusal ? { recoverable: true } : {}),
+      ...(result.refusal
+        ? { recoverable: true, refusalCode: result.refusal.code }
+        : {}),
     };
   }
-  return { committed: false, reason: 'campaign save conflict' };
+  return {
+    committed: false,
+    reason: 'campaign save conflict',
+    isConflict: true,
+  };
 }
 
 function createRootForce(rootForceId: string, name: string): IForce {
@@ -252,7 +258,7 @@ function saveCampaignAction(
   set: CampaignSet,
   get: CampaignGet,
 ): CampaignStore['saveCampaign'] {
-  return () => {
+  return (options) => {
     const { campaign } = get();
     if (!campaign) {
       return { committed: false, reason: 'no campaign loaded' };
@@ -273,7 +279,7 @@ function saveCampaignAction(
     if (updatedCampaign.coopSession) {
       return useCampaignPersistenceStore
         .getState()
-        .saveCampaign()
+        .saveCampaign(options)
         .then(commitResultFromPersistence);
     }
     return { committed: true };

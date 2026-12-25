@@ -18,11 +18,7 @@ import type { ICampaignRosterEntry } from '@/types/campaign/CampaignRosterEntry'
 import type { SerializedCampaign } from '@/types/campaign/SerializedCampaign';
 import type { IPilot } from '@/types/pilot';
 
-import {
-  _resetCampaignSyncTransportsForTest,
-  registerCampaignSyncTransport,
-  type ICampaignSyncTransport,
-} from '@/lib/campaign/coop/campaignSyncTransport';
+import { _resetCampaignSyncTransportsForTest } from '@/lib/campaign/coop/campaignSyncTransport';
 import {
   DayPhase,
   getDayPipeline,
@@ -1003,108 +999,6 @@ describe('K13 rollback leaves other writers alone', () => {
     // The rest of the day was still undone.
     expect(world.store.getState().processedBattleIds).toEqual([]);
     expect(usePilotStore.getState().pilots[0].awards).toHaveLength(0);
-  });
-});
-
-// =============================================================================
-// M5: the snapshot is the roster the day started from
-// =============================================================================
-
-interface IControlledHost {
-  readonly transport: ICampaignSyncTransport;
-  readonly commit: () => void;
-}
-
-function controlledHost(server: IFakeServer): IControlledHost {
-  const handlers = new Set<(message: unknown) => void>();
-  const sent: { campaignId: string; intentId: string }[] = [];
-  return {
-    commit: () => {
-      const ts = new Date().toISOString();
-      const record = server.record as SerializedCampaign;
-      // The real host moves the clock, records the day as owed, and
-      // acknowledges the intent once the commit is out.
-      server.record = {
-        ...record,
-        version: record.version + 1,
-        body: {
-          ...record.body,
-          currentDate: new Date(
-            Date.parse(record.body.currentDate) + DAY_MS,
-          ).toISOString(),
-          owedDayWork: [record.body.currentDate],
-        },
-      };
-      const message = {
-        kind: 'CampaignEvent',
-        matchId: MATCH_ID,
-        ts,
-        event: {
-          sequence: 3,
-          campaignId: sent[sent.length - 1].campaignId,
-          ts,
-          authorPlayerId: 'host-player',
-          type: 'CampaignDayAdvanced',
-          scope: 'campaign',
-          payload: { newDay: 1 },
-        },
-      };
-      const ack = {
-        kind: 'IntentAck',
-        matchId: MATCH_ID,
-        ts,
-        intentId: sent[sent.length - 1].intentId,
-      };
-      [message, ack].forEach((frame) =>
-        [...handlers].forEach((handler) => handler(frame)),
-      );
-    },
-    transport: {
-      matchId: MATCH_ID,
-      playerId: 'host-player',
-      role: 'host',
-      sendProposal: jest.fn(),
-      sendDecision: jest.fn(),
-      sendParticipation: jest.fn(),
-      sendHostIntent: (intent) => {
-        sent.push(
-          intent as unknown as { campaignId: string; intentId: string },
-        );
-      },
-      onFrame: (handler) => {
-        handlers.add(handler as (message: unknown) => void);
-        return () => {
-          handlers.delete(handler as (message: unknown) => void);
-        };
-      },
-      onError: () => () => undefined,
-      close: jest.fn(),
-      lastSeq: () => -1,
-    },
-  };
-}
-
-describe('K13 rollback through the co-op host path', () => {
-  beforeEach(resetWorld);
-  afterEach(resetWorld);
-
-  it('(M5) a failed local save puts back the roster the host refresh adopted, not the one from before it', async () => {
-    const world = await buildWorld(true);
-    const host = controlledHost(world.server);
-    registerCampaignSyncTransport(host.transport);
-    // A live-only edit the saved record does not have: the refresh drops it.
-    patchPilot({ xp: 5 });
-
-    const pending = world.store.getState().advanceDay();
-    host.commit();
-    world.server.putMode = 'fail';
-    const report = await pending;
-
-    expect(report).toBeNull();
-    expect(toastMessages().join('\n')).toMatch(/host has advanced the day/i);
-    // The record the host committed has xp 0; that is the day's starting roster.
-    expect(currentPilot().xp).toBe(0);
-    expect(currentPilot().campaignMissions).toBe(0);
   });
 });
 

@@ -15,10 +15,7 @@
  * that change pending so a save after the host token is renewed persists it
  * (CAMPAIGN-LIVE-WRITE-1), and the day stands with it.
  *
- * Not restorable, and not tried: the host's committed AdvanceDay (a retry
- * sends the same intent id, so the host replays its receipt, and the record
- * owes the day until its work is saved: owedDayWork) and toasts
- * already shown. The vault's award PUT needs no undo: the awards and
+ * Not restorable, and not tried: toasts already shown. The vault's award PUT needs no undo: the awards and
  * post-battle processors only write the vault (awards, battle records) in
  * memory, and the store sends the PUT once the day stands
  * (persistDayAwardGrants), so a day rolled back here never sent one.

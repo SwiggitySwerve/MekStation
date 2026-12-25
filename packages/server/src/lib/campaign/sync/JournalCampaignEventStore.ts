@@ -86,7 +86,7 @@ export const CAMPAIGN_JOURNAL_AUTHORITY_ENABLED = true;
 /**
  * The durable journal envelope for one campaign event. The expected
  * post-state digest travels inside the canonical payload of its command's
- * FINAL event (null elsewhere), so the digest commits atomically with the
+ * FINAL event and of a snapshot ahead of it (null elsewhere), so the digest commits atomically with the
  * batch and is protected by the journal's own event digest chain.
  */
 export interface ICampaignJournalEnvelope {
@@ -232,7 +232,10 @@ export function toJournalBatch(input: {
         input.commandId,
         index,
         event,
-        index === input.events.length - 1
+        // A reader accepts a snapshot only with its digest. What follows one
+        // in its own batch leaves the state as the snapshot has it.
+        index === input.events.length - 1 ||
+          event.type === 'CampaignSnapshotPublished'
           ? input.expectedPostStateDigest
           : null,
         input.intentFingerprint ?? null,

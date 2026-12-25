@@ -1,8 +1,7 @@
 /**
- * One window at a time moves a co-op host's clock. The host's commit shows the
- * new date in every window before the acting one has saved the day's work, so
- * a click in another window meanwhile would do that work a second time and be
- * refused as a conflict. It waits for its turn instead, on a lock the browser
+ * One window at a time moves a co-op host's clock. A click in another window
+ * while the first one computes and saves the day would do the same day again
+ * and be refused as a conflict. It waits for its turn instead, on a lock the browser
  * frees when the window holding it closes.
  */
 

@@ -1,30 +1,15 @@
 /**
- * The co-op host's day advance on the real campaign and persistence stores
- * (roadmap unit U96, finding FN-u96-coop-host-client-routes-ledger-through-put).
+ * A co-op host has the campaign open in two windows. Only one of them may move
+ * the clock at a time (hostClockTurn): the other waits, reads what was saved
+ * and never applies the same day again.
  *
  * fetch is stubbed as a campaign server with one record and the
- * compare-and-swap of the item route; the host transport records what the
- * client sends and answers an AdvanceDay host intent the way the live host
- * does: on commit the record is rewritten at the next version with the
- * advanced date (U35e) and a CampaignEvent CampaignDayAdvanced frame
- * arrives; on refusal an Error frame carrying the intent id arrives.
- *
- * - (R2 commit) AdvanceDay is sent first; the day's save comes after the
- *   commit, at the rewritten version, carrying the day the host committed
- *   (one day on, not two).
- * - (R2 refusal) a refused AdvanceDay saves nothing, leaves the campaign on
- *   its day, returns null and reports the refusal.
+ * compare-and-swap of the item route.
  */
 
-import type { ICampaignIntent } from '@/types/campaign/CampaignSync';
 import type { SerializedCampaign } from '@/types/campaign/SerializedCampaign';
-import type { IServerMessage } from '@/types/multiplayer/Protocol';
 
-import {
-  _resetCampaignSyncTransportsForTest,
-  registerCampaignSyncTransport,
-  type ICampaignSyncTransport,
-} from '@/lib/campaign/coop/campaignSyncTransport';
+import { _resetCampaignSyncTransportsForTest } from '@/lib/campaign/coop/campaignSyncTransport';
 import { _resetDayPipeline } from '@/lib/campaign/dayPipeline';
 import { _resetBuiltinRegistration } from '@/lib/campaign/processors';
 import { EXPECTED_HEAD_RESYNC_ACTION } from '@/lib/events/journal/EventHistoryExpectedHead';
@@ -50,7 +35,7 @@ const { toast } = require('@/components/shared/Toast') as {
 const MATCH_ID = 'match-u96-day';
 const DAY_MS = 24 * 60 * 60 * 1000;
 
-/** One thing the client did, in the order the server and host saw it. */
+/** One thing the client did, in the order the server saw it. */
 interface IStep {
   readonly step: string;
   readonly baseVersion?: number;
@@ -107,87 +92,6 @@ function stubServer(server: IFakeServer): void {
   ) as unknown as typeof fetch;
 }
 
-/**
- * A host transport that answers every AdvanceDay host intent after a tick:
- * `commit` rewrites the record one day on at the next version and sends the
- * CampaignDayAdvanced frame and the acknowledgement; `refuse` sends an Error frame with the intent id.
- */
-function hostTransport(
-  server: IFakeServer,
-  answer: 'commit' | 'refuse',
-): ICampaignSyncTransport {
-  const handlers = new Set<(message: IServerMessage) => void>();
-  const emit = (message: IServerMessage): void =>
-    handlers.forEach((handler) => handler(message));
-  return {
-    matchId: MATCH_ID,
-    playerId: 'host-player',
-    role: 'host',
-    sendProposal: jest.fn(),
-    sendDecision: jest.fn(),
-    sendParticipation: jest.fn(),
-    sendHostIntent: (intent) => {
-      const sent = intent as ICampaignIntent;
-      server.timeline.push({ step: `intent:${sent.kind}` });
-      setTimeout(() => {
-        const ts = new Date().toISOString();
-        if (answer === 'refuse') {
-          emit({
-            kind: 'Error',
-            matchId: MATCH_ID,
-            ts,
-            code: 'CAMPAIGN_NOT_CONVERGED',
-            reason: 'progression-blocked-behind',
-            intentId: sent.intentId,
-          } as IServerMessage);
-          return;
-        }
-        const record = server.record as SerializedCampaign;
-        server.record = {
-          ...record,
-          version: record.version + 1,
-          body: {
-            ...record.body,
-            currentDate: new Date(
-              Date.parse(record.body.currentDate) + DAY_MS,
-            ).toISOString(),
-            owedDayWork: [record.body.currentDate],
-          },
-        };
-        emit({
-          kind: 'CampaignEvent',
-          matchId: MATCH_ID,
-          ts,
-          event: {
-            sequence: 3,
-            campaignId: sent.campaignId,
-            ts,
-            authorPlayerId: 'host-player',
-            type: 'CampaignDayAdvanced',
-            scope: 'campaign',
-            payload: { newDay: 1 },
-          },
-        } as IServerMessage);
-        emit({
-          kind: 'IntentAck',
-          matchId: MATCH_ID,
-          ts,
-          intentId: sent.intentId,
-        });
-      }, 0);
-    },
-    onFrame: (handler) => {
-      handlers.add(handler);
-      return () => {
-        handlers.delete(handler);
-      };
-    },
-    onError: () => () => undefined,
-    close: jest.fn(),
-    lastSeq: () => -1,
-  };
-}
-
 function resetWorld(): void {
   uninstallCampaignPersistenceWiring();
   resetCampaignStore();
@@ -229,7 +133,7 @@ describe("a co-op host's two windows take turns moving the clock", () => {
     return { release: () => release() };
   }
 
-  /** A saved host campaign, live here, and its server and host. */
+  /** A saved host campaign, live here, and its server. */
   async function hostedCampaign() {
     const store = getCampaignStore();
     store.getState().createCampaign('Two Windows', 'mercenary', undefined, {
@@ -240,7 +144,6 @@ describe("a co-op host's two windows take turns moving the clock", () => {
     installCampaignPersistenceWiring();
     useCampaignPersistenceStore.getState().markDirty();
     await useCampaignPersistenceStore.getState().saveCampaign();
-    registerCampaignSyncTransport(hostTransport(server, 'commit'));
     const record = server.record as unknown as SerializedCampaign;
     const day = record.body.currentDate;
     const next = new Date(Date.parse(day) + DAY_MS).toISOString();
@@ -259,7 +162,7 @@ describe("a co-op host's two windows take turns moving the clock", () => {
 
   it('waits while the other window saves its day, then advances', async () => {
     const { store, server, day, next, write } = await hostedCampaign();
-    // The other window's day: committed by the host, its work not saved yet.
+    // A guest's day the host approved: its work is not saved yet.
     write({ currentDate: next, owedDayWork: [day] });
     await useCampaignPersistenceStore.getState().refreshAfterCommittedCommand({
       kind: 'committed',
@@ -276,8 +179,8 @@ describe("a co-op host's two windows take turns moving the clock", () => {
     write({ owedDayWork: undefined });
     release();
     expect(await advancing).not.toBeNull();
-    expect(server.timeline.map(({ step }) => step)).toContain(
-      'intent:AdvanceDay',
+    expect(server.timeline.filter(({ step }) => step === 'PUT')).toHaveLength(
+      1,
     );
     expect(store.getState().campaign?.currentDate.toISOString()).toBe(
       new Date(Date.parse(next) + DAY_MS).toISOString(),
