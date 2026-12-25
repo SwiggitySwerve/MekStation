@@ -153,17 +153,31 @@ describe('getHeatColorClass', () => {
 describe('getActiveHeatEffects', () => {
   it('should return empty array for heat below first threshold', () => {
     expect(getActiveHeatEffects(0)).toEqual([]);
-    expect(getActiveHeatEffects(7)).toEqual([]);
+    expect(getActiveHeatEffects(4)).toEqual([]);
+  });
+
+  it('names the movement points heat takes', () => {
+    expect(getActiveHeatEffects(5)).toEqual(['-1 walking MP']);
+    expect(getActiveHeatEffects(14)).toContain('-2 walking MP');
+    expect(getActiveHeatEffects(30)).toContain('-6 walking MP');
+  });
+
+  it('names no movement loss for a unit heat does not slow', () => {
+    expect(getActiveHeatEffects(13, 0, false)).toEqual(['+2 to-hit penalty']);
   });
 
   it('should return +1 penalty at heat 8', () => {
-    const effects = getActiveHeatEffects(8);
-    expect(effects).toContain('+1 to-hit penalty');
-    expect(effects).toHaveLength(1);
+    expect(getActiveHeatEffects(8)).toEqual([
+      '-1 walking MP',
+      '+1 to-hit penalty',
+    ]);
   });
 
   it('should return only the +2 penalty at heat 13', () => {
-    expect(getActiveHeatEffects(13)).toEqual(['+2 to-hit penalty']);
+    expect(getActiveHeatEffects(13)).toEqual([
+      '-2 walking MP',
+      '+2 to-hit penalty',
+    ]);
   });
 
   it('should include shutdown check at heat 14+', () => {
@@ -174,12 +188,14 @@ describe('getActiveHeatEffects', () => {
   it('lists only the effect in force of each kind', () => {
     expect(getActiveHeatEffects(28)).toEqual([
       'Ammo explosion risk (TN 8)',
+      '-5 walking MP',
       '+4 to-hit penalty',
       'Shutdown check',
     ]);
     expect(getActiveHeatEffects(30)).toEqual([
       'Automatic shutdown',
       'Ammo explosion risk (TN 8)',
+      '-6 walking MP',
       '+4 to-hit penalty',
     ]);
   });

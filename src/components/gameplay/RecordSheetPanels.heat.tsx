@@ -35,13 +35,16 @@ export function SimpleHeatDisplay({
   heat,
   heatSinks,
   lifeSupportHits,
+  slowed,
 }: {
   heat: number;
   heatSinks: number;
   lifeSupportHits: number;
+  /** Whether heat slows this unit. */
+  slowed: boolean;
 }): React.ReactElement {
   const heatPercent = Math.min((heat / MAX_HEAT) * 100, 100);
-  const effects = getActiveHeatEffects(heat, lifeSupportHits);
+  const effects = getActiveHeatEffects(heat, lifeSupportHits, slowed);
 
   return (
     <div className="px-3 pt-1 pb-2.5" data-testid="heat-display">
