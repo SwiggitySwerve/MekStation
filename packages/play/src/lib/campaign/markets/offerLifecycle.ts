@@ -230,7 +230,6 @@ function sameEntries<T>(before: readonly T[], after: readonly T[]): boolean {
 /**
  * Prune existing evidence only. Never create payments or enrollment. Personnel
  * enrollment in the separate bound roster is checked again at the action.
- * Co-op saved source/private payload reconciliation belongs to K14b.
  */
 export function normalizeMarketOffers<T extends ICampaign>(
   campaign: T,

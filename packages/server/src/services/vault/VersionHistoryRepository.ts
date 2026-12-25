@@ -2,7 +2,7 @@
  * Version History Repository
  *
  * Handles persistence of version snapshots for shared items.
- * Enables rollback and version comparison functionality.
+ * Enables version comparison.
  */
 
 import type {

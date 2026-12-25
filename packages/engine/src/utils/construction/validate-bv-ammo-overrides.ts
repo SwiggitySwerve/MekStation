@@ -144,7 +144,6 @@ export const AMMO_BV_FALLBACKS: AmmoOverrideEntry[] = [
   ['clan-heavy-flamer-ammo', 1, 'heavy-flamer'],
   ['cl-heavy-flamer-ammo', 1, 'heavy-flamer'],
   ['clan-improved-gauss-ammo', 40, 'improved-gauss-rifle'],
-  // Clan Improved LRM ammo: overrides block sets correct IS BV + weaponType
   ['light-machine-gun-ammo-half', 1, 'light-machine-gun'],
   ['clan-light-machine-gun-ammo-half', 1, 'light-machine-gun'],
   ['heavy-machine-gun-ammo-half', 1, 'heavy-machine-gun'],

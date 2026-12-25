@@ -13,9 +13,7 @@ it.each([
   [8, 7.2],
 ])('retains size-%s native fallback BV %s for both tech bases', (rack, bv) => {
   for (const tech of ['is', 'clan']) {
-    expect(
-      resolveAmmoByPattern(`${tech}-sc-mortar-${rack}-ammo`, tech)?.bv,
-    ).toBe(bv);
+    expect(resolveAmmoByPattern(`${tech}-sc-mortar-${rack}-ammo`)?.bv).toBe(bv);
   }
 });
 

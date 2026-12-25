@@ -16,8 +16,8 @@
  *   journal-native campaign stamps firstJournalAuthorityCommandId.
  * - (adopt) Adopting a legacy campaign produces a journal-native campaign:
  *   the genesis snapshot plus a journal-native marker, not a shadowing one.
- *   The adopt route feeds the hook's `enabled` switch from the production
- *   flag (still false), so the row sets that switch itself.
+ *   The row sets the hook's `enabled` switch itself, so it does not depend on
+ *   the production flag.
  */
 
 import type { NextApiRequest, NextApiResponse } from 'next';

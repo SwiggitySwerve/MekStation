@@ -38,9 +38,6 @@ const membershipRevision = (column: string): string =>
  * Generation bootstrap: INSERT is legal only at 1. A bump is an UPDATE
  * that advances by exactly 1. Absent rows mean implicit generation 1;
  * the first bump materializes 1 then advances to 2 in one transaction.
- *
- * This seam is the tables plus store plus proofs. Live socket and
- * route adoption is owned by PR 8.
  */
 export const DELIVERY_EPOCHS_MIGRATION = {
   version: 13,

@@ -1,14 +1,6 @@
 /**
- * MTF Parser - Shared Leaf Module
- *
- * Leaf module that hosts the low-level `parseField` primitive consumed by
- * both `MTFParser.components.ts` and `MTFParserHelpers.ts`. Previously
- * `MTFParser.components.ts` imported `parseField` from
- * `MTFParserHelpers.ts`, which re-exported the components from
- * `MTFParser.components.ts` — a 2-way cycle.
- *
- * This file must not import from `./MTFParser.components` or
- * `./MTFParserHelpers` — it is a leaf.
+ * Reads single MTF lines and numbers. `MTFParser.components.ts` and
+ * `MTFParserHelpers.ts` import this file, so it must not import either.
  */
 
 import { itemAt } from '@/utils/indexed';
