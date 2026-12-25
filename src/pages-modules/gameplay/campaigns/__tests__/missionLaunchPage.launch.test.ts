@@ -284,6 +284,19 @@ describe('launchMissionFromPage', () => {
     }
   });
 
+  it('says how to make room when the browser storage is full', async () => {
+    jest
+      .mocked(syncCampaignPilotRecords)
+      .mockRejectedValueOnce(new Error("this browser's storage is full"));
+    const input = coopInput();
+    await launchMissionFromPage(input);
+    expect(input.setLaunchError).toHaveBeenLastCalledWith(
+      expect.stringMatching(
+        /^Mission could not be launched: this browser's storage is full\. Keep this page open and make room: .* Then try again\.$/,
+      ),
+    );
+  });
+
   beforeEach(() => {
     useCampaignRosterStore.setState({
       campaignId: 'campaign-1',

@@ -39,8 +39,9 @@ import {
   groundedDropShipOccupant,
 } from '../unitFootprint';
 import { getUnitOperability } from '../unitOperability';
-import { parseWaterDepth } from '../waterDepth';
+import { standingWaterDepth } from '../waterDepth';
 import { shellBlast } from './blast';
+import { flakBlast, isInFlak, type IFlak } from './flak';
 
 export interface IBlast {
   readonly shell: Pick<IArtilleryWeapon, 'damage' | 'falloff'>;
@@ -49,6 +50,8 @@ export interface IBlast {
   readonly sourceId: string;
   /** A unit the blast leaves alone. */
   readonly spares?: string;
+  /** The shell bursts in the air and hits only units that fly. */
+  readonly flak?: IFlak;
 }
 
 /** Levels a unit fills: its feet and its top, water below 0 of the hex. */
@@ -58,7 +61,8 @@ function levelsOf(unit: IUnitGameState, hex: IHex): readonly [number, number] {
     unit.combatState?.kind === 'vehicle' ||
     unit.combatState?.kind === 'platoon';
   const feet =
-    hex.elevation + (altitude || (floats ? 0 : -parseWaterDepth(hex.terrain)));
+    hex.elevation +
+    (altitude || (floats ? 0 : -standingWaterDepth(hex.terrain)));
   return [feet, feet + physicalAttackUnitHeight(unit)];
 }
 
@@ -68,6 +72,20 @@ function mayBeStruck(unit: IUnitGameState): boolean {
     getUnitOperability(unit).onField &&
     !(unit.combatState?.kind === 'aero' && unitAltitudeLevels(unit) > 0)
   );
+}
+
+/** Whether the blast hits a unit in this cell's hex. */
+function isReached(
+  unit: IUnitGameState,
+  hex: IHex,
+  cell: IBlastCell,
+  flak: IFlak | undefined,
+): boolean {
+  if (flak)
+    return getUnitOperability(unit).onField && isInFlak(unit, hex, cell, flak);
+  if (!mayBeStruck(unit)) return false;
+  const [feet, top] = levelsOf(unit, hex);
+  return cell.level >= feet && cell.level <= top;
 }
 
 function occupies(unit: IUnitGameState, hex: IHexCoordinate): boolean {
@@ -122,18 +140,23 @@ export function artilleryBlastEvents(
   blast: IBlast,
   { d6Roller, grid }: { readonly d6Roller: D6Roller; readonly grid?: IHexGrid },
 ): readonly IGameEvent[] {
-  const { shell, center, sourceId, spares } = blast;
+  const { shell, center, sourceId, spares, flak } = blast;
   const board = effectiveSessionGrid(log, grid);
   const impact = board?.hexes.get(coordToKey(center));
   if (!impact) return [];
   const struck = new Set<string>(spares ? [spares] : []);
   let current = log;
-  for (const cell of shellBlast(shell, center, impact)) {
+  for (const cell of flak
+    ? flakBlast(shell, center, impact, flak)
+    : shellBlast(shell, center, impact)) {
     const now = effectiveSessionGrid(current, grid);
     const hex = now?.hexes.get(coordToKey(cell.hex));
     if (!now || !hex) continue;
     const { turn, phase, units } = current.currentState;
-    const change = terrainChange(blast, cell, hex, now);
+    // Flak at an aircraft leaves the ground alone (TWGameManager.java:32114).
+    const change = flak?.aircraft
+      ? undefined
+      : terrainChange(blast, cell, hex, now);
     if (change)
       current = appendEvent(
         current,
@@ -147,10 +170,12 @@ export function artilleryBlastEvents(
       );
     for (const id of Object.keys(units)) {
       const unit = entryAt(units, id);
-      if (struck.has(id) || !mayBeStruck(unit) || !occupies(unit, cell.hex))
+      if (
+        struck.has(id) ||
+        !occupies(unit, cell.hex) ||
+        !isReached(unit, hex, cell, flak)
+      )
         continue;
-      const [feet, top] = levelsOf(unit, hex);
-      if (cell.level < feet || cell.level > top) continue;
       struck.add(id);
       current = struckInGroupsEvents(
         current,
@@ -182,17 +207,19 @@ export function unitsInBlast(
   shell: Pick<IArtilleryWeapon, 'damage' | 'falloff'>,
   center: IHexCoordinate,
   grid: IHexGrid,
+  flak?: IFlak,
 ): readonly { readonly unitId: string; readonly damage: number }[] {
   const impact = grid.hexes.get(coordToKey(center));
   if (!impact) return [];
-  const cells = shellBlast(shell, center, impact);
+  const cells = flak
+    ? flakBlast(shell, center, impact, flak)
+    : shellBlast(shell, center, impact);
   return Object.values(units).flatMap((unit) => {
-    if (!mayBeStruck(unit)) return [];
-    const cell = cells.find(({ hex: at, level }) => {
-      const hex = grid.hexes.get(coordToKey(at));
-      if (!hex || !occupies(unit, at)) return false;
-      const [feet, top] = levelsOf(unit, hex);
-      return level >= feet && level <= top;
+    const cell = cells.find((each) => {
+      const hex = grid.hexes.get(coordToKey(each.hex));
+      return (
+        hex && occupies(unit, each.hex) && isReached(unit, hex, each, flak)
+      );
     });
     return cell ? [{ unitId: unit.id, damage: cell.damage }] : [];
   });

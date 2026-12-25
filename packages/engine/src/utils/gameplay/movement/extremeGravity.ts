@@ -10,13 +10,14 @@ import { getHeatMovementPenalty } from '@/constants/heat';
 import { MovementType, PSRTrigger } from '@/types/gameplay';
 import { isBattleMechLikeUnitType } from '@/utils/unit/mekUnitTypeTokens';
 
+import { movementModeForPath } from './mode';
 import { getMaxMP } from './movementCapability';
+import { roadBonusOn } from './roadBonus';
 import {
   drivingGroundModifier,
   terrainAt,
   terrainFeaturesFromTag,
 } from './terrainFeatureQueries';
-import { isPavementSurfaceFeature } from './terrainRules';
 
 /** One move's extreme gravity check. */
 export interface IExtremeGravityCheck {
@@ -106,7 +107,16 @@ export function planExtremeGravityCheck(
   }
 
   // A vehicle that took the road bonus takes no damage (TWGameManager.java:18310).
-  if (vehicle && capability.pavementRoadBonusProfile && onPavementOnly(move)) {
+  if (
+    vehicle &&
+    move.path &&
+    roadBonusOn(
+      move.grid,
+      move.path,
+      movementModeForPath(movementType, capability),
+      capability,
+    ) > 0
+  ) {
     return null;
   }
   const limit = maxMP(
@@ -128,17 +138,5 @@ function drivingGround({ unit, path, grid }: IExtremeGravityMove): number {
     unit.combatState.state,
     terrainFeaturesFromTag(terrainAt(grid, end)),
     unit.abilities,
-  );
-}
-
-/** Every hex of the path has a paved surface. */
-function onPavementOnly({ grid, path }: IExtremeGravityMove): boolean {
-  return (
-    path !== undefined &&
-    path.every((hex) =>
-      terrainFeaturesFromTag(terrainAt(grid, hex)).some(
-        isPavementSurfaceFeature,
-      ),
-    )
   );
 }

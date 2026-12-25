@@ -54,17 +54,40 @@ export function unitsOfSeats<Unit extends { readonly side: string }>(
   return owned;
 }
 
+/** Every player with every battle side they sit on, each pair once. */
+export function sideAssignmentsOfSeats(
+  seats: readonly IMatchSeat[],
+  units?: readonly { readonly side: string }[],
+): { readonly playerId: string; readonly side: GameSide }[] {
+  const battleSides = battleSidesOfSeats(seats, units);
+  const pairs = new Map<string, { playerId: string; side: GameSide }>();
+  for (const { kind, occupant, side: name } of seats) {
+    const side = battleSides.get(name);
+    if (kind !== 'human' || !occupant || !side) continue;
+    const { playerId } = occupant;
+    pairs.set(JSON.stringify([playerId, side]), { playerId, side });
+  }
+  return Array.from(pairs.values());
+}
+
 /**
- * First assignment for one player. Shared by command admission, concessions
- * and sealed delivery; this is not a single-owner lookup for a whole side.
+ * The sides one player holds: none for someone who only watches, several for
+ * a host whose friends play at the same computer. Shared by command
+ * admission, concessions and what is sent to whom; others may hold the same
+ * side.
  */
-export function sideOfPlayer<Side extends string>(
+export function sidesOfPlayer<Side extends string>(
   assignments:
     | readonly { readonly playerId: string; readonly side: Side }[]
     | null
     | undefined,
   playerId: string,
-): Side | undefined {
-  return assignments?.find((assignment) => assignment.playerId === playerId)
-    ?.side;
+): readonly Side[] {
+  return Array.from(
+    new Set(
+      (assignments ?? []).flatMap((each) =>
+        each.playerId === playerId ? [each.side] : [],
+      ),
+    ),
+  );
 }

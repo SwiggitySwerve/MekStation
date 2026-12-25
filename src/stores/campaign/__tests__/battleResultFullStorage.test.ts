@@ -12,6 +12,7 @@ import {
   installCampaignPersistenceWiring,
   uninstallCampaignPersistenceWiring,
 } from '@/stores/campaign/campaignPersistenceWiring';
+import { applyReviewedOutcome } from '@/stores/campaign/reviewedOutcome';
 import { useCampaignPersistenceStore } from '@/stores/campaign/useCampaignPersistenceStore';
 import { useCampaignRosterStore } from '@/stores/campaign/useCampaignRosterStore';
 import {
@@ -558,5 +559,147 @@ describe('a roster copy the browser had no room to renew', () => {
     expect(missions()).toBe(0);
     expect(await persistence().loadCampaign(id)).toBe(true);
     expect(missions()).toBe(9);
+  });
+});
+
+describe('applying on a review page opened by its own address', () => {
+  const settled = () => new Promise((resolve) => setTimeout(resolve, 20));
+  const applied = () => server.record?.body.processedBattleIds ?? [];
+  const apply = async () => {
+    const result = await applyReviewedOutcome(getCampaignStore(), outcome);
+    await settled();
+    return result;
+  };
+
+  /** The page has read the stored copy; nothing asked the server yet. */
+  async function openReviewPage(): Promise<string> {
+    const id = await openSavedCampaign();
+    expect(publish()).toBe(true);
+    await persistence().saveCampaign();
+    expect(onServer()).toEqual([MATCH]);
+    reload();
+    await useCampaignRosterStore.persist.rehydrate();
+    return id;
+  }
+
+  it('reaches the server at once', async () => {
+    await openReviewPage();
+
+    expect(await apply()).toEqual({ applied: true });
+
+    expect(applied()).toEqual([MATCH]);
+    expect(onServer()).toEqual([]);
+  });
+
+  it('joins a newer campaign from another device', async () => {
+    await openReviewPage();
+    const { record } = server;
+    server.record = {
+      ...record!,
+      version: record!.version + 1,
+      body: { ...record!.body, name: 'Renamed Elsewhere' },
+    };
+
+    expect(await apply()).toEqual({ applied: true });
+
+    expect(server.record?.body.name).toBe('Renamed Elsewhere');
+    expect(applied()).toEqual([MATCH]);
+  });
+
+  it('is not applied again when another device has done so', async () => {
+    await openReviewPage();
+    const { record } = server;
+    server.record = {
+      ...record!,
+      version: record!.version + 1,
+      body: {
+        ...record!.body,
+        processedBattleIds: [MATCH],
+        pendingBattleOutcomes: [],
+      },
+    };
+
+    expect(await apply()).toEqual({ applied: false });
+    expect(applied()).toEqual([MATCH]);
+  });
+
+  it('stands in the browser without a server, and goes out when it is back', async () => {
+    const id = await openReviewPage();
+    server.down = true;
+
+    expect(await apply()).toEqual({ applied: true });
+    expect(campaignStore().processedBattleIds).toEqual([MATCH]);
+    server.down = false;
+    await new Promise((resolve) => setTimeout(resolve, 2500));
+    expect(persistence().saveState).not.toBe('conflict');
+    expect(applied()).toEqual([MATCH]);
+
+    reload();
+    expect(await persistence().loadCampaign(id)).toBe(true);
+    expect(campaignStore().processedBattleIds).toEqual([MATCH]);
+  });
+
+  it('goes out from the next page when this one closed without a server', async () => {
+    const id = await openReviewPage();
+    server.down = true;
+    expect(await apply()).toEqual({ applied: true });
+    reload();
+    server.down = false;
+
+    expect(await persistence().loadCampaign(id)).toBe(true);
+    // By itself, without another edit.
+    await new Promise((resolve) => setTimeout(resolve, 2500));
+    expect(applied()).toEqual([MATCH]);
+  });
+});
+
+describe('saving on a page that never read the server record', () => {
+  /** A page of the same browser with nothing but the stored copy. */
+  async function openStoredPage(): Promise<void> {
+    reload();
+    await useCampaignRosterStore.persist.rehydrate();
+    installCampaignPersistenceWiring();
+    toast.mockClear();
+  }
+  const edit = (): void =>
+    getCampaignStore().setState({
+      campaign: { ...campaignStore().campaign!, name: 'Edited' },
+    });
+
+  it('says so when a co-op change is lost to a newer record', async () => {
+    await openSavedCampaign();
+    await campaignStore().updateCampaign({
+      coopSession: createHostCoopSession('ROOM13', 'match-room'),
+    });
+    await openStoredPage();
+    const record = server.record!;
+    server.record = {
+      ...record,
+      version: record.version + 1,
+      body: { ...record.body, updatedAt: '3000-01-01T00:00:00.000Z' },
+    };
+
+    edit();
+    const { committed } = await campaignStore().saveCampaign();
+
+    expect(committed).toBe(false);
+    expect(messages()).toEqual([
+      expect.stringContaining('Your local change was rolled back'),
+    ]);
+  });
+
+  it('asks a server that is down ever more rarely', async () => {
+    await openSavedCampaign();
+    await openStoredPage();
+    server.down = true;
+    jest.useFakeTimers();
+    jest.mocked(global.fetch).mockClear();
+
+    edit();
+    void persistence().saveCampaign();
+    await jest.advanceTimersByTimeAsync(13_000);
+
+    // At once, after 2 seconds and after 5 more.
+    expect(global.fetch).toHaveBeenCalledTimes(3);
   });
 });

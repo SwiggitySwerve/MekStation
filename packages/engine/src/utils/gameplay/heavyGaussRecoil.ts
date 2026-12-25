@@ -16,6 +16,7 @@ import { PSRTrigger } from '@/types/gameplay/PSRTriggerCodes';
 import { entryAt } from '@/utils/indexed';
 import { isBattleMechLikeUnitType } from '@/utils/unit/mekUnitTypeTokens';
 
+import { skillsInBattle } from './crewSeats';
 import { createPSRTriggeredEvent } from './gameEvents';
 import { appendEvent } from './gameSessionEvents';
 
@@ -68,8 +69,7 @@ export function queueHeavyGaussRecoil<
       reason: psr.reason,
       additionalModifier: psr.additionalModifier,
       triggerSource: psr.reasonCode ?? psr.triggerSource,
-      basePilotingSkill: session.units?.find((unit) => unit.id === attackerId)
-        ?.piloting,
+      basePilotingSkill: skillsInBattle(session, attackerId).piloting,
       reasonCode: psr.reasonCode,
     }),
   );

@@ -8,7 +8,7 @@ import type {
 import { itemAt } from '@/utils/indexed';
 
 import { hexLine } from './hexMath';
-import { fallWaterDepth } from './movement/fallDrop';
+import { depthUnderSurface } from './movement/fallDrop';
 import { unitSightLevel } from './movement/stacking';
 import { waterDepthAtPosition } from './waterDepth';
 
@@ -52,7 +52,23 @@ export function torpedoWeaponName(recordName: string): string {
 
 /** A torpedo mount as the unit lists it, `lrt-15` or `CLSRT6`, or the id of
  * that mount in a battle, `<unit>-lrt-15-1`. */
-const TORPEDO_MOUNT = /(?:^|[-_ ]|cl|is)([ls]r)(?:t|torpedo)-?(\d+)(?:-\d+)?$/i;
+const TORPEDO_MOUNT =
+  /(?:^|[-_ ]|cl|is)([ls]r)(?:t|torpedo)-?(\d+)(?:-?i?-?os)?(?:-registry)?(?:-\d+)?$/i;
+
+const REGISTRY_TORPEDO = /^(?:is)?([ls]rt)-?(\d+)(?:-?i?-?os)?(?:-registry)?$/i;
+
+/**
+ * An Inner Sphere vehicle lists its launchers as `lrt-20-registry` or
+ * `issrt2os`, records with the ranges over land, which are none
+ * (ISLRT20.java, MegaMek 48fcb2f64a1b). This is the launcher as a 'Mech lists
+ * it, `lrt-20` or `srt-2`; any other id is returned as it is.
+ */
+export function torpedoLauncherId(equipmentId: string): string {
+  return equipmentId.replace(
+    REGISTRY_TORPEDO,
+    (_id, family: string, size: string) => `${family.toLowerCase()}-${size}`,
+  );
+}
 
 /**
  * What sets a torpedo launcher apart from the missile launcher it otherwise
@@ -84,8 +100,7 @@ function isRepresentedUnderwaterTarget(
   position: IHexCoordinate,
   target: IUnitGameState | undefined,
 ): boolean {
-  // What stands on ice is above the water under it.
-  if (fallWaterDepth(grid, position) <= 1) return false;
+  if (depthUnderSurface(grid, position) <= 1) return false;
   if (!target) return true;
   const sight = unitSightLevel(target);
   return sight !== undefined && sight.heldLevel === undefined;
@@ -95,7 +110,7 @@ function isRepresentedWaterTarget(
   grid: IHexGrid,
   position: IHexCoordinate,
 ): boolean {
-  return waterDepthAtPosition(grid, position) > 0;
+  return depthUnderSurface(grid, position) > 0;
 }
 
 function representedTorpedoPathLeavesWater({
@@ -106,8 +121,11 @@ function representedTorpedoPathLeavesWater({
   IRepresentedWaterAttackInput<IRepresentedWaterWeapon>,
   'grid' | 'attackerPosition' | 'targetPosition'
 >): boolean {
-  return hexLine(attackerPosition, targetPosition).some(
-    (coord) => waterDepthAtPosition(grid, coord) < 1,
+  return (
+    depthUnderSurface(grid, attackerPosition) < 1 ||
+    hexLine(attackerPosition, targetPosition).some(
+      (coord) => waterDepthAtPosition(grid, coord) < 1,
+    )
   );
 }
 

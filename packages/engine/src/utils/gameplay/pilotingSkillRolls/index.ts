@@ -36,6 +36,7 @@ export {
   createRubblePSR,
   createBackwardLevelPSR,
   createRunningRoughTerrainPSR,
+  createIceLandingPSR,
   createIcePSR,
   createEnteringWaterPSR,
   createExitingWaterPSR,
