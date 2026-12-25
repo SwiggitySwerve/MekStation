@@ -431,6 +431,13 @@ interface IBoardFit {
   readonly target: NonNullable<ReturnType<typeof fitCameraToHexes>>;
 }
 
+/**
+ * Zoom another heading must gain before the board turns to it. The shot panel
+ * comes and goes with every order and shifts the best heading by a few percent;
+ * without this the whole board is drawn anew for each turn there and back.
+ */
+const TURN_GAIN = 1.05;
+
 export function fitBoardCamera(
   input: Parameters<typeof fitCameraToHexes>[0],
   mode: BoardFraming,
@@ -441,6 +448,10 @@ export function fitBoardCamera(
     ? ([0, 1, 5] as const)
     : [input.layers.isometricRotationStep];
   let best: IBoardFit | null = null;
+  const worth = ({ rotation, target }: IBoardFit): number =>
+    rotation === input.layers.isometricRotationStep
+      ? target.zoom * TURN_GAIN
+      : target.zoom;
   for (const rotation of candidates) {
     const target = fitCameraToHexes({
       ...input,
@@ -448,8 +459,9 @@ export function fitBoardCamera(
       compact: mode !== 'standard',
       focus: mode === 'focus',
     });
-    if (target && (!best || target.zoom > best.target.zoom + 1e-6))
-      best = { rotation, target };
+    if (!target) continue;
+    const fit = { rotation, target };
+    if (!best || worth(fit) > worth(best) + 1e-6) best = fit;
   }
   return best;
 }

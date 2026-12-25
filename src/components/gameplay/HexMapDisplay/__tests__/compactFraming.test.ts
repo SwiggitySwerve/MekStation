@@ -1,3 +1,5 @@
+import type { MapIsometricRotationStep } from '@/types/gameplay';
+
 import { HEX_WIDTH, hexToPixel } from '@/constants/hexMap';
 
 import { projectMapPoint } from '../projection';
@@ -97,6 +99,65 @@ it('keeps the original upright heading on a tall phone', () => {
   )!;
   expect(fit.rotation).toBe(0);
 });
+it.each([
+  [
+    'two headings tie without the panel',
+    8,
+    [
+      [0, 5],
+      [0, -3],
+      [-3, -5],
+      [3, 5],
+      [2, -4],
+      [-1, 3],
+      [-3, -4],
+    ],
+  ],
+  [
+    'twelve units gain 3% by a turn, and 4% by turning back',
+    10,
+    [
+      [2, 4],
+      [-2, -5],
+      [-1, 5],
+      [1, -6],
+      [3, 7],
+      [2, -7],
+      [-3, 4],
+      [-3, -5],
+      [2, 7],
+      [2, -5],
+      [3, 5],
+      [1, -4],
+    ],
+  ],
+])(
+  'does not turn the board as the shot panel comes and goes: %s',
+  (_, radius, cells) => {
+    const panel = { x: 1040, y: 60, width: 392, height: 700 };
+    let heading: MapIsometricRotationStep = 0;
+    const headings = [false, true, false, true].map((open) => {
+      heading = fitBoardCamera(
+        {
+          hexes: cells.map(([q, r]) => ({ q, r })),
+          viewport: { width: 1440, height: 780 },
+          viewBox: buildMapViewBox(radius),
+          insets: open ? [panel] : [],
+          aiming: open,
+          layers: {
+            projectionMode: 'tabletop',
+            isometricRotationStep: heading,
+          },
+        },
+        'adaptive',
+      )!.rotation;
+      return heading;
+    });
+    // The first fit still turns away from north, which gains more.
+    expect(headings[0]).not.toBe(0);
+    expect(new Set(headings).size).toBe(1);
+  },
+);
 it('does not change ordinary map sizing or fit a withheld roster', () => {
   expect(fitBoardCamera(landscape, 'standard')).toEqual({
     rotation: 0,
