@@ -13,7 +13,7 @@ import type {
 } from '@/types/combat/CombatOutcome';
 
 import {
-  isSalvageEligibleAfterExit,
+  isSalvageFor,
   readDeltaExitReason,
 } from '@/lib/battle-session/outcome/deltaExitReason';
 import { partIdFor } from '@/lib/campaign/partIdentity';
@@ -40,10 +40,7 @@ import {
 } from '@/types/campaign/Salvage';
 import { UnitFinalStatus } from '@/types/combat/CombatOutcome';
 import { GameSide } from '@/types/gameplay/GameSessionInterfaces';
-import {
-  isSmallUnitRecord,
-  trooperIndexOf,
-} from '@/utils/gameplay/infantry/smallUnitLocations';
+import { trooperIndexOf } from '@/utils/gameplay/infantry/smallUnitLocations';
 
 import {
   applyHostileTerritoryModifier,
@@ -282,15 +279,7 @@ export function aggregateSalvageCandidates(
   const hostileTerritory = options?.hostileTerritory ?? false;
   const candidates: ISalvageCandidate[] = [];
   for (const delta of outcome.unitDeltas) {
-    if (delta.side !== GameSide.Opponent) continue;
-    const exitReason = readDeltaExitReason(outcome, delta);
-    // A platoon or squad that lost troopers and still stands is people, not a
-    // wreck, so only a wiped-out one is left behind.
-    const stayedEligible = isSmallUnitRecord(delta.internalsRemaining)
-      ? delta.destroyed
-      : delta.finalStatus !== UnitFinalStatus.Intact &&
-        delta.finalStatus !== UnitFinalStatus.Ejected;
-    if (!isSalvageEligibleAfterExit(exitReason, stayedEligible)) continue;
+    if (!isSalvageFor(GameSide.Player, outcome, delta)) continue;
     if (squadWreckIsLost(delta, outcome.matchId, options?.campaign)) continue;
     const damageLevel = classifyDamageLevel(delta);
     const meta = lookup(delta.unitId);
@@ -322,7 +311,9 @@ export function aggregateSalvageCandidates(
       designation,
       destroyedFromBattle: outcome.matchId,
       finalStatus:
-        exitReason === 'ejected' ? 'ejected' : deltaToFinalStatus(delta),
+        readDeltaExitReason(outcome, delta) === 'ejected'
+          ? 'ejected'
+          : deltaToFinalStatus(delta),
       damageLevel,
       originalValue,
       recoveredValue,
