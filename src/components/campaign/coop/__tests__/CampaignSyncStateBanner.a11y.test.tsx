@@ -28,6 +28,7 @@ import {
 import { deriveCampaignSyncUxPosture } from '@/lib/campaign/replica/campaignSyncUxState';
 
 const STATES: readonly CampaignSyncUxState[] = [
+  'access-ended',
   'blocked',
   'resyncing',
   'retrying',
@@ -43,6 +44,7 @@ const STATES: readonly CampaignSyncUxState[] = [
  * a diff, on the suite that pins what a screen reader is handed.
  */
 const LIFECYCLE_NAME: Readonly<Record<CampaignSyncUxState, LifecycleState>> = {
+  'access-ended': 'blocked',
   blocked: 'blocked',
   resyncing: 'syncing',
   retrying: 'reconnecting',
