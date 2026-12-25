@@ -24,6 +24,9 @@ export function capturePreviewFreshness(
   return Object.freeze({ kind: 'state', fingerprint: hashState(state) });
 }
 
+/** The approval would write over something the preview never saw. */
+const CHANGED = 'Something has changed since. Open this correction again.';
+
 export function validateGmCascadePreviewFreshness(
   preview: IGmCascadePreview,
   state: unknown,
@@ -33,7 +36,7 @@ export function validateGmCascadePreviewFreshness(
 
   const { freshness } = preview;
   if (!freshness) {
-    return `Cannot approve GM ${preview.domain} cascade preview without pipeline freshness. Generate a new preview.`;
+    return CHANGED;
   }
   if (freshness.kind === 'campaign') {
     if (readString(state, 'id') !== freshness.campaignId) {
@@ -46,7 +49,7 @@ export function validateGmCascadePreviewFreshness(
       return 'Cannot approve GM cascade preview from a stale campaign date.';
     }
   } else if (hashState(state) !== freshness.fingerprint) {
-    return 'Cannot approve GM cascade preview from a stale state fingerprint.';
+    return CHANGED;
   }
   return undefined;
 }

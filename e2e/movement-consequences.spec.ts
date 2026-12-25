@@ -79,7 +79,7 @@ const overlaps = (a: IBox, b: IBox) =>
 const passButton = (page: Page) =>
   page
     .getByTestId('compact-pass')
-    .getByRole('button', { name: 'Pass activation', exact: true });
+    .getByRole('button', { name: 'Pass Activation', exact: true });
 
 const activeUnit = (page: Page) =>
   page.evaluate(

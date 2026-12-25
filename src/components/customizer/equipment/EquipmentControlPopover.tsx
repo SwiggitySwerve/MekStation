@@ -4,6 +4,9 @@ import { createPortal } from 'react-dom';
 import { AppIcon } from '@/components/ui/AppIcon';
 import { Button } from '@/components/ui/Button';
 
+/** Top and bottom border of the panel, which scrollHeight leaves out. */
+const PANEL_BORDER = 2;
+
 interface EquipmentControlPopoverProps {
   label: React.ReactNode;
   ariaLabel: string;
@@ -30,9 +33,14 @@ export function EquipmentControlPopover({
     if (!open) return;
     const update = (): void => {
       const box = root.current?.getBoundingClientRect();
+      // Under the button, or as far up as the whole panel needs to be in view.
+      const height = (panel.current?.scrollHeight ?? 0) + PANEL_BORDER;
       if (box)
         setPosition({
-          top: box.bottom + 4,
+          top: Math.max(
+            8,
+            Math.min(box.bottom + 4, window.innerHeight - 8 - height),
+          ),
           left: Math.max(8, Math.min(box.left, window.innerWidth - 344)),
         });
     };

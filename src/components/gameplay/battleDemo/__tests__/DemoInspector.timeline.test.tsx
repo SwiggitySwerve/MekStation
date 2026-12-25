@@ -273,14 +273,14 @@ describe('the guided battle timeline', () => {
     expect(attack).not.toHaveTextContent('charges');
     expect(pass.querySelector('[data-step-kind="melee"]')).toBeNull();
     expect(attack).toHaveAccessibleName(
-      expect.stringContaining('Melee attack'),
+      expect.stringContaining('Melee Attack'),
     );
   });
 
   it('offers a melee jump cue that names both losses and plays that step', () => {
     const play = playback();
     render(<DemoEffectPicker scenario={scenario} playback={play} />);
-    const picker = screen.getByRole('combobox', { name: 'Jump to effect' });
+    const picker = screen.getByRole('combobox', { name: 'Jump to Effect' });
     const group = within(picker).getByRole('group', { name: 'Melee' });
     expect(
       within(group)
