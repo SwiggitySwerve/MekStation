@@ -3,7 +3,6 @@ import path from 'path';
 
 import {
   AEROSPACE_ARC_OPTIONS,
-  AEROSPACE_ARMOR_ARCS,
   getAerospaceArmorArcs,
 } from '@/components/customizer/aerospace/aerospaceLocationLabels';
 import { buildAerospaceUnitObject } from '@/components/customizer/aerospace/buildAerospaceUnitObject';
@@ -497,9 +496,6 @@ describe('Customizer aerospace arc labels', () => {
   ];
 
   it('serializes exactly as before the owner was shared', () => {
-    expect(JSON.stringify(AEROSPACE_ARMOR_ARCS)).toBe(
-      JSON.stringify(fighterArcs),
-    );
     expect(JSON.stringify(AEROSPACE_ARC_OPTIONS)).toBe(
       JSON.stringify([
         ...fighterArcs.map(({ arc, label }) => ({ value: arc, label })),

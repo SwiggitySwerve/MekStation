@@ -5,7 +5,6 @@
  * Validates that all 13 handlers work correctly with the UnitTypeRegistry.
  */
 
-import { IBlkDocument } from '@/types/formats/BlkFormat';
 import { UnitType } from '@/types/unit/BattleMechInterfaces';
 
 import { getUnitTypeRegistry } from '../../UnitTypeRegistry';
@@ -17,7 +16,6 @@ import {
 // Test Setup
 // ============================================================================
 import {
-  createBaseDocument,
   createVehicleDocument,
   createVTOLDocument,
   createSupportVehicleDocument,
@@ -31,8 +29,6 @@ import {
   createWarShipDocument,
   createJumpShipDocument,
   createSpaceStationDocument,
-  createDocumentForUnitType,
-  DOCUMENT_FACTORIES_BY_UNIT_TYPE,
 } from './HandlerIntegration.test-helpers';
 
 describe('Handler Integration', () => {

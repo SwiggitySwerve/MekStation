@@ -96,34 +96,6 @@ jest.mock('@/components/customizer/armor/variants', () => ({
       </button>
     </div>
   ),
-  MegaMekDiagram: ({ onLocationClick }: DiagramMockProps) => (
-    <div data-testid="megamek-diagram">
-      <button
-        onClick={(): void => {
-          (onLocationClick as (location: string) => void)('Head');
-        }}
-      >
-        Head
-      </button>
-    </div>
-  ),
-}));
-
-// Mock exotic mech diagrams
-jest.mock('@/components/customizer/armor/variants/QuadArmorDiagram', () => ({
-  QuadArmorDiagram: () => <div data-testid="quad-armor-diagram" />,
-}));
-
-jest.mock('@/components/customizer/armor/variants/TripodArmorDiagram', () => ({
-  TripodArmorDiagram: () => <div data-testid="tripod-armor-diagram" />,
-}));
-
-jest.mock('@/components/customizer/armor/variants/LAMArmorDiagram', () => ({
-  LAMArmorDiagram: () => <div data-testid="lam-armor-diagram" />,
-}));
-
-jest.mock('@/components/customizer/armor/variants/QuadVeeArmorDiagram', () => ({
-  QuadVeeArmorDiagram: () => <div data-testid="quadvee-armor-diagram" />,
 }));
 
 jest.mock('@/components/customizer/armor/LocationArmorEditor', () => ({

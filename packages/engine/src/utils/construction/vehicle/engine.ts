@@ -17,7 +17,6 @@
 import {
   ENGINE_DEFINITIONS,
   EngineType,
-  isFusionEngineType,
   VehicleOnlyEngineType,
   type VehicleEngineType,
 } from '@/types/construction/EngineType';

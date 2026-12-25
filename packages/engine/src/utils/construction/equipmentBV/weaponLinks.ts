@@ -90,9 +90,6 @@ export function linkMachineGunArrayBVWeapons<Location>(
   }
 }
 
-/** Compatibility export; the shared owner also serves non-aircraft callers. */
-export { linkMachineGunArrayBVWeapons as linkAerospaceMachineGunArrayBVWeapons };
-
 // MekFileParser.java:90-93; MiscType.java:1322-1347 (48fcb2f64).
 const PPC_CAPACITOR_BV: Readonly<Record<string, number>> = {
   'light-ppc': 44,

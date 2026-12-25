@@ -5,24 +5,15 @@
  */
 
 import { VTOLLocation } from '@/types/construction/UnitLocation';
-import { TechBase, WeightClass, RulesLevel } from '@/types/enums';
-import { IBlkDocument } from '@/types/formats/BlkFormat';
 import { GroundMotionType } from '@/types/unit/BaseUnitInterfaces';
 import { UnitType } from '@/types/unit/BattleMechInterfaces';
-import { TurretType, IVTOL } from '@/types/unit/VehicleInterfaces';
 
 import { type VTOLUnitHandler, createVTOLHandler } from '../VTOLUnitHandler';
 // ============================================================================
 import {
   createMockBlkDocument,
-  createChinTurretVTOLDocument,
   createScoutVTOLDocument,
-  createHeavyVTOLDocument,
-  createClanVTOLDocument,
-  createOverweightVTOLDocument,
   createNoMovementVTOLDocument,
-  createCustomRotorVTOLDocument,
-  createExcessiveRotorArmorDocument,
 } from './VTOLUnitHandler.test-helpers';
 
 describe('VTOLUnitHandler', () => {

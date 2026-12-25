@@ -297,7 +297,7 @@ export interface ITrooperState {
 
 /**
  * Squad-level combat slice for a BA unit. Carried alongside the immutable
- * `IBattleArmorUnit` construction record so the engine can track per-battle
+ * construction record so the engine can track per-battle
  * mutable state without mutating the unit definition.
  *
  * `swarmedByUnitIds` exists here so this interface can be embedded on ANY

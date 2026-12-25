@@ -40,5 +40,3 @@ A FrankenMek's jump jet weighs by the tonnage of its location, never more than t
 Absence of the entire map never enables donor weighting, even if `locationTonnage` exists. Contextless calls use the same full-mass rule with Biped configuration. There is no second compatibility formula or multiplier table.
 
 Admission remains with each consumer. `calculateInternalStructure` rejects unknown types and returns zero mass before calling the owner. The editor, weight-validation helpers and aggregate construction calculator fall back to Standard. Critical slots and structure points are separate from mass.
-
-The editable-mech weight estimate in `services/construction/CalculationService.calculations.ts` is a flat percentage of tonnage (`STRUCTURE_WEIGHT_PERCENT`), a legacy residual with a different input contract.

@@ -25,8 +25,6 @@ export interface IFileService {
   exportBatch(units: unknown[], filename?: string): Promise<void>;
   importUnit(file: File): Promise<IImportResult>;
   importUnitList(file: File): Promise<IImportResult[] | null>;
-  importBatch(files: File[]): Promise<IImportResult[]>;
-  validateFile(file: File): Promise<IValidationResult>;
 }
 
 /**
@@ -110,67 +108,6 @@ export class FileService implements IFileService {
       );
     } catch {
       return null;
-    }
-  };
-
-  /**
-   * Import multiple units from multiple files
-   */
-  importBatch = async (files: File[]): Promise<IImportResult[]> => {
-    return Promise.all(files.map((file) => this.importUnit(file)));
-  };
-
-  /**
-   * Validate a file without importing
-   */
-  validateFile = async (file: File): Promise<IValidationResult> => {
-    try {
-      // Check file extension
-      if (!file.name.endsWith('.json')) {
-        return invalidResult([
-          {
-            code: 'INVALID_EXTENSION',
-            message: 'File must have .json extension',
-            severity: ValidationSeverity.ERROR,
-          },
-        ]);
-      }
-
-      // Check file size (max 10MB)
-      const MAX_SIZE = 10 * 1024 * 1024;
-      if (file.size > MAX_SIZE) {
-        return invalidResult([
-          {
-            code: 'FILE_TOO_LARGE',
-            message: 'File exceeds maximum size of 10MB',
-            severity: ValidationSeverity.ERROR,
-          },
-        ]);
-      }
-
-      const text = await this.readFileAsText(file);
-      const parsed = this.parseJSON(text, file.name);
-
-      if (!parsed.success) {
-        return invalidResult([
-          {
-            code: 'INVALID_JSON',
-            message: parsed.error,
-            severity: ValidationSeverity.ERROR,
-          },
-        ]);
-      }
-
-      return this.validateUnitStructure(parsed.data);
-    } catch (error) {
-      return invalidResult([
-        {
-          code: 'READ_ERROR',
-          message:
-            error instanceof Error ? error.message : 'Failed to read file',
-          severity: ValidationSeverity.ERROR,
-        },
-      ]);
     }
   };
 

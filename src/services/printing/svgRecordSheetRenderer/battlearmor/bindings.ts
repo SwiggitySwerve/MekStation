@@ -2,7 +2,7 @@
  * Battle Armor family — template bindings.
  *
  * Pure function mapping an `IBattleArmorRecordSheetData` to the
- * `{ texts, pips, pipCounts }` structure consumed by the templated
+ * `{ texts, pipCounts }` structure consumed by the templated
  * render path. Text targets are keyed against the Phase-0
  * `BATTLEARMOR_TEMPLATE_IDS` catalog; the typed per-trooper `PipCounts`
  * contract is computed from each trooper's armor pip count and is the
@@ -55,8 +55,6 @@ export interface BattleArmorBindings {
    * `layoutBattleArmorPipGrid` pip-engine helper — Battle Armor does not
    * use the Wave-1 `PipFill` per-location model.
    */
-  readonly pips: BattleArmorPipCounts;
-  /** Alias of `pips` — the fidelity-gate input (mirrors Wave-1 naming). */
   readonly pipCounts: BattleArmorPipCounts;
   /**
    * Template element ids to hide: the suit frame of every column beyond the
@@ -208,5 +206,5 @@ export function bindBattleArmor(
   for (let i = pipCounts.troopers.length; i < BATTLEARMOR_MAX_TROOPERS; i++)
     hiddenIds.push(`${BATTLEARMOR_TEMPLATE_IDS.suitPrefix}${i}`);
 
-  return { texts, pips: pipCounts, pipCounts, hiddenIds, hiddenFields };
+  return { texts, pipCounts, hiddenIds, hiddenFields };
 }

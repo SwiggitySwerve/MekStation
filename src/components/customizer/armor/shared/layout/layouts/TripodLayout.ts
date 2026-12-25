@@ -131,19 +131,3 @@ export const BATTLEMECH_TRIPOD_LAYOUT: MechLayoutConfig = layoutConfig({
   constraints: TRIPOD_CONSTRAINTS,
   minGap: 4,
 });
-
-// ============================================================================
-// All Tripod Layouts
-// ============================================================================
-
-const TRIPOD_LAYOUTS: MechLayoutConfig[] = [
-  GEOMETRIC_TRIPOD_LAYOUT,
-  BATTLEMECH_TRIPOD_LAYOUT,
-];
-
-/**
- * Get a tripod layout by ID
- */
-export function getTripodLayout(id: string): MechLayoutConfig | undefined {
-  return TRIPOD_LAYOUTS.find((layout) => layout.id === id);
-}

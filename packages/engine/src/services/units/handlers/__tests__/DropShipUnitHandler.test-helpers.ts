@@ -6,19 +6,7 @@
 
 import type { IBlkDocument } from '@/types/formats/BlkFormat';
 
-import { TechBase, RulesLevel } from '@/types/enums';
-import { AerospaceMotionType } from '@/types/unit/BaseUnitInterfaces';
 import { UnitType } from '@/types/unit/BattleMechInterfaces';
-import {
-  CapitalArc,
-  DropShipDesignType,
-  BayType,
-} from '@/types/unit/CapitalShipInterfaces';
-
-import {
-  DropShipUnitHandler,
-  createDropShipHandler,
-} from '../DropShipUnitHandler';
 
 // ============================================================================
 // Test Fixtures

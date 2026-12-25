@@ -1,4 +1,4 @@
-import React, { useCallback, useMemo, useSyncExternalStore } from 'react';
+import { useCallback, useMemo, useSyncExternalStore } from 'react';
 
 import type { UnitType } from '@/types/unit/BattleMechInterfaces';
 import type { SaveState } from '@/unit-editor/unitSaveState';
@@ -131,45 +131,4 @@ export function useLibrarySaveState(
     const [state, version] = snapshot.split(':');
     return { state: state as LibraryState, version: Number(version) };
   }, [snapshot]);
-}
-
-function LibraryStatusText({
-  state,
-  version,
-  compact,
-}: {
-  state: LibraryState;
-  version?: number;
-  compact: boolean;
-}): React.ReactElement {
-  return (
-    <span
-      role="status"
-      aria-live="off"
-      data-state={state}
-      className={`inline-flex min-w-0 items-center ${compact ? 'text-text-theme-secondary whitespace-nowrap' : 'text-text-theme-primary text-sm font-medium'}`}
-      title={librarySaveExplanation(state, version)}
-    >
-      <span data-status-label className="min-w-0 truncate">
-        {librarySaveLabel(state, version)}
-      </span>
-    </span>
-  );
-}
-
-/** Visible last-known library receipt, never an invented server-latest claim. */
-export function UnitSaveStatus({
-  unitId,
-  unitType,
-  compact = false,
-}: {
-  unitId: string;
-  unitType?: UnitType;
-  /** One-line secondary text for bands; panels show it as a heading line. */
-  compact?: boolean;
-}): React.ReactElement {
-  const { state, version } = useLibrarySaveState(unitId, unitType);
-  return (
-    <LibraryStatusText state={state} version={version} compact={compact} />
-  );
 }
