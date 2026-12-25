@@ -26,14 +26,14 @@
  *          is refused `409` with reason `live-coop-session` and the live
  *          `matchId`, in the conflict shape with the stored record (the
  *          blocked shape when no record is readable). A host save that
- *          takes a unit fighting in this session's battle off the roster is
- *          refused `403` with code `UNIT_IN_BATTLE`. A save with a new order
+ *          takes a unit fighting in this session's battle off the roster, or
+ *          brings a game master's correction of its condition, is refused `403` with code `UNIT_IN_BATTLE`. A save with a new order
  *          for a part the campaign's options rule out is refused `403` with
  *          code `PART_NOT_ALLOWED` (`orderableParts`), one that opens a
  *          second refit for a unit with `REFIT_ALREADY_OPEN`
  *          (`savedRefitRefusal`), and one whose money
  *          does not follow from the stored record with `MONEY_MISMATCH`
- *          (`savedMoneyRefusal`). A host save that moves the date is the
+ *          (`savedMoneyRefusal`, and `savedRefitCheck` for refits). A host save that moves the date is the
  *          day advance (`liveDayAdvance`): it is refused `403` with code
  *          `CAMPAIGN_NOT_CONVERGED` while a guest is behind and
  *          `SYSTEM_CLOSED` for a jump into a closed system. Training paid for in the save takes the
@@ -63,7 +63,10 @@ import {
   refuseCampaignLifecycle,
   varyByLifecycleRules,
 } from '@/api-routes/campaignLifecycleGate';
-import { removesUnitInBattle } from '@/api-routes/campaignUnitsInBattle';
+import {
+  correctsUnitInBattle,
+  removesUnitInBattle,
+} from '@/api-routes/campaignUnitsInBattle';
 import { recordFor } from '@/api-routes/doorGuest';
 import { SOLO_WORKSPACE_REFUSAL } from '@/api-routes/legacySoloWorkspaceGuard';
 import { judgeLiveWrite } from '@/api-routes/liveCampaignWriter';
@@ -89,6 +92,7 @@ import { shareCountedBattles } from '@/lib/campaign/battle/countedBattles';
 import { savedMoneyRefusal } from '@/lib/campaign/finances/savedMoneyRefusal';
 import { dayPilotRecordsSchema } from '@/lib/campaign/personnel/dayPilotRecords';
 import { savedRefitRefusal } from '@/lib/campaign/refit/refitPipeline';
+import { savedRefitCheck } from '@/lib/campaign/refit/savedRefitCheck';
 import { SOLO_CAMPAIGN_CODE } from '@/lib/campaign/soloRoutes';
 import { isCampaignJournalAuthorityEnabled } from '@/lib/campaign/sync/campaignJournalAuthorityEnabled';
 import { EXPECTED_HEAD_RESYNC_ACTION } from '@/lib/events/journal/EventHistoryExpectedHead';
@@ -103,6 +107,7 @@ import {
 } from '@/services/campaignPersistence/CampaignPersistenceService';
 import { CampaignAssignmentError } from '@/services/campaignPersistence/captureAssignedConstructions';
 import { findSoloWorkspace } from '@/services/campaignPersistence/SoloWorkspaceStore';
+import { storedRefitWork } from '@/services/campaignPersistence/storedRefitWork';
 import { storedSalePrice } from '@/services/campaignPersistence/storedSalePrice';
 import { getSQLiteService } from '@/services/persistence/SQLiteService';
 import { saveDayPilotRecords } from '@/services/pilots/saveDayPilotRecords';
@@ -479,6 +484,25 @@ async function handler(
         });
         return;
       }
+      if (
+        live !== null &&
+        stored.kind === 'ok' &&
+        (await correctsUnitInBattle(
+          live.matchId,
+          stored.record.body,
+          body.envelope.body,
+        ))
+      ) {
+        res.status(403).json({
+          error:
+            'This unit is in a battle being fought. Correct it there, or after it.',
+          kind: 'refused',
+          code: UNIT_IN_BATTLE,
+          reason: 'unit-in-battle',
+          matchId: live.matchId,
+        });
+        return;
+      }
 
       const orderRefusal =
         stored.kind === 'ok' &&
@@ -531,6 +555,13 @@ async function handler(
         });
       if (moneyRefusal) {
         refuseMoney(moneyRefusal);
+        return;
+      }
+      const refitClaimRefusal =
+        base &&
+        (await savedRefitCheck(id, base, body.envelope.body, storedRefitWork));
+      if (refitClaimRefusal) {
+        refuseMoney(refitClaimRefusal);
         return;
       }
 

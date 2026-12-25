@@ -3,7 +3,9 @@ import { TerrainPreset } from '@/types/encounter';
 import {
   missionGroundKey,
   readMissionGround,
+  readMissionHidden,
   saveMissionGround,
+  saveMissionHidden,
 } from '../missionGroundDraft';
 
 const battle = missionGroundKey('campaign', 'mission', 'battle-1');
@@ -52,4 +54,28 @@ describe('the ground kept for a co-op battle', () => {
     sessionStorage.setItem('mekstation.campaign.missionGround', '{');
     expect(readMissionGround(battle)).toBeNull();
   });
+});
+
+describe('what a co-op battle was chosen to hide', () => {
+  beforeEach(() => sessionStorage.clear());
+
+  it('comes back for its own battle only, beside the ground', () => {
+    saveMissionGround(battle, { terrain: TerrainPreset.HeavyWoods });
+    saveMissionHidden(battle, 'identified');
+    expect(readMissionHidden(battle)).toBe('identified');
+    expect(
+      readMissionHidden(missionGroundKey('campaign', 'mission', 'battle-2')),
+    ).toBe('');
+    saveMissionHidden(battle, '');
+    expect(readMissionHidden(battle)).toBe('');
+    expect(readMissionGround(battle)).not.toBeNull();
+  });
+
+  it.each(['{', JSON.stringify({ battle, hidden: 'everything' })])(
+    'is nothing when %s is stored',
+    (stored) => {
+      sessionStorage.setItem('mekstation.campaign.missionHidden', stored);
+      expect(readMissionHidden(battle)).toBe('');
+    },
+  );
 });

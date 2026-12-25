@@ -124,7 +124,7 @@ function lostForGood(
  * the day and the place on the roster: match and pilot ids differ when the
  * same campaign is played again. Someone taken is held, or lost for good on
  * dice of their own, so that who is taken rolls as before. `crewDeltas` says
- * how each of a vehicle's crew besides the driver came out.
+ * how each of a crew besides the driver came out.
  */
 export function captureOwnPeople(
   campaign: ICampaign,

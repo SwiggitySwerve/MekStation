@@ -168,7 +168,7 @@ export function advanceDemolition(unit: IUnitGameState): IUnitGameState {
 }
 
 /**
- * The battle once a hex's terrain is replaced: with the building gone, whoever
+ * The battle once a hex's terrain is replaced: with the structure gone, whoever
  * worked on a charge in it is free again and the charges set there are lost
  * (TWGameManager.java:16451-16468).
  */
@@ -187,7 +187,8 @@ export function withoutLostDemolition(
   if (
     (workers.length === 0 && !lost) ||
     terrainFeaturesFromString(terrain).some(
-      ({ type }) => type === TerrainType.Building,
+      ({ type }) =>
+        type === TerrainType.Building || type === TerrainType.Bridge,
     )
   ) {
     return state;

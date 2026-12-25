@@ -50,7 +50,7 @@ export function HomeDoorPanel({
   const isOpen = status.open && status.roomCode === normalizeRoomCode(room);
   const elsewhere = status.open && !isOpen && status.roomCode !== '';
   const designs = status.open ? status.designs.length : 0;
-  if (inBattle && !isOpen) {
+  if (inBattle && !isOpen && !elsewhere) {
     // Nothing to offer here, but a door that closed itself still says why.
     return !status.open && status.closedBecause ? (
       <Notice tone="warning" className="shrink-0">
@@ -60,6 +60,11 @@ export function HomeDoorPanel({
   }
   const turnOff = () => void ask({ method: 'DELETE' });
   const address = homeAddress(addresses, picked);
+  const designsEnd = designs > 0 && (
+    <span>
+      {`Turning off also ends ${designs === 1 ? 'the link' : 'the links'} to ${designs} shared ${designs === 1 ? 'design' : 'designs'}.`}
+    </span>
+  );
 
   return (
     <section
@@ -101,11 +106,7 @@ export function HomeDoorPanel({
                   )
                   .join(', ')}
           </span>
-          {designs > 0 && (
-            <span>
-              {`Turning off also ends ${designs === 1 ? 'the link' : 'the links'} to ${designs} shared ${designs === 1 ? 'design' : 'designs'}.`}
-            </span>
-          )}
+          {designsEnd}
           {!inBattle && status.guests.length === 0 && (
             <span>
               {`If the address does not open on the other device, let MekStation (port ${status.port}) through this computer’s firewall.`}
@@ -123,6 +124,14 @@ export function HomeDoorPanel({
               </figcaption>
             </figure>
           )}
+        </div>
+      ) : inBattle ? (
+        // Perhaps for this very battle: a host who came back by the match
+        // itself has no room code to compare.
+        <div className="flex flex-wrap items-center gap-x-4 gap-y-1">
+          <span>Your home network connection is open.</span>
+          {designsEnd}
+          <Button onClick={turnOff}>Turn Off</Button>
         </div>
       ) : (
         <div className="flex flex-wrap items-end gap-2">

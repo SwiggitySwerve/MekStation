@@ -1,11 +1,11 @@
 import type { IGameSession, IHexGrid } from '@/types/gameplay';
 
 import { chooseFlight } from '@/utils/gameplay/aerospace/flightPilot';
+import { type IAircraftOrders } from '@/utils/gameplay/aerospace/flightState';
 import {
   aircraftSitsOut,
   isInFlight,
-  type IAircraftOrders,
-} from '@/utils/gameplay/aerospace/flightState';
+} from '@/utils/gameplay/aerospace/flightStatus';
 import { viewerKnownSessionUnits } from '@/utils/gameplay/viewerVisibility';
 
 import { chooseAIBombs } from './aiBombing';

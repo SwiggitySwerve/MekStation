@@ -20,7 +20,7 @@ import type { DiceRoller } from './diceTypes';
 import { createEventBase } from './gameEvents/base';
 import { appendEvent } from './gameSessionEvents';
 import { hasQuirk, UNIT_QUIRK_IDS } from './quirkModifiers/catalog';
-import { checkSearchlights } from './searchlights';
+import { checkSearchlights } from './searchlightOrders';
 
 /** The heat a broken cooling system adds to each turn. */
 export function flawedCoolingHeat(

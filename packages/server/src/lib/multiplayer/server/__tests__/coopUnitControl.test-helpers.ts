@@ -160,6 +160,8 @@ export interface ICrewOptions {
    * records them and every host and rebuild reads the same terrain.
    */
   readonly terrain?: (grid: IHexGrid) => void;
+  /** The turn on which some units arrive; the rest start on the board. */
+  readonly arrivals?: Readonly<Record<string, number>>;
 }
 
 export class CrewBattle {
@@ -304,6 +306,10 @@ export class CrewBattle {
     options.terrain?.(bootstrap.grid);
     this.host = ServerMatchHost.create(CREW_MATCH, this.store, {
       ...bootstrap,
+      gameUnits: bootstrap.gameUnits.map((unit) => {
+        const arrivesOnTurn = options.arrivals?.[unit.id];
+        return arrivesOnTurn ? { ...unit, arrivesOnTurn } : unit;
+      }),
       ...(options.sealedUntilPhaseClose ? { sequencedTurns: false } : {}),
       random: new SeededRandom(9),
       randomSeed: 9,

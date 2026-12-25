@@ -196,7 +196,14 @@ describe('platoonCasualties', () => {
     inOpen = false,
     damageDivisor = 1,
     areaEffect = false,
-  ) => platoonCasualties({ points: value, inOpen, damageDivisor, areaEffect });
+  ) =>
+    platoonCasualties({
+      points: value,
+      inOpen,
+      damageDivisor,
+      areaEffect,
+      air: { unit: {}, d6Roller: () => 6 },
+    });
 
   it('kills one trooper per point', () => {
     expect(lost(5)).toBe(5);

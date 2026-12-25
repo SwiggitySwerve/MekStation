@@ -187,7 +187,7 @@ export async function pickForces(
   if (ally) {
     // The same between the two guests: the ally takes what is left.
     await expect(ally.getByTestId('mission-forces')).toContainText(
-      ': Second Lance',
+      'Mission Guest: Second Lance',
     );
     await deploy(ally, 'Third Lance');
   }
