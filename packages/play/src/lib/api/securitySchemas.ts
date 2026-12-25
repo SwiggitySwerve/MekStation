@@ -2,7 +2,7 @@ import { z } from 'zod';
 
 import { MISSION_DEPLOY_LIMIT } from '@/lib/campaign/coop/missionPlaces';
 import { environmentalConditionsSchema } from '@/lib/events/replay/CombatLifecycleSharedSchemas';
-import { CUSTOM_OBJECTIVE_MAX_LENGTH } from '@/types/encounter';
+import { CUSTOM_OBJECTIVE_MAX_LENGTH, TerrainPreset } from '@/types/encounter';
 import {
   battleRadiusSchema,
   battleTurnLimitSchema,
@@ -21,6 +21,7 @@ import {
 } from '@/types/multiplayer/UnitPick';
 import { ALL_GAME_SIDES } from '@/utils/gameplay/battleSides';
 import { canHideInformation } from '@/utils/gameplay/hiddenInformation';
+import { importedBoardSchema } from '@/utils/gameplay/importedBoard';
 import { minefieldSettingSchema } from '@/utils/gameplay/minefields/minefieldSetting';
 import { encounterMissionSchema } from '@/utils/gameplay/objectives/missionCondition';
 
@@ -124,6 +125,8 @@ const MatchUnitBootstrapEntrySchema = UnitPickSchema.extend({
 const MatchConfigSchema = z
   .object({
     mapRadius: battleRadiusSchema,
+    terrain: z.enum(TerrainPreset).optional(),
+    board: importedBoardSchema.optional(),
     turnLimit: battleTurnLimitSchema(1),
     crippleThreshold: z.number().int().min(1).max(100).optional(),
     forceRetreat: z.literal(true).optional(),
@@ -138,7 +141,11 @@ const MatchConfigSchema = z
     scenarioId: OptionalEntityIdSchema,
     encounterId: OptionalEntityIdSchema,
   })
-  .strict();
+  .strict()
+  .refine(({ board, mapRadius }) => !board || board.radius === mapRadius, {
+    message: 'The board does not have the size of the map',
+    path: ['board'],
+  });
 
 const CampaignRosterUnitSchema = z
   .object({

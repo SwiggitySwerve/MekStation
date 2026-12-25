@@ -27,6 +27,8 @@ export interface PilotWoundFlashProps {
    * snapshot doesn't replay the pulse on every render.
    */
   hitCount: number;
+  /** How many of them the map had drawn before this mounted. */
+  pastCount?: number;
   /**
    * Persistent state: pilot is unconscious. Renders the yellow `Z`
    * badge until cleared by the caller.
@@ -53,6 +55,7 @@ const PULSE_MS = 800;
 
 export function PilotWoundFlash({
   hitCount,
+  pastCount = 0,
   unconscious = false,
   killed = false,
   tokenRadius = 24,
@@ -66,6 +69,7 @@ export function PilotWoundFlash({
   const lastSeenRef = useRef(0);
 
   useEffect(() => {
+    lastSeenRef.current = Math.max(lastSeenRef.current, pastCount);
     if (hitCount <= lastSeenRef.current) {
       return;
     }
@@ -73,7 +77,7 @@ export function PilotWoundFlash({
     setIsPulsing(true);
     const timer = setTimeout(() => setIsPulsing(false), PULSE_MS);
     return () => clearTimeout(timer);
-  }, [hitCount]);
+  }, [hitCount, pastCount]);
 
   // If nothing to show, render nothing (so React unmounts cleanly).
   if (!isPulsing && !unconscious && !killed) {

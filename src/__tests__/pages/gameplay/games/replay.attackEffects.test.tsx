@@ -289,7 +289,7 @@ describe('Standalone replay load recovery', () => {
     jest.mocked(global.fetch).mockResolvedValueOnce(matchResponse(200, log));
     render(<GameReplayPage />);
     await screen.findByTestId('replay-loaded-source');
-    const detail = screen.getByRole('region', { name: 'Current event' });
+    const detail = screen.getByRole('region', { name: 'Current Event' });
     expect(detail).toHaveTextContent(/Event\s*1\s*\/\s*2/);
     expect(detail).toHaveTextContent('#10');
     fireEvent.click(screen.getByRole('button', { name: /step forward/i }));
@@ -334,7 +334,7 @@ describe('Standalone replay load recovery', () => {
     jest.mocked(global.fetch).mockResolvedValueOnce(matchResponse(200, log));
     render(<GameReplayPage />);
     await screen.findByTestId('replay-loaded-source');
-    const detail = screen.getByRole('region', { name: 'Current event' });
+    const detail = screen.getByRole('region', { name: 'Current Event' });
     const next = screen.getByRole('button', { name: /step forward/i });
     const checkShot = () => {
       expect(detail).toHaveTextContent('#47');
@@ -396,7 +396,7 @@ describe('Standalone replay load recovery', () => {
       }),
     );
     fireEvent.click(screen.getByRole('button', { name: 'Current Event' }));
-    const detail = screen.getByRole('region', { name: 'Current event' });
+    const detail = screen.getByRole('region', { name: 'Current Event' });
     expect(detail).toHaveTextContent('#60');
     expect(detail).toHaveTextContent('From 0,-2 to -1,0');
     fireEvent.click(screen.getByRole('button', { name: /step forward/i }));
@@ -456,7 +456,7 @@ describe('Standalone replay load recovery', () => {
     expect(mockDemoRecording).toHaveBeenCalledTimes(1);
     expect(screen.getByTestId('jsonl-loader-mock')).toHaveAttribute(
       'data-clear-name',
-      'Clear demo replay',
+      'Clear Demo Replay',
     );
     expect(screen.getByTestId('jsonl-loader-mock')).not.toHaveAttribute(
       'data-source',

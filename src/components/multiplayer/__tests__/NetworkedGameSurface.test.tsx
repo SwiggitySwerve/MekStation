@@ -551,15 +551,15 @@ describe('NetworkedGameSurface — lifecycle', () => {
         fireEvent.click(screen.getByTestId('compact-panel-close'));
         fireEvent.click(screen.getByRole('button', { name: 'Review 2 shots' }));
       }
-      const review = screen.getByRole('region', { name: 'Shooting results' });
+      const review = screen.getByRole('region', { name: 'Shooting Results' });
       expect(review).toHaveTextContent(
         /1 of 2.*PPC missed.*rolled 4, needed 7\+/i,
       );
-      fireEvent.click(screen.getByRole('button', { name: 'Next shot' }));
+      fireEvent.click(screen.getByRole('button', { name: 'Next Shot' }));
       expect(review).toHaveTextContent(
         /2 of 2.*AC\/20 hit.*rolled 10, needed 6\+.*20 damage/i,
       );
-      expect(screen.getByRole('button', { name: 'Next shot' })).toBeDisabled();
+      expect(screen.getByRole('button', { name: 'Next Shot' })).toBeDisabled();
       expect(onSendGameIntent).not.toHaveBeenCalled();
     },
   );

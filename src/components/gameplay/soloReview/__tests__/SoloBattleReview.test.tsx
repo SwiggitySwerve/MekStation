@@ -74,7 +74,7 @@ function cells(row: HTMLElement): string[] {
 describe('SoloBattleReview', () => {
   it('allows keyboard users to scroll both wide tables with a named focus target', () => {
     renderReview({ session: seeded });
-    for (const name of ['Unit results table', 'Recorded unit state table']) {
+    for (const name of ['Unit Results Table', 'Recorded Unit State Table']) {
       const viewport = screen.getByRole('group', { name });
       expect(viewport).toHaveAttribute('tabindex', '0');
       expect(within(viewport).getByRole('table')).toBeVisible();
@@ -100,9 +100,9 @@ describe('SoloBattleReview', () => {
     );
     for (const name of [
       'Match MVP',
-      'Unit results',
-      'Rules used in this battle',
-      'Battle replay',
+      'Unit Results',
+      'Rules Used in This Battle',
+      'Battle Replay',
     ]) {
       expect(screen.getByRole('heading', { name, level: 2 })).toBeVisible();
     }
@@ -139,7 +139,7 @@ describe('SoloBattleReview', () => {
   it('shows completion, the winner and the actual turn count', () => {
     renderReview();
     expect(
-      screen.getByRole('heading', { level: 1, name: 'Battle complete' }),
+      screen.getByRole('heading', { level: 1, name: 'Battle Complete' }),
     ).toBeInTheDocument();
     const outcome = screen.getByTestId('solo-review-outcome');
     const expected =
@@ -159,7 +159,7 @@ describe('SoloBattleReview', () => {
     renderReview();
     const turn = screen.getByTestId('solo-review-turns');
     expect(turn).toHaveTextContent(new RegExp(`^${report.turnCount}$`));
-    expect(turn.previousElementSibling).toHaveTextContent(/^Ended on turn$/);
+    expect(turn.previousElementSibling).toHaveTextContent(/^Ended on Turn$/);
     expect(screen.queryByText(/turns played/i)).not.toBeInTheDocument();
   });
 
@@ -172,7 +172,7 @@ describe('SoloBattleReview', () => {
     });
     const turn = screen.getByTestId('solo-review-turns');
     expect(turn).toHaveTextContent(new RegExp(`^${report.turnCount}$`));
-    expect(turn.previousElementSibling).toHaveTextContent(/^Current turn$/);
+    expect(turn.previousElementSibling).toHaveTextContent(/^Current Turn$/);
     expect(screen.queryByText(/ended on turn/i)).not.toBeInTheDocument();
   });
 
@@ -232,7 +232,7 @@ describe('SoloBattleReview', () => {
     ).not.toBeInTheDocument();
     const panel = screen.getByTestId('solo-review-receipt');
     expect(
-      within(panel).getByRole('heading', { name: 'Battle result applied' }),
+      within(panel).getByRole('heading', { name: 'Battle Result Applied' }),
     ).toBeInTheDocument();
     const terms = within(panel)
       .getAllByRole('term')
@@ -284,11 +284,11 @@ describe('SoloBattleReview', () => {
     renderReview();
     const rules = screen.getByTestId('solo-review-rules');
     expect(
-      within(rules).getByRole('heading', { name: 'Rules used in this battle' }),
+      within(rules).getByRole('heading', { name: 'Rules Used in This Battle' }),
     ).toBeInTheDocument();
     expect(within(rules).queryByRole('alert')).not.toBeInTheDocument();
     expect(
-      within(rules).getByRole('list', { name: 'Changed rules' }),
+      within(rules).getByRole('list', { name: 'Changed Rules' }),
     ).toBeInTheDocument();
   });
 
@@ -299,7 +299,7 @@ describe('SoloBattleReview', () => {
       'cannot be rebuilt from the recorded events',
     );
     expect(
-      within(replay).queryByRole('button', { name: 'Next event' }),
+      within(replay).queryByRole('button', { name: 'Next Event' }),
     ).not.toBeInTheDocument();
   });
 
@@ -309,10 +309,10 @@ describe('SoloBattleReview', () => {
     const cursor = screen.getByTestId('solo-review-event-cursor');
     expect(cursor).toHaveTextContent(`Event 1 of ${total}`);
     expect(
-      screen.getByRole('button', { name: 'Previous event' }),
+      screen.getByRole('button', { name: 'Previous Event' }),
     ).toBeDisabled();
 
-    fireEvent.click(screen.getByRole('button', { name: 'Next event' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Next Event' }));
     expect(cursor).toHaveTextContent(`Event 2 of ${total}`);
 
     const moved = seeded.events.findIndex((_, index) => {
@@ -328,7 +328,7 @@ describe('SoloBattleReview', () => {
       );
     });
     expect(moved).toBeGreaterThan(1);
-    fireEvent.change(screen.getByLabelText('Event position'), {
+    fireEvent.change(screen.getByLabelText('Event Position'), {
       target: { value: String(moved) },
     });
     expect(cursor).toHaveTextContent(`Event ${moved + 1} of ${total}`);
@@ -341,7 +341,7 @@ describe('SoloBattleReview', () => {
     expect(values[1]).toBe(`${expected.position.q}, ${expected.position.r}`);
     expect(values[3]).toBe(String(expected.heat));
 
-    fireEvent.click(screen.getByRole('button', { name: 'Last event' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Last Event' }));
     expect(cursor).toHaveTextContent(`Event ${total} of ${total}`);
     const final = finished.currentState.units[playerId];
     const last = cells(stateRow(playerId));
@@ -351,7 +351,29 @@ describe('SoloBattleReview', () => {
       String(Object.values(final.armor).reduce((a, b) => a + b, 0)),
     );
     expect(last[6]).toBe(String(final.pilotWounds));
-    expect(screen.getByRole('button', { name: 'Next event' })).toBeDisabled();
+    expect(screen.getByRole('button', { name: 'Next Event' })).toBeDisabled();
+  });
+
+  it('jumps to the first event of a chosen turn', () => {
+    renderReview({ session: seeded });
+    const index = finished.events.findIndex((event) => event.turn === 2);
+    expect(index).toBeGreaterThan(0);
+    fireEvent.change(screen.getByLabelText('Jump to Turn'), {
+      target: { value: '2' },
+    });
+    expect(screen.getByTestId('solo-review-event-cursor')).toHaveTextContent(
+      `Event ${index + 1} of ${finished.events.length}`,
+    );
+  });
+
+  it('keeps every turn label clear of the select caret', () => {
+    renderReview({ session: seeded });
+    const select = screen.getByLabelText('Jump to Turn');
+    const tokens = select.className.split(/\s+/);
+    // The shared Select keeps its right side free for the caret.
+    expect(tokens).toContain('pr-9');
+    expect(tokens).not.toContain('px-2');
+    expect(select.closest('.w-36')).not.toBeNull();
   });
 
   it('reads the static catalog for a design name and asks the server nothing', () => {
@@ -360,7 +382,7 @@ describe('SoloBattleReview', () => {
     global.fetch = fetchSpy;
     try {
       renderReview({ session: seeded });
-      fireEvent.click(screen.getByRole('button', { name: 'Next event' }));
+      fireEvent.click(screen.getByRole('button', { name: 'Next Event' }));
       fireEvent.click(
         screen.getByRole('button', { name: 'Apply Battle Result' }),
       );
@@ -427,7 +449,7 @@ describe('pilots, crews and units with neither', () => {
     ).toBeVisible();
     expect(pilotCell(mechId)).toHaveTextContent(/^1 Wound$/);
     expect(pilotCell(tankId)).toHaveTextContent(/^Driver Hit$/);
-    expect(within(pilotCell(squad.id)).getByText('No pilot')).toHaveClass(
+    expect(within(pilotCell(squad.id)).getByText('No Pilot')).toHaveClass(
       'sr-only',
     );
     expect(pilotCell(squad.id)).not.toHaveTextContent('0');

@@ -212,7 +212,7 @@ describe('Import with Conflict Resolution', () => {
     expect(importResult.data.replacedCount).toBeGreaterThan(0);
   });
 
-  it('should reject bundles with invalid signatures when verification enabled', async () => {
+  it('should reject bundles with invalid signatures and save nothing', async () => {
     const result = await signedBundle('unit', mockUnits, testIdentity);
     const tamperedBundle: IShareableBundle = {
       ...result,
@@ -222,7 +222,7 @@ describe('Import with Conflict Resolution', () => {
     const importResult = await importBundle<MockUnit>(
       tamperedBundle,
       mockHandlers,
-      { conflictResolution: 'skip', verifySignature: true },
+      { conflictResolution: 'skip' },
     );
 
     expect(importResult.success).toBe(false);
@@ -230,6 +230,7 @@ describe('Import with Conflict Resolution', () => {
     expect(importResult.error.message).toContain(
       'signature verification failed',
     );
+    expect(savedItems).toHaveLength(0);
   });
 
   it('should track import source', async () => {

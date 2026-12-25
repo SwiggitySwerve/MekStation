@@ -488,6 +488,50 @@ describe('Contract Market', () => {
   // Integration Tests
   // ===========================================================================
   describe('Integration', () => {
+    it('should generate and accept contracts end-to-end', () => {
+      const forces = new Map<string, IForce>();
+      forces.set(
+        'force-root',
+        createTestForce('force-root', 'Root', undefined, ['force-1'], []),
+      );
+      forces.set(
+        'force-1',
+        createTestForce(
+          'force-1',
+          'Alpha',
+          'force-root',
+          [],
+          ['unit-1', 'unit-2', 'unit-3', 'unit-4'],
+        ),
+      );
+
+      let campaign = createTestCampaign({ forces });
+
+      // Generate contracts
+      const contracts = generateAtBContracts(
+        campaign,
+        3,
+        0,
+        0,
+        createSeededRandom(42),
+      );
+      expect(contracts).toHaveLength(3);
+
+      // Accept first contract
+      campaign = acceptContract(campaign, contracts[0]);
+      expect(campaign.missions.size).toBe(1);
+
+      // Accept second contract
+      campaign = acceptContract(campaign, contracts[1]);
+      expect(campaign.missions.size).toBe(2);
+
+      // Verify accepted contracts are ACTIVE
+      const accepted1 = campaign.missions.get(contracts[0].id) as IContract;
+      const accepted2 = campaign.missions.get(contracts[1].id) as IContract;
+      expect(accepted1.status).toBe(MissionStatus.ACTIVE);
+      expect(accepted2.status).toBe(MissionStatus.ACTIVE);
+    });
+
     it('should pay success, partial and failure by their multipliers', () => {
       const terms = buildOutcomePaymentTerms(new Money(12000000), 50);
 

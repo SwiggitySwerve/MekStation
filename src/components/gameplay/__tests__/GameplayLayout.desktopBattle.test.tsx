@@ -195,6 +195,11 @@ describe('Wide battle uses the shared edge controls', () => {
     expect(onlyLockIn()).toBe(lock);
     expect(lock).toBeVisible();
     expect(lock).toHaveAccessibleName(/^Hold position/);
+    // A bare icon on the board: hovering it says what it does.
+    expect(lock).toHaveAttribute(
+      'title',
+      'Hold position (lock in as Stationary)',
+    );
     const more = within(panel()).getByRole('button', {
       name: 'More movement options',
     });

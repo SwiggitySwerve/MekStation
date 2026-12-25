@@ -14,7 +14,7 @@ export interface GameSummary {
   /** When it was played: the stored id means nothing to a player. */
   readonly name: string;
   readonly turn: number;
-  /** For example "Opponent victory". */
+  /** For example "Opponent Victory". */
   readonly resultLabel: string;
   /** Why it ended, for example "Last side standing". */
   readonly reasonLabel: string;
@@ -28,13 +28,13 @@ export type MatchHistory =
 function winnerLabel(winner: string | null | undefined): string {
   switch (winner) {
     case 'player':
-      return 'Player victory';
+      return 'Player Victory';
     case 'opponent':
-      return 'Opponent victory';
+      return 'Opponent Victory';
     case 'draw':
       return 'Draw';
     default:
-      return 'No winner';
+      return 'No Winner';
   }
 }
 

@@ -82,6 +82,7 @@ export function improveSkillRoute(
       [`new${name}`]: updated?.skills[skill],
       xpSpent: cost ?? 0,
       xpRemaining: updated?.career?.xp ?? 0,
+      pilot: updated ?? undefined,
     });
   };
 }

@@ -395,7 +395,7 @@ test.describe('Game Replay Page', () => {
   }) => {
     // Navigate to replay for a non-existent game
     await gotoAppRoute(page, '/gameplay/games/non-existent-game/replay');
-    await expect(page.getByText('No replay loaded')).toBeVisible();
+    await expect(page.getByText('No Replay Loaded')).toBeVisible();
   });
 
   test('games page opens replay for a persisted completed match', async ({
@@ -639,7 +639,7 @@ async function openUploadedReplay(
   await page.waitForLoadState('networkidle');
 
   await expect(page.getByTestId('replay-page')).toBeVisible();
-  await expect(page.getByText('No replay loaded')).toBeVisible();
+  await expect(page.getByText('No Replay Loaded')).toBeVisible();
 
   await page.getByTestId('jsonl-loader-file-input').setInputFiles({
     name: 'upload-e2e.jsonl',
@@ -700,7 +700,7 @@ test.describe('Replay timeline scrub input', () => {
     page,
   }) => {
     await openUploadedReplay(page);
-    const slider = page.getByRole('slider', { name: 'Timeline scrubber' });
+    const slider = page.getByRole('slider', { name: 'Timeline Scrubber' });
     await expect(slider).toBeVisible();
     await expectCursor(page, slider, 0, 0);
 
@@ -804,8 +804,8 @@ test.describe('Replay Keyboard Shortcuts', () => {
       },
       { ...heat, sequence: 90 },
     ]);
-    const slider = page.getByRole('slider', { name: 'Timeline scrubber' });
-    const details = page.getByRole('region', { name: 'Current event' });
+    const slider = page.getByRole('slider', { name: 'Timeline Scrubber' });
+    const details = page.getByRole('region', { name: 'Current Event' });
     const hit = page.getByTestId('key-moment-marker-visible-pilot-hit');
     await hit.click();
     await expectCursor(page, slider, 8, 50);
@@ -853,11 +853,11 @@ test.describe('Replay Keyboard Shortcuts', () => {
 
     await page.keyboard.press('=');
     await expect(
-      page.getByRole('button', { name: 'Playback speed: 2x' }),
+      page.getByRole('button', { name: 'Playback Speed: 2x' }),
     ).toBeVisible();
 
     const helpButton = page.getByRole('button', {
-      name: 'Show keyboard shortcuts',
+      name: 'Show Keyboard Shortcuts',
     });
 
     await helpButton.click();
@@ -869,7 +869,7 @@ test.describe('Replay Keyboard Shortcuts', () => {
 
     // Close it using the close button with aria-label
     const closeButton = page.getByRole('button', {
-      name: 'Close keyboard shortcuts',
+      name: 'Close Keyboard Shortcuts',
     });
     await expect(closeButton).toBeVisible();
     await closeButton.click();
@@ -1051,7 +1051,7 @@ test.describe('Replay Responsive Layout', () => {
       expect(box.x + box.width).toBeLessThanOrEqual(viewport.width + 1);
       expect(box.y + box.height).toBeLessThanOrEqual(viewport.height + 1);
     }
-    const scrubber = page.getByRole('slider', { name: 'Timeline scrubber' });
+    const scrubber = page.getByRole('slider', { name: 'Timeline Scrubber' });
     await expect(scrubber).toBeInViewport();
   }
 
@@ -1102,15 +1102,15 @@ test.describe('Replay Responsive Layout', () => {
   ): Promise<void> {
     const header = page.getByTestId('replay-header');
     const candidates: readonly [string, Locator][] = [
-      ['back', header.getByRole('link', { name: 'Back to game details' })],
-      ['speed', header.getByRole('button', { name: /^Playback speed:/ })],
+      ['back', header.getByRole('link', { name: 'Back to Game Details' })],
+      ['speed', header.getByRole('button', { name: /^Playback Speed:/ })],
       [
         'shortcuts',
-        header.getByRole('button', { name: 'Show keyboard shortcuts' }),
+        header.getByRole('button', { name: 'Show Keyboard Shortcuts' }),
       ],
       [
         'details',
-        header.getByRole('button', { name: 'Replay details', exact: true }),
+        header.getByRole('button', { name: 'Replay Details', exact: true }),
       ],
       ['start', page.getByTestId('replay-btn-skip-back')],
       ['previous', page.getByTestId('replay-btn-step-back')],
@@ -1230,7 +1230,7 @@ test.describe('Replay Responsive Layout', () => {
     // uncovered and selectable; choosing one closes it and refocuses the trigger.
     const header = page.getByTestId('replay-header');
     const speedTrigger = header.getByRole('button', {
-      name: 'Playback speed: 1x',
+      name: 'Playback Speed: 1x',
     });
     await expectReachable(page, speedTrigger, 'speed trigger');
     await expect(speedTrigger).toHaveAttribute('aria-expanded', 'false');
@@ -1244,7 +1244,7 @@ test.describe('Replay Responsive Layout', () => {
     );
     await expectSequence(page, 1);
     const speedMenu = page.getByRole('listbox', {
-      name: 'Select playback speed',
+      name: 'Select Playback Speed',
     });
     await expectReachable(page, speedMenu, 'speed menu');
     const speedOptions = speedMenu.getByRole('option');
@@ -1268,16 +1268,16 @@ test.describe('Replay Responsive Layout', () => {
     await speedMenu.getByRole('option', { name: '2x', exact: true }).click();
     await expect(speedMenu).toBeHidden();
     const speedTrigger2x = header.getByRole('button', {
-      name: 'Playback speed: 2x',
+      name: 'Playback Speed: 2x',
     });
     await expect(speedTrigger2x).toBeFocused();
     await expect(speedTrigger2x).toHaveAttribute('aria-expanded', 'false');
     await expectSequence(page, 1);
 
     // Details: closed by default on compact, opened by an explicit control.
-    // Exact name: "Close replay details" inside the dialog must not match.
+    // Exact name: "Close Replay Details" inside the dialog must not match.
     const detailsToggle = header.getByRole('button', {
-      name: 'Replay details',
+      name: 'Replay Details',
       exact: true,
     });
     await expect(detailsToggle).toBeVisible();
@@ -1384,7 +1384,7 @@ test.describe('Replay Responsive Layout', () => {
     await expect(dialogCurrentTab).toHaveAttribute('aria-pressed', 'false');
     await expectSequence(page, 2);
     const scrubberValue = await page
-      .getByRole('slider', { name: 'Timeline scrubber' })
+      .getByRole('slider', { name: 'Timeline Scrubber' })
       .getAttribute('aria-valuenow');
     expect(scrubberValue).not.toBeNull();
 
@@ -1397,7 +1397,7 @@ test.describe('Replay Responsive Layout', () => {
     await expect(detailsToggle).toBeHidden();
     await expectSequence(page, 2);
     await expect(
-      page.getByRole('slider', { name: 'Timeline scrubber' }),
+      page.getByRole('slider', { name: 'Timeline Scrubber' }),
     ).toHaveAttribute('aria-valuenow', scrubberValue!);
     await expectNoPageHorizontalOverflow(page);
     await expectTransportUsable(page);

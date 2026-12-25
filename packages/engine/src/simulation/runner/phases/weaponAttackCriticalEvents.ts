@@ -1,9 +1,8 @@
 import type { IGameEvent } from '@/types/gameplay';
+import type { UnitDestroyedCause } from '@/types/gameplay/UnitDestroyedCause';
 import type { CriticalHitEvent } from '@/utils/gameplay/criticalHitResolution/types';
 
 import { GameEventType, GamePhase } from '@/types/gameplay';
-
-import type { DestructionCause } from './weaponAttackHitResolution.helpers';
 
 import { createGameEvent } from './utils';
 
@@ -38,7 +37,7 @@ interface IEmitCritEventsOptions {
 
 export interface IEmitCritEventsResult {
   unitDestroyed: boolean;
-  destructionCause: DestructionCause | undefined;
+  destructionCause: UnitDestroyedCause | undefined;
 }
 
 function emitCriticalHitEvent(
@@ -189,7 +188,7 @@ function emitPilotHitEvent(
 export function emitCritEvents(
   options: IEmitCritEventsOptions,
 ): IEmitCritEventsResult {
-  let destructionCause: DestructionCause | undefined;
+  let destructionCause: UnitDestroyedCause | undefined;
 
   for (const event of options.critEvents) {
     switch (event.type) {

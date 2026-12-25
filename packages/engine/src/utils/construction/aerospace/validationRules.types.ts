@@ -1,7 +1,6 @@
 /**
- * Shared types for aerospace validation rules — leaf module to break the
- * 3-way circular dependency between validationRules.ts, bombBays.ts, and
- * wingHeavyWeapons.ts.
+ * Shared types for aerospace validation rules; a leaf module, so that
+ * fixedWingSupportFuel.ts and validationRules.ts do not import each other.
  */
 
 /** A single construction validation failure. */

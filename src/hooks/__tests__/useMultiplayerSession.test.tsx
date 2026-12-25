@@ -636,6 +636,63 @@ describe('useMultiplayerSession game surface', () => {
     unmount();
   });
 
+  it('shows a log that arrives in parts in one step, never half of it', () => {
+    // The map counts the first log it draws as past, so a partial one would
+    // make the rest of the history play as news.
+    const authoritative = buildEventLog();
+    const half = Math.floor(authoritative.events.length / 2);
+    const sockets: MockSocket[] = [];
+    const lengths: number[] = [];
+    const { unmount } = renderHook(() => {
+      const session = useMultiplayerSession(
+        'ws://example.test/socket',
+        'match-1',
+        auth,
+        {
+          reconnect: false,
+          socketFactory: () => {
+            const socket = new MockSocket();
+            sockets.push(socket);
+            return socket;
+          },
+        },
+      );
+      lengths.push(session.mirrorEvents.length);
+      return session;
+    });
+    act(() => sockets[0].onopen?.({}));
+    act(() => emitReplayStart(sockets[0], authoritative.events.length));
+    for (const [from, to] of [
+      [0, half],
+      [half, authoritative.events.length],
+    ]) {
+      act(() =>
+        sockets[0].emit({
+          kind: 'ReplayChunk',
+          matchId: 'match-1',
+          ts,
+          events: authoritative.events.slice(from, to),
+          deliverySequences: authoritative.events
+            .slice(from, to)
+            .map((_event, index) => from + index),
+        } as IServerMessage),
+      );
+    }
+    act(() =>
+      sockets[0].emit({
+        kind: 'ReplayEnd',
+        matchId: 'match-1',
+        ts,
+        toSeq: authoritative.events.length - 1,
+      } as IServerMessage),
+    );
+    expect(Array.from(new Set(lengths))).toEqual([
+      0,
+      authoritative.events.length,
+    ]);
+    unmount();
+  });
+
   it('a replace-stream replay replaces the mirror instead of appending to it', async () => {
     // U22a: after a GM rewind the server replays the rebuilt, shorter
     // stream to the open socket, marked as replacing it. The mirror must

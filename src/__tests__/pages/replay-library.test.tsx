@@ -382,7 +382,7 @@ describe('ReplayLibraryPage', () => {
 
     await waitFor(() => {
       expect(
-        screen.getByText(/Replay library unavailable/i),
+        screen.getByText(/Replay Library Unavailable/i),
       ).toBeInTheDocument();
     });
   });

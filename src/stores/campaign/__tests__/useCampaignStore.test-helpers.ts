@@ -389,16 +389,14 @@ describe('useCampaignStore', () => {
     });
 
     it('should auto-save after advancement', () => {
-      const campaignId = store
-        .getState()
-        .createCampaign('Test Campaign', 'mercenary');
+      store.getState().createCampaign('Test Campaign', 'mercenary');
 
       // Clear storage to verify save happens
       localStorageMock.clear();
 
       store.getState().advanceDay();
 
-      const stored = localStorageMock.getItem(`campaign-${campaignId}`);
+      const stored = localStorageMock.getItem('campaign-store');
       expect(stored).toBeTruthy();
     });
 
@@ -517,34 +515,32 @@ describe('useCampaignStore', () => {
 
   describe('Persistence', () => {
     it('should serialize dates correctly', () => {
-      const campaignId = store
-        .getState()
-        .createCampaign('Test Campaign', 'mercenary');
+      store.getState().createCampaign('Test Campaign', 'mercenary');
       store.getState().saveCampaign();
 
-      const stored = localStorageMock.getItem(`campaign-${campaignId}`);
+      const stored = localStorageMock.getItem('campaign-store');
       const parsed = JSON.parse(stored!) as {
-        state: { currentDate: string; createdAt: string };
+        state: { campaign: { currentDate: string; createdAt: string } };
       };
 
-      expect(parsed.state.currentDate).toMatch(/^\d{4}-\d{2}-\d{2}T/);
-      expect(parsed.state.createdAt).toMatch(/^\d{4}-\d{2}-\d{2}T/);
+      expect(parsed.state.campaign.currentDate).toMatch(/^\d{4}-\d{2}-\d{2}T/);
+      expect(parsed.state.campaign.createdAt).toMatch(/^\d{4}-\d{2}-\d{2}T/);
     });
 
     it('should serialize finances correctly', () => {
-      const campaignId = store
-        .getState()
-        .createCampaign('Test Campaign', 'mercenary');
+      store.getState().createCampaign('Test Campaign', 'mercenary');
       store.getState().saveCampaign();
 
-      const stored = localStorageMock.getItem(`campaign-${campaignId}`);
+      const stored = localStorageMock.getItem('campaign-store');
       const parsed = JSON.parse(stored!) as {
-        state: { finances: { balance: number; transactions: unknown[] } };
+        state: {
+          campaign: { finances: { balance: number; transactions: unknown[] } };
+        };
       };
 
-      expect(parsed.state.finances).toBeDefined();
-      expect(parsed.state.finances.balance).toBe(0);
-      expect(parsed.state.finances.transactions).toEqual([]);
+      const { finances } = parsed.state.campaign;
+      expect(finances.balance).toBe(0);
+      expect(finances.transactions).toEqual([]);
     });
   });
 
