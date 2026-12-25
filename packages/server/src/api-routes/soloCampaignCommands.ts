@@ -14,6 +14,7 @@ import {
   assignSoloPilot,
   unassignSoloPilot,
 } from '@/lib/campaign/authority/soloAssignment';
+import { decideSoloHeldPeople } from '@/lib/campaign/authority/soloHeldPeople';
 import { hireSoloRecruit } from '@/lib/campaign/authority/soloHiring';
 import { setSoloOptions } from '@/lib/campaign/authority/soloOptions';
 import { recoverSoloCampaign } from '@/lib/campaign/authority/soloRecovery';
@@ -65,6 +66,9 @@ export async function executeSoloRequest(
       break;
     case 'Hire':
       hireSoloRecruit(access, command);
+      break;
+    case 'DecideHeldPeople':
+      decideSoloHeldPeople(access, command);
       break;
     case 'Buy':
       buySoloUnit(access, command);

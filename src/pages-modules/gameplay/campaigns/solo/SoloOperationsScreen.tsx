@@ -10,6 +10,7 @@ import type { ISoloBattleView } from '@/lib/campaign/battle/soloBattleContract';
 import { BattleRulesSummary } from '@/components/gameplay/campaignRules/BattleRulesSummary';
 import { SoloAssignmentPanel } from '@/components/gameplay/soloDesk/assignment/SoloAssignmentPanel';
 import { SoloDeploymentPanel } from '@/components/gameplay/soloDesk/deployment/SoloDeploymentPanel';
+import { SoloHeldPeoplePanels } from '@/components/gameplay/soloDesk/heldPeople/SoloHeldPeoplePanels';
 import { SoloHiringPanel } from '@/components/gameplay/soloDesk/hiring/SoloHiringPanel';
 import { SoloRecoveryPanel } from '@/components/gameplay/soloDesk/recovery/SoloRecoveryPanel';
 import { SoloRosterPanel } from '@/components/gameplay/soloDesk/roster/SoloRosterPanel';
@@ -235,6 +236,17 @@ export function SoloOperationsScreen(props: ISoloScreenProps): ReactElement {
               onOpen={onOpen}
             />
           )}
+          <SoloHeldPeoplePanels
+            desk={desk}
+            busy={busy}
+            onDecide={(choice) =>
+              void submit({
+                kind: 'DecideHeldPeople',
+                expected: desk.head,
+                choice,
+              })
+            }
+          />
           <SoloRecoveryPanel
             desk={desk}
             busy={busy}

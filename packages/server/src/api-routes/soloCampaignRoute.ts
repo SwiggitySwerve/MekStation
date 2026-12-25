@@ -16,6 +16,7 @@ import { StaleHouseRulesError } from '@/lib/campaign/authority/campaignRulesComm
 import { SoloSeatRefused } from '@/lib/campaign/authority/soloAssignment';
 import { soloDatabase } from '@/lib/campaign/authority/soloAuthority';
 import { SoloEnrollmentError } from '@/lib/campaign/authority/soloEnrollment';
+import { SoloHeldPeopleRefused } from '@/lib/campaign/authority/soloHeldPeople';
 import { SoloHiringRefused } from '@/lib/campaign/authority/soloHiring';
 import { SoloOperationConflict } from '@/lib/campaign/authority/soloOperationConflict';
 import { SoloRecoveryRefused } from '@/lib/campaign/authority/soloRecovery';
@@ -101,6 +102,10 @@ function reportFailure(res: NextApiResponse, error: unknown) {
     return res
       .status(422)
       .json({ code: 'HIRING_REFUSED', error: error.message });
+  if (error instanceof SoloHeldPeopleRefused)
+    return res
+      .status(422)
+      .json({ code: 'CHOICE_REFUSED', error: error.message });
   if (error instanceof SoloPurchaseRefused)
     return res
       .status(422)

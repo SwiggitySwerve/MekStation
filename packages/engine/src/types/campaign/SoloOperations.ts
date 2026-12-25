@@ -20,6 +20,7 @@ import type { ICampaignOptions } from './CampaignOptions';
 import type { CampaignPersonnelRole } from './enums/CampaignPersonnelRole';
 import type { IUnitDelivery, IUnitMarketOffer } from './markets/marketTypes';
 import type { IPersonnelMarketOffer } from './markets/marketTypes';
+import type { ICapturedPeopleView, IPrisonersView } from './Prisoner';
 import type { IRepairTicket } from './RepairTicket';
 import type { ISalvageReport } from './Salvage';
 import type {
@@ -154,6 +155,10 @@ export interface ISoloOperationDesk {
       'payForUnits' | 'instantUnitMarketDelivery' | 'qualityNamesReversed'
     >;
   };
+  /** Our people in enemy hands; only between deployments, when there are any. */
+  readonly captured?: ICapturedPeopleView;
+  /** The company's prisoners; only between deployments, when there are any. */
+  readonly prisoners?: IPrisonersView;
   readonly transactions: readonly SerializedTransaction[];
   readonly salvage: Readonly<Record<string, ISalvageReport>>;
   readonly receipts: readonly SoloSettlementReceipt[];

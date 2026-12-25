@@ -11,11 +11,19 @@ import type {
 } from '@/types/campaign/SoloOperations';
 
 import { SoloOperationConflict } from '@/lib/campaign/authority/soloOperationConflict';
-import { betweenSoloMissions } from '@/lib/campaign/authority/soloRoster';
+import {
+  betweenSoloMissions,
+  soloRoster,
+} from '@/lib/campaign/authority/soloRoster';
 import { describeSoloOffer } from '@/lib/campaign/battle/soloOffers';
 import { selectSoloUnitReadiness } from '@/lib/campaign/battle/soloUnitReadiness';
 import { soloPersonnelMarket } from '@/lib/campaign/markets/soloPersonnelMarket';
+import { deserializeRosterEntry } from '@/lib/campaign/persistence/rosterEntry';
 import { deserializeCampaignBody } from '@/lib/campaign/persistence/serializeCampaign';
+import {
+  capturedPeopleView,
+  prisonersView,
+} from '@/lib/campaign/prisoners/heldPeople';
 import { projectReadinessAuthority } from '@/lib/campaign/readiness/selectUnitReadiness';
 import { isActiveRepairTicket } from '@/lib/campaign/repair/repairTicketLifecycle';
 import { campaignRuleNotice } from '@/services/campaignPersistence/CampaignRuleMigrationStore';
@@ -112,6 +120,18 @@ function unitMarketOf(
   };
 }
 
+/** Captured people on either side, as any campaign shows them. */
+function heldPeopleOf(
+  body: SerializedCampaignBody,
+): Pick<ISoloOperationDesk, 'captured' | 'prisoners'> {
+  const campaign = deserializeCampaignBody(body);
+  const { units, pilots: saved } = soloRoster(body);
+  const pilots = saved.map(deserializeRosterEntry);
+  const captured = capturedPeopleView(campaign, pilots);
+  const prisoners = prisonersView(campaign, { units, pilots });
+  return { ...(captured && { captured }), ...(prisoners && { prisoners }) };
+}
+
 export function soloOperationDesk(
   access: ISoloCampaignAccess,
 ): ISoloOperationDesk {
@@ -187,6 +207,7 @@ export function soloOperationDesk(
         ...(betweenSoloMissions(body, !!stage) && {
           hiring: soloPersonnelMarket(deserializeCampaignBody(body)),
           ...unitMarketOf(body),
+          ...heldPeopleOf(body),
         }),
         transactions: body.finances.transactions,
         salvage: body.salvageReports ?? {},
