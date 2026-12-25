@@ -197,6 +197,8 @@ export const DISMOUNTED_BY: Record<ISwarmDismountedPayload['cause'], string> = {
   let_go: 'let go',
   host_jumped: 'thrown off by the jump',
   host_fell: 'thrown off by the fall',
+  host_in_fire: 'driven off by the fire',
+  host_in_deep_water: 'drowned in deep water',
 };
 
 const REVEALED: Record<IUnitRevealedPayload['detail'], string> = {
@@ -270,6 +272,8 @@ const UNIT_ORDER_LOG_TEXT: Readonly<Record<UnitOrder, string>> = {
   dodge: 'Dodging: +2 to physical attacks against it this turn',
   'clear-jam': 'Clearing a jam, so it makes no attacks this turn',
   detonate: "Suicide implants set off; they go before this turn's fire",
+  'detonate-half':
+    "Suicide implants of half the troopers set off; they go before this turn's fire",
   'lay-charges': 'Starts laying demolition charges',
   'set-charges': 'Demolition charges set',
   'detonate-charges': 'Demolition charges explode at the end of the turn',

@@ -20,6 +20,7 @@ import {
   meleeWeaponIsArmMounted,
   meleeWeaponNeedsHand,
   meleeWeaponPriorActionRestriction,
+  selectedArmActuatorDestroyed,
   selectedArmCarryingCargo,
   selectedArmLocation,
   selectedArmShieldRaised,
@@ -124,8 +125,6 @@ export function canPunch(
     };
   }
 
-  const actuators = input.componentDamage.actuators;
-
   if (selectedPunchArmDestroyed(input)) {
     return {
       allowed: false,
@@ -135,7 +134,7 @@ export function canPunch(
   }
 
   // Per task 3.1: shoulder destroyed disqualifies the arm entirely.
-  if (actuators[ActuatorType.SHOULDER]) {
+  if (selectedArmActuatorDestroyed(input, ActuatorType.SHOULDER)) {
     return {
       allowed: false,
       reason: 'Shoulder actuator destroyed',

@@ -786,6 +786,16 @@ export const PHYSICAL_ATTACK_LIMBS = [
   'centerTorso',
 ] as const;
 
+/**
+ * What an order may name: a limb, or both arms for one punch with each
+ * (PunchAttackAction.BOTH). The record then holds a punch per arm.
+ */
+export const PHYSICAL_ORDER_LIMBS = [
+  ...PHYSICAL_ATTACK_LIMBS,
+  'bothArms',
+] as const;
+export type PhysicalOrderLimb = (typeof PHYSICAL_ORDER_LIMBS)[number];
+
 export type PhysicalAttackINarcPodSelection = Pick<
   IINarcPodState,
   'teamId' | 'podType'

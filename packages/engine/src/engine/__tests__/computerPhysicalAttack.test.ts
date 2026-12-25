@@ -93,31 +93,35 @@ function physicalAfterFiring(
   const events = play(advanceTo(shot, GamePhase.PhysicalAttack), by).filter(
     ({ payload }) => (payload as { attackerId?: string }).attackerId === MOVER,
   );
-  const declared = events.find(
-    ({ type }) => type === GameEventType.PhysicalAttackDeclared,
-  )?.payload as IPhysicalAttackDeclaredPayload | undefined;
+  const declared = events
+    .filter(({ type }) => type === GameEventType.PhysicalAttackDeclared)
+    .map(({ payload }) => payload as IPhysicalAttackDeclaredPayload);
   const refused = events.some(
     ({ type, payload }) =>
       type === GameEventType.PhysicalAttackResolved &&
       !Number.isFinite((payload as IPhysicalAttackResolvedPayload).toHitNumber),
   );
-  return { attackType: declared?.attackType, limb: declared?.limb, refused };
+  return {
+    attackType: declared[0]?.attackType,
+    limbs: declared.map(({ limb }) => limb),
+    refused,
+  };
 }
 
 describe.each(Object.entries(PATHS))('physical attacks in %s', (_, play) => {
   it.each([
-    ['the right leg', ['RIGHT_LEG'], 'kick', 'leftLeg'],
-    ['both legs', ['RIGHT_LEG', 'LEFT_LEG'], 'punch', 'rightArm'],
+    ['the right leg', ['RIGHT_LEG'], 'kick', ['leftLeg']],
+    ['both legs', ['RIGHT_LEG', 'LEFT_LEG'], 'punch', ['leftArm', 'rightArm']],
     [
       'both legs and the right arm',
       ['RIGHT_LEG', 'LEFT_LEG', 'RIGHT_ARM'],
       'punch',
-      'leftArm',
+      ['leftArm'],
     ],
-  ])('uses a free limb after firing from %s', (_name, guns, type, limb) => {
+  ])('uses a free limb after firing from %s', (_name, guns, type, limbs) => {
     expect(physicalAfterFiring(play, ...guns)).toEqual({
       attackType: type,
-      limb,
+      limbs,
       refused: false,
     });
   });
@@ -131,6 +135,6 @@ describe.each(Object.entries(PATHS))('physical attacks in %s', (_, play) => {
         'RIGHT_ARM',
         'LEFT_ARM',
       ),
-    ).toEqual({ attackType: undefined, limb: undefined, refused: false });
+    ).toEqual({ attackType: undefined, limbs: [], refused: false });
   });
 });

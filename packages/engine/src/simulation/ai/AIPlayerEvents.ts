@@ -8,7 +8,7 @@ import type {
 import type { AimedLocation } from '@/types/gameplay/CombatLocationTypes';
 import type {
   PhysicalAttackINarcPodSelection,
-  PhysicalAttackLimb,
+  PhysicalOrderLimb,
   PhysicalAttackType,
 } from '@/utils/gameplay/physicalAttacks';
 
@@ -94,7 +94,7 @@ export interface IPhysicalAttackEvent {
     attackerId: string;
     targetId: string;
     attackType: PhysicalAttackType;
-    limb?: PhysicalAttackLimb;
+    limb?: PhysicalOrderLimb;
     twoHandedZweihander?: boolean;
     selectedINarcPod?: PhysicalAttackINarcPodSelection;
     blockerStepOutDecision?: IPhysicalDominoStepOutDecisionPayload;
