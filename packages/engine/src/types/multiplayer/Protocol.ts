@@ -264,6 +264,13 @@ export const C3NetworkIntentSchema = z.object({
   peerId: z.string().min(1).nullable(),
 });
 
+/** Where a unit still on its way is to arrive; null leaves it to the rule. */
+export const ArrivalHexIntentSchema = z.object({
+  kind: z.literal('ChooseArrivalHex'),
+  unitId: z.string().min(1),
+  hex: orderHex.strict().nullable(),
+});
+
 export const SwitchEquipmentIntentSchema = z.object({
   kind: z.literal('SwitchEquipment'),
   unitId: z.string().min(1),
@@ -527,6 +534,7 @@ export const IntentPayloadSchema = z.discriminatedUnion('kind', [
   UnitOrderIntentSchema,
   FlyIntentSchema,
   C3NetworkIntentSchema,
+  ArrivalHexIntentSchema,
   AttackIntentSchema,
   HexAttackIntentSchema,
   StrafeIntentSchema,

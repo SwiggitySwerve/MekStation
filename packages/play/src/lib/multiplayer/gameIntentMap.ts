@@ -44,6 +44,7 @@ import {
   SwitchEquipmentIntentSchema,
   UnitOrderIntentSchema,
   FlyIntentSchema,
+  ArrivalHexIntentSchema,
   C3NetworkIntentSchema,
   DeclareResultIntentSchema,
   ChangeAltitudeIntentSchema,
@@ -123,6 +124,11 @@ export interface IFlyPayload {
 export interface IChooseC3NetworkPayload {
   readonly unitId: string;
   readonly peerId: string | null;
+}
+
+export interface IChooseArrivalHexPayload {
+  readonly unitId: string;
+  readonly hex: IHexCoordinate | null;
 }
 
 export interface ISwitchStealthArmorPayload {
@@ -270,6 +276,13 @@ export function chooseC3NetworkIntent(
   return { type: 'chooseC3Network', payload, authorPeerId };
 }
 
+export function chooseArrivalHexIntent(
+  authorPeerId: string,
+  payload: IChooseArrivalHexPayload,
+): IGameIntent {
+  return { type: 'chooseArrivalHex', payload, authorPeerId };
+}
+
 export function declareAttackIntent(
   authorPeerId: string,
   payload: IDeclareAttackPayload,
@@ -400,6 +413,7 @@ const SERVER_INTENT_MAPPERS: Partial<
   giveUnitOrder: parsedAs('UnitOrder', UnitOrderIntentSchema),
   fly: parsedAs('Fly', FlyIntentSchema),
   chooseC3Network: parsedAs('ChooseC3Network', C3NetworkIntentSchema),
+  chooseArrivalHex: parsedAs('ChooseArrivalHex', ArrivalHexIntentSchema),
   declareAttack: parsedAs('Attack', AttackIntentSchema),
   declareHexAttack: (payload) =>
     HexAttackIntentSchema.safeParse(payload).data ?? null,

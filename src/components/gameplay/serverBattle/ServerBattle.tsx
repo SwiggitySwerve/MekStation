@@ -21,10 +21,12 @@ import {
   GamePhase,
   GameSide,
   GameStatus,
+  isHexCoordinate,
   MOVEMENT_STATE_ORDERS,
   UNIT_ORDERS,
 } from '@/types/gameplay';
 import { projectAdaptedUnits } from '@/utils/gameplay/adaptedUnitProjection';
+import { unitsAndReinforcements } from '@/utils/gameplay/gameState/reinforcementState';
 import { orderedAltitudeDirection } from '@/utils/gameplay/movement/altitudeOrder';
 import { createRecoveredGridFromSession } from '@/utils/gameplay/sessionTerrain';
 import { orderedStealthArmorOn } from '@/utils/gameplay/stealthArmorSwitch';
@@ -96,10 +98,14 @@ export function ServerBattle(props: IServerBattleProps): React.ReactElement {
           Boolean(winner) !== (order.firstMover !== undefined)
         )
           return;
-      } else if (order.kind === 'ChooseC3Network') {
+      } else if (
+        order.kind === 'ChooseC3Network' ||
+        order.kind === 'ChooseArrivalHex'
+      ) {
         // Not an activation: any unit of the player's own may be named.
         if (
-          session.currentState.units[order.unitId]?.side !== playerSide ||
+          unitsAndReinforcements(session.currentState)[order.unitId]?.side !==
+            playerSide ||
           commandedBy?.(order.unitId)
         )
           return;
@@ -395,6 +401,16 @@ function ProjectedBattle({
             kind: 'ChooseC3Network',
             unitId: payload.unitId,
             peerId: payload.peerId,
+          });
+        if (
+          id === 'choose-arrival-hex' &&
+          typeof payload?.unitId === 'string' &&
+          (payload.hex === null || isHexCoordinate(payload.hex))
+        )
+          send({
+            kind: 'ChooseArrivalHex',
+            unitId: payload.unitId,
+            hex: payload.hex,
           });
         if (id === 'unit-order' && actor && order)
           send({ kind: 'UnitOrder', unitId: actor, order });

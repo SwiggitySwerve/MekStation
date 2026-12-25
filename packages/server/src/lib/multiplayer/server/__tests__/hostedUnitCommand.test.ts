@@ -127,6 +127,11 @@ const UNIT_ORDERS: {
     unitId,
     peerId: null,
   }),
+  ChooseArrivalHex: (unitId) => ({
+    kind: 'ChooseArrivalHex',
+    unitId,
+    hex: null,
+  }),
   UnitOrder: (unitId) => ({
     kind: 'UnitOrder',
     unitId,

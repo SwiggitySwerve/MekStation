@@ -37,6 +37,7 @@ import {
 } from '@/types/gameplay/GameSessionInterfaces';
 import { sidesStanding } from '@/utils/gameplay/battleSides';
 import { createUnitControlChangedEvent } from '@/utils/gameplay/gameEvents/unitControl';
+import { unitsAndReinforcements } from '@/utils/gameplay/gameState/reinforcementState';
 import { logger } from '@/utils/logger';
 
 import type { IServerMatchHostIntentContext } from './ServerMatchHostIntent';
@@ -163,10 +164,13 @@ export class ServerMatchHostUnitControl {
     }
   }
 
+  /** Those still on their way as well: the host may choose where they arrive. */
+  private units() {
+    return unitsAndReinforcements(this.host.session().currentState);
+  }
+
   private commands(): readonly ICommandedUnit[] {
-    return this.crew
-      ? fieldCommands(this.crew.owners, this.host.session().currentState.units)
-      : [];
+    return this.crew ? fieldCommands(this.crew.owners, this.units()) : [];
   }
 
   private commanders(): readonly string[] {
@@ -175,7 +179,7 @@ export class ServerMatchHostUnitControl {
 
   /** Whoever brought units to the side, whether or not they still fight. */
   private playersOf = (side: string): readonly string[] => {
-    const { units } = this.host.session().currentState;
+    const units = this.units();
     return Array.from(
       new Set(
         Array.from(this.crew?.owners ?? []).flatMap(([unitId, owner]) =>
@@ -190,7 +194,7 @@ export class ServerMatchHostUnitControl {
     const own = Array.from(this.crew?.owners ?? []).find(
       ([, owner]) => owner === playerId,
     );
-    return own && this.host.session().currentState.units[own[0]]?.side;
+    return own && this.units()[own[0]]?.side;
   }
 
   /** Others who brought units to a side on which the player did. */

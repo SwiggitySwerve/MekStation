@@ -402,12 +402,20 @@ export interface IUnitRetreatedPayload {
   readonly turn: number;
 }
 
+/** The hex a reinforcement is to arrive in; null leaves it to the rule. */
+export interface IArrivalHexChosenPayload {
+  readonly unitId: string;
+  readonly hex: IHexCoordinate | null;
+}
+
 /** `UnitArrived` payload: a reinforcement stands on its side's edge. */
 export interface IUnitArrivedPayload {
   readonly unitId: string;
   readonly position: IHexCoordinate;
   readonly facing: Facing;
   readonly turn: number;
+  /** Its side had chosen a hex that it could not take, so the rule did. */
+  readonly chosenHexTaken?: true;
 }
 
 /**
@@ -1014,6 +1022,7 @@ export type GameEventPayload =
   | ICriticalHitPayload
   | IRetreatTriggeredPayload
   | IUnitRetreatedPayload
+  | IArrivalHexChosenPayload
   | IUnitArrivedPayload
   | IUnitEjectedPayload
   | INeuralInterfaceStateChangedPayload

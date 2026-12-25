@@ -25,6 +25,7 @@ export const MATCH_INTENT_KINDS = {
   UnitOrder: { route: 'engine' },
   Fly: { route: 'engine' },
   ChooseC3Network: { route: 'engine' },
+  ChooseArrivalHex: { route: 'engine' },
   Attack: { route: 'engine' },
   HexAttack: { route: 'engine' },
   Strafe: { route: 'engine' },
