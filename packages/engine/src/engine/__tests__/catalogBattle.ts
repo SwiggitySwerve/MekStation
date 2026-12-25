@@ -121,8 +121,8 @@ const waterTerrain = (level: number) =>
 export interface ICatalogBattleSetting {
   /** A second unit of the attacker's side, which stays where it deploys. */
   readonly friend?: string;
-  /** A second enemy, which stays where it deploys. */
-  readonly foe?: string;
+  /** More enemies, which stay where they deploy: `foe`, `foe-2` and so on. */
+  readonly foe?: string | readonly string[];
   /** Hexes with heavy woods. */
   readonly woods?: readonly IHexCoordinate[];
   readonly lightWoods?: readonly IHexCoordinate[];
@@ -260,7 +260,11 @@ export function catalogBattle(
   const attacker = adapted(attackerSource, GameSide.Player, 'attacker');
   const target = adapted(targetSource, GameSide.Opponent, 'target');
   const friends = friend ? [adapted(friend, GameSide.Player, 'friend')] : [];
-  const foes = foe ? [adapted(foe, GameSide.Opponent, 'foe')] : [];
+  const foes = [foe ?? []]
+    .flat()
+    .map((file, index) =>
+      adapted(file, GameSide.Opponent, index ? `foe-${index + 1}` : 'foe'),
+    );
   const queue: number[] = [];
   let drawn = 0;
   const d6 = (): number => {
