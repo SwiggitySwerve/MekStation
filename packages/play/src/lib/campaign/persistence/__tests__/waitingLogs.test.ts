@@ -55,6 +55,13 @@ describe('the stored form of a waiting log', () => {
     expect(withPackedLogs(plain)).toBe(small);
   });
 
+  it('is exported as it is when it cannot be read', () => {
+    const [{ report }] = packed;
+    const log = String(report.log).slice(0, -2) as unknown as typeof report.log;
+    const damaged = stored([{ ...outcome, report: { ...report, log } }]);
+    expect(withPlainLogs(damaged)).toBe(damaged);
+  });
+
   it('leaves every other stored text as it is', () => {
     for (const text of ['', 'pendingBattleOutcomes', '["packed-text-1:"]'])
       expect([withPlainLogs(text), withPackedLogs(text)]).toEqual([text, text]);
